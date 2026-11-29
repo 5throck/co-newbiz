@@ -5,11 +5,11 @@
     {
       "id": "humanize",
       "repo": "https://github.com/5throck/Humanize",
-      "pin": "v1.0.0",
+      "pin": "v1.0.2",
       "install": "git clone --depth 1 --branch {pin} {repo} {dir}",
       "install_dir": "external/humanize",
       "propagation": "never",
-      "commit": "4860b0ec45a68d1be031f120e6d3fd5219569bc9",
+      "commit": "051fa7a5944bd328c3853aec02e598237dd459a3",
       "consumer": "Korean polishing via the Humanize lint/polish server (scripts/humanize/humanize-adapter.ts)",
       "compatibility_test": "bun test scripts/humanize/tests/humanize-contract.test.ts",
       "license": "MIT",
