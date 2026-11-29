@@ -525,6 +525,15 @@ const FILE_TIME_BUDGETS: Record<string, { suite: number; test: number }> = {
   // as the v1.21.0 preventive upgrade-prune-removed entry). First-time entry;
   // no test loosened.
   "validate-templates-cv02.test.ts": { suite: 300000, test: 60000 },
+  // LOCAL-PATCH(upstream-request: U-20261129-008): project-authored scenario file,
+  // carried by the pre-delivery fork runner since its v1.10.0 (CI run 41258720879:
+  // the file ran 302.6s on darwin solo and was killed at the 300s scenarios default
+  // at 300092ms with the sweeps still running; CI ~1.6-2x slower). Restored verbatim
+  // after the T-20261129-017 wave delivered the fleet runner v1.24.0, which has no
+  // project row — without it the file died at 300000ms in CI (run 46260732555).
+  // Durable fix requested upstream: a manifest-level per-file budget surface
+  // (ADR-0106 evolution); retire this row when it lands.
+  "axe-sweep.test.ts": { suite: 900000, test: 60000 },
 };
 
 function getTestFiles(suite: TestSuite): string[] {
