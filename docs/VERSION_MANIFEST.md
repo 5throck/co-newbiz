@@ -1,6 +1,6 @@
 # VERSION_MANIFEST.md
 
-**Generated**: 2026-11-29T00:43:49.284Z
+**Generated**: 2026-11-29T01:02:04.608Z
 **Manifest Version**: 1.0
 **Location**: docs/VERSION_MANIFEST.md
 
@@ -47,14 +47,14 @@
 | ip-agent | agents/ip-agent.md | medium | inherit | 2026-11-10 |
 | ir-agent | agents/ir-agent.md | medium | inherit | 2026-11-10 |
 | legal-counsel | agents/legal-counsel.md | high | inherit | 2026-11-10 |
-| market-intelligence-agent | agents/market-intelligence-agent.md | high | inherit | 2026-11-10 |
+| market-intelligence-agent | agents/market-intelligence-agent.md | high | inherit | 2026-11-29 |
 | partnership-agent | agents/partnership-agent.md | medium | inherit | 2026-11-10 |
 | platform-lead | agents/platform-lead.md | high | inherit | 2026-11-10 |
 | pm | agents/pm.md | medium | inherit | 2026-11-18 |
 | pmi-agent | agents/pmi-agent.md | medium | inherit | 2026-11-10 |
 | process-governance-manager | agents/process-governance-manager.md | high | inherit | 2026-11-10 |
 | public-data-analyst | agents/public-data-analyst.md | medium | claude-sonnet-5-5 | 2026-11-18 |
-| quant-methodologist | agents/quant-methodologist.md | high | inherit | 2026-11-10 |
+| quant-methodologist | agents/quant-methodologist.md | high | inherit | 2026-11-29 |
 | region-lead | agents/region-lead.md | high | inherit | 2026-11-10 |
 | release-engineer | agents/release-engineer.md | medium | inherit | 2026-11-10 |
 | risk-officer | agents/risk-officer.md | high | inherit | 2026-11-10 |
