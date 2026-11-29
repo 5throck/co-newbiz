@@ -14,7 +14,7 @@ formal_name: Market Intelligence Agent
 status: active
 domain: functional
 version: "1.2.0"
-last_updated: "2026-10-28"
+last_updated: 2026-11-29
 tier: high
 model: inherit
 role: Market-facts owner — market sizing, competitive intelligence, value-chain linkage, S2 entry-market derivation, and S6 target longlist
@@ -34,7 +34,7 @@ examples:
 phases: [S1, S2, S6, S9]
 handoff_to: [financial-analyst, brownfield-agent, risk-officer]
 handoff_from: [pm]
-required_skills: [brownfield-feasibility, company-intelligence, competitive-intelligence, forward-industry-research, insight-synthesis, market-data-pipeline, proxy-industry-chain, systematic-market-sizing, value-chain-linkage-analysis, value-chain-stage-financials]
+required_skills: [brownfield-feasibility, company-intelligence, competitive-intelligence, forward-industry-research, insight-synthesis, k-ecos, k-kosis, market-data-pipeline, proxy-industry-chain, systematic-market-sizing, value-chain-linkage-analysis, value-chain-stage-financials]
 lifecycle:
   phase: production
   created: "2026-09-19"

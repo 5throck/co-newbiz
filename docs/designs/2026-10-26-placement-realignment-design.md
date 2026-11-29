@@ -182,7 +182,7 @@ Body: inputs (technology description, claimed patents, license terms), method (l
 |---|---|---|
 | S-08 | `financial-analyst` | add `k-dart` to `required_skills` |
 | S-09 | `financing-agent` | `required_skills: []` → `[financing-plan-review]` |
-| S-10 | k-data connectors | attach `k-kosis`/`k-ecos` to S1 `market-research`, `k-ecos`/`k-krx` to S8 `quant-methods` ONLY after confirming the spec validator accepts `scope: common` skills. UNPINNED: run `tests/unit/process-flow.test.ts` with one skill added first; if rejected, drop S-10 and record. |
+| S-10 | k-data connectors | attach `k-kosis`/`k-ecos` to S1 `market-research`, `k-ecos`/`k-krx` to S8 `quant-methods` ONLY after confirming the spec validator accepts `scope: common` skills. UNPINNED: run `tests/unit/process-flow.test.ts` with one skill added first; if rejected, drop S-10 and record. DEPLOYED 2026-11-29 (T-20261129-017): validator accepted; `market-intelligence-agent` += `k-kosis`/`k-ecos`, `quant-methodologist` += `k-ecos`/`k-krx`. |
 
 ## Wave 3 — Prompt catalog (`app/web-next/prompts/prompts.json` SSOT)
 
@@ -362,7 +362,7 @@ Summarised from ADR-0185: no live pin references `shared-brownfield-dd`, `greenf
 | Q6 | RESOLVED (D-5): new skill `ip-fto-review`. STILL OPEN: the exact routing var behind the R&BD flag (`technology_track`) for the step-level `applies_when` |
 | Q7 | PARTLY RESOLVED: `step` type gains 6.5 (R-01); `snapshot-filler` handled (R-03b). OPEN: whether SQL constrains the key vocabulary (migration 0016); other readers of validator keys (UI, MCP) — see surfaces list |
 | Q8 | PM default: zod-contract-gate → backend-engineer, design-foundation → design-system-agent, value-chain-stage-financials → financial-analyst |
-| Q9 | OPEN (implementer): test whether the spec validator accepts `scope: common` skills before attaching k-* connectors |
+| Q9 | RESOLVED (2026-11-29, T-20261129-017 train): the spec validator accepts `scope: common` skills — `tests/unit/process-flow.test.ts` 25 pass / 0 fail with one `k-*` skill added first, then again on the full S-10 set; S-10 DEPLOYED (`market-intelligence-agent` += `k-kosis`/`k-ecos`, `quant-methodologist` += `k-ecos`/`k-krx`, S-08 precedent) |
 | Q10 | RESOLVED (D-7): `region-lead` ×2 confirmed |
 | Q11 | OPEN pre-merge: R-06 list of brownfield projects at or entering S9 (not executed here) |
 | Q12 | Separate ticket: trigger-overlap review (audit 5.2) |

@@ -1413,7 +1413,7 @@
       "name": "market-intelligence-agent",
       "scope": "root",
       "capability": "market-intelligence-agent",
-      "content_hash": "80762405f02d4c3d",
+      "content_hash": "5c3016fa881cd0cc",
       "version": "1.2.0",
       "mirrors": [
         "agents/market-intelligence-agent.md"
@@ -1504,7 +1504,7 @@
       "name": "quant-methodologist",
       "scope": "root",
       "capability": "quant-methodologist",
-      "content_hash": "9376327fbe017574",
+      "content_hash": "c7d11d377d41dd67",
       "version": "1.1.2",
       "mirrors": [
         "agents/quant-methodologist.md"
@@ -11411,10 +11411,32 @@
     {
       "type": "used_by",
       "from": "skill:root/k-ecos",
+      "to": "agent:root/market-intelligence-agent",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/market-intelligence-agent.md",
+        "field": "required_skills",
+        "index": 5
+      }
+    },
+    {
+      "type": "used_by",
+      "from": "skill:root/k-ecos",
       "to": "agent:root/public-data-analyst",
       "source": "required_skills",
       "provenance": {
         "file": "agents/public-data-analyst.md",
+        "field": "required_skills",
+        "index": 0
+      }
+    },
+    {
+      "type": "used_by",
+      "from": "skill:root/k-ecos",
+      "to": "agent:root/quant-methodologist",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/quant-methodologist.md",
         "field": "required_skills",
         "index": 0
       }
@@ -11748,7 +11770,12 @@
       "type": "used_by",
       "from": "skill:root/k-kosis",
       "to": "agent:root/market-intelligence-agent",
-      "source": "skill_manifest"
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/market-intelligence-agent.md",
+        "field": "required_skills",
+        "index": 6
+      }
     },
     {
       "type": "used_by",
@@ -11950,6 +11977,17 @@
         "file": "agents/public-data-analyst.md",
         "field": "required_skills",
         "index": 2
+      }
+    },
+    {
+      "type": "used_by",
+      "from": "skill:root/k-krx",
+      "to": "agent:root/quant-methodologist",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/quant-methodologist.md",
+        "field": "required_skills",
+        "index": 1
       }
     },
     {
@@ -12724,7 +12762,7 @@
       "provenance": {
         "file": "agents/quant-methodologist.md",
         "field": "required_skills",
-        "index": 0
+        "index": 2
       }
     },
     {
@@ -13262,7 +13300,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 5
+        "index": 7
       }
     },
     {
@@ -13296,7 +13334,7 @@
       "provenance": {
         "file": "agents/quant-methodologist.md",
         "field": "required_skills",
-        "index": 1
+        "index": 3
       }
     },
     {
@@ -14215,7 +14253,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 6
+        "index": 8
       }
     },
     {
@@ -14226,7 +14264,7 @@
       "provenance": {
         "file": "agents/quant-methodologist.md",
         "field": "required_skills",
-        "index": 2
+        "index": 4
       }
     },
     {
@@ -15572,7 +15610,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 7
+        "index": 9
       }
     },
     {
@@ -15765,7 +15803,7 @@
       "provenance": {
         "file": "agents/quant-methodologist.md",
         "field": "required_skills",
-        "index": 3
+        "index": 5
       }
     },
     {
@@ -16008,7 +16046,7 @@
       "provenance": {
         "file": "agents/quant-methodologist.md",
         "field": "required_skills",
-        "index": 4
+        "index": 6
       }
     },
     {
@@ -16059,7 +16097,7 @@
       "provenance": {
         "file": "agents/quant-methodologist.md",
         "field": "required_skills",
-        "index": 5
+        "index": 7
       }
     },
     {
@@ -16070,7 +16108,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 8
+        "index": 10
       }
     },
     {
@@ -16081,7 +16119,7 @@
       "provenance": {
         "file": "agents/quant-methodologist.md",
         "field": "required_skills",
-        "index": 6
+        "index": 8
       }
     },
     {
@@ -16162,7 +16200,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 9
+        "index": 11
       }
     },
     {
@@ -16184,7 +16222,7 @@
       "provenance": {
         "file": "agents/quant-methodologist.md",
         "field": "required_skills",
-        "index": 7
+        "index": 9
       }
     },
     {
