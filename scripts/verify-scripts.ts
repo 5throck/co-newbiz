@@ -1,15 +1,29 @@
 #!/usr/bin/env bun
 /**
  * verify-scripts.ts — Script Lifecycle Registry Verifier
- * @version 1.15.0
- *         v1.15.0 (2026-11-22, review F-23 / DEC-20261122-02): the removal-date
- *         column is a typed cell ("—" or YYYY-MM-DD) — a non-deprecated row
- *         carrying flags or prose there (e.g. `--date`, `--json` usage flags or
- *         v1.4.0 changelog fragments; ~15 rows at review time) now WARNs, so
- *         the overload stops being invisible to tooling. WARN, not ERROR: the
- *         rows are prose pollution, not lifecycle violations, and the registry
- *         cleanup (move the prose to the Guide section) is a separate wave.
- *         findOverloadedRemovalDates exported for unit tests.
+ * @version 1.16.0
+ *         v1.16.0 (2026-11-27, U-20261127-005 — port of co-newbiz v1.15.0 Check 5c,
+ *         review F-23 / DEC-20261122-02): new Check 5c `removal-date-overload` —
+ *         the SCRIPTS.md removal-date column is a typed cell (`—` or YYYY-MM-DD,
+ *         the registry-header contract comment); a non-deprecated row carrying
+ *         prose/flags there overloads the column and defeats any future automated
+ *         deprecation sweep keyed on it (Checks 4/5 only govern deprecated rows).
+ *         WARN, not ERROR — prose pollution, not a lifecycle violation. Exported
+ *         pure findOverloadedRemovalDates (+ RegistryEntry export, REMOVAL_DATE_RE)
+ *         for tests/unit/verify-scripts-removal-date.test.ts (5 cases incl. the
+ *         deprecated-exempt). L0 registry cleanup in the same landing: the rows
+ *         cited by the triage (helpers/adoption-provenance.ts, lib/git-status.ts)
+ *         plus the rows this batch bumps (hooks/pre-push.ts, validate-md-language.ts,
+ *         verify-scripts.ts) move their cell-5 prose out — the version history lives
+ *         in each script's file header; remaining legacy prose cells WARN until the
+ *         wholesale registry-cleanup wave.
+ *         v1.15.0 (2026-11-13, U-20261112-014): new Check 10 `workflow-script-ref` —
+ *         every `bun scripts/<name>.ts` reference in .github/workflows/*.yml|*.yaml
+ *         must resolve to an existing file under scripts/ (the 2026-11-08 co-abap
+ *         prune-recurrence class: upgrade deleted scripts/validate-abap-platform-parity.ts
+ *         while ci.yml still invoked it, and no gate scanned workflow files). Error-level,
+ *         mirroring the ghost-entry convention. Pure scanner
+ *         findDanglingWorkflowScriptRefs exported for unit tests.
  *         v1.14.0 (2026-11-06, DEC-20261106-03): Ghost-entry check skips L0+L2 rows whose
  *         script exists under templates/co-X/scripts/ (variant-scoped, co-abap registry rows).
  *         v1.13.0 (2026-10-27, U-20261026-010): --check-drift equal-version divergence
@@ -248,20 +262,19 @@ export interface RegistryEntry {
   pair: string; // "—" or "<script-name>" (.sh declares its .ps1 pair)
 }
 
+// ── Removal-date column type (Check 5c) ─────────────────────────────────────
+
 const REMOVAL_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * LOCAL-PATCH(upstream-request: U-20261127-005) — F-23 (DEC-20261122-02): project-authored Check 5c
- * (removal-date overload WARN); findOverloadedRemovalDates is pinned by
- * tests/unit/verify-scripts-removal-date.test.ts — do not adopt the template file wholesale.
- *
- * F-23 (2026-11-22): the removal-date column is a typed cell — `—` or a
- * YYYY-MM-DD date. A non-deprecated row carrying flags or prose there
- * (usage-flag lists like `--date`, `--json`, or changelog fragments) overloads
- * the column and makes the drift invisible: nothing else validates the cell.
- * WARN (not ERROR) per the finding — the rows are prose pollution, not
- * lifecycle violations; the registry cleanup moves the prose to the Guide
- * section. Exported pure for the synthetic fixture test.
+ * Check 5c (v1.16.0, U-20261127-005 — port of co-newbiz F-23 / DEC-20261122-02):
+ * the removal-date column is a typed cell — `—` or a YYYY-MM-DD date. A
+ * non-deprecated row carrying flags or prose there (usage-flag lists like
+ * `--date`, `--json`, or changelog fragments) overloads the column and makes
+ * the drift invisible: nothing else validates the cell. WARN (not ERROR) per
+ * the finding — the rows are prose pollution, not lifecycle violations; the
+ * registry cleanup moves the prose to the Guide section. Exported pure for
+ * the synthetic fixture test.
  */
 export function findOverloadedRemovalDates(entries: RegistryEntry[]): string[] {
   const warnings: string[] = [];
@@ -498,6 +511,33 @@ export function shortContentHash(content: string): string {
   return createHash("sha256").update(content).digest("hex").slice(0, 12);
 }
 
+// ── CI workflow reference scanner (U-20261112-014; pure, unit-tested) ────────
+
+/**
+ * Every `bun scripts/<name>.ts` reference inside the given workflow files.
+ * v1.15.0 (U-20261112-014): the prune-recurrence class — an upgrade deletes a
+ * script while .github/workflows/ci.yml still invokes it — silently broke CI
+ * because no gate scanned workflow files (T-20261108-008). Pure: callers feed
+ * the workflow contents and do the existence check themselves.
+ */
+export function findDanglingWorkflowScriptRefs(
+  workflows: Array<{ name: string; content: string }>,
+): Array<{ workflow: string; script: string }> {
+  const refs: Array<{ workflow: string; script: string }> = [];
+  for (const wf of workflows) {
+    const re = /\bbun\s+(scripts\/[A-Za-z0-9/_.-]+\.ts)\b/g;
+    let m: RegExpExecArray | null = re.exec(wf.content);
+    while (m !== null) {
+      const script = m[1];
+      if (!refs.some((r) => r.workflow === wf.name && r.script === script)) {
+        refs.push({ workflow: wf.name, script });
+      }
+      m = re.exec(wf.content);
+    }
+  }
+  return refs;
+}
+
 interface DriftPair {
   script: string;
   classification: DriftClassification;
@@ -652,7 +692,7 @@ function verify(): boolean {
   }
 
   const registeredNames = new Set(registry.map((e) => e.script));
-  const _actualNames = new Set(actualScripts);
+  const actualNames = new Set(actualScripts);
 
   // Check 0: Architecture compliance (.sh/.ps1 pairs and .ts orchestration)
   const shScripts = actualScripts.filter((s) => s.endsWith(".sh")).map((s) => s.replace(".sh", ""));
@@ -774,8 +814,8 @@ function verify(): boolean {
     }
   }
 
-  // Check 5c (v1.15.0, F-23): non-deprecated rows must keep the removal-date
-  // column typed (`—` or YYYY-MM-DD) — flags/prose there WARN.
+  // Check 5c (v1.16.0, U-20261127-005): non-deprecated rows must keep the
+  // removal-date column typed (`—` or YYYY-MM-DD) — flags/prose there WARN.
   for (const w of findOverloadedRemovalDates(registry)) warnings.push(w);
 
   // Check 6: pair field horizontal sync — .sh declares pair, verify version match
@@ -875,6 +915,36 @@ function verify(): boolean {
         }
       } catch {
         errors.push(`Typecheck baseline unparseable: \`scripts/helpers/typecheck-baseline.json\` is not valid JSON`);
+      }
+    }
+  }
+
+  // Check 10: CI workflow script references (U-20261112-014). Every
+  // `bun scripts/<name>.ts` invocation in .github/workflows/*.yml|*.yaml must
+  // resolve to an existing file under scripts/ — the prune-recurrence class
+  // (T-20261108-008: a deleted script left ci.yml invoking it) silently broke
+  // CI. Error-level, mirroring the ghost-entry convention. Runs wherever a
+  // .github/workflows directory exists relative to the context root (L0 and
+  // projects carry one; L1/L2 template trees do not).
+  const workflowsDir = join(workspaceRoot, ".github", "workflows");
+  if (existsSync(workflowsDir)) {
+    const workflows: Array<{ name: string; content: string }> = [];
+    for (const entry of fs.readdirSync(workflowsDir)) {
+      if (!entry.endsWith(".yml") && !entry.endsWith(".yaml")) continue;
+      const abs = join(workflowsDir, entry);
+      if (!fs.statSync(abs).isFile()) continue;
+      try {
+        workflows.push({ name: entry, content: readFileSync(abs, "utf-8") });
+      } catch {
+        continue; // unreadable workflow — CI itself will fail on it, not this gate
+      }
+    }
+    const scriptsExist = (script: string): boolean => existsSync(join(workspaceRoot, script));
+    for (const ref of findDanglingWorkflowScriptRefs(workflows)) {
+      if (!scriptsExist(ref.script)) {
+        errors.push(
+          `Dangling CI workflow reference: \`.github/workflows/${ref.workflow}\` invokes \`${ref.script}\` but the file does not exist at the context root — restore the script or update the workflow (U-20261112-014)`,
+        );
       }
     }
   }

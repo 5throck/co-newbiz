@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.3.0
+// @version 1.4.0
 // v1.3.0 (2026-11-07, spec docs/designs/2026-11-07-external-deps-standard-design.md
 //          §5.5, T-20261107-005): Check 11 allowlist is extended at run time
 //          with the GitHub owner/name of every external-deps.json entry that
@@ -173,7 +173,8 @@ function checkMidWordStrong(html: string, file: string): AuthoringIssue[] {
   const issues: AuthoringIssue[] = [];
   const re = /<strong>([가-힣]{1,3})<\/strong>/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(html)) !== null) {
+  m = re.exec(html);
+  while (m !== null) {
     // Korean words shorter than 4 chars wrapped in <strong> are suspicious
     issues.push({
       file,
@@ -182,6 +183,7 @@ function checkMidWordStrong(html: string, file: string): AuthoringIssue[] {
       detail: `Suspicious short <strong> in Korean text: "${m[1]}" — wrap natural phrases instead`,
       severity: "warn",
     });
+    m = re.exec(html);
   }
   return issues;
 }
@@ -221,7 +223,8 @@ function checkCssVariablesOnly(html: string, file: string): AuthoringIssue[] {
   // Find hardcoded hex colors in inline styles (not in CSS variable definitions)
   const styleRe = /style="([^"]*)"/g;
   let m: RegExpExecArray | null;
-  while ((m = styleRe.exec(html)) !== null) {
+  m = styleRe.exec(html);
+  while (m !== null) {
     const style = m[1];
     const hexColors = style.match(/#[0-9a-fA-F]{3,8}\b/g);
     if (hexColors) {
@@ -235,6 +238,7 @@ function checkCssVariablesOnly(html: string, file: string): AuthoringIssue[] {
         });
       }
     }
+    m = styleRe.exec(html);
   }
   return issues;
 }
@@ -249,7 +253,7 @@ function checkLanguagePairs(htmlFiles: string[], baseDir: string): AuthoringIssu
     // (e.g. "ch01/foo.html" and "ch01/foo_en.html" must both key to "ch01/foo").
     const name = rel.replace(/(_[a-z]{2})?\.html$/, "");
     if (!files.has(name)) files.set(name, []);
-    files.get(name)?.push(rel);
+    files.get(name)!.push(rel);
   }
   for (const [name, variants] of files) {
     // Skip base templates and assets
@@ -273,7 +277,47 @@ function checkLanguagePairs(htmlFiles: string[], baseDir: string): AuthoringIssu
 /** Check 11: private-repository references (git clone / links) */
 // Known-public repositories a handbook is allowed to point readers at without
 // further verification. Extend this list only for repos confirmed public.
-const PUBLIC_REPO_ALLOWLIST = new Set(["5throck/ai-workspace-standards"]);
+const PUBLIC_REPO_ALLOWLIST = new Set([
+  "5throck/ai-workspace-standards",
+  // Verified public with `gh repo view`: the handbooks' own setup repo and the
+  // ppt-master pipeline they cite.
+  "5throck/setup",
+  "hugohe3/ppt-master",
+]);
+
+/**
+ * First path segments on github.com that are site features, not account names
+ * (e.g. github.com/login/device). A `github.com/<reserved>/<x>` URL is never a
+ * repository reference.
+ */
+const RESERVED_GITHUB_PATHS = new Set([
+  "login",
+  "logout",
+  "settings",
+  "orgs",
+  "apps",
+  "marketplace",
+  "features",
+  "topics",
+  "sponsors",
+  "organizations",
+  "notifications",
+  "pulls",
+  "issues",
+  "explore",
+  "search",
+  "join",
+  "signup",
+  "sessions",
+  "enterprise",
+  "pricing",
+  "about",
+  "collections",
+  "trending",
+  "events",
+  "codespaces",
+  "packages",
+]);
 
 /**
  * Manifest-fed allowlist extension (external-deps standard §5.5,
@@ -291,8 +335,8 @@ function manifestPublicRepos(projectDir: string): Set<string> {
   try {
     const doc = JSON.parse(readFileSync(p, "utf-8")) as { dependencies?: Array<Record<string, unknown>> };
     for (const dep of Array.isArray(doc.dependencies) ? doc.dependencies : []) {
-      const repo = dep?.repo;
-      const commit = dep?.commit;
+      const repo = dep?.["repo"];
+      const commit = dep?.["commit"];
       if (typeof repo !== "string" || typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit)) continue;
       const m = /^https:\/\/github\.com\/([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(repo);
       if (m) repos.add(`${m[1]}/${m[2]}`);
@@ -311,9 +355,10 @@ function checkNoPrivateRepoRefs(
   const issues: AuthoringIssue[] = [];
   const seen = new Set<string>();
 
-  const cloneRe = /git clone\s+https:\/\/github\.com\/([^/\s"'<]+)\/([^/\s"'<.]+)(?:\.git)?/gi;
+  const cloneRe = /git clone\s+https:\/\/github\.com\/([^\/\s"'<]+)\/([^\/\s"'<.]+)(?:\.git)?/gi;
   let m: RegExpExecArray | null;
-  while ((m = cloneRe.exec(html)) !== null) {
+  m = cloneRe.exec(html);
+  while (m !== null) {
     const repo = `${m[1]}/${m[2]}`;
     if (!PUBLIC_REPO_ALLOWLIST.has(repo) && !extraPublic.has(repo) && !seen.has(repo)) {
       seen.add(repo);
@@ -325,11 +370,18 @@ function checkNoPrivateRepoRefs(
         severity: "error",
       });
     }
+    m = cloneRe.exec(html);
   }
 
-  const linkRe = /github\.com\/([^/\s"'<)]+)\/([^/\s"'<).]+)/gi;
-  while ((m = linkRe.exec(html)) !== null) {
+  // The lookbehind rejects subdomains such as cli.github.com/packages/...
+  const linkRe = /(?<![\w.-])github\.com\/([^\/\s"'<)]+)\/([^\/\s"'<).]+)/gi;
+  m = linkRe.exec(html);
+  while (m !== null) {
     const repo = `${m[1]}/${m[2]}`;
+    if (RESERVED_GITHUB_PATHS.has(m[1].toLowerCase())) {
+      m = linkRe.exec(html);
+      continue;
+    }
     if (!PUBLIC_REPO_ALLOWLIST.has(repo) && !extraPublic.has(repo) && !seen.has(repo)) {
       seen.add(repo);
       issues.push({
@@ -340,6 +392,7 @@ function checkNoPrivateRepoRefs(
         severity: "warn",
       });
     }
+    m = linkRe.exec(html);
   }
   return issues;
 }
@@ -366,8 +419,7 @@ function checkMetaDateGranularity(html: string, file: string): AuthoringIssue[] 
 
   for (const re of dayPatterns) {
     if (re.test(metaHtml)) {
-      // LOCAL-PATCH(upstream-request: U-20261108-001) — `?? ""` fixes TS18048; re.test() above guarantees a match
-      const matched = metaHtml.match(re)?.[0] ?? "";
+      const matched = metaHtml.match(re)![0];
       issues.push({
         file,
         rule: "meta-date-granularity",
@@ -427,7 +479,7 @@ function checkFooterStructure(htmlFiles: string[], baseDir: string): AuthoringIs
     if (!footerByLang.has(lang)) footerByLang.set(lang, new Map());
     const byText = footerByLang.get(lang)!;
     if (!byText.has(footerText)) byText.set(footerText, []);
-    byText.get(footerText)?.push(rel);
+    byText.get(footerText)!.push(rel);
   }
 
   for (const [lang, byText] of footerByLang) {
@@ -543,6 +595,3 @@ if (examplesDir && errors.length > 0) {
 }
 
 process.exit(errors.length > 0 ? 1 : 0);
-
-// LOCAL-PATCH(upstream-request: U-20261108-001): biome.json overrides relax 4 lint rules (noAssignInExpressions, noImplicitAnyLet,
-// noControlCharactersInRegex, useIterableCallbackReturn) for this template-delivered file; remove with the override when upstream is lint-clean.

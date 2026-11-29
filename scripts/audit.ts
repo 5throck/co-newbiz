@@ -1,4 +1,39 @@
-// @version 2.70.0
+// @version 2.74.0
+// v2.73.0 (2026-11-28, U-20261128-006): residual Fail-then-increment double-count
+//          sweep — 5 bare `errors++` sites the v2.69.0 pass missed. Each reported
+//          through Fail() (which already increments) and then incremented again, so
+//          ONE failing check reported as "2 check(s) failed": script version-header
+//          gate, script registry gate, language validation, platform parity, pm.md
+//          consistency. The bare increments are deleted; Fail() is the sole
+//          increment everywhere. The §2 dead-link arm keeps its manual `errors++`
+//          (it prints FAIL without calling Fail()). No detection semantics changed.
+//          Live repro: 1 seeded Korean-only doc — old summary 2 failed checks vs
+//          fixed 1 (FAIL-line count now 1:1 with the summary). Pinned by
+//          tests/unit/audit-fail-count-accounting.test.ts.
+// v2.71.0 (2026-11-23, T-20261123-008 intent — design
+//          docs/designs/2026-11-23-fleet-graph-machinery-batch-design.md §3): new
+//          root-only auto-activating gate — skill-graph snapshot freshness,
+//          inserted immediately after the skill-graph drift gate (same Fail/
+//          Warn/Pass mapping, same every-invocation property incl. dev-sync
+//          step 3.9's --spec-check --lifecycle-only call). The 2026-11-20 Friday
+//          FULL runner produced its manifest but silently skipped the
+//          fleet-report sweep, and the gap surfaced only when a human opened
+//          the dashboard; this gate makes staleness mechanical on every audit:
+//          filename-date freshness of memory/skill-graph-metrics/
+//          snapshot-YYYY-MM-DD.json (clone-stable — never mtime) via the new
+//          pure lib snapshot-freshness.ts (one derivation, two callers — this
+//          gate + its unit suite): age > 8 days WARN, age > 15 days FAIL,
+//          missing or zero-snapshot dir FAIL, fresh → Pass (drift-gate family
+//          precedent). Activation discriminator = templates/ exists (the
+//          workspace-root marker — the fleet sweep is root-only, so variant and
+//          project audits self-skip; the upgrade-coverage gate's posture).
+//          Greppable message prefixes "[WARN] skill-graph snapshot freshness:"
+//          / "[FAIL] skill-graph snapshot freshness:" — unique tokens in audit
+//          output, above the ~98 pre-existing daily WARNs. The KST calendar
+//          date (kstDate derivation) is INLINED rather than imported from
+//          scripts/helpers/kst-time.ts: kst-time.ts carries no L1 mirror and
+//          this file is delivered — a static import would dangle delivered
+//          audits (the qa-gate import-safety rule, v2.70.0 header).
 // v2.70.0 (2026-11-18, design docs/designs/2026-11-18-subfile-mirror-drift-gate-design.md,
 //          T-20261118-002): new check arm — L0↔L1 mirror parity EARLY SIGNAL
 //          (workspace root only, placed after the VERSION_MANIFEST gate). Calls the
@@ -386,11 +421,13 @@ import { classifySpecHeader } from "./helpers/spec-header-consistency.ts";
 import * as url from "node:url";
 import { safeFetch } from "./lib/ssrf.ts";
 import { listFleetProjects } from "./lib/fleet.ts";
+import { resolveExtendsTarget } from "./lib/extends-resolution.ts";
 // v2.70.0 (T-20261118-002): the L0↔L1 mirror parity early signal reuses qa-gate's
 // exported pure collector — audit-time and qa-gate-time verdicts share one
 // implementation and can never disagree. qa-gate.ts is itself mirrored to L1
 // alongside audit.ts, so this import survives delivery in both layers.
 import { collectMirrorParityFailures } from "./qa-gate.ts";
+import { assessSnapshotFreshness } from "./lib/snapshot-freshness.ts";
 import { findCwdRootAssignments, isContractTestPath } from "./lib/hermetic-test-roots.ts";
 import {
   detectEncoding,
@@ -1251,7 +1288,9 @@ if (hasBun) {
   if (fs.existsSync("scripts") && fs.existsSync(path.join("scripts", "SCRIPTS.md"))) {
     const versionHeaderPass = verifyScriptVersionHeaders();
     if (!versionHeaderPass) {
-      errors++;
+      // Fail() is the sole increment (v2.73.0 double-count sweep) — the helper's
+      // only false return already called Fail(); the old bare `errors++` here
+      // made one failing script report as 2 failed checks.
     }
   }
 
@@ -1259,7 +1298,9 @@ if (hasBun) {
   if (fs.existsSync("scripts") && fs.existsSync(path.join("scripts", "SCRIPTS.md"))) {
     const registryConsistencyPass = verifyScriptRegistryConsistency();
     if (!registryConsistencyPass) {
-      errors++;
+      // Fail() is the sole increment (v2.73.0 double-count sweep) — every false
+      // return in the helper is preceded by a Fail() call; the old bare
+      // `errors++` here double-counted that single failure.
     }
   }
 } else {
@@ -1338,8 +1379,10 @@ if (!LIFECYCLE_ONLY) {
   if (langValidate.exitCode === 0) {
     Pass("Language validation: no Korean-only markdown files found");
   } else {
+    // Fail() is the sole increment (v2.73.0 double-count sweep) — the old bare
+    // `errors++` after this Fail() made one failing check report as 2 failed
+    // checks (the U-20261128-006 live repro).
     Fail("Language validation: Korean-only markdown files detected");
-    errors++;
   }
 }
 
@@ -1579,13 +1622,36 @@ function checkVariantAgentSections() {
       let content = rawContent;
       let resolvedFrom: string | null = null;
       if (extendsMatch) {
-        const commonPath = path.resolve(path.dirname(filePath), extendsMatch[1].trim());
-        const composed = composeResolvedAgentContent(filePath, commonPath, variant);
-        // missingL1 (common body absent): fall back to the raw content — the
-        // resolver would leave the stub untouched in that case.
-        if (!composed.missingL1) {
-          content = composed.content;
-          resolvedFrom = path.relative(".", commonPath);
+        // v2.74.0 (U-20261128-003): shared canonical extends resolution — the
+        // old file-dir-relative math landed one ancestor short in the
+        // skill-documented worktree layout, silently skipping this section
+        // check for every stub (silent coverage loss). The resolver strips the
+        // `../` run and anchors the remainder at the discovered workspace root;
+        // on a still-unresolved target the raw-content fallback below stays,
+        // but a WARN now names the searched candidates (no more silent skip).
+        const resolution = resolveExtendsTarget({
+          stubPath: filePath,
+          extendsRaw: extendsMatch[1].trim(),
+          projectRoot: path.dirname(filePath),
+        });
+        if (resolution.target) {
+          const commonPath = resolution.target;
+          const composed = composeResolvedAgentContent(filePath, commonPath, variant);
+          // missingL1 (common body absent): fall back to the raw content — the
+          // resolver would leave the stub untouched in that case.
+          if (!composed.missingL1) {
+            content = composed.content;
+            resolvedFrom = path.relative(".", commonPath);
+          }
+        } else {
+          Warn(
+            `Agent section check: templates/${variant}/agents/${file} extends pointer "${extendsMatch[1].trim()}" unresolved — ` +
+              `searched candidates: ${resolution.candidates.join(", ")}` +
+              (resolution.searchedAncestors.length > 0
+                ? `; ancestors: ${resolution.searchedAncestors.join(", ")}`
+                : "") +
+              ` — section check skipped for this stub (repair: restore the body at the extends target or inline it)`,
+          );
         }
       }
       const missing = REQUIRED_SECTIONS.filter((s) => !content.includes(s));
@@ -3541,6 +3607,18 @@ if (fs.existsSync("templates")) {
 }
 
 // Check: templates/VERSION must have a corresponding git tag
+// v2.72.0 (T-20261127-006, spec docs/designs/2026-11-27-version-advance-lane-coverage-design.md
+// §4.3): the existence-only check passed through the entire 2026-11-08 → 11-27 window
+// while 238 commits moved templates/ (the release-layer version-advance defect). After
+// the tag is confirmed, the check now compares tree state: git diff --name-only
+// template-v<VERSION> HEAD -- templates/ non-empty → Warn naming the drift count and
+// the release procedure (bump templates/VERSION — feat → minor, fix/docs → patch —
+// then bun scripts/tag-template.ts). Warn, not Fail, BY DESIGN: the tag publishes only
+// after a merge lands on main, so a Fail would deadlock every ordinary templates/**
+// landing (the fixing PR can never carry its own tag); the per-landing bump discipline
+// is enforced separately by lifecycle-sync-audit Check J2 (release-pending WARN) and
+// Check J1 (per-file version bumps, ERROR). An empty diff → Pass naming the tag as
+// current.
 if (fs.existsSync("templates")) {
   const versionFile = "templates/VERSION";
   if (fs.existsSync(versionFile)) {
@@ -3552,7 +3630,20 @@ if (fs.existsSync("templates")) {
           `Template version ${version} in templates/VERSION has no corresponding git tag. Run: bun scripts/tag-template.ts`,
         );
       } else {
-        Pass(`Template version tag: template-v${version} published`);
+        const driftOut = execFileSync(
+          "git",
+          ["diff", "--name-only", `template-v${version}`, "HEAD", "--", "templates/"],
+          { encoding: "utf-8" },
+        ).trim();
+        if (driftOut === "") {
+          Pass(`Template version tag: template-v${version} published and current (no templates/ drift since the tag)`);
+        } else {
+          const driftCount = driftOut.split("\n").length;
+          Warn(
+            `Template release stale: template-v${version} is published but ${driftCount} file(s) under templates/ changed since the tag. ` +
+              "Cut the release: bump templates/VERSION (feat → minor, fix/docs → patch) then run: bun scripts/tag-template.ts",
+          );
+        }
       }
     } catch (e) {
       Warn(`Could not verify template version tag: ${e}`);
@@ -3596,8 +3687,9 @@ if (!LIFECYCLE_ONLY && fs.existsSync(path.join("scripts", "test-platform-parity.
   } else if (parityCheck.exitCode === 2) {
     Warn("Platform parity: warnings detected (run with --verbose for details)");
   } else {
+    // Fail() is the sole increment (v2.73.0 double-count sweep) — the old bare
+    // `errors++` after this Fail() double-counted the single parity failure.
     Fail("Platform parity: L0 → L1/L2 files out of sync (run: bun scripts/test-platform-parity.ts --verbose)");
-    errors++;
   }
 }
 
@@ -3772,7 +3864,9 @@ if (!LIFECYCLE_ONLY && IS_WORKSPACE_ROOT) {
 
   const pmConsistencyPass = checkPmConsistency();
   if (!pmConsistencyPass) {
-    errors++;
+    // Fail() is the sole increment (v2.73.0 double-count sweep) — every false
+    // return in checkPmConsistency() is preceded by a Fail() call; the old bare
+    // `errors++` here double-counted that single failure.
   }
 }
 
@@ -4215,6 +4309,54 @@ if (fs.existsSync(path.join("scripts", "verify-skill-graph.ts"))) {
     );
   } else {
     Pass("Skill-graph drift gate: committed projection matches SSOTs");
+  }
+}
+
+// ── Skill-graph snapshot freshness gate (T-20261123-008 intent, design
+//    docs/designs/2026-11-23-fleet-graph-machinery-batch-design.md §3) ─────────
+// Root-only auto-activating gate, on EVERY audit invocation (the drift gate's
+// property: dev-sync step 3.9's --spec-check --lifecycle-only call runs it
+// too). The 03:00 runner's fleet sweep writes one snapshot per KST calendar
+// date into memory/skill-graph-metrics/; on 2026-11-20 the Friday FULL run
+// silently skipped the sweep and the gap surfaced only when a human opened
+// the dashboard — this gate makes staleness mechanical: age > 8 days WARN,
+// age > 15 days FAIL, missing/zero-snapshot dir FAIL, fresh → Pass (the
+// drift-gate family precedent). Freshness signal = committed filename date
+// (clone-stable, never mtime); all semantics live in lib/snapshot-freshness.ts
+// (one derivation, two callers: this gate + tests/unit/snapshot-freshness.test.ts).
+// Activation discriminator = templates/ exists (the workspace-root marker —
+// the fleet sweep and its snapshot dir are root-only, so variant/project
+// audits must not FAIL on a directory they legitimately lack; the
+// upgrade-coverage gate's project-context self-skip posture). Greppable
+// prefixes: "[WARN] skill-graph snapshot freshness:" / "[FAIL] skill-graph
+// snapshot freshness:" — unique tokens in audit output.
+// LOCAL-PATCH(upstream-request: U-20261129-007): discriminate on templates/common,
+// not templates/ — project-owned domain templates/ dirs (co-newbiz
+// templates/deliverables) collide with the root marker and misfire this
+// root-only gate in project audits, against this block's own stated intent.
+if (fs.existsSync(path.join("templates", "common"))) {
+  // KST calendar date (UTC+09:00, arithmetic offset — host-TZ independent),
+  // the same derivation as scripts/helpers/kst-time.ts kstDate(). Inlined
+  // because kst-time.ts carries no L1 mirror and this file is delivered — a
+  // static import would dangle at delivered contexts (the qa-gate
+  // import-safety rule, v2.70.0 header).
+  const kstDateStr = (): string => new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const freshness = assessSnapshotFreshness({
+    dir: path.join("memory", "skill-graph-metrics"),
+    todayIso: kstDateStr(),
+  });
+  if (freshness.status === "fail") {
+    const suffix =
+      freshness.latest === null
+        ? "the 03:00 runner fleet sweep has never produced a snapshot"
+        : "two missed weeks of the 03:00 runner fleet sweep; check the runner";
+    Fail(`skill-graph snapshot freshness: ${freshness.detail} — ${suffix}`);
+  } else if (freshness.status === "warn") {
+    Warn(
+      `skill-graph snapshot freshness: ${freshness.detail} — the 03:00 runner fleet sweep has not written a snapshot in over a week; check the runner log`,
+    );
+  } else {
+    Pass(`Skill-graph snapshot freshness gate: ${freshness.detail} — the 03:00 runner fleet sweep is current`);
   }
 }
 

@@ -14,19 +14,19 @@ on:
 permissions:
   contents: read
 
-# Same shape as quality.yml's block (review F-32): one run per ref — pushes to
-# an open PR's branch were triggering redundant full CI passes.
+# Superseded pull-request runs are cancelled; pushes to main are never cancelled
+# (fleet test baseline design 2026-11-24 §4.9).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   audit:
     name: Documentation Audit
-    runs-on: ubuntu-24.04 # LOCAL-PATCH(upstream-request: U-20261127-007)
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # LOCAL-PATCH(upstream-request: U-20261127-007)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history: the VERSION_MANIFEST gate derives per-file dates from
           # `git log` — a depth-1 clone collapses every date to the checkout
@@ -54,10 +54,10 @@ jobs:
 
   dependency-audit:
     name: Dependency Audit
-    runs-on: ubuntu-24.04 # LOCAL-PATCH(upstream-request: U-20261127-007)
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # LOCAL-PATCH(upstream-request: U-20261127-007)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -98,10 +98,10 @@ jobs:
 
   secret-scan:
     name: Secret Scan
-    runs-on: ubuntu-24.04 # LOCAL-PATCH(upstream-request: U-20261127-007)
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # LOCAL-PATCH(upstream-request: U-20261127-007)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -117,25 +117,129 @@ jobs:
         with:
           args: detect --source=/github/workspace --config=/github/workspace/.gitleaks.toml --redact --verbose --no-banner
 
-  # The former `unit-tests` job (review F-15, removed 2026-11-22) ran the unit
-  # suite only behind the CI_SKIP_DEFAULT_UNIT_TESTS opt-out, which has been
-  # the repository's steady state since 2026-10-01 — a dead job with a
-  # misleading sibling name. The 7000+-test unit suite's CI leg is the
-  # quality.yml `coverage` job (bun run test:coverage, per-file budgets via
-  # scripts/test-runner.ts); this workflow runs the scripts suite only.
-  #
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    # Release 2 (T-20260930-026, ADR-0094): default-on. Set the repository
+    # variable CI_SKIP_DEFAULT_UNIT_TESTS to "true" to opt out. (Release 1 used
+    # the inverse opt-in CI_ENABLE_DEFAULT_UNIT_TESTS and was verified live on
+    # co-newbiz: green run, job correctly skipped without the variable.)
+    # The variable is an emergency switch only — the sanctioned opt-out is the
+    # recorded `optOut` block in test-suites.json (fleet test baseline design
+    # 2026-11-24 §4.3, ADR-0106).
+    if: ${{ vars.CI_SKIP_DEFAULT_UNIT_TESTS != 'true' }}
+    timeout-minutes: 15
+    outputs:
+      # `--plan-os` prints the non-linux platforms with a declared OS-specific
+      # target, e.g. ["win32"]. `unit-tests-os` exists only when this is not [].
+      os-legs: ${{ steps.plan-os.outputs.os-legs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Depth 1 is enough for tests; full history is only needed by the
+          # VERSION_MANIFEST gate in the audit job above.
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          # Pinned minor line — `latest` is intentionally avoided here; bump this
+          # deliberately so unit tests track a known Bun release.
+          bun-version: "1.4.x"
+
+      - name: Install dependencies
+        shell: bash
+        # Root install when a root manifest exists, then every nested directory
+        # that carries its own bun.lock — projects commonly host an app or
+        # service workspace (e.g. app/web-next, services/assessment-service)
+        # outside the root lockfile, and tests import from those packages
+        # (U-20261002-001). A `for` loop (not `while read` in a pipe) so a failed
+        # nested install fails the step. The shell test also covers a
+        # scripts/-scoped manifest (co-safety has no root package.json).
+        run: |
+          if [ -f package.json ]; then bun install --frozen-lockfile; fi
+          for lock in $(find . -mindepth 2 -maxdepth 4 \( -name 'bun.lock' -o -name 'bun.lockb' \) -not -path '*/node_modules/*'); do
+            (cd "$(dirname "$lock")" && bun install --frozen-lockfile)
+          done
+
+      # The single fleet entry point (fleet test baseline design 2026-11-24
+      # §4.5-4.7, ADR-0106): baseline, unit when present, declared include,
+      # declared suites, OS selection by the running platform. It fails closed
+      # when no test is discovered, so a job can never pass with zero tests.
+      - name: Run tests
+        run: bun scripts/test-runner.ts all
+
+      - name: Plan OS legs
+        id: plan-os
+        run: echo "os-legs=$(bun scripts/test-runner.ts all --plan-os)" >> "$GITHUB_OUTPUT"
+
+  # The declared-only OS matrix leg (fleet test baseline design 2026-11-24
+  # §4.9). An OS leg costs nothing unless the repository declares an
+  # OS-specific test (a `.<os>.test.ts` file or a suite `os` key), because the
+  # job-level `if` is evaluated before a runner starts. The ubuntu leg above
+  # already ran the OS-independent part, so each leg runs only its own
+  # platform's tagged files.
+  unit-tests-os:
+    name: Unit Tests (os)
+    needs: unit-tests
+    if: ${{ needs.unit-tests.outputs.os-legs != '[]' && vars.CI_SKIP_DEFAULT_UNIT_TESTS != 'true' }}
+    runs-on: ${{ matrix.os == 'win32' && 'windows-latest' || 'macos-latest' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.unit-tests.outputs.os-legs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.x"
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          if [ -f package.json ]; then bun install --frozen-lockfile; fi
+          for lock in $(find . -mindepth 2 -maxdepth 4 \( -name 'bun.lock' -o -name 'bun.lockb' \) -not -path '*/node_modules/*'); do
+            (cd "$(dirname "$lock")" && bun install --frozen-lockfile)
+          done
+
+      - name: Run OS-specific tests
+        shell: bash
+        # --os-scope specific keeps the files tagged for this platform only and
+        # is exempt from the baseline rules; it exits 0 with result=no-tests
+        # when nothing applies, so a stale matrix entry cannot fail the run.
+        run: bun scripts/test-runner.ts all --os-scope specific
+
   # PROJECT-JOBS-BEGIN
+  # Project-owned jobs (this region survives template upgrades; template-owned
+  # jobs above are authoritative and normalize per template v-now on every wave).
+  #
+  # The former `unit-tests` job (review F-15, removed 2026-11-22) ran the unit
+  # suite only behind the CI_SKIP_DEFAULT_UNIT_TESTS opt-out — a dead job with a
+  # misleading sibling name; the template's unit-tests job above is the fleet
+  # baseline entry point adopted 2026-11-29 (T-20261129-017) with different
+  # semantics: the test-runner `all` entry, currently result=opt-out per the
+  # recorded manifest opt-out. The 7000+-test unit suite's gating CI leg remains
+  # the quality.yml `coverage` job (bun run test:coverage, per-file budgets,
+  # python deps provisioned).
+  #
   # Real test battery (re-added 2026-09-30 — the 2026-09-22 configuration was
   # lost in the 2026-09-23 fleet resync; watch for recurrence, template reset
   # is the known cause). Tests import next/server (web-next deps) and spawn the
   # venv-first Python analysis path (python/requirements.txt into repo-root
-  # .venv).
+  # .venv). The ubuntu-24.04 runner pin is project-specific (T-20261129-017
+  # hand-merge; the project-owned region keeps the pin, quality.yml pins
+  # ubuntu-24.04 on every job too).
   test:
     name: Script Tests
-    runs-on: ubuntu-24.04 # LOCAL-PATCH(upstream-request: U-20261127-007)
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # LOCAL-PATCH(upstream-request: U-20261127-007)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Pinned to match every other job: "latest" silently changes the runtime
       # under the battery and makes a red run unreproducible.
@@ -159,25 +263,5 @@ jobs:
       # job (see the comment above the `test` job definition).
       - name: Run script tests
         run: bun run test:scripts
-
-  # test-python:
-  #   name: Python Tests
-  #   runs-on: ubuntu-24.04 # LOCAL-PATCH(upstream-request: U-20261127-007)
-  #   steps:
-  #     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # LOCAL-PATCH(upstream-request: U-20261127-007)
-  #     - uses: actions/setup-python@v4.6.0  # pin by SHA in real use
-  #       with:
-  #         python-version: "3.11"
-  #     - run: pip install -r requirements.txt
-  #     - run: pytest
-
-  # test-node:
-  #   name: Node.js Tests
-  #   runs-on: ubuntu-24.04 # LOCAL-PATCH(upstream-request: U-20261127-007)
-  #   steps:
-  #     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # LOCAL-PATCH(upstream-request: U-20261127-007)
-  #     - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-  #     - run: bun install
-  #     - run: bun test
 
   # PROJECT-JOBS-END

@@ -5,13 +5,20 @@ description: >
   to a source, a reference, and a verification state. Use when: building or
   updating an evidence or citation ledger, adding or superseding a ledger row,
   or resolving a decision record's evidence_refs to ledger rows (ADR-0061).
-  Owns the claim-to-source rows only; the ruling itself is the
-  decision-record skill and the gate mechanics are stage-gate-governance.
-version: 1.1.1
+  Owns the claim-to-source rows only; the ruling itself is the decision-record
+  skill.
+version: 1.2.0
 owner: pm
 status: active
-last_reviewed: 2026-08-25
+last_reviewed: 2026-11-27
 scope: common
+relates_to:
+  - skill: decision-record
+    type: composes_with
+  - skill: documentation-writing
+    type: follows
+  - skill: research-analysis
+    type: follows
 metadata:
   type: process
   triggers:
@@ -20,17 +27,7 @@ metadata:
     - ledger row
     - claim-to-source trace
     - supersede a ledger row
-relates_to:
-  - skill: decision-record
-    type: composes_with
-  - skill: stage-gate-governance
-    type: relates_to
 ---
-
-<!-- LOCAL-PATCH(upstream-request: U-20261127-006) — project-authored frontmatter deltas (scope/
-triggers/relates_to clarify claim-to-source ownership vs decision-record and
-stage-gate-governance); template-side overlay prose (co-consult T-20261007-014 paragraph,
-2026-11-26 last_reviewed) intentionally not merged this cycle. -->
 
 ## Purpose
 
@@ -65,6 +62,8 @@ The five columns are the common base. Variants MAY add requirements on top — s
 
 Canonical overlay example: co-news requires **2+ independent sources per material claim** (`NEWS-R1`, registered inline in its context file) and instantiates the base format with claim / source 1 / source 2 / receipt number / status columns in its `source-verification-ledger` skill. The two source columns and the receipt-number column are the overlay; the row-per-claim, fixed-column, status-tracked discipline is the base.
 
+Document-form overlay (co-consult, T-20261007-014): the `industry-research-pack` skill satisfies the same 2+ independent sources requirement in document shape — one document per source with a five-section per-source skeleton and figure-by-figure cross-validation against a named second source; a figure that lacks its second source carries the `⚠ SINGLE-SOURCE` warning mark instead of a ledger row. The pack is also a **citable substrate**: consumer deliverables cite its per-source documents per section rather than restating claims (the co-deck PR #135 contract — 114 slides citing per-slide source docs). Variants reaching the same discipline independently should teach one of these overlay forms rather than inventing a third convention.
+
 ### Registry-backed overlays (formal-var form)
 
 Some registry-backed variants carry their evidence plane as FORMAL VARIABLES instead of a prose ledger — machine-checked rows in a schema-governed registry (e.g. an evidence-variable registry with run-scoped snapshots), with calibration corpora or finding files attached as provenance. That is a legitimate overlay form of this skill: the row-per-claim discipline becomes row-per-VARIABLE, `verification` becomes the registry's verification metadata, and supersession happens through the registry's own reversal/amendment protocol. Whichever form a variant uses, decision records `evidence_refs[]` must resolve inside it — a registry key name for formal-var overlays, a ledger row ID for prose ledgers.
@@ -77,4 +76,4 @@ Some registry-backed variants carry their evidence plane as FORMAL VARIABLES ins
 
 ## Linking Evidence to Decision Records
 
-Decision records (see the `decision-record` skill) cite evidence through their `evidence_refs[]` frontmatter. Every entry must resolve to a ledger row (quote the claim text or a stable line ID) or a finding file under `docs/evidence/findings/`. A ruling that cites no evidence is incomplete; evidence that no ruling cites is unexamined background.
+Decision records (see the `decision-record` skill) cite evidence through their `evidence_refs[]` frontmatter. Every entry must resolve to an `EV-YYYYMMDD-NN` ledger-row ID in `docs/evidence/ledger.md` — that is the shape `scripts/validate-decisions.ts` enforces (finding files are cited in the record's body prose instead). A ruling that cites no evidence is incomplete; evidence that no ruling cites is unexamined background.

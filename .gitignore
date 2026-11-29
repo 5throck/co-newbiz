@@ -5,7 +5,7 @@
 !.env.sample
 
 # Python
-.venv
+.venv/
 __pycache__/
 *.pyc
 *.pyo
@@ -55,6 +55,10 @@ Desktop.ini
 *.sqlite
 *.db
 
+# --- Machine-local pipeline runtime state (scripts/lib/workspace-hygiene.ts
+# contract: gitignored runtime state lives under .pipeline-state/ — per-run
+# battery logs land here; never committed) ---
+.pipeline-state/
 
 # Antigravity/ZCode session-local state (plans, config — never shared)
 .zcode/
@@ -66,7 +70,8 @@ NUL
 # --- Sandbox for testing ---
 .sandbox/
 
-# memory/archive/ is tracked since 2026-11-19: DEC knowledge_refs evidence must survive on fresh clones. LOCAL-PATCH(upstream-request: U-20261119-001)
+# Archive directory ignored to save space (local preservation only)
+memory/archive/
 
 # Ignore test temp directories
 tests/.temp/
@@ -91,6 +96,14 @@ tests/.temp/
 .claude/helpers/graft-hooks.cjs
 .claude/helpers/graft-statusline.cjs
 <!-- /WORKSPACE-MANAGED -->
+
+# memory/archive/ is tracked since 2026-11-19: DEC knowledge_refs evidence must
+# survive on fresh clones. (T-20261129-017 hand-merge: the LOCAL-PATCH marker text
+# retired — the upstream fix landed validator-side, PR #2112. The policy lives
+# OUTSIDE the WORKSPACE-MANAGED block so upgrades never overwrite it. Note: the
+# template's in-block `memory/archive/` ignore line is authoritative inside the
+# block — already-tracked archive files are unaffected by ignore rules, but NEW
+# archive files need an explicit `git add -f memory/archive/<file>`.)
 *.sqlite-shm
 *.sqlite-wal
 

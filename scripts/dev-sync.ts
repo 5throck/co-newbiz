@@ -1,4 +1,66 @@
-// @version 1.53.0
+// @version 1.56.1
+// v1.56.1 (2026-11-29, T-20261129-021 — spec
+//          docs/designs/2026-11-29-ticket-lock-semaphore-v2-design.md §3-C):
+//          the step 3.88 blocking-arm repair guidance gains the locked-restore
+//          pointer — "prefer the locked path: the workspace-root ticket CLI's
+//          restore-file subcommand (ticket.ts restore-file <sourcePath>
+//          [storeDir]; workspace root only)" — for the ticket-file repair
+//          class of the verbatim-restore instruction. Wording-only: the gate's
+//          detection, tiers, and exit semantics are unchanged.
+// v1.56.0 (2026-11-29, U-20261129-005 — spec
+//          docs/designs/2026-11-29-graph-delta-log-l0-promotion-design.md):
+//          NEW STEP 4.64 — Graph Delta Log, inserted between 4.63 (skill
+//          registry sync) and the 4.65 Skill Graph Gate. Runs the delivered
+//          generator scripts/graph-delta-log.ts (v1.1.0, unchanged) in the
+//          only window where its committed-vs-derived docs/skill-graph.json
+//          diff can be non-empty — before 4.65's generate overwrites the
+//          file — persisting docs/graph-deltas/<YYYY>/<date>-<commit>-<scope>.json
+//          when the diff is non-empty (ADR-0084 Decision 7). Advisory by
+//          contract: the generator exits 0 on every failure mode and a
+//          non-zero exit here is a WARN, never a sync failure. Scope is
+//          variant.json's name falling back to 'common' (the generator's
+//          documented root default — absent at the workspace root, the
+//          variant name inside a project checkout), so one delivered wiring
+//          serves both layers. Idempotent per run: same-HEAD re-runs
+//          overwrite the same record; an empty diff writes nothing. This
+//          promotes the invocation co-safety proved at L3 (T-20261030-007,
+//          PR #226, step 4.64, evicted 2026-11-19 by core-script
+//          standardization adjudication T-20261119-003) to L0, where
+//          delivery makes it inherited by every variant instead of
+//          variant-owned. Provenance design:
+//          Projects/co-safety/docs/designs/2026-10-31-graph-delta-log-wiring-design.md.
+// v1.55.0 (2026-11-28, U-20261128-005 — spec
+//          docs/designs/2026-11-28-sync-worktree-robustness-design.md §5):
+//          NEW STEP 3.94 — worktree environment prep (self-provisioning),
+//          inserted between 3.9 and 3.95 so a fresh worktree provisions its
+//          own environment before the first test gate instead of failing
+//          noisily on an operator secret. The step delegates to the generic,
+//          variant-agnostic lib/worktree-prep.ts runEnvironmentPrep(): no-op
+//          unless <cwd>/variant.json exists (a root sync can never install
+//          inside Projects/*); nested `bun install` runs once per depth-2
+//          package dir whose node_modules is absent (external/ and Projects/
+//          excluded, dot-dirs skipped); the Python env is provisioned only
+//          when .venv/bin/python3 is absent AND the variant's
+//          script_manifest.provision.python hook is declared (run as
+//          `bun <path> --soft` — stamp-idempotent, failure degrades to a
+//          warning). Nothing is mirrored (no .env, no .venv copy —
+//          provisioning replaces mirroring; §5.4 ruling). Non-fatal: prep
+//          warnings print for triage; real breakage surfaces at the test
+//          gate. Warm layouts see the step as a zero-cost no-op.
+// v1.54.0 (2026-11-27, T-20261127-001a — spec
+//          docs/designs/2026-11-27-ticket-store-drift-and-nextid-design.md §3.3):
+//          step 3.87 learns the AMBIGUOUS vs NOT-FOUND distinction. The
+//          presentation/decision logic moved into helpers/ticket-drift.ts
+//          reportDriftFindings() (v1.1.0): a cited id resolving in MULTIPLE
+//          stores/archives (the typed AmbiguousTicketError from
+//          helpers/ticket-store.ts v1.16.0) is a provenance problem, NOT a
+//          loss — reported as a non-fatal AMBIGUOUS warning naming both paths,
+//          sync proceeds; a cited id resolving NOWHERE stays FATAL exit-1 with
+//          the unchanged diagnostic. Output for the pass/fatal shapes is
+//          byte-equivalent to v1.53.0. Ticket-store context: on 2026-11-26 the
+//          gate FATALed 7 cited ids whose true condition was cross-store
+//          ambiguity (T-20261126-001 double-resident governance+service), with
+//          the misleading "resolve in NO store or archive" wording.
 // v1.53.0 (2026-11-22, T-20261122-004 / U-20261122-010 — design
 //          docs/designs/2026-11-22-dev-sync-skill-graph-preconvergence-design.md):
 //          (1) NEW STEP 3.89 — skill-graph pre-convergence, inserted between
@@ -603,6 +665,7 @@ import {
 } from "./lib/spec-landing.ts";
 
 import { gitCleanEnvForShell } from "./lib/git-env.ts";
+import { runEnvironmentPrep } from "./lib/worktree-prep.ts";
 import { sharedPipelineFilesChanged, parseUnresolvedConflicts } from "./helpers/merge-state.ts";
 import { isDeliveredDiff, manifestHasUnresolvedErrors } from "./lib/upgrade-policy.ts";
 import { detectVersionBumps, hasTestUnitScript } from "./helpers/version-bump.ts";
@@ -617,7 +680,7 @@ import {
 } from "./helpers/commit-message.ts";
 import { localDateISO } from "./lib/local-date.ts";
 import { isAgentMdPath, bumpMechanicalLastUpdated } from "./helpers/agent-mechanical-date-bump.ts";
-import { driftCheck } from "./helpers/ticket-drift.ts";
+import { driftCheck, reportDriftFindings } from "./helpers/ticket-drift.ts";
 import { owedBlocks, parseBlocks, unionScan, wellFormedScan } from "./helpers/memory-union-verify.ts";
 import { classifyWorkspaceHygieneResidue, formatHygieneResidueReport } from "./lib/workspace-hygiene.ts";
 import { formatSpecCheckHint, parseAuditFailLines } from "./lib/audit-fail-hint.ts";
@@ -1471,21 +1534,17 @@ if (fs.existsSync(path.join("memory"))) {
     serviceDir: path.join("tickets"),
     governanceDir: path.join("tickets", "governance"),
   });
-  if (drift.unresolved.length > 0) {
-    console.error(
-      `${RED}✗ Step 3.87: ticket-store memory-drift — ${drift.unresolved.length} cited ticket id(s) resolve in NO store or archive (of ${drift.cited} cited)${RESET}`,
-    );
-    for (const f of drift.unresolved) {
-      console.error(`   ${f.id} cited at ${f.file}:${f.line}`);
-    }
-    console.error(
-      "  Fix: restore the vanished ticket file (check tickets/governance/archive, git history of tickets/), or correct the citation in the named memory file if it is a typo.",
-    );
-    if (import.meta.main) process.exit(1);
-  }
-  console.log(
-    `${GREEN}✓ Step 3.87: ticket-store memory-drift check passed (${drift.cited} distinct cited id(s), all resolve)${RESET}`,
-  );
+  // v1.54.0 (T-20261127-001a, spec
+  // docs/designs/2026-11-27-ticket-store-drift-and-nextid-design.md §3.3): the
+  // presentation/decision logic moved into helpers/ticket-drift.ts
+  // reportDriftFindings() so the FATAL semantics have ONE definition shared with
+  // ticket.ts doctor and the replay tests. Verdicts: "fatal" (a cited id resolves
+  // NOWHERE — silent-loss candidate) exits 1 exactly as before; "ambiguous" (an id
+  // resolves in MULTIPLE stores — the AMBIGUOUS provenance shape that FATALed every
+  // sync here on 2026-11-26 with the misleading not-found diagnostic) is NON-FATAL:
+  // the warning names both paths and the sync proceeds; "pass" is the all-clear.
+  const driftVerdict = reportDriftFindings(drift);
+  if (driftVerdict === "fatal" && import.meta.main) process.exit(1);
 }
 
 // 3.88 Memory session-block union-verify (BLOCKING for post-activation merges
@@ -1526,7 +1585,7 @@ if (fs.existsSync(path.join("memory"))) {
       console.error(`   ${r.file} @ merge ${r.commit.slice(0, 12)}:`);
       for (const f of r.findings) console.error(`     [${f.kind}] ${f.detail}`);
       console.error(
-        `   Fix: compare git show ${r.commit}:${r.file} against git show ${r.commit}^1:${r.file} and git show ${r.commit}^2:${r.file}; restore the named block(s) INTO ${r.file} in the working tree as separate '---'-delimited block(s), verbatim, then re-run /sync — the repair is committed forward (the session-block replace spares union-owed blocks).`,
+        `   Fix: compare git show ${r.commit}:${r.file} against git show ${r.commit}^1:${r.file} and git show ${r.commit}^2:${r.file}; restore the named block(s) INTO ${r.file} in the working tree as separate '---'-delimited block(s), verbatim, then re-run /sync — the repair is committed forward (the session-block replace spares union-owed blocks). For a named block that cites ticket-file repair, prefer the locked path — the workspace-root ticket CLI's restore-file subcommand (ticket.ts restore-file <sourcePath> [storeDir]; byte-identical restore under the ticket pair lock; spec 2026-11-29-ticket-lock-semaphore-v2 §3-C; workspace root only).`,
       );
     }
     if (import.meta.main) process.exit(1);
@@ -1730,6 +1789,32 @@ if (fs.existsSync(specRegPath)) {
   console.log(
     `${YELLOW}   Activate it: create docs/designs/<spec-id>-design.md, then bun scripts/spec-register.ts --file <design-doc> --source manual${RESET}`,
   );
+}
+
+// 3.94 Environment prep (U-20261128-005; non-fatal — spec
+//      docs/designs/2026-11-28-sync-worktree-robustness-design.md §5). Runs
+//      BEFORE the first test gate so a fresh worktree self-provisions instead
+//      of failing noisily on an operator secret (nested bun install, .venv).
+//      Project-scoped by construction: the runner no-ops unless
+//      <cwd>/variant.json exists, so a workspace-root sync can never
+//      bun install inside Projects/*. Warm layouts are zero-cost
+//      (absent-node_modules enumeration + .venv-present skip). Nothing is
+//      mirrored — no .env, no .venv copy; the Python env is provisioned through
+//      the variant-declared script_manifest.provision.python hook
+//      (`--soft`: a failure degrades to a warning, never blocks a docs-only
+//      sync). The step itself is non-fatal: a failed install surfaces at the
+//      test gate with the prep warning printed here for triage.
+if (fs.existsSync("variant.json")) {
+  console.log("📋 Step 3.94: Worktree environment prep (self-provisioning)...");
+  const prep = await runEnvironmentPrep(process.cwd());
+  if (prep.nestedInstalled.length > 0) {
+    console.log(`   nested installs: ${prep.nestedInstalled.map((d) => path.relative(process.cwd(), d)).join(", ")}`);
+  }
+  if (prep.python === "ran") console.log(`   python env provisioned via ${prep.pythonCommand} --soft`);
+  if (prep.python === "present") console.log("   python env already provisioned (.venv present) — skipped");
+  for (const w of prep.warnings) console.warn(`${YELLOW}   ⚠️  ${w}${RESET}`);
+} else {
+  console.log("📋 Step 3.94: Worktree environment prep — skipped (workspace-root context, no variant.json)");
 }
 
 // 3.95 QA Pre-checks (non-fatal — unique checks from qa-gate.ts)
@@ -2168,6 +2253,45 @@ if (isWorkspaceRoot && fs.existsSync("scripts/sync-skill-registries.ts")) {
       if (regSyncErr) console.warn(regSyncErr);
     }
   }
+}
+
+// 4.64 Graph Delta Log — capture the structural diff between the committed
+//     docs/skill-graph.json and a freshly built graph BEFORE the 4.65 gate
+//     regenerates the file (the only window in the pipeline where that diff
+//     can be non-empty). Persists
+//     docs/graph-deltas/<YYYY>/<YYYY-MM-DD>-<commit>-<scope>.json when the
+//     diff is non-empty (ADR-0084 Decision 7, design §5.5); the record is
+//     staged by step 6.5 as pipeline output and lands in this run's commit.
+//     MUST be advisory: the generator exits 0 on every failure mode, and a
+//     non-zero exit here is a WARN, never a sync failure — the channel is
+//     evidence, not a build gate. Scope is variant.json's name, falling back
+//     to 'common' (the generator's documented root default — absent at the
+//     workspace root, the variant name inside a project checkout), so one
+//     delivered wiring serves both layers. Idempotent per run: same-HEAD
+//     re-runs overwrite the same record file; an empty diff writes nothing.
+//     Promoted to L0 per U-20261129-005. Provenance: co-safety
+//     docs/designs/2026-10-31-graph-delta-log-wiring-design.md (T-20261030-007,
+//     PR #226; project-local step evicted 2026-11-19 by T-20261119-003).
+//     Design: docs/designs/2026-11-29-graph-delta-log-l0-promotion-design.md
+if (fs.existsSync("scripts/graph-delta-log.ts")) {
+  console.log("📋 Step 4.64: Graph delta log...");
+  let deltaScope = "common";
+  try {
+    const variantCfg = JSON.parse(fs.readFileSync("variant.json", "utf-8"));
+    if (variantCfg && typeof variantCfg.name === "string" && variantCfg.name) deltaScope = variantCfg.name;
+  } catch {
+    /* keep 'common' when variant.json is absent or unreadable */
+  }
+  const deltaRes = await $`bun scripts/graph-delta-log.ts --scope ${deltaScope}`.nothrow();
+  if (deltaRes.exitCode !== 0) {
+    console.warn(
+      `${YELLOW}⚠️  Step 4.64: graph-delta-log exited ${deltaRes.exitCode} — continuing sync (non-blocking)${RESET}`,
+    );
+  } else {
+    console.log(`${GREEN}✓ Step 4.64: graph delta check complete (record written only on non-empty diff)${RESET}`);
+  }
+} else {
+  console.log("📋 Step 4.64: skipped — graph-delta-log not present in this context");
 }
 
 // 4.65 Skill Graph Gate — generates and verifies skill relationship graph (ADR-0060

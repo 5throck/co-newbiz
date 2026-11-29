@@ -1,7 +1,208 @@
 #!/usr/bin/env bun
 /**
  * Template Lifecycle Validation Script
- * @version 1.75.0
+ * @version 1.90.0
+ *
+ * v1.90.0 (2026-11-29, U-20261129-001 — spec
+ *          docs/designs/2026-11-29-designlint-scanroots-and-ssot-sentence-design.md,
+ *          DEC-20261129-003): the workspace-schema hash-parity canonicalization
+ *          (T-20261026-017) gains a second sanctioned delta — designLint
+ *          .scanRoots is normalized away on both sides before comparison,
+ *          because the value is checkout-scoped configuration: the L1 copy
+ *          (templates/common) now carries [] (the honest fleet-wide default,
+ *          per-checkout resolution via helpers/design-lint-roots.ts) while the
+ *          L0 copy keeps ["templates/co-design/playground/src"] (exists at the
+ *          workspace root; arms the root gate's template-tree scan). The L1
+ *          copy's _notes.root_allowlist_divergence documents both deltas.
+ *          canonicalWsSchemaForParity is exported (collectSyncDetectionIssues
+ *          precedent) so tests/unit/design-lint-config-defaults.test.ts pins
+ *          the sanctioned-delta acceptance AND that unrelated divergence still
+ *          fails. Prior: v1.89.0 (2026-11-28, T-20261128-004 — design
+ * v1.89.0 (2026-11-28, T-20261128-004 — design
+ *          docs/designs/2026-11-28-origin-l2-drift-design.md §3.3): the
+ *          variant-common-shadow allowlist gains entry class "fork" for the
+ *          DEC-20261128-001 legitimate variant forks of common skill twins. A
+ *          fork entry declared on a skill's ORIGIN path
+ *          (`skills/<name>/SKILL.md`) covers that skill's five platform-mirror
+ *          projections too (`.claude|.codex|.gemini|.agents|.hermes/skills/…`
+ *          — mirrors are projection surfaces of the same forked copy). Fork
+ *          instances are removed from the undeclared count (the collapsed
+ *          WARN flood for the declared paths disappears) and the check asserts
+ *          only the fork contract: the variant origin copy carries
+ *          `scope: co-<variant>` and version ≥ 1 — violations report
+ *          `fork-contract-violation` and are treated as undeclared while the
+ *          contract is broken. Pure helpers exported for tests:
+ *          forkEntryCoversInstance, forkContractViolation; ShadowReport gains
+ *          forkContract[]. The 11 declared fork paths (12 pair-declarations,
+ *          project-review shared by co-safety/co-work) cover the 7 re-derived
+ *          L2-AHEAD forks and the 5 post-heal retained co-safety copies whose
+ *          variant identity frontmatter survives the T-004 body re-sync.
+ * v1.88.0 (2026-11-28, T-20261127-009): the variant-specific command allowlist
+ *          (Check 6) admits "security-check.toml" next to "security-check.md" —
+ *          the rendered Gemini counterpart (.gemini/commands is TOML-only per
+ *          T-20261013-009 phase 2, and the audit Command parity check requires
+ *          the .toml beside the .claude SSOT .md). templates/co-develop now
+ *          ships the rendered .toml (hand-written .md retired).
+ * v1.87.0 (2026-11-21, design docs/designs/2026-11-21-humanize-seed-country-profiles-design.md
+ *          Part C, T-20261121-002): new WARN-only check `market-scope-country` (B-10) —
+ *          the market_scope(deps) ↔ country_config(variant) advisory consistency rule.
+ *          For each variant, each external-deps seed entry whose `market_scope` includes
+ *          "KR" requires "KR" in the carrying variant's country_config.supported; a
+ *          violation emits one WARN row naming the dep id. Rulings baked in: (1)
+ *          "ko-language" members are categorically EXEMPT in both directions — language
+ *          scope NEVER implies country scope and vice versa (ADR-0057 §5, country ≠
+ *          language; the exemption is the load-bearing doctrine pin,
+ *          tests/unit/validate-templates-market-scope-country.test.ts); (2) unknown
+ *          market_scope values are skipped here — verify V10 already warns on them
+ *          (T-20261121-001 §5.2), one warning per unknown value; (3) direction is
+ *          ONE-WAY dep → variant (declaring KR without KR-scoped deps is fine — market
+ *          capability ≠ dependency carriage); (4) severity is WARN, never FAIL —
+ *          consistent with T-20261121-001's advisory phase-1 posture, escalation to FAIL
+ *          is a future ruling; (5) scope is template seeds only (project manifests have
+ *          their own flows; seed-vs-project divergence stayed deferred, T-001 §5.5);
+ *          (6) NOT behavioral gating — fetch/install filtering by country remains
+ *          T-20261121-001 N1, untouched. Decision logic extracted as the pure exported
+ *          helper collectMarketScopeCountryIssues (the scripts/lib/country-scoped-agents.ts
+ *          pure-helper precedent); the check reads the two surfaces the validator already
+ *          loads (the variant's seed JSON — already parsed by checkExternalDepLicense's
+ *          parser — and variant.json), no new IO surfaces. scripts/lib/external-deps.ts
+ *          is UNTOUCHED (zero L1 lib churn, design G5).
+ * v1.86.0 (2026-11-18, spec docs/designs/2026-11-17-sync-auto-detection-design.md §5.1,
+ *          DEC-20261117-06; detection batch PR-C, T-20261118-001): new check `sync-detection` —
+ *          a variant.json `syncDetection` block (optional top-level key, absent = OFF per the
+ *          §5.1 gate ruling) is shape-checked wherever a variant.json is read: template
+ *          variants (Check 2 loop, B-07 arm) and delivered Projects/<name>/variant.json
+ *          (checkProjectSyncDetectionGates, the fleet-wide sibling of the ADR-0091 R3
+ *          country_config check). The shape ruling is reused verbatim from
+ *          parseSyncDetection (scripts/detect-backport.ts v1.0.0 — the SSOT the detector
+ *          itself runs, so the validator and the runtime gate can never diverge): non-object
+ *          block, non-boolean/missing `enabled`, `max_tickets_per_sync` outside 1..5 or
+ *          non-integer, and `retired_tokens` not an array of strings each FAIL loudly with a
+ *          clear message — a silently ignored misconfigured gate would defeat the opt-in
+ *          (detector treats a malformed block as OFF + WARN; the validator owns the FAIL).
+ *          A present-and-valid block passes; the absent key is a no-op (every project starts
+ *          OFF by omission). schema registration pin: the block is declared in
+ *          docs/workspace-schema.json variant_extensions._shared.syncDetection and its
+ *          hand-maintained L1 pair templates/common/docs/workspace-schema.json.
+ * v1.85.0 (2026-11-17, design docs/designs/2026-11-17-template-lifecycle-batch-design.md §4.2,
+ *          DEC-20261117-05; T-20261116-004 batch PR-5): `variant-common-shadow` gains the
+ *          `zone-override` allowlist class (O-9 Option A — checker-side, no delivery change).
+ *          For an entry { class: "zone-override", zones: [...] } both sides of the byte comparison
+ *          have their managed-zone content (VARIANT-ROLE-BOUNDARY in docs/governance/agents/
+ *          workflows.md — markers follow the shared `<!-- <zone>-START/END -->` convention of
+ *          helpers/scaffold-markers.ts / the docs-zone generator propagate-to-templates.ts B-A10)
+ *          replaced with an empty span BEFORE comparing: an in-zone-only delta normalizes
+ *          byte-equal and goes silent; divergence reaching outside the zones reports
+ *          `shadow-out-of-zone-drift` (WARN). Two structural assertions join the same check:
+ *          `shadow-common-zone-dirty` (common's zone is missing or carries content — zone content
+ *          belongs to variants; the canonical empty form is the B-A10 placeholder,
+ *          CANONICAL_EMPTY_ZONE_CONTENT) and `shadow-zone-nested-markers` (variant zone content
+ *          nests a managed marker — no nested merge semantics for docs zones). A zone-override
+ *          path missing its markers on either side fail-closes as out-of-zone drift. The `tracked`
+ *          class and its commonSha256 guard are unchanged. computeShadowSet takes the parsed
+ *          allowlist entries as a new optional 4th arg; classifyShadows takes the variant dirs as
+ *          a new optional 4th arg (variant-side zone reads); pure helpers
+ *          zoneMarkers/stripManagedZones/extractZoneContent/CANONICAL_EMPTY_ZONE_CONTENT exported.
+ *          The co-learning workflows.md allowlist entry converts tracked → zone-override in the
+ *          same PR (atomic switch, design §4.3); the template copy itself stays untouched. Version
+ *          takes 1.85.0 because v1.84.0 was consumed by DEC-20261117-07 (this design's §4.2
+ *          originally reserved it).
+ * v1.84.1 (2026-11-17, design docs/designs/2026-11-17-new-project-precheck-argv-design.md §3.1, T-20261117-009):
+ *          delete the two unconditional `TRACE mirror-check` / `TRACE verdict` console.log calls (since cd8a3e496)
+ *          that polluted stdout (260 lines, even with --json). No check semantics change; the classifier is now
+ *          pinned by a table test instead. (Design PR-5 zone-override work still takes v1.85.0.)
+ * v1.84.0 (2026-11-17, DEC-20261117-07, design docs/designs/2026-11-17-template-lifecycle-batch-design.md
+ *          Amendment 1; T-20261116-003 lifecycle PR-4): CV-02 gains a narrow convergence exemption — a
+ *          templates/co-<variant>/<rel> candidate whose head bytes are IDENTICAL to its common twin
+ *          templates/common/<rel> no longer fails, because "equal version ⇒ same content" is then true
+ *          again and the unbumped-edit hazard cannot occur. Absent or divergent twin still fails. No other
+ *          check changes. (Design PR-5 zone-override work now takes v1.85.0.)
+ * @version 1.83.0
+ *
+ * v1.83.0 (2026-11-16, design docs/designs/2026-11-16-ticket-batch-dev-sync-upgrade-drift-design.md §4, T-20261114-012):
+ *          new WARN-only check `variant-common-shadow` — a templates/co-* file that shadows a templates/common
+ *          file (same relative path, bytes differ after LF normalization) must be declared in the root-only
+ *          docs/templates/variant-shadow-allowlist.json (variant-owned | tracked + commonSha256). Reports
+ *          shadow-undeclared (one WARN per variant), shadow-common-moved, shadow-allowlist-stale. Never fails.
+ * @version 1.82.0
+ *
+ * v1.82.0 (2026-11-14, spec docs/designs/2026-11-14-consult-output-destination-and-constitution-refs-ruling.md
+ *          Wave B pin, U-20261113-009): new WARN arm `agents-md-output-destination-pin` — every template
+ *          AGENTS.md §7 must carry the Output Destination Mapping marker phrase ("Output Destination
+ *          Mapping in the project context doc"), the two-tier deliverable-routing sentence from the
+ *          consult-output-destination ruling. §7 is variant-body content with no propagation mechanism;
+ *          without the pin the 16-file wave can silently rot (agents-md-destructive-file-ops-pin precedent).
+ * @version 1.81.0
+ *
+ * v1.81.0 (2026-11-13, merge of parallel v1.80.0 waves U-20261112-013 + U-20261112-010): version consolidation — content unchanged from the two v1.80.0 notes below.
+ * v1.80.0 (2026-11-13, U-20261112-013): new check `hook-command-targets` — every
+ *          script-file target extracted from hook `command` strings in template
+ *          platform settings (common + every variant: .claude/settings.json,
+ *          .gemini/settings.json, .codex/hooks.json) must exist in the effective
+ *          template tree (the variant dir, else the templates/common fallback —
+ *          hooks are delivered by both layers). Resolves ${VAR}/ and $(...)/
+ *          prefixes; targets on upgrade-policy's TRAIL_RETIRED_SEEDS are skipped
+ *          (the graft-era seeds are deliberately deleted and their hook references
+ *          re-pointed by hook-dedupe — a retained reference is not a template
+ *          defect). Fail-on-missing: a dangling hook target ships a broken
+ *          session to every scaffold (the deleting-.trail/hook.cjs class passed
+ *          audit, parity and CI before this arm). Pure primitives
+ *          collectHookCommands / extractHookScriptTargets exported for tests.
+ *
+ * v1.80.0 (2026-11-13, U-20261112-010, design
+ *          docs/designs/2026-11-12-abap-delivery-docs-batch-design.md §U-010): TB-01 arm widened —
+ *          (1) HERMES.md/CODEX.md trail parity (templates/common seed == variant copy where the
+ *          variant carries the file); (2) graft-era block detection (Error) in every instruction
+ *          file (AGENTS/CLAUDE/GEMINI/CODEX/HERMES) across templates/common + every variant — the
+ *          2026-11-08 fleet standard missed the 15 variant HERMES.md copies and
+ *          co-architect/CODEX.md, and the tool-owned block sits outside every managed zone so
+ *          nothing else saw the drift. Primitives: lib/trail-block-parity.ts v1.1.0.
+ * v1.79.1 (2026-11-12, design docs/designs/2026-11-12-sync-ownership-and-common-automation-engineer-design.md
+ *          D2/D5, AE-1): VA-02 WORKSPACE_ROOT_AGENTS drops automation-engineer, which becomes a
+ *          common agent (Medium) and may appear in variant AGENTS.md rows.
+ *
+ * v1.79.0 (2026-11-12, U-20261112-005 PR-1, design
+ *          docs/designs/2026-11-12-skill-lifecycle-record-delivery-design.md §4.6, D6/D10/D11):
+ *          new check SLR (skill lifecycle record coverage, parity, leak, owner) — evaluated by
+ *          generate-skill-lifecycle-records.ts evaluateSlr and gated by
+ *          scripts/skill-record-enforcement.json: enforce:false (the shipped state) reports WARN
+ *          lines only and never fails; enforce:true makes every finding an error. One line per
+ *          (rule, variant). Pure core unit-pinned by tests/unit/validate-templates-skill-records.test.ts.
+ *
+ * v1.78.0 (2026-11-11, DEC-20261111-01 PR-D, design
+ *          docs/designs/2026-11-11-upgrade-overwrite-protection-design.md §4.8 V1):
+ *          new blocking check CV-02 `same-version-content-change` — a modified
+ *          templates/** file (.ts/.mjs @version, SKILL.md/agents frontmatter version,
+ *          doc inline footer version) whose bytes differ from the base (CV02_BASE, else
+ *          merge-base HEAD origin/main, else HEAD) while its version is unchanged.
+ *
+ * v1.77.0 (2026-11-11, T-20261110-012 Scope C2 — DEC-20261110-04 PR-3, design
+ *          docs/designs/2026-11-10-delivery-gating-hardening-design.md §4 C-E):
+ *          new blocking check CV-01 `common-script-version` — every .ts under
+ *          templates/common/scripts/ (tests included) carries an @version header;
+ *          an unversioned common script can never pass upgrade-project's
+ *          SYNC_IF_NEWER gate. Named CV-01 because B-10 is the variant
+ *          scripts-layout check.
+ *
+ * v1.76.1 (2026-11-11, U-20261111-001 from co-deck, spec
+ *          docs/designs/2026-11-11-co-deck-upstream-fixes-design.md §U-001): drop the
+ *          module top-level `templates/ directory not found` guard and its
+ *          import-time process.exit(1). In a project (L3) root without templates/
+ *          that exit preempted main()'s own "not applicable" skip, so the direct
+ *          run exited 1 instead of 0. main() is now the only absence handler.
+ *          Also carries the graft-mcp-surfaces pattern extension (.agents/mcp.json
+ *          surface, enabledMcpjsonServers list entries, graft Bash/MCP permissions).
+ *
+ * v1.76.0 (2026-11-08, spec docs/designs/2026-11-08-graft-mcp-corrective-pass-design.md
+ *          R2, T-20261108-010): new check `graft-mcp-surfaces` — every template MCP
+ *          surface (common + each co-* dir: .gemini/settings.json, .codex/config.toml,
+ *          opencode.json, .mcp.json, .claude/settings.json) must carry ZERO graft-era
+ *          registrations (a `graft` server key, a [mcp_servers.graft] block, a graft
+ *          command, or an @nanonets/graft argv). The 2026-11-08 flip (#1927) emptied
+ *          these; this check pins it — a template re-introducing a graft registration
+ *          fails validation instead of silently shipping to scaffolds and JSON_MERGE
+ *          deliveries. Renaming-documentation prose (CODEX.md, design docs) is not
+ *          scanned.
  *
  * v1.75.0 (2026-11-08, spec docs/designs/2026-11-08-trail-fleet-standard-design.md
  *          §5.4 — DEC-20261108-01 R1/R3): new arm `trail-block-parity` (TB-01) —
@@ -527,8 +728,9 @@
  *          call site, so the module is import-safe.
  */
 
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, type Dirent } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 
 const _TRACKED_CO_VARIANTS: Set<string> | null = (() => {
   try {
@@ -582,9 +784,17 @@ import {
   auditFixedTargets,
 } from "./lib/propagation-map-schema.ts";
 import { scrubConstitutionRefs } from "./lib/constitution-scrub.ts";
+import {
+  evaluateSlr,
+  fsTree as slrFsTree,
+  parseEnforcementFlag,
+  parseOwnerMap,
+  slrIssues,
+} from "./generate-skill-lifecycle-records.ts";
 import { PLATFORMS } from "./validate-model-registry.ts";
 import { PLATFORM_AGENT_ADAPTERS } from "./sync-agent-mirrors.ts";
 import { loadSkillGraph, findCapabilityDivergence } from "./lib/skill-graph-compat.ts";
+import { parseSyncDetection } from "./detect-backport.ts";
 import { listFleetProjects } from "./lib/fleet.ts";
 import { evaluateScaffoldPackageContract } from "./lib/package-merge.ts";
 import { parseGeneratorManifest, validateManifestAgainstRoot } from "./lib/generator-manifest.ts";
@@ -595,6 +805,7 @@ import {
   evaluateLicensePolicy,
   evaluateInstallDirConvention,
   scanExcludedComponents,
+  type ExternalDepsManifest,
 } from "./lib/external-deps.ts";
 import {
   extractKeyedBlocks,
@@ -603,9 +814,9 @@ import {
   extractCommonAgentsBlock,
   compareCommonAgentsBlock,
 } from "./lib/managed-block-parity.ts";
-import { extractTrailBlock, compareTrailBlock } from "./lib/trail-block-parity.ts";
+import { extractTrailBlock, compareTrailBlock, countGraftBlocks } from "./lib/trail-block-parity.ts";
 import { MANAGED_SKELETON_SECTIONS, validateSkeletonRegistry } from "./lib/platform-skeleton-merge.ts";
-import { MERGE_MANAGED_FILES, SCAFFOLD_COMMON_OWNED_FILES } from "./lib/upgrade-policy.ts";
+import { MERGE_MANAGED_FILES, SCAFFOLD_COMMON_OWNED_FILES, TRAIL_RETIRED_SEEDS } from "./lib/upgrade-policy.ts";
 import { SCAFFOLD_MARKER_SOURCES, isCanonicalPmStubBody } from "./helpers/scaffold-markers.ts";
 
 interface VariantManifest {
@@ -630,6 +841,12 @@ interface ValidationIssue {
   fix?: string;
 }
 
+/** Non-failing, explicitly reasoned exemptions (v1.84.0 CV-02 convergence; reported in JSON too). */
+interface ValidationExemption {
+  check: string;
+  message: string;
+}
+
 interface ValidationResult {
   variantsScanned: number;
   errors: ValidationIssue[];
@@ -650,12 +867,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
 const TEMPLATES_DIR = join(ROOT, "templates");
 
-if (!existsSync(TEMPLATES_DIR)) {
-  console.error(`\x1b[31m[ERROR] templates/ directory not found at: ${TEMPLATES_DIR}\x1b[0m`);
-  if (import.meta.main) {
-    process.exit(1);
-  }
-}
+// No import-time guard for a missing templates/ (U-20261111-001): project (L3)
+// roots carry no templates/ tree, and main() already skips cleanly with exit 0
+// ("not applicable: no templates/common"). An import-time process.exit(1) here
+// preempted that skip and made every project review baseline fail falsely.
 
 const args = process.argv.slice(2);
 const JSON_MODE = args.includes("--json");
@@ -665,9 +880,174 @@ const variantArg = (() => {
 })();
 
 const issues: ValidationIssue[] = [];
+const exemptions: ValidationExemption[] = [];
+
+/** v1.76.0 (R2, graft-mcp-corrective-pass-design): every template MCP surface
+ * carries ZERO graft-era registrations — pins the 2026-11-08 mcpServers flip
+ * (PR #1927). Renaming-documentation prose is not scanned. */
+function checkGraftMcpSurfaces(): void {
+  const GRAFT_PATTERNS = [
+    /"graft"\s*:/,
+    /\[mcp_servers\.graft\]/,
+    /"command"\s*:\s*"graft"/,
+    /@nanonets\/graft/,
+    /"graft"\s*[,\]]/, // enabledMcpjsonServers-style list entry
+    /Bash\((?:npx )?graft(?:-dev)?:/, // graft-era Bash permissions
+    /mcp__graft__graft_/, // graft-era MCP tool permissions
+  ];
+  const SURFACES = [
+    ".gemini/settings.json",
+    ".codex/config.toml",
+    "opencode.json",
+    ".mcp.json",
+    ".agents/mcp.json",
+    ".claude/settings.json",
+  ];
+  const dirs = [{ label: "common", dir: join(TEMPLATES_DIR, "common") }];
+  if (existsSync(TEMPLATES_DIR)) {
+    for (const entry of readdirSync(TEMPLATES_DIR, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name.startsWith("co-"))
+        dirs.push({ label: entry.name, dir: join(TEMPLATES_DIR, entry.name) });
+    }
+  }
+  let scanned = 0;
+  for (const { label, dir } of dirs) {
+    for (const surf of SURFACES) {
+      const abs = join(dir, surf);
+      if (!existsSync(abs)) continue;
+      scanned++;
+      const text = readFileSync(abs, "utf-8");
+      const hit = GRAFT_PATTERNS.find((re) => re.test(text));
+      if (hit) {
+        fail(
+          label,
+          "graft-mcp-surfaces",
+          `${abs} carries a graft-era MCP registration (matched ${hit}) — the mcpServers flip (PR #1927, spec docs/designs/2026-11-08-graft-mcp-corrective-pass-design.md) requires trail-era entries only`,
+          'Remove the graft server entry / block and ensure the trail entry (command "trail", args ["mcp"]) — see the corrective-pass design R1',
+        );
+      }
+    }
+  }
+  if (scanned === 0) pass("graft-mcp-surfaces: no template MCP surfaces found — vacuous pass");
+  else if (!JSON_MODE)
+    pass(`graft-mcp-surfaces: ${scanned} template MCP surface(s) carry zero graft-era registrations`);
+}
+
+// ── U-20261112-013: hook-command-target existence (v1.80.0) ──────────────────
+
+/**
+ * Recursively collect every string value under a `command` key (pure, exported
+ * for tests). Structure-agnostic on purpose: Claude settings wrap hooks in
+ * matcher groups, Gemini mixes flat and wrapped shapes, Codex hooks.json nests
+ * differently — walking for "command" strings covers all three without
+ * structural assumptions.
+ */
+export function collectHookCommands(node: unknown, out: string[] = []): string[] {
+  if (typeof node === "string") return out;
+  if (Array.isArray(node)) {
+    for (const child of node) collectHookCommands(child, out);
+    return out;
+  }
+  if (node && typeof node === "object") {
+    for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+      if (key === "command" && typeof value === "string") out.push(value);
+      else collectHookCommands(value, out);
+    }
+  }
+  return out;
+}
+
+/**
+ * Extract template-relative script-file targets from one hook command string
+ * (pure, exported for tests). Only script-file targets (.ts/.cjs/.mjs/.js) are
+ * extracted — bare commands like `git config core.hooksPath .githooks` carry no
+ * checkable file target. Recognized prefixes:
+ *  - `node "${CLAUDE_PROJECT_DIR:-.}/.trail/hook.cjs"`  → `.trail/hook.cjs`
+ *  - `bun "$(git rev-parse --show-toplevel)/scripts/hooks/x.ts"` → `scripts/hooks/x.ts`
+ *  - `bun scripts/sync-md.ts` → `scripts/sync-md.ts`
+ */
+export function extractHookScriptTargets(command: string): string[] {
+  const targets: string[] = [];
+  const re = /(?:\$\{[^}]*\}|\$\([^)]*\))?\/?((?:[A-Za-z0-9_@.\-]+\/)*[A-Za-z0-9_@.\-]+\.(?:ts|cjs|mjs|js))/g;
+  let m: RegExpExecArray | null = re.exec(command);
+  while (m !== null) {
+    // Normalize the captured path (leading "./", double slashes) to a
+    // template-relative form.
+    const path = m[1].replace(/^\.\//, "").replace(/\/\//g, "/");
+    if (path && !targets.includes(path)) targets.push(path);
+    m = re.exec(command);
+  }
+  return targets;
+}
+
+/**
+ * v1.80.0 (U-20261112-013): every hook `command` script target in the template
+ * platform settings surfaces must exist in the effective template tree — the
+ * variant dir first, then the templates/common fallback (hooks are delivered
+ * from both layers). Fail-on-missing: a dangling target (the deleting-
+ * `.trail/hook.cjs` class) passed audit, platform parity and CI before this
+ * arm. TRAIL_RETIRED_SEEDS targets are skipped: the graft-era seeds are
+ * deliberately deleted by upgrade-policy and their hook references re-pointed
+ * by the hook-dedupe normalize, so a retained reference is not a template
+ * defect (every variant template still carries them pending that normalize).
+ */
+function checkHookCommandTargets(): void {
+  const SURFACES = [".claude/settings.json", ".gemini/settings.json", ".codex/hooks.json"];
+  const dirs = [{ label: "common", dir: join(TEMPLATES_DIR, "common") }];
+  if (existsSync(TEMPLATES_DIR)) {
+    for (const entry of readdirSync(TEMPLATES_DIR, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name.startsWith("co-"))
+        dirs.push({ label: entry.name, dir: join(TEMPLATES_DIR, entry.name) });
+    }
+  }
+  const retiredSeeds = new Set<string>(TRAIL_RETIRED_SEEDS);
+  let checked = 0;
+  let missing = 0;
+  for (const { label, dir } of dirs) {
+    for (const surf of SURFACES) {
+      const abs = join(dir, surf);
+      if (!existsSync(abs)) continue;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(readFileSync(abs, "utf-8"));
+      } catch {
+        fail(label, "hook-command-targets", `${abs} is not valid JSON — hook command targets cannot be verified`);
+        continue;
+      }
+      for (const command of collectHookCommands(parsed)) {
+        for (const target of extractHookScriptTargets(command)) {
+          if (retiredSeeds.has(target) || retiredSeeds.has(`/${target}`)) continue;
+          const variantCopy = join(dir, target);
+          const commonCopy = join(TEMPLATES_DIR, "common", target);
+          if (existsSync(variantCopy) || existsSync(commonCopy)) {
+            checked++;
+            continue;
+          }
+          fail(
+            label,
+            "hook-command-targets",
+            `${surf} hook command references \`${target}\` but the file exists neither in templates/${label}/ nor templates/common/ — the hook would fail at runtime in every scaffold`,
+            `Restore \`${target}\` to the template tree or re-point the hook in ${surf}`,
+          );
+          missing++;
+        }
+      }
+    }
+  }
+  if (checked === 0 && missing === 0) {
+    pass("hook-command-targets: no hook command targets found in template settings — vacuous pass");
+  } else if (checked > 0 && !JSON_MODE) {
+    pass(`hook-command-targets: ${checked} hook command target(s) resolve in the effective template tree`);
+  }
+}
 
 function pass(msg: string) {
   if (!JSON_MODE) console.log(`${colors.green}[PASS]${colors.reset} ${msg}`);
+}
+
+function reportExemption(check: string, msg: string) {
+  exemptions.push({ check, message: msg });
+  if (!JSON_MODE) console.log(`${colors.dim}[EXEMPT]${colors.reset} ${msg}`);
 }
 
 function fail(variant: string, check: string, msg: string, fix?: string) {
@@ -783,12 +1163,12 @@ function loadGovernance(): void {
   }
 }
 
-function _isMandatory(domain: string): boolean {
+function isMandatory(domain: string): boolean {
   if (!governance) return true; // default to mandatory if governance file missing
   const variantLayer = governance.layers["templates-variants"];
   if (!variantLayer) return true;
   const d = variantLayer.domains[domain];
-  if (!d?.applicable) return false;
+  if (!d || !d.applicable) return false;
   return d.mandatory ?? true;
 }
 
@@ -961,6 +1341,48 @@ function checkCountryProfileDivergence(): void {
       );
     }
   }
+}
+
+// ── B-10: market_scope(deps) ↔ country_config(variant) consistency (T-20261121-002) ──
+
+/**
+ * Pure decision core of the B-10 advisory consistency check (design
+ * docs/designs/2026-11-21-humanize-seed-country-profiles-design.md Part C) — one
+ * issue per seed dep whose market_scope includes "KR" while the carrying variant's
+ * country_config.supported does not declare KR.
+ *
+ * Rulings baked in (do not "fix" these without a design cycle):
+ * - "ko-language" is categorically EXEMPT in both directions: language scope never
+ *   implies country scope (ADR-0057 §5, country ≠ language). A Korean-language lint
+ *   on a US-market deck still helps; a KR-market variant may produce English output.
+ * - Unknown market_scope values are skipped by THIS check — verify V10 owns their
+ *   warning (T-20261121-001 §5.2); one warning per unknown value, not two.
+ * - Direction is one-way dep → variant: a variant declaring KR without carrying
+ *   KR-scoped deps is fine (market capability ≠ dependency carriage).
+ * - Severity is WARN (caller's choice); this helper only decides the rows.
+ */
+export interface MarketScopeCountryIssue {
+  depId: string;
+  message: string;
+}
+
+export function collectMarketScopeCountryIssues(
+  deps: ReadonlyArray<{ id: string; market_scope?: string[] }>,
+  supported: ReadonlyArray<string> | undefined,
+  variantName: string,
+): MarketScopeCountryIssue[] {
+  const issues: MarketScopeCountryIssue[] = [];
+  const supportedSet = new Set((supported ?? []).map((c) => String(c).trim().toUpperCase()));
+  for (const dep of deps) {
+    const scopes = Array.isArray(dep.market_scope) ? dep.market_scope : [];
+    if (!scopes.includes("KR")) continue;
+    if (supportedSet.has("KR")) continue;
+    issues.push({
+      depId: dep.id,
+      message: `templates/${variantName}/external-deps.json '${dep.id}' market_scope includes 'KR' but country_config.supported does not declare KR`,
+    });
+  }
+  return issues;
 }
 
 // ── B-03r / B-03a: exists→declared reverse reconciliation helpers (T-20260912-014) ──
@@ -1315,7 +1737,7 @@ function checkVariantManifests(): Map<string, VariantManifest> {
                 dir,
                 "theme-manifest",
                 `theme_manifest.themes "${theme}": CSS not found (${candidates.join(" | ")})`,
-                `Create theme.css at one of templates/${dir}/${candidates.join(` or templates/${dir}/`)}`,
+                `Create theme.css at one of templates/${dir}/${candidates.join(" or templates/" + dir + "/")}`,
               );
             }
           }
@@ -1337,7 +1759,7 @@ function checkVariantManifests(): Map<string, VariantManifest> {
                 dir,
                 "theme-manifest",
                 `theme_manifest.styles "${style}": CSS not found (${candidates.join(" | ")})`,
-                `Create style.css at one of templates/${dir}/${candidates.join(` or templates/${dir}/`)}`,
+                `Create style.css at one of templates/${dir}/${candidates.join(" or templates/" + dir + "/")}`,
               );
             }
           }
@@ -1447,7 +1869,7 @@ function checkVariantManifests(): Map<string, VariantManifest> {
                     countryProfileVerified.set(code, seen);
                   }
                 }
-              } catch (_e) {
+              } catch (e) {
                 fail(
                   dir,
                   "country-config",
@@ -1466,6 +1888,45 @@ function checkVariantManifests(): Map<string, VariantManifest> {
           );
         }
       }
+
+      // B-10: market_scope(deps) ↔ country_config(variant) advisory consistency (v1.87.0,
+      // design docs/designs/2026-11-21-humanize-seed-country-profiles-design.md Part C) —
+      // a seed entry whose market_scope includes "KR" requires KR in the carrying
+      // variant's country_config.supported. WARN-only (advisory phase-1 posture,
+      // T-20261121-001 precedent); ko-language/unknown scopes exempt (ADR-0057 §5 —
+      // language never implies country); one-way dep → variant; NOT behavioral gating
+      // (fetch/install filtering by country remains T-20261121-001 N1). Reads the two
+      // surfaces the validator already loads; a malformed seed is skipped silently —
+      // checkExternalDepLicense already FAILs it and one defect gets one row.
+      const variantSeedPath = join(TEMPLATES_DIR, dir, "external-deps.json");
+      if (existsSync(variantSeedPath)) {
+        try {
+          const seed = parseExternalDepsManifest(
+            readFileSync(variantSeedPath, "utf-8"),
+            `templates/${dir}/external-deps.json`,
+          );
+          for (const issue of collectMarketScopeCountryIssues(
+            seed.dependencies,
+            Array.isArray(countryConfig?.supported) ? (countryConfig.supported as string[]) : undefined,
+            dir,
+          )) {
+            warn(
+              dir,
+              "market-scope-country",
+              `${issue.message} (B-10, advisory — design docs/designs/2026-11-21-humanize-seed-country-profiles-design.md Part C)`,
+              `Add "KR" to templates/${dir}/variant.json country_config.supported (or scope the dep to a language/market it actually serves)`,
+            );
+          }
+        } catch {
+          /* malformed seed — external-dep-license already FAILed it; no double report */
+        }
+      }
+
+      // B-07: syncDetection shape check (spec docs/designs/2026-11-17-sync-auto-detection-design.md
+      // §5.1, DEC-20261117-06 — detection batch PR-C). Optional top-level key, absent = OFF;
+      // a malformed block FAILs loudly (the detector itself treats one as OFF + WARN — the
+      // validator owns the FAIL so a misconfigured gate can never be silently ignored).
+      checkVariantSyncDetectionBlock(dir, raw);
 
       // Check if docs/countries/*.md exists but no country_config declared
       const countriesDir = join(TEMPLATES_DIR, dir, "docs", "countries");
@@ -1550,7 +2011,7 @@ function checkVariantManifests(): Map<string, VariantManifest> {
               }
             }
           }
-        } catch (_e) {
+        } catch (e) {
           // Schema read error - silently skip registry check
         }
       }
@@ -1689,7 +2150,7 @@ function checkVariantManifests(): Map<string, VariantManifest> {
                     );
                   } else {
                     // E3: check block code matches registered country
-                    const registeredCountry = countryScoped.env?.[key];
+                    const registeredCountry = countryScoped.env![key];
                     if (registeredCountry !== blockCode) {
                       fail(
                         "root",
@@ -1708,19 +2169,19 @@ function checkVariantManifests(): Map<string, VariantManifest> {
                 fail(
                   "root",
                   "env-integrity",
-                  `Registry env key '${key}' (registered as ${countryScoped.env?.[key]}) does not appear in templates/common/.env.sample. Add ${key}= inside a # >>> country-scoped:${countryScoped.env?.[key]} marker block.`,
+                  `Registry env key '${key}' (registered as ${countryScoped.env![key]}) does not appear in templates/common/.env.sample. Add ${key}= inside a # >>> country-scoped:${countryScoped.env![key]} marker block.`,
                 );
               }
             }
           }
-        } catch (_e) {
+        } catch (e) {
           // Schema/env read error - silently skip
         }
       }
 
       manifests.set(dir, raw as unknown as VariantManifest);
       pass(`templates/${dir}/variant.json: status=${raw.status}`);
-    } catch (_e) {
+    } catch (e) {
       fail(dir, "variant-json", `templates/${dir}/variant.json is not valid JSON`);
     }
   }
@@ -1774,7 +2235,7 @@ function getResolvedContent(filePath: string): string {
       if (yamlObj.extends) {
         const skeletonPath = resolve(dirname(filePath), String(yamlObj.extends));
         if (existsSync(skeletonPath)) {
-          fullContent += `\n${getResolvedContent(skeletonPath)}`;
+          fullContent += "\n" + getResolvedContent(skeletonPath);
         }
       }
     } catch {
@@ -2105,8 +2566,11 @@ function checkCommands(variant: string): void {
   }
 
   // Variants must NOT have shared commands (inherited from common/ via new-project.sh overlay)
-  // Only security-check.md is allowed as a variant-specific command
-  const allowedVariantCommands = new Set(["security-check.md"]);
+  // Only security-check.md is allowed as a variant-specific command (with its
+  // rendered Gemini counterpart security-check.toml — Gemini custom commands
+  // are TOML-only per T-20261013-009 phase 2; the audit Command parity check
+  // requires the .toml next to the .claude SSOT .md, T-20261127-009).
+  const allowedVariantCommands = new Set(["security-check.md", "security-check.toml"]);
   for (const [platform, leaf] of COMMAND_SURFACES) {
     const commandsDir = join(TEMPLATES_DIR, variant, platform, leaf);
     if (!existsSync(commandsDir)) continue;
@@ -2618,7 +3082,7 @@ function checkPlatformDocumentationParity(): void {
   // P-01b: Variant CLAUDE.md <-> GEMINI.md Specialist Agent List content parity
   if (!JSON_MODE) console.log("\n=== Check P-01b: Variant Specialist Agent List Parity ===");
   const extractAgentList = (content: string): string => {
-    const match = content.match(/####\s*Specialist Agent List[\s\S]*?(?=\n###|\n##|\n---|Z)/);
+    const match = content.match(/####\s*Specialist Agent List[\s\S]*?(?=\n###|\n##|\n---|\Z)/);
     return match ? match[0].trim() : "";
   };
   for (const tpl of templatesDir) {
@@ -2968,6 +3432,223 @@ function checkVariantScriptsLayout(variant: string): void {
   }
 }
 
+// Check CV-01 (v1.77.0; T-20261110-012 Scope C2, DEC-20261110-04 PR-3): every
+// .ts under templates/common/scripts/ (tests included) carries an @version
+// header. upgrade-project's SYNC_IF_NEWER gate cannot deliver an unversioned
+// script (it records UNVERSIONED_SKIP), so a missing header silently freezes
+// every project copy. Blocking from day one (census 2026-11-10: 0 of 183
+// unversioned). Same detection as helpers/upgrade-versions.ts extractScriptVersion.
+function checkCommonScriptVersions(): void {
+  const root = join(TEMPLATES_DIR, "common", "scripts");
+  if (!existsSync(root)) return;
+  if (!JSON_MODE) console.log("\n=== Check CV-01: @version on every templates/common/scripts/**/*.ts ===");
+  const missing: string[] = [];
+  let scanned = 0;
+  const walk = (dir: string): void => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.name.startsWith(".") || e.name === "node_modules") continue;
+      const p = join(dir, e.name);
+      if (e.isDirectory()) {
+        walk(p);
+        continue;
+      }
+      if (!e.name.endsWith(".ts")) continue;
+      scanned++;
+      if (!/@version\s+\d+\.\d+\.\d+/.test(readFileSync(p, "utf-8"))) {
+        missing.push(p.slice(root.length + 1).replace(/\\/g, "/"));
+      }
+    }
+  };
+  walk(root);
+  if (missing.length > 0) {
+    for (const rel of missing) {
+      fail(
+        "common",
+        "common-script-version",
+        `templates/common/scripts/${rel} has no @version header — upgrade-project cannot deliver it (UNVERSIONED_SKIP); add \`// @version X.Y.Z\` at the L0 source`,
+      );
+    }
+  } else {
+    pass(`templates/common/scripts/: all ${scanned} .ts file(s) carry @version`);
+  }
+}
+
+// Check CV-02 (v1.78.0; DEC-20261111-01, design docs/designs/2026-11-11-upgrade-overwrite-protection-design.md
+// §4.8 V1): same-version-content-change. A changed templates/** file that carries a
+// version must bump it — upgrade-project treats an equal version as "same content", so
+// an unbumped edit is either never delivered or clobbers project copies by hash.
+// Universe: modified tracked files with a version — .ts/.mjs (@version), SKILL.md and
+// agents/*.md (frontmatter version), docs with an inline `*<name> version: N.M` footer.
+// Base: env CV02_BASE, else merge-base HEAD origin/main, else HEAD. Added/deleted/renamed
+// files are out of scope. Convergence exemption (v1.84.0, DEC-20261117-07): a candidate
+// whose head is byte-identical to its common twin templates/common/<rel> is exempt — the
+// copy IS the source, so equal version ⇒ same content holds again. Otherwise no exemption
+// (format sweeps bump the patch version).
+export function extractCv02Version(relPath: string, content: string): string | undefined {
+  const name = basename(relPath);
+  if (/\.(ts|mjs)$/.test(name)) return content.match(/@version\s+(\d+\.\d+\.\d+)/)?.[1];
+  if (name === "SKILL.md" || /(^|\/)agents\/[^/]+\.md$/.test(relPath)) return extractFrontmatterVersion(content);
+  if (name.endsWith(".md")) {
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return content.match(new RegExp(`\\*${esc}\\s+version:\\s*(\\d+\\.\\d+)`, "m"))?.[1];
+  }
+  return undefined;
+}
+
+export interface SameVersionChange {
+  path: string;
+  version: string;
+}
+
+/** Pure core: files whose bytes differ while the extracted version is equal. */
+export function findSameVersionContentChanges(
+  files: Array<{ path: string; base: string; head: string }>,
+): SameVersionChange[] {
+  const out: SameVersionChange[] = [];
+  for (const f of files) {
+    if (f.base === f.head) continue;
+    const bv = extractCv02Version(f.path, f.base);
+    const hv = extractCv02Version(f.path, f.head);
+    if (bv !== undefined && bv === hv) out.push({ path: f.path, version: hv });
+  }
+  return out;
+}
+
+export interface Cv02ConvergenceInput {
+  change: SameVersionChange;
+  /** Working-tree content of the candidate. */
+  head: string;
+  /** Content of the candidate's common twin (templates/common/<rel>), or null when absent. */
+  common: string | null;
+}
+
+export interface Cv02Partition {
+  /** Candidates that stay failures (no twin, or twin content differs). */
+  failing: SameVersionChange[];
+  /** Candidates that converged to their common source and are exempt. */
+  converged: SameVersionChange[];
+}
+
+/**
+ * Pure core (v1.84.0, DEC-20261117-07): split CV-02 candidates by convergence to the
+ * common source. A variant copy whose head is byte-identical to templates/common/<rel>
+ * no longer trips CV-02's hazard: upgrade-project's "equal version ⇒ same content" is
+ * then TRUE, so the unbumped edit cannot be silently skipped or hash-clobber project
+ * copies. A missing or divergent twin is NOT exempt (the original protection holds).
+ */
+export function partitionCv02Converged(inputs: Cv02ConvergenceInput[]): Cv02Partition {
+  const out: Cv02Partition = { failing: [], converged: [] };
+  for (const i of inputs) {
+    if (i.common !== null && i.head === i.common) out.converged.push(i.change);
+    else out.failing.push(i.change);
+  }
+  return out;
+}
+
+/** CV-02 twin lookup: templates/co-<variant>/<rel> → templates/common/<rel> (POSIX repo-relative). */
+export function cv02CommonTwinPath(candidatePath: string): string | null {
+  const m = /^templates\/(co-[^/]+)\/(.+)$/.exec(candidatePath);
+  // String concat, not join(): join() emits backslashes on Windows while the candidate
+  // path (git output) and this lookup are always POSIX repo-relative.
+  return m ? `templates/common/${m[2]}` : null;
+}
+
+function checkSameVersionContentChange(): void {
+  if (!JSON_MODE) console.log("\n=== Check CV-02: same-version-content-change under templates/** ===");
+  const git = (args: string[]): string | null => {
+    const r = spawnSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    return r.status === 0 ? r.stdout : null;
+  };
+  let base = process.env.CV02_BASE?.trim() || "";
+  if (!base) base = git(["merge-base", "HEAD", "origin/main"])?.trim() || "HEAD";
+  const names = git(["diff", "--name-only", "--no-renames", "--diff-filter=M", base, "--", "templates"]);
+  if (names === null) {
+    pass(`CV-02: cannot diff against base '${base}' — vacuous pass`);
+    return;
+  }
+  const files: Array<{ path: string; base: string; head: string }> = [];
+  for (const rel of names.split("\n").filter(Boolean)) {
+    if (!/\.(ts|mjs|md)$/.test(rel)) continue;
+    const abs = join(ROOT, rel);
+    const baseContent = git(["show", `${base}:${rel}`]);
+    if (baseContent === null || !existsSync(abs)) continue;
+    files.push({ path: rel, base: baseContent, head: readFileSync(abs, "utf-8") });
+  }
+  const bad = findSameVersionContentChanges(files);
+  if (bad.length === 0) {
+    pass(
+      `CV-02: ${files.length} changed versioned-candidate file(s) vs ${base.slice(0, 12)} — no same-version content change`,
+    );
+    return;
+  }
+  // v1.84.0 (DEC-20261117-07): convergence exemption — a candidate byte-identical to its
+  // common twin is the source itself, so an equal version now truthfully means equal content.
+  const headByPath = new Map(files.map((f) => [f.path, f.head]));
+  const inputs: Cv02ConvergenceInput[] = bad.map((change) => {
+    const twinRel = cv02CommonTwinPath(change.path);
+    const twinAbs = twinRel ? join(ROOT, twinRel) : null;
+    const common = twinAbs && existsSync(twinAbs) ? readFileSync(twinAbs, "utf-8") : null;
+    return { change, head: headByPath.get(change.path) ?? "", common };
+  });
+  const { failing, converged } = partitionCv02Converged(inputs);
+  for (const c of converged) {
+    reportExemption("cv02-converged-to-common", `CV-02: ${c.path} converged to common source (re-sync) — exempt`);
+  }
+  if (failing.length === 0) {
+    pass(
+      `CV-02: ${bad.length} same-version candidate(s) vs ${base.slice(0, 12)} converged to their common source — exempt`,
+    );
+    return;
+  }
+  for (const b of failing) {
+    fail(
+      "common",
+      "same-version-content-change",
+      `${b.path} content changed vs ${base.slice(0, 12)} but version is still ${b.version} — upgrade-project cannot tell old from new; bump the version`,
+      "Bump the @version / frontmatter version / inline footer version (format sweeps bump the patch)",
+    );
+  }
+}
+
+// Check SLR (v1.79.0; U-20261112-005, design 2026-11-12-skill-lifecycle-record-delivery-design §4.6):
+// every delivered skill has a lifecycle record, generated records reproduce byte for byte, records
+// carry no L0-internal reference, and every skill resolves an existing owner. The flag file
+// scripts/skill-record-enforcement.json decides WARN (enforce:false) versus FAIL (enforce:true).
+function checkSkillLifecycleRecords(): void {
+  if (!JSON_MODE) console.log("\n=== Check SLR: skill lifecycle record coverage, parity, leak, owner ===");
+  if (!existsSync(join(TEMPLATES_DIR, "common"))) {
+    pass("SLR: no templates/common — not applicable");
+    return;
+  }
+  const readOpt = (rel: string): string | null => {
+    const p = join(ROOT, rel);
+    return existsSync(p) ? readFileSync(p, "utf-8") : null;
+  };
+  let enforce = false;
+  let ownerMap: Record<string, string> = {};
+  try {
+    enforce = parseEnforcementFlag(readOpt("scripts/skill-record-enforcement.json")).enforce;
+    ownerMap = parseOwnerMap(readOpt("scripts/data/skill-owner-map.json"));
+  } catch (e) {
+    fail(
+      "common",
+      "skill-record-config",
+      `SLR: cannot read scripts/skill-record-enforcement.json or scripts/data/skill-owner-map.json: ${(e as Error).message}`,
+    );
+    return;
+  }
+  const { findings, checkedSkills } = evaluateSlr(slrFsTree(ROOT), ownerMap);
+  const issues = slrIssues(findings, enforce);
+  if (issues.length === 0) {
+    pass(`SLR: ${checkedSkills} skill(s) — coverage, parity, leak and owner all clean`);
+    return;
+  }
+  for (const i of issues) {
+    if (i.level === "error") fail(i.variant, i.check, i.message, i.fix);
+    else warn(i.variant, i.check, `${i.message} [report-only: enforce=false]`, i.fix);
+  }
+}
+
 // Check B-11: variant_scoped_skills must not leak into templates/common — the
 // canonical skills/ tree AND the five platform mirrors (v1.49.0; registry:
 // docs/workspace-schema.json variant_scoped_skills — see the sound-synth leak
@@ -3098,7 +3779,7 @@ function checkExternalDepLicense(): void {
     const manifestPath = join(seed.dir, "external-deps.json");
     if (!existsSync(manifestPath)) continue;
     checked++;
-    let manifest;
+    let manifest: ExternalDepsManifest;
     try {
       manifest = parseExternalDepsManifest(
         readFileSync(manifestPath, "utf-8"),
@@ -3241,7 +3922,7 @@ function checkVariantMirrorParity(): void {
     );
   let checked = 0;
   let warnings = 0;
-  let _errors = 0;
+  let errors = 0;
   if (!existsSync(variantsDir)) return;
 
   // T-20260924-004 pre-pass: fleet-wide mirror census for peer counting —
@@ -3267,7 +3948,7 @@ function checkVariantMirrorParity(): void {
     for (const mirror of PLATFORM_MIRROR_DIRS) {
       for (const name of listSkillDirs(join(variantsDir, entry.name, mirror))) {
         if (!mirrorCarriers.has(name)) mirrorCarriers.set(name, new Set());
-        mirrorCarriers.get(name)?.add(entry.name);
+        mirrorCarriers.get(name)!.add(entry.name);
       }
     }
   }
@@ -3305,9 +3986,6 @@ function checkVariantMirrorParity(): void {
             const mirrorVersion = readFmVersion(join(mirrorDir, name, "SKILL.md"));
             const commonVersion = commonSkillVersions.get(name) ?? null;
             const peerCount = (mirrorCarriers.get(name)?.size ?? 1) - 1;
-            console.log(
-              `TRACE mirror-check: ${entry.name}/${mirror}/${name} inV=${inVariant} inC=${inCommon} flag=${flagged} mv=${mirrorVersion} cv=${commonVersion} peers=${peerCount}`,
-            );
             const verdict = classifyVariantMirrorCopy({
               inVariant,
               inCommon,
@@ -3316,7 +3994,6 @@ function checkVariantMirrorParity(): void {
               commonVersion,
               peerCount,
             });
-            console.log(`TRACE verdict: ${verdict}`);
             if (verdict === "fail-stale-orphan") {
               fail(
                 entry.name,
@@ -3324,7 +4001,7 @@ function checkVariantMirrorParity(): void {
                 `${mirror}/${name}/ is a stale platform-mirror copy of common skill "${name}" (mirror v${mirrorVersion} vs common v${commonVersion}) with no variant declaration, no skills/ SSOT copy, and no peer carrying it — regrown D1/D2-class drift`,
                 `Delete templates/${entry.name}/${mirror}/${name}/ (stale copy of common v${commonVersion}) or declare the variant-specific copy in variant.json`,
               );
-              _errors++;
+              errors++;
               continue;
             }
           } else if (inVariant) {
@@ -3342,7 +4019,7 @@ function checkVariantMirrorParity(): void {
                 `${mirror}/${name}/ is a stale platform-mirror copy of variant-owned skill "${name}" (mirror v${mirrorVersion} vs skills/ SSOT v${ssotVersion})`,
                 `Byte-copy templates/${entry.name}/skills/${name}/SKILL.md over templates/${entry.name}/${mirror}/${name}/SKILL.md (or re-run sync-skills for ${entry.name})`,
               );
-              _errors++;
+              errors++;
               continue;
             }
           }
@@ -3513,7 +4190,7 @@ function checkRosterTierConsistency(): void {
     if (!existsSync(agentsMd)) continue;
     for (const row of rosterTierRows(agentsMd)) {
       checked++;
-      const resolved =
+      let resolved =
         resolveTierViaExtends(join(vdir, "agents", `${row.name}.md`)) ??
         resolveTierViaExtends(join(TEMPLATES_DIR, "common", "agents", `${row.name}.md`)) ??
         resolveTierViaExtends(join(ROOT, "agents", `${row.name}.md`));
@@ -3788,7 +4465,7 @@ function checkVariantContract(variant: string): void {
 
     try {
       contract = JSON.parse(contractRaw) as VariantContract;
-    } catch (_parseError) {
+    } catch (parseError) {
       fail(
         "root",
         "variant-contract-invalid",
@@ -3917,7 +4594,7 @@ function updateVersionRegistry(manifests: Map<string, VariantManifest>): void {
   if (changed) {
     registry.variants = variants;
     registry.last_updated = today;
-    writeFileSync(registryPath, `${JSON.stringify(registry, null, 2)}\n`, "utf-8");
+    writeFileSync(registryPath, JSON.stringify(registry, null, 2) + "\n", "utf-8");
     if (!JSON_MODE) pass(`VERSION_REGISTRY.json updated (last_updated=${today})`);
   } else {
     if (!JSON_MODE) pass("VERSION_REGISTRY.json already up-to-date");
@@ -3936,7 +4613,7 @@ function checkDeprecatedVersionBump(variant: string, manifest: VariantManifest):
     for (const file of readdirSync(agentsDir).filter((f) => f.endsWith(".md") && !f.startsWith("README"))) {
       const content = readFileSync(join(agentsDir, file), "utf-8");
       const statusLine = content.split("\n").find((l) => l.startsWith("status:"));
-      if (statusLine?.includes("deprecated")) deprecatedAgents++;
+      if (statusLine && statusLine.includes("deprecated")) deprecatedAgents++;
     }
   }
 
@@ -3948,7 +4625,7 @@ function checkDeprecatedVersionBump(variant: string, manifest: VariantManifest):
       if (!existsSync(skillMd)) continue;
       const content = readFileSync(skillMd, "utf-8");
       const statusLine = content.split("\n").find((l) => l.startsWith("status:"));
-      if (statusLine?.includes("deprecated")) deprecatedSkills++;
+      if (statusLine && statusLine.includes("deprecated")) deprecatedSkills++;
     }
   }
 
@@ -3978,11 +4655,12 @@ function checkDeprecatedVersionBump(variant: string, manifest: VariantManifest):
  * After normalization the two copies must be semantically identical — any
  * OTHER divergence is real drift and still fails both parity checks.
  */
-function canonicalWsSchemaForParity(raw: string, level: "root" | "l1"): string {
+export function canonicalWsSchemaForParity(raw: string, level: "root" | "l1"): string {
   const obj = JSON.parse(raw) as Record<string, unknown>;
   const clone = JSON.parse(JSON.stringify(obj)) as {
     rootAllowlist?: { files?: string[] };
     _notes?: Record<string, unknown>;
+    designLint?: { scanRoots?: unknown };
   };
   if (level === "root") {
     const files = clone.rootAllowlist?.files;
@@ -3992,6 +4670,16 @@ function canonicalWsSchemaForParity(raw: string, level: "root" | "l1"): string {
     }
   } else {
     if (clone._notes) delete clone._notes.root_allowlist_divergence;
+  }
+  // Second sanctioned delta (U-20261129-001, DEC-20261129-003): designLint
+  // .scanRoots is checkout-scoped configuration, not contract — the L1 copy
+  // carries [] (the honest fleet-wide default: per-checkout resolution) while
+  // the L0 copy keeps ["templates/co-design/playground/src"], a path that
+  // exists at the workspace root and arms the root gate's template-tree scan.
+  // Normalized away on BOTH sides so the pair compares clean; each copy's
+  // actual value is pinned by tests/unit/design-lint-config-defaults.test.ts.
+  if (clone.designLint && typeof clone.designLint === "object") {
+    delete clone.designLint.scanRoots;
   }
   const canon = (v: unknown): unknown => {
     if (Array.isArray(v)) return v.map(canon);
@@ -5419,13 +6107,16 @@ function checkPhaseSummaryAgents(variant: string): void {
   ]);
   // Match data rows: | <digit(s)> | <Name> | <PM Facilitation> | <Specialist Agents> |
   const rowRegex = /^\|\s*\d+\s*\|[^|]*\|[^|]*\|([^|]+)\|/gm;
-  let match: RegExpExecArray | null;
+  let match: RegExpExecArray | null = rowRegex.exec(content);
   const agentNames: string[] = [];
 
-  while ((match = rowRegex.exec(content)) !== null) {
+  while (match !== null) {
     const specialistCell = match[1].trim();
     // Skip header, PM-only, and role-name cells
-    if (SKIP_CELLS.has(specialistCell) || specialistCell.includes("PM only") || specialistCell === "") continue;
+    if (SKIP_CELLS.has(specialistCell) || specialistCell.includes("PM only") || specialistCell === "") {
+      match = rowRegex.exec(content);
+      continue;
+    }
     // Split on comma or literal <br> tag, not on individual characters
     const names = specialistCell
       .split(/,|<br\s*\/?>/)
@@ -5438,6 +6129,7 @@ function checkPhaseSummaryAgents(variant: string): void {
         agentNames.push(clean);
       }
     }
+    match = rowRegex.exec(content);
   }
 
   if (agentNames.length === 0) {
@@ -5471,7 +6163,6 @@ function checkWorkspaceRootAgentIntrusion(variant: string): void {
 
   const WORKSPACE_ROOT_AGENTS = [
     "scaffolding-expert",
-    "automation-engineer",
     "docs-writer",
     "security-expert",
     "architect",
@@ -5482,9 +6173,9 @@ function checkWorkspaceRootAgentIntrusion(variant: string): void {
   const content = readFileSync(agentsMdPath, "utf-8");
 
   const rowRegex = /^\|\s*\d+\s*\|[^|]*\|([^|]+)\|/gm;
-  let match2: RegExpExecArray | null;
+  let match2: RegExpExecArray | null = rowRegex.exec(content);
 
-  while ((match2 = rowRegex.exec(content)) !== null) {
+  while (match2 !== null) {
     const specialistCell = match2[1].trim();
     for (const wsAgent of WORKSPACE_ROOT_AGENTS) {
       if (specialistCell.includes(wsAgent)) {
@@ -5496,6 +6187,7 @@ function checkWorkspaceRootAgentIntrusion(variant: string): void {
         );
       }
     }
+    match2 = rowRegex.exec(content);
   }
 
   pass(`VA-02: ${variant} AGENTS.md Phase Summary workspace-root agent intrusion check complete`);
@@ -5661,7 +6353,7 @@ export function collectMirrorVersionMismatches(variantDir: string, variant: stri
         /* unreadable SKILL.md — treated as missing version */
       }
       if (!versionsBySkill.has(skill)) versionsBySkill.set(skill, new Map());
-      versionsBySkill.get(skill)?.set(mirror, version);
+      versionsBySkill.get(skill)!.set(mirror, version);
     }
   }
 
@@ -6371,7 +7063,7 @@ function checkVariantAgentReferences(
   const variantAgentsDir = join(templatesDir, variant, "agents");
   const commonAgentsDir = join(TEMPLATES_DIR, "common", "agents");
   const rootAgentsDir = join(ROOT, "agents");
-  const _resolves = (name: string): boolean =>
+  const resolves = (name: string): boolean =>
     existsSync(join(variantAgentsDir, `${name}.md`)) ||
     existsSync(join(commonAgentsDir, `${name}.md`)) ||
     existsSync(join(rootAgentsDir, `${name}.md`));
@@ -6721,7 +7413,7 @@ const L1_IMPORT_SIDEEFFECT_RE = /^[ \t]*import[ \t]*['"](\.[^'"]+)['"]/gm;
 export function collectL1ImportClosureIssues(scriptsRoot: string): L1ImportClosureIssue[] {
   const issues: L1ImportClosureIssue[] = [];
   const walk = (dir: string): void => {
-    let entries;
+    let entries: Dirent[];
     try {
       entries = readdirSync(dir, { withFileTypes: true });
     } catch {
@@ -6980,6 +7672,95 @@ function checkTrailBlockParity(): void {
     pass(
       `trail-block-parity: ${checked}/${variants.length} variant AGENTS.md files carry the trail block with content parity`,
     );
+  }
+
+  // U-20261112-010: the 2026-11-08 fleet standard rewrote common's platform
+  // docs but missed the variant HERMES.md copies and co-architect/CODEX.md —
+  // the tool-owned block sits outside every managed zone, so nothing else
+  // sees it, and delivered projects inherit the graft-era prose (a CLI that
+  // no longer exists on PATH). Two extensions, same era-marker contract:
+  // (1) HERMES.md/CODEX.md trail parity (common seed == variant copy where
+  // the variant carries the file); (2) graft-era block detection (Error) in
+  // every instruction file across common + variants. The delivered-side
+  // counterpart is upgrade-project's graft→trail swap (trail-block-parity.ts
+  // swapGraftForTrail), which converges already-delivered copies at the next
+  // upgrade visit.
+  const platformDocRels = ["HERMES.md", "CODEX.md"];
+  let platformChecked = 0;
+  for (const rel of platformDocRels) {
+    const commonDocPath = join(TEMPLATES_DIR, "common", rel);
+    if (!existsSync(commonDocPath)) continue;
+    const commonDocBlock = extractTrailBlock(readFileSync(commonDocPath, "utf-8"));
+    if (commonDocBlock === null) {
+      fail(
+        "common",
+        "trail-block-parity",
+        `templates/common/${rel} carries no trail marker block`,
+        `Copy the root AGENTS.md "<!-- trail:start -->…<!-- trail:end -->" block (byte-identical) to the end of templates/common/${rel}`,
+      );
+      continue;
+    }
+    for (const variant of variants) {
+      const variantDocPath = join(TEMPLATES_DIR, variant, rel);
+      if (!existsSync(variantDocPath)) continue;
+      const variantDocContent = readFileSync(variantDocPath, "utf-8");
+      const violation = compareTrailBlock(commonDocBlock, variantDocContent);
+      if (violation === "missing") {
+        fail(
+          variant,
+          "trail-block-parity",
+          `templates/${variant}/${rel} carries no trail marker block — the fleet standard (DEC-20261108-01 R1) ships it in every instruction file the variant delivers`,
+          `Append the templates/common/${rel} "<!-- trail:start -->…<!-- trail:end -->" block (byte-identical) to templates/${variant}/${rel}`,
+        );
+      } else if (violation === "duplicate") {
+        fail(
+          variant,
+          "trail-block-parity",
+          `templates/${variant}/${rel} carries MULTIPLE trail marker blocks`,
+          `Delete all but one block, keeping the copy that is byte-identical to templates/common/${rel}'s`,
+        );
+      } else if (violation === "mismatch") {
+        fail(
+          variant,
+          "trail-block-parity",
+          `templates/${variant}/${rel} trail block diverges from templates/common/${rel}`,
+          `Replace the variant's trail block with the common copy (markers included), byte-identical after line normalization`,
+        );
+      } else {
+        platformChecked++;
+      }
+    }
+  }
+  if (platformChecked > 0) {
+    pass(
+      `trail-block-parity: ${platformChecked} variant HERMES.md/CODEX.md copies carry the trail block with content parity`,
+    );
+  }
+
+  // (2) Graft-era residue detection — Error in any instruction file.
+  const instructionRels = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "CODEX.md", "HERMES.md"];
+  const eraRoots = ["common", ...variants];
+  let eraChecked = 0;
+  for (const eraRoot of eraRoots) {
+    for (const rel of instructionRels) {
+      const docPath = join(TEMPLATES_DIR, eraRoot, rel);
+      if (!existsSync(docPath)) continue;
+      const docContent = readFileSync(docPath, "utf-8");
+      const graftCount = countGraftBlocks(docContent);
+      if (graftCount > 0) {
+        fail(
+          eraRoot,
+          "trail-block-parity",
+          `templates/${eraRoot}/${rel} carries ${graftCount} graft-era marker block(s) — the vendor renamed graft to trail (0.28) and the graft CLI no longer exists; delivered projects inherit the dead prose because the block sits outside every managed zone`,
+          `Swap the graft block for the trail block from templates/common/${rel} (byte-identical; U-20261112-010)`,
+        );
+      } else {
+        eraChecked++;
+      }
+    }
+  }
+  if (eraChecked > 0) {
+    pass(`trail-block-parity: ${eraChecked} template instruction files carry no graft-era block`);
   }
 }
 
@@ -7882,6 +8663,36 @@ function checkPmExtendsStubBodies(): void {
 // still carrying the literal template placeholders (pre-2.13 residue), stays
 // visible until the project team fills the identity seed. Regrowth-prevention
 // sibling of T-20260924-004/007 for the identity class.
+// syncDetection gate shape check (spec docs/designs/2026-11-17-sync-auto-detection-design.md
+// §5.1, DEC-20261117-06 — detection batch PR-C): the variant.json `syncDetection` block
+// (optional top-level key; ABSENT KEY == OFF) is validated by the SSOT shape parser
+// parseSyncDetection (scripts/detect-backport.ts) so the validator and the runtime gate
+// can never diverge. Returns [] for absent/valid blocks and one clear message per
+// malformed shape (non-object block, non-boolean/missing enabled, cap outside 1..5 or
+// non-integer, retired_tokens not a string array). Unit-pinned by
+// tests/unit/validate-templates-sync-detection.test.ts.
+export function collectSyncDetectionIssues(raw: Record<string, unknown> | null): string[] {
+  const gate = parseSyncDetection(raw);
+  if (gate === null || !gate.configError) return [];
+  return [gate.configError];
+}
+
+function checkVariantSyncDetectionBlock(dir: string, raw: Record<string, unknown>): void {
+  const present = raw.syncDetection !== undefined;
+  const issues = collectSyncDetectionIssues(raw);
+  for (const issue of issues) {
+    fail(
+      dir,
+      "sync-detection",
+      `templates/${dir}/variant.json ${issue}`,
+      "Fix the syncDetection block per docs/workspace-schema.json variant_extensions._shared.syncDetection (spec docs/designs/2026-11-17-sync-auto-detection-design.md §5.1) — or delete the block to turn the feature off (absent key == OFF)",
+    );
+  }
+  if (present && issues.length === 0 && !JSON_MODE) {
+    pass(`templates/${dir}/variant.json syncDetection gate declaration OK (spec §5.1)`);
+  }
+}
+
 // T-20260927-012 (validator-hardening, ADR-0091 R3): the B-04 uniform country_config
 // declaration check scopes templates/ only — project-side variant.json could drift by
 // omission. Every delivered Projects/<name>/variant.json declares the mechanism too.
@@ -7922,6 +8733,46 @@ function checkProjectCountryConfigDeclarations(): void {
       );
     } else {
       pass(`Projects/${entry.name}/variant.json country_config declaration OK (ADR-0091 R3)`);
+    }
+  }
+}
+
+// Check: project-sync-detection-gate (spec
+// docs/designs/2026-11-17-sync-auto-detection-design.md §5.1, DEC-20261117-06 —
+// detection batch PR-C). The fleet-wide sibling of checkVariantSyncDetectionBlock:
+// a delivered Projects/<name>/variant.json may declare the opt-in `syncDetection`
+// gate (optional top-level key; absent = OFF — every project starts off by omission
+// and the validator must NOT require the key). A present-but-malformed block FAILs
+// loudly here — the detector itself only WARNs and stays off, so the validator owns
+// the fail-closed leg (a silently ignored misconfigured gate would defeat the opt-in).
+function checkProjectSyncDetectionGates(): void {
+  const projectsDir = join(ROOT, "Projects");
+  if (!existsSync(projectsDir)) return;
+  for (const entry of readdirSync(projectsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    if (isTransientTestFixture(entry.name)) continue; // E2E staging dirs (T-20260916-001)
+    const variantJsonPath = join(projectsDir, entry.name, "variant.json");
+    if (!existsSync(variantJsonPath)) continue; // projects without a variant.json are out of scope
+    let raw: Record<string, unknown> | null = null;
+    try {
+      raw = JSON.parse(readFileSync(variantJsonPath, "utf-8")) as Record<string, unknown>;
+    } catch {
+      // Unparseable JSON is already reported by checkProjectCountryConfigDeclarations;
+      // skip here to avoid a double report for the same defect.
+      continue;
+    }
+    const present = raw.syncDetection !== undefined;
+    const issues = collectSyncDetectionIssues(raw);
+    for (const issue of issues) {
+      fail(
+        entry.name,
+        "sync-detection",
+        `Projects/${entry.name}/variant.json ${issue}`,
+        "Fix the syncDetection block per docs/workspace-schema.json variant_extensions._shared.syncDetection (spec docs/designs/2026-11-17-sync-auto-detection-design.md §5.1) — or delete the block to turn the feature off (absent key == OFF)",
+      );
+    }
+    if (present && issues.length === 0 && !JSON_MODE) {
+      pass(`Projects/${entry.name}/variant.json syncDetection gate declaration OK (spec §5.1)`);
     }
   }
 }
@@ -7970,6 +8821,449 @@ function checkProjectIdentityPlaceholders(): void {
         "Run upgrade-project (the 2.13 footer delivers the docs/project.md pointer section), then fill docs/project.md",
       );
     }
+  }
+}
+
+// ─── variant-common-shadow (T-20261114-012, design 2026-11-16 §4; zone-override v1.85.0,
+//     design 2026-11-17-template-lifecycle-batch §4.2; fork class v1.89.0 — T-20261128-004,
+//     design 2026-11-28-origin-l2-drift §3.3) ─────────────────────────────────
+// WARN-only drift guard: a variant file that replaces a templates/common file wholesale never
+// receives later common edits. The shadow set is compared to a root-only allowlist.
+// Classes: "variant-owned" (variant identity, unguarded), "tracked" (+ commonSha256 — fires
+// when common changes since recording), "zone-override" (+ zones — the variant's ONLY permitted
+// divergence is inside the named managed zones; in-zone deltas go silent via zone-aware
+// normalization, out-of-zone divergence reports shadow-out-of-zone-drift),
+// "fork" (v1.89.0 — a declared legitimate variant fork of a common skill twin; covers the
+// skill's origin path AND its five platform-mirror projections; the fork contract asserts
+// the variant copy carries `scope: co-<variant>` and version ≥ 1 — violations report
+// fork-contract-violation and are NOT declared).
+export interface ShadowAllowlistEntry {
+  path: string;
+  variants: "*" | string[];
+  class: "variant-owned" | "tracked" | "zone-override" | "fork";
+  commonSha256?: string;
+  /** Managed-zone names for class "zone-override" (marker convention `<!-- <zone>-START/END -->`). */
+  zones?: string[];
+  reason?: string;
+  /** Fork rationale for class "fork" (v1.89.0; documentation only). */
+  note?: string;
+}
+export interface ShadowInstance {
+  variant: string;
+  path: string;
+  frontmatterOnly: boolean;
+  /** zone-override path whose divergence lies entirely inside the managed zone(s) — silent. */
+  zoneInOnly?: boolean;
+  /** zone-override path whose divergence reaches outside the managed zone(s) — shadow-out-of-zone-drift. */
+  zoneOutOf?: boolean;
+}
+export interface ShadowReport {
+  undeclared: ShadowInstance[];
+  moved: { variant: string; path: string; recorded: string; current: string }[];
+  stale: { path: string; variant: string }[];
+  /** zone-override paths diverging outside their managed zones (v1.85.0). */
+  outOfZone: { variant: string; path: string; zones: string[] }[];
+  /** common's managed zone missing or carrying content — zone content belongs to variants (v1.85.0). */
+  commonZoneDirty: { path: string; zone: string }[];
+  /** variant zone content nesting a managed marker — no nested merge semantics for docs zones (v1.85.0). */
+  zoneNestedMarkers: { variant: string; path: string; zone: string }[];
+  /** fork-declared copy violating the fork contract (v1.89.0): variant copy must carry
+   *  `scope: co-<variant>` and version ≥ 1 — violations are NOT declared. */
+  forkContract: { variant: string; path: string; reason: string }[];
+  declaredSilent: number;
+}
+
+function normalizeLf(buf: Buffer): string {
+  return buf.toString("utf-8").replace(/\r\n/g, "\n");
+}
+export function shadowSha256(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+function stripFrontmatter(text: string): string {
+  return text.replace(/^---\n[\s\S]*?\n---\n/, "");
+}
+
+/** Managed-zone marker pair for a zone name — the `<!-- <zone>-START/END -->` convention shared
+ *  by helpers/scaffold-markers.ts (VARIANT_SCAFFOLD_MARKER_NAMES) and the docs-zone generator
+ *  propagate-to-templates.ts B-A10 (v1.85.0). */
+export function zoneMarkers(zone: string): { start: string; end: string } {
+  return { start: `<!-- ${zone}-START -->`, end: `<!-- ${zone}-END -->` };
+}
+
+/** Canonical empty-zone content per zone (v1.85.0): what the generator writes for an empty
+ *  zone. Only VARIANT-ROLE-BOUNDARY is zone-capable today; the value must stay byte-equal to
+ *  the B-A10 placeholder in propagate-to-templates.ts (§4.3 Role Boundary Matrix replacement).
+ *  Zones without an entry here assert against the empty string. */
+export const CANONICAL_EMPTY_ZONE_CONTENT: Record<string, string> = {
+  "VARIANT-ROLE-BOUNDARY":
+    "<!-- Add project-specific role boundary rules here. Example:\n" +
+    "     | Design implementation approach | `[design specialist]` | `[implementation specialist]` |\n" +
+    "     | Write or modify documentation | `[docs specialist]` | `[design specialist]` | -->",
+};
+
+/** Pure: replace the content between each zone's first marker pair with an empty span (markers
+ *  kept, v1.85.0), so an in-zone-only delta compares byte-equal. A side missing either marker
+ *  is returned unchanged — the raw comparison then fail-closes as out-of-zone drift. */
+export function stripManagedZones(text: string, zones: string[]): string {
+  let out = text;
+  for (const zone of zones) {
+    const { start, end } = zoneMarkers(zone);
+    const s = out.indexOf(start);
+    if (s < 0) continue;
+    const e = out.indexOf(end, s + start.length);
+    if (e < 0) continue;
+    out = out.slice(0, s + start.length) + "\n" + out.slice(e);
+  }
+  return out;
+}
+
+/** Pure: the content between a zone's first marker pair, or null when either marker is missing. */
+export function extractZoneContent(text: string, zone: string): string | null {
+  const { start, end } = zoneMarkers(zone);
+  const s = text.indexOf(start);
+  if (s < 0) return null;
+  const e = text.indexOf(end, s + start.length);
+  if (e < 0) return null;
+  return text.slice(s + start.length, e);
+}
+
+/** True when the entry covers `variant` ("*" or list membership). */
+function coversVariant(e: ShadowAllowlistEntry, variant: string): boolean {
+  return e.variants === "*" || e.variants.includes(variant);
+}
+
+const FORK_MIRROR_PREFIXES = [".agents", ".claude", ".codex", ".gemini", ".hermes"] as const;
+/** Pure (v1.89.0, T-20261128-004): a fork entry declared on a skill's origin
+ *  path (`skills/<name>/SKILL.md`) also covers that skill's five platform-mirror
+ *  projections (`.claude/skills/<name>/SKILL.md` etc.) — mirrors are projection
+ *  surfaces of the same forked copy, not independent divergences. */
+export function forkEntryCoversInstance(entryPath: string, instancePath: string): boolean {
+  if (entryPath === instancePath) return true;
+  const m = /^skills\/([^/]+)\/SKILL\.md$/.exec(entryPath);
+  if (!m) return false;
+  return (FORK_MIRROR_PREFIXES as readonly string[]).some((pfx) => instancePath === `${pfx}/skills/${m[1]}/SKILL.md`);
+}
+
+/** Pure (v1.89.0): the fork contract — the variant copy carries
+ *  `scope: co-<variant>` and version ≥ 1. Returns a violation reason or null. */
+export function forkContractViolation(variant: string, text: string): string | null {
+  const fm = /^---\n([\s\S]*?)\n---\n/.exec(text);
+  if (!fm) return `no frontmatter block — fork contract unverifiable`;
+  // variant is the tree dir name ("co-safety"), which already carries the co- prefix
+  const expectedScope = variant.startsWith("co-") ? variant : `co-${variant}`;
+  const scope = /^scope:[ \t]*"?([^"\n]*)"?[ \t]*$/m.exec(fm[1]);
+  if (!scope || scope[1].trim() !== expectedScope) {
+    return `scope must be "${expectedScope}" (found: ${scope ? scope[1].trim() || "<empty>" : "<absent>"})`;
+  }
+  const version = /^version:[ \t]*"?([^"\n]*)"?[ \t]*$/m.exec(fm[1]);
+  const v = version ? version[1].trim() : "";
+  const first = Number.parseInt((v.match(/^\d+/) ?? ["0"])[0], 10);
+  if (!v || Number.isNaN(first) || first < 1) {
+    return `version must be present and ≥ 1 (found: ${v || "<absent>"})`;
+  }
+  return null;
+}
+
+function walkFiles(dir: string, base = dir, out: string[] = []): string[] {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (e.name === "node_modules" || e.name === ".git") continue;
+    const p = join(dir, e.name);
+    if (e.isDirectory()) walkFiles(p, base, out);
+    else if (e.isFile()) out.push(relative(base, p).split(/[\\/]/).join("/"));
+  }
+  return out;
+}
+
+/** Pure: compute the shadow instances per variant (path in both trees, LF-normalized bytes differ).
+ *  `entries` enables the zone-override normalization (v1.85.0): for a path covered by a
+ *  zone-override entry, the zone-aware comparison decides zoneInOnly (silent) vs zoneOutOf
+ *  (shadow-out-of-zone-drift). The zone fields attach ONLY to zone-override paths — every other
+ *  path's instance shape is unchanged. */
+export function computeShadowSet(
+  commonDir: string,
+  variantDirs: Record<string, string>,
+  commonFiles: string[] = walkFiles(commonDir),
+  entries: ShadowAllowlistEntry[] = [],
+): ShadowInstance[] {
+  const zoneEntries = entries.filter((e) => e.class === "zone-override");
+  const out: ShadowInstance[] = [];
+  for (const [variant, vdir] of Object.entries(variantDirs)) {
+    for (const rel of commonFiles) {
+      const vp = join(vdir, rel);
+      if (!existsSync(vp) || !statSync(vp).isFile()) continue;
+      const aRaw = normalizeLf(readFileSync(join(commonDir, rel)));
+      const bRaw = normalizeLf(readFileSync(vp));
+      if (aRaw === bRaw) continue;
+      const inst: ShadowInstance = {
+        variant,
+        path: rel,
+        frontmatterOnly: stripFrontmatter(aRaw) === stripFrontmatter(bRaw),
+      };
+      const zoneEntry = zoneEntries.find((e) => e.path === rel && coversVariant(e, variant));
+      if (zoneEntry) {
+        const zones = zoneEntry.zones ?? [];
+        const a = stripManagedZones(aRaw, zones);
+        const b = stripManagedZones(bRaw, zones);
+        inst.zoneInOnly = a === b;
+        inst.zoneOutOf = a !== b;
+      }
+      out.push(inst);
+    }
+  }
+  return out;
+}
+
+/** Pure: classify shadow instances against the allowlist. `variantDirs` enables the
+ *  zone-override nested-marker assertion (v1.85.0) — it reads the variant copy. */
+export function classifyShadows(
+  commonDir: string,
+  instances: ShadowInstance[],
+  entries: ShadowAllowlistEntry[],
+  variantDirs: Record<string, string> = {},
+): ShadowReport {
+  const report: ShadowReport = {
+    undeclared: [],
+    moved: [],
+    stale: [],
+    outOfZone: [],
+    commonZoneDirty: [],
+    zoneNestedMarkers: [],
+    forkContract: [],
+    declaredSilent: 0,
+  };
+  const shadowKey = new Set(instances.map((i) => `${i.variant}\0${i.path}`));
+  const movedSeen = new Set<string>();
+  const forkContractSeen = new Set<string>();
+  for (const inst of instances) {
+    const entry = entries.find(
+      (e) =>
+        coversVariant(e, inst.variant) &&
+        (e.path === inst.path || (e.class === "fork" && forkEntryCoversInstance(e.path, inst.path))),
+    );
+    if (!entry) {
+      report.undeclared.push(inst);
+      continue;
+    }
+    if (entry.class === "fork") {
+      // Fork contract (v1.89.0, T-20261128-004): asserted once per (variant,
+      // declared origin path) against the ORIGIN copy — mirrors are byte
+      // projections of it. Violations are reported and NOT declared (the
+      // instance is dropped from declaredSilent only when the contract holds).
+      const seenKey = `${inst.variant}\0${entry.path}`;
+      if (!forkContractSeen.has(seenKey)) {
+        forkContractSeen.add(seenKey);
+        const originPath = join(variantDirs[inst.variant] ?? "", entry.path);
+        if (!variantDirs[inst.variant] || !existsSync(originPath)) {
+          report.forkContract.push({
+            variant: inst.variant,
+            path: entry.path,
+            reason: `declared fork origin copy not found at templates/${inst.variant}/${entry.path}`,
+          });
+        } else {
+          const violation = forkContractViolation(inst.variant, normalizeLf(readFileSync(originPath)));
+          if (violation) report.forkContract.push({ variant: inst.variant, path: entry.path, reason: violation });
+        }
+      }
+      if (report.forkContract.some((f) => f.variant === inst.variant && f.path === entry.path)) continue;
+      report.declaredSilent++;
+      continue;
+    }
+    if (entry.class === "zone-override") {
+      // Structural assertion (design §4.2 item 4): variant zone content must not contain
+      // managed-block markers — no nested merge semantics for docs zones.
+      const vdir = variantDirs[inst.variant];
+      const vp = vdir ? join(vdir, inst.path) : null;
+      let nested = false;
+      if (vp && existsSync(vp)) {
+        const vtext = normalizeLf(readFileSync(vp));
+        for (const zone of entry.zones ?? []) {
+          const content = extractZoneContent(vtext, zone);
+          if (content === null) continue; // missing markers → out-of-zone drift owns the report
+          const { start, end } = zoneMarkers(zone);
+          if (content.includes(start) || content.includes(end)) {
+            report.zoneNestedMarkers.push({ variant: inst.variant, path: inst.path, zone });
+            nested = true;
+          }
+        }
+      }
+      if (nested) continue; // the precise row fired; removing the nested markers restores verifiability
+      if (inst.zoneOutOf) {
+        report.outOfZone.push({ variant: inst.variant, path: inst.path, zones: entry.zones ?? [] });
+        continue; // reported, not silent — the contract permits in-zone deltas only
+      }
+    }
+    report.declaredSilent++;
+    if (entry.class === "tracked" && entry.commonSha256) {
+      const current = shadowSha256(normalizeLf(readFileSync(join(commonDir, entry.path))));
+      const key = `${inst.variant}\0${entry.path}`;
+      if (current !== entry.commonSha256 && !movedSeen.has(key)) {
+        movedSeen.add(key);
+        report.moved.push({ variant: inst.variant, path: entry.path, recorded: entry.commonSha256, current });
+      }
+    }
+  }
+  // Structural assertion (design §4.2 item 4): common's zone must be empty — the canonical
+  // generator placeholder at most. A common-side zone edit is itself a drift signal (zone
+  // content belongs to variants), independent of any instance.
+  const zonePathsSeen = new Set<string>();
+  for (const e of entries) {
+    if (e.class !== "zone-override" || zonePathsSeen.has(e.path)) continue;
+    zonePathsSeen.add(e.path);
+    const cp = join(commonDir, e.path);
+    if (!existsSync(cp)) continue;
+    const ctext = normalizeLf(readFileSync(cp));
+    for (const zone of e.zones ?? []) {
+      const content = extractZoneContent(ctext, zone);
+      const canonical = (CANONICAL_EMPTY_ZONE_CONTENT[zone] ?? "").trim();
+      if (content === null || content.trim() !== canonical) {
+        report.commonZoneDirty.push({ path: e.path, zone });
+      }
+    }
+  }
+  for (const e of entries) {
+    if (e.variants === "*") {
+      if (!instances.some((i) => i.path === e.path)) report.stale.push({ path: e.path, variant: "*" });
+    } else {
+      for (const v of e.variants) {
+        if (!shadowKey.has(`${v}\0${e.path}`)) report.stale.push({ path: e.path, variant: v });
+      }
+    }
+  }
+  return report;
+}
+
+const SKILL_COPY_RE = /^(?:\.(?:claude|codex|gemini|agents|hermes)\/)?skills\/([^/]+)\/SKILL\.md$/;
+/** Pure: one display item per variant, collapsing a skill's platform copies into one item. */
+export function collapseShadowItems(instances: ShadowInstance[]): string[] {
+  const skills = new Map<string, number>();
+  const items: string[] = [];
+  for (const i of instances) {
+    const m = SKILL_COPY_RE.exec(i.path);
+    if (m) skills.set(m[1], (skills.get(m[1]) ?? 0) + 1);
+    else items.push(i.frontmatterOnly ? `${i.path} (frontmatter-only)` : i.path);
+  }
+  for (const [n, c] of skills) items.push(`skill ${n} (${c} copies)`);
+  return items;
+}
+
+function checkVariantCommonShadow(): void {
+  if (!JSON_MODE) console.log("\n=== Check variant-common-shadow: undeclared variant shadows of templates/common ===");
+  const commonDir = join(TEMPLATES_DIR, "common");
+  const allowPath = join(ROOT, "docs", "templates", "variant-shadow-allowlist.json");
+  if (!existsSync(commonDir)) return;
+  let entries: ShadowAllowlistEntry[] = [];
+  if (existsSync(allowPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(allowPath, "utf-8")) as { entries?: ShadowAllowlistEntry[] };
+      entries = Array.isArray(parsed.entries) ? parsed.entries : [];
+    } catch (err) {
+      warn(
+        "common",
+        "variant-common-shadow",
+        `docs/templates/variant-shadow-allowlist.json is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
+        "Fix the allowlist; until then every shadow is reported as undeclared",
+      );
+    }
+  } else {
+    warn(
+      "common",
+      "variant-common-shadow",
+      "docs/templates/variant-shadow-allowlist.json not found — every variant shadow is reported as undeclared",
+      "Create the allowlist (design 2026-11-16 section 4.2)",
+    );
+  }
+  const variantDirs: Record<string, string> = {};
+  for (const e of readdirSync(TEMPLATES_DIR, { withFileTypes: true })) {
+    if (e.isDirectory() && e.name.startsWith("co-")) variantDirs[e.name] = join(TEMPLATES_DIR, e.name);
+  }
+  let commonFiles: string[] | undefined;
+  try {
+    commonFiles = execFileSync("git", ["ls-files", "-z", "--", "templates/common"], {
+      cwd: ROOT,
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+      .split("\0")
+      .filter(Boolean)
+      .map((f) => f.slice("templates/common/".length))
+      .filter((f) => existsSync(join(commonDir, f)));
+    if (commonFiles.length === 0) commonFiles = undefined;
+  } catch {
+    commonFiles = undefined;
+  }
+  const instances = computeShadowSet(commonDir, variantDirs, commonFiles, entries);
+  const report = classifyShadows(commonDir, instances, entries, variantDirs);
+
+  const byVariant = new Map<string, ShadowInstance[]>();
+  for (const i of report.undeclared) byVariant.set(i.variant, [...(byVariant.get(i.variant) ?? []), i]);
+  for (const [variant, list] of [...byVariant].sort()) {
+    const items = collapseShadowItems(list);
+    const fmOnly = list.filter((i) => i.frontmatterOnly).length;
+    warn(
+      variant,
+      "variant-common-shadow",
+      `${variant}: ${list.length} undeclared shadow(s) of templates/common (${fmOnly} frontmatter-only); e.g. ${items.slice(0, 5).join(", ")}${items.length > 5 ? `, +${items.length - 5} more` : ""}`,
+      "Re-sync from common (frontmatter-only), or declare the intended divergence in docs/templates/variant-shadow-allowlist.json",
+    );
+  }
+  for (const m of report.moved) {
+    warn(
+      m.variant,
+      "variant-common-shadow",
+      `shadow-common-moved: templates/${m.variant}/${m.path} shadows common, and common changed since the recorded hash`,
+      "Merge the common change into the variant copy, then update commonSha256 in docs/templates/variant-shadow-allowlist.json",
+    );
+  }
+  for (const s of report.stale) {
+    warn(
+      s.variant === "*" ? "common" : s.variant,
+      "variant-common-shadow",
+      `shadow-allowlist-stale: ${s.path} (${s.variant}) is no longer a shadow of templates/common`,
+      "Remove the stale entry from docs/templates/variant-shadow-allowlist.json",
+    );
+  }
+  for (const o of report.outOfZone) {
+    warn(
+      o.variant,
+      "variant-common-shadow",
+      `shadow-out-of-zone-drift: templates/${o.variant}/${o.path} diverges from common outside its managed zone(s) (${o.zones.join(", ") || "none declared"}) — the zone-override contract permits in-zone deltas only`,
+      "Re-sync the out-of-zone span from common (keep only the zone content), or reclassify the allowlist entry",
+    );
+  }
+  for (const c of report.commonZoneDirty) {
+    warn(
+      "common",
+      "variant-common-shadow",
+      `shadow-common-zone-dirty: common's ${c.zone} zone in ${c.path} is missing or carries content — zone content belongs to variants, not to common`,
+      "Restore the canonical empty zone in templates/common (the generator placeholder), or move the content out of the zone",
+    );
+  }
+  for (const n of report.zoneNestedMarkers) {
+    warn(
+      n.variant,
+      "variant-common-shadow",
+      `shadow-zone-nested-markers: templates/${n.variant}/${n.path} nests a managed-zone marker (${n.zone}) inside its own zone — no nested merge semantics for docs zones`,
+      "Remove the nested marker pair from the zone content",
+    );
+  }
+  for (const f of report.forkContract) {
+    warn(
+      f.variant,
+      "variant-common-shadow",
+      `fork-contract-violation: templates/${f.variant}/${f.path} is declared class "fork" but violates the fork contract — ${f.reason} (the declaration is treated as undeclared while the contract is violated)`,
+      "Restore the variant fork identity (scope: co-<variant>, version ≥ 1), or re-classify/remove the allowlist entry",
+    );
+  }
+  if (
+    report.undeclared.length === 0 &&
+    report.moved.length === 0 &&
+    report.stale.length === 0 &&
+    report.outOfZone.length === 0 &&
+    report.commonZoneDirty.length === 0 &&
+    report.zoneNestedMarkers.length === 0 &&
+    report.forkContract.length === 0
+  ) {
+    pass(`variant-common-shadow: no undeclared shadows (${report.declaredSilent} declared instance(s) silent)`);
   }
 }
 
@@ -8222,12 +9516,62 @@ function main(): number {
     }
   }
 
+  /** v1.82.0 (Wave B pin, consult-output-destination-and-constitution-refs-ruling §R2/Wave-B,
+   *  U-20261113-009): every template AGENTS.md §7 carries the two-tier Output Destination
+   *  Mapping routing sentence. §7 is variant-body content with no propagation mechanism —
+   *  without this pin the 16-file wave silently rots (agents-md-destructive-file-ops-pin
+   *  precedent; severity WARN per that precedent). */
+  function checkAgentsMdOutputDestinationPin(): void {
+    if (!JSON_MODE)
+      console.log(
+        "\n=== Check agents-md-output-destination-pin: §7 carries the Output Destination Mapping routing sentence (consult-output-destination ruling Wave B) ===",
+      );
+    const targets: Array<{ variant: string; path: string }> = [
+      { variant: "common", path: join(TEMPLATES_DIR, "common", "AGENTS.md") },
+    ];
+    if (existsSync(TEMPLATES_DIR)) {
+      for (const entry of readdirSync(TEMPLATES_DIR, { withFileTypes: true })) {
+        if (entry.isDirectory() && entry.name.startsWith("co-")) {
+          targets.push({ variant: entry.name, path: join(TEMPLATES_DIR, entry.name, "AGENTS.md") });
+        }
+      }
+    }
+    const MARKER_PHRASE = "Output Destination Mapping in the project context doc";
+    let checked = 0;
+    for (const t of targets) {
+      if (!existsSync(t.path)) continue;
+      checked++;
+      const content = readFileSync(t.path, "utf-8");
+      const sectionMatch = content.match(/^## §7: Universal Baseline Behaviors\n([\s\S]*?)(?=^## )/m);
+      if (!sectionMatch) continue; // §7-absent files are the destructive-file-ops-pin arm's finding
+      if (!sectionMatch[1].includes(MARKER_PHRASE)) {
+        warn(
+          t.variant,
+          "agents-md-output-destination-pin",
+          `${t.path} §7 is missing the Output Destination Mapping routing sentence — the two-tier deliverable routing (ruling 2026-11-14-consult-output-destination-and-constitution-refs-ruling.md, U-20261113-009 Wave B) can silently rot`,
+          `Add the routing sentence to §7 (copy the File Organization bullet verbatim from templates/common/AGENTS.md §7)`,
+        );
+      } else {
+        pass(`agents-md-output-destination-pin: ${t.path} §7 carries the routing sentence`);
+      }
+    }
+    if (checked === 0) {
+      pass("agents-md-output-destination-pin: no template AGENTS.md found — vacuous pass");
+    }
+  }
+
+  checkAgentsMdOutputDestinationPin(); // Wave B pin: Output Destination Mapping routing sentence (U-20261113-009)
+  checkGraftMcpSurfaces(); // R2: template mcp surfaces are trail-only (graft-mcp-corrective-pass-design)
+  checkHookCommandTargets(); // U-20261112-013: hook command targets exist in the effective template tree (fail-on-missing)
   checkVariantIndexCoverage(manifests); // WS-12
   checkMirrorHygiene(); // R6: mirrors carry only skill dirs (spec 2026-09-25-verifier-platform-expansion-design)
 
   checkCountryProfileDivergence(); // B-05: cross-variant last_verified divergence
 
   checkL0L1ScriptParity();
+  checkCommonScriptVersions(); // CV-01: @version on every common script (T-20261110-012 C2)
+  checkSameVersionContentChange(); // CV-02: same-version content change (DEC-20261111-01 V1)
+  checkSkillLifecycleRecords(); // SLR: skill lifecycle record coverage/parity/leak/owner, flag-gated (U-20261112-005 PR-1)
   checkPlatformDocumentationParity();
   checkRootCommonCommandsParity();
   checkPropagationMapSchema();
@@ -8243,10 +9587,12 @@ function main(): number {
   checkVariantReadinessGate(); // VRG-01: continuous Variant Readiness Gate enforcement
   checkProjectIdentityPlaceholders(); // fleet WARN: Projects/*/docs identity placeholders (spec 2026-09-24-scaffold-identity-overview-design)
   checkProjectCountryConfigDeclarations(); // T-20260927-012: project-side half of the ADR-0091 R3 uniform declaration
+  checkProjectSyncDetectionGates(); // sync-auto-detection PR-C: project-side syncDetection gate shape (spec §5.1)
   checkAgentsMdSizeBudget(); // ADR-0090 W0: thin-dispatcher ≤15k budget (WARN; FAIL promotion at W4)
   checkAgentsMdPointerIntegrity(); // ADR-0090 W0: pointer-table references resolve on disk
   checkAgentsMdDestructiveFileOpsPin(); // §7 baseline pin: destructive-file-operations bullet on every template AGENTS.md (WARN; T-20261104-004 item 4)
   checkSkillGraphVersionDrift(); // skill-graph v2 E2: same-version-different-content across scopes (WARN)
+  checkVariantCommonShadow(); // T-20261114-012: undeclared variant shadows of common files (WARN-only)
 
   // B-07: Sync validated variant info back to VERSION_REGISTRY.json
   if (!JSON_MODE) console.log("\n=== B-07: VERSION_REGISTRY.json sync ===");
@@ -8262,7 +9608,8 @@ function main(): number {
           variantsScanned: variantsChecked,
           errors,
           warnings,
-          summary: `${errors.length} error(s), ${warnings.length} warning(s)`,
+          exemptions,
+          summary: `${errors.length} error(s), ${warnings.length} warning(s), ${exemptions.length} exemption(s)`,
         },
         null,
         2,
@@ -8289,6 +9636,3 @@ function main(): number {
 if (import.meta.main) {
   process.exit(main());
 }
-
-// LOCAL-PATCH(upstream-request: U-20261108-001): biome.json overrides relax 4 lint rules (noAssignInExpressions, noImplicitAnyLet,
-// noControlCharactersInRegex, useIterableCallbackReturn) for this template-delivered file; remove with the override when upstream is lint-clean.

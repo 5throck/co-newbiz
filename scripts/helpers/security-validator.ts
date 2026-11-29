@@ -30,7 +30,7 @@
  *   Module import: import { SecurityValidator } from './helpers/security-validator.js'
  */
 
-import { resolve, dirname, join, sep } from "node:path";
+import { resolve, dirname, normalize, join, sep } from "node:path";
 import { existsSync, realpathSync } from "node:fs";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -103,14 +103,17 @@ function extractCodeBlockContent(content: string): string {
   const codeRegions: string[] = [];
   // Match fenced code blocks: opening ``` with optional lang, then body, then closing ```
   const fencedBlockRegex = /```[a-zA-Z]*\n([\s\S]*?)```/g;
-  let match: RegExpExecArray | null;
-  while ((match = fencedBlockRegex.exec(content)) !== null) {
+  let match: RegExpExecArray | null = fencedBlockRegex.exec(content);
+  while (match !== null) {
     codeRegions.push(match[1]);
+    match = fencedBlockRegex.exec(content);
   }
   // Match inline code: `...` (not inside fenced blocks — simplified single-pass)
   const inlineCodeRegex = /`([^`\n]+)`/g;
-  while ((match = inlineCodeRegex.exec(content)) !== null) {
+  match = inlineCodeRegex.exec(content);
+  while (match !== null) {
     codeRegions.push(match[1]);
+    match = inlineCodeRegex.exec(content);
   }
   return codeRegions.join("\n");
 }
@@ -311,7 +314,7 @@ export class SecurityValidator {
           valid: false,
           violation_type: SecurityViolationType.SHELL_COMMAND,
           message: "Shell command or code execution detected in override content",
-          malicious_input: `${content.substring(0, 100)}...`,
+          malicious_input: content.substring(0, 100) + "...",
           remediation: "Remove executable code and use markdown documentation only",
         };
       }
@@ -331,7 +334,7 @@ export class SecurityValidator {
           valid: false,
           violation_type: SecurityViolationType.EXTERNAL_URL,
           message: "External URL detected inside code block in override content",
-          malicious_input: `${content.substring(0, 100)}...`,
+          malicious_input: content.substring(0, 100) + "...",
           remediation: "Remove external references from code blocks — use relative paths",
         };
       }
@@ -351,7 +354,7 @@ export class SecurityValidator {
           valid: false,
           violation_type: SecurityViolationType.MALICIOUS_CONTENT,
           message: "Possible sensitive data exposure detected",
-          malicious_input: `${content.substring(0, 100)}...`,
+          malicious_input: content.substring(0, 100) + "...",
           remediation: "Remove sensitive data from documentation",
         };
       }
@@ -400,7 +403,7 @@ export class SecurityValidator {
    */
   logSecurityViolation(violation: SecurityViolation): void {
     const timestamp = new Date().toISOString();
-    const _logEntry = {
+    const logEntry = {
       timestamp,
       violation_type: violation.violation_type,
       message: violation.message,
@@ -579,6 +582,3 @@ if (import.meta.main) {
     process.exit(1);
   }
 }
-
-// LOCAL-PATCH(upstream-request: U-20261108-001): biome.json overrides relax 4 lint rules (noAssignInExpressions, noImplicitAnyLet,
-// noControlCharactersInRegex, useIterableCallbackReturn) for this template-delivered file; remove with the override when upstream is lint-clean.

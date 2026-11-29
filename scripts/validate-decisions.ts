@@ -1,8 +1,38 @@
 #!/usr/bin/env bun
 /**
  * Decision Record Chain Validator (ADR-0061)
- * @version 1.2.1
+ * @version 1.4.0
  */
+// v1.4.0 (2026-11-28, U-20261128-004 — spec
+//           docs/designs/2026-11-28-sync-worktree-robustness-design.md §4):
+//           gitignore-aware degradation for knowledge_refs — a ref that misses
+//           existsSync AND both archive fallbacks, contains no glob
+//           metacharacters, and is classified by
+//           `git check-ignore --no-index` as ignored (exit 0) degrades to a
+//           WARNING (check `knowledge-gitignored`): the file is
+//           environment-provisioned (e.g. .env, .venv/**) and a fresh worktree
+//           legitimately lacks it — the gate stops demanding an operator
+//           symlink a secrets file into the sync environment. Exit 1 (not
+//           ignored) keeps the fatal error — genuinely broken refs stay
+//           broken. Exit 128 / git unavailable / not a repo stays fatal with
+//           a "git check-ignore unavailable — fail-closed" note (the old
+//           contract is preserved whenever classification is impossible).
+//           Skipped refs are collected in `skippedGitignored[]` and surfaced
+//           under --json. Exit semantics unchanged: warnings never fail;
+//           errors force exit 1. A ref to a PRESENT .env validates exactly as
+//           before — only absent+gitignored relaxes.
+// v1.3.0 (2026-11-25, T-20261124-012 / U-20261123-004 — design
+//           docs/designs/2026-11-25-upgrade-runner-machinery-batch-design.md §4.5):
+//           Check V falls back to the workspace-root registry. Delivered
+//           template documents cite workspace-level decision records that the
+//           engine does not deliver, so the project validator blocked dev-sync in
+//           every upgraded project. A cited DEC id that is absent from
+//           <ROOT>/docs/decisions resolves against <workspace-root>/docs/decisions,
+//           where the workspace root is ROOT/../../ and is used only when it holds
+//           AGENTS.md. A local id wins on collision. An id that resolves only at
+//           the root is reported in an INFO line naming the root record (and in the
+//           `rootResolved` array under --json). An id that resolves nowhere stays
+//           fatal. The engine still delivers no decision record.
 // v1.2.1 (2026-11-22, upstream U-20261122-003): cross-check DEC ids CITED in
 //           CHANGELOG.md and memory/*.md prose against docs/decisions/ — a DEC id
 //           referenced in a CHANGELOG entry or memory log but with no
@@ -37,6 +67,7 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { cwd } from "node:process";
+import { spawnSync } from "node:child_process";
 import { load as yamlLoad } from "js-yaml";
 
 interface ValidationIssue {
@@ -80,6 +111,28 @@ const RULE_ID_PATTERN = /^[A-Z0-9]+-R\d+$/;
 
 const JSON_MODE = process.argv.slice(2).includes("--json");
 const issues: ValidationIssue[] = [];
+// v1.4.0: refs skipped by the gitignore-aware degradation class (design §4.2
+// step 2) — surfaced under --json as skippedGitignored[].
+const skippedGitignored: { file: string; ref: string }[] = [];
+
+/** v1.4.0 (U-20261128-004): true when `ref` matches a gitignore pattern in this
+ * checkout. `--no-index` keeps the evaluation purely pattern-based (the
+ * candidate paths are absent by construction; default check-ignore silently
+ * excludes tracked paths — precedent scripts/dev-sync.ts). Exit codes: 0 =
+ * ignored; 1 = not ignored; anything else (128, git missing, not a repo) =
+ * classification impossible — the caller fails closed. */
+function refIsGitignored(root: string, ref: string): boolean | null {
+  try {
+    const res = spawnSync("git", ["-C", root, "check-ignore", "--no-index", "-q", "--", ref], {
+      encoding: "utf-8",
+    });
+    if (res.status === 0) return true;
+    if (res.status === 1) return false;
+    return null; // 128 / spawn failure / not a repo — fail-closed upstream
+  } catch {
+    return null;
+  }
+}
 
 function fail(file: string, check: string, msg: string, fix?: string) {
   issues.push({ level: "error", file, check, message: msg, fix });
@@ -253,6 +306,31 @@ function validateDecisions(): void {
     const knowledgeRefs = parseInlineArray(fm.knowledge_refs);
     for (const ref of knowledgeRefs) {
       if (!existsSync(join(ROOT, ref)) && !knowledgeRefArchived(ROOT, ref)) {
+        // v1.4.0 (U-20261128-004) skip class: absent + gitignored = warning.
+        // Glob metacharacters are exempt (check-ignore does not glob — those
+        // refs stay fatal on miss).
+        if (!/[*?[]/.test(ref)) {
+          const ignored = refIsGitignored(ROOT, ref);
+          if (ignored === true) {
+            warn(
+              file,
+              "knowledge-gitignored",
+              `${file}: knowledge_refs path "${ref}" is gitignored and absent in this checkout — skipped (environment-provisioned file); provision it locally when the record's decision is exercised`,
+            );
+            skippedGitignored.push({ file, ref });
+            continue;
+          }
+          if (ignored === null) {
+            fail(
+              file,
+              "knowledge-missing",
+              `${file}: knowledge_refs path "${ref}" does not exist (git check-ignore unavailable — fail-closed)`,
+              "Fix the path or restore the referenced file",
+            );
+            fileErrors++;
+            continue;
+          }
+        }
         fail(
           file,
           "knowledge-missing",
@@ -323,6 +401,17 @@ function main() {
       if (m) knownDecIds.add(m[1]);
     }
   }
+  // v1.3.0: the workspace-root registry (ROOT/../../), used only when it holds AGENTS.md.
+  const rootRegistryDir = join(ROOT, "..", "..", "docs", "decisions");
+  const workspaceRoot = join(ROOT, "..", "..");
+  const rootDecIds = new Set<string>();
+  if (existsSync(join(workspaceRoot, "AGENTS.md")) && existsSync(rootRegistryDir)) {
+    for (const f of readdirSync(rootRegistryDir)) {
+      const m = f.match(/^(DEC-\d{8}-\d{2,})\.md$/);
+      if (m) rootDecIds.add(m[1]);
+    }
+  }
+  const rootResolved: string[] = [];
   const citedDecIds = new Map<string, string[]>(); // id -> source files
   const decToken = /DEC-\d{8}-\d{2,}/g;
   for (const src of proseSources) {
@@ -331,7 +420,10 @@ function main() {
     const text = readFileSync(abs, "utf8");
     for (const m of text.matchAll(decToken)) {
       const id = m[0];
-      if (!knownDecIds.has(id)) {
+      if (!knownDecIds.has(id) && rootDecIds.has(id)) {
+        // a local id wins on collision: this branch is reached only when the local registry lacks it
+        if (!rootResolved.includes(id)) rootResolved.push(id);
+      } else if (!knownDecIds.has(id)) {
         const files = citedDecIds.get(id) ?? [];
         files.push(src);
         citedDecIds.set(id, files);
@@ -349,13 +441,25 @@ function main() {
 
   validateDecisions();
 
+  for (const id of rootResolved) {
+    const line = `DEC id "${id}" resolves at the workspace root: ${join(workspaceRoot, "docs", "decisions", `${id}.md`)}`;
+    if (JSON_MODE) continue;
+    console.log(`${colors.dim}ℹ️  ${line}${colors.reset}`);
+  }
+
   const errors = issues.filter((i) => i.level === "error");
   const warnings = issues.filter((i) => i.level === "warning");
 
   if (JSON_MODE) {
     console.log(
       JSON.stringify(
-        { errors, warnings, summary: `${errors.length} error(s), ${warnings.length} warning(s)` },
+        {
+          errors,
+          warnings,
+          rootResolved,
+          skippedGitignored,
+          summary: `${errors.length} error(s), ${warnings.length} warning(s)`,
+        },
         null,
         2,
       ),
