@@ -1,78 +1,67 @@
 {
   "schemaVersion": 2,
-  "timestamp": "2026-11-29T09:18:00.607Z",
+  "timestamp": "2026-11-29T12:04:15.730Z",
   "project": "co-newbiz",
   "templateVersion": "0.32.2",
   "templateSha": "0e4a4f0332a7b8838badcdc6637bddf98420a434",
-  "baseSha": "eadbc731269bee691f6fbb493d28c1e99637c595",
+  "baseSha": "b876d713a4a440e19693680052b380587c60a34e",
   "files": [
-    ".github/workflows/ci.yml",
-    "AGENTS.md",
-    "CODEX.md",
-    "GEMINI.md",
-    "agents/pm.md",
-    "docs/context.md",
-    "docs/lifecycle/skills/accessibility-audit.md",
-    "docs/lifecycle/skills/ci-triage.md",
-    "docs/lifecycle/skills/decision-record.md",
-    "docs/lifecycle/skills/evidence-ledger.md",
-    "docs/lifecycle/skills/finishing-a-development-branch.md",
-    "docs/lifecycle/skills/platform-command-lifecycle-manager.md",
-    "docs/lifecycle/skills/platform-skill-lifecycle-manager.md",
-    "docs/lifecycle/skills/script-lifecycle-manager.md",
-    "docs/lifecycle/skills/skill-lifecycle-manager.md",
-    "docs/lifecycle/skills/sync.md",
-    "docs/workspace-schema.json",
-    "scripts/SCRIPTS.md",
-    "scripts/agent-lifecycle-audit.ts",
-    "scripts/audit.ts",
-    "scripts/dependency-audit.ts",
-    "scripts/dev-sync.ts",
-    "scripts/external-deps.ts",
-    "scripts/generate-skill-graph.ts",
-    "scripts/generate-version-manifest.ts",
-    "scripts/handbook/check-authoring.ts",
-    "scripts/helpers/local-patch-scan.ts",
-    "scripts/helpers/memory-union-verify.ts",
-    "scripts/helpers/security-validator.ts",
-    "scripts/helpers/ticket-drift.ts",
-    "scripts/helpers/upgrade-versions.ts",
-    "scripts/hooks/pre-push.ts",
-    "scripts/lib/ci-workflow-merge.ts",
-    "scripts/lib/country-scoped-agents.ts",
-    "scripts/lib/external-deps.ts",
-    "scripts/lib/managed-block-merge.ts",
-    "scripts/lib/model-literal-patterns.ts",
-    "scripts/lib/skill-graph-compat.ts",
-    "scripts/lib/ssrf.ts",
-    "scripts/lib/upgrade-policy.ts",
-    "scripts/lifecycle-sync-audit.ts",
-    "scripts/regenerate-agents-md.ts",
-    "scripts/sync-agent-mirrors.ts",
-    "scripts/test-runner.ts",
-    "scripts/validate-agents.ts",
-    "scripts/validate-decisions.ts",
-    "scripts/validate-md-language.ts",
-    "scripts/validate-templates.ts",
-    "scripts/verify-scripts.ts",
-    "skills/SKILLS.md",
-    "skills/accessibility-audit/SKILL.md",
-    "skills/ci-triage/SKILL.md",
-    "skills/decision-record/SKILL.md",
-    "skills/evidence-ledger/SKILL.md",
-    "skills/explain-me/references/PLATFORM_HARNESS.md",
-    "skills/finishing-a-development-branch/SKILL.md",
-    "skills/platform-command-lifecycle-manager/SKILL.md",
-    "skills/platform-skill-lifecycle-manager/SKILL.md",
-    "skills/script-lifecycle-manager/SKILL.md",
-    "skills/skill-lifecycle-manager/SKILL.md",
-    "skills/sync/SKILL.md",
-    "template-version.txt",
-    ".github/gitleaks-full.toml",
-    "scripts/lib/extends-resolution.ts",
-    "scripts/lib/skill-frontmatter-merge.ts",
-    "scripts/lib/snapshot-freshness.ts",
-    "scripts/lib/worktree-prep.ts"
+    ".agents/skills/accessibility-audit/SKILL.md",
+    ".agents/skills/ci-triage/SKILL.md",
+    ".agents/skills/decision-record/SKILL.md",
+    ".agents/skills/evidence-ledger/SKILL.md",
+    ".agents/skills/explain-me/references/PLATFORM_HARNESS.md",
+    ".agents/skills/finishing-a-development-branch/SKILL.md",
+    ".agents/skills/platform-command-lifecycle-manager/SKILL.md",
+    ".agents/skills/platform-skill-lifecycle-manager/SKILL.md",
+    ".agents/skills/script-lifecycle-manager/SKILL.md",
+    ".agents/skills/skill-lifecycle-manager/SKILL.md",
+    ".agents/skills/sync/SKILL.md",
+    ".claude/skills/accessibility-audit/SKILL.md",
+    ".claude/skills/ci-triage/SKILL.md",
+    ".claude/skills/decision-record/SKILL.md",
+    ".claude/skills/evidence-ledger/SKILL.md",
+    ".claude/skills/explain-me/references/PLATFORM_HARNESS.md",
+    ".claude/skills/finishing-a-development-branch/SKILL.md",
+    ".claude/skills/platform-command-lifecycle-manager/SKILL.md",
+    ".claude/skills/platform-skill-lifecycle-manager/SKILL.md",
+    ".claude/skills/script-lifecycle-manager/SKILL.md",
+    ".claude/skills/skill-lifecycle-manager/SKILL.md",
+    ".claude/skills/sync/SKILL.md",
+    ".codex/skills/accessibility-audit/SKILL.md",
+    ".codex/skills/ci-triage/SKILL.md",
+    ".codex/skills/decision-record/SKILL.md",
+    ".codex/skills/evidence-ledger/SKILL.md",
+    ".codex/skills/explain-me/references/PLATFORM_HARNESS.md",
+    ".codex/skills/finishing-a-development-branch/SKILL.md",
+    ".codex/skills/platform-command-lifecycle-manager/SKILL.md",
+    ".codex/skills/platform-skill-lifecycle-manager/SKILL.md",
+    ".codex/skills/script-lifecycle-manager/SKILL.md",
+    ".codex/skills/skill-lifecycle-manager/SKILL.md",
+    ".codex/skills/sync/SKILL.md",
+    ".gemini/skills/accessibility-audit/SKILL.md",
+    ".gemini/skills/ci-triage/SKILL.md",
+    ".gemini/skills/decision-record/SKILL.md",
+    ".gemini/skills/evidence-ledger/SKILL.md",
+    ".gemini/skills/explain-me/references/PLATFORM_HARNESS.md",
+    ".gemini/skills/finishing-a-development-branch/SKILL.md",
+    ".gemini/skills/platform-command-lifecycle-manager/SKILL.md",
+    ".gemini/skills/platform-skill-lifecycle-manager/SKILL.md",
+    ".gemini/skills/script-lifecycle-manager/SKILL.md",
+    ".gemini/skills/skill-lifecycle-manager/SKILL.md",
+    ".gemini/skills/sync/SKILL.md",
+    ".hermes/skills/accessibility-audit/SKILL.md",
+    ".hermes/skills/ci-triage/SKILL.md",
+    ".hermes/skills/decision-record/SKILL.md",
+    ".hermes/skills/evidence-ledger/SKILL.md",
+    ".hermes/skills/explain-me/references/PLATFORM_HARNESS.md",
+    ".hermes/skills/finishing-a-development-branch/SKILL.md",
+    ".hermes/skills/platform-command-lifecycle-manager/SKILL.md",
+    ".hermes/skills/platform-skill-lifecycle-manager/SKILL.md",
+    ".hermes/skills/script-lifecycle-manager/SKILL.md",
+    ".hermes/skills/skill-lifecycle-manager/SKILL.md",
+    ".hermes/skills/sync/SKILL.md",
+    "template-version.txt"
   ],
   "baselines": {
     ".githooks/commit-msg": {
@@ -126,9 +115,9 @@
       "blob": "f15facc6d1b5dd7b063cb4f681f5369e57d10015"
     },
     "GEMINI.md": {
-      "hash": "8bac0f6a8d3df97b02409de35c091fb0256786e5fee263f92c8bd5f3e2a39b7e",
+      "hash": "b1798659998a6c3f6186def7748c6931404be60e3acab2410cbc3b16ea80bd28",
       "templateVersion": "0.32.2",
-      "blob": "f773072ffd4a8a5c3c302101a3a03b769e078755"
+      "blob": "98bdc0fbd633c93a6828180b8112880a974134c1"
     },
     "HERMES.md": {
       "hash": "f41065d1d3f35834188fdf62d73a82d01eab40068ab02d07c92754ba2b4a1285",
@@ -2411,22 +2400,6 @@
       "path": "GEMINI.md",
       "policy": "MERGE_MANAGED",
       "pass": "MERGE",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template-authoritative managed block restamped (template wins): COMMON-GEMINI — project block diverged from the template and was restamped (9 line(s) → 9 line(s))",
-      "severity": "INFO"
-    },
-    {
-      "path": "GEMINI.md",
-      "policy": "MERGE_MANAGED",
-      "pass": "MERGE",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template-authoritative managed block restamped (template wins): COMMON-GEMINI — project block diverged from the template and was restamped (9 line(s) → 9 line(s))",
-      "severity": "INFO"
-    },
-    {
-      "path": "GEMINI.md",
-      "policy": "MERGE_MANAGED",
-      "pass": "MERGE",
       "verdict": "MERGE",
       "detail": "managed-zone merge delivered (non-destructive union/insert)",
       "severity": "INFO"
@@ -2555,14 +2528,6 @@
       "path": "CODEX.md",
       "policy": "MERGE_MANAGED",
       "pass": "MERGE",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template-authoritative managed block restamped (template wins): COMMON-CODEX — project block diverged from the template and was restamped (90 line(s) → 90 line(s))",
-      "severity": "INFO"
-    },
-    {
-      "path": "CODEX.md",
-      "policy": "MERGE_MANAGED",
-      "pass": "MERGE",
       "verdict": "MERGE",
       "detail": "managed-zone merge delivered (non-destructive union/insert)",
       "severity": "INFO"
@@ -2627,25 +2592,9 @@
       "path": "agents/pm.md",
       "policy": "MERGE_MANAGED",
       "pass": "MERGE",
-      "verdict": "STUB_VERSION_BACKFILL",
-      "detail": "stub version 1.2.0 → 1.4.5 — template counterpart is newer and the managed-body merge was clean (no conflict, no marker loss, project out-of-zone content preserved); version line and existing top-level last_updated written",
-      "severity": "INFO"
-    },
-    {
-      "path": "agents/pm.md",
-      "policy": "MERGE_MANAGED",
-      "pass": "MERGE",
       "verdict": "MERGE",
       "detail": "managed-zone merge delivered (non-destructive union/insert)",
       "severity": "INFO"
-    },
-    {
-      "path": ".github/workflows/ci.yml",
-      "policy": "MERGE_MANAGED",
-      "pass": "MERGE",
-      "verdict": "MERGE",
-      "detail": "ci.yml merge delivered — template-owned jobs authoritative, PROJECT-JOBS region preserved — MERGE_DROP: 6 project-authored line(s) dropped outside the project region (absent from the merged text, the template and every template revision) — review the diff and port or restore",
-      "severity": "WARN"
     },
     {
       "path": "AGENTS.md",
@@ -2883,14 +2832,6 @@
       "path": "AGENTS.md",
       "policy": "MERGE_MANAGED",
       "pass": "DOCS_MERGE",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template-authoritative managed block restamped (template wins): WORKSPACE-MANAGED:tier-model-mapping — project block diverged from the template and was restamped (5 line(s) → 5 line(s))",
-      "severity": "INFO"
-    },
-    {
-      "path": "AGENTS.md",
-      "policy": "MERGE_MANAGED",
-      "pass": "DOCS_MERGE",
       "verdict": "MERGE",
       "detail": "managed-zone merge delivered (non-destructive union/insert)",
       "severity": "INFO"
@@ -2903,7 +2844,7 @@
       "detail": "project copy already matches the template (in sync)",
       "baseline": {
         "hash": "d6e399430e05290eb1cf59193de5369382d04ff749f5d9f4340c73c4b2c933f4",
-        "templateVersion": "0.30.0",
+        "templateVersion": "0.32.2",
         "blob": "4f09f63bf4b8113131f3a78f3eef9d96d8ecc34a"
       },
       "severity": "INFO"
@@ -2925,19 +2866,6 @@
       "severity": "INFO"
     },
     {
-      "path": "scripts/agent-lifecycle-audit.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.9.2 → 1.10.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "0994ed6845648cbcb308c8d969152b2d72f7d646255b235c16be197d29fdc461",
-        "templateVersion": "0.30.0",
-        "blob": "5e634bf2b4ea25af129ae6eb96b2852325d9254c"
-      },
-      "severity": "INFO"
-    },
-    {
       "path": "scripts/agent-verify.ts",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: scripts/",
@@ -2955,14 +2883,14 @@
       "path": "scripts/audit.ts",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "2.70.0 → 2.74.0 — version-gated delivery over the delivered baseline",
+      "verdict": "MARKER_LOSS",
+      "detail": "delivery would lower the LOCAL-PATCH marker count 1 → 0 (1 marker(s) lost) — MARKER_LOSS: write SKIPPED, project copy preserved (re-run with --disposition adopt-template[=glob] only once the template carries the patch hunk); lost LOCAL-PATCH ids: U-20261129-007",
       "baseline": {
-        "hash": "e15925c7174b069b91c5132cb95d8ed733bd153e59954463d4b85791c6efa0a1",
-        "templateVersion": "0.30.0",
-        "blob": "b7ceb7bb26f02f1f09be46830ab1a4153a7be191"
+        "hash": "3b983031a9892927514bf8aac8a51d4da97e900a79a150e8a89d03e89743299a",
+        "templateVersion": "0.32.2",
+        "blob": "1d186b285e272514dc74ad38e7db6ed302046705"
       },
-      "severity": "INFO"
+      "severity": "ERROR"
     },
     {
       "path": "scripts/bootstrap-stages.ts",
@@ -2977,48 +2905,6 @@
         "blob": "884e43e2b0593aee269bb92ddd38d572d2aa1acd"
       },
       "severity": "ERROR"
-    },
-    {
-      "path": "scripts/dependency-audit.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]; EVICTED: 1 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·     if (w.scope === \"dev-only\" && Object.hasOwn(deps, w.package)) {",
-      "baseline": {
-        "hash": "6190579cbb36acc844fbcababcfdf917badb7878e3d26c536d27551ce2a09341",
-        "templateVersion": "0.30.0",
-        "provenance": "vintage",
-        "blob": "f2add55c49adb01d4d57988923600e23d2c65f2a"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/dependency-audit.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.1.0 → 1.2.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "6190579cbb36acc844fbcababcfdf917badb7878e3d26c536d27551ce2a09341",
-        "templateVersion": "0.30.0",
-        "provenance": "vintage",
-        "blob": "f2add55c49adb01d4d57988923600e23d2c65f2a"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/dev-sync.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.53.0 → 1.56.1 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "0b9276b4e3d5aa5d71867123fa2217e849de0389e48550d960a6e797695c1938",
-        "templateVersion": "0.30.0",
-        "blob": "5ed2416bab3b775cfd9fc1bdb7cfef089d50be35"
-      },
-      "severity": "INFO"
     },
     {
       "path": "scripts/dispatch-parallel.ts",
@@ -3049,31 +2935,6 @@
       "severity": "ERROR"
     },
     {
-      "path": "scripts/external-deps.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]",
-      "baseline": {
-        "hash": "b6029141dd9e4dccd1db46424e8d0e086cc8b9c5066ee9db4ef8314a0448d373",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/external-deps.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.0.0 → 1.1.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "b6029141dd9e4dccd1db46424e8d0e086cc8b9c5066ee9db4ef8314a0448d373",
-        "templateVersion": "0.30.0"
-      },
-      "severity": "INFO"
-    },
-    {
       "path": "scripts/generate-ide-rules.ts",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: scripts/",
@@ -3088,57 +2949,6 @@
       "severity": "ERROR"
     },
     {
-      "path": "scripts/generate-skill-graph.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "LOCAL-PATCH marker count 2 → 0 (2 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261108-001; EVICTED: 22 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      · import { join, resolve, dirname, relative } from \"node:path\";\n      ·     groups.get(key)?.copies.push(copy);\n      ·             if (contentHash(readFileSync(f, \"utf-8\")) === primary.hash) mirrors.push(relPath(f));\n      ·       byKey.get(key)?.push(node);\n      ·   // LOCAL-PATCH(upstream-request: U-20261108-001) — assertion keeps the delivered runtime behavior; fixes TS2322\n      ·   return reg.copies.get(node.id)?.[0].abs as string;\n      ·   const _humanRoles = loadHumanRoles(variantDir);\n      ·       byCapability.get(key)?.push(n);\n      ·       sessionsByNode.get(id)?.push(date);\n      ·       const skillsUsed = frontmatter.skills_used;\n      · (+12 more line(s) truncated)",
-      "baseline": {
-        "hash": "f956ae6e07c0119ee2f30eb30d225ae1571d2426772d55d6058f2e6b2a14499d",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/generate-skill-graph.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]",
-      "baseline": {
-        "hash": "f956ae6e07c0119ee2f30eb30d225ae1571d2426772d55d6058f2e6b2a14499d",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/generate-skill-graph.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "2.0.1 → 2.2.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "f956ae6e07c0119ee2f30eb30d225ae1571d2426772d55d6058f2e6b2a14499d",
-        "templateVersion": "0.30.0"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/generate-version-manifest.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.12.1 → 1.13.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "4010cdd534140b454c508c3280f9b1cd89f072e54d633ffe0bb472d0404c4206",
-        "templateVersion": "0.30.0",
-        "blob": "6a611f2ee1430e00804625dea298dd4d40a51697"
-      },
-      "severity": "INFO"
-    },
-    {
       "path": "scripts/graph-delta-log.ts",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: scripts/",
@@ -3151,44 +2961,6 @@
         "blob": "307581716efcfde0b53a9cd03a826aec8d882d6a"
       },
       "severity": "ERROR"
-    },
-    {
-      "path": "scripts/handbook/check-authoring.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "LOCAL-PATCH marker count 2 → 0 (2 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261108-001; EVICTED: 11 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·     files.get(name)?.push(rel);\n      · const PUBLIC_REPO_ALLOWLIST = new Set([\"5throck/ai-workspace-standards\"]);\n      ·       const repo = dep?.repo;\n      ·       const commit = dep?.commit;\n      ·   const cloneRe = /git clone\\s+https:\\/\\/github\\.com\\/([^/\\s\"'<]+)\\/([^/\\s\"'<.]+)(?:\\.git)?/gi;\n      ·   const linkRe = /github\\.com\\/([^/\\s\"'<)]+)\\/([^/\\s\"'<).]+)/gi;\n      ·       // LOCAL-PATCH(upstream-request: U-20261108-001) — `?? \"\"` fixes TS18048; re.test() above guarantees a match\n      ·       const matched = metaHtml.match(re)?.[0] ?? \"\";\n      ·     byText.get(footerText)?.push(rel);\n      · // LOCAL-PATCH(upstream-request: U-20261108-001): biome.json overrides relax 4 lint rules (noAssignInExpressions, noImplicitAnyLet,\n      · (+1 more line(s) truncated)",
-      "baseline": {
-        "hash": "e6672b6a2104d47fa47a3a07431ca7d93197c69ce6a55d632190d7572121449a",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/handbook/check-authoring.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]",
-      "baseline": {
-        "hash": "e6672b6a2104d47fa47a3a07431ca7d93197c69ce6a55d632190d7572121449a",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/handbook/check-authoring.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.3.0 → 1.4.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "e6672b6a2104d47fa47a3a07431ca7d93197c69ce6a55d632190d7572121449a",
-        "templateVersion": "0.30.0"
-      },
-      "severity": "INFO"
     },
     {
       "path": "scripts/handbook/check-external-links.ts",
@@ -3301,45 +3073,6 @@
       "severity": "ERROR"
     },
     {
-      "path": "scripts/helpers/local-patch-scan.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.1.0 → 1.1.1 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "9483e8070bef78702e6c9aae2033b51febe1799df577e238987ea71816aa9c93",
-        "templateVersion": "0.30.0",
-        "provenance": "vintage",
-        "blob": "e113bd0a33a09bd338f4d36bb094db836c905a9c"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/helpers/memory-union-verify.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]",
-      "baseline": {
-        "hash": "b8a970174ea593bded1c06eae21b822524956eba490f9ada2ee6697b655668e4",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/helpers/memory-union-verify.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.7.0 → 1.8.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "b8a970174ea593bded1c06eae21b822524956eba490f9ada2ee6697b655668e4",
-        "templateVersion": "0.30.0"
-      },
-      "severity": "INFO"
-    },
-    {
       "path": "scripts/helpers/merge-frontmatter.ts",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: scripts/",
@@ -3354,83 +3087,6 @@
       "severity": "ERROR"
     },
     {
-      "path": "scripts/helpers/security-validator.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261108-001; EVICTED: 5 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      · import { resolve, dirname, join, sep } from \"node:path\";\n      ·           malicious_input: `${content.substring(0, 100)}...`,\n      ·     const _logEntry = {\n      · // LOCAL-PATCH(upstream-request: U-20261108-001): biome.json overrides relax 4 lint rules (noAssignInExpressions, noImplicitAnyLet,\n      · // noControlCharactersInRegex, useIterableCallbackReturn) for this template-delivered file; remove with the override when upstream is lint-clean.",
-      "baseline": {
-        "hash": "26e051ca661c3cebac70593517f164e5ef7a99fc8be78c7f7bb3fa8e59c6c858",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/helpers/security-validator.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.3.0 equal-version drift on unproven content — template copy delivered via explicit --disposition adopt-template (decision recorded)",
-      "baseline": {
-        "hash": "26e051ca661c3cebac70593517f164e5ef7a99fc8be78c7f7bb3fa8e59c6c858",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/helpers/ticket-drift.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261108-001; EVICTED: 2 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·     // LOCAL-PATCH(upstream-request: U-20261108-001) — computed specifier: tsc must not resolve this statically — ticket-store.ts is\n      ·     // L0-only and absent from delivered trees (TS2307; typecheck-baseline gate)",
-      "baseline": {
-        "hash": "d1a289ac770c55f1d0017c3ef941ed6f3f8c61c78f6ea939dab0e166fa7294ed",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/helpers/ticket-drift.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]",
-      "baseline": {
-        "hash": "d1a289ac770c55f1d0017c3ef941ed6f3f8c61c78f6ea939dab0e166fa7294ed",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/helpers/ticket-drift.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.0.0 → 1.1.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "d1a289ac770c55f1d0017c3ef941ed6f3f8c61c78f6ea939dab0e166fa7294ed",
-        "templateVersion": "0.30.0"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/helpers/upgrade-versions.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.2.0 → 1.3.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "f534ec1ff1155bbf03d48db2efe656f2362ac16779dbda19fc081c8ebf09b9db",
-        "templateVersion": "0.30.0",
-        "blob": "18f42432a0171acbf96ef3efa009ea059934c027"
-      },
-      "severity": "INFO"
-    },
-    {
       "path": "scripts/hooks/gateguard-fact-force.ts",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: scripts/",
@@ -3442,144 +3098,6 @@
         "blob": "6f931dd41e8113a6adf579ab7f818c2c58cd63fa"
       },
       "severity": "ERROR"
-    },
-    {
-      "path": "scripts/hooks/pre-push.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-002; EVICTED: 15 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   // workspace audit runs in CI (ci.yml \"Documentation Audit\" job; review\n      ·   // F-34, 2026-11-22: the comment previously named test.yml \"Workspace\n      ·   // audit\", a workflow that no longer exists).\n      ·   // LOCAL-PATCH(upstream-request: U-20261127-002) — F-34 (2026-11-22): the workflow-name corrections in\n      ·   // this and the changed-path comment below are co-newbiz review findings inside a delivered\n      ·   // file. Runner base v1.7.1 vs template v1.9.0 — template security additions (rogue-commit\n      ·   // push scan T-20261109-002, fail-closed config snapshot v1.8.1) remain pending backport\n      ·   // (next cycle; do not adopt wholesale or the F-34 comments are lost).\n      ·   // Changed-path tests (T-20260910-025): CI runs the suites on every\n      ·   // push/PR — ci.yml \"Script Tests\" (bun run test:scripts) and quality.yml's\n      · (+5 more line(s) truncated)",
-      "baseline": {
-        "hash": "5973da98377ef73c1080c727f0ab4b029d4e37883a78919f2ec816fa1899742b",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/hooks/pre-push.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]",
-      "baseline": {
-        "hash": "5973da98377ef73c1080c727f0ab4b029d4e37883a78919f2ec816fa1899742b",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/hooks/pre-push.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.7.1 → 1.9.1 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "5973da98377ef73c1080c727f0ab4b029d4e37883a78919f2ec816fa1899742b",
-        "templateVersion": "0.30.0"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/ci-workflow-merge.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.0.0 → 1.1.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "09556c35c48a31f24896819f0f059b47d95a4fd8c38503a7a2ac84ed3de3d224",
-        "templateVersion": "0.30.0",
-        "provenance": "vintage",
-        "blob": "81ad89bb919a97fe003ee9a44d8f556465e865c7"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/country-scoped-agents.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.1.0 → 1.2.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "8a9fdeee64fc64f45de60f14534c9388e529118e4773a861c77f17aab642a9ef",
-        "templateVersion": "0.30.0",
-        "blob": "0f99643f966eb89893e7b8a6d2e0cf3c376ce172"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/extends-resolution.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "NEW",
-      "detail": "delivered (none) → 1.0.0",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/external-deps.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]",
-      "baseline": {
-        "hash": "b9bae44931aacab92c1d6d919e6cdd0a0c52a37fcf1273234c9ff5b2e07c4e95",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/external-deps.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.4.0 → 1.6.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "b9bae44931aacab92c1d6d919e6cdd0a0c52a37fcf1273234c9ff5b2e07c4e95",
-        "templateVersion": "0.30.0"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/managed-block-merge.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]; EVICTED: 1 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   { open: /<!-- VARIANT-INJECT(?::[^-]*?)? -->/, close: \"<!-- END VARIANT-INJECT -->\", label: \"VARIANT-INJECT\" },",
-      "baseline": {
-        "hash": "90b36c0624f66e707a2c447d012fd8b62069f237d78727c68ab27251453026ad",
-        "templateVersion": "0.30.0",
-        "blob": "fe2db793e633e1b71d6954155e83a4dbc617280c"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/managed-block-merge.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.7.0 → 1.8.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "90b36c0624f66e707a2c447d012fd8b62069f237d78727c68ab27251453026ad",
-        "templateVersion": "0.30.0",
-        "blob": "fe2db793e633e1b71d6954155e83a4dbc617280c"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/model-literal-patterns.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.1.0 → 1.2.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "c8b861143ed16d86267ada551d3e0a58c311d6c1e796b98ce3db9aadfc559238",
-        "templateVersion": "0.30.0",
-        "blob": "d5a194411d24a1f2a3136609a7eacb7e07f7bfc7"
-      },
-      "severity": "INFO"
     },
     {
       "path": "scripts/lib/pipeline-state.ts",
@@ -3610,133 +3128,6 @@
       "severity": "ERROR"
     },
     {
-      "path": "scripts/lib/skill-frontmatter-merge.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "NEW",
-      "detail": "delivered (none) → 1.0.0",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/skill-graph-compat.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.1.0 → 1.2.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "fae88b6d4cf8b3a3b84776818f1af351611e4873610754e85db718db69b15eb6",
-        "templateVersion": "0.30.0",
-        "provenance": "vintage",
-        "blob": "43e4418132e048a01ef8c344f03f4ed286b3ad0f"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/snapshot-freshness.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "NEW",
-      "detail": "delivered (none) → 1.0.0",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/ssrf.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "no delivery baseline + project content differs — delivered via explicit --disposition adopt-template (baseline recorded at manifest write) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]; EVICTED: 12 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·  * @version 1.1.2\n      ·  * LOCAL-PATCH(upstream-request: U-20261127-003) — project-authored headers passthrough: init.headers\n      ·  * is forwarded into the pinned http(s).request() options (consumed by the variant-owned\n      ·  * scripts/co-newbiz/source-adapters.ts DART corpCode.xml fetch); isBlockedIp stays\n      ·  * module-private. NOTE: BLOCKED_CIDRS ends still carry the pre-U-20261031-003 over-blocking\n      ·  * values (public 1.x-15.x refused) — take the template CIDR fix at the next cycle.\n      ·   { start: 0x00000000n, end: 0x0fffffffn, reason: \"current-network\" },\n      ·   { start: 0x0a000000n, end: 0x0fffffffn, reason: \"private-10\" },\n      ·   init: { signal?: AbortSignal; headers?: Record<string, string> } = {},\n      ·         headers: init.headers,\n      · (+2 more line(s) truncated)",
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/ssrf.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-003",
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/ssrf.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.1.2 → 1.2.0 — version-gated delivery over the delivered baseline",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/upgrade-policy.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]; EVICTED: 20 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   \".claude/helpers/graft-hooks.cjs\",\n      ·   \".claude/helpers/graft-statusline.cjs\",\n      · const PROJECT_STATE_FILES = new Set([\"package.json\", \"bun.lock\", \"bun.lockb\", \"package-lock.json\", \"variant.json\"]);\n      · const LOCKED_FILES = new Set([\".gitattributes\", \".gitleaks.toml\"]);\n      ·   | \"DELETE\";\n      · export type ProjectStateClassification = \"UNTOUCHED\" | \"IN_SYNC\" | \"PROJECT_EVOLVED\" | \"NO_BASELINE\";\n      · export type DispositionFlag = { mode: \"default\" } | { mode: \"adopt-template\"; matches: (rel: string) => boolean };\n      ·       verdict: \"EVOLVED\",\n      ·         \"project-evolved since delivery; template content unchanged — version-gated delivery proceeds (EVOLVED, WARN)\",\n      ·         \"project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded)\",\n      · (+10 more line(s) truncated)",
-      "baseline": {
-        "hash": "1f315ab464101ad02da78d3e7d1df31deafcfa366a889cf694e2b4aaa2fafb28",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/upgrade-policy.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.38.0 → 1.58.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "1f315ab464101ad02da78d3e7d1df31deafcfa366a889cf694e2b4aaa2fafb28",
-        "templateVersion": "0.30.0"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lib/worktree-prep.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "NEW",
-      "detail": "delivered (none) → 1.0.0",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lifecycle-sync-audit.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261108-001; EVICTED: 6 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·     // LOCAL-PATCH(upstream-request: U-20261108-001) — `?? \"\"` fixes TS2345; registryKey was resolved from the map above\n      ·       registry.get(registryKey)?.version ?? \"\",\n      ·     const templateVersion = templateRegistry.get(filename)?.version;\n      ·           const relFile = file.replace(`${ROOT}\\\\`, \"\").replace(`${ROOT}/`, \"\");\n      ·             file: fullPath.replace(`${ROOT}\\\\`, \"\").replace(`${ROOT}/`, \"\"),\n      ·           file: variantScriptsMd.replace(`${ROOT}/`, \"\").replace(`${ROOT}\\\\`, \"\"),",
-      "baseline": {
-        "hash": "2972eebe2e5a5d4659ac91bc5c3ad9c743bacff655386a33b6374ee7868a5851",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lifecycle-sync-audit.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]",
-      "baseline": {
-        "hash": "2972eebe2e5a5d4659ac91bc5c3ad9c743bacff655386a33b6374ee7868a5851",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/lifecycle-sync-audit.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.21.0 → 1.23.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "2972eebe2e5a5d4659ac91bc5c3ad9c743bacff655386a33b6374ee7868a5851",
-        "templateVersion": "0.30.0"
-      },
-      "severity": "INFO"
-    },
-    {
       "path": "scripts/migrate-quality-gates.ts",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: scripts/",
@@ -3749,33 +3140,6 @@
         "blob": "9738dfcd2d47f4b32f9db7a3ebbe5b95ecbd3274"
       },
       "severity": "ERROR"
-    },
-    {
-      "path": "scripts/regenerate-agents-md.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]; EVICTED: 1 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   const phases = phasesRaw.replace(/[[\\]]/g, \"\").replace(/,\\s*/g, \", \");",
-      "baseline": {
-        "hash": "6d4cbbd0cf678e359b9b8431dd7b0e12bd9f130e9ebfcab6ed75893886a19401",
-        "templateVersion": "0.30.0",
-        "blob": "1dcb72b300f61af36f369c1468bdc5b021e96d45"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/regenerate-agents-md.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.5.0 → 1.6.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "6d4cbbd0cf678e359b9b8431dd7b0e12bd9f130e9ebfcab6ed75893886a19401",
-        "templateVersion": "0.30.0",
-        "blob": "1dcb72b300f61af36f369c1468bdc5b021e96d45"
-      },
-      "severity": "INFO"
     },
     {
       "path": "scripts/render-pdf-deck.ts",
@@ -3792,19 +3156,6 @@
       "severity": "ERROR"
     },
     {
-      "path": "scripts/sync-agent-mirrors.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.3.1 → 1.4.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "57a20647756efad430ed1815cfb4e282ac7e80e9e137e4131c474daa19f3f872",
-        "templateVersion": "0.30.0",
-        "blob": "274bcdcda9dad76a2bb42ed61d7b17931caeafb4"
-      },
-      "severity": "INFO"
-    },
-    {
       "path": "scripts/sync-md.ts",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: scripts/",
@@ -3817,44 +3168,6 @@
         "blob": "2bc2dc9139232ae274e7dfd6732db23c6e347f4f"
       },
       "severity": "ERROR"
-    },
-    {
-      "path": "scripts/test-runner.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-001; EVICTED: 145 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·  * @version 1.13.0\n      ·  * LOCAL-PATCH(upstream-request: U-20261127-001) — F-33 (DEC-20261123-01): project-authored runner fork.\n      ·  * The suite set itself is the co-newbiz delta inside this delivered file: the `visual` suite\n      ·  * (v1.13.0, tests/e2e-visual, sequential, FILE_TIME_BUDGETS row) and the integration-suite\n      ·  * removal (v1.12.0, review F-36 / DEC-20261122-02). Keep both until upstream maps them; do NOT\n      ·  * adopt the template runner wholesale — the template suite set/budgets target the L0 workspace\n      ·  * battery and would silently delete the visual suite.\n      ·  * v1.13.0 (2026-11-23, review F-33 / DEC-20261123-01): the `visual` suite joins\n      ·  * the runner — `bun run test:visual` previously shelled `bun test tests/e2e-visual`\n      ·  * directly: no runner kill budget, no per-file budgets, invisible to the suite\n      · (+135 more line(s) truncated)",
-      "baseline": {
-        "hash": "8bf65f5b805237c34b710c1e98946ad89530f98373d98a2aae2087d30e31926f",
-        "templateVersion": "0.25.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/test-runner.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]",
-      "baseline": {
-        "hash": "8bf65f5b805237c34b710c1e98946ad89530f98373d98a2aae2087d30e31926f",
-        "templateVersion": "0.25.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/test-runner.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.13.0 → 1.24.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "8bf65f5b805237c34b710c1e98946ad89530f98373d98a2aae2087d30e31926f",
-        "templateVersion": "0.25.0"
-      },
-      "severity": "INFO"
     },
     {
       "path": "scripts/tests/apply-handbook-theme.test.ts",
@@ -3899,33 +3212,6 @@
       "severity": "ERROR"
     },
     {
-      "path": "scripts/validate-agents.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.4.1 → 1.4.2 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "ad93e4304ced76f5ee91dfe2d941adbd737289687e7d60ef6b2bef6011c17637",
-        "templateVersion": "0.30.0",
-        "provenance": "vintage",
-        "blob": "de8605cb5b58a65dccb66735009dca9851860ec1"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/validate-decisions.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.2.1 → 1.4.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "10dac486fdda9f497a6cb501bda4619105a4983fc29c7969ff1a60b1eee60983",
-        "templateVersion": "0.30.0",
-        "blob": "ad5196a8d5a49e0892e8b323e593ebd4a4cde7df"
-      },
-      "severity": "INFO"
-    },
-    {
       "path": "scripts/validate-docs-links.ts",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: scripts/",
@@ -3938,34 +3224,6 @@
         "blob": "19c624eb14b1760989dcf4b157a661e7e32f1cbe"
       },
       "severity": "ERROR"
-    },
-    {
-      "path": "scripts/validate-md-language.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-004; EVICTED: 26 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      · // LOCAL-PATCH(upstream-request: U-20261127-004) — F-27 (2026-11-23): project-authored perimeter\n      · // extension to the six remaining official-docs zones (architecture/manuals/runbooks/\n      · // security/dd/planning; v1.17.0 > template 1.16.2). Detector unchanged.\n      · // v1.17.0 (2026-11-23, F-27 review item — token burn-down batch): perimeter\n      · //           extension — the six remaining official-docs zones join the scan:\n      · //           docs/architecture/, docs/manuals/, docs/runbooks/, docs/security/,\n      · //           docs/dd/, docs/planning/ (same .md/.yaml form as the other docs\n      · //           zones). No detector change: declared lang: ko files pass by\n      · //           declaration (api-spec.md/ui-spec.md), suffix-locale _ko twins are\n      · //           declaration-gated as before, and stray Korean in the EN originals\n      · (+16 more line(s) truncated)",
-      "baseline": {
-        "hash": "6e7cf6d14ab1b327838c843dd95ca873b97a271dd43750ac0f98e240a3da3eac",
-        "templateVersion": "0.30.0",
-        "blob": "6ea62eb264e42d0d4408ab8c1311c72fd26e8b8e"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/validate-md-language.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.17.0 equal-version drift on unproven content — template copy delivered via explicit --disposition adopt-template (decision recorded)",
-      "baseline": {
-        "hash": "6e7cf6d14ab1b327838c843dd95ca873b97a271dd43750ac0f98e240a3da3eac",
-        "templateVersion": "0.30.0",
-        "blob": "6ea62eb264e42d0d4408ab8c1311c72fd26e8b8e"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
     },
     {
       "path": "scripts/validate-pm-extends.ts",
@@ -3982,44 +3240,6 @@
       "severity": "ERROR"
     },
     {
-      "path": "scripts/validate-templates.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261108-001; EVICTED: 33 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      · import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from \"node:fs\";\n      · import { extractTrailBlock, compareTrailBlock } from \"./lib/trail-block-parity.ts\";\n      · import { MERGE_MANAGED_FILES, SCAFFOLD_COMMON_OWNED_FILES } from \"./lib/upgrade-policy.ts\";\n      · function _isMandatory(domain: string): boolean {\n      ·   if (!d?.applicable) return false;\n      ·                 `Create theme.css at one of templates/${dir}/${candidates.join(` or templates/${dir}/`)}`,\n      ·                 `Create style.css at one of templates/${dir}/${candidates.join(` or templates/${dir}/`)}`,\n      ·               } catch (_e) {\n      ·         } catch (_e) {\n      ·                     const registeredCountry = countryScoped.env?.[key];\n      · (+23 more line(s) truncated)",
-      "baseline": {
-        "hash": "1243bbaf3f34bf49656d45321695220798ef13e4d6a12c01c6483e8bcda4dc2a",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/validate-templates.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]",
-      "baseline": {
-        "hash": "1243bbaf3f34bf49656d45321695220798ef13e4d6a12c01c6483e8bcda4dc2a",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/validate-templates.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.75.0 → 1.90.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "1243bbaf3f34bf49656d45321695220798ef13e4d6a12c01c6483e8bcda4dc2a",
-        "templateVersion": "0.30.0"
-      },
-      "severity": "INFO"
-    },
-    {
       "path": "scripts/verify-platform-lifecycle.ts",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: scripts/",
@@ -4032,44 +3252,6 @@
         "blob": "7530b229e38889de09048092ccef39856552c369"
       },
       "severity": "ERROR"
-    },
-    {
-      "path": "scripts/verify-scripts.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-005; EVICTED: 22 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·  * @version 1.15.0\n      ·  *         v1.15.0 (2026-11-22, review F-23 / DEC-20261122-02): the removal-date\n      ·  *         column is a typed cell (\"—\" or YYYY-MM-DD) — a non-deprecated row\n      ·  *         carrying flags or prose there (e.g. `--date`, `--json` usage flags or\n      ·  *         v1.4.0 changelog fragments; ~15 rows at review time) now WARNs, so\n      ·  *         the overload stops being invisible to tooling. WARN, not ERROR: the\n      ·  *         rows are prose pollution, not lifecycle violations, and the registry\n      ·  *         cleanup (move the prose to the Guide section) is a separate wave.\n      ·  *         findOverloadedRemovalDates exported for unit tests.\n      ·  * LOCAL-PATCH(upstream-request: U-20261127-005) — F-23 (DEC-20261122-02): project-authored Check 5c\n      · (+12 more line(s) truncated)",
-      "baseline": {
-        "hash": "1a9c9cdf20c5ffc6a3345ebf0858de4ebe322b5b1b6eaafce49665e86c82b0f1",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/verify-scripts.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]",
-      "baseline": {
-        "hash": "1a9c9cdf20c5ffc6a3345ebf0858de4ebe322b5b1b6eaafce49665e86c82b0f1",
-        "templateVersion": "0.30.0"
-      },
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "scripts/verify-scripts.ts",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "1.15.0 → 1.16.0 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "1a9c9cdf20c5ffc6a3345ebf0858de4ebe322b5b1b6eaafce49665e86c82b0f1",
-        "templateVersion": "0.30.0"
-      },
-      "severity": "INFO"
     },
     {
       "path": "scripts/verify-skill-graph.ts",
@@ -4430,97 +3612,12 @@
       "severity": "INFO"
     },
     {
-      "path": "skills/script-lifecycle-manager/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "no delivery baseline; project bytes equal a historical revision of the template (vintage-proven — no project-authored content) — delivered",
-      "severity": "INFO"
-    },
-    {
-      "path": "skills/script-lifecycle-manager/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "1.2.2 → 1.2.3 — version-gated whole-directory delivery over the delivered baseline",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/lifecycle/skills/script-lifecycle-manager.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "RECORD_BUMP",
-      "detail": "generated record refreshed to the current template projection (marker contract)",
-      "severity": "INFO"
-    },
-    {
-      "path": "skills/explain-me/references/PLATFORM_HARNESS.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "SYNC_TEMPLATE_ADVANCE",
-      "detail": "same-version content drift attributed TEMPLATE-side — the project file still equals its delivered baseline (hash match), so the un-bumped template edit delivers verbatim; noteDelivered refreshes the manifest baseline row (the equal-version re-stamp)",
-      "baseline": {
-        "hash": "e6135a1d7e314743b9f4501a46ee41655f8a14a5de5b47eeb5b0cdbc53d2fbba",
-        "templateVersion": "0.30.0",
-        "blob": "514f0480399be1ebf1b00d0a1c3eb25be438705a"
-      },
-      "severity": "INFO"
-    },
-    {
       "path": "skills/team-builder/SKILL.md",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: skills/",
       "verdict": "DRIFT_PRESERVE",
       "detail": "same-version content drift — project copy PRESERVED (ADR-0085 D3)",
       "severity": "WARN"
-    },
-    {
-      "path": "skills/skill-lifecycle-manager/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "no delivery baseline; project bytes equal a historical revision of the template (vintage-proven — no project-authored content) — delivered",
-      "severity": "INFO"
-    },
-    {
-      "path": "skills/skill-lifecycle-manager/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "1.5.0 → 1.5.2 — version-gated whole-directory delivery over the delivered baseline",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/lifecycle/skills/skill-lifecycle-manager.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "RECORD_BUMP",
-      "detail": "generated record refreshed to the current template projection (marker contract)",
-      "severity": "INFO"
-    },
-    {
-      "path": "skills/ci-triage/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "no delivery baseline; project bytes equal a historical revision of the template (vintage-proven — no project-authored content) — delivered",
-      "severity": "INFO"
-    },
-    {
-      "path": "skills/ci-triage/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "0.2.0 → 0.2.1 — version-gated whole-directory delivery over the delivered baseline",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/lifecycle/skills/ci-triage.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "RECORD_BUMP",
-      "detail": "generated record refreshed to the current template projection (marker contract)",
-      "severity": "INFO"
     },
     {
       "path": "skills/project-review/SKILL.md",
@@ -4539,30 +3636,6 @@
       "severity": "WARN"
     },
     {
-      "path": "skills/platform-command-lifecycle-manager/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "no delivery baseline; project bytes equal a historical revision of the template (vintage-proven — no project-authored content) — delivered",
-      "severity": "INFO"
-    },
-    {
-      "path": "skills/platform-command-lifecycle-manager/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "1.0.3 → 1.1.1 — version-gated whole-directory delivery over the delivered baseline",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/lifecycle/skills/platform-command-lifecycle-manager.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "RECORD_BUMP",
-      "detail": "generated record refreshed to the current template projection (marker contract)",
-      "severity": "INFO"
-    },
-    {
       "path": "skills/gateguard/SKILL.md",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: skills/",
@@ -4571,68 +3644,12 @@
       "severity": "WARN"
     },
     {
-      "path": "skills/finishing-a-development-branch/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "1.0.2 → 1.1.1 — version-gated whole-directory delivery over the delivered baseline",
-      "baseline": {
-        "hash": "d12e2be7adcd46dbee73d9f71506fd0131b26e9df3db097466910d5d7a09e8bb",
-        "templateVersion": "0.30.0",
-        "provenance": "vintage",
-        "blob": "bb147e403044c66d4f7195532470d88864002beb"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/lifecycle/skills/finishing-a-development-branch.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "RECORD_BUMP",
-      "detail": "generated record refreshed to the current template projection (marker contract)",
-      "severity": "INFO"
-    },
-    {
       "path": "skills/api-documentation/SKILL.md",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: skills/",
       "verdict": "DRIFT_PRESERVE",
       "detail": "same-version content drift — project copy PRESERVED (ADR-0085 D3)",
       "severity": "WARN"
-    },
-    {
-      "path": "skills/decision-record/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "no delivery baseline + project content differs — delivered via explicit --disposition adopt-template (baseline recorded at manifest write) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]; EVICTED: 13 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   file format only; claim-to-source rows are the evidence-ledger skill and the\n      ·   gate sequence and Kill Criteria are stage-gate-governance.\n      · version: 1.1.2\n      · last_reviewed: 2026-08-25\n      ·   - skill: stage-gate-governance\n      ·     type: relates_to\n      · <!-- LOCAL-PATCH(upstream-request: U-20261127-006) — project-authored frontmatter deltas (v1.1.2 >\n      · template 1.1.1): scope/triggers clarify DEC-format ownership vs evidence-ledger and\n      · stage-gate-governance, relates_to gains stage-gate-governance, and the Validator-contract\n      · paragraph names the scripts/validate-decisions.ts contract. -->\n      · (+3 more line(s) truncated)",
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "skills/decision-record/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-006",
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "skills/decision-record/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "1.1.2 → 1.2.0 — version-gated whole-directory delivery over the delivered baseline",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/lifecycle/skills/decision-record.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "RECORD_BUMP",
-      "detail": "hand-authored record metadata aligned to the delivered SKILL.md: Version line inserted (1.2.0 — record carried none)",
-      "severity": "INFO"
     },
     {
       "path": "skills/meeting-facilitation/SKILL.md",
@@ -4648,58 +3665,12 @@
       "severity": "WARN"
     },
     {
-      "path": "skills/platform-skill-lifecycle-manager/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "1.0.3 → 1.1.1 — version-gated whole-directory delivery over the delivered baseline",
-      "baseline": {
-        "hash": "21a658e70055cf4337929a2b14b1e15badcd032be914e5514e8226e2a33cc3b7",
-        "templateVersion": "0.30.0",
-        "provenance": "vintage",
-        "blob": "6bf8fef6270c0403a8c4fe654306a84bc6683a61"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/lifecycle/skills/platform-skill-lifecycle-manager.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "RECORD_BUMP",
-      "detail": "generated record refreshed to the current template projection (marker contract)",
-      "severity": "INFO"
-    },
-    {
       "path": "skills/research-analysis/SKILL.md",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: skills/",
       "verdict": "DRIFT_PRESERVE",
       "detail": "same-version content drift — project copy PRESERVED (ADR-0085 D3)",
       "severity": "WARN"
-    },
-    {
-      "path": "skills/accessibility-audit/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "no delivery baseline; project bytes equal a historical revision of the template (vintage-proven — no project-authored content) — delivered",
-      "severity": "INFO"
-    },
-    {
-      "path": "skills/accessibility-audit/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "1.1.0 → 1.1.2 — version-gated whole-directory delivery over the delivered baseline",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/lifecycle/skills/accessibility-audit.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "RECORD_BUMP",
-      "detail": "generated record refreshed to the current template projection (marker contract)",
-      "severity": "INFO"
     },
     {
       "path": "skills/k-law/references/terms-ko.json",
@@ -4718,67 +3689,12 @@
       "severity": "WARN"
     },
     {
-      "path": "skills/sync/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "1.10.0 → 1.11.0 — version-gated whole-directory delivery over the delivered baseline",
-      "baseline": {
-        "hash": "01b9901834d71d0b98f2fbc968da4b3ea994c73368f8bf60e76d7c875f0d0d92",
-        "templateVersion": "0.30.0",
-        "blob": "df20772143fd19602da9e70bfaf99c008cc53449"
-      },
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/lifecycle/skills/sync.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "RECORD_BUMP",
-      "detail": "generated record refreshed to the current template projection (marker contract)",
-      "severity": "INFO"
-    },
-    {
       "path": "skills/documentation-writing/SKILL.md",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: skills/",
       "verdict": "DRIFT_PRESERVE",
       "detail": "same-version content drift — project copy PRESERVED (ADR-0085 D3)",
       "severity": "WARN"
-    },
-    {
-      "path": "skills/evidence-ledger/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "no delivery baseline + project content differs — delivered via explicit --disposition adopt-template (baseline recorded at manifest write) [grant: adopt-template={scripts/dependency-audit.ts,scripts/external-deps.ts,scripts/generate-skill-graph.ts,scripts/handbook/check-authoring.ts,scripts/helpers/security-validator.ts,scripts/helpers/ticket-drift.ts,scripts/hooks/pre-push.ts,scripts/lib/external-deps.ts,scripts/lib/managed-block-merge.ts,scripts/lib/ssrf.ts,scripts/lib/upgrade-policy.ts,scripts/lifecycle-sync-audit.ts,scripts/regenerate-agents-md.ts,scripts/test-runner.ts,scripts/validate-md-language.ts,scripts/validate-templates.ts,scripts/verify-scripts.ts,skills/decision-record/SKILL.md,skills/evidence-ledger/SKILL.md,scripts/helpers/memory-union-verify.ts}]; EVICTED: 11 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   Owns the claim-to-source rows only; the ruling itself is the\n      ·   decision-record skill and the gate mechanics are stage-gate-governance.\n      · version: 1.1.1\n      · last_reviewed: 2026-08-25\n      ·   - skill: stage-gate-governance\n      ·     type: relates_to\n      · <!-- LOCAL-PATCH(upstream-request: U-20261127-006) — project-authored frontmatter deltas (scope/\n      · triggers/relates_to clarify claim-to-source ownership vs decision-record and\n      · stage-gate-governance); template-side overlay prose (co-consult T-20261007-014 paragraph,\n      · 2026-11-26 last_reviewed) intentionally not merged this cycle. -->\n      · (+1 more line(s) truncated)",
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "skills/evidence-ledger/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-006",
-      "grant": "adopt-template",
-      "severity": "INFO"
-    },
-    {
-      "path": "skills/evidence-ledger/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "1.1.1 → 1.2.0 — version-gated whole-directory delivery over the delivered baseline",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/lifecycle/skills/evidence-ledger.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "RECORD_BUMP",
-      "detail": "hand-authored record metadata aligned to the delivered SKILL.md: Version line inserted (1.2.0 — record carried none)",
-      "severity": "INFO"
     },
     {
       "path": "skills/partner-due-diligence/",
@@ -5336,12 +4252,12 @@
       "path": "docs/context.md",
       "policy": "SYNC",
       "pass": "TEMPLATE TREE SYNC",
-      "verdict": "ADOPT",
-      "detail": "v2.16 → v2.19 — version-gated delivery over the delivered baseline",
+      "verdict": "SYNC_TEMPLATE_ADVANCE",
+      "detail": "same footer version, project file still equals its delivered baseline (hash match) — the un-bumped template edit delivers verbatim (noteDelivered refreshes the baseline row)",
       "baseline": {
-        "hash": "3cd70a8ec0203e3138adc69dd58dd3605574f69d82bd006e97bb930b1ece0510",
-        "templateVersion": "0.30.0",
-        "blob": "d22a33573fb9273160be248589bfd28398cfe541"
+        "hash": "15c44f479bb5da4f48dda0258e48f0729c11231705c82e77e9ed0fa6ac6d881c",
+        "templateVersion": "0.32.2",
+        "blob": "dd21523aa3dc90229f17cc6111d4e76c2a91218f"
       },
       "severity": "INFO"
     },
@@ -5352,150 +4268,6 @@
       "verdict": "SEED_SKIP",
       "detail": "project workspace file exists — seed-only claim withheld (never overwritten, never pruned)",
       "severity": "INFO"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "MERGE",
-      "detail": "schema merge — landed: —; preserved: —; landed template deltas: 9; template changes withheld (project-wins): 8",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template-authoritative vocabulary landed (template wins): models.gemini.high — project \"gemini-3.1-pro\" vs template \"gemini-4-carbon\"",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template-authoritative vocabulary landed (template wins): models.gemini.medium — project \"gemini-3.8-flash\" vs template \"gemini-4-hydrogen\"",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template-authoritative vocabulary landed (template wins): models.antigravity.high — project \"gemini-3.1-pro\" vs template \"gemini-4-carbon\"",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template-authoritative vocabulary landed (template wins): models.antigravity.medium — project \"gemini-3.8-flash\" vs template \"gemini-4-hydrogen\"",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template-authoritative vocabulary landed (template wins): models.gemini-cli.high — project \"gemini-3.1-pro\" vs template \"gemini-4-carbon\"",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template-authoritative vocabulary landed (template wins): models.gemini-cli.medium — project \"gemini-3.8-flash\" vs template \"gemini-4-hydrogen\"",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template-authoritative vocabulary landed (template wins): models.codex.high — project \"gpt-6.1-sol\" vs template \"gpt-6.2-sol\"",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template-authoritative vocabulary landed (template wins): models.zai.high — project \"glm-5.3\" vs template \"glm-5.4\"",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template-authoritative vocabulary landed (template wins): models.zcode.high — project \"glm-5.3\" vs template \"glm-5.4\"",
-      "severity": "INFO"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template change withheld (project-wins): _notes.root_allowlist_divergence — project \"This L1 copy intentionally diverges from the workspace-root docs/workspace-schema.json: CONSTITUTION.md is absent from… (469 chars) vs template \"This L1 copy intentionally diverges from the workspace-root docs/workspace-schema.json in two sanctioned deltas: (1) C… (843 chars)",
-      "severity": "WARN"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template change withheld (project-wins): rootAllowlist.files — project [\".git\",\"package.json\",\"bunfig.toml\",\"package-lock.json\",\"bun.lockb\",\"bun.lock\",\"tsconfig.json\",\".gitignore\",\".gitattri… (502 chars) vs template [\".git\",\"package.json\",\"bunfig.toml\",\"package-lock.json\",\"bun.lockb\",\"bun.lock\",\"tsconfig.json\",\"biome.json\",\".gitignor… (539 chars)",
-      "severity": "WARN"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template change withheld (project-wins): rootAllowlist.dirs — project [\".git\",\"scripts\",\"tests\",\"agents\",\"skills\",\"docs\",\"memory\",\"templates\",\"tickets\",\"schemas\",\".claude\",\".gemini\",\".githo… (624 chars) vs template [\".git\",\"scripts\",\"tests\",\"agents\",\"skills\",\"docs\",\"memory\",\"templates\",\"tickets\",\"schemas\",\".claude\",\".gemini\",\".githo… (633 chars)",
-      "severity": "WARN"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template change withheld (project-wins): variant_extensions.co-safety.script_manifest.optional_fields — project [\"hooks\"] vs template [\"hooks\",\"provision\"]",
-      "severity": "WARN"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template change withheld (project-wins): variant_extensions.co-safety.script_manifest.notes — project \"local maps script names to script_manifest entries; every declared path must exist and carry an @version header\" vs template \"local maps script names to script_manifest entries; every declared path must exist and carry an @version header. provi… (522 chars)",
-      "severity": "WARN"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template change withheld (project-wins): designLint.scanRoots — project [\"templates/co-design/playground/src\"] vs template []",
-      "severity": "WARN"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template change withheld (project-wins): designLint.description — project \"Design-lint gate config (audit.ts checkDesignLint): token SSOT compliance scan roots for UI source; allowlist entries … (373 chars) vs template \"Design-lint gate config (audit.ts checkDesignLint): token SSOT compliance scan roots for UI source; allowlist entries … (828 chars)",
-      "severity": "WARN"
-    },
-    {
-      "path": "docs/workspace-schema.json",
-      "policy": "SCHEMA_MERGE",
-      "pass": "TEMPLATE TREE SYNC",
-      "verdict": "TEMPLATE_DELTA",
-      "detail": "template change withheld (project-wins): hub_topology.entries — project [{\"asset\":\"accessibility-audit\",\"domain\":\"co-design\",\"hub_variant\":\"co-design\",\"category\":\"hub-doctrine\",\"verticals\":[\"… (33353 chars) vs template [{\"asset\":\"accessibility-audit\",\"domain\":\"co-design\",\"hub_variant\":\"co-design\",\"category\":\"hub-doctrine\",\"verticals\":[\"… (35312 chars)",
-      "severity": "WARN"
     },
     {
       "path": "docs/lifecycle/agents/automation-engineer.md",
@@ -5981,7 +4753,7 @@
       "detail": "template copy delivered over the delivered baseline (version-gated)",
       "baseline": {
         "hash": "6424d80604638ae56523d66a6a3447b3bb14ec249afb20d2fe70f75bca30f87d",
-        "templateVersion": "0.30.0",
+        "templateVersion": "0.32.2",
         "blob": "dc6dd2e84dd1ad63b77bbdde06e6ff63eeb2151e"
       },
       "severity": "INFO"
@@ -6022,149 +4794,95 @@
       "path": ".claude/skills/decision-record/SKILL.md",
       "policy": "SYNC",
       "pass": "SKILL MIRROR SYNC",
-      "verdict": "MARKER_LOSS",
-      "detail": "delivery would lower the LOCAL-PATCH marker count 1 → 0 (1 marker(s) lost) — MARKER_LOSS: write SKIPPED, project copy preserved (re-run with --disposition adopt-template[=glob] only once the template carries the patch hunk); lost LOCAL-PATCH ids: U-20261127-006",
-      "severity": "ERROR"
+      "verdict": "ADOPT",
+      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-006; EVICTED: 13 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   file format only; claim-to-source rows are the evidence-ledger skill and the\n      ·   gate sequence and Kill Criteria are stage-gate-governance.\n      · version: 1.1.2\n      · last_reviewed: 2026-08-25\n      ·   - skill: stage-gate-governance\n      ·     type: relates_to\n      · <!-- LOCAL-PATCH(upstream-request: U-20261127-006) — project-authored frontmatter deltas (v1.1.2 >\n      · template 1.1.1): scope/triggers clarify DEC-format ownership vs evidence-ledger and\n      · stage-gate-governance, relates_to gains stage-gate-governance, and the Validator-contract\n      · paragraph names the scripts/validate-decisions.ts contract. -->\n      · (+3 more line(s) truncated)",
+      "grant": "adopt-template",
+      "severity": "INFO"
     },
     {
       "path": ".gemini/skills/decision-record/SKILL.md",
       "policy": "SYNC",
       "pass": "SKILL MIRROR SYNC",
-      "verdict": "MARKER_LOSS",
-      "detail": "delivery would lower the LOCAL-PATCH marker count 1 → 0 (1 marker(s) lost) — MARKER_LOSS: write SKIPPED, project copy preserved (re-run with --disposition adopt-template[=glob] only once the template carries the patch hunk); lost LOCAL-PATCH ids: U-20261127-006",
-      "severity": "ERROR"
+      "verdict": "ADOPT",
+      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-006; EVICTED: 13 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   file format only; claim-to-source rows are the evidence-ledger skill and the\n      ·   gate sequence and Kill Criteria are stage-gate-governance.\n      · version: 1.1.2\n      · last_reviewed: 2026-08-25\n      ·   - skill: stage-gate-governance\n      ·     type: relates_to\n      · <!-- LOCAL-PATCH(upstream-request: U-20261127-006) — project-authored frontmatter deltas (v1.1.2 >\n      · template 1.1.1): scope/triggers clarify DEC-format ownership vs evidence-ledger and\n      · stage-gate-governance, relates_to gains stage-gate-governance, and the Validator-contract\n      · paragraph names the scripts/validate-decisions.ts contract. -->\n      · (+3 more line(s) truncated)",
+      "grant": "adopt-template",
+      "severity": "INFO"
     },
     {
       "path": ".agents/skills/decision-record/SKILL.md",
       "policy": "SYNC",
       "pass": "SKILL MIRROR SYNC",
-      "verdict": "MARKER_LOSS",
-      "detail": "delivery would lower the LOCAL-PATCH marker count 1 → 0 (1 marker(s) lost) — MARKER_LOSS: write SKIPPED, project copy preserved (re-run with --disposition adopt-template[=glob] only once the template carries the patch hunk); lost LOCAL-PATCH ids: U-20261127-006",
-      "severity": "ERROR"
+      "verdict": "ADOPT",
+      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-006; EVICTED: 13 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   file format only; claim-to-source rows are the evidence-ledger skill and the\n      ·   gate sequence and Kill Criteria are stage-gate-governance.\n      · version: 1.1.2\n      · last_reviewed: 2026-08-25\n      ·   - skill: stage-gate-governance\n      ·     type: relates_to\n      · <!-- LOCAL-PATCH(upstream-request: U-20261127-006) — project-authored frontmatter deltas (v1.1.2 >\n      · template 1.1.1): scope/triggers clarify DEC-format ownership vs evidence-ledger and\n      · stage-gate-governance, relates_to gains stage-gate-governance, and the Validator-contract\n      · paragraph names the scripts/validate-decisions.ts contract. -->\n      · (+3 more line(s) truncated)",
+      "grant": "adopt-template",
+      "severity": "INFO"
     },
     {
       "path": ".codex/skills/decision-record/SKILL.md",
       "policy": "SYNC",
       "pass": "SKILL MIRROR SYNC",
-      "verdict": "MARKER_LOSS",
-      "detail": "delivery would lower the LOCAL-PATCH marker count 1 → 0 (1 marker(s) lost) — MARKER_LOSS: write SKIPPED, project copy preserved (re-run with --disposition adopt-template[=glob] only once the template carries the patch hunk); lost LOCAL-PATCH ids: U-20261127-006",
-      "severity": "ERROR"
+      "verdict": "ADOPT",
+      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-006; EVICTED: 13 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   file format only; claim-to-source rows are the evidence-ledger skill and the\n      ·   gate sequence and Kill Criteria are stage-gate-governance.\n      · version: 1.1.2\n      · last_reviewed: 2026-08-25\n      ·   - skill: stage-gate-governance\n      ·     type: relates_to\n      · <!-- LOCAL-PATCH(upstream-request: U-20261127-006) — project-authored frontmatter deltas (v1.1.2 >\n      · template 1.1.1): scope/triggers clarify DEC-format ownership vs evidence-ledger and\n      · stage-gate-governance, relates_to gains stage-gate-governance, and the Validator-contract\n      · paragraph names the scripts/validate-decisions.ts contract. -->\n      · (+3 more line(s) truncated)",
+      "grant": "adopt-template",
+      "severity": "INFO"
     },
     {
       "path": ".hermes/skills/decision-record/SKILL.md",
       "policy": "SYNC",
       "pass": "SKILL MIRROR SYNC",
-      "verdict": "MARKER_LOSS",
-      "detail": "delivery would lower the LOCAL-PATCH marker count 1 → 0 (1 marker(s) lost) — MARKER_LOSS: write SKIPPED, project copy preserved (re-run with --disposition adopt-template[=glob] only once the template carries the patch hunk); lost LOCAL-PATCH ids: U-20261127-006",
-      "severity": "ERROR"
+      "verdict": "ADOPT",
+      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-006; EVICTED: 13 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   file format only; claim-to-source rows are the evidence-ledger skill and the\n      ·   gate sequence and Kill Criteria are stage-gate-governance.\n      · version: 1.1.2\n      · last_reviewed: 2026-08-25\n      ·   - skill: stage-gate-governance\n      ·     type: relates_to\n      · <!-- LOCAL-PATCH(upstream-request: U-20261127-006) — project-authored frontmatter deltas (v1.1.2 >\n      · template 1.1.1): scope/triggers clarify DEC-format ownership vs evidence-ledger and\n      · stage-gate-governance, relates_to gains stage-gate-governance, and the Validator-contract\n      · paragraph names the scripts/validate-decisions.ts contract. -->\n      · (+3 more line(s) truncated)",
+      "grant": "adopt-template",
+      "severity": "INFO"
     },
     {
       "path": ".claude/skills/evidence-ledger/SKILL.md",
       "policy": "SYNC",
       "pass": "SKILL MIRROR SYNC",
-      "verdict": "MARKER_LOSS",
-      "detail": "delivery would lower the LOCAL-PATCH marker count 1 → 0 (1 marker(s) lost) — MARKER_LOSS: write SKIPPED, project copy preserved (re-run with --disposition adopt-template[=glob] only once the template carries the patch hunk); lost LOCAL-PATCH ids: U-20261127-006",
-      "severity": "ERROR"
+      "verdict": "ADOPT",
+      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-006; EVICTED: 11 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   Owns the claim-to-source rows only; the ruling itself is the\n      ·   decision-record skill and the gate mechanics are stage-gate-governance.\n      · version: 1.1.1\n      · last_reviewed: 2026-08-25\n      ·   - skill: stage-gate-governance\n      ·     type: relates_to\n      · <!-- LOCAL-PATCH(upstream-request: U-20261127-006) — project-authored frontmatter deltas (scope/\n      · triggers/relates_to clarify claim-to-source ownership vs decision-record and\n      · stage-gate-governance); template-side overlay prose (co-consult T-20261007-014 paragraph,\n      · 2026-11-26 last_reviewed) intentionally not merged this cycle. -->\n      · (+1 more line(s) truncated)",
+      "grant": "adopt-template",
+      "severity": "INFO"
     },
     {
       "path": ".gemini/skills/evidence-ledger/SKILL.md",
       "policy": "SYNC",
       "pass": "SKILL MIRROR SYNC",
-      "verdict": "MARKER_LOSS",
-      "detail": "delivery would lower the LOCAL-PATCH marker count 1 → 0 (1 marker(s) lost) — MARKER_LOSS: write SKIPPED, project copy preserved (re-run with --disposition adopt-template[=glob] only once the template carries the patch hunk); lost LOCAL-PATCH ids: U-20261127-006",
-      "severity": "ERROR"
+      "verdict": "ADOPT",
+      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-006; EVICTED: 11 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   Owns the claim-to-source rows only; the ruling itself is the\n      ·   decision-record skill and the gate mechanics are stage-gate-governance.\n      · version: 1.1.1\n      · last_reviewed: 2026-08-25\n      ·   - skill: stage-gate-governance\n      ·     type: relates_to\n      · <!-- LOCAL-PATCH(upstream-request: U-20261127-006) — project-authored frontmatter deltas (scope/\n      · triggers/relates_to clarify claim-to-source ownership vs decision-record and\n      · stage-gate-governance); template-side overlay prose (co-consult T-20261007-014 paragraph,\n      · 2026-11-26 last_reviewed) intentionally not merged this cycle. -->\n      · (+1 more line(s) truncated)",
+      "grant": "adopt-template",
+      "severity": "INFO"
     },
     {
       "path": ".agents/skills/evidence-ledger/SKILL.md",
       "policy": "SYNC",
       "pass": "SKILL MIRROR SYNC",
-      "verdict": "MARKER_LOSS",
-      "detail": "delivery would lower the LOCAL-PATCH marker count 1 → 0 (1 marker(s) lost) — MARKER_LOSS: write SKIPPED, project copy preserved (re-run with --disposition adopt-template[=glob] only once the template carries the patch hunk); lost LOCAL-PATCH ids: U-20261127-006",
-      "severity": "ERROR"
+      "verdict": "ADOPT",
+      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-006; EVICTED: 11 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   Owns the claim-to-source rows only; the ruling itself is the\n      ·   decision-record skill and the gate mechanics are stage-gate-governance.\n      · version: 1.1.1\n      · last_reviewed: 2026-08-25\n      ·   - skill: stage-gate-governance\n      ·     type: relates_to\n      · <!-- LOCAL-PATCH(upstream-request: U-20261127-006) — project-authored frontmatter deltas (scope/\n      · triggers/relates_to clarify claim-to-source ownership vs decision-record and\n      · stage-gate-governance); template-side overlay prose (co-consult T-20261007-014 paragraph,\n      · 2026-11-26 last_reviewed) intentionally not merged this cycle. -->\n      · (+1 more line(s) truncated)",
+      "grant": "adopt-template",
+      "severity": "INFO"
     },
     {
       "path": ".codex/skills/evidence-ledger/SKILL.md",
       "policy": "SYNC",
       "pass": "SKILL MIRROR SYNC",
-      "verdict": "MARKER_LOSS",
-      "detail": "delivery would lower the LOCAL-PATCH marker count 1 → 0 (1 marker(s) lost) — MARKER_LOSS: write SKIPPED, project copy preserved (re-run with --disposition adopt-template[=glob] only once the template carries the patch hunk); lost LOCAL-PATCH ids: U-20261127-006",
-      "severity": "ERROR"
+      "verdict": "ADOPT",
+      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-006; EVICTED: 11 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   Owns the claim-to-source rows only; the ruling itself is the\n      ·   decision-record skill and the gate mechanics are stage-gate-governance.\n      · version: 1.1.1\n      · last_reviewed: 2026-08-25\n      ·   - skill: stage-gate-governance\n      ·     type: relates_to\n      · <!-- LOCAL-PATCH(upstream-request: U-20261127-006) — project-authored frontmatter deltas (scope/\n      · triggers/relates_to clarify claim-to-source ownership vs decision-record and\n      · stage-gate-governance); template-side overlay prose (co-consult T-20261007-014 paragraph,\n      · 2026-11-26 last_reviewed) intentionally not merged this cycle. -->\n      · (+1 more line(s) truncated)",
+      "grant": "adopt-template",
+      "severity": "INFO"
     },
     {
       "path": ".hermes/skills/evidence-ledger/SKILL.md",
       "policy": "SYNC",
       "pass": "SKILL MIRROR SYNC",
-      "verdict": "MARKER_LOSS",
-      "detail": "delivery would lower the LOCAL-PATCH marker count 1 → 0 (1 marker(s) lost) — MARKER_LOSS: write SKIPPED, project copy preserved (re-run with --disposition adopt-template[=glob] only once the template carries the patch hunk); lost LOCAL-PATCH ids: U-20261127-006",
-      "severity": "ERROR"
+      "verdict": "ADOPT",
+      "detail": "LOCAL-PATCH marker count 1 → 0 (1 lost) overridden by explicit --disposition adopt-template (decision recorded); superseded by the template copy; lost ids: U-20261127-006; EVICTED: 11 project-authored line(s) discarded vs the delivered baseline (design §5.2):\n      ·   Owns the claim-to-source rows only; the ruling itself is the\n      ·   decision-record skill and the gate mechanics are stage-gate-governance.\n      · version: 1.1.1\n      · last_reviewed: 2026-08-25\n      ·   - skill: stage-gate-governance\n      ·     type: relates_to\n      · <!-- LOCAL-PATCH(upstream-request: U-20261127-006) — project-authored frontmatter deltas (scope/\n      · triggers/relates_to clarify claim-to-source ownership vs decision-record and\n      · stage-gate-governance); template-side overlay prose (co-consult T-20261007-014 paragraph,\n      · 2026-11-26 last_reviewed) intentionally not merged this cycle. -->\n      · (+1 more line(s) truncated)",
+      "grant": "adopt-template",
+      "severity": "INFO"
     }
   ],
   "tombstones": {},
   "pendingBackport": [
-    {
-      "path": ".agents/skills/decision-record/SKILL.md",
-      "kind": "MARKER_LOSS",
-      "projectHash": "c5cc72150071cbb9118196544c848a52f46ae8b2396a443a32444c2a0a8e14cd",
-      "deliverableHash": "1dd6fe0c3e20722b4e849825f2c4e6e832ca930053a5f1bd8921d1ecfb5be455",
-      "firstSeen": "2026-11-29",
-      "firstSeenTemplateVersion": "0.32.2"
-    },
-    {
-      "path": ".agents/skills/evidence-ledger/SKILL.md",
-      "kind": "MARKER_LOSS",
-      "projectHash": "badd1bac69e0881d276344dc5aaa78651a9a2a014f910ce3c060f5c63dc2ca79",
-      "deliverableHash": "9b4097b1294d82915791d469ea31e98b6ef833679a6bbfc5a2bf49b8d3fab4ae",
-      "firstSeen": "2026-11-29",
-      "firstSeenTemplateVersion": "0.32.2"
-    },
-    {
-      "path": ".claude/skills/decision-record/SKILL.md",
-      "kind": "MARKER_LOSS",
-      "projectHash": "c5cc72150071cbb9118196544c848a52f46ae8b2396a443a32444c2a0a8e14cd",
-      "deliverableHash": "1dd6fe0c3e20722b4e849825f2c4e6e832ca930053a5f1bd8921d1ecfb5be455",
-      "firstSeen": "2026-11-29",
-      "firstSeenTemplateVersion": "0.32.2"
-    },
-    {
-      "path": ".claude/skills/evidence-ledger/SKILL.md",
-      "kind": "MARKER_LOSS",
-      "projectHash": "badd1bac69e0881d276344dc5aaa78651a9a2a014f910ce3c060f5c63dc2ca79",
-      "deliverableHash": "9b4097b1294d82915791d469ea31e98b6ef833679a6bbfc5a2bf49b8d3fab4ae",
-      "firstSeen": "2026-11-29",
-      "firstSeenTemplateVersion": "0.32.2"
-    },
-    {
-      "path": ".codex/skills/decision-record/SKILL.md",
-      "kind": "MARKER_LOSS",
-      "projectHash": "c5cc72150071cbb9118196544c848a52f46ae8b2396a443a32444c2a0a8e14cd",
-      "deliverableHash": "1dd6fe0c3e20722b4e849825f2c4e6e832ca930053a5f1bd8921d1ecfb5be455",
-      "firstSeen": "2026-11-29",
-      "firstSeenTemplateVersion": "0.32.2"
-    },
-    {
-      "path": ".codex/skills/evidence-ledger/SKILL.md",
-      "kind": "MARKER_LOSS",
-      "projectHash": "badd1bac69e0881d276344dc5aaa78651a9a2a014f910ce3c060f5c63dc2ca79",
-      "deliverableHash": "9b4097b1294d82915791d469ea31e98b6ef833679a6bbfc5a2bf49b8d3fab4ae",
-      "firstSeen": "2026-11-29",
-      "firstSeenTemplateVersion": "0.32.2"
-    },
-    {
-      "path": ".gemini/skills/decision-record/SKILL.md",
-      "kind": "MARKER_LOSS",
-      "projectHash": "c5cc72150071cbb9118196544c848a52f46ae8b2396a443a32444c2a0a8e14cd",
-      "deliverableHash": "1dd6fe0c3e20722b4e849825f2c4e6e832ca930053a5f1bd8921d1ecfb5be455",
-      "firstSeen": "2026-11-29",
-      "firstSeenTemplateVersion": "0.32.2"
-    },
-    {
-      "path": ".gemini/skills/evidence-ledger/SKILL.md",
-      "kind": "MARKER_LOSS",
-      "projectHash": "badd1bac69e0881d276344dc5aaa78651a9a2a014f910ce3c060f5c63dc2ca79",
-      "deliverableHash": "9b4097b1294d82915791d469ea31e98b6ef833679a6bbfc5a2bf49b8d3fab4ae",
-      "firstSeen": "2026-11-29",
-      "firstSeenTemplateVersion": "0.32.2"
-    },
     {
       "path": ".github/workflows/delete-merged-branches.yml",
       "kind": "EVOLVED_PRESERVE",
@@ -6174,28 +4892,20 @@
       "firstSeenTemplateVersion": "0.30.0"
     },
     {
-      "path": ".hermes/skills/decision-record/SKILL.md",
-      "kind": "MARKER_LOSS",
-      "projectHash": "c5cc72150071cbb9118196544c848a52f46ae8b2396a443a32444c2a0a8e14cd",
-      "deliverableHash": "1dd6fe0c3e20722b4e849825f2c4e6e832ca930053a5f1bd8921d1ecfb5be455",
-      "firstSeen": "2026-11-29",
-      "firstSeenTemplateVersion": "0.32.2"
-    },
-    {
-      "path": ".hermes/skills/evidence-ledger/SKILL.md",
-      "kind": "MARKER_LOSS",
-      "projectHash": "badd1bac69e0881d276344dc5aaa78651a9a2a014f910ce3c060f5c63dc2ca79",
-      "deliverableHash": "9b4097b1294d82915791d469ea31e98b6ef833679a6bbfc5a2bf49b8d3fab4ae",
-      "firstSeen": "2026-11-29",
-      "firstSeenTemplateVersion": "0.32.2"
-    },
-    {
       "path": "scripts/agent-verify.ts",
       "kind": "CONFLICT",
       "projectHash": "3c84ed79f35f1416e7edfe661262466a410715bef08e065aec1e3e9f1fee9508",
       "deliverableHash": "72b1f885cc326f6e849da8d892874da72fea310f9f3be931bbb4b77419278752",
       "projectVersion": "1.0.2",
       "templateVersion": "1.0.2",
+      "firstSeen": "2026-11-29",
+      "firstSeenTemplateVersion": "0.32.2"
+    },
+    {
+      "path": "scripts/audit.ts",
+      "kind": "MARKER_LOSS",
+      "projectHash": "b1d74c296a1f3842325721d62341fee7c3f5ef6107184bc3e3c38e6b4408368c",
+      "deliverableHash": "3b983031a9892927514bf8aac8a51d4da97e900a79a150e8a89d03e89743299a",
       "firstSeen": "2026-11-29",
       "firstSeenTemplateVersion": "0.32.2"
     },
