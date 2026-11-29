@@ -7,17 +7,24 @@
 - **Skill**: sync
 - **Status**: active
 - **Owner**: automation-engineer
-- **Created**: 2026-11-18
+- **Created**: 2026-07-08
 
 ## Description
 
-Runs the full project sync pipeline — lifecycle update, audit, L0→L1 publish, commit, push, and PR creation.
+Full project sync pipeline covering lifecycle update, audit, L0→L1 publish, commit, push, and PR creation.
+
+## Dependencies
+
+- `scripts/dev-sync.ts` — main pipeline implementation
+- `scripts/sync-skills.ts` — platform skill distribution
+- `scripts/audit.ts` — audit gate
+- `scripts/lifecycle-sync-audit.ts` — lifecycle drift detection
 
 ## Phase History
 
 | Date | From | To | Reason | Approver |
 |------|------|----|--------|----------|
-| 2026-11-18 | - | production | Initial record derived from SKILL.md frontmatter | automation-engineer |
+| 2026-07-08 | - | production | Authored in the L0 SSOT + L1 template twin; platform mirrors re-synced by propagation | automation-engineer |
 
 ## Acceptance Criteria
 
@@ -25,4 +32,5 @@ Runs the full project sync pipeline — lifecycle update, audit, L0→L1 publish
 
 - [x] Skill SKILL.md exists at `skills/sync/SKILL.md`
 - [x] Frontmatter valid: name, description, status, scope, version, owner populated
-- [x] Owner assigned: automation-engineer
+- [x] Full pipeline sync tests pass via `dev-sync.ts`
+- [x] Idempotent PR update verified

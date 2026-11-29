@@ -1,6 +1,33 @@
 #!/usr/bin/env bun
 /**
  * Skill Relationship Graph Generator
+ * @version 2.2.0 (2026-11-27, defect fix to §4.2 S2 — standalone-checkout hash
+ *           stability): VARIANT_NAME derivation moved into exported
+ *           resolveVariantName(): a fleet-project checkout is now identified by
+ *           its OWN variant.json (which travels with the checkout) before the
+ *           nested-membership probe. The probe alone (isFleetProjectPath
+ *           against the workspace root inferred two levels up) silently
+ *           returns false in a standalone checkout — a hosted-runner clone
+ *           checked out two levels deep (work/name/name under the runner
+ *           workspace) has no <root>/Projects layout and
+ *           no docs/fleet-membership.json up-tree — so a committed
+ *           docs/skill-graph.json generated inside a workspace checkout (hashes
+ *           WITH compensation) failed verify-skill-graph on CI for every file
+ *           whose body carries a rendered backtick slug (observed: co-abap PR
+ *           #256, exactly the 3 slug-bearing nodes agent read-only-analyst,
+ *           skills abap-code-review / abap-dev). Pinned by
+ *           tests/unit/variant-name-cwd-stability.test.ts.
+ * @version 2.1.0 (2026-11-26, spec docs/designs/2026-11-26-skill-drift-structural-fixes-design.md
+ *           §4.2 S2): variant-token hash compensation — VARIANT_NAME is derived once
+ *           (`basename(ROOT)` when ROOT is a fleet project path, via lib/fleet.ts
+ *           isFleetProjectPath with the workspace root inferred two levels up —
+ *           a Projects/<name> checkout sits exactly there, so root/template-scope runs
+ *           and fixtures derive undefined and stay no-ops) and readCopy forwards it to
+ *           contentHash. A scaffold-rendered skill now hashes equal to its template
+ *           source; the five cosmetic script-lifecycle-manager hash groups collapse
+ *           without touching any SKILL.md. Graphs regenerate through the existing
+ *           dev-sync step; hash values shift once fleet-wide (convergence keys on
+ *           capabilities and NEW/VANISHED on ids — opaque comparisons, no page change).
  * @version 2.0.1 (2026-11-03, T-20261103-004): git-aware decisions/ADR scan —
  * only git-TRACKED files under docs/decisions/ and docs/adr/ become dec:/adr:
  * nodes. docs/decisions/ is a tracked directory, but a local untracked
@@ -135,7 +162,7 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
-import { join, resolve, dirname, relative } from "node:path";
+import { join, resolve, dirname, relative, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { load as yamlLoad } from "js-yaml";
 import {
@@ -153,12 +180,47 @@ import type { SkillGraphV2 } from "./lib/skill-graph-compat.ts";
 import { PLATFORM_MIRROR_DIRS } from "./lib/platforms.ts";
 import { parseSkillsUsed } from "./lib/skills-used.ts";
 import { isTrackedRel, trackedFilesUnder } from "./lib/git-aware-scan.ts";
+import { isFleetProjectPath } from "./lib/fleet.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 // SKILL_GRAPH_ROOT overrides the derived workspace root (test fixtures only; never set in pipelines).
 const ROOT = process.env.SKILL_GRAPH_ROOT ? resolve(process.env.SKILL_GRAPH_ROOT) : resolve(__dirname, "..");
 const templatesDir = join(ROOT, "templates");
+// S2 (design docs/designs/2026-11-26-skill-drift-structural-fixes-design.md §4.2):
+// the rendered variant slug for hash compensation — basename(ROOT) when ROOT is a
+// fleet project path. isFleetProjectPath resolves its argument against a workspace
+// root; a fleet checkout sits EXACTLY two levels under it (Projects/<name>), so the
+// workspace root is inferred upward (a delivered copy's own defaultRoot() would be
+// the project itself and would never match). Root and template-scope runs — and
+// fixtures outside a Projects/ layout — derive undefined and pass no parameter to
+// contentHash: a no-op, template-side hashes stay unparameterized (design 4.2
+// collision rule iv). The registry exclusions SSOT is honored because
+// isFleetProjectPath reads <inferred-root>/docs/fleet-membership.json.
+const ROOT_TWO_UP = resolve(ROOT, "..", "..");
+
+/**
+ * S2 drift fix (2026-11-27, v2.2.0): variant-token hash compensation is only
+ * correct when the SAME variantName is derived in EVERY checkout of the same
+ * project. The nested-membership probe alone (isFleetProjectPath against the
+ * workspace root inferred two levels up) silently returns false in a
+ * standalone checkout — a hosted-runner clone checked out two levels deep
+ * (work/name/name under the runner workspace) has no
+ * <root>/Projects layout and no docs/fleet-membership.json up-tree — so a
+ * committed docs/skill-graph.json generated inside a workspace checkout (hashes
+ * WITH compensation) failed verify-skill-graph on CI for exactly the
+ * slug-bearing files. A fleet project (and a variant template dir) is
+ * identified by its OWN variant.json, which travels with the checkout; the
+ * membership probe stays as the fallback for a nested project that somehow
+ * lacks the file. Root scope (no variant.json, no Projects/<name> path)
+ * derives undefined — unchanged no-op behavior.
+ */
+export function resolveVariantName(root: string, rootTwoUp = resolve(root, "..", "..")): string | undefined {
+  if (existsSync(join(root, "variant.json"))) return basename(root);
+  return isFleetProjectPath(root, rootTwoUp) ? basename(root) : undefined;
+}
+
+const VARIANT_NAME = resolveVariantName(ROOT, ROOT_TWO_UP);
 // Run-context detection: the workspace root is the only context that has a
 // templates/common (platform template layer) directory. Scaffolded projects may
 // carry their own content template dirs (e.g. templates/deliverables/) without
@@ -464,13 +526,14 @@ function extractBacktickReferences(content: string, knownSkillNames: Set<string>
   // pairing for every backtick reference after the first fence.
   const proseOnly = content.replace(/^```[\s\S]*?^```/gm, "");
   const backtickRegex = /`([^`]+)`/g;
-  let match;
+  let match: RegExpExecArray | null = backtickRegex.exec(proseOnly);
 
-  while ((match = backtickRegex.exec(proseOnly)) !== null) {
+  while (match !== null) {
     const name = match[1];
     if (knownSkillNames.has(name)) {
       references.add(name);
     }
+    match = backtickRegex.exec(proseOnly);
   }
 
   return references;
@@ -501,12 +564,13 @@ function parsePrerequisites(prerequisites: string | string[] | undefined, knownS
 
   // Try backtick extraction first
   const backtickRegex = /`([^`]+)`/g;
-  let match;
-  while ((match = backtickRegex.exec(prereqString)) !== null) {
+  let match: RegExpExecArray | null = backtickRegex.exec(prereqString);
+  while (match !== null) {
     const name = match[1];
     if (knownSkillNames.has(name)) {
       names.push(name);
     }
+    match = backtickRegex.exec(prereqString);
   }
 
   // Fall back to comma-separated if no backticks found
@@ -606,7 +670,9 @@ function readCopy(abs: string, scope: string, layer: GraphNode["layer"], name: s
     layer,
     abs,
     rel: relPath(abs),
-    hash: contentHash(content),
+    // S2: forward the run's variant name (undefined at root/template scope) so a
+    // scaffold-rendered copy hashes equal to its template source (design §4.2).
+    hash: contentHash(content, VARIANT_NAME),
     version: frontmatterVersion(content),
     capability: frontmatterCapability(content, name),
   };
@@ -631,7 +697,7 @@ function discoverRegistry(): Registry {
   const addCopy = (groups: Map<string, { name: string; copies: NodeCopy[] }>, name: string, copy: NodeCopy): void => {
     const key = `${name}\u0000${copy.hash}`;
     if (!groups.has(key)) groups.set(key, { name, copies: [] });
-    groups.get(key)?.copies.push(copy);
+    groups.get(key)!.copies.push(copy);
   };
 
   const scanSkills = (dir: string, scope: string, layer: GraphNode["layer"]): void => {
@@ -679,7 +745,11 @@ function discoverRegistry(): Registry {
           const f = join(absDir, g.name, "SKILL.md");
           if (!existsSync(f)) continue;
           try {
-            if (contentHash(readFileSync(f, "utf-8")) === primary.hash) mirrors.push(relPath(f));
+            // S2: same compensation on both sides — primary.hash is computed with
+            // VARIANT_NAME, so the platform-mirror candidate must be too (in a
+            // project run both sides are rendered with the same slug; at root
+            // scope VARIANT_NAME is undefined on both — unchanged behavior).
+            if (contentHash(readFileSync(f, "utf-8"), VARIANT_NAME) === primary.hash) mirrors.push(relPath(f));
           } catch {
             /* unreadable mirror: not evidence */
           }
@@ -700,7 +770,7 @@ function discoverRegistry(): Registry {
       copies.set(id, g.copies);
       const key = `${type}:${g.name}`;
       if (!byKey.has(key)) byKey.set(key, []);
-      byKey.get(key)?.push(node);
+      byKey.get(key)!.push(node);
     }
     return nodes;
   };
@@ -744,8 +814,7 @@ function resolveNode(reg: Registry, type: "skill" | "agent", name: string, ctx: 
 
 /** Primary on-disk file of a skill/agent node. */
 function primaryPath(reg: Registry, node: GraphNode): string {
-  // LOCAL-PATCH(upstream-request: U-20261108-001) — assertion keeps the delivered runtime behavior; fixes TS2322
-  return reg.copies.get(node.id)?.[0].abs as string;
+  return reg.copies.get(node.id)![0].abs;
 }
 
 /** Resolution context for edges authored inside a node's content. */
@@ -1155,7 +1224,7 @@ function deriveRACIFromYaml(
   if (!data || typeof data !== "object" || !Array.isArray(data.rows)) return;
 
   // Load human-roles registry if present (ADR-0084, §3.4)
-  const _humanRoles = loadHumanRoles(variantDir);
+  const humanRoles = loadHumanRoles(variantDir);
   const ctx = [variant === "l0" ? "root" : variant];
   // Agent key -> node id when an agent file exists, else the bare key (human_role / unknown).
   const actorId = (key: string): string => link.agentId(key, ctx, allNodes) ?? key;
@@ -1467,7 +1536,7 @@ function attachUsage(reg: Registry): BuildReport["usage"] & { sessionsByNode: Ma
   for (const n of reg.skills) {
     for (const key of new Set([n.capability ?? n.name!, n.name!])) {
       if (!byCapability.has(key)) byCapability.set(key, []);
-      byCapability.get(key)?.push(n);
+      byCapability.get(key)!.push(n);
     }
   }
 
@@ -1489,7 +1558,7 @@ function attachUsage(reg: Registry): BuildReport["usage"] & { sessionsByNode: Ma
     }
     for (const id of seen) {
       if (!sessionsByNode.has(id)) sessionsByNode.set(id, []);
-      sessionsByNode.get(id)?.push(date);
+      sessionsByNode.get(id)!.push(date);
     }
   }
   for (const node of reg.skills) {
@@ -1706,7 +1775,7 @@ export function buildGraphWithReport(): { graph: SkillGraph; report: BuildReport
       const frontmatter = parseFrontmatter(raw) as Record<string, unknown>;
 
       // cites_skill: skills_used[] entries validated against the known skill set
-      const skillsUsed = frontmatter.skills_used;
+      const skillsUsed = frontmatter["skills_used"];
       if (Array.isArray(skillsUsed)) {
         for (const s of skillsUsed) {
           const target = typeof s === "string" && reg.skillNames.has(s) ? skillAt(s, ["root"]) : undefined;
@@ -1718,7 +1787,7 @@ export function buildGraphWithReport(): { graph: SkillGraph; report: BuildReport
       const body = bodyParts.length > 1 ? bodyParts.slice(1).join("---") : raw;
 
       // references: knowledge_refs[] entries naming an ADR
-      const knowledgeRefs = frontmatter.knowledge_refs;
+      const knowledgeRefs = frontmatter["knowledge_refs"];
       if (Array.isArray(knowledgeRefs)) {
         for (const ref of knowledgeRefs) {
           const m = typeof ref === "string" ? ref.trim().match(/^ADR-(\d{4})$/) : null;
@@ -1884,7 +1953,9 @@ function computeReport(
   const isolated: Record<string, string[]> = {};
   for (const n of graph.nodes) {
     if (touched.has(n.id)) continue;
-    (isolated[n.type] ??= []).push(n.id);
+    const bucket = isolated[n.type] ?? [];
+    bucket.push(n.id);
+    isolated[n.type] = bucket;
   }
 
   const skillsWithoutUsedBy = graph.nodes
@@ -1900,7 +1971,7 @@ function computeReport(
     if (!bySkill.has(p.skill)) bySkill.set(p.skill, new Map());
     const agents = bySkill.get(p.skill)!;
     if (!agents.has(p.agent)) agents.set(p.agent, new Set());
-    agents.get(p.agent)?.add(p.procedure);
+    agents.get(p.agent)!.add(p.procedure);
   }
   const suggestions = [...bySkill.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
@@ -2316,15 +2387,15 @@ function generateMarkdown(graph: SkillGraph, report?: BuildReport): string {
 
   for (const edge of graph.edges) {
     if (edge.type === "requires" && skillRelations.has(edge.from)) {
-      skillRelations.get(edge.from)?.requires.push(displayId(edge.to));
+      skillRelations.get(edge.from)!.requires.push(displayId(edge.to));
     } else if (edge.type === "relates_to" && skillRelations.has(edge.from)) {
-      skillRelations.get(edge.from)?.relates_to.push(displayId(edge.to));
+      skillRelations.get(edge.from)!.relates_to.push(displayId(edge.to));
     } else if (TYPED_LABEL[edge.type] && skillRelations.has(edge.from)) {
-      skillRelations.get(edge.from)?.relates_to.push(`${displayId(edge.to)} (${TYPED_LABEL[edge.type]})`);
+      skillRelations.get(edge.from)!.relates_to.push(`${displayId(edge.to)} (${TYPED_LABEL[edge.type]})`);
     } else if (edge.type === "used_by" && skillRelations.has(edge.from)) {
-      skillRelations.get(edge.from)?.used_by_agents.push(displayId(edge.to));
+      skillRelations.get(edge.from)!.used_by_agents.push(displayId(edge.to));
     } else if (edge.type === "phase" && skillRelations.has(edge.from)) {
-      skillRelations.get(edge.from)?.phases.push(displayId(edge.to));
+      skillRelations.get(edge.from)!.phases.push(displayId(edge.to));
     }
   }
 
@@ -2365,7 +2436,7 @@ function generateMarkdown(graph: SkillGraph, report?: BuildReport): string {
       if (!phaseSkills.has(edge.to)) {
         phaseSkills.set(edge.to, []);
       }
-      phaseSkills.get(edge.to)?.push(displayId(edge.from));
+      phaseSkills.get(edge.to)!.push(displayId(edge.from));
     }
   }
 
@@ -2376,7 +2447,7 @@ function generateMarkdown(graph: SkillGraph, report?: BuildReport): string {
   });
   for (const phase of sortedPhases) {
     const pn = nodeById.get(phase);
-    const skills = phaseSkills.get(phase)?.sort().join(", ");
+    const skills = phaseSkills.get(phase)!.sort().join(", ");
     lines.push(`- **${displayId(phase)}**${pn?.label ? ` (${pn.label})` : ""}: ${skills}`);
   }
 
@@ -2637,7 +2708,7 @@ export function computeImpact(graphIn: SkillGraphV2, query: string, rootDir: str
   const revStrong = new Map<string, Set<string>>();
   const addRev = (m: Map<string, Set<string>>, k: string, v: string): void => {
     if (!m.has(k)) m.set(k, new Set());
-    m.get(k)?.add(v);
+    m.get(k)!.add(v);
   };
   for (const e of graph.edges) {
     if (IMPACT_SKIP_EDGES.has(e.type)) continue;
@@ -2880,6 +2951,3 @@ if (import.meta.main) {
     process.exit(1);
   });
 }
-
-// LOCAL-PATCH(upstream-request: U-20261108-001): biome.json overrides relax 4 lint rules (noAssignInExpressions, noImplicitAnyLet,
-// noControlCharactersInRegex, useIterableCallbackReturn) for this template-delivered file; remove with the override when upstream is lint-clean.

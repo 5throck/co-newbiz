@@ -16,14 +16,14 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 
 | skill | version | status | owner | last_reviewed | removal-date | notes |
 |-------|---------|--------|-------|---------------|--------------|-------|
-| `accessibility-audit` | 1.1.0 | active | pm | 2026-09-06 | - | - |
+| `accessibility-audit` | 1.1.2 | active | pm | 2026-11-27 | - | - |
 | `agent-lifecycle-manager` | 1.4.0 | active | pm | 2026-11-06 | — | — |
 | `antitrust-screening` | 1.1.0 | active | antitrust-agent | 2026-08-23 | — | Wave 5.8D (design §9.3 M&A special-topics group) — HHI incl. common-ownership combinations (pilot 010 F-2) |
 | `api-documentation` | 1.0.2 | active | pm | 2026-07-19 | — | — |
 | `brownfield-feasibility` | 1.2.1 | active | brownfield-agent | 2026-10-28 | — | Wave 5.8C — Brown Field Screening/Pre-FS/FS/DD incl. six-validator completeness gate |
 | `certification-roadmap` | 1.0.0 | active | certification-agent | 2026-08-20 | — | Wave 5.8H — certification gap analysis, strictly separate from permits |
 | `certification-transferability` | 1.2.0 | active | legal-counsel | 2026-08-23 | — | Wave 5.8H — CoC transferability confirmed against the certifying body's own rules; inference disallowed |
-| `ci-triage` | 0.2.0 | active | pm | 2026-10-04 | - | - |
+| `ci-triage` | 0.2.1 | active | pm | 2026-11-26 | - | - |
 | `commercial-due-diligence` | 1.2.1 | active | commercial-dd-agent | 2026-10-28 | — | Wave 5.8H — checklist cdd-01-08, no-narrative-only-finding rule; cdd-08 four-axis revenue quality |
 | `community-partnership-planning` | 1.1.0 | active | greenfield-agent | 2026-08-23 | — | Wave 5.8C — workforce-development partnerships and community-relations risk |
 | `compensation-harmonization-analysis` | 1.0.0 | active | hr-integration-agent | 2026-08-20 | — | Wave 5.8D — ADR-0027 bidirectional upward-bias verification rule |
@@ -32,16 +32,16 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `customer-attrition-risk` | 1.2.0 | active | customer-retention-agent | 2026-10-01 | — | Wave 5.8D — CoC-clause scan incl. retained-seller-as-supplier (pilot 002 F-2); pre/post-close concentration and recurrence |
 | `dd-to-valuation-bridge` | 1.2.0 | active | valuation-agent | 2026-10-01 | — | Wave 5.8H — assumption_key/value_impact connection audit across all DD workstreams; margin-axis vs. QoE double-count check |
 | `debt-and-contingent-liability-simulation` | 1.1.0 | active | risk-officer | 2026-08-23 | — | Wave 5.8D — ADR-0026 probability-weighted Monte Carlo integration, covenant Kill Criterion |
-| `decision-record` | 1.1.2 | active | pm | 2026-08-25 | — | — |
+| `decision-record` | 1.2.0 | active | pm | 2026-11-27 | — | — |
 | `delegate-to-hub` | 1.0.1 | active | pm | 2026-11-02 | — | — |
 | `design-foundation` | 1.1.1 | active | design-system-lead | 2026-11-12 | — | — |
 | `documentation-writing` | 1.0.3 | active | pm | 2026-07-19 | — | — |
-| `evidence-ledger` | 1.1.1 | active | pm | 2026-08-25 | — | — |
+| `evidence-ledger` | 1.2.0 | active | pm | 2026-11-27 | — | — |
 | `executive-presentation` | 1.0.0 | active | docs-writer | 2026-08-20 | — | Wave 5.8A reuse layer, adapted from Projects/co-consult — retargeted to Entity/Group IC deck |
 | `explain-me` | 1.0.1 | experimental | pm | 2026-08-03 | — | Single-file interactive HTML report generation. Inspired by beret21/reportme (MIT). Korean loanword data in references/loanword-refinements.json |
 | `financial-statement-analysis` | 1.0.0 | active | financial-analyst | 2026-08-20 | — | Wave 5.8A reuse layer, adapted from Projects/co-consult — DART pipeline, retargeted to co-newbiz's own `newbiz.ts fin:*` CLI |
 | `financing-plan-review` | 1.3.0 | active | valuation-agent | 2026-10-28 | — | ADR-0051 (PR-10 workflow concretization) — certainty-of-funds evidence pack per chk-financing; DD step 12 + Entity IC precondition |
-| `finishing-a-development-branch` | 1.0.2 | active | pm | 2026-11-08 | — | — |
+| `finishing-a-development-branch` | 1.1.1 | active | pm | 2026-11-27 | — | — |
 | `gateguard` | 1.0.2 | active | pm | 2026-08-01 | — | — |
 | `greenfield-feasibility` | 1.2.0 | active | greenfield-agent | 2026-10-01 | — | Wave 5.8C — Green Field Screening/Pre-FS |
 | `growth-projection-modeling` | 1.2.0 | active | financial-analyst | 2026-10-28 | — | Wave 5.8G — ADR-0018 anchor_ref + top-decile base-rate warning, feeds the Kill Criterion |
@@ -74,8 +74,8 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `partnership-health-scorecard` | 1.0.0 | experimental | partnership-agent | — | — | ADR-0185 W2-C — S12 partnership health scorecard and alliance post-launch review |
 | `peer-benchmarking` | 1.0.0 | active | financial-analyst | 2026-08-20 | — | Wave 5.8G — cross-sectional peer distribution, the other anchor input |
 | `permit-pathway-mapping` | 1.1.0 | active | legal-counsel | 2026-08-23 | — | Wave 5.8H — permit DAG + critical path, strictly separate from certification |
-| `platform-command-lifecycle-manager` | 1.0.3 | active | pm | 2026-09-25 | — | — |
-| `platform-skill-lifecycle-manager` | 1.0.3 | active | pm | 2026-11-08 | — | — |
+| `platform-command-lifecycle-manager` | 1.1.1 | active | pm | 2026-11-27 | — | — |
+| `platform-skill-lifecycle-manager` | 1.1.1 | active | pm | 2026-11-27 | — | — |
 | `pmi-planning` | 1.1.0 | active | pmi-agent | 2026-08-23 | — | Wave 5.8D — synthesis skill sequencing the other five M&A special-topics outputs |
 | `portfolio-fit-assessment` | 1.3.0 | active | group-review-agent | 2026-08-23 | — | Wave 5.8C — overlap finding + agenda-ranking formula (meeting M2 D-M2-2) |
 | `project-review` | 1.3.2 | active | pm | 2026-10-08 | — | Graph-aligned project review runbook refresh |
@@ -85,17 +85,17 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `regional-incentive-sourcing` | 1.1.0 | active | greenfield-agent | 2026-08-23 | — | Wave 5.8C (design §9.2 merge) — absorbs site-comparison, incentive-NPV on one comparison table |
 | `research-analysis` | 1.0.2 | active | pm | 2026-07-19 | — | — |
 | `scenario-planning` | 1.1.0 | active | risk-officer | 2026-08-23 | — | Wave 5.8G — discrete downside/base/upside cases incl. mandatory +200bp rate-shock test |
-| `script-lifecycle-manager` | 1.2.2 | active | pm | 2026-05-30 | — | — |
+| `script-lifecycle-manager` | 1.2.3 | active | pm | 2026-11-26 | — | — |
 | `security-scan` | 1.3.0 | active | pm | 2026-11-04 | — | Reassigned from security-expert — not defined in templates/common/agents/ or any variant, caused orphan on every propagated variant |
 | `service-design` | 1.1.0 | active | pm | 2026-09-27 | — | — |
 | `site-infrastructure-assessment` | 1.1.0 | active | greenfield-agent | 2026-08-23 | — | Wave 5.8C — mandatory infrastructure-minimums exclusion filter |
 | `site-visit-protocol` | 1.1.0 | active | technical-dd-agent | 2026-08-23 | — | Wave 5.8H — evidence-capture discipline (photo/measurement/log) |
-| `skill-lifecycle-manager` | 1.5.0 | active | pm | 2026-09-21 | — | — |
+| `skill-lifecycle-manager` | 1.5.2 | active | pm | 2026-11-27 | — | — |
 | `source-command-commit-push-pr` | 1.0.3 | active | pm | — | — | — |
 | `stage-gate-governance` | 1.4.3 | active | process-governance-manager | 2026-10-27 | — | Wave 5.8C — Screening-DD-Entity IC-Group IC sequence + 6-item Kill Criteria list |
 | `standup-synthesizer` | 1.1.0 | active | pm | 2026-11-06 | — | Daily standup digest synthesizer aggregating commits, issues, PRs, and blockers |
 | `strategic-fit-screening` | 1.2.0 | active | process-governance-manager | 2026-11-22 | — | ADR-0051 (PR-10 workflow concretization) — entity-level knock-out + scorecard screen at first gate per chk-strategic-fit; thresholds adopted policy (DEC-20260909-03); rationale + deterministic go/hold/kill recommendation chip, human records the gate decision (ADR-0192/ADR-0053) |
-| `sync` | 1.10.0 | active | automation-engineer | 2026-11-18 | — | Full project sync pipeline — lifecycle, audit, publish, commit, push, PR. Reassigned from lifecycle-manager — same orphan cause as security-scan |
+| `sync` | 1.11.0 | active | automation-engineer | 2026-11-28 | — | Full project sync pipeline — lifecycle, audit, publish, commit, push, PR. Reassigned from lifecycle-manager — same orphan cause as security-scan |
 | `systematic-market-sizing` | 1.5.0 | active | market-intelligence-agent | 2026-09-03 | — | — |
 | `talent-pipeline-planning` | 1.1.0 | active | hr-integration-agent | 2026-08-23 | — | Wave 5.8C — Green Field local labor-market supply assessment |
 | `target-costing-analysis` | 1.1.0 | experimental | quant-methodologist | — | — | Added by fleet resync reconcile backfill (2026-09-22) |

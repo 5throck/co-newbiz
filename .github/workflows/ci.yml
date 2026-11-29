@@ -166,12 +166,6 @@ jobs:
       # §4.5-4.7, ADR-0106): baseline, unit when present, declared include,
       # declared suites, OS selection by the running platform. It fails closed
       # when no test is discovered, so a job can never pass with zero tests.
-      # co-newbiz carries a recorded optOut in test-suites.json (ticket
-      # T-20261129-017): the unit suite needs the pinned python/ dependency set
-      # (quality.yml `coverage` provisions it; this generic job cannot), so the
-      # entry prints result=opt-out and exits 0 — the real unit gate stays
-      # quality.yml's coverage job. Named suites (`bun run test:unit` etc.) are
-      # unaffected by the opt-out.
       - name: Run tests
         run: bun scripts/test-runner.ts all
 

@@ -1,4 +1,141 @@
-// @version 1.38.0
+// @version 1.58.0
+// v1.58.0 (2026-11-29, U-20261129-003/-004 — adjudication T-20261129-006, spec
+//          docs/designs/2026-11-29-variant-json-backfill-design.md): `variant.json`
+//          moves PROJECT_STATE_FILES → ADD_IF_MISSING_FILES (seed-when-absent /
+//          withhold-when-present on the TEMPLATE TREE SYNC pass — the docs/project.md
+//          v1.12.0 and .trail-wiring v1.38.0 precedent). variant.json is the registry
+//          SSOT (skill_manifest, hub.consumes, designLint per-variant override,
+//          lifecycle) and every variant template carries a copy, but the PROJECT_STATE
+//          claim made upgrades preserve-but-never-create it: pre-stub projects
+//          (co-hr, co-news — scaffolded via the legacy new-project path, whose final
+//          cleanup also deletes the file) lacked it forever and every consumer keyed
+//          on it silently degraded. A project copy that exists is never overwritten
+//          (project-wins: the engine records SEED_SKIP; the file is project-operated
+//          state — consumption stamps, skill_manifest pins, lifecycle blocks stay).
+//          Data-only reclassification — no resolver, engine, or verdict change.
+// v1.57.0 (2026-11-28, T-20261128-003 — design
+//           docs/designs/2026-11-28-origin-l2-drift-design.md §4.2):
+//           DecisionVerdict gains "BASE_SECTION_SEEDED" — the DOCS_MERGE
+//           additive base-section seeder's INFO row (upgrade-project.ts
+//           v1.128.0; one row per inserted template base-region section,
+//           naming the section and its anchor; additive-only). No claim or
+//           pass semantics change.
+// v1.55.0 (2026-11-26, design docs/designs/2026-11-26-skill-drift-structural-fixes-design.md
+//          §4.1 S1): verdict SYNC_TEMPLATE_ADVANCE (INFO) — the equal-version
+//          content-aware gate: project bytes equal the delivered baseline while the
+//          template moved without a version bump → the template copy delivers
+//          (per-file, skills lanes only) instead of stranding the edit as
+//          DRIFT_PRESERVE forever. Severity contract row added.
+// v1.54.0 (2026-11-26, T-20261126-002): stub version backfill — verdict
+//          STUB_VERSION_BACKFILL (INFO) and the pure helper `backfillStubVersion`
+//          (advance a project extends-stub's top-level `version` to a NEWER
+//          template counterpart; existing `last_updated` re-stamped). The MERGE
+//          pass calls it only after a CLEAN managed-body merge.
+// v1.52.0 (2026-11-25, T-20261124-007 — design
+//          docs/designs/2026-11-25-upgrade-runner-machinery-batch-design.md §4.7):
+//          `.github/gitleaks-full.toml` joins LOCKED_FILES — the full-scan
+//          secrets config is delivered to every fleet repository, and only a
+//          LOCKED or MERGE_MANAGED path may enter the fleetParityCarveOut.
+// v1.51.0 (2026-11-25, T-20261124-013 / U-20261123-003 — design
+//          docs/designs/2026-11-25-upgrade-runner-machinery-batch-design.md §4.6):
+//          three decision verdicts for the engine's script lane —
+//          UNCLASSIFIED (WARN: a template script file no lane can place),
+//          REGISTRY_DRIFT (ERROR: a delivered script whose SCRIPTS.md row
+//          version still differs after reconciliation), L0_ONLY_SKIP (INFO: a
+//          script whose only row source is the L0 registry at layer L0/L0-only
+//          is never copied to a variant target) — plus the pure helpers
+//          `escapeRegistryRowPipes` (a literal pipe inside a backtick code span
+//          becomes `\\|`, so the row keeps 8 columns),
+//          `registryRowVersion` (splits on unescaped pipes) and
+//          `isL0OnlyRegistryRow`.
+// v1.50.0 (2026-11-25, PM finding 1 — design
+//          docs/designs/2026-11-25-upgrade-runner-machinery-batch-design.md §4.8):
+//          content-identity fast path. `classifyProjectState` returns the new
+//          state CONTENT_EQUIVALENT when a PROJECT_EVOLVED candidate and the
+//          deliverable are byte-equal after removing only the YAML frontmatter
+//          keys `version` and `last_updated`, the `lifecycle` block and the
+//          `@version` value (`contentEquivalentText`). Every body line stays in
+//          the comparison, so a real difference still conflicts. The new
+//          decision verdict CONTENT_EQUIVALENT is INFO.
+// v1.49.0 (2026-11-23, U-20261122-011 — spec
+//          docs/designs/2026-11-23-variant-core-script-loss-detection-design.md §5.2):
+//          two pure, unit-pinned loss-transparency helpers. lostLocalPatchIds() names
+//          the LOCAL-PATCH ticket ids a delivery would lose (id grammar = the existing
+//          LOCAL_PATCH_RE; `pending` included) — wired into the MARKER_LOSS row detail
+//          and the adopt-grant override ADOPT row so a deliberate loss is attributable
+//          forever. evictedDelta() computes the exact project-authored lines a
+//          delivery discards vs the recorded delivery baseline (deterministic: lines
+//          absent from BOTH the baseline and the deliverable; blank lines ignored;
+//          capped at EVICTED_LINES_CAP + truncated count) — consumed by every deliver
+//          path and the --audit-core-deltas legacy scan. Verdict/severity matrix
+//          unchanged (detection adds attribution, never new blocks).
+// v1.48.0 (2026-11-19, T-20261119-009 — design
+//          docs/designs/2026-11-19-delivery-riding-records-design.md): DecisionVerdict
+//          gains RECORD_BUMP (INFO), SCRIPT_ROW_SYNTHESIZED (INFO) and
+//          UNREGISTERED_SCRIPT (ERROR) — the delivery-riding verdicts. All three
+//          fall to pendingKindForDecision's default → null, so no backport gate
+//          kind ever attaches.
+// v1.47.0 (2026-11-19, T-20261118-005 — design
+//          docs/designs/2026-11-18-pin-divergence-symmetry-design.md §6):
+//          DecisionVerdict gains SEED_LAG (WARN) — the report-only row for a
+//          project pin ahead of / diverged from the template-seed pin in the
+//          EXTERNAL DEPS pass. Structurally not a backport-gate kind:
+//          pendingKindForDecision's default → null (a pin row can never block
+//          an upgrade via the pendingBackport machinery).
+// v1.46.0 (2026-11-16, T-20261114-005 — spec
+//          docs/designs/2026-11-16-ticket-batch-dev-sync-upgrade-drift-design.md §3):
+//          globToRegExp supports one-level {a,b} alternation (non-capturing group;
+//          nested/unbalanced braces throw); new exported expandGrantGlobs() splits a
+//          top-level comma list (`\,` is a literal comma); DispositionFlag gains
+//          optional grants/grantFor so ADOPT decision details name the matched grant.
+// v1.45.0 (2026-11-16, T-20261114-004 arm (b) — spec
+//          docs/designs/2026-11-16-governance-batch-design.md): permission-widening
+//          classification — classifyPermissionWidenings() names template allow
+//          entries that widen a stricter project posture: a bare wildcard
+//          (Tool(*)) over a tool the project scopes with non-wildcard entries.
+//          Non-wildcard template additions always merge (acceptance:
+//          Bash(bun scripts/foo.ts:*) still merges), and template default
+//          allows merge into projects that do not list the tool yet (the
+//          engine contract pinned by upgrade-tree-sync's apply test). The
+//          upgrade caller strips classified entries from the merged allow
+//          array by default and records a WARN decision naming them.
+// v1.44.0 (2026-11-12, U-20261112-003): `rewriteTemplateProvenanceVersion(content, version)` — pure helper that
+//          rewrites the `- **Template-Version**: X` line inside the `## Template Provenance` footer of
+//          docs/<variant>.context.md to the delivered template version. The footer was written once at scaffold
+//          time and never refreshed, so it drifted from template-version.txt (co-consult: 0.5.3 vs 0.30.0).
+//          Only that single line changes; the rest of the footer and file is untouched.
+// v1.43.0 (2026-11-12, U-20261112-011, user decision): `.mcp.json` REMOVED from TRAIL_RETIRED_SEEDS (explicit,
+//          documented shrink of the design 2026-10-31-graft-trail-migration R2.4/R2.6 list). Reason: trail 0.29
+//          stores its `trail mcp` server in the root `.mcp.json` (the migration no longer deletes it), and the
+//          template seed is the single `trail` entry (command trail, args ["mcp"]). A `.trail/` project lacking
+//          `.mcp.json` is now re-seeded; an existing one is JSON-merged via JSON_MERGE_FILES (project-local
+//          servers preserved). The graft helper seeds stay retired. JSON_MERGE_FILES doc re-centered on trail.
+// v1.42.0 (2026-11-12, DEC-20261111-01, design 2026-11-11-upgrade-overwrite-protection PR-B): E3/E4 — PROJECT_AHEAD (WARN) verdict
+//          (project version greater than the template: never delivered, pending backport);
+//          resolveEqualVersionDisposition (baseline/vintage-proven equal-version restore -> DRIFT_RESTORED INFO;
+//          unproven fork -> CONFLICT ERROR; adopt grant -> ADOPT); resolveUnbaselinedDisposition gains a vintage
+//          row (vintage-proven -> ADOPT INFO); E4 manifest types (PendingBackportEntry, pendingBackport/templateDirty/
+//          engineVersion on DeliveryManifestV2, DecisionBaseline.provenance/blob, DeliveryDecision.grant) plus the pure
+//          pendingKindForDecision / mergePendingBackport writer rule (firstSeen carry-forward).
+// v1.41.0 (2026-11-11, DEC-20261111-01 / design
+//          docs/designs/2026-11-11-upgrade-overwrite-protection-design.md PR-A):
+//          E1 — new verdict EVOLVED_PRESERVE (WARN): resolveDisposition no longer
+//          delivers a PROJECT_EVOLVED file when the template content is unchanged
+//          since the baseline (it preserves and reports; the adopt-template grant
+//          is the only restore path). E2 — LOCAL_PATCH_MARKER_RE counts EVERY
+//          LOCAL-PATCH form; new countLocalPatchMarkers / markerLoss /
+//          markerLossDetail and verdict MARKER_LOSS (ERROR). New supersetCheck
+//          (pure; consumed by the `promoted` ack in a later PR).
+// v1.40.0 (2026-11-11, T-20261110-009 Scope A1 — DEC-20261110-04 PR-2, design
+//          docs/designs/2026-11-10-delivery-gating-hardening-design.md §4 A1):
+//          resolveUnbaselinedDisposition — a NO_BASELINE candidate whose project
+//          copy differs from the deliverable is no longer silent: a file carrying a
+//          LOCAL-PATCH(upstream-request: …) marker → CONFLICT (ERROR, SKIP;
+//          --disposition adopt-template grants ADOPT); unmarked divergence → new
+//          verdict UNBASELINED_OVERWRITE (WARN, delivers).
+// v1.39.0 (2026-11-11, T-20261110-012 Scope C — DEC-20261110-04 PR-3): DecisionVerdict
+//          gains UNVERSIONED_SKIP (WARN, C-E), BEHAVIOR_REGRESSION (ERROR, C-A) and
+//          VERIFY_SKIPPED (INFO, C-A) with their DECISION_SEVERITY_CONTRACT rows.
 // v1.38.0 (2026-11-08, spec docs/designs/2026-11-08-trail-fleet-standard-design.md
 //          — DEC-20261108-01 R2): ADD_IF_MISSING_FILES gains the three .trail
 //          skeleton wiring files (`.trail/hook.cjs`, `.trail/README.md`,
@@ -365,6 +502,11 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
+// v1.49.0: the LOCAL-PATCH id grammar (U-20261122-011) — same import the engine
+// already ships to scaffolds (upgrade-project.ts imports this helper too), so the
+// delivery set is unchanged and no @l2-propagate marker is introduced (the
+// local-patch-scan v1.0.1 lesson, U-20261012-001).
+import { LOCAL_PATCH_RE } from "../helpers/local-patch-scan.ts";
 
 /** Delivery policies. `SYNC` is the default fallback (deliver with conflict warning). */
 export type UpgradePolicy =
@@ -429,7 +571,8 @@ export const WORKSPACE_DOC_DIRS = [
 ] as const;
 
 /** Platform settings files merged (not overwritten) by the TEMPLATE TREE SYNC pass.
- *  graft (ADR-0076): .mcp.json and opencode.json carry MCP server registrations — projects
+ *  ADR-0076 (originally the graft registration, now the `trail` MCP server — root `.mcp.json`
+ *  holds a single `trail` server with args ["mcp"]): .mcp.json and opencode.json carry MCP server registrations — projects
  *  may hold project-only servers (co-newbiz, co-safety, co-abap), so they deep-merge like
  *  the platform settings instead of syncing. `.agents/mcp.json` joined in v1.16.0 (registry
  *  completeness R4.1, design D6): same genus as root `.mcp.json` — pure JSON of the same
@@ -455,16 +598,27 @@ export const JSON_MERGE_FILES = [
  *  upgrade TEMPLATE TREE SYNC pass withholds them and decision-logs
  *  `SEED_SKIP` (retired-surface) instead. Kept as a data export so the guard is
  *  unit-pinnable; the list never shrinks silently (design R2.6: graft-era
- *  tolerance stays while any project is pre-migration). */
-export const TRAIL_RETIRED_SEEDS = [
-  ".mcp.json",
-  ".claude/helpers/graft-hooks.cjs",
-  ".claude/helpers/graft-statusline.cjs",
-] as const;
+ *  tolerance stays while any project is pre-migration). Shrink record: v1.43.0
+ *  (2026-11-12) removed `.mcp.json` — trail 0.29 keeps its `trail mcp` server there
+ *  and `trail init` no longer deletes it, so it is a live seed (JSON-merged). */
+export const TRAIL_RETIRED_SEEDS = [".claude/helpers/graft-hooks.cjs", ".claude/helpers/graft-statusline.cjs"] as const;
 
 /** True when `rel` is a graft-era seed retired by the trail migration. */
 export function isTrailRetiredSeed(rel: string): boolean {
   return (TRAIL_RETIRED_SEEDS as readonly string[]).includes(rel.replace(/\\/g, "/"));
+}
+
+/** Normalise a relative path's separators to `/`.
+ *
+ *  Directory walkers disagree by OS: `readdirSync` + name joins give `/` on every
+ *  platform, while `Bun.Glob.scanSync` yields `\` on Windows. Every manifest key,
+ *  decision path, policy key and registry row is POSIX-style, so a walker result
+ *  must pass through here before it is compared, recorded or printed. A backslash
+ *  is not a legal filename character on Windows, so the rewrite there is lossless;
+ *  on POSIX it is a no-op (a backslash can be a literal filename character).
+ *  `platform` is a parameter so the Windows arm is unit-testable on any OS. */
+export function toPosixPath(rel: string, platform: string = process.platform): string {
+  return platform === "win32" ? rel.split("\\").join("/") : rel;
 }
 
 /** The one file the SCHEMA_MERGE delivery policy claims (spec
@@ -546,10 +700,27 @@ const ADD_IF_MISSING_FILES = new Set([
   ".trail/hook.cjs",
   ".trail/README.md",
   ".trail/.gitignore",
+  // v1.58.0 (U-20261129-003/-004 — adjudication T-20261129-006, spec
+  // docs/designs/2026-11-29-variant-json-backfill-design.md): the registry
+  // SSOT joins the seed-when-absent class. Every variant template carries
+  // templates/<variant>/variant.json, so the effective-template walk
+  // enumerates it per variant project: absent → seeded (NEW decision row,
+  // byte copy of the template manifest); present → withheld (SEED_SKIP,
+  // project-wins — consumption stamps, skill_manifest pins, lifecycle
+  // blocks and designLint overrides are project-operated state). Fixes the
+  // permanent delivery gap on pre-stub projects (co-hr, co-news — the
+  // legacy new-project path also deletes the file in its final cleanup,
+  // scaffold-markers NEW_PROJECT_CLEANUP_FILES; the first post-v1.58.0
+  // upgrade heals that shape too). Fleet-excluded non-members
+  // (co-abap-plugin, DEC-20261107-01) are unreachable through fleet
+  // machinery — the reclassification cannot reach them.
+  "variant.json",
 ]);
 
-/** Project runtime / generated state — exists in projects but is never template-delivered. */
-const PROJECT_STATE_FILES = new Set(["package.json", "bun.lock", "bun.lockb", "package-lock.json", "variant.json"]);
+/** Project runtime / generated state — exists in projects but is never template-delivered.
+ *  v1.58.0: variant.json left this set for ADD_IF_MISSING_FILES (seed-when-absent,
+ *  withhold-when-present) — see the claim-site comment above. */
+const PROJECT_STATE_FILES = new Set(["package.json", "bun.lock", "bun.lockb", "package-lock.json"]);
 
 /** Project files the scaffold/upgrade flows REGENERATE in place
  *  (T-20260916-010: docs/VERSION_MANIFEST.md joined — templates stopped
@@ -571,7 +742,15 @@ const REGENERATED_FILES = new Set([
 
 const PRESERVE_FILES = new Set(["README.md", "README_ko.md", "CHANGELOG.md", "docs/README.md", "docs/README_ko.md"]);
 
-const LOCKED_FILES = new Set([".gitattributes", ".gitleaks.toml"]);
+// v1.52.0 (2026-11-25, T-20261124-007 — design
+// docs/designs/2026-11-25-upgrade-runner-machinery-batch-design.md §4.7): the
+// full-scan secrets config joins the locked set. It is delivered to every fleet
+// repository from templates/common/.github/gitleaks-full.toml (byte copy of the
+// root file) so the runner's merge predicate 4 can run there, and it must carry
+// the engine's LOCKED claim: the fleetParityCarveOut parity guard
+// (verify-prompt-integrity.ts --parity-closure, runner-hardening design §3.6.4)
+// admits only LOCKED or MERGE_MANAGED paths into the carve-out.
+const LOCKED_FILES = new Set([".gitattributes", ".gitleaks.toml", ".github/gitleaks-full.toml"]);
 
 /**
  * Files whose WORKSPACE-MANAGED blocks upgrade MERGE unions into projects. Exported
@@ -1276,6 +1455,77 @@ export function normalizeAgentTierFrontmatter(projectContent: string, templateCo
   };
 }
 
+// ── Stub version backfill (T-20261126-002) ────────────────────────────────────
+
+export interface StubVersionBackfill {
+  /** Project content after the backfill (identical to the input when nothing changed). */
+  content: string;
+  /** True when the version line was rewritten. */
+  changed: boolean;
+  oldVersion: string;
+  newVersion: string;
+}
+
+/**
+ * Advance the top-level `version` of a project extends-stub to its template
+ * counterpart's version when the counterpart is NEWER (T-20261126-002).
+ *
+ * Before this, the stub version was a permanent pin: the MERGE pass refreshed the
+ * managed body on every run but never the frontmatter, so every project stub
+ * stayed at its scaffold version while the template ladder moved on, and
+ * verify-delivered-versions reported one stale `agents/pm.md` row per project
+ * forever.
+ *
+ * Contract:
+ *  - the PROJECT content must be stub-shaped (a column-0 `extends:` in the
+ *    frontmatter) — a resolved agent body is never touched;
+ *  - only the top-level `version:` line is rewritten, and only when BOTH sides
+ *    parse as X.Y.Z and the template's is strictly greater (three numeric parts).
+ *    Equal, newer-on-project or unparsable values leave the content byte-identical;
+ *  - the template scalar is copied verbatim (quotes preserved);
+ *  - an existing top-level `last_updated:` is set to deliveryDate (never
+ *    injected; nested lifecycle dates are never touched — the delivered-agent
+ *    re-stamp convention). CRLF frontmatter is preserved; idempotent.
+ * The CALLER decides whether the managed-body merge was clean — this helper is
+ * the pure rewrite.
+ */
+export function backfillStubVersion(
+  projectContent: string,
+  templateContent: string,
+  deliveryDate: string,
+): StubVersionBackfill {
+  const unchanged: StubVersionBackfill = { content: projectContent, changed: false, oldVersion: "", newVersion: "" };
+  const projFm = frontmatterBody(projectContent);
+  if (!projFm || !/^extends:[ \t]*\S/m.test(projFm.body)) return unchanged; // not a stub — never touch
+  const tplFm = frontmatterBody(templateContent);
+  if (!tplFm) return unchanged;
+  const SEMVER = "(\\d+\\.\\d+\\.\\d+)";
+  const projRe = new RegExp(`^version:[ \t]*["']?` + SEMVER + `["']?[ \t]*$`, "m");
+  const tplRe = new RegExp(`^version:[ \t]*(["']?` + SEMVER + `["']?)[ \t]*$`, "m");
+  const projLine = projFm.body.match(projRe);
+  const tplLine = tplFm.body.match(tplRe);
+  if (!projLine || !tplLine) return unchanged;
+  const oldVersion = projLine[1]!;
+  const newVersion = tplLine[2]!;
+  const [om, on, op] = oldVersion.split(".").map(Number);
+  const [nm, nn, np] = newVersion.split(".").map(Number);
+  const newer = om !== nm ? om < nm : on !== nn ? on < nn : op < np;
+  if (!newer) return { ...unchanged, oldVersion, newVersion };
+  const lines = projFm.body.split(projFm.eol);
+  const idx = lines.findIndex((l) => l === projLine[0]);
+  lines[idx] = `version: ${tplLine[1]}`;
+  const stamp = /^\d{4}-\d{2}-\d{2}$/.test(deliveryDate) ? deliveryDate : "";
+  const li = lines.findIndex((l) => /^last_updated:(?:[ \t].*)?$/.test(l));
+  if (stamp && li >= 0) lines[li] = `last_updated: ${stamp}`;
+  const fmText = `---${projFm.eol}${lines.join(projFm.eol)}${projFm.eol}---`;
+  return {
+    content: projectContent.slice(0, projFm.start) + fmText + projectContent.slice(projFm.end),
+    changed: true,
+    oldVersion,
+    newVersion,
+  };
+}
+
 // ── Stub frontmatter scalar backfill (T-20261028-010) ─────────────────────────
 
 export interface StubFrontmatterBackfill {
@@ -1354,6 +1604,95 @@ export function backfillStubFrontmatter(
     content: projectContent.slice(0, projFm.start) + fmText + projectContent.slice(projFm.end),
     changed: true,
     filled: fills.map((f) => f.split(":")[0]!),
+  };
+}
+
+// ── Legacy full-body stub conversion (T-20261126-003, design
+//    docs/designs/2026-11-26-skill-drift-structural-fixes-design.md §4.5) ──────
+
+export interface StubShapeConversion {
+  /** Project content after the conversion (identical to the input when no-op/blocked). */
+  content: string;
+  /** True when the project copy was converted to the template stub shape. */
+  changed: boolean;
+  /** Frontmatter-superset violation naming the project-only key(s) when blocked. */
+  blockedBy?: string;
+}
+
+/** Column-0 (top-level) YAML mapping keys of a frontmatter body, in file order. */
+function topLevelFrontmatterKeys(fmBody: string): string[] {
+  return fmBody
+    .split(/\r?\n/)
+    .map((l) => l.match(/^([A-Za-z_][\w-]*):/)?.[1])
+    .filter((k): k is string => typeof k === "string");
+}
+
+/**
+ * Convert a legacy FULL-BODY resolved agent copy to its template counterpart's
+ * extends-stub shape (T-20261126-003). The 2026-11-26 wave 2 needed hand
+ * frontmatter advances in five projects whose `agents/pm.md` bodies were
+ * byte-identical to the template's — the MERGE pass refreshed the managed body
+ * but nothing ever swapped the SHAPE, so a legacy resolved copy stayed resolved
+ * forever and every stub-shape template change re-reported [stale] rows.
+ *
+ * Contract (the caller enforces the clean-merge preconditions — pass === "MERGE",
+ * rel under agents/, no census escalation on either channel, markerLossBlocks
+ * already passed, frontmatter byte-identical through the merge; a DIRTY merge
+ * never converts):
+ *  - the TEMPLATE counterpart must be stub-shaped (isExtendsStub) and both
+ *    frontmatters must parse — otherwise a byte-identical no-op (a resolved
+ *    counterpart never converts);
+ *  - FRONTMATTER-SUPERSET guard: every top-level key in the project frontmatter
+ *    must exist in the counterpart's; any project-only key blocks the conversion
+ *    (`blockedBy` names them) — the shape swap is wholesale, so it inherits
+ *    STUB_VERSION_BACKFILL's philosophy of never destroying frontmatter state it
+ *    does not understand. Design-mechanism refinement (documented per the
+ *    dispatch contract): the variant counterpart is an extends-only stub that
+ *    SHADOWS the marker-rich common file (the merge pass's own composition rule,
+ *    mergeWorkspaceManaged), so "the template counterpart's frontmatter" is
+ *    realized as the stub ∪ common key union when the caller supplies the common
+ *    content — a resolved copy's L1-filled keys (formal_name, tier_semantics,
+ *    session_hosted, color, examples) must not read as project-only;
+ *  - the conversion result is the TEMPLATE stub content verbatim (its `version`
+ *    is already carried by the stub) with an existing top-level `last_updated`
+ *    re-stamped to the delivery date (never injected; nested lifecycle dates
+ *    untouched); CRLF frontmatter preserved; idempotent (a stub-shaped project
+ *    never reaches this helper — the caller's backfill arm owns that path).
+ */
+export function convertLegacyStubShape(
+  projectContent: string,
+  templateContent: string,
+  deliveryDate: string,
+  templateCommonContent?: string,
+): StubShapeConversion {
+  const unchanged: StubShapeConversion = { content: projectContent, changed: false };
+  if (!isExtendsStub(templateContent)) return unchanged; // resolved counterpart — never converts
+  const projFm = frontmatterBody(projectContent);
+  const tplFm = frontmatterBody(templateContent);
+  if (!projFm || !tplFm) return unchanged; // unparsable frontmatter — never touch
+  const tplKeys = new Set(topLevelFrontmatterKeys(tplFm.body));
+  if (templateCommonContent !== undefined) {
+    const commonFm = frontmatterBody(templateCommonContent);
+    if (commonFm) for (const k of topLevelFrontmatterKeys(commonFm.body)) tplKeys.add(k);
+  }
+  const projectOnly = topLevelFrontmatterKeys(projFm.body).filter((k) => !tplKeys.has(k));
+  if (projectOnly.length > 0) {
+    return {
+      content: projectContent,
+      changed: false,
+      blockedBy: `project-only frontmatter key(s) not present in the template counterpart: ${projectOnly.join(", ")}`,
+    };
+  }
+  const lines = tplFm.body.split(tplFm.eol);
+  const stamp = /^\d{4}-\d{2}-\d{2}$/.test(deliveryDate) ? deliveryDate : "";
+  if (stamp) {
+    const li = lines.findIndex((l) => /^last_updated:(?:[ \t].*)?$/.test(l));
+    if (li >= 0) lines[li] = `last_updated: ${stamp}`;
+  }
+  const fmText = `---${tplFm.eol}${lines.join(tplFm.eol)}${tplFm.eol}---`;
+  return {
+    content: templateContent.slice(0, tplFm.start) + fmText + templateContent.slice(tplFm.end),
+    changed: true,
   };
 }
 
@@ -1440,6 +1779,10 @@ export type DecisionVerdict =
   | "STUB_FM_BACKFILL"
   | "STUB_VERSION_BUMP_ADVICE"
   | "STUB_VERSION_DIVERGENCE"
+  // Stub-version backfill (2026-11-26, T-20261126-002): the MERGE pass wrote the
+  // template's newer `version` into a project extends-stub after a CLEAN
+  // managed-body merge — names old → new.
+  | "STUB_VERSION_BACKFILL"
   | "REGION_IN_SYNC"
   | "EVOLVED_REGION"
   | "TEMPLATE_AHEAD_REGION"
@@ -1450,9 +1793,76 @@ export type DecisionVerdict =
   | "TOMBSTONED_SKIP"
   | "TOMBSTONE_CLEARED"
   | "CONFLICT"
-  | "DELETE";
+  | "DELETE"
+  // T-20261110-012 Scope C (DEC-20261110-04 PR-3): a template script with no
+  // @version cannot pass the SYNC_IF_NEWER gate and never delivers (C-E).
+  | "UNVERSIONED_SKIP"
+  // C-A: a delivered script broke a sibling test that passed before delivery.
+  | "BEHAVIOR_REGRESSION"
+  // C-A: post-delivery verification could not run (runner unavailable).
+  | "VERIFY_SKIPPED"
+  // A1 (T-20261110-009): first-time delivery over unmarked, never-baselined
+  // project divergence — delivered, but no longer silent.
+  | "UNBASELINED_OVERWRITE"
+  // Overwrite-protection design E1 (DEC-20261111-01 D1): the project file evolved
+  // past the template while the template content did not change since the
+  // baseline — the engine preserves the project copy (SKIP) and reports it.
+  | "EVOLVED_PRESERVE"
+  // Origin-L2 drift design §4.2 (2026-11-28, T-20261128-003): the DOCS_MERGE
+  // additive base-section seeder inserted a template base-region section
+  // (heading + body) missing from the project copy — one INFO row per
+  // insertion naming the section and its anchor (additive-only, never
+  // deletes project content).
+  | "BASE_SECTION_SEEDED"
+  // Machinery batch §4.8 (2026-11-25): a PROJECT_EVOLVED candidate that equals
+  // the deliverable apart from its version line, last_updated and lifecycle
+  // block — delivered as the template copy without a sign-off step.
+  | "CONTENT_EQUIVALENT"
+  // Machinery batch §4.6 (2026-11-25): engine script-lane gaps.
+  | "UNCLASSIFIED"
+  | "REGISTRY_DRIFT"
+  | "L0_ONLY_SKIP"
+  // Overwrite-protection design E2 (DEC-20261111-01 D4): a delivery write would
+  // lower the file's LOCAL-PATCH marker count — the write is skipped.
+  | "MARKER_LOSS"
+  // Overwrite-protection design E3 (PR-B): the project file's version is GREATER
+  // than the template's — never delivered, recorded for backport (pendingBackport).
+  | "PROJECT_AHEAD"
+  // Pin-divergence symmetry design (T-20261118-005 §4/§5.1): a project pin ahead
+  // of / diverged from the template-seed pin — report-only WARN in the EXTERNAL
+  // DEPS pass. Dedicated verdict (option b): structurally cannot block —
+  // pendingKindForDecision's default → null, so no gate kind ever attaches.
+  | "SEED_LAG"
+  // Delivery-riding design (2026-11-19-delivery-riding-records-design R1): the
+  // project's docs/lifecycle/skills/<name>.md was reconciled in the same pass that
+  // delivered the SKILL.md (marker-record refresh or hand-authored metadata align).
+  | "RECORD_BUMP"
+  // Delivery-riding design R2: a delivered main-registry-governed script's
+  // SCRIPTS.md row was synthesized in-pass from the variant sub-registry
+  // (unique bare-basename match; deck-precedent row shape).
+  | "SCRIPT_ROW_SYNTHESIZED"
+  // Delivery-riding design R2 fail-loud arm: a delivered main-registry-governed
+  // script has no row in L0, L1 common, or the variant sub-registry — the copy is
+  // SKIPPED (fail-closed) so a delivery can no longer ship an "Unregistered
+  // script" audit failure. pendingKindForDecision default → null (no gate kind).
+  | "UNREGISTERED_SCRIPT"
+  // S1 equal-version content-aware gate (2026-11-26, design
+  // docs/designs/2026-11-26-skill-drift-structural-fixes-design.md §4.1): the
+  // project file's bytes still equal its delivered baseline while the template
+  // moved without a version bump — the template copy is delivered (per-file,
+  // skills lanes only) so an un-bumped template edit is recoverable instead of
+  // permanently stranded (the d82a73649/bdb72db58 strand class). ADR-0085 D3's
+  // protective DRIFT_PRESERVE stays for every unattributable case.
+  | "SYNC_TEMPLATE_ADVANCE"
+  // Legacy full-body stub conversion (2026-11-26, T-20261126-003, design
+  // docs/designs/2026-11-26-skill-drift-structural-fixes-design.md §4.5): after a
+  // CLEAN managed-body merge of a legacy resolved agent copy whose template
+  // counterpart is stub-shaped, the project copy converts to the stub shape
+  // (frontmatter-superset guard; a dirty merge never converts).
+  | "STUB_SHAPE_CONVERSION";
 
 export const DECISION_SEVERITY_CONTRACT: Record<DecisionVerdict, DecisionSeverity> = {
+  BASE_SECTION_SEEDED: "INFO",
   NEW: "INFO",
   UPDATE: "INFO",
   ADOPT: "INFO",
@@ -1464,6 +1874,7 @@ export const DECISION_SEVERITY_CONTRACT: Record<DecisionVerdict, DecisionSeverit
   STUB_FM_BACKFILL: "INFO",
   STUB_VERSION_BUMP_ADVICE: "INFO",
   STUB_VERSION_DIVERGENCE: "INFO",
+  STUB_VERSION_BACKFILL: "INFO",
   REGION_IN_SYNC: "INFO",
   EVOLVED_REGION: "WARN",
   TEMPLATE_AHEAD_REGION: "WARN",
@@ -1477,6 +1888,23 @@ export const DECISION_SEVERITY_CONTRACT: Record<DecisionVerdict, DecisionSeverit
   TOMBSTONE_CLEARED: "INFO",
   CONFLICT: "ERROR",
   DELETE: "WARN",
+  UNVERSIONED_SKIP: "WARN",
+  BEHAVIOR_REGRESSION: "ERROR",
+  VERIFY_SKIPPED: "INFO",
+  UNBASELINED_OVERWRITE: "WARN",
+  EVOLVED_PRESERVE: "WARN",
+  CONTENT_EQUIVALENT: "INFO",
+  UNCLASSIFIED: "WARN",
+  REGISTRY_DRIFT: "ERROR",
+  L0_ONLY_SKIP: "INFO",
+  MARKER_LOSS: "ERROR",
+  PROJECT_AHEAD: "WARN",
+  SEED_LAG: "WARN",
+  RECORD_BUMP: "INFO",
+  SCRIPT_ROW_SYNTHESIZED: "INFO",
+  UNREGISTERED_SCRIPT: "ERROR",
+  SYNC_TEMPLATE_ADVANCE: "INFO",
+  STUB_SHAPE_CONVERSION: "INFO",
 };
 
 /** One decision entry of the unified decision log (design §7 schema). */
@@ -1489,6 +1917,9 @@ export interface DeliveryDecision {
   /** The delivered-baseline provenance this decision was judged against (when one exists). */
   baseline?: DecisionBaseline;
   detail: string;
+  /** E4: the explicit grant that produced this row (adopt-template glob). Lets L1 and
+   *  audits find granted overwrites without parsing `detail`. */
+  grant?: "adopt-template" | "backport-ack";
 }
 
 /** Per-file delivered-baseline provenance (design D1): SHA-256 of the delivered
@@ -1496,6 +1927,80 @@ export interface DeliveryDecision {
 export interface DecisionBaseline {
   hash: string;
   templateVersion: string;
+  /** E4: how the baseline was established. Missing means "delivered". */
+  provenance?: "delivered" | "parity" | "vintage";
+  /** E4: git blob id of the delivered bytes (three-way-merge base lookup, P3). */
+  blob?: string;
+}
+
+/** E4 backport-ack verdict (the ack file itself lands with the backport gate, PR-C). */
+export type AckVerdict = "promoted" | "stays-project" | "adopt";
+
+export type PendingBackportKind = "PROJECT_AHEAD" | "EVOLVED_PRESERVE" | "UNBASELINED" | "MARKER_LOSS" | "CONFLICT";
+
+/** One path awaiting a backport verdict (E4). */
+export interface PendingBackportEntry {
+  path: string;
+  kind: PendingBackportKind;
+  /** baselineKeyFor(rel, projectBytes). */
+  projectHash: string;
+  /** baselineKeyFor(rel, deliverable), when a deliverable exists. */
+  deliverableHash?: string;
+  projectVersion?: string;
+  templateVersion?: string;
+  /** ISO date, carried forward while the path stays pending. */
+  firstSeen: string;
+  firstSeenTemplateVersion: string;
+  ack?: { verdict: AckVerdict; ref?: string };
+}
+
+/** Gate-set kind of a decision row, or null when the row is not a backport candidate. */
+export function pendingKindForDecision(
+  verdict: DecisionVerdict,
+  severity: DecisionSeverity,
+): PendingBackportKind | null {
+  switch (verdict) {
+    case "PROJECT_AHEAD":
+      return "PROJECT_AHEAD";
+    case "EVOLVED_PRESERVE":
+      return "EVOLVED_PRESERVE";
+    case "UNBASELINED_OVERWRITE":
+      return "UNBASELINED";
+    case "MARKER_LOSS":
+      return "MARKER_LOSS";
+    case "CONFLICT":
+      return severity === "ERROR" ? "CONFLICT" : null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Writer rule (E4): `pendingBackport` is recomputed on every apply from this run's
+ * candidates. `firstSeen` / `firstSeenTemplateVersion` carry forward from the prior
+ * manifest while the path stays pending; a path that left the gate set drops out.
+ * One entry per path (first candidate wins). Sorted by path.
+ */
+export function mergePendingBackport(
+  current: Array<Omit<PendingBackportEntry, "firstSeen" | "firstSeenTemplateVersion">>,
+  prior: PendingBackportEntry[] | undefined,
+  today: string,
+  templateVersion: string,
+): PendingBackportEntry[] {
+  const priorByPath = new Map((prior ?? []).map((e) => [e.path, e]));
+  const seen = new Set<string>();
+  const out: PendingBackportEntry[] = [];
+  for (const c of current) {
+    if (seen.has(c.path)) continue;
+    seen.add(c.path);
+    const p = priorByPath.get(c.path);
+    out.push({
+      ...c,
+      firstSeen: p?.firstSeen ?? today,
+      firstSeenTemplateVersion: p?.firstSeenTemplateVersion ?? templateVersion,
+    });
+  }
+  return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
 /** One recorded delivery tombstone (tombstone-ownership design D1): the
@@ -1531,10 +2036,21 @@ export interface DeliveryManifestV2 {
   baselines: Record<string, DecisionBaseline>;
   decisions: DeliveryDecision[];
   tombstones?: Record<string, TombstoneEntry>;
+  /** E4: paths awaiting a backport verdict (recomputed on every apply). */
+  pendingBackport?: PendingBackportEntry[];
+  /** E4: workspace templates/ had uncommitted changes at delivery time. */
+  templateDirty?: boolean;
+  /** E4: upgrade-project.ts @version that wrote the manifest. */
+  engineVersion?: string;
 }
 
 /** How a project file relates to its delivered baseline and today's deliverable (design D1). */
-export type ProjectStateClassification = "UNTOUCHED" | "IN_SYNC" | "PROJECT_EVOLVED" | "NO_BASELINE";
+export type ProjectStateClassification =
+  | "UNTOUCHED"
+  | "IN_SYNC"
+  | "PROJECT_EVOLVED"
+  | "NO_BASELINE"
+  | "CONTENT_EQUIVALENT";
 
 export interface ProjectStateVerdict {
   state: ProjectStateClassification;
@@ -1572,6 +2088,92 @@ export function baselineKeyFor(rel: string, content: string): string {
  * same content a delivery would write); `baseline` is the recorded provenance
  * or undefined (first run after the policy lands — degrade, design §8).
  */
+/** v1.51.0 (§4.6 d): escape every unescaped pipe INSIDE a backtick code span of a
+ *  registry row as `\\|`, so a literal `a|b` in a cell does not split the row.
+ *  Pipes outside code spans (the cell separators) are untouched. Pure. */
+export function escapeRegistryRowPipes(row: string): string {
+  let out = "";
+  let inCode = false;
+  for (let i = 0; i < row.length; i++) {
+    const ch = row[i];
+    if (ch === "`") {
+      inCode = !inCode;
+      out += ch;
+    } else if (ch === "\\" && row[i + 1] === "|") {
+      out += "\\|"; // already escaped
+      i++;
+    } else if (ch === "|" && inCode) {
+      out += "\\|";
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+/** v1.51.0 (§4.6 d): split a registry row into cells on unescaped pipes. */
+export function splitRegistryRow(row: string): string[] {
+  const cells: string[] = [];
+  let cur = "";
+  for (let i = 0; i < row.length; i++) {
+    if (row[i] === "\\" && row[i + 1] === "|") {
+      cur += "|";
+      i++;
+    } else if (row[i] === "|") {
+      cells.push(cur.trim());
+      cur = "";
+    } else {
+      cur += row[i];
+    }
+  }
+  return cells.slice(1); // drop the empty cell before the first pipe
+}
+
+/** v1.51.0 (§4.6 b): the version cell of the project registry row for `name`
+ *  (path relative to scripts/), or null when the row is absent. */
+export function registryRowVersion(registryText: string, name: string): string | null {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const row = registryText.match(new RegExp(`^\\| \`${escaped}\` \\|.*\\r?$`, "m"))?.[0];
+  if (!row) return null;
+  return splitRegistryRow(row)[2] ?? null;
+}
+
+/** v1.51.0 (§4.6 c): true when the L0 registry holds the row, the L1 common
+ *  registry does not, and the L0 row's layer cell is L0 or L0-only. Such a
+ *  script is never copied to a variant target. */
+export function isL0OnlyRegistryRow(l0Row: string | undefined, l1Row: string | undefined): boolean {
+  if (!l0Row || l1Row) return false;
+  return /^(L0|L0-only)$/.test(splitRegistryRow(l0Row)[1] ?? "");
+}
+
+/**
+ * v1.50.0 (machinery batch §4.8): the content-identity form of a file. Removes
+ * ONLY the frontmatter keys `version` and `last_updated`, the `lifecycle` block
+ * and the value of the first `@version` token. Every other byte — the whole
+ * body, changelog lines included — stays in the comparison. Pure.
+ */
+export function contentEquivalentText(text: string): string {
+  const fm = text.match(/^---\n([\s\S]*?)\n---/);
+  if (!fm) return text.replace(/@version\s+\d+\.\d+\.\d+/, "@version");
+  const lines = fm[1].split("\n");
+  const kept: string[] = [];
+  let skipping = false;
+  for (const line of lines) {
+    if (/^lifecycle:\s*$/.test(line)) {
+      skipping = true;
+      continue;
+    }
+    if (skipping) {
+      if (/^[^\s#]/.test(line)) skipping = false;
+      else continue;
+    }
+    if (/^(version|last_updated):\s*/.test(line)) continue;
+    kept.push(line);
+  }
+  const body = text.slice(fm[0].length);
+  return `---\n${kept.join("\n")}\n---${body}`.replace(/@version\s+\d+\.\d+\.\d+/, "@version");
+}
+
 export function classifyProjectState(
   rel: string,
   projectContent: string,
@@ -1590,12 +2192,33 @@ export function classifyProjectState(
   if (matchesDeliverable) {
     return { state: "IN_SYNC", matchesDeliverable, templateChanged: deliverableKey !== baseline.hash };
   }
+  if (contentEquivalentText(projectContent) === contentEquivalentText(deliverableContent)) {
+    // §4.8 fast path: version line, last_updated and lifecycle block are the only
+    // differences — the body is the template's own content.
+    return { state: "CONTENT_EQUIVALENT", matchesDeliverable, templateChanged: true };
+  }
   return { state: "PROJECT_EVOLVED", matchesDeliverable, templateChanged: deliverableKey !== baseline.hash };
 }
 
 /** The CLI disposition flag state (design D2): default (CONFLICT → SKIP) or an
  *  explicit adopt-template grant, optionally narrowed by a glob. */
-export type DispositionFlag = { mode: "default" } | { mode: "adopt-template"; matches: (rel: string) => boolean };
+export type DispositionFlag =
+  | { mode: "default" }
+  | {
+      mode: "adopt-template";
+      matches: (rel: string) => boolean;
+      /** Every grant value given on the command line (repeatable flag, OR semantics). */
+      grants?: string[];
+      /** The grant that covers `rel` (named in the ADOPT decision detail). */
+      grantFor?: (rel: string) => string | undefined;
+    };
+
+/** Suffix naming the matched grant in an ADOPT decision detail (empty when the flag carries none). */
+function grantSuffix(disposition: DispositionFlag, rel: string): string {
+  if (disposition.mode !== "adopt-template" || !disposition.grantFor) return "";
+  const g = disposition.grantFor(rel);
+  return g ? ` [grant: ${g}]` : "";
+}
 
 export interface DispositionOutcome {
   /** True when the pass may deliver (per the disposition matrix). */
@@ -1609,12 +2232,14 @@ export interface DispositionOutcome {
 
 /**
  * D2 disposition resolution for a PROJECT_EVOLVED candidate under a
- * version-gated content-delivering pass:
- *  - template content unchanged since delivery → deliver as today, log
- *    EVOLVED (WARN) — "deliver only on explicit version gate as today";
+ * version-gated or hash-gated content-delivering pass (amended by the
+ * overwrite-protection design E1, DEC-20261111-01 D1):
+ *  - template content unchanged since delivery → EVOLVED_PRESERVE (WARN):
+ *    SKIP, project copy preserved, baseline kept. An explicit
+ *    --disposition adopt-template[=glob] grant delivers as ADOPT (INFO);
  *  - template content ALSO changed → CONFLICT (ERROR): default SKIP (project
  *    copy preserved, delivery skipped, decision recorded), or deliver as ADOPT
- *    (INFO) under an explicit --disposition adopt-template[=glob] grant.
+ *    (INFO) under the same explicit grant.
  * Callers use this ONLY when state === 'PROJECT_EVOLVED' (other states keep the
  * pass's normal verdict; the agents/ equal-version drift arm forces the
  * CONFLICT row unconditionally per the design's dedicated matrix row).
@@ -1627,23 +2252,24 @@ export function resolveDisposition(
   if (classification.state !== "PROJECT_EVOLVED") {
     return { deliver: true, verdict: "UPDATE", severity: "INFO", detail: "" };
   }
-  if (!classification.templateChanged) {
-    return {
-      deliver: true,
-      verdict: "EVOLVED",
-      severity: "WARN",
-      detail:
-        "project-evolved since delivery; template content unchanged — version-gated delivery proceeds (EVOLVED, WARN)",
-    };
-  }
   const granted = disposition.mode === "adopt-template" && disposition.matches(rel);
   if (granted) {
     return {
       deliver: true,
       verdict: "ADOPT",
       severity: "INFO",
+      detail: classification.templateChanged
+        ? `project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded)${grantSuffix(disposition, rel)}`
+        : `project-evolved + template unchanged — delivered via explicit --disposition adopt-template (decision recorded)${grantSuffix(disposition, rel)}`,
+    };
+  }
+  if (!classification.templateChanged) {
+    return {
+      deliver: false,
+      verdict: "EVOLVED_PRESERVE",
+      severity: "WARN",
       detail:
-        "project-evolved + template changed — delivered via explicit --disposition adopt-template (decision recorded)",
+        "project-evolved since delivery; template content unchanged since the baseline — EVOLVED_PRESERVE: delivery SKIPPED, project copy preserved, baseline kept (re-run with --disposition adopt-template[=glob] to take the template copy)",
     };
   }
   return {
@@ -1655,20 +2281,339 @@ export function resolveDisposition(
   };
 }
 
-// Translate a glob (`**`, `*`, `?`) into an anchored RegExp for
-// --disposition adopt-template=<glob> path narrowing. An interior doublestar
-// between slashes also matches zero intermediate segments (a/**/b matches
-// a/b) and a leading doublestar slash matches top level (**/b matches b).
+/** LOCAL-PATCH marker (pm.md "Upstream Reporting Duty"): positive proof of intentional local content.
+ *  Overwrite-protection design E2 (DEC-20261111-01 D4): EVERY form counts —
+ *  `LOCAL-PATCH(upstream-request: …)`, `LOCAL-PATCH (design: …)`,
+ *  `LOCAL-PATCH(project-local)` and the bare `LOCAL-PATCH U-…` form. */
+export const LOCAL_PATCH_MARKER_RE = /LOCAL-PATCH\b/;
+
+/**
+ * U-20261112-003: refresh the `- **Template-Version**: X` line of the `## Template Provenance` footer.
+ * Pure. Returns `changed: false` when there is no footer, no version line inside it, or the version
+ * already matches. The version line is only matched inside the footer section (up to the next `## `
+ * heading), so a `Template-Version` mention elsewhere in the file is never touched.
+ */
+export function rewriteTemplateProvenanceVersion(
+  content: string,
+  version: string,
+): { content: string; changed: boolean; from?: string } {
+  if (!version || version === "unknown") return { content, changed: false };
+  const head = content.match(/^## Template Provenance[ \t]*\r?$/m);
+  if (!head || head.index === undefined) return { content, changed: false };
+  const start = head.index + head[0].length;
+  const rest = content.slice(start);
+  const next = rest.search(/^## /m);
+  const section = next === -1 ? rest : rest.slice(0, next);
+  const line = /^(- \*\*Template-Version\*\*:[ \t]*)(\S+)([ \t]*)$/m.exec(section);
+  if (!line || line[2] === version) return { content, changed: false };
+  const newSection =
+    section.slice(0, line.index) + line[1] + version + line[3] + section.slice(line.index + line[0].length);
+  return { content: content.slice(0, start) + newSection + rest.slice(section.length), changed: true, from: line[2] };
+}
+
+/** Count of LOCAL-PATCH markers (every form) in `text`. */
+export function countLocalPatchMarkers(text: string): number {
+  return (text.match(/LOCAL-PATCH\b/g) ?? []).length;
+}
+
+/**
+ * E2 marker-loss predicate: non-null when delivering `afterText` over
+ * `projectText` would LOWER the LOCAL-PATCH marker count. A count delta (not a
+ * presence test) so template prose that mentions the term, delivered over a
+ * project copy with the same mentions, loses nothing.
+ */
+export function markerLoss(
+  projectText: string,
+  afterText: string,
+): { lost: number; before: number; after: number } | null {
+  const before = countLocalPatchMarkers(projectText);
+  const after = countLocalPatchMarkers(afterText);
+  return after < before ? { lost: before - after, before, after } : null;
+}
+
+/** Detail text of a MARKER_LOSS decision. `lostIds` (v1.49.0, U-20261122-011) names
+ *  the LOCAL-PATCH ticket ids the delivery would lose — appended when non-empty so
+ *  the loss is attributable to filed upstream tickets, not just counted. */
+export function markerLossDetail(loss: { lost: number; before: number; after: number }, lostIds?: string[]): string {
+  const base = `delivery would lower the LOCAL-PATCH marker count ${loss.before} → ${loss.after} (${loss.lost} marker(s) lost) — MARKER_LOSS: write SKIPPED, project copy preserved (re-run with --disposition adopt-template[=glob] only once the template carries the patch hunk)`;
+  return lostIds && lostIds.length > 0 ? `${base}; lost LOCAL-PATCH ids: ${lostIds.join(", ")}` : base;
+}
+
+/**
+ * v1.49.0 (U-20261122-011, design §5.2a): the LOCAL-PATCH ticket ids present in
+ * `projectText` and absent from `afterText` (the text a delivery would leave).
+ * Id grammar is the existing LOCAL_PATCH_RE (`LOCAL-PATCH(upstream-request:
+ * <U-id|pending>)`); `pending` is a valid id. Deterministic: first-occurrence
+ * order in the project copy, deduplicated. Pure.
+ */
+export function lostLocalPatchIds(projectText: string, afterText: string): string[] {
+  const idsOf = (text: string): Set<string> => {
+    const out = new Set<string>();
+    for (const m of text.matchAll(LOCAL_PATCH_RE)) out.add(m[1]);
+    return out;
+  };
+  const kept = idsOf(afterText);
+  const lost: string[] = [];
+  for (const id of idsOf(projectText)) {
+    if (!kept.has(id)) lost.push(id);
+  }
+  return lost;
+}
+
+/** v1.49.0 (U-20261122-011): cap of the evicted-line listing (first N lines,
+ *  remainder reported as `truncated`). Retuning is an owner decision (design O-1). */
+export const EVICTED_LINES_CAP = 10;
+
+/**
+ * v1.49.0 (U-20261122-011, design §5.2b): the exact project-authored lines a
+ * delivery discards — lines present in `projectText`, absent from the recorded
+ * delivery baseline `baselineText` ("" when no baseline exists: every
+ * non-deliverable project line is then project-authored), and absent from
+ * `afterText` (the text the delivery would leave). No-op by construction when
+ * the project bytes equal the baseline (nothing project-authored exists). Blank
+ * lines and trailing whitespace are ignored (supersetCheck normalization);
+ * duplicates collapse to the first occurrence. Deterministic output in
+ * first-occurrence order, capped: `lines` carries at most EVICTED_LINES_CAP
+ * entries and `truncated` the remaining count. Pure — loss transparency, not an
+ * ownership claim: the listing says "these project-authored lines disappear",
+ * the human adjudicates.
+ */
+export function evictedDelta(
+  projectText: string,
+  baselineText: string,
+  afterText: string,
+): { lines: string[]; truncated: number } {
+  const norm = (t: string): string[] =>
+    t
+      .replace(/\r\n/g, "\n")
+      .split("\n")
+      .map((l) => l.trimEnd());
+  const baseSet = new Set(norm(baselineText));
+  const afterSet = new Set(norm(afterText));
+  const seen = new Set<string>();
+  const all: string[] = [];
+  for (const l of norm(projectText)) {
+    if (l.trim() === "") continue;
+    if (baseSet.has(l)) continue;
+    if (afterSet.has(l)) continue;
+    if (seen.has(l)) continue;
+    seen.add(l);
+    all.push(l);
+  }
+  return { lines: all.slice(0, EVICTED_LINES_CAP), truncated: Math.max(0, all.length - EVICTED_LINES_CAP) };
+}
+
+/**
+ * E1 superset check (the automated half of audit remedy R8; consumed by the
+ * `promoted` backport ack in a later PR): every line the project authored must
+ * appear in the deliverable. Project-authored lines are the project lines absent
+ * from every `baseTexts` entry (the baseline bytes / vintage blobs). Blank lines
+ * are ignored. Returns the project-authored lines the deliverable lacks.
+ */
+export function supersetCheck(
+  projectText: string,
+  baseTexts: string[],
+  deliverable: string,
+): { ok: boolean; missing: string[] } {
+  const norm = (t: string): string[] =>
+    t
+      .replace(/\r\n/g, "\n")
+      .split("\n")
+      .map((l) => l.trimEnd());
+  const baseSet = new Set<string>();
+  for (const b of baseTexts) for (const l of norm(b)) baseSet.add(l);
+  const deliverableSet = new Set(norm(deliverable));
+  const missing: string[] = [];
+  for (const l of norm(projectText)) {
+    if (l.trim() === "") continue;
+    if (baseSet.has(l)) continue;
+    if (!deliverableSet.has(l)) missing.push(l);
+  }
+  return { ok: missing.length === 0, missing };
+}
+
+/** Provenance of a project file's bytes (E3): `baseline` = UNTOUCHED against the delivered
+ *  baseline, `vintage` = equals a historical template blob, `none` = neither. */
+export type FileProvenance = "baseline" | "vintage" | "none";
+
+/**
+ * E3 equal-version arm resolver (scripts / variant scripts): the project and template
+ * versions are equal but the bytes differ.
+ *
+ * | provenance          | grant | verdict          | severity | delivery |
+ * |---------------------|-------|------------------|----------|----------|
+ * | baseline / vintage  | —     | DRIFT_RESTORED   | INFO     | restore  |
+ * | none                | no    | CONFLICT         | ERROR    | SKIP     |
+ * | none                | yes   | ADOPT            | INFO     | restore  |
+ *
+ * A provenance-proven restore destroys no project content, so it is INFO (the
+ * suppress rule for the unbumped Biome-reformat noise).
+ */
+export function resolveEqualVersionDisposition(
+  cls: ProjectStateVerdict,
+  provenance: FileProvenance,
+  granted: boolean,
+): DispositionOutcome {
+  if (provenance === "baseline" || provenance === "vintage") {
+    return {
+      deliver: true,
+      verdict: "DRIFT_RESTORED",
+      severity: "INFO",
+      detail:
+        provenance === "baseline"
+          ? "equal-version content drift on a baseline-untouched file — restored to the template copy (no project-authored content)"
+          : "equal-version content drift; project bytes equal a historical template revision (vintage-proven) — restored to the template copy",
+    };
+  }
+  if (granted) {
+    return {
+      deliver: true,
+      verdict: "ADOPT",
+      severity: "INFO",
+      detail:
+        "equal-version drift on unproven content — template copy delivered via explicit --disposition adopt-template (decision recorded)",
+    };
+  }
+  return {
+    deliver: false,
+    verdict: "CONFLICT",
+    severity: "ERROR",
+    detail: `equal-version drift with no provenance (${cls.state === "PROJECT_EVOLVED" ? "project-evolved since the last delivery" : "no delivery baseline and no template-vintage match"}) — CONFLICT disposition: restore SKIPPED, project copy preserved (a content change must bump the version template-side; re-run with --disposition adopt-template[=glob] to take the template copy)`,
+  };
+}
+
+/**
+ * A1 (T-20261110-009, DEC-20261110-04 PR-2): disposition for a NO_BASELINE
+ * candidate whose project copy differs from the deliverable (callers check
+ * `state === "NO_BASELINE" && !matchesDeliverable`). Independent of any upstream
+ * resolution record — the marker alone decides (the U-20261110-001 suppression
+ * is fixed structurally).
+ *
+ * | marker | adopt grant | outcome |
+ * |---|---|---|
+ * | yes | no  | CONFLICT (ERROR), SKIP |
+ * | yes | yes | ADOPT (INFO), deliver |
+ * | no  | no  | UNBASELINED_OVERWRITE (WARN), deliver |
+ * | no  | yes | ADOPT (INFO), deliver |
+ *
+ * E3 (PR-B): `vintageProven` (project bytes equal a historical template blob)
+ * short-circuits to ADOPT (INFO) when no grant applies.
+ */
+export function resolveUnbaselinedDisposition(
+  rel: string,
+  hasLocalPatchMarker: boolean,
+  disposition: DispositionFlag,
+  vintageProven = false,
+): DispositionOutcome {
+  const granted = disposition.mode === "adopt-template" && disposition.matches(rel);
+  if (vintageProven && !granted) {
+    // E3 (PR-B): the project bytes equal a historical template revision — untouched
+    // template vintage, no project content to lose. Plain ADOPT (INFO), no marker check.
+    return {
+      deliver: true,
+      verdict: "ADOPT",
+      severity: "INFO",
+      detail:
+        "no delivery baseline; project bytes equal a historical revision of the template (vintage-proven — no project-authored content) — delivered",
+    };
+  }
+  if (granted) {
+    return {
+      deliver: true,
+      verdict: "ADOPT",
+      severity: "INFO",
+      detail: `no delivery baseline + project content differs — delivered via explicit --disposition adopt-template (baseline recorded at manifest write)${grantSuffix(disposition, rel)}`,
+    };
+  }
+  if (hasLocalPatchMarker) {
+    return {
+      deliver: false,
+      verdict: "CONFLICT",
+      severity: "ERROR",
+      detail:
+        "no delivery baseline + project copy carries a LOCAL-PATCH marker — CONFLICT disposition: delivery SKIPPED, project copy preserved (re-run with --disposition adopt-template[=glob] once the upstream fix is verified in the template)",
+    };
+  }
+  return {
+    deliver: true,
+    verdict: "UNBASELINED_OVERWRITE",
+    severity: "WARN",
+    detail:
+      "no delivery baseline + project content differs (unmarked — usually pre-policy template vintage) — delivered over the project copy; review the diff (pre-upgrade stash covers rollback)",
+  };
+}
+
+// Translate a glob (`**`, `*`, `?`, one-level `{a,b}`) into an anchored RegExp
+// for --disposition adopt-template=<glob> path narrowing. An interior
+// doublestar between slashes also matches zero intermediate segments (a/**/b
+// matches a/b) and a leading doublestar slash matches top level (**/b matches
+// b). `{x,y}` is alternation (does not nest); nested or unbalanced braces throw.
 export function globToRegExp(glob: string): RegExp {
-  const src = glob
-    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+  // Sentinels keep brace syntax out of the regex-escape pass below.
+  let marked = "";
+  let inBrace = false;
+  for (const ch of glob) {
+    if (ch === "{") {
+      if (inBrace) throw new Error(`nested '{' in glob '${glob}' (brace alternation does not nest)`);
+      inBrace = true;
+      marked += "\u0001";
+    } else if (ch === "}") {
+      if (!inBrace) throw new Error(`unbalanced '}' in glob '${glob}'`);
+      inBrace = false;
+      marked += "\u0003";
+    } else if (ch === "," && inBrace) {
+      marked += "\u0002";
+    } else {
+      marked += ch;
+    }
+  }
+  if (inBrace) throw new Error(`unbalanced '{' in glob '${glob}'`);
+  const src = marked
+    .replace(/[.+^$()|[\]\\]/g, "\\$&")
     .replace(/\*\*/g, "\u0000")
     .replace(/\*/g, "[^/]*")
     .replace(/\?/g, "[^/]")
     .replace(/\/\u0000\//g, "(?:/.*)?/")
     .replace(/^\u0000\//, "(?:.*/)?")
-    .replace(/\u0000/g, ".*");
+    .replace(/\u0000/g, ".*")
+    .replace(/\u0001/g, "(?:")
+    .replace(/\u0002/g, "|")
+    .replace(/\u0003/g, ")");
   return new RegExp(`^${src}$`);
+}
+
+/**
+ * Split one --disposition adopt-template=<value> into its globs: a top-level
+ * comma list (`a,b`) becomes separate globs; commas inside `{...}` stay with
+ * their brace group (globToRegExp expands them); `\,` is a literal comma.
+ * Empty items are dropped. Unbalanced/nested braces throw.
+ */
+export function expandGrantGlobs(value: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let depth = 0;
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    if (ch === "\\" && value[i + 1] === ",") {
+      cur += ",";
+      i++;
+    } else if (ch === "{") {
+      depth++;
+      cur += ch;
+    } else if (ch === "}") {
+      depth--;
+      cur += ch;
+    } else if (ch === "," && depth === 0) {
+      out.push(cur);
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur);
+  const globs = out.map((g) => g.trim()).filter(Boolean);
+  for (const g of globs) globToRegExp(g); // validates brace balance
+  return globs;
 }
 
 /** ERROR-severity decisions of a run (design D3.1 — these block silent landing). */
@@ -1860,7 +2805,7 @@ function variantMarkerLineSpans(lines: string[]): LineSpan[] {
   return spans;
 }
 
-function _overlaps(spans: LineSpan[], idx: number): boolean {
+function overlaps(spans: LineSpan[], idx: number): boolean {
   return spans.some((s) => idx >= s.start && idx < s.end);
 }
 
@@ -1907,7 +2852,7 @@ export function scanInstructionRegions(content: string, rel: string): Instructio
   // I2 — VARIANT-* project-state marker sections (scaffold-rendered, NOT in
   // MANAGED_PATTERNS; Q2 default: project state, no ownership change).
   for (const span of variantMarkerLineSpans(lines)) {
-    const name = lines[span.start]?.trim().match(/^<!-- ([A-Z-]+)-START -->$/)?.[1] ?? "VARIANT-marker";
+    const name = lines[span.start]!.trim().match(/^<!-- ([A-Z-]+)-START -->$/)?.[1] ?? "VARIANT-marker";
     regions.push({ kind: "I2", name, ...span });
     for (let i = span.start; i < span.end; i++) claimed[i] = true;
   }
@@ -1959,7 +2904,7 @@ export interface InstructionCensus {
 function contextAnchor(lines: string[], claimed: boolean[], idx: number): string {
   for (let i = Math.min(idx, lines.length - 1); i >= 0; i--) {
     if (claimed[i]) continue;
-    if (/^#{1,6}\s+/.test(lines[i]?.trim())) return lines[i]?.trim();
+    if (/^#{1,6}\s+/.test(lines[i]!.trim())) return lines[i]!.trim();
   }
   return "start of file";
 }
@@ -2002,7 +2947,7 @@ export function censusInstructionRegions(
     const out: Array<{ line: string; at: number }> = [];
     for (let i = 0; i < all.length; i++) {
       if (claimed[i]) continue;
-      const t = all[i]?.trim();
+      const t = all[i]!.trim();
       if (t === "") continue;
       out.push({ line: t, at: i });
     }
@@ -2050,7 +2995,7 @@ export function censusInstructionRegions(
         i++;
         j++;
       } else if (dp[(i + 1) * (m + 1) + j]! >= dp[i * (m + 1) + j + 1]!) {
-        raw.push({ kind: "added", lines: [a[i]!], at: proj[i]?.at });
+        raw.push({ kind: "added", lines: [a[i]!], at: proj[i]!.at });
         i++;
       } else {
         raw.push({ kind: "removed", lines: [b[j]!], at: proj[Math.min(i, n - 1)]?.at ?? 0 });
@@ -2058,7 +3003,7 @@ export function censusInstructionRegions(
       }
     }
     while (i < n) {
-      raw.push({ kind: "added", lines: [a[i]!], at: proj[i]?.at });
+      raw.push({ kind: "added", lines: [a[i]!], at: proj[i]!.at });
       i++;
     }
     while (j < m) {
@@ -2151,5 +3096,61 @@ export interface InstructionCensusGate {
   dispositionGranted: boolean;
 }
 
-// LOCAL-PATCH(upstream-request: U-20261108-001): biome.json overrides relax 4 lint rules (noAssignInExpressions, noImplicitAnyLet,
-// noControlCharactersInRegex, useIterableCallbackReturn) for this template-delivered file; remove with the override when upstream is lint-clean.
+export interface PermissionWidening {
+  /** The tool the entry grants, e.g. `WebFetch`. */
+  tool: string;
+  /** The raw template allow entry, e.g. `WebFetch(*)`. */
+  entry: string;
+  /** bare-wildcard: template Tool(*) over a tool the project scopes with non-wildcard entries. */
+  kind: "bare-wildcard";
+}
+
+function toolOfAllowEntry(entry: string): string | null {
+  const m = /^([A-Za-z][A-Za-z0-9_]*)\(/.exec(entry);
+  return m ? m[1] : (/^([A-Za-z][A-Za-z0-9_]*)$/.exec(entry.trim())?.[1] ?? null);
+}
+
+function isWildcardAllowEntry(entry: string): boolean {
+  return /^[A-Za-z][A-Za-z0-9_]*\(\*\)$/.test(entry.trim()) || /^[A-Za-z][A-Za-z0-9_]*$/.test(entry.trim());
+}
+
+/**
+ * Permission-widening classification for the upgrade JSON_MERGE pass (pure;
+ * fixture-testable; T-20261114-004 arm (b)). Compares the TEMPLATE
+ * permissions.allow entries against the PROJECT's and returns the template
+ * entries that widen a stricter project posture. Non-wildcard template
+ * entries are never classified — they merge as before. Never mutates input.
+ */
+export function classifyPermissionWidenings(template: unknown, project: unknown): PermissionWidening[] {
+  const tRoot = isPlainObject(template) ? template : {};
+  const pRoot = isPlainObject(project) ? project : {};
+  const tPerms = isPlainObject(tRoot.permissions) ? tRoot.permissions : {};
+  const pPerms = isPlainObject(pRoot.permissions) ? pRoot.permissions : {};
+  const tAllow = Array.isArray(tPerms.allow) ? tPerms.allow.filter((x): x is string => typeof x === "string") : [];
+  const pAllow = Array.isArray(pPerms.allow) ? pPerms.allow.filter((x): x is string => typeof x === "string") : [];
+  if (tAllow.length === 0) return [];
+  const pByTool = new Map<string, { scoped: boolean; wildcard: boolean }>();
+  for (const entry of pAllow) {
+    const tool = toolOfAllowEntry(entry);
+    if (!tool) continue;
+    const cur = pByTool.get(tool) ?? { scoped: false, wildcard: false };
+    if (isWildcardAllowEntry(entry)) cur.wildcard = true;
+    else cur.scoped = true;
+    pByTool.set(tool, cur);
+  }
+  const out = new Map<string, PermissionWidening>();
+  for (const entry of tAllow) {
+    const tool = toolOfAllowEntry(entry);
+    if (!tool || !isWildcardAllowEntry(entry)) continue;
+    // bare-wildcard only (T-20261114-004 review fix): a template wildcard over a
+    // tool the project scopes with non-wildcard entries. The unlisted-tool arm was
+    // dropped — the engine contract (upgrade-tree-sync apply test) requires template
+    // default allows to merge into projects that do not list the tool yet, and the
+    // dangerous template wildcards were swept from the templates (arm (c)).
+    const cur = pByTool.get(tool);
+    if (cur && cur.scoped && !cur.wildcard) {
+      out.set(entry, { tool, entry, kind: "bare-wildcard" });
+    }
+  }
+  return [...out.values()];
+}

@@ -1,17 +1,13 @@
 #!/usr/bin/env bun
 // @version 1.17.0
-// LOCAL-PATCH(upstream-request: U-20261127-004) — F-27 (2026-11-23): project-authored perimeter
-// extension to the six remaining official-docs zones (architecture/manuals/runbooks/
-// security/dd/planning; v1.17.0 > template 1.16.2). Detector unchanged.
-// v1.17.0 (2026-11-23, F-27 review item — token burn-down batch): perimeter
-//           extension — the six remaining official-docs zones join the scan:
-//           docs/architecture/, docs/manuals/, docs/runbooks/, docs/security/,
-//           docs/dd/, docs/planning/ (same .md/.yaml form as the other docs
-//           zones). No detector change: declared lang: ko files pass by
-//           declaration (api-spec.md/ui-spec.md), suffix-locale _ko twins are
-//           declaration-gated as before, and stray Korean in the EN originals
-//           is remedied with inline-code spans (the established backtick
-//           remedy). Scan count rises ~753 → ~790.
+// v1.17.0 (2026-11-27, U-20261127-004 — co-newbiz v1.17.0 provenance): six
+//           policy-shaded doc zones join officialPatterns — docs/architecture,
+//           docs/manuals, docs/runbooks, docs/security, docs/dd, docs/planning
+//           (.md/.yaml) — so undeclared Korean there FAILS like everywhere else
+//           in the perimeter. Dormant-pattern posture as docs/user-guide.md (no
+//           cost where a zone directory does not exist); L0 scan confirms zero
+//           new findings (only docs/architecture + docs/security exist at the
+//           root today, both clean).
 // v1.16.1 (2026-10-28, T-20261028-003): whitespace-only — the two-statement line at isOfficialDocument reflowed (dev-sync script-registry gate requires a version bump for any modified script; no behavior change).
 // v1.16.0 (2026-10-27, U-20261027-007): perimeter hardening — (a) the
 //           `/^Hermes\.md$/` official-pattern was case-SENSITIVE and never
@@ -62,9 +58,7 @@
  * Policy: Official documents and governance files must contain English sentences.
  * Validates only allowlisted paths: agents/, AGENTS.md, CLAUDE.md, GEMINI.md, CODEX.md, HERMES.md,
  * context.md, CHANGELOG.md, docs/constitution/, docs/governance/, docs/designs/,
- * docs/adr/, docs/decisions/, docs/reports/, docs/guides/, docs/standards/,
- * docs/architecture/, docs/manuals/, docs/runbooks/, docs/security/, docs/dd/, docs/planning/ (F-27),
- * docs/VERSION_MANIFEST.md, skills/,
+ * docs/adr/, docs/decisions/, docs/reports/, docs/guides/, docs/standards/, docs/VERSION_MANIFEST.md, skills/,
  * .claude/skills/, .gemini/skills/, .claude/commands/, .gemini/commands/,
  * templates/, and SECURITY.md — plus, since v1.16.0, the bilingual twins'
  * EN originals (README.md, docs/README.md, docs/user-guide.md — stray Korean
@@ -158,7 +152,7 @@ const SUPPORTED_LOCALES: string[] = loadSupportedLocales();
 const KOREAN_PATTERN = /[가-힯ᄀ-ᇿ]/;
 
 // English sentence pattern (requires letters, spaces, and sentence punctuation)
-const ENGLISH_SENTENCE_PATTERN = /[A-Za-z][A-Za-z\s,;.!?]{10,}/;
+const ENGLISH_SENTENCE_PATTERN = /[A-Za-z][A-Za-z\s,;\.!\?]{10,}/;
 
 // Permitted lang_reason values for Korean exception declarations
 const ALLOWED_LANG_REASONS = ["legal", "source-material", "proper-noun"] as const;
@@ -230,6 +224,8 @@ function parseLangDeclaration(
  * - docs/governance/ (subdirectories)
  * - docs/designs/ (design docs may use lang frontmatter exceptions)
  * - docs/adr/, docs/decisions/ (decision records; same exception mechanism)
+ * - docs/architecture/, docs/manuals/, docs/runbooks/, docs/security/,
+ *   docs/dd/, docs/planning/ (subdirectories — U-20261127-004, v1.17.0)
  * - docs/VERSION_MANIFEST.md (generated; Korean allowed only inside the
  *   generator-emitted allowlist markers — see header comment)
  * - README.md / docs/README.md / docs/user-guide.md (EN originals of the
@@ -268,20 +264,6 @@ export function isOfficialDocument(filePath: string): boolean {
     /^docs\/reports\/.*\.(md|ya?ml)$/,
     /^docs\/guides\/.*\.(md|ya?ml)$/,
     /^docs\/standards\/.*\.(md|ya?ml)$/,
-    // F-27 (2026-11-23 token burn-down batch): the remaining official-docs
-    // zones join the perimeter — architecture/manuals/runbooks/security/dd/
-    // planning carry official prose (specs, bilingual manuals, runbooks,
-    // security records, DD guidance, planning documents). Declared lang: ko
-    // files (api-spec.md, ui-spec.md, the manuals/runbooks _ko twins) stay
-    // exempt via the existing declaration mechanism; suffix-locale twins are
-    // declaration-gated; stray Korean in the EN originals gets the
-    // established inline-code remedy.
-    /^docs\/architecture\/.*\.(md|ya?ml)$/,
-    /^docs\/manuals\/.*\.(md|ya?ml)$/,
-    /^docs\/runbooks\/.*\.(md|ya?ml)$/,
-    /^docs\/security\/.*\.(md|ya?ml)$/,
-    /^docs\/dd\/.*\.(md|ya?ml)$/,
-    /^docs\/planning\/.*\.(md|ya?ml)$/,
     /^docs\/VERSION_MANIFEST\.md$/,
     /^skills\/.*\.(md|ya?ml)$/,
     /^\.claude\/skills\/.*\.(md|ya?ml)$/,
@@ -316,6 +298,17 @@ export function isOfficialDocument(filePath: string): boolean {
     /^README_ko\.md$/,
     /^docs\/README_ko\.md$/,
     /^docs\/user-guide_ko\.md$/,
+    // U-20261127-004 (co-newbiz v1.17.0 provenance): six policy-shaded doc
+    // zones join the perimeter so undeclared Korean there FAILS. Dormant
+    // where the zone directory does not exist (docs/user-guide.md precedent) —
+    // at the L0 root only docs/architecture and docs/security exist today and
+    // both scan clean.
+    /^docs\/architecture\/.*\.(md|ya?ml)$/,
+    /^docs\/manuals\/.*\.(md|ya?ml)$/,
+    /^docs\/runbooks\/.*\.(md|ya?ml)$/,
+    /^docs\/security\/.*\.(md|ya?ml)$/,
+    /^docs\/dd\/.*\.(md|ya?ml)$/,
+    /^docs\/planning\/.*\.(md|ya?ml)$/,
   ];
 
   return officialPatterns.some((pattern) => pattern.test(normalizedPath));
@@ -363,7 +356,7 @@ function suffixLocaleOfFile(filePath: string): string | null {
 export function evaluateSuffixLocaleGate(filePath: string, content: string | null): Violation | null {
   const suffixLocale = suffixLocaleOfFile(filePath);
   if (!suffixLocale) return null;
-  let declared: string | null | undefined;
+  let declared: string | null | undefined = undefined;
   if (content !== null) {
     declared = parseLangDeclaration(content, /\.ya?ml$/.test(filePath)).lang;
   }
@@ -482,7 +475,7 @@ async function validateMarkdownLanguage(): Promise<void> {
 
   // Find all .md and .yaml/.yml files using Bun's built-in Glob API
   const globPatterns = ["**/*.md", "**/*.{yaml,yml}"];
-  const allFiles: string[] = [];
+  let allFiles: string[] = [];
   try {
     for (const pattern of globPatterns) {
       const globber = new Bun.Glob(pattern);
