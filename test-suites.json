@@ -11,6 +11,9 @@
     }
   ],
   "quarantine": [],
+  "fileBudgets": {
+    "axe-sweep.test.ts": { "suite": 900000, "test": 60000 }
+  },
   "optOut": {
     "reason": "The built-in unit suite requires the pinned python/ dependency set (pandas, numpy, docx, reportlab — every render/simulate/calibrate test fails with ModuleNotFoundError on a hosted runner without it; quality.yml's coverage job provisions the set and is the operative unit-suite CI gate with per-file budgets). The template-owned unit-tests job (fleet test baseline design 2026-11-24) has no python provisioning step and the PROJECT-JOBS region may not declare a same-named job (RESERVED_JOB), so the generic leg cannot run this suite green until python provisioning lands template-side. Recorded opt-out per ADR-0106 §4.3: `all` prints result=opt-out and exits 0; named entries (bun run test:unit / test:visual / test:scripts) are unaffected. Follow-up when lifting: give the visual suite the co-deck-style browser-available probe (U-20261126-002 pattern) so browser-less legs self-skip before `all` runs the suite.",
     "ticket": "T-20261129-017",

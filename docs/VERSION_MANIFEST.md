@@ -1,6 +1,6 @@
 # VERSION_MANIFEST.md
 
-**Generated**: 2026-11-29T12:57:09.280Z
+**Generated**: 2026-11-29T16:48:29.448Z
 **Manifest Version**: 1.0
 **Location**: docs/VERSION_MANIFEST.md
 
@@ -205,7 +205,7 @@
 | archive-memory.ts | 1.2.0 | scripts/archive-memory.ts | fs, path |
 | assume.ts | 1.0.0 | scripts/co-newbiz/assume.ts | N/A |
 | audit-variant.ts | 1.13.1 | scripts/co-newbiz/audit-variant.ts | fs, path, url |
-| audit.ts | 2.74.0 | scripts/audit.ts | bun, child_process, crypto, fs, os, path, url |
+| audit.ts | 2.75.0 | scripts/audit.ts | bun, child_process, crypto, fs, os, path, url |
 | backfill-brownfield-financial-criteria.ts | 1.0.0 | scripts/co-newbiz/backfill-brownfield-financial-criteria.ts | N/A |
 | backfill-capability-gap.ts | 1.1.1 | scripts/co-newbiz/backfill-capability-gap.ts | N/A |
 | backfill-hyd-brk-report.ts | 1.1.0 | scripts/co-newbiz/backfill-hyd-brk-report.ts | N/A |
@@ -378,7 +378,7 @@
 | sync-skills.ts | 1.11.0 | scripts/sync-skills.ts | fs, path |
 | sync-wiki-projection.ts | 1.0.0 | scripts/co-newbiz/sync-wiki-projection.ts | fs, js-yaml, path |
 | team-builder.ts | 1.5.0 | scripts/team-builder.ts | fs, path |
-| test-runner.ts | 1.24.0 | scripts/test-runner.ts | fs, os, path |
+| test-runner.ts | 1.26.0 | scripts/test-runner.ts | fs, os, path |
 | translate-readme.ts | 1.0.0 | scripts/translate-readme.ts | bun, crypto, fs, path, url |
 | typecheck-baseline.ts | 1.0.0 | scripts/typecheck-baseline.ts | fs, path |
 | typecheck.ts | 1.2.0 | scripts/typecheck.ts | fs, path |
