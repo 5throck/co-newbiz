@@ -1,10 +1,13 @@
-// @version 1.0.1
+// @version 1.0.2
 /**
  * Scheduler P2 installer tests (ADR-0189, scheduled-jobs design section 7 and the section 9 "Installer" test plan):
  * rendered launchd plist snapshots for both envs, plutil -lint validation (skipped gracefully when plutil is
  * unavailable), template existence and well-formedness (xmllint for the schtasks XML, skipped when unavailable),
  * and the uninstall path removing only its own LaunchAgent plist. Nothing is installed and launchctl is never
  * called - the real bootout is always injected.
+ *
+ * v1.0.2 (2026-12-01, T-20261201-004): mirror the plutil skipIf pattern for docker-dependent prod-env assertions
+ * when Bun.which("docker") is null (e.g. under nightly contained-run where PATH excludes /opt/homebrew/bin).
  */
 import { test, expect, describe, afterAll } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -59,16 +62,15 @@ const normalizePaths = (s: string) => {
 // binary. Path-dependent tests skip on win32; platform-independent assertions
 // (labels, unit rendering for systemd/schtasks) stay unguarded.
 const MAC_LAUNCHD = process.platform === "darwin";
+const HAS_DOCKER = Bun.which("docker") !== null;
 const skipUnlessMac = MAC_LAUNCHD ? test : test.skip;
+const skipUnlessMacAndDocker = MAC_LAUNCHD && HAS_DOCKER ? test : test.skip;
 
 describe("launchd rendering (both envs)", () => {
   const plistDev = inst.renderLaunchdPlist("dev");
-  const plistProd = inst.renderLaunchdPlist("prod");
+  const plistProd = HAS_DOCKER ? inst.renderLaunchdPlist("prod") : null;
 
-  skipUnlessMac.each([
-    ["dev", plistDev],
-    ["prod", plistProd],
-  ] as const)("%s: mandatory keys per design section 7 (snapshot)", (_, plist) => {
+  const assertMandatoryKeys = (plist: string) => {
     expect(normalizePaths(plist)).toMatchSnapshot();
     expect(plist).toContain(`<key>Label</key>\n\t<string>org.bizknights.co-newbiz.`);
     expect(plist).toContain("<key>StartInterval</key>\n\t<integer>60</integer>");
@@ -80,6 +82,14 @@ describe("launchd rendering (both envs)", () => {
     expect(plist).toContain(`<key>StandardOutPath</key>\n\t<string>${homedir()}/`);
     expect(plist).toContain("Library/Logs/co-newbiz/");
     expect(plist).toContain("scripts/co-newbiz/schedule-tick.ts");
+  };
+
+  skipUnlessMac("dev: mandatory keys per design section 7 (snapshot)", () => {
+    assertMandatoryKeys(plistDev);
+  });
+
+  skipUnlessMacAndDocker("prod: mandatory keys per design section 7 (snapshot)", () => {
+    assertMandatoryKeys(plistProd!);
   });
 
   skipUnlessMac(
@@ -88,19 +98,21 @@ describe("launchd rendering (both envs)", () => {
       expect(plistDev).toContain(`<string>${process.execPath}</string>`);
       expect(plistDev).toContain("<key>WorkingDirectory</key>");
       expect(plistDev).not.toContain("docker");
-      // launchd does not PATH-lookup ProgramArguments[0]: the docker binary must be
-      // an absolute path (bare "docker" fails with exit 78 EX_CONFIG / spawn failed).
-      expect(plistProd).toContain(`<string>${DOCKER_BIN}</string>`);
-      expect(DOCKER_BIN.startsWith("/")).toBe(true);
-      expect(plistProd).toContain("<string>exec</string>");
-      expect(plistProd).toContain("<string>co-newbiz-web</string>");
-      expect(plistProd).not.toContain("WorkingDirectory");
+      if (plistProd) {
+        // launchd does not PATH-lookup ProgramArguments[0]: the docker binary must be
+        // an absolute path (bare "docker" fails with exit 78 EX_CONFIG / spawn failed).
+        expect(plistProd).toContain(`<string>${DOCKER_BIN}</string>`);
+        expect(DOCKER_BIN.startsWith("/")).toBe(true);
+        expect(plistProd).toContain("<string>exec</string>");
+        expect(plistProd).toContain("<string>co-newbiz-web</string>");
+        expect(plistProd).not.toContain("WorkingDirectory");
+      }
       expect(inst.launchdLabel("dev")).toBe("org.bizknights.co-newbiz.dev.tick");
       expect(inst.launchdLabel("prod")).toBe("org.bizknights.co-newbiz.prod.tick");
     },
   );
 
-  skipUnlessMac(
+  skipUnlessMacAndDocker(
     "release-engineer drift fix: docker exec does not forward client env, so CO_NEWBIZ_SCHEDULER_ENV is injected with -e",
     () => {
       // The client-side env var alone would leave the container-side tick exiting 2 every minute.
@@ -115,10 +127,10 @@ describe("launchd rendering (both envs)", () => {
         "bun",
         "/repo/scripts/co-newbiz/schedule-tick.ts",
       ]);
-      expect(plistProd).toContain("<string>-e</string>\n\t\t<string>CO_NEWBIZ_SCHEDULER_ENV=prod</string>");
+      expect(plistProd!).toContain("<string>-e</string>\n\t\t<string>CO_NEWBIZ_SCHEDULER_ENV=prod</string>");
       expect(plistDev).not.toContain("<string>-e</string>");
       // client-side env var is still declared in EnvironmentVariables (kept deliberately)
-      expect(plistProd).toContain("<key>CO_NEWBIZ_SCHEDULER_ENV</key>\n\t\t<string>prod</string>");
+      expect(plistProd!).toContain("<key>CO_NEWBIZ_SCHEDULER_ENV</key>\n\t\t<string>prod</string>");
     },
   );
 
@@ -130,7 +142,9 @@ describe("launchd rendering (both envs)", () => {
   });
 
   skipUnlessMac("no secrets in the rendered plist (design section 5)", () => {
-    for (const plist of [plistDev, plistProd]) expect(plist).not.toMatch(/API_KEY|PASSWORD|SECRET|TOKEN/);
+    for (const plist of plistProd ? [plistDev, plistProd] : [plistDev]) {
+      expect(plist).not.toMatch(/API_KEY|PASSWORD|SECRET|TOKEN/);
+    }
   });
 
   skipUnlessMac("launchd log paths follow ~/Library/Logs/co-newbiz/<env>-tick.{out,err}.log", () => {
@@ -146,7 +160,8 @@ describe("launchd rendering (both envs)", () => {
 
 describe("plutil -lint (skipped when plutil is unavailable)", () => {
   test.skipIf(!inst.plutilAvailable())("rendered plists for both envs lint clean", () => {
-    for (const env of ["dev", "prod"] as const) {
+    const envs: readonly ("dev" | "prod")[] = HAS_DOCKER ? ["dev", "prod"] : ["dev"];
+    for (const env of envs) {
       const file = join(TMP, `${env}-tick.plist`);
       writeFileSync(file, inst.renderLaunchdPlist(env));
       const p = Bun.spawnSync(["plutil", "-lint", file]);
@@ -236,7 +251,7 @@ describe("CLI behaviour (no side effects in print/dry-run mode)", () => {
     expect(out).toContain("scripts/co-newbiz/schedule-tick.ts");
   });
 
-  test("--env prod --print renders the docker-exec variant", () => {
+  test.skipIf(!HAS_DOCKER)("--env prod --print renders the docker-exec variant", () => {
     const p = runCli(["--env", "prod", "--print"]);
     expect(p.exitCode).toBe(0);
     const out = p.stdout.toString();
