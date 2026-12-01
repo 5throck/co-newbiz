@@ -104,8 +104,18 @@ tests/.temp/
 # template's in-block `memory/archive/` ignore line is authoritative inside the
 # block — already-tracked archive files are unaffected by ignore rules, but NEW
 # archive files need an explicit `git add -f memory/archive/<file>`.)
-*.sqlite-shm
-*.sqlite-wal
+# SQLite/DB files, backups, and WAL/SHM sidecars (never commit — T-20261201-027)
+*.sqlite*
+*.db-wal
+*.db-shm
+*.db-journal
+*.bak-*
+db/data/*.sqlite*
+db/data/*.db*
+db/data/*.bak*
+db/data/*-wal
+db/data/*-shm
+db/backups/
 
 # local databases and archived copies (never commit)
 app/web-next/db/data/**
