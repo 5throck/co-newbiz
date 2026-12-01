@@ -220,12 +220,17 @@ describe("buildCommitteeScorecard + minutes", () => {
 describe("gate aging + pipeline", () => {
   test("HOLD gates age; pipeline lists projects", () => {
     const { listGateAging, listProjectPipeline } = require("../../app/web-next/lib/gate-aging.ts");
+    // Rolling fixture date: listGateAging filters decided_at >= now-90d
+    // (gate-aging.ts), so a hardcoded date crosses out of the window as the
+    // calendar advances (2026-09-01 fell out on 2026-12-01 UTC). 10 days back
+    // stays inside the window and satisfies minAgeDays: 1.
+    const holdDecidedAt = new Date(Date.now() - 10 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, "Z");
     projectId = ulid();
     db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [projectId, "NP-0104", NOW]);
     db.run(
       `INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at)
             VALUES (?,?,?,?,?,?,?,?)`,
-      [ulid(), "project", projectId, "dd", "hold", "데이터룸 대기", "t", "2026-09-01T00:00:00Z"],
+      [ulid(), "project", projectId, "dd", "hold", "데이터룸 대기", "t", holdDecidedAt],
     );
     const aging = listGateAging(db, { minAgeDays: 1 });
     expect(aging.some((r: { gate: string; decision: string }) => r.gate === "dd" && r.decision === "hold")).toBe(true);
