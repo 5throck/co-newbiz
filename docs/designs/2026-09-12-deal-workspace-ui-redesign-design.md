@@ -2,7 +2,7 @@
 
 - **Spec ID**: 2026-09-12-deal-workspace-ui-redesign-design
 - **Date**: 2026-09-12
-- **Status**: proposed (implementation gated on mockup approval)
+- **Status**: implemented (ADR-0119/0120/0121 Accepted; Wave 1 PR #293, Wave 2 PR #363/#364/#366, Wave 3 PR #378; reconciled 2026-12-01, T-20261201-020)
 - **ADRs**: ADR-0119 (primary action + chip separation), ADR-0120 (deal-centric IA), ADR-0121 (PageState/Toast/DataTable/Tabs)
 - **Mockup (full service)**: docs/designs/mockups/full-service-mockup.html — screen-switchable pack covering every redesigned surface: dashboard, auth, deal board, deal overview, S1–S12 stage tabs (one representative per stage), reference surfaces (our-company, companies, glossary/library/benchmarks), admin console
 - **Data contract**: docs/designs/2026-09-12-mockup-v3-data-contract.md — schema additions + API gaps for the v3 surfaces (P3 of the all-agent review)

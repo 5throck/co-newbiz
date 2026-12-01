@@ -1,7 +1,7 @@
 # Scheduled Jobs — OS Registration, Runner, and Admin CRUD (Proposed)
 
 - **Date**: 2026-10-29
-- **Status**: Accepted (owner merge of #773, 2026-10-29; D1–D8 decided by owner 2026-10-29; phase order revised 2026-10-29)
+- **Status**: implemented (ADR-0189/0190 Accepted; P1–P7 shipped via PR #775/#779–782/#784/#790–793/#795/#797/#800/#801/#989/#1001–1002/#1012; reconciled 2026-12-01, T-20261201-020)
 - **Author**: platform-lead (technical domain lead), under PM dispatch
 - **Related**: ADR-0019 (OS-level scheduler), ADR-0189 (amendment: launchd + Docker production model), ADR-0190 (notification delivery), ADR-0011 (MCP never touches the DB), ADR-0012 (append-only audit), ADR-0017 (deterioration notifications), ADR-0186 (gate integrity), FR-MON-01, `docs/runbooks/deployment.md`
 - **Owner selection (2026-10-29)**: watch-rule evaluation; external data collection (DART, ECOS, KRX, KOSIS, law); retention cleanup; gate-integrity weekly shadow report

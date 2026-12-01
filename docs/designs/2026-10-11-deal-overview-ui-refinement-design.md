@@ -1,7 +1,7 @@
 # Deal Overview UI Refinement - Design
 
 - **Date**: 2026-10-11
-- **Status**: proposed (Design Gate Row 0)
+- **Status**: implemented (PR #509 `06868662`; reconciled 2026-12-01, T-20261201-020)
 - **Owner**: ux-designer-agent (domain lead: platform-lead)
 - **Supersedes in part**: decisions A.1-A.5 of `2026-10-11-deal-overview-and-s3-deal-scope-design.md` (presentation only; its data rules stay)
 - **ADR**: none required (no DB schema, auth, or MCP tool-scope change; read-only use of existing API fields)
