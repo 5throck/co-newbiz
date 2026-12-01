@@ -36,7 +36,10 @@ beforeAll(async () => {
   });
   browser = await launchBrowser();
   s = await loginThroughUi(browser, app);
-}, 120_000);
+  // Matches axe-sweep.test.ts (180_000): under concurrency:2 these two files
+  // cold-boot Next.js + Chromium simultaneously at t=0 on ubuntu-24.04, and
+  // 120_000 timed out repeatedly in runs 46634865572, 46645485911, 46695928890.
+}, 180_000);
 
 afterAll(async () => {
   await browser?.close();
