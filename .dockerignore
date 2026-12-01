@@ -1,17 +1,25 @@
 # Whitelist .dockerignore — the Docker build context is the repository root
 # (docker/Dockerfile needs app/web-next/ AND db/), so deny everything first
-# and re-include only what the image build needs. This keeps .git, docs,
-# agents/, memory/, .env*, and every database file out of the context.
+# and re-include only what the image build needs. This keeps .git, non-runtime
+# docs/, agents/, memory/, .env*, and every database file out of the context.
 **
 !package.json
 !bun.lock
 !db/**
+db/*.db*
+db/*.sqlite*
+db/**/*.db*
+db/**/*.sqlite*
 db/data/**
+db/backups/**
+db/archive/**
 db/dev.db
 !scripts/**
 !procedures/**
 !process/**
-!docs/**
+!docs/adr/**
+!docs/governance/governance-registry.generated.json
+!docs/wiki/ko/images/**
 !mcp/**
 !packages/**
 !glossary/**

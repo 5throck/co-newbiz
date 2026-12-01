@@ -1,9 +1,20 @@
 # Retention for the ghcr.io/5throck/co-newbiz-web container package.
-# Each push to main publishes one package version (latest + sha-<commit>
-# tags, .github/workflows/docker.yml); without a retention rule the version
-# list grows without bound. Keep the newest 10 — the deployed `latest` is
-# always the newest version, so the window always covers it.
+# Each push to main publishes a multi-arch OCI image index (latest + sha-<commit>
+# tags, .github/workflows/docker.yml) backed by untagged platform sub-manifests
+# (linux/amd64, linux/arm64) and optional attestations.
+#
+# Multi-arch-safe retention:
+#   1. Keeps `latest` unconditionally plus up to `keep_tagged` newest tagged
+#      image indexes total (default 3 = latest + 2 prior sha-* rollback tags;
+#      workflow_dispatch accepts `keep_tagged=1` to prune to latest only).
+#   2. Resolves every child manifest digest referenced by each kept index via
+#      the GHCR v2 API so live amd64/arm64 sub-manifests are never deleted
+#      (fail-closed: skips untagged cleanup if manifest resolution fails).
+#   3. Deletes all stale tagged indexes and orphaned untagged versions without
+#      a 100-version/run cap.
+#
 # Design: docs/designs/2026-09-23-docker-image-retention-deploy-restore-design.md
+#         docs/designs/2026-12-01-docker-hardening-and-ghcr-cleanup-design.md
 
 name: docker-cleanup
 
@@ -11,6 +22,12 @@ on:
   schedule:
     - cron: "40 21 * * 1" # Mondays 21:40 UTC (06:40 KST Tuesday)
   workflow_dispatch:
+    inputs:
+      keep_tagged:
+        description: "Newest tagged image indexes to keep (latest is always kept; 1 = latest only, 3 = latest + 2 sha tags)"
+        required: false
+        default: "3"
+        type: string
 
 permissions:
   packages: write
@@ -19,11 +36,114 @@ jobs:
   prune-ghcr-versions:
     name: Delete old co-newbiz-web image versions
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - name: Keep newest 10 versions of co-newbiz-web
-        uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5
-        with:
-          package-name: co-newbiz-web
-          package-type: container
-          min-versions-to-keep: 10
-          delete-only-untagged-versions: false
+      - name: Prune stale co-newbiz-web image versions (multi-arch safe)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+          PKG: co-newbiz-web
+          KEEP_TAGGED_INPUT: ${{ inputs.keep_tagged }}
+        run: |
+          set -euo pipefail
+
+          KEEP_TAGGED="${KEEP_TAGGED_INPUT:-3}"
+          if ! [[ "$KEEP_TAGGED" =~ ^[1-9][0-9]*$ ]]; then
+            echo "ERROR: keep_tagged must be a positive integer (got: '$KEEP_TAGGED')" >&2
+            exit 2
+          fi
+
+          API_BASE="/users/${OWNER}/packages/container/${PKG}/versions"
+          echo "=== Fetching all versions for ${OWNER}/${PKG} (keep_tagged=${KEEP_TAGGED}) ==="
+          VERSIONS_JSON="$(gh api --paginate "${API_BASE}?per_page=100" | jq -s 'add // []')"
+
+          TOTAL_BEFORE="$(jq 'length' <<<"$VERSIONS_JSON")"
+          TAGGED_BEFORE="$(jq '[.[] | select((.metadata.container.tags // []) | length > 0)] | length' <<<"$VERSIONS_JSON")"
+          TAGS_BEFORE="$(jq -r '[.[] | (.metadata.container.tags // [])[]] | unique | join(", ")' <<<"$VERSIONS_JSON")"
+          echo "Before prune: total_versions=${TOTAL_BEFORE}, tagged_versions=${TAGGED_BEFORE}"
+          echo "Live tags before: ${TAGS_BEFORE}"
+
+          PLAN_JSON="$(jq --argjson keep "$KEEP_TAGGED" '
+            ([.[] | select((.metadata.container.tags // []) | length > 0)] | sort_by(.created_at) | reverse) as $tagged |
+            ($tagged | map(select((.metadata.container.tags // []) | index("latest") != null))) as $latest |
+            ($tagged | map(select((.metadata.container.tags // []) | index("latest") == null))) as $others |
+            (($keep - ($latest | length)) | if . < 0 then 0 else . end) as $extra |
+            ($latest + ($others[0:$extra])) as $keep_list |
+            ($keep_list | map(.id)) as $keep_ids |
+            ($tagged | map(select(.id as $id | ($keep_ids | index($id)) == null))) as $delete_tagged |
+            ([.[] | select((.metadata.container.tags // []) | length == 0)]) as $untagged |
+            {
+              keep: $keep_list,
+              delete_tagged: $delete_tagged,
+              untagged: $untagged
+            }
+          ' <<<"$VERSIONS_JSON")"
+
+          echo "=== Kept tagged versions ==="
+          jq -r '.keep[] | "  id=\(.id) digest=\(.name) tags=\(.metadata.container.tags | join(",")) created=\(.created_at)"' <<<"$PLAN_JSON"
+
+          PROTECTED_DIGESTS_FILE="$(mktemp)"
+          trap 'rm -f "$PROTECTED_DIGESTS_FILE"' EXIT
+          jq -r '.keep[].name' <<<"$PLAN_JSON" > "$PROTECTED_DIGESTS_FILE"
+
+          REGISTRY_AUTH="$(printf '%s:%s' "$ACTOR" "$GH_TOKEN" | base64 -w0)"
+          GHCR_TOKEN="$(curl -fsSL -H "Authorization: Basic ${REGISTRY_AUTH}" \
+            "https://ghcr.io/token?service=ghcr.io&scope=repository:${OWNER}/${PKG}:pull" | jq -r '.token // empty')"
+
+          CHILD_RESOLVE_OK=1
+          if [ -z "$GHCR_TOKEN" ]; then
+            echo "WARNING: could not obtain GHCR pull token; skipping untagged cleanup (fail-closed)." >&2
+            CHILD_RESOLVE_OK=0
+          else
+            while IFS= read -r DIGEST; do
+              [ -z "$DIGEST" ] && continue
+              MANIFEST="$(curl -fsSL \
+                -H "Authorization: Bearer ${GHCR_TOKEN}" \
+                -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json" \
+                "https://ghcr.io/v2/${OWNER}/${PKG}/manifests/${DIGEST}" || true)"
+              if [ -z "$MANIFEST" ] || ! jq -e . >/dev/null 2>&1 <<<"$MANIFEST"; then
+                echo "WARNING: failed to resolve manifest for kept digest ${DIGEST}; skipping untagged cleanup (fail-closed)." >&2
+                CHILD_RESOLVE_OK=0
+                break
+              fi
+              jq -r '.manifests[]?.digest // empty' <<<"$MANIFEST" >> "$PROTECTED_DIGESTS_FILE"
+            done < <(jq -r '.keep[].name' <<<"$PLAN_JSON")
+          fi
+
+          sort -u -o "$PROTECTED_DIGESTS_FILE" "$PROTECTED_DIGESTS_FILE"
+          echo "Protected digests count: $(wc -l < "$PROTECTED_DIGESTS_FILE")"
+
+          DELETED_TAGGED=0
+          while IFS= read -r ROW; do
+            [ -z "$ROW" ] && continue
+            VID="$(jq -r '.id' <<<"$ROW")"
+            VTAGS="$(jq -r '.metadata.container.tags | join(",")' <<<"$ROW")"
+            echo "Deleting stale tagged version id=${VID} tags=${VTAGS}"
+            gh api -X DELETE "${API_BASE}/${VID}"
+            DELETED_TAGGED=$((DELETED_TAGGED + 1))
+          done < <(jq -c '.delete_tagged[]' <<<"$PLAN_JSON")
+
+          DELETED_UNTAGGED=0
+          if [ "$CHILD_RESOLVE_OK" -eq 1 ]; then
+            while IFS= read -r ROW; do
+              [ -z "$ROW" ] && continue
+              VID="$(jq -r '.id' <<<"$ROW")"
+              VDIGEST="$(jq -r '.name' <<<"$ROW")"
+              if grep -Fxq "$VDIGEST" "$PROTECTED_DIGESTS_FILE"; then
+                continue
+              fi
+              echo "Deleting orphaned untagged version id=${VID} digest=${VDIGEST}"
+              gh api -X DELETE "${API_BASE}/${VID}"
+              DELETED_UNTAGGED=$((DELETED_UNTAGGED + 1))
+            done < <(jq -c '.untagged[]' <<<"$PLAN_JSON")
+          fi
+
+          echo "=== Prune complete: deleted_tagged=${DELETED_TAGGED}, deleted_untagged=${DELETED_UNTAGGED} ==="
+          AFTER_JSON="$(gh api --paginate "${API_BASE}?per_page=100" | jq -s 'add // []')"
+          TOTAL_AFTER="$(jq 'length' <<<"$AFTER_JSON")"
+          TAGGED_AFTER="$(jq '[.[] | select((.metadata.container.tags // []) | length > 0)] | length' <<<"$AFTER_JSON")"
+          TAGS_AFTER="$(jq -r '[.[] | (.metadata.container.tags // [])[]] | unique | join(", ")' <<<"$AFTER_JSON")"
+          echo "After prune: total_versions=${TOTAL_AFTER}, tagged_versions=${TAGGED_AFTER}"
+          echo "Live tags after: ${TAGS_AFTER}"
