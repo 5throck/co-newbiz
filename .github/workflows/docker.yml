@@ -46,7 +46,10 @@ jobs:
     name: Publish image to ghcr.io
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30 # review F-31: multi-arch (amd64 + QEMU arm64) build is the slow leg
+    # review F-31: multi-arch (amd64 + QEMU arm64) build is the slow leg; raised
+    # 30 -> 45m after run 46649680403 hit 30m during #98 exporting layers (cold
+    # QEMU arm64 Next.js build took 1597.4s / 26.6m + ~1m disk reclaim + export).
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write
