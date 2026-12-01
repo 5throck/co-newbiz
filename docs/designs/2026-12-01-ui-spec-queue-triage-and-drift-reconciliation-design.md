@@ -2,7 +2,7 @@
 
 - **Spec ID**: 2026-12-01-ui-spec-queue-triage-and-drift-reconciliation-design
 - **Date**: 2026-12-01
-- **Status**: approved (PM triage + Design Gate ruling 2026-12-01; reconciles T-20261129-005 drift and orders remaining follow-on governance and registry work)
+- **Status**: implemented (Orders 1–2 executed 2026-12-01 — Order 1 registry sweep T-20261201-020 PR #1014, 19 specs promoted, 0 spec-check WARNs; Order 2 Q12/FU-6 adjudication T-20261201-021, DEC-20261201-01)
 - **Source**: manual (fleet dispatch `T-20261129-005`; context `Projects/co-design/memory/2026-11-28.md`)
 - **Related**: ADR-0074 (Universal Design Gate), ADR-0185 (agent/skill placement realignment), `docs/specs/registry.json`, `docs/designs/2026-10-11-table-column-sizing-system-design.md`, `docs/designs/2026-10-26-axe-sweep-remediation-design.md`, `docs/designs/2026-10-26-placement-realignment-design.md`, `docs/designs/2026-11-18-humanize-polish-integration-design.md`, `docs/designs/2026-11-21-humanize-server-migration-design.md`, `docs/planning/product-backlog-roadmap.md` (FU-6)
 
