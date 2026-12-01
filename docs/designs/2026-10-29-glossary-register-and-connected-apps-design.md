@@ -6,7 +6,7 @@ lang_reason: proper-noun
 # Glossary Register Form, Term Decisions, and Connected Apps UI
 
 - **Date**: 2026-10-29
-- **Status**: Approved (owner, 2026-10-29)
+- **Status**: implemented (PR #777 `c5c04006`, follow-ups PR #992/#993; reconciled 2026-12-01, T-20261201-020)
 - **Author**: platform-lead (technical domain lead), under PM dispatch
 - **Related**: ADR-0065 (accessibility), ADR-0070 (preview verification / MCP enforcement), ADR-0146 item 6 (personal tokens, amended 2026-10-29), ADR-0154 (hosted connector OAuth), ADR-0184 (ko/en i18n), `docs/designs/2026-10-11-self-service-api-tokens-design.md`, Onyx 3.0 design system
 
