@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: "bun"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "bun"
+    directory: "/app/web-next"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "bun"
+    directory: "/mcp/co-newbiz"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "bun"
+    directory: "/packages/core-scoring"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "docker"
+    directory: "/docker"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
