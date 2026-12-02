@@ -113,9 +113,13 @@ jobs:
       # monte_carlo.py) via python3. The hosted runner has no PyPI packages, so
       # every render/simulate test failed with ModuleNotFoundError (docx, reportlab,
       # hwpx, numpy). Install the pinned dependency set before the suite.
+      - name: Read pinned python toolchain
+        id: py-toolchain
+        shell: bash
+        run: echo "python=$(node -p "require('./toolchain.json').python")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: ${{ steps.py-toolchain.outputs.python }}
       - run: pip install -r python/requirements.txt
       - run: bun install --frozen-lockfile
       - run: bun install --frozen-lockfile

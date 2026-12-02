@@ -10,7 +10,10 @@
 #   docker build -f docker/Dockerfile -t co-newbiz-web .
 # (docker-compose.yml and .github/workflows/docker.yml already pass these.)
 
-FROM oven/bun:1 AS deps
+# BUN_VERSION mirrors toolchain.json `bun` (ADR-0109 Amendment 1); kept equal by `bun scripts/toolchain-check.ts --sync`.
+ARG BUN_VERSION=1.4.5
+
+FROM oven/bun:${BUN_VERSION} AS deps
 WORKDIR /repo
 # Root workspace deps — runtime-spawned scripts under scripts/ import these.
 COPY package.json bun.lock ./
@@ -51,7 +54,7 @@ COPY app/web-next ./app/web-next
 ENV DATABASE_URL="file:/tmp/prisma-build.db"
 RUN cd app/web-next && bun run prisma:generate && bun run build
 
-FROM oven/bun:1 AS runtime
+FROM oven/bun:${BUN_VERSION} AS runtime
 LABEL org.opencontainers.image.source=https://github.com/5throck/co-newbiz
 LABEL org.opencontainers.image.description="co-newbiz web + API (Next.js on Bun)"
 ENV NODE_ENV=production
