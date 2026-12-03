@@ -8,6 +8,12 @@ updates:
     directory: "/app/web-next"
     schedule:
       interval: "weekly"
+    ignore:
+      # TypeScript 7 (native compiler) has no classic compiler API, so `next build` cannot
+      # load it ("Failed to install required TypeScript dependencies"). Revisit when Next
+      # supports it. Minor/patch updates still flow.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "bun"
     directory: "/mcp/co-newbiz"
     schedule:
