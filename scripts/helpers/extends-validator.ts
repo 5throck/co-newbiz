@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Extends Chain Validator - Circular Reference Prevention
- * @version 1.0.1
+ * @version 1.0.2
  *
  * Implements ADR-0033 circular reference prevention for pm.md extends pattern.
  * Provides safe fallback behavior when limits are exceeded.

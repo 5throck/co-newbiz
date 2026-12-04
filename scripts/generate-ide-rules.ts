@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * IDE Rules Generator for Cursor and Claude Code
- * @version 1.0.0
+ * @version 1.0.1
  *
  * Generates `.cursorrules` and `.clauderules` files dynamically based on workspace context and agent rosters.
  *

@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

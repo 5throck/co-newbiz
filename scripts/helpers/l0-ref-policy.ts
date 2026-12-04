@@ -19,7 +19,7 @@
  * Side-effect-free module (no top-level execution) so unit tests can import it
  * directly — same convention as helpers/rollback-partial-project.ts.
  *
- * @version 1.3.0
+ * @version 1.3.1
  *
  * v1.2.0 (2026-11-12, U-20261112-005 PR-1): L0_INTERNAL_REF_PATTERN — one shared definition of
  *         L0-internal citations (ADR/DEC/ticket ids, docs/designs|decisions|adr|reports, tickets/,

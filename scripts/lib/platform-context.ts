@@ -4,7 +4,7 @@
  * Provides cross-platform detection and compatibility utilities for the
  * L2-to-variant pipeline.
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @Risk #2: Cross-platform complete equivalence
  */
 

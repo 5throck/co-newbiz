@@ -1,4 +1,17 @@
-// @version 1.13.0
+// @version 1.14.1
+// v1.14.1 (2026-12-02, U-20261201-002 — spec docs/designs/2026-12-02-root-dependency-free-audit-chain-design.md):
+//          replaced js-yaml with the shared dependency-free loadYamlSubset
+//          engine (scripts/helpers/pm-md-parser.ts) so audit.ts's spawned
+//          VERSION_MANIFEST drift check runs with only the root manifest installed.
+// v1.14.0 (2026-12-01, T-20261201-002 — spec docs/designs/2026-12-01-validators-manifest-and-changelog-design.md):
+//          single-stamp write-path invariant + union-merge duplicate warning.
+//          Exported `renderManifest`, `countGeneratedStamps`, and `writeManifest`
+//          so in-place regeneration is unit-pinned to emit and write exactly one
+//          `**Generated**:` line (collapsing any prior multi-stamp duplicates
+//          introduced by `.gitattributes` `merge=union` replays during rebases).
+//          `checkManifest()` now logs a visible warning when on-disk manifests
+//          carry >1 `**Generated**:` line while preserving D6 `diffManifests`
+//          compatibility.
 // v1.13.0 (2026-11-28, T-20261127-009): COMMAND_SKILL_EXEMPT gains
 //          "security-check" — the variant-specific security-check command
 //          (templates/co-develop/.claude/commands/security-check.md, also
@@ -140,7 +153,7 @@ import * as path from "node:path";
 import { spawnSync } from "node:child_process";
 import { builtinModules } from "node:module";
 import { $ } from "bun";
-import * as yaml from "js-yaml";
+import { loadYamlSubset as yamlLoad } from "./helpers/pm-md-parser.ts";
 import { gitCleanEnv, gitCleanEnvForShell } from "./lib/git-env.ts";
 
 const MANIFEST_PATH = path.join("docs", "VERSION_MANIFEST.md");
@@ -328,7 +341,7 @@ export function parseSkillFrontmatter(content: string): {
 
   let doc: any;
   try {
-    doc = yaml.load(block);
+    doc = yamlLoad(block);
   } catch (err) {
     return { parseError: err instanceof Error ? err.message : String(err) };
   }
@@ -934,7 +947,15 @@ export function diffManifests(
   return diffs;
 }
 
-function renderManifest(data: ManifestData): string {
+/** Count `**Generated**:` header lines in a manifest string (T-20261201-002). */
+export function countGeneratedStamps(content: string): number {
+  return content
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .filter((line) => GENERATED_LINE_RE.test(line)).length;
+}
+
+export function renderManifest(data: ManifestData): string {
   const { agents, skills, scripts, commands, driftIssues } = data;
 
   let markdown = `# VERSION_MANIFEST.md
@@ -1040,18 +1061,29 @@ function renderManifest(data: ManifestData): string {
   return markdown;
 }
 
+/**
+ * Render and overwrite `manifestPath` in place with exactly one `**Generated**:`
+ * header stamp (collapsing any pre-existing union-merge duplicate stamps).
+ */
+export function writeManifest(data: ManifestData, manifestPath: string = MANIFEST_PATH): string {
+  const rendered = renderManifest(data);
+  const stamps = countGeneratedStamps(rendered);
+  if (stamps !== 1) {
+    throw new Error(`VERSION_MANIFEST invariant violated: expected 1 **Generated** stamp, rendered ${stamps}`);
+  }
+  const docsDir = path.dirname(manifestPath);
+  if (!fs.existsSync(docsDir)) {
+    fs.mkdirSync(docsDir, { recursive: true });
+  }
+  fs.writeFileSync(manifestPath, rendered, "utf-8");
+  return rendered;
+}
+
 async function generateManifest() {
   console.log(`${CYAN}Collecting workspace data...${RESET}`);
   const data = await collectManifestData();
 
-  // Ensure docs directory exists
-  const docsDir = path.dirname(MANIFEST_PATH);
-  if (!fs.existsSync(docsDir)) {
-    fs.mkdirSync(docsDir, { recursive: true });
-  }
-
-  // Write manifest
-  fs.writeFileSync(MANIFEST_PATH, renderManifest(data), "utf-8");
+  writeManifest(data, MANIFEST_PATH);
   console.log(`${GREEN}✓ Manifest generated: ${MANIFEST_PATH}${RESET}`);
   console.log(
     `${GREEN}✓ ${data.agents.length} agents, ${data.skills.length} skills, ${data.scripts.length} scripts, ${data.commands.length} commands${RESET}`,
@@ -1077,6 +1109,12 @@ async function checkManifest(): Promise<void> {
   const data = await collectManifestData();
   const regenerated = renderManifest(data);
   const onDisk = fs.readFileSync(MANIFEST_PATH, "utf-8");
+  const diskStamps = countGeneratedStamps(onDisk);
+  if (diskStamps > 1) {
+    console.warn(
+      `${CYAN}⚠ VERSION_MANIFEST has ${diskStamps} **Generated** header lines (union-merge artifact) — run bun scripts/generate-version-manifest.ts to collapse to one${RESET}`,
+    );
+  }
   // Date-column masking (ADR-0081 / T-20260918-001): the "Last Modified"
   // cells derive from committed `git log`, but the manifest is generated
   // BEFORE the commit that touches these files (dev-sync step 4.7 vs 6), so

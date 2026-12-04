@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * YAML Frontmatter Merger for Template Files
- * @version 1.8.7
+ * @version 1.8.8
  *
  * Handles two patterns:
  * 1. `extends` pattern: Variant file with `extends: path/to/skeleton.md`

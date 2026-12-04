@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 // Unit tests for patchReadmePagesUrl() in deploy-handbook.ts
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
