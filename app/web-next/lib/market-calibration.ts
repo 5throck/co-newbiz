@@ -132,7 +132,14 @@ export function supersedeExternalReference(
   if (!row || row.industry_id !== industryId) return null;
   if (row.superseded_at !== null) return row;
   const now = new Date().toISOString();
-  db.run("UPDATE market_external_reference SET superseded_at = ?, superseded_by = NULL WHERE id = ?", [now, id]);
+  // Retire every still-active row for the industry, not just this one. Older
+  // active rows (pre-chain duplicates, or pipeline-saved web_research/llm_prior
+  // rows) would otherwise resurface as the "effective" reference and the next
+  // rerun would keep citing the value the user just removed.
+  db.run(
+    "UPDATE market_external_reference SET superseded_at = ?, superseded_by = NULL WHERE industry_id = ? AND superseded_at IS NULL",
+    [now, industryId],
+  );
   appendAudit(db, { actor, action: "market_external_reference.supersede", target: industryId, now });
   return db.query("SELECT * FROM market_external_reference WHERE id = ?").get(id) as ExternalReferenceRow;
 }
@@ -150,8 +157,12 @@ export function appendExternalReference(
     created_by: string;
   },
 ): ExternalReferenceRow {
-  const latest = resolveExternalReference(db, input.industry_id);
-  const versionNo = (latest?.version_no ?? 0) + 1;
+  // version_no counts over all rows (superseded included) so it never repeats
+  // after a full supersede.
+  const maxRow = db
+    .query("SELECT MAX(version_no) AS v FROM market_external_reference WHERE industry_id = ?")
+    .get(input.industry_id) as { v: number | null } | undefined;
+  const versionNo = (maxRow?.v ?? 0) + 1;
   const id = `mer-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
   const now = new Date().toISOString();
   db.run(
@@ -170,6 +181,13 @@ export function appendExternalReference(
       input.created_by,
       now,
     ],
+  );
+  // A new reference replaces the previous ones: chain every other active row to
+  // the new id (after the insert — superseded_by is an FK) so exactly one
+  // effective reference exists per industry.
+  db.run(
+    "UPDATE market_external_reference SET superseded_at = ?, superseded_by = ? WHERE industry_id = ? AND superseded_at IS NULL AND id <> ?",
+    [now, id, input.industry_id, id],
   );
   if (input.captured_from === "user") {
     appendAudit(db, {

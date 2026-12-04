@@ -237,46 +237,33 @@ describe("runSizingPipeline — size-only 참조가 컨센서스 폴백을 막�
     setWebResearchOverrideForTests(null);
   });
 
-  test("size-only reference + successful web extraction → web/LLM fallback runs and the consensus is not permanently zero", async () => {
+  // Single-source rule (2026-12-04) — a size-only reference now feeds the
+  // step-5 consensus itself (target-year size converted to an implied CAGR vs
+  // our 2026 anchor) instead of a separate web/LLM consensus search, so step 5
+  // and step 5-B always cite the same source.
+  test("size-only reference → the consensus is the same reference's size-implied CAGR, no separate consensus search", async () => {
     llmStub.json = stubCompletion(Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 1.0, seg_b: 1.0 }])));
     setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     llmStub.extractJson = {
       items: [{ source_label: "글로벌 리서치 전망 리포트", url: SOURCES[0].url, excerpt_index: 0, cagr: 0.08 }],
     };
-    const { aid, industryId } = insertAnalysis("규모 전용 참조 웹 폴백 스텁 산업");
+    const { aid, industryId } = insertAnalysis("규모 전용 참조 단일 출처 스텁 산업");
     seedSizeOnlyReference(industryId);
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
-    const matrix = matrixOf(aid);
-    expect(matrix.consistency.topDownCagr).toBe(8.0);
-    expect(matrix.consistency.source).toEqual({
-      label: "글로벌 리서치 전망 리포트",
-      url: SOURCES[0].url,
+    const stored = db
+      .query("SELECT payload FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1")
+      .get(aid) as { payload: string };
+    const m = (JSON.parse(stored.payload) as { matrix: MatrixShape & { anchor: { total: number } } }).matrix;
+    const expected = Math.round(((42.5 / m.anchor.total) ** (1 / 4) - 1) * 1000) / 10;
+    expect(m.consistency.topDownCagr).toBe(expected);
+    expect(m.consistency.source).toEqual({
+      label: "웹 검색 발췌 전망",
+      url: "https://example.com/size-only",
       origin: "web_research",
     });
-    // 폴백 게이트가 발사됐다 — step 5 컨센서스 추출이 억제되지 않는다
-    // (step 2 앵커 추출 + step 5 컨센서스 추출 = 2회. 기존 존재-전용 게이트면 1회).
-    expect(llmStub.prompts.filter((p) => p.includes(EXTRACTION_MARKER))).toHaveLength(2);
-  });
-
-  test("size-only reference + search blank → the LLM prior consensus query runs and the consensus comes from it", async () => {
-    llmStub.json = {
-      ...stubCompletion(Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 1.0, seg_b: 1.0 }]))),
-      cagr: 0.075,
-      sourceLabel: "글로벌 기관 전망 평균",
-    };
-    setWebResearchOverrideForTests({ configured: true, sources: [] });
-    const { aid, industryId } = insertAnalysis("규모 전용 참조 LLM 폴백 스텁 산업");
-    seedSizeOnlyReference(industryId);
-    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
-    const matrix = matrixOf(aid);
-    expect(matrix.consistency.topDownCagr).toBe(7.5);
-    expect(matrix.consistency.source).toEqual({ label: "글로벌 기관 전망 평균", origin: "llm_prior" });
-    expect(llmStub.prompts.join("\n")).toContain("공개된 시장 성장률 컨센서스");
-    // 컨센서스는 consistency.source로만 표기 — size-only 참조 외 추가 저장 없음.
-    const rows = db
-      .query("SELECT COUNT(*) AS n FROM market_external_reference WHERE industry_id = ?")
-      .get(industryId) as { n: number };
-    expect(rows.n).toBe(1);
+    // only the step-2 anchor extraction ran — no step-5 consensus extraction.
+    expect(llmStub.prompts.filter((p) => p.includes(EXTRACTION_MARKER))).toHaveLength(1);
+    expect(llmStub.prompts.join("\n")).not.toContain("공개된 시장 성장률 컨센서스");
   });
 
   test("CAGR-bearing reference path unchanged — the consensus still equals the reference and no fallback runs", async () => {

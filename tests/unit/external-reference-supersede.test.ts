@@ -124,12 +124,18 @@ const supersedeAudits = () =>
   ).n;
 
 describe("DELETE external-reference — supersede semantics", () => {
-  test("superseding the latest makes the resolver return the previous row and stamps the retirement", async () => {
+  test("a new reference chains the previous one; superseding leaves NO effective reference (no resurfacing)", async () => {
     const first = await bodyOf(await putRef(industryA, "구 전망 보고서", 5));
     const second = await bodyOf(await putRef(industryA, "신규 애널리스트 전망", 12.5));
     const firstId = first.data!.reference!.id as string;
     const secondId = second.data!.reference!.id as string;
     expect(resolveExternalReference(db, industryA)!.id).toBe(secondId);
+    // the new reference replaced the old one (chain), so only one row is active.
+    const chained = db
+      .query("SELECT superseded_at, superseded_by FROM market_external_reference WHERE id = ?")
+      .get(firstId) as { superseded_at: string | null; superseded_by: string | null };
+    expect(chained.superseded_at).toBeTruthy();
+    expect(chained.superseded_by).toBe(secondId);
 
     const auditsBefore = supersedeAudits();
     const res = await deleteRef(industryA, secondId);
@@ -143,10 +149,29 @@ describe("DELETE external-reference — supersede semantics", () => {
       superseded_at: string;
     };
     expect(stillThere.superseded_at).toBeTruthy();
-    // … and the live reference is now the previous one.
-    expect(resolveExternalReference(db, industryA)!.id).toBe(firstId);
-    expect(resolveExternalReference(db, industryA)!.source_label).toBe("구 전망 보고서");
+    // … and the removed value does NOT resurface via the older row.
+    expect(resolveExternalReference(db, industryA)).toBeNull();
     expect(supersedeAudits()).toBe(auditsBefore + 1);
+    // re-record one so the following tests have an active reference.
+    await putRef(industryA, "재기록 전망", 7);
+  });
+
+  test("superseding also retires stray duplicate active rows (legacy data)", async () => {
+    // legacy duplicate: two active rows inserted outside the chain.
+    const now = new Date().toISOString();
+    for (const [id, v] of [
+      ["mer-legacy-1", 90],
+      ["mer-legacy-2", 91],
+    ] as const) {
+      db.run(
+        `INSERT INTO market_external_reference (id, industry_id, version_no, source_label, target_year, external_cagr_pct, captured_from, created_by, created_at)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
+        [id, industryB, v, `legacy ${v}`, 2030, 4, "llm_prior", "test", now],
+      );
+    }
+    const res = await deleteRef(industryB, "mer-legacy-2");
+    expect(res.status).toBe(200);
+    expect(resolveExternalReference(db, industryB)).toBeNull();
   });
 
   test("wrong industry on the path but a valid id → 404 (existence never leaked as a role answer)", async () => {
@@ -166,7 +191,9 @@ describe("DELETE external-reference — supersede semantics", () => {
 
   test("already-superseded → idempotent no-op: 200 with the same row and NO second audit", async () => {
     const rows = db
-      .query("SELECT id FROM market_external_reference WHERE industry_id = ? AND superseded_at IS NOT NULL")
+      .query(
+        "SELECT id FROM market_external_reference WHERE industry_id = ? AND superseded_at IS NOT NULL AND superseded_by IS NULL",
+      )
       .all(industryA) as Array<{ id: string }>;
     expect(rows).toHaveLength(1);
     const supersededId = rows[0].id;

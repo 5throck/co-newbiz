@@ -397,8 +397,36 @@ export function resolveTopDownConsensus(input: {
   llmCagrFrac: number | null; // LLM 선험의 cagr(분수, 예: 0.08) — 기록 참조·웹 추출이 있으면 질의하지 않았으므로 null
   llmSourceLabel?: string | null; // LLM 선험 응답의 출처 라벨(선택) — origin 표기용(R9)
   webExtraction?: { cagrPct: number; sourceLabel: string; sourceUrl?: string } | null; // 웹 발췌 추출 성공분(R4) — 기록 참조가 있으면 null
+  /** Single-source rule: the step 5-B external forecast, when it exists, also
+   *  feeds the step-5 consensus so both sections cite one source. `basis:
+   *  "size"` means the CAGR was derived from the forecast's target-year size
+   *  against our 2026 anchor. Ranked after a CAGR-bearing reference. */
+  forecast?: {
+    cagrPct: number;
+    basis: "cagr" | "size";
+    sourceLabel: string;
+    sourceUrl?: string;
+    origin: "user" | "web_research" | "llm_prior";
+    targetYear: number;
+    sizeB?: number;
+  } | null;
 }): TopDownConsensus {
   const ref = input.externalReference && input.externalReference.external_cagr_pct > 0 ? input.externalReference : null;
+  const fc =
+    !ref && input.forecast && Number.isFinite(input.forecast.cagrPct) && input.forecast.cagrPct !== 0
+      ? input.forecast
+      : null;
+  if (fc) {
+    const topDownCagr = Math.round(fc.cagrPct * 10) / 10;
+    const basis = fc.basis === "size" ? `${fc.targetYear} $${(fc.sizeB ?? 0).toFixed(2)}B → 2026 anchor` : "CAGR";
+    return {
+      topDownCagr,
+      summaryLabel: `${topDownCagr.toFixed(1)}% (${fc.sourceLabel}, ${basis})`,
+      toleranceNote: `탑다운 컨센서스는 아래 외부 전망과 같은 출처(${fc.sourceLabel}, ${basis}) — 원문 확인 필요. 내부 정합성 확인으로만 사용(독립 검증 아님).`,
+      pendingInputs: ["외부 전망 원문·시장 정의 일치 여부 확인"],
+      source: { label: fc.sourceLabel, ...(fc.sourceUrl ? { url: fc.sourceUrl } : {}), origin: fc.origin },
+    };
+  }
   if (ref) {
     // 기록 참조 경로 — external_cagr_pct는 이미 % 단위(LLM 경로의 분수 × 100과 동일 값).
     // captured_from별 출처 문구 (design 2026-11-13-calibration-loop-convergence
@@ -1191,65 +1219,6 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // 묶이고, researchSourcesDetailed 내부의 PLAYWRIGHT_MIN_REMAINING_MS(8초)
     // 가드가 잔여 시간이 부족한 늦은 호출은 브라우저를 건너뛴다.
     const webGroundingDeadline = Date.now() + SIZING_SEARCH_DEADLINE_MS;
-    // 탑다운 컨센서스 CAGR — 우선순위는 기록 참조 > LLM 선험 > 0(미입력)이며
-    // 절대 날조하지 않는다. 보정 루프(v1.2.0)에서 사람이 기록한 외부 참조가 있으면
-    // 그 external_cagr_pct(%)를 그대로 컨센서스로 쓰고 LLM 선험 질의를 아예
-    // 건너뛴다(R1: 기록된 참조는 재분석에서 그대로 재사용 — LLM 선험은 폴백일
-    // 뿐이고, 추적된 호출도 낭비하지 않는다). 참조가 없을 때만 LLM에 공개
-    // 컨센서스 관점값을 묻는다(정합성 비교가 실제 두 값 사이의 비교가 되도록).
-    let llmCagrFrac: number | null = null;
-    let llmSourceLabel: string | null = null;
-    let webConsensus: { cagrPct: number; sourceLabel: string; sourceUrl?: string } | null = null;
-    // C3 (amendment 2026-11-12) — CAGR 없는(size-only, external_cagr_pct = 0) 자동
-    // 저장 참조는 컨센서스가 아니다(resolveTopDownConsensus의 >0 가드가 기각).
-    // 참조 "존재"만으로 이 폴백을 건너뛰면 그런 산업의 컨센서스가 영구 미입력에
-    // 갇히므로, CAGR-bearing 참조일 때만 웹/LLM 폴백을 건너뛴다. 보정 제약의 가드
-    // 의미론은 그대로(buildCalibrationConstraints는 참조 존재 기준 유지).
-    if (!externalReference || externalReference.external_cagr_pct <= 0) {
-      // R4 (v1.3.0) — CAGR-bearing 기록 참조가 없을 때만: 공개 성장률 컨센서스를 웹 검색(2순위)
-      // 하고, 발췌가 있을 때 추출 호출 1회를 실행한다. 검색 공백에서는 추출 호출을
-      // 아예 발사하지 않는다(발췌에 없는 값의 날조 금지 — R1/R2).
-      const cagrExcerpts = await quantitativeExcerpts(
-        [`${industry} market CAGR forecast consensus`, `${industry} 성장률 전망 컨센서스`],
-        { deadlineAt: webGroundingDeadline }, // 헤드리스 구조 — 런 단위 예산 공유(design §5)
-      );
-      if (cagrExcerpts.length > 0) {
-        const cagrItems = await extractFromExcerpts({
-          ask: askJsonTracked,
-          industry,
-          purpose: "S1 step 5 — 웹 발췌 성장률 컨센서스 추출",
-          excerpts: cagrExcerpts,
-          schemaHint: `{"source_label":"출처명","url":"발췌 URL","excerpt_index":0,"cagr":0.08}`,
-          numericFields: ["cagr"],
-        });
-        const first = cagrItems[0];
-        if (first) {
-          webConsensus = {
-            cagrPct: Math.round(first.values.cagr * 1000) / 10,
-            sourceLabel: first.label,
-            sourceUrl: first.url,
-          };
-        }
-      }
-      if (!webConsensus) {
-        // 3순위 폴백 — 기존 LLM 선험 경로 그대로(문구·값 해석 불변).
-        const tdJson = await askJsonTracked(
-          industry,
-          `이 산업의 공개된 시장 성장률 컨센서스(주요 시장조사기관 전망의 대표값, 연평균, 소수)를 제시하세요. JSON: {"cagr":0.08,"sourceLabel":"출처 관점(예: 글로벌 리서치 기관 전망 평균)","note":"전제 한 문장"}. 신뢰할 공개 컨센서스를 모르면 {"cagr":null}.`,
-        );
-        llmCagrFrac = typeof tdJson?.cagr === "number" ? tdJson.cagr : null;
-        llmSourceLabel = str(tdJson?.sourceLabel) || null;
-      }
-    }
-    const td = resolveTopDownConsensus({ externalReference, llmCagrFrac, llmSourceLabel, webExtraction: webConsensus });
-    const topDownCagr = td.topDownCagr;
-    const s5 = await summarize(
-      industry,
-      5,
-      "성장률 정합성 확인",
-      `바텀업 롤업 CAGR ${(bottomUpCagr * 100).toFixed(1)}% vs 탑다운 컨센서스 ${td.summaryLabel} — 내부 정합성 확인으로만 사용.`,
-    );
-    stepSummaries.push({ step: 5, ...s5, pendingInputs: td.pendingInputs });
 
     // ── Step 5-B: external future forecast vs our CAGR extrapolation ──
     // 외부 전망이 입수되면 우리 추정(과거 성장률 연장)과의 격차와 그 요인(신규·강화 드라이버)을
@@ -1345,6 +1314,106 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         }
       }
     }
+    // Single-source rule — step 5 consensus reuses the step 5-B forecast source
+    // (acquired above) so the two sections never cite unrelated sources. A
+    // size-only forecast is converted to an implied CAGR against our 2026 anchor.
+    let forecastConsensus: Parameters<typeof resolveTopDownConsensus>[0]["forecast"] = null;
+    if (sourceLabel) {
+      const origin: "user" | "web_research" | "llm_prior" = efTarget
+        ? efTarget.captured_from
+        : externalForecastSourceUrl
+          ? "web_research"
+          : "llm_prior";
+      const fy = targetYear || 2030;
+      if (externalCagrFrac) {
+        forecastConsensus = {
+          cagrPct: externalCagrFrac * 100,
+          basis: "cagr",
+          sourceLabel,
+          sourceUrl: externalForecastSourceUrl ?? efTarget?.source_url ?? undefined,
+          origin,
+          targetYear: fy,
+        };
+      } else if (externalSize > 0 && fy > 2026 && anchorTotal > 0) {
+        const implied = ((externalSize / anchorTotal) ** (1 / (fy - 2026)) - 1) * 100;
+        if (Number.isFinite(implied)) {
+          forecastConsensus = {
+            cagrPct: implied,
+            basis: "size",
+            sourceLabel,
+            sourceUrl: externalForecastSourceUrl ?? efTarget?.source_url ?? undefined,
+            origin,
+            targetYear: fy,
+            sizeB: externalSize,
+          };
+        }
+      }
+    }
+    // 탑다운 컨센서스 CAGR — 우선순위는 기록 참조 > LLM 선험 > 0(미입력)이며
+    // 절대 날조하지 않는다. 보정 루프(v1.2.0)에서 사람이 기록한 외부 참조가 있으면
+    // 그 external_cagr_pct(%)를 그대로 컨센서스로 쓰고 LLM 선험 질의를 아예
+    // 건너뛴다(R1: 기록된 참조는 재분석에서 그대로 재사용 — LLM 선험은 폴백일
+    // 뿐이고, 추적된 호출도 낭비하지 않는다). 참조가 없을 때만 LLM에 공개
+    // 컨센서스 관점값을 묻는다(정합성 비교가 실제 두 값 사이의 비교가 되도록).
+    let llmCagrFrac: number | null = null;
+    let llmSourceLabel: string | null = null;
+    let webConsensus: { cagrPct: number; sourceLabel: string; sourceUrl?: string } | null = null;
+    // C3 (amendment 2026-11-12) — CAGR 없는(size-only, external_cagr_pct = 0) 자동
+    // 저장 참조는 컨센서스가 아니다(resolveTopDownConsensus의 >0 가드가 기각).
+    // 참조 "존재"만으로 이 폴백을 건너뛰면 그런 산업의 컨센서스가 영구 미입력에
+    // 갇히므로, CAGR-bearing 참조일 때만 웹/LLM 폴백을 건너뛴다. 보정 제약의 가드
+    // 의미론은 그대로(buildCalibrationConstraints는 참조 존재 기준 유지).
+    if (!forecastConsensus && (!externalReference || externalReference.external_cagr_pct <= 0)) {
+      // R4 (v1.3.0) — CAGR-bearing 기록 참조가 없을 때만: 공개 성장률 컨센서스를 웹 검색(2순위)
+      // 하고, 발췌가 있을 때 추출 호출 1회를 실행한다. 검색 공백에서는 추출 호출을
+      // 아예 발사하지 않는다(발췌에 없는 값의 날조 금지 — R1/R2).
+      const cagrExcerpts = await quantitativeExcerpts(
+        [`${industry} market CAGR forecast consensus`, `${industry} 성장률 전망 컨센서스`],
+        { deadlineAt: webGroundingDeadline }, // 헤드리스 구조 — 런 단위 예산 공유(design §5)
+      );
+      if (cagrExcerpts.length > 0) {
+        const cagrItems = await extractFromExcerpts({
+          ask: askJsonTracked,
+          industry,
+          purpose: "S1 step 5 — 웹 발췌 성장률 컨센서스 추출",
+          excerpts: cagrExcerpts,
+          schemaHint: `{"source_label":"출처명","url":"발췌 URL","excerpt_index":0,"cagr":0.08}`,
+          numericFields: ["cagr"],
+        });
+        const first = cagrItems[0];
+        if (first) {
+          webConsensus = {
+            cagrPct: Math.round(first.values.cagr * 1000) / 10,
+            sourceLabel: first.label,
+            sourceUrl: first.url,
+          };
+        }
+      }
+      if (!webConsensus) {
+        // 3순위 폴백 — 기존 LLM 선험 경로 그대로(문구·값 해석 불변).
+        const tdJson = await askJsonTracked(
+          industry,
+          `이 산업의 공개된 시장 성장률 컨센서스(주요 시장조사기관 전망의 대표값, 연평균, 소수)를 제시하세요. JSON: {"cagr":0.08,"sourceLabel":"출처 관점(예: 글로벌 리서치 기관 전망 평균)","note":"전제 한 문장"}. 신뢰할 공개 컨센서스를 모르면 {"cagr":null}.`,
+        );
+        llmCagrFrac = typeof tdJson?.cagr === "number" ? tdJson.cagr : null;
+        llmSourceLabel = str(tdJson?.sourceLabel) || null;
+      }
+    }
+    const td = resolveTopDownConsensus({
+      externalReference,
+      llmCagrFrac,
+      llmSourceLabel,
+      webExtraction: webConsensus,
+      forecast: forecastConsensus,
+    });
+    const topDownCagr = td.topDownCagr;
+    const s5 = await summarize(
+      industry,
+      5,
+      "성장률 정합성 확인",
+      `바텀업 롤업 CAGR ${(bottomUpCagr * 100).toFixed(1)}% vs 탑다운 컨센서스 ${td.summaryLabel} — 내부 정합성 확인으로만 사용.`,
+    );
+    stepSummaries.push({ step: 5, ...s5, pendingInputs: td.pendingInputs });
     const pendingDriverProposals: Array<{
       driver: string;
       direction: "upside" | "downside";
