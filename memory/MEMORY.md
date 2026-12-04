@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-04](2026-12-04.md) | fix(s1): single external source for growth checks and full reference removal |
 | [2026-12-03](2026-12-03.md) | chore(toolchain): python key, setup-python read-step, bun image ARG |
 | [2026-12-02](2026-12-02.md) | fix(ci): raise docker publish job timeout to 45m for QEMU arm64 build |
 | [2026-12-01](2026-12-01.md) | ci(ci): workspace sync (8 files) |
@@ -11,7 +12,7 @@
 | [2026-11-29](2026-11-29.md) | fix(docker): ship the scheduler import surface in the runtime image (prod tick dead since ~Nov 20) |
 | [2026-11-28](2026-11-28.md) | fix(admin-ui): stop `시/분` selects overflowing their labels in the schedule cron quick-picker |
 | [2026-11-27](2026-11-27.md) | test: stop web-research test seams leaking across files; drop unused WACC breakdown strings |
-| [2026-11-26](2026-11-26.md) | feat(s8): run KRX beta and ECOS rate collection from the WACC page |
+| 2026-11-26 | feat(s8): run KRX beta and ECOS rate collection from the WACC page |
 | 2026-11-25 | feat(s8): hide excluded-target cases and block GO on stale target selection or adoption (ADR-0206) |
 | 2026-11-24 | fix(ux): S8 entry lands on the overview tab without the financial-tab flash; rename financial sub-tab key to financial-model |
 | 2026-11-23 | docs(records): review backfill — ADR index, spec registrations, lifecycle records, manuals, registry hygiene — ADR index +23; 22 spec entries (233/236); 65 lifecycle records; strategic-fit 1.2.0; Verification added. Co-Authored-By: ZCode <noreply@z.ai> |

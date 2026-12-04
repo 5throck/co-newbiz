@@ -379,9 +379,7 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
 
     // step 5 — single-source rule (2026-12-04): the consensus is the step 5-B web
     // forecast's size converted to an implied CAGR (same source, no 2nd search)
-    expect(matrix.consistency.topDownCagr).toBe(
-      Math.round(((42.5 / matrix.anchor.total) ** (1 / 4) - 1) * 1000) / 10,
-    );
+    expect(matrix.consistency.topDownCagr).toBe(Math.round(((42.5 / matrix.anchor.total) ** (1 / 4) - 1) * 1000) / 10);
     expect(matrix.consistency.source).toEqual({
       label: SOURCES[0].title,
       url: SOURCES[0].url,
@@ -417,9 +415,7 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     const { aid, industryId } = insertAnalysis("헤드리스 구조 스텁 산업");
     await expect(pipeline.runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const matrix = matrixOf(aid);
-    expect(matrix.consistency.topDownCagr).toBe(
-      Math.round(((42.5 / matrix.anchor.total) ** (1 / 4) - 1) * 1000) / 10,
-    );
+    expect(matrix.consistency.topDownCagr).toBe(Math.round(((42.5 / matrix.anchor.total) ** (1 / 4) - 1) * 1000) / 10);
     expect(matrix.consistency.source).toEqual({
       label: HEADLESS_SOURCES[0].title,
       url: HEADLESS_SOURCES[0].url,
