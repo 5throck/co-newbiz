@@ -377,8 +377,11 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     await expect(pipeline.runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const matrix = matrixOf(aid);
 
-    // step 5 — the consensus enters from web extraction (old code: permanent 미입력)
-    expect(matrix.consistency.topDownCagr).toBe(8.0);
+    // step 5 — single-source rule (2026-12-04): the consensus is the step 5-B web
+    // forecast's size converted to an implied CAGR (same source, no 2nd search)
+    expect(matrix.consistency.topDownCagr).toBe(
+      Math.round(((42.5 / matrix.anchor.total) ** (1 / 4) - 1) * 1000) / 10,
+    );
     expect(matrix.consistency.source).toEqual({
       label: SOURCES[0].title,
       url: SOURCES[0].url,
@@ -401,8 +404,9 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     expect(withUrl.length).toBeGreaterThanOrEqual(1);
     expect(withUrl.some((s) => s.sourceUrl === SOURCES[0].url)).toBe(true);
 
-    // R7 cost bound unchanged — 3+2+2+3 tracked queries per run
-    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(10);
+    // R7 cost bound — 3+2+3 tracked queries: the 2 consensus queries are skipped
+    // because the step 5-B forecast already supplies the consensus source
+    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(8);
   });
 
   test("AC-2 — fully-blocked base chain + playwright override: the consensus source is the headless source", async () => {
@@ -413,7 +417,9 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     const { aid, industryId } = insertAnalysis("헤드리스 구조 스텁 산업");
     await expect(pipeline.runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const matrix = matrixOf(aid);
-    expect(matrix.consistency.topDownCagr).toBe(8.0);
+    expect(matrix.consistency.topDownCagr).toBe(
+      Math.round(((42.5 / matrix.anchor.total) ** (1 / 4) - 1) * 1000) / 10,
+    );
     expect(matrix.consistency.source).toEqual({
       label: HEADLESS_SOURCES[0].title,
       url: HEADLESS_SOURCES[0].url,
@@ -431,8 +437,8 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
         (s) => !s.sourceUrl?.startsWith("https://headless.example.com"),
       ),
     ).toBe(true);
-    // R7 cost bound unchanged — headless reuses the same queries, no extra tracked calls
-    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(10);
+    // R7 cost bound — headless reuses the same queries; consensus search skipped (single source)
+    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(8);
   });
 
   test("AC-3 regression — fully-blocked + playwright disabled: the original R7 degradation, byte for byte", async () => {

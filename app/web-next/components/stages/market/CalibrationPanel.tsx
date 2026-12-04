@@ -225,47 +225,52 @@ export function CalibrationPanel({
           </p>
         )}
         {canCurate && showRefForm && (
-          <div className="flex flex-wrap items-center gap-2 mb-2">
-            <input
-              value={refForm.source_label}
-              onChange={(e) => setRefForm({ ...refForm, source_label: e.target.value })}
-              className="sizing-new-input"
-              style={{ width: "14rem" }}
-              placeholder={t("sourceReportNameInstitution")}
-              aria-label={tc("source")}
-            />
-            <input
-              value={refForm.source_url}
-              onChange={(e) => setRefForm({ ...refForm, source_url: e.target.value })}
-              className="sizing-new-input"
-              style={{ width: "12rem" }}
-              placeholder={t("urlOptional")}
-              aria-label={t("sourceUrl")}
-            />
-            <input
-              value={refForm.target_year}
-              onChange={(e) => setRefForm({ ...refForm, target_year: e.target.value })}
-              className="sizing-new-input"
-              style={{ width: "5rem" }}
-              placeholder={t("targetYear")}
-              aria-label={t("targetYear2")}
-            />
-            <input
-              value={refForm.external_cagr_pct}
-              onChange={(e) => setRefForm({ ...refForm, external_cagr_pct: e.target.value })}
-              className="sizing-new-input"
-              style={{ width: "7rem" }}
-              placeholder={t("externalCagr")}
-              aria-label={t("externalCagrPercent")}
-            />
-            <input
-              value={refForm.external_size_b}
-              onChange={(e) => setRefForm({ ...refForm, external_size_b: e.target.value })}
-              className="sizing-new-input"
-              style={{ width: "8rem" }}
-              placeholder={t("sizeOptional")}
-              aria-label={t("externalMarketSize")}
-            />
+          <div className="flex flex-wrap items-end gap-2 mb-2">
+            <label className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+              <span>{t("sourceReportNameInstitution")}</span>
+              <input
+                value={refForm.source_label}
+                onChange={(e) => setRefForm({ ...refForm, source_label: e.target.value })}
+                className="sizing-new-input"
+                style={{ width: "14rem" }}
+              />
+            </label>
+            <label className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+              <span>{t("urlOptional")}</span>
+              <input
+                value={refForm.source_url}
+                onChange={(e) => setRefForm({ ...refForm, source_url: e.target.value })}
+                className="sizing-new-input"
+                style={{ width: "12rem" }}
+              />
+            </label>
+            <label className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+              <span>{t("targetYear")}</span>
+              <input
+                value={refForm.target_year}
+                onChange={(e) => setRefForm({ ...refForm, target_year: e.target.value })}
+                className="sizing-new-input"
+                style={{ width: "5rem" }}
+              />
+            </label>
+            <label className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+              <span>{t("externalCagr")}</span>
+              <input
+                value={refForm.external_cagr_pct}
+                onChange={(e) => setRefForm({ ...refForm, external_cagr_pct: e.target.value })}
+                className="sizing-new-input"
+                style={{ width: "7rem" }}
+              />
+            </label>
+            <label className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+              <span>{t("sizeOptional")}</span>
+              <input
+                value={refForm.external_size_b}
+                onChange={(e) => setRefForm({ ...refForm, external_size_b: e.target.value })}
+                className="sizing-new-input"
+                style={{ width: "8rem" }}
+              />
+            </label>
             <button
               type="button"
               className="btn-ghost btn-sm"
