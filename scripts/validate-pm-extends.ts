@@ -7,7 +7,7 @@
  * Validates pm.md extends chains for correctness and compliance.
  * Implements validation rules from ADR-0033.
  *
- * @version 0.3.1
+ * @version 0.3.2
  * @author automation-engineer
  *
  * Usage:

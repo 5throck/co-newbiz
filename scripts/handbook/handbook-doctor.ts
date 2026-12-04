@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.0.0
+// @version 1.0.1
 // scripts/handbook/handbook-doctor.ts
 // Enhanced static analyzer for handbook HTML files.
 // 13 checks: nav, broken links, dark palette, lang pair, visual, Course Overview,

@@ -1,6 +1,6 @@
 # VERSION_MANIFEST.md
 
-**Generated**: 2026-12-04T12:52:29.633Z
+**Generated**: 2026-12-04T15:40:04.650Z
 **Manifest Version**: 1.0
 **Location**: docs/VERSION_MANIFEST.md
 
@@ -10,7 +10,7 @@
 
 - **Agents**: 45
 - **Skills**: 109
-- **Scripts**: 222 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Scripts**: 223 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 7
 
 ---
@@ -92,7 +92,7 @@
 | deal-execution-playbook | 1.2.0 | experimental | skills/deal-execution-playbook/SKILL.md | workspace | deal execution, closing steps, execution playbook, deal shape evaluation | brownfield-agent |
 | debt-and-contingent-liability-simulation | 1.1.0 | active | skills/debt-and-contingent-liability-simulation/SKILL.md | workspace | contingent liability, covenant breach test, rate shock, Monte Carlo liability integration, CoC debt acceleration | risk-officer |
 | decision-record | 1.2.0 | active | skills/decision-record/SKILL.md | workspace | decision record, record a gate ruling, go/no-go decision, escalation decision, record a decision | pm |
-| delegate-to-hub | 1.0.1 | active | skills/delegate-to-hub/SKILL.md | workspace | delegate to hub, delegation ticket, hub delegation, escalate to hub, file delegation | pm |
+| delegate-to-hub | 1.1.0 | active | skills/delegate-to-hub/SKILL.md | workspace | delegate to hub, delegation ticket, hub delegation, escalate to hub, file delegation | pm |
 | design-foundation | 1.1.1 | active | skills/design-foundation/SKILL.md | workspace | design foundation, design principles, design guide, design tokens setup, design decision record | design-system-lead |
 | documentation-writing | 1.0.3 | active | skills/documentation-writing/SKILL.md | workspace | write documentation, create guide, draft communication, write manual, create tutorial, documentation, technical writing | pm |
 | evidence-ledger | 1.2.0 | active | skills/evidence-ledger/SKILL.md | workspace | evidence ledger, citation ledger, ledger row, claim-to-source trace, supersede a ledger row | pm |
@@ -144,7 +144,7 @@
 | pmi-planning | 1.1.0 | active | skills/pmi-planning/SKILL.md | workspace | PMI planning, post-merger integration, integration timeline, day-one integration plan | pmi-agent |
 | policy-and-procedure-governance | 1.1.0 | experimental | skills/policy-and-procedure-governance/SKILL.md | workspace | procedure governance, policy procedure, process governance, document hierarchy check | process-governance-manager |
 | portfolio-fit-assessment | 1.3.0 | active | skills/portfolio-fit-assessment/SKILL.md | workspace | portfolio overlap, cannibalization, portfolio fit, group agenda ranking, rank against other group companies | group-review-agent |
-| project-review | 1.3.2 | active | skills/project-review/SKILL.md | workspace | project review, review project, audit project, quality review | pm |
+| project-review | 1.3.3 | active | skills/project-review/SKILL.md | workspace | project review, review project, audit project, quality review | pm |
 | proxy-industry-chain | 1.1.0 | active | skills/proxy-industry-chain/SKILL.md | workspace | proxy chain, no direct market data, chain reliability grade, demand estimation via proxy industry | quant-methodologist |
 | quality-of-earnings | 1.2.1 | active | skills/quality-of-earnings/SKILL.md | workspace | quality of earnings, EBITDA adjustments, normalized earnings, QoE report | financial-analyst |
 | rag-scoring-framework | 1.1.0 | active | skills/rag-scoring-framework/SKILL.md | workspace | RAG grade, RAG scoring, overall grade calculation, hysteresis, structural vs behavioral remedy grading | process-governance-manager |
@@ -163,7 +163,7 @@
 | stage-gate-governance | 1.4.3 | active | skills/stage-gate-governance/SKILL.md | workspace | stage gate, kill criteria, gate sequence, halt the project, does this trigger a kill criterion | process-governance-manager |
 | standup-synthesizer | 1.1.0 | active | skills/standup-synthesizer/SKILL.md | workspace | standup digest, daily standup, synthesize standup, work summary | pm |
 | strategic-fit-screening | 1.2.0 | active | skills/strategic-fit-screening/SKILL.md | workspace | strategic fit screen, knock-out criteria, hunt zone fit | process-governance-manager |
-| sync | 1.11.0 | active | skills/sync/SKILL.md | workspace | sync, /sync, commit and push, create PR | automation-engineer |
+| sync | 1.11.1 | active | skills/sync/SKILL.md | workspace | sync, /sync, commit and push, create PR | automation-engineer |
 | systematic-market-sizing | 1.5.0 | active | skills/systematic-market-sizing/SKILL.md | workspace | market sizing, TAM SAM SOM, market matrix, region segment demand estimate, market cross-validation, scenario bands | market-intelligence-agent |
 | talent-pipeline-planning | 1.1.0 | active | skills/talent-pipeline-planning/SKILL.md | workspace | talent pipeline, labor market assessment, hiring ramp-up plan, workforce availability | hr-integration-agent |
 | target-costing-analysis | 1.1.0 | experimental | skills/target-costing-analysis/SKILL.md | workspace | target costing, allowable cost, cost gap, target cost | quant-methodologist |
@@ -196,30 +196,30 @@
 | agent-delete.ts | 1.0.2 | scripts/agent-delete.ts | fs, path |
 | agent-lifecycle-audit.ts | 1.10.0 | scripts/agent-lifecycle-audit.ts | child_process, fs, path, process |
 | agent-list.ts | 1.1.0 | scripts/agent-list.ts | fs, path |
-| agent-verify.ts | 1.0.2 | scripts/agent-verify.ts | fs, path |
+| agent-verify.ts | 1.0.3 | scripts/agent-verify.ts | fs, path |
 | align-existing-projects.ts | 1.1.1 | scripts/co-newbiz/align-existing-projects.ts | bun:sqlite, fs, path, url |
 | analyze-git-history.ts | 1.0.2 | scripts/analyze-git-history.ts | child_process |
 | anchors.test.ts | 1.0.0 | scripts/humanize/tests/anchors.test.ts | bun:test |
-| apply-handbook-theme.test.ts | 1.0.1 | scripts/tests/apply-handbook-theme.test.ts | bun:test, child_process, fs, os, path |
+| apply-handbook-theme.test.ts | 1.0.2 | scripts/tests/apply-handbook-theme.test.ts | bun:test, child_process, fs, os, path |
 | apply-handbook-theme.ts | 1.2.0 | scripts/handbook/apply-handbook-theme.ts | fs, path |
 | archive-memory.ts | 1.2.0 | scripts/archive-memory.ts | fs, path |
 | assume.ts | 1.0.0 | scripts/co-newbiz/assume.ts | N/A |
 | audit-variant.ts | 1.13.1 | scripts/co-newbiz/audit-variant.ts | fs, path, url |
-| audit.ts | 2.75.0 | scripts/audit.ts | bun, child_process, crypto, fs, os, path, url |
+| audit.ts | 2.76.0 | scripts/audit.ts | bun, child_process, crypto, fs, os, path, url |
 | backfill-brownfield-financial-criteria.ts | 1.0.0 | scripts/co-newbiz/backfill-brownfield-financial-criteria.ts | N/A |
 | backfill-capability-gap.ts | 1.1.1 | scripts/co-newbiz/backfill-capability-gap.ts | N/A |
 | backfill-hyd-brk-report.ts | 1.1.0 | scripts/co-newbiz/backfill-hyd-brk-report.ts | N/A |
 | backup.ts | 1.0.1 | scripts/co-newbiz/backup.ts | fs, path |
 | beta-series-core.ts | 1.0.0 | scripts/co-newbiz/beta-series-core.ts | fs, path, url |
 | beta-series.ts | 1.4.0 | scripts/co-newbiz/beta-series.ts | N/A |
-| bootstrap-stages.ts | 1.1.0 | scripts/bootstrap-stages.ts | fs, js-yaml, path |
+| bootstrap-stages.ts | 1.1.1 | scripts/bootstrap-stages.ts | fs, js-yaml, path |
 | build-search-index.ts | 1.0.0 | scripts/handbook/build-search-index.ts | fs, path |
 | calibrate.ts | 1.1.0 | scripts/co-newbiz/calibrate.ts | fs, os, path |
 | calibration.ts | 1.0.0 | scripts/eval/calibration.ts | N/A |
 | changelog-normalize.ts | 1.0.0 | scripts/changelog-normalize.ts | fs |
 | check-a11y.ts | 1.0.0 | scripts/handbook/check-a11y.ts | path |
 | check-authoring.ts | 1.4.0 | scripts/handbook/check-authoring.ts | fs, path |
-| check-external-links.ts | 1.3.0 | scripts/handbook/check-external-links.ts | http, https, path, url |
+| check-external-links.ts | 1.3.1 | scripts/handbook/check-external-links.ts | http, https, path, url |
 | check-generated-content.ts | 1.0.0 | scripts/handbook/check-generated-content.ts | path |
 | check-i18n-parity.ts | 1.0.0 | scripts/handbook/check-i18n-parity.ts | fs, path |
 | check-labels.ts | 1.0.0 | scripts/handbook/check-labels.ts | path |
@@ -227,8 +227,8 @@
 | check-lint.ts | 1.0.0 | scripts/handbook/check-lint.ts | path |
 | check-search.ts | 2.0.0 | scripts/handbook/check-search.ts | fs, path |
 | check-spell.ts | 1.0.0 | scripts/handbook/check-spell.ts | path |
-| check-structure.test.ts | 1.0.0 | scripts/tests/check-structure.test.ts | bun:test, fs, os, path |
-| check-structure.ts | 1.0.0 | scripts/handbook/check-structure.ts | fs, path |
+| check-structure.test.ts | 1.0.1 | scripts/tests/check-structure.test.ts | bun:test, fs, os, path |
+| check-structure.ts | 1.0.1 | scripts/handbook/check-structure.ts | fs, path |
 | check-symmetry.ts | 1.0.0 | scripts/handbook/check-symmetry.ts | path |
 | check-tables.ts | 1.0.0 | scripts/handbook/check-tables.ts | fs, path |
 | check-wiki-nav.ts | 1.0.2 | scripts/co-newbiz/check-wiki-nav.ts | fs, path |
@@ -246,17 +246,17 @@
 | db-export.ts | 1.0.0 | scripts/co-newbiz/db-export.ts | fs |
 | db-integrity.ts | 1.0.2 | scripts/co-newbiz/db-integrity.ts | N/A |
 | demo.ts | 1.0.0 | scripts/co-newbiz/demo.ts | fs, path |
-| dependency-audit.ts | 1.2.0 | scripts/dependency-audit.ts | fs, path |
-| deploy-handbook.ts | 1.1.0 | scripts/handbook/deploy-handbook.ts | child_process, fs, path |
-| deploy-readme-patch.test.ts | 1.0.0 | scripts/tests/deploy-readme-patch.test.ts | bun:test, fs, os, path |
+| dependency-audit.ts | 1.4.1 | scripts/dependency-audit.ts | fs, path |
+| deploy-handbook.ts | 1.1.1 | scripts/handbook/deploy-handbook.ts | child_process, fs, path |
+| deploy-readme-patch.test.ts | 1.0.1 | scripts/tests/deploy-readme-patch.test.ts | bun:test, fs, os, path |
 | deploy-web.ts | 1.1.0 | scripts/deploy-web.ts | child_process, path |
 | design-lint.ts | 1.5.0 | scripts/co-newbiz/design-lint.ts | fs, path |
-| design-lint.ts | 2.6.0 | scripts/design-lint.ts | fs, js-yaml, path |
+| design-lint.ts | 2.6.1 | scripts/design-lint.ts | fs, path |
 | detect-backport.ts | 1.0.0 | scripts/detect-backport.ts | child_process, crypto, fs, path |
 | deterministic.ts | 1.1.0 | scripts/eval/deterministic.ts | fs, path |
-| dev-sync.ts | 1.56.1 | scripts/dev-sync.ts | bun, crypto, fs, path |
-| dispatch-parallel.ts | 1.1.1 | scripts/dispatch-parallel.ts | N/A |
-| dispatch-serial.ts | 1.1.2 | scripts/dispatch-serial.ts | url |
+| dev-sync.ts | 1.61.1 | scripts/dev-sync.ts | bun, crypto, fs, path |
+| dispatch-parallel.ts | 1.1.2 | scripts/dispatch-parallel.ts | N/A |
+| dispatch-serial.ts | 1.1.3 | scripts/dispatch-serial.ts | url |
 | dispatch.ts | 1.1.1 | scripts/dispatch.ts | path |
 | driver-tree.ts | 1.0.0 | scripts/co-newbiz/driver-tree.ts | child_process, fs, path |
 | ecos.ts | 1.0.0 | scripts/co-newbiz/jobs/collect/ecos.ts | N/A |
@@ -277,22 +277,22 @@
 | generate-agent-registry.ts | 1.1.0 | scripts/co-newbiz/generate-agent-registry.ts | fs, path |
 | generate-committee-registry.ts | 1.0.0 | scripts/co-newbiz/generate-committee-registry.ts | fs, js-yaml |
 | generate-glossary-data.ts | 1.1.0 | scripts/co-newbiz/generate-glossary-data.ts | fs, js-yaml, path |
-| generate-ide-rules.ts | 1.0.0 | scripts/generate-ide-rules.ts | fs, path |
+| generate-ide-rules.ts | 1.0.1 | scripts/generate-ide-rules.ts | fs, path |
 | generate-pm-catalog.ts | 1.4.1 | scripts/co-newbiz/generate-pm-catalog.ts | crypto, fs, js-yaml, path |
 | generate-process-flow.ts | 1.5.1 | scripts/co-newbiz/generate-process-flow.ts | fs, js-yaml |
 | generate-prompt-registry.ts | 2.2.0 | scripts/co-newbiz/generate-prompt-registry.ts | fs, path |
 | generate-raci.ts | 1.2.1 | scripts/generate-raci.ts | fs, js-yaml, path |
 | generate-review-matrix.ts | 1.0.0 | scripts/co-newbiz/generate-review-matrix.ts | fs, js-yaml |
-| generate-skill-graph.ts | 2.2.0 | scripts/generate-skill-graph.ts | child_process, fs, js-yaml, path, url |
+| generate-skill-graph.ts | 2.3.1 | scripts/generate-skill-graph.ts | child_process, fs, path, url |
 | generate-skill-lifecycle-records.ts | 1.4.0 | scripts/generate-skill-lifecycle-records.ts | fs, js-yaml, path, url |
 | generate-spec-activities.ts | 1.2.0 | scripts/co-newbiz/generate-spec-activities.ts | fs, js-yaml |
-| generate-version-manifest.ts | 1.13.0 | scripts/generate-version-manifest.ts | bun, child_process, fs, js-yaml, module, path |
+| generate-version-manifest.ts | 1.14.1 | scripts/generate-version-manifest.ts | bun, child_process, fs, module, path |
 | glossary-lint.ts | 1.1.1 | scripts/co-newbiz/glossary-lint.ts | fs, js-yaml, path |
 | governance-sync.ts | 1.0.0 | scripts/co-newbiz/governance-sync.ts | fs, js-yaml, path |
-| graph-delta-log.ts | 1.1.0 | scripts/graph-delta-log.ts | child_process, fs, path, url |
+| graph-delta-log.ts | 1.1.1 | scripts/graph-delta-log.ts | child_process, fs, path, url |
 | graph-map.ts | 1.3.0 | scripts/co-newbiz/graph-map.ts | fs, js-yaml, path |
 | graph.ts | 0.6.0 | scripts/co-newbiz/graph.ts | fs, js-yaml, path |
-| handbook-doctor.ts | 1.0.0 | scripts/handbook/handbook-doctor.ts | fs, path |
+| handbook-doctor.ts | 1.0.1 | scripts/handbook/handbook-doctor.ts | fs, path |
 | handbook-sync-audit.ts | 1.0.0 | scripts/handbook/handbook-sync-audit.ts | fs, path |
 | humanize-adapter.ts | 2.0.0 | scripts/humanize/humanize-adapter.ts | child_process, crypto, fs, os, path |
 | humanize-contract.test.ts | 2.0.0 | scripts/humanize/tests/humanize-contract.test.ts | bun:test, fs, path, url |
@@ -309,7 +309,7 @@
 | kosis.ts | 1.0.0 | scripts/co-newbiz/jobs/collect/kosis.ts | N/A |
 | krx.ts | 1.0.0 | scripts/co-newbiz/jobs/collect/krx.ts | N/A |
 | law.ts | 1.0.0 | scripts/co-newbiz/jobs/collect/law.ts | N/A |
-| lifecycle-sync-audit.ts | 1.23.0 | scripts/lifecycle-sync-audit.ts | child_process, crypto, fs, js-yaml, path, process |
+| lifecycle-sync-audit.ts | 1.24.1 | scripts/lifecycle-sync-audit.ts | child_process, crypto, fs, path, process |
 | lint-instructions.ts | 1.0.0 | scripts/lint-instructions.ts | fs, path |
 | lint-server-boundary.ts | 1.1.0 | scripts/co-newbiz/lint-server-boundary.ts | fs, path |
 | llm-suites.ts | 1.0.0 | scripts/eval/llm-suites.ts | crypto, zod |
@@ -318,13 +318,14 @@
 | manual-capture.ts | 1.2.0 | scripts/co-newbiz/manual-capture.ts | fs, module, path |
 | mcp-coverage.ts | 1.0.0 | scripts/co-newbiz/mcp-coverage.ts | fs, js-yaml, path, url |
 | md-to-ooxml.ts | 1.2.0 | scripts/md-to-ooxml.ts | fs, path |
-| migrate-quality-gates.ts | 1.1.0 | scripts/migrate-quality-gates.ts | fs, js-yaml, path |
+| migrate-quality-gates.ts | 1.1.2 | scripts/migrate-quality-gates.ts | fs, js-yaml, path |
 | model.ts | 1.0.0 | scripts/co-newbiz/model.ts | N/A |
 | nav-utils.ts | 1.0.0 | scripts/handbook/nav-utils.ts | fs, path |
 | newbiz.ts | 1.26.0 | scripts/co-newbiz/newbiz.ts | path |
-| normalize-registry-provenance.ts | 1.1.0 | scripts/normalize-registry-provenance.ts | fs, path |
+| normalize-registry-provenance.ts | 1.2.0 | scripts/normalize-registry-provenance.ts | fs, path |
 | notify-deliver.ts | 1.1.1 | scripts/co-newbiz/jobs/notify-deliver.ts | N/A |
 | notify-digest.ts | 1.0.0 | scripts/co-newbiz/jobs/notify-digest.ts | N/A |
+| orca-dispatch.ts | 1.1.0 | scripts/orca-dispatch.ts | fs, os, path |
 | orphan-memberships.ts | 1.0.0 | scripts/co-newbiz/orphan-memberships.ts | N/A |
 | policy-sync.ts | 1.0.1 | scripts/co-newbiz/policy-sync.ts | fs, path |
 | proc-resolve.ts | 1.2.1 | scripts/co-newbiz/proc-resolve.ts | fs, js-yaml, path |
@@ -337,7 +338,7 @@
 | regenerate-agents-md.ts | 1.6.0 | scripts/regenerate-agents-md.ts | fs, path |
 | register-hydraulic-breaker-assumptions.ts | 1.0.0 | scripts/co-newbiz/register-hydraulic-breaker-assumptions.ts | N/A |
 | render-commands.ts | 1.1.0 | scripts/render-commands.ts | fs, path |
-| render-pdf-deck.ts | 1.0.1 | scripts/render-pdf-deck.ts | fs, path, url |
+| render-pdf-deck.ts | 1.0.2 | scripts/render-pdf-deck.ts | fs, path, url |
 | report.ts | 1.0.0 | scripts/co-newbiz/report.ts | child_process, fs, path |
 | resolve-variants.ts | 1.0.3 | scripts/resolve-variants.ts | fs, js-yaml, path |
 | restore-capability-levels.ts | 1.0.1 | scripts/co-newbiz/restore-capability-levels.ts | bun:sqlite, fs |
@@ -366,49 +367,49 @@
 | setup-python-env.ts | 1.0.0 | scripts/co-newbiz/setup-python-env.ts | child_process, crypto, fs, path |
 | shadow-compare.ts | 1.0.0 | scripts/co-newbiz/shadow-compare.ts | N/A |
 | simulate.ts | 1.0.0 | scripts/co-newbiz/simulate.ts | child_process, fs, path |
-| skill-lifecycle-audit.ts | 1.15.0 | scripts/skill-lifecycle-audit.ts | fs, path, process |
+| skill-lifecycle-audit.ts | 1.16.0 | scripts/skill-lifecycle-audit.ts | fs, path, process |
 | skill-session-review.ts | 1.3.0 | scripts/skill-session-review.ts | bun, fs, path |
 | source-adapters.ts | 1.6.0 | scripts/co-newbiz/source-adapters.ts | bun:sqlite |
 | spec-register.ts | 1.6.1 | scripts/spec-register.ts | fs, path |
-| sync-agent-mirrors.ts | 1.4.0 | scripts/sync-agent-mirrors.ts | fs, js-yaml, path, url |
+| sync-agent-mirrors.ts | 1.4.1 | scripts/sync-agent-mirrors.ts | fs, path, url |
 | sync-agent-personas.ts | 1.1.0 | scripts/co-newbiz/sync-agent-personas.ts | fs, path |
 | sync-library-projection.ts | 1.3.1 | scripts/co-newbiz/sync-library-projection.ts | fs, js-yaml, path |
-| sync-md.ts | 1.4.0 | scripts/sync-md.ts | N/A |
+| sync-md.ts | 1.4.1 | scripts/sync-md.ts | N/A |
 | sync-skill-status.ts | 1.1.0 | scripts/sync-skill-status.ts | child_process, fs, path, process |
 | sync-skills.ts | 1.11.0 | scripts/sync-skills.ts | fs, path |
 | sync-wiki-projection.ts | 1.0.0 | scripts/co-newbiz/sync-wiki-projection.ts | fs, js-yaml, path |
 | team-builder.ts | 1.5.0 | scripts/team-builder.ts | fs, path |
 | test-runner.ts | 1.26.0 | scripts/test-runner.ts | fs, os, path |
-| toolchain-check.ts | 2.0.1 | scripts/toolchain-check.ts | fs, path |
+| toolchain-check.ts | 2.3.0 | scripts/toolchain-check.ts | fs, path |
 | translate-readme.ts | 1.0.0 | scripts/translate-readme.ts | bun, crypto, fs, path, url |
 | typecheck-baseline.ts | 1.0.0 | scripts/typecheck-baseline.ts | fs, path |
 | typecheck.ts | 1.2.0 | scripts/typecheck.ts | fs, path |
 | types.ts | 1.1.0 | scripts/co-newbiz/jobs/types.ts | N/A |
 | types.ts | 1.1.0 | scripts/eval/types.ts | N/A |
-| update-footers.ts | 1.1.0 | scripts/handbook/update-footers.ts | fs, path |
+| update-footers.ts | 1.1.1 | scripts/handbook/update-footers.ts | fs, path |
 | ux-layout-check.ts | 1.0.0 | scripts/co-newbiz/ux-layout-check.ts | fs |
 | validate-agents.ts | 1.4.2 | scripts/validate-agents.ts | fs, path, process |
-| validate-decisions.ts | 1.4.0 | scripts/validate-decisions.ts | child_process, fs, js-yaml, path, process |
+| validate-decisions.ts | 1.5.0 | scripts/validate-decisions.ts | child_process, fs, js-yaml, path, process |
 | validate-doc-folder.ts | 1.8.0 | scripts/validate-doc-folder.ts | fs, path |
-| validate-docs-links.ts | 1.6.0 | scripts/validate-docs-links.ts | fs, path |
+| validate-docs-links.ts | 1.6.1 | scripts/validate-docs-links.ts | fs, path |
 | validate-handbook.ts | 1.1.0 | scripts/handbook/validate-handbook.ts | child_process, path |
 | validate-md-language.ts | 1.17.0 | scripts/validate-md-language.ts | child_process, fs, path |
-| validate-model-registry.ts | 2.3.0 | scripts/validate-model-registry.ts | fs, path, url |
+| validate-model-registry.ts | 2.4.0 | scripts/validate-model-registry.ts | fs, path, url |
 | validate-nav.ts | 1.0.0 | scripts/handbook/validate-nav.ts | N/A |
-| validate-pm-extends.ts | 0.3.1 | scripts/validate-pm-extends.ts | child_process, fs, path |
+| validate-pm-extends.ts | 0.3.2 | scripts/validate-pm-extends.ts | child_process, fs, path |
 | validate-procedures.ts | 1.1.0 | scripts/validate-procedures.ts | fs, js-yaml, path |
 | validate-process.ts | 1.0.0 | scripts/validate-process.ts | fs, js-yaml, path |
 | validate-raci.ts | 1.2.1 | scripts/validate-raci.ts | fs, js-yaml, path |
 | validate-skills.ts | 1.5.2 | scripts/validate-skills.ts | fs, path, process |
 | validate-surface-registry.ts | 1.1.2 | scripts/validate-surface-registry.ts | fs, path |
-| validate-templates.ts | 1.90.0 | scripts/validate-templates.ts | child_process, crypto, fs, js-yaml, path, url |
+| validate-templates.ts | 1.91.2 | scripts/validate-templates.ts | child_process, crypto, fs, js-yaml, path, url |
 | validate-variant-readiness.ts | 1.2.0 | scripts/validate-variant-readiness.ts | fs, path |
 | verify-agent-deliverables.ts | 1.0.1 | scripts/verify-agent-deliverables.ts | fs |
-| verify-memory.ts | 1.3.0 | scripts/verify-memory.ts | fs, path |
-| verify-platform-lifecycle.ts | 1.6.1 | scripts/verify-platform-lifecycle.ts | fs, path |
+| verify-memory.ts | 1.4.0 | scripts/verify-memory.ts | fs, path |
+| verify-platform-lifecycle.ts | 1.6.2 | scripts/verify-platform-lifecycle.ts | fs, path |
 | verify-readme-sync.ts | 1.5.0 | scripts/verify-readme-sync.ts | bun, crypto, fs, path |
 | verify-scripts.ts | 1.16.0 | scripts/verify-scripts.ts | crypto, fs, path |
-| verify-skill-graph.ts | 2.0.0 | scripts/verify-skill-graph.ts | fs, path, url |
+| verify-skill-graph.ts | 2.0.1 | scripts/verify-skill-graph.ts | fs, path, url |
 | verify-skills.ts | 1.5.2 | scripts/verify-skills.ts | fs, path |
 | watch-evaluate.ts | 1.0.0 | scripts/co-newbiz/jobs/watch-evaluate.ts | N/A |
 | watch-run.ts | 1.1.1 | scripts/co-newbiz/watch-run.ts | bun:sqlite, fs, path |

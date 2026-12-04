@@ -2,7 +2,7 @@
 import { fileURLToPath } from "node:url";
 /**
  * Serial Agent Dispatcher
- * @version 1.1.2
+ * @version 1.1.3
  * Automates dispatching subagents that must run sequentially
  *
  * This dispatcher is for tasks with dependencies:

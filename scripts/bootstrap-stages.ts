@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 /**
- * @version 1.1.0
+ * @version 1.1.1
  *
  * Bootstrap Domain Execution Graph stages using the normative algorithm from
  * docs/designs/2026-09-19-template-domain-operating-system-design.md §5.3.

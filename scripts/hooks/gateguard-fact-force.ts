@@ -13,7 +13,7 @@
  * State semantics: the hook process is spawned fresh on every tool call, so
  * first-edit tracking is per-invocation only (in-memory Map, no persistence).
  *
- * @version 1.3.2
+ * @version 1.3.3
  *
  * v1.3.1 (2026-11-02, Phase 4 hook-delivery wave): version bump only — carries
  * the line-137 comment correction (governance-marker wording, landed at root

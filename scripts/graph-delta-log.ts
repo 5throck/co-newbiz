@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 /**
- * @version 1.1.0
+ * @version 1.1.1
  *
  * v1.1.0 (2026-10-08, skill-graph v2, design docs/designs/2026-10-08-skill-graph-v2-scoped-identity-design.md §8):
  * the committed graph is read through scripts/lib/skill-graph-compat.ts, so a v1 -> v2 schema

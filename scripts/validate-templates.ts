@@ -1,8 +1,24 @@
 #!/usr/bin/env bun
 /**
  * Template Lifecycle Validation Script
- * @version 1.90.0
+ * @version 1.91.2
+ * v1.91.2: permit the rendered Gemini TOML of the declared co-safety meeting fork.
  *
+ * v1.91.1 (2026-11-30, spec
+ *          docs/designs/2026-11-30-variant-graduations-design.md): checkCommands
+ *          gains the declared-fork allowance — co-safety's meeting.md is a
+ *          ratified variant-maintained fork (DEC-20261110-01,
+ *          2026-11-10-meeting-lineage-hygiene §3.3; the unit pin enforces its
+ *          existence and byte-identity), so the stable-gate commands check now
+ *          allows it for co-safety only. Surfaced by the 4-variant stable
+ *          graduation activating the stable-only loop.
+ * v1.91.0 (2026-11-29, spec
+ *          docs/designs/2026-11-29-template-readme-skeleton-refresh-design.md):
+ *          WS-08 README Standard extended from 7 to 11 required top-level sections
+ *          (adds Automation and Scripts / Testing and CI / Documentation Map /
+ *          What's New, +KO mirrors), reflecting the T-20261129-027 fleet README
+ *          refresh structure. All 16 variant templates brought into conformance
+ *          in the same change; severity stays hard FAIL.
  * v1.90.0 (2026-11-29, U-20261129-001 — spec
  *          docs/designs/2026-11-29-designlint-scanroots-and-ssot-sentence-design.md,
  *          DEC-20261129-003): the workspace-schema hash-parity canonicalization
@@ -2570,14 +2586,29 @@ function checkCommands(variant: string): void {
   // rendered Gemini counterpart security-check.toml — Gemini custom commands
   // are TOML-only per T-20261013-009 phase 2; the audit Command parity check
   // requires the .toml next to the .claude SSOT .md, T-20261127-009).
-  const allowedVariantCommands = new Set(["security-check.md", "security-check.toml"]);
+  // Exception: co-safety's meeting.md is a DECLARED variant-maintained fork
+  // (DEC-20261110-01, spec docs/designs/2026-11-10-meeting-lineage-hygiene-design.md
+  // §3.3): the meeting-command-retirement unit pin enforces its existence and
+  // byte-identity across the .claude/.gemini/.codex surfaces, so the fork's
+  // filename is allowed here for co-safety only (v1.91.1, 2026-11-30 graduations).
+  const DECLARED_FORK_COMMANDS: Record<string, ReadonlySet<string>> = {
+    "co-safety": new Set(["meeting.md"]),
+  };
+  const allowedVariantCommands = new Set([
+    "security-check.md",
+    "security-check.toml",
+    ...(DECLARED_FORK_COMMANDS[variant] ?? []),
+  ]);
   for (const [platform, leaf] of COMMAND_SURFACES) {
     const commandsDir = join(TEMPLATES_DIR, variant, platform, leaf);
     if (!existsSync(commandsDir)) continue;
     const soak = SOAK_COMMAND_SURFACES.has(`${platform}/${leaf}`);
     const emit = soak ? warn : fail;
     const files = readdirSync(commandsDir);
-    const unexpected = files.filter((f) => !allowedVariantCommands.has(f));
+    const unexpected = files.filter(
+      (f) =>
+        !allowedVariantCommands.has(f) && !(variant === "co-safety" && platform === ".gemini" && f === "meeting.toml"),
+    );
     if (unexpected.length > 0) {
       emit(
         variant,
@@ -6446,7 +6477,21 @@ function checkSkillRegistrySync(): void {
 // Check WS-03: Common-Contract common_skills must be present in templates/common/skills/
 // common_skills are project skills (L0+L1+L2), provided by templates/common/skills/ at scaffold time.
 // They are NOT expected in templates/co-*/skills/ (empty delta after fork) nor in .claude/skills/.
-// Per-variant variant_specific skills are still verified against the variant's .claude/skills/.
+// Platform-excluded variant skills are checked at their canonical path instead.
+export function variantSpecificSkillRequiresMirror(canonicalPath: string): boolean {
+  try {
+    const content = readFileSync(canonicalPath, "utf-8").replace(/^\uFEFF/, "");
+    const frontmatter = content.match(/^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+    if (!frontmatter) return true;
+    const parsed = load(frontmatter[1]);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return true;
+    const fields = parsed as Record<string, unknown>;
+    return fields.mirror !== false && fields["security-gate"] !== true;
+  } catch {
+    return true;
+  }
+}
+
 function checkCommonContractVariantSkills(variant: string): void {
   if (!JSON_MODE)
     console.log(`\n=== Check WS-03: Common-contract x variant .claude/skills cross-validation (${variant}) ===`);
@@ -6483,7 +6528,7 @@ function checkCommonContractVariantSkills(variant: string): void {
     }
   }
 
-  // Check variant_specific skills from variant.json (still against .claude/skills/ — platform skills)
+  // Non-mirrorable skills remain in the canonical tree, never in discovery paths.
   const claudeSkillsDir = join(TEMPLATES_DIR, variant, ".claude", "skills");
   const variantJsonPath = join(TEMPLATES_DIR, variant, "variant.json");
   if (!existsSync(variantJsonPath)) return;
@@ -6500,12 +6545,14 @@ function checkCommonContractVariantSkills(variant: string): void {
 
   for (const entry of variantSpecificSkills) {
     const skillName = entry.name;
-    const skillMdPath = join(claudeSkillsDir, skillName, "SKILL.md");
+    const canonicalPath = join(TEMPLATES_DIR, variant, "skills", skillName, "SKILL.md");
+    const excluded = !variantSpecificSkillRequiresMirror(canonicalPath);
+    const skillMdPath = excluded ? canonicalPath : join(claudeSkillsDir, skillName, "SKILL.md");
     if (!existsSync(skillMdPath)) {
       fail(
         variant,
         "WS-03",
-        `variant.json skill_manifest.variant_specific lists '${skillName}' but templates/${variant}/.claude/skills/${skillName}/SKILL.md is missing`,
+        `variant.json skill_manifest.variant_specific lists '${skillName}' but ${skillMdPath} is missing`,
         `Create templates/${variant}/.claude/skills/${skillName}/SKILL.md or remove from variant_specific in variant.json`,
       );
     } else {
@@ -7870,7 +7917,7 @@ function checkVariantIndexCoverage(manifests: Map<string, VariantManifest>): voi
 // The FIRST check to consult governance.variantValidationPolicy: when WS-08 is listed
 // in `warningOnly` it emits WARN (non-blocking, used during rollout); otherwise FAIL.
 // H2 parity between EN/KO is transitively enforced — both files are checked against a
-// required set of equal size (7), so individual missing/extra conformance implies parity.
+// required set of equal size (11), so individual missing/extra conformance implies parity.
 // Frontmatter hash presence is delegated to Check 11 (checkReadmePresence).
 function checkReadmeStandard(variant: string): void {
   if (!JSON_MODE) console.log(`\n=== Check WS-08: README standard conformance in ${variant} ===`);
@@ -7881,16 +7928,35 @@ function checkReadmeStandard(variant: string): void {
     else fail(variant, "WS-08", msg, fix);
   };
 
+  // 2026-11-29 (spec 2026-11-29-template-readme-skeleton-refresh): extended 7 → 11 per the
+  // fleet README refresh structure (T-20261129-027 follow-up). Sections 6-9 ship as static
+  // fleet-generic content in templates/common/docs/README{,_ko}.template.md.
   const EN_H2 = [
     "Overview",
     "Quick Start",
     "Team Mission",
     "Meet the AI Team",
     "Skills",
+    "Automation and Scripts",
+    "Testing and CI",
+    "Documentation Map",
+    "What's New",
     "How to Collaborate",
     "Variant Type",
   ];
-  const KO_H2 = ["개요", "빠른 시작", "팀 미션", "AI 팀 소개", "스킬", "협업 방법", "변형 유형"];
+  const KO_H2 = [
+    "개요",
+    "빠른 시작",
+    "팀 미션",
+    "AI 팀 소개",
+    "스킬",
+    "자동화와 스크립트",
+    "테스트와 CI",
+    "문서 지도",
+    "새 소식",
+    "협업 방법",
+    "변형 유형",
+  ];
   const STATUS_RE_EN = /^> \*\*Status\*\*: (✅ Stable|⚠️ Beta) — v\d+\.\d+\.\d+$/m;
   const STATUS_RE_KO = /^> \*\*상태\*\*: (✅ Stable|⚠️ Beta) — v\d+\.\d+\.\d+$/m;
 
@@ -7923,7 +7989,7 @@ function checkReadmeStandard(variant: string): void {
     if (extra.length) {
       report(
         `templates/${variant}/${label} has non-standard top-level section(s): ${extra.join(", ")}`,
-        `Remove or demote (to ###) the non-standard ## section(s); only the 7 standard top-level sections are allowed`,
+        `Remove or demote (to ###) the non-standard ## section(s); only the 11 standard top-level sections are allowed`,
       );
       issuesFound++;
     }
