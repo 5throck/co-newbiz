@@ -125,11 +125,31 @@ export function retiredExternalSources(db: Db, industryId: string): Array<{ labe
   ).map((r) => ({ label: r.source_label, url: r.source_url }));
 }
 
+// Generic report words that carry no identity ("… Market Forecast 2030 Report").
+const GENERIC_LABEL_WORDS =
+  /\b(?:global|world(?:wide)?|market|markets|size|forecast|outlook|report|reports|analysis|research|industry|trends?|insights?|edition|ed|vol|version|v|update[d]?|annual|study|overview|and|the|of|to|by|in|for)\b|시장|전망|보고서|리포트|분석|연구|산업|글로벌|세계|규모|동향|예측|판|개정|연간/gu;
+
+/** Exact key: case, spacing and punctuation ignored. */
 const normLabel = (s: string): string =>
   s
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[\s\p{P}\p{S}]+/gu, "");
+
+/** Fuzzy key: additionally drops years, numbers, edition markers and generic
+ * report words, so "Acme Battery Market Report 2030 (2025 ed.)" and "Acme
+ * Battery Outlook 2031" collapse to the same identity ("acmebattery"). Keys
+ * shorter than 6 characters are too generic to compare (they would block
+ * unrelated sources), so they fall back to exact matching only. */
+const fuzzyLabel = (s: string): string =>
+  s
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(GENERIC_LABEL_WORDS, " ")
+    .replace(/[\d\s\p{P}\p{S}]+/gu, "");
+
+const hostOf = (u: string): string => normUrl(u).split("/")[0] ?? "";
+
 const normUrl = (u: string): string =>
   u
     .trim()
@@ -139,18 +159,43 @@ const normUrl = (u: string): string =>
     .replace(/[?#].*$/, "")
     .replace(/\/+$/, "");
 
-/** True when a candidate source matches a retired one by URL (scheme, www,
- * query and trailing slash ignored) or by label (case, spacing and
- * punctuation ignored). */
+/** Fuzzy URL key: host plus path with digits (years, ids, page numbers) and
+ * file extension removed. Requires a non-empty path — a bare domain would
+ * block every report from that publisher. */
+const fuzzyUrl = (u: string): string => {
+  const n = normUrl(u);
+  const slash = n.indexOf("/");
+  if (slash < 0) return "";
+  const path = n
+    .slice(slash)
+    .replace(/\.(?:html?|php|aspx?|pdf)$/, "")
+    .replace(/\d+/g, "");
+  // The path must carry identity of its own (>= 6 letters); "/r/1" vs "/r/2"
+  // differ only by an id and are different documents.
+  return path.replace(/[^a-z\p{L}]/gu, "").length >= MIN_FUZZY_LABEL ? `${hostOf(u)}${path}` : "";
+};
+
+const MIN_FUZZY_LABEL = 6;
+
+/** True when a candidate source matches a retired one: same URL (scheme, www,
+ * query, trailing slash ignored), same label (case/spacing/punctuation
+ * ignored), same URL host+path once digits are dropped (a re-dated edition),
+ * or the same label identity once years/editions/generic words are dropped. */
 export function isRetiredSource(
   retired: ReadonlyArray<{ label: string; url: string | null }>,
   candidate: { label?: string | null; url?: string | null },
 ): boolean {
   const cu = candidate.url ? normUrl(candidate.url) : "";
   const cl = candidate.label ? normLabel(candidate.label) : "";
-  return retired.some(
-    (r) => (cu !== "" && r.url != null && normUrl(r.url) === cu) || (cl !== "" && normLabel(r.label) === cl),
-  );
+  const cfu = candidate.url ? fuzzyUrl(candidate.url) : "";
+  const cfl = candidate.label ? fuzzyLabel(candidate.label) : "";
+  return retired.some((r) => {
+    if (cu !== "" && r.url != null && normUrl(r.url) === cu) return true;
+    if (cl !== "" && normLabel(r.label) === cl) return true;
+    if (cfu !== "" && r.url != null && fuzzyUrl(r.url) === cfu) return true;
+    const rfl = fuzzyLabel(r.label);
+    return cfl.length >= MIN_FUZZY_LABEL && rfl === cfl;
+  });
 }
 
 /** 참조 폐기 (amendment 2026-11-12c) — 사람이 기록 참조를 은퇴시킨다. 행은

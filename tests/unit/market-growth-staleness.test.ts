@@ -349,6 +349,26 @@ describe("isRetiredSource — URL/label normalization", () => {
   test("label match ignores case, spacing and punctuation", () => {
     expect(isRetiredSource(retired, { label: "global research outlook-2030" })).toBe(true);
   });
+  test("fuzzy: a re-dated edition of the same report is caught by label identity and by URL path", () => {
+    const r = [
+      {
+        label: "Acme Battery Market Report 2030 (2025 ed.)",
+        url: "https://research.acme.com/reports/battery-2025.html",
+      },
+    ];
+    expect(isRetiredSource(r, { label: "ACME Battery Outlook 2031" })).toBe(true);
+    expect(isRetiredSource(r, { url: "https://www.research.acme.com/reports/battery-2026.html?ref=x" })).toBe(true);
+  });
+  test("fuzzy does not over-block: bare domains, generic-only labels and other reports stay allowed", () => {
+    const r = [{ label: "Global Market Report 2030", url: "https://research.acme.com/" }];
+    // label collapses to < 6 chars once generic words go → exact match only
+    expect(isRetiredSource(r, { label: "World Market Outlook 2031" })).toBe(false);
+    // bare domain never fuzzy-matches (would block a whole publisher)
+    expect(isRetiredSource(r, { url: "https://research.acme.com/reports/other-2030" })).toBe(false);
+    const r2 = [{ label: "Acme Battery Market Report 2030", url: "https://research.acme.com/reports/battery-2025" }];
+    expect(isRetiredSource(r2, { label: "Acme Solar Market Report 2030" })).toBe(false);
+    expect(isRetiredSource(r2, { url: "https://research.acme.com/reports/solar-2025" })).toBe(false);
+  });
   test("a different source is not retired; empty candidate never matches", () => {
     expect(isRetiredSource(retired, { label: "Other Outlook", url: "https://example.com/r/2" })).toBe(false);
     expect(isRetiredSource(retired, {})).toBe(false);
