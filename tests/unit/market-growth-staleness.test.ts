@@ -61,7 +61,9 @@ const { runMigrations } = await import("../../db/migrate.ts");
 resetDb();
 runMigrations(TEST_DB_PATH);
 const db = getDb(TEST_DB_PATH);
-const { appendExternalReference } = await import("../../app/web-next/lib/market-calibration.ts");
+const { appendExternalReference, supersedeExternalReference, isRetiredSource } = await import(
+  "../../app/web-next/lib/market-calibration.ts"
+);
 const { runSizingPipeline } = await import("../../app/web-next/lib/market-sizing-pipeline.ts");
 const { setWebResearchOverrideForTests } = await import("../../app/web-next/lib/web-research.ts");
 const { CONVERGENCE_GOAL_PCT, consensusCitesSupersededReference, referenceNewerThanVersion, rerunCtaMode } =
@@ -266,6 +268,52 @@ describe("runSizingPipeline — size-only 참조가 컨센서스 폴백을 막�
     expect(llmStub.prompts.join("\n")).not.toContain("공개된 시장 성장률 컨센서스");
   });
 
+  // Retired-source block (2026-12-04) — a source a person retired in the
+  // calibration loop must never be auto-picked again on rerun.
+  test("retired source returned again by web search → not re-selected for forecast or consensus, not re-saved", async () => {
+    llmStub.json = stubCompletion(Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 1.0, seg_b: 1.0 }])));
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
+    llmStub.extractJson = {
+      items: [
+        {
+          source_label: "글로벌 리서치 전망 리포트",
+          url: SOURCES[0].url,
+          excerpt_index: 0,
+          cagr: 0.08,
+          target_year: 2030,
+          size_b: 42.5,
+        },
+      ],
+    };
+    const { aid, industryId } = insertAnalysis("폐기 출처 재선정 차단 스텁 산업");
+    const ref = appendExternalReference(db, {
+      industry_id: industryId,
+      source_label: "글로벌 리서치 전망 리포트",
+      source_url: `${SOURCES[0].url}/`,
+      target_year: 2030,
+      external_cagr_pct: 0,
+      external_size_b: 42.5,
+      captured_from: "web_research",
+      created_by: "market-sizing-pipeline",
+    });
+    supersedeExternalReference(db, industryId, ref.id, "analyst");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const stored = db
+      .query("SELECT payload FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1")
+      .get(aid) as { payload: string };
+    const m = (
+      JSON.parse(stored.payload) as {
+        matrix: MatrixShape & { externalForecast?: { sourceLabel: string } };
+      }
+    ).matrix;
+    expect(m.externalForecast?.sourceLabel).not.toBe("글로벌 리서치 전망 리포트");
+    expect(m.consistency.source?.label).not.toBe("글로벌 리서치 전망 리포트");
+    const active = db
+      .query("SELECT COUNT(*) AS n FROM market_external_reference WHERE industry_id = ? AND superseded_at IS NULL")
+      .get(industryId) as { n: number };
+    expect(active.n).toBe(0);
+  });
+
   test("CAGR-bearing reference path unchanged — the consensus still equals the reference and no fallback runs", async () => {
     llmStub.json = stubCompletion(Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 1.0, seg_b: 1.0 }])));
     setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
@@ -290,5 +338,19 @@ describe("runSizingPipeline — size-only 참조가 컨센서스 폴백을 막�
     // 폴백 미발사 — 웹 컨센서스 추출·LLM 선험 질의 모두 없음.
     expect(llmStub.prompts.join("\n")).not.toContain("웹 발췌 성장률 컨센서스 추출");
     expect(llmStub.prompts.join("\n")).not.toContain("공개된 시장 성장률 컨센서스");
+  });
+});
+
+describe("isRetiredSource — URL/label normalization", () => {
+  const retired = [{ label: "Global Research  Outlook 2030", url: "https://www.example.com/r/1/?utm=x" }];
+  test("URL match ignores scheme, www, query and trailing slash", () => {
+    expect(isRetiredSource(retired, { url: "http://example.com/r/1" })).toBe(true);
+  });
+  test("label match ignores case, spacing and punctuation", () => {
+    expect(isRetiredSource(retired, { label: "global research outlook-2030" })).toBe(true);
+  });
+  test("a different source is not retired; empty candidate never matches", () => {
+    expect(isRetiredSource(retired, { label: "Other Outlook", url: "https://example.com/r/2" })).toBe(false);
+    expect(isRetiredSource(retired, {})).toBe(false);
   });
 });

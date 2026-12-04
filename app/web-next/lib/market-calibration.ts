@@ -111,6 +111,48 @@ export function latestExternalReferenceRow(db: Db, industryId: string): External
   );
 }
 
+/** Sources a person retired (plain supersede: superseded_at set, superseded_by
+ * NULL). Rows replaced by a newer reference (superseded_by set) are NOT retired
+ * — they were updated, not rejected. The pipeline must never pick a retired
+ * source again from web search or the LLM prior; only a person can re-record it. */
+export function retiredExternalSources(db: Db, industryId: string): Array<{ label: string; url: string | null }> {
+  return (
+    db
+      .query(
+        "SELECT source_label, source_url FROM market_external_reference WHERE industry_id = ? AND superseded_at IS NOT NULL AND superseded_by IS NULL",
+      )
+      .all(industryId) as Array<{ source_label: string; source_url: string | null }>
+  ).map((r) => ({ label: r.source_label, url: r.source_url }));
+}
+
+const normLabel = (s: string): string =>
+  s
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s\p{P}\p{S}]+/gu, "");
+const normUrl = (u: string): string =>
+  u
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/[?#].*$/, "")
+    .replace(/\/+$/, "");
+
+/** True when a candidate source matches a retired one by URL (scheme, www,
+ * query and trailing slash ignored) or by label (case, spacing and
+ * punctuation ignored). */
+export function isRetiredSource(
+  retired: ReadonlyArray<{ label: string; url: string | null }>,
+  candidate: { label?: string | null; url?: string | null },
+): boolean {
+  const cu = candidate.url ? normUrl(candidate.url) : "";
+  const cl = candidate.label ? normLabel(candidate.label) : "";
+  return retired.some(
+    (r) => (cu !== "" && r.url != null && normUrl(r.url) === cu) || (cl !== "" && normLabel(r.label) === cl),
+  );
+}
+
 /** 참조 폐기 (amendment 2026-11-12c) — 사람이 기록 참조를 은퇴시킨다. 행은
  * 지워지지 않는다(추가 전용 보존): superseded_at만 남기고 superseded_by는
  * NULL(평문 폐기 — 후속 참조 없음). 완료된 분석은 당시 참조를 그대로 유지하고,

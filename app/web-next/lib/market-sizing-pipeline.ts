@@ -28,6 +28,8 @@ import {
   isCalibrationTriggered,
   relativeCagrGapPct,
   resolveExternalReference,
+  retiredExternalSources,
+  isRetiredSource,
   EXCLUSION_NOISE_BAND_PCT,
   ANCHOR_CITATION_TOLERANCE_PCT,
   type CalibrationSweepInject,
@@ -697,6 +699,15 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
   // 읽어 2·4단계 프롬프트에 제약으로 주입한다. 이전 버전의 격차와 함께
   // 주입되므로 재분석이 "단순 반복"이 아니라 수렴 방향으로 움직인다.
   const externalReference = resolveExternalReference(db, analysis.industry_id);
+  // Sources a person retired in the calibration loop — never auto-picked again
+  // (web search or LLM prior); only a person can re-record one.
+  const retiredSources = retiredExternalSources(db, analysis.industry_id);
+  const notRetired = (label?: string | null, url?: string | null): boolean =>
+    !isRetiredSource(retiredSources, { label, url });
+  const retiredPromptNote =
+    retiredSources.length > 0
+      ? ` 다음 출처는 사람이 폐기했으므로 제시하지 마세요: ${retiredSources.map((r) => r.label).join(", ")}.`
+      : "";
   const acceptedDrivers = acceptedCalibrationDrivers(db, analysis.industry_id);
   // amendment 2026-11-13a — 미수렴 상태에서 재분석이 도는 경우 파이프라인이
   // 결정론 스윕을 직접 실행해 그 결과를 다음 제약에 주입한다("몬테카를로로
@@ -1264,7 +1275,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
           schemaHint: `{"source_label":"출처명","url":"발췌 URL","excerpt_index":0,"target_year":2030,"size_b":3.5}`,
           numericFields: ["target_year", "size_b"],
         })
-      ).filter((it) => it.values.target_year > 2026); // 전망은 기준연도(2026) 이후만 유효
+      ).filter((it) => it.values.target_year > 2026 && notRetired(it.label, it.url)); // 전망은 기준연도(2026) 이후만 유효 + retired sources excluded
       const fc = forecastItems[0];
       if (fc) {
         sourceLabel = fc.label;
@@ -1291,9 +1302,9 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         // 3순위 폴백 — 기존 LLM 선험 경로 그대로.
         const efJson = await askJsonTracked(
           industry,
-          `이 산업의 공개된 미래 시장 전망치(특정 연도의 시장규모, 십억 달러)를 알고 있는가? JSON: {"available":true,"sourceLabel":"전망 출처(기관/리포트명)","targetYear":2030,"marketSize":3.5,"cagr":0.07,"note":"전망의 전제"}. 알려진 공개 전망이 없으면 {"available":false}만.`,
+          `이 산업의 공개된 미래 시장 전망치(특정 연도의 시장규모, 십억 달러)를 알고 있는가? JSON: {"available":true,"sourceLabel":"전망 출처(기관/리포트명)","targetYear":2030,"marketSize":3.5,"cagr":0.07,"note":"전망의 전제"}. 알려진 공개 전망이 없으면 {"available":false}만.${retiredPromptNote}`,
         );
-        if (efJson?.available === true) {
+        if (efJson?.available === true && notRetired(str(efJson.sourceLabel))) {
           sourceLabel = str(efJson.sourceLabel, "외부 전망 (검증 전)");
           targetYear = Math.round(num(efJson.targetYear, 2030));
           externalSize = num(efJson.marketSize, 0);
@@ -1380,7 +1391,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
           schemaHint: `{"source_label":"출처명","url":"발췌 URL","excerpt_index":0,"cagr":0.08}`,
           numericFields: ["cagr"],
         });
-        const first = cagrItems[0];
+        const first = cagrItems.find((it) => notRetired(it.label, it.url));
         if (first) {
           webConsensus = {
             cagrPct: Math.round(first.values.cagr * 1000) / 10,
@@ -1393,10 +1404,11 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         // 3순위 폴백 — 기존 LLM 선험 경로 그대로(문구·값 해석 불변).
         const tdJson = await askJsonTracked(
           industry,
-          `이 산업의 공개된 시장 성장률 컨센서스(주요 시장조사기관 전망의 대표값, 연평균, 소수)를 제시하세요. JSON: {"cagr":0.08,"sourceLabel":"출처 관점(예: 글로벌 리서치 기관 전망 평균)","note":"전제 한 문장"}. 신뢰할 공개 컨센서스를 모르면 {"cagr":null}.`,
+          `이 산업의 공개된 시장 성장률 컨센서스(주요 시장조사기관 전망의 대표값, 연평균, 소수)를 제시하세요. JSON: {"cagr":0.08,"sourceLabel":"출처 관점(예: 글로벌 리서치 기관 전망 평균)","note":"전제 한 문장"}. 신뢰할 공개 컨센서스를 모르면 {"cagr":null}.${retiredPromptNote}`,
         );
-        llmCagrFrac = typeof tdJson?.cagr === "number" ? tdJson.cagr : null;
-        llmSourceLabel = str(tdJson?.sourceLabel) || null;
+        const llmRetired = !notRetired(str(tdJson?.sourceLabel));
+        llmCagrFrac = !llmRetired && typeof tdJson?.cagr === "number" ? tdJson.cagr : null;
+        llmSourceLabel = llmRetired ? null : str(tdJson?.sourceLabel) || null;
       }
     }
     const td = resolveTopDownConsensus({
