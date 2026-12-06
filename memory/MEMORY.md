@@ -5,6 +5,7 @@
 | Date | Summary |
 |------|---------|
 | [2026-12-06](2026-12-06.md) | chore(trail): adopt trail learnings workflow + retain memory archive |
+| [2026-12-05](2026-12-05.md) | chore(codex): increase project instruction limit |
 | [2026-12-05](2026-12-05.md) | chore(upgrade): template upgrade wave 2026-12-04 (adopt-template dispositions) |
 | [2026-12-04](2026-12-04.md) | fix(s1): single external source for growth checks and full reference removal |
 | [2026-12-03](2026-12-03.md) | chore(toolchain): python key, setup-python read-step, bun image ARG |
