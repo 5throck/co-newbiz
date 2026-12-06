@@ -78,7 +78,7 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `platform-skill-lifecycle-manager` | 1.1.1 | active | pm | 2026-11-27 | — | — |
 | `pmi-planning` | 1.1.0 | active | pmi-agent | 2026-08-23 | — | Wave 5.8D — synthesis skill sequencing the other five M&A special-topics outputs |
 | `portfolio-fit-assessment` | 1.3.0 | active | group-review-agent | 2026-08-23 | — | Wave 5.8C — overlap finding + agenda-ranking formula (meeting M2 D-M2-2) |
-| `project-review` | 1.3.3 | active | pm | 2026-10-08 | — | Graph-aligned project review runbook refresh |
+| `project-review` | 1.3.4 | active | pm | 2026-10-08 | — | Graph-aligned project review runbook refresh |
 | `proxy-industry-chain` | 1.1.0 | active | quant-methodologist | 2026-08-23 | — | Wave 5.8F (design §9.3 market/proxy-chain group) — ADR-0006 statistical-hop-only grading rule |
 | `quality-of-earnings` | 1.2.1 | active | financial-analyst | 2026-10-28 | — | Wave 5.8G — EBITDA normalization bridge for Brown Field DD; customer-level inputs to cdd-08 |
 | `rag-scoring-framework` | 1.1.0 | active | process-governance-manager | 2026-08-23 | — | Wave 5.8I (design §9.3 RAG/quality + deal-execution axis C groups) — ADR-0016 priority-ordered (not weighted-average) overall grade |
