@@ -6,6 +6,7 @@ lang_reason: source-material
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+- **[2026-12-06]**: **Changed**: lift the recorded `test-suites.json` opt-out (T-20261129-017) — the template `unit-tests` job now provisions Python + Chromium (PR #2405), so `bun scripts/test-runner.ts all` runs the unit + scenarios + visual suites on the generic leg.
 - **[2026-12-06]**: fix(deps): patch `app/web-next` advisories — pin `cross-spawn` to 7.1.1 and `effect` to 3.22.1 via scoped `overrides` (both transitive via `prisma`); clears the critical/high GHSA findings (GHSA-GHV9-86VM-4V8M, GHSA-M6QR-M48X-3XHH, GHSA-W3GC-668G-RF8F, GHSA-7589-6FVF-X4PW). Only `app/web-next/bun.lock` re-resolved; the remaining `fast-uri` 3.1.8 findings are moderate/low.
 - **[2026-12-06]**: chore(upgrade): template sync v0.33.0 (46 file(s) delivered; engine-scaffolded — edit or merge before commit; see templates/CHANGELOG.md v0.33.0)
 
