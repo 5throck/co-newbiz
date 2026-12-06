@@ -1,12 +1,5 @@
 {
   "mcpServers": {
-    "graft": {
-      "command": "graft",
-      "args": [
-        "mcp"
-      ],
-      "enabled": false
-    },
     "trail": {
       "command": "trail",
       "args": [
