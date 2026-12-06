@@ -44,7 +44,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { startApp, type TestApp } from "../scenarios/_support/harness.ts";
-import { launchBrowser, loginThroughUi, visit, type Session } from "../scenarios/_support/browser.ts";
+import { browserAvailable, launchBrowser, loginThroughUi, visit, type Session } from "../scenarios/_support/browser.ts";
 import type { Browser } from "../scenarios/_support/playwright.ts";
 import { getDb } from "../../db/client.ts";
 import { seedS1ToS12Demo, seedGreenfieldS1ToS12Demo } from "../../scripts/co-newbiz/seed-s1-s12-demo.ts";
@@ -96,6 +96,10 @@ let browser: Browser;
 let session: Session;
 
 beforeAll(async () => {
+  if (!browserAvailable()) {
+    console.log("⚠️  Chromium unavailable — skipping the visual suite (install: bunx playwright install chromium).");
+    return;
+  }
   app = await startApp("visual-smoke", {
     seed: async ({ dbPath, adminId, analystId }) => {
       // Both-track demo fixture (the seeds run the migrations themselves), then
@@ -216,7 +220,7 @@ function expectGeometry(track: string, stage: string, geo: Geometry, slot: "deal
   }
 }
 
-describe("stage-path visual/layout smoke (both tracks, 12 paths each)", () => {
+describe.skipIf(!browserAvailable())("stage-path visual/layout smoke (both tracks, 12 paths each)", () => {
   // Seeded fixture ids, read from the scratch DB after startApp seeded it.
   const trackIds = (): Array<{ track: string; opp: string; proj: string }> => {
     const rows = app.readDb(

@@ -2,11 +2,39 @@
 // Chromium, falling back to an installed Chrome), the UI login +
 // forced-password-change flow, and the axe-core gate.
 import { randomBytes } from "node:crypto";
-import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page } from "./playwright.ts";
 import type { TestApp } from "./harness.ts";
 
 const AXE_PATH = resolve(import.meta.dirname, "..", "..", "..", "app", "web-next", "node_modules", "axe-core", "axe.min.js");
+
+/**
+ * True when a launchable Chromium is present: the bundled Playwright executable
+ * or a system Chrome install (the launchBrowser channel fallback). Browser-less
+ * legs skip the visual/scenario suites instead of failing the job.
+ */
+export function browserAvailable(): boolean {
+  const candidates: string[] = [];
+  try {
+    const bundled = chromium.executablePath();
+    if (bundled) candidates.push(bundled);
+  } catch {
+    /* no bundled executable */
+  }
+  const systemChrome: Record<string, string[]> = {
+    darwin: ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"],
+    win32: [
+      process.env.PROGRAMFILES ? join(process.env.PROGRAMFILES, "Google", "Chrome", "Application", "chrome.exe") : "",
+      process.env["PROGRAMFILES(X86)"]
+        ? join(process.env["PROGRAMFILES(X86)"], "Google", "Chrome", "Application", "chrome.exe")
+        : "",
+    ],
+    linux: ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"],
+  };
+  candidates.push(...(systemChrome[process.platform] ?? []));
+  return candidates.some((p) => p.length > 0 && existsSync(p));
+}
 
 export async function launchBrowser(): Promise<Browser> {
   try {

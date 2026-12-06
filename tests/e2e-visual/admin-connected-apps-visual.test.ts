@@ -20,7 +20,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { startApp, type TestApp } from "../scenarios/_support/harness.ts";
-import { launchBrowser, loginThroughUi, visit, type Session } from "../scenarios/_support/browser.ts";
+import { browserAvailable, launchBrowser, loginThroughUi, visit, type Session } from "../scenarios/_support/browser.ts";
 import type { Browser } from "../scenarios/_support/playwright.ts";
 import { getDb } from "../../db/client.ts";
 import { registerClient } from "../../db/lib/oauth.ts";
@@ -32,6 +32,10 @@ let browser: Browser;
 let admin: Session;
 
 beforeAll(async () => {
+  if (!browserAvailable()) {
+    console.log("⚠️  Chromium unavailable — skipping the visual suite (install: bunx playwright install chromium).");
+    return;
+  }
   app = await startApp("admin-connected-apps", {
     seed: ({ dbPath }) => {
       const db = getDb(dbPath);
@@ -67,7 +71,7 @@ afterAll(async () => {
   await app?.stop();
 });
 
-describe("/admin/connected-apps visual smoke", () => {
+describe.skipIf(!browserAvailable())("/admin/connected-apps visual smoke", () => {
   test("fleet table renders both chip states with one action per row, under the admin nav entry", async () => {
     mkdirSync(OUT_DIR, { recursive: true });
     const page = admin.page;
