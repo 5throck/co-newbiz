@@ -1,23 +1,23 @@
 {
   "schemaVersion": 2,
-  "timestamp": "2026-12-06T09:19:56.750Z",
+  "timestamp": "2026-12-06T10:03:40.064Z",
   "project": "co-newbiz",
   "templateVersion": "0.33.0",
-  "templateSha": "c669d515c1034be2c977e8dc35e6250dbf4f880d",
-  "baseSha": "93537ee0671f8bf88ee02836f31d6fea076f8838",
+  "templateSha": "448eb97106e56172a205753c964e9cf7e7dcae5e",
+  "baseSha": "9343d3c8cbaa64cdd642fcec7098b6c9d2a0da01",
   "files": [
-    ".agents/mcp.json",
-    ".agents/skills/project-review/SKILL.md",
-    ".claude/skills/project-review/SKILL.md",
-    ".codex/skills/project-review/SKILL.md",
-    ".gemini/skills/project-review/SKILL.md",
-    ".hermes/skills/project-review/SKILL.md",
-    "external-deps.json",
+    ".agents/skills/sync/SKILL.md",
+    ".claude/skills/sync/SKILL.md",
+    ".codex/skills/sync/SKILL.md",
+    ".gemini/skills/sync/SKILL.md",
+    ".github/workflows/ci.yml",
+    ".hermes/skills/sync/SKILL.md",
     "scripts/SCRIPTS.md",
-    "scripts/generate-skill-graph.ts",
     "skills/SKILLS.md",
-    "skills/project-review/SKILL.md",
-    "template-version.txt"
+    "skills/sync/SKILL.md",
+    "template-version.txt",
+    "scripts/battery.ts",
+    "scripts/merge-gate.ts"
   ],
   "baselines": {
     ".githooks/commit-msg": {
@@ -99,6 +99,21 @@
       "hash": "f9ea13c1a5e458fc4db88f227da9982fa889f342a11be3d8a77cc5282d3d97e1",
       "templateVersion": "0.33.0",
       "blob": "9faba3c5bb16197509b7b11ea72ae249c7405a85"
+    },
+    "scripts/battery.ts": {
+      "hash": "91f1627f7c43b682ddd47aaa6b4892c093745a8da24bfd559a0982b03f04dee2",
+      "templateVersion": "0.33.0",
+      "blob": "223bcf8e404f42b67822338c54c2e845f2efd3ba"
+    },
+    "scripts/merge-gate.ts": {
+      "hash": "f2cb1e77caac844f917456e7d10d878ed12aef7e9253fc99e2de8291a74b8e9f",
+      "templateVersion": "0.33.0",
+      "blob": "25885876d173094aecef54dd7eae1315db1ce103"
+    },
+    "skills/sync/SKILL.md": {
+      "hash": "204b4ff67534c9aa33a236b30c4136319e9d92af39688c95b49561c6289d4c87",
+      "templateVersion": "0.33.0",
+      "blob": "2175cdbeb6a8e14db7ae09c0f932f3f86a7f577d"
     },
     "scripts/generate-skill-graph.ts": {
       "hash": "44dd9cefba3ee4aa2749fdfbb016402b4c5bb23593c1f17d6ab8b5d3ba102395",
@@ -514,11 +529,6 @@
       "hash": "95f07999d9d0fd85135c93b97ff80150a4ac5fb7dd49467041659696add1867d",
       "templateVersion": "0.32.2",
       "blob": "32c8d3afdccbf50d3c65fd4cdc254fb789377bbd"
-    },
-    "skills/sync/SKILL.md": {
-      "hash": "f6a8303d5d566388b9f138bf011e18aec4da9bc509ba6a19ad9a87ee26a2db16",
-      "templateVersion": "0.32.2",
-      "blob": "98b86b7e987bae9a60422b1ac227a3fe5fe17e00"
     },
     "scripts/external-deps.ts": {
       "hash": "c42007ee326898fc62a3870db3d075f822af9c98f3c8fd77d296339f97ebf57e",
@@ -2556,6 +2566,14 @@
       "severity": "INFO"
     },
     {
+      "path": ".github/workflows/ci.yml",
+      "policy": "MERGE_MANAGED",
+      "pass": "MERGE",
+      "verdict": "MERGE",
+      "detail": "ci.yml merge delivered — template-owned jobs authoritative, PROJECT-JOBS region preserved",
+      "severity": "INFO"
+    },
+    {
       "path": "AGENTS.md",
       "policy": "MERGE_MANAGED",
       "pass": "DOCS_MERGE",
@@ -2857,16 +2875,19 @@
       "severity": "INFO"
     },
     {
-      "path": "scripts/generate-skill-graph.ts",
+      "path": "scripts/battery.ts",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: scripts/",
-      "verdict": "ADOPT",
-      "detail": "2.3.1 → 2.3.2 — version-gated delivery over the delivered baseline",
-      "baseline": {
-        "hash": "0b44a06bac1ac5da467ec1530d251ff682817b9cf1baea83a0b48204f998abd0",
-        "templateVersion": "0.32.2",
-        "blob": "b0373451abe0a66f22b801ed2c1c624953e14bed"
-      },
+      "verdict": "NEW",
+      "detail": "delivered (none) → 1.2.0",
+      "severity": "INFO"
+    },
+    {
+      "path": "scripts/merge-gate.ts",
+      "policy": "SYNC",
+      "pass": "SYNC_IF_NEWER: scripts/",
+      "verdict": "NEW",
+      "detail": "delivered (none) → 1.0.0",
       "severity": "INFO"
     },
     {
@@ -3222,19 +3243,6 @@
       "severity": "WARN"
     },
     {
-      "path": "skills/project-review/SKILL.md",
-      "policy": "SYNC",
-      "pass": "SYNC_IF_NEWER: skills/",
-      "verdict": "ADOPT",
-      "detail": "1.3.4 → 1.3.5 — version-gated whole-directory delivery over the delivered baseline",
-      "baseline": {
-        "hash": "b16ddbc9c0ab873bc6756b8b340a9c821fc44f9313508a96fb67b47a10f66a98",
-        "templateVersion": "0.33.0",
-        "blob": "343b76cac82bc1f29b708a361b7edd970d4c88f0"
-      },
-      "severity": "INFO"
-    },
-    {
       "path": "skills/translate/SKILL.md",
       "policy": "SYNC",
       "pass": "SYNC_IF_NEWER: skills/",
@@ -3294,6 +3302,19 @@
       "verdict": "DRIFT_PRESERVE",
       "detail": "same-version content drift — project copy PRESERVED (ADR-0085 D3)",
       "severity": "WARN"
+    },
+    {
+      "path": "skills/sync/SKILL.md",
+      "policy": "SYNC",
+      "pass": "SYNC_IF_NEWER: skills/",
+      "verdict": "ADOPT",
+      "detail": "1.11.1 → 1.12.0 — version-gated whole-directory delivery over the delivered baseline",
+      "baseline": {
+        "hash": "f6a8303d5d566388b9f138bf011e18aec4da9bc509ba6a19ad9a87ee26a2db16",
+        "templateVersion": "0.32.2",
+        "blob": "98b86b7e987bae9a60422b1ac227a3fe5fe17e00"
+      },
+      "severity": "INFO"
     },
     {
       "path": "skills/documentation-writing/SKILL.md",
@@ -4312,8 +4333,8 @@
       "path": ".agents/mcp.json",
       "policy": "CORRECTIVE",
       "pass": "GRAFT_TRAIL_MCP",
-      "verdict": "UPDATE",
-      "detail": "graft-era entries removed: graft",
+      "verdict": "SKIP",
+      "detail": "clean — no graft-era entries, trail present",
       "severity": "INFO"
     },
     {
@@ -4352,8 +4373,8 @@
       "path": "external-deps.json",
       "policy": "PROJECT_STATE",
       "pass": "EXTERNAL DEPS",
-      "verdict": "ADOPT",
-      "detail": "dep humanize: compatibility_test passed — pin v1.0.8 → v1.0.9 (commit 1b68bd7e1ec62529f622e1b208edf042981b6a9a recorded)",
+      "verdict": "SKIP",
+      "detail": "dep humanize: upstream check — pin v1.0.9 is current (latest of 10 upstream tags) — hold, no-op",
       "severity": "INFO"
     },
     {
