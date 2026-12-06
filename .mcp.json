@@ -1,5 +1,6 @@
 {
   "mcpServers": {
+    "trail": { "command": "trail", "args": ["mcp"] },
     "co-newbiz": {
       "command": "bun",
       "args": [
@@ -10,12 +11,6 @@
       ],
       "env": {},
       "timeout": 300000
-    },
-    "trail": {
-      "command": "trail",
-      "args": [
-        "mcp"
-      ]
     }
   }
 }
