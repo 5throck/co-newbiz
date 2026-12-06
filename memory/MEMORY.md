@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-06](2026-12-06.md) | chore(trail): adopt trail learnings workflow + retain memory archive |
 | [2026-12-05](2026-12-05.md) | chore(upgrade): template upgrade wave 2026-12-04 (adopt-template dispositions) |
 | [2026-12-04](2026-12-04.md) | fix(s1): single external source for growth checks and full reference removal |
 | [2026-12-03](2026-12-03.md) | chore(toolchain): python key, setup-python read-step, bun image ARG |
@@ -11,7 +12,7 @@
 | [2026-12-01](2026-12-01.md) | ci(ci): workspace sync (8 files) |
 | [2026-11-30](2026-11-30.md) | chore(upstream): retire LOCAL-PATCH U-20261129-007/-008 — delivered v2.75.0 audit + v1.26.0 runner, axe-sweep budget moves to test-suites.json |
 | [2026-11-29](2026-11-29.md) | fix(docker): ship the scheduler import surface in the runtime image (prod tick dead since ~Nov 20) |
-| [2026-11-28](2026-11-28.md) | fix(admin-ui): stop `시/분` selects overflowing their labels in the schedule cron quick-picker |
+| 2026-11-28 | fix(admin-ui): stop `시/분` selects overflowing their labels in the schedule cron quick-picker |
 | 2026-11-27 | test: stop web-research test seams leaking across files; drop unused WACC breakdown strings |
 | 2026-11-26 | feat(s8): run KRX beta and ECOS rate collection from the WACC page |
 | 2026-11-25 | feat(s8): hide excluded-target cases and block GO on stale target selection or adoption (ADR-0206) |

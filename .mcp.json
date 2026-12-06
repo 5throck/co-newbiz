@@ -1,5 +1,11 @@
 {
   "mcpServers": {
+    "trail": {
+      "command": "trail",
+      "args": [
+        "mcp"
+      ]
+    },
     "co-newbiz": {
       "command": "bun",
       "args": [
