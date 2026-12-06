@@ -78,7 +78,7 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `platform-skill-lifecycle-manager` | 1.1.1 | active | pm | 2026-11-27 | — | — |
 | `pmi-planning` | 1.1.0 | active | pmi-agent | 2026-08-23 | — | Wave 5.8D — synthesis skill sequencing the other five M&A special-topics outputs |
 | `portfolio-fit-assessment` | 1.3.0 | active | group-review-agent | 2026-08-23 | — | Wave 5.8C — overlap finding + agenda-ranking formula (meeting M2 D-M2-2) |
-| `project-review` | 1.3.4 | active | pm | 2026-10-08 | — | Graph-aligned project review runbook refresh |
+| `project-review` | 1.3.5 | active | pm | 2026-12-05 | — | Graph-aligned project review runbook refresh |
 | `proxy-industry-chain` | 1.1.0 | active | quant-methodologist | 2026-08-23 | — | Wave 5.8F (design §9.3 market/proxy-chain group) — ADR-0006 statistical-hop-only grading rule |
 | `quality-of-earnings` | 1.2.1 | active | financial-analyst | 2026-10-28 | — | Wave 5.8G — EBITDA normalization bridge for Brown Field DD; customer-level inputs to cdd-08 |
 | `rag-scoring-framework` | 1.1.0 | active | process-governance-manager | 2026-08-23 | — | Wave 5.8I (design §9.3 RAG/quality + deal-execution axis C groups) — ADR-0016 priority-ordered (not weighted-average) overall grade |
@@ -95,7 +95,7 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `stage-gate-governance` | 1.4.3 | active | process-governance-manager | 2026-10-27 | — | Wave 5.8C — Screening-DD-Entity IC-Group IC sequence + 6-item Kill Criteria list |
 | `standup-synthesizer` | 1.1.0 | active | pm | 2026-11-06 | — | Daily standup digest synthesizer aggregating commits, issues, PRs, and blockers |
 | `strategic-fit-screening` | 1.2.0 | active | process-governance-manager | 2026-11-22 | — | ADR-0051 (PR-10 workflow concretization) — entity-level knock-out + scorecard screen at first gate per chk-strategic-fit; thresholds adopted policy (DEC-20260909-03); rationale + deterministic go/hold/kill recommendation chip, human records the gate decision (ADR-0192/ADR-0053) |
-| `sync` | 1.11.1 | active | automation-engineer | 2026-12-03 | — | Full project sync pipeline — lifecycle, audit, publish, commit, push, PR. Reassigned from lifecycle-manager — same orphan cause as security-scan |
+| `sync` | 1.12.0 | active | automation-engineer | 2026-12-06 | — | Full project sync pipeline — lifecycle, audit, publish, commit, push, PR. Reassigned from lifecycle-manager — same orphan cause as security-scan |
 | `systematic-market-sizing` | 1.5.0 | active | market-intelligence-agent | 2026-09-03 | — | — |
 | `talent-pipeline-planning` | 1.1.0 | active | hr-integration-agent | 2026-08-23 | — | Wave 5.8C — Green Field local labor-market supply assessment |
 | `target-costing-analysis` | 1.1.0 | experimental | quant-methodologist | — | — | Added by fleet resync reconcile backfill (2026-09-22) |
