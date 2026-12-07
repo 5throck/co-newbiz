@@ -2706,11 +2706,7 @@
         ".agents/skills/gateguard/SKILL.md",
         ".codex/skills/gateguard/SKILL.md",
         ".hermes/skills/gateguard/SKILL.md"
-      ],
-      "usage": {
-        "sessions": 1,
-        "last_used": "2026-11-29"
-      }
+      ]
     },
     {
       "id": "skill:root/greenfield-feasibility",
@@ -3808,11 +3804,7 @@
         ".agents/skills/sync/SKILL.md",
         ".codex/skills/sync/SKILL.md",
         ".hermes/skills/sync/SKILL.md"
-      ],
-      "usage": {
-        "sessions": 1,
-        "last_used": "2026-11-29"
-      }
+      ]
     },
     {
       "id": "skill:root/systematic-market-sizing",

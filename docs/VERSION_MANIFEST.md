@@ -1,6 +1,6 @@
 # VERSION_MANIFEST.md
 
-**Generated**: 2026-12-06T13:32:50.050Z
+**Generated**: 2026-12-07T03:11:48.390Z
 **Manifest Version**: 1.0
 **Location**: docs/VERSION_MANIFEST.md
 
@@ -10,7 +10,7 @@
 
 - **Agents**: 45
 - **Skills**: 109
-- **Scripts**: 225 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Scripts**: 226 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 7
 
 ---
@@ -246,6 +246,7 @@
 | dart.ts | 1.0.0 | scripts/co-newbiz/jobs/collect/dart.ts | N/A |
 | db-export.ts | 1.0.0 | scripts/co-newbiz/db-export.ts | fs |
 | db-integrity.ts | 1.0.2 | scripts/co-newbiz/db-integrity.ts | N/A |
+| delegate.ts | 1.2.0 | scripts/delegate.ts | child_process, fs, path |
 | demo.ts | 1.0.0 | scripts/co-newbiz/demo.ts | fs, path |
 | dependency-audit.ts | 1.4.1 | scripts/dependency-audit.ts | fs, path |
 | deploy-handbook.ts | 1.1.2 | scripts/handbook/deploy-handbook.ts | child_process, fs, path |
@@ -319,7 +320,7 @@
 | manual-capture.ts | 1.2.0 | scripts/co-newbiz/manual-capture.ts | fs, module, path |
 | mcp-coverage.ts | 1.0.0 | scripts/co-newbiz/mcp-coverage.ts | fs, js-yaml, path, url |
 | md-to-ooxml.ts | 1.2.0 | scripts/md-to-ooxml.ts | fs, path |
-| merge-gate.ts | 1.0.0 | scripts/merge-gate.ts | fs, path |
+| merge-gate.ts | 1.1.0 | scripts/merge-gate.ts | fs, path |
 | migrate-quality-gates.ts | 1.1.3 | scripts/migrate-quality-gates.ts | fs, js-yaml, path |
 | model.ts | 1.0.0 | scripts/co-newbiz/model.ts | N/A |
 | nav-utils.ts | 1.0.1 | scripts/handbook/nav-utils.ts | fs, path |
