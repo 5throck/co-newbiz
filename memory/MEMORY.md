@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-08](2026-12-08.md) | docs(docs): workspace sync (1 file) |
 | [2026-12-07](2026-12-07.md) | chore(delivery): add scripts/delegate.ts v1.2.0 and scripts/merge-gate.ts v1.1.0 with SCRIPTS.md rows (T-20261207-009) |
 | [2026-12-06](2026-12-06.md) | chore(trail): adopt trail learnings workflow + retain memory archive |
 | [2026-12-05](2026-12-05.md) | chore(codex): increase project instruction limit |
@@ -12,7 +13,7 @@
 | [2026-12-03](2026-12-03.md) | chore(toolchain): python key, setup-python read-step, bun image ARG |
 | [2026-12-02](2026-12-02.md) | fix(ci): raise docker publish job timeout to 45m for QEMU arm64 build |
 | [2026-12-01](2026-12-01.md) | ci(ci): workspace sync (8 files) |
-| [2026-11-30](2026-11-30.md) | chore(upstream): retire LOCAL-PATCH U-20261129-007/-008 — delivered v2.75.0 audit + v1.26.0 runner, axe-sweep budget moves to test-suites.json |
+| 2026-11-30 | chore(upstream): retire LOCAL-PATCH U-20261129-007/-008 — delivered v2.75.0 audit + v1.26.0 runner, axe-sweep budget moves to test-suites.json |
 | 2026-11-29 | fix(docker): ship the scheduler import surface in the runtime image (prod tick dead since ~Nov 20) |
 | 2026-11-28 | fix(admin-ui): stop `시/분` selects overflowing their labels in the schedule cron quick-picker |
 | 2026-11-27 | test: stop web-research test seams leaking across files; drop unused WACC breakdown strings |
