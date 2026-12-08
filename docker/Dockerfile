@@ -57,6 +57,14 @@ RUN cd app/web-next && bun run prisma:generate && bun run build
 FROM oven/bun:${BUN_VERSION} AS runtime
 LABEL org.opencontainers.image.source=https://github.com/5throck/co-newbiz
 LABEL org.opencontainers.image.description="co-newbiz web + API (Next.js on Bun)"
+# Which commit this image was built from. Stamped at build time so "which
+# commit is deployed?" is answerable from metadata alone: CI passes GITHUB_SHA,
+# scripts/deploy-web.ts --build passes `git rev-parse HEAD`, and
+# docker-compose.yml forwards CO_NEWBIZ_REVISION (default "unknown"). An image
+# labelled "unknown" predates 2026-12-08 — identify it with the content check
+# in docs/runbooks/deployment.md §8 instead.
+ARG CO_NEWBIZ_REVISION=unknown
+LABEL org.opencontainers.image.revision=${CO_NEWBIZ_REVISION}
 ENV NODE_ENV=production
 # Boot applies pending migrations and bootstraps the first admin account
 # automatically (app/web-next/instrumentation.ts). Do NOT point

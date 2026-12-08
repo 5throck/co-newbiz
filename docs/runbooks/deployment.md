@@ -67,9 +67,44 @@ Deployment maps one-to-one onto the ADR-0014 discipline:
 2. **Migrate** — server boot applies pending migrations automatically (`CO_NEWBIZ_BOOTSTRAP_MIGRATIONS=auto`, `app/web-next/instrumentation.ts`); a fresh volume also bootstraps the first admin account (a random password is written once to `<data-dir>/bootstrap-admin-password.txt`, permissions 0600 — read it from inside the container: `docker exec co-newbiz-web cat /repo/db/data/bootstrap-admin-password.txt`, then delete the file after the first login; the container log never contains it).
 3. **Health check after** — `bun scripts/deploy-web.ts` polls `http://127.0.0.1:7749/api/health` and fails loudly (with rollback hints) if it does not pass. On failure: tag the previous image back (the script prints the exact `docker tag` command) and follow §6 for the database half — code rollback and DB rollback remain separate, sequenced actions.
 
-Layout: host port **7749** → container 7749 (compose `127.0.0.1:7749:7749` — loopback-bound: a TRUST_PROXY_HEADERS precondition, since an interface-wide binding would let a LAN peer hit 7749 directly and spoof CF-Connecting-IP; the dev server runs on 7748; 8787 is taken by an unrelated local Docker service). The database lives in the `co-newbiz-data` named volume mounted at the app's own `<repo>/db/data` directory — never point `CO_NEWBIZ_DB_PATH` elsewhere, because `db/client.ts` derives the migrations location from the DB path's grandparent directory — so container replacement never touches data. Secrets live only in the host-local `.env.prod` (create from the Production section of `.env.sample`; gitignored, never baked into the image). The image is public (owner decision 2026-11-20; anonymous pull verified on the deployment host), so no `docker login` is needed — a PAT login would only be required if the image visibility were ever flipped back to private.
+Layout: host port **7749** → container 7749 (compose `127.0.0.1:7749:7749` — loopback-bound: a TRUST_PROXY_HEADERS precondition, since an interface-wide binding would let a LAN peer hit 7749 directly and spoof CF-Connecting-IP; the dev server runs on 7748; 8787 is taken by an unrelated local Docker service). The database lives in the `co-newbiz-data` named volume mounted at the app's own `<repo>/db/data` directory — never point `CO_NEWBIZ_DB_PATH` elsewhere, because `db/client.ts` derives the migrations location from the DB path's grandparent directory — so container replacement never touches data. Secrets live only in the host-local `.env.prod` (create from the Production section of `.env.sample`; gitignored, never baked into the image). The image is public (owner decision 2026-11-20; anonymous pull verified on the deployment host), so no `docker login` is needed — a PAT login would only be required if the image visibility were ever flipped back to private. While the Actions billing block is in force, anonymous pull can still fail; see “Pull path vs local build path” below.
 
 §7 post-deployment checks apply unchanged: scheduled jobs stay registered at the **host OS scheduler** (launchd) per ADR-0019 — the container runs no in-process timers, and container replacement must not disturb the host scheduler registrations.
+
+### Pull path vs local build path (when CI publish is blocked)
+
+Pulling is the preferred path: `bun scripts/deploy-web.ts` deploys the CI-built `ghcr.io/5throck/co-newbiz-web:latest`. That path assumes GitHub Actions is publishing. While this account's Actions billing is blocked, it is not:
+
+- `.github/workflows/docker.yml` fails within seconds at job start (`The job was not started because recent account payments have failed or your spending limit needs to be increased`), so `latest` stops advancing — measured 2026-12-08, the local `:latest` was three weeks stale.
+- `docker compose pull web` fails with `error from registry: unauthorized`. The package is public by owner decision (2026-11-20), but the billing block also took away the anonymous pull path.
+
+In that state **`bun scripts/deploy-web.ts --build` is the supported deployment path.** It runs the same ADR-0014 order (entrypoint backup → boot migrations → `/api/health` gate); the only difference is that the image is built from the working tree instead of pulled, which roughly doubles deploy time. Restore the pull path once billing is healthy and `docker.yml` publishes again — no runbook change is needed, because the script's default (no `--build`) is still pull.
+
+#### Confirming which commit is deployed
+
+Local builds stamp `org.opencontainers.image.revision` with `git rev-parse HEAD` (`deploy-web.ts --build` exports it, `docker-compose.yml` forwards it as a build arg, and CI passes `GITHUB_SHA`). Read it back:
+
+```bash
+docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/5throck/co-newbiz-web:latest
+```
+
+A manual build outside the script must pass the arg itself:
+
+```bash
+CO_NEWBIZ_REVISION=$(git rev-parse HEAD) docker compose build web
+# or: docker build -f docker/Dockerfile --build-arg CO_NEWBIZ_REVISION=$(git rev-parse HEAD) -t ghcr.io/5throck/co-newbiz-web:latest .
+```
+
+If the label prints `unknown` or nothing, the image predates 2026-12-08. Identify it by content — sha256 of the three files that have been used to distinguish deployed commits, compared between the tree and the image:
+
+```bash
+for f in client-identity.ts request-path.ts security-headers.ts; do
+  printf '%-22s tree  %s\n' "$f" "$(shasum -a 256 "app/web-next/lib/$f" | cut -d' ' -f1)"
+  printf '%-22s image %s\n' "$f" "$(docker run --rm --entrypoint sha256sum ghcr.io/5throck/co-newbiz-web:latest "/repo/app/web-next/lib/$f" | cut -d' ' -f1)"
+done
+```
+
+Equal hashes for all three mean the image carries the checked-out tree; any mismatch means the image is older (or newer) than the tree.
 
 ### Optional Monte Carlo engine layer (`SIM_GPU` build argument)
 

@@ -89,3 +89,30 @@ docker compose up -d --force-recreate web   # plain docker restart replays the d
 ### Non-goals (v1) and rollback
 
 Not in v1: **self-healing** — the probe never runs `--force-recreate` itself (an automated recreate could race an active deploy or an operator's intervention; a `--remediate` mode is a v2 candidate); no host-side SMTP/webhook alerting; no monitoring of `cloudflared` itself (the tunnel container has its own health state); no probe of the dev server (7748). The probe is strictly read-only — one `docker inspect`, one HTTP GET, zero DB writes, zero secrets held. Rollback is the inverse of registration: `launchctl bootout gui/$UID/org.bizknights.co-newbiz.prod.portprobe`, delete the plist, remove the script/template/test, and (optionally) the log file — no persistent state beyond the log.
+
+## Addendum (2026-12-08): Local Build as Supported Deploy Path + Image Revision Label
+
+**Status: implemented (2026-12-08, T-20261208-009).** Extends REQ-P3/REQ-P4 without changing them: the pull-based CI path stays the preferred one. This addendum makes the local build a first-class, documented path for states where the published image cannot be used, and makes the deployed commit readable from image metadata.
+
+### Context
+
+Measured 2026-12-08 on merge commit `c9cb8e69`: `.github/workflows/docker.yml` failed in ~3 s with the account-level GitHub Actions billing message (no image published), and `docker compose pull web` failed with `error from registry: unauthorized` although the package is public by the 2026-11-20 owner decision. The local `:latest` was three weeks stale (revision `a7733435`, 2026-11-19). `deploy-web.ts --build` was therefore the only working deploy path, but `docker compose build` set no `org.opencontainers.image.revision` label, so "which commit is deployed?" required a manual content diff.
+
+### Requirements
+
+- REQ-P12: every image built by the supported paths carries `org.opencontainers.image.revision` equal to the source commit — CI (`GITHUB_SHA`), `deploy-web.ts --build` (`git rev-parse HEAD`), and a manual compose build that exports `CO_NEWBIZ_REVISION`. No runtime behaviour changes.
+- REQ-P13: the deployment runbook (EN + KO) states that the pull path is preferred while Actions billing is healthy, that `deploy-web.ts --build` is the supported path while it is blocked, and how to confirm the deployed commit (label first, content check as fallback).
+
+### Design
+
+- `docker/Dockerfile` runtime stage: `ARG CO_NEWBIZ_REVISION=unknown` → `LABEL org.opencontainers.image.revision=${CO_NEWBIZ_REVISION}` alongside the existing source/description labels. `unknown` is the sentinel for images built before the label existed.
+- `docker-compose.yml`: `build.args.CO_NEWBIZ_REVISION: ${CO_NEWBIZ_REVISION:-unknown}` — the shell environment is the single injection point.
+- `scripts/deploy-web.ts` (1.2.0): in the `--build` branch, read `git rev-parse HEAD`, export `CO_NEWBIZ_REVISION`, log the revision, and after a passing health check print the deployed image's revision label. The pull branch is unchanged.
+- `.github/workflows/docker.yml`: both the PR build and the publish job pass `CO_NEWBIZ_REVISION=${{ github.sha }}`, so a published image is self-identifying too.
+- Runbook: new §8 subsection "Pull path vs local build path (when CI publish is blocked)" in `deployment.md` and `deployment_ko.md`; the public-image sentence now points at it.
+
+### Verification
+
+- [x] `docker build --build-arg CO_NEWBIZ_REVISION=$(git rev-parse HEAD) -f docker/Dockerfile -t co-newbiz-web:label-check .` succeeds and `docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' co-newbiz-web:label-check` prints the HEAD SHA (no container restart).
+- [x] `bun scripts/audit.ts` exit 0.
+- [ ] Restore the pull path when billing is healthy and `docker.yml` publishes again, then confirm `sha-<commit>` exists for the deployed commit.
