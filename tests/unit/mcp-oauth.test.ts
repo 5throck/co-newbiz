@@ -12,6 +12,7 @@ import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { EDGE_HEADER, EDGE_SECRET } from "./helpers/edge-identity.ts";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-mcp-oauth.sqlite");
@@ -20,15 +21,21 @@ const ORIGIN = "http://localhost:7748";
 process.env.CO_NEWBIZ_PUBLIC_ORIGIN = ORIGIN;
 const RESOURCE = `${ORIGIN}/api/mcp`;
 
-// T-20261208-006 class 1: the OAuth surface keys callers on the trusted
-// CF-Connecting-IP only when Cloudflare is declared as the edge. The suite
-// declares it for the whole file and restores the environment afterwards.
+// T-20261208-006 class 1 / T-20261208-007 item 1: the OAuth surface keys
+// callers on the trusted CF-Connecting-IP only when Cloudflare is declared as
+// the edge AND the request carries the edge-injected secret. The suite
+// declares both for the whole file and restores the environment afterwards.
 const TRUST_ENV = "CO_NEWBIZ_TRUST_PROXY_HEADERS";
+const EDGE_ENV = "CO_NEWBIZ_EDGE_SECRET";
 const PREVIOUS_TRUST = process.env[TRUST_ENV];
+const PREVIOUS_EDGE = process.env[EDGE_ENV];
 process.env[TRUST_ENV] = "cloudflare";
+process.env[EDGE_ENV] = EDGE_SECRET;
 afterAll(() => {
   if (PREVIOUS_TRUST === undefined) delete process.env[TRUST_ENV];
   else process.env[TRUST_ENV] = PREVIOUS_TRUST;
+  if (PREVIOUS_EDGE === undefined) delete process.env[EDGE_ENV];
+  else process.env[EDGE_ENV] = PREVIOUS_EDGE;
 });
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -426,7 +433,7 @@ describe("no agent or service-account tokens (boundary #1)", () => {
       registerRoute.POST(
         new Request(`${ORIGIN}/api/oauth/register`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "cf-connecting-ip": ip, "x-forwarded-for": ip },
+          headers: { "Content-Type": "application/json", "cf-connecting-ip": ip, "x-forwarded-for": ip, [EDGE_HEADER]: EDGE_SECRET },
           body: JSON.stringify({ client_name: "Bot", redirect_uris: [REDIRECT], ...extra }),
         }),
       );
@@ -625,7 +632,7 @@ function dcr(body: unknown, ip: string, headers: Record<string, string> = {}, ra
   return registerRoute.POST(
     new Request(`${ORIGIN}/api/oauth/register`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "cf-connecting-ip": ip, "x-forwarded-for": ip, ...headers },
+      headers: { "Content-Type": "application/json", "cf-connecting-ip": ip, "x-forwarded-for": ip, [EDGE_HEADER]: EDGE_SECRET, ...headers },
       body: raw ? (body as string) : JSON.stringify(body),
     }),
   );
@@ -676,7 +683,7 @@ describe("DCR conformance", () => {
     const res = await registerRoute.POST(
       new Request(`${ORIGIN}/api/oauth/register`, {
         method: "POST",
-        headers: { "cf-connecting-ip": "198.51.100.12" },
+        headers: { "cf-connecting-ip": "198.51.100.12", [EDGE_HEADER]: EDGE_SECRET },
         body: JSON.stringify({ client_name: "NoCT", redirect_uris: [REDIRECT] }),
       }),
     );
@@ -844,7 +851,7 @@ describe("client IP for rate limiting (CO_NEWBIZ_TRUST_PROXY_HEADERS)", () => {
     const { clientIp } = await import("../../app/web-next/lib/mcp/request-meta.ts");
     const req = (h: Record<string, string>) => new Request(ORIGIN, { headers: h });
     // Trust flag on (whole file): CF wins, a spoofed XFF is ignored.
-    expect(clientIp(req({ "cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "1.1.1.1, 2.2.2.2" }))).toBe("203.0.113.9");
+    expect(clientIp(req({ "cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "1.1.1.1, 2.2.2.2", [EDGE_HEADER]: EDGE_SECRET }))).toBe("203.0.113.9");
     expect(clientIp(req({ "x-forwarded-for": "1.1.1.1" }))).toBe("untrusted-direct");
     // Trust flag off: neither header can mint a bucket.
     delete process.env[TRUST_ENV];

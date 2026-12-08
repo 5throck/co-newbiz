@@ -1,8 +1,10 @@
 // Login failed-attempt throttle (design 2026-11-11-admin-security-and-board-fixes
 // §6, item SR3-min). The throttle key now comes from lib/client-identity.ts: the
 // Cloudflare-authored `CF-Connecting-IP` when the deployment declares Cloudflare
-// as the trusted edge (`CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare`), otherwise a
-// shared `untrusted-direct` bucket. X-Forwarded-For is NO LONGER used as a key —
+// as the trusted edge (`CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare`) AND the
+// request carries the edge-injected `X-Co-Newbiz-Edge` matching
+// `CO_NEWBIZ_EDGE_SECRET`, otherwise a shared `untrusted-direct` bucket.
+// X-Forwarded-For is NO LONGER used as a key —
 // on a direct connection it is caller-controlled, so two spoofed values could
 // mint fresh buckets; fail-closed to one bucket closes that bypass.
 // Deployment precondition (loopback-bound origin behind the Cloudflare tunnel):

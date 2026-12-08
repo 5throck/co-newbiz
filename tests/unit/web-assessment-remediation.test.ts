@@ -31,6 +31,7 @@ import {
   securityHeaderRules,
   securityHeaders,
 } from "../../app/web-next/lib/security-headers.ts";
+import { clearTrustedEdge, declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-web-assessment-remediation.sqlite");
@@ -49,26 +50,31 @@ const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 const { ulid } = await import("../../db/lib/ulid.ts");
 
 const reqWith = (headers: Record<string, string>) =>
-  new Request("http://localhost/api/auth/login", { headers: new Headers(headers) });
+  new Request("http://localhost/api/auth/login", { headers: new Headers(edgeHeaders(headers)) });
 
 /** Sync variant for pure unit assertions (identity resolver). */
 function withCloudflare<T>(fn: () => T): T {
-  const previous = process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
-  process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = "cloudflare";
+  const previous = {
+    trust: process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS,
+    secret: process.env.CO_NEWBIZ_EDGE_SECRET,
+  };
+  declareTrustedEdge();
   try {
     return fn();
   } finally {
-    if (previous === undefined) delete process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
-    else process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = previous;
+    if (previous.trust === undefined) delete process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
+    else process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = previous.trust;
+    if (previous.secret === undefined) delete process.env.CO_NEWBIZ_EDGE_SECRET;
+    else process.env.CO_NEWBIZ_EDGE_SECRET = previous.secret;
   }
 }
 
 const CF_ENV = "CO_NEWBIZ_TRUST_PROXY_HEADERS";
 function declareCloudflare(): void {
-  process.env[CF_ENV] = "cloudflare";
+  declareTrustedEdge();
 }
 function clearCloudflare(): void {
-  delete process.env[CF_ENV];
+  clearTrustedEdge();
 }
 
 beforeAll(() => {
@@ -237,7 +243,7 @@ describe("classes 2 and 4 — login route", () => {
     nextRequest("/api/auth/login", {
       method: "POST",
       body,
-      headers: { "content-type": "application/json", "cf-connecting-ip": cf, ...headers },
+      headers: { "content-type": "application/json", "cf-connecting-ip": cf, ...edgeHeaders(headers) },
     });
 
   test("non-string userId is a 400 (never 500)", async () => {
@@ -287,7 +293,7 @@ describe("class 4 — register route", () => {
     nextRequest("/api/auth/register", {
       method: "POST",
       body,
-      headers: { "content-type": "application/json", "cf-connecting-ip": cf },
+      headers: { "content-type": "application/json", "cf-connecting-ip": cf, ...edgeHeaders({}) },
     });
 
   beforeAll(() => {
@@ -342,7 +348,7 @@ describe("classes 1, 3 and 4 — share-link lookup", () => {
   afterAll(clearCloudflare);
 
   test("a valid ULID token returns the snapshot", async () => {
-    const res = await nextRequest(`/api/share/${token}`, { headers: { "cf-connecting-ip": "203.0.113.41" } });
+    const res = await nextRequest(`/api/share/${token}`, { headers: edgeHeaders({ "cf-connecting-ip": "203.0.113.41" }) });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { found: boolean }; meta: { access: string } };
     expect(body.data.found).toBe(true);
@@ -352,7 +358,7 @@ describe("classes 1, 3 and 4 — share-link lookup", () => {
   test("a malformed token is the uniform not-found shape, never a 5xx", async () => {
     for (const bad of ["not-a-ulid", "a".repeat(5000), "%2e%2e%2f", "0".repeat(26)]) {
       const res = await nextRequest(`/api/share/${encodeURIComponent(bad)}`, {
-        headers: { "cf-connecting-ip": "203.0.113.42" },
+        headers: edgeHeaders({ "cf-connecting-ip": "203.0.113.42" }),
       });
       expect(res.status).toBe(200);
       expect(((await res.json()) as { data: { found: boolean } }).data.found).toBe(false);
@@ -360,7 +366,7 @@ describe("classes 1, 3 and 4 — share-link lookup", () => {
   });
 
   test("a revoked or unknown ULID is not found", async () => {
-    const res = await nextRequest(`/api/share/${ulid()}`, { headers: { "cf-connecting-ip": "203.0.113.43" } });
+    const res = await nextRequest(`/api/share/${ulid()}`, { headers: edgeHeaders({ "cf-connecting-ip": "203.0.113.43" }) });
     expect(((await res.json()) as { data: { found: boolean } }).data.found).toBe(false);
   });
 
@@ -369,7 +375,7 @@ describe("classes 1, 3 and 4 — share-link lookup", () => {
     let throttled = false;
     for (let i = 0; i < 61; i++) {
       const res = await nextRequest(`/api/share/${token}`, {
-        headers: { "cf-connecting-ip": cf, "x-forwarded-for": `1.1.1.${i}` },
+        headers: { "cf-connecting-ip": cf, "x-forwarded-for": `1.1.1.${i}`, ...edgeHeaders({}) },
       });
       const body = (await res.json()) as { meta: { access: string } };
       if (body.meta.access === "throttled") {
@@ -403,7 +409,7 @@ describe("classes 3 and 4 — oauth register route", () => {
     nextRequest("/api/oauth/register", {
       method: "POST",
       body,
-      headers: { "content-type": "application/json", "cf-connecting-ip": cf, ...headers },
+      headers: { "content-type": "application/json", "cf-connecting-ip": cf, ...edgeHeaders(headers) },
     });
 
   test("non-object JSON is a 400", async () => {

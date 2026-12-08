@@ -2,11 +2,13 @@
 // Request metadata helpers for the public OAuth surface (ADR-0154; design
 // 2026-11-19-oauth-manual-client-registration §3b e1/g1).
 //
-// - clientIp(): the rate-limit key. CF-Connecting-IP is preferred only when
-//   the deployment states it sits behind Cloudflare
-//   (CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare), because the header is
-//   client-controlled otherwise. Without it, the rightmost X-Forwarded-For
-//   entry (the one appended by our own proxy) is used, then X-Real-IP.
+// - clientIp(): the rate-limit key. Delegates to the shared resolver
+//   (lib/client-identity.ts): CF-Connecting-IP is honoured only when the
+//   deployment declares Cloudflare as the trusted edge
+//   (CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare) AND the request carries the
+//   edge-injected secret (X-Co-Newbiz-Edge == CO_NEWBIZ_EDGE_SECRET). Without
+//   both, every caller shares one fail-closed bucket. Header presence alone is
+//   not trust (T-20261208-007 item 1).
 // - requestId(): always a server-generated UUID (an inbound value is
 //   caller-controlled and must not become the correlation key);
 //   clientRequestId() returns the sanitized inbound value for separate recording.
@@ -34,8 +36,9 @@ export function trustsCloudflare(): boolean {
 /**
  * Rate-limit key for the OAuth surface. Delegates to the shared trusted
  * resolver (lib/client-identity.ts): CF-Connecting-IP only when the deployment
- * declares Cloudflare as the trusted edge, otherwise the shared untrusted
- * bucket. X-Forwarded-For / X-Real-IP are not consulted (T-20261208-006).
+ * declares Cloudflare as the trusted edge AND the request carries the matching
+ * edge secret, otherwise the shared untrusted bucket. X-Forwarded-For /
+ * X-Real-IP are not consulted (T-20261208-006, T-20261208-007 item 1).
  */
 export function clientIp(request: Request): string {
   const identity = resolveClientIdentity(request);

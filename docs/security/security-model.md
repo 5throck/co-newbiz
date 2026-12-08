@@ -54,7 +54,8 @@ counterpart: security-model_ko.md
 - Plaintext password never logged, including in error messages or audit-log payloads.
 - Password reset: admin sets temporary password — `must_change_password=1` + revoke existing sessions — user forced through full-screen change flow before any other action — new password checked against `password_history`.
 - Account lockout after N failed attempts: the 30-minute cooldown window is audited, but a correct password still authenticates and every failure returns a uniform `invalid_credentials` (T-20261208-006 class 2) — an unauthenticated party cannot lock a known account out of service and cannot learn the lock state or unlock time. Sessions stored server-side (DB), allowing forced termination.
-- Rate-limit and lockout identity: Cloudflare-authored `CF-Connecting-IP` when `CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare`, otherwise one shared fail-closed bucket — X-Forwarded-For is never trusted (T-20261208-006 class 1; deployment precondition in `docs/runbooks/deployment.md` §8).
+- Rate-limit and lockout identity: Cloudflare-authored `CF-Connecting-IP`, honoured only when `CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare` **and** the request carries the edge-injected `X-Co-Newbiz-Edge` secret matching `CO_NEWBIZ_EDGE_SECRET` (timing-safe); otherwise one shared fail-closed bucket — X-Forwarded-For is never trusted (T-20261208-006 class 1, T-20261208-007 item 1; deployment precondition in `docs/runbooks/deployment.md` §8).
+- Malformed percent-encodings on dynamic paths are rejected by `app/web-next/middleware.ts` with a 400 before route matching decodes `params`; the middleware also puts the security-header baseline on every response, including error responses (T-20261208-007 items 2–3).
 
 ## 5. Personal Data Minimization (ADR-0039)
 

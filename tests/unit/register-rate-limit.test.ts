@@ -7,17 +7,24 @@ import {
   trustedClientAddress,
   type AttemptMap,
 } from "../../app/web-next/lib/register-rate-limit.ts";
+import { declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
 
-const req = (headers: Record<string, string>) => new Request("http://x/api/auth/register", { headers });
+const req = (headers: Record<string, string>) =>
+  new Request("http://x/api/auth/register", { headers: edgeHeaders(headers) });
 
 function withCloudflare<T>(fn: () => T): T {
-  const previous = process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
-  process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = "cloudflare";
+  const previous = {
+    trust: process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS,
+    secret: process.env.CO_NEWBIZ_EDGE_SECRET,
+  };
+  declareTrustedEdge();
   try {
     return fn();
   } finally {
-    if (previous === undefined) delete process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
-    else process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = previous;
+    if (previous.trust === undefined) delete process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
+    else process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = previous.trust;
+    if (previous.secret === undefined) delete process.env.CO_NEWBIZ_EDGE_SECRET;
+    else process.env.CO_NEWBIZ_EDGE_SECRET = previous.secret;
   }
 }
 
@@ -48,6 +55,15 @@ describe("register rate limit (L1)", () => {
     } finally {
       if (previous !== undefined) process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = previous;
     }
+  });
+
+  test("a forged CF-Connecting-IP without the edge secret collapses to the shared bucket", () => {
+    withCloudflare(() => {
+      const forged = (cf: string) =>
+        new Request("http://x/api/auth/register", { headers: { "cf-connecting-ip": cf } });
+      expect(trustedClientAddress(forged("203.0.113.50"))).toBe(SHARED_BUCKET);
+      expect(trustedClientAddress(forged("203.0.113.51"))).toBe(SHARED_BUCKET);
+    });
   });
 
   test("rotating X-Forwarded-For cannot dodge the limit", () => {
