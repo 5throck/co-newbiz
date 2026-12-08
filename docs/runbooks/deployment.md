@@ -127,9 +127,15 @@ The container reads `.env.prod` (compose `env_file`), **not** the root `.env`. C
 | `CO_NEWBIZ_PUBLIC_ORIGIN` | Pins the OAuth issuer and the MCP resource identifier. Without it the origin comes from the request Host header, which a spoofed Host can change. | `https://host[:port]`, no path | unset | Always in production (boot logs a warning if unset or malformed) |
 | `CO_NEWBIZ_MCP_ALLOWED_ORIGINS` | Extra browser Origins allowed to call `/api/mcp`; the public origin is always allowed. | comma list of origins | empty | Only when a browser app on another origin calls `/api/mcp` |
 | `CO_NEWBIZ_OAUTH_REDIRECT_HOST_ALLOWLIST` | Hosts allowed as OAuth client redirect targets. | comma list of hosts | empty (https or loopback only) | Only for OAuth clients redirecting to other hosts |
+| `CO_NEWBIZ_TRUST_PROXY_HEADERS` | Makes `CF-Connecting-IP` the trusted client identity for rate limiting and lockout (auth, OAuth registration, share-link lookup). **Precondition**: the origin port stays loopback-bound (`127.0.0.1:7749`) and is reachable only through the Cloudflare tunnel; otherwise a direct caller could spoof the header. Without it, every caller shares one fail-closed bucket (limits still hold, but also throttle legitimate callers together). | `cloudflare` \| unset | unset | Always in production behind the tunnel (set in `.env.prod`) |
 | `CO_NEWBIZ_ALLOWED_DEV_ORIGINS` | Dev server HMR hostnames. | bare hostnames/IPs | built-in list | Development only (root `.env`); ignored in production |
 
 The cookie-session CSRF check only compares the request Origin host with the Host header, so a new public hostname needs no app setting unless it calls `/api/mcp` from a browser.
+
+### Trusted client identity (T-20261208-006)
+
+Rate limiting and account lockout on the unauthenticated surfaces (`/api/auth/*`, `/api/oauth/register`, `/api/share/[token]`) derive the caller identity from `CF-Connecting-IP` and **never** from `X-Forwarded-For` or `X-Real-IP`. The header is trusted only when `CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare` is set, and that setting is safe only under the compose deployment contract: the published port is loopback-bound and the Cloudflare tunnel is the sole path to the origin. If the origin is ever bound to a wider interface or exposed directly, the header becomes caller-controlled — remove the variable (all callers then share one fail-closed bucket) or front the origin with a proxy that overwrites the header.
+
 
 ### When AI-app dynamic registration (DCR) gets a 403 from Cloudflare (observed 2026-11-19)
 

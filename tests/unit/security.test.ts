@@ -403,29 +403,35 @@ describe("membership grant guards (design §4-9-1(a) / FR-SEC-08)", () => {
   });
 });
 
-describe("account lifecycle and lockout (security-model §4)", () => {
+describe("account lifecycle and lockout (security-model §4, T-20261208-006 class 2)", () => {
   test("a fresh account cannot authenticate before approval", async () => {
     await createUser(db, { userId: "dave", role: "viewer", password: "pw-dave-12345", createdBy: "boot", now: NOW });
     const res = await authenticate(db, { userId: "dave", password: "pw-dave-12345", now: NOW });
     expect(res).toEqual({ ok: false, reason: "pending_approval" });
   });
 
-  test("five consecutive failures lock the account for 30 minutes", async () => {
+  test("five consecutive failures record the cooldown window but return a uniform failure", async () => {
     approveUser(db, { userId: "dave", approvedBy: "root", now: NOW });
-    let last: Awaited<ReturnType<typeof authenticate>> = { ok: false, reason: "invalid_credentials" };
     for (let i = 0; i < MAX_FAILED_ATTEMPTS; i++) {
-      last = await authenticate(db, { userId: "dave", password: `wrong-${i}-pw`, now: NOW });
+      const res = await authenticate(db, { userId: "dave", password: `wrong-${i}-pw`, now: NOW });
+      // No "locked" reason and no unlock time is ever returned to the caller.
+      expect(res).toEqual({ ok: false, reason: "invalid_credentials" });
     }
-    expect(last).toEqual({ ok: false, reason: "locked", lockedUntil: "2026-08-20T10:30:00.000Z" });
+    const row = db.query("SELECT failed_attempts, locked_until FROM app_user WHERE user_id = 'dave'").get() as {
+      failed_attempts: number;
+      locked_until: string | null;
+    };
+    expect(row.failed_attempts).toBe(MAX_FAILED_ATTEMPTS);
+    expect(row.locked_until).toBe("2026-08-20T10:30:00.000Z");
   });
 
-  test("the correct password is refused while locked", async () => {
+  test("a wrong password during the cooldown window is still a uniform invalid_credentials", async () => {
+    const res = await authenticate(db, { userId: "dave", password: "still-wrong-pw", now: "2026-08-20T10:10:00Z" });
+    expect(res).toEqual({ ok: false, reason: "invalid_credentials" });
+  });
+
+  test("the correct password is accepted during the window — an unauthenticated party cannot lock the owner out", async () => {
     const res = await authenticate(db, { userId: "dave", password: "pw-dave-12345", now: "2026-08-20T10:10:00Z" });
-    expect(res).toEqual({ ok: false, reason: "locked", lockedUntil: "2026-08-20T10:30:00.000Z" });
-  });
-
-  test("a successful login after lockout expiry unlocks and clears the counter", async () => {
-    const res = await authenticate(db, { userId: "dave", password: "pw-dave-12345", now: "2026-08-20T10:31:00Z" });
     expect(res.ok).toBe(true);
     const row = db.query("SELECT failed_attempts, locked_until FROM app_user WHERE user_id = 'dave'").get() as {
       failed_attempts: number;
@@ -582,14 +588,14 @@ describe("failed-login auditing (design 2026-11-11-admin-security-and-board-fixe
     }
     // 4 pre-lock failures already recorded; the 5th crosses the threshold.
     last = await authenticate(db, { userId: "aud-lock", password: "wrong-final-aud", now: NOW });
-    expect(last).toMatchObject({ ok: false, reason: "locked" });
+    expect(last).toMatchObject({ ok: false, reason: "invalid_credentials" });
     expect(failedCount("aud-lock", "account_locked")).toBe(1);
     expect(failedCount("aud-lock")).toBe(MAX_FAILED_ATTEMPTS); // 4 pre-lock + 1 lockout arm
   });
 
-  test("a locked account re-entering the window audits login_failed", async () => {
-    const res = await authenticate(db, { userId: "aud-lock", password: "pw-aud-123456", now: "2026-08-20T10:05:00Z" });
-    expect(res).toMatchObject({ ok: false, reason: "locked" });
+  test("a locked account re-entering the window with a wrong password audits login_failed", async () => {
+    const res = await authenticate(db, { userId: "aud-lock", password: "wrong-after-lock", now: "2026-08-20T10:05:00Z" });
+    expect(res).toMatchObject({ ok: false, reason: "invalid_credentials" });
     expect(failedCount("aud-lock")).toBe(MAX_FAILED_ATTEMPTS + 1);
   });
 

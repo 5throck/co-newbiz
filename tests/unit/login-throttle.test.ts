@@ -1,11 +1,13 @@
-// @version 1.0.0
+// @version 2.0.0
 /**
- * D4 (SR3-min) — login per-IP throttle keys on the RIGHTMOST X-Forwarded-For
- * entry (design 2026-11-11-admin-security-and-board-fixes §6). Unit tests pin
- * the keying (the unit the review asked for, incl. the spoof attempt) and the
- * window/eviction math; route-level regression proves a forged leftmost entry
- * does not split or reset the bucket and that 429s audit nothing (the §5 D3
- * decision: rate-limit responses are never audited).
+ * D4 (SR3-min) — login throttle identity. T-20261208-006 class 1 replaced the
+ * old rightmost-X-Forwarded-For key with the shared trusted resolver
+ * (lib/client-identity.ts): Cloudflare-authored CF-Connecting-IP when the
+ * deployment declares Cloudflare as the trusted edge, otherwise one shared
+ * fail-closed bucket. The unit tests pin the keying (including the spoof
+ * attempt the assessment required) and the window/eviction math; route-level
+ * tests prove two different spoofed X-Forwarded-For values from the SAME real
+ * client do not bypass the limit.
  *
  * Route-level tests run the real Route Handler on a scratch SQLite DB (same
  * harness as admin-users-master-crud). Every route-level address is unique so
@@ -38,35 +40,64 @@ const db = getDb(TEST_DB_PATH);
 const { nextRequest } = await import("./helpers/next-route-dispatch.ts");
 const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 
-const reqWithXff = (xff: string | null) => {
-  const headers = new Headers({ "content-type": "application/json" });
-  if (xff !== null) headers.set("x-forwarded-for", xff);
-  return new Request("http://localhost/api/auth/login", { headers });
-};
+const reqWith = (headers: Record<string, string>) =>
+  new Request("http://localhost/api/auth/login", {
+    headers: new Headers({ "content-type": "application/json", ...headers }),
+  });
 
-describe("trustedLoginAddress — rightmost-hop keying", () => {
-  test("two entries key on the rightmost", () => {
-    expect(trustedLoginAddress(reqWithXff("203.0.113.7, 10.0.0.9"))).toBe("10.0.0.9");
+/** Run `fn` under the production trusted-proxy declaration, then restore it. */
+function withCloudflare<T>(fn: () => T): T {
+  const previous = process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
+  process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = "cloudflare";
+  try {
+    return fn();
+  } finally {
+    if (previous === undefined) delete process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
+    else process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = previous;
+  }
+}
+
+describe("trustedLoginAddress — trusted identity keying", () => {
+  test("Cloudflare mode keys on CF-Connecting-IP", () => {
+    withCloudflare(() => {
+      expect(trustedLoginAddress(reqWith({ "cf-connecting-ip": "203.0.113.7" }))).toBe("203.0.113.7");
+      expect(trustedLoginAddress(reqWith({ "cf-connecting-ip": " 203.0.113.7 " }))).toBe("203.0.113.7");
+    });
   });
-  test("trailing whitespace and empty segments are tolerated", () => {
-    expect(trustedLoginAddress(reqWithXff("203.0.113.7, "))).toBe("203.0.113.7");
-    expect(trustedLoginAddress(reqWithXff("203.0.113.7,  ,  "))).toBe("203.0.113.7");
-    expect(trustedLoginAddress(reqWithXff(" 10.0.0.9 "))).toBe("10.0.0.9");
+
+  test("spoof attempt: a forged X-Forwarded-For never changes the bucket", () => {
+    withCloudflare(() => {
+      const a = trustedLoginAddress(
+        reqWith({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "fake.example" }),
+      );
+      const b = trustedLoginAddress(
+        reqWith({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "another.fake, 1.2.3.4" }),
+      );
+      expect(a).toBe("203.0.113.7");
+      expect(b).toBe("203.0.113.7");
+    });
   });
-  test("single-entry header keys itself", () => {
-    expect(trustedLoginAddress(reqWithXff("203.0.113.7"))).toBe("203.0.113.7");
+
+  test("Cloudflare mode without a valid CF header → the shared untrusted bucket", () => {
+    withCloudflare(() => {
+      expect(trustedLoginAddress(reqWith({}))).toBe("untrusted-direct");
+      expect(trustedLoginAddress(reqWith({ "cf-connecting-ip": "" }))).toBe("untrusted-direct");
+      expect(trustedLoginAddress(reqWith({ "cf-connecting-ip": "x".repeat(65) }))).toBe("untrusted-direct");
+      expect(trustedLoginAddress(reqWith({ "cf-connecting-ip": "not-an-ip" }))).toBe("untrusted-direct");
+      // A forwarding header is never a fallback, even in trusted mode.
+      expect(trustedLoginAddress(reqWith({ "x-forwarded-for": "203.0.113.9" }))).toBe("untrusted-direct");
+    });
   });
-  test("absent, empty, or all-empty header → the shared direct bucket", () => {
-    expect(trustedLoginAddress(reqWithXff(null))).toBe("direct");
-    expect(trustedLoginAddress(reqWithXff(""))).toBe("direct");
-    expect(trustedLoginAddress(reqWithXff(",,"))).toBe("direct");
-  });
-  test("spoof attempt: a forged leftmost entry is ignored", () => {
-    expect(trustedLoginAddress(reqWithXff("fake.example, 203.0.113.7"))).toBe("203.0.113.7");
-    expect(trustedLoginAddress(reqWithXff("fake.one, fake.two, 203.0.113.7"))).toBe("203.0.113.7");
-  });
-  test("an oversized entry (>64 chars) is untrusted garbage → shared bucket", () => {
-    expect(trustedLoginAddress(reqWithXff("x".repeat(65)))).toBe("direct");
+
+  test("without a declared trusted proxy, headers cannot mint a bucket", () => {
+    const previous = process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
+    delete process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
+    try {
+      expect(trustedLoginAddress(reqWith({ "x-forwarded-for": "203.0.113.9" }))).toBe("untrusted-direct");
+      expect(trustedLoginAddress(reqWith({ "cf-connecting-ip": "203.0.113.9" }))).toBe("untrusted-direct");
+    } finally {
+      if (previous !== undefined) process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = previous;
+    }
   });
 });
 
@@ -104,11 +135,12 @@ describe("throttle window math (bounded map)", () => {
 
 describe("route-level: POST /api/auth/login throttle regression", () => {
   let user: string;
-  // Rightmost hop is the real key; leftmost entries are forged per attempt to
-  // prove they neither split nor reset the bucket.
+  // The trusted CF identity is fixed; every attempt forges a DIFFERENT
+  // X-Forwarded-For, proving the forwarding header cannot bypass the limit.
   const KEY = "203.0.113.77";
 
   beforeAll(async () => {
+    process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = "cloudflare";
     user = "thr-user";
     await createUser(db, {
       userId: user,
@@ -122,6 +154,7 @@ describe("route-level: POST /api/auth/login throttle regression", () => {
   });
 
   afterAll(async () => {
+    delete process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
     resetDb();
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
@@ -133,21 +166,21 @@ describe("route-level: POST /api/auth/login throttle regression", () => {
     }
   });
 
-  const failedLogin = (xff: string) =>
+  const failedLogin = (xff: string, cf: string = KEY) =>
     nextRequest("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ userId: user, password: "definitely-wrong-pw" }),
-      headers: { "content-type": "application/json", "x-forwarded-for": xff },
+      headers: { "content-type": "application/json", "cf-connecting-ip": cf, "x-forwarded-for": xff },
     });
 
-  test(`${LOGIN_MAX_FAILURES} failures across forged leftmost entries (same rightmost) → 429`, async () => {
+  test(`${LOGIN_MAX_FAILURES} failures across DIFFERENT spoofed XFF values → 429`, async () => {
     for (let i = 0; i < LOGIN_MAX_FAILURES; i++) {
-      const res = await failedLogin(`forged-${i}.attacker.example, ${KEY}`);
-      // 401 wrong-password; 423 once the 5th failure locks the account
-      // (per-account lockout) — either way the throttle must record it.
-      expect([401, 423]).toContain(res.status);
+      const res = await failedLogin(`forged-${i}.attacker.example`);
+      // Uniform 401 for every credential failure — the lockout path no longer
+      // returns 423 or an unlock time (class 2). The throttle must record it.
+      expect(res.status).toBe(401);
     }
-    const throttled = await failedLogin(`forged-more.attacker.example, ${KEY}`);
+    const throttled = await failedLogin("forged-more.attacker.example");
     expect(throttled.status).toBe(429);
     expect(((await throttled.json()) as { error: { code: string } }).error.code).toBe("too_many_attempts");
   });
@@ -156,19 +189,20 @@ describe("route-level: POST /api/auth/login throttle regression", () => {
     const count = () =>
       (db.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'login_failed'").get() as { n: number }).n;
     const before = count();
-    await failedLogin(`forged-extra.attacker.example, ${KEY}`); // 429 path
+    await failedLogin("forged-extra.attacker.example"); // 429 path
     expect(count()).toBe(before);
   });
 
-  test("a spoofed leftmost entry does not reset the offender's bucket", async () => {
-    const res = await failedLogin(`fresh-spoof.attacker.example, ${KEY}`);
-    expect(res.status).toBe(429); // still keyed on the rightmost hop
+  test("two different spoofed XFF values from the same real client do not bypass the limit", async () => {
+    const first = await failedLogin("spoof-a.attacker.example");
+    const second = await failedLogin("spoof-b.attacker.example");
+    expect(first.status).toBe(429);
+    expect(second.status).toBe(429);
   });
 
-  test("a genuinely fresh rightmost hop gets a fresh bucket (401/423, not 429)", async () => {
-    const res = await failedLogin("fresh-spoof.attacker.example, 198.51.100.5");
-    // 401 or (post-lockout) 423 — the point is the throttle did not fire.
-    expect([401, 423]).toContain(res.status);
-    expect(((await res.json()) as { error: { code: string } }).error.code).not.toBe("too_many_attempts");
+  test("a genuinely fresh trusted identity gets a fresh bucket (401, not 429)", async () => {
+    const res = await failedLogin("fresh-spoof.attacker.example", "198.51.100.5");
+    expect(res.status).toBe(401);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("invalid_credentials");
   });
 });
