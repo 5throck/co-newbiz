@@ -159,7 +159,7 @@ agent 메타 옵션을 통해 `llm_call_log`(migration 0092) 런 장부에 기�
 | `/api/projects/:id/pre-ic-captures` | GET/POST | Greenfield pre-IC permit / incentive candidates (`stage_captured` S8, S5 optional; ADR-0187 D4). POST `{kind: permit\|incentive, stage}`; an incentive needs `clawback_rule`; certifications stay on `/permits` (boundary 5) | Membership + MNPI insider; analyst+ write | as-built (ADR-0187 P4) |
 | `/api/projects/:id/pre-ic-captures/adopt` | POST | S11 adoption: links unlinked captures into a new unconfirmed execution-baseline entries record by id; permits need `permit_target_dates` (never defaulted) | Membership + MNPI insider; human-only (cookie), analyst+ | as-built (ADR-0187 P4) |
 | `/api/projects/:id/partners` | GET/POST | Partner candidate screening (method set aligned to the built surface: openapi.yaml == handler equality gate, verified 2026-11-23) | Membership | as-built |
-| `/api/projects/:id/value-chain-links` | GET/POST | `value_chain_link` with industry names (ADR-0025: separate table from proxy chains; method set aligned to the built surface: openapi.yaml == handler equality gate, verified 2026-11-23) | Membership | as-built (5.7B) |
+| `/api/projects/:id/value-chain-links` | GET/POST | `value_chain_link` with industry names; POST is one link per `(project, from, to)` edge (`409 duplicate_link`) with optional `Idempotency-Key` (§9.1, ADR-0209) (ADR-0025: separate table from proxy chains; method set aligned to the built surface: openapi.yaml == handler equality gate, verified 2026-11-23) | Membership | as-built (5.7B) |
 
 ## 7. Monitoring, Notifications, Reports
 
@@ -218,6 +218,20 @@ Every numeric figure in `data` that traces to an `assumption` carries its `assum
 **Enforcement (ADR-0109):** the envelope is guaranteed on the error path by the `route()` wrapper in `app/web-next/lib/route.ts` — every API route handler is exported as `route(async ...)`, so an uncaught exception is converted into `fail(500, "internal_error", <message>)` in this same envelope instead of Next.js's default HTML 500, which JSON clients (`lib/api.ts`, the MCP REST layer) cannot parse. Handler-returned `Response`s (401/403/404/409) pass through untouched; the wrapper only covers what escapes.
 
 Landing state: `ok()` carries provenance fields into `meta` via `envelope.ts`'s `provenance()` normalizer (`assumption_key`/`source`/`anchor_ref`/`run_id`; null/blank values are dropped so absent stays absent), attached **only where a route derives them from the rows it returns**: `GET /api/series/:id/observations` sets `source` when every returned row shares one `source_id`, and `POST /api/projects/:id/dd-findings` links the finding's `assumption_key` to the latest assumption-registry row for that key (`run_id`, `anchor_ref`). A multi-row response whose rows carry differing provenance keeps it per-row — the rows already carry their own columns — and never collapses it into one fabricated meta entry.
+
+### 9.1 Idempotent POST (ADR-0209)
+
+`POST /api/projects/:id/value-chain-links` and `POST /api/projects/:id/target-costing` accept an optional `Idempotency-Key` header (`^[A-Za-z0-9_-]{16,128}$`; malformed is `400 invalid_idempotency_key`). Keys are stored in `request_idempotency`, scoped per authenticated user and operation, for 24 hours; only a reference to the created row is kept, never a response body. Authentication, CSRF, token scope, role and project visibility run first, so a replay never bypasses them.
+
+| Situation | Status |
+|---|---|
+| First request, with or without a key | `201`, unchanged body |
+| Same user, key and normalized body | `200`, same `data` shape re-read from the stored row, `meta.idempotent_replay: true`; no new row, no audit entry |
+| Same key, different body | `422 idempotency_key_reused` |
+| Same key, created row no longer exists | `409 idempotency_resource_gone` |
+| Link on an existing `(project, from, to)` edge, with or without a key | `409 duplicate_link`, `error.details.existing_link_id` |
+
+Without a header behaviour is unchanged, except that a duplicate link edge is now refused. `target_costing_analysis` stays an append-only history with no business key: without a key every request inserts one row.
 
 ## 10. Rate Limiting and Abuse Prevention
 

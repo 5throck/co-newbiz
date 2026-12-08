@@ -13,6 +13,13 @@
 
 import { getDb } from "../../../db/client.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
+import {
+  IdempotencyResourceGoneError,
+  hashRequest,
+  lookupIdempotency,
+  purgeExpired,
+  storeIdempotency,
+} from "../../../db/lib/request-idempotency.ts";
 
 /** Default materiality threshold — a gap beyond +10% of allowable cost is
  *  a downside-scenario input, not a footnote (REQ-W2-3). */
@@ -143,18 +150,28 @@ export function recordTargetCostAnalysis(
   return { id, created_by: userId, created_at: now, ...gap };
 }
 
-/** The latest recorded analysis for a project (drives the S8 card). */
-export function latestTargetCostAnalysis(db: ReturnType<typeof getDb>, projectId: string): TargetCostRow | null {
-  const row = db
-    .query(
-      `SELECT id, project_id, market_price, target_margin, allowable_cost, estimated_unit_cost,
-              gap, gap_ratio, threshold_exceeded, levers_json, source, rationale, created_by, created_at, price_evidence_json
-       FROM target_costing_analysis WHERE project_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`,
-    )
-    .get(projectId) as
-    | { id: string; project_id: string; market_price: number; target_margin: number; allowable_cost: number; estimated_unit_cost: number; gap: number; gap_ratio: number | null; threshold_exceeded: number; levers_json: string | null; source: string; rationale: string | null; created_by: string; created_at: string; price_evidence_json: string | null }
-    | undefined;
-  if (!row) return null;
+interface TargetCostDbRow {
+  id: string;
+  project_id: string;
+  market_price: number;
+  target_margin: number;
+  allowable_cost: number;
+  estimated_unit_cost: number;
+  gap: number;
+  gap_ratio: number | null;
+  threshold_exceeded: number;
+  levers_json: string | null;
+  source: string;
+  rationale: string | null;
+  created_by: string;
+  created_at: string;
+  price_evidence_json: string | null;
+}
+
+const TARGET_COST_COLUMNS = `id, project_id, market_price, target_margin, allowable_cost, estimated_unit_cost,
+              gap, gap_ratio, threshold_exceeded, levers_json, source, rationale, created_by, created_at, price_evidence_json`;
+
+function mapTargetCostRow(row: TargetCostDbRow): TargetCostRow {
   return {
     id: row.id,
     marketPrice: row.market_price,
@@ -171,6 +188,78 @@ export function latestTargetCostAnalysis(db: ReturnType<typeof getDb>, projectId
     created_by: row.created_by,
     created_at: row.created_at,
   };
+}
+
+/** The latest recorded analysis for a project (drives the S8 card). */
+export function latestTargetCostAnalysis(db: ReturnType<typeof getDb>, projectId: string): TargetCostRow | null {
+  const row = db
+    .query(`SELECT ${TARGET_COST_COLUMNS} FROM target_costing_analysis WHERE project_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`)
+    .get(projectId) as TargetCostDbRow | undefined;
+  return row ? mapTargetCostRow(row) : null;
+}
+
+/** One recorded analysis by id (idempotent replay re-reads the stored row). */
+export function targetCostAnalysisById(db: ReturnType<typeof getDb>, projectId: string, id: string): TargetCostRow | null {
+  const row = db
+    .query(`SELECT ${TARGET_COST_COLUMNS} FROM target_costing_analysis WHERE project_id = ? AND id = ?`)
+    .get(projectId, id) as TargetCostDbRow | undefined;
+  return row ? mapTargetCostRow(row) : null;
+}
+
+export interface RecordTargetCostResult {
+  row: TargetCostRow;
+  /** true when an Idempotency-Key matched an earlier request by the same actor. */
+  replayed: boolean;
+}
+
+/** The normalized input that is hashed: exactly what the route passes to the recorder. */
+function targetCostHashInput(input: TargetCostInput): Record<string, unknown> {
+  return {
+    market_price: input.marketPrice,
+    target_margin: input.targetMargin,
+    estimated_unit_cost: input.estimatedUnitCost,
+    levers: input.levers ?? null,
+    source: input.source ?? "user",
+    rationale: input.rationale ?? null,
+    price_evidence: input.priceEvidence ?? null,
+  };
+}
+
+/**
+ * Persist one analysis run under an optional Idempotency-Key (ADR-0209 D2).
+ * There is NO business key on this table (append-only history by design):
+ * without a key every call inserts a row; with a key the same actor + input
+ * replays the stored row, a different input throws IdempotencyKeyReusedError.
+ * One immediate transaction: purge expired -> replay lookup -> insert -> key row.
+ * A validation failure throws inside the transaction and rolls it back, so it
+ * writes nothing; a replay skips validation (design D4 replay precedence).
+ */
+export function recordTargetCostAnalysisIdempotent(
+  db: ReturnType<typeof getDb>,
+  projectId: string,
+  input: TargetCostInput,
+  userId: string,
+  idempotencyKey: string | null,
+  now = new Date().toISOString(),
+): RecordTargetCostResult {
+  const operation = "target_costing.record" as const;
+  const requestHash = idempotencyKey ? hashRequest(projectId, targetCostHashInput(input)) : "";
+  return db.transaction((): RecordTargetCostResult => {
+    purgeExpired(db, now);
+    if (idempotencyKey) {
+      const hit = lookupIdempotency(db, { actor: userId, operation, key: idempotencyKey, requestHash });
+      if (hit.kind === "replay") {
+        const stored = targetCostAnalysisById(db, projectId, hit.resourceId);
+        if (!stored) throw new IdempotencyResourceGoneError(operation);
+        return { row: stored, replayed: true };
+      }
+    }
+    const row = recordTargetCostAnalysis(db, projectId, input, userId, now);
+    if (idempotencyKey) {
+      storeIdempotency(db, { actor: userId, operation, key: idempotencyKey, projectId, requestHash, resourceId: row.id, now });
+    }
+    return { row, replayed: false };
+  }).immediate();
 }
 
 /** Downside wiring (REQ-W2-3): when the latest analysis breaches the

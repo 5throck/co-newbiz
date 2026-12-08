@@ -5,7 +5,8 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
-import { GAP_THRESHOLD, TargetCostValidationError, latestTargetCostAnalysis, recordTargetCostAnalysis } from "../../../../../lib/target-costing.ts";
+import { GAP_THRESHOLD, TargetCostValidationError, latestTargetCostAnalysis, recordTargetCostAnalysisIdempotent } from "../../../../../lib/target-costing.ts";
+import { idempotencyErrorResponse, readIdempotencyKey } from "../../../../../lib/idempotency-http.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -29,6 +30,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (auth.auth.role === "viewer") return forbidden("role_required", "Target-costing analysis requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
+  // Idempotency-Key (optional, ADR-0209): read only after auth/CSRF/role/membership above.
+  const idem = readIdempotencyKey(request);
+  if ("response" in idem) return idem.response;
   const body = (await request.json().catch(() => null)) as {
     market_price?: unknown;
     target_margin?: unknown;
@@ -61,7 +65,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return badRequest("invalid_request", "price_evidence.source_url must be an http(s) URL.");
       }
     }
-    const row = recordTargetCostAnalysis(
+    const { row, replayed } = recordTargetCostAnalysisIdempotent(
       getDb(),
       id,
       {
@@ -74,10 +78,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         priceEvidence: priceEvidence as never,
       },
       auth.auth.userId,
+      idem.key,
     );
+    if (replayed) return ok({ analysis: row, threshold: GAP_THRESHOLD }, 200, { idempotent_replay: true });
     return ok({ analysis: row, threshold: GAP_THRESHOLD }, 201);
   } catch (err) {
     if (err instanceof TargetCostValidationError) return badRequest("invalid_request", err.message);
+    const keyed = idempotencyErrorResponse(err);
+    if (keyed) return keyed;
     throw err;
   }
 }
