@@ -38,10 +38,20 @@ let industryB: string;
 /** The mirrored five-member ordinal — identical labels to switching_cost_grade (D-M-MKT-2). */
 const THREAT_MEMBERS = ["negligible", "low", "moderate", "high", "very_high"] as const;
 
+// ADR-0209 / migration 0204: value_chain_link is unique on (project, from, to), so
+// every fixture link gets its own target industry. Pooled-link semantics (max HHI,
+// worst-of grade) are unaffected - those readers never look at the industry ids.
+let linkTargetSeq = 0;
+function freshLinkTarget(): string {
+  const id = ulid();
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [id, `91${String(++linkTargetSeq).padStart(3, "0")}`, "링크 대상 업종", "Link target industry", NOW]);
+  return id;
+}
+
 function insertLink(substitutionThreat: string | null): void {
   db.run(
     "INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, substitution_threat, assessed_at) VALUES (?,?,?,?,?,?,?)",
-    [ulid(), projectId, industryA, industryB, "upstream", substitutionThreat, NOW],
+    [ulid(), projectId, industryA, freshLinkTarget(), "upstream", substitutionThreat, NOW],
   );
 }
 
@@ -101,10 +111,10 @@ describe("rebuild: shape preservation", () => {
   test("pre-existing CHECKs survived the rebuild verbatim", () => {
     // direction (0011) and switching_cost_grade (0019) still enforce
     expect(() =>
-      db.run("INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, assessed_at) VALUES (?,?,?,?,?,?)", [ulid(), projectId, industryA, industryB, "sideways", NOW]),
+      db.run("INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, assessed_at) VALUES (?,?,?,?,?,?)", [ulid(), projectId, industryA, freshLinkTarget(), "sideways", NOW]),
     ).toThrow(/CHECK constraint failed/);
     expect(() =>
-      db.run("INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, switching_cost_grade, assessed_at) VALUES (?,?,?,?,?,?,?)", [ulid(), projectId, industryA, industryB, "upstream", "moderate-ish", NOW]),
+      db.run("INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, switching_cost_grade, assessed_at) VALUES (?,?,?,?,?,?,?)", [ulid(), projectId, industryA, freshLinkTarget(), "upstream", "moderate-ish", NOW]),
     ).toThrow(/CHECK constraint failed/);
   });
 });

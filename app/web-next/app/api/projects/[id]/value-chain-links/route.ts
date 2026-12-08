@@ -5,9 +5,10 @@
 // endpoint never writes them as input.
 import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
-import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
-import { createValueChainLink, listLinks } from "../../../../../../../db/repositories/value-chain-link.repository.ts";
+import { DuplicateLinkError, listLinks, registerValueChainLink } from "../../../../../../../db/repositories/value-chain-link.repository.ts";
+import { idempotencyErrorResponse, readIdempotencyKey } from "../../../../../lib/idempotency-http.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -24,6 +25,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (auth.auth.role === "viewer") return forbidden("role_required", "Registering value-chain links requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
+
+  // Idempotency-Key (optional, ADR-0209): read only after auth/CSRF/role/membership above.
+  const idem = readIdempotencyKey(request);
+  if ("response" in idem) return idem.response;
 
   const body = (await request.json().catch(() => null)) as {
     from_industry_id?: string;
@@ -49,7 +54,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   try {
-    const link = createValueChainLink(getDb(), {
+    const { link, replayed } = registerValueChainLink(getDb(), {
       project_id: id,
       from_industry_id: body.from_industry_id.trim(),
       to_industry_id: body.to_industry_id.trim(),
@@ -65,9 +70,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       substitution_threat: body.substitution_threat ?? null,
       evidence_ref: body.evidence_ref ?? null,
       assessed_by: auth.auth.userId,
-    });
+    }, idem.key);
+    if (replayed) return ok({ link }, 200, { link_id: link.id, idempotent_replay: true });
     return ok({ link }, 201, { link_id: link.id });
   } catch (err) {
+    if (err instanceof DuplicateLinkError) {
+      return fail(409, "duplicate_link", "A link for this edge already exists; revising an existing link is not supported yet.", {
+        existing_link_id: err.existingLinkId,
+      });
+    }
+    const keyed = idempotencyErrorResponse(err);
+    if (keyed) return keyed;
     return badRequest("link_rejected", err instanceof Error ? err.message : "Link registration failed.");
   }
 }

@@ -137,7 +137,8 @@ function insertLink(projectId: string, opts: { hhi?: number | null; grade?: stri
   const id = ulid();
   db.run(
     "INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, concentration_hhi, switching_cost_grade, r2, assessed_at) VALUES (?,?,?,?,?,?,?,?,?)",
-    [id, projectId, industryA, industryB, "upstream", opts.hhi ?? null, opts.grade ?? null, opts.r2 ?? null, opts.assessedAt ?? NOW],
+    // ADR-0209 / migration 0204: one link per (project, from, to) edge, so each fixture link gets its own target industry.
+    [id, projectId, industryA, insertIndustry(), "upstream", opts.hhi ?? null, opts.grade ?? null, opts.r2 ?? null, opts.assessedAt ?? NOW],
   );
   return id;
 }

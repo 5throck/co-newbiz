@@ -124,10 +124,20 @@ function ruleRow(ruleKey: string): RuleRow {
     .get(ruleKey) as never;
 }
 
+// ADR-0209 / migration 0204: value_chain_link is unique on (project, from, to), so
+// every fixture link gets its own target industry. Pooled-link semantics (max HHI,
+// worst-of grade) are unaffected - those readers never look at the industry ids.
+let linkTargetSeq = 0;
+function freshLinkTarget(): string {
+  const id = ulid();
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [id, `91${String(++linkTargetSeq).padStart(3, "0")}`, "링크 대상 업종", "Link target industry", NOW]);
+  return id;
+}
+
 function insertValueChainLink(switchingCostGrade: string | null): void {
   db.run(
     "INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, switching_cost_grade, assessed_at) VALUES (?,?,?,?,?,?,?)",
-    [ulid(), projectId, industryA, industryB, "upstream", switchingCostGrade, NOW],
+    [ulid(), projectId, industryA, freshLinkTarget(), "upstream", switchingCostGrade, NOW],
   );
 }
 
@@ -242,7 +252,7 @@ describe("rebuild: shape preservation", () => {
     // value_chain_link.direction (0011)
     expect(() => insertValueChainLink(null)).not.toThrow();
     expect(() =>
-      db.run("INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, assessed_at) VALUES (?,?,?,?,?,?)", [ulid(), projectId, industryA, industryB, "sideways", NOW]),
+      db.run("INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, assessed_at) VALUES (?,?,?,?,?,?)", [ulid(), projectId, industryA, freshLinkTarget(), "sideways", NOW]),
     ).toThrow(/CHECK constraint failed/);
     // dd_finding rbd_source CHECK + the category/rbd table-level CHECK (0011)
     expect(() => insertDdFinding({ rbdSource: "internal_only", category: "rbd" })).not.toThrow();

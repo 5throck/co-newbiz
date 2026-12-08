@@ -10,6 +10,7 @@
  */
 import { test, describe, expect, beforeAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
+import type { ValueChainLinkRow } from "../../db/repositories/value-chain-link.repository.ts";
 
 const TEST_DB_PATH = "db/data/test-value-chain-link.sqlite";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
@@ -130,5 +131,58 @@ describe("createValueChainLink", () => {
       }),
     ).toThrow(/md_industry/);
     expect(listLinks(db, projectId).length).toBe(before);
+  });
+});
+
+describe("duplicate edge and atomic write (ADR-0209)", () => {
+  const base = { direction: "downstream" as const, assessed_by: "vcl-analyst" };
+
+  test("a second link on an existing edge throws DuplicateLinkError carrying the existing id; direction is not part of the key", async () => {
+    const { DuplicateLinkError } = await import("../../db/repositories/value-chain-link.repository.ts");
+    const existing = listLinks(db, projectId).find((l: ValueChainLinkRow) => l.from_industry_id === IND_A && l.to_industry_id === IND_B)!;
+    const before = listLinks(db, projectId).length;
+    const auditBefore = (db.query("SELECT COUNT(*) c FROM audit_log WHERE action = 'value_chain_link_create'").get() as { c: number }).c;
+    for (const direction of ["downstream", "upstream"] as const) {
+      let caught: unknown;
+      try {
+        createValueChainLink(db, { project_id: projectId, from_industry_id: IND_A, to_industry_id: IND_B, ...base, direction });
+      } catch (e) {
+        caught = e;
+      }
+      expect(caught).toBeInstanceOf(DuplicateLinkError);
+      expect((caught as InstanceType<typeof DuplicateLinkError>).existingLinkId).toBe(existing.id);
+    }
+    expect(listLinks(db, projectId).length).toBe(before);
+    expect((db.query("SELECT COUNT(*) c FROM audit_log WHERE action = 'value_chain_link_create'").get() as { c: number }).c).toBe(auditBefore);
+  });
+
+  test("the reverse edge (B -> A) is a different edge and stays allowed", () => {
+    expect(listLinks(db, projectId).some((l: ValueChainLinkRow) => l.from_industry_id === IND_B && l.to_industry_id === IND_A)).toBe(true);
+  });
+
+  test("the unique index is the backstop for a writer that skips the repository", () => {
+    expect(() =>
+      db.run(
+        "INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, assessed_at) VALUES (?,?,?,?,?,?)",
+        [ulid(), projectId, IND_A, IND_B, "upstream", NOW],
+      ),
+    ).toThrow(/UNIQUE constraint failed/);
+  });
+
+  test("insert and audit entry are one transaction: a failing audit write leaves no row", () => {
+    const indC = ulid();
+    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [indC, "11003", "산업 C", "Industry C", NOW]);
+    db.run(
+      `CREATE TRIGGER vcl_force_audit_failure BEFORE INSERT ON audit_log WHEN NEW.action = 'value_chain_link_create'
+       BEGIN SELECT RAISE(ABORT, 'forced audit failure'); END`,
+    );
+    try {
+      expect(() => createValueChainLink(db, { project_id: projectId, from_industry_id: IND_A, to_industry_id: indC, ...base })).toThrow(/forced audit failure/);
+    } finally {
+      db.run("DROP TRIGGER vcl_force_audit_failure");
+    }
+    expect(listLinks(db, projectId).some((l: ValueChainLinkRow) => l.to_industry_id === indC)).toBe(false);
+    // and the edge is still free afterwards
+    expect(createValueChainLink(db, { project_id: projectId, from_industry_id: IND_A, to_industry_id: indC, ...base }).to_industry_id).toBe(indC);
   });
 });

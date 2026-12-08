@@ -43,7 +43,7 @@ function expectBaseline(response: Response): void {
     securityHeaders(process.env.NODE_ENV === "production").map((h) => [h.key.toLowerCase(), h.value]),
   );
   for (const key of BASELINE_KEYS) {
-    expect(response.headers.get(key)).toBe(expected.get(key));
+    expect(response.headers.get(key)).toBe(expected.get(key) ?? null);
     expect(response.headers.get(key)).not.toBeNull();
   }
   expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");

@@ -102,10 +102,20 @@ function insertFact(industryId: string, periodId: string, metricKey: string, val
   ]);
 }
 
+// ADR-0209 / migration 0204: value_chain_link is unique on (project, from, to), so
+// every fixture link gets its own target industry. Pooled-link semantics (max HHI,
+// worst-of grade) are unaffected - those readers never look at the industry ids.
+let linkTargetSeq = 0;
+function freshLinkTarget(): string {
+  const id = ulid();
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [id, `91${String(++linkTargetSeq).padStart(3, "0")}`, "링크 대상 업종", "Link target industry", NOW]);
+  return id;
+}
+
 function insertLink(projectId: string, opts: { hhi?: number | null; grade?: string | null; r2?: number | null } = {}): void {
   db.run(
     "INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, concentration_hhi, switching_cost_grade, r2, assessed_at) VALUES (?,?,?,?,?,?,?,?,?)",
-    [ulid(), projectId, industryA, industryB, "upstream", opts.hhi ?? null, opts.grade ?? null, opts.r2 ?? null, NOW],
+    [ulid(), projectId, industryA, freshLinkTarget(), "upstream", opts.hhi ?? null, opts.grade ?? null, opts.r2 ?? null, NOW],
   );
 }
 
