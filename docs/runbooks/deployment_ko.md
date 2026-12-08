@@ -83,7 +83,7 @@ pull이 선호 경로입니다: `bun scripts/deploy-web.ts`가 CI가 빌드한 `
 
 #### 어느 커밋이 배포되었는지 확인
 
-로컬 빌드는 `org.opencontainers.image.revision` 레이블에 `git rev-parse HEAD`를 기록합니다(`deploy-web.ts --build`가 내보내고 `docker-compose.yml`이 빌드 인자로 전달합니다). 다음과 같이 다시 읽습니다:
+로컬 빌드는 `org.opencontainers.image.revision` 레이블에 `git rev-parse HEAD`를 기록합니다(`deploy-web.ts --build`가 내보내고 `docker-compose.yml`이 빌드 인자로 전달하며, CI는 PR 빌드와 발행 잡 모두에 `GITHUB_SHA`를 넘깁니다). 다음과 같이 다시 읽습니다:
 
 ```bash
 docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/5throck/co-newbiz-web:latest
