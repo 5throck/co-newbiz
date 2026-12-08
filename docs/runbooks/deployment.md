@@ -82,7 +82,7 @@ In that state **`bun scripts/deploy-web.ts --build` is the supported deployment 
 
 #### Confirming which commit is deployed
 
-Local builds stamp `org.opencontainers.image.revision` with `git rev-parse HEAD` (`deploy-web.ts --build` exports it and `docker-compose.yml` forwards it as a build arg). Read it back:
+Local builds stamp `org.opencontainers.image.revision` with `git rev-parse HEAD` (`deploy-web.ts --build` exports it and `docker-compose.yml` forwards it as a build arg; CI passes `GITHUB_SHA` on both the PR build and the publish job). Read it back:
 
 ```bash
 docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/5throck/co-newbiz-web:latest

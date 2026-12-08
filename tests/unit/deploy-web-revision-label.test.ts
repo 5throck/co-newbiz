@@ -29,4 +29,9 @@ describe("deployed image records its source commit (T-20261208-009)", () => {
     expect(src).toContain("process.env.CO_NEWBIZ_REVISION = revision");
     expect(src).toContain('process.argv.includes("--build")');
   });
+
+  test("CI stamps GITHUB_SHA on both the PR build and the publish job", () => {
+    const ci = read(".github/workflows/docker.yml");
+    expect(ci.match(/CO_NEWBIZ_REVISION=\$\{\{ github\.sha \}\}/g)?.length).toBe(2);
+  });
 });

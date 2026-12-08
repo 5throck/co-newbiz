@@ -110,7 +110,7 @@ Measured 2026-12-08 on merge commit `c9cb8e69`: `.github/workflows/docker.yml` f
 
 ### Requirements
 
-- REQ-P12: every image built locally by the supported paths carries `org.opencontainers.image.revision` equal to the source commit — `deploy-web.ts --build` (`git rev-parse HEAD`) and a manual compose build that exports `CO_NEWBIZ_REVISION`. No runtime behaviour changes. A CI-published image is labelled `unknown` until the workflow is given `GITHUB_SHA`; that is a separate change because `.github/workflows/**` is a protected path, and the runbook's content check identifies such an image in the meantime.
+- REQ-P12: every image built by the supported paths carries `org.opencontainers.image.revision` equal to the source commit — CI (`GITHUB_SHA`, both the PR build and the publish job), `deploy-web.ts --build` (`git rev-parse HEAD`), and a manual compose build that exports `CO_NEWBIZ_REVISION`. No runtime behaviour changes.
 - REQ-P13: the deployment runbook (EN + KO) states that the pull path is preferred while Actions billing is healthy, that `deploy-web.ts --build` is the supported path while it is blocked, and how to confirm the deployed commit (label first, content check as fallback).
 
 ### Design
@@ -118,6 +118,7 @@ Measured 2026-12-08 on merge commit `c9cb8e69`: `.github/workflows/docker.yml` f
 - `docker/Dockerfile` runtime stage: `ARG CO_NEWBIZ_REVISION=unknown` → `LABEL org.opencontainers.image.revision=${CO_NEWBIZ_REVISION}` alongside the existing source/description labels. `unknown` is the sentinel for images built before the label existed.
 - `docker-compose.yml`: `build.args.CO_NEWBIZ_REVISION: ${CO_NEWBIZ_REVISION:-unknown}` — the shell environment is the single injection point.
 - `scripts/deploy-web.ts` (1.2.0): in the `--build` branch, read `git rev-parse HEAD`, export `CO_NEWBIZ_REVISION`, log the revision, and after a passing health check print the deployed image's revision label. The pull branch is unchanged.
+- `.github/workflows/docker.yml`: both the PR build and the publish job pass `CO_NEWBIZ_REVISION=${{ github.sha }}`, so a published image is self-identifying too.
 - Runbook: new §8 subsection "Pull path vs local build path (when CI publish is blocked)" in `deployment.md` and `deployment_ko.md`; the public-image sentence now points at it.
 
 ### Verification
