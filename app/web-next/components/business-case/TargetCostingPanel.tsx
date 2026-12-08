@@ -8,7 +8,7 @@
 import { TranslatorFn } from "../../i18n/config.ts";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/api.ts";
-import { ParamTable } from "../ui.tsx";
+import { Button, ParamTable } from "../ui.tsx";
 import { useTranslations } from "next-intl";
 
 interface PriceProposal {
@@ -195,9 +195,9 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
         <h3 className="sizing-step-title">{t("runAnalysis")}</h3>
         <form className="grid gap-3" onSubmit={submit} style={{ maxWidth: 560 }}>
           <div className="flex items-center gap-2">
-            <button type="button" className="outline-button" onClick={fetchDraft} disabled={drafting}>
+            <Button type="button" onClick={fetchDraft} disabled={drafting}>
               {drafting ? t("item") : t("priceDraftWebSearch")}
-            </button>
+            </Button>
             {chosenEvidence && (
               <span className="status-chip status-info">{t("webEvidenceAcceptedRecordedTogether")}</span>
             )}
@@ -208,7 +208,7 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
                 <div key={`${p.source_url}-${p.unit_price}`} className="grid gap-1 border rounded p-2 text-sm" style={{ borderColor: "var(--border)" }}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold tabular-nums">{p.unit_price.toLocaleString()} {p.currency}/{p.unit}</span>
-                    <button type="button" className="outline-button btn-sm" onClick={() => useProposal(p)}>{t("useThisPrice")}</button>
+                    <Button type="button" size="sm" onClick={() => useProposal(p)}>{t("useThisPrice")}</Button>
                   </div>
                   <div className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
                     <a href={p.source_url} target="_blank" rel="noreferrer" className="underline">{p.source_name}</a>
@@ -232,7 +232,7 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
               {t("previewAllowedCost")} {won(allowable!, t)} {t("gap")} {won(gapPreview!, t)} ({pct(gapRatioPreview)})
             </p>
           )}
-          <button className="primary-button justify-self-start" type="submit">{t("saveGapAnalysis")}</button>
+          <Button variant="primary" className="justify-self-start" type="submit">{t("saveGapAnalysis")}</Button>
           <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
             {t("gapEstimatedUnitCostAllowed")}
           </p>

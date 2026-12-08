@@ -7,6 +7,7 @@ import { StageFrame } from "../../../../components/StageFrame.tsx";
 import { useTranslations } from "next-intl";
 import { api } from "../../../../lib/api.ts";
 import { useConfirm } from "../../../../components/crud.tsx";
+import { Button } from "../../../../components/ui.tsx";
 import { markdownToHtml } from "../../../../lib/markdown-preview.ts";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
@@ -153,7 +154,7 @@ export default function ReportsPage() {
         <textarea className="sizing-new-input w-full font-mono text-[length:var(--fs-caption)]" rows={14} value={content} onChange={(e) => setContent(e.target.value)} aria-label={t("bodyAria")} spellCheck={false} />
       </label>
       <div className="flex gap-2 mt-2 flex-wrap">
-        <button type="button" className="primary-button" disabled={busy} onClick={() => void save()}>{busy ? tc("saving") : t("saveBtn")}</button>
+        <Button type="button" variant="primary" disabled={busy} onClick={() => void save()}>{busy ? tc("saving") : t("saveBtn")}</Button>
         <button type="button" className="btn-ghost btn-sm" onClick={() => setPreviewOpen((v) => !v)} aria-expanded={previewOpen}>{previewOpen ? t("previewToggleOpen") : t("previewToggle")}</button>
         <span className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)] self-center">{t("editNote")}{editingFrom ? t("editingFromNote", { id: `${editingFrom.slice(0, 8)}…` }) : ""}</span>
       </div>

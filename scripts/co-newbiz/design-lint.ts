@@ -1,4 +1,4 @@
-// @version 1.5.0
+// @version 1.6.0
 // design-lint (skills/design-lint) — mechanical enforcement of the Onyx 3.0
 // design guide (docs/design-system/design-guide.md). Fails on:
 //   1. hardcoded hex/rgba/hsl colors in components/app tsx (outside styles.css)
@@ -19,6 +19,12 @@
 //   7. class-less <button> (no className and no spread props) — every button
 //      carries a design class (btn-primary / btn-ghost / btn-danger / control-chip / …)
 //      so it is themed and meets the target size (R2-C)
+//   8. button-like class with no rule in styles.css — a literal className token
+//      whose name matches /(^|-)(btn|button)(-|$)/ (e.g. the undefined
+//      primary-button / outline-button) must have a `.<token>` selector in
+//      app/styles.css, the only stylesheet. Tailwind utilities are not
+//      checked (no resolver); template-literal / expression classNames are
+//      out of scope, same as rule 7 (design 2026-12-09-primary-button-class-cleanup)
 // Usage: bun scripts/co-newbiz/design-lint.ts
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -92,6 +98,14 @@ const BODY_REM = 0.875;
   for (const n of emNotes) console.log(`design-lint (report-only): ${n}`);
 }
 
+// 8. class selectors defined in styles.css, collected once (comments stripped).
+const definedClasses = new Set<string>();
+for (const m of readFileSync(join(WEB, "app", "styles.css"), "utf8")
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .matchAll(/\.(-?[_a-zA-Z][\w-]*)/g))
+  definedClasses.add(m[1]);
+const BUTTON_LIKE_CLASS = /(^|-)(btn|button)(-|$)/;
+
 const targets = [...walk(join(WEB, "components")), ...walk(join(WEB, "app"))];
 
 for (const file of targets) {
@@ -153,6 +167,18 @@ for (const file of targets) {
       violations.push(
         `${rel}:${line}: <button> without a design class — add className (btn-primary / btn-ghost / btn-danger / control-chip / …)`,
       );
+    }
+  }
+
+  // 8. button-like literal class with no rule in styles.css
+  for (const m of src.matchAll(/className\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    const value = m[1] ?? m[2];
+    const line = src.slice(0, m.index ?? 0).split("\n").length;
+    for (const token of value.split(/\s+/)) {
+      if (token && BUTTON_LIKE_CLASS.test(token) && !definedClasses.has(token))
+        violations.push(
+          `${rel}:${line}: class "${token}" has no rule in styles.css — use the shared Button (components/ui.tsx) or a defined btn-* class`,
+        );
     }
   }
 
