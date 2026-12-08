@@ -59,7 +59,7 @@ If the health check fails or a post-deploy issue surfaces: `docs/runbooks/backup
 
 ## 8. Container Production Deployment (Docker)
 
-As of 2026-09-21 the production server is the Docker container built from `docker/Dockerfile` and deployed on the operator workstation; development stays a direct host process (§2–§4). The CI/CD split: **CI** — every push to `main` builds the image and pushes it to `ghcr.io/5throck/co-newbiz-web` (`latest` + `sha-<commit>` tags; `.github/workflows/docker.yml`); PRs touching the app build the image without pushing, so Dockerfile breakage is caught before merge. **CD** — deploying the pushed image to the production container is a deliberate manual act: `bun scripts/deploy-web.ts` (or `--build` to build locally instead of pulling).
+As of 2026-09-21 the production server is the Docker container built from `docker/Dockerfile` and deployed on the operator workstation; development stays a direct host process (§2–§4). The CI/CD split: **CI** — while GitHub Actions billing is healthy, every push to `main` builds the image and pushes it to `ghcr.io/5throck/co-newbiz-web` (`latest` + `sha-<commit>` tags; `.github/workflows/docker.yml`); PRs touching the app build the image without pushing, so Dockerfile breakage is caught before merge. **CD** — deploying an image to the production container is a deliberate manual act through `bun scripts/deploy-web.ts`: pulling is preferred while a published image is available, and `--build` (local build from the working tree) is the supported path while CI publish is billing-blocked — see "Pull path vs local build path" below for which one applies.
 
 Deployment maps one-to-one onto the ADR-0014 discipline:
 
@@ -82,7 +82,7 @@ In that state **`bun scripts/deploy-web.ts --build` is the supported deployment 
 
 #### Confirming which commit is deployed
 
-Local builds stamp `org.opencontainers.image.revision` with `git rev-parse HEAD` (`deploy-web.ts --build` exports it, `docker-compose.yml` forwards it as a build arg, and CI passes `GITHUB_SHA`). Read it back:
+Local builds stamp `org.opencontainers.image.revision` with `git rev-parse HEAD` (`deploy-web.ts --build` exports it and `docker-compose.yml` forwards it as a build arg). Read it back:
 
 ```bash
 docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/5throck/co-newbiz-web:latest
@@ -140,7 +140,7 @@ The Cloudflare tunnel (`cloudflared`, a docker container on the operator machine
 lsof -ti tcp:7749 | xargs kill
 # 2. start dev on the new dev port
 cd app/web-next && bun run dev            # http://localhost:7748
-# 3. start production (pull the latest image first, or add --build to build locally)
+# 3. start production (pull when a published image is available; use --build while CI publish is blocked)
 docker compose pull web && docker compose up -d
 bun scripts/deploy-web.ts                 # alternative: pull + up + health check in one step
 curl -s http://127.0.0.1:7749/api/health  # expect {"status":"ok"}

@@ -2,7 +2,8 @@
 # host. Development still runs directly on the host (bun, port 7748) — this
 # stack is production only and serves on host port 7749 (the port the
 # Cloudflare tunnel targets). Operational
-# procedure: docs/runbooks/deployment.md §8 (deploy via `bun scripts/deploy-web.ts`).
+# procedure: docs/runbooks/deployment.md §8 (deploy via `bun scripts/deploy-web.ts`;
+# `--build` is the supported path while CI publish is billing-blocked).
 services:
   web:
     image: ghcr.io/5throck/co-newbiz-web:latest

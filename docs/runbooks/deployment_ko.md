@@ -60,7 +60,7 @@ MCP 서버는 각 AI 클라이언트 자체의 설정(Claude Code는 `.mcp.json`
 
 ## 8. 컨테이너 운영 배포 (Docker)
 
-2026-09-21부터 운영 서버는 `docker/Dockerfile`로 빌드된 컨테이너로서 운영 PC에서 실행되며 개발은 호스트의 직접 프로세스로 유지됩니다(§2–§4). CI/CD 분담: **CI** — `main`에 push할 때마다 이미지를 빌드해 `ghcr.io/5throck/co-newbiz-web`에 push합니다(`latest` + `sha-<커밋>` 태그; `.github/workflows/docker.yml`). 앱 관련 변경이 있는 PR은 push 없이 빌드만 수행해 머지 전에 Dockerfile 파손을 조기 검출합니다. **CD** — push된 이미지를 운영 컨테이너에 반영하는 것은 의도된 수동 행위입니다: `bun scripts/deploy-web.ts`(또는 pull 대신 로컬 빌드는 `--build`).
+2026-09-21부터 운영 서버는 `docker/Dockerfile`로 빌드된 컨테이너로서 운영 PC에서 실행되며 개발은 호스트의 직접 프로세스로 유지됩니다(§2–§4). CI/CD 분담: **CI** — GitHub Actions 결제가 정상인 동안 `main`에 push할 때마다 이미지를 빌드해 `ghcr.io/5throck/co-newbiz-web`에 push합니다(`latest` + `sha-<커밋>` 태그; `.github/workflows/docker.yml`). 앱 관련 변경이 있는 PR은 push 없이 빌드만 수행해 머지 전에 Dockerfile 파손을 조기 검출합니다. **CD** — 이미지를 운영 컨테이너에 반영하는 것은 `bun scripts/deploy-web.ts`를 통한 의도된 수동 행위입니다: 발행된 이미지가 있으면 pull이 선호 경로이고, CI 발행이 결제 차단 상태이면 `--build`(작업 트리에서 로컬 빌드)가 지원 경로입니다 — 어느 쪽이 적용되는지는 아래 "pull 경로와 로컬 빌드 경로"를 참조하십시오.
 
 배포는 ADR-0014 규율과 일대일로 대응합니다:
 
@@ -83,7 +83,7 @@ pull이 선호 경로입니다: `bun scripts/deploy-web.ts`가 CI가 빌드한 `
 
 #### 어느 커밋이 배포되었는지 확인
 
-로컬 빌드는 `org.opencontainers.image.revision` 레이블에 `git rev-parse HEAD`를 기록합니다(`deploy-web.ts --build`가 내보내고 `docker-compose.yml`이 빌드 인자로 전달하며, CI는 `GITHUB_SHA`를 넘깁니다). 다음과 같이 다시 읽습니다:
+로컬 빌드는 `org.opencontainers.image.revision` 레이블에 `git rev-parse HEAD`를 기록합니다(`deploy-web.ts --build`가 내보내고 `docker-compose.yml`이 빌드 인자로 전달합니다). 다음과 같이 다시 읽습니다:
 
 ```bash
 docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/5throck/co-newbiz-web:latest
@@ -135,7 +135,7 @@ Cloudflare 터널(`cloudflared`, 운영 PC의 docker 컨테이너이며 설정�
 lsof -ti tcp:7749 | xargs kill
 # 2. 새 개발 포트로 개발 서버 시작
 cd app/web-next && bun run dev            # http://localhost:7748
-# 3. 운영 시작 (먼저 최신 이미지 pull, 로컬 빌드는 --build 추가)
+# 3. 운영 시작 (발행된 이미지가 있으면 pull, CI 발행이 막혀 있으면 --build로 로컬 빌드)
 docker compose pull web && docker compose up -d
 bun scripts/deploy-web.ts                 # 대안: pull + up + 헬스 체크를 한 번에
 curl -s http://127.0.0.1:7749/api/health  # {"status":"ok"} 기대
