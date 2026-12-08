@@ -7857,6 +7857,16 @@
           "waccFormulaBreakdownItemsFormulas": "WACC formula breakdown — items, formulas, substitutions, results"
         },
         "waccPanel": {
+          "gap": {
+            "riskFree": "Risk-free rate (Rf)",
+            "erp": "Equity risk premium (ERP)",
+            "taxRate": "Corporate tax rate",
+            "targetDe": "Target D/E",
+            "beta": "Beta (unlevered or levered)",
+            "costOfDebt": "Cost of debt (Kd) or credit spread",
+            "observedDe": "Observed D/E (needed to unlever the levered beta)"
+          },
+          "savedWithWarningsP1": "{p1} warning(s) need your review — see the status badge above.",
           "actualLoanRate": "Actual loan rate",
           "addedToRfIncludeThe": "Added to Rf — include the grade in the source name",
           "alsoComputesVolatilityVsThe": "— also computes volatility vs the market average",

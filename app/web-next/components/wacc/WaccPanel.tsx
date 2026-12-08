@@ -11,6 +11,8 @@
 
 import { type TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import { suggestionToInputValue } from "../../lib/wacc-suggestion-convert.ts";
+import { capmGapLabelKey } from "../../lib/wacc-gap-labels.ts";
+import { type WaccForm, type WaccFeedback, feedbackFor, nextFeedback } from "../../lib/wacc-confirm-feedback.ts";
 import {
   type AppliedCreditRef,
   type AppliedErpRef,
@@ -39,10 +41,10 @@ import {
   toWaccComponentPayload,
 } from "../../lib/wacc-reference-items.ts";
 import { KO_DATA } from "../../lib/ko-data-values.ts";
-import { type MouseEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SourceTooltip } from "../SourceTooltip.tsx";
 import { WaccStatusBadge } from "../WaccStatusBadge.tsx";
-import { ParamTable } from "../ui.tsx";
+import { Button, ParamTable } from "../ui.tsx";
 import { BetaPanel, type PeerRow } from "./BetaPanel.tsx";
 import { CreditRatingEvidence } from "./CreditRatingEvidence.tsx";
 import { BondEvidenceBlock, KofiaYieldEvidence } from "./CreditSpreadSourceEvidence.tsx";
@@ -235,6 +237,43 @@ function StatCard({ k, children }: { k: string; children: React.ReactNode }) {
   );
 }
 
+/** Submit result next to a confirm button: errors as role="alert", success/pending in an always-mounted role="status". */
+export function ConfirmFeedback({
+  form,
+  feedback,
+  pending,
+}: {
+  form: WaccForm;
+  feedback: WaccFeedback | null;
+  pending: boolean;
+}) {
+  const t = useTranslations("stages.s8.wacc.waccPanel");
+  const tc = useTranslations("common");
+  const fb = feedbackFor(feedback, form);
+  return (
+    <div id={`wacc-feedback-${form}`} data-testid={`wacc-feedback-${form}`} className="grid gap-1">
+      <div role="status" aria-live="polite" aria-atomic="true" className="grid gap-1">
+        {pending && <span className="sr-only">{tc("savingPolite")}</span>}
+        {!pending && fb?.kind === "success" && (
+          <div key={fb.seq} className="grid gap-1">
+            <p className="m-0 text-[color:var(--green-fg)] text-[length:var(--fs-caption)]">✓ {fb.text}</p>
+            {fb.warningsCount > 0 && (
+              <p className="m-0 text-[color:var(--amber-fg)] text-[length:var(--fs-caption)]">
+                ⚠ {t("savedWithWarningsP1", { p1: fb.warningsCount })}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      {!pending && fb?.kind === "error" && (
+        <p key={fb.seq} role="alert" className="m-0 text-[color:var(--red-fg)] text-[length:var(--fs-caption)]">
+          ✕ {fb.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
 const COMPONENT_LABELS = (tr: TranslatorFn): Record<string, string> =>
   resolveLabels(tr, {
     "wacc.risk_free": "stages.s8.wacc.waccPanel.rateRf",
@@ -282,8 +321,17 @@ export function WaccPanel({ projectId }: { projectId: string }) {
   const targetScope = resolveTargetScope(targets, chosenTarget);
   const selectedTarget = targetScope.scopeId;
   const [view, setView] = useState<View | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Page-load errors only (top of panel); submit results live in `feedback`, next to the confirm button.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<WaccFeedback | null>(null);
+  const [pending, setPending] = useState<WaccForm | null>(null);
+  const submittingRef = useRef(false);
+  const seqRef = useRef(0);
+  const report = (form: WaccForm, kind: "error" | "success", text: string, warningsCount = 0) => {
+    const fb = nextFeedback(seqRef.current, { form, kind, text, warningsCount });
+    seqRef.current = fb.seq;
+    setFeedback(fb);
+  };
   const [saveWarnings, setSaveWarnings] = useState<string[]>([]);
 
   // ── 모드 ──
@@ -885,9 +933,9 @@ export function WaccPanel({ projectId }: { projectId: string }) {
         setDirectWacc(String(r.data.wacc.value));
         if (r.data.hurdle_irr) setHurdle(String(r.data.hurdle_irr.value));
         setMode(r.data.components.length === 0 && r.data.wacc.source === "user" ? "direct" : "capm");
-        setError(null);
+        setLoadError(null);
       })
-      .catch((e) => setError(e instanceof Error ? e.message : t("failedToLoadWaccInformation")));
+      .catch((e) => setLoadError(e instanceof Error ? e.message : t("failedToLoadWaccInformation")));
   }, [projectId, targetQuery, t]);
   useEffect(() => {
     load();
@@ -1083,6 +1131,18 @@ export function WaccPanel({ projectId }: { projectId: string }) {
     return null;
   }, [betaTab, regResult, obsDeN, taxN, targetDeN, components, t]);
 
+  // After a submit settles, bring the result into view (smooth only without reduced-motion) and keep focus on the button.
+  const feedbackSeq = feedback?.seq;
+  const feedbackForm = feedback?.form;
+  useEffect(() => {
+    if (feedbackSeq === undefined || !feedbackForm) return;
+    const el = document.getElementById(`wacc-feedback-${feedbackForm}`);
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    el?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    if (document.activeElement === document.body)
+      document.getElementById(`wacc-confirm-${feedbackForm}`)?.focus({ preventScroll: true });
+  }, [feedbackSeq, feedbackForm]);
+
   function runRegression() {
     setRegError(null);
     try {
@@ -1095,17 +1155,22 @@ export function WaccPanel({ projectId }: { projectId: string }) {
 
   async function submitCapm(e: React.FormEvent) {
     e.preventDefault();
-    setMessage(null);
-    setError(null);
+    if (submittingRef.current) return;
     const w = nOr(waccFinal);
     if (w === null) {
-      setError(t("enterTheConfirmedWaccValue"));
+      report("capm", "error", t("enterTheConfirmedWaccValue"));
       return;
     }
     if (gaps.length > 0) {
-      setError(t("capmComponentsMissingP1", { p1: gaps.join(", ") }));
+      const labels = gaps.map((g) => {
+        const key = capmGapLabelKey(g);
+        return key ? t(key as Parameters<typeof t>[0]) : g;
+      });
+      report("capm", "error", t("capmComponentsMissingP1", { p1: labels.join(", ") }));
       return;
     }
+    submittingRef.current = true;
+    setPending("capm");
     try {
       const res = await api.post<{
         run_id: string;
@@ -1126,24 +1191,33 @@ export function WaccPanel({ projectId }: { projectId: string }) {
         res.data.computed_mismatch && res.data.wacc_computed != null
           ? t("capmValueP1ConfirmedValue", { p1: pct(res.data.wacc_computed), p2: pct(w) })
           : "";
-      setMessage(t("savedRunP1P2", { p1: res.data.run_id, p2: mismatchNote }));
+      report(
+        "capm",
+        "success",
+        t("savedRunP1P2", { p1: res.data.run_id, p2: mismatchNote }),
+        res.data.warnings?.length ?? 0,
+      );
       setSaveWarnings(res.data.warnings ?? []);
       setWaccTouched(false);
       load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("failedToSaveTheWacc"));
+      report("capm", "error", e instanceof Error ? e.message : t("failedToSaveTheWacc"));
+    } finally {
+      submittingRef.current = false;
+      setPending(null);
     }
   }
 
   async function submitDirect(e: React.FormEvent) {
     e.preventDefault();
-    setMessage(null);
-    setError(null);
+    if (submittingRef.current) return;
+    if (subject && !subjectRationale.trim()) {
+      report("direct", "error", t("evidenceMustBeRecordedWhen"));
+      return;
+    }
+    submittingRef.current = true;
+    setPending("direct");
     try {
-      if (subject && !subjectRationale.trim()) {
-        setError(t("evidenceMustBeRecordedWhen"));
-        return;
-      }
       const res = await api.post<{ run_id: string; warnings?: string[] }>(
         `/api/projects/${encodeURIComponent(projectId)}/wacc`,
         {
@@ -1156,12 +1230,16 @@ export function WaccPanel({ projectId }: { projectId: string }) {
           target_id: selectedTarget ?? undefined,
         },
       );
+      report("direct", "success", t("savedRunP1P2", { p1: res.data.run_id, p2: "" }), res.data.warnings?.length ?? 0);
       setSaveWarnings(res.data.warnings ?? []);
       setSubject("");
       setSubjectRationale("");
       load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("failedToSaveTheWacc2"));
+      report("direct", "error", e instanceof Error ? e.message : t("failedToSaveTheWacc2"));
+    } finally {
+      submittingRef.current = false;
+      setPending(null);
     }
   }
 
@@ -1187,12 +1265,11 @@ export function WaccPanel({ projectId }: { projectId: string }) {
         </section>
       )}
       <WaccStatusBadge status={saveWarnings.length > 0 ? { status: "confirmed", warnings: saveWarnings } : null} />
-      {error && (
+      {loadError && (
         <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)]">
-          ✕ {error}
+          ✕ {loadError}
         </p>
       )}
-      {message && <p className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)]">✓ {message}</p>}
 
       {/* 현재 확정값 */}
       <section className="market-section sizing-step">
@@ -1692,9 +1769,17 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                   )}
                 </>
               )}
-              <button className="primary-button justify-self-start" type="submit">
-                {t("confirmWithThisValue")}
-              </button>
+              <Button
+                id="wacc-confirm-direct"
+                variant="primary"
+                type="submit"
+                className="justify-self-start"
+                disabled={pending === "direct"}
+                aria-describedby="wacc-feedback-direct"
+              >
+                {pending === "direct" ? tc("saving") : t("confirmWithThisValue")}
+              </Button>
+              <ConfirmFeedback form="direct" feedback={feedback} pending={pending === "direct"} />
               <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
                 {t("onConfirmationThisValueIs")}
               </p>
@@ -2042,9 +2127,17 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                     {t("confirmedValue2")} {pct(nOr(waccFinal))} {t("matchesTheCapmValue")}
                   </p>
                 ))}
-              <button className="primary-button justify-self-start mt-2" type="submit">
-                {t("confirmWithThisValue2")}
-              </button>
+              <Button
+                id="wacc-confirm-capm"
+                variant="primary"
+                type="submit"
+                className="justify-self-start mt-2"
+                disabled={pending === "capm"}
+                aria-describedby="wacc-feedback-capm"
+              >
+                {pending === "capm" ? tc("saving") : t("confirmWithThisValue2")}
+              </Button>
+              <ConfirmFeedback form="capm" feedback={feedback} pending={pending === "capm"} />
               <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
                 {t("ifTheConfirmedValueDiffers")}
               </p>
