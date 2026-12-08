@@ -7857,6 +7857,16 @@
           "waccFormulaBreakdownItemsFormulas": "WACC 산식 분해 — 항목·산식·대입·결과"
         },
         "waccPanel": {
+          "gap": {
+            "riskFree": "무위험이자율 (Rf)",
+            "erp": "주식위험프리미엄 (ERP)",
+            "taxRate": "법인세율",
+            "targetDe": "목표 D/E",
+            "beta": "베타 (비레버드 또는 레버드 중 하나)",
+            "costOfDebt": "타인자본비용 (Kd) 또는 가산금리",
+            "observedDe": "관측 D/E (레버드 베타를 비레버드로 환산할 때 필요)"
+          },
+          "savedWithWarningsP1": "검토가 필요한 경고 {p1}건이 있습니다. 위쪽 상태 표시에서 확인하세요.",
           "actualLoanRate": "실행 대출금리",
           "addedToRfIncludeThe": "Rf에 가산 — 출처명에 등급 포함",
           "alsoComputesVolatilityVsThe": "— 시장 평균 대비 변동성까지 함께 산출합니다",
