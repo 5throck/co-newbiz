@@ -12,6 +12,7 @@
 import { type TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import { suggestionToInputValue } from "../../lib/wacc-suggestion-convert.ts";
 import { capmGapLabelKey } from "../../lib/wacc-gap-labels.ts";
+import { runExclusive } from "../../lib/submit-guard.ts";
 import { type WaccForm, type WaccFeedback, feedbackFor, nextFeedback } from "../../lib/wacc-confirm-feedback.ts";
 import {
   type AppliedCreditRef,
@@ -1169,41 +1170,41 @@ export function WaccPanel({ projectId }: { projectId: string }) {
       report("capm", "error", t("capmComponentsMissingP1", { p1: labels.join(", ") }));
       return;
     }
-    submittingRef.current = true;
     setPending("capm");
     try {
-      const res = await api.post<{
-        run_id: string;
-        wacc_computed: number | null;
-        computed_mismatch: boolean;
-        wacc: WaccResolution;
-        hurdle_irr: WaccResolution | null;
-        warnings?: string[];
-      }>(`/api/projects/${encodeURIComponent(projectId)}/wacc`, {
-        wacc: w,
-        hurdle_irr: hurdle.trim() || undefined,
-        mode: "capm",
-        rationale,
-        components: components.map(toWaccComponentPayload),
-        target_id: selectedTarget ?? undefined,
+      await runExclusive(submittingRef, async () => {
+        const res = await api.post<{
+          run_id: string;
+          wacc_computed: number | null;
+          computed_mismatch: boolean;
+          wacc: WaccResolution;
+          hurdle_irr: WaccResolution | null;
+          warnings?: string[];
+        }>(`/api/projects/${encodeURIComponent(projectId)}/wacc`, {
+          wacc: w,
+          hurdle_irr: hurdle.trim() || undefined,
+          mode: "capm",
+          rationale,
+          components: components.map(toWaccComponentPayload),
+          target_id: selectedTarget ?? undefined,
+        });
+        const mismatchNote =
+          res.data.computed_mismatch && res.data.wacc_computed != null
+            ? t("capmValueP1ConfirmedValue", { p1: pct(res.data.wacc_computed), p2: pct(w) })
+            : "";
+        report(
+          "capm",
+          "success",
+          t("savedRunP1P2", { p1: res.data.run_id, p2: mismatchNote }),
+          res.data.warnings?.length ?? 0,
+        );
+        setSaveWarnings(res.data.warnings ?? []);
+        setWaccTouched(false);
+        load();
       });
-      const mismatchNote =
-        res.data.computed_mismatch && res.data.wacc_computed != null
-          ? t("capmValueP1ConfirmedValue", { p1: pct(res.data.wacc_computed), p2: pct(w) })
-          : "";
-      report(
-        "capm",
-        "success",
-        t("savedRunP1P2", { p1: res.data.run_id, p2: mismatchNote }),
-        res.data.warnings?.length ?? 0,
-      );
-      setSaveWarnings(res.data.warnings ?? []);
-      setWaccTouched(false);
-      load();
     } catch (e) {
       report("capm", "error", e instanceof Error ? e.message : t("failedToSaveTheWacc"));
     } finally {
-      submittingRef.current = false;
       setPending(null);
     }
   }
@@ -1215,30 +1216,30 @@ export function WaccPanel({ projectId }: { projectId: string }) {
       report("direct", "error", t("evidenceMustBeRecordedWhen"));
       return;
     }
-    submittingRef.current = true;
     setPending("direct");
     try {
-      const res = await api.post<{ run_id: string; warnings?: string[] }>(
-        `/api/projects/${encodeURIComponent(projectId)}/wacc`,
-        {
-          wacc: Number(directWacc),
-          hurdle_irr: directHurdle.trim() ? Number(directHurdle) : undefined,
-          mode: "direct",
-          rationale: directRationale,
-          subject: selectedTarget ? undefined : subject || undefined,
-          subject_rationale: selectedTarget ? undefined : subject ? subjectRationale : undefined,
-          target_id: selectedTarget ?? undefined,
-        },
-      );
-      report("direct", "success", t("savedRunP1P2", { p1: res.data.run_id, p2: "" }), res.data.warnings?.length ?? 0);
-      setSaveWarnings(res.data.warnings ?? []);
-      setSubject("");
-      setSubjectRationale("");
-      load();
+      await runExclusive(submittingRef, async () => {
+        const res = await api.post<{ run_id: string; warnings?: string[] }>(
+          `/api/projects/${encodeURIComponent(projectId)}/wacc`,
+          {
+            wacc: Number(directWacc),
+            hurdle_irr: directHurdle.trim() ? Number(directHurdle) : undefined,
+            mode: "direct",
+            rationale: directRationale,
+            subject: selectedTarget ? undefined : subject || undefined,
+            subject_rationale: selectedTarget ? undefined : subject ? subjectRationale : undefined,
+            target_id: selectedTarget ?? undefined,
+          },
+        );
+        report("direct", "success", t("savedRunP1P2", { p1: res.data.run_id, p2: "" }), res.data.warnings?.length ?? 0);
+        setSaveWarnings(res.data.warnings ?? []);
+        setSubject("");
+        setSubjectRationale("");
+        load();
+      });
     } catch (e) {
       report("direct", "error", e instanceof Error ? e.message : t("failedToSaveTheWacc2"));
     } finally {
-      submittingRef.current = false;
       setPending(null);
     }
   }
@@ -1515,7 +1516,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                   {t("refresh")}
                 </button>
               </div>
-              <p className="note-line">{t("referenceValuesAreProposalsAfter")}</p>
+              <p className="mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("referenceValuesAreProposalsAfter")}</p>
             </section>
           )}
           {sugg && sugg.suggestions.length === 0 && (

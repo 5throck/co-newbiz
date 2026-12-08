@@ -6,10 +6,11 @@
 // 임계(+10%) 초과 격차는 downside 시나리오 opex 드라이버에 반영됨을 표시한다.
 
 import { TranslatorFn } from "../../i18n/config.ts";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api.ts";
 import { Button, ParamTable } from "../ui.tsx";
 import { useTranslations } from "next-intl";
+import { runExclusive } from "../../lib/submit-guard.ts";
 
 interface PriceProposal {
   unit_price: number;
@@ -59,6 +60,11 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
   const [chosenEvidence, setChosenEvidence] = useState<Record<string, unknown> | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<{ kind: "error" | "success"; text: string; seq: number } | null>(null);
+  const savingRef = useRef(false);
+  const saveSeqRef = useRef(0);
+  const saveWasPendingRef = useRef(false);
 
   const load = useCallback(async () => {
     try {
@@ -75,6 +81,21 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
   useEffect(() => {
     load();
   }, [load]);
+
+  // Some browsers drop focus to <body> when a focused button becomes disabled; restore it once the request settles.
+  useEffect(() => {
+    if (saving) { saveWasPendingRef.current = true; return; }
+    if (!saveWasPendingRef.current) return;
+    saveWasPendingRef.current = false;
+    if (document.activeElement === document.body) {
+      document.getElementById("target-costing-save")?.focus({ preventScroll: true });
+    }
+  }, [saving]);
+
+  function reportSave(kind: "error" | "success", text: string) {
+    saveSeqRef.current += 1;
+    setSaveFeedback({ kind, text, seq: saveSeqRef.current });
+  }
 
   // live preview of the gap for the values being typed
   const allowable = Number.isFinite(Number(marketPrice)) && marketPrice !== "" ? Number(marketPrice) * (1 - Number(targetMargin || 0)) : null;
@@ -101,7 +122,7 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
     }
   }
 
-  function useProposal(p: PriceProposal) {const t = useTranslations("stages.s8.targetCostingPanel");
+  function useProposal(p: PriceProposal) {
     setMarketPrice(String(p.unit_price));
     setChosenEvidence({
       unit_price: p.unit_price,
@@ -117,29 +138,36 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (savingRef.current) return;
     setMessage(null);
     setError(null);
+    setSaving(true);
     try {
-      const res = await api.post<{ analysis: GapAnalysis }>(
-        `/api/projects/${encodeURIComponent(projectId)}/target-costing`,
-        {
-          market_price: Number(marketPrice),
-          target_margin: Number(targetMargin),
-          estimated_unit_cost: Number(estimatedUnitCost),
-          levers: levers.split(",").map((l) => l.trim()).filter((l) => l !== ""),
-          source: chosenEvidence ? "peer_benchmark" : "user",
-          price_evidence: chosenEvidence ?? undefined,
-          rationale: chosenEvidence ? `${chosenEvidence.source_url ?? ""}` : undefined,
-        },
-      );
-      setMessage(
-        res.data.analysis.thresholdExceeded
-          ? t("savedGapP1ThresholdExceeded", { p1: pct(res.data.analysis.gapRatio) })
-          : t("savedGapP1WithinThreshold", { p1: pct(res.data.analysis.gapRatio) }),
-      );
-      load();
+      await runExclusive(savingRef, async () => {
+        const res = await api.post<{ analysis: GapAnalysis }>(
+          `/api/projects/${encodeURIComponent(projectId)}/target-costing`,
+          {
+            market_price: Number(marketPrice),
+            target_margin: Number(targetMargin),
+            estimated_unit_cost: Number(estimatedUnitCost),
+            levers: levers.split(",").map((l) => l.trim()).filter((l) => l !== ""),
+            source: chosenEvidence ? "peer_benchmark" : "user",
+            price_evidence: chosenEvidence ?? undefined,
+            rationale: chosenEvidence ? `${chosenEvidence.source_url ?? ""}` : undefined,
+          },
+        );
+        reportSave(
+          "success",
+          res.data.analysis.thresholdExceeded
+            ? t("savedGapP1ThresholdExceeded", { p1: pct(res.data.analysis.gapRatio) })
+            : t("savedGapP1WithinThreshold", { p1: pct(res.data.analysis.gapRatio) }),
+        );
+        load();
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("failedToSaveTheTarget"));
+      reportSave("error", err instanceof Error ? err.message : t("failedToSaveTheTarget"));
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -232,7 +260,18 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
               {t("previewAllowedCost")} {won(allowable!, t)} {t("gap")} {won(gapPreview!, t)} ({pct(gapRatioPreview)})
             </p>
           )}
-          <Button variant="primary" className="justify-self-start" type="submit">{t("saveGapAnalysis")}</Button>
+          <Button id="target-costing-save" variant="primary" className="justify-self-start" type="submit" disabled={saving} aria-describedby="target-costing-save-feedback">
+            {saving ? tc("saving") : t("saveGapAnalysis")}
+          </Button>
+          <div id="target-costing-save-feedback" role="status" aria-live="polite" aria-atomic="true">
+            {saving && <span className="sr-only">{tc("savingPolite")}</span>}
+            {!saving && saveFeedback?.kind === "success" && (
+              <p key={saveFeedback.seq} className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)]">✓ {saveFeedback.text}</p>
+            )}
+          </div>
+          {!saving && saveFeedback?.kind === "error" && (
+            <p key={saveFeedback.seq} role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)]">✕ {saveFeedback.text}</p>
+          )}
           <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
             {t("gapEstimatedUnitCostAllowed")}
           </p>

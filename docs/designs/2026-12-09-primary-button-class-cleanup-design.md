@@ -1,7 +1,7 @@
 ---
 lang: en
 date: 2026-12-09
-status: proposed
+status: implemented
 owner: platform-lead (design), frontend-engineer (implementation), design-system-agent (lint rule), pm (dispatch)
 related: docs/design-system/design-guide.md, docs/design-system/design-components.md, docs/design-system/design-accessibility.md, ADR-0119, ADR-0121, ADR-0184, docs/designs/2026-12-08-wacc-confirm-feedback-design.md
 spec: 2026-12-09-primary-button-class-cleanup-design

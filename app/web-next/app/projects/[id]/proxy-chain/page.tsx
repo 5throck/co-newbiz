@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { StageTabs } from "../../../../components/StageTabs.tsx";
 import { useTranslations } from "next-intl";
@@ -9,6 +9,7 @@ import { api } from "../../../../lib/api.ts";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
 import { Button, ColGroup } from "../../../../components/ui.tsx";
+import { runExclusive } from "../../../../lib/submit-guard.ts";
 
 // 가치사슬 링크 7열 / 보정 proxy link 6열 — 숫자·근거 참조가 좁아지지 않도록
 // .table-scroll 안에서 고정 비율 유지(tmin-64)한다.
@@ -47,6 +48,11 @@ export default function ProxyChainPage() {
   const [industryResults, setIndustryResults] = useState<IndustryRow[] | null>(null);
   const [bindRationale, setBindRationale] = useState("");
   const [linkFormOpen, setLinkFormOpen] = useState(false);
+  const [linkPending, setLinkPending] = useState(false);
+  const [linkFeedback, setLinkFeedback] = useState<{ kind: "error" | "success"; text: string; seq: number } | null>(null);
+  const linkSubmittingRef = useRef(false);
+  const linkSeqRef = useRef(0);
+  const linkWasPendingRef = useRef(false);
   const [form, setForm] = useState({ direction: "downstream", from_industry_id: "", to_industry_id: "", elasticity: "", lag_months: "", switching_cost_grade: "", substitution_threat: "", evidence_ref: "" });
 
   const load = useCallback(() => {
@@ -58,6 +64,21 @@ export default function ProxyChainPage() {
       .catch((e) => setError(e instanceof Error ? e.message : t("loadFailed")));
   }, [projectId]);
   useEffect(() => { load(); }, [load]);
+
+  // Some browsers drop focus to <body> when a focused button becomes disabled; restore it once the request settles.
+  useEffect(() => {
+    if (linkPending) { linkWasPendingRef.current = true; return; }
+    if (!linkWasPendingRef.current) return;
+    linkWasPendingRef.current = false;
+    if (document.activeElement === document.body) {
+      document.getElementById("proxy-link-create")?.focus({ preventScroll: true });
+    }
+  }, [linkPending]);
+
+  function reportLink(kind: "error" | "success", text: string) {
+    linkSeqRef.current += 1;
+    setLinkFeedback({ kind, text, seq: linkSeqRef.current });
+  }
 
   async function searchIndustries() {
     try {
@@ -95,26 +116,33 @@ export default function ProxyChainPage() {
   }
 
   async function createLink() {
+    if (linkSubmittingRef.current) return;
+    setMessage(null);
     if (!form.from_industry_id || !form.to_industry_id) {
-      setMessage(t("errLinkIdsRequired"));
+      reportLink("error", t("errLinkIdsRequired"));
       return;
     }
+    setLinkPending(true);
     try {
-      await api.post(`/api/projects/${encodeURIComponent(projectId)}/value-chain-links`, {
-        direction: form.direction,
-        from_industry_id: form.from_industry_id,
-        to_industry_id: form.to_industry_id,
-        elasticity: form.elasticity ? Number(form.elasticity) : null,
-        lag_months: form.lag_months ? Number(form.lag_months) : null,
-        switching_cost_grade: form.switching_cost_grade || null,
-        substitution_threat: form.substitution_threat || null,
-        evidence_ref: form.evidence_ref || null,
+      await runExclusive(linkSubmittingRef, async () => {
+        await api.post(`/api/projects/${encodeURIComponent(projectId)}/value-chain-links`, {
+          direction: form.direction,
+          from_industry_id: form.from_industry_id,
+          to_industry_id: form.to_industry_id,
+          elasticity: form.elasticity ? Number(form.elasticity) : null,
+          lag_months: form.lag_months ? Number(form.lag_months) : null,
+          switching_cost_grade: form.switching_cost_grade || null,
+          substitution_threat: form.substitution_threat || null,
+          evidence_ref: form.evidence_ref || null,
+        });
+        reportLink("success", t("linkCreated"));
+        setForm({ ...form, from_industry_id: "", to_industry_id: "", elasticity: "", lag_months: "", switching_cost_grade: "", substitution_threat: "", evidence_ref: "" });
+        load();
       });
-      setMessage(t("linkCreated"));
-      setForm({ ...form, from_industry_id: "", to_industry_id: "", elasticity: "", lag_months: "", switching_cost_grade: "", substitution_threat: "", evidence_ref: "" });
-      load();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : t("linkCreateFailed"));
+      reportLink("error", e instanceof Error ? e.message : t("linkCreateFailed"));
+    } finally {
+      setLinkPending(false);
     }
   }
 
@@ -191,7 +219,7 @@ export default function ProxyChainPage() {
         </label>
         </>
       )}
-      <p className="note-line">{t("auditNote")}</p>
+      <p className="mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("auditNote")}</p>
     </section>
 
     {/* ② 가치사슬 링크 */}
@@ -224,7 +252,7 @@ export default function ProxyChainPage() {
 
       {canAct && (
         <div className="mt-2">
-          <button type="button" className="btn-ghost btn-sm" onClick={() => setLinkFormOpen((v) => !v)}>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => { setLinkFeedback(null); setLinkFormOpen((v) => !v); }}>
             {linkFormOpen ? t("linkFormClose") : t("linkFormOpen")}
           </button>
           {linkFormOpen && (
@@ -253,8 +281,21 @@ export default function ProxyChainPage() {
             <label className="grid gap-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("lblEvidenceRef")}
               <input className="sizing-new-input" value={form.evidence_ref} onChange={(e) => setForm({ ...form, evidence_ref: e.target.value })} placeholder="https://…" />
             </label>
-            <div><Button type="button" variant="primary" onClick={() => void createLink()}>{t("createLinkCta")}</Button></div>
-            <p className="note-line">{t("statsNote")}</p>
+            <div className="grid gap-1 justify-items-start">
+              <Button id="proxy-link-create" type="button" variant="primary" disabled={linkPending} aria-describedby="proxy-link-create-feedback" onClick={() => void createLink()}>
+                {linkPending ? tc("registering") : t("createLinkCta")}
+              </Button>
+              <div id="proxy-link-create-feedback" role="status" aria-live="polite" aria-atomic="true">
+                {linkPending && <span className="sr-only">{tc("registering")}</span>}
+                {!linkPending && linkFeedback?.kind === "success" && (
+                  <p key={linkFeedback.seq} className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)]">✓ {linkFeedback.text}</p>
+                )}
+              </div>
+              {!linkPending && linkFeedback?.kind === "error" && (
+                <p key={linkFeedback.seq} role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)]">✕ {linkFeedback.text}</p>
+              )}
+            </div>
+            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("statsNote")}</p>
           </div>
           )}
         </div>
