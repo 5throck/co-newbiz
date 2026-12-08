@@ -8,7 +8,7 @@ import { StageFrame } from "../../../../components/StageFrame.tsx";
 import { api } from "../../../../lib/api.ts";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
-import { ColGroup } from "../../../../components/ui.tsx";
+import { Button, ColGroup } from "../../../../components/ui.tsx";
 
 // 가치사슬 링크 7열 / 보정 proxy link 6열 — 숫자·근거 참조가 좁아지지 않도록
 // .table-scroll 안에서 고정 비율 유지(tmin-64)한다.
@@ -253,7 +253,7 @@ export default function ProxyChainPage() {
             <label className="grid gap-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("lblEvidenceRef")}
               <input className="sizing-new-input" value={form.evidence_ref} onChange={(e) => setForm({ ...form, evidence_ref: e.target.value })} placeholder="https://…" />
             </label>
-            <div><button type="button" className="primary-button" onClick={() => void createLink()}>{t("createLinkCta")}</button></div>
+            <div><Button type="button" variant="primary" onClick={() => void createLink()}>{t("createLinkCta")}</Button></div>
             <p className="note-line">{t("statsNote")}</p>
           </div>
           )}
@@ -292,9 +292,9 @@ export default function ProxyChainPage() {
       )}
       {canAct && (
         <div className="flex gap-2 items-center flex-wrap mt-2">
-          <button type="button" className="primary-button" disabled={calibrating} onClick={() => void runCalibrate()}>
+          <Button type="button" variant="primary" disabled={calibrating} onClick={() => void runCalibrate()}>
             {calibrating ? t("calibrating") : t("calibrateCta")}
-          </button>
+          </Button>
           <span className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{t("calibrateHint")}</span>
         </div>
       )}

@@ -77,6 +77,35 @@ describe("design-lint: class-less <button>", () => {
   });
 });
 
+describe("design-lint: button-like class with no rule in styles.css (rule 8, v1.6.0)", () => {
+  const fixture = join(import.meta.dirname, "..", "..", "app", "web-next", "components", "zz-lint-fixture-tmp.tsx");
+  const run = () => Bun.spawnSync([process.execPath, "scripts/co-newbiz/design-lint.ts"], { cwd: join(import.meta.dirname, "..", "..") });
+  const errOf = (src: string): string => {
+    writeFileSync(fixture, src);
+    return run().stderr.toString();
+  };
+  const msg = (cls: string) => `zz-lint-fixture-tmp.tsx:1: class "${cls}" has no rule in styles.css`;
+
+  // Assertions target the fixture's own message so a real-repo finding elsewhere cannot mask or fake a result.
+  test("undefined primary-button/outline-button fail; defined btn-* and Tailwind-only classes pass", () => {
+    try {
+      const a = errOf(`export const A = () => <button className="primary-button">x</button>;\n`);
+      expect(a).toContain(msg("primary-button"));
+      expect(a).toContain("use the shared Button (components/ui.tsx) or a defined btn-* class");
+
+      expect(errOf(`export const A = () => <button className="btn-primary justify-self-start">x</button>;\n`)).not.toContain("zz-lint-fixture-tmp.tsx");
+
+      const c = errOf(`export const A = () => <button className="outline-button btn-sm">x</button>;\n`);
+      expect(c).toContain(msg("outline-button"));
+      expect(c).not.toContain(msg("btn-sm"));
+
+      expect(errOf(`export const A = () => <div className="mt-2 flex">x</div>;\n`)).not.toContain("zz-lint-fixture-tmp.tsx");
+    } finally {
+      if (existsSync(fixture)) rmSync(fixture);
+    }
+  });
+});
+
 describe("design-lint: styles.css font-size floor (Wave U-2 rule 6, v1.5.0)", () => {
   const cssPath = join(import.meta.dirname, "..", "..", "app", "web-next", "app", "styles.css");
   const run = () => Bun.spawnSync([process.execPath, "scripts/co-newbiz/design-lint.ts"], { cwd: join(import.meta.dirname, "..", "..") });
