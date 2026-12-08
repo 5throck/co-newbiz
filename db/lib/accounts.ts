@@ -11,8 +11,12 @@
  * Sessions: server-side rows; the bearer token is random 32 bytes and only
  * its SHA-256 is stored, so a DB dump cannot be replayed as a login.
  *
- * Lockout: 5 consecutive failures lock the account for 30 minutes
- * (security-model 짠4). `locked` status and `locked_until` move together.
+ * Lockout: 5 consecutive failures record a 30-minute cooldown window
+ * (security-model §4); the window is audited and read by observability, but a
+ * CORRECT password still authenticates during it and every failure response is
+ * uniform `invalid_credentials` (T-20261208-006 class 2) — an unauthenticated
+ * party cannot lock a known account out of service and cannot learn the lock
+ * state or unlock time. `locked_until` remains for the audit trail.
  *
  * Authentication trail: EVERY failed attempt is audited as `login_failed`
  * (including unknown-id attempts — `actor_user_id` is FK-free TEXT, so the
@@ -158,7 +162,7 @@ export function approveUser(db: Database, opts: ApproveUserOptions): void {
 
 export type AuthenticateResult =
   | { ok: true; mustChangePassword: boolean; session: { token: string; expiresAt: string } }
-  | { ok: false; reason: "invalid_credentials" | "pending_approval" | "disabled" | "locked"; lockedUntil?: string };
+  | { ok: false; reason: "invalid_credentials" | "pending_approval" | "disabled" };
 
 export interface AuthenticateOptions {
   userId: string;
@@ -205,24 +209,27 @@ export async function authenticate(db: Database, rawOpts: AuthenticateOptions): 
     appendAudit(db, { actor: opts.userId, action: "login_failed", target: opts.userId, now: opts.now });
     return { ok: false, reason: "pending_approval" };
   }
-  if (row.locked_until && row.locked_until > opts.now) {
-    appendAudit(db, { actor: opts.userId, action: "login_failed", target: opts.userId, now: opts.now });
-    return { ok: false, reason: "locked", lockedUntil: row.locked_until };
-  }
 
   const valid = await verifyPasswordSafe(opts.password, row);
   if (!valid) {
+    // T-20261208-006 class 2 — non-abusive lockout. The failure counter and
+    // locked_until are still maintained for audit/observability, but a locked
+    // account is NOT refused a correct password: an unauthenticated attacker
+    // who knows only a user id cannot deny the legitimate owner service by
+    // burning the counter. Every failure path returns the same
+    // `invalid_credentials` shape, so lock state and any unlock time are never
+    // disclosed to the caller.
     const attempts = row.failed_attempts + 1;
     if (attempts >= MAX_FAILED_ATTEMPTS) {
       const until = lockoutDeadline(opts.now);
-      db.run("UPDATE app_user SET failed_attempts = ?, locked_until = ?, status = 'locked' WHERE user_id = ?", [
+      db.run("UPDATE app_user SET failed_attempts = ?, locked_until = ? WHERE user_id = ?", [
         attempts,
         until,
         opts.userId,
       ]);
       appendAudit(db, { actor: opts.userId, action: "account_locked", target: opts.userId, now: opts.now });
       appendAudit(db, { actor: opts.userId, action: "login_failed", target: opts.userId, now: opts.now });
-      return { ok: false, reason: "locked", lockedUntil: until };
+      return { ok: false, reason: "invalid_credentials" };
     }
     db.run("UPDATE app_user SET failed_attempts = ? WHERE user_id = ?", [attempts, opts.userId]);
     appendAudit(db, { actor: opts.userId, action: "login_failed", target: opts.userId, now: opts.now });

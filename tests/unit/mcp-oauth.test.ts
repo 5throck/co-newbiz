@@ -20,6 +20,17 @@ const ORIGIN = "http://localhost:7748";
 process.env.CO_NEWBIZ_PUBLIC_ORIGIN = ORIGIN;
 const RESOURCE = `${ORIGIN}/api/mcp`;
 
+// T-20261208-006 class 1: the OAuth surface keys callers on the trusted
+// CF-Connecting-IP only when Cloudflare is declared as the edge. The suite
+// declares it for the whole file and restores the environment afterwards.
+const TRUST_ENV = "CO_NEWBIZ_TRUST_PROXY_HEADERS";
+const PREVIOUS_TRUST = process.env[TRUST_ENV];
+process.env[TRUST_ENV] = "cloudflare";
+afterAll(() => {
+  if (PREVIOUS_TRUST === undefined) delete process.env[TRUST_ENV];
+  else process.env[TRUST_ENV] = PREVIOUS_TRUST;
+});
+
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
 const { resetDb, getDb } = await import("../../db/client.ts");
@@ -415,7 +426,7 @@ describe("no agent or service-account tokens (boundary #1)", () => {
       registerRoute.POST(
         new Request(`${ORIGIN}/api/oauth/register`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "x-forwarded-for": ip },
+          headers: { "Content-Type": "application/json", "cf-connecting-ip": ip, "x-forwarded-for": ip },
           body: JSON.stringify({ client_name: "Bot", redirect_uris: [REDIRECT], ...extra }),
         }),
       );
@@ -614,7 +625,7 @@ function dcr(body: unknown, ip: string, headers: Record<string, string> = {}, ra
   return registerRoute.POST(
     new Request(`${ORIGIN}/api/oauth/register`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-forwarded-for": ip, ...headers },
+      headers: { "Content-Type": "application/json", "cf-connecting-ip": ip, "x-forwarded-for": ip, ...headers },
       body: raw ? (body as string) : JSON.stringify(body),
     }),
   );
@@ -665,7 +676,7 @@ describe("DCR conformance", () => {
     const res = await registerRoute.POST(
       new Request(`${ORIGIN}/api/oauth/register`, {
         method: "POST",
-        headers: { "x-forwarded-for": "198.51.100.12" },
+        headers: { "cf-connecting-ip": "198.51.100.12" },
         body: JSON.stringify({ client_name: "NoCT", redirect_uris: [REDIRECT] }),
       }),
     );
@@ -823,24 +834,29 @@ describe("client IP for rate limiting (CO_NEWBIZ_TRUST_PROXY_HEADERS)", () => {
       // another real client is unaffected
       expect((await send("203.0.113.2", "10.0.0.0")).status).toBe(201);
     } finally {
-      delete process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
+      process.env[TRUST_ENV] = "cloudflare";
       g[DCR_KEY]?.clear();
       g[DCR_LOGGED_KEY]?.clear();
     }
   });
 
-  test("without the trust flag CF-Connecting-IP is ignored and the rightmost XFF entry is the key", async () => {
+  test("identity is CF-Connecting-IP only under the trust flag; XFF is never a fallback", async () => {
     const { clientIp } = await import("../../app/web-next/lib/mcp/request-meta.ts");
     const req = (h: Record<string, string>) => new Request(ORIGIN, { headers: h });
-    expect(clientIp(req({ "cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "1.1.1.1, 2.2.2.2" }))).toBe("2.2.2.2");
-    process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = "cloudflare";
+    // Trust flag on (whole file): CF wins, a spoofed XFF is ignored.
+    expect(clientIp(req({ "cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "1.1.1.1, 2.2.2.2" }))).toBe("203.0.113.9");
+    expect(clientIp(req({ "x-forwarded-for": "1.1.1.1" }))).toBe("untrusted-direct");
+    // Trust flag off: neither header can mint a bucket.
+    delete process.env[TRUST_ENV];
     try {
-      expect(clientIp(req({ "cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "1.1.1.1" }))).toBe("203.0.113.9");
-      expect(clientIp(req({ "x-forwarded-for": "1.1.1.1" }))).toBe("1.1.1.1");
+      expect(clientIp(req({ "cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "1.1.1.1, 2.2.2.2" }))).toBe(
+        "untrusted-direct",
+      );
+      expect(clientIp(req({ "x-forwarded-for": "1.1.1.1" }))).toBe("untrusted-direct");
     } finally {
-      delete process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
+      process.env[TRUST_ENV] = "cloudflare";
     }
-    expect(clientIp(req({}))).toBe("local");
+    expect(clientIp(req({}))).toBe("untrusted-direct");
   });
 });
 

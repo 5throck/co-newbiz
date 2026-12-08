@@ -3,6 +3,7 @@ import createNextIntlPlugin from "next-intl/plugin";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveAllowedDevOrigins } from "./lib/dev-origins.ts";
+import { securityHeaderRules } from "./lib/security-headers.ts";
 
 const appRoot = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(/*turbopackIgnore: true*/ appRoot, "..", "..");
@@ -44,19 +45,14 @@ const nextConfig: NextConfig = {
   // lib/dev-origins.ts; extra hosts come from CO_NEWBIZ_ALLOWED_DEV_ORIGINS
   // (process env, else the repo-root .env). Evaluated at dev-server startup.
   allowedDevOrigins: resolveAllowedDevOrigins(repoRoot),
-  // ADR-0154: the OAuth consent and connected-apps screens must never be
-  // framed (clickjacking a consent "허용") and must not leak the query
-  // (client_id/state/PKCE challenge) through Referer.
+  // T-20261208-006 classes 5-6: one baseline on every route (CSP with
+  // frame-ancestors 'none', X-Content-Type-Options, X-Frame-Options,
+  // Referrer-Policy, HSTS, Permissions-Policy) and no framework banner.
+  // poweredByHeader=false removes `X-Powered-By: Next.js` (version disclosure);
+  // the header set lives in lib/security-headers.ts so tests assert it directly.
+  poweredByHeader: false,
   async headers() {
-    const hardened = [
-      { key: "X-Frame-Options", value: "DENY" },
-      { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
-      { key: "Referrer-Policy", value: "no-referrer" },
-    ];
-    return [
-      { source: "/oauth/:path*", headers: hardened },
-      { source: "/settings/connected-apps", headers: hardened },
-    ];
+    return securityHeaderRules();
   },
 };
 

@@ -122,9 +122,15 @@ curl -sI https://newbiz.bizknights.org/ | head -1
 | `CO_NEWBIZ_PUBLIC_ORIGIN` | OAuth issuer와 MCP resource 식별자를 고정합니다. 없으면 요청 Host 헤더에서 origin을 얻으며, 위조된 Host로 바뀔 수 있습니다. | `https://host[:port]`, 경로 없음 | 미설정 | 운영에서는 항상(미설정 또는 형식 오류 시 부팅 로그에 경고) |
 | `CO_NEWBIZ_MCP_ALLOWED_ORIGINS` | `/api/mcp`를 호출할 수 있는 추가 브라우저 Origin(공개 origin은 항상 허용). | origin 쉼표 목록 | 비어 있음 | 다른 origin의 브라우저 앱이 `/api/mcp`를 호출할 때만 |
 | `CO_NEWBIZ_OAUTH_REDIRECT_HOST_ALLOWLIST` | OAuth 클라이언트 리디렉션 대상으로 허용할 호스트. | 호스트 쉼표 목록 | 비어 있음(https 또는 루프백만 허용) | 다른 호스트로 리디렉션하는 OAuth 클라이언트가 있을 때만 |
+| `CO_NEWBIZ_TRUST_PROXY_HEADERS` | `CF-Connecting-IP`를 속도 제한·계정 잠금의 신뢰 클라이언트 식별자로 사용합니다(auth, OAuth 등록, 공유 링크 조회). **전제**: origin 포트가 루프백(`127.0.0.1:7749`)에만 바인딩되고 Cloudflare 터널로만 도달해야 합니다. 그렇지 않으면 직접 접속한 호출자가 헤더를 위조할 수 있습니다. 미설정 시 모든 호출자가 하나의 fail-closed 버킷을 공유합니다(제한은 유지되지만 정상 호출자도 함께 제한). | `cloudflare` \| 미설정 | 미설정 | 터널 뒤 운영에서는 항상(`.env.prod`에 설정) |
 | `CO_NEWBIZ_ALLOWED_DEV_ORIGINS` | 개발 서버 HMR 호스트명. | 스킴 없는 호스트명/IP | 내장 목록 | 개발 전용(루트 `.env`), 운영에서는 무시 |
 
 쿠키 세션 CSRF 검사는 요청 Origin의 호스트와 Host 헤더만 비교하므로 새 공개 호스트명은 브라우저에서 `/api/mcp`를 호출하지 않는 한 앱 설정이 필요 없습니다.
+
+### 신뢰 클라이언트 식별자 (T-20261208-006)
+
+비인증 표면(`/api/auth/*`, `/api/oauth/register`, `/api/share/[token]`)의 속도 제한과 계정 잠금은 호출자 식별자를 `CF-Connecting-IP`에서만 도출하며 `X-Forwarded-For`·`X-Real-IP`는 절대 신뢰하지 않습니다. `CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare`가 설정된 경우에만 헤더를 신뢰하며, 이 설정은 compose 배포 계약(게시 포트 루프백 바인딩 + Cloudflare 터널이 유일한 경로)에서만 안전합니다. origin이 더 넓은 인터페이스에 바인딩되거나 직접 노출되면 헤더는 호출자 제어가 되므로 변수를 제거하거나(모든 호출자가 하나의 fail-closed 버킷 공유) 헤더를 덮어쓰는 프록시를 앞에 두십시오.
+
 
 ### AI 앱 동적 등록(DCR)이 Cloudflare에서 403으로 거절될 때 (2026-11-19 실측)
 

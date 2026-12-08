@@ -1,8 +1,11 @@
-// Self-registration throttle (review L1). The client address comes ONLY from
-// CF-Connecting-IP, which the Cloudflare tunnel sets; X-Forwarded-For is
-// client-spoofable and ignored. Requests without the trusted header (direct
-// access on the dev port) share one bucket. The map is bounded: expired
-// entries are swept and, past the cap, the oldest entry is evicted.
+// Self-registration throttle (review L1; T-20261208-006 class 1). The client
+// identity comes from lib/client-identity.ts: Cloudflare's `CF-Connecting-IP`
+// when the deployment declares it as the trusted edge, otherwise one shared
+// `untrusted-direct` bucket. X-Forwarded-For is never consulted. The map is
+// bounded: expired entries are swept and, past the cap, the oldest entry is
+// evicted.
+
+import { clientIdentityKey } from "./client-identity.ts";
 
 export const REGISTER_WINDOW_MS = 15 * 60_000;
 export const REGISTER_MAX = 5;
@@ -12,9 +15,7 @@ export const SHARED_BUCKET = "untrusted-direct";
 export type AttemptMap = Map<string, number[]>;
 
 export function trustedClientAddress(request: Request): string {
-  const raw = request.headers.get("cf-connecting-ip")?.trim();
-  // Header values are bounded; anything oversized is treated as untrusted.
-  return raw && raw.length <= 64 ? raw : SHARED_BUCKET;
+  return clientIdentityKey(request);
 }
 
 /** Record an attempt; returns false when the address is over the limit. */

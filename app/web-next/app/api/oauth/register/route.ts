@@ -27,6 +27,7 @@ import {
   requestId,
   withRequestId,
 } from "../../../../lib/mcp/request-meta.ts";
+import { readJsonBodyWithinLimits, tryAcquireSlot } from "../../../../lib/public-route-guards.ts";
 
 const WINDOW_MS = 60 * 60 * 1000;
 const MAX_PER_WINDOW = 20;
@@ -54,6 +55,15 @@ function hostAllowed(uri: string): boolean {
   if (list.length === 0) return true;
   const host = new URL(uri).hostname;
   return host === "127.0.0.1" || host === "localhost" || host === "[::1]" || list.includes(host);
+}
+
+/** Hostname of the derived public origin; "" when a spoofed/malformed Host cannot form a URL. */
+function safePublicHost(request: Request): string {
+  try {
+    return new URL(publicOrigin(request)).hostname;
+  } catch {
+    return "";
+  }
 }
 
 interface Ctx {
@@ -134,8 +144,21 @@ export async function POST(request: Request) {
     return refuse(ctx, "global_rate_limited", 429, "invalid_request", "Too many registrations; retry later.");
   }
 
-  const parsed: unknown = await request.json().catch(() => undefined);
-  if (parsed === undefined) return refuse(ctx, "body_not_json", 400, "invalid_client_metadata", "JSON body required.");
+  const release = tryAcquireSlot("oauth-register", ctx.ip);
+  if (!release) {
+    return refuse(ctx, "too_many_concurrent", 429, "invalid_request", "Too many concurrent registrations; retry later.");
+  }
+  let parsed: unknown;
+  try {
+    const body = await readJsonBodyWithinLimits(request);
+    if (!body.ok) {
+      const reason = body.status === 413 ? "body_too_large" : body.status === 408 ? "body_read_timeout" : "body_not_json";
+      return refuse(ctx, reason, body.status, "invalid_client_metadata", body.message);
+    }
+    parsed = body.value;
+  } finally {
+    release();
+  }
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
     return refuse(ctx, "body_not_object", 400, "invalid_client_metadata", "Request body must be a JSON object.");
   }
@@ -185,7 +208,7 @@ export async function POST(request: Request) {
       );
     }
   }
-  if (violatesReservedName(body.client_name, uris, new URL(publicOrigin(request)).hostname)) {
+  if (violatesReservedName(body.client_name, uris, safePublicHost(request))) {
     return refuse(
       ctx,
       "reserved_client_name",

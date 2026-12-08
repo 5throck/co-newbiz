@@ -10,6 +10,7 @@
 // is always allowed.
 
 import { requestIsSecure } from "../auth.ts";
+import { DEFAULT_JSON_BODY_LIMIT_BYTES, DEFAULT_READ_TIMEOUT_MS, withTimeout } from "../public-route-guards.ts";
 
 export function publicOrigin(request: Request): string {
   const pinned = process.env.CO_NEWBIZ_PUBLIC_ORIGIN?.trim();
@@ -91,12 +92,27 @@ export function oauthError(error: string, description: string, status = 400): Re
 export async function readForm(request: Request): Promise<Record<string, string>> {
   const type = request.headers.get("content-type") ?? "";
   const out: Record<string, string> = {};
-  if (type.includes("application/json")) {
-    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-    for (const [k, v] of Object.entries(body ?? {})) if (typeof v === "string") out[k] = v;
+  const maxBytes = DEFAULT_JSON_BODY_LIMIT_BYTES;
+  const declared = request.headers.get("content-length");
+  if (declared && Number.isFinite(Number(declared)) && Number(declared) > maxBytes) return out;
+  let text: string;
+  try {
+    text = await withTimeout(request.text(), DEFAULT_READ_TIMEOUT_MS);
+  } catch {
     return out;
   }
-  const text = await request.text().catch(() => "");
+  if (new TextEncoder().encode(text).length > maxBytes) return out;
+  if (type.includes("application/json")) {
+    try {
+      const body = JSON.parse(text) as unknown;
+      if (body && typeof body === "object" && !Array.isArray(body)) {
+        for (const [k, v] of Object.entries(body as Record<string, unknown>)) if (typeof v === "string") out[k] = v;
+      }
+    } catch {
+      /* malformed JSON -> empty form -> the route returns a uniform 4xx */
+    }
+    return out;
+  }
   for (const [k, v] of new URLSearchParams(text)) out[k] = v;
   return out;
 }

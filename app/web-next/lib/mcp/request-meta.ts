@@ -17,7 +17,12 @@
 // - rateKey()/rateCheck(): bounded in-memory sliding-window limiter helpers.
 
 import { createHmac, randomUUID } from "node:crypto";
-import { isIP } from "node:net";
+import { resolveClientIdentity } from "../client-identity.ts";
+import { normalizeIp, rateKey } from "../ip.ts";
+
+// Re-exported for existing importers (tests and the OAuth routes import these
+// from request-meta); the implementation lives in lib/ip.ts.
+export { normalizeIp, rateKey };
 
 const WARNED = Symbol.for("co-newbiz.oauth.clientIpWarned");
 type WarnHolder = { [WARNED]?: boolean };
@@ -26,71 +31,21 @@ export function trustsCloudflare(): boolean {
   return (process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS ?? "").trim().toLowerCase() === "cloudflare";
 }
 
-function validIp(value: string | null | undefined): string | null {
-  let v = value?.trim();
-  if (!v || v.length > 64) return null;
-  if (v.startsWith("[") && v.endsWith("]")) v = v.slice(1, -1);
-  return isIP(v) ? v : null;
-}
-
-/** Expand an IPv6 address to its 8 hextets (null when it is not IPv6). */
-function expandV6(ip: string): number[] | null {
-  if (isIP(ip) !== 6) return null;
-  let addr = ip.split("%")[0];
-  const v4 = /(\d+\.\d+\.\d+\.\d+)$/.exec(addr);
-  if (v4) {
-    const o = v4[1].split(".").map(Number);
-    addr = `${addr.slice(0, -v4[1].length)}${((o[0] << 8) | o[1]).toString(16)}:${((o[2] << 8) | o[3]).toString(16)}`;
-  }
-  const [head, tail] = addr.split("::");
-  const h = head ? head.split(":") : [];
-  const t = tail === undefined ? [] : tail ? tail.split(":") : [];
-  const fill = tail === undefined ? [] : Array(8 - h.length - t.length).fill("0");
-  const parts = [...h, ...fill, ...t].map((x) => Number.parseInt(x, 16));
-  return parts.length === 8 && parts.every((n) => Number.isFinite(n)) ? parts : null;
-}
-
-/** Canonical form: IPv4 as-is, IPv4-mapped IPv6 as IPv4, other IPv6 as full hextets. */
-export function normalizeIp(ip: string): string | null {
-  if (isIP(ip) === 4) return ip;
-  const parts = expandV6(ip);
-  if (!parts) return null;
-  if (parts.slice(0, 5).every((n) => n === 0) && parts[5] === 0xffff) {
-    return `${parts[6] >> 8}.${parts[6] & 255}.${parts[7] >> 8}.${parts[7] & 255}`;
-  }
-  return parts.map((n) => n.toString(16)).join(":");
-}
-
-/** Rate-limit bucket: IPv4 per address, IPv6 per /64, anything else one shared "unknown" bucket. */
-export function rateKey(ip: string): string {
-  const n = normalizeIp(ip);
-  if (!n) return "unknown";
-  if (!n.includes(":")) return n;
-  return `${n.split(":").slice(0, 4).join(":")}::/64`;
-}
-
+/**
+ * Rate-limit key for the OAuth surface. Delegates to the shared trusted
+ * resolver (lib/client-identity.ts): CF-Connecting-IP only when the deployment
+ * declares Cloudflare as the trusted edge, otherwise the shared untrusted
+ * bucket. X-Forwarded-For / X-Real-IP are not consulted (T-20261208-006).
+ */
 export function clientIp(request: Request): string {
-  if (trustsCloudflare()) {
-    const cf = validIp(request.headers.get("cf-connecting-ip"));
-    if (cf) return cf;
-  }
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) {
-    const parts = xff
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const last = validIp(parts[parts.length - 1]);
-    if (last) return last;
-  }
-  const real = validIp(request.headers.get("x-real-ip"));
-  if (real) return real;
+  const identity = resolveClientIdentity(request);
+  if (identity.ip) return identity.ip;
   const holder = globalThis as WarnHolder;
   if (!holder[WARNED]) {
     holder[WARNED] = true;
-    console.warn("[oauth] no client IP header present; unidentified callers share one rate-limit bucket.");
+    console.warn("[oauth] no trusted client IP; unidentified callers share one rate-limit bucket.");
   }
-  return "local";
+  return "untrusted-direct";
 }
 
 const HMAC_WARNED = Symbol.for("co-newbiz.oauth.ipHmacWarned");
