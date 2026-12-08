@@ -5,12 +5,22 @@
 - Status: **Implemented**
 - Related: ADR-0001 (SQLite — volume persistence), ADR-0006 (calibration methodology — Python-backed, see Limitations), ADR-0014 (deployment/rollback discipline), ADR-0019 (OS-level scheduler), ADR-0069/0070 (Next.js/Bun stack, Route Handler boundary), ADR-0075 (env/secret loading discipline), `docs/runbooks/deployment.md` §8
 
+## Current state (2026-12-08)
+
+This document is one base design plus two addenda. The historical text and headings are kept verbatim; use this table to know which text is authoritative for which concern:
+
+| Concern | Authoritative text |
+|---|---|
+| Container layout, image build, rollback discipline | **Requirements and Design in this document (2026-09-21)** — except REQ-P2/P3/P4, which carry dated amendments inline |
+| Host-side port-publish invariant probe (`prod-port-probe`) | **Addendum 2026-11-28** (REQ-P8..P11) |
+| Deploy path while CI publish is blocked, and the image revision label | **Addendum 2026-12-08** (REQ-P12..P13) |
+
 ## Requirements
 
 - REQ-P1: The production server is a Docker container on the operator workstation; development remains a direct host process (`bun --bun next dev -p 7749`, unchanged).
-- REQ-P2: Production serves on host port **7748** → container 7749 (7749 belongs to dev; 8787 is occupied by an unrelated local Docker service).
-- REQ-P3: CI builds the image on every push to `main` and publishes it to `ghcr.io/5throck/co-newbiz-web` (`latest` + `sha-<commit>`); PRs touching relevant paths build the image without pushing.
-- REQ-P4: Applying a published image to production is a deliberate manual act: `scripts/deploy-web.ts` (pull → up → health-check gate; `--build` builds locally instead of pulling).
+- REQ-P2: Production serves on host port **7748** → container 7749 (7749 belongs to dev; 8787 is occupied by an unrelated local Docker service). **Superseded 2026-10-11 (restated authoritatively 2026-12-08):** production is host `127.0.0.1:7749` → container 7749, loopback-bound as the `TRUST_PROXY_HEADERS` precondition; development serves on 7748, and 8787 remains occupied by the unrelated local Docker service. This line is the single current statement of the layout; the 2026-11-28 addendum's parenthetical about REQ-P2 is historical context only.
+- REQ-P3: CI builds the image on every push to `main` and publishes it to `ghcr.io/5throck/co-newbiz-web` (`latest` + `sha-<commit>`); PRs touching relevant paths build the image without pushing. **Amended 2026-12-08:** this holds while GitHub Actions billing is healthy. While the account-level billing block is active, the publish job never starts and the ghcr package is not anonymously pullable, so the requirement is aspirational in that state — the authoritative deploy path is then the local build (REQ-P4 amendment, 2026-12-08 addendum).
+- REQ-P4: Applying an image to production is a deliberate manual act: `scripts/deploy-web.ts` (pull → up → health-check gate; `--build` builds locally instead of pulling). **Amended 2026-12-08:** pulling is preferred only when a published image is available; while CI publish is blocked, `--build` (local build from the working tree) is the supported path. The authoritative statement of which path applies in which state is the 2026-12-08 addendum below.
 - REQ-P5: The SQLite database survives container replacement (named volume) and the ADR-0014 order — backup → migrate → health check — is enforced mechanically (entrypoint backup, boot migrations, script health gate), not by operator memory.
 - REQ-P6: Secrets never enter git or the image: production config lives in host-local `.env.prod` (gitignored, compose `env_file`), templated by `.env.prod.sample`.
 - REQ-P7: The container runs no in-process timers; scheduled jobs stay on the host OS scheduler (ADR-0019).
@@ -89,3 +99,29 @@ docker compose up -d --force-recreate web   # plain docker restart replays the d
 ### Non-goals (v1) and rollback
 
 Not in v1: **self-healing** — the probe never runs `--force-recreate` itself (an automated recreate could race an active deploy or an operator's intervention; a `--remediate` mode is a v2 candidate); no host-side SMTP/webhook alerting; no monitoring of `cloudflared` itself (the tunnel container has its own health state); no probe of the dev server (7748). The probe is strictly read-only — one `docker inspect`, one HTTP GET, zero DB writes, zero secrets held. Rollback is the inverse of registration: `launchctl bootout gui/$UID/org.bizknights.co-newbiz.prod.portprobe`, delete the plist, remove the script/template/test, and (optionally) the log file — no persistent state beyond the log.
+
+## Addendum (2026-12-08): Local Build as Supported Deploy Path + Image Revision Label
+
+**Status: implemented (2026-12-08, T-20261208-009).** Adds the dated amendments to REQ-P3/REQ-P4 above without removing the original text: the pull-based CI path stays the preferred one whenever it works. This addendum makes the local build a first-class, documented path for states where the published image cannot be used, and makes the deployed commit readable from image metadata.
+
+### Context
+
+Measured 2026-12-08 on merge commit `c9cb8e69`: `.github/workflows/docker.yml` failed in ~3 s with the account-level GitHub Actions billing message (no image published), and `docker compose pull web` failed with `error from registry: unauthorized` although the package is public by the 2026-11-20 owner decision. The local `:latest` was three weeks stale (revision `a7733435`, 2026-11-19). `deploy-web.ts --build` was therefore the only working deploy path, but `docker compose build` set no `org.opencontainers.image.revision` label, so "which commit is deployed?" required a manual content diff.
+
+### Requirements
+
+- REQ-P12: every image built locally by the supported paths carries `org.opencontainers.image.revision` equal to the source commit — `deploy-web.ts --build` (`git rev-parse HEAD`) and a manual compose build that exports `CO_NEWBIZ_REVISION`. No runtime behaviour changes. A CI-published image is labelled `unknown` until the workflow is given `GITHUB_SHA`; that is a separate change because `.github/workflows/**` is a protected path, and the runbook's content check identifies such an image in the meantime.
+- REQ-P13: the deployment runbook (EN + KO) states that the pull path is preferred while Actions billing is healthy, that `deploy-web.ts --build` is the supported path while it is blocked, and how to confirm the deployed commit (label first, content check as fallback).
+
+### Design
+
+- `docker/Dockerfile` runtime stage: `ARG CO_NEWBIZ_REVISION=unknown` → `LABEL org.opencontainers.image.revision=${CO_NEWBIZ_REVISION}` alongside the existing source/description labels. `unknown` is the sentinel for images built before the label existed.
+- `docker-compose.yml`: `build.args.CO_NEWBIZ_REVISION: ${CO_NEWBIZ_REVISION:-unknown}` — the shell environment is the single injection point.
+- `scripts/deploy-web.ts` (1.2.0): in the `--build` branch, read `git rev-parse HEAD`, export `CO_NEWBIZ_REVISION`, log the revision, and after a passing health check print the deployed image's revision label. The pull branch is unchanged.
+- Runbook: new §8 subsection "Pull path vs local build path (when CI publish is blocked)" in `deployment.md` and `deployment_ko.md`; the public-image sentence now points at it.
+
+### Verification
+
+- [x] `docker build --build-arg CO_NEWBIZ_REVISION=$(git rev-parse HEAD) -f docker/Dockerfile -t co-newbiz-web:label-check .` succeeds and `docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' co-newbiz-web:label-check` prints the HEAD SHA (no container restart).
+- [x] `bun scripts/audit.ts` exit 0.
+- [ ] Restore the pull path when billing is healthy and `docker.yml` publishes again, then confirm `sha-<commit>` exists for the deployed commit.

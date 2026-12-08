@@ -2,13 +2,21 @@
 # host. Development still runs directly on the host (bun, port 7748) — this
 # stack is production only and serves on host port 7749 (the port the
 # Cloudflare tunnel targets). Operational
-# procedure: docs/runbooks/deployment.md §8 (deploy via `bun scripts/deploy-web.ts`).
+# procedure: docs/runbooks/deployment.md §8 (deploy via `bun scripts/deploy-web.ts`;
+# `--build` is the supported path while CI publish is billing-blocked).
 services:
   web:
     image: ghcr.io/5throck/co-newbiz-web:latest
     build:
       context: .
       dockerfile: docker/Dockerfile
+      args:
+        # Stamped into org.opencontainers.image.revision so the deployed commit
+        # is readable from `docker image inspect`. scripts/deploy-web.ts --build
+        # exports this from `git rev-parse HEAD` before invoking compose; a
+        # manual `docker compose build web` can set it in the shell. The
+        # "unknown" default marks an image whose revision was never recorded.
+        CO_NEWBIZ_REVISION: ${CO_NEWBIZ_REVISION:-unknown}
     container_name: co-newbiz-web
     restart: unless-stopped
     # Loopback binding required before TRUST_PROXY_HEADERS is enabled (spoofed CF-Connecting-IP otherwise) — docs/runbooks/deployment.md

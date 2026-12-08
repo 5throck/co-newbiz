@@ -1,4 +1,4 @@
-// @version 1.1.0
+// @version 1.2.0
 /**
  * deploy-web.ts — deploy (or roll forward) the co-newbiz web production
  * container on this host. Implements the ADR-0014 deployment order end to
@@ -8,7 +8,11 @@
  * procedure: docs/runbooks/deployment.md §8).
  *
  * Usage: bun scripts/deploy-web.ts [--build]
- *   --build   build the image locally instead of pulling from ghcr.io
+ *   --build   build the image locally instead of pulling from ghcr.io.
+ *             The local build is the supported path while the GitHub Actions
+ *             billing block keeps the published ghcr image stale/unpullable;
+ *             it stamps `git rev-parse HEAD` as the image's
+ *             org.opencontainers.image.revision label.
  */
 
 import { spawnSync } from "node:child_process";
@@ -86,8 +90,38 @@ function run(cmd: string[], capture = false): RunResult {
 const prev = run(["docker", "inspect", "--format", "{{.Image}}", CONTAINER], true);
 const prevImage = prev.status === 0 ? prev.stdout.trim() : "";
 
+/**
+ * HEAD commit, stamped into the image as org.opencontainers.image.revision so
+ * "which commit is deployed?" is answerable from image metadata alone.
+ */
+function gitRevision(): string {
+  const res = spawnSync("git", ["rev-parse", "HEAD"], { cwd: REPO_ROOT, encoding: "utf-8" });
+  return res.status === 0 ? (res.stdout ?? "").trim() : "";
+}
+
+/** Print the revision label of the image that was just deployed. */
+function reportImageRevision(): void {
+  const res = run(
+    ["docker", "image", "inspect", "--format", '{{ index .Config.Labels "org.opencontainers.image.revision" }}', IMAGE],
+    true,
+  );
+  const label = res.status === 0 ? res.stdout.trim() : "";
+  if (label && label !== "unknown" && label !== "<no value>") {
+    console.log(`[deploy] deployed image revision: ${label}`);
+  } else {
+    console.log(
+      "[deploy] deployed image carries no revision label (built before 2026-12-08) — " +
+        "confirm the commit with the content check in docs/runbooks/deployment.md §8",
+    );
+  }
+}
+
 if (process.argv.includes("--build")) {
-  console.log("[deploy] building image locally (--build)");
+  const revision = gitRevision();
+  if (revision) process.env.CO_NEWBIZ_REVISION = revision;
+  console.log(
+    `[deploy] building image locally (--build) from ${revision || "an unknown revision (git rev-parse HEAD failed)"}`,
+  );
   if (run(["docker", "compose", "build", SERVICE]).status !== 0) die("docker compose build failed");
 } else {
   console.log(`[deploy] pulling ${IMAGE}`);
@@ -104,6 +138,7 @@ while (Date.now() < deadline) {
     const res = await fetch(HEALTH_URL, { signal: AbortSignal.timeout(3000) });
     if (res.ok) {
       console.log("[deploy] healthy — deploy complete.");
+      reportImageRevision();
       pruneSupersededGenerations();
       process.exit(0);
     }

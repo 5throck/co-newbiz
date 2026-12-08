@@ -60,7 +60,7 @@ MCP 서버는 각 AI 클라이언트 자체의 설정(Claude Code는 `.mcp.json`
 
 ## 8. 컨테이너 운영 배포 (Docker)
 
-2026-09-21부터 운영 서버는 `docker/Dockerfile`로 빌드된 컨테이너로서 운영 PC에서 실행되며 개발은 호스트의 직접 프로세스로 유지됩니다(§2–§4). CI/CD 분담: **CI** — `main`에 push할 때마다 이미지를 빌드해 `ghcr.io/5throck/co-newbiz-web`에 push합니다(`latest` + `sha-<커밋>` 태그; `.github/workflows/docker.yml`). 앱 관련 변경이 있는 PR은 push 없이 빌드만 수행해 머지 전에 Dockerfile 파손을 조기 검출합니다. **CD** — push된 이미지를 운영 컨테이너에 반영하는 것은 의도된 수동 행위입니다: `bun scripts/deploy-web.ts`(또는 pull 대신 로컬 빌드는 `--build`).
+2026-09-21부터 운영 서버는 `docker/Dockerfile`로 빌드된 컨테이너로서 운영 PC에서 실행되며 개발은 호스트의 직접 프로세스로 유지됩니다(§2–§4). CI/CD 분담: **CI** — GitHub Actions 결제가 정상인 동안 `main`에 push할 때마다 이미지를 빌드해 `ghcr.io/5throck/co-newbiz-web`에 push합니다(`latest` + `sha-<커밋>` 태그; `.github/workflows/docker.yml`). 앱 관련 변경이 있는 PR은 push 없이 빌드만 수행해 머지 전에 Dockerfile 파손을 조기 검출합니다. **CD** — 이미지를 운영 컨테이너에 반영하는 것은 `bun scripts/deploy-web.ts`를 통한 의도된 수동 행위입니다: 발행된 이미지가 있으면 pull이 선호 경로이고, CI 발행이 결제 차단 상태이면 `--build`(작업 트리에서 로컬 빌드)가 지원 경로입니다 — 어느 쪽이 적용되는지는 아래 "pull 경로와 로컬 빌드 경로"를 참조하십시오.
 
 배포는 ADR-0014 규율과 일대일로 대응합니다:
 
@@ -68,9 +68,44 @@ MCP 서버는 각 AI 클라이언트 자체의 설정(Claude Code는 `.mcp.json`
 2. **마이그레이션** — 서버 부팅이 대기 중인 마이그레이션을 자동 적용합니다(`CO_NEWBIZ_BOOTSTRAP_MIGRATIONS=auto`, `app/web-next/instrumentation.ts`). 새 볼륨의 첫 부팅은 첫 관리자 계정도 부트스트랩합니다(무작위 비밀번호는 `<data-dir>/bootstrap-admin-password.txt` 파일에 권한 0600으로 한 번 기록됩니다 — 컨테이너 안에서 확인: `docker exec co-newbiz-web cat /repo/db/data/bootstrap-admin-password.txt`, 첫 로그인 후 파일을 삭제하십시오. 컨테이너 로그에는 절대 기록되지 않습니다).
 3. **직후 헬스 체크** — `bun scripts/deploy-web.ts`는 `http://127.0.0.1:7749/api/health`를 폴링하며 통과하지 못하면 롤백 힌트와 함께 실패합니다. 실패 시: 이전 이미지를 되돌리고(스크립트가 정확한 `docker tag` 명령을 출력) DB 쪽은 §6을 따릅니다 — 코드 롤백과 DB 롤백은 여전히 분리되고 순서화된 작업입니다.
 
-구성: 호스트 포트 **7749** → 컨테이너 7749(compose `127.0.0.1:7749:7749` — 루프백 바인딩: TRUST_PROXY_HEADERS 활성화의 전제 조건으로, 인터페이스 전체 바인딩은 LAN의 다른 기기가 7749에 직접 접속해 CF-Connecting-IP를 위조할 수 있습니다; 개발 서버는 7748, 8787은 무관한 로컬 Docker 서비스가 점유). 데이터베이스는 앱 자체의 `<repo>/db/data` 디렉터리에 마운트된 `co-newbiz-data` named volume에 존재합니다 — `CO_NEWBIZ_DB_PATH`를 다른 곳으로 지정하지 마십시오(`db/client.ts`가 DB 경로의 조부모 디렉터리에서 마이그레이션 위치를 도출합니다) — 컨테이너 교체는 데이터에 손대지 않습니다. 시크릿은 호스트 로컬의 `.env.prod`에만 존재합니다(`.env.sample`의 Production 섹션에서 생성; gitignore 처리, 이미지에 베이크되지 않음). 이미지는 공개되어 있습니다(2026-11-20 소유자 결정; 배포 호스트에서 익명 pull 검증 완료) — `docker login`이 필요 없으며, 이미지 공개 설정이 다시 비공개로 전환되는 경우에만 PAT 로그인이 필요합니다.
+구성: 호스트 포트 **7749** → 컨테이너 7749(compose `127.0.0.1:7749:7749` — 루프백 바인딩: TRUST_PROXY_HEADERS 활성화의 전제 조건으로, 인터페이스 전체 바인딩은 LAN의 다른 기기가 7749에 직접 접속해 CF-Connecting-IP를 위조할 수 있습니다; 개발 서버는 7748, 8787은 무관한 로컬 Docker 서비스가 점유). 데이터베이스는 앱 자체의 `<repo>/db/data` 디렉터리에 마운트된 `co-newbiz-data` named volume에 존재합니다 — `CO_NEWBIZ_DB_PATH`를 다른 곳으로 지정하지 마십시오(`db/client.ts`가 DB 경로의 조부모 디렉터리에서 마이그레이션 위치를 도출합니다) — 컨테이너 교체는 데이터에 손대지 않습니다. 시크릿은 호스트 로컬의 `.env.prod`에만 존재합니다(`.env.sample`의 Production 섹션에서 생성; gitignore 처리, 이미지에 베이크되지 않음). 이미지는 공개되어 있습니다(2026-11-20 소유자 결정; 배포 호스트에서 익명 pull 검증 완료) — `docker login`이 필요 없으며, 이미지 공개 설정이 다시 비공개로 전환되는 경우에만 PAT 로그인이 필요합니다. Actions 결제 차단이 유효한 동안에는 익명 pull이 실패할 수 있습니다 — 아래의 “pull 경로와 로컬 빌드 경로” 참조.
 
 §7의 배포 후 확인은 동일하게 적용됩니다: 예약 작업은 ADR-0019에 따라 **호스트 OS 스케줄러**(launchd)에 등록된 채로 유지됩니다 — 컨테이너는 in-process 타이머를 실행하지 않으며 컨테이너 교체가 호스트 스케줄러 등록을 흔들어서는 안 됩니다.
+
+### pull 경로와 로컬 빌드 경로 (CI 발행이 막혔을 때)
+
+pull이 선호 경로입니다: `bun scripts/deploy-web.ts`가 CI가 빌드한 `ghcr.io/5throck/co-newbiz-web:latest`를 배포합니다. 이 경로는 GitHub Actions이 발행 중이라는 전제 위에 있습니다. 이 계정의 Actions 결제가 막혀 있는 동안에는 그 전제가 성립하지 않습니다:
+
+- `.github/workflows/docker.yml`은 잡 시작 몇 초 만에 실패합니다(`The job was not started because recent account payments have failed or your spending limit needs to be increased`). 그동안 `latest`는 전진하지 않습니다 — 2026-12-08 측정 시 로컬 `:latest`는 3주 전 이미지였습니다.
+- `docker compose pull web`은 `error from registry: unauthorized`로 실패합니다. 패키지는 소유자 결정(2026-11-20)으로 공개지만, 결제 차단이 익명 pull 경로까지 막았습니다.
+
+이 상태에서 **`bun scripts/deploy-web.ts --build`가 지원되는 배포 경로입니다.** 동일한 ADR-0014 순서(엔트리포인트 백업 → 부팅 마이그레이션 → `/api/health` 게이트)를 실행하며, 차이는 이미지를 pull하지 않고 작업 트리에서 빌드한다는 점뿐입니다. 배포 시간은 대략 두 배가 됩니다. 결제가 정상화되어 `docker.yml`이 다시 발행하면 pull 경로로 돌아가면 됩니다 — 스크립트 기본값(인자 없음)이 여전히 pull이므로 runbook을 바꿀 필요는 없습니다.
+
+#### 어느 커밋이 배포되었는지 확인
+
+로컬 빌드는 `org.opencontainers.image.revision` 레이블에 `git rev-parse HEAD`를 기록합니다(`deploy-web.ts --build`가 내보내고 `docker-compose.yml`이 빌드 인자로 전달합니다). 다음과 같이 다시 읽습니다:
+
+```bash
+docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/5throck/co-newbiz-web:latest
+```
+
+스크립트 밖에서 수동 빌드하면 인자를 직접 넘겨야 합니다:
+
+```bash
+CO_NEWBIZ_REVISION=$(git rev-parse HEAD) docker compose build web
+# 또는: docker build -f docker/Dockerfile --build-arg CO_NEWBIZ_REVISION=$(git rev-parse HEAD) -t ghcr.io/5throck/co-newbiz-web:latest .
+```
+
+레이블이 `unknown`이거나 비어 있으면 2026-12-08 이전 이미지입니다. 배포 커밋을 구분하는 데 사용해 온 세 파일의 sha256을 트리와 이미지 사이에서 비교해 식별합니다:
+
+```bash
+for f in client-identity.ts request-path.ts security-headers.ts; do
+  printf '%-22s tree  %s\n' "$f" "$(shasum -a 256 "app/web-next/lib/$f" | cut -d' ' -f1)"
+  printf '%-22s image %s\n' "$f" "$(docker run --rm --entrypoint sha256sum ghcr.io/5throck/co-newbiz-web:latest "/repo/app/web-next/lib/$f" | cut -d' ' -f1)"
+done
+```
+
+세 파일의 해시가 모두 같으면 이미지가 체크아웃된 트리를 담고 있다는 뜻이고, 하나라도 다르면 이미지가 트리보다 오래되었거나(또는 더 새롭다는) 뜻입니다.
 
 ### 선택 사항: 몬테카를로 엔진 층 (`SIM_GPU` 빌드 인자)
 
@@ -100,7 +135,7 @@ Cloudflare 터널(`cloudflared`, 운영 PC의 docker 컨테이너이며 설정�
 lsof -ti tcp:7749 | xargs kill
 # 2. 새 개발 포트로 개발 서버 시작
 cd app/web-next && bun run dev            # http://localhost:7748
-# 3. 운영 시작 (먼저 최신 이미지 pull, 로컬 빌드는 --build 추가)
+# 3. 운영 시작 (발행된 이미지가 있으면 pull, CI 발행이 막혀 있으면 --build로 로컬 빌드)
 docker compose pull web && docker compose up -d
 bun scripts/deploy-web.ts                 # 대안: pull + up + 헬스 체크를 한 번에
 curl -s http://127.0.0.1:7749/api/health  # {"status":"ok"} 기대

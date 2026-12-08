@@ -1,6 +1,6 @@
 # VERSION_MANIFEST.md
 
-**Generated**: 2026-12-08T05:16:40.748Z
+**Generated**: 2026-12-08T14:07:43.575Z
 **Manifest Version**: 1.0
 **Location**: docs/VERSION_MANIFEST.md
 
@@ -251,7 +251,7 @@
 | dependency-audit.ts | 1.4.1 | scripts/dependency-audit.ts | fs, path |
 | deploy-handbook.ts | 1.1.2 | scripts/handbook/deploy-handbook.ts | child_process, fs, path |
 | deploy-readme-patch.test.ts | 1.0.2 | scripts/tests/deploy-readme-patch.test.ts | bun:test, fs, os, path |
-| deploy-web.ts | 1.1.0 | scripts/deploy-web.ts | child_process, path |
+| deploy-web.ts | 1.2.0 | scripts/deploy-web.ts | child_process, path |
 | design-lint.ts | 1.5.0 | scripts/co-newbiz/design-lint.ts | fs, path |
 | design-lint.ts | 2.6.1 | scripts/design-lint.ts | fs, path |
 | detect-backport.ts | 1.0.0 | scripts/detect-backport.ts | child_process, crypto, fs, path |
