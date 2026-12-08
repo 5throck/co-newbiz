@@ -56,6 +56,10 @@ const SSOT_EXTRA_KEYS = [
   "CO_NEWBIZ_OAUTH_REDIRECT_HOST_ALLOWLIST",
   "CO_NEWBIZ_AUDIT_IP_HMAC_KEY",
   "CO_NEWBIZ_TRUST_PROXY_HEADERS",
+  // T-20261208-007 item 1: second half of edge trust. A Transform Rule at the
+  // Cloudflare edge injects X-Co-Newbiz-Edge; CF-Connecting-IP is honoured only
+  // when this value matches. Unset => fail-closed shared bucket.
+  "CO_NEWBIZ_EDGE_SECRET",
 ] as const;
 
 /** Exact-name allowlist for non-LLM keys (adapter credentials + search providers). */

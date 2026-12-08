@@ -58,3 +58,17 @@ export function securityHeaders(isProduction: boolean): HeaderRule[] {
 export function securityHeaderRules(): Array<{ source: string; headers: HeaderRule[] }> {
   return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "production") }];
 }
+
+/**
+ * Set the baseline on an already-built Response. Used by middleware (all
+ * responses, including error responses `headers()` does not reach — T-20261208-007
+ * item 3) and by the route-handler error envelope (`fail()`), so a 4xx and a
+ * 5xx both carry the header set.
+ */
+export function applySecurityHeaders<T extends Response>(
+  response: T,
+  isProduction: boolean = process.env.NODE_ENV === "production",
+): T {
+  for (const { key, value } of securityHeaders(isProduction)) response.headers.set(key, value);
+  return response;
+}

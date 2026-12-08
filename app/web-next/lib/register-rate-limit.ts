@@ -1,7 +1,8 @@
 // Self-registration throttle (review L1; T-20261208-006 class 1). The client
 // identity comes from lib/client-identity.ts: Cloudflare's `CF-Connecting-IP`
-// when the deployment declares it as the trusted edge, otherwise one shared
-// `untrusted-direct` bucket. X-Forwarded-For is never consulted. The map is
+// when the deployment declares it as the trusted edge and the request carries
+// the edge-injected secret, otherwise one shared `untrusted-direct` bucket.
+// X-Forwarded-For is never consulted. The map is
 // bounded: expired entries are swept and, past the cap, the oldest entry is
 // evicted.
 

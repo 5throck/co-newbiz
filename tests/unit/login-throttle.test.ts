@@ -25,6 +25,7 @@ import {
   recordLoginFailure,
   trustedLoginAddress,
 } from "../../app/web-next/lib/login-throttle.ts";
+import { clearTrustedEdge, declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-login-throttle.sqlite");
@@ -42,18 +43,23 @@ const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 
 const reqWith = (headers: Record<string, string>) =>
   new Request("http://localhost/api/auth/login", {
-    headers: new Headers({ "content-type": "application/json", ...headers }),
+    headers: new Headers({ "content-type": "application/json", ...edgeHeaders(headers) }),
   });
 
-/** Run `fn` under the production trusted-proxy declaration, then restore it. */
+/** Run `fn` under the production trusted-edge declaration, then restore it. */
 function withCloudflare<T>(fn: () => T): T {
-  const previous = process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
-  process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = "cloudflare";
+  const previous = {
+    trust: process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS,
+    secret: process.env.CO_NEWBIZ_EDGE_SECRET,
+  };
+  declareTrustedEdge();
   try {
     return fn();
   } finally {
-    if (previous === undefined) delete process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
-    else process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = previous;
+    if (previous.trust === undefined) delete process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
+    else process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = previous.trust;
+    if (previous.secret === undefined) delete process.env.CO_NEWBIZ_EDGE_SECRET;
+    else process.env.CO_NEWBIZ_EDGE_SECRET = previous.secret;
   }
 }
 
@@ -140,7 +146,7 @@ describe("route-level: POST /api/auth/login throttle regression", () => {
   const KEY = "203.0.113.77";
 
   beforeAll(async () => {
-    process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS = "cloudflare";
+    declareTrustedEdge();
     user = "thr-user";
     await createUser(db, {
       userId: user,
@@ -154,7 +160,7 @@ describe("route-level: POST /api/auth/login throttle regression", () => {
   });
 
   afterAll(async () => {
-    delete process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
+    clearTrustedEdge();
     resetDb();
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
@@ -170,7 +176,7 @@ describe("route-level: POST /api/auth/login throttle regression", () => {
     nextRequest("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ userId: user, password: "definitely-wrong-pw" }),
-      headers: { "content-type": "application/json", "cf-connecting-ip": cf, "x-forwarded-for": xff },
+      headers: { "content-type": "application/json", "cf-connecting-ip": cf, "x-forwarded-for": xff, ...edgeHeaders({}) },
     });
 
   test(`${LOGIN_MAX_FAILURES} failures across DIFFERENT spoofed XFF values → 429`, async () => {
