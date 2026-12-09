@@ -1778,6 +1778,15 @@
     grid-template-columns: 1fr 1fr;
     gap: 1rem;
   }
+  /* Two-column section grid (comp-parity, risk-heatmap, permits); single column on narrow viewports */
+  .grid2e {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  @media (max-width: 900px) { /* design-token-exempt: breakpoint (custom properties invalid in query conditions) */
+    .grid2e { grid-template-columns: minmax(0, 1fr); }
+  }
   .chart-card {
     padding: 1rem;
   }
@@ -1809,6 +1818,8 @@
     border-bottom-color: var(--primary);
     font-weight: 600;
   }
+  /* Marker class on the TabNav buttons (keeps the button design-lint rule 7 compliant); visuals come from .tab-nav button */
+  .tab-nav .tab-nav-item { cursor: pointer; }
 
   /* --- Tabs (baseline-v5 mockup nav.tabs / components/ui.tsx Tabs) ---
      Same visual as .tab-nav above but for the anchor-based tablist markup

@@ -1,7 +1,7 @@
 ---
 lang: en
 date: 2026-12-09
-status: approved
+status: implemented
 owner: platform-lead (design), design-system-agent (classification, lint rule 9), frontend-engineer (implementation), pm (dispatch)
 related: docs/design-system/design-guide.md, docs/design-system/design-components.md, docs/design-system/design-accessibility.md, ADR-0088, ADR-0119, ADR-0121, docs/designs/2026-12-09-primary-button-class-cleanup-design.md, docs/designs/2026-12-09-note-line-and-double-submit-design.md
 spec: 2026-12-09-undefined-class-cleanup-design
@@ -314,3 +314,11 @@ Held back, because any mapping changes the layout:
 - `report-preview` got the scoped rule from D5 (`styles.css`); `prose-lite` was deleted (the scoped rule covers it). `deal-overview-flow`, `deal-overview-facts`, `procedure-*`, `threshold-row`, `raw-key-*`, `stage-step-name` and `stage-stepper-compact-label` were deleted as markers (their children already carry layout classes; no visual change).
 - Rule 9 strips CSS comments, which the sweep script does not. It found 4 more tokens the sweep counted as defined only through "removed" comments: `helper-note`, `form-error`, `form-success`, `cell-sub`. They were deleted as dead markers (they already rendered as nothing). One dynamic `className={…}` use of `cell-sub` (`MasterDataSection.tsx`) was removed too.
 - Status stays `approved`: acceptance criterion 1 (sweep count 0) is met only through the allowlist, so the allowlisted tokens are a decision for the user to confirm before `implemented`.
+
+### PR 6 findings (2026-12-09, layout PR, meeting memory/meeting-2026-12-09-undefined-class-allowlist.md, option B)
+
+- The rule 9 allowlist no longer carries `grid2e`, `form-grid` or `tab-nav-item`; it holds Tailwind markers only. The sweep script reports 0.
+- `grid2e` is now a real rule in `styles.css`: two columns `repeat(2, minmax(0, 1fr))`, `gap: var(--space-3)`, one column at 900px or below (comp-parity, risk-heatmap, permits).
+- `form-grid` (debt page) became the existing utilities `flex flex-wrap items-end gap-3`; `pat-form-grid` was not reused.
+- `tab-nav-item`: rule 7 flags a class-less `<button>`, so the class stays on the TabNav button and is defined as `.tab-nav .tab-nav-item { cursor: pointer; }` (already set by `.tab-nav button`, so no visual change).
+- Before and after screenshots are taken by the PM on dev 7748 (not part of this diff).

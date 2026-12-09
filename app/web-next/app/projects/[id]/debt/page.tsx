@@ -240,7 +240,7 @@ function DebtView() {
       </section>
       <section className="market-section" aria-label={t("scenarioSectionAria")}>
         <h2 className=" mb-2">{t("scenarioHeading")} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] font-normal">{t("scenarioNote")}</span></h2>
-        <div className="form-grid mb-2">
+        <div className="flex flex-wrap items-end gap-3 mb-2">
           <label className="text-[length:var(--fs-caption)] w-[12rem]"><span className="block mb-1">{t("scenarioCfLabel")}</span>
             <input type="number" className="sizing-new-input sizing-new-input-sm" value={scenarioCf} onChange={(e) => setScenarioCf(e.target.value)} placeholder={t("scenarioCfPlaceholder")} /></label>
           <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("stressNote")}</span>

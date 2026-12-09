@@ -1,4 +1,4 @@
-// @version 1.7.0
+// @version 1.7.1
 // design-lint (skills/design-lint) — mechanical enforcement of the Onyx 3.0
 // design guide (docs/design-system/design-guide.md). Fails on:
 //   1. hardcoded hex/rgba/hsl colors in components/app tsx (outside styles.css)
@@ -113,18 +113,9 @@ for (const m of readFileSync(join(WEB, "app", "styles.css"), "utf8")
   definedClasses.add(m[1]);
 const BUTTON_LIKE_CLASS = /(^|-)(btn|button)(-|$)/;
 
-// 9. Tailwind markers that emit no CSS, plus tokens held on purpose (design D5/PR-5 decision:
-//    allowlist, no layout change). group/* and peer/* are matched by pattern.
-const CLASS_ALLOWLIST = new Set([
-  "group",
-  "peer",
-  "dark",
-  "not-prose",
-  "container",
-  "grid2e",
-  "form-grid",
-  "tab-nav-item",
-]);
+// 9. Tailwind markers that emit no CSS (the former held-back tokens grid2e/form-grid/tab-nav-item now
+//    resolve in styles.css or utilities). group/* and peer/* are matched by pattern.
+const CLASS_ALLOWLIST = new Set(["group", "peer", "dark", "not-prose", "container"]);
 const classUses: { rel: string; line: number; token: string }[] = [];
 
 const targets = [...walk(join(WEB, "components")), ...walk(join(WEB, "app"))];
