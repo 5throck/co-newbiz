@@ -19,7 +19,7 @@ export default function FinancialAnalysisBridgePage() {
   // subtitle (greenfield = no target axis -> market-basis valuation), not the sub-screen title.
   const greenfield = useCarrierTrack(true) === "greenfield";
   return (
-    <main className="market-page">
+    <main>
       <StageFrame
         stageId="S8"
         subtitle={greenfield ? ts("s8BusinessCaseValuation") : ts("s8BusinessCaseValuationComparison")}

@@ -112,7 +112,7 @@ export default function PmiPage() {
   }
 
   return (
-    <main className="market-page">
+    <main>
       <StageTabs projectId={projectId} />
       <header className="mb-3">
         <h1 className="text-[1.05rem] font-semibold">{t("heading")}</h1>

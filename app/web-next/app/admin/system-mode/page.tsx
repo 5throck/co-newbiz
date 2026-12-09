@@ -9,7 +9,7 @@ import { SystemModeSection } from "../../../components/admin/SystemModeSection.t
 export default function AdminSystemModePage() {
   const t = useTranslations("admin.systemModePage");
   return (
-    <main className="admin-console-page">
+    <main>
       <PageHeader title={t("h1")} description={t("intro")} />
       <SystemModeSection />
     </main>

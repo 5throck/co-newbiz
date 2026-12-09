@@ -243,7 +243,7 @@ function DealOverview() {
         {ov && nameReady ? (
           <>
             <h1 id="deal-title">{knownName ?? tr("eyebrow")}</h1>
-            <div className="chip-row flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {ov.identity.terminated && <span className="status-chip status-red"><XCircle size={14} aria-hidden="true" />{tr("terminated")}</span>}
               {ov.identity.statusLabel && <span className="status-chip">{ov.identity.statusLabel}</span>}
               {stageChip && <span className="status-chip"><Flag size={14} aria-hidden="true" />{stageChip}</span>}

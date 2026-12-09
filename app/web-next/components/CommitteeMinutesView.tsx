@@ -122,7 +122,7 @@ export function CommitteeMinutesView({ payload }: { payload: CommitteeMinutesPay
     issueId;
 
   return (
-    <section aria-label={t("title")} className="committee-minutes-view">
+    <section aria-label={t("title")}>
       {/* State chips — always text + chip class, never color-only. */}
       <p className="flex flex-wrap items-center gap-1 mb-2">
         <span className="status-chip status-not-started">{payload.status}</span>

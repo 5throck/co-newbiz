@@ -74,7 +74,7 @@ export function GlossaryLintPanel({ ctx }: { ctx: AdminConsoleState }) {
   const { section, lintQueue } = ctx;
   return (
     <>{section === "glossary" && (
-        <div className="glossary-lint-queue mt-6">
+        <div className="mt-6">
           <h3>{t("lintHeading")}</h3>
           {lintQueue === null ? (
             <p>{t("scanning")}</p>
@@ -227,7 +227,7 @@ export function GlossaryFormPanel({ ctx }: { ctx: AdminConsoleState }) {
     ({ key: t("fieldKey"), ko: t("fieldKo"), en: t("fieldEn"), alias: t("fieldAlias") })[field];
 
   return (
-    <form className="glossary-form mt-6 flex flex-col gap-6" onSubmit={onSubmit} aria-label={t("formAria")}>
+    <form className="mt-6 flex flex-col gap-6" onSubmit={onSubmit} aria-label={t("formAria")}>
       <div>
         <h3>{t("formHeading")}</h3>
         <p className="helper-note">{t("formNote")}</p>

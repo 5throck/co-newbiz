@@ -379,7 +379,7 @@ export function MasterDataSection() {
       ) : staging.length === 0 ? (
         <p className="text-[color:var(--muted-fg)] italic">{t("stagingEmpty")}</p>
       ) : (
-        <ul className="staging-list">
+        <ul>
           {staging.map((r) => (
             <li key={r.id} className="snapshot-row">
               <code>{r.raw_value}</code>

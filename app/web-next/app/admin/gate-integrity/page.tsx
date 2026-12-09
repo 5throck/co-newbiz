@@ -9,7 +9,7 @@ import { GateIntegrityKpiSection } from "../../../components/admin/GateIntegrity
 export default function AdminGateIntegrityPage() {
   const t = useTranslations("admin.gateIntegrity");
   return (
-    <main className="admin-console-page">
+    <main>
       <PageHeader title={t("h1")} description={t("intro")} />
       <GateIntegrityKpiSection />
       <section aria-labelledby="gi-reconfirm" className="mt-4">

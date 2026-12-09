@@ -31,7 +31,7 @@ export function SynergyFlowDiagram({ data, activeTab, onJump }: {
   const jump = useCallback((k: "linkage" | "shortlist" | "capability" | "decision") => () => onJump(k), [onJump]);
   return (
     <div
-      className="market-section diagram-flow flex flex-wrap items-stretch gap-2 mb-2"
+      className="market-section flex flex-wrap items-stretch gap-2 mb-2"
       role="group"
       aria-label={t("synergyMapPickPrioritySynergies")}
       data-testid="synergy-flow-diagram"

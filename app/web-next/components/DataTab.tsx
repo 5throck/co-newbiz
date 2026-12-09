@@ -98,7 +98,7 @@ export function DataTab() {
     : null;
 
   return (
-    <div className="data-tab">
+    <div>
       <section aria-label="시계열 검색">
         <h2>시계열 검색</h2>
         <input

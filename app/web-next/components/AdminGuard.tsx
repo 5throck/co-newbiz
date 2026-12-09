@@ -11,10 +11,10 @@ import { useAuth } from "../lib/auth-client.tsx";
 export function AdminGuard({ children }: { children: ReactNode }) {
   const { me, loading } = useAuth();
 
-  if (loading || !me) return <main className="admin-console-page"><p role="status">불러오는 중...</p></main>;
+  if (loading || !me) return <main><p role="status">불러오는 중...</p></main>;
   if (me.role !== "admin") {
     return (
-      <main className="admin-console-page">
+      <main>
         <section className="status-page" role="alert">
           <h1>관리자 권한이 필요합니다.</h1>
           <p className="status-page-text">이 화면은 관리자 역할을 가진 사용자만 사용할 수 있습니다.</p>
