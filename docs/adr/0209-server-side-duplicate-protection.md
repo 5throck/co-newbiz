@@ -55,6 +55,10 @@ lang: en
 
 ## Open questions for PM
 
-1. Confirm that `direction` carries no independent meaning (data-architect, quant-methodologist), or switch the key to include it.
+1. Closed (2026-12-09). Confirmed by data-architect (0204 stays as merged; `direction` is a point-of-view label, not part of the fact) and by quant-methodologist (`direction` carries no independent analytical meaning; `python/structure_sim.py` lines 124-130 rejects a repeated ordered pair, which is the binding reason). `direction` stays out of the unique key; the column's definition is tracked separately. Follow-ups raised:
+   - Reverse pairs and cycles are not rejected at write time; the check is to be added in the write path.
+   - Prisma schema drift: the Prisma schema declares no unique constraint and no `request_idempotency` model.
+   - The production read-only duplicate check must be re-run right before the release that contains `0204`.
+   - `409 duplicate_link` should return the existing row's `direction` and `assessed_at`.
 2. Approve the production read-only duplicate check and, separately, the production deploy of `0203`/`0204`.
 3. Confirm the 24-hour key TTL.

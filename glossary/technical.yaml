@@ -53,6 +53,18 @@ terms:
     used_in: [value-chain-linkage-analysis]
     owner: market-intelligence-agent
 
+  Value Chain Link Direction:
+    ko: 연결 방향
+    en: Value Chain Link Direction
+    definition_ko: 연결된 산업이 기준 산업보다 공급하는 쪽(전방이 아니라 상류, upstream)인지 사 가는 쪽(하류, downstream)인지 나타내는 표시. from → to 연결선에 붙는 이름표일 뿐, 영향이 퍼지는 방향도 아니고 따로 있는 사실도 아니다. 연결선의 정체성은 (프로젝트, from, to) 순서쌍이다.
+    why_it_matters_ko: 방향을 별도 사실로 읽으면 같은 두 산업 사이에 상류 연결과 하류 연결이 따로 있는 것처럼 보인다. 고객 지배권 변경 경로의 direction 필드(값 customer·supplier)는 이 용어와 무관한 다른 필드다.
+    category: technical
+    aliases: [방향, 연결 방향, link direction]
+    related: [Value Chain Linkage, Proxy Chain]
+    used_in: [value-chain-linkage-analysis]
+    owner: market-intelligence-agent
+    source: "docs/designs/2026-12-09-value-chain-link-supersede-design.md; docs/adr/0210-value-chain-link-supersede.md (verified 2026-12-09, maintainer market-intelligence-agent)"
+
   RAG Dimension:
     ko: RAG 판정 차원
     en: RAG Dimension
