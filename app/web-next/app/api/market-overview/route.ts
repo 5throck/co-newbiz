@@ -5,6 +5,7 @@
 import { getDb } from "../../../../../db/client.ts";
 import { authenticate, requireBusinessActor } from "../../../lib/auth.ts";
 import { ok } from "../../../lib/envelope.ts";
+import { LIVE_LINK_PREDICATE } from "../../../../../db/lib/value-chain-link-live.ts";
 
 export async function GET(request: Request) {
   const auth = authenticate(request);
@@ -77,7 +78,8 @@ export async function GET(request: Request) {
     )
     .all() as Array<{ from_industry_id: string; to_industry_id: string; relation: string }>;
 
-  const valueChainCount = db.query("SELECT COUNT(*) c FROM value_chain_link").get() as { c: number };
+  // Links in force only (ADR-0210 D9): superseded and retired versions are history, not links.
+  const valueChainCount = db.query(`SELECT COUNT(*) c FROM value_chain_link WHERE ${LIVE_LINK_PREDICATE}`).get() as { c: number };
   const proxyChainCount = db.query("SELECT COUNT(*) c FROM proxy_link").get() as { c: number };
   const seriesCount = db.query("SELECT COUNT(DISTINCT series_id) c FROM fact_market_observation").get() as { c: number };
   const observationCount = db.query("SELECT COUNT(*) c FROM fact_market_observation").get() as { c: number };

@@ -4,6 +4,7 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
+import { LIVE_LINK_PREDICATE, liveLinkPredicate } from "../../../../../../../db/lib/value-chain-link-live.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -32,7 +33,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
      FROM value_chain_link v
      JOIN md_industry fi ON fi.id = v.from_industry_id
      JOIN md_industry ti ON ti.id = v.to_industry_id
-     WHERE v.project_id = ? ORDER BY v.direction, v.assessed_at DESC`
+     WHERE v.project_id = ? AND ${liveLinkPredicate("v")} ORDER BY v.direction, v.assessed_at DESC`
   ).all(id);
   const proxyLinks = db.query(
     `SELECT pl.id, pl.from_industry_id, pl.to_industry_id, pl.hop_type, pl.coefficient, pl.beta, pl.r2, pl.lag_months,
@@ -43,7 +44,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
      JOIN md_industry ti ON ti.id = pl.to_industry_id
      WHERE EXISTS (
        SELECT 1 FROM value_chain_link v
-       WHERE v.project_id = ? AND ((v.from_industry_id = pl.from_industry_id AND v.to_industry_id = pl.to_industry_id)
+       WHERE v.project_id = ? AND ${liveLinkPredicate("v")} AND ((v.from_industry_id = pl.from_industry_id AND v.to_industry_id = pl.to_industry_id)
                                 OR (v.from_industry_id = pl.to_industry_id AND v.to_industry_id = pl.from_industry_id))
      )
      OR (? IS NOT NULL AND pl.status = 'active' AND (pl.from_industry_id = ? OR pl.to_industry_id = ?))
@@ -52,8 +53,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const chains = db.query(
     `SELECT pc.* FROM proxy_chain pc
      WHERE pc.target_industry_id IN (
-       SELECT from_industry_id FROM value_chain_link WHERE project_id = ?
-       UNION SELECT to_industry_id FROM value_chain_link WHERE project_id = ?
+       SELECT from_industry_id FROM value_chain_link WHERE project_id = ? AND ${LIVE_LINK_PREDICATE}
+       UNION SELECT to_industry_id FROM value_chain_link WHERE project_id = ? AND ${LIVE_LINK_PREDICATE}
        UNION SELECT industry_id FROM project_industry WHERE project_id = ? AND superseded_by IS NULL
        UNION SELECT ? WHERE ? IS NOT NULL
      ) ORDER BY pc.reliability_grade, pc.calibrated_at DESC`

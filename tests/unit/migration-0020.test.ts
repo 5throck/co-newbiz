@@ -100,6 +100,8 @@ describe("rebuild: shape preservation", () => {
     expect(cols.map((c) => c.name)).toEqual([
       "id", "project_id", "from_industry_id", "to_industry_id", "direction", "elasticity", "lag_months", "correlation", "r2",
       "pass_through_rate", "pass_through_lag_months", "concentration_hhi", "switching_cost_grade", "substitution_threat", "evidence_ref", "assessed_at",
+      // ADR-0210 / migration 0206: appended nullable supersede and provenance columns.
+      "superseded_by", "superseded_at", "superseded_actor", "supersede_reason", "assessed_by",
     ]);
   });
 

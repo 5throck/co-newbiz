@@ -17,7 +17,11 @@ import { createHash } from "node:crypto";
 import type { Database } from "bun:sqlite";
 
 /** Operation vocabulary — a code constant on purpose (no CHECK on the column). */
-export type IdempotencyOperation = "value_chain_link.create" | "target_costing.record";
+export type IdempotencyOperation =
+  | "value_chain_link.create"
+  | "value_chain_link.revise"
+  | "value_chain_link.retire"
+  | "target_costing.record";
 
 /** 24 hours (design D3): lost-response retries and a second tab left open over a working day. */
 export const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;

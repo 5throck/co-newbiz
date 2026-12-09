@@ -18,6 +18,8 @@
  *    original is only read by the copy step.
  *  - Output is aggregate counts and fixed enum strings. No ids, names or rows.
  *  - Existing link cycles are reported, never repaired. Nothing is ever fixed.
+ *  - Edge checks read LIVE rows only (ADR-0210, live = superseded_by IS NULL) through the
+ *    shared helper in db/lib/value-chain-link-live.ts; before migration 0206 every row is live.
  *
  * Exit codes: 0 go (all gates pass) | 1 hold (a gate failed) | 2 could not run
  * to completion (unknown is never a pass) | 64 bad arguments.
@@ -28,8 +30,9 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSyn
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { findClosingPath, type CycleEdge } from "../../db/lib/value-chain-cycle.ts";
+import { hasSupersedeColumns, LIVE_LINK_PREDICATE, loadLiveLinkEdges } from "../../db/lib/value-chain-link-live.ts";
 
-export const SCRIPT_VERSION = "1.0.0";
+export const SCRIPT_VERSION = "1.1.0";
 export const DEFAULT_MAX_AGE_HOURS = 72;
 const REPO_ROOT = join(import.meta.dirname, "../..");
 
@@ -66,7 +69,8 @@ export interface Report {
   };
   tables_missing: string[];
   tables: { request_idempotency_present: boolean };
-  indexes: { ux_value_chain_link_edge_present: boolean };
+  /** 0204's full index, or 0206's partial live index that replaces it (ADR-0210). */
+  indexes: { ux_value_chain_link_edge_present: boolean; ux_value_chain_link_edge_live_present: boolean };
   counts: {
     value_chain_link: number | null;
     target_costing_analysis: number | null;
@@ -132,12 +136,13 @@ export function runChecks(db: Database, opts: CheckOptions): Report {
   // Presence of the objects the release creates.
   const idemPresent = tableExists(db, "request_idempotency");
   const uxPresent = indexExists(db, "ux_value_chain_link_edge");
+  const uxLivePresent = indexExists(db, "ux_value_chain_link_edge_live");
   if (!opts.postDeploy) {
     if (idemPresent) hold("request_idempotency_already_present");
-    if (uxPresent) hold("unique_edge_index_already_present");
+    if (uxPresent || uxLivePresent) hold("unique_edge_index_already_present");
   } else {
     if (!idemPresent) hold("request_idempotency_missing_after_deploy");
-    if (!uxPresent) hold("unique_edge_index_missing_after_deploy");
+    if (!uxPresent && !uxLivePresent) hold("unique_edge_index_missing_after_deploy");
     if (opts.expectTarget) {
       if (pending.some((n) => n <= opts.expectTarget!)) hold("pending_migrations_after_deploy");
       if (highest === null || highest < opts.expectTarget) hold("target_migration_not_applied");
@@ -146,7 +151,7 @@ export function runChecks(db: Database, opts: CheckOptions): Report {
     }
   }
 
-  // Value-chain-link checks (live rows: no soft-delete column exists yet, so all rows are live).
+  // Value-chain-link checks over LIVE rows (ADR-0210); before 0206 there is no supersede column and all rows are live.
   let dupGroups = 0;
   let dupRows = 0;
   let dupDirGroups = 0;
@@ -154,10 +159,11 @@ export function runChecks(db: Database, opts: CheckOptions): Report {
   let cycleProjects = 0;
   let cycleEdges = 0;
   if (!tables_missing.includes("value_chain_link")) {
+    const live = hasSupersedeColumns(db) ? LIVE_LINK_PREDICATE : "1 = 1";
     const g = db
       .query(
         `SELECT COUNT(*) AS groups, COALESCE(SUM(c), 0) AS rows FROM (
-           SELECT COUNT(*) AS c FROM value_chain_link
+           SELECT COUNT(*) AS c FROM value_chain_link WHERE ${live}
             GROUP BY project_id, from_industry_id, to_industry_id HAVING COUNT(*) > 1)`,
       )
       .get() as { groups: number; rows: number };
@@ -167,7 +173,7 @@ export function runChecks(db: Database, opts: CheckOptions): Report {
       db
         .query(
           `SELECT COUNT(*) AS groups FROM (
-             SELECT 1 FROM value_chain_link
+             SELECT 1 FROM value_chain_link WHERE ${live}
               GROUP BY project_id, from_industry_id, to_industry_id, direction HAVING COUNT(*) > 1)`,
         )
         .get() as { groups: number }
@@ -175,15 +181,14 @@ export function runChecks(db: Database, opts: CheckOptions): Report {
     reverse = (
       db
         .query(
-          `SELECT COUNT(*) AS n FROM value_chain_link a JOIN value_chain_link b
+          `SELECT COUNT(*) AS n FROM (SELECT * FROM value_chain_link WHERE ${live}) a
+             JOIN (SELECT * FROM value_chain_link WHERE ${live}) b
              ON a.project_id = b.project_id AND a.from_industry_id = b.to_industry_id
             AND a.to_industry_id = b.from_industry_id AND a.from_industry_id < a.to_industry_id`,
         )
         .get() as { n: number }
     ).n;
-    const rows = db
-      .query("SELECT id, project_id, from_industry_id, to_industry_id FROM value_chain_link")
-      .all() as (CycleEdge & { project_id: string })[];
+    const rows = loadLiveLinkEdges(db);
     const byProject = new Map<string, CycleEdge[]>();
     for (const r of rows) {
       const list = byProject.get(r.project_id) ?? [];
@@ -251,7 +256,7 @@ export function runChecks(db: Database, opts: CheckOptions): Report {
     migrations: { highest_applied: highest, pending, gap_below_highest: gap, applied_without_file: appliedWithoutFile },
     tables_missing,
     tables: { request_idempotency_present: idemPresent },
-    indexes: { ux_value_chain_link_edge_present: uxPresent },
+    indexes: { ux_value_chain_link_edge_present: uxPresent, ux_value_chain_link_edge_live_present: uxLivePresent },
     counts: {
       value_chain_link: countOf(db, "value_chain_link"),
       target_costing_analysis: countOf(db, "target_costing_analysis"),

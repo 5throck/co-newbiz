@@ -19,18 +19,19 @@ function makeDb(): Database {
     to_industry_id TEXT NOT NULL,
     direction TEXT NOT NULL CHECK (direction IN ('upstream','downstream')),
     elasticity REAL,
-    pass_through_rate REAL
+    pass_through_rate REAL,
+    superseded_by TEXT
   )`);
   return db;
 }
 
-type Edge = [from: string, to: string, opts?: { id?: string; direction?: "upstream" | "downstream"; project?: string }];
+type Edge = [from: string, to: string, opts?: { id?: string; direction?: "upstream" | "downstream"; project?: string; supersededBy?: string }];
 
 function seed(db: Database, edges: Edge[]): void {
   edges.forEach(([from, to, opts], i) => {
     db.run(
-      "INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction) VALUES (?,?,?,?,?)",
-      [opts?.id ?? `L${i + 1}`, opts?.project ?? "P1", from, to, opts?.direction ?? "downstream"],
+      "INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, superseded_by) VALUES (?,?,?,?,?,?)",
+      [opts?.id ?? `L${i + 1}`, opts?.project ?? "P1", from, to, opts?.direction ?? "downstream", opts?.supersededBy ?? null],
     );
   });
 }
@@ -126,5 +127,18 @@ describe("resolveChainTopology: cycles", () => {
     expect(() => layersOf([["A", "B"], ["B", "A"]])).toThrow(
       "value-chain topology: cycle detected among industries (2 unresolved nodes) — fix value_chain_link rows.",
     );
+  });
+});
+
+describe("resolveChainTopology: live rows only (ADR-0210)", () => {
+  test("a superseded and a live row on the same edge are layered once; only the live row is returned", () => {
+    const t = layersOf([["A", "B", { id: "L1", supersededBy: "L2" }], ["A", "B", { id: "L2" }], ["B", "C", { id: "L3" }]]);
+    expect(ids(t)).toEqual([["A"], ["B"], ["C"]]);
+    expect(t.links.map((l) => l.id)).toEqual(["L2", "L3"]);
+  });
+
+  test("a retired reverse edge is not a cycle", () => {
+    const t = layersOf([["A", "B", { id: "L1" }], ["B", "A", { id: "L2", supersededBy: "L2" }]]);
+    expect(ids(t)).toEqual([["A"], ["B"]]);
   });
 });

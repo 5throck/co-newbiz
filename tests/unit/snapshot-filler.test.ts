@@ -1123,3 +1123,16 @@ describe("Class C extension families (ADR-0063)", () => {
     expect(snap(runId, "permit.critical_path_exceeds_incentive_deadline")).toMatchObject({ value_text: "no" });
   });
 });
+
+describe("value chain family — live rows only (ADR-0210 D9)", () => {
+  test("a retired link's higher HHI and worse grade are ignored; only the live link counts", () => {
+    const pid = insertProject();
+    const retired = insertLink(pid, { hhi: 0.9, grade: "negligible", r2: 0.9 });
+    db.run("UPDATE value_chain_link SET superseded_by = id, superseded_at = ?, superseded_actor = ?, supersede_reason = ? WHERE id = ?", [NOW, U1, "wrong edge", retired]);
+    insertLink(pid, { hhi: 0.3, grade: "high", r2: 0.8 });
+    const runId = insertRun(pid);
+    fill(pid, runId);
+    expect(snap(runId, "market.bargaining_power_hhi")).toMatchObject({ status: "present", value_num: 0.3 });
+    expect(snap(runId, "market.switching_cost_grade")).toMatchObject({ status: "present", value_text: "high" });
+  });
+});
