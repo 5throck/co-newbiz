@@ -108,7 +108,7 @@ function SitesView() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="font-semibold">{r.name}{r.address && <div className="note" title={r.address}>{r.address}</div>}</td>
+                    <td className="font-semibold">{r.name}{r.address && <div className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" title={r.address}>{r.address}</div>}</td>
                     <td>{r.region_code ?? "—"}</td>
                     <td className="col-num tabular-nums">{r.infra_score ?? "—"}</td>
                     <td className="col-num tabular-nums">{r.logistics_score ?? "—"}</td>
@@ -136,8 +136,8 @@ function SitesView() {
               <li key={i}><strong>[{it.area}]</strong> {it.issue}<span className="block text-[color:var(--muted-fg)]">{t("checkLine", { value: it.check })}</span></li>
             ))}
           </ul>
-          {draft.cautions.length > 0 && <p className="note">{t("cautionsLine", { value: draft.cautions.join(" · ") })}</p>}
-          <p className="note" style={{ marginBottom: 0 }}>{t("draftFootnote")}</p>
+          {draft.cautions.length > 0 && <p>{t("cautionsLine", { value: draft.cautions.join(" · ") })}</p>}
+          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginBottom: 0 }}>{t("draftFootnote")}</p>
         </section>
       )}
       {canAct && (

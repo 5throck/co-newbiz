@@ -184,7 +184,7 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {const
 
           {view.baseline_variance && view.baseline_variance.status !== "not_applicable" && (
             <div className="mt-3" data-testid="baseline-variance">
-              <h4 className="text-[length:var(--fs-body)] mb-1">{tc("varianceVsExecutionBaseline")} <span className="note">{t("s11ConfirmedBaselineVsQuarterly")}</span></h4>
+              <h4 className="text-[length:var(--fs-body)] mb-1">{tc("varianceVsExecutionBaseline")} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] font-normal">{t("s11ConfirmedBaselineVsQuarterly")}</span></h4>
               {view.baseline_variance.status === "no_confirmed_baseline" ? (
                 <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("noConfirmedExecutionBaselineOnce")}</p>
               ) : view.baseline_variance.status === "no_scorecard_cycle" ? (
@@ -202,7 +202,7 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {const
                       <thead><tr><th>{tc("items")}</th><th className="col-num">{t("baseline")}</th><th className="col-num">{tc("actual")}</th><th className="col-num">{t("difference")}</th><th>{tc("judgement")}</th></tr></thead>
                       <tbody>{view.baseline_variance.rows.map((r) => (
                         <tr key={`${r.area}:${r.key}`}>
-                          <td title={r.note ?? undefined}>{r.label}{r.comparison === "higher_is_better_assumed" && <span className="note ml-1" title={t("noDirectionInformationSoRead")}>{t("assumptionAbove")}</span>}</td>
+                          <td title={r.note ?? undefined}>{r.label}{r.comparison === "higher_is_better_assumed" && <span className="ml-1" title={t("noDirectionInformationSoRead")}>{t("assumptionAbove")}</span>}</td>
                           <td className="col-num tabular-nums">{r.baseline ?? "—"}</td>
                           <td className="col-num tabular-nums">{r.actual ?? "—"}</td>
                           <td className="col-num tabular-nums">{r.variance != null ? `${r.variance > 0 ? "+" : ""}${r.variance}` : "—"}</td>

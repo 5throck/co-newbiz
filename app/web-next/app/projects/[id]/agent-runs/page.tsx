@@ -62,7 +62,7 @@ function AgentRunsView() {
         )}
       </section>
       <section className="market-section" aria-label={t("reliabilitySectionAria")}>
-        <h2 className=" mb-2">{t("reliabilityHeading")} <span className="note">{t("reliabilityNote")}</span></h2>
+        <h2 className=" mb-2">{t("reliabilityHeading")} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] font-normal">{t("reliabilityNote")}</span></h2>
         {data === null ? <PageState state="loading" /> : data.reliability.length === 0 ? (
           <PageState state="empty" emptyText={t("emptyReliability")} />
         ) : (
@@ -79,7 +79,7 @@ function AgentRunsView() {
             ))}</tbody>
           </table>
         )}
-        <p className="note" style={{ marginBottom: 0 }}>{t("reliabilityFootnote")}</p>
+        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginBottom: 0 }}>{t("reliabilityFootnote")}</p>
       </section>
       <section className="market-section" aria-label={t("proposalsSectionAria")}>
         <h2 className=" mb-2">{t("proposalsHeading")}</h2>

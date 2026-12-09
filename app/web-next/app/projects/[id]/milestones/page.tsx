@@ -183,7 +183,7 @@ function MilestonesView() {
           <section key={s} className="market-section" aria-label={statusText(s)}>
             <h2 className=" mb-2">
               <span className={`status-chip ${STATUS_META[s].cls}`}>{statusText(s)}</span>
-              {" "}<span className="note">{t("countSuffix", { p1: (grouped.get(s) ?? []).length })}</span>
+              {" "}<span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("countSuffix", { p1: (grouped.get(s) ?? []).length })}</span>
             </h2>
             <div className="table-scroll" role="region" aria-label={t("tableScrollRegion")} tabIndex={0}>
               <table className="data-table table-fixed-pct tmin-56" aria-label={t("tableAria", { p1: statusText(s) })}>
@@ -192,7 +192,7 @@ function MilestonesView() {
                 <thead><tr><th>{t("colTitle")}</th><th>{t("colCategory")}</th><th className="col-num">{t("colDue")}</th><th className="col-num">{t("colDday")}</th><th>{t("colOwner")}</th><th>{t("colDone")}</th><th>{t("colManage")}</th></tr></thead>
                 <tbody>{(grouped.get(s) ?? []).map((r) => (
                   <tr key={r.id}>
-                    <td className="font-semibold">{r.title}{r.notes && <span className="note block" title={r.notes}>{r.notes.slice(0, 60)}</span>}</td>
+                    <td className="font-semibold">{r.title}{r.notes && <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] block" title={r.notes}>{r.notes.slice(0, 60)}</span>}</td>
                     <td>{CATEGORY_KEY[r.category] ? t(CATEGORY_KEY[r.category]) : r.category}
                       {r.source === "execution_baseline" && <span className="status-chip status-gray ml-1" title={t("baselineChipTitle")}>{t("baselineChip")}</span>}
                     </td>
@@ -241,7 +241,7 @@ function MilestonesView() {
               {suggestions.map((sg) => (
                 <li key={sg.title}>
                   <strong>{sg.title}</strong>
-                  <span className="note ml-1">{t("suggestMeta", { p1: CATEGORY_KEY[sg.category] ? t(CATEGORY_KEY[sg.category]) : sg.category, p2: sg.due_date, p3: sg.reason })}</span>
+                  <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">{t("suggestMeta", { p1: CATEGORY_KEY[sg.category] ? t(CATEGORY_KEY[sg.category]) : sg.category, p2: sg.due_date, p3: sg.reason })}</span>
                   {canAct && <button type="button" className="btn-ghost btn-sm ml-2" onClick={() => void addSuggestion(sg)}>{t("addCta")}</button>}
                 </li>
               ))}
@@ -254,7 +254,7 @@ function MilestonesView() {
                 onClick={() => void importBaseline()}>
                 {importing ? t("importBusy") : t("importCta")}
               </button>
-              <Link href={`/projects/${id}/ic-review`} className="note underline">{t("baselineLink")}</Link>
+              <Link href={`/projects/${id}/ic-review`} className="text-[length:var(--fs-caption)] text-[color:var(--accent)] underline">{t("baselineLink")}</Link>
             </div>
           )}
         </section>

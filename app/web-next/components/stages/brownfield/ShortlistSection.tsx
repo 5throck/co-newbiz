@@ -63,7 +63,7 @@ export function ShortlistSection({ ctx, stage }: { ctx: BrownfieldStageState; st
               <SectionToolbar
                 title={t("andCommitteeRecommendationTargetChecklist")}
                 summary={
-                  <span className="note">
+                  <span>
                     {t("finalShortlistCheckNotAn")}
                     <span className={`status-chip ml-2 ${precheckIncomplete === 0 ? "status-green" : "status-amber"}`}>
                       {precheckIncomplete === 0

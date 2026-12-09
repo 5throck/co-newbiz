@@ -47,7 +47,7 @@ export default async function OnboardingPage() {
           </p>
         </div>
       </section>
-      <p className="note">{t("demoNotePre")}<Link href="/deals" className="text-[color:var(--accent)] underline">{t("demoLink")}</Link>{t("demoNotePost")}</p>
+      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("demoNotePre")}<Link href="/deals" className="text-[color:var(--accent)] underline">{t("demoLink")}</Link>{t("demoNotePost")}</p>
     </main>
   );
 }
