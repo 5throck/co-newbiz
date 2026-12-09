@@ -10,6 +10,7 @@ import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
 import { Button, ColGroup } from "../../../../components/ui.tsx";
 import { runExclusive } from "../../../../lib/submit-guard.ts";
+import { IDEMPOTENCY_HEADER, createIdempotencySlot, feedbackKindOfFailure, outcomeOfSuccess, shouldSettleAfterFailure } from "../../../../lib/idempotency-key.ts";
 
 // 가치사슬 링크 7열 / 보정 proxy link 6열 — 숫자·근거 참조가 좁아지지 않도록
 // .table-scroll 안에서 고정 비율 유지(tmin-64)한다.
@@ -49,7 +50,8 @@ export default function ProxyChainPage() {
   const [bindRationale, setBindRationale] = useState("");
   const [linkFormOpen, setLinkFormOpen] = useState(false);
   const [linkPending, setLinkPending] = useState(false);
-  const [linkFeedback, setLinkFeedback] = useState<{ kind: "error" | "success"; text: string; seq: number } | null>(null);
+  const [linkFeedback, setLinkFeedback] = useState<{ kind: "error" | "success" | "info"; text: string; seq: number } | null>(null);
+  const linkKeyRef = useRef(createIdempotencySlot());
   const linkSubmittingRef = useRef(false);
   const linkSeqRef = useRef(0);
   const linkWasPendingRef = useRef(false);
@@ -75,7 +77,7 @@ export default function ProxyChainPage() {
     }
   }, [linkPending]);
 
-  function reportLink(kind: "error" | "success", text: string) {
+  function reportLink(kind: "error" | "success" | "info", text: string) {
     linkSeqRef.current += 1;
     setLinkFeedback({ kind, text, seq: linkSeqRef.current });
   }
@@ -125,7 +127,7 @@ export default function ProxyChainPage() {
     setLinkPending(true);
     try {
       await runExclusive(linkSubmittingRef, async () => {
-        await api.post(`/api/projects/${encodeURIComponent(projectId)}/value-chain-links`, {
+        const payload = {
           direction: form.direction,
           from_industry_id: form.from_industry_id,
           to_industry_id: form.to_industry_id,
@@ -134,10 +136,25 @@ export default function ProxyChainPage() {
           switching_cost_grade: form.switching_cost_grade || null,
           substitution_threat: form.substitution_threat || null,
           evidence_ref: form.evidence_ref || null,
-        });
-        reportLink("success", t("linkCreated"));
-        setForm({ ...form, from_industry_id: "", to_industry_id: "", elasticity: "", lag_months: "", switching_cost_grade: "", substitution_threat: "", evidence_ref: "" });
-        load();
+        };
+        try {
+          const res = await api.post(`/api/projects/${encodeURIComponent(projectId)}/value-chain-links`, payload, {
+            headers: { [IDEMPOTENCY_HEADER]: linkKeyRef.current.keyFor(payload) },
+          });
+          linkKeyRef.current.settle();
+          reportLink("success", outcomeOfSuccess(res.meta) === "replayed" ? t("linkReplayed") : t("linkCreated"));
+          setForm({ ...form, from_industry_id: "", to_industry_id: "", elasticity: "", lag_months: "", switching_cost_grade: "", substitution_threat: "", evidence_ref: "" });
+          load();
+        } catch (e) {
+          if (shouldSettleAfterFailure(e)) linkKeyRef.current.settle();
+          if (feedbackKindOfFailure(e) === "info" && e instanceof Error) {
+            // Duplicate edge: informational, typed values stay so the person sees what was not stored.
+            reportLink("info", e.message);
+            load();
+            return;
+          }
+          throw e;
+        }
       });
     } catch (e) {
       reportLink("error", e instanceof Error ? e.message : t("linkCreateFailed"));
@@ -289,6 +306,9 @@ export default function ProxyChainPage() {
                 {linkPending && <span className="sr-only">{tc("registering")}</span>}
                 {!linkPending && linkFeedback?.kind === "success" && (
                   <p key={linkFeedback.seq} className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)]">✓ {linkFeedback.text}</p>
+                )}
+                {!linkPending && linkFeedback?.kind === "info" && (
+                  <p key={linkFeedback.seq} className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">ℹ {linkFeedback.text}</p>
                 )}
               </div>
               {!linkPending && linkFeedback?.kind === "error" && (

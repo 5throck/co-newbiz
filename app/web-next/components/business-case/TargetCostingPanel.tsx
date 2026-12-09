@@ -11,6 +11,7 @@ import { api } from "../../lib/api.ts";
 import { Button, ParamTable } from "../ui.tsx";
 import { useTranslations } from "next-intl";
 import { runExclusive } from "../../lib/submit-guard.ts";
+import { IDEMPOTENCY_HEADER, createIdempotencySlot, outcomeOfSuccess, shouldSettleAfterFailure } from "../../lib/idempotency-key.ts";
 
 interface PriceProposal {
   unit_price: number;
@@ -62,6 +63,7 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{ kind: "error" | "success"; text: string; seq: number } | null>(null);
+  const saveKeyRef = useRef(createIdempotencySlot());
   const savingRef = useRef(false);
   const saveSeqRef = useRef(0);
   const saveWasPendingRef = useRef(false);
@@ -144,23 +146,34 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
     setSaving(true);
     try {
       await runExclusive(savingRef, async () => {
-        const res = await api.post<{ analysis: GapAnalysis }>(
-          `/api/projects/${encodeURIComponent(projectId)}/target-costing`,
-          {
-            market_price: Number(marketPrice),
-            target_margin: Number(targetMargin),
-            estimated_unit_cost: Number(estimatedUnitCost),
-            levers: levers.split(",").map((l) => l.trim()).filter((l) => l !== ""),
-            source: chosenEvidence ? "peer_benchmark" : "user",
-            price_evidence: chosenEvidence ?? undefined,
-            rationale: chosenEvidence ? `${chosenEvidence.source_url ?? ""}` : undefined,
-          },
-        );
+        const payload = {
+          market_price: Number(marketPrice),
+          target_margin: Number(targetMargin),
+          estimated_unit_cost: Number(estimatedUnitCost),
+          levers: levers.split(",").map((l) => l.trim()).filter((l) => l !== ""),
+          source: chosenEvidence ? "peer_benchmark" : "user",
+          price_evidence: chosenEvidence ?? undefined,
+          rationale: chosenEvidence ? `${chosenEvidence.source_url ?? ""}` : undefined,
+        };
+        let res;
+        try {
+          res = await api.post<{ analysis: GapAnalysis }>(
+            `/api/projects/${encodeURIComponent(projectId)}/target-costing`,
+            payload,
+            { headers: { [IDEMPOTENCY_HEADER]: saveKeyRef.current.keyFor(payload) } },
+          );
+        } catch (err) {
+          if (shouldSettleAfterFailure(err)) saveKeyRef.current.settle();
+          throw err;
+        }
+        saveKeyRef.current.settle();
         reportSave(
           "success",
-          res.data.analysis.thresholdExceeded
-            ? t("savedGapP1ThresholdExceeded", { p1: pct(res.data.analysis.gapRatio) })
-            : t("savedGapP1WithinThreshold", { p1: pct(res.data.analysis.gapRatio) }),
+          outcomeOfSuccess(res.meta) === "replayed"
+            ? t("savedReplayed")
+            : res.data.analysis.thresholdExceeded
+              ? t("savedGapP1ThresholdExceeded", { p1: pct(res.data.analysis.gapRatio) })
+              : t("savedGapP1WithinThreshold", { p1: pct(res.data.analysis.gapRatio) }),
         );
         load();
       });

@@ -76,7 +76,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<Envelope<T>
     const csrf = readCookie("co_newbiz_csrf");
     if (csrf) headers["X-CSRF-Token"] = csrf;
   }
-  const send = () => fetch(path, { credentials: "include", headers, ...init });
+  const send = () => fetch(path, { credentials: "include", ...init, headers });
   let res = await send();
   let body = await parseJson<T>(res);
   if (body === undefined) {
@@ -108,8 +108,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<Envelope<T>
 
 export const api = {
   get: <T>(path: string) => request<T>(path),
-  post: <T>(path: string, body?: unknown) =>
-    request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
+  post: <T>(path: string, body?: unknown, options?: { headers?: Record<string, string> }) =>
+    request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined, ...(options?.headers ? { headers: options.headers } : {}) }),
   put: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined }),
   patch: <T>(path: string, body?: unknown) =>
