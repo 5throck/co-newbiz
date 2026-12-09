@@ -339,7 +339,7 @@ export function BusinessTargetsPanel({ ctx }: { ctx: OurCompanyStageState }) {
                               </strong>
                             )}
                           </td>
-                          <td className="cell-sub col-date">{(row.updated_at ?? row.created_at).slice(0, 10)}</td>
+                          <td className="col-date">{(row.updated_at ?? row.created_at).slice(0, 10)}</td>
                           <td className="sizing-actions-cell">
                             {canAct && (
                             <div className="actions-row">

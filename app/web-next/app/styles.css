@@ -4794,3 +4794,13 @@ html:has(.dry-run-summary-bar) { scroll-padding-top: 9rem; } /* design-token-exe
   color: var(--amber-fg);
 }
 .s67-blocked-reason a { color: inherit; }
+
+/* Raw-HTML report preview (design 2026-12-09-undefined-class-cleanup D5): the injected HTML is not authored with utilities, so Tailwind preflight flattens it. */
+.report-preview h1 { font-size: var(--fs-h1); margin: 0 0 var(--space-2); }
+.report-preview h2 { font-size: var(--fs-h2); margin: var(--space-4) 0 var(--space-2); }
+.report-preview h3 { font-size: var(--fs-h3); margin: var(--space-3) 0 var(--space-2); }
+.report-preview p { margin: 0 0 var(--space-2); }
+.report-preview ul { list-style: disc; margin: 0 0 var(--space-2); padding-left: var(--space-6); }
+.report-preview ol { list-style: decimal; margin: 0 0 var(--space-2); padding-left: var(--space-6); }
+.report-preview table { border-collapse: collapse; margin: 0 0 var(--space-2); }
+.report-preview th, .report-preview td { border-bottom: 1px solid var(--border); padding: var(--space-1) var(--space-2); text-align: left; }

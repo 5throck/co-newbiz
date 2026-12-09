@@ -24,26 +24,26 @@ export function ProcedureViewer({
   provenance?: ProvenanceMeta | Record<string, unknown>;
 }) {
   return (
-    <div className="procedure-viewer">
-      <p className="procedure-layers">
+    <div>
+      <p>
         적용 계층: {procedure.layersApplied.join(" → ")}
       </p>
       <ol className="procedure-steps">
         {procedure.steps.map((step) => (
           <li key={step.id} className="procedure-step">
             <span className={`source-badge source-${step._source}`}>{SOURCE_LABEL[step._source] ?? step._source}</span>
-            <span className="procedure-step-body">
+            <span>
               <strong>{step.id}.</strong> ({step.gate}) {step.agent_key} / {step.skill_key} → {step.output_type}
             </span>
           </li>
         ))}
       </ol>
       {Object.keys(procedure.thresholds).length > 0 && (
-        <div className="procedure-thresholds">
+        <div>
           <h3>임계값</h3>
           <dl>
             {Object.entries(procedure.thresholds).map(([k, v]) => (
-              <div key={k} className="threshold-row">
+              <div key={k}>
                 <dt>{k}</dt>
                 <dd>
                   <SourceTooltip provenance={provenance}>{String(v)}</SourceTooltip>

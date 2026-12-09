@@ -84,7 +84,7 @@ export function GlossaryLintPanel({ ctx }: { ctx: AdminConsoleState }) {
             </p>
           ) : (
             <>
-              <p className="helper-note">
+              <p>
                 {t("lintSummary", { p1: lintQueue.scanned_files, p2: lintQueue.known_count, p3: lintQueue.undefined.length })}
               </p>
               <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
@@ -230,7 +230,7 @@ export function GlossaryFormPanel({ ctx }: { ctx: AdminConsoleState }) {
     <form className="mt-6 flex flex-col gap-6" onSubmit={onSubmit} aria-label={t("formAria")}>
       <div>
         <h3>{t("formHeading")}</h3>
-        <p className="helper-note">{t("formNote")}</p>
+        <p>{t("formNote")}</p>
       </div>
 
       <div className="grid items-start gap-6 md:grid-cols-2">
@@ -384,8 +384,8 @@ export function GlossaryFormPanel({ ctx }: { ctx: AdminConsoleState }) {
         </div>
       </section>
 
-      {error && <p className="form-error" role="alert">{error}</p>}
-      {notice && <p className="form-success" role="status">{notice}</p>}
+      {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
       <div className="md:col-span-2">
         <button type="submit" className="btn-primary" disabled={busy || duplicates.length > 0}>{busy ? t("submitting") : t("submitButton")}</button>
       </div>

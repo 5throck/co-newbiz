@@ -307,3 +307,10 @@ Held back, because any mapping changes the layout:
 2. **`form-grid`** (debt page) stays undefined until a layout decision or the rule 9 allowlist decision in PR 5. Its children are mixed: a fixed-width label, a note span and a flex checkbox label. Suggested mapping: `flex flex-wrap items-end gap-3`.
 3. **`ic`** (`deals/page.tsx`, about line 363) looks like a dead marker that was not in the original table. It moves to the next dead-marker batch (PR 3, with `num`).
 4. **`tab-nav-item`** remains held back for PR 5.
+
+### PR 5 findings (2026-12-09)
+
+- The 3 held-back tokens (`grid2e`, `form-grid`, `tab-nav-item`) are settled by the rule 9 allowlist (conservative: no layout change). The sweep script therefore still reports 3; design-lint rule 9 reports 0.
+- `report-preview` got the scoped rule from D5 (`styles.css`); `prose-lite` was deleted (the scoped rule covers it). `deal-overview-flow`, `deal-overview-facts`, `procedure-*`, `threshold-row`, `raw-key-*`, `stage-step-name` and `stage-stepper-compact-label` were deleted as markers (their children already carry layout classes; no visual change).
+- Rule 9 strips CSS comments, which the sweep script does not. It found 4 more tokens the sweep counted as defined only through "removed" comments: `helper-note`, `form-error`, `form-success`, `cell-sub`. They were deleted as dead markers (they already rendered as nothing). One dynamic `className={…}` use of `cell-sub` (`MasterDataSection.tsx`) was removed too.
+- Status stays `approved`: acceptance criterion 1 (sweep count 0) is met only through the allowlist, so the allowlisted tokens are a decision for the user to confirm before `implemented`.

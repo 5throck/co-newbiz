@@ -288,7 +288,7 @@ function DealOverview() {
                 ) : (
                   <p className="m-0 text-[color:var(--muted-fg)]">{ov.statusText ? statusTextOf(ov.statusText) : tr("noCurrentStage")}</p>
                 )}
-                <dl className="deal-overview-flow m-0 mt-3">
+                <dl className="m-0 mt-3">
                   <FlowRow label={tr("receives")} entry={ov.flow.previous} />
                   <FlowRow label={tr("handsOff")} entry={ov.flow.next} />
                 </dl>
@@ -355,7 +355,7 @@ function DealOverview() {
                   <PageState state="error" errorText={opp.message} onRetry={retryOpp} />
                 ) : (
                   <>
-                    <dl className="deal-overview-facts m-0">
+                    <dl className="m-0">
                       {factsView.map((f) => (
                         <div key={f.key} className="deal-overview-fact">
                           <dt className="text-[color:var(--muted-fg)]">{f.label}</dt>

@@ -122,7 +122,7 @@ export function StepperList({ states }: { states: Record<ProgressStepKey, Progre
             className={`stage-step${state === "current" ? " stage-step-current" : ""}${state === "skipped" ? " stage-step-skipped" : ""}`}
           >
             <span className="stage-step-num">{i + 1}</span>
-            <span className="stage-step-name">{tr(`${P}.step.${key}`)}</span>
+            <span>{tr(`${P}.step.${key}`)}</span>
             <StepIcon state={state} />
             <span className={`stage-step-state${state === "failed" ? " status-chip status-red" : ""}`}>
               {tr(`${P}.state.${state}`)}

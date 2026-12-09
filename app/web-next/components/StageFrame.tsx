@@ -602,7 +602,7 @@ export function StageRail({
     >
       <details className="stage-stepper-compact">
         <summary>
-          <span className="stage-stepper-compact-label">
+          <span>
             {cur.id} / 12 · {cur.name}
           </span>
           {neighbours && (neighbours.prev || neighbours.next) && (
@@ -657,7 +657,7 @@ export function StageRail({
           const body = (
             <>
               <span className="stage-step-num">{s.sequence}</span>
-              <span className="stage-step-name">{s.name}</span>
+              <span>{s.name}</span>
               {status && <StepIcon state={stateOf(s.id) ?? "pending"} />}
               {status && RAIL_STATE_TEXT[stateOf(s.id) ?? "pending"] && (
                 <span className="sr-only">{RAIL_STATE_TEXT[stateOf(s.id) ?? "pending"]}</span>

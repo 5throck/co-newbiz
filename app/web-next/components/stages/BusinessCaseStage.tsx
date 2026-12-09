@@ -1952,7 +1952,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                     </button>
                   </p>
                   {cases[0]?.simulations?.[0]?.note && (
-                    <details className="raw-key-details mt-1" title={t("reproducibilityEvidenceSameSeedAlways")}>
+                    <details className="mt-1" title={t("reproducibilityEvidenceSameSeedAlways")}>
                       <summary>{t("calculationParametersOriginal")}</summary> {/* INTERIM-WORDING */}
                       <code
                         lang="en"

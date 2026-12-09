@@ -138,3 +138,31 @@ describe("design-lint: styles.css font-size floor (Wave U-2 rule 6, v1.5.0)", ()
     }
   });
 });
+
+describe("design-lint: undefined class name (rule 9, v1.7.0)", () => {
+  const fixture = join(import.meta.dirname, "..", "..", "app", "web-next", "components", "zz-lint-fixture-tmp.tsx");
+  const run = () => Bun.spawnSync([process.execPath, "scripts/co-newbiz/design-lint.ts"], { cwd: join(import.meta.dirname, "..", "..") });
+  const errOf = (cls: string): string => {
+    writeFileSync(fixture, `export const A = () => <div className="${cls}">x</div>;\n`);
+    return run().stderr.toString();
+  };
+  const msg = (cls: string) => `zz-lint-fixture-tmp.tsx:1: class "${cls}" has no rule in styles.css and is not a Tailwind utility`;
+
+  test("undefined fails; defined, Tailwind, allowlisted and dotted utilities pass; mutating a defined name fails", () => {
+    try {
+      expect(errOf("num")).toContain(msg("num"));
+      expect(errOf("col-num mono-num")).not.toContain("zz-lint-fixture-tmp.tsx");
+      expect(errOf("mt-2 flex md:grid-cols-2")).not.toContain("zz-lint-fixture-tmp.tsx");
+      expect(errOf("group group/row peer not-prose")).not.toContain("zz-lint-fixture-tmp.tsx");
+      expect(errOf("btn-primary px-1.5")).not.toContain("zz-lint-fixture-tmp.tsx");
+      // mutation: a one-character change to a defined class must be caught
+      expect(errOf("col-numx")).toContain(msg("col-numx"));
+      // button-like tokens stay with rule 8 (one defect, one message)
+      const b = errOf("primary-button");
+      expect(b).toContain("use the shared Button");
+      expect(b).not.toContain("is not a Tailwind utility");
+    } finally {
+      if (existsSync(fixture)) rmSync(fixture);
+    }
+  });
+});

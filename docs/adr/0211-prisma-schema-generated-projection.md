@@ -4,7 +4,7 @@ lang: en
 
 # ADR-0211: `schema.prisma` is a generated, read-only projection of the migrations
 
-- Status: Proposed (2026-12-09); acceptance is a human decision
+- Status: Accepted (2026-12-09); accepted by the user (human decision); bundle A shipped in PR #1077
 - Date: 2026-12-09
 - Deciders: New Business Review Lead (PM, ADR approval); workspace owner (final human review)
 - Reviewers: data-architect (author); release-engineer (drift check ownership); platform-lead (technical review); backend-engineer (migration-PR authors)

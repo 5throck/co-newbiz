@@ -1,4 +1,4 @@
-// @version 1.6.0
+// @version 1.7.0
 // design-lint (skills/design-lint) — mechanical enforcement of the Onyx 3.0
 // design guide (docs/design-system/design-guide.md). Fails on:
 //   1. hardcoded hex/rgba/hsl colors in components/app tsx (outside styles.css)
@@ -25,6 +25,13 @@
 //      app/styles.css, the only stylesheet. Tailwind utilities are not
 //      checked (no resolver); template-literal / expression classNames are
 //      out of scope, same as rule 7 (design 2026-12-09-primary-button-class-cleanup)
+//   9. undefined class name — every static className token (outside the button-like
+//      tokens rule 8 already reports) must be a `.<token>` selector in styles.css,
+//      a valid Tailwind v4 utility (one @tailwindcss/node compile from
+//      app/web-next/node_modules; fails loudly if it cannot be imported), or on the
+//      small allowlist below. Wrong-parent selectors (e.g. .col-num) and
+//      template-literal / expression classNames are not detectable (design
+//      2026-12-09-undefined-class-cleanup D6)
 // Usage: bun scripts/co-newbiz/design-lint.ts
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -106,6 +113,20 @@ for (const m of readFileSync(join(WEB, "app", "styles.css"), "utf8")
   definedClasses.add(m[1]);
 const BUTTON_LIKE_CLASS = /(^|-)(btn|button)(-|$)/;
 
+// 9. Tailwind markers that emit no CSS, plus tokens held on purpose (design D5/PR-5 decision:
+//    allowlist, no layout change). group/* and peer/* are matched by pattern.
+const CLASS_ALLOWLIST = new Set([
+  "group",
+  "peer",
+  "dark",
+  "not-prose",
+  "container",
+  "grid2e",
+  "form-grid",
+  "tab-nav-item",
+]);
+const classUses: { rel: string; line: number; token: string }[] = [];
+
 const targets = [...walk(join(WEB, "components")), ...walk(join(WEB, "app"))];
 
 for (const file of targets) {
@@ -182,6 +203,13 @@ for (const file of targets) {
     }
   }
 
+  // 9. collect every static className token (resolved after the file loop)
+  for (const m of src.matchAll(/className\s*=\s*(?:"([^"{}$]*)"|'([^'{}$]*)')/g)) {
+    const line = src.slice(0, m.index ?? 0).split("\n").length;
+    for (const token of (m[1] ?? m[2]).split(/\s+/))
+      if (token && !/[[\]()=]/.test(token)) classUses.push({ rel, line, token });
+  }
+
   // 5. list-table standard (docs/design-system/design-components.md): a
   //    .data-table that renders per-row actions (.sizing-actions-cell) is a
   //    LIST table and must (a) opt into .list-table — fixed column layout +
@@ -226,6 +254,37 @@ for (const file of targets) {
     violations.push(
       `${rel}: Tailwind semantic color utility/ies (${[...new Set(semanticColorUtilities)].join(", ")}) — use CSS variables from styles.css`,
     );
+  }
+}
+
+// 9. resolve collected tokens: styles.css, allowlist, then Tailwind (one compile for all).
+{
+  const unresolved = classUses.filter(({ token }) => {
+    if (BUTTON_LIKE_CLASS.test(token)) return false; // rule 8 owns these
+    if (CLASS_ALLOWLIST.has(token) || /^(group|peer)\//.test(token)) return false;
+    return !definedClasses.has(token.replace(/^(?:[a-z0-9-]+:)+/, ""));
+  });
+  if (unresolved.length > 0) {
+    let compile: (css: string, opts: object) => Promise<{ build(c: string[]): string }>;
+    try {
+      ({ compile } = await import(join(WEB, "node_modules", "@tailwindcss", "node", "dist", "index.mjs")));
+    } catch {
+      console.error(
+        "design-lint: rule 9 needs @tailwindcss/node — install web-next dependencies (cd app/web-next && bun install)",
+      );
+      process.exit(1);
+    }
+    const comp = await compile('@import "tailwindcss";', { base: WEB, onDependency() {} });
+    const css = comp.build([...new Set(unresolved.map((u) => u.token))]);
+    for (const { rel, line, token } of unresolved) {
+      const esc = `.${token.replace(/[^\w-]/g, (c) => `\\${c}`)}`;
+      let at = css.indexOf(esc);
+      while (at >= 0 && /[\w-]/.test(css[at + esc.length] ?? " ")) at = css.indexOf(esc, at + 1);
+      if (at < 0)
+        violations.push(
+          `${rel}:${line}: class "${token}" has no rule in styles.css and is not a Tailwind utility — use a defined class or utilities, or data-testid for test hooks`,
+        );
+    }
   }
 }
 
