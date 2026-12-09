@@ -186,7 +186,7 @@ All project-scoped via membership (404-not-403); writes analyst-gated and audit-
 
 | Endpoint | Method | Purpose | Access Control |
 |---|---|---|---|
-| `/api/projects/:id/value-chain/topology` | GET | Layered chain graph (upstream→end-market); cycle → 400 `topology_cycle` | Membership |
+| `/api/projects/:id/value-chain/topology` | GET | Layered chain graph (upstream→end-market); cycle → 400 `topology_failed` | Membership |
 
 ## 8. Admin Console (Never MCP-Exposed)
 

@@ -1,7 +1,7 @@
 ---
 lang: en
 date: 2026-12-09
-status: approved
+status: implemented
 owner: platform-lead (design), data-architect (schema review), dba (migration and production check), backend-engineer (API), frontend-engineer (client), security-engineer (replay-scope review), pm (dispatch)
 related: docs/adr/0209-server-side-duplicate-protection.md, docs/designs/2026-12-09-note-line-and-double-submit-design.md, ADR-0002, ADR-0005, ADR-0011, ADR-0012, ADR-0014, ADR-0025, ADR-0054, ADR-0056, ADR-0069, ADR-0070
 spec: 2026-12-09-server-side-idempotency-design
@@ -9,7 +9,7 @@ spec: 2026-12-09-server-side-idempotency-design
 
 # Design — Server-Side Duplicate Protection for Two POST Routes
 
-> **Approval**: Decisions D1-D10 and ADR-0209 approved by the user on 2026-12-09. Implementation in progress; status stays `approved` until merge.
+> **Approval**: Decisions D1-D10 and ADR-0209 approved by the user on 2026-12-09. PR A (#1064) and PR B (#1065) are merged; status is `implemented`. See "Implementation status (2026-12-09)" at the end.
 
 > **Production check**: see "Production check result (2026-12-09)" below. The text of this design was written before that check; the dev DB had been checked read-only earlier (tables empty).
 
@@ -374,3 +374,20 @@ No decision surface is touched. Both writes stay person-initiated (or agent-init
 - **Verified**: by reading code at `f041385d`, every anchor in the evidence table. By running code: `bun:sqlite` read-only handles refuse writes and `transaction().immediate` exists (bun 1.4.5, scratch file); the topology resolver throws on a single acyclic edge (in-memory scratch DB, no project DB touched).
 - **Could not verify**: whether production holds duplicates at release time (0 rows on 2026-12-09, re-run before release); whether `direction` has a meaning no code expresses; whether `bun` is on the container's PATH for the D6 script (fallback given). Noticed, not verified: `0115` declares `gap_ratio REAL NOT NULL`, while `recordTargetCostAnalysis` writes `null` when the ratio is infinite (allowable cost zero), which would surface as a 500 unless validation prevents that input.
 - **Needs judgement (user / domain owners)**: D1 key definition (data-architect, quant-methodologist); D3 TTL length; whether the 409 for a duplicate edge should keep or clear the form (frontend-engineer, ux-designer-agent).
+
+## Implementation status (2026-12-09)
+
+Status: implemented. Both PRs are merged (merge commits `53bc32ce` and `91512fa6`).
+
+- **PR A (#1064)**: migrations `0203` and `0204`, plus the server routes (idempotency helper, both POST handlers, repository and target-costing changes).
+- **PR B (#1065)**: the client idempotency-key helper, the `api.post` headers, and the `request()` header-merge fix.
+- **Production check**: the read-only check ran on 2026-12-09; its result is recorded in "Production check result (2026-12-09)" above.
+- **Dev database**: migrations `0203` and `0204` were applied to the dev DB on 2026-12-09.
+
+### Open items
+
+- (a) ADR-0209 open item: data-architect and quant-methodologist confirmation of dropping `direction` from the unique key is still pending.
+- (b) Target-costing `gap_ratio NOT NULL` case: resolved by rejecting `market_price <= 0` with a 400 validation error, with no schema change. Decided 2026-12-09.
+- (c) The 409 `duplicate_link` info text does not name the edge or say that nothing new was stored. `idempotency_resource_gone` shows as an error alert. UX decision pending.
+- (d) The real-server replay (200) and 409 paths were verified only by in-memory route tests, not in a browser.
+- (e) Dev static chunk caching quirk: `max-age=14400` with stable chunk names can show stale UI after a restart until a hard refresh.

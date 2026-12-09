@@ -181,6 +181,9 @@ describe("computeTargetCostGap (pure)", () => {
     expect(() => computeTargetCostGap({ marketPrice: -1, targetMargin: 0.1, estimatedUnitCost: 5 })).toThrow(
       /market_price/,
     );
+    expect(() => computeTargetCostGap({ marketPrice: 0, targetMargin: 0.1, estimatedUnitCost: 5 })).toThrow(
+      /market_price must be > 0/,
+    );
     expect(() => computeTargetCostGap({ marketPrice: 100, targetMargin: 1, estimatedUnitCost: 5 })).toThrow(
       /target_margin/,
     );

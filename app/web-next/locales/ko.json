@@ -7631,6 +7631,7 @@
         "latestTargetCostingAnalysis": "최근 타겟코스팅 분석",
         "marketPrice": "시장가격",
         "marketPriceKrwEa": "시장가격 (원/EA)",
+        "marketPriceMustBePositive": "시장가격은 0보다 큰 숫자여야 합니다.",
         "noAnalysisRecordYetEnter": "아직 분석 기록이 없습니다. 아래 폼에서 시장가격·목표마진·추정 단위원가를 입력해 첫 격차를 기록하세요.",
         "noPriceCandidates": "가격 후보가 없습니다.",
         "p1Krw": "{p1} 원",
