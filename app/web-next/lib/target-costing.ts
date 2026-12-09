@@ -77,7 +77,9 @@ export function computeTargetCostGap(input: TargetCostInput): TargetCostGap {
       throw new TargetCostValidationError(`${label} must be a finite number.`);
     }
   }
-  if (marketPrice < 0) throw new TargetCostValidationError("market_price must be >= 0.");
+  // gap_ratio is NOT NULL (migration 0115) and undefined when allowable cost is 0,
+  // so a zero price is rejected here rather than failing at the INSERT.
+  if (marketPrice <= 0) throw new TargetCostValidationError("market_price must be > 0.");
   if (targetMargin < 0 || targetMargin >= 1) throw new TargetCostValidationError("target_margin must be in the [0, 1) range.");
   if (estimatedUnitCost < 0) throw new TargetCostValidationError("estimated_unit_cost must be >= 0.");
 

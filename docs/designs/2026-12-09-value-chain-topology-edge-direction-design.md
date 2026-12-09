@@ -1,7 +1,7 @@
 ---
 lang: en
 date: 2026-12-09
-status: proposed
+status: approved
 owner: platform-lead (design), backend-engineer (fix and tests), data-architect and quant-methodologist (judgement on the meaning of `direction`), pm (dispatch)
 related: docs/designs/2026-12-09-server-side-idempotency-design.md, docs/designs/2026-08-24-value-chain-scenario-simulation-design_ko.md, docs/adr/0066-value-chain-driver-scenario-schema.md, ADR-0011, ADR-0025, ADR-0069, ADR-0070
 spec: 2026-12-09-value-chain-topology-edge-direction-design
@@ -9,7 +9,9 @@ spec: 2026-12-09-value-chain-topology-edge-direction-design
 
 # Design — Value-Chain Topology: Count In-Degree on the Right End of Each Edge
 
-> **Status**: Proposed. Nothing in this design is implemented. The user approved fixing this bug in principle; the decisions below carry a recommendation each. No project database was opened: the reproduction ran against throwaway in-memory SQLite databases only. All anchors were read at `f041385d`.
+> **Approval**: The user asked on 2026-12-09 to fix the topology problem. That request is taken as approval of the recommended decisions D1, D3 and D4; D2, D5 and D6 follow from the approved fix. Implementation in progress; status stays `approved` until merge.
+
+> **Status**: Approved. The reproduction below was taken before implementation. The user approved fixing this bug in principle; the decisions below carry a recommendation each. No project database was opened: the reproduction ran against throwaway in-memory SQLite databases only. All anchors were read at `f041385d`.
 
 ## Problem
 

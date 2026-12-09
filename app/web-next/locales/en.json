@@ -7631,6 +7631,7 @@
         "latestTargetCostingAnalysis": "Latest target costing analysis",
         "marketPrice": "Market price",
         "marketPriceKrwEa": "Market price (KRW/EA)",
+        "marketPriceMustBePositive": "Market price must be a number greater than 0.",
         "noAnalysisRecordYetEnter": "No analysis record yet. Enter the market price, target margin, and estimated unit cost in the form below to record the first gap.",
         "noPriceCandidates": "No price candidates.",
         "p1Krw": "{p1} KRW",

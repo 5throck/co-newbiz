@@ -39,21 +39,21 @@ export function resolveChainTopology(db: Database, projectId: string): ChainTopo
     nodes.add(l.to_industry_id);
   }
 
-  // Kahn layering over from→to edges.
-  const outDegreeTarget = new Map<string, number>();
+  // Kahn layering over from→to edges (direction is not read; from→to is the edge).
+  // In-degree counts edges INTO a node; duplicate edges are counted and consumed twice.
   const successors = new Map<string, string[]>([...nodes].map((n) => [n, []]));
-  for (const n of nodes) outDegreeTarget.set(n, 0);
+  const inDeg = new Map<string, number>([...nodes].map((n) => [n, 0]));
   for (const l of links) {
     successors.get(l.from_industry_id)!.push(l.to_industry_id);
+    inDeg.set(l.to_industry_id, (inDeg.get(l.to_industry_id) ?? 0) + 1);
   }
-  const dependents = new Map<string, number>([...nodes].map((n) => [n, 0]));
-  for (const l of links) dependents.set(l.from_industry_id, (dependents.get(l.from_industry_id) ?? 0) + 1);
 
-  // layer[node] = longest path length from any pure-origin node (in-degree 0).
-  const inDeg = new Map(dependents);
+  // layerOf[node] = longest path length from any pure-origin node (in-degree 0).
+  // `resolved` holds only nodes whose incoming edges were all consumed, so a
+  // cycle fed by an acyclic predecessor is still detected.
   let frontier = [...nodes].filter((n) => (inDeg.get(n) ?? 0) === 0);
+  const resolved = new Set<string>(frontier);
   const layerOf = new Map<string, number>(frontier.map((n) => [n, 0]));
-  let layer = 0;
   while (frontier.length > 0) {
     const next: string[] = [];
     for (const u of frontier) {
@@ -61,15 +61,17 @@ export function resolveChainTopology(db: Database, projectId: string): ChainTopo
         const candidate = (layerOf.get(u) ?? 0) + 1;
         if ((layerOf.get(v) ?? -1) < candidate) layerOf.set(v, candidate);
         inDeg.set(v, (inDeg.get(v) ?? 1) - 1);
-        if ((inDeg.get(v) ?? 0) === 0) next.push(v);
+        if ((inDeg.get(v) ?? 0) === 0) {
+          resolved.add(v);
+          next.push(v);
+        }
       }
     }
     frontier = next;
-    layer += 1;
   }
 
-  if (layerOf.size !== nodes.size) {
-    const stuck = [...nodes].filter((n) => !layerOf.has(n));
+  if (resolved.size !== nodes.size) {
+    const stuck = [...nodes].filter((n) => !resolved.has(n));
     throw new Error(`value-chain topology: cycle detected among industries (${stuck.length} unresolved nodes) — fix value_chain_link rows.`);
   }
 

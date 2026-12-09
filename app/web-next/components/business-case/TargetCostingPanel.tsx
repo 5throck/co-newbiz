@@ -143,6 +143,11 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
     if (savingRef.current) return;
     setMessage(null);
     setError(null);
+    const price = Number(marketPrice);
+    if (marketPrice.trim() === "" || !Number.isFinite(price) || price <= 0) {
+      reportSave("error", t("marketPriceMustBePositive"));
+      return;
+    }
     setSaving(true);
     try {
       await runExclusive(savingRef, async () => {
