@@ -237,6 +237,29 @@ tail -5 ~/Library/Logs/co-newbiz/prod-portprobe.out.log   # 매 실행, 줄마�
 docker compose up -d --force-recreate web   # 단순 docker restart는 죽은 상태를 재현한다(2026-11-28 장애)
 ```
 
+### 멈춘 요청 본문의 실제 경계 (`body-timeout-probe`, T-20261208-011 추가 기록)
+
+공개 경로 가드(`app/web-next/lib/public-route-guards.ts`)는 본문 읽기를 `DEFAULT_READ_TIMEOUT_MS = 5_000`과 경쟁시키고 `408 request_timeout`을 반환하도록 문서화되어 있습니다. 그러나 배포된 컨테이너에서 이 가드는 멈춘 업로드를 제한하지 못합니다. Next의 미들웨어가 Route Handler가 실행되기 **전에** 요청 본문을 물질화하기 때문에, 전송을 멈춘 클라이언트에 대해서는 `readJsonBodyWithinLimits` / `readForm`의 타이머가 아예 시작되지 않습니다. 2026-12-09에 배포 빌드를 상대로 측정한 결과:
+
+| 대상 | 요청 형태 | 실제로 일어나는 일 | 경계를 짓는 것 |
+|---|---|---|---|
+| `http://127.0.0.1:7749/api/auth/login` | `Content-Length: 500` 선언, 11바이트 전송 후 정지 | 7초 동안 아무 응답 없음, 20초에도 여전히 없음. 클라이언트가 half-close(FIN)하는 순간 맨 **400**이 도착 | 클라이언트 자신의 half-close. 소켓을 붙잡고 있는 동안에는 경계가 없음 |
+| `https://newbiz.bizknights.org/api/auth/login` | 같은 요청, 완전 정지 | **~15.2초**에 연결 리셋(`read ECONNRESET`), HTTP 상태 없음. 4회 모두 재현 | 엣지 자체(메커니즘은 추정: 엣지 유휴 한도. 앱 코드는 실행되지 않음) |
+| 위와 같되 `--drip-ms 1000` | 1바이트/초로 업로드를 살아 있게 유지 | **150초**에도 응답 없이 연결 유지 | 150초 안에는 관측된 경계 없음 |
+
+이전 재시험의 엣지 수치(~100초 → `524`)는 멈춘 업로드 형태에서는 재현되지 않습니다. `524`는 **완료된** 요청의 origin 응답이 느릴 때의 경계이지, 진행 중인 업로드의 경계가 아닙니다. 미들웨어가 본문을 미리 물질화하는 배포에서 5초 가드를 느린 업로드 방어로 인용하지 마십시오 — Next 앞단의 소켓 수준 경계는 별도 결정입니다(T-20261208-011).
+
+**재현**(읽기 전용: 본문을 끝까지 보내지 않으므로 핸들러가 실행되지 않고 어떤 행도 기록되지 않습니다):
+
+```bash
+bun scripts/co-newbiz/body-timeout-probe.ts                      # origin, 7초 정지
+bun scripts/co-newbiz/body-timeout-probe.ts --stall-ms 20000     # 그래도 408 없음
+bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login
+bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login --drip-ms 1000 --stall-ms 150000
+```
+
+실행마다 JSON 한 줄(`ts`, `target`, `declared_body_bytes`, `sent_body_bytes`, `stall_ms`, `grace_ms`, `drip_ms`, `outcome`, `http_status`, `elapsed_ms`, `detail`). 결과 값: `guard_408`(문서화된 가드가 실제로 발동), `early_response`, `bare_400_after_half_close`, `response_after_half_close`, `peer_reset`, `peer_closed_no_response`, `no_response`, `connect_failed`. 측정이 끝나면 종료 코드 0, 사용법 오류면 2(JSON 줄 없음).
+
 ## 9. 스케줄러 (분 틱)
 
 주기 잡은 호스트 OS 스케줄러에서 실행됩니다. 환경마다 하나의 launchd 항목(`org.bizknights.co-newbiz.<env>.tick`, ADR-0189)입니다. dev 틱은 호스트 프로세스로 `schedule-tick.ts`를 dev DB에 대해 실행하고, prod 틱은 `docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod ...`로 **`co-newbiz-web` 컨테이너 안에서** 실행합니다 — 따라서 prod 틱에는 컨테이너가 떠 있어야 하고, 환경 플래그는 설치기가 자체 주입합니다(컨테이너 환경 설정 불필요). 설치·검증(심박)·시드·제거·문제 해결은 `docs/runbooks/scheduler_ko.md`를 참고하세요. §7은 그대로 적용됩니다: 컨테이너 교체가 호스트 스케줄러 등록을 건드리지 않아야 합니다.

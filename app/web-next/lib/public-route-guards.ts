@@ -5,8 +5,9 @@
 // Next.js does not bound Route Handler request bodies the way it bounds
 // Server Action bodies, so each public handler opts in explicitly here:
 //   - declared Content-Length is rejected before any body is read (413);
-//   - the body read is raced against a read timeout (408), so a slow-loris
-//     upload cannot pin a handler forever;
+//   - the body read is raced against a read timeout (408) — but see the
+//     reachability note below: the 408 only bounds a body the runtime has
+//     already handed to the handler, it does not bound a stalled upload;
 //   - the materialized body is byte-capped (413) for chunked uploads that
 //     omit Content-Length;
 //   - concurrent requests per trusted identity (and globally) are capped, so
