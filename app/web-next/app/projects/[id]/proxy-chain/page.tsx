@@ -277,14 +277,14 @@ export default function ProxyChainPage() {
         <table className="data-table table-fixed-pct tmin-64">
           <ColGroup widths={LINK_COL_PCT} />
           <caption className="sr-only">{t("linksTableCaption")}</caption>
-          <thead><tr><th scope="col">{t("colDirection")}</th><th scope="col">from → to</th><th scope="col" className="num">{t("colElasticity")}</th><th scope="col" className="num">{t("colR2")}</th><th scope="col">{t("colSwitchingCost")}</th><th scope="col">{t("colSubstitution")}</th><th scope="col">{t("colEvidence")}</th></tr></thead>
+          <thead><tr><th scope="col">{t("colDirection")}</th><th scope="col">from → to</th><th scope="col" className="col-num">{t("colElasticity")}</th><th scope="col" className="col-num">{t("colR2")}</th><th scope="col">{t("colSwitchingCost")}</th><th scope="col">{t("colSubstitution")}</th><th scope="col">{t("colEvidence")}</th></tr></thead>
           <tbody>
             {view.links.map((l) => (
               <tr key={l.id} id={`proxy-link-row-${l.id}`} tabIndex={-1} onBlur={() => setHighlightLinkId((cur) => (cur === l.id ? null : cur))} className={highlightLinkId === l.id ? "outline outline-2 -outline-offset-2 outline-[color:var(--accent)]" : undefined}>
                 <td>{highlightLinkId === l.id && <span className="sr-only">{t("linkExistingRowSr")}: </span>}<span className="status-chip status-not-started">{l.direction === "downstream" ? t("directionDownstream") : l.direction === "upstream" ? t("directionUpstream") : l.direction}</span></td>
                 <td>{l.from_industry_ko} → {l.to_industry_ko}</td>
-                <td className="num mono-num">{fmt(l.elasticity)}</td>
-                <td className="num mono-num">{l.r2 != null ? t("r2WithCorrelation", { p1: fmt(l.r2), p2: fmt(l.correlation) }) : "—"}</td>
+                <td className="col-num mono-num">{fmt(l.elasticity)}</td>
+                <td className="col-num mono-num">{l.r2 != null ? t("r2WithCorrelation", { p1: fmt(l.r2), p2: fmt(l.correlation) }) : "—"}</td>
                 <td>{l.switching_cost_grade ? (GRADE_KEY[l.switching_cost_grade] ? t(GRADE_KEY[l.switching_cost_grade]) : l.switching_cost_grade) : "—"}</td>
                 <td>{l.substitution_threat ? (GRADE_KEY[l.substitution_threat] ? t(GRADE_KEY[l.substitution_threat]) : l.substitution_threat) : "—"}</td>
                 <td className="font-mono text-[length:var(--fs-caption)]">{l.evidence_ref ?? "—"}</td>
@@ -368,15 +368,15 @@ export default function ProxyChainPage() {
         <table className="data-table table-fixed-pct tmin-56">
           <ColGroup widths={PROXY_LINK_COL_PCT} />
           <caption className="sr-only">{t("hopTableCaption")}</caption>
-          <thead><tr><th scope="col">Hop</th><th scope="col">{t("colType")}</th><th scope="col" className="num">{t("colBeta")}</th><th scope="col" className="num">R²</th><th scope="col" className="num">95% CI</th><th scope="col">{t("colEvidence")}</th></tr></thead>
+          <thead><tr><th scope="col">Hop</th><th scope="col">{t("colType")}</th><th scope="col" className="col-num">{t("colBeta")}</th><th scope="col" className="col-num">R²</th><th scope="col" className="col-num">95% CI</th><th scope="col">{t("colEvidence")}</th></tr></thead>
           <tbody>
             {view.proxyLinks.map((p) => (
               <tr key={p.id}>
                 <td>{p.from_industry_ko} → {p.to_industry_ko}</td>
                 <td><span className="status-chip status-info">{p.hop_type}</span></td>
-                <td className="num mono-num">{fmt(p.hop_type === "statistical" ? p.beta : p.coefficient)}</td>
-                <td className="num mono-num">{fmt(p.r2)}</td>
-                <td className="num mono-num">{p.ci_low != null && p.ci_high != null ? `${fmt(p.ci_low)} – ${fmt(p.ci_high)}` : "—"}</td>
+                <td className="col-num mono-num">{fmt(p.hop_type === "statistical" ? p.beta : p.coefficient)}</td>
+                <td className="col-num mono-num">{fmt(p.r2)}</td>
+                <td className="col-num mono-num">{p.ci_low != null && p.ci_high != null ? `${fmt(p.ci_low)} – ${fmt(p.ci_high)}` : "—"}</td>
                 <td className="font-mono text-[length:var(--fs-caption)]">{p.evidence_ref}</td>
               </tr>
             ))}

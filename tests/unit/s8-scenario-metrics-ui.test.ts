@@ -76,11 +76,11 @@ describe("greenfield column hygiene (scenario comparison)", () => {
   test("both brownfield-only headers are hidden for greenfield", () => {
     // Whitespace-tolerant: biome format moves the <th> to its own line inside the
     // conditional; the pin asserts the two guarded headers, not the layout.
-    expect(STAGE.match(/\{!greenfield && \(\s*<th scope="col" className="num"/g)?.length).toBe(2);
+    expect(STAGE.match(/\{!greenfield && \(\s*<th scope="col" className="col-num"/g)?.length).toBe(2);
     expect(STAGE.match(/\{!greenfield && \(\s*<th scope="col"/g)?.length).toBe(2);
   });
   test("both brownfield-only cells are hidden for greenfield", () => {
-    expect(STAGE.match(/\{!greenfield && \(\s*<td className="num/g)?.length).toBe(2);
+    expect(STAGE.match(/\{!greenfield && \(\s*<td className="col-num/g)?.length).toBe(2);
   });
   test("brownfield keeps the full 10-column footer and greenfield uses 8", () => {
     expect(STAGE).toContain("colSpan={10}");

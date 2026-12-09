@@ -360,7 +360,6 @@ function DealsBoard() {
             />
             <button type="button" className="btn-ghost btn-sm" onClick={() => searchRef.current?.focus()}>
               <svg
-                className="ic"
                 width="13"
                 height="13"
                 viewBox="0 0 24 24"

@@ -1566,7 +1566,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                   <thead>
                     <tr>
                       <th scope="col">{t("parameters")}</th>
-                      <th scope="col" className="num">
+                      <th scope="col" className="col-num">
                         {t("referenceValue")}
                       </th>
                       <th scope="col">{t("sourceAndDate")}</th>
@@ -1595,7 +1595,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                                       ? t("taxRatePublishedRowLabel")
                                       : t("observedDEDebtEquity")}
                           </td>
-                          <td className="num mono-num">
+                          <td className="col-num mono-num">
                             {r.value === null
                               ? "N/A"
                               : r.key === "observed_de"
