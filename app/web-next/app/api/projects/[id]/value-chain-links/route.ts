@@ -15,7 +15,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
-  const links = listLinks(getDb(), id);
+  const history = new URL(request.url).searchParams.get("history") === "1";
+  const links = listLinks(getDb(), id, { history });
   return ok({ links }, 200, { count: links.length });
 }
 
@@ -75,7 +76,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return ok({ link }, 201, { link_id: link.id });
   } catch (err) {
     if (err instanceof DuplicateLinkError) {
-      return fail(409, "duplicate_link", "A link for this edge already exists; revising an existing link is not supported yet.", {
+      return fail(409, "duplicate_link", "A link for this edge already exists; revise the existing link instead.", {
         existing_link_id: err.existingLinkId,
         existing_direction: err.existingDirection,
         existing_assessed_at: err.existingAssessedAt,
