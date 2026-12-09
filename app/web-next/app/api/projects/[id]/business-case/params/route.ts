@@ -63,6 +63,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const body = (await request.json().catch(() => null)) as {
     params?: Record<string, unknown>;
     rationale?: string;
+    /** ADR-0018 opt-in: the reference class a growth parameter is compared against. */
+    reference_class_key?: string;
   } | null;
   const rationale = typeof body?.rationale === "string" ? body.rationale.trim() : "";
   if (!rationale) return badRequest("invalid_request", "Confirming parameters requires a rationale.");
@@ -151,10 +153,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       params: parsed,
       rationale,
       actor: auth.auth.userId,
+      referenceClassKey: typeof body?.reference_class_key === "string" ? body.reference_class_key : null,
     });
-    return ok({ written: result.written, run_id: result.run_id, params: resolveBusinessCaseParams(getDb(), id) }, 201, {
-      written_count: String(result.written.length),
-    });
+    return ok(
+      { written: result.written, run_id: result.run_id, warnings: result.warnings, params: resolveBusinessCaseParams(getDb(), id) },
+      201,
+      { written_count: String(result.written.length), warning_count: String(result.warnings.length) },
+    );
   } catch (err) {
     return badRequest("invalid_request", err instanceof Error ? err.message : "Failed to save the parameters.");
   }

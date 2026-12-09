@@ -3207,6 +3207,77 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/admin/policy-changes:
+    post:
+      operationId: recordPolicyChange
+      summary: Record one policy change plus its enumerated impact set in one transaction (ADR-0021). Admin role; audited; fires the regulation_change notification path. Retroactivity is never applied here - in-flight projects stay on their pin until a person records it.
+      tags:
+        - Admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - to_version
+                - summary
+                - impacts
+              properties:
+                policy_id:
+                  type: string
+                  description: Policy id, or use doc_path instead.
+                doc_path:
+                  type: string
+                  description: Live policy doc_path (alternative to policy_id).
+                from_version:
+                  type: string
+                to_version:
+                  type: string
+                summary:
+                  type: string
+                adr_ref:
+                  type: string
+                impacts:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - target_type
+                      - target_id
+                    properties:
+                      target_type:
+                        type: string
+                        enum:
+                          - procedure
+                          - rule
+                          - checklist
+                          - glossary
+                          - skill
+                          - project
+                          - doc
+                          - other
+                      target_id:
+                        type: string
+                      impact:
+                        type: string
+                      action:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - pending
+                          - applied
+                          - rejected
+      responses:
+        '201':
+          $ref: '#/components/responses/Created'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/admin/system-mode:
     get:
       operationId: getSystemMode

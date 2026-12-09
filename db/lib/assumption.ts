@@ -17,6 +17,7 @@
 
 import type { Database } from "bun:sqlite";
 import { appendAudit } from "./access-control.ts";
+import { assessGrowthAgainstBaseRates, isGrowthAssumptionKey, type BaseRateWarning } from "./growth-base-rate.ts";
 import { ulid } from "./ulid.ts";
 
 export const ASSUMPTION_KINDS = new Set(["live", "user", "derived", "assumed"]);
@@ -50,6 +51,14 @@ export interface RecordAssumptionOptions {
    * without a new action. The `<run>:<key>:<kind>` prefix is unchanged.
    */
   auditSuffix?: string;
+  /**
+   * ADR-0018 growth base-rate check: the reference class to compare a growth
+   * assumption against. Omitted = no comparison (there is no project ->
+   * reference-class binding, and inventing one would fabricate the basis).
+   */
+  referenceClassKey?: string | null;
+  /** Base-rate metric to read; defaults to 'growth'. */
+  baseRateMetric?: string | null;
 }
 
 export interface AssumptionRow {
@@ -62,6 +71,11 @@ export interface AssumptionRow {
   anchor_ref: string | null;
   as_of: string;
   ttl_days: number | null;
+  /**
+   * ADR-0018 advisory warning when a growth value crossed the reference
+   * class's sourced p90. Additive: absent/null for every other write.
+   */
+  baseRateWarning?: BaseRateWarning | null;
 }
 
 export function recordAssumption(db: Database, options: RecordAssumptionOptions): AssumptionRow {
@@ -84,6 +98,19 @@ export function recordAssumption(db: Database, options: RecordAssumptionOptions)
   const run = db.query("SELECT id FROM run WHERE id = ?").get(options.runId);
   if (!run) throw new Error(`run '${options.runId}' not found`);
 
+  // ADR-0018: a growth assumption compared against its reference class's
+  // sourced p90. Advisory only - the write below always proceeds; the warning
+  // is returned to the caller and named in the audit target.
+  const baseRateWarning =
+    options.referenceClassKey && isGrowthAssumptionKey(options.assumptionKey)
+      ? assessGrowthAgainstBaseRates(db, {
+          referenceClassKey: options.referenceClassKey,
+          value: options.value,
+          metric: options.baseRateMetric,
+          assumptionKey: options.assumptionKey,
+        }).warning
+      : null;
+
   const row: AssumptionRow = {
     id: ulid(),
     run_id: options.runId,
@@ -94,6 +121,7 @@ export function recordAssumption(db: Database, options: RecordAssumptionOptions)
     anchor_ref: options.anchorRef?.trim() || null,
     as_of: options.asOf.trim(),
     ttl_days: Number.isInteger(options.ttlDays) ? options.ttlDays! : null,
+    baseRateWarning,
   };
   // A raw INSERT failure (e.g. the FR-DATA-07 CHECK racing a concurrent
   // writer) bubbles up as-is: the REST route maps it to 400
@@ -116,7 +144,9 @@ export function recordAssumption(db: Database, options: RecordAssumptionOptions)
   appendAudit(db, {
     actor: options.actor,
     action: "assumption_set",
-    target: `${row.run_id}:${row.assumption_key}:${row.kind}${options.auditSuffix ? `:${options.auditSuffix}` : ""}`,
+    target: `${row.run_id}:${row.assumption_key}:${row.kind}${options.auditSuffix ? `:${options.auditSuffix}` : ""}${
+      baseRateWarning ? `:base_rate_warning(p90=${baseRateWarning.p90})` : ""
+    }`,
     now: options.now,
   });
   return row;
