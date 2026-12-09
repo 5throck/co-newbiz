@@ -131,7 +131,7 @@ function IncompleteMatrixNotice({ analysisId }: { analysisId: string | null }) {
 export function VersionBar({ versions }: { versions: VersionInfo[] }) {const t = useTranslations("stages.s1.marketReport"); const tc = useTranslations("common");
   if (!versions || versions.length === 0) return null;
   return (
-    <details className="market-section sizing-version-bar">
+    <details className="market-section">
       <summary className="cursor-pointer text-[length:var(--fs-caption)]">
         {t("versionHistory")}{versions.length}{t("versionsLatestV")}{versions[0].version_no}
       </summary>

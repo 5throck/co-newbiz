@@ -97,7 +97,7 @@ export function SuggestionResult({
   const summary = useMemo(() => (improved ? lineDiffSummary(current, improved) : { added: 0, removed: 0 }), [current, improved]);
 
   return (
-    <div className="dry-run-suggestion" aria-live="polite">
+    <div aria-live="polite">
       {state.errorText && <p role="alert" className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">✕ {state.errorText}</p>}
       {suggestion === null ? (
         <p className="m-0 text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{t("noSuggestionYet")}</p>

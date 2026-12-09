@@ -10,7 +10,8 @@ describe("S2 funnel action column overflow", () => {
     expect(block).toContain("flex-wrap: wrap");
   });
   test("funnel table uses the modifier and stays in .table-scroll", () => {
-    expect(tsx).toContain("data-table list-table list-wide table-fixed-pct tmin-56 opp-funnel-table");
+    expect(tsx).toContain('data-table list-table list-wide table-fixed-pct tmin-56"');
+    expect(tsx).toContain('data-testid="opp-funnel-table"');
     expect(tsx).toContain('className="table-scroll"');
     expect(css).toContain(".list-table.list-wide { max-width: 80rem; }");
     // bespoke rem width rules are gone: widths come from the percentage ColGroup

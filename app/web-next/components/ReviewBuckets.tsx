@@ -217,8 +217,9 @@ export function CountStrip({
       {recordedState && recordedGateLabel ? (
         // Glyph + state word are in the message text itself — never colour-only (WCAG 1.4.1).
         <span
-          className={`review-count review-count-state status-chip ${recordedState === "go" ? "status-green" : recordedState === "hold" ? "status-amber" : "status-red"}`}
+          className={`review-count status-chip ${recordedState === "go" ? "status-green" : recordedState === "hold" ? "status-amber" : "status-red"}`}
           title={BUCKET_TITLE.needs_judgement.en}
+          data-testid="review-count-state"
           data-gate-state={recordedState}
         >
           {tr(
@@ -234,8 +235,9 @@ export function CountStrip({
         // D-c follow-up — gate-neutral terminated copy: neutral end glyph + no gate word (the ✕
         // KILL glyph would attribute the termination to this gate). Icon + text, never colour-only.
         <span
-          className="review-count review-count-state status-chip status-red"
+          className="review-count status-chip status-red"
           title={BUCKET_TITLE.needs_judgement.en}
+          data-testid="review-count-state"
           data-gate-state="terminated"
         >
           <span aria-hidden="true">■</span> {tr("review.strip.processTerminated")}

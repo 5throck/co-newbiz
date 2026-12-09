@@ -312,7 +312,7 @@ export function DryRunSessionView() {
   const primary = primaryAction(runCount, dirty);
 
   return (
-    <main className="dry-run-detail">
+    <main>
       {/* Sticky summary bar — status badge (icon + text), cost, one primary action. Wraps at narrow widths. */}
       <div className="dry-run-summary-bar">
         <ListBackButton href="/flows/dry-run" label={t("sessionListLink")} />

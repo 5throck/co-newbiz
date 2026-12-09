@@ -760,7 +760,8 @@ export function OpportunityFunnelStage({
           // biome-ignore lint/a11y/noNoninteractiveTabindex: tabIndex 0 is what makes the scroll region keyboard-operable
           <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
             <table
-              className="data-table list-table list-wide table-fixed-pct tmin-56 opp-funnel-table"
+              className="data-table list-table list-wide table-fixed-pct tmin-56"
+              data-testid="opp-funnel-table"
               aria-label={t("opportunityFunnelList")}
             >
               <caption className="sr-only">{t("opportunityFunnelList2")}</caption>

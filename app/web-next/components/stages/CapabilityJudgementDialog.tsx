@@ -124,7 +124,7 @@ export function CapabilityJudgementDialog({ row, draft, note, s3Href, hasPrev, h
       <div ref={panelRef} className="modal-panel" role="dialog" aria-modal="true" aria-label={title} style={{ maxWidth: "44rem", width: "100%", maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-head"><h2 style={{ fontSize: "0.95rem" }}>{title}</h2></div>
 
-        <section aria-label={t("s3Definition")} className="cap-s3 mt-2 p-2" style={{ background: "var(--muted-bg)", borderRadius: "var(--radius-sm)" }}>
+        <section aria-label={t("s3Definition")} className="mt-2 p-2" style={{ background: "var(--muted-bg)", borderRadius: "var(--radius-sm)" }}>
           <h3 className="text-[length:var(--fs-caption)] font-semibold m-0 mb-1"><span aria-hidden="true">🔒</span> {t("s3Definition2")} <a href={s3Href} className="text-[color:var(--accent)] underline font-normal">{t("editInS3")}</a></h3>
           <dl className="m-0 grid gap-1 text-[length:var(--fs-caption)]">
             {s3Rows.map(([k, v]) => (

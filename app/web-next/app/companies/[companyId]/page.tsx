@@ -146,7 +146,7 @@ export default function CompanyFinancialsPage() {
   const accounts = ACCOUNT_ORDER.filter((a) => byAccountYear.has(a));
 
   return (
-    <main className="market-page">
+    <main>
       <h1 className="text-[1.35rem] font-extrabold tracking-tight mt-6">
         {t("heading", { name: view?.company.name_ko ?? "…" })}
       </h1>

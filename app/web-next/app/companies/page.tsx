@@ -32,7 +32,7 @@ export default function CompaniesPage() {
   useEffect(() => { load(""); }, [load]);
 
   return (
-    <main className="market-page">
+    <main>
       <h1 className="text-[1.35rem] font-extrabold tracking-tight mt-6">{t("heading")}</h1>
       <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-body)] mb-3">{t("intro")}</p>
       {/* INTERIM-WORDING */}

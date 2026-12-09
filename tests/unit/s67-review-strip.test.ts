@@ -71,7 +71,7 @@ describe("collapsed review strip state copy (U2)", () => {
     expect(html).not.toContain("GO 기록됨");
     expect(html).not.toContain("HOLD 기록됨");
     expect(html).not.toContain("KILL 기록됨");
-    expect(html).not.toContain("review-count-state");
+    expect(html).not.toContain('data-testid="review-count-state"');
     expect(html).not.toContain("data-gate-state");
   });
 

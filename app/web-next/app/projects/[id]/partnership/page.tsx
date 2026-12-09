@@ -153,7 +153,7 @@ export default function PartnershipPage() {
   }
 
   return (
-    <main className="market-page">
+    <main>
       <StageTabs projectId={projectId} />
       <header className="mb-3">
         <h1 className="text-[1.05rem] font-semibold">{t("h1")}</h1>

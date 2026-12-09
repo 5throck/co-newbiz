@@ -27,7 +27,7 @@ export function AdminConsole(props0: { section: Section }) {
   const ctx = { ...h0, ...h1 };
   const { confirmDialog, section, error, issuedSecret, secretModalKeyDown, secretModalPanelRef, setIssuedSecret } = ctx;
   return (
-    <main className="admin-console-page">
+    <main>
       {confirmDialog}
       <PageHeader title={t(SECTION_TITLE_KEY[section])} description={t(SECTION_INTRO_KEY[section])} />
       {issuedSecret && (

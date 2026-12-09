@@ -44,7 +44,7 @@ export default function AdminDashboardPage() {
   }, [t]);
 
   return (
-    <main className="admin-console-page">
+    <main>
       <PageHeader title={t("title")} description={t("subtitle")} />
       {error && <p role="alert" className="text-[color:var(--red-fg)]">{error}</p>}
       {!stats && !error && <p>{tc("loading")}</p>}
