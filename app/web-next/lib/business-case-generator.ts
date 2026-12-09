@@ -40,6 +40,8 @@ import {
 } from "../../../db/repositories/entry-market.repository.ts";
 import { buildSubjectMarketContext } from "./entry-market-context.ts";
 import { anchorCurrencyOfUnitBasis, resolveFxRateForCurrency, resolveLinkedDeclaredUnitBasis } from "./fx.ts";
+import { isGrowthAssumptionKey, type BaseRateWarning } from "../../../db/lib/growth-base-rate.ts";
+import { recordFxRateSnapshot } from "../../../db/lib/fx-rate-policy.ts";
 
 import { Y1_INVESTMENT_RATIO_THRESHOLD, ratioGuardTripped, shareUnsourcedNoteFragment } from "./share-guard.ts";
 import { getDb } from "../../../db/client.ts";
@@ -1076,8 +1078,14 @@ export async function recordBusinessCaseParams(
     rationale: string;
     actor: string;
     now?: string;
+    /**
+     * ADR-0018: the reference class a growth parameter is compared against.
+     * Optional — absent means no base-rate comparison (never an invented
+     * class). The resulting advisory warning rides on the POST response.
+     */
+    referenceClassKey?: string | null;
   },
-): Promise<{ written: string[]; run_id: string }> {
+): Promise<{ written: string[]; run_id: string; warnings: BaseRateWarning[] }> {
   const { createRun } = await import("../../../db/lib/versioning.ts");
   const { recordAssumption } = await import("../../../db/lib/assumption.ts");
   const now = opts.now ?? new Date().toISOString();
@@ -1088,9 +1096,42 @@ export async function recordBusinessCaseParams(
     overrides: {},
     now,
   });
+  // ADR-0041: snapshot the FX reference rate this run's generation applies,
+  // so a later rate change cannot rewrite what the run used. The S1->S8 seam
+  // resolves the ADR-0181 person-set reference rate (or the labelled USD
+  // default); it is a dated spot rate, so it is recorded as transaction_date.
+  try {
+    const project = (db as any)
+      .query("SELECT source_opportunity_id FROM md_project WHERE id = ?")
+      .get(opts.projectId) as { source_opportunity_id: string | null } | undefined;
+    const oppId = project?.source_opportunity_id ?? null;
+    if (oppId) {
+      const anchor = anchorCurrencyOfUnitBasis(resolveLinkedDeclaredUnitBasis(db as never, oppId));
+      if (anchor) {
+        const fxRow = readFx(db as never, oppId).find((r) => r.currency === anchor.currency) ?? null;
+        const resolved = resolveFxRateForCurrency(anchor.currency, fxRow?.rate ?? null);
+        if (resolved) {
+          recordFxRateSnapshot(db as never, {
+            runId: run.run_id,
+            currency: anchor.currency,
+            rateType: "transaction_date",
+            rate: resolved.rate,
+            source: resolved.source,
+            sourceRef: `entry_market_fx:${oppId}`,
+            actor: opts.actor,
+            now,
+          });
+        }
+      }
+    }
+  } catch {
+    // A project with no entry-market record has no applied FX rate to
+    // snapshot; the business-case write must not fail for that reason.
+  }
   const written: string[] = [];
+  const warnings: BaseRateWarning[] = [];
   const put = (key: string, value: number) => {
-    recordAssumption(db as never, {
+    const row = recordAssumption(db as never, {
       runId: run.run_id,
       assumptionKey: key,
       kind: "user",
@@ -1099,7 +1140,9 @@ export async function recordBusinessCaseParams(
       rationale: opts.rationale,
       actor: opts.actor,
       now,
+      referenceClassKey: isGrowthAssumptionKey(key) ? (opts.referenceClassKey ?? null) : null,
     });
+    if (row.baseRateWarning) warnings.push(row.baseRateWarning);
     written.push(key);
   };
   const p = opts.params;
@@ -1163,7 +1206,7 @@ export async function recordBusinessCaseParams(
   if (p.irr_caution_threshold !== undefined) put("bc.irr_caution_threshold", p.irr_caution_threshold);
 
   if (written.length === 0) throw new Error("no parameters provided");
-  return { written, run_id: run.run_id };
+  return { written, run_id: run.run_id, warnings };
 }
 
 /** Deterministic defaults for hand-built contexts without bcParams. */
