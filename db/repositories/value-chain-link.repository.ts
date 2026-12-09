@@ -11,6 +11,7 @@ import { getDb } from "../../db/client.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 import { appendAudit } from "../../db/lib/access-control.ts";
 import { isValidEvidenceRef } from "../lib/evidence-ref.ts";
+import { findClosingPath } from "../lib/value-chain-cycle.ts";
 import {
   IdempotencyResourceGoneError,
   hashRequest,
@@ -97,9 +98,21 @@ export function validateLinkInput(input: CreateLinkInput): string | null {
 
 /** The edge already exists (ADR-0209 D1: key = project, from, to; direction is not part of it). */
 export class DuplicateLinkError extends Error {
-  constructor(readonly existingLinkId: string) {
+  constructor(
+    readonly existingLinkId: string,
+    readonly existingDirection: "upstream" | "downstream",
+    readonly existingAssessedAt: string,
+  ) {
     super("duplicate_link");
     this.name = "DuplicateLinkError";
+  }
+}
+
+/** The new edge would close a cycle in the project's links (design 2026-12-09 D1). */
+export class LinkCycleError extends Error {
+  constructor(readonly cycleIndustryIds: string[], readonly cycleLinkIds: string[]) {
+    super("link_cycle");
+    this.name = "LinkCycleError";
   }
 }
 
@@ -128,21 +141,21 @@ function linkHashInput(input: CreateLinkInput): Record<string, unknown> {
   };
 }
 
-function findEdge(db: ReturnType<typeof getDb>, input: CreateLinkInput): string | null {
+function findEdge(db: ReturnType<typeof getDb>, input: CreateLinkInput): DuplicateLinkError | null {
   const row = db
-    .query("SELECT id FROM value_chain_link WHERE project_id = ? AND from_industry_id = ? AND to_industry_id = ? ORDER BY assessed_at, id LIMIT 1")
-    .get(input.project_id, input.from_industry_id, input.to_industry_id) as { id: string } | null;
-  return row?.id ?? null;
+    .query("SELECT id, direction, assessed_at FROM value_chain_link WHERE project_id = ? AND from_industry_id = ? AND to_industry_id = ? ORDER BY assessed_at, id LIMIT 1")
+    .get(input.project_id, input.from_industry_id, input.to_industry_id) as { id: string; direction: "upstream" | "downstream"; assessed_at: string } | null;
+  return row ? new DuplicateLinkError(row.id, row.direction, row.assessed_at) : null;
 }
 
 /**
  * Register a judged link — ADR-0209. One immediate write transaction: purge
  * expired idempotency rows, replay lookup (before validation, so a replay never
  * re-validates against changed master data), validation, duplicate-edge check,
- * insert + audit entry (atomic, fixes the old two-statement pair), key row.
+ * cycle check (LinkCycleError), insert + audit entry (atomic, fixes the old two-statement pair), key row.
  * Replays, duplicates and key misuse write nothing and no audit row.
  *
- * Throws DuplicateLinkError / IdempotencyKeyReusedError /
+ * Throws DuplicateLinkError / LinkCycleError / IdempotencyKeyReusedError /
  * IdempotencyResourceGoneError (typed, mapped by the route); validation
  * failures stay plain `value_chain_link_write_rejected` Errors.
  */
@@ -174,7 +187,12 @@ export function registerValueChainLink(
       }
     }
     const existing = findEdge(db, input);
-    if (existing) throw new DuplicateLinkError(existing);
+    if (existing) throw existing;
+    const edges = db
+      .query("SELECT id, from_industry_id, to_industry_id FROM value_chain_link WHERE project_id = ?")
+      .all(input.project_id) as { id: string; from_industry_id: string; to_industry_id: string }[];
+    const closing = findClosingPath(edges, input.from_industry_id, input.to_industry_id);
+    if (closing) throw new LinkCycleError(closing.industryIds, closing.linkIds);
     const id = ulid();
     try {
       db.run(
@@ -191,7 +209,7 @@ export function registerValueChainLink(
       // Backstop (ux_value_chain_link_edge, migration 0204) for any other writer.
       if (e instanceof Error && /UNIQUE constraint failed: value_chain_link\./.test(e.message)) {
         const raced = findEdge(db, input);
-        if (raced) throw new DuplicateLinkError(raced);
+        if (raced) throw raced;
       }
       throw e;
     }

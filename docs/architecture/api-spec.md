@@ -229,7 +229,8 @@ Landing state: `ok()` carries provenance fields into `meta` via `envelope.ts`'s 
 | Same user, key and normalized body | `200`, same `data` shape re-read from the stored row, `meta.idempotent_replay: true`; no new row, no audit entry |
 | Same key, different body | `422 idempotency_key_reused` |
 | Same key, created row no longer exists | `409 idempotency_resource_gone` |
-| Link on an existing `(project, from, to)` edge, with or without a key | `409 duplicate_link`, `error.details.existing_link_id` |
+| Link on an existing `(project, from, to)` edge, with or without a key | `409 duplicate_link`, `error.details.existing_link_id`, `existing_direction`, `existing_assessed_at` (also when the unique index catches a race) |
+| Link whose `from -> to` would close a cycle over the project's links (a reverse pair included; checked after the duplicate check, before the insert) | `409 link_cycle`, `error.details.cycle_industry_ids` (`[from, to, ..., from]`), `cycle_link_ids`; nothing written, no audit entry, no key row |
 
 Without a header behaviour is unchanged, except that a duplicate link edge is now refused. `target_costing_analysis` stays an append-only history with no business key: without a key every request inserts one row.
 

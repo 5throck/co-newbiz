@@ -213,12 +213,12 @@ describe("scope per user", () => {
   test("user B reusing user A's key is independent: own row, no replay, no 422", async () => {
     const k = key();
     expect((await post(linkBody(6, 7), cookieA, k)).status).toBe(201);
-    const res = await post(linkBody(7, 6), cookieB, k);
+    const res = await post(linkBody(1, 4), cookieB, k);
     expect(res.status).toBe(201);
     const stored = db.query("SELECT actor_user_id FROM request_idempotency WHERE idem_key = ? ORDER BY actor_user_id").all(k) as { actor_user_id: string }[];
     expect(stored.map((r) => r.actor_user_id)).toEqual([A, B]);
     // and B's replay returns B's row, never A's
-    const replay = await post(linkBody(7, 6), cookieB, k);
+    const replay = await post(linkBody(1, 4), cookieB, k);
     expect(replay.status).toBe(200);
     expect((await replay.json()).data.link.assessed_at).toBeTruthy();
   });
@@ -301,10 +301,10 @@ describe("resource gone and expiry", () => {
 
   test("an expired key is purged and treated as a new request", async () => {
     const k = key();
-    expect((await post(linkBody(6, 5), cookieA, k)).status).toBe(201);
+    expect((await post(linkBody(1, 6), cookieA, k)).status).toBe(201);
     db.run("UPDATE request_idempotency SET expires_at = ? WHERE idem_key = ?", ["2020-01-01T00:00:00.000Z", k]);
     // The edge exists, so the fresh (post-purge) request is a duplicate edge, not a replay.
-    const res = await post(linkBody(6, 5), cookieA, k);
+    const res = await post(linkBody(1, 6), cookieA, k);
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("duplicate_link");
     // The 409 rolled its whole transaction back (purge included); the stale row is inert and
@@ -315,7 +315,7 @@ describe("resource gone and expiry", () => {
 
   test("expiry is 24 hours after the first request", async () => {
     const k = key();
-    expect((await post(linkBody(7, 5), cookieA, k)).status).toBe(201);
+    expect((await post(linkBody(1, 7), cookieA, k)).status).toBe(201);
     const row = db.query("SELECT created_at, expires_at FROM request_idempotency WHERE idem_key = ?").get(k) as { created_at: string; expires_at: string };
     expect(Date.parse(row.expires_at) - Date.parse(row.created_at)).toBe(24 * 60 * 60 * 1000);
   });
