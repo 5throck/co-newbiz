@@ -318,30 +318,34 @@ export function CalibrationPanel({
             {gapTrend.length}
             {t("versions")}
           </summary>
-          <table className="data-table mt-1" aria-label={t("gapTrendAcrossVersions2")}>
-            <thead>
-              <tr>
-                <th scope="col">{t("version")}</th>
-                <th scope="col">{t("ourCagr2")}</th>
-                <th scope="col">{t("externalCagr2")}</th>
-                <th scope="col">{tc("gap")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {gapTrend.map((row) => (
-                <tr key={row.version_no}>
-                  <td>v{row.version_no}</td>
-                  <td className="tabular-nums">{row.our_cagr_pct != null ? `${row.our_cagr_pct.toFixed(1)}%` : "—"}</td>
-                  <td className="tabular-nums">
-                    {row.external_cagr_pct != null ? `${row.external_cagr_pct.toFixed(1)}%` : "—"}
-                  </td>
-                  <td className="tabular-nums">
-                    {row.gap_pct}%{row.triggered ? t("calibrationNeeded2") : ""}
-                  </td>
+          {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+          <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+            <table className="data-table mt-1" aria-label={t("gapTrendAcrossVersions2")}>
+              <thead>
+                <tr>
+                  <th scope="col">{t("version")}</th>
+                  <th scope="col">{t("ourCagr2")}</th>
+                  <th scope="col">{t("externalCagr2")}</th>
+                  <th scope="col">{tc("gap")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {gapTrend.map((row) => (
+                  <tr key={row.version_no}>
+                    <td>v{row.version_no}</td>
+                    <td className="tabular-nums">{row.our_cagr_pct != null ? `${row.our_cagr_pct.toFixed(1)}%` : "—"}</td>
+                    <td className="tabular-nums">
+                      {row.external_cagr_pct != null ? `${row.external_cagr_pct.toFixed(1)}%` : "—"}
+                    </td>
+                    <td className="tabular-nums">
+                      {row.gap_pct}%{row.triggered ? t("calibrationNeeded2") : ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </details>
       )}
 

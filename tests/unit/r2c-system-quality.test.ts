@@ -166,3 +166,31 @@ describe("design-lint: undefined class name (rule 9, v1.7.0)", () => {
     }
   });
 });
+
+describe("design-lint: table outside .table-scroll (rule 10, v1.8.0, warning level)", () => {
+  const fixture = join(import.meta.dirname, "..", "..", "app", "web-next", "components", "zz-lint-table-fixture-tmp.tsx");
+  const run = () => Bun.spawnSync([process.execPath, "scripts/co-newbiz/design-lint.ts"], { cwd: join(import.meta.dirname, "..", "..") });
+  const tbl = `<table className="data-table"><tbody /></table>`;
+  const outOf = (jsx: string) => {
+    writeFileSync(fixture, `export const A = () => (\n  <div>\n${jsx}\n  </div>\n);\n`);
+    const r = run();
+    return { code: r.exitCode, out: r.stdout.toString() };
+  };
+  const warn = "zz-lint-table-fixture-tmp.tsx:";
+
+  test("bare and raw-wrapper tables warn without failing; wrapped, ignored-with-reason pass; mutating the wrapper warns", () => {
+    try {
+      const bare = outOf(`    ${tbl}`);
+      expect(bare.code).toBe(0); // warning level: never fails the run
+      expect(bare.out).toContain(`${warn}3: table not inside .table-scroll`);
+      expect(outOf(`    <div className="overflow-x-auto">${tbl}</div>`).out).toContain("raw overflow wrapper");
+      expect(outOf(`    <div className="table-scroll">\n      ${tbl}\n    </div>`).out).not.toContain(warn);
+      // mutation: a one-character change to the wrapper class is no longer a wrapper
+      expect(outOf(`    <div className="table-scrol">\n      ${tbl}\n    </div>`).out).toContain(warn);
+      expect(outOf(`    {/* design-lint-ignore table-scroll: two-column key-value, cannot overflow */}\n    ${tbl}`).out).not.toContain(warn);
+      expect(outOf(`    {/* design-lint-ignore table-scroll: */}\n    ${tbl}`).out).toContain(warn); // reason required
+    } finally {
+      if (existsSync(fixture)) rmSync(fixture);
+    }
+  });
+});

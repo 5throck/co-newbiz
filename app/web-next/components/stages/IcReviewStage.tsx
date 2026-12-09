@@ -427,27 +427,31 @@ export function IcReviewStage({ projectId }: { projectId: string }) {
                   </span>
                 )}
               </p>
-              <table className="data-table" aria-label={t("valuationSimulation")}>
-                <caption className="sr-only">{t("simulationNpvQuantilesOfThe")}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{t("scenario2")}</th>
-                    <th scope="col">{t("quantile")}</th>
-                    <th scope="col">{t("npvMillionsOfKrw")}</th>
-                    <th scope="col">IRR</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pkg.business_case.adopted.simulations.map((s) => (
-                    <tr key={`${s.scenario}-${s.percentile}`}>
-                      <td>{SCENARIO_UI(tr)[s.scenario] ?? s.scenario}</td>
-                      <td className="tabular-nums">{PCTL_UI(tr)[s.percentile] ?? s.percentile}</td>
-                      <td className="mono-num">{fmtNpvKrwM(s.npv_krw_m)}</td>
-                      <td className="mono-num">{s.irr != null ? `${(s.irr * 100).toFixed(1)}%` : "—"}</td>
+              {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+              {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+              <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                <table className="data-table" aria-label={t("valuationSimulation")}>
+                  <caption className="sr-only">{t("simulationNpvQuantilesOfThe")}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{t("scenario2")}</th>
+                      <th scope="col">{t("quantile")}</th>
+                      <th scope="col">{t("npvMillionsOfKrw")}</th>
+                      <th scope="col">IRR</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {pkg.business_case.adopted.simulations.map((s) => (
+                      <tr key={`${s.scenario}-${s.percentile}`}>
+                        <td>{SCENARIO_UI(tr)[s.scenario] ?? s.scenario}</td>
+                        <td className="tabular-nums">{PCTL_UI(tr)[s.percentile] ?? s.percentile}</td>
+                        <td className="mono-num">{fmtNpvKrwM(s.npv_krw_m)}</td>
+                        <td className="mono-num">{s.irr != null ? `${(s.irr * 100).toFixed(1)}%` : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </>
           ) : (
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">

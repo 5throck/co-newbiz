@@ -243,34 +243,38 @@ export default function CompanyFinancialsPage() {
                 )}
               </div>
             ) : (
-              <table className="data-table">
-                <caption className="sr-only">{t("finCaption")}</caption>
-                <thead>
-                  <tr>
-                    <th>{t("thAccount")}</th>
-                    {years.map((y) => (
-                      <th key={y} className="col-num">
-                        {y}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {accounts.map((a) => (
-                    <tr key={a}>
-                      <td>{a}</td>
-                      {years.map((y) => {
-                        const v = byAccountYear.get(a)?.get(y);
-                        return (
-                          <td key={y} className="col-num tabular-nums">
-                            {v !== undefined ? toEok(v) : "—"}
-                          </td>
-                        );
-                      })}
+              // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+              <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                <table className="data-table">
+                  <caption className="sr-only">{t("finCaption")}</caption>
+                  <thead>
+                    <tr>
+                      <th>{t("thAccount")}</th>
+                      {years.map((y) => (
+                        <th key={y} className="col-num">
+                          {y}
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {accounts.map((a) => (
+                      <tr key={a}>
+                        <td>{a}</td>
+                        {years.map((y) => {
+                          const v = byAccountYear.get(a)?.get(y);
+                          return (
+                            <td key={y} className="col-num tabular-nums">
+                              {v !== undefined ? toEok(v) : "—"}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
             {view.analysis.notes.length > 0 && (
               <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)] mt-2">

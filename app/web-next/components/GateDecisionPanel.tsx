@@ -998,49 +998,53 @@ export function GateDecisionPanel({
           );
         })()
       ) : (
-        <table className="data-table" aria-label={t("currentDecisionByStage")}>
-          <caption className="sr-only">{t("currentDecisionByStage2")}</caption>
-          <thead>
-            <tr>
-              <th scope="col" className="w-[9rem]">
-                {tc("inProgress")}
-              </th>
-              <th scope="col" className="w-[7rem]">
-                {tc("decision")}
-              </th>
-              <th scope="col">{tc("evidence")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {gates.map((g) => {
-              const d = decisionOf(g);
-              return (
-                <tr key={g}>
-                  <td className="font-semibold">{labelOf(g)}</td>
-                  <td>
-                    {d && recordedDecisionOf(d) ? (
-                      <DecisionChip row={d} />
-                    ) : (
-                      <span className="status-chip status-not-started">{t("undecided2")}</span>
-                    )}
-                    {d?.missing_artifacts && d.missing_artifacts.length > 0 && (
-                      <span
-                        className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
-                        title={d.missing_artifacts.join(", ")}
-                      >
-                        {t("incomplete2")} {d.missing_artifacts.length}
-                        {tc("countUnit")}
-                      </span>
-                    )}
-                  </td>
-                  <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                    {d?.rationale ?? "—"}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+        <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+          <table className="data-table" aria-label={t("currentDecisionByStage")}>
+            <caption className="sr-only">{t("currentDecisionByStage2")}</caption>
+            <thead>
+              <tr>
+                <th scope="col" className="w-[9rem]">
+                  {tc("inProgress")}
+                </th>
+                <th scope="col" className="w-[7rem]">
+                  {tc("decision")}
+                </th>
+                <th scope="col">{tc("evidence")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {gates.map((g) => {
+                const d = decisionOf(g);
+                return (
+                  <tr key={g}>
+                    <td className="font-semibold">{labelOf(g)}</td>
+                    <td>
+                      {d && recordedDecisionOf(d) ? (
+                        <DecisionChip row={d} />
+                      ) : (
+                        <span className="status-chip status-not-started">{t("undecided2")}</span>
+                      )}
+                      {d?.missing_artifacts && d.missing_artifacts.length > 0 && (
+                        <span
+                          className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+                          title={d.missing_artifacts.join(", ")}
+                        >
+                          {t("incomplete2")} {d.missing_artifacts.length}
+                          {tc("countUnit")}
+                        </span>
+                      )}
+                    </td>
+                    <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                      {d?.rationale ?? "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {entityType === "project" &&
@@ -1438,52 +1442,56 @@ export function GateDecisionPanel({
                     {t("noRecordedDecisions")}
                   </p>
                 ) : (
-                  <table className="data-table" aria-label={t("p1DecisionHistory", { p1: labelOf(g) })}>
-                    <caption className="sr-only">
-                      {labelOf(g)} {t("decisionHistory")}
-                    </caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">{tc("decision")}</th>
-                        <th scope="col">{tc("evidence")}</th>
-                        <th scope="col">{tc("recordedBy")}</th>
-                        <th scope="col">{tc("timestamp")}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((h) => (
-                        <tr key={h.id}>
-                          <td>
-                            <span
-                              className={`status-chip ${h.decision === "go" ? "status-green" : h.decision === "hold" ? "status-amber" : "status-red"}`}
-                            >
-                              {h.decision.toUpperCase()}
-                            </span>
-                          </td>
-                          <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                            {h.rationale}
-                            {h.gap_override && (
-                              <span className="block">
-                                {tc("missingArtifactExceptionColon")} {h.gap_override.rationale} {t("missing")}{" "}
-                                {h.gap_override.items.join("; ")})
-                              </span>
-                            )}
-                            {!!h.judgement_confirmations?.length && (
-                              <span className="block">
-                                <span className="status-chip status-in-progress">
-                                  {t("humanConfirmation")} {h.judgement_confirmations.length}
-                                  {tc("countUnit")}
-                                </span>
-                              </span>
-                            )}
-                            {snapshotCell(h)}
-                          </td>
-                          <td className="text-[length:var(--fs-caption)]">{h.decided_by}</td>
-                          <td className="text-[length:var(--fs-caption)] tabular-nums">{h.decided_at.slice(0, 10)}</td>
+                  // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+                  // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+                  <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                    <table className="data-table" aria-label={t("p1DecisionHistory", { p1: labelOf(g) })}>
+                      <caption className="sr-only">
+                        {labelOf(g)} {t("decisionHistory")}
+                      </caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">{tc("decision")}</th>
+                          <th scope="col">{tc("evidence")}</th>
+                          <th scope="col">{tc("recordedBy")}</th>
+                          <th scope="col">{tc("timestamp")}</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {rows.map((h) => (
+                          <tr key={h.id}>
+                            <td>
+                              <span
+                                className={`status-chip ${h.decision === "go" ? "status-green" : h.decision === "hold" ? "status-amber" : "status-red"}`}
+                              >
+                                {h.decision.toUpperCase()}
+                              </span>
+                            </td>
+                            <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                              {h.rationale}
+                              {h.gap_override && (
+                                <span className="block">
+                                  {tc("missingArtifactExceptionColon")} {h.gap_override.rationale} {t("missing")}{" "}
+                                  {h.gap_override.items.join("; ")})
+                                </span>
+                              )}
+                              {!!h.judgement_confirmations?.length && (
+                                <span className="block">
+                                  <span className="status-chip status-in-progress">
+                                    {t("humanConfirmation")} {h.judgement_confirmations.length}
+                                    {tc("countUnit")}
+                                  </span>
+                                </span>
+                              )}
+                              {snapshotCell(h)}
+                            </td>
+                            <td className="text-[length:var(--fs-caption)]">{h.decided_by}</td>
+                            <td className="text-[length:var(--fs-caption)] tabular-nums">{h.decided_at.slice(0, 10)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </div>
             );
@@ -1497,52 +1505,56 @@ export function GateDecisionPanel({
             {history.length}
             {t("itemS")}
           </summary>
-          <table className="data-table mt-2" aria-label={t("decisionHistory2")}>
-            <caption className="sr-only">{t("decisionHistory3")}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{tc("inProgress")}</th>
-                <th scope="col">{tc("decision")}</th>
-                <th scope="col">{tc("evidence")}</th>
-                <th scope="col">{tc("recordedBy")}</th>
-                <th scope="col">{tc("timestamp")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((h) => (
-                <tr key={h.id}>
-                  <td>{tr(GATE_LABEL_KEY[h.gate] ?? h.gate)}</td>
-                  <td>
-                    <span
-                      className={`status-chip ${h.decision === "go" ? "status-green" : h.decision === "hold" ? "status-amber" : "status-red"}`}
-                    >
-                      {h.decision.toUpperCase()}
-                    </span>
-                  </td>
-                  <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                    {h.rationale}
-                    {h.gap_override && (
-                      <span className="block">
-                        {tc("missingArtifactExceptionColon")} {h.gap_override.rationale} {t("missing2")}{" "}
-                        {h.gap_override.items.join("; ")})
-                      </span>
-                    )}
-                    {!!h.judgement_confirmations?.length && (
-                      <span className="block">
-                        <span className="status-chip status-in-progress">
-                          {t("humanConfirmation2")} {h.judgement_confirmations.length}
-                          {tc("countUnit")}
-                        </span>
-                      </span>
-                    )}
-                    {snapshotCell(h)}
-                  </td>
-                  <td className="text-[length:var(--fs-caption)]">{h.decided_by}</td>
-                  <td className="text-[length:var(--fs-caption)] tabular-nums">{h.decided_at.slice(0, 10)}</td>
+          {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+          <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+            <table className="data-table mt-2" aria-label={t("decisionHistory2")}>
+              <caption className="sr-only">{t("decisionHistory3")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{tc("inProgress")}</th>
+                  <th scope="col">{tc("decision")}</th>
+                  <th scope="col">{tc("evidence")}</th>
+                  <th scope="col">{tc("recordedBy")}</th>
+                  <th scope="col">{tc("timestamp")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {history.map((h) => (
+                  <tr key={h.id}>
+                    <td>{tr(GATE_LABEL_KEY[h.gate] ?? h.gate)}</td>
+                    <td>
+                      <span
+                        className={`status-chip ${h.decision === "go" ? "status-green" : h.decision === "hold" ? "status-amber" : "status-red"}`}
+                      >
+                        {h.decision.toUpperCase()}
+                      </span>
+                    </td>
+                    <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                      {h.rationale}
+                      {h.gap_override && (
+                        <span className="block">
+                          {tc("missingArtifactExceptionColon")} {h.gap_override.rationale} {t("missing2")}{" "}
+                          {h.gap_override.items.join("; ")})
+                        </span>
+                      )}
+                      {!!h.judgement_confirmations?.length && (
+                        <span className="block">
+                          <span className="status-chip status-in-progress">
+                            {t("humanConfirmation2")} {h.judgement_confirmations.length}
+                            {tc("countUnit")}
+                          </span>
+                        </span>
+                      )}
+                      {snapshotCell(h)}
+                    </td>
+                    <td className="text-[length:var(--fs-caption)]">{h.decided_by}</td>
+                    <td className="text-[length:var(--fs-caption)] tabular-nums">{h.decided_at.slice(0, 10)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </details>
       )}
     </section>

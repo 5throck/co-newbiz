@@ -103,12 +103,16 @@ function PermitsView() {
           {data === null ? <PageState state="loading" /> : data.permits.length === 0 ? (
             <PageState state="empty" emptyText={t("emptyPermits")} />
           ) : (
-            <table className="data-table" aria-label={t("kindPermit")}>
-              <thead><tr><th>{t("kindPermit")}</th><th>{t("thAgency")}</th><th className="col-num">{t("thStatutoryDays")}</th><th>{tc("status")}</th><th>{t("thManage")}</th></tr></thead>
-              <tbody>{data.permits.map((r) => (
-                <tr key={r.id}><td className="font-semibold">{r.name}</td><td>{r.agency ?? "—"}</td><td className="col-num tabular-nums">{r.statutory_days ?? "—"}</td><td>{statusEditor("permit", r)}</td><td>{removeButton("permit", r)}</td></tr>
-              ))}</tbody>
-            </table>
+            // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+              <table className="data-table" aria-label={t("kindPermit")}>
+                <thead><tr><th>{t("kindPermit")}</th><th>{t("thAgency")}</th><th className="col-num">{t("thStatutoryDays")}</th><th>{tc("status")}</th><th>{t("thManage")}</th></tr></thead>
+                <tbody>{data.permits.map((r) => (
+                  <tr key={r.id}><td className="font-semibold">{r.name}</td><td>{r.agency ?? "—"}</td><td className="col-num tabular-nums">{r.statutory_days ?? "—"}</td><td>{statusEditor("permit", r)}</td><td>{removeButton("permit", r)}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
           )}
         </section>
         <section className="market-section" aria-label={t("kindCert")}>
@@ -116,12 +120,16 @@ function PermitsView() {
           {data === null ? <PageState state="loading" /> : data.certifications.length === 0 ? (
             <PageState state="empty" emptyText={t("emptyCerts")} />
           ) : (
-            <table className="data-table" aria-label={t("kindCert")}>
-              <thead><tr><th>{t("kindCert")}</th><th>{t("thAgency")}</th><th>{tc("status")}</th><th>{t("thCocTransfer")}</th><th>{t("thManage")}</th></tr></thead>
-              <tbody>{data.certifications.map((r) => (
-                <tr key={r.id}><td className="font-semibold">{r.name}</td><td>{r.agency ?? "—"}</td><td>{statusEditor("certification", r)}</td><td>{r.transferable_on_coc ?? "—"}</td><td>{removeButton("certification", r)}</td></tr>
-              ))}</tbody>
-            </table>
+            // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+              <table className="data-table" aria-label={t("kindCert")}>
+                <thead><tr><th>{t("kindCert")}</th><th>{t("thAgency")}</th><th>{tc("status")}</th><th>{t("thCocTransfer")}</th><th>{t("thManage")}</th></tr></thead>
+                <tbody>{data.certifications.map((r) => (
+                  <tr key={r.id}><td className="font-semibold">{r.name}</td><td>{r.agency ?? "—"}</td><td>{statusEditor("certification", r)}</td><td>{r.transferable_on_coc ?? "—"}</td><td>{removeButton("certification", r)}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>

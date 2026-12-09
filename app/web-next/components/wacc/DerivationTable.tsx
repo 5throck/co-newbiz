@@ -14,7 +14,9 @@ export function DerivationTable({ derivation }: { derivation: WaccDerivation }) 
     return <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{t("componentsNeededForTheFormula")}</p>;
   }
   return (
-    <div className="overflow-x-auto">
+    // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+    <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
       <table className="data-table" aria-label={t("waccFormulaBreakdown")}>
         <caption className="sr-only">{t("waccFormulaBreakdownItemsFormulas")}</caption>
         <thead>

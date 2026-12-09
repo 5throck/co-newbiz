@@ -738,50 +738,54 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
             )}
             {legacyModels.length > 0 && (
               <div className="legacy-model-list">
-                <table className="data-table" aria-label={t("legacyModelList")}>
-                  <caption className="sr-only">{t("legacyModelWithoutATarget")}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{t("model")}</th>
-                      <th scope="col">{t("scenarioAndPerspective")}</th>
-                      <th scope="col">{t("created")}</th>
-                      <th scope="col">{t("reference")}</th>
-                      {canAct && <th scope="col">{t("organize2")}</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {legacyModels.map((m) => (
-                      <tr key={m.id}>
-                        <td>{m.name}</td>
-                        <td>
-                          {m.scenario ? `${SCEN_LABEL(tr)[m.scenario] ?? m.scenario} · ` : ""}
-                          {VARIANT_LABEL(tr)[m.variant] ?? m.variant}
-                        </td>
-                        <td className="tabular-nums">{m.created_at.slice(0, 10)}</td>
-                        <td>
-                          {m.referenced ? (
-                            <span className="status-chip status-amber">{t("referencedArchived")}</span>
-                          ) : (
-                            <span className="status-chip status-not-started">{t("unreferencedDelete")}</span>
-                          )}
-                        </td>
-                        {canAct && (
-                          <td>
-                            <button
-                              type="button"
-                              className="btn-ghost btn-sm"
-                              disabled={busy}
-                              onClick={() => cleanupLegacy([m], false)}
-                              aria-label={t("cleanUpLegacyModelsP12", { p1: m.name })}
-                            >
-                              {t("cleanUpLegacyModels")}
-                            </button>
-                          </td>
-                        )}
+                {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+                {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+                <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                  <table className="data-table" aria-label={t("legacyModelList")}>
+                    <caption className="sr-only">{t("legacyModelWithoutATarget")}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("model")}</th>
+                        <th scope="col">{t("scenarioAndPerspective")}</th>
+                        <th scope="col">{t("created")}</th>
+                        <th scope="col">{t("reference")}</th>
+                        {canAct && <th scope="col">{t("organize2")}</th>}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {legacyModels.map((m) => (
+                        <tr key={m.id}>
+                          <td>{m.name}</td>
+                          <td>
+                            {m.scenario ? `${SCEN_LABEL(tr)[m.scenario] ?? m.scenario} · ` : ""}
+                            {VARIANT_LABEL(tr)[m.variant] ?? m.variant}
+                          </td>
+                          <td className="tabular-nums">{m.created_at.slice(0, 10)}</td>
+                          <td>
+                            {m.referenced ? (
+                              <span className="status-chip status-amber">{t("referencedArchived")}</span>
+                            ) : (
+                              <span className="status-chip status-not-started">{t("unreferencedDelete")}</span>
+                            )}
+                          </td>
+                          {canAct && (
+                            <td>
+                              <button
+                                type="button"
+                                className="btn-ghost btn-sm"
+                                disabled={busy}
+                                onClick={() => cleanupLegacy([m], false)}
+                                aria-label={t("cleanUpLegacyModelsP12", { p1: m.name })}
+                              >
+                                {t("cleanUpLegacyModels")}
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
                 {canAct && (
                   <button
                     type="button"

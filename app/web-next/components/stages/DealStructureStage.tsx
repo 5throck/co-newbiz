@@ -516,26 +516,30 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                     {reco.recommendation.rationale_draft}
                   </p>
                 )}
-                <table className="data-table mb-2" aria-label={t("noteDraft")}>
-                  <caption className="sr-only">{t("noteDraft2")}</caption>
-                  <tbody>
-                    {(
-                      [
-                        "tax_structure_note",
-                        "liability_isolation_note",
-                        "financing_leverage_note",
-                        "exit_structure_note",
-                      ] as const
-                    ).map((k) => (
-                      <tr key={k}>
-                        <th scope="row" style={{ width: "8rem" }}>
-                          {axisLabel(k)}
-                        </th>
-                        <td className="text-[length:var(--fs-caption)]">{reco.recommendation.four_axis[k]}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+                {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+                <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                  <table className="data-table mb-2" aria-label={t("noteDraft")}>
+                    <caption className="sr-only">{t("noteDraft2")}</caption>
+                    <tbody>
+                      {(
+                        [
+                          "tax_structure_note",
+                          "liability_isolation_note",
+                          "financing_leverage_note",
+                          "exit_structure_note",
+                        ] as const
+                      ).map((k) => (
+                        <tr key={k}>
+                          <th scope="row" style={{ width: "8rem" }}>
+                            {axisLabel(k)}
+                          </th>
+                          <td className="text-[length:var(--fs-caption)]">{reco.recommendation.four_axis[k]}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
                 {reco.recommendation.cautions.length > 0 && (
                   <p className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg, var(--accent))] mb-1">
                     ⚠ {reco.recommendation.cautions.join(" / ")}
@@ -628,26 +632,30 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                     )}
                   </p>
                 )}
-                <table className="data-table" aria-label={t("reviewNotes")}>
-                  <caption className="sr-only">{t("reviewContent")}</caption>
-                  <tbody>
-                    {(
-                      [
-                        "tax_structure_note",
-                        "liability_isolation_note",
-                        "financing_leverage_note",
-                        "exit_structure_note",
-                      ] as const
-                    ).map((k) => (
-                      <tr key={k}>
-                        <th scope="row" style={{ width: "8rem" }}>
-                          {axisLabel(k)}
-                        </th>
-                        <td>{h[k] ?? "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+                {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+                <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                  <table className="data-table" aria-label={t("reviewNotes")}>
+                    <caption className="sr-only">{t("reviewContent")}</caption>
+                    <tbody>
+                      {(
+                        [
+                          "tax_structure_note",
+                          "liability_isolation_note",
+                          "financing_leverage_note",
+                          "exit_structure_note",
+                        ] as const
+                      ).map((k) => (
+                        <tr key={k}>
+                          <th scope="row" style={{ width: "8rem" }}>
+                            {axisLabel(k)}
+                          </th>
+                          <td>{h[k] ?? "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
                 <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1">
                   {tc("evidenceColon")} {h.rationale}
                 </p>
@@ -897,67 +905,71 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                 {t("recordEquityProjectFinancingAnd")}
               </p>
             )}
-            <table className="data-table" aria-label={t("fundingItems")}>
-              <caption className="sr-only">{t("fundingSourcesAndUsesItems")}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{tc("division")}</th>
-                  <th scope="col">{tc("items")}</th>
-                  <th scope="col" className="mono-num">
-                    {t("amountMillionsOfKrw")}
-                  </th>
-                  <th scope="col">{tc("notes")}</th>
-                  <th scope="col"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {(data?.financing.entries ?? []).map((e) => (
-                  <tr key={e.id}>
-                    <td>{e.kind === "source" ? tc("funding") : t("inUse2")}</td>
-                    <td>{e.name}</td>
-                    <td className="mono-num">{fmt(e.amount_krw_m)}</td>
-                    <td>
-                      {e.kind === "source" &&
-                        (e.evidence_kind && e.evidence_ref ? (
-                          <span className="status-chip status-green mr-1" title={e.evidence_ref}>
-                            {EVIDENCE_KIND_LABEL(tr)[e.evidence_kind] ?? e.evidence_kind}
-                          </span>
-                        ) : (
-                          <span className="status-chip status-amber mr-1" title={t("noDocumentationReferencesSuchAs")}>
-                            {t("noDocumentation")}
-                          </span>
-                        ))}
-                      {e.note ?? (e.kind === "source" ? "" : "—")}
-                    </td>
-                    <td>
-                      {canAct && (
-                        <button
-                          type="button"
-                          className="btn-danger btn-sm"
-                          disabled={busy}
-                          onClick={() =>
-                            confirm(
-                              t("deleteItem"),
-                              () => {
-                                void post({ action: "remove_financing_entry", entry_id: e.id });
-                              },
-                              { body: t("deletionIsRecordedInThe"), confirmLabel: tc("delete") },
-                            )
-                          }
-                        >
-                          {tc("delete")}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {(data?.financing.entries.length ?? 0) === 0 && (
+            {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+              <table className="data-table" aria-label={t("fundingItems")}>
+                <caption className="sr-only">{t("fundingSourcesAndUsesItems")}</caption>
+                <thead>
                   <tr>
-                    <td colSpan={5}>{t("noItemsRegistered")}</td>
+                    <th scope="col">{tc("division")}</th>
+                    <th scope="col">{tc("items")}</th>
+                    <th scope="col" className="mono-num">
+                      {t("amountMillionsOfKrw")}
+                    </th>
+                    <th scope="col">{tc("notes")}</th>
+                    <th scope="col"></th>
                   </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(data?.financing.entries ?? []).map((e) => (
+                    <tr key={e.id}>
+                      <td>{e.kind === "source" ? tc("funding") : t("inUse2")}</td>
+                      <td>{e.name}</td>
+                      <td className="mono-num">{fmt(e.amount_krw_m)}</td>
+                      <td>
+                        {e.kind === "source" &&
+                          (e.evidence_kind && e.evidence_ref ? (
+                            <span className="status-chip status-green mr-1" title={e.evidence_ref}>
+                              {EVIDENCE_KIND_LABEL(tr)[e.evidence_kind] ?? e.evidence_kind}
+                            </span>
+                          ) : (
+                            <span className="status-chip status-amber mr-1" title={t("noDocumentationReferencesSuchAs")}>
+                              {t("noDocumentation")}
+                            </span>
+                          ))}
+                        {e.note ?? (e.kind === "source" ? "" : "—")}
+                      </td>
+                      <td>
+                        {canAct && (
+                          <button
+                            type="button"
+                            className="btn-danger btn-sm"
+                            disabled={busy}
+                            onClick={() =>
+                              confirm(
+                                t("deleteItem"),
+                                () => {
+                                  void post({ action: "remove_financing_entry", entry_id: e.id });
+                                },
+                                { body: t("deletionIsRecordedInThe"), confirmLabel: tc("delete") },
+                              )
+                            }
+                          >
+                            {tc("delete")}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {(data?.financing.entries.length ?? 0) === 0 && (
+                    <tr>
+                      <td colSpan={5}>{t("noItemsRegistered")}</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
             {canAct && (
               <div className="flex flex-wrap items-end gap-2 mt-2 text-[length:var(--fs-caption)]">
                 <label>

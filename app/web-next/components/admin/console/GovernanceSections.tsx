@@ -18,6 +18,7 @@ const GOVERNANCE_COL_PCT = [23, 8, 7, 9, 15, 8, 11, 10, 9] as const;
 
 export function ReviewAuditPanel({ ctx }: { ctx: AdminConsoleState }) {
   const t = useTranslations("admin.governance");
+  const tc = useTranslations("common");
   const { section, reviewAudit } = ctx;
   return (
     <>{section === "governance" && reviewAudit !== null && reviewAudit !== undefined && (
@@ -28,45 +29,49 @@ export function ReviewAuditPanel({ ctx }: { ctx: AdminConsoleState }) {
             {t("kpiIntroPre")} {Math.round(reviewAudit.suggested_sample_rate * 100)}% {t("kpiIntroPost")}
             {reviewAudit.note && <span className="block">{reviewAudit.note}</span>}
           </p>
-          <table className="data-table">
-            <caption className="sr-only">{t("kpiCaption")}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t("colDivision")}</th>
-                <th scope="col">{t("colKey")}</th>
-                <th scope="col">{t("colSample")}</th>
-                <th scope="col">{t("colAgree")}</th>
-                <th scope="col">{t("colAgreeRate")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>{t("rowOverall")}</td>
-                <td>—</td>
-                <td className="mono-num">{reviewAudit.overall.sampled}</td>
-                <td className="mono-num">{reviewAudit.overall.agreed}</td>
-                <td className="mono-num">{reviewAudit.overall.rate === null ? "—" : `${Math.round(reviewAudit.overall.rate * 100)}%`}</td>
-              </tr>
-              {reviewAudit.by_domain.map((d) => (
-                <tr key={`d-${d.key}`}>
-                  <td>{t("rowDomain")}</td>
-                  <td>{d.key}</td>
-                  <td className="mono-num">{d.sampled}</td>
-                  <td className="mono-num">{d.agreed}</td>
-                  <td className="mono-num">{d.rate === null ? "—" : `${Math.round(d.rate * 100)}%`}</td>
+          {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+          <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+            <table className="data-table">
+              <caption className="sr-only">{t("kpiCaption")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t("colDivision")}</th>
+                  <th scope="col">{t("colKey")}</th>
+                  <th scope="col">{t("colSample")}</th>
+                  <th scope="col">{t("colAgree")}</th>
+                  <th scope="col">{t("colAgreeRate")}</th>
                 </tr>
-              ))}
-              {reviewAudit.by_quarter.map((q) => (
-                <tr key={`q-${q.key}`}>
-                  <td>{t("rowQuarter")}</td>
-                  <td>{q.key}</td>
-                  <td className="mono-num">{q.sampled}</td>
-                  <td className="mono-num">{q.agreed}</td>
-                  <td className="mono-num">{q.rate === null ? "—" : `${Math.round(q.rate * 100)}%`}</td>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>{t("rowOverall")}</td>
+                  <td>—</td>
+                  <td className="mono-num">{reviewAudit.overall.sampled}</td>
+                  <td className="mono-num">{reviewAudit.overall.agreed}</td>
+                  <td className="mono-num">{reviewAudit.overall.rate === null ? "—" : `${Math.round(reviewAudit.overall.rate * 100)}%`}</td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+                {reviewAudit.by_domain.map((d) => (
+                  <tr key={`d-${d.key}`}>
+                    <td>{t("rowDomain")}</td>
+                    <td>{d.key}</td>
+                    <td className="mono-num">{d.sampled}</td>
+                    <td className="mono-num">{d.agreed}</td>
+                    <td className="mono-num">{d.rate === null ? "—" : `${Math.round(d.rate * 100)}%`}</td>
+                  </tr>
+                ))}
+                {reviewAudit.by_quarter.map((q) => (
+                  <tr key={`q-${q.key}`}>
+                    <td>{t("rowQuarter")}</td>
+                    <td>{q.key}</td>
+                    <td className="mono-num">{q.sampled}</td>
+                    <td className="mono-num">{q.agreed}</td>
+                    <td className="mono-num">{q.rate === null ? "—" : `${Math.round(q.rate * 100)}%`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}</>
   );

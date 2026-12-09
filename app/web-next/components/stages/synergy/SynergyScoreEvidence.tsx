@@ -125,40 +125,44 @@ export function SynergyScoreEvidence({ factors, recommendedScore, confirmed, rat
         </ul>
       </details>
       {hasStored ? (
-        <table className="data-table w-full text-[length:var(--fs-caption)]" aria-label={t("synergyScoreEvidenceByFactor")}>
-          <thead>
-            <tr><th scope="col">{t("factor")}</th><th scope="col">{t("score")}</th><th scope="col">{tc("weight")}</th><th scope="col">{t("contributionScoreWeight")}</th><th scope="col">{t("inputEvidence")}</th></tr>
-          </thead>
-          <tbody>
-            {breakdown.map((f) => (
-              <tr key={f.key} className={f.value === null ? "text-[color:var(--muted-fg)]" : ""}>
-                <td className="font-semibold">{f.label}</td>
-                <td className="mono-num">{f.value !== null ? f.value.toFixed(0) : "—"}</td>
-                <td className="mono-num">{f.value !== null ? `${Math.round(f.weight * 100)}%` : tc("exclude")}</td>
-                <td className="mono-num">{f.value !== null ? (f.value * f.weight).toFixed(1) : "—"}</td>
-                <td className="text-[color:var(--muted-fg)]">{f.note}</td>
+        // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+        <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+          <table className="data-table w-full text-[length:var(--fs-caption)]" aria-label={t("synergyScoreEvidenceByFactor")}>
+            <thead>
+              <tr><th scope="col">{t("factor")}</th><th scope="col">{t("score")}</th><th scope="col">{tc("weight")}</th><th scope="col">{t("contributionScoreWeight")}</th><th scope="col">{t("inputEvidence")}</th></tr>
+            </thead>
+            <tbody>
+              {breakdown.map((f) => (
+                <tr key={f.key} className={f.value === null ? "text-[color:var(--muted-fg)]" : ""}>
+                  <td className="font-semibold">{f.label}</td>
+                  <td className="mono-num">{f.value !== null ? f.value.toFixed(0) : "—"}</td>
+                  <td className="mono-num">{f.value !== null ? `${Math.round(f.weight * 100)}%` : tc("exclude")}</td>
+                  <td className="mono-num">{f.value !== null ? (f.value * f.weight).toFixed(1) : "—"}</td>
+                  <td className="text-[color:var(--muted-fg)]">{f.note}</td>
+                </tr>
+              ))}
+              {legacyScheme && (
+                <tr className="text-[color:var(--muted-fg)]">
+                  <td className="font-semibold">{t("requiredCapabilityFulfillment")}</td>
+                  <td className="mono-num">{t("notIncluded")}</td>
+                  <td className="mono-num">—</td>
+                  <td className="mono-num">—</td>
+                  <td className="text-[color:var(--muted-fg)]">{t("thisFactorDidNotExist")}</td>
+                </tr>
+              )}
+            </tbody>
+            <tfoot>
+              <tr className="font-semibold">
+                <td>{t("ruleWeightedSum")}</td>
+                <td />
+                <td className="mono-num">{Math.round(usable.reduce((s, f) => s + f.weight, 0) * 100)}%</td>
+                <td className="mono-num">{ruleSum.toFixed(1)} → {ruleScore}{t("pt")}</td>
+                <td className="text-[color:var(--muted-fg)]">{t("contributionSumRuleScore")}</td>
               </tr>
-            ))}
-            {legacyScheme && (
-              <tr className="text-[color:var(--muted-fg)]">
-                <td className="font-semibold">{t("requiredCapabilityFulfillment")}</td>
-                <td className="mono-num">{t("notIncluded")}</td>
-                <td className="mono-num">—</td>
-                <td className="mono-num">—</td>
-                <td className="text-[color:var(--muted-fg)]">{t("thisFactorDidNotExist")}</td>
-              </tr>
-            )}
-          </tbody>
-          <tfoot>
-            <tr className="font-semibold">
-              <td>{t("ruleWeightedSum")}</td>
-              <td />
-              <td className="mono-num">{Math.round(usable.reduce((s, f) => s + f.weight, 0) * 100)}%</td>
-              <td className="mono-num">{ruleSum.toFixed(1)} → {ruleScore}{t("pt")}</td>
-              <td className="text-[color:var(--muted-fg)]">{t("contributionSumRuleScore")}</td>
-            </tr>
-          </tfoot>
-        </table>
+            </tfoot>
+          </table>
+        </div>
       ) : (
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1 mb-0">
           {t("thisAnalysisPredatesEvidenceStorage")}

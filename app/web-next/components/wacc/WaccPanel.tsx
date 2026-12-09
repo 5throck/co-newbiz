@@ -1561,144 +1561,148 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                     {sugg.subject?.name_ko ?? t("targetCompany2")} {t("baselineAndProposalAPerson2")}
                   </span>
                 </h3>
-                <table className="data-table">
-                  <caption className="sr-only">{t("waccReferenceParametersReferenceValues")}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{t("parameters")}</th>
-                      <th scope="col" className="col-num">
-                        {t("referenceValue")}
-                      </th>
-                      <th scope="col">{t("sourceAndDate")}</th>
-                      <th scope="col"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sugg.suggestions.flatMap((x) => {
-                      const isErp = x.key === "erp";
-                      const isTax = x.key === "tax_rate";
-                      const rowsFor = (r: Sugg, alt: boolean) => (
-                        <tr
-                          key={alt ? `erp-alt-${r.id ?? r.source_label}` : r.key}
-                          data-testid={alt ? "erp-alt-row" : undefined}
-                        >
-                          <td className={alt ? "pl-6" : undefined}>
-                            {alt
-                              ? t("erpAlternativeLabel")
-                              : r.key === "risk_free"
-                                ? t("rateRfGovernmentBond")
-                                : r.key === "credit_spread"
-                                  ? t("creditRatingSpreadCorporateBond")
-                                  : r.key === "erp"
-                                    ? t("erpPublishedRowLabel")
-                                    : r.key === "tax_rate"
-                                      ? t("taxRatePublishedRowLabel")
-                                      : t("observedDEDebtEquity")}
-                          </td>
-                          <td className="col-num mono-num">
-                            {r.value === null
-                              ? "N/A"
-                              : r.key === "observed_de"
-                                ? r.value.toFixed(2)
-                                : `${r.value.toFixed(2)}%`}
-                          </td>
-                          <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
-                            {r.value === null ? (
-                              isErp ? (
-                                erpReasonText(r.reason_code, r.reason)
+                {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+                {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+                <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                  <table className="data-table">
+                    <caption className="sr-only">{t("waccReferenceParametersReferenceValues")}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("parameters")}</th>
+                        <th scope="col" className="col-num">
+                          {t("referenceValue")}
+                        </th>
+                        <th scope="col">{t("sourceAndDate")}</th>
+                        <th scope="col"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sugg.suggestions.flatMap((x) => {
+                        const isErp = x.key === "erp";
+                        const isTax = x.key === "tax_rate";
+                        const rowsFor = (r: Sugg, alt: boolean) => (
+                          <tr
+                            key={alt ? `erp-alt-${r.id ?? r.source_label}` : r.key}
+                            data-testid={alt ? "erp-alt-row" : undefined}
+                          >
+                            <td className={alt ? "pl-6" : undefined}>
+                              {alt
+                                ? t("erpAlternativeLabel")
+                                : r.key === "risk_free"
+                                  ? t("rateRfGovernmentBond")
+                                  : r.key === "credit_spread"
+                                    ? t("creditRatingSpreadCorporateBond")
+                                    : r.key === "erp"
+                                      ? t("erpPublishedRowLabel")
+                                      : r.key === "tax_rate"
+                                        ? t("taxRatePublishedRowLabel")
+                                        : t("observedDEDebtEquity")}
+                            </td>
+                            <td className="col-num mono-num">
+                              {r.value === null
+                                ? "N/A"
+                                : r.key === "observed_de"
+                                  ? r.value.toFixed(2)
+                                  : `${r.value.toFixed(2)}%`}
+                            </td>
+                            <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
+                              {r.value === null ? (
+                                isErp ? (
+                                  erpReasonText(r.reason_code, r.reason)
+                                ) : isTax ? (
+                                  taxReasonText(r.reason_code, r.reason)
+                                ) : (
+                                  (r.reason ?? "")
+                                )
                               ) : isTax ? (
-                                taxReasonText(r.reason_code, r.reason)
-                              ) : (
-                                (r.reason ?? "")
-                              )
-                            ) : isTax ? (
-                              <>
-                                <div className="flex flex-wrap items-center gap-1">
-                                  {taxSourceLink(r)}
-                                  {r.basis && (
-                                    <span
-                                      className={`status-chip ${r.basis === "top_bracket_fallback" ? "status-amber" : "status-info"}`}
-                                      data-testid="tax-basis-chip"
-                                    >
-                                      {TAX_BASIS_LABEL[r.basis] ?? r.basis}
-                                    </span>
+                                <>
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    {taxSourceLink(r)}
+                                    {r.basis && (
+                                      <span
+                                        className={`status-chip ${r.basis === "top_bracket_fallback" ? "status-amber" : "status-info"}`}
+                                        data-testid="tax-basis-chip"
+                                      >
+                                        {TAX_BASIS_LABEL[r.basis] ?? r.basis}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div data-testid="tax-bracket-text">{taxBracketText(r)}</div>
+                                  <div>
+                                    {t("erpAsOfVerified", {
+                                      asOf: r.effective_from ?? r.as_of ?? "",
+                                      verifiedOn: r.verified_on ?? "",
+                                    })}
+                                  </div>
+                                  {taxNoteLines(r).map((line) => (
+                                    <div key={line}>{line}</div>
+                                  ))}
+                                </>
+                              ) : isErp ? (
+                                <>
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    {erpSourceLink(r)}
+                                    {erpChips(r)}
+                                  </div>
+                                  <div>
+                                    {r.basis ? `${ERP_BASIS_LABEL[r.basis] ?? r.basis} · ` : ""}
+                                    {t("erpAsOfVerified", { asOf: r.as_of ?? "", verifiedOn: r.verified_on ?? "" })}
+                                  </div>
+                                  {r.note ? <div>{r.note}</div> : null}
+                                </>
+                              ) : r.key === "credit_spread" ? (
+                                <div className="min-w-0 [overflow-wrap:anywhere]" data-testid="credit-spread-detail">
+                                  <div>{`${r.source_label ?? ""} · ${r.as_of ?? ""}`}</div>
+                                  <div className="flex flex-wrap items-center gap-1">{creditChips(r)}</div>
+                                  {creditAnchorsText(r) && (
+                                    <div data-testid="credit-anchors-line">{creditAnchorsText(r)}</div>
                                   )}
+                                  {creditNoteLines(r).map((line) => (
+                                    <div key={line}>{line}</div>
+                                  ))}
+                                  {creditReasonLinksToCollect(r) && <div>{collectLink("credit")}</div>}
+                                  {financialResyncNeeded(r) && <div>{collectLink("financials")}</div>}
+                                  <KofiaYieldEvidence suggestion={r} />
+                                  <CreditRatingEvidence suggestion={r} />
+                                  <BondEvidenceBlock projectId={projectId} targetId={selectedTarget} />
                                 </div>
-                                <div data-testid="tax-bracket-text">{taxBracketText(r)}</div>
-                                <div>
-                                  {t("erpAsOfVerified", {
-                                    asOf: r.effective_from ?? r.as_of ?? "",
-                                    verifiedOn: r.verified_on ?? "",
-                                  })}
-                                </div>
-                                {taxNoteLines(r).map((line) => (
-                                  <div key={line}>{line}</div>
-                                ))}
-                              </>
-                            ) : isErp ? (
-                              <>
-                                <div className="flex flex-wrap items-center gap-1">
-                                  {erpSourceLink(r)}
-                                  {erpChips(r)}
-                                </div>
-                                <div>
-                                  {r.basis ? `${ERP_BASIS_LABEL[r.basis] ?? r.basis} · ` : ""}
-                                  {t("erpAsOfVerified", { asOf: r.as_of ?? "", verifiedOn: r.verified_on ?? "" })}
-                                </div>
-                                {r.note ? <div>{r.note}</div> : null}
-                              </>
-                            ) : r.key === "credit_spread" ? (
-                              <div className="min-w-0 [overflow-wrap:anywhere]" data-testid="credit-spread-detail">
-                                <div>{`${r.source_label ?? ""} · ${r.as_of ?? ""}`}</div>
-                                <div className="flex flex-wrap items-center gap-1">{creditChips(r)}</div>
-                                {creditAnchorsText(r) && (
-                                  <div data-testid="credit-anchors-line">{creditAnchorsText(r)}</div>
-                                )}
-                                {creditNoteLines(r).map((line) => (
-                                  <div key={line}>{line}</div>
-                                ))}
-                                {creditReasonLinksToCollect(r) && <div>{collectLink("credit")}</div>}
-                                {financialResyncNeeded(r) && <div>{collectLink("financials")}</div>}
-                                <KofiaYieldEvidence suggestion={r} />
-                                <CreditRatingEvidence suggestion={r} />
-                                <BondEvidenceBlock projectId={projectId} targetId={selectedTarget} />
-                              </div>
-                            ) : (
-                              `${r.source_label ?? ""} · ${r.as_of ?? ""}`
-                            )}
-                          </td>
-                          <td>
-                            {r.value !== null && (
-                              <button
-                                type="button"
-                                className="btn-ghost btn-sm"
-                                aria-label={
-                                  isErp
-                                    ? t("erpApplyAria", { source: r.source_label ?? "", value: r.value.toFixed(2) })
-                                    : isTax
-                                      ? t("taxRateApplyAria", { source: taxBracketText(r), value: r.value.toFixed(2) })
-                                      : r.key === "credit_spread" && r.rating
-                                        ? t("creditApplyAria", {
-                                            rating: r.rating,
-                                            value: r.value.toFixed(2),
-                                            source: CREDIT_SOURCE_LABEL[r.rating_source ?? ""] ?? "",
-                                          })
-                                        : undefined
-                                }
-                                onClick={() => applyRef(r.key, r)}
-                              >
-                                {APPLY_LABEL[r.key]}
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                      return isErp
-                        ? [rowsFor(x, false), ...(sugg.erp_alternatives ?? []).map((alt) => rowsFor(alt, true))]
-                        : [rowsFor(x, false)];
-                    })}
-                  </tbody>
-                </table>
+                              ) : (
+                                `${r.source_label ?? ""} · ${r.as_of ?? ""}`
+                              )}
+                            </td>
+                            <td>
+                              {r.value !== null && (
+                                <button
+                                  type="button"
+                                  className="btn-ghost btn-sm"
+                                  aria-label={
+                                    isErp
+                                      ? t("erpApplyAria", { source: r.source_label ?? "", value: r.value.toFixed(2) })
+                                      : isTax
+                                        ? t("taxRateApplyAria", { source: taxBracketText(r), value: r.value.toFixed(2) })
+                                        : r.key === "credit_spread" && r.rating
+                                          ? t("creditApplyAria", {
+                                              rating: r.rating,
+                                              value: r.value.toFixed(2),
+                                              source: CREDIT_SOURCE_LABEL[r.rating_source ?? ""] ?? "",
+                                            })
+                                          : undefined
+                                  }
+                                  onClick={() => applyRef(r.key, r)}
+                                >
+                                  {APPLY_LABEL[r.key]}
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                        return isErp
+                          ? [rowsFor(x, false), ...(sugg.erp_alternatives ?? []).map((alt) => rowsFor(alt, true))]
+                          : [rowsFor(x, false)];
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </section>
             )}
           {mode === "direct" ? (
@@ -2005,7 +2009,9 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                       {t("savedTogetherAsKeys")}
                     </span>
                   </h3>
-                  <div className="overflow-x-auto">
+                  {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+                  {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+                  <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
                     <table className="data-table" aria-label={t("waccComponentsToRecord")}>
                       <caption className="sr-only">{t("waccComponentsAndSourcesTo")}</caption>
                       <thead>
@@ -2156,7 +2162,9 @@ export function WaccPanel({ projectId }: { projectId: string }) {
             </span>
           </h3>
           <DerivationTable derivation={view.derivation} />
-          <div className="overflow-x-auto mt-3">
+          {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+          <div className="table-scroll mt-3" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
             <table className="data-table" aria-label={t("savedWaccComponents")}>
               <caption className="sr-only">{t("savedWaccComponentsAssumptionKeys")}</caption>
               <thead>

@@ -1,4 +1,4 @@
-// @version 1.7.1
+// @version 1.8.0
 // design-lint (skills/design-lint) — mechanical enforcement of the Onyx 3.0
 // design guide (docs/design-system/design-guide.md). Fails on:
 //   1. hardcoded hex/rgba/hsl colors in components/app tsx (outside styles.css)
@@ -32,12 +32,19 @@
 //      small allowlist below. Wrong-parent selectors (e.g. .col-num) and
 //      template-literal / expression classNames are not detectable (design
 //      2026-12-09-undefined-class-cleanup D6)
+//  10. WARNING only (exit code unchanged): a <table> with no `table-scroll` within the
+//      14 preceding lines — wide tables live in .table-scroll (role=region, keyboard
+//      focusable; ADR-0088), and a raw overflow-x-auto wrapper is flagged to use it
+//      instead. Opt out per table with a `design-lint-ignore table-scroll: <reason>`
+//      comment on the line above (a reason is required). Promote to an error once the
+//      baseline stays at zero (design 2026-12-09-narrow-viewport-table-overflow D3)
 // Usage: bun scripts/co-newbiz/design-lint.ts
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const WEB = join(import.meta.dirname, "..", "..", "app", "web-next");
 const violations: string[] = [];
+const warnings: string[] = [];
 
 function* walk(dir: string): Generator<string> {
   for (const name of readdirSync(dir)) {
@@ -223,6 +230,22 @@ for (const file of targets) {
       violations.push(`${rel}: actions column without 작업 header — every list-table column must be headed`);
   }
 
+  // 10. table outside .table-scroll — warning level (design 2026-12-09-narrow-viewport-table-overflow D3)
+  {
+    const lines = src.split("\n");
+    lines.forEach((line, i) => {
+      if (!/<table\b/.test(line)) return;
+      if (/design-lint-ignore table-scroll:\s*[^\s*]/.test(lines[i - 1] ?? "")) return;
+      const back = lines.slice(Math.max(0, i - 14), i + 1).join("\n");
+      if (/className=[^\n]*(?<![\w-])table-scroll(?![\w-])/.test(back)) return;
+      warnings.push(
+        /overflow-x-auto|overflow-auto/.test(back)
+          ? `${rel}:${i + 1}: table wrapped in a raw overflow wrapper — use .table-scroll (role=region, ADR-0088)`
+          : `${rel}:${i + 1}: table not inside .table-scroll (ADR-0088) — wrap it, or add "design-lint-ignore table-scroll: <reason>" above`,
+      );
+    });
+  }
+
   // 1. hardcoded colors in tsx — 3/4/6/8-digit hex, rgba(), hsl()
   const hexHits = src.match(/#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b/g) ?? [];
   if (hexHits.length > 0)
@@ -279,6 +302,7 @@ for (const file of targets) {
   }
 }
 
+for (const w of warnings) console.log(`design-lint (warning): ${w}`);
 if (violations.length > 0) {
   console.error(`design-lint: ${violations.length} violation(s)`);
   for (const v of violations) console.error("  -", v);

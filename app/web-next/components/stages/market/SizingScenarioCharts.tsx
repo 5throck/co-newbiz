@@ -40,26 +40,30 @@ export function RegionScenarioChart({ matrix }: { matrix: SizingMatrix }) {const
 export function RegionScenarioTable({ matrix }: { matrix: SizingMatrix }) {const t = useTranslations("stages.s1.sizingScenarioCharts"); const tc = useTranslations("common");
   const globals = SCENARIOS_META.map((s) => matrix.regions.reduce((a, r) => a + regionTotal(matrix, r.code, 4, s.key), 0));
   return (
-    <table className="data-table" aria-label={t("n2030OutlookByScenarioAnd")}>
-      <caption className="sr-only">{t("n2030OutlookByScenarioAnd2")}</caption>
-      <thead><tr><th scope="col">{tc("region")}</th><th scope="col">{t("pessimistic2")}</th><th scope="col">{tc("defaultLabel")}</th><th scope="col">{t("optimistic2")}</th></tr></thead>
-      <tbody>
-        {matrix.regions.map((r) => (
-          <tr key={r.code}>
-            <td className="font-semibold">{r.label}</td>
-            {SCENARIOS_META.map((s) => (
-              <td key={s.key} className="tabular-nums">{r3(regionTotal(matrix, r.code, 4, s.key)).toFixed(3)}</td>
+    // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+    <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+      <table className="data-table" aria-label={t("n2030OutlookByScenarioAnd")}>
+        <caption className="sr-only">{t("n2030OutlookByScenarioAnd2")}</caption>
+        <thead><tr><th scope="col">{tc("region")}</th><th scope="col">{t("pessimistic2")}</th><th scope="col">{tc("defaultLabel")}</th><th scope="col">{t("optimistic2")}</th></tr></thead>
+        <tbody>
+          {matrix.regions.map((r) => (
+            <tr key={r.code}>
+              <td className="font-semibold">{r.label}</td>
+              {SCENARIOS_META.map((s) => (
+                <td key={s.key} className="tabular-nums">{r3(regionTotal(matrix, r.code, 4, s.key)).toFixed(3)}</td>
+              ))}
+            </tr>
+          ))}
+          <tr className="row-selected">
+            <td className="font-semibold">{t("global")}</td>
+            {globals.map((g, i) => (
+              <td key={i} className="tabular-nums font-semibold">{r3(g).toFixed(2)}</td>
             ))}
           </tr>
-        ))}
-        <tr className="row-selected">
-          <td className="font-semibold">{t("global")}</td>
-          {globals.map((g, i) => (
-            <td key={i} className="tabular-nums font-semibold">{r3(g).toFixed(2)}</td>
-          ))}
-        </tr>
-      </tbody>
-    </table>
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -125,29 +129,33 @@ export function YearlySizeStackedBar({ matrix }: { matrix: SizingMatrix }) {cons
 export function YearlyShareTable({ matrix }: { matrix: SizingMatrix }) {const t = useTranslations("stages.s1.sizingScenarioCharts"); const tc = useTranslations("common");
   const { years, shares, totals } = yearlyShareMatrix(matrix);
   return (
-    <table className="data-table mt-3" aria-label={t("regionalShareByYear")}>
-      <caption className="sr-only">{t("regionalShareByYearAnd")}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{tc("region")}</th>
-          {years.map((y) => <th key={y} scope="col">{y} {t("marketShare")}</th>)}
-        </tr>
-      </thead>
-      <tbody>
-        {matrix.regions.map((r) => (
-          <tr key={r.code}>
-            <td className="font-semibold">{r.label}</td>
-            {years.map((_, y) => (
-              <td key={y} className="tabular-nums">{shares[r.code][y].toFixed(1)}%</td>
-            ))}
+    // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+    <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+      <table className="data-table mt-3" aria-label={t("regionalShareByYear")}>
+        <caption className="sr-only">{t("regionalShareByYearAnd")}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{tc("region")}</th>
+            {years.map((y) => <th key={y} scope="col">{y} {t("marketShare")}</th>)}
           </tr>
-        ))}
-        <tr className="row-selected">
-          <td className="font-semibold">{t("globalTotalMarket")}</td>
-          {totals.map((t, y) => <td key={y} className="tabular-nums font-semibold">{t.toFixed(2)}</td>)}
-        </tr>
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {matrix.regions.map((r) => (
+            <tr key={r.code}>
+              <td className="font-semibold">{r.label}</td>
+              {years.map((_, y) => (
+                <td key={y} className="tabular-nums">{shares[r.code][y].toFixed(1)}%</td>
+              ))}
+            </tr>
+          ))}
+          <tr className="row-selected">
+            <td className="font-semibold">{t("globalTotalMarket")}</td>
+            {totals.map((t, y) => <td key={y} className="tabular-nums font-semibold">{t.toFixed(2)}</td>)}
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }
 

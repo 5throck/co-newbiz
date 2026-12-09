@@ -217,21 +217,25 @@ export default function ProxyChainPage() {
       {bindings.length === 0 ? (
         <p className="text-[length:var(--fs-body)] text-[color:var(--muted-fg)]">{t("noBindings")}</p>
       ) : (
-        <table className="data-table">
-          <caption className="sr-only">{t("bindingTableCaption")}</caption>
-          <thead><tr><th scope="col">{t("colIndustry")}</th><th scope="col">{t("colBindRationale")}</th><th scope="col">{t("colBinder")}</th><th scope="col">{tc("status")}</th><th scope="col"></th></tr></thead>
-          <tbody>
-            {bindings.map((b) => (
-              <tr key={b.id}>
-                <td><b>{b.industry_name ?? b.industry_id}</b></td>
-                <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{b.rationale}</td>
-                <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{b.bound_by} · {b.bound_at.slice(0, 10)}</td>
-                <td><span className="status-chip status-green">{t("liveBindingChip")}</span></td>
-                <td>{canAct && <button type="button" className="btn-ghost btn-sm" onClick={() => void retire(b.industry_id)}>{t("retireCta")}</button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+        <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+          <table className="data-table">
+            <caption className="sr-only">{t("bindingTableCaption")}</caption>
+            <thead><tr><th scope="col">{t("colIndustry")}</th><th scope="col">{t("colBindRationale")}</th><th scope="col">{t("colBinder")}</th><th scope="col">{tc("status")}</th><th scope="col"></th></tr></thead>
+            <tbody>
+              {bindings.map((b) => (
+                <tr key={b.id}>
+                  <td><b>{b.industry_name ?? b.industry_id}</b></td>
+                  <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{b.rationale}</td>
+                  <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{b.bound_by} · {b.bound_at.slice(0, 10)}</td>
+                  <td><span className="status-chip status-green">{t("liveBindingChip")}</span></td>
+                  <td>{canAct && <button type="button" className="btn-ghost btn-sm" onClick={() => void retire(b.industry_id)}>{t("retireCta")}</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {canAct && (
         <>

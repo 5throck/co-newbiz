@@ -52,23 +52,27 @@ export function RegistryStatus({ sizing, referenceImplementation }: {
       </p>
       <details className="mt-2">
         <summary className="text-[length:var(--fs-caption)] cursor-pointer text-[color:var(--accent)]">{t("viewAllRegistryRows")}{counts.total}{tc("countSuffixParen")}</summary>
-        <table className="data-table mt-2" aria-label={t("registryRow")}>
-          <caption className="sr-only">{t("registryRowList")}</caption>
-          <thead>
-            <tr><th scope="col">assumption_key</th><th scope="col">kind</th><th scope="col">value</th><th scope="col">anchor_ref</th><th scope="col">TTL</th></tr>
-          </thead>
-          <tbody>
-            {sizing.assumptions.map((a) => (
-              <tr key={a.assumption_key}>
-                <td><code className="text-[length:var(--fs-caption)]">{a.assumption_key}</code></td>
-                <td><span className="status-chip status-in-progress">{a.kind}</span></td>
-                <td className="tabular-nums">{a.value}</td>
-                <td className="text-[length:var(--fs-caption)]">{a.anchor_ref ?? "—"}</td>
-                <td className="tabular-nums">{a.ttl_days ?? "—"}d</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+        <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+          <table className="data-table mt-2" aria-label={t("registryRow")}>
+            <caption className="sr-only">{t("registryRowList")}</caption>
+            <thead>
+              <tr><th scope="col">assumption_key</th><th scope="col">kind</th><th scope="col">value</th><th scope="col">anchor_ref</th><th scope="col">TTL</th></tr>
+            </thead>
+            <tbody>
+              {sizing.assumptions.map((a) => (
+                <tr key={a.assumption_key}>
+                  <td><code className="text-[length:var(--fs-caption)]">{a.assumption_key}</code></td>
+                  <td><span className="status-chip status-in-progress">{a.kind}</span></td>
+                  <td className="tabular-nums">{a.value}</td>
+                  <td className="text-[length:var(--fs-caption)]">{a.anchor_ref ?? "—"}</td>
+                  <td className="tabular-nums">{a.ttl_days ?? "—"}d</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </details>
     </div>
   );

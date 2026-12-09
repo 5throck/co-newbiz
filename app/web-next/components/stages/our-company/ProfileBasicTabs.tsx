@@ -242,32 +242,36 @@ export function ProfileSourcesTab({ ctx, profile }: { ctx: OurCompanyStageState;
               <h3 className="sizing-step-title text-[length:var(--fs-body)] mt-3">
                 {t("dataConfidenceGradeBySection")}
               </h3>
-              <table className="data-table" aria-label={tc("sectionConfidenceGrade")}>
-                <caption className="sr-only">{tc("sectionConfidenceGrade")}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{tc("section")}</th>
-                    <th scope="col">{t("grade")}</th>
-                    <th scope="col">{tc("notes")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {profile.sectionConfidence.map((s, i) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: ledger rows carry no id — section names can repeat across versions, index is the stable key
-                    <tr key={i}>
-                      <td className="font-semibold">{s.section}</td>
-                      <td>
-                        <span
-                          className={`status-chip ${s.grade === "A" || s.grade === "B" ? "status-green" : s.grade === "B-" || s.grade === "C" ? "status-amber" : "status-red"}`}
-                        >
-                          {s.grade}
-                        </span>
-                      </td>
-                      <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{s.note}</td>
+              {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+              {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+              <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                <table className="data-table" aria-label={tc("sectionConfidenceGrade")}>
+                  <caption className="sr-only">{tc("sectionConfidenceGrade")}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{tc("section")}</th>
+                      <th scope="col">{t("grade")}</th>
+                      <th scope="col">{tc("notes")}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {profile.sectionConfidence.map((s, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: ledger rows carry no id — section names can repeat across versions, index is the stable key
+                      <tr key={i}>
+                        <td className="font-semibold">{s.section}</td>
+                        <td>
+                          <span
+                            className={`status-chip ${s.grade === "A" || s.grade === "B" ? "status-green" : s.grade === "B-" || s.grade === "C" ? "status-amber" : "status-red"}`}
+                          >
+                            {s.grade}
+                          </span>
+                        </td>
+                        <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{s.note}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </>
           )}
           {profile.verificationLedger && profile.verificationLedger.length > 0 && (
@@ -277,38 +281,42 @@ export function ProfileSourcesTab({ ctx, profile }: { ctx: OurCompanyStageState;
                 {profile.verificationLedger.length}
                 {t("itemSConfirmedCannotConfirm")}
               </summary>
-              <table className="data-table mt-2" aria-label={t("verificationLedger2")}>
-                <caption className="sr-only">{t("verificationStatusByClaim")}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col" className="w-[34%]">
-                      {tc("items")}
-                    </th>
-                    <th scope="col">{tc("status")}</th>
-                    <th scope="col">{tc("evidence")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {profile.verificationLedger.map((v, i) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: ledger rows carry no id — item names can repeat, index is the stable key
-                    <tr key={i}>
-                      <td className="font-semibold">{v.item}</td>
-                      <td>
-                        <span
-                          className={`status-chip ${v.status === "confirmed" ? "status-green" : v.status === "could_not_verify" ? "status-red" : "status-amber"}`}
-                        >
-                          {v.status === "confirmed"
-                            ? tc("confirm")
-                            : v.status === "could_not_verify"
-                              ? t("cannotConfirm")
-                              : t("judgementNeeded")}
-                        </span>
-                      </td>
-                      <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{v.evidence}</td>
+              {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+              {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+              <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                <table className="data-table mt-2" aria-label={t("verificationLedger2")}>
+                  <caption className="sr-only">{t("verificationStatusByClaim")}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="w-[34%]">
+                        {tc("items")}
+                      </th>
+                      <th scope="col">{tc("status")}</th>
+                      <th scope="col">{tc("evidence")}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {profile.verificationLedger.map((v, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: ledger rows carry no id — item names can repeat, index is the stable key
+                      <tr key={i}>
+                        <td className="font-semibold">{v.item}</td>
+                        <td>
+                          <span
+                            className={`status-chip ${v.status === "confirmed" ? "status-green" : v.status === "could_not_verify" ? "status-red" : "status-amber"}`}
+                          >
+                            {v.status === "confirmed"
+                              ? tc("confirm")
+                              : v.status === "could_not_verify"
+                                ? t("cannotConfirm")
+                                : t("judgementNeeded")}
+                          </span>
+                        </td>
+                        <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{v.evidence}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </details>
           )}
         </div>

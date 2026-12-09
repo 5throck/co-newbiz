@@ -171,58 +171,62 @@ export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selec
               </p>
             )}
           </div>
-          <table className="data-table mb-2" aria-label={t("scoring")}>
-            <caption className="sr-only">{t("scoring2")}</caption>
-            <thead>
-              <tr><th scope="col">{t("criteriaEach")}</th><th scope="col">{t("scoring3")}</th><th scope="col">{tc("evidenceAsterisk")}</th></tr>
-            </thead>
-            <tbody>
-              {scored.map((c) => (
-                <tr key={c.key}>
-                  <td className="text-[length:var(--fs-caption)]">
-                    {tr(c.label)}
-                    <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{tr(c.hint)}</span>
-                    {/* 역량 관련 3기준 — S3 필요 역량 수준 레지스터를 채점 참고로
-                        직접 인용한다(2026-09-15 사용자 요구). */}
-                    {["capability_criticality", "integration_capacity", "speed_to_capability"].includes(c.key) && advisory?.capabilityGap && (
-                      <span className="block text-[length:var(--fs-caption)] mt-0.5" style={{ color: "var(--accent)" }}>
-                        {t("capabilityReference")} {advisory.capabilityGap.total}{t("itemSWithLeadingAnd")} {advisory.capabilityGap.leading + advisory.capabilityGap.average}{t("item")} {advisory.capabilityGap.partial}{t("notHeld3")} {advisory.capabilityGap.none}
-                        {advisory.capabilityGap.coveragePct !== null ? t("holdingRateP12", { p1: advisory.capabilityGap.coveragePct }) : ""}
-                        {advisory.capabilityGap.unmetRows.length > 0 ? t("notHeldP1P2", { p1: advisory.capabilityGap.unmetRows.slice(0, 2).map((r) => r.capability).join(", "), p2: advisory.capabilityGap.unmetRows.length > 2 ? t("others") : "" }) : ""}
-                      </span>
-                    )}
-                  </td>
-                  <td>
-                    <div role="group" aria-label={t("p1Score", { p1: tr(c.label) })} className="flex gap-1">
-                      {[1, 2, 3].map((v) => (
-                        <button
-                          key={v}
-                          type="button"
-                          aria-pressed={c.score === v}
-                          disabled={!canAct}
-                          className={`control-chip ${c.score === v ? "status-green" : ""}`}
-                          onClick={() => setScore(c.key, { score: v })}
-                        >
-                          {v} · {SCORE_LABEL(tr)[v]}
-                        </button>
-                      ))}
-                    </div>
-                  </td>
-                  <td>
-                    <input
-                      value={c.note}
-                      disabled={!canAct}
-                      onChange={(e) => setScore(c.key, { note: e.target.value })}
-                      placeholder={t("scoreEvidenceCitingS1And")}
-                      aria-label={t("p1Evidence", { p1: c.label })}
-                      className="sizing-new-input sizing-new-input-sm"
-                      style={{ width: "100%" }}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+          <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+            <table className="data-table mb-2" aria-label={t("scoring")}>
+              <caption className="sr-only">{t("scoring2")}</caption>
+              <thead>
+                <tr><th scope="col">{t("criteriaEach")}</th><th scope="col">{t("scoring3")}</th><th scope="col">{tc("evidenceAsterisk")}</th></tr>
+              </thead>
+              <tbody>
+                {scored.map((c) => (
+                  <tr key={c.key}>
+                    <td className="text-[length:var(--fs-caption)]">
+                      {tr(c.label)}
+                      <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{tr(c.hint)}</span>
+                      {/* 역량 관련 3기준 — S3 필요 역량 수준 레지스터를 채점 참고로
+                          직접 인용한다(2026-09-15 사용자 요구). */}
+                      {["capability_criticality", "integration_capacity", "speed_to_capability"].includes(c.key) && advisory?.capabilityGap && (
+                        <span className="block text-[length:var(--fs-caption)] mt-0.5" style={{ color: "var(--accent)" }}>
+                          {t("capabilityReference")} {advisory.capabilityGap.total}{t("itemSWithLeadingAnd")} {advisory.capabilityGap.leading + advisory.capabilityGap.average}{t("item")} {advisory.capabilityGap.partial}{t("notHeld3")} {advisory.capabilityGap.none}
+                          {advisory.capabilityGap.coveragePct !== null ? t("holdingRateP12", { p1: advisory.capabilityGap.coveragePct }) : ""}
+                          {advisory.capabilityGap.unmetRows.length > 0 ? t("notHeldP1P2", { p1: advisory.capabilityGap.unmetRows.slice(0, 2).map((r) => r.capability).join(", "), p2: advisory.capabilityGap.unmetRows.length > 2 ? t("others") : "" }) : ""}
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <div role="group" aria-label={t("p1Score", { p1: tr(c.label) })} className="flex gap-1">
+                        {[1, 2, 3].map((v) => (
+                          <button
+                            key={v}
+                            type="button"
+                            aria-pressed={c.score === v}
+                            disabled={!canAct}
+                            className={`control-chip ${c.score === v ? "status-green" : ""}`}
+                            onClick={() => setScore(c.key, { score: v })}
+                          >
+                            {v} · {SCORE_LABEL(tr)[v]}
+                          </button>
+                        ))}
+                      </div>
+                    </td>
+                    <td>
+                      <input
+                        value={c.note}
+                        disabled={!canAct}
+                        onChange={(e) => setScore(c.key, { note: e.target.value })}
+                        placeholder={t("scoreEvidenceCitingS1And")}
+                        aria-label={t("p1Evidence", { p1: c.label })}
+                        className="sizing-new-input sizing-new-input-sm"
+                        style={{ width: "100%" }}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <div className="flex flex-wrap items-center gap-2 mb-3">
             {canAct && (
               <button type="button" className="btn-ghost" disabled={draftSaving} onClick={() => void performSaveDraft()}>
@@ -244,24 +248,28 @@ export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selec
               <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
                 {t("notAiItScoresThe")}
               </p>
-              <table className="data-table" aria-label={t("judgementRule")}>
-                <caption className="sr-only">{t("judgementRule2")}</caption>
-                <thead>
-                  <tr><th scope="col">{tc("signal")}</th><th scope="col">{t("judgementCriteria")}</th><th scope="col">{tc("direction")}</th><th scope="col">{tc("weight")}</th></tr>
-                </thead>
-                <tbody>
-                  <tr><td className="cell-primary">{t("marketGrowthS1")}</td><td>{t("cagrOrMoreHighGrowth")}</td><td>Greenfield</td><td>3</td></tr>
-                  <tr><td className="cell-primary">{t("marketGrowthS12")}</td><td>{t("cagrUnderMatureMarket")}</td><td>Brownfield</td><td>2</td></tr>
-                  <tr><td className="cell-primary">{t("competitiveStructureS1")}</td><td>{t("monopolyOrConcentratedMarket")}</td><td>Brownfield</td><td>2</td></tr>
-                  <tr><td className="cell-primary">{t("competitiveStructureS12")}</td><td>{t("dispersedOrUnclear")}</td><td>{tc("neutral")}</td><td>1</td></tr>
-                  <tr><td className="cell-primary">{t("confirmSynergyS3")}</td><td>{t("score60OrMore")}</td><td>Brownfield</td><td>2</td></tr>
-                  <tr><td className="cell-primary">{t("confirmSynergyS32")}</td><td>{t("scoreUnder60")}</td><td>{tc("neutral")}</td><td>2</td></tr>
-                  <tr><td className="cell-primary">{t("synergyRecommendationS3")}</td><td>{t("recommendationValueBeforeHumanConfirmation")}</td><td>{tc("neutral")}</td><td>1</td></tr>
-                  <tr><td className="cell-primary">{tc("holdingRateS3")}</td><td>{t("heldCapabilitiesOrMore")}</td><td>Greenfield</td><td>2</td></tr>
-                  <tr><td className="cell-primary">{tc("holdingRateS3")}</td><td>{t("heldCapabilitiesOrLess")}</td><td>Brownfield</td><td>2</td></tr>
-                  <tr><td className="cell-primary">{tc("holdingRateS3")}</td><td>{t("middle")}</td><td>{tc("neutral")}</td><td>1</td></tr>
-                </tbody>
-              </table>
+              {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+              {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+              <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                <table className="data-table" aria-label={t("judgementRule")}>
+                  <caption className="sr-only">{t("judgementRule2")}</caption>
+                  <thead>
+                    <tr><th scope="col">{tc("signal")}</th><th scope="col">{t("judgementCriteria")}</th><th scope="col">{tc("direction")}</th><th scope="col">{tc("weight")}</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td className="cell-primary">{t("marketGrowthS1")}</td><td>{t("cagrOrMoreHighGrowth")}</td><td>Greenfield</td><td>3</td></tr>
+                    <tr><td className="cell-primary">{t("marketGrowthS12")}</td><td>{t("cagrUnderMatureMarket")}</td><td>Brownfield</td><td>2</td></tr>
+                    <tr><td className="cell-primary">{t("competitiveStructureS1")}</td><td>{t("monopolyOrConcentratedMarket")}</td><td>Brownfield</td><td>2</td></tr>
+                    <tr><td className="cell-primary">{t("competitiveStructureS12")}</td><td>{t("dispersedOrUnclear")}</td><td>{tc("neutral")}</td><td>1</td></tr>
+                    <tr><td className="cell-primary">{t("confirmSynergyS3")}</td><td>{t("score60OrMore")}</td><td>Brownfield</td><td>2</td></tr>
+                    <tr><td className="cell-primary">{t("confirmSynergyS32")}</td><td>{t("scoreUnder60")}</td><td>{tc("neutral")}</td><td>2</td></tr>
+                    <tr><td className="cell-primary">{t("synergyRecommendationS3")}</td><td>{t("recommendationValueBeforeHumanConfirmation")}</td><td>{tc("neutral")}</td><td>1</td></tr>
+                    <tr><td className="cell-primary">{tc("holdingRateS3")}</td><td>{t("heldCapabilitiesOrMore")}</td><td>Greenfield</td><td>2</td></tr>
+                    <tr><td className="cell-primary">{tc("holdingRateS3")}</td><td>{t("heldCapabilitiesOrLess")}</td><td>Brownfield</td><td>2</td></tr>
+                    <tr><td className="cell-primary">{tc("holdingRateS3")}</td><td>{t("middle")}</td><td>{tc("neutral")}</td><td>1</td></tr>
+                  </tbody>
+                </table>
+              </div>
               <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-3 mb-1">
                 {t("accompanyingInformationWhenTheUnderlying")}
               </p>

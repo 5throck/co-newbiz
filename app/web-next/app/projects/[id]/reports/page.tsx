@@ -179,39 +179,43 @@ export default function ReportsPage() {
       {!view ? <p>{tc("loading")}</p> : view.reports.length === 0 ? (
         <p className="text-[length:var(--fs-body)] text-[color:var(--muted-fg)]">{showArchived ? t("emptyArchived") : t("emptyLead")}<b>{t("emptyBold")}</b>{showArchived ? "" : t("emptyTail")}</p>
       ) : (
-        <table className="data-table">
-          <caption className="sr-only">{t("historyCaption")}</caption>
-          <thead><tr><th scope="col">{t("thTitle")}</th><th scope="col">{t("thCreated")}</th><th scope="col">{t("thRenders")}</th><th scope="col">{tc("status")}</th><th scope="col">{t("thManage")}</th></tr></thead>
-          <tbody>
-            {view.reports.map((r) => {
-              const renders = (view.renders ?? []).filter((x) => x.snapshot_id === r.id);
-              return (
-                <tr key={r.id}>
-                  <td><b>{r.title}</b><div className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{r.created_at.slice(0, 10)} · {r.created_by}</div></td>
-                  <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{r.created_at.slice(0, 16).replace("T", " ")}</td>
-                  <td>
-                    {renders.length === 0
-                      ? <span className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">—</span>
-                      : renders.map((x) => (
-                        <a key={x.format} className="text-[color:var(--accent)] font-bold text-[length:var(--fs-caption)] mr-2" href={`/api/projects/${encodeURIComponent(projectId)}/reports/${encodeURIComponent(r.id)}/render/${x.format}`}>
-                          snapshot.{x.format}
-                        </a>
-                      ))}
-                  </td>
-                  <td>{r.archived_at
-                    ? <span className="status-chip status-gray" title={t("archivedTitle", { date: r.archived_at.slice(0, 10) })}>{t("archivedChip")}</span>
-                    : renders.length > 0 ? <span className="status-chip status-green">{t("renderedChip")}</span> : <span className="status-chip status-not-started">{t("bodyOnlyChip")}</span>}</td>
-                  <td>
-                    <button type="button" className="btn-ghost btn-sm mr-1" onClick={() => void openSnapshot(r)} title={t("openBodyTitle")}>{t("openBodyBtn")}</button>
-                    {canAct && !r.archived_at && (
-                      <button type="button" className="btn-danger btn-sm" onClick={() => archive(r)} title={t("archiveBtnTitle")}>{t("archiveLabel")}</button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+        <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+          <table className="data-table">
+            <caption className="sr-only">{t("historyCaption")}</caption>
+            <thead><tr><th scope="col">{t("thTitle")}</th><th scope="col">{t("thCreated")}</th><th scope="col">{t("thRenders")}</th><th scope="col">{tc("status")}</th><th scope="col">{t("thManage")}</th></tr></thead>
+            <tbody>
+              {view.reports.map((r) => {
+                const renders = (view.renders ?? []).filter((x) => x.snapshot_id === r.id);
+                return (
+                  <tr key={r.id}>
+                    <td><b>{r.title}</b><div className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{r.created_at.slice(0, 10)} · {r.created_by}</div></td>
+                    <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{r.created_at.slice(0, 16).replace("T", " ")}</td>
+                    <td>
+                      {renders.length === 0
+                        ? <span className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">—</span>
+                        : renders.map((x) => (
+                          <a key={x.format} className="text-[color:var(--accent)] font-bold text-[length:var(--fs-caption)] mr-2" href={`/api/projects/${encodeURIComponent(projectId)}/reports/${encodeURIComponent(r.id)}/render/${x.format}`}>
+                            snapshot.{x.format}
+                          </a>
+                        ))}
+                    </td>
+                    <td>{r.archived_at
+                      ? <span className="status-chip status-gray" title={t("archivedTitle", { date: r.archived_at.slice(0, 10) })}>{t("archivedChip")}</span>
+                      : renders.length > 0 ? <span className="status-chip status-green">{t("renderedChip")}</span> : <span className="status-chip status-not-started">{t("bodyOnlyChip")}</span>}</td>
+                    <td>
+                      <button type="button" className="btn-ghost btn-sm mr-1" onClick={() => void openSnapshot(r)} title={t("openBodyTitle")}>{t("openBodyBtn")}</button>
+                      {canAct && !r.archived_at && (
+                        <button type="button" className="btn-danger btn-sm" onClick={() => archive(r)} title={t("archiveBtnTitle")}>{t("archiveLabel")}</button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
     {confirmDialog}

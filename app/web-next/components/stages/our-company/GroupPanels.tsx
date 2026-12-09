@@ -69,7 +69,7 @@ export function GroupSelectPanel({ ctx }: { ctx: OurCompanyStageState }) {const 
   );
 }
 
-export function ProfileSummaryPanel({ ctx }: { ctx: OurCompanyStageState }) {const t = useTranslations("components.ourCompany.groupPanels");
+export function ProfileSummaryPanel({ ctx }: { ctx: OurCompanyStageState }) {const t = useTranslations("components.ourCompany.groupPanels"); const tc = useTranslations("common");
   const { selectedGroup } = ctx;
   return (
     <>{selectedGroup && (() => {
@@ -97,28 +97,32 @@ export function ProfileSummaryPanel({ ctx }: { ctx: OurCompanyStageState }) {con
             <p className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
               {t("aQualitativeMatrixConvertingHow")}
             </p>
-            <table className="data-table" aria-label={t("synergy2")}>
-              <caption className="sr-only">{t("synergyMatrix")}</caption>
-              <thead>
-                <tr><th scope="col">{t("affiliateA")}</th><th scope="col">{t("affiliateB")}</th><th scope="col">{t("overlappingIndustries")}</th><th scope="col" className="w-[7rem]">{t("synergyMetrics")}</th></tr>
-              </thead>
-              <tbody>
-                {pairs.map((pr) => (
-                  <tr key={`${pr.a}-${pr.b}`}>
-                    <td className="font-semibold">{pr.a}</td>
-                    <td className="font-semibold">{pr.b}</td>
-                    <td>
-                      <div className="flex flex-wrap gap-1">
-                        {pr.shared.map((x) => <span key={x} className="status-chip status-in-progress">{x}</span>)}
-                      </div>
-                    </td>
-                    <td className="tabular-nums">
-                      <span className={`status-chip ${pr.score >= 60 ? "status-green" : pr.score >= 30 ? "status-amber" : "status-not-started"}`}>{pr.score}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+              <table className="data-table" aria-label={t("synergy2")}>
+                <caption className="sr-only">{t("synergyMatrix")}</caption>
+                <thead>
+                  <tr><th scope="col">{t("affiliateA")}</th><th scope="col">{t("affiliateB")}</th><th scope="col">{t("overlappingIndustries")}</th><th scope="col" className="w-[7rem]">{t("synergyMetrics")}</th></tr>
+                </thead>
+                <tbody>
+                  {pairs.map((pr) => (
+                    <tr key={`${pr.a}-${pr.b}`}>
+                      <td className="font-semibold">{pr.a}</td>
+                      <td className="font-semibold">{pr.b}</td>
+                      <td>
+                        <div className="flex flex-wrap gap-1">
+                          {pr.shared.map((x) => <span key={x} className="status-chip status-in-progress">{x}</span>)}
+                        </div>
+                      </td>
+                      <td className="tabular-nums">
+                        <span className={`status-chip ${pr.score >= 60 ? "status-green" : pr.score >= 30 ? "status-amber" : "status-not-started"}`}>{pr.score}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         );
       })()}</>

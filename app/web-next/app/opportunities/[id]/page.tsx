@@ -726,35 +726,39 @@ export function OpportunityDetail() {
               <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">
                 {t("historySummary", { p1: sketchVersions.length })}
               </summary>
-              <table className="data-table mt-2" aria-label={t("historyTableAria")}>
-                <caption className="sr-only">{t("historyTableCaption")}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{t("colVersion")}</th>
-                    <th scope="col">{t("colSource")}</th>
-                    <th scope="col">{t("colDate")}</th>
-                    <th scope="col"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sketchVersions.map((v) => (
-                    <tr key={v.version_no}>
-                      <td className="tabular-nums">v{v.version_no}</td>
-                      <td>{v.source === "llm" ? t("sourceAi") : t("sourceSynthesis")}</td>
-                      <td className="tabular-nums">{v.created_at.slice(0, 10)}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn-ghost btn-sm"
-                          onClick={() => void openVersion(v.version_no)}
-                        >
-                          {t("openButton")}
-                        </button>
-                      </td>
+              {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+              {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+              <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                <table className="data-table mt-2" aria-label={t("historyTableAria")}>
+                  <caption className="sr-only">{t("historyTableCaption")}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{t("colVersion")}</th>
+                      <th scope="col">{t("colSource")}</th>
+                      <th scope="col">{t("colDate")}</th>
+                      <th scope="col"></th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {sketchVersions.map((v) => (
+                      <tr key={v.version_no}>
+                        <td className="tabular-nums">v{v.version_no}</td>
+                        <td>{v.source === "llm" ? t("sourceAi") : t("sourceSynthesis")}</td>
+                        <td className="tabular-nums">{v.created_at.slice(0, 10)}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn-ghost btn-sm"
+                            onClick={() => void openVersion(v.version_no)}
+                          >
+                            {t("openButton")}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </details>
           )}
         </section>

@@ -35,29 +35,33 @@ function TimelineView() {
       {error && <PageState state="error" errorText={error} onRetry={() => window.location.reload()} />}
       <section className="market-section" aria-label={t("sectionAria")}>
         {stages === null ? <PageState state="loading" /> : (
-          <table className="data-table" aria-label={t("tableAria")}>
-            <caption className="sr-only">{t("caption")}</caption>
-            <thead><tr><th>{tc("stage")}</th><th>{t("thSlaTarget")}</th><th style={{ width: "38%" }}>{t("thElapsed")}</th><th className="col-num">{t("thElapsedVsTarget")}</th><th>{tc("status")}</th></tr></thead>
-            <tbody>{stages.map((s) => (
-              <tr key={s.stage_id} className={s.sla_breach ? "row-selected" : undefined}>
-                <td className="font-semibold">{s.stage_id}</td>
-                <td className="tabular-nums">{s.not_applicable ? "—" : s.sla_set ? t("daysValue", { n: s.sla_target_days ?? 0 }) : <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("notSet")}</span>}</td>
-                <td>
-                  <div style={{ position: "relative", height: 12, background: "var(--bg)", borderRadius: 6 }}>
-                    <div style={{ position: "absolute", left: 0, top: 0, bottom: 0,
-                      width: `${Math.min(100, ((s.elapsed_days ?? 0) / maxElapsed) * 100)}%`,
-                      background: s.sla_breach ? "var(--red-fg)" : s.in_progress ? "var(--accent)" : "var(--green-fg)",
-                      opacity: 0.75, borderRadius: 6 }} />
-                  </div>
-                </td>
-                <td className="col-num tabular-nums">{s.elapsed_days != null ? t("elapsedCell", { days: s.elapsed_days, target: s.sla_set ? ` / ${t("daysValue", { n: s.sla_target_days ?? 0 })}` : "" }) : "—"}</td>
-                <td>{s.not_applicable ? <span className="status-chip status-gray">{t("chipNA")}</span> : s.sla_breach ? <span className="status-chip status-red">{t("chipBreach")}</span>
-                  : s.in_progress ? <span className="status-chip status-amber">{t("chipInProgress")}</span>
-                  : s.status === "complete" || s.elapsed_days != null ? <span className="status-chip status-green">{t("chipComplete")}</span>
-                  : <span className="status-chip status-gray">{t("chipWaiting")}</span>}</td>
-              </tr>
-            ))}</tbody>
-          </table>
+          // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+          <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+            <table className="data-table" aria-label={t("tableAria")}>
+              <caption className="sr-only">{t("caption")}</caption>
+              <thead><tr><th>{tc("stage")}</th><th>{t("thSlaTarget")}</th><th style={{ width: "38%" }}>{t("thElapsed")}</th><th className="col-num">{t("thElapsedVsTarget")}</th><th>{tc("status")}</th></tr></thead>
+              <tbody>{stages.map((s) => (
+                <tr key={s.stage_id} className={s.sla_breach ? "row-selected" : undefined}>
+                  <td className="font-semibold">{s.stage_id}</td>
+                  <td className="tabular-nums">{s.not_applicable ? "—" : s.sla_set ? t("daysValue", { n: s.sla_target_days ?? 0 }) : <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("notSet")}</span>}</td>
+                  <td>
+                    <div style={{ position: "relative", height: 12, background: "var(--bg)", borderRadius: 6 }}>
+                      <div style={{ position: "absolute", left: 0, top: 0, bottom: 0,
+                        width: `${Math.min(100, ((s.elapsed_days ?? 0) / maxElapsed) * 100)}%`,
+                        background: s.sla_breach ? "var(--red-fg)" : s.in_progress ? "var(--accent)" : "var(--green-fg)",
+                        opacity: 0.75, borderRadius: 6 }} />
+                    </div>
+                  </td>
+                  <td className="col-num tabular-nums">{s.elapsed_days != null ? t("elapsedCell", { days: s.elapsed_days, target: s.sla_set ? ` / ${t("daysValue", { n: s.sla_target_days ?? 0 })}` : "" }) : "—"}</td>
+                  <td>{s.not_applicable ? <span className="status-chip status-gray">{t("chipNA")}</span> : s.sla_breach ? <span className="status-chip status-red">{t("chipBreach")}</span>
+                    : s.in_progress ? <span className="status-chip status-amber">{t("chipInProgress")}</span>
+                    : s.status === "complete" || s.elapsed_days != null ? <span className="status-chip status-green">{t("chipComplete")}</span>
+                    : <span className="status-chip status-gray">{t("chipWaiting")}</span>}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
         )}
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginTop: 8, marginBottom: 0 }}>
           {t("footnoteLead")}<a href="#" className="text-[color:var(--accent)] underline">{t("footnoteLink")}</a>{t("footnoteTail")}
