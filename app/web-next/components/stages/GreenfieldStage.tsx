@@ -2443,7 +2443,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                   {effA.rampShiftHalfYears}
                   {t("lowestHighestCombinationNoSampling")}
                 </p>
-                <div className="invest-item-error" role="alert" data-testid="invest-sim-param-error">
+                <div className="text-[color:var(--red-fg)]" role="alert" data-testid="invest-sim-param-error">
                   {simOvError}
                 </div>
                 <div className="flex flex-wrap gap-2 items-end mb-2" data-testid="invest-sim-params">
@@ -2614,12 +2614,12 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                     </button>
                   </div>
                   {simInputError && (
-                    <div className="invest-item-error" role="alert" data-testid="invest-sim-input-error">
+                    <div className="text-[color:var(--red-fg)]" role="alert" data-testid="invest-sim-input-error">
                       {simInputError}
                     </div>
                   )}
                   {simRunError && (
-                    <div className="invest-item-error" role="alert" data-testid="invest-sim-run-error">
+                    <div className="text-[color:var(--red-fg)]" role="alert" data-testid="invest-sim-run-error">
                       {simRunError}
                     </div>
                   )}

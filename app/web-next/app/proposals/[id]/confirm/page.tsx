@@ -298,14 +298,14 @@ export default function ProposalConfirmPage() {
                         rows={3}
                       />
                     ) : (
-                      <span className="pre-wrap">{show(value)}</span>
+                      <span className="whitespace-pre-wrap">{show(value)}</span>
                     )}
                   </dd>
                 </div>
               ))}
               <div>
                 <dt>{t("dtRationale")}</dt>
-                <dd className="pre-wrap">{proposal.rationale}</dd>
+                <dd className="whitespace-pre-wrap">{proposal.rationale}</dd>
               </div>
               <div>
                 <dt>{t("dtEvidence")}</dt>
@@ -318,8 +318,8 @@ export default function ProposalConfirmPage() {
                 <ul>
                   {changes.map((c) => (
                     <li key={c.key}>
-                      <strong>{c.key}</strong>: {t("diffBefore")} <span className="pre-wrap">{show(c.before)}</span>{" "}
-                      {t("diffAfter")} <span className="pre-wrap">{show(c.after)}</span>
+                      <strong>{c.key}</strong>: {t("diffBefore")} <span className="whitespace-pre-wrap">{show(c.before)}</span>{" "}
+                      {t("diffAfter")} <span className="whitespace-pre-wrap">{show(c.after)}</span>
                     </li>
                   ))}
                 </ul>

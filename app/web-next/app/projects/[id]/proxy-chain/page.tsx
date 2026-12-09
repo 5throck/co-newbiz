@@ -361,7 +361,7 @@ export default function ProxyChainPage() {
       {!view || view.proxyLinks.length === 0 ? (
         <div>
           <p className="text-[length:var(--fs-body)] text-[color:var(--muted-fg)]">{t("noCalibratedPre")}<b>{t("calibrateRunName")}</b>{t("noCalibratedPost")}</p>
-          <div className="callout-warn mt-2"><b>{t("dataDependencyTitle")}</b>{t("dataDependencyPre")}<b>{t("observedSeries")}</b>{t("dataDependencyPost")}</div>
+          <div className="mt-2 p-2 rounded-[var(--radius-sm)] text-[length:var(--fs-caption)] bg-[color:var(--amber-bg)] text-[color:var(--amber-fg)] border border-[color:var(--amber-border)]"><b>{t("dataDependencyTitle")}</b>{t("dataDependencyPre")}<b>{t("observedSeries")}</b>{t("dataDependencyPost")}</div>
         </div>
       ) : (
         <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>

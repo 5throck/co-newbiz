@@ -311,7 +311,7 @@ export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
                       >
                         <b>{c.name_ko}</b>
                         {c.dart_corp_code && (
-                          <span className="mono text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                          <span className="font-mono text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                             {c.dart_corp_code}
                           </span>
                         )}

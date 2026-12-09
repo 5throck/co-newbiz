@@ -86,7 +86,7 @@ function BacktestView() {
   return (
     <main>
       <StageTabs projectId={id} />
-      <h1>{t("heading")} <span className="chip gray">{t("orgChip")}</span></h1>
+      <h1>{t("heading")} <span className="status-chip status-gray">{t("orgChip")}</span></h1>
       <p className="objective">{t("objective")}</p>
       {error && <PageState state="error" errorText={error} onRetry={() => window.location.reload()} />}
 

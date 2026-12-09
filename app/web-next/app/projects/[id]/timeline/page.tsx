@@ -51,10 +51,10 @@ function TimelineView() {
                   </div>
                 </td>
                 <td className="col-num tabular-nums">{s.elapsed_days != null ? t("elapsedCell", { days: s.elapsed_days, target: s.sla_set ? ` / ${t("daysValue", { n: s.sla_target_days ?? 0 })}` : "" }) : "—"}</td>
-                <td>{s.not_applicable ? <span className="chip gray">{t("chipNA")}</span> : s.sla_breach ? <span className="status-chip status-red">{t("chipBreach")}</span>
+                <td>{s.not_applicable ? <span className="status-chip status-gray">{t("chipNA")}</span> : s.sla_breach ? <span className="status-chip status-red">{t("chipBreach")}</span>
                   : s.in_progress ? <span className="status-chip status-amber">{t("chipInProgress")}</span>
                   : s.status === "complete" || s.elapsed_days != null ? <span className="status-chip status-green">{t("chipComplete")}</span>
-                  : <span className="chip gray">{t("chipWaiting")}</span>}</td>
+                  : <span className="status-chip status-gray">{t("chipWaiting")}</span>}</td>
               </tr>
             ))}</tbody>
           </table>

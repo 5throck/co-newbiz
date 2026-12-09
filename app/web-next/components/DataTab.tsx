@@ -143,11 +143,11 @@ export function DataTab() {
                   </td>
                   <td>
                     {s.stale ? (
-                      <span className="stale-badge">
+                      <span className="status-chip status-amber">
                         <span aria-hidden="true">■</span> 갱신 지연 ({s.days_since_fetch === null ? "수집 이력 없음" : `${s.days_since_fetch}일 경과`})
                       </span>
                     ) : (
-                      <span className="fresh-badge">
+                      <span className="status-chip status-green">
                         <span aria-hidden="true">●</span> 수집 {s.days_since_fetch}일 전
                       </span>
                     )}
