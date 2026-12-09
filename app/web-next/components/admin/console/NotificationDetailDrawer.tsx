@@ -51,24 +51,28 @@ export function NotificationDetailDrawer({ id, onClose }: { id: string; onClose:
         {detail !== null && (
           <>
             <h3 className="mt-2 mb-1 text-[length:var(--fs-body)] font-semibold">{t("metaHeading")}</h3>
-            <table className="data-table" aria-label={t("metaHeading")}>
-              <caption className="sr-only">{t("metaHeading")}</caption>
-              <tbody>
-                <tr><th scope="row">{t("colTitle")}</th><td>{detail.title ?? t("titleNone")}</td></tr>
-                <tr><th scope="row">{t("colSeverity")}</th><td><SeverityChip severity={detail.severity} /></td></tr>
-                <tr><th scope="row">{t("colTrigger")}</th><td>{label("trigger", detail.trigger_type)}</td></tr>
-                <tr><th scope="row">{t("metaUser")}</th><td>{detail.user_id}</td></tr>
-                <tr><th scope="row">{t("metaProject")}</th><td>
-                  {detail.project ? <Link className="text-[color:var(--accent)] underline" href={`/projects/${detail.project.id}`}>{detail.project.project_no ?? detail.project.id}</Link> : "—"}
-                </td></tr>
-                <tr><th scope="row">{t("metaChannelBound")}</th><td>{label("channel", detail.channel)}</td></tr>
-                <tr><th scope="row">{t("metaBundle")}</th><td>{detail.bundle}</td></tr>
-                <tr><th scope="row">{t("colTime")}</th><td>{formatDateTime(detail.sent_at, locale)}</td></tr>
-                <tr><th scope="row">{t("colRead")}</th><td>{detail.read_at ? t("read") : t("unread")}{detail.read_at ? ` · ${formatDateTime(detail.read_at, locale)}` : ""}</td></tr>
-                <tr><th scope="row">{t("metaDedupe")}</th><td>{detail.dedupe_key ? <code className="font-mono text-[length:var(--fs-caption)]">{detail.dedupe_key}</code> : "—"}</td></tr>
-                <tr><th scope="row">{t("metaSourceRef")}</th><td>{detail.source_ref ? <code className="font-mono text-[length:var(--fs-caption)]">{detail.source_ref}</code> : "—"}</td></tr>
-              </tbody>
-            </table>
+            {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+              <table className="data-table" aria-label={t("metaHeading")}>
+                <caption className="sr-only">{t("metaHeading")}</caption>
+                <tbody>
+                  <tr><th scope="row">{t("colTitle")}</th><td>{detail.title ?? t("titleNone")}</td></tr>
+                  <tr><th scope="row">{t("colSeverity")}</th><td><SeverityChip severity={detail.severity} /></td></tr>
+                  <tr><th scope="row">{t("colTrigger")}</th><td>{label("trigger", detail.trigger_type)}</td></tr>
+                  <tr><th scope="row">{t("metaUser")}</th><td>{detail.user_id}</td></tr>
+                  <tr><th scope="row">{t("metaProject")}</th><td>
+                    {detail.project ? <Link className="text-[color:var(--accent)] underline" href={`/projects/${detail.project.id}`}>{detail.project.project_no ?? detail.project.id}</Link> : "—"}
+                  </td></tr>
+                  <tr><th scope="row">{t("metaChannelBound")}</th><td>{label("channel", detail.channel)}</td></tr>
+                  <tr><th scope="row">{t("metaBundle")}</th><td>{detail.bundle}</td></tr>
+                  <tr><th scope="row">{t("colTime")}</th><td>{formatDateTime(detail.sent_at, locale)}</td></tr>
+                  <tr><th scope="row">{t("colRead")}</th><td>{detail.read_at ? t("read") : t("unread")}{detail.read_at ? ` · ${formatDateTime(detail.read_at, locale)}` : ""}</td></tr>
+                  <tr><th scope="row">{t("metaDedupe")}</th><td>{detail.dedupe_key ? <code className="font-mono text-[length:var(--fs-caption)]">{detail.dedupe_key}</code> : "—"}</td></tr>
+                  <tr><th scope="row">{t("metaSourceRef")}</th><td>{detail.source_ref ? <code className="font-mono text-[length:var(--fs-caption)]">{detail.source_ref}</code> : "—"}</td></tr>
+                </tbody>
+              </table>
+            </div>
 
             <details className="mt-3">
               <summary className="cursor-pointer text-[length:var(--fs-body)] font-semibold">{t("payloadSummary")}</summary>

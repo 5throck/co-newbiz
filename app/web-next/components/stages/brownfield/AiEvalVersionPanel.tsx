@@ -40,81 +40,86 @@ function Cell({ cell, category }: { cell: CompareCell; category: DraftCategory }
 /** Pure table: `versions` newest first, each carrying its payload. Exported for render tests. */
 export function VersionTable({ category, versions }: { category: DraftCategory; versions: VersionRow[] }) {
   const t = useTranslations("stages.s67.aiEval");
+  const tc = useTranslations("common");
   const { columns, rows, scores } = buildComparison(versions);
   if (columns.length === 0) return null;
   return (
-    <table className="data-table mt-1" aria-label={t("versionTableLabel", { category: t(`category.${category}`) })}>
-      <thead>
-        <tr>
-          <th scope="col">{t(`category.${category}`)}</th>
-          {columns.map((v) => (
-            <th key={v.id} scope="col">
-              v{v.version_no}
-              <span className="block text-[length:var(--fs-caption)] font-normal">
-                {t("appliedReviewed", { k: v.applied_count, r: v.reviewed_count })}
-              </span>
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <th scope="row">{t("versionScore")}</th>
-          {scores.map((s) => (
-            <td key={s.version_no} className="tabular-nums">
-              {s.score ?? "—"}
-              {s.delta !== null && s.delta !== 0 && (
-                <span className="text-[color:var(--muted-fg)]">
-                  {" "}
-                  ({s.delta > 0 ? "+" : ""}
-                  {s.delta})
+    // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+    <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+      <table className="data-table mt-1" aria-label={t("versionTableLabel", { category: t(`category.${category}`) })}>
+        <thead>
+          <tr>
+            <th scope="col">{t(`category.${category}`)}</th>
+            {columns.map((v) => (
+              <th key={v.id} scope="col">
+                v{v.version_no}
+                <span className="block text-[length:var(--fs-caption)] font-normal">
+                  {t("appliedReviewed", { k: v.applied_count, r: v.reviewed_count })}
                 </span>
-              )}
-              {(() => {
-                const v = columns.find((c) => c.version_no === s.version_no);
-                const total = v ? v.proposed_count + v.unverified_count : 0;
-                return v && total > 0 ? (
-                  <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                    {t("versionCoverage", { judged: v.proposed_count, total, k: v.unverified_count })}
-                  </span>
-                ) : null;
-              })()}
-            </td>
-          ))}
-        </tr>
-        {rows.map((r) => (
-          <tr key={r.criterion_id}>
-            <th scope="row">{r.label}</th>
-            {r.cells.map((c, i) => {
-              const snap = (v: VersionRow | undefined) =>
-                v?.payload?.criteria_snapshot.find((s) => s.criterion_id === r.criterion_id)?.rubric ?? null;
-              const line = rubricLine(snap(columns[i]));
-              const older = columns[i + 1];
-              const ruleChanged = !!line && !!older?.payload && rubricChanged(snap(columns[i]), snap(older));
-              return (
-                <td key={columns[i].id}>
-                  <Cell cell={c} category={category} />
-                  {line && (
-                    <span
-                      className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
-                      title={t("thresholdsUsed")}
-                    >
-                      {line}
-                      {ruleChanged && (
-                        <span className="ai-changed-mark">
-                          {" "}
-                          <span aria-hidden="true">△</span> {t("rubricChanged")}
-                        </span>
-                      )}
-                    </span>
-                  )}
-                </td>
-              );
-            })}
+              </th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">{t("versionScore")}</th>
+            {scores.map((s) => (
+              <td key={s.version_no} className="tabular-nums">
+                {s.score ?? "—"}
+                {s.delta !== null && s.delta !== 0 && (
+                  <span className="text-[color:var(--muted-fg)]">
+                    {" "}
+                    ({s.delta > 0 ? "+" : ""}
+                    {s.delta})
+                  </span>
+                )}
+                {(() => {
+                  const v = columns.find((c) => c.version_no === s.version_no);
+                  const total = v ? v.proposed_count + v.unverified_count : 0;
+                  return v && total > 0 ? (
+                    <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                      {t("versionCoverage", { judged: v.proposed_count, total, k: v.unverified_count })}
+                    </span>
+                  ) : null;
+                })()}
+              </td>
+            ))}
+          </tr>
+          {rows.map((r) => (
+            <tr key={r.criterion_id}>
+              <th scope="row">{r.label}</th>
+              {r.cells.map((c, i) => {
+                const snap = (v: VersionRow | undefined) =>
+                  v?.payload?.criteria_snapshot.find((s) => s.criterion_id === r.criterion_id)?.rubric ?? null;
+                const line = rubricLine(snap(columns[i]));
+                const older = columns[i + 1];
+                const ruleChanged = !!line && !!older?.payload && rubricChanged(snap(columns[i]), snap(older));
+                return (
+                  <td key={columns[i].id}>
+                    <Cell cell={c} category={category} />
+                    {line && (
+                      <span
+                        className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+                        title={t("thresholdsUsed")}
+                      >
+                        {line}
+                        {ruleChanged && (
+                          <span className="ai-changed-mark">
+                            {" "}
+                            <span aria-hidden="true">△</span> {t("rubricChanged")}
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

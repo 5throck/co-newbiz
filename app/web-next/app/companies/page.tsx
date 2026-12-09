@@ -60,21 +60,25 @@ export default function CompaniesPage() {
           {t("noResults")}
         </div>
       ) : (
-        <table className="data-table">
-          <caption className="sr-only">{t("tableCaption")}</caption>
-          <thead><tr><th>{t("thName")}</th><th>{t("thDartCode")}</th><th>{t("thFactData")}</th><th>{t("thLastSync")}</th><th></th></tr></thead>
-          <tbody>
-            {rows.map((c) => (
-              <tr key={c.id}>
-                <td className="font-semibold">{c.name_ko}</td>
-                <td className="font-mono text-[length:var(--fs-caption)]">{c.dart_corp_code ?? "—"}</td>
-                <td>{c.fact_years > 0 ? t("factYears", { count: c.fact_years }) : t("noFactData")}</td>
-                <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{c.latest_sync_at ? new Date(c.latest_sync_at).toLocaleDateString("ko-KR") : "—"}</td>
-                <td><Link className="text-[color:var(--accent)] font-bold text-[length:var(--fs-body)] whitespace-nowrap" href={`/companies/${c.id}`}>{t("viewFinancials")}</Link></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+        <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+          <table className="data-table">
+            <caption className="sr-only">{t("tableCaption")}</caption>
+            <thead><tr><th>{t("thName")}</th><th>{t("thDartCode")}</th><th>{t("thFactData")}</th><th>{t("thLastSync")}</th><th></th></tr></thead>
+            <tbody>
+              {rows.map((c) => (
+                <tr key={c.id}>
+                  <td className="font-semibold">{c.name_ko}</td>
+                  <td className="font-mono text-[length:var(--fs-caption)]">{c.dart_corp_code ?? "—"}</td>
+                  <td>{c.fact_years > 0 ? t("factYears", { count: c.fact_years }) : t("noFactData")}</td>
+                  <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{c.latest_sync_at ? new Date(c.latest_sync_at).toLocaleDateString("ko-KR") : "—"}</td>
+                  <td><Link className="text-[color:var(--accent)] font-bold text-[length:var(--fs-body)] whitespace-nowrap" href={`/companies/${c.id}`}>{t("viewFinancials")}</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </main>
   );

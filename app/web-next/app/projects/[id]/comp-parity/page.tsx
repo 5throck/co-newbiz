@@ -189,17 +189,21 @@ function CompView() {
           {data === null ? <PageState state="loading" /> : data.parity.length === 0 ? (
             <PageState state="empty" emptyText={t("parityEmpty")} />
           ) : (
-            <table className="data-table" aria-label={t("parityTableAria")}>
-              <thead><tr><th>{t("thJobFamily")}</th><th className="col-num">{t("thTargetMedian")}</th><th className="col-num">{t("thAcquirerMedian")}</th><th className="col-num">{t("thGap")}</th></tr></thead>
-              <tbody>{data.parity.map((r, i) => (
-                <tr key={i}>
-                  <td className="font-semibold">{r.job_family}{r.grade ? ` (${r.grade})` : ""}</td>
-                  <td className="col-num tabular-nums">{fmt(r.target_median)}</td>
-                  <td className="col-num tabular-nums">{fmt(r.acquirer_median)}</td>
-                  <td className="col-num tabular-nums"><span className={`status-chip ${Math.abs(r.gap_pct) >= 10 ? "status-amber" : "status-green"}`}>{r.gap_pct > 0 ? "+" : ""}{r.gap_pct}%</span></td>
-                </tr>
-              ))}</tbody>
-            </table>
+            // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+              <table className="data-table" aria-label={t("parityTableAria")}>
+                <thead><tr><th>{t("thJobFamily")}</th><th className="col-num">{t("thTargetMedian")}</th><th className="col-num">{t("thAcquirerMedian")}</th><th className="col-num">{t("thGap")}</th></tr></thead>
+                <tbody>{data.parity.map((r, i) => (
+                  <tr key={i}>
+                    <td className="font-semibold">{r.job_family}{r.grade ? ` (${r.grade})` : ""}</td>
+                    <td className="col-num tabular-nums">{fmt(r.target_median)}</td>
+                    <td className="col-num tabular-nums">{fmt(r.acquirer_median)}</td>
+                    <td className="col-num tabular-nums"><span className={`status-chip ${Math.abs(r.gap_pct) >= 10 ? "status-amber" : "status-green"}`}>{r.gap_pct > 0 ? "+" : ""}{r.gap_pct}%</span></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
           )}
           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginBottom: 0 }}>{t("unitNote")}</p>
         </section>

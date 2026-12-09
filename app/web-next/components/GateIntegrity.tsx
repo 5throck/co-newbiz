@@ -272,24 +272,28 @@ export function KillOverridePanel({ entityType, entityId, triggered, canAct, onC
       <h3 className="sizing-step-title text-[length:var(--fs-body)]">{t("heading")}</h3>
       <p className={`${small} ${muted} m-0 mb-2`}>{t("intro")}</p>
       {rows.length === 0 ? <p className={`${small} ${muted}`}>{t("empty")}</p> : (
-        <table className="data-table" aria-label={t("heading")}>
-          <caption className="sr-only">{t("heading")}</caption>
-          <thead><tr><th scope="col">{t("colCriterion")}</th><th scope="col">{t("colReason")}</th><th scope="col">{t("colIssued")}</th>{canAct && <th scope="col">{t("colAction")}</th>}</tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td>{kc.title(r.criterion_id, triggered.find((k) => k.procedure === r.procedure_key && k.criterion_id === r.criterion_id)?.title ?? `${r.procedure_key} · ${r.criterion_id}`)}</td>
-                <td className={`${small} ${muted}`}>{r.reason}</td>
-                <td className={small}>{t("issuedBy", { by: r.issued_by, date: r.issued_at.slice(0, 10) })}
-                  {r.revoked_at && <span className="block"><span className="status-chip status-not-started"><span aria-hidden="true">✕</span> {t("revoked", { by: r.revoked_by ?? "", date: r.revoked_at.slice(0, 10) })}</span></span>}
-                </td>
-                {canAct && <td>{!r.revoked_at && (
-                  <button type="button" className="btn-ghost btn-sm" onClick={() => confirm(t("confirmRevoke"), () => void run(() => api.post(`${base}/${encodeURIComponent(r.id)}/revoke`, {})), { confirmLabel: t("revoke"), tone: "danger" })}>{t("revoke")}</button>
-                )}</td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+        <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+          <table className="data-table" aria-label={t("heading")}>
+            <caption className="sr-only">{t("heading")}</caption>
+            <thead><tr><th scope="col">{t("colCriterion")}</th><th scope="col">{t("colReason")}</th><th scope="col">{t("colIssued")}</th>{canAct && <th scope="col">{t("colAction")}</th>}</tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td>{kc.title(r.criterion_id, triggered.find((k) => k.procedure === r.procedure_key && k.criterion_id === r.criterion_id)?.title ?? `${r.procedure_key} · ${r.criterion_id}`)}</td>
+                  <td className={`${small} ${muted}`}>{r.reason}</td>
+                  <td className={small}>{t("issuedBy", { by: r.issued_by, date: r.issued_at.slice(0, 10) })}
+                    {r.revoked_at && <span className="block"><span className="status-chip status-not-started"><span aria-hidden="true">✕</span> {t("revoked", { by: r.revoked_by ?? "", date: r.revoked_at.slice(0, 10) })}</span></span>}
+                  </td>
+                  {canAct && <td>{!r.revoked_at && (
+                    <button type="button" className="btn-ghost btn-sm" onClick={() => confirm(t("confirmRevoke"), () => void run(() => api.post(`${base}/${encodeURIComponent(r.id)}/revoke`, {})), { confirmLabel: t("revoke"), tone: "danger" })}>{t("revoke")}</button>
+                  )}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <label className={`${small} flex items-center gap-2 mt-1`}><input type="checkbox" checked={showRevoked} onChange={(e) => setShowRevoked(e.target.checked)} />{t("showRevoked")}</label>
       {canAct && (candidates.length === 0 ? <p className={`${small} ${muted} mt-2`}>{t("none")}</p> : (

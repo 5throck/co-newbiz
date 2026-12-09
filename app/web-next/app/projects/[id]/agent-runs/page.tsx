@@ -66,18 +66,22 @@ function AgentRunsView() {
         {data === null ? <PageState state="loading" /> : data.reliability.length === 0 ? (
           <PageState state="empty" emptyText={t("emptyReliability")} />
         ) : (
-          <table className="data-table" aria-label={t("reliabilitySectionAria")}>
-            <caption className="sr-only">{t("reliabilityCaption")}</caption>
-            <thead><tr><th>{t("thGate")}</th><th className="col-num">{t("thProposals")}</th><th className="col-num">{t("thAccepted")}</th><th className="col-num">{t("thAgreement")}</th></tr></thead>
-            <tbody>{data.reliability.map((r) => (
-              <tr key={r.gate}>
-                <td className="font-semibold">{r.gate}</td>
-                <td className="col-num tabular-nums">{r.total}</td>
-                <td className="col-num tabular-nums">{r.accepted}</td>
-                <td className="col-num tabular-nums"><span className={`status-chip ${r.agreement_pct >= 70 ? "status-green" : "status-amber"}`}>{r.agreement_pct}%</span></td>
-              </tr>
-            ))}</tbody>
-          </table>
+          // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+          <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+            <table className="data-table" aria-label={t("reliabilitySectionAria")}>
+              <caption className="sr-only">{t("reliabilityCaption")}</caption>
+              <thead><tr><th>{t("thGate")}</th><th className="col-num">{t("thProposals")}</th><th className="col-num">{t("thAccepted")}</th><th className="col-num">{t("thAgreement")}</th></tr></thead>
+              <tbody>{data.reliability.map((r) => (
+                <tr key={r.gate}>
+                  <td className="font-semibold">{r.gate}</td>
+                  <td className="col-num tabular-nums">{r.total}</td>
+                  <td className="col-num tabular-nums">{r.accepted}</td>
+                  <td className="col-num tabular-nums"><span className={`status-chip ${r.agreement_pct >= 70 ? "status-green" : "status-amber"}`}>{r.agreement_pct}%</span></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
         )}
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginBottom: 0 }}>{t("reliabilityFootnote")}</p>
       </section>
@@ -86,16 +90,20 @@ function AgentRunsView() {
         {data === null ? <PageState state="loading" /> : data.proposals.length === 0 ? (
           <PageState state="empty" emptyText={t("emptyProposals")} />
         ) : (
-          <table className="data-table" aria-label={t("proposalsTableAria")}>
-            <thead><tr><th>{t("thTime")}</th><th>{t("thGate")}</th><th>{t("thRecommendation")}</th></tr></thead>
-            <tbody>{data.proposals.map((p) => (
-              <tr key={p.id}>
-                <td className="text-[length:var(--fs-caption)] tabular-nums">{p.started_at.slice(0, 16).replace("T", " ")}</td>
-                <td>{p.gate}</td>
-                <td><span className={`status-chip ${p.recommendation === "go" ? "status-green" : p.recommendation === "kill" ? "status-red" : "status-amber"}`}>{p.recommendation.toUpperCase()}</span></td>
-              </tr>
-            ))}</tbody>
-          </table>
+          // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+          <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+            <table className="data-table" aria-label={t("proposalsTableAria")}>
+              <thead><tr><th>{t("thTime")}</th><th>{t("thGate")}</th><th>{t("thRecommendation")}</th></tr></thead>
+              <tbody>{data.proposals.map((p) => (
+                <tr key={p.id}>
+                  <td className="text-[length:var(--fs-caption)] tabular-nums">{p.started_at.slice(0, 16).replace("T", " ")}</td>
+                  <td>{p.gate}</td>
+                  <td><span className={`status-chip ${p.recommendation === "go" ? "status-green" : p.recommendation === "kill" ? "status-red" : "status-amber"}`}>{p.recommendation.toUpperCase()}</span></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
         )}
       </section>
     </main>

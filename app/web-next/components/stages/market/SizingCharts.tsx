@@ -194,58 +194,62 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
   const tc = useTranslations("common");
   const segs = segmentsOf(matrix);
   return (
-    <table className="data-table mt-3" aria-label={t("regionSegmentAllocationTable")}>
-      <caption className="sr-only">{t("regionSegmentAllocationAnd2026")}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{tc("region")}</th>
-          <th scope="col">{tc("weight")}</th>
-          {segs.map((seg) => (
-            <th key={seg.code} scope="col">
-              {seg.label}
-            </th>
-          ))}
-          <th scope="col">2026 ($B)</th>
-          <th scope="col">{t("keyAdjustments")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {matrix.regions.map((r) => (
-          <tr key={r.code}>
-            <td className="font-semibold">{r.label}</td>
-            <td className="tabular-nums">{r.weight}%</td>
+    // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+    <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+      <table className="data-table mt-3" aria-label={t("regionSegmentAllocationTable")}>
+        <caption className="sr-only">{t("regionSegmentAllocationAnd2026")}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{tc("region")}</th>
+            <th scope="col">{tc("weight")}</th>
             {segs.map((seg) => (
-              <td key={seg.code} className="tabular-nums">
-                {r.mix[seg.code] ?? 0}%
-              </td>
+              <th key={seg.code} scope="col">
+                {seg.label}
+              </th>
             ))}
-            <td className="tabular-nums">{regionTotal(matrix, r.code, 0).toFixed(3)}</td>
-            <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{r.adjustment}</td>
+            <th scope="col">2026 ($B)</th>
+            <th scope="col">{t("keyAdjustments")}</th>
           </tr>
-        ))}
-        <tr className="row-selected">
-          <td className="font-semibold">{t("global")}</td>
-          <td className="tabular-nums">100%</td>
-          {(() => {
-            const g = global2026(matrix);
-            return (
-              <>
-                {segs.map((seg) => (
-                  <td key={seg.code} className="tabular-nums">
-                    {Math.round(((g[seg.code] ?? 0) / g.total) * 1000) / 10}%
-                  </td>
-                ))}
-                <td className="tabular-nums font-semibold">
-                  {g.total.toFixed(2)} {t("anchor")}
-                  {fmtBillions(matrix.anchor.total)})
+        </thead>
+        <tbody>
+          {matrix.regions.map((r) => (
+            <tr key={r.code}>
+              <td className="font-semibold">{r.label}</td>
+              <td className="tabular-nums">{r.weight}%</td>
+              {segs.map((seg) => (
+                <td key={seg.code} className="tabular-nums">
+                  {r.mix[seg.code] ?? 0}%
                 </td>
-              </>
-            );
-          })()}
-          <td />
-        </tr>
-      </tbody>
-    </table>
+              ))}
+              <td className="tabular-nums">{regionTotal(matrix, r.code, 0).toFixed(3)}</td>
+              <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{r.adjustment}</td>
+            </tr>
+          ))}
+          <tr className="row-selected">
+            <td className="font-semibold">{t("global")}</td>
+            <td className="tabular-nums">100%</td>
+            {(() => {
+              const g = global2026(matrix);
+              return (
+                <>
+                  {segs.map((seg) => (
+                    <td key={seg.code} className="tabular-nums">
+                      {Math.round(((g[seg.code] ?? 0) / g.total) * 1000) / 10}%
+                    </td>
+                  ))}
+                  <td className="tabular-nums font-semibold">
+                    {g.total.toFixed(2)} {t("anchor")}
+                    {fmtBillions(matrix.anchor.total)})
+                  </td>
+                </>
+              );
+            })()}
+            <td />
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }
 

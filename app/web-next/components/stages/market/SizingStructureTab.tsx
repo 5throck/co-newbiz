@@ -21,15 +21,19 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {const t
         </p>
         <div className="chart-pair">
           <div className="chart-half">
-            <table className="data-table sizing-axes-table" aria-label={t("analysisAxisDefinitions")}>
-              <caption className="sr-only">{t("analysisAxisDefinitions2")}</caption>
-              <thead><tr><th scope="col">{tc("division")}</th><th scope="col">{tc("value")}</th></tr></thead>
-              <tbody>
-                <tr><td className="font-semibold">{t("region")}</td><td>{matrix.regions.map((r) => r.label).join(" / ")} ({matrix.regions.length}{tc("countSuffixParen")}</td></tr>
-                <tr><td className="font-semibold">{t("segment")}</td><td>{segmentsOf(matrix).map((seg) => seg.label).join(" / ")} ({segmentsOf(matrix).length}{tc("countSuffixParen")}</td></tr>
-                <tr><td className="font-semibold">{t("scenario")}</td><td>{t("pessimisticBaseOptimistic3Cagr")}</td></tr>
-              </tbody>
-            </table>
+            {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+              <table className="data-table sizing-axes-table" aria-label={t("analysisAxisDefinitions")}>
+                <caption className="sr-only">{t("analysisAxisDefinitions2")}</caption>
+                <thead><tr><th scope="col">{tc("division")}</th><th scope="col">{tc("value")}</th></tr></thead>
+                <tbody>
+                  <tr><td className="font-semibold">{t("region")}</td><td>{matrix.regions.map((r) => r.label).join(" / ")} ({matrix.regions.length}{tc("countSuffixParen")}</td></tr>
+                  <tr><td className="font-semibold">{t("segment")}</td><td>{segmentsOf(matrix).map((seg) => seg.label).join(" / ")} ({segmentsOf(matrix).length}{tc("countSuffixParen")}</td></tr>
+                  <tr><td className="font-semibold">{t("scenario")}</td><td>{t("pessimisticBaseOptimistic3Cagr")}</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
           <div className="chart-half sizing-grade-card">
             <span className="status-chip status-amber">{t("chainGrade")} {matrix.chainGrade.grade}</span>
@@ -40,21 +44,25 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {const t
         <h4 className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-4 mb-1">
           {t("industryChainDirectionPosition")} {POSITION_LABELS(tr)[matrix.chainDirection.position] ?? matrix.chainDirection.position}
         </h4>
-        <table className="data-table" aria-label={t("industryChainDirectionAnalysis")}>
-          <caption className="sr-only">{t("industryChainDirectionAnalysis2")}</caption>
-          <thead>
-            <tr><th scope="col" className="w-[8rem]">{tc("direction")}</th><th scope="col">{t("adjacentIndustries")}</th><th scope="col">{t("analysisPoints")}</th></tr>
-          </thead>
-          <tbody>
-            {matrix.chainDirection.relatedIndustries.map((r, i) => (
-              <tr key={i}>
-                <td className="font-semibold">{r.relation}</td>
-                <td>{r.name}</td>
-                <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{r.note ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+        <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+          <table className="data-table" aria-label={t("industryChainDirectionAnalysis")}>
+            <caption className="sr-only">{t("industryChainDirectionAnalysis2")}</caption>
+            <thead>
+              <tr><th scope="col" className="w-[8rem]">{tc("direction")}</th><th scope="col">{t("adjacentIndustries")}</th><th scope="col">{t("analysisPoints")}</th></tr>
+            </thead>
+            <tbody>
+              {matrix.chainDirection.relatedIndustries.map((r, i) => (
+                <tr key={i}>
+                  <td className="font-semibold">{r.relation}</td>
+                  <td>{r.name}</td>
+                  <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{r.note ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <p className="sizing-note-list mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{matrix.chainDirection.note}</p>
 
         {/* 가치사슬 연계 — 링크 + 승인 대기 제안 + 등급 (S1 산출물, ADR-0126) */}

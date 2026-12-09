@@ -2,8 +2,9 @@
   "id": "2026-12-09-undefined-class-cleanup-design",
   "title": "undefined class cleanup design",
   "file": "docs/designs/2026-12-09-undefined-class-cleanup-design.md",
-  "status": "approved",
+  "status": "implemented",
   "source": "manual",
   "created": "2026-12-09",
-  "last_updated": "2026-12-09"
+  "last_updated": "2026-12-09",
+  "review_notes": "PR #1079"
 }

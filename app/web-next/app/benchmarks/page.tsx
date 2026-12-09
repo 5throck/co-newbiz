@@ -169,17 +169,21 @@ export function BenchmarksView() {
                 metrics = null;
               }
               return metrics ? (
-                <table className="data-table" aria-label={t("metricsTableAria")}>
-                  <caption className="sr-only">{t("metricsTableAria")}</caption>
-                  <tbody>
-                    {Object.entries(metrics).map(([k, v]) => (
-                      <tr key={k}>
-                        <th scope="row">{k}</th>
-                        <td>{String(v)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+                <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                  <table className="data-table" aria-label={t("metricsTableAria")}>
+                    <caption className="sr-only">{t("metricsTableAria")}</caption>
+                    <tbody>
+                      {Object.entries(metrics).map(([k, v]) => (
+                        <tr key={k}>
+                          <th scope="row">{k}</th>
+                          <td>{String(v)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               ) : null;
             })()}
             {detailCase.source_ref && <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{t("sourceLine", { source: detailCase.source_ref })}</p>}

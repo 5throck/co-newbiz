@@ -135,22 +135,26 @@ export function VersionBar({ versions }: { versions: VersionInfo[] }) {const t =
       <summary className="cursor-pointer text-[length:var(--fs-caption)]">
         {t("versionHistory")}{versions.length}{t("versionsLatestV")}{versions[0].version_no}
       </summary>
-      <table className="data-table mt-2" aria-label={t("analysisVersionHistory")}>
-        <caption className="sr-only">{t("analysisVersionHistory2")}</caption>
-        <thead>
-          <tr><th scope="col">{t("version")}</th><th scope="col">{t("whatChanged")}</th><th scope="col">{t("draft")}</th><th scope="col">{tc("timestamp")}</th></tr>
-        </thead>
-        <tbody>
-          {versions.map((v) => (
-            <tr key={v.version_no}>
-              <td className="font-semibold tabular-nums">v{v.version_no}</td>
-              <td className="text-[length:var(--fs-caption)]">{v.changelog ?? "—"}</td>
-              <td className="text-[length:var(--fs-caption)]">{v.created_by}</td>
-              <td className="text-[length:var(--fs-caption)] tabular-nums">{v.created_at.slice(0, 10)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+      <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+        <table className="data-table mt-2" aria-label={t("analysisVersionHistory")}>
+          <caption className="sr-only">{t("analysisVersionHistory2")}</caption>
+          <thead>
+            <tr><th scope="col">{t("version")}</th><th scope="col">{t("whatChanged")}</th><th scope="col">{t("draft")}</th><th scope="col">{tc("timestamp")}</th></tr>
+          </thead>
+          <tbody>
+            {versions.map((v) => (
+              <tr key={v.version_no}>
+                <td className="font-semibold tabular-nums">v{v.version_no}</td>
+                <td className="text-[length:var(--fs-caption)]">{v.changelog ?? "—"}</td>
+                <td className="text-[length:var(--fs-caption)]">{v.created_by}</td>
+                <td className="text-[length:var(--fs-caption)] tabular-nums">{v.created_at.slice(0, 10)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </details>
   );
 }

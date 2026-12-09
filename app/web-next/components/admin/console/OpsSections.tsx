@@ -21,31 +21,35 @@ export function DataSourcesPanel({ ctx }: { ctx: AdminConsoleState }) {
         ) : (
           <>
           <p className="text-[color:var(--muted-fg)]">{t("dsNote")}</p>
-          <table className="data-table">
-            <caption className="sr-only">{t("dsCaption")}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t("colSource")}</th>
-                <th scope="col" title={t("gradeNote")}>{t("colReliability")}</th>
-                <th scope="col">{t("colEnvVar")}</th>
-                <th scope="col">{t("colKeyPresent")}</th>
-                <th scope="col">{t("colKeySource")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sources.map((s) => (
-                <tr key={s.code}>
-                  <td>{label("source", s.code)}</td>
-                  <td>{s.reliability_grade ?? t("keyNone")}</td>
-                  <td>
-                    <code>{s.key_var}</code>
-                  </td>
-                  <td>{s.key_present ? t("keySet") : t("keyUnset")}</td>
-                  <td>{s.key_source === "root_env" ? t("keySourceRoot") : s.key_source === "process_env" ? t("keySourceProcess") : t("keyNone")}</td>
+          {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+          <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+            <table className="data-table">
+              <caption className="sr-only">{t("dsCaption")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t("colSource")}</th>
+                  <th scope="col" title={t("gradeNote")}>{t("colReliability")}</th>
+                  <th scope="col">{t("colEnvVar")}</th>
+                  <th scope="col">{t("colKeyPresent")}</th>
+                  <th scope="col">{t("colKeySource")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {sources.map((s) => (
+                  <tr key={s.code}>
+                    <td>{label("source", s.code)}</td>
+                    <td>{s.reliability_grade ?? t("keyNone")}</td>
+                    <td>
+                      <code>{s.key_var}</code>
+                    </td>
+                    <td>{s.key_present ? t("keySet") : t("keyUnset")}</td>
+                    <td>{s.key_source === "root_env" ? t("keySourceRoot") : s.key_source === "process_env" ? t("keySourceProcess") : t("keyNone")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p className="mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("gradeNote")}</p>
           </>
         ))}</>

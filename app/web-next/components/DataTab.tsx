@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { api, type DataChangeRow, type ObservationRow, type SeriesRow } from "../lib/api.ts";
 import { SourceTooltip } from "./SourceTooltip.tsx";
@@ -29,6 +30,7 @@ function changeMeta(changeType: string) {
 }
 
 export function DataTab() {
+  const tc = useTranslations("common");
   const ct = useChartTheme();
   const [query, setQuery] = useState("");
   const [series, setSeries] = useState<SeriesRow[] | null>(null);
@@ -178,31 +180,35 @@ export function DataTab() {
           ) : observations.length === 0 ? (
             <p className="text-[color:var(--muted-fg)] italic">데이터 없음 — 이 시계열에 관측치가 없습니다.</p>
           ) : (
-            <table className="data-table">
-              <caption className="sr-only">{selected} 관측치</caption>
-              <thead>
-                <tr>
-                  <th scope="col">기간</th>
-                  <th scope="col">값</th>
-                  <th scope="col">단위</th>
-                  <th scope="col">출처</th>
-                  <th scope="col">수정 번호</th>
-                </tr>
-              </thead>
-              <tbody>
-                {observations.map((o) => (
-                  <tr key={`${o.period_id}-${o.revision_no}`}>
-                    <td>{o.period_id}</td>
-                    <td>
-                      <SourceTooltip provenance={{ source: o.source_id, as_of: o.fetched_at }}>{o.value}</SourceTooltip>
-                    </td>
-                    <td>{o.unit_id}</td>
-                    <td>{o.source_id}</td>
-                    <td>{o.revision_no}</td>
+            // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
+            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+              <table className="data-table">
+                <caption className="sr-only">{selected} 관측치</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">기간</th>
+                    <th scope="col">값</th>
+                    <th scope="col">단위</th>
+                    <th scope="col">출처</th>
+                    <th scope="col">수정 번호</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {observations.map((o) => (
+                    <tr key={`${o.period_id}-${o.revision_no}`}>
+                      <td>{o.period_id}</td>
+                      <td>
+                        <SourceTooltip provenance={{ source: o.source_id, as_of: o.fetched_at }}>{o.value}</SourceTooltip>
+                      </td>
+                      <td>{o.unit_id}</td>
+                      <td>{o.source_id}</td>
+                      <td>{o.revision_no}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
           {chartOption && <EChart option={chartOption} ariaLabel={`${selected} 관측치 차트`} height={280} />}
         </section>

@@ -236,54 +236,55 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                     );
                   })()}
                 </h4>
-                <table className="data-table" aria-label={t("gapVsExternalOutlook")}>
-                  <caption className="sr-only">{t("gapVsExternalOutlook2")}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{tc("division")}</th>
-                      <th scope="col">
-                        {matrix.externalForecast.targetYear}
-                        {t("yrMarketSize")}
-                      </th>
-                      <th scope="col">{tc("notes")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td className="font-semibold">{t("ourEstimateGrowthExtrapolation")}</td>
-                      <td className="tabular-nums">${(matrix.externalForecast.ourMarketSize ?? 0).toFixed(2)}B</td>
-                      <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                        {t("cagr")} {formatPctOrNa(matrix.consistency.bottomUpCagr)} {tc("apply")}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="font-semibold">{t("externalOutlook")}</td>
-                      <td className="tabular-nums">${matrix.externalForecast.marketSize.toFixed(2)}B</td>
-                      <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                        {matrix.externalForecast.sourceLabel}
-                        {matrix.externalForecast.cagr
-                          ? ` · CAGR ${(matrix.externalForecast.cagr * 100).toFixed(1)}%`
-                          : ""}
-                      </td>
-                    </tr>
-                    <tr className="row-selected">
-                      <td className="font-semibold">{tc("gap")}</td>
-                      <td className="tabular-nums font-semibold">
-                        {matrix.externalForecast.gapPct !== undefined
-                          ? `${matrix.externalForecast.gapPct > 0 ? "+" : ""}${matrix.externalForecast.gapPct}%`
-                          : "—"}
-                      </td>
-                      <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                        {t("theExternalOutlookIs")}{" "}
-                        {matrix.externalForecast.gapPct !== undefined && matrix.externalForecast.gapPct > 0
-                          ? t("highNewOrStrengthenedDrivers")
-                          : matrix.externalForecast.gapPct !== undefined && matrix.externalForecast.gapPct < 0
-                            ? t("lowExistingDriversLikelyTo")
-                            : t("same")}{" "}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+                {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+                <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                  <table className="data-table" aria-label={t("gapVsExternalOutlook")}>
+                    <caption className="sr-only">{t("gapVsExternalOutlook2")}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{tc("division")}</th>
+                        <th scope="col">{matrix.externalForecast.targetYear}{t("yrMarketSize")}</th>
+                        <th scope="col">{tc("notes")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="font-semibold">{t("ourEstimateGrowthExtrapolation")}</td>
+                        <td className="tabular-nums">${(matrix.externalForecast.ourMarketSize ?? 0).toFixed(2)}B</td>
+                        <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                          {t("cagr")} {formatPctOrNa(matrix.consistency.bottomUpCagr)} {tc("apply")}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="font-semibold">{t("externalOutlook")}</td>
+                        <td className="tabular-nums">${matrix.externalForecast.marketSize.toFixed(2)}B</td>
+                        <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                          {matrix.externalForecast.sourceLabel}
+                          {matrix.externalForecast.cagr
+                            ? ` · CAGR ${(matrix.externalForecast.cagr * 100).toFixed(1)}%`
+                            : ""}
+                        </td>
+                      </tr>
+                      <tr className="row-selected">
+                        <td className="font-semibold">{tc("gap")}</td>
+                        <td className="tabular-nums font-semibold">
+                          {matrix.externalForecast.gapPct !== undefined
+                            ? `${matrix.externalForecast.gapPct > 0 ? "+" : ""}${matrix.externalForecast.gapPct}%`
+                            : "—"}
+                        </td>
+                        <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                          {t("theExternalOutlookIs")}{" "}
+                          {matrix.externalForecast.gapPct !== undefined && matrix.externalForecast.gapPct > 0
+                            ? t("highNewOrStrengthenedDrivers")
+                            : matrix.externalForecast.gapPct !== undefined && matrix.externalForecast.gapPct < 0
+                              ? t("lowExistingDriversLikelyTo")
+                              : t("same")}{" "}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
                 <p className="mt-2 mb-0 text-[length:var(--fs-body)] whitespace-pre-line">
                   {matrix.externalForecast.gapAnalysis}
                 </p>
@@ -291,9 +292,7 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                   <p className="mt-2 mb-0 text-[length:var(--fs-caption)]">
                     <strong>{t("newOrStrengthenedDriversVs")}</strong>{" "}
                     {matrix.externalForecast.newDrivers.map((d) => (
-                      <span key={d} className="status-chip status-in-progress mr-1">
-                        {d}
-                      </span>
+                      <span key={d} className="status-chip status-in-progress mr-1">{d}</span>
                     ))}
                   </p>
                 )}

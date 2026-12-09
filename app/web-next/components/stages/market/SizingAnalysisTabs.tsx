@@ -158,25 +158,29 @@ export function SizingRiskTab({ ctx }: { ctx: SizingReportState }) {const t = us
               <summary className="cursor-pointer text-[length:var(--fs-body)] text-[color:var(--accent)]">
                 {t("verificationLedger")}{matrix.verificationLedger.length}{t("itemSConfirmedCannotConfirm")}
               </summary>
-              <table className="data-table mt-2" aria-label={t("verificationLedger2")}>
-                <caption className="sr-only">{t("verificationStatusByClaim")}</caption>
-                <thead>
-                  <tr><th scope="col" className="w-[34%]">{t("claim")}</th><th scope="col">{tc("status")}</th><th scope="col">{tc("notes")}</th></tr>
-                </thead>
-                <tbody>
-                  {matrix.verificationLedger.map((v, i) => (
-                    <tr key={i}>
-                      <td className="font-semibold">{v.claim}</td>
-                      <td className="sizing-verdict-cell">
-                        <span className={`status-chip ${v.status === "confirmed" ? "status-green" : v.status === "could_not_verify" ? "status-red" : "status-amber"}`}>
-                          {v.status === "confirmed" ? tc("confirm") : v.status === "could_not_verify" ? t("cannotConfirm") : t("judgementNeeded")}
-                        </span>
-                      </td>
-                      <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{v.note ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+              {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+              <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                <table className="data-table mt-2" aria-label={t("verificationLedger2")}>
+                  <caption className="sr-only">{t("verificationStatusByClaim")}</caption>
+                  <thead>
+                    <tr><th scope="col" className="w-[34%]">{t("claim")}</th><th scope="col">{tc("status")}</th><th scope="col">{tc("notes")}</th></tr>
+                  </thead>
+                  <tbody>
+                    {matrix.verificationLedger.map((v, i) => (
+                      <tr key={i}>
+                        <td className="font-semibold">{v.claim}</td>
+                        <td className="sizing-verdict-cell">
+                          <span className={`status-chip ${v.status === "confirmed" ? "status-green" : v.status === "could_not_verify" ? "status-red" : "status-amber"}`}>
+                            {v.status === "confirmed" ? tc("confirm") : v.status === "could_not_verify" ? t("cannotConfirm") : t("judgementNeeded")}
+                          </span>
+                        </td>
+                        <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{v.note ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </details>
           )}
           {!matrix.ragCapRecommendation && !matrix.killCriteriaProposals && !matrix.verificationLedger && (
@@ -230,25 +234,29 @@ export function SizingValidateTab({ ctx }: { ctx: SizingReportState }) {const t 
         {matrix.sectionConfidence && matrix.sectionConfidence.length > 0 && (
           <>
             <h4 className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-4 mb-1">{t("dataConfidenceGradeBySection")}</h4>
-            <table className="data-table" aria-label={tc("sectionConfidenceGrade")}>
-              <caption className="sr-only">{t("dataConfidenceGradeBySection2")}</caption>
-              <thead>
-                <tr><th scope="col">{tc("section")}</th><th scope="col">{t("grade")}</th><th scope="col">{tc("notes")}</th></tr>
-              </thead>
-              <tbody>
-                {matrix.sectionConfidence.map((s, i) => (
-                  <tr key={i}>
-                    <td className="font-semibold">{s.section}</td>
-                    <td>
-                      <span className={`status-chip ${s.grade === "A" || s.grade === "B" ? "status-green" : s.grade === "B-" || s.grade === "C" ? "status-amber" : "status-red"}`}>
-                        {s.grade}
-                      </span>
-                    </td>
-                    <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{s.note ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+              <table className="data-table" aria-label={tc("sectionConfidenceGrade")}>
+                <caption className="sr-only">{t("dataConfidenceGradeBySection2")}</caption>
+                <thead>
+                  <tr><th scope="col">{tc("section")}</th><th scope="col">{t("grade")}</th><th scope="col">{tc("notes")}</th></tr>
+                </thead>
+                <tbody>
+                  {matrix.sectionConfidence.map((s, i) => (
+                    <tr key={i}>
+                      <td className="font-semibold">{s.section}</td>
+                      <td>
+                        <span className={`status-chip ${s.grade === "A" || s.grade === "B" ? "status-green" : s.grade === "B-" || s.grade === "C" ? "status-amber" : "status-red"}`}>
+                          {s.grade}
+                        </span>
+                      </td>
+                      <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{s.note ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </StepSection>
