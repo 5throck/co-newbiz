@@ -249,7 +249,7 @@ export default function CompanyFinancialsPage() {
                   <tr>
                     <th>{t("thAccount")}</th>
                     {years.map((y) => (
-                      <th key={y} className="num">
+                      <th key={y} className="col-num">
                         {y}
                       </th>
                     ))}
@@ -262,7 +262,7 @@ export default function CompanyFinancialsPage() {
                       {years.map((y) => {
                         const v = byAccountYear.get(a)?.get(y);
                         return (
-                          <td key={y} className="num tabular-nums">
+                          <td key={y} className="col-num tabular-nums">
                             {v !== undefined ? toEok(v) : "—"}
                           </td>
                         );

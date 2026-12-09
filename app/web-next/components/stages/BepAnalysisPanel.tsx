@@ -307,16 +307,16 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
                   Y0 shows only PRE-LAUNCH (start_year 0) spend, so it appears only when
                   such a line exists; plan-year capex sits in its own column. */}
               {showY0 && (
-                <th scope="col" className="num">
+                <th scope="col" className="col-num">
                   Y0
                 </th>
               )}
               {years.map((r) => (
-                <th scope="col" key={r.year} className="num">
+                <th scope="col" key={r.year} className="col-num">
                   Y{r.year}
                 </th>
               ))}
-              <th scope="col" className="num">
+              <th scope="col" className="col-num">
                 {tc("total")}
               </th>
             </tr>
@@ -345,13 +345,13 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
             ).map(([label, get]) => (
               <tr key={label}>
                 <td className="font-semibold">{label}</td>
-                {showY0 && <td className="num mono-num">{fmt(table.rows[0] ? get(table.rows[0]) : 0)}</td>}
+                {showY0 && <td className="col-num mono-num">{fmt(table.rows[0] ? get(table.rows[0]) : 0)}</td>}
                 {years.map((r) => (
-                  <td key={r.year} className="num mono-num">
+                  <td key={r.year} className="col-num mono-num">
                     {fmt(get(r))}
                   </td>
                 ))}
-                <td className="num mono-num font-semibold">{fmt(table.rows.reduce((s, r) => s + get(r), 0))}</td>
+                <td className="col-num mono-num font-semibold">{fmt(table.rows.reduce((s, r) => s + get(r), 0))}</td>
               </tr>
             ))}
           </tbody>

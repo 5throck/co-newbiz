@@ -1040,21 +1040,21 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                 <thead>
                   <tr>
                     <th scope="col">{t("target")}</th>
-                    <th scope="col" className="num">
+                    <th scope="col" className="col-num">
                       {t("s7Rank")}
                     </th>
-                    <th scope="col" className="num">
+                    <th scope="col" className="col-num">
                       {t("baseNpvBottom")}
                       <UnitNote />
                     </th>
-                    <th scope="col" className="num">
+                    <th scope="col" className="col-num">
                       {t("baseNpvMedian")}
                       <UnitNote />
                     </th>
-                    <th scope="col" className="num">
+                    <th scope="col" className="col-num">
                       IRR (%)
                     </th>
-                    <th scope="col" className="num">
+                    <th scope="col" className="col-num">
                       {t("case")}
                     </th>
                     <th scope="col">{t("calculationEngine")}</th>
@@ -1095,17 +1095,17 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                           )}
                           {isSelected && <span className="status-chip status-green ml-1">{t("selected2")}</span>}
                         </td>
-                        <td className="num">{tgt.rank ?? "—"}</td>
-                        <td className="num mono-num">{tgt.baseP05 !== null ? fmtNpvKrwM(tgt.baseP05) : "—"}</td>
-                        <td className="num mono-num">{tgt.baseP50 !== null ? fmtNpvKrwM(tgt.baseP50) : "—"}</td>
-                        <td className="num mono-num">{tgt.irr != null ? `${(tgt.irr * 100).toFixed(1)}%` : "—"}</td>
-                        <td className="num">{tgt.caseCount}</td>
+                        <td className="col-num">{tgt.rank ?? "—"}</td>
+                        <td className="col-num mono-num">{tgt.baseP05 !== null ? fmtNpvKrwM(tgt.baseP05) : "—"}</td>
+                        <td className="col-num mono-num">{tgt.baseP50 !== null ? fmtNpvKrwM(tgt.baseP50) : "—"}</td>
+                        <td className="col-num mono-num">{tgt.irr != null ? `${(tgt.irr * 100).toFixed(1)}%` : "—"}</td>
+                        <td className="col-num">{tgt.caseCount}</td>
                         <td>
                           <span className="status-chip status-not-started whitespace-nowrap">
                             {ENGINE_LABEL(tr)[tgt.engine ?? ""] ?? t("engineNotRecorded")}
                           </span>
                         </td>
-                        <td className="num min-w-[calc(var(--space-8)*5)]">
+                        <td className="col-num min-w-[calc(var(--space-8)*5)]">
                           {tgt.xcheckDivergence != null ? (
                             <>
                               <span className="mono-num">
@@ -1136,7 +1136,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                             </span>
                           )}
                         </td>
-                        <td className="num min-w-[calc(var(--space-8)*5)]">
+                        <td className="col-num min-w-[calc(var(--space-8)*5)]">
                           {tgt.acqEvRevenue != null ? (
                             <>
                               <span className="mono-num">{tgt.acqEvRevenue.toFixed(1)}×</span>
@@ -1615,26 +1615,26 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                               {t("volatilitySigma")}{" "}
                               <span className="text-[color:var(--muted-fg)]">{t("source3")}</span>
                             </th>
-                            <th scope="col" className="num">
+                            <th scope="col" className="col-num">
                               {t("npvBottom")}
                               <UnitNote />
                             </th>
-                            <th scope="col" className="num">
+                            <th scope="col" className="col-num">
                               {t("npvMedian")}
                               <UnitNote />
                             </th>
-                            <th scope="col" className="num">
+                            <th scope="col" className="col-num">
                               {t("npvTop")}
                               <UnitNote />
                             </th>
-                            <th scope="col" className="num">
+                            <th scope="col" className="col-num">
                               IRR{" "}
                               <span className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)] font-normal block">
                                 (%)
                               </span>
                             </th>
                             {!greenfield && (
-                              <th scope="col" className="num">
+                              <th scope="col" className="col-num">
                                 {t("medianDifference")}
                                 <span className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)] font-normal block">
                                   ({KRW_MILLIONS_UNIT}
@@ -1643,7 +1643,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                               </th>
                             )}
                             {!greenfield && (
-                              <th scope="col" className="num" title={t("dualStructureRevaluesTheSame")}>
+                              <th scope="col" className="col-num" title={t("dualStructureRevaluesTheSame")}>
                                 {t("fadedDcfMedian")}
                                 <UnitNote />
                               </th>
@@ -1722,12 +1722,12 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                                 {(["p05", "p50", "p95"] as const).map((p) => {
                                   const sim = c.simulations.find((x) => x.percentile === p);
                                   return (
-                                    <td key={p} className="num mono-num">
+                                    <td key={p} className="col-num mono-num">
                                       {sim ? fmtNpvKrwM(sim.npv_krw_m) : "—"}
                                     </td>
                                   );
                                 })}
-                                <td className="num" data-testid="scenario-irr-cell">
+                                <td className="col-num" data-testid="scenario-irr-cell">
                                   {(() => {
                                     const band = irrGuardBand(irrV, irrThresholds?.flag, irrThresholds?.caution);
                                     if (irrV != null) {
@@ -1768,7 +1768,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                                 </td>
 
                                 {!greenfield && (
-                                  <td className="num">
+                                  <td className="col-num">
                                     {deltaP50 === null ? (
                                       "—"
                                     ) : (
@@ -1813,7 +1813,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                                   </td>
                                 )}
                                 {!greenfield && (
-                                  <td className="num mono-num">
+                                  <td className="col-num mono-num">
                                     {note.xcheck_fade_npv ? (
                                       <span
                                         title={t("fadedDcfExplicitP1Window", {
@@ -2059,13 +2059,13 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                   <tr>
                     <th scope="col">{tc("classification")}</th>
                     <th scope="col">{tc("itemName")}</th>
-                    <th scope="col" className="num">
+                    <th scope="col" className="col-num">
                       {t("annualAmountKrwMillions")}
                     </th>
-                    <th scope="col" className="num">
+                    <th scope="col" className="col-num">
                       {t("startYear")}
                     </th>
-                    <th scope="col" className="num">
+                    <th scope="col" className="col-num">
                       {tc("growthRate")}
                     </th>
                     <th scope="col">{tc("notes")}</th>
@@ -2076,9 +2076,9 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                     <tr key={l.id} data-testid="s8-lines-readonly-row">
                       <td>{LINE_CATEGORY_LABEL(tr)[l.category] ?? l.category}</td>
                       <td>{l.name}</td>
-                      <td className="num mono-num">{fmt(l.annual_amount_krw_m)}</td>
-                      <td className="num">{l.start_year}</td>
-                      <td className="num">{l.growth_rate ? pct1(l.growth_rate) : "—"}</td>
+                      <td className="col-num mono-num">{fmt(l.annual_amount_krw_m)}</td>
+                      <td className="col-num">{l.start_year}</td>
+                      <td className="col-num">{l.growth_rate ? pct1(l.growth_rate) : "—"}</td>
                       <td className="cell-clamp-3">{l.note ?? "—"}</td>
                     </tr>
                   ))}

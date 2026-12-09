@@ -204,7 +204,7 @@ export function ValuationMethodology({
                     </div>
                   )}
                 </td>
-                <td className="num mono-num">
+                <td className="col-num mono-num">
                   {revLine ? eok(revLine.annual_amount_krw_m, t) : "—"}
                   {isAcquisition ? ` (${n.revenue_anchor ?? ""})` : ""}
                 </td>
@@ -212,7 +212,7 @@ export function ValuationMethodology({
               <tr>
                 <td>{t("growthAssumption")}</td>
                 <td>{greenfield ? t("marketGrowthMarketSizeShare") : t("marketBasisMarketGrowthRate")}</td>
-                <td className="num mono-num">
+                <td className="col-num mono-num">
                   {gMf != null ? t("marketP1", { p1: pct1(gMf) }) : "—"}
                   {greenfield ? "" : ` · ${gHist != null ? t("pastP1", { p1: pct1(gHist) }) : "—"}`}
                 </td>
@@ -220,7 +220,7 @@ export function ValuationMethodology({
               <tr>
                 <td>{t("volatilitySigma")}</td>
                 <td>{t("stdDeviationOfYearlyRevenue")}</td>
-                <td className="num mono-num">
+                <td className="col-num mono-num">
                   {sigma != null ? pct1(sigma) : "—"} ({n.sigma_source ?? ""}){s5Tag("sigma")}
                 </td>
               </tr>
@@ -233,7 +233,7 @@ export function ValuationMethodology({
                       ? t("fcfRevenueOperatingCostUtilization")
                       : t("fcfRevenue1OpexRatio")}
                 </td>
-                <td className="num mono-num">
+                <td className="col-num mono-num">
                   {pnlBasis ? (
                     t("s5PlannedPnlAppliedUtilizationOnRevenueOnlyP1P2P3", {
                       p1: n.pnl_fallback ? t("ratioFallbackP1Yr", { p1: n.pnl_fallback }) : "",
@@ -278,7 +278,7 @@ export function ValuationMethodology({
                         ? t("initialInvestmentS5PlanY1")
                         : t("initialInvestmentRevenueRatio")}
                 </td>
-                <td className="num mono-num">
+                <td className="col-num mono-num">
                   {isAcquisition
                     ? t("p1XP2", { p1: acqEv!.toFixed(2), p2: fmtNpvEok(revLine!.annual_amount_krw_m * acqEv!) })
                     : pnlBasis
@@ -303,7 +303,7 @@ export function ValuationMethodology({
                   {t("yrOfFcfDiscountedAt")}
                   {isAcquisition ? t("exitInTheFinalYear") : ""}
                 </td>
-                <td className="num mono-num">
+                <td className="col-num mono-num">
                   WACC {wacc != null ? pct1(wacc) : "—"} ({n.wacc_source ?? ""})
                   {exitEv != null ? t("exitP1X", { p1: exitEv.toFixed(2) }) : ""}
                 </td>
@@ -311,7 +311,7 @@ export function ValuationMethodology({
               <tr>
                 <td>{t("distributionOutput")}</td>
                 <td>{t("monteCarloReproducibleWithThe")}</td>
-                <td className="num mono-num">
+                <td className="col-num mono-num">
                   {iterations != null ? iterations.toLocaleString() + tc("timesUnit") : "—"}{" "}
                   {t("bottomMedianTopAndIrr")}
                 </td>
@@ -319,7 +319,7 @@ export function ValuationMethodology({
               <tr>
                 <td>{t("structure")}</td>
                 <td>{t("revaluesTheSameCaseWith")}</td>
-                <td className="num mono-num">
+                <td className="col-num mono-num">
                   {n.xcheck === "fade-dcf"
                     ? t("p1YrP2NpvP3", {
                         p1: n.xcheck_horizon,
