@@ -3685,7 +3685,7 @@ model valuation_simulation {
 }
 
 model value_chain_link {
-  id                                                         String      @id
+  id                                                         String             @id
   project_id                                                 String
   from_industry_id                                           String
   to_industry_id                                             String
@@ -3701,11 +3701,18 @@ model value_chain_link {
   substitution_threat                                        String?
   evidence_ref                                               String?
   assessed_at                                                String
-  md_industry_value_chain_link_to_industry_idTomd_industry   md_industry @relation("value_chain_link_to_industry_idTomd_industry", fields: [to_industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  md_industry_value_chain_link_from_industry_idTomd_industry md_industry @relation("value_chain_link_from_industry_idTomd_industry", fields: [from_industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  md_project                                                 md_project  @relation(fields: [project_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  superseded_by                                              String?
+  superseded_at                                              String?
+  superseded_actor                                           String?
+  supersede_reason                                           String?
+  assessed_by                                                String?
+  value_chain_link                                           value_chain_link?  @relation("value_chain_linkTovalue_chain_link", fields: [superseded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_value_chain_link                                     value_chain_link[] @relation("value_chain_linkTovalue_chain_link")
+  md_industry_value_chain_link_to_industry_idTomd_industry   md_industry        @relation("value_chain_link_to_industry_idTomd_industry", fields: [to_industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  md_industry_value_chain_link_from_industry_idTomd_industry md_industry        @relation("value_chain_link_from_industry_idTomd_industry", fields: [from_industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  md_project                                                 md_project         @relation(fields: [project_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  @@unique([project_id, from_industry_id, to_industry_id], map: "ux_value_chain_link_edge")
+  @@unique([project_id, from_industry_id, to_industry_id], map: "ux_value_chain_link_edge_live", where: raw("superseded_by IS NULL"))
   @@index([project_id], map: "idx_value_chain_link_project")
 }
 

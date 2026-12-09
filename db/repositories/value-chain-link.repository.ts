@@ -12,6 +12,7 @@ import { ulid } from "../../db/lib/ulid.ts";
 import { appendAudit } from "../../db/lib/access-control.ts";
 import { isValidEvidenceRef } from "../lib/evidence-ref.ts";
 import { findClosingPath } from "../lib/value-chain-cycle.ts";
+import { LIVE_LINK_PREDICATE, loadLiveLinkEdges } from "../lib/value-chain-link-live.ts";
 import {
   IdempotencyResourceGoneError,
   hashRequest,
@@ -37,7 +38,16 @@ export interface ValueChainLinkRow {
   substitution_threat: string | null;
   evidence_ref: string | null;
   assessed_at: string;
+  /** User id that recorded the row (migration 0206; NULL only on legacy rows). */
+  assessed_by: string | null;
+  /** NULL = live. Successor id = revised. Own id = retired (ADR-0210 D1, ADR-0056 signature). */
+  superseded_by: string | null;
+  superseded_at: string | null;
+  superseded_actor: string | null;
+  supersede_reason: string | null;
 }
+
+export { LIVE_LINK_PREDICATE };
 
 export interface CreateLinkInput {
   project_id: string;
@@ -141,10 +151,14 @@ function linkHashInput(input: CreateLinkInput): Record<string, unknown> {
   };
 }
 
-function findEdge(db: ReturnType<typeof getDb>, input: CreateLinkInput): DuplicateLinkError | null {
+/** The LIVE row on the edge (ADR-0210: superseded or retired rows never block a new live row). */
+function findEdge(
+  db: ReturnType<typeof getDb>,
+  edge: { project_id: string; from_industry_id: string; to_industry_id: string },
+): DuplicateLinkError | null {
   const row = db
-    .query("SELECT id, direction, assessed_at FROM value_chain_link WHERE project_id = ? AND from_industry_id = ? AND to_industry_id = ? ORDER BY assessed_at, id LIMIT 1")
-    .get(input.project_id, input.from_industry_id, input.to_industry_id) as { id: string; direction: "upstream" | "downstream"; assessed_at: string } | null;
+    .query(`SELECT id, direction, assessed_at FROM value_chain_link WHERE project_id = ? AND from_industry_id = ? AND to_industry_id = ? AND ${LIVE_LINK_PREDICATE} ORDER BY assessed_at, id LIMIT 1`)
+    .get(edge.project_id, edge.from_industry_id, edge.to_industry_id) as { id: string; direction: "upstream" | "downstream"; assessed_at: string } | null;
   return row ? new DuplicateLinkError(row.id, row.direction, row.assessed_at) : null;
 }
 
@@ -172,7 +186,8 @@ export function registerValueChainLink(
     if (idempotencyKey) {
       const hit = lookupIdempotency(db, { actor: input.assessed_by, operation, key: idempotencyKey, requestHash });
       if (hit.kind === "replay") {
-        const link = listLinks(db, input.project_id).find((l) => l.id === hit.resourceId);
+        // Resolve regardless of liveness (ADR-0210 D7): a create whose row was later revised replays that row.
+        const link = getLinkById(db, input.project_id, hit.resourceId);
         if (!link) throw new IdempotencyResourceGoneError(operation);
         return { link, replayed: true };
       }
@@ -188,25 +203,25 @@ export function registerValueChainLink(
     }
     const existing = findEdge(db, input);
     if (existing) throw existing;
-    const edges = db
-      .query("SELECT id, from_industry_id, to_industry_id FROM value_chain_link WHERE project_id = ?")
-      .all(input.project_id) as { id: string; from_industry_id: string; to_industry_id: string }[];
-    const closing = findClosingPath(edges, input.from_industry_id, input.to_industry_id);
+    // Live edges only (design link-write-path-protection D1, ADR-0210 interaction): a superseded
+    // or retired B -> A never blocks A -> B.
+    const closing = findClosingPath(loadLiveLinkEdges(db, input.project_id), input.from_industry_id, input.to_industry_id);
     if (closing) throw new LinkCycleError(closing.industryIds, closing.linkIds);
     const id = ulid();
     try {
       db.run(
         `INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction,
            elasticity, lag_months, correlation, r2, pass_through_rate, pass_through_lag_months,
-           concentration_hhi, switching_cost_grade, substitution_threat, evidence_ref, assessed_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+           concentration_hhi, switching_cost_grade, substitution_threat, evidence_ref, assessed_at, assessed_by)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [id, input.project_id, input.from_industry_id, input.to_industry_id, input.direction,
           input.elasticity ?? null, input.lag_months ?? null, input.correlation ?? null, input.r2 ?? null,
           input.pass_through_rate ?? null, input.pass_through_lag_months ?? null, input.concentration_hhi ?? null,
-          input.switching_cost_grade ?? null, input.substitution_threat ?? null, input.evidence_ref ?? null, now],
+          input.switching_cost_grade ?? null, input.substitution_threat ?? null, input.evidence_ref ?? null, now,
+          input.assessed_by],
       );
     } catch (e) {
-      // Backstop (ux_value_chain_link_edge, migration 0204) for any other writer.
+      // Backstop (ux_value_chain_link_edge_live, migration 0206; was 0204's index) for any other writer.
       if (e instanceof Error && /UNIQUE constraint failed: value_chain_link\./.test(e.message)) {
         const raced = findEdge(db, input);
         if (raced) throw raced;
@@ -217,7 +232,7 @@ export function registerValueChainLink(
     if (idempotencyKey) {
       storeIdempotency(db, { actor: input.assessed_by, operation, key: idempotencyKey, projectId: input.project_id, requestHash, resourceId: id, now });
     }
-    return { link: listLinks(db, input.project_id).find((l) => l.id === id)!, replayed: false };
+    return { link: getLinkById(db, input.project_id, id)!, replayed: false };
   }).immediate();
 }
 
@@ -225,8 +240,285 @@ export function createValueChainLink(db: ReturnType<typeof getDb>, input: Create
   return registerValueChainLink(db, input).link;
 }
 
-export function listLinks(db: ReturnType<typeof getDb>, projectId: string): ValueChainLinkRow[] {
+/**
+ * The project's links. Live rows only by default (ADR-0210 D9); `history: true`
+ * returns every version, ordered by edge then assessed_at (design 4.1).
+ */
+export function listLinks(
+  db: ReturnType<typeof getDb>,
+  projectId: string,
+  opts: { history?: boolean } = {},
+): ValueChainLinkRow[] {
+  if (opts.history) {
+    return db
+      .query("SELECT * FROM value_chain_link WHERE project_id = ? ORDER BY from_industry_id, to_industry_id, assessed_at, id")
+      .all(projectId) as ValueChainLinkRow[];
+  }
   return db
-    .query("SELECT * FROM value_chain_link WHERE project_id = ? ORDER BY assessed_at DESC, id DESC")
+    .query(`SELECT * FROM value_chain_link WHERE project_id = ? AND ${LIVE_LINK_PREDICATE} ORDER BY assessed_at DESC, id DESC`)
     .all(projectId) as ValueChainLinkRow[];
+}
+
+/** One link of the project by id, regardless of liveness (replays, revise/retire targets). */
+export function getLinkById(db: ReturnType<typeof getDb>, projectId: string, linkId: string): ValueChainLinkRow | null {
+  return (db.query("SELECT * FROM value_chain_link WHERE id = ? AND project_id = ?").get(linkId, projectId) as ValueChainLinkRow | null) ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Supersede path (ADR-0210, design 2026-12-09-value-chain-link-supersede-design 4.3)
+// ---------------------------------------------------------------------------
+
+/** The link id is unknown in this project (also for another project's id, so ids never confirm existence). */
+export class LinkNotFoundError extends Error {
+  constructor(readonly linkId: string) {
+    super("link_not_found");
+    this.name = "LinkNotFoundError";
+  }
+}
+
+/** The target is no longer live; `currentLinkId` is the live row on the same edge, or null when retired. */
+export class LinkSupersededError extends Error {
+  constructor(readonly linkId: string, readonly currentLinkId: string | null) {
+    super("link_superseded");
+    this.name = "LinkSupersededError";
+  }
+}
+
+/** A revision named endpoints that differ from the target's (changing an endpoint is retire + create). */
+export class EdgeImmutableError extends Error {
+  constructor() {
+    super("edge_immutable");
+    this.name = "EdgeImmutableError";
+  }
+}
+
+/** A revise or retire without a non-empty reason. */
+export class SupersedeReasonRequiredError extends Error {
+  constructor() {
+    super("supersede_reason_required");
+    this.name = "SupersedeReasonRequiredError";
+  }
+}
+
+/** A revision whose value fields equal the live row's. */
+export class RevisionUnchangedError extends Error {
+  constructor(readonly linkId: string) {
+    super("revision_unchanged");
+    this.name = "RevisionUnchangedError";
+  }
+}
+
+/** Full replacement of the value fields (design 4.2): an omitted value field is stored as NULL. */
+export interface ReviseLinkInput {
+  project_id: string;
+  /** The row the caller saw (optimistic-concurrency token). */
+  link_id: string;
+  /** Optional; when present each must equal the target's endpoint (else EdgeImmutableError). */
+  from_industry_id?: string;
+  to_industry_id?: string;
+  direction: "upstream" | "downstream";
+  elasticity?: number | null;
+  lag_months?: number | null;
+  correlation?: number | null;
+  r2?: number | null;
+  pass_through_rate?: number | null;
+  pass_through_lag_months?: number | null;
+  concentration_hhi?: number | null;
+  switching_cost_grade?: string | null;
+  substitution_threat?: string | null;
+  evidence_ref?: string | null;
+  reason: string;
+  /** The calling user (agents act with the caller's permissions; no agent identity). */
+  actor: string;
+}
+
+export interface RetireLinkInput {
+  project_id: string;
+  link_id: string;
+  reason: string;
+  actor: string;
+}
+
+export interface ReviseLinkResult {
+  /** The successor (the stored successor on a replay, whatever its liveness now). */
+  link: ValueChainLinkRow;
+  superseded_link_id: string;
+  replayed: boolean;
+}
+
+export interface RetireLinkResult {
+  /** The retired row. */
+  link: ValueChainLinkRow;
+  replayed: boolean;
+}
+
+const VALUE_FIELDS = [
+  "direction", "elasticity", "lag_months", "correlation", "r2", "pass_through_rate", "pass_through_lag_months",
+  "concentration_hhi", "switching_cost_grade", "substitution_threat", "evidence_ref",
+] as const;
+
+function normalizedValues(input: ReviseLinkInput): Record<(typeof VALUE_FIELDS)[number], unknown> {
+  const out = {} as Record<(typeof VALUE_FIELDS)[number], unknown>;
+  for (const f of VALUE_FIELDS) out[f] = input[f] ?? null;
+  return out;
+}
+
+/** Load the target in the project and require it live; returns the row. */
+function liveTarget(db: ReturnType<typeof getDb>, projectId: string, linkId: string): ValueChainLinkRow {
+  const row = getLinkById(db, projectId, linkId);
+  if (!row) throw new LinkNotFoundError(linkId);
+  if (row.superseded_by !== null) {
+    const current = findEdge(db, row);
+    throw new LinkSupersededError(linkId, current ? current.existingLinkId : null);
+  }
+  return row;
+}
+
+function requireReason(reason: string | null | undefined): string {
+  const r = typeof reason === "string" ? reason.trim() : "";
+  if (r === "") throw new SupersedeReasonRequiredError();
+  return r;
+}
+
+/** A unique-index failure on the supersede path means a concurrent writer made another row live first. */
+function isUniqueViolation(e: unknown): boolean {
+  return e instanceof Error && /UNIQUE constraint failed: value_chain_link\./.test(e.message);
+}
+
+/**
+ * Revise a live link — ADR-0210 D5. One immediate transaction: purge, replay
+ * lookup (resolves the stored successor regardless of liveness), load target by
+ * id AND project (LinkNotFoundError), live check (LinkSupersededError), endpoint
+ * immutability, reason, validation, unchanged check, defensive cycle check over
+ * the live edges without the target, then the ADR-0056 three-step order the
+ * partial live index forces: successor born non-live (superseded_by = own id),
+ * predecessor superseded, successor goes live. Audit and key row last.
+ * Failures roll back everything; replays and refusals write no audit row.
+ */
+export function reviseValueChainLink(
+  db: ReturnType<typeof getDb>,
+  input: ReviseLinkInput,
+  idempotencyKey: string | null = null,
+  now: string = new Date().toISOString(),
+): ReviseLinkResult {
+  const operation = "value_chain_link.revise" as const;
+  const requestHash = idempotencyKey
+    ? hashRequest(input.project_id, {
+        link_id: input.link_id,
+        from_industry_id: input.from_industry_id ?? null,
+        to_industry_id: input.to_industry_id ?? null,
+        ...normalizedValues(input),
+        reason: typeof input.reason === "string" ? input.reason.trim() : null,
+      })
+    : "";
+  return db.transaction((): ReviseLinkResult => {
+    purgeExpired(db, now);
+    if (idempotencyKey) {
+      const hit = lookupIdempotency(db, { actor: input.actor, operation, key: idempotencyKey, requestHash });
+      if (hit.kind === "replay") {
+        const link = getLinkById(db, input.project_id, hit.resourceId);
+        if (!link) throw new IdempotencyResourceGoneError(operation);
+        return { link, superseded_link_id: input.link_id, replayed: true };
+      }
+    }
+    const old = liveTarget(db, input.project_id, input.link_id);
+    if ((input.from_industry_id != null && input.from_industry_id !== old.from_industry_id)
+      || (input.to_industry_id != null && input.to_industry_id !== old.to_industry_id)) {
+      throw new EdgeImmutableError();
+    }
+    const reason = requireReason(input.reason);
+    const values = normalizedValues(input);
+    if (values.direction !== "upstream" && values.direction !== "downstream") {
+      throw new Error("value_chain_link_write_rejected: direction은 upstream|downstream 중 하나입니다.");
+    }
+    const err = validateLinkInput({
+      ...(values as Omit<CreateLinkInput, "project_id" | "from_industry_id" | "to_industry_id" | "assessed_by">),
+      project_id: old.project_id,
+      from_industry_id: old.from_industry_id,
+      to_industry_id: old.to_industry_id,
+      assessed_by: input.actor,
+    });
+    if (err) throw new Error(`value_chain_link_write_rejected: ${err}`);
+    if (VALUE_FIELDS.every((f) => values[f] === (old[f] ?? null))) throw new RevisionUnchangedError(old.id);
+    // Endpoints are immutable, so a revision cannot change the topology; this only refuses to
+    // add a version on a project that already holds a cycle through this edge (retire is the fix).
+    const others = loadLiveLinkEdges(db, old.project_id).filter((e) => e.id !== old.id);
+    const closing = findClosingPath(others, old.from_industry_id, old.to_industry_id);
+    if (closing) throw new LinkCycleError(closing.industryIds, closing.linkIds);
+
+    const id = ulid();
+    try {
+      // Step 1: successor born non-live (superseded_by = own id, superseded_at NULL so the trigger allows step 3).
+      db.run(
+        `INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction,
+           elasticity, lag_months, correlation, r2, pass_through_rate, pass_through_lag_months,
+           concentration_hhi, switching_cost_grade, substitution_threat, evidence_ref, assessed_at, assessed_by,
+           superseded_by)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [id, old.project_id, old.from_industry_id, old.to_industry_id, values.direction as string,
+          values.elasticity as number | null, values.lag_months as number | null, values.correlation as number | null,
+          values.r2 as number | null, values.pass_through_rate as number | null, values.pass_through_lag_months as number | null,
+          values.concentration_hhi as number | null, values.switching_cost_grade as string | null,
+          values.substitution_threat as string | null, values.evidence_ref as string | null, now, input.actor, id],
+      );
+      // Step 2: predecessor superseded (guarded on liveness, so a raced writer cannot be overwritten).
+      const res = db.run(
+        `UPDATE value_chain_link SET superseded_by = ?, superseded_at = ?, superseded_actor = ?, supersede_reason = ?
+          WHERE id = ? AND ${LIVE_LINK_PREDICATE}`,
+        [id, now, input.actor, reason, old.id],
+      );
+      if (res.changes !== 1) throw new LinkSupersededError(old.id, findEdge(db, old)?.existingLinkId ?? null);
+      // Step 3: successor goes live.
+      db.run("UPDATE value_chain_link SET superseded_by = NULL WHERE id = ?", [id]);
+    } catch (e) {
+      if (isUniqueViolation(e)) throw new LinkSupersededError(old.id, findEdge(db, old)?.existingLinkId ?? null);
+      throw e;
+    }
+    appendAudit(db, { actor: input.actor, action: "value_chain_link_revise", target: `${old.project_id}:${old.id}->${id}`, now });
+    if (idempotencyKey) {
+      storeIdempotency(db, { actor: input.actor, operation, key: idempotencyKey, projectId: old.project_id, requestHash, resourceId: id, now });
+    }
+    return { link: getLinkById(db, old.project_id, id)!, superseded_link_id: old.id, replayed: false };
+  }).immediate();
+}
+
+/**
+ * Retire a live link without successor — ADR-0210 D5. Same guards as revise,
+ * then one UPDATE setting superseded_by to the row's own id (ADR-0056 retire
+ * signature) with time, actor and reason; the row is frozen from then on.
+ */
+export function retireValueChainLink(
+  db: ReturnType<typeof getDb>,
+  input: RetireLinkInput,
+  idempotencyKey: string | null = null,
+  now: string = new Date().toISOString(),
+): RetireLinkResult {
+  const operation = "value_chain_link.retire" as const;
+  const requestHash = idempotencyKey
+    ? hashRequest(input.project_id, { link_id: input.link_id, reason: typeof input.reason === "string" ? input.reason.trim() : null })
+    : "";
+  return db.transaction((): RetireLinkResult => {
+    purgeExpired(db, now);
+    if (idempotencyKey) {
+      const hit = lookupIdempotency(db, { actor: input.actor, operation, key: idempotencyKey, requestHash });
+      if (hit.kind === "replay") {
+        const link = getLinkById(db, input.project_id, hit.resourceId);
+        if (!link) throw new IdempotencyResourceGoneError(operation);
+        return { link, replayed: true };
+      }
+    }
+    const old = liveTarget(db, input.project_id, input.link_id);
+    const reason = requireReason(input.reason);
+    const res = db.run(
+      `UPDATE value_chain_link SET superseded_by = id, superseded_at = ?, superseded_actor = ?, supersede_reason = ?
+        WHERE id = ? AND ${LIVE_LINK_PREDICATE}`,
+      [now, input.actor, reason, old.id],
+    );
+    if (res.changes !== 1) throw new LinkSupersededError(old.id, findEdge(db, old)?.existingLinkId ?? null);
+    appendAudit(db, { actor: input.actor, action: "value_chain_link_retire", target: `${old.project_id}:${old.id}`, now });
+    if (idempotencyKey) {
+      storeIdempotency(db, { actor: input.actor, operation, key: idempotencyKey, projectId: old.project_id, requestHash, resourceId: old.id, now });
+    }
+    return { link: getLinkById(db, old.project_id, old.id)!, replayed: false };
+  }).immediate();
 }

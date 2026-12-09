@@ -222,9 +222,9 @@ describe("Tier 1 catches mutations (design rollout step 2)", () => {
   });
 
   test("a deleted index name fails", () => {
-    const mutated = schemaText.replace(/,? ?map: "ux_value_chain_link_edge"/, "");
+    const mutated = schemaText.replace(/,? ?map: "ux_value_chain_link_edge_live"/, "");
     expect(compareStructure(dbStructure, parseSchema(mutated))).toContain(
-      `index ux_value_chain_link_edge missing from schema.prisma${hint}`,
+      `index ux_value_chain_link_edge_live missing from schema.prisma${hint}`,
     );
   });
 

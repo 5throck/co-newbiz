@@ -2309,7 +2309,8 @@
       "status": "approved",
       "source": "manual",
       "created": "2026-12-09",
-      "last_updated": "2026-12-09"
+      "last_updated": "2026-12-10",
+      "review_notes": "PR A (schema + repository + readers) implemented; PR B routes and PR C UI pending"
     },
     {
       "id": "2026-12-09-value-chain-topology-edge-direction-design",

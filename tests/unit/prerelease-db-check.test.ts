@@ -287,3 +287,49 @@ describe("backup age and evidence", () => {
     expect(verifyEvidence("not json", 72, now).code).toBe(2);
   });
 });
+
+describe("runChecks after 0206 (ADR-0210 live rows only)", () => {
+  function supersedeFixture(rows: [id: string, from: string, to: string, supersededBy: string | null][], liveIndex = true): Database {
+    const db = fixture({ skipLink: true, applied: MIGS, idem: true });
+    db.run(
+      "CREATE TABLE value_chain_link (id TEXT PRIMARY KEY, project_id TEXT, from_industry_id TEXT, to_industry_id TEXT, direction TEXT, superseded_by TEXT)",
+    );
+    for (const [id, a, b, s] of rows) db.run("INSERT INTO value_chain_link VALUES (?,?,?,?,?,?)", [id, "P1", a, b, "upstream", s]);
+    if (liveIndex)
+      db.run(
+        "CREATE UNIQUE INDEX ux_value_chain_link_edge_live ON value_chain_link(project_id, from_industry_id, to_industry_id) WHERE superseded_by IS NULL",
+      );
+    return db;
+  }
+  test("a superseded version on the edge is not a duplicate; a retired reverse edge is not a cycle", () => {
+    const r = runChecks(
+      supersedeFixture([
+        ["v1", "A", "B", "v2"],
+        ["v2", "A", "B", null],
+        ["r1", "B", "A", "r1"],
+      ]),
+      opts({ postDeploy: true }),
+    );
+    expect(r.duplicate_edges.by_ordered_pair).toEqual({ groups: 0, rows: 0 });
+    expect(r.reverse_pairs).toBe(0);
+    expect(r.cycles).toEqual({ projects_with_cycle: 0, edges_on_cycle: 0 });
+    expect(r.counts.value_chain_link).toBe(3);
+    expect(r.indexes).toEqual({ ux_value_chain_link_edge_present: false, ux_value_chain_link_edge_live_present: true });
+    expect(r.verdicts.reasons).not.toContain("unique_edge_index_missing_after_deploy");
+  });
+  test("a live reverse pair is still flagged", () => {
+    const r = runChecks(
+      supersedeFixture([
+        ["v1", "A", "B", null],
+        ["v2", "B", "A", null],
+      ]),
+      opts({ postDeploy: true }),
+    );
+    expect(r.reverse_pairs).toBe(1);
+    expect(r.cycles.projects_with_cycle).toBe(1);
+  });
+  test("post-deploy without either edge index holds", () => {
+    const r = runChecks(supersedeFixture([], false), opts({ postDeploy: true }));
+    expect(r.verdicts.reasons).toContain("unique_edge_index_missing_after_deploy");
+  });
+});

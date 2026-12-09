@@ -2,13 +2,14 @@
 /**
  * Value-chain topology resolver (ADR-0066 design, Phase A).
  *
- * Interprets a project's value_chain_link rows as a directed industry graph
+ * Interprets a project's LIVE value_chain_link rows (ADR-0210) as a directed industry graph
  * (from_industry → to_industry) and returns upstream→end-market layers via
  * Kahn's-algorithm layering. Cycles are an error — a value chain with cyclic
  * dependency is malformed data, never something to silently untangle.
  */
 
 import type { Database } from "bun:sqlite";
+import { LIVE_LINK_PREDICATE } from "./value-chain-link-live.ts";
 
 export interface ChainLinkRow {
   id: string;
@@ -29,7 +30,7 @@ export interface ChainTopology {
 export function resolveChainTopology(db: Database, projectId: string): ChainTopology {
   const links = db
     .query(
-      "SELECT id, from_industry_id, to_industry_id, direction, elasticity, pass_through_rate FROM value_chain_link WHERE project_id = ? ORDER BY id",
+      `SELECT id, from_industry_id, to_industry_id, direction, elasticity, pass_through_rate FROM value_chain_link WHERE project_id = ? AND ${LIVE_LINK_PREDICATE} ORDER BY id`,
     )
     .all(projectId) as unknown as ChainLinkRow[];
 

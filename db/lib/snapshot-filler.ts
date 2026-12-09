@@ -67,6 +67,7 @@ import { listProjectAnalysisTargets } from "./wacc.ts";
 import { rateScopeState, resolveWaccConfirmation } from "./wacc-confirmation.ts";
 import { computeDownsideDscr } from "../../app/web-next/lib/covenant-dscr.ts";
 import { isIsoCalendarDate, seoulToday } from "./iso-date.ts";
+import { LIVE_LINK_PREDICATE } from "./value-chain-link-live.ts";
 
 // ---------------------------------------------------------------------------
 // Public shapes
@@ -263,7 +264,8 @@ interface LinkRow {
 /** switching_cost_grade ordinal (D-M-MKT-2) — LOWEST ordinal = weakest lock-in = worst. */
 const SWITCHING_ORDINAL: Record<string, number> = { negligible: 0, low: 1, moderate: 2, high: 3, very_high: 4 };
 
-const SQL_LINK_ROWS = "SELECT id, concentration_hhi, switching_cost_grade, r2, assessed_at FROM value_chain_link WHERE project_id = ?";
+// Live rows only (ADR-0210 D9): worst-of / max run over the links in force, never over superseded versions.
+const SQL_LINK_ROWS = `SELECT id, concentration_hhi, switching_cost_grade, r2, assessed_at FROM value_chain_link WHERE project_id = ? AND ${LIVE_LINK_PREDICATE}`;
 
 function fillValueChainVars(db: Database, projectId: string): SnapshotWrite[] {
   const links = db.query(SQL_LINK_ROWS).all(projectId) as unknown as LinkRow[];

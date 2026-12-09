@@ -11,7 +11,7 @@
  *     zero shock with the defaulted set disclosed in meta — these are
  *     scenario INPUTS the user chose to run, not evidence facts);
  *   - chain_node_sensitivity rows (per-node driver elasticities);
- *   - value_chain_link rows (propagation coefficients).
+ *   - live value_chain_link rows (propagation coefficients; ADR-0210 live = superseded_by IS NULL).
  *
  * Spawns python/structure_sim.py with an args array (never shell, 120s kill
  * timer — the simulation.ts discipline) and persists one
@@ -28,6 +28,7 @@ import type { Database } from "bun:sqlite";
 import { getDb } from "../client.ts";
 import { resolveRepoRoot } from "./repo-root.ts";
 import { ulid } from "./ulid.ts";
+import { LIVE_LINK_PREDICATE } from "./value-chain-link-live.ts";
 
 // 1.1.0 (design 2026-11-10-db-lib-rebased-path-fix): the module-dir → repo
 // root hop is marker-validated (db/migrations) instead of trusting the raw
@@ -202,7 +203,7 @@ export async function runStructureSimulation(
 
   const links = db
     .query(
-      "SELECT from_industry_id AS `from`, to_industry_id AS `to`, elasticity, pass_through_rate FROM value_chain_link WHERE project_id = ? ORDER BY id",
+      `SELECT from_industry_id AS \`from\`, to_industry_id AS \`to\`, elasticity, pass_through_rate FROM value_chain_link WHERE project_id = ? AND ${LIVE_LINK_PREDICATE} ORDER BY id`,
     )
     .all(opts.projectId);
 

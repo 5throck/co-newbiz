@@ -45,7 +45,7 @@ let industryB: string;
 
 /** Column names of each rebuilt table, declaration order — must equal the 0011/0012 shape. */
 const TABLE_COLUMNS: Record<string, string[]> = {
-  value_chain_link: ["id", "project_id", "from_industry_id", "to_industry_id", "direction", "elasticity", "lag_months", "correlation", "r2", "pass_through_rate", "pass_through_lag_months", "concentration_hhi", "switching_cost_grade", "substitution_threat", "evidence_ref", "assessed_at"],
+  value_chain_link: ["id", "project_id", "from_industry_id", "to_industry_id", "direction", "elasticity", "lag_months", "correlation", "r2", "pass_through_rate", "pass_through_lag_months", "concentration_hhi", "switching_cost_grade", "substitution_threat", "evidence_ref", "assessed_at", "superseded_by", "superseded_at", "superseded_actor", "supersede_reason", "assessed_by" /* ADR-0210 / migration 0206: appended nullable supersede and provenance columns */],
   dd_finding: ["id", "project_id", "category", "description", "value_impact", "assumption_key", "evidence_ref", "trl_grade", "ip_ownership_status", "commercialization_path", "parent_relationship_json", "rbd_source", "created_at", "target_id" /* ADR-0157 / migration 0132: appended nullable DD scope axis */],
   certification: ["id", "project_id", "name", "agency", "statutory_days", "status", "transferability_basis", "transferable_on_coc", "transferability_evidence_ref", "load_bearing", "confirmed_at"],
   permit: ["id", "project_id", "name", "agency", "statutory_days", "status", "stage_captured", "captured_by", "captured_at" /* ADR-0187 D4 / migration 0182: appended nullable pre-IC capture columns */],
