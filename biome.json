@@ -48,8 +48,10 @@
         "scripts/helpers/pm-md-parser.ts",
         "scripts/helpers/security-validator.ts",
         "scripts/lib/upgrade-policy.ts",
+        "scripts/merge-gate.ts",
         "scripts/validate-templates.ts",
-        "scripts/validate-raci.ts"
+        "scripts/validate-raci.ts",
+        "scripts/validate-variant-readiness.ts"
       ],
       "linter": {
         "rules": {
@@ -57,6 +59,7 @@
             "noAssignInExpressions": "off",
             "noImplicitAnyLet": "off",
             "noControlCharactersInRegex": "off",
+            "noShadowRestrictedNames": "off",
             "useIterableCallbackReturn": "off"
           }
         }

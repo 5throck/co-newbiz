@@ -108,6 +108,36 @@ afterAll(() => {
   }
 });
 
+describe("comp-parity — ADR-0027 upward-bias harmonization cost (T-20261209-002)", () => {
+  // Two-direction sign test on the LIVE route: the modeled cost must rise (or
+  // stay flat at the floor) in both comparison directions and a higher-paying
+  // target must never lower it. The old (target − acquirer) formula returned
+  // −48M for the acquirer-higher case — a saving on a cost line.
+  test("target-higher row models the uplift to the target floor", async () => {
+    const res = await req(`/api/projects/${projectId}/comp-parity`, json(analystCookie, {
+      job_family: "생산운영", grade: "P4", headcount: 12, target_median: 85_000_000, acquirer_median: 78_000_000,
+    }));
+    expect(res.status).toBe(201);
+    const { data } = await res.json();
+    expect(data.annual_cost_delta).toBe(84_000_000); // (85M − 78M) × 12, floor = target
+    expect(data.gap_pct).toBe(-8.97); // signed comparison metric (percentage points)
+  });
+
+  test("acquirer-higher row models zero uplift, never a negative cost", async () => {
+    const res = await req(`/api/projects/${projectId}/comp-parity`, json(analystCookie, {
+      job_family: "품질관리", grade: "P3", headcount: 6, target_median: 70_000_000, acquirer_median: 78_000_000,
+    }));
+    expect(res.status).toBe(201);
+    const { data } = await res.json();
+    expect(data.annual_cost_delta).toBe(0); // acquirer is already at the floor; never −48M
+    expect(data.gap_pct).toBe(10.26);
+    const rows = db
+      .query("SELECT job_family, annual_cost_delta FROM comp_benchmark WHERE project_id = ? ORDER BY job_family")
+      .all(projectId) as { job_family: string; annual_cost_delta: number }[];
+    for (const row of rows) expect(row.annual_cost_delta).toBeGreaterThanOrEqual(0);
+  });
+});
+
 describe("comp-parity/packages — management incentive package person entry (ma-04~06)", () => {
   test("valid package 201 + audited; GET lists it", async () => {
     const res = await req(`/api/projects/${projectId}/comp-parity/packages`, json(analystCookie, {

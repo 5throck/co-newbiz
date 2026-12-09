@@ -18,7 +18,7 @@
 | `root/brownfield-feasibility` | L3 | 1.2.1 | root/brownfield-agent, root/market-intelligence-agent | root/phase 1, root/phase 2 | root/certification-roadmap (composes_with), root/dd-to-valuation-bridge (composes_with), root/permit-pathway-mapping (follows), root/stage-gate-governance (composes_with), root/strategic-fit-screening (follows) | — | — |
 | `root/certification-roadmap` | L3 | 1.0.0 | root/certification-agent | root/phase 2 | root/greenfield-feasibility (composes_with), root/regional-incentive-sourcing (composes_with), root/site-infrastructure-assessment (composes_with), root/stage-gate-governance (follows), root/wacc-input-session (composes_with) | — | — |
 | `root/certification-transferability` | L3 | 1.2.0 | root/legal-counsel, root/process-governance-manager | root/phase 4, root/phase 5 | root/commercial-due-diligence (composes_with), root/competitive-intelligence (composes_with), root/compliance-monitoring (composes_with), root/customer-attrition-risk (composes_with), root/financing-plan-review (follows), root/incentive-clawback-assessment (composes_with), root/investment-vehicle-structuring (composes_with), root/jv-structuring (composes_with), root/legal-due-diligence (composes_with), root/management-incentive-review (composes_with), root/org-readiness-assessment (composes_with), root/org-readiness-assessment (follows), root/stage-gate-governance (composes_with), root/technical-due-diligence (composes_with) | — | — |
-| `root/ci-triage` | L3 | 0.2.1 | root/automation-engineer | — | — | — | — |
+| `root/ci-triage` | L3 | 0.2.2 | root/automation-engineer | — | — | — | — |
 | `root/commercial-due-diligence` | L3 | 1.2.1 | root/commercial-dd-agent | root/phase 4 | root/competitive-intelligence (composes_with), root/compliance-monitoring (composes_with), root/customer-attrition-risk (composes_with), root/debt-and-contingent-liability-simulation (composes_with), root/financing-plan-review (composes_with), root/incentive-clawback-assessment (composes_with), root/legal-due-diligence (composes_with), root/management-incentive-review (composes_with), root/org-readiness-assessment (composes_with), root/stage-gate-governance (composes_with), root/technical-due-diligence (follows) | — | — |
 | `root/community-partnership-planning` | L3 | 1.1.0 | root/greenfield-agent | root/phase 4 | root/dd-to-valuation-bridge (follows), root/greenfield-feasibility (composes_with), root/regional-incentive-sourcing (composes_with), root/site-infrastructure-assessment (composes_with), root/site-visit-protocol (composes_with), root/stage-gate-governance (composes_with) | — | — |
 | `root/company-intelligence` | L3 | 1.1.0 | root/financial-analyst, root/market-intelligence-agent, root/process-governance-manager | — | — | — | — |
@@ -30,7 +30,7 @@
 | `root/deal-execution-playbook` | L3 | 1.2.0 | root/brownfield-agent, root/process-governance-manager | — | — | — | — |
 | `root/debt-and-contingent-liability-simulation` | L3 | 1.1.0 | root/risk-officer, root/valuation-agent | root/phase 4 | root/certification-transferability (follows), root/financing-plan-review (composes_with), root/investment-feasibility-modeling (composes_with), root/legal-due-diligence (composes_with), root/management-incentive-review (composes_with), root/org-readiness-assessment (composes_with), root/stage-gate-governance (composes_with), root/technical-due-diligence (composes_with), root/wacc-input-session (composes_with) | — | — |
 | `root/decision-record` | L3 | 1.2.0 | — | — | root/documentation-writing (composes_with), root/evidence-ledger (composes_with) | — | — |
-| `root/delegate-to-hub` | L3 | 1.1.0 | — | — | — | — | — |
+| `root/delegate-to-hub` | L3 | 1.2.0 | — | — | — | — | — |
 | `root/design-foundation` | L3 | 1.1.1 | root/design-system-lead | — | root/accessibility-audit (composes_with), root/token-usage-lint (composes_with), root/ui-ux-design-intelligence (enables) | — | — |
 | `root/documentation-writing` | L3 | 1.0.3 | — | — | root/team-builder (composes_with) | — | — |
 | `root/evidence-ledger` | L3 | 1.2.0 | — | — | root/decision-record (composes_with), root/documentation-writing (follows), root/research-analysis (follows) | — | — |
@@ -459,7 +459,7 @@ Catalog table above — not skill references and not yet resolved as graph edges
 | `dec:DEC-20261128-01` | decision | `root/decision-record` | — | — |
 | `dec:DEC-20261128-02` | decision | `root/decision-record` | — | — |
 | `dec:DEC-20261201-01` | decision | `root/decision-record`, `root/evidence-ledger`, `root/skill-lifecycle-manager` | — | — |
-| `doc:AGENTS.md` | doc | `root/agent-lifecycle-manager`, `root/skill-lifecycle-manager` | — | — |
+| `doc:AGENTS.md` | doc | `root/agent-lifecycle-manager`, `root/delegate-to-hub`, `root/skill-lifecycle-manager` | — | — |
 | `doc:CLAUDE.md` | doc | `root/meeting-facilitation` | — | — |
 | `doc:CODEX.md` | doc | `root/meeting-facilitation` | — | — |
 | `doc:procedures/README.md` | doc | `root/antitrust-screening`, `root/brownfield-feasibility`, `root/regional-incentive-sourcing`, `root/site-infrastructure-assessment` | — | — |

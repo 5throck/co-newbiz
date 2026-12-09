@@ -14,7 +14,7 @@ const PKG_COL_PCT_ACT = [14, 18, 18, 12, 14, 24] as const;
 const PKG_COL_PCT_RO = [18, 24, 22, 14, 22] as const;
 
 // 경영진 보상·임금 형평 (hr-integration-agent) — Wave 0 REST B9.
-// 집계 전용 (k-익명성 ≥3) + 경영진 참조만 노출 (SEC-05, 개인 노출 없음).
+// 집계 전용 (k-익명성 ≥5) + 경영진 참조만 노출 (SEC-05, 개인 노출 없음).
 // 2026-10-21: 경영진 보상 패키지 사람 입력(POST comp-parity/packages — brownfield-dd
 // step 7, ma-04~06)과 CoC 트리거 패키지의 조사내역(dd_finding) 등록 버튼.
 interface Parity { job_family: string; grade: string | null; headcount: number; target_median: number; acquirer_median: number; gap_pct: number; annual_cost_delta: number }

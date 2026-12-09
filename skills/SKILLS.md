@@ -23,7 +23,7 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `brownfield-feasibility` | 1.2.1 | active | brownfield-agent | 2026-10-28 | — | Wave 5.8C — Brown Field Screening/Pre-FS/FS/DD incl. six-validator completeness gate |
 | `certification-roadmap` | 1.0.0 | active | certification-agent | 2026-08-20 | — | Wave 5.8H — certification gap analysis, strictly separate from permits |
 | `certification-transferability` | 1.2.0 | active | legal-counsel | 2026-08-23 | — | Wave 5.8H — CoC transferability confirmed against the certifying body's own rules; inference disallowed |
-| `ci-triage` | 0.2.1 | active | pm | 2026-11-26 | - | - |
+| `ci-triage` | 0.2.2 | active | pm | 2026-12-06 | - | - |
 | `commercial-due-diligence` | 1.2.1 | active | commercial-dd-agent | 2026-10-28 | — | Wave 5.8H — checklist cdd-01-08, no-narrative-only-finding rule; cdd-08 four-axis revenue quality |
 | `community-partnership-planning` | 1.1.0 | active | greenfield-agent | 2026-08-23 | — | Wave 5.8C — workforce-development partnerships and community-relations risk |
 | `compensation-harmonization-analysis` | 1.0.0 | active | hr-integration-agent | 2026-08-20 | — | Wave 5.8D — ADR-0027 bidirectional upward-bias verification rule |
@@ -33,7 +33,7 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `dd-to-valuation-bridge` | 1.2.0 | active | valuation-agent | 2026-10-01 | — | Wave 5.8H — assumption_key/value_impact connection audit across all DD workstreams; margin-axis vs. QoE double-count check |
 | `debt-and-contingent-liability-simulation` | 1.1.0 | active | risk-officer | 2026-08-23 | — | Wave 5.8D — ADR-0026 probability-weighted Monte Carlo integration, covenant Kill Criterion |
 | `decision-record` | 1.2.0 | active | pm | 2026-11-27 | — | — |
-| `delegate-to-hub` | 1.1.0 | active | pm | 2026-11-02 | — | — |
+| `delegate-to-hub` | 1.2.0 | active | pm | 2026-12-06 | — | — |
 | `design-foundation` | 1.1.1 | active | design-system-lead | 2026-11-12 | — | — |
 | `documentation-writing` | 1.0.3 | active | pm | 2026-07-19 | — | — |
 | `evidence-ledger` | 1.2.0 | active | pm | 2026-11-27 | — | — |

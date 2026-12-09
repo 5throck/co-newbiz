@@ -3,6 +3,7 @@ import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { ulid } from "../../../../../../../db/lib/ulid.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { compMedianGapPct, harmonizationAnnualCostDelta } from "../../../../../lib/comp-harmonization.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 
 // GET /api/projects/[id]/comp-parity — aggregate-only pay parity + management
@@ -46,20 +47,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const targetMedian = Number(body?.target_median);
   const acquirerMedian = Number(body?.acquirer_median);
   if (!jobFamily) return badRequest("invalid_request", "job_family is required.");
-  // k-익명성 ≥3 (스키마 CHECK) — 5인 미만 집계 억제 원칙의 스키마 수준 강제.
+  // k-익명성 ≥5 (스키마 CHECK, migration 0143 / ADR-0174) — 5인 미만 집계 억제 원칙의 스키마 수준 강제.
   if (!grade) return badRequest("invalid_request", "grade is required.");
-  if (!Number.isInteger(headcount) || headcount < 3) return badRequest("invalid_request", "headcount must satisfy k-anonymity (at least 3).");
+  if (!Number.isInteger(headcount) || headcount < 5) return badRequest("invalid_request", "headcount must satisfy k-anonymity (at least 5).");
   if (!Number.isInteger(targetMedian) || targetMedian <= 0) return badRequest("invalid_request", "target_median must be a positive integer (KRW).");
   if (!Number.isInteger(acquirerMedian) || acquirerMedian <= 0) return badRequest("invalid_request", "acquirer_median must be a positive integer (KRW).");
   const db = getDb();
   const now = new Date().toISOString();
   const rowId = ulid();
-  const gapPct = acquirerMedian > 0 ? Math.round(((acquirerMedian - targetMedian) / acquirerMedian) * 100) / 100 : 0;
-  const annualCostDelta = Math.round((acquirerMedian - targetMedian) * headcount);
+  // Two different questions on one row (ADR-0027, T-20261209-002):
+  //   gap_pct          — signed median comparison (percentage points, positive = acquirer pays more)
+  //   annual_cost_delta — COST at the upward-bias floor max(target, acquirer), never a saving
+  const gapPct = compMedianGapPct(targetMedian, acquirerMedian);
+  const annualCostDelta = harmonizationAnnualCostDelta(targetMedian, acquirerMedian, headcount);
   db.run(
-    `INSERT INTO comp_benchmark (id, project_id, job_family, grade, headcount, target_median, acquirer_median, gap_pct, annual_cost_delta, created_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?)`,
-    [rowId, id, jobFamily, grade, headcount, targetMedian, acquirerMedian, gapPct, annualCostDelta, now],
+    `INSERT INTO comp_benchmark (id, project_id, job_family, grade, headcount, target_median, acquirer_median, gap_pct, annual_cost_delta)
+     VALUES (?,?,?,?,?,?,?,?,?)`,
+    [rowId, id, jobFamily, grade, headcount, targetMedian, acquirerMedian, gapPct, annualCostDelta],
   );
   appendAudit(db, { actor: auth.auth.userId, action: "comp_benchmark.recorded", target: `${id}:${rowId}:${jobFamily}`, now });
   return ok({ id: rowId, gap_pct: gapPct, annual_cost_delta: annualCostDelta }, 201);
