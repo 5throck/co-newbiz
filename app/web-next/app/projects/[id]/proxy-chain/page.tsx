@@ -10,7 +10,7 @@ import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
 import { Button, ColGroup } from "../../../../components/ui.tsx";
 import { runExclusive } from "../../../../lib/submit-guard.ts";
-import { IDEMPOTENCY_HEADER, createIdempotencySlot, feedbackKindOfFailure, outcomeOfSuccess, shouldSettleAfterFailure } from "../../../../lib/idempotency-key.ts";
+import { IDEMPOTENCY_HEADER, createIdempotencySlot, describeLinkFailure, outcomeOfSuccess, shouldSettleAfterFailure } from "../../../../lib/idempotency-key.ts";
 
 // 가치사슬 링크 7열 / 보정 proxy link 6열 — 숫자·근거 참조가 좁아지지 않도록
 // .table-scroll 안에서 고정 비율 유지(tmin-64)한다.
@@ -28,6 +28,8 @@ interface ChainRow { id: string; reliability_grade: string; grade_rationale: str
 interface BindingRow { id: string; industry_id: string; industry_name: string | null; bound_by: string; bound_at: string; rationale: string }
 interface View { links: LinkRow[]; proxyLinks: ProxyRow[]; chains: ChainRow[] }
 interface IndustryRow { id: string; name_ko: string; ksic_code: string }
+
+interface LinkFailureState { code: unknown; details: Record<string, unknown>; message: string | null; typedFrom: string; typedTo: string }
 
 const GRADE_KEY: Record<string, string> = { negligible: "gradeNegligible", low: "gradeLow", moderate: "gradeModerate", high: "gradeHigh", very_high: "gradeVeryHigh" };
 const GRADE_CHIP: Record<string, string> = { A: "status-green", B: "status-amber", C: "status-red" };
@@ -50,7 +52,8 @@ export default function ProxyChainPage() {
   const [bindRationale, setBindRationale] = useState("");
   const [linkFormOpen, setLinkFormOpen] = useState(false);
   const [linkPending, setLinkPending] = useState(false);
-  const [linkFeedback, setLinkFeedback] = useState<{ kind: "error" | "success" | "info"; text: string; seq: number } | null>(null);
+  const [linkFeedback, setLinkFeedback] = useState<{ kind: "error" | "success" | "info"; text: string; seq: number; failure?: LinkFailureState } | null>(null);
+  const [highlightLinkId, setHighlightLinkId] = useState<string | null>(null);
   const linkKeyRef = useRef(createIdempotencySlot());
   const linkSubmittingRef = useRef(false);
   const linkSeqRef = useRef(0);
@@ -77,9 +80,27 @@ export default function ProxyChainPage() {
     }
   }, [linkPending]);
 
-  function reportLink(kind: "error" | "success" | "info", text: string) {
+  function reportLink(kind: "error" | "success" | "info", text: string, failure?: LinkFailureState) {
     linkSeqRef.current += 1;
-    setLinkFeedback({ kind, text, seq: linkSeqRef.current });
+    setHighlightLinkId(null);
+    setLinkFeedback({ kind, text, seq: linkSeqRef.current, failure });
+  }
+
+  // Failure text is derived at render time so the duplicate message can name the edge from the reloaded list.
+  const linkFailure = linkFeedback?.failure
+    ? describeLinkFailure(linkFeedback.failure, { links: view?.links ?? [], bindings })
+    : null;
+  const linkFailureText = linkFeedback?.failure && linkFailure
+    ? (linkFailure.useErrorMessage && linkFeedback.failure.message ? linkFeedback.failure.message : t(linkFailure.textKey, linkFailure.params))
+    : linkFeedback?.text ?? "";
+
+  function showExistingLink(linkId: string) {
+    const row = document.getElementById(`proxy-link-row-${linkId}`);
+    if (!row) return;
+    setHighlightLinkId(linkId);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+    row.focus({ preventScroll: true });
   }
 
   async function searchIndustries() {
@@ -117,6 +138,11 @@ export default function ProxyChainPage() {
     }
   }
 
+  function failureOf(e: unknown): LinkFailureState {
+    const o = (typeof e === "object" && e !== null ? e : {}) as { code?: unknown; details?: Record<string, unknown> };
+    return { code: o.code, details: o.details ?? {}, message: e instanceof Error ? e.message : null, typedFrom: form.from_industry_id, typedTo: form.to_industry_id };
+  }
+
   async function createLink() {
     if (linkSubmittingRef.current) return;
     setMessage(null);
@@ -147,9 +173,11 @@ export default function ProxyChainPage() {
           load();
         } catch (e) {
           if (shouldSettleAfterFailure(e)) linkKeyRef.current.settle();
-          if (feedbackKindOfFailure(e) === "info" && e instanceof Error) {
+          const failure = failureOf(e);
+          const d = describeLinkFailure(failure, { links: view?.links ?? [], bindings });
+          if (d.kind === "info") {
             // Duplicate edge: informational, typed values stay so the person sees what was not stored.
-            reportLink("info", e.message);
+            reportLink("info", "", failure);
             load();
             return;
           }
@@ -157,7 +185,7 @@ export default function ProxyChainPage() {
         }
       });
     } catch (e) {
-      reportLink("error", e instanceof Error ? e.message : t("linkCreateFailed"));
+      reportLink("error", "", failureOf(e));
     } finally {
       setLinkPending(false);
     }
@@ -252,8 +280,8 @@ export default function ProxyChainPage() {
           <thead><tr><th scope="col">{t("colDirection")}</th><th scope="col">from → to</th><th scope="col" className="num">{t("colElasticity")}</th><th scope="col" className="num">{t("colR2")}</th><th scope="col">{t("colSwitchingCost")}</th><th scope="col">{t("colSubstitution")}</th><th scope="col">{t("colEvidence")}</th></tr></thead>
           <tbody>
             {view.links.map((l) => (
-              <tr key={l.id}>
-                <td><span className="status-chip status-not-started">{l.direction === "downstream" ? t("directionDownstream") : l.direction === "upstream" ? t("directionUpstream") : l.direction}</span></td>
+              <tr key={l.id} id={`proxy-link-row-${l.id}`} tabIndex={-1} onBlur={() => setHighlightLinkId((cur) => (cur === l.id ? null : cur))} className={highlightLinkId === l.id ? "outline outline-2 -outline-offset-2 outline-[color:var(--accent)]" : undefined}>
+                <td>{highlightLinkId === l.id && <span className="sr-only">{t("linkExistingRowSr")}: </span>}<span className="status-chip status-not-started">{l.direction === "downstream" ? t("directionDownstream") : l.direction === "upstream" ? t("directionUpstream") : l.direction}</span></td>
                 <td>{l.from_industry_ko} → {l.to_industry_ko}</td>
                 <td className="num mono-num">{fmt(l.elasticity)}</td>
                 <td className="num mono-num">{l.r2 != null ? t("r2WithCorrelation", { p1: fmt(l.r2), p2: fmt(l.correlation) }) : "—"}</td>
@@ -308,11 +336,16 @@ export default function ProxyChainPage() {
                   <p key={linkFeedback.seq} className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)]">✓ {linkFeedback.text}</p>
                 )}
                 {!linkPending && linkFeedback?.kind === "info" && (
-                  <p key={linkFeedback.seq} className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">ℹ {linkFeedback.text}</p>
+                  <div key={linkFeedback.seq} className="grid gap-1 justify-items-start">
+                    <p className="text-[color:var(--fg)] text-[length:var(--fs-caption)]">ℹ {linkFailureText}</p>
+                    {linkFailure?.existingLinkId && (
+                      <button type="button" className="btn-ghost btn-sm" onClick={() => showExistingLink(linkFailure.existingLinkId as string)}>{t("linkDuplicateShowExisting")}</button>
+                    )}
+                  </div>
                 )}
               </div>
               {!linkPending && linkFeedback?.kind === "error" && (
-                <p key={linkFeedback.seq} role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)]">✕ {linkFeedback.text}</p>
+                <p key={linkFeedback.seq} role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)]">✕ {linkFailureText}</p>
               )}
             </div>
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("statsNote")}</p>
