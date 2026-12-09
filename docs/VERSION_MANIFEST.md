@@ -1,6 +1,6 @@
 # VERSION_MANIFEST.md
 
-**Generated**: 2026-12-09T08:44:03.760Z
+**Generated**: 2026-12-09T10:57:04.739Z
 **Manifest Version**: 1.0
 **Location**: docs/VERSION_MANIFEST.md
 
@@ -50,7 +50,7 @@
 | market-intelligence-agent | agents/market-intelligence-agent.md | high | inherit | 2026-11-29 |
 | partnership-agent | agents/partnership-agent.md | medium | inherit | 2026-11-10 |
 | platform-lead | agents/platform-lead.md | high | inherit | 2026-11-10 |
-| pm | agents/pm.md | medium | inherit | 2026-12-04 |
+| pm | agents/pm.md | medium | inherit | 2026-12-09 |
 | pmi-agent | agents/pmi-agent.md | medium | inherit | 2026-11-10 |
 | process-governance-manager | agents/process-governance-manager.md | high | inherit | 2026-11-10 |
 | public-data-analyst | agents/public-data-analyst.md | medium | claude-sonnet-5-5 | 2026-11-18 |
