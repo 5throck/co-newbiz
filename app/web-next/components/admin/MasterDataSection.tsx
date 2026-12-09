@@ -263,7 +263,7 @@ export function MasterDataSection() {
                         <td><code>{e.code}</code></td>
                         <td>
                           {e.name_ko}
-                          {e.detail && <span className="cell-sub"> · {e.detail}</span>}
+                          {e.detail && <span> · {e.detail}</span>}
                         </td>
                         <td>{t(`ksicLevel.${ksicLevel(e.code)}` as never)}</td>
                         <td>{e.profile ? t("profileYes") : "—"}</td>
@@ -313,7 +313,7 @@ export function MasterDataSection() {
             {paged.slice.map((row, i) => (
               <tr key={String(row.id ?? i)}>
                 {shownCols.map((c) => (
-                  <td key={c} className={c === "id" || c === "created_at" ? "cell-sub" : undefined}>
+                  <td key={c}>
                     {renderCell(row, c)}
                   </td>
                 ))}
@@ -383,7 +383,7 @@ export function MasterDataSection() {
           {staging.map((r) => (
             <li key={r.id} className="snapshot-row">
               <code>{r.raw_value}</code>
-              <span className="cell-sub">
+              <span>
                 → {r.attempted_master_table} · {r.first_seen_at.slice(0, 10)}
               </span>
               <button type="button" className="btn-ghost" onClick={() => resolveStaging(r.id, "map")}>

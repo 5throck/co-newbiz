@@ -1,7 +1,7 @@
 ---
 lang: en
 date: 2026-12-09
-status: proposed
+status: approved
 owner: data-architect (design), release-engineer (drift check ownership), automation-engineer (script and test implementation), backend-engineer (migration-PR authors), pm (dispatch)
 related: docs/designs/2026-12-09-link-write-path-protection-design.md, docs/designs/2026-08-25-web-stack-migration-nextjs-prisma_ko.md, ADR-0001, ADR-0002, ADR-0005, ADR-0014, ADR-0069, ADR-0070, ADR-0071, ADR-0111
 spec: 2026-12-09-prisma-schema-drift-design
@@ -11,7 +11,7 @@ spec: 2026-12-09-prisma-schema-drift-design
 
 > **Scope**: Row 0 design only. No code, no migration, no change to `schema.prisma` in this document. Evidence read at `e82cb264`. The only database used was a throwaway SQLite file built from `db/migrations/` under `/tmp`. Neither `db/data/co-newbiz.sqlite` nor production was opened.
 
-> **Approval**: status `proposed`. Decisions D2, D5, D7 and D8 need the user's approval (see "Decisions needing user approval").
+> **Approval**: status `approved` (2026-12-09, user decision; ADR-0211 Accepted). Decisions D2, D5, D7 and D8 were approved with it (see "Decisions needing user approval"). Bundle A merged as PR #1077.
 
 ## Problem and evidence
 

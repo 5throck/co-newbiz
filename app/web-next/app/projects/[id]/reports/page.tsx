@@ -161,7 +161,7 @@ export default function ReportsPage() {
       {previewOpen && (
         <div className="market-section mt-2" aria-label={t("previewToggle")} data-testid="report-preview">
           <h4 className="text-[length:var(--fs-caption)] font-semibold mb-1">{t("previewHeading", { title })}</h4>
-          <div className="report-preview prose-lite" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+          <div className="report-preview" dangerouslySetInnerHTML={{ __html: previewHtml }} />
           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginBottom: 0 }}>{t("previewNote")}</p>
         </div>
       )}

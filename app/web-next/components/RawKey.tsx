@@ -10,9 +10,9 @@ export function RawKey({ parts }: { parts: LabelResult | LabelResult[] }) {
   const list = (Array.isArray(parts) ? parts : [parts]).filter((p) => p.isFallback && p.raw);
   if (list.length === 0) return null;
   return (
-    <details className="raw-key-details">
+    <details>
       <summary>개발자 상세</summary>
-      <span className="raw-key-list">
+      <span>
         {list.map((p) => (
           <code key={p.raw} lang="en">{p.raw}</code>
         ))}
