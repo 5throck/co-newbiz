@@ -1203,6 +1203,20 @@ model raw_payload {
   @@index([source_id, fetched_at(sort: Desc)], map: "idx_raw_payload_source")
 }
 
+model request_idempotency {
+  actor_user_id String
+  operation     String
+  idem_key      String
+  project_id    String
+  request_hash  String
+  resource_id   String
+  created_at    String
+  expires_at    String
+
+  @@id([actor_user_id, operation, idem_key])
+  @@index([expires_at], map: "idx_request_idempotency_expires")
+}
+
 model retention_policy {
   table_key        String  @id
   basis            String
@@ -1454,6 +1468,7 @@ model value_chain_link {
   md_industry_value_chain_link_from_industry_idTomd_industry md_industry @relation("value_chain_link_from_industry_idTomd_industry", fields: [from_industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   md_project                                                 md_project  @relation(fields: [project_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
+  @@unique([project_id, from_industry_id, to_industry_id], map: "ux_value_chain_link_edge")
   @@index([project_id], map: "idx_value_chain_link_project")
 }
 

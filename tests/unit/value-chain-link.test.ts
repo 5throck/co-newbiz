@@ -38,10 +38,11 @@ const NOW = new Date().toISOString();
 let projectId = "";
 const IND_A = ulid();
 const IND_B = ulid();
+const IND_B2 = ulid();
 
 beforeAll(async () => {
   await createUser(db, { userId: "vcl-analyst", role: "analyst", password: "pw-vcl-12345", createdBy: "test", now: NOW });
-  for (const [id, name, ksic] of [[IND_A, "산업 A", "11001"], [IND_B, "산업 B", "11002"]] as const) {
+  for (const [id, name, ksic] of [[IND_A, "산업 A", "11001"], [IND_B, "산업 B", "11002"], [IND_B2, "산업 B2", "11009"]] as const) {
     db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [id, ksic, name, name, NOW]);
   }
   const oppId = ulid();
@@ -109,7 +110,7 @@ describe("createValueChainLink", () => {
     const link2 = createValueChainLink(db, {
       project_id: projectId,
       from_industry_id: IND_B,
-      to_industry_id: IND_A,
+      to_industry_id: IND_B2,
       direction: "upstream",
       evidence_ref: "doc:note-1",
       assessed_by: "vcl-analyst",
@@ -156,8 +157,9 @@ describe("duplicate edge and atomic write (ADR-0209)", () => {
     expect((db.query("SELECT COUNT(*) c FROM audit_log WHERE action = 'value_chain_link_create'").get() as { c: number }).c).toBe(auditBefore);
   });
 
-  test("the reverse edge (B -> A) is a different edge and stays allowed", () => {
-    expect(listLinks(db, projectId).some((l: ValueChainLinkRow) => l.from_industry_id === IND_B && l.to_industry_id === IND_A)).toBe(true);
+  test("the reverse edge (B -> A) passes the unique key but is refused as a cycle (link write-path protection)", async () => {
+    const { LinkCycleError } = await import("../../db/repositories/value-chain-link.repository.ts");
+    expect(() => createValueChainLink(db, { project_id: projectId, from_industry_id: IND_B, to_industry_id: IND_A, ...base })).toThrow(LinkCycleError);
   });
 
   test("the unique index is the backstop for a writer that skips the repository", () => {

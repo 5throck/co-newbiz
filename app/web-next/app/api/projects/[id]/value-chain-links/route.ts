@@ -7,7 +7,7 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
-import { DuplicateLinkError, listLinks, registerValueChainLink } from "../../../../../../../db/repositories/value-chain-link.repository.ts";
+import { DuplicateLinkError, LinkCycleError, listLinks, registerValueChainLink } from "../../../../../../../db/repositories/value-chain-link.repository.ts";
 import { idempotencyErrorResponse, readIdempotencyKey } from "../../../../../lib/idempotency-http.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -77,6 +77,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (err instanceof DuplicateLinkError) {
       return fail(409, "duplicate_link", "A link for this edge already exists; revising an existing link is not supported yet.", {
         existing_link_id: err.existingLinkId,
+        existing_direction: err.existingDirection,
+        existing_assessed_at: err.existingAssessedAt,
+      });
+    }
+    if (err instanceof LinkCycleError) {
+      return fail(409, "link_cycle", "This link would close a cycle in the project's value chain; nothing was stored.", {
+        cycle_industry_ids: err.cycleIndustryIds,
+        cycle_link_ids: err.cycleLinkIds,
       });
     }
     const keyed = idempotencyErrorResponse(err);
