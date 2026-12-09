@@ -108,7 +108,7 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
     return (
       <li key={k} className="mb-1">
         <strong>{s.id} {s.title}</strong> <span className={`status-chip ${STATUS_META(tr)[s.status].cls}`}>{STATUS_META(tr)[s.status].label}</span>
-        {s.latest?.evidence_ref && <span className="note ml-1">{tc("evidence")} {s.latest.evidence_ref}</span>}
+        {s.latest?.evidence_ref && <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">{tc("evidence")} {s.latest.evidence_ref}</span>}
         {canAct && (
           <span className="flex flex-wrap gap-1 items-center mt-1">
             <input aria-label={t("p1EvidenceReference", { p1: s.title })} className="sizing-new-input sizing-new-input-sm" style={{ minWidth: "12rem" }} placeholder={t("evidenceReferenceDocumentLink")} value={inp.evidence_ref} onChange={(e) => setStepInput((cur) => ({ ...cur, [k]: { ...inp, evidence_ref: e.target.value } }))} />
@@ -144,7 +144,7 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
 
       <h5 className="text-[length:var(--fs-caption)] font-semibold mt-2 mb-1">{t("step2ExplicitKillCriteria")} <span className={`status-chip ${STATUS_META(tr)[step2.status].cls}`}>{STATUS_META(tr)[step2.status].label}</span></h5>
       {view.kill_criteria.length === 0 ? (
-        <p className="note">{t("noApplicableKillCriteriaUntil")}</p>
+        <p>{t("noApplicableKillCriteriaUntil")}</p>
       ) : (
         <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
           <table className="data-table" aria-label={t("killCriteriaJudgement")}>
@@ -153,9 +153,9 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
             <tbody>{view.kill_criteria.map((c) => (
               <tr key={c.key}>
                 <td className="text-[length:var(--fs-caption)]">{c.procedure}</td>
-                <td className="text-[length:var(--fs-caption)]" title={c.criterion_id}>{kc.title(c.criterion_id, c.title)}{!c.enabled && <span className="note ml-1">{t("forecastUndefined")}</span>}</td>
+                <td className="text-[length:var(--fs-caption)]" title={c.criterion_id}>{kc.title(c.criterion_id, c.title)}{!c.enabled && <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">{t("forecastUndefined")}</span>}</td>
                 <td className="text-[length:var(--fs-caption)]">{kc.action(c.action)}</td>
-                <td>{c.automated ? <span className={`status-chip ${AUTO_LABEL(tr)[c.automated].cls}`}>{AUTO_LABEL(tr)[c.automated].label}</span> : <span className="note">{t("noEvaluationRun")}</span>}</td>
+                <td>{c.automated ? <span className={`status-chip ${AUTO_LABEL(tr)[c.automated].cls}`}>{AUTO_LABEL(tr)[c.automated].label}</span> : <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("noEvaluationRun")}</span>}</td>
                 <td>
                   {canAct ? (
                     <select aria-label={t("p1Judgement", { p1: kc.title(c.criterion_id, c.title) })} className="sizing-new-input sizing-new-input-sm" value={verdicts[c.key] ?? ""} onChange={(e) => setVerdicts((cur) => ({ ...cur, [c.key]: e.target.value as Verdict }))}>
@@ -181,7 +181,7 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
       <h5 className="text-[length:var(--fs-caption)] font-semibold mt-3 mb-1">{t("step3IcMemoSnapshot")} <span className={`status-chip ${STATUS_META(tr)[step3.status].cls}`}>{STATUS_META(tr)[step3.status].label}</span>
         {typeof step3.detail.snapshot_hash === "string" && <code className="dd-item-id ml-1">{step3.detail.snapshot_hash}</code>}
       </h5>
-      <p className="note">{t("bundlesTheAdoptedCaseOverall")}</p>
+      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("bundlesTheAdoptedCaseOverall")}</p>
       {canAct && (
         <div className="flex flex-wrap gap-1 items-center mt-1">
           <input aria-label={t("icMemoNotes")} className="sizing-new-input sizing-new-input-sm" style={{ minWidth: "16rem" }} placeholder={t("memoNotesOptional")} value={memoNote} onChange={(e) => setMemoNote(e.target.value)} />
@@ -210,11 +210,11 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
       )}
       {insight && (
         <div className="card mb-2" data-testid="ic-insight-draft">
-          <p className="text-[length:var(--fs-caption)]"><span className={`status-chip ${insight.source === "llm" ? "status-amber" : "status-gray"}`}>{insight.source === "llm" ? t("llmDraft") : tc("deterministicFallback")}</span> <span className="note">{insight.note}</span></p>
+          <p className="text-[length:var(--fs-caption)]"><span className={`status-chip ${insight.source === "llm" ? "status-amber" : "status-gray"}`}>{insight.source === "llm" ? t("llmDraft") : tc("deterministicFallback")}</span> <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{insight.note}</span></p>
           <p className="text-[length:var(--fs-caption)]">{insight.draft.synthesis}</p>
           {insight.draft.tensions.length > 0 && <ul className="sizing-note-list">{insight.draft.tensions.map((x, i) => <li key={`t-${i}`}>{t("tension")} {x}</li>)}</ul>}
           {insight.draft.open_questions.length > 0 && <ul className="sizing-note-list">{insight.draft.open_questions.map((q, i) => <li key={`q-${i}`}>{t("question")} {q}</li>)}</ul>}
-          <p className="note">{insight.draft.recommendation_note} {t("filledIntoThe45")}</p>
+          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{insight.draft.recommendation_note} {t("filledIntoThe45")}</p>
         </div>
       )}
       <ul className="sizing-note-list">

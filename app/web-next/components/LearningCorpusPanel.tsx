@@ -40,12 +40,12 @@ export function LearningCorpusPanel({ track, limit = 5 }: { track?: string | nul
         {corpus.rows.map((r, i) => (
           <li key={`${r.project_id ?? "anon"}-${r.review_cycle}-${i}`}>
             <strong>{r.name ?? "(프로젝트 비공개)"}</strong>
-            <span className="note ml-1">{TRACK_LABEL[r.track ?? ""] ?? r.track ?? ""} · {r.review_cycle} · {r.decided_at.slice(0, 10)}</span>
+            <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">{TRACK_LABEL[r.track ?? ""] ?? r.track ?? ""} · {r.review_cycle} · {r.decided_at.slice(0, 10)}</span>
             <span className="block text-[length:var(--fs-caption)]">{r.learning_capture}</span>
           </li>
         ))}
       </ul>
-      <p className="note" style={{ marginBottom: 0 }}>참고 표시 — S1/S2 기본률에 어떻게 반영할지는 risk-officer·사람이 판단합니다 (ADR-0150 기준 6).</p>
+      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginBottom: 0 }}>참고 표시 — S1/S2 기본률에 어떻게 반영할지는 risk-officer·사람이 판단합니다 (ADR-0150 기준 6).</p>
     </details>
   );
 }

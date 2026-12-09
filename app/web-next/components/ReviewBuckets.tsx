@@ -722,7 +722,7 @@ export function ReviewBuckets({
                                 </label>
                               )}
                               {!confirmed && metaFor?.[it.claim] && (
-                                <span className="block mt-1 note" data-testid="review-ack-saved">
+                                <span className="block mt-1" data-testid="review-ack-saved">
                                   {tr("review.items.ackSaved", {
                                     by: metaFor[it.claim].by,
                                     date: metaFor[it.claim].at.slice(0, 10),

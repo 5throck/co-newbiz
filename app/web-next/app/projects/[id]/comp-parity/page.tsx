@@ -136,7 +136,7 @@ function CompView() {
                         <button type="button" className="btn-ghost btn-sm" disabled={pushBusy === r.id}
                           title={t("pushTitle")}
                           onClick={() => void pushFinding(r)}>{t("pushBtn")}</button>
-                      ) : <span className="note">—</span>}
+                      ) : <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">—</span>}
                     </td>
                   )}
                 </tr>
@@ -165,7 +165,7 @@ function CompView() {
               <button className="btn-ghost btn-sm justify-self-start self-end" type="submit" disabled={pkgBusy}>{pkgBusy ? t("saving") : t("save")}</button>
             </form>
             {pkgErr && <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mt-1">✕ {pkgErr}</p>}
-            <p className="note" style={{ marginBottom: 0 }}>{t("noRealNamesNote")}</p>
+            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginBottom: 0 }}>{t("noRealNamesNote")}</p>
           </section>
         )}
         {canAct && (
@@ -201,7 +201,7 @@ function CompView() {
               ))}</tbody>
             </table>
           )}
-          <p className="note" style={{ marginBottom: 0 }}>{t("unitNote")}</p>
+          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginBottom: 0 }}>{t("unitNote")}</p>
         </section>
       </div>
     </main>

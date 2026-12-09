@@ -98,7 +98,7 @@ function InterviewsView() {
                 <li key={c.claim}>
                   <span className={`status-chip ${c.triangulated ? "status-green" : "status-amber"}`}>{c.triangulated ? t("chipTriangulated") : t("chipSources", { n: c.independent_sources })}</span>
                   {" "}{c.claim}
-                  <span className="note ml-1">{t("claimMeta", { count: c.interview_count, sources: c.independent_sources })}</span>
+                  <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">{t("claimMeta", { count: c.interview_count, sources: c.independent_sources })}</span>
                   {canAct && c.triangulated && (
                     <button type="button" className="btn-ghost btn-sm ml-2" disabled={pushBusy === c.claim}
                       title={t("pushBtnTitle")}
@@ -123,7 +123,7 @@ function InterviewsView() {
                 <tr key={r.id}>
                   <td className="font-semibold">{r.interviewee}</td>
                   <td>{r.topic}</td>
-                  <td className="text-[length:var(--fs-caption)]">{r.claim ?? <span className="note">—</span>}</td>
+                  <td className="text-[length:var(--fs-caption)]">{r.claim ?? <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">—</span>}</td>
                   <td className="text-[length:var(--fs-caption)]">{r.response_summary}</td>
                   <td className="text-[length:var(--fs-caption)]">{r.disagreement ?? "—"}</td>
                   <td className="text-[length:var(--fs-caption)]">{r.follow_up ?? "—"}</td>

@@ -117,7 +117,7 @@ function HeatmapView() {
               <li key={s.source}>
                 <span className={`status-chip ${s.plotted > 0 ? "status-green" : "status-amber"}`}>{s.plotted > 0 ? t("plottedChip", { count: s.plotted }) : t("noRecord")}</span>
                 {" "}<Link href={`/projects/${encodeURIComponent(id)}${s.href}`} className="underline font-semibold">{s.label}</Link>
-                <span className="note ml-1">{t("recordedCount", { count: s.recorded })}</span>
+                <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">{t("recordedCount", { count: s.recorded })}</span>
                 {s.hint && <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">→ {s.hint}</span>}
               </li>
             ))}
@@ -136,7 +136,7 @@ function HeatmapView() {
                   const cellItems = cell(likelihood, impact);
                   return (
                     <div key={idx} style={{ minHeight: 74, border: "1px solid var(--border)", borderRadius: 8, position: "relative", background: "var(--surface)" }}>
-                      <span className="note" style={{ position: "absolute", right: 5, bottom: 3, fontSize: "var(--fs-caption)" }}>
+                      <span style={{ position: "absolute", right: 5, bottom: 3, fontSize: "var(--fs-caption)" }}>
                         {impact === 1 ? t("impactLow") : impact === 2 ? t("impactMid") : t("impactHigh")}
                       </span>
                       {cellItems.map((it, i) => (
@@ -176,7 +176,7 @@ function HeatmapView() {
                     {it.source === "dd" && it.category && it.category !== RISK_CATEGORY && <span className="status-chip status-gray mr-1">{it.category}</span>}
                     {it.label}
                     {it.assessed && <span className="status-chip status-green ml-1" title={t("assessedTitle", { date: it.assessed_at ? ` (${it.assessed_at.slice(0, 10)})` : "", auto: `${it.auto.likelihood}×${it.auto.impact}` })}>{t("assessedChip")}</span>}
-                    {it.mitigation && !canAct && <span className="note block ml-1">{t("mitigationLine", { value: it.mitigation })}</span>}
+                    {it.mitigation && !canAct && <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] block ml-1">{t("mitigationLine", { value: it.mitigation })}</span>}
                     {canAct && (
                       <span className="actions-row ml-2 align-middle flex flex-wrap gap-1 items-center">
                         <select aria-label={t("likelihoodAria", { label: it.label })} className="sizing-new-input sizing-new-input-sm" style={{ width: "6.5rem" }}
@@ -202,7 +202,7 @@ function HeatmapView() {
               })}
             </ul>
           )}
-          <p className="note" style={{ marginBottom: 0 }}>{t("listFootnote")}</p>
+          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginBottom: 0 }}>{t("listFootnote")}</p>
           {canAct && (
             <form className="flex flex-wrap items-end gap-2 mt-2 text-[length:var(--fs-caption)]" aria-label={t("registerFormAria")} data-testid="risk-register-form" onSubmit={registerRisk}>
               <label className="flex-1 min-w-[16rem]"><span className="block mb-1">{t("registerLabel")}</span>

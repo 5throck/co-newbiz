@@ -161,7 +161,7 @@ function DebtView() {
                   <td className="font-semibold">{r.lender ?? "—"}</td>
                   <td className="col-num tabular-nums">{r.principal}</td>
                   <td className="tabular-nums">{r.rate_type === "fixed" ? t("rateFixed") : t("rateFloating")}{" "}{r.rate}%</td>
-                  <td className="tabular-nums" title={r.amortization ? t("amortTitle", { value: r.amortization }) : undefined}>{r.maturity ?? "—"}{r.amortization ? <span className="note"> · {r.amortization}</span> : null}</td>
+                  <td className="tabular-nums" title={r.amortization ? t("amortTitle", { value: r.amortization }) : undefined}>{r.maturity ?? "—"}{r.amortization ? <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"> · {r.amortization}</span> : null}</td>
                   <td className="text-[length:var(--fs-caption)]">{r.covenant_json ?? "—"}</td>
                   <td className="text-[length:var(--fs-caption)]">{[r.security, r.seniority].filter(Boolean).join(" · ") || "—"}</td>
                   <td>{canAct && (
@@ -208,7 +208,7 @@ function DebtView() {
         </section>
       )}
       <section className="market-section" aria-label={t("headroomSectionAria")} data-testid="covenant-headroom">
-        <h2 className=" mb-2">{t("headroomHeading")} <span className="note">{t("headroomNote")}</span></h2>
+        <h2 className=" mb-2">{t("headroomHeading")} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] font-normal">{t("headroomNote")}</span></h2>
         {headroom === null ? <PageState state="loading" /> : headroom.status === "insufficient_evidence" ? (
           <PageState state="empty" emptyText={headroom.reason === "no_debt" ? t("headroomNoDebt") : (headroom.message ?? t("headroomNoSim"))} />
         ) : (
@@ -231,19 +231,19 @@ function DebtView() {
           </div>
         )}
         {headroom?.dscr?.scenario && headroom.dscr.min_dscr !== null && (
-          <p className="note mt-2" data-testid="dscr-basis">
+          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-2" data-testid="dscr-basis">
             {t("headroomBasis", { scenario: headroom.dscr.scenario === "downside" ? t("basisDownside") : t("basisBase"), min: headroom.dscr.min_dscr })}
           </p>
         )}
-        {(headroom?.dscr?.advisories ?? []).map((a) => <p key={a} className="note mt-1">{a}</p>)}
-        <p className="note mt-2">{t("headroomFootnote")}</p>
+        {(headroom?.dscr?.advisories ?? []).map((a) => <p key={a} className="mt-1">{a}</p>)}
+        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-2">{t("headroomFootnote")}</p>
       </section>
       <section className="market-section" aria-label={t("scenarioSectionAria")}>
-        <h2 className=" mb-2">{t("scenarioHeading")} <span className="note">{t("scenarioNote")}</span></h2>
+        <h2 className=" mb-2">{t("scenarioHeading")} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] font-normal">{t("scenarioNote")}</span></h2>
         <div className="form-grid mb-2">
           <label className="text-[length:var(--fs-caption)] w-[12rem]"><span className="block mb-1">{t("scenarioCfLabel")}</span>
             <input type="number" className="sizing-new-input sizing-new-input-sm" value={scenarioCf} onChange={(e) => setScenarioCf(e.target.value)} placeholder={t("scenarioCfPlaceholder")} /></label>
-          <span className="note">{t("stressNote")}</span>
+          <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("stressNote")}</span>
           <label className="text-[length:var(--fs-caption)] flex items-center gap-1 mb-1"><input type="checkbox" checked={stress} onChange={(e) => setStress(e.target.checked)} /> {t("stressLabel")}</label>
         </div>
         {rows && rows.length > 0 && scenarioCf && Number(scenarioCf) > 0 ? (
@@ -271,9 +271,9 @@ function DebtView() {
             </table>
           </div>
         ) : (
-          <p className="note">{t("scenarioHint")}</p>
+          <p>{t("scenarioHint")}</p>
         )}
-        <p className="note mt-2">
+        <p className="mt-2">
           {t("scenarioDisclaimer")}
         </p>
       </section>

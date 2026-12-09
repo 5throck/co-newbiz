@@ -108,7 +108,7 @@ function PortfolioView() {
         <div className="summary-card glass text-left"><span className="summary-value mono-num">{dupCount}</span><span className="text-label">{t("statDup")}</span></div>
       </div>
       <section className="market-section" aria-label={t("sectionAria")}>
-        <h2 className=" mb-2">{t("heading2")} <span className="note">{t("sectionNote")}</span></h2>
+        <h2 className=" mb-2">{t("heading2")} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] font-normal">{t("sectionNote")}</span></h2>
         {hiddenCount > 0 && (
           <p className="glass p-3 mb-3 status-amber" role="note">
             <span aria-hidden="true">⚠</span> {t("hiddenNote", { count: hiddenCount })}
@@ -137,23 +137,23 @@ function PortfolioView() {
                           return (
                             <>
                               {n.primary}
-                              {n.secondary ? <span className="note ml-1">{n.secondary}</span> : null}
+                              {n.secondary ? <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">{n.secondary}</span> : null}
                             </>
                           );
                         })()}
-                        <span className="note ml-2">
+                        <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-2">
                           {g.industry.ksic_code ? <>KSIC {g.industry.ksic_code}</> : <>{t("ksicUnset")}</>}
                         </span>
                       </>
                     ) : (
-                      <>{g.key_label} <span className="note">{t("noIndustrySuffix")}</span></>
+                      <>{g.key_label} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("noIndustrySuffix")}</span></>
                     )}
                   </h3>
                   <p className="mb-2">
                     <span className={TIER_CLASS[tier]} aria-label={t("precisionAria", { label: t(TIER_LABEL_KEY[tier]) })}>
                       <span aria-hidden="true">{TIER_ICON[tier]}</span> {t(TIER_LABEL_KEY[tier])}
                     </span>
-                    {tier === "name_prefix" && <span className="note ml-2">{t("tierNamePrefixNote")}</span>}
+                    {tier === "name_prefix" && <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-2">{t("tierNamePrefixNote")}</span>}
                   </p>
                   <ul className="mb-2 pl-5" aria-label={t("membersAria", { count: g.members.length })}>
                     {g.members.map((m) => (
@@ -174,23 +174,23 @@ function PortfolioView() {
           </div>
         )}
         {!loading && (
-          <p className="note mt-2" data-testid="overlap-limits-note">
+          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-2" data-testid="overlap-limits-note">
             <span aria-hidden="true">ℹ</span> {t("limitsNote")}
           </p>
         )}
       </section>
       {result && (naTotal > 0 || result.counts.na_opportunities > 0 || result.counts.na_projects > 0) && (
         <section className="market-section mt-4" aria-label={t("naSectionAria")}>
-          <h2 className=" mb-2">{t("naHeading")} <span className="note">{t("naNote")}</span></h2>
+          <h2 className=" mb-2">{t("naHeading")} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] font-normal">{t("naNote")}</span></h2>
           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
             {t("naExplainer")}
           </p>
           <ul className="pl-5 text-[length:var(--fs-caption)]">
             {result.na.opportunities_without_industry.map((o) => (
-              <li key={o.id}><Link href={dealStageHref(o.id)} className="underline">{t("naOpportunityLink", { name: o.name })}</Link> <span className="note">({naReason(o.reason, "naReasonNoPinned")})</span></li>
+              <li key={o.id}><Link href={dealStageHref(o.id)} className="underline">{t("naOpportunityLink", { name: o.name })}</Link> <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">({naReason(o.reason, "naReasonNoPinned")})</span></li>
             ))}
             {result.na.projects_without_industry.map((p) => (
-              <li key={p.id}><Link href={`/projects/${p.id}/process`} className="underline">{t("naProjectLink", { no: p.project_no })}</Link> <span className="note">({naReason(p.reason, "naReasonNoBinding")})</span></li>
+              <li key={p.id}><Link href={`/projects/${p.id}/process`} className="underline">{t("naProjectLink", { no: p.project_no })}</Link> <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">({naReason(p.reason, "naReasonNoBinding")})</span></li>
             ))}
           </ul>
         </section>

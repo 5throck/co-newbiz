@@ -41,7 +41,7 @@ function TimelineView() {
             <tbody>{stages.map((s) => (
               <tr key={s.stage_id} className={s.sla_breach ? "row-selected" : undefined}>
                 <td className="font-semibold">{s.stage_id}</td>
-                <td className="tabular-nums">{s.not_applicable ? "—" : s.sla_set ? t("daysValue", { n: s.sla_target_days ?? 0 }) : <span className="note">{t("notSet")}</span>}</td>
+                <td className="tabular-nums">{s.not_applicable ? "—" : s.sla_set ? t("daysValue", { n: s.sla_target_days ?? 0 }) : <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("notSet")}</span>}</td>
                 <td>
                   <div style={{ position: "relative", height: 12, background: "var(--bg)", borderRadius: 6 }}>
                     <div style={{ position: "absolute", left: 0, top: 0, bottom: 0,
@@ -59,7 +59,7 @@ function TimelineView() {
             ))}</tbody>
           </table>
         )}
-        <p className="note" style={{ marginTop: 8, marginBottom: 0 }}>
+        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginTop: 8, marginBottom: 0 }}>
           {t("footnoteLead")}<a href="#" className="text-[color:var(--accent)] underline">{t("footnoteLink")}</a>{t("footnoteTail")}
         </p>
       </section>

@@ -91,7 +91,7 @@ function BacktestView() {
       {error && <PageState state="error" errorText={error} onRetry={() => window.location.reload()} />}
 
       <section className="market-section" aria-label={t("biasHeading")} data-testid="backtest-bias">
-        <h2 className=" mb-2">{t("biasHeading")} <span className="note">{t("biasNote")}</span></h2>
+        <h2 className=" mb-2">{t("biasHeading")} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] font-normal">{t("biasNote")}</span></h2>
         {org === null || bias === null ? <PageState state="loading" /> : (
           <ul className="sizing-note-list">
             <li>
@@ -122,8 +122,8 @@ function BacktestView() {
               <thead><tr><th>{t("thProject")}</th><th>{t("thCorpus")}</th><th className="col-num">{t("thForecast")}</th><th className="col-num">{t("thActual")}</th><th className="col-num">{t("thDeviation")}</th><th>{t("thVerdict")}</th></tr></thead>
               <tbody>{rows.map((r) => (
                 <tr key={r.project_id} className={r.project_id === id ? "row-selected" : undefined}>
-                  <td className="font-semibold cell-truncate">{r.name} <span className="note">{r.project_id === id ? t("thisDealNote") : ""}</span></td>
-                  <td>{r.corpus === "killed" ? <span className="status-chip status-gray" title={t("killedTitle")}>{t("killedChip")}</span> : <span className="note">{t("activeNote")}</span>}</td>
+                  <td className="font-semibold cell-truncate">{r.name} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{r.project_id === id ? t("thisDealNote") : ""}</span></td>
+                  <td>{r.corpus === "killed" ? <span className="status-chip status-gray" title={t("killedTitle")}>{t("killedChip")}</span> : <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("activeNote")}</span>}</td>
                   <td className="col-num tabular-nums">{fmtNpvEok(r.forecast_npv_krw_m)}</td>
                   <td className="col-num tabular-nums">{r.actual_npv_krw_m != null ? fmtNpvEok(r.actual_npv_krw_m) : "—"}</td>
                   <td className="col-num tabular-nums">{r.deviation_pct != null ? signedPct(r.deviation_pct) : "—"}</td>
@@ -136,17 +136,17 @@ function BacktestView() {
       </section>
 
       <section className="market-section" aria-label={t("proposalsHeading")} data-testid="confidence-proposals">
-        <h2 className=" mb-2">{t("proposalsHeading")} <span className="note">{t("proposalsNote")}</span></h2>
+        <h2 className=" mb-2">{t("proposalsHeading")} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] font-normal">{t("proposalsNote")}</span></h2>
         {proposals === null ? <PageState state="loading" /> : proposals.length === 0 ? (
-          <p className="note">{t("noProposals")}</p>
+          <p>{t("noProposals")}</p>
         ) : (
           <ul className="sizing-note-list">
             {proposals.map((p) => (
               <li key={p.id}>
                 <span className={`status-chip ${p.status === "approved" ? "status-green" : p.status === "rejected" ? "status-gray" : "status-amber"}`}>{p.status === "approved" ? t("stApproved") : p.status === "rejected" ? t("stRejected") : t("stProposed")}</span>
                 {" "}<strong>{p.scope === "org" ? t("scopeOrg") : t("scopeProject")}</strong>{" "}{t("gradeArrow")}{" "}<strong>{p.proposed_grade}</strong> · {p.rationale}
-                <span className="note ml-1">({p.proposed_by}, {p.proposed_at.slice(0, 10)}{p.decided_by ? t("decidedSuffix", { by: p.decided_by, date: p.decided_at?.slice(0, 10) ?? "" }) : ""})</span>
-                {p.decision_rationale && <span className="note block ml-1">{t("decisionRationale", { value: p.decision_rationale })}</span>}
+                <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">({p.proposed_by}, {p.proposed_at.slice(0, 10)}{p.decided_by ? t("decidedSuffix", { by: p.decided_by, date: p.decided_at?.slice(0, 10) ?? "" }) : ""})</span>
+                {p.decision_rationale && <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] block ml-1">{t("decisionRationale", { value: p.decision_rationale })}</span>}
                 {canAct && p.status === "proposed" && p.proposed_by !== me?.userId && (
                   <span className="actions-row ml-2 flex flex-wrap gap-1 items-center">
                     <input aria-label={t("decisionAria")} className="sizing-new-input sizing-new-input-sm" style={{ minWidth: "12rem" }} placeholder={t("decisionPlaceholder")} value={decisionText[p.id] ?? ""} onChange={(e) => setDecisionText((cur) => ({ ...cur, [p.id]: e.target.value }))} />
@@ -154,7 +154,7 @@ function BacktestView() {
                     <button type="button" className="btn-ghost btn-sm" disabled={busy === p.id} onClick={() => void decide(p, "reject")}>{t("stRejected")}</button>
                   </span>
                 )}
-                {canAct && p.status === "proposed" && p.proposed_by === me?.userId && <span className="note ml-2">{t("proposerNote")}</span>}
+                {canAct && p.status === "proposed" && p.proposed_by === me?.userId && <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-2">{t("proposerNote")}</span>}
               </li>
             ))}
           </ul>
