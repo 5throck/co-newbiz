@@ -206,7 +206,7 @@ export function CountStrip({
       >
         {warn && <AlertTriangle size={14} aria-hidden="true" />}
         {tr("review.counts.couldNotVerify", { count: counts.could_not_verify })}
-        {warn && <span className="review-count-flag"> · {tr("review.counts.confirmNeeded")}</span>}
+        {warn && <span> · {tr("review.counts.confirmNeeded")}</span>}
       </span>
       {notReached > 0 && (
         <span className="review-count" title="Not reached yet">

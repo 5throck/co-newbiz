@@ -896,7 +896,7 @@ export function GateDecisionPanel({
             )}
             <details>
               <summary className="cursor-pointer text-[color:var(--accent)]">{ts("rawSnapshot")}</summary>
-              <pre className="pre-wrap text-[length:var(--fs-caption)]">
+              <pre className="whitespace-pre-wrap text-[length:var(--fs-caption)]">
                 {JSON.stringify(viewed.data.snapshot, null, 2)}
               </pre>
             </details>

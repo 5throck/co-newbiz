@@ -275,7 +275,7 @@ No decision surface changes behaviour. `pre-wrap` makes proposal rationale text 
 - **UI files: 56** (from the sweep; some overlap between tokens).
 - `app/web-next/app/styles.css`: 0 to 2 rule blocks (D5 `report-preview`; `callout-warn` only if utilities are rejected).
 - `scripts/co-newbiz/design-lint.ts` and `tests/unit/r2c-system-quality.test.ts`: 2.
-- Moved test hooks: 4 files (`greenfield-tabs`, `greenfield-investment-save`, `s2-funnel-action-column`, `s67-review-strip`).
+- Moved test hooks: 4 files (corrected: 2, see Implementation corrections) (`greenfield-tabs`, `greenfield-investment-save`, `s2-funnel-action-column`, `s67-review-strip`).
 - About **63 files** in 5 PRs, plus `/sync` pipeline files in each.
 
 ## Review notes (design-system-agent)
@@ -284,3 +284,26 @@ No decision surface changes behaviour. `pre-wrap` makes proposal rationale text 
 - **Not examined**: rendered output (no server run), `design-tokens.md` token names for amber (to confirm before use), five of the 17 `note` files, and the 3 `num` uses on multi-class lines.
 - **Could not verify**: how each (M) row renders today; dynamic `className` expressions; wrong-parent selectors.
 - **Needs judgement (user)**: D2 (utilities vs one `.note` rule), D5 (scoped `report-preview` rule), D6 (rule 9 in the last PR), D7 (five PRs).
+
+## Implementation corrections (PR 1, 2026-12-09)
+
+The D-1 implementation found the facts below. All decisions D1-D7 stay unchanged; status stays `approved`.
+
+1. **`invest-item-error` is not a test hook.** No test reads the class. The three unit-test assertions (`greenfield-tabs.test.ts` and `greenfield-investment-save.test.ts`) check `data-testid="invest-item-error"`, which already exists on a different element (`GreenfieldStage.tsx`, about line 2186). The class sits on three `role="alert"` elements that already carry their own testids. PR 2 replaces it with utility classes; it is not moved to `data-testid`.
+2. **`tab-nav-item` is not a plain dead marker.** Removing it leaves the TabNav button without any `className`, and design-lint rule 7 then flags the button (rule 7 treats any class as a design class). The button has no styling today, so adding a design class would change its look. The token is held back and settled together with the rule 9 allowlist decision in PR 5. Alternatives: add a real design class, add an explicit rule 7 exemption, or add a rule 9 allowlist entry.
+3. **Corrected counts.** D-1 removed 14 dead markers (26 uses in 24 files) and moved 2 test hooks to `data-testid`. Undefined tokens went from 47 to 31. The "4 test sites" figure was 2.
+4. **`chip-row` also exists as a mockup-local rule** in `docs/designs/mockups/*.html`. Those files are untouched.
+
+### PR 2 findings (2026-12-09)
+
+PR 2 resolved 12 of the 31 remaining undefined tokens (31 -> 19): `pre-wrap`, `mono`, `chip gray` (both `chip` and `gray`), `grid-1`, `stale-badge`, `fresh-badge`, `inbox-age`, `review-count-flag`, `benchmark-card-meta`, `callout-warn`, `invest-item-error`.
+
+Held back, because any mapping changes the layout:
+
+1. **`grid2e`** stays undefined until a layout decision or the rule 9 allowlist decision in PR 5.
+   - `comp-parity` has 4 sibling blocks, two of them conditional forms.
+   - `permits` has two bare data tables that would overflow at half width.
+   - `risk-heatmap` has a 3x3 grid and a list and would probably work.
+2. **`form-grid`** (debt page) stays undefined until a layout decision or the rule 9 allowlist decision in PR 5. Its children are mixed: a fixed-width label, a note span and a flex checkbox label. Suggested mapping: `flex flex-wrap items-end gap-3`.
+3. **`ic`** (`deals/page.tsx`, about line 363) looks like a dead marker that was not in the original table. It moves to the next dead-marker batch (PR 3, with `num`).
+4. **`tab-nav-item`** remains held back for PR 5.

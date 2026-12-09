@@ -800,7 +800,7 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                     {t("theEstablishmentStructureDoesNot")}
                   </p>
                 )}
-                <div className="grid grid-1 gap-1 mt-2 text-[length:var(--fs-caption)]">
+                <div className="grid gap-1 mt-2 text-[length:var(--fs-caption)]">
                   {(
                     [
                       "tax_structure_note",

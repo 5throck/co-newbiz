@@ -154,7 +154,7 @@ export function BenchmarksView() {
                 {tc("close")}
               </button>
             </div>
-            <p className="benchmark-card-meta">
+            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
               {[detailCase.industry, detailCase.region, detailCase.deal_year ? t("yearValue", { n: detailCase.deal_year }) : null].filter(Boolean).join(" · ") || "—"}
               {detailCase.deal_size_krw_m != null && <> · {t("sizeNote", { n: nf(detailCase.deal_size_krw_m, locale) })}</>}
               {" · "}

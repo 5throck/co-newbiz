@@ -279,8 +279,8 @@ export default function CompanyFinancialsPage() {
             )}
             {view.financials.length > 0 && (
               <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)] mt-2">
-                {t("sourceNotePre")} <span className="mono">{t("sourceGrade")}</span> ·{" "}
-                <span className="mono">anchor: src:dart</span>
+                {t("sourceNotePre")} <span className="font-mono">{t("sourceGrade")}</span> ·{" "}
+                <span className="font-mono">anchor: src:dart</span>
                 {t("sourceNotePost")}
               </p>
             )}

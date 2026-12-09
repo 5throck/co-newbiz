@@ -52,7 +52,7 @@ function AgentRunsView() {
                   <td className="text-[length:var(--fs-caption)] tabular-nums">{r.started_at.slice(0, 16).replace("T", " ")}</td>
                   <td><span className="status-chip status-not-started">{r.stage}</span></td>
                   <td className="text-[length:var(--fs-caption)]">{r.activity_id ?? "—"}</td>
-                  <td>{r.activity_id ? <span className="status-chip status-gray">{t("artifactChip")}</span> : <span className="chip gray">—</span>}</td>
+                  <td>{r.activity_id ? <span className="status-chip status-gray">{t("artifactChip")}</span> : <span className="status-chip status-gray">—</span>}</td>
                   <td>{r.activity_status ? <span className={`status-chip ${r.activity_status === "done" ? "status-green" : r.activity_status === "failed" ? "status-red" : "status-amber"}`}>{r.activity_status}</span> : "—"}</td>
                   <td className="text-[length:var(--fs-caption)]">{r.started_by}</td>
                 </tr>
