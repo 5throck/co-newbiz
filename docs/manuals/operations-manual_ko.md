@@ -106,6 +106,75 @@ S8 몬테카를로 엔진(`python/sim_engine`)은 언제나 CPU(numpy)로 돌아
 
 인간 운영자가 실행하는 CLI도 여전히 실제 `project_member` 컨텍스트로 해석된다(운영자 계정 또는 감사되는 `--as-user` 플래그) — **need-to-know에 면제되는 신뢰된 운영자는 존재하지 않는다**(미팅 M7-1 D-M7-1... / M7 D-M7-1). 로컬 CLI 접근을 우회로 취급하지 말 것.
 
+### 일회용 계정으로 계정 잠금 검증 (T-20261208-012)
+
+계정 잠금은 **강제 잠금이 아니라 카운터와 감사 표식**이다. 연속 다섯 번 틀린 비밀번호를 넣으면 계정 행에 `failed_attempts = 5`와 30분짜리 `locked_until`이 기록되고, 감사 로그에는 다섯 번째 `login_failed` 행 **에 더해** `account_locked` 행 하나가 남는다. 인증 경로는 `locked_until`을 읽지 않는다: 잠금 창 안에서도 올바른 비밀번호는 인증에 성공하고 카운터를 지운다(`failed_attempts = 0`, `locked_until = NULL`, `status = 'active'`). 이것이 DoS 저항성이며 — 사용자 id만 아는 공격자가 카운터를 태워 소유자의 서비스를 막을 수 없다 — 로그인 라우트가 423이나 해제 시각을 절대 반환하지 않는 이유다.
+
+실제 계정을 임계값까지 몰아넣지 말 것. 일회용 계정으로 검증한다:
+
+1. **계정 생성** — 미리 아는 일회용 비밀번호로 만든다(관리자 세션 필요, 응답이 비밀번호를 한 번 돌려준다):
+
+   ```bash
+   BASE=http://127.0.0.1:7749          # 또는 https://newbiz.bizknights.org
+   ADMIN_TOKEN=<관리자 세션 토큰>
+   PW=$(openssl rand -hex 16)
+
+   curl -sS -X POST "$BASE/api/admin/users" \
+     -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"user_id\":\"lockout-probe\",\"display_name\":\"Lockout probe\",\"role\":\"viewer\",\"password\":\"$PW\"}"
+   ```
+
+   계정은 `active` 상태로 생성된다(한 호출에서 `createUser` + `approveUser`) 그리고 `must_change_password = 1`이다.
+
+2. **틀린 비밀번호 다섯 번** — 같은 클라이언트에서 보낸다:
+
+   ```bash
+   for i in 1 2 3 4 5; do
+     curl -sS -o /dev/null -w "%{http_code}\n" -X POST "$BASE/api/auth/login" \
+       -H 'Content-Type: application/json' \
+       -d '{"userId":"lockout-probe","password":"wrong-password"}'
+   done
+   ```
+
+   **401 다섯 번**, 모두 같은 본문 — `{"data":null,...,"error":{"code":"invalid_credentials","message":"Invalid credentials."}}`. 423도, 잠금 안내도, 해제 시각도 없다. (다섯 번은 호출자 신원당 10회/15분인 로그인 스로틀 아래다. origin에 직접 붙는 모든 호출자는 `untrusted-direct` 버킷을 공유하므로 그 버킷이 이미 한도에 가까우면 다섯 번째 전에 429가 올 수 있다 — 15분 창이 지나기를 기다리거나 엣지를 통해 실행한다.)
+
+3. **감사 기록 확인** — 관리자 API로 읽는다(`action`은 접두 매칭, `actor`는 정확한 사용자 id):
+
+   ```bash
+   curl -sS "$BASE/api/admin/audit-log?action=account_locked&actor=lockout-probe" -H "Authorization: Bearer $ADMIN_TOKEN"
+   curl -sS "$BASE/api/admin/audit-log?action=login_failed&actor=lockout-probe&limit=20" -H "Authorization: Bearer $ADMIN_TOKEN"
+   ```
+
+   `account_locked` 행 **정확히 하나**, `login_failed` 행 **다섯 개**, 모두 `actor_user_id = lockout-probe`.
+
+4. **카운터 자체 확인** (API는 노출하지 않는다; 컨테이너 안에서 읽기 전용 조회):
+
+   ```bash
+   docker exec co-newbiz-web bun -e 'import { Database } from "bun:sqlite"; const db = new Database("/repo/db/data/co-newbiz.sqlite", { readonly: true }); console.log(JSON.stringify(db.query("SELECT user_id, failed_attempts, locked_until, status FROM app_user WHERE user_id=?").get("lockout-probe")));'
+   ```
+
+   `failed_attempts: 5`, `locked_until`은 약 30분 뒤.
+
+5. **창이 강제되지 않음을 증명** — 창 안에서 올바른 일회용 비밀번호로 로그인한다.
+
+   ```bash
+   curl -sS -i -X POST "$BASE/api/auth/login" -H 'Content-Type: application/json' \
+     -d "{\"userId\":\"lockout-probe\",\"password\":\"$PW\"}" | head -1
+   ```
+
+   `200`을 기대한다(본문의 `mustChangePassword: true`는 강제 변경 흐름이지 잠금이 아니다). 4단계를 다시 실행하면 `failed_attempts`가 `0`, `locked_until`이 `NULL`이고, 세션 발급에 따른 `login` 행이 감사 로그에 있다.
+
+6. **계정 제거** (삭제; 기록된 이력이 삭제를 막으면 비활성화로 대체):
+
+   ```bash
+   curl -sS -X PUT "$BASE/api/admin/users/lockout-probe" \
+     -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -d '{"action":"delete"}'
+   ```
+
+   `account_delete`가 감사된다. 검증 계정의 `login_failed`/`account_locked` 행은 남는다 — `audit_log.actor_user_id`는 FK가 없는 텍스트다 — 이것이 의도된 포렌식 기록이다.
+
+테스트 전용 임계값 스위치는 의도적으로 두지 않는다: 임계값을 낮추는 것은 또 하나의 운영 인증 표면이 되기 때문이다. 이 경계 있는 절차가 실제 임계값에 도달하고, 끝나면 일회용 계정을 제거한다.
+
 ## 5. 사고 대응
 
 1. sre가 분류하고 심각도를 매긴다.

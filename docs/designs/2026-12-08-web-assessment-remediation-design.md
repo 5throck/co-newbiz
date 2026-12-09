@@ -37,6 +37,8 @@ New `app/web-next/lib/public-route-guards.ts`:
 - `readJsonBodyWithinLimits`: declared Content-Length cap (413) → timed body read (408) → byte cap (413) → JSON parse (400);
 - `tryAcquireSlot`: per-identity and global in-flight caps, bounded map with an overflow bucket, released in `finally`.
 
+**Reachability of the 408 (corrected by T-20261208-011).** The 5 s read timeout can only fire once the runtime hands the handler a body to read. Next's middleware materialises the request body **before** the Route Handler runs, so against a stalled client the timer never starts and the 408 does not bound the upload. What bounds a stalled body is the HTTP layer beneath the handler, measured on 2026-12-09: the origin sends nothing for the whole stall and returns a bare `400` the moment the client half-closes; through the Cloudflare edge a fully stalled body is reset at ~15 s (no HTTP status), while a 1-byte/s drip was still held with no answer at 150 s. The guard still bounds a delivered-but-trickling read and remains the correct ceiling for the byte caps that run inside the handler. Bounds, reproduction steps, and the probe (`scripts/co-newbiz/body-timeout-probe.ts`) are in `docs/runbooks/deployment.md` §8.
+
 Wired into login (64 KiB, 5 s, 8/identity), self-registration (same), OAuth dynamic registration (same; rate limits already existed), and share-link lookup (concurrency only). OAuth `readForm` (token/revoke) now enforces the same size and read timeout.
 
 ### 4. Input type and encoding validation returns 4xx
@@ -70,6 +72,7 @@ The previous OAuth-only hardened block is replaced by this global baseline (same
 | Share limiter answers `200 {found:false, access:"throttled"}` | Preserves the dead-link indistinguishability contract; a throttled caller cannot tell a rate limit from a missing link. |
 | Pending/disabled login returns distinct 403 codes | Administrative state, not credential/lockout state; changing it would alter the documented API and UI flows. Recorded as residual. |
 | OAuth register concurrency slot released after body parse | The unbounded work is the body read; the DB insert stays under the 20/hour per-identity and 200/hour global ceilings. |
+| 408 guard does not bound a fully stalled body | Next materialises the body before handler dispatch, so the timer cannot start against a stalled client. The HTTP layer bounds it instead: origin bare 400 on half-close; edge ECONNRESET at ~15 s on a fully stalled body, no visible bound on a 1-byte/s drip past 150 s (measured 2026-12-09). A socket-level bound in front of Next is a separate decision (T-20261208-011), not silently assumed here. |
 
 ## Tests
 

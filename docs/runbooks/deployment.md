@@ -249,6 +249,29 @@ Each line is one JSON object (`ts`, `outcome`, `sub_reason`, `publish_binding`, 
 docker compose up -d --force-recreate web   # plain docker restart replays the dead state (2026-11-28 incident)
 ```
 
+### Stalled request-body bounds (`body-timeout-probe`, T-20261208-011 addendum)
+
+The public-route guard (`app/web-next/lib/public-route-guards.ts`) races the body read against `DEFAULT_READ_TIMEOUT_MS = 5_000` and is documented to answer `408 request_timeout`. In the deployed container that guard cannot bound a stalled upload: Next's middleware materialises the request body **before** the Route Handler runs, so the timer in `readJsonBodyWithinLimits` / `readForm` never starts against a client that has stopped sending. Measured on 2026-12-09 against the deployed build:
+
+| Target | Request shape | What actually happens | What bounds it |
+|---|---|---|---|
+| `http://127.0.0.1:7749/api/auth/login` | declares `Content-Length: 500`, sends 11 bytes, stalls | no bytes back for 7 s, and still none at 20 s; a bare **400** arrives the instant the client half-closes (FIN) | the client's own half-close, or nothing at all while it holds the socket open |
+| `https://newbiz.bizknights.org/api/auth/login` | same, fully stalled | connection reset at **~15.2 s** (`read ECONNRESET`), no HTTP status; reproducible 4/4 runs | the edge itself (mechanism inferred: an edge idle limit; no app code ran) |
+| the same, with `--drip-ms 1000` | 1 byte/s keeps the upload visibly alive | still held, no answer, at **150 s** | none observed within 150 s |
+
+The earlier retest's edge figure (~100 s → `524`) does not reproduce in the stalled-upload shape: a `524` bounds a **completed** request whose origin response is slow, not an upload still in progress. Do not cite the 5 s guard as slow-upload protection in a middleware-bearing deployment — a socket-level bound in front of Next is a separate decision (T-20261208-011).
+
+**Reproduce** (read-only: the body is never completed, so no handler runs and no row is written):
+
+```bash
+bun scripts/co-newbiz/body-timeout-probe.ts                      # origin, 7 s stall
+bun scripts/co-newbiz/body-timeout-probe.ts --stall-ms 20000     # still no 408
+bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login
+bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login --drip-ms 1000 --stall-ms 150000
+```
+
+One JSON line per run (`ts`, `target`, `declared_body_bytes`, `sent_body_bytes`, `stall_ms`, `grace_ms`, `drip_ms`, `outcome`, `http_status`, `elapsed_ms`, `detail`). Outcomes: `guard_408` (the documented guard really fired), `early_response`, `bare_400_after_half_close`, `response_after_half_close`, `peer_reset`, `peer_closed_no_response`, `no_response`, `connect_failed`. Exit 0 for any completed measurement; exit 2 for a usage error (no JSON line).
+
 ## 9. Scheduler (Minute-Tick)
 
 Periodic jobs fire from the host OS scheduler, one launchd entry per environment (`org.bizknights.co-newbiz.<env>.tick`, ADR-0189). The dev tick runs `schedule-tick.ts` as a host process against the dev DB; the prod tick runs it **inside the `co-newbiz-web` container** via `docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod ...` — the prod tick therefore requires the container to be up, and the installer injects the environment flag itself (no container env setup needed). Install, verify (heartbeat), seed, uninstall, and troubleshooting: `docs/runbooks/scheduler.md`. §7 applies unchanged: container replacement must not disturb the host scheduler registrations.

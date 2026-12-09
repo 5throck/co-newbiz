@@ -1,6 +1,6 @@
 # VERSION_MANIFEST.md
 
-**Generated**: 2026-12-09T08:44:03.760Z
+**Generated**: 2026-12-09T11:01:21.248Z
 **Manifest Version**: 1.0
 **Location**: docs/VERSION_MANIFEST.md
 
@@ -10,7 +10,7 @@
 
 - **Agents**: 45
 - **Skills**: 109
-- **Scripts**: 226 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Scripts**: 227 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 7
 
 ---
@@ -50,7 +50,7 @@
 | market-intelligence-agent | agents/market-intelligence-agent.md | high | inherit | 2026-11-29 |
 | partnership-agent | agents/partnership-agent.md | medium | inherit | 2026-11-10 |
 | platform-lead | agents/platform-lead.md | high | inherit | 2026-11-10 |
-| pm | agents/pm.md | medium | inherit | 2026-12-04 |
+| pm | agents/pm.md | medium | inherit | 2026-12-09 |
 | pmi-agent | agents/pmi-agent.md | medium | inherit | 2026-11-10 |
 | process-governance-manager | agents/process-governance-manager.md | high | inherit | 2026-11-10 |
 | public-data-analyst | agents/public-data-analyst.md | medium | claude-sonnet-5-5 | 2026-11-18 |
@@ -213,6 +213,7 @@
 | battery.ts | 1.2.0 | scripts/battery.ts | crypto, fs, path |
 | beta-series-core.ts | 1.0.0 | scripts/co-newbiz/beta-series-core.ts | fs, path, url |
 | beta-series.ts | 1.4.0 | scripts/co-newbiz/beta-series.ts | N/A |
+| body-timeout-probe.ts | 1.0.0 | scripts/co-newbiz/body-timeout-probe.ts | net, tls |
 | bootstrap-stages.ts | 1.1.1 | scripts/bootstrap-stages.ts | fs, js-yaml, path |
 | build-search-index.ts | 1.0.0 | scripts/handbook/build-search-index.ts | fs, path |
 | calibrate.ts | 1.1.0 | scripts/co-newbiz/calibrate.ts | fs, os, path |

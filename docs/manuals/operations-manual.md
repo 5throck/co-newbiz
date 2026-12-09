@@ -105,6 +105,75 @@ Check these once a day on `/admin/schedule` (the sre fetch-failure triage in the
 
 The CLI, run by a human operator, still resolves to a real `project_member` context (operator account or an audited `--as-user` flag) — **there is no trusted-operator exemption from need-to-know** (meeting M7-1 D-M7-1... / M7 D-M7-1). Do not treat local CLI access as a bypass.
 
+### Verifying the account lockout with a disposable account (T-20261208-012)
+
+The lockout is a **counter plus an audit marker, not an enforced lock**. After five consecutive wrong passwords the account row records `failed_attempts = 5` and a 30-minute `locked_until`, and the audit log gains one `account_locked` row **in addition to** the fifth `login_failed` row. Nothing in the authentication path reads `locked_until`: a correct password during the window still authenticates and clears the counter (`failed_attempts = 0`, `locked_until = NULL`, `status = 'active'`). That is the DoS resistance — an attacker who knows only a user id cannot deny the owner service by burning the counter — and the reason the login route never returns 423 or an unlock time.
+
+Never drive a real account to the threshold. Verify on a disposable account:
+
+1. **Create it** with a known throwaway password (administrator session required; the response echoes the password once):
+
+   ```bash
+   BASE=http://127.0.0.1:7749          # or https://newbiz.bizknights.org
+   ADMIN_TOKEN=<an admin session token>
+   PW=$(openssl rand -hex 16)
+
+   curl -sS -X POST "$BASE/api/admin/users" \
+     -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"user_id\":\"lockout-probe\",\"display_name\":\"Lockout probe\",\"role\":\"viewer\",\"password\":\"$PW\"}"
+   ```
+
+   The account lands `active` (`createUser` + `approveUser` in one call) and `must_change_password = 1`.
+
+2. **Send five wrong passwords** from one client:
+
+   ```bash
+   for i in 1 2 3 4 5; do
+     curl -sS -o /dev/null -w "%{http_code}\n" -X POST "$BASE/api/auth/login" \
+       -H 'Content-Type: application/json' \
+       -d '{"userId":"lockout-probe","password":"wrong-password"}'
+   done
+   ```
+
+   Expect **five 401s**, all with the same body — `{"data":null,...,"error":{"code":"invalid_credentials","message":"Invalid credentials."}}`. No 423, no lock message, no unlock timestamp. (Five is below the login throttle's 10 failures / 15 min per caller identity. Every direct-to-origin caller shares the `untrusted-direct` bucket, so if that bucket is already near its ceiling a 429 can arrive before the fifth attempt — wait out the 15-minute window, or run the check through the edge.)
+
+3. **Read the audit trail** through the admin API (`action` is prefix-matched, `actor` is the exact user id):
+
+   ```bash
+   curl -sS "$BASE/api/admin/audit-log?action=account_locked&actor=lockout-probe" -H "Authorization: Bearer $ADMIN_TOKEN"
+   curl -sS "$BASE/api/admin/audit-log?action=login_failed&actor=lockout-probe&limit=20" -H "Authorization: Bearer $ADMIN_TOKEN"
+   ```
+
+   Expect exactly **one `account_locked` row** and **five `login_failed` rows**, all with `actor_user_id = lockout-probe`.
+
+4. **Read the counter itself** (the API does not expose it; read-only query inside the container):
+
+   ```bash
+   docker exec co-newbiz-web bun -e 'import { Database } from "bun:sqlite"; const db = new Database("/repo/db/data/co-newbiz.sqlite", { readonly: true }); console.log(JSON.stringify(db.query("SELECT user_id, failed_attempts, locked_until, status FROM app_user WHERE user_id=?").get("lockout-probe")));'
+   ```
+
+   Expect `failed_attempts: 5` and a `locked_until` about 30 minutes ahead.
+
+5. **Prove the window is not enforced:** log in with the correct throwaway password inside the window.
+
+   ```bash
+   curl -sS -i -X POST "$BASE/api/auth/login" -H 'Content-Type: application/json' \
+     -d "{\"userId\":\"lockout-probe\",\"password\":\"$PW\"}" | head -1
+   ```
+
+   Expect `200` (the body carries `mustChangePassword: true`, which is the forced-change flow, not a lock). Re-run step 4: `failed_attempts` is now `0`, `locked_until` is `NULL`, and the audit log has a `login` row from the session issuance.
+
+6. **Remove the account** (delete; if recorded history blocks the delete, disable it instead):
+
+   ```bash
+   curl -sS -X PUT "$BASE/api/admin/users/lockout-probe" \
+     -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -d '{"action":"delete"}'
+   ```
+
+   `account_delete` is audited. The probe account's own `login_failed`/`account_locked` rows remain — `audit_log.actor_user_id` is FK-free text — which is the intended forensic trail.
+
+There is deliberately no test-only threshold switch: a lower threshold would be a second production auth surface. This bounded procedure reaches the real threshold with a disposable account and removes it afterwards.
+
 ## 5. Incident Response
 
 1. sre triages and classifies severity.
