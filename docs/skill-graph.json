@@ -1048,6 +1048,11 @@
       "layer": "L3"
     },
     {
+      "id": "adr:0210",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
       "id": "agent:root/antitrust-agent",
       "type": "agent",
       "layer": "L3",
@@ -4038,7 +4043,7 @@
       "name": "value-chain-linkage-analysis",
       "scope": "root",
       "capability": "value-chain-linkage-analysis",
-      "content_hash": "02c11448cb84d15d",
+      "content_hash": "dee1a52dbc8a557d",
       "version": "1.2.0",
       "mirrors": [
         "skills/value-chain-linkage-analysis/SKILL.md",

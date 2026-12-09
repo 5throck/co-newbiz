@@ -56,6 +56,15 @@ on the same industry pair, without one contaminating the other.
   target's margin
 - Assessing demand-side risk exposure to a downstream customer industry's cyclicality
 
+## Link Semantics
+
+`value_chain_link.direction` is a descriptive label, not part of the edge
+identity. Upstream means `from` is the supplier side relative to the focal
+industry; downstream means the customer side. The edge itself is
+`from -> to`, and the pair is unique per project. A real reverse relation is
+a separate ordered pair. Two-way trade is modelled as one dominant edge, with
+the reverse flow kept as evidence.
+
 ## Execution Steps
 
 1. **Identify the value-chain linkage**: the specific upstream (supplier)
