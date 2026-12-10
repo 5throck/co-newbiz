@@ -6,6 +6,7 @@
 // 텍스트 뷰로만 렌더링된다(호환 폴백).
 
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import {
   SKETCH_BLOCK_LABELS,
   SKETCH_BLOCKS,
@@ -83,6 +84,7 @@ export function ScenarioPremises({ sketch, actions }: { sketch: Record<string, u
 }
 
 export function SketchCanvas({ sketch }: { sketch: Record<string, unknown> }) {
+  const t = useTranslations("common");
   const isV2 = sketchSchema(sketch) === 2;
 
   // ERRC 배지 집계 — 캔버스 항목 + 별도 errc 블록 항목을 합산한다.
@@ -117,10 +119,13 @@ export function SketchCanvas({ sketch }: { sketch: Record<string, unknown> }) {
     <div className="bms-root">
       {isV2 && v2 && (
         <div>
+          <div className="table-scroll" role="region" tabIndex={0} aria-label={t("sketchCanvasRegion")}>
           <div className="bms-canvas">
             {SKETCH_BLOCKS.map((key) => (
               <Block key={key} blockKey={key} items={v2.canvas?.[key] ?? []} />
             ))}
+          </div>
+
           </div>
 
           {(v2.marketEntry?.length ?? 0) > 0 && (

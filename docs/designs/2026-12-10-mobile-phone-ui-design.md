@@ -9,7 +9,7 @@ spec: 2026-12-10-mobile-phone-ui-design
 
 # Design - Phone UI Fixes (360 to 430 px portrait, 844x390 landscape)
 
-> **Status**: Approved by DEC-20261210-01 on 2026-12-10. PR-1 and PR-2 merged (PR 1099, PR 1100), PR-3 authorised by DEC-20261210-03, PR-4 to PR-6 each need their own go-ahead. Open rulings in section 12 remain.
+> **Status**: Approved by DEC-20261210-01 on 2026-12-10. PR-1 to PR-3 merged (PR 1099, PR 1100, PR 1101). PR-4 is authorised by DEC-20261211-01; PR-5 and PR-6 each need their own go-ahead. Open rulings in section 12 remain.
 
 ## 1. Problem and evidence
 

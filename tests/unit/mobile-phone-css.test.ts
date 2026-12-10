@@ -671,3 +671,24 @@ describe("mobile phone CSS (PR-3, M-06): 44px touch targets on phones and small 
     expect(src).toMatch(/<\/label>/);
   });
 });
+
+describe("PR-4 contained content", () => {
+  test("motion hover rules only apply to hover-capable devices", () => {
+    for (const selector of [".card:hover", ".process-card:hover", ".market-industry-btn:hover", ".handoff-cta:hover"]) {
+      const rules = all.filter((node) => selectorList(node).includes(selector));
+      expect(rules.length).toBeGreaterThan(0);
+      for (const rule of rules) {
+        expect(ancestors(rule).some((a) => /@media\s*\(\s*hover\s*:\s*hover\s*\)/.test(a.prelude))).toBe(true);
+      }
+    }
+  });
+
+  test("phone truncation wraps long content", () => {
+    const rule = all.find((node) => inMedia(node, 640) && selectorList(node).includes(".cell-truncate"));
+    expect(rule).toBeDefined();
+    const props = declarations(rule!);
+    expect(props.get("white-space")).toBe("normal");
+    expect(props.get("overflow-wrap")).toBe("anywhere");
+    expect(props.get("text-overflow")).toBe("clip");
+  });
+});

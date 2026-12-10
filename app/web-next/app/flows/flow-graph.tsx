@@ -244,7 +244,7 @@ export function FlowGraph({ stages, agentsByKey, markers, selectedStage, onSelec
           F5: 스크롤이 실제로 있을 때만 우측 에지 페이드 베일이 잘린 단서를 준다
           (토큰 색 그라디언트 + 네이티브 title 힌트). */}
       <div style={{ position: "relative", width: "100%" }}>
-        <div ref={scrollRef} title={tg("scrollHint")} style={{ overflowX: "auto", width: "100%" }}>
+        <div ref={scrollRef} role="region" tabIndex={0} aria-label={tg("sectionAria")} title={tg("scrollHint")} style={{ overflowX: "auto", width: "100%" }}>
           <svg
             viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
             width="100%"
@@ -415,6 +415,8 @@ export function FlowGraph({ stages, agentsByKey, markers, selectedStage, onSelec
           />
         )}
       </div>
+
+      <p className="flow-scroll-hint">{tg("scrollHint")}</p>
 
       {/* 범례 — 그래프에 인접 렌더(§11.4): 도메인 도트 색·마커 3종을 텍스트와 병행한다.
           2026-10-23 보고 대응: 항목들이 한 줄로 뭉개져 보였다 — 제목 / 도트 설명 /

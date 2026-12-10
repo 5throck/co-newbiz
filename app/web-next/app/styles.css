@@ -1446,10 +1446,12 @@
     transition: all 0.4s var(--ease-spring);
     overflow: hidden;
   }
-  .card:hover {
-    transform: translateY(-4px);
-    border-color: hsla(var(--primary-h), var(--primary-s), var(--primary-l), 0.3); /* design-token-exempt: token-derived border tint */
-    box-shadow: var(--shadow-xl);
+  @media (hover: hover) {
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: hsla(var(--primary-h), var(--primary-s), var(--primary-l), 0.3); /* design-token-exempt: token-derived border tint */
+      box-shadow: var(--shadow-xl);
+    }
   }
   .btn-premium {
     position: relative;
@@ -3268,7 +3270,9 @@ a.funnel-card:hover { border-color: var(--primary); }
   background: var(--surface); color: var(--fg); text-decoration: none;
   transition: border-color 0.2s ease, transform 0.2s var(--ease-spring);
 }
-.process-card:hover { border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); transform: translateY(-2px); }
+@media (hover: hover) {
+  .process-card:hover { border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); transform: translateY(-2px); }
+}
 .process-card strong { font-size: var(--fs-body); }
 .process-card p { margin: 0; font-size: var(--fs-caption); color: var(--muted-fg); line-height: 1.55; }
 .process-deal-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
@@ -3412,7 +3416,9 @@ a.funnel-card:hover { border-color: var(--primary); }
   background: var(--surface); color: var(--fg); cursor: pointer;
   transition: border-color 0.2s ease, transform 0.2s var(--ease-spring);
 }
-.market-industry-btn:hover { border-color: var(--primary); transform: translateY(-2px); }
+@media (hover: hover) {
+  .market-industry-btn:hover { border-color: var(--primary); transform: translateY(-2px); }
+}
 .market-industry-btn-active { border-color: var(--primary); background: var(--primary-bg); }
 
 /* ── Driver derivation process ── */
@@ -3820,7 +3826,9 @@ label > .sizing-new-input {
   font-weight: 600;
   text-decoration: none;
 }
-.handoff-cta:hover { opacity: 0.9; }
+@media (hover: hover) {
+  .handoff-cta:hover { opacity: 0.9; }
+}
 
 .sizing-rerun-btn { margin-left: 0.4rem; color: var(--amber-fg); }
 .wf-longlist { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.5rem 0.6rem; margin-bottom: 0.5rem; border: 1px dashed var(--border); border-radius: var(--radius-md); }
@@ -4895,4 +4903,13 @@ html:has(.dry-run-summary-bar) { scroll-padding-top: calc(var(--topbar-h) + 5.8r
   label:has(> input[type="checkbox"], > input[type="radio"]) {
     min-width: var(--touch-target); min-height: var(--touch-target); display: inline-flex; align-items: center;
   }
+}
+
+/* Phone content remains readable and graph scrolling is discoverable without hover. */
+@media (max-width: 640px) { /* design-token-exempt: breakpoint (custom properties invalid in query conditions) */
+  .cell-truncate { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+}
+.flow-scroll-hint { display: none; }
+@media (hover: none), (max-width: 640px) { /* design-token-exempt: breakpoint (custom properties invalid in query conditions) */
+  .flow-scroll-hint { display: block; color: var(--muted-fg); font-size: var(--fs-caption); }
 }
