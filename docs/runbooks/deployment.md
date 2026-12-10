@@ -17,6 +17,7 @@ Run before every release, no exceptions:
 2. **Test suite**: `bun test` — 0 failures required.
 3. **Audit gate**: `bun scripts/audit.ts` — 0 errors required (warnings reviewed, not necessarily blocking).
 4. **Threat-model currency check**: if this release touches a trust boundary (new API endpoint, new MCP tool, new auth path), confirm `docs/security/security-model.md` §2's STRIDE matrix and §8's verification-status table are still accurate — update them in the same PR, not as a follow-up.
+5. **Pre-release DB check (conditional)**: when the release contains a migration with a guard or pre-hook, run `bun run db:prerelease-check --db <path> --source backup-copy|live` (design `docs/designs/2026-12-09-prerelease-db-checks-design.md` D3/D6). The check is read-only: it copies the named database file to a temporary directory and opens only the copy. `--source` and `--db` are both required; add `--expect-target <NNNN>` (the highest migration the release adds) so pending migrations are judged. Run it against the newest backup copy first (`--source backup-copy`) and against the live database immediately before cutover (`--source live`; the run needs the user's explicit approval, recorded in the PR). Paste the aggregate JSON in the PR - aggregate counts only, never row ids. Exit codes: `0` go, `1` hold, `2` could not run (no evidence is not a pass), `64` bad arguments. Ship only on `ship_0204: go` or a recorded, human-approved decision for the flagged items. To enforce this step in the deploy script, save the JSON to a file and pass it to `bun scripts/deploy-web.ts --require-prerelease-evidence <file>` (see section 8, "Opt-in evidence gate").
 
 ## 2. Build (Development / Direct-Process)
 
@@ -28,6 +29,7 @@ Next.js's own build serves both `/api/**` (Route Handlers) and the App Router pa
 
 ## 3. Database
 
+0. **Pre-release DB check** - when section 1 step 5 applies, run it before the backup below, so a held release is stopped before any migration runs.
 1. **Backup immediately before migrating** (`docs/runbooks/backup-restore.md` §2-3) — this is the release's rollback plan, not a separate step someone might skip under time pressure.
 2. `bun scripts/co-newbiz/newbiz.ts db:migrate` — applies any pending `db/migrations/*.sql` in filename order.
 3. Confirm every new migration in this release is tagged `@reversible: true|false` (`db-migration-governance`) — an irreversible one requires joint release-engineer + dba sign-off, obtained before this step, not after.
@@ -52,6 +54,8 @@ The MCP server is launched per-client via each AI client's own config (`.mcp.jso
 
 If the health check fails or a post-deploy issue surfaces: `docs/runbooks/backup-restore.md` §3's rollback procedure — restore the pre-migration backup taken in step 3.1 above, then redeploy the prior release's code. Database rollback and code rollback are two separate, sequenced actions; restoring the DB alone against newer code (or vice versa) is not a valid rollback state.
 
+A release held or failed on a guarded migration (for example `0204` aborting at boot while `/api/health` stays green) follows the recovery order in design `docs/designs/2026-12-09-prerelease-db-checks-design.md` D8 and `docs/runbooks/backup-restore.md` section 3. A restore is the last resort and needs the user's approval. The restore and the redeploy of the prior image stay two separate, sequenced actions.
+
 ## 7. Post-Deployment
 
 1. Confirm scheduled jobs are still registered with the OS scheduler after the deploy (`batch-scheduling-operations`) — a deploy process that doesn't preserve OS-level scheduler registrations is a real risk this check exists to catch.
@@ -63,9 +67,20 @@ As of 2026-09-21 the production server is the Docker container built from `docke
 
 Deployment maps one-to-one onto the ADR-0014 discipline:
 
-1. **Backup before migration** — `docker/entrypoint.sh` copies the SQLite file (plus WAL/SHM sidecars; the server is not yet running, so a plain copy is consistent) to `backups/pre-deploy-<timestamp>.db` on every container start that finds an existing database.
+1. **Backup before migration** - run the pre-release DB check first when section 1 step 5 applies (it reads a copy, so it does not disturb the entrypoint backup). Then `docker/entrypoint.sh` copies the SQLite file (plus WAL/SHM sidecars; the server is not yet running, so a plain copy is consistent) to `backups/pre-deploy-<timestamp>.db` on every container start that finds an existing database.
 2. **Migrate** — server boot applies pending migrations automatically (`CO_NEWBIZ_BOOTSTRAP_MIGRATIONS=auto`, `app/web-next/instrumentation.ts`); a fresh volume also bootstraps the first admin account (a random password is written once to `<data-dir>/bootstrap-admin-password.txt`, permissions 0600 — read it from inside the container: `docker exec co-newbiz-web cat /repo/db/data/bootstrap-admin-password.txt`, then delete the file after the first login; the container log never contains it).
 3. **Health check after** — `bun scripts/deploy-web.ts` polls `http://127.0.0.1:7749/api/health` and fails loudly (with rollback hints) if it does not pass. On failure: tag the previous image back (the script prints the exact `docker tag` command) and follow §6 for the database half — code rollback and DB rollback remain separate, sequenced actions.
+
+   **A green health check is not evidence that migrations applied.** A guarded migration that aborts at boot leaves the container up and `/api/health` returning 200. When section 1 step 5 applied, verify after `/api/health` passes:
+
+   - Re-run the check with `--post-deploy` (and the same `--expect-target`; needs approval, like the live run) and require no pending migrations.
+   - At minimum, `docker logs co-newbiz-web | grep "database bootstrap failed"` returns nothing.
+
+   A pending guarded migration after deploy is a failed release step and is reported as one.
+
+#### Opt-in evidence gate (`--require-prerelease-evidence`)
+
+`bun scripts/deploy-web.ts --require-prerelease-evidence <file>` refuses to deploy unless `<file>` holds the JSON of a read-only run with `ship_0204: go` whose `checked_at` is within 24 hours. The flag is off by default; without it the script only prints a reminder. The deploy script never opens a production database and never runs the check itself - it validates a file a human produced earlier. CI never runs the check and never sees production data. Produce the file with `bun run db:prerelease-check ... > <file>` after the approved run.
 
 Layout: host port **7749** → container 7749 (compose `127.0.0.1:7749:7749` — loopback-bound: a TRUST_PROXY_HEADERS precondition, since an interface-wide binding would let a LAN peer hit 7749 directly and spoof CF-Connecting-IP; the dev server runs on 7748; 8787 is taken by an unrelated local Docker service). The database lives in the `co-newbiz-data` named volume mounted at the app's own `<repo>/db/data` directory — never point `CO_NEWBIZ_DB_PATH` elsewhere, because `db/client.ts` derives the migrations location from the DB path's grandparent directory — so container replacement never touches data. Secrets live only in the host-local `.env.prod` (create from the Production section of `.env.sample`; gitignored, never baked into the image). The image is public (owner decision 2026-11-20; anonymous pull verified on the deployment host), so no `docker login` is needed — a PAT login would only be required if the image visibility were ever flipped back to private. While the Actions billing block is in force, anonymous pull can still fail; see “Pull path vs local build path” below.
 
