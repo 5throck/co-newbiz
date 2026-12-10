@@ -1380,6 +1380,7 @@
     }
   },
   "common": {
+    "sketchCanvasRegion": "Business model canvas",
     "accept": "Accept",
     "acquisitionPrice": "Acquisition price",
     "actions": "Actions",

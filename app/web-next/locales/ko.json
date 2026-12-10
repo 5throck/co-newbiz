@@ -1380,6 +1380,7 @@
     }
   },
   "common": {
+    "sketchCanvasRegion": "비즈니스 모델 캔버스",
     "accept": "수용",
     "acquisitionPrice": "인수가격",
     "actions": "작업",

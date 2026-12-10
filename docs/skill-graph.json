@@ -2103,6 +2103,11 @@
       "layer": "L3"
     },
     {
+      "id": "dec:DEC-20261211-01",
+      "type": "decision",
+      "layer": "L3"
+    },
+    {
       "id": "doc:AGENTS.md",
       "type": "doc",
       "layer": "L3"
@@ -3836,8 +3841,8 @@
         ".hermes/skills/sync/SKILL.md"
       ],
       "usage": {
-        "sessions": 1,
-        "last_used": "2026-12-08"
+        "sessions": 2,
+        "last_used": "2026-12-11"
       }
     },
     {
@@ -6762,6 +6767,12 @@
     {
       "type": "cites_skill",
       "from": "dec:DEC-20261210-03",
+      "to": "skill:root/decision-record",
+      "source": "skills_used"
+    },
+    {
+      "type": "cites_skill",
+      "from": "dec:DEC-20261211-01",
       "to": "skill:root/decision-record",
       "source": "skills_used"
     },
