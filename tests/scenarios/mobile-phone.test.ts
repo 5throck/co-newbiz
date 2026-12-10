@@ -108,6 +108,7 @@ const tag = (v: View) => `${v.w}x${v.h} ${v.theme}`;
 let app: TestApp;
 let browser: Browser;
 let storageState: Awaited<ReturnType<BrowserContext["storageState"]>>;
+let analystPassword = "";
 
 beforeAll(async () => {
   if (!browserAvailable()) {
@@ -121,6 +122,7 @@ beforeAll(async () => {
   });
   browser = await launchBrowser();
   const session = await loginThroughUi(browser, app, "analyst");
+  analystPassword = session.password;
   storageState = await session.context.storageState();
   await session.context.close();
 }, 180_000);
@@ -409,4 +411,387 @@ describe.skipIf(!browserAvailable())("mobile phone UI (PR-1) under a phone conte
       }
     }, 60_000);
   }
+});
+
+// ── PR-2 (design 4.3, DEC-20261210-02): single-row topbar, sticky stack, drawer utility group ─────────
+
+type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
+let adminState: StorageState | undefined;
+
+/**
+ * The admin account keeps its forced-password-change flag until a test completes the change, so the
+ * admin session is created lazily: the forced-change test below must run before the first call.
+ */
+async function getAdminState(): Promise<StorageState> {
+  if (!adminState) {
+    const session = await loginThroughUi(browser, app, "admin");
+    adminState = await session.context.storageState();
+    await session.context.close();
+  }
+  return adminState;
+}
+
+async function pageFor(v: { w: number; h: number }, who: "analyst" | "admin" = "analyst"): Promise<{ context: BrowserContext; page: Page }> {
+  const context = await browser.newContext({
+    ...phoneContextOptions({ width: v.w, height: v.h }),
+    locale: "ko-KR",
+    storageState: who === "admin" ? await getAdminState() : storageState,
+  });
+  return { context, page: await context.newPage() };
+}
+
+/** Resolve a CSS length token to pixels through a probe element, so the assertion never hard-codes rem arithmetic. */
+async function tokenPx(page: Page, token: string): Promise<number> {
+  return page.evaluate((t) => {
+    const probe = document.createElement("div");
+    probe.style.cssText = `position:absolute;visibility:hidden;width:1px;height:var(${t})`;
+    document.body.appendChild(probe);
+    const h = probe.getBoundingClientRect().height;
+    probe.remove();
+    return h;
+  }, token);
+}
+
+const PHONE_VIEWS = [
+  { w: 360, h: 740 },
+  { w: 390, h: 844 },
+  { w: 430, h: 932 },
+];
+const ALL_VIEWS = [...PHONE_VIEWS, { w: 700, h: 900 }, { w: 844, h: 390 }];
+const TOPBAR_ROUTES = ["/deals", `/projects/${P}/dd`];
+const STICKY_ROUTES = ["/deals", `/projects/${P}`, `/projects/${P}/process`, `/projects/${P}/dd`];
+
+/** The log out and change-password buttons are found by their icon, which does not depend on the locale. */
+const CONTROL_COUNTS = () => ({
+  logout: new Set([...document.querySelectorAll(".topbar .lucide-log-out, .app-sidebar .lucide-log-out")].map((e) => e.closest("button"))).size,
+  password: new Set([...document.querySelectorAll(".topbar .lucide-key-round, .app-sidebar .lucide-key-round")].map((e) => e.closest("button"))).size,
+});
+
+async function waitShell(page: Page): Promise<void> {
+  await page.waitForSelector(".app-shell .topbar");
+  await page.waitForFunction(() => document.querySelector(".app-shell")?.getAttribute("data-sidebar-state") !== null);
+}
+
+describe.skipIf(!browserAvailable())("mobile phone UI (PR-2) under a phone context", () => {
+  // Forced password change first: it needs the admin account before anything completes its change.
+  test("the utility group renders during a forced password change at 390 (DEC-20261210-02 condition 2)", async () => {
+    const context = await browser.newContext({ ...phoneContextOptions({ width: 390, height: 844 }), locale: "ko-KR" });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${app.baseUrl}/login`);
+      await page.locator("#userId, input[name=userId], input[autocomplete=username]").first().fill(app.adminId);
+      await page.locator("input[type=password]").first().fill(app.adminPassword);
+      await page.locator("form button[type=submit]").first().click();
+      await page.waitForURL(/\/password-change/, { timeout: 30_000 });
+      await waitShell(page);
+      await openDrawer(page);
+      expect(await page.locator(".app-sidebar .sidebar-utility").count()).toBe(1);
+      expect(await page.evaluate(CONTROL_COUNTS)).toEqual({ logout: 1, password: 1 });
+    } finally {
+      await context.close();
+    }
+  }, 90_000);
+
+  for (const v of ALL_VIEWS) {
+    test(`topbar height equals --topbar-h on every tested route @ ${v.w}x${v.h}`, async () => {
+      const { context, page } = await pageFor(v);
+      try {
+        for (const route of TOPBAR_ROUTES) {
+          await visit(page, app, route);
+          await waitShell(page);
+          const token = await tokenPx(page, "--topbar-h");
+          const h = await page.evaluate(() => document.querySelector(".topbar")!.getBoundingClientRect().height);
+          // 1px tolerance; the token is 3.9rem at 880px and below, so a wrapped second row would fail this
+          expect(Math.abs(h - token), `${route}: topbar ${h}px vs token ${token}px`).toBeLessThanOrEqual(1);
+          expect(token).toBeGreaterThan(60);
+        }
+      } finally {
+        await context.close();
+      }
+    }, 90_000);
+  }
+
+  for (const v of PHONE_VIEWS) {
+    test(`phone topbar holds only the menu toggle, back link and actions (bell for the analyst) @ ${v.w}`, async () => {
+      const { context, page } = await pageFor(v);
+      try {
+        for (const route of TOPBAR_ROUTES) {
+          await visit(page, app, route);
+          await waitShell(page);
+          const shape = await page.evaluate(() => {
+            const bar = document.querySelector(".topbar")!;
+            const kids = [...bar.children].map((c) => (c.matches(".topbar-icon-btn") ? "toggle" : c.matches(".back-link") ? "back" : c.matches(".topbar-actions") ? "actions" : `other:${c.tagName.toLowerCase()}.${c.className}`));
+            const actions = bar.querySelector(".topbar-actions");
+            return { kids, actionCount: actions ? actions.children.length : 0, actionHasBell: !!actions?.querySelector(".lucide-bell") };
+          });
+          expect(shape.kids.filter((k) => k.startsWith("other:")), route).toEqual([]);
+          expect(shape.kids).toContain("toggle");
+          expect(shape.actionCount, route).toBe(1);
+          expect(shape.actionHasBell, route).toBe(true);
+        }
+      } finally {
+        await context.close();
+      }
+    }, 90_000);
+  }
+
+  test("the admin phone topbar has no actions at all @ 390", async () => {
+    const { context, page } = await pageFor({ w: 390, h: 844 }, "admin");
+    try {
+      await visit(page, app, "/admin/connected-apps");
+      await waitShell(page);
+      const n = await page.evaluate(() => document.querySelector(".topbar-actions")?.children.length ?? 0);
+      expect(n).toBe(0);
+    } finally {
+      await context.close();
+    }
+  }, 90_000);
+
+  for (const v of [...PHONE_VIEWS, { w: 700, h: 900 }, { w: 844, h: 390 }]) {
+    test(`no sticky element rides above the topbar, none is covered, and sticky chrome stays small @ ${v.w}x${v.h}`, async () => {
+      const { context, page } = await pageFor(v);
+      const problems: string[] = [];
+      let stickySeen = 0;
+      try {
+        for (const route of STICKY_ROUTES) {
+          await visit(page, app, route);
+          await waitShell(page);
+          // scroll a little so sticky elements are actually pinned, not resting in flow
+          await page.evaluate(() => window.scrollTo(0, Math.min(400, document.documentElement.scrollHeight)));
+          await settle(page);
+          const r = await page.evaluate(() => {
+            const bar = document.querySelector(".topbar") as HTMLElement;
+            const barBottom = bar.getBoundingClientRect().bottom;
+            const label = (el: Element) => `${el.tagName.toLowerCase()}${typeof el.className === "string" && el.className ? "." + el.className.trim().split(/\s+/).join(".") : ""}`;
+            const stuck = [...document.querySelectorAll<HTMLElement>("body *")].filter((el) => {
+              if (el === bar || bar.contains(el)) return false;
+              const cs = getComputedStyle(el);
+              if (cs.position !== "sticky") return false;
+              const rc = el.getBoundingClientRect();
+              return rc.width > 0 && rc.height > 0;
+            });
+            const above: string[] = [];
+            const covered: string[] = [];
+            let chrome = bar.getBoundingClientRect().height;
+            {
+              const b = bar.getBoundingClientRect();
+              const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+              if (hit && hit !== bar && !bar.contains(hit)) covered.push(`topbar covered by ${label(hit)}`);
+            }
+            for (const el of stuck) {
+              const rc = el.getBoundingClientRect();
+              if (rc.top < barBottom - 1 && rc.bottom > 0) above.push(`${label(el)} top=${Math.round(rc.top)} < topbar bottom ${Math.round(barBottom)}`);
+              // only elements pinned to the top edge add permanent chrome
+              if (rc.top <= barBottom + 1 && rc.bottom > 0) chrome += rc.height;
+              const cx = rc.left + rc.width / 2;
+              const cy = rc.top + rc.height / 2;
+              if (cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight) {
+                const hit = document.elementFromPoint(cx, cy);
+                if (hit && hit !== el && !el.contains(hit)) covered.push(`${label(el)} covered by ${label(hit)}`);
+              }
+            }
+            return { above, covered, chrome, vh: innerHeight, vw: innerWidth, count: stuck.length };
+          });
+          stickySeen += r.count;
+          problems.push(...r.above.map((m) => `${route}: ${m}`), ...r.covered.map((m) => `${route}: ${m}`));
+          const cap = r.vw > r.vh ? 0.25 : 0.2;
+          if (r.chrome > r.vh * cap) problems.push(`${route}: sticky chrome ${Math.round(r.chrome)}px > ${cap * 100}% of ${r.vh}px`);
+        }
+      } finally {
+        await context.close();
+      }
+      expect(problems).toEqual([]);
+      // Note: at phone widths no sticky element other than the topbar exists on the swept routes today
+      // (the compact stage stepper is static), so the loop above is a regression guard; the topbar's own
+      // checks (not covered, chrome share) are the assertions that bite now.
+      expect(stickySeen).toBeGreaterThanOrEqual(0);
+    }, 120_000);
+  }
+
+  const DUP_VIEWS: Array<{ w: number; h: number; desktop?: boolean }> = [...ALL_VIEWS, { w: 1280, h: 800, desktop: true }];
+  for (const v of DUP_VIEWS) {
+    test(`exactly one log out and one change-password control, no duplicate ids @ ${v.w}x${v.h}${v.desktop ? " desktop" : ""}`, async () => {
+      const context = v.desktop
+        ? await browser.newContext({ viewport: { width: v.w, height: v.h }, locale: "ko-KR", storageState })
+        : (await pageFor(v)).context;
+      const page = await context.newPage();
+      try {
+        await visit(page, app, "/deals");
+        await waitShell(page);
+        expect(await page.evaluate(CONTROL_COUNTS)).toEqual({ logout: 1, password: 1 });
+        const dupes = await page.evaluate(() => {
+          const seen = new Map<string, number>();
+          for (const el of document.querySelectorAll("[id]")) seen.set(el.id, (seen.get(el.id) ?? 0) + 1);
+          return [...seen].filter(([, n]) => n > 1).map(([id]) => id);
+        });
+        expect(dupes).toEqual([]);
+
+        const phone = !v.desktop && v.w <= 640;
+        if (phone) {
+          // closed: the whole drawer, and so the utility controls, is inert
+          const closed = await page.evaluate(() => {
+            const side = document.querySelector(".app-sidebar") as HTMLElement;
+            return { inert: side.inert, utilityInert: !!side.querySelector(".sidebar-utility")?.closest("[inert]") };
+          });
+          expect(closed).toEqual({ inert: true, utilityInert: true });
+          await openDrawer(page);
+          const open = await page.evaluate(() => {
+            const side = document.querySelector(".app-sidebar") as HTMLElement;
+            const util = side.querySelector(".sidebar-utility") as HTMLElement;
+            const buttons = [...util.querySelectorAll<HTMLElement>("button")];
+            return {
+              inert: !!util.closest("[inert]"),
+              visibility: getComputedStyle(util).visibility,
+              reachable: buttons.every((b) => b.checkVisibility({ checkVisibilityCSS: true } as never) && !b.closest("[inert]")),
+              buttons: buttons.length,
+            };
+          });
+          expect(open.inert).toBe(false);
+          expect(open.visibility).toBe("visible");
+          expect(open.reachable).toBe(true);
+          expect(open.buttons).toBeGreaterThanOrEqual(4);
+          expect(await page.evaluate(CONTROL_COUNTS)).toEqual({ logout: 1, password: 1 });
+        } else {
+          // above the phone breakpoint the controls stay in the topbar, which is never inert
+          const inTopbar = await page.evaluate(() => ({
+            logout: !!document.querySelector(".topbar .lucide-log-out"),
+            inert: !!document.querySelector(".topbar")?.closest("[inert]"),
+            drawerUtility: document.querySelectorAll(".app-sidebar .sidebar-utility").length,
+          }));
+          expect(inTopbar).toEqual({ logout: true, inert: false, drawerUtility: 0 });
+        }
+      } finally {
+        await context.close();
+      }
+    }, 90_000);
+  }
+
+  for (const who of ["analyst", "admin"] as const) {
+    test(`drawer utility labels are visible as ${who} @ 390`, async () => {
+      const { context, page } = await pageFor({ w: 390, h: 844 }, who);
+      try {
+        await visit(page, app, who === "admin" ? "/admin/connected-apps" : "/deals");
+        await waitShell(page);
+        await openDrawer(page);
+        await settle(page);
+        const r = await page.evaluate(() => {
+          const util = document.querySelector(".app-sidebar .sidebar-utility") as HTMLElement | null;
+          if (!util) return null;
+          const visibleText = (el: Element | null) => {
+            if (!el) return "";
+            const h = el as HTMLElement;
+            return getComputedStyle(h).display !== "none" && h.checkVisibility() ? h.innerText.trim() : "";
+          };
+          const buttons = [...util.querySelectorAll<HTMLElement>("button")];
+          const side = document.querySelector(".app-sidebar") as HTMLElement;
+          return {
+            userId: visibleText(util.querySelector(".topbar-user")),
+            labels: buttons.map((b) => visibleText(b)),
+            hasFooter: !!side.querySelector(".sidebar-footer"),
+            isLastChild: side.lastElementChild === util,
+            beforeFooter: util.nextElementSibling?.classList.contains("sidebar-footer") ?? false,
+          };
+        });
+        expect(r).not.toBeNull();
+        expect(r!.userId.length, "user id").toBeGreaterThan(0);
+        // language, theme, change password, log out: every control shows a non-empty visible label
+        expect(r!.labels.length).toBeGreaterThanOrEqual(4);
+        expect(r!.labels.filter((l) => l.length === 0), "controls without a visible label").toEqual([]);
+        if (who === "admin") {
+          expect(r!.hasFooter).toBe(false);
+          expect(r!.isLastChild).toBe(true);
+        } else {
+          expect(r!.beforeFooter).toBe(true);
+        }
+      } finally {
+        await context.close();
+      }
+    }, 90_000);
+  }
+
+  test("tapping change password in the drawer opens /password-change and closes the drawer @ 390", async () => {
+    const { context, page } = await pageFor({ w: 390, h: 844 });
+    try {
+      await visit(page, app, "/deals");
+      await waitShell(page);
+      await openDrawer(page);
+      await page.locator(".app-sidebar .sidebar-utility button:has(.lucide-key-round)").tap();
+      await page.waitForURL(/\/password-change/, { timeout: 15_000 });
+      await waitDrawerClosed(page);
+    } finally {
+      await context.close();
+    }
+  }, 90_000);
+
+  test("Escape closes only the open language menu; a second Escape closes the drawer @ 390", async () => {
+    const { context, page } = await pageFor({ w: 390, h: 844 });
+    try {
+      await visit(page, app, "/deals");
+      await waitShell(page);
+      await openDrawer(page);
+      await page.locator(".app-sidebar .sidebar-utility .locale-switcher > button").tap();
+      await page.waitForSelector(".app-sidebar [role=menu]");
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(".app-sidebar [role=menu]", { state: "detached" });
+      expect(await page.evaluate(() => document.querySelector(".app-shell")?.getAttribute("data-sidebar-state"))).toBe("open");
+      await page.keyboard.press("Escape");
+      await waitDrawerClosed(page);
+    } finally {
+      await context.close();
+    }
+  }, 90_000);
+
+  test("a very long back-link label ellipsizes: one row at the token height, no horizontal growth @ 700x900", async () => {
+    const { context, page } = await pageFor({ w: 700, h: 900 });
+    try {
+      await visit(page, app, `/projects/${P}/dd`);
+      await waitShell(page);
+      const before = await page.evaluate(() => document.documentElement.scrollWidth);
+      await page.evaluate(() => {
+        // test-only DOM edit: stands in for a long translated label
+        document.querySelector(".back-link-label")!.textContent = "가".repeat(120);
+      });
+      await settle(page);
+      const token = await tokenPx(page, "--topbar-h");
+      const r = await page.evaluate(() => {
+        const label = document.querySelector(".back-link-label") as HTMLElement;
+        return {
+          barHeight: document.querySelector(".topbar")!.getBoundingClientRect().height,
+          textOverflow: getComputedStyle(label).textOverflow,
+          scrollWidth: document.documentElement.scrollWidth,
+          iw: window.innerWidth,
+          clipped: label.scrollWidth > label.clientWidth,
+        };
+      });
+      expect(Math.abs(r.barHeight - token), `topbar ${r.barHeight}px vs token ${token}px`).toBeLessThanOrEqual(1);
+      expect(r.textOverflow).toBe("ellipsis");
+      expect(r.clipped).toBe(true);
+      expect(r.scrollWidth).toBe(r.iw);
+      expect(r.scrollWidth).toBeLessThanOrEqual(before);
+    } finally {
+      await context.close();
+    }
+  }, 90_000);
+
+  // Last on purpose: it ends the session it uses, so it signs in again in its own context.
+  test("tapping log out in the drawer ends on /login and the session is gone @ 390", async () => {
+    const context = await browser.newContext({ ...phoneContextOptions({ width: 390, height: 844 }), locale: "ko-KR" });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${app.baseUrl}/login`);
+      await page.locator("#userId, input[name=userId], input[autocomplete=username]").first().fill(app.analystId);
+      await page.locator("input[type=password]").first().fill(analystPassword);
+      await page.locator("form button[type=submit]").first().click();
+      await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30_000 });
+      await visit(page, app, "/deals");
+      await waitShell(page);
+      expect((await page.request.get(`${app.baseUrl}/api/auth/me`)).status()).toBe(200);
+      await openDrawer(page);
+      await page.locator(".app-sidebar .sidebar-utility button:has(.lucide-log-out)").tap();
+      await page.waitForURL(/\/login/, { timeout: 15_000 });
+      expect((await page.request.get(`${app.baseUrl}/api/auth/me`)).status()).toBe(401);
+    } finally {
+      await context.close();
+    }
+  }, 90_000);
 });

@@ -101,7 +101,9 @@ list gaps 8–10px, section separation 24px+.
 
 - **App shell**: collapsible sidebar (S1–S7 phase groups, admin section) +
   topbar (menu toggle leftmost only while the sidebar is hidden; theme
-  toggle, user, logout right) + scrollable content pane. Two
+  toggle, user, logout right — on phones (≤640px) only the menu toggle, back
+  link and notification bell stay in the topbar, the rest moves to the
+  drawer's utility group) + scrollable content pane. Two
   platform-typical modes driven by the `data-sidebar-state` attribute on
   `.app-shell`:
   - **Desktop — push collapse**: `docked` (sticky, `--sidebar-width`) ⇄
@@ -131,6 +133,15 @@ list gaps 8–10px, section separation 24px+.
   - At ≤640px the content gutter is the 1rem `.app-content` padding only
     (`main` drops its own side padding, including pages that set utility
     padding such as `p-6`); 641px and wider keep each page's own padding.
+  - The topbar is one row at every width ≤880px. Its height is the
+    `--topbar-h` token (3.2rem; 3.9rem at ≤880px): menu toggle, back link
+    (flexible, label truncated with an ellipsis, full label kept in the
+    accessible name) and the notification bell (non-admin) at ≤640px;
+    language, theme, change password, log out and the user id render in the
+    drawer utility group instead. Every sticky offset under the topbar derives
+    from `--topbar-h`; `html` carries `scroll-padding-top: var(--topbar-h)`.
+  - At ≤880px the compact stage stepper is `position: static` (it is a
+    collapsed disclosure and was never visible while stuck under the topbar).
 
 ## 6. Component Standard
 
@@ -144,7 +155,7 @@ list gaps 8–10px, section separation 24px+.
 | Form control | token background/border, focus ring `--primary` 3px, label mandatory |
 | Tabs | `.tab-nav` / `.stage-stepper` — `aria-current`, state preserved in URL |
 | Modal | `.modal-backdrop` + `.modal-panel` — ESC/backdrop close, focus trap |
-| Sidebar drawer | `.app-sidebar` under `data-sidebar-state` — desktop push collapse (width → 0, no scrim); mobile overlay + `.drawer-backdrop` with the ESC/backdrop/focus-trap contract; `inert` when closed |
+| Sidebar drawer | `.app-sidebar` under `data-sidebar-state` — desktop push collapse (width → 0, no scrim); mobile overlay + `.drawer-backdrop` with the ESC/backdrop/focus-trap contract; `inert` when closed. At ≤640px both variants (business and admin) also render the utility group (`.sidebar-utility`: user id, language, theme, change password, log out) above the footer (business) or at the end (admin); it is rendered only at ≤640px — never duplicated and hidden with CSS — and the topbar copies are not rendered then |
 | Signal light | `.process-light pl-*` — icon + stage id + status label |
 
 ## 7. Accessibility

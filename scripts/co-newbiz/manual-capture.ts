@@ -1,4 +1,4 @@
-// @version 1.2.0
+// @version 1.2.1
 // User-manual screenshot capture. Boots the E2E harness (isolated production
 // build, throwaway SQLite DB, free port; never 7748/7749), seeds BOTH S1-S12
 // demo chains (Brown Field M&A + Green Field) into that one DB, plus finished turn-engine
@@ -10,7 +10,7 @@
 // Read-only by construction: after login every non-GET /api request is aborted
 // at the browser, and click steps refuse labels that look like writes unless the
 // manifest marks the step `openOnly` (open a dialog, never submit it).
-// Personal data: topbar user id is hidden and e-mail-looking text is masked by
+// Personal data: the user id (topbar, and the drawer utility group on phones) is hidden and e-mail-looking text is masked by
 // injected CSS/JS before each shot. Credentials are generated per run, never printed.
 //
 // Usage:
@@ -100,7 +100,7 @@ const ERROR_TEXT =
 
 /** Injected before each shot: no personal identifiers, no animations. */
 const REDACT_CSS = `
-.topbar-user{visibility:hidden !important}
+.topbar-user,.sidebar-utility .topbar-user{visibility:hidden !important}
 *,*::before,*::after{animation:none !important;transition:none !important;caret-color:transparent !important}
 nextjs-portal{display:none !important}
 `;

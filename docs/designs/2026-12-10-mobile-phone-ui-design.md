@@ -9,7 +9,7 @@ spec: 2026-12-10-mobile-phone-ui-design
 
 # Design - Phone UI Fixes (360 to 430 px portrait, 844x390 landscape)
 
-> **Status**: Approved by DEC-20261210-01 on 2026-12-10. PR-1 is authorised; PR-2 to PR-6 each need their own go-ahead. Open rulings in section 12 remain.
+> **Status**: Approved by DEC-20261210-01 on 2026-12-10. PR-1 merged (PR 1099) and PR-2 authorised by DEC-20261210-02; PR-3 to PR-6 each need their own go-ahead. Open rulings in section 12 remain.
 
 ## 1. Problem and evidence
 
@@ -251,7 +251,7 @@ A UI change is not done until it was seen rendered. For each PR the frontend-eng
 
 ## 12. Open items
 
-1. **platform-lead**: does the token and doctrine change (new `size` group, `--fs-input`, `--topbar-h`, drawer utility group) need a new ADR, or an addendum to ADR-0087 (design process pipeline) with this design as the approval record? This design assumes an addendum is sufficient because no new pattern is introduced, but the "Sidebar drawer" component behaviour changes. The ruling is needed before PR-2.
+1. **platform-lead**: closed. No new ADR and no ADR-0087 addendum; see DEC-20261210-02.
 2. **design-system-agent**: rule on (a) the unlayered coarse-pointer block versus per-class rules, (b) extending the `dvh` inline precedent to inner dialog lists (4.12), (c) the drawer utility group as a change to the "Sidebar drawer" component, (d) whether `_ko` mirrors need same-PR updates.
 3. **owner**: decisions 5.a to 5.e.
 

@@ -61,6 +61,7 @@ counterpart: design-tokens.md
 - 모서리 반경은 토큰 스케일(`--radius-sm`, `--radius-md`(0.625rem), `--radius-lg`,
   `--radius-full`(필/원형))로만 지정하며 px 값을 직접 쓰지 않습니다. `--radius-md`는
   버튼·입력창·칩 같은 대화형 컨트롤의 기본값입니다.
+- 상단 바 높이는 `--topbar-h` 토큰(`primitive.size.topbarH` 3.2rem, 880px 이하에서는 `topbarHPhone` 3.9rem)입니다. 상단 바 아래에 붙는 모든 sticky 오프셋은 이 토큰에서 파생하며(`top: var(--topbar-h)` 또는 `calc(var(--topbar-h) + var(--space-8))`), 2.7rem·3.2rem·5.2rem 같은 직접 값을 쓰지 않습니다.
 - 금액은 소수점 없는 정수 + 백만원 단위로, 천 단위마다 콤마를 찍어 표기합니다(예: 9,000).
   모든 화면에서 이 표기 방식을 통일합니다.
 
