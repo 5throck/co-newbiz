@@ -594,6 +594,7 @@
     top: 1.5rem;
     left: 0;
     width: 260px; /* design-token-exempt: layout-tuned dimension (one-off) */
+    max-width: calc(100vw - var(--space-4) * 2);
     background: var(--bg);
     border: 1px solid var(--border);
     border-radius: var(--radius-xs);
@@ -625,6 +626,7 @@
     top: 1.5rem;
     left: 0;
     width: 280px; /* design-token-exempt: layout-tuned dimension (one-off) */
+    max-width: calc(100vw - var(--space-4) * 2);
     background: var(--bg);
     border: 1px solid var(--border);
     border-radius: var(--radius-xs);
@@ -1558,6 +1560,7 @@
     height: 100vh;
     overflow-y: auto;
     overflow-x: hidden;
+    overscroll-behavior: contain;
     /* 접기/펼치기 push 전환 — 폭 수축에 맞춰 콘텐츠가 함께 리플로우된다 */
     transition: width 0.25s var(--ease-spring), border-right-width 0.25s var(--ease-spring);
   }
@@ -3116,6 +3119,7 @@ a.funnel-card:hover { border-color: var(--primary); }
   width: min(46rem, 100%);
   max-height: 82vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1.5rem 1.75rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
@@ -4509,7 +4513,7 @@ form.grid { grid-template-columns: minmax(0, 1fr); }
  .members-list-table .member-name-btn:hover { text-decoration: underline; text-underline-offset: var(--link-underline-offset); }
 .members-list-table .actions-row { flex-wrap: nowrap; }
 .row-menu-wrap { display: inline-flex; }
-.row-menu { position: fixed; z-index: 40; min-width: 10rem; }
+.row-menu { position: fixed; z-index: 40; min-width: 10rem; overflow-y: auto; overscroll-behavior: contain; }
 .row-menu-item { width: 100%; background: none; border: 0; text-align: left; cursor: pointer; font-family: inherit; }
 .row-menu-item:disabled { opacity: 0.45; cursor: not-allowed; }
 .row-menu-item-danger { color: var(--red-fg); }
@@ -4913,3 +4917,7 @@ html:has(.dry-run-summary-bar) { scroll-padding-top: calc(var(--topbar-h) + 5.8r
 @media (hover: none), (max-width: 640px) { /* design-token-exempt: breakpoint (custom properties invalid in query conditions) */
   .flow-scroll-hint { display: block; color: var(--muted-fg); font-size: var(--fs-caption); }
 }
+
+/* Lock the document while the mobile drawer or a dialog is open. */
+html:has(.app-shell[data-sidebar-state="open"]),
+html:has(.modal-backdrop:not(.drawer-backdrop)) { overflow: hidden; }

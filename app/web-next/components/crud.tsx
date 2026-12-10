@@ -6,6 +6,7 @@
 //  - 수정: RowEdit (행 내 편집 모드 — 입력 + 저장/취소, Enter 저장)
 //  - 삭제: useConfirm() + ConfirmDialog (대상명 표시 확인, 라벨 "삭제", btn-danger, 행 액션 맨 끝)
 
+import { listenForRowMenuDismissal } from "../lib/rowMenuDismiss.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
@@ -189,9 +190,10 @@ export interface RowMenuItem {
 
 export function RowMenu({ label, items, triggerClassName = "btn-ghost btn-sm" }: { label: string; items: RowMenuItem[]; triggerClassName?: string }) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number | "auto"; bottom: number | "auto"; right: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number | "auto"; bottom: number | "auto"; right: number; maxHeight: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const focusedOnOpen = useRef(false);
 
   const itemEls = () => Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ?? []);
   const close = useCallback((returnFocus: boolean) => {
@@ -199,47 +201,57 @@ export function RowMenu({ label, items, triggerClassName = "btn-ghost btn-sm" }:
     if (returnFocus) triggerRef.current?.focus();
   }, []);
 
-  useLayoutEffect(() => {
-    if (!open || !triggerRef.current) return;
+  const positionMenu = useCallback(() => {
+    if (!triggerRef.current) return;
     const r = triggerRef.current.getBoundingClientRect();
-    const right = Math.max(8, window.innerWidth - r.right);
-    const h = menuRef.current?.offsetHeight ?? 0;
-    setPos(r.bottom + h + 8 > window.innerHeight && r.top > h ? { top: "auto", bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, bottom: "auto", right });
-  }, [open]);
+    const viewportWidth = document.documentElement.clientWidth;
+    const menuWidth = menuRef.current?.offsetWidth ?? 0;
+    const right = Math.max(8, Math.min(viewportWidth - r.right, viewportWidth - menuWidth - 8));
+    const h = menuRef.current?.scrollHeight ?? 0;
+    const below = Math.max(0, window.innerHeight - r.bottom - 12);
+    const above = Math.max(0, r.top - 12);
+    const opensAbove = h > below && above > below;
+    setPos(opensAbove
+      ? { top: "auto", bottom: window.innerHeight - r.top + 4, right, maxHeight: above }
+      : { top: r.bottom + 4, bottom: "auto", right, maxHeight: below });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (open) positionMenu();
+  }, [open, positionMenu]);
 
   // Focus the first item once the panel is positioned (opacity:0 while unpositioned; visibility:hidden would block focus).
   useEffect(() => {
-    if (open && pos) itemEls()[0]?.focus({ preventScroll: true });
+    if (!open) focusedOnOpen.current = false;
+    else if (pos && !focusedOnOpen.current) {
+      focusedOnOpen.current = true;
+      itemEls()[0]?.focus();
+    } else if (pos && menuRef.current?.contains(document.activeElement)) {
+      const menu = menuRef.current;
+      const item = document.activeElement as HTMLElement;
+      const menuRect = menu.getBoundingClientRect();
+      const itemRect = item.getBoundingClientRect();
+      if (itemRect.bottom > menuRect.bottom) menu.scrollTop += itemRect.bottom - menuRect.bottom;
+      else if (itemRect.top < menuRect.top) menu.scrollTop -= menuRect.top - itemRect.top;
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, pos]);
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (!menuRef.current?.contains(t) && !triggerRef.current?.contains(t)) close(false);
-    };
-    const onDismiss = () => close(false);
-    document.addEventListener("mousedown", onDown);
-    window.addEventListener("resize", onDismiss);
-    window.addEventListener("scroll", onDismiss, true);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("resize", onDismiss);
-      window.removeEventListener("scroll", onDismiss, true);
-    };
+    return listenForRowMenuDismissal(() => menuRef.current, () => triggerRef.current, () => close(false), positionMenu);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, close]);
+  }, [open, close, positionMenu]);
 
   function onMenuKeyDown(e: React.KeyboardEvent) {
     const els = itemEls();
     const i = els.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); }
     else if (e.key === "Tab") close(false);
-    else if (e.key === "ArrowDown") { e.preventDefault(); els[(i + 1) % els.length]?.focus({ preventScroll: true }); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); els[(i - 1 + els.length) % els.length]?.focus({ preventScroll: true }); }
-    else if (e.key === "Home") { e.preventDefault(); els[0]?.focus({ preventScroll: true }); }
-    else if (e.key === "End") { e.preventDefault(); els[els.length - 1]?.focus({ preventScroll: true }); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); els[(i + 1) % els.length]?.focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); els[(i - 1 + els.length) % els.length]?.focus(); }
+    else if (e.key === "Home") { e.preventDefault(); els[0]?.focus(); }
+    else if (e.key === "End") { e.preventDefault(); els[els.length - 1]?.focus(); }
   }
 
   return (

@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { useLocale } from "next-intl";
 import { provenanceOf, type ProvenanceMeta } from "../lib/api.ts";
+import { usePopover } from "../lib/usePopover.ts";
 import { formatDateTime } from "../lib/format.ts";
 
 // Source tooltip — ui-spec.md §1 / FR-SYS-03: every numeric figure carries
@@ -38,11 +39,12 @@ export function SourceTooltip({
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
 
-  if (fields.length === 0) return <>{children}</>;
   const shown = open || pinned;
+  const { wrapperRef, popoverRef } = usePopover(shown, () => { setPinned(false); setOpen(false); });
+  if (fields.length === 0) return <>{children}</>;
 
   return (
-    <span className="source-figure-wrap">
+    <span ref={wrapperRef} className="source-figure-wrap">
       <button
         type="button"
         className="source-figure"
@@ -64,7 +66,7 @@ export function SourceTooltip({
         <span className="sr-only"> (수치 출처 보기)</span>
       </button>
       {shown && (
-        <span role="tooltip" id={popoverId} className="source-popover">
+        <span ref={popoverRef} role="tooltip" id={popoverId} className="source-popover">
           <strong className="source-popover-title">출처 정보</strong>
           <dl>
             {fields.map(({ key, label }) => (
