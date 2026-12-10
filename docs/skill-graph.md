@@ -460,6 +460,7 @@ Catalog table above — not skill references and not yet resolved as graph edges
 | `dec:DEC-20261128-01` | decision | `root/decision-record` | — | — |
 | `dec:DEC-20261128-02` | decision | `root/decision-record` | — | — |
 | `dec:DEC-20261201-01` | decision | `root/decision-record`, `root/evidence-ledger`, `root/skill-lifecycle-manager` | — | — |
+| `dec:DEC-20261210-01` | decision | `root/decision-record` | — | — |
 | `doc:AGENTS.md` | doc | `root/agent-lifecycle-manager`, `root/delegate-to-hub`, `root/skill-lifecycle-manager` | — | — |
 | `doc:CLAUDE.md` | doc | `root/meeting-facilitation` | — | — |
 | `doc:CODEX.md` | doc | `root/meeting-facilitation` | — | — |

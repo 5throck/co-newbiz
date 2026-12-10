@@ -2323,6 +2323,16 @@
       "last_updated": "2026-12-09"
     },
     {
+      "id": "2026-12-10-mobile-phone-ui-design",
+      "title": "mobile phone ui design",
+      "file": "docs/designs/2026-12-10-mobile-phone-ui-design.md",
+      "status": "approved",
+      "source": "manual",
+      "created": "2026-12-10",
+      "last_updated": "2026-12-10",
+      "review_notes": "DEC-20261210-01 (Design Gate Row 0 approved by the owner on 2026-12-10; PR-1 only authorised)"
+    },
+    {
       "id": "design-checklist",
       "title": "DESIGN CHECKLIST",
       "file": "docs/designs/DESIGN-CHECKLIST.md",

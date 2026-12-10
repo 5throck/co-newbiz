@@ -1870,6 +1870,12 @@
       bottom: 0;
       left: 0;
       width: min(var(--sidebar-width), 84vw);
+      /* Opaque layer on the dark scrim (M-01): the desktop --sidebar-bg is a 2% tint and
+         rendered the drawer text at about 1.1:1 in the light theme. height: auto lets
+         top/bottom size the panel instead of the base 100vh. */
+      background: var(--surface);
+      backdrop-filter: none;
+      height: auto;
       border-right-width: 1px;
       overflow-y: auto;
       transition: transform 0.25s var(--ease-spring), visibility 0s linear 0.25s;
@@ -1891,6 +1897,16 @@
     .app-content {
       padding: 1rem;
     }
+  }
+}
+
+/* Phone content gutter (M-02, M-08): the 1rem .app-content padding is the only side gutter.
+   Unlayered on purpose: an unlayered rule beats every layer, including the Tailwind p-6
+   utility that some project pages put on their own main element. Above the phone
+   breakpoint the base main rule keeps its 2.5rem side padding. */
+@media (max-width: 640px) { /* design-token-exempt: breakpoint (custom properties invalid in query conditions) */
+  .app-content main {
+    padding-inline: 0;
   }
 }
 

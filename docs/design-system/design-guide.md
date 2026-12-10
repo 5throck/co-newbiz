@@ -123,6 +123,14 @@ list gaps 8–10px, section separation 24px+.
   + gate badges) above the tab bar; the Workflow tab is the default.
 - **Responsive**: ≤880px the sidebar is drawer-only (the old horizontal icon
   strip is retired); grids collapse to 1 column.
+  - The drawer uses an opaque `--surface` background with no backdrop blur
+    (the desktop `--sidebar-bg` tint was unreadable over the scrim in the light
+    theme; dark was legible). Overlay panels (modal, drawer) use `--surface`
+    with `--shadow-xl`; small popovers use `--surface-elevated` with
+    `--shadow-md`.
+  - At ≤640px the content gutter is the 1rem `.app-content` padding only
+    (`main` drops its own side padding, including pages that set utility
+    padding such as `p-6`); 641px and wider keep each page's own padding.
 
 ## 6. Component Standard
 
