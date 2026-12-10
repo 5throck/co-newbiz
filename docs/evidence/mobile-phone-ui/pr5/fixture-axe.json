@@ -1,0 +1,32 @@
+[
+  {
+    "viewport": "360x740",
+    "theme": "light",
+    "popover": [],
+    "menu": []
+  },
+  {
+    "viewport": "390x844",
+    "theme": "light",
+    "popover": [],
+    "menu": []
+  },
+  {
+    "viewport": "430x932",
+    "theme": "light",
+    "popover": [],
+    "menu": []
+  },
+  {
+    "viewport": "844x390",
+    "theme": "light",
+    "popover": [],
+    "menu": []
+  },
+  {
+    "viewport": "390x844",
+    "theme": "dark",
+    "popover": [],
+    "menu": []
+  }
+]

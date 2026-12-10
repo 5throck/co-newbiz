@@ -213,6 +213,66 @@ const TEXT_TARGETS: Array<[string, string, number]> = [
   ["footer text", ".sidebar-footer", 0],
 ];
 
+describe.skipIf(!browserAvailable())("PR-5 background scroll lock", () => {
+  test("drawer and dialog lock the document and restore its scroll position", async () => {
+    const { context, page } = await phonePage({ w: 390, h: 844 });
+    try {
+      await visit(page, app, "/deals");
+      await page.evaluate(() => {
+        const spacer = document.createElement("div");
+        spacer.style.height = "3000px";
+        document.querySelector("main")!.appendChild(spacer);
+        window.scrollTo({ top: 400, behavior: "instant" });
+      });
+      await page.waitForFunction(() => scrollY >= 400);
+      await page.locator(".topbar-icon-btn[aria-expanded]").first().evaluate((button: HTMLElement) => { button.focus({ preventScroll: true }); button.click(); });
+      await page.waitForFunction(() => document.querySelector(".app-shell")?.getAttribute("data-sidebar-state") === "open");
+      const beforeLock = await page.evaluate(() => scrollY);
+      await page.mouse.wheel(0, 200);
+      const locked = await page.evaluate((before) => ({ before, after: scrollY, overflow: getComputedStyle(document.documentElement).overflow }), beforeLock);
+      expect(locked.before).toBe(400);
+      expect(locked.after).toBe(locked.before);
+      expect(await page.evaluate(() => !!document.querySelector(".app-sidebar")?.contains(document.activeElement))).toBe(true);
+      expect(locked.overflow).toBe("hidden");
+      await page.keyboard.press("Escape");
+      await waitDrawerClosed(page);
+      const restored = await page.evaluate(() => {
+        const before = scrollY;
+        scrollBy({ top: 200, behavior: "instant" });
+        return { before, after: scrollY };
+      });
+      expect(restored.before).toBe(locked.before);
+      expect(await page.locator(".topbar-icon-btn[aria-expanded]").first().evaluate(el => el === document.activeElement)).toBe(true);
+      expect(restored.after).toBeGreaterThan(restored.before);
+      await page.evaluate(() => {
+        const backdrop = document.createElement("div");
+        backdrop.className = "modal-backdrop";
+        backdrop.id = "scroll-lock-fixture";
+        const panel = document.createElement("div");
+        panel.className = "modal-panel";
+        panel.innerHTML = '<div style="height: 2000px"></div>';
+        backdrop.appendChild(panel);
+        const nested = document.createElement("div");
+        nested.className = "modal-backdrop";
+        nested.id = "nested-lock-fixture";
+        backdrop.appendChild(nested);
+        document.body.appendChild(backdrop);
+      });
+      const beforeModal = await page.evaluate(() => scrollY);
+      await page.mouse.wheel(0, 200);
+      const modal = await page.evaluate((before) => ({ before, after: scrollY }), beforeModal);
+      expect(modal.after).toBe(modal.before);
+      await page.locator("#nested-lock-fixture").evaluate(element => element.remove());
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe("hidden");
+      expect(await page.locator(".modal-panel").evaluate(element => { element.scrollTop = 100; return element.scrollTop; })).toBeGreaterThan(0);
+      await page.locator("#scroll-lock-fixture").evaluate((element) => element.remove());
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe("hidden");
+    } finally {
+      await context.close();
+    }
+  }, 60_000);
+});
+
 describe.skipIf(!browserAvailable())("mobile phone UI (PR-1) under a phone context", () => {
   test("phone context reports a coarse, hover-less pointer", async () => {
     const { context, page } = await phonePage({ w: 390, h: 844 });

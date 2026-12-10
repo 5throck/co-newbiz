@@ -9,7 +9,7 @@ spec: 2026-12-10-mobile-phone-ui-design
 
 # Design - Phone UI Fixes (360 to 430 px portrait, 844x390 landscape)
 
-> **Status**: Approved by DEC-20261210-01 on 2026-12-10. PR-1 to PR-3 merged (PR 1099, PR 1100, PR 1101). PR-4 is authorised by DEC-20261211-01; PR-5 and PR-6 each need their own go-ahead. Open rulings in section 12 remain.
+> **Status**: Approved by DEC-20261210-01 on 2026-12-10. PR-1 to PR-3 merged (PR 1099, PR 1100, PR 1101). PR-4 merged (PR 1102). PR-5 is authorised by DEC-20261211-02; PR-6 needs its own go-ahead. Open rulings in section 12 remain.
 
 ## 1. Problem and evidence
 
@@ -146,7 +146,7 @@ Dependency notes. PR-1 first because M-01 is a blocker with a CSS-only fix. PR-2
 ### 4.9 M-12 Scroll lock (PR-5, decision 5.c)
 
 - Recommended decision: CSS only. `html:has(.app-shell[data-sidebar-state="open"])` and `html:has(.modal-backdrop:not(.drawer-backdrop))` set `overflow: hidden`, and `.app-sidebar` and `.modal-panel` set `overscroll-behavior: contain`. `data-sidebar-state="open"` exists only in the mobile drawer; the drawer backdrop is always mounted, so it is excluded. The `:has()` form has precedent at `styles.css:4517`.
-- Acceptance: with the drawer open, or a modal open, scripted `window.scrollBy` leaves `scrollY` unchanged; closing restores scrolling at the same position; the drawer panel still scrolls internally in landscape.
+- Acceptance: with the drawer or a modal open, user scroll input does not move the background; closing restores user scrolling at the same position; the drawer panel still scrolls internally in landscape. CSS `overflow: hidden` does not prevent JavaScript from changing the scroll position: Chromium phone emulation confirmed that `window.scrollBy` can move the page while the lock is active. The former scripted-scroll criterion is therefore not achievable with the approved CSS-only approach. Real iOS touch and rubber-band behavior remain a device check (section 13).
 
 ### 4.10 F3 Row menu (PR-5)
 

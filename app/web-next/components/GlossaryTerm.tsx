@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useId, useState } from "react";
+import { usePopover } from "../lib/usePopover.ts";
 import { api, type GlossaryTerm as GlossaryTermData } from "../lib/api.ts";
 
 // Glossary tooltip — ui-spec.md §1/§3: dashed-underline term, click/hover
@@ -13,6 +14,7 @@ export function GlossaryTerm({ term, children }: { term: string; children: React
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const popoverId = useId();
+  const { wrapperRef, popoverRef } = usePopover(open, () => setOpen(false));
 
   const load = useCallback(async () => {
     if (data || loading) return;
@@ -28,7 +30,7 @@ export function GlossaryTerm({ term, children }: { term: string; children: React
   }, [term, data, loading]);
 
   return (
-    <span className="glossary-term-wrap">
+    <span ref={wrapperRef} className="glossary-term-wrap">
       <button
         type="button"
         className="glossary-term"
@@ -47,7 +49,7 @@ export function GlossaryTerm({ term, children }: { term: string; children: React
         {children}
       </button>
       {open && (
-        <span role="tooltip" id={popoverId} className="glossary-popover">
+        <span ref={popoverRef} role="tooltip" id={popoverId} className="glossary-popover">
           {data ? (
             <>
               <strong>
