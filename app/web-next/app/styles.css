@@ -145,6 +145,7 @@
   --focus-ring-offset: 2px; /* design-token-exempt: token SSOT definition */
   --link-underline-offset: 2px; /* design-token-exempt: token SSOT definition */
   --touch-target: 44px; /* design-token-exempt: token SSOT definition */
+  --topbar-h: 3.2rem; /* 드로어 구간(880 이하)에서는 아래 phone 블록이 3.9rem으로 덮어쓴다 (design-tokens.json primitive.size.topbarH) */
   --content-wide: 880px; /* design-token-exempt: token SSOT definition */
   --content-modal: 960px; /* design-token-exempt: token SSOT definition */
   --focus-ring: 0 0 0 3px hsla(var(--primary-h), var(--primary-s), var(--primary-l), 0.15), 0 0 20px hsla(var(--primary-h), var(--primary-s), var(--primary-l), 0.1); /* design-token-exempt: token SSOT definition */
@@ -2290,11 +2291,11 @@ main li { overflow-wrap: anywhere; }
      (2026-10-25, "wiki의 사이드바가 메인 화면이 스크롤될 때 같이 스크롤되는
      문제"). top 오프셋은 집안 규약(.glossary-detail·.deal-layout > .stage-nav의
      top 5.2rem — sticky topbar 높이에 여유를 더한 값)을 따른다. 높이 캡은
-     75vh 대신 calc(100vh - 6.2rem): top 5.2rem + 하단 1rem 여백을 빼 짧은
+     75vh 대신 calc(100vh - topbar 오프셋 - 1rem): sticky top + 하단 1rem 여백을 빼 짧은
      뷰포트에서도 목차 하단이 화면 밖으로 나가지 않게 한다. */
   position: sticky;
-  top: 5.2rem;
-  max-height: calc(100vh - 6.2rem);
+  top: calc(var(--topbar-h) + var(--space-8));
+  max-height: calc(100vh - var(--topbar-h) - var(--space-8) - 1rem);
   overflow-y: auto;
   scrollbar-width: thin; /* 전역 ::-webkit-scrollbar 규약의 Firefox 상응(.stage-stepper 선례) */
 }
@@ -2979,6 +2980,7 @@ a.funnel-card:hover { border-color: var(--primary); }
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  min-height: var(--topbar-h);
   padding: 0.55rem 1.5rem;
   border-bottom: 1px solid var(--border);
   background: color-mix(in oklab, var(--bg) 88%, transparent);
@@ -3028,7 +3030,7 @@ a.funnel-card:hover { border-color: var(--primary); }
 /* ── Process progress header (S1–S7 signal lights) ── */
 .process-header {
   position: sticky;
-  top: 2.7rem;
+  top: var(--topbar-h);
   z-index: 30;
   display: flex;
   flex-direction: column;
@@ -3240,7 +3242,7 @@ a.funnel-card:hover { border-color: var(--primary); }
 .glossary-preview { overflow-wrap: anywhere; }
 .glossary-preview { margin: 0.25rem 0 0; font-size: var(--fs-caption); color: var(--muted-fg); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .glossary-detail {
-  position: sticky; top: 5.2rem;
+  position: sticky; top: calc(var(--topbar-h) + var(--space-8));
   padding: 1.1rem 1.3rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
@@ -3296,7 +3298,7 @@ a.funnel-card:hover { border-color: var(--primary); }
 
 /* ── Deal layout (stage nav + content) ── */
 .deal-layout { display: flex; gap: 1.25rem; align-items: flex-start; }
-.deal-layout > .stage-nav { width: 220px; flex-shrink: 0; position: sticky; top: 5.2rem; } /* design-token-exempt: layout-tuned dimension (one-off) */
+.deal-layout > .stage-nav { width: 220px; flex-shrink: 0; position: sticky; top: calc(var(--topbar-h) + var(--space-8)); } /* design-token-exempt: layout-tuned dimension (one-off) */
 .deal-layout > .deal-content { flex: 1; min-width: 0; }
 .stage-nav-track-badge { font-size: var(--fs-caption); color: var(--accent); margin: 0.3rem 0; }
 
@@ -3670,7 +3672,7 @@ label > .sizing-new-input {
 
 
 .sizing-step-rail {
-  position: sticky; top: 3.2rem; z-index: 5;
+  position: sticky; top: var(--topbar-h); z-index: 5;
   display: flex; flex-wrap: wrap; gap: 0.3rem;
   padding: 0.5rem; margin-bottom: 1rem;
   border: 1px solid var(--border); border-radius: var(--radius-lg);
@@ -4063,7 +4065,7 @@ label > .sizing-new-input {
 .side-nav-badge:empty { display: none; }
 
 /* Layer 2 — stage stepper. */
-.stage-stepper-wrap { position: sticky; top: 3.2rem; z-index: 5; margin-bottom: 1rem; }
+.stage-stepper-wrap { position: sticky; top: var(--topbar-h); z-index: 5; margin-bottom: 1rem; }
 .stage-stepper {
   display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.5rem;
   border: 1px solid var(--border); border-radius: var(--radius-lg);
@@ -4115,6 +4117,8 @@ a.stage-step:focus-visible, .stage-tab:focus-visible, .stage-tab-menu-item:focus
 @media (max-width: 880px) { /* design-token-exempt: breakpoint (custom properties invalid in query conditions) */
   .stage-stepper { display: none; }
   .stage-stepper-compact { display: block; }
+  /* The compact stepper is a collapsed disclosure that was never visible while stuck under the topbar (M-04); static saves permanent chrome. */
+  .stage-stepper-wrap { position: static; }
 }
 
 /* Inputs/outputs panel (was an always-visible nav strip). */
@@ -4188,14 +4192,16 @@ a.stage-step:focus-visible, .stage-tab:focus-visible, .stage-tab-menu-item:focus
 /* Mobile topbar (design §9, 390px): icon-only actions (they carry aria-labels) (design-token-exempt: prose)
    so the bar never causes horizontal scroll; 44px touch targets. */ /* design-token-exempt: prose */
 @media (max-width: 880px) { /* design-token-exempt: breakpoint (custom properties invalid in query conditions) */
-  .topbar-logout span, .topbar-user { display: none; }
+  :root { --topbar-h: 3.9rem; } /* touch-target control + the 0.55rem vertical padding (design 4.3); unlayered so it beats the :root declaration above */
+  /* Scoped to .topbar: the same classes render inside the drawer utility group, where labels stay visible (WCAG 2.5.3). */
+  .topbar .topbar-logout span, .topbar .topbar-user { display: none; }
   .topbar-logout, .topbar-icon-btn { min-width: var(--touch-target); min-height: var(--touch-target); justify-content: center; }
   .topbar-actions { gap: 0.25rem; }
 }
 @media (max-width: 880px) { /* design-token-exempt: breakpoint (custom properties invalid in query conditions) */
   .back-link { white-space: nowrap; min-height: var(--touch-target); }
   .theme-toggle-compact { min-width: var(--touch-target); min-height: var(--touch-target); justify-content: center; white-space: nowrap; }
-  .theme-toggle-compact > span:not(.sr-only) { display: none; }
+  .topbar .theme-toggle-compact > span:not(.sr-only) { display: none; }
 }
 
 
@@ -4229,6 +4235,30 @@ a.stage-step:focus-visible, .stage-tab:focus-visible, .stage-tab-menu-item:focus
 .grid > * { min-width: 0; }
 form.grid { grid-template-columns: minmax(0, 1fr); }
 .topbar-actions { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 880px) { /* design-token-exempt: breakpoint (custom properties invalid in query conditions) */
+  /* Topbar actions stay on one line at this width (M-03); this declaration follows the earlier wrapping declaration and overrides it by source order. */
+  .topbar-actions { flex-wrap: nowrap; }
+  /* A long back-link label shrinks with an ellipsis instead of widening the single row. */
+  .topbar .back-link { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+  .back-link-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* Phone topbar (phone breakpoint and below): menu toggle, back link and bell on one row; the other utilities live in the drawer (.sidebar-utility). */
+@media (max-width: 640px) { /* design-token-exempt: breakpoint (custom properties invalid in query conditions) */
+  .topbar { padding-inline: var(--space-3); gap: var(--space-2); }
+}
+/* Drawer utility group (rendered by AppShell only at the phone breakpoint and below): language, theme, change password, log out, user id. Placed after the navigation and before the footer (business) or at the end (admin); it sits at the end of the scrolling content, so on short phones it needs a scroll inside the drawer. */
+.sidebar-utility {
+  margin-top: auto; padding: var(--space-3) var(--space-3) var(--space-2);
+  display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+}
+.sidebar-utility + .sidebar-footer { margin-top: 0; border-top: 0; }
+.sidebar-utility .topbar-user { max-width: none; }
+.sidebar-utility-row { display: flex; align-items: center; gap: var(--space-2); }
+.sidebar-utility .topbar-logout { width: 100%; justify-content: flex-start; }
+.sidebar-utility .theme-toggle-compact { justify-content: flex-start; }
+/* The language menu opens upward and left-aligned: the group sits at the bottom of a scrolling panel. */
+.sidebar-utility .stage-tab-menu { right: auto; left: 0; top: auto; bottom: 100%; }
 
 /* 개인 API 토큰 발급 폼 (connected-apps): 라벨은 컨트롤 위에, 데스크톱에서는
    라벨·권한·유효기간·제출이 한 줄. ~640px 이하에서는 단일 열로 쌓인다. */ /* design-token-exempt: prose */
@@ -4530,9 +4560,10 @@ form.grid { grid-template-columns: minmax(0, 1fr); }
 /* ── Dry-run session detail + list (2026-10-26 dry-run UX design §3/§5/§6) ──
    Sticky summary bar (top matches .process-header: under the sticky topbar), single proposal-only
    banner, session-info disclosure, edit/result grids, inline diff, ARIA 1.2 agent combobox. Tokens only. */
-html:has(.dry-run-summary-bar) { scroll-padding-top: 9rem; } /* design-token-exempt: sticky topbar + summary bar height so focused elements are not obscured */
+html { scroll-padding-top: var(--topbar-h); }
+html:has(.dry-run-summary-bar) { scroll-padding-top: calc(var(--topbar-h) + 5.8rem); } /* design-token-exempt: topbar token + summary bar height (5.8rem keeps the former 9rem total at the 3.2rem topbar) so focused elements are not obscured */
 .dry-run-summary-bar {
-  position: sticky; top: 2.7rem; z-index: 25;
+  position: sticky; top: var(--topbar-h); z-index: 25;
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3);
   padding: var(--space-2) 0; margin-bottom: var(--space-2);
   background: var(--bg); border-bottom: 1px solid var(--border);

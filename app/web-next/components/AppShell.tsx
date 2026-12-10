@@ -88,11 +88,12 @@ const CHILD_ICON: ReactNode = <Landmark size={14} />;
 // 우측 상단 바 — 맨 왼쪽에 상세 화면용 뒤로 가기, 오른쪽에 테마 전환·로그아웃·
 // 사용자 표시. 위치 표시는 페이지 제목(h1)과 중복되지 않도록 목록 페이지에서는
 // 숨기고, 하위 상세 경로에서만 뒤로 가기 필로 제공한다.
-function Topbar({ pathname, hasAppHistory, sidebarState, sidebarDocked, onToggleSidebar }: {
+function Topbar({ pathname, hasAppHistory, sidebarState, sidebarDocked, isPhone, onToggleSidebar }: {
   pathname: string;
   hasAppHistory: boolean;
   sidebarState: SidebarState;
   sidebarDocked: boolean;
+  isPhone: boolean;
   onToggleSidebar: () => void;
 }) {
   const t = useTranslations();
@@ -192,6 +193,12 @@ function Topbar({ pathname, hasAppHistory, sidebarState, sidebarDocked, onToggle
       ? "nav.dealBoard"
       : found?.parent ? found.parent.label : item?.label ?? "common.backToList";
   const sidebarToggleLabel = sidebarState === "open" ? t("nav.sidebar.close") : t("nav.sidebar.open");
+  const bell = me.role !== "admin" ? (
+    <button type="button" className="topbar-logout" onClick={() => void markAllRead()} aria-label={t("common.notifications.markAll", { count: unreadCount > 0 ? unreadCount : 0 })} title={t("common.notifications.markAllHint")}>
+      <Bell size={16} />
+      <span>{t("common.notifications.count", { count: unreadCount > 0 ? unreadCount : 0 })}</span>
+    </button>
+  ) : null;
   return (
     <header className="topbar">
       {/* 사이드 메뉴 토글(topbar) — 사이드바가 화면에 없을 때(접힘/모바일)
@@ -234,31 +241,61 @@ function Topbar({ pathname, hasAppHistory, sidebarState, sidebarDocked, onToggle
         >
           <ChevronLeft size={14} aria-hidden="true" />
           {/* WCAG 2.5.3: the accessible name is the visible label plus a screen-reader suffix. */}
-          {dealStageMatch || dealOverviewMatch || projectBack ? t(backLabel) : item ? t(item.label) : t("common.backToList")}
+          <span className="back-link-label">{dealStageMatch || dealOverviewMatch || projectBack ? t(backLabel) : item ? t(item.label) : t("common.backToList")}</span>
           <span className="sr-only">{" "}{t("common.backSuffix")}</span>
         </button>
       )}
-      <div className="topbar-actions">
+      {/* 폰 구간에서는 언어·테마·비밀번호 변경·로그아웃·사용자 id가 드로어의
+          SidebarUtility로 옮겨 간다 — 조건부 렌더(CSS 숨김 아님)라 같은 컨트롤이
+          한 곳에만 존재한다(중복 id·이중 탭 정지 없음). */}
+      {isPhone ? (
+        me.role !== "admin" && <div className="topbar-actions">{bell}</div>
+      ) : (
+        <div className="topbar-actions">
+          <LocaleSwitcher />
+          <ThemeToggle compact />
+          {bell}
+          <span className="topbar-user">{me.userId}</span>
+          {/* 임의 비밀번호 변경 — must_change_password 플로우와 같은 화면을 재사용한다. */}
+          <button type="button" onClick={() => router.push("/password-change")} className="topbar-logout" aria-label={t("common.passwordChange")}>
+            <KeyRound size={16} />
+            <span>{t("common.passwordChange")}</span>
+          </button>
+          <button type="button" onClick={() => logout()} className="topbar-logout" aria-label={t("common.logout")}>
+            <LogOut size={16} />
+            <span>{t("common.logout")}</span>
+          </button>
+        </div>
+      )}
+    </header>
+  );
+}
+
+// 폰 구간 드로어의 유틸리티 그룹 — topbar에서 옮겨 온 언어·테마·비밀번호
+// 변경·로그아웃·사용자 id. 같은 컨트롤·같은 aria-label·같은 핸들러를 재사용하며
+// (logout은 useAuth().logout 그대로) 위치만 바뀐다. 강제 비밀번호 변경 화면에서도
+// 셸이 렌더되므로 이 그룹도 함께 렌더된다.
+function SidebarUtility() {
+  const t = useTranslations();
+  const { me, logout } = useAuth();
+  const router = useRouter();
+  if (!me) return null;
+  return (
+    <div className="sidebar-utility">
+      <span className="topbar-user">{me.userId}</span>
+      <div className="sidebar-utility-row">
         <LocaleSwitcher />
         <ThemeToggle compact />
-        {me.role !== "admin" && (
-          <button type="button" className="topbar-logout" onClick={() => void markAllRead()} aria-label={t("common.notifications.markAll", { count: unreadCount > 0 ? unreadCount : 0 })} title={t("common.notifications.markAllHint")}>
-            <Bell size={16} />
-            <span>{t("common.notifications.count", { count: unreadCount > 0 ? unreadCount : 0 })}</span>
-          </button>
-        )}
-        <span className="topbar-user">{me.userId}</span>
-        {/* 임의 비밀번호 변경 — must_change_password 플로우와 같은 화면을 재사용한다. */}
-        <button type="button" onClick={() => router.push("/password-change")} className="topbar-logout" aria-label={t("common.passwordChange")}>
-          <KeyRound size={16} />
-          <span>{t("common.passwordChange")}</span>
-        </button>
-        <button type="button" onClick={() => logout()} className="topbar-logout" aria-label={t("common.logout")}>
-          <LogOut size={16} />
-          <span>{t("common.logout")}</span>
-        </button>
       </div>
-    </header>
+      <button type="button" onClick={() => router.push("/password-change")} className="topbar-logout" aria-label={t("common.passwordChange")}>
+        <KeyRound size={16} />
+        <span>{t("common.passwordChange")}</span>
+      </button>
+      <button type="button" onClick={() => logout()} className="topbar-logout" aria-label={t("common.logout")}>
+        <LogOut size={16} />
+        <span>{t("common.logout")}</span>
+      </button>
+    </div>
   );
 }
 
@@ -267,11 +304,12 @@ function Topbar({ pathname, hasAppHistory, sidebarState, sidebarDocked, onToggle
 // closed일 때는 탭·포커스 불가 상태(inert)로 렌더된다. onToggleSidebar는
 // 듀얼홈용 — 데스크톱 docked 상태에서만 전달되며, 그때 헤더에 접기 버튼이
 // 렌더된다(사이드바가 숨으면 topbar 토글로 역할을 넘긴다).
-function Sidebar({ panelRef, inert: inertAttr, onToggleSidebar, inboxCount = 0 }: {
+function Sidebar({ panelRef, inert: inertAttr, onToggleSidebar, inboxCount = 0, showUtility = false }: {
   panelRef?: RefObject<HTMLElement | null>;
   inert?: boolean;
   onToggleSidebar?: () => void;
   inboxCount?: number;
+  showUtility?: boolean;
 }) {
   const t = useTranslations();
   const { me } = useAuth();
@@ -319,6 +357,7 @@ function Sidebar({ panelRef, inert: inertAttr, onToggleSidebar, inboxCount = 0 }
             })}
           </nav>
         </div>
+        {showUtility && <SidebarUtility />}
       </aside>
     );
   }
@@ -392,6 +431,7 @@ function Sidebar({ panelRef, inert: inertAttr, onToggleSidebar, inboxCount = 0 }
           </nav>
         </div>
       ))}
+      {showUtility && <SidebarUtility />}
       <div className="sidebar-footer">
         {t("nav.disclaimer")}
       </div>
@@ -500,7 +540,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   // 이 동기화가 항상 렌더에 먼저 끝난다(사전 페인트 스크립트 불필요).
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  // 두 뷰포트 플래그(드로어 구간, 폰 구간)를 한 상태·한 이펙트에서 갱신한다 —
+  // 유틸리티가 topbar와 드로어 어느 쪽에도 없는 프레임이 생기지 않게 하는 원자적 갱신.
+  const [viewport, setViewport] = useState({ isMobile: false, isPhone: false });
+  const { isMobile, isPhone } = viewport;
 
   useEffect(() => {
     try {
@@ -509,10 +552,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       // localStorage 불가 환경(비공개 모드 등) — 기본값(펼침) 유지.
     }
     const mq = window.matchMedia("(max-width: 880px)"); // design-token-exempt: breakpoint (matchMedia cannot resolve CSS custom properties)
-    const syncMobile = () => setIsMobile(mq.matches);
-    syncMobile();
-    mq.addEventListener("change", syncMobile);
-    return () => mq.removeEventListener("change", syncMobile);
+    const phoneMq = window.matchMedia("(max-width: 640px)"); // design-token-exempt: breakpoint (matchMedia cannot resolve CSS custom properties)
+    const syncViewport = () => setViewport({ isMobile: mq.matches, isPhone: phoneMq.matches });
+    syncViewport();
+    mq.addEventListener("change", syncViewport);
+    phoneMq.addEventListener("change", syncViewport);
+    return () => {
+      mq.removeEventListener("change", syncViewport);
+      phoneMq.removeEventListener("change", syncViewport);
+    };
   }, []);
 
   // 경로 이동 시 드로어를 닫는다 — 메뉴 항목 클릭 후 오버레이가 남지 않게.
@@ -573,7 +621,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <a href="#main-content" className="skip-link">{t("common.skipToContent")}</a>
       {isMobile ? (
         <SidebarDrawer open={drawerOpen} onClose={closeDrawer}>
-          {(drawerPanelRef) => <Sidebar panelRef={drawerPanelRef} inert={!drawerOpen} inboxCount={inboxCount} />}
+          {(drawerPanelRef) => <Sidebar panelRef={drawerPanelRef} inert={!drawerOpen} inboxCount={inboxCount} showUtility={isPhone} />}
         </SidebarDrawer>
       ) : (
         <Sidebar inert={collapsed} onToggleSidebar={toggleSidebar} inboxCount={inboxCount} />
@@ -585,6 +633,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             hasAppHistory={hasAppHistory}
             sidebarState={sidebarState}
             sidebarDocked={!isMobile && !collapsed}
+            isPhone={isPhone}
             onToggleSidebar={toggleSidebar}
           />
         </Suspense>

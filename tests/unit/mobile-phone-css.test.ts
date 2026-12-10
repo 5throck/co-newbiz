@@ -284,3 +284,237 @@ describe("mobile phone CSS: pinch zoom stays available (WCAG 1.4.4)", () => {
     for (const f of withViewport) expect(readFileSync(f, "utf8")).not.toMatch(FORBIDDEN);
   });
 });
+
+// ── PR-2 (design 4.3, DEC-20261210-02): topbar token, sticky stack, drawer utility group ────────────────
+
+const sourceOf = (rel: string): string => readFileSync(join(WEB, rel), "utf8");
+const REPO = join(WEB, "../..");
+
+/** Rules (anywhere in the file) whose selector list contains `selector` and that declare `prop`. */
+function rulesWith(selector: string, prop: string): CssNode[] {
+  return all.filter((n) => selectorList(n).includes(selector) && declarations(n).has(prop));
+}
+
+describe("mobile phone CSS (PR-2, M-03): --topbar-h token", () => {
+  test("--topbar-h is declared once in :root as 3.2rem", () => {
+    const roots = all.filter((n) => n.prelude === ":root" && declarations(n).has("--topbar-h") && !ancestors(n).some((a) => a.prelude.startsWith("@media")));
+    expect(roots.length).toBe(1);
+    expect(declarations(roots[0]).get("--topbar-h")).toBe("3.2rem");
+  });
+
+  test("the 880px block overrides --topbar-h to 3.9rem, after the base declaration", () => {
+    const base = all.find((n) => n.prelude === ":root" && !ancestors(n).some((a) => a.prelude.startsWith("@media")) && declarations(n).has("--topbar-h"))!;
+    const overrides = all.filter((n) => n.prelude === ":root" && inMedia(n, 880) && declarations(n).has("--topbar-h"));
+    expect(overrides.length).toBeGreaterThan(0);
+    for (const o of overrides) {
+      expect(declarations(o).get("--topbar-h")).toBe("3.9rem");
+      // a later, unlayered declaration is what makes the override win over the base :root value
+      expect(o.start).toBeGreaterThan(base.start);
+      expect(ancestors(o).filter((a) => a.prelude.startsWith("@layer"))).toEqual([]);
+    }
+  });
+
+  test(".topbar takes min-height from the token", () => {
+    const rules = rulesWith(".topbar", "min-height").filter((n) => !ancestors(n).some((a) => a.prelude.startsWith("@media")));
+    expect(rules.length).toBeGreaterThan(0);
+    expect(declarations(rules[rules.length - 1]).get("min-height")).toBe("var(--topbar-h)");
+  });
+
+  test("the .topbar-actions nowrap rule at 880px comes after, and so beats, the older wrap rule", () => {
+    const wrap = all.filter((n) => selectorList(n).includes(".topbar-actions") && declarations(n).get("flex-wrap") === "wrap" && !ancestors(n).some((a) => a.prelude.startsWith("@media")));
+    const nowrap = all.filter((n) => selectorList(n).includes(".topbar-actions") && declarations(n).get("flex-wrap") === "nowrap" && inMedia(n, 880));
+    expect(wrap.length).toBeGreaterThan(0);
+    expect(nowrap.length).toBeGreaterThan(0);
+    // equal specificity: the later rule wins, so every wrap rule must precede the nowrap rule
+    for (const w of wrap) for (const n of nowrap) expect(n.start).toBeGreaterThan(w.start);
+  });
+});
+
+describe("mobile phone CSS (PR-2, M-04 / F2): sticky offsets use the token", () => {
+  const TOKEN_TOP = /^(var\(--topbar-h\)|calc\(var\(--topbar-h\)\s*[+-].+\))$/;
+  const BANNED_LITERAL = /(^|[^\d.])(2\.7|3\.2|5\.2)rem/;
+
+  test("no sticky rule uses 2.7rem, 3.2rem or 5.2rem as its top", () => {
+    const offenders = all
+      .filter((n) => /^sticky$/.test(declarations(n).get("position") ?? ""))
+      .filter((n) => BANNED_LITERAL.test(declarations(n).get("top") ?? ""))
+      .map((n) => n.prelude);
+    expect(offenders).toEqual([]);
+  });
+
+  const LISTED = [".stage-stepper-wrap", ".sizing-step-rail", ".process-header", ".dry-run-summary-bar", ".glossary-detail", ".deal-layout > .stage-nav", ".wiki-toc"];
+  for (const selector of LISTED) {
+    test(`${selector} tucks under the topbar through the token`, () => {
+      const rules = rulesWith(selector, "top");
+      expect(rules.length).toBeGreaterThan(0);
+      for (const r of rules) expect(declarations(r).get("top")).toMatch(TOKEN_TOP);
+    });
+  }
+
+  test("html scroll-padding-top derives from the token", () => {
+    const rules = all.filter((n) => n.prelude === "html" && declarations(n).has("scroll-padding-top"));
+    expect(rules.length).toBeGreaterThan(0);
+    expect(declarations(rules[0]).get("scroll-padding-top")).toMatch(TOKEN_TOP);
+  });
+
+  test("the compact stage stepper wrapper is static at 880px and below", () => {
+    const rules = all.filter((n) => selectorList(n).includes(".stage-stepper-wrap") && inMedia(n, 880));
+    expect(rules.length).toBeGreaterThan(0);
+    expect(rules.map((r) => declarations(r).get("position"))).toContain("static");
+  });
+});
+
+describe("mobile phone CSS (PR-2): the drawer keeps its labels", () => {
+  test("rules that hide topbar labels are scoped under .topbar", () => {
+    const hiders = all.filter((n) => /^none$/.test(declarations(n).get("display") ?? ""));
+    const LABEL = /(topbar-logout\s+span|topbar-user|theme-toggle-compact\s*>\s*span)/;
+    const found: string[] = [];
+    const unscoped: string[] = [];
+    for (const rule of hiders) {
+      for (const sel of selectorList(rule).filter((s) => LABEL.test(s))) {
+        found.push(sel);
+        if (!/^\.topbar\s/.test(sel)) unscoped.push(sel);
+      }
+    }
+    expect(found.length).toBeGreaterThanOrEqual(3);
+    expect(unscoped).toEqual([]);
+  });
+
+  test("a .sidebar-utility rule exists and its class name is not a button-looking name", () => {
+    expect(rulesWith(".sidebar-utility", "display").length).toBeGreaterThan(0);
+    expect(".sidebar-utility").not.toMatch(/(^|-)(btn|button)(-|$)/);
+  });
+});
+
+describe("mobile phone CSS (PR-2): token parity across JSON, docs and styles.css", () => {
+  // JSON key under primitive.size -> CSS custom property and the value styles.css must carry.
+  // (design-lint joins group paths, so size.topbarH would become --size-topbarH; the names are mapped by hand.)
+  const MAP: Array<{ jsonKey: string; cssName: string; value: string }> = [
+    { jsonKey: "topbarH", cssName: "--topbar-h", value: "3.2rem" },
+    { jsonKey: "topbarHPhone", cssName: "--topbar-h", value: "3.9rem" },
+  ];
+  const json = JSON.parse(readFileSync(join(WEB, "design/design-tokens.json"), "utf8")) as { primitive: { size: Record<string, string> } };
+
+  for (const { jsonKey, cssName, value } of MAP) {
+    test(`design-tokens.json primitive.size.${jsonKey} is ${value} and styles.css carries ${cssName}: ${value}`, () => {
+      expect(json.primitive.size[jsonKey]).toBe(value);
+      expect(css).toMatch(new RegExp(`${cssName}\\s*:\\s*${value.replace(".", "\\.")}`));
+    });
+  }
+
+  for (const doc of ["docs/design-system/design-tokens.md", "docs/design-system/design-tokens_ko.md"]) {
+    test(`${doc} documents --topbar-h and both keys`, () => {
+      const text = readFileSync(join(REPO, doc), "utf8");
+      expect(text).toContain("--topbar-h");
+      expect(text).toContain("topbarH");
+      expect(text).toContain("topbarHPhone");
+    });
+  }
+});
+
+describe("mobile phone CSS (PR-2): follow-up pins", () => {
+  const BARE_VH_CALC = /^calc\(\s*100d?vh\s*-\s*[\d.]+rem\s*\)$/;
+  const STICKY_SELECTORS = [".stage-stepper-wrap", ".sizing-step-rail", ".process-header", ".dry-run-summary-bar", ".glossary-detail", ".deal-layout > .stage-nav", ".wiki-toc"];
+
+  test("no listed sticky rule caps its max-height with a bare 100vh - <literal>rem calc", () => {
+    for (const selector of STICKY_SELECTORS) {
+      for (const rule of rulesWith(selector, "max-height")) {
+        const v = declarations(rule).get("max-height")!;
+        expect(v, `${selector} max-height`).not.toMatch(BARE_VH_CALC);
+      }
+    }
+  });
+
+  test(".wiki-toc max-height is derived from the topbar token", () => {
+    const rules = rulesWith(".wiki-toc", "max-height").filter((r) => declarations(r).get("position") === "sticky");
+    expect(rules.length).toBeGreaterThan(0);
+    for (const r of rules) expect(declarations(r).get("max-height")).toContain("var(--topbar-h)");
+  });
+
+  test("the html:has(.dry-run-summary-bar) scroll-padding-top adds to the token", () => {
+    const rules = all.filter((n) => selectorList(n).includes("html:has(.dry-run-summary-bar)") && declarations(n).has("scroll-padding-top"));
+    expect(rules.length).toBeGreaterThan(0);
+    for (const r of rules) expect(declarations(r).get("scroll-padding-top")).toMatch(/^calc\(var\(--topbar-h\)\s*\+/);
+  });
+
+  test("the back-link shrink rules apply from 880px, not only at the phone breakpoint", () => {
+    const shrink = all.filter((n) => selectorList(n).includes(".topbar .back-link") && inMedia(n, 880));
+    expect(shrink.length).toBeGreaterThan(0);
+    expect(shrink.map((r) => declarations(r).get("min-width"))).toContain("0");
+    const label = all.filter((n) => selectorList(n).includes(".back-link-label") && inMedia(n, 880));
+    expect(label.length).toBeGreaterThan(0);
+    const d = new Map<string, string>();
+    for (const r of label) for (const [k, v] of declarations(r)) d.set(k, v);
+    expect(d.get("text-overflow")).toBe("ellipsis");
+    expect(d.get("overflow")).toBe("hidden");
+    expect(d.get("white-space")).toBe("nowrap");
+  });
+});
+
+describe("mobile phone CSS (PR-2): AppShell source pins", () => {
+  // The behavioural scenario assertions (mobile-phone.test.ts) are the contract; these pins only catch the
+  // structural intent and tolerate harmless refactors (renames, generics, ternary vs && vs early return).
+  const shell = sourceOf("components/AppShell.tsx");
+
+  /** Body of `function name(...)`: skip the parameter list by paren balance, then cut the body by brace balance. */
+  const body = (name: string): string => {
+    const start = shell.indexOf(`function ${name}(`);
+    expect(start).toBeGreaterThan(-1);
+    let i = shell.indexOf("(", start);
+    for (let depth = 0; i < shell.length; i++) {
+      if (shell[i] === "(") depth++;
+      else if (shell[i] === ")" && --depth === 0) break;
+    }
+    const open = shell.indexOf("{", i);
+    let depth = 0;
+    for (let j = open; j < shell.length; j++) {
+      if (shell[j] === "{") depth++;
+      else if (shell[j] === "}" && --depth === 0) return shell.slice(open, j + 1);
+    }
+    throw new Error(`unbalanced braces in ${name}`);
+  };
+
+  test("both breakpoints (880px and 640px) are matched with the design-token-exempt marker on their line", () => {
+    for (const px of [880, 640]) {
+      const line = shell.split("\n").find((l) => l.includes("matchMedia(") && new RegExp(`\\(\\s*max-width\\s*:\\s*${px}px\\s*\\)|\\(\\s*width\\s*<=\\s*${px}px\\s*\\)`).test(l));
+      expect(line, `matchMedia for ${px}px`).toBeDefined();
+      expect(line).toContain("design-token-exempt");
+    }
+  });
+
+  test("both viewport flags live in one state declaration, not two independent states", () => {
+    const decls = [...shell.matchAll(/\buseState\b[^;]*;/g)].map((m) => m[0]);
+    expect(decls.some((d) => /\bisMobile\b/.test(d) && /\bisPhone\b/.test(d))).toBe(true);
+    expect(shell).not.toMatch(/const \[\s*isMobile\s*,/);
+    expect(shell).not.toMatch(/const \[\s*isPhone\s*,/);
+  });
+
+  test("the drawer logout is the useAuth logout, called from an onClick handler", () => {
+    const util = body("SidebarUtility");
+    expect(util).toMatch(/\{[^}]*\blogout\b[^}]*\}\s*=\s*useAuth\(\)/);
+    expect(util).toMatch(/onClick=\{[^}]*\blogout\b/);
+    expect(util).toContain("/password-change");
+  });
+
+  test("SidebarUtility adds no id attributes", () => {
+    expect(body("SidebarUtility")).not.toMatch(/\bid=/);
+  });
+
+  test("the phone gate is a real conditional on isPhone (ternary, &&, or early return), not CSS", () => {
+    expect(body("Topbar")).toMatch(/\bisPhone\b\s*(\?|&&)|!\s*isPhone\b|if\s*\(\s*!?\s*isPhone\b/);
+    // every <SidebarUtility /> is rendered behind a conditional
+    const uses = [...shell.matchAll(/<SidebarUtility\b/g)].map((m) => shell.slice(Math.max(0, m.index! - 80), m.index!));
+    expect(uses.length).toBeGreaterThan(0);
+    for (const before of uses) expect(before).toMatch(/(&&|\?)\s*$/);
+    expect(shell).toMatch(/showUtility=\{[^}]*\bisPhone\b/);
+  });
+});
+
+describe("mobile phone CSS (PR-2): tooling", () => {
+  test("manual-capture hides the user id inside the drawer utility group too", () => {
+    const text = readFileSync(join(REPO, "scripts/co-newbiz/manual-capture.ts"), "utf8");
+    expect(text).toContain(".sidebar-utility .topbar-user");
+  });
+});
+// Auth-surface guard (no change under app/api/auth, lib/auth.ts, lib/auth-client.tsx, middleware.ts, lib/navigation.ts):
+// no existing unit test diffs against origin/main, so it is left to PM review rather than added as a git-dependent test.
