@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 // Wave U-1 runtime layout check (design §7/§10): at 1024, 1280 and 390px no
 // position:fixed element's rect may intersect the sidebar (drawer closed on
 // mobile), and no horizontal scroll may appear. Also saves evidence shots.
@@ -21,6 +21,9 @@ const cred = JSON.parse(readFileSync(arg("--password-file"), "utf8")) as { userI
 const shots = arg("--shots", "");
 if (shots) mkdirSync(shots, { recursive: true });
 
+const PHONE_UA =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
+
 const PAGES: Array<{ name: string; path: string }> = [
   { name: "shell", path: "/deals" },
   { name: "stage", path: "/projects/demo-s1-s12-project/dd" },
@@ -30,7 +33,13 @@ const PAGES: Array<{ name: string; path: string }> = [
 const browser = await chromium.launch();
 let failures = 0;
 for (const width of [1024, 1280, 390]) {
-  const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+  // The 390px leg runs as a phone (isMobile, hasTouch, DPR 3, iPhone UA) so the meta viewport and the
+  // coarse-pointer media features apply; the desktop widths keep the plain viewport context.
+  const ctx = await browser.newContext(
+    width === 390
+      ? { viewport: { width, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3, userAgent: PHONE_UA }
+      : { viewport: { width, height: 800 } },
+  );
   const page = await ctx.newPage();
   const r = await page.request.post(`${base}/api/auth/login`, { data: cred });
   if (!r.ok()) throw new Error(`login failed ${r.status()}`);

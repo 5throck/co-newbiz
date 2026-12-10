@@ -12,6 +12,7 @@ import {
   type Session,
 } from "./_support/browser.ts";
 import { BROWNFIELD, seedBrownfieldDeal } from "./_support/deals.ts";
+import { phoneContextOptions } from "./_support/phone.ts";
 import { getDb } from "../../db/client.ts";
 import type { Browser } from "./_support/playwright.ts";
 
@@ -178,8 +179,10 @@ describe("R2-C page contract", () => {
   test("no horizontal overflow at 390px", async () => {
     // The bootstrap password was already changed; reuse the signed-in session in a phone-sized context.
     const state = await analyst.context.storageState();
+    // Phone context (isMobile, hasTouch, DPR 3, iPhone UA): a narrowed desktop window ignores the meta
+    // viewport and never matches (pointer: coarse) / (hover: none).
     const context = await browser.newContext({
-      viewport: { width: 390, height: 844 },
+      ...phoneContextOptions({ width: 390, height: 844 }),
       locale: "ko-KR",
       storageState: state,
     });
