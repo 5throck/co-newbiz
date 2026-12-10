@@ -83,7 +83,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "cronstrue": "^3.51.0",
+    "cronstrue": "^3.64.0",
     "js-yaml": "^5.5.0",
     "marked": "^18.3.0",
     "nodemailer": "^10.6.4",
