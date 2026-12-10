@@ -2,8 +2,9 @@
   "id": "2026-12-09-value-chain-link-supersede-design",
   "title": "value chain link supersede design",
   "file": "docs/designs/2026-12-09-value-chain-link-supersede-design.md",
-  "status": "approved",
+  "status": "implemented",
   "source": "manual",
   "created": "2026-12-09",
-  "last_updated": "2026-12-09"
+  "last_updated": "2026-12-10",
+  "review_notes": "PRs #1092 #1093 #1094"
 }
