@@ -251,7 +251,13 @@ export function listLinks(
 ): ValueChainLinkRow[] {
   if (opts.history) {
     return db
-      .query("SELECT * FROM value_chain_link WHERE project_id = ? ORDER BY from_industry_id, to_industry_id, assessed_at, id")
+      .query(
+        `SELECT v.*, fi.name_ko AS from_industry_ko, ti.name_ko AS to_industry_ko
+         FROM value_chain_link v
+         LEFT JOIN md_industry fi ON fi.id = v.from_industry_id
+         LEFT JOIN md_industry ti ON ti.id = v.to_industry_id
+         WHERE v.project_id = ? ORDER BY v.from_industry_id, v.to_industry_id, v.assessed_at, v.id`,
+      )
       .all(projectId) as ValueChainLinkRow[];
   }
   return db

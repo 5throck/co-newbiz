@@ -19,6 +19,8 @@ export interface SupersedableLink {
 }
 
 export interface HistoryLink extends SupersedableLink {
+  from_industry_ko?: string | null;
+  to_industry_ko?: string | null;
   assessed_at: string;
   assessed_by: string | null;
   superseded_by: string | null;
@@ -139,4 +141,25 @@ export function groupHistory(rows: readonly HistoryLink[]): EdgeHistory[] {
     const versions = asc.map((row, i) => ({ row, state: versionState(row), changes: i === 0 ? [] : diffVersions(asc[i - 1], row) })).reverse();
     return { key, from_industry_id: asc[0].from_industry_id, to_industry_id: asc[0].to_industry_id, versions };
   });
+}
+
+/**
+ * Display name of an industry: live links first, then history rows (every version of an edge
+ * may be retired or revised away), then the bound name; the id is the last resort.
+ */
+export function resolveIndustryName(
+  industryId: string,
+  live: ReadonlyArray<{ from_industry_id: string; to_industry_id: string; from_industry_ko: string; to_industry_ko: string }>,
+  history: ReadonlyArray<Pick<HistoryLink, "from_industry_id" | "to_industry_id" | "from_industry_ko" | "to_industry_ko">> | null,
+  boundName?: string | null,
+): string {
+  for (const l of live) {
+    const name = l.from_industry_id === industryId ? l.from_industry_ko : l.to_industry_id === industryId ? l.to_industry_ko : null;
+    if (name) return name;
+  }
+  for (const h of history ?? []) {
+    const name = h.from_industry_id === industryId ? h.from_industry_ko : h.to_industry_id === industryId ? h.to_industry_ko : null;
+    if (name) return name;
+  }
+  return boundName || industryId;
 }

@@ -10,7 +10,7 @@ import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
 import { Button, ColGroup } from "../../../../components/ui.tsx";
 import { runExclusive } from "../../../../lib/submit-guard.ts";
-import { buildRetirePayload, buildRevisionPayload, formFromLink, formFromTyped, groupHistory, isRevisionChanged, type HistoryLink, type ReviseFormValues, type VersionField, type VersionState } from "../../../../lib/link-supersede.ts";
+import { buildRetirePayload, buildRevisionPayload, formFromLink, formFromTyped, groupHistory, isRevisionChanged, resolveIndustryName, type HistoryLink, type ReviseFormValues, type VersionField, type VersionState } from "../../../../lib/link-supersede.ts";
 import { IDEMPOTENCY_HEADER, createIdempotencySlot, describeLinkFailure, outcomeOfSuccess, shouldSettleAfterFailure } from "../../../../lib/idempotency-key.ts";
 
 // 가치사슬 링크 7열 / 보정 proxy link 6열 — 숫자·근거 참조가 좁아지지 않도록
@@ -138,11 +138,8 @@ export default function ProxyChainPage() {
   const manageText = manageFeedback?.failure && manageFailure
     ? (manageFailure.useErrorMessage && manageFeedback.failure.message ? manageFeedback.failure.message : t(manageFailure.textKey, manageFailure.params))
     : manageFeedback?.text ?? "";
-  const nameOfIndustry = (industryId: string) => {
-    const l = view?.links.find((x) => x.from_industry_id === industryId || x.to_industry_id === industryId);
-    if (l) return l.from_industry_id === industryId ? l.from_industry_ko : l.to_industry_ko;
-    return bindings.find((b) => b.industry_id === industryId)?.industry_name || industryId;
-  };
+  const nameOfIndustry = (industryId: string) =>
+    resolveIndustryName(industryId, view?.links ?? [], historyRows, bindings.find((b) => b.industry_id === industryId)?.industry_name);
   const edgeParams = (l: { from_industry_ko: string; to_industry_ko: string }) => ({ from: l.from_industry_ko, to: l.to_industry_ko });
   const gradeText = (v: string | null) => (v ? (GRADE_KEY[v] ? t(GRADE_KEY[v]) : v) : "—");
 
@@ -572,7 +569,7 @@ export default function ProxyChainPage() {
             const edgeNames = { from: nameOfIndustry(edge.from_industry_id), to: nameOfIndustry(edge.to_industry_id) };
             return (
               <div key={edge.key} className="mt-3">
-                <h4 className="font-semibold text-[length:var(--fs-body)]">{t("historyEdgeHeading", edgeNames)} <span className="text-[color:var(--muted-fg)] font-normal text-[length:var(--fs-caption)]">({edge.versions.length})</span></h4>
+                <h4 className="font-semibold text-[length:var(--fs-body)] break-words [overflow-wrap:anywhere]">{t("historyEdgeHeading", edgeNames)} <span className="text-[color:var(--muted-fg)] font-normal text-[length:var(--fs-caption)]">({edge.versions.length})</span></h4>
                 {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
                 {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
                 <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>

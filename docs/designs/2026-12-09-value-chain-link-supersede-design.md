@@ -221,7 +221,7 @@ Production: the migration is additive and the table is empty as of 2026-12-09; t
 
 ## 12. Implementation notes (PR A, schema + repository + readers)
 
-Recorded by data-architect on 2026-12-10. Status stays `approved` until PR C merges.
+Recorded by data-architect on 2026-12-10. PR C (#1094) has merged and the status is `implemented`.
 
 - **Migration number**: `0206_value_chain_link_supersede.sql` (`0205` was taken by the FX snapshot migration). DDL as 3.1-3.3; the partial index is written on one line so the generated Prisma projection reads `where: raw("superseded_by IS NULL")`, the 0013 precedent.
 - **Trigger scope**: the immutable column set of 3.2 plus `id`. Lifecycle columns stay writable only while `superseded_at IS NULL`.
@@ -232,4 +232,4 @@ Recorded by data-architect on 2026-12-10. Status stays `approved` until PR C mer
 - **Conservative choices**: revise also runs the cycle check over the live edges without the predecessor. Endpoints are immutable, so this can only fire on a project that already holds a cycle through the edge; there a revise is refused (`link_cycle`) and retire stays available. Revise validates `direction` against `upstream|downstream` before the insert so a bad value is a write rejection, not a raw CHECK error.
 - **Not in PR A**: routes, error-code localization and OpenAPI (PR B); UI (PR C); an end-to-end structure simulation run (it spawns the Python engine; the reader change is the shared predicate, covered by the inventory test).
 
-Browser verification of the UI (375px viewport, dark theme, keyboard operation, live revise/retire) is pending; status `implemented` reflects merged code and tests only.
+Browser verification of the UI on dev was completed on 2026-12-10: register, reason-required and unchanged-value guards, revise, history view, retire, 375px layout with in-card table scroll, dark theme, and focus moved to the panel heading on opening retire. The full tab order and Escape were not checked. Two small follow-ups were fixed in the same PR: the history heading used raw industry ids when no live links remained, and the 375px layout wrapped incorrectly.
