@@ -88,13 +88,26 @@ export interface BindingNames { industry_id: string; industry_name: string | nul
 export interface LinkFailureDescriptor {
   kind: FailureFeedbackKind;
   /** Key in pages.projects.proxyChain. */
-  textKey: "linkDuplicateNamed" | "linkDuplicateUnnamed" | "linkGoneNothingStored" | "linkCreateFailed";
+  textKey:
+    | "linkDuplicateNamed" | "linkDuplicateUnnamed" | "linkGoneNothingStored" | "linkCreateFailed"
+    | "linkSupersededReload" | "linkRevisionUnchanged" | "linkReasonRequired" | "linkNotFound" | "linkEdgeImmutable";
   params: { from: string; to: string } | Record<string, never>;
   /** Only the generic fallback: render the server/client error message when one exists. */
   useErrorMessage: boolean;
   /** Set only when the existing row is in the loaded list (else no "show existing link" control). */
   existingLinkId: string | null;
+  /** Set on link_superseded: the live row on the same edge (null when the edge was retired). */
+  currentLinkId: string | null;
 }
+
+/** Revise / retire failures (ADR-0210): each has its own text; none is informational. */
+const SUPERSEDE_TEXT_KEY = {
+  link_superseded: "linkSupersededReload",
+  revision_unchanged: "linkRevisionUnchanged",
+  supersede_reason_required: "linkReasonRequired",
+  link_not_found: "linkNotFound",
+  edge_immutable: "linkEdgeImmutable",
+} as const;
 
 /** Naming order: matched list row, then bound-industry names for the typed ids, then the typed ids. */
 export function describeLinkFailure(
@@ -102,20 +115,31 @@ export function describeLinkFailure(
   ctx: { links: readonly LinkRowNames[]; bindings: readonly BindingNames[] },
 ): LinkFailureDescriptor {
   if (failure.code === "idempotency_resource_gone") {
-    return { kind: "error", textKey: "linkGoneNothingStored", params: {}, useErrorMessage: false, existingLinkId: null };
+    return { kind: "error", textKey: "linkGoneNothingStored", params: {}, useErrorMessage: false, existingLinkId: null, currentLinkId: null };
+  }
+  if (typeof failure.code === "string" && failure.code in SUPERSEDE_TEXT_KEY) {
+    const cur = failure.details?.current_link_id;
+    return {
+      kind: "error",
+      textKey: SUPERSEDE_TEXT_KEY[failure.code as keyof typeof SUPERSEDE_TEXT_KEY],
+      params: {},
+      useErrorMessage: false,
+      existingLinkId: null,
+      currentLinkId: failure.code === "link_superseded" && typeof cur === "string" && cur ? cur : null,
+    };
   }
   if (failure.code !== "duplicate_link") {
-    return { kind: "error", textKey: "linkCreateFailed", params: {}, useErrorMessage: true, existingLinkId: null };
+    return { kind: "error", textKey: "linkCreateFailed", params: {}, useErrorMessage: true, existingLinkId: null, currentLinkId: null };
   }
   const rawId = failure.details?.existing_link_id;
   const wantedId = typeof rawId === "string" && rawId ? rawId : null;
   const row = wantedId ? ctx.links.find((l) => l.id === wantedId) : undefined;
   if (row) {
-    return { kind: "info", textKey: "linkDuplicateNamed", params: { from: row.from_industry_ko, to: row.to_industry_ko }, useErrorMessage: false, existingLinkId: row.id };
+    return { kind: "info", textKey: "linkDuplicateNamed", params: { from: row.from_industry_ko, to: row.to_industry_ko }, useErrorMessage: false, existingLinkId: row.id, currentLinkId: null };
   }
   const nameOf = (id: string) => ctx.bindings.find((b) => b.industry_id === id)?.industry_name || id;
   if (!failure.typedFrom && !failure.typedTo) {
-    return { kind: "info", textKey: "linkDuplicateUnnamed", params: {}, useErrorMessage: false, existingLinkId: null };
+    return { kind: "info", textKey: "linkDuplicateUnnamed", params: {}, useErrorMessage: false, existingLinkId: null, currentLinkId: null };
   }
-  return { kind: "info", textKey: "linkDuplicateNamed", params: { from: nameOf(failure.typedFrom), to: nameOf(failure.typedTo) }, useErrorMessage: false, existingLinkId: null };
+  return { kind: "info", textKey: "linkDuplicateNamed", params: { from: nameOf(failure.typedFrom), to: nameOf(failure.typedTo) }, useErrorMessage: false, existingLinkId: null, currentLinkId: null };
 }

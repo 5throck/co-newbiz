@@ -10,11 +10,13 @@ import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
 import { Button, ColGroup } from "../../../../components/ui.tsx";
 import { runExclusive } from "../../../../lib/submit-guard.ts";
+import { buildRetirePayload, buildRevisionPayload, formFromLink, formFromTyped, groupHistory, isRevisionChanged, type HistoryLink, type ReviseFormValues, type VersionField, type VersionState } from "../../../../lib/link-supersede.ts";
 import { IDEMPOTENCY_HEADER, createIdempotencySlot, describeLinkFailure, outcomeOfSuccess, shouldSettleAfterFailure } from "../../../../lib/idempotency-key.ts";
 
 // 가치사슬 링크 7열 / 보정 proxy link 6열 — 숫자·근거 참조가 좁아지지 않도록
 // .table-scroll 안에서 고정 비율 유지(tmin-64)한다.
 const LINK_COL_PCT = [10, 20, 10, 14, 12, 12, 22] as const;
+const LINK_COL_PCT_MANAGE = [8, 17, 8, 12, 10, 10, 15, 20] as const;
 const PROXY_LINK_COL_PCT = [24, 12, 12, 10, 16, 26] as const;
 
 // 가치사슬 연계 탭 — 링크와 보정 근거 (구칭: 프록시 체인) (ADR-0116 Phase 5; approved
@@ -22,7 +24,7 @@ const PROXY_LINK_COL_PCT = [24, 12, 12, 10, 16, 26] as const;
 // 역할 분리: 링크·바인딩 = 분석가 판정(근거 필수) / β·R² 등 통계 수치 =
 // calibrate 회귀 산출(수동 입력 불가) / 체인 등급 = 자동 산출.
 
-interface LinkRow { id: string; direction: string; from_industry_ko: string; to_industry_ko: string; from_industry_id: string; to_industry_id: string; elasticity: number | null; correlation: number | null; r2: number | null; switching_cost_grade: string | null; substitution_threat: string | null; evidence_ref: string | null }
+interface LinkRow { id: string; direction: string; from_industry_ko: string; to_industry_ko: string; from_industry_id: string; to_industry_id: string; elasticity: number | null; lag_months: number | null; correlation: number | null; r2: number | null; pass_through_rate: number | null; pass_through_lag_months: number | null; concentration_hhi: number | null; switching_cost_grade: string | null; substitution_threat: string | null; evidence_ref: string | null }
 interface ProxyRow { id: string; from_industry_ko: string; to_industry_ko: string; hop_type: string; coefficient: number | null; beta: number | null; r2: number | null; ci_low: number | null; ci_high: number | null; evidence_ref: string }
 interface ChainRow { id: string; reliability_grade: string; grade_rationale: string; calibrated_at: string }
 interface BindingRow { id: string; industry_id: string; industry_name: string | null; bound_by: string; bound_at: string; rationale: string }
@@ -30,6 +32,18 @@ interface View { links: LinkRow[]; proxyLinks: ProxyRow[]; chains: ChainRow[] }
 interface IndustryRow { id: string; name_ko: string; ksic_code: string }
 
 interface LinkFailureState { code: unknown; details: Record<string, unknown>; message: string | null; typedFrom: string; typedTo: string }
+
+interface ManageState { mode: "revise" | "retire"; link: LinkRow; form: ReviseFormValues; reason: string; opener: string }
+interface ManageFeedback { kind: "error" | "success"; text: string; failure?: LinkFailureState; seq: number }
+
+const FIELD_KEY: Record<VersionField, string> = {
+  direction: "fieldDirection", elasticity: "fieldElasticity", lag_months: "fieldLagMonths", correlation: "fieldCorrelation", r2: "fieldR2",
+  pass_through_rate: "fieldPassThroughRate", pass_through_lag_months: "fieldPassThroughLag", concentration_hhi: "fieldConcentrationHhi",
+  switching_cost_grade: "fieldSwitchingCost", substitution_threat: "fieldSubstitution", evidence_ref: "fieldEvidence",
+};
+const STATE_KEY: Record<VersionState, string> = { live: "stateLive", superseded: "stateSuperseded", retired: "stateRetired" };
+const STATE_GLYPH: Record<VersionState, string> = { live: "●", superseded: "↻", retired: "✕" };
+const STATE_CHIP: Record<VersionState, string> = { live: "status-green", superseded: "status-not-started", retired: "status-red" };
 
 const GRADE_KEY: Record<string, string> = { negligible: "gradeNegligible", low: "gradeLow", moderate: "gradeModerate", high: "gradeHigh", very_high: "gradeVeryHigh" };
 const GRADE_CHIP: Record<string, string> = { A: "status-green", B: "status-amber", C: "status-red" };
@@ -58,6 +72,17 @@ export default function ProxyChainPage() {
   const linkSubmittingRef = useRef(false);
   const linkSeqRef = useRef(0);
   const linkWasPendingRef = useRef(false);
+  const [manage, setManage] = useState<ManageState | null>(null);
+  const [managePending, setManagePending] = useState(false);
+  const [manageFeedback, setManageFeedback] = useState<ManageFeedback | null>(null);
+  const [actionStatus, setActionStatus] = useState<{ text: string; seq: number } | null>(null);
+  const manageKeyRef = useRef(createIdempotencySlot());
+  const manageSubmittingRef = useRef(false);
+  const manageSeqRef = useRef(0);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyRows, setHistoryRows] = useState<HistoryLink[] | null>(null);
+  const [historyError, setHistoryError] = useState(false);
   const [form, setForm] = useState({ direction: "downstream", from_industry_id: "", to_industry_id: "", elasticity: "", lag_months: "", switching_cost_grade: "", substitution_threat: "", evidence_ref: "" });
 
   const load = useCallback(() => {
@@ -69,6 +94,21 @@ export default function ProxyChainPage() {
       .catch((e) => setError(e instanceof Error ? e.message : t("loadFailed")));
   }, [projectId]);
   useEffect(() => { load(); }, [load]);
+
+  const loadHistory = useCallback(() => {
+    setHistoryError(false);
+    api.get<{ links: HistoryLink[] }>(`/api/projects/${encodeURIComponent(projectId)}/value-chain-links?history=1`)
+      .then((r) => setHistoryRows(r.data.links))
+      .catch(() => { setHistoryRows(null); setHistoryError(true); });
+  }, [projectId]);
+  useEffect(() => { if (showHistory) loadHistory(); }, [showHistory, loadHistory]);
+
+  // Focus management: the manage panel heading on open, the opener (or the successor row's button) on close.
+  useEffect(() => {
+    if (!focusId) return;
+    const el = document.getElementById(focusId);
+    if (el) { el.focus({ preventScroll: false }); setFocusId(null); }
+  }, [focusId, view, manage]);
 
   // Some browsers drop focus to <body> when a focused button becomes disabled; restore it once the request settles.
   useEffect(() => {
@@ -93,6 +133,18 @@ export default function ProxyChainPage() {
   const linkFailureText = linkFeedback?.failure && linkFailure
     ? (linkFailure.useErrorMessage && linkFeedback.failure.message ? linkFeedback.failure.message : t(linkFailure.textKey, linkFailure.params))
     : linkFeedback?.text ?? "";
+
+  const manageFailure = manageFeedback?.failure ? describeLinkFailure(manageFeedback.failure, { links: view?.links ?? [], bindings }) : null;
+  const manageText = manageFeedback?.failure && manageFailure
+    ? (manageFailure.useErrorMessage && manageFeedback.failure.message ? manageFeedback.failure.message : t(manageFailure.textKey, manageFailure.params))
+    : manageFeedback?.text ?? "";
+  const nameOfIndustry = (industryId: string) => {
+    const l = view?.links.find((x) => x.from_industry_id === industryId || x.to_industry_id === industryId);
+    if (l) return l.from_industry_id === industryId ? l.from_industry_ko : l.to_industry_ko;
+    return bindings.find((b) => b.industry_id === industryId)?.industry_name || industryId;
+  };
+  const edgeParams = (l: { from_industry_ko: string; to_industry_ko: string }) => ({ from: l.from_industry_ko, to: l.to_industry_ko });
+  const gradeText = (v: string | null) => (v ? (GRADE_KEY[v] ? t(GRADE_KEY[v]) : v) : "—");
 
   function showExistingLink(linkId: string) {
     const row = document.getElementById(`proxy-link-row-${linkId}`);
@@ -191,6 +243,94 @@ export default function ProxyChainPage() {
     }
   }
 
+  function openManage(mode: "revise" | "retire", link: LinkRow, opener: string, typed?: ReviseFormValues) {
+    manageKeyRef.current.settle();
+    setManageFeedback(null);
+    setActionStatus(null);
+    setManage({ mode, link, form: typed ?? formFromLink(link), reason: "", opener });
+    setFocusId(typed ? "proxy-manage-reason" : "proxy-manage-title");
+  }
+
+  function closeManage(opener: string | null) {
+    setManage(null);
+    setManageFeedback(null);
+    if (opener) setFocusId(opener);
+  }
+
+  function reportManage(kind: "error" | "success", text: string, failure?: LinkFailureState) {
+    manageSeqRef.current += 1;
+    setManageFeedback({ kind, text, failure, seq: manageSeqRef.current });
+  }
+
+  function reviseExisting(linkId: string) {
+    const row = view?.links.find((l) => l.id === linkId);
+    if (!row) return;
+    openManage("revise", row, "proxy-link-create", formFromTyped(form));
+  }
+
+  async function submitManage() {
+    if (!manage || manageSubmittingRef.current) return;
+    if (!manage.reason.trim()) {
+      reportManage("error", t("errReasonRequired"));
+      setFocusId("proxy-manage-reason");
+      return;
+    }
+    if (manage.mode === "revise" && !isRevisionChanged(manage.link, manage.form)) {
+      reportManage("error", t("linkRevisionUnchanged"));
+      return;
+    }
+    setManagePending(true);
+    const current = manage;
+    try {
+      await runExclusive(manageSubmittingRef, async () => {
+        const base = `/api/projects/${encodeURIComponent(projectId)}/value-chain-links/${encodeURIComponent(current.link.id)}`;
+        const payload = current.mode === "revise" ? buildRevisionPayload(current.link, current.form, current.reason) : buildRetirePayload(current.reason);
+        try {
+          const res = await api.post<{ link: { id: string } }>(`${base}/${current.mode === "revise" ? "revisions" : "retire"}`, payload, {
+            headers: { [IDEMPOTENCY_HEADER]: manageKeyRef.current.keyFor({ op: current.mode, linkId: current.link.id, ...payload }) },
+          });
+          manageKeyRef.current.settle();
+          const replayed = outcomeOfSuccess(res.meta) === "replayed";
+          manageSeqRef.current += 1;
+          setActionStatus({ seq: manageSeqRef.current, text: replayed ? t("linkManageReplayed") : current.mode === "revise" ? `${t("linkRevised")} ${t("linkRevisedRerunNote")}` : t("linkRetired") });
+          setManage(null);
+          setManageFeedback(null);
+          load();
+          if (showHistory) loadHistory();
+          setFocusId(current.mode === "revise" ? `proxy-link-revise-${res.data.link.id}` : "proxy-link-form-toggle");
+        } catch (e) {
+          if (shouldSettleAfterFailure(e)) manageKeyRef.current.settle();
+          throw e;
+        }
+      });
+    } catch (e) {
+      const failure = failureOf(e);
+      const d = describeLinkFailure(failure, { links: view?.links ?? [], bindings });
+      reportManage("error", "", failure);
+      if (d.textKey === "linkSupersededReload") await recoverSuperseded(current, d.currentLinkId);
+    } finally {
+      setManagePending(false);
+    }
+  }
+
+  // Someone else changed the link: reload, then re-open on the current version keeping the typed values for comparison.
+  async function recoverSuperseded(prev: ManageState, currentLinkId: string | null) {
+    try {
+      const r = await api.get<{ links: LinkRow[]; proxyLinks: ProxyRow[]; chains: ChainRow[] }>(`/api/projects/${encodeURIComponent(projectId)}/proxy-chain`);
+      setView(r.data);
+      if (showHistory) loadHistory();
+      const next = currentLinkId ? r.data.links.find((l) => l.id === currentLinkId) : undefined;
+      if (prev.mode === "revise" && next) {
+        setManage({ ...prev, link: next, opener: `proxy-link-revise-${next.id}` });
+      } else {
+        setManage(null);
+        setFocusId("proxy-link-form-toggle");
+      }
+    } catch {
+      load();
+    }
+  }
+
   async function runCalibrate() {
     setCalibrating(true);
     setMessage(null);
@@ -279,9 +419,9 @@ export default function ProxyChainPage() {
       ) : (
         <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
         <table className="data-table table-fixed-pct tmin-64">
-          <ColGroup widths={LINK_COL_PCT} />
+          <ColGroup widths={canAct ? LINK_COL_PCT_MANAGE : LINK_COL_PCT} />
           <caption className="sr-only">{t("linksTableCaption")}</caption>
-          <thead><tr><th scope="col">{t("colDirection")}</th><th scope="col">from → to</th><th scope="col" className="col-num">{t("colElasticity")}</th><th scope="col" className="col-num">{t("colR2")}</th><th scope="col">{t("colSwitchingCost")}</th><th scope="col">{t("colSubstitution")}</th><th scope="col">{t("colEvidence")}</th></tr></thead>
+          <thead><tr><th scope="col">{t("colDirection")}</th><th scope="col">from → to</th><th scope="col" className="col-num">{t("colElasticity")}</th><th scope="col" className="col-num">{t("colR2")}</th><th scope="col">{t("colSwitchingCost")}</th><th scope="col">{t("colSubstitution")}</th><th scope="col">{t("colEvidence")}</th>{canAct && <th scope="col">{t("colManage")}</th>}</tr></thead>
           <tbody>
             {view.links.map((l) => (
               <tr key={l.id} id={`proxy-link-row-${l.id}`} tabIndex={-1} onBlur={() => setHighlightLinkId((cur) => (cur === l.id ? null : cur))} className={highlightLinkId === l.id ? "outline outline-2 -outline-offset-2 outline-[color:var(--accent)]" : undefined}>
@@ -292,6 +432,14 @@ export default function ProxyChainPage() {
                 <td>{l.switching_cost_grade ? (GRADE_KEY[l.switching_cost_grade] ? t(GRADE_KEY[l.switching_cost_grade]) : l.switching_cost_grade) : "—"}</td>
                 <td>{l.substitution_threat ? (GRADE_KEY[l.substitution_threat] ? t(GRADE_KEY[l.substitution_threat]) : l.substitution_threat) : "—"}</td>
                 <td className="font-mono text-[length:var(--fs-caption)]">{l.evidence_ref ?? "—"}</td>
+                {canAct && (
+                  <td>
+                    <div className="flex gap-1 flex-wrap">
+                      <button type="button" id={`proxy-link-revise-${l.id}`} className="btn-ghost btn-sm" aria-label={t("reviseAria", edgeParams(l))} disabled={managePending} onClick={() => openManage("revise", l, `proxy-link-revise-${l.id}`)}>{t("reviseCta")}</button>
+                      <button type="button" id={`proxy-link-retire-${l.id}`} className="btn-ghost btn-sm" aria-label={t("retireLinkAria", edgeParams(l))} disabled={managePending} onClick={() => openManage("retire", l, `proxy-link-retire-${l.id}`)}>{t("retireLinkCta")}</button>
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -299,9 +447,59 @@ export default function ProxyChainPage() {
         </div>
       )}
 
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {actionStatus && <p key={actionStatus.seq} className="mt-2 text-[color:var(--green-fg)] text-[length:var(--fs-caption)]">✓ {actionStatus.text}</p>}
+      </div>
+      {!manage && manageFeedback?.kind === "error" && (
+        <p key={manageFeedback.seq} role="alert" className="mt-2 text-[color:var(--red-fg)] text-[length:var(--fs-caption)]">✕ {manageText}</p>
+      )}
+
+      {canAct && manage && (
+        <section className="sizing-new-form grid gap-2 mt-2" aria-labelledby="proxy-manage-title">
+          <h4 id="proxy-manage-title" tabIndex={-1} className="font-semibold text-[length:var(--fs-body)]">
+            {manage.mode === "revise" ? t("reviseTitle", edgeParams(manage.link)) : t("retireTitle", edgeParams(manage.link))}
+          </h4>
+          {manage.mode === "revise" ? (
+            <>
+              <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("reviseEdgeReadonly", edgeParams(manage.link))}</p>
+              <div>
+                <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("lblDirection")}</span>
+                <div className="flex gap-3 text-[length:var(--fs-caption)]">
+                  <label><input type="radio" name="manage-direction" checked={manage.form.direction === "downstream"} onChange={() => setManage({ ...manage, form: { ...manage.form, direction: "downstream" } })} /> {t("directionDownstream")}</label>
+                  <label><input type="radio" name="manage-direction" checked={manage.form.direction === "upstream"} onChange={() => setManage({ ...manage, form: { ...manage.form, direction: "upstream" } })} /> {t("directionUpstream")}</label>
+                </div>
+              </div>
+              <div className="grid gap-2 md:grid-cols-4">
+                <label className="grid gap-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("colElasticity")}<input className="sizing-new-input" value={manage.form.elasticity} onChange={(e) => setManage({ ...manage, form: { ...manage.form, elasticity: e.target.value } })} /></label>
+                <label className="grid gap-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("lblLagMonths")}<input className="sizing-new-input" value={manage.form.lag_months} onChange={(e) => setManage({ ...manage, form: { ...manage.form, lag_months: e.target.value } })} /></label>
+                <label className="grid gap-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("lblSwitchingCost")}<input className="sizing-new-input" value={manage.form.switching_cost_grade} onChange={(e) => setManage({ ...manage, form: { ...manage.form, switching_cost_grade: e.target.value } })} /></label>
+                <label className="grid gap-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("lblSubstitution")}<input className="sizing-new-input" value={manage.form.substitution_threat} onChange={(e) => setManage({ ...manage, form: { ...manage.form, substitution_threat: e.target.value } })} /></label>
+              </div>
+              <label className="grid gap-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("lblEvidenceRef")}
+                <input className="sizing-new-input" value={manage.form.evidence_ref} onChange={(e) => setManage({ ...manage, form: { ...manage.form, evidence_ref: e.target.value } })} />
+              </label>
+            </>
+          ) : (
+            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("retireWarning", edgeParams(manage.link))}</p>
+          )}
+          <label className="grid gap-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{manage.mode === "revise" ? t("lblReviseReason") : t("lblRetireReason")}
+            <input id="proxy-manage-reason" className="sizing-new-input" required aria-required="true" value={manage.reason} onChange={(e) => setManage({ ...manage, reason: e.target.value })} placeholder={t("phReason")} aria-describedby="proxy-manage-feedback" />
+          </label>
+          <div className="flex gap-2 items-center flex-wrap">
+            <Button id="proxy-manage-submit" type="button" variant="primary" disabled={managePending} aria-describedby="proxy-manage-feedback" onClick={() => void submitManage()}>
+              {managePending ? tc("registering") : manage.mode === "revise" ? t("reviseSaveCta") : t("retireConfirmCta")}
+            </Button>
+            <button type="button" className="btn-ghost btn-sm" disabled={managePending} onClick={() => closeManage(manage.opener)}>{t("manageCancel")}</button>
+          </div>
+          <div id="proxy-manage-feedback">
+            {manageFeedback?.kind === "error" && <p key={manageFeedback.seq} role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)]">✕ {manageText}</p>}
+          </div>
+        </section>
+      )}
+
       {canAct && (
         <div className="mt-2">
-          <button type="button" className="btn-ghost btn-sm" onClick={() => { setLinkFeedback(null); setLinkFormOpen((v) => !v); }}>
+          <button type="button" id="proxy-link-form-toggle" className="btn-ghost btn-sm" onClick={() => { setLinkFeedback(null); setLinkFormOpen((v) => !v); }}>
             {linkFormOpen ? t("linkFormClose") : t("linkFormOpen")}
           </button>
           {linkFormOpen && (
@@ -345,6 +543,9 @@ export default function ProxyChainPage() {
                     {linkFailure?.existingLinkId && (
                       <button type="button" className="btn-ghost btn-sm" onClick={() => showExistingLink(linkFailure.existingLinkId as string)}>{t("linkDuplicateShowExisting")}</button>
                     )}
+                    {linkFailure?.existingLinkId && (
+                      <button type="button" className="btn-ghost btn-sm" onClick={() => reviseExisting(linkFailure.existingLinkId as string)}>{t("linkDuplicateReviseExisting")}</button>
+                    )}
                   </div>
                 )}
               </div>
@@ -357,6 +558,50 @@ export default function ProxyChainPage() {
           )}
         </div>
       )}
+
+      <div className="mt-3">
+        <button type="button" className="btn-ghost btn-sm" aria-expanded={showHistory} aria-controls="proxy-link-history" onClick={() => setShowHistory((v) => !v)}>
+          {showHistory ? t("historyHide") : t("historyShow")}
+        </button>
+        <div id="proxy-link-history" role="region" aria-label={t("historyRegion")}>
+          {showHistory && historyError && <p role="alert" className="mt-2 text-[color:var(--red-fg)] text-[length:var(--fs-caption)]">✕ {t("historyFailed")}</p>}
+          {showHistory && !historyError && historyRows === null && <p className="mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("historyLoading")}</p>}
+          {showHistory && historyRows !== null && (historyRows.length === 0 ? (
+            <p className="mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("historyEmpty")}</p>
+          ) : groupHistory(historyRows).map((edge) => {
+            const edgeNames = { from: nameOfIndustry(edge.from_industry_id), to: nameOfIndustry(edge.to_industry_id) };
+            return (
+              <div key={edge.key} className="mt-3">
+                <h4 className="font-semibold text-[length:var(--fs-body)]">{t("historyEdgeHeading", edgeNames)} <span className="text-[color:var(--muted-fg)] font-normal text-[length:var(--fs-caption)]">({edge.versions.length})</span></h4>
+                {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+                {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+                <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                  <table className="data-table tmin-64">
+                    <caption className="sr-only">{t("historyTableCaption", edgeNames)}</caption>
+                    <thead><tr><th scope="col">{t("histColVersion")}</th><th scope="col">{t("histColRecorded")}</th><th scope="col">{t("histColChange")}</th><th scope="col">{t("histColReason")}</th></tr></thead>
+                    <tbody>
+                      {edge.versions.map(({ row, state, changes }) => (
+                        <tr key={row.id}>
+                          <td><span className={`status-chip ${STATE_CHIP[state]}`}><span aria-hidden="true">{STATE_GLYPH[state]}</span> {t(STATE_KEY[state])}</span></td>
+                          <td className="text-[length:var(--fs-caption)]">{t("recordedBy", { by: row.assessed_by ?? "—", at: row.assessed_at.slice(0, 10) })}</td>
+                          <td className="text-[length:var(--fs-caption)]">
+                            {changes.length === 0
+                              ? <>{t("historyInitial")}: {t("fieldElasticity")} {row.elasticity ?? "—"} · {t("fieldLagMonths")} {row.lag_months ?? "—"} · {t("fieldSwitchingCost")} {gradeText(row.switching_cost_grade)} · {t("fieldSubstitution")} {gradeText(row.substitution_threat)}</>
+                              : <ul className="sizing-note-list">{changes.map((c) => <li key={c.field}>{t("historyChanged")}: {t(FIELD_KEY[c.field])} {c.before} → {c.after}</li>)}</ul>}
+                          </td>
+                          <td className="text-[length:var(--fs-caption)]">
+                            {state === "live" ? "—" : <>{t("supersededBy", { by: row.superseded_actor ?? "—", at: (row.superseded_at ?? "").slice(0, 10) })}{row.supersede_reason ? `: ${row.supersede_reason}` : ""}</>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          }))}
+        </div>
+      </div>
     </section>
 
     {/* ③ 보정된 proxy link */}
