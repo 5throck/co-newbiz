@@ -6,7 +6,7 @@
       "name": "co-newbiz",
       "dependencies": {
         "@modelcontextprotocol/sdk": "^1.32.2",
-        "cronstrue": "^3.51.0",
+        "cronstrue": "^3.64.0",
         "js-yaml": "^5.5.0",
         "marked": "^18.3.0",
         "nodemailer": "^10.6.4",
@@ -128,7 +128,7 @@
 
     "cors": ["cors@2.8.6", "", { "dependencies": { "object-assign": "^4", "vary": "^1" } }, "sha512-tJtZBBHA6vjIAaF6EnIaq6laBBP9aq/Y3ouVJjEfoHbRBcHBAHYcMh/w8LDrk2PvIMMq8gmopa5D4V8RmbrxGw=="],
 
-    "cronstrue": ["cronstrue@3.51.0", "", { "bin": { "cronstrue": "bin/cli.js" } }, "sha512-yWLe6YxfbDx/5OSzpocD6SyZD1nVo0aO22hUizh7eQX5xO1iDu7qY6w8+2gevRmIu1pElKbIiXrGbeoLEbKmmw=="],
+    "cronstrue": ["cronstrue@3.64.0", "", { "bin": { "cronstrue": "bin/cli.js" } }, "sha512-b2X8I645qhrPWt2xiolkUPOMpdaQjl68V+GOwONKf5ufVMHD7mEdW3OerB+qHz8LrJ+vMDx84maxW3bKExduEw=="],
 
     "cross-spawn": ["cross-spawn@7.1.2", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg=="],
 
