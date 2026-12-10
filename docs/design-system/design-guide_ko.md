@@ -117,6 +117,7 @@ counterpart: design-guide.md
     이름에 유지), 알림 벨(관리자 제외)만 남고 언어·테마·비밀번호 변경·로그아웃·사용자 id는
     드로어 유틸리티 그룹에 표시됩니다. 상단바 아래에 붙는 모든 sticky 오프셋은 `--topbar-h`에서
     파생하며 `html`에 `scroll-padding-top: var(--topbar-h)`를 둡니다.
+  - 터치 화면(`(pointer: coarse)`): 폼 컨트롤은 폭과 관계없이 `--fs-input`(16px)을 쓰고, 880px 이하에서는 공용 대화형 클래스에 `min-height: var(--touch-target)`(44px)을 적용하며 체크박스·라디오 라벨 행이 대상이 됩니다. 버튼 클래스의 패딩·글자 크기는 바뀌지 않고, iPad 가로·데스크톱은 기존 크기를 유지합니다.
   - 880px 이하에서 압축 단계 표시줄(compact stage stepper)은 `position: static`입니다(접힌
     disclosure라 상단바 아래에 붙어 있어도 보이지 않았습니다).
 

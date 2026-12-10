@@ -200,7 +200,7 @@ function MilestonesView() {
                     <td className="col-num tabular-nums">{r.days_to_due != null && r.status !== "done" ? `${r.days_to_due >= 0 ? "D-" : "D+"}${Math.abs(r.days_to_due)}` : "—"}</td>
                     <td>{r.owner ?? "—"}</td>
                     <td>{canAct
-                      ? <input type="checkbox" aria-label={t("doneAria", { p1: r.title })} checked={r.done_at != null} onChange={() => void toggleDone(r)} />
+                      ? <label><input type="checkbox" aria-label={t("doneAria", { p1: r.title })} checked={r.done_at != null} onChange={() => void toggleDone(r)} /></label>
                       : r.done_at ? t("statusDone") : "—"}</td>
                     <td>{canAct && <button type="button" className="btn-danger btn-sm" onClick={() => remove(r)}>{tc("delete")}</button>}</td>
                   </tr>
