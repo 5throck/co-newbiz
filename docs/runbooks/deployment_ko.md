@@ -18,6 +18,7 @@ counterpart: deployment.md
 2. **테스트 스위트**: `bun test` — 실패 0건 필요.
 3. **감사 게이트**: `bun scripts/audit.ts` — 오류 0건 필요(경고는 검토하되 반드시 차단하지는 않음).
 4. **위협 모델 최신성 확인**: 이 릴리스가 신뢰 경계를 건드리는 경우(새 API 엔드포인트, 새 MCP 도구, 새 인증 경로), `docs/security/security-model.md` §2의 STRIDE 매트릭스와 §8의 검증 상태 테이블이 여전히 정확한지 확인 — 후속 작업이 아니라 같은 PR에서 갱신.
+5. **배포 전 DB 점검(조건부)**: 이 릴리스에 보호 장치(guard)나 사전 훅(pre-hook)이 있는 마이그레이션이 들어 있으면 `bun run db:prerelease-check --db <경로> --source backup-copy|live`를 실행합니다(설계 `docs/designs/2026-12-09-prerelease-db-checks-design.md` D3/D6). 이 점검은 읽기 전용입니다. 지정한 데이터베이스 파일을 임시 디렉터리로 복사해 복사본만 엽니다. `--db`와 `--source`는 모두 필수이며, 대기 중 마이그레이션을 판정하려면 `--expect-target <NNNN>`(이 릴리스가 더하는 가장 높은 마이그레이션)을 덧붙입니다. 먼저 가장 최근 백업 복사본(`--source backup-copy`)으로 돌리고, 전환 직전에 운영 데이터베이스(`--source live`)로 다시 돌립니다. 운영 실행은 사용자의 명시적 승인이 필요하며 PR에 기록합니다. 집계 JSON을 PR에 붙입니다. 집계 값만 붙이고 행 id는 절대 붙이지 않습니다. 종료 코드: `0` 진행, `1` 보류, `2` 실행 불가(증거가 없는 것은 통과가 아닙니다), `64` 잘못된 인자. `ship_0204: go`이거나, 표시된 항목에 대해 사람이 승인해 기록한 결정이 있을 때만 배포합니다. 배포 스크립트에서 이 단계를 강제하려면 JSON을 파일로 저장해 `bun scripts/deploy-web.ts --require-prerelease-evidence <파일>`에 넘깁니다(§8 "선택 증거 관문" 참조).
 
 ## 2. 빌드 (개발 / 직접 프로세스)
 
@@ -29,6 +30,7 @@ Next.js 자체 빌드가 하나의 프로세스에서 `/api/**`(Route Handlers)�
 
 ## 3. 데이터베이스
 
+0. **배포 전 DB 점검** — §1의 5단계에 해당하면 아래 백업보다 먼저 실행합니다. 그러면 보류된 릴리스가 마이그레이션이 돌기 전에 멈춥니다.
 1. **마이그레이션 직전에 백업** (`docs/runbooks/backup-restore.md` §2-3) — 이것이 릴리스의 롤백 계획이며 시간 압박 속에서 생략될 수 있는 별도 단계가 아닙니다.
 2. `bun scripts/co-newbiz/newbiz.ts db:migrate` — 대기 중인 `db/migrations/*.sql`을 파일명 순서로 적용.
 3. 이 릴리스의 모든 신규 마이그레이션에 `@reversible: true|false` 태그가 있는지 확인(`db-migration-governance`) — 되돌릴 수 없는 마이그레이션은 release-engineer + dba 공동 서명이 필요하며 이 단계 이전이 아니라 이전에 획득해야 합니다.
@@ -53,6 +55,8 @@ MCP 서버는 각 AI 클라이언트 자체의 설정(Claude Code는 `.mcp.json`
 
 헬스 체크 실패 또는 배포 후 문제 발생 시: `docs/runbooks/backup-restore.md` §3의 롤백 절차 — 위 3.1 단계에서 취한 마이그레이션 전 백업을 복원한 뒤 이전 릴리스의 코드를 재배포. DB 롤백과 코드 롤백은 분리되고 순서화된 두 개의 작업입니다; 최신 코드에 대해 DB만 복원하는 것(또는 그 반대)은 유효한 롤백 상태가 아닙니다.
 
+보호 장치가 있는 마이그레이션 때문에 릴리스가 보류되거나 실패한 경우(예: `0204`가 부팅 때 중단되었는데 `/api/health`는 계속 정상으로 나오는 경우)는 설계 `docs/designs/2026-12-09-prerelease-db-checks-design.md` D8의 복구 순서와 `docs/runbooks/backup-restore.md` §3을 따릅니다. 복원은 마지막 수단이며 사용자 승인이 필요합니다. 복원과 이전 이미지 재배포는 순서를 지키는 별개의 두 작업으로 유지합니다.
+
 ## 7. 배포 후
 
 1. 배포 후 예약 작업이 OS 스케줄러에 여전히 등록되어 있는지 확인(`batch-scheduling-operations`) — OS 수준 스케줄러 등록을 보존하지 않는 배포 프로세스가 이 확인이 존재하는 이유인 실제 리스크입니다.
@@ -64,9 +68,20 @@ MCP 서버는 각 AI 클라이언트 자체의 설정(Claude Code는 `.mcp.json`
 
 배포는 ADR-0014 규율과 일대일로 대응합니다:
 
-1. **마이그레이션 전 백업** — `docker/entrypoint.sh`는 기존 데이터베이스가 있는 상태의 모든 컨테이너 시작에서 SQLite 파일(WAL/SHM 사이드카 포함; 서버가 아직 실행 중이 아니므로 단순 복사가 일관된 스냅샷)을 `backups/pre-deploy-<timestamp>.db`로 복사합니다.
+1. **마이그레이션 전 백업** — §1의 5단계에 해당하면 먼저 배포 전 DB 점검을 실행합니다(복사본을 읽으므로 진입점 백업에 영향이 없습니다). 그다음 `docker/entrypoint.sh`는 기존 데이터베이스가 있는 상태의 모든 컨테이너 시작에서 SQLite 파일(WAL/SHM 사이드카 포함; 서버가 아직 실행 중이 아니므로 단순 복사가 일관된 스냅샷)을 `backups/pre-deploy-<timestamp>.db`로 복사합니다.
 2. **마이그레이션** — 서버 부팅이 대기 중인 마이그레이션을 자동 적용합니다(`CO_NEWBIZ_BOOTSTRAP_MIGRATIONS=auto`, `app/web-next/instrumentation.ts`). 새 볼륨의 첫 부팅은 첫 관리자 계정도 부트스트랩합니다(무작위 비밀번호는 `<data-dir>/bootstrap-admin-password.txt` 파일에 권한 0600으로 한 번 기록됩니다 — 컨테이너 안에서 확인: `docker exec co-newbiz-web cat /repo/db/data/bootstrap-admin-password.txt`, 첫 로그인 후 파일을 삭제하십시오. 컨테이너 로그에는 절대 기록되지 않습니다).
 3. **직후 헬스 체크** — `bun scripts/deploy-web.ts`는 `http://127.0.0.1:7749/api/health`를 폴링하며 통과하지 못하면 롤백 힌트와 함께 실패합니다. 실패 시: 이전 이미지를 되돌리고(스크립트가 정확한 `docker tag` 명령을 출력) DB 쪽은 §6을 따릅니다 — 코드 롤백과 DB 롤백은 여전히 분리되고 순서화된 작업입니다.
+
+   **헬스 체크가 정상이라고 해서 마이그레이션이 적용되었다는 증거는 아닙니다.** 보호 장치가 있는 마이그레이션이 부팅 때 중단되어도 컨테이너는 계속 떠 있고 `/api/health`는 200을 돌려줍니다. §1의 5단계에 해당했다면 `/api/health` 통과 뒤에 다음을 확인합니다.
+
+   - `--post-deploy`와 같은 `--expect-target`으로 점검을 다시 돌리고(운영 실행과 마찬가지로 승인 필요) 대기 중 마이그레이션이 없음을 확인합니다.
+   - 최소한 `docker logs co-newbiz-web | grep "database bootstrap failed"`가 아무것도 돌려주지 않아야 합니다.
+
+   배포 뒤에도 보호 장치가 있는 마이그레이션이 대기 중이면 실패한 릴리스 단계로 보고합니다.
+
+#### 선택 증거 관문 (`--require-prerelease-evidence`)
+
+`bun scripts/deploy-web.ts --require-prerelease-evidence <파일>`은 `<파일>`이 `ship_0204: go`인 읽기 전용 실행의 JSON이고 `checked_at`이 24시간 안일 때만 배포합니다. 이 옵션은 기본으로 꺼져 있으며, 켜지 않으면 스크립트는 알림 한 줄만 출력합니다. 배포 스크립트는 운영 데이터베이스를 열지 않고 점검을 직접 실행하지도 않습니다. 사람이 앞서 만든 파일만 검증합니다. CI는 이 점검을 실행하지 않으며 운영 데이터를 보지 않습니다. 승인된 실행 뒤에 `bun run db:prerelease-check ... > <파일>`로 파일을 만듭니다.
 
 구성: 호스트 포트 **7749** → 컨테이너 7749(compose `127.0.0.1:7749:7749` — 루프백 바인딩: TRUST_PROXY_HEADERS 활성화의 전제 조건으로, 인터페이스 전체 바인딩은 LAN의 다른 기기가 7749에 직접 접속해 CF-Connecting-IP를 위조할 수 있습니다; 개발 서버는 7748, 8787은 무관한 로컬 Docker 서비스가 점유). 데이터베이스는 앱 자체의 `<repo>/db/data` 디렉터리에 마운트된 `co-newbiz-data` named volume에 존재합니다 — `CO_NEWBIZ_DB_PATH`를 다른 곳으로 지정하지 마십시오(`db/client.ts`가 DB 경로의 조부모 디렉터리에서 마이그레이션 위치를 도출합니다) — 컨테이너 교체는 데이터에 손대지 않습니다. 시크릿은 호스트 로컬의 `.env.prod`에만 존재합니다(`.env.sample`의 Production 섹션에서 생성; gitignore 처리, 이미지에 베이크되지 않음). 이미지는 공개되어 있습니다(2026-11-20 소유자 결정; 배포 호스트에서 익명 pull 검증 완료) — `docker login`이 필요 없으며, 이미지 공개 설정이 다시 비공개로 전환되는 경우에만 PAT 로그인이 필요합니다. Actions 결제 차단이 유효한 동안에는 익명 pull이 실패할 수 있습니다 — 아래의 “pull 경로와 로컬 빌드 경로” 참조.
 

@@ -1,13 +1,15 @@
 ---
 lang: en
 date: 2026-12-09
-status: proposed
+status: approved
 owner: release-engineer (design, runbook wiring), dba (check content, production run), backend-engineer or automation-engineer (script and tests), data-architect (drift hook interface), pm (dispatch)
 related: docs/adr/0209-server-side-duplicate-protection.md, docs/adr/0014 (deployment and rollback discipline), docs/designs/2026-12-09-server-side-idempotency-design.md, docs/designs/2026-12-09-link-write-path-protection-design.md, docs/designs/2026-12-09-prisma-schema-drift-design.md, docs/runbooks/deployment.md, docs/runbooks/backup-restore.md
 spec: 2026-12-09-prerelease-db-checks-design
 ---
 
 # Design: Pre-release read-only DB checks (ADR-0209 follow-up)
+
+> **Approval (2026-12-10)**: The user asked to proceed with wiring the check into `scripts/deploy-web.ts` and the runbooks. That request approves U3 (the opt-in `--require-prerelease-evidence` flag) and the wiring scope in D6. U1 and U5 (production runs) remain separate explicit approvals; U2 and U4 are as implemented in the script. Status stays `approved` until the wiring merges; it is not `implemented`.
 
 > **Scope**: a repeatable read-only check script plus its runbook wiring, so the production duplicate check required by ADR-0209 (and the cycle query added by the write-path design) is a command with a fixed output, not a pasted snippet. No migration, no schema change, no route. This design touches no database.
 
@@ -28,7 +30,7 @@ spec: 2026-12-09-prerelease-db-checks-design
 
 - **Location and name**: `scripts/co-newbiz/prerelease-db-check.ts`, next to `backup.ts`. Pure logic lives in `runChecks(db)` (takes an open handle, returns the report object); the CLI wrapper opens the handle, prints JSON, and sets the exit code. This keeps the fixtures test (D5) free of process spawning.
 - **Read-only**: `new Database(path, { readonly: true })` (bun:sqlite refuses writes on that handle; verified in the idempotency design). Only `SELECT` and `PRAGMA` reads. No `wal_checkpoint`, no `journal_mode` change. A guard test (D5) fails if the source contains any of `INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|VACUUM|wal_checkpoint`.
-- **Arguments**: `--db <path>` (default `$CO_NEWBIZ_DB_PATH`, else `db/data/co-newbiz.sqlite`), `--migrations-dir <path>` (default the repo's `db/migrations`), `--expect-target <NNNN>` (the highest migration the release adds, e.g. `0204`; optional, enables the pending-migration verdict), `--json` (default) and `--summary` (one line per check, for terminals).
+- **Arguments**: `--db <path>` (required; no default and never read from the environment), `--source live|backup-copy` (required), `--migrations-dir <path>` (default the repo's `db/migrations`), `--expect-target <NNNN>` (the highest migration the release adds, e.g. `0204`; optional, enables the pending-migration verdict), `--json` (default) and `--summary` (one line per check, for terminals).
 - **Not an operator "fix" tool**: it never offers or performs deletion, merge or repair.
 
 ### D2. Exact checks and output
@@ -58,9 +60,9 @@ Output is one JSON object. **Aggregate counts and fixed enum strings only: no id
 Order of preference, all read-only:
 
 1. **Live, inside the container** (preferred, it sees current data):
-   `docker exec co-newbiz-web bun scripts/co-newbiz/prerelease-db-check.ts --db /repo/db/data/co-newbiz.sqlite --migrations-dir /repo/db/migrations --expect-target 0204`.
+   `docker exec co-newbiz-web bun scripts/co-newbiz/prerelease-db-check.ts --db /repo/db/data/co-newbiz.sqlite --source live --migrations-dir /repo/db/migrations --expect-target 0204`.
    Limit (E5): the OLD running image does not contain the script until a release that includes it has been deployed once. Until then use option 2, or copy the file in with `docker cp` for the run and remove it (`docker exec ... rm`), which is a change inside the production container and so also needs approval. The recommended path is option 2 for the first run, then option 1 for every later release because the script ships in the image.
-2. **Scratch copy of the newest backup, on the host** (fallback, no container contact): the file `./backups/pre-deploy-<ts>.db` plus its `-wal` and `-shm` sidecars are copied to a fresh temporary directory (never opened in place), the script runs with `--db <copy>`, and the copy is deleted afterwards. Result is `source: backup-copy` and can under-count writes since that backup. To get a fresher host-side copy without touching the container's file, a verified `scripts/co-newbiz/backup.ts` run against the live volume is itself a production read and needs the same approval.
+2. **Scratch copy of the newest backup, on the host** (fallback, no container contact): the file `./backups/pre-deploy-<ts>.db` plus its `-wal` and `-shm` sidecars are copied to a fresh temporary directory (never opened in place), the script runs with `--db <copy> --source backup-copy`, and the copy is deleted afterwards. Result is `source: backup-copy` and can under-count writes since that backup. To get a fresher host-side copy without touching the container's file, a verified `scripts/co-newbiz/backup.ts` run against the live volume is itself a production read and needs the same approval.
 3. **Dev or scratch DB**: always allowed without approval (no production data), used for rehearsal and tests only.
 
 **Approval rule**: any run against the live production database or inside `co-newbiz-web` needs the user's explicit approval for that run, recorded in the PR (as the idempotency design requires for its check). The option 2 copy of an existing backup file does not touch the container but the file contains production data, so keep it under the existing backup directory permissions and delete the scratch copy; no approval beyond normal operator access is needed, and its output is aggregate only. Port 7749 is not touched by any option.

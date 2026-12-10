@@ -2259,10 +2259,11 @@
       "id": "2026-12-09-prerelease-db-checks-design",
       "title": "prerelease db checks design",
       "file": "docs/designs/2026-12-09-prerelease-db-checks-design.md",
-      "status": "proposed",
+      "status": "approved",
       "source": "manual",
       "created": "2026-12-09",
-      "last_updated": "2026-12-09"
+      "last_updated": "2026-12-10",
+      "review_notes": "User approved U3 and the D6 wiring scope 2026-12-10; U1/U5 production runs need separate approval"
     },
     {
       "id": "2026-12-09-primary-button-class-cleanup-design",

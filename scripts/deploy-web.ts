@@ -1,4 +1,4 @@
-// @version 1.2.0
+// @version 1.3.0
 /**
  * deploy-web.ts — deploy (or roll forward) the co-newbiz web production
  * container on this host. Implements the ADR-0014 deployment order end to
@@ -7,7 +7,13 @@
  * /api/health check (design: docs/designs/2026-09-21-docker-prod-cicd-design.md,
  * procedure: docs/runbooks/deployment.md §8).
  *
- * Usage: bun scripts/deploy-web.ts [--build]
+ * Usage: bun scripts/deploy-web.ts [--build] [--require-prerelease-evidence <file>]
+ *   --require-prerelease-evidence <file>
+ *             refuse to deploy (exit 1, no docker command run) unless <file> is
+ *             a fresh (24h) read-only "go" report from `bun run db:prerelease-check`.
+ *             Missing value is a usage error (exit 64). Without the flag a
+ *             one-line reminder is printed and the deploy is never blocked.
+ *             This script never opens a database or runs the check itself.
  *   --build   build the image locally instead of pulling from ghcr.io.
  *             The local build is the supported path while the GitHub Actions
  *             billing block keeps the published ghcr image stale/unpullable;
@@ -18,6 +24,13 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { die } from "./lib/error-handling.ts";
+import {
+  EVIDENCE_FLAG,
+  EVIDENCE_HINT,
+  EVIDENCE_REMINDER,
+  checkPrereleaseEvidence,
+  parseEvidenceFlag,
+} from "./lib/prerelease-evidence-gate.ts";
 
 const IMAGE = "ghcr.io/5throck/co-newbiz-web:latest";
 const SERVICE = "web";
@@ -82,6 +95,25 @@ function run(cmd: string[], capture = false): RunResult {
   });
   if (res.error) die(`failed to execute ${cmd[0]}: ${res.error.message}`);
   return { status: res.status ?? 1, stdout: res.stdout ?? "" };
+}
+
+// Pre-release DB check gate (design 2026-12-09-prerelease-db-checks D6/U3).
+// Runs before any docker action. Opt-in: this script never opens a database
+// or runs the check itself - it only validates an existing evidence file.
+const evidenceFlag = parseEvidenceFlag(process.argv);
+if (evidenceFlag.kind === "usage_error") {
+  console.error(`[deploy] usage error: ${EVIDENCE_FLAG} requires a file path`);
+  process.exit(64);
+} else if (evidenceFlag.kind === "path") {
+  const gate = checkPrereleaseEvidence(evidenceFlag.path);
+  if (!gate.ok) {
+    console.error(`[deploy] REFUSED: pre-release evidence check failed: ${gate.reason}`);
+    console.error(`[deploy] hint: ${EVIDENCE_HINT}`);
+    process.exit(1);
+  }
+  console.log(`[deploy] pre-release evidence accepted (${gate.reason})`);
+} else {
+  console.log(`[deploy] ${EVIDENCE_REMINDER}`);
 }
 
 // Remember the running image so a failed deploy can print a concrete
