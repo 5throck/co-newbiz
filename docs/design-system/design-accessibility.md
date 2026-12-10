@@ -20,6 +20,14 @@ Accessibility (universal design, UD) means "making it so that even people with d
 5. **Icon-only buttons must have names** — a button with only an icon and no text (e.g., a trash-can shape) sounds like just "button" to a screen reader user. So such buttons must always carry a hidden name (aria-label) such as "Delete", making it clear what the button does.
 6. **Ensure sufficient contrast between text and background** — body text must maintain a contrast ratio of at least 4.5:1 against the background. Users with low vision, or users viewing the screen in bright light, must be able to read the text; this is verified in both the light theme and the dark theme — mechanically: `bun run contrast:check` (CI-wired) computes WCAG contrast over the token pairs of `app/web-next/app/styles.css` in both themes and fails below 4.5:1.
 
+## Touch and small screens
+
+- **Touch targets are at least 44px** (`--touch-target`) high on a touch screen (`(pointer: coarse)`) at 880px and below. Only the minimum height (and width, for icon-only controls) grows; padding, font size and line height of the button classes are unchanged. Desktop and iPad landscape keep the dense sizes.
+- A label that wraps a checkbox or radio is the target, so a bare checkbox in a table cell sits inside a label.
+- **Exemptions**: inline links inside running text, the skip link (hidden until focus), and anything not visible.
+- **Form controls are 16px** (`--fs-input`) on a touch screen so iOS does not zoom on focus; placeholders keep the caption size.
+- **No zoom lock**: the viewport meta never restricts pinch zoom (WCAG 1.4.4). Content reflows at narrow widths; wide tables and canvases scroll inside labelled regions.
+
 ## 🌐 External Reference — Industry design system and accessibility standards
 
 - The standard is to name tokens by **what they are used for**, not by the color value itself (e.g., `color-text-primary`) — Material Design 3, https://m3.material.io/foundations/design-tokens (accessed 2026-09-05)

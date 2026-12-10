@@ -62,6 +62,7 @@ counterpart: design-tokens.md
   `--radius-full`(필/원형))로만 지정하며 px 값을 직접 쓰지 않습니다. `--radius-md`는
   버튼·입력창·칩 같은 대화형 컨트롤의 기본값입니다.
 - 상단 바 높이는 `--topbar-h` 토큰(`primitive.size.topbarH` 3.2rem, 880px 이하에서는 `topbarHPhone` 3.9rem)입니다. 상단 바 아래에 붙는 모든 sticky 오프셋은 이 토큰에서 파생하며(`top: var(--topbar-h)` 또는 `calc(var(--topbar-h) + var(--space-8))`), 2.7rem·3.2rem·5.2rem 같은 직접 값을 쓰지 않습니다.
+- 터치 대상: `--touch-target`(44px, `primitive.size.touchTarget`)은 거친 포인터(터치)에서 880px 이하일 때 대화형 컨트롤의 최소 높이(아이콘 전용 컨트롤은 최소 너비 포함)입니다. 거친 포인터의 폼 컨트롤은 iOS의 포커스 확대를 막도록 `--fs-input`(1rem, `primitive.font.sizeInput`)을 쓰며 `design:lint`의 14px 하한에는 영향이 없습니다.
 - 금액은 소수점 없는 정수 + 백만원 단위로, 천 단위마다 콤마를 찍어 표기합니다(예: 9,000).
   모든 화면에서 이 표기 방식을 통일합니다.
 

@@ -145,6 +145,7 @@
   --focus-ring-offset: 2px; /* design-token-exempt: token SSOT definition */
   --link-underline-offset: 2px; /* design-token-exempt: token SSOT definition */
   --touch-target: 44px; /* design-token-exempt: token SSOT definition */
+  --fs-input: 1rem; /* form controls on coarse pointers (design-tokens.json primitive.font.sizeInput) */
   --topbar-h: 3.2rem; /* 드로어 구간(880 이하)에서는 아래 phone 블록이 3.9rem으로 덮어쓴다 (design-tokens.json primitive.size.topbarH) */
   --content-wide: 880px; /* design-token-exempt: token SSOT definition */
   --content-modal: 960px; /* design-token-exempt: token SSOT definition */
@@ -4862,3 +4863,36 @@ html:has(.dry-run-summary-bar) { scroll-padding-top: calc(var(--topbar-h) + 5.8r
 .report-preview ol { list-style: decimal; margin: 0 0 var(--space-2); padding-left: var(--space-6); }
 .report-preview table { border-collapse: collapse; margin: 0 0 var(--space-2); }
 .report-preview th, .report-preview td { border-bottom: 1px solid var(--border); padding: var(--space-1) var(--space-2); text-align: left; }
+
+/* ── Phone touch sizing (design 2026-12-10-mobile-phone-ui, 4.4 and 4.5; DEC-20261210-03) ──
+   Both blocks sit outside any cascade group and come last, so they win over the class rules above
+   that set the dense desktop control size and over Tailwind utility classes. Only the
+   minimum size changes; padding, font-size and line-height of the button classes are untouched
+   (ADR-0083 section 2). */
+
+/* Form controls on a touch screen use the input font size token so iOS does not zoom on focus.
+   The placeholder keeps its caption size. */
+@media (pointer: coarse) { /* design-token-exempt: media feature (not a length) */
+  :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="submit"], [type="button"], [type="reset"]) {
+    font-size: var(--fs-input);
+  }
+  :is(input, textarea)::placeholder { font-size: var(--fs-caption); }
+}
+
+/* Touch targets on phones and small tablets; iPad landscape and desktop keep the dense sizes. */
+@media (pointer: coarse) and (max-width: 880px) { /* design-token-exempt: breakpoint (custom properties invalid in query conditions) */
+  .btn-primary, .btn-ghost, .btn-danger, .btn-ghost.btn-sm, .btn-danger.btn-sm,
+  .control-chip, .handoff-cta, .library-tab, .tab, .tab-nav button, .stage-tab, .side-nav-link,
+  .handoff-panel > summary, summary, [role="tab"], .cell-reason-toggle, .back-link, .theme-toggle-compact, .topbar-logout,
+  :is(input, select:not([multiple])):not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="submit"], [type="button"], [type="reset"], [type="hidden"]) {
+    min-height: var(--touch-target);
+  }
+  .topbar-icon-btn, .topbar-logout, .theme-toggle-compact { min-width: var(--touch-target); }
+  /* Anchors and inline-block tabs keep their text vertically centred in the taller box. */
+  /* The summary keeps its list-item display so the disclosure marker stays; its text sits at the top of the taller box. */
+  .tab { display: inline-flex; align-items: center; }
+  /* A label that wraps a checkbox or radio is the touch target. */
+  label:has(> input[type="checkbox"], > input[type="radio"]) {
+    min-width: var(--touch-target); min-height: var(--touch-target); display: inline-flex; align-items: center;
+  }
+}

@@ -795,3 +795,216 @@ describe.skipIf(!browserAvailable())("mobile phone UI (PR-2) under a phone conte
     }
   }, 90_000);
 });
+
+// ── PR-3 (design 4.4 and 4.5, DEC-20261210-03): 16px controls and 44px touch targets ──────────────────
+
+const TOUCH_ROUTES = [
+  "/deals",
+  "/inbox",
+  "/agents",
+  "/brownfield",
+  `/projects/${P}`,
+  `/projects/${P}/dd`,
+  `/projects/${P}/wacc`,
+  `/projects/${P}/partnership`,
+  `/projects/${P}/milestones`,
+  `/deals/${BROWNFIELD.opportunityId}/s7`,
+  "/glossary",
+  "/wiki",
+];
+/** The shared classes the 44px block lists. */
+const TOUCH_CLASSES = [".btn-primary", ".btn-ghost", ".btn-danger", ".control-chip", ".handoff-cta", ".library-tab", ".tab", ".stage-tab", ".cell-reason-toggle", ".back-link", ".theme-toggle-compact", ".topbar-logout", ".topbar-icon-btn"];
+const MIN_TOUCH = 43.5;
+
+interface TouchRouteData {
+  route: string;
+  smallInputs: string[];
+  shortControls: string[];
+  checkboxes: Array<{ label: string; labelHeight: number | null; labelWidth: number | null }>;
+  overflow: number;
+  controlCount: number;
+}
+
+/** One pass over a route: everything the PR-3 assertions need, measured from computed styles and rects. */
+async function measureTouch(page: Page, route: string): Promise<TouchRouteData> {
+  await visit(page, app, route);
+  await waitShell(page);
+  await settle(page);
+  const r = await page.evaluate(
+    ([classes, min]) => {
+      const label = (el: Element) => `${el.tagName.toLowerCase()}${typeof el.className === "string" && el.className ? "." + el.className.trim().split(/\s+/).slice(0, 3).join(".") : ""}${el.getAttribute("type") ? `[type=${el.getAttribute("type")}]` : ""}`;
+      const visible = (el: Element) => {
+        const h = el as HTMLElement;
+        const rc = h.getBoundingClientRect();
+        return rc.width > 0 && rc.height > 0 && h.checkVisibility({ checkVisibilityCSS: true } as never) && !h.closest("[inert]");
+      };
+      const NON_TEXT = ["checkbox", "radio", "range", "file", "color", "submit", "button", "reset", "hidden", "image"];
+      const smallInputs = [...document.querySelectorAll<HTMLElement>("input, select, textarea")]
+        .filter((el) => !NON_TEXT.includes((el.getAttribute("type") ?? "text").toLowerCase()) && visible(el))
+        .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16)
+        .map((el) => `${label(el)} ${getComputedStyle(el).fontSize}`);
+      const controls = [...document.querySelectorAll<HTMLElement>((classes as string[]).join(","))].filter(visible);
+      const shortControls = controls
+        .filter((el) => {
+          const rc = el.getBoundingClientRect();
+          const iconOnly = (el.innerText ?? "").trim() === "";
+          return rc.height < (min as number) || (iconOnly && rc.width < (min as number));
+        })
+        .map((el) => `${label(el)} ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`);
+      const checkboxes = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"], input[type="radio"]')]
+        .filter(visible)
+        .map((el) => {
+          const lab = el.closest("label");
+          return { label: label(el), labelHeight: lab ? lab.getBoundingClientRect().height : null, labelWidth: lab ? lab.getBoundingClientRect().width : null };
+        });
+      return {
+        smallInputs,
+        shortControls,
+        checkboxes,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        controlCount: controls.length,
+      };
+    },
+    [TOUCH_CLASSES, MIN_TOUCH] as [string[], number],
+  );
+  return { route, ...r };
+}
+
+const touchCache = new Map<string, Promise<TouchRouteData[]>>();
+/** Measured once per viewport and shared by the assertions below (36 page visits instead of 108). */
+function touchData(v: { w: number; h: number }): Promise<TouchRouteData[]> {
+  const key = `${v.w}x${v.h}`;
+  if (!touchCache.has(key)) {
+    touchCache.set(
+      key,
+      (async () => {
+        const { context, page } = await pageFor(v);
+        try {
+          // the milestone checkbox only renders for an existing row: create one through the API as the analyst
+          const res = await context.request.post(`${app.baseUrl}/api/projects/${P}/milestones`, { data: { title: "Touch target check", category: "custom", due_date: "2027-01-31" } });
+          void res;
+          const out: TouchRouteData[] = [];
+          for (const route of TOUCH_ROUTES) out.push(await measureTouch(page, route));
+          return out;
+        } finally {
+          await context.close();
+        }
+      })(),
+    );
+  }
+  return touchCache.get(key)!;
+}
+
+describe.skipIf(!browserAvailable())("mobile phone UI (PR-3) under a phone context", () => {
+  for (const v of PHONE_VIEWS) {
+    test(`text-like inputs, selects and textareas are at least 16px @ ${v.w}x${v.h}`, async () => {
+      const data = await touchData(v);
+      const offenders = data.filter((d) => d.smallInputs.length > 0).map((d) => `${d.route}: ${d.smallInputs.join("; ")}`);
+      expect(offenders).toEqual([]);
+    }, 400_000);
+
+    test(`listed controls are at least 43.5px tall (icon-only also wide) @ ${v.w}x${v.h}`, async () => {
+      const data = await touchData(v);
+      const offenders = data.filter((d) => d.shortControls.length > 0).map((d) => `${d.route}: ${d.shortControls.slice(0, 6).join("; ")} (${d.controlCount} listed controls visible)`);
+      expect(offenders).toEqual([]);
+    }, 400_000);
+
+    test(`checkbox and radio label rows are at least 43.5px tall @ ${v.w}x${v.h}`, async () => {
+      const data = await touchData(v);
+      const offenders = data.flatMap((d) => d.checkboxes.filter((c) => c.labelHeight === null || c.labelHeight < MIN_TOUCH).map((c) => `${d.route}: ${c.label} label=${c.labelHeight === null ? "none" : Math.round(c.labelHeight) + "px"}`));
+      expect(offenders).toEqual([]);
+    }, 400_000);
+
+    test(`no horizontal overflow on the sampled routes @ ${v.w}x${v.h}`, async () => {
+      const data = await touchData(v);
+      expect(data.filter((d) => d.overflow > 1).map((d) => `${d.route} (+${d.overflow}px)`)).toEqual([]);
+    }, 400_000);
+  }
+
+  test("the milestone done checkbox sits inside a label @ 390", async () => {
+    const data = await touchData({ w: 390, h: 844 });
+    const m = data.find((d) => d.route.endsWith("/milestones"))!;
+    // the row is created by touchData; without a visible checkbox this cannot be judged
+    expect(m.checkboxes.length, "no milestone checkbox rendered, so the label wrapper is unverified").toBeGreaterThan(0);
+    expect(m.checkboxes.every((c) => c.labelHeight !== null && c.labelHeight >= MIN_TOUCH && c.labelWidth !== null && c.labelWidth >= MIN_TOUCH)).toBe(true);
+  }, 400_000);
+
+  test("the open drawer's nav links, theme toggle and log out are at least 43.5px tall @ 390", async () => {
+    const { context, page } = await pageFor({ w: 390, h: 844 });
+    try {
+      await visit(page, app, "/deals");
+      await waitShell(page);
+      await openDrawer(page);
+      await settle(page);
+      const short = await page.evaluate((min) => {
+        return [...document.querySelectorAll<HTMLElement>(".app-sidebar .side-nav-link, .app-sidebar .theme-toggle-compact, .app-sidebar .topbar-logout, .app-sidebar .locale-switcher > button")]
+          .filter((el) => el.getBoundingClientRect().height > 0)
+          .filter((el) => el.getBoundingClientRect().height < min)
+          .map((el) => `${el.className} ${Math.round(el.getBoundingClientRect().height)}px`);
+      }, MIN_TOUCH);
+      expect(short).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }, 90_000);
+
+  test("fine pointers keep the dense sizes: a 1280x800 non-touch desktop is unchanged", async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "ko-KR", storageState });
+    const page = await context.newPage();
+    try {
+      let sawInput = false;
+      let sawGhost = false;
+      for (const route of TOUCH_ROUTES) {
+        await visit(page, app, route);
+        const r = await page.evaluate(() => {
+          const input = document.querySelector<HTMLElement>(".sizing-new-input, .sizing-new-input-sm, .form-input");
+          const ghost = document.querySelector<HTMLElement>(".btn-ghost");
+          return {
+            input: input ? parseFloat(getComputedStyle(input).fontSize) : null,
+            ghostMin: ghost ? getComputedStyle(ghost).minHeight : null,
+          };
+        });
+        if (r.input !== null) { sawInput = true; expect(r.input, `${route} input font-size`).toBeLessThan(16); }
+        if (r.ghostMin !== null) { sawGhost = true; expect(r.ghostMin, `${route} .btn-ghost min-height`).not.toBe("44px"); }
+      }
+      expect(sawInput, "no sized input found on the sampled routes").toBe(true);
+      expect(sawGhost, "no .btn-ghost found on the sampled routes").toBe(true);
+    } finally {
+      await context.close();
+    }
+  }, 200_000);
+
+  test("iPad 1024x768 touch: inputs are 16px but the 44px rule (880px and below) does not apply", async () => {
+    const { context, page } = await pageFor({ w: 1024, h: 768 });
+    const desktop = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "ko-KR", storageState });
+    const dpage = await desktop.newPage();
+    try {
+      let checkedInput = false;
+      let checkedGhost = false;
+      for (const route of TOUCH_ROUTES) {
+        await visit(page, app, route);
+        await visit(dpage, app, route);
+        const read = (p: Page) =>
+          p.evaluate(() => {
+            const input = document.querySelector<HTMLElement>(".sizing-new-input, .sizing-new-input-sm, .form-input, input[type=text], input:not([type])");
+            const ghost = document.querySelector<HTMLElement>(".btn-ghost");
+            return {
+              coarse: matchMedia("(pointer: coarse)").matches,
+              input: input && input.getBoundingClientRect().width > 0 ? parseFloat(getComputedStyle(input).fontSize) : null,
+              ghostMin: ghost ? getComputedStyle(ghost).minHeight : null,
+            };
+          });
+        const ipad = await read(page);
+        const desk = await read(dpage);
+        expect(ipad.coarse).toBe(true);
+        if (ipad.input !== null) { checkedInput = true; expect(ipad.input, `${route} iPad input font-size`).toBeGreaterThanOrEqual(16); }
+        if (ipad.ghostMin !== null && desk.ghostMin !== null) { checkedGhost = true; expect(ipad.ghostMin, `${route} iPad .btn-ghost min-height`).toBe(desk.ghostMin); }
+      }
+      expect(checkedInput, "no text input on the sampled routes").toBe(true);
+      expect(checkedGhost, "no .btn-ghost on the sampled routes").toBe(true);
+    } finally {
+      await context.close();
+      await desktop.close();
+    }
+  }, 300_000);
+});

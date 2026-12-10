@@ -518,3 +518,156 @@ describe("mobile phone CSS (PR-2): tooling", () => {
 });
 // Auth-surface guard (no change under app/api/auth, lib/auth.ts, lib/auth-client.tsx, middleware.ts, lib/navigation.ts):
 // no existing unit test diffs against origin/main, so it is left to PM review rather than added as a git-dependent test.
+
+// ── PR-3 (design 4.4 and 4.5, DEC-20261210-03): 16px controls and 44px touch targets ──────────────────
+
+/** The raw source line that opens a node (comments intact), to check the marker sits on the media line. */
+const lineAt = (node: CssNode): string => {
+  const from = rawCss.lastIndexOf("\n", node.start) + 1;
+  const to = rawCss.indexOf("\n", node.bodyStart);
+  return rawCss.slice(from, to);
+};
+/** Comma split that keeps `:has(a, b)` / `:not(a, b)` argument lists intact. */
+const splitSel = (prelude: string): string[] => {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of prelude) {
+    if (ch === "(") depth++;
+    if (ch === ")") depth--;
+    if (ch === "," && depth === 0) { out.push(cur.trim()); cur = ""; } else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+};
+const COARSE = /^@media\s*\(\s*pointer\s*:\s*coarse\s*\)$/;
+const COARSE_880 = /^@media\s*\(\s*pointer\s*:\s*coarse\s*\)\s*and\s*\(\s*(max-width\s*:\s*880px|width\s*<=\s*880px)\s*\)$/;
+const unlayered = (n: CssNode): boolean => ancestors(n).filter((a) => a.prelude.startsWith("@layer")).length === 0;
+
+describe("mobile phone CSS (PR-3): tokens", () => {
+  // JSON key -> CSS custom property. The names are mapped by hand (design-lint joins group paths).
+  const json = JSON.parse(readFileSync(join(WEB, "design/design-tokens.json"), "utf8")) as { primitive: { size: Record<string, string>; font: Record<string, string> } };
+  const MAP = [
+    { group: "size" as const, jsonKey: "touchTarget", cssName: "--touch-target", value: "44px" },
+    { group: "font" as const, jsonKey: "sizeInput", cssName: "--fs-input", value: "1rem" },
+  ];
+  for (const { group, jsonKey, cssName, value } of MAP) {
+    test(`${cssName} is declared in :root as ${value} and design-tokens.json primitive.${group}.${jsonKey} agrees`, () => {
+      expect(json.primitive[group][jsonKey]).toBe(value);
+      const roots = all.filter((n) => n.prelude === ":root" && declarations(n).has(cssName) && !ancestors(n).some((a) => a.prelude.startsWith("@media")));
+      expect(roots.length).toBeGreaterThan(0);
+      expect(declarations(roots[0]).get(cssName)).toBe(value);
+    });
+    for (const doc of ["docs/design-system/design-tokens.md", "docs/design-system/design-tokens_ko.md"]) {
+      test(`${doc} documents ${cssName} and ${jsonKey}`, () => {
+        const text = readFileSync(join(REPO, doc), "utf8");
+        expect(text).toContain(cssName);
+        expect(text).toContain(jsonKey);
+      });
+    }
+  }
+});
+
+describe("mobile phone CSS (PR-3, M-05): 16px form controls on a coarse pointer", () => {
+  const blocks = all.filter((n) => COARSE.test(n.prelude) && n.children.some((c) => declarations(c).get("font-size") === "var(--fs-input)"));
+  const rule = () => blocks[0].children.find((c) => declarations(c).get("font-size") === "var(--fs-input)")!;
+
+  test("one coarse-pointer block exists, unlayered, with the exempt marker on its media line", () => {
+    expect(blocks.length).toBe(1);
+    expect(unlayered(blocks[0])).toBe(true);
+    expect(lineAt(blocks[0])).toContain("design-token-exempt");
+  });
+
+  test("it comes after the .sizing-new-input-sm and .form-input rules it must beat", () => {
+    const earlier = all.filter((n) => n !== blocks[0] && !ancestors(n).includes(blocks[0]) && (selectorList(n).includes(".sizing-new-input-sm") || selectorList(n).includes(".form-input")));
+    expect(earlier.length).toBeGreaterThan(0);
+    for (const e of earlier) expect(blocks[0].start).toBeGreaterThan(e.start);
+  });
+
+  test("it targets input, select and textarea and excludes the non-text input types", () => {
+    const sel = rule().prelude;
+    for (const tag of ["input", "select", "textarea"]) expect(sel).toMatch(new RegExp(`\\b${tag}\\b`));
+    for (const type of ["checkbox", "radio", "range", "file", "color", "submit", "button", "reset"]) expect(sel).toMatch(new RegExp(`\\[type\\s*=\\s*["']?${type}["']?\\]`));
+  });
+
+  test("no font-size inside the coarse block is a literal under 16px", () => {
+    for (const child of blocks[0].children) {
+      const v = declarations(child).get("font-size");
+      if (v === undefined || v.startsWith("var(")) continue;
+      const m = v.match(/^([\d.]+)(px|rem)$/);
+      expect(m, `font-size ${v}`).not.toBeNull();
+      expect(m![2] === "px" ? +m![1] : +m![1] * 16).toBeGreaterThanOrEqual(16);
+    }
+  });
+});
+
+describe("mobile phone CSS (PR-3, M-06): 44px touch targets on phones and small tablets", () => {
+  const blocks = all.filter((n) => COARSE_880.test(n.prelude));
+  const block = () => blocks[0];
+
+  test("one coarse + 880px block exists, unlayered, with the exempt marker on its media line", () => {
+    expect(blocks.length).toBe(1);
+    expect(unlayered(block())).toBe(true);
+    expect(lineAt(block())).toContain("design-token-exempt");
+  });
+
+  test("sizes come from the token: min-height/min-width use var(--touch-target), no raw 44px", () => {
+    for (const child of block().children) {
+      for (const prop of ["min-height", "min-width"]) {
+        const v = declarations(child).get(prop);
+        if (v !== undefined) expect(v, `${child.prelude} ${prop}`).toBe("var(--touch-target)");
+      }
+    }
+    expect(css.slice(block().bodyStart, block().bodyEnd)).not.toMatch(/\b44px\b/);
+  });
+
+  test("ADR-0083 guard: only minimum sizes (plus label-row display/align-items on .tab and the checkbox label)", () => {
+    const ALLOWED = new Set(["min-height", "min-width"]);
+    for (const child of block().children) {
+      const d = declarations(child);
+      const labelRow = splitSel(child.prelude).every((s) => s === ".tab" || /^label:has\(/.test(s));
+      for (const prop of d.keys()) {
+        if (ALLOWED.has(prop)) continue;
+        const rowProp = (prop === "display" && /^inline-flex$/.test(d.get(prop)!)) || (prop === "align-items" && d.get(prop) === "center");
+        expect(labelRow && rowProp, `${child.prelude} sets ${prop}`).toBe(true);
+      }
+      for (const banned of ["padding", "font-size", "line-height", "height"]) expect(d.has(banned), `${child.prelude} ${banned}`).toBe(false);
+    }
+  });
+
+  test("the listed control classes all receive the minimum height", () => {
+    const selectors = block().children.filter((c) => declarations(c).get("min-height") === "var(--touch-target)").flatMap((c) => splitSel(c.prelude)).join(" ");
+    for (const cls of [".btn-primary", ".btn-ghost", ".btn-danger", ".control-chip", ".handoff-cta", ".library-tab", ".tab", ".stage-tab", ".side-nav-link", ".cell-reason-toggle", ".back-link", ".theme-toggle-compact", ".topbar-logout"]) {
+      expect(selectors, cls).toContain(cls);
+    }
+  });
+
+  test("icon-only controls also get the minimum width", () => {
+    const widthSelectors = block().children.filter((c) => declarations(c).get("min-width") === "var(--touch-target)").flatMap((c) => splitSel(c.prelude)).join(" ");
+    for (const cls of [".topbar-icon-btn", ".topbar-logout", ".theme-toggle-compact"]) expect(widthSelectors, cls).toContain(cls);
+  });
+
+  test("a label that wraps a checkbox or radio becomes the touch target", () => {
+    const label = block().children.find((c) => splitSel(c.prelude).some((s) => /^label:has\(/.test(s) && /checkbox/.test(s) && /radio/.test(s)));
+    expect(label).toBeDefined();
+    expect(declarations(label!).get("min-height")).toBe("var(--touch-target)");
+    expect(declarations(label!).get("min-width")).toBe("var(--touch-target)");
+  });
+
+  test("the touch blocks add no position: fixed rule", () => {
+    for (const b of [block(), ...all.filter((n) => COARSE.test(n.prelude))]) {
+      for (const child of b.children) expect(declarations(child).get("position")).not.toBe("fixed");
+    }
+  });
+
+  test("the watch rule checkbox is wrapped by its visible label", () => {
+    const src = readFileSync(join(WEB, "components/admin/console/WatchRuleForm.tsx"), "utf8");
+    expect(src).toMatch(/<label htmlFor="ruleEnabled"[^>]*>\s*<input id="ruleEnabled" type="checkbox"[\s\S]*?\/>\s*\{t\("enabledLabel"\)\}\s*<\/label>/);
+  });
+
+  test("the milestones done checkbox sits inside a label and keeps its aria-label", () => {
+    const src = readFileSync(join(WEB, "app/projects/[id]/milestones/page.tsx"), "utf8");
+    expect(src).toMatch(/<label>\s*<input[^>]*type="checkbox"[^>]*aria-label=\{/);
+    expect(src).toMatch(/<\/label>/);
+  });
+});

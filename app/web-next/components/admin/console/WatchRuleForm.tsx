@@ -173,8 +173,10 @@ export function WatchRuleForm({
       </div>
       {editing && (
         <div className="stack-form-row">
-          <label htmlFor="ruleEnabled">{t("enabledLabel")}</label>
-          <input id="ruleEnabled" type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+          <label htmlFor="ruleEnabled" className="gap-2">
+            <input id="ruleEnabled" type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+            {t("enabledLabel")}
+          </label>
           <FieldError message={fieldErrors.enabled} />
         </div>
       )}

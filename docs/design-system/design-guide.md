@@ -142,6 +142,11 @@ list gaps 8–10px, section separation 24px+.
     from `--topbar-h`; `html` carries `scroll-padding-top: var(--topbar-h)`.
   - At ≤880px the compact stage stepper is `position: static` (it is a
     collapsed disclosure and was never visible while stuck under the topbar).
+  - Touch screens (`(pointer: coarse)`): form controls use `--fs-input` (16px) at
+    any width; at ≤880px the shared interactive classes get
+    `min-height: var(--touch-target)` (44px) and checkbox/radio label rows are
+    the target. Padding and font size of the button classes do not change;
+    iPad landscape and desktop keep the dense sizes.
 
 ## 6. Component Standard
 

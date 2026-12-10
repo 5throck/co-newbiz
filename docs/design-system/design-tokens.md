@@ -41,6 +41,7 @@ When building screens, colors must be specified only through these tokens; raw c
 - Spacing follows the `--space-1..8` token scale (4/8/12/16/24/32px; `--space-5` and `--space-7` are intentionally unused) — new CSS uses these tokens instead of ad hoc rem values, so margins keep a steady rhythm across screens. Arbitrary numbers (e.g., 13px, 17px) are avoided.
 - Corner radius uses the token scale — `--radius-sm`, `--radius-md` (0.625rem), `--radius-lg`, and `--radius-full` (pills/circles) — never a raw px value; `--radius-md` is the default for interactive controls (buttons, inputs, chips).
 - Topbar height is the `--topbar-h` token (`primitive.size.topbarH` 3.2rem; `topbarHPhone` 3.9rem at 880px and below). Every sticky offset that tucks under the topbar derives from it (`top: var(--topbar-h)` or `calc(var(--topbar-h) + var(--space-8))`) — never a literal like 2.7rem, 3.2rem or 5.2rem.
+- Touch targets: `--touch-target` (44px, `primitive.size.touchTarget`) is the minimum height (and, for icon-only controls, width) of interactive controls under a coarse pointer at 880px and below. Form controls on coarse pointers use `--fs-input` (1rem, `primitive.font.sizeInput`) so iOS does not zoom on focus; the 14px floor of `design:lint` is unaffected.
 - Amounts are written as integers without decimals, in units of a million KRW, with commas every three digits (e.g., 9,000). This notation is standardized across all screens.
 
 ## 🌐 External Reference — How design tokens are managed in the industry
