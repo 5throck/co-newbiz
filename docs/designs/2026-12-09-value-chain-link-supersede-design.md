@@ -1,7 +1,7 @@
 ---
 lang: en
 date: 2026-12-09
-status: approved
+status: implemented
 owner: platform-lead (design), data-architect (schema review), dba (migration and production check), backend-engineer (API and readers), frontend-engineer (UI), security-engineer (revise authorization review), quant-methodologist (reader semantics), pm (dispatch)
 related: docs/adr/0210-value-chain-link-supersede.md, docs/adr/0209-server-side-duplicate-protection.md, docs/designs/2026-12-09-server-side-idempotency-design.md, docs/designs/2026-12-09-value-chain-topology-edge-direction-design.md, ADR-0005, ADR-0011, ADR-0012, ADR-0014, ADR-0025, ADR-0054, ADR-0056, ADR-0058, ADR-0069, ADR-0070
 spec: 2026-12-09-value-chain-link-supersede-design
@@ -9,7 +9,7 @@ spec: 2026-12-09-value-chain-link-supersede-design
 
 # Design — Revising a Judged Value-Chain Link (Supersede Path)
 
-> **Approval**: Decisions D1-D12 and ADR-0210 approved by the user on 2026-12-09. Implementation is sequenced in bundles A to E, in order (this design last); status stays `approved` until merge.
+> **Approval**: Decisions D1-D12 and ADR-0210 approved by the user on 2026-12-09. Implementation is sequenced in bundles A to E, in order (this design last); status moved to `implemented` on 2026-12-10 (PRs #1092, #1093, #1094).
 
 > **Status**: Approved. ADR: `docs/adr/0210-value-chain-link-supersede.md` (Accepted). No database was opened for this design (dev or production); all anchors were read from the repository at `5f600634`.
 
@@ -231,3 +231,5 @@ Recorded by data-architect on 2026-12-10. Status stays `approved` until PR C mer
 - **Pre-release check**: post-deploy accepts either the 0204 index or the 0206 live index; the report gains `indexes.ux_value_chain_link_edge_live_present`.
 - **Conservative choices**: revise also runs the cycle check over the live edges without the predecessor. Endpoints are immutable, so this can only fire on a project that already holds a cycle through the edge; there a revise is refused (`link_cycle`) and retire stays available. Revise validates `direction` against `upstream|downstream` before the insert so a bad value is a write rejection, not a raw CHECK error.
 - **Not in PR A**: routes, error-code localization and OpenAPI (PR B); UI (PR C); an end-to-end structure simulation run (it spawns the Python engine; the reader change is the shared predicate, covered by the inventory test).
+
+Browser verification of the UI (375px viewport, dark theme, keyboard operation, live revise/retire) is pending; status `implemented` reflects merged code and tests only.
