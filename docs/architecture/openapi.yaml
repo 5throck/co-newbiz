@@ -11037,13 +11037,19 @@ paths:
   /api/projects/{id}/value-chain-links:
     get:
       operationId: listValueChainLinks
-      summary: The project's judged value-chain links (elasticity, grades, evidence).
+      summary: The project's judged value-chain links (elasticity, grades, evidence). Live rows by default; history=1 returns every version.
       tags:
         - Deal Review
       parameters:
         - name: id
           in: path
           required: true
+          schema:
+            type: string
+        - name: history
+          in: query
+          required: false
+          description: "1 returns all versions (live, superseded, retired) ordered by edge then assessed_at; default is live rows only."
           schema:
             type: string
       responses:
@@ -11054,11 +11060,83 @@ paths:
     post:
       operationId: createValueChainLink
       summary: Create a judged value-chain link (analyst+; statistical betas are calibrate-only).
-      description: "ADR-0209. One link per (project, from_industry_id, to_industry_id); direction is not part of the key. Optional Idempotency-Key header: first request 201 {link}; the same user + key + body replays 200 with the same data shape and meta.idempotent_replay true. A second link on an existing edge, with or without a key, is 409 duplicate_link with error.details {existing_link_id, existing_direction (upstream|downstream), existing_assessed_at (ISO 8601)} (nothing written; revising an existing link is not supported yet). A link whose from -> to path would close a cycle over the project's existing links (a reverse pair is the shortest case) is 409 link_cycle with error.details {cycle_industry_ids: [from, to, ..., from], cycle_link_ids: existing link ids on to -> ... -> from}; nothing is written, no audit entry and no idempotency key row; the duplicate check runs first. 422 idempotency_key_reused, 409 idempotency_resource_gone, 400 invalid_idempotency_key. The link row and its value_chain_link_create audit entry are written in one transaction; replays, 409 and 422 write no audit entry."
+      description: "ADR-0209. One link per (project, from_industry_id, to_industry_id); direction is not part of the key. Optional Idempotency-Key header: first request 201 {link}; the same user + key + body replays 200 with the same data shape and meta.idempotent_replay true. A second link on an existing edge, with or without a key, is 409 duplicate_link with error.details {existing_link_id, existing_direction (upstream|downstream), existing_assessed_at (ISO 8601)} (nothing written; revise the existing link instead, ADR-0210). A link whose from -> to path would close a cycle over the project's existing links (a reverse pair is the shortest case) is 409 link_cycle with error.details {cycle_industry_ids: [from, to, ..., from], cycle_link_ids: existing link ids on to -> ... -> from}; nothing is written, no audit entry and no idempotency key row; the duplicate check runs first. 422 idempotency_key_reused, 409 idempotency_resource_gone, 400 invalid_idempotency_key. The link row and its value_chain_link_create audit entry are written in one transaction; replays, 409 and 422 write no audit entry."
       tags:
         - Deal Review
       parameters:
         - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '201':
+          $ref: '#/components/responses/Created'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/projects/{id}/value-chain-links/{linkId}/revisions:
+    post:
+      operationId: reviseValueChainLink
+      summary: "Revise a live judged value-chain link (analyst+): creates a successor and supersedes the target."
+      description: "ADR-0210. Body is a full replacement of direction, elasticity, lag_months, correlation, r2, pass_through_rate, pass_through_lag_months, concentration_hhi, switching_cost_grade, substitution_threat, evidence_ref (omitted = NULL) plus required reason; from_industry_id/to_industry_id are optional and must equal the target's. 201 {link: successor} with meta {link_id, superseded_link_id}. Optional Idempotency-Key: replay 200 with meta.idempotent_replay true. 404 link_not_found (also for another project's link), 409 link_superseded with error.details.current_link_id (null when retired), 409 link_cycle, 400 edge_immutable | supersede_reason_required | invalid_direction | link_rejected | invalid_idempotency_key, 422 revision_unchanged | idempotency_key_reused, 409 idempotency_resource_gone. Row changes and the value_chain_link_revise audit entry are written in one transaction; replays and refusals write no audit entry."
+      tags:
+        - Deal Review
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: linkId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '201':
+          $ref: '#/components/responses/Created'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/projects/{id}/value-chain-links/{linkId}/retire:
+    post:
+      operationId: retireValueChainLink
+      summary: Retire a live judged value-chain link without a successor (analyst+).
+      description: "ADR-0210. Body {reason} (required). 200 {link: retired row} with meta.link_id; the row is frozen, never deleted. Optional Idempotency-Key: replay 200 with meta.idempotent_replay true. 404 link_not_found, 409 link_superseded (details.current_link_id), 400 supersede_reason_required | link_rejected | invalid_idempotency_key, 422 idempotency_key_reused, 409 idempotency_resource_gone. The value_chain_link_retire audit entry is written in the same transaction."
+      tags:
+        - Deal Review
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: linkId
           in: path
           required: true
           schema:
