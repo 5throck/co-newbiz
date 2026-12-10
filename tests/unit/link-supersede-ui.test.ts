@@ -3,7 +3,7 @@
 import { test, expect, describe } from "bun:test";
 import { describeLinkFailure } from "../../app/web-next/lib/idempotency-key.ts";
 import {
-  buildRetirePayload, buildRevisionPayload, diffVersions, formFromLink, groupHistory, isRevisionChanged, versionState,
+  buildRetirePayload, buildRevisionPayload, diffVersions, formFromLink, groupHistory, isRevisionChanged, resolveIndustryName, versionState,
   type HistoryLink, type SupersedableLink,
 } from "../../app/web-next/lib/link-supersede.ts";
 import en from "../../app/web-next/locales/en.json";
@@ -80,5 +80,23 @@ describe("history grouping", () => {
   });
   test("diffVersions renders empty values as an em dash", () => {
     expect(diffVersions(base, { ...base, evidence_ref: null })).toEqual([{ field: "evidence_ref", before: "doc:x", after: "—" }]);
+  });
+});
+
+describe("resolveIndustryName", () => {
+  const live = [{ from_industry_id: "A", to_industry_id: "B", from_industry_ko: "Live A", to_industry_ko: "Live B" }];
+  const hist = [h("L1", "2026-12-01", { from_industry_id: "C", to_industry_id: "D", from_industry_ko: "Hist C", to_industry_ko: "Hist D" })];
+  test("live links win over history", () => {
+    expect(resolveIndustryName("A", live, [h("X", "2026-12-01", { from_industry_id: "A", from_industry_ko: "Old A" })])).toBe("Live A");
+  });
+  test("names come from history rows when there are no live links", () => {
+    expect(resolveIndustryName("C", [], hist)).toBe("Hist C");
+    expect(resolveIndustryName("D", [], hist)).toBe("Hist D");
+  });
+  test("falls back to the bound name, then to the id", () => {
+    expect(resolveIndustryName("Z", [], hist, "Bound Z")).toBe("Bound Z");
+    expect(resolveIndustryName("Z", [], hist)).toBe("Z");
+    expect(resolveIndustryName("Z", [], null)).toBe("Z");
+    expect(resolveIndustryName("C", [], [h("L2", "2026-12-01", { from_industry_id: "C", from_industry_ko: null })])).toBe("C");
   });
 });

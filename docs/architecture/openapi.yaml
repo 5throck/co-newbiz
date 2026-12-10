@@ -11049,7 +11049,7 @@ paths:
         - name: history
           in: query
           required: false
-          description: "1 returns all versions (live, superseded, retired) ordered by edge then assessed_at; default is live rows only."
+          description: "1 returns all versions (live, superseded, retired) ordered by edge then assessed_at; default is live rows only. History rows also carry from_industry_ko and to_industry_ko (nullable)."
           schema:
             type: string
       responses:

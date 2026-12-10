@@ -377,7 +377,7 @@ describe("reader inventory", () => {
   /** Reads that intentionally see every row, with the reason. Anything else must be live-filtered. */
   const ALLOWED: { file: string; snippet: string }[] = [
     // History view and by-id lookups (replay, revise/retire targets) ignore liveness on purpose.
-    { file: "db/repositories/value-chain-link.repository.ts", snippet: "SELECT * FROM value_chain_link WHERE project_id = ? ORDER BY from_industry_id" },
+    { file: "db/repositories/value-chain-link.repository.ts", snippet: "WHERE v.project_id = ? ORDER BY v.from_industry_id" },
     { file: "db/repositories/value-chain-link.repository.ts", snippet: "SELECT * FROM value_chain_link WHERE id = ? AND project_id = ?" },
     // Industry DELETE cascade removes whole chains (existing behaviour, ADR-0210 out of scope 11).
     { file: "app/web-next/app/api/market-overview/industry/[industryId]/route.ts", snippet: "DELETE FROM value_chain_link WHERE" },

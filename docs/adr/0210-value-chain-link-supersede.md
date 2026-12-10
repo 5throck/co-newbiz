@@ -4,7 +4,7 @@ lang: en
 
 # ADR-0210: Supersede path for judged value-chain links
 
-- Status: Accepted (2026-12-09, approved by the user: decisions D1-D12 of the design); implementation is pending and sequenced last
+- Status: Accepted (2026-12-09, approved by the user: decisions D1-D12 of the design); implementation is complete (PRs #1092 migration and repository, #1093 routes, #1094 UI; docs closure #1095)
 - Date: 2026-12-09
 - Deciders: New Business Review Lead (PM, ADR approval); workspace owner (final human review)
 - Reviewers: platform-lead (author, technical review); data-architect (schema, key and trigger); dba (migration and production check); security-engineer (revise and retire authorization); quant-methodologist (reader semantics); backend-engineer, frontend-engineer (implementation)
