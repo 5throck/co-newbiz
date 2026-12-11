@@ -1127,11 +1127,16 @@ describe("markDegenerateRegions — 정확 동등 그룹핑과 하위 호환", (
   });
 
   test("하위 호환 — 새 필드 없는 저장 매트릭스도 가드를 통과하고 헬퍼가 안전하게 no-op다", () => {
+    // regions를 MatrixRegion[]로 명시 타이핑한다 — 리터럴 추론형에는 새 선택 필드가
+    // 없어 아래 valueOrigin·degenerateWith 접근이 TS2339로 뜬다(기각 래칫 회귀).
+    const legacyRegions: MatrixRegion[] = [
+      { code: "china", label: "중국", weight: 100, mix: { seg_a: 100 }, adjustment: "—" },
+    ];
     const legacyMatrix = {
       industryLabel: "레거시",
       provenance: "llm-estimate" as const,
       anchor: { sources: [], total: 1 },
-      regions: [{ code: "china", label: "중국", weight: 100, mix: { seg_a: 100 }, adjustment: "—" }],
+      regions: legacyRegions,
       baseline2026: { china: { seg_a: 1 } },
       cagrBase: { china: { seg_a: 0.05 } },
       chainGrade: { grade: "C", statisticalHops: 0, note: "" },
