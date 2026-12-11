@@ -55,6 +55,11 @@ jobs:
         if: ${{ hashFiles('package.json') != '' }}
         run: bun install --frozen-lockfile
 
+      # LOCAL-PATCH(upstream-request: U-20261211-001)
+      - name: Install web dependencies for variant audit
+        if: ${{ hashFiles('app/web-next/bun.lock') != '' }}
+        run: bun install --frozen-lockfile --cwd app/web-next
+
       - name: Run audit
         run: bun scripts/audit.ts
 
