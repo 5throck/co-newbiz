@@ -7,7 +7,7 @@ lang_reason: source-material
 
 - Spec ID: `2026-11-06-s1-quantitative-web-grounding`
 - Date: 2026-11-06
-- Status: implemented — amendment 2026-11-12 implemented-pending-review (anchor-like size citation; body sections above unchanged)
+- Status: implemented — amendment 2026-11-12 implemented-pending-review (anchor-like size citation); amendment 2026-12-11 proposed (step 3 region-weight rationale grounding — user approval & implementation pending; body sections above unchanged)
 - 관련 설계: `2026-09-18-s1-growth-gap-calibration-design.md` (보정 루프 v1.2.0,
   추가endum 2026-11-06 step-5 컨센서스 연동)
 
@@ -255,3 +255,75 @@ URL-bearing evidence.
 - `app/web-next/lib/market-sizing.ts` — `ExternalReferenceMatch` contract.
 - `app/web-next/components/stages/market/SizingCharts.tsx` — anchor match
   chip; `locales/ko.json`, `locales/en.json` — chip copy keys.
+
+## Amendment 2026-12-11 — step 3 region weights: ground the rationale, then require it
+
+- Spec ID: `2026-11-06-s1-quantitative-web-grounding` (this amendment)
+- Date: 2026-12-11
+- Status: proposed (사용자 승인·구현 전 — 본문 섹션은 implemented 유지)
+
+### Problem
+
+step 3 권역·세그먼트 배분은 이 설계의 그라운딩이 결국 닿지 못한 유일한
+정량 단계다. 프롬프트(`market-sizing-pipeline.ts` ~L1098)가 권역마다
+`adjustment`(조정 근거 한 문장)를 요구하면서도 근거 재료를 하나도 주입하지
+않는다 — step 4가 `demandLine`·`calibrationConstraints`·
+`growthOutlookContext`를 받는 것(~L1143–1148)과 정반대다. LLM이
+adjustment를 생략하면 모든 권역이 같은 폴백 문자열
+"LLM 추정 배분 — 검증 전"을 붙는다(~L1114). 근거가 없다는 사실을 알리기
+위한 표기가 근거처럼 읽히는 것이 결함이다 — 근거를 접지한 뒤 요구해야
+한다.
+
+### 결정
+
+1. **접지(맥락 전용, R6 준수)**: step 3 프롬프트에 step 4가 이미 받는
+   재료를 동일하게 주입한다 — `demandLine`(큐레이션된 전방 수요 산업),
+   `calibrationConstraints`(채택된 보정 드라이버), 그리고 신규
+   `quantitativeExcerpts` 배치(권역 점유율향 쿼리, 예:
+   `{industry} market share by region`,
+   `{industry} regional revenue split north america europe china`).
+   발췌 블록은 step 4의 성장 전망 블록과 같은 형식으로
+   `[권역 배분 발췌 — 참고 맥락 전용]` 라벨을 붙이고, 이 발췌에서
+   가중치·믹스 값을 배정하는 것을 명시적으로 금지한다(R6 — 가짜 정밀도
+   방지). 값의 산출 책임은 기존대로 LLM에 둔다.
+2. **프롬프트 계약 강화**: `adjustment`는 한 문장으로 실제 근거를 말해야
+   한다 — 어느 수요처(전방) 산업의 지리, 어느 보정 드라이버, 또는 어느
+   발췌 `[n]`에 기댔지. 성의 없거나 자리표시자성 텍스트는 계약 위반이다
+   (프롬프트 수준 계약 — 별도 검증기는 두지 않는다).
+3. **솔직한 폴백**: LLM이 adjustment를 생략하면 폴백 노트를
+   `근거 미제공 — LLM 추정 가중치, 인접 공시 프록시 검증 필요`로
+   바꾼다. 기존 ` — 검증 전` 접미는 유지한다. "근거를 말하지 않았다"와
+   "근거처럼 읽히는 자리표시자"를 구분하는 것이 목적이며, step 3의 기존
+   pendingInput("인접 공시시장 프록시로 가중치 검증")과 정합한다.
+
+### 변경하지 않는 것
+
+- 가중치 정규화와 폴백 가중치(100/6 균등 분배).
+- 스케일 보정 흐름(step 4).
+- 권역·세그먼트 배분 섹션의 등급·노트(C-,
+  "LLM 추정 배분 — 공시 프록시 검증 전").
+- UI(`SizingCharts.tsx` RegionTable의 주요 조정 열) — 렌더링 변경 없음.
+- 기존 발췌 배치 3개(step 2 앵커 ~L1018, step 4 성장 전망 ~L1135,
+  step 6 외부 전망 ~L1261)와 추출 프로토콜·provenance 기계(R2/R8/R9).
+- 앵커 출처 중복 정리는 `2026-12-11-anchor-source-dedup-design.md`가
+  담당한다 — 본 수정안과 무관하다.
+
+### Test plan
+
+- `tests/unit/market-sizing-web-grounding.test.ts`의 기존 스터빙 방식
+  (LLM seam `mock.module` + scratch SQLite + 단계별 JSON stub)을 그대로
+  따른다:
+  - **프롬프트 맥락 주입 단언**: step 3 `askJsonTracked` 호출이 받은
+    프롬프트에 `demandLine`·`calibrationConstraints`·권역 배분 발췌
+    블록(참고 맥락 전용 라벨과 값 배정 금지 문구 포함)이 나타나는지
+    검사. 발췌가 빈 경우(검색 실패·쿼터 초과) 블록이 생략되는지도 검사.
+  - **폴백 노트 단위 테스트**: adjustment 누락 시 각 권역이
+    `근거 미제공 — LLM 추정 가중치, 인접 공시 프록시 검증 필요 — 검증 전`을
+    갖는지, adjustment 제공 시 원문 + ` — 검증 전` 접미인지.
+
+### 비용
+
+재분석 1회당 발췌 배치 1개(쿼리 2개) 추가 — 기존 배치와 동일한 limit
+상한, 기존 서킷브레이커·쿼터 처리 재사용. 검색 실패 시 오늘의 동작
+(맥락 없는 프롬프트 + 기존 폴백 노트)으로 정확히 열화한다 — 새 고장
+경로 없음(본 설계의 설립 규칙, R7).

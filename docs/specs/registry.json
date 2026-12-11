@@ -1051,10 +1051,10 @@
       "id": "2026-10-11-table-column-sizing-system-design",
       "title": "table column sizing system design",
       "file": "docs/designs/2026-10-11-table-column-sizing-system-design.md",
-      "status": "implemented",
+      "status": "planned",
       "source": "architect",
       "created": "2026-10-11",
-      "last_updated": "2026-11-28"
+      "last_updated": "2026-12-11"
     },
     {
       "id": "2026-10-11-ui-label-and-mobile-table-sweep-design",
@@ -1699,10 +1699,11 @@
       "id": "2026-11-06-s1-quantitative-web-grounding-design",
       "title": "s1 quantitative web grounding design",
       "file": "docs/designs/2026-11-06-s1-quantitative-web-grounding-design.md",
-      "status": "implemented",
+      "status": "proposed",
       "source": "manual",
       "created": "2026-11-05",
-      "last_updated": "2026-11-05"
+      "last_updated": "2026-12-11",
+      "review_notes": "body (2026-11-06 design + 2026-11-12 anchor-citation amendment) remains implemented/shipped; 2026-12-11 amendment (step 3 region-weight rationale grounding) is text-complete, awaiting user approval and implementation — see docs/designs/2026-11-06-s1-quantitative-web-grounding-design.md Amendment 2026-12-11"
     },
     {
       "id": "2026-11-07-kill-criteria-stage-scoping-design",
@@ -2331,6 +2332,15 @@
       "created": "2026-12-10",
       "last_updated": "2026-12-10",
       "review_notes": "DEC-20261210-01 (Design Gate Row 0 approved by the owner on 2026-12-10; PR-1 only authorised)"
+    },
+    {
+      "id": "2026-12-11-anchor-source-dedup-design",
+      "title": "anchor source dedup design",
+      "file": "docs/designs/2026-12-11-anchor-source-dedup-design.md",
+      "status": "draft",
+      "source": "manual",
+      "created": "2026-12-11",
+      "last_updated": "2026-12-11"
     },
     {
       "id": "design-checklist",
