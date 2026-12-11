@@ -4345,6 +4345,8 @@
         "targetIndustry": "대상 산업 *",
         "theMarket": "시장을",
         "threeAxesAndTheAnalysis": "3축으로 나누고, 산업이 가치사슬에서 어디에 위치하는지(상류·중류·하류)에 따라 분석 방향을 정합니다 — 하류 산업은 전방/전전방(수요처)을, 상류 산업은 후방/후후방(공급처)을 분석해야 수요·공급 구조가 온전히 파악됩니다.",
+        "candidateReviewNeeded": "검토가 필요한 후보:",
+        "candidateReason": { "unmatched": "마스터 없음", "ambiguous": "일치 후보 복수", "duplicate": "같은 산업 중복", "invalid": "이름 또는 관계 확인", "conflict": "기존 관계와 충돌" },
         "unmatchedCandidatesNotInThe": "미매칭 후보 (산업 마스터에 없어 등록 불가 — 시장분석 산업 편집에서 먼저 등록하세요):",
         "upstreamSupply2Hops": "후후방 (공급처, 2hop)",
         "valueChainLinkage": "가치사슬 연계",

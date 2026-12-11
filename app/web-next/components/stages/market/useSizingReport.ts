@@ -1,23 +1,46 @@
 "use client";
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../../../lib/auth-client.tsx";
 import { canWriteBusiness } from "../../../lib/project-write-access.ts";
 import { api } from "../../../lib/api.ts";
 import { regionTotal, type SizingMatrix } from "../../../lib/market-sizing.ts";
 import type { IndustryDetail, ChainProposal } from "./types.ts";
+import { currentProposalDetail as selectCurrentProposalDetail } from "./proposal-context.ts";
 import { useTranslations } from "next-intl";
 
-export function useSizingReport({ detail, matrix, stepSummaries, analysisId, onAddLinked }: {
+export function useSizingReport({
+  detail,
+  matrix,
+  stepSummaries,
+  analysisId,
+  versionNo,
+  onAddLinked,
+}: {
   detail: IndustryDetail;
   matrix: SizingMatrix;
   stepSummaries: Array<{ step: number; summary: string; source: string; pendingInputs: string[] }> | null;
   analysisId: string | null;
+  versionNo: number | null;
   onAddLinked?: () => void;
-}) {const t = useTranslations("stages.s1.useSizingReport"); const tc = useTranslations("common");
+}) {
+  const t = useTranslations("stages.s1.useSizingReport");
+  const tc = useTranslations("common");
 
-  const [tab, setTab] = useState<"overview" | "structure" | "competitive" | "size" | "allocation" | "growth" | "pipeline" | "qualitative" | "regulation" | "risk" | "validate">("overview");
+  const [tab, setTab] = useState<
+    | "overview"
+    | "structure"
+    | "competitive"
+    | "size"
+    | "allocation"
+    | "growth"
+    | "pipeline"
+    | "qualitative"
+    | "regulation"
+    | "risk"
+    | "validate"
+  >("overview");
   const [rerunStarted, setRerunStarted] = useState(false);
   const [rerunError, setRerunError] = useState<string | null>(null);
   // ADR-0126 — 가치사슬 연계 제안 승인 (analyst+). 승인 시 structural hop으로
@@ -34,23 +57,67 @@ export function useSizingReport({ detail, matrix, stepSummaries, analysisId, onA
   const [retiringLinkId, setRetiringLinkId] = useState<string | null>(null);
   const [legacyRelation, setLegacyRelation] = useState<Record<string, string>>({});
   const [legacyAssigning, setLegacyAssigning] = useState<string | null>(null);
-  const view = localDetail ?? detail;
+  const [proposalDetail, setProposalDetail] = useState<IndustryDetail | null>(null);
+  const [proposalRevision, setProposalRevision] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: revision triggers a refresh after a link mutation.
+  useEffect(() => {
+    let cancelled = false;
+    setProposalDetail(null);
+    if (analysisId && versionNo !== null) {
+      const params = new URLSearchParams({ analysisId, versionNo: String(versionNo) });
+      api
+        .get<IndustryDetail>(`/api/market-overview/industry/${encodeURIComponent(detail.industry.id)}?${params}`)
+        .then((r) => {
+          if (
+            !cancelled &&
+            r.data.proposalContext?.analysisId === analysisId &&
+            r.data.proposalContext.versionNo === versionNo &&
+            r.data.proposalContext.industryId === detail.industry.id
+          )
+            setProposalDetail(r.data);
+        })
+        .catch(() => {
+          if (!cancelled) setProposalDetail(null);
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [analysisId, versionNo, detail.industry.id, proposalRevision]);
+  // Effects run after rendering: never expose the previous selection while its
+  // cleanup and replacement request are still pending.
+  const currentProposalDetail = selectCurrentProposalDetail(proposalDetail, detail.industry.id, analysisId, versionNo);
+  const view = {
+    ...(localDetail?.industry.id === detail.industry.id ? localDetail : detail),
+    proposals: currentProposalDetail?.proposals ?? [],
+    unmatchedProposals: currentProposalDetail?.unmatchedProposals ?? [],
+  };
 
   async function reload() {
     const r = await api.get<IndustryDetail>(`/api/market-overview/industry/${encodeURIComponent(detail.industry.id)}`);
     setLocalDetail(r.data);
+    setProposalDetail(null);
+    setProposalRevision((v) => v + 1);
   }
 
   async function approveProposal(p: ChainProposal) {
-    if (approving || !detail) return;
+    if (approving || !currentProposalDetail || !analysisId || versionNo === null) return;
+    if (!currentProposalDetail.proposals?.some((candidate) => candidate === p)) return;
     setApproving(p.industry_id);
     setChainLinkError(null);
     try {
       await api.post(`/api/market-overview/industry/${encodeURIComponent(detail.industry.id)}/chain-links`, {
         relation: p.relation,
         industry_id: p.industry_id,
-        evidence_ref: t("approvedS1MarketStructureDefinition", { p1: p.relation, p2: p.name_ko, p3: p.note ? ` (${p.note})` : "" }),
+        evidence_ref: t("approvedS1MarketStructureDefinition", {
+          p1: p.relation,
+          p2: p.name,
+          p3: p.note ? ` (${p.note})` : "",
+        }),
         approved_proposal: true,
+        analysisId,
+        versionNo,
+        candidateKey: p.key,
       });
       await reload();
     } catch (e) {
@@ -88,10 +155,13 @@ export function useSizingReport({ detail, matrix, stepSummaries, analysisId, onA
     setRetiringLinkId(linkId);
     setChainLinkError(null);
     try {
-      await api.patch(`/api/market-overview/industry/${encodeURIComponent(detail.industry.id)}/chain-links/${encodeURIComponent(linkId)}`, {
-        status: "retired",
-        rationale: rationale.trim(),
-      });
+      await api.patch(
+        `/api/market-overview/industry/${encodeURIComponent(detail.industry.id)}/chain-links/${encodeURIComponent(linkId)}`,
+        {
+          status: "retired",
+          rationale: rationale.trim(),
+        },
+      );
       await reload();
     } catch (e) {
       setChainLinkError(e instanceof Error ? e.message : t("recoveryFailed"));
@@ -106,9 +176,12 @@ export function useSizingReport({ detail, matrix, stepSummaries, analysisId, onA
     setLegacyAssigning(linkId);
     setChainLinkError(null);
     try {
-      await api.patch(`/api/market-overview/industry/${encodeURIComponent(detail.industry.id)}/chain-links/${encodeURIComponent(linkId)}`, {
-        relation,
-      });
+      await api.patch(
+        `/api/market-overview/industry/${encodeURIComponent(detail.industry.id)}/chain-links/${encodeURIComponent(linkId)}`,
+        {
+          relation,
+        },
+      );
       await reload();
     } catch (e) {
       setChainLinkError(e instanceof Error ? e.message : t("failedToSetTheRelation"));
@@ -130,7 +203,38 @@ export function useSizingReport({ detail, matrix, stepSummaries, analysisId, onA
     ["risk", t("confidenceAndRisk")],
     ["validate", t("verificationAndLimits")],
   ] as const;
-  return { TABS, tab, setTab, matrix, proj2030Total, canCurate, onAddLinked, view, retiringLinkId, retireLink, approving, approveProposal, chainLinkError, manualLink, setManualLink, linkSaving, submitManualLink, linkSaved, legacyRelation, setLegacyRelation, legacyAssigning, assignLegacyRelation, detail, rerunStarted, analysisId, setRerunError, setRerunStarted, rerunError, stepSummaries, reload };
+  return {
+    TABS,
+    tab,
+    setTab,
+    matrix,
+    proj2030Total,
+    canCurate,
+    onAddLinked,
+    view,
+    retiringLinkId,
+    retireLink,
+    approving,
+    approveProposal,
+    chainLinkError,
+    manualLink,
+    setManualLink,
+    linkSaving,
+    submitManualLink,
+    linkSaved,
+    legacyRelation,
+    setLegacyRelation,
+    legacyAssigning,
+    assignLegacyRelation,
+    detail,
+    rerunStarted,
+    analysisId,
+    setRerunError,
+    setRerunStarted,
+    rerunError,
+    stepSummaries,
+    reload,
+  };
 }
 
 export type SizingReportState = ReturnType<typeof useSizingReport>;
