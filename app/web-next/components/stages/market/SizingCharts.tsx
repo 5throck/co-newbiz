@@ -215,7 +215,18 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
         <tbody>
           {matrix.regions.map((r) => (
             <tr key={r.code}>
-              <td className="font-semibold">{r.label}</td>
+              <td className="font-semibold">
+                {r.label}
+                {/* 퇴화·폴백 표식 (design 2026-12-11-region-degeneracy-detection) —
+                    라벨 옆 작은 뮤트 칩; 숫자 셀은 건드리지 않는다. 필드가 없는
+                    기존 저장 매트릭스는 칩 없이 그대로 렌더링된다. 퇴화 그룹과
+                    폴백이 겹치면 퇴화 라벨 하나만 표시한다(치프 2개 혼잡 방지). */}
+                {(r.degenerateWith?.length || r.valueOrigin === "fallback") && (
+                  <span className="status-chip status-not-started ml-1">
+                    {r.degenerateWith?.length ? t("degenerateTieFlag") : t("fallbackValueFlag")}
+                  </span>
+                )}
+              </td>
               <td className="tabular-nums">{r.weight}%</td>
               {segs.map((seg) => (
                 <td key={seg.code} className="tabular-nums">

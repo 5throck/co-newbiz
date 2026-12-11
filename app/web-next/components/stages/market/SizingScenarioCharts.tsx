@@ -86,6 +86,11 @@ export function yearlyShareMatrix(matrix: SizingMatrix): { years: number[]; shar
 export function YearlyShareAreaChart({ matrix }: { matrix: SizingMatrix }) {const t = useTranslations("stages.s1.sizingScenarioCharts");
   const ct = useChartTheme();
   const { shares } = yearlyShareMatrix(matrix);
+  // 동일 값 퇴화 표식 (design 2026-12-11-region-degeneracy-detection) — 적층 영역
+  // 차트는 범례가 계열 이름에서 자동 생성되어 칩을 얹으면 혼잡해지므로, 차트 아래
+  // 뮤트 캡션으로 퇴화 권역을 나열한다(표는 라벨 기준 — 차트 범례와 대응; 코드는
+  // 저장된 4단계 요약이 이미 갖고 있다). 필드가 없는 기존 매트릭스는 캡션 없음.
+  const degenerate = matrix.regions.filter((r) => r.degenerateWith?.length);
   const option = {
     grid: { left: 48, right: 24, top: 30, bottom: 32 },
     legend: { top: 0, textStyle: { color: ct.muted, fontSize: 10 } },
@@ -103,7 +108,16 @@ export function YearlyShareAreaChart({ matrix }: { matrix: SizingMatrix }) {cons
     })),
     tooltip: { trigger: "axis" as const, valueFormatter: (v: unknown) => `${Number(v)}%` },
   };
-  return <EChart option={option} ariaLabel={t("regionalShareTrendByYear")} height={300} />;
+  return (
+    <div>
+      <EChart option={option} ariaLabel={t("regionalShareTrendByYear")} height={300} />
+      {degenerate.length > 0 && (
+        <p className="mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+          {t("degenerateRegionsCaption", { p1: degenerate.map((r) => r.label).join(", ") })}
+        </p>
+      )}
+    </div>
+  );
 }
 
 export function YearlySizeStackedBar({ matrix }: { matrix: SizingMatrix }) {const t = useTranslations("stages.s1.sizingScenarioCharts");

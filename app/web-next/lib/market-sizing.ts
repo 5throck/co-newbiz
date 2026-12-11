@@ -89,6 +89,13 @@ export interface MatrixRegion {
   weight: number; // regional weight, %
   mix: Record<string, number>; // segment mix, % (keyed by matrix segment code)
   adjustment: string;
+  /** 이 권역의 셀 하나라도 폴백(균일 기준선·0.05 CAGR)으로 채워졌는지 (선택) —
+   *  design 2026-12-11-region-degeneracy-detection. "llm"은 모든 셀이 LLM 응답에서
+   *  왔을 때만(보수적 판정 — 부분 추정 권역이 온전히 추정된 것처럼 보이지 않게 한다). */
+  valueOrigin?: "llm" | "fallback";
+  /** baseline+CAGR 시그니처가 정확히 동일한 다른 권역 코드들 (선택, 퇴화 그룹) —
+   *  이번 런이 감지했을 때만 존재한다(런 단위 기록, ADR-0005 run attribution). */
+  degenerateWith?: string[];
 }
 export interface CrossValidationClaim {
   claim: string;
@@ -319,6 +326,51 @@ export function regionTotal(
     const cagr = bandFor(m, code, seg.code)[scenario];
     return sum + (m.baseline2026[code]?.[seg.code] ?? 0) * (1 + cagr) ** yearIndex;
   }, 0);
+}
+
+/**
+ * 권역 퇴화 그룹 마킹 (design 2026-12-11-region-degeneracy-detection) —
+ * baseline 행 ⊕ CAGR 행(세그먼트 순서) 시그니처가 **정확히** 동일한 권역끼리
+ * 묶고, 2개 이상 그룹의 각 권역에 `degenerateWith`(나머지 멤버 코드)를 제자리
+ * 기록한다. 비교는 저장 값의 정확 동등만 쓴다: 동일 JSON 리터럴은 동일 double로
+ * 파싱되므로 join 문자열 비교가 정확하며, 앵커 정합의 라운딩 지터(±0.001)로
+ * 근접한 값은 **절대 묶지 않는다** — 실제 데이터 오탐을 막기 위한 의도로, 정확히
+ * 같은 값만 아티팩트로 플래그한다(설계 §Risks: 정밀도 over 리콜).
+ *
+ * 계약 — 결정론적이고 파이프라인 독립이며, `regions` 인자를 **제자리 변이**한다:
+ * 각 항목의 기존 `degenerateWith`를 지운 뒤 해당하는 항목에 재기록하고(delete-then-set),
+ * void를 반환한다. 순수 함수가 아니다 — 부수 효과는 전달받은 배열에 남는다
+ * (ADR-0005 결정론; 파이프라인과 단위 테스트 양쪽에서 호출). 기존 마커를 먼저
+ * 지우므로 재호출에 멱등이다. UI 소비 값의 최종 정합(스케일·라운딩)이 끝난 뒤 호출할 것.
+ *
+ * 주의(직접 호출자용): 코드가 `baseline2026`/`cagrBase` 어디에도 없는 권역은
+ * 전부 undefined인 시그니처가 되어, 그런 권역끼리 한 그룹으로 묶인다. 파이프라인에서는
+ * 도달 불가(모든 권역이 항상 채워짐)지만 직접 호출 시 유의할 것.
+ */
+export function markDegenerateRegions(
+  regions: MatrixRegion[],
+  baseline2026: SizingMatrix["baseline2026"],
+  cagrBase: SizingMatrix["cagrBase"],
+  segmentCodes: readonly string[],
+): void {
+  for (const r of regions) delete r.degenerateWith;
+  const groups = new Map<string, string[]>();
+  for (const r of regions) {
+    const signature =
+      segmentCodes.map((seg) => baseline2026[r.code]?.[seg]).join("|") +
+      "##" +
+      segmentCodes.map((seg) => cagrBase[r.code]?.[seg]).join("|");
+    const members = groups.get(signature);
+    if (members) members.push(r.code);
+    else groups.set(signature, [r.code]);
+  }
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    for (const code of members) {
+      const region = regions.find((r) => r.code === code);
+      if (region) region.degenerateWith = members.filter((c) => c !== code);
+    }
+  }
 }
 
 export function global2026(m: SizingMatrix): Record<string, number> {
