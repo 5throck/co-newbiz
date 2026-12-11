@@ -47,8 +47,11 @@ describe("i18n paired-tag tripwire (FORMATTING_ERROR class pin)", () => {
   }
 
   test("the SizingCharts override tooltip composes its emphasis in code, catalog stays plain text", () => {
+    // ScenarioBandChart (the tooltip's host) moved to SizingCharts.growth.tsx in the
+    // 2026-12-12 400-line-tripwire split — the pin follows the call site, it does not
+    // loosen: the composition must exist verbatim in component code, never the catalog.
     const source = readFileSync(
-      new URL("../../app/web-next/components/stages/market/SizingCharts.tsx", import.meta.url),
+      new URL("../../app/web-next/components/stages/market/SizingCharts.growth.tsx", import.meta.url),
       "utf8",
     );
     // the <strong> wrapper for the source-mismatch suffix lives at the call site …
