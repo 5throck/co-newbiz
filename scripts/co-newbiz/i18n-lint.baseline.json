@@ -31,7 +31,7 @@
   "app/web-next/app/api/market-overview/analyses/route.ts": 1,
   "app/web-next/app/api/market-overview/industry/[industryId]/chain-links/[linkId]/route.ts": 5,
   "app/web-next/app/api/market-overview/industry/[industryId]/chain-links/route.ts": 9,
-  "app/web-next/app/api/market-overview/industry/[industryId]/route.ts": 7,
+  "app/web-next/app/api/market-overview/industry/[industryId]/route.ts": 8,
   "app/web-next/app/api/market-overview/related-candidates/route.ts": 18,
   "app/web-next/app/api/opportunities/[id]/attractiveness-recommendation/route.ts": 23,
   "app/web-next/app/api/opportunities/[id]/capability-attainability/ai-draft/route.ts": 4,
