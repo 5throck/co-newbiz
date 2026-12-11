@@ -1759,7 +1759,7 @@ function WaiverDialog({
         role="dialog"
         aria-modal="true"
         aria-label={t("waiverRequestAndLink2")}
-        style={{ maxWidth: "40rem", width: "100%", maxHeight: "90vh", overflowY: "auto" }}
+        style={{ maxWidth: "40rem", width: "100%", overflowY: "auto" }}
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="text-[1rem] font-semibold mb-1">{t("waiverRequestAndLink3")}</h3>
@@ -1847,7 +1847,7 @@ function OpenDdDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="dd-open-title"
-        style={{ maxWidth: "36rem", width: "100%", maxHeight: "90vh", overflowY: "auto" }}
+        style={{ maxWidth: "36rem", width: "100%", overflowY: "auto" }}
         onClick={(e) => e.stopPropagation()}
       >
         <h3 id="dd-open-title" className="text-[1rem] font-semibold mb-1">
@@ -1928,7 +1928,7 @@ function NaReasonDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="dd-na-title"
-        style={{ maxWidth: "36rem", width: "100%", maxHeight: "90vh", overflowY: "auto" }}
+        style={{ maxWidth: "36rem", width: "100%", overflowY: "auto" }}
         onClick={(e) => e.stopPropagation()}
       >
         <h3 id="dd-na-title" className="text-[1rem] font-semibold mb-1">

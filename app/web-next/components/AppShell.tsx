@@ -609,7 +609,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (pathname === "/login" || pathname === "/register" || pathname.startsWith("/oauth/")) return <>{children}</>;
   if (loading)
     return (
-      <div className="flex items-center justify-center h-screen text-[color:var(--muted-fg)]">
+      <div className="flex items-center justify-center viewport-height text-[color:var(--muted-fg)]">
         {t("common.loading")}
       </div>
     );

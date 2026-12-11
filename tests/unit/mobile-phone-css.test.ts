@@ -692,3 +692,35 @@ describe("PR-4 contained content", () => {
     expect(props.get("text-overflow")).toBe("clip");
   });
 });
+
+describe("mobile phone CSS (PR-6): dynamic viewport fallback", () => {
+  test("each 100vh declaration has a following equivalent 100dvh declaration", () => {
+    const legacy = /(?:^|[;{])\s*([\w-]+)\s*:\s*([^;{}]*\b100vh\b[^;{}]*);/g;
+    const matches = [...css.matchAll(legacy)];
+    expect(matches.length).toBeGreaterThan(0);
+    for (const match of matches) {
+      const after = css.slice(match.index! + match[0].length);
+      const expected = `${match[1]}: ${match[2].trim().replace(/100vh/g, "100dvh")};`;
+      expect(after.trimStart().startsWith(expected)).toBe(true);
+    }
+  });
+
+  test("modal and inner list retain vh fallback before their dynamic cap", () => {
+    for (const [selector, cap] of [[".modal-panel", 82], [".discovery-proposals-list", 60]] as const) {
+      const rule = all.find((node) => node.prelude === selector);
+      expect(rule).toBeDefined();
+      const body = css.slice(rule!.bodyStart, rule!.bodyEnd);
+      expect(body).toMatch(new RegExp(`max-height:\\s*${cap}vh;\\s*max-height:\\s*${cap}dvh;`));
+    }
+  });
+
+  test("listed dialog components use the shared viewport cap", () => {
+    const files = ["CommitteeMinutesView.tsx", "stages/CapexTrancheTable.tsx", "stages/BrownfieldScopePanel.tsx", "stages/GreenfieldScopePanel.tsx", "stages/BaselineConfirmDialog.tsx", "stages/DdStage.tsx", "stages/CapabilityJudgementDialog.tsx", "stages/brownfield/DiscoveryPanels.tsx"];
+    for (const file of files) {
+      const source = readFileSync(join(WEB, "components", file), "utf8");
+      expect(source).not.toMatch(/maxHeight\s*:\s*["'][^"']*\d+d?vh/);
+    }
+    expect(readFileSync(join(WEB, "components/stages/brownfield/DiscoveryPanels.tsx"), "utf8")).toContain("discovery-proposals-list");
+    expect(readFileSync(join(WEB, "components/AppShell.tsx"), "utf8")).toContain("viewport-height");
+  });
+});

@@ -273,7 +273,7 @@ function WorkspaceOptInDialog({ preview, optBase, onClose, onDone }: {
   }
   return (
     <div className="modal-backdrop" role="presentation" onKeyDown={onKeyDown} onClick={onClose}>
-      <div ref={panelRef} className="modal-panel" role="dialog" aria-modal="true" aria-labelledby="gf-optin-title" style={{ maxWidth: "40rem", width: "100%", maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+      <div ref={panelRef} className="modal-panel" role="dialog" aria-modal="true" aria-labelledby="gf-optin-title" style={{ maxWidth: "40rem", width: "100%", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
         <h3 id="gf-optin-title" className="text-[1rem] font-semibold mb-1">{t("switchToTheNewWork")}</h3> {/* INTERIM-WORDING */}
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{t("theFollowingIsAPreview")}</p>
         <ul className="sizing-note-list mb-3" data-testid="gf-optin-preview">

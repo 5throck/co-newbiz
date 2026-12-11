@@ -93,7 +93,7 @@ export function WebDiscoveryPanel({ ctx }: { ctx: BrownfieldStageState }) {
                     {webNote && <span className="ml-2 text-[color:var(--muted-fg)]">{webNote}</span>}
                   </p>
                 )}
-                <div className="grid grid-cols-1 gap-2 mb-3" style={{ maxHeight: "60vh", overflowY: "auto" }}>
+                <div className="grid grid-cols-1 gap-2 mb-3 discovery-proposals-list">
                   {(webProposals ?? []).map((s) => (
                     <div key={s.company_name} className="sizing-grade-card mb-0">
                       <div className="flex items-start justify-between gap-2">
