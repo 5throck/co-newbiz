@@ -28,9 +28,11 @@ const FIELD_LABELS: { key: keyof ProvenanceMeta; label: string }[] = [
 export function SourceTooltip({
   provenance,
   children,
+  mobileTouchTarget = false,
 }: {
   provenance: ProvenanceMeta | Record<string, unknown> | undefined;
   children: ReactNode;
+  mobileTouchTarget?: boolean;
 }) {
   const locale = useLocale();
   const picked = provenanceOf(provenance);
@@ -40,14 +42,17 @@ export function SourceTooltip({
   const [pinned, setPinned] = useState(false);
 
   const shown = open || pinned;
-  const { wrapperRef, popoverRef } = usePopover(shown, () => { setPinned(false); setOpen(false); });
+  const { wrapperRef, popoverRef } = usePopover(shown, () => {
+    setPinned(false);
+    setOpen(false);
+  });
   if (fields.length === 0) return <>{children}</>;
 
   return (
     <span ref={wrapperRef} className="source-figure-wrap">
       <button
         type="button"
-        className="source-figure"
+        className={mobileTouchTarget ? "source-figure source-figure-mobile-target" : "source-figure"}
         aria-describedby={shown ? popoverId : undefined}
         aria-expanded={shown}
         onMouseEnter={() => setOpen(true)}
