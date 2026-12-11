@@ -86,6 +86,8 @@ export interface ChainLink {
   status: string;
 }
 export interface ChainProposal {
+  key: number;
+  name: string;
   industry_id: string;
   name_ko: string;
   relation: string;
@@ -102,8 +104,15 @@ export interface IndustryDetail {
     legacyUntagged: ChainLink[];
     grade: { reliability_grade: string; grade_rationale: string } | null;
   };
+  proposalContext?: { analysisId: string; versionNo: number; industryId: string } | null;
   proposals?: ChainProposal[];
-  unmatchedProposals?: Array<{ name: string; relation: string; note: string | null }>;
+  unmatchedProposals?: Array<{
+    key: number;
+    name: string;
+    relation: string;
+    note: string | null;
+    reason: "unmatched" | "ambiguous" | "duplicate" | "invalid" | "conflict";
+  }>;
   linkableIndustries?: LinkableIndustry[];
   driver_sensitivities: DriverSensitivity[];
   sizing: { run_id: string; run_label: string; assumptions: AssumptionRow[] } | null;

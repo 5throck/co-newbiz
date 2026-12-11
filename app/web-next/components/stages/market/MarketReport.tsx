@@ -13,21 +13,45 @@ import { useTranslations } from "next-intl";
 
 /* ── 산업 리포트: 버전 페이로드의 매트릭스를 렌더링한다 (ADR-0112 — 모든 분석 동일 경로) ── */
 
-export function MarketReport({ detail, analysisId, analysisDate, onAddLinked }: { detail: IndustryDetail; analysisId: string | null; analysisDate: string | null; onAddLinked?: () => void }) {const t = useTranslations("stages.s1.marketReport"); const tc = useTranslations("common");
+export function MarketReport({
+  detail,
+  analysisId,
+  analysisDate,
+  onAddLinked,
+}: {
+  detail: IndustryDetail;
+  analysisId: string | null;
+  analysisDate: string | null;
+  onAddLinked?: () => void;
+}) {
+  const t = useTranslations("stages.s1.marketReport");
+  const tc = useTranslations("common");
   const [analysis, setAnalysis] = useState<AnalysisDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!analysisId) return;
-    api.get<AnalysisDetail>(`/api/market-overview/analyses/${encodeURIComponent(analysisId)}`)
-      .then((r) => setAnalysis(r.data))
-      .catch((e) => setError(e instanceof Error ? e.message : t("failedToLoadTheAnalysis")));
-  }, [analysisId]);
+    let cancelled = false;
+    setAnalysis(null);
+    setError(null);
+    if (analysisId)
+      api
+        .get<AnalysisDetail>(`/api/market-overview/analyses/${encodeURIComponent(analysisId)}`)
+        .then((r) => {
+          if (!cancelled) setAnalysis(r.data);
+        })
+        .catch((e) => {
+          if (!cancelled) setError(e instanceof Error ? e.message : t("failedToLoadTheAnalysis"));
+        });
+    return () => {
+      cancelled = true;
+    };
+  }, [analysisId, t]);
 
-  const rawMatrix: unknown = analysis?.versions[0]?.payload?.matrix ?? null;
+  const currentAnalysis = analysis?.id === analysisId ? analysis : null;
+  const rawMatrix: unknown = currentAnalysis?.versions[0]?.payload?.matrix ?? null;
   const matrix: SizingMatrix | null = isCompleteSizingMatrix(rawMatrix) ? rawMatrix : null;
   const matrixIncomplete = rawMatrix !== null && rawMatrix !== undefined && matrix === null;
-  const stepSummaries = analysis?.versions[0]?.payload?.stepSummaries ?? null;
+  const stepSummaries = currentAnalysis?.versions[0]?.payload?.stepSummaries ?? null;
   // provenance는 데이터가 스스로 말한다: 수동 연구 시드(frozen-research)인지 파이프라인 산출인지.
   const manualResearch = matrix?.provenance === "frozen-research";
   const llmUsed = stepSummaries?.every((s) => s.source === "llm") ?? false;
@@ -42,25 +66,28 @@ export function MarketReport({ detail, analysisId, analysisDate, onAddLinked }: 
         <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
           {t("methodologyV11")}
           {manualResearch ? t("manualAnalysisFromResearchDocuments") : t("producedByThePipeline")}
-          {analysisDate && <> {t("analysisDate")} <strong>{analysisDate}</strong></>}
+          {analysisDate && (
+            <>
+              {" "}
+              {t("analysisDate")} <strong>{analysisDate}</strong>
+            </>
+          )}
         </p>
       </div>
       <VersionBar versions={detail.versions} />
-      {error && <p role="alert" className="text-[color:var(--red-fg)]">{error}</p>}
-      {!analysis && (
-        <p className="market-section">{t("loadingAnalysisResults")}</p>
+      {error && (
+        <p role="alert" className="text-[color:var(--red-fg)]">
+          {error}
+        </p>
       )}
+      {!analysis && <p className="market-section">{t("loadingAnalysisResults")}</p>}
       {analysis && !matrix && !matrixIncomplete && (
         <section aria-label={t("noAnalysis")} className="market-section sizing-step">
-          <p className="text-[color:var(--muted-fg)] italic">
-            {t("noFormalAnalysisRecordVersion")}
-          </p>
+          <p className="text-[color:var(--muted-fg)] italic">{t("noFormalAnalysisRecordVersion")}</p>
           <StepSensitivityChart stepNumber={1} sensitivities={detail.driver_sensitivities} />
         </section>
       )}
-      {analysis && matrixIncomplete && (
-        <IncompleteMatrixNotice analysisId={analysisId} />
-      )}
+      {analysis && matrixIncomplete && <IncompleteMatrixNotice analysisId={analysisId} />}
       {matrix && (
         <>
           {/* ADR-0131 — LLM이 미구성이거나 실패해 일부/전체 단계가 결정론 합성
@@ -69,25 +96,52 @@ export function MarketReport({ detail, analysisId, analysisDate, onAddLinked }: 
               실제로 그런 상태인지 명시적으로 경고한다(2026-09-13 휴머노이드
               로봇 리포트 사고 — 경고 없이 $1B/-10000%가 실제 값처럼 보였음). */}
           {stepSummaries && !llmUsed && (
-            <p className="market-section text-[length:var(--fs-caption)] text-[color:var(--red-fg)] font-semibold" role="alert" style={{ border: "1px solid var(--red-border, currentColor)", borderRadius: "0.5rem", padding: "0.6rem 0.8rem" }}>
-              {t("thisVersion")} {stepSummaries.every((s) => s.source !== "llm") ? tc("all") : t("partial")} {t("stepsWereFilledWithDeterministic")}
+            <p
+              className="market-section text-[length:var(--fs-caption)] text-[color:var(--red-fg)] font-semibold"
+              role="alert"
+              style={{
+                border: "1px solid var(--red-border, currentColor)",
+                borderRadius: "0.5rem",
+                padding: "0.6rem 0.8rem",
+              }}
+            >
+              {t("thisVersion")} {stepSummaries.every((s) => s.source !== "llm") ? tc("all") : t("partial")}{" "}
+              {t("stepsWereFilledWithDeterministic")}
             </p>
           )}
           {matrix.provenance === "llm-estimate" && (
-            <p className="market-section sizing-note-list text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]" role="note">
+            <p
+              className="market-section sizing-note-list text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]"
+              role="note"
+            >
               {t("thisMatrixIsAnEstimate")}
               {llmUsed && <> {t("usesTheFullAiSummary")}</>}
             </p>
           )}
           {/* Wave C-3 (D-2): the grade shown here IS the stored one (market_sizing_version.data_confidence_grade),
               the same value the S1 predicate and the RAG data_confidence cap read. */}
-          {analysis?.versions[0]?.data_confidence_grade && (
-            <p className="market-section text-[length:var(--fs-caption)]" role="note" data-testid="data-confidence-grade">
-              <strong>{t("dataConfidenceGrade")} {analysis.versions[0].data_confidence_grade}</strong> {t("savedGradeTheRagCap")}
-              {analysis.versions[0].confidence_basis && <> · {analysis.versions[0].confidence_basis}</>}
+          {currentAnalysis?.versions[0]?.data_confidence_grade && (
+            <p
+              className="market-section text-[length:var(--fs-caption)]"
+              role="note"
+              data-testid="data-confidence-grade"
+            >
+              <strong>
+                {t("dataConfidenceGrade")} {currentAnalysis!.versions[0].data_confidence_grade}
+              </strong>{" "}
+              {t("savedGradeTheRagCap")}
+              {currentAnalysis!.versions[0].confidence_basis && <> · {currentAnalysis!.versions[0].confidence_basis}</>}
             </p>
           )}
-          <SizingReport detail={detail} matrix={matrix} stepSummaries={stepSummaries} analysisId={analysisId} onAddLinked={onAddLinked} />
+          <SizingReport
+            key={`${analysisId}-${currentAnalysis?.versions[0]?.version_no}`}
+            versionNo={currentAnalysis?.versions[0]?.version_no ?? null}
+            detail={detail}
+            matrix={matrix}
+            stepSummaries={stepSummaries}
+            analysisId={analysisId}
+            onAddLinked={onAddLinked}
+          />
         </>
       )}
     </>
@@ -95,22 +149,31 @@ export function MarketReport({ detail, analysisId, analysisDate, onAddLinked }: 
 }
 
 /* 불완전한 매트릭스 — 크래시 대신 경고 + 재분석 (재분석은 기존 /rerun 엔드포인트) */
-function IncompleteMatrixNotice({ analysisId }: { analysisId: string | null }) {const t = useTranslations("stages.s1.marketReport"); const tc = useTranslations("common");
+function IncompleteMatrixNotice({ analysisId }: { analysisId: string | null }) {
+  const t = useTranslations("stages.s1.marketReport");
+  const tc = useTranslations("common");
   const { me } = useAuth();
   const canCurate = canWriteBusiness(me?.role);
   const [started, setStarted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <section aria-label={t("matrixIncomplete")} className="market-section sizing-step" data-testid="incomplete-matrix">
-      <p role="alert" className="font-semibold text-[color:var(--amber-fg)]">{t("theMatrixIsIncompleteNeeded")}</p>
+      <p role="alert" className="font-semibold text-[color:var(--amber-fg)]">
+        {t("theMatrixIsIncompleteNeeded")}
+      </p>
       {started ? (
-        <p role="status" className="text-[length:var(--fs-caption)] text-[color:var(--green-fg)]">{t("startedTheListAnalysisDate")}</p>
+        <p role="status" className="text-[length:var(--fs-caption)] text-[color:var(--green-fg)]">
+          {t("startedTheListAnalysisDate")}
+        </p>
       ) : canCurate ? (
         <button
           type="button"
           className="btn-primary"
           onClick={async () => {
-            if (!analysisId) { setError(t("analysisIdNotFoundFrom")); return; }
+            if (!analysisId) {
+              setError(t("analysisIdNotFoundFrom"));
+              return;
+            }
             try {
               await api.post(`/api/market-overview/analyses/${encodeURIComponent(analysisId)}/rerun`);
               setStarted(true);
@@ -122,18 +185,27 @@ function IncompleteMatrixNotice({ analysisId }: { analysisId: string | null }) {
           {tc("reanalyze")}
         </button>
       ) : null}
-      {error && <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">{error}</p>}
+      {error && (
+        <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">
+          {error}
+        </p>
+      )}
     </section>
   );
 }
 
 /* ── 버전 관리 바 ── */
-export function VersionBar({ versions }: { versions: VersionInfo[] }) {const t = useTranslations("stages.s1.marketReport"); const tc = useTranslations("common");
+export function VersionBar({ versions }: { versions: VersionInfo[] }) {
+  const t = useTranslations("stages.s1.marketReport");
+  const tc = useTranslations("common");
   if (!versions || versions.length === 0) return null;
   return (
     <details className="market-section">
       <summary className="cursor-pointer text-[length:var(--fs-caption)]">
-        {t("versionHistory")}{versions.length}{t("versionsLatestV")}{versions[0].version_no}
+        {t("versionHistory")}
+        {versions.length}
+        {t("versionsLatestV")}
+        {versions[0].version_no}
       </summary>
       {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
@@ -141,7 +213,12 @@ export function VersionBar({ versions }: { versions: VersionInfo[] }) {const t =
         <table className="data-table mt-2" aria-label={t("analysisVersionHistory")}>
           <caption className="sr-only">{t("analysisVersionHistory2")}</caption>
           <thead>
-            <tr><th scope="col">{t("version")}</th><th scope="col">{t("whatChanged")}</th><th scope="col">{t("draft")}</th><th scope="col">{tc("timestamp")}</th></tr>
+            <tr>
+              <th scope="col">{t("version")}</th>
+              <th scope="col">{t("whatChanged")}</th>
+              <th scope="col">{t("draft")}</th>
+              <th scope="col">{tc("timestamp")}</th>
+            </tr>
           </thead>
           <tbody>
             {versions.map((v) => (
@@ -161,7 +238,18 @@ export function VersionBar({ versions }: { versions: VersionInfo[] }) {const t =
 
 /* ═══════════════ 8단계 리포트 ═══════════════ */
 
-export function StepSection({ n, id, title, children }: { n: number; id: string; title: string; children: React.ReactNode }) {const t = useTranslations("stages.s1.marketReport");
+export function StepSection({
+  n,
+  id,
+  title,
+  children,
+}: {
+  n: number;
+  id: string;
+  title: string;
+  children: React.ReactNode;
+}) {
+  const t = useTranslations("stages.s1.marketReport");
   return (
     <section id={id} aria-label={t("stepP1P2", { p1: n, p2: title })} className="market-section sizing-step">
       <h3 className="sizing-step-title text-[length:var(--fs-body)]">

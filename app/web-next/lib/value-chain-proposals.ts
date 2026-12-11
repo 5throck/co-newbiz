@@ -67,3 +67,106 @@ export function sanitizeRelatedProposals(
   }
   return { accepted, substitutes, dropped };
 }
+
+/** Match the displayed candidates without ever guessing an ambiguous master. */
+export function matchChainCandidates(
+  related: Array<{ name?: string; relation?: string; note?: string }>,
+  masters: Array<{ id: string; name_ko: string }>,
+  industryId: string,
+  linkedRelations: Map<string, string | null>,
+) {
+  const normalize = (s: string) =>
+    s
+      .normalize("NFKC")
+      .replace(/（[^）]*）|\([^)]*\)/g, "")
+      .replace(/\s+/g, "")
+      .replace(/\uC0B0\uC5C5$/, "")
+      .toLowerCase();
+  const eligible = masters.filter((m) => m.id !== industryId);
+  const rows = related.map((r, index) => {
+    const name = typeof r.name === "string" ? r.name.trim() : "";
+    const relation = typeof r.relation === "string" ? r.relation.trim() : "";
+    const n = normalize(name);
+    const exact = n ? eligible.filter((m) => normalize(m.name_ko) === n) : [];
+    const partial =
+      n.length >= 3
+        ? eligible.filter((m) => {
+            const k = normalize(m.name_ko);
+            return k.length >= 3 && (k.includes(n) || n.includes(k));
+          })
+        : [];
+    const matches = exact.length ? exact : partial;
+    const match = matches.length === 1 ? matches[0] : undefined;
+    return {
+      key: index,
+      name,
+      relation,
+      note: typeof r.note === "string" ? r.note : null,
+      match,
+      ambiguous: matches.length > 1,
+    };
+  });
+  const frequency = new Map<string, number>();
+  for (const r of rows) if (r.match) frequency.set(r.match.id, (frequency.get(r.match.id) ?? 0) + 1);
+  const proposals: Array<{
+    key: number;
+    name: string;
+    industry_id: string;
+    name_ko: string;
+    relation: string;
+    note: string | null;
+  }> = [];
+  const unmatchedProposals: Array<{
+    key: number;
+    name: string;
+    relation: string;
+    note: string | null;
+    reason: "unmatched" | "ambiguous" | "duplicate" | "invalid" | "conflict";
+  }> = [];
+  for (const r of rows) {
+    const reason =
+      !CHAIN_RELATIONS.has(r.relation) || !r.name
+        ? "invalid"
+        : r.ambiguous
+          ? "ambiguous"
+          : !r.match
+            ? "unmatched"
+            : frequency.get(r.match.id)! > 1
+              ? "duplicate"
+              : linkedRelations.has(r.match.id) && linkedRelations.get(r.match.id) !== r.relation
+                ? "conflict"
+                : null;
+    if (reason) {
+      unmatchedProposals.push({ key: r.key, name: r.name, relation: r.relation, note: r.note, reason });
+    } else if (r.match && !linkedRelations.has(r.match.id)) {
+      proposals.push({
+        key: r.key,
+        name: r.name,
+        industry_id: r.match.id,
+        name_ko: r.match.name_ko,
+        relation: r.relation,
+        note: r.note,
+      });
+    }
+  }
+  return { proposals, unmatchedProposals };
+}
+
+/** Interpret the stored relation from the current endpoint's point of view. */
+export function relationForIndustry(
+  relation: string | null,
+  fromId: string,
+  toId: string,
+  industryId: string,
+): string | null {
+  if (!relation) return null;
+  const inverse: Record<string, string> = {
+    "\uC804\uBC29": "\uD6C4\uBC29",
+    "\uC804\uC804\uBC29": "\uD6C4\uD6C4\uBC29",
+    "\uD6C4\uBC29": "\uC804\uBC29",
+    "\uD6C4\uD6C4\uBC29": "\uC804\uC804\uBC29",
+  };
+  const upstream = relation === "\uD6C4\uBC29" || relation === "\uD6C4\uD6C4\uBC29";
+  const anchor = upstream ? toId : fromId;
+  return anchor === industryId ? relation : (inverse[relation] ?? null);
+}

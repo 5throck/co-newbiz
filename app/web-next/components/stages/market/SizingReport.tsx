@@ -15,8 +15,10 @@ export function SizingReport(props0: {
   matrix: SizingMatrix;
   stepSummaries: Array<{ step: number; summary: string; source: string; pendingInputs: string[] }> | null;
   analysisId: string | null;
+  versionNo: number | null;
   onAddLinked?: () => void;
-}) {const t = useTranslations("stages.s1.sizingReport");
+}) {
+  const t = useTranslations("stages.s1.sizingReport");
   const h0 = useSizingReport(props0);
   const ctx = { ...h0 };
   const { TABS, tab, setTab } = ctx;
@@ -24,7 +26,14 @@ export function SizingReport(props0: {
     <div className="text-[length:var(--fs-body)]">
       <div className="library-tabs" role="tablist" aria-label={t("reportSection")}>
         {TABS.map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className={`library-tab ${tab === key ? "library-tab-active" : ""}`} onClick={() => setTab(key)}>
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            className={`library-tab ${tab === key ? "library-tab-active" : ""}`}
+            onClick={() => setTab(key)}
+          >
             {label}
           </button>
         ))}
@@ -33,32 +42,27 @@ export function SizingReport(props0: {
       <SizingOverviewTab ctx={ctx} />
 
       {tab !== "overview" && (
-      <>
-      <SizingStructureTab ctx={ctx} />
+        <>
+          <SizingStructureTab ctx={ctx} />
 
-      <SizingCompetitiveTab ctx={ctx} />
+          <SizingCompetitiveTab ctx={ctx} />
 
+          <SizingSizeTab ctx={ctx} />
 
+          <SizingAllocationTab ctx={ctx} />
 
-      <SizingSizeTab ctx={ctx} />
+          <SizingGrowthTab ctx={ctx} />
 
+          <SizingQualitativeTab ctx={ctx} />
 
-      <SizingAllocationTab ctx={ctx} />
+          <SizingPipelineTab ctx={ctx} />
 
+          <SizingRegulationTab ctx={ctx} />
 
-      <SizingGrowthTab ctx={ctx} />
+          <SizingRiskTab ctx={ctx} />
 
-      <SizingQualitativeTab ctx={ctx} />
-
-      <SizingPipelineTab ctx={ctx} />
-
-      <SizingRegulationTab ctx={ctx} />
-
-      <SizingRiskTab ctx={ctx} />
-
-
-      <SizingValidateTab ctx={ctx} />
-      </>
+          <SizingValidateTab ctx={ctx} />
+        </>
       )}
     </div>
   );
