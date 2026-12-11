@@ -24,23 +24,38 @@ export default function CompaniesPage() {
   const [rows, setRows] = useState<CompanyRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback((query: string) => {
-    api.get<{ companies: CompanyRow[] }>(`/api/companies?scope=targets&q=${encodeURIComponent(query)}`)
-      .then((r) => setRows(r.data.companies))
-      .catch((e) => setError(e instanceof Error ? e.message : t("loadFailed")));
-  }, []);
-  useEffect(() => { load(""); }, [load]);
+  const load = useCallback(
+    (query: string) => {
+      api
+        .get<{ companies: CompanyRow[] }>(`/api/companies?scope=targets&q=${encodeURIComponent(query)}`)
+        .then((r) => setRows(r.data.companies))
+        .catch((e) => setError(e instanceof Error ? e.message : t("loadFailed")));
+    },
+    [t],
+  );
+  useEffect(() => {
+    load("");
+  }, [load]);
 
   return (
     <main>
       <h1 className="text-[1.35rem] font-extrabold tracking-tight mt-6">{t("heading")}</h1>
       <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-body)] mb-3">{t("intro")}</p>
       {/* INTERIM-WORDING */}
-      <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-body)] mb-3">{t("ourCompanyPre")}<Link className="text-[color:var(--accent)] font-bold" href="/our-company">{t("ourCompanyLink")}</Link>{t("ourCompanyPost")}</p>
+      <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-body)] mb-3">
+        {t("ourCompanyPre")}
+        <Link className="text-[color:var(--accent)] font-bold" href="/our-company">
+          {t("ourCompanyLink")}
+        </Link>
+        {t("ourCompanyPost")}
+      </p>
 
       <form
         className="flex gap-2 mb-3"
-        onSubmit={(e) => { e.preventDefault(); load(q.trim()); }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          load(q.trim());
+        }}
       >
         <input
           className="sizing-new-input flex-1"
@@ -49,10 +64,19 @@ export default function CompaniesPage() {
           placeholder={t("searchPlaceholder")}
           aria-label={t("searchAria")}
         />
-        <button className="bg-[color:var(--accent)] text-[color:var(--accent-fg)] rounded-lg px-4 py-2 text-[length:var(--fs-body)] font-bold cursor-pointer" type="submit">{t("search")}</button>
+        <button
+          className="bg-[color:var(--accent)] text-[color:var(--accent-fg)] rounded-lg px-4 py-2 text-[length:var(--fs-body)] font-bold cursor-pointer"
+          type="submit"
+        >
+          {t("search")}
+        </button>
       </form>
 
-      {error && <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)]">✕ {error}</p>}
+      {error && (
+        <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)]">
+          ✕ {error}
+        </p>
+      )}
       {!rows ? (
         <p className="text-[color:var(--muted-fg)]">{tc("loading")}</p>
       ) : rows.length === 0 ? (
@@ -65,15 +89,32 @@ export default function CompaniesPage() {
         <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
           <table className="data-table">
             <caption className="sr-only">{t("tableCaption")}</caption>
-            <thead><tr><th>{t("thName")}</th><th>{t("thDartCode")}</th><th>{t("thFactData")}</th><th>{t("thLastSync")}</th><th></th></tr></thead>
+            <thead>
+              <tr>
+                <th>{t("thName")}</th>
+                <th>{t("thDartCode")}</th>
+                <th>{t("thFactData")}</th>
+                <th>{t("thLastSync")}</th>
+                <th></th>
+              </tr>
+            </thead>
             <tbody>
               {rows.map((c) => (
                 <tr key={c.id}>
                   <td className="font-semibold">{c.name_ko}</td>
                   <td className="font-mono text-[length:var(--fs-caption)]">{c.dart_corp_code ?? "—"}</td>
                   <td>{c.fact_years > 0 ? t("factYears", { count: c.fact_years }) : t("noFactData")}</td>
-                  <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{c.latest_sync_at ? new Date(c.latest_sync_at).toLocaleDateString("ko-KR") : "—"}</td>
-                  <td><Link className="company-financial-link text-[color:var(--accent)] font-bold text-[length:var(--fs-body)] whitespace-nowrap" href={`/companies/${c.id}`}>{t("viewFinancials")}</Link></td>
+                  <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
+                    {c.latest_sync_at ? new Date(c.latest_sync_at).toLocaleDateString("ko-KR") : "—"}
+                  </td>
+                  <td>
+                    <Link
+                      className="company-financial-link text-[color:var(--accent)] font-bold text-[length:var(--fs-body)] whitespace-nowrap"
+                      href={`/companies/${c.id}`}
+                    >
+                      {t("viewFinancials")}
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>
