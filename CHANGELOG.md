@@ -6,6 +6,8 @@ lang_reason: source-material
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+
+- **[2026-12-11]**: feat(ui): Improve mobile touch targets for WACC source values while preserving adjacent table controls.
 - **[2026-12-11]**: feat(ui): **Improve mobile touch targets for risk status and financial analysis links**, while preserving inline prose links and desktop layouts.
 - **[2026-12-11]**: feat(ui): **Enlarge discrete phone navigation and icon controls to make them easier to tap**, while keeping links in running text unchanged.
 - **[2026-12-11]**: feat(ui): **Phone layouts and dialogs adapt to the dynamic viewport height**, with vh fallbacks for unsupported browsers. Dialogs share the 82% viewport cap, replacing prior 85% or 90% overrides; inner discovery lists retain their 60% cap.

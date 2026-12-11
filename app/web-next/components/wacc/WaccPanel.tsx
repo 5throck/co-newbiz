@@ -1286,6 +1286,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                 label: "WACC",
                 value: (
                   <SourceTooltip
+                    mobileTouchTarget
                     provenance={{
                       as_of: view.wacc.as_of,
                       source: view.wacc.rationale,
@@ -2187,6 +2188,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                     </td>
                     <td className="py-1.5 px-1.5 text-right tabular-nums font-semibold">
                       <SourceTooltip
+                        mobileTouchTarget
                         provenance={{
                           assumption_key: c.key,
                           as_of: c.as_of,

@@ -4908,10 +4908,10 @@ html:has(.dry-run-summary-bar) { scroll-padding-top: calc(var(--topbar-h) + 5.8r
   /* Discrete navigation links; prose links retain their inline layout. */
   .sidebar-brand, .sidebar-collapse-btn, .stage-source-link, .wiki-index-link,
   .wiki-toc-item, .opportunity-name-link, .project-list-link, .industry-icon-control,
-  .industry-name-control, .risk-source-link, .financial-analysis-link {
+  .industry-name-control, .risk-source-link, .financial-analysis-link, .source-figure.source-figure-mobile-target {
     min-height: var(--touch-target);
   }
-  .sidebar-collapse-btn, .industry-icon-control { min-width: var(--touch-target); }
+  .sidebar-collapse-btn, .industry-icon-control, .source-figure.source-figure-mobile-target { min-width: var(--touch-target); }
   /* Anchors and inline-block tabs keep their text vertically centred in the taller box. */
   /* The summary keeps its list-item display so the disclosure marker stays; its text sits at the top of the taller box. */
   .tab { display: inline-flex; align-items: center; }
