@@ -294,7 +294,7 @@ function StageTabsInner({ projectId }: { projectId: string }) {
         // F12: the link lands on S4 only — say so instead of implying S1~S4 (S1~S3
         // are reached through the stage rail's 이동 메뉴 above).
         <p className="mb-2 text-[length:var(--fs-caption)]">
-          <Link href={`/deals/${encodeURIComponent(sourceOppId)}/s4`} className="text-[color:var(--accent)] font-bold">
+          <Link href={`/deals/${encodeURIComponent(sourceOppId)}/s4`} className="stage-source-link text-[color:var(--accent)] font-bold">
             사업 기회 보기
           </Link>
           <span className="text-[color:var(--muted-fg)]">

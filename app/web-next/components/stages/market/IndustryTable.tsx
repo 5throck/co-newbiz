@@ -83,7 +83,7 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                           <button
                             type="button"
                             disabled={pinBusyId === ind.id}
-                            className={ind.pinned ? "text-[color:var(--amber-fg)]" : "text-[color:var(--muted-fg)] hover:text-[color:var(--amber-fg)]"}
+                            className={ind.pinned ? "industry-icon-control text-[color:var(--amber-fg)]" : "industry-icon-control text-[color:var(--muted-fg)] hover:text-[color:var(--amber-fg)]"}
                             title={ind.pinned ? t("unpinTheHomeIndustry") : t("pinAsHomeIndustryShown")}
                             aria-label={ind.pinned ? t("unpinP1", { p1: ind.name_ko }) : t("pinP1", { p1: ind.name_ko })}
                             aria-pressed={Boolean(ind.pinned)}
@@ -101,7 +101,7 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                           {onToggle && (
                             <button
                               type="button"
-                              className="text-[color:var(--muted-fg)] hover:text-[color:var(--fg)]"
+                              className="industry-icon-control text-[color:var(--muted-fg)] hover:text-[color:var(--fg)]"
                               title={expanded ? t("collapseLinkedIndustries") : t("expandLinkedIndustries")}
                               aria-expanded={expanded}
                               onClick={onToggle}
@@ -111,7 +111,7 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                           )}
                           <button
                             type="button"
-                            className={relation ? "text-left underline-offset-2 hover:underline" : "font-semibold text-left underline-offset-2 hover:underline"}
+                            className={relation ? "industry-name-control text-left underline-offset-2 hover:underline" : "industry-name-control font-semibold text-left underline-offset-2 hover:underline"}
                             title={t("openAnalysisReport")}
                             onClick={() => loadDetail(ind.id)}
                           >
