@@ -16,7 +16,22 @@ beforeAll(async () => {
       const now = new Date().toISOString();
       getDb(dbPath).run(
         "INSERT INTO opportunity (id, name, status, created_by, created_at, sketch_json, sketch_source, sketch_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        [id, "Mobile fixture", "assessed", analystId, now, JSON.stringify({ schema: 2, canvas: { keyPartners: [{ text: "Fixture partner" }] }, marketEntry: [], scenarios: [], keyRisks: [] }), "synthesis", now],
+        [
+          id,
+          "Mobile fixture",
+          "assessed",
+          analystId,
+          now,
+          JSON.stringify({
+            schema: 2,
+            canvas: { keyPartners: [{ text: "Fixture partner" }] },
+            marketEntry: [],
+            scenarios: [],
+            keyRisks: [],
+          }),
+          "synthesis",
+          now,
+        ],
       );
     },
   });
@@ -24,10 +39,21 @@ beforeAll(async () => {
   const login = await loginThroughUi(browser, app);
   const storageState = await login.context.storageState();
   await login.context.close();
-  context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: "ko-KR", storageState });
+  context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+    locale: "ko-KR",
+    storageState,
+  });
   page = await context.newPage();
 }, 180_000);
-afterAll(async () => { await context?.close(); await browser?.close(); await app?.stop(); });
+afterAll(async () => {
+  await context?.close();
+  await browser?.close();
+  await app?.stop();
+});
 
 async function checkScrollableRegion(selector: string): Promise<void> {
   const region = page.locator(selector);
@@ -40,7 +66,9 @@ async function checkScrollableRegion(selector: string): Promise<void> {
   await page.keyboard.press("ArrowRight");
   await page.waitForTimeout(300);
   expect(await region.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
-  expect(await region.evaluate((e) => document.activeElement === e && getComputedStyle(e).outlineStyle !== "none")).toBe(true);
+  expect(
+    await region.evaluate((e) => document.activeElement === e && getComputedStyle(e).outlineStyle !== "none"),
+  ).toBe(true);
 }
 
 describe("mobile contained content", () => {
@@ -56,7 +84,11 @@ describe("mobile contained content", () => {
   test("agent roster text wraps and a touch does not leave motion hover active", async () => {
     await visit(page, app, "/agents");
     const cell = page.locator(".cell-truncate").first();
-    const css = await cell.evaluate((e) => ({ whiteSpace: getComputedStyle(e).whiteSpace, overflowWrap: getComputedStyle(e).overflowWrap, visible: e.scrollHeight <= e.clientHeight }));
+    const css = await cell.evaluate((e) => ({
+      whiteSpace: getComputedStyle(e).whiteSpace,
+      overflowWrap: getComputedStyle(e).overflowWrap,
+      visible: e.scrollHeight <= e.clientHeight,
+    }));
     expect(css.whiteSpace).toBe("normal");
     expect(["anywhere", "break-word"]).toContain(css.overflowWrap);
     expect(css.visible).toBe(true);
@@ -64,9 +96,12 @@ describe("mobile contained content", () => {
     await visit(page, app, "/market");
     const card = page.locator(".card, .process-card, .market-industry-btn, .handoff-cta").first();
     expect(await card.count()).toBeGreaterThan(0);
-    const transformOnTouch = card.evaluate((element) => new Promise<string>((resolve) => {
-      element.addEventListener("pointerup", () => resolve(getComputedStyle(element).transform), { once: true });
-    }));
+    const transformOnTouch = card.evaluate(
+      (element) =>
+        new Promise<string>((resolve) => {
+          element.addEventListener("pointerup", () => resolve(getComputedStyle(element).transform), { once: true });
+        }),
+    );
     await card.tap();
     expect(await transformOnTouch).toBe("none");
   }, 90_000);
