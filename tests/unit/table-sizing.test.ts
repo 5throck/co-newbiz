@@ -309,10 +309,12 @@ describe("table column sizing guard", () => {
         expect: ["table-fixed-pct", "cell-truncate"],
       },
       {
+        // design 2026-10-11 Amendment 2026-12-11 — the notes cell uses the
+        // cell-reason-toggle reveal instead of cell-truncate (see also SizingMarketTabs below).
         file: "components/stages/route-decision/CompetitiveTab.tsx",
         label: "competitiveStructureKeyCompanies",
         tmin: "tmin-40",
-        expect: ["table-fixed-pct", "cell-truncate"],
+        expect: ["table-fixed-pct", "cell-reason-toggle"],
       },
       {
         file: "components/stages/route-decision/EvalTab.tsx",
@@ -330,7 +332,7 @@ describe("table column sizing guard", () => {
         file: "components/stages/market/SizingMarketTabs.tsx",
         label: "competitiveStructureKeyCompanies",
         tmin: "tmin-80",
-        expect: ["table-fixed-pct", "cell-truncate"],
+        expect: ["table-fixed-pct", "cell-reason-toggle"],
       },
       { file: "app/agents/page.tsx", label: "rosterTitle", tmin: "tmin-40", expect: ["table-fixed-pct"] },
       {

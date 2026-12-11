@@ -116,6 +116,9 @@ export function SizingOverviewTab({ ctx }: { ctx: SizingReportState }) {const t 
 
 export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {const t = useTranslations("stages.s1.sizingMarketTabs"); const tc = useTranslations("common");
   const { tab, matrix, canCurate, analysisId } = ctx;
+  // design 2026-10-11 Amendment 2026-12-11 — notes cells use the cell-reason-toggle
+  // reveal (LonglistTable convention: one expanded cell at a time, keyed by player name).
+  const [expandedNoteKey, setExpandedNoteKey] = useState<string | null>(null);
   return (
     <>{tab === "competitive" && (
         <section aria-label={tc("competitiveStructure")} className="market-section sizing-step">
@@ -172,7 +175,20 @@ export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {const
                       {hasCapacity && <td className="col-num tabular-nums">{pl.capacityMWe !== undefined ? pl.capacityMWe.toLocaleString() : "—"}</td>}
                       {hasProjectStatus && <td className="col-type">{pl.projectStatus ? <span className="status-chip status-in-progress">{pl.projectStatus}</span> : "—"}</td>}
                       {attrLabels.slice(0, 4).map((label) => <td key={label} className="col-type">{attrOf(pl, label)}</td>)}
-                      <td className="col-text cell-truncate text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{pl.note}</td>
+                      <td className="col-text text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                        {pl.note ? (
+                          <button
+                            type="button"
+                            className="cell-reason-toggle"
+                            aria-expanded={expandedNoteKey === pl.name}
+                            onClick={() => setExpandedNoteKey(expandedNoteKey === pl.name ? null : pl.name)}
+                          >
+                            {pl.note}
+                          </button>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

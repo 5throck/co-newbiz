@@ -4654,6 +4654,10 @@ html:has(.dry-run-summary-bar) { scroll-padding-top: calc(var(--topbar-h) + 5.8r
 .longlist-table th, .longlist-table td { padding-inline: var(--space-2); }
 .longlist-table .cell-primary { white-space: normal; overflow-wrap: anywhere; }
 .longlist-table .cell-reason-toggle { max-width: 100%; }
+/* Report notes cells (design 2026-10-11 Amendment 2026-12-11): the notes column is
+   wider than the longlist exclusion-reason column, so the toggle fills the cell
+   instead of the shared fixed 18rem. */
+.data-table .cell-reason-toggle { max-width: 100%; }
 .longlist-table .sizing-actions-cell { white-space: normal; }
 .longlist-table td { min-width: 0; }
 .longlist-table .ai-draft-chip { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
