@@ -116,7 +116,7 @@ function HeatmapView() {
             {heatmap.sources_status.map((s) => (
               <li key={s.source}>
                 <span className={`status-chip ${s.plotted > 0 ? "status-green" : "status-amber"}`}>{s.plotted > 0 ? t("plottedChip", { count: s.plotted }) : t("noRecord")}</span>
-                {" "}<Link href={`/projects/${encodeURIComponent(id)}${s.href}`} className="underline font-semibold">{s.label}</Link>
+                {" "}<Link href={`/projects/${encodeURIComponent(id)}${s.href}`} className="risk-source-link underline font-semibold">{s.label}</Link>
                 <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">{t("recordedCount", { count: s.recorded })}</span>
                 {s.hint && <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">→ {s.hint}</span>}
               </li>

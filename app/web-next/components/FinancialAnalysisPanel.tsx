@@ -216,7 +216,7 @@ export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
               </div>
               <div className="mt-3 flex gap-3 items-center flex-wrap">
                 <Link
-                  className="text-[color:var(--accent)] font-bold text-[length:var(--fs-body)] whitespace-nowrap"
+                  className="financial-analysis-link text-[color:var(--accent)] font-bold text-[length:var(--fs-body)] whitespace-nowrap"
                   href={`/companies/${company.id}`}
                 >
                   {t("openTheFullFinancialPerformance")}
@@ -258,7 +258,7 @@ export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
               </p>
               <Link
                 href={`/projects/${encodeURIComponent(projectId)}/business-case?tab=targets`}
-                className="text-[color:var(--accent)] font-bold text-[length:var(--fs-body)]"
+                className="financial-analysis-link text-[color:var(--accent)] font-bold text-[length:var(--fs-body)]"
               >
                 {t("openS8TargetSelection")}
               </Link>
