@@ -5,5 +5,6 @@
   "status": "implemented",
   "source": "manual",
   "created": "2026-11-05",
-  "last_updated": "2026-11-05"
+  "last_updated": "2026-12-11",
+  "review_notes": "PR #1114 — amendment 2026-12-11 (step-3 region-weight rationale grounding) implemented; body sections unchanged"
 }

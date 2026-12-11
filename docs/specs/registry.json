@@ -1704,7 +1704,7 @@
       "source": "manual",
       "created": "2026-11-05",
       "last_updated": "2026-12-11",
-      "review_notes": "PR #1113 — amendment 2026-12-11 (step-3 region-weight rationale grounding) implemented; body sections unchanged"
+      "review_notes": "PR #1114 — amendment 2026-12-11 (step-3 region-weight rationale grounding) implemented; body sections unchanged"
     },
     {
       "id": "2026-11-07-kill-criteria-stage-scoping-design",
@@ -2342,7 +2342,7 @@
       "source": "manual",
       "created": "2026-12-11",
       "last_updated": "2026-12-11",
-      "review_notes": "PR #1113"
+      "review_notes": "PR #1114"
     },
     {
       "id": "2026-12-11-region-degeneracy-detection-design",
