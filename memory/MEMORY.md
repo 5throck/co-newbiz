@@ -5,6 +5,7 @@
 | Date | Summary |
 |------|---------|
 | [2026-12-12](2026-12-12.md) | fix(ci): align i18n baseline and formatting |
+| [2026-12-12](2026-12-12.md) | feat(ui): reveal truncated notes via cell-reason-toggle in S1/S4 competitive tables |
 | [2026-12-11](2026-12-11.md) | feat(ui): single-row phone topbar with drawer utilities and topbar-height token |
 | [2026-12-10](2026-12-10.md) | fix(ui): wrap all unwrapped tables in the accessible table-scroll region and add design-lint rule 10 |
 | [2026-12-09](2026-12-09.md) | fix(ui): use the shared Button for undefined primary-button and outline-button classes |
