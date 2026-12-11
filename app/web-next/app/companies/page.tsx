@@ -73,7 +73,7 @@ export default function CompaniesPage() {
                   <td className="font-mono text-[length:var(--fs-caption)]">{c.dart_corp_code ?? "—"}</td>
                   <td>{c.fact_years > 0 ? t("factYears", { count: c.fact_years }) : t("noFactData")}</td>
                   <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{c.latest_sync_at ? new Date(c.latest_sync_at).toLocaleDateString("ko-KR") : "—"}</td>
-                  <td><Link className="text-[color:var(--accent)] font-bold text-[length:var(--fs-body)] whitespace-nowrap" href={`/companies/${c.id}`}>{t("viewFinancials")}</Link></td>
+                  <td><Link className="company-financial-link text-[color:var(--accent)] font-bold text-[length:var(--fs-body)] whitespace-nowrap" href={`/companies/${c.id}`}>{t("viewFinancials")}</Link></td>
                 </tr>
               ))}
             </tbody>

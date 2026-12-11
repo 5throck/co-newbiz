@@ -4908,10 +4908,12 @@ html:has(.dry-run-summary-bar) { scroll-padding-top: calc(var(--topbar-h) + 5.8r
   /* Discrete navigation links; prose links retain their inline layout. */
   .sidebar-brand, .sidebar-collapse-btn, .stage-source-link, .wiki-index-link,
   .wiki-toc-item, .opportunity-name-link, .project-list-link, .industry-icon-control,
-  .industry-name-control, .risk-source-link, .financial-analysis-link {
+  .industry-name-control, .risk-source-link, .financial-analysis-link,
+  .longlist-candidate-link, .company-financial-link {
     min-height: var(--touch-target);
   }
   .sidebar-collapse-btn, .industry-icon-control { min-width: var(--touch-target); }
+  .breadcrumb a { min-width: var(--touch-target); min-height: var(--touch-target); }
   /* Anchors and inline-block tabs keep their text vertically centred in the taller box. */
   /* The summary keeps its list-item display so the disclosure marker stays; its text sits at the top of the taller box. */
   .tab { display: inline-flex; align-items: center; }
@@ -4923,8 +4925,8 @@ html:has(.dry-run-summary-bar) { scroll-padding-top: calc(var(--topbar-h) + 5.8r
 
 @media (pointer: coarse) {
   @media (max-width: 880px) { /* design-token-exempt: breakpoint */
-    .stage-source-link, .wiki-index-link, .project-list-link, .risk-source-link, .financial-analysis-link { display: inline-flex; align-items: center; }
-    .financial-analysis-link { white-space: normal; }
+    .stage-source-link, .wiki-index-link, .project-list-link, .risk-source-link, .financial-analysis-link, .longlist-candidate-link, .company-financial-link, .breadcrumb a { display: inline-flex; align-items: center; }
+    .financial-analysis-link, .longlist-candidate-link, .company-financial-link { white-space: normal; }
     .wiki-toc-item, .opportunity-name-link { display: flex; align-items: center; }
   }
 }
