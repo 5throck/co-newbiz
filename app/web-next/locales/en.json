@@ -4346,7 +4346,13 @@
         "theMarket": "the market",
         "threeAxesAndTheAnalysis": "three axes, and the analysis direction follows where the industry sits in the value chain (upstream, midstream, downstream) — downstream industries must analyze downstream/2nd-tier downstream (demand) and upstream industries upstream/2nd-tier upstream (supply) for the demand-supply structure to be fully understood.",
         "candidateReviewNeeded": "Candidates requiring review:",
-        "candidateReason": { "unmatched": "no matching master", "ambiguous": "multiple matches", "duplicate": "duplicate industry", "invalid": "check name or relation", "conflict": "conflicts with existing relation" },
+        "candidateReason": {
+          "unmatched": "no matching master",
+          "ambiguous": "multiple matches",
+          "duplicate": "duplicate industry",
+          "invalid": "check name or relation",
+          "conflict": "conflicts with existing relation"
+        },
         "unmatchedCandidatesNotInThe": "Unmatched candidates (not in the industry master, cannot register — register them first in market analysis industry editing):",
         "upstreamSupply2Hops": "2nd-tier upstream (supply, 2 hops)",
         "valueChainLinkage": "Value chain linkage",
