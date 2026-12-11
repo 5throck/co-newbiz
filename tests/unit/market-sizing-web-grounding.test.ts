@@ -16,6 +16,13 @@ import { test, expect, describe, afterAll, beforeEach, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 // type-only fixture annotation (below) — import type is erased at runtime
 import type { TopDownConsensusSource } from "../../app/web-next/lib/market-sizing-pipeline.ts";
+// 순수 스키마·헬퍼 (llm.ts 의존 없음 — 정적 임포트 안전): 권역 퇴화 감지 설계의
+// 헬퍼(design 2026-12-11-region-degeneracy-detection)와 하위 호환 가드.
+import {
+  isCompleteSizingMatrix,
+  markDegenerateRegions,
+  type MatrixRegion,
+} from "../../app/web-next/lib/market-sizing.ts";
 
 const TEST_DB_PATH = "db/data/test-sizing-web-grounding.sqlite";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
@@ -39,6 +46,10 @@ const llmStub: {
   json: Record<string, unknown>;
   extractJson: Record<string, unknown>;
   prompts: string[];
+  /** 권역 퇴화 감지 전용 — 이 표식이 들어있는 프롬프트에는 JSON 파싱이 실패하는
+   *  원문을 돌려 cagrJson === null(오프라인 스켈레톤) 경로를 재현한다. 미설정이면
+   *  기존 동작 그대로라 기존 테스트와 무영향. */
+  notJsonMarkers?: string[];
 } = {
   armed: false,
   json: {},
@@ -60,6 +71,9 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
     llmStub.prompts.push(text);
     if (text.includes(EXTRACTION_MARKER)) {
       return Promise.resolve({ source: "llm" as const, text: JSON.stringify(llmStub.extractJson) });
+    }
+    if (llmStub.notJsonMarkers?.some((m) => text.includes(m))) {
+      return Promise.resolve({ source: "llm" as const, text: "스텁 원문 — JSON 아님" });
     }
     return Promise.resolve({
       source: "llm" as const,
@@ -296,6 +310,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     llmStub.prompts.length = 0;
     llmStub.json = {};
     llmStub.extractJson = { items: [] };
+    llmStub.notJsonMarkers = undefined;
     resetQuantSearchQueryCountForTests();
     setWebResearchOverrideForTests({ configured: false, sources: [] });
   });
@@ -322,6 +337,28 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     cagr: Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 0.05, seg_b: 0.05 }])),
     overrides: [],
   });
+
+  // ── 권역 퇴화 감지 스텁 재료 (design 2026-12-11-region-degeneracy-detection) ──
+  // 기준 stubCompletion은 모든 권역의 baseline·CAGR 행이 동일하다 — 그 자체가
+  // 퇴화 사례다. 음성 대조에는 권역별 서로 다른 행이 필요하므로, 정합 스케일·
+  // 3자리 라운딩 후에도 시그니처가 서로 붙지 않을 만큼 충분히 떨어뜨린다.
+  const distinctBaseline = Object.fromEntries(
+    REGION_CODES.map((r, i) => [r, { seg_a: 1.0 + i * 0.3, seg_b: 0.7 + i * 0.2 }]),
+  );
+  const distinctCagr = Object.fromEntries(
+    REGION_CODES.map((r, i) => [r, { seg_a: 0.03 + i * 0.012, seg_b: 0.06 + i * 0.008 }]),
+  );
+  // LLM 복제(메커니즘 2) 행 — 균일 폴백 값과도 정확히 일치시킬 수 있는 값.
+  const twinBaselineRow = { seg_a: 1.0, seg_b: 1.0 };
+  const twinCagrRow = { seg_a: 0.05, seg_b: 0.05 };
+  const omitRegion = (
+    rows: Record<string, Record<string, number>>,
+    code: string,
+  ): Record<string, Record<string, number>> => Object.fromEntries(Object.entries(rows).filter(([k]) => k !== code));
+  const stubWithRows = (
+    baseline: Record<string, Record<string, number>>,
+    cagr: Record<string, Record<string, number>>,
+  ) => ({ ...stubCompletion(baseline), baseline, cagr });
 
   const insertAnalysis = (nameKo: string): { aid: string; industryId: string } => {
     const indId = ulid();
@@ -898,5 +935,224 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     }
     // 근거처럼 읽히는 구 자리표시자("LLM 추정 배분")는 adjustment 필드에 더 이상 없다.
     expect(regions.every((r) => !r.adjustment.includes("LLM 추정 배분"))).toBe(true);
+  });
+
+  // ── 권역 퇴화 감지 (design 2026-12-11-region-degeneracy-detection) ──
+  test("퇴화 감지 1 — 권역 누락 시 그 권역만 valueOrigin 'fallback', 온전히 응답한 권역은 'llm'", async () => {
+    llmStub.json = stubWithRows(omitRegion(distinctBaseline, "mea"), omitRegion(distinctCagr, "mea"));
+    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    const { aid } = insertAnalysis("권역 누락 기원 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const regions = payloadOf(aid).matrix.regions as Array<{
+      code: string;
+      valueOrigin?: string;
+      degenerateWith?: string[];
+    }>;
+    // 누락 권역(mea)의 모든 셀은 균일 기준선·0.05 폴백 — fallback.
+    expect(regions.find((r) => r.code === "mea")?.valueOrigin).toBe("fallback");
+    for (const code of REGION_CODES.filter((c) => c !== "mea")) {
+      expect(regions.find((r) => r.code === code)?.valueOrigin).toBe("llm");
+    }
+    // 폴백 값이 다른 권역과 정확히 일치하지 않으므로 퇴화 그룹은 없다(음성 대조).
+    expect(regions.every((r) => r.degenerateWith === undefined)).toBe(true);
+    // 폴백 권역은 퇴화와 무관하게 요약·pendingInputs에 이름으로 남는다.
+    const s4 = payloadOf(aid).stepSummaries.find((s) => s.step === 4);
+    expect(s4?.summary).toContain("폴백 값 권역: mea — 검증 필요");
+    expect(s4?.summary).not.toContain("동일 값(퇴화)");
+    expect(s4?.pendingInputs).toContain("퇴화·폴백 권역 실제 수치 입력(mea)");
+  });
+
+  test("퇴화 감지 2 — LLM 복제 권역 3개는 서로의 코드로 그룹핑되고 상이 권역은 무영향이다", async () => {
+    // 메커니즘 2: LLM이 소수 권역의 행 전체를 복제 — origin은 llm이지만 퇴화다.
+    llmStub.json = stubWithRows(
+      { ...distinctBaseline, apac_ex_china: twinBaselineRow, mea: twinBaselineRow, latam_row: twinBaselineRow },
+      { ...distinctCagr, apac_ex_china: twinCagrRow, mea: twinCagrRow, latam_row: twinCagrRow },
+    );
+    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    const { aid } = insertAnalysis("LLM 복제 퇴화 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const regions = payloadOf(aid).matrix.regions as Array<{
+      code: string;
+      valueOrigin?: string;
+      degenerateWith?: string[];
+    }>;
+    expect(regions.find((r) => r.code === "apac_ex_china")?.degenerateWith).toEqual(["mea", "latam_row"]);
+    expect(regions.find((r) => r.code === "mea")?.degenerateWith).toEqual(["apac_ex_china", "latam_row"]);
+    expect(regions.find((r) => r.code === "latam_row")?.degenerateWith).toEqual(["apac_ex_china", "mea"]);
+    // 음성 대조 — 상이한 세 권역은 마커 없이 그대로다.
+    for (const code of ["china", "north_america", "europe"]) {
+      expect(regions.find((r) => r.code === code)?.degenerateWith).toBeUndefined();
+      expect(regions.find((r) => r.code === code)?.valueOrigin).toBe("llm");
+    }
+    // 복제 멤버 전원 origin llm — 그룹핑은 origin과 무관(두 필드가 서로를 함의하지 않는다).
+    expect(
+      ["apac_ex_china", "mea", "latam_row"].every((c) => regions.find((r) => r.code === c)?.valueOrigin === "llm"),
+    ).toBe(true);
+  });
+
+  test("퇴화 감지 2b — 혼합 기원: 누락(fallback) 권역도 저장 값이 정확히 같으면 같은 그룹에 들어간다", async () => {
+    // latam_row만 누락(균일 폴백 + 0.05), apac_ex_china·mea는 균일 폴백과 동일한
+    // 값(1.0/1.0, CAGR 0.05)을 LLM이 제시 — 정합 후 셋이 정확히 같은 시그니처.
+    llmStub.json = stubWithRows(
+      { ...omitRegion(distinctBaseline, "latam_row"), apac_ex_china: twinBaselineRow, mea: twinBaselineRow },
+      { ...omitRegion(distinctCagr, "latam_row"), apac_ex_china: twinCagrRow, mea: twinCagrRow },
+    );
+    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    const { aid } = insertAnalysis("혼합 기원 퇴화 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const regions = payloadOf(aid).matrix.regions as Array<{
+      code: string;
+      valueOrigin?: string;
+      degenerateWith?: string[];
+    }>;
+    const latam = regions.find((r) => r.code === "latam_row");
+    const apac = regions.find((r) => r.code === "apac_ex_china");
+    const mea = regions.find((r) => r.code === "mea");
+    expect(latam?.valueOrigin).toBe("fallback"); // 메커니즘 1
+    expect(apac?.valueOrigin).toBe("llm"); // 메커니즘 2
+    expect(mea?.valueOrigin).toBe("llm");
+    // origin이 갈려도 그룹핑은 된다 — 세 멤버 모두 나머지 둘을 기록.
+    expect(latam?.degenerateWith).toEqual(["apac_ex_china", "mea"]);
+    expect(apac?.degenerateWith).toEqual(["mea", "latam_row"]);
+    expect(mea?.degenerateWith).toEqual(["apac_ex_china", "latam_row"]);
+  });
+
+  test("퇴화 감지 3 — 퇴화 런의 step-4 요약·pendingInputs에 검증 마커가 있고 깨끗한 런에는 없다", async () => {
+    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    // 깨끗한 런 — 권역별 상이한 행, 전원 온전히 응답.
+    llmStub.json = stubWithRows(distinctBaseline, distinctCagr);
+    const { aid } = insertAnalysis("퇴화 없는 깨끗한 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const clean = payloadOf(aid);
+    const cleanS4 = clean.stepSummaries.find((s) => s.step === 4);
+    expect(cleanS4?.summary).not.toContain("동일 값(퇴화)");
+    expect(cleanS4?.summary).not.toContain("폴백 값 권역");
+    expect(cleanS4?.pendingInputs.some((p: string) => p.includes("실제 수치 입력"))).toBe(false);
+    const cleanRegions = clean.matrix.regions as Array<{ valueOrigin?: string; degenerateWith?: string[] }>;
+    expect(cleanRegions.every((r) => r.valueOrigin === "llm" && r.degenerateWith === undefined)).toBe(true);
+
+    // 퇴화 런 — 3개 권역 LLM 복제.
+    llmStub.json = stubWithRows(
+      { ...distinctBaseline, apac_ex_china: twinBaselineRow, mea: twinBaselineRow, latam_row: twinBaselineRow },
+      { ...distinctCagr, apac_ex_china: twinCagrRow, mea: twinCagrRow, latam_row: twinCagrRow },
+    );
+    const { aid: aid2 } = insertAnalysis("퇴화 마커 스텁 산업");
+    await expect(runSizingPipeline(db, aid2)).resolves.toBeUndefined();
+    const s4 = payloadOf(aid2).stepSummaries.find((s) => s.step === 4);
+    expect(s4?.summary).toContain(" 권역 3개 동일 값(퇴화): apac_ex_china, mea, latam_row — 검증 필요");
+    expect(s4?.pendingInputs).toContain("퇴화·폴백 권역 실제 수치 입력(apac_ex_china, mea, latam_row)");
+  });
+
+  test("퇴화 감지 3b — 오프라인 스켈레톤(cagrJson null): 전 권역 폴백·단일 퇴화 그룹, 요약에 마커", async () => {
+    // step-4 프롬프트만 JSON 파싱 실패로 떨어뜨려 cagrJson === null 스켈레톤 경로를
+    // 재현한다 — 특별 케이스 없이 같은 감지·표기가 적용되는 것(설계)이 단정이다.
+    llmStub.json = stubCompletion(Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 1.0, seg_b: 1.0 }])));
+    llmStub.notJsonMarkers = ["권역×세그먼트별 2026 기준 시장규모"];
+    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    const { aid } = insertAnalysis("스켈레톤 퇴화 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const payload = payloadOf(aid);
+    const regions = payload.matrix.regions as Array<{
+      code: string;
+      valueOrigin?: string;
+      degenerateWith?: string[];
+    }>;
+    expect(regions).toHaveLength(6);
+    for (const r of regions) {
+      expect(r.valueOrigin).toBe("fallback"); // 균일 폴백 + 0.05 — 정직한 판독
+      expect(r.degenerateWith).toHaveLength(5); // 6권역 전체가 하나의 퇴화 그룹
+    }
+    expect(regions.find((r) => r.code === "china")?.degenerateWith).toEqual([
+      "apac_ex_china",
+      "north_america",
+      "europe",
+      "mea",
+      "latam_row",
+    ]);
+    const s4 = payload.stepSummaries.find((s) => s.step === 4);
+    expect(s4?.summary).toContain(
+      " 권역 6개 동일 값(퇴화): china, apac_ex_china, north_america, europe, mea, latam_row — 검증 필요",
+    );
+    expect(s4?.pendingInputs).toContain(
+      "퇴화·폴백 권역 실제 수치 입력(china, apac_ex_china, north_america, europe, mea, latam_row)",
+    );
+  });
+});
+
+// ── markDegenerateRegions — 순수 헬퍼·저장 매트릭스 하위 호환 (설계 사례 4) ──
+describe("markDegenerateRegions — 정확 동등 그룹핑과 하위 호환", () => {
+  const SEGS = ["seg_a", "seg_b"];
+  const region = (code: string): MatrixRegion => ({ code, label: code, weight: 0, mix: {}, adjustment: "" });
+
+  test("정확히 동일한 baseline+CAGR 시그니처 권역끼리 묶고 서로의 코드를 기록한다", () => {
+    const regions = [region("a"), region("b"), region("c")];
+    const baseline = { a: { seg_a: 1.5, seg_b: 1.2 }, b: { seg_a: 1.5, seg_b: 1.2 }, c: { seg_a: 2.0, seg_b: 1.0 } };
+    const cagr = { a: { seg_a: 0.05, seg_b: 0.05 }, b: { seg_a: 0.05, seg_b: 0.05 }, c: { seg_a: 0.07, seg_b: 0.03 } };
+    markDegenerateRegions(regions, baseline, cagr, SEGS);
+    expect(regions[0].degenerateWith).toEqual(["b"]);
+    expect(regions[1].degenerateWith).toEqual(["a"]);
+    expect(regions[2].degenerateWith).toBeUndefined(); // 음성 대조 — 상이 권역 무영향
+  });
+
+  test("근접값(라운딩 지터)은 묶지 않는다 — 정확 동등만 플래그(설계 §Risks)", () => {
+    const regions = [region("a"), region("b")];
+    const baseline = { a: { seg_a: 1.001, seg_b: 1.0 }, b: { seg_a: 1.002, seg_b: 1.0 } };
+    const cagr = { a: { seg_a: 0.05, seg_b: 0.05 }, b: { seg_a: 0.05, seg_b: 0.05 } };
+    markDegenerateRegions(regions, baseline, cagr, SEGS);
+    expect(regions[0].degenerateWith).toBeUndefined();
+    expect(regions[1].degenerateWith).toBeUndefined();
+  });
+
+  test("단일 권역·전원 상이 — 마커 없이 no-op이고 재호출에 멱등이다", () => {
+    const single = [region("a")];
+    markDegenerateRegions(single, { a: { seg_a: 1, seg_b: 1 } }, { a: { seg_a: 0.05, seg_b: 0.05 } }, SEGS);
+    expect(single[0].degenerateWith).toBeUndefined();
+    const trio = [region("a"), region("b"), region("c")];
+    const row = { seg_a: 1, seg_b: 1 };
+    const cagrRow = { seg_a: 0.05, seg_b: 0.05 };
+    const baseline = { a: row, b: row, c: row };
+    const cagr = { a: cagrRow, b: cagrRow, c: cagrRow };
+    markDegenerateRegions(trio, baseline, cagr, SEGS);
+    expect(trio.map((r) => r.degenerateWith)).toEqual([
+      ["b", "c"],
+      ["a", "c"],
+      ["a", "b"],
+    ]);
+    markDegenerateRegions(trio, baseline, cagr, SEGS); // 멱등 — 기존 마커를 지우고 재설정
+    expect(trio.map((r) => r.degenerateWith)).toEqual([
+      ["b", "c"],
+      ["a", "c"],
+      ["a", "b"],
+    ]);
+  });
+
+  test("하위 호환 — 새 필드 없는 저장 매트릭스도 가드를 통과하고 헬퍼가 안전하게 no-op다", () => {
+    const legacyMatrix = {
+      industryLabel: "레거시",
+      provenance: "llm-estimate" as const,
+      anchor: { sources: [], total: 1 },
+      regions: [{ code: "china", label: "중국", weight: 100, mix: { seg_a: 100 }, adjustment: "—" }],
+      baseline2026: { china: { seg_a: 1 } },
+      cagrBase: { china: { seg_a: 0.05 } },
+      chainGrade: { grade: "C", statisticalHops: 0, note: "" },
+      chainDirection: { position: "downstream" as const, note: "", relatedIndustries: [] },
+      qualitative: { opportunityFactors: [], riskFactors: [] },
+      consistency: { bottomUpCagr: 5, topDownCagr: 5, tolerance: "t" },
+      crossValidation: [],
+      limitations: [],
+    };
+    // 새 필드가 없어도(선택 필드) 가드는 그대로 통과 — 구버전 매트릭스 렌더링 불변.
+    expect(isCompleteSizingMatrix(legacyMatrix)).toBe(true);
+    expect(() =>
+      markDegenerateRegions(legacyMatrix.regions, legacyMatrix.baseline2026, legacyMatrix.cagrBase, ["seg_a"]),
+    ).not.toThrow();
+    expect(legacyMatrix.regions[0].valueOrigin).toBeUndefined();
+    expect(legacyMatrix.regions[0].degenerateWith).toBeUndefined();
+    // 새 필드를 실은 매트릭스도 같은 가드를 통과한다(선택 필드 추가는 계약 확장).
+    const withFields = {
+      ...legacyMatrix,
+      regions: [{ ...legacyMatrix.regions[0], valueOrigin: "fallback" as const, degenerateWith: ["mea"] }],
+    };
+    expect(isCompleteSizingMatrix(withFields)).toBe(true);
   });
 });

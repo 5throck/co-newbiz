@@ -43,7 +43,7 @@ import {
   selectExclusionArm,
 } from "./calibration-sweep.ts";
 import { filterDuplicateDriverProposals } from "./name-similarity.ts";
-import { GENERIC_SEGMENTS, type AnchorSource, type SizingMatrix } from "./market-sizing.ts";
+import { GENERIC_SEGMENTS, markDegenerateRegions, type AnchorSource, type SizingMatrix } from "./market-sizing.ts";
 import { searchKsic } from "./ksic.ts";
 import { systemMessage, promptAgent } from "./prompts.ts";
 import { refreshAutoSizingLinks } from "./sizing-auto-link.ts";
@@ -1162,7 +1162,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         allocRegionContext,
     );
     const rawRegions = Array.isArray(allocJson?.regions) ? (allocJson!.regions as Array<Record<string, unknown>>) : [];
-    const regions = REGIONS.map((r) => {
+    const regions: SizingMatrix["regions"] = REGIONS.map((r) => {
       const found = rawRegions.find((x) => str(x.code) === r.code);
       const weight = num(found?.weight, Math.round(100 / REGIONS.length));
       const rawMix = (found?.mix && typeof found.mix === "object" ? found.mix : {}) as Record<string, unknown>;
@@ -1234,14 +1234,25 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     const scale = rawTotal > 0 ? anchorTotal / rawTotal : 0;
     const baseline2026: SizingMatrix["baseline2026"] = {};
     const cagrBase: SizingMatrix["cagrBase"] = {};
+    // 값 기원 추적 (design 2026-12-11-region-degeneracy-detection, 감지 1) — 셀
+    // 하나라도 균일 기준선 폴백 또는 0.05 CAGR 폴백으로 채워지면 그 권역은
+    // "fallback". 모든 셀이 LLM 응답에서 왔을 때만 "llm" — 부분 추정 권역이
+    // 온전히 추정된 것처럼 보이지 않게 하는 보수적 판정. 값 자체는 바꾸지 않고
+    // 기록만 한다(수선 금지 — 설계 경계).
+    const regionFallbackCell = new Map<string, boolean>();
     for (const r of REGIONS) {
+      let cellFellBack = false;
       baseline2026[r.code] = {} as SizingMatrix["baseline2026"][string];
       cagrBase[r.code] = {} as SizingMatrix["cagrBase"][string];
       for (const seg of segs) {
+        if (llmBaseline[r.code]?.[seg.code] === undefined || llmCagr[r.code]?.[seg.code] === undefined) {
+          cellFellBack = true;
+        }
         const v = (llmBaseline[r.code]?.[seg.code] ?? anchorTotal / (REGIONS.length * segs.length)) * scale;
         baseline2026[r.code][seg.code] = Math.round(v * 1000) / 1000;
         cagrBase[r.code][seg.code] = Math.min(0.25, Math.max(0, llmCagr[r.code]?.[seg.code] ?? 0.05));
       }
+      regionFallbackCell.set(r.code, cellFellBack);
     }
     // 최종 앵커 정합: 라운딩·결측 보간으로 어긋난 합계를 앵커에 정확히 스케일한다.
     const totalNow = REGIONS.reduce((a, r) => a + segs.reduce((b, seg) => b + baseline2026[r.code][seg.code], 0), 0);
@@ -1257,6 +1268,36 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // 메우지 않고 실행을 실패로 종료한다(DEC-20261104-06 item A; 헬퍼 주석 참조).
     // cagrJson === null(오프라인·LLM 장애)은 스켈레톤 경로라 방어 대상이 아니다.
     if (cagrJson !== null) assertUsableBaseline(rawTotal, totalNow);
+    // 퇴화 그룹핑 + 값 기원 부착 (design 2026-12-11-region-degeneracy-detection,
+    // 감지 2·3) — 최종 앵커 정합(스케일·라운딩)이 끝난 저장 값, 즉 UI가 소비하는
+    // 바로 그 값 기준으로 판정한다. 오프라인 스켈레톤 경로(cagrJson === null)도
+    // 예외 없이 전 권역이 하나의 폴백·퇴화 그룹이 된다 — 그것이 정직한 판독이며
+    // 특별 케이스는 없다. 값 수선(지터·재분배)은 금지 — 기록과 표기만 한다.
+    markDegenerateRegions(
+      regions,
+      baseline2026,
+      cagrBase,
+      segs.map((s) => s.code),
+    );
+    for (const r of regions) r.valueOrigin = regionFallbackCell.get(r.code) ? "fallback" : "llm";
+    // 정직 표기 — 퇴화 그룹은 동일 값 사실을, 그룹에 끼지 못한 폴백 권역은 폴백
+    // 사실을 이름으로 밝힌다(폴백 셀은 LLM 추정이 아니다). 요약 본문은 LLM이 다시
+    // 쓰므로 저장된 문자열에 직접 덧붙인다(step 2 실질 단일 소스 가드와 같은 패턴).
+    const degenerateGroups: string[][] = [];
+    const groupedCodes = new Set<string>();
+    for (const r of regions) {
+      if (groupedCodes.has(r.code) || !r.degenerateWith?.length) continue;
+      const group = [r.code, ...r.degenerateWith];
+      degenerateGroups.push(group);
+      for (const c of group) groupedCodes.add(c);
+    }
+    const fallbackOnly = regions
+      .filter((r) => r.valueOrigin === "fallback" && !groupedCodes.has(r.code))
+      .map((r) => r.code);
+    const flaggedCodes = [...degenerateGroups.flat(), ...fallbackOnly];
+    const degeneracyNote =
+      degenerateGroups.map((g) => ` 권역 ${g.length}개 동일 값(퇴화): ${g.join(", ")} — 검증 필요`).join("") +
+      (fallbackOnly.length ? ` 폴백 값 권역: ${fallbackOnly.join(", ")} — 검증 필요` : "");
     const bandOverrides: SizingMatrix["bandOverrides"] = {};
     if (Array.isArray(cagrJson?.overrides)) {
       for (const o of cagrJson!.overrides as Array<Record<string, unknown>>) {
@@ -1272,10 +1313,17 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       "셀별 CAGR·시나리오 밴드",
       `${REGIONS.length * segs.length}개 셀 CAGR·기준선 확정(앵커 ${anchorTotal.toFixed(2)}B 스케일 보정). 밴드 오버라이드 ${Object.keys(bandOverrides).length}개.`,
     );
+    // 요약은 summarize 반환 후 저장 문자열에 직접 덧붙인다 — LLM 재작성에
+    // 뭉개지지 않고 퇴화·폴백 사실이 보장된다(step 2 가드와 같은 패턴).
+    if (degeneracyNote) s4.summary += degeneracyNote;
     stepSummaries.push({
       step: 4,
       ...s4,
-      pendingInputs: ["셀별 CAGR 근거(소스) 입력", " wider band 오버라이드 근거 문서화"],
+      pendingInputs: [
+        "셀별 CAGR 근거(소스) 입력",
+        " wider band 오버라이드 근거 문서화",
+        ...(flaggedCodes.length ? [`퇴화·폴백 권역 실제 수치 입력(${flaggedCodes.join(", ")})`] : []),
+      ],
     });
 
     // ── Step 5: consistency check (computed, not asked) ──
