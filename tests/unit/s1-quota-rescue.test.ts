@@ -402,9 +402,10 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     expect(withUrl.length).toBeGreaterThanOrEqual(1);
     expect(withUrl.some((s) => s.sourceUrl === SOURCES[0].url)).toBe(true);
 
-    // R7 cost bound — 3+2+3 tracked queries: the 2 consensus queries are skipped
-    // because the step 5-B forecast already supplies the consensus source
-    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(8);
+    // R7 cost bound — 3+2(step 3 region-alloc batch)+2+3 tracked queries: the 2
+    // consensus queries are skipped because the step 5-B forecast already
+    // supplies the consensus source
+    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(10);
   });
 
   test("AC-2 — fully-blocked base chain + playwright override: the consensus source is the headless source", async () => {
@@ -433,8 +434,9 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
         (s) => !s.sourceUrl?.startsWith("https://headless.example.com"),
       ),
     ).toBe(true);
-    // R7 cost bound — headless reuses the same queries; consensus search skipped (single source)
-    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(8);
+    // R7 cost bound — headless reuses the same queries (incl. the step 3 batch);
+    // consensus search skipped (single source)
+    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(10);
   });
 
   test("AC-3 regression — fully-blocked + playwright disabled: the original R7 degradation, byte for byte", async () => {
@@ -454,8 +456,8 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     expect(matrix.consistency.topDownCagr).toBe(0);
     expect(matrix.consistency.source).toBeUndefined();
     expect(referenceRows(industryId)).toHaveLength(0);
-    // R7 cost bound unchanged
-    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(10);
+    // R7 cost bound — same full-run total incl. the step 3 region-alloc batch (amendment 2026-12-11)
+    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(12);
   });
 });
 

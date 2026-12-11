@@ -606,7 +606,7 @@ const SIZING_PLAYWRIGHT_QUERIES = 2;
  *  2026-11-13-profile-headless-fallback §4의 S1 확장) — 미주입 시 오늘과 같은
  *  체인(헤드리스 없음). */
 /** export는 계약 테스트 전용 시임(getQuantSearchQueryCountForTests 계열과 같은
- *  취지) — 프로덕션 호출은 이 파일 안의 4개 단계뿐이다. */
+ *  취지) — 프로덕션 호출은 이 파일 안의 5개 단계뿐이다. */
 export async function quantitativeExcerpts(
   queries: string[],
   opts: { deadlineAt?: number } = {},
@@ -627,7 +627,7 @@ export async function quantitativeExcerpts(
   }
 }
 
-// R7 비용 상한 관측 시임 — 정량 단계(step 2/4/5/5-B) 검색 질의수 카운터. 프로덕션
+// R7 비용 상한 관측 시임 — 정량 단계(step 2/3/4/5/5-B) 검색 질의수 카운터. 프로덕션
 // 로직에는 영향이 없다(카운트만 기록). web-research.ts의 setWebResearchClockForTests
 // 계열 시임과 같은 취지다.
 let quantSearchQueryCount = 0;
@@ -1061,11 +1061,50 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       note: "웹 검색 발췌에서 추출한 시장규모 추정치 — 원문 확인 전",
     }));
     anchorSources.push(...anchorWebEntries);
+    // 동일 소스 중복 통합 (design 2026-12-11-anchor-source-dedup) — LLM 선험 풀과
+    // 웹 접지 풀 사이, 그리고 각 풀 내부에서 같은 출처가 두 번 이상 들어올 수
+    // 있다. 그대로 두면 같은 보고서가 이상치 기준(중앙값)과 합의 평균에서 여러
+    // 번 표를 행사하므로, 이상치 제외·평균 재계산 **전에** 보정 매처
+    // isRetiredSource(폐기 시스템과 같은 동일성 원시 — API 불변)를 실행 중인
+    // 보관 목록 대조로 재사용해 통합한다. 우선순위: 웹 접지 > LLM 선험(풀은
+    // LLM 먼저·웹 나중으로 합쳐지므로 배열 순서가 아닌 우선순위 순서로
+    // 평가한다), 동일 계층에서는 먼저 온 항목이 이긴다. 패배 항목은 배열
+    // 위치를 유지한 채 excluded로 뒤집혀 취소선으로 렌더링된다(UI 변경 없음).
+    const llmEntryCount = anchorSources.length - anchorWebEntries.length;
+    const dedupKept: Array<{ label: string; url: string | null; web: boolean }> = [];
+    const dedupLosers = new Map<AnchorSource, string>(); // 패배 항목 → 덧붙일 통합 문구
+    const dedupOnce = (s: AnchorSource, isWeb: boolean): void => {
+      const identity = { label: s.label, url: s.sourceUrl ?? null };
+      const kept = dedupKept.find((k) => isRetiredSource([k], identity));
+      if (kept) {
+        // 중복 패배 — 이미 보관된(더 높은 우선순위) 항목으로 통합된다. 승자가
+        // 웹 접지 항목이고 탈락자가 LLM 선험이면 계층 간 통합 문구를 쓴다.
+        dedupLosers.set(
+          s,
+          !isWeb && kept.web
+            ? " — 동일 소스 중복 — 웹 접지 항목으로 통합"
+            : ` — 동일 소스 중복 — ${kept.label}과(와) 통합`,
+        );
+        return;
+      }
+      dedupKept.push({ ...identity, web: isWeb });
+    };
+    // 우선순위 1 — 웹 접지 항목(원래 상대 순서 유지), 2 — LLM 선험 항목.
+    for (const s of anchorSources.slice(llmEntryCount)) dedupOnce(s, true);
+    for (const s of anchorSources.slice(0, llmEntryCount)) dedupOnce(s, false);
+    for (const [s, mergeNote] of dedupLosers) {
+      s.status = "excluded";
+      s.note += mergeNote;
+    }
     // 결정론적 이상치 제외 — LLM 판단과 무관하게 소스 추정치의 중앙값 대비 3배 이상
     // 벗어나면 기계적으로 excluded 처리한다(교차 산정의 이상치 제외 규칙 하한).
     // 방법론상 다중 소스 규모가 수십 배 발산할 수 있으므로(예: 시장 정의 범위 차이)
     // 이 규칙은 앵커 산입에서 튀는 소스를 강제로 걸러내는 역할만 한다.
-    const estimates = anchorSources.map((s) => s.estimate).sort((a, b) => a - b);
+    // 통합 패배 항목은 중앙값 산정에서도 한 표가 아니다(위 통합의 취지 — 승자만 표).
+    const estimates = anchorSources
+      .filter((s) => !dedupLosers.has(s))
+      .map((s) => s.estimate)
+      .sort((a, b) => a - b);
     const median = estimates.length ? estimates[Math.floor(estimates.length / 2)] : 0;
     if (median > 0) {
       for (const s of anchorSources) {
@@ -1087,6 +1126,12 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       "기준 시장규모 산정",
       `앵커 $${anchorTotal.toFixed(2)}B, 소스 ${anchorSources.length}개(제외 ${anchorSources.filter((s) => s.status === "excluded").length}개). LLM 추정 — 검증 전.`,
     );
+    // 실질 단일 소스 가드 (design 2026-12-11-anchor-source-dedup) — 중복 통합과
+    // 이상치 제외를 거쳐 합의 소스가 2개 미만이면 이 평균은 다중 소스 교차가
+    // 아니다(1개·0개 모두 포함 — 0개 폴백 r2(median || 1.0)은 위에서 불변).
+    // 요약 본문은 LLM이 다시 쓰므로 저장된 요약 문자열에 직접 덧붙인다 —
+    // 문구가 재작성에 뭉개지지 않고 단일 출처 수치임이 보장된다.
+    if (consensusSources.length < 2) s2.summary += " 실질 단일 소스 — 교차 아님";
     stepSummaries.push({
       step: 2,
       ...s2,
@@ -1095,9 +1140,26 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
 
     // ── Step 3: region weights + segment mixes ──
     advance(3);
+    // Amendment 2026-12-11 — step 3 권역 배분 접지(맥락 전용, R6 준수). 이 설계의
+    // 그라운딩이 닿지 않던 마지막 정량 단계다. step 4의 성장 전망 블록과 같은
+    // 형식으로 권역 점유율향 발췌 배치를 수집해 프롬프트에 주입한다. 발췌에서
+    // 가중치·믹스 값을 배정하는 것은 명시적으로 금지(가짜 정밀도 방지)하며, 값의
+    // 산출 책임은 기존대로 LLM에 둔다. 발췌가 비면(검색 실패·쿼터 초과) 블록을
+    // 생략해 기존 동작으로 정확히 열화한다(R7 — 새 고장 경로 없음).
+    const allocExcerpts = await quantitativeExcerpts([
+      `${industry} market share by region`,
+      `${industry} regional revenue split north america europe china`,
+    ]);
+    const allocRegionContext = allocExcerpts.length
+      ? `\n\n[권역 배분 발췌 — 참고 맥락 전용] 아래 발췌는 권역별 점유율·지리 구조 판단의 배경 자료입니다. 가중치·믹스 값을 이 발췌에서 그대로 배정하지 말 것(가짜 정밀도 방지) — 권역별 값은 아래 수요·보정 제약과 산업 지식으로 추정하세요:\n` +
+        allocExcerpts.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.snippet.slice(0, 400)}`).join("\n")
+      : "";
     const allocJson = await askJsonTracked(
       industry,
-      `권역별 가중치와 세그먼트 믹스를 추정하세요. JSON: {"regions":[{"code":"china|apac_ex_china|north_america|europe|mea|latam_row","weight":26,"mix":{"${segs[0].code}":40,"${segs[1].code}":35${segs[2] ? `,"${segs[2].code}":25` : ""},"adjustment":"조정 근거 한 문장"}]}. 6개 권역 모두 포함, weight 합계 100, 각 권역의 mix 키는 ${segs.map((x) => x.code).join("|")} 전체이고 합계 100.`,
+      `권역별 가중치와 세그먼트 믹스를 추정하세요. JSON: {"regions":[{"code":"china|apac_ex_china|north_america|europe|mea|latam_row","weight":26,"mix":{"${segs[0].code}":40,"${segs[1].code}":35${segs[2] ? `,"${segs[2].code}":25` : ""},"adjustment":"조정 근거 한 문장 — 어느 수요처(전방) 산업의 지리, 어느 보정 드라이버, 또는 어느 발췌 [n]에 기댔지"}]}. 6개 권역 모두 포함, weight 합계 100, 각 권역의 mix 키는 ${segs.map((x) => x.code).join("|")} 전체이고 합계 100. adjustment에 성의 없거나 자리표시자성 텍스트("LLM 추정" 등 근거 없는 문구)는 계약 위반이다 — 실제 근거를 한 문장으로 말할 것.` +
+        demandLine +
+        calibrationConstraints +
+        allocRegionContext,
     );
     const rawRegions = Array.isArray(allocJson?.regions) ? (allocJson!.regions as Array<Record<string, unknown>>) : [];
     const regions = REGIONS.map((r) => {
@@ -1111,7 +1173,10 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         label: r.label,
         weight,
         mix,
-        adjustment: `${str(found?.adjustment, "LLM 추정 배분")} — 검증 전`,
+        // Amendment 2026-12-11 — 솔직한 폴백. adjustment 생략은 "근거를 말하지
+        // 않았다"는 사실로 표기한다(근거처럼 읽히는 자리표시자 금지) — step 3의
+        // pendingInput("인접 공시시장 프록시로 가중치 검증")과 정합.
+        adjustment: `${str(found?.adjustment, "근거 미제공 — LLM 추정 가중치, 인접 공시 프록시 검증 필요")} — 검증 전`,
       };
     });
     const s3 = await summarize(
