@@ -147,7 +147,7 @@ export function LonglistTable({
                       <td className="cell-primary">
                         <a
                           href={`/brownfield/targets/${encodeURIComponent(tgt.id)}`}
-                          className="font-semibold text-[color:var(--fg)] underline-offset-2 hover:underline"
+                          className="longlist-candidate-link font-semibold text-[color:var(--fg)] underline-offset-2 hover:underline"
                           title={t("goesToTheCandidateDetail")}
                         >
                           {tgt.company_name}
