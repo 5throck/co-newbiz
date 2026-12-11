@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-12](2026-12-12.md) | feat(ui): reveal truncated notes via cell-reason-toggle in S1/S4 competitive tables |
 | [2026-12-11](2026-12-11.md) | feat(ui): single-row phone topbar with drawer utilities and topbar-height token |
 | [2026-12-10](2026-12-10.md) | fix(ui): wrap all unwrapped tables in the accessible table-scroll region and add design-lint rule 10 |
 | [2026-12-09](2026-12-09.md) | fix(ui): use the shared Button for undefined primary-button and outline-button classes |
@@ -12,7 +13,7 @@
 | [2026-12-06](2026-12-06.md) | chore(trail): adopt trail learnings workflow + retain memory archive |
 | [2026-12-05](2026-12-05.md) | chore(codex): increase project instruction limit |
 | [2026-12-05](2026-12-05.md) | chore(upgrade): template upgrade wave 2026-12-04 (adopt-template dispositions) |
-| [2026-12-04](2026-12-04.md) | fix(s1): single external source for growth checks and full reference removal |
+| 2026-12-04 | fix(s1): single external source for growth checks and full reference removal |
 | 2026-12-03 | chore(toolchain): python key, setup-python read-step, bun image ARG |
 | 2026-12-02 | fix(ci): raise docker publish job timeout to 45m for QEMU arm64 build |
 | 2026-12-01 | ci(ci): workspace sync (8 files) |

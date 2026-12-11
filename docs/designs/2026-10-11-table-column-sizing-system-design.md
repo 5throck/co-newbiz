@@ -4,6 +4,8 @@ status: approved
 date: 2026-10-11
 owner: platform-lead
 domain: technical
+lang: ko
+lang_reason: source-material
 ---
 
 # Table column sizing system
@@ -250,3 +252,35 @@ user; redesign of table content or labels; changing the content-sized allowlist 
 - `.dd-table` keeps `min-width: 0` below 641 px so the card stack is not forced to `--table-min`; the mobile
   `display: table` rule excludes `.dd-table`.
 - Members table `min-width` moved from 54rem to the nearest token `tmin-56`.
+
+## Amendment 2026-12-11 — report notes cells: truncated free-text must have a keyboard/touch-reachable reveal
+
+**Conclusion.** Free-text notes cells in report tables must not rely on bare `.cell-truncate`:
+truncated content with no reveal affordance is unreadable. These cells adopt the established
+`.cell-reason-toggle` click/focus reveal instead of `.cell-truncate`.
+
+**Defect.** Two report tables render AI-generated free-text notes as a single-line ellipsis with no
+reveal mechanism, contrary to A.4's free-text rule (wrap allowed; a show-more affordance where text
+routinely exceeds the clamp):
+
+- S1 market analysis, competitive-structure key companies — notes cell
+  (`app/web-next/components/stages/market/SizingMarketTabs.tsx:175`).
+- S4 route decision, competitive structure — notes cell
+  (`app/web-next/components/stages/route-decision/CompetitiveTab.tsx:44`).
+
+The notes are sentences that routinely exceed one line. A hover `title` tooltip was already ruled
+out when this doc was written: touch and keyboard users cannot reach it.
+
+**Decision** (user-approved 2026-12-11). These cells use the `.cell-reason-toggle` pattern
+(`app/web-next/app/styles.css` ~2773, introduced by the 2026-10-22 review follow-up
+품평회 2026-10-22 잔여 #2; usage example `components/stages/brownfield/LonglistTable.tsx` ~160):
+the cell renders a button carrying the truncated text; clicking or focusing it sets
+`aria-expanded="true"` and unwraps the full text. This generalises the exclusion-reason toggle from
+the S6/S7 longlist to report tables. A.4's identifier/name rule (`.cell-truncate` + `title`) is
+unchanged and continues to apply only to identifier and name columns.
+
+**Implementation note.** The shared `.cell-reason-toggle` carries a fixed `max-width: 18rem` sized
+for the longlist column. The notes columns here are wider, so a small variant is expected that lets
+the button fill the cell width — a full-cell-width modifier or a table-scoped override, cf. the
+existing `.longlist-table .cell-reason-toggle { max-width: 100%; }`. Exact class naming is left to
+the implementation row; button semantics, `aria-expanded` and focus behaviour stay shared.

@@ -2,6 +2,7 @@
 
 // Split from components/stages/RouteDecisionStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import Link from "next/link";
+import { useState } from "react";
 import { ColGroup } from "../../ui.tsx";
 import { S4_COMPETITIVE_COL_PCT } from "./constants.ts";
 import type { RouteDecisionStageState } from "./useRouteDecision.ts";
@@ -10,6 +11,9 @@ import { useTranslations } from "next-intl";
 
 export function CompetitiveTab({ ctx, selected }: { ctx: RouteDecisionStageState; selected: OpportunityRow }) {const t = useTranslations("stages.s4.competitiveTab"); const tc = useTranslations("common");
   const { tab, advisory } = ctx;
+  // design 2026-10-11 Amendment 2026-12-11 — notes cells use the cell-reason-toggle
+  // reveal (LonglistTable convention: one expanded cell at a time, keyed by player name).
+  const [expandedNoteKey, setExpandedNoteKey] = useState<string | null>(null);
   return (
     <>{tab === "competitive" && (
         <div className="card">
@@ -41,7 +45,20 @@ export function CompetitiveTab({ ctx, selected }: { ctx: RouteDecisionStageState
                               {p.tier === "leader" ? t("leader") : p.tier === "challenger" ? t("challenger") : t("niche")}
                             </span>
                           </td>
-                          <td className="cell-truncate text-[length:var(--fs-caption)]">{p.note}</td>
+                          <td className="text-[length:var(--fs-caption)]">
+                            {p.note ? (
+                              <button
+                                type="button"
+                                className="cell-reason-toggle"
+                                aria-expanded={expandedNoteKey === p.name}
+                                onClick={() => setExpandedNoteKey(expandedNoteKey === p.name ? null : p.name)}
+                              >
+                                {p.note}
+                              </button>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
