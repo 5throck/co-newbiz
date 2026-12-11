@@ -64,7 +64,7 @@
     "setup:python": "bun scripts/co-newbiz/setup-python-env.ts",
     "manual:capture": "bun scripts/co-newbiz/manual-capture.ts",
     "test:scripts": "bun scripts/test-runner.ts scripts",
-    "test:coverage": "mkdir -p coverage tests/.temp/worker-0 && TEST_TEMP_DIR=tests/.temp/worker-0 WORKER_ID=0 bun test --timeout=30000 --coverage --coverage-reporter=lcov --coverage-reporter=text --coverage-dir=coverage tests/unit",
+    "test:coverage": "mkdir -p coverage tests/.temp/worker-0 && TEST_TEMP_DIR=tests/.temp/worker-0 WORKER_ID=0 bun test --isolate --timeout=30000 --coverage --coverage-reporter=lcov --coverage-reporter=text --coverage-dir=coverage tests/unit",
     "coverage:check": "bun scripts/coverage-baseline.ts",
     "typecheck": "tsc -p tsconfig.core.json --noEmit && bun scripts/typecheck-baseline.ts",
     "typecheck:core": "tsc -p tsconfig.core.json --noEmit",
