@@ -114,7 +114,7 @@ export function ProjectsView() {
                   <td className="font-semibold">{p.project_no}</td>
                   <td>
                     {p.project_name ? (
-                      <Link href={`/projects/${p.id}`} className="text-[color:var(--accent)] font-semibold">
+                      <Link href={`/projects/${p.id}`} className="project-list-link text-[color:var(--accent)] font-semibold">
                         {p.project_name}
                       </Link>
                     ) : (

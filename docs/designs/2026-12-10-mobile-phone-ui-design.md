@@ -127,6 +127,16 @@ Dependency notes. PR-1 first because M-01 is a blocker with a CSS-only fix. PR-2
 - Scope of the media query is decision 5.e. The compound query leaves iPad landscape (wider than 880) untouched.
 - Acceptance: under phone emulation, for every route in the list, every visible `a[href]`, `button`, `summary`, `[role=tab]`, `input`, `select` and `textarea` outside the exemptions has height at least 44 px (tolerance 0.5 px), icon-only controls also width at least 44 px; the count of violations per route is reported and must be zero.
 
+### 4.5.1 Follow-up: remaining phone touch targets
+
+The PR-3 target acceptance remains open. On current main `a7d20fd7`, a fresh isolated, seeded 76-route sweep at 390 x 844 with touch mobile emulation found 141 visible targets shorter than 43.5 CSS px by the original measurement heuristic, plus the 36 px sidebar brand when the drawer is open. The 141 is a sum of route appearances, not a count of distinct controls: it includes 62 wiki links and 32 appearances of one project navigation class. The sweep reports 134 anchors and seven buttons. The original inline-link exemption heuristic uses parent text and is not a WCAG conformance determination. Investigate each affected component and report true in-flow text links separately; do not claim every measured item violates WCAG.
+
+- Preserve the PR-3 coarse-pointer and 880 px boundary and use `--touch-target`; leave desktop and 1024 px touch layouts unchanged. Do not change `.btn-sm` font size or padding under ADR-0083.
+- Address discrete navigation links, including the drawer brand and project navigation, and action buttons with explicit component-specific classes or wrappers. Size the interactive box itself, not only its parent. Preserve accessible names, keyboard focus, semantics, and navigation.
+- Inspect wiki links by rendered context. Links that form independent navigation rows may use a block or flex hit area; links embedded in prose keep their inline layout. Do not apply global `a` selectors or classify exemptions by CSS alone.
+- Treat the source-figure action and remaining small text buttons individually. Do not enlarge an inline action in a way that overlaps text or adjacent controls; document any element deferred for a reasoned design decision.
+- Acceptance: repeat the same seeded route sweep at 360 x 740, 390 x 844, 430 x 932 and 844 x 390; record route appearances and distinct component sites separately. Manually classify apparent exceptions. Require each modified discrete control to reach 43.5 px height, and icon-only controls both dimensions, and verify no horizontal overflow. On 1280 px fine pointer and 1024 px touch, verify no new sizing. Exercise taps and keyboard focus for representative wiki, project, drawer and button targets, and preserve the PR-3 input-font behavior. Capture before/after evidence and record real iOS Safari as unverified unless checked on-device.
+
 ### 4.6 M-09 Canvas scroll region (PR-4)
 
 - Decision: wrap `.bms-canvas` in the existing `.table-scroll` pattern (`role="region"`, `tabIndex={0}`, an `aria-label` from the locale catalog) at `components/SketchCanvas.tsx:120`. No new CSS, no reflow of the nine business-model blocks (their spatial layout carries meaning). `.table-scroll` already provides `overflow-x: auto; max-width: 100%`.

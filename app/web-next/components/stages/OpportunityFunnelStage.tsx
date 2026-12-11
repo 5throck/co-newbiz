@@ -795,7 +795,7 @@ export function OpportunityFunnelStage({
                       <td>
                         <Link
                           href={`/opportunities/${encodeURIComponent(o.id)}`}
-                          className="block cell-truncate font-semibold text-left underline-offset-2 hover:underline"
+                          className="opportunity-name-link block cell-truncate font-semibold text-left underline-offset-2 hover:underline"
                           title={o.name}
                         >
                           {o.name}

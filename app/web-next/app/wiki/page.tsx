@@ -86,7 +86,7 @@ export function WikiIndexView() {
                 <ul className="wiki-group-items">
                   {g.items.map((item) => (
                     <li key={item.slug}>
-                      <Link href={`/wiki/${item.slug}`}>{item.title}</Link>
+                      <Link className="wiki-index-link" href={`/wiki/${item.slug}`}>{item.title}</Link>
                     </li>
                   ))}
                 </ul>
