@@ -1517,7 +1517,9 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                   {t("refresh")}
                 </button>
               </div>
-              <p className="mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("referenceValuesAreProposalsAfter")}</p>
+              <p className="mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                {t("referenceValuesAreProposalsAfter")}
+              </p>
             </section>
           )}
           {sugg && sugg.suggestions.length === 0 && (
@@ -1680,7 +1682,10 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                                     isErp
                                       ? t("erpApplyAria", { source: r.source_label ?? "", value: r.value.toFixed(2) })
                                       : isTax
-                                        ? t("taxRateApplyAria", { source: taxBracketText(r), value: r.value.toFixed(2) })
+                                        ? t("taxRateApplyAria", {
+                                            source: taxBracketText(r),
+                                            value: r.value.toFixed(2),
+                                          })
                                         : r.key === "credit_spread" && r.rating
                                           ? t("creditApplyAria", {
                                               rating: r.rating,

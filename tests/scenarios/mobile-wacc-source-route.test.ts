@@ -9,7 +9,9 @@ let storage: any;
 beforeAll(async () => {
   if (!browserAvailable()) return;
   app = await startApp("mobile-wacc-source-route", {
-    seed: ({ dbPath, analystId }) => seedBrownfieldDeal(dbPath, analystId),
+    seed: ({ dbPath, analystId }) => {
+      seedBrownfieldDeal(dbPath, analystId);
+    },
   });
   browser = await launchBrowser();
   const session = await loginThroughUi(browser, app, "analyst");
@@ -19,7 +21,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.close();
   await app?.stop();
-});
+}, 30_000);
 describe.skipIf(!browserAvailable())("WACC real route source controls", () => {
   for (const viewport of [
     { width: 360, height: 740 },
@@ -89,6 +91,7 @@ describe.skipIf(!browserAvailable())("WACC real route source controls", () => {
             expect(distinct).toBe(true);
             await target.tap();
             const tip = page.getByRole("tooltip");
+            await tip.waitFor({ state: "visible", timeout: 5000 });
             expect(await tip.count()).toBe(1);
             const pos = await tip.boundingBox();
             expect(pos!.x).toBeGreaterThanOrEqual(-1);

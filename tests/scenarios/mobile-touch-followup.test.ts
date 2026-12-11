@@ -10,7 +10,7 @@ let browser: Browser;
 let state: Awaited<ReturnType<BrowserContext["storageState"]>>;
 beforeAll(async () => {
   if (!browserAvailable()) return;
-  app = await startApp("mobile-touch-followup", { seed: ({ dbPath, analystId }) => seedBrownfieldDeal(dbPath, analystId) });
+  app = await startApp("mobile-touch-followup", { seed: ({ dbPath, analystId }) => { seedBrownfieldDeal(dbPath, analystId); } });
   browser = await launchBrowser();
   const session = await loginThroughUi(browser, app, "analyst");
   state = await session.context.storageState();

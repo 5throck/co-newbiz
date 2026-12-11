@@ -64,7 +64,10 @@ describe("mobile contained content", () => {
     await visit(page, app, "/market");
     const card = page.locator(".card, .process-card, .market-industry-btn, .handoff-cta").first();
     expect(await card.count()).toBeGreaterThan(0);
+    const transformOnTouch = card.evaluate((element) => new Promise<string>((resolve) => {
+      element.addEventListener("pointerup", () => resolve(getComputedStyle(element).transform), { once: true });
+    }));
     await card.tap();
-    expect(await card.evaluate((e) => getComputedStyle(e).transform)).toBe("none");
+    expect(await transformOnTouch).toBe("none");
   }, 90_000);
 });

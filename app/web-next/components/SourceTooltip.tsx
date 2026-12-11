@@ -42,7 +42,10 @@ export function SourceTooltip({
   const [pinned, setPinned] = useState(false);
 
   const shown = open || pinned;
-  const { wrapperRef, popoverRef } = usePopover(shown, () => { setPinned(false); setOpen(false); });
+  const { wrapperRef, popoverRef } = usePopover(shown, () => {
+    setPinned(false);
+    setOpen(false);
+  });
   if (fields.length === 0) return <>{children}</>;
 
   return (
