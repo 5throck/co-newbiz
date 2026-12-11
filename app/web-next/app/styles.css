@@ -4908,7 +4908,7 @@ html:has(.dry-run-summary-bar) { scroll-padding-top: calc(var(--topbar-h) + 5.8r
   /* Discrete navigation links; prose links retain their inline layout. */
   .sidebar-brand, .sidebar-collapse-btn, .stage-source-link, .wiki-index-link,
   .wiki-toc-item, .opportunity-name-link, .project-list-link, .industry-icon-control,
-  .industry-name-control {
+  .industry-name-control, .risk-source-link, .financial-analysis-link {
     min-height: var(--touch-target);
   }
   .sidebar-collapse-btn, .industry-icon-control { min-width: var(--touch-target); }
@@ -4923,7 +4923,8 @@ html:has(.dry-run-summary-bar) { scroll-padding-top: calc(var(--topbar-h) + 5.8r
 
 @media (pointer: coarse) {
   @media (max-width: 880px) { /* design-token-exempt: breakpoint */
-    .stage-source-link, .wiki-index-link, .project-list-link { display: inline-flex; align-items: center; }
+    .stage-source-link, .wiki-index-link, .project-list-link, .risk-source-link, .financial-analysis-link { display: inline-flex; align-items: center; }
+    .financial-analysis-link { white-space: normal; }
     .wiki-toc-item, .opportunity-name-link { display: flex; align-items: center; }
   }
 }
