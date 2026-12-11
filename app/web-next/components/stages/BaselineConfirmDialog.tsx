@@ -40,7 +40,7 @@ export function BaselineConfirmDialog({ findings, busy, onCancel, onConfirm }: {
         role="alertdialog"
         aria-modal="true"
         aria-label={tc("confirmExecutionBaseline")}
-        style={{ maxWidth: "36rem", width: "100%", maxHeight: "90vh", overflowY: "auto" }}
+        style={{ maxWidth: "36rem", width: "100%", overflowY: "auto" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-head"><h2 style={{ fontSize: "0.95rem" }}>{tc("confirmExecutionBaseline")}</h2></div>

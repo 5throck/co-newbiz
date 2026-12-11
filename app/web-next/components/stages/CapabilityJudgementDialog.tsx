@@ -121,7 +121,7 @@ export function CapabilityJudgementDialog({ row, draft, note, s3Href, hasPrev, h
   ];
   return createPortal(
     <div className="modal-backdrop" onClick={onClose} role="presentation" onKeyDown={onKeyDown}>
-      <div ref={panelRef} className="modal-panel" role="dialog" aria-modal="true" aria-label={title} style={{ maxWidth: "44rem", width: "100%", maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+      <div ref={panelRef} className="modal-panel" role="dialog" aria-modal="true" aria-label={title} style={{ maxWidth: "44rem", width: "100%", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-head"><h2 style={{ fontSize: "0.95rem" }}>{title}</h2></div>
 
         <section aria-label={t("s3Definition")} className="mt-2 p-2" style={{ background: "var(--muted-bg)", borderRadius: "var(--radius-sm)" }}>

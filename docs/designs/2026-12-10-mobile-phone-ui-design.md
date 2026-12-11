@@ -9,7 +9,7 @@ spec: 2026-12-10-mobile-phone-ui-design
 
 # Design - Phone UI Fixes (360 to 430 px portrait, 844x390 landscape)
 
-> **Status**: Approved by DEC-20261210-01 on 2026-12-10. PR-1 to PR-3 merged (PR 1099, PR 1100, PR 1101). PR-4 merged (PR 1102). PR-5 is authorised by DEC-20261211-02; PR-6 needs its own go-ahead. Open rulings in section 12 remain.
+> **Status**: Approved by DEC-20261210-01 on 2026-12-10. PR-1 to PR-5 merged (PR 1099 through PR 1103). PR-6 is authorised by DEC-20261211-03. Open rulings in section 12 remain except item 2(b).
 
 ## 1. Problem and evidence
 
@@ -161,7 +161,7 @@ Dependency notes. PR-1 first because M-01 is a blocker with a CSS-only fix. PR-2
 ### 4.12 F1 Dynamic viewport units (PR-6)
 
 - Decision: every `100vh` in `styles.css` is paired with a `100dvh` declaration after it (`min-height: 100vh; min-height: 100dvh;`) at `:1541`, `:1554` (desktop sticky sidebar; the mobile drawer already uses `height: auto` from 4.1), `:2281` and `:2834`. `AppShell.tsx:564` `h-screen` becomes `h-dvh`.
-- Dialogs: because an inline style object cannot carry a fallback, the dialog panels in F1 drop their inline `maxHeight` and inherit `.modal-panel`, whose cap (`styles.css:3096`, `82vh`) is rewritten as a `vh` and `dvh` pair. Inner scrolling lists with their own cap (the 60vh ones) follow the connected-apps precedent (`min(60dvh, <rem>)` inline, F8) and are pinned by a source test; this extends the precedent and needs the design-system-agent ruling in section 12.
+- Dialogs: because an inline style object cannot carry a fallback, the dialog panels in F1 drop their inline `maxHeight` and inherit `.modal-panel`, whose cap (`styles.css:3096`, `82vh`) is rewritten as a `vh` and `dvh` pair. Inner scrolling lists with their own cap (the 60vh ones) follow the connected-apps precedent (`min(60dvh, <rem>)` inline, F8) and are pinned by a source test; this extends the precedent and is approved by the design-system-agent ruling in DEC-20261211-03.
 - Acceptance: source test fails on any `100vh` without a `100dvh` companion in the same rule and on inline `vh` caps in the listed components; computed layout is unchanged on desktop (`dvh` equals `vh` there).
 
 ## 5. Decisions for the owner
@@ -252,7 +252,7 @@ A UI change is not done until it was seen rendered. For each PR the frontend-eng
 ## 12. Open items
 
 1. **platform-lead**: closed. No new ADR and no ADR-0087 addendum; see DEC-20261210-02.
-2. **design-system-agent**: rule on (a) the unlayered coarse-pointer block versus per-class rules, (b) extending the `dvh` inline precedent to inner dialog lists (4.12), (c) the drawer utility group as a change to the "Sidebar drawer" component, (d) whether `_ko` mirrors need same-PR updates.
+2. **design-system-agent**: (b) the `dvh` inline precedent for inner dialog lists is approved by DEC-20261211-03. The rulings on (a) the unlayered coarse-pointer block versus per-class rules, (c) the drawer utility group as a change to the "Sidebar drawer" component, and (d) whether `_ko` mirrors need same-PR updates remain open.
 3. **owner**: decisions 5.a to 5.e.
 
 ## 13. Not verified

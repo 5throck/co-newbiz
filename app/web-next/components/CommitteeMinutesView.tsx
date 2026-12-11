@@ -376,7 +376,7 @@ export function MinutesDialog({
         role="dialog"
         aria-modal="true"
         aria-label={`${committeeLabel} ${t("title")}`}
-        style={{ maxWidth: "40rem", width: "100%", maxHeight: "85vh", overflowY: "auto" }}
+        style={{ maxWidth: "40rem", width: "100%", overflowY: "auto" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-head flex items-center justify-between">

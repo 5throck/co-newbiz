@@ -240,7 +240,7 @@ function TrancheDialog({ dlg, busy, onClose, onSubmit }: {
 
   return (
     <div className="modal-backdrop" role="presentation" onKeyDown={onKeyDown} onClick={onClose}>
-      <div ref={panelRef} className="modal-panel" role="dialog" aria-modal="true" aria-labelledby="tranche-dlg-title" style={{ maxWidth: "36rem", width: "100%", maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+      <div ref={panelRef} className="modal-panel" role="dialog" aria-modal="true" aria-labelledby="tranche-dlg-title" style={{ maxWidth: "36rem", width: "100%", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
         <h3 id="tranche-dlg-title" className="text-[1rem] font-semibold mb-1">{title}</h3>
         {dlg.kind === "status" && dlg.next === "released" && (
           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
