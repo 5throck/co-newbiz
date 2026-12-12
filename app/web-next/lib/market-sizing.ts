@@ -310,6 +310,260 @@ export function bandFor(m: SizingMatrix, code: string, segment: string): { down:
   return { down: base * 0.5, base, up: base * 1.55 };
 }
 
+// ── 저장 전 정합 점검 (design 2026-12-12-s1-consistency 결정 3) ─────────────
+// 파이프라인·보정·seed가 저장 직전에 함께 쓰는 순수 함수. 결정론적, 부작용 없음,
+// 이 파일의 기존 규칙대로 import 없이 유지된다. 위반이 없으면 빈 배열.
+// 허용 오차의 뜻은 "반올림·재정합이 남길 수 있는 최대 오차"이고 그보다 큰 차이는
+// 반올림이 아니라 결함이다(design §4.2).
+
+export type ConsistencyViolationCode = "WEIGHT_SUM" | "MIX_SUM" | "CELL_SUM" | "REGION_SHARE" | "CAGR_RANGE";
+
+export interface ConsistencyViolation {
+  code: ConsistencyViolationCode;
+  region?: string;
+  segment?: string;
+  /** 숫자가 들어간 사람이 읽을 문장 (한국어 — 서버 저장·422 응답 공통 문구). */
+  detail: string;
+}
+
+/** 결정 3 점검의 허용 오차 — 파이프라인·seed 422 응답이 같은 값을 보여주기 위한 단일 출처.
+ *  저장 가중치·믹스·셀은 모두 소수 3자리로 접히므로 반올림 오차는 칸당 최대 0.0005다. */
+export interface ConsistencyTolerances {
+  weightSum: number;
+  mixSum: number;
+  cellSum: number;
+}
+
+export function consistencyTolerances(regionCount: number, segmentCount: number): ConsistencyTolerances {
+  return {
+    weightSum: regionCount * 0.0005,
+    mixSum: segmentCount * 0.0005,
+    cellSum: regionCount * segmentCount * 0.0005,
+  };
+}
+
+/** REGION_SHARE(셀 기준 점유율 vs 저장 가중치)의 허용치(%p).
+ *  design §4.2 공식( s×0.0005/앵커×100 + 가중치 반올림 0.0005 )에 더해, 전체 n×s칸이
+ *  같은 방향으로 반올림될 때 생기는 교차항( share_i × Σ오차 )과 잔여 분배 패스
+ *  (design 2026-12-12-step3-4-reconciliation의 reconcileDerivedCells 2패스 — 저장 셀을
+ *  격자 위에서 앵커에 맞추기 위해 칸을 옮긴다)의 드리프트를 허용치에 넣는다. 설계 본문의
+ *  단일 반올림 공식을 그대로 쓰면 파이프라인의 정상 산출(실측: 앵커 $12B에서 0.03%p대)을
+ *  위반으로 오표시한다 — 설계 의도("반올림이 남길 수 있는 최대 오차는 위반이 아니다",
+ *  §4.4)가 우선한다. 1%p대의 구조적 어긋남(레거시 이중 추정)은 그 여유보다 수십 배 커서
+ *  여전히 잡힌다. */
+export function regionShareTolerancePct(regionCount: number, segmentCount: number, anchorTotal: number): number {
+  const gridShare = (segmentCount * 0.0005 * (1 + regionCount) * 100) / anchorTotal;
+  return gridShare + 0.0005;
+}
+
+/** 레거시 저장 매트릭스 경고(design §4.5 — 차단 없는 경고)가 보는 점검 코드. 발화 1은
+ *  점유율 정합에 관한 것이므로 CAGR_RANGE·유한성은 경고 대상에서 뺀다. */
+export const LEGACY_CONSISTENCY_CODES: ReadonlyArray<ConsistencyViolationCode> = [
+  "WEIGHT_SUM",
+  "MIX_SUM",
+  "CELL_SUM",
+  "REGION_SHARE",
+];
+
+const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const fmt = (v: number): string => String(Math.round(v * 1e6) / 1e6);
+
+/**
+ * 저장 직전의 수치 정합 점검 (결정 3). 대상은 "저장 값" — 파이프라인은 k·잔여 재정합이
+ * 끝난 뒤 호출하고, seed·보정은 받은 매트릭스 그대로 검사한다.
+ *  - WEIGHT_SUM: 권역 가중치 합 = 100 (±n×0.0005)
+ *  - MIX_SUM: 각 권역의 믹스 합 = 100 (±s×0.0005, 권역별)
+ *  - CELL_SUM: 전체 셀 합 = 앵커 (±n×s×0.0005); 앵커 ≤ 0·비유한이면 CELL_SUM 위반 하나로 대체
+ *  - REGION_SHARE: 셀에서 계산한 권역 점유율 = 저장 가중치 (regionShareTolerancePct)
+ *  - CAGR_RANGE: 모든 셀 0 ≤ cagr ≤ 0.25 (경계 포함) + 유한성
+ * 유한하지 않은 셀(NaN·문자열)은 regionTotal이 NaN을 퍼뜪므로 결함이다 — 기준선 셀은
+ * CELL_SUM, CAGR은 CAGR_RANGE로 보고하고 그 숫자 검사들은 생략한다(무의미한 합계 방지).
+ */
+export function checkMatrixConsistency(
+  m: Pick<SizingMatrix, "regions" | "baseline2026" | "cagrBase" | "anchor" | "segments">,
+): ConsistencyViolation[] {
+  const violations: ConsistencyViolation[] = [];
+  const regions = m.regions ?? [];
+  const axis = (m.segments ?? SEGMENTS).map((s) => s.code);
+  const tol = consistencyTolerances(regions.length, axis.length);
+
+  // WEIGHT_SUM — 비유한 가중치도 같은 코드로 보고한다.
+  let weightSum = 0;
+  let weightFinite = true;
+  for (const r of regions) {
+    if (isFiniteNumber(r.weight)) weightSum += r.weight;
+    else {
+      weightFinite = false;
+      violations.push({ code: "WEIGHT_SUM", region: r.code, detail: `가중치가 유한한 수가 아님(${String(r.weight)})` });
+    }
+  }
+  if (weightFinite && Math.abs(weightSum - 100) > tol.weightSum) {
+    violations.push({
+      code: "WEIGHT_SUM",
+      detail: `가중치 합계 ${fmt(weightSum)} ≠ 100 (허용 ${fmt(tol.weightSum)})`,
+    });
+  }
+
+  // MIX_SUM — 권역별.
+  for (const r of regions) {
+    let mixSum = 0;
+    let mixFinite = true;
+    for (const seg of axis) {
+      const v = r.mix?.[seg];
+      if (isFiniteNumber(v)) mixSum += v;
+      else if (v !== undefined) {
+        mixFinite = false;
+        violations.push({
+          code: "MIX_SUM",
+          region: r.code,
+          segment: seg,
+          detail: `믹스가 유한한 수가 아님(${String(v)})`,
+        });
+      }
+    }
+    if (mixFinite && Math.abs(mixSum - 100) > tol.mixSum) {
+      violations.push({
+        code: "MIX_SUM",
+        region: r.code,
+        detail: `${r.code} 믹스 합계 ${fmt(mixSum)} ≠ 100 (허용 ${fmt(tol.mixSum)})`,
+      });
+    }
+  }
+
+  // 셀 유한성 — 비유한 셀이 있으면 숫자 검사(CELL_SUM·REGION_SHARE)는 생략한다.
+  let cellTotal = 0;
+  let cellsFinite = true;
+  const regionCellSums = new Map<string, number>();
+  for (const r of regions) {
+    let sum = 0;
+    for (const seg of axis) {
+      const v = m.baseline2026?.[r.code]?.[seg];
+      if (isFiniteNumber(v)) {
+        cellTotal += v;
+        sum += v;
+      } else {
+        cellsFinite = false;
+        violations.push({
+          code: "CELL_SUM",
+          region: r.code,
+          segment: seg,
+          detail: `기준선 셀이 유한한 수가 아님(${String(v)})`,
+        });
+      }
+    }
+    regionCellSums.set(r.code, sum);
+  }
+
+  // CAGR_RANGE + 유한성 — 범위 밖·비유한 모두 결함(파이프라인 고정 범위 [0, 0.25]).
+  for (const r of regions) {
+    for (const seg of axis) {
+      const v = m.cagrBase?.[r.code]?.[seg];
+      if (!isFiniteNumber(v)) {
+        violations.push({
+          code: "CAGR_RANGE",
+          region: r.code,
+          segment: seg,
+          detail: `CAGR이 유한한 수가 아님(${String(v)})`,
+        });
+      } else if (v < 0 || v > 0.25) {
+        violations.push({
+          code: "CAGR_RANGE",
+          region: r.code,
+          segment: seg,
+          detail: `CAGR ${fmt(v)} ${v < 0 ? "< 0" : "> 0.25"}`,
+        });
+      }
+    }
+  }
+
+  // 앵커 무효 — 점유율이 정의되지 않는다: CELL_SUM 위반 하나로 대체(design §4.2).
+  const anchorTotal = m.anchor?.total;
+  const anchorValid = isFiniteNumber(anchorTotal) && anchorTotal > 0;
+  if (!anchorValid) {
+    violations.push({
+      code: "CELL_SUM",
+      detail: `앵커가 0 이하이거나 유한한 수가 아님(${String(anchorTotal)}) — 셀 합계·점유율 검증 불가`,
+    });
+    return violations;
+  }
+  if (!cellsFinite) return violations;
+
+  if (Math.abs(cellTotal - anchorTotal) > tol.cellSum) {
+    violations.push({
+      code: "CELL_SUM",
+      detail: `셀 합계 ${fmt(cellTotal)} ≠ 앵커 ${fmt(anchorTotal)} (허용 ${fmt(tol.cellSum)})`,
+    });
+  }
+  const shareTol = regionShareTolerancePct(regions.length, axis.length, anchorTotal);
+  for (const r of regions) {
+    const stored = r.weight;
+    if (!isFiniteNumber(stored)) continue; // WEIGHT_SUM에서 이미 보고했다
+    const share = ((regionCellSums.get(r.code) ?? 0) / cellTotal) * 100;
+    if (Math.abs(share - stored) > shareTol) {
+      violations.push({
+        code: "REGION_SHARE",
+        region: r.code,
+        detail: `셀 기준 점유율 ${fmt(share)}% ≠ 저장 가중치 ${fmt(stored)}% (허용 ${fmt(shareTol)}%p)`,
+      });
+    }
+  }
+  return violations;
+}
+
+// ── 세그먼트 축 정합 (design §6.4 (가) — 결정 3 점검에 합쳐지는 일곱 번째 항목) ──
+// 셀 키 ⊆ 축, 축의 모든 세그먼트가 모든 권역에 셀을 가짐. 집합 비교라 허용 오차 없다.
+// 이 축 밖 참조의 "표시만" 형제 점검(checkSegmentReferences — S2 저장 코드 대조)은
+// 읽을 때 판정하는 별도 항목으로, 이 함수는 저장 값의 내부 축만 본다.
+
+export interface SegmentAxisViolation {
+  region?: string;
+  segment?: string;
+  detail: string;
+}
+
+export function checkSegmentAxis(
+  m: Pick<SizingMatrix, "regions" | "segments" | "baseline2026" | "cagrBase">,
+): SegmentAxisViolation[] {
+  const violations: SegmentAxisViolation[] = [];
+  const regionCodes = new Set((m.regions ?? []).map((r) => r.code));
+  const axis = (m.segments ?? SEGMENTS).map((s) => s.code);
+  const axisSet = new Set(axis);
+  for (const table of ["baseline2026", "cagrBase"] as const) {
+    const rows = m[table];
+    if (typeof rows !== "object" || rows === null) continue;
+    for (const [code, row] of Object.entries(rows)) {
+      if (!regionCodes.has(code)) {
+        violations.push({ region: code, detail: `${table}에 축 밖 권역 키가 있다: ${code}` });
+        continue;
+      }
+      for (const seg of Object.keys(row ?? {})) {
+        if (!axisSet.has(seg)) {
+          violations.push({
+            region: code,
+            segment: seg,
+            detail: `${table}에 축 밖 세그먼트 키가 있다: ${code}/${seg}`,
+          });
+        }
+      }
+    }
+  }
+  for (const r of m.regions ?? []) {
+    for (const seg of axis) {
+      const missing: string[] = [];
+      if (typeof m.baseline2026?.[r.code]?.[seg] !== "number") missing.push("baseline2026");
+      if (typeof m.cagrBase?.[r.code]?.[seg] !== "number") missing.push("cagrBase");
+      if (missing.length > 0) {
+        violations.push({
+          region: r.code,
+          segment: seg,
+          detail: `축 세그먼트 ${seg}의 셀이 ${r.code}에 없다 (${missing.join("·")})`,
+        });
+      }
+    }
+  }
+  return violations;
+}
+
 /** 매트릭스의 세그먼트 정의 — 산업 축을 따라 달라질 수 있다. */
 export function segmentsOf(m: Pick<SizingMatrix, "segments">): ReadonlyArray<{ code: string; label: string }> {
   return m.segments ?? SEGMENTS;

@@ -21,6 +21,7 @@ import type { TopDownConsensusSource } from "../../app/web-next/lib/market-sizin
 // 순수 스키마·헬퍼 (llm.ts 의존 없음 — 정적 임포트 안전): 권역 퇴화 감지 설계의
 // 헬퍼(design 2026-12-11-region-degeneracy-detection)와 하위 호환 가드.
 import {
+  bandFor,
   global2026,
   isCompleteSizingMatrix,
   markDegenerateRegions,
@@ -80,11 +81,11 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
     if (llmStub.rawText !== undefined) {
       return Promise.resolve({ source: "llm" as const, text: llmStub.rawText });
     }
-    if (text.includes(EXTRACTION_MARKER)) {
-      return Promise.resolve({ source: "llm" as const, text: JSON.stringify(llmStub.extractJson) });
-    }
     if (llmStub.notJsonMarkers?.some((m) => text.includes(m))) {
       return Promise.resolve({ source: "llm" as const, text: "스텁 원문 — JSON 아님" });
+    }
+    if (text.includes(EXTRACTION_MARKER)) {
+      return Promise.resolve({ source: "llm" as const, text: JSON.stringify(llmStub.extractJson) });
     }
     return Promise.resolve({
       source: "llm" as const,
@@ -414,6 +415,18 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       .get(aid) as { payload: string };
     return JSON.parse(stored.payload) as { matrix: Record<string, any>; stepSummaries: Array<Record<string, any>> };
   };
+
+  // 결정 2 — 실패 종료 단언용: 분석 행의 status·error_message.
+  const statusOf = (aid: string): string =>
+    (db.query("SELECT status FROM market_sizing_analysis WHERE id = ?").get(aid) as { status: string }).status;
+  const errorOf = (aid: string): string =>
+    (
+      db.query("SELECT error_message FROM market_sizing_analysis WHERE id = ?").get(aid) as {
+        error_message: string | null;
+      }
+    ).error_message ?? "";
+  const versionCountOf = (aid: string): number =>
+    (db.query("SELECT COUNT(*) c FROM market_sizing_version WHERE analysis_id = ?").get(aid) as { c: number }).c;
 
   const matrixOf = (aid: string): Record<string, any> => payloadOf(aid).matrix;
 
@@ -1098,38 +1111,85 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(s4?.pendingInputs).toContain("퇴화·폴백 권역 실제 수치 입력(apac_ex_china, mea, latam_row)");
   });
 
-  test("퇴화 감지 3b — step 3 성공 + step 4 실패(cagrJson null): LLM 구조의 기준선과 0.05 CAGR, 전 권역 fallback·마커", async () => {
-    // step-4 프롬프트만 JSON 파싱 실패로 떨어뜨린다. 기준선은 step 3에서 이미
-    // 유도됐으므로 스켈레톤 경로에도 LLM 구조가 남는다(설계 — 의도된 변화).
+  test("퇴화 감지 3b (결정 2로 뒤집힘, design §3.5) — step 3 성공 + step 4 실패(unparseable): 그 단계에서 실패 종료, 버전 없음", async () => {
+    // step-4 프롬프트만 JSON 파싱 실패로 떨어뜨린다. 결정 2(design
+    // 2026-12-12-s1-consistency)로 CAGR 호출이 실패한 실행은 0.05 폴백 매트릭스를
+    // 저장하지 않고 그 자리에서 실패로 끝난다 — 기준선은 이미 유도됐어도 저장 안 된다.
     llmStub.json = stubCompletion(); // china 가중치 100, 나머지 5개 권역 미응답
     llmStub.notJsonMarkers = [STEP4_PROMPT_MARK];
     setWebResearchOverrideForTests({ configured: false, sources: [] });
     const { aid } = insertAnalysis("스켈레톤 퇴화 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).rejects.toThrow("4단계");
+    expect(statusOf(aid)).toBe("failed");
+    expect(errorOf(aid)).toContain("4단계(셀별 CAGR·시나리오 밴드)");
+    expect(errorOf(aid)).toContain("응답을 JSON으로 해석하지 못했습니다");
+    expect(
+      (db.query("SELECT COUNT(*) c FROM market_sizing_version WHERE analysis_id = ?").get(aid) as { c: number }).c,
+    ).toBe(0);
+  });
+
+  // ── 결정 2·결함 수정 2건 (design 2026-12-12-s1-consistency §3.2 예외·§4.6·§4.7) ──
+  test("결함 수정(§4.6) — 잘못된 형태의 CAGR 셀은 0으로 접히지 않고 누락과 같게 0.05 폴백 + 권역 fallback", async () => {
+    llmStub.json = stubWith(cleanRegions, {
+      ...distinctCagr,
+      china: { seg_a: 0.07, seg_b: "0.08" as unknown as number }, // 문자열 — 유한 수 아님
+      mea: { seg_a: null as unknown as number, seg_b: 0.04 }, // null
+    });
+    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    const { aid } = insertAnalysis("잘못된 CAGR 셀 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
-    const payload = payloadOf(aid);
-    const regions = payload.matrix.regions as StoredRegion[];
-    // china는 온전한 LLM 가중치(100) → 나머지 5개의 균등 prior 합 85 대비 54.054%.
-    expect(regions.find((r) => r.code === "china")?.weight).toBeCloseTo(54.054, 3);
-    for (const r of regions) {
-      expect(r.valueOrigin).toBe("fallback"); // CAGR 전 셀 0.05 폴백 — 정직한 판독
-    }
-    expect(regions.find((r) => r.code === "china")?.degenerateWith).toBeUndefined();
-    const twin = regions.filter((r) => r.code !== "china");
-    for (const r of twin) expect(r.degenerateWith).toHaveLength(4);
-    expect(regions.find((r) => r.code === "mea")?.degenerateWith).toEqual([
-      "apac_ex_china",
-      "north_america",
-      "europe",
-      "latam_row",
-    ]);
-    const s4 = payload.stepSummaries.find((s) => s.step === 4);
+    const { matrix } = payloadOf(aid);
+    // 유한한 숫자는 그대로, 잘못된 형태는 0.05 폴백("값을 얻지 못했다") — 성장률
+    // 0%가 "LLM 추정"으로 표시되던 거짓이 사라진다.
+    expect(matrix.cagrBase.china.seg_a).toBe(0.07);
+    expect(matrix.cagrBase.china.seg_b).toBe(0.05);
+    expect(matrix.cagrBase.mea.seg_a).toBe(0.05);
+    expect(matrix.cagrBase.mea.seg_b).toBe(0.04);
+    const regions = matrix.regions as StoredRegion[];
+    expect(regions.find((r) => r.code === "china")?.valueOrigin).toBe("fallback");
+    expect(regions.find((r) => r.code === "mea")?.valueOrigin).toBe("fallback");
+    expect(regions.find((r) => r.code === "apac_ex_china")?.valueOrigin).toBe("llm");
+    const s4 = payloadOf(aid).stepSummaries.find((s) => s.step === 4);
+    expect(s4?.summary).toContain("폴백 값 권역: china, mea — 검증 필요");
+  });
+
+  test("결함 수정(§4.7) — 범위 밖 밴드 오버라이드는 거부(고정 아님)되고 기본 밴드가 쓰인다; 거부 사실이 요약·pendingInputs에 남는다", async () => {
+    llmStub.json = stubWith(cleanRegions, distinctCagr);
+    // china|seg_a 기본 CAGR 0.03, apac_ex_china|seg_a 0.042, north_america|seg_b 0.076.
+    llmStub.json.overrides = [
+      { region: "china", segment: "seg_a", down: -0.02, up: 0.31 }, // down 음수 + up > 0.25
+      { region: "apac_ex_china", segment: "seg_a", down: 0.05, up: 0.06 }, // down > c
+      { region: "north_america", segment: "seg_b", down: 0.03, up: 0.09 }, // 0.03 ≤ 0.076 ≤ 0.09 — 정상
+    ];
+    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    const { aid } = insertAnalysis("밴드 오버라이드 범위 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const { matrix, stepSummaries } = payloadOf(aid);
+    // 정상 오버라이드만 저장된다.
+    expect(Object.keys(matrix.bandOverrides ?? {})).toEqual(["north_america|seg_b"]);
+    // 거부된 셀은 기본 밴드(0.5c ~ 1.55c)로 읽힌다 — market-sizing.ts bandFor 계약.
+    expect(bandFor(matrix as any, "china", "seg_a")).toEqual({ down: 0.015, base: 0.03, up: 0.0465 });
+    expect(bandFor(matrix as any, "north_america", "seg_b")).toEqual({ down: 0.03, base: 0.076, up: 0.09 });
+    const s4 = stepSummaries.find((s) => s.step === 4);
     expect(s4?.summary).toContain(
-      " 권역 5개 동일 값(퇴화): apac_ex_china, north_america, europe, mea, latam_row — 검증 필요",
+      "밴드 오버라이드 2건 범위 위반으로 미저장(china|seg_a: down -0.02, up 0.31; apac_ex_china|seg_a: down 0.05, up 0.06)",
     );
-    expect(s4?.summary).toContain(" 폴백 값 권역: china — 검증 필요");
-    expect(s4?.pendingInputs).toContain(
-      "퇴화·폴백 권역 실제 수치 입력(apac_ex_china, north_america, europe, mea, latam_row, china)",
-    );
+    expect(s4?.pendingInputs).toContain("밴드 오버라이드 재제안 필요(2건)");
+  });
+
+  test("결정 2 예외(§3.2) — 웹 발췌 추출 호출만 실패해도 실행은 진행한다(접지 없이 정직하게 완료)", async () => {
+    llmStub.json = stubWith(cleanRegions, distinctCagr);
+    llmStub.notJsonMarkers = [EXTRACTION_MARKER]; // 추출 3건만 파싱 실패
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
+    const { aid } = insertAnalysis("추출 실패 열화 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    expect(statusOf(aid)).toBe("completed");
+    const { matrix, stepSummaries } = payloadOf(aid);
+    // URL이 붙는 웹 접지 소스·전망은 하나도 없다 — 검증 통과분만 반영하는 R2 계약.
+    expect(matrix.anchor.sources.every((s: { sourceUrl?: string }) => !s.sourceUrl)).toBe(true);
+    expect(matrix.externalForecast?.sourceUrl ?? null).toBe(null);
+    // 접지 없이 진행한 사실은 요약에 남는다: 앵커는 LLM 선험 단일 소스(교차 아님).
+    expect(stepSummaries.find((s) => s.step === 2)?.summary).toContain("실질 단일 소스 — 교차 아님");
   });
 
   // ── design 2026-12-12-step3-4-reconciliation — 단일 구조 사슬(가중치权威) ──
@@ -1349,37 +1409,17 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(s4?.summary).not.toContain("동일 값(퇴화)");
   });
 
-  test("정합 5 — 이중 실패(step 3·4 모두 null): anchorTotal / 18 균등 스켈레톤, 단일 퇴화 그룹", async () => {
+  test("정합 5 (결정 2로 뒤집힘, design §3.5) — 이중 실패(step 3·4 모두 unparseable): 3단계에서 멈춘다, 버전 없음", async () => {
     llmStub.json = stubCompletion();
     llmStub.notJsonMarkers = [STEP3_PROMPT_MARK, STEP4_PROMPT_MARK];
     setWebResearchOverrideForTests({ configured: false, sources: [] });
-    const { aid } = insertAnalysis("이중 실패 스켈레톤 스텁 산업");
-    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
-    const { matrix, stepSummaries } = payloadOf(aid);
-    const regions = matrix.regions as StoredRegion[];
-    for (const r of regions) {
-      for (const seg of ["seg_a", "seg_b"]) expect(matrix.baseline2026[r.code][seg]).toBeCloseTo(ANCHOR / 12, 3);
-      expect(r.valueOrigin).toBe("fallback");
-      expect(r.degenerateWith).toHaveLength(5);
-    }
-    expect(regions.find((r) => r.code === "china")?.degenerateWith).toEqual([
-      "apac_ex_china",
-      "north_america",
-      "europe",
-      "mea",
-      "latam_row",
-    ]);
-    const s4 = stepSummaries.find((s) => s.step === 4);
-    expect(s4?.summary).toContain(
-      " 권역 6개 동일 값(퇴화): china, apac_ex_china, north_america, europe, mea, latam_row — 검증 필요",
-    );
-    expect(s4?.pendingInputs).toContain(
-      "퇴화·폴백 권역 실제 수치 입력(china, apac_ex_china, north_america, europe, mea, latam_row)",
-    );
-    // 균등 prior 6개는 합계 102 — 정규화 사실도 스켈레톤에서 조용히 넘어가지 않는다.
-    expect(stepSummaries.find((s) => s.step === 3)?.summary).toContain(
-      "기계 산출: 가중치 합계 102% · 102≠100 — 0.980 배율로 정규화",
-    );
+    const { aid } = insertAnalysis("이중 실패 정지 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).rejects.toThrow("3단계");
+    // 균등 스켈레톤(anchorTotal / 18)은 더 이상 저장되지 않는다 — step 3 실패가
+    // 곧 실행의 끝이다(design 2026-12-12-s1-consistency 결정 2).
+    expect(statusOf(aid)).toBe("failed");
+    expect(errorOf(aid)).toContain("3단계(권역·세그먼트 배분)");
+    expect(versionCountOf(aid)).toBe(0);
   });
 
   test("정합 6 — 기계 보고·레이어링: step 3·4 요약은 summarize 뒤 저장 문자열에 덧붙여지고 scale/rawTotal 문구는 없다; step 4 프롬프트는 기준선을 요구하지 않는다", async () => {
@@ -1429,8 +1469,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const { aid } = insertAnalysis("레거시 매트릭스 대조 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     // 정합 이전 저장 매트릭스의 형태 — 셀은 별도 LLM 제안이라 가중치와 무관하고,
-    // 요약에는 어떤 기계 산출 절도 없다. 저장 페이로드는 이미 `SizingMatrix`의
-    // 전 키를 갖고 있으므로(테스트 로컬 `Record<string, any>` 뷰) 그대로 스프레드한다.
+    // 요약에는 어떤 기계 산출 절도 없다.
     const { matrix } = payloadOf(aid);
     const legacyMatrix: SizingMatrix = {
       ...(matrix as SizingMatrix),
@@ -1644,7 +1683,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(s4).toContain(" → 저장 합계 44.110B = 앵커 $44.11B(0.001B 격자 기준)");
   });
 
-  test("입력 방어 — NaN 가중치는 균등 prior로 접혀 기원 'fallback'; 원문의 NaN·Infinity 리터럴은 step 3 전체 실패로 스켈레톤", async () => {
+  test("입력 방어 — NaN 가중치는 균등 prior로 접혀 기원 'fallback'; 원문의 NaN·Infinity 리터럴은 unparseable 실패로 실행을 멈춘다(결정 2)", async () => {
     // (a) JSON 경로 — JSON.stringify 가 NaN 을 null 로 실은고, null 은 무효 가중치다.
     llmStub.json = stubWith(
       cleanRegions.map((r) => (r.code === "mea" ? { ...r, weight: Number.NaN } : r)),
@@ -1659,16 +1698,15 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(nanRegions.find((r) => r.code === "mea")?.valueOrigin).toBe("fallback");
     expect(nanRegions.find((r) => r.code === "mea")?.adjustment).toContain("미응답·무효 가중치 — 균등 17% 폴백");
     expect(Math.round(cellsTotal(payloadOf(aid).matrix.baseline2026) * 1000)).toBe(12000);
-    // (b) 원문 리터럴 — JSON.parse 가 거부해 step 3 은 null, 전 권역 균등 스켈레톤(던지지 않는다).
+    // (b) 원문 리터럴 — JSON.parse 가 거부하면 결정 2(design 2026-12-12-s1-consistency)로
+    // 실행이 실패로 끝난다. rawText는 모든 추적 호출에 적용되므로 첫 추적 호출인
+    // step 1이 정지점이다(균등 스켈레톤 저장 없음 — 이것이 이 절의 요지).
     llmStub.rawText = `{"regions":[{"code":"china","weight":NaN,"mix":{"seg_a":50,"seg_b":50}},{"code":"mea","weight":Infinity}]}`;
     const { aid: aid2 } = insertAnalysis("Infinity 리터럴 스텁 산업");
-    await expect(runSizingPipeline(db, aid2)).resolves.toBeUndefined();
-    const infRegions = payloadOf(aid2).matrix.regions as StoredRegion[];
-    for (const r of infRegions) {
-      expect(r.weight).toBeCloseTo(100 / 6, 3);
-      expect(r.valueOrigin).toBe("fallback");
-      expect(r.adjustment).toContain("step 3 미응답 — 균등 17% 폴백");
-    }
+    await expect(runSizingPipeline(db, aid2)).rejects.toThrow("1단계");
+    expect(statusOf(aid2)).toBe("failed");
+    expect(errorOf(aid2)).toContain("응답을 JSON으로 해석하지 못했습니다");
+    expect(versionCountOf(aid2)).toBe(0);
   });
 
   test("입력 방어 — 부분 무효 믹스는 그 키만 균등 믹스로 폴백하고 합계는 정규화된다; 빈 regions 배열은 전 권역 균등(던지지 않는다)", async () => {

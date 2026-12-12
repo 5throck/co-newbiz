@@ -10,15 +10,26 @@
 //    an analyst anchors (step 2) and cross-validates (step 6) it.
 //  - Per-step summaries + pendingInputs record exactly what an analyst must
 //    confirm before the matrix can be frozen and registry-registered (step 8).
-//  - With no LLM configured, completeOrFallback degrades to deterministic
-//    synthesis; the pipeline then emits a skeleton matrix flagged for manual
-//    completion rather than invented numbers.
+//  - STOP ON FAILURE (design 2026-12-12-s1-consistency, decision 2, user
+//    decision 2026-12-12): the pipeline no longer degrades to a synthesized
+//    skeleton. With no LLM configured it refuses to run (an "LLM 미설정"
+//    failure naming step 1); any tracked JSON call that fails or arrives
+//    unparseable fails the run at that step with a structured reason and no
+//    matrix version is stored. Web-excerpt extraction and step summaries stay
+//    exempt (design §3.2). A pre-save consistency gate (decision 3) refuses
+//    to store an inconsistent matrix.
 
 import type { Database } from "bun:sqlite";
 import { ulid } from "../../../db/lib/ulid.ts";
 import { appendAudit } from "../../../db/lib/access-control.ts";
 import { deriveDataConfidence } from "../../../db/lib/data-confidence.ts";
-import { completeOrFallback, isLlmConfigured } from "./llm.ts";
+import {
+  classifyLlmConfigFailure,
+  completeOrFallback,
+  getProviderConfig,
+  isLlmConfigured,
+  type LlmCallFailure,
+} from "./llm.ts";
 import { isWebResearchConfigured, researchSources, researchSourcesDetailed, type WebSource } from "./web-research.ts";
 import {
   appendExternalReference,
@@ -43,7 +54,14 @@ import {
   selectExclusionArm,
 } from "./calibration-sweep.ts";
 import { filterDuplicateDriverProposals } from "./name-similarity.ts";
-import { GENERIC_SEGMENTS, markDegenerateRegions, type AnchorSource, type SizingMatrix } from "./market-sizing.ts";
+import {
+  GENERIC_SEGMENTS,
+  checkMatrixConsistency,
+  checkSegmentAxis,
+  markDegenerateRegions,
+  type AnchorSource,
+  type SizingMatrix,
+} from "./market-sizing.ts";
 import { searchKsic } from "./ksic.ts";
 import { systemMessage, promptAgent } from "./prompts.ts";
 import { refreshAutoSizingLinks } from "./sizing-auto-link.ts";
@@ -230,12 +248,43 @@ export interface StepSummary {
   pendingInputs: string[];
 }
 
-/** Ask the LLM for a JSON object; returns null when it cannot produce parseable JSON. */
-async function askJson(
-  industry: string,
-  instruction: string,
-  purpose = "시장분석 단계 산출",
-): Promise<Record<string, unknown> | null> {
+// 결정 2(design 2026-12-12-s1-consistency) — 추적 JSON 호출의 실패는 그 자리에서
+// 실행을 끝낸다. askJson의 반환 계약이 null 하나에서 { json, failure }로 바뀐 것은
+// 실패 기록(error_message)에 원인 4원 분류(not_configured·misconfigured·
+// provider_error·unparseable)와 제공사 오류 요약을 실어야 하기 때문이다. 원인을
+// 버린 채 null만 돌려주던 계약은 폐기된다.
+export class SizingStepCallFailure extends Error {
+  constructor(
+    readonly kind: LlmCallFailure["kind"],
+    message: string,
+  ) {
+    super(message);
+    this.name = "SizingStepCallFailure";
+  }
+}
+
+/** 실패 기록 문형 (design §3.4·§3.6 표) — 단계 번호·단계명이 괄호로 실린다. */
+function stepCallFailureMessage(failure: LlmCallFailure, stepNo: number): string {
+  const stepLabel = `${stepNo}단계(${PIPELINE_STEPS.find((s) => s.no === stepNo)?.title ?? ""})`;
+  switch (failure.kind) {
+    case "unparseable":
+      return `LLM 호출 실패 — ${stepLabel}: 응답을 JSON으로 해석하지 못했습니다. 이번 실행의 결과는 저장되지 않았습니다. 재분석으로 다시 시도하세요.`;
+    case "provider_error":
+      return `LLM 호출 실패 — ${stepLabel}: ${failure.reason}. 이번 실행의 결과는 저장되지 않았습니다. 재분석으로 다시 시도하세요.`;
+    case "not_configured":
+      return `LLM 미설정 — ${stepLabel}에 LLM이 필요합니다. CO_NEWBIZ_LLM_PROVIDER·API_KEY·MODEL을 설정한 뒤 재분석하세요.`;
+    case "misconfigured":
+      return `LLM 설정 불완전 — ${failure.reason}. (${stepLabel})`;
+  }
+}
+
+interface AskJsonOutcome {
+  json: Record<string, unknown> | null;
+  failure: LlmCallFailure | null;
+}
+
+/** Ask the LLM for a JSON object; a non-null `failure` carries the classified cause (결정 2). */
+async function askJson(industry: string, instruction: string, purpose = "시장분석 단계 산출"): Promise<AskJsonOutcome> {
   const res = await completeOrFallback(
     [systemMessage("s1.sizing_ask_json"), { role: "user", content: `산업: ${industry}\n${instruction}` }],
     () => "NOT_JSON",
@@ -245,16 +294,28 @@ async function askJson(
       agent: promptAgent("s1.sizing_ask_json", { purpose: `S1 파이프라인 — ${purpose}` }),
     }, // 표 형태의 넓은 JSON(권역×세그먼트·외부근거 인용) 잘림 방지
   );
-  if (res.source !== "llm") return null;
+  if (res.source !== "llm") {
+    // 합성 폴백 — 설정이 살아 있으면 제공사 호출이 실패한 것이고(provider_error),
+    // 그 순간 설정이 없으면 (가)미설정/(나)불완전을 환경 모양으로 가른다(§3.6).
+    const cfgNow = getProviderConfig();
+    if (cfgNow) {
+      return { json: null, failure: { kind: "provider_error", reason: res.reason ?? "제공사 호출 실패" } };
+    }
+    return { json: null, failure: classifyLlmConfigFailure() };
+  }
   const text = res.text.replace(/```json|```/g, "");
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
-  if (start === -1 || end <= start) return null;
-  try {
-    return JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
-  } catch {
-    return null;
+  let parsed: Record<string, unknown> | null = null;
+  if (start !== -1 && end > start) {
+    try {
+      parsed = JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
+    } catch {
+      parsed = null;
+    }
   }
+  if (!parsed) return { json: null, failure: { kind: "unparseable", reason: "응답을 JSON으로 해석하지 못했습니다" } };
+  return { json: parsed, failure: null };
 }
 
 async function summarize(
@@ -358,8 +419,8 @@ export async function classifyIndustryKsic(
 // 시장 구조를 날조하는 것이므로 실행을 여기서 실패로 종료한다 — 매트릭스 버전은
 // 저장되지 않고 재분석이 유일한 복구 경로다.
 // 호출 조건: step 3 completion이 실제로 파싱된 경우(allocJson !== null)에만 —
-// step 3 호출이 통째로 실패한 실행은 6개 권역 전부가 균등 prior를 받는 스켈레톤
-// 계약(Wave C-3)이지 병리가 아니다.
+// 결정 2(design 2026-12-12-s1-consistency)로 step 3 호출이 통째로 실패한 실행은
+// 그 단계에서 멈추므로 이 지점에 도달하지 않는다(직접 호출자·테스트 대비 조건부 유지).
 export function assertUsableWeights(rawWeightSum: number): void {
   if (rawWeightSum > 0) return;
   throw new Error("기준선 구조가 모두 0 가중치로 해석되어 분석을 완료하지 못했습니다 — 재분석으로 재시도하세요");
@@ -593,7 +654,7 @@ export const EXCERPT_VALUE_BOUNDS: Record<string, { min: number; max: number }> 
   target_year: { min: 2020, max: 2050 },
 };
 
-/** 추출 호출 주입 시임 — 파이프라인은 askJsonTracked을, 단위 테스트는 스텁을 넣는다. */
+/** 추출 호출 주입 시임 — 파이프라인은 askJsonExtract을, 단위 테스트는 스텁을 넣는다. */
 export type AskJsonFn = (
   industry: string,
   instruction: string,
@@ -888,55 +949,123 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     }
   }
   const now = () => new Date().toISOString();
-  const advance = (step: number) =>
+  // 결정 2 — 현재 단계 번호. askJsonTracked의 실패 기록 문형(design §3.4)이
+  // "n단계(단계명)"를 말해야 하므로 advance가 지나간 단계를 기억한다.
+  let currentStepNo = 1;
+  const advance = (step: number) => {
+    currentStepNo = step;
     db.run("UPDATE market_sizing_analysis SET current_step = ? WHERE id = ?", [step, analysis.id]);
+  };
   const stepSummaries: StepSummary[] = [];
 
-  // ADR-0131 — LLM이 구성돼 있었는데도 askJson이 null을 반환했다면(파싱 실패
-  // 또는 실제 API 오류) "의도된 미구성 합성 모드"가 아니라 진짜 장애다. 이
-  // 실행에서 그런 일이 한 번이라도 있었는지 추적해, 완료 시점에 신뢰할 수
-  // 있는 결과인지 판단한다(기존 완료 버전을 조용히 나쁜 데이터로 덮어쓰지
-  // 않기 위함 — 2026-09-13 휴머노이드 로봇 리포트 사고 원인 분석).
+  // 결정 2(design §3.6) — 시작 관문과 catch의 보호 모드 판별은 실행 **시작 시점의**
+  // 행 상태로 한다. 끝날 때 status로 판별하는 이전 방식은 catch 안에서는 이미
+  // 늦었다(결함 3-c). 보호 모드 재분석(ADR-0131: 완료 분석의 status·completed_at을
+  // 건드리지 않는 재분석)에서 실패하면 status는 'completed'로 남고 이전 완료
+  // 버전이 "최신 완료 버전" 조회에 계속 잡힌다.
+  const startRow = db
+    .query("SELECT status, rerun_in_progress FROM market_sizing_analysis WHERE id = ?")
+    .get(analysis.id) as { status: string; rerun_in_progress: number } | null;
+  const startedProtectedRerun = (startRow?.status ?? "") === "completed" || startRow?.rerun_in_progress === 1;
   const llmConfiguredAtStart = isLlmConfigured();
-  let hadLlmFailure = false;
-  const askJsonTracked: typeof askJson = async (...args) => {
-    const result = await askJson(...args);
-    if (llmConfiguredAtStart && result === null) hadLlmFailure = true;
-    return result;
+
+  /** 실패 기록의 단일 경로 — 보호 모드면 status를 건드리지 않는다(결함 3-c 수정). */
+  const recordFailure = (err: unknown): void => {
+    const message = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
+    if (startedProtectedRerun) {
+      db.run("UPDATE market_sizing_analysis SET rerun_in_progress = 0, error_message = ? WHERE id = ?", [
+        message,
+        analysis.id,
+      ]);
+    } else {
+      db.run("UPDATE market_sizing_analysis SET status = 'failed', error_message = ? WHERE id = ?", [
+        message,
+        analysis.id,
+      ]);
+    }
+    if (err instanceof SizingStepCallFailure) {
+      appendAudit(db, {
+        actor: "market-sizing-pipeline",
+        action: "market_sizing_analysis.llm_failure",
+        target: analysis.id,
+        now: new Date().toISOString(),
+      });
+    }
   };
 
-  // KSIC 자동 분류 — 미지정(NULL) 산업은 실행 시점에 큐레이션 마스터에서
-  // 분류해 채운다. 기존 코드가 있으면 건드리지 않는다.
-  let ksicUnresolved = false;
-  if (!analysis.ksic_code) {
-    const applied = await classifyIndustryKsic(db, analysis.industry_id, industry);
-    if (applied) analysis.ksic_code = applied;
-    else ksicUnresolved = true;
-  }
+  // 결정 2 — 추적 JSON 호출이 실패하면 그 자리에서 실행을 끝낸다. 매트릭스는
+  // 저장되지 않고(저장은 마지막 트랜잭션 하나), 실패 기록에 단계·원인이 남는다.
+  const askJsonTracked = async (
+    industryArg: string,
+    instruction: string,
+    purpose?: string,
+  ): Promise<Record<string, unknown>> => {
+    const { json, failure } = await askJson(industryArg, instruction, purpose);
+    if (json === null) {
+      throw new SizingStepCallFailure(
+        failure?.kind ?? "unparseable",
+        stepCallFailureMessage(
+          failure ?? { kind: "unparseable", reason: "응답을 JSON으로 해석하지 못했습니다" },
+          currentStepNo,
+        ),
+      );
+    }
+    return json;
+  };
+  // 웹 발췌 추출 3건은 결정 2의 규칙 밖이다(design §3.2 예외 — 발췌가 있어야만
+  // 발사되고, 실패해도 "접지 없이 진행"과 같은 결과다). 실패를 삼키고 null.
+  const askJsonExtract: AskJsonFn = async (industryArg, instruction, purpose) => {
+    const { json } = await askJson(industryArg, instruction, purpose);
+    return json;
+  };
 
   try {
     await runSteps();
     // Completion hook — start this analysis's next queued dependent, if any.
     releaseQueueNext(db, analysis.id);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    db.run("UPDATE market_sizing_analysis SET status = 'failed', error_message = ? WHERE id = ?", [
-      message.slice(0, 2000),
-      analysis.id,
-    ]);
+    recordFailure(err);
     // Serial-queue bookkeeping: a failed ROOT cancels its whole pending group;
-    // a failed DEPENDENT just lets the next one start (queue continues).
-    if (analysis.after_analysis_id) releaseQueueNext(db, analysis.id);
-    else
-      cancelPendingDependents(
-        db,
-        analysis.id,
-        "선행 분석 실패로 시작 취소 — 선행 산업 재분석 완료 후 다시 선택하세요.",
-      );
+    // a failed DEPENDENT just lets the next one start (queue continues). A
+    // protected-rerun failure leaves the completed row alone (its pending group
+    // was already cancelled by the rerun route at start).
+    if (!startedProtectedRerun) {
+      if (analysis.after_analysis_id) releaseQueueNext(db, analysis.id);
+      else
+        cancelPendingDependents(
+          db,
+          analysis.id,
+          "선행 분석 실패로 시작 취소 — 선행 산업 재분석 완료 후 다시 선택하세요.",
+        );
+    }
     throw err;
   }
 
   async function runSteps(): Promise<void> {
+    // 결정 2 시작 관문(design §3.6) — LLM 미설정 환경에서는 어떤 단계도 실행하지
+    // 않고 실패로 종료한다. "필요했던 단계"는 1단계(축·프록시 구조 정의)고, KSIC
+    // 코드가 미지정이면 그보다 앞선 KSIC 자동 분류가 LLM을 처음 쓰는 지점이므로
+    // 그 사실을 함께 적는다. 기존 완료 버전이 있으면(보호 모드) status는 그대로다.
+    if (!llmConfiguredAtStart) {
+      const cfgFailure = classifyLlmConfigFailure();
+      const stepLabel = `1단계(${PIPELINE_STEPS[0].title})`;
+      const ksicNote = analysis.ksic_code ? "" : " KSIC 코드가 미지정이라 KSIC 자동 분류도 LLM을 필요로 합니다.";
+      const message =
+        cfgFailure.kind === "misconfigured"
+          ? `LLM 설정 불완전 — ${cfgFailure.reason}. (${stepLabel})`
+          : `LLM 미설정 — ${stepLabel}에 LLM이 필요합니다. CO_NEWBIZ_LLM_PROVIDER·API_KEY·MODEL을 설정한 뒤 재분석하세요.${ksicNote}`;
+      throw new SizingStepCallFailure(cfgFailure.kind, message);
+    }
+
+    // KSIC 자동 분류 — 미지정(NULL) 산업은 실행 시점에 큐레이션 마스터에서
+    // 분류해 채운다. 기존 코드가 있으면 건드리지 않는다.
+    let ksicUnresolved = false;
+    if (!analysis.ksic_code) {
+      const applied = await classifyIndustryKsic(db, analysis.industry_id, industry);
+      if (applied) analysis.ksic_code = applied;
+      else ksicUnresolved = true;
+    }
+
     // ── Step 1: 시장 구조 정의 (분석 축 + 산업 사슬 방향) ──
     advance(1);
     // 산업의 가치사슬 위치에 따라 분석 방향이 갈린다: downstream 산업은
@@ -1106,7 +1235,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       `${industry} market size billion USD estimate`,
     ]);
     const anchorWebItems = await extractFromExcerpts({
-      ask: askJsonTracked,
+      ask: askJsonExtract,
       industry,
       purpose: "S1 step 2 — 웹 발췌 시장규모 추정 추출",
       excerpts: anchorWebExcerpts,
@@ -1320,19 +1449,17 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       // 접혀 저장되므로 셀 점유율과 "반올림까지" 일치한다고만 말한다(정합 주장
       // 아님). 뒤에 LLM 근거 문장(또는 근거 미제공 마커)과 검증 전 접미가 온다 —
       // 기계 절은 "어떻게"만 말하고 근거 제시로 읽혀서는 안 된다.
-      // 폴백 기원 두 종류(step 3 미응답·미응답/무효 가중치)의 저장 가중치는 균등
-      // prior(합 ≠ 100이면 재스케일) 그 자체라 균등 퍼센트 대비 델타는 노이즈다 —
-      // 델타 절을 빼고 "균등 분배"만 적는다. LLM 추정 기원은 델타를 유지한다.
-      const isUniformFallback = allocJson === null || weightFallback.has(r.code);
+      // 폴백 기원(미응답·무효 가중치)의 저장 가중치는 균등 prior(합 ≠ 100이면
+      // 재스케일) 그 자체라 균등 퍼센트 대비 델타는 노이즈다 — 델타 절을 빼고
+      // "균등 분배"만 적는다. LLM 추정 기원은 델타를 유지한다. step 3 호출이
+      // 통째로 실패한 실행은 결정 2로 이 지점까지 오지 않는다(그 단계에서 멈춘다).
+      const isUniformFallback = weightFallback.has(r.code);
       const delta = isUniformFallback ? null : round3(r.weight - uniformWeight);
-      const weightOrigin =
-        allocJson === null
-          ? `step 3 미응답 — 균등 ${uniformWeight}% 폴백`
-          : weightFallback.has(r.code)
-            ? `미응답·무효 가중치 — 균등 ${uniformWeight}% 폴백`
-            : allocExcerpts.length
-              ? "웹 발췌 맥락 기반 LLM 추정"
-              : "발췌 없음 — 맥락 없이 LLM 추정";
+      const weightOrigin = isUniformFallback
+        ? `미응답·무효 가중치 — 균등 ${uniformWeight}% 폴백`
+        : allocExcerpts.length
+          ? "웹 발췌 맥락 기반 LLM 추정"
+          : "발췌 없음 — 맥락 없이 LLM 추정";
       r.adjustment =
         `기계 산출: 가중치 ${r.weight}% — 균등 분배${delta === null ? "" : ` ${uniformWeight}% 대비 ${delta === 0 ? "동일" : `${delta > 0 ? "+" : ""}${delta}%p`}`}` +
         ` · ${weightOrigin} · 앵커 $${anchorTotal.toFixed(2)}B × 가중치×믹스로 기준선 셀 구성(소수 3자리 반올림)` +
@@ -1389,13 +1516,21 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         calibrationConstraints +
         growthOutlookContext,
     );
+    // 결함 수정(design §4.6) — 잘못된 형태의 CAGR 셀(문자열·null·배열·NaN)은 0으로
+    // 접히지 않고 누락과 같게 취급된다: 유한한 숫자만 키를 만들고 나머지는 버린다.
+    // 그러면 기존 0.05 폴백과 `=== undefined` 기원 판정이 그대로 적용돼 "성장률 0%가
+    // LLM 추정 표시"되던 거짓이 사라진다(0.05는 "값을 얻지 못했다"의 폴백이고 그 뜻은
+    // valueOrigin·요약·화면 칩에 이미 연결돼 있다). 범위 밖 숫자(음수·0.25 초과)는
+    // 오늘대로 [0, 0.25]로 고정한다 — 폴백이 아니라 고정이고 결정 3의 CAGR_RANGE가 지킨다.
     const readMatrix = (obj: unknown): Record<string, Record<string, number>> => {
       const out: Record<string, Record<string, number>> = {};
       if (obj && typeof obj === "object") {
         for (const [region, segs] of Object.entries(obj as Record<string, unknown>)) {
           if (segs && typeof segs === "object") {
             out[region] = {};
-            for (const [seg, v] of Object.entries(segs as Record<string, unknown>)) out[region][seg] = num(v, 0);
+            for (const [seg, v] of Object.entries(segs as Record<string, unknown>)) {
+              if (typeof v === "number" && Number.isFinite(v)) out[region][seg] = v;
+            }
           }
         }
       }
@@ -1433,17 +1568,52 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     const reconciled = reconcileDerivedCells(baseline2026, anchorTotal);
     // Zero-weight 방어는 step 3으로 올라갔다(assertUsableWeights — 헬퍼 주석 참조).
     // 유도된 셀의 라운딩 전 합은 W > 0이면 항상 anchorTotal이므로 step 4에는 방어 대상이 없다.
+    // 결정 3 — 저장 전 정합 점검(design §4.3: markDegenerateRegions 직전, k·잔여
+    // 재정합이 끝난 저장 값 대상). REGION_SHARE만 판정용 사본(preResidualBaseline,
+    // 잔여 분배 앞)으로 본다: 잔여 패스는 저장 셀을 격자 위에서 앵커에 맞추려 칸을
+    // 옮기는 기계 분배라 권역 점유율이 설계 공식의 반올림 허용치를 넘게 밀릴 수 있다
+    // (실측 0.03%p대 — regionShareTolerancePct 주석 참조). 구조 주장(점유율 = 가중치)의
+    // 검증 대상은 잔여 앞의 도출값이고, 합계 주장(CELL_SUM)은 저장 값으로 검증한다.
+    // 위반이 있으면 도출이 깨진 것(코드 결함)이지 재분석으로 고쳐지는 문제가 아니므로
+    // 실행을 실패로 종료하고 버전을 저장하지 않는다(§3.3 실패 경로).
+    const regionShareCells = reconciled.preResidualBaseline ?? baseline2026;
+    const consistencyViolations: string[] = [
+      // 수치 정합 6항 — REGION_SHARE(점유율 구조)만 잔여 분배 앞의 도출값으로,
+      // 나머지(가중치·믹스·셀 합·CAGR)는 저장 값으로 본다(위 주석 참조).
+      ...checkMatrixConsistency({
+        regions,
+        baseline2026,
+        cagrBase,
+        anchor: { sources: anchorSources, total: anchorTotal },
+        segments: segs,
+      })
+        .filter((v) => v.code !== "REGION_SHARE")
+        .map((v) => `${v.code}: ${v.detail}`),
+      ...checkMatrixConsistency({
+        regions,
+        baseline2026: regionShareCells,
+        cagrBase,
+        anchor: { sources: anchorSources, total: anchorTotal },
+        segments: segs,
+      })
+        .filter((v) => v.code === "REGION_SHARE")
+        .map((v) => `${v.code}: ${v.detail}`),
+      // 일곱 번째 항 — 세그먼트 축 정합(design §6.4 (가)).
+      ...checkSegmentAxis({ regions, segments: segs, baseline2026, cagrBase }).map((v) => `SEGMENT_AXIS: ${v.detail}`),
+    ];
+    if (consistencyViolations.length > 0) {
+      throw new Error(`저장 전 정합 점검 실패 — ${consistencyViolations.join("; ")} — 시스템 담당자 확인 필요`);
+    }
     // 퇴화 그룹핑 + 값 기원 부착 (design 2026-12-11-region-degeneracy-detection,
     // 감지 2·3) — 잔여 패스 앞(정규화·k 패스 뒤)의 값으로 판정한다. 저장 셀을 쓰면
     // 동률 묶음이 잔여보다 클 때 앞쪽 셀만 움직여 같았던 권역이 갈려 마커가
     // 사라진다(균등 6권역 시뮬레이션에서 약 80%). 저장 셀의 합은 앵커와 격자 위에서
     // 같다(preResidualBaseline은 판정용 사본일 뿐 저장되지 않는다). 호출이 실패한
-    // 실행(step 3 또는 step 4가 null)도 예외 없이 폴백 기원·퇴화 그룹으로 읽힌다 —
-    // 그것이 정직한 판독이며
-    // 특별 케이스는 없다. 값 수선(지터·재분배)은 금지 — 기록과 표기만 한다.
+    // 실행은 결정 2로 그 단계에서 멈추므로 이 지점에 도달하지 않는다. 값 수선
+    // (지터·재분배)은 금지 — 기록과 표기만 한다.
     markDegenerateRegions(
       regions,
-      reconciled.preResidualBaseline ?? baseline2026,
+      regionShareCells,
       cagrBase,
       segs.map((s) => s.code),
     );
@@ -1465,12 +1635,29 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     const degeneracyNote =
       degenerateGroups.map((g) => ` 권역 ${g.length}개 동일 값(퇴화): ${g.join(", ")} — 검증 필요`).join("") +
       (fallbackOnly.length ? ` 폴백 값 권역: ${fallbackOnly.join(", ")} — 검증 필요` : "");
+    // 결함 수정(design §4.7) — 밴드 오버라이드의 허용 범위는 그 셀의 기본 CAGR을 c라
+    // 할 때 0 ≤ down ≤ c ≤ up ≤ 0.25다(0.25는 셀 CAGR의 고정 상한, down ≤ c ≤ up은
+    // "기본값이 밴드 안에 있다"는 밴드의 정의). 범위 밖 오버라이드는 고정(clamp)하지
+    // 않고 **거부**한다 — 고정은 LLM이 제안하지 않은 숫자를 서버가 만들어 저장하는
+    // 것이고("재스케일 없이 기록하지 않는다"), 거부는 "제안이 받아들여지지 않았다"는
+    // 사실만 남긴다. 저장하지 않으면 bandFor가 기본 밴드(0.5c ~ 1.55c)를 쓰므로 손실이
+    // 없다. 오버라이드는 부가 제안(문서화된 더 넓은 밴드)이지 셀 값이 아니므로 호출
+    // 전체를 실패로 만들지도 않는다(결정 2의 호출 실패가 아니다). 거부 사실은 요약과
+    // pendingInputs에 기록된다.
     const bandOverrides: SizingMatrix["bandOverrides"] = {};
+    const rejectedOverrides: string[] = [];
     if (Array.isArray(cagrJson?.overrides)) {
       for (const o of cagrJson!.overrides as Array<Record<string, unknown>>) {
         const key = `${str(o.region)}|${str(o.segment)}`;
-        if (typeof o.down === "number" && typeof o.up === "number") {
-          bandOverrides[key] = { down: o.down, up: o.up, reason: str(o.reason, "LLM 제안 wider band") };
+        const down = o.down;
+        const up = o.up;
+        if (typeof down !== "number" || typeof up !== "number") continue;
+        const base = cagrBase[str(o.region)]?.[str(o.segment)];
+        const inRange = typeof base === "number" && down >= 0 && down <= base && base <= up && up <= 0.25;
+        if (inRange) {
+          bandOverrides[key] = { down, up, reason: str(o.reason, "LLM 제안 wider band") };
+        } else {
+          rejectedOverrides.push(`${key}: down ${down}, up ${up}`);
         }
       }
     }
@@ -1498,12 +1685,16 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       s4.summary += ` 기계 산출: 유도 기준선 합계 0 — 정합 미실행(모든 셀이 0.001B 격자 해상도 미만)`;
     }
     if (degeneracyNote) s4.summary += degeneracyNote;
+    if (rejectedOverrides.length) {
+      s4.summary += ` 밴드 오버라이드 ${rejectedOverrides.length}건 범위 위반으로 미저장(${rejectedOverrides.join("; ")})`;
+    }
     stepSummaries.push({
       step: 4,
       ...s4,
       pendingInputs: [
         "셀별 CAGR 근거(소스) 입력",
         " wider band 오버라이드 근거 문서화",
+        ...(rejectedOverrides.length ? [`밴드 오버라이드 재제안 필요(${rejectedOverrides.length}건)`] : []),
         ...(flaggedCodes.length ? [`퇴화·폴백 권역 실제 수치 입력(${flaggedCodes.join(", ")})`] : []),
       ],
     });
@@ -1563,7 +1754,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       );
       const forecastItems = (
         await extractFromExcerpts({
-          ask: askJsonTracked,
+          ask: askJsonExtract,
           industry,
           purpose: "S1 step 5-B — 웹 발췌 시장규모 전망 추출",
           excerpts: forecastExcerpts,
@@ -1679,7 +1870,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       );
       if (cagrExcerpts.length > 0) {
         const cagrItems = await extractFromExcerpts({
-          ask: askJsonTracked,
+          ask: askJsonExtract,
           industry,
           purpose: "S1 step 5 — 웹 발췌 성장률 컨센서스 추출",
           excerpts: cagrExcerpts,
@@ -2115,10 +2306,12 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     );
     stepSummaries.push({ step: 8, ...s8, pendingInputs: [] });
 
-    // Wave C-3 (D-2): offline or failed-LLM runs are deterministic placeholders.
-    // The stored data-confidence grade is the single source of truth and the
-    // report reads it, so a dummy matrix can never be graded like a real estimate.
-    const synthesized = !llmConfiguredAtStart || hadLlmFailure || stepSummaries.some((s) => s.source !== "llm");
+    // Wave C-3 (D-2): the stored data-confidence grade is the single source of
+    // truth and the report reads it. 결정 2로 오프라인·호출실패 실행은 저장 전에
+    // 멈추므로 이 지점의 synthesized는 summarize 합성(규칙 밖, design §3.2)만
+    // 가린다 — 요약 문구 하나가 합성으로 떨어져도 신뢰도 C로 묶이는 기존의
+    // 보수적 동작은 그대로 둔다(§3.6 민감도 등급).
+    const synthesized = stepSummaries.some((s) => s.source !== "llm");
 
     // ── Assemble the matrix and persist version 1 ──
     const matrix: SizingMatrix = {
@@ -2161,24 +2354,11 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       limitations: finalLimitations,
     };
 
-    // ADR-0131 — 이 실행이 "보호 모드"(재분석 시작 시 status/completed_at을
-    // 건드리지 않은 경우, rerun/route.ts 참고)였는지는 지금 시점의 status로
-    // 판별한다: 보호 모드였다면 지금도 여전히 'completed'다(신규 분석이나
-    // 실패했던 분석의 비보호 재분석은 진작 'in_progress'로 바뀌어 있다). 보호
-    // 모드에서 실제 LLM 장애가 있었다면 새 버전을 만들지 않고 기존 완료
-    // 버전·날짜를 그대로 둔 채 이번 시도만 실패로 기록한다 — 조용한 데이터
-    // 훼손을 막기 위함이다(2026-09-13 휴머노이드 로봇 리포트 사고).
-    const statusNow = (
-      db.query("SELECT status FROM market_sizing_analysis WHERE id = ?").get(analysis.id) as { status: string }
-    ).status;
-    const wasProtectedRerun = statusNow === "completed";
-    if (hadLlmFailure && wasProtectedRerun) {
-      db.run("UPDATE market_sizing_analysis SET rerun_in_progress = 0, error_message = ? WHERE id = ?", [
-        "LLM 호출 중 일부 실패 — 이전 분석 결과를 유지합니다. 재시도하세요.",
-        analysis.id,
-      ]);
-      return;
-    }
+    // ADR-0131 보호 모드 분기는 삭제됐다(design 2026-12-12-s1-consistency 결정 2,
+    // §3.5 대체 코드) — 결정 2로 호출 실패 실행은 어차피 이 지점에 도달하지 않고,
+    // 실패 기록·보호 모드 유지는 시작 시점 상태를 읽는 catch(recordFailure)가
+    // 단일 담당한다. 이전에 이 분기가 대신하던 "조용한 데이터 훼손 방지
+    // (2026-09-13 휴머노이드 로봇 리포트 사고)"는 그 catch의 보호 모드 경로가 한다.
 
     // amendment 2026-11-13b — 드라이버 제외 제안(제안일 뿐, 실제 제외는 사람의
     // 기각 확정 — 경계 #2). 새 CAGR 격차가 이전 격차보다 소음 밴드를 초과해

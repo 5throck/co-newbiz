@@ -2,8 +2,9 @@
   "id": "2026-12-12-step3-4-reconciliation-design",
   "title": "step3 4 reconciliation design",
   "file": "docs/designs/2026-12-12-step3-4-reconciliation-design.md",
-  "status": "approved",
+  "status": "implemented",
   "source": "manual",
   "created": "2026-12-12",
-  "last_updated": "2026-12-12"
+  "last_updated": "2026-12-12",
+  "review_notes": "Implemented in PR #1127 (merged as e3c3de00): every baseline cell is derived from one structural chain (anchor total x normalised region weight x normalised segment mix), reconcileDerivedCells scales onto the anchor and runs a residual pass on the 0.001B grid, and degeneracy detection is evaluated on the values before that pass."
 }

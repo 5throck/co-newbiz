@@ -1,8 +1,9 @@
 ---
 title: "S1 시장분석 — 권역·세그먼트 점유율의 단일 원천, LLM 호출 실패 시 정지, 저장 전 정합 점검, 보정 시 전체 재정합"
-status: approved — 사용자가 2026-12-12 채팅으로 전문을 승인함(결정 1–5, 조각 1·2 분할, 결함 수정 2건)
+status: implemented — 조각 1-B 구현·검토 완료 2026-12-12 (§10 구현 기록)
 approved: 2026-12-12 (user chat approval, same day; DEC-20261212-06)
 date: 2026-12-12
+last_updated: 2026-12-12
 owner: quant-methodologist (design), backend-engineer (pipeline/guard/correction API), frontend-engineer (failure message, legacy warning, correction preview), pm (dispatch)
 domain: functional/analysis
 lang: ko
@@ -13,7 +14,7 @@ spec: 2026-12-12-s1-consistency-design
 
 # S1 정합성 설계 — 점유율은 한 번만 추정하고, 실패는 멈추고, 저장 전에 검증하고, 보정하면 전체를 다시 맞춘다
 
-> 상태: **승인됨** — 사용자가 2026-12-12 채팅으로 이 문서의 전문을 승인했다(결정 1–5, 조각 1·2 분할, 결함 수정 2건). 승인 기록은 `DEC-20261212-06`, 구조 결정 기록은 `docs/adr/0212-s1-market-sizing-consistency.md`다. 이 문서는 `docs/designs/2026-12-12-s1-consistency-design.md`에 있고 스펙 아이디는 `2026-12-12-s1-consistency-design`이다. 아직 구현되지 않았다.
+> 상태: **구현됨(조각 1-B)** — 사용자가 2026-12-12 채팅으로 이 문서의 전문을 승인했고(결정 1–5, 조각 1·2 분할, 결함 수정 2건), 같은 날 조각 1-B가 구현·검토를 마쳤다. 승인 기록은 `DEC-20261212-06`, 구조 결정 기록은 `docs/adr/0212-s1-market-sizing-consistency.md`다. 이 문서는 `docs/designs/2026-12-12-s1-consistency-design.md`에 있고 스펙 아이디는 `2026-12-12-s1-consistency-design`이다. 구현된 범위, 구현자가 선언하고 검토자가 수용한 편차 4건, 본문 정정 4곳은 §10에 있다.
 >
 > 초안 시점의 판정 내력: 사용자 판정 3건(적용 범위·LLM 미설정·`seed` 거부)과 PM 판정 2건(결함 수정), 그리고 결정 5가 2026-12-12에 반영됐다(§9 참조). 승인 뒤 남은 열린 항목은 §9.3뿐이다.
 >
@@ -400,13 +401,21 @@ export function checkMatrixConsistency(m: Pick<SizingMatrix, "regions" | "baseli
 | `WEIGHT_SUM` | 권역 가중치 합 = 100 | `|Σw − 100| ≤ n × 0.0005` (6개 권역이면 0.003) | 저장 가중치는 정규화값을 소수 3자리로 반올림(`:1228`). 합계 100이 아닌 원문은 정규화 뒤 반올림하므로 권역마다 최대 0.0005의 오차 |
 | `MIX_SUM` | 각 권역의 믹스 합 = 100 | `|Σ_j m_ij − 100| ≤ s × 0.0005` (3개 세그먼트면 0.0015) | 같은 이유(`:1229`). 권역별로 따로 검사 |
 | `CELL_SUM` | 전체 셀 합 = 앵커 | `|Σ cells − anchor.total| ≤ n × s × 0.0005` (18셀이면 0.009) | `k`를 반올림 값에 곱한 뒤 다시 반올림한다(`:1321–1331`). 셀마다 0.0005 이내의 잔여 |
-| `REGION_SHARE` | 셀에서 계산한 권역 점유율 = 저장 가중치 | `|Σ_j cell_ij / Σ cells × 100 − w_i| ≤ (s × 0.0005 / anchor.total × 100) + 0.0005` (단위: %p) | 셀 반올림이 권역 합계를 최대 `s × 0.0005`만큼 밀고, 가중치 자체도 0.0005 반올림. **앵커에 반비례**한다 — 앵커 $1.00B면 약 0.15+0.0005%p, $50B면 0.003+0.0005%p. 고정 %p 허용치는 작은 앵커에서 오탐, 큰 앵커에서 탐지 누락을 낸다 |
+| `REGION_SHARE` | 셀에서 계산한 권역 점유율 = 저장 가중치 | `|Σ_j cell_ij / Σ cells × 100 − w_i| ≤ (s × 0.0005 × (1 + n) / anchor.total × 100) + 0.0005` (단위: %p, `n` = 권역 수, `s` = 세그먼트 수) | 셀 반올림이 권역 합계를 최대 `s × 0.0005`만큼 밀고, 분모(전체 셀 합)도 최대 `n × s × 0.0005`만큼 밀리므로 교차항이 붙는다. 점유율을 비율 `share_i ≤ 1`로 쓰면 교차항은 `share_i × n × s × 0.0005` 이고 상한이 `n × s × 0.0005`이므로 합이 `s × 0.0005 × (1 + n)`이다. 여기에 가중치 자체의 0.0005 반올림을 더한다. **앵커에 반비례**한다 — 앵커 $0.5B면 약 2.10%p, $1B면 1.05%p, $5B면 0.21%p, $12B면 0.088%p, $50B면 0.022%p. 고정 %p 허용치는 작은 앵커에서 오탐, 큰 앵커에서 탐지 누락을 낸다 |
 | `CAGR_RANGE` | 모든 셀 `0 ≤ cagr ≤ 0.25` | 없음(경계 포함) | 파이프라인이 이 범위로 고정한다(`:1312`). 범위 밖 값은 있을 수 없으므로 있으면 결함 |
 | `CAGR` 유한성 | 모든 셀 값이 유한한 수 | 없음 | `NaN`·`undefined`·문자열이 저장되면 `regionTotal`이 `NaN`을 퍼뜨린다(`market-sizing.ts:325–328`) |
 
 `anchor.total ≤ 0`이거나 유한하지 않으면 `REGION_SHARE`·`CELL_SUM` 대신 `CELL_SUM` 위반 하나로 처리한다
 (앵커가 0이면 점유율이 정의되지 않는다). 이 경우는 `assertUsableWeights` 뒤에 도달할 수 없지만
 보정·`seed` 경로에서는 가능하다.
+
+**어떤 값에 대고 판정하는가** — 점검 함수는 넘겨받은 매트릭스를 그대로 본다. 저장 값과 도출 값이
+다를 수 있는 곳은 파이프라인 하나뿐이다: `k` 재정합 뒤의 격자 잔여 패스가 저장 셀을 0.001B 격자에
+맞추려 칸을 옮기므로, 저장 셀의 점유율은 도출 값의 점유율과 벌어진다(실측: 앵커 $12B의 정상 산출에서
+0.029%p — 이 절의 단일 반올림 허용치 0.013%p를 넘는다). 그래서
+파이프라인은 **`REGION_SHARE`만 잔여 분배 앞의 도출 값**(`reconcileDerivedCells`가 함께 돌려주는
+`preResidualBaseline`)으로 보고, 나머지 다섯 항목은 저장 값으로 본다. `seed`와 레거시 읽기 경고는
+저장된 값을 그대로 본다 — 그 두 경로에 잔여 패스가 없다(§4.3).
 
 **2026년 이후 연도에 대하여**: 2027–2030 값은 저장되지 않는다. 화면과 소비처는 읽을 때
 `baseline × (1 + cagr)^(연도)`로 계산한다(`market-sizing.ts:319–329`, `:390–400`;
@@ -417,13 +426,20 @@ export function checkMatrixConsistency(m: Pick<SizingMatrix, "regions" | "baseli
 
 ### 4.3 호출 위치
 
-- **파이프라인**: `markDegenerateRegions` 직전(`:1339` 앞), 즉 `k` 재정합이 끝난 저장 값 대상으로.
+- **파이프라인**: `markDegenerateRegions` 직전(격자 잔여 패스 뒤), 즉 `k`·잔여 재정합이 끝난 저장 값 대상으로.
+  단 `REGION_SHARE`는 잔여 분배 **앞**의 도출 값(`preResidualBaseline`)으로 판정한다 — 잔여 패스는 칸을
+  옮기는 기계 분배라 정상 산출에서도 저장 셀의 점유율을 설계 공식의 반올림 허용치 밖으로 민다
+  (실측 0.029%p, §4.2). 구조 주장(점유율 = 가중치)의 검증 대상은 도출 값이고, 합계 주장(`CELL_SUM`)은
+  저장 값이다. 두 호출을 모두 돌리고 `REGION_SHARE`만 각 호출에서 걸러 합친다.
   위반이 하나라도 있으면 `ConsistencyError`를 던진다. 그러면 §3.3의 실패 경로를 탄다(버전 없음, 실패 기록에
   `정합 점검 실패(단계) — <위반 목록>`). 코드 결함이거나 도출이 깨졌다는 뜻이므로 사람이 재분석으로
   고칠 수 있는 문제가 아니다. 실패 기록에 그렇게 쓴다: `저장 전 정합 점검 실패 — 시스템 담당자 확인 필요`.
-- **보정 경로**: 저장 전(결정 4). 위반은 422로 돌려주고 저장하지 않는다.
+  같은 지점에서 `checkSegmentAxis`(§6.4 (가))도 함께 돌린다 — 위반은 `SEGMENT_AXIS: <내용>`으로 같은 목록에 실린다.
+- **보정 경로**: 저장 전(결정 4). 위반은 422로 돌려주고 저장하지 않는다. 저장 값을 그대로 본다.
 - **`seed`**: 적용하고 위반은 **거부한다 — 확정**(사용자 판정 2026-12-12). 오늘 `seed`는 구조만 본다
-  (`seed/route.ts:29–73`). 구조 위반은 기존대로 400, 수치 정합 위반은 422 + 위반 목록(§4.4.1).
+  (`seed/route.ts:29–73`). 구조 위반은 기존대로 400, 수치 정합 위반은 422 + 위반 목록(§4.4.1). 받은
+  매트릭스를 그대로 보므로 잔여 패스가 없고, 저장 값과 도출 값의 구분도 없다. `checkSegmentAxis` 위반은
+  `code`가 없는 항목이라 응답에서 `SEGMENT_AXIS`로 태깅한다(파이프라인의 접두어와 같은 식별자).
 
 ### 4.4.1 `seed`가 거부할 때 돌려주는 것
 
@@ -436,7 +452,7 @@ export function checkMatrixConsistency(m: Pick<SizingMatrix, "regions" | "baseli
   "details": {
     "violations": [
       { "code": "CELL_SUM", "detail": "셀 합계 12.040 ≠ 앵커 12.000 (허용 0.009)" },
-      { "code": "REGION_SHARE", "region": "china", "detail": "셀 기준 점유율 30.10% ≠ 저장 가중치 26.000% (허용 0.013%p)" },
+      { "code": "REGION_SHARE", "region": "china", "detail": "셀 기준 점유율 30.10% ≠ 저장 가중치 26.000% (허용 0.088%p)" },
       { "code": "CAGR_RANGE", "region": "mea", "segment": "construction", "detail": "CAGR 0.31 > 0.25" }
     ],
     "anchor_total": 12.0, "cell_total": 12.04, "tolerances": { "weight_sum": 0.003, "mix_sum": 0.0015, "cell_sum": 0.009 }
@@ -481,6 +497,10 @@ export function checkMatrixConsistency(m: Pick<SizingMatrix, "regions" | "baseli
 
 **포함하지 않는 것**: 저장 값 변경, 마이그레이션, 백필 없음. `CAGR_RANGE`·유한성은 경고 대상에서 빼고
 1–4번(`WEIGHT_SUM`·`MIX_SUM`·`CELL_SUM`·`REGION_SHARE`)만 본다 — 발화 1은 점유율 정합에 관한 것이다.
+**읽기 경로는 절대 실패하지 않는다**(구현 2026-12-12, QA 조건 LOW-1): 저장 페이로드는 임의 JSON이므로
+손상된 형태(권역이 배열이 아님, `segments`가 배열이 아님, 권역 항목이 레코드가 아님)에서는 점검을 계산하지
+않고 빈 경고로 귀결한다 — 읽기가 500이 되는 것보다 "모른다"가 낫다. 잘린 형태라 남은 권역이 있으면 그
+위에서만 계산한다.
 
 ---
 
@@ -502,6 +522,13 @@ export function checkMatrixConsistency(m: Pick<SizingMatrix, "regions" | "baseli
 **왜 0이 아니라 0.05인가**: 0.05는 이 파이프라인의 "값을 얻지 못했다"는 뜻의 폴백이고, 그 뜻은
 `valueOrigin`·요약의 기계 사실 문구·화면 칩에 이미 연결돼 있다. 0은 "성장 없음"이라는 구체적 주장이라
 표시 없이는 거짓이다.
+
+**구현 시 확정된 세부**(구현 2026-12-12, §10) — `readMatrix`는 권역 값이 객체가 아니면 그 권역 행 자체를
+만들지 않고, 칸 값이 유한한 수가 아니면 그 칸 키를 만들지 않는다. 그래서 폴백·기원 판정은 기존 두 규칙
+(`?? 0.05`, `=== undefined`)이 그대로 적용되고, 어떤 칸이든 빠진 권역은 `valueOrigin: "fallback"`이다.
+순서는 **폴백 먼저, 고정 나중**이다 — `cagrBase = clamp(0, 0.25, 응답값 ?? 0.05)`이므로 폴백 값 0.05는
+고정의 영향을 받지 않고, 응답이 준 범위 밖 숫자만 `[0, 0.25]`로 고정된다. 결함 수정은 폴백 값과 기원
+표시에 관한 것이고, 범위 고정 자체는 바꾸지 않았다.
 
 ### 4.7 결함 수정 — 밴드 오버라이드 범위 (PM 판정, 조각 1 · 사용자가 2026-12-12 승인)
 
@@ -532,6 +559,12 @@ export function checkMatrixConsistency(m: Pick<SizingMatrix, "regions" | "baseli
 
 `valueOrigin`은 바꾸지 않는다 — 오버라이드는 셀 값의 기원이 아니고, 거부되면 기본 밴드가 쓰이므로
 폴백 셀도 아니다.
+
+**구현 시 확정된 세부**(구현 2026-12-12, §10) — 판정은 네 조건을 한 식으로 본다:
+`0 ≤ down ≤ c ≤ up ≤ 0.25`. `c`가 숫자가 아닌 오버라이드(축 밖 권역·세그먼트 키, 폴백도 없는 칸)는
+`c`가 없으므로 같은 이유로 거부한다. `down`·`up`이 숫자가 아닌 항목은 오늘처럼 조용히 건너뛴다(거부
+기록에 남기지 않는다 — 수치 제안이 아예 없었던 것과 같다). 저장 키는 응답의 `region|segment` 원문
+그대로다.
 
 **레거시**: 이미 저장된 범위 밖 오버라이드는 고치지 않는다(읽기 전용). 결정 3의 형제 점검(§6.5)이
 읽을 때 알려준다.
@@ -1166,3 +1199,62 @@ UI: 정합 레거시 모형 → 배너 없음. 위반 레거시 모형 → 배�
 - 워커 프로세스(`job-worker.ts`)의 표준 기동 방법과 실행 작업 목록 화면의 유무.
 - 다른 모듈이 후방(공급자) 연결을 수치로 쓰는지.
 - 보고서 화면에서 버전 없는 실패 분석이 어떻게 보이는지.
+
+---
+
+## 10. 구현 기록 — 조각 1-B (2026-12-12)
+
+이 절은 설계가 아니라 **기록**이다. 무엇이 착지했고, 구현자가 선언하고 검토자가 수용한 편차가 무엇이며,
+그 결과 본문 어디를 고쳤는지 적는다. 숫자는 모두 코드를 읽고 실행해서 확인했다.
+
+### 10.1 구현된 것
+
+| 결정·절 | 구현 | 코드 | 고정한 테스트 |
+|---|---|---|---|
+| 결정 2 (§3, §3.6) | 추적 JSON 호출이 실패하거나 JSON으로 해석되지 않으면 그 단계에서 실행을 실패로 끝낸다. 매트릭스 버전을 저장하지 않고, `error_message`에 **단계 + 원인**을 넣고, `market_sizing_analysis.llm_failure` 감사 행을 남긴다. LLM이 설정되지 않은 환경은 첫 단계 앞에서 멈춘다(필요했던 단계 = 1단계). 보호 모드 재분석은 `status='completed'`와 이전 완료 버전을 유지하고 `rerun_in_progress=0`과 실패 기록만 남긴다 | `market-sizing-pipeline.ts`(askJsonTracked·실패 경로), `lib/llm.ts`(`LlmCallFailure`·`classifyLlmConfigFailure`·`completeOrFallback`의 `reason`) | `sizing-matrix-guard.test.ts`(§6 T1 자리 뒤집힘), `market-sizing-web-grounding.test.ts`(퇴화 감지 3b·정합 5), `wave-c3-defects.test.ts`(D-2·D-6) |
+| 결정 3 (§4) | 저장 직전 순수 함수 점검 6항(`WEIGHT_SUM`·`MIX_SUM`·`CELL_SUM`·`REGION_SHARE`·`CAGR_RANGE`·유한성) + 세그먼트 축 점검. 위반이면 실행 실패, 버전 없음 | `market-sizing.ts`(`ConsistencyViolation`·`consistencyTolerances`·`regionShareTolerancePct`·`checkMatrixConsistency`·`checkSegmentAxis`, import 없는 순수 모듈 유지), `market-sizing-pipeline.ts`(게이트 호출) | `sizing-matrix-guard.test.ts`(정합 1–6·음성 대조), `sizing-seed-gate.test.ts` |
+| 결정 3 — `seed` 거부 (§4.3·§4.4.1) | 수치 정합 위반은 422 `matrix_inconsistent` + 위반 목록·앵커·셀 합계·허용치·수정 경로. 구조 위반은 기존 400 그대로. 쓰기는 일어나지 않는다 | `analyses/[id]/seed/route.ts` | `sizing-seed-gate.test.ts` 3-15·3-16·3-17 계약·3-18·레거시 결함 |
+| 결정 3 — 레거시 경고 (§4.5) | 읽을 때 점유율 정합 4항만 계산해 버전마다 `legacyWarnings`로 노출한다. 저장 값·마이그레이션·백필 없음 | `analyses/[id]/route.ts`(`legacyWarningsOf`) | `sizing-seed-gate.test.ts`(정합 버전/어긋난 버전/손상 페이로드) |
+| 결함 수정 (§4.6) | 잘못된 형태의 CAGR 셀은 누락과 같게 취급 — 값 0.05, 권역 `valueOrigin: "fallback"` | `market-sizing-pipeline.ts`(`readMatrix`) | `market-sizing-web-grounding.test.ts` 5-12 |
+| 결함 수정 (§4.7) | 범위 밖 밴드 오버라이드는 고정하지 않고 거부한다. 미저장 사실이 step 4 요약과 `pendingInputs`에 남는다 | `market-sizing-pipeline.ts`(밴드 판정) | `market-sizing-web-grounding.test.ts` 5-13·5-14 |
+| 결정 5 조각 1 ⑤·⑦ (§6.4·§6.8) | `checkSegmentAxis`를 결정 3 게이트에 합침(축 밖 권역·세그먼트 키, 축 세그먼트 셀 누락). `deriveGrowthProposal`는 사람이 고르지 않은 세그먼트의 성장률을 "S1 매트릭스 cagrBase" 제안으로 내지 않는다 | `market-sizing.ts`, `entry-market-derivation/draft/route.ts` | `sizing-matrix-guard.test.ts`(축 위반), `sizing-seed-gate.test.ts`(SEGMENT_AXIS 태깅) |
+
+**포함되지 않은 것**(같은 결정의 다른 조각): 결정 4 보정 API(입력·미리보기·변경 기록), 가치사슬 전파
+항목 테이블과 패널, 셀별 CAGR 편집 화면, 그리고 **레거시 경고의 화면 렌더링**(배너·행 표식). 이 조각은
+`legacyWarnings`를 API로 노출하는 데까지다 — 프론트엔드가 그 데이터를 그리는 일은 별도 작업이다.
+
+### 10.2 구현자가 선언하고 검토자가 수용한 편차 (4건)
+
+승인된 본문과 구현이 갈린 지점이다. 1·2는 본문이 틀렸으므로 본문을 고쳤고, 3·4는 본문과 같으므로
+구현 세부를 본문에 명시했다.
+
+1. **`REGION_SHARE` 허용치 공식** — §4.2의 단일 반올림 공식(`s × 0.0005 / 앵커 × 100 + 0.0005`)을 그대로
+   쓰면 **정상 산출을 위반으로 오표시**한다(실측: 앵커 $12B의 잔여 패스 뒤 저장 셀에서 0.029%p, 공식의
+   허용치는 0.013%p). 구현은 교차항을 넣은 `regionShareTolerancePct`를 쓴다:
+   `(s × 0.0005 × (1 + n) × 100) / 앵커 + 0.0005`(`n` = 권역 수, `s` = 세그먼트 수). 근거는 §4.2 표에 있고,
+   본문을 그 공식으로 고쳤으며 §4.4.1의 응답 예시 허용치도 0.013 → 0.088%p로 맞췄다.
+2. **판정 대상 — 잔여 분배 앞 도출 값** — 파이프라인은 `REGION_SHARE`만 `preResidualBaseline`(잔여 패스
+   앞)으로 보고 나머지 항목은 저장 값으로 본다. `seed`와 레거시 경고는 저장 값을 그대로 본다(그 두 경로에
+   잔여 패스가 없다). 본문 §4.2·§4.3을 이 구분으로 고쳤다.
+3. **밴드 오버라이드 거부 경계** — 구현은 `0 ≤ down ≤ c ≤ up ≤ 0.25` 네 조건을 한 식으로 본다(§4.7과 같은
+   범위). 본문에 없던 두 가지를 명시했다: `c`가 숫자가 아닌 항목(축 밖 키 등)도 같은 이유로 거부하고,
+   `down`·`up`이 숫자가 아닌 항목은 거부 기록 없이 건너뛴다.
+4. **잘못된 형태의 CAGR 셀** — 구현은 §4.6대로 값 0.05, 권역 `valueOrigin: "fallback"`이다(범위 밖 숫자는
+   오늘처럼 `[0, 0.25]` 고정). 본문에 순서를 명시했다: **폴백 먼저, 고정 나중**(`clamp(응답값 ?? 0.05)`).
+
+### 10.3 검토 증거
+
+| 검토 | 판정 | 근거 |
+|---|---|---|
+| 숫자 검토(교차 도메인) | **승인** | 정상 실행 시뮬레이션 약 13,000회에서 오탐 0건 — 허용치가 정상 산출을 자르지 않는다. 구조적 어긋남(레거시 이중 추정)은 앵커 $5B 이상에서 0.15%p부터 탐지되고, 앵커 $0.5B에서는 약 1.5%p까지 눈이 먼다(허용치가 앵커에 반비례하는 성질 — §4.2). 후자는 수용된 한계다: 작은 앵커에서는 반올림 잡음과 구조적 어긋남을 %p 하나로 가를 수 없다 |
+| QA 검토 | **조건부 승인 — 조건은 착지 전 모두 닫힘** | LOW-1(손상된 저장 페이로드에서 GET이 500이 되면 안 된다)은 읽기 경로를 빈 경고로 귀결시키고 테스트로 고정했다. 3-15(정합 시드 201)·3-16/3-17(422 + 위반 목록 + 쓰기 없음)·3-18(구조 위반 400 유지) 계약도 테스트로 고정했다 |
+
+착지 전 실행 확인(2026-12-12): `tsc --noEmit` 통과, `typecheck-baseline` 새 오류 0, 해당 5개 테스트 파일
+144건 통과·실패 0, `biome check` 오류 0(경고는 기존 것), `lint:i18n` 0 위반, `validate:language` 0 위반,
+`audit.ts`·`audit.ts --spec-check` 통과. 이 조각은 PR #1129 하나로 착지했다.
+
+### 10.4 남은 것
+
+§9.3의 확인 항목은 그대로 열려 있다(시나리오 경로·`visual-smoke` 키 주입·`frozen-research` 레거시 시드
+통과 여부·워커 기동 방법·후방 연결의 수치 소비·버전 없는 실패 분석의 화면). 조각 2(셀별 CAGR·밴드 편집,
+변경 이력 화면)와 결정 4 보정 API, 가치사슬 전파, 레거시 경고 렌더링은 착지하지 않았다.

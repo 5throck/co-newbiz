@@ -39,14 +39,26 @@ import {
   type EntryMarketStep,
 } from "../../../../../../lib/entry-market.ts";
 import { extractSizingVersionScope } from "../../../../../../lib/anchor-scope.ts";
-import { readSizingAnchorTotal, readSizingRegionTrends, readSizingRegions } from "../../../../../../lib/sizing-payload.ts";
-import { readEntryMarketRecord, readTargetScope } from "../../../../../../../../db/repositories/entry-market.repository.ts";
+import {
+  readSizingAnchorTotal,
+  readSizingRegionTrends,
+  readSizingRegions,
+} from "../../../../../../lib/sizing-payload.ts";
+import {
+  readEntryMarketRecord,
+  readTargetScope,
+} from "../../../../../../../../db/repositories/entry-market.repository.ts";
 import { lazyAutoLinkOnRead } from "../../../../../../lib/sizing-auto-link.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  { const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "AI multiple recommendation requires the analyst role or higher." }); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(auth.auth, "write", {
+      viewerMessage: "AI multiple recommendation requires the analyst role or higher.",
+    });
+    if (denied) return denied;
+  }
   const { id } = await params;
   const db = getDb();
   const opp = db.query("SELECT id FROM opportunity WHERE id = ?").get(id) as { id: string } | undefined;
@@ -60,7 +72,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         "The linked S1 market-sizing version has no anchor value (year-1 total) — AI multiple recommendation works only off an S1 version with anchors. The link itself is in place.",
       );
     }
-    return fail(409, "not_linked", "No linked S1 market-sizing analysis — AI multiple recommendation works only off a linked S1 version.");
+    return fail(
+      409,
+      "not_linked",
+      "No linked S1 market-sizing analysis — AI multiple recommendation works only off a linked S1 version.",
+    );
   }
   const targetScope = readTargetScope(db, id);
   const record = readEntryMarketRecord(db, id);
@@ -76,7 +92,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } else {
     try {
       const res = await completeDetailed(
-        [systemMessage("s2.entry_market_draft"), { role: "user" as const, content: buildDraftUserPrompt(linked.promptContext, targetScope, marketBrief) }],
+        [
+          systemMessage("s2.entry_market_draft"),
+          { role: "user" as const, content: buildDraftUserPrompt(linked.promptContext, targetScope, marketBrief) },
+        ],
         { maxTokens: 1600, agent: promptAgent("s2.entry_market_draft") },
       );
       // Strict validation with the SAME rules as PUT: one parse of the whole
@@ -89,7 +108,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         const repair = await completeDetailed(
           [
             systemMessage("s2.entry_market_draft"),
-            { role: "user" as const, content: buildRepairUserPrompt(res.text, lastDraftFailure ?? "모델 응답에서 JSON을 찾을 수 없습니다.") },
+            {
+              role: "user" as const,
+              content: buildRepairUserPrompt(res.text, lastDraftFailure ?? "모델 응답에서 JSON을 찾을 수 없습니다."),
+            },
           ],
           { maxTokens: 1600, agent: promptAgent("s2.entry_market_draft") },
         );
@@ -120,7 +142,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             steps: draftSteps.map((s) => ({ ...s, origin: "ai_suggested" as const })),
             computed: computeEntryMarketChain(linked.anchorValue, draftSteps),
             confidence_lowering_count: confidenceLoweringCount(draftSteps),
-            scope_flag: { ...compareReachedScope(reachedScopeOf(draftSteps), targetScope), note: ENTRY_MARKET_SCOPE_NOTE },
+            scope_flag: {
+              ...compareReachedScope(reachedScopeOf(draftSteps), targetScope),
+              note: ENTRY_MARKET_SCOPE_NOTE,
+            },
             growth_proposal: growthProposal,
           }
         : null,
@@ -136,7 +161,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
  *  `cagrBase[region][segment]` FRACTION for the first selected region and the
  *  first segment with a recorded value (S1-derived, deterministic — the AI
  *  does not invent growth). Null when the matrix has no value for the
- *  selection; the person decides whether to store it. */
+ *  selection; the person decides whether to store it.
+ *  결함 수정(design 2026-12-12-s1-consistency §6.4, 조각 1) — 사람이 고르지 않은
+ *  세그먼트의 CAGR을 "S1 매트릭스 cagrBase" 제안으로 제시하던 경로를 막는다:
+ *  세그먼트 코드가 사람이 고른 목록(고정된 버전 축의 선택분)에 없으면 그 성장률은
+ *  라벨만 바꿔 반환하지 않고 제안 자체를 내지 않는다(null). */
 export function deriveGrowthProposal(
   ctx: { trends: Array<{ region: string; segments: Array<{ code: string; cagr: number | null }> }> },
   scope: { regions: readonly string[]; segments: readonly string[] } | null,
@@ -147,9 +176,9 @@ export function deriveGrowthProposal(
   for (const trend of ctx.trends) {
     if (!regionLower.includes(trend.region.toLowerCase())) continue;
     for (const seg of trend.segments) {
+      if (!segmentLower.includes(seg.code.toLowerCase())) continue;
       if (seg.cagr != null && Number.isFinite(seg.cagr) && seg.cagr > 0) {
-        const segLabel = segmentLower.includes(seg.code.toLowerCase()) ? seg.code : `${trend.region}/${seg.code}`;
-        return { growth_rate: seg.cagr, basis: `S1 매트릭스 cagrBase (${segLabel}) — 사람 확정 필요` };
+        return { growth_rate: seg.cagr, basis: `S1 매트릭스 cagrBase (${seg.code}) — 사람 확정 필요` };
       }
     }
   }
@@ -183,7 +212,9 @@ function readLinkedDraftContext(db: ReturnType<typeof getDb>, opportunityId: str
       .query(
         "SELECT o.sizing_analysis_id AS analysisId, o.sizing_version_id AS versionId, mv.payload AS payload FROM opportunity o LEFT JOIN market_sizing_version mv ON mv.id = o.sizing_version_id WHERE o.id = ?",
       )
-      .get(opportunityId) as { analysisId: string | null; versionId: string | null; payload: string | null } | undefined;
+      .get(opportunityId) as
+      | { analysisId: string | null; versionId: string | null; payload: string | null }
+      | undefined;
   let row = select();
   if (!row) return null;
   if (!row.analysisId || !row.versionId) {
@@ -208,8 +239,10 @@ function readLinkedDraftContext(db: ReturnType<typeof getDb>, opportunityId: str
       const anchor = holder.anchor as DraftAnchorSources | undefined;
       if (anchor && Array.isArray(anchor.sources)) {
         anchorSources = anchor.sources
-          .filter((s): s is { label: string; estimate: number; asOf?: string } =>
-            typeof s?.label === "string" && typeof s?.estimate === "number")
+          .filter(
+            (s): s is { label: string; estimate: number; asOf?: string } =>
+              typeof s?.label === "string" && typeof s?.estimate === "number",
+          )
           .map((s) => ({ label: s.label, estimate: s.estimate, as_of: typeof s.asOf === "string" ? s.asOf : null }));
         break;
       }
@@ -221,9 +254,7 @@ function readLinkedDraftContext(db: ReturnType<typeof getDb>, opportunityId: str
   if (anchorValue == null || anchorValue <= 0) return { ok: false, code: "anchor_unavailable" };
   const scope = extractSizingVersionScope(row.payload);
   const promptContext = {
-    declared_scope: scope
-      ? { regions: scope.regions, segments: scope.segments, unit_basis: scope.unit_basis }
-      : null,
+    declared_scope: scope ? { regions: scope.regions, segments: scope.segments, unit_basis: scope.unit_basis } : null,
     regions: readSizingRegions(row.payload).map((r) => ({ code: r.code, label: r.label, weight: r.weight })),
     anchor_sources: anchorSources,
     payload: row.payload,
@@ -239,7 +270,7 @@ export function draftOutputInstruction(): string {
   return [
     "JSON만 출력합니다 (설명·코드펜스 금지). 출력 예시 (유효한 JSON):",
     '{"steps":[{"base":"s1_anchor","factor":0.35,"source":"앵커 지역 범위 중 사업 대상 지역 비중 추정 (검증 필요)","as_of":"2026-06","region_tags":["we"],"segment_tags":[]},{"base":"step:0","factor":0.4,"source":"대상 세그먼트 시장 비율 추정 (검증 필요)","as_of":"2026-06","region_tags":[],"segment_tags":["seg"]}]}',
-    "규칙: factor는 JSON 숫자 리터럴(예: 0.35)이며 문자열이 아닙니다. 모든 단계에 비어있지 않은 source와 as_of를 넣고, 첫 단계 base는 \"s1_anchor\", 두 번째 단계부터는 직전 단계를 가리키는 \"step:0\", \"step:1\", ... (0부터 시작), 단계는 최대 6개입니다.",
+    '규칙: factor는 JSON 숫자 리터럴(예: 0.35)이며 문자열이 아닙니다. 모든 단계에 비어있지 않은 source와 as_of를 넣고, 첫 단계 base는 "s1_anchor", 두 번째 단계부터는 직전 단계를 가리키는 "step:0", "step:1", ... (0부터 시작), 단계는 최대 6개입니다.',
   ].join("\n");
 }
 
@@ -251,10 +282,14 @@ export function buildDraftUserPrompt(
   const scopeLine = ctx.declared_scope
     ? `선언 범위: 지역 ${ctx.declared_scope.regions.join(", ")}${ctx.declared_scope.segments.length ? ` · 세그먼트 ${ctx.declared_scope.segments.join(", ")}` : ""}${ctx.declared_scope.unit_basis ? ` · 단위 ${ctx.declared_scope.unit_basis}` : ""}`
     : "선언 범위: 미기재";
-  const regions = ctx.regions.length > 0 ? ctx.regions.map((r) => `- ${r.label} (${r.code}): 가중치 ${r.weight}%`).join("\n") : "- 없음";
-  const sources = ctx.anchor_sources.length > 0
-    ? ctx.anchor_sources.map((s) => `- ${s.label}: ${s.estimate}${s.as_of ? ` (기준 ${s.as_of})` : ""}`).join("\n")
-    : "- 없음";
+  const regions =
+    ctx.regions.length > 0
+      ? ctx.regions.map((r) => `- ${r.label} (${r.code}): 가중치 ${r.weight}%`).join("\n")
+      : "- 없음";
+  const sources =
+    ctx.anchor_sources.length > 0
+      ? ctx.anchor_sources.map((s) => `- ${s.label}: ${s.estimate}${s.as_of ? ` (기준 ${s.as_of})` : ""}`).join("\n")
+      : "- 없음";
   const target = targetScope
     ? `지역 ${targetScope.regions.join(", ")}${targetScope.segments.length ? ` · 세그먼트 ${targetScope.segments.join(", ")}` : ""}`
     : "미설정";
