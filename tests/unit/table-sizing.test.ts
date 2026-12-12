@@ -216,7 +216,7 @@ describe("table column sizing guard", () => {
     const problems: string[] = [];
     for (const t of tables.filter((x) => x.className.includes("table-fixed-pct"))) {
       const where = `${t.file}:${t.line}`;
-      const m = t.block.match(/<ColGroup\s+widths=\{(.*)\}\s*\/>/);
+      const m = t.block.match(/<ColGroup\s+widths=\{([\s\S]*?)\}\s*\/>/);
       if (!m) {
         problems.push(`${where} fixed-pct table has no <ColGroup widths={...} />`);
         continue;

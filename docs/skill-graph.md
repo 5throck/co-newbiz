@@ -102,7 +102,7 @@
 | `root/standup-synthesizer` | L3 | 1.1.0 | — | — | — | — | — |
 | `root/strategic-fit-screening` | L3 | 1.2.0 | root/brownfield-agent, root/process-governance-manager | root/phase 1 | root/antitrust-screening (follows), root/insight-synthesis (composes_with), root/project-review (composes_with), root/rag-scoring-framework (composes_with), root/stage-gate-governance (composes_with), root/two-tier-approval-chain (composes_with), root/value-chain-linkage-analysis (follows) | — | — |
 | `root/sync` | L3 | 1.12.0 | root/automation-engineer | — | — | — | — |
-| `root/systematic-market-sizing` | L3 | 1.5.0 | root/market-intelligence-agent, root/quant-methodologist | root/phase 2, root/phase 3 | root/evidence-ledger (enables), root/proxy-industry-chain (follows), root/scenario-planning (composes_with) | — | — |
+| `root/systematic-market-sizing` | L3 | 1.6.0 | root/market-intelligence-agent, root/quant-methodologist | root/phase 2, root/phase 3 | root/evidence-ledger (enables), root/proxy-industry-chain (follows), root/scenario-planning (composes_with) | — | — |
 | `root/talent-pipeline-planning` | L3 | 1.1.0 | root/greenfield-agent, root/hr-integration-agent | root/phase 4 | root/community-partnership-planning (follows), root/greenfield-feasibility (composes_with), root/regional-incentive-sourcing (composes_with), root/site-infrastructure-assessment (composes_with) | — | — |
 | `root/target-costing-analysis` | L3 | 1.1.0 | root/process-governance-manager, root/quant-methodologist | — | — | — | — |
 | `root/team-builder` | L3 | 1.2.0 | — | — | — | — | — |
@@ -371,6 +371,7 @@ Catalog table above — not skill references and not yet resolved as graph edges
 | `adr:0209` | adr | — | — | — |
 | `adr:0210` | adr | — | — | — |
 | `adr:0211` | adr | — | — | — |
+| `adr:0212` | adr | — | — | — |
 | `dec:DEC-20260908-01` | decision | `root/project-review` | — | — |
 | `dec:DEC-20260908-02` | decision | `root/waiver-management` | — | — |
 | `dec:DEC-20260909-01` | decision | — | — | — |
@@ -471,6 +472,20 @@ Catalog table above — not skill references and not yet resolved as graph edges
 | `dec:DEC-20261211-06` | decision | `root/decision-record` | — | — |
 | `dec:DEC-20261211-07` | decision | `root/decision-record` | — | — |
 | `dec:DEC-20261211-08` | decision | `root/decision-record` | — | — |
+| `dec:DEC-20261211-09` | decision | `root/decision-record` | — | — |
+| `dec:DEC-20261211-10` | decision | `root/decision-record` | — | — |
+| `dec:DEC-20261211-11` | decision | `root/decision-record` | — | — |
+| `dec:DEC-20261211-12` | decision | `root/decision-record` | — | — |
+| `dec:DEC-20261212-01` | decision | `root/decision-record` | — | — |
+| `dec:DEC-20261212-02` | decision | `root/decision-record` | — | — |
+| `dec:DEC-20261212-03` | decision | `root/decision-record` | — | — |
+| `dec:DEC-20261212-04` | decision | `root/decision-record` | — | — |
+| `dec:DEC-20261212-05` | decision | `root/decision-record` | — | dec:DEC-20261212-01 |
+| `dec:DEC-20261212-06` | decision | `root/decision-record`, `root/systematic-market-sizing` | — | — |
+| `dec:DEC-20261212-07` | decision | `root/decision-record`, `root/systematic-market-sizing` | — | dec:DEC-20261212-04 |
+| `dec:DEC-20261212-08` | decision | `root/decision-record`, `root/systematic-market-sizing` | — | — |
+| `dec:DEC-20261212-09` | decision | `root/decision-record`, `root/systematic-market-sizing` | — | — |
+| `dec:DEC-20261212-10` | decision | `root/decision-record` | — | — |
 | `doc:AGENTS.md` | doc | `root/agent-lifecycle-manager`, `root/delegate-to-hub`, `root/skill-lifecycle-manager` | — | — |
 | `doc:CLAUDE.md` | doc | `root/meeting-facilitation` | — | — |
 | `doc:CODEX.md` | doc | `root/meeting-facilitation` | — | — |
@@ -644,7 +659,7 @@ None — every capability has a single content hash.
 
 | Type | Count | Nodes |
 |------|-------|-------|
-| adr | 199 | (expected until docs `references` edges are mined) |
+| adr | 200 | (expected until docs `references` edges are mined) |
 | decision | 4 | (expected until docs `references` edges are mined) |
 | skill | 7 | root/api-documentation, root/explain-me, root/finishing-a-development-branch, root/platform-command-lifecycle-manager, root/platform-skill-lifecycle-manager, root/source-command-commit-push-pr, root/standup-synthesizer |
 
@@ -658,7 +673,7 @@ No suggestions: no procedure step pairs one of these skills with an owning agent
 
 ## Skill Usage (E3)
 
-Joined from memory `## Skills Used` sections (names resolve via capability); reference date = newest memory log (2026-12-12), window 90 days. Skill nodes with usage: 2.
+Joined from memory `## Skills Used` sections (names resolve via capability); reference date = newest memory log (2026-12-12), window 90 days. Skill nodes with usage: 3.
 
 - **used-but-unlinked** (usage > 0, no `used_by`) (0): —
-- **unused** (0 sessions in 90 days) (107): root/accessibility-audit, root/agent-lifecycle-manager, root/antitrust-screening, root/api-documentation, root/assumption-audit, root/brownfield-feasibility, root/certification-roadmap, root/certification-transferability, root/ci-triage, root/commercial-due-diligence, root/community-partnership-planning, root/company-intelligence, root/compensation-harmonization-analysis, root/competitive-intelligence, root/compliance-monitoring, root/customer-attrition-risk, root/dd-to-valuation-bridge, root/deal-execution-playbook, root/debt-and-contingent-liability-simulation, root/decision-record, root/delegate-to-hub, root/design-foundation, root/documentation-writing, root/evidence-ledger, root/executive-presentation, root/explain-me, root/financial-statement-analysis, root/financing-plan-review, root/finishing-a-development-branch, root/forward-industry-research, root/greenfield-feasibility, root/group-level-review, root/growth-projection-modeling, root/handbook, root/handbook-sync-audit, root/historical-financial-analysis, root/humanize-polish, root/i18n-audit, root/i18n-formatting, root/i18n-layout … and 67 more
+- **unused** (0 sessions in 90 days) (106): root/accessibility-audit, root/agent-lifecycle-manager, root/antitrust-screening, root/api-documentation, root/assumption-audit, root/brownfield-feasibility, root/certification-roadmap, root/certification-transferability, root/commercial-due-diligence, root/community-partnership-planning, root/company-intelligence, root/compensation-harmonization-analysis, root/competitive-intelligence, root/compliance-monitoring, root/customer-attrition-risk, root/dd-to-valuation-bridge, root/deal-execution-playbook, root/debt-and-contingent-liability-simulation, root/decision-record, root/delegate-to-hub, root/design-foundation, root/documentation-writing, root/evidence-ledger, root/executive-presentation, root/explain-me, root/financial-statement-analysis, root/financing-plan-review, root/finishing-a-development-branch, root/forward-industry-research, root/greenfield-feasibility, root/group-level-review, root/growth-projection-modeling, root/handbook, root/handbook-sync-audit, root/historical-financial-analysis, root/humanize-polish, root/i18n-audit, root/i18n-formatting, root/i18n-layout, root/i18n-locale-config … and 66 more

@@ -287,7 +287,7 @@ the implementation row; button semantics, `aria-expanded` and focus behaviour st
 
 ## Amendment 2026-12-12 — competitive-structure preset: give notes the width its content share demands
 
-**Conclusion (proposed — awaiting user approval).** The S1 competitive-structure preset
+**Conclusion (approved by the user on 2026-12-12).** The S1 competitive-structure preset
 (`competitiveColPct`, `app/web-next/components/stages/market/constants.ts`) must be rebalanced so
 the 비고 (notes) column receives a materially larger, content-weighted share: fix the identifier
 column at 16%, cap every middle column at 12%, and let the notes column absorb the remainder with a
@@ -304,7 +304,7 @@ numbers and short enums. With the 2026-12-11 reveal landed (PR #1111), the colla
 `tmin-80` minimum) it starves: roughly one short clause per row, forcing a click per cell to learn
 anything. User report: deal 01M9CQ8PMNF9DRGS8D7AD036C7 (S1, dev).
 
-**Decision (design call, ux-designer-agent; pending user approval).** Adopt the content-driven
+**Decision (design call, ux-designer-agent; approved by the user on 2026-12-12).** Adopt the content-driven
 scheme, not a larger fixed notes share. A fixed-share rebalance (option a) fails at low middle
 counts: with a fixed middle budget, `extra = 1..2` hands 30-45% to a chip column — the same
 content-versus-width defect mirrored. The cap fixes width-follows-content at both ends: middles

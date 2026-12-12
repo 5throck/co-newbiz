@@ -96,7 +96,7 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `standup-synthesizer` | 1.1.0 | active | pm | 2026-11-06 | — | Daily standup digest synthesizer aggregating commits, issues, PRs, and blockers |
 | `strategic-fit-screening` | 1.2.0 | active | process-governance-manager | 2026-11-22 | — | ADR-0051 (PR-10 workflow concretization) — entity-level knock-out + scorecard screen at first gate per chk-strategic-fit; thresholds adopted policy (DEC-20260909-03); rationale + deterministic go/hold/kill recommendation chip, human records the gate decision (ADR-0192/ADR-0053) |
 | `sync` | 1.12.0 | active | automation-engineer | 2026-12-06 | — | Full project sync pipeline — lifecycle, audit, publish, commit, push, PR. Reassigned from lifecycle-manager — same orphan cause as security-scan |
-| `systematic-market-sizing` | 1.5.0 | active | market-intelligence-agent | 2026-09-03 | — | — |
+| `systematic-market-sizing` | 1.6.0 | active | market-intelligence-agent | 2026-12-12 | — | 1.6.0 — Steps 2/3/4 corrected against the pipeline on main (same-source merge and single-source label, weights are model estimates with excerpt context, degenerate-tie and fallback flags) and the web grounding of the quantitative steps documented (design 2026-11-06) |
 | `talent-pipeline-planning` | 1.1.0 | active | hr-integration-agent | 2026-08-23 | — | Wave 5.8C — Green Field local labor-market supply assessment |
 | `target-costing-analysis` | 1.1.0 | experimental | quant-methodologist | — | — | Added by fleet resync reconcile backfill (2026-09-22) |
 | `team-builder` | 1.2.0 | active | pm | 2026-10-26 | — | — |

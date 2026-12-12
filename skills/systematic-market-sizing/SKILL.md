@@ -13,8 +13,8 @@ description: >
   Use when: "market sizing", "TAM/SAM/SOM", "market matrix", "region×segment
   demand estimate", "market cross-validation against filings", "scenario
   bands for market size".
-version: 1.5.0
-last_reviewed: 2026-09-03
+version: 1.6.0
+last_reviewed: 2026-12-12
 status: active
 owner: market-intelligence-agent
 prerequisites:
@@ -89,6 +89,40 @@ estimating party is never trusted, because it cannot be guaranteed to exclude
 the outlier. Each source entry carries its methodology, source URL (when
 known), and as-of date so a reviewer can re-check the exclusion decision.
 
+**Same-source rule.** Two entries are one source when they share a URL, share a
+label, or share a URL path or a label once years, editions and generic words
+are dropped. The pipeline merges them before the median and the mean are
+computed: a web-extracted entry wins over a model-recalled one, and within one
+kind the earlier entry wins. The merged-out entry stays in the list as
+excluded, with a note naming the entry it was merged into, so it casts no vote
+in either calculation. Count sources after merging and outlier exclusion. When
+fewer than two consensus sources remain, the step-2 summary carries a
+single-source label meaning "one source in effect — not a cross-check": the
+mean rests on one number (or on the fallback) and the anchor must not be
+presented as multi-source. Read the merge notes before trusting a source
+count — a merged-out entry can be a different report that shares a label or a
+URL path, and that is a merge to reverse by hand in the research doc.
+
+**Web grounding of the quantitative steps (v1.6.0).** Before it asks the model,
+the pipeline searches the web in steps 2, 3, 4, 5 and 5-B. The priority for a
+value is an analyst-recorded reference > a value extracted from an excerpt and
+validated item by item against that excerpt > the model's prior knowledge > not
+entered. A value that cannot be traced to an excerpt is discarded item by item.
+By step:
+- Step 2: validated size estimates (at most 3) join the model-recalled sources
+  (at most 4) in one pool. Only the web-extracted entries carry a URL.
+- Steps 3 and 4: excerpts are context for the prompt only (step 3: regional
+  share; step 4: growth outlook). No value is taken from them and the cells
+  carry no excerpt provenance.
+- Steps 5 and 5-B: web extraction is tried only when no recorded reference
+  applies. With no excerpts the model prior is used; when that is also
+  unavailable, the consensus stays "not entered".
+An unconfigured, failed or empty search yields no excerpts and the step runs on
+the model prior as before — so a missing web trail is not evidence of absence.
+What the analyst still checks: open the URL behind every web-extracted entry
+before citing it; record the reference yourself when it must survive re-runs
+(step 5-B); and treat an `llm-estimate` matrix as capped at Amber (step 7-A).
+
 ### Step 2-A — Demand pipeline tiering (when project-level demand is visible)
 Where discrete future orders/projects can be identified (plant construction,
 fleet procurement, licensing rounds), list them as a DEMAND PIPELINE with a
@@ -106,13 +140,24 @@ cannot be cited as legal conclusions (boundary: inference is disallowed for
 regulatory conclusions — confirm against source texts).
 
 ### Step 3 — Allocate region weights and segment mix
-Regional weights come from the nearest adjacent market with real disclosure
-(e.g. construction-equipment regional splits for an attachments category).
+Regional weights are model (LLM) estimates, not sourced data. The pipeline
+offers web-search excerpts on regional share as background only and instructs
+the model not to copy weights or mixes from them; no mechanical check enforces
+that instruction, and when the search returns nothing the step runs without
+that context. The nearest adjacent market with real disclosure (e.g.
+construction-equipment regional splits for an attachments category) is the
+comparison an analyst uses to verify the weights afterwards — it is not where
+the weights come from.
 Segment mix per region is a **qualitative allocation calibrated to the global
 cross-check**, not a bottom-up sum — say so in the doc; do not present it as
-sourced data. Every judgmental adjustment (e.g. a regulatory premium on one
-region's segment) is recorded in the table's "key adjustment applied" column
-with its source.
+sourced data. The "key adjustment applied" entry of each region must name its
+basis in one sentence: which forward-demand industry's geography, which
+calibration driver, or which excerpt it leans on. When the model returns no
+rationale, the cell is labelled "rationale not provided" and the weight stays
+flagged as unverified — record that fact as it is; do not substitute a
+placeholder that reads like a basis. Only a missing rationale is detected: a
+rationale that is present is a claim to check, not a source. Never present
+such a weight as disclosed-market evidence.
 
 ### Step 4 — Differentiate CAGRs by region×segment; set scenario bands
 One CAGR per region×segment cell, not one global rate. Scenario bands
@@ -126,6 +171,18 @@ region's down/base/up 2030 projection compounds its own cell CAGRs (4-year
 compound from the baseline), and the global roll-up per scenario is the sum
 of those regional projections. A global-rate shortcut would erase the
 regional character the matrix exists to capture.
+
+**Degenerate-tie and fallback check.** After the cells are computed, the
+pipeline flags two kinds of region and records them without repairing them:
+regions whose stored baselines and CAGRs are identical in every cell (a
+degenerate tie — the rows carry no regional information), and regions where
+the model left any cell out and the uniform-baseline or default 0.05 CAGR
+fallback filled it. The step-4 summary names the flagged regions and adds a
+pending input for them. The values are never spread or jittered to break a
+tie; the marker reports a fact, it does not fix it. Check before the matrix is
+frozen: enter real estimates for every flagged region, and record the entry in
+the limitations list (step 7). A flagged region is a mandatory pending input,
+not a cosmetic marker.
 
 ### Step 4-A — Track year-by-year market share (separate report section)
 Between growth rates (step 4) and verification (step 5), present the market
@@ -279,6 +336,12 @@ referring to steps, use the concepts below (not the deprecated jargon):
   (step 2).
 - Region×segment tables presented as bottom-up sums when they are calibrated
   allocations.
+- A source count that includes merged duplicates, or a single-source anchor
+  presented as multi-source (step 2).
+- A region weight presented as disclosed-market evidence, or a region whose
+  rationale is "rationale not provided" cited with a basis (step 3).
+- A degenerate-tie or fallback region frozen as estimated, or values spread by
+  hand to make tied rows look different (step 4).
 - Scenarios applied as one global CAGR instead of region-resolved cell CAGRs
   (step 4) — this erases the regional differentiation the matrix exists to
   capture.

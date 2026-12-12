@@ -22,6 +22,7 @@ Like LEGO blocks, once the pieces that make up a screen are built well, they can
 | ListBackButton | Button for returning to the list screen (behaves identically on every screen) | Any screen entered from a list into a detail view |
 | data-table + .table-scroll | Table for showing list and summary data (scrolls horizontally when wider than the screen) | All screens |
 | list-table (data-table modifier) | Standard for LIST tables — tables that render per-row actions. Fixed column layout, width-capped at 64rem, every column headed | All list screens (S1 산업 목록, S2 기회 퍼널, 계열사 목록, 시너지 분석 목록, admin users/business targets) |
+| .cell-reason-toggle (CSS class on a `<button>`) | Reveals a long notes or reason cell in full. The text is clipped to one line with an ellipsis; click, tap or keyboard focus expands it in place. It replaces the `title` attribute (hover only) so touch and keyboard users reach the full text. Always set `aria-expanded` and give the button an accessible name when the text alone is not a label (S6 adds a visually hidden "exclusion reason" prefix). Styles in `app/web-next/app/styles.css` | Notes cells of three tables: the S6 longlist (exclusion reason), the S1 competitive-structure table, and the S4 competitive table |
 
 ## Rules to follow when building screens
 
