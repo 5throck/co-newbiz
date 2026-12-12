@@ -65,7 +65,15 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
 
 const { resetDb, getDb } = await import("../../db/client.ts");
 const { seedS1ToS12Demo } = await import("../../scripts/co-newbiz/seed-s1-s12-demo.ts");
-const { isCompleteSizingMatrix, global2026, projection2030 } = await import("../../app/web-next/lib/market-sizing.ts");
+const {
+  checkMatrixConsistency,
+  checkSegmentAxis,
+  consistencyTolerances,
+  isCompleteSizingMatrix,
+  global2026,
+  projection2030,
+  regionShareTolerancePct,
+} = await import("../../app/web-next/lib/market-sizing.ts");
 const { assertUsableWeights, runSizingPipeline, resolveTopDownConsensus } = await import(
   "../../app/web-next/lib/market-sizing-pipeline.ts"
 );
@@ -100,7 +108,10 @@ describe("assertUsableWeights — zero-weight fail-closed guard (item A)", () =>
 
   test("positive sums pass — a contract-honoring or off-contract weight table is unaffected", () => {
     expect(() => assertUsableWeights(100)).not.toThrow(); // prompt contract honored
-    expect(() => assertUsableWeights(102)).not.toThrow(); // 6 × uniform 17 — normalized downstream
+    // design 2026-12-12-s1-consistency 결정 2 — a whole-run uniform prior can no
+    // longer occur (a failed step-3 call stops the run), but the guard itself is
+    // unchanged: off-contract raw sums still normalize downstream.
+    expect(() => assertUsableWeights(102)).not.toThrow();
     expect(() => assertUsableWeights(87.5)).not.toThrow(); // off-contract raw sum — normalized + reported
   });
 
@@ -122,9 +133,10 @@ describe("assertUsableWeights — zero-weight fail-closed guard (item A)", () =>
 // the wave-c3 offline suites drive runSizingPipeline, with the LLM seam swapped
 // from null (synthesis skeleton) to a PARSED degenerate completion: the guard's
 // carve-out (allocJson !== null) is exactly what must fire here. A step-3 call
-// that fails outright (allocJson === null) is the skeleton contract, not a
-// pathology. A healthy completion completes and stores a sane bottomUpCagr (T2)
-// — the guard fires only on the degenerate condition.
+// that fails outright no longer stores a skeleton — decision 2 (design
+// 2026-12-12-s1-consistency) stops the run at that step and stores nothing. A
+// healthy completion completes and stores a sane bottomUpCagr (T2) — the guard
+// fires only on the degenerate condition.
 describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
   // Fixed past date (same convention as synergy-rescore.test.ts) so the demo
   // seed describe's newest-version query always sorts the seeder's rows first.
@@ -204,24 +216,18 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
     expect(versionCount(aid)).toBe(0);
   });
 
-  test("§6 T1 carve-out — step 3 fails outright (allocJson === null): uniform skeleton stored, guard silent", async () => {
+  test("결정 2 (design §3.5 flip) — step 3 fails outright (unparseable): the run stops at step 3, nothing is stored", async () => {
     llmStub.json = stubCompletion(0); // would throw if parsed — it never is
     llmStub.notJsonMarkers = ["권역별 가중치와 세그먼트 믹스를 추정하세요"];
-    const aid = insertAnalysis("스텝3 실패 스켈레톤 스텁 산업");
-    await expect(runSizingPipeline(db(), aid)).resolves.toBeUndefined();
+    const aid = insertAnalysis("스텝3 실패 정지 스텁 산업");
+    await expect(runSizingPipeline(db(), aid)).rejects.toThrow("3단계");
     const row = analysisRow(aid);
-    expect(row.status).toBe("completed");
-    expect(versionCount(aid)).toBe(1);
-    const stored = db().query("SELECT payload FROM market_sizing_version WHERE analysis_id = ?").get(aid) as {
-      payload: string;
-    };
-    const matrix = (JSON.parse(stored.payload) as { matrix: { baseline2026: Record<string, Record<string, number>> } })
-      .matrix;
-    // Step 3 alone is forced null (step 4 still answers) — the skeleton shape holds:
-    // anchorTotal / (6 regions × 2 segments) = $1.0B per cell.
-    for (const r of REGION_CODES) {
-      for (const seg of ["seg_a", "seg_b"]) expect(matrix.baseline2026[r][seg]).toBeCloseTo(1, 2);
-    }
+    expect(row.status).toBe("failed");
+    // design §3.4 failure record — the stop point (step + title) and the cause are named.
+    expect(row.error_message).toContain("3단계(권역·세그먼트 배분)");
+    expect(row.error_message).toContain("응답을 JSON으로 해석하지 못했습니다");
+    expect(row.error_message).toContain("저장되지 않았습니다");
+    expect(versionCount(aid)).toBe(0);
   });
 
   test("§6 T2 — a healthy weight table still completes and stores a sane bottomUpCagr", async () => {
@@ -305,6 +311,341 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
       "탑다운 컨센서스 미입력 — 보정 루프에서 외부 참조를 기록하면 재분석 때 컨센서스로 사용됩니다",
     );
     expect(matrix.consistency.tolerance).toContain("내부 정합성 확인으로만 사용(독립 검증 아님)");
+  });
+});
+
+// 결정 2 — 호출 실패의 나머지 경로 (design 2026-12-12-s1-consistency §3, 테스트 계획 §8.2):
+// 보호 모드 재분석 실패(2-6), 미설정·불완전 설정 시작 관문(2-10·2-10a), 감사 행(2-13).
+// 같은 스텁 seam(armed) 위에서 건강한 완성형과 실패 주입만 갈아끼운다.
+describe("runSizingPipeline — 결정 2: 보호 모드 실패·미설정 시작 관문·감사 행", () => {
+  const NOW = "2026-12-12T00:00:00Z";
+  const REGION_CODES = ["china", "apac_ex_china", "north_america", "europe", "mea", "latam_row"];
+  const STEP3_MARK = "권역별 가중치와 세그먼트 믹스를 추정하세요";
+  const STEP4_MARK = "권역×세그먼트별 2026 기준선의 2026→2030 CAGR";
+  beforeEach(() => {
+    llmStub.armed = true;
+    llmStub.prompts.length = 0;
+    llmStub.notJsonMarkers = undefined;
+    setWebResearchOverrideForTests({ configured: false, sources: [] });
+  });
+  afterAll(() => {
+    llmStub.armed = false;
+    setWebResearchOverrideForTests(null);
+  });
+  const db = () => getDb(TEST_DB_PATH);
+
+  // 건강한 완성형 — 6 권역 × 균등 100/6 × 50/50 → 셀 $1.0B, 앵커 $12B(결정 3 점검 통과).
+  const stubCompletion = () => ({
+    position: "midstream",
+    note: "스텁 — 가치사슬 위치 고정",
+    relatedIndustries: [],
+    segments: [
+      { code: "seg_a", label: "세그먼트A" },
+      { code: "seg_b", label: "세그먼트B" },
+    ],
+    sources: [{ label: "스텁 소스", estimate: 12, status: "consensus", methodology: "테스트 고정 앵커" }],
+    regions: REGION_CODES.map((r) => ({
+      code: r,
+      weight: 100 / 6,
+      mix: { seg_a: 50, seg_b: 50 },
+      adjustment: "스텁 배분",
+    })),
+    cagr: Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 0.05, seg_b: 0.05 }])),
+    overrides: [],
+  });
+
+  const insertAnalysis = (nameKo: string, status = "in_progress"): string => {
+    const indId = ulid();
+    db().run("INSERT INTO md_industry (id, name_ko, name_en, created_at) VALUES (?,?,?,?)", [
+      indId,
+      nameKo,
+      nameKo,
+      NOW,
+    ]);
+    const aid = ulid();
+    db().run(
+      "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at) VALUES (?,?,?,?,?)",
+      [aid, indId, status, "test", NOW],
+    );
+    return aid;
+  };
+  const insertVersion = (aid: string, no: number): string => {
+    const vid = ulid();
+    db().run(
+      "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
+      [vid, aid, no, JSON.stringify({ matrix: { anchor: { total: 12 } } }), "test", NOW],
+    );
+    return vid;
+  };
+  const versionCount = (aid: string): number =>
+    (db().query("SELECT COUNT(*) c FROM market_sizing_version WHERE analysis_id = ?").get(aid) as { c: number }).c;
+  const analysisRow = (aid: string) =>
+    db().query("SELECT status, rerun_in_progress, error_message FROM market_sizing_analysis WHERE id = ?").get(aid) as {
+      status: string;
+      rerun_in_progress: number;
+      error_message: string | null;
+    };
+
+  test("2-6 — 보호 모드 재분석 실패: status는 completed로 남고 rerun_in_progress=0, 이전 완료 버전은 유지된다", async () => {
+    llmStub.json = stubCompletion();
+    llmStub.notJsonMarkers = [STEP3_MARK];
+    const aid = insertAnalysis("보호 모드 실패 스텁 산업", "completed");
+    insertVersion(aid, 1);
+    // rerun/route.ts의 보호 모드 시작 상태를 재현한다(status 유지 + 플래그 1).
+    db().run("UPDATE market_sizing_analysis SET rerun_in_progress = 1 WHERE id = ?", [aid]);
+    await expect(runSizingPipeline(db(), aid)).rejects.toThrow("3단계");
+    const row = analysisRow(aid);
+    // 결함 3-c 수정 — status·completed_at은 건드리지 않는다(이전 완료 버전이
+    // '최신 완료 버전' 조회에 계속 잡힌다).
+    expect(row.status).toBe("completed");
+    expect(row.rerun_in_progress).toBe(0);
+    expect(row.error_message).toContain("3단계(권역·세그먼트 배분)");
+    expect(versionCount(aid)).toBe(1);
+  });
+
+  test("2-13 — 추적 호출 실패는 market_sizing_analysis.llm_failure 감사 행 1건을 남긴다", async () => {
+    llmStub.json = stubCompletion();
+    llmStub.notJsonMarkers = [STEP4_MARK];
+    const aid = insertAnalysis("감사 행 스텁 산업");
+    await expect(runSizingPipeline(db(), aid)).rejects.toThrow("4단계");
+    const rows = db()
+      .query("SELECT target FROM audit_log WHERE action = 'market_sizing_analysis.llm_failure'")
+      .all() as Array<{ target: string }>;
+    expect(rows.filter((r) => r.target === aid)).toHaveLength(1);
+    expect(versionCount(aid)).toBe(0);
+  });
+
+  test("2-10 — LLM 미설정: 어떤 단계도 실행하지 않고 1단계 실패 기록, 버전 0개", async () => {
+    llmStub.armed = false; // stub이 아니라 '정말 미설정' 환경이다
+    // root-env 로더는 undefined 키만 채우므로 delete가 아니라 ""로 가린다 —
+    // 지워도 첫 getProviderConfig에서 .env 값이 재주입될 수 있다(wave-c3와 같은 규율).
+    const LLM_ENV_KEYS = ["CO_NEWBIZ_LLM_PROVIDER", "CO_NEWBIZ_LLM_API_KEY", "CO_NEWBIZ_LLM_MODEL"] as const;
+    const saved = LLM_ENV_KEYS.map((k) => [k, process.env[k]] as const);
+    for (const [k] of saved) process.env[k] = "";
+    try {
+      const aid = insertAnalysis("미설정 시작 관문 스텁 산업");
+      await expect(runSizingPipeline(db(), aid)).rejects.toThrow("LLM 미설정");
+      const row = analysisRow(aid);
+      expect(row.status).toBe("failed");
+      expect(row.error_message).toContain("1단계(축·프록시 구조 정의)");
+      expect(row.error_message).toContain("CO_NEWBIZ_LLM_PROVIDER·API_KEY·MODEL");
+      expect(versionCount(aid)).toBe(0);
+      // 어떤 단계 요약도 수집되지 않았다 — 버전 페이로드 자체가 없다(위 versionCount 0).
+    } finally {
+      for (const [k, v] of saved) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+
+  test("2-10a — 불완전한 설정(PROVIDER만 지정): misconfigured 문구, 버전 0개", async () => {
+    llmStub.armed = false;
+    const LLM_ENV_KEYS = ["CO_NEWBIZ_LLM_PROVIDER", "CO_NEWBIZ_LLM_API_KEY", "CO_NEWBIZ_LLM_MODEL"] as const;
+    const saved = LLM_ENV_KEYS.map((k) => [k, process.env[k]] as const);
+    process.env.CO_NEWBIZ_LLM_PROVIDER = "custom";
+    process.env.CO_NEWBIZ_LLM_API_KEY = "";
+    process.env.CO_NEWBIZ_LLM_MODEL = "";
+    try {
+      const aid = insertAnalysis("설정 불완전 스텁 산업");
+      await expect(runSizingPipeline(db(), aid)).rejects.toThrow("LLM 설정 불완전");
+      const row = analysisRow(aid);
+      expect(row.error_message).toContain("API_KEY 또는 MODEL이 없습니다");
+      expect(versionCount(aid)).toBe(0);
+    } finally {
+      for (const [k, v] of saved) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+});
+
+// 결정 3 — 저장 전 정합 점검의 순수 함수 단위 테스트 (design §4, 테스트 계획 §8.3
+// 3-1..3-12). REGION_SHARE 허용치는 regionShareTolerancePct(설계 공식 + 전체 셀
+// 반올림 교차항·잔여 분배 드리프트 — 함수 주석의 설계 편차 기록 참조)를 쓴다.
+describe("checkMatrixConsistency·checkSegmentAxis — 저장 전 정합 점검 순수 함수", () => {
+  const SEGS = [
+    { code: "seg_a", label: "A" },
+    { code: "seg_b", label: "B" },
+  ];
+  const WEIGHTS: Record<string, number> = {
+    china: 30,
+    apac_ex_china: 20,
+    north_america: 18,
+    europe: 14,
+    mea: 10,
+    latam_row: 8,
+  };
+  const REGION_CODES = Object.keys(WEIGHTS);
+  const ANCHOR = 12;
+  // 파이프라인 산출 형태: cell = round3(앵커 × w/100 × 0.5) — 소수 3자리로 정확히 떨어진다.
+  const cell = (code: string): number => Math.round(((ANCHOR * WEIGHTS[code]) / 100 / 2) * 1000) / 1000;
+  const consistent = (over: Partial<Parameters<typeof checkMatrixConsistency>[0]> = {}) => ({
+    regions: REGION_CODES.map((code) => ({
+      code,
+      label: code,
+      weight: WEIGHTS[code],
+      mix: { seg_a: 50, seg_b: 50 },
+      adjustment: "",
+    })),
+    baseline2026: Object.fromEntries(REGION_CODES.map((c) => [c, { seg_a: cell(c), seg_b: cell(c) }])),
+    cagrBase: Object.fromEntries(REGION_CODES.map((c) => [c, { seg_a: 0.05, seg_b: 0.05 }])),
+    anchor: { sources: [], total: ANCHOR },
+    segments: SEGS,
+    ...over,
+  });
+
+  test("3-1 — 정합 매트릭스(파이프라인 산출 형태): []", () => {
+    expect(checkMatrixConsistency(consistent())).toEqual([]);
+    expect(checkSegmentAxis(consistent())).toEqual([]);
+  });
+
+  test("3-2 — 가중치 합 100.002(6 권역, 허용 0.003 이내): [] — 음성", () => {
+    const m = consistent({
+      regions: consistent().regions.map((r) => (r.code === "china" ? { ...r, weight: WEIGHTS.china + 0.002 } : r)),
+    });
+    expect(checkMatrixConsistency(m)).toEqual([]);
+  });
+
+  test("3-3 — 가중치 합 100.1: WEIGHT_SUM", () => {
+    const m = consistent({
+      regions: consistent().regions.map((r) => (r.code === "china" ? { ...r, weight: WEIGHTS.china + 0.1 } : r)),
+    });
+    const codes = checkMatrixConsistency(m).map((v) => v.code);
+    expect(codes).toContain("WEIGHT_SUM");
+  });
+
+  test("3-4 — 한 권역 믹스 합 100.05: MIX_SUM(그 권역만)", () => {
+    const m = consistent({
+      regions: consistent().regions.map((r) => (r.code === "mea" ? { ...r, mix: { seg_a: 50.05, seg_b: 50 } } : r)),
+    });
+    const violations = checkMatrixConsistency(m).filter((v) => v.code === "MIX_SUM");
+    expect(violations).toHaveLength(1);
+    expect(violations[0].region).toBe("mea");
+  });
+
+  test("3-5 — 셀 합계가 앵커와 0.005 다름(18셀, 허용 0.009): [] — 음성", () => {
+    const base = consistent();
+    const scale = (ANCHOR + 0.005) / ANCHOR;
+    const m = consistent({
+      baseline2026: Object.fromEntries(
+        Object.entries(base.baseline2026).map(([c, row]) => [
+          c,
+          Object.fromEntries(Object.entries(row).map(([s, v]) => [s, Math.round(v * scale * 1000) / 1000])),
+        ]),
+      ),
+    });
+    expect(checkMatrixConsistency(m).filter((v) => v.code === "CELL_SUM")).toEqual([]);
+  });
+
+  test("3-6 — 셀 합계가 앵커와 0.05 다름: CELL_SUM", () => {
+    const base = consistent();
+    const scale = (ANCHOR + 0.05) / ANCHOR;
+    const m = consistent({
+      baseline2026: Object.fromEntries(
+        Object.entries(base.baseline2026).map(([c, row]) => [
+          c,
+          Object.fromEntries(Object.entries(row).map(([s, v]) => [s, Math.round(v * scale * 1000) / 1000])),
+        ]),
+      ),
+    });
+    expect(checkMatrixConsistency(m).map((v) => v.code)).toContain("CELL_SUM");
+  });
+
+  test("3-7 — 1%p를 china→apac으로 옮김(합계 보존): REGION_SHARE 2건, CELL_SUM 없음 — '합계는 맞지만 구조가 어긋난' 레거시 결함", () => {
+    const base = consistent();
+    const shift = ANCHOR * 0.01; // 0.12B = 1%p
+    const m = consistent({
+      baseline2026: {
+        ...base.baseline2026,
+        china: { seg_a: cell("china") - shift / 2, seg_b: cell("china") - shift / 2 },
+        apac_ex_china: { seg_a: cell("apac_ex_china") + shift / 2, seg_b: cell("apac_ex_china") + shift / 2 },
+      },
+    });
+    const violations = checkMatrixConsistency(m);
+    expect(violations.filter((v) => v.code === "REGION_SHARE")).toHaveLength(2);
+    expect(violations.filter((v) => v.code === "CELL_SUM")).toEqual([]);
+  });
+
+  test("3-8(적응) — 같은 상대 오차라도 앵커가 크면 잡히고 작으면 통과한다 — 허용 오차의 앵커 반비례(설계 편차: 절대 $0.002 고정 대신 상대 오차로 시연)", () => {
+    // 허용치가 앵커에 반비례함을 고정한다: 같은 0.2%p 셀 오차가 작은 앵커에선
+    // 반올림 잔여 이내(통과), 큰 앵커에선 허용치 초과(위반). 설계 본문의 절대
+    // $0.002 시연 숫자는 regionShareTolerancePct의 교차항 확장으로 갈음했다.
+    const smallTol = regionShareTolerancePct(6, 2, 0.8);
+    const largeTol = regionShareTolerancePct(6, 2, 80);
+    expect(smallTol).toBeGreaterThan(0.2); // 0.2%p 오차는 작은 앵커에서 통과
+    expect(largeTol).toBeLessThan(0.2); // 같은 상대 오차가 큰 앵커에선 허용치 초과
+    expect(consistencyTolerances(6, 2)).toEqual({ weightSum: 0.003, mixSum: 0.001, cellSum: 0.006 });
+  });
+
+  test("3-9 — CAGR −0.01·0.251은 CAGR_RANGE, 0·0.25는 경계 포함 통과", () => {
+    const cagrWith = (chinaRow: Record<string, number>) =>
+      Object.fromEntries(REGION_CODES.map((c) => [c, c === "china" ? chinaRow : { seg_a: 0.05, seg_b: 0.05 }]));
+    const out = consistent({ cagrBase: cagrWith({ seg_a: -0.01, seg_b: 0.251 }) });
+    const violations = checkMatrixConsistency(out).filter((v) => v.code === "CAGR_RANGE");
+    expect(violations).toHaveLength(2);
+    const bounds = consistent({ cagrBase: cagrWith({ seg_a: 0, seg_b: 0.25 }) });
+    expect(checkMatrixConsistency(bounds)).toEqual([]);
+  });
+
+  test("3-10 — CAGR NaN·문자열은 유한성 위반(CAGR_RANGE)", () => {
+    const cagrWith = (chinaRow: Record<string, number>) =>
+      Object.fromEntries(REGION_CODES.map((c) => [c, c === "china" ? chinaRow : { seg_a: 0.05, seg_b: 0.05 }]));
+    const m = consistent({
+      // 문자열이 저장 페이로드에 섞여 들어온 형태를 재현한다 — 타입 시스템 우회는 테스트 전용.
+      cagrBase: cagrWith({ seg_a: Number.NaN, seg_b: "0.05" as unknown as number }),
+    });
+    const violations = checkMatrixConsistency(m).filter((v) => v.code === "CAGR_RANGE");
+    expect(violations).toHaveLength(2);
+    expect(violations.every((v) => v.region === "china")).toBe(true);
+  });
+
+  test("3-11 — 명시적 0 가중치 권역(셀 전부 0): [] — 음성", () => {
+    const m = consistent({
+      regions: consistent().regions.map((r) =>
+        r.code === "latam_row"
+          ? { ...r, weight: 0 }
+          : { ...r, weight: WEIGHTS[r.code] * (100 / (100 - WEIGHTS.latam_row)) },
+      ),
+      baseline2026: {
+        ...Object.fromEntries(
+          REGION_CODES.filter((c) => c !== "latam_row").map((c) => [
+            c,
+            {
+              seg_a: Math.round(((ANCHOR * (WEIGHTS[c] * (100 / (100 - WEIGHTS.latam_row)))) / 100 / 2) * 1000) / 1000,
+              seg_b: Math.round(((ANCHOR * (WEIGHTS[c] * (100 / (100 - WEIGHTS.latam_row)))) / 100 / 2) * 1000) / 1000,
+            },
+          ]),
+        ),
+        latam_row: { seg_a: 0, seg_b: 0 },
+      },
+    });
+    expect(checkMatrixConsistency(m)).toEqual([]);
+  });
+
+  test("3-12 — anchor.total = 0: CELL_SUM 하나, REGION_SHARE 없음, 0으로 나누기 없음", () => {
+    const m = consistent({ anchor: { sources: [], total: 0 } });
+    const violations = checkMatrixConsistency(m);
+    expect(violations.map((v) => v.code)).toEqual(["CELL_SUM"]);
+  });
+
+  test("축 정합 — 축 밖 셀 키·빈 셀은 checkSegmentAxis가 보고한다(결정 3의 일곱 번째 항목)", () => {
+    const foreign = consistent({
+      baseline2026: { ...consistent().baseline2026, ghost_region: { seg_a: 1, seg_b: 1 } },
+    });
+    expect(checkSegmentAxis(foreign)).toHaveLength(1); // 축 밖 권역 키 1건(baseline2026)
+    const missing = consistent({
+      baseline2026: Object.fromEntries(
+        Object.entries(consistent().baseline2026).map(([c, row]) => [
+          c,
+          Object.fromEntries(Object.entries(row).filter(([s]) => s !== "seg_b")),
+        ]),
+      ),
+    });
+    const violations = checkSegmentAxis(missing);
+    expect(violations).toHaveLength(6); // 6 권역 모두 seg_b 셀 누락
+    expect(violations.every((v) => v.segment === "seg_b")).toBe(true);
   });
 });
 

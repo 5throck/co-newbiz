@@ -210,7 +210,7 @@ describe("D-2 data-confidence grade", () => {
     expect(deriveDataConfidence(db, ind, "frozen-research", { synthesized: true }).grade).toBe("C");
   });
 
-  test("an offline pipeline run stores C, the API returns the same stored grade, and D-7 segments are industry-agnostic", async () => {
+  test("an offline pipeline run now REFUSES to run (design 2026-12-12-s1-consistency 결정 2, §3.6 flip): failed with 'LLM 미설정' naming step 1, no version stored", async () => {
     const ind = ulid();
     db.run("INSERT INTO md_industry (id, name_ko, name_en, created_at) VALUES (?,?,?,?)", [
       ind,
@@ -226,23 +226,20 @@ describe("D-2 data-confidence grade", () => {
       "test",
       NOW,
     ]);
-    await runSizingPipeline(db, aid);
-    const stored = db
-      .query("SELECT data_confidence_grade g, payload FROM market_sizing_version WHERE analysis_id = ?")
-      .get(aid) as { g: string; payload: string };
-    expect(stored.g).toBe("C");
-    const matrix = (
-      JSON.parse(stored.payload) as { matrix: { synthesized?: boolean; segments?: Array<{ code: string }> } }
-    ).matrix;
-    expect(matrix.synthesized).toBe(true);
-    const codes = (matrix.segments ?? []).map((s) => s.code);
-    expect(codes.length).toBeGreaterThanOrEqual(2);
-    expect(codes).not.toContain("construction");
-    expect(codes).not.toContain("mining");
-    const api = (await (await call(`/api/market-overview/analyses/${aid}`, "GET")).json()) as {
-      data: { versions: Array<{ data_confidence_grade: string | null }> };
+    await expect(runSizingPipeline(db, aid)).rejects.toThrow("LLM 미설정");
+    const row = db.query("SELECT status, error_message FROM market_sizing_analysis WHERE id = ?").get(aid) as {
+      status: string;
+      error_message: string | null;
     };
-    expect(api.data.versions[0].data_confidence_grade).toBe(stored.g);
+    expect(row.status).toBe("failed");
+    // 필요했던 단계는 1단계고, KSIC 미지정이면 KSIC 자동 분류 사실도 함께 적힌다(§3.6).
+    expect(row.error_message).toContain("1단계(축·프록시 구조 정의)");
+    expect(row.error_message).toContain("KSIC");
+    expect(
+      (db.query("SELECT COUNT(*) c FROM market_sizing_version WHERE analysis_id = ?").get(aid) as { c: number }).c,
+    ).toBe(0);
+    // 합성 등급 상한(C 캡)은 위 순수 함수 단위 테스트가 이미 고정한다 — 오프라인
+    // 실행이 만드는 'completed + synthesized' 매트릭스는 더 이상 존재하지 않는다.
   }, 60000);
 });
 
@@ -289,7 +286,48 @@ describe("D-6 S1 competitive structure input", () => {
       "test",
       NOW,
     ]);
-    await runSizingPipeline(db, aid);
+    // 결정 2·3 (design 2026-12-12-s1-consistency) — 바탕 매트릭스를 오프라인 실행이
+    // 만들지 못한다(미설정 실행은 LLM 미설정 실패로 끝난다). 설계 권고대로 seed
+    // 경로로 정합 매트릭스(결정 3 점검 통과분)를 등록한다 — 이 테스트의 대상은
+    // competitive 입력이지 파이프라인이 아니다.
+    const seedMatrix = {
+      industryLabel: "c3-comp-ind",
+      provenance: "llm-estimate",
+      segments: [
+        { code: "seg_a", label: "세그먼트A" },
+        { code: "seg_b", label: "세그먼트B" },
+      ],
+      anchor: {
+        sources: [{ label: "시드 소스", estimate: 4, status: "consensus", note: "테스트 고정 앵커" }],
+        total: 4,
+      },
+      regions: [
+        { code: "china", label: "중국", weight: 50, mix: { seg_a: 50, seg_b: 50 }, adjustment: "시드 배분" },
+        {
+          code: "apac_ex_china",
+          label: "아시아(중국 제외)",
+          weight: 50,
+          mix: { seg_a: 50, seg_b: 50 },
+          adjustment: "시드 배분",
+        },
+      ],
+      baseline2026: {
+        china: { seg_a: 1, seg_b: 1 },
+        apac_ex_china: { seg_a: 1, seg_b: 1 },
+      },
+      cagrBase: {
+        china: { seg_a: 0.05, seg_b: 0.05 },
+        apac_ex_china: { seg_a: 0.05, seg_b: 0.05 },
+      },
+      chainGrade: { grade: "C", statisticalHops: 0, note: "시드 매트릭스" },
+      chainDirection: { position: "midstream", note: "시드", relatedIndustries: [] },
+      qualitative: { opportunityFactors: ["시드 기회 요인"], riskFactors: ["시드 위험 요인"] },
+      consistency: { bottomUpCagr: 5, topDownCagr: 0, tolerance: "시드" },
+      crossValidation: [],
+      limitations: [],
+    };
+    const seeded = await call(`/api/market-overview/analyses/${aid}/seed`, "POST", seedMatrix);
+    expect(seeded.status).toBe(201);
     const before = JSON.parse(
       (
         db
@@ -297,7 +335,7 @@ describe("D-6 S1 competitive structure input", () => {
           .get(aid) as { payload: string }
       ).payload,
     ) as { matrix: { competitive?: unknown } };
-    expect(before.matrix.competitive).toBeUndefined(); // offline: nothing derived
+    expect(before.matrix.competitive).toBeUndefined(); // seed: nothing derived
 
     expect(
       (await call(`/api/market-overview/analyses/${aid}/competitive`, "PUT", { structure: "", players: [] })).status,
@@ -320,7 +358,7 @@ describe("D-6 S1 competitive structure input", () => {
     ).matrix;
     expect(matrix.competitive.players.map((p) => p.name)).toEqual(["Naver", "Coupang"]);
     expect(latest.version_no).toBe(2);
-    expect(latest.g).toBe("C"); // still a synthesized matrix: entering a structure does not upgrade the grade
+    expect(latest.g).toBe("U"); // seeded llm-estimate (unsynthesized): entering a structure does not upgrade the grade
 
     // The S1 predicate: link an opportunity to this industry; "경쟁 구조" is no longer missing.
     const o = ulid();

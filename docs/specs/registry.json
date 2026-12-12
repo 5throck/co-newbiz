@@ -2394,20 +2394,21 @@
       "id": "2026-12-12-s1-consistency-design",
       "title": "s1 consistency design",
       "file": "docs/designs/2026-12-12-s1-consistency-design.md",
-      "status": "approved",
+      "status": "implemented",
       "source": "manual",
       "created": "2026-12-12",
       "last_updated": "2026-12-12",
-      "review_notes": "Approved by the user by chat on 2026-12-12 (same day); decision record DEC-20261212-06; ADR-0212"
+      "review_notes": "Approved by the user by chat on 2026-12-12 (same day); decision record DEC-20261212-06; ADR-0212. Implemented as slice 1-B: stop-on-failure (decision 2), the pre-save consistency gate with the seed 422 refusal and the read-time legacy warning (decision 3), the two defect fixes (section 4.6, section 4.7), and decision 5 fragment items 5 and 7. Numeric cross-domain review APPROVE (about 13,000 simulated healthy runs, 0 false positives; structural shift detected from 0.15 %p at anchors >= $5B, about 1.5 %p blindness at a $0.5B anchor); QA review APPROVE WITH CONDITIONS with the conditions closed before landing (LOW-1 corrupt-payload read path). Four implementation deviations declared and accepted; recorded in section 10 of the design"
     },
     {
       "id": "2026-12-12-step3-4-reconciliation-design",
       "title": "step3 4 reconciliation design",
       "file": "docs/designs/2026-12-12-step3-4-reconciliation-design.md",
-      "status": "approved",
+      "status": "implemented",
       "source": "manual",
       "created": "2026-12-12",
-      "last_updated": "2026-12-12"
+      "last_updated": "2026-12-12",
+      "review_notes": "Implemented in PR #1127 (merged as e3c3de00)"
     },
     {
       "id": "design-checklist",

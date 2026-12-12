@@ -17,8 +17,14 @@ import { ulid } from "../../../../../../../../db/lib/ulid.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { deriveDataConfidence } from "../../../../../../../../db/lib/data-confidence.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
-import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
-import type { SizingMatrix } from "../../../../../../lib/market-sizing.ts";
+import { badRequest, fail, notFound, ok } from "../../../../../../lib/envelope.ts";
+import {
+  checkMatrixConsistency,
+  checkSegmentAxis,
+  consistencyTolerances,
+  segmentsOf,
+  type SizingMatrix,
+} from "../../../../../../lib/market-sizing.ts";
 import { releaseQueueNext } from "../../../../../../lib/market-sizing-pipeline.ts";
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -43,7 +49,13 @@ function validateMatrix(body: unknown): { ok: true; matrix: SizingMatrix } | { o
     return { ok: false, message: "regions (non-empty array) is required." };
   }
   for (const r of b.regions) {
-    if (!isRecord(r) || typeof r.code !== "string" || typeof r.label !== "string" || typeof r.weight !== "number" || !isRecord(r.mix)) {
+    if (
+      !isRecord(r) ||
+      typeof r.code !== "string" ||
+      typeof r.label !== "string" ||
+      typeof r.weight !== "number" ||
+      !isRecord(r.mix)
+    ) {
       return { ok: false, message: "each region requires {code, label, weight, mix}." };
     }
   }
@@ -53,13 +65,25 @@ function validateMatrix(body: unknown): { ok: true; matrix: SizingMatrix } | { o
   if (!isRecord(b.chainGrade) || typeof b.chainGrade.grade !== "string") {
     return { ok: false, message: "chainGrade.grade is required." };
   }
-  if (!isRecord(b.chainDirection) || typeof b.chainDirection.position !== "string" || !Array.isArray(b.chainDirection.relatedIndustries)) {
+  if (
+    !isRecord(b.chainDirection) ||
+    typeof b.chainDirection.position !== "string" ||
+    !Array.isArray(b.chainDirection.relatedIndustries)
+  ) {
     return { ok: false, message: "chainDirection.{position, relatedIndustries[]} is required." };
   }
-  if (!isRecord(b.qualitative) || !Array.isArray(b.qualitative.opportunityFactors) || !Array.isArray(b.qualitative.riskFactors)) {
+  if (
+    !isRecord(b.qualitative) ||
+    !Array.isArray(b.qualitative.opportunityFactors) ||
+    !Array.isArray(b.qualitative.riskFactors)
+  ) {
     return { ok: false, message: "qualitative.{opportunityFactors[], riskFactors[]} is required." };
   }
-  if (!isRecord(b.consistency) || typeof b.consistency.bottomUpCagr !== "number" || typeof b.consistency.topDownCagr !== "number") {
+  if (
+    !isRecord(b.consistency) ||
+    typeof b.consistency.bottomUpCagr !== "number" ||
+    typeof b.consistency.topDownCagr !== "number"
+  ) {
     return { ok: false, message: "consistency.{bottomUpCagr, topDownCagr} (numbers) is required." };
   }
   if (!Array.isArray(b.crossValidation)) {
@@ -76,14 +100,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Matrix seed registration requires the analyst role or higher." });
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "Matrix seed registration requires the analyst role or higher.",
+  });
   if (denied) return denied;
 
   const { id } = await params;
   const db = getDb();
-  const analysis = db.query("SELECT id, industry_id FROM market_sizing_analysis WHERE id = ?").get(id) as
-    | { id: string; industry_id: string }
-    | null;
+  const analysis = db.query("SELECT id, industry_id FROM market_sizing_analysis WHERE id = ?").get(id) as {
+    id: string;
+    industry_id: string;
+  } | null;
   if (!analysis) return notFound("Analysis not found.");
 
   let body: unknown;
@@ -96,6 +123,41 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const validated = validateMatrix(body);
   if (!validated.ok) return badRequest("invalid_matrix", validated.message);
   const matrix = validated.matrix;
+
+  // 결정 3(design 2026-12-12-s1-consistency §4.3·§4.4.1, 사용자 판정 2026-12-12) —
+  // seed도 저장 전 정합 점검을 거부로 적용한다. 구조 위반은 기존대로 400(badRequest),
+  // 수치 정합 위반(가중치·믹스 합, 셀 합계 vs 앵커, 점유율 vs 가중치, CAGR 범위,
+  // 유한성, 세그먼트 축)은 422 + 위반 목록 — 조용한 열화가 아니라 무엇이 어디서
+  // 얼마나 어긋났는지 알려줘야 고칠 수 있다. 쓰기는 일어나지 않는다(위반 목록은
+  // 저장되지 않고 끝난다 — 감사 행·버전 모두 없음). 서버가 seed의 셀을 대신
+  // 고쳐주지는 않는다 — seed는 "이 매트릭스를 그대로 등록하라"는 경로다.
+  // 축 위반(SegmentAxisViolation)에는 code 필드가 없다 — 응답을 code로 키잉하는
+  // 기계 소비자를 위해 SEGMENT_AXIS로 태깅한다(파이프라인 stepSummaries 접두어와
+  // 같은 식별자). 수치 정합 위반은 기존 코드(WEIGHT_SUM·MIX_SUM·CELL_SUM·
+  // REGION_SHARE·CAGR_RANGE)를 그대로 유지한다.
+  const violations = [
+    ...checkMatrixConsistency(matrix),
+    ...checkSegmentAxis(matrix).map((v) => ({ ...v, code: "SEGMENT_AXIS" as const })),
+  ];
+  if (violations.length > 0) {
+    const cellTotal = Object.values(matrix.baseline2026 ?? {})
+      .flatMap((row) => Object.values(row ?? {}))
+      .filter((v): v is number => typeof v === "number" && Number.isFinite(v))
+      .reduce((a, b) => a + b, 0);
+    const tol = consistencyTolerances(matrix.regions.length, segmentsOf(matrix).length);
+    return fail(
+      422,
+      "matrix_inconsistent",
+      "매트릭스가 정합하지 않아 등록하지 않았습니다. 아래 위반 항목을 고친 뒤 다시 제출하세요.",
+      {
+        violations,
+        anchor_total: matrix.anchor.total,
+        cell_total: Math.round(cellTotal * 1e6) / 1e6,
+        tolerances: { weight_sum: tol.weightSum, mix_sum: tol.mixSum, cell_sum: tol.cellSum },
+        remedy: "셀을 앵커 × 가중치 × 믹스로 다시 계산해 제출하세요.",
+      },
+    );
+  }
 
   // ADR-0129 — reconcile against already-curated proxy_link demand-industry
   // edges so a seeded matrix's chainDirection.relatedIndustries doesn't
@@ -115,12 +177,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
          AND p.status = 'active' AND p.relation IS NOT NULL`,
     )
     .all(analysis.industry_id, analysis.industry_id, analysis.industry_id, analysis.industry_id) as Array<{
-      id: string;
-      relation: string;
-      hop_distance: number | null;
-      related_industry_id: string;
-      related_industry_name: string;
-    }>;
+    id: string;
+    relation: string;
+    hop_distance: number | null;
+    related_industry_id: string;
+    related_industry_name: string;
+  }>;
 
   if (curatedDemandIndustries.length > 0) {
     const existingNames = new Set(matrix.chainDirection.relatedIndustries.map((r) => r.name));
@@ -138,20 +200,36 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const now = new Date().toISOString();
   const payload = JSON.stringify({ methodology: "s1-agent-research v1", matrix, stepSummaries: [] });
   const nextVersionNo =
-    ((db.query("SELECT MAX(version_no) m FROM market_sizing_version WHERE analysis_id = ?").get(id) as { m: number | null }).m ?? 0) + 1;
+    ((
+      db.query("SELECT MAX(version_no) m FROM market_sizing_version WHERE analysis_id = ?").get(id) as {
+        m: number | null;
+      }
+    ).m ?? 0) + 1;
   const versionId = ulid();
 
-  const confidence = deriveDataConfidence(db, analysis.industry_id, (matrix as { provenance?: string }).provenance ?? null);
+  const confidence = deriveDataConfidence(
+    db,
+    analysis.industry_id,
+    (matrix as { provenance?: string }).provenance ?? null,
+  );
   db.transaction(() => {
     db.run(
       `INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, changelog, created_by, created_at, data_confidence_grade, chain_hops, confidence_basis)
        VALUES (?,?,?,?,?,?,?,?,?,?)`,
-      [versionId, id, nextVersionNo, payload, `v${nextVersionNo} — S1 에이전트 리서치 매트릭스 시드 등록`, ctx.userId, now, confidence.grade, confidence.chainHops, confidence.basis],
+      [
+        versionId,
+        id,
+        nextVersionNo,
+        payload,
+        `v${nextVersionNo} — S1 에이전트 리서치 매트릭스 시드 등록`,
+        ctx.userId,
+        now,
+        confidence.grade,
+        confidence.chainHops,
+        confidence.basis,
+      ],
     );
-    db.run(
-      "UPDATE market_sizing_analysis SET status = 'completed', completed_at = ? WHERE id = ?",
-      [now, id],
-    );
+    db.run("UPDATE market_sizing_analysis SET status = 'completed', completed_at = ? WHERE id = ?", [now, id]);
   })();
 
   appendAudit(db, { actor: ctx.userId, action: "market_sizing_analysis.seed", target: `${id}:v${nextVersionNo}`, now });
