@@ -17,7 +17,9 @@ Run before every release, no exceptions:
 2. **Test suite**: `bun test` — 0 failures required.
 3. **Audit gate**: `bun scripts/audit.ts` — 0 errors required (warnings reviewed, not necessarily blocking).
 4. **Threat-model currency check**: if this release touches a trust boundary (new API endpoint, new MCP tool, new auth path), confirm `docs/security/security-model.md` §2's STRIDE matrix and §8's verification-status table are still accurate — update them in the same PR, not as a follow-up.
-5. **Pre-release DB check (conditional)**: when the release contains a migration with a guard or pre-hook, run `bun run db:prerelease-check --db <path> --source backup-copy|live` (design `docs/designs/2026-12-09-prerelease-db-checks-design.md` D3/D6). The check is read-only: it copies the named database file to a temporary directory and opens only the copy. `--source` and `--db` are both required; add `--expect-target <NNNN>` (the highest migration the release adds) so pending migrations are judged. Run it against the newest backup copy first (`--source backup-copy`) and against the live database immediately before cutover (`--source live`; the run needs the user's explicit approval, recorded in the PR). Paste the aggregate JSON in the PR - aggregate counts only, never row ids. Exit codes: `0` go, `1` hold, `2` could not run (no evidence is not a pass), `64` bad arguments. Ship only on `ship_0204: go` or a recorded, human-approved decision for the flagged items. To enforce this step in the deploy script, save the JSON to a file and pass it to `bun scripts/deploy-web.ts --require-prerelease-evidence <file>` (see section 8, "Opt-in evidence gate").
+5. **Pre-release DB check (conditional)**: when the release contains a migration with a guard or pre-hook, run `bun run db:prerelease-check --db <path> --source backup-copy|live` (design `docs/designs/2026-12-09-prerelease-db-checks-design.md` D3/D6). The check is read-only: it copies the named database file and its sidecars to a private temporary directory and opens only the copy. `--source` and `--db` are both required; add `--expect-target <NNNN>` (the highest migration the release adds) so pending migrations are judged. Run it against the newest backup copy first (`--source backup-copy`) and against the live database immediately before cutover (`--source live`; the run needs the user's explicit approval, recorded in the PR). Paste the aggregate JSON in the PR - aggregate counts only, never row ids. Exit codes: `0` go, `1` hold, `2` could not run (no evidence is not a pass), `64` bad arguments. Ship only on `ship_0204: go` or a recorded, human-approved decision for the flagged items. To enforce this step in the deploy script, save the JSON to a file and pass it to `bun scripts/deploy-web.ts --require-prerelease-evidence <file>` (see section 8, "Opt-in evidence gate").
+
+   **A quiescent WAL database has no `-shm`.** A container that stops cleanly checkpoints the write-ahead log and removes the `-shm` coordination file, so the database the operator copies is a WAL-mode file with no sidecars — and on SQLite a read-only open of such a copy fails with `SQLITE_CANTOPEN`. Since `prerelease-db-check.ts` 1.2.0 the checker handles this itself: it initializes the coordination files on its own **disposable copy** (a short writable open, closed before the read-only checks) in every source mode, not only under `--verified-standalone-backup`. The named source file, its sidecars and its bytes are never modified — the checker compares device, inode, size, timestamps and SHA-256 of the source before and after the copy and fails closed if anything moved. Before 1.2.0 this affected `--source live` and `--source backup-copy` alike, and the operator had to initialize sidecars on the copy by hand (2026-12-12 production deployment). `--verified-standalone-backup` keeps its stricter meaning: it also refuses a nonempty source WAL.
 
 ## 2. Build (Development / Direct-Process)
 
@@ -29,10 +31,51 @@ Next.js's own build serves both `/api/**` (Route Handlers) and the App Router pa
 
 ## 3. Database
 
-0. **Pre-release DB check** - when section 1 step 5 applies, run it before the backup below, so a held release is stopped before any migration runs.
+0. **Pre-release DB check** - when section 1 step 5 applies, run it before the backup below, so a held release is stopped before any migration runs. A cleanly stopped container leaves a WAL-mode database with **no `-shm`** sidecar; since script 1.2.0 the checker initializes SQLite's coordination files on its own disposable copy, so `--source live` and `--source backup-copy` both run on that shape without hand-placed sidecars, and the named source is never modified (source fingerprints are compared before and after the copy).
 1. **Backup immediately before migrating** (`docs/runbooks/backup-restore.md` §2-3) — this is the release's rollback plan, not a separate step someone might skip under time pressure.
 2. `bun scripts/co-newbiz/newbiz.ts db:migrate` — applies any pending `db/migrations/*.sql` in filename order.
-3. Confirm every new migration in this release is tagged `@reversible: true|false` (`db-migration-governance`) — an irreversible one requires joint release-engineer + dba sign-off, obtained before this step, not after.
+3. Confirm every new migration in this release is tagged `@reversible: true|false` (`db-migration-governance`) — an irreversible one requires joint release-engineer + dba sign-off, obtained before this step, not after this step.
+
+### Migration first, code second (container release)
+
+`bun scripts/deploy-web.ts` cannot guarantee the order: it builds (or pulls) the image and then runs `docker compose up -d`, and the container's own boot applies pending migrations. When the release must migrate **before** the new code serves traffic, run this sequence on the production host, in this order:
+
+```bash
+# 1. Stop the writers: nothing writes to the volume database afterwards
+docker compose stop web
+
+# 2. Rollback artifact: the quiescent database AND its sidecars.
+#    --entrypoint sh keeps the service entrypoint (and its own backup) out of
+#    this one-off container, so exactly one artifact is produced.
+ts=$(date +%Y%m%d-%H%M%S)
+docker compose run --rm --no-deps --entrypoint sh -w /repo web -c "
+  cp /repo/db/data/co-newbiz.sqlite /backups/pre-deploy-$ts.db
+  cp /repo/db/data/co-newbiz.sqlite-wal /backups/pre-deploy-$ts.db-wal 2>/dev/null
+  cp /repo/db/data/co-newbiz.sqlite-shm /backups/pre-deploy-$ts.db-shm 2>/dev/null
+  exit 0"
+
+# 3. Pre-release check on the backup, then on a copy of the live database
+bun run db:prerelease-check --db backups/pre-deploy-$ts.db --source backup-copy --expect-target <NNNN> > <backup-report.json>
+bun run db:prerelease-check --db db/data/co-newbiz.sqlite --source live --expect-target <NNNN> > <live-report.json>
+
+# 4. Apply the migrations with the NEW image, in a one-off container
+CO_NEWBIZ_REVISION=$(git rev-parse HEAD) docker compose build web
+docker compose run --rm --no-deps -w /repo web bun scripts/co-newbiz/newbiz.ts db:migrate
+
+# 5. Verify with read-only queries before the new code serves
+#    (new tables/indexes present, PRAGMA integrity_check, expected row counts)
+
+# 6. Deploy the code and let the health gate decide
+bun scripts/deploy-web.ts --build --require-prerelease-evidence <live-report.json>
+curl -s http://127.0.0.1:7749/api/health
+```
+
+`-w /repo` in step 4 is required: the service's own working directory is `/repo/app/web-next`, while the migration CLI and `db/migrations` live at the repo root. Step 4 needs the new image to exist, which is why the build comes before the migration; step 6's `--build` then rebuilds the same tag from cache. The step 4 container runs the service entrypoint, so it also drops its own `backups/pre-deploy-<stamp>.db` before the migration — that copy is pre-migration too, but the artifact you name in the release record is the step 2 file.
+
+Two warnings, both from the 2026-12-12 deployment:
+
+- **The new container's entrypoint backup is NOT the rollback artifact.** `docker/entrypoint.sh` copies the database when the container starts, which in this sequence happens after step 4 — that copy is already migrated. Restoring it hands the old code a new schema. The rollback artifact is the step 2 copy; `backups/pre-deploy-<stamp>.db` files taken after a migration must never be described as pre-migration.
+- **Code rollback may require a rebuild.** On success `deploy-web.ts` prunes superseded image generations (it keeps the running one plus one older), and a local `--build` of the same tag adds a generation, so the previously deployed image can be gone. Check the label first (`docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/5throck/co-newbiz-web:latest`, §8); if the prior generation is missing, rebuild the prior commit (`git switch --detach <previous-sha>`, `CO_NEWBIZ_REVISION=<previous-sha> docker compose build web`).
 
 ## 4. Start the Server
 
@@ -67,7 +110,7 @@ As of 2026-09-21 the production server is the Docker container built from `docke
 
 Deployment maps one-to-one onto the ADR-0014 discipline:
 
-1. **Backup before migration** - run the pre-release DB check first when section 1 step 5 applies (it reads a copy, so it does not disturb the entrypoint backup). Then `docker/entrypoint.sh` copies the SQLite file (plus WAL/SHM sidecars; the server is not yet running, so a plain copy is consistent) to `backups/pre-deploy-<timestamp>.db` on every container start that finds an existing database.
+1. **Backup before migration** - run the pre-release DB check first when section 1 step 5 applies (it reads a copy, so it does not disturb the entrypoint backup). Then `docker/entrypoint.sh` copies the SQLite file (plus WAL/SHM sidecars; the server is not yet running, so a plain copy is consistent) to `backups/pre-deploy-<timestamp>.db` on every container start that finds an existing database. When the release must migrate before the new code serves traffic, use the migration-first sequence in §3 instead: there the entrypoint copy is taken **after** the migration and is therefore not a rollback artifact.
 2. **Migrate** — server boot applies pending migrations automatically (`CO_NEWBIZ_BOOTSTRAP_MIGRATIONS=auto`, `app/web-next/instrumentation.ts`); a fresh volume also bootstraps the first admin account (a random password is written once to `<data-dir>/bootstrap-admin-password.txt`, permissions 0600 — read it from inside the container: `docker exec co-newbiz-web cat /repo/db/data/bootstrap-admin-password.txt`, then delete the file after the first login; the container log never contains it).
 3. **Health check after** — `bun scripts/deploy-web.ts` polls `http://127.0.0.1:7749/api/health` and fails loudly (with rollback hints) if it does not pass. On failure: tag the previous image back (the script prints the exact `docker tag` command) and follow §6 for the database half — code rollback and DB rollback remain separate, sequenced actions.
 

@@ -1,17 +1,20 @@
-// @version 1.0.0
+// @version 1.1.0
 // prerelease-db-check: scratch temp-file fixtures only, never a production DB.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   backupAgeHours,
   exitCodeFor,
   runChecks,
+  snapshot,
   verifyEvidence,
   main,
   type CheckOptions,
+  type Report,
 } from "../../scripts/co-newbiz/prerelease-db-check.ts";
 
 let dir: string;
@@ -289,12 +292,16 @@ describe("backup age and evidence", () => {
 });
 
 describe("runChecks after 0206 (ADR-0210 live rows only)", () => {
-  function supersedeFixture(rows: [id: string, from: string, to: string, supersededBy: string | null][], liveIndex = true): Database {
+  function supersedeFixture(
+    rows: [id: string, from: string, to: string, supersededBy: string | null][],
+    liveIndex = true,
+  ): Database {
     const db = fixture({ skipLink: true, applied: MIGS, idem: true });
     db.run(
       "CREATE TABLE value_chain_link (id TEXT PRIMARY KEY, project_id TEXT, from_industry_id TEXT, to_industry_id TEXT, direction TEXT, superseded_by TEXT)",
     );
-    for (const [id, a, b, s] of rows) db.run("INSERT INTO value_chain_link VALUES (?,?,?,?,?,?)", [id, "P1", a, b, "upstream", s]);
+    for (const [id, a, b, s] of rows)
+      db.run("INSERT INTO value_chain_link VALUES (?,?,?,?,?,?)", [id, "P1", a, b, "upstream", s]);
     if (liveIndex)
       db.run(
         "CREATE UNIQUE INDEX ux_value_chain_link_edge_live ON value_chain_link(project_id, from_industry_id, to_industry_id) WHERE superseded_by IS NULL",
@@ -331,5 +338,184 @@ describe("runChecks after 0206 (ADR-0210 live rows only)", () => {
   test("post-deploy without either edge index holds", () => {
     const r = runChecks(supersedeFixture([], false), opts({ postDeploy: true }));
     expect(r.verdicts.reasons).toContain("unique_edge_index_missing_after_deploy");
+  });
+});
+
+/**
+ * The shape a cleanly stopped container leaves behind: the writer closed
+ * cleanly, SQLite checkpointed the WAL and removed both sidecars, and the
+ * operator copies the bare database file. Opening that copy read-only failed
+ * with SQLITE_CANTOPEN on 2026-12-12 (`{"error":"check_failed"}`, exit 2) on
+ * both `--source live` and `--source backup-copy`. The checker now initializes
+ * SQLite's coordination files on its own disposable copy, so these cases must
+ * reach a verdict, and the named source must stay byte-identical.
+ */
+describe("quiescent WAL source with no sidecars (2026-12-12 defect)", () => {
+  function quiescentWalCopy(name: string): string {
+    const writerPath = join(dir, `${name}.writer`);
+    const writer = new Database(writerPath);
+    writer.run(
+      "CREATE TABLE schema_migrations (id TEXT PRIMARY KEY, filename TEXT NOT NULL UNIQUE, applied_at TEXT NOT NULL)",
+    );
+    writer.run("INSERT INTO schema_migrations VALUES ('a','0201_a.sql','t')");
+    writer.run(
+      "CREATE TABLE value_chain_link (id TEXT PRIMARY KEY, project_id TEXT, from_industry_id TEXT, to_industry_id TEXT, direction TEXT)",
+    );
+    writer.exec("PRAGMA journal_mode=WAL");
+    writer.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    writer.close();
+    const copyPath = join(dir, name);
+    copyFileSync(writerPath, copyPath);
+    return copyPath;
+  }
+
+  const hashOf = (p: string) => createHash("sha256").update(readFileSync(p)).digest("hex");
+
+  /** UTC stamp in the pre-deploy-YYYYMMDD-HHMMSS.db form the age parser reads. */
+  function stampNow(): string {
+    const d = new Date();
+    const two = (n: number) => String(n).padStart(2, "0");
+    return (
+      `${d.getUTCFullYear()}${two(d.getUTCMonth() + 1)}${two(d.getUTCDate())}` +
+      `-${two(d.getUTCHours())}${two(d.getUTCMinutes())}${two(d.getUTCSeconds())}`
+    );
+  }
+
+  function runMain(argv: string[]): { code: number; text: string } {
+    const log = console.log;
+    const out: string[] = [];
+    console.log = (...parts: unknown[]) => out.push(parts.map(String).join(" "));
+    try {
+      return { code: main(argv), text: out.join("\n") };
+    } finally {
+      console.log = log;
+    }
+  }
+
+  test("the fixture is the defect shape: WAL mode, no -wal and no -shm", () => {
+    const p = quiescentWalCopy("q-shape.db");
+    expect(existsSync(`${p}-wal`)).toBe(false);
+    expect(existsSync(`${p}-shm`)).toBe(false);
+    // Bun opens lazily: the SQLITE_CANTOPEN surfaces on the first query, which
+    // is exactly where the production run failed.
+    expect(() => {
+      const ro = new Database(p, { readonly: true });
+      try {
+        ro.query("SELECT COUNT(*) AS n FROM sqlite_master").get();
+      } finally {
+        ro.close();
+      }
+    }).toThrow();
+  });
+
+  test("--source live reaches a verdict instead of check_failed", () => {
+    const p = quiescentWalCopy("q-live.db");
+    const { code, text } = runMain([
+      "--db",
+      p,
+      "--source",
+      "live",
+      "--migrations-dir",
+      migDir,
+      "--expect-target",
+      "0204",
+    ]);
+    expect(text).not.toContain("check_failed");
+    const report = JSON.parse(text) as Report;
+    expect(report.verdicts.ship_0204).toBe("go");
+    expect(report.meta.source).toBe("live");
+    expect(exitCodeFor(report)).toBe(0);
+    expect(code).toBe(0);
+  });
+
+  test("--source backup-copy without the attestation also reaches a verdict", () => {
+    const p = quiescentWalCopy(`pre-deploy-${stampNow()}.db`);
+    const { code, text } = runMain([
+      "--db",
+      p,
+      "--source",
+      "backup-copy",
+      "--migrations-dir",
+      migDir,
+      "--expect-target",
+      "0204",
+    ]);
+    expect(text).not.toContain("check_failed");
+    const report = JSON.parse(text) as Report;
+    expect(report.verdicts.ship_0204).toBe("go");
+    expect(report.verdicts.reasons).toContain("backup_copy_not_live");
+    expect(report.meta.source).toBe("backup-copy");
+    expect(exitCodeFor(report)).toBe(0);
+    expect(code).toBe(0);
+  });
+
+  test("the named source stays byte-identical and gains no sidecars", () => {
+    const p = quiescentWalCopy("q-source.db");
+    const before = hashOf(p);
+    const beforeSize = statSync(p).size;
+    const beforeMtime = statSync(p).mtimeMs;
+    const { code } = runMain(["--db", p, "--source", "live", "--migrations-dir", migDir]);
+    expect(code).toBe(0);
+    expect(hashOf(p)).toBe(before);
+    expect(statSync(p).size).toBe(beforeSize);
+    expect(statSync(p).mtimeMs).toBe(beforeMtime);
+    // The writable open that initializes coordination files must hit the copy only.
+    expect(existsSync(`${p}-wal`)).toBe(false);
+    expect(existsSync(`${p}-shm`)).toBe(false);
+  });
+
+  test("snapshot() initializes coordination files on the copy only", () => {
+    const p = quiescentWalCopy("q-snapshot.db");
+    const before = hashOf(p);
+    const snap = snapshot(p);
+    try {
+      const read = new Database(snap.path, { readonly: true });
+      expect(read.query("SELECT COUNT(*) AS n FROM schema_migrations").get()).toEqual({ n: 1 });
+      read.close();
+      expect(hashOf(p)).toBe(before);
+      expect(existsSync(`${p}-wal`)).toBe(false);
+      expect(existsSync(`${p}-shm`)).toBe(false);
+    } finally {
+      snap.cleanup();
+    }
+    expect(existsSync(snap.path)).toBe(false);
+  });
+
+  test("--verified-standalone-backup still refuses a nonempty source WAL", () => {
+    const p = quiescentWalCopy("q-attested.db");
+    const writer = new Database(p);
+    writer.exec("PRAGMA journal_mode=WAL");
+    writer.run("INSERT INTO schema_migrations VALUES ('b','0202_b.sql','t')");
+    expect(statSync(`${p}-wal`).size).toBeGreaterThan(0);
+    const before = hashOf(p);
+    const walBefore = hashOf(`${p}-wal`);
+    try {
+      expect(() => snapshot(p, true)).toThrow("active_wal_not_standalone");
+      const { code, text } = runMain([
+        "--db",
+        p,
+        "--source",
+        "backup-copy",
+        "--verified-standalone-backup",
+        "--migrations-dir",
+        migDir,
+      ]);
+      expect(code).toBe(2);
+      expect(JSON.parse(text)).toEqual({ error: "active_wal_not_standalone" });
+      expect(hashOf(p)).toBe(before);
+      expect(hashOf(`${p}-wal`)).toBe(walBefore);
+    } finally {
+      writer.close();
+    }
+  });
+
+  test("a source that changes while it is copied fails closed", () => {
+    const p = quiescentWalCopy("q-changed.db");
+    expect(() =>
+      snapshot(p, false, (from, to) => {
+        copyFileSync(from, to);
+        writeFileSync(from, "not the database that was copied");
+      }),
+    ).toThrow("source_changed_during_copy");
   });
 });
