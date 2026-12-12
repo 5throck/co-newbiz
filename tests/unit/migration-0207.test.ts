@@ -24,7 +24,7 @@ const DIR = join(import.meta.dirname, "..", "..", "db", "migrations");
 const files = readdirSync(DIR)
   .filter((f) => f.endsWith(".sql"))
   .sort();
-const TARGET = files.find((f) => f.startsWith("0207_"));
+const TARGET = files.find((f) => f.startsWith("0207_")) ?? "";
 if (!TARGET) throw new Error("migration 0207 (comp_benchmark per-side headcounts) is missing from db/migrations");
 const MIGRATION_SQL = readFileSync(join(DIR, TARGET), "utf-8");
 
@@ -144,8 +144,10 @@ describe("migration 0207 — comp_benchmark per-side headcounts", () => {
       annual_cost_delta: 0,
     });
     // The recomputed column is an integer, not a float artifact of the ROUND().
-    expect(typeof rows[0].annual_cost_delta).toBe("number");
-    expect(Number.isInteger(rows[0].annual_cost_delta)).toBe(true);
+    for (const r of rows) {
+      expect(typeof r.annual_cost_delta).toBe("number");
+      expect(Number.isInteger(r.annual_cost_delta)).toBe(true);
+    }
   });
 
   test("the SQL backfill delta equals the lib delta on the same fixture", () => {

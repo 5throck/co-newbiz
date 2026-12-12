@@ -1,4 +1,4 @@
-// @version 1.17.1
+// @version 1.17.2
 // Idempotent S1→S12 demo chain seeds — BROWNFIELD (seedS1ToS12Demo) and
 // GREENFIELD (seedGreenfieldS1ToS12Demo), one full lifecycle per track.
 //
@@ -801,20 +801,23 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
         ],
       );
     }
-    for (const [id, family, grade, headcount, targetMedian, acquirerMedian, gapPct, delta] of [
-      ["demo-s1-s12-comp-1", "생산운영", "P4", 12, 85000000, 78000000, 8.97, 84000000],
-      ["demo-s1-s12-comp-2", "품질관리", "P3", 6, 72000000, 70000000, 2.86, 12000000],
+    // Per-side headcounts since migration 0207 (design 2026-12-12-comp-parity-cost-direction-design):
+    // the harmonization cost is a full-population figure, so a demo row carries both sides.
+    for (const [id, family, grade, acquirerHeadcount, targetHeadcount, targetMedian, acquirerMedian, gapPct, delta] of [
+      ["demo-s1-s12-comp-1", "생산운영", "P4", 12, 8, 85000000, 78000000, 8.97, 84000000],
+      ["demo-s1-s12-comp-2", "품질관리", "P3", 6, 8, 72000000, 70000000, 2.86, 12000000],
     ] as const) {
       db.run(
         `INSERT OR IGNORE INTO comp_benchmark
-         (id, project_id, job_family, grade, headcount, target_median, acquirer_median, gap_pct, annual_cost_delta, evidence_ref)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, project_id, job_family, grade, acquirer_headcount, target_headcount, target_median, acquirer_median, gap_pct, annual_cost_delta, evidence_ref)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           DEMO.projectId,
           family,
           grade,
-          headcount,
+          acquirerHeadcount,
+          targetHeadcount,
           targetMedian,
           acquirerMedian,
           gapPct,

@@ -2,7 +2,7 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { ulid } from "../../../../../../../db/lib/ulid.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
-import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 import { compMedianGapPct, harmonizationAnnualCostDelta } from "../../../../../lib/comp-harmonization.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 
@@ -33,32 +33,41 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // row backfilled by migration 0207 under the acquiree-only interpretation (the
   // API refuses 0 on both sides), so consumers render a re-entry prompt instead
   // of presenting its cost as a full-population figure.
-  const parity = db.query(
-    `SELECT job_family, grade, acquirer_headcount, target_headcount, target_median, acquirer_median,
+  const parity = db
+    .query(
+      `SELECT job_family, grade, acquirer_headcount, target_headcount, target_median, acquirer_median,
             gap_pct, annual_cost_delta,
             CASE WHEN acquirer_headcount = 0 THEN 1 ELSE 0 END AS legacy_row
      FROM comp_benchmark WHERE project_id = ? ORDER BY job_family`,
-  ).all(id);
-  const packages = db.query(
-    `SELECT id, executive_ref, role_title, base_pay, coc_trigger, coc_payout_estimate,
+    )
+    .all(id);
+  const packages = db
+    .query(
+      `SELECT id, executive_ref, role_title, base_pay, coc_trigger, coc_payout_estimate,
             accelerated_vesting, non_compete_months, flight_risk, value_impact
      FROM management_package WHERE project_id = ? ORDER BY executive_ref`,
-  ).all(id);
+    )
+    .all(id);
   return ok({ parity, management_packages: packages }, 200, { parity: parity.length, packages: packages.length });
 }
-
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Recording pay-parity data requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Recording pay-parity data requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
-    job_family?: unknown; grade?: unknown; headcount?: unknown;
-    acquirer_headcount?: unknown; target_headcount?: unknown;
-    target_median?: unknown; acquirer_median?: unknown;
+    job_family?: unknown;
+    grade?: unknown;
+    headcount?: unknown;
+    acquirer_headcount?: unknown;
+    target_headcount?: unknown;
+    target_median?: unknown;
+    acquirer_median?: unknown;
   } | null;
   const jobFamily = typeof body?.job_family === "string" ? body.job_family.trim() : "";
   const grade = typeof body?.grade === "string" ? body.grade.trim() : "";
@@ -85,8 +94,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!Number.isInteger(targetHeadcount) || targetHeadcount < K_FLOOR) {
     return badRequest("invalid_request", "target_headcount must be an integer of at least 5 (k-anonymity).");
   }
-  if (!Number.isInteger(targetMedian) || targetMedian <= 0) return badRequest("invalid_request", "target_median must be a positive integer (KRW/year).");
-  if (!Number.isInteger(acquirerMedian) || acquirerMedian <= 0) return badRequest("invalid_request", "acquirer_median must be a positive integer (KRW/year).");
+  if (!Number.isInteger(targetMedian) || targetMedian <= 0)
+    return badRequest("invalid_request", "target_median must be a positive integer (KRW/year).");
+  if (!Number.isInteger(acquirerMedian) || acquirerMedian <= 0)
+    return badRequest("invalid_request", "acquirer_median must be a positive integer (KRW/year).");
   const db = getDb();
   const now = new Date().toISOString();
   const rowId = ulid();
@@ -95,12 +106,33 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   //   annual_cost_delta — COST at the upward-bias floor max(target, acquirer), over BOTH populations;
   //                       never a saving, never one side's population standing in for both
   const gapPct = compMedianGapPct(targetMedian, acquirerMedian);
-  const annualCostDelta = harmonizationAnnualCostDelta(targetMedian, acquirerMedian, acquirerHeadcount, targetHeadcount);
+  const annualCostDelta = harmonizationAnnualCostDelta(
+    targetMedian,
+    acquirerMedian,
+    acquirerHeadcount,
+    targetHeadcount,
+  );
   db.run(
     `INSERT INTO comp_benchmark (id, project_id, job_family, grade, acquirer_headcount, target_headcount, target_median, acquirer_median, gap_pct, annual_cost_delta)
      VALUES (?,?,?,?,?,?,?,?,?,?)`,
-    [rowId, id, jobFamily, grade, acquirerHeadcount, targetHeadcount, targetMedian, acquirerMedian, gapPct, annualCostDelta],
+    [
+      rowId,
+      id,
+      jobFamily,
+      grade,
+      acquirerHeadcount,
+      targetHeadcount,
+      targetMedian,
+      acquirerMedian,
+      gapPct,
+      annualCostDelta,
+    ],
   );
-  appendAudit(db, { actor: auth.auth.userId, action: "comp_benchmark.recorded", target: `${id}:${rowId}:${jobFamily}`, now });
+  appendAudit(db, {
+    actor: auth.auth.userId,
+    action: "comp_benchmark.recorded",
+    target: `${id}:${rowId}:${jobFamily}`,
+    now,
+  });
   return ok({ id: rowId, gap_pct: gapPct, annual_cost_delta: annualCostDelta }, 201);
 }

@@ -611,7 +611,11 @@ describe("failed-login auditing (design 2026-11-11-admin-security-and-board-fixe
   });
 
   test("a locked account re-entering the window with a wrong password audits login_failed", async () => {
-    const res = await authenticate(db, { userId: "aud-lock", password: "wrong-after-lock", now: "2026-08-20T10:05:00Z" });
+    const res = await authenticate(db, {
+      userId: "aud-lock",
+      password: "wrong-after-lock",
+      now: "2026-08-20T10:05:00Z",
+    });
     expect(res).toMatchObject({ ok: false, reason: "invalid_credentials" });
     expect(failedCount("aud-lock")).toBe(MAX_FAILED_ATTEMPTS + 1);
   });
