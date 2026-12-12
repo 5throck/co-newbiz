@@ -25,6 +25,8 @@ import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
+import { clearTrustedEdge, declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
+
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-login-form-hardening.sqlite");
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
@@ -50,6 +52,7 @@ const PW_USER_PW = "pw-harden-current-123";
 const PW_USER_NEW = "pw-harden-rotated-456";
 
 beforeAll(async () => {
+  declareTrustedEdge();
   await createUser(db, { userId: USER, role: "analyst", password: PW, createdBy: "test", now: NOW });
   approveUser(db, { userId: USER, approvedBy: "test", now: NOW });
   await createUser(db, { userId: PW_USER, role: "viewer", password: PW_USER_PW, createdBy: "test", now: NOW });
@@ -58,6 +61,7 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
+  clearTrustedEdge();
   resetDb();
   for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 });
@@ -257,9 +261,16 @@ describe("POST /api/auth/password-change — the native-form fallback cannot cha
     expect(((await res.json()) as { data: { ok: boolean } }).data.ok).toBe(true);
     expect(res.headers.getSetCookie().join(";")).toContain("co_newbiz_session=");
     // The old password no longer authenticates — the change really took effect.
+    // This deliberate 401 records into the shared per-process throttle map
+    // keyed by the trusted CF-Connecting-IP (x-forwarded-for is not a key
+    // since 17db86fd), so it carries the trusted-edge headers with a UNIQUE
+    // cf-connecting-ip: the failure lands in its own per-IP bucket instead of
+    // the shared `untrusted-direct` bucket other suites' requests fall into
+    // (bun test --isolate is not load-bearing for this file).
     const oldPw = await nextRequest("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ userId: PW_USER, password: PW_USER_PW }),
+      headers: edgeHeaders({ "cf-connecting-ip": "10.96.0.1" }),
     });
     expect(oldPw.status).toBe(401);
     const newPw = await nextRequest("/api/auth/login", {
