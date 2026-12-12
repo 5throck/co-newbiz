@@ -8392,7 +8392,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     post:
       operationId: recordCompBenchmark
-      summary: Record one job-family benchmark row (analyst+; audited comp_benchmark.recorded; management packages stay batch-fed).
+      summary: "Record one job-family benchmark row with per-side headcounts (acquirer_headcount + target_headcount, each k-anonymity >= 5; a legacy `headcount` field is refused by name). analyst+, audited comp_benchmark.recorded; management packages stay batch-fed."
       tags:
         - Reference
       responses:

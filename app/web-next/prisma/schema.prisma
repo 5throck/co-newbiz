@@ -666,17 +666,18 @@ model closure_record {
 }
 
 model comp_benchmark {
-  id                String     @id
-  project_id        String
-  job_family        String
-  grade             String
-  headcount         Int
-  target_median     Int
-  acquirer_median   Int
-  gap_pct           Float
-  annual_cost_delta Int
-  evidence_ref      String?
-  md_project        md_project @relation(fields: [project_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                 String     @id
+  project_id         String
+  job_family         String
+  grade              String
+  acquirer_headcount Int
+  target_headcount   Int
+  target_median      Int
+  acquirer_median    Int
+  gap_pct            Float
+  annual_cost_delta  Int
+  evidence_ref       String?
+  md_project         md_project @relation(fields: [project_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([project_id, job_family], map: "idx_comp_benchmark_project")
 }

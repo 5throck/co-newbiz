@@ -1063,6 +1063,11 @@
       "layer": "L3"
     },
     {
+      "id": "adr:0213",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
       "id": "agent:root/antitrust-agent",
       "type": "agent",
       "layer": "L3",
@@ -2218,6 +2223,11 @@
       "layer": "L3"
     },
     {
+      "id": "dec:DEC-20261212-11",
+      "type": "decision",
+      "layer": "L3"
+    },
+    {
       "id": "dec:DEC-20261213-01",
       "type": "decision",
       "layer": "L3"
@@ -2527,8 +2537,8 @@
       "name": "compensation-harmonization-analysis",
       "scope": "root",
       "capability": "compensation-harmonization-analysis",
-      "content_hash": "162464aaa59e0f92",
-      "version": "1.0.0",
+      "content_hash": "889edb7582935c34",
+      "version": "1.1.0",
       "mirrors": [
         "skills/compensation-harmonization-analysis/SKILL.md",
         ".claude/skills/compensation-harmonization-analysis/SKILL.md",
@@ -7062,6 +7072,12 @@
     {
       "type": "cites_skill",
       "from": "dec:DEC-20261212-10",
+      "to": "skill:root/decision-record",
+      "source": "skills_used"
+    },
+    {
+      "type": "cites_skill",
+      "from": "dec:DEC-20261212-11",
       "to": "skill:root/decision-record",
       "source": "skills_used"
     },
