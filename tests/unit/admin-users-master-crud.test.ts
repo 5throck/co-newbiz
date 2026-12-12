@@ -7,6 +7,8 @@ import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
+import { clearTrustedEdge, declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
+
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-admin-users-master-crud.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
@@ -38,6 +40,7 @@ let analystCookie: string;
 let viewerCookie: string;
 
 beforeAll(async () => {
+  declareTrustedEdge();
   for (const [userId, role] of [
     ["root", "admin"],
     ["alice", "analyst"],
@@ -53,6 +56,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  clearTrustedEdge();
   resetDb();
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
@@ -202,8 +206,13 @@ describe("PUT reset_password — CSPRNG temporary password (D1/C-1)", () => {
 });
 
 describe("failed-login auditing via the login route (D3/SR2-min)", () => {
-  // Unique per-request xff addresses keep these deliberate failures out of
-  // the shared per-process throttle map's "direct" bucket.
+  // Since 17db86fd the throttle key is the trusted CF-Connecting-IP;
+  // x-forwarded-for is never a key, so without the trusted-edge headers every
+  // failure would land in the one shared fail-closed `untrusted-direct`
+  // bucket. Each request carries the edge-secret header and a UNIQUE
+  // cf-connecting-ip, so these deliberate failures record into their own
+  // per-IP trusted-edge buckets and cannot collide with other suites
+  // (bun test --isolate is not load-bearing for this file).
   let addr = 0;
   const login = (userId: string, password: string) =>
     req("/api/auth/login", {
@@ -211,7 +220,7 @@ describe("failed-login auditing via the login route (D3/SR2-min)", () => {
       body: JSON.stringify({ userId, password }),
       headers: {
         "content-type": "application/json",
-        "x-forwarded-for": `10.98.${Math.floor(addr / 250)}.${(addr++ % 250) + 1}`,
+        ...edgeHeaders({ "cf-connecting-ip": `10.98.${Math.floor(addr / 250)}.${(addr++ % 250) + 1}` }),
       },
     });
 

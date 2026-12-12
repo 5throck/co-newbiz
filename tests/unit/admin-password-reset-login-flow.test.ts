@@ -9,6 +9,8 @@ import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
+import { clearTrustedEdge, declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
+
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-admin-pw-reset-flow.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
@@ -36,39 +38,68 @@ function jar(res: Response, prior: Record<string, string> = {}) {
   }
   return c;
 }
-const cookieHeader = (c: Record<string, string>) => Object.entries(c).map(([k, v]) => `${k}=${v}`).join("; ");
+const cookieHeader = (c: Record<string, string>) =>
+  Object.entries(c)
+    .map(([k, v]) => `${k}=${v}`)
+    .join("; ");
 const browserHeaders = (c: Record<string, string>) => ({
   cookie: cookieHeader(c),
-  "x-csrf-token": c["co_newbiz_csrf"] ?? "",
+  "x-csrf-token": c.co_newbiz_csrf ?? "",
   origin: `http://${HOST}`,
   host: HOST,
   "content-type": "application/json",
 });
-// The login route throttles failures per x-forwarded-for in a module-level map
-// shared by every test file in the bun process; a unique address per request
-// keeps this file's deliberate failures from throttling unrelated suites.
+// The login route records every credential failure into a module-level
+// per-identity throttle map shared by every test file in the bun process.
+// Since 17db86fd the key is the trusted CF-Connecting-IP — x-forwarded-for is
+// never a key — so each request carries the trusted-edge headers with a UNIQUE
+// cf-connecting-ip: this file's deliberate failures land in their own per-IP
+// buckets and cannot collide with other suites' requests (which, untrusted,
+// share one fail-closed `untrusted-direct` bucket). bun test --isolate is not
+// load-bearing for this file.
 let addr = 0;
 const login = (userId: string, password: string) =>
-  nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId, password }), headers: { host: HOST, origin: `http://${HOST}`, "content-type": "application/json", "x-forwarded-for": `10.99.${Math.floor(addr / 250)}.${(addr++ % 250) + 1}` } });
+  nextRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId, password }),
+    headers: {
+      host: HOST,
+      origin: `http://${HOST}`,
+      "content-type": "application/json",
+      ...edgeHeaders({ "cf-connecting-ip": `10.99.${Math.floor(addr / 250)}.${(addr++ % 250) + 1}` }),
+    },
+  });
 
 let admin: Record<string, string>;
 
 beforeAll(async () => {
+  declareTrustedEdge();
   await createUser(db, { userId: "root", role: "admin", password: "pw-root-12345", createdBy: "test", now: NOW });
   approveUser(db, { userId: "root", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = 'root'");
-  await createUser(db, { userId: "wan8028", role: "analyst", password: "pw-initial-1234", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "wan8028",
+    role: "analyst",
+    password: "pw-initial-1234",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "wan8028", approvedBy: "test", now: NOW });
   admin = jar(await login("root", "pw-root-12345"));
 });
 
 afterAll(async () => {
+  clearTrustedEdge();
   resetDb();
   for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 });
 
 async function reset(userId: string): Promise<string> {
-  const res = await nextRequest(`/api/admin/users/${userId}`, { method: "PUT", body: JSON.stringify({ action: "reset_password" }), headers: browserHeaders(admin) });
+  const res = await nextRequest(`/api/admin/users/${userId}`, {
+    method: "PUT",
+    body: JSON.stringify({ action: "reset_password" }),
+    headers: browserHeaders(admin),
+  });
   expect(res.status).toBe(200);
   const body = (await res.json()) as { data: { temporary_password: string; must_change_password: boolean } };
   expect(body.data.must_change_password).toBe(true);
@@ -85,8 +116,8 @@ describe("admin reset_password -> login -> forced change", () => {
     const body = (await res.json()) as { data: { mustChangePassword: boolean; userId: string } };
     expect(body.data.mustChangePassword).toBe(true);
     const user = jar(res);
-    expect(user["co_newbiz_session"]).toBeTruthy();
-    expect(user["co_newbiz_csrf"]).toBeTruthy();
+    expect(user.co_newbiz_session).toBeTruthy();
+    expect(user.co_newbiz_csrf).toBeTruthy();
 
     // /me works for the must-change session (AppShell redirects on this flag), other APIs are gated.
     const me = await nextRequest("/api/auth/me", { headers: { cookie: cookieHeader(user) } });
@@ -129,7 +160,10 @@ describe("admin reset_password -> login -> forced change", () => {
     const t2 = await reset("wan8028");
     const me = await nextRequest("/api/auth/me", { headers: { cookie: cookieHeader(sess) } });
     expect(me.status).toBe(401);
-    expect((db.query("SELECT failed_attempts FROM app_user WHERE user_id='wan8028'").get() as { failed_attempts: number }).failed_attempts).toBe(0);
+    expect(
+      (db.query("SELECT failed_attempts FROM app_user WHERE user_id='wan8028'").get() as { failed_attempts: number })
+        .failed_attempts,
+    ).toBe(0);
     expect((await login("wan8028", t2)).status).toBe(200);
   });
 
@@ -138,7 +172,10 @@ describe("admin reset_password -> login -> forced change", () => {
     const res = await login("dwan8028", t);
     expect(res.status).toBe(401);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("invalid_credentials");
-    expect((db.query("SELECT failed_attempts FROM app_user WHERE user_id='wan8028'").get() as { failed_attempts: number }).failed_attempts).toBe(0);
+    expect(
+      (db.query("SELECT failed_attempts FROM app_user WHERE user_id='wan8028'").get() as { failed_attempts: number })
+        .failed_attempts,
+    ).toBe(0);
     // user id is matched exactly: no trimming/case folding on the server.
     expect((await login("WAN8028", t)).status).toBe(401); // case-sensitive by design
   });
@@ -156,7 +193,13 @@ describe("login user-id normalization", () => {
     expect((await login("   ", t)).status).toBe(400);
   });
   test("createUser stores the trimmed id", async () => {
-    await createUser(db, { userId: "  padded1  ", role: "viewer", password: "pw-padded-1234", createdBy: "test", now: NOW });
+    await createUser(db, {
+      userId: "  padded1  ",
+      role: "viewer",
+      password: "pw-padded-1234",
+      createdBy: "test",
+      now: NOW,
+    });
     expect(db.query("SELECT user_id FROM app_user WHERE user_id = 'padded1'").get()).toBeTruthy();
     expect(db.query("SELECT 1 FROM app_user WHERE user_id != trim(user_id)").get()).toBeNull();
   });
