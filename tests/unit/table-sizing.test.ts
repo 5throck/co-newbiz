@@ -381,18 +381,18 @@ describe("table column sizing guard", () => {
       // same text can appear earlier in the file, so search open tags, not raw offsets).
       const openTag = [...src.matchAll(/<table\b[^>]*>/g)].map((m) => m[0]).find((t) => t.includes(c.label));
       if (!openTag) {
-        problems.push(c.file + ': table "' + c.label + '" not found');
+        problems.push(`${c.file}: table "${c.label}" not found`);
         continue;
       }
-      if (!openTag.includes("table-fixed-pct")) problems.push(c.file + ': "' + c.label + '" missing table-fixed-pct');
-      if (!openTag.includes(c.tmin)) problems.push(c.file + ': "' + c.label + '" missing ' + c.tmin);
+      if (!openTag.includes("table-fixed-pct")) problems.push(`${c.file}: "${c.label}" missing table-fixed-pct`);
+      if (!openTag.includes(c.tmin)) problems.push(`${c.file}: "${c.label}" missing ${c.tmin}`);
       const blockStart = src.indexOf(openTag);
       const end = src.indexOf("</table>", blockStart);
       const block = src.slice(blockStart, end === -1 ? undefined : end + 8);
-      if (!block.includes("<ColGroup")) problems.push(c.file + ': "' + c.label + '" missing ColGroup');
+      if (!block.includes("<ColGroup")) problems.push(`${c.file}: "${c.label}" missing ColGroup`);
       for (const frag of c.expect) {
         if (frag === "table-fixed-pct") continue;
-        if (!block.includes(frag)) problems.push(c.file + ': "' + c.label + '" missing ' + frag);
+        if (!block.includes(frag)) problems.push(`${c.file}: "${c.label}" missing ${frag}`);
       }
     }
     expect(problems).toEqual([]);
@@ -433,17 +433,17 @@ describe("table column sizing guard", () => {
       const src = readFileSync(join(ROOT, c.file), "utf8");
       const openTag = [...src.matchAll(/<table\b[^>]*>/g)].map((m) => m[0]).find((t) => t.includes(c.label));
       if (!openTag) {
-        problems.push(c.file + ': table "' + c.label + '" not found');
+        problems.push(`${c.file}: table "${c.label}" not found`);
         continue;
       }
-      if (!openTag.includes("table-fixed-pct")) problems.push(c.file + ': "' + c.label + '" missing table-fixed-pct');
-      if (!openTag.includes(c.tmin)) problems.push(c.file + ': "' + c.label + '" missing ' + c.tmin);
+      if (!openTag.includes("table-fixed-pct")) problems.push(`${c.file}: "${c.label}" missing table-fixed-pct`);
+      if (!openTag.includes(c.tmin)) problems.push(`${c.file}: "${c.label}" missing ${c.tmin}`);
       const blockStart = src.indexOf(openTag);
       const end = src.indexOf("</table>", blockStart);
       const block = src.slice(blockStart, end === -1 ? undefined : end + 8);
-      if (!block.includes("<ColGroup")) problems.push(c.file + ': "' + c.label + '" missing ColGroup');
+      if (!block.includes("<ColGroup")) problems.push(`${c.file}: "${c.label}" missing ColGroup`);
       for (const frag of c.expect) {
-        if (!block.includes(frag)) problems.push(c.file + ': "' + c.label + '" missing ' + frag);
+        if (!block.includes(frag)) problems.push(`${c.file}: "${c.label}" missing ${frag}`);
       }
     }
     expect(problems).toEqual([]);
