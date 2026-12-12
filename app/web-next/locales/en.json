@@ -4235,7 +4235,7 @@
         "consensusCitesSupersededReference": "The displayed version's consensus cites a superseded reference — re-analysis will recompute the consensus."
       },
       "sizingMarketTabs": {
-        "analysisMethodV11": "Analysis method: systematic-market-sizing v1.1 —",
+        "analysisMethodV11": "Analysis method: systematic-market-sizing v1.6.0 —",
         "annualRevenueEurBillionsYr": "Annual revenue (EUR billions/yr)",
         "annualRevenueEurMillionsYr": "Annual revenue (EUR millions/yr)",
         "annualRevenueKrwMillionsYr": "Annual revenue (KRW millions/yr)",
@@ -4270,7 +4270,7 @@
         "qualitativeAnalysis": "Qualitative analysis",
         "region": "— region",
         "regionAndSegmentAllocation": "Region and segment allocation",
-        "regionWeightsComeFromAdjacent": "Region weights come from adjacent disclosed-market proxies; the segment mix is a calibrated allocation fitted to the global cross-check value. Judgement adjustments are recorded per cell with sources (not a bottom-up sum).",
+        "regionWeightsComeFromAdjacent": "Region weights are LLM estimates (not yet verified against adjacent disclosed-market proxies). Search excerpts are background only and are not copied into the values. The segment mix is a calibrated allocation fitted to the global cross-check value (not a bottom-up sum). Each region shows its adjustment rationale; a region without one is labelled \"rationale not provided\".",
         "regionWeightsDonut": "Region weights (donut)",
         "scenarioPessimisticBaseOptimisticCagr": "Scenario: pessimistic/base/optimistic CAGR band — details in",
         "segment": "Segment:",
@@ -4280,7 +4280,7 @@
         "tab2": "Tab",
         "tabOpportunityRiskFactors": "tab · opportunity/risk factors —",
         "technologyType": "Technology type",
-        "twoOrThreeIndependentEstimates": "Two or three independent estimates triangulate the base-year total market (2026, $B), with outliers explicitly excluded. Every allocation downstream must converge on this anchor.",
+        "twoOrThreeIndependentEstimates": "Two or three independent estimates triangulate the base-year total market (2026, $B), with outliers explicitly excluded. A source that arrives more than once is merged into one entry; the merged-out entry stays in the list, struck through, with a \"duplicate source\" note naming the entry it was merged into. If fewer than two sources remain after merging and exclusion, the summary is labelled \"single source — not a cross-check\". Every allocation downstream must converge on this anchor.",
         "unitsSoldUnitsYr": "Units sold (units/yr)"
       },
       "sizingReport": {

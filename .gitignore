@@ -70,9 +70,6 @@ NUL
 # --- Sandbox for testing ---
 .sandbox/
 
-# Archive directory ignored to save space (local preservation only)
-memory/archive/
-
 # Ignore test temp directories
 tests/.temp/
 
@@ -103,7 +100,11 @@ tests/.temp/
 # OUTSIDE the WORKSPACE-MANAGED block so upgrades never overwrite it. Note: the
 # template's in-block `memory/archive/` ignore line is authoritative inside the
 # block — already-tracked archive files are unaffected by ignore rules, but NEW
-# archive files need an explicit `git add -f memory/archive/<file>`.)
+# archive files need an explicit `git add -f memory/archive/<file>`.
+# 2026-12-12 (DEC-20261212-10, user decision): the in-block `memory/archive/`
+# ignore line is REMOVED, so new archive files are tracked without `git add -f`.
+# An upgrade that re-delivers the template block can restore that line; if it
+# returns, remove it again.)
 # SQLite/DB files, backups, and WAL/SHM sidecars (never commit — T-20261201-027)
 *.sqlite*
 *.db-wal
