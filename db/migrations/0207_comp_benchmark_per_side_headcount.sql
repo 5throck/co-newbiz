@@ -2,11 +2,13 @@
 -- @version 1.0.0
 -- @reversible: conditional (the table rebuild keeps every legacy row, reinterpreted as the
 -- acquiree/target side with acquirer_headcount = 0, and recomputes annual_cost_delta in SQL; no row is
--- deleted). The in-place rollback below is valid ONLY while no post-0207 row exists — its named guard
--- aborts as soon as any row carries a modeled acquirer side (acquirer_headcount >= 5). Once such a row
--- exists the rollback is a pre-deploy backup restore with user approval (scripts/co-newbiz/restore.ts,
--- ADR-0014): collapsing two sides into one column would either double-count the acquirer population or
--- silently drop it.
+-- deleted). The in-place rollback below is valid only while the table holds no row with a modelled
+-- acquirer side: its guard aborts as soon as any row carries acquirer_headcount >= 5, while a
+-- backfilled row (acquirer_headcount = 0, target_headcount = the old headcount) rolls back to the
+-- original column shape — carrying back the recomputed annual_cost_delta, not the pre-0207 value.
+-- Once such a modelled row exists the rollback is a pre-deploy backup restore with user approval
+-- (scripts/co-newbiz/restore.ts, ADR-0014): collapsing two sides into one column would either
+-- double-count the acquirer population or silently drop it.
 -- ROLLBACK-SQL-BEGIN
 --   CREATE TEMP TABLE _comp_per_side_rollback_guard (ok INTEGER NOT NULL CONSTRAINT comp_rollback_requires_no_post_0207_rows CHECK (ok = 1));
 --   INSERT INTO _comp_per_side_rollback_guard SELECT CASE WHEN EXISTS (SELECT 1 FROM comp_benchmark WHERE acquirer_headcount >= 5) THEN 0 ELSE 1 END;
@@ -53,9 +55,12 @@
 -- case. Per-side counts make both terms expressible and make ADR-0027's verification rule (both
 -- directions raise the modeled cost) satisfiable at all.
 --
--- k-anonymity is applied PER SIDE (ADR-0174's one k >= 5 aggregate per reported cohort, extended to
--- the split): each side's population is itself a reported aggregate. `= 0` means "side not modeled"
--- and exists solely for legacy backfilled rows — the API refuses 0 on both sides.
+-- k-anonymity is applied PER SIDE. The floor itself is a policy requirement —
+-- policies/group/neb-policy.md §2.6: "comp_benchmark requires a minimum cohort of 5" — and
+-- ADR-0174 records only the 0143 CHECK rebuild (3 -> 5) that implemented it, not the rule's
+-- source. Extending it to the split: each side's population is itself a reported aggregate.
+-- `= 0` means "side not modeled" and exists solely for legacy backfilled rows — no API path
+-- writes 0 (the route enforces >= 5 per side).
 --
 -- SQLite cannot ALTER a CHECK, so the table rebuilds in place exactly as 0143 (and 0033, 0049, 0102)
 -- did: rebuild, copy, rename, recreate the view and the index. No table references comp_benchmark, so

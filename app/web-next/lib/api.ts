@@ -488,8 +488,9 @@ export interface ManagementPackageRow {
 
 // comp_benchmark — aggregate-only pay-parity rows (never individual rows). The
 // headcount is per side (design 2026-12-12-comp-parity-cost-direction-design):
-// `acquirer_headcount = 0` marks a row backfilled by migration 0207 under the
-// acquiree-only interpretation and awaiting re-entry.
+// a row with 0 on either side is the single-side special case — the acquiree-only
+// shape migration 0207 backfills (acquirer_headcount = 0) or its mirror — and
+// awaits re-entry; the route's GET returns `legacy_row` (1) for it.
 export interface CompBenchmarkRow {
   id: string;
   job_family: string;
@@ -500,6 +501,7 @@ export interface CompBenchmarkRow {
   acquirer_median: number | null;
   gap_pct: number | null;
   annual_cost_delta: number | null;
+  legacy_row: number;
 }
 
 // contract_coc_clause — the customer-attrition validator's structured record

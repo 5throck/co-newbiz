@@ -257,6 +257,15 @@ describe("comp-parity — ADR-0027 upward-bias harmonization cost (T-20261209-00
        VALUES (?, ?, '레거시직군', 'P1', 0, 8, 70000000, 78000000, 10.26, 64000000)`,
       ["legacy-row-1", projectId],
     );
+    // The mirror case is equally schema-legal (target_headcount = 0) and no backfill
+    // produces it, so the marker must flag either side — a target-side-only row would
+    // otherwise pass GET as a normal entry. Its cost is 0: only the acquirer
+    // population is modeled and it already sits at the floor.
+    db.run(
+      `INSERT INTO comp_benchmark (id, project_id, job_family, grade, acquirer_headcount, target_headcount, target_median, acquirer_median, gap_pct, annual_cost_delta)
+       VALUES (?, ?, '레거시역직군', 'P1', 12, 0, 70000000, 78000000, 10.26, 0)`,
+      ["legacy-row-target-side", projectId],
+    );
     const res = await req(`/api/projects/${projectId}/comp-parity`, { headers: { cookie: analystCookie } });
     expect(res.status).toBe(200);
     const { data, meta } = await res.json();
@@ -269,6 +278,8 @@ describe("comp-parity — ADR-0027 upward-bias harmonization cost (T-20261209-00
     }
     const legacy = rows.find((r) => r.job_family === "레거시직군");
     expect(legacy).toMatchObject({ acquirer_headcount: 0, target_headcount: 8, legacy_row: 1 });
+    const legacyTargetSide = rows.find((r) => r.job_family === "레거시역직군");
+    expect(legacyTargetSide).toMatchObject({ acquirer_headcount: 12, target_headcount: 0, legacy_row: 1 });
     const fresh = rows.find((r) => r.job_family === "품질관리");
     expect(fresh).toMatchObject({ acquirer_headcount: 12, target_headcount: 8, legacy_row: 0 });
   });

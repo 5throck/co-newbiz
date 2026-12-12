@@ -499,10 +499,20 @@ function CompView() {
                           {r.gap_pct}%
                         </span>
                       </td>
-                      <td className="col-num tabular-nums">{r.legacy_row === 1 ? "—" : fmt(r.acquirer_headcount)}</td>
-                      <td className="col-num tabular-nums">{fmt(r.target_headcount)}</td>
+                      {/* A side that is not modeled is an em dash, never `0` — 0 is
+                          schema-legal but means "this population was not recorded", not
+                          "zero employees". */}
+                      <td className="col-num tabular-nums">
+                        {r.acquirer_headcount === 0 ? "—" : fmt(r.acquirer_headcount)}
+                      </td>
+                      <td className="col-num tabular-nums">
+                        {r.target_headcount === 0 ? "—" : fmt(r.target_headcount)}
+                      </td>
+                      {/* A legacy row's recomputed cost can be 0 (target-higher: the acquiree
+                          already sits at the floor). Printing that 0 would read as a computed
+                          answer, so it shows an em dash and the caption carries the reason. */}
                       <td className="col-num tabular-nums" title={r.legacy_row === 1 ? t("legacyRowNote") : undefined}>
-                        {fmt(r.annual_cost_delta)}
+                        {r.legacy_row === 1 && r.annual_cost_delta === 0 ? "—" : fmt(r.annual_cost_delta)}
                         {r.legacy_row === 1 ? " *" : ""}
                       </td>
                     </tr>

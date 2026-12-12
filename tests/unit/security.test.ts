@@ -245,7 +245,9 @@ describe("security-model §7 item 4 — MNPI handling (FR-SEC-06)", () => {
 describe("security-model §7 item 5 — comp_benchmark aggregate floor (FR-SEC-05)", () => {
   // Per-side since migration 0207 (design 2026-12-12-comp-parity-cost-direction-design):
   // each side's population is itself a reported aggregate, so each independently
-  // satisfies the k >= 5 floor. `0` means "side not modeled" (legacy backfill only).
+  // satisfies the k >= 5 floor — the floor's source is `policies/group/neb-policy.md`
+  // §2.6 (ADR-0174 records only the 0143 CHECK rebuild that implemented it). `0`
+  // means "side not modeled" (legacy backfill only; no API path writes it).
   const insertComp = (id: string, acquirerHeadcount: number, targetHeadcount: number) =>
     db.run(
       `INSERT INTO comp_benchmark (id, project_id, job_family, grade, acquirer_headcount, target_headcount, target_median, acquirer_median, gap_pct, annual_cost_delta)

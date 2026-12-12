@@ -9,9 +9,11 @@
  * `headcount`; the deterministic backfill reads the legacy headcount as the
  * TARGET side with acquirer_headcount = 0 and recomputes annual_cost_delta, and
  * that SQL delta equals the lib delta on the same fixture; the per-side k >= 5
- * CHECKs and the combined-population CHECK are enforced on insert; the anonymized
- * view is recreated, exposes both headcounts and no medians; and the foreign keys
- * stay clean. The ROLLBACK-SQL block's window guard is executed, not just read.
+ * CHECKs (floor from `policies/group/neb-policy.md` §2.6 — ADR-0174 records
+ * only the 0143 CHECK rebuild) and the combined-population CHECK are enforced on
+ * insert; the anonymized view is recreated, exposes both headcounts and no
+ * medians; and the foreign keys stay clean. The ROLLBACK-SQL block's window
+ * guard is executed, not just read.
  */
 import { describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";

@@ -17,10 +17,12 @@ import { visibleProject } from "../../../../../lib/project-visibility.ts";
 // amendment): the single `headcount` became per-side `acquirer_headcount` +
 // `target_headcount`, because the harmonization cost is a full-population figure
 // and one scalar cannot say whose employees it counted. Both are REQUIRED here
-// and each must satisfy the k-anonymity floor (>= 5) — the schema admits 0 for
-// legacy backfilled rows only, the entry boundary is stricter. A request still
-// carrying `headcount` is refused by name rather than aliased, so an old client
-// fails loudly instead of silently costing half the population.
+// and each must satisfy the k-anonymity floor (>= 5) — `policies/group/neb-policy.md`
+// §2.6 is the floor's source; migration 0207 is where the per-side CHECKs land.
+// The schema admits 0 on either side for the single-side (legacy) special case; no
+// API path writes it, so the entry boundary is stricter than the CHECK. A request
+// still carrying `headcount` is refused by name rather than aliased, so an old
+// client fails loudly instead of silently costing half the population.
 const K_FLOOR = 5;
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -29,15 +31,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();
-  // `legacy_row` is derived, never stored: acquirer_headcount = 0 can only be a
-  // row backfilled by migration 0207 under the acquiree-only interpretation (the
-  // API refuses 0 on both sides), so consumers render a re-entry prompt instead
-  // of presenting its cost as a full-population figure.
+  // `legacy_row` is derived, never stored: a row with 0 on EITHER side is the
+  // single-side special case — the acquiree-only shape migration 0207 backfills
+  // (acquirer_headcount = 0), or the mirror case a direct writer could hold. No
+  // API path writes 0 (the route enforces >= 5 per side), so in practice such a
+  // row is a legacy row; consumers render a re-entry prompt instead of presenting
+  // its cost as a full-population figure or a 0 as a computed result.
   const parity = db
     .query(
       `SELECT job_family, grade, acquirer_headcount, target_headcount, target_median, acquirer_median,
             gap_pct, annual_cost_delta,
-            CASE WHEN acquirer_headcount = 0 THEN 1 ELSE 0 END AS legacy_row
+            CASE WHEN acquirer_headcount = 0 OR target_headcount = 0 THEN 1 ELSE 0 END AS legacy_row
      FROM comp_benchmark WHERE project_id = ? ORDER BY job_family`,
     )
     .all(id);
@@ -85,9 +89,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       "headcount is no longer accepted — send acquirer_headcount and target_headcount (each an integer, at least 5).",
     );
   }
-  // k-익명성 ≥5 per side (스키마 CHECK, migration 0207 / ADR-0174) — 5인 미만 집계 억제 원칙의
-  // 스키마 수준 강제를 진입 경계에서도 적용한다. Both sides are required here: a row modeling only
-  // one population is the legacy special case, not a new entry.
+  // k-익명성 ≥5 per side (정책: `policies/group/neb-policy.md` §2.6 "comp_benchmark requires a
+  // minimum cohort of 5"; 스키마 CHECK는 migration 0207) — 5인 미만 집계 억제 원칙의 스키마 수준
+  // 강제를 진입 경계에서도 적용한다. Both sides are required here: a row modeling only one
+  // population is the legacy special case, not a new entry.
   if (!Number.isInteger(acquirerHeadcount) || acquirerHeadcount < K_FLOOR) {
     return badRequest("invalid_request", "acquirer_headcount must be an integer of at least 5 (k-anonymity).");
   }

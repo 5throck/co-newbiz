@@ -4,7 +4,7 @@ lang_reason: source-material
 date: 2026-12-12
 status: approved
 approved: 2026-12-12 (user chat approval; DEC-20261212-11)
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 owner: backend-engineer (design and API), data-architect (schema review), frontend-engineer (UI), hr-integration-agent (methodology), pm (dispatch)
 related: docs/adr/0027-compensation-harmonization-upward-bias-default.md, docs/adr/0174-total-investment-and-s8-handoff.md, docs/adr/0163-migration-runner-stop-on-error.md, docs/adr/0211-prisma-schema-generated-projection.md, docs/adr/0184-ui-i18n-catalog-adoption.md, db/migrations/0143_bc_line_end_year_comp_cohort5.sql, app/web-next/lib/comp-harmonization.ts, app/web-next/app/api/projects/[id]/comp-parity/route.ts, skills/compensation-harmonization-analysis/SKILL.md
 spec: 2026-12-12-comp-parity-cost-direction-design
@@ -141,11 +141,13 @@ a structured skill-change request (§10) — a monthly-sourced median understate
 `db/migrations/0143_bc_line_end_year_comp_cohort5.sql` (ADR-0174 slice 2, decider-confirmed
 k-anonymity floor raised 3 → 5 on 2026-10-15) rebuilt the table with
 `headcount INTEGER NOT NULL CHECK (headcount >= 5)`, copying rows verbatim behind a guarded
-assertion that no row held a 3- or 4-person cohort. ADR-0174 mandates **one k ≥ 5 aggregate
-per reported cohort**; it says nothing about sides, because the table then had one
-headcount. Applying the same floor per side is the faithful extension: each side's
-population is itself a reported aggregate and must independently satisfy k ≥ 5; a side with
-0 is "not modeled", not "suppressed small cell".
+assertion that no row held a 3- or 4-person cohort. The floor is a **policy** requirement, not
+an ADR rule: `policies/group/neb-policy.md` §2.6 requires "`comp_benchmark` requires a minimum
+cohort of 5". ADR-0174 records only the earlier CHECK rebuild (3 → 5) that implemented it — it
+says nothing about sides, because the table then had one headcount. Applying the same floor
+per side is the faithful extension of the policy: each side's population is itself a reported
+aggregate and must independently satisfy k ≥ 5; a side with 0 is "not modeled", not
+"suppressed small cell".
 
 ### 5.2 New shape (migration `0207` — the next free number, verified free at implementation time; `0206_value_chain_link_supersede.sql` is the current highest)
 
@@ -197,9 +199,11 @@ CREATE TABLE comp_benchmark_new (
   The recomputed delta matches the lib formula for the `acquirerHeadcount = 0` special case;
   a unit test pins the SQL output against the lib output on the same fixture.
 
-- **Re-entry flag**: derivable, no extra column — `acquirer_headcount = 0` can only be a
-  legacy row (the API refuses 0), so UI and GET consumers treat it as
-  "legacy acquiree-only interpretation — re-entry required".
+- **Re-entry flag**: derivable, no extra column — a row with `acquirer_headcount = 0` **or**
+  `target_headcount = 0` is the single-side special case: no API path writes 0 (the route
+  enforces ≥ 5 per side), and migration 0207 backfills legacy rows as `acquirer_headcount = 0`,
+  so in practice such a row is a legacy row. UI and GET consumers treat it as
+  "legacy single-side interpretation — re-entry required".
 - `@reversible: conditional` with a `ROLLBACK-SQL` block per the 0206 convention: the
   rollback re-creates the single-`headcount` table and is valid **only while no new-format
   row exists** (named guard on any row with `acquirer_headcount = 0 AND target_headcount
@@ -220,13 +224,15 @@ CREATE TABLE comp_benchmark_new (
 
 | Option | Verdict |
 |---|---|
-| **Chosen — interpret legacy `headcount` as target side, `acquirer_headcount = 0`, recompute, flag for re-entry** | It is the documented old intent (the acquiree-only special case the original ticket description supported), so each legacy row becomes one coherent, explainable model instead of an invented combined-population assumption. It is conservative in the right direction: an acquirer-higher legacy row keeps showing the positive parity cost `(acquirer − target) × headcount`; a target-higher legacy row recomputes to 0 and is flagged. The reinterpretation is stated, not hidden. |
+| **Chosen — interpret legacy `headcount` as target side, `acquirer_headcount = 0`, recompute, flag for re-entry** | It is the documented old intent (the acquiree-only special case the original ticket description supported), so each legacy row becomes one coherent, explainable model instead of an invented combined-population assumption. The cost column moves in both directions and both moves are stated, not hidden: an **acquirer-higher** legacy row **gains** the cost it never showed — the old formula stored `0`, the backfill now stores `(acquirer − target) × headcount` (8 heads at 78M vs 70M → 64M) — and a **target-higher** legacy row **loses** the cost it stored — `(target − acquirer) × headcount` becomes `0` (12 heads at 85M vs 78M: 84M → 0), because the backfill reads the old headcount as the acquiree side and the acquiree already sits at the floor. Both classes are flagged for re-entry (§12 R2). |
 | Interpret as acquirer side | Reproduces the stored deltas verbatim but keeps the defect's signature on every legacy row (acquirer-higher rows report 0) with nothing in the data saying so. Rejected. |
 | Require re-entry, no interpretation | Equivalent honesty with worse ergonomics: rows would carry no computable delta at all until a person re-enters, and any downstream reader of `annual_cost_delta` breaks harder. The chosen option gives a stated interpretation plus the flag. |
 
 **UI/API consequence**: legacy rows render with the re-entry warning (§7); the API GET marks
-them; analysts re-enter by recording a fresh row (append-only — the old row is not updated,
-consistent with the audit/append-only discipline of every write path here).
+them; a legacy row whose recomputed cost is `0` shows an em dash rather than a number, so a
+zero is never mistaken for a computed result (§8); analysts re-enter by recording a fresh row
+(append-only — the old row is not updated, consistent with the audit/append-only discipline of
+every write path here).
 
 ### 5.4 Production data state
 
@@ -271,8 +277,9 @@ Identity the tests pin: `delta = harmonizedAnnualLaborCost − (acquirer × acqu
   instead of double-counting.
 - **Audit action unchanged**: `comp_benchmark.recorded`, same target format. ADR-0012
   unaffected.
-- **GET**: rows return `acquirer_headcount` and `target_headcount` instead of `headcount`;
-  everything else (envelope, meta counts, ordering) unchanged.
+- **GET**: rows return `acquirer_headcount` and `target_headcount` instead of `headcount`,
+  plus the derived `legacy_row` flag (either side `0`), so a single-side row is never read as a
+  normal entry; everything else (envelope, meta counts, ordering) unchanged.
 - `docs/architecture/openapi.yaml`: `recordCompBenchmark` summary names both headcounts and
   the per-side k-anonymity; `getProjectCompParity` summary unchanged. No new operations.
 - `app/web-next/lib/api.ts`: `CompBenchmarkRow` gains `acquirer_headcount: number`,
@@ -298,10 +305,12 @@ Identity the tests pin: `delta = harmonizedAnnualLaborCost − (acquirer × acqu
   delta (tabular numbers, same `col-num` pattern). Showing the cost line makes the direction
   visible — the defect was invisible partly because the page never displayed the value it
   computed. The gap column keeps its signed chip (existing behaviour).
-- **Legacy rows** (`acquirer_headcount === 0`): the job-family cell carries a text status
-  chip ("legacy — re-entry required", never colour alone) and the row's cost shows with a
-  caveat; the section caption note explains the acquiree-only interpretation and asks for
-  re-entry.
+- **Legacy rows** (`acquirer_headcount === 0` or `target_headcount === 0`): the job-family cell
+  carries a text status chip ("legacy — re-entry required", never colour alone) and the row's
+  cost shows with a caveat; a cell whose population is not modeled shows an em dash, not `0`,
+  and a legacy row whose recomputed cost is `0` shows an em dash too — the `0` a target-higher
+  legacy row recomputes to is the *absence* of a modelled cost, not a computed answer; the
+  section caption note explains the single-side interpretation and asks for re-entry.
 - Accessibility (WCAG 2.1 AA): new table headers are real `th` cells; the legacy chip is
   text (no colour-only state); number inputs keep visible labels; axe sweep on `/comp-parity`
   re-run (tests/scenarios/axe-sweep.test.ts covers the route).
@@ -317,6 +326,7 @@ Identity the tests pin: `delta = harmonizedAnnualLaborCost − (acquirer × acqu
 | `thTargetHeadcount` | add | "Target heads" / "피인수사 인원" |
 | `thAnnualCostDelta` | add | "Annual harmonization cost" / "연간 조화 비용" |
 | `legacyRowNote` | add | "Legacy row — recorded with a single ambiguous headcount (acquiree-only interpretation). Re-enter with both sides." / "기존 행 — 단일 인원수로 기록됨(피인수사 한쪽 해석). 양쪽 인원을 다시 입력하세요." |
+| `chipLegacy` | add | "Legacy row — re-entry required" / "기존 행 — 재입력 필요" — the text status chip in the parity table's job-family cell (§8 "Legacy rows"). It exists because a legacy row's cost is not a full-population figure: the chip is the visible, non-colour-only marker that the row needs re-entry, and it is the anchor for the `legacyRowNote` tooltip/caption rather than a replacement for them. |
 | `lblTargetMedian` | edit (D9) | "Target median (KRW/mo)" → "Target median (KRW/yr)" / "피인수 중위 (원/월)" → "피인수 중위 (원/년)" |
 | `lblAcquirerMedian` | edit (D9) | "Acquirer median (KRW/mo)" → "Acquirer median (KRW/yr)" / "인수 중위 (원/월)" → "인수 중위 (원/년)" — matches the existing `lblBasePay` "(원/년)" convention |
 | `unitNote` | edit (D9) | "Unit: KRW/month · Compensation policy decisions move to the PMI screen" → "Unit: KRW/yr (annual salary basis) · Compensation policy decisions move to the PMI screen" / "단위: 원/월 …" → "단위: 원/년 (연봉 기준) · 보상 정책 결정은 PMI 화면으로 이관" |
@@ -381,9 +391,19 @@ this repository either way.
   to the population-explicit form — "compute per side: `(floor − side median) × side
   headcount` for each of the acquirer and target populations, and sum; a row that models
   only the acquiree population (acquirer headcount 0) is the documented special case, not
-  the default". Step 3 gains one sentence naming the verification data shape (both
-  directions must raise cost **with both populations modeled**). Step 5 ("never present as
-  savings") unchanged. Output format updated to name the per-side uplift columns.
+  the default". Step 5 ("never present as savings") unchanged. Output format updated to name
+  the per-side uplift columns. Two further sentences are part of the same 1.1.0 amendment —
+  they are recorded here so the docs PR cannot miss them:
+  - **Step 1 (`SKILL.md:61`)**: "k≥5 headcount **per row**" is now **per side** — each side's
+    population is its own reported aggregate, so a row carries
+    `acquirer_headcount` and `target_headcount`, each `0` (side not modeled) or `≥ 5`
+    (`policies/group/neb-policy.md` §2.6, boundary 6; the per-side CHECK is migration
+    `0207`).
+  - **Step 3 (`SKILL.md:69`)**: "run both comparison directions and confirm cost rises in
+    each" becomes "run both comparison directions and confirm the cost rises in each **with
+    both populations modeled, and with any legacy row re-entered first**" — a target-higher
+    legacy row (acquirer headcount 0) stores `0` until it is re-entered (the UI shows an em
+    dash for it, not a computed `0`), so the verification rule cannot be checked on one.
 
   **Skill-change request (ADR-0080 form, filed by backend-engineer; approved via the
   hr-integration-agent ruling relayed by PM 2026-12-12; applied in the implementation PR)**
@@ -459,7 +479,16 @@ paths are untouched.
   before apply.
 - **R2 Backfill misinterprets legacy intent** — the target-side reading is an assumption.
   Bounded: legacy rows are flagged for re-entry, the reading is stated in UI and ADR, and no
-  legacy row's stored value is silently presented as a full-population cost.
+  legacy row's stored value is silently presented as a full-population cost. **Named
+  consequence — the removed cost:** a target-higher legacy row *loses* the cost it stored
+  (`(target − acquirer) × headcount` → `0`, e.g. 84,000,000 → 0), because the backfill reads
+  the old headcount as the acquiree side and the acquiree already sits at the floor. That is
+  the one class of row whose stored figure goes down in this migration, and a bare `0` would
+  read as a computed result; the mitigation is that those rows are flagged for re-entry — the
+  GET `legacy_row` marker, the table's text chip and caption, and an em dash in place of the
+  `0` (§5.3, §8) — and the remedy is a fresh row entered with both populations (append-only;
+  the legacy row is not edited). The acquirer-higher class moves the other way and gains
+  `(acquirer − target) × headcount`; the same flag covers it.
 - **R3 Downstream consumers of the dropped `headcount` column** — swept by grep (§7); the
   security test and the migration test cover the remaining SQL surface. Any consumer outside
   the repo (report snapshots, exports) is not covered — none was found referencing
