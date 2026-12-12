@@ -1051,11 +1051,11 @@
       "id": "2026-10-11-table-column-sizing-system-design",
       "title": "table column sizing system design",
       "file": "docs/designs/2026-10-11-table-column-sizing-system-design.md",
-      "status": "implemented",
+      "status": "proposed",
       "source": "architect",
       "created": "2026-10-11",
-      "last_updated": "2026-12-11",
-      "review_notes": "PR #1109"
+      "last_updated": "2026-12-12",
+      "review_notes": "body + amendment 2026-12-11 implemented (PR #1109; notes-cell reveal PR #1111) — amendment 2026-12-12 (competitiveColPct notes-width rebalance) proposed, awaiting user approval"
     },
     {
       "id": "2026-10-11-ui-label-and-mobile-table-sweep-design",
@@ -1703,8 +1703,8 @@
       "status": "implemented",
       "source": "manual",
       "created": "2026-11-05",
-      "last_updated": "2026-12-11",
-      "review_notes": "PR #1114 — amendment 2026-12-11 (step-3 region-weight rationale grounding) implemented; body sections unchanged"
+      "last_updated": "2026-12-12",
+      "review_notes": "body + amendment 2026-11-12 + amendment 2026-12-11 (step-3 grounding) implemented via PR #1114; amendment 2026-12-12 (applied-weight mechanical basis) text-complete, awaiting user approval"
     },
     {
       "id": "2026-11-07-kill-criteria-stage-scoping-design",

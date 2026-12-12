@@ -223,8 +223,9 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {const t = us
         </p>
         <AnchorChart matrix={matrix} />
         <ul className="sizing-note-list mt-2">
-          {matrix.anchor.sources.map((s) => (
-            <li key={s.label} className={s.status === "excluded" ? "text-[color:var(--muted-fg)] line-through" : ""}>
+          {matrix.anchor.sources.map((s, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: dedup-loser rows can repeat a label; the list is static per render and never reordered
+            <li key={`${s.label}-${i}`} className={s.status === "excluded" ? "text-[color:var(--muted-fg)] line-through" : ""}>
               <strong>{s.label}</strong> — ${s.estimate.toFixed(2)}B
               {s.sourceUrl && <> · <a href={s.sourceUrl} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">{tc("source")}</a></>}
               {s.asOf && <> <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">({s.asOf})</span></>}
