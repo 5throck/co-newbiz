@@ -366,6 +366,16 @@ describe("quiescent WAL source with no sidecars (2026-12-12 defect)", () => {
     writer.close();
     const copyPath = join(dir, name);
     copyFileSync(writerPath, copyPath);
+    // Pin the WAL shape on the copy. What close() leaves in header bytes 18/19
+    // (SQLite file-format write/read versions; 2 = WAL) is a bundled-SQLite
+    // build property, so the copy is forced to the defect shape instead of
+    // inheriting it. Only the copy is touched; the writer file is left alone.
+    const header = readFileSync(copyPath);
+    header[18] = 2;
+    header[19] = 2;
+    writeFileSync(copyPath, header);
+    expect(readFileSync(copyPath)[18]).toBe(2);
+    expect(readFileSync(copyPath)[19]).toBe(2);
     return copyPath;
   }
 
@@ -394,18 +404,20 @@ describe("quiescent WAL source with no sidecars (2026-12-12 defect)", () => {
 
   test("the fixture is the defect shape: WAL mode, no -wal and no -shm", () => {
     const p = quiescentWalCopy("q-shape.db");
+    // Bytes 18/19 are SQLite's file-format write/read versions; 2 = WAL.
+    // The helper pins them on the copy and re-reads them from disk.
+    expect(readFileSync(p)[18]).toBe(2);
+    expect(readFileSync(p)[19]).toBe(2);
     expect(existsSync(`${p}-wal`)).toBe(false);
     expect(existsSync(`${p}-shm`)).toBe(false);
-    // Bun opens lazily: the SQLITE_CANTOPEN surfaces on the first query, which
-    // is exactly where the production run failed.
-    expect(() => {
-      const ro = new Database(p, { readonly: true });
-      try {
-        ro.query("SELECT COUNT(*) AS n FROM sqlite_master").get();
-      } finally {
-        ro.close();
-      }
-    }).toThrow();
+    // No readonly-open assertion here on purpose: whether a readonly open of a
+    // WAL-mode file with absent sidecars then errors is a bundled-SQLite build
+    // property, not a fixture property — SQLite >= 3.22 can open it read-only
+    // silently (readonly fallback), while other builds surface SQLITE_CANTOPEN
+    // on the first query. That build dependence made this test green on macOS
+    // and red on Ubuntu CI (run 48933760507). The fixture pins the SHAPE the
+    // production defect left behind; the sibling verdict tests pin the
+    // checker's behaviour on that shape.
   });
 
   test("--source live reaches a verdict instead of check_failed", () => {
