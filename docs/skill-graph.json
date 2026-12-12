@@ -2455,7 +2455,11 @@
         ".agents/skills/ci-triage/SKILL.md",
         ".codex/skills/ci-triage/SKILL.md",
         ".hermes/skills/ci-triage/SKILL.md"
-      ]
+      ],
+      "usage": {
+        "sessions": 1,
+        "last_used": "2026-12-12"
+      }
     },
     {
       "id": "skill:root/commercial-due-diligence",
