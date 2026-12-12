@@ -11,8 +11,8 @@ description: >
 
   Use when: "compensation harmonization", "comp benchmark", "upward bias",
   "post-merger pay equalization".
-version: 1.0.0
-last_reviewed: 2026-08-20
+version: 1.1.0
+last_reviewed: 2026-12-13
 status: active
 owner: hr-integration-agent
 prerequisites: none
@@ -58,26 +58,39 @@ rule: "never modeled as a savings line."
 ## Execution Steps
 
 1. **Benchmark compensation at job-family/grade level** on both sides,
-   aggregate only (`comp_benchmark`, k≥5 headcount per row per
-   `neb-policy` boundary 6 — a small-cell row re-identifies individuals
-   even without a name column)
+   aggregate only (`comp_benchmark`, k≥5 headcount **per side** per
+   `neb-policy` boundary 6 — each side's population is its own reported
+   aggregate, so a row carries `acquirer_headcount` and `target_headcount`,
+   each `0` (side not modeled) or `≥ 5`; a small-cell side re-identifies
+   individuals even without a name column). All median figures are annual
+   salary (`연봉`, KRW/yr) — never monthly: `comp_benchmark.annual_cost_delta`
+   is an annual figure only when its median inputs are annual, and a
+   monthly-sourced median understates the harmonization cost 12×.
 2. **Compare job-family-by-job-family, grade-by-grade** — not a single
    company-wide average, which would hide harmonization cost in
    over-represented families
 3. **Apply the upward-bias rule in both directions**: where target > acquirer
    for a family/grade, target sets the floor; where acquirer > target, acquirer
-   sets the floor — run both comparison directions and confirm cost rises in
-   each, per ADR-0027's verification requirement
-4. **Compute the harmonization cost** as a day-one-plus-ongoing labor-cost
-   increase, feeding `org-readiness-assessment`'s integration-cost estimate
-   directly rather than as a separate, disconnected line
+   sets the floor — run both comparison directions and confirm the cost rises
+   in each with both populations modeled, and with any legacy row re-entered
+   first, per ADR-0027's verification requirement (ADR-0213)
+4. **Compute the harmonization cost per side and summed** — `(floor − side
+   median) × side headcount` for each of the acquirer and target populations,
+   summed into one day-one-plus-ongoing labor-cost increase that feeds
+   `org-readiness-assessment`'s integration-cost estimate directly rather than
+   as a separate, disconnected line. Exactly one side's term is non-zero,
+   because the floor is the higher median and nobody's pay goes down
+   (`근로기준법` §94). A row that models only the acquiree population
+   (`acquirer_headcount` 0) is the documented special case, not the default.
 5. **Never present this as savings** — a scenario where harmonization
    nets to a cost decrease indicates a modeling error, not a favorable finding
 
 ## Output Format
 
-- Job-family/grade compensation comparison table (both directions),
-  harmonization cost estimate, confirmation that both directions raised cost
+- Job-family/grade compensation comparison table (both directions), with the
+  per-side uplift columns (acquirer-side uplift, target-side uplift) and the
+  summed annual harmonization cost, confirmation that both directions raised
+  cost with both populations modeled
 
 ## Related Skills
 
