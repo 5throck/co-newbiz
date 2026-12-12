@@ -2,7 +2,7 @@
 lang: ko
 lang_reason: source-material
 date: 2026-12-12
-status: approved
+status: implemented
 approved: 2026-12-12 (user chat approval; DEC-20261212-11)
 last_updated: 2026-12-13
 owner: backend-engineer (design and API), data-architect (schema review), frontend-engineer (UI), hr-integration-agent (methodology), pm (dispatch)
@@ -12,8 +12,11 @@ spec: 2026-12-12-comp-parity-cost-direction-design
 
 # Design — Comp-parity harmonization cost direction: full-population delta with per-side headcounts
 
-> **Status**: **Approved** — the user approved this design (D1–D9) by chat on 2026-12-12. The
-> approval is recorded in `docs/decisions/DEC-20261212-11.md`. This document is at
+> **Status**: **Implemented** — the user approved this design (D1–D9) by chat on 2026-12-12. The
+> approval is recorded in `docs/decisions/DEC-20261212-11.md`. The functional half landed as
+> PR #1132; the documentation half of §10 (ADR-0213, its `docs/adr/README.md` row, the
+> `compensation-harmonization-analysis` SKILL.md 1.1.0 change and the spec-registry
+> `implemented` flip) landed in the docs-only follow-up PR described in §11. This document is at
 > `docs/designs/2026-12-12-comp-parity-cost-direction-design.md` and its spec id is
 > `2026-12-12-comp-parity-cost-direction-design`; it is registered in `docs/specs/` at
 > `status: approved`.

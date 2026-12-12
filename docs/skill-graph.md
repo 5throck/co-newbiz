@@ -22,7 +22,7 @@
 | `root/commercial-due-diligence` | L3 | 1.2.1 | root/commercial-dd-agent | root/phase 4 | root/competitive-intelligence (composes_with), root/compliance-monitoring (composes_with), root/customer-attrition-risk (composes_with), root/debt-and-contingent-liability-simulation (composes_with), root/financing-plan-review (composes_with), root/incentive-clawback-assessment (composes_with), root/legal-due-diligence (composes_with), root/management-incentive-review (composes_with), root/org-readiness-assessment (composes_with), root/stage-gate-governance (composes_with), root/technical-due-diligence (follows) | — | — |
 | `root/community-partnership-planning` | L3 | 1.1.0 | root/greenfield-agent | root/phase 4 | root/dd-to-valuation-bridge (follows), root/greenfield-feasibility (composes_with), root/regional-incentive-sourcing (composes_with), root/site-infrastructure-assessment (composes_with), root/site-visit-protocol (composes_with), root/stage-gate-governance (composes_with) | — | — |
 | `root/company-intelligence` | L3 | 1.1.0 | root/financial-analyst, root/market-intelligence-agent, root/process-governance-manager | — | — | — | — |
-| `root/compensation-harmonization-analysis` | L3 | 1.0.0 | root/hr-integration-agent | root/phase 6 | root/management-incentive-review (composes_with), root/org-readiness-assessment (composes_with), root/pmi-planning (composes_with), root/stage-gate-governance (follows) | — | — |
+| `root/compensation-harmonization-analysis` | L3 | 1.1.0 | root/hr-integration-agent | root/phase 6 | root/management-incentive-review (composes_with), root/org-readiness-assessment (composes_with), root/pmi-planning (composes_with), root/stage-gate-governance (follows) | — | — |
 | `root/competitive-intelligence` | L3 | 1.1.1 | root/brownfield-agent, root/market-intelligence-agent | root/phase 4 | root/compliance-monitoring (composes_with), root/customer-attrition-risk (composes_with), root/debt-and-contingent-liability-simulation (composes_with), root/financing-plan-review (composes_with), root/incentive-clawback-assessment (composes_with), root/legal-due-diligence (follows), root/management-incentive-review (composes_with), root/org-readiness-assessment (composes_with), root/scenario-planning (composes_with), root/stage-gate-governance (composes_with), root/technical-due-diligence (composes_with), root/value-chain-linkage-analysis (composes_with) | — | — |
 | `root/compliance-monitoring` | L3 | 1.1.1 | root/compliance-officer | root/phase 4 | root/customer-attrition-risk (composes_with), root/debt-and-contingent-liability-simulation (composes_with), root/financing-plan-review (composes_with), root/incentive-clawback-assessment (composes_with), root/legal-due-diligence (composes_with), root/management-incentive-review (composes_with), root/stage-gate-governance (follows), root/technical-due-diligence (composes_with) | — | — |
 | `root/customer-attrition-risk` | L3 | 1.2.0 | root/customer-retention-agent | root/phase 4 | root/debt-and-contingent-liability-simulation (composes_with), root/financing-plan-review (composes_with), root/incentive-clawback-assessment (follows), root/legal-due-diligence (composes_with), root/org-readiness-assessment (composes_with), root/stage-gate-governance (composes_with), root/technical-due-diligence (composes_with) | — | — |
@@ -372,6 +372,7 @@ Catalog table above — not skill references and not yet resolved as graph edges
 | `adr:0210` | adr | — | — | — |
 | `adr:0211` | adr | — | — | — |
 | `adr:0212` | adr | — | — | — |
+| `adr:0213` | adr | — | — | — |
 | `dec:DEC-20260908-01` | decision | `root/project-review` | — | — |
 | `dec:DEC-20260908-02` | decision | `root/waiver-management` | — | — |
 | `dec:DEC-20260909-01` | decision | — | — | — |
@@ -661,7 +662,7 @@ None — every capability has a single content hash.
 
 | Type | Count | Nodes |
 |------|-------|-------|
-| adr | 200 | (expected until docs `references` edges are mined) |
+| adr | 201 | (expected until docs `references` edges are mined) |
 | decision | 4 | (expected until docs `references` edges are mined) |
 | skill | 7 | root/api-documentation, root/explain-me, root/finishing-a-development-branch, root/platform-command-lifecycle-manager, root/platform-skill-lifecycle-manager, root/source-command-commit-push-pr, root/standup-synthesizer |
 
