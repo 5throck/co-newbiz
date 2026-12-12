@@ -7,15 +7,19 @@
  *   bun scripts/co-newbiz/prerelease-db-check.ts --db <path> --source backup-copy|live \
  *       [--migrations-dir <dir>] [--expect-target 0204] [--max-backup-age-hours 72] \
  *       [--post-deploy] [--summary]
+ *       [--verified-standalone-backup]
  *   bun scripts/co-newbiz/prerelease-db-check.ts --require-prerelease-evidence <report.json> \
  *       [--max-evidence-age-hours 72]
  *
  * Safety rules (conservative reading of the design):
  *  - --db is REQUIRED and is never defaulted from the environment, so the script
  *    can never open a production file the operator did not name.
- *  - The named file (and its -wal / -shm sidecars) is first copied into a fresh
- *    temp directory; only the copy is opened, read-only, then removed. The
- *    original is only read by the copy step.
+ *  - The named file and sidecars are copied into a private temporary directory.
+ *    With --verified-standalone-backup, the operator attests that an online
+ *    backup is complete and self-contained; this is not established by this
+ *    program. A writable handle initializes only the disposable copy; the
+ *    check queries use a separate read-only handle. A nonempty source WAL is
+ *    refused in this mode. The legacy live path is not an atomic snapshot.
  *  - Output is aggregate counts and fixed enum strings. No ids, names or rows.
  *  - Existing link cycles are reported, never repaired. Nothing is ever fixed.
  *  - Edge checks read LIVE rows only (ADR-0210, live = superseded_by IS NULL) through the
@@ -26,7 +30,20 @@
  * Evidence mode: 0 fresh go report | 1 report says hold or is stale/forged | 2 unreadable.
  */
 import { Database } from "bun:sqlite";
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  chmodSync,
+  closeSync,
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { findClosingPath, type CycleEdge } from "../../db/lib/value-chain-cycle.ts";
@@ -320,13 +337,76 @@ function runPrismaCheck(): PrismaResult {
   return "unknown";
 }
 
+function fileHash(path: string): string {
+  const fd = openSync(path, "r");
+  try {
+    const hash = createHash("sha256");
+    const buffer = Buffer.alloc(1024 * 1024);
+    while (true) {
+      const n = readSync(fd, buffer, 0, buffer.length, null);
+      if (n === 0) break;
+      hash.update(buffer.subarray(0, n));
+    }
+    return hash.digest("hex");
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** Detect changes during an attested backup copy. This does not prove backup provenance. */
+export function copyStableBackup(source: string, dest: string, copy: typeof copyFileSync = copyFileSync): void {
+  const before = statSync(source, { bigint: true });
+  const firstHash = fileHash(source);
+  copy(source, dest);
+  const copyHash = fileHash(dest);
+  const lastHash = fileHash(source);
+  const after = statSync(source, { bigint: true });
+  if (
+    before.dev !== after.dev ||
+    before.ino !== after.ino ||
+    before.size !== after.size ||
+    before.mtimeNs !== after.mtimeNs ||
+    before.ctimeNs !== after.ctimeNs ||
+    firstHash !== lastHash ||
+    firstHash !== copyHash
+  )
+    throw new Error("backup_changed_during_copy");
+}
+
 /** Copies the database and its sidecars to a fresh temp dir; returns the copy path and a cleanup. */
-function snapshot(dbPath: string): { path: string; cleanup: () => void } {
+export function snapshot(dbPath: string, verifiedStandalone = false): { path: string; cleanup: () => void } {
   const dir = mkdtempSync(join(tmpdir(), "prerelease-db-check-"));
   const dest = join(dir, "check.db");
-  copyFileSync(dbPath, dest);
-  for (const ext of ["-wal", "-shm"]) if (existsSync(dbPath + ext)) copyFileSync(dbPath + ext, dest + ext);
-  return { path: dest, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+  let keeper: Database | null = null;
+  try {
+    if (verifiedStandalone && existsSync(dbPath + "-wal") && statSync(dbPath + "-wal").size > 0) {
+      throw new Error("active_wal_not_standalone");
+    }
+    if (verifiedStandalone) {
+      copyStableBackup(dbPath, dest);
+      if (existsSync(dbPath + "-wal") && statSync(dbPath + "-wal").size > 0)
+        throw new Error("active_wal_not_standalone");
+      chmodSync(dest, 0o600);
+      // This writable handle is confined to the disposable copy and held open so
+      // SQLite can create WAL coordination files; all actual checks use readonly.
+      keeper = new Database(dest, { readwrite: true });
+      keeper.query("SELECT 1 FROM sqlite_master LIMIT 1").get();
+    } else {
+      copyFileSync(dbPath, dest);
+      for (const ext of ["-wal", "-shm"]) if (existsSync(dbPath + ext)) copyFileSync(dbPath + ext, dest + ext);
+    }
+    return {
+      path: dest,
+      cleanup: () => {
+        keeper?.close();
+        rmSync(dir, { recursive: true, force: true });
+      },
+    };
+  } catch (err) {
+    keeper?.close();
+    rmSync(dir, { recursive: true, force: true });
+    throw err;
+  }
 }
 
 function arg(argv: string[], name: string): string | undefined {
@@ -366,14 +446,18 @@ export function main(argv: string[]): number {
   if (expectTarget !== undefined && !/^\d{4}$/.test(expectTarget)) return usage("--expect-target must be NNNN");
   const migrationsDir = arg(argv, "--migrations-dir") ?? join(REPO_ROOT, "db/migrations");
   const postDeploy = argv.includes("--post-deploy");
+  const verifiedStandalone = argv.includes("--verified-standalone-backup");
+  if (verifiedStandalone && source !== "backup-copy")
+    return usage("--verified-standalone-backup requires --source backup-copy");
   if (!existsSync(dbPath)) {
     console.log(JSON.stringify({ error: "db_not_found" }));
     return 2;
   }
 
-  const snap = snapshot(dbPath);
+  let snap: ReturnType<typeof snapshot> | null = null;
   let handle: Database | null = null;
   try {
+    snap = snapshot(dbPath, verifiedStandalone);
     handle = new Database(snap.path, { readonly: true });
     const report = runChecks(handle, {
       migrationsDir,
@@ -390,12 +474,16 @@ export function main(argv: string[]): number {
       console.log(JSON.stringify(report, null, 2));
     }
     return exitCodeFor(report);
-  } catch {
-    console.log(JSON.stringify({ error: "check_failed" }));
+  } catch (error) {
+    const code =
+      error instanceof Error && ["active_wal_not_standalone", "backup_changed_during_copy"].includes(error.message)
+        ? error.message
+        : "check_failed";
+    console.log(JSON.stringify({ error: code }));
     return 2;
   } finally {
     handle?.close();
-    snap.cleanup();
+    snap?.cleanup();
   }
 }
 

@@ -1,6 +1,6 @@
 # VERSION_MANIFEST.md
 
-**Generated**: 2026-12-11T23:14:43.951Z
+**Generated**: 2026-12-11T23:55:55.344Z
 **Manifest Version**: 1.0
 **Location**: docs/VERSION_MANIFEST.md
 
@@ -332,7 +332,7 @@
 | orca-dispatch.ts | 2.1.1 | scripts/orca-dispatch.ts | fs, os, path |
 | orphan-memberships.ts | 1.0.0 | scripts/co-newbiz/orphan-memberships.ts | N/A |
 | policy-sync.ts | 1.0.1 | scripts/co-newbiz/policy-sync.ts | fs, path |
-| prerelease-db-check.ts | 1.0.0 | scripts/co-newbiz/prerelease-db-check.ts | bun:sqlite, fs, os, path |
+| prerelease-db-check.ts | 1.0.0 | scripts/co-newbiz/prerelease-db-check.ts | bun:sqlite, crypto, fs, os, path |
 | prisma-schema-sync.ts | 1.0.0 | scripts/co-newbiz/prisma-schema-sync.ts | fs, os, path |
 | proc-resolve.ts | 1.2.1 | scripts/co-newbiz/proc-resolve.ts | fs, js-yaml, path |
 | process-ssot-check.ts | 4.2.0 | scripts/co-newbiz/process-ssot-check.ts | fs, js-yaml, path, url |
