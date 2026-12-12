@@ -9,6 +9,8 @@ import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
+import { clearTrustedEdge, declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
+
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-admin-pw-reset-flow.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
@@ -44,16 +46,22 @@ const browserHeaders = (c: Record<string, string>) => ({
   host: HOST,
   "content-type": "application/json",
 });
-// The login route throttles failures per x-forwarded-for in a module-level map
-// shared by every test file in the bun process; a unique address per request
-// keeps this file's deliberate failures from throttling unrelated suites.
+// The login route records every credential failure into a module-level
+// per-identity throttle map shared by every test file in the bun process.
+// Since 17db86fd the key is the trusted CF-Connecting-IP — x-forwarded-for is
+// never a key — so each request carries the trusted-edge headers with a UNIQUE
+// cf-connecting-ip: this file's deliberate failures land in their own per-IP
+// buckets and cannot collide with other suites' requests (which, untrusted,
+// share one fail-closed `untrusted-direct` bucket). bun test --isolate is not
+// load-bearing for this file.
 let addr = 0;
 const login = (userId: string, password: string) =>
-  nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId, password }), headers: { host: HOST, origin: `http://${HOST}`, "content-type": "application/json", "x-forwarded-for": `10.99.${Math.floor(addr / 250)}.${(addr++ % 250) + 1}` } });
+  nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId, password }), headers: { host: HOST, origin: `http://${HOST}`, "content-type": "application/json", ...edgeHeaders({ "cf-connecting-ip": `10.99.${Math.floor(addr / 250)}.${(addr++ % 250) + 1}` }) } });
 
 let admin: Record<string, string>;
 
 beforeAll(async () => {
+  declareTrustedEdge();
   await createUser(db, { userId: "root", role: "admin", password: "pw-root-12345", createdBy: "test", now: NOW });
   approveUser(db, { userId: "root", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = 'root'");
@@ -63,6 +71,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  clearTrustedEdge();
   resetDb();
   for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 });

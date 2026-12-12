@@ -20,6 +20,8 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
+import { clearTrustedEdge, declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
+
 const TEST_DB_PATH = "db/data/test-api.sqlite";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
@@ -42,8 +44,8 @@ const NOW = new Date().toISOString();
 function req(path: string, init?: RequestInit) {
   return nextRequest(path, init);
 }
-function loginBody(userId: string, password: string) {
-  return { method: "POST", body: JSON.stringify({ userId, password }) };
+function loginBody(userId: string, password: string, headers?: Record<string, string>) {
+  return { method: "POST", body: JSON.stringify({ userId, password }), ...(headers ? { headers } : {}) };
 }
 async function loginCookie(userId: string, password: string): Promise<string> {
   const res = await req("/api/auth/login", loginBody(userId, password));
@@ -56,6 +58,7 @@ let aliceCookie: string;
 let bobCookie: string;
 
 beforeAll(async () => {
+  declareTrustedEdge();
   await createUser(db, { userId: "root", role: "admin", password: "pw-root-12345", createdBy: "test", now: NOW });
   approveUser(db, { userId: "root", approvedBy: "test", now: NOW });
   await createUser(db, { userId: "alice", role: "analyst", password: "pw-alice-12345", createdBy: "test", now: NOW });
@@ -74,6 +77,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  clearTrustedEdge();
   resetDb();
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
@@ -116,13 +120,25 @@ describe("auth", () => {
   });
 
   test("pending account cannot log in", async () => {
-    const res = await req("/api/auth/login", loginBody("carol", "pw-carol-12345"));
+    // Both failed logins below record into the shared per-process throttle
+    // map keyed by the trusted CF-Connecting-IP (x-forwarded-for is not a key
+    // since 17db86fd), so each carries a UNIQUE cf-connecting-ip behind the
+    // trusted-edge headers — the failures land in their own per-IP buckets
+    // instead of the shared `untrusted-direct` bucket other suites' requests
+    // fall into (bun test --isolate is not load-bearing for this file).
+    const res = await req(
+      "/api/auth/login",
+      loginBody("carol", "pw-carol-12345", edgeHeaders({ "cf-connecting-ip": "10.97.0.1" })),
+    );
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("pending_approval");
   });
 
   test("wrong password does not leak existence", async () => {
-    const res = await req("/api/auth/login", loginBody("alice", "wrong-password"));
+    const res = await req(
+      "/api/auth/login",
+      loginBody("alice", "wrong-password", edgeHeaders({ "cf-connecting-ip": "10.97.0.2" })),
+    );
     expect(res.status).toBe(401);
     expect((await res.json()).error.code).toBe("invalid_credentials");
   });
