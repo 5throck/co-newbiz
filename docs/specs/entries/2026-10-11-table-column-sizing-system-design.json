@@ -5,6 +5,6 @@
   "status": "implemented",
   "source": "architect",
   "created": "2026-10-11",
-  "last_updated": "2026-12-11",
-  "review_notes": "PR #1109"
+  "last_updated": "2026-12-12",
+  "review_notes": "PR #1121 — amendment 2026-12-12 (competitiveColPct notes-width rebalance) implemented; body + amendment 2026-12-11 implemented earlier (PRs #1109/#1111)"
 }

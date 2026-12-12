@@ -29,10 +29,11 @@ function SizingUnitDeclaration({ ctx }: { ctx: SizingReportState }) {const t = u
       .catch(() => setLoaded(true));
   }, [ctx.analysisId]);
   async function save(v: string) {
+    if (!ctx.analysisId) return; // unreachable: the declaration UI renders only when ctx.analysisId is set (render guard below)
     setUnit(v === "" ? null : v);
     setBusy(true); setNotice(null);
     try {
-      const r = await fetch(`/api/market-overview/analyses/${encodeURIComponent(ctx.analysisId!)}/unit`, {
+      const r = await fetch(`/api/market-overview/analyses/${encodeURIComponent(ctx.analysisId)}/unit`, {
         method: "PUT",
         headers: { "content-type": "application/json", "X-CSRF-Token": document.cookie.split("; ").find((c) => c.startsWith("co_newbiz_csrf="))?.split("=")[1] ?? "" },
         credentials: "include",
@@ -147,6 +148,8 @@ export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {const
               const attrOf = (pl: (typeof players)[number], label: string) =>
                 pl.attributes?.find((a) => a.label === label)?.value ?? "—";
               return (
+              // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
               <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
               <table className="data-table report-table table-fixed-pct tmin-80" aria-label={tc("competitiveStructureKeyCompanies")}>
                 <caption className="sr-only">{t("competitiveStructureKeyCompanies")}</caption>
@@ -216,15 +219,16 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {const t = us
   const { tab, matrix } = ctx;
   return (
     <>{tab === "size" && (
-      <>
       <StepSection n={2} id="step-2" title={t("baseMarketSizingTriangulation")}>
         <p className="mb-2 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
           {t("twoOrThreeIndependentEstimates")}
         </p>
         <AnchorChart matrix={matrix} />
         <ul className="sizing-note-list mt-2">
-          {matrix.anchor.sources.map((s) => (
-            <li key={s.label} className={s.status === "excluded" ? "text-[color:var(--muted-fg)] line-through" : ""}>
+          {matrix.anchor.sources.map((s, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: dedup-loser rows can repeat a label; the list is static per render and never reordered
+            <li key={`${s.label}-${i}`}
+                className={s.status === "excluded" ? "text-[color:var(--muted-fg)] line-through" : ""}>
               <strong>{s.label}</strong> — ${s.estimate.toFixed(2)}B
               {s.sourceUrl && <> · <a href={s.sourceUrl} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">{tc("source")}</a></>}
               {s.asOf && <> <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">({s.asOf})</span></>}
@@ -234,7 +238,6 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {const t = us
           ))}
         </ul>
       </StepSection>
-      </>
       )}</>
   );
 }
@@ -243,7 +246,6 @@ export function SizingAllocationTab({ ctx }: { ctx: SizingReportState }) {const 
   const { tab, matrix } = ctx;
   return (
     <>{tab === "allocation" && (
-      <>
       <StepSection n={3} id="step-3" title={t("regionAndSegmentAllocation")}>
         <p className="mb-2 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
           {t("regionWeightsComeFromAdjacent")}
@@ -260,7 +262,6 @@ export function SizingAllocationTab({ ctx }: { ctx: SizingReportState }) {const 
         </div>
         <RegionTable matrix={matrix} />
       </StepSection>
-      </>
       )}</>
   );
 }

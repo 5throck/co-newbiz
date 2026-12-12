@@ -284,3 +284,92 @@ for the longlist column. The notes columns here are wider, so a small variant is
 the button fill the cell width — a full-cell-width modifier or a table-scoped override, cf. the
 existing `.longlist-table .cell-reason-toggle { max-width: 100%; }`. Exact class naming is left to
 the implementation row; button semantics, `aria-expanded` and focus behaviour stay shared.
+
+## Amendment 2026-12-12 — competitive-structure preset: give notes the width its content share demands
+
+**Conclusion (proposed — awaiting user approval).** The S1 competitive-structure preset
+(`competitiveColPct`, `app/web-next/components/stages/market/constants.ts`) must be rebalanced so
+the 비고 (notes) column receives a materially larger, content-weighted share: fix the identifier
+column at 16%, cap every middle column at 12%, and let the notes column absorb the remainder with a
+floor of 36%. The preset stays a pure function of the column count; the `ColGroup` sum-100
+invariant and the existing guard sweep (n = 1..20) are unchanged.
+
+**Defect.** The current preset gives the first column (기업) a fixed 16% and the last column
+(비고) a fixed 20%, then splits the remaining 64% equally across the middle columns (포지션 +
+optional 기술유형 / 용량 / 진행상태 + up to 4 attribute columns). Width therefore does not follow
+content weight: the notes column carries AI-generated evidence sentences — by far the longest
+content in the table — yet receives roughly the same share as columns holding chips, capacity
+numbers and short enums. With the 2026-12-11 reveal landed (PR #1111), the collapsed
+`.cell-reason-toggle` preview is the scannable surface, and at 20% (≈ 256 px at the table's
+`tmin-80` minimum) it starves: roughly one short clause per row, forcing a click per cell to learn
+anything. User report: deal 01M9CQ8PMNF9DRGS8D7AD036C7 (S1, dev).
+
+**Decision (design call, ux-designer-agent; pending user approval).** Adopt the content-driven
+scheme, not a larger fixed notes share. A fixed-share rebalance (option a) fails at low middle
+counts: with a fixed middle budget, `extra = 1..2` hands 30-45% to a chip column — the same
+content-versus-width defect mirrored. The cap fixes width-follows-content at both ends: middles
+never exceed what a chip needs, notes never falls below what a sentence needs.
+
+Exact formula:
+
+```ts
+export function competitiveColPct(extra: number): number[] {
+  if (extra <= 0) return [80, 20]; // unchanged — no middle columns exist
+  const first = 16;                // 기업 — company names, unchanged
+  const notesFloor = 36;           // 비고 — was a fixed 20
+  const middleCap = 12;            // middles — was an equal split of 64
+  const share = Math.min(middleCap, Math.floor(((100 - first - notesFloor) / extra) * 100) / 100);
+  const middles = Array.from({ length: extra }, () => share);
+  const notes = Math.round((100 - first - share * extra) * 100) / 100; // absorbs remainder + rounding dust
+  return [first, ...middles, notes];
+}
+```
+
+| middles (extra) | current preset | proposed preset |
+|---|---|---|
+| 0 | [80, 20] | [80, 20] (unchanged) |
+| 1 | [16, 64, 20] | [16, 12, 72] |
+| 2 | [16, 32, 32, 20] | [16, 12, 12, 60] |
+| 3 | [16, 21.33, 21.33, 21.34, 20] | [16, 12, 12, 12, 48] |
+| 4 | [16, 16, 16, 16, 16, 20] | [16, 12, 12, 12, 12, 36] |
+| 5 | [16, 12.8 ×4, 12.8, 20] | [16, 9.6 ×5, 36] |
+| 8 | [16, 8 ×8, 20] | [16, 6 ×8, 36] |
+
+Justification of the constants: middles hold chips / capacity numbers / short enums, readable at
+8-12% per B.3's numeric/enum band — the 12% cap keeps them at that ceiling across the common
+1-4 middle band and at 9.6-8% for 5-6 middles. The identifier keeps 16% (company names fit with
+`.cell-truncate` + `title`; the defect is not the identifier, so it is not touched). The 36% notes
+floor is the one tunable: it is chosen so middles keep the full 12% cap through the 4-middle band;
+raising it to 40% would squeeze middles to 11% and below at `extra ≥ 4`. The notes column lands at
+36-72% across realistic counts — at `tmin-80` (1280 px) the collapsed preview grows from ≈ 256 px
+to ≈ 460-920 px, roughly doubling to quadrupling the scannable text per row. Where 60-72% exceeds
+B.3's free-text ceiling of 56%, that ceiling assumed uncapped middles; with a hard middle cap the
+excess must land somewhere, and S4 already sets the precedent (see below).
+
+Honest cost: at `extra ≥ 8` the middles compress to 6-8%, below B.3's band. A 10-column preset
+table is already approaching B.1's 10+-column regime ("scroll-first; percentages would make every
+column too narrow"); if real S1 data reaches that density, the correct future move is the B.1
+allowlist path, not more preset tuning. Out of scope here.
+
+**Invariants (must hold at implementation).** The preset stays a pure function of the column
+count; every output sums to exactly 100 (± 0.01, `ColGroup` guard) with all-positive widths; the
+existing guard sweep `competitiveColPct(n)` for n = 1..20 (`tests/unit/table-sizing.test.ts`)
+continues to validate it unchanged. No test currently pins the preset's exact percentages — the
+guard asserts only the sum/positivity sweep plus the table's `tmin-80` / `cell-reason-toggle`
+class pins, which are unaffected. The implementation row must preserve that no-silent-drop intent:
+any future pin that asserts these percentages must assert the new scheme, and no existing
+assertion may be deleted to make the change pass.
+
+**Consistency.** S4's preset `S4_COMPETITIVE_COL_PCT = [24, 16, 60]`
+(`app/web-next/components/stages/route-decision/constants.ts`) already gives notes 60% —
+explicitly out of scope for this amendment and referenced as the precedent that notes width
+follows content. This amendment extends that precedent to the S1 dynamic preset.
+
+**Scope.** `app/web-next/components/stages/market/constants.ts` (`competitiveColPct` only) + this
+spec text. No component or layout changes — the `ColGroup` call site in `SizingMarketTabs.tsx`
+passes the preset through untouched; no CSS, locale, or `tmin` token changes; the guard test file
+needs no edit (sum/positivity sweep and class pins still hold).
+
+**Success criterion.** At the reported deal (01M9CQ8PMNF9DRGS8D7AD036C7) and any S1 deal, the
+notes column renders at ≥ 36% of table width, the collapsed preview shows materially more text per
+row (≥ 2× current character budget), and `bun test` (guard sweep n = 1..20) passes unchanged.
