@@ -26,6 +26,7 @@ import {
   markDegenerateRegions,
   projection2030,
   type MatrixRegion,
+  type SizingMatrix,
 } from "../../app/web-next/lib/market-sizing.ts";
 
 const TEST_DB_PATH = "db/data/test-sizing-web-grounding.sqlite";
@@ -989,6 +990,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     code: string;
     weight: number;
     mix: Record<string, number>;
+    adjustment: string;
     valueOrigin?: string;
     degenerateWith?: string[];
   };
@@ -1146,7 +1148,10 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const total = cellsTotal(matrix.baseline2026);
     expect(total).toBeCloseTo(ANCHOR, 2);
     for (const r of regions) {
-      const regionCells = Object.values(matrix.baseline2026[r.code]).reduce((a, b) => a + b, 0);
+      const regionCells = Object.values(matrix.baseline2026[r.code] as Record<string, number>).reduce(
+        (a, b) => a + b,
+        0,
+      );
       // 셀이 내는 점유율 = w_i / Σw (3자리) = 저장 가중치 열(= 파이의 value).
       expect((regionCells / total) * 100).toBeCloseTo(cleanWeights[r.code], 3);
       expect(r.weight).toBe(cleanWeights[r.code]);
@@ -1228,7 +1233,14 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       return payloadOf(aid);
     };
     // Σ = 102 — latam_row 미응답(균등 17% 폴백 포함).
-    const w102 = { china: 29, apac_ex_china: 19, north_america: 15, europe: 12, mea: 10, latam_row: 17 };
+    const w102: Record<string, number> = {
+      china: 29,
+      apac_ex_china: 19,
+      north_america: 15,
+      europe: 12,
+      mea: 10,
+      latam_row: 17,
+    };
     const p102 = await run(w102, "가중치 합계 102 스텁 산업");
     expect(Object.values(w102).reduce((a, b) => a + b, 0)).toBe(102);
     for (const code of REGION_CODES) {
@@ -1327,7 +1339,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     await expect(runSizingPipeline(db, aid2)).resolves.toBeUndefined();
     const control = payloadOf(aid2).matrix.regions as StoredRegion[];
     const b = (code: string): number =>
-      Object.values(payloadOf(aid2).matrix.baseline2026[code]).reduce((x, y) => x + y, 0);
+      Object.values(payloadOf(aid2).matrix.baseline2026[code] as Record<string, number>).reduce((x, y) => x + y, 0);
     expect(b("mea")).toBe(b("latam_row"));
     expect(control.find((r) => r.code === "mea")?.degenerateWith).toBeUndefined();
     expect(control.find((r) => r.code === "latam_row")?.degenerateWith).toBeUndefined();
@@ -1417,10 +1429,11 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const { aid } = insertAnalysis("레거시 매트릭스 대조 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     // 정합 이전 저장 매트릭스의 형태 — 셀은 별도 LLM 제안이라 가중치와 무관하고,
-    // 요약에는 어떤 기계 산출 절도 없다.
+    // 요약에는 어떤 기계 산출 절도 없다. 저장 페이로드는 이미 `SizingMatrix`의
+    // 전 키를 갖고 있으므로(테스트 로컬 `Record<string, any>` 뷰) 그대로 스프레드한다.
     const { matrix } = payloadOf(aid);
-    const legacyMatrix = {
-      ...matrix,
+    const legacyMatrix: SizingMatrix = {
+      ...(matrix as SizingMatrix),
       regions: (matrix.regions as Array<Record<string, any>>).map((r) => ({
         code: r.code,
         label: r.label,
@@ -1440,7 +1453,16 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
   // ── 격자 잔여 패스 + 권역별 기계 산출 노트 (교차 도메인 검토 조건 1·2·5) ──
   // 아래 셀 합계 단언은 잔여 패스를 지우면 실패한다 — 스텁 가중치·믹스는 k 한 패스
   // (곱하고 3자리로 접기)만으로는 저장 합계가 앵커와 어긋나도록 고른 것이다.
-  const AWKWARD_SMALL = {
+  // 격자 잔여 패스 스텁 픽스처 — 권역 코드로 가중치·믹스를 조회하므로 두 표는
+  // 코드 키 레코드로 선언한다(구체 키 리터럴은 string 인덱싱을 허용하지 않는다).
+  type AwkwardFixture = {
+    estimate: number;
+    weights: Record<string, number>;
+    mixes: Record<string, Record<string, number>>;
+    kOnlyTotal: number;
+    residualUnits: number;
+  };
+  const AWKWARD_SMALL: AwkwardFixture = {
     estimate: 0.3,
     weights: {
       china: 78.137,
@@ -1461,7 +1483,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     kOnlyTotal: 0.299, // k 패스만 남긴 합계 — 앵커 0.3에서 1격자 부족(상대 오차 0.33%)
     residualUnits: 1,
   };
-  const AWKWARD_LARGE = {
+  const AWKWARD_LARGE: AwkwardFixture = {
     estimate: 480.37,
     weights: {
       china: 75.539,

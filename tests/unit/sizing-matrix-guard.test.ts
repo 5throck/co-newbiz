@@ -330,7 +330,9 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
 
   // Same healthy completion shape as the guard describe above: 6 regions × 2
   // cells × $1.0B = the $12B anchor, every cell CAGR 0.05 → our CAGR 5.0%.
-  const stubCompletion = (baseline: Record<string, Record<string, number>> | undefined) => ({
+  // `weight` overrides the step-3 table exactly like the guard describe's stub —
+  // step 4 no longer proposes baselines, so the completion carries none.
+  const stubCompletion = (weight?: number) => ({
     position: "midstream",
     note: "스텁 — 가치사슬 위치 고정",
     relatedIndustries: [],
@@ -339,8 +341,10 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
       { code: "seg_b", label: "세그먼트B" },
     ],
     sources: [{ label: "스텁 소스", estimate: 12, status: "consensus", methodology: "테스트 고정 앵커" }],
-    regions: [{ code: "china", weight: 100, mix: { seg_a: 50, seg_b: 50 }, adjustment: "스텁 배분" }],
-    ...(baseline === undefined ? {} : { baseline }),
+    regions:
+      weight === undefined
+        ? [{ code: "china", weight: 100, mix: { seg_a: 50, seg_b: 50 }, adjustment: "스텁 배분" }]
+        : REGION_CODES.map((r) => ({ code: r, weight, mix: { seg_a: 50, seg_b: 50 }, adjustment: "스텁 배분" })),
     cagr: Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 0.05, seg_b: 0.05 }])),
     overrides: [],
   });
