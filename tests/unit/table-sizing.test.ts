@@ -11,6 +11,7 @@ const css = readFileSync(`${ROOT}/app/styles.css`, "utf8");
 // through catalog keys, so the locators below match the key call sites and the
 // dedicated test at the bottom pins each key to its original Korean label.
 const koCatalog = await import("../../app/web-next/locales/ko.json");
+import { competitiveColPct } from "../../app/web-next/components/stages/market/constants.ts";
 
 function koOf(key: string): string {
   const v = key
@@ -280,6 +281,19 @@ describe("table column sizing guard", () => {
     expect(problems).toEqual([]);
   });
 
+  test("competitive-structure preset pins the Amendment 2026-12-12 rebalance", () => {
+    // Concrete percentage pins for competitiveColPct (design 2026-10-11 Amendment 2026-12-12):
+    // identifier 16% fixed, middles capped at 12%, notes absorbs the remainder with a 36% floor.
+    // The sum/positivity sweep (n = 1..20) is covered generically by the ColGroup guard above;
+    // this pins the documented preset values so a silent rebalance cannot slip through.
+    expect(competitiveColPct(0)).toEqual([80, 20]); // extra ≤ 0 branch — unchanged
+    expect(competitiveColPct(1)).toEqual([16, 12, 72]);
+    expect(competitiveColPct(2)).toEqual([16, 12, 12, 60]);
+    expect(competitiveColPct(3)).toEqual([16, 12, 12, 12, 48]);
+    expect(competitiveColPct(4)).toEqual([16, 12, 12, 12, 12, 36]);
+    expect(competitiveColPct(5)).toEqual([16, 9.6, 9.6, 9.6, 9.6, 9.6, 36]); // middles compress below the cap
+  });
+
   test("fixed-percentage tables sit in a .table-scroll wrapper", () => {
     const unwrapped = tables
       .filter((t) => t.className.includes("table-fixed-pct") && !t.scrollWrapped)
@@ -367,18 +381,18 @@ describe("table column sizing guard", () => {
       // same text can appear earlier in the file, so search open tags, not raw offsets).
       const openTag = [...src.matchAll(/<table\b[^>]*>/g)].map((m) => m[0]).find((t) => t.includes(c.label));
       if (!openTag) {
-        problems.push(c.file + ': table "' + c.label + '" not found');
+        problems.push(`${c.file}: table "${c.label}" not found`);
         continue;
       }
-      if (!openTag.includes("table-fixed-pct")) problems.push(c.file + ': "' + c.label + '" missing table-fixed-pct');
-      if (!openTag.includes(c.tmin)) problems.push(c.file + ': "' + c.label + '" missing ' + c.tmin);
+      if (!openTag.includes("table-fixed-pct")) problems.push(`${c.file}: "${c.label}" missing table-fixed-pct`);
+      if (!openTag.includes(c.tmin)) problems.push(`${c.file}: "${c.label}" missing ${c.tmin}`);
       const blockStart = src.indexOf(openTag);
       const end = src.indexOf("</table>", blockStart);
       const block = src.slice(blockStart, end === -1 ? undefined : end + 8);
-      if (!block.includes("<ColGroup")) problems.push(c.file + ': "' + c.label + '" missing ColGroup');
+      if (!block.includes("<ColGroup")) problems.push(`${c.file}: "${c.label}" missing ColGroup`);
       for (const frag of c.expect) {
         if (frag === "table-fixed-pct") continue;
-        if (!block.includes(frag)) problems.push(c.file + ': "' + c.label + '" missing ' + frag);
+        if (!block.includes(frag)) problems.push(`${c.file}: "${c.label}" missing ${frag}`);
       }
     }
     expect(problems).toEqual([]);
@@ -419,17 +433,17 @@ describe("table column sizing guard", () => {
       const src = readFileSync(join(ROOT, c.file), "utf8");
       const openTag = [...src.matchAll(/<table\b[^>]*>/g)].map((m) => m[0]).find((t) => t.includes(c.label));
       if (!openTag) {
-        problems.push(c.file + ': table "' + c.label + '" not found');
+        problems.push(`${c.file}: table "${c.label}" not found`);
         continue;
       }
-      if (!openTag.includes("table-fixed-pct")) problems.push(c.file + ': "' + c.label + '" missing table-fixed-pct');
-      if (!openTag.includes(c.tmin)) problems.push(c.file + ': "' + c.label + '" missing ' + c.tmin);
+      if (!openTag.includes("table-fixed-pct")) problems.push(`${c.file}: "${c.label}" missing table-fixed-pct`);
+      if (!openTag.includes(c.tmin)) problems.push(`${c.file}: "${c.label}" missing ${c.tmin}`);
       const blockStart = src.indexOf(openTag);
       const end = src.indexOf("</table>", blockStart);
       const block = src.slice(blockStart, end === -1 ? undefined : end + 8);
-      if (!block.includes("<ColGroup")) problems.push(c.file + ': "' + c.label + '" missing ColGroup');
+      if (!block.includes("<ColGroup")) problems.push(`${c.file}: "${c.label}" missing ColGroup`);
       for (const frag of c.expect) {
-        if (!block.includes(frag)) problems.push(c.file + ': "' + c.label + '" missing ' + frag);
+        if (!block.includes(frag)) problems.push(`${c.file}: "${c.label}" missing ${frag}`);
       }
     }
     expect(problems).toEqual([]);
