@@ -351,18 +351,100 @@ export async function classifyIndustryKsic(
   return code;
 }
 
-// Zero-baseline 방어(DEC-20261104-06 item A) — LLM 기준선이 전부 0으로 해석되면
-// (셀이 명시적 0이거나 num(v, 0)으로 접혀 0이 되면) scale과 앵커 정합이 모두
-// 무력화되어 all-zero 매트릭스가 버전으로 저장된다. 균일 폴백으로 채우는 것은
-// 근거 없는 시장 구조를 날조하는 것이므로(Step 5 탑다운 경로의 "절대 날조하지
-// 않는다" 원칙) 실행을 여기서 실패로 종료한다 — 매트릭스 버전은 저장되지 않고,
-// 재분석이 유일한 복구 경로다(같은 입력 재시도 시 회복될 수 있음).
-// 호출 조건: LLM completion이 실제로 파싱된 경우(cagrJson !== null)에만 —
-// 오프라인·LLM 장애 실행(cagrJson === null)은 수동 완료용 스켈레톤으로 저장되는
-// 것이 계약이므로(Wave C-3 synthesized 경로) 이 방어의 대상이 아니다.
-export function assertUsableBaseline(rawTotal: number, totalNow: number): void {
-  if (rawTotal > 0 && totalNow > 0) return;
-  throw new Error("기준선 매트릭스가 전부 0으로 해석되어 분석을 완료하지 못했습니다 — 재분석으로 재시도하세요");
+// Zero-weight 방어(DEC-20261104-06 item A, design 2026-12-12-step3-4-reconciliation) —
+// step 3 가중치가 기준선 셀을 기계적으로 구성하는 단일 구조 사슬이다. 파싱된
+// step 3 응답의 가중치 합이 0 이하이면(6개 권역 전부 명시적 0) 모든 셀이 0이 되어
+// all-zero 매트릭스가 버전으로 저장된다. 균일 폴백으로 채우는 것은 근거 없는
+// 시장 구조를 날조하는 것이므로 실행을 여기서 실패로 종료한다 — 매트릭스 버전은
+// 저장되지 않고 재분석이 유일한 복구 경로다.
+// 호출 조건: step 3 completion이 실제로 파싱된 경우(allocJson !== null)에만 —
+// step 3 호출이 통째로 실패한 실행은 6개 권역 전부가 균등 prior를 받는 스켈레톤
+// 계약(Wave C-3)이지 병리가 아니다.
+export function assertUsableWeights(rawWeightSum: number): void {
+  if (rawWeightSum > 0) return;
+  throw new Error("기준선 구조가 모두 0 가중치로 해석되어 분석을 완료하지 못했습니다 — 재분석으로 재시도하세요");
+}
+
+/** 유도 기준선 셀(dollars, B)의 최종 앵커 정합 결과 — 저장 노트가 그대로 말하는 기계적 사실. */
+export interface DerivedCellReconcile {
+  /** 라운딩 재정합 배율(anchorTotal / 라운딩 전 합). 합이 0이면 실행되지 않아 null. */
+  k: number | null;
+  /** k 패스 뒤 0.001B 격자 단위로 옮긴 칸 수(잔여 분배량). */
+  residualUnits: number;
+  /** 저장 합계가 0.001B 격자 위에서 앵커와 같은가(격자 밖 앵커·합 0이면 false — 앵커를
+   *  가장 가까운 격자점으로 반올림해 맞춘 경우는 정합으로 세지 않는다). */
+  exact: boolean;
+  /** 최종 저장 합계(B). */
+  storedTotal: number;
+  /** 잔여 패스 **앞**(k 패스 뒤)의 셀 값 — 저장 셀과 같은 권역·세그먼트 키를 가진다.
+   *  퇴화 판정(markDegenerateRegions)의 입력: 정규화와 k 패스 뒤 같았던 권역은 잔여
+   *  분배로 저장 값이 갈려도 퇴화로 읽혀야 한다. 두 패스 미실행(합 0)이면 null. */
+  preResidualBaseline: Record<string, Record<string, number>> | null;
+}
+
+// 유도 기준선의 최종 앵커 정합 (design 2026-12-12-step3-4-reconciliation). 두 패스다.
+// 1) 라운딩 재정합 k — 3자리 라운딩이 저장 합계를 앵커에서 밀 때 그 비율로 한 번
+//    곱한 뒤 다시 3자리로 접는다. 곱하고 접는 한 패스만으로는 합이 앵커와 같아지지
+//    않는다(각 셀이 독자적으로 반올림되므로 잔여가 남는다) — k는 스케일 보정이
+//    아니라 라운딩 드리프트의 상한일 뿐이다.
+// 2) 잔여 패스 — 격자 단위(0.001B)로 residual = round(앵커×1000) − Σ셀을 세고,
+//    가장 큰 셀부터 칸당 1격자씩 더하거나(빼거나) 하여 합이 격자 위에서 앵커와
+//    같아질 때까지 맞춘다. 셀을 음수로 만들지 않는다. 동일한 값을 가진 셀들은 한
+//    묶음으로 함께 움직인다(묶음 크기 ≤ |residual|인 가장 큰 묶음). 그런 묶음이
+//    없으면(잔여가 모든 묶음 크기보다 작으면) 가장 작은 묶음의 앞쪽 셀만 움직인다
+//    — 정수 격자에서 동등을 전부 보존할 수 없는 경우며, 옮긴 칸 수가 노트에
+//    밝혀진다. 균등 가중치에서는 이쪽이 흔한 경우다(동률 묶음이 잔여보다 크다).
+//    따라서 퇴화(권역 간 동등)는 저장 셀이 아니라 잔여 패스 앞의 값
+//    (preResidualBaseline)으로 판정한다 — 저장 셀의 합은 앵커와 격자 위에서 같다.
+// 합이 0이면(모든 셀이 격자 해상도 미만) 두 패스 모두 실행하지 않는다 — 만들어지지
+// 않은 구조를 앵커로 끌어 맞추는 것은 날조다. 격자 위에서 표현할 수 없는 앵커는
+// exact = false로 돌아가고, 노트는 정합을 주장하지 않는다.
+export function reconcileDerivedCells(
+  baseline: Record<string, Record<string, number>>,
+  anchorTotal: number,
+): DerivedCellReconcile {
+  const rowCodes = Object.keys(baseline);
+  const segCodesByRow = rowCodes.map((r) => Object.keys(baseline[r]));
+  const preSum = rowCodes.reduce((a, r, i) => a + segCodesByRow[i].reduce((b, s) => b + baseline[r][s], 0), 0);
+  if (!(preSum > 0)) return { k: null, residualUnits: 0, exact: false, storedTotal: 0, preResidualBaseline: null };
+  const k = anchorTotal / preSum;
+  const grid = rowCodes.map((r, i) => segCodesByRow[i].map((s) => Math.round(baseline[r][s] * k * 1000)));
+  const target = Math.round(anchorTotal * 1000);
+  const anchorOnGrid = Math.abs(anchorTotal * 1000 - target) < 1e-6;
+  const kGrid = grid.map((row) => [...row]); // k 패스 직후 스냅샷 — 퇴화 판정 입력
+  let residual = target - grid.reduce((a, row) => a + row.reduce((x, y) => x + y, 0), 0);
+  let residualUnits = 0;
+  while (residual !== 0) {
+    const step = Math.sign(residual);
+    const groups = new Map<number, Array<[number, number]>>();
+    for (const [i, row] of grid.entries()) {
+      for (const [j, g] of row.entries()) {
+        const cells = groups.get(g);
+        if (cells) cells.push([i, j]);
+        else groups.set(g, [[i, j]]);
+      }
+    }
+    const byValueDesc = [...groups.entries()]
+      .filter(([value]) => step > 0 || value > 0) // 뺄 때는 0 셀을 후보에서 뺀다 — 음수 셀 금지
+      .sort((a, b) => b[0] - a[0]);
+    if (!byValueDesc.length) break;
+    const smallest = [...byValueDesc].sort((a, b) => a[1].length - b[1].length)[0];
+    const group = byValueDesc.find(([, cells]) => cells.length <= Math.abs(residual)) ?? smallest;
+    const take = Math.min(group[1].length, Math.abs(residual));
+    for (const [i, j] of group[1].slice(0, take)) grid[i][j] += step;
+    residual -= step * take;
+    residualUnits += take;
+  }
+  for (const [i, r] of rowCodes.entries()) {
+    for (const [j, s] of segCodesByRow[i].entries()) baseline[r][s] = grid[i][j] / 1000;
+  }
+  const storedTotal = grid.reduce((a, row) => a + row.reduce((x, y) => x + y, 0), 0) / 1000;
+  const preResidualBaseline: Record<string, Record<string, number>> = {};
+  for (const [i, r] of rowCodes.entries()) {
+    preResidualBaseline[r] = {};
+    for (const [j, s] of segCodesByRow[i].entries()) preResidualBaseline[r][s] = kGrid[i][j] / 1000;
+  }
+  return { k, residualUnits, exact: anchorOnGrid && residual === 0, storedTotal, preResidualBaseline };
 }
 
 // Step 5 탑다운 컨센서스 해석 — 우선순위: 기록 참조 > 웹 검색 추출 > LLM 선험 >
@@ -496,8 +578,11 @@ export function resolveTopDownConsensus(input: {
 // 신호일 뿐 공백 신호가 아니므로, 폴백 제공자(DDG·헤드리스)가 찾아온 발췌는
 // 그대로 소비한다(체인이 실제로 비었을 때만 []).
 
-/** 정량 단계별 검색 질의 상한 — 단계당 2~3개, 4단계(step 2/4/5/5-B)로 런당 최대
- *  ~10회(R7). limit은 기존 정성 섹션(researchSources)과 동일한 상한. */
+/** 정량 단계별 검색 질의 상한 — 단계당 2~3개, 5단계(step 2/3/4/5/5-B)로 런당 최대
+ *  12회(step 2: 3, step 3: 2, step 4: 2, step 5: 2, step 5-B: 3 — 5·5-B는 기록
+ *  참조·기존 전망이 있으면 건너뛰므로 그때는 더 적다)(R7). step 3 발췌는
+ *  가중치·믹스 값 배정이 아니라 맥락 주입 전용이다(기준선 셀은 가중치×믹스에서
+ *  기계적으로 유도). limit은 기존 정성 섹션(researchSources)과 동일한 상한. */
 const EXCERPT_LIMIT = 10;
 
 /** 발췌 추출 수치의 상식 경계 — 경계 밖 값은 항목 단위로 폐기한다(날조 차단). */
@@ -1162,29 +1247,117 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         allocRegionContext,
     );
     const rawRegions = Array.isArray(allocJson?.regions) ? (allocJson!.regions as Array<Record<string, unknown>>) : [];
+    // design 2026-12-12-step3-4-reconciliation — step 3의 가중치·믹스는 표기용이
+    // 아니라 기준선 셀을 기계적으로 구성하는 단일 구조 사슬이다(배분 표·점유율
+    // 파이·셀이 같은 점유율을 보여야 한다 — 두 표면이 서로 어긋나는 결함의 제거).
+    // 균등 prior는 권역 집합에서 추출한다(하드코딩 금지). 명시적 0 가중치는 유효한
+    // 값이다(0 셀을 정당하게 유도) — 누락·음수·비유한 값만 균등 prior로 접힌다.
+    const uniformWeight = Math.round(100 / REGIONS.length);
+    const uniformMix = Math.round(100 / segs.length);
+    // 값 기원 추적 — 가중치 폴백과 믹스 폴백도 step 4의 CAGR 폴백과 같은 기원
+    // 레코드로 들어간다(어느 층이 폴백이든 그 권역은 "fallback").
+    const weightFallback = new Set<string>();
+    const mixFallback = new Set<string>();
+    const round3 = (v: number): number => Math.round(v * 1000) / 1000;
     const regions: SizingMatrix["regions"] = REGIONS.map((r) => {
       const found = rawRegions.find((x) => str(x.code) === r.code);
-      const weight = num(found?.weight, Math.round(100 / REGIONS.length));
+      const parsedWeight = found?.weight;
+      if (typeof parsedWeight !== "number" || !Number.isFinite(parsedWeight) || parsedWeight < 0) {
+        weightFallback.add(r.code);
+      }
+      const weight =
+        typeof parsedWeight === "number" && Number.isFinite(parsedWeight) && parsedWeight >= 0
+          ? parsedWeight
+          : uniformWeight;
       const rawMix = (found?.mix && typeof found.mix === "object" ? found.mix : {}) as Record<string, unknown>;
       const mix: Record<string, number> = {};
-      for (const seg of segs) mix[seg.code] = num(rawMix[seg.code], Math.round(100 / segs.length));
+      for (const seg of segs) {
+        const v = rawMix[seg.code];
+        if (typeof v !== "number" || !Number.isFinite(v) || v < 0) mixFallback.add(r.code);
+        mix[seg.code] = typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : uniformMix;
+      }
+      // 믹스 전체가 0이면(모든 키가 명시적 0) 그 권역의 믹스를 균등 폴백으로
+      // 바꾼다 — 0으로 나눈 정규화는 구조가 아니라 붕괴다.
+      const mixSum = segs.reduce((a, seg) => a + mix[seg.code], 0);
+      if (mixSum <= 0) {
+        mixFallback.add(r.code);
+        for (const seg of segs) mix[seg.code] = uniformMix;
+      }
       return {
         code: r.code,
         label: r.label,
         weight,
         mix,
-        // Amendment 2026-12-11 — 솔직한 폴백. adjustment 생략은 "근거를 말하지
-        // 않았다"는 사실로 표기한다(근거처럼 읽히는 자리표시자 금지) — step 3의
-        // pendingInput("인접 공시시장 프록시로 가중치 검증")과 정합.
-        adjustment: `${str(found?.adjustment, "근거 미제공 — LLM 추정 가중치, 인접 공시 프록시 검증 필요")} — 검증 전`,
+        // Amendment 2026-12-12 §1·§2 — 저장 노트는 기계 산출문으로 시작하고(정규화
+        // 뒤 아래에서 합성) LLM 근거 문장 또는 솔직한 폴백 마커, 검증 전 접미가
+        // 뒤따른다. adjustment 생략은 "근거를 말하지 않았다"는 사실로 표기한다
+        // (근거처럼 읽히는 자리표시자 금지) — step 3의 pendingInput("인접 공시시장
+        // 프록시로 가중치 검증")과 정합.
+        adjustment: str(found?.adjustment, "근거 미제공 — LLM 추정 가중치, 인접 공시 프록시 검증 필요"),
       };
     });
+    // 가중치 정규화 — 프롬프트 계약은 "weight 합계 100"이지만 LLM이 계약을
+    // 어길 수 있다. 원문 합계(W)는 기계적 사실이며 W ≠ 100이면 정규화 사실을
+    // step 3 저장 요약에 밝힌다(조용한 재스케일 금지). 저장 가중치·믹스는
+    // 정규화된 값이다 — 배분 표와 파이가 셀의 점유율과 같은 수를 보여줘야 한다.
+    // 셀 도출은 라운딩 전의 정확한 정규화값을 쓴다(아래 normalized*).
+    const rawWeightSum = regions.reduce((a, r) => a + r.weight, 0);
+    if (allocJson !== null) assertUsableWeights(rawWeightSum);
+    const normalizedWeight = new Map<string, number>();
+    const normalizedMix = new Map<string, Record<string, number>>();
+    for (const r of regions) {
+      const w = r.weight / rawWeightSum;
+      const mSum = segs.reduce((a, seg) => a + r.mix[seg.code], 0);
+      const m: Record<string, number> = {};
+      for (const seg of segs) m[seg.code] = r.mix[seg.code] / mSum;
+      normalizedWeight.set(r.code, w);
+      normalizedMix.set(r.code, m);
+      r.weight = rawWeightSum === 100 ? r.weight : round3(w * 100);
+      for (const seg of segs) r.mix[seg.code] = mSum === 100 ? r.mix[seg.code] : round3(m[seg.code] * 100);
+      // 권역별 기계 산출 노트 (Amendment 2026-12-12 §1·§2) — 이 권역의 가중치가
+      // 무엇이고, 어떻게 얻어졌으며(웹 발췌 맥락 기반 LLM 추정 / 폴백 / 발췌 없음),
+      // 셀이 앵커 × 가중치 × 믹스로 구성된다는 사실. 가중치는 소수 3자리로
+      // 접혀 저장되므로 셀 점유율과 "반올림까지" 일치한다고만 말한다(정합 주장
+      // 아님). 뒤에 LLM 근거 문장(또는 근거 미제공 마커)과 검증 전 접미가 온다 —
+      // 기계 절은 "어떻게"만 말하고 근거 제시로 읽혀서는 안 된다.
+      // 폴백 기원 두 종류(step 3 미응답·미응답/무효 가중치)의 저장 가중치는 균등
+      // prior(합 ≠ 100이면 재스케일) 그 자체라 균등 퍼센트 대비 델타는 노이즈다 —
+      // 델타 절을 빼고 "균등 분배"만 적는다. LLM 추정 기원은 델타를 유지한다.
+      const isUniformFallback = allocJson === null || weightFallback.has(r.code);
+      const delta = isUniformFallback ? null : round3(r.weight - uniformWeight);
+      const weightOrigin =
+        allocJson === null
+          ? `step 3 미응답 — 균등 ${uniformWeight}% 폴백`
+          : weightFallback.has(r.code)
+            ? `미응답·무효 가중치 — 균등 ${uniformWeight}% 폴백`
+            : allocExcerpts.length
+              ? "웹 발췌 맥락 기반 LLM 추정"
+              : "발췌 없음 — 맥락 없이 LLM 추정";
+      r.adjustment =
+        `기계 산출: 가중치 ${r.weight}% — 균등 분배${delta === null ? "" : ` ${uniformWeight}% 대비 ${delta === 0 ? "동일" : `${delta > 0 ? "+" : ""}${delta}%p`}`}` +
+        ` · ${weightOrigin} · 앵커 $${anchorTotal.toFixed(2)}B × 가중치×믹스로 기준선 셀 구성(소수 3자리 반올림)` +
+        ` — ${r.adjustment} — 검증 전`;
+    }
     const s3 = await summarize(
       industry,
       3,
       "권역·세그먼트 배분",
       `6개 권역 × ${segs.length}개 세그먼트(${segs.map((x) => x.label).join("/")}) 셀 배분 완료. LLM 추정 — 검증 전.`,
     );
+    // 요약은 summarize 반환 후 저장 문자열에 직접 덧붙인다 — LLM 재작성에
+    // 뭉개지지 않고 기계적 사실(가중치 합계·정규화·폴백·도출 사슬)이 보장된다.
+    // W = 100이면 정규화 절을, 미응답 권역이 없으면 폴백 절을 생략한다.
+    const weightFallbackCount = weightFallback.size;
+    s3.summary +=
+      ` 기계 산출: 가중치 합계 ${round3(rawWeightSum)}%` +
+      (rawWeightSum !== 100
+        ? ` · ${round3(rawWeightSum)}≠100 — ${(100 / rawWeightSum).toFixed(3)} 배율로 정규화 후 셀 구성`
+        : "") +
+      (weightFallbackCount ? ` — 미응답 권역 ${weightFallbackCount}개는 균등 ${uniformWeight}% 폴백 적용` : "") +
+      " · 가중치×믹스로 기준선 셀 구성(step 4 별도 기준선 제안 없음)";
+    // 맥락 부재 투명성 — 발췌가 비면(검색 실패·쿼터 초과) 이 산업에서는 접지가
+    // 작동하지 않았다는 사실을 밝힌다. 발췌가 있으면 이 문구는 없다.
+    if (!allocExcerpts.length) s3.summary += " 권역 배분 근거 발췌 없음 — 맥락 없이 추정됨";
     stepSummaries.push({
       step: 3,
       ...s3,
@@ -1205,9 +1378,13 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       ? `\n\n[산업 성장 전망 발췌 — 참고 맥락 전용] 아래 발췌는 성장 방향·구조 판단의 배경 자료입니다. 셀별 CAGR 값을 이 발췌에서 그대로 배정하지 말 것(가짜 정밀도 방지) — 셀별 값은 아래 보정 제약과 산업 지식으로 추정하세요:\n` +
         growthExcerpts.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.snippet.slice(0, 400)}`).join("\n")
       : "";
+    // design 2026-12-12-step3-4-reconciliation — step 4는 기준선을 제안하지 않는다.
+    // 기준선 셀은 step 3의 가중치×믹스에서 기계적으로 유도되고(아래), 이 호출은
+    // CAGR과 밴드 오버라이드만 요청한다 — 같은 잠재 수량에 대한 두 번째 독립
+    // 표본이 배분 표와 셀의 점유율을 서로 어긋나게 하던 결함을 구조적으로 없앤다.
     const cagrJson = await askJsonTracked(
       industry,
-      `권역×세그먼트별 2026 기준 시장규모(십억 달러, 합계≈${anchorTotal.toFixed(2)})와 2026→2030 CAGR(소수)을 추정하세요. JSON: {"baseline":{"china":{"${segs[0].code}":0.2,"${segs[1].code}":0.1${segs[2] ? `,"${segs[2].code}":0.05` : ""}, ...}, ...}, "cagr":{"china":{"${segs[0].code}":0.06, ...}}, "overrides":[{"region":"north_america","segment":"${segs[1].code}","down":0.02,"up":0.11,"reason":"..."}]}. 6개 권역 × ${segs.map((x) => x.code).join("|")}. baseline 합계는 앵커 ${anchorTotal.toFixed(2)}와 ±15% 이내로. 성장률은 수요처(전방) 산업의 성장률과 정합되게.` +
+      `권역×세그먼트별 2026 기준선의 2026→2030 CAGR(소수)과 시나리오 밴드 오버라이드를 추정하세요. JSON: {"cagr":{"china":{"${segs[0].code}":0.06,"${segs[1].code}":0.04${segs[2] ? `,"${segs[2].code}":0.05` : ""}}, ...}, "overrides":[{"region":"north_america","segment":"${segs[1].code}","down":0.02,"up":0.11,"reason":"..."}]}. 6개 권역 × ${segs.map((x) => x.code).join("|")} 전체. 기준 시장규모는 제안하지 말 것(이미 상단 배분에서 확정됨). 성장률은 수요처(전방) 산업의 성장률과 정합되게.` +
         demandLine +
         calibrationConstraints +
         growthOutlookContext,
@@ -1224,62 +1401,52 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       }
       return out;
     };
-    const llmBaseline = readMatrix(cagrJson?.baseline);
     const llmCagr = readMatrix(cagrJson?.cagr);
-    // Scale LLM baselines so the global total reconciles to the anchor.
-    const rawTotal = REGIONS.reduce(
-      (a, r) => a + segs.reduce((b, seg) => b + (llmBaseline[r.code]?.[seg.code] ?? 0), 0),
-      0,
-    );
-    const scale = rawTotal > 0 ? anchorTotal / rawTotal : 0;
     const baseline2026: SizingMatrix["baseline2026"] = {};
     const cagrBase: SizingMatrix["cagrBase"] = {};
-    // 값 기원 추적 (design 2026-12-11-region-degeneracy-detection, 감지 1) — 셀
-    // 하나라도 균일 기준선 폴백 또는 0.05 CAGR 폴백으로 채워지면 그 권역은
-    // "fallback". 모든 셀이 LLM 응답에서 왔을 때만 "llm" — 부분 추정 권역이
-    // 온전히 추정된 것처럼 보이지 않게 하는 보수적 판정. 값 자체는 바꾸지 않고
-    // 기록만 한다(수선 금지 — 설계 경계).
-    const regionFallbackCell = new Map<string, boolean>();
-    for (const r of REGIONS) {
-      let cellFellBack = false;
+    // 기준선 셀 유도 — b̂_ij = anchorTotal × (w_i/Σw) × (m_ij/Σ_j m_ij). Σŵ = 1이고
+    // 권역마다 Σ_j m̂_ij = 1이므로 라운딩 전 Σ b̂ = anchorTotal이 정확히 성립한다
+    // (앵커 제약의 근사가 아니라 정확한 강제). 셀의 권역 점유율은 파이·가중치 열이
+    // 보이는 바로 그 ŵ_i다 — 단 저장값은 셀·가중치 모두 소수 3자리로 접히므로
+    // 일치는 반올림 오차 범위까지다(정확한 동등 아님).
+    // 값 기원 추적 (design 2026-12-11-region-degeneracy-detection, 감지 1) — 가중치
+    // 폴백, 믹스 폴백, 0.05 CAGR 폴백 중 하나라도 켜지면 그 권역은 "fallback".
+    // 모든 층이 LLM 응답에서 왔을 때만 "llm" — 부분 추정 권역이 온전히 추정된
+    // 것처럼 보이지 않게 하는 보수적 판정. 값 수선은 금지(설계 경계).
+    for (const r of regions) {
+      const m = normalizedMix.get(r.code) ?? {};
+      const structureFellBack = weightFallback.has(r.code) || mixFallback.has(r.code);
       baseline2026[r.code] = {} as SizingMatrix["baseline2026"][string];
       cagrBase[r.code] = {} as SizingMatrix["cagrBase"][string];
       for (const seg of segs) {
-        if (llmBaseline[r.code]?.[seg.code] === undefined || llmCagr[r.code]?.[seg.code] === undefined) {
-          cellFellBack = true;
-        }
-        const v = (llmBaseline[r.code]?.[seg.code] ?? anchorTotal / (REGIONS.length * segs.length)) * scale;
-        baseline2026[r.code][seg.code] = Math.round(v * 1000) / 1000;
+        baseline2026[r.code][seg.code] = round3(anchorTotal * (normalizedWeight.get(r.code) ?? 0) * (m[seg.code] ?? 0));
         cagrBase[r.code][seg.code] = Math.min(0.25, Math.max(0, llmCagr[r.code]?.[seg.code] ?? 0.05));
       }
-      regionFallbackCell.set(r.code, cellFellBack);
+      r.valueOrigin =
+        structureFellBack || segs.some((seg) => llmCagr[r.code]?.[seg.code] === undefined) ? "fallback" : "llm";
     }
-    // 최종 앵커 정합: 라운딩·결측 보간으로 어긋난 합계를 앵커에 정확히 스케일한다.
-    const totalNow = REGIONS.reduce((a, r) => a + segs.reduce((b, seg) => b + baseline2026[r.code][seg.code], 0), 0);
-    if (totalNow > 0) {
-      const k = anchorTotal / totalNow;
-      for (const r of REGIONS) {
-        for (const seg of segs) {
-          baseline2026[r.code][seg.code] = Math.round(baseline2026[r.code][seg.code] * k * 1000) / 1000;
-        }
-      }
-    }
-    // Zero-baseline 방어 — LLM completion이 전부 0 기준선이면 날조된 균일 폴백으로
-    // 메우지 않고 실행을 실패로 종료한다(DEC-20261104-06 item A; 헬퍼 주석 참조).
-    // cagrJson === null(오프라인·LLM 장애)은 스켈레톤 경로라 방어 대상이 아니다.
-    if (cagrJson !== null) assertUsableBaseline(rawTotal, totalNow);
+    // 최종 앵커 정합 — 두 패스(헬퍼 reconcileDerivedCells 주석 참조): 3자리 라운딩
+    // 재정합 k 뒤에 0.001B 격자 잔여 패스. 곱하고 접는 k 한 패스만으로는 저장 합계가
+    // 앵커와 같아지지 않는다(잔여 최대 수 격자) — 잔여 패스가 합을 격자 위에서
+    // 앵커와 같게 맞춘다(step 5 합계·UI 토탈이 전제하는 성질). |k − 1|은 라운딩
+    // 드리프트의 상한일 뿐이며 스케일 보정이 아니다.
+    const reconciled = reconcileDerivedCells(baseline2026, anchorTotal);
+    // Zero-weight 방어는 step 3으로 올라갔다(assertUsableWeights — 헬퍼 주석 참조).
+    // 유도된 셀의 라운딩 전 합은 W > 0이면 항상 anchorTotal이므로 step 4에는 방어 대상이 없다.
     // 퇴화 그룹핑 + 값 기원 부착 (design 2026-12-11-region-degeneracy-detection,
-    // 감지 2·3) — 최종 앵커 정합(스케일·라운딩)이 끝난 저장 값, 즉 UI가 소비하는
-    // 바로 그 값 기준으로 판정한다. 오프라인 스켈레톤 경로(cagrJson === null)도
-    // 예외 없이 전 권역이 하나의 폴백·퇴화 그룹이 된다 — 그것이 정직한 판독이며
+    // 감지 2·3) — 잔여 패스 앞(정규화·k 패스 뒤)의 값으로 판정한다. 저장 셀을 쓰면
+    // 동률 묶음이 잔여보다 클 때 앞쪽 셀만 움직여 같았던 권역이 갈려 마커가
+    // 사라진다(균등 6권역 시뮬레이션에서 약 80%). 저장 셀의 합은 앵커와 격자 위에서
+    // 같다(preResidualBaseline은 판정용 사본일 뿐 저장되지 않는다). 호출이 실패한
+    // 실행(step 3 또는 step 4가 null)도 예외 없이 폴백 기원·퇴화 그룹으로 읽힌다 —
+    // 그것이 정직한 판독이며
     // 특별 케이스는 없다. 값 수선(지터·재분배)은 금지 — 기록과 표기만 한다.
     markDegenerateRegions(
       regions,
-      baseline2026,
+      reconciled.preResidualBaseline ?? baseline2026,
       cagrBase,
       segs.map((s) => s.code),
     );
-    for (const r of regions) r.valueOrigin = regionFallbackCell.get(r.code) ? "fallback" : "llm";
     // 정직 표기 — 퇴화 그룹은 동일 값 사실을, 그룹에 끼지 못한 폴백 권역은 폴백
     // 사실을 이름으로 밝힌다(폴백 셀은 LLM 추정이 아니다). 요약 본문은 LLM이 다시
     // 쓰므로 저장된 문자열에 직접 덧붙인다(step 2 실질 단일 소스 가드와 같은 패턴).
@@ -1311,10 +1478,25 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       industry,
       4,
       "셀별 CAGR·시나리오 밴드",
-      `${REGIONS.length * segs.length}개 셀 CAGR·기준선 확정(앵커 ${anchorTotal.toFixed(2)}B 스케일 보정). 밴드 오버라이드 ${Object.keys(bandOverrides).length}개.`,
+      `${REGIONS.length * segs.length}개 셀 CAGR 확정, 기준선은 step 3 가중치×믹스 유도(앵커 ${anchorTotal.toFixed(2)}B 기준). 밴드 오버라이드 ${Object.keys(bandOverrides).length}개.`,
     );
     // 요약은 summarize 반환 후 저장 문자열에 직접 덧붙인다 — LLM 재작성에
-    // 뭉개지지 않고 퇴화·폴백 사실이 보장된다(step 2 가드와 같은 패턴).
+    // 뭉개지지 않고 기계적 사실(라운딩 재정합 k·격자 잔여·저장 합계)과 퇴화·폴백
+    // 사실이 보장된다(step 2 가드와 같은 패턴). 저장 합계가 격자 위에서 앵커와
+    // 같을 때만 "같다"고 쓴다 — k 한 패스만으로는 같아지지 않으므로 정합을
+    // 미리 주장하지 않는다.
+    if (reconciled.k !== null) {
+      s4.summary +=
+        ` 기계 산출: 가중치·믹스 유도 기준선 — 라운딩 재정합 k ${reconciled.k.toFixed(3)}` +
+        (reconciled.residualUnits
+          ? ` · 라운딩 잔여 ${reconciled.residualUnits}격자(0.001B) 격자 단위 분배(동률 묶음 우선)`
+          : "") +
+        (reconciled.exact
+          ? ` → 저장 합계 ${reconciled.storedTotal.toFixed(3)}B = 앵커 $${anchorTotal.toFixed(2)}B(0.001B 격자 기준)`
+          : ` → 저장 합계 ${reconciled.storedTotal.toFixed(3)}B ≠ 앵커 $${anchorTotal.toFixed(2)}B(0.001B 격자 정합 불가)`);
+    } else {
+      s4.summary += ` 기계 산출: 유도 기준선 합계 0 — 정합 미실행(모든 셀이 0.001B 격자 해상도 미만)`;
+    }
     if (degeneracyNote) s4.summary += degeneracyNote;
     stepSummaries.push({
       step: 4,
