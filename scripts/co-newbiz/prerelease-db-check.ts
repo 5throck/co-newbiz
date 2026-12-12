@@ -1,5 +1,15 @@
 #!/usr/bin/env bun
-// @version 1.0.0
+// @version 1.2.0
+// v1.2.0 (2026-12-12, design docs/designs/2026-12-12-prerelease-wal-quiescent-copy-design.md):
+//           every source mode now initializes SQLite's coordination files on its
+//           own disposable copy before the read-only checks, because a cleanly
+//           stopped container leaves a WAL database without -shm and a read-only
+//           open of that copy failed with SQLITE_CANTOPEN (today's production
+//           deployment hit this on --source live and --source backup-copy). The
+//           source fingerprint comparison (device/inode/size/timestamps + sha256)
+//           now guards every mode, not only --verified-standalone-backup.
+// v1.1.0 (2026-12-11): adds --verified-standalone-backup (attested standalone
+//           backup; private writable coordination handle confined to the copy).
 /**
  * prerelease-db-check.ts - read-only pre-release DB checks (ADR-0209 follow-up,
  * design docs/designs/2026-12-09-prerelease-db-checks-design.md).
@@ -14,12 +24,18 @@
  * Safety rules (conservative reading of the design):
  *  - --db is REQUIRED and is never defaulted from the environment, so the script
  *    can never open a production file the operator did not name.
- *  - The named file and sidecars are copied into a private temporary directory.
+ *  - The named file and sidecars are copied into a private temporary directory,
+ *    and every mode then initializes SQLite's coordination files on that
+ *    disposable copy with a short writable open before the read-only checks
+ *    open it: a cleanly stopped container leaves a WAL database with no -shm,
+ *    and a read-only open of such a copy fails with SQLITE_CANTOPEN. The named
+ *    source, its sidecars and its bytes are never written - device, inode,
+ *    size, timestamps and sha256 are compared before and after the copy.
  *    With --verified-standalone-backup, the operator attests that an online
  *    backup is complete and self-contained; this is not established by this
- *    program. A writable handle initializes only the disposable copy; the
- *    check queries use a separate read-only handle. A nonempty source WAL is
- *    refused in this mode. The legacy live path is not an atomic snapshot.
+ *    program. A nonempty source WAL is refused in this mode. The legacy live
+ *    path is not an atomic snapshot; a source that changes while it is being
+ *    copied fails closed instead of certifying a mixed copy.
  *  - Output is aggregate counts and fixed enum strings. No ids, names or rows.
  *  - Existing link cycles are reported, never repaired. Nothing is ever fixed.
  *  - Edge checks read LIVE rows only (ADR-0210, live = superseded_by IS NULL) through the
@@ -49,7 +65,7 @@ import { basename, join } from "node:path";
 import { findClosingPath, type CycleEdge } from "../../db/lib/value-chain-cycle.ts";
 import { hasSupersedeColumns, LIVE_LINK_PREDICATE, loadLiveLinkEdges } from "../../db/lib/value-chain-link-live.ts";
 
-export const SCRIPT_VERSION = "1.1.0";
+export const SCRIPT_VERSION = "1.2.0";
 export const DEFAULT_MAX_AGE_HOURS = 72;
 const REPO_ROOT = join(import.meta.dirname, "../..");
 
@@ -373,37 +389,97 @@ export function copyStableBackup(source: string, dest: string, copy: typeof copy
     throw new Error("backup_changed_during_copy");
 }
 
+/** WAL sidecars a database may carry; both are copied, never written. */
+const SIDECARS = ["-wal", "-shm"] as const;
+
+/** A file's identity and bytes at one instant; proves a copy never wrote it. */
+interface SourceState {
+  dev: bigint;
+  ino: bigint;
+  size: bigint;
+  mtimeNs: bigint;
+  ctimeNs: bigint;
+  sha256: string;
+}
+
+function sourceState(path: string): SourceState | null {
+  if (!existsSync(path)) return null;
+  const s = statSync(path, { bigint: true });
+  return { dev: s.dev, ino: s.ino, size: s.size, mtimeNs: s.mtimeNs, ctimeNs: s.ctimeNs, sha256: fileHash(path) };
+}
+
+/** Fingerprints the database and every sidecar that exists, in a fixed order. */
+function sourceStates(dbPath: string): (SourceState | null)[] {
+  return [sourceState(dbPath), ...SIDECARS.map((ext) => sourceState(dbPath + ext))];
+}
+
+function sameSourceStates(before: (SourceState | null)[], after: (SourceState | null)[]): boolean {
+  return before.every((a, i) => {
+    const b = after[i] ?? null;
+    if (a === null || b === null) return a === b;
+    return (
+      a.dev === b.dev &&
+      a.ino === b.ino &&
+      a.size === b.size &&
+      a.mtimeNs === b.mtimeNs &&
+      a.ctimeNs === b.ctimeNs &&
+      a.sha256 === b.sha256
+    );
+  });
+}
+
+function sidecarHasContent(path: string): boolean {
+  return existsSync(path) && statSync(path).size > 0;
+}
+
+/**
+ * Initializes SQLite's coordination files on the DISPOSABLE copy only.
+ * A database left in WAL mode by a cleanly stopped writer has no -shm, and a
+ * read-only open of that copy fails with SQLITE_CANTOPEN. A short writable
+ * open, closed immediately, creates the sidecars the read-only handle needs.
+ * Nothing here can reach the named source: only the copy path is opened.
+ */
+function prepareDisposableCopy(dest: string): void {
+  const writer = new Database(dest, { readwrite: true });
+  try {
+    // Forces the header and the coordination files; every check query still
+    // runs through a separate read-only handle.
+    writer.query("SELECT 1 FROM sqlite_master LIMIT 1").get();
+  } finally {
+    writer.close();
+  }
+}
+
 /** Copies the database and its sidecars to a fresh temp dir; returns the copy path and a cleanup. */
-export function snapshot(dbPath: string, verifiedStandalone = false): { path: string; cleanup: () => void } {
+export function snapshot(
+  dbPath: string,
+  verifiedStandalone = false,
+  copy: typeof copyFileSync = copyFileSync,
+): { path: string; cleanup: () => void } {
   const dir = mkdtempSync(join(tmpdir(), "prerelease-db-check-"));
   const dest = join(dir, "check.db");
-  let keeper: Database | null = null;
   try {
-    if (verifiedStandalone && existsSync(dbPath + "-wal") && statSync(dbPath + "-wal").size > 0) {
-      throw new Error("active_wal_not_standalone");
-    }
+    if (verifiedStandalone && sidecarHasContent(`${dbPath}-wal`)) throw new Error("active_wal_not_standalone");
     if (verifiedStandalone) {
       copyStableBackup(dbPath, dest);
-      if (existsSync(dbPath + "-wal") && statSync(dbPath + "-wal").size > 0)
-        throw new Error("active_wal_not_standalone");
-      chmodSync(dest, 0o600);
-      // This writable handle is confined to the disposable copy and held open so
-      // SQLite can create WAL coordination files; all actual checks use readonly.
-      keeper = new Database(dest, { readwrite: true });
-      keeper.query("SELECT 1 FROM sqlite_master LIMIT 1").get();
+      if (sidecarHasContent(`${dbPath}-wal`)) throw new Error("active_wal_not_standalone");
     } else {
-      copyFileSync(dbPath, dest);
-      for (const ext of ["-wal", "-shm"]) if (existsSync(dbPath + ext)) copyFileSync(dbPath + ext, dest + ext);
+      const before = sourceStates(dbPath);
+      copy(dbPath, dest);
+      for (const ext of SIDECARS) if (existsSync(dbPath + ext)) copy(dbPath + ext, dest + ext);
+      // The attested path's guarantee, applied here too: what was read is what
+      // was copied, and the named source's bytes and identity are unchanged.
+      if (!sameSourceStates(before, sourceStates(dbPath))) throw new Error("source_changed_during_copy");
     }
+    chmodSync(dest, 0o600);
+    prepareDisposableCopy(dest);
     return {
       path: dest,
       cleanup: () => {
-        keeper?.close();
         rmSync(dir, { recursive: true, force: true });
       },
     };
   } catch (err) {
-    keeper?.close();
     rmSync(dir, { recursive: true, force: true });
     throw err;
   }
@@ -476,7 +552,8 @@ export function main(argv: string[]): number {
     return exitCodeFor(report);
   } catch (error) {
     const code =
-      error instanceof Error && ["active_wal_not_standalone", "backup_changed_during_copy"].includes(error.message)
+      error instanceof Error &&
+      ["active_wal_not_standalone", "backup_changed_during_copy", "source_changed_during_copy"].includes(error.message)
         ? error.message
         : "check_failed";
     console.log(JSON.stringify({ error: code }));

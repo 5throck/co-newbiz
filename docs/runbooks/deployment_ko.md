@@ -18,7 +18,9 @@ counterpart: deployment.md
 2. **테스트 스위트**: `bun test` — 실패 0건 필요.
 3. **감사 게이트**: `bun scripts/audit.ts` — 오류 0건 필요(경고는 검토하되 반드시 차단하지는 않음).
 4. **위협 모델 최신성 확인**: 이 릴리스가 신뢰 경계를 건드리는 경우(새 API 엔드포인트, 새 MCP 도구, 새 인증 경로), `docs/security/security-model.md` §2의 STRIDE 매트릭스와 §8의 검증 상태 테이블이 여전히 정확한지 확인 — 후속 작업이 아니라 같은 PR에서 갱신.
-5. **배포 전 DB 점검(조건부)**: 이 릴리스에 보호 장치(guard)나 사전 훅(pre-hook)이 있는 마이그레이션이 들어 있으면 `bun run db:prerelease-check --db <경로> --source backup-copy|live`를 실행합니다(설계 `docs/designs/2026-12-09-prerelease-db-checks-design.md` D3/D6). 이 점검은 읽기 전용입니다. 지정한 데이터베이스 파일을 임시 디렉터리로 복사해 복사본만 엽니다. `--db`와 `--source`는 모두 필수이며, 대기 중 마이그레이션을 판정하려면 `--expect-target <NNNN>`(이 릴리스가 더하는 가장 높은 마이그레이션)을 덧붙입니다. 먼저 가장 최근 백업 복사본(`--source backup-copy`)으로 돌리고, 전환 직전에 운영 데이터베이스(`--source live`)로 다시 돌립니다. 운영 실행은 사용자의 명시적 승인이 필요하며 PR에 기록합니다. 집계 JSON을 PR에 붙입니다. 집계 값만 붙이고 행 id는 절대 붙이지 않습니다. 종료 코드: `0` 진행, `1` 보류, `2` 실행 불가(증거가 없는 것은 통과가 아닙니다), `64` 잘못된 인자. `ship_0204: go`이거나, 표시된 항목에 대해 사람이 승인해 기록한 결정이 있을 때만 배포합니다. 배포 스크립트에서 이 단계를 강제하려면 JSON을 파일로 저장해 `bun scripts/deploy-web.ts --require-prerelease-evidence <파일>`에 넘깁니다(§8 "선택 증거 관문" 참조).
+5. **배포 전 DB 점검(조건부)**: 이 릴리스에 보호 장치(guard)나 사전 훅(pre-hook)이 있는 마이그레이션이 들어 있으면 `bun run db:prerelease-check --db <경로> --source backup-copy|live`를 실행합니다(설계 `docs/designs/2026-12-09-prerelease-db-checks-design.md` D3/D6). 이 점검은 읽기 전용입니다. 지정한 데이터베이스 파일과 그 사이드카를 비공개 임시 디렉터리로 복사해 복사본만 엽니다. `--db`와 `--source`는 모두 필수이며, 대기 중 마이그레이션을 판정하려면 `--expect-target <NNNN>`(이 릴리스가 더하는 가장 높은 마이그레이션)을 덧붙입니다. 먼저 가장 최근 백업 복사본(`--source backup-copy`)으로 돌리고, 전환 직전에 운영 데이터베이스(`--source live`)로 다시 돌립니다. 운영 실행은 사용자의 명시적 승인이 필요하며 PR에 기록합니다. 집계 JSON을 PR에 붙입니다. 집계 값만 붙이고 행 id는 절대 붙이지 않습니다. 종료 코드: `0` 진행, `1` 보류, `2` 실행 불가(증거가 없는 것은 통과가 아닙니다), `64` 잘못된 인자. `ship_0204: go`이거나, 표시된 항목에 대해 사람이 승인해 기록한 결정이 있을 때만 배포합니다. 배포 스크립트에서 이 단계를 강제하려면 JSON을 파일로 저장해 `bun scripts/deploy-web.ts --require-prerelease-evidence <파일>`에 넘깁니다(§8 "선택 증거 관문" 참조).
+
+   **한가한(quiescent) WAL 데이터베이스에는 `-shm`이 없습니다.** 컨테이너가 정상 종료하면 write-ahead log를 체크포인트하고 `-shm` 조정 파일을 지웁니다. 그래서 운영자가 복사하는 데이터베이스는 사이드카가 없는 WAL 모드 파일이고, 이런 복사본을 읽기 전용으로 열면 SQLite가 `SQLITE_CANTOPEN`으로 실패합니다. `prerelease-db-check.ts` 1.2.0부터는 점검기 자신이 이를 처리합니다. 모든 소스 모드에서 **일회용 복사본**에만 조정 파일을 초기화하고(짧은 쓰기 가능 오픈 후 닫고, 그다음 읽기 전용 점검), `--verified-standalone-backup`에만 한정하지 않습니다. 지정한 원본 파일과 사이드카, 그 바이트는 절대 수정되지 않습니다. 점검기는 복사 전후로 원본의 device, inode, 크기, 타임스탬프, SHA-256을 비교하고 하나라도 달라지면 실패로 닫습니다(fail closed). 1.2.0 이전에는 `--source live`와 `--source backup-copy` 모두 이 문제를 겪었고, 운영자가 복사본에 사이드카를 손으로 만들어 주어야 했습니다(2026-12-12 운영 배포). `--verified-standalone-backup`의 더 엄격한 의미는 그대로입니다. 이 모드는 원본 WAL이 비어 있지 않으면 거부합니다.
 
 ## 2. 빌드 (개발 / 직접 프로세스)
 
@@ -30,10 +32,51 @@ Next.js 자체 빌드가 하나의 프로세스에서 `/api/**`(Route Handlers)�
 
 ## 3. 데이터베이스
 
-0. **배포 전 DB 점검** — §1의 5단계에 해당하면 아래 백업보다 먼저 실행합니다. 그러면 보류된 릴리스가 마이그레이션이 돌기 전에 멈춥니다.
+0. **배포 전 DB 점검** — §1의 5단계에 해당하면 아래 백업보다 먼저 실행합니다. 그러면 보류된 릴리스가 마이그레이션이 돌기 전에 멈춥니다. 정상 종료한 컨테이너는 WAL 모드 데이터베이스를 `-shm` 사이드카 없이 남깁니다. 스크립트 1.2.0부터는 점검기가 일회용 복사본에만 SQLite 조정 파일을 초기화하므로 `--source live`와 `--source backup-copy` 모두 사이드카를 손으로 만들지 않아도 그 형태에서 실행되며, 지정한 원본은 수정되지 않습니다(복사 전후로 원본 지문을 비교합니다).
 1. **마이그레이션 직전에 백업** (`docs/runbooks/backup-restore.md` §2-3) — 이것이 릴리스의 롤백 계획이며 시간 압박 속에서 생략될 수 있는 별도 단계가 아닙니다.
 2. `bun scripts/co-newbiz/newbiz.ts db:migrate` — 대기 중인 `db/migrations/*.sql`을 파일명 순서로 적용.
-3. 이 릴리스의 모든 신규 마이그레이션에 `@reversible: true|false` 태그가 있는지 확인(`db-migration-governance`) — 되돌릴 수 없는 마이그레이션은 release-engineer + dba 공동 서명이 필요하며 이 단계 이전이 아니라 이전에 획득해야 합니다.
+3. 이 릴리스의 모든 신규 마이그레이션에 `@reversible: true|false` 태그가 있는지 확인(`db-migration-governance`) — 되돌릴 수 없는 마이그레이션은 release-engineer + dba 공동 서명이 필요하며 이 단계 이전에, 이후가 아니라 이전에 획득해야 합니다.
+
+### 마이그레이션 먼저, 코드 나중 (컨테이너 릴리스)
+
+`bun scripts/deploy-web.ts`는 순서를 보장할 수 없습니다. 이미지를 빌드(또는 pull)한 뒤 `docker compose up -d`를 실행하고, 컨테이너 부팅이 대기 중 마이그레이션을 적용하기 때문입니다. 릴리스가 새 코드가 트래픽을 받기 **전에** 마이그레이션해야 한다면 운영 호스트에서 다음 순서로 실행합니다.
+
+```bash
+# 1. 쓰기 주체 중지: 이후 볼륨 데이터베이스에 쓰는 프로세스가 없습니다
+docker compose stop web
+
+# 2. 롤백 산출물: 한가한 데이터베이스와 그 사이드카.
+#    --entrypoint sh로 서비스 진입점(과 그 자체 백업)을 이 일회용 컨테이너에서
+#    제외하므로 산출물은 정확히 하나만 생깁니다.
+ts=$(date +%Y%m%d-%H%M%S)
+docker compose run --rm --no-deps --entrypoint sh -w /repo web -c "
+  cp /repo/db/data/co-newbiz.sqlite /backups/pre-deploy-$ts.db
+  cp /repo/db/data/co-newbiz.sqlite-wal /backups/pre-deploy-$ts.db-wal 2>/dev/null
+  cp /repo/db/data/co-newbiz.sqlite-shm /backups/pre-deploy-$ts.db-shm 2>/dev/null
+  exit 0"
+
+# 3. 백업에 대한 배포 전 점검, 이어서 운영 데이터베이스 복사본에 대한 점검
+bun run db:prerelease-check --db backups/pre-deploy-$ts.db --source backup-copy --expect-target <NNNN> > <backup-report.json>
+bun run db:prerelease-check --db db/data/co-newbiz.sqlite --source live --expect-target <NNNN> > <live-report.json>
+
+# 4. 새 이미지로 일회용 컨테이너에서 마이그레이션 적용
+CO_NEWBIZ_REVISION=$(git rev-parse HEAD) docker compose build web
+docker compose run --rm --no-deps -w /repo web bun scripts/co-newbiz/newbiz.ts db:migrate
+
+# 5. 새 코드가 서비스하기 전에 읽기 전용 질의로 확인
+#    (새 테이블·인덱스 존재, PRAGMA integrity_check, 기대 행 수)
+
+# 6. 코드 배포, 판정은 헬스 체크에 맡깁니다
+bun scripts/deploy-web.ts --build --require-prerelease-evidence <live-report.json>
+curl -s http://127.0.0.1:7749/api/health
+```
+
+4단계의 `-w /repo`는 필수입니다. 서비스 자체의 작업 디렉터리는 `/repo/app/web-next`인데 마이그레이션 CLI와 `db/migrations`는 저장소 루트에 있습니다. 4단계는 새 이미지가 이미 있어야 하므로 빌드가 마이그레이션보다 앞섭니다. 6단계의 `--build`는 같은 태그를 캐시에서 다시 빌드합니다. 4단계 컨테이너는 서비스 진입점을 실행하므로 마이그레이션 전에 자체 `backups/pre-deploy-<stamp>.db`도 하나 남깁니다. 그 복사본도 마이그레이션 전이지만, 릴리스 기록에 남기는 산출물은 2단계 파일입니다.
+
+2026-12-12 배포에서 확인한 경고 두 가지입니다.
+
+- **새 컨테이너의 진입점(entrypoint) 백업은 롤백 산출물이 아닙니다.** `docker/entrypoint.sh`는 컨테이너가 시작할 때 데이터베이스를 복사하는데, 이 순서에서는 그 시점이 4단계 이후입니다. 즉 그 복사본은 이미 마이그레이션된 상태이고, 복원하면 이전 코드가 새 스키마를 받게 됩니다. 롤백 산출물은 2단계 복사본입니다. 마이그레이션 이후에 만들어진 `backups/pre-deploy-<stamp>.db`를 마이그레이션 전 백업이라고 부르면 안 됩니다.
+- **코드 롤백에 재빌드가 필요할 수 있습니다.** 배포가 성공하면 `deploy-web.ts`는 밀려난 이미지 세대를 정리합니다(실행 중인 이미지와 그 이전 한 세대만 남깁니다). 같은 태그를 로컬 `--build`로 빌드하면 세대가 하나 늘어나므로, 이전에 배포했던 이미지가 없어질 수 있습니다. 먼저 레이블을 확인하고(`docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/5throck/co-newbiz-web:latest`, §8), 이전 세대가 없으면 이전 커밋을 다시 빌드합니다(`git switch --detach <이전-sha>`, `CO_NEWBIZ_REVISION=<이전-sha> docker compose build web`).
 
 ## 4. 서버 시작
 
@@ -68,7 +111,7 @@ MCP 서버는 각 AI 클라이언트 자체의 설정(Claude Code는 `.mcp.json`
 
 배포는 ADR-0014 규율과 일대일로 대응합니다:
 
-1. **마이그레이션 전 백업** — §1의 5단계에 해당하면 먼저 배포 전 DB 점검을 실행합니다(복사본을 읽으므로 진입점 백업에 영향이 없습니다). 그다음 `docker/entrypoint.sh`는 기존 데이터베이스가 있는 상태의 모든 컨테이너 시작에서 SQLite 파일(WAL/SHM 사이드카 포함; 서버가 아직 실행 중이 아니므로 단순 복사가 일관된 스냅샷)을 `backups/pre-deploy-<timestamp>.db`로 복사합니다.
+1. **마이그레이션 전 백업** — §1의 5단계에 해당하면 먼저 배포 전 DB 점검을 실행합니다(복사본을 읽으므로 진입점 백업에 영향이 없습니다). 그다음 `docker/entrypoint.sh`는 기존 데이터베이스가 있는 상태의 모든 컨테이너 시작에서 SQLite 파일(WAL/SHM 사이드카 포함; 서버가 아직 실행 중이 아니므로 단순 복사가 일관된 스냅샷)을 `backups/pre-deploy-<timestamp>.db`로 복사합니다. 릴리스가 새 코드가 서비스하기 전에 마이그레이션해야 한다면 §3의 "마이그레이션 먼저, 코드 나중" 순서를 사용하십시오. 그 경우 진입점 복사본은 마이그레이션 **이후**에 만들어지므로 롤백 산출물이 아닙니다.
 2. **마이그레이션** — 서버 부팅이 대기 중인 마이그레이션을 자동 적용합니다(`CO_NEWBIZ_BOOTSTRAP_MIGRATIONS=auto`, `app/web-next/instrumentation.ts`). 새 볼륨의 첫 부팅은 첫 관리자 계정도 부트스트랩합니다(무작위 비밀번호는 `<data-dir>/bootstrap-admin-password.txt` 파일에 권한 0600으로 한 번 기록됩니다 — 컨테이너 안에서 확인: `docker exec co-newbiz-web cat /repo/db/data/bootstrap-admin-password.txt`, 첫 로그인 후 파일을 삭제하십시오. 컨테이너 로그에는 절대 기록되지 않습니다).
 3. **직후 헬스 체크** — `bun scripts/deploy-web.ts`는 `http://127.0.0.1:7749/api/health`를 폴링하며 통과하지 못하면 롤백 힌트와 함께 실패합니다. 실패 시: 이전 이미지를 되돌리고(스크립트가 정확한 `docker tag` 명령을 출력) DB 쪽은 §6을 따릅니다 — 코드 롤백과 DB 롤백은 여전히 분리되고 순서화된 작업입니다.
 
