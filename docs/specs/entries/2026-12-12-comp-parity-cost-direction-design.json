@@ -1,0 +1,10 @@
+{
+  "id": "2026-12-12-comp-parity-cost-direction-design",
+  "title": "comp parity cost direction design",
+  "file": "docs/designs/2026-12-12-comp-parity-cost-direction-design.md",
+  "status": "approved",
+  "source": "manual",
+  "created": "2026-12-12",
+  "last_updated": "2026-12-12",
+  "review_notes": "Approved by the user by chat on 2026-12-12 (D1-D9); decision record DEC-20261212-11. Registered at status approved in the functional PR; the ADR-0213 acceptance, its README row, SKILL.md 1.1.0 and the implemented flip follow in the docs-only PR (design section 11)"
+}

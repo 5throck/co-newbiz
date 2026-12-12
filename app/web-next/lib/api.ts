@@ -482,12 +482,16 @@ export interface ManagementPackageRow {
   value_impact: number | null;
 }
 
-// comp_benchmark — aggregate-only pay-parity rows (never individual rows).
+// comp_benchmark — aggregate-only pay-parity rows (never individual rows). The
+// headcount is per side (design 2026-12-12-comp-parity-cost-direction-design):
+// `acquirer_headcount = 0` marks a row backfilled by migration 0207 under the
+// acquiree-only interpretation and awaiting re-entry.
 export interface CompBenchmarkRow {
   id: string;
   job_family: string;
   grade: string | null;
-  headcount: number | null;
+  acquirer_headcount: number;
+  target_headcount: number;
   target_median: number | null;
   acquirer_median: number | null;
   gap_pct: number | null;

@@ -109,32 +109,103 @@ afterAll(() => {
 });
 
 describe("comp-parity — ADR-0027 upward-bias harmonization cost (T-20261209-002)", () => {
-  // Two-direction sign test on the LIVE route: the modeled cost must rise (or
-  // stay flat at the floor) in both comparison directions and a higher-paying
-  // target must never lower it. The old (target − acquirer) formula returned
-  // −48M for the acquirer-higher case — a saving on a cost line.
+  // Two-direction sign test on the LIVE route (design
+  // 2026-12-12-comp-parity-cost-direction-design): the cost is a FULL-POPULATION
+  // figure over per-side headcounts, so BOTH comparison directions must store a
+  // positive delta. The landed 1.0.0 shape reported 0 whenever the acquirer paid
+  // more — the classic M&A case — and this block pins the corrected direction
+  // against a real database, not just the pure helper.
   test("target-higher row models the uplift to the target floor", async () => {
     const res = await req(`/api/projects/${projectId}/comp-parity`, json(analystCookie, {
-      job_family: "생산운영", grade: "P4", headcount: 12, target_median: 85_000_000, acquirer_median: 78_000_000,
+      job_family: "생산운영", grade: "P4", acquirer_headcount: 12, target_headcount: 8,
+      target_median: 85_000_000, acquirer_median: 78_000_000,
     }));
     expect(res.status).toBe(201);
     const { data } = await res.json();
-    expect(data.annual_cost_delta).toBe(84_000_000); // (85M − 78M) × 12, floor = target
+    expect(data.annual_cost_delta).toBe(84_000_000); // (85M − 78M) × 12 acquirer heads, floor = target
     expect(data.gap_pct).toBe(-8.97); // signed comparison metric (percentage points)
   });
 
-  test("acquirer-higher row models zero uplift, never a negative cost", async () => {
+  test("acquirer-higher row models a positive cost on the target population (64M shape)", async () => {
     const res = await req(`/api/projects/${projectId}/comp-parity`, json(analystCookie, {
-      job_family: "품질관리", grade: "P3", headcount: 6, target_median: 70_000_000, acquirer_median: 78_000_000,
+      job_family: "품질관리", grade: "P3", acquirer_headcount: 12, target_headcount: 8,
+      target_median: 70_000_000, acquirer_median: 78_000_000,
     }));
     expect(res.status).toBe(201);
     const { data } = await res.json();
-    expect(data.annual_cost_delta).toBe(0); // acquirer is already at the floor; never −48M
+    expect(data.annual_cost_delta).toBe(64_000_000); // 0 + (78M − 70M) × 8 target heads; was 0 before
     expect(data.gap_pct).toBe(10.26);
     const rows = db
       .query("SELECT job_family, annual_cost_delta FROM comp_benchmark WHERE project_id = ? ORDER BY job_family")
       .all(projectId) as { job_family: string; annual_cost_delta: number }[];
     for (const row of rows) expect(row.annual_cost_delta).toBeGreaterThanOrEqual(0);
+    expect(rows.find((r) => r.job_family === "품질관리")?.annual_cost_delta).toBe(64_000_000);
+    expect(count("SELECT COUNT(*) AS c FROM audit_log WHERE action = 'comp_benchmark.recorded'")).toBe(2);
+  });
+
+  test("a legacy headcount-only body is refused by name, never silently aliased", async () => {
+    const res = await req(`/api/projects/${projectId}/comp-parity`, json(analystCookie, {
+      job_family: "생산운영", grade: "P4", headcount: 12, target_median: 70_000_000, acquirer_median: 78_000_000,
+    }));
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe("invalid_request");
+    expect(body.error.message).toContain("acquirer_headcount");
+    expect(body.error.message).toContain("target_headcount");
+    expect(count("SELECT COUNT(*) AS c FROM comp_benchmark WHERE job_family = '생산운영' AND project_id = ?", projectId)).toBe(1);
+  });
+
+  test("per-side k-anonymity: 4 on either side is refused with the side named, 5 is accepted", async () => {
+    const lowAcquirer = await req(`/api/projects/${projectId}/comp-parity`, json(analystCookie, {
+      job_family: "연구개발", grade: "P2", acquirer_headcount: 4, target_headcount: 8,
+      target_median: 70_000_000, acquirer_median: 78_000_000,
+    }));
+    expect(lowAcquirer.status).toBe(400);
+    expect((await lowAcquirer.json()).error.message).toContain("acquirer_headcount");
+
+    const lowTarget = await req(`/api/projects/${projectId}/comp-parity`, json(analystCookie, {
+      job_family: "연구개발", grade: "P2", acquirer_headcount: 8, target_headcount: 4,
+      target_median: 70_000_000, acquirer_median: 78_000_000,
+    }));
+    expect(lowTarget.status).toBe(400);
+    expect((await lowTarget.json()).error.message).toContain("target_headcount");
+
+    // Both sides are required: the acquiree-only shape is the legacy special case,
+    // not something a new entry may claim.
+    expect((await req(`/api/projects/${projectId}/comp-parity`, json(analystCookie, {
+      job_family: "연구개발", grade: "P2", target_headcount: 8, target_median: 70_000_000, acquirer_median: 78_000_000,
+    }))).status).toBe(400);
+
+    const atFloor = await req(`/api/projects/${projectId}/comp-parity`, json(analystCookie, {
+      job_family: "연구개발", grade: "P2", acquirer_headcount: 5, target_headcount: 5,
+      target_median: 70_000_000, acquirer_median: 78_000_000,
+    }));
+    expect(atFloor.status).toBe(201);
+    expect((await atFloor.json()).data.annual_cost_delta).toBe(40_000_000); // (78 − 70) × 5
+  });
+
+  test("GET returns both headcounts and flags legacy rows for re-entry", async () => {
+    // A legacy-shaped row (acquirer_headcount = 0) is what migration 0207 backfills;
+    // the route cannot create one, so seed it directly.
+    db.run(
+      `INSERT INTO comp_benchmark (id, project_id, job_family, grade, acquirer_headcount, target_headcount, target_median, acquirer_median, gap_pct, annual_cost_delta)
+       VALUES (?, ?, '레거시직군', 'P1', 0, 8, 70000000, 78000000, 10.26, 64000000)`,
+      ["legacy-row-1", projectId],
+    );
+    const res = await req(`/api/projects/${projectId}/comp-parity`, { headers: { cookie: analystCookie } });
+    expect(res.status).toBe(200);
+    const { data, meta } = await res.json();
+    const rows = data.parity as Array<Record<string, unknown>>;
+    expect(meta.parity).toBe(rows.length);
+    for (const r of rows) {
+      expect(r).toHaveProperty("acquirer_headcount");
+      expect(r).toHaveProperty("target_headcount");
+      expect(r).not.toHaveProperty("headcount");
+    }
+    const legacy = rows.find((r) => r.job_family === "레거시직군");
+    expect(legacy).toMatchObject({ acquirer_headcount: 0, target_headcount: 8, legacy_row: 1 });
+    const fresh = rows.find((r) => r.job_family === "품질관리");
+    expect(fresh).toMatchObject({ acquirer_headcount: 12, target_headcount: 8, legacy_row: 0 });
   });
 });
 

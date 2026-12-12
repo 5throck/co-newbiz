@@ -14,10 +14,19 @@ const PKG_COL_PCT_ACT = [14, 18, 18, 12, 14, 24] as const;
 const PKG_COL_PCT_RO = [18, 24, 22, 14, 22] as const;
 
 // 경영진 보상·임금 형평 (hr-integration-agent) — Wave 0 REST B9.
-// 집계 전용 (k-익명성 ≥5) + 경영진 참조만 노출 (SEC-05, 개인 노출 없음).
+// 집계 전용 (k-익명성 ≥5, 양쪽 인원 각각) + 경영진 참조만 노출 (SEC-05, 개인 노출 없음).
 // 2026-10-21: 경영진 보상 패키지 사람 입력(POST comp-parity/packages — brownfield-dd
 // step 7, ma-04~06)과 CoC 트리거 패키지의 조사내역(dd_finding) 등록 버튼.
-interface Parity { job_family: string; grade: string | null; headcount: number; target_median: number; acquirer_median: number; gap_pct: number; annual_cost_delta: number }
+// 2026-12-12 (design 2026-12-12-comp-parity-cost-direction-design): 인원수는 양쪽(인수사·피인수사)
+// 으로 나뉘고, 표는 연간 조화 비용을 보여 준다 — 결함이 보이지 않았던 이유 중 하나가 화면이
+// 계산 결과를 표시하지 않았다는 것이다. 기존 행(acquirer_headcount = 0)은 재입력 안내를 단다.
+interface Parity {
+  job_family: string; grade: string | null;
+  acquirer_headcount: number; target_headcount: number;
+  target_median: number; acquirer_median: number;
+  gap_pct: number; annual_cost_delta: number;
+  legacy_row: number;
+}
 interface Pkg { id: string; executive_ref: string; role_title: string; base_pay: number; coc_trigger: number; coc_payout_estimate: number | null; accelerated_vesting: number; non_compete_months: number | null; flight_risk: string | null; value_impact: number | null }
 
 const EMPTY_PKG = { executive_ref: "", role_title: "", base_pay: "", coc_trigger: false, coc_payout_estimate: "", accelerated_vesting: false, non_compete_months: "", flight_risk: "", evidence_ref: "" };
@@ -32,7 +41,7 @@ function CompView() {
 
   const { me } = useAuth();
   const canAct = canWriteProject(me?.role);
-  const [entry, setEntry] = useState({ job_family: "", grade: "", headcount: "", target_median: "", acquirer_median: "" });
+  const [entry, setEntry] = useState({ job_family: "", grade: "", acquirer_headcount: "", target_headcount: "", target_median: "", acquirer_median: "" });
   const [entryErr, setEntryErr] = useState<string | null>(null);
   const [entryMsg, setEntryMsg] = useState<string | null>(null);
   const [entryBusy, setEntryBusy] = useState(false);
@@ -94,11 +103,12 @@ function CompView() {
     setEntryErr(null); setEntryMsg(null);
     try {
       await api.post(`/api/projects/${encodeURIComponent(id)}/comp-parity`, {
-        job_family: entry.job_family, grade: entry.grade, headcount: Number(entry.headcount),
+        job_family: entry.job_family, grade: entry.grade,
+        acquirer_headcount: Number(entry.acquirer_headcount), target_headcount: Number(entry.target_headcount),
         target_median: Number(entry.target_median), acquirer_median: Number(entry.acquirer_median),
       });
       setEntryMsg(t("paritySaved"));
-      setEntry({ job_family: "", grade: "", headcount: "", target_median: "", acquirer_median: "" });
+      setEntry({ job_family: "", grade: "", acquirer_headcount: "", target_headcount: "", target_median: "", acquirer_median: "" });
       load();
     } catch (err) {
       setEntryErr(err instanceof Error ? err.message : t("saveFailed"));
@@ -171,12 +181,13 @@ function CompView() {
         {canAct && (
           <section className="market-section" aria-label={t("parityFormSectionAria")}>
             <h2 className=" mb-2">{t("parityFormHeading")}</h2>
-            <form className="grid gap-2 md:grid-cols-5" onSubmit={submitEntry}>
+            <form className="grid gap-2 md:grid-cols-6" onSubmit={submitEntry}>
               <label className="grid gap-1 text-sm">{t("lblJobFamily")}<input className="form-input" value={entry.job_family} onChange={(e) => setEntry({ ...entry, job_family: e.target.value })} placeholder={t("phJobFamily")} required /></label>
               <label className="grid gap-1 text-sm">{t("lblGrade")}<input className="form-input" value={entry.grade} onChange={(e) => setEntry({ ...entry, grade: e.target.value })} placeholder={t("phGrade")} required /></label>
-              <label className="grid gap-1 text-sm">{t("lblHeadcount")}<input className="form-input" inputMode="numeric" value={entry.headcount} onChange={(e) => setEntry({ ...entry, headcount: e.target.value })} placeholder="5" required /></label>
-              <label className="grid gap-1 text-sm">{t("lblTargetMedian")}<input className="form-input" inputMode="numeric" value={entry.target_median} onChange={(e) => setEntry({ ...entry, target_median: e.target.value })} placeholder="4800000" required /></label>
-              <label className="grid gap-1 text-sm">{t("lblAcquirerMedian")}<input className="form-input" inputMode="numeric" value={entry.acquirer_median} onChange={(e) => setEntry({ ...entry, acquirer_median: e.target.value })} placeholder="5200000" required /></label>
+              <label className="grid gap-1 text-sm">{t("lblAcquirerHeadcount")}<input className="form-input" inputMode="numeric" value={entry.acquirer_headcount} onChange={(e) => setEntry({ ...entry, acquirer_headcount: e.target.value })} placeholder="12" required /></label>
+              <label className="grid gap-1 text-sm">{t("lblTargetHeadcount")}<input className="form-input" inputMode="numeric" value={entry.target_headcount} onChange={(e) => setEntry({ ...entry, target_headcount: e.target.value })} placeholder="8" required /></label>
+              <label className="grid gap-1 text-sm">{t("lblTargetMedian")}<input className="form-input" inputMode="numeric" value={entry.target_median} onChange={(e) => setEntry({ ...entry, target_median: e.target.value })} placeholder="85000000" required /></label>
+              <label className="grid gap-1 text-sm">{t("lblAcquirerMedian")}<input className="form-input" inputMode="numeric" value={entry.acquirer_median} onChange={(e) => setEntry({ ...entry, acquirer_median: e.target.value })} placeholder="78000000" required /></label>
               <button className="btn-ghost btn-sm justify-self-start" type="submit" disabled={entryBusy}>{entryBusy ? t("saving") : t("save")}</button>
             </form>
             {entryErr && <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mt-1">✕ {entryErr}</p>}
@@ -193,17 +204,28 @@ function CompView() {
             // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
             <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
               <table className="data-table" aria-label={t("parityTableAria")}>
-                <thead><tr><th>{t("thJobFamily")}</th><th className="col-num">{t("thTargetMedian")}</th><th className="col-num">{t("thAcquirerMedian")}</th><th className="col-num">{t("thGap")}</th></tr></thead>
+                <thead><tr><th>{t("thJobFamily")}</th><th className="col-num">{t("thTargetMedian")}</th><th className="col-num">{t("thAcquirerMedian")}</th><th className="col-num">{t("thGap")}</th><th className="col-num">{t("thAcquirerHeadcount")}</th><th className="col-num">{t("thTargetHeadcount")}</th><th className="col-num">{t("thAnnualCostDelta")}</th></tr></thead>
                 <tbody>{data.parity.map((r, i) => (
                   <tr key={i}>
-                    <td className="font-semibold">{r.job_family}{r.grade ? ` (${r.grade})` : ""}</td>
+                    <td className="font-semibold">
+                      {r.job_family}{r.grade ? ` (${r.grade})` : ""}
+                      {r.legacy_row === 1 && <span className="status-chip status-amber ml-2" title={t("legacyRowNote")}>{t("chipLegacy")}</span>}
+                    </td>
                     <td className="col-num tabular-nums">{fmt(r.target_median)}</td>
                     <td className="col-num tabular-nums">{fmt(r.acquirer_median)}</td>
                     <td className="col-num tabular-nums"><span className={`status-chip ${Math.abs(r.gap_pct) >= 10 ? "status-amber" : "status-green"}`}>{r.gap_pct > 0 ? "+" : ""}{r.gap_pct}%</span></td>
+                    <td className="col-num tabular-nums">{r.legacy_row === 1 ? "—" : fmt(r.acquirer_headcount)}</td>
+                    <td className="col-num tabular-nums">{fmt(r.target_headcount)}</td>
+                    <td className="col-num tabular-nums" title={r.legacy_row === 1 ? t("legacyRowNote") : undefined}>
+                      {fmt(r.annual_cost_delta)}{r.legacy_row === 1 ? " *" : ""}
+                    </td>
                   </tr>
                 ))}</tbody>
               </table>
             </div>
+          )}
+          {data?.parity.some((r) => r.legacy_row === 1) && (
+            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginTop: "0.5rem" }}>* {t("legacyRowNote")}</p>
           )}
           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginBottom: 0 }}>{t("unitNote")}</p>
         </section>
