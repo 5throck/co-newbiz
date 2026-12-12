@@ -487,6 +487,7 @@ Catalog table above — not skill references and not yet resolved as graph edges
 | `dec:DEC-20261212-09` | decision | `root/decision-record`, `root/systematic-market-sizing` | — | — |
 | `dec:DEC-20261212-10` | decision | `root/decision-record` | — | — |
 | `dec:DEC-20261212-11` | decision | `root/decision-record` | — | — |
+| `dec:DEC-20261213-01` | decision | `root/ci-triage`, `root/decision-record` | — | — |
 | `doc:AGENTS.md` | doc | `root/agent-lifecycle-manager`, `root/delegate-to-hub`, `root/skill-lifecycle-manager` | — | — |
 | `doc:CLAUDE.md` | doc | `root/meeting-facilitation` | — | — |
 | `doc:CODEX.md` | doc | `root/meeting-facilitation` | — | — |
