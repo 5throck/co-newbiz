@@ -1251,8 +1251,7 @@ UI: 정합 레거시 모형 → 배너 없음. 위반 레거시 모형 → 배�
 
 착지 전 실행 확인(2026-12-12): `tsc --noEmit` 통과, `typecheck-baseline` 새 오류 0, 해당 5개 테스트 파일
 144건 통과·실패 0, `biome check` 오류 0(경고는 기존 것), `lint:i18n` 0 위반, `validate:language` 0 위반,
-`audit.ts`·`audit.ts --spec-check` 통과. 이 조각은 PR 하나로 착지했고 번호는 스펙 등록 항목
-(`docs/specs/entries/2026-12-12-s1-consistency-design.json`)의 `review_notes`에 있다.
+`audit.ts`·`audit.ts --spec-check` 통과. 이 조각은 PR #1129 하나로 착지했다.
 
 ### 10.4 남은 것
 
