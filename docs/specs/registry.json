@@ -2411,6 +2411,16 @@
       "review_notes": "Implemented in PR #1127 (merged as e3c3de00)"
     },
     {
+      "id": "2026-12-13-auto-merge-explicit-opt-in-design",
+      "title": "auto merge explicit opt in design",
+      "file": "docs/designs/2026-12-13-auto-merge-explicit-opt-in-design.md",
+      "status": "approved",
+      "source": "manual",
+      "created": "2026-12-13",
+      "last_updated": "2026-12-13",
+      "review_notes": "PM decision DEC-20261213-01 (2026-12-13), recorded after PR #1133 was auto-merged by app/github-actions at 2026-12-12T17:27:40Z with no human decision. Approved and implemented in the same change: the workflow arms auto-merge only on the `automerge` label and disarms when the label is absent. That change touches .github/workflows/, so it is human-merged under ADR-0105."
+    },
+    {
       "id": "design-checklist",
       "title": "DESIGN CHECKLIST",
       "file": "docs/designs/DESIGN-CHECKLIST.md",
