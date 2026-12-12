@@ -26,7 +26,7 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `ci-triage` | 0.2.2 | active | pm | 2026-12-06 | - | - |
 | `commercial-due-diligence` | 1.2.1 | active | commercial-dd-agent | 2026-10-28 | — | Wave 5.8H — checklist cdd-01-08, no-narrative-only-finding rule; cdd-08 four-axis revenue quality |
 | `community-partnership-planning` | 1.1.0 | active | greenfield-agent | 2026-08-23 | — | Wave 5.8C — workforce-development partnerships and community-relations risk |
-| `compensation-harmonization-analysis` | 1.0.0 | active | hr-integration-agent | 2026-08-20 | — | Wave 5.8D — ADR-0027 bidirectional upward-bias verification rule |
+| `compensation-harmonization-analysis` | 1.1.0 | active | hr-integration-agent | 2026-12-13 | — | Wave 5.8D — ADR-0027 bidirectional upward-bias verification rule; 1.1.0 (ADR-0213) full-population cost per side, k≥5 per side, annual-salary basis |
 | `competitive-intelligence` | 1.1.1 | active | market-intelligence-agent | 2026-10-28 | — | Wave 5.8A reuse layer, adapted from Projects/co-consult |
 | `compliance-monitoring` | 1.1.1 | active | compliance-officer | 2026-10-27 | — | Wave 5.8B (design §9.2 merge) — absorbs governance-training-and-notice, governance-kpi-reporting |
 | `customer-attrition-risk` | 1.2.0 | active | customer-retention-agent | 2026-10-01 | — | Wave 5.8D — CoC-clause scan incl. retained-seller-as-supplier (pilot 002 F-2); pre/post-close concentration and recurrence |

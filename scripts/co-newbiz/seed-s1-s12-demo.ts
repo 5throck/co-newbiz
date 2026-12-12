@@ -1,4 +1,4 @@
-// @version 1.17.1
+// @version 1.17.2
 // Idempotent S1→S12 demo chain seeds — BROWNFIELD (seedS1ToS12Demo) and
 // GREENFIELD (seedGreenfieldS1ToS12Demo), one full lifecycle per track.
 //
@@ -17,6 +17,9 @@
 // (opportunity_deal_shape_evaluation, ADR-0201: one viable shape row with its rationale) so kill criterion #9 reads clean at pre_fs.
 // v1.17.0 (ADR-0194 item B): the greenfield demo project carries a human-recorded site announcement (site_announcement) and a reviewed
 // infra.plan_finalized = 'yes' with effective_on on or before the announcement date (dimension_input), so kill criterion #5 reads clean at fs.
+// v1.17.2 (design 2026-12-12-comp-parity-cost-direction-design): the two demo comp_benchmark rows carry per-side headcounts
+// (acquirer_headcount + target_headcount, migration 0207), and their gap_pct signs are corrected to compMedianGapPct's convention
+// (positive = the acquirer pays more) — the rows had stored the inverted sign since the demo chain was written.
 //
 // Usage:
 //   bun scripts/co-newbiz/seed-s1-s12-demo.ts [--db-path <path>]
@@ -801,20 +804,26 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
         ],
       );
     }
-    for (const [id, family, grade, headcount, targetMedian, acquirerMedian, gapPct, delta] of [
-      ["demo-s1-s12-comp-1", "생산운영", "P4", 12, 85000000, 78000000, 8.97, 84000000],
-      ["demo-s1-s12-comp-2", "품질관리", "P3", 6, 72000000, 70000000, 2.86, 12000000],
+    // Per-side headcounts since migration 0207 (design 2026-12-12-comp-parity-cost-direction-design):
+    // the harmonization cost is a full-population figure, so a demo row carries both sides. gap_pct is
+    // `compMedianGapPct`'s signed metric — positive = the acquirer pays more — so both rows are negative
+    // (the target pays more in each): 2026-12-13 corrects the inverted signs this seed had carried
+    // since the demo chain was written.
+    for (const [id, family, grade, acquirerHeadcount, targetHeadcount, targetMedian, acquirerMedian, gapPct, delta] of [
+      ["demo-s1-s12-comp-1", "생산운영", "P4", 12, 8, 85000000, 78000000, -8.97, 84000000],
+      ["demo-s1-s12-comp-2", "품질관리", "P3", 6, 8, 72000000, 70000000, -2.86, 12000000],
     ] as const) {
       db.run(
         `INSERT OR IGNORE INTO comp_benchmark
-         (id, project_id, job_family, grade, headcount, target_median, acquirer_median, gap_pct, annual_cost_delta, evidence_ref)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, project_id, job_family, grade, acquirer_headcount, target_headcount, target_median, acquirer_median, gap_pct, annual_cost_delta, evidence_ref)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           DEMO.projectId,
           family,
           grade,
-          headcount,
+          acquirerHeadcount,
+          targetHeadcount,
           targetMedian,
           acquirerMedian,
           gapPct,

@@ -109,7 +109,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<Envelope<T>
 export const api = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: unknown, options?: { headers?: Record<string, string> }) =>
-    request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined, ...(options?.headers ? { headers: options.headers } : {}) }),
+    request<T>(path, {
+      method: "POST",
+      body: body ? JSON.stringify(body) : undefined,
+      ...(options?.headers ? { headers: options.headers } : {}),
+    }),
   put: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined }),
   patch: <T>(path: string, body?: unknown) =>
@@ -482,16 +486,22 @@ export interface ManagementPackageRow {
   value_impact: number | null;
 }
 
-// comp_benchmark — aggregate-only pay-parity rows (never individual rows).
+// comp_benchmark — aggregate-only pay-parity rows (never individual rows). The
+// headcount is per side (design 2026-12-12-comp-parity-cost-direction-design):
+// a row with 0 on either side is the single-side special case — the acquiree-only
+// shape migration 0207 backfills (acquirer_headcount = 0) or its mirror — and
+// awaits re-entry; the route's GET returns `legacy_row` (1) for it.
 export interface CompBenchmarkRow {
   id: string;
   job_family: string;
   grade: string | null;
-  headcount: number | null;
+  acquirer_headcount: number;
+  target_headcount: number;
   target_median: number | null;
   acquirer_median: number | null;
   gap_pct: number | null;
   annual_cost_delta: number | null;
+  legacy_row: number;
 }
 
 // contract_coc_clause — the customer-attrition validator's structured record

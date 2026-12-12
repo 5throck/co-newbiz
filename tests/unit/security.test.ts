@@ -243,31 +243,50 @@ describe("security-model §7 item 4 — MNPI handling (FR-SEC-06)", () => {
 });
 
 describe("security-model §7 item 5 — comp_benchmark aggregate floor (FR-SEC-05)", () => {
-  const insertComp = (id: string, headcount: number) =>
+  // Per-side since migration 0207 (design 2026-12-12-comp-parity-cost-direction-design):
+  // each side's population is itself a reported aggregate, so each independently
+  // satisfies the k >= 5 floor — the floor's source is `policies/group/neb-policy.md`
+  // §2.6 (ADR-0174 records only the 0143 CHECK rebuild that implemented it). `0`
+  // means "side not modeled" (legacy backfill only; no API path writes it).
+  const insertComp = (id: string, acquirerHeadcount: number, targetHeadcount: number) =>
     db.run(
-      `INSERT INTO comp_benchmark (id, project_id, job_family, grade, headcount, target_median, acquirer_median, gap_pct, annual_cost_delta)
-       VALUES (?,'P1','eng','G5',?,100,90,10.0,1000)`,
-      [id, headcount],
+      `INSERT INTO comp_benchmark (id, project_id, job_family, grade, acquirer_headcount, target_headcount, target_median, acquirer_median, gap_pct, annual_cost_delta)
+       VALUES (?,'P1','eng','G5',?,?,100,90,10.0,1000)`,
+      [id, acquirerHeadcount, targetHeadcount],
     );
 
-  test("headcount 1..4 rows are rejected by the k=5 CHECK — individual granularity cannot be stored", () => {
-    expect(() => insertComp("K1", 1)).toThrow(/CHECK/);
-    expect(() => insertComp("K2", 2)).toThrow(/CHECK/);
-    expect(() => insertComp("K4", 4)).toThrow(/CHECK/);
+  test("1..4 heads on either side are rejected by the k=5 CHECK — individual granularity cannot be stored", () => {
+    for (const n of [1, 2, 3, 4]) {
+      expect(() => insertComp(`A${n}`, n, 5)).toThrow(/CHECK/);
+      expect(() => insertComp(`T${n}`, 5, n)).toThrow(/CHECK/);
+    }
   });
 
-  test("a k=5 aggregate row is accepted (floor raised 3 -> 5, migration 0143 / ADR-0174)", () => {
-    insertComp("K5", 5);
+  test("an all-zero row is rejected — a cost line must claim a population", () => {
+    expect(() => insertComp("ZERO", 0, 0)).toThrow(/CHECK/);
+  });
+
+  test("a k=5 aggregate row is accepted on each side (floor raised 3 -> 5, migrations 0143 and 0207)", () => {
+    insertComp("K5AA", 5, 5);
     expect(
-      (db.query("SELECT headcount FROM comp_benchmark WHERE id = 'K5'").get() as { headcount: number }).headcount,
-    ).toBe(5);
+      db.query("SELECT acquirer_headcount, target_headcount FROM comp_benchmark WHERE id = 'K5AA'").get() as {
+        acquirer_headcount: number;
+        target_headcount: number;
+      },
+    ).toEqual({ acquirer_headcount: 5, target_headcount: 5 });
+    // The acquiree-only shape (acquirer side 0) stays storable: it is the shape the
+    // 0207 backfill writes for legacy rows, and the API cannot create a new one.
+    insertComp("K5LEGACY", 0, 5);
   });
 
-  test("v_comp_anonymized exposes no payroll-median columns", () => {
+  test("v_comp_anonymized exposes both headcounts and no payroll-median columns", () => {
     const cols = (db.query("PRAGMA table_info(v_comp_anonymized)").all() as { name: string }[]).map((c) => c.name);
     expect(cols).toContain("gap_pct");
+    expect(cols).toContain("acquirer_headcount");
+    expect(cols).toContain("target_headcount");
     expect(cols).not.toContain("target_median");
     expect(cols).not.toContain("acquirer_median");
+    expect(cols).not.toContain("headcount");
   });
 });
 
@@ -594,7 +613,11 @@ describe("failed-login auditing (design 2026-11-11-admin-security-and-board-fixe
   });
 
   test("a locked account re-entering the window with a wrong password audits login_failed", async () => {
-    const res = await authenticate(db, { userId: "aud-lock", password: "wrong-after-lock", now: "2026-08-20T10:05:00Z" });
+    const res = await authenticate(db, {
+      userId: "aud-lock",
+      password: "wrong-after-lock",
+      now: "2026-08-20T10:05:00Z",
+    });
     expect(res).toMatchObject({ ok: false, reason: "invalid_credentials" });
     expect(failedCount("aud-lock")).toBe(MAX_FAILED_ATTEMPTS + 1);
   });
