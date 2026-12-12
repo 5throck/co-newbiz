@@ -2,9 +2,9 @@
   "id": "2026-12-12-comp-parity-cost-direction-design",
   "title": "comp parity cost direction design",
   "file": "docs/designs/2026-12-12-comp-parity-cost-direction-design.md",
-  "status": "approved",
+  "status": "implemented",
   "source": "manual",
   "created": "2026-12-12",
-  "last_updated": "2026-12-12",
-  "review_notes": "Approved by the user by chat on 2026-12-12 (D1-D9); decision record DEC-20261212-11. Registered at status approved in the functional PR; the ADR-0213 acceptance, its README row, SKILL.md 1.1.0 and the implemented flip follow in the docs-only PR (design section 11)"
+  "last_updated": "2026-12-13",
+  "review_notes": "Implemented: the functional half landed as PR #1132 (migration 0207, lib/comp-harmonization.ts 2.0.0, comp-parity route/UI/locales, the tests of design section 9), and the documentation half in the docs-only follow-up PR on top of it (ADR-0213 docs/adr/0213-amend-adr-0027-comp-parity-full-population-cost.md plus its docs/adr/README.md row, compensation-harmonization-analysis SKILL.md 1.1.0 across all platform mirrors with its SKILLS.md and VERSION_MANIFEST rows, and this implemented flip). Both design-review verdicts were APPROVE WITH CONDITIONS and every condition is closed: the backfill wording, the legacy marker, the citations and the seed gap_pct signs were corrected in PR #1132, and the docs PR applies the approved design section 10 wording verbatim. ADR-0213 amends ADR-0027 (the floor decision stands); its acceptance is recorded from the user's chat approval of 2026-12-12 (DEC-20261212-11) per design section 13 item 2. spec-register submitted"
 }
