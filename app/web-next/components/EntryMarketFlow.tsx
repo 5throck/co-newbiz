@@ -58,6 +58,7 @@ interface FlowStatusResponse {
   matrix_regions: Array<{ code: string; label: string; weight: number }>;
   matrix_segments: Array<{ code: string; label: string }>;
   region_trends: Array<{ region: string; segments: Array<{ code: string; baseline: number | null; cagr: number | null }> }>;
+  segment_references?: { pinned_version_no: number | null; stale: string[]; last_valid_version_no: number | null } | null;
 }
 
 /** The anchor currency suggested from the scope's unit basis (ADR-0181 §4):
@@ -489,6 +490,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
               currency: flow.currency,
               region_trends: flow.region_trends,
               scope_unit_basis: flow.scope_unit_basis,
+              segment_references: flow.segment_references ?? null,
             } : null}
             onDataChanged={refetchAll}
           />

@@ -2820,7 +2820,8 @@
         "unitBasis": "단위 기준:",
         "unitP1": " · 단위: {p1}",
         "westernEuropeWe": "서유럽 (WE)",
-        "worldwide": "전 세계 (worldwide)"
+        "worldwide": "전 세계 (worldwide)",
+        "segmentNotInPinnedVersion": "이 버전({p1})에 없는 세그먼트: {p2} — 다시 선택하세요."
       }
     },
     "themeToggle": {
@@ -3413,6 +3414,10 @@
       "none": "{gate} 게이트 기준으로 평가했지만 아직 평가 못 한 항목과 인수 후 데이터를 기다리는 항목은 없습니다.",
       "openHeading": "평가했지만 아직 평가 못 한 항목 {count}건",
       "monitoringHeading": "인수 후 데이터를 기다리는 항목 {count}건"
+    },
+    "entryMarketDerivationPanel": {
+      "segmentReferenceStale": "이 버전({p1})에 없는 세그먼트: {p2} — 다시 선택하세요.",
+      "segmentReferenceFromEarlier": "이 버전({p1})에 없는 세그먼트: {p2} — 이전 버전({p3}) 기준. 다시 선택하세요."
     }
   },
   "errors": {
@@ -3997,7 +4002,11 @@
         "thePreviousCompletedVersionStays": "이전 완료 버전은 그대로 표시되며, 재분석이 성공해야만 새 버전으로 교체됩니다.",
         "unpinP1": "중요 표시 해제: {p1}",
         "unpinTheHomeIndustry": "핵심 산업 고정 해제",
-        "updateRecommendedV": "업데이트 권장 (v"
+        "updateRecommendedV": "업데이트 권장 (v",
+        "propagationNeeded": "연계 산업 변경 — 반영 필요",
+        "propagationNeededTitle": "가치사슬로 연결된 산업이 보정·재분석되어 이 산업이 참고하는 근거가 바뀌었습니다. 원점 산업과 앞뒤 값은 리포트의 전파 패널에서 확인한 뒤 재분석으로 반영하세요.",
+        "propagationReference": "연계 산업 변경 — 참고",
+        "propagationReferenceTitle": "공급자 방향 연결입니다 — 이 산업의 수치로 흐르는 값이 없어 표시만 합니다."
       },
       "linkCandidatesModal": {
         "aiRecommendationHypothesisNotYet": "AI 1차 추천 — 검증 전 가설입니다.",
@@ -4444,6 +4453,21 @@
         "regionAndSegment": "권역·세그먼트",
         "regulatoryEnvironment": "규제 환경",
         "verificationAndLimits": "검증·한계"
+      },
+      "propagationPanel": {
+        "title": "연계 산업 변경 — 전파",
+        "actionNeeded": "반영 필요",
+        "reference": "참고",
+        "rerun": "재분석으로 반영",
+        "dismiss": "무시",
+        "confirmDismiss": "무시 확정",
+        "cancel": "취소",
+        "reasonLabel": "무시 사유 *",
+        "reasonPlaceholder": "이 알림이 해당되지 않는 이유를 한 문장으로 적으세요",
+        "anchorLabel": "앵커($B)",
+        "bottomUpLabel": "바텀업 CAGR",
+        "weightedLabel": "셀 가중 평균 CAGR",
+        "requestFailed": "요청에 실패했습니다"
       }
     },
     "s10": {

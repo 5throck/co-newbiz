@@ -35,6 +35,7 @@ import {
   type EntryMarketDerivation,
 } from "../../../../../lib/entry-market.ts";
 import { compareAnchorScope, ANCHOR_SCOPE_CONFIDENCE_NOTE } from "../../../../../lib/anchor-scope.ts";
+import { checkSegmentReferences } from "../../../../../lib/market-sizing.ts";
 import { readSizingEffectiveScope, readSizingRegionTrends, readSizingRegions, readSizingSegments } from "../../../../../lib/sizing-payload.ts";
 import { extractSizingVersionScope } from "../../../../../lib/anchor-scope.ts";
 import {
@@ -62,6 +63,28 @@ function linkedDeclaredUnit(db: ReturnType<typeof getDb>, opportunityId: string)
 }
 
 const FX_RATE_MAX = 1_000_000;
+
+/** The newest version BELOW the pinned one whose axis still contains every stored
+ *  code (design §6.4 (나)) — "이전 버전(vN) 기준" for a reference that auto-linking
+ *  moved out from under. Reads the same payload the pinned version was read from;
+ *  tolerant (an unparsable payload simply has no axis). */
+function lastValidSegmentVersion(
+  db: ReturnType<typeof getDb>,
+  analysisId: string,
+  pinnedVersionNo: number,
+  staleCodes: string[],
+): number | null {
+  const rows = db
+    .query(
+      "SELECT version_no, payload FROM market_sizing_version WHERE analysis_id = ? AND version_no < ? ORDER BY version_no DESC",
+    )
+    .all(analysisId, pinnedVersionNo) as Array<{ version_no: number; payload: string }>;
+  for (const row of rows) {
+    const known = new Set(readSizingSegments(row.payload).map((s) => s.code));
+    if (known.size > 0 && staleCodes.every((code) => known.has(code))) return row.version_no;
+  }
+  return null;
+}
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -129,6 +152,27 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     | { payload: string | null }
     | undefined;
   const regionTrends = scope ? readSizingRegionTrends(payloadRow?.payload ?? null, scope.regions) : [];
+  // 세그먼트 참조 정합 (design §6.4 (나)·§6.5) — 저장된 코드(대상 범위 + 진입시장
+  // segment_tags)가 **고정된 버전의 축**에 있는지 읽을 때 판정한다. 저장을 막지
+  // 않는다: 화면이 비차단 경고로 알리고, 자동 재기입도 하지 않는다(기계가 옛→새
+  // 사상을 판단하면 틀린 수치가 조용히 남는다 — §6.4 표). 자동 연결이 기회를 새
+  // 버전으로 옮겨 참조가 낡았다면 그 참조가 마지막으로 유효했던 이전 버전 번호를
+  // 함께 실어 화면이 "이전 버전(vN) 기준"이라고 말할 수 있게 한다.
+  const axisSegments = readSizingSegments(payloadRow?.payload ?? null);
+  const storedSegmentCodes = new Set<string>(scope?.segments ?? []);
+  for (const step of derivation?.steps ?? []) for (const tag of step.segment_tags ?? []) storedSegmentCodes.add(tag);
+  const staleSegments = axisSegments.length > 0 ? checkSegmentReferences([...storedSegmentCodes], axisSegments) : [];
+  const segmentReferences =
+    axisSegments.length > 0
+      ? {
+          pinned_version_no: linked.reference?.version_no ?? null,
+          stale: staleSegments.map((v) => v.code),
+          last_valid_version_no:
+            staleSegments.length > 0 && linked.reference
+              ? lastValidSegmentVersion(db, linked.link.analysis_id, linked.reference.version_no, staleSegments.map((v) => v.code))
+              : null,
+        }
+      : null;
   return ok(
     {
       link: linked.link,
@@ -152,6 +196,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       matrix_regions: readSizingRegions(payloadRow?.payload ?? null),
       matrix_segments: readSizingSegments(payloadRow?.payload ?? null),
       region_trends: regionTrends,
+      segment_references: segmentReferences,
     },
     200,
   );

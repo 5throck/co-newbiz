@@ -10,6 +10,7 @@ import {
   type ConsistencyViolation,
   type SizingMatrix,
 } from "../../../../../lib/market-sizing.ts";
+import { readPropagationItems } from "../../../../../lib/sizing-propagation.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -64,7 +65,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return { ...v, payload, legacyWarnings: legacyWarningsOf(payload) };
   });
 
-  return ok({ ...analysis, versions: versionsWithParsed }, 200, {
+  return ok({ ...analysis, versions: versionsWithParsed, propagation: readPropagationItems(db, id) }, 200, {
     status: analysis.status,
     versions: versionsWithParsed.length,
   });

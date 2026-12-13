@@ -25,6 +25,7 @@ import {
 } from "../lib/entry-market-flow-state.ts";
 import { computeEntryMarketChain, ENTRY_MARKET_MAX_STEPS, REGION_DEFINITION_CAVEAT } from "../lib/entry-market.ts";
 import { unitBasisLabel } from "../lib/target-scope.ts";
+import { useTranslations } from "next-intl";
 
 export interface StepResult {
   base: string;
@@ -47,6 +48,9 @@ export interface EntryMarketDerivationData {
   currency: string | null;
   region_trends: Array<{ region: string; segments: Array<{ code: string; baseline: number | null; cagr: number | null }> }>;
   scope_unit_basis: string | null;
+  /** 세그먼트 참조 정합 (design 2026-12-12-s1-consistency §6.4 (나)) — 저장된 코드가
+   *  고정된 S1 버전의 축에 없을 때 서버가 코드·버전 번호만 실어 보낸다(문구는 카탈로그). */
+  segment_references?: { pinned_version_no: number | null; stale: string[]; last_valid_version_no: number | null } | null;
 }
 
 export function EntryMarketDerivationPanel({ opportunityId, canAct, scopeSet, disabledReason, scopeWarning, data, onDataChanged }: {
@@ -58,6 +62,7 @@ export function EntryMarketDerivationPanel({ opportunityId, canAct, scopeSet, di
   data: EntryMarketDerivationData | null;
   onDataChanged?: () => Promise<void>;
 }) {
+  const t = useTranslations("components.entryMarketDerivationPanel");
   // Form rows - initialized from the parent-fed stored chain; reset whenever
   // the parent refetches (fresh data prop identity) or a draft lands.
   const [steps, setSteps] = useState<DerivationStepForm[]>(emptyDerivationSteps());
@@ -210,6 +215,27 @@ export function EntryMarketDerivationPanel({ opportunityId, canAct, scopeSet, di
       {data?.derivation?.set_at && (
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2" data-testid="entry-market-stored-meta">
           저장: {data.derivation.set_by} · {data.derivation.set_at.slice(0, 10)}
+        </p>
+      )}
+      {/* 세그먼트 참조 정합 (design §6.4 (나)·§6.5) — 저장된 코드(대상 범위 +
+          segment_tags)가 고정된 S1 버전의 축에 없다. 서버가 코드와 버전 번호만
+          돌려주고 문구는 카탈로그가 만든다. 저장을 막지 않는 안내다. */}
+      {data?.segment_references && data.segment_references.stale.length > 0 && (
+        <p
+          role="status"
+          className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg)] mb-2"
+          data-testid="entry-market-segment-stale"
+        >
+          {data.segment_references.last_valid_version_no != null
+            ? t("segmentReferenceFromEarlier", {
+                p1: data.segment_references.pinned_version_no != null ? `v${data.segment_references.pinned_version_no}` : "—",
+                p2: data.segment_references.stale.join(", "),
+                p3: `v${data.segment_references.last_valid_version_no}`,
+              })
+            : t("segmentReferenceStale", {
+                p1: data.segment_references.pinned_version_no != null ? `v${data.segment_references.pinned_version_no}` : "—",
+                p2: data.segment_references.stale.join(", "),
+              })}
         </p>
       )}
       {/* ADR-0181: the actions row above is the single recommend/save surface

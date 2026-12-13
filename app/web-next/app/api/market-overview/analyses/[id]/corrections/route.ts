@@ -15,6 +15,7 @@ import { consistencyTolerances, segmentsOf } from "../../../../../../lib/market-
 import { refreshAutoSizingLinks } from "../../../../../../lib/sizing-auto-link.ts";
 import { buildCorrection } from "../../../../../../lib/sizing-correction.ts";
 import { prepareCorrection } from "../../../../../../lib/sizing-correction-request.ts";
+import { buildPropagationSummary, createPropagationItems } from "../../../../../../lib/sizing-propagation.ts";
 import { fail, ok } from "../../../../../../lib/envelope.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -95,6 +96,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       target: `${analysisId}:v${newVersionNo}`,
       now,
     });
+    // 가치사슬 전파 항목 (design §6.3, 결정 5 조각 1 ①) — **같은 트랜잭션 안에서,
+    // 모델 호출 없이**. A의 보정은 B의 저장 버전을 다시 쓰지 않는다: 알림 행만 만든다.
+    // 갱신은 사람이 `/rerun`(+ propagation_item_id)으로 시작하고, 그 재분석은 A의
+    // 최신 완료 버전(방금 저장한 이 버전)을 이미 프롬프트 문맥으로 읽는다.
+    // 항목 생성이 실패하면 보정도 남기지 않는다(트랜잭션 하나 — 반쪽 쓰기 없음).
+    if (analysis) {
+      createPropagationItems(db, {
+        originIndustryId: analysis.industry_id,
+        rootChangeId: versionId,
+        summary: buildPropagationSummary(payload.matrix, outcome.matrix),
+        now,
+      });
+    }
     return true;
   })();
 

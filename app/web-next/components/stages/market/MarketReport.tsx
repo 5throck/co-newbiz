@@ -8,6 +8,7 @@ import { canWriteBusiness } from "../../../lib/project-write-access.ts";
 import { isCompleteSizingMatrix, type SizingMatrix } from "../../../lib/market-sizing.ts";
 import { StepSensitivityChart } from "./SizingCharts.tsx";
 import { SizingReport } from "./SizingReport.tsx";
+import { PropagationPanel } from "./PropagationPanel.tsx";
 import type { IndustryDetail, AnalysisDetail, VersionInfo } from "./types.ts";
 import { useTranslations } from "next-intl";
 
@@ -26,6 +27,7 @@ export function MarketReport({
 }) {
   const t = useTranslations("stages.s1.marketReport");
   const tc = useTranslations("common");
+  const { me } = useAuth();
   const [analysis, setAnalysis] = useState<AnalysisDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -75,6 +77,14 @@ export function MarketReport({
         </p>
       </div>
       <VersionBar versions={detail.versions} />
+      {/* 가치사슬 전파 (design §6.3 ②) — 원점 산업의 변경·앞뒤 값·관계·깊이와 두
+          사람 행동(반영/사유 있는 무시). 매트릭스가 없어도 알림은 보여야 하므로
+          매트릭스 분기 위에 둔다. */}
+      <PropagationPanel
+        analysisId={analysisId}
+        items={currentAnalysis?.propagation ?? null}
+        canAct={canWriteBusiness(me?.role)}
+      />
       {error && (
         <p role="alert" className="text-[color:var(--red-fg)]">
           {error}

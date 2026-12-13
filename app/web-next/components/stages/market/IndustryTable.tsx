@@ -5,6 +5,7 @@ import type { MarketAnalysisStageState } from "./useMarketList.ts";
 import { KO_DATA, isDownstreamRelation } from "../../../lib/ko-data-values.ts";
 import { ColGroup } from "../../ui.tsx";
 import type { FlatIndustryRow } from "./grouping.ts";
+import { PropagationChip } from "./PropagationPanel.tsx";
 
 // 분석 대상 산업 목록 6열 — 산업명·분석 상태가 가장 긴 텍스트 열.
 const INDUSTRY_COL_PCT = [26, 8, 10, 22, 12, 22] as const;
@@ -174,6 +175,15 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                         <span className="status-chip status-red" title={a.error_message ?? t("anErrorOccurredWhileRunning")}>{t("analysisFailed")}</span>
                       ) : (
                         <span className="status-chip status-not-started">{t("analysisPending")}</span>
+                      )}
+                      {/* 가치사슬 전파 (design §6.3 ②) — 원점 산업의 변경을 이 행이
+                          알아야 한다는 표시. 반영 필요(노란 칩)가 없고 참고(공급자
+                          방향)만 있으면 회색 칩이다. 상세·행동은 리포트 패널. */}
+                      {a?.status === "completed" && (
+                        <>
+                          {" "}
+                          <PropagationChip counts={a.propagation} />
+                        </>
                       )}
                     </td>
                     <td className="col-date">

@@ -3733,6 +3733,48 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/market-overview/propagation/{itemId}:
+    patch:
+      operationId: dismissMarketSizingPropagation
+      summary: >-
+        Dismiss a value-chain propagation notice with a reason (design 2026-12-12-s1-consistency §6.3;
+        analyst+). The notice is closed as dismissed with the actor and the reason stored on the row plus
+        an audit entry; the row's numbers are never rewritten. 400 without a reason, 404 for an unknown
+        item, 409 when the item is already done or dismissed.
+      tags:
+        - Analysis
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - reason
+              properties:
+                reason:
+                  type: string
+                  description: Why this notice does not apply (required — a dismissal without a reason is rejected).
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The propagation item is already done or dismissed.
+
   /api/market-overview/analyses/{id}/seed:
     post:
       operationId: seedMarketAnalysis

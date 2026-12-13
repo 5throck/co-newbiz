@@ -6,6 +6,7 @@ import { getDb } from "../../../../../db/client.ts";
 import { authenticate, requireBusinessActor } from "../../../lib/auth.ts";
 import { ok } from "../../../lib/envelope.ts";
 import { LIVE_LINK_PREDICATE } from "../../../../../db/lib/value-chain-link-live.ts";
+import { CHAIN_RELATION } from "../../../lib/sizing-propagation.ts";
 
 export async function GET(request: Request) {
   const auth = authenticate(request);
@@ -105,6 +106,29 @@ export async function GET(request: Request) {
     )
     .all() as Array<{ id: string; industry_id: string; status: string; current_step: number; latest_version: number | null; created_at: string; completed_at: string | null; error_message: string | null; after_analysis_id: string | null; linked_relation: string | null; rerun_in_progress: number }>;
 
+  // 가치사슬 전파 (design §6.3, 결정 5 조각 1 ②) — 목록 칩이 읽는 집계.
+  // `needs_action`(원점이 이 산업의 고객 방향 = 재분석 권고)과 `reference`
+  // (원점이 공급자 방향 = 회색 안내)를 나눠 센다. relation 라벨이 방향을 말한다
+  // (컬럼 CHECK: 깊이 1 = 전방/후방, 깊이 2 = 전전방/후후방). 문구는 카탈로그가
+  // 소유하므로 여기서는 숫자만 내려보낸다.
+  const propagationCounts = db
+    .query(
+      `SELECT analysis_id,
+              SUM(CASE WHEN relation IN (?, ?) THEN 1 ELSE 0 END) AS needs_action,
+              SUM(CASE WHEN relation IN (?, ?) THEN 1 ELSE 0 END) AS reference,
+              SUM(CASE WHEN state = 'rerun_started' THEN 1 ELSE 0 END) AS rerun_started,
+              COUNT(*) AS open_count
+         FROM market_sizing_propagation
+        WHERE state IN ('open', 'rerun_started')
+        GROUP BY analysis_id`,
+    )
+    .all(
+      CHAIN_RELATION.forward,
+      CHAIN_RELATION.forward2,
+      CHAIN_RELATION.backward,
+      CHAIN_RELATION.backward2,
+    ) as Array<{ analysis_id: string; needs_action: number; reference: number; rerun_started: number; open_count: number }>;
+
   return ok(
     {
       industries: industries.map((i) => {
@@ -113,12 +137,24 @@ export async function GET(request: Request) {
         // 검토/안건 미연계 신규 산업은 chain rows 대신 분석 매트릭스의 권역×세그먼트
         // 셀 수(최신 버전 payload에서 실측)를 연결 드라이버로 계산한다.
         const derivedCount = analysis?.status === "completed" ? (cellCount.get(i.id) ?? 0) : 0;
+        /** 이 분석의 열린 전파 항목 집계 — 없으면 필드를 넣지 않는다(칩 없음). */
+        const propagationOf = (analysisId: string) => {
+          const row = propagationCounts.find((p) => p.analysis_id === analysisId);
+          return row
+            ? {
+                needs_action: row.needs_action ?? 0,
+                reference: row.reference ?? 0,
+                rerun_started: row.rerun_started ?? 0,
+                open: row.open_count ?? 0,
+              }
+            : null;
+        };
         return {
           ...i,
           driver_count: Math.max(chainCount, derivedCount),
           analysis: analysis && analysis.status === "completed"
-            ? { ...analysis, data_quality: dataQuality.get(i.id) ?? null }
-            : analysis,
+            ? { ...analysis, data_quality: dataQuality.get(i.id) ?? null, propagation: propagationOf(analysis.id) }
+            : analysis ? { ...analysis, propagation: propagationOf(analysis.id) } : analysis,
         };
       }),
       drivers,

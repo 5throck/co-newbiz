@@ -18,6 +18,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api.ts";
 import { SCOPE_UNIT_BASIS_CAPTION, TARGET_SCOPE_REGIONS, TARGET_SCOPE_UNIT_BASIS_LABEL, resolveUnitBasis, type TargetScope, type TargetScopeUnitBasis } from "../lib/target-scope.ts";
 import { extractSizingVersionScope } from "../lib/anchor-scope.ts";
+import { checkSegmentReferences } from "../lib/market-sizing.ts";
 import { useTranslations } from "next-intl";
 
 /** Reference row of the LINKED S1 analysis/version: declared scope, anchor
@@ -150,6 +151,29 @@ export function TargetScopeEditor({ opportunityId, canAct, linked, scope, matrix
           </p>
         )
       )}
+      {/* 세그먼트 참조 정합 (design §6.4 (나)·§6.5) — 저장된 코드가 고정된 S1 버전의
+          축에 없는 경우를 읽을 때 알린다. **저장을 막지 않는다**: 이 화면의 코드 선택은
+          지연 조각의 검증 대상이고(§9.2 항목 1), 지금은 참조가 낡았다는 사실과 어느
+          버전 기준인지만 말한다. 자동 재기입은 하지 않는다 — 기계가 옛→새 사상을
+          판단하면 틀린 수치가 조용히 남는다. */}
+      {(() => {
+        const selected = segments.split(",").map((s) => s.trim()).filter(Boolean);
+        const axis = matrixSegments.length > 0 ? matrixSegments : (linked?.scope?.segments ?? []).map((code) => ({ code, label: code }));
+        const stale = checkSegmentReferences(selected, axis);
+        if (stale.length === 0) return null;
+        return (
+          <p
+            role="status"
+            className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg)] mb-2"
+            data-testid="target-scope-segment-stale"
+          >
+            {t("segmentNotInPinnedVersion", {
+              p1: linked?.version_no != null ? `v${linked.version_no}` : "—",
+              p2: stale.map((v) => v.code).join(", "),
+            })}
+          </p>
+        );
+      })()}
       {error && <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-1">{error}</p>}
       {notice && <p role="status" className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)] mb-1">{notice}</p>}
       {canAct && (

@@ -1,6 +1,6 @@
 ---
 title: "S1 시장분석 — 권역·세그먼트 점유율의 단일 원천, LLM 호출 실패 시 정지, 저장 전 정합 점검, 보정 시 전체 재정합"
-status: implemented — 조각 1-B 구현·검토 완료 2026-12-12 (§10 구현 기록)
+status: implemented — 조각 1-B·1-C 구현·검토 완료 2026-12-13 (§10 구현 기록)
 approved: 2026-12-12 (user chat approval, same day; DEC-20261212-06)
 date: 2026-12-12
 last_updated: 2026-12-13
@@ -1273,4 +1273,59 @@ UI: 정합 레거시 모형 → 배너 없음. 위반 레거시 모형 → 배�
 
 §9.3의 확인 항목은 그대로 열려 있다(시나리오 경로·`visual-smoke` 키 주입·`frozen-research` 레거시 시드
 통과 여부·워커 기동 방법·후방 연결의 수치 소비·버전 없는 실패 분석의 화면). 조각 2(셀별 CAGR·밴드 편집,
-변경 이력 화면)와 결정 4 보정 API, 가치사슬 전파, 레거시 경고 렌더링은 착지하지 않았다.
+변경 이력 화면)는 착지하지 않았고, 결정 4 보정 API·가치사슬 전파·레거시 경고 렌더링은 §10.5가 닫는다.
+
+### 10.5 구현 기록 — 조각 1-C (2026-12-13)
+
+결정 4 보정 API가 먼저 착지했고(#1135·#1136), 이 조각이 §6.8 조각 1의 ②–④·⑥을 닫는다. ⑤·⑦은
+조각 1-B에서 이미 착지했으므로 확인만 했다(`checkSegmentAxis`가 결정 3 게이트에 있고,
+`deriveGrowthProposal`가 축 밖 세그먼트의 CAGR을 내지 않는다).
+
+| 항목 | 구현 | 고정한 테스트 |
+|---|---|---|
+| ① 전파 항목 테이블 | 마이그레이션 `0208_market_sizing_propagation`(설계 열 표 그대로 + `depth`·`relation` 일관성 CHECK + 사유/정산 CHECK + 부분 유니크 인덱스). Prisma 투영 재생성(ADR-0211) | `tests/unit/sizing-propagation.test.ts` |
+| ② 목록 칩·리포트 패널 | `stages.s1.industryTable` 칩(반영 필요 = 노란 칩, 참고만 = 회색 칩), `stages.s1.propagationPanel` 패널(원점 산업·관계·깊이·세 가지 앞뒤 값·상태, 반영/무시 버튼) | `tests/unit/sizing-propagation-render.test.ts`(ko·en) |
+| ③ 단건 반영·사유 있는 무시 | `/rerun` 본문에 선택 `propagation_item_id`(없으면 오늘과 동작 동일), `PATCH /api/market-overview/propagation/{itemId}`(사유 필수 400, 이미 닫힌 항목 409, 감사 `market_sizing_propagation.dismiss`) | `sizing-propagation.test.ts` |
+| ④ 재분석 저장 시 사슬 | 버전 저장 트랜잭션 안에서 `rerun_started → done` + 깊이 1 항목의 다음 항목 생성 | `sizing-propagation.test.ts` |
+| ⑥ 세그먼트 참조 표시 | `checkSegmentReferences`(순수, 저장 비차단) — 진입시장 패널은 서버가 고정 버전 축과 이전 버전 번호를 함께 계산하고, 대상 범위 편집기는 같은 순수 함수로 화면에서 판정 | `tests/unit/sizing-segment-refs.test.ts` |
+
+**탐색 — 평평한 조회 두 번(재귀 없음).** ① 원점 산업의 활성 `proxy_link`(양방향, relation 4종),
+② 깊이 1 이웃들의 활성 홉 1 행. 홉 2 행(`전전방`/`후후방`)은 ①의 결과에 이미 들어 있으므로 직행
+깊이 2 항목이 되고, ②는 이웃의 이웃 중 **사슬이 이어지는 방향**만 깊이 2로 더한다. 방향 라벨은
+`relationForIndustry`(기존 함수)로 상대 시점에서 다시 읽는다.
+
+**상태 기계.** `open` —보정·사슬 생성→ —`rerun_started`(`/rerun`이 항목 id를 받았을 때, 분석 상태
+변경과 같은 트랜잭션) —버전 저장→ `done`(+`settled_at`). `open`·`rerun_started` —사유 있는 무시→
+`dismissed`(+`dismissed_by`·`dismissed_reason`·`settled_at`). 재분석 실패는 상태를 바꾸지 않고
+`last_error`만 남긴다(결정 2의 정지 경로) — 항목은 `rerun_started`로 남아 사유를 읽을 수 있고,
+사람이 다시 시작하거나 무시한다.
+
+**중복 방지.** 부분 유니크 인덱스 `idx_msp_one_open_per_root (industry_id, root_change_id) WHERE
+state IN ('open','rerun_started')` — 같은 원점의 열린 항목은 산업당 하나다. 쓰기는
+`ON CONFLICT DO NOTHING`이라 사슬이 이미 알린 산업에 두 번째 항목을 만들지 않는다. 원점이 다르면
+(같은 산업을 두 번 보정) `root_change_id`가 다르므로 둘 다 정당하다(§6.3).
+
+**구현자가 선언하고 기록하는 판단 4건**
+
+1. **직행 홉 2 행을 깊이 2로 포함** — 설계 1단계는 "A의 활성 연결을 모두 읽는다"고 했고, 그 결과에
+   든 `전전방`/`후후방` 행의 상대도 깊이 2다. 두 번째 조회는 "이웃의 이웃"을 더할 뿐이다.
+2. **깊이 2는 사슬 방향만** — 같은 방향의 형제(둘 다 B의 고객)는 원점의 사슬이 아니고, `relation`
+   컬럼 어휘(전방/전전방/후방/후후방)에도 라벨이 없다. 설계 5-1의 예시도 방향이 있는 사슬이다.
+3. **산업당 열린 항목 하나** — 설계는 "방향별로 하나씩"이라 적었지만, 한 산업의 원점에 대한 관계는
+   보통 하나이므로 차이가 없다. 양방향 연결이 겹치는 드문 경우에는 **반영 필요**(고객 방향)를
+   남긴다 — 행동이 필요한 알림을 표시용 알림이 덮지 않는다.
+4. **분석이 없는 산업은 건너뛴다** — `analysis_id`는 NOT NULL이고 갱신할 숫자도 `/rerun` 대상도 없다.
+   이 경우 그 산업은 알림을 받지 않는다(설계에 명시 없음 — 아래 미구현 항목).
+
+**미구현 — 침묵 아님**
+
+- **`seed` 경로의 항목 생성**(§6.6 1이 "corrections/seed/재분석"이라 적음): 이 조각의 ①–④는 보정과
+  재분석만 말한다. `seed`도 같은 헬퍼로 붙일 수 있으나 이번 범위 밖으로 두었다.
+- **분석 없는 산업의 알림**: 위 판단 4.
+- **사전 생성 산출물의 "보정 전" 표시**, 일괄 반영·작업 상태 화면·핸들러 조건부 잠금·대상 범위
+  세그먼트 코드 검증·세그먼트 축 변경 도구: §6.8의 지연 조각 그대로.
+
+**착지 전 실행(2026-12-13)**: `cd app/web-next && bunx tsc --noEmit` 통과, `typecheck-baseline` 새 오류 0,
+새 테스트 3파일 19건(사슬 전개는 스텁 LLM으로 파이프라인 성공 실행까지) + 회귀 8파일 100건 +
+`s9-depth-routes`·`security` 77건 통과, `biome check` 새 파일 오류 0(경고는 기존 것),
+`lint:i18n`·`validate:language`·`design-lint` 통과.

@@ -54,6 +54,7 @@ import {
   selectExclusionArm,
 } from "./calibration-sweep.ts";
 import { filterDuplicateDriverProposals } from "./name-similarity.ts";
+import { buildPropagationSummary, completeAndChainPropagation, recordPropagationFailure } from "./sizing-propagation.ts";
 import {
   GENERIC_SEGMENTS,
   checkMatrixConsistency,
@@ -922,6 +923,14 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         target: analysis.id,
         now: new Date().toISOString(),
       });
+    }
+    // 가치사슬 전파 항목 (design §6.3, 결정 5 조각 1 ④ 뒷면) — 재분석이 실패하면
+    // 항목은 `rerun_started`로 남고 사유만 실린다(설계 결정 2의 정지 경로). 상태를
+    // 열린 항목으로 되돌리지 않는다: 사람이 실패 사유를 보고 다시 시작하거나 무시한다.
+    try {
+      recordPropagationFailure(db, analysis.id, message);
+    } catch (propErr) {
+      console.error("market-sizing pipeline: failed to record propagation last_error:", propErr);
     }
   };
 
@@ -2423,6 +2432,30 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         `UPDATE market_sizing_analysis SET status = 'completed', current_step = 8, completed_at = ?, rerun_in_progress = 0, error_message = NULL WHERE id = ?`,
         [now(), analysis.id],
       );
+      // 가치사슬 전파 사슬 (design §6.3, 결정 5 조각 1 ④) — **버전 저장과 같은
+      // 트랜잭션**에서: 이 산업의 `rerun_started` 항목을 done으로 닫고, 깊이 1이었던
+      // 항목에 한해 원점 방향을 제외한 이웃에 깊이 2 항목을 만든다. "버전은 저장됐는데
+      // 항목은 열려 있다" 상태가 생기지 않는다(§6.6 멱등성). 실패를 삼키지 않는 것도
+      // 의도적이다 — 사슬 쓰기의 예외는 이 버전 저장 전체를 되돌린다.
+      let previousPayload: unknown = null;
+      const previousVersion = db
+        .query(
+          "SELECT payload FROM market_sizing_version WHERE analysis_id = ? AND version_no < ? ORDER BY version_no DESC LIMIT 1",
+        )
+        .get(analysis.id, nextVersionNo) as { payload: string } | null;
+      if (previousVersion) {
+        try {
+          previousPayload = JSON.parse(previousVersion.payload) as unknown;
+        } catch {
+          /* 손상된 이전 페이로드 — 앞뒤 비교는 null로 남는다(지어내지 않는다) */
+        }
+      }
+      completeAndChainPropagation(db, {
+        changedIndustryId: analysis.industry_id,
+        changedAnalysisId: analysis.id,
+        summary: buildPropagationSummary(previousPayload, matrix),
+        now: now(),
+      });
       // 보정 루프 — 트리거로 생성된 드라이버 귀인 제안을 'proposed'로 저장한다.
       // 이전 제안 중 미결정( proposed)인 것은 이번 제안으로 대체한다(수용·기각된
       // 이력은 그대로 남긴다 — 감사 대상).

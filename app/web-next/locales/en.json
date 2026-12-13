@@ -2820,7 +2820,8 @@
         "unitBasis": "Unit basis:",
         "unitP1": " · unit: {p1}",
         "westernEuropeWe": "Western Europe (WE)",
-        "worldwide": "Worldwide"
+        "worldwide": "Worldwide",
+        "segmentNotInPinnedVersion": "Segments missing from this version ({p1}): {p2} — please select again."
       }
     },
     "themeToggle": {
@@ -3413,6 +3414,10 @@
       "none": "As of the {gate} gate, no carried item was evaluated and left unassessed, and none awaits post-close data.",
       "openHeading": "Evaluated but still not assessed: {count}",
       "monitoringHeading": "Awaiting post-close data: {count}"
+    },
+    "entryMarketDerivationPanel": {
+      "segmentReferenceStale": "Segments missing from this version ({p1}): {p2} — please select again.",
+      "segmentReferenceFromEarlier": "Segments missing from this version ({p1}): {p2} — last valid in version ({p3}). Please select again."
     }
   },
   "errors": {
@@ -3997,7 +4002,11 @@
         "thePreviousCompletedVersionStays": "The previous completed version stays visible; the new version replaces it only if re-analysis succeeds.",
         "unpinP1": "Unpin: {p1}",
         "unpinTheHomeIndustry": "Unpin the home industry",
-        "updateRecommendedV": "Update recommended (v"
+        "updateRecommendedV": "Update recommended (v",
+        "propagationNeeded": "Linked industry changed — update needed",
+        "propagationNeededTitle": "A value-chain-linked industry was corrected or re-analysed, so the evidence this industry reads has moved. Check the origin industry and the before/after values in the report's propagation panel, then re-analyse to reflect them.",
+        "propagationReference": "Linked industry changed — reference",
+        "propagationReferenceTitle": "Supplier-direction link — no value flows into this industry's numbers, so this is informational only."
       },
       "linkCandidatesModal": {
         "aiRecommendationHypothesisNotYet": "AI first-pass recommendation — hypothesis not yet verified.",
@@ -4444,6 +4453,21 @@
         "regionAndSegment": "Region and segment",
         "regulatoryEnvironment": "Regulatory environment",
         "verificationAndLimits": "Verification and limits"
+      },
+      "propagationPanel": {
+        "title": "Linked industry changed — propagation",
+        "actionNeeded": "Update needed",
+        "reference": "Reference",
+        "rerun": "Reflect by re-analysing",
+        "dismiss": "Dismiss",
+        "confirmDismiss": "Confirm dismissal",
+        "cancel": "Cancel",
+        "reasonLabel": "Dismissal reason *",
+        "reasonPlaceholder": "One sentence on why this notice does not apply",
+        "anchorLabel": "Anchor ($B)",
+        "bottomUpLabel": "Bottom-up CAGR",
+        "weightedLabel": "Cell-weighted mean CAGR",
+        "requestFailed": "The request failed"
       }
     },
     "s10": {
