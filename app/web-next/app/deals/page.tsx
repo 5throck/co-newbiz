@@ -3,9 +3,17 @@
 // /deals — the deal board (ADR-0120): every deal as one funnel — opportunities
 // (S1–S7) and projects (S8–S12), gate aging, and paused-pipeline widgets.
 // Read-only overview; decisions stay on their stage surfaces (boundary #2).
+//
+// Period grouping (design 2026-12-13-deals-period-grouping): the outer axis is
+// the REGISTRATION month (created_at, immutable — the current-activity date is
+// not in any API, see design §10), the group body is the S1–S12 funnel. Order of
+// application is fixed: filter chips → period scope → search → sort → grouping.
+// Search stays GLOBAL: it filters before grouping, and every group with a match
+// is force-expanded for as long as the query is non-empty.
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "../../lib/api.ts";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { ColGroup, FilterChip, PageState, PrimaryAction } from "../../components/ui.tsx";
@@ -16,6 +24,27 @@ import { GATE_LABEL_KEY } from "../../lib/label-keys.ts";
 import { opportunityStatusHref } from "../../lib/deal-links.ts";
 import { gateHoldHref } from "../../lib/inbox.ts";
 import { buildCardChips } from "../../lib/deal-card-label.ts";
+import { type BoardCard, loadPausedStates, type PausedInfo } from "../../lib/deal-board.ts";
+import {
+  type BoardSort,
+  boardDateText,
+  filterByScope,
+  formatOpenIds,
+  groupByMonth,
+  groupIsOpen,
+  OPEN_PARAM,
+  parseOpenIds,
+  parsePeriodScope,
+  PERIOD_PARAM,
+  periodLabel,
+  periodOptions,
+  resolveOpenGroupIds,
+  SCOPE_ALL,
+  visibleCardCount,
+} from "../../lib/deal-period.ts";
+import { DealFunnel } from "../../components/deals/DealFunnel.tsx";
+import { PeriodGroupSection } from "../../components/deals/PeriodGroupSection.tsx";
+import { PeriodSelector } from "../../components/deals/PeriodSelector.tsx";
 
 // 진행 에이징 표 열 비율(2026-10-11-table-column-sizing-system batch 2) —
 // 안건명이 본문, 게이트·결정·KILL 평가·날짜·경과 열은 좁게. D6 (B-3)에서
@@ -49,6 +78,8 @@ interface PipelineProject {
   nextStage: string | null;
   gates: Record<string, string>;
   blockers: string[];
+  /** Registration date — the period grouping axis (design §5). */
+  createdAt: string | null;
 }
 interface AgingRow {
   entityType: "opportunity" | "project";
@@ -75,15 +106,11 @@ interface OpportunityRow {
   project_id: string | null;
   /** 1 when an S4 route decision is recorded (waiting label must not say S4 대기 then). */
   route_decided?: number | boolean | null;
+  /** Registration date — already in the API payload; the board groups by it (design §5, API change 0). */
+  created_at?: string | null;
 }
 
 type Track = "greenfield" | "brownfield";
-// i18n: track chips resolve through common.track.* catalog keys at render
-// time (/projects keeps its own Korean TRACK_LABEL until its extraction batch).
-const TRACK_KEY: Record<Track, string> = {
-  greenfield: "common.track.greenfield",
-  brownfield: "common.track.brownfield",
-};
 
 // Module scope so the board's cards useMemo can hold a stable reference
 // (component-scope closures would defeat the memo and trip
@@ -101,25 +128,6 @@ const waitingKeyFor = (o: OpportunityRow): string =>
       ? "pages.deals.waitingRouteDecided"
       : "pages.deals.waitingS4";
 
-type CardTone = "gray" | "amber" | "green";
-type Card = {
-  kind: "opportunity" | "project";
-  id: string;
-  name: string;
-  queryText: string;
-  stage: string;
-  stageLabel: string;
-  holdLabelKeys: string[] | null;
-  tone: CardTone;
-  hold: boolean;
-  track: Track | null;
-  meta: string;
-  href: string;
-  /** Promoted projects: the opportunity they came from (S1-S4 live there). */
-  sourceHref?: string;
-};
-type PausedInfo = { reason: string; link: string | null };
-
 type FilterKey = "all" | "greenfield" | "brownfield" | "gate" | "paused";
 // i18n: chip labels resolve through catalog keys at render (common.* reuse + pages.deals.filterPaused).
 const FILTERS: Array<[FilterKey, string]> = [
@@ -130,21 +138,63 @@ const FILTERS: Array<[FilterKey, string]> = [
   ["paused", "pages.deals.filterPaused"],
 ];
 
+// i18n: sort option labels resolve through pages.deals.sort* keys at render.
+const SORTS: Array<[BoardSort, string]> = [
+  ["newest", "pages.deals.sortNewest"],
+  ["oldest", "pages.deals.sortOldest"],
+  ["name", "pages.deals.sortName"],
+];
+
 function DealsBoard() {
   const t = useTranslations();
+  const locale = useLocale();
   const { me } = useAuth();
   const isAdmin = me?.role === "admin";
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [data, setData] = useState<PipelineView | null>(null);
   const [opps, setOpps] = useState<OpportunityRow[] | null>(null);
   const [paused, setPaused] = useState<Record<string, PausedInfo>>({});
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterKey>("all");
   const [query, setQuery] = useState("");
+  // Sort applies INSIDE a group only — the period decides the order between
+  // groups (design §3.4). Not URL-synced: only the period and the fold state
+  // are (design §10 R6).
+  const [sort, setSort] = useState<BoardSort>("newest");
+  // "show more" rounds per group — client state only, the data is already here.
+  const [rounds, setRounds] = useState<Record<string, number>>({});
   const searchRef = useRef<HTMLInputElement>(null);
   // ADR-0197 — both board CTAs record the client-request intake first (a
   // small modal, source derived from the CTA clicked); the modal then rides
   // the original destination's query-carrier exemption as &intake=<id>.
   const [intakeSource, setIntakeSource] = useState<DealIntakeSource | null>(null);
+
+  const scopeId = parsePeriodScope(searchParams.get(PERIOD_PARAM));
+  const openParam = searchParams.get(OPEN_PARAM);
+
+  const writeParams = useCallback(
+    (patch: Record<string, string | null>) => {
+      const params = new URLSearchParams(searchParams.toString());
+      for (const [key, value] of Object.entries(patch)) {
+        // null = drop the key; "" is a real value (an explicitly empty fold list).
+        if (value === null) params.delete(key);
+        else params.set(key, value);
+      }
+      const qs = params.toString();
+      router.replace(qs ? `/deals?${qs}` : "/deals", { scroll: false });
+    },
+    [router, searchParams],
+  );
+
+  const setScope = useCallback(
+    (next: string) => {
+      // A new scope starts from that scope's default fold state — a fold list
+      // carried over from another scope would name groups it no longer has.
+      writeParams({ [PERIOD_PARAM]: next, [OPEN_PARAM]: null });
+    },
+    [writeParams],
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refetch is keyed on the admin gate — t is only read in the error fallback; adding the translator would refetch on translator identity churn
   const load = useCallback(() => {
@@ -167,32 +217,23 @@ function DealsBoard() {
     load();
   }, [load]);
 
-  // Paused-pipeline banners (ADR-0102 deep links): fetched only for board-size
-  // N once the list arrives. Keyed by the run's current carrier (entity_id) so
-  // a project-segment pause lights up the project card, not the source opp.
+  // Paused-pipeline banners (ADR-0102 deep links) — ONE batched read for the
+  // whole board (design 2026-12-13-deals-period-grouping §10 R1). The former
+  // loop issued a request per opportunity (21 today, ~210 at 10×).
+  // Keyed by the run's current carrier (entity_id) so a project-segment pause
+  // lights up the project card, not the source opportunity.
   useEffect(() => {
-    if (!opps) return;
-    const targets = opps.filter((o) => o.status !== "dropped");
-    for (const o of targets) {
-      api
-        .get<{ status: string; entity_id: string; paused_reason: string | null; deep_link: string | null }>(
-          `/api/opportunities/${encodeURIComponent(o.id)}/pipeline/status`,
-        )
-        .then((r) => {
-          // status "none" = 아직 파이프라인 실행 없음(정상 상태) — 배너 없이 무시
-          if (r.data.status === "none") return;
-          if (r.data.status === "paused_for_human" && r.data.paused_reason) {
-            setPaused((prev) => ({
-              ...prev,
-              [r.data.entity_id]: { reason: r.data.paused_reason as string, link: r.data.deep_link },
-            }));
-          }
-        })
-        .catch(() => undefined);
-    }
-  }, [opps]);
-
-  const stageNum = (s: string) => (s.startsWith("S") ? Number(s.slice(1)) : 99);
+    if (isAdmin) return;
+    let cancelled = false;
+    loadPausedStates((path) => api.get(path))
+      .then((states) => {
+        if (!cancelled) setPaused(states);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin]);
 
   // 검토/안건(기회) 단위 HOLD — /deals의 "HOLD" 필터와 같은 출처
   // (currentHolds, 나이 무관). 카드 자체의 HOLD 표시에도 그대로 쓴다. 단순히
@@ -207,7 +248,7 @@ function DealsBoard() {
     return m;
   }, [data]);
 
-  const cards: Card[] = useMemo(() => {
+  const cards: BoardCard[] = useMemo(() => {
     // 승격(project_id)됐지만 그 프로젝트가 실제로 보이는(열려있고 삭제 안 된)
     // 경우에만 기회 카드를 뺀다 — 프로젝트가 나중에 삭제돼 project_id가
     // 허상으로 남은 기회는 계속 기회 카드로 보여야, 카드가 통째로 사라지지
@@ -215,10 +256,10 @@ function DealsBoard() {
     const visibleProjectIds = new Set((data?.projects ?? []).map((p) => p.projectId));
     // 기회는 S4(진출방식 결정)에서 트랙이 정해지므로 S1~S4 기회 카드는 항상
     // 트랙 미결정 — 그린필드/브라운필드 필터는 프로젝트(S8+)에만 걸린다.
-    const oppCards: Card[] = (opps ?? [])
+    const oppCards: BoardCard[] = (opps ?? [])
       .filter((o) => o.status !== "dropped")
       .filter((o) => !(o.project_id && visibleProjectIds.has(o.project_id)))
-      .map((o): Card => {
+      .map((o): BoardCard => {
         const stage = stageOf(o);
         const holdGates = opportunityHolds.get(o.id) ?? [];
         const hold = holdGates.length > 0;
@@ -238,12 +279,14 @@ function DealsBoard() {
           hold,
           track: null,
           meta: t("pages.deals.metaScores", { p1: o.attractiveness_score ?? "—", p2: o.synergy_score ?? "—" }),
+          createdAt: o.created_at ?? null,
+          dateText: boardDateText(o.created_at),
           href: opportunityStatusHref(o.id, o.status),
         };
       });
     const oppByProject = new Map<string, string>();
     for (const o of opps ?? []) if (o.project_id) oppByProject.set(o.project_id, o.id);
-    const projectCards: Card[] = (data?.projects ?? []).map((p): Card => {
+    const projectCards: BoardCard[] = (data?.projects ?? []).map((p): BoardCard => {
       const stage = p.currentStage ?? "S8";
       const holdGates = Object.entries(p.gates)
         .filter(([, v]) => v === "hold")
@@ -263,6 +306,8 @@ function DealsBoard() {
         hold,
         track,
         meta: p.projectNo,
+        createdAt: p.createdAt ?? null,
+        dateText: boardDateText(p.createdAt),
         href: projectStageHref(p.projectId, stage),
         sourceHref: sourceOppId ? `/deals/${encodeURIComponent(sourceOppId)}/s4` : undefined,
       };
@@ -273,7 +318,7 @@ function DealsBoard() {
   const pausedIds = useMemo(() => new Set(Object.keys(paused)), [paused]);
 
   const matches = useCallback(
-    (c: Card, f: FilterKey) =>
+    (c: BoardCard, f: FilterKey) =>
       f === "all"
         ? true
         : f === "greenfield"
@@ -292,23 +337,32 @@ function DealsBoard() {
     return out;
   }, [cards, matches]);
 
-  const visible = cards
-    .filter((c) => matches(c, filter))
-    .filter((c) => !query || c.queryText.toLowerCase().includes(query.toLowerCase()));
+  // Fixed order (design §3): filter chips → period scope → search → sort →
+  // grouping. Search is applied BEFORE grouping, so a match in a collapsed
+  // month still surfaces in that month's group.
+  const visible = useMemo(() => {
+    const filtered = cards.filter((c) => matches(c, filter));
+    const scoped = filterByScope(filtered, scopeId);
+    const needle = query.toLowerCase();
+    return needle ? scoped.filter((c) => c.queryText.toLowerCase().includes(needle)) : scoped;
+  }, [cards, matches, filter, scopeId, query]);
 
-  // i18n: column titles resolve through pages.deals.* keys at render.
-  const columns = [
-    { titleKey: "pages.deals.colDiscovery", test: (n: number) => n <= 3 },
-    { titleKey: "pages.deals.colStrategy", test: (n: number) => n >= 4 && n <= 7 },
-    { titleKey: "pages.deals.colBusinessDd", test: (n: number) => n >= 8 && n <= 10 },
-    { titleKey: "pages.deals.colReviewPost", test: (n: number) => n >= 11 },
-  ];
+  const groups = useMemo(() => groupByMonth(visible, { sort, locale }), [visible, sort, locale]);
 
-  const stageTone: Record<CardTone, string> = {
-    gray: "status-not-started",
-    amber: "status-amber",
-    green: "status-green",
+  const openIds = resolveOpenGroupIds(groups, scopeId, parseOpenIds(openParam));
+  const searching = query.trim().length > 0;
+  const isOpen = (id: string): boolean => groupIsOpen(id, openIds, searching);
+
+  const toggleGroup = (id: string) => {
+    const next = new Set(openIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    writeParams({ [OPEN_PARAM]: formatOpenIds(next) });
   };
+  const showMore = (id: string) => setRounds((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
+
+  const periodSelectOptions = useMemo(() => periodOptions(cards), [cards]);
+  const boardEmpty = data !== null && cards.length === 0;
 
   return (
     <main>
@@ -337,18 +391,42 @@ function DealsBoard() {
 
       <SectionToolbar
         filters={
-          // biome-ignore lint/a11y/useSemanticElements: filter chip group — a fieldset would change the toolbar DOM/styling shared across board sections
-          <span role="group" aria-label={t("pages.deals.filterGroup")} className="flex flex-wrap items-center gap-1">
-            <span className="section-meta">{t("pages.deals.filterLabel")}</span>
-            {FILTERS.map(([k, labelKey]) => (
-              <FilterChip key={k} selected={filter === k} onClick={() => setFilter(k)}>
-                {t(labelKey)} <span className="tabular-nums">{counts[k]}</span>
-              </FilterChip>
-            ))}
-          </span>
+          <>
+            {/* biome-ignore lint/a11y/useSemanticElements: filter chip group — a fieldset would change the toolbar DOM/styling shared across board sections */}
+            <span role="group" aria-label={t("pages.deals.filterGroup")} className="flex flex-wrap items-center gap-1">
+              <span className="section-meta">{t("pages.deals.filterLabel")}</span>
+              {FILTERS.map(([k, labelKey]) => (
+                <FilterChip key={k} selected={filter === k} onClick={() => setFilter(k)}>
+                  {t(labelKey)} <span className="tabular-nums">{counts[k]}</span>
+                </FilterChip>
+              ))}
+            </span>
+            <PeriodSelector scopeId={scopeId} options={periodSelectOptions} locale={locale} onChange={setScope} />
+          </>
+        }
+        summary={
+          // Polite live region: a search auto-expands groups, so say how many
+          // results that was — focus stays in the search input (design §6).
+          searching ? (
+            <span role="status" aria-live="polite" className="section-meta">
+              {t("pages.deals.searchResults", { p1: visible.length })}
+            </span>
+          ) : null
         }
         actions={
           <span className="flex items-center gap-1">
+            <select
+              aria-label={t("pages.deals.sortAria")}
+              className="sizing-new-input sizing-new-input-sm"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as BoardSort)}
+            >
+              {SORTS.map(([key, labelKey]) => (
+                <option key={key} value={key}>
+                  {t(labelKey)}
+                </option>
+              ))}
+            </select>
             <input
               ref={searchRef}
               aria-label={t("pages.deals.searchAria")}
@@ -400,152 +478,145 @@ function DealsBoard() {
         </div>
       )}
 
-      {data && (
-        <>
-          <div className="funnel-board" style={{ marginBottom: 16 }}>
-            {columns.map((col) => {
-              const colCards = visible.filter((c) => col.test(stageNum(c.stage)));
-              const colTitle = t(col.titleKey);
-              return (
-                <section key={col.titleKey} className="funnel-col" aria-label={colTitle}>
-                  <h3>
-                    {colTitle} <span className="funnel-count tabular-nums">{colCards.length}</span>
-                  </h3>
-                  <div className="funnel-cards">
-                    {colCards.map((c) => {
-                      const p = paused[c.id];
-                      return (
-                        <div key={c.id}>
-                          <Link
-                            href={c.href}
-                            className="funnel-card"
-                            style={{ color: "inherit", textDecoration: "none" }}
-                          >
-                            <span className="funnel-card-name font-semibold">{c.name}</span>
-                            <span className="funnel-card-meta">
-                              <span className={`status-chip ${stageTone[c.tone]}`}>{c.stageLabel}</span>
-                              {c.holdLabelKeys && (
-                                <span className="status-chip status-amber">
-                                  {c.holdLabelKeys.map((k) => t(k)).join("·")} HOLD
-                                </span>
-                              )}
-                              {c.track ? (
-                                <span
-                                  className={`status-chip ${c.track === "greenfield" ? "status-green" : "status-amber"}`}
-                                >
-                                  {t(TRACK_KEY[c.track])}
-                                </span>
-                              ) : c.kind === "project" ? (
-                                <span className="status-chip status-not-started">
-                                  {t("pages.deals.trackUndecided")}
-                                </span>
-                              ) : null}
-                              <span>{c.meta}</span>
-                            </span>
-                            {p && (
-                              <span className="funnel-card-meta" style={{ color: "var(--amber-fg)" }}>
-                                {t("pages.deals.pausedWarning", { p1: p.reason })}
-                                {p.link && (
-                                  <>
-                                    {" "}
-                                    · <span className="font-semibold">{t("pages.deals.resumeLink")}</span>
-                                  </>
-                                )}
-                              </span>
-                            )}
-                          </Link>
-                          {c.sourceHref && (
-                            <Link href={c.sourceHref} className="btn-ghost btn-sm">
-                              {t("pages.deals.viewOpportunity")}
-                            </Link>
-                          )}
-                        </div>
-                      );
-                    })}
-                    {colCards.length === 0 && <p className="funnel-empty">{t("pages.deals.emptyColumn")}</p>}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-
-          <section className="market-section" aria-label={t("pages.deals.agingSection")}>
-            <h3 className="sizing-step-title text-[length:var(--fs-body)] mb-1">{t("pages.deals.agingHeading")}</h3>
-            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
-              {t("pages.deals.agingNote", {
-                p1: Object.values(GATE_LABEL_KEY)
-                  .map((k) => t(k))
-                  .join("·"),
-              })}
+      {data && !boardEmpty && groups.length === 0 && (
+        // No group at all (filter/scope/search emptied the board): one line, not
+        // four empty columns and not an empty group header (design §7).
+        <div className="market-section">
+          {searching ? (
+            <p role="status" className="funnel-empty">
+              {t("pages.deals.noMatches")}{" "}
+              <button type="button" className="btn-ghost btn-sm" onClick={() => setQuery("")}>
+                {t("pages.deals.clearSearch")}
+              </button>
             </p>
-            {data.currentHolds.length === 0 ? (
-              <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
-                {t("pages.deals.agingEmpty")}
-              </p>
-            ) : (
-              <section
-                className="table-scroll"
-                aria-label={t("pages.deals.tableScrollRegion")}
-                // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard-scrollable table region (WCAG 2.1.1) — dropping tabIndex would strand keyboard users inside the scroll
-                tabIndex={0}
-              >
-                <table className="data-table table-fixed-pct tmin-48" aria-label={t("pages.deals.agingTableAria")}>
-                  <caption className="sr-only">{t("pages.deals.agingTableCaption")}</caption>
-                  <ColGroup widths={AGING_COL_PCT} />
-                  <thead>
-                    <tr>
-                      <th scope="col">{t("pages.deals.colDeal")}</th>
-                      <th scope="col">{t("pages.deals.colGate")}</th>
-                      <th scope="col">{t("pages.deals.colDecision")}</th>
-                      <th scope="col">{t("pages.deals.colKillEval")}</th>
-                      <th scope="col">{t("pages.deals.colDecidedAt")}</th>
-                      <th scope="col" className="col-num">
-                        {t("pages.deals.colAge")}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...data.currentHolds]
-                      .sort((a, b) => b.ageDays - a.ageDays)
-                      .map((r) => (
-                        <tr key={`${r.entityType}:${r.entityId}:${r.gate}`}>
-                          <td className="cell-truncate text-[length:var(--fs-caption)]">
-                            <Link
-                              href={r.entityType === "project" ? `/projects/${r.entityId}/process` : gateHoldHref(r)}
-                            >
-                              {r.label}
-                            </Link>
-                          </td>
-                          <td className="tabular-nums text-[length:var(--fs-caption)]">
-                            {t(GATE_LABEL_KEY[r.gate] ?? r.gate)}
-                          </td>
-                          <td>
-                            <span className={`status-chip ${r.decision === "kill" ? "status-red" : "status-amber"}`}>
-                              {r.decision.toUpperCase()}
+          ) : (
+            <p className="funnel-empty">
+              {scopeId === SCOPE_ALL ? t("pages.deals.noMatches") : t("pages.deals.noMatchesInPeriod")}{" "}
+              {scopeId !== SCOPE_ALL && (
+                <button type="button" className="btn-ghost btn-sm" onClick={() => setScope(SCOPE_ALL)}>
+                  {t("pages.deals.periodAllCta")}
+                </button>
+              )}
+            </p>
+          )}
+        </div>
+      )}
+
+      {data &&
+        groups.length === 1 &&
+        (() => {
+          // A single period group renders as today's screen — no header for a
+          // board that has not grown yet (design §7, R4). The render cap still
+          // applies so one huge month cannot blow the first paint up.
+          const only = groups[0];
+          const rendered = visibleCardCount(only.items.length, rounds[only.id] ?? 0);
+          return (
+            <div className="market-section">
+              <DealFunnel cards={only.items.slice(0, rendered)} paused={paused} />
+              {rendered < only.items.length && (
+                <button type="button" className="btn-ghost btn-sm" onClick={() => showMore(only.id)}>
+                  {t("pages.deals.loadMore", { p1: only.items.length - rendered })}
+                </button>
+              )}
+            </div>
+          );
+        })()}
+
+      {data &&
+        groups.length > 1 &&
+        groups.map((group) => {
+          const rendered = visibleCardCount(group.items.length, rounds[group.id] ?? 0);
+          return (
+            <PeriodGroupSection
+              key={group.id}
+              group={{ id: group.id, year: group.year, month: group.month, count: group.items.length }}
+              label={periodLabel(group, locale) ?? t("pages.deals.periodUnknown")}
+              open={isOpen(group.id)}
+              collapsible={!searching}
+              rendered={rendered}
+              onToggle={toggleGroup}
+              onMore={showMore}
+            >
+              <DealFunnel cards={group.items.slice(0, rendered)} paused={paused} />
+            </PeriodGroupSection>
+          );
+        })}
+
+      {data && (
+        <section className="market-section" aria-label={t("pages.deals.agingSection")}>
+          <h3 className="sizing-step-title text-[length:var(--fs-body)] mb-1">{t("pages.deals.agingHeading")}</h3>
+          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
+            {t("pages.deals.agingNote", {
+              p1: Object.values(GATE_LABEL_KEY)
+                .map((k) => t(k))
+                .join("·"),
+            })}
+          </p>
+          {data.currentHolds.length === 0 ? (
+            <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
+              {t("pages.deals.agingEmpty")}
+            </p>
+          ) : (
+            <section
+              className="table-scroll"
+              aria-label={t("pages.deals.tableScrollRegion")}
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard-scrollable table region (WCAG 2.1.1) — dropping tabIndex would strand keyboard users inside the scroll
+              tabIndex={0}
+            >
+              <table className="data-table table-fixed-pct tmin-48" aria-label={t("pages.deals.agingTableAria")}>
+                <caption className="sr-only">{t("pages.deals.agingTableCaption")}</caption>
+                <ColGroup widths={AGING_COL_PCT} />
+                <thead>
+                  <tr>
+                    <th scope="col">{t("pages.deals.colDeal")}</th>
+                    <th scope="col">{t("pages.deals.colGate")}</th>
+                    <th scope="col">{t("pages.deals.colDecision")}</th>
+                    <th scope="col">{t("pages.deals.colKillEval")}</th>
+                    <th scope="col">{t("pages.deals.colDecidedAt")}</th>
+                    <th scope="col" className="col-num">
+                      {t("pages.deals.colAge")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...data.currentHolds]
+                    .sort((a, b) => b.ageDays - a.ageDays)
+                    .map((r) => (
+                      <tr key={`${r.entityType}:${r.entityId}:${r.gate}`}>
+                        <td className="cell-truncate text-[length:var(--fs-caption)]">
+                          <Link href={r.entityType === "project" ? `/projects/${r.entityId}/process` : gateHoldHref(r)}>
+                            {r.label}
+                          </Link>
+                        </td>
+                        <td className="tabular-nums text-[length:var(--fs-caption)]">
+                          {t(GATE_LABEL_KEY[r.gate] ?? r.gate)}
+                        </td>
+                        <td>
+                          <span className={`status-chip ${r.decision === "kill" ? "status-red" : "status-amber"}`}>
+                            {r.decision.toUpperCase()}
+                          </span>
+                        </td>
+                        <td className="text-[length:var(--fs-caption)]">
+                          {/* D6 honesty rule: null is "—" (a non-claim, not a pass); unassessed is amber + text, never green. */}
+                          {r.killEval ? (
+                            <span className={`status-chip ${KILL_EVAL_CHIP_CLASS[r.killEval]}`}>
+                              {t(KILL_EVAL_LABEL_KEY[r.killEval])}
                             </span>
-                          </td>
-                          <td className="text-[length:var(--fs-caption)]">
-                            {/* D6 honesty rule: null is "—" (a non-claim, not a pass); unassessed is amber + text, never green. */}
-                            {r.killEval ? (
-                              <span className={`status-chip ${KILL_EVAL_CHIP_CLASS[r.killEval]}`}>
-                                {t(KILL_EVAL_LABEL_KEY[r.killEval])}
-                              </span>
-                            ) : (
-                              "—"
-                            )}
-                          </td>
-                          <td className="text-[length:var(--fs-caption)] tabular-nums">{r.decidedAt.slice(0, 10)}</td>
-                          <td className="col-num tabular-nums text-[length:var(--fs-caption)]">
-                            {t("pages.deals.ageDays", { p1: r.ageDays })}
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </section>
-            )}
-          </section>
-        </>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="text-[length:var(--fs-caption)] tabular-nums">{r.decidedAt.slice(0, 10)}</td>
+                        <td className="col-num tabular-nums text-[length:var(--fs-caption)]">
+                          {t("pages.deals.ageDays", { p1: r.ageDays })}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+        </section>
       )}
     </main>
   );

@@ -162,14 +162,20 @@ export interface PipelineProject {
   nextStage: string | null;
   gates: Record<string, string>;
   blockers: string[];
+  /** Registration date — the /deals board groups projects by it (design 2026-12-13-deals-period-grouping §5). */
+  createdAt: string | null;
 }
 
 export function listProjectPipeline(db: Database): PipelineProject[] {
+  // `created_at` is projected for the board's period grouping. It is NOT a new
+  // filter or sort key: ORDER BY created_at DESC already rides
+  // idx_md_project_status_created(status, created_at DESC) (migration 0076),
+  // so adding the column to the SELECT list needs no index and no migration.
   const projects = db
     .query(
-      "SELECT id, project_no, COALESCE(project_name, project_no) AS pname, track FROM md_project WHERE status = 'open' AND deleted_at IS NULL ORDER BY created_at DESC",
+      "SELECT id, project_no, COALESCE(project_name, project_no) AS pname, track, created_at FROM md_project WHERE status = 'open' AND deleted_at IS NULL ORDER BY created_at DESC",
     )
-    .all() as Array<{ id: string; project_no: string; pname: string; track: string | null }>;
+    .all() as Array<{ id: string; project_no: string; pname: string; track: string | null; created_at: string | null }>;
   // evaluateProcess lives in the app lib — imported above (no cycle: the
   // process engine never reads gate aging).
   const out: PipelineProject[] = [];
@@ -185,6 +191,7 @@ export function listProjectPipeline(db: Database): PipelineProject[] {
         nextStage: evaluation.nextStage,
         gates: evaluation.gateStatus,
         blockers: evaluation.blockers,
+        createdAt: p.created_at ?? null,
       });
     } catch {
       // A project whose opportunity row vanished — skip rather than break the funnel.
