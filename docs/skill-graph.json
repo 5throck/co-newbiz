@@ -3047,7 +3047,11 @@
         ".agents/skills/i18n-audit/SKILL.md",
         ".codex/skills/i18n-audit/SKILL.md",
         ".hermes/skills/i18n-audit/SKILL.md"
-      ]
+      ],
+      "usage": {
+        "sessions": 1,
+        "last_used": "2026-12-14"
+      }
     },
     {
       "id": "skill:root/i18n-formatting",
