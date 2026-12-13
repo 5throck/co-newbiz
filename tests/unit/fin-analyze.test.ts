@@ -32,10 +32,11 @@ test("second year computes real YoY growth", async () => {
   expect(report.kpi["2024"].growth.revenue_yoy.value).toBe(10);
 });
 
-test("third year computes 3-year CAGR matching an independent calculation", async () => {
+test("third year computes the CAGR over the actual 2023->2025 span", async () => {
   const report = (await computeKpis(FIXTURE)) as any;
-  // (1250/1000)^(1/3) - 1 = 7.7%
-  expect(report.kpi["2025"].growth.revenue_3yr_cagr.value).toBe(7.7);
+  // (1250/1000)^(1/2) - 1 = 11.8% — the exponent is the period distance, not 3.
+  // Design 2026-12-13-cagr-leg-segmentation D5; before the fix this said 7.7%.
+  expect(report.kpi["2025"].growth.revenue_3yr_cagr.value).toBe(11.8);
 });
 
 test("leverage ratios are computed from balance-sheet fields", async () => {

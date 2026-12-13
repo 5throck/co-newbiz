@@ -154,12 +154,16 @@ def calc_growth(
         val = safe_divide(cur - prev, prev) if (cur is not None and prev is not None) else None
         return kpi_entry(_pct(val), "%", round_pct=True)
 
-    # 3-year CAGR
+    # 3-year CAGR — the exponent is the actual span between the two years
+    # (design 2026-12-13-cagr-leg-segmentation D5), never a hard-coded 3: a
+    # 2023->2025 window is two years, and dividing that growth by three
+    # understates it (7.7% instead of 11.8% on the canonical fixture).
     if len(years) >= 3 and idx >= 2:
         rev_start = _g(all_data[years[idx - 2]], "revenue")
         rev_end = _g(d, "revenue")
-        if rev_start is not None and rev_end is not None and rev_start > 0:
-            cagr = (rev_end / rev_start) ** (1 / 3) - 1
+        span = int(years[idx]) - int(years[idx - 2])
+        if rev_start is not None and rev_end is not None and rev_start > 0 and span > 0:
+            cagr = (rev_end / rev_start) ** (1 / span) - 1
             cagr_entry = kpi_entry(cagr * 100, "%", round_pct=True)
         else:
             cagr_entry = kpi_entry(None, "%", note="insufficient revenue data for CAGR")

@@ -23,6 +23,8 @@
 //    pipeline always ran (k pass then the 0.001B grid residual pass), so the
 //    caller stores exactly what the pipeline would have stored.
 
+import { cagrLegs, type CagrLegSeries, type CagrPeriodPoint } from "./cagr-legs.ts";
+
 export const CAGR_FALLBACK = 0.05;
 export const CAGR_MIN = 0;
 export const CAGR_MAX = 0.25;
@@ -273,9 +275,57 @@ export function projectedTotal(
 }
 
 /**
+ * The composite path as period-labelled points: the anchor is year 0 (the same
+ * denominator `rollupCagr` has always used), each later year is `projectedTotal`.
+ * Feeding this to `cagrLegs` is what makes the composite CAGR leg-aware
+ * (design 2026-12-13-cagr-leg-segmentation §5.3.2): cells are clamped to
+ * [0, 0.25] today so the path is monotone, but a cell table carrying a negative
+ * rate (legacy or hand-entered) can reverse, and a single endpoint CAGR would
+ * then average across the reversal.
+ */
+export function compositePathPoints(
+  anchorTotal: number,
+  baseline2026: Record<string, Record<string, number>>,
+  cagrBase: Record<string, Record<string, number>>,
+  regionCodes: ReadonlyArray<string>,
+  segmentCodes: ReadonlyArray<string>,
+  yearIndex = 4,
+  baseYear = 2026,
+): CagrPeriodPoint[] {
+  const points: CagrPeriodPoint[] = [{ period: String(baseYear), value: anchorTotal }];
+  for (let i = 1; i <= yearIndex; i++) {
+    points.push({
+      period: String(baseYear + i),
+      value: projectedTotal(baseline2026, cagrBase, regionCodes, segmentCodes, i),
+    });
+  }
+  return points;
+}
+
+/** The composite path's leg series — the evidence behind `rollupCagr`'s single number. */
+export function rollupCagrLegs(
+  anchorTotal: number,
+  baseline2026: Record<string, Record<string, number>>,
+  cagrBase: Record<string, Record<string, number>>,
+  regionCodes: ReadonlyArray<string>,
+  segmentCodes: ReadonlyArray<string>,
+  yearIndex = 4,
+): CagrLegSeries {
+  return cagrLegs(compositePathPoints(anchorTotal, baseline2026, cagrBase, regionCodes, segmentCodes, yearIndex));
+}
+
+/**
  * Bottom-up CAGR (fraction) of the matrix's own projection against the anchor:
  * (projected / anchor)^(1/yearIndex) − 1 — the stored `consistency.bottomUpCagr`
  * input (§5.3a).
+ *
+ * Leg-aware (§5.3.2): the number comes from the composite path's legs. A
+ * monotone path has one leg and this returns exactly the pre-change value. A
+ * reversal yields `headline: null` (design D7 — no reversal-spanning average),
+ * and because `SizingMatrix.consistency.bottomUpCagr` is a required number, the
+ * honest single number in that slot is the LAST leg's rate — the same
+ * last-leg rule §4.2 applies to the rubric. `rollupCagrLegs` carries the legs
+ * themselves for any caller that wants to report both.
  */
 export function rollupCagr(
   anchorTotal: number,
@@ -285,9 +335,10 @@ export function rollupCagr(
   segmentCodes: ReadonlyArray<string>,
   yearIndex = 4,
 ): number {
-  return (
-    (projectedTotal(baseline2026, cagrBase, regionCodes, segmentCodes, yearIndex) / anchorTotal) ** (1 / yearIndex) - 1
-  );
+  const legs = rollupCagrLegs(anchorTotal, baseline2026, cagrBase, regionCodes, segmentCodes, yearIndex);
+  if (legs.status === "single_trend") return legs.headline ?? Number.NaN;
+  const lastComputable = [...legs.legs].reverse().find((leg) => leg.cagr !== null);
+  return lastComputable?.cagr ?? Number.NaN;
 }
 
 /**

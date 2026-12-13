@@ -582,7 +582,14 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
   }
   const total2030To = projectedTotal(baseline2026, cagrBase, regionCodes, segCodes, 4);
   const total2030From = projectedTotal(base.baseline2026 ?? {}, base.cagrBase ?? {}, regionCodes, segCodes, 4);
-  const bottomUpFrom = (total2030From / base.anchor.total) ** (1 / 4) - 1;
+  const bottomUpFrom = rollupCagr(
+    base.anchor.total,
+    base.baseline2026 ?? {},
+    base.cagrBase ?? {},
+    regionCodes,
+    segCodes,
+    4,
+  );
   const preview: CorrectionPreview = {
     base_version_no: req.base_version_no,
     new_version_no: req.new_version_no,

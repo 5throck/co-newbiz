@@ -22,6 +22,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from cagr_legs import cagr_legs
+
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -176,30 +178,29 @@ def compute_yoy_pp_change(values: dict[str, float | None]) -> dict[str, float | 
 # CAGR Computation
 # ---------------------------------------------------------------------------
 
-def compute_cagr(values: dict[str, float | None]) -> float | None:
-    """Compute the 3-year CAGR from the value series.
+def cagr_series(values: dict[str, float | None]) -> list[tuple[str, float | None]]:
+    """Year-labelled points for the CAGR rule, sorted by year."""
+    return [(str(y), v) for y, v in sorted(values.items())]
 
-    Uses the first and last available non-None values.
+
+def compute_cagr(values: dict[str, float | None]) -> float | None:
+    """Single-leg CAGR of the series as a percentage, or None.
+
+    The exponent is the endpoint period distance (design
+    2026-12-13-cagr-leg-segmentation D5), which equals the old point-count
+    exponent for a gap-free annual series. When the trend reverses the series
+    has no single CAGR (design D7) and this returns None — the leg values are
+    on the driver-tree node's children instead.
 
     Returns
     -------
     float or None
-        CAGR as a percentage, or None if insufficient data.
+        CAGR as a percentage rounded to 1 decimal, or None.
     """
-    non_null = {y: v for y, v in sorted(values.items()) if v is not None}
-    if len(non_null) < 2:
+    result = cagr_legs(cagr_series(values))
+    if result["status"] != "single_trend" or result["headline"] is None:
         return None
-
-    years_list = sorted(non_null.keys())
-    first_val = non_null[years_list[0]]
-    last_val = non_null[years_list[-1]]
-    n_years = int(years_list[-1]) - int(years_list[0])
-
-    if first_val <= 0 or n_years <= 0:
-        return None
-
-    cagr = ((last_val / first_val) ** (1.0 / n_years) - 1.0) * 100
-    return round(cagr, 1)
+    return round(result["headline"] * 100.0, 1)
 
 
 # ---------------------------------------------------------------------------
@@ -406,7 +407,7 @@ def build_nopat_subtree(
 
     # Level 3/4: Revenue growth drivers
     rev_yoy = compute_yoy_change(rev_series)
-    rev_cagr = compute_cagr(rev_series)
+    rev_cagr_legs = cagr_legs(cagr_series(rev_series))
 
     revenue_growth_node = make_node(
         "roic.nopat.revenue.growth",
@@ -426,12 +427,33 @@ def build_nopat_subtree(
         comment="",
     )
 
+    # A proven trend break reports one child per leg instead of a single CAGR
+    # (design 2026-12-13-cagr-leg-segmentation §4.3). No break -> the node is
+    # exactly what it always was: one value keyed by the last year.
+    cagr_children = (
+        [
+            make_node(
+                f"roic.nopat.revenue.growth.cagr.{i}",
+                f"Revenue CAGR {leg['fromPeriod']}->{leg['toPeriod']}",
+                f"매출 CAGR {leg['fromPeriod']}→{leg['toPeriod']}",
+                5, "ratio", "%",
+                {leg["toPeriod"]: round(leg["cagr"] * 100.0, 1)} if leg["cagr"] is not None else {},
+                comment="",
+            )
+            for i, leg in enumerate(rev_cagr_legs["legs"], start=1)
+        ]
+        if rev_cagr_legs["status"] == "one_break"
+        else []
+    )
     cagr_node = make_node(
         "roic.nopat.revenue.growth.cagr",
         "3-Year Revenue CAGR",
         "3년 매출 CAGR",
         4, "ratio", "%",
-        {years[-1]: rev_cagr} if rev_cagr is not None and len(years) >= 3 else {},
+        {years[-1]: round(rev_cagr_legs["headline"] * 100.0, 1)}
+        if rev_cagr_legs["headline"] is not None and len(years) >= 3
+        else {},
+        children=cagr_children or None,
         comment="",
     )
 

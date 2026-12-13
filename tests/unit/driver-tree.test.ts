@@ -42,6 +42,15 @@ test("revenue YoY growth matches an independent calculation", async () => {
   expect(growth.values["2025"]).toBe(13.6);
 });
 
+test("revenue CAGR node uses the endpoint period distance", async () => {
+  const { tree } = (await computeDriverTree(FIXTURE)) as any;
+  const cagr = findNode(tree, "roic.nopat.revenue.growth.cagr");
+  // (1250/1000)^(1/2) - 1 = 11.8% keyed by the ending year.
+  // Design 2026-12-13-cagr-leg-segmentation §4.3/D5 — this node had no test before.
+  expect(cagr.values).toEqual({ "2025": 11.8 });
+  expect(cagr.children ?? []).toEqual([]);
+});
+
 test("gross margin matches an independent calculation", async () => {
   const { tree } = (await computeDriverTree(FIXTURE)) as any;
   const gm = findNode(tree, "roic.nopat.op_margin.gross_margin");
