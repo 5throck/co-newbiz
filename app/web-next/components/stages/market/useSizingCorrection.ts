@@ -7,6 +7,12 @@
 // 미리보기와 저장은 **같은 본문**을 두 라우트로 보낸다. 저장 버튼은 미리보기의
 // 정합 점검 결과가 비지 않으면 비활성이다(§5.5 규칙 3) — 서버가 422로 거부할
 // 요청을 화면이 먼저 막는다(서버 판정이 최종이다).
+//
+// §5.5 규칙 "미리보기와 저장이 다른 수를 낼 수 없다"의 화면 쪽 집행 두 겹:
+//  1. 초안을 고치는 모든 변경자는 미리보기를 버린다(`setPreview(null)`) — 낡은
+//     표를 계속 보여주면 사람이 보지 않은 수를 저장하게 된다.
+//  2. 저장은 **미리 본 그 본문**일 때만 열린다(`canSaveCorrection`의 본문 비교).
+//     1번을 나중에 누가 빠뜨려도 2번이 막는다 — 불변식이 상태에 붙어 있다.
 import { useState } from "react";
 import { api, ApiError } from "../../../lib/api.ts";
 import { segmentsOf, type CorrectionPreview, type CorrectionRequestChange } from "../../../lib/market-sizing.ts";
@@ -17,6 +23,29 @@ export interface CorrectionDraft {
   weights: Record<string, string>;
   mix: Record<string, Record<string, string>>;
   reason: string;
+}
+
+/**
+ * 저장 가능 판정 — 순수 함수로 빼서 테스트가 상태 없이 고정한다.
+ * `previewedBody === body`가 §5.5의 "미리 본 그대로" 조건이다: 초안을 고치면
+ * 본문이 달라지므로 미리보기가 낡은 것이고, 저장은 열리지 않는다.
+ */
+export function canSaveCorrection(input: {
+  ready: boolean;
+  reason: string;
+  changeCount: number;
+  preview: CorrectionPreview | null;
+  previewedBody: string | null;
+  body: string;
+}): boolean {
+  return (
+    input.ready &&
+    input.reason.trim().length > 0 &&
+    input.changeCount > 0 &&
+    input.preview !== null &&
+    input.preview.consistency.length === 0 &&
+    input.previewedBody === input.body
+  );
 }
 
 export function useSizingCorrection(props: {
@@ -37,6 +66,8 @@ export function useSizingCorrection(props: {
     reason: "",
   });
   const [preview, setPreview] = useState<CorrectionPreview | null>(null);
+  /** 미리보기를 만든 본문 — 지금 본문과 같을 때만 저장이 열린다(§5.5). */
+  const [previewedBody, setPreviewedBody] = useState<string | null>(null);
   const [busy, setBusy] = useState<"preview" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,27 +112,63 @@ export function useSizingCorrection(props: {
 
   const changes = buildChanges(matrix, draft);
   const ready = Boolean(analysisId) && versionNo !== null && canCurate;
+  const body = JSON.stringify(requestBody());
+  const canSave = canSaveCorrection({
+    ready,
+    reason: draft.reason,
+    changeCount: changes.length,
+    preview,
+    previewedBody,
+    body,
+  });
+
+  /** 초안 변경 — 미리보기는 이 초안에서 나온 것이 아니므로 버린다. */
+  function clearPreview() {
+    setPreview(null);
+    setPreviewedBody(null);
+  }
+
+  const setAnchor = (value: string) => {
+    clearPreview();
+    setDraft((d) => ({ ...d, anchor: value }));
+  };
+  const setReason = (value: string) => {
+    clearPreview();
+    setDraft((d) => ({ ...d, reason: value }));
+  };
+  const setWeight = (code: string, value: string) => {
+    clearPreview();
+    setDraft((d) => ({ ...d, weights: { ...d.weights, [code]: value } }));
+  };
+  const setMix = (code: string, seg: string, value: string) => {
+    clearPreview();
+    setDraft((d) => ({ ...d, mix: { ...d.mix, [code]: { ...(d.mix[code] ?? {}), [seg]: value } } }));
+  };
 
   async function runPreview() {
-    if (!ready) return;
+    // 재진입 금지 — 두 번 눌러 두 요청이 서로의 상태를 덮어쓰지 않게 한다.
+    if (busy || !ready) return;
     setBusy("preview");
     setError(null);
+    const sent = requestBody();
     try {
       const res = await api.post<CorrectionPreview>(
         `/api/market-overview/analyses/${encodeURIComponent(analysisId as string)}/corrections/preview`,
-        requestBody(),
+        sent,
       );
       setPreview(res.data);
+      setPreviewedBody(JSON.stringify(sent));
     } catch (e) {
       setError(apiErrorText(e));
-      setPreview(null);
+      clearPreview();
     } finally {
       setBusy(null);
     }
   }
 
   async function save() {
-    if (!ready) return;
+    // 저장은 미리 본 본문일 때만(§5.5) — 그리고 재진입도 막는다.
+    if (busy || !canSave) return;
     setBusy("save");
     setError(null);
     try {
@@ -120,18 +187,14 @@ export function useSizingCorrection(props: {
     }
   }
 
-  const setWeight = (code: string, value: string) =>
-    setDraft((d) => ({ ...d, weights: { ...d.weights, [code]: value } }));
-  const setMix = (code: string, seg: string, value: string) =>
-    setDraft((d) => ({ ...d, mix: { ...d.mix, [code]: { ...(d.mix[code] ?? {}), [seg]: value } } }));
-
   return {
     t,
     tc,
     open,
     setOpen,
     draft,
-    setDraft,
+    setAnchor,
+    setReason,
     setWeight,
     setMix,
     preview,
@@ -139,12 +202,7 @@ export function useSizingCorrection(props: {
     error,
     changes,
     ready,
-    canSave:
-      ready &&
-      draft.reason.trim().length > 0 &&
-      changes.length > 0 &&
-      preview !== null &&
-      preview.consistency.length === 0,
+    canSave,
     runPreview,
     save,
     segs,

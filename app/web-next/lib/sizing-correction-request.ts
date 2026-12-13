@@ -72,13 +72,15 @@ export async function prepareCorrection(request: Request, params: Promise<{ id: 
 
   // 진행 중/미완료 분석은 보정 대상이 아니다 — 저장 전 정합 점검의 전제(완료 버전)가
   // 깨진 상태에서 새 버전을 만들면 "최신 완료 버전" 소비처가 어긋난다.
+  // 아래 message는 모두 영어 개발자 문면이다(카탈로그 `errors.codes.*`가 사용자 문구를
+  // 로컬라이즈한다 — 이 파일의 위쪽 검사들과 같은 규칙, lib/error-messages.ts).
   if (analysis.status !== "completed" || analysis.rerun_in_progress) {
     return {
       ok: false,
       response: fail(
         409,
         "not_correctable",
-        "이 분석은 완료 상태가 아니거나 재분석 중입니다 — 완료 후 다시 시도하세요.",
+        "This analysis is not completed or is being rerun — try again once it finishes.",
         {
           status: analysis.status,
           rerun_in_progress: analysis.rerun_in_progress,
@@ -93,7 +95,10 @@ export async function prepareCorrection(request: Request, params: Promise<{ id: 
     )
     .get(id) as { version_no: number; payload: string } | null;
   if (!latest) {
-    return { ok: false, response: fail(409, "no_version", "이 분석에는 저장된 버전이 없습니다 — 먼저 재분석하세요.") };
+    return {
+      ok: false,
+      response: fail(409, "no_version", "This analysis has no stored version — run the analysis first."),
+    };
   }
   if (latest.version_no !== baseVersionNo) {
     return {
@@ -101,7 +106,7 @@ export async function prepareCorrection(request: Request, params: Promise<{ id: 
       response: fail(
         409,
         "base_version_stale",
-        `기준 버전이 최신이 아닙니다(요청 ${baseVersionNo}, 최신 ${latest.version_no}). 화면을 새로 고친 뒤 다시 시도하세요.`,
+        `The base version is not the latest any more (requested ${baseVersionNo}, latest ${latest.version_no}). Reload the screen and try again.`,
         { latest_version_no: latest.version_no },
       ),
     };
@@ -111,7 +116,10 @@ export async function prepareCorrection(request: Request, params: Promise<{ id: 
   try {
     parsed = JSON.parse(latest.payload) as unknown;
   } catch {
-    return { ok: false, response: fail(422, "matrix_incomplete", "기준 버전 페이로드를 읽을 수 없습니다.") };
+    return {
+      ok: false,
+      response: fail(422, "matrix_incomplete", "The base version's payload could not be parsed."),
+    };
   }
   const payload = parsed as CorrectionPayload | null;
   if (!payload || typeof payload !== "object" || !isCompleteSizingMatrix((payload as { matrix?: unknown }).matrix)) {
@@ -120,7 +128,7 @@ export async function prepareCorrection(request: Request, params: Promise<{ id: 
       response: fail(
         422,
         "matrix_incomplete",
-        "기준 버전의 매트릭스가 완전한 구조가 아닙니다 — 보정으로 다시 유도할 수 없습니다. 재분석하세요.",
+        "The base version's matrix is not structurally complete — a correction cannot re-derive it. Rerun the analysis.",
       ),
     };
   }
