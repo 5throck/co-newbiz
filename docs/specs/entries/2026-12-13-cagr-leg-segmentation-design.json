@@ -6,5 +6,5 @@
   "source": "manual",
   "created": "2026-12-13",
   "last_updated": "2026-12-14",
-  "review_notes": "사용자 승인 2026-12-13 (설계 승인, 최소 구간 점 3 확정, kpi.py 지수 고친다, 복합 경로 leg-aware). 구현 PR #1138 — TS 헬퍼 cagr-legs.ts + 파이썬 미러 + 4개 호출자 + 복합 경로. 구현 편차 8건은 설계 §11. Landing evidence confirmed 2026-12-14: PR #1138, merge 823ce85e; both APPROVE-WITH-CONDITIONS reviews were closed on the branch (commit 58070179) before the merge."
+  "review_notes": "사용자 승인 2026-12-13 (설계 승인, 최소 구간 점 3 확정, kpi.py 지수 고친다, §5.3.2 복합 경로 leg-aware). 구현 PR #1138 — TS 헬퍼 cagr-legs.ts + python/cagr_legs.py 미러 + 4개 호출자 + 복합 경로. 구현 편차 8건은 설계 §11. Landing evidence confirmed 2026-12-14: PR #1138, merge 823ce85e; both APPROVE-WITH-CONDITIONS reviews were closed on the branch (commit 58070179) before the merge."
 }
