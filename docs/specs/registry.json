@@ -2431,6 +2431,16 @@
       "review_notes": "PM decision DEC-20261213-01 (2026-12-13), recorded after PR #1133 was auto-merged by app/github-actions at 2026-12-12T17:27:40Z with no human decision. Approved and implemented in the same change: the workflow arms auto-merge only on the `automerge` label and disarms when the label is absent. That change touches .github/workflows/, so it is human-merged under ADR-0105."
     },
     {
+      "id": "2026-12-13-cagr-leg-segmentation-design",
+      "title": "cagr leg segmentation design",
+      "file": "docs/designs/2026-12-13-cagr-leg-segmentation-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-13",
+      "last_updated": "2026-12-13",
+      "review_notes": "사용자 승인 2026-12-13 (설계 승인, 최소 구간 점 3 확정, kpi.py 지수 고친다, §5.3.2 복합 경로 leg-aware). 구현 PR #1138 — cagr-legs.ts + python/cagr_legs.py 미러 + 4개 호출자, 구현 편차 8건은 설계 §11."
+    },
+    {
       "id": "2026-12-13-deals-period-grouping-design",
       "title": "deals period grouping design",
       "file": "docs/designs/2026-12-13-deals-period-grouping-design.md",

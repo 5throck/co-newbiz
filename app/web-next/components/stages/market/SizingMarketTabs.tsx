@@ -10,13 +10,9 @@ import { AnchorChart, RegionWeightDonut, SegmentMixStack, RegionTable } from "./
 import { SizingCorrectionPanel } from "./SizingCorrectionPanel.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
 import { useState, useEffect } from "react";
-import {
-  formatPctOrNa,
-  formatUsdBOrNa,
-  isSyntheticSizing,
-  SYNTHETIC_BADGE_TEXT,
-} from "../../../lib/synthetic-value.ts";
+import { formatUsdBOrNa, isSyntheticSizing, SYNTHETIC_BADGE_TEXT } from "../../../lib/synthetic-value.ts";
 import { useTranslations } from "next-intl";
+import { StoredCagrValue } from "./StoredCagrValue.tsx";
 
 /** ADR-0181 follow-up — the S1 analysis DECLARES its market-size unit at
  *  analysis time (person-settable, audited on the server). The declaration
@@ -117,7 +113,9 @@ export function SizingOverviewTab({ ctx }: { ctx: SizingReportState }) {
               <SizingUnitDeclaration ctx={ctx} />
             </div>
             <div className="summary-card glass">
-              <span className="summary-value mono-num">{formatPctOrNa(matrix.consistency.bottomUpCagr)}</span>
+              <span className="summary-value mono-num">
+                <StoredCagrValue consistency={matrix.consistency} />
+              </span>
               {badge}
               <span className="text-label">{t("growthRateAnnualAverage")}</span>
             </div>

@@ -3419,6 +3419,10 @@
     "entryMarketDerivationPanel": {
       "segmentReferenceStale": "이 버전({p1})에 없는 세그먼트: {p2} — 다시 선택하세요.",
       "segmentReferenceFromEarlier": "이 버전({p1})에 없는 세그먼트: {p2} — 이전 버전({p3}) 기준. 다시 선택하세요."
+    },
+    "sizingCagr": {
+      "lastLegOnly": "{year}년 변이점 — 최근 구간 값만 표시(구간별)",
+      "notMeasured": "미측정"
     }
   },
   "errors": {
@@ -4363,7 +4367,8 @@
         "regionalShareByYear": "연도별 권역 점유율",
         "regionalShareByYearAnd": "연도별 권역 점유율 및 글로벌 총시장",
         "regionalShareTrendByYear": "연도별 지역 점유율 추이",
-        "scenarioCagrByRegionAnd": "지역·부문별 시나리오 CAGR"
+        "scenarioCagrByRegionAnd": "지역·부문별 시나리오 CAGR",
+        "notMeasured": "미측정"
       },
       "sizingStructureTab": {
         "adjacentIndustries": "인접 산업",

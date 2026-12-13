@@ -17,6 +17,7 @@ import { notSelectedResponse } from "../../../../../lib/selected-guard.ts";
 import { completeOrFallback, isLlmConfigured } from "../../../../../lib/llm.ts";
 import { route } from "../../../../../lib/route.ts";
 import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
+import { cagrPromptValue } from "../../../../../lib/sizing-cagr-display.ts";
 
 const TRACKS = ["greenfield", "brownfield"] as const;
 const GF_SUB = ["existing_business_rbd", "intra_venture"] as const;
@@ -202,7 +203,12 @@ export const POST = route(async (request: Request, { params }: { params: Promise
           JSON.parse(version.payload) as {
             matrix?: {
               anchor?: { total?: number };
-              consistency?: { bottomUpCagr?: number };
+              consistency?: {
+                bottomUpCagr?: number;
+                bottomUpCagrBasis?: "single" | "last_leg";
+                bottomUpCagrBreakPeriod?: string;
+                bottomUpCagrLegs?: Array<{ fromPeriod: string; toPeriod: string; cagrPct: number | null }>;
+              };
               competitive?: { structure?: string };
               qualitative?: { opportunityFactors?: string[]; riskFactors?: string[] };
             };
@@ -210,7 +216,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         ).matrix ?? {};
       s1 = [
         `기준 시장규모: ${m.anchor?.total ? `$${m.anchor.total.toFixed(2)}B` : "미상"}`,
-        `CAGR: ${m.consistency?.bottomUpCagr !== undefined && m.consistency.bottomUpCagr !== null ? `${m.consistency.bottomUpCagr.toFixed(1)}%` : "미상"}`,
+        `CAGR: ${cagrPromptValue(m.consistency)}`,
         m.competitive?.structure ? `경쟁 구조: ${m.competitive.structure}` : "",
         m.qualitative?.opportunityFactors?.length ? `기회 요인: ${m.qualitative.opportunityFactors.join(" / ")}` : "",
         m.qualitative?.riskFactors?.length ? `위험 요인: ${m.qualitative.riskFactors.join(" / ")}` : "",

@@ -40,17 +40,18 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
   // to the legacy market_scope string join only when the FK is unset. The
   // name join silently missed every opportunity whose market_scope text
   // drifted from the industry name, starving the S4 advisory of its S1 input.
-  const market = db
-    .query(
-      `SELECT i.name_ko, m.payload FROM market_sizing_analysis a
+  const market =
+    (db
+      .query(
+        `SELECT i.name_ko, m.payload FROM market_sizing_analysis a
        JOIN md_industry i ON i.id = a.industry_id
        JOIN market_sizing_version m ON m.analysis_id = a.id
        WHERE a.status = 'completed' AND m.version_no = (SELECT MAX(version_no) FROM market_sizing_version x WHERE x.analysis_id = a.id)
          AND a.industry_id = (SELECT industry_id FROM opportunity WHERE id = ?)
        LIMIT 1`,
-    )
-    .get(opportunityId) as { name_ko: string; payload: string } | undefined
-    ?? db
+      )
+      .get(opportunityId) as { name_ko: string; payload: string } | undefined) ??
+    (db
       .query(
         `SELECT i.name_ko, m.payload FROM market_sizing_analysis a
          JOIN md_industry i ON i.id = a.industry_id
@@ -59,16 +60,23 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
            AND i.name_ko = (SELECT market_scope FROM opportunity WHERE id = ? AND industry_id IS NULL)
          LIMIT 1`,
       )
-      .get(opportunityId) as { name_ko: string; payload: string } | undefined;
+      .get(opportunityId) as { name_ko: string; payload: string } | undefined);
   if (market) {
     s1HasAnalysis = true;
     try {
-      const m = (JSON.parse(market.payload) as {
-        matrix?: {
-          consistency?: { bottomUpCagr?: number };
-          competitive?: { structure?: string; players?: Array<{ tier?: string }> };
-        };
-      }).matrix ?? {};
+      const m =
+        (
+          JSON.parse(market.payload) as {
+            matrix?: {
+              consistency?: {
+                bottomUpCagr?: number;
+                bottomUpCagrBasis?: "single" | "last_leg";
+                bottomUpCagrBreakPeriod?: string;
+              };
+              competitive?: { structure?: string; players?: Array<{ tier?: string }> };
+            };
+          }
+        ).matrix ?? {};
       // ADR-0181 slice 5 — the S4 growth signal reads the S2-CONFIRMED ENTRY
       // MARKET growth when set (the subject market of S3~S12), falling back
       // to the S1 whole-market CAGR. UNITS: bottomUpCagr is stored ×100
@@ -77,12 +85,17 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
       const entryCtx = buildSubjectMarketContext(db, opportunityId);
       const entryGrowthPercent = entryCtx?.growthRate != null ? entryCtx.growthRate * 100 : null;
       const cagr = entryGrowthPercent ?? m.consistency?.bottomUpCagr ?? null;
-      const cagrBasis = entryGrowthPercent != null ? "진입시장 성장률 (S2 확정)" : "S1 전체시장 CAGR";
+      // A reversed stored composite is one leg of a broken path — the label names the break
+      // so the printed "시장 성장률 14.4%" can never read as the whole-period rate (§3.4.2).
+      // biome-ignore format: keep the basis label on one line — i18n-lint counts Korean lines
+      const cagrBasis = entryGrowthPercent != null ? "진입시장 성장률 (S2 확정)" : m.consistency?.bottomUpCagrBasis === "last_leg" ? `S1 전체시장 최근 구간 (${m.consistency.bottomUpCagrBreakPeriod ?? "?"}년 변이점, 단일 CAGR 아님)` : "S1 전체시장 CAGR";
       if (cagr !== null) {
         const high = cagr >= 15;
         signals.push({
-          key: "market_growth", label: `시장 성장률 ${cagr.toFixed(0)}% (${cagrBasis})`,
-          leans: high ? "greenfield" : "brownfield", weight: high ? 3 : 2,
+          key: "market_growth",
+          label: `시장 성장률 ${cagr.toFixed(0)}% (${cagrBasis})`,
+          leans: high ? "greenfield" : "brownfield",
+          weight: high ? 3 : 2,
           note: high
             ? "고성장 초기 시장 — 신규 진입(내부 벤처)도 수요 성장에 편승 가능"
             : "성숙 시장 — 점유율 확보가 관건이라 기존 포지션 인수·결합이 유리",
@@ -101,38 +114,63 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
         // The recorded structure text outranks the leader-ratio heuristic: a
         // structure that says "분산" must not be read as concentrated just
         // because one of two listed players is tiered "leader" (user-manual W1-07).
-        const concentrated = /독점|과점|독과점|寡占/.test(comp.structure) || (!fragmented && players.length >= 2 && leaders / players.length >= 0.5);
+        const concentrated =
+          /독점|과점|독과점|寡占/.test(comp.structure) ||
+          (!fragmented && players.length >= 2 && leaders / players.length >= 0.5);
         if (concentrated) {
           signals.push({
-            key: "competitive_structure", label: `경쟁 구조 집중 (플레이어 ${players.length}건)`,
-            leans: "brownfield", weight: 2,
+            key: "competitive_structure",
+            label: `경쟁 구조 집중 (플레이어 ${players.length}건)`,
+            leans: "brownfield",
+            weight: 2,
             note: "집중 시장 — 신규 구축보다 기존 포지션 결합이 진입의 현실적 경로",
           });
         } else if (fragmented) {
           signals.push({
-            key: "competitive_structure", label: "경쟁 구조 분산",
-            leans: "neutral", weight: 1,
+            key: "competitive_structure",
+            label: "경쟁 구조 분산",
+            leans: "neutral",
+            weight: 1,
             note: "분산 경쟁 시장 — 시장 구조만으로는 트랙을 기울이지 않는다",
           });
         } else {
           signals.push({
-            key: "competitive_structure", label: "경쟁 구조 기록됨",
-            leans: "neutral", weight: 1,
+            key: "competitive_structure",
+            label: "경쟁 구조 기록됨",
+            leans: "neutral",
+            weight: 1,
             note: "집중·분산 신호가 명시적이지 않음 — S1 경쟁 구조 요약을 확인하세요",
           });
         }
       }
-    } catch { /* malformed matrix — skip signal */ }
+    } catch {
+      /* malformed matrix — skip signal */
+    }
   } else {
-    signals.push({ key: "market_growth", label: "S1 시장분석 부재", leans: "neutral", weight: 1, note: "완료된 시장분석 없음 — 트랙 판단 근거가 약함" });
+    signals.push({
+      key: "market_growth",
+      label: "S1 시장분석 부재",
+      leans: "neutral",
+      weight: 1,
+      note: "완료된 시장분석 없음 — 트랙 판단 근거가 약함",
+    });
   }
 
   // 2) Synergy signal — opportunity synergy score (S3). The pipeline records a
   // RECOMMENDATION (ADR-0090); only a human-confirmed score (migration 0099)
   // votes on the track — an unconfirmed recommendation stays a neutral info
   // signal so an LLM draft never carries gate evidence on its own (경계 #2).
-  const opp = db.query("SELECT attractiveness_score, synergy_score, synergy_score_confirmed_at, capability_gap_json FROM opportunity WHERE id = ?").get(opportunityId) as
-    | { attractiveness_score: number | null; synergy_score: number | null; synergy_score_confirmed_at: string | null; capability_gap_json: string | null }
+  const opp = db
+    .query(
+      "SELECT attractiveness_score, synergy_score, synergy_score_confirmed_at, capability_gap_json FROM opportunity WHERE id = ?",
+    )
+    .get(opportunityId) as
+    | {
+        attractiveness_score: number | null;
+        synergy_score: number | null;
+        synergy_score_confirmed_at: string | null;
+        capability_gap_json: string | null;
+      }
     | undefined;
   if (opp?.synergy_score !== null && opp?.synergy_score !== undefined) {
     const confirmed = opp.synergy_score_confirmed_at !== null;
@@ -163,47 +201,60 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
       if (s.coveragePct !== null) {
         if (s.coveragePct >= 70) {
           signals.push({
-            key: "capability_coverage", label: `역량 보유율 ${s.coveragePct}% (평정 ${s.evaluated}/${s.total})`,
-            leans: "greenfield", weight: 2,
+            key: "capability_coverage",
+            label: `역량 보유율 ${s.coveragePct}% (평정 ${s.evaluated}/${s.total})`,
+            leans: "greenfield",
+            weight: 2,
             note: `요구 역량 대부분을 그룹/계열사가 보유 — 자체 진출 여지 (${basis})`,
           });
         } else if (s.coveragePct <= 40) {
           signals.push({
-            key: "capability_coverage", label: `역량 보유율 ${s.coveragePct}% (평정 ${s.evaluated}/${s.total})`,
-            leans: "brownfield", weight: 2,
+            key: "capability_coverage",
+            label: `역량 보유율 ${s.coveragePct}% (평정 ${s.evaluated}/${s.total})`,
+            leans: "brownfield",
+            weight: 2,
             note: `필요 역량 상당수가 미보유 — 보유자와의 결합이 유리 (${basis})`,
           });
         } else {
           signals.push({
-            key: "capability_coverage", label: `역량 보유율 ${s.coveragePct}% (평정 ${s.evaluated}/${s.total})`,
-            leans: "neutral", weight: 1,
+            key: "capability_coverage",
+            label: `역량 보유율 ${s.coveragePct}% (평정 ${s.evaluated}/${s.total})`,
+            leans: "neutral",
+            weight: 1,
             note: `중간 보유율 — 시장·경쟁·시너지 신호와 함께 판단하세요 (${basis})`,
           });
         }
       } else {
         signals.push({
-          key: "capability_coverage", label: `필요 역량 수준 ${s.total}건 미판정`,
-          leans: "neutral", weight: 1,
+          key: "capability_coverage",
+          label: `필요 역량 수준 ${s.total}건 미판정`,
+          leans: "neutral",
+          weight: 1,
           note: "행은 있으나 보유 판정이 없습니다 — S3 시너지 화면 연계 시너지 탭에서 판정하세요",
         });
       }
       // ADR-0172 §6: caution only — a 필수 capability that is 부분 보유/미보유 is named, the vote is unchanged.
-      const largeGaps = gapReg.rows.filter((r) => gapCautions(r).some((c) => c.key === "large_gap")).map((r) => r.capability);
+      const largeGaps = gapReg.rows
+        .filter((r) => gapCautions(r).some((c) => c.key === "large_gap"))
+        .map((r) => r.capability);
       if (largeGaps.length > 0) {
         const last = signals[signals.length - 1];
         last.note += ` · 큰 격차 주의(필수 역량): ${largeGaps.slice(0, 3).join(", ")}${largeGaps.length > 3 ? " 외" : ""}`;
       }
     } else {
       signals.push({
-        key: "capability_coverage", label: "필요 역량 수준 미작성",
-        leans: "neutral", weight: 1,
+        key: "capability_coverage",
+        label: "필요 역량 수준 미작성",
+        leans: "neutral",
+        weight: 1,
         note: "필요 역량 대비 보유 역량 수준 분석이 없습니다 — S3 시너지 화면 연계 시너지 탭에서 작성하면 근거가 추가됩니다",
       });
     }
   }
 
   // Aggregate: weighted votes → share per track.
-  let gf = 0, bf = 0;
+  let gf = 0,
+    bf = 0;
   for (const s of signals) {
     if (s.leans === "greenfield") gf += s.weight;
     else if (s.leans === "brownfield") bf += s.weight;
@@ -234,7 +285,10 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
        GROUP BY p.track`,
     )
     .all() as Array<{ track: string | null; n: number }>;
-  const baseRates = baseRateRows.map((r) => ({ ...r, killed_with_learning: killRows.find((k) => k.track === r.track)?.n ?? 0 }));
+  const baseRates = baseRateRows.map((r) => ({
+    ...r,
+    killed_with_learning: killRows.find((k) => k.track === r.track)?.n ?? 0,
+  }));
 
   // Re-review triggers (B3).
   const reReviewTriggers: string[] = [];
@@ -245,7 +299,8 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
     const gfOk = db
       .query("SELECT COUNT(*) c FROM greenfield_assessment WHERE opportunity_id = ?")
       .get(opportunityId) as unknown as { c: number };
-    if (gfOk.c === 0) reReviewTriggers.push("greenfield 권고이나 역량 평가(S5)가 없습니다 — 진출전략을 먼저 확정하세요");
+    if (gfOk.c === 0)
+      reReviewTriggers.push("greenfield 권고이나 역량 평가(S5)가 없습니다 — 진출전략을 먼저 확정하세요");
   }
 
   return { recommendedTrack, greenfieldScore, brownfieldScore, signals, baseRates, reReviewTriggers };

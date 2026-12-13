@@ -16,6 +16,7 @@ import { persistGapRegister } from "./capability-register-write.ts";
 import { isWebResearchConfigured, researchSources, type WebSource } from "./web-research.ts";
 import { fetchFinancials, findCorpCode, isDartConfigured, type DartFinancials } from "./dart-client.ts";
 import { systemMessage, promptAgent, type PromptKey } from "./prompts.ts";
+import { cagrPromptValue } from "./sizing-cagr-display.ts";
 
 export interface SynergyStepSummary {
   step: number;
@@ -24,7 +25,11 @@ export interface SynergyStepSummary {
   source: "llm" | "synthesis";
 }
 
-export interface SynergySourceRef { title: string; url: string; snippet?: string }
+export interface SynergySourceRef {
+  title: string;
+  url: string;
+  snippet?: string;
+}
 
 export interface SynergyPayload {
   company: { name: string; dartCorpCode: string | null };
@@ -81,7 +86,6 @@ export interface SynergyPayload {
   profileRef?: { kind: "affiliate" | "group"; id: string; label: string; profileVersion: number | null };
 }
 
-
 const num = (v: unknown, fallback = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 const str = (v: unknown, fallback = ""): string => (typeof v === "string" && v.trim() ? v.trim() : fallback);
 
@@ -90,7 +94,12 @@ const str = (v: unknown, fallback = ""): string => (typeof v === "string" && v.t
  * 사람이 확정한 점수(migration 0099)는 이 재기록이 '다른 값'을 쓸 때만 무효화된다
  * — 같은 값이면 확정(확정자·확정 시각)은 유효하게 남는다.
  */
-export function recordSynergyRecommendation(db: Database, opportunityId: string, score: number, rationale: string | null): void {
+export function recordSynergyRecommendation(
+  db: Database,
+  opportunityId: string,
+  score: number,
+  rationale: string | null,
+): void {
   db.run(
     `UPDATE opportunity SET synergy_score = ?, synergy_rationale = ?,
        synergy_score_confirmed_at = CASE WHEN synergy_score IS NOT NULL AND synergy_score = ? THEN synergy_score_confirmed_at ELSE NULL END,
@@ -101,14 +110,11 @@ export function recordSynergyRecommendation(db: Database, opportunityId: string,
 }
 
 async function askJson(promptKey: PromptKey, user: string, maxTokens = 2500): Promise<Record<string, unknown> | null> {
-  const res = await completeOrFallback(
-    [
-      systemMessage(promptKey),
-      { role: "user", content: user },
-    ],
-    () => "NOT_JSON",
-    { temperature: 0.2, maxTokens, agent: promptAgent(promptKey) },
-  );
+  const res = await completeOrFallback([systemMessage(promptKey), { role: "user", content: user }], () => "NOT_JSON", {
+    temperature: 0.2,
+    maxTokens,
+    agent: promptAgent(promptKey),
+  });
   if (res.source !== "llm") return null;
   const text = res.text.replace(/```json|```/g, "");
   const start = text.indexOf("{");
@@ -131,21 +137,34 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
        LEFT JOIN md_company ac ON ac.id = sa.acquirer_company_id
        WHERE sa.id = ?`,
     )
-    .get(analysisId) as { id: string; company_id: string; target_type: "affiliate" | "group" | null; member_id: string | null; group_id: string | null; opportunity_id: string | null; name_ko: string; dart_corp_code: string | null; source_ref: string | null; acquirer_name: string | null } | null;
+    .get(analysisId) as {
+    id: string;
+    company_id: string;
+    target_type: "affiliate" | "group" | null;
+    member_id: string | null;
+    group_id: string | null;
+    opportunity_id: string | null;
+    name_ko: string;
+    dart_corp_code: string | null;
+    source_ref: string | null;
+    acquirer_name: string | null;
+  } | null;
   if (!row) throw new Error(`synergy analysis ${analysisId} not found`);
   let company = row.name_ko;
   const sourceRef = row.source_ref ?? null; // M&A 대상 기업
   // 신용평가자료 업로드 파일의 추출 텍스트 — "신용평가자료: {original} ({stored})"에서 stored 파싱
   let creditText: string | null = null;
   if (sourceRef) {
-    const m = sourceRef.match(/\(([^\)]+)\)$/);
+    const m = sourceRef.match(/\(([^)]+)\)$/);
     if (m) {
       try {
         const { existsSync, readFileSync } = require("node:fs") as typeof import("node:fs");
         const { join } = require("node:path") as typeof import("node:path");
         const p2 = join(process.cwd(), "..", "workspace", "uploads", `${m[1]}.txt`);
         if (existsSync(p2)) creditText = readFileSync(p2, "utf-8").slice(0, 60_000);
-      } catch { /* 추출 텍스트 없음 — 리서치로 대체 */ }
+      } catch {
+        /* 추출 텍스트 없음 — 리서치로 대체 */
+      }
     }
   }
   const acquirer = row.acquirer_name ?? null; // 인수 주체
@@ -157,7 +176,8 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
   let businessAssessment = "";
   let corpCode: string | null = row.dart_corp_code ?? null;
   const now = () => new Date().toISOString();
-  const advance = (step: number) => db.run("UPDATE synergy_analysis SET current_step = ? WHERE id = ?", [step, analysisId]);
+  const advance = (step: number) =>
+    db.run("UPDATE synergy_analysis SET current_step = ? WHERE id = ?", [step, analysisId]);
   const stepSummaries: SynergyStepSummary[] = [];
   // ADR-0132 — market-sizing-pipeline.ts와 동일한 패턴(ADR-0131). LLM이
   // 구성되어 있었는데도 호출이 실패한 경우만 "장애"로 취급한다(미구성으로
@@ -180,7 +200,9 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
     const { loadLatestProfile } = await import("./company-profile-pipeline.ts");
     advance(1);
     if (row.target_type === "affiliate") {
-      const member = db.query("SELECT company_name FROM company_group_member WHERE id = ?").get(row.member_id) as { company_name: string } | undefined;
+      const member = db.query("SELECT company_name FROM company_group_member WHERE id = ?").get(row.member_id) as
+        | { company_name: string }
+        | undefined;
       company = member?.company_name ?? row.name_ko;
       const prof = row.member_id ? loadLatestProfile(db, { kind: "member", id: row.member_id }) : null;
       if (!prof) throw new Error("계열사 프로파일이 없습니다 — 그룹/계열사 분석 화면에서 먼저 분석하세요.");
@@ -188,7 +210,11 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
         kind: "affiliate",
         id: row.member_id!,
         label: company,
-        profileVersion: (db.query("SELECT MAX(version_no) m FROM company_profile_version WHERE member_id = ?").get(row.member_id!) as { m: number | null }).m,
+        profileVersion: (
+          db.query("SELECT MAX(version_no) m FROM company_profile_version WHERE member_id = ?").get(row.member_id!) as {
+            m: number | null;
+          }
+        ).m,
       };
       financialStrengths = prof.strengths;
       financialWeaknesses = prof.weaknesses;
@@ -196,20 +222,40 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
       reusedProfile = prof;
       corpCode = prof.dartCorpCode ?? null;
       dart = prof.dartFinancials?.available
-        ? { corpCode: corpCode ?? "", found: true, year: prof.dartFinancials.year, items: (prof.dartFinancials.items ?? []).map((i) => ({ name: i.name, value: i.value, unit: "KRW", fsDiv: i.fsDiv })), reportUrl: prof.dartFinancials.reportUrl }
-        : { corpCode: corpCode ?? "", found: false, items: [], error: prof.dartFinancials?.error ?? "프로파일에 재무 데이터 없음" };
+        ? {
+            corpCode: corpCode ?? "",
+            found: true,
+            year: prof.dartFinancials.year,
+            items: (prof.dartFinancials.items ?? []).map((i) => ({
+              name: i.name,
+              value: i.value,
+              unit: "KRW",
+              fsDiv: i.fsDiv,
+            })),
+            reportUrl: prof.dartFinancials.reportUrl,
+          }
+        : {
+            corpCode: corpCode ?? "",
+            found: false,
+            items: [],
+            error: prof.dartFinancials?.error ?? "프로파일에 재무 데이터 없음",
+          };
     } else {
-      const grp = db.query("SELECT name FROM company_group WHERE id = ?").get(row.group_id) as { name: string } | undefined;
+      const grp = db.query("SELECT name FROM company_group WHERE id = ?").get(row.group_id) as
+        | { name: string }
+        | undefined;
       company = `그룹 전체 (${grp?.name ?? "그룹"})`;
-      const members = db.query("SELECT id, company_name FROM company_group_member WHERE group_id = ?").all(row.group_id) as Array<{ id: string; company_name: string }>;
+      const members = db
+        .query("SELECT id, company_name FROM company_group_member WHERE group_id = ?")
+        .all(row.group_id) as Array<{ id: string; company_name: string }>;
       const strengths = new Set<string>();
       const exposures = new Set<string>();
       let best: ReturnType<typeof loadLatestProfile> = null;
       for (const m of members) {
         const prof = loadLatestProfile(db, { kind: "member", id: m.id });
         if (!prof) continue;
-        prof.strengths.forEach((x) => strengths.add(x));
-        (prof.industryExposure ?? []).forEach((x) => exposures.add(x));
+        for (const x of prof.strengths ?? []) strengths.add(x);
+        for (const x of prof.industryExposure ?? []) exposures.add(x);
         if (!best || (prof.dartFinancials?.items?.length ?? 0) > (best.dartFinancials?.items?.length ?? 0)) best = prof;
       }
       if (!best) throw new Error("그룹 소속 계열사의 프로파일이 없습니다 — 그룹/계열사 분석을 먼저 실행하세요.");
@@ -224,7 +270,18 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
       };
       corpCode = best.dartCorpCode ?? null;
       dart = best.dartFinancials?.available
-        ? { corpCode: corpCode ?? "", found: true, year: best.dartFinancials.year, items: (best.dartFinancials.items ?? []).map((i) => ({ name: i.name, value: i.value, unit: "KRW", fsDiv: i.fsDiv })), reportUrl: best.dartFinancials.reportUrl }
+        ? {
+            corpCode: corpCode ?? "",
+            found: true,
+            year: best.dartFinancials.year,
+            items: (best.dartFinancials.items ?? []).map((i) => ({
+              name: i.name,
+              value: i.value,
+              unit: "KRW",
+              fsDiv: i.fsDiv,
+            })),
+            reportUrl: best.dartFinancials.reportUrl,
+          }
         : { corpCode: corpCode ?? "", found: false, items: [], error: "그룹 대표 재무 없음" };
     }
     stepSummaries.push({
@@ -237,7 +294,8 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
     stepSummaries.push({
       step: 2,
       title: "프로파일 리서치 팩 재사용",
-      summary: "프로파일 분석 시 수집된 리서치 출처는 프로파일 버전에 보존돼 있어 재수집하지 않습니다 (출처·노트 탭 참조).",
+      summary:
+        "프로파일 분석 시 수집된 리서치 출처는 프로파일 버전에 보존돼 있어 재수집하지 않습니다 (출처·노트 탭 참조).",
       source: "synthesis",
     });
     advance(3);
@@ -248,79 +306,97 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
       source: "synthesis",
     });
   } else {
-  // ── Step 1: DART 재무제표·사업보고서 입수 (legacy md_company 경로) ──
-  advance(1);
-  corpCode = row.dart_corp_code ?? null;
-  if (!corpCode && isDartConfigured()) corpCode = await findCorpCode(company);
-  dart = corpCode ? await fetchFinancials(corpCode, { years: 5 }) : { corpCode: "", found: false, items: [], error: isDartConfigured() ? "corp code 미확인 — 비상장 또는 검색 실패" : "DART_API_KEY 미구성" };
-  if (corpCode && corpCode !== row.dart_corp_code) {
-    db.run("UPDATE md_company SET dart_corp_code = ? WHERE id = ?", [corpCode, row.company_id]);
-  }
-  stepSummaries.push({
-    step: 1,
-    title: "DART 재무제표·사업보고서 입수",
-    summary: dart.found
-      ? `${dart.year}년 사업보고서 재무제표 ${dart.items.length}개 계정 입수 (${corpCode}).`
-      : `DART 입수 실패/해당 없음 — ${dart.error ?? "사유 미확인"}. 웹 리서치로 보완합니다.`,
-    source: "synthesis",
-  });
+    // ── Step 1: DART 재무제표·사업보고서 입수 (legacy md_company 경로) ──
+    advance(1);
+    corpCode = row.dart_corp_code ?? null;
+    if (!corpCode && isDartConfigured()) corpCode = await findCorpCode(company);
+    dart = corpCode
+      ? await fetchFinancials(corpCode, { years: 5 })
+      : {
+          corpCode: "",
+          found: false,
+          items: [],
+          error: isDartConfigured() ? "corp code 미확인 — 비상장 또는 검색 실패" : "DART_API_KEY 미구성",
+        };
+    if (corpCode && corpCode !== row.dart_corp_code) {
+      db.run("UPDATE md_company SET dart_corp_code = ? WHERE id = ?", [corpCode, row.company_id]);
+    }
+    stepSummaries.push({
+      step: 1,
+      title: "DART 재무제표·사업보고서 입수",
+      summary: dart.found
+        ? `${dart.year}년 사업보고서 재무제표 ${dart.items.length}개 계정 입수 (${corpCode}).`
+        : `DART 입수 실패/해당 없음 — ${dart.error ?? "사유 미확인"}. 웹 리서치로 보완합니다.`,
+      source: "synthesis",
+    });
 
-  // ── Step 2: 외부 리서치 (글로벌 기관·증권사·뉴스) ──
-  advance(2);
-  research = isWebResearchConfigured()
-    ? await researchSources([
-        `${company} 사업보고서 재무 분석`,
-        `${company} 증권사 리포트 전망`,
-        `${company} 뉴스 시너지 M&A`,
-      ], 12)
-    : [];
-  stepSummaries.push({
-    step: 2,
-    title: "외부 리서치 (기관·증권사·뉴스)",
-    summary: research.length ? `${research.length}건의 외부 출처 입수 — 출처 명기 및 LLM 교차검증에 사용.` : "웹 리서치 미구성(TAVILY_API_KEY) — DART+LLM 지식으로 보완.",
-    source: "synthesis",
-  });
+    // ── Step 2: 외부 리서치 (글로벌 기관·증권사·뉴스) ──
+    advance(2);
+    research = isWebResearchConfigured()
+      ? await researchSources(
+          [`${company} 사업보고서 재무 분석`, `${company} 증권사 리포트 전망`, `${company} 뉴스 시너지 M&A`],
+          12,
+        )
+      : [];
+    stepSummaries.push({
+      step: 2,
+      title: "외부 리서치 (기관·증권사·뉴스)",
+      summary: research.length
+        ? `${research.length}건의 외부 출처 입수 — 출처 명기 및 LLM 교차검증에 사용.`
+        : "웹 리서치 미구성(TAVILY_API_KEY) — DART+LLM 지식으로 보완.",
+      source: "synthesis",
+    });
 
-  // ── Step 3: 재무 강/약점 분석 ──
-  advance(3);
-  const dartContext = dart.found
-    ? dart.items.map((i) => `${i.name}: ${(i.value / 1e8).toFixed(0)}억원 (${dart.year})`).join(", ")
-    : `DART 데이터 없음 (${dart.error ?? ""})`;
-  const researchContext = research.length
-    ? research.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.snippet}`).join("\n\n")
-    : "(웹 리서치 없음)";
-  const faJson = await askJsonTracked(
-    "s3.synergy_fa",
-    `회사: ${company}\nDART 재무: ${dartContext}${creditText ? `\n\n신용평가자료 발췌:\n${creditText.slice(0, 4000)}` : ""}\n\n외부 리서치 발췌:\n${researchContext}\n\nJSON: {"strengths":["재무·사업 강점", ...],"weaknesses":["재무·사업 약점", ...],"businessAssessment":"종합 평가 3~5문장 — 리서치 발췌와 교차검증하고 상충 시 명시"}. 강점·약점 각 3~5개, 리서치 출처 번호([n])를 문장 끝에 붙이세요.`,
-  );
-  const listOf = (v: unknown, fallback: string[]): string[] => {
-    const arr = Array.isArray(v) ? v : [];
-    const items = arr.filter((x): x is string => typeof x === "string" && x.trim().length > 0).slice(0, 5);
-    return items.length ? items : fallback;
-  };
-  financialStrengths = listOf(faJson?.strengths, ["재무 분석 미생성 — DART/리서치 데이터 확인 후 보완"]);
-  financialWeaknesses = listOf(faJson?.weaknesses, ["재무 분석 미생성 — 보완 필요"]);
-  businessAssessment = str(faJson?.businessAssessment, "종합 평가 미생성 — 보완 필요");
-  const faSummary = await completeOrFallback(
-    [{ role: "user", content: `회사 ${company}의 재무·사업 분석을 한국어 2문장으로 요약하세요. 강점 ${financialStrengths.length}개, 약점 ${financialWeaknesses.length}개 도출.` }],
-    () => `재무 강점 ${financialStrengths.length}개·약점 ${financialWeaknesses.length}개 도출. ${businessAssessment.slice(0, 120)}`,
-    { maxTokens: 300, agent: promptAgent("s3.synergy_fa", { purpose: "시너지 재무·사업 분석 요약" }) },
-  );
-  stepSummaries.push({ step: 3, title: "재무 강/약점 분석", summary: faSummary.text, source: faSummary.source });
-  if (llmConfiguredAtStart && faSummary.source !== "llm") hadLlmFailure = true;
+    // ── Step 3: 재무 강/약점 분석 ──
+    advance(3);
+    const dartContext = dart.found
+      ? dart.items.map((i) => `${i.name}: ${(i.value / 1e8).toFixed(0)}억원 (${dart.year})`).join(", ")
+      : `DART 데이터 없음 (${dart.error ?? ""})`;
+    const researchContext = research.length
+      ? research.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.snippet}`).join("\n\n")
+      : "(웹 리서치 없음)";
+    const faJson = await askJsonTracked(
+      "s3.synergy_fa",
+      `회사: ${company}\nDART 재무: ${dartContext}${creditText ? `\n\n신용평가자료 발췌:\n${creditText.slice(0, 4000)}` : ""}\n\n외부 리서치 발췌:\n${researchContext}\n\nJSON: {"strengths":["재무·사업 강점", ...],"weaknesses":["재무·사업 약점", ...],"businessAssessment":"종합 평가 3~5문장 — 리서치 발췌와 교차검증하고 상충 시 명시"}. 강점·약점 각 3~5개, 리서치 출처 번호([n])를 문장 끝에 붙이세요.`,
+    );
+    const listOf = (v: unknown, fallback: string[]): string[] => {
+      const arr = Array.isArray(v) ? v : [];
+      const items = arr.filter((x): x is string => typeof x === "string" && x.trim().length > 0).slice(0, 5);
+      return items.length ? items : fallback;
+    };
+    financialStrengths = listOf(faJson?.strengths, ["재무 분석 미생성 — DART/리서치 데이터 확인 후 보완"]);
+    financialWeaknesses = listOf(faJson?.weaknesses, ["재무 분석 미생성 — 보완 필요"]);
+    businessAssessment = str(faJson?.businessAssessment, "종합 평가 미생성 — 보완 필요");
+    const faSummary = await completeOrFallback(
+      [
+        {
+          role: "user",
+          content: `회사 ${company}의 재무·사업 분석을 한국어 2문장으로 요약하세요. 강점 ${financialStrengths.length}개, 약점 ${financialWeaknesses.length}개 도출.`,
+        },
+      ],
+      () =>
+        `재무 강점 ${financialStrengths.length}개·약점 ${financialWeaknesses.length}개 도출. ${businessAssessment.slice(0, 120)}`,
+      { maxTokens: 300, agent: promptAgent("s3.synergy_fa", { purpose: "시너지 재무·사업 분석 요약" }) },
+    );
+    stepSummaries.push({ step: 3, title: "재무 강/약점 분석", summary: faSummary.text, source: faSummary.source });
+    if (llmConfiguredAtStart && faSummary.source !== "llm") hadLlmFailure = true;
   }
 
   // 리서치 보강 — 프로파일 재사용 경로(ADR-0090)는 Tavily 리서치를 실행하지
   // 않아 webResearchCount가 0이었다. 리서치는 LLM과 무관한 입수 단계이므로
   // 근거 확보를 위해 여기서 독립 실행한다 (ADR-0103 — 리서치/평가 분리).
   if (!research.length && isWebResearchConfigured()) {
-    research = await researchSources([
-      `${company} 사업보고서 재무 분석`,
-      `${company} 증권사 리포트 전망`,
-      `${company} 뉴스 시너지 M&A`,
-    ], 12);
+    research = await researchSources(
+      [`${company} 사업보고서 재무 분석`, `${company} 증권사 리포트 전망`, `${company} 뉴스 시너지 M&A`],
+      12,
+    );
     if (research.length) {
-      stepSummaries.push({ step: 3, title: "외부 리서치 보강 (재사용 경로)", summary: `프로파일 재사용 경로에 외부 출처 ${research.length}건 추가 입수 — 출처·노트 탭 참조.`, source: "synthesis" });
+      stepSummaries.push({
+        step: 3,
+        title: "외부 리서치 보강 (재사용 경로)",
+        summary: `프로파일 재사용 경로에 외부 출처 ${research.length}건 추가 입수 — 출처·노트 탭 참조.`,
+        source: "synthesis",
+      });
     }
   }
 
@@ -339,34 +415,52 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
   type EfShape = { cagr?: number; gapPct?: number; newDrivers?: string[]; targetYear?: number } | null;
   const marketSummaries = completedMarkets.map((m) => {
     let cagrPct: number | null = null;
+    let cagrLabel = "n/a";
     let ef: EfShape = null;
     let newDrivers: string[] = [];
     let relatedIndustries: string[] = [];
     try {
-      const matrix = (JSON.parse(m.payload) as {
-        matrix?: {
-          consistency?: { bottomUpCagr?: number };
-          externalForecast?: EfShape;
-          chainDirection?: { relatedIndustries?: Array<{ name?: string }> };
-        };
-      }).matrix;
+      const matrix = (
+        JSON.parse(m.payload) as {
+          matrix?: {
+            consistency?: {
+              bottomUpCagr?: number;
+              bottomUpCagrBasis?: "single" | "last_leg";
+              bottomUpCagrBreakPeriod?: string;
+              bottomUpCagrLegs?: Array<{ fromPeriod: string; toPeriod: string; cagrPct: number | null }>;
+            };
+            externalForecast?: EfShape;
+            chainDirection?: { relatedIndustries?: Array<{ name?: string }> };
+          };
+        }
+      ).matrix;
       cagrPct = matrix?.consistency?.bottomUpCagr ?? null;
+      cagrLabel = cagrPromptValue(matrix?.consistency);
       ef = matrix?.externalForecast ?? null;
       newDrivers = ef?.newDrivers ?? [];
       relatedIndustries = (matrix?.chainDirection?.relatedIndustries ?? [])
-        .map((r) => String(r?.name ?? "")).filter(Boolean);
-    } catch { /* skip malformed */ }
-    return { industry: m.name_ko, cagrPct, gapPct: ef?.gapPct ?? null, newDrivers, relatedIndustries };
+        .map((r) => String(r?.name ?? ""))
+        .filter(Boolean);
+    } catch {
+      /* skip malformed */
+    }
+    return { industry: m.name_ko, cagrPct, cagrLabel, gapPct: ef?.gapPct ?? null, newDrivers, relatedIndustries };
   });
-  const marketsContext = marketSummaries
-    .map((m) => `${m.industry}: CAGR ${m.cagrPct ?? "?"}%${m.gapPct !== null ? `, 외부 전망 대비 격차 ${m.gapPct > 0 ? "+" : ""}${m.gapPct}%` : ""}${m.newDrivers.length ? `, 신규 드라이버: ${m.newDrivers.join("/")}` : ""}`)
-    .join("\n") || "(완료된 시장분석 없음)";
+  const marketsContext =
+    marketSummaries
+      .map(
+        (m) =>
+          `${m.industry}: CAGR ${m.cagrLabel}${m.gapPct !== null ? `, 외부 전망 대비 격차 ${m.gapPct > 0 ? "+" : ""}${m.gapPct}%` : ""}${m.newDrivers.length ? `, 신규 드라이버: ${m.newDrivers.join("/")}` : ""}`,
+      )
+      .join("\n") || "(완료된 시장분석 없음)";
   // ADR-0090 — 연결 기회 컨텍스트
   type OppRow = { id: string; name: string; market_scope: string | null; rationale: string | null };
   let oppRow: OppRow | null = null;
   let oppContext = "";
   if (row.opportunity_id) {
-    oppRow = db.query("SELECT id, name, market_scope, rationale FROM opportunity WHERE id = ?").get(row.opportunity_id) as OppRow | null;
+    oppRow = db
+      .query("SELECT id, name, market_scope, rationale FROM opportunity WHERE id = ?")
+      .get(row.opportunity_id) as OppRow | null;
     if (oppRow) {
       oppContext = `\n\n연결 기회 (이 분석은 아래 기회를 위한 시너지 검증입니다):\n- 기회명: ${oppRow.name}\n- 시장 범위: ${oppRow.market_scope ?? "—"}\n- 발굴 근거: ${oppRow.rationale ?? "—"}`;
       // ADR-0181 slice 5 — the S2-confirmed entry market is the SUBJECT MARKET
@@ -388,7 +482,12 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
     rationale: str(a.rationale, "—"),
     opportunity: str(a.opportunity, "—"),
     risk: str(a.risk, "—"),
-    sources: Array.isArray((a as { sources?: unknown }).sources) ? ((a as { sources: unknown[] }).sources.filter((x): x is string => typeof x === "string") as string[]).slice(0, 4) : [],
+    sources: Array.isArray((a as { sources?: unknown }).sources)
+      ? ((a as { sources: unknown[] }).sources.filter((x): x is string => typeof x === "string") as string[]).slice(
+          0,
+          4,
+        )
+      : [],
   }));
   stepSummaries.push({
     step: 4,
@@ -403,9 +502,18 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
     "s3.synergy_ic",
     `시너지 영역 후보: ${JSON.stringify(synergyAreas.map((a, i) => ({ no: i + 1, area: a.area, opportunity: a.opportunity, risk: a.risk })))}${oppRow ? `\n\n연결 기회: ${oppRow.name} (${oppRow.market_scope ?? "—"})` : ""}\n\nJSON: {"shortList":[{"rank":1,"area":"영역명","verdict":"Short List|보류","reason":"한두 문장"}]} — 전체 순위 매기고 상위 2~3개를 Short List로.`,
   );
-  const shortList = (Array.isArray(slJson?.shortList) ? slJson!.shortList : synergyAreas.map((a, i) => ({ rank: i + 1, area: a.area, verdict: "보류", reason: "자동 선별 미생성" })))
+  const shortList = (
+    Array.isArray(slJson?.shortList)
+      ? slJson!.shortList
+      : synergyAreas.map((a, i) => ({ rank: i + 1, area: a.area, verdict: "보류", reason: "자동 선별 미생성" }))
+  )
     .slice(0, 6)
-    .map((s, i) => ({ rank: num(s.rank, i + 1), area: str(s.area, "—"), verdict: str(s.verdict, "보류"), reason: str(s.reason, "—") }));
+    .map((s, i) => ({
+      rank: num(s.rank, i + 1),
+      area: str(s.area, "—"),
+      verdict: str(s.verdict, "보류"),
+      reason: str(s.reason, "—"),
+    }));
 
   // 시너지 점수 — 규칙 기반 팩터 엔진이 앵커를 계산하고(결정론·인자 분해),
   // LLM이 가용하면 서사 근거와 ±10p 이내 보정만 추가한다. LLM 불가 시에도
@@ -418,7 +526,12 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
   let capabilityCoverage: number | null = null;
   let capabilityCoverageNote: string | null = null;
   if (oppRow) {
-    const storedGapJson = (db.query("SELECT capability_gap_json FROM opportunity WHERE id = ?").get(oppRow.id) as { capability_gap_json: string | null } | undefined)?.capability_gap_json ?? null;
+    const storedGapJson =
+      (
+        db.query("SELECT capability_gap_json FROM opportunity WHERE id = ?").get(oppRow.id) as
+          | { capability_gap_json: string | null }
+          | undefined
+      )?.capability_gap_json ?? null;
     const reg = parseGapRegister(storedGapJson);
     if (reg.rows.length > 0) {
       const s = summarizeGap(reg.rows);
@@ -427,17 +540,28 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
         capabilityCoverage = null;
         capabilityCoverageNote = `필요 역량 ${s.total}건 모두 미판정 — 충족도 팩터 미반영`;
       } else {
-        capabilityCoverage = essential !== null && s.coveragePct !== null
-          ? Math.round(s.coveragePct * 0.5 + essential * 0.5)
-          : s.coveragePct;
+        capabilityCoverage =
+          essential !== null && s.coveragePct !== null
+            ? Math.round(s.coveragePct * 0.5 + essential * 0.5)
+            : s.coveragePct;
         capabilityCoverageNote = `필요 역량 ${s.total}건 중 판정 ${s.evaluated}건 — 보유율 ${s.coveragePct !== null ? s.coveragePct + "%" : "—"}, 필수 충족율 ${essential !== null ? essential + "%" : "—"}`;
       }
     }
   }
   const rule = computeSynergyScore({
     opportunity: oppRow ? { market_scope: oppRow.market_scope, value_chain_node: null, name: oppRow.name } : null,
-    profile: reusedProfile ? { industryExposure: reusedProfile.industryExposure ?? [], strengths: financialStrengths, ratios: reusedProfile.financialAnalysis?.ratios ?? [] } : null,
-    markets: marketSummaries.map((m) => ({ industry: m.industry, cagr: toCagrFraction(m.cagrPct), relatedIndustries: m.relatedIndustries })),
+    profile: reusedProfile
+      ? {
+          industryExposure: reusedProfile.industryExposure ?? [],
+          strengths: financialStrengths,
+          ratios: reusedProfile.financialAnalysis?.ratios ?? [],
+        }
+      : null,
+    markets: marketSummaries.map((m) => ({
+      industry: m.industry,
+      cagr: toCagrFraction(m.cagrPct),
+      relatedIndustries: m.relatedIndustries,
+    })),
     capabilityCoverage,
     capabilityCoverageNote,
   });
@@ -449,9 +573,10 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
   // 어색해진다(2026-09-15 사용자 리포트). 반영된 요소 이름만 나열하고, 실제
   // 판단 내용은 LLM 정성 근거(adj.reason) 또는 아래 fallback 문장이 담당한다.
   const consideredFactors = rule.factors.filter((f) => f.value !== null).map((f) => f.label);
-  let synergyRationale: string | null = rule.score !== null
-    ? `규칙 기반 종합 판단 — 반영 요소: ${consideredFactors.join(", ") || "—"}.${rule.missing.length ? ` 미반영: ${rule.missing.join("; ")}.` : ""}`
-    : null;
+  let synergyRationale: string | null =
+    rule.score !== null
+      ? `규칙 기반 종합 판단 — 반영 요소: ${consideredFactors.join(", ") || "—"}.${rule.missing.length ? ` 미반영: ${rule.missing.join("; ")}.` : ""}`
+      : null;
   let scoringMethod: "hybrid" | "rule-based" | "unavailable" = rule.score !== null ? "rule-based" : "unavailable";
   if (oppRow) {
     const adj = await askJsonTracked(
@@ -487,7 +612,12 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
   let derivedGapRows: Array<{ capability: string; requiredNote: string }> = [];
   if (oppRow) {
     const areaInputs = [
-      ...shortList.map((s) => ({ area: s.area, shortlisted: s.verdict.includes("Short"), opportunity: undefined as string | undefined, risk: undefined as string | undefined })),
+      ...shortList.map((s) => ({
+        area: s.area,
+        shortlisted: s.verdict.includes("Short"),
+        opportunity: undefined as string | undefined,
+        risk: undefined as string | undefined,
+      })),
       ...synergyAreas
         .filter((a) => !shortList.some((s) => s.area === a.area))
         .map((a) => ({ area: a.area, shortlisted: false, opportunity: a.opportunity, risk: a.risk })),
@@ -498,7 +628,14 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
     );
     const rawRows = Array.isArray(capJson?.rows) ? capJson!.rows : [];
     derivedGapRows = rawRows
-      .map((r) => ({ capability: String(r?.capability ?? "").trim().slice(0, 200), requiredNote: String(r?.requiredNote ?? "").trim().slice(0, 300) }))
+      .map((r) => ({
+        capability: String(r?.capability ?? "")
+          .trim()
+          .slice(0, 200),
+        requiredNote: String(r?.requiredNote ?? "")
+          .trim()
+          .slice(0, 300),
+      }))
       .filter((r) => r.capability)
       .slice(0, 6);
   }
@@ -507,13 +644,14 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
   // ADR-0132 — 이미 완료된 분석의 재분석이 LLM 장애로 저하되면, status가
   // 여전히 'completed'인지(요청 시점에 손대지 않았는지)로 "보호 대상
   // 재분석"임을 판별해 새 버전을 만들지 않고 이전 버전을 그대로 둔다.
-  const statusNow = (db.query("SELECT status FROM synergy_analysis WHERE id = ?").get(analysisId) as { status: string }).status;
+  const statusNow = (db.query("SELECT status FROM synergy_analysis WHERE id = ?").get(analysisId) as { status: string })
+    .status;
   const wasProtectedRerun = statusNow === "completed";
   if (hadLlmFailure && wasProtectedRerun) {
-    db.run(
-      "UPDATE synergy_analysis SET rerun_in_progress = 0, error_message = ? WHERE id = ?",
-      ["LLM 호출 중 일부 실패 — 이전 분석 결과를 유지합니다. 재시도하세요.", analysisId],
-    );
+    db.run("UPDATE synergy_analysis SET rerun_in_progress = 0, error_message = ? WHERE id = ?", [
+      "LLM 호출 중 일부 실패 — 이전 분석 결과를 유지합니다. 재시도하세요.",
+      analysisId,
+    ]);
     return;
   }
   const payload: SynergyPayload = {
@@ -529,7 +667,7 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
     researchSources: research.map((s) => ({ title: s.title, url: s.url, snippet: s.snippet.slice(0, 200) })),
     dataSources: {
       dart: dart.found,
-      dartYear: dart.found ? dart.year ?? null : null,
+      dartYear: dart.found ? (dart.year ?? null) : null,
       creditReport: creditText ? `${sourceRef ?? "신용평가자료"} (텍스트 추출됨)` : sourceRef,
       webResearchCount: research.length,
     },
@@ -549,25 +687,48 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
     synergyScoreLimitations: oppRow ? rule.missing : undefined,
     capabilityCoverage: oppRow ? capabilityCoverage : null,
     capabilityCoverageNote: oppRow ? capabilityCoverageNote : null,
-    scoreAdjustment: adjustmentDelta !== 0 || adjustmentReason ? { delta: adjustmentDelta, reason: adjustmentReason } : null,
+    scoreAdjustment:
+      adjustmentDelta !== 0 || adjustmentReason ? { delta: adjustmentDelta, reason: adjustmentReason } : null,
   };
   const nextVersionNo =
-    ((db.query("SELECT MAX(version_no) m FROM synergy_version WHERE analysis_id = ?").get(analysisId) as { m: number | null }).m ?? 0) + 1;
+    ((
+      db.query("SELECT MAX(version_no) m FROM synergy_version WHERE analysis_id = ?").get(analysisId) as {
+        m: number | null;
+      }
+    ).m ?? 0) + 1;
   db.transaction(() => {
     db.run(
       `INSERT INTO synergy_version (id, analysis_id, version_no, payload, changelog, created_by, created_at)
        VALUES (?,?,?,?,?,?,?)`,
-      [ulid(), analysisId, nextVersionNo, JSON.stringify(payload), `시너지 정합성 분석 v${nextVersionNo} (DART ${dart.found ? "입수" : "미입수"} · 리서치 ${research.length}건 · Short List ${shortList.filter((s) => s.verdict.includes("Short")).length}개)`, "synergy-pipeline", now()],
+      [
+        ulid(),
+        analysisId,
+        nextVersionNo,
+        JSON.stringify(payload),
+        `시너지 정합성 분석 v${nextVersionNo} (DART ${dart.found ? "입수" : "미입수"} · 리서치 ${research.length}건 · Short List ${shortList.filter((s) => s.verdict.includes("Short")).length}개)`,
+        "synergy-pipeline",
+        now(),
+      ],
     );
     if (oppRow && payload.synergyScore !== null && payload.synergyScore !== undefined) {
       // 경계 #2 — 사람 확정 전 권고값: opportunity.synergy_score에 권고를 기록하고
       // 근거(synergy_rationale)를 남긴다. 최종 판단은 사람이 한다.
-      recordSynergyRecommendation(db, oppRow.id, Math.max(0, Math.min(100, Math.round(payload.synergyScore))), payload.synergyRationale ?? null);
+      recordSynergyRecommendation(
+        db,
+        oppRow.id,
+        Math.max(0, Math.min(100, Math.round(payload.synergyScore))),
+        payload.synergyRationale ?? null,
+      );
     }
     // 시너지 영역에서 도출한 필요 역량 제안 병합 — 기존 행 보존, 중복 역량명
     // 제외, 미판정 행으로만 추가. 사람이 화면에서 확인·판정한다(경계 #2).
     if (oppRow && derivedGapRows.length > 0) {
-      const storedGapJson = (db.query("SELECT capability_gap_json FROM opportunity WHERE id = ?").get(oppRow.id) as { capability_gap_json: string | null } | undefined)?.capability_gap_json ?? null;
+      const storedGapJson =
+        (
+          db.query("SELECT capability_gap_json FROM opportunity WHERE id = ?").get(oppRow.id) as
+            | { capability_gap_json: string | null }
+            | undefined
+        )?.capability_gap_json ?? null;
       const existing = parseGapRegister(storedGapJson);
       const caps = new Set(existing.rows.map((r) => r.capability.toLowerCase()));
       const additions = derivedGapRows

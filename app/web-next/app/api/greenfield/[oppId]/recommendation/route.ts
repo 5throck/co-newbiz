@@ -13,17 +13,30 @@ import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
 import { parseGapRegister, RESOLUTION_LABEL, type GapResolution } from "../../../../../lib/capability-gap.ts";
 import { entryStrategyText } from "../../../../../lib/greenfield-entry-strategy.ts";
 import { SUB_CATEGORIES, validSubCategory, type SubCategoryKey } from "../../../../../lib/capability-cost-lines.ts";
+import { cagrPromptValue } from "../../../../../lib/sizing-cagr-display.ts";
 
 interface RecoPayload {
   /** sub_category (ADR-0177 slice 1): optional 세부 과목 proposal, kept only when valid under the category; never a price. */
-  investment_items: Array<{ line: string; category: "labor" | "opex" | "capex" | "revenue" | "gov_rnd"; note: string; sub_category?: SubCategoryKey }> | null;
+  investment_items: Array<{
+    line: string;
+    category: "labor" | "opex" | "capex" | "revenue" | "gov_rnd";
+    note: string;
+    sub_category?: SubCategoryKey;
+  }> | null;
   key_evidence: string[];
   cautions: string[];
 }
 
 function strList(raw: unknown, max: number): string[] {
   return Array.isArray(raw)
-    ? raw.map((s) => String(s ?? "").trim().slice(0, 300)).filter(Boolean).slice(0, max)
+    ? raw
+        .map((s) =>
+          String(s ?? "")
+            .trim()
+            .slice(0, 300),
+        )
+        .filter(Boolean)
+        .slice(0, max)
     : [];
 }
 
@@ -31,16 +44,25 @@ function normalize(raw: Record<string, unknown>): RecoPayload {
   const rows: NonNullable<RecoPayload["investment_items"]> = [];
   if (Array.isArray(raw.investment_items)) {
     for (const item of raw.investment_items as Array<Record<string, unknown>>) {
-      const line = String(item?.line ?? "").trim().slice(0, 120);
+      const line = String(item?.line ?? "")
+        .trim()
+        .slice(0, 120);
       if (!line || rows.length >= 20) continue;
-      const category = String(item?.category ?? "opex").trim().toLowerCase();
+      const category = String(item?.category ?? "opex")
+        .trim()
+        .toLowerCase();
       const CATEGORIES = new Set(["labor", "opex", "capex", "revenue", "gov_rnd"]);
       const cat = (CATEGORIES.has(category) ? category : "opex") as "labor" | "opex" | "capex" | "revenue" | "gov_rnd";
-      const sub = String(item?.sub_category ?? "").trim().toLowerCase();
+      const sub = String(item?.sub_category ?? "")
+        .trim()
+        .toLowerCase();
       rows.push({
         line,
         category: cat,
-        note: String(item?.note ?? "").trim().slice(0, 300) || "검증 필요 — 금액은 사람이 산정",
+        note:
+          String(item?.note ?? "")
+            .trim()
+            .slice(0, 300) || "검증 필요 — 금액은 사람이 산정",
         // A sub-category that does not fit the category is dropped, never re-parented.
         ...(validSubCategory(cat, sub) ? { sub_category: sub } : {}),
       });
@@ -57,15 +79,25 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Capex-item recommendation generation requires the analyst role or higher." });
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "Capex-item recommendation generation requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { oppId } = await params;
   const db = getDb();
   const opp = db
-    .query("SELECT id, name, market_scope, value_chain_node, attractiveness_score, synergy_score, capability_gap_json FROM opportunity WHERE id = ?")
-    .get(oppId) as
-    | { id: string; name: string; market_scope: string | null; value_chain_node: string | null; attractiveness_score: number | null; synergy_score: number | null; capability_gap_json: string | null }
-    | null;
+    .query(
+      "SELECT id, name, market_scope, value_chain_node, attractiveness_score, synergy_score, capability_gap_json FROM opportunity WHERE id = ?",
+    )
+    .get(oppId) as {
+    id: string;
+    name: string;
+    market_scope: string | null;
+    value_chain_node: string | null;
+    attractiveness_score: number | null;
+    synergy_score: number | null;
+    capability_gap_json: string | null;
+  } | null;
   if (!opp) return notFound();
   const gapRegister = parseGapRegister(opp.capability_gap_json);
   const assessment = db
@@ -76,23 +108,44 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const s4 = getCurrentRouteDecision(oppId, db) ?? undefined;
   let s1 = "S1 시장분석: 없음";
   const ind = opp.market_scope
-    ? db.query("SELECT id FROM md_industry WHERE name_ko = ? LIMIT 1").get(opp.market_scope) as { id: string } | undefined
+    ? (db.query("SELECT id FROM md_industry WHERE name_ko = ? LIMIT 1").get(opp.market_scope) as
+        | { id: string }
+        | undefined)
     : undefined;
   const version = ind
-    ? db.query(
-        `SELECT v.payload FROM market_sizing_version v
+    ? (db
+        .query(
+          `SELECT v.payload FROM market_sizing_version v
          JOIN market_sizing_analysis a ON a.id = v.analysis_id
          WHERE a.industry_id = ? AND a.status = 'completed' ORDER BY v.version_no DESC LIMIT 1`,
-      ).get(ind.id) as { payload: string } | undefined
+        )
+        .get(ind.id) as { payload: string } | undefined)
     : undefined;
   if (version) {
     try {
-      const m = (JSON.parse(version.payload) as { matrix?: { anchor?: { total?: number }; consistency?: { bottomUpCagr?: number } } }).matrix ?? {};
+      const m =
+        (
+          JSON.parse(version.payload) as {
+            matrix?: {
+              anchor?: { total?: number };
+              consistency?: {
+                bottomUpCagr?: number;
+                bottomUpCagrBasis?: "single" | "last_leg";
+                bottomUpCagrBreakPeriod?: string;
+                bottomUpCagrLegs?: Array<{ fromPeriod: string; toPeriod: string; cagrPct: number | null }>;
+              };
+            };
+          }
+        ).matrix ?? {};
       s1 = [
         `기준 규모: ${m.anchor?.total ? `$${m.anchor.total.toFixed(2)}B` : "미상"}`,
-        `CAGR: ${m.consistency?.bottomUpCagr != null ? `${m.consistency.bottomUpCagr.toFixed(1)}%` : "미상"}`,
-      ].filter(Boolean).join("\n");
-    } catch { /* keep default */ }
+        `CAGR: ${cagrPromptValue(m.consistency)}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+    } catch {
+      /* keep default */
+    }
   }
   const resolutionLines = gapRegister.rows
     .filter((r) => r.resolution)
@@ -100,7 +153,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const s3 = [
     `시너지 점수: ${opp.synergy_score ?? "미평가"}`,
     `매력도: ${opp.attractiveness_score ?? "미평가"}`,
-    resolutionLines.length > 0 ? `역량 해소 방식:\n${resolutionLines.join("\n")}` : "역량 해소 방식: 아직 결정되지 않음",
+    resolutionLines.length > 0
+      ? `역량 해소 방식:\n${resolutionLines.join("\n")}`
+      : "역량 해소 방식: 아직 결정되지 않음",
   ].join("\n");
   const manifest = ["S4 트랙 결정(greenfield)", "S1 시장 정의", "S3 필요 역량·해소 방식", "S5 진출전략"];
   const context = [
@@ -138,7 +193,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       const end = res.text.lastIndexOf("}");
       let raw: unknown = null;
       if (start !== -1 && end > start) {
-        try { raw = JSON.parse(res.text.slice(start, end + 1)) as unknown; } catch { raw = null; }
+        try {
+          raw = JSON.parse(res.text.slice(start, end + 1)) as unknown;
+        } catch {
+          raw = null;
+        }
       }
       if (raw) {
         payload = normalize(raw as Record<string, unknown>);
@@ -158,11 +217,18 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     note = "LLM 미구성 — 결정론 폴백(항목 제안 없음). CO_NEWBIZ_LLM_* 구성 후 재생성하세요.";
   }
 
-  appendAudit(db, { actor: ctx.userId, action: "greenfield_recommendation.generate", target: `${oppId}:${source}`, now: new Date().toISOString() });
+  appendAudit(db, {
+    actor: ctx.userId,
+    action: "greenfield_recommendation.generate",
+    target: `${oppId}:${source}`,
+    now: new Date().toISOString(),
+  });
   return ok({ source, provider, note, manifest, recommendation: payload }, 200);
 });
 
-function payloadFallback(s4: { track: string; sub_track: string | null; total_score: number | null } | undefined): { keyEvidence: string[] } {
+function payloadFallback(s4: { track: string; sub_track: string | null; total_score: number | null } | undefined): {
+  keyEvidence: string[];
+} {
   return { keyEvidence: [`S4 트랙: ${s4?.track ?? "없음"}${s4?.sub_track ? ` (${s4.sub_track})` : ""}`] };
 }
 

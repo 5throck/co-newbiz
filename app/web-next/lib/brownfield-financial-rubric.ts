@@ -8,6 +8,7 @@
 // 않고 이유만 반환한다 — 어떤 판정값도 날조하지 않는다(screening-draft와
 // 같은 원칙).
 import type { FinancialAnalysis, FinancialSeries } from "./company-financials.ts";
+import { cagrLegs, type CagrBreakCandidate, type CagrLeg } from "./cagr-legs.ts";
 import { formatNumber, type Locale } from "./format.ts";
 
 export type FinancialDataRef = "revenue_5y" | "operating_profit_5y" | "net_income_5y" | "debt_5y";
@@ -172,6 +173,23 @@ function insufficient(dataRef: FinancialDataRef, reason: string, metrics: DraftM
   return { dataRef, status: null, reason, metrics, note: "" };
 }
 
+/** 구간 분할 근거 — 변이점을 먼저 말하고 그 기준으로 모든 구간을 연도와 함께 인쇄한다(설계 §4.2, §3.8). */
+function legBasis(
+  pointCount: number,
+  cagrPass: number,
+  breakPeriod: string,
+  legs: CagrLeg[],
+  candidates: CagrBreakCandidate[],
+  yoy: number | null,
+  status: "pass" | "partial" | "fail",
+): string {
+  const accepted = candidates.find((c) => c.accepted);
+  const yoyText = yoy != null ? fmtSignedPct(yoy) : "—";
+  // The cap is only a cap when it bit: on `fail` the sentence says what actually decided.
+  // biome-ignore format: keep the sentence on one line — i18n-lint counts Korean lines
+  return `${pointCount}개년 추세 — ${breakPeriod}년 변이점: ${legs.map((leg) => `${leg.fromPeriod}→${leg.toPeriod} 연평균 ${leg.cagr != null ? fmtSignedPct(leg.cagr) : "산출 불가"} (${leg.direction === "up" ? "상승" : leg.direction === "down" ? "하강" : "보합"})`).join(", ")}. 전환점 채택(SSE 감소 ${((accepted?.sseReduction ?? 0) * 100).toFixed(1)}%). 최근 구간 기준 판정(충족 ≥+${cagrPass}%), ${status === "partial" ? "상한 partial" : "상한 미적용"}. 최근 YoY ${yoyText}`;
+}
+
 /** 재무 빌트인 항목 1건의 판정 초안 — 결정론적. facts·임계값이 같으면 같은 결과. */
 export function draftFinancialVerdict(
   ref: FinancialDataRef,
@@ -184,25 +202,55 @@ export function draftFinancialVerdict(
   if (ref === "revenue_5y") {
     const pts = seriesPoints(analysis, "revenue");
     if (pts.length === 0) return insufficient(ref, "매출액 facts가 없습니다.");
-    if (pts.length < r.minYears)
-      return insufficient(ref, `매출 데이터 ${pts.length}개년 — 최소 ${r.minYears}개년 필요`);
+    // biome-ignore format: keep the message on one line — i18n-lint counts Korean lines
+    if (pts.length < r.minYears) return insufficient(ref, `매출 데이터 ${pts.length}개년 — 최소 ${r.minYears}개년 필요`);
     const first = pts[0].value;
     const last = pts[pts.length - 1].value;
     const prev = pts.length >= 2 ? pts[pts.length - 2].value : null;
     const yoy = prev != null && prev !== 0 ? last / prev - 1 : null;
-    // CAGR은 기점·종점 모두 양수일 때만 정의 — 기점 ≤ 0(사업 정리 등)이면
-    // 성장률 대신 추이 방향으로 보수적으로 판정한다.
-    const cagr = first > 0 && last > 0 ? Math.pow(last / first, 1 / (pts.length - 1)) - 1 : null;
+    // CAGR은 구간별로만 정의한다 — 추세가 뚜렷하게 꺾인 계열에는 단일 CAGR이
+    // 없으므로(design 2026-12-13-cagr-leg-segmentation §4.2) 마지막 구간에 기존
+    // 임계값을 적용하고 상한을 partial로 잡는다. 전환점이 없으면 지금과 동일하다.
+    const legs = cagrLegs(pts.map((p) => ({ period: p.year, value: p.value })));
+    const split = legs.status === "one_break";
+    const cagr = split ? null : legs.headline;
+    const lastLeg = legs.legs[legs.legs.length - 1];
+    const armCagr = split ? lastLeg.cagr : cagr;
     let status: "pass" | "partial" | "fail";
     let basis: string;
-    if (cagr != null) {
+    if (armCagr != null) {
       status =
-        cagr * 100 >= r.cagrPass && (yoy == null || yoy >= 0)
+        armCagr * 100 >= r.cagrPass && (yoy == null || yoy >= 0)
           ? "pass"
-          : cagr * 100 >= r.cagrPartial
+          : armCagr * 100 >= r.cagrPartial
             ? "partial"
             : "fail";
-      basis = `${pts.length}개년 CAGR ${fmtSignedPct(cagr)}(충족 ≥+${r.cagrPass}%), 최근 YoY ${yoy != null ? fmtSignedPct(yoy) : "—"}`;
+      // 전환점 채택 시 상한 partial — 꺾인 이력은 성장 지속을 증명하지 못한다.
+      if (split && status === "pass") status = "partial";
+      basis = split
+        ? legBasis(
+            pts.length,
+            r.cagrPass,
+            legs.breakPeriod ?? lastLeg.fromPeriod,
+            legs.legs,
+            legs.candidates,
+            yoy,
+            status,
+          )
+        : `${pts.length}개년 CAGR ${fmtSignedPct(armCagr)}(충족 ≥+${r.cagrPass}%), 최근 YoY ${yoy != null ? fmtSignedPct(yoy) : "—"}`;
+    } else if (split) {
+      // Q3/§4.2: a split whose LAST leg has no computable CAGR (endpoint ≤ 0) is judged
+      // by that leg's level direction — the same fallback the unsplit branch uses.
+      status = lastLeg.toValue > lastLeg.fromValue ? "partial" : "fail";
+      basis = legBasis(
+        pts.length,
+        r.cagrPass,
+        legs.breakPeriod ?? lastLeg.fromPeriod,
+        legs.legs,
+        legs.candidates,
+        yoy,
+        status,
+      );
     } else {
       status = last > first ? "partial" : "fail";
       basis = `기점 매출 ≤ 0으로 CAGR 산출 불가 — 추이(${fmtEok(first)}억원 → ${fmtEok(last)}억원)로 판정`;
@@ -213,7 +261,15 @@ export function draftFinancialVerdict(
       reason: null,
       metrics: [
         { label: `최근 매출(${pts[pts.length - 1].year})`, value: `${fmtEok(last)}억원` },
-        ...(cagr != null ? [{ label: `${pts.length}개년 CAGR`, value: fmtSignedPct(cagr) }] : []),
+        ...(split
+          ? legs.legs.map((leg) => ({
+              label: `${leg.fromPeriod}→${leg.toPeriod} CAGR`,
+              // 이 구간의 CAGR을 만들 수 없으면 근거(basis)가 사유를 말한다 — 행은 값을 비우지 않고 "—"로 남긴다.
+              value: leg.cagr != null ? fmtSignedPct(leg.cagr) : "—",
+            }))
+          : cagr != null
+            ? [{ label: `${pts.length}개년 CAGR`, value: fmtSignedPct(cagr) }]
+            : []),
         ...(yoy != null ? [{ label: "최근 YoY", value: fmtSignedPct(yoy) }] : []),
       ],
       note: `DART 자동초안(수정 가능) — ${basis} → ${VERDICT_KO[status]} 제안`,
@@ -225,8 +281,8 @@ export function draftFinancialVerdict(
     const label = isOp ? "영업이익" : "당기순이익";
     const pts = seriesPoints(analysis, isOp ? "operatingProfit" : "netIncome");
     if (pts.length === 0) return insufficient(ref, `${label} facts가 없습니다.`);
-    if (pts.length < r.minYears)
-      return insufficient(ref, `${label} 데이터 ${pts.length}개년 — 최소 ${r.minYears}개년 필요`);
+    // biome-ignore format: keep the message on one line — i18n-lint counts Korean lines
+    if (pts.length < r.minYears) return insufficient(ref, `${label} 데이터 ${pts.length}개년 — 최소 ${r.minYears}개년 필요`);
     const last = pts[pts.length - 1].value;
     const blacks = pts.filter((p) => p.value > 0).length;
     const marginArr = ratioPoints(analysis, isOp ? "operatingMargin" : "netMargin");
@@ -255,8 +311,8 @@ export function draftFinancialVerdict(
   // debt_5y — 부채비율(부채총계/자본총계) 수준과 기간 상승 폭으로 판정.
   const pts = ratioPoints(analysis, "debtRatio");
   if (pts.length === 0) return insufficient(ref, "부채비율 산출 불가 — 부채총계·자본총계 facts가 부족합니다.");
-  if (pts.length < r.minYears)
-    return insufficient(ref, `부채비율 데이터 ${pts.length}개년 — 최소 ${r.minYears}개년 필요`);
+  // biome-ignore format: keep the message on one line — i18n-lint counts Korean lines
+  if (pts.length < r.minYears) return insufficient(ref, `부채비율 데이터 ${pts.length}개년 — 최소 ${r.minYears}개년 필요`);
   const latest = pts[pts.length - 1];
   const first = pts[0];
   const latestPct = latest.value * 100;

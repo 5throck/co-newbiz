@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-14](2026-12-14.md) | fix(cagr): clear the CI lint errors and restore the merge-dropped memory blocks |
 | [2026-12-13](2026-12-13.md) | fix(comp-parity): cost the full population with per-side headcounts |
 | [2026-12-12](2026-12-12.md) | fix(ci): align i18n baseline and formatting |
 | [2026-12-12](2026-12-12.md) | feat(ui): reveal truncated notes via cell-reason-toggle in S1/S4 competitive tables |
@@ -12,7 +13,7 @@
 | [2026-12-09](2026-12-09.md) | fix(ui): use the shared Button for undefined primary-button and outline-button classes |
 | [2026-12-08](2026-12-08.md) | docs(docs): workspace sync (1 file) |
 | [2026-12-07](2026-12-07.md) | chore(delivery): add scripts/delegate.ts v1.2.0 and scripts/merge-gate.ts v1.1.0 with SCRIPTS.md rows (T-20261207-009) |
-| [2026-12-06](2026-12-06.md) | chore(trail): adopt trail learnings workflow + retain memory archive |
+| 2026-12-06 | chore(trail): adopt trail learnings workflow + retain memory archive |
 | 2026-12-05 | chore(codex): increase project instruction limit |
 | 2026-12-05 | chore(upgrade): template upgrade wave 2026-12-04 (adopt-template dispositions) |
 | 2026-12-04 | fix(s1): single external source for growth checks and full reference removal |

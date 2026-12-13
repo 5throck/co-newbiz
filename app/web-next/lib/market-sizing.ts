@@ -293,6 +293,11 @@ export interface CorrectionPreview {
     total2030To: number;
     bottomUpCagrFrom: number;
     bottomUpCagrTo: number;
+    /** Which rate each side is — `last_leg` means a reversed composite, shown with its legs. */
+    bottomUpCagrFromBasis?: "single" | "last_leg";
+    bottomUpCagrToBasis?: "single" | "last_leg";
+    bottomUpCagrFromLegs?: SizingCagrLeg[];
+    bottomUpCagrToLegs?: SizingCagrLeg[];
     externalGapFrom: number | null;
     externalGapTo: number | null;
     calibrationTriggeredFrom: boolean;
@@ -303,6 +308,13 @@ export interface CorrectionPreview {
   changes: MatrixCorrectionChange[];
   /** 저장 전 정합 점검 결과(비어 있으면 정합). 저장 경로는 비어 있을 때만 쓴다. */
   consistency: CorrectionViolation[];
+}
+
+/** One leg of a stored composite CAGR — its own years and rate (percent, 1dp). */
+export interface SizingCagrLeg {
+  fromPeriod: string;
+  toPeriod: string;
+  cagrPct: number | null;
 }
 
 export interface SizingMatrix {
@@ -325,6 +337,16 @@ export interface SizingMatrix {
    *  값이 없으면(미입력) 생략한다. */
   consistency: {
     bottomUpCagr: number;
+    /** Which rate `bottomUpCagr` is (design 2026-12-13-cagr-leg-segmentation §3.4.2).
+     *  `single` = the whole composite path has one trend; `last_leg` = the path
+     *  reverses and the number is the LAST leg's rate only — it may never be read
+     *  as the whole-period CAGR, so a stored `last_leg` always carries the legs. */
+    bottomUpCagrBasis?: "single" | "last_leg";
+    /** The break the composite path turns at — present with `last_leg`. */
+    bottomUpCagrBreakPeriod?: string;
+    /** One entry per leg of the composite path, with its years (percent, 1dp).
+     *  Additive: absent on matrices stored before this rule. */
+    bottomUpCagrLegs?: SizingCagrLeg[];
     topDownCagr: number;
     tolerance: string;
     source?: { label: string; url?: string; origin: "user" | "web_research" | "llm_prior" };
