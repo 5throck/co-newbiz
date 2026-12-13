@@ -254,8 +254,8 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
       for (const m of members) {
         const prof = loadLatestProfile(db, { kind: "member", id: m.id });
         if (!prof) continue;
-        prof.strengths.forEach((x) => strengths.add(x));
-        (prof.industryExposure ?? []).forEach((x) => exposures.add(x));
+        for (const x of prof.strengths ?? []) strengths.add(x);
+        for (const x of prof.industryExposure ?? []) exposures.add(x);
         if (!best || (prof.dartFinancials?.items?.length ?? 0) > (best.dartFinancials?.items?.length ?? 0)) best = prof;
       }
       if (!best) throw new Error("그룹 소속 계열사의 프로파일이 없습니다 — 그룹/계열사 분석을 먼저 실행하세요.");
