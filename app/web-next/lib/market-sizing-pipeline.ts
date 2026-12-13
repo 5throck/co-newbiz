@@ -62,6 +62,15 @@ import {
   type AnchorSource,
   type SizingMatrix,
 } from "./market-sizing.ts";
+import {
+  deriveCells,
+  deriveStructure,
+  positiveWeightRegions,
+  projectedTotal,
+  reconcileDerivedCells,
+  rollupCagr,
+  toCagrPct,
+} from "./market-sizing-derivation.ts";
 import { searchKsic } from "./ksic.ts";
 import { systemMessage, promptAgent } from "./prompts.ts";
 import { refreshAutoSizingLinks } from "./sizing-auto-link.ts";
@@ -426,87 +435,10 @@ export function assertUsableWeights(rawWeightSum: number): void {
   throw new Error("기준선 구조가 모두 0 가중치로 해석되어 분석을 완료하지 못했습니다 — 재분석으로 재시도하세요");
 }
 
-/** 유도 기준선 셀(dollars, B)의 최종 앵커 정합 결과 — 저장 노트가 그대로 말하는 기계적 사실. */
-export interface DerivedCellReconcile {
-  /** 라운딩 재정합 배율(anchorTotal / 라운딩 전 합). 합이 0이면 실행되지 않아 null. */
-  k: number | null;
-  /** k 패스 뒤 0.001B 격자 단위로 옮긴 칸 수(잔여 분배량). */
-  residualUnits: number;
-  /** 저장 합계가 0.001B 격자 위에서 앵커와 같은가(격자 밖 앵커·합 0이면 false — 앵커를
-   *  가장 가까운 격자점으로 반올림해 맞춘 경우는 정합으로 세지 않는다). */
-  exact: boolean;
-  /** 최종 저장 합계(B). */
-  storedTotal: number;
-  /** 잔여 패스 **앞**(k 패스 뒤)의 셀 값 — 저장 셀과 같은 권역·세그먼트 키를 가진다.
-   *  퇴화 판정(markDegenerateRegions)의 입력: 정규화와 k 패스 뒤 같았던 권역은 잔여
-   *  분배로 저장 값이 갈려도 퇴화로 읽혀야 한다. 두 패스 미실행(합 0)이면 null. */
-  preResidualBaseline: Record<string, Record<string, number>> | null;
-}
-
-// 유도 기준선의 최종 앵커 정합 (design 2026-12-12-step3-4-reconciliation). 두 패스다.
-// 1) 라운딩 재정합 k — 3자리 라운딩이 저장 합계를 앵커에서 밀 때 그 비율로 한 번
-//    곱한 뒤 다시 3자리로 접는다. 곱하고 접는 한 패스만으로는 합이 앵커와 같아지지
-//    않는다(각 셀이 독자적으로 반올림되므로 잔여가 남는다) — k는 스케일 보정이
-//    아니라 라운딩 드리프트의 상한일 뿐이다.
-// 2) 잔여 패스 — 격자 단위(0.001B)로 residual = round(앵커×1000) − Σ셀을 세고,
-//    가장 큰 셀부터 칸당 1격자씩 더하거나(빼거나) 하여 합이 격자 위에서 앵커와
-//    같아질 때까지 맞춘다. 셀을 음수로 만들지 않는다. 동일한 값을 가진 셀들은 한
-//    묶음으로 함께 움직인다(묶음 크기 ≤ |residual|인 가장 큰 묶음). 그런 묶음이
-//    없으면(잔여가 모든 묶음 크기보다 작으면) 가장 작은 묶음의 앞쪽 셀만 움직인다
-//    — 정수 격자에서 동등을 전부 보존할 수 없는 경우며, 옮긴 칸 수가 노트에
-//    밝혀진다. 균등 가중치에서는 이쪽이 흔한 경우다(동률 묶음이 잔여보다 크다).
-//    따라서 퇴화(권역 간 동등)는 저장 셀이 아니라 잔여 패스 앞의 값
-//    (preResidualBaseline)으로 판정한다 — 저장 셀의 합은 앵커와 격자 위에서 같다.
-// 합이 0이면(모든 셀이 격자 해상도 미만) 두 패스 모두 실행하지 않는다 — 만들어지지
-// 않은 구조를 앵커로 끌어 맞추는 것은 날조다. 격자 위에서 표현할 수 없는 앵커는
-// exact = false로 돌아가고, 노트는 정합을 주장하지 않는다.
-export function reconcileDerivedCells(
-  baseline: Record<string, Record<string, number>>,
-  anchorTotal: number,
-): DerivedCellReconcile {
-  const rowCodes = Object.keys(baseline);
-  const segCodesByRow = rowCodes.map((r) => Object.keys(baseline[r]));
-  const preSum = rowCodes.reduce((a, r, i) => a + segCodesByRow[i].reduce((b, s) => b + baseline[r][s], 0), 0);
-  if (!(preSum > 0)) return { k: null, residualUnits: 0, exact: false, storedTotal: 0, preResidualBaseline: null };
-  const k = anchorTotal / preSum;
-  const grid = rowCodes.map((r, i) => segCodesByRow[i].map((s) => Math.round(baseline[r][s] * k * 1000)));
-  const target = Math.round(anchorTotal * 1000);
-  const anchorOnGrid = Math.abs(anchorTotal * 1000 - target) < 1e-6;
-  const kGrid = grid.map((row) => [...row]); // k 패스 직후 스냅샷 — 퇴화 판정 입력
-  let residual = target - grid.reduce((a, row) => a + row.reduce((x, y) => x + y, 0), 0);
-  let residualUnits = 0;
-  while (residual !== 0) {
-    const step = Math.sign(residual);
-    const groups = new Map<number, Array<[number, number]>>();
-    for (const [i, row] of grid.entries()) {
-      for (const [j, g] of row.entries()) {
-        const cells = groups.get(g);
-        if (cells) cells.push([i, j]);
-        else groups.set(g, [[i, j]]);
-      }
-    }
-    const byValueDesc = [...groups.entries()]
-      .filter(([value]) => step > 0 || value > 0) // 뺄 때는 0 셀을 후보에서 뺀다 — 음수 셀 금지
-      .sort((a, b) => b[0] - a[0]);
-    if (!byValueDesc.length) break;
-    const smallest = [...byValueDesc].sort((a, b) => a[1].length - b[1].length)[0];
-    const group = byValueDesc.find(([, cells]) => cells.length <= Math.abs(residual)) ?? smallest;
-    const take = Math.min(group[1].length, Math.abs(residual));
-    for (const [i, j] of group[1].slice(0, take)) grid[i][j] += step;
-    residual -= step * take;
-    residualUnits += take;
-  }
-  for (const [i, r] of rowCodes.entries()) {
-    for (const [j, s] of segCodesByRow[i].entries()) baseline[r][s] = grid[i][j] / 1000;
-  }
-  const storedTotal = grid.reduce((a, row) => a + row.reduce((x, y) => x + y, 0), 0) / 1000;
-  const preResidualBaseline: Record<string, Record<string, number>> = {};
-  for (const [i, r] of rowCodes.entries()) {
-    preResidualBaseline[r] = {};
-    for (const [j, s] of segCodesByRow[i].entries()) preResidualBaseline[r][s] = kGrid[i][j] / 1000;
-  }
-  return { k, residualUnits, exact: anchorOnGrid && residual === 0, storedTotal, preResidualBaseline };
-}
+// 기준선 셀의 최종 앵커 정합(두 패스)은 설계 §5.1 추출로
+// lib/market-sizing-derivation.ts로 옮겼다 — 파이프라인과 보정 경로가 같은
+// 순수 함수를 쓴다. 기존 import 경로(테스트 포함)를 깨지 않도록 재수출한다.
+export { reconcileDerivedCells, type DerivedCellReconcile } from "./market-sizing-derivation.ts";
 
 // Step 5 탑다운 컨센서스 해석 — 우선순위: 기록 참조 > 웹 검색 추출 > LLM 선험 >
 // 0(미입력) (design 2026-09-18-s1-growth-gap-calibration 추가분, 2026-11-06;
@@ -1432,17 +1364,17 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // 셀 도출은 라운딩 전의 정확한 정규화값을 쓴다(아래 normalized*).
     const rawWeightSum = regions.reduce((a, r) => a + r.weight, 0);
     if (allocJson !== null) assertUsableWeights(rawWeightSum);
-    const normalizedWeight = new Map<string, number>();
-    const normalizedMix = new Map<string, Record<string, number>>();
+    // 정규화는 설계 §5.1 추출로 lib/market-sizing-derivation.ts의 순수 함수가
+    // 한다(파이프라인·보정 경로가 같은 구현). 여기서는 그 결과를 권역 레코드에
+    // 되쓰고, 셀 도출은 라운딩 전의 정확한 정규화값(normalized*)을 쓴다.
+    const structure = deriveStructure(
+      regions,
+      segs.map((s) => s.code),
+    );
     for (const r of regions) {
-      const w = r.weight / rawWeightSum;
-      const mSum = segs.reduce((a, seg) => a + r.mix[seg.code], 0);
-      const m: Record<string, number> = {};
-      for (const seg of segs) m[seg.code] = r.mix[seg.code] / mSum;
-      normalizedWeight.set(r.code, w);
-      normalizedMix.set(r.code, m);
-      r.weight = rawWeightSum === 100 ? r.weight : round3(w * 100);
-      for (const seg of segs) r.mix[seg.code] = mSum === 100 ? r.mix[seg.code] : round3(m[seg.code] * 100);
+      r.weight = structure.storedWeight[r.code] ?? r.weight;
+      for (const seg of segs) r.mix[seg.code] = structure.storedMix[r.code]?.[seg.code] ?? r.mix[seg.code];
+
       // 권역별 기계 산출 노트 (Amendment 2026-12-12 §1·§2) — 이 권역의 가중치가
       // 무엇이고, 어떻게 얻어졌으며(웹 발췌 맥락 기반 LLM 추정 / 폴백 / 발췌 없음),
       // 셀이 앵커 × 가중치 × 믹스로 구성된다는 사실. 가중치는 소수 3자리로
@@ -1548,17 +1480,14 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // 폴백, 믹스 폴백, 0.05 CAGR 폴백 중 하나라도 켜지면 그 권역은 "fallback".
     // 모든 층이 LLM 응답에서 왔을 때만 "llm" — 부분 추정 권역이 온전히 추정된
     // 것처럼 보이지 않게 하는 보수적 판정. 값 수선은 금지(설계 경계).
+    // 셀·CAGR 도출은 §5.1 추출로 순수 함수가 한다(보정 경로와 같은 구현).
+    const cells = deriveCells({ anchorTotal, structure, segmentCodes: segs.map((s) => s.code), cagrInput: llmCagr });
+    const cagrFallback = new Set(cells.cagrFallbackRegions);
     for (const r of regions) {
-      const m = normalizedMix.get(r.code) ?? {};
       const structureFellBack = weightFallback.has(r.code) || mixFallback.has(r.code);
-      baseline2026[r.code] = {} as SizingMatrix["baseline2026"][string];
-      cagrBase[r.code] = {} as SizingMatrix["cagrBase"][string];
-      for (const seg of segs) {
-        baseline2026[r.code][seg.code] = round3(anchorTotal * (normalizedWeight.get(r.code) ?? 0) * (m[seg.code] ?? 0));
-        cagrBase[r.code][seg.code] = Math.min(0.25, Math.max(0, llmCagr[r.code]?.[seg.code] ?? 0.05));
-      }
-      r.valueOrigin =
-        structureFellBack || segs.some((seg) => llmCagr[r.code]?.[seg.code] === undefined) ? "fallback" : "llm";
+      baseline2026[r.code] = cells.baseline2026[r.code];
+      cagrBase[r.code] = cells.cagrBase[r.code];
+      r.valueOrigin = structureFellBack || cagrFallback.has(r.code) ? "fallback" : "llm";
     }
     // 최종 앵커 정합 — 두 패스(헬퍼 reconcileDerivedCells 주석 참조): 3자리 라운딩
     // 재정합 k 뒤에 0.001B 격자 잔여 패스. 곱하고 접는 k 한 패스만으로는 저장 합계가
@@ -1701,15 +1630,13 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
 
     // ── Step 5: consistency check (computed, not asked) ──
     advance(5);
-    const bottomUpCagr =
-      (REGIONS.reduce(
-        (a, r) =>
-          a + segs.reduce((b, seg) => b + baseline2026[r.code][seg.code] * (1 + cagrBase[r.code][seg.code]) ** 4, 0),
-        0,
-      ) /
-        anchorTotal) **
-        (1 / 4) -
-      1;
+    const bottomUpCagr = rollupCagr(
+      anchorTotal,
+      baseline2026,
+      cagrBase,
+      REGIONS.map((r) => r.code),
+      segs.map((s) => s.code),
+    );
     // 헤드리스 구조 deadline (design 2026-11-14-s1-quota-rescue §5) — 실행(런)당
     // 한 번 계산해 아래 R4(컨센서스)·R5-B(전망) 두 검색에 같은 deadline을 넘긴다.
     // 두 호출이 같은 창을 소진하므로 런 전체의 헤드리스 예산이 이 한도(30초)로
@@ -1924,16 +1851,14 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     let calibration: SizingMatrix["calibration"] | undefined;
     if (sourceLabel && (externalSize > 0 || externalCagrFrac)) {
       const yearIndex = Math.max(1, (targetYear || 2030) - 2026);
-      const ourSize = REGIONS.reduce(
-        (a, r) =>
-          a +
-          segs.reduce(
-            (b, seg) => b + baseline2026[r.code][seg.code] * (1 + cagrBase[r.code][seg.code]) ** yearIndex,
-            0,
-          ),
-        0,
+      const ourSize = projectedTotal(
+        baseline2026,
+        cagrBase,
+        REGIONS.map((r) => r.code),
+        segs.map((s) => s.code),
+        yearIndex,
       );
-      const ourCagrPct = Math.round(bottomUpCagr * 1000) / 10;
+      const ourCagrPct = toCagrPct(bottomUpCagr);
       const externalCagrPct = externalCagrFrac != null ? Math.round(externalCagrFrac * 1000) / 10 : null;
       const cagrGap = externalCagrPct != null ? relativeCagrGapPct(ourCagrPct, externalCagrPct) : null;
       const sizeGapPct = externalSize > 0 ? Math.round((externalSize / ourSize - 1) * 1000) / 10 : undefined;
@@ -2339,7 +2264,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       demandPipeline,
       regulatoryComparison,
       consistency: {
-        bottomUpCagr: Math.round(bottomUpCagr * 1000) / 10,
+        bottomUpCagr: toCagrPct(bottomUpCagr),
         topDownCagr,
         tolerance: td.toleranceNote,
         ...(td.source ? { source: td.source } : {}), // R9 — 컨센서스 기원 표기(user/web_research/llm_prior)
@@ -2452,7 +2377,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // The pipeline's own unit convention is USD billions (formatUsdBOrNa
     // renders anchor.total as $B) — declared as usd_b_year.
     const declaredScope = {
-      regions: (matrix.regions ?? []).filter((r) => (r.weight ?? 0) > 0).map((r) => r.code),
+      regions: positiveWeightRegions(matrix.regions ?? []),
       segments: (matrix.segments ?? []).map((s) => s.code),
       unit_basis: analysis.unit_basis ?? "usd_b_year", // ADR-0181 follow-up: S1 analysis-time declaration; NULL = the $B convention
     };

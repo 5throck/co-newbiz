@@ -91,8 +91,11 @@ export interface MatrixRegion {
   adjustment: string;
   /** 이 권역의 셀 하나라도 폴백(균일 기준선·0.05 CAGR)으로 채워졌는지 (선택) —
    *  design 2026-12-11-region-degeneracy-detection. "llm"은 모든 셀이 LLM 응답에서
-   *  왔을 때만(보수적 판정 — 부분 추정 권역이 온전히 추정된 것처럼 보이지 않게 한다). */
-  valueOrigin?: "llm" | "fallback";
+   *  왔을 때만(보수적 판정 — 부분 추정 권역이 온전히 추정된 것처럼 보이지 않게 한다).
+   *  "user"는 사람이 그 권역의 실제 수치(가중치·믹스·CAGR)를 넣었다는 뜻으로, 더는
+   *  폴백이 아니다(design 2026-12-12-s1-consistency §5.6) — 화면은 "user"에 폴백
+   *  칩을 보이지 않는다. */
+  valueOrigin?: "llm" | "fallback" | "user";
   /** baseline+CAGR 시그니처가 정확히 동일한 다른 권역 코드들 (선택, 퇴화 그룹) —
    *  이번 런이 감지했을 때만 존재한다(런 단위 기록, ADR-0005 run attribution). */
   degenerateWith?: string[];
@@ -195,6 +198,113 @@ export interface ExternalReferenceMatch {
   sourceUrl?: string | null;
 }
 
+/**
+ * 사람 보정의 변경 기록 (design 2026-12-12-s1-consistency §5.4) — 매트릭스
+ * 페이로드 안에 누적한다(새 테이블·마이그레이션 없음). 버전은 불변 스냅샷이고
+ * (ADR-0005) 기록은 스냅샷과 같이 가야 하므로 페이로드가 저장소다. 감사는
+ * `audit_log`에 따로 남는다(`market_sizing_analysis.correct`).
+ */
+export interface MatrixCorrectionChange {
+  kind: "anchor" | "weight" | "mix" | "cagr";
+  region?: string;
+  segment?: string;
+  from: number;
+  to: number;
+  /** 비례 재정규화로 함께 움직인 값(조용한 재스케일 금지 — 전부 보인다). */
+  renormalized?: Array<{ region: string; segment?: string; from: number; to: number }>;
+}
+
+export interface MatrixCorrectionRecord {
+  /** 그 버전 안에서 1부터. */
+  seq: number;
+  /** 이 보정이 만든 버전 번호. */
+  version_no: number;
+  /** ISO 시각. */
+  at: string;
+  /** userId. */
+  by: string;
+  reason: string;
+  changes: MatrixCorrectionChange[];
+}
+
+// ── 사람 보정 API 계약 (design 2026-12-12-s1-consistency §5.2·§5.5) ──────────
+// 두 라우트(preview·저장)가 같은 본문을 받고, UI가 미리보기를 그리는 타입이다.
+// 서버 계산 모듈(sizing-correction.ts)은 DB 그래프를 끌어오므로 클라이언트가
+// import하지 않는다 — 계약 타입은 이 import 없는 스키마 모듈에 둔다.
+
+export interface CorrectionRequestChange {
+  kind: "anchor" | "weight" | "mix" | "cagr";
+  region?: string;
+  segment?: string;
+  /** 새 값 — 가중치·믹스는 %, 앵커는 $B, CAGR은 소수(0–0.25). */
+  to: number;
+}
+
+export interface CorrectionRequestBody {
+  /** 낙관적 동시성 — 저장 직전 확인한 최신 버전 번호. */
+  base_version_no: number;
+  reason: string;
+  changes: CorrectionRequestChange[];
+}
+
+/** 보정 정합 위반 — 수치 정합 5코드 + 축 위반(SEGMENT_AXIS)이 한 목록에 실린다. */
+export interface CorrectionViolation {
+  code: string;
+  region?: string;
+  segment?: string;
+  detail: string;
+}
+
+export interface CorrectionPreviewRegion {
+  code: string;
+  label: string;
+  weightFrom: number;
+  weightTo: number;
+  /** 비례 재정규화로 움직인 값(사람이 바꾼 값이 아니다) — 다른 표식으로 보인다. */
+  renormalized: boolean;
+  total2026From: number;
+  total2026To: number;
+  /** 셀에서 계산한 보정 후 점유율(%) — weightTo와 같은 수여야 한다. */
+  shareTo: number;
+}
+
+export interface CorrectionPreviewCell {
+  region: string;
+  segment: string;
+  from: number;
+  to: number;
+  cagr: number;
+  proj2030From: number;
+  proj2030To: number;
+}
+
+/** 확인 전 사람이 보는 것 (§5.5) — 앞뒤 비교. */
+export interface CorrectionPreview {
+  base_version_no: number;
+  new_version_no: number;
+  anchor: { from: number; to: number };
+  regions: CorrectionPreviewRegion[];
+  segments: Array<{ code: string; label: string }>;
+  cells: CorrectionPreviewCell[];
+  summary: {
+    total2026From: number;
+    total2026To: number;
+    total2030From: number;
+    total2030To: number;
+    bottomUpCagrFrom: number;
+    bottomUpCagrTo: number;
+    externalGapFrom: number | null;
+    externalGapTo: number | null;
+    calibrationTriggeredFrom: boolean;
+    calibrationTriggeredTo: boolean;
+    /** 보정으로 보정 루프 상태가 바뀌었는가 — UI가 "미수렴 상태로 바뀝니다 …"를 보인다. */
+    loopStateChanged: boolean;
+  };
+  changes: MatrixCorrectionChange[];
+  /** 저장 전 정합 점검 결과(비어 있으면 정합). 저장 경로는 비어 있을 때만 쓴다. */
+  consistency: CorrectionViolation[];
+}
+
 export interface SizingMatrix {
   industryLabel: string;
   provenance: "frozen-research" | "llm-estimate";
@@ -261,6 +371,8 @@ export interface SizingMatrix {
       overshoot: boolean;
     };
   };
+  /** 사람 보정 기록 (선택 — 보정된 버전에만 존재, design 2026-12-12-s1-consistency §5.4). */
+  corrections?: MatrixCorrectionRecord[];
 }
 
 // ── helpers shared by UI + pipeline ──
