@@ -2,9 +2,9 @@
   "id": "2026-12-13-cagr-leg-segmentation-design",
   "title": "cagr leg segmentation design",
   "file": "docs/designs/2026-12-13-cagr-leg-segmentation-design.md",
-  "status": "approved",
+  "status": "implemented",
   "source": "manual",
   "created": "2026-12-13",
   "last_updated": "2026-12-13",
-  "review_notes": "사용자 승인 2026-12-13 (설계 승인 + 최소 구간 점 3 확정 + kpi.py 지수 고친다 + 복합 경로 leg-aware). 구현은 같은 변경에서 진행한다."
+  "review_notes": "사용자 승인 2026-12-13 (설계 승인, 최소 구간 점 3 확정, kpi.py 지수 고친다, 복합 경로 leg-aware). 구현 PR #1138 — TS 헬퍼 cagr-legs.ts + 파이썬 미러 + 4개 호출자 + 복합 경로. 구현 편차 8건은 설계 §11."
 }
