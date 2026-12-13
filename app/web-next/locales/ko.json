@@ -4203,6 +4203,7 @@
         "regionSegmentAllocationTable": "권역×세그먼트 배분표",
         "sourceMismatchWide": "문서화된 소스 불일치 → 넓은 밴드",
         "tamSamSomAnchorSize": "TAM/SAM/SOM 앵커 규모",
+        "unmeasuredSensitivity": "미측정: {labels} — 2026년 기준 규모 셀이 없어 성장률을 가중 평균할 수 없습니다(0%가 아닙니다).",
         "weightShareByRegion": "지역별 가중치 비중"
       },
       "sizingCorrection": {

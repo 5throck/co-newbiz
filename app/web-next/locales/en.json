@@ -4203,6 +4203,7 @@
         "regionSegmentAllocationTable": "Region × segment allocation table",
         "sourceMismatchWide": "Documented source mismatch → wide band",
         "tamSamSomAnchorSize": "TAM/SAM/SOM anchor size",
+        "unmeasuredSensitivity": "Not measured: {labels} — no 2026 baseline cells to weight a growth rate (this is not 0%).",
         "weightShareByRegion": "Weight share by region"
       },
       "sizingCorrection": {
