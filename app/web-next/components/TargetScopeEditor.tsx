@@ -62,6 +62,7 @@ export function TargetScopeEditor({
   scope,
   matrixRegions,
   matrixSegments,
+  lastValidVersionNo,
   disabledReason,
   onSaved,
 }: {
@@ -74,6 +75,9 @@ export function TargetScopeEditor({
    *  falling back to the fixed enum. */
   matrixRegions: Array<{ code: string; label: string; weight: number }>;
   matrixSegments: Array<{ code: string; label: string }>;
+  /** 서버가 계산한 "그 코드들이 마지막으로 유효했던 버전" 번호(step 3 패널과 같은 값,
+   *  `segment_references.last_valid_version_no`) — 없으면 null. */
+  lastValidVersionNo?: number | null;
   disabledReason: string | null;
   onSaved: (saved: TargetScope) => void | Promise<void>;
 }) {
@@ -234,16 +238,29 @@ export function TargetScopeEditor({
             : (linked?.scope?.segments ?? []).map((code) => ({ code, label: code }));
         const stale = checkSegmentReferences(selected, axis);
         if (stale.length === 0) return null;
+        // "이전 버전(vN) 기준" — 마지막으로 이 코드들이 유효했던 버전 번호는 서버가
+        // 계산한다(`entry-market-derivation` GET의 `segment_references.last_valid_version_no`,
+        // step 3 패널과 같은 값). 화면은 버전 목록을 갖고 있지 않으므로 스스로 판정하지
+        // 않고, 없으면 그 문장만 생략한다(지어내지 않는다).
+        const fromEarlier =
+          lastValidVersionNo != null
+            ? t("segmentNotInPinnedVersionFromEarlier", {
+                p1: linked?.version_no != null ? `v${linked.version_no}` : "—",
+                p2: stale.map((v) => v.code).join(", "),
+                p3: `v${lastValidVersionNo}`,
+              })
+            : null;
         return (
           <p
             role="status"
             className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg)] mb-2"
             data-testid="target-scope-segment-stale"
           >
-            {t("segmentNotInPinnedVersion", {
-              p1: linked?.version_no != null ? `v${linked.version_no}` : "—",
-              p2: stale.map((v) => v.code).join(", "),
-            })}
+            {fromEarlier ??
+              t("segmentNotInPinnedVersion", {
+                p1: linked?.version_no != null ? `v${linked.version_no}` : "—",
+                p2: stale.map((v) => v.code).join(", "),
+              })}
           </p>
         );
       })()}

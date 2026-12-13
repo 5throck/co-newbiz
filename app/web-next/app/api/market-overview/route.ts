@@ -8,6 +8,30 @@ import { ok } from "../../../lib/envelope.ts";
 import { LIVE_LINK_PREDICATE } from "../../../../../db/lib/value-chain-link-live.ts";
 import { CHAIN_RELATION } from "../../../lib/sizing-propagation.ts";
 
+/** `summary_json`에서 칩 도구 설명에 필요한 두 쌍만 꺼낸다 — 못 읽는 쪽은 null. */
+function readSummaryPairs(json: string): {
+  anchor_from: number | null;
+  anchor_to: number | null;
+  cagr_from: number | null;
+  cagr_to: number | null;
+} {
+  const pair = (v: unknown): { from: number | null; to: number | null } => {
+    const p = (v ?? {}) as { from?: unknown; to?: unknown };
+    const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+    return { from: num(p.from), to: num(p.to) };
+  };
+  try {
+    const parsed = JSON.parse(json) as { anchor?: unknown; bottomUpCagr?: unknown } | null;
+    const anchor = pair(parsed?.anchor);
+    // 도구 설명의 "CAGR"은 바텀업 CAGR이다(패널이 두 번째로 찍는 값 — 앵커 옆에 붙는
+    // 순서 그대로). 셀 가중 평균은 리포트 패널이 보여준다.
+    const cagr = pair(parsed?.bottomUpCagr);
+    return { anchor_from: anchor.from, anchor_to: anchor.to, cagr_from: cagr.from, cagr_to: cagr.to };
+  } catch {
+    return { anchor_from: null, anchor_to: null, cagr_from: null, cagr_to: null };
+  }
+}
+
 export async function GET(request: Request) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
@@ -153,6 +177,29 @@ export async function GET(request: Request) {
     open_count: number;
   }>;
 
+  // 도구 설명용 대표 항목(design §6.3: `A 산업 보정(깊이 1) — 앵커 12.00 → 12.40B, CAGR
+  // 6.1 → 7.0%`). 분석마다 **반영 필요 먼저, 그다음 최신** 하나만 고른다 — 칩 하나에
+  // 숫자 한 벌이면 충분하고, 전체 목록은 리포트 패널이 이미 그린다.
+  const propagationTops = db
+    .query(
+      `SELECT analysis_id, root_name, depth, summary_json FROM (
+         SELECT p.analysis_id, ri.name_ko AS root_name, p.depth, p.summary_json,
+                ROW_NUMBER() OVER (
+                  PARTITION BY p.analysis_id
+                  ORDER BY CASE WHEN p.relation IN (?, ?) THEN 0 ELSE 1 END, p.created_at DESC, p.id DESC
+                ) AS rn
+           FROM market_sizing_propagation p
+           JOIN md_industry ri ON ri.id = p.root_industry_id
+          WHERE p.state IN ('open', 'rerun_started')
+       ) WHERE rn = 1`,
+    )
+    .all(CHAIN_RELATION.forward, CHAIN_RELATION.forward2) as Array<{
+    analysis_id: string;
+    root_name: string | null;
+    depth: number;
+    summary_json: string;
+  }>;
+
   return ok(
     {
       industries: industries.map((i) => {
@@ -164,14 +211,22 @@ export async function GET(request: Request) {
         /** 이 분석의 열린 전파 항목 집계 — 없으면 필드를 넣지 않는다(칩 없음). */
         const propagationOf = (analysisId: string) => {
           const row = propagationCounts.find((p) => p.analysis_id === analysisId);
-          return row
-            ? {
-                needs_action: row.needs_action ?? 0,
-                reference: row.reference ?? 0,
-                rerun_started: row.rerun_started ?? 0,
-                open: row.open_count ?? 0,
-              }
-            : null;
+          if (!row) return null;
+          const top = propagationTops.find((p) => p.analysis_id === analysisId);
+          return {
+            needs_action: row.needs_action ?? 0,
+            reference: row.reference ?? 0,
+            rerun_started: row.rerun_started ?? 0,
+            open: row.open_count ?? 0,
+            // 손상된 `summary_json`은 null — 읽기가 실패하지 않는다(임의 JSON 방어).
+            top: top
+              ? {
+                  origin_name: top.root_name,
+                  depth: top.depth,
+                  ...readSummaryPairs(top.summary_json),
+                }
+              : null,
+          };
         };
         return {
           ...i,

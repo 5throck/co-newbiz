@@ -13,6 +13,8 @@ export interface PropagationSummaryView {
   anchor: PropagationPairView;
   bottomUpCagr: PropagationPairView;
   weightedCagr: PropagationPairView;
+  /** 앞뒤 값을 만든 산업 — 사슬(깊이 2) 항목에서는 중간 산업이다(원점과 다르다). */
+  changedIndustryId?: string | null;
 }
 
 export interface PropagationItem {
@@ -23,6 +25,9 @@ export interface PropagationItem {
   root_change_id: string;
   root_industry_id: string;
   root_industry_name: string | null;
+  /** 앞뒤 값을 만든 산업(사슬 항목에서는 중간 산업) — 패널이 숫자 옆에 붙는 이름. */
+  changed_industry_id: string | null;
+  changed_industry_name: string | null;
   relation: string;
   kind: "action_needed" | "reference";
   depth: number;
@@ -39,6 +44,18 @@ export interface PropagationCounts {
   reference: number;
   rerun_started: number;
   open: number;
+  /** 도구 설명용 대표 항목(design §6.3 목록 칩: `A 산업 보정(깊이 1) — 앵커 … CAGR …`).
+   *  없으면 칩은 일반 문구로 돌아간다 — 지어내지 않는다. */
+  top?: PropagationTopItem | null;
+}
+
+export interface PropagationTopItem {
+  origin_name: string | null;
+  depth: number;
+  anchor_from: number | null;
+  anchor_to: number | null;
+  cagr_from: number | null;
+  cagr_to: number | null;
 }
 
 export interface AnalysisInfo {
@@ -63,7 +80,7 @@ export interface AnalysisInfo {
   // 가치사슬 전파 (design 2026-12-12-s1-consistency §6.3) — 이 분석에 열린 알림
   // 집계. needs_action = 원점이 이 산업의 고객 방향(재분석 권고), reference =
   // 공급자 방향(회색 안내). 없으면 null.
-  propagation?: { needs_action: number; reference: number; rerun_started: number; open: number } | null;
+  propagation?: PropagationCounts | null;
 }
 export interface IndustryRow {
   id: string;

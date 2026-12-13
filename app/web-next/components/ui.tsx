@@ -17,7 +17,7 @@ import { setApiErrorTranslator } from "../lib/error-messages.ts";
 function ApiErrorBridge() {
   const t = useTranslations("errors.codes");
   useEffect(() => {
-    setApiErrorTranslator((code) => (t.has(code) ? t(code) : null));
+    setApiErrorTranslator((code, values) => (t.has(code) ? t(code, values) : null));
     return () => setApiErrorTranslator(null);
   }, [t]);
   return null;

@@ -53,21 +53,44 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     rerun_in_progress: number;
   } | null;
   if (!analysis) return notFound();
+  const now = new Date().toISOString();
+  // 항목 전이(`open → rerun_started`) + 감사 — 호출하는 쪽이 트랜잭션을 소유한다.
+  const markItemStarted = (when: string) => {
+    if (!propagationItem) return;
+    markPropagationRerunStarted(db, propagationItem.id, id);
+    appendAudit(db, {
+      actor: ctx.userId,
+      action: "market_sizing_propagation.rerun_started",
+      target: propagationItem.id,
+      now: when,
+    });
+  };
+  // **조기 반환 경로도 항목을 전이한다.** 이미 실행·대기 중인 분석의 저장이 곧 이
+  // 항목을 닫으므로(`completeAndChainPropagation`는 `rerun_started`만 닫는다), 여기서
+  // 열어 두면 항목은 영영 열린 채 남아 패널에서 사라지지 않는다(재분석 중 = 사실).
+  // 새 오류 코드로 거절하지 않는 이유: 사용자가 할 수 있는 일이 "무시"밖에 없어지고,
+  // 애초에 데이터는 이 실행으로 실제 갱신된다.
+  const reuseStarted = () => {
+    if (!propagationItem) return;
+    db.transaction(() => markItemStarted(now))();
+  };
   if (analysis.status === "in_progress") {
+    reuseStarted();
     return ok({ analysis_id: id, status: "in_progress", reused: true }, 200, { alreadyRunning: true });
   }
   if (analysis.status === "pending") {
     // 대기 중인 연계 분석을 rerun으로 띄워넘을 수 없다 — 앵커 완료 후 직렬 시작이 계약이다.
+    reuseStarted();
     return ok({ analysis_id: id, status: "pending", reused: true }, 200, { alreadyQueued: true });
   }
   if (analysis.rerun_in_progress) {
     // 보호 모드 재분석 도중엔 status가 'completed'로 그대로 남아 위 in_progress
     // 체크를 통과한다 — 이 플래그를 따로 안 보면 같은 분석에 두 번째 파이프라인
     // 실행이 겹쳐 붙어(current_step 경쟁, 버전 중복) 돌아갈 수 있다.
+    reuseStarted();
     return ok({ analysis_id: id, status: "completed", reused: true }, 200, { alreadyRunning: true });
   }
 
-  const now = new Date().toISOString();
   // 루트 재분석 시작 시 이전 세대의 대기 연계는 모두 취소한다(백엔드 패널 P1-4 —
   // 좀비 대기 방지). 재분석 완료 후 사용자가 모달에서 다시 선택한다.
   cancelPendingDependents(db, id, "루트 재분석으로 대기 취소 — 재분석 완료 후 다시 선택하세요.");
@@ -98,15 +121,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         [now, id],
       );
     }
-    if (propagationItem) {
-      markPropagationRerunStarted(db, propagationItem.id, id);
-      appendAudit(db, {
-        actor: ctx.userId,
-        action: "market_sizing_propagation.rerun_started",
-        target: propagationItem.id,
-        now,
-      });
-    }
+    if (propagationItem) markItemStarted(now);
     appendAudit(db, { actor: ctx.userId, action: "market_sizing_analysis.rerun", target: id, now });
   })();
 

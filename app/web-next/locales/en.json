@@ -2821,7 +2821,8 @@
         "unitP1": " · unit: {p1}",
         "westernEuropeWe": "Western Europe (WE)",
         "worldwide": "Worldwide",
-        "segmentNotInPinnedVersion": "Segments missing from this version ({p1}): {p2} — please select again."
+        "segmentNotInPinnedVersion": "Segments missing from this version ({p1}): {p2} — please select again.",
+        "segmentNotInPinnedVersionFromEarlier": "Segments missing from this version ({p1}): {p2} — last valid in version ({p3}). Please select again."
       }
     },
     "themeToggle": {
@@ -3643,6 +3644,7 @@
       "program_required": "program_name is required.",
       "project_close_failed": "Failed to close the project.",
       "promotion_failed": "Promotion failed.",
+      "propagation_item_closed": "This propagation item is already {state}.",
       "provenance_mismatch": "gate_evaluation_id is not an output of this opportunity's committee session.",
       "query_required": "query is required.",
       "rate_limited": "Too many tokens issued; retry later.",
@@ -4005,6 +4007,7 @@
         "updateRecommendedV": "Update recommended (v",
         "propagationNeeded": "Linked industry changed — update needed",
         "propagationNeededTitle": "A value-chain-linked industry was corrected or re-analysed, so the evidence this industry reads has moved. Check the origin industry and the before/after values in the report's propagation panel, then re-analyse to reflect them.",
+        "propagationNeededTitleNumbers": "{origin} corrected (depth {depth}) — anchor {anchorFrom} → {anchorTo}B, CAGR {cagrFrom} → {cagrTo}%",
         "propagationReference": "Linked industry changed — reference",
         "propagationReferenceTitle": "Supplier-direction link — no value flows into this industry's numbers, so this is informational only."
       },
@@ -4467,6 +4470,14 @@
         "anchorLabel": "Anchor ($B)",
         "bottomUpLabel": "Bottom-up CAGR",
         "weightedLabel": "Cell-weighted mean CAGR",
+        "stateOpen": "Open",
+        "stateRerunStarted": "Re-analysing",
+        "stateFailed": "Failed",
+        "stateDone": "Applied",
+        "stateDismissed": "Dismissed",
+        "closedHeading": "Settled notices: {count}",
+        "originTrace": "Chained from the origin {p1}'s change",
+        "gapEstimate": "Whether this narrows the gap below the noise band is an estimate — verify after re-analysis.",
         "requestFailed": "The request failed"
       }
     },

@@ -54,11 +54,17 @@ export interface PropagationBeforeAfter {
   to: number | null;
 }
 
-/** `summary_json` — 설계가 정한 세 가지 앞뒤 값. */
+/** `summary_json` — 설계가 정한 세 가지 앞뒤 값. 세 값 모두 **퍼센트 단위**다
+ *  (`bottomUpCagr`가 퍼센트이므로 셀 가중 평균도 같은 단위로 맞춘다 — 화면이 두 값을
+ *  같은 `%`로 찍기 때문). */
 export interface PropagationSummary {
   anchor: PropagationBeforeAfter;
   bottomUpCagr: PropagationBeforeAfter;
   weightedCagr: PropagationBeforeAfter;
+  /** 이 앞뒤 값을 만든 산업. 깊이 1 항목에서는 원점 A와 같고, 사슬(깊이 2) 항목에서는
+   *  **중간 산업 B**다 — 값은 B의 이번 변경을 말하는데 원점은 여전히 A다. 패널은 이
+   *  산업 이름으로 숫자를 설명하고, `root_industry_id`는 사슬 추적용으로 남긴다. */
+  changedIndustryId?: string | null;
 }
 
 export interface PropagationCandidate {
@@ -216,7 +222,10 @@ interface MatrixLike {
   cagrBase?: Record<string, Record<string, unknown>>;
 }
 
-/** 셀 크기 가중 평균 CAGR — 셀 합으로 가중한 `cagrBase` 평균. 분모 0이면 null. */
+/** 셀 크기 가중 평균 CAGR(퍼센트) — 셀 합으로 가중한 `cagrBase` 평균. 분모 0이면 null.
+ *  `cagrBase`는 소수(0.05 = 5%)로 저장되므로 여기서 `* 100`으로 퍼센트로 올린다 —
+ *  화면은 이 값을 `bottomUpCagr`와 같은 단위로 읽는다(단위가 갈리면 같은 변경이
+ *  100배 작게 보인다). */
 function weightedMeanCagr(matrix: MatrixLike | null): number | null {
   const cells = matrix?.baseline2026;
   const cagr = matrix?.cagrBase;
@@ -233,7 +242,7 @@ function weightedMeanCagr(matrix: MatrixLike | null): number | null {
       acc += size * rate;
     }
   }
-  return weightSum > 0 ? acc / weightSum : null;
+  return weightSum > 0 ? (acc / weightSum) * 100 : null;
 }
 
 function matrixOfPayload(payload: unknown): MatrixLike | null {
@@ -264,7 +273,22 @@ interface AnalysisRow {
   id: string;
 }
 
-/** 후보 산업마다 항목이 붙을 분석 행(그 산업의 최신 분석) — 한 번의 조회로 모은다. */
+/**
+ * 후보 산업마다 항목이 붙을 분석 행(그 산업의 최신 분석) — 한 번의 조회로 모은다.
+ *
+ * **완료(`completed`) 행만** 쓴다: 항목은 "이 산업의 버전 숫자가 바뀌었으니 다시 보라"는
+ * 알림이고, 갱신되는 것도 저장된 완료 버전이다. 완료 버전이 없는 행에는 알릴 숫자도
+ * `/rerun`이 다시 쓸 대상도 없다:
+ *   - `failed` — 버전이 없어 "전 → 후"의 앞 값이 정의되지 않는다(패널이 붙을 리포트도 없다).
+ *   - `in_progress`·`pending` — 이미 돌고 있거나 대기 중인 실행이 결과를 낼 것이므로,
+ *     알림을 여는 대신 `/rerun`이 그 항목을 `rerun_started`로 전이한다(그 실행이 저장될 때
+ *     닫힌다).
+ *
+ * 동시각(`created_at` 동률)에서는 **`id DESC`**로 끊는다 — id는 ULID라 같은 밀리초
+ * 밖에서는 생성 순서가 단조이고, 같은 밀리초 안에서도 **고정된 선택**이 된다. 동률을
+ * 그대로 두면 어느 행이 붙을지 SQLite 계획·조회 순서에 맡겨진다(운 나쁘면 옛 버전에
+ * 붙는다).
+ */
 function latestAnalysisByIndustry(db: Database, industryIds: string[]): Map<string, string> {
   const out = new Map<string, string>();
   if (industryIds.length === 0) return out;
@@ -273,9 +297,13 @@ function latestAnalysisByIndustry(db: Database, industryIds: string[]): Map<stri
     .query(
       `SELECT a.industry_id, a.id
          FROM market_sizing_analysis a
-         JOIN (SELECT industry_id, MAX(created_at) AS max_created FROM market_sizing_analysis GROUP BY industry_id) m
-           ON m.industry_id = a.industry_id AND m.max_created = a.created_at
-        WHERE a.industry_id IN (${marks})`,
+        WHERE a.industry_id IN (${marks})
+          AND a.status = 'completed'
+          AND a.id = (SELECT b.id
+                        FROM market_sizing_analysis b
+                       WHERE b.industry_id = a.industry_id AND b.status = 'completed'
+                       ORDER BY b.created_at DESC, b.id DESC
+                       LIMIT 1)`,
     )
     .all(...industryIds) as AnalysisRow[];
   for (const row of rows) out.set(row.industry_id, row.id);
@@ -312,7 +340,8 @@ export function createPropagationItems(db: Database, input: CreatePropagationInp
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)
      ON CONFLICT DO NOTHING`,
   );
-  const summaryJson = JSON.stringify(input.summary);
+  // 값의 주인은 원점 A 자신 — 깊이 1 항목의 앞뒤 값은 A의 이번 변경을 말한다.
+  const summaryJson = JSON.stringify({ ...input.summary, changedIndustryId: input.originIndustryId });
   let created = 0;
   // 깊이 1 먼저 — 같은 산업이 두 깊이에 걸치면 가까운 쪽 항목만 남긴다.
   const seen = new Set<string>();
@@ -385,12 +414,19 @@ export function completeAndChainPropagation(db: Database, input: ChainPropagatio
     done += res?.changes ?? 0;
   }
 
-  const children = new Map<string, { rootChangeId: string; rootIndustryId: string; relation: ChainRelation }>();
+  // 같은 (산업, 원점)의 자식은 하나 — 원점이 다르면 둘 다 정당하다(§6.3). 산업만으로
+  // 묶으면 두 원점의 사슬이 한 자리에서 합쳐져 하나가 조용히 사라진다.
+  const children = new Map<
+    string,
+    { industryId: string; rootChangeId: string; rootIndustryId: string; relation: ChainRelation }
+  >();
   for (const item of pending) {
     if (item.depth !== 1) continue;
-    for (const c of chainCandidates(db, input.changedIndustryId, asRelation(item.relation))) {
-      if (children.has(c.industryId)) continue;
-      children.set(c.industryId, {
+    for (const c of chainCandidates(db, input.changedIndustryId, asRelation(item.relation), item.root_industry_id)) {
+      const key = `${c.industryId}|${item.root_change_id}`;
+      if (children.has(key)) continue;
+      children.set(key, {
+        industryId: c.industryId,
         rootChangeId: item.root_change_id,
         rootIndustryId: item.root_industry_id,
         relation: c.relation,
@@ -399,7 +435,7 @@ export function completeAndChainPropagation(db: Database, input: ChainPropagatio
   }
   if (children.size === 0) return { done, created: 0 };
 
-  const ids = [...children.keys()];
+  const ids = [...new Set([...children.values()].map((c) => c.industryId))];
   const analyses = latestAnalysisByIndustry(db, ids);
   const stmt = db.query(
     `INSERT INTO market_sizing_propagation
@@ -407,14 +443,15 @@ export function completeAndChainPropagation(db: Database, input: ChainPropagatio
      VALUES (?, ?, ?, ?, ?, ?, 2, ?, 'open', ?)
      ON CONFLICT DO NOTHING`,
   );
-  const summaryJson = JSON.stringify(input.summary);
+  // 값의 주인은 원점이 아니라 **중간 산업 B** — 깊이 2 항목의 앞뒤 값은 B의 이번 변경이다.
+  const summaryJson = JSON.stringify({ ...input.summary, changedIndustryId: input.changedIndustryId });
   let created = 0;
-  for (const [industryId, child] of children) {
-    const analysisId = analyses.get(industryId);
+  for (const child of children.values()) {
+    const analysisId = analyses.get(child.industryId);
     if (!analysisId) continue;
     const res = stmt.run(
       newId(),
-      industryId,
+      child.industryId,
       analysisId,
       child.rootChangeId,
       child.rootIndustryId,
@@ -429,9 +466,15 @@ export function completeAndChainPropagation(db: Database, input: ChainPropagatio
 
 /**
  * B의 재분석이 만드는 깊이 2 후보 — 원점 방향(A 쪽)은 제외된다. `originRelation`은
- * 원점이 B에게 갖는 관계(depth 1 항목의 relation)다.
+ * 원점이 B에게 갖는 관계(depth 1 항목의 relation)이고, `originIndustryId`는 그 원점이다
+ * (원점 자신은 어떤 모양에서도 항목을 받지 않는다 — 양방향 연결이 겹쳐도 마찬가지).
  */
-function chainCandidates(db: Database, industryId: string, originRelation: ChainRelation): PropagationCandidate[] {
+function chainCandidates(
+  db: Database,
+  industryId: string,
+  originRelation: ChainRelation,
+  originIndustryId: string,
+): PropagationCandidate[] {
   const rows = db
     .query(
       `SELECT from_industry_id AS f, to_industry_id AS t, relation AS r
@@ -444,6 +487,9 @@ function chainCandidates(db: Database, industryId: string, originRelation: Chain
   for (const row of rows) {
     const other = otherEnd(row, industryId);
     if (!other) continue;
+    // 원점 가드 — A→B(전방)와 B→A(후방)가 함께 있으면 A는 B의 "다음 산업"이 되어
+    // 깊이 2 항목을 받을 수 있다. 원점은 항목을 받지 않는다(§6.3 원칙).
+    if (other === originIndustryId) continue;
     // 이 행을 상대 쪽에서 읽은 라벨 = B가 그 상대에게 갖는 관계.
     const nearRelation = relationForIndustry(row.r, row.f, row.t, other);
     // 사슬이 이어지려면 원점과 반대 방향이어야 한다 — 형제(같은 방향)는 null이 되어 빠진다.
@@ -463,6 +509,9 @@ export interface PropagationItemView {
   root_change_id: string;
   root_industry_id: string;
   root_industry_name: string | null;
+  /** 앞뒤 값을 만든 산업(사슬 항목에서는 중간 산업 B) — 패널이 숫자 옆에 붙는 이름. */
+  changed_industry_id: string | null;
+  changed_industry_name: string | null;
   relation: string;
   kind: PropagationKind;
   depth: number;
@@ -482,6 +531,8 @@ interface ItemRow {
   root_change_id: string;
   root_industry_id: string;
   root_industry_name: string | null;
+  changed_industry_id: string | null;
+  changed_industry_name: string | null;
   relation: string;
   depth: number;
   summary_json: string;
@@ -498,11 +549,15 @@ export function readPropagationItems(db: Database, analysisId: string): Propagat
     .query(
       `SELECT p.id, p.industry_id, i.name_ko AS industry_name, p.analysis_id,
               p.root_change_id, p.root_industry_id, ri.name_ko AS root_industry_name,
+              json_extract(p.summary_json, '$.changedIndustryId') AS changed_industry_id,
+              ci.name_ko AS changed_industry_name,
               p.relation, p.depth, p.summary_json, p.state,
               p.dismissed_reason, p.last_error, p.created_at, p.settled_at
          FROM market_sizing_propagation p
          JOIN md_industry i ON i.id = p.industry_id
          JOIN md_industry ri ON ri.id = p.root_industry_id
+         LEFT JOIN md_industry ci
+                ON ci.id = COALESCE(json_extract(p.summary_json, '$.changedIndustryId'), p.root_industry_id)
         WHERE p.analysis_id = ?
         ORDER BY CASE p.state WHEN 'open' THEN 0 WHEN 'rerun_started' THEN 1 ELSE 2 END,
                  p.created_at DESC`,
@@ -516,6 +571,10 @@ export function readPropagationItems(db: Database, analysisId: string): Propagat
     root_change_id: row.root_change_id,
     root_industry_id: row.root_industry_id,
     root_industry_name: row.root_industry_name,
+    // 예전 행(`changedIndustryId` 없음)은 원점이 값을 만들었다 — 읽기가 지어내지 않고
+    // 원점으로 접는다.
+    changed_industry_id: row.changed_industry_id ?? row.root_industry_id,
+    changed_industry_name: row.changed_industry_name ?? row.root_industry_name,
     relation: row.relation,
     kind: propagationKind(row.relation),
     depth: row.depth,
@@ -541,6 +600,7 @@ function parseSummary(json: string): PropagationSummary | null {
       anchor: pair(parsed.anchor),
       bottomUpCagr: pair(parsed.bottomUpCagr),
       weightedCagr: pair(parsed.weightedCagr),
+      changedIndustryId: typeof parsed.changedIndustryId === "string" ? parsed.changedIndustryId : null,
     };
   } catch {
     return null;

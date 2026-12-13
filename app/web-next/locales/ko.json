@@ -2821,7 +2821,8 @@
         "unitP1": " · 단위: {p1}",
         "westernEuropeWe": "서유럽 (WE)",
         "worldwide": "전 세계 (worldwide)",
-        "segmentNotInPinnedVersion": "이 버전({p1})에 없는 세그먼트: {p2} — 다시 선택하세요."
+        "segmentNotInPinnedVersion": "이 버전({p1})에 없는 세그먼트: {p2} — 다시 선택하세요.",
+        "segmentNotInPinnedVersionFromEarlier": "이 버전({p1})에 없는 세그먼트: {p2} — 이전 버전({p3}) 기준. 다시 선택하세요."
       }
     },
     "themeToggle": {
@@ -3643,6 +3644,7 @@
       "program_required": "program_name은 필수입니다.",
       "project_close_failed": "프로젝트 종료에 실패했습니다.",
       "promotion_failed": "승격에 실패했습니다.",
+      "propagation_item_closed": "이 전파 항목은 이미 {state} 상태입니다.",
       "provenance_mismatch": "gate_evaluation_id가 이 기회의 위원회 세션 산출물이 아닙니다.",
       "query_required": "query는 필수입니다.",
       "rate_limited": "토큰 발급 한도를 초과했습니다 — 잠시 후 다시 시도하세요.",
@@ -4005,6 +4007,7 @@
         "updateRecommendedV": "업데이트 권장 (v",
         "propagationNeeded": "연계 산업 변경 — 반영 필요",
         "propagationNeededTitle": "가치사슬로 연결된 산업이 보정·재분석되어 이 산업이 참고하는 근거가 바뀌었습니다. 원점 산업과 앞뒤 값은 리포트의 전파 패널에서 확인한 뒤 재분석으로 반영하세요.",
+        "propagationNeededTitleNumbers": "{origin} 보정(깊이 {depth}) — 앵커 {anchorFrom} → {anchorTo}B, CAGR {cagrFrom} → {cagrTo}%",
         "propagationReference": "연계 산업 변경 — 참고",
         "propagationReferenceTitle": "공급자 방향 연결입니다 — 이 산업의 수치로 흐르는 값이 없어 표시만 합니다."
       },
@@ -4467,6 +4470,14 @@
         "anchorLabel": "앵커($B)",
         "bottomUpLabel": "바텀업 CAGR",
         "weightedLabel": "셀 가중 평균 CAGR",
+        "stateOpen": "열림",
+        "stateRerunStarted": "재분석 중",
+        "stateFailed": "실패",
+        "stateDone": "반영됨",
+        "stateDismissed": "무시됨",
+        "closedHeading": "정리된 알림 {count}건",
+        "originTrace": "원점 {p1}의 변경이 사슬로 이어졌습니다",
+        "gapEstimate": "이 알림이 격차를 노이즈 밴드 아래로 좁히는지는 추정입니다 — 재분석 후 확인.",
         "requestFailed": "요청에 실패했습니다"
       }
     },

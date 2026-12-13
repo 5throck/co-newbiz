@@ -58,8 +58,13 @@ const db = getDb(TEST_DB_PATH);
 const { ulid } = await import("../../db/lib/ulid.ts");
 const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 const { nextRequest } = await import("./helpers/next-route-dispatch.ts");
-const { CHAIN_RELATION, createPropagationItems, completeAndChainPropagation, markPropagationRerunStarted } =
-  await import("../../app/web-next/lib/sizing-propagation.ts");
+const {
+  CHAIN_RELATION,
+  createPropagationItems,
+  completeAndChainPropagation,
+  markPropagationRerunStarted,
+  readPropagationItems,
+} = await import("../../app/web-next/lib/sizing-propagation.ts");
 const { runSizingPipeline } = await import("../../app/web-next/lib/market-sizing-pipeline.ts");
 const { setWebResearchOverrideForTests } = await import("../../app/web-next/lib/web-research.ts");
 
@@ -322,15 +327,17 @@ describe("① 보정이 만드는 항목 — 깊이·방향 (§6.3, 5-1/5-2)", (
     expect(summary.anchor).toEqual({ from: 4, to: 8 });
     expect(summary.bottomUpCagr.from).toBeCloseTo(5, 6);
     expect(summary.bottomUpCagr.to).toBeCloseTo(5, 6);
-    expect(summary.weightedCagr.from).toBeCloseTo(0.05, 6);
-    expect(summary.weightedCagr.to).toBeCloseTo(0.05, 6);
+    // 셀 가중 평균도 **퍼센트**다(`cagrBase` 0.05 = 5%) — 화면이 두 CAGR을 같은 `%`로
+    // 찍으므로 단위가 갈리면 같은 변경이 100배 작게 보인다(단위 회귀 고정).
+    expect(summary.weightedCagr.from).toBeCloseTo(5, 6);
+    expect(summary.weightedCagr.to).toBeCloseTo(5, 6);
 
     // 같은 원점(root)으로 다시 만들면 중복이 생기지 않는다 — 부분 유니크 인덱스.
     const rootChangeId = itemB!.root_change_id;
     const again = createPropagationItems(db, {
       originIndustryId: a.ind,
       rootChangeId,
-      summary: { anchor: { from: 4, to: 8 }, bottomUpCagr: { from: 5, to: 5 }, weightedCagr: { from: 0.05, to: 0.05 } },
+      summary: { anchor: { from: 4, to: 8 }, bottomUpCagr: { from: 5, to: 5 }, weightedCagr: { from: 5, to: 5 } },
       now: NOW,
     });
     expect(again).toBe(0);
@@ -357,7 +364,7 @@ describe("④ 재분석 저장 — 사슬 전개 (§6.3, 5-3)", () => {
     const result = completeAndChainPropagation(db, {
       changedIndustryId: b.ind,
       changedAnalysisId: b.aid,
-      summary: { anchor: { from: 4, to: 6 }, bottomUpCagr: { from: 5, to: 6 }, weightedCagr: { from: 0.05, to: 0.06 } },
+      summary: { anchor: { from: 4, to: 6 }, bottomUpCagr: { from: 5, to: 6 }, weightedCagr: { from: 5, to: 6 } },
       now: NOW,
     });
     expect(result.done).toBe(1);
@@ -375,14 +382,121 @@ describe("④ 재분석 저장 — 사슬 전개 (§6.3, 5-3)", () => {
     expect(itemH.relation).toBe(CHAIN_RELATION.forward2);
     expect(itemH.root_change_id).toBe(itemB.root_change_id);
     expect(itemH.root_industry_id).toBe(a.ind);
-    // H의 앞뒤 값은 B의 이번 변경을 말한다.
-    expect((JSON.parse(itemH.summary_json) as { anchor: { to: number } }).anchor.to).toBe(6);
+    // H의 앞뒤 값은 B의 이번 변경을 말한다 — 그리고 **그 사실이 행에 적혀 있다**:
+    // 값의 주인(`changedIndustryId`)은 중간 산업 B이고, 원점(A)은 사슬 추적용으로 남는다.
+    const hSummary = JSON.parse(itemH.summary_json) as { anchor: { to: number }; changedIndustryId?: string };
+    expect(hSummary.anchor.to).toBe(6);
+    expect(hSummary.changedIndustryId).toBe(b.ind);
+    // 읽기 경로가 그 산업 이름까지 실어 보낸다(패널이 숫자 옆에 붙이는 이름).
+    const hView = readPropagationItems(db, h.aid).find((i) => i.id === itemH.id)!;
+    expect(hView.changed_industry_id).toBe(b.ind);
+    expect(hView.changed_industry_name).toBe("산업B-공급자");
+    expect(hView.root_industry_id).toBe(a.ind);
+    expect(hView.root_industry_name).toBe("산업A-원점");
     // 같은 원점의 열린 항목이 이미 있는 C는 그대로 1건(중복 없음).
     expect(after.filter((i) => i.industry_id === c.ind).length).toBe(1);
     expect(after.find((i) => i.industry_id === c.ind)?.state).toBe("open");
     // 원점 방향(A)에는 새 항목이 없다.
     expect(after.some((i) => i.industry_id === a.ind)).toBe(false);
     expect(after.find((i) => i.industry_id === c.ind)?.id ?? null).toBe(itemC.id);
+  });
+
+  test("원점이 다른 두 항목이 같은 산업에 있으면 사슬은 원점별로 하나씩 만든다 (§6.3 '원점이 다르면 둘 다 정당')", async () => {
+    // X는 두 원점(R1·R2)의 깊이 1 항목을 함께 갖는다 — 서로 다른 변경이므로 둘 다 산다.
+    const r1 = { ind: industry("산업R1-원점1"), aid: "" };
+    r1.aid = analysisWithVersion(r1.ind);
+    const r2 = { ind: industry("산업R2-원점2"), aid: "" };
+    r2.aid = analysisWithVersion(r2.ind);
+    const x = { ind: industry("산업X-두원점"), aid: "" };
+    x.aid = analysisWithVersion(x.ind);
+    // X가 둘 다의 공급자(원점이 X의 고객) → 두 항목 모두 반영 필요.
+    link(x.ind, r1.ind, CHAIN_RELATION.backward);
+    link(x.ind, r2.ind, CHAIN_RELATION.backward);
+
+    expect((await correctA(r1.aid)).status).toBe(201);
+    expect((await correctA(r2.aid)).status).toBe(201);
+    const xItems = itemsOfAnalysis(x.aid);
+    expect(xItems.length).toBe(2);
+    const roots = new Set(xItems.map((i) => i.root_change_id));
+    expect(roots.size).toBe(2);
+    expect(xItems.every((i) => i.state === "open")).toBe(true);
+
+    // X의 재분석이 성공하면 두 원점 각각의 자식이 하나씩 — 산업만으로 묶으면 하나가 사라진다.
+    for (const item of xItems) expect(markPropagationRerunStarted(db, item.id, x.aid)).toBe(true);
+    const h = { ind: industry("산업H-두원점사슬"), aid: "" };
+    h.aid = analysisOnly(h.ind);
+    link(h.ind, x.ind, CHAIN_RELATION.backward);
+
+    const result = completeAndChainPropagation(db, {
+      changedIndustryId: x.ind,
+      changedAnalysisId: x.aid,
+      summary: { anchor: { from: 4, to: 6 }, bottomUpCagr: { from: 5, to: 6 }, weightedCagr: { from: 5, to: 6 } },
+      now: NOW,
+    });
+    expect(result.done).toBe(2);
+    expect(result.created).toBe(2);
+
+    const hItems = itemsOfAnalysis(h.aid);
+    expect(hItems.length).toBe(2);
+    expect(new Set(hItems.map((i) => i.root_change_id))).toEqual(roots);
+    expect(new Set(hItems.map((i) => i.root_industry_id))).toEqual(new Set([r1.ind, r2.ind]));
+    expect(hItems.every((i) => i.depth === 2 && i.relation === CHAIN_RELATION.forward2)).toBe(true);
+  });
+
+  test("원점은 양방향 연결이 겹쳐도 깊이 2 항목을 받지 않는다 (원점 가드)", async () => {
+    const { a, b } = seedChain();
+    // 모순 쌍: B가 A의 공급자(이미 있음)이면서 동시에 A의 고객 — 이 둘이 겹치면 A는
+    // B의 "다음 산업"처럼 보여 사슬 후보가 된다. 원점은 어떤 모양에서도 항목을 받지 않는다.
+    link(b.ind, a.ind, CHAIN_RELATION.forward);
+    expect((await correctA(a.aid)).status).toBe(201);
+    const itemB = byIndustry(itemsFor(a.ind), b.ind)!;
+    expect(markPropagationRerunStarted(db, itemB.id, b.aid)).toBe(true);
+    const h = { ind: industry("산업H-원점가드"), aid: "" };
+    h.aid = analysisOnly(h.ind);
+    link(h.ind, b.ind, CHAIN_RELATION.backward);
+
+    const result = completeAndChainPropagation(db, {
+      changedIndustryId: b.ind,
+      changedAnalysisId: b.aid,
+      summary: { anchor: { from: 4, to: 6 }, bottomUpCagr: { from: 5, to: 6 }, weightedCagr: { from: 5, to: 6 } },
+      now: NOW,
+    });
+    expect(result.created).toBe(1);
+    // 사슬은 계속 이어진다(H) — 원점만 빠진다.
+    expect(itemsOfAnalysis(h.aid).length).toBe(1);
+    const all = db.query("SELECT industry_id FROM market_sizing_propagation").all() as Array<{ industry_id: string }>;
+    expect(all.some((r) => r.industry_id === a.ind)).toBe(false);
+  });
+});
+
+describe("항목이 붙는 분석 행 — 완료·최신만 (§6.3 '갱신할 숫자가 있는 분석')", () => {
+  test("실패한 분석에는 항목이 붙지 않고, 같은 시각이면 id가 큰(나중) 행에 붙는다", async () => {
+    const { a } = seedChain();
+    // K: 실패한 분석만 있다(갱신할 저장 버전이 없다).
+    const k = industry("산업K-실패만");
+    db.run(
+      "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, error_message) VALUES (?,?,?,?,?,?)",
+      [ulid(), k, "failed", "test", NOW, "테스트 실패"],
+    );
+    link(a.ind, k, CHAIN_RELATION.forward);
+    // L: 같은 `created_at`을 가진 완료 분석 두 건 — 나중 것(id DESC)에 붙어야 한다.
+    // 큰 id를 **먼저** 넣는다: 정렬 기준이 없으면 조회 순서(삽입 순서)의 마지막이 이겨서
+    // 옛 행이 붙는다(동률 처리가 계획에 맡겨지던 자리).
+    const l = industry("산업L-동시각두건");
+    const idA = ulid();
+    const idB = ulid();
+    const [lHigh, lLow] = idA > idB ? [idA, idB] : [idB, idA];
+    for (const id of [lHigh, lLow]) {
+      db.run(
+        "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, completed_at) VALUES (?,?,?,?,?,?)",
+        [id, l, "completed", "test", NOW, NOW],
+      );
+    }
+    link(a.ind, l, CHAIN_RELATION.forward);
+
+    expect((await correctA(a.aid)).status).toBe(201);
+    expect(byIndustry(itemsFor(a.ind), k)).toBeUndefined();
+    expect(byIndustry(itemsFor(a.ind), l)?.analysis_id).toBe(lHigh);
   });
 });
 
@@ -459,6 +573,38 @@ describe("실패한 재분석 — rerun_started 유지 + last_error (§6.3, 5-9)
   });
 });
 
+describe("② 목록 칩 집계 — 도구 설명 숫자", () => {
+  test("분석에 붙은 열린 항목의 대표 하나(원점·깊이·앵커·CAGR)를 함께 내려보낸다", async () => {
+    const { a, b } = seedChain();
+    expect((await correctA(a.aid)).status).toBe(201);
+    const res = await call("/api/market-overview", "GET");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      data: {
+        industries: Array<{
+          id: string;
+          analysis: {
+            propagation?: { needs_action: number; open: number; top?: Record<string, unknown> | null };
+          } | null;
+        }>;
+      };
+    };
+    const rowB = body.data.industries.find((i) => i.id === b.ind)!;
+    const propagation = rowB.analysis?.propagation;
+    expect(propagation?.needs_action).toBe(1);
+    expect(propagation?.open).toBe(1);
+    // 앵커 4 → 8, 바텀업 CAGR 5 → 5 — 보정 전/후 매트릭스에서 읽은 값 그대로.
+    expect(propagation?.top).toEqual({
+      origin_name: "산업A-원점",
+      depth: 1,
+      anchor_from: 4,
+      anchor_to: 8,
+      cagr_from: 5,
+      cagr_to: 5,
+    });
+  });
+});
+
 describe("③ /rerun + propagation_item_id (§6.3)", () => {
   test("재분석을 시작하고 항목을 rerun_started로 옮긴다(감사 행 포함)", async () => {
     const { a, b } = seedChain();
@@ -504,6 +650,36 @@ describe("③ /rerun + propagation_item_id (§6.3)", () => {
       propagation_item_id: itemC.id,
     });
     expect(foreign.status).toBe(404);
+  });
+
+  test("이미 실행·보호 재분석 중인 분석이면 조기 반환해도 항목은 rerun_started로 전이한다", async () => {
+    const { a, b } = seedChain();
+    expect((await correctA(a.aid)).status).toBe(201);
+    const itemB = byIndustry(itemsFor(a.ind), b.ind)!;
+    const stateOf = () =>
+      (db.query("SELECT state FROM market_sizing_propagation WHERE id = ?").get(itemB.id) as { state: string }).state;
+
+    // 진행 중(in_progress) — 실행이 곧 저장하므로 항목은 그때 닫힌다. 열어 두면 영원히 열린다.
+    db.run("UPDATE market_sizing_analysis SET status = 'in_progress' WHERE id = ?", [b.aid]);
+    const running = await call(`/api/market-overview/analyses/${b.aid}/rerun`, "POST", {
+      propagation_item_id: itemB.id,
+    });
+    expect(running.status).toBe(200);
+    expect(stateOf()).toBe("rerun_started");
+
+    // 보호 모드 재분석(rerun_in_progress) — status는 completed로 남는 별도 플래그 경로.
+    db.run("UPDATE market_sizing_analysis SET status = 'completed', rerun_in_progress = 1 WHERE id = ?", [b.aid]);
+    db.run("UPDATE market_sizing_propagation SET state = 'open' WHERE id = ?", [itemB.id]);
+    const protecting = await call(`/api/market-overview/analyses/${b.aid}/rerun`, "POST", {
+      propagation_item_id: itemB.id,
+    });
+    expect(protecting.status).toBe(200);
+    expect(stateOf()).toBe("rerun_started");
+    // 전이도 감사에 남는다(경로가 둘이어도 같은 감사 동작).
+    const audit = db
+      .query("SELECT COUNT(*) c FROM audit_log WHERE action = 'market_sizing_propagation.rerun_started' AND target = ?")
+      .get(itemB.id) as { c: number };
+    expect(audit.c).toBe(2);
   });
 });
 

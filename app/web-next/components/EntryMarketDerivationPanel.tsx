@@ -1,7 +1,3 @@
-// biome-ignore-all lint/suspicious/noArrayIndexKey: the derivation rows are a fixed
-// ordered chain with no stable id — the position IS the step seq (pre-existing pattern;
-// an invented identity would be worse than the index). Suppressed file-wide because the
-// formatter moves `key` onto its own line, where a per-site comment cannot attach.
 "use client";
 
 // EntryMarketDerivationPanel - step 3 (진입시장 유도) of the consolidated
@@ -363,6 +359,7 @@ export function EntryMarketDerivationPanel({
           chains, each removable. No free 단계 추가 anywhere. */}
       {steps.map((s, i) => (
         <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: fixed ordered chain, no stable id — the position IS the seq
           key={i}
           className="border border-[color:var(--border)] rounded p-2 mb-2"
           data-testid={`entry-market-step-${i}`}

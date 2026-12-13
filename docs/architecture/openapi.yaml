@@ -3725,13 +3725,48 @@ paths:
     post:
       operationId: rerunMarketAnalysis
       summary: Re-run an analysis (append-only version N+1).
+      description: >-
+        Starts a re-analysis in the background. When `propagation_item_id` is supplied (value-chain
+        propagation, design 2026-12-12-s1-consistency §6.3) the item must belong to THIS analysis and
+        be open; it transitions `open → rerun_started` in the same transaction as the analysis status
+        change (audited as `market_sizing_propagation.rerun_started`). An analysis that is already
+        running or queued returns 200 with `meta.alreadyRunning`/`meta.alreadyQueued` and still
+        transitions the item, so the eventual save closes it. Omitting the body leaves today's
+        behaviour unchanged.
       tags:
         - Analysis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Optional. The propagation notice this re-analysis reflects.
+              properties:
+                propagation_item_id:
+                  type: string
+                  description: The notice to mark `rerun_started` (must belong to this analysis and be open).
       responses:
         '200':
           $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: >-
+            Unknown analysis, or a `propagation_item_id` that does not exist or belongs to another
+            analysis (404-not-403 — the two cases are deliberately indistinguishable).
+        '409':
+          description: The propagation item is already done or dismissed (`propagation_item_closed`).
 
   /api/market-overview/propagation/{itemId}:
     patch:

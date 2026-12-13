@@ -499,6 +499,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
               scope={scope}
               matrixRegions={flow?.matrix_regions ?? []}
               matrixSegments={flow?.matrix_segments ?? []}
+              lastValidVersionNo={flow?.segment_references?.last_valid_version_no ?? null}
               disabledReason={flowState.warnings.disableReason}
               onSaved={async (saved) => {
                 setScope(saved);
