@@ -1057,6 +1057,9 @@ export function checkSegmentReferences(stored: readonly string[], axis: Readonly
      시간 제한 60초(`:229`)와 재시도 1회(`:222`)만 있고 HTTP 429 처리도 없다(grep 0건). 비용은
      **기록만** 된다(`llm_call_log.cost_usd`; `lib/llm-rollup.ts`는 읽기 전용 집계). 배치 하나가 몇 산업까지
      실행할지는 코드에 상한이 없다 — 그래서 §6.8에서 UI 상한을 둔다.
+     → **닫힘(§10.9, 2026-12-14)**: 429는 `lib/llm.ts`가 표식(`LLM HTTP 429`)과 `retry-after`를 실어
+     실패시키고, `lib/llm-breaker.ts`가 `llm_call_log`의 최근 429 3건/10분으로 제출을 막는다. 상한은
+     산업 5 · LLM 호출 375(출처는 §10.9)다.
 6. **멱등성(재시도).** 작업 큐는 실패 시 `max_retry`(기본 2)까지 재큐한다(`execution-jobs.ts:118–134`).
    - 파이프라인은 버전 저장과 상태 변경을 한 트랜잭션에 쓰고(`:2185–2244`), 전파 항목 정리도 그
      트랜잭션에 넣는다. 그래서 "버전은 저장됐는데 항목은 열려 있다" 상태는 없다.
@@ -1085,7 +1088,7 @@ export function checkSegmentReferences(stored: readonly string[], axis: Readonly
 | 조각 | 내용 |
 |---|---|
 | **결정 5의 조각 1 (먼저 — 유용한 첫 조각)** | ① 전파 항목 테이블 + 보정 시 항목 생성(깊이 1·2, 방향별 성격) ② 목록 칩 `연계 산업 변경 — 반영 필요` + 보고서 전파 패널(원점·앞뒤 값·깊이·관계) ③ 패널의 단건 재분석(기존 `/rerun` + `propagation_item_id`)과 사유 있는 "무시" ④ 재분석 저장 시 항목 `done` + 깊이 2 이하 다음 항목(사슬) ⑤ `checkSegmentAxis`를 결정 3에 합침 ⑥ `checkSegmentReferences` 읽기 때 표시 ⑦ `deriveGrowthProposal` 결함 수정 |
-| **지연 (더 큼)** | ① 일괄 반영 작업 제출·작업 상태 화면 ② 핸들러 조건부 잠금·멱등 재시도 ③ 배치 산업 수 상한·비용 상한 ④ LLM 429 처리·차단기 ⑤ ~~대상 범위 세그먼트 코드 검증~~ **착지(2026-12-14, PR #1149 — §6.4 구현 기록)** ⑥ 세그먼트 축 변경 도구(옛→새 사상을 사람이 입력) ⑦ "보정 전 생성" 산출물 표시 |
+| **지연 (더 큼)** | ① 일괄 반영 작업 제출·작업 상태 화면 — **착지(§10.9)** ② 핸들러 조건부 잠금·멱등 재시도 — **착지(§10.9)** ③ 배치 산업 수 상한·비용 상한 — **착지(§10.9)** ④ LLM 429 처리·차단기 — **착지(§10.9)** ⑤ ~~대상 범위 세그먼트 코드 검증~~ **착지(2026-12-14, PR #1149 — §6.4 구현 기록)** ⑥ 세그먼트 축 변경 도구(옛→새 사상을 사람이 입력) — **범위 밖(미착지)** ⑦ "보정 전 생성" 산출물 표시 — 착지(§10.8) |
 
 **조각 1을 먼저 내는 이유**: 사용자 발화의 핵심 — "한 산업이 바뀌면 연결된 산업도 바뀌어야 한다" — 은
 알림과 사람의 갱신으로 조각 1에서 성립한다. 숫자를 자동으로 다시 쓰는 경로가 코드에 없으므로(§6.2)
@@ -1565,3 +1568,72 @@ $0.3B~$200B, n 1~12, s 1~8, 11,200건)에서도 0건이다. 이 항의 증가분
 **착지 전 실행(2026-12-14, §10.8.1)**: `bunx tsc --noEmit` 0, `typecheck-baseline` 새 오류 0,
 `sizing-correction`·`sizing-correction-slice2`·`sizing-correction-preview-render` 50건 통과,
 `biome check` 새 오류 0, `lint:i18n`·`validate:language`·`audit.ts`·`audit.ts --spec-check` 통과.
+
+### 10.9 구현 기록 — 일괄 반영·잠금·상한·429 차단기 (2026-12-14)
+
+§6.8 지연 조각 ①②③④를 착지했다. 새 테이블 2개(마이그레이션 `0209`), 새 모듈 2개, 새 라우트 2개,
+핸들러 재작성이 범위다. **⑤(대상 범위 세그먼트 코드 검증)와 ⑥(세그먼트 축 변경 도구)은 범위 밖**이고,
+⑦("보정 전 생성" 표시)은 §10.8에서 이미 착지했다.
+
+| 항목 | 구현 | 확장인가 추가인가 | 고정한 테스트 |
+|---|---|---|---|
+| ① 일괄 반영 제출 | `POST /api/market-overview/propagation-batches` (본문 `item_ids`). 항목을 **분석별로 묶어** 분석마다 작업 1건을 기존 큐(`execution_job`, kind `market-sizing.rerun`)에 제출한다. 페이로드는 설계 §6.6 2 그대로 `{ analysisId, propagationItemIds, expectedLatestVersionNo }` + `batchId`(배치 추적용 추가 필드) | **확장** — `lib/execution-jobs.ts`의 `submitJob`·`claimNextJob`·`failJob`을 그대로 쓴다. 새 스케줄러 없음 | `sizing-propagation-batch.test.ts` "분석별로 작업 1건…" |
+| ① 배치 정의(1급 레코드) | `market_sizing_propagation_batch`(생성자·시각·산업 수·항목 수·상한 2값) + `market_sizing_propagation_batch_item`(분석·산업·`job_id`·항목 id 목록). **상태는 저장하지 않는다** — 행 상태는 `execution_job.status`에서 읽는다(사본이 썩지 않게) | **추가**(마이그레이션 `0209`) | "대기·진행·완료·실패가 작업 큐 상태에서 유도…" |
+| ① 작업 상태 화면 | `GET /api/market-overview/propagation-batches/{batchId}` + 분석 GET의 `propagation_batch`(이 분석이 마지막으로 참여한 배치) + `PropagationBatchPanel`(선택 목록·산업별 행·실패 사유) | **확장** — 분석 GET·리포트 패널에 필드/컴포넌트를 더한다. 폴링은 새 기법이 아니라 **앱의 기존 3초 주기**(`useMarketData`의 `hasInProgress` 간격)를 진행 중 행에만 쓴다 | `sizing-propagation-batch.test.ts`(상태 3건), `sizing-propagation-batch-render.test.ts`(ko·en 6건) |
+| ② 산업별 잠금 | 핸들러가 진입 플래그를 **조건부 UPDATE**로만 켠다: 완료 분석 `WHERE id = ? AND status = 'completed' AND rerun_in_progress = 0`, 그 밖의 실행 `WHERE id = ? AND status = 'failed' AND rerun_in_progress = 0`. `changes !== 1`이면 `already_running`(정상 종료, 재시도 없음). `pending`은 직렬 큐 소유이므로 `already_queued` | **확장** — 설계 §6.6 3의 조건을 기존 핸들러에 넣는다 | `execution-job-rerun-lock.test.ts` "이미 재분석 중…", "동시에 두 작업이…" |
+| ② 멱등 재시도 | 페이로드의 `expectedLatestVersionNo`보다 큰 버전이 이미 있으면 파이프라인을 다시 돌리지 않고 `already_saved`로 성공 처리(그 저장 트랜잭션이 항목도 이미 닫았다) | **확장** — `failJob`의 재큐 예산(기본 2)은 그대로 | "페이로드의 기준 버전보다 최신 버전이…", "동시에 두 작업… 버전은 하나만 늘어난다" |
+| ② 제출 쪽 중복 방지 | 같은 분석의 **대기·실행 중** 작업이 있으면 새 작업을 만들지 않고 그 페이로드에 항목 id를 덧붙인다(`json_extract(payload_json,'$.analysisId')` 조회) | **확장**(설계 §6.6 3 그대로) | "같은 분석의 대기 작업이 있으면…" |
+| ③ 상한 | 산업 수 **5** 초과 → 400 `batch_too_large`(`details.max`·`industries`). 추정 호출 수 **375** 초과 → 400 `batch_cost_cap_exceeded`. 빈 선택 `batch_empty`(400), 참고 방향 항목 `batch_item_not_actionable`(400), 닫힌 항목 `batch_item_not_open`(409), 없는 항목 404 | **추가** — `lib/sizing-propagation-batch.ts`가 소유하고 라우트가 옮긴다 | "상한의 숫자와 출처", "거부 코드 — …", "산업 6개는 아무것도 만들지 않는다" |
+| ④ 429 처리 | `lib/llm.ts`가 429에서 `LLM HTTP 429: rate limited by the provider (retry-after …)`를 던진다(접두사는 차단기 표식). 핸들러는 ①차단기가 열려 있으면 파이프라인을 기동하지 않고 ②파이프라인이 429로 멈추면 `NonRetryableJobError`로 확정 실패시킨다. 제출 라우트는 차단기가 열려 있으면 429 `llm_rate_limited`(`details.retry_after_sec`)로 **아무것도 만들지 않는다** | **확장** — `lib/llm.ts`의 기존 전송 계층·`failJob`의 `noRetry` 옵션을 쓴다(새 재시도 계층 없음) | "차단기가 열려 있으면…", "파이프라인이 429로 멈추면 항목에 사유…", "워커는 재시도 불가 실패를 첫 시도에서 failed로 확정한다" |
+| ④ 차단기 | `lib/llm-breaker.ts` — `llm_call_log`의 `ok=0 AND error LIKE 'LLM HTTP 429%'` 최근 **10분** 건수가 **3** 이상이면 열림. 상태 저장소를 새로 만들지 않는다(런 장부가 곧 근거). **리셋**은 창의 가장 최근 429로부터 10분이 지나 그 행이 창 밖으로 나가는 것 — 별도 리셋 호출이 없다 | **추가** — 기존 런 장부를 읽는다 | "10분 안의 429 3건이면…", "리셋 조건 — 창 밖으로 나간 실패는 세지 않는다" |
+
+**상한의 숫자와 출처(발명하지 않은 것)**
+
+| 숫자 | 값 | 출처 |
+|---|---|---|
+| 배치 산업 수 | **5** | 연계 산업 대기 큐의 기존 선택 상한 — `LinkCandidatesModal.tsx`가 `selected.size >= 5`에서 문구를 띄우고(`stages.s1.analysisSetup.upTo5ItemsCan` "대기 큐는 최대 5건까지"), 오늘은 UI에만 있다. 배치가 같은 수를 **서버에서** 강제한다 |
+| 재시도 예산 | **2**(시도 3회) | `lib/execution-jobs.ts` `DEFAULT_JOB_MAX_RETRY`(= `submitJob`의 기존 기본값, 이번에 상수로 승격) |
+| 산업당 LLM 호출 | **25** | §6.6 item 5의 측정치(JSON 약 15 + 단계 요약 약 10). 코드로 확인: `market-sizing-pipeline.ts`의 `askJsonTracked` 호출 지점 15 + `summarize` 기본 10 |
+| 배치 비용 상한 | **375 호출** = 5 × 3 × 25 | 위 셋의 곱. 재시도 예산이 올라가면 5 산업 배치가 상한을 넘어 **거부된다**(상한이 실제로 동작한다) |
+| 429 임계값 | **3** | `DEFAULT_CLASS_CONCURRENCY.llm`과 같은 수 — LLM 작업 한 웨이브가 모두 429면 일시적 튐이 아니라 제공사의 거절로 본다 |
+| 429 창(리셋) | **10분** | `web-research.ts` `CIRCUIT_MS`와 같은 값(그 제공사 차단기의 관행) |
+
+**비용 상한을 USD가 아니라 호출 수로 둔 이유.** 이 저장소는 모르는 모델의 단가를 추정하지 않는다
+(`config/llm-pricing.yaml` 헤더 "An unknown model has NO entry on purpose … Never guess a price";
+`scripts/eval/llm-suites.ts`의 `RunLedger`는 단가 없는 모델을 만나면 실행을 멈춘다). 제출 시점에 USD
+상한을 계산하려면 단가를 지어내야 하므로, 상한은 큐가 실제로 통제하는 단위(시도 = 파이프라인 실행
+1회)로 센다. USD 상한의 선례(`DEFAULT_MAX_COST_USD = 2.0`, `scripts/eval/run.ts`)는 평가 하네스의
+것이고, 그쪽은 단가를 아는 모델만 돌린다.
+
+**구현자가 선언하고 기록하는 판단 6건**
+
+1. **429는 재시도하지 않는다(즉시 확정).** 설계 §6.6 6은 "전송 오류는 큐의 재시도를 받는다"고
+   적었지만, `failJob`의 재큐에는 **지연이 없다** — 즉시 재큐는 곧 같은 429를 다시 맞는 것이고,
+   제공사 입장에서는 계속 두드리는 것이다. 그래서 429는 `noRetry`로 확정하고, 재시도의 자리는
+   사람의 "다시 제출"과 차단기 창(10분)이 된다. 항목은 `rerun_started`로 남고 사유가 실린다(결정 2).
+2. **`status = 'completed'` / 그 밖의 실행을 나눠 조건부 UPDATE를 두 문장으로 쓴다.** 설계는 한
+   문장(`status <> 'in_progress'`)을 적었지만, 보호 모드(ADR-0131)는 `rerun_in_progress`를,
+   버전 없는 실행은 `status`를 바꾼다 — 한 문장으로 쓰면 두 모드 중 하나의 플래그를 잘못 만진다.
+   판정 술어는 설계와 같다(둘 다 `rerun_in_progress = 0`, 실행 중이면 0행).
+3. **배치 행에 상태를 저장하지 않는다.** 행 상태의 원천은 `execution_job.status` 하나다. 배치가
+   상태를 복사하면 재시도·회수·취소가 일어날 때 두 사본이 어긋난다(§6.6 item 9가 "작업 단위
+   진행률은 `execution_job.status`에서 읽는다"고 적은 그대로).
+4. **`batchId`를 작업 페이로드에 더했다.** 설계 페이로드 세 키는 그대로이고, 어느 배치가 그 작업을
+   냈는지 작업 행에서 되짚을 수 있게 한 키가 하나 늘었다(배치 테이블이 이미 `job_id`를 들고 있으므로
+   중복이지만, 워커 로그만 보고도 배치를 짚을 수 있다).
+5. **상태 화면은 리포트 패널에 붙는다.** 배치는 여러 산업을 묶으므로 "산업별 진행"은 그 배치에
+   참여한 어느 분석의 리포트에서 봐도 같은 표다(분석 GET이 배치 전체 행을 내려준다). 진행 중 행이
+   남아 있는 동안만 3초 간격으로 그 배치를 다시 읽는다.
+6. **실행 중 작업에 덧붙인 항목의 좁은 창.** 설계 §6.6 3대로 대기·실행 중 작업에 항목 id를
+   덧붙이지만, 그 실행이 **이미 저장을 마쳤고 아직 완료 처리 전**인 수 초의 창에서는 덧붙인 항목을
+   닫을 저장이 남아 있지 않다. 그 항목은 `rerun_started`로 남고 사유가 없으므로 전파 패널에
+   "재분석 중"으로 보이며, 사람이 무시하거나 다시 제출하면 끝난다(설계가 이미 받아들인 실패 모양 —
+   항목은 조용히 사라지지 않는다). 이 창을 없애려면 "저장 완료"와 "작업 완료" 사이에 잠금이
+   필요하고, 그 잠금은 실행 중인 파이프라인을 죽은 것으로 오판할 위험을 만든다 — 이번 조각은
+   받아들이고 기록한다.
+
+**착지 전 실행(2026-12-14)**: `bunx tsc --noEmit` 0, `typecheck-baseline` 새 오류 0, 새 테스트 3파일
+24건(`sizing-propagation-batch` 10 · `sizing-propagation-batch-render` 6 · `execution-job-rerun-lock` 8)
+통과, `sizing-propagation`·`sizing-propagation-render`·`execution-jobs`·`openapi`·`error-messages` 회귀
+통과, `biome check` 새 오류 0, `lint:i18n`·`validate:language`·`design-lint`·`audit.ts`·
+`audit.ts --spec-check`·`db:prisma-check` 통과, Prisma 투영 재생성(ADR-0211).

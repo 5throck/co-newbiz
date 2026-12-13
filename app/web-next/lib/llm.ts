@@ -217,6 +217,20 @@ export function __resetTokenParamStateForTests(): void {
 /** Empty content after the provider consumed the budget — the only failure class the x4 retry serves. */
 class EmptyResponseError extends Error {}
 
+/**
+ * 제공사 HTTP 실패 문구 — 429는 **재시도 시점을 함께 적는다**(design 2026-12-12-s1-consistency
+ * §6.6 item 5). 이 문구가 `llm_call_log.error`와 파이프라인 `last_error`에 그대로 실리므로
+ * 사람이 "언제 다시 하면 되는지"를 실패 기록에서 읽는다. 접두사(`LLM HTTP 429`)는
+ * `lib/llm-breaker.ts`가 차단기 근거로 읽는 표식이다 — 바꾸면 429 관측이 끊긴다.
+ */
+function httpErrorOf(status: number, bodyText: string, retryAfterHeader: string | null): Error {
+  if (status === 429) {
+    const retry = retryAfterHeader ? ` (retry-after ${retryAfterHeader})` : "";
+    return new Error(`LLM HTTP 429: rate limited by the provider${retry}: ${bodyText.slice(0, 200)}`);
+  }
+  return new Error(`LLM HTTP ${status}: ${bodyText.slice(0, 200)}`);
+}
+
 /** Transport with the existing single retry (4x token budget bound to empty responses only — design §3.3). */
 async function runProvider(cfg: ProviderConfig, spec: CallSpec): Promise<ProviderReply> {
   const url = resolveUrl(cfg);
@@ -241,7 +255,7 @@ async function runProvider(cfg: ProviderConfig, spec: CallSpec): Promise<Provide
             `LLM HTTP 400: endpoint rejected 'max_tokens'; retrying with 'max_completion_tokens'. ${bodyText.slice(0, 200)}`,
           );
         }
-        throw new Error(`LLM HTTP ${res.status}: ${bodyText.slice(0, 200)}`);
+        throw httpErrorOf(res.status, bodyText, res.headers.get("retry-after"));
       }
       const json = (await res.json()) as Record<string, unknown>;
       usage = addUsage(usage, parseUsage(cfg.provider, cfg.model ?? "unknown", json));
@@ -551,7 +565,7 @@ export async function* stream(opts: {
           `LLM HTTP 400: endpoint rejected 'max_tokens'; retrying with 'max_completion_tokens'. ${bodyText.slice(0, 200)}`,
         );
       }
-      throw new Error(`LLM HTTP ${res.status}: ${bodyText.slice(0, 200)}`);
+      throw httpErrorOf(res.status, bodyText, res.headers.get("retry-after"));
     }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();

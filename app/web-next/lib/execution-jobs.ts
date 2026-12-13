@@ -14,6 +14,24 @@ export type Db = ReturnType<typeof getDb>;
 export type ResourceClass = "llm" | "web" | "numeric";
 export type ExecutionJobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 
+/** 기본 재시도 예산 — `failJob`이 이 값까지 재큐한다(첫 실행 + 재시도 2 = 시도 3회).
+ *  제출 쪽(전파 배치의 비용 상한)이 같은 수를 읽어야 하므로 상수로 올린다 — 두 곳에
+ *  각자 적으면 재시도 예산이 바뀔 때 상한이 조용히 어긋난다. */
+export const DEFAULT_JOB_MAX_RETRY = 2;
+
+/** 워커가 재시도해도 같은 결과인 실패(결정적 실패) — `failJob(..., { noRetry: true })`로
+ *  즉시 확정한다. 예: LLM 제공사 429(차단기가 열린 동안 재시도는 곧 같은 429다). */
+export class NonRetryableJobError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NonRetryableJobError";
+  }
+}
+
+export function isNonRetryableJobError(err: unknown): boolean {
+  return err instanceof NonRetryableJobError;
+}
+
 export interface ExecutionJobRow {
   id: string;
   kind: string;
@@ -44,14 +62,30 @@ export function classConcurrency(cls: ResourceClass): number {
 
 export function submitJob(
   db: Db,
-  input: { kind: string; payload: unknown; resourceClass: ResourceClass; createdBy: string; maxRetry?: number; timeoutSec?: number },
+  input: {
+    kind: string;
+    payload: unknown;
+    resourceClass: ResourceClass;
+    createdBy: string;
+    maxRetry?: number;
+    timeoutSec?: number;
+  },
 ): ExecutionJobRow {
   const id = ulid();
   const now = new Date().toISOString();
   db.run(
     `INSERT INTO execution_job (id, kind, payload_json, resource_class, status, max_retry, timeout_sec, created_by, created_at)
      VALUES (?,?,?,?, 'queued', ?, ?, ?, ?)`,
-    [id, input.kind, JSON.stringify(input.payload ?? {}), input.resourceClass, input.maxRetry ?? 2, input.timeoutSec ?? 600, input.createdBy, now],
+    [
+      id,
+      input.kind,
+      JSON.stringify(input.payload ?? {}),
+      input.resourceClass,
+      input.maxRetry ?? DEFAULT_JOB_MAX_RETRY,
+      input.timeoutSec ?? 600,
+      input.createdBy,
+      now,
+    ],
   );
   return db.query("SELECT * FROM execution_job WHERE id = ?").get(id) as ExecutionJobRow;
 }
@@ -64,24 +98,26 @@ export function claimNextJob(db: Db, opts: { resourceClass?: ResourceClass; work
   const now = new Date().toISOString();
   try {
     // db.transaction(fn)은 트랜잭션 함수를 반환한다 — 즉시 호출해 실행한다.
-    const claimed = db.transaction(() => {
-      const next = db
-        .query(
-          `SELECT id FROM execution_job WHERE status = 'queued' ${opts.resourceClass ? "AND resource_class = ?" : ""} ORDER BY created_at ASC, id ASC LIMIT 1`,
-        )
-        .get(...(opts.resourceClass ? [opts.resourceClass] : [])) as { id: string } | undefined;
-      if (!next) return null;
-      const res = db.run(
-        `UPDATE execution_job SET status = 'running', attempt = attempt + 1, locked_by = ?, locked_at = ?, updated_at = ? WHERE id = ? AND status = 'queued'`,
-        [opts.worker, now, now, next.id],
-      );
-      if (res.changes !== 1) return null; // 동시 선점 패배 — 이번 틱은 스킵
-      return db.query("SELECT * FROM execution_job WHERE id = ?").get(next.id) as ExecutionJobRow;
-      // immediate: take the write lock up front so busy_timeout applies. A deferred
-      // SELECT→UPDATE upgrade fails instantly with SQLITE_BUSY when another worker commits
-      // in between, the catch below then returned null, and --loop workers exited with
-      // jobs still queued (flaky execution-jobs e2e).
-    }).immediate() as ExecutionJobRow | null;
+    const claimed = db
+      .transaction(() => {
+        const next = db
+          .query(
+            `SELECT id FROM execution_job WHERE status = 'queued' ${opts.resourceClass ? "AND resource_class = ?" : ""} ORDER BY created_at ASC, id ASC LIMIT 1`,
+          )
+          .get(...(opts.resourceClass ? [opts.resourceClass] : [])) as { id: string } | undefined;
+        if (!next) return null;
+        const res = db.run(
+          `UPDATE execution_job SET status = 'running', attempt = attempt + 1, locked_by = ?, locked_at = ?, updated_at = ? WHERE id = ? AND status = 'queued'`,
+          [opts.worker, now, now, next.id],
+        );
+        if (res.changes !== 1) return null; // 동시 선점 패배 — 이번 틱은 스킵
+        return db.query("SELECT * FROM execution_job WHERE id = ?").get(next.id) as ExecutionJobRow;
+        // immediate: take the write lock up front so busy_timeout applies. A deferred
+        // SELECT→UPDATE upgrade fails instantly with SQLITE_BUSY when another worker commits
+        // in between, the catch below then returned null, and --loop workers exited with
+        // jobs still queued (flaky execution-jobs e2e).
+      })
+      .immediate() as ExecutionJobRow | null;
     return claimed ?? null;
   } catch {
     return null; // 예: BUSY — busy_timeout 후에도 실패면 이번 틱 스킵(워커 루프가 재시도)
@@ -133,11 +169,16 @@ export function failJob(db: Db, jobId: string, error: string, opts: { noRetry?: 
 
 /** 죽은 워커 회수 — running 상태가 staleSec 이상이면 재큐(또는 소진 시 failed).
  *  앱/워커 재시작 후 첫 틱에서 호출하면 in-memory 상태 소실 결함이 사라진다. */
-export function reclaimStaleJobs(db: Db, opts: { staleSec?: number; reason?: string } = {}): { requeued: number; failed: number } {
+export function reclaimStaleJobs(
+  db: Db,
+  opts: { staleSec?: number; reason?: string } = {},
+): { requeued: number; failed: number } {
   const staleSec = opts.staleSec ?? 3600;
   const cutoff = new Date(Date.now() - staleSec * 1000).toISOString();
   const rows = db
-    .query(`SELECT id, attempt, max_retry FROM execution_job WHERE status = 'running' AND locked_at IS NOT NULL AND locked_at < ?`)
+    .query(
+      `SELECT id, attempt, max_retry FROM execution_job WHERE status = 'running' AND locked_at IS NOT NULL AND locked_at < ?`,
+    )
     .all(cutoff) as Array<{ id: string; attempt: number; max_retry: number }>;
   let requeued = 0;
   let failed = 0;
@@ -150,7 +191,10 @@ export function reclaimStaleJobs(db: Db, opts: { staleSec?: number; reason?: str
 }
 
 export function cancelJob(db: Db, jobId: string): boolean {
-  const res = db.run(`UPDATE execution_job SET status = 'cancelled', updated_at = ? WHERE id = ? AND status = 'queued'`, [new Date().toISOString(), jobId]);
+  const res = db.run(
+    `UPDATE execution_job SET status = 'cancelled', updated_at = ? WHERE id = ? AND status = 'queued'`,
+    [new Date().toISOString(), jobId],
+  );
   return res.changes === 1;
 }
 

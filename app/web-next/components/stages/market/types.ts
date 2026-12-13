@@ -58,6 +58,43 @@ export interface PropagationTopItem {
   cagr_to: number | null;
 }
 
+/** 일괄 반영 배치의 행 상태 — 작업 큐 상태(`execution_job.status`)를 사람의 네 단어로 접은 값. */
+export type PropagationBatchRowState = "waiting" | "running" | "done" | "failed";
+
+export interface PropagationBatchNotice {
+  id: string;
+  state: string;
+  relation: string;
+  depth: number;
+  origin_industry_id: string;
+  origin_industry_name: string | null;
+  last_error: string | null;
+}
+
+export interface PropagationBatchRow {
+  analysis_id: string;
+  industry_id: string;
+  industry_name: string | null;
+  job_id: string;
+  job_status: string | null;
+  state: PropagationBatchRowState;
+  attempt: number;
+  items: PropagationBatchNotice[];
+  last_error: string | null;
+}
+
+export interface PropagationBatch {
+  id: string;
+  created_by: string;
+  created_at: string;
+  industry_count: number;
+  item_count: number;
+  estimated_llm_calls: number;
+  cost_cap_llm_calls: number;
+  states: Record<PropagationBatchRowState, number>;
+  rows: PropagationBatchRow[];
+}
+
 export interface AnalysisInfo {
   id: string;
   status: "in_progress" | "completed" | "failed" | "pending";
@@ -199,6 +236,9 @@ export interface AnalysisDetail {
   }>;
   // 가치사슬 전파 항목 (design §6.3 ②) — 리포트 패널이 그대로 렌더한다.
   propagation?: PropagationItem[];
+  // 일괄 반영 배치(§6.6) — 이 분석이 마지막으로 참여한 배치의 산업별 진행. 행 상태는
+  // 작업 큐의 상태에서 유도되므로(대기/진행/완료/실패) 사본을 저장하지 않는다.
+  propagation_batch?: PropagationBatch | null;
 }
 export interface LlmStatus {
   configured: boolean;

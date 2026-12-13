@@ -9,6 +9,7 @@ import { isCompleteSizingMatrix, type SizingMatrix } from "../../../lib/market-s
 import { StepSensitivityChart } from "./SizingCharts.tsx";
 import { SizingReport } from "./SizingReport.tsx";
 import { PropagationPanel } from "./PropagationPanel.tsx";
+import { PropagationBatchPanel } from "./PropagationBatchPanel.tsx";
 import { CorrectionHistory } from "./CorrectionHistory.tsx";
 import type { IndustryDetail, AnalysisDetail, VersionInfo } from "./types.ts";
 import { useTranslations } from "next-intl";
@@ -87,6 +88,13 @@ export function MarketReport({
       <PropagationPanel
         analysisId={analysisId}
         items={currentAnalysis?.propagation ?? null}
+        canAct={canWriteBusiness(me?.role)}
+      />
+      {/* 일괄 반영 (design §6.6) — 여러 산업의 재분석을 한 번에 제출하고 산업별 진행을
+          본다. 작업 상태는 작업 큐가 소유하고, 이 패널은 읽기만 한다. */}
+      <PropagationBatchPanel
+        items={currentAnalysis?.propagation ?? null}
+        batch={currentAnalysis?.propagation_batch ?? null}
         canAct={canWriteBusiness(me?.role)}
       />
       {error && (

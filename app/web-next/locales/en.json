@@ -3456,6 +3456,11 @@
       "approver_role_invalid": "Choose an approver role that may approve waivers.",
       "assignee_not_member": "The assignee must be a current member of this project.",
       "base_version_stale": "The base version is no longer the latest. Reload the screen and try again.",
+      "batch_cost_cap_exceeded": "This batch could spend {estimated_llm_calls} LLM calls, above the ceiling of {cap}. Select fewer industries.",
+      "batch_empty": "Select at least one notice to reflect.",
+      "batch_item_not_actionable": "A reference-direction notice has no re-analysis to run — no number flows from the origin. Dismiss it instead.",
+      "batch_item_not_open": "Some selected notices are already closed or re-analysing. Reload and select again.",
+      "batch_too_large": "At most {max} industries per batch (you selected {industries}).",
       "binding_rejected": "The binding proposal was rejected.",
       "body_required": "Body is required.",
       "cagr_missing": "The latest version has no bottomUpCagr — a re-analysis is needed.",
@@ -3502,6 +3507,7 @@
       "invalid_change": "A change item is invalid. Check the kind, the target and the value range.",
       "invalid_changes": "Changes must be a list of correction items.",
       "link_cycle": "This link would close a cycle: the existing links already lead from the second industry back to the first. Nothing was stored. Record two-way trade as one main link and keep the reverse flow as evidence.",
+      "llm_rate_limited": "The model provider is rate limiting us. Retry in {retry_after_sec}s.",
       "link_not_found": "The value-chain link was not found in this project.",
       "link_superseded": "This link was already revised or retired. Reload to see the current link.",
       "edge_immutable": "The industries of a link cannot change. Retire the link and register a new one.",
@@ -3539,6 +3545,7 @@
       "human_position_required": "This seat requires a human-recorded position.",
       "human_role_required": "This action needs a human-role grant that an administrator issues.",
       "human_seat_closed": "The human-only seat is already closed.",
+      "item_ids_required": "item_ids (the propagation notice ids to reflect) is required.",
       "ic_gap_rationale_required": "IC gap items require a rationale.",
       "idempotency_key_reused": "This request key was already used with different content. Submit again.",
       "idempotency_resource_gone": "The record saved by the original request no longer exists. Submit again.",
@@ -4526,6 +4533,20 @@
         "originTrace": "Chained from the origin {p1}'s change",
         "gapEstimate": "Whether this narrows the gap below the noise band is an estimate — verify after re-analysis.",
         "requestFailed": "The request failed"
+      },
+      "propagationBatch": {
+        "title": "Batch reflection — re-analyse the selected industries together",
+        "capNote": "At most {max} industries per batch — one industry is one job.",
+        "submit": "Reflect all ({count})",
+        "overCap": "More than {max} industries selected — deselect some.",
+        "stateWaiting": "Waiting",
+        "stateRunning": "Running",
+        "stateDone": "Done",
+        "stateFailed": "Failed",
+        "progress": "Waiting {waiting} · Running {running} · Done {done} · Failed {failed}",
+        "noticeLine": "Change from {origin} ({relation}, depth {depth})",
+        "costCeiling": "Estimated ceiling for this batch: {estimated} calls (batch cap {cap})",
+        "requestFailed": "The batch request failed"
       }
     },
     "s10": {

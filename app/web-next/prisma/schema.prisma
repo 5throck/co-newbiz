@@ -1969,26 +1969,27 @@ model market_external_reference {
 
 model market_sizing_analysis {
   /// Nullable primary key in the database (NOT NULL missing, design 2026-12-09-prisma-schema-drift D7); shown as required because Prisma rejects an optional @id.
-  id                           String                      @id
-  industry_id                  String                      @unique(map: "uq_msa_one_active", where: raw("ket_sizing_analysis(industry_id) WHERE status IN ('in_progress', 'pending')"))
-  status                       String
-  current_step                 Int                         @default(0)
-  methodology_version          String                      @default("1.1.0")
-  created_by                   String
-  created_at                   String
-  completed_at                 String?
-  error_message                String?
-  after_analysis_id            String?
-  linked_relation              String?
-  started_at                   String?
-  rerun_in_progress            Int                         @default(0)
-  unit_basis                   String?
-  market_sizing_analysis       market_sizing_analysis?     @relation("market_sizing_analysisTomarket_sizing_analysis", fields: [after_analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  other_market_sizing_analysis market_sizing_analysis[]    @relation("market_sizing_analysisTomarket_sizing_analysis")
-  md_industry                  md_industry                 @relation(fields: [industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  market_sizing_propagation    market_sizing_propagation[]
-  market_sizing_version        market_sizing_version[]
-  opportunity                  opportunity[]
+  id                                   String                                 @id
+  industry_id                          String                                 @unique(map: "uq_msa_one_active", where: raw("ket_sizing_analysis(industry_id) WHERE status IN ('in_progress', 'pending')"))
+  status                               String
+  current_step                         Int                                    @default(0)
+  methodology_version                  String                                 @default("1.1.0")
+  created_by                           String
+  created_at                           String
+  completed_at                         String?
+  error_message                        String?
+  after_analysis_id                    String?
+  linked_relation                      String?
+  started_at                           String?
+  rerun_in_progress                    Int                                    @default(0)
+  unit_basis                           String?
+  market_sizing_analysis               market_sizing_analysis?                @relation("market_sizing_analysisTomarket_sizing_analysis", fields: [after_analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_market_sizing_analysis         market_sizing_analysis[]               @relation("market_sizing_analysisTomarket_sizing_analysis")
+  md_industry                          md_industry                            @relation(fields: [industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_sizing_propagation            market_sizing_propagation[]
+  market_sizing_propagation_batch_item market_sizing_propagation_batch_item[]
+  market_sizing_version                market_sizing_version[]
+  opportunity                          opportunity[]
 
   @@index([after_analysis_id, status], map: "idx_msa_queue")
   @@index([industry_id, created_at(sort: Desc)], map: "idx_msa_industry")
@@ -2017,6 +2018,36 @@ model market_sizing_propagation {
   @@index([root_industry_id, root_change_id], map: "idx_msp_root")
   @@index([industry_id, state], map: "idx_msp_industry_state")
   @@index([analysis_id, state], map: "idx_msp_analysis_state")
+}
+
+model market_sizing_propagation_batch {
+  id                                   String                                 @id
+  created_by                           String
+  created_at                           String
+  industry_count                       Int
+  item_count                           Int
+  estimated_llm_calls                  Int
+  cost_cap_llm_calls                   Int
+  market_sizing_propagation_batch_item market_sizing_propagation_batch_item[]
+
+  @@index([created_at(sort: Desc)], map: "idx_mspb_created")
+}
+
+model market_sizing_propagation_batch_item {
+  id                              String                          @id
+  batch_id                        String
+  analysis_id                     String
+  industry_id                     String
+  job_id                          String
+  item_ids_json                   String
+  created_at                      String
+  md_industry                     md_industry                     @relation(fields: [industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_sizing_analysis          market_sizing_analysis          @relation(fields: [analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_sizing_propagation_batch market_sizing_propagation_batch @relation(fields: [batch_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([batch_id, analysis_id], map: "idx_mspbi_batch_analysis")
+  @@index([analysis_id, created_at(sort: Desc)], map: "idx_mspbi_analysis")
+  @@index([job_id], map: "idx_mspbi_job")
 }
 
 model market_sizing_version {
@@ -2116,14 +2147,14 @@ model md_entity {
 }
 
 model md_industry {
-  id                                                                                String                        @id
-  ksic_code                                                                         String?                       @unique(map: "idx_md_industry_ksic")
+  id                                                                                String                                 @id
+  ksic_code                                                                         String?                                @unique(map: "idx_md_industry_ksic")
   naics_code                                                                        String?
   isic_code                                                                         String?
   name_ko                                                                           String
   name_en                                                                           String
   created_at                                                                        String
-  pinned                                                                            Int                           @default(0)
+  pinned                                                                            Int                                    @default(0)
   calibration_escalation                                                            calibration_escalation[]
   calibration_sweep_result                                                          calibration_sweep_result[]
   chain_node_sensitivity                                                            chain_node_sensitivity[]
@@ -2131,17 +2162,18 @@ model md_industry {
   industry_driver_calibration                                                       industry_driver_calibration[]
   market_external_reference                                                         market_external_reference[]
   market_sizing_analysis                                                            market_sizing_analysis?
-  market_sizing_propagation_market_sizing_propagation_root_industry_idTomd_industry market_sizing_propagation[]   @relation("market_sizing_propagation_root_industry_idTomd_industry")
-  market_sizing_propagation_market_sizing_propagation_industry_idTomd_industry      market_sizing_propagation[]   @relation("market_sizing_propagation_industry_idTomd_industry")
+  market_sizing_propagation_market_sizing_propagation_root_industry_idTomd_industry market_sizing_propagation[]            @relation("market_sizing_propagation_root_industry_idTomd_industry")
+  market_sizing_propagation_market_sizing_propagation_industry_idTomd_industry      market_sizing_propagation[]            @relation("market_sizing_propagation_industry_idTomd_industry")
+  market_sizing_propagation_batch_item                                              market_sizing_propagation_batch_item[]
   opportunity                                                                       opportunity[]
-  pipeline_run                                                                      pipeline_run[]                @ignore
+  pipeline_run                                                                      pipeline_run[]                         @ignore
   project_industry                                                                  project_industry[]
   proxy_chain                                                                       proxy_chain[]
-  proxy_link_proxy_link_to_industry_idTomd_industry                                 proxy_link[]                  @relation("proxy_link_to_industry_idTomd_industry")
-  proxy_link_proxy_link_from_industry_idTomd_industry                               proxy_link[]                  @relation("proxy_link_from_industry_idTomd_industry")
+  proxy_link_proxy_link_to_industry_idTomd_industry                                 proxy_link[]                           @relation("proxy_link_to_industry_idTomd_industry")
+  proxy_link_proxy_link_from_industry_idTomd_industry                               proxy_link[]                           @relation("proxy_link_from_industry_idTomd_industry")
   structure_simulation_result                                                       structure_simulation_result[]
-  value_chain_link_value_chain_link_to_industry_idTomd_industry                     value_chain_link[]            @relation("value_chain_link_to_industry_idTomd_industry")
-  value_chain_link_value_chain_link_from_industry_idTomd_industry                   value_chain_link[]            @relation("value_chain_link_from_industry_idTomd_industry")
+  value_chain_link_value_chain_link_to_industry_idTomd_industry                     value_chain_link[]                     @relation("value_chain_link_to_industry_idTomd_industry")
+  value_chain_link_value_chain_link_from_industry_idTomd_industry                   value_chain_link[]                     @relation("value_chain_link_from_industry_idTomd_industry")
 }
 
 model md_period {
