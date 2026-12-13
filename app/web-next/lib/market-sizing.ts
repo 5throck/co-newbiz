@@ -204,7 +204,7 @@ export interface ExternalReferenceMatch {
  * (ADR-0005) 기록은 스냅샷과 같이 가야 하므로 페이로드가 저장소다. 감사는
  * `audit_log`에 따로 남는다(`market_sizing_analysis.correct`).
  */
-export type MatrixCorrectionChangeKind = "anchor" | "weight" | "mix" | "cagr" | "band";
+export type MatrixCorrectionChangeKind = "anchor" | "weight" | "mix" | "cagr" | "band" | "band_remove";
 
 /** 문서화된 더 넓은 밴드의 두 경계(성장률 소수) — design §4.7. */
 export interface CagrBand {
@@ -219,15 +219,23 @@ export interface MatrixCorrectionChange {
   /**
    * 바뀐 값의 앞뒤. `band`이면 `down` 경계다 — 두 경계는 `band`가 함께 진다
    * (한 숫자로는 밴드를 말할 수 없다). 다른 종류는 그 값 자체다.
+   *
+   * `band_remove`에는 `to`가 **없다**(design §10.8, DEC-20261214-02). 제거 뒤에
+   * 남는 값은 모델이 유도한 밴드이고, 그것을 `to`로 적으면 "이 숫자로 바꿨다"는
+   * 거짓이 된다 — 제거는 `removed: true`가 말한다.
    */
   from: number;
-  to: number;
+  to?: number;
+  /** `band_remove`의 표식 — 오버라이드가 **없어졌다**(값이 바뀐 것이 아니다). */
+  removed?: boolean;
   /**
    * `band` 종류의 전체 앞뒤 (§5.7 조각 2). `from`은 **유효했던** 밴드(오버라이드가
    * 없으면 기본 밴드 0.5c–1.55c)이고 `fromOverride`가 그 앞 상태가 문서화된
    * 오버라이드였는지 말한다 — "기본 → 오버라이드"와 "오버라이드 변경"을 구분한다.
+   * `band_remove`는 `to: null`이다(뒤에 오버라이드가 없다 = 모델의 밴드, 미리보기
+   * 셀의 `null`과 같은 뜻).
    */
-  band?: { from: CagrBand; to: CagrBand; fromOverride: boolean };
+  band?: { from: CagrBand; to: CagrBand | null; fromOverride: boolean };
   /** 비례 재정규화로 함께 움직인 값(조용한 재스케일 금지 — 전부 보인다). */
   renormalized?: Array<{ region: string; segment?: string; from: number; to: number }>;
 }
@@ -254,7 +262,7 @@ export interface CorrectionRequestChange {
   kind: MatrixCorrectionChangeKind;
   region?: string;
   segment?: string;
-  /** 새 값 — 가중치·믹스는 %, 앵커는 $B, CAGR은 소수(0–0.25). `band`에는 없다. */
+  /** 새 값 — 가중치·믹스는 %, 앵커는 $B, CAGR은 소수(0–0.25). `band`·`band_remove`에는 없다. */
   to?: number;
   /** `band` 전용 — 새 밴드의 하한·상한(성장률 소수). §4.7 범위: 0 ≤ down ≤ c ≤ up ≤ 0.25. */
   down?: number;

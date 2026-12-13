@@ -94,6 +94,7 @@ export function SizingCorrectionPanel({ ctx }: { ctx: SizingReportState }) {
             onChangeCagr={h.setCagr}
             onChangeBandDown={h.setBandDown}
             onChangeBandUp={h.setBandUp}
+            onToggleBandRemove={h.setBandRemove}
           />
 
           <label className="block text-[length:var(--fs-caption)] mb-2">

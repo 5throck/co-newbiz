@@ -111,6 +111,7 @@ const KIND_LABEL: Record<MatrixCorrectionChange["kind"], string> = {
   mix: "믹스",
   cagr: "CAGR",
   band: "밴드",
+  band_remove: "밴드 제거",
 };
 
 /** English label for the developer-facing error prose (`errors.codes.*` localizes the copy). */
@@ -120,6 +121,7 @@ const KIND_LABEL_EN: Record<MatrixCorrectionChange["kind"], string> = {
   mix: "Mix",
   cagr: "CAGR",
   band: "Band",
+  band_remove: "Band removal",
 };
 
 /** 성장률 소수를 기록·문구에 쓰는 표기(소수 4자리, 예: 0.081). */
@@ -127,7 +129,11 @@ const rate = (v: number): number => Math.round(v * 1e6) / 1e6;
 
 /** 변경 하나를 사람이 읽는 한 조각으로 — changelog·권역 노트가 같은 표기를 쓴다. */
 function changePart(c: MatrixCorrectionChange): string {
-  if (c.kind === "band" && c.band) {
+  // 제거는 "무엇이 없어졌나"를 적는다 — 뒤에 오는 값이 없으므로 화살표를 쓰지 않는다.
+  if (c.kind === "band_remove" && c.band) {
+    return `${c.region}/${c.segment} ${KIND_LABEL.band_remove} ${rate(c.band.from.down)}~${rate(c.band.from.up)}`;
+  }
+  if (c.kind === "band" && c.band?.to) {
     return `${c.region}/${c.segment} ${KIND_LABEL.band} ${rate(c.band.from.down)}~${rate(c.band.from.up)} → ${rate(c.band.to.down)}~${rate(c.band.to.up)}`;
   }
   const where =
@@ -137,7 +143,10 @@ function changePart(c: MatrixCorrectionChange): string {
 
 /** 권역 근거 열에 붙는 조각 — 권역 이름은 그 행이 이미 말하므로 뺀다. */
 function notePart(c: MatrixCorrectionChange): string {
-  if (c.kind === "band" && c.band) {
+  if (c.kind === "band_remove" && c.band) {
+    return `${KIND_LABEL.band_remove} ${c.segment} ${rate(c.band.from.down)}~${rate(c.band.from.up)}`;
+  }
+  if (c.kind === "band" && c.band?.to) {
     return `${KIND_LABEL.band} ${c.segment} ${rate(c.band.from.down)}~${rate(c.band.from.up)} → ${rate(c.band.to.down)}~${rate(c.band.to.up)}`;
   }
   return `${KIND_LABEL[c.kind]} ${c.segment ? `${c.segment} ` : ""}${c.from} → ${c.to}`;
@@ -148,6 +157,13 @@ function notePart(c: MatrixCorrectionChange): string {
  * 한다. 범위: 가중치·믹스 0–100%, CAGR 0–0.25(§5.2 "범위 밖은 400"), 앵커 > 0,
  * 밴드 down·up은 유한한 수(범위·순서 판정은 **보정 후** CAGR을 알아야 하므로
  * `applyBands`가 맡는다 — §4.7).
+ *
+ * `band_remove`(design §10.8, DEC-20261214-02)는 값이 없는 변경이다: 대상 셀에
+ * **저장된 오버라이드가 있어야** 하고, 없으면 400 `band_override_missing`이다.
+ * "없는 것을 지웠다"고 기록하지 않는다 — 조용히 아무 일도 하지 않은 저장이
+ * 가장 나쁜 답이다(사람은 바뀐 줄 안다). 같은 셀에 set과 remove를 함께 보내는
+ * 것도 400 `conflicting_change`다(둘 중 무엇이 이겼는지 기록이 말할 수 없다).
+ *
  * `message`는 영어 개발자 문면이다 — 화면 문구는 `errors.codes.<code>` 카탈로그가
  * 로컬라이즈한다(wire contract: code는 안정 키, message는 영어 폴백 — lib/error-messages.ts,
  * 형제 라우트 analyses/route.ts와 같은 규칙).
@@ -161,11 +177,12 @@ function validateChanges(
   }
   const regionCodes = new Set(matrix.regions.map((r) => r.code));
   const segCodes = new Set(segmentsOf(matrix).map((s) => s.code));
-  const seen = new Set<string>();
+  /** 셀 단위 종류는 한 칸에 하나만 — 키는 (계열, 권역, 세그먼트)다. */
+  const seen = new Map<string, MatrixCorrectionChange["kind"]>();
   for (const c of changes) {
     if (!c || typeof c !== "object")
       return { ok: false, code: "invalid_change", message: "A change item has an invalid shape." };
-    if (!["anchor", "weight", "mix", "cagr", "band"].includes(c.kind)) {
+    if (!["anchor", "weight", "mix", "cagr", "band", "band_remove"].includes(c.kind)) {
       return { ok: false, code: "invalid_change", message: `Unknown change kind: ${String(c.kind)}` };
     }
     if (c.kind === "band") {
@@ -176,12 +193,21 @@ function validateChanges(
           message: "A band change needs both bounds as finite numbers (down, up).",
         };
       }
+    } else if (c.kind === "band_remove") {
+      // 제거는 값이 없는 변경이다 — 값을 함께 보내면 무엇을 하라는 것인지 알 수 없다.
+      if (c.down !== undefined || c.up !== undefined || c.to !== undefined) {
+        return {
+          ok: false,
+          code: "invalid_change",
+          message: "A band removal carries no value — send only kind, region and segment.",
+        };
+      }
     } else if (!isFiniteNumber(c.to)) {
       return { ok: false, code: "invalid_change", message: `${KIND_LABEL_EN[c.kind]} value is not a finite number.` };
     }
     if (c.kind === "anchor") {
       if (seen.has("anchor")) return { ok: false, code: "duplicate_change", message: "Two anchor changes were sent." };
-      seen.add("anchor");
+      seen.set("anchor", c.kind);
       if (!((c.to as number) > 0))
         return { ok: false, code: "invalid_change", message: "The anchor must be greater than 0." };
       continue;
@@ -201,12 +227,12 @@ function validateChanges(
           code: "duplicate_change",
           message: `Two weight changes were sent for ${c.region}.`,
         };
-      seen.add(key);
+      seen.set(key, c.kind);
       if ((c.to as number) < 0 || (c.to as number) > 100)
         return { ok: false, code: "invalid_change", message: "Weight must be between 0 and 100." };
       continue;
     }
-    // mix · cagr · band — 세그먼트까지 지정해야 한다.
+    // mix · cagr · band · band_remove — 세그먼트까지 지정해야 한다.
     if (!c.segment || !segCodes.has(c.segment)) {
       return {
         ok: false,
@@ -214,15 +240,22 @@ function validateChanges(
         message: `Segment code not in this version's axis: ${String(c.segment)}`,
       };
     }
-    const key = `${c.kind}|${c.region}|${c.segment}`;
-    if (seen.has(key)) {
+    // 밴드 계열은 한 칸에 **하나의 결정**만 받는다 — set과 remove가 함께 오면
+    // 어느 쪽이 저장 값을 정했는지 기록이 말할 수 없다.
+    const bandKind = c.kind === "band" || c.kind === "band_remove";
+    const key = bandKind ? `band|${c.region}|${c.segment}` : `${c.kind}|${c.region}|${c.segment}`;
+    const previous = seen.get(key);
+    if (previous !== undefined) {
+      const conflict = bandKind && previous !== c.kind;
       return {
         ok: false,
-        code: "duplicate_change",
-        message: `Two ${KIND_LABEL_EN[c.kind]} changes were sent for ${c.region}/${c.segment}.`,
+        code: conflict ? "conflicting_change" : "duplicate_change",
+        message: conflict
+          ? `A band override and a band removal were both sent for ${c.region}/${c.segment} — send only one.`
+          : `Two ${KIND_LABEL_EN[c.kind]} changes were sent for ${c.region}/${c.segment}.`,
       };
     }
-    seen.add(key);
+    seen.set(key, c.kind);
     if (c.kind === "mix") {
       if ((c.to as number) < 0 || (c.to as number) > 100)
         return { ok: false, code: "invalid_change", message: "Mix must be between 0 and 100." };
@@ -230,6 +263,18 @@ function validateChanges(
       // 결함 수정 §4.7과 같은 상한 — 셀 CAGR의 고정 범위 [0, 0.25].
       if ((c.to as number) < 0 || (c.to as number) > 0.25)
         return { ok: false, code: "invalid_change", message: "CAGR must be between 0 and 0.25." };
+    } else if (c.kind === "band_remove") {
+      // 지울 것이 있는가 — 이 버전에 **읽을 수 있는** 오버라이드가 있어야 한다.
+      // ( bounds가 유한하지 않은 레거시 항목은 쓰기 경로가 어차피 복사하지 않으므로
+      //   "제거할 오버라이드가 없다"로 접는다. )
+      const stored = matrix.bandOverrides?.[`${c.region}|${c.segment}`];
+      if (!stored || !isFiniteNumber(stored.down) || !isFiniteNumber(stored.up)) {
+        return {
+          ok: false,
+          code: "band_override_missing",
+          message: `No band override is stored for ${c.region}/${c.segment}, so there is nothing to remove.`,
+        };
+      }
     }
   }
   return { ok: true, changes };
@@ -268,7 +313,8 @@ function applyInputs(
   let anchorTotal = matrix.anchor.total;
 
   for (const c of changes) {
-    if (c.kind === "band") continue; // 밴드는 셀 값을 바꾸지 않는다 — `applyBands`가 따로 본다.
+    // 밴드 계열은 셀 값을 바꾸지 않는다 — `applyBands`가 따로 본다.
+    if (c.kind === "band" || c.kind === "band_remove") continue;
     if (c.kind === "anchor") {
       anchorTotal = c.to as number;
       continue;
@@ -307,6 +353,12 @@ function applyInputs(
  * 밴드 변경이 함께 오면 둘은 같은 최종 상태를 말해야 한다(요청 순서가 판정을
  * 바꾸면 미리보기와 저장이 갈린다).
  *
+ * 제거(`band_remove`, design §10.8·DEC-20261214-02)는 판정할 경계가 없다 — 오버라이드를
+ * 목록에서 빼면 그 셀의 밴드는 **모델이 유도한** 기본 밴드(0.5c–1.55c)로 돌아간다.
+ * 기본 밴드는 사람이 정한 수가 아니므로 `0 ≤ down ≤ c ≤ up ≤ 0.25` 판정을 걸지 않는다
+ * (걸면 상한이 0.1613을 넘는 셀은 오버라이드를 되돌릴 수 없다 — 사람이 넣지 않은
+ * 숫자를 이유로 사람의 되돌림을 막는 셈이다). 존재 여부는 `validateChanges`가 이미 봤다.
+ *
  * 레거시 예외: 이 버전에 이미 저장된 범위 밖 오버라이드는 **다른 셀의 보정을
  * 막지 않는다** — §7이 레거시 매트릭스를 읽기 전용으로 두고 §4.7이 "이미 저장된
  * 범위 밖 오버라이드는 고치지 않는다"고 정했다. 다만 **그 셀의 CAGR을 이 요청이
@@ -332,9 +384,15 @@ function applyBands(
     (isFiniteNumber(base.cagrBase?.[region]?.[segment]) ? (base.cagrBase[region][segment] as number) : CAGR_FALLBACK);
 
   for (const c of changes) {
-    if (c.kind !== "band") continue;
+    if (c.kind !== "band" && c.kind !== "band_remove") continue;
     const region = c.region as string;
     const segment = c.segment as string;
+    if (c.kind === "band_remove") {
+      // 오버라이드를 **없앤다** — 그 셀의 밴드는 이제 `bandFor`가 유도한다.
+      delete overrides[`${region}|${segment}`];
+      edited.add(`${region}|${segment}`);
+      continue;
+    }
     const down = c.down as number;
     const up = c.up as number;
     const found = checkBandOverride(region, segment, down, up, baseCagrOf(region, segment));
@@ -407,6 +465,25 @@ function buildChangeRecord(
   return changes.map((c, index) => {
     if (c.kind === "anchor") return { kind: "anchor", from: base.anchor.total, to: anchorTotal };
     const code = c.region as string;
+    if (c.kind === "band_remove") {
+      const seg = c.segment as string;
+      // 앞 = **이 버전에 저장돼 있던** 오버라이드(검증이 존재를 확인했다). 뒤는 없다 —
+      // 되돌아간 밴드는 모델이 유도한 것이고, 그것을 `to`로 적으면 "이 숫자로 바꿨다"는
+      // 거짓이 된다(design §10.8, DEC-20261214-02). `removed: true`가 제거를 말한다.
+      const before = base.bandOverrides?.[`${code}|${seg}`];
+      const beforeBand = {
+        down: isFiniteNumber(before?.down) ? rate(before.down) : 0,
+        up: isFiniteNumber(before?.up) ? rate(before.up) : 0,
+      };
+      return {
+        kind: "band_remove",
+        region: code,
+        segment: seg,
+        from: beforeBand.down,
+        removed: true,
+        band: { from: beforeBand, to: null, fromOverride: true },
+      };
+    }
     if (c.kind === "band") {
       const seg = c.segment as string;
       const key = `${code}|${seg}`;
@@ -523,10 +600,12 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
   const changeRecord = buildChangeRecord(base, validated.changes, derived, applied.anchorTotal, bandOverrides);
 
   // 2) 권역 레코드 — 저장 가중치·믹스, 값 기원, 근거 열 노트, 퇴화 그룹.
-  // 밴드 편집은 권역의 **수치** 입력이 아니므로(§4.7: 오버라이드는 셀 값의 기원이
+  // 밴드 편집·제거는 권역의 **수치** 입력이 아니므로(§4.7: 오버라이드는 셀 값의 기원이
   // 아니다) `valueOrigin`을 "user"로 바꾸지 않는다 — 근거 열 노트에는 남는다.
   const touched = new Set(
-    changeRecord.filter((c) => c.kind !== "anchor" && c.kind !== "band" && c.region).map((c) => c.region as string),
+    changeRecord
+      .filter((c) => c.kind !== "anchor" && c.kind !== "band" && c.kind !== "band_remove" && c.region)
+      .map((c) => c.region as string),
   );
   const regions = base.regions.map((r) => {
     const next: SizingMatrix["regions"][number] = {
@@ -645,10 +724,13 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
     consistency: { ...base.consistency, bottomUpCagr: toCagrPct(bottomUpCagr), ...bottomUpCagrFields },
     ...(externalForecast ? { externalForecast } : {}),
     ...(calibration ? { calibration } : {}),
-    // §4.7 — 편집(과 이어받은) 오버라이드를 저장한다. 하나도 없으면 키를 만들지 않는다.
-    ...(bandOverrides ? { bandOverrides } : {}),
     corrections: [...prior, record],
   };
+  // §4.7 — 편집(과 이어받은) 오버라이드를 저장하고, **제거로 전부 사라졌으면 키를 없앤다**.
+  // `...base`가 이전 버전의 오버라이드를 그대로 데려오므로 여기서 명시적으로 정해야 한다 —
+  // 그러지 않으면 제거가 저장 단계에서 조용히 되살아난다(화면은 지웠다는데 저장은 아니다).
+  if (bandOverrides) matrix.bandOverrides = bandOverrides;
+  else delete matrix.bandOverrides;
   // 6) 저장 전 정합 점검 (결정 3, §4.3 — 보정 경로는 저장 값을 그대로 본다).
   //
   // **왜 저장 값을 판정해도 되는가** (수치 판정, design §4.3·§10 편차 2): 이 경로의
