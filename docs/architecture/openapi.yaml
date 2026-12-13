@@ -4062,14 +4062,14 @@ paths:
         target_scope_segment.code and entry_market_step.segment_tags_json. The server never
         derives a mapping (a split/merge cannot be decided by a machine) — `mapping` is an array
         of {from, to} pairs, so one old code mapped twice is refused (`duplicate_from_code`, the
-        only way to express a split here) instead of being folded by the JSON parser. Rejections:
-        `unknown_from_code` / `unknown_to_code` (derivable only from the two axes),
-        `segment_axis_unreadable`, `invalid_version`, `unknown_version`, `invalid_unmapped_policy`;
-        `unmapped_segment_codes` (400) when stored old codes have no mapping and the person did
-        not send `unmapped_policy: "drop"` — never silently dropped; `segment_remap_blocked_legacy_reference`
-        (422) when a stale reference lives only in a frozen JSON column (ADR-0181), and
-        `segment_remap_inconsistent` (422) when the result would still carry codes off the target
-        axis. All validation runs before any write and the writes run in ONE transaction (references,
+        only way to express a split here) instead of being folded by the JSON parser. Every refusal
+        is `400 invalid_request` whose `error.details.reason` names the check: `unknown_from_code` /
+        `unknown_to_code` (derivable only from the two axes), `duplicate_from_code`, `invalid_mapping`,
+        `invalid_version`, `unknown_version`, `segment_axis_unreadable`, `invalid_unmapped_policy`,
+        `unmapped_segment_codes` (a stored old code has no mapping and the person did not send
+        `unmapped_policy: "drop"` — never silently dropped), `nothing_to_remap`,
+        `legacy_reference_not_rewritable` (a stale reference lives only in a frozen JSON column,
+        ADR-0181) and `result_off_axis` (the result would still carry codes off the target axis). All validation runs before any write and the writes run in ONE transaction (references,
         the segment_axis_remap record, one audit row per affected opportunity plus one for the
         analysis) — a partial failure writes nothing. Stored matrices and their cell keys are never
         rewritten.
