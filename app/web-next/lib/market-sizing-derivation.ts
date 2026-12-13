@@ -18,7 +18,12 @@
 //    the allocation table shows. The gate's REGION_SHARE tolerance accounts
 //    for the difference between the two (market-sizing.ts regionShareTolerancePct).
 //  - The stored weights/mixes are left untouched when the raw sum is exactly
-//    100 (the pipeline's long-standing rule) and 3dp-rounded otherwise.
+//    100 (the pipeline's long-standing rule) and 3dp-rounded otherwise. The
+//    folded table then gets the same residual pass the cells get, so the
+//    STORED percent table sums to exactly 100.000 on the 3dp grid
+//    (`reconcileExactPercentSum`, design 2026-12-12-s1-consistency §10.7): a
+//    per-value round3 leaves up to ±n×0.0005 of residue, and a stored 100.001
+//    is a number a person reads off the allocation table.
 //  - `deriveMatrix` ends with the same two-pass anchor reconciliation the
 //    pipeline always ran (k pass then the 0.001B grid residual pass), so the
 //    caller stores exactly what the pipeline would have stored.
@@ -35,6 +40,47 @@ export const round3 = (v: number): number => Math.round(v * 1000) / 1000;
 /** A CAGR fraction as the stored percent with 1 decimal (bottomUpCagr, ourCagrPct). */
 export const toCagrPct = (fraction: number): number => Math.round(fraction * 1000) / 10;
 
+/**
+ * 잔여 패스 — 3자리 격자 위에서 벡터 합을 정확히 `totalPercent`로 맞춘다
+ * (design 2026-12-12-s1-consistency §10.7). 셀 쪽 `reconcileDerivedCells`의 잔여
+ * 패스와 같은 규율이다: 정수 격자(0.001) 단위로만 움직이고, 부호 있는 잔여를
+ * **가장 큰 값들부터 한 칸씩** 얹는다(동률이면 앞 인덱스), 뺄 때 0인 칸은 후보에서
+ * 뺀다 — 음수 금지. 한 값에 잔여를 몰아넣지 않고 후보마다 한 칸씩 나누므로, 저장
+ * 값 하나가 정확한 정규화값에서 벗어나는 양은 반올림 0.0005 + 한 칸 0.001뿐이다.
+ * 값 하나씩 round3하면 합이 ±n×0.0005만큼 어긋날 수 있고, 권역 가중치 4~5개에서
+ * 실제로 100.001이 나온다(반올림이 전부 위로 간 경우).
+ *
+ * 셀 패스와 다른 점 하나: 셀은 같은 값을 가진 칸을 한 묶음으로 움직여야 퇴화
+ * 판정과 어긋나지 않지만(그래서 그 함수는 묶음 규칙을 따로 갖는다), 가중치·믹스
+ * 표는 값이 서로 같아도 함께 움직일 이유가 없다 — 한 칸씩 가장 큰 값들에 나눠
+ * 주는 쪽이 정확한 정규화값에서 벗어나는 폭을 최소로 유지한다.
+ *
+ * 멱등: 이미 격자 위에서 합이 맞으면 정수를 그대로 되돌리므로 두 번째 실행은
+ * 아무것도 바꾸지 않는다. 유한하지 않은 값이 하나라도 있으면 손대지 않고 그대로
+ * 돌려준다(0으로 나눈 구조를 잔여로 덮지 않는다).
+ */
+export function reconcileExactPercentSum(values: ReadonlyArray<number>, totalPercent = 100): number[] {
+  const units = values.map((v) => Math.round(v * 1000));
+  if (!units.every((u) => Number.isFinite(u)) || !Number.isFinite(totalPercent)) return [...values];
+  const target = Math.round(totalPercent * 1000);
+  let residual = target - units.reduce((a, b) => a + b, 0);
+  while (residual !== 0) {
+    const step = Math.sign(residual);
+    // 매 라운드 후보를 다시 정렬한다 — 한 칸 올린 값은 다음 라운드에 다시 후보가
+    // 되므로 잔여가 크면 큰 값들이 번갈아 움직인다(가장 큰 값이 여럿이면 앞
+    // 인덱스부터). 뺄 때 0인 칸은 후보가 아니다.
+    const order = units
+      .map((u, i) => ({ u, i }))
+      .filter(({ u }) => step > 0 || u > 0)
+      .sort((a, b) => b.u - a.u || a.i - b.i);
+    if (!order.length) break;
+    const take = Math.min(order.length, Math.abs(residual));
+    for (const { i } of order.slice(0, take)) units[i] += step;
+    residual -= step * take;
+  }
+  return units.map((u) => u / 1000);
+}
+
 export interface DerivationRegionInput {
   code: string;
   /** Raw region weight in percent (LLM output or a person's correction). */
@@ -50,9 +96,9 @@ export interface DerivedStructure {
   normalizedWeight: Record<string, number>;
   /** Exact normalized mix per region (fractions of 1). */
   normalizedMix: Record<string, Record<string, number>>;
-  /** Stored region weight in percent (unchanged when the raw sum is 100, else round3). */
+  /** Stored region weight in percent (unchanged when the raw sum is 100, else round3 + residual pass). */
   storedWeight: Record<string, number>;
-  /** Stored segment mix in percent per region. */
+  /** Stored segment mix in percent per region (same fold + residual pass per region). */
   storedMix: Record<string, Record<string, number>>;
 }
 
@@ -60,7 +106,8 @@ export interface DerivedStructure {
  * Normalize region weights and segment mixes (design 2026-12-12-s1-consistency
  * §5.1 step 1). Extracted verbatim from the pipeline's step-3 block: the exact
  * normalized values feed the cell derivation, the folded percent values are what
- * gets stored and shown.
+ * gets stored and shown — and the folded table then goes through the residual
+ * pass so the stored table sums to exactly 100.000 (design §10.7).
  */
 export function deriveStructure(
   regions: ReadonlyArray<DerivationRegionInput>,
@@ -82,10 +129,20 @@ export function deriveStructure(
     out.normalizedWeight[r.code] = w;
     out.normalizedMix[r.code] = m;
     out.storedWeight[r.code] = rawWeightSum === 100 ? r.weight : round3(w * 100);
+    // 믹스도 같은 접기·같은 노출이다 — 권역 하나의 믹스 값들도 각자 3자리로
+    // 접히므로 합이 100.001이 될 수 있다(가중치와 동일한 결함 클래스).
+    const foldedMix = segmentCodes.map((seg) => (mSum === 100 ? (r.mix[seg] ?? 0) : round3(m[seg] * 100)));
+    const reconciledMix = mSum === 100 ? foldedMix : reconcileExactPercentSum(foldedMix);
     out.storedMix[r.code] = {};
-    for (const seg of segmentCodes) {
-      out.storedMix[r.code][seg] = mSum === 100 ? (r.mix[seg] ?? 0) : round3(m[seg] * 100);
-    }
+    for (const [i, seg] of segmentCodes.entries()) out.storedMix[r.code][seg] = reconciledMix[i];
+  }
+  // 저장 가중치의 잔여 패스 — 저장 표의 합을 3자리 격자 위에서 정확히 100.000으로
+  // 맞춘다. 원문 합이 정확히 100인 입력은 위에서 원값 그대로 저장됐고(오래된 규칙),
+  // 그 합은 이미 100이라 이 패스가 할 일이 없다 — 바이트 동일 출력이 유지된다.
+  if (rawWeightSum !== 100) {
+    const codes = regions.map((r) => r.code);
+    const folded = reconcileExactPercentSum(codes.map((code) => out.storedWeight[code]));
+    for (const [i, code] of codes.entries()) out.storedWeight[code] = folded[i];
   }
   return out;
 }
