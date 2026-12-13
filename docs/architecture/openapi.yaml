@@ -9278,6 +9278,19 @@ paths:
           $ref: '#/components/responses/Ok'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/portfolio/paused:
+    get:
+      operationId: getPortfolioPausedPipelines
+      summary: Every opportunity whose current pipeline run is paused for a human — the /deals board's batched paused-state read (design 2026-12-13-deals-period-grouping §10 R1), one request for the whole board instead of one per opportunity. Same selection rule as /api/opportunities/{id}/pipeline/status (newest run, an active run winning), rows keyed by the run's current carrier entity_id so a project-segment pause lights the project card; delete-marked opportunities and non-visible projects are excluded.
+      tags:
+        - Reference
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/portfolio/overlap:
     get:
       operationId: getPortfolioOverlap
