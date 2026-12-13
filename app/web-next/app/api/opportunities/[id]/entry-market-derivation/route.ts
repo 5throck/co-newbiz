@@ -40,6 +40,7 @@ import {
   readSizingEffectiveScope,
   readSizingRegionTrends,
   readSizingRegions,
+  readSizingSegmentAxis,
   readSizingSegments,
 } from "../../../../../lib/sizing-payload.ts";
 import { extractSizingVersionScope } from "../../../../../lib/anchor-scope.ts";
@@ -65,6 +66,14 @@ function linkedDeclaredUnit(db: ReturnType<typeof getDb>, opportunityId: string)
     | undefined;
   const eff = readSizingEffectiveScope(v?.payload ?? null);
   return eff?.unit_basis ?? null;
+}
+
+/** The pinned version's stored payload (S1 is FROZEN — read only). */
+function pinnedPayload(db: ReturnType<typeof getDb>, versionId: string): string | null {
+  const v = db.query("SELECT payload FROM market_sizing_version WHERE id = ?").get(versionId) as
+    | { payload: string | null }
+    | undefined;
+  return v?.payload ?? null;
 }
 
 const FX_RATE_MAX = 1_000_000;
@@ -279,6 +288,38 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
           "invalid_request",
           "The linked S1 version has no anchor values, so derivation cannot run — link a version with anchors.",
         );
+      }
+      // Segment tags are COPIES of the target-scope segment codes (the draft
+      // derives them from the person's selection), so they inherit the same
+      // rule as the target-scope PUT (design 2026-12-12-s1-consistency §6.4;
+      // §9.2 item 1): a code the pinned S1 version does not define is a 400 —
+      // the same predicate the READ path reports on (`checkSegmentReferences`),
+      // applied to the write. Legacy rows are untouched: this only guards new
+      // writes, and a row already stored keeps reading with its stale-reference
+      // notice (§6.4 (나)).
+      const axis = readSizingSegmentAxis(pinnedPayload(db, linked.link.version_id));
+      if (axis.codes.length > 0) {
+        const axisSet = new Set(axis.codes);
+        for (const [i, step] of steps.entries()) {
+          const offAxis = (step.segment_tags ?? []).filter((tag) => !axisSet.has(tag));
+          if (offAxis.length === 0) continue;
+          const pinned = linked.reference?.version_no != null ? `v${linked.reference.version_no}: ` : "";
+          const subject =
+            offAxis.length === 1
+              ? `Segment code "${offAxis[0]}"`
+              : `Segment codes ${offAxis.map((c) => `"${c}"`).join(", ")}`;
+          return fail(
+            400,
+            "invalid_request",
+            `steps[${i}].segment_tags: ${subject} ${offAxis.length === 1 ? "is" : "are"} not on the pinned S1 version's segment axis (${pinned}${axis.codes.join(", ")}). Pick a segment from the linked S1 matrix, or ask for a re-analysis to change the axis.`,
+            {
+              segment_codes: offAxis.join(", "),
+              axis: axis.codes.join(", "),
+              pinned_version_no: linked.reference?.version_no ?? null,
+              step_index: i,
+            },
+          );
+        }
       }
     }
   }
