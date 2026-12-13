@@ -14,6 +14,8 @@
 // malformed field yields null ([]) rather than a throw, mirroring the
 // defensive reads this module replaces.
 
+import { SEGMENTS } from "./market-sizing.ts";
+
 export interface SizingRegion {
   code: string;
   label: string;
@@ -71,7 +73,11 @@ export function readSizingDeclaredScope(payload: string | null | undefined): Siz
     const scope = holder?.scope;
     if (typeof scope !== "object" || scope === null) continue;
     const s = scope as Record<string, unknown>;
-    if (!Array.isArray(s.regions) || s.regions.length === 0 || !s.regions.every((r) => typeof r === "string" && r.length > 0)) {
+    if (
+      !Array.isArray(s.regions) ||
+      s.regions.length === 0 ||
+      !s.regions.every((r) => typeof r === "string" && r.length > 0)
+    ) {
       continue;
     }
     const segments = Array.isArray(s.segments) ? s.segments.filter((x): x is string => typeof x === "string") : [];
@@ -131,6 +137,56 @@ export function readSizingSegments(payload: string | null | undefined): Array<{ 
   return [];
 }
 
+/** Where a pinned version's segment axis came from. "unknown" means the axis
+ *  cannot be resolved (no payload, no matrix, or a declared-but-empty axis) —
+ *  a caller MUST NOT reject anything against an unknown axis, because it would
+ *  be rejecting against an axis nobody can state. */
+export type SizingSegmentAxisSource = "matrix" | "legacy-constant" | "unknown";
+
+export interface SizingSegmentAxis {
+  codes: string[];
+  source: SizingSegmentAxisSource;
+}
+
+/** The pinned version's SEGMENT AXIS — the code set a stored segment reference
+ *  must belong to (design 2026-12-12-s1-consistency §6.4, §9.2 item 1).
+ *
+ *  Distinction from `readSizingSegments`: that one is the UI pick list and
+ *  requires a label on every row; THIS one answers "which codes does this
+ *  version define?" — a row with a code but no label still defines the code, so
+ *  the axis keeps it. A payload with no `segments` field at all is a LEGACY
+ *  heavy-industry matrix, whose axis is the constant SEGMENTS
+ *  (`segmentsOf`/`checkSegmentAxis`'s `?? SEGMENTS`), so the axis resolves to
+ *  those codes rather than to nothing.
+ *
+ *  Read-only: S1 is frozen and no payload is ever rewritten. */
+export function readSizingSegmentAxis(payload: string | null | undefined): SizingSegmentAxis {
+  const root = parsePayload(payload);
+  if (!root) return { codes: [], source: "unknown" };
+  const holders = [root, matrixOf(root)];
+  for (const holder of holders) {
+    if (!holder || !Array.isArray(holder.segments)) continue;
+    const codes = new Set<string>();
+    for (const s of holder.segments as unknown[]) {
+      if (typeof s !== "object" || s === null) continue;
+      const code = (s as Record<string, unknown>).code;
+      if (typeof code === "string" && code.trim() !== "") codes.add(code.trim());
+    }
+    // A declared `segments` array wins: empty/garbage here means the version
+    // declares an axis we cannot read — never fall through to the legacy
+    // constant for it (that would invent an axis this payload does not have).
+    return { codes: [...codes], source: codes.size > 0 ? "matrix" : "unknown" };
+  }
+  const looksLikeMatrix = (holder: Record<string, unknown> | null): boolean =>
+    holder != null &&
+    (Array.isArray(holder.regions) ||
+      (typeof holder.baseline2026 === "object" && holder.baseline2026 !== null && !Array.isArray(holder.baseline2026)));
+  if (looksLikeMatrix(root) || looksLikeMatrix(matrixOf(root))) {
+    return { codes: SEGMENTS.map((s) => s.code), source: "legacy-constant" };
+  }
+  return { codes: [], source: "unknown" };
+}
+
 export interface SizingRegionTrend {
   region: string;
   segments: Array<{ code: string; baseline: number | null; cagr: number | null }>;
@@ -142,7 +198,10 @@ export interface SizingRegionTrend {
  *  proposal (ADR-0181 slice 2). Case-insensitive region match (matrix region
  *  key casing varies across sizings); missing regions are simply absent.
  *  S1 is FROZEN — this only READS the payload. */
-export function readSizingRegionTrends(payload: string | null | undefined, regions: readonly string[]): SizingRegionTrend[] {
+export function readSizingRegionTrends(
+  payload: string | null | undefined,
+  regions: readonly string[],
+): SizingRegionTrend[] {
   const root = parsePayload(payload);
   if (!root) return [];
   const matrix = matrixOf(root);
@@ -204,7 +263,13 @@ export interface SizingEffectiveScope {
  *  S1 is FROZEN — read-only. */
 export function readSizingEffectiveScope(payload: string | null | undefined): SizingEffectiveScope | null {
   const explicit = readSizingDeclaredScope(payload);
-  if (explicit) return { regions: explicit.regions, segments: explicit.segments, unit_basis: explicit.unit_basis, source: "declared" };
+  if (explicit)
+    return {
+      regions: explicit.regions,
+      segments: explicit.segments,
+      unit_basis: explicit.unit_basis,
+      source: "declared",
+    };
   const root = parsePayload(payload);
   if (!root) return null;
   const methodology = typeof root.methodology === "string" ? root.methodology : "";
