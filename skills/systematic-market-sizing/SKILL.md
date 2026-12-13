@@ -8,13 +8,17 @@ description: >
   triangulation, region×segment allocation, scenario bands, bottom-up vs
   top-down consistency checking, first-party (company filing)
   cross-validation, a limitations register, and formal registration into the
-  assumption registry.
+  assumption registry. Since v1.7.0 it also covers the correction write path
+  (inputs only, server re-derivation, gate before save, change record), the
+  value-chain propagation of a correction (an item for a person, never a
+  silent rewrite), CAGR legs (trend first, an accepted break only when the
+  data earns it), and the size-weighted forward-demand growth rate.
 
   Use when: "market sizing", "TAM/SAM/SOM", "market matrix", "region×segment
   demand estimate", "market cross-validation against filings", "scenario
   bands for market size".
-version: 1.6.0
-last_reviewed: 2026-12-12
+version: 1.7.0
+last_reviewed: 2026-12-13
 status: active
 owner: market-intelligence-agent
 prerequisites:
@@ -139,6 +143,38 @@ primary legal source was read; unconfirmed items are labelled indirect and
 cannot be cited as legal conclusions (boundary: inference is disallowed for
 regulatory conclusions — confirm against source texts).
 
+### Step 2-C — Forward-demand growth is a size-weighted mean (v1.7.0)
+The demand line the pipeline injects into the quantitative steps carries each
+linked forward/forward-forward industry's anchor total and growth rate. That
+growth figure is the **size-weighted mean of the cells**, never a flat average
+over cells:
+
+```
+w(r,s) = baseline2026[r][s]     // same industry, same version, same region×segment cell
+V      = Σ (w · g) / Σ w        // over cells with a usable g and a usable w
+```
+
+Rules:
+- The weight is the **2026 baseline cell of the same region/segment** — the one
+  stored value that reflects that industry's own revenue mix. No other weight
+  source exists, and a weight is never back-solved from a region total, a
+  region share or the anchor: an inferred weight is a manufactured number.
+- A cell whose weight is `0`, missing, non-numeric or NaN is **dropped from the
+  terms** — mathematically identical to a zero-weight term, and the honest count
+  of adopted cells stays visible in tests and logs.
+- The growth filter stays: a cell enters only with a finite `g > 0`. The
+  pipeline clamps stored growth to 0–0.25, so `0` means "no outlook", not
+  "0 % growth" — including it would drag the mean toward the clamp floor.
+- When the weight sum is zero, the value is **`미측정` with its reason**, never a
+  fallback to the unweighted mean. Changing the method while keeping the label
+  makes the label false.
+- A legacy matrix with no `baseline2026`, or with keys that do not pair with
+  `cagrBase`, contributes no weight and reads as `미측정`.
+- The reader is told the method in one sentence at the head of the block, with
+  the reason in brackets when the value is absent.
+- Stated limit: because of the growth filter, a shrinking segment never appears
+  in the demand evidence. That is a limit of the evidence, not of the market.
+
 ### Step 3 — Allocate region weights and segment mix
 Regional weights are model (LLM) estimates, not sourced data. The pipeline
 offers web-search excerpts on regional share as background only and instructs
@@ -165,6 +201,49 @@ One CAGR per region×segment cell, not one global rate. Scenario bands
 cells have **documented disagreement between source classes** — those get an
 explicit wider override band, and the disagreement is the first item to
 resolve if better data arrives.
+
+**CAGR legs — trend first, a break only when the data earns it (v1.7.0).**
+A growth rate computed from a series is a claim about a shape, so the shape is
+established before the number is printed:
+- **Fit the whole series first**, with a robust estimator — Theil–Sen, the
+  median of the pairwise slopes, applied to the **level** series — and record
+  both its sign and its size. A least-squares slope over five points rides on
+  the last point; the median resists it.
+- **Consider at most one break**, at an interior point that leaves at least
+  **3 points in each leg**. Accept it only when **all four** hold: (a) the
+  per-leg point minimum above, (b) the two legs' trends have **opposite
+  signs** (neither zero), (c) the relative SSE reduction against the single
+  trend is at least **60 %**, (d) the second leg's level move is at least
+  **30 %** of the first leg's. Any failed condition rejects the break. Condition
+  (b) is the one doing the real work: a monotone series can still produce a
+  large SSE reduction, so an improvement threshold alone lets a steady grower
+  be split into a "slowing" story the data never told.
+- **Information criteria are not used** for this decision: at n = 5 the
+  four-parameter piecewise model has no defined AICc, and at n = 6 the
+  correction penalizes a genuine reversal.
+- **Leg CAGR** = `(to / from) ^ (1 / n) − 1`, where `n` is the **period distance
+  between the two endpoints in years** — not the number of points. Missing
+  years are named as gaps and are **not interpolated**.
+- **Every surface names the break year and each leg's own years** and value.
+  When a break is accepted, **no single headline growth rate is printed**: one
+  number spanning a reversal is a wrong number, not a summary. When no break is
+  accepted, the behaviour is exactly the single-trend value it always was —
+  a rule that quietly changes every number would be worse than the defect.
+- **The composition invariant must hold** for the reported legs:
+
+  ```
+  (1 + g₁)^n₁ × (1 + g₂)^n₂ = end / start
+  ```
+
+  It holds exactly because each leg's `n` is the period distance between its
+  own endpoints, and it is the check that a missing year does not inflate the
+  rate. If it does not hold, the legs are not a description of the series.
+- **Boundaries**: fewer than 2 points → no CAGR and an "insufficient points"
+  status; a leg whose start or end is non-positive → that leg's rate is empty
+  with its reason, and the leg is still reported with its years; an all-flat
+  series → one leg, direction flat, rate `0` (which is true); only annual,
+  quarterly and monthly labels are supported — day-grain and free-text labels
+  are refused rather than silently reinterpreted.
 
 Scenarios are applied REGION-RESOLVED, never as a single global CAGR: each
 region's down/base/up 2030 projection compounds its own cell CAGRs (4-year
@@ -241,6 +320,74 @@ versions are preserved so decisions can cite the exact version they relied
 on. Freezing + registry registration (step 8) applies to the version an
 analyst has confirmed — unconfirmed pipeline output stays flagged as
 `llm-estimate` and must not be cited as verified.
+
+### Correction — the one write path, and the server does the arithmetic (v1.7.0)
+A person is allowed to be right after the matrix is stored. The correction path
+lets them change **inputs only** — the anchor, a region weight, a segment mix,
+or one cell's growth rate — and nothing else:
+
+- **One write path.** The server re-derives every cell and every stored derived
+  number from the corrected inputs, using the same derivation function the
+  pipeline uses. A second implementation of the arithmetic is the defect the
+  path exists to remove.
+- **Derived, not edited.** Cells, the bottom-up growth rate, the
+  external-reference size and gap, the calibration block, the positive-weight
+  region scope and the degenerate groups are all recomputed. Changing the
+  weight of one region renormalises the others proportionally, and every moved
+  value is shown.
+- **Preview before save.** The preview runs the same derivation and the same
+  gate as the save; the person saves from what the preview showed. A preview
+  and a save that can disagree are two implementations again.
+- **The consistency gate runs before the new version is stored** (step 5's
+  checks over the values about to be written) and refuses: the matrix is not
+  stored because a person asked for it. The refusal names the violations.
+- **A new version, never an edit.** The correction lands as version N+1; the
+  base version is untouched, so a decision recorded against the old version
+  stays reproducible.
+- **The change record quotes stored values.** From and to are read back after
+  the derivation — a requested `26 → 32` that actually stores `30.231` is
+  recorded as `26 → 30.231`, and the renormalised neighbours are listed once.
+  The record and one audit row are written in the same transaction as the
+  version.
+- **Model prose is kept and annotated, not rewritten.** A region whose text
+  explained the pre-correction numbers gets a mechanical note appended, and a
+  region the person supplied a number for is no longer marked as a fallback.
+- **Legacy grids are re-entered, never silently repaired.** A matrix stored
+  before the gate existed reads with a non-blocking warning, and one that
+  predates the derivation rule is re-entered by hand.
+
+### Propagation — a correction raises an item, it never rewrites a neighbour (v1.7.0)
+Industries are linked, and one industry's stored numbers do reach another: when
+the origin is the analysed industry's **customer** (forward/forward-forward),
+its anchor and growth rates feed that industry's context and sensitivity; when
+the origin is its **supplier** (backward/backward-backward), no value flows.
+So:
+
+- **A correction never rewrites another industry's stored version.** The
+  correction's own transaction raises **propagation items** for the industries
+  one and two hops away, and that is the whole mechanism — no model call, no
+  cascade. The graph is read with two flat queries; depth caps at 2; the origin
+  and same-direction siblings get no item.
+- **Direction decides the character.** Origin is that industry's customer →
+  **action needed** (`반영 필요`): it should be re-analysed against the
+  corrected origin. Origin is its supplier → **reference only** (`참고`): no
+  re-analysis recommended, and it is still dismissible, because a notice that
+  cannot be closed is noise forever.
+- **A person starts the update.** Either the item's re-analysis action or a
+  batch reflection. Nothing re-analyses itself — this is the one place where
+  the workspace's automatic re-analysis policy is deliberately not applied, and
+  saying so is part of the rule rather than an omission from it.
+- **The chain closes on a successful save.** A neighbour's new stored version
+  closes its open items as done and, for depth-1 items only, raises the depth-2
+  items for that neighbour's next industries (excluding the origin direction,
+  and skipping any industry that already holds an open item for the same
+  origin). A failed re-analysis leaves the item marked as re-running and
+  records the failure — it is never silently reopened or silently closed.
+- **The gap is an estimate until the neighbour is re-run.** Whether the change
+  crosses the noise band cannot be known before the re-analysis, so the notice
+  says so instead of predicting a number.
+- **Dismissal is a person's act and carries a reason**, and closed items stay
+  visible as applied or dismissed with that reason.
 
 ### Step 6 — Cross-validate against first-party company sources
 Go to the actual annual reports / interim reports / filings of listed players
@@ -319,6 +466,7 @@ referring to steps, use the concepts below (not the deprecated jargon):
 | 2 | Baseline market sizing via multi-source cross-estimation | "anchor triangulation" |
 | 2-A | Demand-pipeline confidence tiering | — |
 | 2-B | Regulatory environment comparison | — |
+| 2-C | Forward-demand growth as a size-weighted mean (v1.7.0) | bare "average growth rate" |
 | 3 | Region and segment allocation | — |
 | 4 | Per-cell CAGRs and scenario bands | — |
 | 4-A | Year-by-year market-share trend | — |
@@ -352,6 +500,17 @@ referring to steps, use the concepts below (not the deprecated jargon):
 - A finished matrix left unregistered because "no project run exists yet" —
   write the registration script anyway (Step 8), so registration is one
   command once the run appears.
+- A correction that edits stored cells or derived numbers, or a preview and a
+  save that compute the result twice (v1.7.0).
+- Another industry's matrix rewritten because the origin industry was
+  corrected — the propagation item is the output, not a cascade.
+- A propagation notice that starts a re-analysis by itself, or one that cannot
+  be dismissed with a reason (v1.7.0).
+- A forward-demand growth figure averaged flat across cells, or a weighted mean
+  that falls back to the flat average when every weight is zero (Step 2-C).
+- A break-year split accepted on fit improvement alone while both legs trend
+  the same way, or a single headline growth rate printed across an accepted
+  reversal (Step 4).
 
 ## Route branches after this skill (meta-model v2)
 

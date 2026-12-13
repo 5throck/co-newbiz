@@ -1068,6 +1068,11 @@
       "layer": "L3"
     },
     {
+      "id": "adr:0214",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
       "id": "agent:root/antitrust-agent",
       "type": "agent",
       "layer": "L3",
@@ -3994,8 +3999,8 @@
       "name": "systematic-market-sizing",
       "scope": "root",
       "capability": "systematic-market-sizing",
-      "content_hash": "3e1ca60ab8fb01a3",
-      "version": "1.6.0",
+      "content_hash": "7e2748a762ed5539",
+      "version": "1.7.0",
       "mirrors": [
         "skills/systematic-market-sizing/SKILL.md",
         ".claude/skills/systematic-market-sizing/SKILL.md",
