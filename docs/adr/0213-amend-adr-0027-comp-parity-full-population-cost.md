@@ -5,7 +5,8 @@ lang_reason: source-material
 
 # ADR-0213: Amend ADR-0027 — the harmonization cost covers the full population, with a headcount per side
 
-**Status**: Proposed
+**Status**: Accepted
+**Accepted**: 2026-12-13
 **Date**: 2026-12-12
 **Deciders**: Workspace owner (human decision — design approval by chat, 2026-12-12); New Business Review Lead (PM, dispatch). Drafted by backend-engineer; period-basis methodology by hr-integration-agent; record formatted by docs-writer.
 **Amends**: ADR-0027 (compensation harmonization: upward-bias default). The floor decision stands; this record adds the population dimension ADR-0027 could not express.
@@ -72,7 +73,9 @@ A fourth, independent defect sat on the same surface: the stored medians are **a
 
 ## Acceptance record
 
-This record is **Proposed**. The user approved the design of record — decisions D1–D9, including D6 "new ADR-0213 amending ADR-0027 (not an edit, not a supersession)" — by chat on **2026-12-12**, recorded as `DEC-20261212-11`. Per design §13 item 2, the Proposed → Accepted flip for this ADR is taken from that same approval and requires no further human decision; the flip is record-keeping only.
+This record is **Accepted** (2026-12-13). The user approved the design of record — decisions D1–D9, including D6 "new ADR-0213 amending ADR-0027 (not an edit, not a supersession)" — by chat on **2026-12-12**, recorded as `DEC-20261212-11`. Per design §13 item 2, the Proposed → Accepted flip for this ADR is taken from that same approval and requires no further human decision; the flip is record-keeping only.
+
+The flip itself was recorded on **2026-12-13**, in the docs-only follow-up PR, one day after that approval — the record was drafted as Proposed so the approval it rests on could be cited from a written record rather than asserted, and no decision was taken in the interval that would change it. What is dated 2026-12-12 is the approval; what is dated 2026-12-13 is the bookkeeping.
 
 The functional half of the design landed as **PR #1132** (migration `0207`, `lib/comp-harmonization.ts` 2.0.0, the route and UI, both locale catalogs, the tests of design §9). This record, its `docs/adr/README.md` row, the `compensation-harmonization-analysis` 1.1.0 change and the spec-registry `implemented` flip land in the docs-only follow-up PR (design §11).
 
@@ -80,3 +83,4 @@ The functional half of the design landed as **PR #1132** (migration `0207`, `lib
 
 - 2026-12-12: Design approved by the user by chat (D1–D9); D6 selects a new amending ADR over an edit of ADR-0027.
 - 2026-12-13: Record drafted in the docs-only follow-up PR, after the functional PR #1132 passed review and CI; status Proposed pending the acceptance flip described above.
+- 2026-12-13: Proposed → Accepted flip recorded (record-keeping, no new human decision): the approval it rests on is the user's chat approval of design D6 of 2026-12-12, `DEC-20261212-11`.

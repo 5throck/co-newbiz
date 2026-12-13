@@ -1068,6 +1068,11 @@
       "layer": "L3"
     },
     {
+      "id": "adr:0214",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
       "id": "agent:root/antitrust-agent",
       "type": "agent",
       "layer": "L3",
@@ -2229,6 +2234,11 @@
     },
     {
       "id": "dec:DEC-20261213-01",
+      "type": "decision",
+      "layer": "L3"
+    },
+    {
+      "id": "dec:DEC-20261213-03",
       "type": "decision",
       "layer": "L3"
     },
@@ -3989,8 +3999,8 @@
       "name": "systematic-market-sizing",
       "scope": "root",
       "capability": "systematic-market-sizing",
-      "content_hash": "3e1ca60ab8fb01a3",
-      "version": "1.6.0",
+      "content_hash": "7e2748a762ed5539",
+      "version": "1.7.0",
       "mirrors": [
         "skills/systematic-market-sizing/SKILL.md",
         ".claude/skills/systematic-market-sizing/SKILL.md",
@@ -7090,6 +7100,18 @@
     {
       "type": "cites_skill",
       "from": "dec:DEC-20261213-01",
+      "to": "skill:root/decision-record",
+      "source": "skills_used"
+    },
+    {
+      "type": "cites_skill",
+      "from": "dec:DEC-20261213-03",
+      "to": "skill:root/ci-triage",
+      "source": "skills_used"
+    },
+    {
+      "type": "cites_skill",
+      "from": "dec:DEC-20261213-03",
       "to": "skill:root/decision-record",
       "source": "skills_used"
     },
