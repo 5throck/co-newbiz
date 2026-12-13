@@ -25,7 +25,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const result = buildCorrection(payload, spec);
   if (!result.ok) {
-    return fail(400, result.code, result.message);
+    return fail(400, result.code, result.message, result.details);
   }
   const { outcome } = result;
 

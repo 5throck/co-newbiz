@@ -63,6 +63,7 @@ import {
   GENERIC_SEGMENTS,
   checkMatrixConsistency,
   checkSegmentAxis,
+  isBandInRange,
   markDegenerateRegions,
   weightedMeanCagrOfCells,
   type AnchorSource,
@@ -1612,7 +1613,8 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         const up = o.up;
         if (typeof down !== "number" || typeof up !== "number") continue;
         const base = cagrBase[str(o.region)]?.[str(o.segment)];
-        const inRange = typeof base === "number" && down >= 0 && down <= base && base <= up && up <= 0.25;
+        // 판정은 §4.7의 한 식 — 보정 경로와 같은 순수 함수를 본다.
+        const inRange = typeof base === "number" && isBandInRange(down, up, base);
         if (inRange) {
           bandOverrides[key] = { down, up, reason: str(o.reason, "LLM 제안 wider band") };
         } else {

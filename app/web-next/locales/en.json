@@ -3506,6 +3506,7 @@
       "link_superseded": "This link was already revised or retired. Reload to see the current link.",
       "edge_immutable": "The industries of a link cannot change. Retire the link and register a new one.",
       "matrix_inconsistent": "The matrix is not internally consistent, so it was not saved. Check the violation list.",
+      "band_override_rejected": "A band override is outside the allowed range, so nothing was saved. The bounds must satisfy 0 or more, down ≤ that cell's CAGR ≤ up, and up 0.25 or less.",
       "no_changes": "No change items — send at least one value to change.",
       "not_correctable": "This analysis is not completed or is being rerun. Try again once it finishes.",
       "supersede_reason_required": "Enter a reason for this change.",
@@ -4208,7 +4209,7 @@
       },
       "sizingCorrection": {
         "sectionAria": "Manual correction",
-        "openForm": "+ Correct this version (anchor, weights, mix)",
+        "openForm": "+ Correct this version (anchor, weights, mix, CAGR, band)",
         "closeForm": "Close the correction form",
         "formAria": "Correction input",
         "intro": "Change inputs only — the server recomputes every cell and every derived number. Review the preview before saving.",
@@ -4240,7 +4241,40 @@
         "consistentLine": "Consistent — no violations. You can save.",
         "saveAction": "Save correction",
         "saveDisabledHint": "Saving is enabled only when the preview is consistent.",
-        "requestFailed": "The correction request failed"
+        "requestFailed": "The correction request failed",
+        "cellsEditorTitle": "Per-cell CAGR and band (optional)",
+        "cellsEditorHint": "Enter growth and band bounds in %. A band applies only when both bounds are given, and must satisfy 0 or more, down ≤ CAGR ≤ up, and up 25% or less. Out-of-range overrides are rejected, never clamped.",
+        "cellsEditorCaption": "Per-cell growth and scenario band input by region and segment",
+        "cagrLabel": "CAGR (%)",
+        "bandDownLabel": "Band down (%)",
+        "bandUpLabel": "Band up (%)",
+        "bandOverrideChip": "override",
+        "bandDefault": "default band",
+        "colBand": "Band (pessimistic~optimistic)",
+        "bandViolationRange": "{region}/{segment}: a band bound is outside 0–25% (down {down}%, up {up}%)",
+        "bandViolationOrder": "{region}/{segment}: base CAGR {base}% is not inside the band (down {down}%, up {up}%)"
+      },
+      "correctionHistory": {
+        "sectionAria": "Human correction history",
+        "summary": "Human correction history ({count})",
+        "readOnlyNote": "Read-only. A correction is stored only as a new version, and this history reads the values stored with that version.",
+        "sequence": "correction {seq}",
+        "who": "by",
+        "reason": "Reason:",
+        "kindAnchor": "Anchor",
+        "kindWeight": "Weight",
+        "kindMix": "Mix",
+        "kindCagr": "CAGR",
+        "kindBand": "Band",
+        "bandDefault": "default band",
+        "renormalized": "Moved by proportional renormalization:",
+        "recomputed": "Recomputed:",
+        "recomputedList": "bottom-up CAGR · 2030 size · external gap · region share · degenerate groups"
+      },
+      "preCorrection": {
+        "chip": "Generated before the correction",
+        "narrative": "This narrative explains the numbers before this version's correction. The next reanalysis regenerates it from the new numbers.",
+        "proposals": "These proposals were built on the numbers before this version's correction. A correction never regenerates them; the next reanalysis proposes again from the new numbers."
       },
       "sizingGrowthTabs": {
         "acquisitionSource": "Acquisition source (",

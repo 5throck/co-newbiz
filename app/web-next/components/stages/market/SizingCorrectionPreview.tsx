@@ -21,6 +21,11 @@ export function CorrectionPreviewView({
   const t = useTranslations("stages.s1.sizingCorrection");
   const tc = useTranslations("common");
   const labelOf = (code: string) => segments.find((s) => s.code === code)?.label ?? code;
+  /** 밴드 오버라이드 열 — 한 셀이든 오버라이드를 가지면 표에 열이 생긴다. */
+  const hasBand = preview.cells.some((c) => c.band !== undefined);
+  /** 밴드 한 쌍의 표기(%) — 오버라이드가 없는 쪽은 "기본"이다. */
+  const bandText = (b: { down: number; up: number } | null | undefined): string =>
+    b ? `${(b.down * 100).toFixed(1)}% ~ ${(b.up * 100).toFixed(1)}%` : t("bandDefault");
   return (
     <>
       <div className="summary-cards">
@@ -108,7 +113,7 @@ export function CorrectionPreviewView({
         </table>
       </div>
 
-      {/* 셀 — 권역 × 세그먼트. 바뀐 칸은 굵게. */}
+      {/* 셀 — 권역 × 세그먼트. 바뀐 칸은 굵게. CAGR·밴드는 전 → 후(§5.7 조각 2). */}
       <h5 className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-3 mb-1">{t("cellsTitle")}</h5>
       {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
@@ -120,6 +125,7 @@ export function CorrectionPreviewView({
               <th scope="col">{t("colSegment")}</th>
               <th scope="col">{t("colCell2026")}</th>
               <th scope="col">{t("colCagr")}</th>
+              {hasBand && <th scope="col">{t("colBand")}</th>}
               <th scope="col">{t("colCell2030")}</th>
             </tr>
           </thead>
@@ -132,7 +138,24 @@ export function CorrectionPreviewView({
                   {c.from.toFixed(3)} →{" "}
                   <strong className={c.from === c.to ? "" : "text-[color:var(--accent)]"}>{c.to.toFixed(3)}</strong>
                 </td>
-                <td className={mono}>{(c.cagr * 100).toFixed(1)}%</td>
+                <td className={mono}>
+                  <strong className={c.cagr === c.cagrFrom ? "" : "text-[color:var(--accent)]"}>
+                    {(c.cagr * 100).toFixed(1)}%
+                  </strong>
+                  {(c.cagrFrom ?? c.cagr) !== c.cagr && ` (← ${((c.cagrFrom ?? c.cagr) * 100).toFixed(1)}%)`}
+                </td>
+                {hasBand && (
+                  <td className={mono}>
+                    {c.band ? (
+                      <>
+                        <strong className="text-[color:var(--accent)]">{bandText(c.band.to)}</strong>
+                        <span className="text-[color:var(--muted-fg)]"> (← {bandText(c.band.from)})</span>
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                )}
                 <td className={mono}>
                   {c.proj2030From.toFixed(3)} → <strong>{c.proj2030To.toFixed(3)}</strong>
                 </td>

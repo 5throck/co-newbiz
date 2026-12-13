@@ -639,15 +639,21 @@ describe("미리보기와 저장이 다른 수를 낼 수 없다 (§5.5, F3)", (
     ).toBe(false);
     expect(canSaveCorrection({ ...base, body: '{"changes":[1]}', changeCount: 0 })).toBe(false);
 
-    // 그리고 화면의 네 변경자는 모두 미리보기를 버린다(상태 없이 확인할 수 있는 유일한 층).
+    // 그리고 화면의 모든 초안 변경자는 미리보기를 버린다(상태 없이 확인할 수 있는 유일한 층).
     const src = readFileSync(
       new URL("../../app/web-next/components/stages/market/useSizingCorrection.ts", import.meta.url),
       "utf8",
     );
-    for (const fn of ["setAnchor", "setReason", "setWeight", "setMix"]) {
+    for (const fn of ["setAnchor", "setReason", "setWeight", "setMix", "setCellField"]) {
       const at = src.indexOf(`const ${fn} = (`);
       expect(at).toBeGreaterThan(-1);
       expect(src.slice(at, at + 160)).toContain("clearPreview();");
+    }
+    // 셀 표면의 세 변경자(§5.7 조각 2)는 위 검사를 통과하는 setCellField로 모인다.
+    for (const fn of ["setCagr", "setBandDown", "setBandUp"]) {
+      const at = src.indexOf(`const ${fn} = (`);
+      expect(at).toBeGreaterThan(-1);
+      expect(src.slice(at, at + 160)).toContain("setCellField(");
     }
   });
 });
@@ -677,5 +683,216 @@ describe("두 번째 보정 — 누적 기록 (§5.4)", () => {
     expect(m.regions.find((r: any) => r.code === "china").mix.seg_b).toBe(30);
     // 믹스 변경은 그 권역 셀만 재유도한다(4-3) — 다른 권역 셀은 불변.
     expect(m.baseline2026.apac_ex_china).toEqual({ seg_a: 0.8, seg_b: 0.8 });
+  });
+});
+
+// ── 조각 2 — 셀별 CAGR·밴드 오버라이드 (§5.7, §4.7) ──────────────────────────
+describe("셀별 CAGR 편집 — 보정 경로가 받는다 (§5.2·§5.7 조각 2, 4-4)", () => {
+  test("CAGR 하나만 바꾸면 셀은 그대로이고 파생 수치(바텀업·2030 규모)가 다시 계산된다", async () => {
+    const aid = seedBase();
+    const before = latestPayload(aid);
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 1,
+      reason: "중국 건설 세그먼트 성장률 리서치 반영",
+      changes: [{ kind: "cagr", region: "china", segment: "seg_a", to: 0.08 }],
+    });
+    expect(res.status).toBe(201);
+    const after = latestPayload(aid);
+    // 입력만 바뀐다 — 2026 셀·가중치·믹스는 불변(결정 1: 셀은 앵커·가중치·믹스에서 유도).
+    expect(after.matrix.cagrBase.china.seg_a).toBe(0.08);
+    expect(after.matrix.baseline2026).toEqual(before.matrix.baseline2026);
+    // 파생 수치는 전체 재계산된다(§5.3a) — 기준 버전 값과 다르다.
+    expect(after.matrix.consistency.bottomUpCagr).not.toBe(before.matrix.consistency.bottomUpCagr);
+    const expected = toCagrPct(
+      rollupCagr(
+        after.matrix.anchor.total,
+        after.matrix.baseline2026,
+        after.matrix.cagrBase,
+        ["china", "apac_ex_china"],
+        ["seg_a", "seg_b"],
+      ),
+    );
+    expect(after.matrix.consistency.bottomUpCagr).toBe(expected);
+    // 변경 기록은 전 → 후를 적는다.
+    expect(after.matrix.corrections[0].changes[0]).toMatchObject({
+      kind: "cagr",
+      region: "china",
+      segment: "seg_a",
+      from: 0.05,
+      to: 0.08,
+    });
+    // 셀 값은 그대로지만 기원은 사람이 넣은 값이다(§5.6 — 수치를 넣은 권역).
+    expect(after.matrix.regions.find((r: any) => r.code === "china").valueOrigin).toBe("user");
+  });
+
+  test("미리보기는 CAGR의 전 → 후를 함께 보여준다 — 저장 전에 그 수를 볼 수 있다", async () => {
+    const aid = seedBase();
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections/preview`, "POST", {
+      base_version_no: 1,
+      reason: "성장률 가정 조정",
+      changes: [{ kind: "cagr", region: "china", segment: "seg_a", to: 0.08 }],
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: { cells: any[] } };
+    const cell = body.data.cells.find((c) => c.region === "china" && c.segment === "seg_a");
+    expect(cell).toMatchObject({ cagr: 0.08, cagrFrom: 0.05 });
+    expect(versionCount(aid)).toBe(1); // 미리보기는 쓰지 않는다
+  });
+});
+
+describe("밴드 오버라이드 — 거부이지 고정이 아니다 (§4.7, 5-13·5-14)", () => {
+  test("5-14 음성 대조 — 0 ≤ down ≤ c ≤ up ≤ 0.25인 오버라이드는 저장되고 기록에 남는다", async () => {
+    const aid = seedBase();
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 1,
+      reason: "건설 세그먼트 변동성이 리서치와 다르다",
+      changes: [{ kind: "band", region: "china", segment: "seg_a", down: 0.02, up: 0.12 }],
+    });
+    expect(res.status).toBe(201);
+    const m = latestPayload(aid).matrix;
+    expect(m.bandOverrides["china|seg_a"]).toEqual({
+      down: 0.02,
+      up: 0.12,
+      reason: "건설 세그먼트 변동성이 리서치와 다르다",
+    });
+    // 기록은 두 경계의 앞뒤를 함께 진다(기본 밴드 0.025–0.0775 → 0.02–0.12).
+    expect(m.corrections[0].changes[0]).toMatchObject({
+      kind: "band",
+      region: "china",
+      segment: "seg_a",
+      from: 0.025,
+      to: 0.02,
+      band: {
+        from: { down: 0.025, up: 0.0775 },
+        to: { down: 0.02, up: 0.12 },
+        fromOverride: false,
+      },
+    });
+    // 밴드는 셀 값의 기원이 아니다 — 폴백 칩이 사라지지 않는다(§4.7).
+    expect(m.regions.find((r: any) => r.code === "china").valueOrigin).toBe("llm");
+    // 밴드가 셀 값·성장률을 바꾸지 않는다.
+    expect(m.cagrBase.china.seg_a).toBe(0.05);
+    expect(m.baseline2026.china.seg_a).toBe(1);
+  });
+
+  test("5-13 음성·양성 — 범위 밖 오버라이드는 고정 없이 거부되고 위반이 구체적으로 실린다", async () => {
+    const cases: Array<{ change: Record<string, unknown>; code: string }> = [
+      { change: { down: -0.02, up: 0.12 }, code: "BAND_RANGE" },
+      { change: { down: 0.02, up: 0.31 }, code: "BAND_RANGE" },
+      { change: { down: 0.09, up: 0.12 }, code: "BAND_ORDER" }, // down > c
+      { change: { down: 0.01, up: 0.03 }, code: "BAND_ORDER" }, // up < c
+    ];
+    for (const { change, code } of cases) {
+      const aid = seedBase();
+      const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+        base_version_no: 1,
+        reason: "범위 위반 확인",
+        changes: [{ kind: "band", region: "china", segment: "seg_a", ...change }],
+      });
+      expect(res.status).toBe(400);
+      const body = (await res.json()) as {
+        error: { code: string; details?: { violations?: Array<Record<string, unknown>> } };
+      };
+      expect(body.error.code).toBe("band_override_rejected");
+      const violations = body.error.details?.violations ?? [];
+      expect(violations.length).toBeGreaterThan(0);
+      expect(violations[0]).toMatchObject({ code, region: "china", segment: "seg_a" });
+      // 위반 문면은 숫자를 담는다 — 사람이 무엇이 얼마나 어긋났는지 안다.
+      expect(String(violations[0].detail)).toContain("china/seg_a");
+      // 쓰기가 없다: 버전 0개 추가, 감사 행 없음.
+      expect(versionCount(aid)).toBe(1);
+      expect(correctAuditCount(aid)).toBe(0);
+      // 미리보기도 같은 판정을 한다(§5.5 규칙 2 — 미리보기와 저장이 다를 수 없다).
+      const preview = await call(`/api/market-overview/analyses/${aid}/corrections/preview`, "POST", {
+        base_version_no: 1,
+        reason: "범위 위반 확인",
+        changes: [{ kind: "band", region: "china", segment: "seg_a", ...change }],
+      });
+      expect(preview.status).toBe(400);
+    }
+  });
+
+  test("밴드와 CAGR을 함께 보정하면 밴드는 보정 **후** CAGR에 대고 판정된다", async () => {
+    const aid = seedBase();
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 1,
+      reason: "성장률과 변동 폭을 함께 조정",
+      changes: [
+        { kind: "cagr", region: "china", segment: "seg_a", to: 0.1 },
+        { kind: "band", region: "china", segment: "seg_a", down: 0.02, up: 0.18 },
+      ],
+    });
+    expect(res.status).toBe(201);
+    const m = latestPayload(aid).matrix;
+    expect(m.cagrBase.china.seg_a).toBe(0.1);
+    expect(m.bandOverrides["china|seg_a"]).toMatchObject({ down: 0.02, up: 0.18 });
+    // 요청 순서가 판정을 바꾸지 않는다 — 같은 두 값을 뒤집어 보내도 같은 결과다.
+    const aid2 = seedBase();
+    const res2 = await call(`/api/market-overview/analyses/${aid2}/corrections`, "POST", {
+      base_version_no: 1,
+      reason: "성장률과 변동 폭을 함께 조정",
+      changes: [
+        { kind: "band", region: "china", segment: "seg_a", down: 0.02, up: 0.18 },
+        { kind: "cagr", region: "china", segment: "seg_a", to: 0.1 },
+      ],
+    });
+    expect(res2.status).toBe(201);
+    const m2 = latestPayload(aid2).matrix;
+    expect(m2.bandOverrides["china|seg_a"]).toMatchObject({ down: 0.02, up: 0.18 });
+    expect(m2.cagrBase.china.seg_a).toBe(0.1);
+  });
+
+  test("CAGR만 바꿔 기존 밴드가 성립하지 않게 되면 거부한다 — 밴드 변경을 함께 보내라는 뜻이다", async () => {
+    const aid = seedBase();
+    const first = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 1,
+      reason: "밴드 먼저",
+      changes: [{ kind: "band", region: "china", segment: "seg_a", down: 0.02, up: 0.06 }],
+    });
+    expect(first.status).toBe(201);
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 2,
+      reason: "성장률만 올린다",
+      changes: [{ kind: "cagr", region: "china", segment: "seg_a", to: 0.1 }],
+    });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: { code: string; details?: { violations?: any[] } } };
+    expect(body.error.code).toBe("band_override_rejected");
+    expect(body.error.details?.violations?.[0]).toMatchObject({
+      code: "BAND_ORDER",
+      region: "china",
+      segment: "seg_a",
+    });
+    expect(String(body.error.details?.violations?.[0].detail)).toContain("send the band change with this correction");
+    expect(versionCount(aid)).toBe(2); // 거부된 요청은 버전을 만들지 않는다
+    // 이어받은 오버라이드는 보정 버전에도 그대로 있다(입력이 아니면 손대지 않는다).
+    expect(latestPayload(aid).matrix.bandOverrides["china|seg_a"]).toMatchObject({ down: 0.02, up: 0.06 });
+  });
+
+  test("밴드 편집은 changelog·권역 노트에 두 경계로 남고, 기존 오버라이드의 변경도 기록된다", async () => {
+    const aid = seedBase();
+    await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 1,
+      reason: "1차 밴드",
+      changes: [{ kind: "band", region: "china", segment: "seg_a", down: 0.02, up: 0.12 }],
+    });
+    const second = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 2,
+      reason: "변동 폭 확대",
+      changes: [{ kind: "band", region: "china", segment: "seg_a", down: 0.01, up: 0.2 }],
+    });
+    expect(second.status).toBe(201);
+    const body = (await second.json()) as { data: { changelog: string } };
+    expect(body.data.changelog).toContain("밴드");
+    expect(body.data.changelog).toContain("0.02~0.12 → 0.01~0.2");
+    const m = latestPayload(aid).matrix;
+    // 두 번째 기록은 오버라이드에서 오버라이드로 — fromOverride가 참이다.
+    expect(m.corrections[1].changes[0]).toMatchObject({
+      kind: "band",
+      from: 0.02,
+      to: 0.01,
+      band: { from: { down: 0.02, up: 0.12 }, to: { down: 0.01, up: 0.2 }, fromOverride: true },
+    });
+    expect(m.regions.find((r: any) => r.code === "china").adjustment).toContain("밴드 seg_a");
   });
 });

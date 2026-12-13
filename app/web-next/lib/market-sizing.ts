@@ -204,12 +204,30 @@ export interface ExternalReferenceMatch {
  * (ADR-0005) 기록은 스냅샷과 같이 가야 하므로 페이로드가 저장소다. 감사는
  * `audit_log`에 따로 남는다(`market_sizing_analysis.correct`).
  */
+export type MatrixCorrectionChangeKind = "anchor" | "weight" | "mix" | "cagr" | "band";
+
+/** 문서화된 더 넓은 밴드의 두 경계(성장률 소수) — design §4.7. */
+export interface CagrBand {
+  down: number;
+  up: number;
+}
+
 export interface MatrixCorrectionChange {
-  kind: "anchor" | "weight" | "mix" | "cagr";
+  kind: MatrixCorrectionChangeKind;
   region?: string;
   segment?: string;
+  /**
+   * 바뀐 값의 앞뒤. `band`이면 `down` 경계다 — 두 경계는 `band`가 함께 진다
+   * (한 숫자로는 밴드를 말할 수 없다). 다른 종류는 그 값 자체다.
+   */
   from: number;
   to: number;
+  /**
+   * `band` 종류의 전체 앞뒤 (§5.7 조각 2). `from`은 **유효했던** 밴드(오버라이드가
+   * 없으면 기본 밴드 0.5c–1.55c)이고 `fromOverride`가 그 앞 상태가 문서화된
+   * 오버라이드였는지 말한다 — "기본 → 오버라이드"와 "오버라이드 변경"을 구분한다.
+   */
+  band?: { from: CagrBand; to: CagrBand; fromOverride: boolean };
   /** 비례 재정규화로 함께 움직인 값(조용한 재스케일 금지 — 전부 보인다). */
   renormalized?: Array<{ region: string; segment?: string; from: number; to: number }>;
 }
@@ -233,11 +251,14 @@ export interface MatrixCorrectionRecord {
 // import하지 않는다 — 계약 타입은 이 import 없는 스키마 모듈에 둔다.
 
 export interface CorrectionRequestChange {
-  kind: "anchor" | "weight" | "mix" | "cagr";
+  kind: MatrixCorrectionChangeKind;
   region?: string;
   segment?: string;
-  /** 새 값 — 가중치·믹스는 %, 앵커는 $B, CAGR은 소수(0–0.25). */
-  to: number;
+  /** 새 값 — 가중치·믹스는 %, 앵커는 $B, CAGR은 소수(0–0.25). `band`에는 없다. */
+  to?: number;
+  /** `band` 전용 — 새 밴드의 하한·상한(성장률 소수). §4.7 범위: 0 ≤ down ≤ c ≤ up ≤ 0.25. */
+  down?: number;
+  up?: number;
 }
 
 export interface CorrectionRequestBody {
@@ -274,8 +295,16 @@ export interface CorrectionPreviewCell {
   from: number;
   to: number;
   cagr: number;
+  /** CAGR 보정 전 값 — CAGR 칸이 "전 → 후"를 보일 수 있게(§5.7 조각 2). */
+  cagrFrom?: number;
   proj2030From: number;
   proj2030To: number;
+  /**
+   * 문서화된 밴드 오버라이드의 앞뒤 (§4.7·§5.7 조각 2) — 어느 쪽이든 오버라이드가
+   * 있는 셀에만 있다. `null`은 "오버라이드 없음"(기본 밴드 0.5c–1.55c)이라는 뜻이고,
+   * 기본 밴드 수치는 여기 싣지 않는다(`bandFor`가 저장 값에서 계산한다).
+   */
+  band?: { from: CagrBand | null; to: CagrBand | null };
 }
 
 /** 확인 전 사람이 보는 것 (§5.5) — 앞뒤 비교. */
@@ -442,6 +471,58 @@ export function bandFor(m: SizingMatrix, code: string, segment: string): { down:
   const o = m.bandOverrides?.[`${code}|${segment}`];
   if (o) return { down: o.down, base, up: o.up };
   return { down: base * 0.5, base, up: base * 1.55 };
+}
+
+// ── 밴드 오버라이드의 허용 범위 (design 2026-12-12-s1-consistency §4.7) ──────
+// 그 셀의 기본 CAGR을 c라 하면 `0 ≤ down ≤ c ≤ up ≤ 0.25`. 상한 0.25는 셀 CAGR의
+// 고정 상한이고, `down ≤ c ≤ up`은 "기본값이 밴드 안에 있다"는 밴드의 정의다.
+// 판정은 한 식이다 — 파이프라인(step 4가 LLM 제안을 거부할 때)과 보정 경로(사람의
+// 밴드 편집)가 **같은 식**을 본다. 범위 밖은 고정(clamp)하지 않고 거부한다:
+// 고정은 제안되지 않은 숫자를 서버가 만들어 저장하는 일이다.
+
+/** 밴드 상한 — 셀 CAGR의 고정 상한과 같다. */
+export const BAND_UP_MAX = 0.25;
+
+export function isBandInRange(down: number, up: number, base: number): boolean {
+  return down >= 0 && down <= base && base <= up && up <= BAND_UP_MAX;
+}
+
+export type BandViolationCode = "BAND_RANGE" | "BAND_ORDER";
+
+/**
+ * 밴드 위반 하나 — `detail`은 **영어 개발자 문면**이다. 화면 문구는 구조화된
+ * 필드(code·region·segment·down·up·base)에서 `errors.codes.band_override_rejected`
+ * 와 `stages.s1.sizingCorrection.band*` 카탈로그 키가 만든다(정합 위반 문장과 달리
+ * 여기서는 사람이 읽는 문장을 서버가 만들지 않는다 — i18n 규칙).
+ */
+export interface BandViolation {
+  code: BandViolationCode;
+  region: string;
+  segment: string;
+  down: number;
+  up: number;
+  base: number;
+  detail: string;
+}
+
+const bandFmt = (v: number): string => String(Math.round(v * 1e6) / 1e6);
+
+/** `0 ≤ down ≤ c ≤ up ≤ 0.25`를 네 조건으로 나눠 각 위반을 돌려준다(경계 포함). */
+export function checkBandOverride(
+  region: string,
+  segment: string,
+  down: number,
+  up: number,
+  base: number,
+): BandViolation[] {
+  const out: BandViolation[] = [];
+  const at = (code: BandViolationCode, detail: string) =>
+    out.push({ code, region, segment, down, up, base, detail: `${region}/${segment}: ${detail}` });
+  if (!(down >= 0)) at("BAND_RANGE", `band down ${bandFmt(down)} < 0`);
+  if (!(up <= BAND_UP_MAX)) at("BAND_RANGE", `band up ${bandFmt(up)} > ${BAND_UP_MAX}`);
+  if (!(down <= base)) at("BAND_ORDER", `band down ${bandFmt(down)} > base CAGR ${bandFmt(base)}`);
+  if (!(base <= up)) at("BAND_ORDER", `band up ${bandFmt(up)} < base CAGR ${bandFmt(base)}`);
+  return out;
 }
 
 // ── 저장 전 정합 점검 (design 2026-12-12-s1-consistency 결정 3) ─────────────

@@ -16,7 +16,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!prep.ok) return prep.response;
 
   const result = buildCorrection(prep.base.payload, prep.base.request);
-  if (!result.ok) return fail(400, result.code, result.message);
+  if (!result.ok) return fail(400, result.code, result.message, result.details);
 
   return ok(result.outcome.preview, 200, {
     preview: true,
