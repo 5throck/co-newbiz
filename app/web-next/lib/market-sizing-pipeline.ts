@@ -64,6 +64,7 @@ import {
   checkMatrixConsistency,
   checkSegmentAxis,
   markDegenerateRegions,
+  weightedMeanCagrOfCells,
   type AnchorSource,
   type SizingMatrix,
 } from "./market-sizing.ts";
@@ -1132,7 +1133,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // related_industry_id라는 실제 FK를 갖고 있으므로 industry_id로 직접
     // 조회한다 — chainDirection의 LLM 제안(relatedIndustries)은 신규 큐레이션
     // 후보를 사람에게 보여주는 용도로만 남기고, 정량 앵커 산출에는 쓰지 않는다.
-    const demandRefs: Array<{ name: string; total: number | null; cagr: number | null }> = [];
+    const demandRefs: Array<{ name: string; total: number | null; cagr: number | null; shrinking: number }> = [];
     for (const c of curatedForwardDemand) {
       const pv = db
         .query(
@@ -1146,28 +1147,40 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       try {
         const mx = (
           JSON.parse(pv.payload) as {
-            matrix?: { anchor?: { total?: number }; cagrBase?: Record<string, Record<string, number>> };
+            matrix?: {
+              anchor?: { total?: number };
+              baseline2026?: Record<string, Record<string, number>>;
+              cagrBase?: Record<string, Record<string, number>>;
+            };
           }
         ).matrix;
         const total = mx?.anchor?.total ?? null;
-        const cells = mx?.cagrBase
-          ? Object.values(mx.cagrBase)
-              .flatMap((o) => Object.values(o))
-              .filter((n) => typeof n === "number" && n > 0)
-          : [];
-        const cagr = cells.length > 0 ? cells.reduce((a, b) => a + b, 0) / cells.length : null;
-        demandRefs.push({ name: c.related_industry_name, total, cagr });
+        // 셀 규모 가중 평균 — 무가중 평균은 매출의 90%를 가진 셀과 0.5%짜리 셀을 같은
+        // 무게로 셌다. 가중치는 같은 매트릭스의 2026년 셀 값이고, 부호 필터는 없다
+        // (design 2026-12-13-forward-demand-growth-weighted-mean, DEC-20261213-04).
+        const wm = weightedMeanCagrOfCells(mx);
+        demandRefs.push({ name: c.related_industry_name, total, cagr: wm.value, shrinking: wm.shrinkingCells });
       } catch {
         /* 개별 산업 파싱 실패 — 건너뜀 */
       }
     }
+    // 방법은 블록 머리에 한 번만 밝히고, 줄마다 반복하지 않는다(산업이 여럿일 때 문장이
+    // 값보다 길어지면 읽히지 않는다). 값이 없을 때만 줄에 사유를 붙인다. 채택된 셀에
+    // 0% 이하(축소) 세그먼트가 있으면 한 문장을 더 붙인다 — 혼합 부호 평균을 "그 산업의
+    // 성장률"로 오독하면 축소 시장이 사라진 것처럼 읽힌다.
     const demandLine =
       demandRefs.length > 0
-        ? `\n\n[수요 측 근거 — 전방/전전방 산업의 완료 분석값] 이 산업들의 수요가 대상 산업 매출을 견인하는 구조로 앵커·성장률을 산정하세요:\n` +
+        ? `\n\n[수요 측 근거 — 전방/전전방 산업의 완료 분석값] 이 산업들의 수요가 대상 산업 매출을 견인하는 구조로 앵커·성장률을 산정하세요. 성장률은 그 산업의 2026년 권역×세그먼트 셀 규모(baseline2026)로 가중한 평균입니다 — 셀마다 무게가 같지 않고, 부호와 무관하게 가중치가 있는 CAGR 셀을 모두 셉니다.` +
+          (demandRefs.some((d) => d.shrinking > 0)
+            ? " 포함된 CAGR 셀 가운데 0% 이하(축소) 세그먼트가 있어 그 무게만큼 평균이 낮아집니다."
+            : "") +
+          `\n` +
           demandRefs
             .map(
               (d) =>
-                `- ${d.name}: 시장규모 ${d.total != null ? `$${d.total.toFixed(2)}B` : "미측정"}, 성장률 ${d.cagr != null ? `${(d.cagr * 100).toFixed(1)}%` : "미측정"}`,
+                `- ${d.name}: 시장규모 ${d.total != null ? `$${d.total.toFixed(2)}B` : "미측정"}, 성장률 ${
+                  d.cagr != null ? `${(d.cagr * 100).toFixed(1)}%` : "미측정(가중할 2026년 셀 없음)"
+                }`,
             )
             .join("\n")
         : "";

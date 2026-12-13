@@ -1738,6 +1738,103 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(Math.round(cellsTotal(empty.matrix.baseline2026) * 1000)).toBe(12000);
   });
 
+  // ── design 2026-12-13-forward-demand-growth-weighted-mean — 셀 규모 가중 평균 ──
+  // 전방 산업 payload를 직접 심고(파이프라인 경유 없음) 프롬프트 캡처로만 검증한다.
+  // 값 자체의 산술은 demand-growth-weighted-mean.test.ts가 순수 함수로 고정한다.
+  const insertDemandRef = (nameKo: string, payload: Record<string, unknown>, analysisName: string): { aid: string } => {
+    const { aid, industryId } = insertAnalysis(analysisName);
+    const demandInd = ulid();
+    db.run("INSERT INTO md_industry (id, name_ko, name_en, created_at) VALUES (?,?,?,?)", [
+      demandInd,
+      nameKo,
+      nameKo,
+      NOW,
+    ]);
+    const demandAid = ulid();
+    db.run("INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at) VALUES (?,?,?,?,?)", [
+      demandAid,
+      demandInd,
+      "completed",
+      "test",
+      NOW,
+    ]);
+    db.run(
+      "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
+      [ulid(), demandAid, 1, JSON.stringify(payload), "test", NOW],
+    );
+    db.run(
+      "INSERT INTO proxy_link (id, from_industry_id, to_industry_id, hop_type, coefficient, evidence_ref, relation, hop_distance, status) VALUES (?,?,?,?,?,?,?,?,?)",
+      [ulid(), industryId, demandInd, "engineering", 1.0, "test", "전방", 1, "active"],
+    );
+    return { aid };
+  };
+  const promptOf = (prompts: string[], mark: string): string => {
+    const hits = prompts.filter((p) => p.includes(mark));
+    expect(hits).toHaveLength(1);
+    return hits[0];
+  };
+
+  test("전방 수요 성장률 — 2026 셀 규모 가중 평균이 세 소비처 프롬프트에 실리고, 축소 세그먼트 문장이 붙는다", async () => {
+    llmStub.json = stubCompletion();
+    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    // 설계 §3.4 예시 1 — china×construction 9.0B@4%, china×mining 0.5B@20%,
+    // europe×other 0.5B@2%, europe×mining 1.0B@−4%(축소).
+    // 가중 = 0.43/11.0 = 3.909…% / 전셀 단순 평균 = 5.5% / 양수만 단순 평균 = 8.7%.
+    const { aid } = insertDemandRef(
+      "가중 평균 수요처 산업",
+      {
+        matrix: {
+          anchor: { total: 11.0 },
+          baseline2026: {
+            china: { construction: 9.0, mining: 0.5 },
+            europe: { other: 0.5, mining: 1.0 },
+          },
+          cagrBase: {
+            china: { construction: 0.04, mining: 0.2 },
+            europe: { other: 0.02, mining: -0.04 },
+          },
+        },
+      },
+      "가중 평균 소비처 스텁 산업",
+    );
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const prompts = llmStub.prompts;
+    for (const mark of [STEP3_PROMPT_MARK, STEP4_PROMPT_MARK, "3개 소스 관점에서"]) {
+      const prompt = promptOf(prompts, mark);
+      expect(prompt).toContain("[수요 측 근거");
+      expect(prompt).toContain("가중 평균 수요처 산업");
+      expect(prompt).toContain("시장규모 $11.00B");
+      expect(prompt).toContain("성장률 3.9%");
+      // 방법 표기 — 무엇으로 가중했고 부호 필터가 없다는 사실을 블록 머리가 밝힌다.
+      expect(prompt).toContain("가중한 평균입니다");
+      expect(prompt).toContain("baseline2026");
+      expect(prompt).toContain("부호와 무관하게 가중치가 있는 CAGR 셀을 모두 셉니다");
+      // 축소 세그먼트를 포함한 사실 — 혼합 부호 평균을 성장률로 오독하지 않게 한다.
+      expect(prompt).toContain("0% 이하(축소) 세그먼트가 있어 그 무게만큼 평균이 낮아집니다");
+      // 무가중 평균(양수만 8.7% / 전셀 5.5%)이 남은 경로가 없다.
+      expect(prompt).not.toContain("성장률 8.7%");
+      expect(prompt).not.toContain("성장률 5.5%");
+    }
+  });
+
+  test("전방 수요 성장률 열화 — baseline2026이 없는 레거시 payload는 미측정 사유를 인쇄하고 실행은 계속된다", async () => {
+    llmStub.json = stubCompletion();
+    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    const { aid } = insertDemandRef(
+      "레거시 수요처 산업",
+      { matrix: { anchor: { total: 5.5 }, cagrBase: { china: { seg_a: 0.08, seg_b: 0.06 } } } },
+      "레거시 소비처 스텁 산업",
+    );
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const prompt = promptOf(llmStub.prompts, STEP4_PROMPT_MARK);
+    expect(prompt).toContain("[수요 측 근거");
+    expect(prompt).toContain("시장규모 $5.50B");
+    expect(prompt).toContain("성장률 미측정(가중할 2026년 셀 없음)");
+    // 가중치가 없으므로 단순 평균으로 되돌아가지도, 축소 문장을 붙이지도 않는다.
+    expect(prompt).not.toContain("성장률 7.0%");
+    expect(prompt).not.toContain("0% 이하(축소) 세그먼트");
+  });
+
   test("권역별 기계 산출 노트 — 정규화 가중치·가중치 획득 경로(발췌 있음/없음/폴백)·셀 구성 사실, 뒤에 검증 전 접미", async () => {
     // 발췌 있음 — 가중치 획득 경로는 "웹 발췌 맥락 기반 LLM 추정".
     llmStub.json = stubWith(cleanRegions, distinctCagr);
