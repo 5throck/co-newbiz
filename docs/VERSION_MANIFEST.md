@@ -1,6 +1,6 @@
 # VERSION_MANIFEST.md
 
-**Generated**: 2026-12-13T19:55:57.511Z
+**Generated**: 2026-12-13T21:16:30.216Z
 **Manifest Version**: 1.0
 **Location**: docs/VERSION_MANIFEST.md
 
@@ -305,7 +305,7 @@
 | import-benchmark-cases.ts | 1.0.0 | scripts/co-newbiz/import-benchmark-cases.ts | fs |
 | index.ts | 1.3.0 | scripts/co-newbiz/jobs/index.ts | N/A |
 | inventory.ts | 1.0.0 | scripts/eval/inventory.ts | fs, js-yaml, path, zod |
-| job-worker.ts | 1.0.0 | scripts/co-newbiz/job-worker.ts | N/A |
+| job-worker.ts | 1.1.0 | scripts/co-newbiz/job-worker.ts | N/A |
 | kofia.ts | 1.0.0 | scripts/co-newbiz/jobs/collect/kofia.ts | N/A |
 | korean.ts | 1.0.0 | scripts/humanize/tests/fixtures/korean.ts | N/A |
 | kosis-units.ts | 1.0.2 | scripts/co-newbiz/kosis-units.ts | N/A |

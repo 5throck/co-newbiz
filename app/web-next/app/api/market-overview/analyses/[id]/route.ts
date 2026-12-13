@@ -11,6 +11,7 @@ import {
   type SizingMatrix,
 } from "../../../../../lib/market-sizing.ts";
 import { readPropagationItems } from "../../../../../lib/sizing-propagation.ts";
+import { latestPropagationBatchForAnalysis } from "../../../../../lib/sizing-propagation-batch.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -65,10 +66,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return { ...v, payload, legacyWarnings: legacyWarningsOf(payload) };
   });
 
-  return ok({ ...analysis, versions: versionsWithParsed, propagation: readPropagationItems(db, id) }, 200, {
-    status: analysis.status,
-    versions: versionsWithParsed.length,
-  });
+  return ok(
+    {
+      ...analysis,
+      versions: versionsWithParsed,
+      propagation: readPropagationItems(db, id),
+      // 일괄 반영(§6.6) — 이 분석이 마지막으로 참여한 배치의 산업별 진행. 행 상태는
+      // `execution_job.status`에서 읽는다(사본 없음). 패널은 새 폴링 기법을 만들지 않고
+      // 이미 있는 3초 주기(작업 진행 중)를 그대로 쓴다.
+      propagation_batch: latestPropagationBatchForAnalysis(db, id),
+    },
+    200,
+    { status: analysis.status, versions: versionsWithParsed.length },
+  );
 }
 
 // 레거시 저장 매트릭스 경고(design 2026-12-12-s1-consistency §4.5 — 차단 없는

@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
-// @version 1.0.0
+// @version 1.1.0 (2026-12-14: non-retryable failures — LLM 429 / open provider breaker — are
+// confirmed on the first attempt (`failJob(..., { noRetry: true })`) instead of being requeued
+// into the same rate limit; design 2026-12-12-s1-consistency-design §10.9.)
 //
 // job-worker — 독립 병렬 실행 계층의 자식 프로세스 진입점 (design
 // 2026-09-19-sim-engine-runtime-separation §3, 승인 2026-09-19 1단계).
@@ -28,6 +30,7 @@ import {
   claimNextJob,
   completeJob,
   failJob,
+  isNonRetryableJobError,
   reclaimStaleJobs,
   type ExecutionJobRow,
   type ResourceClass,
@@ -92,7 +95,11 @@ async function main(): Promise<number> {
       console.info(`[job-worker] succeeded ${job.id}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      const { requeued } = failJob(db, job.id, timedOut ? `timeout: ${msg}` : msg);
+      // 결정적 실패(예: LLM 429 / 차단기 열림)는 재시도해도 같은 결과다 — 즉시 확정한다
+      // (재큐는 지연이 없어 곧바로 같은 429를 다시 맞는 것과 같다).
+      const { requeued } = failJob(db, job.id, timedOut ? `timeout: ${msg}` : msg, {
+        noRetry: isNonRetryableJobError(err),
+      });
       console.error(
         `[job-worker] failed ${job.id} attempt=${job.attempt} (${requeued ? "requeued" : "final"}): ${msg}`,
       );
