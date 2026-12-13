@@ -3827,6 +3827,65 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/market-overview/analyses/{id}/corrections:
+    post:
+      operationId: correctMarketAnalysis
+      summary: >-
+        Apply a person's correction (anchor, region weight, segment mix, cell CAGR) as a new
+        version N+1 — every cell and derived number is recomputed server-side and the stored
+        matrix must pass the pre-save consistency gate (analyst+).
+      tags:
+        - Analysis
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketSizingCorrectionRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: base_version_no is stale, or the analysis is not completed / is re-running.
+        '422':
+          description: The recomputed matrix failed the consistency gate; details.violations lists each violation. Nothing is written.
+
+  /api/market-overview/analyses/{id}/corrections/preview:
+    post:
+      operationId: previewMarketAnalysisCorrection
+      summary: >-
+        Compute what a correction would store (before/after allocation, cells, totals and the
+        consistency gate result) without writing anything (analyst+).
+      tags:
+        - Analysis
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketSizingCorrectionRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: base_version_no is stale, or the analysis is not completed / is re-running.
+
   /api/market-overview/analyses/{id}/competitive:
     put:
       operationId: putMarketAnalysisCompetitive
@@ -11761,6 +11820,40 @@ components:
           schema:
             $ref: '#/components/schemas/Envelope'
   schemas:
+    MarketSizingCorrectionRequest:
+      type: object
+      description: >-
+        Person correction body (design 2026-12-12-s1-consistency §5.2). Both the preview and
+        the save route take the same body; the save route recomputes every cell and derived
+        number from these inputs and refuses (422) when the stored result fails the
+        consistency gate.
+      required: [base_version_no, reason, changes]
+      properties:
+        base_version_no:
+          type: integer
+          description: Optimistic concurrency — the version number the caller saw. A stale value is 409 base_version_stale.
+        reason:
+          type: string
+          description: Why the numbers change (required, non-empty) — stored in the version's change record and the region note.
+        changes:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [kind, to]
+            properties:
+              kind:
+                type: string
+                enum: [anchor, weight, mix, cagr]
+              region:
+                type: string
+                description: Region code (required for weight/mix/cagr).
+              segment:
+                type: string
+                description: Segment code (required for mix/cagr).
+              to:
+                type: number
+                description: New value — weight/mix in percent (0-100), anchor in $B (>0), CAGR as a fraction (0-0.25).
     GreenfieldAssessmentSave:
       type: object
       description: S5 save body (ADR-0173 slice 1). Omitted keys keep the stored value.

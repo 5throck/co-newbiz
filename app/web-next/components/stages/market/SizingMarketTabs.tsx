@@ -7,6 +7,7 @@ import { competitiveColPct } from "./constants.ts";
 import { ColGroup } from "../../ui.tsx";
 import { CompetitiveInputForm } from "./CompetitiveInputForm.tsx";
 import { AnchorChart, RegionWeightDonut, SegmentMixStack, RegionTable } from "./SizingCharts.tsx";
+import { SizingCorrectionPanel } from "./SizingCorrectionPanel.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
 import { useState, useEffect } from "react";
 import {
@@ -409,6 +410,9 @@ export function SizingAllocationTab({ ctx }: { ctx: SizingReportState }) {
             </div>
           </div>
           <RegionTable matrix={matrix} />
+          {/* 사람 보정 (design 2026-12-12-s1-consistency §5) — 입력만 바꾸고 전부
+              재계산한다. 분석가 이상에게만 열린다(useSizingCorrection의 ready). */}
+          <SizingCorrectionPanel ctx={ctx} />
         </StepSection>
       )}
     </>

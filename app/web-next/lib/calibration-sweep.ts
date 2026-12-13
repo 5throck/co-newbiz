@@ -229,11 +229,18 @@ export interface OvershootSignal {
 export function buildOvershootSignal(input: {
   ourCagrPct: number;
   externalCagrPct: number;
-  acceptedImpacts: number[];
+  acceptedImpacts?: number[];
+  /** 이미 합산된 수용 impact 합(%p, 1자리) — 드라이버 수용 집합을 다시 읽지 않고
+   *  재계산하는 경로(사람 보정, design 2026-12-12-s1-consistency §5.3a)가 같은
+   *  산술을 쓰게 한다. 주어지면 acceptedImpacts보다 우선한다. */
+  acceptedImpactSumPct?: number;
   runStartFeasibleRatio?: number | null;
 }): OvershootSignal | null {
   if (!(input.externalCagrPct > 0)) return null;
-  const acceptedImpactSumPct = Math.round(input.acceptedImpacts.reduce((a, v) => a + v, 0) * 10) / 10;
+  const acceptedImpactSumPct =
+    typeof input.acceptedImpactSumPct === "number"
+      ? input.acceptedImpactSumPct
+      : Math.round((input.acceptedImpacts ?? []).reduce((a, v) => a + v, 0) * 10) / 10;
   const neededUpliftPct = Math.round(Math.abs(input.externalCagrPct - input.ourCagrPct) * 10) / 10;
   const plausibleCapPct = Math.round(neededUpliftPct * PLAUSIBILITY_CAP_MULTIPLE * 10) / 10;
   return {

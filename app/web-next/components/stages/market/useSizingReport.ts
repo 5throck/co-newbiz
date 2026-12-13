@@ -229,6 +229,7 @@ export function useSizingReport({
     detail,
     rerunStarted,
     analysisId,
+    versionNo,
     setRerunError,
     setRerunStarted,
     rerunError,
