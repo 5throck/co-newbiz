@@ -4,37 +4,93 @@
 import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
-import { notFound, ok } from "../../../../../../lib/envelope.ts";
+import { fail, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { runSizingPipeline, cancelPendingDependents } from "../../../../../../lib/market-sizing-pipeline.ts";
+import { markPropagationRerunStarted } from "../../../../../../lib/sizing-propagation.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Re-analysis requires the analyst role or higher." });
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "Re-analysis requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   const db = getDb();
 
+  // 가치사슬 전파 (design §6.3, 결정 5 조각 1 ③) — 패널의 "반영" 버튼은 이 재분석을
+  // `propagation_item_id`와 함께 부른다. 본문은 선택이고, 없으면 오늘과 똑같이 동작한다
+  // (기존 호출자 호환). 갱신은 **사람이 시작한다** — 자동 재분석은 어디에도 없다.
+  const body = (await request.json().catch(() => null)) as { propagation_item_id?: unknown } | null;
+  const propagationItemId = typeof body?.propagation_item_id === "string" ? body.propagation_item_id.trim() : "";
+  let propagationItem: { id: string; analysis_id: string; state: string } | null = null;
+  if (propagationItemId) {
+    propagationItem = db
+      .query("SELECT id, analysis_id, state FROM market_sizing_propagation WHERE id = ?")
+      .get(propagationItemId) as { id: string; analysis_id: string; state: string } | null;
+    // 없는 항목과 남의 분석 항목을 구분해 알리지 않는다(404-not-403 — api-spec 규칙).
+    if (!propagationItem || propagationItem.analysis_id !== id) return notFound();
+    if (propagationItem.state !== "open") {
+      return fail(
+        409,
+        "propagation_item_closed",
+        `This propagation item is already ${propagationItem.state} — nothing to start.`,
+        { state: propagationItem.state },
+      );
+    }
+  }
+
   const analysis = db
-    .query("SELECT id, status, industry_id, after_analysis_id, rerun_in_progress FROM market_sizing_analysis WHERE id = ?")
-    .get(id) as { id: string; status: string; industry_id: string; after_analysis_id: string | null; rerun_in_progress: number } | null;
+    .query(
+      "SELECT id, status, industry_id, after_analysis_id, rerun_in_progress FROM market_sizing_analysis WHERE id = ?",
+    )
+    .get(id) as {
+    id: string;
+    status: string;
+    industry_id: string;
+    after_analysis_id: string | null;
+    rerun_in_progress: number;
+  } | null;
   if (!analysis) return notFound();
+  const now = new Date().toISOString();
+  // 항목 전이(`open → rerun_started`) + 감사 — 호출하는 쪽이 트랜잭션을 소유한다.
+  const markItemStarted = (when: string) => {
+    if (!propagationItem) return;
+    markPropagationRerunStarted(db, propagationItem.id, id);
+    appendAudit(db, {
+      actor: ctx.userId,
+      action: "market_sizing_propagation.rerun_started",
+      target: propagationItem.id,
+      now: when,
+    });
+  };
+  // **조기 반환 경로도 항목을 전이한다.** 이미 실행·대기 중인 분석의 저장이 곧 이
+  // 항목을 닫으므로(`completeAndChainPropagation`는 `rerun_started`만 닫는다), 여기서
+  // 열어 두면 항목은 영영 열린 채 남아 패널에서 사라지지 않는다(재분석 중 = 사실).
+  // 새 오류 코드로 거절하지 않는 이유: 사용자가 할 수 있는 일이 "무시"밖에 없어지고,
+  // 애초에 데이터는 이 실행으로 실제 갱신된다.
+  const reuseStarted = () => {
+    if (!propagationItem) return;
+    db.transaction(() => markItemStarted(now))();
+  };
   if (analysis.status === "in_progress") {
+    reuseStarted();
     return ok({ analysis_id: id, status: "in_progress", reused: true }, 200, { alreadyRunning: true });
   }
   if (analysis.status === "pending") {
     // 대기 중인 연계 분석을 rerun으로 띄워넘을 수 없다 — 앵커 완료 후 직렬 시작이 계약이다.
+    reuseStarted();
     return ok({ analysis_id: id, status: "pending", reused: true }, 200, { alreadyQueued: true });
   }
   if (analysis.rerun_in_progress) {
     // 보호 모드 재분석 도중엔 status가 'completed'로 그대로 남아 위 in_progress
     // 체크를 통과한다 — 이 플래그를 따로 안 보면 같은 분석에 두 번째 파이프라인
     // 실행이 겹쳐 붙어(current_step 경쟁, 버전 중복) 돌아갈 수 있다.
+    reuseStarted();
     return ok({ analysis_id: id, status: "completed", reused: true }, 200, { alreadyRunning: true });
   }
 
-  const now = new Date().toISOString();
   // 루트 재분석 시작 시 이전 세대의 대기 연계는 모두 취소한다(백엔드 패널 P1-4 —
   // 좀비 대기 방지). 재분석 완료 후 사용자가 모달에서 다시 선택한다.
   cancelPendingDependents(db, id, "루트 재분석으로 대기 취소 — 재분석 완료 후 다시 선택하세요.");
@@ -47,22 +103,27 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 새 버전으로 "교체"한다. 완료된 적 없는(failed, 버전 없음) 분석은 보호할
   // 기존 데이터가 없으므로 기존 방식(즉시 in_progress 전환)을 유지한다.
   const protectPriorVersion = analysis.status === "completed";
-  if (protectPriorVersion) {
-    // current_step도 0으로 되돌린다 — 안 그러면 지난 실행에서 8(완료)로 남아있던
-    // 값이 이번 재분석 진행률로 잘못 읽힌다(1단계가 실제로 advance()를 부를
-    // 때까지 "8/8"로 보이는 구간이 생김). status/completed_at과 달리
-    // current_step은 진행률 표시에만 쓰여 보호할 이유가 없다.
-    db.run(
-      "UPDATE market_sizing_analysis SET rerun_in_progress = 1, error_message = NULL, started_at = ?, current_step = 0 WHERE id = ?",
-      [now, id],
-    );
-  } else {
-    db.run(
-      "UPDATE market_sizing_analysis SET status = 'in_progress', current_step = 0, completed_at = NULL, started_at = ? WHERE id = ?",
-      [now, id],
-    );
-  }
-  appendAudit(db, { actor: ctx.userId, action: "market_sizing_analysis.rerun", target: id, now });
+  // 분석 상태 변경·항목 전이(`open → rerun_started`)·감사는 **한 트랜잭션**이다 —
+  // "항목은 재분석 중인데 분석은 시작되지 않은" 상태가 남지 않는다.
+  db.transaction(() => {
+    if (protectPriorVersion) {
+      // current_step도 0으로 되돌린다 — 안 그러면 지난 실행에서 8(완료)로 남아있던
+      // 값이 이번 재분석 진행률로 잘못 읽힌다(1단계가 실제로 advance()를 부를
+      // 때까지 "8/8"로 보이는 구간이 생김). status/completed_at과 달리
+      // current_step은 진행률 표시에만 쓰여 보호할 이유가 없다.
+      db.run(
+        "UPDATE market_sizing_analysis SET rerun_in_progress = 1, error_message = NULL, started_at = ?, current_step = 0 WHERE id = ?",
+        [now, id],
+      );
+    } else {
+      db.run(
+        "UPDATE market_sizing_analysis SET status = 'in_progress', current_step = 0, completed_at = NULL, started_at = ? WHERE id = ?",
+        [now, id],
+      );
+    }
+    if (propagationItem) markItemStarted(now);
+    appendAudit(db, { actor: ctx.userId, action: "market_sizing_analysis.rerun", target: id, now });
+  })();
 
   void runSizingPipeline(db, id).catch((err) => {
     console.error("market-sizing pipeline rerun failed:", err);
@@ -70,10 +131,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     try {
       if (protectPriorVersion) {
         // status/completed_at은 손대지 않는다 — 이전 완료 버전이 계속 "최신"으로 보인다.
-        db.run(
-          "UPDATE market_sizing_analysis SET rerun_in_progress = 0, error_message = ? WHERE id = ?",
-          [(err instanceof Error ? err.message : String(err)).slice(0, 2000), id],
-        );
+        db.run("UPDATE market_sizing_analysis SET rerun_in_progress = 0, error_message = ? WHERE id = ?", [
+          (err instanceof Error ? err.message : String(err)).slice(0, 2000),
+          id,
+        ]);
       } else {
         db.run(
           "UPDATE market_sizing_analysis SET status = 'failed', error_message = ? WHERE id = ? AND status = 'in_progress'",
@@ -85,5 +146,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
   });
 
-  return ok({ analysis_id: id, status: protectPriorVersion ? "completed" : "in_progress" }, 200, { rerun: true, rerunInProgress: protectPriorVersion });
+  return ok({ analysis_id: id, status: protectPriorVersion ? "completed" : "in_progress" }, 200, {
+    rerun: true,
+    rerunInProgress: protectPriorVersion,
+  });
 }

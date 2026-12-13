@@ -681,6 +681,36 @@ export function segmentsOf(m: Pick<SizingMatrix, "segments">): ReadonlyArray<{ c
   return m.segments ?? SEGMENTS;
 }
 
+// ── 외부 세그먼트 참조 정합 (design §6.4 (나) — 형제 점검) ──
+// 저장된 코드 목록(S2 대상 범위·진입시장 segment_tags) ⊆ 고정 버전의 축.
+// **저장을 막지 않는다** — 레거시 행과 자동 연결이 옮겨간 기회는 읽을 때 판정해
+// 화면이 알린다(§6.5: 같은 비차단 경고 자리). 서버는 코드만 돌려주고 문구는
+// 화면 카탈로그가 소유한다(i18n).
+export interface SegmentReferenceViolation {
+  code: string;
+  /** 개발자용 영어 문면 — 사용자 문구는 카탈로그가 만든다. */
+  detail: string;
+}
+
+export function checkSegmentReferences(
+  stored: readonly string[],
+  axis: ReadonlyArray<{ code: string; label: string }>,
+): SegmentReferenceViolation[] {
+  const known = new Set((axis ?? []).map((s) => s.code));
+  const seen = new Set<string>();
+  const violations: SegmentReferenceViolation[] = [];
+  for (const code of stored ?? []) {
+    if (typeof code !== "string") continue;
+    const trimmed = code.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    if (!known.has(trimmed)) {
+      violations.push({ code: trimmed, detail: `Stored segment code is not in the pinned version's axis: ${trimmed}` });
+    }
+  }
+  return violations;
+}
+
 /** Region total in year `yearIndex` (0 = baseline 2026), compounding per-cell CAGRs. */
 export function regionTotal(
   m: SizingMatrix,

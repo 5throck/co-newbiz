@@ -98,7 +98,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<Envelope<T>
     throw new ApiError(
       res.status,
       code,
-      resolveApiErrorText(code, body.error?.message ?? "Request failed."),
+      resolveApiErrorText(code, body.error?.message ?? "Request failed.", body.error?.details),
       body.meta ?? {},
       body.error?.details ?? {},
     );

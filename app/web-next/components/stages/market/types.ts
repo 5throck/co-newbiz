@@ -1,6 +1,63 @@
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import type { SizingMatrix } from "../../../lib/market-sizing.ts";
 
+/** 가치사슬 전파 항목 (design 2026-12-12-s1-consistency §6.3) — 서버 라우트가
+ *  그대로 내려보내는 표시용 행. 데이터 계약을 .ts에 두어 .tsx 타입 import가
+ *  타입체크 설정을 끌고 들어오지 않게 한다. */
+export interface PropagationPairView {
+  from: number | null;
+  to: number | null;
+}
+
+export interface PropagationSummaryView {
+  anchor: PropagationPairView;
+  bottomUpCagr: PropagationPairView;
+  weightedCagr: PropagationPairView;
+  /** 앞뒤 값을 만든 산업 — 사슬(깊이 2) 항목에서는 중간 산업이다(원점과 다르다). */
+  changedIndustryId?: string | null;
+}
+
+export interface PropagationItem {
+  id: string;
+  industry_id: string;
+  industry_name: string | null;
+  analysis_id: string;
+  root_change_id: string;
+  root_industry_id: string;
+  root_industry_name: string | null;
+  /** 앞뒤 값을 만든 산업(사슬 항목에서는 중간 산업) — 패널이 숫자 옆에 붙는 이름. */
+  changed_industry_id: string | null;
+  changed_industry_name: string | null;
+  relation: string;
+  kind: "action_needed" | "reference";
+  depth: number;
+  summary: PropagationSummaryView | null;
+  state: "open" | "rerun_started" | "done" | "dismissed";
+  dismissed_reason: string | null;
+  last_error: string | null;
+  created_at: string;
+  settled_at: string | null;
+}
+
+export interface PropagationCounts {
+  needs_action: number;
+  reference: number;
+  rerun_started: number;
+  open: number;
+  /** 도구 설명용 대표 항목(design §6.3 목록 칩: `A 산업 보정(깊이 1) — 앵커 … CAGR …`).
+   *  없으면 칩은 일반 문구로 돌아간다 — 지어내지 않는다. */
+  top?: PropagationTopItem | null;
+}
+
+export interface PropagationTopItem {
+  origin_name: string | null;
+  depth: number;
+  anchor_from: number | null;
+  anchor_to: number | null;
+  cagr_from: number | null;
+  cagr_to: number | null;
+}
+
 export interface AnalysisInfo {
   id: string;
   status: "in_progress" | "completed" | "failed" | "pending";
@@ -20,6 +77,10 @@ export interface AnalysisInfo {
   // 일부 단계만 합성(대개 정성/규제 등 텍스트 섹션, 수치는 대부분 정상일 수
   // 있으나 확인 필요) — null: 완전히 LLM 산출이거나 완료 버전 없음.
   data_quality?: "all_synthesis" | "partial_synthesis" | null;
+  // 가치사슬 전파 (design 2026-12-12-s1-consistency §6.3) — 이 분석에 열린 알림
+  // 집계. needs_action = 원점이 이 산업의 고객 방향(재분석 권고), reference =
+  // 공급자 방향(회색 안내). 없으면 null.
+  propagation?: PropagationCounts | null;
 }
 export interface IndustryRow {
   id: string;
@@ -135,6 +196,8 @@ export interface AnalysisDetail {
     data_confidence_grade?: string | null;
     confidence_basis?: string | null;
   }>;
+  // 가치사슬 전파 항목 (design §6.3 ②) — 리포트 패널이 그대로 렌더한다.
+  propagation?: PropagationItem[];
 }
 export interface LlmStatus {
   configured: boolean;

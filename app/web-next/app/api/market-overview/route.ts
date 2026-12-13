@@ -6,6 +6,31 @@ import { getDb } from "../../../../../db/client.ts";
 import { authenticate, requireBusinessActor } from "../../../lib/auth.ts";
 import { ok } from "../../../lib/envelope.ts";
 import { LIVE_LINK_PREDICATE } from "../../../../../db/lib/value-chain-link-live.ts";
+import { CHAIN_RELATION } from "../../../lib/sizing-propagation.ts";
+
+/** `summary_json`에서 칩 도구 설명에 필요한 두 쌍만 꺼낸다 — 못 읽는 쪽은 null. */
+function readSummaryPairs(json: string): {
+  anchor_from: number | null;
+  anchor_to: number | null;
+  cagr_from: number | null;
+  cagr_to: number | null;
+} {
+  const pair = (v: unknown): { from: number | null; to: number | null } => {
+    const p = (v ?? {}) as { from?: unknown; to?: unknown };
+    const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+    return { from: num(p.from), to: num(p.to) };
+  };
+  try {
+    const parsed = JSON.parse(json) as { anchor?: unknown; bottomUpCagr?: unknown } | null;
+    const anchor = pair(parsed?.anchor);
+    // 도구 설명의 "CAGR"은 바텀업 CAGR이다(패널이 두 번째로 찍는 값 — 앵커 옆에 붙는
+    // 순서 그대로). 셀 가중 평균은 리포트 패널이 보여준다.
+    const cagr = pair(parsed?.bottomUpCagr);
+    return { anchor_from: anchor.from, anchor_to: anchor.to, cagr_from: cagr.from, cagr_to: cagr.to };
+  } catch {
+    return { anchor_from: null, anchor_to: null, cagr_from: null, cagr_to: null };
+  }
+}
 
 export async function GET(request: Request) {
   const auth = authenticate(request);
@@ -16,7 +41,14 @@ export async function GET(request: Request) {
 
   const industries = db
     .query("SELECT id, name_ko, name_en, ksic_code, naics_code, pinned FROM md_industry ORDER BY name_ko")
-    .all() as Array<{ id: string; name_ko: string; name_en: string | null; ksic_code: string | null; naics_code: string | null; pinned: number }>;
+    .all() as Array<{
+    id: string;
+    name_ko: string;
+    name_en: string | null;
+    ksic_code: string | null;
+    naics_code: string | null;
+    pinned: number;
+  }>;
 
   // 완료된 분석의 최신 매트릭스 셀 수(권역 × 세그먼트) — 연결 드라이버 파생 카운트용.
   // 세그먼트는 ADR-0077 이후 산업별 동적 개수이므로 상수가 아니라 payload에서 센다.
@@ -79,9 +111,13 @@ export async function GET(request: Request) {
     .all() as Array<{ from_industry_id: string; to_industry_id: string; relation: string }>;
 
   // Links in force only (ADR-0210 D9): superseded and retired versions are history, not links.
-  const valueChainCount = db.query(`SELECT COUNT(*) c FROM value_chain_link WHERE ${LIVE_LINK_PREDICATE}`).get() as { c: number };
+  const valueChainCount = db.query(`SELECT COUNT(*) c FROM value_chain_link WHERE ${LIVE_LINK_PREDICATE}`).get() as {
+    c: number;
+  };
   const proxyChainCount = db.query("SELECT COUNT(*) c FROM proxy_link").get() as { c: number };
-  const seriesCount = db.query("SELECT COUNT(DISTINCT series_id) c FROM fact_market_observation").get() as { c: number };
+  const seriesCount = db.query("SELECT COUNT(DISTINCT series_id) c FROM fact_market_observation").get() as {
+    c: number;
+  };
   const observationCount = db.query("SELECT COUNT(*) c FROM fact_market_observation").get() as { c: number };
 
   // Per-industry driver sensitivity counts
@@ -103,7 +139,66 @@ export async function GET(request: Request) {
        JOIN (SELECT industry_id, MAX(created_at) AS max_created FROM market_sizing_analysis GROUP BY industry_id) m
          ON m.industry_id = a.industry_id AND m.max_created = a.created_at`,
     )
-    .all() as Array<{ id: string; industry_id: string; status: string; current_step: number; latest_version: number | null; created_at: string; completed_at: string | null; error_message: string | null; after_analysis_id: string | null; linked_relation: string | null; rerun_in_progress: number }>;
+    .all() as Array<{
+    id: string;
+    industry_id: string;
+    status: string;
+    current_step: number;
+    latest_version: number | null;
+    created_at: string;
+    completed_at: string | null;
+    error_message: string | null;
+    after_analysis_id: string | null;
+    linked_relation: string | null;
+    rerun_in_progress: number;
+  }>;
+
+  // 가치사슬 전파 (design §6.3, 결정 5 조각 1 ②) — 목록 칩이 읽는 집계.
+  // `needs_action`(원점이 이 산업의 고객 방향 = 재분석 권고)과 `reference`
+  // (원점이 공급자 방향 = 회색 안내)를 나눠 센다. relation 라벨이 방향을 말한다
+  // (컬럼 CHECK: 깊이 1 = 전방/후방, 깊이 2 = 전전방/후후방). 문구는 카탈로그가
+  // 소유하므로 여기서는 숫자만 내려보낸다.
+  const propagationCounts = db
+    .query(
+      `SELECT analysis_id,
+              SUM(CASE WHEN relation IN (?, ?) THEN 1 ELSE 0 END) AS needs_action,
+              SUM(CASE WHEN relation IN (?, ?) THEN 1 ELSE 0 END) AS reference,
+              SUM(CASE WHEN state = 'rerun_started' THEN 1 ELSE 0 END) AS rerun_started,
+              COUNT(*) AS open_count
+         FROM market_sizing_propagation
+        WHERE state IN ('open', 'rerun_started')
+        GROUP BY analysis_id`,
+    )
+    .all(CHAIN_RELATION.forward, CHAIN_RELATION.forward2, CHAIN_RELATION.backward, CHAIN_RELATION.backward2) as Array<{
+    analysis_id: string;
+    needs_action: number;
+    reference: number;
+    rerun_started: number;
+    open_count: number;
+  }>;
+
+  // 도구 설명용 대표 항목(design §6.3: `A 산업 보정(깊이 1) — 앵커 12.00 → 12.40B, CAGR
+  // 6.1 → 7.0%`). 분석마다 **반영 필요 먼저, 그다음 최신** 하나만 고른다 — 칩 하나에
+  // 숫자 한 벌이면 충분하고, 전체 목록은 리포트 패널이 이미 그린다.
+  const propagationTops = db
+    .query(
+      `SELECT analysis_id, root_name, depth, summary_json FROM (
+         SELECT p.analysis_id, ri.name_ko AS root_name, p.depth, p.summary_json,
+                ROW_NUMBER() OVER (
+                  PARTITION BY p.analysis_id
+                  ORDER BY CASE WHEN p.relation IN (?, ?) THEN 0 ELSE 1 END, p.created_at DESC, p.id DESC
+                ) AS rn
+           FROM market_sizing_propagation p
+           JOIN md_industry ri ON ri.id = p.root_industry_id
+          WHERE p.state IN ('open', 'rerun_started')
+       ) WHERE rn = 1`,
+    )
+    .all(CHAIN_RELATION.forward, CHAIN_RELATION.forward2) as Array<{
+    analysis_id: string;
+    root_name: string | null;
+    depth: number;
+    summary_json: string;
+  }>;
 
   return ok(
     {
@@ -113,12 +208,35 @@ export async function GET(request: Request) {
         // 검토/안건 미연계 신규 산업은 chain rows 대신 분석 매트릭스의 권역×세그먼트
         // 셀 수(최신 버전 payload에서 실측)를 연결 드라이버로 계산한다.
         const derivedCount = analysis?.status === "completed" ? (cellCount.get(i.id) ?? 0) : 0;
+        /** 이 분석의 열린 전파 항목 집계 — 없으면 필드를 넣지 않는다(칩 없음). */
+        const propagationOf = (analysisId: string) => {
+          const row = propagationCounts.find((p) => p.analysis_id === analysisId);
+          if (!row) return null;
+          const top = propagationTops.find((p) => p.analysis_id === analysisId);
+          return {
+            needs_action: row.needs_action ?? 0,
+            reference: row.reference ?? 0,
+            rerun_started: row.rerun_started ?? 0,
+            open: row.open_count ?? 0,
+            // 손상된 `summary_json`은 null — 읽기가 실패하지 않는다(임의 JSON 방어).
+            top: top
+              ? {
+                  origin_name: top.root_name,
+                  depth: top.depth,
+                  ...readSummaryPairs(top.summary_json),
+                }
+              : null,
+          };
+        };
         return {
           ...i,
           driver_count: Math.max(chainCount, derivedCount),
-          analysis: analysis && analysis.status === "completed"
-            ? { ...analysis, data_quality: dataQuality.get(i.id) ?? null }
-            : analysis,
+          analysis:
+            analysis && analysis.status === "completed"
+              ? { ...analysis, data_quality: dataQuality.get(i.id) ?? null, propagation: propagationOf(analysis.id) }
+              : analysis
+                ? { ...analysis, propagation: propagationOf(analysis.id) }
+                : analysis,
         };
       }),
       drivers,
