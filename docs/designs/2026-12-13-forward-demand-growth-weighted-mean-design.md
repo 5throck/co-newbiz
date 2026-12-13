@@ -1,8 +1,8 @@
 ---
 title: "전방 수요 성장률 — 한 산업이 다른 산업에 넘기는 성장률을 단순 평균에서 2026년 셀 규모 가중 평균으로 바꾼다"
-status: approved
+status: implemented
 date: 2026-12-13
-last_updated: 2026-12-13
+last_updated: 2026-12-14
 owner: quant-methodologist (설계), backend-engineer (순수 헬퍼·파이프라인), pm (dispatch)
 domain: functional/analysis
 lang: ko
@@ -13,7 +13,7 @@ spec: 2026-12-13-forward-demand-growth-weighted-mean-design
 
 # 전방 수요 성장률 — 셀 규모 가중 평균으로 바꾼다
 
-- **Status**: **approved** (사용자 승인 2026-12-13, 기록 `DEC-20261213-04`) — 구현은 이 승인 아래에서 진행된다. 승인에 딸린 판정 셋: (1) 설계 승인, (2) **음수 CAGR 셀 포함**(원안 D3의 부호 필터를 뒤집음 — §3.2·§9), (3) 민감도 라우트(`app/api/market-overview/industry/[industryId]/route.ts`)는 **범위 밖**(§4.3·§8 Q1).
+- **Status**: **implemented** — 승인 2026-12-13(기록 `DEC-20261213-04`), 구현 **PR #1143**에서 착지(2026-12-14). 승인에 딸린 판정 셋: (1) 설계 승인, (2) **음수 CAGR 셀 포함**(원안 D3의 부호 필터를 뒤집음 — §3.2·§9), (3) 민감도 라우트(`app/api/market-overview/industry/[industryId]/route.ts`)는 **범위 밖**(§4.3·§8 Q1).
 - **선행 결정**: `docs/decisions/DEC-20261212-09.md` — 방향(가중 평균)은 이미 결정됐고, **가중치의 정의와 경계 동작은 이 문서가 정한다.** 그 결정 기록이 "가중치를 말하지 않고 셀 값으로 가중하는 안"을 명시적으로 미결로 남겼으므로, §3이 그 미결을 닫는다.
 - **줄 번호 기준**: 2026-12-13 `main`(`9eeb1891` 이후 작업 트리)의 `app/web-next/lib/market-sizing-pipeline.ts`. 구현자는 코드 형태로 위치를 잡고 줄 번호는 보조로만 쓴다. 경로는 특별히 적지 않으면 `app/web-next/` 기준이다. 구현 커밋에서 `demandRefs`/`demandLine`은 `:1135–1190` 대에 있다(원안이 인용한 `:1186–1224`보다 위로 올라갔다 — 그 사이 main에 착지한 변경 때문이다).
 - **검증 범위**: 인용한 줄과 코드는 직접 읽어 확인했다. 예시 수치는 손으로 계산하지 않고 실행으로 확인했다(§3.4). 구현 커밋에서 단위 테스트로 고정됐다(§5).
@@ -354,7 +354,7 @@ DB·LLM 스텁 없음. `market-sizing.ts`만 정적으로 임포트한다. **구
 
 사용자 승인: **2026-12-13**(채팅). 기록: `docs/decisions/DEC-20261213-04.md`. 승인에 딸린 판정 셋:
 
-1. **설계 승인** — 이 문서가 구현의 근거가 된다. 상태는 `proposed` → `approved`로, 착지 시 PR 번호를 증거로 `implemented`로 넘긴다.
+1. **설계 승인** — 이 문서가 구현의 근거가 된다. 상태는 `proposed` → `approved` → **`implemented`**(PR #1143, 2026-12-14)로 넘어갔다.
 2. **음수 CAGR 셀 포함** — 원안 D3(`> 0` 필터 유지)의 반전. 한계(클램프·`CAGR_RANGE`로 정상 경로에 음수가 없다는 사실)는 §3.2에 그대로 남기고, 대신 혼합 부호 평균을 문장으로 밝힌다(§3.3).
 3. **민감도 라우트 분리** — `app/api/market-overview/industry/[industryId]/route.ts`는 손대지 않는다(§4.3, §8 Q1).
 
