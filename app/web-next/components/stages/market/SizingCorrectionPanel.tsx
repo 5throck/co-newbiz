@@ -1,13 +1,13 @@
 "use client";
 
 // 사람 보정 패널 (design 2026-12-12-s1-consistency §5.2·§5.5) — 분석 화면의
-// 배분 탭에서 열린다. 조각 1의 편집 표면은 앵커·가중치·믹스이고, 미리보기는
+// 배분 탭에서 열린다. 편집 표면 둘: 앵커·가중치·믹스(이 폼)와 셀별 CAGR·밴드
+// 오버라이드(SizingCorrectionCellEditor, §5.7 조각 2). 미리보기는
 // SizingCorrectionPreview(순수 표시 계층)가 그린다. 저장은 미리보기의 정합
 // 점검이 비었고 **초안이 미리 본 그대로일 때만** 열린다(§5.5 — 초안을 고치면
 // 미리보기가 버려지므로 낡은 표를 보고 저장할 수 없다).
-//
-// 셀별 CAGR·밴드 오버라이드 편집 화면은 조각 2다(§5.7) — 여기에 없다.
 import { useSizingCorrection } from "./useSizingCorrection.ts";
+import { CorrectionCellEditor } from "./SizingCorrectionCellEditor.tsx";
 import { CorrectionPreviewView } from "./SizingCorrectionPreview.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
 
@@ -87,6 +87,14 @@ export function SizingCorrectionPanel({ ctx }: { ctx: SizingReportState }) {
               </div>
             </fieldset>
           ))}
+
+          <CorrectionCellEditor
+            matrix={matrix}
+            values={h.draft.cells}
+            onChangeCagr={h.setCagr}
+            onChangeBandDown={h.setBandDown}
+            onChangeBandUp={h.setBandUp}
+          />
 
           <label className="block text-[length:var(--fs-caption)] mb-2">
             <span className="block mb-1">{t("reasonLabel")}</span>

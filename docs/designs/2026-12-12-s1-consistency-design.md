@@ -1,6 +1,6 @@
 ---
 title: "S1 시장분석 — 권역·세그먼트 점유율의 단일 원천, LLM 호출 실패 시 정지, 저장 전 정합 점검, 보정 시 전체 재정합"
-status: implemented — 조각 1-B·1-C 구현·검토 완료 2026-12-13 (§10 구현 기록)
+status: implemented — 조각 1-B·1-C·2 구현 완료 2026-12-14 (§10 구현 기록)
 approved: 2026-12-12 (user chat approval, same day; DEC-20261212-06)
 date: 2026-12-12
 last_updated: 2026-12-14
@@ -1327,7 +1327,7 @@ UI: 정합 레거시 모형 → 배너 없음. 위반 레거시 모형 → 배�
 
 §9.3의 확인 항목은 그대로 열려 있다(시나리오 경로·`visual-smoke` 키 주입·`frozen-research` 레거시 시드
 통과 여부·워커 기동 방법·후방 연결의 수치 소비·버전 없는 실패 분석의 화면). 조각 2(셀별 CAGR·밴드 편집,
-변경 이력 화면)는 착지하지 않았고, 결정 4 보정 API·가치사슬 전파·레거시 경고 렌더링은 §10.5가 닫는다.
+변경 이력 화면)는 §10.8이 닫는다. 결정 4 보정 API·가치사슬 전파·레거시 경고 렌더링은 §10.5가 닫는다.
 
 ### 10.5 구현 기록 — 조각 1-C (2026-12-13)
 
@@ -1469,3 +1469,57 @@ $0.3B~$200B, n 1~12, s 1~8, 11,200건)에서도 0건이다. 이 항의 증가분
 
 **착지 전 실행(2026-12-14)**: `bunx tsc --noEmit` 통과, `typecheck-baseline` 새 오류 0,
 `biome check` 새 파일 오류 0, `lint:i18n`·`validate:language`·`design-lint`·`audit.ts`(spec-check 포함) 통과.
+
+### 10.8 구현 기록 — 조각 2 (2026-12-14)
+
+§5.7의 조각 2(셀별 CAGR·밴드 오버라이드 편집, 변경 이력 화면, 보정 전 생성 산출물 표시)를
+착지했다. 코드는 `app/web-next/lib/sizing-correction.ts`(밴드 판정·기록·미리보기),
+`app/web-next/lib/market-sizing.ts`(`isBandInRange`·`checkBandOverride`·계약 타입),
+`app/web-next/components/stages/market/`(`SizingCorrectionCellEditor.tsx`·`CorrectionHistory.tsx`·
+`PreCorrectionNotice.tsx`·`useSizingCorrection.ts`·`SizingCorrectionPreview.tsx`),
+테스트는 `tests/unit/sizing-correction.test.ts`(보정 경로)와
+`tests/unit/sizing-correction-slice2.test.ts`(화면·순수 함수)다. **새 테이블·마이그레이션 없음.**
+
+| 절 | 구현 | 고정한 테스트 |
+|---|---|---|
+| §5.2 셀별 CAGR | `cagr` 변경은 조각 1에서 이미 API 계약이었다(입력·재유도·기록). 조각 2는 **편집 표면**과 **미리보기 전 → 후**를 더했다 — 화면은 %로 입력하고 `buildCorrectionChanges`가 소수(0–0.25)로 접는다(8.1% → 0.081) | `4-4` 재계산 동일성(기존), "CAGR 하나만 바꾸면 셀은 그대로이고 파생 수치가 다시 계산된다", "미리보기는 CAGR의 전 → 후를 함께 보여준다" |
+| §4.7 밴드 오버라이드 | 새 변경 종류 `band`(`region`·`segment`·`down`·`up`). 판정은 **한 식** `0 ≤ down ≤ c ≤ up ≤ 0.25`(`isBandInRange`)를 보정 **후** CAGR에 대고 본다. 위반은 고정하지 않고 **거부**한다 — 400 `band_override_rejected` + `details.violations[]`(`code`·`region`·`segment`·`down`·`up`·`base`·영어 `detail`), 쓰기·버전 번호 소비 없음 | `5-14`(저장)·`5-13`(네 경우 거부 + 미리보기 동일 판정)·CAGR과 밴드를 함께 보낼 때 순서 무관 |
+| §5.4 기록 | 밴드 변경도 가중치·믹스와 같은 모양으로 기록한다. `from`/`to` 스칼라는 `down` 경계이고 두 경계 전체는 `band: { from, to, fromOverride }`가 진다 — `from`은 **그 버전에서 유효했던** 밴드(오버라이드가 없으면 기본 밴드 0.5c–1.55c)이고 `fromOverride`가 그 앞 상태를 구분한다. changelog·권역 노트도 두 경계를 함께 적는다 | "밴드 편집은 changelog·권역 노트에 두 경계로 남고, 기존 오버라이드의 변경도 기록된다" |
+| §5.5 미리보기 | 셀 표의 CAGR 칸이 전 → 후를 보이고, 오버라이드가 있는 셀이 하나라도 있으면 밴드 열이 생긴다(없으면 열을 만들지 않는다) | `sizing-correction-slice2.test.ts` 미리보기 2건 |
+| §5.7 변경 이력 화면 | **새 저장소 없음** — 이미 저장된 페이로드의 `matrix.corrections`를 읽는다(§5.4). 분석 GET이 모든 버전의 페이로드를 돌려주므로(`analyses/[id]/route.ts`), 화면은 버전들의 기록을 `version_no`로 합쳐 최신 순으로 그린다(누적 목록의 성질상 최신 버전 하나로도 충분하지만 부분 페이로드에서도 잃지 않게 합친다). 표시: 누가·언제·사유·변경마다 앞뒤·`renormalized` 목록·재계산된 값 목록 | `collectCorrectionRecords`(합치기·정렬·빈 결과), 렌더(ko·en) |
+| §5.3b 보정 전 생성 표시 | 보정된 버전(`matrix.corrections` 비어 있지 않음)에서만 참이다. 세 자리 — 외부 격차 서술(`gapAnalysis`), 새 드라이버(`newDrivers`), 드라이버 제안·제외 제안 목록 — 에 "보정 전 생성" 칩과 문장이 붙는다. **저장 값은 바꾸지 않는다**(표시는 읽기다) | `PreCorrectionNotice` 렌더 2건 + `hasCorrections` 진리표 |
+
+**구현자가 선언하고 기록하는 판단 6건**
+
+1. **밴드 오버라이드의 `reason`은 그 보정의 사유다.** 저장 형태(`bandOverrides[key].reason`)는
+   파이프라인이 LLM 제안 사유를 넣는 같은 자리다. 사람이 밴드를 다시 정한 경우 LLM의 옛 사유보다
+   지금의 결정을 설명하는 문장이 맞다고 보았다(설계는 이 필드의 출처를 말하지 않는다).
+2. **CAGR만 바꿔 기존 오버라이드가 성립하지 않게 되면 거부한다.** 설계의 거부 규칙은 LLM 제안에
+   대한 것이지만, 보정 경로가 `down ≤ c ≤ up`을 깬 오버라이드를 저장하면 §4.7이 정한 밴드의 정의가
+   저장 값에서 깨진다. 셀 값을 조용히 다시 쓰거나 오버라이드를 조용히 지우는 대신 400 + "밴드 변경을
+   같은 요청에 함께 보내세요"로 되돌린다. **레거시 예외**: 이미 저장된 범위 밖 오버라이드는 다른 셀의
+   보정을 막지 않는다(§7 읽기 전용). 그 셀의 CAGR을 이 요청이 바꿀 때만 위 1의 판정이 걸린다.
+3. **밴드 편집은 `valueOrigin`을 `"user"`로 바꾸지 않는다.** §4.7이 "오버라이드는 셀 값의 기원이
+   아니다"라고 정했으므로 폴백 칩은 그대로 남는다. 근거 열 노트에는 남긴다(가중치·믹스·CAGR과 같은 자리).
+4. **미리보기의 밴드는 오버라이드만 싣는다.** 기본 밴드(0.5c–1.55c) 수치는 `bandFor`가 저장 값에서
+   계산하므로 미리보기에 복제하지 않는다 — 열이 없는 셀은 "—"다.
+5. **변경 이력의 "재계산된 값"은 §5.3a의 고정 집합을 한 줄로 적는다.** 기록이 담는 재계산 정보는
+   `renormalized`뿐이고(§5.4 모양), 바텀업 CAGR·2030 규모·외부 격차·권역 점유율·퇴화 그룹은 모든
+   보정에서 다시 계산되므로 버전마다 같은 문장이 사실이다 — 기록에 없는 수치를 지어내지 않는다.
+6. **i18n 기준선 한 줄 증가.** `sizing-correction.ts`의 변경 종류 라벨에 "밴드"가 필요해 한국어 줄이
+   11 → 12가 됐다. 저장 문자열(변경 기록·changelog)에 들어가는 라벨이고 기존 네 라벨과 같은 자리이므로
+   `--update`로 기준선을 고쳤다(사용자 화면 문구는 전부 카탈로그 키다).
+
+**남은 열린 항목 — 침묵 아님**
+
+- **오버라이드 제거 경로가 없다.** 조각 2는 오버라이드를 **만들고 바꾸는** 길만 연다. "기본 밴드로
+  되돌린다"는 요청은 설계에 없고, 되돌림을 `band` 변경으로 표현할지(기본 밴드와 같은 값을 보내는
+  것) 별도 종류로 둘지는 정해지지 않았다 — 사람이 판단할 항목이다. 지금은 기본 밴드와 같은 두 경계를
+  보내면 "변경 없음"으로 접히므로 제거할 수 없다.
+- §9.3의 확인 항목은 그대로 열려 있다.
+
+**착지 전 실행(2026-12-14)**: `bunx tsc --noEmit` 통과, `typecheck-baseline` 새 오류 0,
+보정·전파·게이트·`s9-depth-routes`·`security` 8파일 221건 통과(실패 0), `bun test` 전체 8,899건
+통과(41건 실패는 모두 이 워크트리의 환경 — pandas 등 파이썬 모듈과 `external/humanize` 클론 부재, 그리고
+네트워크 의존 `sizing-propagation` 1건은 `origin/main`에서도 같은 실패), `biome check` 새 파일 오류 0
+(경고는 기존 것), `lint:i18n`·`validate:language`·`design-lint`·`audit.ts`·`audit.ts --spec-check` 통과.

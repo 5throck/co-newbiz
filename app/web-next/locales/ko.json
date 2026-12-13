@@ -3506,6 +3506,7 @@
       "link_superseded": "이 연결은 이미 수정되었거나 폐기되었습니다. 새로 불러와 현재 연결을 확인하세요.",
       "edge_immutable": "연결의 산업은 바꿀 수 없습니다. 연결을 폐기하고 새로 등록하세요.",
       "matrix_inconsistent": "매트릭스가 정합하지 않아 저장하지 않았습니다. 위반 항목을 확인하세요.",
+      "band_override_rejected": "밴드 오버라이드가 허용 범위를 벗어나 저장하지 않았습니다. 0 이상·하한 ≤ 그 셀 CAGR ≤ 상한·상한 0.25 이하를 만족해야 합니다.",
       "no_changes": "변경 항목이 없습니다 — 바꿀 값을 하나 이상 보내세요.",
       "not_correctable": "완료되지 않았거나 재분석 중인 분석입니다. 완료된 뒤 다시 시도하세요.",
       "supersede_reason_required": "변경 사유를 입력해 주세요.",
@@ -4208,7 +4209,7 @@
       },
       "sizingCorrection": {
         "sectionAria": "사람 보정",
-        "openForm": "＋ 이 버전 보정 (앵커·가중치·믹스)",
+        "openForm": "＋ 이 버전 보정 (앵커·가중치·믹스·CAGR·밴드)",
         "closeForm": "보정 입력 닫기",
         "formAria": "보정 입력",
         "intro": "입력만 바꾸면 서버가 모든 셀과 파생 수치를 다시 계산합니다. 미리보기로 앞뒤를 확인한 뒤 저장하세요.",
@@ -4240,7 +4241,40 @@
         "consistentLine": "정합 — 위반 없음. 저장할 수 있습니다.",
         "saveAction": "보정 저장",
         "saveDisabledHint": "미리보기 결과가 정합일 때만 저장할 수 있습니다.",
-        "requestFailed": "보정 요청에 실패했습니다"
+        "requestFailed": "보정 요청에 실패했습니다",
+        "cellsEditorTitle": "셀별 CAGR·밴드 (선택)",
+        "cellsEditorHint": "성장률과 밴드는 %로 입력합니다. 밴드는 하한·상한을 모두 입력해야 적용되고, 0 이상·하한 ≤ CAGR ≤ 상한·상한 25% 이하를 만족해야 합니다. 범위 밖 오버라이드는 고정하지 않고 거부합니다.",
+        "cellsEditorCaption": "권역 × 세그먼트 셀별 성장률과 시나리오 밴드 입력",
+        "cagrLabel": "CAGR(%)",
+        "bandDownLabel": "밴드 하한(%)",
+        "bandUpLabel": "밴드 상한(%)",
+        "bandOverrideChip": "오버라이드",
+        "bandDefault": "기본 밴드",
+        "colBand": "밴드(비관~낙관)",
+        "bandViolationRange": "{region}/{segment}: 밴드 경계가 0~25% 범위를 벗어났습니다 (하한 {down}%, 상한 {up}%)",
+        "bandViolationOrder": "{region}/{segment}: 기본 CAGR {base}%이 밴드 안에 있지 않습니다 (하한 {down}%, 상한 {up}%)"
+      },
+      "correctionHistory": {
+        "sectionAria": "사람 보정 이력",
+        "summary": "사람 보정 이력 {count}건",
+        "readOnlyNote": "읽기 전용입니다. 보정은 새 버전으로만 저장되고, 이 기록은 그 버전에 함께 저장된 값에서 읽습니다.",
+        "sequence": "{seq}번째 보정",
+        "who": "작업자",
+        "reason": "사유:",
+        "kindAnchor": "앵커",
+        "kindWeight": "가중치",
+        "kindMix": "믹스",
+        "kindCagr": "CAGR",
+        "kindBand": "밴드",
+        "bandDefault": "기본 밴드",
+        "renormalized": "비례 재정규화로 함께 움직인 값:",
+        "recomputed": "재계산된 값:",
+        "recomputedList": "바텀업 CAGR · 2030 규모 · 외부 참조 격차 · 권역 점유율 · 퇴화 그룹"
+      },
+      "preCorrection": {
+        "chip": "보정 전 생성",
+        "narrative": "이 서술은 이 버전의 보정 이전 숫자를 설명합니다. 다음 재분석에서 새 수치로 다시 생성됩니다.",
+        "proposals": "이 제안은 이 버전의 보정 이전 수치를 근거로 만들어졌습니다. 보정은 제안을 다시 만들지 않으며, 다음 재분석이 새 수치로 다시 제안합니다."
       },
       "sizingGrowthTabs": {
         "acquisitionSource": "입수 출처 (",

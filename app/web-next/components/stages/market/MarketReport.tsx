@@ -9,6 +9,7 @@ import { isCompleteSizingMatrix, type SizingMatrix } from "../../../lib/market-s
 import { StepSensitivityChart } from "./SizingCharts.tsx";
 import { SizingReport } from "./SizingReport.tsx";
 import { PropagationPanel } from "./PropagationPanel.tsx";
+import { CorrectionHistory } from "./CorrectionHistory.tsx";
 import type { IndustryDetail, AnalysisDetail, VersionInfo } from "./types.ts";
 import { useTranslations } from "next-intl";
 
@@ -77,6 +78,9 @@ export function MarketReport({
         </p>
       </div>
       <VersionBar versions={detail.versions} />
+      {/* 변경 이력 (design §5.4·§5.7 조각 2) — 읽기 전용. 페이로드의 `corrections`를
+          그대로 그린다(새 저장소 없음). 보정이 없는 분석에서는 아무것도 그리지 않는다. */}
+      <CorrectionHistory versions={currentAnalysis?.versions ?? []} />
       {/* 가치사슬 전파 (design §6.3 ②) — 원점 산업의 변경·앞뒤 값·관계·깊이와 두
           사람 행동(반영/사유 있는 무시). 매트릭스가 없어도 알림은 보여야 하므로
           매트릭스 분기 위에 둔다. */}

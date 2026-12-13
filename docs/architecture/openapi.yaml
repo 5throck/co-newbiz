@@ -3908,9 +3908,9 @@ paths:
     post:
       operationId: correctMarketAnalysis
       summary: >-
-        Apply a person's correction (anchor, region weight, segment mix, cell CAGR) as a new
-        version N+1 — every cell and derived number is recomputed server-side and the stored
-        matrix must pass the pre-save consistency gate (analyst+).
+        Apply a person's correction (anchor, region weight, segment mix, cell CAGR, cell band
+        override) as a new version N+1 — every cell and derived number is recomputed server-side
+        and the stored matrix must pass the pre-save consistency gate (analyst+).
       tags:
         - Analysis
       requestBody:
@@ -3923,7 +3923,10 @@ paths:
         '201':
           $ref: '#/components/responses/Ok'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: >-
+            An invalid change item, or — for a `band` change — a rejected override. `band_override_rejected`
+            carries details.violations[] with code (BAND_RANGE | BAND_ORDER), region, segment, down, up,
+            base and an English detail; nothing is written and no version number is consumed.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3939,8 +3942,8 @@ paths:
     post:
       operationId: previewMarketAnalysisCorrection
       summary: >-
-        Compute what a correction would store (before/after allocation, cells, totals and the
-        consistency gate result) without writing anything (analyst+).
+        Compute what a correction would store (before/after allocation, cells with their CAGR and
+        band override, totals and the consistency gate result) without writing anything (analyst+).
       tags:
         - Analysis
       requestBody:
@@ -3953,7 +3956,7 @@ paths:
         '200':
           $ref: '#/components/responses/Ok'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: Same rejection contract as the save route (invalid change item, or a rejected band override). Nothing is written.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -11930,20 +11933,33 @@ components:
           minItems: 1
           items:
             type: object
-            required: [kind, to]
+            required: [kind]
             properties:
               kind:
                 type: string
-                enum: [anchor, weight, mix, cagr]
+                enum: [anchor, weight, mix, cagr, band]
+                description: >-
+                  `band` (§5.7 slice 2) edits a documented wider-band override for one cell;
+                  its bounds must satisfy 0 ≤ down ≤ that cell's (post-correction) CAGR ≤ up ≤ 0.25.
+                  An out-of-range band is rejected, never clamped, and the request fails as a whole
+                  with 400 band_override_rejected + details.violations.
               region:
                 type: string
-                description: Region code (required for weight/mix/cagr).
+                description: Region code (required for weight/mix/cagr/band).
               segment:
                 type: string
-                description: Segment code (required for mix/cagr).
+                description: Segment code (required for mix/cagr/band).
               to:
                 type: number
-                description: New value — weight/mix in percent (0-100), anchor in $B (>0), CAGR as a fraction (0-0.25).
+                description: >-
+                  New value — weight/mix in percent (0-100), anchor in $B (>0), CAGR as a fraction
+                  (0-0.25). Absent for `band`.
+              down:
+                type: number
+                description: Band low bound as a growth fraction (band only).
+              up:
+                type: number
+                description: Band high bound as a growth fraction (band only).
     GreenfieldAssessmentSave:
       type: object
       description: S5 save body (ADR-0173 slice 1). Omitted keys keep the stored value.
