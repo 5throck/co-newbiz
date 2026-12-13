@@ -10,6 +10,7 @@ import { SEGMENT_COLORS, fmtBillions } from "./marketFormat.ts";
 // SizingCharts.growth.tsx로 옮겨졌다 — 기존 임포트 경로 유지용 재노출.
 export { CagrGroupedBar, ProjectionChart, ScenarioBandChart } from "./SizingCharts.growth.tsx";
 import type { DriverSensitivity } from "./types.ts";
+import { UnmeasuredSensitivityNote, sensitivityBars } from "./SensitivityViews.tsx";
 import { useTranslations } from "next-intl";
 
 /* ── 단계별 차트 ── */
@@ -23,15 +24,13 @@ export function StepSensitivityChart({
 }) {
   const t = useTranslations("stages.s1.sizingCharts");
   const ct = useChartTheme();
-  const agg = new Map<string, number>();
-  for (const ds of sensitivities) {
-    if (!agg.has(ds.driver_label)) agg.set(ds.driver_label, 0);
-    agg.set(ds.driver_label, Math.max(agg.get(ds.driver_label)!, Math.abs(ds.sensitivity)));
-  }
-  const labels = [...agg.keys()];
-  const values = labels.map((l) => Math.round((agg.get(l) ?? 0) * 100) / 100);
+  // null(미측정) 행은 막대에서 빠지고 문구로만 알려진다 — Math.abs(null)은 0이라
+  // 예전 집계는 미측정을 0% 막대로 그렸다(design 2026-12-13-forward-demand-growth-weighted-mean §10).
+  const { labels, values, unmeasuredLabels } = sensitivityBars(sensitivities);
   if (labels.length === 0)
-    return (
+    return unmeasuredLabels.length > 0 ? (
+      <UnmeasuredSensitivityNote labels={unmeasuredLabels} />
+    ) : (
       <p className="text-[color:var(--muted-fg)] italic text-[length:var(--fs-caption)]">
         {t("noRecordedDriverSensitivities")}
       </p>
@@ -62,6 +61,7 @@ export function StepSensitivityChart({
         </h4>
       )}
       <EChart option={option} ariaLabel={t("keyDriverSensitivity")} height={Math.max(140, labels.length * 40 + 48)} />
+      <UnmeasuredSensitivityNote labels={unmeasuredLabels} />
     </div>
   );
 }

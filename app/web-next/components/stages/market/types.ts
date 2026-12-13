@@ -110,7 +110,8 @@ export interface MarketOverview {
 }
 export interface DriverSensitivity {
   driver_label: string;
-  sensitivity: number;
+  /** null = 미측정 — 가중 평균을 낼 2026 기준선 셀이 없다. 0%와 반드시 구별한다. */
+  sensitivity: number | null;
   lag_months: number | null;
   region_code: string | null;
   segment_code: string | null;
