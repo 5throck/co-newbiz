@@ -3506,6 +3506,8 @@
       "link_superseded": "This link was already revised or retired. Reload to see the current link.",
       "edge_immutable": "The industries of a link cannot change. Retire the link and register a new one.",
       "matrix_inconsistent": "The matrix is not internally consistent, so it was not saved. Check the violation list.",
+      "band_override_missing": "No band override is stored for this cell, so there is nothing to remove. Nothing was saved.",
+      "conflicting_change": "A band change and a band removal were sent for the same cell. Send one decision per cell.",
       "band_override_rejected": "A band override is outside the allowed range, so nothing was saved. The bounds must satisfy 0 or more, down ≤ that cell's CAGR ≤ up, and up 0.25 or less.",
       "no_changes": "No change items — send at least one value to change.",
       "not_correctable": "This analysis is not completed or is being rerun. Try again once it finishes.",
@@ -4252,7 +4254,10 @@
         "bandDefault": "default band",
         "colBand": "Band (pessimistic~optimistic)",
         "bandViolationRange": "{region}/{segment}: a band bound is outside 0–25% (down {down}%, up {up}%)",
-        "bandViolationOrder": "{region}/{segment}: base CAGR {base}% is not inside the band (down {down}%, up {up}%)"
+        "bandViolationOrder": "{region}/{segment}: base CAGR {base}% is not inside the band (down {down}%, up {up}%)",
+        "changesTitle": "Changes",
+        "bandRemoveAction": "Remove override",
+        "bandRemoveCancel": "Cancel removal"
       },
       "correctionHistory": {
         "sectionAria": "Human correction history",
@@ -4266,7 +4271,9 @@
         "kindMix": "Mix",
         "kindCagr": "CAGR",
         "kindBand": "Band",
+        "kindBandRemove": "Band removal",
         "bandDefault": "default band",
+        "bandRemoved": "removed (back to the default band)",
         "renormalized": "Moved by proportional renormalization:",
         "recomputed": "Recomputed:",
         "recomputedList": "bottom-up CAGR · 2030 size · external gap · region share · degenerate groups"

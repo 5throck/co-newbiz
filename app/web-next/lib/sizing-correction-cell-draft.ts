@@ -17,6 +17,13 @@ export interface CellDraftValues {
   cagr: Record<string, string>;
   bandDown: Record<string, string>;
   bandUp: Record<string, string>;
+  /**
+   * `${region}|${segment}` → true when a person staged the removal of that cell's
+   * band override (design §10.8, DEC-20261214-02). A stored override is withdrawn
+   * as its **own** change kind — sending the default bounds reads as "no change",
+   * so it could never undo anything. Optional so older drafts stay valid.
+   */
+  bandRemove?: Record<string, boolean>;
 }
 
 export const cellKey = (region: string, segment: string): string => `${region}|${segment}`;

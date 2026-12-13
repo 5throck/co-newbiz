@@ -83,6 +83,12 @@ const sameFraction = (a: number, b: number): boolean => Math.abs(a - b) < 5e-7;
  * 사람이 실제로 바꾼 값만 보낸다 — 바꾸지 않은 입력은 `changes`에 실리지 않는다.
  * 순수 함수다(상태 없음): 미리보기와 저장이 같은 본문을 만들고, 테스트가 % 변환과
  * "바뀐 칸만" 규칙을 실행 없이 고정한다.
+ *
+ * 오버라이드 제거(design §10.8, DEC-20261214-02): 초안에 제거가 서 있고 **그 셀에
+ * 저장된 오버라이드가 있을 때만** `band_remove`를 보낸다. 오버라이드가 없는 칸의
+ * 제거 표식은 실리지 않는다 — 서버가 400으로 거부할 요청을 화면이 만들지 않는다.
+ * 제거가 서면 그 칸의 경계 입력은 보내지 않는다(한 칸에 두 결정을 섞지 않는다 —
+ * 서버도 같은 칸의 set+remove를 400으로 거부한다).
  */
 export function buildCorrectionChanges(matrix: SizingMatrix, d: CorrectionDraft): CorrectionRequestChange[] {
   const changes: CorrectionRequestChange[] = [];
@@ -109,8 +115,11 @@ export function buildCorrectionChanges(matrix: SizingMatrix, d: CorrectionDraft)
       if (cagr !== null && !sameFraction(cagr, currentCagr)) {
         changes.push({ kind: "cagr", region: r.code, segment: s.code, to: cagr });
       }
-      // 밴드 오버라이드 — **두 경계가 다 있어야** 한다(한 숫자로는 밴드가 아니다).
-      // 유효 밴드(`bandFor` = 오버라이드 또는 기본 0.5c–1.55c)와 같으면 변경이 아니다.
+      // 밴드 — 제거가 서면 제거 하나, 아니면 **두 경계가 다 있을 때만** set.
+      if (d.cells.bandRemove?.[key] === true && matrix.bandOverrides?.[key]) {
+        changes.push({ kind: "band_remove", region: r.code, segment: s.code });
+        continue;
+      }
       const down = toFraction(d.cells.bandDown[key]);
       const up = toFraction(d.cells.bandUp[key]);
       if (down !== null && up !== null) {
@@ -224,6 +233,25 @@ export function useSizingCorrection(props: {
   const setCagr = (key: string, value: string) => setCellField("cagr", key, value);
   const setBandDown = (key: string, value: string) => setCellField("bandDown", key, value);
   const setBandUp = (key: string, value: string) => setCellField("bandUp", key, value);
+  /**
+   * 오버라이드 제거 표식 (design §10.8, DEC-20261214-02). 제거를 세우면 그 칸의
+   * 경계 입력을 지운다 — "값을 넣으면서 제거"는 한 칸에 두 결정이고, 그런 요청은
+   * 서버가 400으로 거부한다(화면이 그 요청을 만들지 않는다).
+   */
+  const setBandRemove = (key: string, remove: boolean) => {
+    clearPreview();
+    setDraft((d) => {
+      const bandRemove = { ...(d.cells.bandRemove ?? {}) };
+      if (remove) bandRemove[key] = true;
+      else delete bandRemove[key];
+      if (!remove) return { ...d, cells: { ...d.cells, bandRemove } };
+      const bandDown = { ...d.cells.bandDown };
+      const bandUp = { ...d.cells.bandUp };
+      delete bandDown[key];
+      delete bandUp[key];
+      return { ...d, cells: { ...d.cells, bandDown, bandUp, bandRemove } };
+    });
+  };
 
   async function runPreview() {
     // 재진입 금지 — 두 번 눌러 두 요청이 서로의 상태를 덮어쓰지 않게 한다.
@@ -280,6 +308,7 @@ export function useSizingCorrection(props: {
     setCagr,
     setBandDown,
     setBandUp,
+    setBandRemove,
     preview,
     busy,
     error,

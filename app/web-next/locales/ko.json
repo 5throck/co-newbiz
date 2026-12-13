@@ -3506,6 +3506,8 @@
       "link_superseded": "이 연결은 이미 수정되었거나 폐기되었습니다. 새로 불러와 현재 연결을 확인하세요.",
       "edge_immutable": "연결의 산업은 바꿀 수 없습니다. 연결을 폐기하고 새로 등록하세요.",
       "matrix_inconsistent": "매트릭스가 정합하지 않아 저장하지 않았습니다. 위반 항목을 확인하세요.",
+      "band_override_missing": "이 칸에 저장된 밴드 오버라이드가 없어 제거할 것이 없습니다. 아무것도 저장되지 않았습니다.",
+      "conflicting_change": "같은 칸의 밴드 변경과 밴드 제거가 함께 들어왔습니다. 한 칸에는 한 결정만 보내세요.",
       "band_override_rejected": "밴드 오버라이드가 허용 범위를 벗어나 저장하지 않았습니다. 0 이상·하한 ≤ 그 셀 CAGR ≤ 상한·상한 0.25 이하를 만족해야 합니다.",
       "no_changes": "변경 항목이 없습니다 — 바꿀 값을 하나 이상 보내세요.",
       "not_correctable": "완료되지 않았거나 재분석 중인 분석입니다. 완료된 뒤 다시 시도하세요.",
@@ -4252,7 +4254,10 @@
         "bandDefault": "기본 밴드",
         "colBand": "밴드(비관~낙관)",
         "bandViolationRange": "{region}/{segment}: 밴드 경계가 0~25% 범위를 벗어났습니다 (하한 {down}%, 상한 {up}%)",
-        "bandViolationOrder": "{region}/{segment}: 기본 CAGR {base}%이 밴드 안에 있지 않습니다 (하한 {down}%, 상한 {up}%)"
+        "bandViolationOrder": "{region}/{segment}: 기본 CAGR {base}%이 밴드 안에 있지 않습니다 (하한 {down}%, 상한 {up}%)",
+        "changesTitle": "변경 목록",
+        "bandRemoveAction": "오버라이드 제거",
+        "bandRemoveCancel": "제거 취소"
       },
       "correctionHistory": {
         "sectionAria": "사람 보정 이력",
@@ -4266,7 +4271,9 @@
         "kindMix": "믹스",
         "kindCagr": "CAGR",
         "kindBand": "밴드",
+        "kindBandRemove": "밴드 제거",
         "bandDefault": "기본 밴드",
+        "bandRemoved": "제거(기본 밴드로)",
         "renormalized": "비례 재정규화로 함께 움직인 값:",
         "recomputed": "재계산된 값:",
         "recomputedList": "바텀업 CAGR · 2030 규모 · 외부 참조 격차 · 권역 점유율 · 퇴화 그룹"

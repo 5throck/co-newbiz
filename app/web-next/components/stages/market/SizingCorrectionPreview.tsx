@@ -7,6 +7,7 @@
 // 구조의 화면 쪽 절반이다.
 import type { CorrectionPreview } from "../../../lib/market-sizing.ts";
 import { useTranslations } from "next-intl";
+import { describeCorrectionChange } from "./CorrectionHistory.tsx";
 import { StoredCagrValue } from "./StoredCagrValue.tsx";
 
 const mono = "tabular-nums";
@@ -20,10 +21,22 @@ export function CorrectionPreviewView({
 }) {
   const t = useTranslations("stages.s1.sizingCorrection");
   const tc = useTranslations("common");
+  // 변경 목록은 이력 화면과 **같은 문장**으로 그린다 — 한쪽이 "밴드 2%~12%"라고
+  // 적고 다른 쪽이 "밴드 제거"라고 적으면 사람이 같은 결정을 다르게 확인한다.
+  const th = useTranslations("stages.s1.correctionHistory");
   const labelOf = (code: string) => segments.find((s) => s.code === code)?.label ?? code;
+  const kindLabel: Record<string, string> = {
+    anchor: th("kindAnchor"),
+    weight: th("kindWeight"),
+    mix: th("kindMix"),
+    cagr: th("kindCagr"),
+    band: th("kindBand"),
+    band_remove: th("kindBandRemove"),
+  };
+  const regionLabelOf = (code: string) => preview.regions.find((r) => r.code === code)?.label ?? labelOf(code);
   /** 밴드 오버라이드 열 — 한 셀이든 오버라이드를 가지면 표에 열이 생긴다. */
   const hasBand = preview.cells.some((c) => c.band !== undefined);
-  /** 밴드 한 쌍의 표기(%) — 오버라이드가 없는 쪽은 "기본"이다. */
+  /** 밴드 한 쌍의 표기(%) — 오버라이드가 없는 쪽은 "기본"이다(제거 뒤도 여기다). */
   const bandText = (b: { down: number; up: number } | null | undefined): string =>
     b ? `${(b.down * 100).toFixed(1)}% ~ ${(b.up * 100).toFixed(1)}%` : t("bandDefault");
   return (
@@ -164,6 +177,24 @@ export function CorrectionPreviewView({
           </tbody>
         </table>
       </div>
+
+      {/* 변경 목록 — 사람이 확인하는 "무엇이 바뀌나". 제거는 제거라고 적는다. */}
+      {preview.changes.length > 0 && (
+        <>
+          <h5 className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-3 mb-1">
+            {t("changesTitle")}
+          </h5>
+          <ul className="sizing-note-list text-[length:var(--fs-caption)]">
+            {preview.changes.map((c, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a preview's change list is static per render and has no id
+              <li key={`${c.kind}-${c.region ?? ""}-${c.segment ?? ""}-${i}`}>
+                <strong>{kindLabel[c.kind] ?? c.kind}</strong>{" "}
+                {describeCorrectionChange(c, regionLabelOf, th("bandDefault"), th("bandRemoved"))}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       {/* 정합 점검 — 비어 있으면 "정합" 한 줄, 아니면 위반 목록. */}
       <h5 className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-3 mb-1">
