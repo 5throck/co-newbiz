@@ -20,6 +20,7 @@ process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 const { resetDb, getDb } = await import("../../db/client.ts");
 const { runMigrations } = await import("../../db/migrate.ts");
 const { listProjectPipeline } = await import("../../app/web-next/lib/gate-aging.ts");
+const { ACTIVITY_COLUMN, activityJoin } = await import("../../app/web-next/lib/deal-activity.ts");
 
 type Db = ReturnType<typeof getDb>;
 let db: Db;
@@ -57,13 +58,20 @@ describe("listProjectPipeline — created_at for the period axis", () => {
   });
 
   test("the query plan still uses idx_md_project_status_created — no new index needed", () => {
+    // The activity column joined this SELECT later (design §11.2). The ORDER BY
+    // must still ride the same index, so the plan is asserted against the query
+    // the function actually runs — built from the same fragment.
     const plan = db
       .query(
-        "EXPLAIN QUERY PLAN SELECT id, project_no, COALESCE(project_name, project_no) AS pname, track, created_at FROM md_project WHERE status = 'open' AND deleted_at IS NULL ORDER BY created_at DESC",
+        `EXPLAIN QUERY PLAN SELECT p.id, p.project_no, COALESCE(project_name, project_no) AS pname, p.track, p.created_at, ${ACTIVITY_COLUMN} FROM md_project p ${activityJoin("project", "p.id")} WHERE p.status = 'open' AND p.deleted_at IS NULL ORDER BY p.created_at DESC`,
       )
       .all() as Array<{ detail: string }>;
     const detail = plan.map((r) => r.detail).join(" | ");
     expect(detail).toContain("idx_md_project_status_created");
+    // The activity aggregate is a single materialized grouped scan, not a
+    // per-row subquery, and it adds no sort.
+    expect(detail).toContain("SEARCH gate_decision USING COVERING INDEX idx_gate_decision_entity");
+    expect(detail).not.toContain("CORRELATED SCALAR SUBQUERY");
     expect(detail).not.toContain("TEMP B-TREE");
   });
 

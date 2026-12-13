@@ -4,6 +4,11 @@
 // FIXED display time zone (Asia/Seoul): without the pin a 2027-01-01 08:00 KST
 // item would land in the 2026-12 group on a UTC server.
 //
+// Grouping and the sort are deliberately different axes: the "recent activity"
+// sort (design §11.2) orders cards INSIDE a group by the newest recorded gate
+// decision, but never moves a card to another group — a group must not shift
+// under a collapsed disclosure.
+//
 // Everything here is pure and locale-parameterised so the grouping rules are
 // unit-testable without a DOM (the repo has no jsdom/happy-dom).
 
@@ -22,8 +27,8 @@ export const UNKNOWN_GROUP_ID = "unknown";
 export const PERIOD_PARAM = "period";
 export const OPEN_PARAM = "open";
 
-export type BoardSort = "newest" | "oldest" | "name";
-export const BOARD_SORTS: readonly BoardSort[] = ["newest", "oldest", "name"];
+export type BoardSort = "newest" | "oldest" | "name" | "activity";
+export const BOARD_SORTS: readonly BoardSort[] = ["newest", "oldest", "name", "activity"];
 
 export interface MonthBucket {
   year: number;
@@ -35,6 +40,8 @@ export interface MonthBucket {
 export interface PeriodDated {
   createdAt?: string | null;
   name?: string;
+  /** Newest recorded gate decision; absent/null = no activity recorded (sort: last). */
+  lastActivityAt?: string | null;
 }
 
 export interface PeriodGroup<T> {
@@ -152,11 +159,44 @@ export function sortWithin<T extends PeriodDated>(items: readonly T[], sort: Boa
 
 function compare(a: PeriodDated, b: PeriodDated, sort: BoardSort, collator: Intl.Collator): number {
   if (sort === "name") return collator.compare(a.name ?? "", b.name ?? "");
+  if (sort === "activity") return compareActivity(a, b);
   const at = createdAtMs(a.createdAt);
   const bt = createdAtMs(b.createdAt);
   const av = at ?? Number.NEGATIVE_INFINITY;
   const bv = bt ?? Number.NEGATIVE_INFINITY;
   return sort === "oldest" ? av - bv : bv - av;
+}
+
+/**
+ * "Recent activity" (design 2026-12-13-deals-period-grouping §11.2): newest
+ * recorded gate decision first. The two rules that keep it honest:
+ *
+ *  1. A card with NO recorded activity sorts after every card that has one —
+ *     absence is not "recent", so it must not outrank a real decision.
+ *  2. Within the no-activity tail the documented secondary key is `created_at`,
+ *     newest first. Registration IS the only dated event such a deal has, so a
+ *     newly created item sits above an untouched old one, and an untouched old
+ *     item never jumps above a newly created one.
+ *
+ * Between two cards that both have activity, the newer decision wins; a tie
+ * falls back to the newer registration and then to the input index (stable, see
+ * sortWithin). Grouping stays on `created_at` — this comparator only orders
+ * cards inside a period group.
+ */
+function compareActivity(a: PeriodDated, b: PeriodDated): number {
+  const at = createdAtMs(a.lastActivityAt);
+  const bt = createdAtMs(b.lastActivityAt);
+  if (at === null && bt === null) return compareRegistrationDesc(a, b);
+  if (at === null) return 1;
+  if (bt === null) return -1;
+  if (at !== bt) return bt - at;
+  return compareRegistrationDesc(a, b);
+}
+
+function compareRegistrationDesc(a: PeriodDated, b: PeriodDated): number {
+  const at = createdAtMs(a.createdAt) ?? Number.NEGATIVE_INFINITY;
+  const bt = createdAtMs(b.createdAt) ?? Number.NEGATIVE_INFINITY;
+  return bt - at;
 }
 
 /* ── Period scope: "all" | "YYYY" | "YYYY-MM" ─────────────────────────────── */

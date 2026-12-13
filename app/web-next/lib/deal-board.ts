@@ -40,6 +40,17 @@ export interface BoardCard {
   createdAt: string | null;
   /** "YYYY-MM-DD" in Asia/Seoul for the card meta row. */
   dateText: string | null;
+  /**
+   * Newest recorded gate decision (gate_decision.decided_at) — the "recent
+   * activity" sort key and the second date on the card. NULL means no decision
+   * has been recorded for this deal; the card then shows NO activity date
+   * rather than repeating the registration date as if it were activity, and the
+   * sort places it after every card that genuinely has activity
+   * (design 2026-12-13-deals-period-grouping §11.2).
+   */
+  lastActivityAt: string | null;
+  /** "YYYY-MM-DD" in Asia/Seoul of `lastActivityAt`; null when there is none. */
+  activityText: string | null;
   /** Promoted projects: the opportunity they came from (S1-S4 live there). */
   sourceHref?: string;
 }

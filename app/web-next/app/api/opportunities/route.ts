@@ -5,6 +5,7 @@
 import { getDb } from "../../../../../db/client.ts";
 import { appendAudit } from "../../../../../db/lib/access-control.ts";
 import { autoLinkSizing } from "../../../lib/sizing-auto-link.ts";
+import { ACTIVITY_COLUMN, activityJoin } from "../../../lib/deal-activity.ts";
 
 import { ulid } from "../../../../../db/lib/ulid.ts";
 import { authenticate, requireBusinessActor } from "../../../lib/auth.ts";
@@ -43,10 +44,15 @@ export async function GET(request: Request) {
       `SELECT id, project_id, name, market_scope, industry_id, value_chain_node, market_size_krw_m,
               growth_rate, attractiveness_score, synergy_score, synergy_rationale, synergy_score_confirmed_at, status, rationale,
               decided_by, decided_at, created_by, created_at, deleted_at,
+              -- Board "recent activity" sort key (design 2026-12-13-deals-period-grouping §11.2):
+              -- newest gate verdict for this opportunity, NULL when none is recorded.
+              -- Shared grouped join — one scan for the whole list, not a per-row subquery.
+              ${ACTIVITY_COLUMN},
               EXISTS (SELECT 1 FROM route_decision rd WHERE rd.opportunity_id = opportunity.id) AS route_decided,
               -- authoritative "S4 confirmed": a current final decision (ADR-0135); route_decided above also counts drafts
               EXISTS (SELECT 1 FROM route_decision rd WHERE rd.opportunity_id = opportunity.id AND rd.is_current = 1) AS route_confirmed
        FROM opportunity
+       ${activityJoin("opportunity", "opportunity.id")}
        WHERE (deleted_at IS NULL OR (? = 1 AND project_id IS NOT NULL))
          AND (? IS NULL OR status = ?)
          AND (? IS NULL OR project_id = ?)
