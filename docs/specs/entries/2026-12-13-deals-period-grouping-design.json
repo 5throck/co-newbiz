@@ -2,8 +2,9 @@
   "id": "2026-12-13-deals-period-grouping-design",
   "title": "deals period grouping design",
   "file": "docs/designs/2026-12-13-deals-period-grouping-design.md",
-  "status": "approved",
+  "status": "implemented",
   "source": "manual",
   "created": "2026-12-13",
-  "last_updated": "2026-12-13"
+  "last_updated": "2026-12-14",
+  "review_notes": "PM decision under the user's standing delegation, 2026-12-13: the design's three open questions (§11) are decided — no aggregate funnel strip above the period groups, default scope = this year with the current and previous month expanded, and no \"recent activity\" sort in this change. Implemented in the same PR #1141, merge 795fd57f, including the paused-state N+1 fix that the design had listed as out of scope (21 → 1 request per board render, ~210 → 1 at 10×). Status flipped approved → implemented on 2026-12-14 with this evidence."
 }
