@@ -7,6 +7,47 @@ import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { fail, notFound, ok, badRequest } from "../../../../../lib/envelope.ts";
 import { matchChainCandidates, relationForIndustry } from "../../../../../lib/value-chain-proposals.ts";
 import { parseKsicInput } from "../../../../../lib/ksic.ts";
+import { weightedMeanCagrOfCells } from "../../../../../lib/market-sizing.ts";
+
+/** 시장분석 매트릭스 가운데 이 라우트가 읽는 부분 — 저장 payload는 신뢰할 수 없는 JSON이다. */
+type SizingMatrixShape = {
+  segments?: Array<{ code: string; label: string }>;
+  baseline2026?: Record<string, Record<string, number>>;
+  cagrBase?: Record<string, Record<string, number>>;
+};
+
+/**
+ * 표시 척도로 옮긴 파생 민감도 — CAGR(비율) × 10, 소수 둘째 자리(시드 스크립트와 같은
+ * placeholder 척도). 가중 평균 자체는 파이프라인과 **같은 정의**인 `weightedMeanCagrOfCells`가
+ * 계산하고, 이 함수는 그 값을 화면 척도로 옮기기만 한다.
+ *
+ * 가중할 2026년 셀이 없으면 `null`(미측정)이다 — 예전처럼 0을 돌려주면 "성장률 0%"라는
+ * 측정된 주장이 되어 버린다(design 2026-12-13-forward-demand-growth-weighted-mean §10).
+ */
+const sensitivityOf = (matrix: SizingMatrixShape | undefined): number | null => {
+  const weighted = weightedMeanCagrOfCells(matrix);
+  return weighted.value === null ? null : Math.round(weighted.value * 10 * 100) / 100;
+};
+
+/**
+ * 한 세그먼트의 셀만 남긴 두 표 — **어느 셀을 볼지**만 고르고, 합성 규칙(가중치 조건·
+ * 부호 무관·0/누락 처리)은 헬퍼가 그대로 소유한다. 세그먼트별 민감도를 전체 매트릭스
+ * 기준으로 계산하면 같은 화면에서 두 정의가 갈라진다.
+ */
+const cellsOfSegment = (
+  matrix: SizingMatrixShape | undefined,
+  segment: string,
+): { baseline2026: Record<string, Record<string, number>>; cagrBase: Record<string, Record<string, number>> } => {
+  const pick = (table: Record<string, Record<string, number>> | undefined) => {
+    const out: Record<string, Record<string, number>> = {};
+    for (const [region, row] of Object.entries(table ?? {})) {
+      const cell = row?.[segment];
+      if (typeof cell === "number") out[region] = { [segment]: cell };
+    }
+    return out;
+  };
+  return { baseline2026: pick(matrix?.baseline2026), cagrBase: pick(matrix?.cagrBase) };
+};
 
 export async function GET(request: Request, { params }: { params: Promise<{ industryId: string }> }) {
   const auth = authenticate(request);
@@ -40,7 +81,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
     .all(industryId) as Array<{
     driver_id: string;
     driver_label: string;
-    sensitivity: number;
+    /** DB 컬럼은 `REAL NOT NULL`이지만, 아래에서 파생으로 만드는 행은 미측정일 수 있다(null). */
+    sensitivity: number | null;
     lag_months: number | null;
     region_code: string | null;
     segment_code: string | null;
@@ -51,29 +93,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
   // 큐레이션된 수요산업(전방/전전방)의 CAGR에서 민감도를 파생하고, 아직 큐레이션이
   // 없는 산업은 기존 자기 매트릭스 세그먼트×CAGR 파생(폴백의 폴백)으로 같은 화면을 제공한다.
   // (민감도 = CAGR × 10, 시드 스크립트와 동일한 placeholder 척도)
+  //
+  // 가중 평균은 여기서 다시 구현하지 않는다 — 파이프라인의 전방 수요 성장률과 **같은
+  // 정의**(`weightedMeanCagrOfCells`)를 쓴다. 두 표면이 같은 질문("이 산업의 성장률은?")에
+  // 다른 답을 내던 상태를 닫는 변경이다(design 2026-12-13-forward-demand-growth-weighted-mean §10).
   if (driverSensitivities.length === 0) {
-    type SizingMatrixShape = {
-      segments?: Array<{ code: string; label: string }>;
-      regions?: Array<{ code: string; label: string }>;
-      baseline2026?: Record<string, Record<string, number>>;
-      cagrBase?: Record<string, Record<string, number>>;
-    };
-    const weightedCagr = (matrix: SizingMatrixShape | undefined): number => {
-      const segs = matrix?.segments ?? [];
-      const regions = matrix?.regions ?? [];
-      let wSum = 0;
-      let cagrSum = 0;
-      for (const seg of segs) {
-        for (const r of regions) {
-          const base = matrix?.cagrBase?.[r.code]?.[seg.code] ?? 0;
-          const w = matrix?.baseline2026?.[r.code]?.[seg.code] ?? 0;
-          cagrSum += base * w;
-          wSum += w;
-        }
-      }
-      return wSum > 0 ? cagrSum / wSum : 0;
-    };
-
     // 1) ADR-0129 큐레이션된 수요산업(전방/전전방) 기반 파생.
     const demandIndustries = db
       .query(
@@ -105,11 +129,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
       if (!relatedLatest) continue;
       try {
         const matrix = (JSON.parse(relatedLatest.payload) as { matrix?: SizingMatrixShape }).matrix;
-        const wCagr = weightedCagr(matrix);
         driverSensitivities.push({
           driver_id: `demand-${relatedIndustry.id}`,
           driver_label: `수요산업: ${relatedIndustry.name_ko}`,
-          sensitivity: Math.round(wCagr * 10 * 100) / 100,
+          sensitivity: sensitivityOf(matrix),
           lag_months: 0,
           region_code: null,
           segment_code: null,
@@ -134,27 +157,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
         try {
           const matrix = (JSON.parse(latest.payload) as { matrix?: SizingMatrixShape }).matrix;
           // 세그먼트 단위로 집계해 표시한다 — 권역별 조합은 3단계(권역·세그먼트 배분)의 역할이고,
-          // 1단계 축 정의에서는 산업의 세그먼트 구조만 보면 충분하다.
+          // 1단계 축 정의에서는 산업의 세그먼트 구조만 보면 충분하다. 세그먼트 선택만 하고
+          // 가중 평균은 헬퍼가 계산한다(정의는 파이프라인과 동일). 그 세그먼트에 가중할 셀이
+          // 없으면 sensitivity는 null(미측정)이다 — 0으로 채우면 "성장률 0%"라는 거짓 주장이 된다.
+          // 레거시 매트릭스(segments 없음)의 축 기본값은 종전과 같은 3세그먼트를 유지한다.
           const segs = matrix?.segments ?? [
             { code: "construction", label: "건설" },
             { code: "mining", label: "광산" },
             { code: "other", label: "기타" },
           ];
-          const regions = matrix?.regions ?? [];
           for (const seg of segs) {
-            let wSum = 0;
-            let cagrSum = 0;
-            for (const r of regions) {
-              const base = matrix?.cagrBase?.[r.code]?.[seg.code] ?? 0;
-              const w = matrix?.baseline2026?.[r.code]?.[seg.code] ?? 0;
-              cagrSum += base * w;
-              wSum += w;
-            }
-            const wCagr = wSum > 0 ? cagrSum / wSum : 0;
             driverSensitivities.push({
               driver_id: `derived-${seg.code}`,
               driver_label: `수요 규모 (${seg.label})`,
-              sensitivity: Math.round(wCagr * 10 * 100) / 100,
+              sensitivity: sensitivityOf(cellsOfSegment(matrix, seg.code)),
               lag_months: 0,
               region_code: null,
               segment_code: seg.code,
