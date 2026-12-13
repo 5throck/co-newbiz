@@ -820,6 +820,76 @@ export function projection2030(m: SizingMatrix): Record<string, Record<string, n
   return out;
 }
 
+/** 셀 가중 성장률 계산 결과 — 값만으로는 "몇 개 셀이 실렸는가"를 검증할 수 없다. */
+export interface CellWeightedGrowth {
+  /** Σ w·g / Σ w — 채택된 셀이 없으면 null. */
+  value: number | null;
+  /** 채택된 셀 수. */
+  cells: number;
+  /** 채택된 셀 가운데 CAGR ≤ 0 인 수 — 프롬프트의 정직 문장이 이 값을 쓴다. */
+  shrinkingCells: number;
+  /** Σ w ($B) — 0 이면 value 는 null. */
+  weightTotal: number;
+}
+
+/** 지역×세그먼트 2단 표인가 — 한 단계 평평한 맵·배열·문자열은 표가 아니다. */
+const isCellTable = (v: unknown): v is Record<string, Record<string, unknown>> =>
+  isRec(v) && Object.values(v).every((row) => isRec(row));
+
+/**
+ * 2026 셀 규모 가중 평균 CAGR (design 2026-12-13-forward-demand-growth-weighted-mean,
+ * DEC-20261212-09 방향 + DEC-20261213-04 승인).
+ *
+ * 한 산업이 다른 산업에 넘기는 전방 수요 성장률은 **셀 크기로 가중한 평균**이다 —
+ * 무가중 평균은 매출의 90%를 가진 셀과 0.5%짜리 셀에 같은 무게를 준다. 가중치는
+ * 같은 매트릭스의 같은 권역×세그먼트 `baseline2026` 셀 값($B)이며, 두 표의 키
+ * 교집합만 센다. 없는 가중치를 앵커나 행 합계로 역산하지 않는다 — 그건 값을
+ * 만드는 일이다(조용한 재스케일·날조 금지).
+ *
+ * **부호 필터는 없다**(사용자 판정 2026-12-13): 축소하는 세그먼트는 잡음이 아니라
+ * 정보이고, 빼면 질량이 큰 축소 시장이 사라져 평균이 위로 편향된다. 파이프라인이
+ * 도출 CAGR을 [0, 0.25]로 클램프하므로 음수 셀은 레거시·게이트 이전 seed 매트릭스에만
+ * 있고, 0 셀은 "전망 없음"이지 0% 전망이 아니지만 둘 다 항에 들어간다. 그래서
+ * `shrinkingCells`를 함께 돌려준다 — 호출자가 혼합 부호 평균을 성장률로 오독하지
+ * 않도록 사실을 문장으로 밝히는 재료다.
+ *
+ * 채택 조건: `g`가 유한한 수이고 `w`가 유한한 수이며 `w > 0`. 가중치 0·누락 셀은
+ * 항에서 빠지고(0 가중치 항과 합이 같다), `Σw = 0`이면 `value`는 null — 무가중
+ * 평균으로 되돌아가지 않는다(방법을 바꾸고 라벨을 두면 거짓이 된다). 계산은
+ * 전정밀이고 표시 반올림은 호출자가 한다.
+ */
+export function weightedMeanCagrOfCells(
+  matrix:
+    | {
+        baseline2026?: Record<string, Record<string, number>> | null;
+        cagrBase?: Record<string, Record<string, number>> | null;
+      }
+    | null
+    | undefined,
+): CellWeightedGrowth {
+  const none: CellWeightedGrowth = { value: null, cells: 0, shrinkingCells: 0, weightTotal: 0 };
+  const cagrBase = matrix?.cagrBase;
+  const baseline = matrix?.baseline2026;
+  if (!isCellTable(cagrBase) || !isCellTable(baseline)) return none;
+  let wSum = 0;
+  let wgSum = 0;
+  let cells = 0;
+  let shrinkingCells = 0;
+  for (const [region, segs] of Object.entries(cagrBase)) {
+    for (const [seg, raw] of Object.entries(segs)) {
+      if (typeof raw !== "number" || !Number.isFinite(raw)) continue;
+      const w = baseline[region]?.[seg];
+      if (typeof w !== "number" || !Number.isFinite(w) || w <= 0) continue;
+      wSum += w;
+      wgSum += w * raw;
+      cells += 1;
+      if (raw <= 0) shrinkingCells += 1;
+    }
+  }
+  if (cells === 0 || !(wSum > 0)) return { ...none, cells, shrinkingCells };
+  return { value: wgSum / wSum, cells, shrinkingCells, weightTotal: wSum };
+}
+
 export const VALIDATION_STATUS_META: Record<string, { label: string; chip: string }> = {
   confirmed: { label: "확인", chip: "status-green" },
   directional: { label: "방향성 일치", chip: "status-in-progress" },
