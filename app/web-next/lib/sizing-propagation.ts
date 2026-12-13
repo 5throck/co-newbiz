@@ -138,7 +138,11 @@ export function propagationCandidates(db: Database, originIndustryId: string): P
       out.set(candidate.industryId, candidate);
       return;
     }
-    if (prev.depth === candidate.depth && !isCustomerDirection(prev.relation) && isCustomerDirection(candidate.relation)) {
+    if (
+      prev.depth === candidate.depth &&
+      !isCustomerDirection(prev.relation) &&
+      isCustomerDirection(candidate.relation)
+    ) {
       out.set(candidate.industryId, candidate);
     }
   };

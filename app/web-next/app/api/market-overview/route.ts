@@ -17,7 +17,14 @@ export async function GET(request: Request) {
 
   const industries = db
     .query("SELECT id, name_ko, name_en, ksic_code, naics_code, pinned FROM md_industry ORDER BY name_ko")
-    .all() as Array<{ id: string; name_ko: string; name_en: string | null; ksic_code: string | null; naics_code: string | null; pinned: number }>;
+    .all() as Array<{
+    id: string;
+    name_ko: string;
+    name_en: string | null;
+    ksic_code: string | null;
+    naics_code: string | null;
+    pinned: number;
+  }>;
 
   // 완료된 분석의 최신 매트릭스 셀 수(권역 × 세그먼트) — 연결 드라이버 파생 카운트용.
   // 세그먼트는 ADR-0077 이후 산업별 동적 개수이므로 상수가 아니라 payload에서 센다.
@@ -80,9 +87,13 @@ export async function GET(request: Request) {
     .all() as Array<{ from_industry_id: string; to_industry_id: string; relation: string }>;
 
   // Links in force only (ADR-0210 D9): superseded and retired versions are history, not links.
-  const valueChainCount = db.query(`SELECT COUNT(*) c FROM value_chain_link WHERE ${LIVE_LINK_PREDICATE}`).get() as { c: number };
+  const valueChainCount = db.query(`SELECT COUNT(*) c FROM value_chain_link WHERE ${LIVE_LINK_PREDICATE}`).get() as {
+    c: number;
+  };
   const proxyChainCount = db.query("SELECT COUNT(*) c FROM proxy_link").get() as { c: number };
-  const seriesCount = db.query("SELECT COUNT(DISTINCT series_id) c FROM fact_market_observation").get() as { c: number };
+  const seriesCount = db.query("SELECT COUNT(DISTINCT series_id) c FROM fact_market_observation").get() as {
+    c: number;
+  };
   const observationCount = db.query("SELECT COUNT(*) c FROM fact_market_observation").get() as { c: number };
 
   // Per-industry driver sensitivity counts
@@ -104,7 +115,19 @@ export async function GET(request: Request) {
        JOIN (SELECT industry_id, MAX(created_at) AS max_created FROM market_sizing_analysis GROUP BY industry_id) m
          ON m.industry_id = a.industry_id AND m.max_created = a.created_at`,
     )
-    .all() as Array<{ id: string; industry_id: string; status: string; current_step: number; latest_version: number | null; created_at: string; completed_at: string | null; error_message: string | null; after_analysis_id: string | null; linked_relation: string | null; rerun_in_progress: number }>;
+    .all() as Array<{
+    id: string;
+    industry_id: string;
+    status: string;
+    current_step: number;
+    latest_version: number | null;
+    created_at: string;
+    completed_at: string | null;
+    error_message: string | null;
+    after_analysis_id: string | null;
+    linked_relation: string | null;
+    rerun_in_progress: number;
+  }>;
 
   // 가치사슬 전파 (design §6.3, 결정 5 조각 1 ②) — 목록 칩이 읽는 집계.
   // `needs_action`(원점이 이 산업의 고객 방향 = 재분석 권고)과 `reference`
@@ -122,12 +145,13 @@ export async function GET(request: Request) {
         WHERE state IN ('open', 'rerun_started')
         GROUP BY analysis_id`,
     )
-    .all(
-      CHAIN_RELATION.forward,
-      CHAIN_RELATION.forward2,
-      CHAIN_RELATION.backward,
-      CHAIN_RELATION.backward2,
-    ) as Array<{ analysis_id: string; needs_action: number; reference: number; rerun_started: number; open_count: number }>;
+    .all(CHAIN_RELATION.forward, CHAIN_RELATION.forward2, CHAIN_RELATION.backward, CHAIN_RELATION.backward2) as Array<{
+    analysis_id: string;
+    needs_action: number;
+    reference: number;
+    rerun_started: number;
+    open_count: number;
+  }>;
 
   return ok(
     {
@@ -152,9 +176,12 @@ export async function GET(request: Request) {
         return {
           ...i,
           driver_count: Math.max(chainCount, derivedCount),
-          analysis: analysis && analysis.status === "completed"
-            ? { ...analysis, data_quality: dataQuality.get(i.id) ?? null, propagation: propagationOf(analysis.id) }
-            : analysis ? { ...analysis, propagation: propagationOf(analysis.id) } : analysis,
+          analysis:
+            analysis && analysis.status === "completed"
+              ? { ...analysis, data_quality: dataQuality.get(i.id) ?? null, propagation: propagationOf(analysis.id) }
+              : analysis
+                ? { ...analysis, propagation: propagationOf(analysis.id) }
+                : analysis,
         };
       }),
       drivers,

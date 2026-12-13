@@ -12,7 +12,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Re-analysis requires the analyst role or higher." });
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "Re-analysis requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   const db = getDb();
@@ -40,8 +42,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const analysis = db
-    .query("SELECT id, status, industry_id, after_analysis_id, rerun_in_progress FROM market_sizing_analysis WHERE id = ?")
-    .get(id) as { id: string; status: string; industry_id: string; after_analysis_id: string | null; rerun_in_progress: number } | null;
+    .query(
+      "SELECT id, status, industry_id, after_analysis_id, rerun_in_progress FROM market_sizing_analysis WHERE id = ?",
+    )
+    .get(id) as {
+    id: string;
+    status: string;
+    industry_id: string;
+    after_analysis_id: string | null;
+    rerun_in_progress: number;
+  } | null;
   if (!analysis) return notFound();
   if (analysis.status === "in_progress") {
     return ok({ analysis_id: id, status: "in_progress", reused: true }, 200, { alreadyRunning: true });
@@ -90,7 +100,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
     if (propagationItem) {
       markPropagationRerunStarted(db, propagationItem.id, id);
-      appendAudit(db, { actor: ctx.userId, action: "market_sizing_propagation.rerun_started", target: propagationItem.id, now });
+      appendAudit(db, {
+        actor: ctx.userId,
+        action: "market_sizing_propagation.rerun_started",
+        target: propagationItem.id,
+        now,
+      });
     }
     appendAudit(db, { actor: ctx.userId, action: "market_sizing_analysis.rerun", target: id, now });
   })();
@@ -101,10 +116,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     try {
       if (protectPriorVersion) {
         // status/completed_at은 손대지 않는다 — 이전 완료 버전이 계속 "최신"으로 보인다.
-        db.run(
-          "UPDATE market_sizing_analysis SET rerun_in_progress = 0, error_message = ? WHERE id = ?",
-          [(err instanceof Error ? err.message : String(err)).slice(0, 2000), id],
-        );
+        db.run("UPDATE market_sizing_analysis SET rerun_in_progress = 0, error_message = ? WHERE id = ?", [
+          (err instanceof Error ? err.message : String(err)).slice(0, 2000),
+          id,
+        ]);
       } else {
         db.run(
           "UPDATE market_sizing_analysis SET status = 'failed', error_message = ? WHERE id = ? AND status = 'in_progress'",
@@ -116,5 +131,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
   });
 
-  return ok({ analysis_id: id, status: protectPriorVersion ? "completed" : "in_progress" }, 200, { rerun: true, rerunInProgress: protectPriorVersion });
+  return ok({ analysis_id: id, status: protectPriorVersion ? "completed" : "in_progress" }, 200, {
+    rerun: true,
+    rerunInProgress: protectPriorVersion,
+  });
 }

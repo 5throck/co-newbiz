@@ -54,7 +54,11 @@ import {
   selectExclusionArm,
 } from "./calibration-sweep.ts";
 import { filterDuplicateDriverProposals } from "./name-similarity.ts";
-import { buildPropagationSummary, completeAndChainPropagation, recordPropagationFailure } from "./sizing-propagation.ts";
+import {
+  buildPropagationSummary,
+  completeAndChainPropagation,
+  recordPropagationFailure,
+} from "./sizing-propagation.ts";
 import {
   GENERIC_SEGMENTS,
   checkMatrixConsistency,

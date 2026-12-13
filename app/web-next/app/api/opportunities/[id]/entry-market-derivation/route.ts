@@ -36,7 +36,12 @@ import {
 } from "../../../../../lib/entry-market.ts";
 import { compareAnchorScope, ANCHOR_SCOPE_CONFIDENCE_NOTE } from "../../../../../lib/anchor-scope.ts";
 import { checkSegmentReferences } from "../../../../../lib/market-sizing.ts";
-import { readSizingEffectiveScope, readSizingRegionTrends, readSizingRegions, readSizingSegments } from "../../../../../lib/sizing-payload.ts";
+import {
+  readSizingEffectiveScope,
+  readSizingRegionTrends,
+  readSizingRegions,
+  readSizingSegments,
+} from "../../../../../lib/sizing-payload.ts";
 import { extractSizingVersionScope } from "../../../../../lib/anchor-scope.ts";
 import {
   readChain,
@@ -91,9 +96,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!auth.ok) return auth.response;
   const { id } = await params;
   const db = getDb();
-  const row = db
-    .query("SELECT market_size_krw_m, growth_rate FROM opportunity WHERE id = ?")
-    .get(id) as { market_size_krw_m: number | null; growth_rate: number | null } | undefined;
+  const row = db.query("SELECT market_size_krw_m, growth_rate FROM opportunity WHERE id = ?").get(id) as
+    | { market_size_krw_m: number | null; growth_rate: number | null }
+    | undefined;
   if (!row) return notFound();
   // Additive card fields (2026-10-17 redesign §5.1 + ADR-0181): scope_set /
   // scope_unit_basis / legacy_anchor / record inputs ride even the not-linked
@@ -110,10 +115,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const additive = { scope_set: scopeSet, scope_unit_basis: scopeUnitBasis, legacy_anchor: legacyAnchor };
   const linked = readSizingLink(db, id);
   if (!linked?.link) {
-    const res = fail(409, "not_linked", "No linked S1 market-sizing analysis — the derivation chain is computed only from the linked S1 version anchors (link sizing-link first).");
+    const res = fail(
+      409,
+      "not_linked",
+      "No linked S1 market-sizing analysis — the derivation chain is computed only from the linked S1 version anchors (link sizing-link first).",
+    );
     try {
       const body = (await res.json()) as { data: unknown; error: unknown };
-      body.data = { ...additive, market_brief: record?.market_brief ?? null, currency: record?.currency ?? null, growth_rate: record?.growth_rate ?? null, fx };
+      body.data = {
+        ...additive,
+        market_brief: record?.market_brief ?? null,
+        currency: record?.currency ?? null,
+        growth_rate: record?.growth_rate ?? null,
+        fx,
+      };
       return NextResponse.json(body, { status: 409 });
     } catch {
       return res;
@@ -169,7 +184,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           stale: staleSegments.map((v) => v.code),
           last_valid_version_no:
             staleSegments.length > 0 && linked.reference
-              ? lastValidSegmentVersion(db, linked.link.analysis_id, linked.reference.version_no, staleSegments.map((v) => v.code))
+              ? lastValidSegmentVersion(
+                  db,
+                  linked.link.analysis_id,
+                  linked.reference.version_no,
+                  staleSegments.map((v) => v.code),
+                )
               : null,
         }
       : null;
@@ -182,7 +202,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       derivation,
       computed,
       scope_flag: scopeFlag,
-      confidence: { lowering_count: derivation ? confidenceLoweringCount(derivation.steps) : 0, note: ENTRY_MARKET_CONFIDENCE_NOTE },
+      confidence: {
+        lowering_count: derivation ? confidenceLoweringCount(derivation.steps) : 0,
+        note: ENTRY_MARKET_CONFIDENCE_NOTE,
+      },
       region_caveat: REGION_DEFINITION_CAVEAT,
       max_steps: ENTRY_MARKET_MAX_STEPS,
       scope_set: additive.scope_set,
@@ -211,7 +234,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     "진입시장 산정 입력은 사람만 할 수 있습니다 (boundary #2) — 에이전트는 읽기만 가능합니다.",
   );
   if (denied) return denied;
-  { const d = requireBusinessActor(ctx, "write", { viewerMessage: "Entry-market sizing inputs require the analyst role or higher." }); if (d) return d; }
+  {
+    const d = requireBusinessActor(ctx, "write", {
+      viewerMessage: "Entry-market sizing inputs require the analyst role or higher.",
+    });
+    if (d) return d;
+  }
   const { id } = await params;
   const db = getDb();
   const row = db.query("SELECT id FROM opportunity WHERE id = ?").get(id);
@@ -221,14 +249,18 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     return fail(409, "not_linked", "Link an S1 market-sizing analysis before entering entry-market inputs.");
   }
   const body = (await request.json().catch(() => null)) as unknown;
-  if (typeof body !== "object" || body === null) return badRequest("invalid_request", "Not an entry-market change request.");
+  if (typeof body !== "object" || body === null)
+    return badRequest("invalid_request", "Not an entry-market change request.");
   const b = body as Record<string, unknown>;
   const now = new Date().toISOString();
   const touchesChain = b.steps !== undefined;
   const touchesMeta = b.market_brief !== undefined || b.currency !== undefined || b.growth_rate !== undefined;
   const touchesFx = b.fx !== undefined;
   if (!touchesChain && !touchesMeta && !touchesFx) {
-    return badRequest("invalid_request", "Nothing to change (send at least one of: steps / market_brief / currency / growth_rate / fx).");
+    return badRequest(
+      "invalid_request",
+      "Nothing to change (send at least one of: steps / market_brief / currency / growth_rate / fx).",
+    );
   }
 
   // ── Chain replace/clear (unchanged strict rules, ADR-0179 §B) ──
@@ -243,7 +275,10 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         return badRequest("invalid_request", err instanceof Error ? err.message : "invalid derivation");
       }
       if (linked.reference?.anchor_value_krw_m == null) {
-        return badRequest("invalid_request", "The linked S1 version has no anchor values, so derivation cannot run — link a version with anchors.");
+        return badRequest(
+          "invalid_request",
+          "The linked S1 version has no anchor values, so derivation cannot run — link a version with anchors.",
+        );
       }
     }
   }
@@ -259,37 +294,63 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (b.currency !== undefined) {
     if (b.currency === null) meta.currency = null;
     else if (typeof b.currency === "string" && /^[A-Z]{3}$/.test(b.currency)) meta.currency = b.currency;
-    else return badRequest("invalid_request", "currency must be a 3-letter uppercase ISO currency code (e.g. USD, EUR; null for KRW/units).");
+    else
+      return badRequest(
+        "invalid_request",
+        "currency must be a 3-letter uppercase ISO currency code (e.g. USD, EUR; null for KRW/units).",
+      );
   }
   if (b.growth_rate !== undefined) {
     if (b.growth_rate === null) meta.growth_rate = null;
-    else if (typeof b.growth_rate === "number" && Number.isFinite(b.growth_rate) && b.growth_rate > 0 && b.growth_rate <= 1) {
+    else if (
+      typeof b.growth_rate === "number" &&
+      Number.isFinite(b.growth_rate) &&
+      b.growth_rate > 0 &&
+      b.growth_rate <= 1
+    ) {
       meta.growth_rate = b.growth_rate; // RATIO storage — a percent-scale input (>1) is a 400 (unit-trap guard)
-    } else return badRequest("invalid_request", "growth_rate must be a ratio in [0, 1] (e.g. 0.13 = 13%). Divide percent values by 100.");
+    } else
+      return badRequest(
+        "invalid_request",
+        "growth_rate must be a ratio in [0, 1] (e.g. 0.13 = 13%). Divide percent values by 100.",
+      );
   }
 
   // ── FX rows validation (per-currency, ADR-0181 slice 3) ──
   let fxRows: Array<{ currency: string; rate: number; volatility: number | null }> | null = null;
   if (touchesFx) {
-    if (!Array.isArray(b.fx)) return badRequest("invalid_request", "fx must be an array of {currency, rate, volatility?}.");
+    if (!Array.isArray(b.fx))
+      return badRequest("invalid_request", "fx must be an array of {currency, rate, volatility?}.");
     const seen = new Set<string>();
     fxRows = [];
     for (const raw of b.fx) {
-      if (typeof raw !== "object" || raw === null) return badRequest("invalid_request", "Each fx item must be an object.");
+      if (typeof raw !== "object" || raw === null)
+        return badRequest("invalid_request", "Each fx item must be an object.");
       const r = raw as Record<string, unknown>;
       if (typeof r.currency !== "string" || !/^[A-Z]{3}$/.test(r.currency)) {
         return badRequest("invalid_request", "fx.currency must be a 3-letter uppercase ISO currency code.");
       }
       if (r.currency === "KRW") return badRequest("invalid_request", "KRW is the base currency and has no FX row.");
       if (typeof r.rate !== "number" || !Number.isFinite(r.rate) || r.rate <= 0 || r.rate > FX_RATE_MAX) {
-        return badRequest("invalid_request", `fx.rate must be a number greater than 0 and at most ${FX_RATE_MAX} (KRW per currency).`);
+        return badRequest(
+          "invalid_request",
+          `fx.rate must be a number greater than 0 and at most ${FX_RATE_MAX} (KRW per currency).`,
+        );
       }
-      if (r.volatility !== undefined && r.volatility !== null && (typeof r.volatility !== "number" || !Number.isFinite(r.volatility) || r.volatility < 0 || r.volatility > 0.5)) {
+      if (
+        r.volatility !== undefined &&
+        r.volatility !== null &&
+        (typeof r.volatility !== "number" || !Number.isFinite(r.volatility) || r.volatility < 0 || r.volatility > 0.5)
+      ) {
         return badRequest("invalid_request", "fx.volatility must be a ratio in [0, 0.5] (e.g. 0.10 = ±10%).");
       }
       if (seen.has(r.currency)) return badRequest("invalid_request", `fx has a duplicate ${r.currency} row.`);
       seen.add(r.currency);
-      fxRows.push({ currency: r.currency, rate: r.rate, volatility: typeof r.volatility === "number" ? r.volatility : null });
+      fxRows.push({
+        currency: r.currency,
+        rate: r.rate,
+        volatility: typeof r.volatility === "number" ? r.volatility : null,
+      });
     }
   }
 
@@ -300,12 +361,18 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     else if (steps) writeChain(db, id, steps, ctx.userId, at);
     if (Object.keys(meta).length > 0) writeEntryMarketMeta(db, id, meta, ctx.userId, at);
     if (fxRows) writeFx(db, id, fxRows, ctx.userId, at);
-    appendAudit(db, { actor: ctx.userId, action: "opportunity_entry_market.write", target: `${id}#entry-market@${callPathOf(ctx)}`, now: at });
+    appendAudit(db, {
+      actor: ctx.userId,
+      action: "opportunity_entry_market.write",
+      target: `${id}#entry-market@${callPathOf(ctx)}`,
+      now: at,
+    });
   })();
 
   const derivation = touchesChain ? readChain(db, id) : undefined;
-  const computed = derivation && linked.reference?.anchor_value_krw_m != null
-    ? computeEntryMarketChain(linked.reference.anchor_value_krw_m, derivation.steps)
-    : null;
+  const computed =
+    derivation && linked.reference?.anchor_value_krw_m != null
+      ? computeEntryMarketChain(linked.reference.anchor_value_krw_m, derivation.steps)
+      : null;
   return ok({ derivation: derivation ?? null, computed }, 200);
 }
