@@ -183,26 +183,6 @@ def cagr_series(values: dict[str, float | None]) -> list[tuple[str, float | None
     return [(str(y), v) for y, v in sorted(values.items())]
 
 
-def compute_cagr(values: dict[str, float | None]) -> float | None:
-    """Single-leg CAGR of the series as a percentage, or None.
-
-    The exponent is the endpoint period distance (design
-    2026-12-13-cagr-leg-segmentation D5), which equals the old point-count
-    exponent for a gap-free annual series. When the trend reverses the series
-    has no single CAGR (design D7) and this returns None — the leg values are
-    on the driver-tree node's children instead.
-
-    Returns
-    -------
-    float or None
-        CAGR as a percentage rounded to 1 decimal, or None.
-    """
-    result = cagr_legs(cagr_series(values))
-    if result["status"] != "single_trend" or result["headline"] is None:
-        return None
-    return round(result["headline"] * 100.0, 1)
-
-
 # ---------------------------------------------------------------------------
 # Weight (Contribution) Computation
 # ---------------------------------------------------------------------------

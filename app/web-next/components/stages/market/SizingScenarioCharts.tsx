@@ -6,6 +6,7 @@ import { useChartTheme } from "../../../lib/echarts-theme.ts";
 import { EChart } from "../../EChart.tsx";
 import { r3 } from "./marketFormat.ts";
 import { useTranslations } from "next-intl";
+import { cagrLegsText, storedCagrView } from "../../../lib/sizing-cagr-display.ts";
 
 // 라벨은 카탈로그 키 — 렌더 시 TranslatorFn으로 푼다.
 export const SCENARIOS_META = [
@@ -235,9 +236,17 @@ export function ConsistencyChart({ matrix }: { matrix: SizingMatrix }) {
   // 축 상한은 데이터에서 뽑는다 — 8 고정이면 CAGR이 8%를 넘는 딜에서 막대가 축을
   // 넘어 잘려 꽉 찬 형태로 렌더링됐다(2026-09-15 사용자 리포트). 유효 CAGR 최댓값의
   // 1.1배를 5% 단위로 올림해 라벨 여유를 확보하고, 작은 값에서는 기존처럼 8을 하한으로.
-  const cagrs = [matrix.consistency.bottomUpCagr, matrix.consistency.topDownCagr].filter(
-    (v) => Number.isFinite(v) && v > 0,
-  );
+  // A reversed composite has no whole-period rate: the bar keeps the last-leg value but
+  // its label carries every leg and year, and a non-finite value is drawn as 0 with a
+  // "not measured" label instead of "NaN%" (design 2026-12-13-cagr-leg-segmentation §3.4.2).
+  const bottomUpView = storedCagrView(matrix.consistency);
+  const bottomUpValue = bottomUpView.value ?? 0;
+  const bottomUpLabel = bottomUpView.legOnly
+    ? `${bottomUpValue.toFixed(1)}% (${cagrLegsText(bottomUpView.legs)})`
+    : bottomUpView.value == null
+      ? t("notMeasured")
+      : `${bottomUpView.value.toFixed(1)}%`;
+  const cagrs = [bottomUpValue, matrix.consistency.topDownCagr].filter((v) => Number.isFinite(v) && v > 0);
   const axisMax = cagrs.length > 0 ? Math.max(8, Math.ceil((Math.max(...cagrs) * 1.1) / 5) * 5) : 8;
   const option = {
     grid: { left: 130, right: 60, top: 16, bottom: 32 },
@@ -257,7 +266,11 @@ export function ConsistencyChart({ matrix }: { matrix: SizingMatrix }) {
       {
         type: "bar" as const,
         data: [
-          { value: matrix.consistency.bottomUpCagr, itemStyle: { color: ct.color[0], borderRadius: [0, 4, 4, 0] } },
+          {
+            value: bottomUpValue,
+            label: { show: true, position: "right" as const, formatter: bottomUpLabel, color: ct.muted, fontSize: 11 },
+            itemStyle: { color: ct.color[0], borderRadius: [0, 4, 4, 0] },
+          },
           {
             value: matrix.consistency.topDownCagr,
             itemStyle: { color: ct.color[2], opacity: 0.6, borderRadius: [0, 4, 4, 0] },

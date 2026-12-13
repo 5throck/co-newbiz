@@ -68,14 +68,18 @@ import {
   type SizingMatrix,
 } from "./market-sizing.ts";
 import {
+  cagrNumberFromLegs,
   deriveCells,
   deriveStructure,
   positiveWeightRegions,
   projectedTotal,
   reconcileDerivedCells,
   rollupCagr,
+  rollupCagrLegs,
+  storedCagrFields,
   toCagrPct,
 } from "./market-sizing-derivation.ts";
+import { cagrLegsText } from "./sizing-cagr-display.ts";
 import { searchKsic } from "./ksic.ts";
 import { systemMessage, promptAgent } from "./prompts.ts";
 import { refreshAutoSizingLinks } from "./sizing-auto-link.ts";
@@ -1643,13 +1647,18 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
 
     // ── Step 5: consistency check (computed, not asked) ──
     advance(5);
-    const bottomUpCagr = rollupCagr(
+    // The composite path is read through its legs (design 2026-12-13-cagr-leg-segmentation
+    // §3.4.2/§5.3.2): a reversed path has no whole-period rate, so the stored number is the
+    // LAST leg and the basis, break year and legs are stored beside it.
+    const bottomUpLegs = rollupCagrLegs(
       anchorTotal,
       baseline2026,
       cagrBase,
       REGIONS.map((r) => r.code),
       segs.map((s) => s.code),
     );
+    const bottomUpCagr = cagrNumberFromLegs(bottomUpLegs);
+    const bottomUpCagrFields = storedCagrFields(bottomUpLegs);
     // 헤드리스 구조 deadline (design 2026-11-14-s1-quota-rescue §5) — 실행(런)당
     // 한 번 계산해 아래 R4(컨센서스)·R5-B(전망) 두 검색에 같은 deadline을 넘긴다.
     // 두 호출이 같은 창을 소진하므로 런 전체의 헤드리스 예산이 이 한도(30초)로
@@ -1845,12 +1854,12 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       forecast: forecastConsensus,
     });
     const topDownCagr = td.topDownCagr;
-    const s5 = await summarize(
-      industry,
-      5,
-      "성장률 정합성 확인",
-      `바텀업 롤업 CAGR ${(bottomUpCagr * 100).toFixed(1)}% vs 탑다운 컨센서스 ${td.summaryLabel} — 내부 정합성 확인으로만 사용.`,
-    );
+    // A reversed composite has no whole-period rate: the summary names the legs with their
+    // years instead of printing the last leg as if it were the market's growth (design §3.4.2).
+    const storedLegs = bottomUpCagrFields.bottomUpCagrLegs;
+    // biome-ignore format: keep the sentence on one line — i18n-lint counts Korean lines
+    const bottomUpLine = `바텀업 롤업 CAGR ${Number.isFinite(bottomUpCagr) ? `${(bottomUpCagr * 100).toFixed(1)}%` : "미측정"}${bottomUpCagrFields.bottomUpCagrBasis === "last_leg" && storedLegs ? ` (구간 반전 — ${cagrLegsText(storedLegs)}, 최근 구간 값만 표시)` : ""} vs 탑다운 컨센서스 ${td.summaryLabel} — 내부 정합성 확인으로만 사용.`;
+    const s5 = await summarize(industry, 5, "성장률 정합성 확인", bottomUpLine);
     stepSummaries.push({ step: 5, ...s5, pendingInputs: td.pendingInputs });
     const pendingDriverProposals: Array<{
       driver: string;
@@ -2278,6 +2287,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       regulatoryComparison,
       consistency: {
         bottomUpCagr: toCagrPct(bottomUpCagr),
+        ...bottomUpCagrFields,
         topDownCagr,
         tolerance: td.toleranceNote,
         ...(td.source ? { source: td.source } : {}), // R9 — 컨센서스 기원 표기(user/web_research/llm_prior)

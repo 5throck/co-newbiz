@@ -181,11 +181,13 @@ function legBasis(
   legs: CagrLeg[],
   candidates: CagrBreakCandidate[],
   yoy: number | null,
+  status: "pass" | "partial" | "fail",
 ): string {
   const accepted = candidates.find((c) => c.accepted);
   const yoyText = yoy != null ? fmtSignedPct(yoy) : "—";
+  // The cap is only a cap when it bit: on `fail` the sentence says what actually decided.
   // biome-ignore format: keep the sentence on one line — i18n-lint counts Korean lines
-  return `${pointCount}개년 추세 — ${breakPeriod}년 변이점: ${legs.map((leg) => `${leg.fromPeriod}→${leg.toPeriod} 연평균 ${leg.cagr != null ? fmtSignedPct(leg.cagr) : "산출 불가"} (${leg.direction === "up" ? "상승" : leg.direction === "down" ? "하강" : "보합"})`).join(", ")}. 전환점 채택(SSE 감소 ${((accepted?.sseReduction ?? 0) * 100).toFixed(1)}%). 최근 구간 기준 판정(충족 ≥+${cagrPass}%), 상한 partial. 최근 YoY ${yoyText}`;
+  return `${pointCount}개년 추세 — ${breakPeriod}년 변이점: ${legs.map((leg) => `${leg.fromPeriod}→${leg.toPeriod} 연평균 ${leg.cagr != null ? fmtSignedPct(leg.cagr) : "산출 불가"} (${leg.direction === "up" ? "상승" : leg.direction === "down" ? "하강" : "보합"})`).join(", ")}. 전환점 채택(SSE 감소 ${((accepted?.sseReduction ?? 0) * 100).toFixed(1)}%). 최근 구간 기준 판정(충족 ≥+${cagrPass}%), ${status === "partial" ? "상한 partial" : "상한 미적용"}. 최근 YoY ${yoyText}`;
 }
 
 /** 재무 빌트인 항목 1건의 판정 초안 — 결정론적. facts·임계값이 같으면 같은 결과. */
@@ -226,11 +228,29 @@ export function draftFinancialVerdict(
       // 전환점 채택 시 상한 partial — 꺾인 이력은 성장 지속을 증명하지 못한다.
       if (split && status === "pass") status = "partial";
       basis = split
-        ? legBasis(pts.length, r.cagrPass, legs.breakPeriod ?? lastLeg.fromPeriod, legs.legs, legs.candidates, yoy)
+        ? legBasis(
+            pts.length,
+            r.cagrPass,
+            legs.breakPeriod ?? lastLeg.fromPeriod,
+            legs.legs,
+            legs.candidates,
+            yoy,
+            status,
+          )
         : `${pts.length}개년 CAGR ${fmtSignedPct(armCagr)}(충족 ≥+${r.cagrPass}%), 최근 YoY ${yoy != null ? fmtSignedPct(yoy) : "—"}`;
     } else if (split) {
+      // Q3/§4.2: a split whose LAST leg has no computable CAGR (endpoint ≤ 0) is judged
+      // by that leg's level direction — the same fallback the unsplit branch uses.
       status = lastLeg.toValue > lastLeg.fromValue ? "partial" : "fail";
-      basis = legBasis(pts.length, r.cagrPass, legs.breakPeriod ?? lastLeg.fromPeriod, legs.legs, legs.candidates, yoy);
+      basis = legBasis(
+        pts.length,
+        r.cagrPass,
+        legs.breakPeriod ?? lastLeg.fromPeriod,
+        legs.legs,
+        legs.candidates,
+        yoy,
+        status,
+      );
     } else {
       status = last > first ? "partial" : "fail";
       basis = `기점 매출 ≤ 0으로 CAGR 산출 불가 — 추이(${fmtEok(first)}억원 → ${fmtEok(last)}억원)로 판정`;

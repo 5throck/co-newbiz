@@ -41,6 +41,12 @@ interface FixtureCase {
       gapPeriods: string[];
     }>;
     candidateCount: number;
+    candidates: Array<{
+      atPeriod: string;
+      sseReduction: number;
+      rejectedBy: CagrBreakCandidate["rejectedBy"];
+      accepted: boolean;
+    }>;
     rejectedBy: CagrBreakCandidate["rejectedBy"];
     duplicatePeriods: string[];
   };
@@ -81,6 +87,14 @@ for (const testCase of fixture.cases) {
       })),
     ).toEqual(testCase.expect.legs);
     expect(result.candidates.length).toBe(testCase.expect.candidateCount);
+    expect(
+      result.candidates.map((c) => ({
+        atPeriod: c.atPeriod,
+        sseReduction: round4(c.sseReduction) as number,
+        rejectedBy: c.rejectedBy,
+        accepted: c.accepted,
+      })),
+    ).toEqual(testCase.expect.candidates);
     const selected = result.candidates.find((c) => c.accepted);
     expect(selected ? selected.rejectedBy : (result.candidates[0]?.rejectedBy ?? null)).toBe(
       testCase.expect.rejectedBy,
@@ -177,6 +191,20 @@ test("invariant — excluding the break from one leg would leave a gap year and 
   const anchored = cagrLegs(toPoints(byId("taewoong").points));
   const composed = anchored.legs.reduce((acc, leg) => acc * (1 + (leg.cagr as number)) ** leg.periods, 1);
   expect(Math.abs(composed - whole)).toBeLessThan(1e-12);
+});
+
+test("Q1 — a candidate that was never gated is 'not_tested', not a fabricated verdict", () => {
+  const result = cagrLegs(toPoints(byId("peak-2022").points));
+  const untested = result.candidates.filter((c) => !c.accepted);
+  expect(untested.length).toBeGreaterThan(0);
+  for (const candidate of untested) {
+    // Its measured values are kept — only the verdict says the gates were never run.
+    expect(candidate.sseReduction).toBeGreaterThan(0);
+    expect(candidate.rejectedBy).toBe("not_tested");
+  }
+  // The one candidate that WAS tested carries a real gate verdict.
+  const tested = result.candidates.find((c) => c.accepted);
+  expect(tested?.rejectedBy).toBeNull();
 });
 
 test("T7 — only the largest-improvement candidate is tested (no fallback hunt)", () => {

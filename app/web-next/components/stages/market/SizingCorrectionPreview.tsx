@@ -7,6 +7,7 @@
 // 구조의 화면 쪽 절반이다.
 import type { CorrectionPreview } from "../../../lib/market-sizing.ts";
 import { useTranslations } from "next-intl";
+import { StoredCagrValue } from "./StoredCagrValue.tsx";
 
 const mono = "tabular-nums";
 
@@ -37,7 +38,27 @@ export function CorrectionPreviewView({
         </div>
         <div className="summary-card glass">
           <span className="summary-value mono-num">
-            {preview.summary.bottomUpCagrFrom}% → {preview.summary.bottomUpCagrTo}%
+            <StoredCagrValue
+              consistency={{
+                bottomUpCagr: preview.summary.bottomUpCagrFrom,
+                ...(preview.summary.bottomUpCagrFromBasis
+                  ? { bottomUpCagrBasis: preview.summary.bottomUpCagrFromBasis }
+                  : {}),
+                ...(preview.summary.bottomUpCagrFromLegs
+                  ? { bottomUpCagrLegs: preview.summary.bottomUpCagrFromLegs }
+                  : {}),
+              }}
+            />{" "}
+            →{" "}
+            <StoredCagrValue
+              consistency={{
+                bottomUpCagr: preview.summary.bottomUpCagrTo,
+                ...(preview.summary.bottomUpCagrToBasis
+                  ? { bottomUpCagrBasis: preview.summary.bottomUpCagrToBasis }
+                  : {}),
+                ...(preview.summary.bottomUpCagrToLegs ? { bottomUpCagrLegs: preview.summary.bottomUpCagrToLegs } : {}),
+              }}
+            />
           </span>
           <span className="text-label">{t("summaryBottomUp")}</span>
         </div>

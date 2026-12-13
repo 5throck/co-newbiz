@@ -60,13 +60,15 @@ test("T20 — 태웅 is judged on its last leg: the 2023 break fails the 5-year 
     "5개년 추세 — 2023년 변이점: 2021→2023 연평균 +17.3% (상승), 2023→2025 연평균 -11.2% (하강)",
   );
   expect(draft.note).toContain("전환점 채택(SSE 감소 98.2%)");
-  expect(draft.note).toContain("최근 구간 기준 판정(충족 ≥+5%), 상한 partial");
+  // Q2 — the cap clause is only printed where the cap bit; on `fail` it says so.
+  expect(draft.note).toContain("최근 구간 기준 판정(충족 ≥+5%), 상한 미적용");
   expect(draft.note).not.toContain("5개년 CAGR +2.1%");
 });
 
 test("T20 (b) — a passing last leg is capped at partial, never pass", () => {
   const draft = draftFinancialVerdict("revenue_5y", analysisOf(DOWN_THEN_UP), null);
   expect(draft.status).toBe("partial");
+  expect(draft.note).toContain("상한 partial");
   expect(draft.metrics).toContainEqual({
     label: "2023→2025 CAGR",
     value: expect.stringMatching(/^\+1[0-9]\.[0-9]%$/),

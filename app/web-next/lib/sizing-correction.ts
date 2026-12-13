@@ -31,8 +31,11 @@ import {
   type DerivedMatrix,
   deriveMatrix,
   positiveWeightRegions,
+  cagrNumberFromLegs,
   projectedTotal,
   rollupCagr,
+  rollupCagrLegs,
+  storedCagrFields,
   round3,
   toCagrPct,
 } from "./market-sizing-derivation.ts";
@@ -402,7 +405,9 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
   markDegenerateRegions(regions, derived.reconcile.preResidualBaseline ?? baseline2026, cagrBase, segCodes);
 
   // 4) §5.3a — 셀에서 계산되는 저장 파생 수치를 같은 실행 안에서 다시 계산한다.
-  const bottomUpCagr = rollupCagr(applied.anchorTotal, baseline2026, cagrBase, regionCodes, segCodes);
+  const bottomUpLegs = rollupCagrLegs(applied.anchorTotal, baseline2026, cagrBase, regionCodes, segCodes);
+  const bottomUpCagr = cagrNumberFromLegs(bottomUpLegs);
+  const bottomUpCagrFields = storedCagrFields(bottomUpLegs);
   const ourCagrPct = toCagrPct(bottomUpCagr);
   const targetYear = base.externalForecast?.targetYear ?? 2030;
   const yearIndex = Math.max(1, targetYear - 2026);
@@ -495,7 +500,7 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
     regions,
     baseline2026,
     cagrBase,
-    consistency: { ...base.consistency, bottomUpCagr: toCagrPct(bottomUpCagr) },
+    consistency: { ...base.consistency, bottomUpCagr: toCagrPct(bottomUpCagr), ...bottomUpCagrFields },
     ...(externalForecast ? { externalForecast } : {}),
     ...(calibration ? { calibration } : {}),
     corrections: [...prior, record],
@@ -604,6 +609,11 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
       total2030To: Math.round(total2030To * 1000) / 1000,
       bottomUpCagrFrom: toCagrPct(bottomUpFrom),
       bottomUpCagrTo: toCagrPct(bottomUpCagr),
+      // A reversed side is shown with its legs in the preview instead of as one headline.
+      ...(base.consistency?.bottomUpCagrBasis ? { bottomUpCagrFromBasis: base.consistency.bottomUpCagrBasis } : {}),
+      ...(base.consistency?.bottomUpCagrLegs ? { bottomUpCagrFromLegs: base.consistency.bottomUpCagrLegs } : {}),
+      bottomUpCagrToBasis: bottomUpCagrFields.bottomUpCagrBasis,
+      ...(bottomUpCagrFields.bottomUpCagrLegs ? { bottomUpCagrToLegs: bottomUpCagrFields.bottomUpCagrLegs } : {}),
       externalGapFrom: base.externalForecast?.gapPct ?? null,
       externalGapTo: externalForecast?.gapPct ?? base.externalForecast?.gapPct ?? null,
       calibrationTriggeredFrom: base.calibration?.triggered ?? false,

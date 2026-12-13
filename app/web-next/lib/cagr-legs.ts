@@ -35,7 +35,12 @@ export interface CagrLegsOptions {
 /** 전체 추세 — 방향 단어와 크기의 출처. 숫자 헤드라인이 아니다. */
 export interface CagrOverallTrend {
   method: "theil-sen";
-  /** Level units per period (e.g. 억원/년). */
+  /**
+   * Level units per INDEX STEP (design §3.2 fits x = 0..k−1), not per calendar
+   * year: a gap-free annual series makes the two identical, a series with a
+   * missing year makes one step wider than a year. The direction word is what
+   * callers use; the magnitude is for reference only.
+   */
   slopePerPeriod: number;
   direction: "up" | "down" | "flat";
 }
@@ -68,11 +73,12 @@ export interface CagrBreakCandidate {
   /**
    * Why the candidate was rejected. For the candidate with the largest SSE
    * reduction this is the first failed gate in the design's ①→②→③→④ order
-   * (`sign` → `sse` → `amplitude`). For the other candidates it is `sse`: they
-   * are not tested at all, because the design checks only the largest-improvement
-   * candidate and never falls back to the next one (no fallback hunt).
+   * (`sign` → `sse` → `amplitude`). The other candidates are `not_tested`: the
+   * design checks only the largest-improvement candidate and never falls back to
+   * the next one (no fallback hunt), so their gates were never evaluated — their
+   * measured values are recorded all the same.
    */
-  rejectedBy: "min_points" | "sign" | "sse" | "amplitude" | null;
+  rejectedBy: "min_points" | "sign" | "sse" | "amplitude" | "not_tested" | null;
 }
 
 export type CagrLegsStatus =
@@ -319,7 +325,7 @@ export function cagrLegs(points: ReadonlyArray<CagrPeriodPoint>, options?: CagrL
         oppositeSigns: signA !== 0 && signB !== 0 && signA !== signB,
         legPoints: [c + 1, k - c],
         accepted: false,
-        rejectedBy: "sse", // overwritten below for the selected candidate
+        rejectedBy: "not_tested", // overwritten below for the selected candidate
       });
     }
   }

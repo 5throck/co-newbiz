@@ -269,8 +269,31 @@ export function buildFinancialCommentary(
 /** Volatility inputs reused by Phase 2's growth model — historical revenue
  *  CAGR and YoY standard deviation, or explicit nulls. Exported here so the
  *  company fact layer owns the derivation once. */
-export function historicalGrowthStats(analysis: FinancialAnalysis): { cagr: number | null; revenueVol: number | null } {
+export function historicalGrowthStats(analysis: FinancialAnalysis): {
+  cagr: number | null;
+  revenueVol: number | null;
+  /** Which rate `cagr` is: `single` = the whole span, `last_leg` = the recent leg of a
+   *  broken trend (design 2026-12-13-cagr-leg-segmentation §3.4.2 — the growth anchor is
+   *  never silently dropped: a reversed series anchors on its last leg and says so). */
+  cagrBasis: "single" | "last_leg";
+  cagrBreakPeriod: string | null;
+  cagrLegs: Array<{ fromPeriod: string; toPeriod: string; cagrPct: number | null }>;
+} {
   const rev = seriesMap(analysis, "revenue");
-  // 추세가 꺾인 계열에는 단일 역사 CAGR이 없다 — null이 정직한 답이다(설계 D7).
-  return { cagr: cagrLegsOf(rev).headline, revenueVol: stdevOfGrowth(rev) };
+  const legs = cagrLegsOf(rev);
+  const split = legs.status === "one_break";
+  const lastLeg = split ? legs.legs[legs.legs.length - 1] : null;
+  return {
+    cagr: split ? (lastLeg?.cagr ?? null) : legs.headline,
+    revenueVol: stdevOfGrowth(rev),
+    cagrBasis: split ? "last_leg" : "single",
+    cagrBreakPeriod: split ? legs.breakPeriod : null,
+    cagrLegs: split
+      ? legs.legs.map((leg) => ({
+          fromPeriod: leg.fromPeriod,
+          toPeriod: leg.toPeriod,
+          cagrPct: leg.cagr === null ? null : leg.cagr * 100,
+        }))
+      : [],
+  };
 }

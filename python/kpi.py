@@ -21,6 +21,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from cagr_legs import parse_period
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -154,14 +156,18 @@ def calc_growth(
         val = safe_divide(cur - prev, prev) if (cur is not None and prev is not None) else None
         return kpi_entry(_pct(val), "%", round_pct=True)
 
-    # 3-year CAGR — the exponent is the actual span between the two years
+    # 3-year CAGR — the exponent is the actual span between the two periods
     # (design 2026-12-13-cagr-leg-segmentation D5), never a hard-coded 3: a
     # 2023->2025 window is two years, and dividing that growth by three
-    # understates it (7.7% instead of 11.8% on the canonical fixture).
+    # understates it (7.7% instead of 11.8% on the canonical fixture). The span
+    # is read through the shared period parser, which also accepts quarter and
+    # month labels ("2025-Q1") — int() on a label like that crashed.
     if len(years) >= 3 and idx >= 2:
         rev_start = _g(all_data[years[idx - 2]], "revenue")
         rev_end = _g(d, "revenue")
-        span = int(years[idx]) - int(years[idx - 2])
+        start_at = parse_period(str(years[idx - 2]))
+        end_at = parse_period(str(years[idx]))
+        span = (end_at[0] - start_at[0]) if (start_at and end_at) else 0.0
         if rev_start is not None and rev_end is not None and rev_start > 0 and span > 0:
             cagr = (rev_end / rev_start) ** (1 / span) - 1
             cagr_entry = kpi_entry(cagr * 100, "%", round_pct=True)

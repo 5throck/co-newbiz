@@ -9,6 +9,7 @@ import { forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { completeOrFallback, isLlmConfigured } from "../../../../../lib/llm.ts";
 import { route } from "../../../../../lib/route.ts";
 import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
+import { cagrPromptValue } from "../../../../../lib/sizing-cagr-display.ts";
 
 interface RecoPayload {
   suggested_score: number | null;
@@ -20,10 +21,21 @@ interface RecoPayload {
 function normalize(raw: Record<string, unknown>): RecoPayload {
   const n = Number(raw.suggested_score);
   const strList = (arr: unknown, max: number) =>
-    Array.isArray(arr) ? arr.map((s) => String(s ?? "").trim().slice(0, 300)).filter(Boolean).slice(0, max) : [];
+    Array.isArray(arr)
+      ? arr
+          .map((s) =>
+            String(s ?? "")
+              .trim()
+              .slice(0, 300),
+          )
+          .filter(Boolean)
+          .slice(0, max)
+      : [];
   return {
     suggested_score: Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : null,
-    rationale_draft: String(raw.rationale_draft ?? "").trim().slice(0, 1200),
+    rationale_draft: String(raw.rationale_draft ?? "")
+      .trim()
+      .slice(0, 1200),
     key_evidence: strList(raw.key_evidence, 8),
     cautions: strList(raw.cautions, 8),
   };
@@ -33,45 +45,87 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  { const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Attractiveness-draft generation requires the analyst role or higher." }); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(ctx, "write", {
+      viewerMessage: "Attractiveness-draft generation requires the analyst role or higher.",
+    });
+    if (denied) return denied;
+  }
   const { id } = await params;
   const db = getDb();
   const opp = db
-    .query("SELECT id, name, market_scope, value_chain_node, rationale, attractiveness_score, factors_json FROM opportunity WHERE id = ?")
-    .get(id) as { id: string; name: string; market_scope: string | null; value_chain_node: string | null; rationale: string | null; attractiveness_score: number | null; factors_json: string | null } | null;
+    .query(
+      "SELECT id, name, market_scope, value_chain_node, rationale, attractiveness_score, factors_json FROM opportunity WHERE id = ?",
+    )
+    .get(id) as {
+    id: string;
+    name: string;
+    market_scope: string | null;
+    value_chain_node: string | null;
+    rationale: string | null;
+    attractiveness_score: number | null;
+    factors_json: string | null;
+  } | null;
   if (!opp) return notFound();
 
   // 매니페스트 (flow.spec S2 inputs): S1 시장 규모·성장 + 가치사슬 + 자기 요인
   let s1 = "S1 시장분석: 없음";
   const ind = opp.market_scope
-    ? db.query("SELECT id FROM md_industry WHERE name_ko = ? LIMIT 1").get(opp.market_scope) as { id: string } | undefined
+    ? (db.query("SELECT id FROM md_industry WHERE name_ko = ? LIMIT 1").get(opp.market_scope) as
+        | { id: string }
+        | undefined)
     : undefined;
   const version = ind
-    ? db.query(
-        `SELECT v.payload FROM market_sizing_version v
+    ? (db
+        .query(
+          `SELECT v.payload FROM market_sizing_version v
          JOIN market_sizing_analysis a ON a.id = v.analysis_id
          WHERE a.industry_id = ? AND a.status = 'completed' ORDER BY v.version_no DESC LIMIT 1`,
-      ).get(ind.id) as { payload: string } | undefined
+        )
+        .get(ind.id) as { payload: string } | undefined)
     : undefined;
   if (version) {
     try {
-      const m = (JSON.parse(version.payload) as { matrix?: { anchor?: { total?: number }; consistency?: { bottomUpCagr?: number }; competitive?: { structure?: string } } }).matrix ?? {};
+      const m =
+        (
+          JSON.parse(version.payload) as {
+            matrix?: {
+              anchor?: { total?: number };
+              consistency?: {
+                bottomUpCagr?: number;
+                bottomUpCagrBasis?: "single" | "last_leg";
+                bottomUpCagrBreakPeriod?: string;
+                bottomUpCagrLegs?: Array<{ fromPeriod: string; toPeriod: string; cagrPct: number | null }>;
+              };
+              competitive?: { structure?: string };
+            };
+          }
+        ).matrix ?? {};
       s1 = [
         `기준 규모: ${m.anchor?.total ? `$${m.anchor.total.toFixed(2)}B` : "미상"}`,
-        `CAGR: ${m.consistency?.bottomUpCagr != null ? `${m.consistency.bottomUpCagr.toFixed(1)}%` : "미상"}`,
+        `CAGR: ${cagrPromptValue(m.consistency)}`,
         m.competitive?.structure ? `경쟁 구조: ${m.competitive.structure}` : "",
-      ].filter(Boolean).join("\n");
-    } catch { /* keep default */ }
+      ]
+        .filter(Boolean)
+        .join("\n");
+    } catch {
+      /* keep default */
+    }
   }
   let factors = "요인: 없음";
   if (opp.factors_json) {
     try {
       const f = JSON.parse(opp.factors_json) as { opportunity?: string[]; risk?: string[] };
-      factors = [
-        f.opportunity?.length ? `기회 요인: ${f.opportunity.join(" / ")}` : "",
-        f.risk?.length ? `위험 요인: ${f.risk.join(" / ")}` : "",
-      ].filter(Boolean).join("\n") || "요인: 없음";
-    } catch { factors = "요인: 파싱 실패"; }
+      factors =
+        [
+          f.opportunity?.length ? `기회 요인: ${f.opportunity.join(" / ")}` : "",
+          f.risk?.length ? `위험 요인: ${f.risk.join(" / ")}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n") || "요인: 없음";
+    } catch {
+      factors = "요인: 파싱 실패";
+    }
   }
   const manifest = ["S1 시장 규모·성장 추정", "가치사슬 구조", "기회·위험 요인"];
   const context = [
@@ -104,7 +158,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       const end = res.text.lastIndexOf("}");
       let raw: unknown = null;
       if (start !== -1 && end > start) {
-        try { raw = JSON.parse(res.text.slice(start, end + 1)) as unknown; } catch { raw = null; }
+        try {
+          raw = JSON.parse(res.text.slice(start, end + 1)) as unknown;
+        } catch {
+          raw = null;
+        }
       }
       if (raw) {
         payload = normalize(raw as Record<string, unknown>);
@@ -124,7 +182,12 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     note = "LLM 미구성 — 결정론 폴백(점수 초안 없음). CO_NEWBIZ_LLM_* 구성 후 재생성하세요.";
   }
 
-  appendAudit(db, { actor: ctx.userId, action: "attractiveness_recommendation.generate", target: `${id}:${source}`, now: new Date().toISOString() });
+  appendAudit(db, {
+    actor: ctx.userId,
+    action: "attractiveness_recommendation.generate",
+    target: `${id}:${source}`,
+    now: new Date().toISOString(),
+  });
   return ok({ source, provider, note, manifest, recommendation: payload }, 200);
 });
 

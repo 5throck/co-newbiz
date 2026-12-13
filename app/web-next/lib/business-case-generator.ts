@@ -172,6 +172,9 @@ export function resolveGrowthModel(
 
   let histCagr: number | null = null;
   let histVol: number | null = null;
+  /** Which rate histCagr is — a reversed trend anchors on its last leg (§3.4.2). */
+  let histCagrBasis: "single" | "last_leg" = "single";
+  let histCagrBreakPeriod: string | null = null;
   let histYears = 0;
   let companyRevenue: { krwM: number; year: string } | null = null;
   // ADR-0143: opts.companyId가 주어지면(대상별 분석) 그 회사의 series로,
@@ -203,6 +206,8 @@ export function resolveGrowthModel(
       const stats = historicalGrowthStats(analysis);
       histCagr = stats.cagr;
       histVol = stats.revenueVol;
+      histCagrBasis = stats.cagrBasis;
+      histCagrBreakPeriod = stats.cagrBreakPeriod;
       histYears = analysis.years.length;
       // Latest actual revenue — one positive data point is enough to anchor
       // the level; growth still needs the CAGR series above. NOTE:
@@ -254,7 +259,8 @@ export function resolveGrowthModel(
         : {
             growth: histCagr,
             disp: clampedHist ?? DISP_FLOOR,
-            growthSource: `과거 ${histYears}년 매출 CAGR (DART)`,
+            // biome-ignore format: keep the source label on one line — i18n-lint counts Korean lines
+            growthSource: histCagrBasis === "last_leg" ? `과거 ${histYears}년 매출 최근 구간 CAGR (DART, ${histCagrBreakPeriod ?? "?"}년 변이점 — 단일 CAGR 아님)` : `과거 ${histYears}년 매출 CAGR (DART)`,
             dispSource: histVol !== null ? "과거 매출 증감률 표준편차 (DART)" : "과거 변동성 부족 — 하한 적용",
           },
     companyRevenue,

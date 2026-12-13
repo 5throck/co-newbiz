@@ -209,6 +209,8 @@ def cagr_legs(
     values = [p["value"] for p in parsed]
     k = len(parsed)
     overall_slope = _theil_sen_slope(values)
+    # slopePerPeriod is level units per INDEX STEP (design §3.2 fits x = 0..k-1), not per
+    # calendar year: identical for a gap-free annual series, wider per step across a gap.
     overall_trend = {
         "method": "theil-sen",
         "slopePerPeriod": overall_slope,
@@ -240,7 +242,9 @@ def cagr_legs(
                     "oppositeSigns": sign_a != 0 and sign_b != 0 and sign_a != sign_b,
                     "legPoints": [c + 1, k - c],
                     "accepted": False,
-                    "rejectedBy": "sse",  # overwritten for the selected candidate
+                    # The non-selected candidates are never gated (no fallback hunt), so
+                    # "not_tested" — a fabricated "sse" would claim a gate that did not run.
+                    "rejectedBy": "not_tested",  # overwritten for the selected candidate
                 }
             )
 

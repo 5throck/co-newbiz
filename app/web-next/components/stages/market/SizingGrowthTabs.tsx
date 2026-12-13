@@ -1,7 +1,6 @@
 "use client";
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
-import { formatPctOrNa } from "../../../lib/synthetic-value.ts";
 import { api } from "../../../lib/api.ts";
 import { StepSection } from "./MarketReport.tsx";
 import { CagrGroupedBar, ProjectionChart, ScenarioBandChart } from "./SizingCharts.tsx";
@@ -24,6 +23,7 @@ import {
 import { GrowthStalenessCard, ReferenceChip, RerunAction } from "./GrowthBannerViews.tsx";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { StoredCagrValue } from "./StoredCagrValue.tsx";
 
 export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingGrowthTabs");
@@ -244,7 +244,10 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                     <thead>
                       <tr>
                         <th scope="col">{tc("division")}</th>
-                        <th scope="col">{matrix.externalForecast.targetYear}{t("yrMarketSize")}</th>
+                        <th scope="col">
+                          {matrix.externalForecast.targetYear}
+                          {t("yrMarketSize")}
+                        </th>
                         <th scope="col">{tc("notes")}</th>
                       </tr>
                     </thead>
@@ -253,7 +256,7 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                         <td className="font-semibold">{t("ourEstimateGrowthExtrapolation")}</td>
                         <td className="tabular-nums">${(matrix.externalForecast.ourMarketSize ?? 0).toFixed(2)}B</td>
                         <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                          {t("cagr")} {formatPctOrNa(matrix.consistency.bottomUpCagr)} {tc("apply")}
+                          {t("cagr")} <StoredCagrValue consistency={matrix.consistency} /> {tc("apply")}
                         </td>
                       </tr>
                       <tr>
@@ -292,7 +295,9 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                   <p className="mt-2 mb-0 text-[length:var(--fs-caption)]">
                     <strong>{t("newOrStrengthenedDriversVs")}</strong>{" "}
                     {matrix.externalForecast.newDrivers.map((d) => (
-                      <span key={d} className="status-chip status-in-progress mr-1">{d}</span>
+                      <span key={d} className="status-chip status-in-progress mr-1">
+                        {d}
+                      </span>
                     ))}
                   </p>
                 )}

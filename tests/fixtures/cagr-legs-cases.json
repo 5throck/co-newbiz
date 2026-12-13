@@ -54,6 +54,14 @@
           }
         ],
         "candidateCount": 1,
+        "candidates": [
+          {
+            "atPeriod": "2023",
+            "sseReduction": 0.982,
+            "rejectedBy": null,
+            "accepted": true
+          }
+        ],
         "rejectedBy": null,
         "duplicatePeriods": []
       }
@@ -101,6 +109,14 @@
           }
         ],
         "candidateCount": 1,
+        "candidates": [
+          {
+            "atPeriod": "2023",
+            "sseReduction": 0.4984,
+            "rejectedBy": "sign",
+            "accepted": false
+          }
+        ],
         "rejectedBy": "sign",
         "duplicatePeriods": []
       }
@@ -148,6 +164,14 @@
           }
         ],
         "candidateCount": 1,
+        "candidates": [
+          {
+            "atPeriod": "2023",
+            "sseReduction": 0.7809,
+            "rejectedBy": "sign",
+            "accepted": false
+          }
+        ],
         "rejectedBy": "sign",
         "duplicatePeriods": []
       }
@@ -195,6 +219,14 @@
           }
         ],
         "candidateCount": 1,
+        "candidates": [
+          {
+            "atPeriod": "2023",
+            "sseReduction": 0.4305,
+            "rejectedBy": "sign",
+            "accepted": false
+          }
+        ],
         "rejectedBy": "sign",
         "duplicatePeriods": []
       }
@@ -234,6 +266,7 @@
           }
         ],
         "candidateCount": 0,
+        "candidates": [],
         "rejectedBy": null,
         "duplicatePeriods": []
       }
@@ -294,6 +327,26 @@
           }
         ],
         "candidateCount": 3,
+        "candidates": [
+          {
+            "atPeriod": "2022",
+            "sseReduction": 0.8935,
+            "rejectedBy": null,
+            "accepted": true
+          },
+          {
+            "atPeriod": "2023",
+            "sseReduction": 0.4305,
+            "rejectedBy": "not_tested",
+            "accepted": false
+          },
+          {
+            "atPeriod": "2024",
+            "sseReduction": 0.449,
+            "rejectedBy": "not_tested",
+            "accepted": false
+          }
+        ],
         "rejectedBy": null,
         "duplicatePeriods": []
       }
@@ -363,6 +416,32 @@
           }
         ],
         "candidateCount": 4,
+        "candidates": [
+          {
+            "atPeriod": "2019",
+            "sseReduction": 0.2067,
+            "rejectedBy": "not_tested",
+            "accepted": false
+          },
+          {
+            "atPeriod": "2020",
+            "sseReduction": 0.0613,
+            "rejectedBy": "not_tested",
+            "accepted": false
+          },
+          {
+            "atPeriod": "2021",
+            "sseReduction": 0.3256,
+            "rejectedBy": "not_tested",
+            "accepted": false
+          },
+          {
+            "atPeriod": "2022",
+            "sseReduction": 0.6087,
+            "rejectedBy": null,
+            "accepted": true
+          }
+        ],
         "rejectedBy": null,
         "duplicatePeriods": []
       }
@@ -424,6 +503,20 @@
           }
         ],
         "candidateCount": 2,
+        "candidates": [
+          {
+            "atPeriod": "2021",
+            "sseReduction": 0.8333,
+            "rejectedBy": "not_tested",
+            "accepted": false
+          },
+          {
+            "atPeriod": "2022",
+            "sseReduction": 0.9821,
+            "rejectedBy": null,
+            "accepted": true
+          }
+        ],
         "rejectedBy": null,
         "duplicatePeriods": []
       }
@@ -481,6 +574,14 @@
           }
         ],
         "candidateCount": 1,
+        "candidates": [
+          {
+            "atPeriod": "2023",
+            "sseReduction": 1,
+            "rejectedBy": null,
+            "accepted": true
+          }
+        ],
         "rejectedBy": null,
         "duplicatePeriods": []
       }
@@ -528,6 +629,14 @@
           }
         ],
         "candidateCount": 1,
+        "candidates": [
+          {
+            "atPeriod": "2023",
+            "sseReduction": 0,
+            "rejectedBy": "sign",
+            "accepted": false
+          }
+        ],
         "rejectedBy": "sign",
         "duplicatePeriods": []
       }
@@ -575,6 +684,14 @@
           }
         ],
         "candidateCount": 1,
+        "candidates": [
+          {
+            "atPeriod": "2023",
+            "sseReduction": 0.281,
+            "rejectedBy": "sse",
+            "accepted": false
+          }
+        ],
         "rejectedBy": "sse",
         "duplicatePeriods": []
       }
@@ -622,6 +739,14 @@
           }
         ],
         "candidateCount": 1,
+        "candidates": [
+          {
+            "atPeriod": "2023",
+            "sseReduction": 1,
+            "rejectedBy": "amplitude",
+            "accepted": false
+          }
+        ],
         "rejectedBy": "amplitude",
         "duplicatePeriods": []
       }
@@ -669,6 +794,14 @@
           }
         ],
         "candidateCount": 1,
+        "candidates": [
+          {
+            "atPeriod": "2023",
+            "sseReduction": 0.5249,
+            "rejectedBy": "sse",
+            "accepted": false
+          }
+        ],
         "rejectedBy": "sse",
         "duplicatePeriods": []
       }
@@ -714,6 +847,7 @@
           }
         ],
         "candidateCount": 0,
+        "candidates": [],
         "rejectedBy": null,
         "duplicatePeriods": [
           "2024"
@@ -740,6 +874,7 @@
         "trendDirection": null,
         "legs": [],
         "candidateCount": 0,
+        "candidates": [],
         "rejectedBy": null,
         "duplicatePeriods": []
       }
@@ -781,6 +916,7 @@
           }
         ],
         "candidateCount": 0,
+        "candidates": [],
         "rejectedBy": null,
         "duplicatePeriods": []
       }
@@ -801,6 +937,7 @@
         "trendDirection": null,
         "legs": [],
         "candidateCount": 0,
+        "candidates": [],
         "rejectedBy": null,
         "duplicatePeriods": []
       }
@@ -825,6 +962,7 @@
         "trendDirection": null,
         "legs": [],
         "candidateCount": 0,
+        "candidates": [],
         "rejectedBy": null,
         "duplicatePeriods": []
       }
@@ -872,6 +1010,14 @@
           }
         ],
         "candidateCount": 1,
+        "candidates": [
+          {
+            "atPeriod": "2023",
+            "sseReduction": 0.5833,
+            "rejectedBy": "sign",
+            "accepted": false
+          }
+        ],
         "rejectedBy": "sign",
         "duplicatePeriods": []
       }
@@ -919,6 +1065,14 @@
           }
         ],
         "candidateCount": 1,
+        "candidates": [
+          {
+            "atPeriod": "2023",
+            "sseReduction": 0.5833,
+            "rejectedBy": "sign",
+            "accepted": false
+          }
+        ],
         "rejectedBy": "sign",
         "duplicatePeriods": []
       }
@@ -954,6 +1108,7 @@
           }
         ],
         "candidateCount": 0,
+        "candidates": [],
         "rejectedBy": null,
         "duplicatePeriods": []
       }

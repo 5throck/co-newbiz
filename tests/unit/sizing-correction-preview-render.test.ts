@@ -93,7 +93,9 @@ describe("보정 미리보기 — 렌더 (§5.5)", () => {
     expect(html).toContain("2026 합계 ($B)");
     expect(html).toContain("2030 합계 ($B, 기본 시나리오)");
     expect(html).toContain("4 → 4");
-    expect(html).toContain("5% → 5%");
+    // 1dp like every other stored CAGR in the app (StoredCagrValue, design §3.4.2).
+    expect(html).toContain("5.0%");
+    expect(html).toContain("</span> → <span>");
     expect(html).toContain("12.3 → 8.1");
     // 배분 표 — 가중치 전 → 후, 권역 합계 전 → 후, 셀 기준 점유율.
     expect(html).toContain("권역 배분 (전 → 후)");

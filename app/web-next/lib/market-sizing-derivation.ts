@@ -327,6 +327,12 @@ export function rollupCagrLegs(
  * last-leg rule §4.2 applies to the rubric. `rollupCagrLegs` carries the legs
  * themselves for any caller that wants to report both.
  */
+export function cagrNumberFromLegs(legs: CagrLegSeries): number {
+  if (legs.status === "single_trend") return legs.headline ?? Number.NaN;
+  const lastComputable = [...legs.legs].reverse().find((leg) => leg.cagr !== null);
+  return lastComputable?.cagr ?? Number.NaN;
+}
+
 export function rollupCagr(
   anchorTotal: number,
   baseline2026: Record<string, Record<string, number>>,
@@ -335,10 +341,31 @@ export function rollupCagr(
   segmentCodes: ReadonlyArray<string>,
   yearIndex = 4,
 ): number {
-  const legs = rollupCagrLegs(anchorTotal, baseline2026, cagrBase, regionCodes, segmentCodes, yearIndex);
-  if (legs.status === "single_trend") return legs.headline ?? Number.NaN;
-  const lastComputable = [...legs.legs].reverse().find((leg) => leg.cagr !== null);
-  return lastComputable?.cagr ?? Number.NaN;
+  return cagrNumberFromLegs(rollupCagrLegs(anchorTotal, baseline2026, cagrBase, regionCodes, segmentCodes, yearIndex));
+}
+
+/**
+ * The additive stored fields that make a reversed composite self-describing
+ * (design 2026-12-13-cagr-leg-segmentation §3.4.2): `bottomUpCagr` alone is one
+ * leg of a broken path, so the basis, the break year and the legs are stored
+ * beside it rather than left to be guessed.
+ */
+export function storedCagrFields(legs: CagrLegSeries): {
+  bottomUpCagrBasis: "single" | "last_leg";
+  bottomUpCagrBreakPeriod?: string;
+  bottomUpCagrLegs?: Array<{ fromPeriod: string; toPeriod: string; cagrPct: number | null }>;
+} {
+  if (legs.status !== "one_break") return { bottomUpCagrBasis: "single" };
+  return {
+    bottomUpCagrBasis: "last_leg",
+    ...(legs.breakPeriod ? { bottomUpCagrBreakPeriod: legs.breakPeriod } : {}),
+    bottomUpCagrLegs: legs.legs.map((leg) => ({
+      fromPeriod: leg.fromPeriod,
+      toPeriod: leg.toPeriod,
+      // Same 1dp percent the stored `bottomUpCagr` uses (toCagrPct).
+      cagrPct: leg.cagr === null ? null : Math.round(leg.cagr * 1000) / 10,
+    })),
+  };
 }
 
 /**

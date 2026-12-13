@@ -8,7 +8,7 @@
 
 import { expect, test } from "bun:test";
 import type { FinancialAnalysis, FinancialRatioRow } from "../../app/web-next/lib/company-financials.ts";
-import { buildFinancialCommentary } from "../../app/web-next/lib/financial-commentary.ts";
+import { buildFinancialCommentary, historicalGrowthStats } from "../../app/web-next/lib/financial-commentary.ts";
 
 /** The five-year 매출 series DART carries for 태웅 (design §1.2, 억원). */
 const TAEWOONG = [3223.3, 3938.7, 4437.6, 3863.2, 3496.5];
@@ -84,6 +84,22 @@ test("T18 — a falling slope with a rising endpoint CAGR says so", () => {
   expect(card.trend).toBe("up");
   expect(card.say).toContain("기울기는 하강 추세이나 종점 기준 연평균 CAGR은 +1.2%입니다");
   expect(card.say).toContain("반등이 전체 값을 끌어올렸습니다");
+});
+
+test("N4 — a reversed trend anchors the growth model on its last leg, not on missing data", () => {
+  const stats = historicalGrowthStats(analysisOf(TAEWOONG));
+  // The anchor is kept (no silent drop to "데이터 부족") and says which leg it is.
+  expect(stats.cagr).toBeCloseTo(-0.1123, 4);
+  expect(stats.cagrBasis).toBe("last_leg");
+  expect(stats.cagrBreakPeriod).toBe("2023");
+  expect(stats.cagrLegs.map((leg) => [leg.fromPeriod, leg.toPeriod])).toEqual([
+    ["2021", "2023"],
+    ["2023", "2025"],
+  ]);
+  const mono = historicalGrowthStats(analysisOf(MONOTONE));
+  expect(mono.cagrBasis).toBe("single");
+  expect(mono.cagr).toBeCloseTo(0.2, 10);
+  expect(mono.cagrLegs).toEqual([]);
 });
 
 test("a two-year series keeps the pre-change null wording", () => {

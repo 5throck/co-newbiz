@@ -3419,6 +3419,10 @@
     "entryMarketDerivationPanel": {
       "segmentReferenceStale": "Segments missing from this version ({p1}): {p2} — please select again.",
       "segmentReferenceFromEarlier": "Segments missing from this version ({p1}): {p2} — last valid in version ({p3}). Please select again."
+    },
+    "sizingCagr": {
+      "lastLegOnly": "break at {year} — recent leg only (see legs)",
+      "notMeasured": "not measured"
     }
   },
   "errors": {
@@ -4363,7 +4367,8 @@
         "regionalShareByYear": "Regional share by year",
         "regionalShareByYearAnd": "Regional share by year and global total market",
         "regionalShareTrendByYear": "Regional share trend by year",
-        "scenarioCagrByRegionAnd": "Scenario CAGR by region and segment"
+        "scenarioCagrByRegionAnd": "Scenario CAGR by region and segment",
+        "notMeasured": "not measured"
       },
       "sizingStructureTab": {
         "adjacentIndustries": "Adjacent industries",
