@@ -414,7 +414,7 @@ function DealsBoard() {
           ) : null
         }
         actions={
-          <span className="flex items-center gap-1">
+          <span className="flex flex-wrap items-center gap-1">
             <select
               aria-label={t("pages.deals.sortAria")}
               className="sizing-new-input sizing-new-input-sm"
