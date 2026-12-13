@@ -67,6 +67,16 @@ export interface EntryMarketDerivationData {
     pinned_version_no: number | null;
     stale: string[];
     last_valid_version_no: number | null;
+    /** 사람이 적용한 축 사상 기록(design §6.4, §6.8 지연 ⑥) — 참조가 왜 옮겨졌는지
+     *  설명하는 문장의 재료. 없으면 null이다(지어내지 않는다). */
+    last_remap?: {
+      remap_id: string;
+      from_version_no: number;
+      to_version_no: number;
+      applied_by: string;
+      applied_at: string;
+      affected_opportunities: number;
+    } | null;
   } | null;
 }
 
@@ -78,6 +88,7 @@ export function EntryMarketDerivationPanel({
   scopeWarning,
   data,
   onDataChanged,
+  onOpenSegmentRemap,
 }: {
   opportunityId: string;
   canAct: boolean;
@@ -86,6 +97,9 @@ export function EntryMarketDerivationPanel({
   scopeWarning: string | null;
   data: EntryMarketDerivationData | null;
   onDataChanged?: () => Promise<void>;
+  /** 세그먼트 축 사상 도구를 여는 손잡이(design §6.4, §6.8 지연 ⑥) — 낡은 코드를
+   *  보고 있는 사람이 그 자리에서 옛→새 사상을 적는다. */
+  onOpenSegmentRemap?: (() => void) | null;
 }) {
   const t = useTranslations("components.entryMarketDerivationPanel");
   // Form rows - initialized from the parent-fed stored chain; reset whenever
@@ -305,6 +319,32 @@ export function EntryMarketDerivationPanel({
                 p2: data.segment_references.stale.join(", "),
               })}
         </p>
+      )}
+      {/* 사람이 적용한 축 사상이 있으면 왜 코드가 옮겨졌는지 말한다 — 기계가 지어낸
+          이동과 사람의 진술을 구분한다(§6.4). */}
+      {data?.segment_references?.last_remap && (
+        <p
+          className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2"
+          data-testid="entry-market-segment-remap-applied"
+        >
+          {t("segmentRemapAppliedP1P2P3P4", {
+            p1: `v${data.segment_references.last_remap.from_version_no}`,
+            p2: `v${data.segment_references.last_remap.to_version_no}`,
+            p3: data.segment_references.last_remap.applied_at.slice(0, 10),
+            p4: data.segment_references.last_remap.applied_by,
+          })}
+        </p>
+      )}
+      {/* 낡은 코드를 보고 있는 자리에서 축 사상 도구를 연다(§6.4 분할·병합 행). */}
+      {onOpenSegmentRemap && canAct && data?.segment_references && data.segment_references.stale.length > 0 && (
+        <button
+          type="button"
+          className="btn-ghost btn-sm mb-2"
+          onClick={onOpenSegmentRemap}
+          data-testid="entry-market-open-remap"
+        >
+          {t("remapAction")}
+        </button>
       )}
       {/* ADR-0181: the actions row above is the single recommend/save surface
           (the former empty-state primary button duplicated the recommend

@@ -1990,6 +1990,7 @@ model market_sizing_analysis {
   market_sizing_propagation_batch_item market_sizing_propagation_batch_item[]
   market_sizing_version                market_sizing_version[]
   opportunity                          opportunity[]
+  segment_axis_remap                   segment_axis_remap[]
 
   @@index([after_analysis_id, status], map: "idx_msa_queue")
   @@index([industry_id, created_at(sort: Desc)], map: "idx_msa_industry")
@@ -2052,21 +2053,23 @@ model market_sizing_propagation_batch_item {
 
 model market_sizing_version {
   /// Nullable primary key in the database (NOT NULL missing, design 2026-12-09-prisma-schema-drift D7); shown as required because Prisma rejects an optional @id.
-  id                          String                        @id
-  analysis_id                 String
-  version_no                  Int
-  payload                     String
-  changelog                   String?
-  created_by                  String
-  created_at                  String
-  data_confidence_grade       String?
-  chain_hops                  Int?
-  confidence_basis            String?
-  calibration_escalation      calibration_escalation[]
-  entry_market                entry_market[]
-  industry_driver_calibration industry_driver_calibration[]
-  market_sizing_analysis      market_sizing_analysis        @relation(fields: [analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  opportunity                 opportunity[]
+  id                                                                           String                        @id
+  analysis_id                                                                  String
+  version_no                                                                   Int
+  payload                                                                      String
+  changelog                                                                    String?
+  created_by                                                                   String
+  created_at                                                                   String
+  data_confidence_grade                                                        String?
+  chain_hops                                                                   Int?
+  confidence_basis                                                             String?
+  calibration_escalation                                                       calibration_escalation[]
+  entry_market                                                                 entry_market[]
+  industry_driver_calibration                                                  industry_driver_calibration[]
+  market_sizing_analysis                                                       market_sizing_analysis        @relation(fields: [analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  opportunity                                                                  opportunity[]
+  segment_axis_remap_segment_axis_remap_to_version_idTomarket_sizing_version   segment_axis_remap[]          @relation("segment_axis_remap_to_version_idTomarket_sizing_version")
+  segment_axis_remap_segment_axis_remap_from_version_idTomarket_sizing_version segment_axis_remap[]          @relation("segment_axis_remap_from_version_idTomarket_sizing_version")
 
   @@unique([analysis_id, version_no], map: "sqlite_autoindex_market_sizing_version_2")
   @@index([analysis_id, version_no(sort: Desc)], map: "idx_msv_analysis")
@@ -3358,6 +3361,28 @@ model schema_migrations {
   id         String @id
   filename   String @unique(map: "sqlite_autoindex_schema_migrations_2")
   applied_at String
+}
+
+model segment_axis_remap {
+  id                                                                              String                 @id
+  analysis_id                                                                     String
+  from_version_id                                                                 String
+  from_version_no                                                                 Int
+  to_version_id                                                                   String
+  to_version_no                                                                   Int
+  mapping_json                                                                    String
+  unmapped_json                                                                   String
+  unmapped_policy                                                                 String
+  changes_json                                                                    String
+  affected_opportunities                                                          Int
+  applied_by                                                                      String
+  applied_at                                                                      String
+  market_sizing_version_segment_axis_remap_to_version_idTomarket_sizing_version   market_sizing_version  @relation("segment_axis_remap_to_version_idTomarket_sizing_version", fields: [to_version_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_sizing_version_segment_axis_remap_from_version_idTomarket_sizing_version market_sizing_version  @relation("segment_axis_remap_from_version_idTomarket_sizing_version", fields: [from_version_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_sizing_analysis                                                          market_sizing_analysis @relation(fields: [analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([to_version_id, applied_at], map: "idx_segment_axis_remap_to_version")
+  @@index([analysis_id, applied_at], map: "idx_segment_axis_remap_analysis")
 }
 
 model session {

@@ -55,6 +55,7 @@ import {
   writeFx,
 } from "../../../../../../../db/repositories/entry-market.repository.ts";
 import { readSizingLink } from "../sizing-link/route.ts";
+import { readLatestSegmentRemap } from "../../../../../../../db/repositories/segment-axis-remap.repository.ts";
 
 /** The linked version's EFFECTIVE declared unit (explicit declaration, then
  *  the pipeline $B convention) — ADR-0181 amendment. */
@@ -186,11 +187,31 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const storedSegmentCodes = new Set<string>(scope?.segments ?? []);
   for (const step of derivation?.steps ?? []) for (const tag of step.segment_tags ?? []) storedSegmentCodes.add(tag);
   const staleSegments = axisSegments.length > 0 ? checkSegmentReferences([...storedSegmentCodes], axisSegments) : [];
+  // 축 사상 기록(design §6.4, §6.8 지연 ⑥) — 사람이 옛→새 사상을 적용했다면 그
+  // 사실이 참조 옆에 남는다. 화면이 "왜 코드가 바뀌었나"를 설명할 수 있어야 하고,
+  // 기계가 지어낸 이동과 사람의 진술을 구분할 수 있어야 한다.
+  const lastRemap =
+    linked.link && linked.reference
+      ? readLatestSegmentRemap(db, linked.link.analysis_id, linked.link.version_id)
+      : null;
   const segmentReferences =
     axisSegments.length > 0
       ? {
           pinned_version_no: linked.reference?.version_no ?? null,
           stale: staleSegments.map((v) => v.code),
+          last_remap: lastRemap
+            ? {
+                remap_id: lastRemap.remap_id,
+                from_version_no: lastRemap.from_version_no,
+                to_version_no: lastRemap.to_version_no,
+                mapping: lastRemap.mapping,
+                unmapped_policy: lastRemap.unmapped_policy,
+                unmapped_codes: lastRemap.unmapped_codes,
+                affected_opportunities: lastRemap.affected_opportunities,
+                applied_by: lastRemap.applied_by,
+                applied_at: lastRemap.applied_at,
+              }
+            : null,
           last_valid_version_no:
             staleSegments.length > 0 && linked.reference
               ? lastValidSegmentVersion(
