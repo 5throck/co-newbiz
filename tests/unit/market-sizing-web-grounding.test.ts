@@ -1730,8 +1730,14 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const { aid: aid2 } = insertAnalysis("빈 regions 스텁 산업");
     await expect(runSizingPipeline(db, aid2)).resolves.toBeUndefined();
     const empty = payloadOf(aid2);
-    for (const r of empty.matrix.regions as StoredRegion[]) {
-      expect(r.weight).toBeCloseTo(100 / 6, 3);
+    const emptyRegions = empty.matrix.regions as StoredRegion[];
+    // 균등 17% 폴백은 6개면 원문 합 102 → 정규화 16.666…이다. 저장 값은 3자리로 접힌 뒤
+    // 잔여 패스(design 2026-12-12-s1-consistency §10.7)를 받으므로 16.666/16.667이
+    // 섞이고, 합은 격자 위에서 정확히 100.000이다 — 100/6은 3자리로 표현되지 않으므로
+    // 동률을 전부 보존할 수 없다.
+    for (const r of emptyRegions) expect([16.666, 16.667]).toContain(r.weight);
+    expect(emptyRegions.reduce((a, r) => a + r.weight, 0)).toBeCloseTo(100, 9);
+    for (const r of emptyRegions) {
       expect(r.adjustment).toContain("미응답·무효 가중치 — 균등 17% 폴백");
     }
     expect(empty.stepSummaries.find((s) => s.step === 3)?.summary).toContain("미응답 권역 6개는 균등 17% 폴백 적용");

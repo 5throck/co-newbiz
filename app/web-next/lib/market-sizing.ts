@@ -484,10 +484,16 @@ export function consistencyTolerances(regionCount: number, segmentCount: number)
  *  단일 반올림 공식을 그대로 쓰면 파이프라인의 정상 산출(실측: 앵커 $12B에서 0.03%p대)을
  *  위반으로 오표시한다 — 설계 의도("반올림이 남길 수 있는 최대 오차는 위반이 아니다",
  *  §4.4)가 우선한다. 1%p대의 구조적 어긋남(레거시 이중 추정)은 그 여유보다 수십 배 커서
- *  여전히 잡힌다. */
+ *  여전히 잡힌다.
+ *
+ *  가중치 항은 0.0015다(design 2026-12-12-s1-consistency §10.7): 저장 가중치는 정규화값을
+ *  소수 3자리로 접은(±0.0005) 뒤 **잔여 패스를 한 번 더** 받으므로(reconcileExactPercentSum —
+ *  합을 격자 위에서 정확히 100.000으로), 정확한 정규화값에서 벗어나는 양이 반올림 0.0005 +
+ *  한 칸 0.001 = 최대 0.0015다. 이 항이 0.0005이던 시절에는 잔여 패스가 붙은 정상 산출이
+ *  큰 앵커에서 위반으로 오표시됐다(실측: 1,920건 중 90건, 최대 초과 2.8배). */
 export function regionShareTolerancePct(regionCount: number, segmentCount: number, anchorTotal: number): number {
   const gridShare = (segmentCount * 0.0005 * (1 + regionCount) * 100) / anchorTotal;
-  return gridShare + 0.0005;
+  return gridShare + 0.0015;
 }
 
 /** 레거시 저장 매트릭스 경고(design §4.5 — 차단 없는 경고)가 보는 점검 코드. 발화 1은
