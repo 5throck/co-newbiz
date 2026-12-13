@@ -3909,8 +3909,9 @@ paths:
       operationId: correctMarketAnalysis
       summary: >-
         Apply a person's correction (anchor, region weight, segment mix, cell CAGR, cell band
-        override) as a new version N+1 — every cell and derived number is recomputed server-side
-        and the stored matrix must pass the pre-save consistency gate (analyst+).
+        override, cell band-override removal) as a new version N+1 — every cell and derived number
+        is recomputed server-side and the stored matrix must pass the pre-save consistency gate
+        (analyst+).
       tags:
         - Analysis
       requestBody:
@@ -3927,6 +3928,8 @@ paths:
             An invalid change item, or — for a `band` change — a rejected override. `band_override_rejected`
             carries details.violations[] with code (BAND_RANGE | BAND_ORDER), region, segment, down, up,
             base and an English detail; nothing is written and no version number is consumed.
+            A `band_remove` for a cell with no stored override fails as `band_override_missing`, and a
+            `band` plus a `band_remove` for the same cell fails as `conflicting_change`; both write nothing.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3943,7 +3946,8 @@ paths:
       operationId: previewMarketAnalysisCorrection
       summary: >-
         Compute what a correction would store (before/after allocation, cells with their CAGR and
-        band override, totals and the consistency gate result) without writing anything (analyst+).
+        band override — a removal shows the cell back on the derived band — the change list, totals
+        and the consistency gate result) without writing anything (analyst+).
       tags:
         - Analysis
       requestBody:
@@ -11937,23 +11941,29 @@ components:
             properties:
               kind:
                 type: string
-                enum: [anchor, weight, mix, cagr, band]
+                enum: [anchor, weight, mix, cagr, band, band_remove]
                 description: >-
                   `band` (§5.7 slice 2) edits a documented wider-band override for one cell;
                   its bounds must satisfy 0 ≤ down ≤ that cell's (post-correction) CAGR ≤ up ≤ 0.25.
                   An out-of-range band is rejected, never clamped, and the request fails as a whole
                   with 400 band_override_rejected + details.violations.
+                  `band_remove` (design §10.8, DEC-20261214-02) withdraws that cell's stored override,
+                  which restores the band the derivation produces for the cell; it carries no value.
+                  Sending the default bounds is NOT a removal — it reads as "no change". Removing a cell
+                  with no stored override is rejected as a whole with 400 band_override_missing, and a
+                  `band` set plus a `band_remove` for the same cell is rejected with 400
+                  conflicting_change; both rejections write nothing.
               region:
                 type: string
-                description: Region code (required for weight/mix/cagr/band).
+                description: Region code (required for weight/mix/cagr/band/band_remove).
               segment:
                 type: string
-                description: Segment code (required for mix/cagr/band).
+                description: Segment code (required for mix/cagr/band/band_remove).
               to:
                 type: number
                 description: >-
                   New value — weight/mix in percent (0-100), anchor in $B (>0), CAGR as a fraction
-                  (0-0.25). Absent for `band`.
+                  (0-0.25). Absent for `band` and `band_remove`.
               down:
                 type: number
                 description: Band low bound as a growth fraction (band only).

@@ -32,7 +32,9 @@ const db = getDb(TEST_DB_PATH);
 const { ulid } = await import("../../db/lib/ulid.ts");
 const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 const { nextRequest } = await import("./helpers/next-route-dispatch.ts");
-const { checkMatrixConsistency, checkSegmentAxis } = await import("../../app/web-next/lib/market-sizing.ts");
+const { checkMatrixConsistency, checkSegmentAxis, bandFor } = await import("../../app/web-next/lib/market-sizing.ts");
+/** 저장 페이로드의 `matrix`는 JSON이라 `Record<string, any>`다 — 밴드 헬퍼가 기대하는 타입. */
+type SizingMatrixArg = Parameters<typeof bandFor>[0];
 const { deriveMatrix, rollupCagr, toCagrPct } = await import("../../app/web-next/lib/market-sizing-derivation.ts");
 
 const NOW = new Date().toISOString();
@@ -894,5 +896,181 @@ describe("밴드 오버라이드 — 거부이지 고정이 아니다 (§4.7, 5-
       band: { from: { down: 0.02, up: 0.12 }, to: { down: 0.01, up: 0.2 }, fromOverride: true },
     });
     expect(m.regions.find((r: any) => r.code === "china").adjustment).toContain("밴드 seg_a");
+  });
+});
+
+describe("밴드 오버라이드 제거 — 값이 아니라 변경 종류다 (§10.8, DEC-20261214-02)", () => {
+  const SET = (aid: string, base: number, down: number, up: number) =>
+    call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: base,
+      reason: "밴드 먼저",
+      changes: [{ kind: "band", region: "china", segment: "seg_a", down, up }],
+    });
+
+  test("set 다음 remove는 모델의 밴드를 되살리고, 기록은 from과 removed로 남는다(to 없음)", async () => {
+    const aid = seedBase();
+    expect((await SET(aid, 1, 0.02, 0.12)).status).toBe(201);
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 2,
+      reason: "리서치와 다르지 않아 되돌린다",
+      changes: [{ kind: "band_remove", region: "china", segment: "seg_a" }],
+    });
+    expect(res.status).toBe(201);
+    const m = latestPayload(aid).matrix;
+    // 오버라이드가 하나뿐이었으므로 컨테이너 키 자체가 사라진다.
+    expect(m.bandOverrides).toBeUndefined();
+    // 유효 밴드는 다시 **모델이 유도한** 기본 밴드(0.5c–1.55c)다.
+    const restored = bandFor(m as unknown as SizingMatrixArg, "china", "seg_a");
+    expect(restored.base).toBe(0.05);
+    expect(restored.down).toBeCloseTo(0.025, 10);
+    expect(restored.up).toBeCloseTo(0.0775, 10);
+    const change = m.corrections[1].changes[0];
+    expect(change).toMatchObject({
+      kind: "band_remove",
+      region: "china",
+      segment: "seg_a",
+      from: 0.02,
+      removed: true,
+      band: { from: { down: 0.02, up: 0.12 }, to: null, fromOverride: true },
+    });
+    // 지어낸 `to`가 없다 — 제거는 값 변경이 아니다.
+    expect("to" in change).toBe(false);
+    // 셀 값·성장률·믹스·가중치는 손대지 않는다(밴드는 값의 기원이 아니다).
+    expect(m.cagrBase.china.seg_a).toBe(0.05);
+    expect(m.baseline2026.china.seg_a).toBe(1);
+    expect(m.regions.find((r: any) => r.code === "china").weight).toBe(50);
+    expect(m.regions.find((r: any) => r.code === "china").mix).toEqual({ seg_a: 50, seg_b: 50 });
+    // 기원도 그대로 — 제거는 사람이 넣은 수치가 아니다(§4.7, §5.6).
+    expect(m.regions.find((r: any) => r.code === "china").valueOrigin).toBe("llm");
+    // changelog·권역 노트는 제거를 제거라고 적는다(화살표·뒤 숫자 없음).
+    const body = (await res.json()) as { data: { changelog: string } };
+    expect(body.data.changelog).toContain("밴드 제거");
+    expect(body.data.changelog).toContain("0.02~0.12");
+    expect(body.data.changelog).not.toContain("0.02~0.12 →");
+    expect(m.regions.find((r: any) => r.code === "china").adjustment).toContain("밴드 제거 seg_a");
+    // 쓰기는 새 버전 하나 + 감사 한 행이다.
+    expect(versionCount(aid)).toBe(3);
+    expect(correctAuditCount(aid)).toBe(2);
+  });
+
+  test("없는 오버라이드의 제거는 400이고 아무것도 쓰지 않는다 — 조용한 무변경을 기록하지 않는다", async () => {
+    const aid = seedBase();
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 1,
+      reason: "지울 것이 있다고 본다",
+      changes: [{ kind: "band_remove", region: "china", segment: "seg_a" }],
+    });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("band_override_missing");
+    expect(versionCount(aid)).toBe(1);
+    expect(correctAuditCount(aid)).toBe(0);
+    // 미리보기도 같은 거부다(§5.5 규칙 2 — 화면이 저장 전에 같은 답을 본다).
+    const preview = await call(`/api/market-overview/analyses/${aid}/corrections/preview`, "POST", {
+      base_version_no: 1,
+      reason: "지울 것이 있다고 본다",
+      changes: [{ kind: "band_remove", region: "china", segment: "seg_a" }],
+    });
+    expect(preview.status).toBe(400);
+    expect(((await preview.json()) as { error: { code: string } }).error.code).toBe("band_override_missing");
+  });
+
+  test("유효·무효가 섞인 요청은 통째로 거부된다 — 반쪽 저장 없음", async () => {
+    const aid = seedBase();
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 1,
+      reason: "한 칸은 유효, 한 칸은 지울 것이 없다",
+      changes: [
+        { kind: "band", region: "china", segment: "seg_b", down: 0.02, up: 0.12 },
+        { kind: "band_remove", region: "apac_ex_china", segment: "seg_a" },
+      ],
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("band_override_missing");
+    const m = latestPayload(aid).matrix;
+    // 유효했던 쪽도 저장되지 않았다 — 요청 단위의 원자성.
+    expect(m.bandOverrides).toBeUndefined();
+    expect(versionCount(aid)).toBe(1);
+    expect(correctAuditCount(aid)).toBe(0);
+  });
+
+  test("같은 칸의 set과 remove는 400 conflicting_change다 — 어느 쪽이 이겼는지 기록이 말할 수 없다", async () => {
+    const aid = seedBase();
+    expect((await SET(aid, 1, 0.02, 0.12)).status).toBe(201);
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 2,
+      reason: "둘 다 보낸다",
+      changes: [
+        { kind: "band", region: "china", segment: "seg_a", down: 0.01, up: 0.2 },
+        { kind: "band_remove", region: "china", segment: "seg_a" },
+      ],
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("conflicting_change");
+    // 앞 버전 상태 그대로 — 오버라이드는 살아 있다.
+    expect(latestPayload(aid).matrix.bandOverrides["china|seg_a"]).toMatchObject({ down: 0.02, up: 0.12 });
+    expect(versionCount(aid)).toBe(2);
+  });
+
+  test("제거에 값을 실어 보내면 400 invalid_change다 — 값 없는 변경이다", async () => {
+    const aid = seedBase();
+    expect((await SET(aid, 1, 0.02, 0.12)).status).toBe(201);
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 2,
+      reason: "값을 함께 보낸다",
+      changes: [{ kind: "band_remove", region: "china", segment: "seg_a", down: 0.02, up: 0.12 }],
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("invalid_change");
+    expect(versionCount(aid)).toBe(2);
+  });
+
+  test("미리보기는 제거된 칸을 유도 밴드로 보이고, 그 미리보기가 곧 저장 상태다", async () => {
+    const aid = seedBase();
+    expect((await SET(aid, 1, 0.02, 0.12)).status).toBe(201);
+    const body = { base_version_no: 2, reason: "되돌린다" };
+    const preview = await call(`/api/market-overview/analyses/${aid}/corrections/preview`, "POST", {
+      ...body,
+      changes: [{ kind: "band_remove", region: "china", segment: "seg_a" }],
+    });
+    expect(preview.status).toBe(200);
+    const p = (await preview.json()) as {
+      data: { cells: any[]; changes: any[] };
+    };
+    const cell = p.data.cells.find((c) => c.region === "china" && c.segment === "seg_a");
+    // 앞 = 저장돼 있던 오버라이드, 뒤 = null(오버라이드 없음 = 유도 밴드).
+    expect(cell.band).toEqual({ from: { down: 0.02, up: 0.12 }, to: null });
+    // 변경 목록은 제거라고 말한다(밴드 set이 아니다).
+    expect(p.data.changes.map((c) => c.kind)).toEqual(["band_remove"]);
+    expect(versionCount(aid)).toBe(2); // 미리보기는 쓰지 않는다
+    const saved = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      ...body,
+      changes: [{ kind: "band_remove", region: "china", segment: "seg_a" }],
+    });
+    expect(saved.status).toBe(201);
+    // 미리보기와 저장이 같은 수를 낸다 — 저장된 매트릭스의 유효 밴드가 미리보기의 "뒤"다.
+    const m = latestPayload(aid).matrix;
+    expect(m.bandOverrides).toBeUndefined();
+    expect(bandFor(m as unknown as SizingMatrixArg, "china", "seg_a").up).toBeCloseTo(0.0775, 10);
+  });
+
+  test("제거는 다른 칸의 오버라이드를 건드리지 않고, 오버라이드가 여럿이면 남은 것이 기록된다", async () => {
+    const aid = seedBase();
+    await SET(aid, 1, 0.02, 0.12);
+    const second = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 2,
+      reason: "다른 칸도 오버라이드",
+      changes: [{ kind: "band", region: "apac_ex_china", segment: "seg_b", down: 0.03, up: 0.09 }],
+    });
+    expect(second.status).toBe(201);
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 3,
+      reason: "중국만 되돌린다",
+      changes: [{ kind: "band_remove", region: "china", segment: "seg_a" }],
+    });
+    expect(res.status).toBe(201);
+    const m = latestPayload(aid).matrix;
+    expect(m.bandOverrides["china|seg_a"]).toBeUndefined();
+    expect(m.bandOverrides["apac_ex_china|seg_b"]).toMatchObject({ down: 0.03, up: 0.09 });
   });
 });

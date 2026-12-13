@@ -70,7 +70,12 @@ type Draft = {
   weights: Record<string, string>;
   mix: Record<string, Record<string, string>>;
   reason: string;
-  cells: { cagr: Record<string, string>; bandDown: Record<string, string>; bandUp: Record<string, string> };
+  cells: {
+    cagr: Record<string, string>;
+    bandDown: Record<string, string>;
+    bandUp: Record<string, string>;
+    bandRemove?: Record<string, boolean>;
+  };
 };
 
 const emptyDraft = (): Draft => ({
@@ -78,7 +83,7 @@ const emptyDraft = (): Draft => ({
   weights: {},
   mix: {},
   reason: "",
-  cells: { cagr: {}, bandDown: {}, bandUp: {} },
+  cells: { cagr: {}, bandDown: {}, bandUp: {}, bandRemove: {} },
 });
 
 function matrix(over: Partial<SizingMatrix> = {}): SizingMatrix {
@@ -320,6 +325,7 @@ describe("셀 편집기 — CAGR·밴드 입력 (§5.7 조각 2)", () => {
         onChangeCagr: () => {},
         onChangeBandDown: () => {},
         onChangeBandUp: () => {},
+        onToggleBandRemove: () => {},
       }),
     );
     // 2 권역 × 2 세그먼트 = 셀 4개 × (CAGR·하한·상한) = 입력 12개.
@@ -333,5 +339,137 @@ describe("셀 편집기 — CAGR·밴드 입력 (§5.7 조각 2)", () => {
     expect(html).toContain('placeholder="12"');
     // 저장 CAGR 0.05가 placeholder(5)다 — 빈 입력이 곧 "변경 없음"이다.
     expect(html).toContain('placeholder="5"');
+  });
+});
+
+describe("밴드 오버라이드 제거 — 편집기·초안·미리보기·이력 (§10.8, DEC-20261214-02)", () => {
+  const overridden = () => matrix({ bandOverrides: { "china|seg_a": { down: 0.02, up: 0.12 } } });
+
+  test("제거 동작은 오버라이드가 있는 칸에만 있다 — 없는 칸에 지울 것이 없다", () => {
+    const html = render(
+      { ...ko },
+      createElement(CorrectionCellEditor, {
+        matrix: overridden(),
+        values: { cagr: {}, bandDown: {}, bandUp: {} },
+        onChangeCagr: () => {},
+        onChangeBandDown: () => {},
+        onChangeBandUp: () => {},
+        onToggleBandRemove: () => {},
+      }),
+    );
+    // 오버라이드 1칸 = 제거 버튼 1개(4칸 전부에 붙지 않는다).
+    expect((html.match(/오버라이드 제거/g) ?? []).length).toBe(1);
+    // 제거를 세운 칸은 취소 버튼으로 바뀐다 — 같은 버튼이 두 상태를 말한다.
+    const staged = render(
+      { ...ko },
+      createElement(CorrectionCellEditor, {
+        matrix: overridden(),
+        values: { cagr: {}, bandDown: {}, bandUp: {}, bandRemove: { [cellKey("china", "seg_a")]: true } },
+        onChangeCagr: () => {},
+        onChangeBandDown: () => {},
+        onChangeBandUp: () => {},
+        onToggleBandRemove: () => {},
+      }),
+    );
+    expect(staged).toContain("제거 취소");
+    expect(staged).toContain('aria-pressed="true"');
+    // 영어 카탈로그에도 같은 동작이 있다(ko가 마스터).
+    const enHtml = render(
+      { ...en },
+      createElement(CorrectionCellEditor, {
+        matrix: overridden(),
+        values: { cagr: {}, bandDown: {}, bandUp: {} },
+        onChangeCagr: () => {},
+        onChangeBandDown: () => {},
+        onChangeBandUp: () => {},
+        onToggleBandRemove: () => {},
+      }),
+      "en",
+    );
+    expect(enHtml).toContain("Remove override");
+  });
+
+  test("초안 — 제거가 서면 band_remove 하나만 실리고, 경계 입력·오버라이드 없는 칸의 표식은 실리지 않는다", () => {
+    const m = overridden();
+    const draft = emptyDraft();
+    draft.cells.bandRemove = { [cellKey("china", "seg_a")]: true };
+    expect(buildCorrectionChanges(m, draft)).toEqual([{ kind: "band_remove", region: "china", segment: "seg_a" }]);
+    // 같은 칸에 경계를 함께 입력해도 set은 실리지 않는다 — 한 칸에 두 결정을 섞지 않는다.
+    draft.cells.bandDown[cellKey("china", "seg_a")] = "2";
+    draft.cells.bandUp[cellKey("china", "seg_a")] = "12";
+    expect(buildCorrectionChanges(m, draft)).toEqual([{ kind: "band_remove", region: "china", segment: "seg_a" }]);
+    // 오버라이드가 없는 칸의 제거 표식은 서버가 400으로 거부할 요청이다 — 화면이 만들지 않는다.
+    const noOverride = emptyDraft();
+    noOverride.cells.bandRemove = { [cellKey("china", "seg_b")]: true };
+    expect(buildCorrectionChanges(matrix(), noOverride)).toEqual([]);
+  });
+
+  test("미리보기 — 제거된 칸은 유도 밴드(기본 밴드)로 돌아가고, 변경 목록은 제거라고 적는다", () => {
+    const p = preview({
+      cells: [
+        {
+          region: "china",
+          segment: "seg_a",
+          from: 1,
+          to: 1,
+          cagr: 0.05,
+          cagrFrom: 0.05,
+          proj2030From: 1.215,
+          proj2030To: 1.215,
+          band: { from: { down: 0.02, up: 0.12 }, to: null },
+        },
+      ],
+      changes: [
+        {
+          kind: "band_remove",
+          region: "china",
+          segment: "seg_a",
+          from: 0.02,
+          removed: true,
+          band: { from: { down: 0.02, up: 0.12 }, to: null, fromOverride: true },
+        },
+      ],
+    });
+    const html = render({ ...ko }, createElement(CorrectionPreviewView, { preview: p, segments: p.segments }));
+    // 셀의 밴드 열: 뒤가 "기본 밴드"(유도 밴드)이고 앞이 지운 오버라이드다.
+    expect(html).toContain(">기본 밴드</strong>");
+    expect(html).toContain("(← 2.0% ~ 12.0%)");
+    // 변경 목록이 제거를 말한다 — set(2.0% ~ 12.0%)으로 읽히지 않는다.
+    expect(html).toContain("변경 목록");
+    expect(html).toContain("밴드 제거");
+    expect(html).toContain("2.0% ~ 12.0% → 제거(기본 밴드로)");
+    expect(html).not.toContain("→ 2.0% ~ 12.0%");
+  });
+
+  test("이력 화면 — 저장된 제거 기록을 제거로 그린다(ko·en)", () => {
+    const removal = record({
+      changes: [
+        {
+          kind: "band_remove",
+          region: "china",
+          segment: "seg_a",
+          from: 0.02,
+          removed: true,
+          band: { from: { down: 0.02, up: 0.12 }, to: null, fromOverride: true },
+        },
+      ],
+    });
+    const html = render(
+      { ...ko },
+      createElement(CorrectionHistory, {
+        versions: [{ version_no: 2, payload: { matrix: matrix({ corrections: [removal] }) } }],
+      }),
+    );
+    expect(html).toContain("밴드 제거");
+    expect(html).toContain("중국/세그먼트A: 2.0% ~ 12.0% → 제거(기본 밴드로)");
+    const enHtml = render(
+      { ...en },
+      createElement(CorrectionHistory, {
+        versions: [{ version_no: 2, payload: { matrix: matrix({ corrections: [removal] }) } }],
+      }),
+      "en",
+    );
+    expect(enHtml).toContain("Band removal");
+    expect(enHtml).toContain("removed (back to the default band)");
   });
 });

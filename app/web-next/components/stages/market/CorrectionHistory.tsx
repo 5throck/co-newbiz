@@ -36,13 +36,22 @@ export function collectCorrectionRecords(versions: CorrectionHistoryVersion[]): 
   return [...byVersion.values()].sort((a, b) => b.version_no - a.version_no);
 }
 
-/** 기록 하나의 변경을 사람이 읽는 한 줄로 — 종류에 따라 값의 뜻이 다르다. */
+/**
+ * 기록 하나의 변경을 사람이 읽는 한 줄로 — 종류에 따라 값의 뜻이 다르다.
+ * `band_remove`(design §10.8, DEC-20261214-02)는 **뒤 값이 없다**: 오버라이드가
+ * 없어지고 그 칸의 밴드는 모델이 유도한 기본 밴드로 돌아갔다. 그래서 화살표 뒤에
+ * 숫자를 지어내지 않고 "제거(기본 밴드로)"라고 적는다.
+ */
 export function describeCorrectionChange(
   c: MatrixCorrectionRecord["changes"][number],
   labelOf: (code: string) => string,
   bandDefault: string,
+  bandRemoved: string,
 ): string {
-  if (c.kind === "band" && c.band) {
+  if (c.kind === "band_remove" && c.band) {
+    return `${labelOf(c.region ?? "")}/${labelOf(c.segment ?? "")}: ${pct(c.band.from.down)} ~ ${pct(c.band.from.up)} → ${bandRemoved}`;
+  }
+  if (c.kind === "band" && c.band?.to) {
     // 앞이 문서화된 오버라이드가 아니었으면 기본 밴드에서 출발했다는 사실을 함께 적는다
     // (숫자를 감추지 않는다 — "무엇에서 무엇으로"가 기록의 쓸모다).
     const before = `${c.band.fromOverride ? "" : `${bandDefault} `}${pct(c.band.from.down)} ~ ${pct(c.band.from.up)}`;
@@ -70,6 +79,7 @@ export function CorrectionHistory({ versions }: { versions: CorrectionHistoryVer
     mix: t("kindMix"),
     cagr: t("kindCagr"),
     band: t("kindBand"),
+    band_remove: t("kindBandRemove"),
   };
 
   return (
@@ -99,7 +109,7 @@ export function CorrectionHistory({ versions }: { versions: CorrectionHistoryVer
                   // biome-ignore lint/suspicious/noArrayIndexKey: a record's change list is static per render and has no id
                   <li key={`${c.kind}-${c.region ?? ""}-${c.segment ?? ""}-${i}`}>
                     <strong>{kindLabel[c.kind] ?? c.kind}</strong>{" "}
-                    {describeCorrectionChange(c, labelOf, t("bandDefault"))}
+                    {describeCorrectionChange(c, labelOf, t("bandDefault"), t("bandRemoved"))}
                     {c.renormalized && c.renormalized.length > 0 && (
                       <span className="text-[color:var(--muted-fg)]">
                         {" "}

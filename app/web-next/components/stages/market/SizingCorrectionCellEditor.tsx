@@ -20,12 +20,19 @@ export function CorrectionCellEditor({
   onChangeCagr,
   onChangeBandDown,
   onChangeBandUp,
+  onToggleBandRemove,
 }: {
   matrix: SizingMatrix;
   values: CellDraftValues;
   onChangeCagr: (key: string, value: string) => void;
   onChangeBandDown: (key: string, value: string) => void;
   onChangeBandUp: (key: string, value: string) => void;
+  /**
+   * 오버라이드 제거 (design §10.8, DEC-20261214-02). `remove: true`는 "이 칸을
+   * 모델의 밴드로 되돌린다"는 뜻이다. 기본 밴드와 같은 두 경계를 보내는 길은
+   * "변경 없음"으로 접히므로 되돌림을 표현할 수 없다 — 그래서 별도 동작이다.
+   */
+  onToggleBandRemove: (key: string, remove: boolean) => void;
 }) {
   const t = useTranslations("stages.s1.sizingCorrection");
   const tc = useTranslations("common");
@@ -55,6 +62,7 @@ export function CorrectionCellEditor({
                 const current = matrix.cagrBase?.[r.code]?.[s.code] ?? 0;
                 const band = bandFor(matrix, r.code, s.code);
                 const isOverride = Boolean(matrix.bandOverrides?.[key]);
+                const staged = values.bandRemove?.[key] === true;
                 return (
                   <tr key={key}>
                     <td>{r.label}</td>
@@ -98,6 +106,16 @@ export function CorrectionCellEditor({
                         onChange={(e) => onChangeBandUp(key, e.target.value)}
                       />
                       {isOverride && <span className="status-chip status-amber ml-1">{t("bandOverrideChip")}</span>}
+                      {isOverride && (
+                        <button
+                          type="button"
+                          className="btn-ghost btn-sm ml-1"
+                          aria-pressed={staged}
+                          onClick={() => onToggleBandRemove(key, !staged)}
+                        >
+                          {staged ? t("bandRemoveCancel") : t("bandRemoveAction")}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
