@@ -13,6 +13,7 @@
 // DB 그래프(access-control)를 import하는 모듈(market-calibration·calibration-sweep)을
 // 쓰므로 **클라이언트에서 import하지 않는다** — 계약 타입은 market-sizing.ts에 있다.
 import {
+  type CagrBand,
   type CorrectionPreview,
   type CorrectionPreviewCell,
   type CorrectionPreviewRegion,
@@ -21,6 +22,8 @@ import {
   type MatrixCorrectionChange,
   type MatrixCorrectionRecord,
   type SizingMatrix,
+  bandFor,
+  checkBandOverride,
   checkMatrixConsistency,
   checkSegmentAxis,
   markDegenerateRegions,
@@ -90,7 +93,15 @@ export interface CorrectionOutcome {
   preview: CorrectionPreview;
 }
 
-export type CorrectionResult = { ok: true; outcome: CorrectionOutcome } | { ok: false; code: string; message: string };
+export type CorrectionResult =
+  | { ok: true; outcome: CorrectionOutcome }
+  | {
+      ok: false;
+      code: string;
+      message: string;
+      /** 구조화된 거부 사유 — `band_override_rejected`의 위반 목록(§4.7). */
+      details?: Record<string, unknown>;
+    };
 
 const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
@@ -99,6 +110,7 @@ const KIND_LABEL: Record<MatrixCorrectionChange["kind"], string> = {
   weight: "가중치",
   mix: "믹스",
   cagr: "CAGR",
+  band: "밴드",
 };
 
 /** English label for the developer-facing error prose (`errors.codes.*` localizes the copy). */
@@ -107,18 +119,35 @@ const KIND_LABEL_EN: Record<MatrixCorrectionChange["kind"], string> = {
   weight: "Weight",
   mix: "Mix",
   cagr: "CAGR",
+  band: "Band",
 };
+
+/** 성장률 소수를 기록·문구에 쓰는 표기(소수 4자리, 예: 0.081). */
+const rate = (v: number): number => Math.round(v * 1e6) / 1e6;
 
 /** 변경 하나를 사람이 읽는 한 조각으로 — changelog·권역 노트가 같은 표기를 쓴다. */
 function changePart(c: MatrixCorrectionChange): string {
+  if (c.kind === "band" && c.band) {
+    return `${c.region}/${c.segment} ${KIND_LABEL.band} ${rate(c.band.from.down)}~${rate(c.band.from.up)} → ${rate(c.band.to.down)}~${rate(c.band.to.up)}`;
+  }
   const where =
     c.kind === "weight" ? `${c.region} ` : c.kind === "mix" || c.kind === "cagr" ? `${c.region}/${c.segment} ` : "";
   return `${where}${KIND_LABEL[c.kind]} ${c.from} → ${c.to}`;
 }
 
+/** 권역 근거 열에 붙는 조각 — 권역 이름은 그 행이 이미 말하므로 뺀다. */
+function notePart(c: MatrixCorrectionChange): string {
+  if (c.kind === "band" && c.band) {
+    return `${KIND_LABEL.band} ${c.segment} ${rate(c.band.from.down)}~${rate(c.band.from.up)} → ${rate(c.band.to.down)}~${rate(c.band.to.up)}`;
+  }
+  return `${KIND_LABEL[c.kind]} ${c.segment ? `${c.segment} ` : ""}${c.from} → ${c.to}`;
+}
+
 /**
  * 입력 검증 — 거부 조건은 400(요청이 틀림)이다. 버전·상태 거부(409)는 라우트가
- * 한다. 범위: 가중치·믹스 0–100%, CAGR 0–0.25(§5.2 "범위 밖은 400"), 앵커 > 0.
+ * 한다. 범위: 가중치·믹스 0–100%, CAGR 0–0.25(§5.2 "범위 밖은 400"), 앵커 > 0,
+ * 밴드 down·up은 유한한 수(범위·순서 판정은 **보정 후** CAGR을 알아야 하므로
+ * `applyBands`가 맡는다 — §4.7).
  * `message`는 영어 개발자 문면이다 — 화면 문구는 `errors.codes.<code>` 카탈로그가
  * 로컬라이즈한다(wire contract: code는 안정 키, message는 영어 폴백 — lib/error-messages.ts,
  * 형제 라우트 analyses/route.ts와 같은 규칙).
@@ -136,16 +165,25 @@ function validateChanges(
   for (const c of changes) {
     if (!c || typeof c !== "object")
       return { ok: false, code: "invalid_change", message: "A change item has an invalid shape." };
-    if (!["anchor", "weight", "mix", "cagr"].includes(c.kind)) {
+    if (!["anchor", "weight", "mix", "cagr", "band"].includes(c.kind)) {
       return { ok: false, code: "invalid_change", message: `Unknown change kind: ${String(c.kind)}` };
     }
-    if (!isFiniteNumber(c.to)) {
+    if (c.kind === "band") {
+      if (!isFiniteNumber(c.down) || !isFiniteNumber(c.up)) {
+        return {
+          ok: false,
+          code: "invalid_change",
+          message: "A band change needs both bounds as finite numbers (down, up).",
+        };
+      }
+    } else if (!isFiniteNumber(c.to)) {
       return { ok: false, code: "invalid_change", message: `${KIND_LABEL_EN[c.kind]} value is not a finite number.` };
     }
     if (c.kind === "anchor") {
       if (seen.has("anchor")) return { ok: false, code: "duplicate_change", message: "Two anchor changes were sent." };
       seen.add("anchor");
-      if (!(c.to > 0)) return { ok: false, code: "invalid_change", message: "The anchor must be greater than 0." };
+      if (!((c.to as number) > 0))
+        return { ok: false, code: "invalid_change", message: "The anchor must be greater than 0." };
       continue;
     }
     if (!c.region || !regionCodes.has(c.region)) {
@@ -164,11 +202,11 @@ function validateChanges(
           message: `Two weight changes were sent for ${c.region}.`,
         };
       seen.add(key);
-      if (c.to < 0 || c.to > 100)
+      if ((c.to as number) < 0 || (c.to as number) > 100)
         return { ok: false, code: "invalid_change", message: "Weight must be between 0 and 100." };
       continue;
     }
-    // mix · cagr — 세그먼트까지 지정해야 한다.
+    // mix · cagr · band — 세그먼트까지 지정해야 한다.
     if (!c.segment || !segCodes.has(c.segment)) {
       return {
         ok: false,
@@ -186,11 +224,12 @@ function validateChanges(
     }
     seen.add(key);
     if (c.kind === "mix") {
-      if (c.to < 0 || c.to > 100)
+      if ((c.to as number) < 0 || (c.to as number) > 100)
         return { ok: false, code: "invalid_change", message: "Mix must be between 0 and 100." };
-    } else if (c.to < 0 || c.to > 0.25) {
+    } else if (c.kind === "cagr") {
       // 결함 수정 §4.7과 같은 상한 — 셀 CAGR의 고정 범위 [0, 0.25].
-      return { ok: false, code: "invalid_change", message: "CAGR must be between 0 and 0.25." };
+      if ((c.to as number) < 0 || (c.to as number) > 0.25)
+        return { ok: false, code: "invalid_change", message: "CAGR must be between 0 and 0.25." };
     }
   }
   return { ok: true, changes };
@@ -229,13 +268,14 @@ function applyInputs(
   let anchorTotal = matrix.anchor.total;
 
   for (const c of changes) {
+    if (c.kind === "band") continue; // 밴드는 셀 값을 바꾸지 않는다 — `applyBands`가 따로 본다.
     if (c.kind === "anchor") {
-      anchorTotal = c.to;
+      anchorTotal = c.to as number;
       continue;
     }
     const code = c.region as string;
     if (c.kind === "weight") {
-      const to = round3(c.to);
+      const to = round3(c.to as number);
       const others = Object.keys(weights).filter((k) => k !== code);
       const othersSum = others.reduce((a, k) => a + weights[k], 0);
       for (const k of others) {
@@ -246,7 +286,7 @@ function applyInputs(
     }
     const seg = c.segment as string;
     if (c.kind === "mix") {
-      const to = round3(c.to);
+      const to = round3(c.to as number);
       const others = segCodes.filter((s) => s !== seg);
       const othersSum = others.reduce((a, s) => a + mix[code][s], 0);
       for (const s of others) {
@@ -255,9 +295,73 @@ function applyInputs(
       mix[code][seg] = to;
       continue;
     }
-    cagr[code][seg] = c.to;
+    cagr[code][seg] = c.to as number;
   }
   return { weights, mix, anchorTotal, cagr };
+}
+
+/**
+ * 밴드 오버라이드 편집 (§4.7·§5.7 조각 2) — **거부이지 고정이 아니다**.
+ *
+ * 판정은 보정 **후**의 저장 CAGR(`cagrAfter`)에 대고 한다: 한 요청에 CAGR 변경과
+ * 밴드 변경이 함께 오면 둘은 같은 최종 상태를 말해야 한다(요청 순서가 판정을
+ * 바꾸면 미리보기와 저장이 갈린다).
+ *
+ * 레거시 예외: 이 버전에 이미 저장된 범위 밖 오버라이드는 **다른 셀의 보정을
+ * 막지 않는다** — §7이 레거시 매트릭스를 읽기 전용으로 두고 §4.7이 "이미 저장된
+ * 범위 밖 오버라이드는 고치지 않는다"고 정했다. 다만 **그 셀의 CAGR을 이 요청이
+ * 바꾸는 경우**는 다르다: 바꾸면 저장 값이 밴드의 정의(`down ≤ c ≤ up`)를 어기게
+ * 되므로 저장하지 않고 거부한다(밴드 변경을 같은 요청에 함께 보내라는 뜻이다).
+ */
+function applyBands(
+  base: SizingMatrix,
+  changes: CorrectionRequestChange[],
+  cagrAfter: Record<string, Record<string, number>>,
+  reason: string,
+):
+  | { ok: true; overrides: SizingMatrix["bandOverrides"]; edited: Set<string> }
+  | { ok: false; violations: ReturnType<typeof checkBandOverride> } {
+  const overrides: Record<string, CagrBand & { reason?: string }> = {};
+  for (const [key, band] of Object.entries(base.bandOverrides ?? {})) {
+    if (band && isFiniteNumber(band.down) && isFiniteNumber(band.up)) overrides[key] = { ...band };
+  }
+  const edited = new Set<string>();
+  const violations: ReturnType<typeof checkBandOverride> = [];
+  const baseCagrOf = (region: string, segment: string) =>
+    cagrAfter[region]?.[segment] ??
+    (isFiniteNumber(base.cagrBase?.[region]?.[segment]) ? (base.cagrBase[region][segment] as number) : CAGR_FALLBACK);
+
+  for (const c of changes) {
+    if (c.kind !== "band") continue;
+    const region = c.region as string;
+    const segment = c.segment as string;
+    const down = c.down as number;
+    const up = c.up as number;
+    const found = checkBandOverride(region, segment, down, up, baseCagrOf(region, segment));
+    if (found.length) {
+      violations.push(...found);
+      continue;
+    }
+    // 오버라이드의 `reason`은 사람이 이번에 적은 보정 사유다 — LLM이 제안했던
+    // 사유보다 지금의 결정을 설명하는 문장이 맞다.
+    overrides[`${region}|${segment}`] = { down, up, reason };
+    edited.add(`${region}|${segment}`);
+  }
+
+  // CAGR만 바뀌어 기존 오버라이드가 성립하지 않게 되는 셀 — 저장 전에 거부한다.
+  const cagrTargets = new Set(changes.filter((c) => c.kind === "cagr").map((c) => `${c.region}|${c.segment}`));
+  for (const [key, band] of Object.entries(overrides)) {
+    if (edited.has(key) || !cagrTargets.has(key)) continue;
+    const [region, segment] = key.split("|");
+    const found = checkBandOverride(region, segment, band.down, band.up, baseCagrOf(region, segment)).map((v) => ({
+      ...v,
+      detail: `${v.detail} (send the band change with this correction)`,
+    }));
+    violations.push(...found);
+  }
+
+  if (violations.length) return { ok: false, violations };
+  return { ok: true, overrides: Object.keys(overrides).length ? overrides : undefined, edited };
 }
 
 /**
@@ -278,6 +382,7 @@ function buildChangeRecord(
   changes: CorrectionRequestChange[],
   derived: DerivedMatrix,
   anchorTotal: number,
+  overridesAfter: SizingMatrix["bandOverrides"],
 ): MatrixCorrectionChange[] {
   const baseRegion = (code: string) => base.regions.find((r) => r.code === code);
   const baseWeight = (code: string) => baseRegion(code)?.weight ?? 0;
@@ -302,6 +407,27 @@ function buildChangeRecord(
   return changes.map((c, index) => {
     if (c.kind === "anchor") return { kind: "anchor", from: base.anchor.total, to: anchorTotal };
     const code = c.region as string;
+    if (c.kind === "band") {
+      const seg = c.segment as string;
+      const key = `${code}|${seg}`;
+      // 앞 = 이 버전에서 **유효했던** 밴드(오버라이드가 없으면 기본 밴드 0.5c–1.55c).
+      // 뒤 = 저장된 오버라이드. `from`/`to` 스칼라는 `down` 경계다(두 경계는 `band`가 진다).
+      const before = base.bandOverrides?.[key];
+      const effectiveBefore = bandFor(base, code, seg);
+      const after = overridesAfter?.[key] ?? { down: effectiveBefore.down, up: effectiveBefore.up };
+      const beforeBand = before
+        ? { down: rate(before.down), up: rate(before.up) }
+        : { down: rate(effectiveBefore.down), up: rate(effectiveBefore.up) };
+      const afterBand = { down: rate(after.down), up: rate(after.up) };
+      return {
+        kind: "band",
+        region: code,
+        segment: seg,
+        from: beforeBand.down,
+        to: afterBand.down,
+        band: { from: beforeBand, to: afterBand, fromOverride: Boolean(before) },
+      };
+    }
     if (c.kind === "weight") {
       // 재정규화 목록은 기록에 **한 번만** 실린다(첫 가중치 항목). 같은 종류의 편집이
       // 여럿이면 최종 상태는 그 전부의 결과라 어느 한 항목의 몫으로 나눌 수 없다 —
@@ -328,7 +454,7 @@ function buildChangeRecord(
       };
     }
     const from = isFiniteNumber(base.cagrBase?.[code]?.[seg]) ? (base.cagrBase[code][seg] as number) : CAGR_FALLBACK;
-    return { kind: "cagr", region: code, segment: seg, from, to: derived.cagrBase[code]?.[seg] ?? c.to };
+    return { kind: "cagr", region: code, segment: seg, from, to: derived.cagrBase[code]?.[seg] ?? (c.to as number) };
   });
 }
 
@@ -378,12 +504,30 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
   });
   const baseline2026 = derived.baseline2026;
   const cagrBase = derived.cagrBase;
+  // §4.7 — 밴드 오버라이드 편집은 **보정 후** CAGR에 대고 판정한다(거부이지 고정이
+  // 아니다). 위반이 하나라도 있으면 아무것도 쓰지 않는다 — 미리보기도 같은 판정을
+  // 하므로 화면은 저장 전에 거부를 본다.
+  const bandEdit = applyBands(base, validated.changes, cagrBase, req.reason);
+  if (!bandEdit.ok) {
+    return {
+      ok: false,
+      code: "band_override_rejected",
+      message:
+        "A band override was rejected — the bounds must satisfy 0 ≤ down ≤ base CAGR ≤ up ≤ 0.25. Nothing was saved.",
+      details: { violations: bandEdit.violations },
+    };
+  }
+  const bandOverrides = bandEdit.overrides;
   // 변경 기록은 도출이 끝난 뒤 만든다 — 기록·changelog·권역 노트가 모두 **저장된 값**을
   // 말하게 하려면 최종 저장 수치를 알아야 한다(§5.4).
-  const changeRecord = buildChangeRecord(base, validated.changes, derived, applied.anchorTotal);
+  const changeRecord = buildChangeRecord(base, validated.changes, derived, applied.anchorTotal, bandOverrides);
 
   // 2) 권역 레코드 — 저장 가중치·믹스, 값 기원, 근거 열 노트, 퇴화 그룹.
-  const touched = new Set(changeRecord.filter((c) => c.kind !== "anchor" && c.region).map((c) => c.region as string));
+  // 밴드 편집은 권역의 **수치** 입력이 아니므로(§4.7: 오버라이드는 셀 값의 기원이
+  // 아니다) `valueOrigin`을 "user"로 바꾸지 않는다 — 근거 열 노트에는 남는다.
+  const touched = new Set(
+    changeRecord.filter((c) => c.kind !== "anchor" && c.kind !== "band" && c.region).map((c) => c.region as string),
+  );
   const regions = base.regions.map((r) => {
     const next: SizingMatrix["regions"][number] = {
       ...r,
@@ -395,9 +539,7 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
     };
     // §5.6 — 사람이 실제 수치를 넣은 권역은 더 폴백이 아니다("user").
     if (touched.has(r.code)) next.valueOrigin = "user";
-    const parts = changeRecord
-      .filter((c) => c.region === r.code)
-      .map((c) => `${KIND_LABEL[c.kind]} ${c.segment ? `${c.segment} ` : ""}${c.from} → ${c.to}`);
+    const parts = changeRecord.filter((c) => c.region === r.code).map(notePart);
     if (parts.length) next.adjustment = appendRegionNote(r.adjustment ?? "", parts, date, req.reason);
     return next;
   });
@@ -503,6 +645,8 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
     consistency: { ...base.consistency, bottomUpCagr: toCagrPct(bottomUpCagr), ...bottomUpCagrFields },
     ...(externalForecast ? { externalForecast } : {}),
     ...(calibration ? { calibration } : {}),
+    // §4.7 — 편집(과 이어받은) 오버라이드를 저장한다. 하나도 없으면 키를 만들지 않는다.
+    ...(bandOverrides ? { bandOverrides } : {}),
     corrections: [...prior, record],
   };
   // 6) 저장 전 정합 점검 (결정 3, §4.3 — 보정 경로는 저장 값을 그대로 본다).
@@ -571,17 +715,30 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
   const previewCells: CorrectionPreviewCell[] = [];
   for (const r of regionCodes) {
     for (const s of segCodes) {
+      const key = `${r}|${s}`;
       const from = base.baseline2026?.[r]?.[s] ?? 0;
       const to = baseline2026[r]?.[s] ?? 0;
       const cagr = cagrBase[r]?.[s] ?? 0;
+      const cagrFrom = isFiniteNumber(base.cagrBase?.[r]?.[s]) ? (base.cagrBase[r][s] as number) : CAGR_FALLBACK;
+      const bandBefore = base.bandOverrides?.[key] ?? null;
+      const bandAfter = bandOverrides?.[key] ?? null;
+      const band =
+        bandBefore || bandAfter
+          ? {
+              from: bandBefore ? { down: bandBefore.down, up: bandBefore.up } : null,
+              to: bandAfter ? { down: bandAfter.down, up: bandAfter.up } : null,
+            }
+          : undefined;
       previewCells.push({
         region: r,
         segment: s,
         from,
         to,
         cagr,
-        proj2030From: Math.round(from * (1 + (base.cagrBase?.[r]?.[s] ?? 0)) ** 4 * 1000) / 1000,
+        cagrFrom,
+        proj2030From: Math.round(from * (1 + cagrFrom) ** 4 * 1000) / 1000,
         proj2030To: Math.round(to * (1 + cagr) ** 4 * 1000) / 1000,
+        ...(band ? { band } : {}),
       });
     }
   }

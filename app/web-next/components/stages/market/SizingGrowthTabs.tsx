@@ -24,6 +24,7 @@ import { GrowthStalenessCard, ReferenceChip, RerunAction } from "./GrowthBannerV
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { StoredCagrValue } from "./StoredCagrValue.tsx";
+import { PreCorrectionNotice, hasCorrections } from "./PreCorrectionNotice.tsx";
 
 export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingGrowthTabs");
@@ -288,6 +289,9 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                     </tbody>
                   </table>
                 </div>
+                {/* §5.3b·§5.7 조각 2 — 이 서술은 보정 이전 숫자를 설명한다. 보이는
+                    자리에서 밝히고, 저장 문자열에는 보정 경로가 이미 사실을 덧붙였다. */}
+                {hasCorrections(matrix) && <PreCorrectionNotice variant="narrative" />}
                 <p className="mt-2 mb-0 text-[length:var(--fs-body)] whitespace-pre-line">
                   {matrix.externalForecast.gapAnalysis}
                 </p>
@@ -362,6 +366,8 @@ export function SizingQualitativeTab({ ctx }: { ctx: SizingReportState }) {
           {matrix.externalForecast?.newDrivers && matrix.externalForecast.newDrivers.length > 0 && (
             <div className="sizing-grade-card mt-3">
               <h4 className="text-[length:var(--fs-body)] mb-2">{t("newOrStrengthenedDriversVs2")}</h4>
+              {/* §5.3b — 새 드라이버 제안은 LLM 산출물이고 보정이 다시 만들지 않는다. */}
+              {hasCorrections(matrix) && <PreCorrectionNotice variant="narrative" />}
               <div className="flex flex-wrap gap-1 mb-2">
                 {matrix.externalForecast.newDrivers.map((d) => (
                   <span key={d} className="status-chip status-in-progress">

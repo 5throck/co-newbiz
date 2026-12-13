@@ -10,6 +10,7 @@ import { useTranslations } from "next-intl";
 import { SupersedeReferenceButton } from "./SupersedeReferenceButton.tsx";
 import { EscalationSection } from "./CalibrationEscalation.tsx";
 import { CalibrationProposals } from "./CalibrationProposals.tsx";
+import { PreCorrectionNotice, hasCorrections } from "./PreCorrectionNotice.tsx";
 import type {
   CalibrationAcceptedRow,
   CalibrationEscalationRow,
@@ -289,6 +290,10 @@ export function CalibrationPanel({
 
       {/* 드라이버 귀인 제안 + 제외 제안 (amendment 2026-11-13b) — 400행 분해
           한도로 CalibrationProposals.tsx로 추출(마크업·키 불변). */}
+      {/* §5.3b·§5.7 조각 2 — 드라이버 제안 행은 보정이 다시 만들지 않는다(사람의
+          수용·기각은 별도 결정, 경계 #2). 보정된 버전에서는 제안이 보정 전 수치를
+          근거로 만들어졌다는 사실을 밝힌다 — 다음 재분석이 새 수치로 다시 제안한다. */}
+      {proposals.length > 0 && hasCorrections(matrix) && <PreCorrectionNotice variant="proposals" />}
       {proposals.length > 0 && (
         <CalibrationProposals proposals={proposals} canCurate={canCurate} busy={busy} onDecide={decide} />
       )}
@@ -334,7 +339,9 @@ export function CalibrationPanel({
                 {gapTrend.map((row) => (
                   <tr key={row.version_no}>
                     <td>v{row.version_no}</td>
-                    <td className="tabular-nums">{row.our_cagr_pct != null ? `${row.our_cagr_pct.toFixed(1)}%` : "—"}</td>
+                    <td className="tabular-nums">
+                      {row.our_cagr_pct != null ? `${row.our_cagr_pct.toFixed(1)}%` : "—"}
+                    </td>
                     <td className="tabular-nums">
                       {row.external_cagr_pct != null ? `${row.external_cagr_pct.toFixed(1)}%` : "—"}
                     </td>
