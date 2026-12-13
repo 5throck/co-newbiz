@@ -51,55 +51,17 @@ function emittedCodes(): { codes: Set<string>; files: number } {
 }
 
 /**
- * 선행 부채 — 이 변경 이전부터 라우트가 내보내지만 `errors.codes`에 없는 코드(정적 스캔
- * 결과 42건). 화면에서는 서버의 영어 원문으로 폴백한다. 이 PR은 가치사슬 전파가 내보내는
- * `propagation_item_closed`만 등록했고, 나머지는 별도 정리 대상이다(번역이 필요해 이
- * 변경의 범위 밖). **새 코드는 여기에 추가하지 않는다** — 위 테스트가 새 코드를 막는다.
+ * 동결 목록의 **종료 상태**. 선행 부채(라우트가 내보내지만 `errors.codes`에 없던 코드
+ * 42건)를 전부 등록하면서 목록을 비웠다 — 화면이 서버의 영어 원문으로 폴백하는 코드는
+ * 이제 없다. 빈 배열은 "면제 없음"이라는 뜻이고, 아래 테스트가 그것을 못박는다.
+ *
+ * **여기에 코드를 다시 넣지 않는다.** 예외가 정말 필요한 경우(사용자에게 절대 닿지 않는
+ * 순수 개발자 불변식 등)에도 카탈로그에 일반 문구를 넣는 쪽을 먼저 검토한다 — 실제로
+ * 내부 전용에 가까운 `handler_default_invalid`·`scheduler_env_missing`도 "관리자에게
+ * 문의하세요" 문구로 등록했고, 면제는 한 건도 남기지 않았다. 그래도 면제가 필요하면
+ * 코드와 **이유**를 함께 적고, 그 사실이 이 diff에서 드러나게 한다(조용한 미등록 금지).
  */
-const UNREGISTERED_BASELINE: readonly string[] = [
-  "brownfield_target_via_s8_selection",
-  "budget_reserve",
-  "cap_exceeded",
-  "conflict",
-  "data_go_kr_api_key_missing",
-  "deal_shape_stale",
-  "engine_active",
-  "exclusion_accept_forbidden",
-  "handler_default_invalid",
-  "human_verdict_locked",
-  "id_required",
-  "industry_mismatch",
-  "intake_not_linkable",
-  "invalid_credentials",
-  "invalid_debt_instrument",
-  "invalid_project",
-  "invalid_user",
-  "item_finished",
-  "item_running",
-  "kofia_collect_disabled",
-  "minutes_already_confirmed",
-  "minutes_regenerate_failed",
-  "mnpi_share_blocked",
-  "no_candidates",
-  "no_run",
-  "not_accepted",
-  "not_cancellable",
-  "not_resumable",
-  "oauth_client_already_running",
-  "oauth_client_already_stopped",
-  "payload_too_large",
-  "queue_full",
-  "regenerate_not_needed",
-  "registration_disabled",
-  "review_rejected",
-  "scheduler_env_missing",
-  "stale_proposal",
-  "start_cooldown",
-  "too_many_concurrent",
-  "user_has_history",
-  "validation_failed",
-  "watch_exists",
-];
+const UNREGISTERED_BASELINE: readonly string[] = [];
 
 describe("error-messages (envelope code → catalog text)", () => {
   test("every errors.codes key exists and is non-empty in ko and en", () => {
@@ -111,7 +73,7 @@ describe("error-messages (envelope code → catalog text)", () => {
     for (const [code, text] of Object.entries(enCodes)) expect(text.trim(), `en.${code}`).not.toBe("");
   });
 
-  test("every NEWLY emitted route code is registered in both catalogs", () => {
+  test("every emitted route code is registered in both catalogs", () => {
     const { codes, files } = emittedCodes();
     // 표면이 비어 있으면 이 테스트는 아무것도 지키지 않는다 — 최소 규모를 함께 못박는다.
     expect(files).toBeGreaterThan(100);
@@ -121,8 +83,15 @@ describe("error-messages (envelope code → catalog text)", () => {
     const baseline = new Set(UNREGISTERED_BASELINE);
     const missingKo = [...codes].filter((c) => !(c in koCodes) && !baseline.has(c)).sort();
     const missingEn = [...codes].filter((c) => !(c in enCodes) && !baseline.has(c)).sort();
-    expect(missingKo, `ko 카탈로그에 없는 새 코드: ${missingKo.join(", ")}`).toEqual([]);
-    expect(missingEn, `en 카탈로그에 없는 새 코드: ${missingEn.join(", ")}`).toEqual([]);
+    expect(missingKo, `ko 카탈로그에 없는 코드: ${missingKo.join(", ")}`).toEqual([]);
+    expect(missingEn, `en 카탈로그에 없는 코드: ${missingEn.join(", ")}`).toEqual([]);
+  });
+
+  test("no code is exempt — the frozen baseline is empty", () => {
+    // 면제 목록이 다시 생기면 이 테스트가 먼저 깨진다. 미등록 코드를 숨기려면 면제를
+    // 추가하는 것이 아니라 카탈로그에 문구를 쓰거나, 면제와 이유를 이 diff에 드러내고
+    // 이 단언 자체를 리뷰에서 통과시켜야 한다.
+    expect(UNREGISTERED_BASELINE).toEqual([]);
   });
 
   test("the frozen baseline only shrinks — a code it lists must not become registered silently", () => {
