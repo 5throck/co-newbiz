@@ -39,7 +39,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return fail(
       422,
       "matrix_inconsistent",
-      "보정 결과가 정합하지 않아 저장하지 않았습니다. 아래 위반 항목을 확인하세요.",
+      "The corrected matrix is not consistent, so nothing was saved. Check the violations below.",
       {
         violations: outcome.violations,
         anchor_total: matrix.anchor.total,
@@ -61,10 +61,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const confidence = deriveDataConfidence(db, analysis?.industry_id ?? "", outcome.matrix.provenance, {
     synthesized: outcome.matrix.synthesized,
   });
-  db.transaction(() => {
-    db.run(
+  // 버전 행과 감사 행은 **한 트랜잭션**이다: 감사가 실패하면 버전도 남지 않는다.
+  // 감사 행 없는 버전은 추적 불가능한 쓰기이고, 그 반대(감사만 남고 버전 없음)는
+  // 일어날 수 없다 — 감사는 넣은 뒤에만 쓴다(ADR-0012/FR-SEC-07).
+  //
+  // 동시성: `base_version_no` 확인과 INSERT 사이는 비원자적이다(둘 다 최신 버전을
+  // 읽고 각자 N+1을 넣으려 할 수 있다). UNIQUE(analysis_id, version_no)를 충돌
+  // 흡수기로 쓴다 — INSERT가 0행을 바꾸면 다른 보정·재분석이 먼저 그 버전을 가져간
+  // 것이므로 409 base_version_stale로 접는다(500으로 새면 안 된다). 감사는 그
+  // 판정 **뒤에만** 쓴다.
+  const written = db.transaction((): boolean => {
+    const res = db.run(
       `INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, changelog, created_by, created_at, data_confidence_grade, chain_hops, confidence_basis)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(analysis_id, version_no) DO NOTHING`,
       [
         versionId,
         analysisId,
@@ -78,14 +88,31 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         confidence.basis,
       ],
     );
+    if (res.changes === 0) return false;
+    appendAudit(db, {
+      actor: spec.by,
+      action: "market_sizing_analysis.correct",
+      target: `${analysisId}:v${newVersionNo}`,
+      now,
+    });
+    return true;
   })();
 
-  appendAudit(db, {
-    actor: spec.by,
-    action: "market_sizing_analysis.correct",
-    target: `${analysisId}:v${newVersionNo}`,
-    now,
-  });
+  if (!written) {
+    // 다른 쓰기가 먼저 이 버전 번호를 가져갔다 — prepare의 409와 같은 모양으로 돌려준다
+    // (화면은 새로 고친 뒤 다시 시도한다).
+    const latestNo = ((
+      db.query("SELECT MAX(version_no) m FROM market_sizing_version WHERE analysis_id = ?").get(analysisId) as {
+        m: number | null;
+      }
+    ).m ?? baseVersionNo) as number;
+    return fail(
+      409,
+      "base_version_stale",
+      `The base version is not the latest any more (requested ${baseVersionNo}, latest ${latestNo}). Reload the screen and try again.`,
+      { latest_version_no: latestNo },
+    );
+  }
 
   // 자동 연결 기회는 새 버전을 따라간다(§5.1) — 사람이 고정한 버전은 그대로.
   // 실패가 보정 자체를 실패로 만들지 않는다(파이프라인과 같은 정직한 열화).

@@ -14,7 +14,7 @@
  * The pipeline itself never runs here (LLM env blanked, no LLM configured).
  */
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = "db/data/test-sizing-correction.sqlite";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
@@ -419,6 +419,236 @@ describe("저장 거부 — 정합 위반 (§4.4.1 모양, 4-x)", () => {
     const busy = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", weightCorrection);
     expect(busy.status).toBe(409);
     expect(versionCount(aid)).toBe(1);
+  });
+});
+
+describe("동시 보정 — UNIQUE 충돌은 409로 접힌다 (F2)", () => {
+  test("같은 기준 버전으로 준비된 두 저장이 겹치면 하나는 201, 하나는 409 base_version_stale — 버전·감사 행은 +1씩", async () => {
+    const aid = seedBase();
+    const before = versionCount(aid);
+    // 두 요청이 같은 latest.version_no(1)를 읽고 각자 v2를 넣으려 한다 — 창은 비원자적이다.
+    // 하나는 INSERT가 0행을 바꾸고 409로 접혀야 하고, UNIQUE 예외가 500으로 새면 안 된다.
+    const [a, b] = await Promise.all([
+      call(`/api/market-overview/analyses/${aid}/corrections`, "POST", weightCorrection),
+      call(`/api/market-overview/analyses/${aid}/corrections`, "POST", weightCorrection),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    const stale = a.status === 409 ? a : b;
+    const body = (await stale.json()) as { error: { code: string; details?: { latest_version_no: number } } };
+    expect(body.error.code).toBe("base_version_stale");
+    expect(body.error.details?.latest_version_no).toBe(2);
+    expect(versionCount(aid)).toBe(before + 1);
+    expect(correctAuditCount(aid)).toBe(1);
+  });
+});
+
+describe("변경 기록은 저장된 값을 말한다 (N1·N2)", () => {
+  /** 3 권역 기준 매트릭스 — 요청 값과 저장 값이 정규화 반올림에서 갈리는 모양. */
+  function baseMatrix3(weights: [number, number, number]): Record<string, unknown> {
+    const m = baseMatrix() as Record<string, any>;
+    const codes = ["china", "apac_ex_china", "latam"];
+    m.regions = codes.map((code, i) => ({
+      code,
+      label: code,
+      weight: weights[i],
+      mix: { seg_a: 50, seg_b: 50 },
+      adjustment: `note ${code}`,
+      valueOrigin: "llm",
+    }));
+    m.baseline2026 = Object.fromEntries(codes.map((c) => [c, { seg_a: 1, seg_b: 1 }]));
+    m.cagrBase = Object.fromEntries(codes.map((c) => [c, { seg_a: 0.05, seg_b: 0.05 }]));
+    return m;
+  }
+  const storedWeight = (m: Record<string, any>, code: string): number =>
+    m.regions.find((r: any) => r.code === code).weight;
+
+  test("가중치 편집 하나 — 기록의 to는 요청 값이 아니라 저장 값이다(20 → 51 요청, 50.999 저장)", async () => {
+    const aid = seedBase(baseMatrix3([20, 5, 75]));
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 1,
+      reason: "단일 편집",
+      changes: [{ kind: "weight", region: "china", to: 51 }],
+    });
+    expect(res.status).toBe(201);
+    const m = latestPayload(aid).matrix;
+    const rec = m.corrections[0].changes[0];
+    const stored = storedWeight(m, "china");
+    // 나머지 두 권역을 49로 재정규화하면 합이 100.001이 되고, 다시 정규화한 저장 값은 50.999다.
+    expect(stored).toBe(50.999);
+    expect(rec).toMatchObject({ kind: "weight", region: "china", from: 20, to: 50.999 });
+    expect(rec.to).toBe(stored);
+    expect(rec.renormalized).toEqual([
+      { region: "apac_ex_china", from: 5, to: 3.063 },
+      { region: "latam", from: 75, to: 45.938 },
+    ]);
+    // changelog·권역 노트도 같은 수를 말한다(요청 값 51이 아니라).
+    const body = (await res.json()) as { data: { changelog: string } };
+    expect(body.data.changelog).toContain("china 가중치 20 → 50.999");
+    expect(m.regions.find((r: any) => r.code === "china").adjustment).toContain("가중치 20 → 50.999");
+  });
+
+  test("가중치 편집 둘 — 뒤의 편집이 앞의 편집을 재정규화한 최종 저장 값을 기록한다", async () => {
+    const aid = seedBase(baseMatrix3([20, 5, 75]));
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 1,
+      reason: "두 편집",
+      changes: [
+        { kind: "weight", region: "china", to: 40 },
+        { kind: "weight", region: "latam", to: 60 },
+      ],
+    });
+    expect(res.status).toBe(201);
+    const m = latestPayload(aid).matrix;
+    const [china, latam] = m.corrections[0].changes;
+    // 요청 순서의 중간값(중국 40, 라탐 56.25)은 어느 버전에도 없다 — 기록은 저장 값을 적는다.
+    expect(china).toMatchObject({ kind: "weight", region: "china", from: 20, to: 36.571 });
+    expect(latam).toMatchObject({ kind: "weight", region: "latam", from: 75, to: 60 });
+    expect(china.to).toBe(storedWeight(m, "china"));
+    expect(latam.to).toBe(storedWeight(m, "latam"));
+    // from은 기준 버전에 저장돼 있던 값이다(라탐 75 — 재정규화 중간값 56.25가 아니다).
+    expect(latam.from).toBe(75);
+    // 재정규화 목록은 편집 대상이 아닌 권역만, 기록에 한 번만 실린다.
+    expect(china.renormalized).toEqual([{ region: "apac_ex_china", from: 5, to: 3.429 }]);
+    expect(latam.renormalized).toBeUndefined();
+    const body = (await res.json()) as { data: { changelog: string } };
+    expect(body.data.changelog).toContain("china 가중치 20 → 36.571");
+    expect(body.data.changelog).toContain("latam 가중치 75 → 60");
+    expect(m.regions.find((r: any) => r.code === "latam").adjustment).toContain("가중치 75 → 60");
+  });
+
+  test("나머지 권역이 전부 0 — 남은 권역의 저장 점유율 100을 기록한다(N2)", async () => {
+    const aid = seedBase(baseMatrix3([100, 0, 0]));
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 1,
+      reason: "유일 권역",
+      changes: [{ kind: "weight", region: "china", to: 40 }],
+    });
+    expect(res.status).toBe(201);
+    const m = latestPayload(aid).matrix;
+    const rec = m.corrections[0].changes[0];
+    // 40은 유일한 양수 가중치라 저장 점유율이 100이다 — 요청 값 40을 적으면 거짓이 된다.
+    expect(storedWeight(m, "china")).toBe(100);
+    expect(rec).toMatchObject({ kind: "weight", region: "china", from: 100, to: 100 });
+    expect(rec.renormalized).toBeUndefined();
+  });
+});
+
+describe("감사 행은 버전과 같은 트랜잭션이다 (F1)", () => {
+  test("감사 INSERT가 실패하면 버전 행도 남지 않는다", async () => {
+    const aid = seedBase();
+    const before = versionCount(aid);
+    // 한 요청 동안만 감사 테이블 쓰기를 막는다 — 버전 INSERT는 이미 지나갔다.
+    db.run(
+      "CREATE TRIGGER test_audit_block BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT, 'audit unavailable (test)'); END",
+    );
+    let failed: unknown = null;
+    try {
+      await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", weightCorrection);
+    } catch (e) {
+      failed = e;
+    } finally {
+      db.run("DROP TRIGGER IF EXISTS test_audit_block");
+    }
+    // 감사 실패는 요청을 실패시킨다(조용히 성공한 척하지 않는다).
+    expect(failed).not.toBeNull();
+    // 그리고 버전 행은 롤백됐다 — 감사 없는 버전은 추적 불가능한 쓰기다.
+    expect(versionCount(aid)).toBe(before);
+    expect(correctAuditCount(aid)).toBe(0);
+  });
+});
+
+describe("잔여 패스 뒤 저장 셀도 게이트를 통과한다 (수치 판정, design §4.3·§10 편차 2)", () => {
+  test("정상 매트릭스는 k·잔여 재정합 뒤에도 거부되지 않는다 — 드리프트/허용치 ≤ n/(n+1) < 1", () => {
+    // 보정 경로는 자기가 저장할 값(잔여 패스 **뒤** 셀)을 판정한다. 파이프라인이
+    // REGION_SHARE만 잔여 패스 앞 값으로 보는 것과 다른 기준선이지만, 두 기준선의
+    // 차이는 허용치보다 작다(드리프트/허용치 ≤ n/(n+1)) — 정상 산출이 거부되지 않는다.
+    let seed = 20261213;
+    const rnd = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    let cases = 0;
+    let residualShifted = 0;
+    for (const n of [2, 3, 4, 5, 6]) {
+      for (const s of [2, 3, 4, 5, 6]) {
+        for (const anchor of [0.5, 1, 4, 12, 50]) {
+          const regionCodes = Array.from({ length: n }, (_, i) => `r${i}`);
+          const segCodes = Array.from({ length: s }, (_, i) => `s${i}`);
+          const regions = regionCodes.map((code) => {
+            const raw = segCodes.map(() => 0.001 + rnd());
+            const sum = raw.reduce((a, b) => a + b, 0);
+            const mix: Record<string, number> = {};
+            segCodes.forEach((seg, i) => {
+              mix[seg] = (raw[i] / sum) * 100;
+            });
+            return { code, weight: 0.01 + rnd() * 10, mix };
+          });
+          const derived = deriveMatrix({ anchorTotal: anchor, regions, segmentCodes: segCodes });
+          if (derived.reconcile.residualUnits > 0) residualShifted++;
+          const m = {
+            segments: segCodes.map((c) => ({ code: c, label: c })),
+            anchor: { total: anchor, sources: [] },
+            regions: regions.map((r) => ({
+              code: r.code,
+              label: r.code,
+              weight: derived.structure.storedWeight[r.code],
+              mix: derived.structure.storedMix[r.code],
+            })),
+            baseline2026: derived.baseline2026,
+            cagrBase: derived.cagrBase,
+          };
+          expect(checkMatrixConsistency(m as never)).toEqual([]);
+          expect(checkSegmentAxis(m as never)).toEqual([]);
+          cases++;
+        }
+      }
+    }
+    expect(cases).toBe(125);
+    // 회귀가 의미를 가지려면 잔여 패스가 실제로 칸을 옮긴 경우가 있어야 한다.
+    expect(residualShifted).toBeGreaterThan(0);
+  });
+});
+
+describe("미리보기와 저장이 다른 수를 낼 수 없다 (§5.5, F3)", () => {
+  test("초안을 고치면 미리보기는 무효가 되고 저장이 닫힌다 — 본문 비교가 상태에 붙어 있다", async () => {
+    const { canSaveCorrection } = await import("../../app/web-next/components/stages/market/useSizingCorrection.ts");
+    const preview = {
+      base_version_no: 1,
+      new_version_no: 2,
+      anchor: { from: 4, to: 4 },
+      regions: [],
+      segments: [],
+      cells: [],
+      summary: {},
+      changes: [{ kind: "weight", region: "china", from: 50, to: 60 }],
+      consistency: [],
+    } as never;
+    const base = { ready: true, reason: "사유", changeCount: 1, preview, previewedBody: '{"changes":[1]}' };
+    // 미리 본 그 본문 — 저장 가능.
+    expect(canSaveCorrection({ ...base, body: '{"changes":[1]}' })).toBe(true);
+    // 미리 본 뒤 초안이 바뀐 본문 — 미리보기가 낡았으므로 저장 불가.
+    expect(canSaveCorrection({ ...base, body: '{"changes":[1,2]}' })).toBe(false);
+    // 미리보기가 버려진 상태·정합 위반·변경 없음도 저장 불가.
+    expect(canSaveCorrection({ ...base, body: '{"changes":[1]}', preview: null })).toBe(false);
+    expect(
+      canSaveCorrection({
+        ...base,
+        body: '{"changes":[1]}',
+        preview: { ...(preview as object), consistency: [{}] } as never,
+      }),
+    ).toBe(false);
+    expect(canSaveCorrection({ ...base, body: '{"changes":[1]}', changeCount: 0 })).toBe(false);
+
+    // 그리고 화면의 네 변경자는 모두 미리보기를 버린다(상태 없이 확인할 수 있는 유일한 층).
+    const src = readFileSync(
+      new URL("../../app/web-next/components/stages/market/useSizingCorrection.ts", import.meta.url),
+      "utf8",
+    );
+    for (const fn of ["setAnchor", "setReason", "setWeight", "setMix"]) {
+      const at = src.indexOf(`const ${fn} = (`);
+      expect(at).toBeGreaterThan(-1);
+      expect(src.slice(at, at + 160)).toContain("clearPreview();");
+    }
   });
 });
 

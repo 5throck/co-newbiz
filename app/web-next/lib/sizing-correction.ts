@@ -27,6 +27,8 @@ import {
   segmentsOf,
 } from "./market-sizing.ts";
 import {
+  CAGR_FALLBACK,
+  type DerivedMatrix,
   deriveMatrix,
   positiveWeightRegions,
   projectedTotal,
@@ -96,6 +98,14 @@ const KIND_LABEL: Record<MatrixCorrectionChange["kind"], string> = {
   cagr: "CAGR",
 };
 
+/** English label for the developer-facing error prose (`errors.codes.*` localizes the copy). */
+const KIND_LABEL_EN: Record<MatrixCorrectionChange["kind"], string> = {
+  anchor: "Anchor",
+  weight: "Weight",
+  mix: "Mix",
+  cagr: "CAGR",
+};
+
 /** 변경 하나를 사람이 읽는 한 조각으로 — changelog·권역 노트가 같은 표기를 쓴다. */
 function changePart(c: MatrixCorrectionChange): string {
   const where =
@@ -106,43 +116,53 @@ function changePart(c: MatrixCorrectionChange): string {
 /**
  * 입력 검증 — 거부 조건은 400(요청이 틀림)이다. 버전·상태 거부(409)는 라우트가
  * 한다. 범위: 가중치·믹스 0–100%, CAGR 0–0.25(§5.2 "범위 밖은 400"), 앵커 > 0.
+ * `message`는 영어 개발자 문면이다 — 화면 문구는 `errors.codes.<code>` 카탈로그가
+ * 로컬라이즈한다(wire contract: code는 안정 키, message는 영어 폴백 — lib/error-messages.ts,
+ * 형제 라우트 analyses/route.ts와 같은 규칙).
  */
 function validateChanges(
   matrix: SizingMatrix,
   changes: CorrectionRequestChange[],
 ): { ok: true; changes: CorrectionRequestChange[] } | { ok: false; code: string; message: string } {
   if (!Array.isArray(changes) || changes.length === 0) {
-    return { ok: false, code: "no_changes", message: "변경 항목이 없습니다 — 바꿀 값을 하나 이상 보내세요." };
+    return { ok: false, code: "no_changes", message: "No change items — send at least one value to change." };
   }
   const regionCodes = new Set(matrix.regions.map((r) => r.code));
   const segCodes = new Set(segmentsOf(matrix).map((s) => s.code));
   const seen = new Set<string>();
   for (const c of changes) {
     if (!c || typeof c !== "object")
-      return { ok: false, code: "invalid_change", message: "변경 항목의 형태가 잘못되었습니다." };
+      return { ok: false, code: "invalid_change", message: "A change item has an invalid shape." };
     if (!["anchor", "weight", "mix", "cagr"].includes(c.kind)) {
-      return { ok: false, code: "invalid_change", message: `알 수 없는 변경 종류입니다: ${String(c.kind)}` };
+      return { ok: false, code: "invalid_change", message: `Unknown change kind: ${String(c.kind)}` };
     }
     if (!isFiniteNumber(c.to)) {
-      return { ok: false, code: "invalid_change", message: `${KIND_LABEL[c.kind]} 값이 유한한 수가 아닙니다.` };
+      return { ok: false, code: "invalid_change", message: `${KIND_LABEL_EN[c.kind]} value is not a finite number.` };
     }
     if (c.kind === "anchor") {
-      if (seen.has("anchor"))
-        return { ok: false, code: "duplicate_change", message: "앵커 변경이 두 번 들어왔습니다." };
+      if (seen.has("anchor")) return { ok: false, code: "duplicate_change", message: "Two anchor changes were sent." };
       seen.add("anchor");
-      if (!(c.to > 0)) return { ok: false, code: "invalid_change", message: "앵커는 0보다 커야 합니다." };
+      if (!(c.to > 0)) return { ok: false, code: "invalid_change", message: "The anchor must be greater than 0." };
       continue;
     }
     if (!c.region || !regionCodes.has(c.region)) {
-      return { ok: false, code: "unknown_region", message: `이 버전에 없는 권역입니다: ${String(c.region)}` };
+      return {
+        ok: false,
+        code: "unknown_region",
+        message: `Region not in this version: ${String(c.region)}`,
+      };
     }
     if (c.kind === "weight") {
       const key = `weight|${c.region}`;
       if (seen.has(key))
-        return { ok: false, code: "duplicate_change", message: `${c.region} 가중치 변경이 두 번 들어왔습니다.` };
+        return {
+          ok: false,
+          code: "duplicate_change",
+          message: `Two weight changes were sent for ${c.region}.`,
+        };
       seen.add(key);
       if (c.to < 0 || c.to > 100)
-        return { ok: false, code: "invalid_change", message: "가중치는 0–100 사이여야 합니다." };
+        return { ok: false, code: "invalid_change", message: "Weight must be between 0 and 100." };
       continue;
     }
     // mix · cagr — 세그먼트까지 지정해야 한다.
@@ -150,7 +170,7 @@ function validateChanges(
       return {
         ok: false,
         code: "unknown_segment",
-        message: `이 버전의 세그먼트 축에 없는 코드입니다: ${String(c.segment)}`,
+        message: `Segment code not in this version's axis: ${String(c.segment)}`,
       };
     }
     const key = `${c.kind}|${c.region}|${c.segment}`;
@@ -158,27 +178,29 @@ function validateChanges(
       return {
         ok: false,
         code: "duplicate_change",
-        message: `${c.region}/${c.segment} ${KIND_LABEL[c.kind]} 변경이 두 번 들어왔습니다.`,
+        message: `Two ${KIND_LABEL_EN[c.kind]} changes were sent for ${c.region}/${c.segment}.`,
       };
     }
     seen.add(key);
     if (c.kind === "mix") {
       if (c.to < 0 || c.to > 100)
-        return { ok: false, code: "invalid_change", message: "믹스는 0–100 사이여야 합니다." };
+        return { ok: false, code: "invalid_change", message: "Mix must be between 0 and 100." };
     } else if (c.to < 0 || c.to > 0.25) {
       // 결함 수정 §4.7과 같은 상한 — 셀 CAGR의 고정 범위 [0, 0.25].
-      return { ok: false, code: "invalid_change", message: "CAGR은 0–0.25 사이여야 합니다." };
+      return { ok: false, code: "invalid_change", message: "CAGR must be between 0 and 0.25." };
     }
   }
   return { ok: true, changes };
 }
 
 /**
- * 변경 적용 — 바뀐 값 하나만 사람이 정하고, 나머지는 **비례 재정규화**한다
- * (§5.2). 재정규화로 움직인 값은 전부 `renormalized`에 실려 미리보기에 보인다
- * (조용한 재스케일 금지).
+ * 변경 적용 — **입력**만 만든다(가중치·믹스·앵커·CAGR). 바뀐 값 하나만 사람이
+ * 정하고, 나머지는 **비례 재정규화**한다(§5.2). 재정규화 결과를 여기서 기록하지
+ * 않는다 — 기록은 도출이 끝난 뒤 **저장 값**에서 만든다(`buildChangeRecord`).
+ * 중간 상태로 기록하면 요청 순서가 값을 바꾸고(뒤의 편집이 앞의 편집을 다시
+ * 재정규화한다), 정규화·k·잔여 패스가 다시 값을 옮긴 뒤의 저장 값과 갈린다.
  */
-function applyChanges(
+function applyInputs(
   matrix: SizingMatrix,
   changes: CorrectionRequestChange[],
 ): {
@@ -186,7 +208,6 @@ function applyChanges(
   mix: Record<string, Record<string, number>>;
   anchorTotal: number;
   cagr: Record<string, Record<string, number>>;
-  changes: MatrixCorrectionChange[];
 } {
   const segCodes = segmentsOf(matrix).map((s) => s.code);
   const weights: Record<string, number> = {};
@@ -203,58 +224,109 @@ function applyChanges(
     }
   }
   let anchorTotal = matrix.anchor.total;
-  const applied: MatrixCorrectionChange[] = [];
 
   for (const c of changes) {
     if (c.kind === "anchor") {
-      applied.push({ kind: "anchor", from: anchorTotal, to: c.to });
       anchorTotal = c.to;
       continue;
     }
     const code = c.region as string;
     if (c.kind === "weight") {
-      const from = weights[code];
       const to = round3(c.to);
       const others = Object.keys(weights).filter((k) => k !== code);
       const othersSum = others.reduce((a, k) => a + weights[k], 0);
-      const renormalized: NonNullable<MatrixCorrectionChange["renormalized"]> = [];
       for (const k of others) {
-        const next = othersSum > 0 ? round3((weights[k] / othersSum) * (100 - to)) : 0;
-        if (next !== weights[k]) renormalized.push({ region: k, from: weights[k], to: next });
-        weights[k] = next;
+        weights[k] = othersSum > 0 ? round3((weights[k] / othersSum) * (100 - to)) : 0;
       }
       weights[code] = to;
-      applied.push({ kind: "weight", region: code, from, to, ...(renormalized.length ? { renormalized } : {}) });
       continue;
     }
     const seg = c.segment as string;
     if (c.kind === "mix") {
-      const from = mix[code][seg];
       const to = round3(c.to);
       const others = segCodes.filter((s) => s !== seg);
       const othersSum = others.reduce((a, s) => a + mix[code][s], 0);
-      const renormalized: NonNullable<MatrixCorrectionChange["renormalized"]> = [];
       for (const s of others) {
-        const next = othersSum > 0 ? round3((mix[code][s] / othersSum) * (100 - to)) : 0;
-        if (next !== mix[code][s]) renormalized.push({ region: code, segment: s, from: mix[code][s], to: next });
-        mix[code][s] = next;
+        mix[code][s] = othersSum > 0 ? round3((mix[code][s] / othersSum) * (100 - to)) : 0;
       }
       mix[code][seg] = to;
-      applied.push({
+      continue;
+    }
+    cagr[code][seg] = c.to;
+  }
+  return { weights, mix, anchorTotal, cagr };
+}
+
+/**
+ * §5.4 변경 기록 — **저장된 값을 말한다**.
+ *
+ * 기록은 "사람이 요청한 값"이 아니라 "이 버전에 실제로 저장된 값"을 적는다:
+ *  - `from`은 기준 버전에 저장돼 있던 값이다(요청 순서의 중간값이 아니다 — 앞의
+ *    가중치 편집이 뒤의 편집 때문에 다시 재정규화되면 중간값은 어느 버전에도 없는 수다),
+ *  - `to`는 도출이 끝난 **최종 저장 값**이다(정규화·k 재정합·잔여 패스 뒤 — 셀 표와
+ *    배분 표가 보여주는 그 수),
+ *  - `renormalized`는 **최종 상태에서** 움직였고 편집 대상이 아닌 값만 담는다.
+ * 두 가중치 편집이 한 요청에 오면 앞의 편집은 뒤의 편집이 다시 재정규화하므로
+ * "요청한 값"(예: 32)과 "저장된 값"(예: 30.231)이 갈린다. 모든 다른 권역이 0이면
+ * 남은 권역의 저장 점유율은 100이므로 요청한 40이 아니라 100을 적는다.
+ */
+function buildChangeRecord(
+  base: SizingMatrix,
+  changes: CorrectionRequestChange[],
+  derived: DerivedMatrix,
+  anchorTotal: number,
+): MatrixCorrectionChange[] {
+  const baseRegion = (code: string) => base.regions.find((r) => r.code === code);
+  const baseWeight = (code: string) => baseRegion(code)?.weight ?? 0;
+  const baseMix = (code: string, seg: string) => baseRegion(code)?.mix?.[seg] ?? 0;
+  const { storedWeight, storedMix } = derived.structure;
+
+  // 편집 대상 — 재정규화 목록에서 뺀다(그 값은 자기 항목이 이미 말한다).
+  const weightTargets = new Set(changes.filter((c) => c.kind === "weight").map((c) => c.region as string));
+  const mixTargets = new Set(changes.filter((c) => c.kind === "mix").map((c) => `${c.region}|${c.segment}`));
+  const movedWeights = base.regions
+    .map((r) => r.code)
+    .filter((code) => !weightTargets.has(code) && storedWeight[code] !== baseWeight(code))
+    .map((code) => ({ region: code, from: baseWeight(code), to: storedWeight[code] }));
+  const movedMix = (code: string) =>
+    Object.keys(storedMix[code] ?? {})
+      .filter((seg) => !mixTargets.has(`${code}|${seg}`) && storedMix[code][seg] !== baseMix(code, seg))
+      .map((seg) => ({ region: code, segment: seg, from: baseMix(code, seg), to: storedMix[code][seg] }));
+  /** 첫 (종류, 권역) 항목의 위치 — 재정규화 목록을 한 번만 싣기 위한 자리. */
+  const firstOf = (kind: "weight" | "mix", code?: string) =>
+    changes.findIndex((c) => c.kind === kind && (code === undefined || c.region === code));
+
+  return changes.map((c, index) => {
+    if (c.kind === "anchor") return { kind: "anchor", from: base.anchor.total, to: anchorTotal };
+    const code = c.region as string;
+    if (c.kind === "weight") {
+      // 재정규화 목록은 기록에 **한 번만** 실린다(첫 가중치 항목). 같은 종류의 편집이
+      // 여럿이면 최종 상태는 그 전부의 결과라 어느 한 항목의 몫으로 나눌 수 없다 —
+      // 각 항목에 중복해 적으면 "이 편집이 저 값을 옮겼다"는 거짓 인과가 된다.
+      const renormalized = index === firstOf("weight") ? movedWeights : [];
+      return {
+        kind: "weight",
+        region: code,
+        from: baseWeight(code),
+        to: storedWeight[code],
+        ...(renormalized.length ? { renormalized } : {}),
+      };
+    }
+    const seg = c.segment as string;
+    if (c.kind === "mix") {
+      const renormalized = index === firstOf("mix", code) ? movedMix(code) : [];
+      return {
         kind: "mix",
         region: code,
         segment: seg,
-        from,
-        to,
+        from: baseMix(code, seg),
+        to: storedMix[code]?.[seg] ?? baseMix(code, seg),
         ...(renormalized.length ? { renormalized } : {}),
-      });
-      continue;
+      };
     }
-    const from = cagr[code][seg];
-    cagr[code][seg] = c.to;
-    applied.push({ kind: "cagr", region: code, segment: seg, from, to: c.to });
-  }
-  return { weights, mix, anchorTotal, cagr, changes: applied };
+    const from = isFiniteNumber(base.cagrBase?.[code]?.[seg]) ? (base.cagrBase[code][seg] as number) : CAGR_FALLBACK;
+    return { kind: "cagr", region: code, segment: seg, from, to: derived.cagrBase[code]?.[seg] ?? c.to };
+  });
 }
 
 /** §5.6 — 보정된 권역의 근거 열에 기계 노트를 덧붙인다. 문장이 보정 전 숫자를
@@ -291,7 +363,7 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
   const segs = segmentsOf(base);
   const segCodes = segs.map((s) => s.code);
   const regionCodes = base.regions.map((r) => r.code);
-  const applied = applyChanges(base, validated.changes);
+  const applied = applyInputs(base, validated.changes);
   const date = req.at.slice(0, 10);
 
   // 1) 모든 셀을 다시 유도한다 — 파이프라인과 같은 순수 함수.
@@ -303,11 +375,12 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
   });
   const baseline2026 = derived.baseline2026;
   const cagrBase = derived.cagrBase;
+  // 변경 기록은 도출이 끝난 뒤 만든다 — 기록·changelog·권역 노트가 모두 **저장된 값**을
+  // 말하게 하려면 최종 저장 수치를 알아야 한다(§5.4).
+  const changeRecord = buildChangeRecord(base, validated.changes, derived, applied.anchorTotal);
 
   // 2) 권역 레코드 — 저장 가중치·믹스, 값 기원, 근거 열 노트, 퇴화 그룹.
-  const touched = new Set(
-    applied.changes.filter((c) => c.kind !== "anchor" && c.region).map((c) => c.region as string),
-  );
+  const touched = new Set(changeRecord.filter((c) => c.kind !== "anchor" && c.region).map((c) => c.region as string));
   const regions = base.regions.map((r) => {
     const next: SizingMatrix["regions"][number] = {
       ...r,
@@ -319,7 +392,7 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
     };
     // §5.6 — 사람이 실제 수치를 넣은 권역은 더 폴백이 아니다("user").
     if (touched.has(r.code)) next.valueOrigin = "user";
-    const parts = applied.changes
+    const parts = changeRecord
       .filter((c) => c.region === r.code)
       .map((c) => `${KIND_LABEL[c.kind]} ${c.segment ? `${c.segment} ` : ""}${c.from} → ${c.to}`);
     if (parts.length) next.adjustment = appendRegionNote(r.adjustment ?? "", parts, date, req.reason);
@@ -406,12 +479,12 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
     at: req.at,
     by: req.by,
     reason: req.reason,
-    changes: applied.changes,
+    changes: changeRecord,
   };
 
   const changelog =
-    `v${req.new_version_no} — 사람 보정 ${applied.changes.length}건(by ${req.by}, ${date}): ` +
-    applied.changes.map(changePart).join("; ");
+    `v${req.new_version_no} — 사람 보정 ${changeRecord.length}건(by ${req.by}, ${date}): ` +
+    changeRecord.map(changePart).join("; ");
 
   const anchorNext: SizingMatrix["anchor"] = { ...base.anchor, total: applied.anchorTotal, sources: anchorSources };
   if (externalReferenceMatch) anchorNext.externalReferenceMatch = externalReferenceMatch;
@@ -428,6 +501,16 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
     corrections: [...prior, record],
   };
   // 6) 저장 전 정합 점검 (결정 3, §4.3 — 보정 경로는 저장 값을 그대로 본다).
+  //
+  // **왜 저장 값을 판정해도 되는가** (수치 판정, design §4.3·§10 편차 2): 이 경로의
+  // 셀은 방금 `deriveMatrix`가 만든 값이고 그 안에 격자 잔여 패스가 들어 있다. 즉
+  // 파이프라인이 `REGION_SHARE`만 잔여 패스 **앞** 값(preResidualBaseline)으로 보는
+  // 것과 달리, 여기서는 잔여 패스 **뒤** 저장 셀이 그대로 판정 대상이다. 두 기준선의
+  // 차이는 잔여 패스가 칸을 0.001B 격자로 옮긴 양뿐이고, 그 드리프트는 허용치보다
+  // 항상 작다 — 드리프트/허용치 ≤ n/(n+1) < 1 (n = 권역 수, 모든 n·s·앵커에서 성립;
+  // 27,586건 보정 실측에서 불일치 0건). 그러니 정상 매트릭스가 잔여 패스 때문에
+  // 거부되는 일은 없고, 쓰기 경로는 "자기가 저장할 값"을 판정한다. 이 성질은
+  // tests/unit/sizing-correction.test.ts의 잔여 패스 회귀 테스트가 고정한다.
   const violations: CorrectionViolation[] = [
     ...checkMatrixConsistency(matrix),
     ...checkSegmentAxis(matrix).map((v) => ({ ...v, code: "SEGMENT_AXIS" })),
@@ -435,7 +518,7 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
 
   // 7) 페이로드 — 요약·스코프는 유지하고 기계 사실만 덧붙인다(§5.3b).
   const stepSummaries = (payloadIn.stepSummaries ?? []).map((s) => ({ ...s }));
-  const factSuffix = ` 사람 보정 v${req.new_version_no}: ${applied.changes.map(changePart).join("; ")} — 입력만 바꾸고 전부 재계산(정합 점검 통과 시 저장).`;
+  const factSuffix = ` 사람 보정 v${req.new_version_no}: ${changeRecord.map(changePart).join("; ")} — 입력만 바꾸고 전부 재계산(정합 점검 통과 시 저장).`;
   for (const step of [3, 4, 5]) {
     const row = stepSummaries.find((s) => s.step === step);
     if (row) row.summary += factSuffix;
@@ -469,7 +552,7 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
   const toTotals = regionTotals(baseline2026, regionCodes, segCodes);
   const grandFrom = regionCodes.reduce((a, r) => a + fromTotals[r], 0);
   const grandTo = regionCodes.reduce((a, r) => a + toTotals[r], 0);
-  const renormalizedRegions = new Set(applied.changes.flatMap((c) => (c.renormalized ?? []).map((x) => x.region)));
+  const renormalizedRegions = new Set(changeRecord.flatMap((c) => (c.renormalized ?? []).map((x) => x.region)));
   const previewRegions: CorrectionPreviewRegion[] = regions.map((r) => ({
     code: r.code,
     label: r.label,
@@ -520,7 +603,7 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
       calibrationTriggeredTo: calibration?.triggered ?? false,
       loopStateChanged: (base.calibration?.triggered ?? false) !== (calibration?.triggered ?? false),
     },
-    changes: applied.changes,
+    changes: changeRecord,
     consistency: violations,
   };
   return { ok: true, outcome: { payload, matrix, record, changelog, violations, preview } };
