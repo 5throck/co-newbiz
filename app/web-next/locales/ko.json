@@ -4460,7 +4460,7 @@
         "reference": "참고",
         "rerun": "재분석으로 반영",
         "dismiss": "무시",
-        "confirmDismiss": "무시 확정",
+        "confirmDismiss": "무시 처리",
         "cancel": "취소",
         "reasonLabel": "무시 사유 *",
         "reasonPlaceholder": "이 알림이 해당되지 않는 이유를 한 문장으로 적으세요",

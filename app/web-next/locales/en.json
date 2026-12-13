@@ -4460,7 +4460,7 @@
         "reference": "Reference",
         "rerun": "Reflect by re-analysing",
         "dismiss": "Dismiss",
-        "confirmDismiss": "Confirm dismissal",
+        "confirmDismiss": "Dismiss notice",
         "cancel": "Cancel",
         "reasonLabel": "Dismissal reason *",
         "reasonPlaceholder": "One sentence on why this notice does not apply",
