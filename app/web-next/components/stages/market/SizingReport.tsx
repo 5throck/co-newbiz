@@ -1,7 +1,7 @@
 "use client";
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
-import { type SizingMatrix } from "../../../lib/market-sizing.ts";
+import type { SizingMatrix } from "../../../lib/market-sizing.ts";
 import { useSizingReport } from "./useSizingReport.ts";
 import { SizingOverviewTab, SizingCompetitiveTab, SizingSizeTab, SizingAllocationTab } from "./SizingMarketTabs.tsx";
 import { SizingStructureTab } from "./SizingStructureTab.tsx";

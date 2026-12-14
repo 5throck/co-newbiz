@@ -547,10 +547,7 @@ describe("POST /api/market-overview/analyses — serial queue", () => {
     const root2 = seedAnalysis(root2Ind, "in_progress", { geography: "global" });
     const child2Ind = seedIndustry("취소 펼침 자식");
     const child2 = seedAnalysis(child2Ind, "pending", { after: root2, geography: "global" });
-    db.run(
-      "UPDATE market_sizing_analysis SET after_analysis_id = ? WHERE id = ?",
-      [root2, child2],
-    );
+    db.run("UPDATE market_sizing_analysis SET after_analysis_id = ? WHERE id = ?", [root2, child2]);
     const linked2Ind = seedIndustry("취소 펼침 연계");
     const linked2Res = await req("/api/market-overview/analyses", {
       method: "POST",

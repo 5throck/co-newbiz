@@ -292,11 +292,43 @@ describe("SECTION_SCOPE regulatory jurisdiction parser + duplicate rows (D-20/D-
 
   test("dedupeRegulatoryComparison collapses identical scope/jurisdiction-set/item rows", () => {
     const rows = dedupeRegulatoryComparison([
-      { scope: "global", jurisdictions: ["KR", "US"], item: "OT·SCADA 감사 및 시험 요건", confirmedDirectly: false, status: "first" },
-      { scope: "global", jurisdictions: ["US", "KR"], item: "  ot·scada 감사 및 시험 요건 ", confirmedDirectly: true, sourceUrl: "https://example.test/a", status: "second" },
-      { scope: "global", jurisdictions: ["KR", "US"], item: "different item", confirmedDirectly: false, sourceUrl: "https://example.test/b", status: "third" },
-      { scope: "domestic", jurisdictions: ["KR", "US"], item: "OT·SCADA 감사 및 시험 요건", confirmedDirectly: false, status: "fourth" },
-      { scope: "global", jurisdictions: ["KR"], item: "OT·SCADA 감사 및 시험 요건", confirmedDirectly: false, status: "fifth" },
+      {
+        scope: "global",
+        jurisdictions: ["KR", "US"],
+        item: "OT·SCADA 감사 및 시험 요건",
+        confirmedDirectly: false,
+        status: "first",
+      },
+      {
+        scope: "global",
+        jurisdictions: ["US", "KR"],
+        item: "  ot·scada 감사 및 시험 요건 ",
+        confirmedDirectly: true,
+        sourceUrl: "https://example.test/a",
+        status: "second",
+      },
+      {
+        scope: "global",
+        jurisdictions: ["KR", "US"],
+        item: "different item",
+        confirmedDirectly: false,
+        sourceUrl: "https://example.test/b",
+        status: "third",
+      },
+      {
+        scope: "domestic",
+        jurisdictions: ["KR", "US"],
+        item: "OT·SCADA 감사 및 시험 요건",
+        confirmedDirectly: false,
+        status: "fourth",
+      },
+      {
+        scope: "global",
+        jurisdictions: ["KR"],
+        item: "OT·SCADA 감사 및 시험 요건",
+        confirmedDirectly: false,
+        status: "fifth",
+      },
     ]);
     expect(rows.length).toBe(4);
     expect(rows[0]).toMatchObject({
@@ -320,10 +352,7 @@ describe("SECTION_SCOPE regulatory jurisdiction parser + duplicate rows (D-20/D-
   });
 
   test("pipeline source wiring uses the shared parser and dedupe (no local parser)", () => {
-    const src = readFileSync(
-      join(import.meta.dirname, "../../app/web-next/lib/market-sizing-pipeline.ts"),
-      "utf8",
-    );
+    const src = readFileSync(join(import.meta.dirname, "../../app/web-next/lib/market-sizing-pipeline.ts"), "utf8");
     expect(src.includes("parseJurisdictionsFromRow")).toBe(false);
     expect(src.includes("parseRegulatoryJurisdictions")).toBe(true);
     expect(src.includes("dedupeRegulatoryComparison")).toBe(true);

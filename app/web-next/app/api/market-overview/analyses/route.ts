@@ -155,8 +155,7 @@ export async function POST(request: Request) {
     } | null;
     if (!anchor) return badRequest("anchor_not_found", "The preceding analysis (after_analysis_id) was not found.");
     queueRoot = resolveQueueRoot(db, afterId);
-    if (!queueRoot)
-      return badRequest("anchor_cycle", "The preceding-analysis link is cyclic or too deep.");
+    if (!queueRoot) return badRequest("anchor_cycle", "The preceding-analysis link is cyclic or too deep.");
     if (anchor.industry_id === industry.id || queueRoot.rootIndustryId === industry.id)
       return badRequest("anchor_self", "The preceding analysis targets the same industry.");
     if (anchor.status === "failed" || queueRoot.rootStatus === "failed")

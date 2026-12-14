@@ -102,10 +102,7 @@ export function normalizeJurisdictionToken(token: string): string {
  * `jurisdiction` string, split on the pipeline's existing delimiters. Missing
  * both fields yields [] — never fabricate a jurisdiction (fail-closed stays).
  */
-export function parseRegulatoryJurisdictions(row: {
-  jurisdiction?: unknown;
-  jurisdictions?: unknown;
-}): string[] {
+export function parseRegulatoryJurisdictions(row: { jurisdiction?: unknown; jurisdictions?: unknown }): string[] {
   const out: string[] = [];
   const push = (raw: unknown) => {
     if (typeof raw !== "string") return;

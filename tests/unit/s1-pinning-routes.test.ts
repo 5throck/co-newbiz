@@ -280,7 +280,9 @@ describe("rerun — geography inheritance / change confirmation (R-14)", () => {
     expect(audits[0].target).toBe(`${aid}#market-geography:null->global`);
     expect(audits[0].actor).toBe("s1ana");
     const changed = db
-      .query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'market_sizing_analysis.scope_changed' AND target LIKE ?")
+      .query(
+        "SELECT COUNT(*) AS n FROM audit_log WHERE action = 'market_sizing_analysis.scope_changed' AND target LIKE ?",
+      )
       .get(`${aid}%`) as { n: number };
     expect(changed.n).toBe(0);
   });
@@ -292,14 +294,14 @@ describe("rerun — geography inheritance / change confirmation (R-14)", () => {
     const body = await jsonOf(res);
     expect(body.data.market_geography).toBe("domestic");
     const row = db
-      .query(
-        "SELECT market_geography, market_geography_declared_by FROM market_sizing_analysis WHERE id = ?",
-      )
+      .query("SELECT market_geography, market_geography_declared_by FROM market_sizing_analysis WHERE id = ?")
       .get(aid) as { market_geography: string; market_geography_declared_by: string };
     expect(row.market_geography).toBe("domestic");
     expect(row.market_geography_declared_by).toBe("s1ana");
     const audits = db
-      .query("SELECT target FROM audit_log WHERE action = 'market_sizing_analysis.scope_declared_explicit' AND target LIKE ?")
+      .query(
+        "SELECT target FROM audit_log WHERE action = 'market_sizing_analysis.scope_declared_explicit' AND target LIKE ?",
+      )
       .all(`${aid}%`) as Array<{ target: string }>;
     expect(audits.map((a) => a.target)).toEqual([`${aid}#market-geography:null->domestic`]);
   });
@@ -310,12 +312,14 @@ describe("rerun — geography inheritance / change confirmation (R-14)", () => {
     expect(res.status).toBe(200);
     const body = await jsonOf(res);
     expect(body.data.market_geography).toBeNull();
-    const row = db
-      .query("SELECT market_geography FROM market_sizing_analysis WHERE id = ?")
-      .get(aid) as { market_geography: string | null };
+    const row = db.query("SELECT market_geography FROM market_sizing_analysis WHERE id = ?").get(aid) as {
+      market_geography: string | null;
+    };
     expect(row.market_geography).toBeNull();
     const audits = db
-      .query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'market_sizing_analysis.scope_declared_explicit' AND target LIKE ?")
+      .query(
+        "SELECT COUNT(*) AS n FROM audit_log WHERE action = 'market_sizing_analysis.scope_declared_explicit' AND target LIKE ?",
+      )
       .get(`${aid}%`) as { n: number };
     expect(audits.n).toBe(0);
   });
@@ -334,9 +338,9 @@ describe("rerun — geography inheritance / change confirmation (R-14)", () => {
       )
       .get(`${aid}%`) as { n: number };
     expect(audits.n).toBe(0);
-    const row = db
-      .query("SELECT market_geography FROM market_sizing_analysis WHERE id = ?")
-      .get(aid) as { market_geography: string };
+    const row = db.query("SELECT market_geography FROM market_sizing_analysis WHERE id = ?").get(aid) as {
+      market_geography: string;
+    };
     expect(row.market_geography).toBe("domestic");
   });
 
