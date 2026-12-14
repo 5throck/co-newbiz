@@ -117,6 +117,10 @@ stages:
       - { match: "가치사슬 구조", artifact_type: proxy_chain }
     outputs:
       - { match: "외부 미래 전망 대비 격차 분석", artifact_type: market, review: covered_by, covered_by: "시장 규모·성장 추정" }
+      # v2.22.1: both are read-throughs of the sizing version's own payload / the propagation
+      # tables — no independent artifact, so they are covered by the sizing estimate's review.
+      - { match: "사람 보정 이력", artifact_type: market, review: covered_by, covered_by: "시장 규모·성장 추정" }
+      - { match: "연계 산업 전파 알림", artifact_type: market, review: covered_by, covered_by: "시장 규모·성장 추정" }
   S2:
     default_type: strategy
     required:
