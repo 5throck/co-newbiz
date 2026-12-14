@@ -1211,8 +1211,8 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       `이 산업이 가치사슬에서 어디에 위치하는지와 인접 산업을 분석하세요. JSON: {"position":"upstream|midstream|downstream","note":"위치 판단 근거 한두 문장","relatedIndustries":[{"relation":"전방|전전방|후방|후후방","name":"산업명","note":"분석 포인트"}]}. position이 downstream/midstream이면 relation은 전방/전전방(수요처) 중심으로, upstream이면 후방/후후방(공급처) 중심으로 3~5개. ${segmentsInstruction}` +
         // ADR-0126/0128 재분석 일관성(옵션 2) — 직전 버전 앵커
         (previousChain.length > 0
-          // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
-          ? `\n\n[이전 버전(v${prev!.version_no}) 산업 사슬] — 버전 간 일관성을 위해 유지·보완하세요. 산업 명칭도 가능한 한 같은 표기를 유지하고, 명백히 부적절한 항목만 교체하세요:\n` +
+          ? // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
+            `\n\n[이전 버전(v${prev!.version_no}) 산업 사슬] — 버전 간 일관성을 위해 유지·보완하세요. 산업 명칭도 가능한 한 같은 표기를 유지하고, 명백히 부적절한 항목만 교체하세요:\n` +
             previousChain.map((r) => `- [${r.relation}] ${r.name}${r.note ? `: ${r.note ?? ""}` : ""}`).join("\n")
           : "") +
         // ADR-0129 — 큐레이션된(사람이 승인/등록한) 수요 산업은 직전 버전 텍스트보다
@@ -1433,8 +1433,8 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         calibrationConstraints,
     );
     const rawSources = Array.isArray(anchorJson?.sources)
-      // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
-      ? (anchorJson!.sources as Array<Record<string, unknown>>)
+      ? // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
+        (anchorJson!.sources as Array<Record<string, unknown>>)
       : [];
     // 명시적 AnchorSource[] 타입 — 웹 접지 소스 가산(아래 push)과 요소 타입을 맞춘다.
     // 증거 등급 (design 2026-12-11-anchor-source-dedup 개정 2026-12-14 §2 /
