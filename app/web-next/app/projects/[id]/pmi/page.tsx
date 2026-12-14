@@ -9,6 +9,7 @@ import { StageTabs } from "../../../../components/StageTabs.tsx";
 import { useTranslations } from "next-intl";
 import { useConfirm } from "../../../../components/crud.tsx";
 import { api } from "../../../../lib/api.ts";
+import { formatPct } from "../../../../lib/format.ts";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
 import { KEY_TALENT_STATUS_KEY } from "../../../../lib/label-keys.ts";
@@ -41,8 +42,10 @@ interface Certification {
 const TALENT_STATUS_CLASS: Record<string, string> = { active: "status-green", departed_regretted: "status-red", departed_planned: "status-amber" };
 const TALENT_STATUS_ICON: Record<string, string> = { active: "●", departed_regretted: "✕", departed_planned: "◐" };
 
+// run_rate_bp is basis points (9200 = 92%); bps ÷ 100 is already a percentage,
+// so the helper takes unit "percent" (docs/guidelines/number-format.md).
 function bpToPercent(bp: number): string {
-  return `${(bp / 100).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%`;
+  return formatPct(bp / 100, { unit: "percent" });
 }
 
 export default function PmiPage() {

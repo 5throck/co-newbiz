@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { StageTabs } from "../../../../components/StageTabs.tsx";
 import { useTranslations } from "next-intl";
 import { api } from "../../../../lib/api.ts";
+import { formatPct } from "../../../../lib/format.ts";
 import { ColGroup, PageState, useToast } from "../../../../components/ui.tsx";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
@@ -495,8 +496,8 @@ function CompView() {
                       <td className="col-num tabular-nums">{fmt(r.acquirer_median)}</td>
                       <td className="col-num tabular-nums">
                         <span className={`status-chip ${Math.abs(r.gap_pct) >= 10 ? "status-amber" : "status-green"}`}>
-                          {r.gap_pct > 0 ? "+" : ""}
-                          {r.gap_pct}%
+                          {/* gap_pct is a percent-point difference (+12.5 = +12.5%). */}
+                          {formatPct(r.gap_pct, { unit: "percent", signed: true })}
                         </span>
                       </td>
                       {/* A side that is not modeled is an em dash, never `0` — 0 is

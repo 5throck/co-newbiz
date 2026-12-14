@@ -14,7 +14,7 @@ import { ANCHOR_SCOPE_CONFIDENCE_NOTE, type AnchorScopeFlag } from "@/lib/anchor
 import { captureSourceLabel, isShareUnsourced } from "@/lib/share-guard";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api.ts";
-import { KRW_MILLIONS_UNIT } from "../../lib/format.ts";
+import { KRW_MILLIONS_UNIT, formatPct } from "../../lib/format.ts";
 import { noteNumber, parseSimNote } from "../../lib/sim-note.ts";
 import { s5ParamLinkage, type S5ParamKey } from "../../lib/s5-linkage-labels.ts";
 import { useTranslations } from "next-intl";
@@ -56,7 +56,10 @@ interface ResolvedParams {
   irrCautionThresholdSource?: string;
 }
 
-const pct1 = (v: number) => `${(v * 100).toFixed(1)}%`;
+// Percentages here are stored as ratios (0.069); two decimals come from
+// lib/format.ts (docs/guidelines/number-format.md), never a call-site toFixed.
+// Ramp-up curve steps stay ratios on purpose (a utilisation of 0.4 → 0.7).
+const pct1 = (v: number) => formatPct(v);
 const eok = (krwM: number, t: TranslatorFn) =>
   t("p1HundredMillionKrw", { p1: (krwM / 100).toLocaleString("ko-KR", { maximumFractionDigits: 1 }) });
 
@@ -291,7 +294,7 @@ export function ValuationMethodology({
                       : s5Basis
                         ? t("s5PlanDeployment")
                         : params
-                          ? t("p1OfRevenue", { p1: (params.initialInvestmentRatio * 100).toFixed(0) })
+                          ? t("p1OfRevenue", { p1: formatPct(params.initialInvestmentRatio, { suffix: "" }) })
                           : "—"}
                   {s5Tag("initial")}
                 </td>
@@ -344,11 +347,8 @@ export function ValuationMethodology({
             className="mt-2 p-3 border border-[color:var(--border)] rounded-[length:var(--radius)]"
           >
             <span className="status-chip status-amber">
-              IRR {(mf!.irr! * 100).toFixed(1)}% — {tr(IRR_GUARD_LABEL_KEYS[band])} {t("base")}{" "}
-              {(
-                (band === "extreme" ? (params?.irrFlagThreshold ?? 1.0) : (params?.irrCautionThreshold ?? 0.5)) * 100
-              ).toFixed(0)}
-              %)
+              IRR {pct1(mf!.irr!)} — {tr(IRR_GUARD_LABEL_KEYS[band])} {t("base")}{" "}
+              {pct1(band === "extreme" ? (params?.irrFlagThreshold ?? 1.0) : (params?.irrCautionThreshold ?? 0.5))})
             </span>{" "}
             <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
               {tr(IRR_GUARD_DIAGNOSTIC_KEY)}
