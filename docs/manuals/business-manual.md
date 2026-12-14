@@ -77,13 +77,13 @@ Every region row states its own basis, and the report header states the run's.
 
 - **A cited source.** The header reads `External prior: {source} ({year}) — the source closest to the
   anchor`, and the region table gains three columns: `External prior ({source})`, `Model estimate`,
-  `Difference` (for example `−0.5pp`, `+12.4pp`). The prior is one named source taken from the market-size
+  `Difference` (for example `−0.50%p`, `+12.40%p`). The prior is one named source taken from the market-size
   anchor's own evidence pool — the source had to publish a regional split on a revenue basis, cover all
   six regions, sit within two years of the anchor, and describe the same market (its own total within 50%
   of the anchor). The screen says it plainly: where a region follows the prior, the figure is **quoted
   from that source, not estimated by us**; only adjusted regions are model estimates. Sources are never
   averaged into a synthetic prior.
-- **No basis given.** A region that moved more than 10 percentage points away from the cited source
+- **No basis given.** A region that moved more than 10%p away from the cited source
   without a reason carries the `No basis given` chip. The value is kept as it is — it is not snapped back
   to the source — so read it as an assertion the model made and did not defend. The system asks for a
   reason once; if none arrives, the chip stays.
@@ -92,8 +92,8 @@ Every region row states its own basis, and the report header states the run's.
   the anchor published a split that passed the admissibility keys. The run still completes, deliberately:
   most industries' anchor sources do not publish a geography. The limitation sentence and the lower
   grade on the allocation section say the same thing as the chip.
-- **Sources in conflict.** When two admissible sources of the same tier disagree by more than 15
-  percentage points on any region, the header reads `Sources in conflict — {A} and {B} differ by {n}pp on
+- **Sources in conflict.** When two admissible sources of the same tier disagree by more than 15%p
+  on any region, the header reads `Sources in conflict — {A} and {B} differ by {n}pp on
   a region; {A} used, pending human adjudication`. Both splits are stored and named; nothing is averaged;
   the run continues and the adjudication is yours.
 
