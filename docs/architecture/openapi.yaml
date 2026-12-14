@@ -3404,7 +3404,7 @@ paths:
   /api/flows:
     get:
       operationId: getFlowsBlueprint
-      summary: S1-S12 flow console blueprint from the generated projections (stages/activities/agents/prompts/roster) — no runtime SSOT reads (ADR-0183 D4). requireBusinessActor read gate — admin gets role_forbidden (ADR-0146).
+      summary: S1-S12 flow console blueprint from the generated projections (stages with outputs/requiredArtifacts/activities, agents, prompts, roster) — no runtime SSOT reads (ADR-0183 D4). requireBusinessActor read gate — admin gets role_forbidden (ADR-0146).
       tags:
         - Agents
       responses:
