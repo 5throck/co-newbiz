@@ -338,7 +338,10 @@ describe("저장 — 새 버전·변경 기록·재계산 (§5.1·§5.4, 4-1/4-4
     // 재정규화만 된 권역은 사람이 수치를 넣은 것이 아니다 — 기원을 바꾸지 않는다.
     const apac = m.regions.find((r: any) => r.code === "apac_ex_china");
     expect(apac.valueOrigin).toBe("llm");
-    expect(apac.adjustment).toBe("LLM 근거 문장");
+    // 다만 그 수가 **움직였다**는 사실과 지금 값은 근거 열이 말한다(수치 검토 2026-12-14) —
+    // 모델 문장이 옛 수를 인용한 채 남으면 표가 스스로와 어긋난다.
+    expect(apac.adjustment).toContain("LLM 근거 문장");
+    expect(apac.adjustment).toContain("재정규화로 가중치 50 → 40 (china 가중치 보정)");
   });
 });
 
@@ -532,6 +535,83 @@ describe("변경 기록은 저장된 값을 말한다 (N1·N2)", () => {
     expect(storedWeight(m, "china")).toBe(100);
     expect(rec).toMatchObject({ kind: "weight", region: "china", from: 100, to: 100 });
     expect(rec.renormalized).toBeUndefined();
+  });
+});
+
+describe("저장 문면의 수 표기 — 이진 부동소수 잔여를 인용하지 않는다 (수치 검토 2026-12-14)", () => {
+  /** 앵커 $12B · 2 권역 50/50 — 12 × 1.2가 정확하지 않은 수를 만드는 기준 매트릭스. */
+  function baseMatrixAnchor12(): Record<string, unknown> {
+    const m = baseMatrix() as Record<string, any>;
+    m.anchor.total = 12;
+    m.baseline2026 = { china: { seg_a: 3, seg_b: 3 }, apac_ex_china: { seg_a: 3, seg_b: 3 } };
+    return m;
+  }
+
+  /** 3 권역 — apac의 기준 가중치가 레거시 페이로드의 잔여를 그대로 지고 있다. */
+  function baseMatrixNoisy(): Record<string, unknown> {
+    const m = baseMatrix() as Record<string, any>;
+    const rows: Array<[string, number]> = [
+      ["china", 60],
+      ["apac_ex_china", 20.000000000000004],
+      ["latam", 19.999999999999996],
+    ];
+    m.regions = rows.map(([code, weight]) => ({
+      code,
+      label: code,
+      weight,
+      mix: { seg_a: 50, seg_b: 50 },
+      // 모델 문장은 **보정 전** 수를 인용한다 — 이 문장이 옛 수를 설명한 채 남으면 표가 어긋난다.
+      adjustment: code === "apac_ex_china" ? "아시아는 점유율 20%로 본다" : `note ${code}`,
+      valueOrigin: "llm",
+    }));
+    m.baseline2026 = Object.fromEntries(rows.map(([code]) => [code, { seg_a: 1, seg_b: 1 }]));
+    m.cagrBase = Object.fromEntries(rows.map(([code]) => [code, { seg_a: 0.05, seg_b: 0.05 }]));
+    return m;
+  }
+
+  test("앵커 보정 — 저장 값은 요청한 수 그대로, changelog는 14.4 (12 × 1.2)", async () => {
+    const aid = seedBase(baseMatrixAnchor12());
+    // 화면이 계산한 수를 그대로 보낸 경우 — 소수 잔여가 붙어 있다.
+    const raised = 12 * 1.2;
+    expect(raised).not.toBe(14.4);
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 1,
+      reason: "앵커 상향",
+      changes: [{ kind: "anchor", to: raised }],
+    });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as { data: { changelog: string } };
+    const payload = latestPayload(aid);
+    // 저장 값은 바뀌지 않는다 — 표기만 걷어낸다.
+    expect(payload.matrix.anchor.total).toBe(raised);
+    expect(payload.matrix.corrections[0].changes[0]).toMatchObject({ kind: "anchor", from: 12, to: raised });
+    // 사람이 읽는 문면에는 잔여가 없다.
+    expect(body.data.changelog).toContain("앵커 12 → 14.4");
+    expect(body.data.changelog).not.toContain("14.399999999999999");
+    const step3 = payload.stepSummaries.find((s: any) => s.step === 3);
+    expect(step3.summary).toContain("앵커 12 → 14.4");
+    expect(step3.summary).not.toContain("14.399999999999999");
+  });
+
+  test("재정규화로 움직인 권역 — 근거 열이 옮긴 수와 이유를 말한다 (수치 검토 F2)", async () => {
+    const aid = seedBase(baseMatrixNoisy());
+    const res = await call(`/api/market-overview/analyses/${aid}/corrections`, "POST", {
+      base_version_no: 1,
+      reason: "중국 실제 점유율이 더 높다",
+      changes: [{ kind: "weight", region: "china", to: 40 }],
+    });
+    expect(res.status).toBe(201);
+    const m = latestPayload(aid).matrix;
+    const apac = m.regions.find((r: any) => r.code === "apac_ex_china");
+    const moved = m.corrections[0].changes[0].renormalized.find((x: any) => x.region === "apac_ex_china");
+    // 기원은 여전히 모델이다 — 사람이 넣은 수가 아니다(폴백 칩도 그대로).
+    expect(apac.valueOrigin).toBe("llm");
+    // 모델 문장은 지우지 않되, 옮긴 수와 옮긴 이유를 그 뒤에 붙인다.
+    expect(apac.adjustment).toContain("아시아는 점유율 20%로 본다");
+    expect(apac.adjustment).toContain(`재정규화로 가중치 20 → ${moved.to} (china 가중치 보정)`);
+    // 문면 어디에도 잔여가 남지 않는다.
+    expect(apac.adjustment).not.toContain("20.000000000000004");
+    expect(apac.adjustment.indexOf("재정규화로")).toBeGreaterThan(apac.adjustment.indexOf("20%로 본다"));
   });
 });
 
