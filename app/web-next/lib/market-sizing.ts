@@ -8,6 +8,7 @@
 // (scripts/co-newbiz/backfill-hyd-brk-report.ts, ADR-0112).
 
 import { hasGroundedEqualShare, type RegionPrior } from "./region-prior.ts";
+import type { SegmentAxis } from "./segment-axis.ts";
 
 export const SEGMENTS = [
   { code: "construction", label: "건설" },
@@ -441,6 +442,12 @@ export interface SizingMatrix {
   competitive?: CompetitiveStructure;
   /** 최종수요 세그먼트 정의 — 산업별로 달라질 수 있다. 없으면 기본 SEGMENTS(琦설/광산/기타) 사용. */
   segments?: Array<{ code: string; label: string }>;
+  /** 세그먼트 축의 근거 (선택) — design 2026-12-14-segment-axis-source-first
+   *  (DEC-20261214-07). 출처가 그 시장의 세그먼트 구분을 말했으면 `source`(그
+   *  출처·링크·발췌 인덱스), 아니면 1단계 도출을 `research`로 라벨하고 근거 출처를
+   *  함께 남긴다. 둘 다 없으면 `generic`(범용 기본값, 근거 없음). 필드 **부재** =
+   *  규칙 이전 버전(`근거 미기록`) — 소급 라벨을 붙이지 않는다(가산 전용). */
+  segmentAxis?: SegmentAxis;
   /** 수요 파이프라인 — 향후 예정 프로젝트 목록 (선택, S1 근거 강화용). */
   demandPipeline?: DemandPipelineEntry[];
   /** 규제 환경 비교 — 관할권×항목 (선택). */
