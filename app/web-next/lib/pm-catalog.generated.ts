@@ -48,11 +48,11 @@ export interface SpecialistTrackAffinity {
 }
 
 export const CATALOG_VERSION = "1.0.0";
-export const SPEC_VERSION = "2.22.0";
+export const SPEC_VERSION = "2.22.1";
 /** SSOT 원문 해시(앞 16자) — 드리프트 원인 규명용. */
 export const CATALOG_SOURCES = {
   "promptsJson": "0b141ed2bb6edb57",
-  "flowSpecYaml": "350ccfbc37425621",
+  "flowSpecYaml": "b3478a166a5accd4",
   "agentRoster": "ca52ae0fb7e729ce"
 };
 
