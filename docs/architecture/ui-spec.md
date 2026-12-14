@@ -5,7 +5,23 @@ lang_reason: source-material
 
 # UI Specification — co-newbiz
 
-> **⚠ Status note (2026-09-08)**: this spec's as-built markers were recorded
+> **⚠ Read this first (2026-12-14 review)**: the **current screen inventory is the
+> section `As-built 2026-12-14 — 화면 인벤토리 (전 화면, 현행)` at the end of this
+> file** — one block per route with its sections, table columns, actions and
+> states, verified against `app/web-next/**/page.tsx` on 2026-12-14 (81 route
+> files) plus the layout shells and `lib/navigation.ts` / `lib/stage-tabs.ts`.
+> §2–§5 below are **historical**: their as-built markers were recorded against
+> the decommissioned `app/web/src/` stack (Hono/React-Vite, removed by
+> ADR-0069's cutover, PR #142) and several of their claims no longer hold — each
+> affected section now carries a 2026-12-14 correction banner. §1's design rules
+> still apply as rules; where §1 records a mechanism as built, the banner says
+> whether that component still exists.
+>
+> **Last reviewed**: 2026-12-14 (ux-designer-agent, full-app reconciliation).
+> No mechanical staleness gate exists for this document — see the drift-check
+> proposal in the inventory section.
+
+> **⚠ Status note (2026-09-08, kept for history)**: this spec's as-built markers were recorded
 > against the decommissioned `app/web/src/` stack (Hono/React-Vite, removed by
 > ADR-0069's cutover, PR #142). The current and only web surface is
 > **`app/web-next`** (Next.js App Router, Route Handlers, Bun + `bun:sqlite`).
@@ -19,24 +35,27 @@ lang_reason: source-material
 
 **Owner**: frontend-engineer
 **Design of record**: design v1.0 §4-10 (task 4.4), `docs/architecture/srs.md` §12
-**Status**: Korean UI (design §4-1 language policy — deliverables/UI Korean, code/docs English). Implemented Stage 5 Wave 5.6 (`app/web/src/pages/`: `Login.tsx`, `PasswordChange.tsx`, `ProjectList.tsx`, `ProjectDetail.tsx`, `AdminConsole.tsx`) plus PR #65's eight Project Detail tabs (`app/web/src/components/`: `DataTab.tsx`, `AssumptionsTab.tsx`, `ModelTab.tsx`, `SimulationTab.tsx`, `VersionCompareTab.tsx`, `DdTab.tsx`, `PermitsTab.tsx`, `MaReviewTab.tsx`) — **partial; verified row-by-row against `app/web/src/` on 2026-08-21** (per-node markers in §2, per-rule notes in §1/§3/§4): the Project List page and Project Detail shell are built; 개요 / 절차 뷰어 / 용어집 (tooltip + standalone searchable view at `/glossary` + in-context auto-linking over key/en/ko — alias auto-detection gated on the list endpoint) are partial; Data / Assumptions / Model / Simulation / Version Comparison / DD / Regulatory & Permits / M&A Review are partial (read views built, write forms and charting deferred, see §2); 2 of Project Detail's 13 child views (Financial Analysis, Proxy Chain) plus Reports are not built at all; and the admin console covers 5 of §5's 10 designed sections (Users, Audit Log, Data Sources, Batch/Schedule, Database — the last one partial: retention only; see `skills/admin-console-operations/SKILL.md` for the section-by-section breakdown, which predates batch 4's two additions).
+**Status** (rewritten 2026-12-14): the whole app is `app/web-next` (Next.js App Router client components + Route Handlers). 81 route files render, of which 3 are server redirect stubs (`/`, `/pipeline`, `/settings`) and 5 are role/deep-link redirects or terminal notices (`/route-decision`, `/greenfield`, `/brownfield`, `/market`, `/opportunities`/`/synergy` shells; `/register` is a disabled notice). The stage screens S1–S12 are built as shared components under `components/stages/` consumed by both the deal-scoped tab (`/deals/[id]/s{1..12}`) and the flat/project routes. **UI text is no longer hardcoded Korean**: since the 2026-10-23 i18n adoption (design `2026-10-23-i18n-ui-adoption`) labels resolve from `app/web-next/locales/ko.json` + `en.json` (~11.4k lines each) through `next-intl`, with a `LocaleSwitcher` in the topbar; the Korean-in-code baseline only shrinks. The paragraph that follows this line is the 2026-08-21 record and is kept as history.
+**Status (2026-08-21, historical)**: Korean UI (design §4-1 language policy — deliverables/UI Korean, code/docs English). Implemented Stage 5 Wave 5.6 (`app/web/src/pages/`: `Login.tsx`, `PasswordChange.tsx`, `ProjectList.tsx`, `ProjectDetail.tsx`, `AdminConsole.tsx`) plus PR #65's eight Project Detail tabs (`app/web/src/components/`: `DataTab.tsx`, `AssumptionsTab.tsx`, `ModelTab.tsx`, `SimulationTab.tsx`, `VersionCompareTab.tsx`, `DdTab.tsx`, `PermitsTab.tsx`, `MaReviewTab.tsx`) — **partial; verified row-by-row against `app/web/src/` on 2026-08-21** (per-node markers in §2, per-rule notes in §1/§3/§4): the Project List page and Project Detail shell are built; 개요 / 절차 뷰어 / 용어집 (tooltip + standalone searchable view at `/glossary` + in-context auto-linking over key/en/ko — alias auto-detection gated on the list endpoint) are partial; Data / Assumptions / Model / Simulation / Version Comparison / DD / Regulatory & Permits / M&A Review are partial (read views built, write forms and charting deferred, see §2); 2 of Project Detail's 13 child views (Financial Analysis, Proxy Chain) plus Reports are not built at all; and the admin console covers 5 of §5's 10 designed sections (Users, Audit Log, Data Sources, Batch/Schedule, Database — the last one partial: retention only; see `skills/admin-console-operations/SKILL.md` for the section-by-section breakdown, which predates batch 4's two additions).
 
 ## 1. Design Rules (Non-Negotiable)
 
 - **Every numeric figure carries a source tooltip** (`assumption_key`, `as_of`, `source`, `anchor_ref`) sourced directly from the API response envelope's `meta` block (FR-SYS-03) — never hand-typed.
   *As-built (2026-08-21, PR #63): mechanism built — `SourceTooltip.tsx` (hover/focus/click-pin popover, keyboard + `aria-expanded`/`aria-describedby`, dark-mode via the existing custom properties) plus `provenanceOf()` in `api.ts`, which reads the envelope `meta` and merges per-row provenance columns the payload already carries (the RAG endpoint puts `run_id`/`assessed_at` per dimension in rows, not meta — both sources are API-sourced, neither hand-typed; absent fields are omitted, never placeholder-filled). Applied to: the RAG card's assessed-count figure and per-dimension grade badges (`run_id`, `assessed_at`, envelope `as_of`), and procedure threshold values (envelope `as_of` only). Backend gap: no route populates `assumption_key`/`source`/`anchor_ref` in `meta` today — api-spec §9's contract is not yet realized server-side — and the endpoints carrying per-row provenance (assumptions, observations, dd-findings) have no consuming view yet, so those unwritten figures stay un-wrapped rather than wearing empty tooltips.*
 - **Color is never the sole differentiator** for RAG status — icon + label + color together (FR-SYS-05), verified by `accessibility-audit` (WCAG 2.1 AA).
-  *As-built: met in `RagCard.tsx` — every grade badge renders icon + label + color together. The WCAG 2.1 AA audit itself is a runtime `accessibility-audit` run; not verifiable from source.*
+  *As-built: met where a grade is rendered — the S11 IC-package 종합 등급 block (`IcReviewStage.tsx`) prints an icon + label chip, an `AI 권고 — 승인 아님` chip and the confidence cap. **Correction 2026-12-14: `RagCard.tsx` no longer exists** (it went with `app/web/src/`); there is no six-dimension RAG signal card in `app/web-next` — see §3's correction banner. The WCAG 2.1 AA audit itself is a runtime `accessibility-audit` run; not verifiable from source.*
 - **No "PASS" stamp anywhere in the human review surface** — output is always split verified / could-not-verify / needs-judgement (FR-REV-02).
-  *As-built: no PASS stamp exists in any built view — but the human review surface this rule governs is itself not yet built, so the rule holds by absence, not by exercise.*
+  *As-built (corrected 2026-12-14): the human review surface now exists — `ReviewBuckets.tsx` (ADR-0153 §4.8) renders exactly these three sections in fixed order, deliberately with no PASS badge, aggregate score or auto-selected decision; a stage that was not performed says so in text. It is mounted on the gate proposals (`GateDecisionPanel` hosts) and in the `/inbox` detail pane. No PASS stamp exists in any built view.*
 - **Glossary term tooltip** on any registered term in body text, dashed underline, click/hover popover (FR-SYS-04).
-  *As-built: built — `GlossaryTerm.tsx` implements the pattern (dashed underline, click/hover popover, keyboard-reachable button, wired to `/api/glossary/:term`), and since PR #65 batch 5 registered terms are auto-detected in body text: `glossary.tsx` provides `GlossaryProvider` (session-once `GET /api/glossary` fetch, authenticated mounts only), `useGlossaryTerms()` (lookup map built from key/en/ko), and the `GlossaryText` renderer (longest-match-first alternation; word-boundary + case-insensitive for Latin forms; exact-string for Korean forms — Hangul has no `\b` in JS regex; per-text segmentation memoized in a bounded module cache + React.memo). Applied to the free-text prose fields rendered today: DD finding descriptions, assumption rationales, contingent-liability descriptions, antitrust remedy details. Alias auto-detection stays gated — `GET /api/glossary` returns no aliases (they exist only on the per-term detail endpoint; no N+1 fetching to work around it). The two hand-placed example terms on 개요 remain as harmless explicit examples.*
+  *As-built: the tooltip component is built — `GlossaryTerm.tsx` implements the pattern (dashed underline, click/hover popover, keyboard-reachable button) and is used on `/glossary` cards and in the admin glossary panels; `lib/glossary-provider.tsx` still exports the `GlossaryText` renderer (longest-match-first, word-boundary for Latin / exact-string for Hangul, memoized segmentation). **Correction 2026-12-14: `GlossaryText` has zero consumers in `app/web-next` today** — the in-body auto-linking this paragraph records on DD descriptions, assumption rationales, contingent-liability descriptions and antitrust remedy details is no longer wired anywhere. Alias auto-detection remains gated on `GET /api/glossary` returning no aliases.*
 - **3-depth navigation maximum** (design §4-10).
-  *As-built: met — the deepest route is `/projects/:id` (depth 2); within-page sections are client-side tab state, not nested routes.*
+  *As-built (corrected 2026-12-14): met, at exactly three levels — sidebar (layer 1) → `StageTabs` tab row (layer 2) → `?tab=` sub-tab row inside the S8 `재무적 타당성` lens (layer 3). The deepest URL is `/projects/:id/<seg>?tab=<subtab>` and `/flows/dry-run/:sessionId`; the former `/projects/:id` depth-2 claim predates the project sub-route set.*
 - Light default + dark theme (Onyx 3.0 design system, `[data-theme="dark"]`); layout responsive down to tablet width.
   *As-built (superseding the 2026-08-27 Onyx 2.0 dark-only note): Onyx 3.0 in `app/web-next/app/styles.css` — light default, dark via `[data-theme="dark"]`. Tablet responsiveness: sidebar collapses at ≤880px via AppShell media query.*
 
 ## 2. Information Architecture
+
+> **⚠ Superseded (2026-12-14)**: the tree below is the **2026-08-21 as-built record of the removed `app/web/src/` stack**. It is kept as history and must not be read as the current IA. Current IA: a three-section sidebar (`업무` = 결정 대기함 / 검토·안건 보드 / 아카이브 · `분석·참조` = 벤치마킹 사례 / 문서 허브 / 사용 안내서 / 용어집 / R&BD 전략 / 플로우 콘솔 · `설정` = 연결된 앱) with `ADMIN_NAV` for the admin role, plus a per-stage `StageTabs` row and a `?tab=` sub-row — see `As-built 2026-12-14 — 화면 인벤토리 (전 화면, 현행)` at the end of this file and `app/web-next/lib/navigation.ts` / `lib/stage-tabs.ts` (the SSOTs). Project Detail no longer has the 13 `app/web/src/components/*Tab.tsx` tabs listed here: eight of those components (`RagCard`, `AssumptionsTab`, `ModelTab`, `SimulationTab`, `VersionCompareTab`, `PermitsTab`, `MaReviewTab`, `DdTab`, plus `NotificationBell` and `ProjectSubNav`) no longer exist, and `DataTab.tsx` survives in `components/` with no importer.
 
 As-built markers, verified against `app/web/src/` on 2026-08-21: ✅ built · ⚠️ partial (reason given) · ❌ not built. The spec text stays the target; markers record what exists.
 
@@ -82,25 +101,30 @@ As-built markers, verified against `app/web/src/` on 2026-08-21: ✅ built · �
 As-built deltas not in the tree above:
 
 - S1 market list deal-context navigation fix (2026-10-16, decider-approved): in `/deals/{id}/s1` the industry list splits into "linked to this deal" (anchor groups whose anchor is the opportunity's `industry_id` or a live `project_industry` binding, rendered first) and a visually secondary "다른 검토의 산업 분석" section (muted token-styled header). An UNLINKED industry's detail view renders a neutral `시장 분석 › <산업명>` breadcrumb with no deal tail and no "다음: S2" link, plus an analyst-only `이 안건에 연결` CTA that binds through the governed `POST /api/projects/{projectId}/industries` flow (mandatory rationale, audit rows). Linked industries keep the deal breadcrumb exactly as before; the standalone `/market` page keeps the single full list and its original neutral breadcrumb. Split logic is pure (`components/stages/market/grouping.ts`), linkage composed client-side from existing endpoints (`useDealIndustryLink.ts`) — no API change.
-- The 대시보드 (Dashboard) root is not a separate screen — `/` redirects to `/projects`.
-- Project Detail ships a 멤버십 (Membership: user, project role, grantor, need-to-know basis) tab which this tree does not list — an addition, not a substitution.
+- The dashboard (대시보드) root is not a separate screen — **correction 2026-12-14: `/` no longer redirects to `/projects`**. It is a server redirect resolved by `lib/landing.ts`: analyst/viewer/unauthenticated land on `/deals`, an admin lands on `/admin` (ADR-0091 role–screen split, 2026-11-27).
+- **Correction 2026-12-14: `/pipeline` is not a screen** — it is a server redirect stub to `/deals?moved=pipeline` (Wave 4 sweep, ADR-0120). The global pipeline board was subsumed by `/deals` (funnel cards per registration month + the HOLD aging table). `menuHrefs()` no longer contains it; `/projects/[id]/pipeline` is likewise listed in `NON_MENU_ROUTES` with no page file.
+- **Correction 2026-12-14: the 멤버십 (Membership) tab is gone** — with the `ProjectDetail` tab shell. Membership is now a permission fact (`ProjectAccessGuard` + `lib/project-write-access.ts`), and the only membership-related UI is the member picker inside `PromotionPanel` and the assignment controls in the S11 establishment step. There is no membership list screen.
 - 용어집's searchable view is a top-level route (`/glossary`), not a ProjectDetail child tab — the glossary is workspace reference data with no project binding (route choice rationale in the 용어집 node marker above).
 
 ## 3. RAG Display Contract
 
+> **⚠ Corrected 2026-12-14 — the contract below is not implemented as written.** `RagCard.tsx` was removed with `app/web/src/`. In `app/web-next` the only RAG surface is the S11 IC-package `종합 등급` block inside `IcReviewStage.tsx` (자료 tab): a single overall grade chip (icon + label + colour), an `AI 권고 — 승인 아님` amber chip, an optional confidence-cap chip with the cap note as its tooltip, and the rationale as an always-visible line. When the assessment is partial it renders `미평가` with the **names of the missing dimensions** and no colour — the same honesty rule as the bullet below, expressed as one line instead of six sub-badges. Not implemented: six dimension sub-badges, per-dimension rationale paragraphs, per-dimension source tooltips, and the structural-vs-behavioural remedy distinction (the fourth bullet) — `RagDimension` still carries no remedy-kind field. Server side, RAG is computed for the IC package and the gate brief (`db/lib/rag-service.ts`, `recomputeRag`, `POST /api/projects/:id/rag/recompute`) — the grade is an AI proposal and the UI says so.
+
 - **RAG signal card**: overall badge (icon + label + color) + six dimension sub-badges.
-  *As-built: built in `RagCard.tsx` — overall badge plus six hardcoded dimension sub-badges; since PR #63 each sub-badge and the assessed-count figure carry a source tooltip rendering the payload's `run_id`/`assessed_at` plus the envelope's `as_of`/`assessed_at` (FR-SYS-03).*
+  *As-built (2026-08-21, historical): built in `RagCard.tsx` — overall badge plus six hardcoded dimension sub-badges; since PR #63 each sub-badge and the assessed-count figure carry a source tooltip rendering the payload's `run_id`/`assessed_at` plus the envelope's `as_of`/`assessed_at` (FR-SYS-03). The component no longer exists; see the banner above.*
 - **Never render an overall grade without checking whether all six dimensions completed** — a partial assessment shows "평가 미완료" (assessment incomplete), never defaults to a color.
-  *As-built: built — an incomplete set renders 평가 미완료 for the overall grade and 미평가 per missing dimension; there is no default-color path.*
+  *As-built (corrected 2026-12-14): met in `IcReviewStage.tsx` — an incomplete set renders `미평가` (not-assessed chip, neutral tone) plus the missing dimension names and the no-overall-grade sentence; there is no default-colour path.*
 - **Rationale line is mandatory display**, not a hover-only detail — "데이터 신뢰도 B등급으로 상한" (capped at Amber by Grade-B data confidence) must be visible without an extra click.
-  *As-built: built — rationale renders as an always-visible paragraph under each assessed dimension, not a hover detail.*
+  *As-built (corrected 2026-12-14): met — the rationale renders as an always-visible line under the grade chip, and the confidence cap is its own chip (its note is the tooltip when the server supplies one).*
 - **Structural vs. behavioral remedy distinction** (`docs/governance/rag-framework.md` §2.5) shown explicitly on the Regulatory/Permit dimension sub-badge when applicable — "구조적 시정조치 이행완료" vs. "행태적 시정조치 이행중 (잔여 X개월)".
-  *As-built: not implemented — `RagDimension` carries no remedy-kind field, and the Regulatory/Permit sub-badge renders identically to every other dimension.*
+  *As-built: not implemented (2026-12-14 re-check) — `RagDimension` carries no remedy-kind field, and no dimension sub-badge exists to carry it.*
 
 ## 4. Procedure Viewer
 
+> **⚠ Corrected 2026-12-14**: there is no Project Detail `절차 뷰어` tab any more (Project Detail has no tabs — see §2's banner). `components/ProcedureViewer.tsx` survives and is mounted on exactly one screen: the S7 target detail (`/brownfield/targets/[targetId]`, `기술 평가` area). The three bullets' as-built states below describe that component.
+
 - Renders the **merged** result of `proc:resolve` (shared → region → entity precedence), with each step's source layer visually distinguished (e.g. a small badge: 공통/지역/각사).
-  *As-built: built in `ProcedureViewer.tsx` — merged `proc:resolve` output with 공통/지역/각사 source badges, an applied-layers line, and a thresholds block.*
+  *As-built: built in `ProcedureViewer.tsx` — merged `proc:resolve` output with 공통/지역/각사 source badges, an applied-layers line, and a thresholds block; it resolves the key it is given rather than binding to project context.*
 - A step that is an entity/region **override** (`add_steps`/`replace_steps`) is visually flagged, with a link back to the shared baseline step it modifies.
   *As-built: not implemented — the `_source` badge shows which layer a step came from, but there is no override flag and no link back to the shared baseline step.*
 - For R&BD-flagged projects, an additional inline panel surfaces `checklists/rbd-technology-checklist.yaml` alongside the base Brown Field checklist.
@@ -108,18 +132,27 @@ As-built deltas not in the tree above:
 
 ## 5. Admin Console
 
-| Section | Contents | Notes |
+> **⚠ Rewritten 2026-12-14**: the table below is the current section set. `AdminConsole` is ONE component (`components/admin/console/AdminConsole.tsx`) receiving a `section` prop; every panel self-gates on that prop, and the page title/intro resolve from `admin.section.*` / `admin.pageIntro.*` catalog keys. The route is `/admin/<section>` for 11 sections, and three admin surfaces are separate pages (`/admin` dashboard, `/admin/gate-integrity`, `/admin/system-mode`); `/admin/business-targets` is now a redirect to `/our-company` (ADR-0191). `ADMIN_NAV` in `lib/navigation.ts` is the nav SSOT, and `app/admin/layout.tsx` gates the whole subtree to the admin role (non-admins never enter; the business routes answer 403 for an admin — ADR-0091).
+
+| Route | Contents (as built) | Notes |
 |---|---|---|
-| 사용자 관리 (User Management) | Approve/suspend, role assignment | Does not grant project visibility (FR-SEC-02) |
-| 데이터베이스 관리 (Database) | Migration status, backup history | Read-heavy, links to `job_run` — *As-built (PR #65 batch 4): partial — the retention-policy half is built (table from `GET /api/admin/retention` + audited upsert form `POST /api/admin/retention`); migration status and backup history have no endpoints and render an explicit "아직 API가 없습니다" note, never placeholders* |
-| 배치·스케줄 관리 (Batch/Schedule) | `job_run` history, retry, `schedule_job` edit | — *As-built (PR #65 batch 4): job registry + last-run status/time + enable/disable toggle (optimistic, revert-on-error) built; `job_run` history beyond the latest run and the retry action are not built* |
-| 알림 관리 (Notifications) | `rag_rule` threshold editing (with mandatory ADR reference before save) | *As-built (2026-08-28): 알림 목록 + 감시 규칙 추가 form (`POST /api/watch`, `watch_rule.adr_ref` migration 0036). ADR reference is a client-side hard block — empty ref disables submission (FR-GOV/ui-spec §5), stored per rule.* |
-| 규정·절차 관리 (Governance) | `governance_doc` version list, `project_policy_pin` status, impact-analysis viewer | *As-built (2026-08-27): governance document list built (`GET /api/admin/governance` from `governance_doc`)* |
-| 용어집 관리 (Glossary) | Undefined-term queue from `glossary:lint`, registration workflow | *As-built (2026-08-28): 용어 목록 (`GET /api/glossary`) + registration workflow built (`POST /api/glossary`, admin-only; appends to the category YAML SSOT via `lib/glossary-write.ts`, `why_it_matters_ko` mandatory, duplicates rejected in favor of merging) + the undefined-term queue built (`GET /api/admin/glossary-lint` — the report-only scanner over skills/+docs/ prose, top-200 frequency-first findings with the total echoed in meta, curator-triage table above the registration form). Deferred: none remaining for this view* |
-| 데이터 소스 관리 (Data Sources) | Presence + last-success timestamp **only** — no key-value field exists in this UI at all, not just hidden | FR-SYS/design §4-9 |
-| 기준정보 관리 (Master Data) | `staging_unmapped` resolution queue | *As-built (2026-08-27): master-data queue built (`GET /api/admin/master-data` from `staging_unmapped`)* |
-| 거버넌스 (ADR/Stage Gate) | ADR index, stage-gate configuration | *As-built (2026-08-27): ADR index built (`GET /api/admin/adr` scanning `docs/adr/*.md`); Master data built (`GET /api/admin/master-data` from `staging_unmapped`)* |
-| 로그 관리 (Logs) | Audit log viewer, **no delete control rendered anywhere in this screen** | FR-SEC-07 |
+| `/admin` | 시스템 대시보드: four KPI tiles (사용자, 활성 API 토큰, 스케줄 실행 합계, 전체 기회) + four ECharts (감사 로그 30일 추이 line, 사용자 역할 분포 donut, 기회 퍼널 bar, 스케줄 성공/실패 bar) from `GET /api/admin/system-stats` | Admin landing screen (`lib/landing.ts`) |
+| `/admin/users` | 사용자·토큰: account table with approve/suspend + role change, create-account form, per-user token panel (issue/revoke) behind a one-time secret modal | Does not grant project visibility (FR-SEC-02); admin is not a business actor |
+| `/admin/audit` | 감사 로그: audit stats, filter row, paged table; a row opens the detail | Append-only — **no delete control is rendered anywhere** (FR-SEC-07) |
+| `/admin/data-sources` | 데이터 소스: presence + last-success timestamp **only**; no key-value field exists in this UI at all | FR-SYS/design §4-9 |
+| `/admin/schedule` | 수집 스케줄: job registry with last-run status/time, enable/disable toggle (optimistic, revert-on-error), run-history dialog, job edit dialog, cron create dialog; a seed action appears only in the empty state | `job_run` history lives in the dialog, not the table |
+| `/admin/database` | 데이터베이스: DB overview (eligible tables + date columns) and the retention-policy half — policy table from `GET /api/admin/retention`, audited upsert form `POST /api/admin/retention`, remove policy; a preview before save | Migration status and backup history have no endpoints and render an explicit "not available" note, never placeholders |
+| `/admin/notifications` | 알림·감시: notification log with severity chips, filters and a detail drawer (payload + per-channel result), a test-send dialog, then project Watches and watch rules (`POST /api/watch`), each carrying a mandatory `adr_ref` | `adr_ref` is a client-side hard block — an empty ref disables submission |
+| `/admin/glossary` | 용어집: list (`GET /api/glossary`), undefined-term queue (`GET /api/admin/glossary-lint`, top-200 frequency-first, total in meta), registration form (`POST /api/glossary`, admin-only, `why_it_matters_ko` mandatory, duplicates rejected in favour of merging) | Edits/deletes stay in the YAML SSOT by design |
+| `/admin/governance` | 거버넌스 문서: AI review-audit KPI block + governance document list (`GET /api/admin/governance` from `governance_doc`) | Content is edited in the document repository |
+| `/admin/master-data` | 마스터 데이터: code tables (industry/currency/country/unit/company) + `staging_unmapped` resolution queue (`GET /api/admin/master-data`) | `MasterDataSection.tsx` |
+| `/admin/adr` | 설계 결정 기록: read-only ADR index scanned from `docs/adr/*.md` (`GET /api/admin/adr`) | Read-only by design |
+| `/admin/connected-apps` | 연결된 앱 관리: OAuth clients (status, suspend) for every user | ADR-0154; distinct from `/settings/connected-apps` (one's own apps + tokens) |
+| `/admin/gate-integrity` | 게이트 무결성: KPI section G1–G12 for the system-operator seat + a reconfirm create form | Separate page (not an `AdminConsole` section) |
+| `/admin/system-mode` | 시스템 모드: the global `production|development` switch (ADR-0133) | Separate page, admin-only |
+| `/admin/business-targets` | — | Redirect stub → `/our-company` (ADR-0191) |
+
+The five rows of the original design table that no longer apply: `알림 관리` no longer edits `rag_rule` thresholds (it is a notification log + watch rules), `거버넌스 (ADR/Stage Gate)` split into `/admin/governance` + `/admin/adr` with no stage-gate configuration UI, and `기준정보 관리` carries the full `MasterDataSection` rather than only the staging queue.
 
 ## 6. Accessibility
 
@@ -181,6 +214,8 @@ cover + hero max-width 34rem 제한으로 텍스트 길이·패널 높이와 무
 종결 1~3문장, 절차·ADR 참조는 문미 괄호로 통일한다(S1/S2/S3/S4/S5/S6·S7 화면 일괄 정정).
 
 ## As-built 2026-09-04 — 내비게이션 SSOT + 프로젝트 하위 화면 등록 (ADR-0105)
+
+> **⚠ Superseded in part (2026-12-14)**: `lib/navigation.ts` is still the SSOT and `tests/unit/navigation.test.ts` still enforces page↔menu parity, parity of `NON_MENU_ROUTES`, duplicate hrefs and AppShell SSOT use — but the **section list below is gone**. Since Wave U-1 (`docs/designs/…-navigation-two-layer`), the sidebar has three sections (작업 / 참조 / 설정), the stage-order sidebar (시장분석 → 기회 발굴 → … → 파이프라인) is removed and every S1–S7 route now lives in `NON_MENU_ROUTES`, reached through the deal stage stepper. `ProjectSubNav` no longer exists; project sub-screens are reached through `StageTabs` (`lib/stage-tabs.ts`), whose tab set is bounded at `MAX_PRIMARY_TABS = 6` with a 더보기 overflow. See the inventory section for the current values.
 
 - 사이드바 메뉴의 SSOT는 `app/web-next/lib/navigation.ts`다(NAV_SECTIONS/ADMIN_NAV/NON_MENU_ROUTES/menuHrefs). AppShell은 이 파일만 렌더링하며 아이콘 매핑(ICON_BY_HREF)만 로컬로 보유한다. 새 표준 화면은 반드시 여기에 등록한다 — 누락·순서 드리프트는 `tests/unit/navigation.test.ts`(페이지↔메뉴 패리티, 탐색 섹션 순서, 중복 href, AppShell SSOT 사용)가 잡는다.
 - 프로젝트 하위 화면(/projects/[id]/business-case·dd·ic-review·portfolio·process·charter)은 전역 메뉴 대신 `ProjectSubNav` 상호 링크로 연동된다(상세 화면은 /projects 목록에서 진입).
@@ -630,3 +665,136 @@ Sources: design `2026-12-12-s1-consistency` (§5.2 보정, §5.4 이력, §5.7 �
 - 정렬 `최근 활동순` (`sortActivity`, 도움말 `그룹은 등록월 기준입니다`): 그룹 **안** 카드를 마지막으로 기록된 게이트 결정일(`gate_decision.decided_at`, 보드 응답의 `lastActivityAt`)로 정렬하고 카드에 `활동 {날짜}` 를 적는다. 어느 그룹에 속하는지는 바꾸지 않는다 — 그룹은 끝까지 등록월이다. 기존 정렬(최근 등록순·오래된 등록순·이름순)은 그대로다.
 - 일시정지 상태는 카드마다 한 번씩 읽지 않고 `GET /api/portfolio/paused` 한 번으로 받는다(보드 렌더가 요청 N건이 아니라 1건). `일시정지` 필터 칩과 카드의 `⚠ 파이프라인 일시정지 — {사유}` 배너가 이 응답을 쓰고, 딥링크는 서버가 준 `deep_link` 를 그대로 쓴다. 삭제 표시된 기회와 볼 수 없는 프로젝트는 서버가 제외한다.
 
+
+## As-built 2026-12-14 — 화면 인벤토리 (전 화면, 현행)
+
+**검증 방법**: `app/web-next/app/**/page.tsx` 81개 파일을 전수 열거하고(아래 집계), 각 화면의 실제 렌더 코드·컴포넌트를 읽어 섹션·표 열·행동·상태를 기록했다 — 파일 이름이나 과거 문서에서 추정하지 않았다. 정보구조의 SSOT는 `lib/navigation.ts`(NAV_SECTIONS/ADMIN_NAV/NON_MENU_ROUTES)와 `lib/stage-tabs.ts`(STAGE_TAB_GROUPS/PROJECT_COMMON_TABS/MAX_PRIMARY_TABS=6), 표시 문안의 SSOT는 `locales/ko.json`·`en.json`(next-intl)이다. 셸은 4개 layout(`app/layout.tsx` = AuthProvider › GlossaryProvider › AppShell, `app/admin/layout.tsx` = 관리자 게이트, `app/projects/[id]/layout.tsx` = `ProjectAccessGuard`, `app/deals/[id]/layout.tsx` = 제목만)이다. 기준 커밋 `45a87594`.
+
+### 집계
+
+| 분류 | 수 | 라우트 |
+|---|---|---|
+| 업무 화면 | 18 | `/deals`, `/deals/[id]`, `/deals/[id]/[stage]`, `/inbox`, `/portfolio-view`, `/projects`, `/projects/archives`, `/onboarding`, `/opportunities/[id]`, `/brownfield/targets/[targetId]`, `/companies`, `/companies/[companyId]`, `/our-company`, `/agents`, `/flows`, `/flows/dry-run`, `/flows/dry-run/[sessionId]`, `/settings/connected-apps` |
+| 프로젝트 하위 | 27 | `/projects/[id]` + 26개 세그먼트(§6 표) |
+| 관리자 | 15 | `/admin` + 14개 하위(§10) |
+| 참조 | 6 | `/library`, `/wiki`, `/wiki/[slug]`, `/glossary`, `/benchmarks`, `/strategy` |
+| 레거시 플랫 셸 | 5 | `/market`, `/opportunities`, `/synergy`, `/greenfield`, `/brownfield` |
+| 인증·동의 | 4 | `/login`, `/password-change`, `/oauth/authorize`, `/proposals/[id]/confirm` |
+| 계정 발급 중지 안내 | 1 | `/register` (자가 등록 폐지 — 관리자 발급, 2026-11-02 소유자 결정) |
+| 리다이렉트 전용 | 5 | `/` → `/deals`(관리자는 `/admin`), `/pipeline` → `/deals?moved=pipeline`, `/settings` → `/settings/connected-apps`, `/process/[stage]` → `/deals?moved=process`, `/admin/business-targets` → `/our-company` |
+| **합계** | **81** | |
+
+### 1. 셸과 공통 규약
+
+- **AppShell** (`components/AppShell.tsx`): 사이드바 3개 섹션 — `업무`(결정 대기함 · 검토/안건 보드 · 아카이브) / `분석·참조`(벤치마킹 사례 · 문서 허브 · 사용 안내서 · 용어집 · R&BD 전략 · 플로우 콘솔) / `설정`(연결된 앱). 관리자 역할은 `ADMIN_NAV`(시스템 대시보드 · 사용자·토큰 · 감사 로그 · 데이터 소스 · 수집 스케줄 · 데이터베이스 · 알림·감시 · 용어집 · 거버넌스 문서 · 게이트 무결성 · 마스터 데이터 · 설계 결정 기록 · 연결된 앱 관리 · 시스템 모드)만 본다. topbar: 사이드바 토글, 딜 무관 화면의 보드 복귀 링크, 알림 벨(미확인 수 aria-label·일괄 읽음), `LocaleSwitcher`, `ThemeToggle`. 관리자에게는 벨을 렌더하지 않는다.
+- **표 규약**: 모든 목록은 `.table-scroll`(키보드 포커스 가능) 안의 `.data-table` + `ColGroup` 퍼센트 폭, `sr-only` 캡션, 숫자 열은 `col-num mono-num`.
+- **상태 규약**: `PageState`(loading/empty/error + retry)를 공통 사용. 오류는 `role="alert"`, 일시 결과는 `role="status"`. 상태 칩은 **아이콘+텍스트+색**이며 색만으로 구분하지 않는다(`status-green/amber/red/not-started/in-progress`). 빈 상태는 한 문장 + 다음 행동 1개.
+- **RAG 표시**: 화면에 존재하는 유일한 RAG 표면은 S11 `투자심의` 자료 탭의 종합 등급 블록이다(§3 정정 배너 참조).
+- **i18n**: 사용자에게 보이는 문안은 `locales/ko.json`(마스터)·`en.json`에서 해석한다. 코드에 남은 한글 리터럴은 `INTERIM-WORDING`(디자인 O-1) 예외다.
+
+### 2. `/deals` — 검토/안건 보드
+
+- **상단**: `h1 검토/안건 보드` + 주 primary `+ 새 검토 시작 (시장분석부터)` + 보조 `알려진 대상으로 시작`(둘 다 `DealIntakeModal` — ADR-0197: 목적·요청자·메모를 먼저 기록한 뒤 원래 목적지로 `&intake=<id>`를 달아 이동). 그 아래 소개 문장, 그 다음 `바로가기:` 링크 6개(프로젝트 · 포트폴리오 · 그룹/계열사 · 기업 · 에이전트 · 시작 가이드 — 사이드바에 없는 화면의 진입점).
+- **도구줄**: 필터 칩 `전체 / 그린필드 / 브라운필드 / HOLD / 일시정지`(각 칩에 건수) + `PeriodSelector`(기간: 전체 · 연도 칩(올해는 `올해`) · 월 칩. 선택지가 12개월을 넘으면 연도 select + 월 select로 전환). 오른쪽에 정렬 select(`최근 등록순` 기본 · `오래된 등록순` · `이름순` · `최근 활동순`)과 검색 입력(`검토/안건명·번호`) + 검색 버튼.
+- **본문**: 등록월 그룹(`PeriodGroupSection`, 그룹마다 펼치기/접기, 기본은 최신 월 하나만 열림, URL `open`/`period`가 우선) → 그룹 본문은 4열 퍼널 `DealFunnel`(발굴·평가 S1~S3 / 전략 결정 S4~S7 / 사업성·실사 S8~S10 / 심의·사후 S11~S12). 그룹이 하나면 그룹 머리 없이 퍼널만 렌더. 그룹마다 `더 보기 (N건 남음)`.
+- **카드**: 기회 카드(이름·단계 칩·`매력도 · 시너지` 점수·`활동 {날짜}`)는 상태에 따라 `S4 대기`/`S4 결정 기록됨 · 승격 대기`/`프로젝트 승격됨`을 표시하고, 프로젝트 카드는 프로젝트 번호를 meta로 단다. HOLD만 amber, 단순 대기는 gray. 일시정지는 카드에 `⚠ 파이프라인 일시정지 — {사유}` + `재개 →`.
+- **진행 경과 기간 표**(`진행 경과 기간 — HOLD·KILL 경과`): 열 `검토/안건 | 게이트 | 결정 | KILL 평가 | 결정일 | 경과`, 경과일 내림차순, 첫 열은 해당 결정/프로세스 화면 링크, 빈 상태 `HOLD·KILL 진행이 없습니다.` KILL 평가 열은 `KILL 기준 발동`(red) / `평가됨 — 발동 없음` / `미평가`(amber, 절대 green 아님) / `—`(원장 없음·MNPI 비내부자 은폐 — 통과 아님).
+- **상태**: 로딩(스켈레톤 행), 오류 `role=alert` + 재시도, 완전 빈 보드(온보딩 CTA 카드), 필터·기간·검색으로 비었을 때 한 줄(검색이면 `검색 지우기`, 기간이면 `기간: 전체` 버튼). 검색 중에는 결과 수를 `aria-live=polite`로 알리고, 검색어가 있는 동안 일치 그룹은 접기를 막는다. 관리자는 기회 목록 API가 403이므로 프로젝트 카드만 본다.
+
+### 3. `/deals/[id]` — 딜 개요
+
+- **헤더**: eyebrow `현재 검토/안건 개요`, `h1` = 프로젝트명 또는 기회명(로딩 중에는 skeleton, 이름 확정 전 aria-busy), 칩 `종료됨` / 상태 라벨 / `S{n} {단계명}` / `HOLD`(누르면 보류 카드로 포커스 이동), 그 아래 `objective` 문장. `document.title`을 딜명으로 설정.
+- **`StageRail`**(단계 스테퍼, 현재 단계 표시) — 정본 화면의 레일과 같은 컴포넌트.
+- **2열 그리드**. 왼쪽: ① `현재 단계`(단계 id·이름·목적 + `받는 것`/`넘기는 것` 정의 목록, 산출물은 접이식 `산출물 N건`), ② `다음 할 일`(무엇을/왜 + 단일 primary CTA 버튼; `await_countersign`이면 catalog 문안으로 두 번째 검토 대기를 안내), ③ 보류 카드(게이트·경과·`결정 화면 열기`), ④ `완료 조건`(`N개 중 M개 완료` + 항목별 완료/미완료 칩과 `다음` 칩, 필수 산출물이 없으면 그 문장, `그 밖의 막힘 사유` 목록). 오른쪽 aside: 보류 카드(중복 표시용) + `주요 사실`(정의 목록 + 인라인 링크) + 게이트 결정 칩.
+- **캐리어**: id가 기회든 승격된 프로젝트든 `resolveDealCarrier`가 해석하고, 승격된 기회는 프로젝트 프로세스를 읽어 단계·게이트를 프로젝트 기준으로 보여준다. **상태**: 카드별 스켈레톤, 프로세스 오류 시 화면 전체 `PageState` + 재시도, 기회 정보만 실패하면 aside만 오류 + 재시도.
+
+### 4. `/deals/[id]/s1 … s12` — 단계 탭
+
+공통: `DealBreadcrumb` + `StageFrame`(단계 목적·안내 문안) 아래에 단계 본문 컴포넌트를 렌더한다. 라우트 id가 승격된 프로젝트면 `CarrierStageBody`가 원천 기회 id와 트랙을 먼저 해석한다(원천 기회가 없으면 빈 상태). `TrackGate`는 다른 트랙의 단계(S5는 GF 전용, S6·S7은 BF 전용)에서 작업 화면 대신 안내 + 해당 트랙 단계로 가는 버튼을 낸다.
+
+| 단계 | 본문(공유 컴포넌트) | 핵심 표면 |
+|---|---|---|
+| S1 | `market/MarketAnalysisStage` + 하단 `LearningCorpusPanel` | 산업 목록(분석 상태·분석일·재분석 액션, `+ 신규 산업 분석`) → 11탭 리포트: 개요 · 시장 구조 · 경쟁 구조 · 시장 규모 · 권역·세그먼트(배분) · 성장률 · 수요 파이프라인 · 정성 분석 · 규제 환경 · 신뢰도·리스크 · 검증·한계. 배분 탭에 사람 보정 패널(미리보기→저장)·셀별 CAGR·밴드·`밴드 제거`·변경 이력, 리포트에 가치사슬 전파 패널·일괄 반영, 균등 폴백 배너, 외부 prior 열 |
+| S2 | `OpportunityFunnelStage` + `LearningCorpusPanel`, `DealBreadcrumb` | 기회 퍼널 표(행 액션 선별·제외·비즈니스 모델 검토·삭제), 기회명 클릭은 `/opportunities/[id]` 상세로 |
+| S3 | `SynergyStage`(+`DealEntryMarketStrip`) / `?surface=company`면 `OurCompanyStage` | 상단 스위처(시너지 정합성 / 그룹/계열사), 4요소 탭(연계 시너지 → 주요 검토 영역 → 필요 역량 → 시너지 점수 평가 → 의사결정 → 출처·노트) |
+| S4 | `RouteDecisionStage` | 진출방식 결정(트랙 권고·근거 패널·위원회 심의 이력·결정 플로우 가이드·결정 이력 표 + 행 상세) |
+| S5 | `GreenfieldStage` (GF 전용) | 6탭: 진출전략 · 필요 역량 · 인력 운영 계획 · 투자비 · 투자 시뮬레이션 · 검토/확정 |
+| S6·S7 | `BrownfieldStage` (BF 전용) | 목표 시장 → 후보 전체 목록 → 사전 검토 → 최종 후보(숏리스트) → 게이트·승격. 후보 상세는 `/brownfield/targets/[targetId]` |
+| S8 | `/projects/[id]/business-case`로 리다이렉트(캐리어 해석 후 정본 화면) | §6 참조 |
+| S9~S12 | `/projects/[id]/dd`·`/ic-review`·… 로 리다이렉트 | 정본은 프로젝트 화면(레일·다음 단계 동작이 그쪽에만 있다). 미승격이면 `프로젝트 승격됨`/`S4 대기` 안내 + 트랙 최종 단계(S5/S7) 승격 링크 |
+| 그 외(`/deals/[id]/s13` 등) | `StageGuidanceTab` | 단계 상태 칩 + 블로커·필수 산출물 목록, 트랙상 해당 없음이면 빈 상태 설명 |
+
+### 5. `/projects` 와 `/projects/archives`
+
+- **`/projects`**: `h1 프로젝트` + 소개. 표 열 `프로젝트 번호 | 프로젝트명 | 트랙 | 데이터 상태 | 생성일 | 바로가기`(폭 11/20/8/10/7/44). 행마다 4개 버튼 `사업성(S8) · 실사(S9) · 투자심사(S11) · 사후 관리(S12)`, **리드에게만** `종료…`(ClosureModal)와 `삭제`(확인 다이얼로그 → 삭제 표시). 데이터 상태는 `◐ 갱신 필요`(stale_reasons이 title) / `✓ 최신`. 빈 상태 1문장, 오류 `role=alert`. 검색·필터·페이지네이션은 없다(전 행 렌더) — 목록 CRUD 관례의 예외이며 생성은 승격으로만 일어난다.
+- **`/projects/archives`**: 두 섹션 — `보관 프로젝트` 표(열 `프로젝트 번호 | 프로젝트명 | 상태 | 종료일 | 마감 유형 | 사유 | 바로가기`, 개요 링크)와 `삭제된 검토/안건` 카드 목록(삭제자·일자·당시 상태·사유, `원본 열람` → 상세, `시장분석 시점 고정(당시 버전)`과 `이 상세 조회는 감사 로그에 기록되었습니다.`). 삭제는 물리 삭제가 아니라 표시이며 열람마다 감사 기록이 남는다.
+
+### 6. `/projects/[id]` 와 프로젝트 하위 26개 세그먼트
+
+- **`/projects/[id]`(개요 = S8 첫 탭)**: `StageTabs` + `h1 프로젝트 개요 — {name}` + `ReconfirmNotice` + ① `추진계획(차터)` 요약(목적 / 시장 범위 / 진입 범위 / KPI, 최신 버전 번호를 제목에 표기, 없으면 `아직 차터가 없습니다`) ② `프로세스 현황`(S1~S12 단계별 상태 칩 + 이름 + 트랙 줄). 읽기 전용.
+- **`StageTabs`**(`lib/stage-tabs.ts`): 현재 페이지가 속한 단계의 탭만 최대 6개 + `더보기` 오버플로. 모든 단계에 공통 링크 `추진계획(차터)`·`마일스톤`(마일스톤은 지연/임박 배지). 그린필드는 `대상 비교·선정` 탭을 숨기고, PMI 미적용 프로젝트는 `PMI` 탭을 DOM에서 제거한다(ADR-0161).
+
+| 단계 | 탭 | 더보기 / 숨김 |
+|---|---|---|
+| S8 사업성 분석 | 개요 · 사업 목표 · 기술적 타당성 · 재무적 타당성 · 대상 비교·선정(BF) · 결정 | 재무적 타당성 하위 행: 설명·생성·권고 · 시나리오 비교 · WACC · 대상회사 · 재무분석 · 파라미터·스냅샷 · 타겟코스팅 |
+| S9 실사·검증 | 실사 워크스페이스 · 가치사슬 연계 | 인터뷰 · 보상·형평 · 고객 CoC · 리스크 히트맵(워크스페이스 `실사 조사 도구`에서 진입, 메뉴 숨김) |
+| S10 투자구조 설계 | 투자구조 · 차입·여신 | 인센티브 · 부지·시설 · 인허가·인증 |
+| S11 투자심사·실행 | 투자심의 · 보고서 | 외부 공유 · 에이전트 이력 · 차터(숨김) |
+| S12 사후 관리 | 포트폴리오 · PMI(적용 시) | 파트너·JV · 프로세스 · 타임라인·SLA · 백테스트 · 마일스톤(숨김) |
+
+- **주요 하위 화면**: `business-case`(S8 본문 — 3부 구성: 사업 목표 / 기술적 타당성 / 재무적 타당성 + BF `대상 비교·선정` + `결정`; 결정 탭에 `TargetCheckPanel` › `AI 판단 지원` › 게이트 결정 폼, 상단 `S8LensStrip`), `dd`(S9 워크스페이스 — 체크리스트 도메인 필터·항목별 판정/면제, `실사 조사 도구`, 비교 증거 표, 계획 준비 상태, DD 미착수 대상 안내), `ic-review`(S11 — 내부 탭 `투자심의 자료` / `투자심사 절차 단계` / `설립·실행(PMI)` / `실행 기준선` / `결정·승인 기록`; 자료 탭에 채택 사업성·시나리오 표, 상존 리스크, DD 완결 칩, 종합 등급(제안), 예외 근거 이력), `deal-structure`(S10 투자구조 가설 + 조달/사용 표), `portfolio`(S12), `pmi`, `partnership`, `debt`, `incentives`, `sites`, `permits`, `interviews`, `comp-parity`, `customer-coc`, `risk-heatmap`, `milestones`, `timeline`, `backtest`, `agent-runs`, `share`, `reports`, `charter`, `process`(S1~S12 전체 체인·블로커·게이트 결정, 읽기 전용), `proxy-chain`, `financial-analysis`·`wacc`(딥링크 호환용 thin wrapper, 실제 UI는 사업성 탭 안 패널과 동일).
+- **상태**: `ProjectAccessGuard`가 멤버십을 검사(비멤버는 `ProjectNotFound`), 각 화면은 `PageState` 로딩/오류/빈 상태를 쓰고, 쓰기 권한은 `lib/project-write-access.ts`(analyst+·리드)로 판정해 버튼 비활성 사유를 함께 보여준다.
+
+### 7. `/inbox` — 결정 대기함
+
+- 좌우 2단(≤880px에서는 상세가 밀려 들어오는 단일 열 + 목록용 primary `맨 위 항목 열기`). 필터: `전체` + 종류 칩 5종(게이트 제안·결정 제안·게이트 HOLD·종료 전제조건·알림) + `검토/안건` select. 상세 aside: 제목(`h2` 포커스 이동), 사실 목록 `종류 / 검토·안건(단계 포함) / 경과(N일) / 긴급도`, AI 초안이 있으면 `AI 추천(초안) — 제안일 뿐 결정이 아닙니다`, 게이트 검토 항목이면 `ReviewBuckets` 3분할(검증됨/검증 불가/판단 필요) + 단일 primary 링크, 그 외에는 대상 열기 링크. 보조 행동 `단계 화면에서 열기`(프로젝트), `하루 미루기`(localStorage, 24시간 숨김).
+- **상태**: 소스별 실패는 상단 `role=alert` 목록(`불러오지 못함: {source}`)으로 격리(다른 소스 항목은 계속 보인다), 빈 상태 `대기 중인 결정이 없습니다.` 화면은 조회 전용이며 어떤 결정도 여기서 기록되지 않는다.
+
+### 8. `/portfolio-view` — 포트폴리오 전체 뷰
+
+- 상단 요약 타일 3개: `활성 기회` / `프로젝트 (S8~)` / `시장 중복 후보`.
+- `시장 중복 감지` 섹션: 서버 계산(`GET /api/portfolio/overlap`) 그룹 카드 — 산업명(+영문)·`KSIC {코드}` 또는 `KSIC 미지정`, 정밀도 칩 `산업 일치`(✓) / `근사 매칭`(≈, 시장 범위 문자열 우연 일치 경고), 노출 회원 링크 목록, 그룹 주석(`통합 시너지 검토 또는 시기 조정을 제안합니다`). 권한 때문에 제외된 승격 안건이 있으면 amber 안내(규모가 실제보다 작을 수 있음). 하단 한계 고지(중복은 기회에 산업이 지정되고 프로젝트에 산업 바인딩이 있을 때만 감지).
+- `산업 미지정 (N/A)` 섹션: 이유(산업 미지정 / 산업 바인딩 없음 / 확인 불가)와 링크. 빈 상태는 "중복이 없다"가 아니라 "판단 불가 항목이 있다"를 구분해 말한다.
+
+### 9. `/flows`, `/flows/dry-run`, `/flows/dry-run/[sessionId]`
+
+- **`/flows`(플로우 콘솔)**: 읽기 전용. 탭 `설계도` / `실행 기록`(`?tab=ledger`), 탭 행 오른쪽에 `시험 실행 세션 →` 텍스트 링크. 설계도 탭: 활동 표(`활동 | 단계 | 에이전트 | 프롬프트 키·스킬 | 트랙 | 드라이런`), 스킬·절차 라벨, 최근 런. 실행 기록 탭: 기간 창(24시간/7일/30일) 요약(호출 수·LLM 오류율·토큰 합·비용 합, 추정/미가격 제외 수), 일자별 호출·비용 차트(표로 보기 대체 제공), `프로세스 런` 표(시각·런·에이전트·spec 버전·런 ID, 행 확장으로 활동 기록)·`이전 런 불러오기`, `LLM 호출` 기록. 하단 `이 화면의 경계` — SSOT(flow.spec.yaml·prompts.json)를 편집하는 표면이 아니며 산출물은 제안 전용. 관리자는 403 안내(오류가 아니라 설계된 경계).
+- **`/flows/dry-run`(시험 실행 세션 목록)**: 필터 상태 칩(active/closed/expired + 건수) + `전체`/`내 세션`(`mine=1`) + 목적·ID 검색. 표 열 `목적·단계(상세 링크) | 상태 | 작성자 | 최근 실행 | 짧은 ID+복사`. 만료 정리 건수를 meta에서 안내.
+- **`/flows/dry-run/[sessionId]`(단일 세션)**: 탭 없이 요약 바 → 편집 → 실행 → 결과(A 이전 / B 신규) → 선호 기록 → 접힌 실행 이력. 편집분은 로컬 버퍼에 있고, 깨끗하면 이 세션에서, 더러우면 **파생 세션을 만들어** 실행한다(세션은 제자리 편집되지 않는다). 두 경우 모두 비용 확인(ADR-0082)을 거치고, SSOT에는 아무것도 쓰지 않는다. 비용 추정·실행 결과는 실행 장부에서 온다.
+
+### 10. 관리자 콘솔
+
+§5의 표가 현행 섹션 11개(`AdminConsole` + `section` prop)와 별도 페이지 3개(`/admin` 대시보드 · `/admin/gate-integrity` · `/admin/system-mode`), 리다이렉트 1개(`/admin/business-targets`)를 기록한다. 라우트 파일마다 `layout.tsx`가 있고 서브트리 전체가 `app/admin/layout.tsx`의 관리자 게이트를 통과한다.
+
+### 11. 참조·계정·인증
+
+- `/library`(문서 허브): 저장소 원본을 실시간으로 읽는 단일 화면 — 분류(정책·절차·체크리스트·매뉴얼·참고·템플릿·디자인·DD·런북·가이드라인) 목록 + `ReviewBadgeChip`(AI 작성·법무 검토·확정) + 마크다운 본문 뷰어 + 클라이언트 검색, 본문은 `?doc=<id>` 딥링크.
+- `/wiki`, `/wiki/[slug]`: 사용자 안내서 — `docs/wiki/ko`의 생성 투영을 API로만 읽고, 좌측 열은 `_Sidebar` 투영의 여정 그룹(모바일에서는 본문 위). 3단계 내비에 넣지 않고 화면 안 좌측 열로 낸다.
+- `/glossary`: 용어 카드 목록(정의 미리보기) + 클릭 시 상세 사이드 패널(정의·중요성·별칭·관련 용어·사용 절차/스킬·소유 에이전트) + 클라이언트 검색(key/ko/en/category, 별칭 검색 불가 — 목록 API에 별칭이 없다).
+- `/benchmarks`: 외부 유사 사례 라이브러리(산업·지역·거래유형·연도·규모·요약·핵심 지표·출처) — 등록·수정은 관리자 몫.
+- `/strategy`: 모듈별 시장성 매트릭스(모듈·설명·라이선스·가격 전략).
+- `/companies`, `/companies/[companyId]`: 기업 목록·검색 + 기업 재무 대시보드(요약 → 재무실적 → 지표 해설 → WACC 참조값 → 동기화). 값은 `fact_financial`에서만 오고 없는 값은 `N/A`(값을 만들지 않는다).
+- `/agents`: PM 에이전트 질의 — 분류·배정·단계별 provenance(에이전트·수행·요약·출처)와 상시 `제안 전용` 배지, 배정 가능 로스터 접이식 표.
+- `/onboarding`: 시작 가이드 마법사(빈 상태 1문장 + 다음 행동 1개 원칙).
+- `/login`(배경 3장 크로스페이드, `prefers-reduced-motion` 존중, 자가 등록 링크 없음), `/password-change`(현재/새/확인 3필드 — 강제 변경 흐름의 완료 단계), `/register`(중지 안내), `/oauth/authorize`(MCP 커넥터 동의 — 로드만으로 아무 일도 일어나지 않고 기본 동작은 `허용` 하나, 미검증 클라이언트는 텍스트 배지), `/proposals/[id]/confirm`(에이전트 제안을 사람이 확정/거절 — 수정 시 제안값과 수정값을 나란히).
+
+### 12. 레거시 플랫 라우트
+
+`/market` · `/opportunities` · `/synergy` · `/greenfield` · `/brownfield`는 사이드바에 없고 `NON_MENU_ROUTES`에 있다. `CarrierGate` 셸이 쿼리 캐리어를 서버에서 해석해 해당 딜의 단계 탭으로 보내거나, 후보 선택기를 렌더한다. `/route-decision`은 `?opportunity=<id>` 링크를 딜 화면으로 넘기는 호환 래퍼다. 이 라우트들을 새 진입점으로 쓰지 않는다 — 정본은 `/deals/[id]/s{n}` 이다.
+
+### 13. 이번 검토에서 고치지 않은 것 (PM이 후속으로 배치할 항목)
+
+1. **S1 지리(권역) 분할 기준** — `cedd377d`(2026-12-13)가 권역 가중치를 앵커의 최근접 출처에 근거시키고 근거가 없으면 그렇게 말하도록 바꿨다. 이 문서의 S1 절과 §2의 배분 서술은 그 이전 상태를 적고 있으며, **권역 분할의 최종 서술은 이 변경이 한 주 더 굳은 뒤에 확정**해야 한다(같은 이유로 `SegmentAxisBasis`·`PreCorrectionNotice`의 문안도 지금 고정하지 않았다).
+2. **세그먼트 축 기준**(design `2026-12-14-segment-axis-source-first`, DEC-20261214-07) — 축의 출처 3분류(출처 준용/리서치 기반/범용 기본값/근거 미기록)는 설계 확정 직후라 화면 문안이 더 움직일 수 있다.
+3. **백분율·숫자 표기 스윕**(2026-12-14 진행 중, `59e51fa1` 등) — S1 렌더의 퍼센트 표기 규칙이 정리되는 중이라 표 열 설명에 표기 규칙을 쓰지 않았다. §"As-built 2026-09-05 금액 표기 통일"의 `fmt()` 서술은 그대로 유효하다.
+4. **`/projects/[id]/pipeline`** — `NON_MENU_ROUTES`에 남아 있으나 `page.tsx`가 없다(죽은 허용 목록 항목). 문서가 아니라 코드/테스트 정리 대상이므로 기록만 한다.
+5. **`components/DataTab.tsx`(수입자 없음)와 `GlossaryText`(소비자 없음)** — 삭제 또는 재배선은 코드·설계 결정이라 이 문서에서 손대지 않았다(§1 배너에 사실만 기록).
+6. **§5의 옛 섹션명**(`사용자 관리`, `로그 관리` 등) — UI는 이미 `사용자·토큰`, `감사 로그`로 바뀌었고 FR 표기와의 대응은 기획 확인이 필요해 §5에서 현행명만 병기했다.
+7. **S8~S12의 세부 화면 서술** — ADR-0165/0167/0174/0176/0178 계열 as-built 항목이 최신 상태를 이미 촘촘히 기록하고 있어 중복 서술을 만들지 않았다(§6은 구조와 진입만 기록).
+
+### 14. 기계 드리프트 검사 제안 (미구현)
+
+이 문서에는 **자동 staleness 게이트가 없다** — 마지막 검토 표시(위 헤더)는 사람이 갱신하는 문장이고, 2026-10-18 이후 `app/web-next` 커밋 489건 동안 이 파일은 갱신되지 않았다. 제안:
+
+- `scripts/co-newbiz/ui-spec-drift.ts` — (a) `app/**/page.tsx` 전수 목록과 이 문서 §1 집계 표의 라우트를 대조해 **문서에 없는 라우트**와 **코드에 없는 라우트**를 보고하고, (b) `lib/navigation.ts`의 `NAV_SECTIONS`/`ADMIN_NAV`/`NON_MENU_ROUTES`와 `lib/stage-tabs.ts`의 탭 목록을 이 문서 §1·§6 표와 비교하며, (c) `app/admin/*/page.tsx` 개수를 §5 표와 비교한다. 출력은 경고(exit 0)로 두고 `audit.ts --variant-hook`에 연결해 주 1회 돌린다 — 문서를 고치지 않았을 때 CI를 세우면 문서가 코드보다 먼저 바뀌는 정상 흐름을 막기 때문이다.
+- 최소 버전(파일 1개): `package.json`에 `doc:ui-spec-drift` 스크립트로 넣고 PR 본문에 붙이는 방식. **이번 작업에서 구현하지 않았다** — 이번 스코프는 `docs/architecture/ui-spec.md` 단일 파일이고, 스크립트 추가는 Design Gate(ADR-0074) 대상 코드 변경이다.
