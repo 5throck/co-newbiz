@@ -310,9 +310,12 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
       { code: "seg_b", label: "세그먼트B" },
     ],
     sources: [{ label: "스텁 소스", estimate: 12, status: "consensus", methodology: "테스트 고정 앵커" }],
-    regions: REGION_CODES.map((r) => ({
+    // design 2026-12-14-region-share-benchmark-prior §7 D15 — 근거 없는 등가중·동일믹스
+    // 표는 저장이 거부된다. 스텁은 "건전한 표"여야 하므로 권역마다 다른 가중치를 쓴다
+    // (인자 평균 1.0 → 합 100).
+    regions: REGION_CODES.map((r, i) => ({
       code: r,
-      weight: 100 / 6,
+      weight: Math.round((100 / REGION_CODES.length) * [1.6, 1.3, 1.0, 0.85, 0.7, 0.55][i] * 100) / 100,
       mix: { seg_a: 50, seg_b: 50 },
       adjustment: "스텁 배분",
     })),
