@@ -19,11 +19,11 @@
 
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import type { DemandPipelineEntry, RegulatoryComparisonEntry } from "../../../lib/market-sizing.ts";
+import type { DemandPipelineEntry, GeographyTags, RegulatoryComparisonEntry } from "../../../lib/market-sizing.ts";
 import type { PriorRegionCode } from "../../../lib/region-prior.ts";
 import { groupByGeography, REGION_LABEL_KEYS } from "../../../lib/sizing-geography.ts";
 
-export function GeographyTables<T extends { scope?: string; region?: string }>({
+export function GeographyTables<T extends GeographyTags>({
   entries,
   renderTable,
   flatTableAriaLabel,

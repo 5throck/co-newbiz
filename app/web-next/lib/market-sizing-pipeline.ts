@@ -82,6 +82,23 @@ import {
   type RegionPrior,
   type RegionPriorCandidate,
 } from "./region-prior.ts";
+// design 2026-12-14-segment-axis-source-first (DEC-20261214-07) — the segment axis
+// comes from the source when a source states one; otherwise it is a research
+// derivation that must say so, with its sources.
+import {
+  parseSegmentTaxonomy,
+  resolveSegmentAxis,
+  segmentAxisSummaryLine,
+  SEGMENT_TAXONOMY_MIN,
+  selectSourceSegmentAxis,
+  sourceSegmentAxis,
+  type SegmentAxis,
+  type SegmentAxisEntry,
+  type SegmentAxisResearchSource,
+  type SegmentResearch,
+  type SegmentTaxonomyCandidate,
+  type SourceTaxonomyEntry,
+} from "./segment-axis.ts";
 import {
   cagrNumberFromLegs,
   deriveCells,
@@ -678,12 +695,22 @@ export interface ExcerptGroundedItem {
   regionSplitBasis?: string;
   regionSplitMap?: string;
   sourceType?: string;
+  /** 발췌가 **이 시장의 세그먼트 구분**을 제시한 경우 그 이름·순서(선택) —
+   *  design 2026-12-14-segment-axis-source-first §3.1. 새 검색 질의·새 호출 없이
+   *  같은 추출 호출이 더 읽는 필드다. 형태가 깨진 분류는 통째로 버린다(일부만
+   *  고쳐 쓰면 모델의 추측이 "출처의 구분"이라는 라벨을 얻는다). */
+  segmentTaxonomy?: SourceTaxonomyEntry[];
+  /** 그 분류의 기준(선택, 예: `revenue`·`units`). */
+  segmentTaxonomyBasis?: string;
 }
 
 /** 추출 항목의 구조화 필드를 읽는 옵션 — 기본 off(기존 호출부 무영향). */
 export interface StructuredExtractionOptions {
   /** `region_split`(6권역 %)을 함께 읽는다 — 앵커 추출 호출만 켠다. */
   regionSplit?: boolean;
+  /** `segment_taxonomy`(출처가 말한 세그먼트 축)를 함께 읽는다 — 앵커 추출
+   *  호출만 켠다(design 2026-12-14-segment-axis-source-first §3.1). */
+  segmentTaxonomy?: boolean;
 }
 
 const STRUCTURED_STR_FIELDS = ["region_split_basis", "region_split_map", "source_type"] as const;
@@ -747,6 +774,14 @@ export function validateExcerptItems(
         else if (f === "region_split_map") grounded.regionSplitMap = v.trim();
         else grounded.sourceType = v.trim();
       }
+    }
+    // 출처가 말한 세그먼트 축 (design 2026-12-14-segment-axis-source-first §3.1) —
+    // 파싱은 관대하지 않다: 형태가 깨지면 축 없음(그 출처는 구분을 주지 않았다).
+    if (options.segmentTaxonomy) {
+      const taxonomy = parseSegmentTaxonomy(rec.segment_taxonomy);
+      if (taxonomy) grounded.segmentTaxonomy = taxonomy;
+      const basis = rec.segment_taxonomy_basis;
+      if (typeof basis === "string" && basis.trim()) grounded.segmentTaxonomyBasis = basis.trim();
     }
     out.push(grounded);
   }
@@ -994,7 +1029,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
   // 사용자 결정 — 1차 근거는 외부 리서치(글로벌·증권 리포트)다. Step 1 도출에
   // 앞서 대상 산업의 가치사슬 관점 외부 소스를 검색해 프롬프트에 주입한다
   // (TAVILY 미설정이면 건너뛰고 LLM 선험만으로 진행 — 기존 폴백 원칙 유지).
-  let chainResearch: Array<{ title: string; snippet: string }> = [];
+  let chainResearch: Array<{ title: string; snippet: string; url?: string }> = [];
   if (isWebResearchConfigured()) {
     try {
       const sources = await researchSources(
@@ -1004,7 +1039,12 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         ],
         6,
       );
-      chainResearch = sources.slice(0, 6).map((s) => ({ title: s.title, snippet: s.snippet.slice(0, 400) }));
+      // url은 researchSources가 이미 돌려준다 — design 2026-12-14-segment-axis-
+      // source-first §3.2가 요구하는 "리서치가 기댄 출처의 URL"을 그대로 보존한다
+      // (새 검색·새 필드 없음).
+      chainResearch = sources
+        .slice(0, 6)
+        .map((s) => ({ title: s.title, snippet: s.snippet.slice(0, 400), url: s.url }));
     } catch {
       /* 검색 실패 — LLM 선험으로 진행 */
     }
@@ -1153,10 +1193,19 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // ADR-0129 — 큐레이션된 전방/전전방(수요) 산업이 2개 이상 있으면 segments를
     // 자유 발명하지 말고 이 큐레이션 집합을 그룹핑/명명해서 도출하도록 지시한다
     // (신규 산업으로 큐레이션이 아직 없으면 기존 자유 발명 폴백을 그대로 둔다).
+    //
+    // design 2026-12-14-segment-axis-source-first (DEC-20261214-07) — 1단계의 축은
+    // **잠정**이다. 출처가 말한 축은 2단계 앵커 추출에서 읽히므로(같은 추출 호출의
+    // `segment_taxonomy`), 그 출처가 있으면 아래 잠정 축을 대체한다. 1단계 프롬프트
+    // 규율은 그대로 정직해야 한다: 자료에 구분이 있으면 원문을 인용하고, 없으면
+    // 이 세그먼트화가 무엇에 근거했는지 밝힌다 — 출처가 말한 구분인 척하지 않는다.
     const hasCuratedSegments = curatedForwardDemand.length >= 2;
+    const segmentsSourceRule =
+      "제공된 자료([외부 리서치 근거]·[큐레이션된 수요 산업])에 이 시장의 세그먼트 구분이 있으면 그 이름을 요약·의역하지 말고 **원문 그대로 인용**하고, note에 그 구분이 어느 자료에서 왔는지 적으세요. " +
+      "어느 자료도 세그먼트 구분을 주지 않으면 note에 이 세그먼트화가 무엇에 근거했는지(아래 큐레이션 목록의 산업명, 또는 당신의 산업 지식)를 한 문장으로 밝히세요 — 출처가 말한 구분인 척하지 마세요.";
     const segmentsInstruction = hasCuratedSegments
-      ? `segments는 아래 [큐레이션된 수요 산업] 목록을 근거로, 이 산업들을 2~6개의 최종수요 버킷으로 그룹핑·명명해 도출하세요 — 큐레이션 목록에 없는 산업을 임의로 지어내지 말고, 각 세그먼트가 그 목록의 하나 이상의 항목으로 소급 추적 가능해야 합니다. code는 short_english_snake, label은 한글.`
-      : `segments는 이 산업의 최종수요처를 2~6개 나눈 것으로, 산업 특성에 맞게 직접 정의하세요(예: 산업용 로봇이면 제조/물류·창고/분류, 휴머노이드 로봇이면 제조 조립/물류·창고/서비스 등). 무작정 건설·광산·기타를 재사용하지 말 것. code는 short_english_snake, label은 한글.`;
+      ? `segments는 아래 [큐레이션된 수요 산업] 목록을 근거로, 이 산업들을 2~6개의 최종수요 버킷으로 그룹핑·명명해 도출하세요 — 큐레이션 목록에 없는 산업을 임의로 지어내지 말고, 각 세그먼트가 그 목록의 하나 이상의 항목으로 소급 추적 가능해야 합니다. code는 short_english_snake, label은 한글. ${segmentsSourceRule}`
+      : `segments는 이 산업의 최종수요처를 2~6개 나눈 것으로, 산업 특성에 맞게 직접 정의하세요(예: 산업용 로봇이면 제조/물류·창고/분류, 휴머노이드 로봇이면 제조 조립/물류·창고/서비스 등). 무작정 건설·광산·기타를 재사용하지 말 것. code는 short_english_snake, label은 한글. ${segmentsSourceRule}`;
     const dirJson = await askJsonTracked(
       industry,
       `이 산업이 가치사슬에서 어디에 위치하는지와 인접 산업을 분석하세요. JSON: {"position":"upstream|midstream|downstream","note":"위치 판단 근거 한두 문장","relatedIndustries":[{"relation":"전방|전전방|후방|후후방","name":"산업명","note":"분석 포인트"}]}. position이 downstream/midstream이면 relation은 전방/전전방(수요처) 중심으로, upstream이면 후방/후후방(공급처) 중심으로 3~5개. ${segmentsInstruction}` +
@@ -1208,7 +1257,34 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       }))
       .filter((x) => x.code.length > 0 && x.label.length > 0)
       .slice(0, 6); // 연결 드라이버(권역6×세그먼트) 상한 완화 — 24 고정 문제 해소 (사용자 지적)
-    const segs = segDefs.length >= 2 ? segDefs : [...GENERIC_SEGMENTS];
+    // design 2026-12-14-segment-axis-source-first §3.2 — 1단계 산출은 **리서치
+    // 기반**이다(큐레이션 목록 또는 모델의 산업 지식). 그 근거를 함께 기록하지
+    // 않으면 이 축은 나중에 "출처가 말한 구분"으로 오독된다. 출처가 말한 축은
+    // 2단계 앵커 추출이 읽어 아래(step 2 뒤)에서 이 축을 대체한다.
+    const segResearch: SegmentResearch = {
+      segments: segDefs.length >= SEGMENT_TAXONOMY_MIN ? segDefs : [],
+      derivation: hasCuratedSegments ? "curated" : "model",
+      sources: [
+        ...curatedForwardDemand.map(
+          (c): SegmentAxisResearchSource => ({ label: c.related_industry_name, kind: "curated_industry" }),
+        ),
+        ...chainResearch.map(
+          (r): SegmentAxisResearchSource => ({
+            label: r.title,
+            ...(r.url ? { url: r.url } : {}),
+            kind: "web_research",
+          }),
+        ),
+      ],
+    };
+    const provisionalSegments = resolveSegmentAxis({
+      research: segResearch,
+      genericSegments: GENERIC_SEGMENTS,
+    });
+    // `segs`·`segmentAxis`는 2단계 뒤에 확정된다(출처 우선). 그 전까지는 1단계
+    // 잠정값이며, step 3 이후의 모든 소비자는 확정값을 본다.
+    let segs: SegmentAxisEntry[] = provisionalSegments.segments;
+    let segmentAxis: SegmentAxis = provisionalSegments.axis;
     const POSITION_LABEL: Record<string, string> = {
       upstream: "상류(원자재·부품)",
       midstream: "중류(조립·가공)",
@@ -1331,17 +1407,21 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       industry,
       purpose: "S1 step 2 — 웹 발췌 시장규모 추정 추출",
       excerpts: anchorWebExcerpts,
-      schemaHint: `{"source_label":"출처명","url":"발췌 URL","excerpt_index":0,"size_b":2.5,"year":2026,"source_type":"company_filing|trade_association|commissioned_research|trade_press|generic_web","region_split":{"china":24,"apac_ex_china":18,"north_america":31,"europe":17,"mea":6,"latam_row":4},"region_split_basis":"revenue|volume|units","region_split_map":"원문 라벨 해석 (예: NA=북미, EMEA=중동·아프리카)"}`,
+      schemaHint: `{"source_label":"출처명","url":"발췌 URL","excerpt_index":0,"size_b":2.5,"year":2026,"source_type":"company_filing|trade_association|commissioned_research|trade_press|generic_web","region_split":{"china":24,"apac_ex_china":18,"north_america":31,"europe":17,"mea":6,"latam_row":4},"region_split_basis":"revenue|volume|units","region_split_map":"원문 라벨 해석 (예: NA=북미, EMEA=중동·아프리카)","segment_taxonomy":[{"name":"발췌 원문의 세그먼트명","share":34}],"segment_taxonomy_basis":"revenue|units"}`,
       numericFields: ["size_b", "year"],
       // design 2026-12-14-region-share-benchmark-prior D2 — 같은 발췌에서 지리 정보를
-      // 더 읽는다. 새 검색 질의도, 새 LLM 호출도 아니다(R7 비용 상한 불변): 앵커
-      // 추출 호출 1회의 스키마가 5개 선택 필드를 함께 뽑는다.
-      structured: { regionSplit: true },
+      // 더 읽는다. design 2026-12-14-segment-axis-source-first §3.1 — 같은 추출
+      // 호출이 **출처가 말한 세그먼트 축**도 함께 읽는다(새 검색 질의·새 LLM 호출
+      // 없음, R7 비용 상한 불변).
+      structured: { regionSplit: true, segmentTaxonomy: true },
       extraInstruction:
         "region_split은 발췌가 **세계 시장 점유율을 6개 권역으로** 제시한 경우에만 적으세요. " +
         "권역 하나/일부만 언급했거나, 지역별 금액만 있고 %가 없거나, 발췌에 없는 분해는 적지 마세요(그 항목의 해당 필드 생략). " +
         "region_split_basis는 그 %의 기준입니다(매출이면 revenue, 물량·대수면 volume/units). " +
-        "region_split_map에는 발췌 원문 라벨을 6개 권역 코드로 어떻게 해석했는지 적으세요 — 해석을 적을 수 없으면 region_split을 생략합니다.",
+        "region_split_map에는 발췌 원문 라벨을 6개 권역 코드로 어떻게 해석했는지 적으세요 — 해석을 적을 수 없으면 region_split을 생략합니다.\n" +
+        "segment_taxonomy는 발췌가 **이 시장을 세그먼트로 나눠 제시한 경우에만** 적으세요. 세그먼트 이름은 발췌 원문 그대로(의역·요약·번역 없이) 발췌에 나온 순서대로 옮기고, 이름을 바꾸거나 합치거나 새로 만들지 마세요. " +
+        "발췌가 세그먼트별 점유율(%)을 함께 주면 share에 그 값을 적고, 없으면 share를 생략하세요. " +
+        "세그먼트 구분이 발췌에 없으면 segment_taxonomy를 생략합니다 — 일반적인 산업 분류를 기억으로 채우지 마세요. 이 필드가 없으면 파이프라인은 세그먼트 축을 리서치로 만들고 그렇게 표시합니다.",
     });
     const anchorJson = await askJsonTracked(
       industry,
@@ -1462,6 +1542,44 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       poolIndex: i,
     }));
     const regionPrior: RegionPrior = selectRegionPrior({ pool: priorPool, anchorTotal });
+
+    // ── 세그먼트 축 — 출처가 말했으면 그 축을 쓴다 (출처 우선) ──
+    // design 2026-12-14-segment-axis-source-first §3.1/§3.3 (DEC-20261214-07).
+    // 1단계 축은 잠정이고(리서치 기반), 같은 step 2 추출 호출이 발췌의
+    // `segment_taxonomy`를 읽어 왔으면 **그 출처의 축이 이 버전의 축**이다 —
+    // 이름·순서를 그대로 두고 코드만 short_english_snake로 정규화한다. 후보는
+    // 중복 통합·이상치 제외 **이전**의 step 2 증거 풀(웹 접지 항목)이며, 제외
+    // 출처도 후보로 남아 최하위가 될 뿐이다(권역 prior D3와 같은 규율). 어느
+    // 출처도 축을 말하지 않았으면 1단계 리서치 축이 `research` 라벨로 남는다.
+    const taxonomyCandidates: SegmentTaxonomyCandidate[] = anchorWebEntries
+      .map((source, i) => ({ source, item: anchorWebItems[i] }))
+      .filter((x) => x.item?.segmentTaxonomy !== undefined)
+      .map(({ source, item }) => ({
+        label: item.label,
+        url: item.url,
+        year: source.year ?? null,
+        excerptIndex: item.excerptIndex,
+        taxonomy: item.segmentTaxonomy as SourceTaxonomyEntry[],
+        shareBasis: item.segmentTaxonomyBasis ?? null,
+        evidenceTier: (dedupLosers.has(source) ? 1 : source.status === "excluded" ? 2 : 0) as 0 | 1 | 2,
+      }));
+    const sourceAxis = selectSourceSegmentAxis({
+      candidates: taxonomyCandidates,
+      evidenceSources: anchorSources.length,
+    });
+    const fromSource = sourceSegmentAxis(sourceAxis.selected);
+    const resolvedAxis = resolveSegmentAxis({
+      source: fromSource,
+      research: segResearch,
+      genericSegments: GENERIC_SEGMENTS,
+    });
+    segs = resolvedAxis.segments;
+    segmentAxis = resolvedAxis.axis;
+    // 축의 출처를 step 1 기록에 남긴다 — 축은 step 1의 주제이고, 독자는 "이
+    // 세그먼트가 어디서 왔는가"를 그 단계에서 찾는다. 1단계 잠정값을 지우지 않고
+    // 확정 사실을 덧붙인다(덮어쓰면 무엇을 물었는지가 사라진다).
+    const s1Record = stepSummaries.find((s) => s.step === 1);
+    if (s1Record) s1Record.summary += segmentAxisSummaryLine(segmentAxis);
     const s2 = await summarize(
       industry,
       2,
@@ -2560,6 +2678,10 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         regionPrior,
       },
       segments: segs,
+      // 세그먼트 축의 근거 (design 2026-12-14-segment-axis-source-first §3.1–§3.3,
+      // DEC-20261214-07) — 출처 준용 | 리서치 기반(출처 포함) | 범용 기본값.
+      // 필드 부재는 규칙 이전 버전이라 화면이 `근거 미기록`으로 읽는다.
+      segmentAxis,
       regions,
       baseline2026,
       cagrBase,

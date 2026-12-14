@@ -2511,6 +2511,16 @@
       "review_notes": "PR #1175: geography added as two optional fields (scope, region) through shared GeographyTags on DemandPipelineEntry and RegulatoryComparisonEntry; readGeographyTags parse point; groupByGeography grouping; both extraction prompts ask and say to omit when unknown; GeographyTables.tsx grouped h4/h5 render with per-group aria-labels; tests/unit/sizing-geography.test.ts (14) + sizing-geography-render.test.ts (11); ko/en catalog keys"
     },
     {
+      "id": "2026-12-14-segment-axis-source-first-design",
+      "title": "segment axis source first design",
+      "file": "docs/designs/2026-12-14-segment-axis-source-first-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-14",
+      "last_updated": "2026-12-14",
+      "review_notes": "User rule 2026-12-14: the segment axis is taken from the source when a source states a taxonomy, and a researched axis is labelled research-based with its sources. Implemented in lib/segment-axis.ts (faithful parse of the source's ordered names and published shares; a malformed taxonomy degrades to absent; one-source descent with the skipped record; short_english_snake codes with the source's names and order preserved; resolve order source -> research -> generic; summary line), the anchor extraction call reading segment_taxonomy/segment_taxonomy_basis (no new query, no new LLM call), SizingMatrix.segmentAxis (additive; absent = basis not recorded), the step-1 prompt's quote-or-state-the-basis rule, the structure tab's basis line in ko and en (SegmentAxisBasis.tsx), tests/unit/s1-segment-axis.test.ts (19) plus 3 pipeline cases in market-sizing-web-grounding.test.ts, and DEC-20261214-07."
+    },
+    {
       "id": "design-checklist",
       "title": "DESIGN CHECKLIST",
       "file": "docs/designs/DESIGN-CHECKLIST.md",
