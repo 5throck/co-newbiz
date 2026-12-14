@@ -792,9 +792,9 @@ Sources: design `2026-12-12-s1-consistency` (§5.2 보정, §5.4 이력, §5.7 �
 6. **§5의 옛 섹션명**(`사용자 관리`, `로그 관리` 등) — UI는 이미 `사용자·토큰`, `감사 로그`로 바뀌었고 FR 표기와의 대응은 기획 확인이 필요해 §5에서 현행명만 병기했다.
 7. **S8~S12의 세부 화면 서술** — ADR-0165/0167/0174/0176/0178 계열 as-built 항목이 최신 상태를 이미 촘촘히 기록하고 있어 중복 서술을 만들지 않았다(§6은 구조와 진입만 기록).
 
-### 14. 기계 드리프트 검사 제안 (미구현)
+### 14. 기계 드리프트 검사 (구현됨 — `scripts/co-newbiz/ui-spec-drift.ts`, WARN 전용)
 
-이 문서에는 **자동 staleness 게이트가 없다** — 마지막 검토 표시(위 헤더)는 사람이 갱신하는 문장이고, 2026-10-18 이후 `app/web-next` 커밋 489건 동안 이 파일은 갱신되지 않았다. 제안:
+이 문서에는 오랫동안 **자동 staleness 게이트가 없었다** — 마지막 검토 표시(위 헤더)는 사람이 갱신하는 문장이고, 2026-10-18 이후 `app/web-next` 커밋 489건 동안 이 파일은 갱신되지 않았다. 그 원인을 닫는 검사를 2026-12-14에 만들었다: `bun scripts/co-newbiz/ui-spec-drift.ts`.
 
-- `scripts/co-newbiz/ui-spec-drift.ts` — (a) `app/**/page.tsx` 전수 목록과 이 문서 §1 집계 표의 라우트를 대조해 **문서에 없는 라우트**와 **코드에 없는 라우트**를 보고하고, (b) `lib/navigation.ts`의 `NAV_SECTIONS`/`ADMIN_NAV`/`NON_MENU_ROUTES`와 `lib/stage-tabs.ts`의 탭 목록을 이 문서 §1·§6 표와 비교하며, (c) `app/admin/*/page.tsx` 개수를 §5 표와 비교한다. 출력은 경고(exit 0)로 두고 `audit.ts --variant-hook`에 연결해 주 1회 돌린다 — 문서를 고치지 않았을 때 CI를 세우면 문서가 코드보다 먼저 바뀌는 정상 흐름을 막기 때문이다.
-- 최소 버전(파일 1개): `package.json`에 `doc:ui-spec-drift` 스크립트로 넣고 PR 본문에 붙이는 방식. **이번 작업에서 구현하지 않았다** — 이번 스코프는 `docs/architecture/ui-spec.md` 단일 파일이고, 스크립트 추가는 Design Gate(ADR-0074) 대상 코드 변경이다.
+- `scripts/co-newbiz/ui-spec-drift.ts` (v1.0.0, 2026-12-14) — (a) `app/**/page.tsx` 전수 목록과 이 문서의 라우트 **기재**(닫는 인벤토리 + §5 표) 및 **언급**(문서 어디든 이름이 나온 라우트)을 대조해 **문서에 없는 라우트**와 **코드에 없는 라우트**를 보고하고, (b) `lib/navigation.ts`의 `NAV_SECTIONS`/`ADMIN_NAV`를 이 문서의 정보구조 절과 비교하며(카탈로그 키를 `locales/ko.json`으로 풀어 **이름으로** 보고), (c) 관리자 라우트를 `ADMIN_NAV`·§5 표와 대조하고 AdminConsole 섹션 수를 센다. 출력은 경고(exit 0)이고 `--strict`일 때만 1이다 — 문서를 고치지 않았을 때 CI를 세우면 문서가 코드보다 먼저 바뀌는 정상 흐름을 막기 때문이다. **어디에도 연결하지 않았다**: `audit.ts`/`audit-variant.ts` 배선은 PM의 판단이며, 그때는 실패를 게이트로 접지 않고 advisory 줄로 남기는 형태가 된다.
+- 최소 버전(파일 1개): `package.json` 별칭 없이 `bun scripts/co-newbiz/ui-spec-drift.ts`로 직접 실행한다(PR 본문에 요약 줄을 붙이는 방식). `lib/stage-tabs.ts`의 탭 집합 비교는 이 버전에 없다 — 라우트·내비·관리자 세 축만 본다.
