@@ -29,6 +29,7 @@ import {
   type MatrixRegion,
   type SizingMatrix,
 } from "../../app/web-next/lib/market-sizing.ts";
+import { storedAnchorEvidenceLabel } from "../../app/web-next/lib/anchor-source-evidence.ts";
 
 const TEST_DB_PATH = "db/data/test-sizing-web-grounding.sqlite";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
@@ -516,7 +517,8 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     );
     const cagr = (matrix.sectionConfidence ?? []).find((s: { section: string }) => s.section === "셀별 CAGR");
     expect(anchor.grade).toBe("C");
-    expect(anchor.note).toBe("LLM 추정 다중 소스 — 벤더 리포트 원문 대조 전");
+    // 개정 2026-12-14 §3 — 검증 출처가 없으면 앵커는 "다중 소스"가 아니라 모델 추정이다.
+    expect(anchor.note).toBe("외부 소스 없음 — 모델 추정 — 벤더 리포트 원문 대조 전");
     expect(cagr.grade).toBe("C-");
     // 저장 없음 — 전망도 컨센서스도 web_research/llm_prior 참조를 남기지 않는다.
     expect(referenceRows(industryId)).toHaveLength(0);
@@ -598,8 +600,9 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const anchor = (matrix.sectionConfidence ?? []).find(
       (s: { section: string }) => s.section === "기준 시장규모 (앵커)",
     );
+    // 개정 2026-12-14 §3 — 상승 근거는 행 수가 아니라 서로 다른 검증 출처 수다.
     expect(anchor.grade).toBe("B-");
-    expect(anchor.note).toBe("웹 검색 1건 기반 — 원문 확인 전");
+    expect(anchor.note).toBe("실질 단일 소스 — 교차 아님 — 웹 검색 1건 기반, 원문 확인 전");
     // R6 — 성장 전망 발췌(2건)가 맥락으로 주입된 단계: 셀별 CAGR은 C-→C 한 계단.
     const cagr = (matrix.sectionConfidence ?? []).find((s: { section: string }) => s.section === "셀별 CAGR");
     expect(cagr.grade).toBe("C");
@@ -786,10 +789,16 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(sources[1].status).toBe("consensus");
     expect(sources[2].sourceUrl).toBe(SOURCES[0].url); // 웹 접지 항목 — 승자
     expect(sources[2].status).toBe("consensus");
-    // 합의 평균은 웹 추정치(12.8)를 정확히 1회 반영 — (12.8 + 10.0) / 2 = 11.4
-    expect(payloadOf(aid).matrix.anchor.total).toBeCloseTo(11.4, 5);
-    // 합의 소스 2개 — 단일 소스 가드 문구 없음.
-    expect(payloadOf(aid).stepSummaries.find((s) => s.step === 2)?.summary).not.toContain("실질 단일 소스");
+    // 개정 2026-12-14 §1·§4 — 선험 2건은 모델 기억이므로 합의 평균에 한 표도
+    // 행사하지 못한다(구 동작은 11.4 = (12.8 + 10.0) / 2 였다: 기억이 수치를
+    // 1.4B 끌어내렸다). 앵커는 검증된 웹 추정치 그대로다.
+    expect(payloadOf(aid).matrix.anchor.total).toBeCloseTo(12.8, 5);
+    expect(payloadOf(aid).matrix.anchor.distinctVerified).toBe(1);
+    // 선험 항목은 페이로드에 남되 근거 등급이 recollection이다.
+    expect((sources[1] as { evidenceClass?: string }).evidenceClass).toBe("recollection");
+    expect(sources[1].note).toContain("모델 기억 — 근거 미확인");
+    // 검증 출처 1개 — 2개 미만이므로 실질 단일 소스 라벨이 붙는다.
+    expect(payloadOf(aid).stepSummaries.find((s) => s.step === 2)?.summary).toContain("실질 단일 소스 — 교차 아님");
   });
 
   test("앵커 소스 중복 통합 — normUrl 동등한 두 웹 항목은 하나로 통합된다", async () => {
@@ -856,44 +865,154 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(sources[1].note).toContain("동일 소스 중복 — Acme 배터리 시장 전망 2030 (2025 ed.)과(와) 통합");
     expect(sources[2].label).toBe("Bosch 파워셀 연구"); // 음성 대조 — 생존
     expect(sources[2].status).toBe("consensus");
-    // 통합 후 2개 합의 소스 — (8.0 + 9.0) / 2 = 8.5, 탈락 추정치(8.4)는 미반영
-    expect(payloadOf(aid).matrix.anchor.total).toBeCloseTo(8.5, 5);
+    // 개정 2026-12-14 §1·§3 — 전부 모델 기억이므로 합의 평균이 아니라 모델 추정
+    // (기억의 중앙값)이고, 앵커 라벨은 그 사실을 말한다. 통합된 탈락 추정치(8.4)는
+    // 중앙값에도 들어가지 않는다 — 남은 기억은 8.0 · 9.0 두 값, 중앙값 9.0.
+    expect(payloadOf(aid).matrix.anchor.total).toBeCloseTo(9.0, 5);
+    expect(payloadOf(aid).matrix.anchor.distinctVerified).toBe(0);
+    expect(payloadOf(aid).stepSummaries.find((s) => s.step === 2)?.summary).toContain("외부 소스 없음 — 모델 추정");
   });
 
-  test("앵커 실질 단일 소스 가드 — 통합 후 합의 소스 1개면 요약에 교차 아님을 명시한다", async () => {
-    // 같은 출처가 두 라벨로 제시되어 하나로 통합되면 남는 합의 소스는 1개 —
-    // 평균이 다중 소스 교차처럼 보이지 않도록 요약에 가드 문구를 덧붙인다.
-    llmStub.json = {
-      ...stubCompletion(),
-      sources: [
-        { label: "유일 출처 리포트", estimate: 12.0, status: "consensus", methodology: "원판" },
-        { label: "유일 출처 리포트", estimate: 12.5, status: "consensus", methodology: "같은 출처의 다른 표기" },
+  test("앵커 3소스 규칙 라벨 — 검증 출처 1개는 단일 소스, 2개는 교차 부족, 0개는 모델 추정이다", async () => {
+    // design 2026-12-11-anchor-source-dedup 개정 2026-12-14 §3 / DEC-20261214-08.
+    // 라벨의 근거는 **서로 다른 검증 출처 수**다: 라벨 4종을 파이프라인 한 번씩으로
+    // 확인한다(0개는 위 "추출 실패 열화" 테스트가, 3개는 아래 전용 테스트가 맡는다).
+    const step2Label = (payload: { stepSummaries: Array<Record<string, unknown>> }): string =>
+      String(payload.stepSummaries.find((s) => s.step === 2)?.summary ?? "");
+
+    // 1개 — 웹 발췌 추출 1건만 검증 통과.
+    llmStub.json = { ...stubCompletion(), sources: [] };
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
+    llmStub.extractJson = {
+      items: [
+        { source_label: "글로벌 리서치 전망 리포트", url: SOURCES[0].url, excerpt_index: 0, size_b: 12.8, year: 2026 },
       ],
     };
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
-    const { aid } = insertAnalysis("앵커 단일소스 가드 스텁 산업");
+    const { aid } = insertAnalysis("앵커 단일 검증 출처 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const single = payloadOf(aid);
-    expect((single.matrix.anchor.sources as Array<{ status: string }>).map((s) => s.status)).toEqual([
-      "consensus",
-      "excluded",
-    ]);
-    expect(single.matrix.anchor.total).toBeCloseTo(12.0, 5); // 승자 추정치만 반영
-    expect(single.stepSummaries.find((s) => s.step === 2)?.summary).toContain("실질 단일 소스 — 교차 아님");
+    expect(single.matrix.anchor.total).toBeCloseTo(12.8, 5);
+    expect(single.matrix.anchor.distinctVerified).toBe(1);
+    expect(step2Label(single)).toContain("실질 단일 소스 — 교차 아님");
 
-    // 대조 — 2개 이상의 서로 다른 합의 소스가 남으면 가드 문구가 없다.
+    // 2개 — 같은 문서가 아니라 서로 다른 URL 두 건. 경로 단어를 다르게 둔다:
+    // 기존 병합 매처의 fuzzyUrl은 숫자를 지우므로(/report-1 vs /report-2) 같은
+    // 경로+숫자 차이는 한 문서로 접힌다(2026-12-11 설계의 의도 — 적게 세는 방향).
+    const TWO = [
+      { title: "알파 시장 리포트", url: "https://example.com/alpha-report", snippet: "2026년 12.8B." },
+      { title: "베타 산업 보고서", url: "https://example.org/beta-report", snippet: "2026년 6.5B." },
+    ];
+    setWebResearchOverrideForTests({ configured: true, sources: TWO });
+    llmStub.extractJson = {
+      items: [
+        { source_label: "알파 시장 리포트", url: TWO[0].url, excerpt_index: 0, size_b: 12.8, year: 2026 },
+        { source_label: "베타 산업 보고서", url: TWO[1].url, excerpt_index: 1, size_b: 6.5, year: 2026 },
+      ],
+    };
+    const { aid: aid2 } = insertAnalysis("앵커 두 검증 출처 스텁 산업");
+    await expect(runSizingPipeline(db, aid2)).resolves.toBeUndefined();
+    const two = payloadOf(aid2);
+    expect(two.matrix.anchor.total).toBeCloseTo(9.65, 5); // (12.8 + 6.5) / 2
+    expect(two.matrix.anchor.distinctVerified).toBe(2);
+    expect(step2Label(two)).toContain("실질 2개 소스 — 교차 확인 부족");
+  });
+
+  test("앵커 3소스 규칙 — 서로 다른 검증 URL 3개면 삼각검증으로 읽는다", async () => {
+    // 세 번째 출처는 별도 발췌 목록으로 넣는다(검색 오버라이드는 호출마다 같은 목록).
+    const THREE = [
+      { title: "글로벌 리서치 전망", url: "https://example.com/global-outlook", snippet: "2026년 12.8B." },
+      { title: "국내 산업 보고서", url: "https://example.org/domestic-industry", snippet: "2026년 12.6B." },
+      { title: "제3 리서치 기관", url: "https://example.net/third-agency", snippet: "2026년 13.4B." },
+    ];
+    llmStub.json = { ...stubCompletion(), sources: [] };
+    setWebResearchOverrideForTests({ configured: true, sources: THREE });
+    llmStub.extractJson = {
+      items: [
+        { source_label: "글로벌 리서치 전망 리포트", url: THREE[0].url, excerpt_index: 0, size_b: 12.8, year: 2026 },
+        { source_label: "국내 산업 보고서", url: THREE[1].url, excerpt_index: 1, size_b: 12.6, year: 2026 },
+        { source_label: "제3 리서치 기관", url: THREE[2].url, excerpt_index: 2, size_b: 13.4, year: 2026 },
+      ],
+    };
+    const { aid } = insertAnalysis("앵커 삼각검증 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const tri = payloadOf(aid);
+    expect(tri.matrix.anchor.distinctVerified).toBe(3);
+    expect(tri.matrix.anchor.total).toBeCloseTo(12.93, 5); // (12.8 + 12.6 + 13.4) / 3
+    expect(tri.stepSummaries.find((s) => s.step === 2)?.summary).toContain("검증 소스 3개 — 교차 확인");
+  });
+
+  test("앵커 3소스 규칙 — 같은 URL이 세 라벨(tracking·slash·fragment 변형)로 와도 정체성은 1개다", async () => {
+    // design 2026-12-11-anchor-source-dedup 개정 2026-12-14 §2·§4 — 정체성은
+    // URL 하나뿐이다. 라벨을 바꿔 세 번 인용해도 삼각검증이 되지 않는다.
+    const SAME = [
+      { title: "알파 리서치", url: "https://www.example.com/alpha-report?utm_source=a", snippet: "2026년 12.8B." },
+      { title: "베타 산업 보고서", url: "http://example.com/alpha-report/", snippet: "2026년 12.6B." },
+      { title: "감마 전망", url: "https://example.com/alpha-report#top", snippet: "2026년 13.4B." },
+    ];
+    llmStub.json = { ...stubCompletion(), sources: [] };
+    setWebResearchOverrideForTests({ configured: true, sources: SAME });
+    llmStub.extractJson = {
+      items: [
+        { source_label: "알파 리서치", url: SAME[0].url, excerpt_index: 0, size_b: 12.8, year: 2026 },
+        { source_label: "베타 산업 보고서", url: SAME[1].url, excerpt_index: 1, size_b: 12.6, year: 2026 },
+        { source_label: "감마 전망", url: SAME[2].url, excerpt_index: 2, size_b: 13.4, year: 2026 },
+      ],
+    };
+    const { aid } = insertAnalysis("앵커 동일 URL 세 라벨 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const payload = payloadOf(aid);
+    expect(payload.matrix.anchor.distinctVerified).toBe(1);
+    // 승자(먼저 온 웹 항목)의 추정치만 수치에 남는다 — 12.6·13.4는 표가 아니다.
+    expect(payload.matrix.anchor.total).toBeCloseTo(12.8, 5);
+    expect(payload.stepSummaries.find((s) => s.step === 2)?.summary).toContain("실질 단일 소스 — 교차 아님");
+    // 저장된 필드가 UI가 인쇄하는 라벨과 정확히 같다(같은 함수를 쓴다).
+    const printed = storedAnchorEvidenceLabel({ distinctVerified: payload.matrix.anchor.distinctVerified });
+    expect(payload.stepSummaries.find((s) => s.step === 2)?.summary).toContain(String(printed));
+    // 두 패배 항목은 제자리에서 통합 문구와 함께 excluded로 남는다.
+    const sources = payload.matrix.anchor.sources as Array<{ status: string; note: string; evidenceClass?: string }>;
+    expect(sources.filter((s) => s.status === "excluded")).toHaveLength(2);
+    expect(sources.filter((s) => s.evidenceClass === "verified")).toHaveLength(3);
+  });
+
+  test("앵커 3소스 규칙 — 모델 기억이 수치를 끌어가지 않는다(중앙값·평균 모두 검증 출처만)", async () => {
+    // 구 동작이면 기억 2건(40·45)이 중앙값을 40으로 끌어올려 검증 출처 2건
+    // (10·11)이 3배 규칙에 걸려 잘리고 앵커는 40이 됐다 — 기억이 시장 규모를
+    // 정했다. 개정안은 기억을 중앙값·평균·이상치 판정 어디에도 넣지 않는다:
+    // 검증 중앙값 11, 두 출처 모두 3배 안 → 앵커 = (10 + 11) / 2 = 10.5.
+    const MIXED = [
+      { title: "알파 시장 리포트", url: "https://example.com/alpha-report", snippet: "2026년 10B." },
+      { title: "베타 산업 보고서", url: "https://example.org/beta-report", snippet: "2026년 11B." },
+    ];
     llmStub.json = {
       ...stubCompletion(),
       sources: [
-        { label: "갑 출처", estimate: 12.0, status: "consensus", methodology: "첫 출처" },
-        { label: "을 출처", estimate: 13.0, status: "consensus", methodology: "둘째 출처" },
+        { label: "기억한 리서치 A", estimate: 40, status: "consensus", methodology: "기억" },
+        { label: "기억한 리서치 B", estimate: 45, status: "consensus", methodology: "기억" },
       ],
     };
-    const { aid: aid2 } = insertAnalysis("앵커 다중소스 대조 스텁 산업");
-    await expect(runSizingPipeline(db, aid2)).resolves.toBeUndefined();
-    const multi = payloadOf(aid2);
-    expect(multi.matrix.anchor.total).toBeCloseTo(12.5, 5);
-    expect(multi.stepSummaries.find((s) => s.step === 2)?.summary).not.toContain("실질 단일 소스");
+    setWebResearchOverrideForTests({ configured: true, sources: MIXED });
+    llmStub.extractJson = {
+      items: [
+        { source_label: "알파 시장 리포트", url: MIXED[0].url, excerpt_index: 0, size_b: 10, year: 2026 },
+        { source_label: "베타 산업 보고서", url: MIXED[1].url, excerpt_index: 1, size_b: 11, year: 2026 },
+      ],
+    };
+    const { aid } = insertAnalysis("앵커 기억 배제 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const payload = payloadOf(aid);
+    expect(payload.matrix.anchor.total).toBeCloseTo(10.5, 5); // 40이 아니라 10.5
+    expect(payload.matrix.anchor.distinctVerified).toBe(2);
+    expect(payload.stepSummaries.find((s) => s.step === 2)?.summary).toContain("실질 2개 소스 — 교차 확인 부족");
+    // 검증 출처는 3배 규칙에 걸리지 않았다(기억이 기준을 흔들지 않았다).
+    const sources = payload.matrix.anchor.sources as Array<{ label: string; status: string; note: string }>;
+    expect(sources.find((s) => s.label === "알파 시장 리포트")?.status).toBe("consensus");
+    expect(sources.find((s) => s.label === "베타 산업 보고서")?.status).toBe("consensus");
+    // 기억 항목은 페이로드에 남는다 — 다만 recollection으로 표시된다.
+    for (const remember of ["기억한 리서치 A", "기억한 리서치 B"]) {
+      const row = sources.find((s) => s.label === remember);
+      expect(row).toBeDefined();
+      expect(row?.note).toContain("모델 기억 — 근거 미확인");
+    }
   });
 
   // ── Amendment 2026-12-11 — step 3 권역 배분 접지(맥락 전용)·솔직한 폴백 ──
@@ -1204,8 +1323,10 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     // URL이 붙는 웹 접지 소스·전망은 하나도 없다 — 검증 통과분만 반영하는 R2 계약.
     expect(matrix.anchor.sources.every((s: { sourceUrl?: string }) => !s.sourceUrl)).toBe(true);
     expect(matrix.externalForecast?.sourceUrl ?? null).toBe(null);
-    // 접지 없이 진행한 사실은 요약에 남는다: 앵커는 LLM 선험 단일 소스(교차 아님).
-    expect(stepSummaries.find((s) => s.step === 2)?.summary).toContain("실질 단일 소스 — 교차 아님");
+    // 접지 없이 진행한 사실은 요약에 남는다: 앵커는 모델 기억(검증 출처 0개)이고,
+    // 개정 2026-12-14 §3의 라벨이 "다중 소스" 대신 그 사실을 말한다.
+    expect(stepSummaries.find((s) => s.step === 2)?.summary).toContain("외부 소스 없음 — 모델 추정");
+    expect(matrix.anchor.distinctVerified).toBe(0);
   });
 
   // ── design 2026-12-12-step3-4-reconciliation — 단일 구조 사슬(가중치权威) ──

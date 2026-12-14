@@ -90,14 +90,19 @@ export function AnchorChart({ matrix }: { matrix: SizingMatrix }) {
     series: [
       {
         type: "bar" as const,
-        data: matrix.anchor.sources.map((s) => ({
-          value: s.estimate,
-          itemStyle: {
-            color: s.status === "excluded" ? ct.muted : ct.color[0],
-            opacity: s.status === "excluded" ? 0.4 : 1,
-            borderRadius: [0, 4, 4, 0],
-          },
-        })),
+        data: matrix.anchor.sources.map((s) => {
+          // 개정 2026-12-14 §2 — 모델 기억은 앵커 수치를 받치지 않으므로 제외
+          // 항목과 같은 흐린 표시로 그린다(막대가 근거처럼 보이지 않게).
+          const notCounted = s.status === "excluded" || s.evidenceClass === "recollection";
+          return {
+            value: s.estimate,
+            itemStyle: {
+              color: notCounted ? ct.muted : ct.color[0],
+              opacity: notCounted ? 0.4 : 1,
+              borderRadius: [0, 4, 4, 0],
+            },
+          };
+        }),
         barMaxWidth: 24,
         markLine: {
           symbol: "none",

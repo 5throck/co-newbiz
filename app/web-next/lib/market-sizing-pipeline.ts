@@ -70,6 +70,7 @@ import {
   type AnchorSource,
   type SizingMatrix,
 } from "./market-sizing.ts";
+import { anchorEvidenceLabel, countDistinctVerified, recollectionNote } from "./anchor-source-evidence.ts";
 import {
   applyRegionPrior,
   buildReasonReaskNote,
@@ -1352,15 +1353,25 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       ? (anchorJson!.sources as Array<Record<string, unknown>>)
       : [];
     // 명시적 AnchorSource[] 타입 — 웹 접지 소스 가산(아래 push)과 요소 타입을 맞춘다.
-    const anchorSources: SizingMatrix["anchor"]["sources"] = rawSources.slice(0, 4).map((s, i) => ({
-      label: str(s.label, `소스 관점 #${i + 1} (추정, 검증 전)`),
-      estimate: num(s.estimate, 1.0),
-      status: (s.status === "excluded" ? "excluded" : "consensus") as "consensus" | "excluded",
-      methodology: str(s.methodology) || undefined,
-      sourceUrl: str(s.sourceUrl) || undefined,
-      asOf: new Date().toISOString().slice(0, 10),
-      note: `${str(s.note, "")} — LLM 추정, 검증 전`,
-    }));
+    // 증거 등급 (design 2026-12-11-anchor-source-dedup 개정 2026-12-14 §2 /
+    // DEC-20261214-08) — 이 풀은 **모델 기억**이다. LLM이 sourceUrl을 적어 와도
+    // 파이프라인이 그 URL을 가져온 적이 없으므로 인용이 아니라 주장이고, 따라서
+    // recollection이다(verified는 발췌 검증을 통과한 웹 접지 풀뿐). 배열·렌더에는
+    // 투명성을 위해 남기되 중앙값·합의 평균·이상치 제외·검증 출처 수에서 빠진다.
+    const anchorSources: SizingMatrix["anchor"]["sources"] = rawSources.slice(0, 4).map((s, i) => {
+      const sourceUrl = str(s.sourceUrl) || undefined;
+      return {
+        label: str(s.label, `소스 관점 #${i + 1} (추정, 검증 전)`),
+        estimate: num(s.estimate, 1.0),
+        status: (s.status === "excluded" ? "excluded" : "consensus") as "consensus" | "excluded",
+        methodology: str(s.methodology) || undefined,
+        sourceUrl,
+        asOf: new Date().toISOString().slice(0, 10),
+        note: [str(s.note, ""), recollectionNote(Boolean(sourceUrl))].filter((part) => part !== "").join(" — "),
+        evidenceClass: "recollection" as const,
+      };
+    });
+
     // 웹 접지 소스 가산 (R3) — 추출 검증을 통과한 항목만, 상한 3건. URL이 붙는
     // 앵커 소스는 이 항목들뿐이다(발췌에 없는 값은 가산되지 않는다 — R2). 기존
     // 중앙값 이상치 제외·평균 재계산 흐름이 그대로 적용되며, 합계 변화는 접지
@@ -1373,6 +1384,9 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       sourceUrl: it.url,
       asOf: new Date().toISOString().slice(0, 10),
       note: "웹 검색 발췌에서 추출한 시장규모 추정치 — 원문 확인 전",
+      // 증거 등급 (개정 2026-12-14 §2) — 발췌 검증(URL 정확 일치)을 통과한 항목만
+      // 이 풀에 들어온다. 파이프라인이 인용을 실제로 가져온 유일한 항목군이다.
+      evidenceClass: "verified" as const,
       // design 2026-12-14-region-share-benchmark-prior §4.1 — 그 출처가 함께 말한
       // 지리. 값이 있을 때만 필드가 생긴다(부재 = 분해를 주지 않았다).
       ...(Number.isFinite(it.values.year) ? { year: Math.round(it.values.year) } : {}),
@@ -1391,6 +1405,8 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // LLM 먼저·웹 나중으로 합쳐지므로 배열 순서가 아닌 우선순위 순서로
     // 평가한다), 동일 계층에서는 먼저 온 항목이 이긴다. 패배 항목은 배열
     // 위치를 유지한 채 excluded로 뒤집혀 취소선으로 렌더링된다(UI 변경 없음).
+    // 개정 2026-12-14 §2 — 이 통합은 **표시** 정리이고, 개수는 URL 정체성으로만
+    // 센다(`countDistinctVerified`): 같은 URL이 라벨만 달리해 세 번 와도 1개다.
     const llmEntryCount = anchorSources.length - anchorWebEntries.length;
     const dedupKept: Array<{ label: string; url: string | null; web: boolean }> = [];
     const dedupLosers = new Map<AnchorSource, string>(); // 패배 항목 → 덧붙일 통합 문구
@@ -1422,31 +1438,51 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // 방법론상 다중 소스 규모가 수십 배 발산할 수 있으므로(예: 시장 정의 범위 차이)
     // 이 규칙은 앵커 산입에서 튀는 소스를 강제로 걸러내는 역할만 한다.
     // 통합 패배 항목은 중앙값 산정에서도 한 표가 아니다(위 통합의 취지 — 승자만 표).
-    const estimates = anchorSources
+    // 개정 2026-12-14 §2 — 중앙값·이상치 판정은 **검증된** 항목만 본다. 모델 기억이
+    // 섞이면 기억이 이상치 기준 자체를 흔들어, 근거 있는 항목이 기억에 맞춰
+    // 잘려나가거나 잘린 기억이 근거처럼 남는다.
+    const verifiedEntries = anchorSources.filter((s) => s.evidenceClass !== "recollection");
+    const estimates = verifiedEntries
       .filter((s) => !dedupLosers.has(s))
       .map((s) => s.estimate)
       .sort((a, b) => a - b);
     const median = estimates.length ? estimates[Math.floor(estimates.length / 2)] : 0;
     if (median > 0) {
-      for (const s of anchorSources) {
+      for (const s of verifiedEntries) {
         if (s.status === "consensus" && (s.estimate >= median * 3 || s.estimate <= median / 3)) {
           s.status = "excluded";
           s.note += ` — 중앙값($${median.toFixed(2)}B) 대비 3배 초과 편차로 자동 제외`;
         }
       }
     }
-    // 앵커는 제외 소스를 뺀 합의(consensus) 소스들의 평균으로 재계산한다 —
+    // 앵커는 제외 소스를 뺀 **검증된** 합의(consensus) 소스들의 평균으로 재계산한다 —
     // LLM이 제출한 total은 excluded 반영 여부를 보장할 수 없으므로 신뢰하지 않는다.
-    const consensusSources = anchorSources.filter((s) => s.status === "consensus");
+    // 3소스 규칙 (개정 2026-12-14 §3) — 서로 다른 검증 출처가 3개 이상일 때만
+    // 삼각검증이라 부른다. 2개는 교차 확인 부족, 1개는 교차 아님, 0개는 외부 소스가
+    // 없는 **모델 추정**이다. 0개일 때 모델 기억의 중앙값으로 떨어지는 것은 의도된
+    // 것이다: 대안인 r2(median || 1.0)의 1.0은 시장 규모가 아닌 자리표시자를 앵커로
+    // 세워 모든 셀을 그 허구에서 파생시키므로, 명시적으로 "모델 추정"이라고 말하는
+    // 편이 정직하다(DEC-20261214-08 §3). 어느 경우에도 기억은 출처로 세지 않는다.
+    const consensusSources = anchorSources.filter(
+      (s) => s.status === "consensus" && s.evidenceClass !== "recollection",
+    );
+    const recollectionModelEstimate = medianOf(
+      anchorSources
+        .filter((s) => s.evidenceClass === "recollection" && s.status === "consensus" && !dedupLosers.has(s))
+        .map((s) => s.estimate),
+    );
     const anchorTotal = consensusSources.length
       ? r2(consensusSources.reduce((a, s) => a + s.estimate, 0) / consensusSources.length)
-      : r2(median || 1.0);
+      : r2(median || recollectionModelEstimate || 1.0);
+    const distinctVerified = countDistinctVerified(consensusSources);
+    const evidenceLabel = anchorEvidenceLabel(distinctVerified);
     // ── 권역 prior — 앵커의 증거 풀에서 가장 가까운 출처 하나로 내려간다 ──
     // design 2026-12-14-region-share-benchmark-prior (사용자 판정 2026-12-14).
     // 후보 풀은 방금 만든 step 2 증거 풀 그 자체다(중복 통합·이상치 제외 **이전**
     // 전 출처 — D3): 중복 패배·이상치 제외 출처도 후보로 남아 R1에서 최하위가 될
     // 뿐, 풀에서 사라지면 "왜 1순위가 아닌가"를 재계산할 수 없다. 평균은 금지
     // (D7)이고, 자격 통과 출처가 없으면 uniform 폴백이 아니라 state:"none"이다.
+    // 모델 기억은 tier 2로 내린다(개정 2026-12-14 §2 — 하류 수치의 근거가 될 수 없다).
     const priorPool: RegionPriorCandidate[] = anchorSources.map((s, i) => ({
       label: s.label,
       url: s.sourceUrl ?? null,
@@ -1456,7 +1492,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       regionSplit: s.regionSplit ?? null,
       regionSplitBasis: s.regionSplitBasis ?? null,
       regionSplitMap: s.regionSplitMap ?? null,
-      consensusTier: dedupLosers.has(s) ? 1 : s.status === "excluded" ? 2 : 0,
+      consensusTier: dedupLosers.has(s) ? 1 : s.evidenceClass === "recollection" || s.status === "excluded" ? 2 : 0,
       web: i >= llmEntryCount,
       poolIndex: i,
     }));
@@ -1465,14 +1501,14 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       industry,
       2,
       "기준 시장규모 산정",
-      `앵커 $${anchorTotal.toFixed(2)}B, 소스 ${anchorSources.length}개(제외 ${anchorSources.filter((s) => s.status === "excluded").length}개). LLM 추정 — 검증 전.`,
+      `앵커 $${anchorTotal.toFixed(2)}B, 소스 ${anchorSources.length}개(제외 ${anchorSources.filter((s) => s.status === "excluded").length}개), 서로 다른 검증 출처 ${distinctVerified}개. LLM 추정 — 검증 전.`,
     );
-    // 실질 단일 소스 가드 (design 2026-12-11-anchor-source-dedup) — 중복 통합과
-    // 이상치 제외를 거쳐 합의 소스가 2개 미만이면 이 평균은 다중 소스 교차가
-    // 아니다(1개·0개 모두 포함 — 0개 폴백 r2(median || 1.0)은 위에서 불변).
+    // 3소스 규칙 라벨 (개정 2026-12-14 §3) — 중복 통합과 이상치 제외를 거친
+    // **서로 다른 검증 출처** 수가 앵커의 강도를 말한다. 옛 "2개 미만" 가드를
+    // 네 라벨로 대체했다: 같은 문서를 세 번 인용해도 3개가 되지 않는다(§4).
     // 요약 본문은 LLM이 다시 쓰므로 저장된 요약 문자열에 직접 덧붙인다 —
-    // 문구가 재작성에 뭉개지지 않고 단일 출처 수치임이 보장된다.
-    if (consensusSources.length < 2) s2.summary += " 실질 단일 소스 — 교차 아님";
+    // 문구가 재작성에 뭉개지지 않고 근거 강도가 보존된다.
+    s2.summary += ` ${evidenceLabel}`;
     stepSummaries.push({
       step: 2,
       ...s2,
@@ -2467,18 +2503,17 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // 섹션별 등급은 산출 특성에서 결정론적으로 부여한다: LLM 추정 파이프라인의
     // 정량 섹션은 검증 전이므로 C 상·하한, 웹 리서치 기반 정성 섹션은 B-.
     // R8 (v1.3.0) — 검색 접지된 정량 섹션은 한 계단 상승(앵커 C→B-, 셀별 CAGR
-    // C-→C)하고 노트는 솔직하게 쓴다("웹 검색 N건 기반 — 원문 확인 전"). 폴백
-    // 섹션은 현재 등급·노트 유지. 웹 스니펫은 미검증 출처므로 B-가 상한이다 —
-    // A 절대 불가(RAG 캡 프레이밍 유지).
-    const anchorWebGroundedCount = anchorWebEntries.filter((s) => s.status === "consensus").length;
+    // C-→C)하고 노트는 솔직하게 쓴다. 폴백 섹션은 현재 등급·노트 유지.
+    // 개정 2026-12-14 §3 — 상승 근거는 행 수가 아니라 **서로 다른 검증 출처 수**다.
+    // 같은 문서를 세 번 인용한 앵커는 3건이 아니라 1건이며, 노트도 그 라벨을 쓴다.
     const sectionConfidence: SizingMatrix["sectionConfidence"] = [
-      anchorWebGroundedCount > 0
+      distinctVerified > 0
         ? {
             section: "기준 시장규모 (앵커)",
             grade: "B-",
-            note: `웹 검색 ${anchorWebGroundedCount}건 기반 — 원문 확인 전`,
+            note: `${evidenceLabel} — 웹 검색 ${distinctVerified}건 기반, 원문 확인 전`,
           }
-        : { section: "기준 시장규모 (앵커)", grade: "C", note: "LLM 추정 다중 소스 — 벤더 리포트 원문 대조 전" },
+        : { section: "기준 시장규모 (앵커)", grade: "C", note: `${evidenceLabel} — 벤더 리포트 원문 대조 전` },
       // 권역·세그먼트 배분 등급 (design 2026-12-14-region-share-benchmark-prior
       // §6.4 / D16): prior를 한 출처에서 채택했고 불일치가 없으면 한 계단 상승
       // (`C-` → `B-`), 그 밖(conflict·none)은 `C-` 유지. 근거가 붙은 층과 안 붙은
@@ -2549,6 +2584,10 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       anchor: {
         sources: anchorSources,
         total: anchorTotal,
+        // 3소스 규칙 (개정 2026-12-14 §3) — 서로 다른 검증 출처 수는 앵커의
+        // 근거 강도 그 자체이므로 버전 스냅샷과 함께 저장한다. 소비자(요약·UI·
+        // 하류 프롬프트)는 행 수가 아니라 이 수로 말한다.
+        distinctVerified,
         ...(anchorExternalReferenceMatch ? { externalReferenceMatch: anchorExternalReferenceMatch } : {}),
         // 권역 prior 하강 기록 (design 2026-12-14-region-share-benchmark-prior §4.2)
         // — 매트릭스 페이로드가 이미 버전 불변 스냅샷이므로 "이 버전이 무엇을 근거로
@@ -2810,4 +2849,11 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
 
 function r2(v: number): number {
   return Math.round(v * 100) / 100;
+}
+
+/** 중앙값 — 모델 추정(기억)의 중심값과 검증 출처의 이상치 기준에 같은 규칙을 쓴다. */
+function medianOf(values: readonly number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
 }
