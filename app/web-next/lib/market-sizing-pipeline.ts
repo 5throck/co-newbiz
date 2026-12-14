@@ -74,6 +74,7 @@ import {
   applyRegionPrior,
   buildReasonReaskNote,
   buildRegionPriorPromptBlock,
+  composeRegionNote,
   PRIOR_REGION_CODES,
   regionPriorLimitation,
   regionPriorSummaryLine,
@@ -1537,8 +1538,10 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // design 2026-12-12-step3-4-reconciliation — step 3의 가중치·믹스는 표기용이
     // 아니라 기준선 셀을 기계적으로 구성하는 단일 구조 사슬이다(배분 표·점유율
     // 파이·셀이 같은 점유율을 보여줘야 한다 — 두 표면이 서로 어긋나는 결함의 제거).
-    // evenSharePct는 **표시용 기준점**일 뿐 저장 값이 될 수 없다 — 각 가중치가
-    // 균등 분배에서 얼마나 떨어져 있는지 말하는 비교 대상이다(폴백 아님).
+    // evenSharePct는 **표시용 기준점**일 뿐 저장 값이 될 수 없다 — 이제 문장에서
+    // 쓰는 곳은 하나뿐이다: 실제 균등 폴백 산출물(레거시 행)의 잔재를 그렇게
+    // 부르는 자리(`composeRegionNote`의 legacy_uniform). 정상 산출의 문장은 균등
+    // 분배를 언급하지 않는다(§5.6 Amendment 2026-12-14b).
     const evenSharePct = Math.round(100 / REGIONS.length);
     const round3 = (v: number): number => Math.round(v * 1000) / 1000;
     // 모델이 쓴 근거 문장을 원문으로 보관한다 — 편차 판정(§5.4 하한)의 대상은
@@ -1596,31 +1599,28 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
           // 근거를 요구하지 않는다(D11).
           if (overSet.has(r.code)) r.weightAdjustmentReason = modelAdjustment[r.code];
         }
-        // 권역별 기계 산출 노트 (Amendment 2026-12-12 §1·§2) — 이 권역의 가중치가
-        // 무엇이고, 어떻게 얻어졌으며, 셀이 앵커 × 가중치 × 믹스로 구성된다는 사실.
-        // 뒤에 prior 절, LLM 근거 문장, 검증 전 접미가 온다 — 기계 절은 "어떻게"만
-        // 말하고 근거 제시로 읽혀서는 안 된다.
-        const delta = round3(r.weight - evenSharePct);
+        // 권역별 기계 산출 노트 (design 2026-12-12-s1-consistency §5.6, Amendment
+        // 2026-12-14b) — 이 권역의 가중치가 무엇이고 **어디서 왔는지**로 문장이
+        // 시작한다. 균등 분배는 실제 균등 폴백 산출물일 때만 언급한다(문장 조립은
+        // `composeRegionNote`가 소유한다 — 가중치 기원은 basis가 결정하고, 모델의
+        // 문장은 뒤에 붙기만 한다).
         const weightOrigin =
           r.weight === 0
             ? "명시적 0% — 모델이 이 권역을 다루지 않는다고 응답"
             : allocExcerpts.length
               ? "웹 발췌 맥락 기반 LLM 추정"
               : "발췌 없음 — 맥락 없이 LLM 추정";
-        // prior 절(design §6.3) — 인용인지 조정인지, 얼마나 벗어났는지. 근거가
-        // 붙지 않은 임계 초과 이탈은 "근거 미제시"라고 값 옆에서 말한다.
-        const priorClause =
-          a?.priorWeight !== undefined && a.weightDeviationPp !== undefined
-            ? a.weightBasis === "prior"
-              ? ` · 외부 prior 인용 — ${regionPrior.selected?.label ?? "prior"} ${a.priorWeight}%`
-              : ` · 외부 prior ${a.priorWeight}% 대비 ${a.weightDeviationPp > 0 ? "+" : ""}${a.weightDeviationPp}%p(${a.weightBasis === "model_unexplained" ? "근거 미제시" : "모델 조정"})`
-            : "";
-        r.adjustment =
-          `기계 산출: 가중치 ${r.weight}% — 균등 분배 ${evenSharePct}% 대비 ${delta === 0 ? "동일" : `${delta > 0 ? "+" : ""}${delta}%p`}` +
-          ` · ${weightOrigin}` +
-          priorClause +
-          ` · 앵커 $${anchorTotal.toFixed(2)}B × 가중치×믹스로 기준선 셀 구성(소수 3자리 반올림)` +
-          ` — ${modelAdjustment[r.code]} — 검증 전`;
+        r.adjustment = composeRegionNote({
+          weight: r.weight,
+          basis: a?.weightBasis ?? "ungrounded",
+          priorWeight: a?.priorWeight,
+          weightDeviationPp: a?.weightDeviationPp,
+          prior: regionPrior,
+          weightOrigin,
+          evenSharePct,
+          anchorTotal,
+          modelSentence: modelAdjustment[r.code],
+        });
       }
       return { regions: built, structure, application, rawWeightSum };
     };

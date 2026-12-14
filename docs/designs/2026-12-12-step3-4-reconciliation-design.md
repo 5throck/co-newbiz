@@ -276,6 +276,13 @@ suffix follow:
 
 - `{w}` is the **normalized** stored weight (3 decimals); `{±N%p}` is its delta to the
   uniform prior `U`.
+  **Superseded in part (2026-12-14b)**: the first clause's reference point is no longer
+  the uniform share. The note now opens with the weight's actual basis
+  (`앵커 근거 {출처}의 권역 분해 {p}% 인용` / `… 대비 {±d}%p(모델 조정)` /
+  `근거 미제시` / `앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정`) and
+  keeps the even-split wording only for a legacy uniform-fallback artifact — see
+  `docs/designs/2026-12-12-s1-consistency-design.md` §5.6, Amendment 2026-12-14b. The
+  text below is the historical record of the 2026-12-12 composition, kept unchanged.
 - `{weight origin}` is one of: `웹 발췌 맥락 기반 LLM 추정` (allocExcerpts present),
   `발췌 없음 — 맥락 없이 LLM 추정` (allocExcerpts empty), `미응답·무효 가중치 — 균등
   {U}% 폴백` (region missing or weight invalid), `step 3 미응답 — 균등 {U}% 폴백`

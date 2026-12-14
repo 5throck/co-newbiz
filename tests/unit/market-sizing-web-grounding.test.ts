@@ -982,12 +982,14 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const { aid } = insertAnalysis("권역 폴백 노트 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const regions = payloadOf(aid).matrix.regions as Array<{ code: string; adjustment: string }>;
-    // Amendment 2026-12-12 §1·§2 — 기계 절이 먼저("어떻게"), LLM 근거 또는 근거 미제공
-    // 마커(기존 문구 바이트 동일)와 검증 전 접미가 뒤따른다("왜").
+    // §5.6 Amendment 2026-12-14b — 기계 절이 먼저("어떻게"), 그다음 가중치가 실제로
+    // 어디서 왔는지(이 실행은 권역 prior가 없어 ungrounded), LLM 근거 또는 근거 미제공
+    // 마커와 검증 전 접미가 뒤따른다("왜"). 균등 분배는 더 이상 비교 기준이 아니다.
     const china = regions.find((r) => r.code === "china")?.adjustment ?? "";
     expect(china).toMatch(
-      /^기계 산출: 가중치 [\d.]+% — 균등 분배 17% 대비 [+-]\d+(\.\d+)?%p · 발췌 없음 — 맥락 없이 LLM 추정 · 앵커 \$12\.00B × 가중치×믹스로 기준선 셀 구성\(소수 3자리 반올림\) — 스텁 배분 — 검증 전$/,
+      /^기계 산출: 가중치 [\d.]+% — 앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정 · 발췌 없음 — 맥락 없이 LLM 추정 · 앵커 \$12\.00B × 가중치×믹스로 기준선 셀 구성\(소수 3자리 반올림\) — 스텁 배분 — 검증 전$/,
     );
+    expect(china).not.toContain("균등 분배");
     for (const r of regions.filter((x) => x.code !== "china")) {
       expect(r.adjustment.endsWith(" — 근거 미제공 — LLM 추정 가중치, 인접 공시 프록시 검증 필요 — 검증 전")).toBe(
         true,
@@ -999,7 +1001,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     }
     // 노트의 가중치는 정규화 뒤 값이다 — 합계 100이므로 정규화 없이 원문 그대로.
     expect(regions.find((r) => r.code === "europe")?.adjustment).toContain(
-      "기계 산출: 가중치 14% — 균등 분배 17% 대비 -3%p · 발췌 없음 — 맥락 없이 LLM 추정",
+      "기계 산출: 가중치 14% — 앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정 · 발췌 없음 — 맥락 없이 LLM 추정",
     );
     // 근거처럼 읽히는 구 자리표시자("LLM 추정 배분")는 adjustment 필드에 더 이상 없다.
     expect(regions.every((r) => !r.adjustment.includes("LLM 추정 배분"))).toBe(true);
@@ -1880,9 +1882,11 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const withExcerpts = payloadOf(aid).matrix.regions as StoredRegion[];
     const china = withExcerpts.find((r) => r.code === "china")?.adjustment ?? "";
     expect(china).toMatch(
-      /^기계 산출: 가중치 30% — 균등 분배 17% 대비 \+13%p · 웹 발췌 맥락 기반 LLM 추정 · 앵커 \$[\d.]+B × 가중치×믹스로 기준선 셀 구성\(소수 3자리 반올림\) — 스텁 배분 — 검증 전$/,
+      /^기계 산출: 가중치 30% — 앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정 · 웹 발췌 맥락 기반 LLM 추정 · 앵커 \$[\d.]+B × 가중치×믹스로 기준선 셀 구성\(소수 3자리 반올림\) — 스텁 배분 — 검증 전$/,
     );
-    expect(withExcerpts.find((r) => r.code === "latam_row")?.adjustment).toContain("대비 -9%p · 웹 발췌 맥락 기반");
+    expect(withExcerpts.find((r) => r.code === "latam_row")?.adjustment).toContain(
+      "외부 벤치마크 없음 — 모델 추정 · 웹 발췌 맥락 기반",
+    );
     // 어긋난 계약(Σ = 102)에서 노트의 가중치는 정규화 뒤 값이다(원문 29 가 아니라 28.431).
     llmStub.json = stubWith(
       REGION_CODES.map((code) => ({
@@ -1898,7 +1902,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     await expect(runSizingPipeline(db, aid2)).resolves.toBeUndefined();
     const noExcerpts = payloadOf(aid2).matrix.regions as StoredRegion[];
     expect(noExcerpts.find((r) => r.code === "china")?.adjustment).toContain(
-      "기계 산출: 가중치 28.431% — 균등 분배 17% 대비 +11.431%p · 발췌 없음 — 맥락 없이 LLM 추정",
+      "기계 산출: 가중치 28.431% — 앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정 · 발췌 없음 — 맥락 없이 LLM 추정",
     );
     // 모든 노트는 기계 산출문으로 시작하고 검증 전 접미로 끝난다 — 셀 점유율과의 정합은
     // 주장하지 않는다("반올림"까지만).

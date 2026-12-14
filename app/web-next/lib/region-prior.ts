@@ -777,6 +777,102 @@ export function regionPriorLimitation(prior: RegionPrior): string | null {
   return null;
 }
 
+// ── The region note ('주요 조정') — the sentence must LEAD with the basis ─────
+// design 2026-12-12-s1-consistency §5.6, Amendment 2026-12-14b. The previous
+// composition opened with `균등 분배 17% 대비 ±N%p`, which reads as "a uniform
+// allocation that was then adjusted" — false for every row whose weight is a
+// quotation from the anchor's own evidence (`prior`) or an estimate benchmarked
+// against it. The number was right; the sentence misrepresented the basis. The
+// uniform comparison survives ONLY where it is the truth: a legacy
+// uniform-fallback artifact (the read-time detector's signature).
+export type RegionNoteBasis = WeightBasis | "legacy_uniform";
+
+export interface RegionNoteInput {
+  /** The stored (normalized, 3-dp) weight — never a pre-normalization value. */
+  weight: number;
+  basis: RegionNoteBasis;
+  priorWeight?: number;
+  weightDeviationPp?: number;
+  /** The adopted prior — its label (and year, when stored) is named in the note. */
+  prior?: Pick<RegionPrior, "state" | "selected" | "conflictWith">;
+  /** How the model produced the weight. Omitted for a quotation (`prior`) and for
+   *  a fallback artifact — in both cases the model did not choose the number. */
+  weightOrigin?: string;
+  /** The display-only uniform reference; used by the legacy branch alone. */
+  evenSharePct: number;
+  anchorTotal: number;
+  /** The model's own one-sentence reason — appended, never rewritten (§5.6). */
+  modelSentence: string;
+}
+
+const signedPp = (v: number): string => `${v > 0 ? "+" : ""}${round3v(v)}%p`;
+
+/** `label (year)` when the year was stored, the bare label otherwise — never a
+ *  guessed year (the source record's null means unknown, not "this year"). */
+const priorSourceName = (prior: RegionNoteInput["prior"]): string | null => {
+  const s = prior?.selected;
+  if (!s?.label) return null;
+  return isFiniteNum(s.year) ? `${s.label} (${s.year})` : s.label;
+};
+
+/**
+ * One sentence per row of the region table's '주요 조정' column. Mechanical first
+ * ("기계 산출: 가중치 …"), then WHERE the weight came from — and only the basis
+ * that actually produced it:
+ *   prior             → quoted from the named source's split
+ *   model             → moved from the named split, reason supplied
+ *   model_unexplained → moved from the named split, NO reason supplied
+ *   ungrounded        → no source near the anchor carried a split at all
+ *   legacy_uniform    → the even split was a FALLBACK, not an adjustment
+ * A conflict run must not read as a single agreed source (§6.2 chip).
+ */
+export function composeRegionNote(input: RegionNoteInput): string {
+  const src = priorSourceName(input.prior);
+  const p = input.priorWeight;
+  const d = input.weightDeviationPp;
+  const hasPrior = isFiniteNum(p) && isFiniteNum(d);
+  let basisClause: string;
+  switch (input.basis) {
+    case "prior":
+      basisClause = hasPrior
+        ? `앵커 근거 ${src ?? "채택 출처"}의 권역 분해 ${p}% 인용(편차 ${signedPp(d)})`
+        : "앵커 근거의 권역 분해 인용 — 편차 기록 없음";
+      break;
+    case "model":
+      basisClause = hasPrior
+        ? `앵커 근거 ${src ?? "채택 출처"}의 권역 분해 ${p}% 대비 ${signedPp(d)}(모델 조정)`
+        : `채택 출처 ${src ?? "앵커 근거"}에 이 권역 분해가 없어 외부 대조 없는 모델 추정`;
+      break;
+    case "model_unexplained":
+      basisClause = hasPrior
+        ? `앵커 근거 ${src ?? "채택 출처"}의 권역 분해 ${p}% 대비 ${signedPp(d)} — 근거 미제시`
+        : "앵커 근거의 권역 분해 대비 이탈 — 근거 미제시";
+      break;
+    case "ungrounded":
+      basisClause = "앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정";
+      break;
+    case "legacy_uniform":
+      basisClause = `균등 분배 ${input.evenSharePct}% 폴백 산출물 — 조정 아님(이전 버전이 응답 없는 권역을 균등값으로 메운 잔재)`;
+      break;
+  }
+  // A quotation and a fallback artifact have no model-estimate origin to state.
+  const originClause =
+    input.weightOrigin && input.basis !== "prior" && input.basis !== "legacy_uniform" ? ` · ${input.weightOrigin}` : "";
+  // §6.2 chip — '복수 근거 불일치' means the adopted split is ONE of two that
+  // disagree, so the note says so instead of implying a settled single source.
+  const conflictClause =
+    input.prior?.state === "conflict"
+      ? ` · 복수 근거 불일치 — ${input.prior.conflictWith?.map((c) => c.label).join("/") || "다른 출처"}와 어긋남, 채택 출처 ${src ?? "위 출처"} 기준·사람 판정 대기`
+      : "";
+  return (
+    `기계 산출: 가중치 ${input.weight}% — ${basisClause}` +
+    originClause +
+    conflictClause +
+    ` · 앵커 $${input.anchorTotal.toFixed(2)}B × 가중치×믹스로 기준선 셀 구성(소수 3자리 반올림)` +
+    ` — ${input.modelSentence} — 검증 전`
+  );
+}
+
 /**
  * Is this matrix's uniform structure explained by a NAMED source (design §10 D15)?
  * A genuinely equal split is legitimate and must not be flagged as the
