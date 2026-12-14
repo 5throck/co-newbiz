@@ -6,6 +6,9 @@
 // 컴포넌트는 그 결과만 그린다 — 미리보기와 저장이 다른 수를 낼 수 없게 하는
 // 구조의 화면 쪽 절반이다.
 import type { CorrectionPreview } from "../../../lib/market-sizing.ts";
+// Project percentage standard (lib/format.ts PCT_DECIMALS, 2026-12-14) — the band
+// pairs, the allocation share and the cell CAGRs are fractions below.
+import { formatPct } from "../../../lib/format.ts";
 import { useTranslations } from "next-intl";
 import { describeCorrectionChange } from "./CorrectionHistory.tsx";
 import { StoredCagrValue } from "./StoredCagrValue.tsx";
@@ -38,7 +41,7 @@ export function CorrectionPreviewView({
   const hasBand = preview.cells.some((c) => c.band !== undefined);
   /** 밴드 한 쌍의 표기(%) — 오버라이드가 없는 쪽은 "기본"이다(제거 뒤도 여기다). */
   const bandText = (b: { down: number; up: number } | null | undefined): string =>
-    b ? `${(b.down * 100).toFixed(1)}% ~ ${(b.up * 100).toFixed(1)}%` : t("bandDefault");
+    b ? `${formatPct(b.down)} ~ ${formatPct(b.up)}` : t("bandDefault");
   return (
     <>
       <div className="summary-cards">
@@ -119,7 +122,7 @@ export function CorrectionPreviewView({
                 <td className={mono}>
                   {r.total2026From.toFixed(3)} → <strong>{r.total2026To.toFixed(3)}</strong>
                 </td>
-                <td className={mono}>{r.shareTo}%</td>
+                <td className={mono}>{formatPct(r.shareTo, { unit: "percent" })}</td>
               </tr>
             ))}
           </tbody>
@@ -153,9 +156,9 @@ export function CorrectionPreviewView({
                 </td>
                 <td className={mono}>
                   <strong className={c.cagr === c.cagrFrom ? "" : "text-[color:var(--accent)]"}>
-                    {(c.cagr * 100).toFixed(1)}%
+                    {formatPct(c.cagr)}
                   </strong>
-                  {(c.cagrFrom ?? c.cagr) !== c.cagr && ` (← ${((c.cagrFrom ?? c.cagr) * 100).toFixed(1)}%)`}
+                  {(c.cagrFrom ?? c.cagr) !== c.cagr && ` (← ${formatPct(c.cagrFrom ?? c.cagr)})`}
                 </td>
                 {hasBand && (
                   <td className={mono}>

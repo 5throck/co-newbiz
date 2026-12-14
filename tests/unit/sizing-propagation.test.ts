@@ -72,6 +72,11 @@ const NOW = new Date().toISOString();
 let cookie = "";
 
 beforeAll(async () => {
+  // 검색 시임 — 이 스위트는 어떤 경우에도 실검색을 하지 않는다. 파이프라인은 LLM
+  // 관문에 닿기 **전에** 가치사슬 리서치를 실행하므로(runSizingPipeline 1단계 앞),
+  // 시임이 없으면 DDG 폴백이 켜진 기계에서 실네트워크로 나가 30초 타임아웃이 된다.
+  // 성공 실행 케이스도 같은 값(미설정·빈 소스)을 쓴다.
+  setWebResearchOverrideForTests({ configured: false, sources: [] });
   await createUser(db, {
     userId: "prop-analyst",
     role: "analyst",
@@ -536,12 +541,10 @@ describe("④ 파이프라인 성공 실행 — 저장 트랜잭션 안의 사�
 
     llmStub.json = stubCompletion();
     llmStub.armed = true;
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
     try {
       await runSizingPipeline(db, b.aid);
     } finally {
       llmStub.armed = false;
-      setWebResearchOverrideForTests(null);
     }
 
     // 새 버전이 저장됐다(트랜잭션 하나).

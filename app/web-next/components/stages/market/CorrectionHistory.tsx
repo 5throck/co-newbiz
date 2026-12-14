@@ -15,6 +15,7 @@
 // 점유율·퇴화 그룹)는 **모든 보정에서** 다시 계산되는 고정 집합이므로(§5.3a)
 // 버전마다 한 줄로 적는다 — 지어내지 않고 설계가 정한 목록을 그대로 보인다.
 import type { MatrixCorrectionRecord, SizingMatrix } from "../../../lib/market-sizing.ts";
+import { formatPct } from "../../../lib/format.ts";
 import { useTranslations } from "next-intl";
 
 export interface CorrectionHistoryVersion {
@@ -61,7 +62,8 @@ export function describeCorrectionChange(
   return `${where}${String(c.from)} → ${String(c.to)}`;
 }
 
-const pct = (fraction: number): string => `${(Math.round(fraction * 1e5) / 1e3).toFixed(1)}%`;
+// 밴드 값은 소수(fraction)로 저장된다 — 표시 정밀도는 lib/format.ts가 소유한다.
+const pct = (fraction: number): string => formatPct(fraction);
 
 export function CorrectionHistory({ versions }: { versions: CorrectionHistoryVersion[] }) {
   const t = useTranslations("stages.s1.correctionHistory");

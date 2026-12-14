@@ -12,6 +12,8 @@
 // superseded) — the record markup is unchanged apart from the retired-policy
 // chip wording.
 import type { CalibrationEscalationRow } from "./types.ts";
+// Percentages follow the project display standard (lib/format.ts PCT_DECIMALS).
+import { formatPct } from "../../../lib/format.ts";
 import { useTranslations } from "next-intl";
 
 export function EscalationSection({ escalation }: { escalation: CalibrationEscalationRow | null }) {
@@ -23,10 +25,11 @@ export function EscalationSection({ escalation }: { escalation: CalibrationEscal
     <div className="mb-2 sizing-grade-card" aria-label={t("escalationApplicationRecord")}>
       <p className="mb-1 text-[length:var(--fs-caption)]">
         <span className="status-chip status-not-started mr-1">{t("escalationApplied")}</span>
-        <strong>{t("deterministicScaling")}</strong> {t("ourCagr")} {escalation.base_our_cagr_pct.toFixed(1)}% →{" "}
-        <strong>{escalation.scaled_cagr_pct.toFixed(1)}%</strong>
-        {t("externalReference2")} {escalation.external_cagr_pct.toFixed(1)}
-        {t("n085RemainingGap")} {escalation.residual_gap_pct}%)
+        <strong>{t("deterministicScaling")}</strong> {t("ourCagr")}{" "}
+        {formatPct(escalation.base_our_cagr_pct, { unit: "percent" })} →{" "}
+        <strong>{formatPct(escalation.scaled_cagr_pct, { unit: "percent" })}</strong>
+        {t("externalReference2")} {formatPct(escalation.external_cagr_pct, { unit: "percent", suffix: "" })}
+        {t("n085RemainingGap")} {formatPct(escalation.residual_gap_pct, { unit: "percent", suffix: "" })})
       </p>
       <p className="mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
         {tc("evidenceColon")} {escalation.rationale} — {escalation.decided_by} · {escalation.created_at.slice(0, 10)}
