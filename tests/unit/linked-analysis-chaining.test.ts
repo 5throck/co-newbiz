@@ -88,7 +88,7 @@ describe("POST /api/market-overview/analyses — serial queue", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: viewerCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: "테스트 산업" }),
+      body: JSON.stringify({ name_ko: "테스트 산업", market_geography: "global" }),
     });
     expect(res.status).toBe(403);
   });
@@ -100,7 +100,7 @@ describe("POST /api/market-overview/analyses — serial queue", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: linkedInd, after_analysis_id: rootAna, linked_relation: "전방" }),
+      body: JSON.stringify({ name_ko: linkedInd, after_analysis_id: rootAna, linked_relation: "전방", market_geography: "global" }),
     });
     expect(res.status).toBe(202);
     const body = await res.json();
@@ -117,13 +117,13 @@ describe("POST /api/market-overview/analyses — serial queue", () => {
     const first = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: linkedInd, after_analysis_id: rootAna }),
+      body: JSON.stringify({ name_ko: linkedInd, after_analysis_id: rootAna, market_geography: "global" }),
     });
     expect(first.status).toBe(202);
     const second = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: linkedInd, after_analysis_id: rootAna }),
+      body: JSON.stringify({ name_ko: linkedInd, after_analysis_id: rootAna, market_geography: "global" }),
     });
     expect(second.status).toBe(200);
     const body = await second.json();
@@ -135,7 +135,7 @@ describe("POST /api/market-overview/analyses — serial queue", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: "고아 산업", after_analysis_id: "nope" }),
+      body: JSON.stringify({ name_ko: "고아 산업", after_analysis_id: "nope", market_geography: "global" }),
     });
     expect(res.status).toBe(400);
 
@@ -144,7 +144,7 @@ describe("POST /api/market-overview/analyses — serial queue", () => {
     const res2 = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: "자기 참조 산업", after_analysis_id: selfAna }),
+      body: JSON.stringify({ name_ko: "자기 참조 산업", after_analysis_id: selfAna, market_geography: "global" }),
     });
     expect(res2.status).toBe(400);
   });
@@ -155,14 +155,14 @@ describe("POST /api/market-overview/analyses — serial queue", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: "후속 산업-앵커실패", after_analysis_id: failedAna }),
+      body: JSON.stringify({ name_ko: "후속 산업-앵커실패", after_analysis_id: failedAna, market_geography: "global" }),
     });
     expect(res.status).toBe(409);
 
     const res2 = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: "후속 산업-관계오류", linked_relation: "대체" }),
+      body: JSON.stringify({ name_ko: "후속 산업-관계오류", linked_relation: "대체", market_geography: "global" }),
     });
     expect(res2.status).toBe(400);
   });

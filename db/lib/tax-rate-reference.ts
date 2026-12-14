@@ -20,6 +20,13 @@ import type { Database } from "bun:sqlite";
 import { existsSync, readFileSync } from "node:fs";
 import * as yaml from "js-yaml";
 import { registryPath } from "./erp-reference.ts";
+import {
+  listEligibleStatementFacts,
+  isRatioEligible,
+  type StatementFactInput,
+} from "./financial-statement-facts.ts";
+import { convertStatementAmount } from "./financial-fx.ts";
+import type { FinancialSourceReasonCode } from "./financial-source-reason-codes.ts";
 
 export type TaxRateBasis = "bracket_estimate" | "top_bracket_fallback";
 export type TaxFallbackReasonCode = "tax_income_no_company" | "tax_income_no_financials" | "tax_income_not_positive";
@@ -313,6 +320,183 @@ export function lookupTaxableIncomeProxy(db: Database, companyId: string | null)
     fiscal_year: year,
     account: pick.ifrs_code === IFRS_PRETAX_INCOME ? "pretax_income" : "operating_income",
     ifrs_code: pick.ifrs_code,
+  };
+}
+
+// ── Overseas verified-statement taxable-income / effective-tax inputs (§6.1) ─
+
+export interface OverseasTaxableIncomeResult {
+  status: "found" | "no_financials" | "not_available";
+  value: number | null;
+  currency: string | null;
+  targetCurrency: string | null;
+  fiscalYear: number | null;
+  account: TaxIncomeAccount | null;
+  ifrs_code: string | null;
+  accountingStandard: string | null;
+  taxExpense: number | null;
+  /** taxExpense / pretax income (same currency + period); null when unavailable. */
+  effectiveTaxRate: number | null;
+  reasonCode: FinancialSourceReasonCode | null;
+  reason: string | null;
+  fx: { rate: number; rateDate: string; sourceSeriesId: string } | null;
+}
+
+const OVERSEAS_PRETAX = "ifrs-full_ProfitLossBeforeTax";
+const OVERSEAS_OPERATING = IFRS_OPERATING_INCOME;
+const OVERSEAS_TAX_EXPENSE = "ifrs-full_IncomeTaxExpenseContinuingOperations";
+
+export function lookupOverseasTaxableIncome(
+  db: Database,
+  companyId: string,
+  opts: {
+    expectedCurrency?: string | null;
+    targetCurrency?: string | null;
+    asOfDate?: string | null;
+    opportunityId?: string;
+    runId?: string;
+  } = {},
+): OverseasTaxableIncomeResult {
+  const base: OverseasTaxableIncomeResult = {
+    status: "no_financials",
+    value: null,
+    currency: null,
+    targetCurrency: null,
+    fiscalYear: null,
+    account: null,
+    ifrs_code: null,
+    accountingStandard: null,
+    taxExpense: null,
+    effectiveTaxRate: null,
+    reasonCode: null,
+    reason: null,
+    fx: null,
+  };
+  const facts = listEligibleStatementFacts(db, {
+    companyId,
+    accountCode: undefined,
+    monetaryOnly: true,
+  }).filter((f) => isRatioEligible(f));
+  const relevant = facts.filter(
+    (f) => f.accountCode === OVERSEAS_PRETAX || f.accountCode === OVERSEAS_OPERATING || f.accountCode === OVERSEAS_TAX_EXPENSE,
+  );
+  if (relevant.length === 0) {
+    return { ...base, reason: "no verified overseas statement facts for income accounts", reasonCode: null };
+  }
+  const currencies = [...new Set(relevant.map((f) => f.currency))];
+  if (currencies.length > 1) {
+    return {
+      ...base,
+      currency: currencies[0] ?? null,
+      status: "not_available",
+      reasonCode: "CURRENCY_MISMATCH",
+      reason: "income facts span multiple currencies",
+    };
+  }
+  const currency = currencies[0] ?? null;
+  const expected = opts.expectedCurrency?.trim().toUpperCase() ?? null;
+  if (expected && currency !== expected) {
+    return {
+      ...base,
+      currency,
+      status: "not_available",
+      reasonCode: "CURRENCY_MISMATCH",
+      reason: `expected ${expected}, facts are ${currency}`,
+    };
+  }
+  const isAnnual = (f: StatementFactInput): boolean =>
+    f.periodKind !== "instant" &&
+    (f.fiscalPeriod === "FY" || (f.durationDays !== null && f.durationDays >= 350 && f.durationDays <= 380));
+  const annual = relevant.filter(isAnnual);
+  if (annual.length === 0) {
+    return {
+      ...base,
+      currency,
+      status: "not_available",
+      reasonCode: "PARTIAL_COVERAGE",
+      reason: "no annual income statement facts",
+    };
+  }
+  const byYear = new Map<number, Record<string, StatementFactInput>>();
+  for (const f of annual) {
+    const slot = byYear.get(f.fiscalYear) ?? {};
+    const prev = slot[f.accountCode];
+    if (!prev || f.periodEnd > prev.periodEnd) slot[f.accountCode] = f;
+    byYear.set(f.fiscalYear, slot);
+  }
+  const years = [...byYear.keys()].sort((a, b) => b - a);
+  let pick: { year: number; fact: StatementFactInput; account: TaxIncomeAccount } | null = null;
+  for (const y of years) {
+    const slot = byYear.get(y)!;
+    if (slot[OVERSEAS_PRETAX]) {
+      pick = { year: y, fact: slot[OVERSEAS_PRETAX], account: "pretax_income" };
+      break;
+    }
+    if (slot[OVERSEAS_OPERATING]) {
+      pick = { year: y, fact: slot[OVERSEAS_OPERATING], account: "operating_income" };
+      break;
+    }
+  }
+  if (!pick) {
+    return {
+      ...base,
+      currency,
+      status: "not_available",
+      accountingStandard: relevant[0]?.accountingStandard ?? null,
+      reasonCode: "PARTIAL_COVERAGE",
+      reason: "neither pre-tax nor operating income facts are available",
+    };
+  }
+  const slot = byYear.get(pick.year)!;
+  const taxFact = slot[OVERSEAS_TAX_EXPENSE] ?? null;
+  let convertFactor = 1;
+  let fx: { rate: number; rateDate: string; sourceSeriesId: string } | null = null;
+  let targetCurrency = currency;
+  const wanted = opts.targetCurrency?.trim().toUpperCase() ?? null;
+  if (wanted && wanted !== currency) {
+    const conv = convertStatementAmount({
+      amount: 1,
+      fromCurrency: currency!,
+      toCurrency: wanted,
+      asOfDate: opts.asOfDate,
+      db,
+      opportunityId: opts.opportunityId,
+      runId: opts.runId,
+    });
+    if (!conv.ok) {
+      return {
+        ...base,
+        currency,
+        targetCurrency: wanted,
+        status: "not_available",
+        reasonCode: "FX_RATE_MISSING",
+        reason: conv.detail,
+      };
+    }
+    convertFactor = conv.rate;
+    fx = { rate: conv.rate, rateDate: conv.rateDate, sourceSeriesId: conv.sourceSeriesId };
+    targetCurrency = wanted;
+  }
+  const income = pick.fact.value * (pick.fact.unitScale || 1);
+  const taxExpenseRaw = taxFact ? taxFact.value * (taxFact.unitScale || 1) : null;
+  const effectiveTaxRate =
+    taxExpenseRaw !== null && taxFact?.currency === pick.fact.currency && pick.fact.accountingStandard === taxFact.accountingStandard && income !== 0
+      ? taxExpenseRaw / income
+      : null;
+  return {
+    status: "found",
+    value: income * convertFactor,
+    currency,
+    targetCurrency,
+    fiscalYear: pick.year,
+    account: pick.account,
+    ifrs_code: pick.fact.accountCode,
+    accountingStandard: pick.fact.accountingStandard,
+    taxExpense: taxExpenseRaw === null ? null : taxExpenseRaw * convertFactor,
+    effectiveTaxRate,
+    reasonCode: null,
+    reason: null,
+    fx,
   };
 }
 

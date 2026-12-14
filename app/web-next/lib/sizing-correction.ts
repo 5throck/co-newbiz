@@ -14,6 +14,7 @@
 // 쓰므로 **클라이언트에서 import하지 않는다** — 계약 타입은 market-sizing.ts에 있다.
 import {
   type CagrBand,
+  type ConsistencyWarning,
   type CorrectionPreview,
   type CorrectionPreviewCell,
   type CorrectionPreviewRegion,
@@ -25,6 +26,9 @@ import {
   bandFor,
   checkBandOverride,
   checkMatrixConsistency,
+  checkMatrixConsistencyDetailed,
+  checkMatrixPinningGates,
+  checkSectionScope,
   checkSegmentAxis,
   markDegenerateRegions,
   segmentsOf,
@@ -78,6 +82,9 @@ export interface CorrectionRequest {
   by: string;
   /** ISO 시각 — 기록·문구에 그대로 실린다. */
   at: string;
+  /** D-8 two modes: keep pinning (default) or unpin (explicit confirm + reason). */
+  mode?: "keep" | "unpin";
+  confirm?: boolean;
 }
 
 export interface CorrectionOutcome {
@@ -91,6 +98,13 @@ export interface CorrectionOutcome {
   /** 저장 전 정합 점검 결과 — 비어 있지 않으면 저장하면 안 된다. */
   violations: CorrectionViolation[];
   preview: CorrectionPreview;
+  /** Typed warnings (R-13). */
+  warnings: ConsistencyWarning[];
+  /** Sections implicated by SECTION_SCOPE violations. */
+  sections: string[];
+  /** True when this correction used the explicit unpin mode. */
+  unpinned: boolean;
+  unpinReason?: string;
 }
 
 export type CorrectionResult =
@@ -783,13 +797,77 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
   // 27,586건 보정 실측에서 불일치 0건). 그러니 정상 매트릭스가 잔여 패스 때문에
   // 거부되는 일은 없고, 쓰기 경로는 "자기가 저장할 값"을 판정한다. 이 성질은
   // tests/unit/sizing-correction.test.ts의 잔여 패스 회귀 테스트가 고정한다.
+  const detailedConsistency = checkMatrixConsistencyDetailed(matrix);
+  const warnings: ConsistencyWarning[] = [...detailedConsistency.warnings];
   const violations: CorrectionViolation[] = [
-    ...checkMatrixConsistency(matrix),
+    ...detailedConsistency.violations,
     ...checkSegmentAxis(matrix).map((v) => ({ ...v, code: "SEGMENT_AXIS" })),
   ];
+  const unpinMode = req.mode === "unpin";
+  let unpinned = false;
+  if (base.sourcePinning) {
+    if (unpinMode) {
+      // D-8 mode 2 — deliberate unpin: state unpinned, coherence not_applicable
+      // with the reason, never "pass". Not a violation; no failure-store row.
+      matrix.sourcePinning = {
+        ...base.sourcePinning,
+        state: "unpinned",
+        coherence: {
+          ...(base.sourcePinning.coherence ?? { status: "not_applicable" }),
+          status: "not_applicable",
+          reason: req.reason,
+        },
+        waived: false,
+        waiver: base.sourcePinning.waiver ?? null,
+      };
+      unpinned = true;
+    } else {
+      // D-8 mode 1 — keep pinning: anchor invariant + coherence / country /
+      // section-scope gates re-run on the corrected matrix.
+      const gate = checkMatrixPinningGates(matrix, { mode: "keep" });
+      const updatedPin = {
+        ...base.sourcePinning,
+        ...(gate.coherence ? { coherence: gate.coherence } : {}),
+        ...(gate.degraded
+          ? {
+              state: "degraded" as const,
+              degradation: gate.degradation ?? {
+                code: "segment_source_divergence",
+                detail: "세그먼트 출처 성장률과 primary 전망/성장률이 어긋남",
+              },
+            }
+          : {}),
+      };
+      matrix.sourcePinning = updatedPin;
+      for (const v of gate.violations) violations.push({ code: v.code, detail: v.detail });
+      warnings.push(...(gate.warnings as ConsistencyWarning[]));
+    }
+  }
+  const sectionScope = checkSectionScope(matrix);
+  for (const v of sectionScope) {
+    violations.push({ code: v.code, detail: v.detail, ...(v.segment ? { segment: v.segment } : {}) });
+  }
+  warnings.push(...sectionScope.warnings);
+  if (warnings.length > 0) {
+    matrix.consistency = {
+      ...matrix.consistency,
+      warnings: [...(base.consistency?.warnings ?? []), ...warnings].filter(
+        (w, i, arr) => arr.findIndex((x) => x.code === w.code && x.detail === w.detail) === i,
+      ),
+    };
+  }
+  const sections = sectionScope.sections;
+  const remedy = "입력(앵커·가중치·믹스·CAGR)을 조정해 다시 제출하세요 — 서버는 셀을 대신 고치지 않습니다.";
 
   // 7) 페이로드 — 요약·스코프는 유지하고 기계 사실만 덧붙인다(§5.3b).
   const stepSummaries = (payloadIn.stepSummaries ?? []).map((s) => ({ ...s }));
+  if (unpinned) {
+    const fact = ` 사람 보정 v${req.new_version_no}: 고정 해제(unpin) — 사유: ${req.reason}`;
+    for (const step of [3, 4, 5]) {
+      const row = stepSummaries.find((s) => s.step === step);
+      if (row) row.summary += fact;
+    }
+  }
   const factSuffix = ` 사람 보정 v${req.new_version_no}: ${changeRecord.map(changePart).join("; ")} — 입력만 바꾸고 전부 재계산(정합 점검 통과 시 저장).`;
   for (const step of [3, 4, 5]) {
     const row = stepSummaries.find((s) => s.step === step);
@@ -902,6 +980,23 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
     },
     changes: changeRecord,
     consistency: violations,
+    warnings,
+    sections,
+    remedy,
   };
-  return { ok: true, outcome: { payload, matrix, record, changelog, violations, preview } };
+  return {
+    ok: true,
+    outcome: {
+      payload,
+      matrix,
+      record,
+      changelog,
+      violations,
+      preview,
+      warnings,
+      sections,
+      unpinned,
+      ...(unpinned ? { unpinReason: req.reason } : {}),
+    },
+  };
 }

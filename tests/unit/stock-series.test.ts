@@ -173,9 +173,9 @@ describe("migration 0187: backfill from raw_payload stock-master for flowing ser
     // Pre-state mirroring the live DB (verified 2026-11-02): stock-master records exist in raw_payload,
     // and the backfill must key on fact_market_observation data actually flowing.
     const srcId = (db.query("SELECT id FROM md_source WHERE code = 'krx'").get() as { id: string }).id;
-    db.run(
-      "INSERT INTO md_unit (id, code, dimension, si_coefficient, created_at) VALUES ('sser-u','krw','currency',1,'2026-11-01')",
-    );
+    // Migration 0215 seeds md_unit('seed_unit_krw', code='krw'); md_unit.code is
+    // UNIQUE, so use the seeded row instead of inserting a duplicate krw unit.
+    const unitId = (db.query("SELECT id FROM md_unit WHERE code = 'krw'").get() as { id: string }).id;
     db.run(
       "INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES ('sser-p','date','2026-10-01','2026-10-01',2026,'2026-11-01')",
     );
@@ -199,7 +199,7 @@ describe("migration 0187: backfill from raw_payload stock-master for flowing ser
     const flowing = (companyId: string) =>
       db.run(
         "INSERT INTO fact_market_observation (series_id, period_id, revision_no, value, unit_id, source_id, content_hash, fetched_at) VALUES (?,?,?,?,?,?,?,?)",
-        [`krx:stock:${companyId}:close`, "sser-p", 1, 1, "sser-u", srcId, "h", "2026-10-12"],
+        [`krx:stock:${companyId}:close`, "sser-p", 1, 1, unitId, srcId, "h", "2026-10-12"],
       );
     company("bf-kosdaq", "흐르는코스닥");
     company("bf-kospi", "흐르는코스피");

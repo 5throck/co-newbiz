@@ -7,6 +7,8 @@ import type { getDb } from "../../../db/client.ts";
 type Db = ReturnType<typeof getDb>;
 import { appendAudit } from "../../../db/lib/access-control.ts";
 import { CONVERGENCE_GOAL_PCT } from "./market-reference-staleness.ts";
+import { checkReferenceCoherence, type MarketGeography } from "./market-pinning.ts";
+import { parseMarketGeographyInput } from "./market-geography.ts";
 
 /** 수렴 목표선 — 상수 본체는 클라이언트에서도 쓰는
  * market-reference-staleness.ts에 있다(design
@@ -53,6 +55,190 @@ export interface ExternalReferenceRow {
   superseded_at: string | null;
   /** 폐기 시 후속 참조 id (평문 폐기는 NULL — 행은 지워지지 않는다). */
   superseded_by: string | null;
+  /** Market geography (migration 0212) — NULL = legacy unspecified (never inferred). */
+  market_geography?: "domestic" | "global" | null;
+  /** Reference's own base year / base size (migration 0212). */
+  base_year?: number | null;
+  base_size_b?: number | null;
+}
+
+export interface ExternalReferenceView extends Omit<ExternalReferenceRow, "market_geography"> {
+  /** Stored NULL geography presented as "unspecified" (never read as domestic). */
+  market_geography: MarketGeography | "unspecified" | null;
+  base_year: number | null;
+  base_size_b: number | null;
+  primaryEligible: boolean;
+  reason?: string;
+}
+
+/** Structural primary eligibility of a recorded reference (legacy read rules §9.2). */
+export function deriveReferenceView(row: ExternalReferenceRow): ExternalReferenceView {
+  const geography = row.market_geography === "domestic" || row.market_geography === "global" ? row.market_geography : "unspecified";
+  let primaryEligible = false;
+  let reason: string | undefined;
+  const baseYear = typeof row.base_year === "number" ? row.base_year : null;
+  const baseSize = typeof row.base_size_b === "number" ? row.base_size_b : null;
+  const extSize = typeof row.external_size_b === "number" ? row.external_size_b : null;
+  const extCagr = typeof row.external_cagr_pct === "number" ? row.external_cagr_pct : null;
+  const coherence = checkReferenceCoherence({
+    baseYear,
+    baseSizeB: baseSize,
+    externalSizeB: extSize,
+    targetYear: row.target_year,
+    externalCagrPct: extCagr,
+  });
+  if (baseSize !== null && baseSize > 0 && baseYear !== null) {
+    if (Math.abs(baseYear - 2026) > 4 && baseYear !== 2026) {
+      primaryEligible = false;
+      reason = "period_too_far";
+    } else if (coherence.applicable && !coherence.coherent) {
+      primaryEligible = false;
+      reason = "reference_incoherent";
+    } else {
+      primaryEligible = true;
+    }
+  } else if (extSize !== null && extSize > 0 && extCagr !== null && extCagr > 0) {
+    if (Math.abs(row.target_year - 2026) > 4 && row.target_year !== 2026) {
+      primaryEligible = false;
+      reason = "period_too_far";
+    } else {
+      primaryEligible = true;
+    }
+  } else if (extSize !== null && extSize > 0) {
+    reason = "reverse_projection_impossible";
+  } else {
+    reason = "no_size";
+  }
+  if (coherence.applicable && !coherence.coherent && !reason) reason = "reference_incoherent";
+  return {
+    ...row,
+    market_geography: geography,
+    base_year: baseYear,
+    base_size_b: baseSize,
+    primaryEligible,
+    ...(reason ? { reason } : {}),
+  };
+}
+
+export type ExternalReferenceValidation =
+  | {
+      ok: true;
+      value: {
+        source_label: string;
+        source_url: string | null;
+        target_year: number;
+        external_cagr_pct: number;
+        external_size_b: number | null;
+        market_geography: MarketGeography;
+        base_year: number | null;
+        base_size_b: number | null;
+      };
+    }
+  | { ok: false; status: number; code: string; message: string; details?: Record<string, unknown> };
+
+/** PUT contract validation (design §10.1 / §7.3). Pure — no DB. */
+export function validateExternalReferenceInput(body: unknown): ExternalReferenceValidation {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, status: 400, code: "source_required", message: "source_label is required — references without a source are not recorded." };
+  }
+  const b = body as Record<string, unknown>;
+  const label = typeof b.source_label === "string" ? b.source_label.trim() : "";
+  if (!label) {
+    return { ok: false, status: 400, code: "source_required", message: "source_label is required — references without a source are not recorded." };
+  }
+  const geo = parseMarketGeographyInput(b.market_geography);
+  if (!geo.ok) {
+    return { ok: false, status: 400, code: geo.code, message: geo.message };
+  }
+  if (typeof b.target_year !== "number" || !Number.isFinite(b.target_year) || b.target_year <= 2026) {
+    return { ok: false, status: 400, code: "year_required", message: "The target year must be after 2026." };
+  }
+  const targetYear = Math.round(b.target_year);
+
+  const cagrRaw = b.external_cagr_pct;
+  let cagr = 0;
+  if (cagrRaw !== undefined && cagrRaw !== null) {
+    if (typeof cagrRaw !== "number" || !Number.isFinite(cagrRaw) || cagrRaw < 0) {
+      return { ok: false, status: 400, code: "invalid_cagr", message: "external_cagr_pct must be a non-negative number." };
+    }
+    cagr = cagrRaw;
+  }
+  const extSizeRaw = b.external_size_b;
+  let extSize: number | null = null;
+  if (extSizeRaw !== undefined && extSizeRaw !== null) {
+    if (typeof extSizeRaw !== "number" || !Number.isFinite(extSizeRaw)) {
+      return { ok: false, status: 400, code: "invalid_size", message: "external_size_b must be a finite number." };
+    }
+    if (extSizeRaw > 0) extSize = extSizeRaw;
+  }
+  const baseSizeRaw = b.base_size_b;
+  let baseSize: number | null = null;
+  if (baseSizeRaw !== undefined && baseSizeRaw !== null) {
+    if (typeof baseSizeRaw !== "number" || !Number.isFinite(baseSizeRaw) || baseSizeRaw <= 0) {
+      return { ok: false, status: 400, code: "invalid_base_size", message: "base_size_b must be a positive finite number." };
+    }
+    baseSize = baseSizeRaw;
+  }
+  if (!(cagr > 0) && extSize === null && baseSize === null) {
+    return {
+      ok: false,
+      status: 400,
+      code: "size_or_cagr_required",
+      message: "Provide a positive external_cagr_pct or size fields (external_size_b / base_size_b).",
+    };
+  }
+  const baseYearRaw = b.base_year;
+  let baseYear: number | null = null;
+  if (baseYearRaw !== undefined && baseYearRaw !== null) {
+    if (
+      typeof baseYearRaw !== "number" ||
+      !Number.isInteger(baseYearRaw) ||
+      baseYearRaw < 1900 ||
+      baseYearRaw > 2026 ||
+      baseYearRaw > targetYear
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        code: "invalid_base_year",
+        message: "base_year must be an integer in 1900–2026 and not after target_year.",
+      };
+    }
+    baseYear = baseYearRaw;
+  }
+  const coherence = checkReferenceCoherence({
+    baseYear,
+    baseSizeB: baseSize,
+    externalSizeB: extSize,
+    targetYear,
+    externalCagrPct: cagr > 0 ? cagr : null,
+  });
+  if (coherence.applicable && !coherence.coherent) {
+    return {
+      ok: false,
+      status: 422,
+      code: "reference_incoherent",
+      message: "The reference's implied CAGR differs from the stated CAGR by more than 1.5pp/yr.",
+      details: {
+        gapPpPerYear: coherence.gapPpPerYear,
+        tolerancePp: coherence.tolerancePp,
+        impliedCagrPct: coherence.impliedCagrPct,
+      },
+    };
+  }
+  return {
+    ok: true,
+    value: {
+      source_label: label,
+      source_url: typeof b.source_url === "string" && b.source_url.trim() ? b.source_url.trim() : null,
+      target_year: targetYear,
+      external_cagr_pct: cagr,
+      external_size_b: extSize,
+      market_geography: geo.value,
+      base_year: baseYear,
+      base_size_b: baseSize,
+    },
+  };
 }
 
 export interface CalibrationDriverRow {
@@ -109,6 +295,39 @@ export function latestExternalReferenceRow(db: Db, industryId: string): External
       )
       .get(industryId) as ExternalReferenceRow | undefined) ?? null
   );
+}
+
+/** Active reference matching a market geography filter (for scoped analyses). */
+export function resolveExternalReferenceForScope(
+  db: Db,
+  industryId: string,
+  marketGeography: MarketGeography,
+): ExternalReferenceRow | null {
+  return (
+    (db
+      .query(
+        "SELECT * FROM market_external_reference WHERE industry_id = ? AND superseded_at IS NULL AND market_geography = ? ORDER BY version_no DESC, created_at DESC LIMIT 1",
+      )
+      .get(industryId, marketGeography) as ExternalReferenceRow | undefined) ?? null
+  );
+}
+
+/** All rows for the GET contract (optional geography filter; default both). */
+export function listExternalReferences(
+  db: Db,
+  industryId: string,
+  marketGeography?: MarketGeography | null,
+): ExternalReferenceRow[] {
+  if (marketGeography) {
+    return db
+      .query(
+        "SELECT * FROM market_external_reference WHERE industry_id = ? AND market_geography = ? ORDER BY version_no DESC, created_at DESC",
+      )
+      .all(industryId, marketGeography) as ExternalReferenceRow[];
+  }
+  return db
+    .query("SELECT * FROM market_external_reference WHERE industry_id = ? ORDER BY version_no DESC, created_at DESC")
+    .all(industryId) as ExternalReferenceRow[];
 }
 
 /** Sources a person retired (plain supersede: superseded_at set, superseded_by
@@ -242,6 +461,9 @@ export function appendExternalReference(
     external_size_b?: number | null;
     captured_from: "user" | "web_research" | "llm_prior";
     created_by: string;
+    market_geography?: "domestic" | "global" | null;
+    base_year?: number | null;
+    base_size_b?: number | null;
   },
 ): ExternalReferenceRow {
   // version_no counts over all rows (superseded included) so it never repeats
@@ -253,8 +475,8 @@ export function appendExternalReference(
   const id = `mer-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
   const now = new Date().toISOString();
   db.run(
-    `INSERT INTO market_external_reference (id, industry_id, version_no, source_label, source_url, target_year, external_cagr_pct, external_size_b, captured_from, created_by, created_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO market_external_reference (id, industry_id, version_no, source_label, source_url, target_year, external_cagr_pct, external_size_b, captured_from, created_by, created_at, market_geography, base_year, base_size_b)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       id,
       input.industry_id,
@@ -267,6 +489,9 @@ export function appendExternalReference(
       input.captured_from,
       input.created_by,
       now,
+      input.market_geography ?? null,
+      input.base_year ?? null,
+      input.base_size_b ?? null,
     ],
   );
   // A new reference replaces the previous ones: chain every other active row to

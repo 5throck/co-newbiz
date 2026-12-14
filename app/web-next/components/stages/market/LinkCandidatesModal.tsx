@@ -4,7 +4,7 @@
 import type { MarketAnalysisStageState } from "./useMarketList.ts";
 import { useTranslations } from "next-intl";
 
-export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) {const t = useTranslations("stages.s1.linkCandidatesModal"); const tc = useTranslations("common");
+export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) {const t = useTranslations("stages.s1.linkCandidatesModal"); const ts = useTranslations("market.sizing"); const tc = useTranslations("common");
   const { linkModal, setLinkModal, toggleCandidate, rerunProxyAnalysis, runWithSelections, canCurate } = ctx;
   return (
     <>{linkModal.open && (
@@ -24,6 +24,35 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                 ? t("candidatesRelatedToTheIndustry")
                 : t("theFirstAnalysisRunsFor", { p1: linkModal.primaryName })}
             </p>
+            {!linkModal.rerunAnalysisId && (
+              <label className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] mb-2" data-testid="market-geography-selector">
+                <span className="font-semibold">{ts("geography.label")} *</span>
+                <select
+                  aria-label={ts("geography.label")}
+                  value={linkModal.marketGeography}
+                  disabled={linkModal.running}
+                  onChange={(e) =>
+                    setLinkModal((prev) => ({
+                      ...prev,
+                      marketGeography: e.target.value as "" | "domestic" | "global",
+                    }))
+                  }
+                  className="sizing-new-input sizing-new-input-sm"
+                  required
+                >
+                  <option value="">{ts("geography.required")}</option>
+                  <option value="domestic">{ts("geography.domestic")}</option>
+                  <option value="global">{ts("geography.global")}</option>
+                </select>
+                <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                  {linkModal.marketGeography === "domestic"
+                    ? ts("geography.domesticHint")
+                    : linkModal.marketGeography === "global"
+                      ? ts("geography.globalHint")
+                      : ts("geography.required")}
+                </span>
+              </label>
+            )}
             {linkModal.loading ? (
               <p className="text-[length:var(--fs-body)]" role="status">{t("derivingLinkedIndustryCandidatesTakes")}</p>
             ) : linkModal.candidates.length === 0 && linkModal.substitutes.length === 0 ? (
@@ -93,7 +122,12 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                 {tc("cancel")}
               </button>
               {canCurate && (
-              <button type="button" className="btn-primary" disabled={linkModal.running} onClick={() => void runWithSelections()}>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={linkModal.running || (!linkModal.rerunAnalysisId && !linkModal.marketGeography)}
+                onClick={() => void runWithSelections()}
+              >
                 {linkModal.running
                   ? tc("analysisStarting")
                   : linkModal.rerunAnalysisId

@@ -90,9 +90,17 @@ function bindIndustry(projectId: string, industryId: string): void {
   ]);
 }
 
+let annualPeriodSeq = 0;
 function insertAnnualPeriod(): string {
+  // Migration 0218 enforces unique (period_type, start_date, end_date). Tests in
+  // this file share industryA and must keep per-test fact isolation, so each
+  // call creates its own distinct 2025 annual period (the old helper created a
+  // fresh id per call with the same dates).
+  const seq = ++annualPeriodSeq;
+  const start = `2025-01-${String(seq).padStart(2, "0")}`;
+  const end = `2025-12-${String(28 + seq).padStart(2, "0")}`;
   const id = ulid();
-  db.run("INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)", [id, "year", "2025-01-01", "2025-12-31", 2025, NOW]);
+  db.run("INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)", [id, "year", start, end, 2025, NOW]);
   return id;
 }
 

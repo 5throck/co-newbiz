@@ -19,13 +19,24 @@ import { deriveDataConfidence } from "../../../../../../../../db/lib/data-confid
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { badRequest, fail, notFound, ok } from "../../../../../../lib/envelope.ts";
 import {
-  checkMatrixConsistency,
+  checkMatrixConsistencyDetailed,
+  checkMatrixPinningGates,
+  checkSectionScope,
   checkSegmentAxis,
   consistencyTolerances,
   segmentsOf,
+  type ConsistencyWarning,
   type SizingMatrix,
 } from "../../../../../../lib/market-sizing.ts";
 import { releaseQueueNext } from "../../../../../../lib/market-sizing-pipeline.ts";
+import { recordRunFailureSafe } from "../../../../../../lib/market-failure.ts";
+
+function failureCodeOf(violations: Array<{ code: string }>): string {
+  for (const code of ["SOURCE_COHERENCE", "COUNTRY_RECONCILIATION", "SECTION_SCOPE", "PIN_ANCHOR_MISMATCH", "SCOPE_COHERENCE"]) {
+    if (violations.some((v) => v.code === code)) return code;
+  }
+  return "matrix_inconsistent";
+}
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -107,9 +118,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const { id } = await params;
   const db = getDb();
-  const analysis = db.query("SELECT id, industry_id FROM market_sizing_analysis WHERE id = ?").get(id) as {
+  const analysis = db
+    .query("SELECT id, industry_id, market_geography FROM market_sizing_analysis WHERE id = ?")
+    .get(id) as {
     id: string;
     industry_id: string;
+    market_geography: string | null;
   } | null;
   if (!analysis) return notFound("Analysis not found.");
 
@@ -135,22 +149,122 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 기계 소비자를 위해 SEGMENT_AXIS로 태깅한다(파이프라인 stepSummaries 접두어와
   // 같은 식별자). 수치 정합 위반은 기존 코드(WEIGHT_SUM·MIX_SUM·CELL_SUM·
   // REGION_SHARE·CAGR_RANGE)를 그대로 유지한다.
-  const violations = [
-    ...checkMatrixConsistency(matrix),
-    ...checkSegmentAxis(matrix).map((v) => ({ ...v, code: "SEGMENT_AXIS" as const })),
+  // Legacy seed (no sourcePinning / marketGeography) keeps the existing
+  // consistency gate only; a new pinned/scoped seed passes the SAME gates the
+  // pipeline uses (D-6, D-8, F-1, R-13, R-15): source coherence, country
+  // reconciliation (summary), section scope and scope coherence.
+  const detailed = checkMatrixConsistencyDetailed(matrix);
+  const violations: Array<{ code: string; detail: string; region?: string; segment?: string }> = [
+    ...detailed.violations.map((v) => ({
+      code: v.code as string,
+      detail: v.detail,
+      ...(v.region ? { region: v.region } : {}),
+      ...(v.segment ? { segment: v.segment } : {}),
+    })),
+    ...checkSegmentAxis(matrix).map((v) => ({
+      code: "SEGMENT_AXIS",
+      detail: v.detail,
+      ...(v.region ? { region: v.region } : {}),
+      ...(v.segment ? { segment: v.segment } : {}),
+    })),
   ];
+  const warnings: ConsistencyWarning[] = [...detailed.warnings];
+  let sections: string[] = [];
+  const isNewScopedSeed = Boolean(matrix.sourcePinning || matrix.primarySource || matrix.marketGeography);
+  if (matrix.sourcePinning || matrix.primarySource) {
+    const gate = checkMatrixPinningGates(matrix, { mode: "keep" });
+    if (matrix.sourcePinning) {
+      matrix.sourcePinning = {
+        ...matrix.sourcePinning,
+        ...(gate.coherence ? { coherence: gate.coherence } : {}),
+        ...(gate.degraded
+          ? {
+              state: "degraded" as const,
+              degradation: gate.degradation ?? {
+                code: "segment_source_divergence",
+                detail: "세그먼트 출처 성장률과 primary 전망/성장률이 어긋남",
+              },
+            }
+          : {}),
+      };
+    }
+    for (const v of gate.violations) violations.push({ code: v.code, detail: v.detail });
+    if (gate.degraded && gate.degradation) {
+      warnings.push({ code: "SOURCE_COHERENCE", detail: gate.degradation.detail } as unknown as ConsistencyWarning);
+    }
+    warnings.push(...(gate.warnings as ConsistencyWarning[]));
+    if (gate.warnings.length > 0) {
+      // Non-blocking warnings are recorded on the matrix as well.
+      matrix.consistency = {
+        ...matrix.consistency,
+        warnings: [...(matrix.consistency?.warnings ?? []), ...(gate.warnings as ConsistencyWarning[])],
+      };
+    }
+  }
+  if (isNewScopedSeed && matrix.marketGeography) {
+    const scope = checkSectionScope(matrix);
+    for (const v of scope) {
+      violations.push({
+        code: v.code as string,
+        detail: v.detail,
+        ...(v.region ? { region: v.region } : {}),
+        ...(v.segment ? { segment: v.segment } : {}),
+      });
+    }
+    warnings.push(...scope.warnings);
+    sections = scope.sections;
+    if (scope.warnings.length > 0) {
+      matrix.consistency = {
+        ...matrix.consistency,
+        warnings: [...(matrix.consistency?.warnings ?? []), ...scope.warnings],
+      };
+    }
+    if (
+      analysis.market_geography &&
+      (analysis.market_geography === "domestic" || analysis.market_geography === "global") &&
+      matrix.marketGeography !== analysis.market_geography
+    ) {
+      violations.push({
+        code: "SCOPE_COHERENCE",
+        detail: `matrix marketGeography ${matrix.marketGeography} ≠ analysis market_geography ${analysis.market_geography}`,
+      });
+    }
+  } else if (analysis.market_geography && (matrix.sourcePinning || matrix.primarySource) && !matrix.marketGeography) {
+    violations.push({
+      code: "SCOPE_COHERENCE",
+      detail: `analysis market_geography is ${analysis.market_geography} but matrix.marketGeography is missing`,
+    });
+  }
   if (violations.length > 0) {
     const cellTotal = Object.values(matrix.baseline2026 ?? {})
       .flatMap((row) => Object.values(row ?? {}))
       .filter((v): v is number => typeof v === "number" && Number.isFinite(v))
       .reduce((a, b) => a + b, 0);
     const tol = consistencyTolerances(matrix.regions.length, segmentsOf(matrix).length);
+    const nowFail = new Date().toISOString();
+    recordRunFailureSafe(db, {
+      industryId: analysis.industry_id,
+      analysisId: id,
+      code: failureCodeOf(violations),
+      route: "seed",
+      detail: {
+        route: "seed",
+        requester: ctx.userId,
+        violations,
+        warnings,
+        sections,
+      },
+      asOf: nowFail,
+      now: nowFail,
+    });
     return fail(
       422,
       "matrix_inconsistent",
       "매트릭스가 정합하지 않아 등록하지 않았습니다. 아래 위반 항목을 고친 뒤 다시 제출하세요.",
       {
         violations,
+        warnings,
+        sections,
         anchor_total: matrix.anchor.total,
         cell_total: Math.round(cellTotal * 1e6) / 1e6,
         tolerances: { weight_sum: tol.weightSum, mix_sum: tol.mixSum, cell_sum: tol.cellSum },
@@ -237,5 +351,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 완료 훅 — 이 분석을 앵커로 대기 중인 연계 분석이 있으면 직렬 큐에서 시작.
   releaseQueueNext(db, id);
 
-  return ok({ analysis_id: id, version_no: nextVersionNo, version_id: versionId }, 201, { seeded: true });
+  return ok({ analysis_id: id, version_no: nextVersionNo, version_id: versionId }, 201, {
+    seeded: true,
+    ...(warnings.length > 0 ? { warnings } : {}),
+  });
 }

@@ -1,0 +1,375 @@
+// @version 1.0.0
+/**
+ * S1 pipeline integration (stubbed LLM): single-source domestic/global runs,
+ * composition gate F=P block / F≠P degraded, failure store, reference conflict
+ * waiver, domestic KR-only country row, national_uniform.
+ */
+import { test, expect, beforeAll, afterAll, describe, mock } from "bun:test";
+import { existsSync, rmSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = join(import.meta.dirname, "../..");
+const TEST_DB_PATH = join(ROOT, "db/data/test-s1-pipeline-integration.sqlite");
+process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
+process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
+const ENV_KEYS = [
+  "TAVILY_API_KEY",
+  "BRAVE_SEARCH_API_KEY",
+  "SERPER_API_KEY",
+  "WEB_SEARCH_DDG_ENABLED",
+  "WEB_SEARCH_PLAYWRIGHT_ENABLED",
+  "CHROME_PATH",
+  "CO_NEWBIZ_LLM_PROVIDER",
+  "CO_NEWBIZ_LLM_API_KEY",
+  "CO_NEWBIZ_LLM_MODEL",
+] as const;
+const ENV_ORIGINALS = ENV_KEYS.map((k) => [k, process.env[k]] as const);
+process.env.TAVILY_API_KEY = "";
+delete process.env.BRAVE_SEARCH_API_KEY;
+delete process.env.SERPER_API_KEY;
+process.env.WEB_SEARCH_DDG_ENABLED = "false";
+delete process.env.WEB_SEARCH_PLAYWRIGHT_ENABLED;
+delete process.env.CHROME_PATH;
+for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
+
+const realLlm = await import("../../app/web-next/lib/llm.ts");
+const realLlmSnapshot = { ...realLlm };
+let scenario: "domestic_segmented" | "domestic_no_source" | "fp_fail" | "fdiff_degraded" | "national_uniform" | "ref_conflict" = "domestic_segmented";
+const prompts: string[] = [];
+const EXTRACTION_MARKER = "웹 발췌 정량 추출";
+
+mock.module("../../app/web-next/lib/llm.ts", () => ({
+  ...realLlmSnapshot,
+  isLlmConfigured: () => true,
+  completeOrFallback: (messages: unknown, _fallback: unknown, opts?: { maxTokens?: number }) => {
+    const text = JSON.stringify(messages);
+    prompts.push(text);
+    if (opts?.maxTokens === 400) {
+      return Promise.resolve({ source: "llm" as const, text: "스텁 요약" });
+    }
+    if (text.includes(EXTRACTION_MARKER)) {
+      return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ items: [] }) });
+    }
+    if (text.includes("가치사슬에서 어디에 위치")) {
+      return Promise.resolve({
+        source: "llm" as const,
+        text: JSON.stringify({
+          position: "midstream",
+          note: "x",
+          relatedIndustries: [],
+          segments: [
+            { code: "construction", label: "건설" },
+            { code: "mining", label: "광산" },
+          ],
+        }),
+      });
+    }
+    if (text.includes("경쟁 구조를 분석하세요")) {
+      return Promise.resolve({
+        source: "llm" as const,
+        text: JSON.stringify({ structure: "경쟁적", players: [] }),
+      });
+    }
+    if (text.includes("추정치를 3개 소스 관점에서 제시")) {
+      let sources: Array<Record<string, unknown>>;
+      if (scenario === "domestic_segmented" || scenario === "domestic_no_source") {
+        sources = [
+          {
+            label: scenario === "domestic_no_source" ? "Global only report" : "KR SIA 2026",
+            estimate: 100,
+            year: 2026,
+            cagr: 0.08,
+            status: "consensus",
+            source_type: "trade_association",
+            market_geography_evidence:
+              scenario === "domestic_no_source" ? "global market size" : "South Korea market size",
+            ...(scenario === "domestic_segmented"
+              ? {
+                  segment_split: [
+                    { label: "Construction", share_pct: 40, cagr: 0.07 },
+                    { label: "Mining", share_pct: 60, cagr: 0.09 },
+                  ],
+                }
+              : {}),
+          },
+        ];
+      } else if (scenario === "national_uniform") {
+        sources = [
+          {
+            label: "KR national source",
+            estimate: 50,
+            year: 2026,
+            cagr: 0.06,
+            status: "consensus",
+            source_type: "trade_association",
+            market_geography_evidence: "South Korea market size",
+          },
+        ];
+      } else if (scenario === "fp_fail") {
+        sources = [
+          {
+            label: "SIA 2026",
+            estimate: 100,
+            year: 2026,
+            cagr: 0.11,
+            status: "consensus",
+            source_type: "trade_association",
+            market_geography_evidence: "global market size",
+            segment_split: [
+              { label: "Construction", share_pct: 50, cagr: 0.08 },
+              { label: "Mining", share_pct: 50, cagr: 0.08 },
+            ],
+          },
+        ];
+      } else {
+        sources = [
+          {
+            label: "SIA 2026",
+            estimate: 100,
+            year: 2026,
+            cagr: 0.11,
+            status: "consensus",
+            source_type: "company_filing",
+            market_geography_evidence: "global market size",
+          },
+          {
+            label: "WSTS segments",
+            estimate: 105,
+            year: 2026,
+            cagr: 0.08,
+            status: "consensus",
+            source_type: "trade_association",
+            market_geography_evidence: "global market size",
+            segment_split: [
+              { label: "Construction", share_pct: 50, cagr: 0.08 },
+              { label: "Mining", share_pct: 50, cagr: 0.08 },
+            ],
+          },
+        ];
+      }
+      return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ sources }) });
+    }
+    if (text.includes("권역별 가중치와 세그먼트 믹스를 추정하세요")) {
+      const codes = ["china", "apac_ex_china", "north_america", "europe", "mea", "latam_row"];
+      const segs = text.includes("construction") ? ["construction", "mining"] : ["national_total"];
+      const regions = codes.map((code, i) => ({
+        code,
+        weight: i === 0 ? 20 : 16,
+        mix: Object.fromEntries(segs.map((sg) => [sg, 50])),
+        adjustment: "충분히 구체적인 배분 근거 문장입니다",
+      }));
+      return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ regions }) });
+    }
+    if (text.includes("발표한 미래 전망치를 알고 있는가")) {
+      if (scenario === "fp_fail" || scenario === "fdiff_degraded") {
+        return Promise.resolve({
+          source: "llm" as const,
+          text: JSON.stringify({
+            available: true,
+            sourceLabel: "SIA 2026",
+            targetYear: 2030,
+            marketSize: 100 * 1.08 ** 4,
+            cagr: 0.08,
+            note: "x",
+          }),
+        });
+      }
+      return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ available: false }) });
+    }
+    return Promise.resolve({ source: "llm" as const, text: JSON.stringify({}) });
+  },
+}));
+
+const { resetDb, getDb } = await import("../../db/client.ts");
+const { runMigrations } = await import("../../db/migrate.ts");
+resetDb();
+runMigrations(TEST_DB_PATH);
+const db = getDb(TEST_DB_PATH);
+const { ulid } = await import("../../db/lib/ulid.ts");
+const pipeline = await import("../../app/web-next/lib/market-sizing-pipeline.ts");
+const wr = await import("../../app/web-next/lib/web-research.ts");
+wr.setWebProvidersForTests([]);
+
+const NOW = new Date().toISOString();
+const industryId = ulid();
+
+beforeAll(() => {
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    industryId,
+    "99803",
+    "S1 파이프라인 테스트 산업",
+    "s1 pipeline test",
+    NOW,
+  ]);
+});
+
+afterAll(() => {
+  wr.setWebProvidersForTests(null);
+  resetDb();
+  for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
+  for (const [k, v] of ENV_ORIGINALS) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+});
+
+function newAnalysis(geography: "domestic" | "global" | null): string {
+  const aid = ulid();
+  db.run(
+    "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, market_geography) VALUES (?,?,?,?,?,?)",
+    [aid, industryId, "in_progress", "test", NOW, geography],
+  );
+  return aid;
+}
+
+const versionsOf = (aid: string) =>
+  db.query("SELECT version_no, payload FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no").all(aid) as Array<{
+    version_no: number;
+    payload: string;
+  }>;
+const failuresOf = (aid: string) =>
+  db.query("SELECT code, route, version_attempt FROM market_sizing_run_failure WHERE analysis_id = ?").all(aid) as Array<{
+    code: string;
+    route: string;
+    version_attempt: number;
+  }>;
+const matrixOf = (aid: string) => JSON.parse(versionsOf(aid)[0].payload).matrix;
+
+describe("pipeline single-source pinning (stubbed LLM)", () => {
+  test("domestic segmented: KR single axis, external segment shares/CAGRs, KR country row, sourcePinning", async () => {
+    scenario = "domestic_segmented";
+    const aid = newAnalysis("domestic");
+    await expect(pipeline.runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const m = matrixOf(aid);
+    expect(m.marketGeography).toBe("domestic");
+    expect(m.domesticGrowthMode).toBe("segmented");
+    expect(m.regions).toHaveLength(1);
+    expect(m.regions[0].code).toBe("KR");
+    expect(m.regions[0].weight).toBe(100);
+    expect(m.anchor.total).toBe(100);
+    expect(m.baseline2026.KR.construction).toBeCloseTo(40, 2);
+    expect(m.baseline2026.KR.mining).toBeCloseTo(60, 2);
+    expect(m.cagrBase.KR.construction).toBeCloseTo(0.07, 6);
+    expect(m.cagrBase.KR.mining).toBeCloseTo(0.09, 6);
+    expect(m.sourcePinning.state).toBe("pinned");
+    expect(m.sourcePinning.regionAxis.source).toBe("domestic_kr");
+    expect(m.sourcePinning.segmentAxis.sourceLabel).toBe("KR SIA 2026");
+    expect(m.anchor.regionPrior.state).toBe("not_applicable");
+    expect(m.primarySource.label).toBe("KR SIA 2026");
+    expect(m.sourcePinning.countryCapture.status).toBe("captured");
+    expect(m.sourcePinning.countryCapture.capturedRows).toBe(1);
+    const rows = db
+      .query("SELECT iso_code, value, market_geography, value_status FROM fact_market_country_observation WHERE analysis_id = ?")
+      .all(aid) as Array<{ iso_code: string; value: number; market_geography: string; value_status: string }>;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ iso_code: "KR", value: 100, market_geography: "domestic", value_status: "stated" });
+  });
+
+  test("domestic national_uniform: uniform c_N across segments, synthetic national_total, non_independent label", async () => {
+    scenario = "national_uniform";
+    const aid = newAnalysis("domestic");
+    await expect(pipeline.runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const m = matrixOf(aid);
+    expect(m.domesticGrowthMode).toBe("national_uniform");
+    expect(m.segments.map((s: { code: string }) => s.code)).toEqual(["national_total"]);
+    expect(m.cagrBase.KR.national_total).toBeCloseTo(0.06, 6);
+    expect(m.regions[0].mix).toEqual({ national_total: 100 });
+    expect(m.sourcePinning.segmentAxis.source).toBe("national_uniform");
+    expect(m.consistency.tolerance).toContain("non_independent");
+  });
+
+  test("domestic with only a global source → blocked domestic_source_unavailable, failure row, no version", async () => {
+    scenario = "domestic_no_source";
+    const aid = newAnalysis("domestic");
+    await expect(pipeline.runSizingPipeline(db, aid)).rejects.toThrow();
+    expect(versionsOf(aid).length).toBe(0);
+    const rows = failuresOf(aid);
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toMatchObject({ code: "domestic_source_unavailable", route: "pipeline", version_attempt: 1 });
+    const detail = JSON.parse(
+      (db.query("SELECT detail_json FROM market_sizing_run_failure WHERE analysis_id = ?").get(aid) as { detail_json: string })
+        .detail_json,
+    );
+    expect(detail.candidates[0].reason).toBe("scope_mismatch");
+  });
+
+  test("F=P coherence failure (11% stated vs 8% composed) → blocked SOURCE_COHERENCE, no version", async () => {
+    scenario = "fp_fail";
+    const aid = newAnalysis("global");
+    await expect(pipeline.runSizingPipeline(db, aid)).rejects.toThrow(/SOURCE_COHERENCE/);
+    expect(versionsOf(aid).length).toBe(0);
+    const rows = failuresOf(aid);
+    expect(rows[0].code).toBe("SOURCE_COHERENCE");
+    const detail = JSON.parse(
+      (db.query("SELECT detail_json FROM market_sizing_run_failure WHERE analysis_id = ?").get(aid) as { detail_json: string })
+        .detail_json,
+    );
+    expect(detail.coherence.status).toBe("fail");
+    expect(detail.coherence.gapPpPerYear).toBeCloseTo(3, 1);
+    expect(detail.coherence.compositionOrigin).toBe("primary");
+  });
+
+  test("F≠P coherence failure saves degraded + label, segment source fallback recorded", async () => {
+    scenario = "fdiff_degraded";
+    const aid = newAnalysis("global");
+    await expect(pipeline.runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    expect(versionsOf(aid).length).toBe(1);
+    const m = matrixOf(aid);
+    expect(m.sourcePinning.state).toBe("degraded");
+    expect(m.sourcePinning.degradation.code).toBe("segment_source_divergence");
+    expect(m.sourcePinning.coherence.status).toBe("fail");
+    expect(m.sourcePinning.coherence.compositionOrigin).toBe("segment_source");
+    expect(m.sourcePinning.segmentSource.label).toBe("WSTS segments");
+    expect(m.primarySource.label).toBe("SIA 2026");
+    expect(m.anchor.total).toBe(100);
+    expect(m.sourcePinning.waived).toBe(false);
+    expect(m.sourcePinning.waiver).toBeNull();
+    expect(failuresOf(aid).length).toBe(0);
+  });
+
+  test("user recorded reference scope mismatch blocks unless a human waiver exists", async () => {
+    scenario = "ref_conflict";
+    const aid = newAnalysis("global");
+    const refId = "mer-conflict-ref";
+    db.run(
+      `INSERT INTO market_external_reference (id, industry_id, version_no, source_label, target_year, external_cagr_pct, external_size_b, captured_from, created_by, created_at, market_geography, base_year, base_size_b)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [refId, industryId, 500, "Domestic user ref", 2030, 8, 100 * 1.08 ** 4, "user", "test", NOW, "domestic", 2026, 100],
+    );
+    await expect(pipeline.runSizingPipeline(db, aid)).rejects.toThrow(/reference_scope_mismatch/);
+    expect(versionsOf(aid).length).toBe(0);
+    const fails = failuresOf(aid);
+    expect(fails[0].code).toBe("reference_scope_mismatch");
+
+    // Retire/waive: add human waiver for reference_conflict on the reference id
+    const { createWaiver } = await import("../../app/web-next/lib/market-waiver.ts");
+    createWaiver(db, {
+      industryId,
+      analysisId: aid,
+      scope: "reference_conflict",
+      subjectKey: refId,
+      actor: "s1ana",
+      reason: "사람이 참조 충돌 예외 승인",
+      decId: "DEC-20261214-07",
+      at: NOW,
+    });
+    const aid2 = newAnalysis("global");
+    // waiver matched analysisId-specific first row; create one for aid2 too (industry-level analysisId null alternative)
+    createWaiver(db, {
+      industryId,
+      analysisId: null,
+      scope: "reference_conflict",
+      subjectKey: refId,
+      actor: "s1ana",
+      reason: "산업 단위 예외",
+      decId: "DEC-20261214-07",
+      at: NOW,
+    });
+    await expect(pipeline.runSizingPipeline(db, aid2)).resolves.toBeUndefined();
+    const m = matrixOf(aid2);
+    expect(m.sourcePinning.waiver?.reason).toBe("산업 단위 예외");
+    expect(m.sourcePinning.waived).toBe(true);
+    // clean up active reference so later tests (none after) unaffected
+    db.run("UPDATE market_external_reference SET superseded_at = ? WHERE industry_id = ?", [NOW, industryId]);
+  });
+});

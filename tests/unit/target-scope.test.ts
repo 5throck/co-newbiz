@@ -124,10 +124,10 @@ describe("migration 0148 target_scope_json", () => {
 // -- the route ------------------------------------------------------------------------------------
 describe("target-scope route", () => {
   test("parse/normalize unit behavior: dedupe, trim, worldwide exclusivity, invalid shapes", () => {
-    expect(normalizeTargetScopeInput({ ...VALID, set_by: "x", set_at: "y" })).toEqual(VALID); // stamps ignored, server-set
+    expect(normalizeTargetScopeInput({ ...VALID, set_by: "x", set_at: "y" })).toEqual({ ...VALID, countries: [] }); // stamps ignored, server-set
     // regions are NOT trimmed (enum members must match exactly); segments are
     expect(normalizeTargetScopeInput({ regions: ["kr", "we"], segments: [" a ", "a", ""], unit_basis: "units_year" })).toEqual({
-      regions: ["kr", "we"], segments: ["a"], unit_basis: "units_year",
+      regions: ["kr", "we"], countries: [], segments: ["a"], unit_basis: "units_year",
     });
     expect(() => normalizeTargetScopeInput({ regions: ["kr", " kr "], segments: [], unit_basis: "units_year" })).toThrow();
     expect(() => normalizeTargetScopeInput({ regions: ["worldwide", "kr"], segments: [], unit_basis: "units_year" })).toThrow(TargetScopeValidationError);
@@ -140,7 +140,12 @@ describe("target-scope route", () => {
     expect(parseTargetScopeJson(null)).toBeNull();
     expect(parseTargetScopeJson("")).toBeNull();
     expect(() => parseTargetScopeJson("null")).toThrow(); // JSON null is not an object
-    expect(parseTargetScopeJson(json({ ...VALID, set_by: "u", set_at: NOW }))).toEqual({ ...VALID, set_by: "u", set_at: NOW });
+    expect(parseTargetScopeJson(json({ ...VALID, set_by: "u", set_at: NOW }))).toEqual({
+      ...VALID,
+      countries: [],
+      set_by: "u",
+      set_at: NOW,
+    });
     expect(() => parseTargetScopeJson("{\"regions\":[\"worldwide\",\"kr\"],\"segments\":[],\"unit_basis\":\"units_year\"}")).toThrow(TargetScopeValidationError);
     expect(TARGET_SCOPE_REGIONS).toContain("worldwide");
     // Decider enum revision 2026-10-16: full list, renames replace the old
@@ -195,7 +200,8 @@ describe("target-scope route", () => {
     for (const body of [{}, { regions: ["mars"], segments: [], unit_basis: "units_year" }, { regions: ["kr", "worldwide"], segments: [], unit_basis: "units_year" }, "nonsense", null]) {
       const res = await putScope(opp, body);
       expect(res.status).toBe(400);
-      expect(await res.json()).toMatchObject({ error: { code: "invalid_request" } });
+      const expected = body !== null && typeof body === "object" && Object.keys(body as object).length === 0 ? "scope_required" : "invalid_request";
+      expect(await res.json()).toMatchObject({ error: { code: expected } });
     }
     expect(await getScope(opp).then((r) => r.json())).toMatchObject({ data: { scope: VALID } });
   });

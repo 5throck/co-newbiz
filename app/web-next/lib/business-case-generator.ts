@@ -53,7 +53,9 @@ import {
   type WaccSubjectResolution,
 } from "../../../db/lib/wacc.ts";
 import { getCompanyFinancialFacts, factRowsToDartItems } from "./dart-financial-facts.ts";
-import { deriveFinancialAnalysis } from "./company-financials.ts";
+import { deriveFinancialAnalysis, deriveOverseasFinancialAnalysis, type OverseasFinancialAnalysis } from "./company-financials.ts";
+import { convertStatementAmount } from "./financial-fx.ts";
+import type { FinancialSourceReasonCode } from "./financial-source-reason-codes.ts";
 import { historicalGrowthStats } from "./financial-commentary.ts";
 import { runActivityChain, type ActivitySpec, type CallAgent } from "./agent-orchestrator.ts";
 import { specAgentFor } from "./spec-activities.ts";
@@ -124,7 +126,10 @@ export interface GrowthModel {
    *  revenue-level anchor for brownfield per-target cases. null when the
    *  company is unbound or has no revenue series (≥1 year suffices; the
    *  historical VARIANT needs ≥2 years for a CAGR, the LEVEL needs one). */
-  companyRevenue: { krwM: number; year: string } | null;
+  companyRevenue: { krwM: number; year: string; source?: string } | null;
+  /** Why a company revenue anchor could not be resolved (missing facts / FX_RATE_MISSING / mismatch). */
+  companyRevenueReason?: string | null;
+  companyRevenueReasonCode?: FinancialSourceReasonCode | null;
 }
 
 /** Dispersion guardrails — the legacy hardcoded sigma was 2%; extreme input
@@ -135,6 +140,99 @@ export const DISP_CAP = 0.25;
 const clampDisp = (v: number | null): number | null =>
   v === null || !Number.isFinite(v) ? null : Math.min(DISP_CAP, Math.max(DISP_FLOOR, v));
 const pct1 = (v: number): string => `${(v * 100).toFixed(1)}%`;
+
+export interface OverseasCompanyRevenue {
+  available: boolean;
+  currency: string | null;
+  fiscalYear: string | null;
+  sourceCode: string | null;
+  sourceDisplayName: string | null;
+  filingUrl: string | null;
+  filingDate: string | null;
+  krwM: number | null;
+  fx: { rate: number; rateDate: string; sourceSeriesId: string } | null;
+  reasonCode: FinancialSourceReasonCode | null;
+  reason: string | null;
+  analysis: OverseasFinancialAnalysis;
+}
+
+/**
+ * Overseas business-case company revenue anchor (design §6.1): read the
+ * verified seam, match currency/account code (no Korean names, no KRW
+ * assumption), and convert to KRW millions ONLY through the recorded-rate FX
+ * helper. Without a recorded rate the anchor is unavailable with FX_RATE_MISSING
+ * — never an LLM/estimated number.
+ */
+export function resolveOverseasCompanyRevenue(
+  db: ReturnType<typeof getDb>,
+  companyId: string,
+  opts: { opportunityId?: string | null; runId?: string; asOfDate?: string | null; expectedCurrency?: string | null } = {},
+): OverseasCompanyRevenue {
+  const analysis = deriveOverseasFinancialAnalysis(db, companyId, { currency: opts.expectedCurrency ?? null });
+  const base: OverseasCompanyRevenue = {
+    available: false,
+    currency: analysis.currency,
+    fiscalYear: null,
+    sourceCode: null,
+    sourceDisplayName: null,
+    filingUrl: null,
+    filingDate: null,
+    krwM: null,
+    fx: null,
+    reasonCode: analysis.reasonCode,
+    reason: analysis.reason,
+    analysis,
+  };
+  if (!analysis.available) {
+    return base;
+  }
+  const rev = analysis.series.find((s) => s.key === "revenue");
+  const points = (rev?.points ?? []).filter(
+    (p): p is { year: string; value: number } => p.value !== null && p.value > 0,
+  );
+  if (points.length === 0) {
+    return { ...base, reason: "revenue series unavailable", reasonCode: "PARTIAL_COVERAGE" };
+  }
+  const latest = points.reduce((a, b) => (a.year > b.year ? a : b));
+  const currency = analysis.currency!;
+  if (currency === "KRW") {
+    return {
+      ...base,
+      available: true,
+      fiscalYear: latest.year,
+      krwM: latest.value / 1_000_000,
+      reason: null,
+      reasonCode: null,
+    };
+  }
+  const asOf = opts.asOfDate ?? new Date().toISOString().slice(0, 10);
+  const conv = convertStatementAmount({
+    amount: latest.value,
+    fromCurrency: currency,
+    toCurrency: "KRW",
+    asOfDate: asOf,
+    db,
+    opportunityId: opts.opportunityId ?? undefined,
+    runId: opts.runId,
+  });
+  if (!conv.ok) {
+    return {
+      ...base,
+      fiscalYear: latest.year,
+      reasonCode: "FX_RATE_MISSING",
+      reason: conv.detail,
+    };
+  }
+  return {
+    ...base,
+    available: true,
+    fiscalYear: latest.year,
+    krwM: conv.amount / 1_000_000,
+    fx: { rate: conv.rate, rateDate: conv.rateDate, sourceSeriesId: conv.sourceSeriesId },
+    reason: null,
+    reasonCode: null,
+  };
+}
 
 /** Resolve both variants' growth/dispersion parameters for a project.
  *  market.growth: S2 opportunity fact (fallback 5% — pre-Phase-2 behavior
@@ -176,7 +274,9 @@ export function resolveGrowthModel(
   let histCagrBasis: "single" | "last_leg" = "single";
   let histCagrBreakPeriod: string | null = null;
   let histYears = 0;
-  let companyRevenue: { krwM: number; year: string } | null = null;
+  let companyRevenue: { krwM: number; year: string; source?: string } | null = null;
+  let companyRevenueReason: string | null = null;
+  let companyRevenueReasonCode: FinancialSourceReasonCode | null = null;
   // ADR-0143: opts.companyId가 주어지면(대상별 분석) 그 회사의 series로,
   // null이면 historical를 만들지 않는다. 미지정이면 기존대로
   // md_project.company_id (greenfield/project-level 호환).
@@ -223,6 +323,35 @@ export function resolveGrowthModel(
     } catch {
       // 회사 미연결 또는 fact 부재 — historical는 N/A (임의치 대체 금지).
     }
+    if (companyRevenue === null) {
+      try {
+        const overseas = resolveOverseasCompanyRevenue(db, p.company_id, {
+          opportunityId: opp?.opp_id ?? null,
+        });
+        if (overseas.analysis.available) {
+          const stats = historicalGrowthStats(overseas.analysis);
+          if (histCagr === null) {
+            histCagr = stats.cagr;
+            histVol = stats.revenueVol;
+            histCagrBasis = stats.cagrBasis;
+            histCagrBreakPeriod = stats.cagrBreakPeriod;
+            histYears = overseas.analysis.years.length;
+          }
+        }
+        if (overseas.available && overseas.krwM !== null && overseas.fiscalYear) {
+          companyRevenue = {
+            krwM: overseas.krwM,
+            year: overseas.fiscalYear,
+            source: `해외 공시 ${overseas.sourceCode ?? ""} (${overseas.currency}, FX ${overseas.fx?.rateDate ?? ""})`.trim(),
+          };
+        } else {
+          companyRevenueReason = overseas.reason;
+          companyRevenueReasonCode = overseas.reasonCode;
+        }
+      } catch {
+        // seam unavailable — keep missing/reason semantics, never fabricate.
+      }
+    }
   }
 
   const betaVolRow = db
@@ -264,6 +393,8 @@ export function resolveGrowthModel(
             dispSource: histVol !== null ? "과거 매출 증감률 표준편차 (DART)" : "과거 변동성 부족 — 하한 적용",
           },
     companyRevenue,
+    companyRevenueReason,
+    companyRevenueReasonCode,
   };
 }
 
@@ -1974,7 +2105,7 @@ export function caseInputsForTarget(
   const revenueAnchor = growthModel.companyRevenue
     ? {
         krwM: growthModel.companyRevenue.krwM,
-        source: `대상 회사 최신 연매출 ${growthModel.companyRevenue.year} (DART)`,
+        source: `대상 회사 최신 연매출 ${growthModel.companyRevenue.year} (${growthModel.companyRevenue.source ?? "DART"})`,
       }
     : undefined;
   // Acquisition pricing (benchmark design 2026-10-10): with a revenue anchor

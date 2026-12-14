@@ -14,7 +14,7 @@
 
 import type { Database } from "bun:sqlite";
 import { readSizingAnchorTotal } from "./sizing-payload.ts";
-import { parseTargetScopeJson, type TargetScope } from "./target-scope.ts";
+import { parseTargetScopeJson, type TargetScope, type TargetScopeValidationContext } from "./target-scope.ts";
 
 /** Sane maximum chain length (design §12.3 slice B). */
 export const ENTRY_MARKET_MAX_STEPS = 6;
@@ -38,6 +38,12 @@ export interface EntryMarketStep {
    *  are the chain's reached scope for the exact/partial/none grading. */
   region_tags?: string[];
   segment_tags?: string[];
+  /** Optional country tags (ISO alpha-2) derived from the selected target
+   *  scope countries (S2 country-level derivation, design §6.6 (c)). */
+  country_tags?: string[];
+  /** Stored market geography snapshot of the linked version (additive read
+   *  field; set server-side from entry_market_step.market_geography). */
+  market_geography?: "domestic" | "global" | null;
   /** Display-only provenance marker (AI-recommendation addition): the step
    *  came from the draft endpoint. Never affects the math — a person edits,
    *  re-sources and confirms each step; the save stays the audited person
@@ -67,7 +73,7 @@ function normalizeStep(raw: unknown, index: number): EntryMarketStep {
   // Strict key whitelist (design §12.2): absolute amounts have NO accepted
   // field at any step — an unknown key (e.g. amount_krw_m) is a 400, so an
   // absolute figure can never sneak into the chain.
-  const ALLOWED = new Set(["base", "factor", "source", "as_of", "note", "region_tags", "segment_tags", "origin"]);
+  const ALLOWED = new Set(["base", "factor", "source", "as_of", "note", "region_tags", "segment_tags", "country_tags", "origin", "market_geography"]);
   for (const k of Object.keys(s)) {
     if (!ALLOWED.has(k)) throw new EntryMarketValidationError(`steps[${index}]: field "${k}" is not allowed — multiplicative factors do not take absolute values.`);
   }
@@ -85,6 +91,9 @@ function normalizeStep(raw: unknown, index: number): EntryMarketStep {
     throw new EntryMarketValidationError(`steps[${index}].as_of must be a non-empty as-of date.`);
   }
   const step: EntryMarketStep = { base: expectedBase as EntryMarketStep["base"], factor: s.factor, source: s.source.trim(), as_of: s.as_of.trim() };
+  if (s.market_geography !== undefined && s.market_geography !== null && s.market_geography !== "domestic" && s.market_geography !== "global") {
+    throw new EntryMarketValidationError(`steps[${index}].market_geography allows only "domestic" or "global".`);
+  }
   if (s.origin !== undefined && s.origin !== "ai_suggested") {
     throw new EntryMarketValidationError(`steps[${index}].origin allows only "ai_suggested".`);
   }
@@ -100,6 +109,14 @@ function normalizeStep(raw: unknown, index: number): EntryMarketStep {
   if (s.segment_tags !== undefined) {
     if (!isTagArray(s.segment_tags)) throw new EntryMarketValidationError(`steps[${index}].segment_tags must be an array of non-empty strings.`);
     step.segment_tags = [...new Set(s.segment_tags.map((t) => t.trim()))];
+  }
+  if (s.country_tags !== undefined) {
+    if (!isTagArray(s.country_tags)) throw new EntryMarketValidationError(`steps[${index}].country_tags must be an array of non-empty strings.`);
+    const tags = [...new Set(s.country_tags.map((t) => t.trim()))];
+    if (tags.some((t) => !/^[A-Z]{2}$/.test(t))) {
+      throw new EntryMarketValidationError(`steps[${index}].country_tags must be uppercase ISO 3166-1 alpha-2 codes.`);
+    }
+    step.country_tags = tags;
   }
   return step;
 }
@@ -145,9 +162,12 @@ export function parseEntryMarketDerivationJson(raw: string | null | undefined): 
 
 /** Tolerant target-scope read (untrusted column): null on any deviation,
  *  never a throw — mirrors the generator's defensive parse. */
-export function parseTargetScopeJsonSafe(raw: string | null | undefined): TargetScope | null {
+export function parseTargetScopeJsonSafe(
+  raw: string | null | undefined,
+  ctx: TargetScopeValidationContext = {},
+): TargetScope | null {
   try {
-    return parseTargetScopeJson(raw);
+    return parseTargetScopeJson(raw, ctx);
   } catch {
     return null;
   }
@@ -203,16 +223,33 @@ export function derivationHash(steps: readonly EntryMarketStep[]): string {
 
 function canonicalStepKey(steps: readonly EntryMarketStep[]): string {
   return JSON.stringify(
-    steps.map((s) => ({ b: s.base, f: s.factor, s: s.source, a: s.as_of, n: s.note ?? null, r: s.region_tags ?? null, g: s.segment_tags ?? null, o: s.origin ?? null })),
+    steps.map((s) => ({
+      b: s.base,
+      f: s.factor,
+      s: s.source,
+      a: s.as_of,
+      n: s.note ?? null,
+      r: s.region_tags ?? null,
+      g: s.segment_tags ?? null,
+      o: s.origin ?? null,
+      ...(s.country_tags && s.country_tags.length > 0 ? { c: s.country_tags } : {}),
+    })),
   );
 }
 
 /** The chain's REACHED scope: the LAST step's region/segment tags when
  *  provided, null (→ honest `unknown`) otherwise. */
-export function reachedScopeOf(steps: readonly EntryMarketStep[]): { regions: string[]; segments: string[] } | null {
+export function reachedScopeOf(steps: readonly EntryMarketStep[]): { regions: string[]; segments: string[]; countries?: string[] } | null {
   const last = steps[steps.length - 1];
-  if (!last?.region_tags || last.region_tags.length === 0) return null;
-  return { regions: last.region_tags, segments: last.segment_tags ?? [] };
+  const hasRegions = last?.region_tags && last.region_tags.length > 0;
+  const hasCountries = last?.country_tags && last.country_tags.length > 0;
+  if (!hasRegions && !hasCountries) return null;
+  const out: { regions: string[]; segments: string[]; countries?: string[] } = {
+    regions: last?.region_tags ?? [],
+    segments: last?.segment_tags ?? [],
+  };
+  if (hasCountries) out.countries = last?.country_tags;
+  return out;
 }
 
 export type EntryMarketScopeStatus = "exact" | "partial" | "none" | "unknown";
@@ -227,20 +264,28 @@ export interface EntryMarketScopeVerdict {
  *  of the reached regions; partial = overlapping but not covering; none =
  *  disjoint. Never a gate block — confidence-lowering evidence only. */
 export function compareReachedScope(
-  reached: { regions: readonly string[] } | null,
+  reached: { regions: readonly string[]; countries?: readonly string[] } | null,
   targetScope: TargetScope | null,
 ): EntryMarketScopeVerdict {
   if (!targetScope) return { status: "unknown", reason: "대상 범위 미설정 — 사슬 도달 범위 비교 불가" };
   if (!reached) return { status: "unknown", reason: "마지막 단계에 범위 태그 미기재 — 도달 범위 미확인" };
   const reachedSet = new Set(reached.regions);
   const target = targetScope.regions;
-  if (target.every((r) => reachedSet.has(r))) {
-    return { status: "exact", reason: `대상 범위(${target.join(", ")})가 사슬 도달 범위(${reached.regions.join(", ")})에 포함됨` };
+  const targetCountries = targetScope.countries ?? [];
+  const reachedCountries = reached.countries ?? [];
+  const countryCheckActive = targetCountries.length > 0 && reachedCountries.length > 0;
+  const countrySet = new Set(reachedCountries);
+  const countriesExact = !countryCheckActive || targetCountries.every((c) => countrySet.has(c));
+  const countriesPartial = countryCheckActive && targetCountries.some((c) => countrySet.has(c));
+  const regionsExact = target.length === 0 ? true : target.every((r) => reachedSet.has(r));
+  const regionsPartial = target.length > 0 && target.some((r) => reachedSet.has(r));
+  if (regionsExact && countriesExact) {
+    return { status: "exact", reason: `대상 범위(${[...target, ...targetCountries].join(", ")})가 사슬 도달 범위(${[...reached.regions, ...reachedCountries].join(", ")})에 포함됨` };
   }
-  if (target.some((r) => reachedSet.has(r))) {
-    return { status: "partial", reason: `대상 범위(${target.join(", ")})와 사슬 도달 범위(${reached.regions.join(", ")})가 부분적으로 겹침` };
+  if (regionsPartial || countriesPartial) {
+    return { status: "partial", reason: `대상 범위(${[...target, ...targetCountries].join(", ")})와 사슬 도달 범위(${[...reached.regions, ...reachedCountries].join(", ")})가 부분적으로 겹침` };
   }
-  return { status: "none", reason: `대상 범위(${target.join(", ")})와 사슬 도달 범위(${reached.regions.join(", ")})가 겹치지 않음` };
+  return { status: "none", reason: `대상 범위(${[...target, ...targetCountries].join(", ")})와 사슬 도달 범위(${[...reached.regions, ...reachedCountries].join(", ")})가 겹치지 않음` };
 }
 
 export const ENTRY_MARKET_CONFIDENCE_NOTE =

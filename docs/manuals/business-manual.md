@@ -43,6 +43,22 @@ Checklists mix mandatory and recommended items (`mandatory: true/false` per item
 
 A Kill Criteria hit halts the project. It is not advisory. See `policies/group/neb-policy.md` §4 for the binding list. Overriding one requires an explicit Group IC decision — no analyst or single reviewer can waive a Kill Criteria unilaterally.
 
+## 4.1 Overseas Company Financial Data (implemented 2026-12-15)
+
+Financial data for an overseas company comes only from official filings — for example SEC EDGAR for a US company — not from estimates, aggregator sites or general web pages. Every figure shows its filing source and filing date. If no official filing is available, the figure is recorded as missing (`미확보`) and is not filled with an estimate. This feature is **available** in the product (implemented 2026-12-15). Details: ADR-0216 and `docs/designs/2026-12-15-overseas-financial-sourcing-design.md`.
+
+## 4.2 Market Geography: Domestic vs Global (implemented 2026-12-15)
+
+When you start an S1 market analysis you must say which market the analysis is about: **domestic (Korea)** or **global**. The choice is recorded on the analysis and cannot be both, and a re-run keeps the same choice — changing it means starting a new analysis. This feature is **available** in the product (implemented 2026-12-15).
+
+- **Why it matters.** A domestic run and a global run are different populations. Mixing them is how a global market size ends up being compared with a Korea-only anchor, which makes the numbers look comparable when they are not.
+- **Sources.** A domestic run uses only figures published for the Korean market, and a global run uses only global figures. A domestic run that has no Korea-specific source **stops and says so** — it does not scale a global number down to Korea, and it does not fall back silently.
+- **One source.** One adopted source determines the anchor, the growth rate and the external outlook. Figures from different sources are not mixed and are not averaged; if the numbers do not reconcile, the analysis is not saved and the reason is recorded.
+- **What changes in a domestic run.** You see a single region (Korea) with segment columns instead of a region split, no region prior, and a simplified national growth rate with the mode shown. The qualitative sections (competitors, demand projects, regulation) list Korea-only content, and each section shows which market it covers.
+- **Country data in S2.** Where the adopted source publishes country-level values, they are stored and S2 offers those countries when you derive an entry market — only countries with stored data, each value labelled as stated by the source or derived by us, with its source and year.
+- **Not in scope yet.** There is no combined domestic-plus-global report, and no dedicated country screen. Details: ADR-0215 and `docs/designs/2026-12-14-s1-single-source-pinning-design.md`.
+
+
 ## 5. Where Deliverables Go
 
 - IC memos: `templates/deliverables/ic-memo-template.md`.

@@ -63,24 +63,67 @@ import {
   detectUniformFallback,
   GENERIC_SEGMENTS,
   checkMatrixConsistency,
+  checkMatrixConsistencyDetailed,
+  checkMatrixPinningGates,
+  checkPrimarySourceCoherence,
+  checkSectionScope,
   checkSegmentAxis,
   isBandInRange,
   markDegenerateRegions,
   weightedMeanCagrOfCells,
   type AnchorSource,
+  type ConsistencyWarning,
+  type MarketGeography,
+  type PrimarySourcePayload,
+  type SectionScope,
   type SizingMatrix,
+  type SourcePinningPayload,
 } from "./market-sizing.ts";
 import {
   applyRegionPrior,
   buildReasonReaskNote,
   buildRegionPriorPromptBlock,
   PRIOR_REGION_CODES,
+  REGION_PRIOR_ANCHOR_YEAR,
+  REGION_PRIOR_CONFLICT_PP,
+  REGION_PRIOR_DEFINITION_GAP_PCT,
+  REGION_PRIOR_PERIOD_YEARS,
+  REGION_PRIOR_PER_REGION_PP,
+  REGION_PRIOR_SUM_TOLERANCE_PP,
+  REGION_PRIOR_TOTAL_VARIATION_PP,
   regionPriorLimitation,
   regionPriorSummaryLine,
-  selectRegionPrior,
   type RegionPrior,
   type RegionPriorCandidate,
 } from "./region-prior.ts";
+import {
+  LEGACY_REGION_CODES,
+  REGION_LABELS_KO,
+  REGION_TAXONOMY_VERSION,
+  getRegionTaxonomyEntry,
+  normalizeRegionLabel,
+} from "./region-taxonomy.ts";
+import {
+  NATIONAL_TOTAL_SEGMENT_CODE,
+  SEGMENT_TAXONOMY_VERSION,
+  parseSegmentTaxonomyVersion,
+  resolveSegmentLabels,
+} from "./segment-taxonomy.ts";
+import {
+  checkReferenceCoherence,
+  geographyMatches,
+  judgeCandidateGeography,
+  selectPrimarySource,
+  type PrimarySourceCandidate,
+  type PrimarySourceSelected,
+  type SourceSelectionResult,
+} from "./market-pinning.ts";
+import { resolveAnalysisGeography } from "./market-geography.ts";
+import { buildSectionScopes, normalizeJurisdictionToken, normalizeJurisdictions } from "./section-scope.ts";
+import { buildCountryCaptureSummary, buildDomesticKrRow, prepareCountryRows, writeCountryCapture } from "./country-capture.ts";
+import { checkCountryReconciliation } from "./market-pinning.ts";
+import { recordRunFailureSafe } from "./market-failure.ts";
+import { findActiveWaiver, uniformWaiverOf, type WaiverScope } from "./market-waiver.ts";
 import {
   cagrNumberFromLegs,
   deriveCells,
@@ -270,14 +313,13 @@ export const PIPELINE_STEPS = [
   { no: 8, title: "가정 레지스트리 등록" },
 ] as const;
 
-const REGIONS = [
-  { code: "china", label: "중국" },
-  { code: "apac_ex_china", label: "아시아(중국 제외)" },
-  { code: "north_america", label: "북미" },
-  { code: "europe", label: "유럽" },
-  { code: "mea", label: "중동·아프리카" },
-  { code: "latam_row", label: "중남미/기타" },
-] as const;
+// Legacy six-region default axis — codes/labels derived from the region
+// taxonomy registry (F-8: no local label literal table).
+const REGIONS: ReadonlyArray<{ code: string; label: string }> = LEGACY_REGION_CODES.map((code) => ({
+  code,
+  label: getRegionTaxonomyEntry(code)?.labels.ko ?? code,
+}));
+const LEGACY_SIX_CODES: readonly string[] = [...LEGACY_REGION_CODES];
 
 export interface StepSummary {
   step: number;
@@ -676,12 +718,27 @@ export interface ExcerptGroundedItem {
   regionSplitBasis?: string;
   regionSplitMap?: string;
   sourceType?: string;
+  // §6.2/§7.2 extensions (all optional — absent = source did not state it).
+  marketGeographyEvidence?: string;
+  marketGeographyDeclared?: string;
+  segmentSplit?: {
+    shares: Record<string, number>;
+    cagrs?: Record<string, number>;
+    labels?: Record<string, string>;
+    taxonomyVersion?: string;
+  };
+  countryFigures?: Array<Record<string, unknown>>;
 }
 
 /** 추출 항목의 구조화 필드를 읽는 옵션 — 기본 off(기존 호출부 무영향). */
 export interface StructuredExtractionOptions {
   /** `region_split`(6권역 %)을 함께 읽는다 — 앵커 추출 호출만 켠다. */
   regionSplit?: boolean;
+  /** Optional numeric fields (validated only when present; e.g. cagr). */
+  optionalNumeric?: string[];
+  geography?: boolean;
+  segment?: boolean;
+  country?: boolean;
 }
 
 const STRUCTURED_STR_FIELDS = ["region_split_basis", "region_split_map", "source_type"] as const;
@@ -690,10 +747,12 @@ const STRUCTURED_STR_FIELDS = ["region_split_basis", "region_split_map", "source
  *  `missing_regions`로 이어져 자격 판정이 제외한다 — 0으로 접지 않는다). */
 function readRawRegionSplit(v: unknown): Record<string, number> | undefined {
   if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  // Dynamic axis (D-5/F-3): preserve EVERY raw label key; the registry mapping
+  // happens later in the region-axis selection (normalizeRegionLabel) and an
+  // unregistered label becomes `unmapped_regions` — never silently dropped.
   const out: Record<string, number> = {};
-  for (const code of PRIOR_REGION_CODES) {
-    const x = (v as Record<string, unknown>)[code];
-    if (typeof x === "number" && Number.isFinite(x)) out[code] = x;
+  for (const [key, x] of Object.entries(v as Record<string, unknown>)) {
+    if (typeof x === "number" && Number.isFinite(x)) out[key] = x;
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }
@@ -729,13 +788,18 @@ export function validateExcerptItems(
       values[f] = v;
     }
     if (!ok) continue;
+    for (const f of options.optionalNumeric ?? []) {
+      const v = rec[f];
+      const b = bounds[f];
+      if (typeof v === "number" && Number.isFinite(v) && b && v >= b.min && v <= b.max) values[f] = v;
+    }
     const grounded: ExcerptGroundedItem = {
       excerptIndex: idx as number,
       label: str(rec.source_label, src.title),
       url: src.url,
       values,
     };
-    if (options.regionSplit) {
+    if (options.regionSplit || options.geography || options.segment || options.country) {
       const split = readRawRegionSplit(rec.region_split);
       if (split) grounded.regionSplit = split;
       for (const f of STRUCTURED_STR_FIELDS) {
@@ -745,8 +809,149 @@ export function validateExcerptItems(
         else if (f === "region_split_map") grounded.regionSplitMap = v.trim();
         else grounded.sourceType = v.trim();
       }
+      if (typeof rec.market_geography_evidence === "string" && rec.market_geography_evidence.trim()) {
+        grounded.marketGeographyEvidence = rec.market_geography_evidence.trim();
+      }
+      if (rec.market_geography === "domestic" || rec.market_geography === "global") {
+        grounded.marketGeographyDeclared = rec.market_geography;
+      }
+      const seg = parseRawSegmentSplit(rec);
+      if (seg) grounded.segmentSplit = seg;
+      const figures = parseRawCountryFigures(rec);
+      if (figures.length > 0) grounded.countryFigures = figures;
     }
     out.push(grounded);
+  }
+  return out;
+}
+
+/** Parse the optional segment split from an extraction item (§4, D-9).
+ *  Accepts `segment_split: [{label, share_pct, cagr}]` or
+ *  `{ segments: [...], segment_split: {label: share}, segment_cagrs: {label: cagr} }`. */
+function parseRawSegmentSplit(rec: Record<string, unknown>): ExcerptGroundedItem["segmentSplit"] {
+  const shares: Record<string, number> = {};
+  const cagrs: Record<string, number> = {};
+  const labels: Record<string, string> = {};
+  const addSegment = (label: string, share: number, cagr?: number, taxonomy?: string) => {
+    if (!label.trim() || typeof share !== "number" || !Number.isFinite(share) || share < 0) return;
+    shares[label] = share;
+    if (typeof cagr === "number" && Number.isFinite(cagr) && cagr > 0) cagrs[label] = cagr;
+    labels[label] = label;
+    if (taxonomy) labels[`__taxonomy__`] = taxonomy;
+  };
+  if (Array.isArray(rec.segment_split)) {
+    for (const s of rec.segment_split as Array<Record<string, unknown>>) {
+      if (!s || typeof s !== "object") continue;
+      const label = str(s.label ?? s.segment ?? s.name);
+      const share = typeof s.share_pct === "number" ? s.share_pct : typeof s.share === "number" ? s.share : NaN;
+      const cagr = typeof s.cagr === "number" ? s.cagr : undefined;
+      addSegment(label, share, cagr, typeof s.taxonomy_version === "string" ? s.taxonomy_version : undefined);
+    }
+  } else if (rec.segment_split && typeof rec.segment_split === "object" && !Array.isArray(rec.segment_split)) {
+    for (const [label, v] of Object.entries(rec.segment_split as Record<string, unknown>)) {
+      const share = typeof v === "number" ? v : typeof (v as Record<string, unknown>)?.share_pct === "number" ? ((v as Record<string, unknown>).share_pct as number) : NaN;
+      const cagr =
+        typeof (v as Record<string, unknown>)?.cagr === "number" ? ((v as Record<string, unknown>).cagr as number) : undefined;
+      addSegment(label, share, cagr, typeof rec.segment_taxonomy_version === "string" ? rec.segment_taxonomy_version : undefined);
+    }
+  }
+  if (Array.isArray(rec.segments)) {
+    for (const s of rec.segments as Array<Record<string, unknown>>) {
+      if (!s || typeof s !== "object") continue;
+      const label = str(s.label ?? s.code);
+      const share = typeof s.share_pct === "number" ? s.share_pct : typeof s.share === "number" ? s.share : undefined;
+      const cagr = typeof s.cagr === "number" ? s.cagr : undefined;
+      if (share !== undefined && !(label in shares)) addSegment(label, share, cagr, typeof s.taxonomy_version === "string" ? s.taxonomy_version : undefined);
+      else if (share === undefined && cagr !== undefined && label in shares) cagrs[label] = cagr;
+    }
+  }
+  if (rec.segment_cagrs && typeof rec.segment_cagrs === "object" && !Array.isArray(rec.segment_cagrs)) {
+    for (const [label, v] of Object.entries(rec.segment_cagrs as Record<string, unknown>)) {
+      if (typeof v === "number" && Number.isFinite(v) && v > 0) cagrs[label] = v;
+    }
+  }
+  if (Object.keys(shares).length === 0) return undefined;
+  const taxonomyVersion = labels["__taxonomy__"];
+  delete labels["__taxonomy__"];
+  return {
+    shares,
+    ...(Object.keys(cagrs).length ? { cagrs } : {}),
+    ...(Object.keys(labels).length ? { labels } : {}),
+    ...(taxonomyVersion ? { taxonomyVersion } : {}),
+  };
+}
+
+/** Parse optional country_split/country_figures (§6.2) into figure objects. */
+function parseRawCountryFigures(rec: Record<string, unknown>): Array<Record<string, unknown>> {
+  const out: Array<Record<string, unknown>> = [];
+  if (Array.isArray(rec.country_split)) {
+    const defaultUnit = str(rec.country_split_unit, "") || undefined;
+    const defaultYear = typeof rec.country_split_year === "number" ? rec.country_split_year : undefined;
+    const defaultBasis = str(rec.country_split_basis, "revenue");
+    for (const s of rec.country_split as Array<Record<string, unknown>>) {
+      if (!s || typeof s !== "object") continue;
+      const label = str(s.country_label ?? s.label ?? s.country);
+      if (!label) continue;
+      if (typeof s.share_pct === "number" && Number.isFinite(s.share_pct)) {
+        out.push({
+          country_label: label,
+          metric: "share",
+          value: s.share_pct,
+          unit: "pct",
+          year: typeof s.year === "number" ? s.year : defaultYear,
+          basis: defaultBasis,
+          value_status: s.value_status === "derived" ? "derived" : "stated",
+          derivation: typeof s.derivation === "string" ? s.derivation : undefined,
+          region_code: typeof s.region_code === "string" ? s.region_code : undefined,
+          from_split: true,
+        });
+      }
+      if (typeof s.size_b === "number" && Number.isFinite(s.size_b)) {
+        out.push({
+          country_label: label,
+          metric: "size",
+          value: s.size_b,
+          unit: "usd_b",
+          year: typeof s.year === "number" ? s.year : defaultYear,
+          basis: defaultBasis,
+          value_status: s.value_status === "derived" ? "derived" : "stated",
+          derivation: typeof s.derivation === "string" ? s.derivation : undefined,
+          region_code: typeof s.region_code === "string" ? s.region_code : undefined,
+          from_split: true,
+        });
+      } else if (typeof s.size === "number" && Number.isFinite(s.size)) {
+        out.push({
+          country_label: label,
+          metric: "size",
+          value: s.size,
+          unit: defaultUnit?.startsWith("krw") ? defaultUnit : defaultUnit ?? "usd_b",
+          year: typeof s.year === "number" ? s.year : defaultYear,
+          basis: defaultBasis,
+          value_status: s.value_status === "derived" ? "derived" : "stated",
+          derivation: typeof s.derivation === "string" ? s.derivation : undefined,
+          region_code: typeof s.region_code === "string" ? s.region_code : undefined,
+        });
+      }
+    }
+  }
+  if (Array.isArray(rec.country_figures)) {
+    for (const f of rec.country_figures as Array<Record<string, unknown>>) {
+      if (!f || typeof f !== "object") continue;
+      const label = str(f.country_label ?? f.label ?? f.country);
+      const metric = str(f.metric);
+      if (!label || !["size", "share", "cagr"].includes(metric)) continue;
+      out.push({
+        country_label: label,
+        metric,
+        value: f.value,
+        unit: f.unit ?? (metric === "size" ? "usd_b" : "pct"),
+        year: f.year,
+        basis: f.basis ?? "revenue",
+        value_status: f.value_status,
+        derivation: f.derivation,
+        region_code: f.region_code,
+      });
+    }
   }
   return out;
 }
@@ -843,6 +1048,427 @@ export function resetQuantSearchQueryCountForTests(): void {
   quantSearchQueryCount = 0;
 }
 
+// ── Single-source pinning helpers (pure over candidate data) ─────────────────
+interface SegmentSourceSelection {
+  found: boolean;
+  candidate?: PrimarySourceCandidate;
+  label?: string;
+  url?: string | null;
+  rankPosition?: number;
+  sharesRaw: Record<string, number>;
+  sharesByCode: Record<string, number>;
+  normalizedByCode: Record<string, number>;
+  cagrsByCode: Record<string, number>;
+  sumPct: number;
+  taxonomyVersion: string;
+  labelMap: Record<string, string>;
+  segments: Array<{ code: string; label: string }>;
+  skipped: Array<{ label: string; reason: string; detail?: string }>;
+}
+
+const round3 = (v: number): number => Math.round(v * 1000) / 1000;
+
+function evaluateSegmentCandidate(candidate: PrimarySourceCandidate): {
+  ok: true;
+  result: Omit<SegmentSourceSelection, "found" | "candidate" | "skipped"> & { candidate: PrimarySourceCandidate };
+} | { ok: false; reason: string; detail?: string } {
+  const split = candidate.segmentSplit;
+  if (!split) return { ok: false, reason: "no_split" };
+  const shares = split.shares;
+  if (!shares || typeof shares !== "object") return { ok: false, reason: "no_split" };
+  const rawKeys = Object.keys(shares);
+  if (rawKeys.length === 0) return { ok: false, reason: "no_split" };
+  const taxonomyVersion = split.taxonomyVersion ?? SEGMENT_TAXONOMY_VERSION;
+  if (!parseSegmentTaxonomyVersion(taxonomyVersion)) {
+    return { ok: false, reason: "unmapped_segments", detail: `unknown segment taxonomy ${taxonomyVersion}` };
+  }
+  const labelMap: Record<string, string> = {};
+  const sharesByCode: Record<string, number> = {};
+  const labelsByCode: Record<string, string> = {};
+  let sum = 0;
+  for (const raw of rawKeys) {
+    const share = shares[raw];
+    if (typeof share !== "number" || !Number.isFinite(share) || share < 0) {
+      return { ok: false, reason: "self_inconsistent", detail: `${raw}=${String(share)}` };
+    }
+    const resolved = resolveSegmentLabels(taxonomyVersion, raw);
+    if (!("code" in resolved)) {
+      return { ok: false, reason: "unmapped_segments", detail: `${raw}: ${resolved.reason}` };
+    }
+    labelMap[raw] = resolved.code;
+    sharesByCode[resolved.code] = (sharesByCode[resolved.code] ?? 0) + share;
+    labelsByCode[resolved.code] = resolved.labels.ko;
+    sum += share;
+  }
+  if (Math.abs(round3(sum) - 100) > REGION_PRIOR_SUM_TOLERANCE_PP) {
+    return { ok: false, reason: "sum_out_of_tolerance", detail: `합 ${round3(sum)}%` };
+  }
+  if (!(sum > 0)) return { ok: false, reason: "sum_out_of_tolerance", detail: "합 0%" };
+  const rawCagrs = split.cagrs ?? {};
+  const cagrsByCode: Record<string, number> = {};
+  for (const code of Object.keys(sharesByCode)) {
+    let g: number | undefined;
+    for (const raw of rawKeys) {
+      if (labelMap[raw] !== code) continue;
+      const v = rawCagrs[raw] ?? rawCagrs[code];
+      if (typeof v === "number" && Number.isFinite(v)) {
+        g = v;
+        break;
+      }
+    }
+    if (g === undefined) {
+      const v = rawCagrs[code];
+      if (typeof v === "number" && Number.isFinite(v)) g = v;
+    }
+    if (g === undefined) return { ok: false, reason: "no_segment_cagr", detail: code };
+    cagrsByCode[code] = g;
+  }
+  const normalizedByCode: Record<string, number> = {};
+  for (const [code, v] of Object.entries(sharesByCode)) normalizedByCode[code] = v / sum;
+  const sharesRaw: Record<string, number> = {};
+  for (const raw of rawKeys) sharesRaw[raw] = shares[raw];
+  return {
+    ok: true,
+    result: {
+      candidate,
+      label: candidate.label,
+      url: candidate.url ?? null,
+      sharesRaw,
+      sharesByCode,
+      normalizedByCode,
+      cagrsByCode,
+      sumPct: round3(sum),
+      taxonomyVersion,
+      labelMap,
+      segments: Object.keys(sharesByCode).map((code) => ({
+        code,
+        label: labelsByCode[code] ?? getSegmentLabel(code, taxonomyVersion),
+      })),
+    },
+  };
+}
+
+function getSegmentLabel(code: string, version = SEGMENT_TAXONOMY_VERSION): string {
+  const resolved = resolveSegmentLabels(version, code);
+  if ("code" in resolved) return resolved.labels.ko;
+  return code;
+}
+
+function selectSegmentSourceFromOrdered(ordered: ReadonlyArray<PrimarySourceCandidate>): SegmentSourceSelection {
+  const skipped: Array<{ label: string; reason: string; detail?: string }> = [];
+  for (let i = 0; i < ordered.length; i++) {
+    const c = ordered[i];
+    const ev = evaluateSegmentCandidate(c);
+    if (!ev.ok) {
+      skipped.push({ label: c.label, reason: ev.reason, ...(ev.detail ? { detail: ev.detail } : {}) });
+      continue;
+    }
+    return { found: true, ...ev.result, rankPosition: i + 1, skipped };
+  }
+  return {
+    found: false,
+    sharesRaw: {},
+    sharesByCode: {},
+    normalizedByCode: {},
+    cagrsByCode: {},
+    sumPct: 0,
+    taxonomyVersion: SEGMENT_TAXONOMY_VERSION,
+    labelMap: {},
+    segments: [],
+    skipped,
+  };
+}
+
+/** Primary's published segment SHARES without CAGRs (for domestic national_uniform mix). */
+function parsePrimarySegmentShares(candidate: PrimarySourceCandidate): {
+  segments: Array<{ code: string; label: string }>;
+  normalizedByCode: Record<string, number>;
+  labelMap: Record<string, string>;
+  taxonomyVersion: string;
+} | null {
+  const split = candidate.segmentSplit;
+  if (!split || !split.shares) return null;
+  const taxonomyVersion = split.taxonomyVersion ?? SEGMENT_TAXONOMY_VERSION;
+  if (!parseSegmentTaxonomyVersion(taxonomyVersion)) return null;
+  const rawKeys = Object.keys(split.shares);
+  if (rawKeys.length === 0) return null;
+  const labelMap: Record<string, string> = {};
+  const sharesByCode: Record<string, number> = {};
+  const labelsByCode: Record<string, string> = {};
+  let sum = 0;
+  for (const raw of rawKeys) {
+    const share = split.shares[raw];
+    if (typeof share !== "number" || !Number.isFinite(share) || share < 0) continue;
+    const resolved = resolveSegmentLabels(taxonomyVersion, raw);
+    if (!("code" in resolved)) continue;
+    labelMap[raw] = resolved.code;
+    sharesByCode[resolved.code] = (sharesByCode[resolved.code] ?? 0) + share;
+    labelsByCode[resolved.code] = resolved.labels.ko;
+    sum += share;
+  }
+  if (sum <= 0) return null;
+  const normalizedByCode: Record<string, number> = {};
+  for (const [code, v] of Object.entries(sharesByCode)) normalizedByCode[code] = v / sum;
+  return {
+    segments: Object.keys(sharesByCode).map((code) => ({ code, label: labelsByCode[code] ?? getSegmentLabel(code, taxonomyVersion) })),
+    normalizedByCode,
+    labelMap,
+    taxonomyVersion,
+  };
+}
+
+interface RegionSourceSelection {
+  found: boolean;
+  source: "primary" | "fallback" | "none";
+  candidate?: PrimarySourceCandidate;
+  label?: string;
+  url?: string | null;
+  codes: string[];
+  weightByCode: Record<string, number>;
+  sharePctByCode: Record<string, number>;
+  labelMap: Record<string, string>;
+  taxonomy: string;
+  taxonomyVersion: string;
+  legacyDefault: boolean;
+  year: number | null;
+  skipped: Array<{ label: string; reason: string; detail?: string }>;
+}
+
+function evaluateRegionCandidate(candidate: PrimarySourceCandidate): {
+  ok: true;
+  codes: string[];
+  weightByCode: Record<string, number>;
+  sharePctByCode: Record<string, number>;
+  labelMap: Record<string, string>;
+  taxonomy: string;
+  year: number;
+} | { ok: false; reason: string; detail?: string } {
+  const raw = candidate.regionSplit;
+  if (!raw || typeof raw !== "object") return { ok: false, reason: "no_split" };
+  const basis = String(candidate.regionSplitBasis ?? "").trim().toLowerCase();
+  if (basis !== "revenue") return { ok: false, reason: "unit_mismatch", detail: `basis ${basis || "미상"}` };
+  const map = typeof candidate.regionSplitMap === "string" ? candidate.regionSplitMap.trim() : "";
+  if (!map) return { ok: false, reason: "unmapped_regions", detail: "원문 라벨 해석 미기록" };
+  if (typeof candidate.year !== "number" || !Number.isFinite(candidate.year)) {
+    return { ok: false, reason: "no_year" };
+  }
+  if (Math.abs(candidate.year - 2026) > REGION_PRIOR_PERIOD_YEARS) {
+    return { ok: false, reason: "period_far", detail: `${candidate.year} vs 2026` };
+  }
+  const labelMap: Record<string, string> = {};
+  const sharePctByCode: Record<string, number> = {};
+  let sum = 0;
+  for (const [rawLabel, v] of Object.entries(raw)) {
+    if (typeof v !== "number" || !Number.isFinite(v) || v < 0) {
+      return { ok: false, reason: "self_inconsistent", detail: `${rawLabel}=${String(v)}` };
+    }
+    const resolved = normalizeRegionLabel(rawLabel);
+    if (!("code" in resolved)) {
+      return { ok: false, reason: "unmapped_regions", detail: `${rawLabel}: ${resolved.reason}` };
+    }
+    labelMap[rawLabel] = resolved.code;
+    sharePctByCode[resolved.code] = (sharePctByCode[resolved.code] ?? 0) + v;
+    sum += v;
+  }
+  const codes = Object.keys(sharePctByCode);
+  if (codes.length === 0) return { ok: false, reason: "no_split" };
+  if (Math.abs(round3(sum) - 100) > REGION_PRIOR_SUM_TOLERANCE_PP) {
+    return { ok: false, reason: "sum_out_of_tolerance", detail: `합 ${round3(sum)}%` };
+  }
+  if (!(sum > 0)) return { ok: false, reason: "sum_out_of_tolerance", detail: "합 0%" };
+  const weightByCode: Record<string, number> = {};
+  for (const code of codes) weightByCode[code] = sharePctByCode[code] / sum;
+  const legacySet = new Set(LEGACY_SIX_CODES);
+  const taxonomy = codes.length === legacySet.size && codes.every((c) => legacySet.has(c)) ? "legacy_6" : "region_taxonomy";
+  return {
+    ok: true,
+    codes,
+    weightByCode,
+    sharePctByCode,
+    labelMap,
+    taxonomy,
+    year: candidate.year,
+  };
+}
+
+function selectRegionSourceFromOrdered(
+  ordered: ReadonlyArray<PrimarySourceCandidate>,
+  primary: PrimarySourceCandidate,
+  labelMapFromSegment?: Record<string, string>,
+): RegionSourceSelection {
+  const skipped: Array<{ label: string; reason: string; detail?: string }> = [];
+  for (const candidate of ordered) {
+    const ev = evaluateRegionCandidate(candidate);
+    if (!ev.ok) {
+      skipped.push({ label: candidate.label, reason: ev.reason, ...(ev.detail ? { detail: ev.detail } : {}) });
+      continue;
+    }
+    return {
+      found: true,
+      source: candidate === primary ? "primary" : "fallback",
+      candidate,
+      label: candidate.label,
+      url: candidate.url ?? null,
+      codes: ev.codes,
+      weightByCode: ev.weightByCode,
+      sharePctByCode: ev.sharePctByCode,
+      labelMap: { ...ev.labelMap, ...(labelMapFromSegment ?? {}) },
+      taxonomy: ev.taxonomy,
+      taxonomyVersion: REGION_TAXONOMY_VERSION,
+      legacyDefault: false,
+      year: ev.year,
+      skipped,
+    };
+  }
+  return {
+    found: false,
+    source: "none",
+    codes: [...LEGACY_SIX_CODES],
+    weightByCode: {},
+    sharePctByCode: {},
+    labelMap: {},
+    taxonomy: "legacy_6",
+    taxonomyVersion: REGION_TAXONOMY_VERSION,
+    legacyDefault: true,
+    year: null,
+    skipped,
+  };
+}
+
+function legacyRegionPriorThresholds() {
+  return {
+    perRegionPp: REGION_PRIOR_PER_REGION_PP,
+    totalVariationPp: REGION_PRIOR_TOTAL_VARIATION_PP,
+    conflictPp: REGION_PRIOR_CONFLICT_PP,
+    periodYears: REGION_PRIOR_PERIOD_YEARS,
+    definitionGapPct: REGION_PRIOR_DEFINITION_GAP_PCT,
+  };
+}
+
+function buildRegionPriorPayload(input: {
+  geography: MarketGeography;
+  regionSel: RegionSourceSelection;
+  anchorTotal: number;
+  skipped: Array<{ label: string; reason: string; detail?: string }>;
+  poolCandidates: ReadonlyArray<PrimarySourceCandidate>;
+  asOf: string;
+}): RegionPrior {
+  const base = {
+    skipped: [] as RegionPrior["skipped"],
+    pool: {
+      evidenceSources: input.poolCandidates.length,
+      withSplit: input.poolCandidates.filter((c) => c.regionSplit !== undefined && c.regionSplit !== null).length,
+      admissible: input.regionSel.found ? 1 : 0,
+    },
+    thresholds: legacyRegionPriorThresholds(),
+    asOf: input.asOf,
+  };
+  if (input.geography === "domestic") {
+    return { state: "not_applicable", reason: "not_applicable", ...base };
+  }
+  if (!input.regionSel.found || !input.regionSel.candidate) {
+    return {
+      state: "none",
+      reason: "no_qualifying_source",
+      ...base,
+      skipped: input.skipped.map((s) => ({
+        label: s.label,
+        reason:
+          s.reason === "no_split"
+            ? "no_split"
+            : s.reason === "no_year"
+              ? "h_excluded:period_unknown"
+              : (`h_excluded:${s.reason}` as RegionPrior["skipped"][number]["reason"]),
+        ...(s.detail ? { detail: s.detail } : {}),
+      })),
+      searchedKeys: ["region_split", "year", "source_type"],
+    };
+  }
+  const c = input.regionSel.candidate;
+  return {
+    state: "selected",
+    ...base,
+    selected: {
+      label: c.label,
+      ...(c.url ? { url: c.url } : {}),
+      estimate: input.anchorTotal,
+      year: input.regionSel.year,
+      share: { ...input.regionSel.sharePctByCode },
+      rankKeys: {
+        recordedReference: c.origin === "recorded_reference" && c.capturedFrom === "user" ? 0 : 1,
+        consensusTier: c.dedupLoser ? 1 : 0,
+        periodDistance: input.regionSel.year !== null ? Math.abs(input.regionSel.year - 2026) : 0,
+        definitionGapPct: 0,
+        publicationTier: 0,
+        identityOrder: 0,
+      },
+      checks: {
+        sumOk: true,
+        ownTotalOk: null,
+        ownTotalGapPct: null,
+        coverage: "global",
+        splitCheck: "sum_only",
+      },
+    },
+    skipped: input.skipped
+      .filter((s) => s.label !== c.label)
+      .map((s) => ({
+        label: s.label,
+        reason: "outranked" as const,
+        ...(s.detail ? { detail: s.detail } : {}),
+      })),
+  };
+}
+
+function queriesForStep(
+  geography: MarketGeography,
+  step: "anchor" | "allocation" | "growth" | "forecast" | "consensus" | "qualitative" | "pipeline" | "regulatory",
+  industry: string,
+): string[] {
+  if (geography === "domestic") {
+    switch (step) {
+      case "anchor":
+        return [`${industry} 국내 시장 규모`, `${industry} 한국 시장 규모 전망`, `${industry} South Korea market size 2026`];
+      case "allocation":
+        return [];
+      case "growth":
+        return [`${industry} 한국 시장 성장률 전망`, `${industry} South Korea market growth forecast`];
+      case "forecast":
+        return [`${industry} South Korea market size forecast`, `${industry} 한국 시장 전망 규모`];
+      case "consensus":
+        return [`${industry} South Korea market CAGR forecast`, `${industry} 한국 시장 성장률 전망`];
+      case "qualitative":
+        return [`${industry} 한국 시장 전망 기회 요인`, `${industry} South Korea market outlook drivers`];
+      case "pipeline":
+        return [`${industry} 한국 프로젝트 수주 착공`, `${industry} South Korea project pipeline orders`];
+      case "regulatory":
+        return [`${industry} 한국 규제 인허가`, `${industry} South Korea regulation licensing`];
+      default:
+        return [`${industry} 한국 시장 분석`];
+    }
+  }
+  switch (step) {
+    case "anchor":
+      return [`${industry} market size 2025 estimate`, `${industry} 시장 규모 보고서`, `${industry} global market size billion USD estimate`];
+    case "allocation":
+      return [`${industry} market share by region`, `${industry} regional revenue split north america europe china`];
+    case "growth":
+      return [`${industry} market growth outlook forecast report`, `${industry} 성장 전망 산업 전망치`];
+    case "forecast":
+      return [`${industry} market size 2030 forecast $B`, `${industry} market forecast 2030 billion USD`, `${industry} 시장 전망 2030년 규모`];
+    case "consensus":
+      return [`${industry} market CAGR forecast consensus`, `${industry} 성장률 전망 컨센서스`];
+    case "qualitative":
+      return [`${industry} 시장 전망 기회 요인 산업 보고서`, `${industry} market outlook growth drivers report`, `${industry} 산업 통계 수출입 통계`];
+    case "pipeline":
+      return [`${industry} 주요 프로젝트 수주 착공 계약 2026`, `${industry} project pipeline orders backlog announced`];
+    case "regulatory":
+      return [`${industry} 규제 인허가 국가별 비교`, `${industry} regulation approval licensing comparison US EU`];
+    default:
+      return [`${industry} 시장 분석`];
+  }
+}
+
 export async function runSizingPipeline(db: Database, analysisId: string): Promise<void> {
   // ADR-0126/0128 — 재분석 일관성: 직전 완료 버전의 산업 사슬 방향을 앵커로
   // 주입한다(옵션 2). LLM 샘플링 변동은 그대로 두되(temperature 0 미고정),
@@ -885,7 +1511,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
 
   const row = db
     .query(
-      `SELECT a.id, a.industry_id, a.after_analysis_id, a.unit_basis, i.name_ko, i.ksic_code
+      `SELECT a.id, a.industry_id, a.after_analysis_id, a.unit_basis, a.market_geography, i.name_ko, i.ksic_code
        FROM market_sizing_analysis a JOIN md_industry i ON i.id = a.industry_id
        WHERE a.id = ?`,
     )
@@ -894,12 +1520,57 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     industry_id: string;
     after_analysis_id: string | null;
     unit_basis: string | null;
+    market_geography: string | null;
     name_ko: string;
     ksic_code: string | null;
   } | null;
   if (!row) throw new Error(`analysis ${analysisId} not found`);
   const analysis = row; // non-null alias — narrowing does not reach the nested step functions
   const industry = analysis.name_ko;
+  // Market geography axis (§7.1, D-17/D-18): legacy NULL is read as global and
+  // declared ONCE on the analysis row + audit scope_declared (never a version rewrite).
+  const resolvedGeography = resolveAnalysisGeography(db, analysis.id, { actor: "market-sizing-pipeline" });
+  const marketGeography: MarketGeography = resolvedGeography.geography;
+  const asOfIso = new Date().toISOString();
+  const existingVersionCount = (
+    db.query("SELECT COUNT(*) AS n FROM market_sizing_version WHERE analysis_id = ?").get(analysis.id) as { n: number }
+  ).n;
+  const runRoute: "pipeline" | "rerun" = existingVersionCount > 0 ? "rerun" : "pipeline";
+  const recordFailureRow = (code: string, detail: Record<string, unknown>, route: "pipeline" | "rerun" = runRoute) => {
+    recordRunFailureSafe(db, {
+      industryId: analysis.industry_id,
+      analysisId: analysis.id,
+      code,
+      route,
+      detail,
+      asOf: asOfIso,
+      now: asOfIso,
+    });
+    try {
+      appendAudit(db, {
+        actor: "market-sizing-pipeline",
+        action: "market_sizing_analysis.gate_blocked",
+        target: `${analysis.id}#${code}`,
+        now: asOfIso,
+      });
+    } catch {
+      /* audit failure must not mask the original gate error */
+    }
+  };
+  const findWaiverFor = (scope: WaiverScope, subjects: Array<string | null | undefined>) => {
+    for (const subjectKey of subjects) {
+      if (!subjectKey) continue;
+      const w = findActiveWaiver(db, {
+        industryId: analysis.industry_id,
+        analysisId: analysis.id,
+        scope,
+        subjectKey,
+        now: new Date().toISOString(),
+      });
+      if (w) return w;
+    }
+    return null;
+  };
   // 보정 루프 (v1.2.0) — 기록된 외부 참조와 사람이 수용한 보정 드라이버를
   // 읽어 2·4단계 프롬프트에 제약으로 주입한다. 이전 버전의 격차와 함께
   // 주입되므로 재분석이 "단순 반복"이 아니라 수렴 방향으로 움직인다.
@@ -1206,34 +1877,71 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       }))
       .filter((x) => x.code.length > 0 && x.label.length > 0)
       .slice(0, 6); // 연결 드라이버(권역6×세그먼트) 상한 완화 — 24 고정 문제 해소 (사용자 지적)
-    const segs = segDefs.length >= 2 ? segDefs : [...GENERIC_SEGMENTS];
+    let segs: Array<{ code: string; label: string }> = segDefs.length >= 2 ? segDefs : [...GENERIC_SEGMENTS];
     const POSITION_LABEL: Record<string, string> = {
       upstream: "상류(원자재·부품)",
       midstream: "중류(조립·가공)",
       downstream: "하류(완제품·수요처)",
     };
-    // 경쟁 구조 (S1 competitive-intelligence) — LLM 추정, 공시 대조 전
+    // 경쟁 구조 (S1 competitive-intelligence) — LLM 추정, 공시 대조 전. 범위 규칙(§7.8/D-P18)
+    const scopePromptBlock =
+      marketGeography === "domestic"
+        ? `대상 시장은 한국(KR)뿐이다. 한국 시장 밖의 경쟁자(한국 내 존재 없는 외국 기업)·해외 단독 수요 프로젝트·해외 관할 규제는 범위 밖이므로 넣지 말라. 경쟁 구조에는 한국 법인·합작·지점을 포함하고, 각 항목에 scope:"domestic"과 근거(scopeEvidence)를 기록하라.`
+        : `대상 시장은 세계(global)다. 한국 전용 규제 행·한국 단독 수요 프로젝트는 제외하라. 한국 기업은 세계 경쟁자일 때만 포함하라. 한국 프로젝트가 세계 프로그램의 일부면 scope:"global"로 기록하고 한국 역할을 남겨라. 다관할 규제 체계는 한국이 유일 대상이 아니면 유지하고 한국 전용 행은 제거하라. 각 항목에 scope:"global"을 기록하라.`;
     const compJson = await askJsonTracked(
       industry,
-      `이 시장의 경쟁 구조를 분석하세요. JSON: {"structure":"시장 구조 요약(독점/과점/독과점/경쟁 정도와 집중도 정성 코멘트) 한두 문장","players":[{"name":"기업명","tier":"leader|challenger|niche","note":"포지션·점유율 추정 한 문장","attributes":[{"label":"속성명","value":"값"}]}]}. players는 글로벌 주요 기업 3~6개. attributes는 이 산업의 특성을 가장 잘 보여주는 비교 속성 1~3개로, 라벨을 산업에 맞게 직접 정의하세요(예: 원자로는 "기술 유형"/"용량(MWe)"/"인허가 상태", 로봇은 "상용화 단계"/"주력 형태", 소재는 "제품 등급"/"공정"). 모든 player가 같은 라벨 집합을 공유하도록 하고, 값은 짧게.`,
+      `이 시장의 경쟁 구조를 분석하세요. JSON: {"structure":"시장 구조 요약(독점/과점/독점·경쟁 정도와 집중도 정성 코멘트) 한두 문장","players":[{"name":"기업명","tier":"leader|challenger|niche","note":"포지션·점유율 추정 한 문장","scope":"${marketGeography}","scopeEvidence":"근거","koreaPresence":true,"koreaEvidenceType":"legal_entity|facility|contract|revenue_share|none|unknown","koreaEvidenceRef":"근거 출처","koreaRoleInGlobal":"세계 프로그램에서의 한국 역할(있으면)","nonKoreaEvidence":false,"attributes":[{"label":"속성명","value":"값"}]}]}. players는 ${marketGeography === "domestic" ? "한국 시장 주요 기업 3~6개" : "세계 주요 기업 3~6개"}. ${scopePromptBlock} attributes는 이 산업의 특성을 가장 잘 보여주는 비교 속성 1~3개로, 라벨을 산업에 맞게 직접 정의하세요(예: 원자로는 "기술 유형"/"용량(MWe)"/"인허가 상태", 로봇은 "상용화 단계"/"주력 형태", 소재는 "제품 등급"/"공정"). 모든 player가 같은 라벨 집합을 공유하도록 하고, 값은 짧게.`,
     );
+    const KOREA_EVIDENCE_TYPES = ["legal_entity", "facility", "contract", "revenue_share", "none", "unknown"] as const;
+    const compPlayers = (Array.isArray(compJson?.players) ? (compJson!.players as Array<Record<string, unknown>>) : [])
+      .slice(0, 6)
+      .map((x) => {
+        const evRaw = str(x.koreaEvidenceType).toLowerCase();
+        const ev = (KOREA_EVIDENCE_TYPES as readonly string[]).includes(evRaw)
+          ? (evRaw as (typeof KOREA_EVIDENCE_TYPES)[number])
+          : marketGeography === "domestic"
+            ? "unknown"
+            : undefined;
+        const koreaPresence = typeof x.koreaPresence === "boolean" ? x.koreaPresence : undefined;
+        const nonKoreaRaw = x.nonKoreaEvidence;
+        const nonKoreaEvidence =
+          typeof nonKoreaRaw === "boolean"
+            ? nonKoreaRaw
+            : marketGeography === "global" && ev === undefined && koreaPresence !== true
+              ? true
+              : false;
+        return {
+          name: str(x.name, "—"),
+          tier: (["leader", "challenger", "niche"].includes(str(x.tier)) ? str(x.tier) : "challenger") as
+            | "leader"
+            | "challenger"
+            | "niche",
+          note: `${str(x.note, "")} — LLM 추정, 공시 대조 전`,
+          attributes: (Array.isArray(x.attributes) ? (x.attributes as Array<Record<string, unknown>>) : [])
+            .map((a) => ({ label: str(a.label), value: str(a.value) }))
+            .filter((a) => a.label && a.value)
+            .slice(0, 4),
+          ...(koreaPresence !== undefined ? { koreaPresence } : {}),
+          ...(ev !== undefined ? { koreaEvidenceType: ev } : {}),
+          ...(str(x.koreaEvidenceRef) ? { koreaEvidenceRef: str(x.koreaEvidenceRef) } : {}),
+          ...(str(x.koreaRoleInGlobal) ? { koreaRoleInGlobal: str(x.koreaRoleInGlobal) } : {}),
+          nonKoreaEvidence,
+          ...(str(x.scopeEvidence) ? { scopeEvidence: str(x.scopeEvidence) } : {}),
+        };
+      });
     const competitive: SizingMatrix["competitive"] | undefined = compJson
       ? {
           structure: str(compJson.structure, "경쟁 구조 요약 미생성 — 수동 작성 필요"),
-          players: (Array.isArray(compJson.players) ? (compJson.players as Array<Record<string, unknown>>) : [])
-            .slice(0, 6)
-            .map((x) => ({
-              name: str(x.name, "—"),
-              tier: (["leader", "challenger", "niche"].includes(str(x.tier)) ? str(x.tier) : "challenger") as
-                | "leader"
-                | "challenger"
-                | "niche",
-              note: `${str(x.note, "")} — LLM 추정, 공시 대조 전`,
-              attributes: (Array.isArray(x.attributes) ? (x.attributes as Array<Record<string, unknown>>) : [])
-                .map((a) => ({ label: str(a.label), value: str(a.value) }))
-                .filter((a) => a.label && a.value)
-                .slice(0, 4),
-            })),
+          players: compPlayers,
+          scope: marketGeography,
+          scopeEvidence: `pipeline:${marketGeography}`,
+          ...(marketGeography === "domestic"
+            ? {
+                unconfirmed: compPlayers
+                  .filter((p) => p.koreaEvidenceType === "unknown" || p.koreaEvidenceType === undefined)
+                  .map((p) => ({ name: p.name, reason: "korea_presence_unknown" })),
+              }
+            : {}),
         }
       : undefined;
 
@@ -1313,37 +2021,32 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
             .join("\n")
         : "";
 
-    // ── Step 2: anchor triangulation (LLM proposes source estimates) ──
+    // ── Step 2: nearest-source anchor (D-P1, §3) ──
     advance(2);
-    // R3 (v1.3.0) — 시장규모 추정치를 여러 명명된 출처에서 웹 검색하고 추출 호출
-    // 1회로 검증한다. 검증 통과분만 아래 앵커 소스 풀에 URL과 함께 가산되고,
-    // 검색 실패·공백·추출 실패 시 빈 배열 — 기존 앵커 흐름과 합계가 그대로
-    // 유지된다(R7 열화).
-    const anchorWebExcerpts = await quantitativeExcerpts([
-      `${industry} market size 2025 estimate`,
-      `${industry} 시장 규모 보고서`,
-      `${industry} market size billion USD estimate`,
-    ]);
+    // Queries are scope-split (§7.2): domestic asks Korean-market queries only;
+    // global asks world-market queries only.
+    const anchorWebExcerpts = await quantitativeExcerpts(queriesForStep(marketGeography, "anchor", industry));
     const anchorWebItems = await extractFromExcerpts({
       ask: askJsonExtract,
       industry,
       purpose: "S1 step 2 — 웹 발췌 시장규모 추정 추출",
       excerpts: anchorWebExcerpts,
-      schemaHint: `{"source_label":"출처명","url":"발췌 URL","excerpt_index":0,"size_b":2.5,"year":2026,"source_type":"company_filing|trade_association|commissioned_research|trade_press|generic_web","region_split":{"china":24,"apac_ex_china":18,"north_america":31,"europe":17,"mea":6,"latam_row":4},"region_split_basis":"revenue|volume|units","region_split_map":"원문 라벨 해석 (예: NA=북미, EMEA=중동·아프리카)"}`,
+      schemaHint: `{"source_label":"출처명","url":"발췌 URL","excerpt_index":0,"size_b":2.5,"year":2026,"cagr":0.07,"source_type":"company_filing|trade_association|commissioned_research|trade_press|generic_web","market_geography":"${marketGeography}","market_geography_evidence":"원문 표제·정의 근거(예: 'South Korea market size', 'global market size')","region_split":{"china":24,"apac_ex_china":18,"north_america":31,"europe":17,"mea":6,"latam_row":4},"region_split_basis":"revenue|volume|units","region_split_map":"원문 라벨 해석","segment_split":[{"label":"세그먼트 라벨","share_pct":40,"cagr":0.07}],"country_figures":[{"country_label":"United States","metric":"size|share|cagr","value":3.1,"unit":"usd_b|usd_m|pct","year":2026,"basis":"revenue","value_status":"stated|derived","derivation":"derived일 때만"}]}`,
       numericFields: ["size_b", "year"],
-      // design 2026-12-14-region-share-benchmark-prior D2 — 같은 발췌에서 지리 정보를
-      // 더 읽는다. 새 검색 질의도, 새 LLM 호출도 아니다(R7 비용 상한 불변): 앵커
-      // 추출 호출 1회의 스키마가 5개 선택 필드를 함께 뽑는다.
-      structured: { regionSplit: true },
+      structured: { regionSplit: true, optionalNumeric: ["cagr"], geography: true, segment: true, country: true },
       extraInstruction:
-        "region_split은 발췌가 **세계 시장 점유율을 6개 권역으로** 제시한 경우에만 적으세요. " +
-        "권역 하나/일부만 언급했거나, 지역별 금액만 있고 %가 없거나, 발췌에 없는 분해는 적지 마세요(그 항목의 해당 필드 생략). " +
-        "region_split_basis는 그 %의 기준입니다(매출이면 revenue, 물량·대수면 volume/units). " +
-        "region_split_map에는 발췌 원문 라벨을 6개 권역 코드로 어떻게 해석했는지 적으세요 — 해석을 적을 수 없으면 region_split을 생략합니다.",
+        `대상 시장은 ${marketGeography === "domestic" ? "한국(KR) 시장뿐" : "세계(global) 시장"}이다. ` +
+        "발췌에 표시된 시장 정의가 대상 범위와 다르면(예: 세계 총액, 한국 전용 수치) market_geography_evidence에 원문 근거를 적고 해당 항목의 size_b를 적지 마세요. " +
+        "size_b/year/cagr은 발췌에 실제로 나타난 값만. cagr은 연평균 성장률(소수). " +
+        "region_split은 발췌가 권역 점유율을 제시한 경우에만; 원문 라벨은 반드시 그대로 쓰고 region_split_map에 해석을 기록하세요. " +
+        "segment_split은 발췌가 세그먼트 점유율과 세그먼트 CAGR을 함께 제시한 경우에만 적으세요. " +
+        "country_figures/country_split은 출처가 국가별 값을 말한 경우에만 원문 라벨(country_label) 그대로 적으세요 — ISO 코드를 지어내지 마세요.",
     });
+    const anchorBaseLabel =
+      marketGeography === "domestic" ? "2026년 한국(KR) 시장 규모(단위: 십억 달러)" : "2026년 글로벌 시장 규모(단위: 십억 달러)";
     const anchorJson = await askJsonTracked(
       industry,
-      `2026년 글로벌 시장 규모(단위: 십억 달러) 추정치를 3개 소스 관점에서 제시하세요. JSON: {"sources":[{"label":"소스 관점 설명(기관·리포트명)","estimate":2.0,"status":"consensus|excluded","methodology":"그 소스가 시장을 어떻게 정의·측정했는지 한 문장","sourceUrl":"알려진 출처 URL(없으면 생략)","note":"비고"}]}. status는 뚜렷이 튀는 추정치 하나만 excluded로. LLM이 제시하는 total은 사용하지 않으므로 포함하지 말 것.` +
+      `${anchorBaseLabel} 추정치를 3개 소스 관점에서 제시하세요. JSON: {"sources":[{"label":"소스 관점 설명(기관·리포트명)","estimate":2.0,"year":2026,"cagr":0.07,"status":"consensus|excluded","methodology":"그 소스가 시장을 어떻게 정의·측정했는지 한 문장","sourceUrl":"알려진 출처 URL(없으면 생략)","source_type":"company_filing|trade_association|commissioned_research|trade_press|generic_web|llm_prior","market_geography_evidence":"원문 표제·정의 근거(예: '${marketGeography === "domestic" ? "South Korea market size" : "global market size"}')","region_split":{"china":24,"apac_ex_china":18,"north_america":31,"europe":17,"mea":6,"latam_row":4},"region_split_basis":"revenue","region_split_map":"원문 라벨 해석","segment_split":[{"label":"세그먼트 라벨","share_pct":40,"cagr":0.07}],"country_figures":[{"country_label":"United States","metric":"size|share|cagr","value":3.1,"unit":"usd_b|pct","year":2026,"basis":"revenue","value_status":"stated|derived","derivation":"derived일 때만"}],"note":"비고"}]}. ${scopePromptBlock} 각 소스는 대상 시장(${marketGeography})의 수치만 제시하고 그 근거를 market_geography_evidence에 적으세요. status는 뚜렷이 튀는 추정치 하나만 excluded로. LLM이 제시하는 total은 사용하지 않으므로 포함하지 말 것.` +
         demandLine +
         calibrationConstraints,
     );
@@ -1351,19 +2054,53 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       ? (anchorJson!.sources as Array<Record<string, unknown>>)
       : [];
     // 명시적 AnchorSource[] 타입 — 웹 접지 소스 가산(아래 push)과 요소 타입을 맞춘다.
-    const anchorSources: SizingMatrix["anchor"]["sources"] = rawSources.slice(0, 4).map((s, i) => ({
-      label: str(s.label, `소스 관점 #${i + 1} (추정, 검증 전)`),
-      estimate: num(s.estimate, 1.0),
-      status: (s.status === "excluded" ? "excluded" : "consensus") as "consensus" | "excluded",
-      methodology: str(s.methodology) || undefined,
-      sourceUrl: str(s.sourceUrl) || undefined,
-      asOf: new Date().toISOString().slice(0, 10),
-      note: `${str(s.note, "")} — LLM 추정, 검증 전`,
-    }));
-    // 웹 접지 소스 가산 (R3) — 추출 검증을 통과한 항목만, 상한 3건. URL이 붙는
-    // 앵커 소스는 이 항목들뿐이다(발췌에 없는 값은 가산되지 않는다 — R2). 기존
-    // 중앙값 이상치 제외·평균 재계산 흐름이 그대로 적용되며, 합계 변화는 접지
-    // 성공 시에만 생긴다(검색 실패 시 불변 — R7).
+    const anchorSources: SizingMatrix["anchor"]["sources"] = rawSources.slice(0, 4).map((s, i) => {
+      const rec = s as Record<string, unknown>;
+      const seg = parseRawSegmentSplit(rec);
+      const figures = parseRawCountryFigures(rec);
+      const evidence =
+        str(rec.market_geography_evidence) ||
+        (rec.market_geography === "domestic" || rec.market_geography === "global" ? undefined : undefined);
+      const declared =
+        rec.market_geography === "domestic" || rec.market_geography === "global"
+          ? (rec.market_geography as string)
+          : undefined;
+      return {
+        label: str(s.label, `소스 관점 #${i + 1} (추정, 검증 전)`),
+        estimate: num(s.estimate, 1.0),
+        status: (s.status === "excluded" ? "excluded" : "consensus") as "consensus" | "excluded",
+        methodology: str(s.methodology) || undefined,
+        sourceUrl: str(s.sourceUrl) || undefined,
+        asOf: new Date().toISOString().slice(0, 10),
+        note: `${str(s.note, "")} — LLM 추정, 검증 전`,
+        // The prompt contract asks for the target market's 2026 size; a missing
+        // year in a stub/LLM reply therefore means 2026 (the base year).
+        year: typeof rec.year === "number" && Number.isFinite(rec.year) ? Math.round(rec.year) : 2026,
+        ...(typeof rec.cagr === "number" && Number.isFinite(rec.cagr) && rec.cagr > 0 ? { cagr: rec.cagr } : {}),
+        ...(str(rec.source_type) ? { sourceType: str(rec.source_type) } : {}),
+        ...(str(rec.basis) ? { basis: str(rec.basis) } : {}),
+        ...(str(rec.size_metric) ? { sizeMetric: str(rec.size_metric) } : {}),
+        ...(str(rec.currency) ? { currency: str(rec.currency) } : {}),
+        ...(typeof rec.nominal === "boolean" ? { nominal: rec.nominal } : {}),
+        ...(evidence ? { marketGeographyEvidence: evidence } : {}),
+        ...(declared ? { marketGeographyDeclared: declared } : {}),
+        ...(rec.region_split && typeof rec.region_split === "object" && !Array.isArray(rec.region_split)
+          ? { regionSplit: rec.region_split as Record<string, number> }
+          : {}),
+        ...(str(rec.region_split_basis) ? { regionSplitBasis: str(rec.region_split_basis) } : {}),
+        ...(str(rec.region_split_map) ? { regionSplitMap: str(rec.region_split_map) } : {}),
+        ...(seg ? { segmentSplit: seg } : {}),
+        ...(figures.length ? { countryFigures: figures } : {}),
+        ...(Array.isArray(rec.future_sizes)
+          ? {
+              futureSizes: (rec.future_sizes as Array<Record<string, unknown>>)
+                .map((f) => ({ year: Math.round(num(f.year, 0)), sizeB: num(f.size_b ?? f.sizeB, 0) }))
+                .filter((f) => f.year > 2026 && f.sizeB > 0),
+            }
+          : {}),
+      };
+    });
+    // 웹 접지 소스 가산 (R3) — 추출 검증을 통과한 항목만, 상한 3건.
     const anchorWebEntries: AnchorSource[] = anchorWebItems.slice(0, 3).map((it) => ({
       label: it.label,
       estimate: it.values.size_b,
@@ -1372,13 +2109,16 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       sourceUrl: it.url,
       asOf: new Date().toISOString().slice(0, 10),
       note: "웹 검색 발췌에서 추출한 시장규모 추정치 — 원문 확인 전",
-      // design 2026-12-14-region-share-benchmark-prior §4.1 — 그 출처가 함께 말한
-      // 지리. 값이 있을 때만 필드가 생긴다(부재 = 분해를 주지 않았다).
       ...(Number.isFinite(it.values.year) ? { year: Math.round(it.values.year) } : {}),
+      ...(typeof it.values.cagr === "number" ? { cagr: it.values.cagr } : {}),
       ...(it.sourceType ? { sourceType: it.sourceType } : {}),
       ...(it.regionSplit ? { regionSplit: it.regionSplit } : {}),
       ...(it.regionSplitBasis ? { regionSplitBasis: it.regionSplitBasis } : {}),
       ...(it.regionSplitMap ? { regionSplitMap: it.regionSplitMap } : {}),
+      ...(it.marketGeographyEvidence ? { marketGeographyEvidence: it.marketGeographyEvidence } : {}),
+      ...(it.marketGeographyDeclared ? { marketGeographyDeclared: it.marketGeographyDeclared } : {}),
+      ...(it.segmentSplit ? { segmentSplit: it.segmentSplit } : {}),
+      ...(it.countryFigures ? { countryFigures: it.countryFigures } : {}),
     }));
     anchorSources.push(...anchorWebEntries);
     // 동일 소스 중복 통합 (design 2026-12-11-anchor-source-dedup) — LLM 선험 풀과
@@ -1416,281 +2156,627 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       s.status = "excluded";
       s.note += mergeNote;
     }
-    // 결정론적 이상치 제외 — LLM 판단과 무관하게 소스 추정치의 중앙값 대비 3배 이상
-    // 벗어나면 기계적으로 excluded 처리한다(교차 산정의 이상치 제외 규칙 하한).
-    // 방법론상 다중 소스 규모가 수십 배 발산할 수 있으므로(예: 시장 정의 범위 차이)
-    // 이 규칙은 앵커 산입에서 튀는 소스를 강제로 걸러내는 역할만 한다.
-    // 통합 패배 항목은 중앙값 산정에서도 한 표가 아니다(위 통합의 취지 — 승자만 표).
-    const estimates = anchorSources
-      .filter((s) => !dedupLosers.has(s))
-      .map((s) => s.estimate)
-      .sort((a, b) => a - b);
-    const median = estimates.length ? estimates[Math.floor(estimates.length / 2)] : 0;
-    if (median > 0) {
-      for (const s of anchorSources) {
-        if (s.status === "consensus" && (s.estimate >= median * 3 || s.estimate <= median / 3)) {
-          s.status = "excluded";
-          s.note += ` — 중앙값($${median.toFixed(2)}B) 대비 3배 초과 편차로 자동 제외`;
+    // Single-source pinning (D-P1, §3): build the candidate pool = every step-2
+    // source (before dedup/outlier filtering) + the active recorded reference.
+    // Outlier tier (R1=2) is a rank key now — never a mechanical exclusion.
+    const sourceCandidates: PrimarySourceCandidate[] = anchorSources.map((s, i) => {
+      const isWeb = i >= llmEntryCount;
+      // Scoped prompts declare the requested market; explicit evidence/declared
+      // text always wins and is judged deterministically by the selector.
+      const evidence = s.marketGeographyEvidence;
+      const declared =
+        s.marketGeographyDeclared ?? (!evidence ? (marketGeography === "domestic" ? "domestic" : "global") : undefined);
+      return {
+        label: s.label,
+        url: s.sourceUrl ?? null,
+        origin: "pool",
+        capturedFrom: isWeb ? "web_research" : "llm_prior",
+        sizeB: s.estimate,
+        year: s.year ?? 2026,
+        cagr: s.cagr ?? null,
+        sourceType: s.sourceType ?? null,
+        web: isWeb,
+        poolIndex: i,
+        basis: s.basis ?? "revenue",
+        sizeMetric: s.sizeMetric ?? "size",
+        currency: s.currency ?? "USD",
+        nominal: s.nominal ?? true,
+        marketGeographyEvidence: evidence,
+        marketGeographyDeclared: declared,
+        regionSplit: s.regionSplit ?? null,
+        regionSplitBasis: s.regionSplitBasis ?? null,
+        regionSplitMap: s.regionSplitMap ?? null,
+        segmentSplit: (s.segmentSplit as PrimarySourceCandidate["segmentSplit"]) ?? null,
+        futureSizes: s.futureSizes ?? [],
+        countryFigures: s.countryFigures ?? [],
+        retired: !notRetired(s.label, s.sourceUrl ?? null),
+        dedupLoser: dedupLosers.has(s),
+      };
+    });
+
+    // Active recorded reference joins the pool (R0 for captured_from='user';
+    // pipeline-saved web_research/llm_prior rows are ordinary pool candidates).
+    const referenceCandidates: PrimarySourceCandidate[] = [];
+    if (externalReference) {
+      const ref = externalReference;
+      const hasBase = typeof ref.base_size_b === "number" && ref.base_size_b > 0 && typeof ref.base_year === "number";
+      const extSize = typeof ref.external_size_b === "number" && ref.external_size_b > 0 ? ref.external_size_b : null;
+      const rawSize = hasBase ? (ref.base_size_b as number) : extSize;
+      const rawYear = hasBase ? (ref.base_year as number) : ref.target_year;
+      let cagrFraction: number | null = null;
+      if (hasBase) {
+        if (ref.external_cagr_pct > 0) cagrFraction = ref.external_cagr_pct / 100;
+        else if (extSize !== null && ref.target_year > (ref.base_year as number)) {
+          cagrFraction = (extSize / (ref.base_size_b as number)) ** (1 / (ref.target_year - (ref.base_year as number))) - 1;
         }
+      } else if (extSize !== null && ref.external_cagr_pct > 0) {
+        cagrFraction = ref.external_cagr_pct / 100;
+      }
+      const refCoherence = checkReferenceCoherence({
+        baseYear: ref.base_year ?? null,
+        baseSizeB: ref.base_size_b ?? null,
+        externalSizeB: ref.external_size_b ?? null,
+        targetYear: ref.target_year,
+        externalCagrPct: ref.external_cagr_pct > 0 ? ref.external_cagr_pct : null,
+      });
+      const futureSizes: Array<{ year: number; sizeB: number }> = [];
+      if (hasBase && extSize !== null && ref.target_year > 2026) {
+        futureSizes.push({ year: ref.target_year, sizeB: extSize });
+      } else if (!hasBase && rawSize !== null && rawYear > 2026) {
+        futureSizes.push({ year: rawYear, sizeB: rawSize });
+      }
+      referenceCandidates.push({
+        label: ref.source_label,
+        url: ref.source_url ?? null,
+        origin: ref.captured_from === "user" ? "recorded_reference" : "pool",
+        capturedFrom: ref.captured_from,
+        referenceId: ref.id,
+        sizeB: rawSize ?? null,
+        year: rawYear,
+        cagr: cagrFraction,
+        sourceType: null,
+        web: ref.captured_from !== "llm_prior",
+        poolIndex: anchorSources.length,
+        basis: "revenue",
+        sizeMetric: "size",
+        currency: "USD",
+        nominal: true,
+        // An unspecified legacy geography is supplied as null/undefined evidence
+        // so the selector blocks a scoped analysis with reference_scope_unspecified.
+        marketGeographyDeclared:
+          ref.market_geography === "domestic" || ref.market_geography === "global" ? ref.market_geography : undefined,
+        marketGeographyEvidence:
+          ref.market_geography === "domestic" || ref.market_geography === "global" ? undefined : null,
+        futureSizes,
+        incoherent:
+          refCoherence.applicable && !refCoherence.coherent
+            ? { gapPpPerYear: refCoherence.gapPpPerYear as number, tolerancePp: refCoherence.tolerancePp }
+            : null,
+      });
+    }
+    const allCandidates = [...sourceCandidates, ...referenceCandidates];
+    const selectionAsOf = new Date().toISOString();
+    let selection: SourceSelectionResult = selectPrimarySource({
+      candidates: allCandidates,
+      marketGeography,
+      asOf: selectionAsOf,
+    });
+    const appliedWaivers: Array<{ actor: string; reason: string; at: string; decId: string; scope: WaiverScope; expiresAt?: string }> = [];
+    if (selection.userReferenceConflict) {
+      const conflict = selection.userReferenceConflict;
+      const refWaiver = findWaiverFor("reference_conflict", [conflict.referenceId, conflict.label]);
+      if (!refWaiver) {
+        recordFailureRow(conflict.code, {
+          geography: marketGeography,
+          referenceId: conflict.referenceId ?? null,
+          referenceLabel: conflict.label,
+          detail: conflict.detail,
+          candidates: selection.skipped,
+        });
+        throw new Error(
+          `출처 고정 차단(${conflict.code}) — 사람이 기록한 활성 외부 참조(${conflict.label})가 이 분석의 primary로 부적합합니다: ${conflict.detail}. 참조를 보완·폐기하거나 귀속된 waiver를 기록하세요.`,
+        );
+      }
+      appliedWaivers.push({ ...uniformWaiverOf(refWaiver), scope: "reference_conflict" });
+      selection = selectPrimarySource({
+        candidates: allCandidates,
+        marketGeography,
+        ignoreUserReferenceConflict: true,
+        asOf: selectionAsOf,
+      });
+    }
+    if (!selection.selected) {
+      const scopeFail = new Set(["scope_mismatch", "geography_ambiguous", "not_stated_domestic"]);
+      const allScopeFails =
+        selection.skipped.length > 0 && selection.skipped.every((s) => scopeFail.has(s.reason));
+      const code = selection.poolEmpty
+        ? "primary_source_unavailable"
+        : marketGeography === "domestic" && allScopeFails
+          ? "domestic_source_unavailable"
+          : marketGeography === "global" && allScopeFails
+            ? "global_source_unavailable"
+            : "primary_source_unavailable";
+      recordFailureRow(code, {
+        geography: marketGeography,
+        reason: selection.poolEmpty ? "empty_pool" : "all_ineligible",
+        poolSize: selection.poolSize,
+        peerPoolSize: selection.peerPoolSize,
+        definitionMedian: selection.definitionMedian,
+        candidates: selection.skipped,
+        userReferenceConflict: selection.userReferenceConflict,
+      });
+      throw new Error(
+        `자격을 갖춘 primary 출처가 0건입니다(${code}) — 평균·$1.0B 폴백은 사용하지 않으며 버전을 저장하지 않습니다. 재분석 또는 출처 보완이 필요합니다.`,
+      );
+    }
+    const selectedPrimary: PrimarySourceSelected = selection.selected;
+    const primarySourcePayload: PrimarySourcePayload = {
+      label: selectedPrimary.label,
+      url: selectedPrimary.url ?? null,
+      origin: selectedPrimary.origin,
+      raw: selectedPrimary.raw,
+      toAnchor2026: {
+        anchorTotal: selectedPrimary.toAnchor2026.anchorTotal,
+        method: selectedPrimary.toAnchor2026.method,
+        factor: selectedPrimary.toAnchor2026.factor,
+        ...(selectedPrimary.toAnchor2026.backCast ? { backCast: true } : {}),
+      },
+      rankKeys: selectedPrimary.rankKeys,
+      definitionFitMethod: selectedPrimary.definitionFitMethod,
+    };
+    const anchorTotal = selectedPrimary.toAnchor2026.anchorTotal;
+    // Mark anchor.sources traceability: selected primary = consensus; others excluded
+    // with the rejection/rank note (the selector's skipped table preserves why).
+    const skipByLabel = new Map<string, string>();
+    for (const sk of selection.skipped) skipByLabel.set(sk.label, sk.reason);
+    for (let i = 0; i < sourceCandidates.length; i++) {
+      const src = anchorSources[i];
+      const cand = sourceCandidates[i];
+      if (cand === selectedPrimary.candidate) {
+        src.status = "consensus";
+        src.note += " — 단일 출처 고정 primary";
+      } else {
+        const reason = skipByLabel.get(src.label) ?? "outranked";
+        src.status = "excluded";
+        src.note += ` — 단일 출처 고정 탈락(${reason})`;
       }
     }
-    // 앵커는 제외 소스를 뺀 합의(consensus) 소스들의 평균으로 재계산한다 —
-    // LLM이 제출한 total은 excluded 반영 여부를 보장할 수 없으므로 신뢰하지 않는다.
-    const consensusSources = anchorSources.filter((s) => s.status === "consensus");
-    const anchorTotal = consensusSources.length
-      ? r2(consensusSources.reduce((a, s) => a + s.estimate, 0) / consensusSources.length)
-      : r2(median || 1.0);
-    // ── 권역 prior — 앵커의 증거 풀에서 가장 가까운 출처 하나로 내려간다 ──
-    // design 2026-12-14-region-share-benchmark-prior (사용자 판정 2026-12-14).
-    // 후보 풀은 방금 만든 step 2 증거 풀 그 자체다(중복 통합·이상치 제외 **이전**
-    // 전 출처 — D3): 중복 패배·이상치 제외 출처도 후보로 남아 R1에서 최하위가 될
-    // 뿐, 풀에서 사라지면 "왜 1순위가 아닌가"를 재계산할 수 없다. 평균은 금지
-    // (D7)이고, 자격 통과 출처가 없으면 uniform 폴백이 아니라 state:"none"이다.
-    const priorPool: RegionPriorCandidate[] = anchorSources.map((s, i) => ({
-      label: s.label,
-      url: s.sourceUrl ?? null,
-      estimate: s.estimate,
-      sourceType: s.sourceType ?? null,
-      year: s.year ?? null,
-      regionSplit: s.regionSplit ?? null,
-      regionSplitBasis: s.regionSplitBasis ?? null,
-      regionSplitMap: s.regionSplitMap ?? null,
-      consensusTier: dedupLosers.has(s) ? 1 : s.status === "excluded" ? 2 : 0,
-      web: i >= llmEntryCount,
-      poolIndex: i,
-    }));
-    const regionPrior: RegionPrior = selectRegionPrior({ pool: priorPool, anchorTotal });
+    const orderedCandidates: PrimarySourceCandidate[] = [];
+    const seenKeys = new Set<string>();
+    for (const c of [selectedPrimary.candidate, ...selection.ranked.map((r) => r.candidate)]) {
+      const key = `${c.origin}|${c.referenceId ?? ""}|${c.label}|${c.url ?? ""}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      orderedCandidates.push(c);
+    }
+    const segmentSelection = selectSegmentSourceFromOrdered(orderedCandidates);
+    const regionSelection = selectRegionSourceFromOrdered(orderedCandidates, selectedPrimary.candidate);
+    const regionPrior: RegionPrior = buildRegionPriorPayload({
+      geography: marketGeography,
+      regionSel: regionSelection,
+      anchorTotal,
+      skipped: regionSelection.skipped,
+      poolCandidates: allCandidates,
+      asOf: selectionAsOf.slice(0, 10),
+    });
+    const primaryWaiverSubjects = [selectedPrimary.label, selectedPrimary.referenceId];
+    let preferredTargetYear: number | null = externalReference?.target_year ?? null;
+    let primaryFutureSizes: Array<{ year: number; sizeB: number }> = [...selectedPrimary.futureSizes];
     const s2 = await summarize(
       industry,
       2,
       "기준 시장규모 산정",
-      `앵커 $${anchorTotal.toFixed(2)}B, 소스 ${anchorSources.length}개(제외 ${anchorSources.filter((s) => s.status === "excluded").length}개). LLM 추정 — 검증 전.`,
+      `단일 출처 primary ${selectedPrimary.label} — 2026 앵커 $${anchorTotal.toFixed(2)}B (${selectedPrimary.toAnchor2026.method}${selectedPrimary.toAnchor2026.backCast ? ", back-cast" : ""}). 후보 ${selection.poolSize}개 중 자격 ${selection.ranked.length}개. LLM 추정 — 검증 전.`,
     );
-    // 실질 단일 소스 가드 (design 2026-12-11-anchor-source-dedup) — 중복 통합과
-    // 이상치 제외를 거쳐 합의 소스가 2개 미만이면 이 평균은 다중 소스 교차가
-    // 아니다(1개·0개 모두 포함 — 0개 폴백 r2(median || 1.0)은 위에서 불변).
-    // 요약 본문은 LLM이 다시 쓰므로 저장된 요약 문자열에 직접 덧붙인다 —
-    // 문구가 재작성에 뭉개지지 않고 단일 출처 수치임이 보장된다.
-    if (consensusSources.length < 2) s2.summary += " 실질 단일 소스 — 교차 아님";
+    s2.summary += ` 단일 출처 고정: ${selectedPrimary.label} (원문 ${selectedPrimary.raw.sizeB}$B @${selectedPrimary.raw.year}${selectedPrimary.raw.cagr != null ? `, CAGR ${(selectedPrimary.raw.cagr * 100).toFixed(1)}%` : ""}) → 2026 앵커 $${anchorTotal.toFixed(2)}B.`;
+    if (selection.poolSize < 2) s2.summary += " 실질 단일 소스 — 교차 아님";
     stepSummaries.push({
       step: 2,
       ...s2,
-      pendingInputs: ["실제 밴더 리포트 수치로 교차 확인", "이상치 제외 판단 검토"],
+      pendingInputs: ["primary 출처 원문 정의·범위 확인", "탈락 후보 검토(출처 보완 시 재분석)"],
     });
 
-    // ── Step 3: region weights + segment mixes ──
+    // ── Step 3: region weights + segment splits (single-source pinned) ──
     advance(3);
-    // Amendment 2026-12-11 — step 3 권역 배분 접지(맥락 전용, R6 준수). 이 설계의
-    // 그라운딩이 닿지 않던 마지막 정량 단계다. step 4의 성장 전망 블록과 같은
-    // 형식으로 권역 점유율향 발췌 배치를 수집해 프롬프트에 주입한다. 발췌에서
-    // 가중치·믹스 값을 배정하는 것은 명시적으로 금지(가짜 정밀도 방지)하며, 값의
-    // 산출 책임은 기존대로 LLM에 둔다. 발췌가 비면(검색 실패·쿼터 초과) 블록을
-    // 생략해 기존 동작으로 정확히 열화한다(R7 — 새 고장 경로 없음).
-    const allocExcerpts = await quantitativeExcerpts([
-      `${industry} market share by region`,
-      `${industry} regional revenue split north america europe china`,
-    ]);
-    const allocRegionContext = allocExcerpts.length
-      ? `\n\n[권역 배분 발췌 — 참고 맥락 전용] 아래 발췌는 권역별 점유율·지리 구조 판단의 배경 자료입니다. 가중치·믹스 값을 이 발췌에서 그대로 배정하지 말 것(가짜 정밀도 방지) — 권역별 값은 아래 수요·보정 제약과 산업 지식으로 추정하세요:\n` +
-        allocExcerpts.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.snippet.slice(0, 400)}`).join("\n")
-      : "";
-    // 권역 prior는 **제약**이고 발췌는 배경이므로 제약이 먼저 온다(design
-    // 2026-12-14-region-share-benchmark-prior §5.1). prior가 없으면 블록을 조용히
-    // 생략하지 않고 "prior 없음"을 문장으로 말한다(§5.2) — 생략하면 모델은 prior가
-    // 있다고 가정해 그럴듯한 숫자를 만들고, 독자는 그것을 대조된 값으로 오독한다.
-    const regionPriorBlock = buildRegionPriorPromptBlock(regionPrior);
-    const baseAllocationInstruction =
-      `권역별 가중치와 세그먼트 믹스를 추정하세요. JSON: {"regions":[{"code":"china|apac_ex_china|north_america|europe|mea|latam_row","weight":26,"mix":{"${segs[0].code}":40,"${segs[1].code}":35${segs[2] ? `,"${segs[2].code}":25` : ""},"adjustment":"조정 근거 한 문장 — 어느 수요처(전방) 산업의 지리, 어느 보정 드라이버, 또는 어느 발췌 [n]에 기댔지"}]}. 6개 권역 모두 포함, weight 합계 100, 각 권역의 mix 키는 ${segs.map((x) => x.code).join("|")} 전체이고 합계 100. adjustment에 성의 없거나 자리표시자성 텍스트("LLM 추정" 등 근거 없는 문구)는 계약 위반이다 — 실제 근거를 한 문장으로 말할 것.` +
-      demandLine +
-      calibrationConstraints +
-      regionPriorBlock +
-      allocRegionContext;
-    const allocationInstruction = baseAllocationInstruction;
-    const allocJson = await askJsonTracked(industry, allocationInstruction);
-    // design 2026-12-12-s1-consistency Amendment 2026-12-14 §11 (DEC-20261214-04) —
-    // 사용 불가한 배분을 균등 prior로 메우지 않는다. 이전 코드는 누락·음수·비유한
-    // 가중치를 Math.round(100/권역수), 누락 믹스 키를 Math.round(100/세그먼트수),
-    // 합이 0인 믹스를 균등 믹스로 접었다: 프로덕션에서 6권역 16.67/16.66의 균등
-    // 매트릭스가 평범한 완료 버전으로 저장됐다(01M9A0YCYACW14794BPY9VCJTG v11).
-    // 이제 빈칸은 "모델이 그 권역을 다루지 않았다"는 사실이고, 그 사실은 숫자가
-    // 아니다 — 실행을 멈춘다. 명시적 0 가중치·0 믹스 값은 유효한 값으로 보존한다
-    // (`sizing-allocation.ts` 계약).
-    const regionCodes = REGIONS.map((r) => r.code);
-    const allocationFallbackNote = "근거 미제공 — LLM 추정 가중치, 인접 공시 프록시 검증 필요";
-    const readAllocation = (json: Record<string, unknown>): AllocationResult =>
-      readRegionAllocation(
-        json,
-        regionCodes,
-        segs.map((s) => s.code),
-        allocationFallbackNote,
-      );
-    let allocation = readAllocation(allocJson);
-    // 유계 재시도 — 1회. 대상은 "파싱은 됐지만 배분으로 쓸 수 없는" 응답뿐이다.
-    // 파싱 실패는 여기 오지 않는다: askJsonTracked가 이미 결정 2(§3.1)로 그 단계에서
-    // 실행을 멈췄다(파싱 실패 = 호출 실패 / 의미적으로 빈 응답 = 호출 성공 + 필드
-    // 사용 불가 — 두 사건은 다른 사건이고 다른 문형으로 기록된다).
-    const firstUnusable = allocation.ok ? null : allocation;
-    if (!allocation.ok) allocation = readAllocation(await askJsonTracked(industry, allocationInstruction));
-    if (!allocation.ok)
-      throw new SizingAllocationUnusable(allocationUnusableMessage(allocation, firstUnusable !== null));
-    // design 2026-12-12-step3-4-reconciliation — step 3의 가중치·믹스는 표기용이
-    // 아니라 기준선 셀을 기계적으로 구성하는 단일 구조 사슬이다(배분 표·점유율
-    // 파이·셀이 같은 점유율을 보여줘야 한다 — 두 표면이 서로 어긋나는 결함의 제거).
-    // evenSharePct는 **표시용 기준점**일 뿐 저장 값이 될 수 없다 — 각 가중치가
-    // 균등 분배에서 얼마나 떨어져 있는지 말하는 비교 대상이다(폴백 아님).
-    const evenSharePct = Math.round(100 / REGIONS.length);
-    const round3 = (v: number): number => Math.round(v * 1000) / 1000;
-    // 모델이 쓴 근거 문장을 원문으로 보관한다 — 편차 판정(§5.4 하한)의 대상은
-    // **모델의 문장**이다. 아래에서 조립하는 기계 접두("…%p" 포함)를 판정 대상으로
-    // 쓰면 모든 문장이 임계·크기 표지를 갖춘 것처럼 통과한다.
-    const modelAdjustment: Record<string, string> = {};
-    const materialize = (
-      read: AllocationRead,
-    ): {
-      regions: SizingMatrix["regions"];
-      structure: ReturnType<typeof deriveStructure>;
-      application: ReturnType<typeof applyRegionPrior>;
-      rawWeightSum: number;
-    } => {
-      const built: SizingMatrix["regions"] = read.regions.map((r) => {
-        modelAdjustment[r.code] = r.adjustment;
-        return {
-          code: r.code,
-          label: REGIONS.find((x) => x.code === r.code)?.label ?? r.code,
-          weight: r.weight,
-          mix: r.mix,
-          // 여기 값은 모델 문장이다 — 기계 산출 접두는 정규화 뒤에 조립한다.
-          adjustment: r.adjustment,
+    const asOfPinning = new Date().toISOString();
+    let regions: SizingMatrix["regions"] = [];
+    let baseline2026: SizingMatrix["baseline2026"] = {};
+    let cagrBase: SizingMatrix["cagrBase"] = {};
+    let bandOverrides: SizingMatrix["bandOverrides"] = {};
+    let cagrSourceStatus: SizingMatrix["cagrSourceStatus"] | undefined;
+    let domesticGrowthMode: SizingMatrix["domesticGrowthMode"];
+    let regionAxisPayload: SourcePinningPayload["regionAxis"] | undefined;
+    let segmentAxisPayload: SourcePinningPayload["segmentAxis"] | undefined;
+    let segmentSourcePayload: SourcePinningPayload["segmentSource"] = null;
+    let degradation: { code: string; detail: string } | undefined;
+    const preSaveWarnings: ConsistencyWarning[] = [];
+    let reconciledAutos: ReturnType<typeof reconcileDerivedCells> | null = null;
+    let rejectedOverrides: string[] = [];
+    let step3Summary = "";
+    let step4Summary = "";
+    const useExternalSegments = segmentSelection.found;
+    const segMixPctFromF = () => {
+      const out: Record<string, number> = {};
+      for (const [code, v] of Object.entries(segmentSelection.normalizedByCode)) out[code] = round3(v * 100);
+      return out;
+    };
+
+    if (marketGeography === "domestic") {
+      // ── Domestic: KR single-region axis, simplified growth (D-P16/D-P19/D-26) ──
+      regionAxisPayload = {
+        source: "domestic_kr",
+        sourceLabel: null,
+        taxonomy: "domestic_kr",
+        taxonomyVersion: REGION_TAXONOMY_VERSION,
+      };
+      let mode: "segmented" | "national_uniform" | "none" = "none";
+      let mixPct: Record<string, number> = {};
+      let uniformCagr: number | null = null;
+      if (segmentSelection.found && segmentSelection.segments.length >= 2) {
+        mode = "segmented";
+        segs = segmentSelection.segments;
+        mixPct = segMixPctFromF();
+        segmentAxisPayload = {
+          source: selectedPrimary.candidate === segmentSelection.candidate ? "primary" : "fallback",
+          sourceLabel: segmentSelection.label,
+          taxonomy: "segment_taxonomy",
+          taxonomyVersion: segmentSelection.taxonomyVersion,
+          labelMap: segmentSelection.labelMap,
         };
-      });
-      // 가중치 정규화 — 프롬프트 계약은 "weight 합계 100"이지만 LLM이 계약을
-      // 어길 수 있다. 원문 합계(W)는 기계적 사실이며 W ≠ 100이면 정규화 사실을
-      // step 3 저장 요약에 밝힌다(조용한 재스케일 금지). 저장 가중치·믹스는
-      // 정규화된 값이다 — 배분 표와 파이가 셀의 점유율과 같은 수를 보여줘야 하고,
-      // 셀 도출은 구조(structure)의 정확한 정규화값으로 한다.
-      const rawWeightSum = built.reduce((a, r) => a + r.weight, 0);
-      assertUsableWeights(rawWeightSum);
-      const structure = deriveStructure(
-        built,
-        segs.map((s) => s.code),
-      );
-      for (const r of built) {
-        r.weight = structure.storedWeight[r.code] ?? r.weight;
-        for (const seg of segs) r.mix[seg.code] = structure.storedMix[r.code]?.[seg.code] ?? r.mix[seg.code];
+        segmentSourcePayload = {
+          label: segmentSelection.label as string,
+          url: segmentSelection.url ?? null,
+          rankPosition: segmentSelection.rankPosition ?? 1,
+          sharesRaw: segmentSelection.sharesRaw,
+          sharesNormalized: segmentSelection.normalizedByCode,
+          cagrs: segmentSelection.cagrsByCode,
+          sumPct: segmentSelection.sumPct,
+          taxonomyVersion: segmentSelection.taxonomyVersion,
+          map: segmentSelection.labelMap,
+        };
+      } else {
+        const primaryShares = parsePrimarySegmentShares(selectedPrimary.candidate);
+        uniformCagr = typeof selectedPrimary.raw.cagr === "number" && Number.isFinite(selectedPrimary.raw.cagr)
+          ? selectedPrimary.raw.cagr
+          : null;
+        if (uniformCagr !== null) {
+          mode = "national_uniform";
+          if (primaryShares && primaryShares.segments.length > 0) {
+            segs = primaryShares.segments;
+            for (const [code, v] of Object.entries(primaryShares.normalizedByCode)) mixPct[code] = round3(v * 100);
+            segmentAxisPayload = {
+              source: "national_uniform",
+              sourceLabel: selectedPrimary.label,
+              taxonomy: "segment_taxonomy",
+              taxonomyVersion: primaryShares.taxonomyVersion,
+              labelMap: primaryShares.labelMap,
+            };
+          } else {
+            segs = [{ code: NATIONAL_TOTAL_SEGMENT_CODE, label: getSegmentLabel(NATIONAL_TOTAL_SEGMENT_CODE) }];
+            mixPct = { [NATIONAL_TOTAL_SEGMENT_CODE]: 100 };
+            segmentAxisPayload = {
+              source: "national_uniform",
+              sourceLabel: selectedPrimary.label,
+              taxonomy: "segment_taxonomy",
+              taxonomyVersion: SEGMENT_TAXONOMY_VERSION,
+            };
+          }
+        } else {
+          mode = "none";
+          if (primaryShares && primaryShares.segments.length > 0) {
+            segs = primaryShares.segments;
+            for (const [code, v] of Object.entries(primaryShares.normalizedByCode)) mixPct[code] = round3(v * 100);
+          } else {
+            segs = [{ code: NATIONAL_TOTAL_SEGMENT_CODE, label: getSegmentLabel(NATIONAL_TOTAL_SEGMENT_CODE) }];
+            mixPct = { [NATIONAL_TOTAL_SEGMENT_CODE]: 100 };
+          }
+          segmentAxisPayload = {
+            source: "legacy_fallback",
+            sourceLabel: selectedPrimary.label,
+            taxonomy: "segment_taxonomy",
+            taxonomyVersion: SEGMENT_TAXONOMY_VERSION,
+          };
+          degradation = { code: "no_split_anywhere", detail: "국내 외부 세그먼트 출처·전국 CAGR 없음 — 성장 미입력" };
+        }
       }
-      // 편차는 **저장 3dp 가중치**로 계산한다(§11 R7 — 화면과 일치해야 한다).
+      domesticGrowthMode = mode;
+      // Normalize the single region's mix to sum exactly 100 via deriveStructure.
+      const sumMix = Object.values(mixPct).reduce((a, b) => a + b, 0);
+      const mixNorm: Record<string, number> = {};
+      for (const s of segs) mixNorm[s.code] = sumMix > 0 ? round3(((mixPct[s.code] ?? 0) / sumMix) * 100) : 100 / segs.length;
+      regions = [
+        {
+          code: "KR",
+          label: getRegionTaxonomyEntry("KR")?.labels.ko ?? "한국",
+          weight: 100,
+          mix: mixNorm,
+          adjustment: `단일 출처 고정: 한국(KR) 단일 권역 — ${segmentSelection.found ? `세그먼트 분배 ${segmentSelection.label}` : `전국 성장 ${mode}`} (LLM 제안 아님)`,
+        },
+      ];
+      step3Summary = `국내 단일 권역(KR, weight 100) × ${segs.length}세그먼트 — ${mode}. ${segmentSelection.found ? `출처 ${segmentSelection.label} 분배 직접 채택` : "권역 분할 없음"}`;
+    } else if (useExternalSegments && regionSelection.found) {
+      // ── Global deterministic: adopted region source R + segment source F ──
+      segs = segmentSelection.segments;
+      const labels = (code: string) => getRegionTaxonomyEntry(code)?.labels.ko ?? code;
+      const mixPct = segMixPctFromF();
+      regions = regionSelection.codes.map((code) => ({
+        code,
+        label: labels(code),
+        weight: round3((regionSelection.weightByCode[code] ?? 0) * 100),
+        mix: { ...mixPct },
+        adjustment: `출처 분배 직접 채택 — 권역 ${regionSelection.label}, 세그먼트 ${segmentSelection.label} (LLM 제안 아님)`,
+        valueOrigin: "llm",
+      }));
+      // Record prior deviation mechanically (adopted split is quoted, not estimated).
       const application = applyRegionPrior({
-        regions: built.map((r) => ({ code: r.code, weight: r.weight, adjustment: modelAdjustment[r.code] })),
+        regions: regions.map((r) => ({ code: r.code, weight: r.weight, adjustment: r.adjustment })),
         prior: regionPrior,
       });
       const byCode = new Map(application.regions.map((a) => [a.code, a]));
-      const overSet = new Set(application.deviation.regionsOverThreshold);
-      for (const r of built) {
+      for (const r of regions) {
         const a = byCode.get(r.code);
         if (a) {
           if (a.priorWeight !== undefined) r.priorWeight = a.priorWeight;
           if (a.weightDeviationPp !== undefined) r.weightDeviationPp = a.weightDeviationPp;
           r.weightBasis = a.weightBasis;
-          // 근거 필수 조건(임계 초과)에서만 이유 필드가 생긴다 — 임계 이하의 조정은
-          // 근거를 요구하지 않는다(D11).
-          if (overSet.has(r.code)) r.weightAdjustmentReason = modelAdjustment[r.code];
         }
-        // 권역별 기계 산출 노트 (Amendment 2026-12-12 §1·§2) — 이 권역의 가중치가
-        // 무엇이고, 어떻게 얻어졌으며, 셀이 앵커 × 가중치 × 믹스로 구성된다는 사실.
-        // 뒤에 prior 절, LLM 근거 문장, 검증 전 접미가 온다 — 기계 절은 "어떻게"만
-        // 말하고 근거 제시로 읽혀서는 안 된다.
-        const delta = round3(r.weight - evenSharePct);
-        const weightOrigin =
-          r.weight === 0
-            ? "명시적 0% — 모델이 이 권역을 다루지 않는다고 응답"
-            : allocExcerpts.length
-              ? "웹 발췌 맥락 기반 LLM 추정"
-              : "발췌 없음 — 맥락 없이 LLM 추정";
-        // prior 절(design §6.3) — 인용인지 조정인지, 얼마나 벗어났는지. 근거가
-        // 붙지 않은 임계 초과 이탈은 "근거 미제시"라고 값 옆에서 말한다.
-        const priorClause =
-          a?.priorWeight !== undefined && a.weightDeviationPp !== undefined
-            ? a.weightBasis === "prior"
-              ? ` · 외부 prior 인용 — ${regionPrior.selected?.label ?? "prior"} ${a.priorWeight}%`
-              : ` · 외부 prior ${a.priorWeight}% 대비 ${a.weightDeviationPp > 0 ? "+" : ""}${a.weightDeviationPp}%p(${a.weightBasis === "model_unexplained" ? "근거 미제시" : "모델 조정"})`
-            : "";
-        r.adjustment =
-          `기계 산출: 가중치 ${r.weight}% — 균등 분배 ${evenSharePct}% 대비 ${delta === 0 ? "동일" : `${delta > 0 ? "+" : ""}${delta}%p`}` +
-          ` · ${weightOrigin}` +
-          priorClause +
-          ` · 앵커 $${anchorTotal.toFixed(2)}B × 가중치×믹스로 기준선 셀 구성(소수 3자리 반올림)` +
-          ` — ${modelAdjustment[r.code]} — 검증 전`;
       }
-      return { regions: built, structure, application, rawWeightSum };
-    };
-    let materialized = materialize(allocation);
-    // 근거 재질의 — 1회(design §5.4 V4 / D12). 대상은 (1) 임계 초과 편차에 실질
-    // 근거가 없는 권역, (2) 총 변동이 임계를 넘었는데 전체 구조 근거가 없는 경우.
-    // 두 번째 응답도 사용 불가면 **첫 배분을 유지**한다 — prior로 스냅하지 않고
-    // 값을 수선하지도 않는다. 스냅은 "모델이 X라고 했다"와 "prior가 X다"를
-    // 뒤섞는다(D12).
-    let reasonReaskOutcome: "not_needed" | "improved" | "unusable_reply" = "not_needed";
-    const needsReask = (): boolean =>
-      materialized.application.missingJustification.length > 0 ||
-      materialized.application.deviation.totalVariationUnexplained;
-    if (needsReask()) {
-      const reaskNote = buildReasonReaskNote(
-        materialized.application.missingJustification,
-        materialized.application.deviation.totalVariationUnexplained
-          ? materialized.application.deviation.totalVariationPp
-          : undefined,
-      );
-      const reread = readAllocation(await askJsonTracked(industry, baseAllocationInstruction + reaskNote));
-      if (reread.ok) {
-        materialized = materialize(reread);
-        reasonReaskOutcome = "improved";
+      regionPrior.deviation = application.deviation;
+      regionAxisPayload = {
+        source: regionSelection.source === "primary" ? "primary" : "fallback",
+        sourceLabel: regionSelection.label ?? null,
+        taxonomy: regionSelection.taxonomy,
+        taxonomyVersion: regionSelection.taxonomyVersion,
+        labelMap: regionSelection.labelMap,
+      };
+      segmentAxisPayload = {
+        source: selectedPrimary.candidate === segmentSelection.candidate ? "primary" : "fallback",
+        sourceLabel: segmentSelection.label,
+        taxonomy: "segment_taxonomy",
+        taxonomyVersion: segmentSelection.taxonomyVersion,
+        labelMap: segmentSelection.labelMap,
+      };
+      segmentSourcePayload = {
+        label: segmentSelection.label as string,
+        url: segmentSelection.url ?? null,
+        rankPosition: segmentSelection.rankPosition ?? 1,
+        sharesRaw: segmentSelection.sharesRaw,
+        sharesNormalized: segmentSelection.normalizedByCode,
+        cagrs: segmentSelection.cagrsByCode,
+        sumPct: segmentSelection.sumPct,
+        taxonomyVersion: segmentSelection.taxonomyVersion,
+        map: segmentSelection.labelMap,
+      };
+      step3Summary = `권역 축 ${regionSelection.codes.length}개(${regionSelection.taxonomy}, ${regionSelection.source} — ${regionSelection.label}) × ${segs.length}세그먼트(${segmentSelection.label}) 분배 직접 채택 — LLM 가중치 제안 미사용`;
+    } else {
+      // ── Explicit degradation: no segment source (and maybe no region split) ──
+      // Region weights use the adopted region source R directly when one exists;
+      // otherwise the legacy 6-region LLM allocation path is the explicit
+      // no_split_anywhere degradation (LLM try is omitted when R exists and F missing).
+      if (useExternalSegments) {
+        segs = segmentSelection.segments;
+      }
+      const axisCodes =
+        regionSelection.found
+          ? regionSelection.codes
+          : [...LEGACY_SIX_CODES];
+      const axisLabels = (code: string) => getRegionTaxonomyEntry(code)?.labels.ko ?? code;
+      const allocExcerpts = await quantitativeExcerpts(queriesForStep(marketGeography, "allocation", industry));
+      const allocRegionContext = allocExcerpts.length
+        ? `\n\n[권역 배분 발췌 — 참고 맥락 전용] 아래 발췌는 권역별 점유율·지리 구조 판단의 배경 자료입니다. 가중치·믹스 값을 이 발췌에서 그대로 배정하지 말 것(가짜 정밀도 방지):\n` +
+          allocExcerpts.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.snippet.slice(0, 400)}`).join("\n")
+        : "";
+      const regionPriorBlock = buildRegionPriorPromptBlock(regionPrior, axisCodes);
+      const allocationFallbackNote = "근거 미제공 — LLM 추정 가중치, 인접 공시 프록시 검증 필요";
+      const baseAllocationInstruction =
+        `권역별 가중치와 세그먼트 믹스를 추정하세요. JSON: {"regions":[{"code":"${axisCodes.join("|")}","weight":26,"mix":{"${segs[0]?.code ?? "seg_a"}":40${segs[1] ? `,"${segs[1].code}":35` : ""},"adjustment":"조정 근거 한 문장 — 어느 수요처(전방) 산업의 지리, 어느 보정 드라이버, 또는 어느 발췌 [n]에 기댔지"}]}. ${axisCodes.length}개 권역 모두 포함, weight 합계 100, 각 권역의 mix 키는 ${segs.map((x) => x.code).join("|")} 전체이고 합계 100. adjustment에 성의 없거나 자리표시자성 텍스트("LLM 추정" 등 근거 없는 문구)는 계약 위반이다 — 실제 근거를 한 문장으로 말할 것.` +
+        demandLine +
+        calibrationConstraints +
+        regionPriorBlock +
+        allocRegionContext;
+      const allocationInstruction = baseAllocationInstruction;
+      const allocJson = await askJsonTracked(industry, allocationInstruction);
+      const readAllocation = (json: Record<string, unknown>): AllocationResult =>
+        readRegionAllocation(json, axisCodes, segs.map((s) => s.code), allocationFallbackNote);
+      let allocation = readAllocation(allocJson);
+      const firstUnusable = allocation.ok ? null : allocation;
+      if (!allocation.ok) allocation = readAllocation(await askJsonTracked(industry, allocationInstruction));
+      if (!allocation.ok)
+        throw new SizingAllocationUnusable(allocationUnusableMessage(allocation, firstUnusable !== null));
+      // Adopted region source weights replace the LLM's numeric proposal (R-6).
+      if (regionSelection.found) {
+        for (const r of allocation.regions) r.weight = round3((regionSelection.weightByCode[r.code] ?? 0) * 100);
+      }
+      // Adopted segment source mix replaces the LLM's numeric mix (R-6).
+      if (useExternalSegments) {
+        const mixPct = segMixPctFromF();
+        for (const r of allocation.regions) r.mix = { ...mixPct };
+      }
+      const evenSharePct = Math.round(100 / axisCodes.length);
+      const modelAdjustment: Record<string, string> = {};
+      const materialize = (read: AllocationRead): {
+        regions: SizingMatrix["regions"];
+        structure: ReturnType<typeof deriveStructure>;
+        application: ReturnType<typeof applyRegionPrior>;
+        rawWeightSum: number;
+      } => {
+        const built: SizingMatrix["regions"] = read.regions.map((r) => {
+          modelAdjustment[r.code] = r.adjustment;
+          return {
+            code: r.code,
+            label: axisLabels(r.code),
+            weight: r.weight,
+            mix: r.mix,
+            adjustment: r.adjustment,
+          };
+        });
+        const rawWeightSum = built.reduce((a, r) => a + r.weight, 0);
+        assertUsableWeights(rawWeightSum);
+        const structure = deriveStructure(built, segs.map((s) => s.code));
+        for (const r of built) {
+          r.weight = structure.storedWeight[r.code] ?? r.weight;
+          for (const seg of segs) r.mix[seg.code] = structure.storedMix[r.code]?.[seg.code] ?? r.mix[seg.code];
+        }
+        const application = applyRegionPrior({
+          regions: built.map((r) => ({ code: r.code, weight: r.weight, adjustment: modelAdjustment[r.code] })),
+          prior: regionPrior,
+        });
+        const byCode = new Map(application.regions.map((a) => [a.code, a]));
+        const overSet = new Set(application.deviation.regionsOverThreshold);
+        for (const r of built) {
+          const a = byCode.get(r.code);
+          if (a) {
+            if (a.priorWeight !== undefined) r.priorWeight = a.priorWeight;
+            if (a.weightDeviationPp !== undefined) r.weightDeviationPp = a.weightDeviationPp;
+            r.weightBasis = a.weightBasis;
+            if (overSet.has(r.code)) r.weightAdjustmentReason = modelAdjustment[r.code];
+          }
+          const delta = round3(r.weight - evenSharePct);
+          const weightOrigin =
+            r.weight === 0
+              ? "명시적 0% — 모델이 이 권역을 다루지 않는다고 응답"
+              : regionSelection.found
+                ? `출처 ${regionSelection.label} 분배 직접 채택`
+                : allocExcerpts.length
+                  ? "웹 발췌 맥락 기반 LLM 추정"
+                  : "발췌 없음 — 맥락 없이 LLM 추정";
+          const priorClause =
+            a?.priorWeight !== undefined && a.weightDeviationPp !== undefined
+              ? a.weightBasis === "prior"
+                ? ` · 외부 prior 인용 — ${regionPrior.selected?.label ?? "prior"} ${a.priorWeight}%`
+                : ` · 외부 prior ${a.priorWeight}% 대비 ${a.weightDeviationPp > 0 ? "+" : ""}${a.weightDeviationPp}%p(${a.weightBasis === "model_unexplained" ? "근거 미제시" : "모델 조정"})`
+              : "";
+          r.adjustment =
+            `기계 산출: 가중치 ${r.weight}% — 균등 분배 ${evenSharePct}% 대비 ${delta === 0 ? "동일" : `${delta > 0 ? "+" : ""}${delta}%p`}` +
+            ` · ${weightOrigin}` +
+            priorClause +
+            ` · 앵커 $${anchorTotal.toFixed(2)}B × 가중치×믹스로 기준선 셀 구성(소수 3자리 반올림)` +
+            ` — ${modelAdjustment[r.code]} — 검증 전`;
+        }
+        return { regions: built, structure, application, rawWeightSum };
+      };
+      let materialized = materialize(allocation);
+      let reasonReaskOutcome: "not_needed" | "improved" | "unusable_reply" = "not_needed";
+      const needsReask = (): boolean =>
+        materialized.application.missingJustification.length > 0 ||
+        materialized.application.deviation.totalVariationUnexplained;
+      if (needsReask()) {
+        const reaskNote = buildReasonReaskNote(
+          materialized.application.missingJustification,
+          materialized.application.deviation.totalVariationUnexplained
+            ? materialized.application.deviation.totalVariationPp
+            : undefined,
+        );
+        const reread = readAllocation(await askJsonTracked(industry, baseAllocationInstruction + reaskNote));
+        if (reread.ok) {
+          if (regionSelection.found) {
+            for (const r of reread.regions) r.weight = round3((regionSelection.weightByCode[r.code] ?? 0) * 100);
+          }
+          if (useExternalSegments) {
+            const mixPct = segMixPctFromF();
+            for (const r of reread.regions) r.mix = { ...mixPct };
+          }
+          materialized = materialize(reread);
+          reasonReaskOutcome = "improved";
+        } else {
+          reasonReaskOutcome = "unusable_reply";
+        }
+      }
+      regions = materialized.regions;
+      regionPrior.deviation = materialized.application.deviation;
+      if (detectUniformFallback({ regions, segments: segs, anchor: { regionPrior } })) {
+        throw new Error(
+          "권역 배분 저장 거부 — 모든 권역 가중치가 균등하고 세그먼트 믹스가 동일한데 이를 뒷받침하는 명명 출처가 없다(design 2026-12-14-region-share-benchmark-prior §7 D15) — 재분석 필요",
+        );
+      }
+      if (regionSelection.found) {
+        regionAxisPayload = {
+          source: regionSelection.source === "primary" ? "primary" : "fallback",
+          sourceLabel: regionSelection.label ?? null,
+          taxonomy: regionSelection.taxonomy,
+          taxonomyVersion: regionSelection.taxonomyVersion,
+          labelMap: regionSelection.labelMap,
+        };
       } else {
-        reasonReaskOutcome = "unusable_reply";
+        regionAxisPayload = {
+          source: "legacy_default",
+          sourceLabel: regionSelection.label ?? null,
+          taxonomy: "legacy_6",
+          taxonomyVersion: REGION_TAXONOMY_VERSION,
+        };
       }
-    }
-    const { regions, structure, application: priorApplication, rawWeightSum } = materialized;
-    // 편차 기록을 prior 블록에 붙인다 — 버전 스냅샷과 함께 가는 유일한 자리(§4.2).
-    regionPrior.deviation = priorApplication.deviation;
-    // V6 — 퇴화 거부(design §7 D15): 모든 권역 가중치가 반올림 안에서 같고, 권역
-    // 간 세그먼트 믹스가 동일하고, **명명된 출처의 근거가 없으면** 저장을 거부한다.
-    // 그 화면이 정확히 관측된 결함의 서명이고, 근거 없는 균등은 값이 아니라 결함이다.
-    // 명명 출처의 genuinely-equal 분해는 통과한다(증거가 숫자를 가른다 — D15).
-    if (detectUniformFallback({ regions, segments: segs, anchor: { regionPrior } })) {
-      throw new Error(
-        "권역 배분 저장 거부 — 모든 권역 가중치가 균등하고 세그먼트 믹스가 동일한데 이를 뒷받침하는 명명 출처가 없다(design 2026-12-14-region-share-benchmark-prior §7 D15) — 재분석 필요",
-      );
+      if (useExternalSegments) {
+        segmentAxisPayload = {
+          source: selectedPrimary.candidate === segmentSelection.candidate ? "primary" : "fallback",
+          sourceLabel: segmentSelection.label,
+          taxonomy: "segment_taxonomy",
+          taxonomyVersion: segmentSelection.taxonomyVersion,
+          labelMap: segmentSelection.labelMap,
+        };
+        segmentSourcePayload = {
+          label: segmentSelection.label as string,
+          url: segmentSelection.url ?? null,
+          rankPosition: segmentSelection.rankPosition ?? 1,
+          sharesRaw: segmentSelection.sharesRaw,
+          sharesNormalized: segmentSelection.normalizedByCode,
+          cagrs: segmentSelection.cagrsByCode,
+          sumPct: segmentSelection.sumPct,
+          taxonomyVersion: segmentSelection.taxonomyVersion,
+          map: segmentSelection.labelMap,
+        };
+        degradation = {
+          code: regionSelection.found ? "no_segment_source" : "no_region_split",
+          detail: regionSelection.found
+            ? "세그먼트 CAGR 출처 없음 — 세그먼트 믹스는 외부 분배 채택, 셀 CAGR은 step 4 열화 기록"
+            : "권역 분해 출처 없음 — 레거시 6권역 가중치 LLM 제안(명시적 열화)",
+        };
+      } else if (regionSelection.found) {
+        segmentAxisPayload = {
+          source: "legacy_fallback",
+          sourceLabel: selectedPrimary.label,
+          taxonomy: "segment_taxonomy",
+          taxonomyVersion: SEGMENT_TAXONOMY_VERSION,
+        };
+        degradation = {
+          code: "no_segment_source",
+          detail: "세그먼트 CAGR 출처 없음 — 세그먼트 믹스·CAGR은 step 3/4 LLM 열화 기록",
+        };
+      } else {
+        segmentAxisPayload = {
+          source: "legacy_fallback",
+          sourceLabel: selectedPrimary.label,
+          taxonomy: "segment_taxonomy",
+          taxonomyVersion: SEGMENT_TAXONOMY_VERSION,
+        };
+        degradation = {
+          code: "no_split_anywhere",
+          detail: "권역·세그먼트 분해 출처 없음 — 레거시 6권역·LLM 세그먼트 CAGR 명시적 열화",
+        };
+      }
+      const rawWeightSum = materialized.rawWeightSum;
+      step3Summary =
+        `기계 산출: 가중치 합계 ${round3(rawWeightSum)}%` +
+        (rawWeightSum !== 100 ? ` · ${round3(rawWeightSum)}≠100 — ${(100 / rawWeightSum).toFixed(3)} 배율로 정규화 후 셀 구성` : "") +
+        (firstUnusable ? ` — 권역 배분 응답 1회 재시도(첫 응답 사용 불가: ${allocationReasonLabel(firstUnusable)}) 후 재산출` : "") +
+        (allocation.zeroWeightRegions.length
+          ? ` — 명시적 0% 가중치 권역 ${allocation.zeroWeightRegions.length}개(${allocation.zeroWeightRegions.join(", ")})`
+          : "") +
+        " · 가중치×믹스로 기준선 셀 구성(step 4 별도 기준선 제안 없음)" +
+        regionPriorSummaryLine(regionPrior, materialized.application.deviation) +
+        (reasonReaskOutcome === "improved"
+          ? " — 근거 누락으로 권역 배분 1회 재질의(재응답 반영)"
+          : reasonReaskOutcome === "unusable_reply"
+            ? " — 근거 누락 재질의 1회 결과 사용 불가 — 첫 배분 유지"
+            : "") +
+        (!allocExcerpts.length ? " 권역 배분 근거 발췌 없음 — 맥락 없이 추정됨" : "");
     }
     const s3 = await summarize(
       industry,
       3,
       "권역·세그먼트 배분",
-      `6개 권역 × ${segs.length}개 세그먼트(${segs.map((x) => x.label).join("/")}) 셀 배분 완료. LLM 추정 — 검증 전.`,
+      `${regions.length}개 권역 × ${segs.length}개 세그먼트(${segs.map((x) => x.label).join("/")}) 셀 배분. ${step3Summary}`,
     );
-    // 요약은 summarize 반환 후 저장 문자열에 직접 덧붙인다 — LLM 재작성에
-    // 뭉개지지 않고 기계적 사실(가중치 합계·정규화·재시도·도출 사슬)이 보장된다.
-    // W = 100이면 정규화 절을 생략한다. 폴백 절은 없다(Amendment 2026-12-14 §11).
-    s3.summary +=
-      ` 기계 산출: 가중치 합계 ${round3(rawWeightSum)}%` +
-      (rawWeightSum !== 100
-        ? ` · ${round3(rawWeightSum)}≠100 — ${(100 / rawWeightSum).toFixed(3)} 배율로 정규화 후 셀 구성`
-        : "") +
-      (firstUnusable
-        ? ` — 권역 배분 응답 1회 재시도(첫 응답 사용 불가: ${allocationReasonLabel(firstUnusable)}) 후 재산출`
-        : "") +
-      (allocation.zeroWeightRegions.length
-        ? ` — 명시적 0% 가중치 권역 ${allocation.zeroWeightRegions.length}개(${allocation.zeroWeightRegions.join(", ")})`
-        : "") +
-      " · 가중치×믹스로 기준선 셀 구성(step 4 별도 기준선 제안 없음)";
-    // 권역 prior 상태(기계 사실, design §6.4) — 요약이 prior 유무·출처·편차를 말한다.
-    s3.summary += regionPriorSummaryLine(regionPrior, priorApplication.deviation);
-    if (reasonReaskOutcome === "improved") {
-      s3.summary += " — 근거 누락으로 권역 배분 1회 재질의(재응답 반영)";
-    } else if (reasonReaskOutcome === "unusable_reply") {
-      s3.summary += " — 근거 누락 재질의 1회 결과 사용 불가 — 첫 배분 유지(근거 미제시 권역은 표시됨)";
-    }
-    // 맥락 부재 투명성 — 발췌가 비면(검색 실패·쿼터 초과) 이 산업에서는 접지가
-    // 작동하지 않았다는 사실을 밝힌다. 발췌가 있으면 이 문구는 없다.
-    if (!allocExcerpts.length) s3.summary += " 권역 배분 근거 발췌 없음 — 맥락 없이 추정됨";
+    s3.summary += ` ${step3Summary}`;
     stepSummaries.push({
       step: 3,
       ...s3,
@@ -1698,137 +2784,141 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         "인접 공시시장 프록시로 가중치 검증",
         "세그먼트 믹스 보정 근거 기록",
         ...(regionPrior.state === "conflict" ? ["권역 prior 불일치 — 사람 판정"] : []),
-        ...(priorApplication.regions.some((r) => r.weightBasis === "model_unexplained")
-          ? ["권역 prior 이탈 근거 보완"]
-          : []),
       ],
     });
 
     // ── Step 4: per-cell baselines + CAGRs + band overrides ──
     advance(4);
-    // R6 (v1.3.0) — 검색으로 셀별 값을 배정하지 않는다(가짜 정밀도 방지). 대신
-    // 산업 성장 전망 발췌를 참고 맥락으로 수집해 프롬프트에 주입하고, 셀별 값의
-    // 산출 책임은 기존대로 LLM+보정 제약에 둔다. 셀 값에 provenance를 붙이지
-    // 않는다.
-    const growthExcerpts = await quantitativeExcerpts([
-      `${industry} market growth outlook forecast report`,
-      `${industry} 성장 전망 산업 전망치`,
-    ]);
-    const growthOutlookContext = growthExcerpts.length
-      ? `\n\n[산업 성장 전망 발췌 — 참고 맥락 전용] 아래 발췌는 성장 방향·구조 판단의 배경 자료입니다. 셀별 CAGR 값을 이 발췌에서 그대로 배정하지 말 것(가짜 정밀도 방지) — 셀별 값은 아래 보정 제약과 산업 지식으로 추정하세요:\n` +
-        growthExcerpts.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.snippet.slice(0, 400)}`).join("\n")
-      : "";
-    // design 2026-12-12-step3-4-reconciliation — step 4는 기준선을 제안하지 않는다.
-    // 기준선 셀은 step 3의 가중치×믹스에서 기계적으로 유도되고(아래), 이 호출은
-    // CAGR과 밴드 오버라이드만 요청한다 — 같은 잠재 수량에 대한 두 번째 독립
-    // 표본이 배분 표와 셀의 점유율을 서로 어긋나게 하던 결함을 구조적으로 없앤다.
-    const cagrJson = await askJsonTracked(
-      industry,
-      `권역×세그먼트별 2026 기준선의 2026→2030 CAGR(소수)과 시나리오 밴드 오버라이드를 추정하세요. JSON: {"cagr":{"china":{"${segs[0].code}":0.06,"${segs[1].code}":0.04${segs[2] ? `,"${segs[2].code}":0.05` : ""}}, ...}, "overrides":[{"region":"north_america","segment":"${segs[1].code}","down":0.02,"up":0.11,"reason":"..."}]}. 6개 권역 × ${segs.map((x) => x.code).join("|")} 전체. 기준 시장규모는 제안하지 말 것(이미 상단 배분에서 확정됨). 성장률은 수요처(전방) 산업의 성장률과 정합되게.` +
-        demandLine +
-        calibrationConstraints +
-        growthOutlookContext,
-    );
-    // 결함 수정(design §4.6) — 잘못된 형태의 CAGR 셀(문자열·null·배열·NaN)은 0으로
-    // 접히지 않고 누락과 같게 취급된다: 유한한 숫자만 키를 만들고 나머지는 버린다.
-    // 그러면 기존 0.05 폴백과 `=== undefined` 기원 판정이 그대로 적용돼 "성장률 0%가
-    // LLM 추정 표시"되던 거짓이 사라진다(0.05는 "값을 얻지 못했다"의 폴백이고 그 뜻은
-    // valueOrigin·요약·화면 칩에 이미 연결돼 있다). 범위 밖 숫자(음수·0.25 초과)는
-    // 오늘대로 [0, 0.25]로 고정한다 — 폴백이 아니라 고정이고 결정 3의 CAGR_RANGE가 지킨다.
-    const readMatrix = (obj: unknown): Record<string, Record<string, number>> => {
-      const out: Record<string, Record<string, number>> = {};
-      if (obj && typeof obj === "object") {
-        for (const [region, segs] of Object.entries(obj as Record<string, unknown>)) {
-          if (segs && typeof segs === "object") {
-            out[region] = {};
-            for (const [seg, v] of Object.entries(segs as Record<string, unknown>)) {
-              if (typeof v === "number" && Number.isFinite(v)) out[region][seg] = v;
+    let cagrJson: Record<string, unknown> | null = null;
+    let growthExcerpts: WebSource[] = [];
+    if (useExternalSegments) {
+      // Segment CAGRs are the external source's published values directly (D-P4);
+      // the step-4 LLM cell proposal never overwrites them.
+      const cagrInput: Record<string, Record<string, number>> = {};
+      const sourced: Record<string, Record<string, "sourced_external">> = {};
+      for (const r of regions) {
+        cagrInput[r.code] = {};
+        sourced[r.code] = {};
+        for (const seg of segs) {
+          const g = segmentSelection.cagrsByCode[seg.code] ?? 0;
+          cagrInput[r.code][seg.code] = g;
+          sourced[r.code][seg.code] = "sourced_external";
+        }
+      }
+      const structure = deriveStructure(regions, segs.map((s) => s.code));
+      const cells = deriveCells({ anchorTotal, structure, segmentCodes: segs.map((s) => s.code), cagrInput });
+      for (const r of regions) {
+        baseline2026[r.code] = cells.baseline2026[r.code];
+        cagrBase[r.code] = {};
+        for (const seg of segs) cagrBase[r.code][seg.code] = cagrInput[r.code][seg.code];
+        if (!r.valueOrigin) r.valueOrigin = "llm";
+      }
+      cagrSourceStatus = sourced;
+      step4Summary = `${regions.length * segs.length}개 셀 CAGR 확정 — 외부 세그먼트 출처 ${segmentSelection.label} 직접값(LLM 제안 미사용). 밴드 오버라이드 0개.`;
+    } else if (marketGeography === "domestic") {
+      const cagrInput: Record<string, Record<string, number>> = {};
+      const uniform = domesticGrowthMode === "national_uniform" ? (selectedPrimary.raw.cagr ?? 0) : 0;
+      for (const r of regions) {
+        cagrInput[r.code] = {};
+        for (const seg of segs) cagrInput[r.code][seg.code] = uniform;
+      }
+      const structure = deriveStructure(regions, segs.map((s) => s.code));
+      const cells = deriveCells({ anchorTotal, structure, segmentCodes: segs.map((s) => s.code), cagrInput });
+      for (const r of regions) {
+        baseline2026[r.code] = cells.baseline2026[r.code];
+        cagrBase[r.code] = cells.cagrBase[r.code];
+        r.valueOrigin = "llm";
+      }
+      step4Summary =
+        domesticGrowthMode === "national_uniform"
+          ? `${regions.length * segs.length}개 셀 CAGR 확정 — 국내 단순화(national_uniform): 전 세그먼트에 전국 CAGR ${(uniform * 100).toFixed(1)}% 균일 적용(유도 기록).`
+          : `국내 성장 모드 none — 성장 미입력(외부 세그먼트 출처·전국 CAGR 없음, LLM 선험 금지).`;
+    } else {
+      // Legacy degradation path: no segment source → step-4 LLM CAGRs records
+      // `segmentCagrOrigin = "llm_ungrounded"` explicitly.
+      growthExcerpts = await quantitativeExcerpts(queriesForStep(marketGeography, "growth", industry));
+      const growthOutlookContext = growthExcerpts.length
+        ? `\n\n[산업 성장 전망 발췌 — 참고 맥락 전용] 아래 발췌는 성장 방향·구조 판단의 배경 자료입니다. 셀별 CAGR 값을 이 발췌에서 그대로 배정하지 말 것(가짜 정밀도 방지):\n` +
+          growthExcerpts.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.snippet.slice(0, 400)}`).join("\n")
+        : "";
+      cagrJson = await askJsonTracked(
+        industry,
+        `권역×세그먼트별 2026 기준선의 2026→2030 CAGR(소수)과 시나리오 밴드 오버라이드를 추정하세요. JSON: {"cagr":{"${regions[0]?.code ?? "china"}":{"${segs[0]?.code ?? "seg_a"}":0.06}, ...}, "overrides":[{"region":"${regions[0]?.code ?? "china"}","segment":"${segs[0]?.code ?? "seg_a"}","down":0.02,"up":0.11,"reason":"..."}]}. ${regions.length}개 권역 × ${segs.map((x) => x.code).join("|")} 전체. 기준 시장규모는 제안하지 말 것(이미 상단 배분에서 확정됨).` +
+          demandLine +
+          calibrationConstraints +
+          growthOutlookContext,
+      );
+      const readMatrix = (obj: unknown): Record<string, Record<string, number>> => {
+        const out: Record<string, Record<string, number>> = {};
+        if (obj && typeof obj === "object") {
+          for (const [region, segsObj] of Object.entries(obj as Record<string, unknown>)) {
+            if (segsObj && typeof segsObj === "object") {
+              out[region] = {};
+              for (const [seg, v] of Object.entries(segsObj as Record<string, unknown>)) {
+                if (typeof v === "number" && Number.isFinite(v)) out[region][seg] = v;
+              }
             }
           }
         }
+        return out;
+      };
+      const llmCagr = readMatrix(cagrJson?.cagr);
+      const structure = deriveStructure(regions, segs.map((s) => s.code));
+      const cells = deriveCells({ anchorTotal, structure, segmentCodes: segs.map((s) => s.code), cagrInput: llmCagr });
+      for (const r of regions) {
+        baseline2026[r.code] = cells.baseline2026[r.code];
+        cagrBase[r.code] = cells.cagrBase[r.code];
+        r.valueOrigin = cells.cagrFallbackRegions.includes(r.code) ? "fallback" : "llm";
       }
-      return out;
-    };
-    const llmCagr = readMatrix(cagrJson?.cagr);
-    const baseline2026: SizingMatrix["baseline2026"] = {};
-    const cagrBase: SizingMatrix["cagrBase"] = {};
-    // 기준선 셀 유도 — b̂_ij = anchorTotal × (w_i/Σw) × (m_ij/Σ_j m_ij). Σŵ = 1이고
-    // 권역마다 Σ_j m̂_ij = 1이므로 라운딩 전 Σ b̂ = anchorTotal이 정확히 성립한다
-    // (앵커 제약의 근사가 아니라 정확한 강제). 셀의 권역 점유율은 파이·가중치 열이
-    // 보이는 바로 그 ŵ_i다 — 단 저장값은 셀·가중치 모두 소수 3자리로 접히므로
-    // 일치는 반올림 오차 범위까지다(정확한 동등 아님).
-    // 값 기원 추적 (design 2026-12-11-region-degeneracy-detection, 감지 1) — 0.05 CAGR
-    // 폴백이 켜지면 그 권역은 "fallback". Amendment 2026-12-14 §11 이후 구조 층에는
-    // 폴백이 없다(사용 불가한 배분은 실행을 멈춘다) — 남은 기원은 CAGR 층뿐이고,
-    // 값 수선은 금지(설계 경계)라는 규칙은 그대로다.
-    // 셀·CAGR 도출은 §5.1 추출로 순수 함수가 한다(보정 경로와 같은 구현).
-    const cells = deriveCells({ anchorTotal, structure, segmentCodes: segs.map((s) => s.code), cagrInput: llmCagr });
-    const cagrFallback = new Set(cells.cagrFallbackRegions);
-    for (const r of regions) {
-      baseline2026[r.code] = cells.baseline2026[r.code];
-      cagrBase[r.code] = cells.cagrBase[r.code];
-      r.valueOrigin = cagrFallback.has(r.code) ? "fallback" : "llm";
+      if (Array.isArray(cagrJson?.overrides)) {
+        for (const o of cagrJson!.overrides as Array<Record<string, unknown>>) {
+          const key = `${str(o.region)}|${str(o.segment)}`;
+          const down = o.down;
+          const up = o.up;
+          if (typeof down !== "number" || typeof up !== "number") continue;
+          const base = cagrBase[str(o.region)]?.[str(o.segment)];
+          if (typeof base === "number" && isBandInRange(down, up, base)) {
+            bandOverrides[key] = { down, up, reason: str(o.reason, "LLM 제안 wider band") };
+          } else {
+            rejectedOverrides.push(`${key}: down ${down}, up ${up}`);
+          }
+        }
+      }
+      step4Summary = `${regions.length * segs.length}개 셀 CAGR 확정 — 세그먼트 출처 없음(step 4 LLM 열화, segmentCagrOrigin=llm_ungrounded). 밴드 오버라이드 ${Object.keys(bandOverrides).length}개.`;
     }
-    // 최종 앵커 정합 — 두 패스(헬퍼 reconcileDerivedCells 주석 참조): 3자리 라운딩
-    // 재정합 k 뒤에 0.001B 격자 잔여 패스. 곱하고 접는 k 한 패스만으로는 저장 합계가
-    // 앵커와 같아지지 않는다(잔여 최대 수 격자) — 잔여 패스가 합을 격자 위에서
-    // 앵커와 같게 맞춘다(step 5 합계·UI 토탈이 전제하는 성질). |k − 1|은 라운딩
-    // 드리프트의 상한일 뿐이며 스케일 보정이 아니다.
+    // Final anchor reconciliation (same two-pass helper as before) + consistency gate.
     const reconciled = reconcileDerivedCells(baseline2026, anchorTotal);
-    // Zero-weight 방어는 step 3으로 올라갔다(assertUsableWeights — 헬퍼 주석 참조).
-    // 유도된 셀의 라운딩 전 합은 W > 0이면 항상 anchorTotal이므로 step 4에는 방어 대상이 없다.
-    // 결정 3 — 저장 전 정합 점검(design §4.3: markDegenerateRegions 직전, k·잔여
-    // 재정합이 끝난 저장 값 대상). REGION_SHARE만 판정용 사본(preResidualBaseline,
-    // 잔여 분배 앞)으로 본다: 잔여 패스는 저장 셀을 격자 위에서 앵커에 맞추려 칸을
-    // 옮기는 기계 분배라 권역 점유율이 설계 공식의 반올림 허용치를 넘게 밀릴 수 있다
-    // (실측 0.03%p대 — regionShareTolerancePct 주석 참조). 구조 주장(점유율 = 가중치)의
-    // 검증 대상은 잔여 앞의 도출값이고, 합계 주장(CELL_SUM)은 저장 값으로 검증한다.
-    // 위반이 있으면 도출이 깨진 것(코드 결함)이지 재분석으로 고쳐지는 문제가 아니므로
-    // 실행을 실패로 종료하고 버전을 저장하지 않는다(§3.3 실패 경로).
+    reconciledAutos = reconciled;
     const regionShareCells = reconciled.preResidualBaseline ?? baseline2026;
-    const consistencyViolations: string[] = [
-      // 수치 정합 6항 — REGION_SHARE(점유율 구조)만 잔여 분배 앞의 도출값으로,
-      // 나머지(가중치·믹스·셀 합·CAGR)는 저장 값으로 본다(위 주석 참조).
-      ...checkMatrixConsistency({
-        regions,
-        baseline2026,
-        cagrBase,
-        anchor: { sources: anchorSources, total: anchorTotal },
-        segments: segs,
-      })
+    const consistencyDetailed = checkMatrixConsistencyDetailed({
+      regions,
+      baseline2026,
+      cagrBase,
+      anchor: { sources: anchorSources, total: anchorTotal },
+      segments: segs,
+      ...(cagrSourceStatus ? { cagrSourceStatus } : {}),
+    });
+    preSaveWarnings.push(...consistencyDetailed.warnings);
+    const consistencyViolations = [
+      ...consistencyDetailed.violations
         .filter((v) => v.code !== "REGION_SHARE")
         .map((v) => `${v.code}: ${v.detail}`),
-      ...checkMatrixConsistency({
+      ...checkMatrixConsistencyDetailed({
         regions,
         baseline2026: regionShareCells,
         cagrBase,
         anchor: { sources: anchorSources, total: anchorTotal },
         segments: segs,
+        ...(cagrSourceStatus ? { cagrSourceStatus } : {}),
       })
-        .filter((v) => v.code === "REGION_SHARE")
+        .violations.filter((v) => v.code === "REGION_SHARE")
         .map((v) => `${v.code}: ${v.detail}`),
-      // 일곱 번째 항 — 세그먼트 축 정합(design §6.4 (가)).
       ...checkSegmentAxis({ regions, segments: segs, baseline2026, cagrBase }).map((v) => `SEGMENT_AXIS: ${v.detail}`),
     ];
     if (consistencyViolations.length > 0) {
       throw new Error(`저장 전 정합 점검 실패 — ${consistencyViolations.join("; ")} — 시스템 담당자 확인 필요`);
     }
-    // 퇴화 그룹핑 + 값 기원 부착 (design 2026-12-11-region-degeneracy-detection,
-    // 감지 2·3) — 잔여 패스 앞(정규화·k 패스 뒤)의 값으로 판정한다. 저장 셀을 쓰면
-    // 동률 묶음이 잔여보다 클 때 앞쪽 셀만 움직여 같았던 권역이 갈려 마커가
-    // 사라진다(균등 6권역 시뮬레이션에서 약 80%). 저장 셀의 합은 앵커와 격자 위에서
-    // 같다(preResidualBaseline은 판정용 사본일 뿐 저장되지 않는다). 호출이 실패한
-    // 실행은 결정 2로 그 단계에서 멈추므로 이 지점에 도달하지 않는다. 값 수선
-    // (지터·재분배)은 금지 — 기록과 표기만 한다.
-    markDegenerateRegions(
-      regions,
-      regionShareCells,
-      cagrBase,
-      segs.map((s) => s.code),
-    );
-    // 정직 표기 — 퇴화 그룹은 동일 값 사실을, 그룹에 끼지 못한 폴백 권역은 폴백
-    // 사실을 이름으로 밝힌다(폴백 셀은 LLM 추정이 아니다). 요약 본문은 LLM이 다시
-    // 쓰므로 저장된 문자열에 직접 덧붙인다(step 2 실질 단일 소스 가드와 같은 패턴).
+    markDegenerateRegions(regions, regionShareCells, cagrBase, segs.map((s) => s.code));
     const degenerateGroups: string[][] = [];
     const groupedCodes = new Set<string>();
     for (const r of regions) {
@@ -1844,56 +2934,21 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     const degeneracyNote =
       degenerateGroups.map((g) => ` 권역 ${g.length}개 동일 값(퇴화): ${g.join(", ")} — 검증 필요`).join("") +
       (fallbackOnly.length ? ` 폴백 값 권역: ${fallbackOnly.join(", ")} — 검증 필요` : "");
-    // 결함 수정(design §4.7) — 밴드 오버라이드의 허용 범위는 그 셀의 기본 CAGR을 c라
-    // 할 때 0 ≤ down ≤ c ≤ up ≤ 0.25다(0.25는 셀 CAGR의 고정 상한, down ≤ c ≤ up은
-    // "기본값이 밴드 안에 있다"는 밴드의 정의). 범위 밖 오버라이드는 고정(clamp)하지
-    // 않고 **거부**한다 — 고정은 LLM이 제안하지 않은 숫자를 서버가 만들어 저장하는
-    // 것이고("재스케일 없이 기록하지 않는다"), 거부는 "제안이 받아들여지지 않았다"는
-    // 사실만 남긴다. 저장하지 않으면 bandFor가 기본 밴드(0.5c ~ 1.55c)를 쓰므로 손실이
-    // 없다. 오버라이드는 부가 제안(문서화된 더 넓은 밴드)이지 셀 값이 아니므로 호출
-    // 전체를 실패로 만들지도 않는다(결정 2의 호출 실패가 아니다). 거부 사실은 요약과
-    // pendingInputs에 기록된다.
-    const bandOverrides: SizingMatrix["bandOverrides"] = {};
-    const rejectedOverrides: string[] = [];
-    if (Array.isArray(cagrJson?.overrides)) {
-      for (const o of cagrJson!.overrides as Array<Record<string, unknown>>) {
-        const key = `${str(o.region)}|${str(o.segment)}`;
-        const down = o.down;
-        const up = o.up;
-        if (typeof down !== "number" || typeof up !== "number") continue;
-        const base = cagrBase[str(o.region)]?.[str(o.segment)];
-        // 판정은 §4.7의 한 식 — 보정 경로와 같은 순수 함수를 본다.
-        const inRange = typeof base === "number" && isBandInRange(down, up, base);
-        if (inRange) {
-          bandOverrides[key] = { down, up, reason: str(o.reason, "LLM 제안 wider band") };
-        } else {
-          rejectedOverrides.push(`${key}: down ${down}, up ${up}`);
-        }
-      }
-    }
     const s4 = await summarize(
       industry,
       4,
       "셀별 CAGR·시나리오 밴드",
-      `${REGIONS.length * segs.length}개 셀 CAGR 확정, 기준선은 step 3 가중치×믹스 유도(앵커 ${anchorTotal.toFixed(2)}B 기준). 밴드 오버라이드 ${Object.keys(bandOverrides).length}개.`,
+      `${regions.length * segs.length}개 셀 CAGR 확정, 기준선은 step 3 가중치×믹스 유도(앵커 ${anchorTotal.toFixed(2)}B 기준). ${step4Summary}`,
     );
-    // 요약은 summarize 반환 후 저장 문자열에 직접 덧붙인다 — LLM 재작성에
-    // 뭉개지지 않고 기계적 사실(라운딩 재정합 k·격자 잔여·저장 합계)과 퇴화·폴백
-    // 사실이 보장된다(step 2 가드와 같은 패턴). 저장 합계가 격자 위에서 앵커와
-    // 같을 때만 "같다"고 쓴다 — k 한 패스만으로는 같아지지 않으므로 정합을
-    // 미리 주장하지 않는다.
     if (reconciled.k !== null) {
       s4.summary +=
         ` 기계 산출: 가중치·믹스 유도 기준선 — 라운딩 재정합 k ${reconciled.k.toFixed(3)}` +
-        (reconciled.residualUnits
-          ? ` · 라운딩 잔여 ${reconciled.residualUnits}격자(0.001B) 격자 단위 분배(동률 묶음 우선)`
-          : "") +
+        (reconciled.residualUnits ? ` · 라운딩 잔여 ${reconciled.residualUnits}격자(0.001B) 격자 단위 분배(동률 묶음 우선)` : "") +
         (reconciled.exact
           ? ` → 저장 합계 ${reconciled.storedTotal.toFixed(3)}B = 앵커 $${anchorTotal.toFixed(2)}B(0.001B 격자 기준)`
           : ` → 저장 합계 ${reconciled.storedTotal.toFixed(3)}B ≠ 앵커 $${anchorTotal.toFixed(2)}B(0.001B 격자 정합 불가)`);
-    } else {
-      s4.summary += ` 기계 산출: 유도 기준선 합계 0 — 정합 미실행(모든 셀이 0.001B 격자 해상도 미만)`;
     }
+    s4.summary += ` ${step4Summary}`;
     if (degeneracyNote) s4.summary += degeneracyNote;
     if (rejectedOverrides.length) {
       s4.summary += ` 밴드 오버라이드 ${rejectedOverrides.length}건 범위 위반으로 미저장(${rejectedOverrides.join("; ")})`;
@@ -1903,8 +2958,8 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       ...s4,
       pendingInputs: [
         "셀별 CAGR 근거(소스) 입력",
-        " wider band 오버라이드 근거 문서화",
         ...(rejectedOverrides.length ? [`밴드 오버라이드 재제안 필요(${rejectedOverrides.length}건)`] : []),
+        ...(degradation ? [`열화 기록 확인(${degradation.code})`] : []),
         ...(flaggedCodes.length ? [`퇴화·폴백 권역 실제 수치 입력(${flaggedCodes.join(", ")})`] : []),
       ],
     });
@@ -1918,7 +2973,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       anchorTotal,
       baseline2026,
       cagrBase,
-      REGIONS.map((r) => r.code),
+      regions.map((r) => r.code),
       segs.map((s) => s.code),
     );
     const bottomUpCagr = cagrNumberFromLegs(bottomUpLegs);
@@ -1930,93 +2985,148 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // 가드가 잔여 시간이 부족한 늦은 호출은 브라우저를 건너뛴다.
     const webGroundingDeadline = Date.now() + SIZING_SEARCH_DEADLINE_MS;
 
-    // ── Step 5-B: external future forecast vs our CAGR extrapolation ──
-    // 외부 전망이 입수되면 우리 추정(과거 성장률 연장)과의 격차와 그 요인(신규·강화 드라이버)을
-    // 분석한다. 입수되지 않으면 externalForecast 없이 기존 방식(CAGR 외삽)을
-    // 그대로 사용한다.
+    // ── Step 5-B: external forecast ONLY from the pinned primary source (D-P2) ──
+    // No independent search/extraction/LLM-prior for a second source exists any
+    // more; a distinct source found by search is skipped, not used.
     let externalForecast: SizingMatrix["externalForecast"] | undefined;
-    // 앵커 인용 (amendment 2026-11-12) — 규모 일치 외부 참조의 매트릭스 기록.
-    // 인용 대상은 로드된 참조이거나, 이번 실행에서 web_research/llm_prior로
-    // 저장한 참조다(별도 인용 저장소 없음 — R3/R9와 같은 페이로드 인용).
     let anchorExternalReferenceMatch: SizingMatrix["anchor"]["externalReferenceMatch"] | undefined;
-    let citationRef: ExternalReferenceRow | null = externalReference;
-    // 보정 루프 (v1.2.0) — 외부 참조는 "사람이 출처를 확인한 기록치"를 최우선으로
-    // 쓰고, 없을 때만 LLM 선험에 묻는다. 선험으로 입수된 전망은 llm_prior 참조로
-    // 한 번만 저장해 이후 재분석이 같은 값을 재사용하게 한다(재등록 재주입 방지 —
-    // 이것이 "재분석 = 단순 반복"의 첫 번째 끊는 지점).
-    const efTarget = externalReference;
-    let sourceLabel = efTarget ? efTarget.source_label : null;
-    let targetYear = efTarget ? efTarget.target_year : 0;
-    let externalSize = efTarget ? (efTarget.external_size_b ?? 0) : 0;
-    let externalCagrFrac = efTarget ? efTarget.external_cagr_pct / 100 : null;
-    let externalForecastSourceUrl: string | undefined;
-    let externalNote = efTarget
-      ? `${efTarget.captured_from === "user" ? "사람이 기록한 외부 참조 (출처 확인)" : `파이프라인이 저장한 외부 참조 (${efTarget.captured_from})`} — 재분석 시에도 이 참조를 사용합니다.`
-      : null;
-    if (!efTarget) {
-      // R5 (v1.3.0) — 웹 검색 우선(2순위): 공표된 시장규모 전망(연도+규모)을
-      // 검색·추출하고, 검증 통과분을 전망으로 사용한다. 발췌가 없으면 추출 호출을
-      // 발사하지 않고 기존 LLM 선험 경로로 폴백한다(R1/R2/R7).
-      const forecastExcerpts = await quantitativeExcerpts(
-        [
-          `${industry} market size 2030 forecast $B`,
-          `${industry} market forecast 2030 billion USD`,
-          `${industry} 시장 전망 2030년 규모`,
-        ],
-        { deadlineAt: webGroundingDeadline }, // 헤드리스 구조 — 런 단위 예산 공유(design §5)
-      );
-      const forecastItems = (
-        await extractFromExcerpts({
-          ask: askJsonExtract,
-          industry,
-          purpose: "S1 step 5-B — 웹 발췌 시장규모 전망 추출",
-          excerpts: forecastExcerpts,
-          schemaHint: `{"source_label":"출처명","url":"발췌 URL","excerpt_index":0,"target_year":2030,"size_b":3.5}`,
-          numericFields: ["target_year", "size_b"],
-        })
-      ).filter((it) => it.values.target_year > 2026 && notRetired(it.label, it.url)); // 전망은 기준연도(2026) 이후만 유효 + retired sources excluded
-      const fc = forecastItems[0];
-      if (fc) {
-        sourceLabel = fc.label;
-        targetYear = Math.round(fc.values.target_year);
-        externalSize = fc.values.size_b;
-        externalCagrFrac = null; // 규모 기준 전망 — 격차는 sizeGapPct로 계산된다
-        externalForecastSourceUrl = fc.url;
-        externalNote = "웹 검색 발췌에서 추출한 공개 전망 — 원문 확인 전";
-        // R9 — 웹 접지 전망을 web_research 참조로 1회 저장한다(기존 llm_prior 저장과
-        // 같은 안정화 이유 — 재분석 시 재검색 노이즈를 멈춘다). 이후 실행은 기록
-        // 참조 우선(R1 1순위)으로 이 값을 그대로 재사용한다.
-        citationRef = appendExternalReference(db, {
-          industry_id: analysis.industry_id,
-          source_label: sourceLabel,
-          source_url: fc.url,
-          target_year: targetYear,
-          external_cagr_pct: 0,
-          external_size_b: externalSize,
-          captured_from: "web_research",
-          created_by: "market-sizing-pipeline",
-        });
+    let citationRef: ExternalReferenceRow | null = null;
+    const primaryLabelNorm = selectedPrimary.label.trim().toLowerCase();
+    const matchesPrimaryIdentity = (label: string, url?: string | null): boolean => {
+      if (url && selectedPrimary.url && isRetiredSource([{ label: selectedPrimary.label, url: selectedPrimary.url }], { label, url })) {
+        return true;
+      }
+      return label.trim().toLowerCase() === primaryLabelNorm ||
+        isRetiredSource([{ label: selectedPrimary.label, url: selectedPrimary.url ?? null }], { label, url: url ?? null });
+    };
+    if (
+      externalReference &&
+      externalReference.market_geography === marketGeography &&
+      matchesPrimaryIdentity(externalReference.source_label, externalReference.source_url)
+    ) {
+      citationRef = externalReference;
+    }
+    const statedCP =
+      typeof selectedPrimary.raw.cagr === "number" && Number.isFinite(selectedPrimary.raw.cagr)
+        ? selectedPrimary.raw.cagr
+        : null;
+    const primaryOrigin: "user" | "web_research" | "llm_prior" =
+      selectedPrimary.capturedFrom ?? (selectedPrimary.origin === "recorded_reference" ? "user" : "llm_prior");
+    // Primary future statement candidates: from the selected source/reference first.
+    const futureByYear = new Map<number, number>();
+    for (const f of primaryFutureSizes) {
+      if (f.year > 2026 && f.sizeB > 0) futureByYear.set(Math.round(f.year), f.sizeB);
+    }
+    let sourceLabel: string | null = null;
+    let targetYear = 0;
+    let externalSize = 0;
+    let externalCagrFrac: number | null = statedCP;
+    let externalForecastSourceUrl: string | undefined = selectedPrimary.url ?? undefined;
+    let externalNote: string | null = null;
+    let futureStatementOrigin: "recorded_reference" | "source" | "web_research" | "llm_prior" | null = null;
+    const futureCountryFigures: Array<Record<string, unknown>> = [];
+    if (futureByYear.size > 0) {
+      const preferred =
+        preferredTargetYear !== null && futureByYear.has(Math.round(preferredTargetYear))
+          ? Math.round(preferredTargetYear)
+          : Math.max(...futureByYear.keys());
+      targetYear = preferred;
+      externalSize = futureByYear.get(preferred) ?? 0;
+      sourceLabel = selectedPrimary.label;
+      futureStatementOrigin = selectedPrimary.origin === "recorded_reference" ? "recorded_reference" : "source";
+      externalNote =
+        futureStatementOrigin === "recorded_reference"
+          ? "primary로 채택된 기록 참조의 전망 — 같은 출처"
+          : `primary 출처(${selectedPrimary.label})가 발표한 전망 — 같은 출처`;
+    } else {
+      // Search/extract ONLY for the primary source's own forward statement.
+      const primaryQueries = [
+        `${selectedPrimary.label} ${industry} market size forecast`,
+        `${selectedPrimary.label} ${industry} 시장 전망 규모`,
+        ...queriesForStep(marketGeography, "forecast", industry).slice(0, 1),
+      ];
+      const forecastExcerpts = await quantitativeExcerpts(primaryQueries, {
+        deadlineAt: webGroundingDeadline,
+      });
+      if (forecastExcerpts.length > 0) {
+        const forecastItems = (
+          await extractFromExcerpts({
+            ask: askJsonExtract,
+            industry,
+            purpose: "S1 step 5-B — primary 출처 시장규모 전망 추출",
+            excerpts: forecastExcerpts,
+            schemaHint: `{"source_label":"출처명","url":"발췌 URL","excerpt_index":0,"target_year":2030,"size_b":3.5,"year":2026,"base_year":2026,"base_size_b":1.2,"cagr":0.07,"country_figures":[{"country_label":"United States","metric":"size|share|cagr","value":3.1,"unit":"usd_b|pct","year":2030,"basis":"revenue","value_status":"stated|derived","derivation":"derived일 때만"}]}`,
+            numericFields: ["target_year", "size_b"],
+            structured: { optionalNumeric: ["cagr", "year"], country: true },
+            extraInstruction:
+              `primary 출처(${selectedPrimary.label})가 발표한 전망만 추출하세요. 다른 출처의 전망이면 출력하지 마세요. ` +
+              "source_label은 발췌의 실제 출처명, target_year는 전망 연도(>2026), size_b는 그 해 시장규모($B), cagr은 출처가 발표한 CAGR(소수)입니다. " +
+              "발췌가 이 primary 출처의 국가별 미래 규모/성장률을 제시하면 country_figures에 원문 라벨(country_label) 그대로 적으세요.",
+          })
+        ).filter(
+          (it) =>
+            it.values.target_year > 2026 &&
+            notRetired(it.label, it.url) &&
+            matchesPrimaryIdentity(it.label, it.url),
+        );
+        const fc = forecastItems[0];
+        if (fc) {
+          sourceLabel = selectedPrimary.label;
+          targetYear = Math.round(fc.values.target_year);
+          externalSize = fc.values.size_b;
+          externalCagrFrac = typeof fc.values.cagr === "number" ? fc.values.cagr : statedCP;
+          externalForecastSourceUrl = selectedPrimary.url ?? fc.url;
+          externalNote = "primary 출처 웹 발췌 전망 — 같은 출처, 원문 확인 전";
+          futureByYear.set(targetYear, externalSize);
+          futureStatementOrigin = "web_research";
+          if (fc.countryFigures) futureCountryFigures.push(...fc.countryFigures);
+          // Auto-save reference ONLY for the adopted primary source, with scope + own base.
+          citationRef = appendExternalReference(db, {
+            industry_id: analysis.industry_id,
+            source_label: sourceLabel,
+            source_url: externalForecastSourceUrl ?? null,
+            target_year: targetYear,
+            external_cagr_pct: externalCagrFrac ? Math.round(externalCagrFrac * 1000) / 10 : 0,
+            external_size_b: externalSize,
+            market_geography: marketGeography,
+            base_year: selectedPrimary.raw.year,
+            base_size_b: selectedPrimary.raw.sizeB,
+            captured_from: "web_research",
+            created_by: "market-sizing-pipeline",
+          });
+        }
       }
       if (!sourceLabel) {
-        // 3순위 폴백 — 기존 LLM 선험 경로 그대로.
+        // LLM prior fallback is allowed ONLY for the primary source itself.
         const efJson = await askJsonTracked(
           industry,
-          `이 산업의 공개된 미래 시장 전망치(특정 연도의 시장규모, 십억 달러)를 알고 있는가? JSON: {"available":true,"sourceLabel":"전망 출처(기관/리포트명)","targetYear":2030,"marketSize":3.5,"cagr":0.07,"note":"전망의 전제"}. 알려진 공개 전망이 없으면 {"available":false}만.${retiredPromptNote}`,
+          `primary 출처 "${selectedPrimary.label}"이(가) ${marketGeography === "domestic" ? "한국(KR)" : "세계"} 시장에 대해 발표한 미래 전망치를 알고 있는가? JSON: {"available":true,"sourceLabel":"${selectedPrimary.label}","targetYear":2030,"marketSize":3.5,"cagr":0.07,"note":"전제"}. 다른 출처의 전망이면 {"available":false}만. 알려진 공개 전망이 없으면 {"available":false}만.${retiredPromptNote}`,
         );
-        if (efJson?.available === true && notRetired(str(efJson.sourceLabel))) {
-          sourceLabel = str(efJson.sourceLabel, "외부 전망 (검증 전)");
-          targetYear = Math.round(num(efJson.targetYear, 2030));
-          externalSize = num(efJson.marketSize, 0);
-          externalCagrFrac = typeof efJson.cagr === "number" && efJson.cagr > 0 && efJson.cagr < 1 ? efJson.cagr : null;
-          externalNote = str(efJson.note, "LLM이 제시한 공개 전망 — 출처 확인 필요");
-          // llm_prior 참조 저장 — 이 값이 다음 재분석의 고정 참조가 된다.
-          if (sourceLabel && targetYear > 2026 && (externalSize > 0 || externalCagrFrac)) {
+        const returnedLabel = str(efJson?.sourceLabel);
+        const matches =
+          efJson?.available === true &&
+          returnedLabel.trim() !== "" &&
+          matchesPrimaryIdentity(returnedLabel);
+        if (matches && notRetired(returnedLabel)) {
+          sourceLabel = selectedPrimary.label;
+          targetYear = Math.round(num(efJson?.targetYear, 0));
+          externalSize = num(efJson?.marketSize, 0);
+          externalCagrFrac =
+            typeof efJson?.cagr === "number" && efJson.cagr > 0 && efJson.cagr < 1 ? efJson.cagr : statedCP;
+          externalNote = str(efJson?.note, "LLM이 제시한 primary 전망 — 출처 확인 필요");
+          if (targetYear > 2026 && (externalSize > 0 || externalCagrFrac)) {
+            futureByYear.set(targetYear, externalSize);
+            futureStatementOrigin = "llm_prior";
             citationRef = appendExternalReference(db, {
               industry_id: analysis.industry_id,
               source_label: sourceLabel,
+              source_url: selectedPrimary.url ?? null,
               target_year: targetYear,
               external_cagr_pct: externalCagrFrac ? Math.round(externalCagrFrac * 1000) / 10 : 0,
               external_size_b: externalSize > 0 ? externalSize : null,
+              market_geography: marketGeography,
+              base_year: selectedPrimary.raw.year,
+              base_size_b: selectedPrimary.raw.sizeB,
               captured_from: "llm_prior",
               created_by: "market-sizing-pipeline",
             });
@@ -2024,100 +3134,55 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         }
       }
     }
-    // Single-source rule — step 5 consensus reuses the step 5-B forecast source
-    // (acquired above) so the two sections never cite unrelated sources. A
-    // size-only forecast is converted to an implied CAGR against our 2026 anchor.
-    let forecastConsensus: Parameters<typeof resolveTopDownConsensus>[0]["forecast"] = null;
-    if (sourceLabel) {
-      const origin: "user" | "web_research" | "llm_prior" = efTarget
-        ? efTarget.captured_from
-        : externalForecastSourceUrl
-          ? "web_research"
-          : "llm_prior";
-      const fy = targetYear || 2030;
-      if (externalCagrFrac) {
-        forecastConsensus = {
-          cagrPct: externalCagrFrac * 100,
-          basis: "cagr",
-          sourceLabel,
-          sourceUrl: externalForecastSourceUrl ?? efTarget?.source_url ?? undefined,
-          origin,
-          targetYear: fy,
-        };
-      } else if (externalSize > 0 && fy > 2026 && anchorTotal > 0) {
-        const implied = ((externalSize / anchorTotal) ** (1 / (fy - 2026)) - 1) * 100;
-        if (Number.isFinite(implied)) {
-          forecastConsensus = {
-            cagrPct: implied,
-            basis: "size",
-            sourceLabel,
-            sourceUrl: externalForecastSourceUrl ?? efTarget?.source_url ?? undefined,
-            origin,
-            targetYear: fy,
-            sizeB: externalSize,
-          };
-        }
+    // Preferred gate year: active reference targetYear if that year is present,
+    // otherwise the largest published future year (R-3(c)).
+    const futureSizesForGate = [...futureByYear.entries()]
+      .map(([year, sizeB]) => ({ year, sizeB }))
+      .filter((f) => f.year > 2026 && f.sizeB > 0);
+    if (
+      preferredTargetYear !== null &&
+      !futureSizesForGate.some((f) => Math.round(f.year) === Math.round(preferredTargetYear as number))
+    ) {
+      // Keep the recorded reference targetYear only when it actually has a size.
+      preferredTargetYear = null;
+    }
+    // ── Step 5 top-down consensus: ONLY the primary's c_P (or two-point implied) ──
+    let twoPointImplied: number | null = null;
+    if (futureByYear.size > 0 && selectedPrimary.raw.year === 2026) {
+      const t = targetYear || Math.max(...futureByYear.keys());
+      const sT = futureByYear.get(Math.round(t));
+      if (sT && sT > 0 && t > 2026 && anchorTotal > 0) {
+        twoPointImplied = (sT / anchorTotal) ** (1 / (t - 2026)) - 1;
       }
     }
-    // 탑다운 컨센서스 CAGR — 우선순위는 기록 참조 > LLM 선험 > 0(미입력)이며
-    // 절대 날조하지 않는다. 보정 루프(v1.2.0)에서 사람이 기록한 외부 참조가 있으면
-    // 그 external_cagr_pct(%)를 그대로 컨센서스로 쓰고 LLM 선험 질의를 아예
-    // 건너뛴다(R1: 기록된 참조는 재분석에서 그대로 재사용 — LLM 선험은 폴백일
-    // 뿐이고, 추적된 호출도 낭비하지 않는다). 참조가 없을 때만 LLM에 공개
-    // 컨센서스 관점값을 묻는다(정합성 비교가 실제 두 값 사이의 비교가 되도록).
-    let llmCagrFrac: number | null = null;
-    let llmSourceLabel: string | null = null;
-    let webConsensus: { cagrPct: number; sourceLabel: string; sourceUrl?: string } | null = null;
-    // C3 (amendment 2026-11-12) — CAGR 없는(size-only, external_cagr_pct = 0) 자동
-    // 저장 참조는 컨센서스가 아니다(resolveTopDownConsensus의 >0 가드가 기각).
-    // 참조 "존재"만으로 이 폴백을 건너뛰면 그런 산업의 컨센서스가 영구 미입력에
-    // 갇히므로, CAGR-bearing 참조일 때만 웹/LLM 폴백을 건너뛴다. 보정 제약의 가드
-    // 의미론은 그대로(buildCalibrationConstraints는 참조 존재 기준 유지).
-    if (!forecastConsensus && (!externalReference || externalReference.external_cagr_pct <= 0)) {
-      // R4 (v1.3.0) — CAGR-bearing 기록 참조가 없을 때만: 공개 성장률 컨센서스를 웹 검색(2순위)
-      // 하고, 발췌가 있을 때 추출 호출 1회를 실행한다. 검색 공백에서는 추출 호출을
-      // 아예 발사하지 않는다(발췌에 없는 값의 날조 금지 — R1/R2).
-      const cagrExcerpts = await quantitativeExcerpts(
-        [`${industry} market CAGR forecast consensus`, `${industry} 성장률 전망 컨센서스`],
-        { deadlineAt: webGroundingDeadline }, // 헤드리스 구조 — 런 단위 예산 공유(design §5)
-      );
-      if (cagrExcerpts.length > 0) {
-        const cagrItems = await extractFromExcerpts({
-          ask: askJsonExtract,
-          industry,
-          purpose: "S1 step 5 — 웹 발췌 성장률 컨센서스 추출",
-          excerpts: cagrExcerpts,
-          schemaHint: `{"source_label":"출처명","url":"발췌 URL","excerpt_index":0,"cagr":0.08}`,
-          numericFields: ["cagr"],
-        });
-        const first = cagrItems.find((it) => notRetired(it.label, it.url));
-        if (first) {
-          webConsensus = {
-            cagrPct: Math.round(first.values.cagr * 1000) / 10,
-            sourceLabel: first.label,
-            sourceUrl: first.url,
-          };
-        }
-      }
-      if (!webConsensus) {
-        // 3순위 폴백 — 기존 LLM 선험 경로 그대로(문구·값 해석 불변).
-        const tdJson = await askJsonTracked(
-          industry,
-          `이 산업의 공개된 시장 성장률 컨센서스(주요 시장조사기관 전망의 대표값, 연평균, 소수)를 제시하세요. JSON: {"cagr":0.08,"sourceLabel":"출처 관점(예: 글로벌 리서치 기관 전망 평균)","note":"전제 한 문장"}. 신뢰할 공개 컨센서스를 모르면 {"cagr":null}.${retiredPromptNote}`,
-        );
-        const llmRetired = !notRetired(str(tdJson?.sourceLabel));
-        llmCagrFrac = !llmRetired && typeof tdJson?.cagr === "number" ? tdJson.cagr : null;
-        llmSourceLabel = llmRetired ? null : str(tdJson?.sourceLabel) || null;
-      }
+    const topDownFrac = statedCP !== null ? statedCP : twoPointImplied;
+    const topDownCagr = topDownFrac !== null ? Math.round(topDownFrac * 1000) / 10 : 0;
+    const td: TopDownConsensus = {
+      topDownCagr,
+      summaryLabel:
+        topDownFrac !== null
+          ? `${topDownCagr.toFixed(1)}% (${selectedPrimary.label}${statedCP === null ? ", 두 점 함의 CAGR" : ""})`
+          : "미입력",
+      toleranceNote:
+        topDownFrac !== null
+          ? `탑다운 컨센서스는 primary 출처(${selectedPrimary.label})의 ${statedCP === null ? "두 점 함의 CAGR" : "발표 CAGR"} — 같은 출처 단일 입력. 내부 정합성 확인으로만 사용(독립 검증 아님).`
+          : "탑다운 컨센서스 미입력 — primary가 CAGR·두 점 정보를 제공하지 않았습니다(다른 출처로 채우지 않음).",
+      pendingInputs:
+        topDownFrac !== null ? ["primary 출처 성장률 원문 확인"] : ["primary 출처 CAGR·전망 보완"],
+      ...(topDownFrac !== null
+        ? {
+            source: {
+              label: selectedPrimary.label,
+              ...(selectedPrimary.url ? { url: selectedPrimary.url } : {}),
+              origin: primaryOrigin,
+            },
+          }
+        : {}),
+    };
+    // Keep preferredTargetYear for gate if future now exists
+    if (externalReference && externalReference.market_geography === marketGeography) {
+      preferredTargetYear = externalReference.target_year;
     }
-    const td = resolveTopDownConsensus({
-      externalReference,
-      llmCagrFrac,
-      llmSourceLabel,
-      webExtraction: webConsensus,
-      forecast: forecastConsensus,
-    });
-    const topDownCagr = td.topDownCagr;
     // A reversed composite has no whole-period rate: the summary names the legs with their
     // years instead of printing the last leg as if it were the market's growth (design §3.4.2).
     const storedLegs = bottomUpCagrFields.bottomUpCagrLegs;
@@ -2140,16 +3205,38 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       const ourSize = projectedTotal(
         baseline2026,
         cagrBase,
-        REGIONS.map((r) => r.code),
+        regions.map((r) => r.code),
         segs.map((s) => s.code),
         yearIndex,
       );
       const ourCagrPct = toCagrPct(bottomUpCagr);
       const externalCagrPct = externalCagrFrac != null ? Math.round(externalCagrFrac * 1000) / 10 : null;
-      const cagrGap = externalCagrPct != null ? relativeCagrGapPct(ourCagrPct, externalCagrPct) : null;
+      // D-26 horizon rule: a growth gap is computed only when the primary's
+      // horizon equals our period T (4 years); otherwise record horizon_mismatch
+      // and carry no numeric gap.
+      const ourHorizonYears = 4;
+      const primaryHorizonYears =
+        externalReference &&
+        externalReference.market_geography === marketGeography &&
+        typeof externalReference.base_year === "number" &&
+        targetYear > externalReference.base_year
+          ? targetYear - externalReference.base_year
+          : targetYear > 2026
+            ? targetYear - 2026
+            : ourHorizonYears;
+      const horizonMismatch = marketGeography === "domestic" && primaryHorizonYears !== ourHorizonYears;
+      const cagrGap =
+        !horizonMismatch && externalCagrPct != null ? relativeCagrGapPct(ourCagrPct, externalCagrPct) : null;
+      if (horizonMismatch) {
+        preSaveWarnings.push({
+          code: "horizon_mismatch",
+          detail: `primary horizon ${primaryHorizonYears}y ≠ bottom-up period ${ourHorizonYears}y — no cagrGapPct`,
+          section: "consistency",
+        });
+      }
       const sizeGapPct = externalSize > 0 ? Math.round((externalSize / ourSize - 1) * 1000) / 10 : undefined;
-      const gapPct = sizeGapPct ?? cagrGap ?? undefined;
-      const cagrBasis = sizeGapPct === undefined;
+      const gapPct = horizonMismatch ? (cagrGap ?? undefined) : (sizeGapPct ?? cagrGap ?? undefined);
+      const cagrBasis = sizeGapPct === undefined || horizonMismatch;
       // ── 앵커 인용 (design 2026-11-06-s1-quantitative-web-grounding,
       // amendment 2026-11-12) — 외부 규모가 우리 외삽치(targetYear 기준)와
       // ±ANCHOR_CITATION_TOLERANCE_PCT 안에 들어오면 참조를 앵커 인용으로
@@ -2176,10 +3263,11 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
           note: `기록된 외부 참조와 규모 일치 — external_reference 기원 (웹 발췌 아님, 원문 확인 전)`,
         });
       }
-      const triggered = externalCagrPct != null && isCalibrationTriggered(ourCagrPct, externalCagrPct);
+      const triggered =
+        !horizonMismatch && externalCagrPct != null && isCalibrationTriggered(ourCagrPct, externalCagrPct);
       const gapJson = await askJsonTracked(
         industry,
-        `우리 추정(과거 성장률 연장, CAGR ${ourCagrPct.toFixed(1)}%)과 외부 참조(${sourceLabel}, ${externalCagrPct != null ? `CAGR ${externalCagrPct.toFixed(1)}%` : "크기 전망"})이 ${gapPct != null ? `${gapPct >= 0 ? "+" : ""}${gapPct}%` : "유의미한"} 차이가 난다. JSON: {"gapAnalysis":"과거 드라이버 외에 어떤 요인이 이 격차를 만드는지 3~5문장","newDrivers":["신규/강화 드라이버", "..."]}. 격차 방향(외부가 높음/낮음)을 명시하고, 수요 촉발 요인·규제·기술 전환·대체재 관점에서 설명하세요.`,
+        `우리 추정(과거 성장률 연장, CAGR ${ourCagrPct.toFixed(1)}%)과 external 참조(${sourceLabel}, ${externalCagrPct != null ? `CAGR ${externalCagrPct.toFixed(1)}%` : "크기 전망"})이 ${gapPct != null ? `${gapPct >= 0 ? "+" : ""}${gapPct}%` : "유의미한"} 차이가 난다. JSON: {"gapAnalysis":"과거 드라이버 외에 어떤 요인이 이 격차를 만드는지 3~5문장","newDrivers":["신규/강화 드라이버", "..."]}. 격차 방향(외부가 높음/낮음)을 명시하고, 수요 촉발 요인·규제·기술 전환·대체재 관점에서 설명하세요.`,
       );
       const newDrivers = (Array.isArray(gapJson?.newDrivers) ? gapJson!.newDrivers : [])
         .filter((d): d is string => typeof d === "string" && d.trim().length > 0)
@@ -2195,6 +3283,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         gapPct,
         cagrGapPct: cagrGap ?? undefined,
         cagrBasis,
+        ...(horizonMismatch ? { gapStatus: "horizon_mismatch" as const } : {}),
         gapAnalysis:
           typeof gapJson?.gapAnalysis === "string" ? gapJson.gapAnalysis : "격차 요인 분석 미생성 — 수동 작성 필요",
         newDrivers: newDrivers.length ? newDrivers : undefined,
@@ -2203,7 +3292,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         triggered,
         ourCagrPct,
         externalCagrPct,
-        gapPct: cagrGap ?? null,
+        gapPct: horizonMismatch ? null : (cagrGap ?? null),
         previousGapPct,
         appliedDrivers: acceptedDrivers.map((d) => d.driver),
         // D-C — 정직한 과잉 신호(design 2026-11-14-driver-proposal-dedupe-
@@ -2275,15 +3364,180 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         pendingDriverProposals.push(...survivors.slice(0, 5));
       }
     }
+    // ── Source coherence gate in CAGR space (D-1/R-1/R-2/R-3) ──
+    let coherenceComposition: { anchorTotal: number; shares: Record<string, number>; cagrs: Record<string, number> } | null = null;
+    let compositionOrigin: "primary" | "segment_source" = "primary";
+    let noCompositionReason: string | undefined;
+    if (useExternalSegments) {
+      compositionOrigin =
+        selectedPrimary.candidate === segmentSelection.candidate ? "primary" : "segment_source";
+      coherenceComposition = {
+        anchorTotal,
+        shares: segmentSelection.normalizedByCode,
+        cagrs: segmentSelection.cagrsByCode,
+      };
+    } else if (marketGeography === "domestic" && domesticGrowthMode === "national_uniform") {
+      const mix = regions[0]?.mix ?? {};
+      const shares: Record<string, number> = {};
+      for (const [seg, pct] of Object.entries(mix)) shares[seg] = (pct ?? 0) / 100;
+      const cagrs: Record<string, number> = {};
+      for (const seg of Object.keys(shares)) cagrs[seg] = selectedPrimary.raw.cagr ?? 0;
+      compositionOrigin = "primary";
+      coherenceComposition = { anchorTotal, shares, cagrs };
+    } else {
+      noCompositionReason = "no_segment_source";
+    }
+    const coherenceGate = checkPrimarySourceCoherence({
+      anchorTotal,
+      primaryCagr: statedCP,
+      primaryYear: selectedPrimary.raw.year,
+      primarySizeB: selectedPrimary.raw.sizeB,
+      futureSizes: futureSizesForGate,
+      preferredTargetYear,
+      composition: coherenceComposition,
+      compositionOrigin,
+      noCompositionReason,
+    });
+    const coherencePayload = coherenceGate.coherence;
+    let pinningState: "pinned" | "degraded" = "pinned";
+    let pinningDegradation: { code: string; detail: string } | undefined = degradation;
+    if (coherenceGate.status === "fail") {
+      if (compositionOrigin === "primary") {
+        const cw = findWaiverFor("source_coherence", primaryWaiverSubjects);
+        if (!cw) {
+          recordFailureRow("SOURCE_COHERENCE", {
+            geography: marketGeography,
+            primarySource: primarySourcePayload,
+            coherence: coherencePayload,
+            violations: coherenceGate.violations,
+            compositionOrigin,
+            segmentSource: segmentSourcePayload,
+          });
+          throw new Error(
+            `출처 정합 게이트 실패(SOURCE_COHERENCE) — 합성 CAGR ${((coherencePayload.gComp ?? 0) * 100).toFixed(2)}% vs primary c_P ${((coherencePayload.primaryCagr ?? 0) * 100).toFixed(2)}% (${coherencePayload.gapPpPerYear}pp/yr > ${coherencePayload.tolerancePp}pp/yr). 같은 출처(F=P) 조성의 불일치이므로 버전을 저장하지 않습니다.`,
+          );
+        }
+        appliedWaivers.push({ ...uniformWaiverOf(cw), scope: "source_coherence" });
+        pinningState = "degraded";
+        pinningDegradation = {
+          code: "source_coherence_waived",
+          detail: "사람 waiver 기록으로 진행 — 합성 CAGR과 primary c_P 불일치(통과로 표기하지 않음)",
+        };
+      } else {
+        pinningState = "degraded";
+        pinningDegradation = {
+          code: "segment_source_divergence",
+          detail: "세그먼트 출처 성장률과 primary 전망/성장률이 어긋남",
+        };
+      }
+    } else if (degradation) {
+      pinningState = "degraded";
+    }
+
+    // ── Country capture plan (summary + reconciliation gate before save) ──
+    const plannedVersionId = ulid();
+    const captureBatchId = `${analysis.id}:${selectedPrimary.label}`;
+    let countryFigureInputs: Array<{
+      countryLabel: string;
+      metric: "size" | "share" | "cagr";
+      value: number;
+      unit: string;
+      year: number;
+      basis?: string;
+      valueStatus: "stated" | "derived";
+      derivation?: string | null;
+      regionCode?: string | null;
+    }> = [];
+    if (marketGeography === "domestic") {
+      countryFigureInputs = buildDomesticKrRow({
+        label: "South Korea",
+        anchorTotal,
+        primaryYear: selectedPrimary.raw.year,
+        primaryCagr: statedCP,
+        primarySizeB: selectedPrimary.raw.sizeB,
+      });
+    } else {
+      countryFigureInputs = [...(selectedPrimary.candidate.countryFigures ?? []), ...futureCountryFigures]
+        .map((f) => {
+          const metricRaw = str(f.metric);
+          const metric = (["size", "share", "cagr"] as const).find((m) => m === metricRaw);
+          const value = typeof f.value === "number" ? f.value : num(f.value, Number.NaN);
+          const year = typeof f.year === "number" ? f.year : num(f.year, Number.NaN);
+          if (!metric || !Number.isFinite(value) || !Number.isFinite(year)) return null;
+          const status = f.value_status === "derived" || f.valueStatus === "derived" ? "derived" : "stated";
+          return {
+            countryLabel: str(f.country_label ?? f.countryLabel),
+            metric,
+            value,
+            unit: str(f.unit ?? (metric === "size" ? "usd_b" : "pct")),
+            year: Math.round(year),
+            basis: str(f.basis, "revenue"),
+            valueStatus: status as "stated" | "derived",
+            derivation: typeof f.derivation === "string" ? f.derivation : null,
+            regionCode: typeof f.region_code === "string" ? f.region_code : null,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null && x.countryLabel.trim() !== "");
+    }
+    const masterCountryRows = db.query("SELECT iso_code FROM md_country").all() as Array<{ iso_code: string }>;
+    const masterCountrySet = new Set(masterCountryRows.map((r) => r.iso_code));
+    const preparedCapture = prepareCountryRows({
+      rows: countryFigureInputs,
+      marketGeography,
+      masterIsoCodes: masterCountrySet.size > 0 ? masterCountrySet : undefined,
+    });
+    const captureTotalForReconcile =
+      preparedCapture.rows.some((r) => r.metric === "size" && r.year === selectedPrimary.raw.year)
+        ? selectedPrimary.raw.sizeB
+        : preparedCapture.rows.some((r) => r.metric === "size" && r.year === 2026)
+          ? anchorTotal
+          : null;
+    const declaredShareSplit = [...(selectedPrimary.candidate.countryFigures ?? []), ...futureCountryFigures].some(
+      (f) => f.from_split === true && f.metric === "share",
+    );
+    const captureReconcile = checkCountryReconciliation({
+      rows: preparedCapture.rows,
+      sourceTotal: captureTotalForReconcile,
+      declaredShareSplit,
+    });
+    let captureIgnoreReconcile = false;
+    let pendingCountryWaiver: ReturnType<typeof findWaiverFor> = null;
+    if (captureReconcile.status === "fail") {
+      const cw = findWaiverFor("country_reconciliation", [selectedPrimary.label, captureBatchId]);
+      if (!cw) {
+        recordFailureRow("COUNTRY_RECONCILIATION", {
+          batchId: captureBatchId,
+          sourceLabel: selectedPrimary.label,
+          sourceTotal: captureTotalForReconcile,
+          reconciliation: captureReconcile,
+          rows: preparedCapture.rows,
+          unresolved: preparedCapture.unresolved,
+        });
+        throw new Error(
+          `국가 합계 정합 실패(COUNTRY_RECONCILIATION) — ${captureReconcile.violations.map((v) => v.detail).join("; ")}. 버전과 국가 행을 저장하지 않습니다.`,
+        );
+      }
+      pendingCountryWaiver = cw;
+      captureIgnoreReconcile = true;
+      appliedWaivers.push({ ...uniformWaiverOf(cw), scope: "country_reconciliation" });
+    }
+    const plannedCaptureSummary = buildCountryCaptureSummary({
+      capturedRows: preparedCapture.rows.length,
+      unresolvedLabels: preparedCapture.unresolved.length,
+      reconciliation: captureReconcile.status,
+      capturedVersionId: plannedVersionId,
+      capturedAt: asOfPinning,
+    });
+
     const s5b = await summarize(
       industry,
       5,
       "외부 전망 대비 격차 분석",
       externalForecast
-        ? `외부 참조 입수(${externalForecast.sourceLabel}${externalForecast.cagrBasis ? ", CAGR 기준" : `, ${externalForecast.targetYear}년 ${externalForecast.marketSize.toFixed(2)}B`}) — 격차 ${externalForecast.cagrGapPct != null ? `${externalForecast.cagrGapPct}%` : `${externalForecast.gapPct}%`}${calibration?.triggered ? ` — 미수렴(목표선 ${CONVERGENCE_GOAL_PCT}% 미달)` : ""}`
-        : "입수된 외부 미래 전망이 없어 기존 방식(CAGR 외삽)을 유지합니다.",
+        ? `primary 출처 전망(${externalForecast.sourceLabel}${externalForecast.cagrBasis ? ", CAGR 기준" : `, ${externalForecast.targetYear}년 ${externalForecast.marketSize.toFixed(2)}B`}) — 격차 ${externalForecast.cagrGapPct != null ? `${externalForecast.cagrGapPct}%` : `${externalForecast.gapPct ?? "미산출"}%`}${calibration?.triggered ? ` — 미수렴(목표선 ${CONVERGENCE_GOAL_PCT}% 미달)` : ""}`
+        : "primary 출처의 미래 전망이 없어 외부 전망 비교를 생략합니다(다른 출처로 채우지 않음).",
     );
-    stepSummaries.push({ step: 5, ...s5b, pendingInputs: externalForecast ? ["외부 전망 출처의 원문 확인"] : [] });
+    stepSummaries.push({ step: 5, ...s5b, pendingInputs: externalForecast ? ["primary 출처 전망 원문 확인"] : [] });
 
     if (pendingDriverProposals.length > 0) {
       // D-B — 중복 제외 건수를 정직히 요약에 기록한다(design
@@ -2334,11 +3588,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // 웹 리서치(TAVILY)로 산업 보고서·증권사 리포트·통계·기사를 입수해 출처와
     // 함께 요인을 도출한다. 리서치 미구성 시 LLM 지식만 사용하고 출처 미확보로
     // 표기한다.
-    const research = await researchSources([
-      `${industry} 시장 전망 기회 요인 산업 보고서`,
-      `${industry} market outlook growth drivers report`,
-      `${industry} 산업 통계 수출입 통계`,
-    ]);
+    const research = await researchSources(queriesForStep(marketGeography, "qualitative", industry));
     const researchContext = research.length
       ? research.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.snippet}`).join("\n\n")
       : "(웹 리서치 미구성 — LLM 지식 기반)";
@@ -2368,19 +3618,20 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // 향후 착공·발주가 예정된 개별 프로젝트를 웹 리서치로 입수해 Tier 1(실착공·계약)~
     // Tier 4(비구속 MOU·초기 검토)로 구분한다. 리서치가 막혀도 LLM 지식으로
     // 최소한의 파이프라인을 제안하되 전부 '검증 전'으로 표기한다.
-    const pipelineResearch = await researchSources([
-      `${industry} 주요 프로젝트 수주 착공 계약 2026`,
-      `${industry} project pipeline orders backlog announced`,
-    ]);
+    const pipelineResearch = await researchSources(queriesForStep(marketGeography, "pipeline", industry));
     const pipelineContext = pipelineResearch.length
       ? pipelineResearch.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.snippet}`).join("\n\n")
       : "(웹 리서치 미구성 — LLM 지식 기반)";
+    const demandScopeBlock =
+      marketGeography === "domestic"
+        ? "대상 시장은 한국(KR) 시장뿐이다. 한국 프로젝트·발주·수요만 넣고 각 행에 scope:\"domestic\", jurisdiction:\"KR\"을 기록하라. 해외 단독 프로젝트는 제외하라."
+        : "대상 시장은 세계(global)다. 한국 전용 프로젝트는 제외하라. 한국 프로젝트가 세계 프로그램의 일부이면 scope:\"global\"로 기록하고 koreaRole에 한국 역할을 남겨라. 각 행에 scope:\"global\"을 기록하라.";
     const dpJson = await askJsonTracked(
       industry,
-      `아래 리서치 발췌를 근거로 이 산업의 수요 파이프라인(향후 착공·발주·도입이 예정된 개별 프로젝트/수주)을 조사하세요. JSON: {"projects":[{"project":"프로젝트명(발주처 포함)","tier":1,"status":"현재 상태 한 문장","codTarget":"완료/도입 목표 연도(있으면)","sourceUrl":"발췌의 URL","relatedDemandIndustry":"이 프로젝트가 속한 수요 산업명(아래 큐레이션 목록에 있으면 그 명칭 그대로, 없거나 불명확하면 생략)"}]}. tier는 신뢰도: 1=실착공·계약 확정, 2=최종 승인·선계약, 3=입찰·제안 단계, 4=비구속 MOU·초기 검토. 4~10개, tier 내림차순(확실한 것부터). 리서치 발췌에 없는 프로젝트는 LLM 지식으로 넣되 sourceUrl은 생략.\n\n리서치 발췌:\n${pipelineContext}${curatedDemandContext}`,
+      `아래 리서치 발췌를 근거로 이 산업의 수요 파이프라인(향후 착공·발주·도입이 예정된 개별 프로젝트/수주)을 조사하세요. JSON: {"projects":[{"project":"프로젝트명(발주처 포함)","tier":1,"status":"현재 상태 한 문장","codTarget":"완료/도입 목표 연도(있으면)","sourceUrl":"발췌의 URL","relatedDemandIndustry":"관련 수요 산업명(있으면)","scope":"${marketGeography}","jurisdiction":"KR 또는 ISO alpha-2 / 다국적","koreaRole":"global 행에서 한국의 역할(있으면)","scopeEvidence":"범위 판정 근거"}]}. ${demandScopeBlock} tier는 신뢰도: 1=실착공·계약 확정, 2=최종 승인·선계약, 3=입찰·제안 단계, 4=비구속 MOU·초기 검토. 4~10개, tier 내림차순(확실한 것부터). 리서치 발췌에 없는 프로젝트는 LLM 지식으로 넣되 sourceUrl은 생략.\n\n리서치 발췌:\n${pipelineContext}${curatedDemandContext}`,
     );
-    const demandPipeline: SizingMatrix["demandPipeline"] | undefined =
-      dpJson?.projects && Array.isArray(dpJson.projects) && dpJson.projects.length
+    const demandPipeline: SizingMatrix["demandPipeline"] =
+      dpJson?.projects && Array.isArray(dpJson.projects)
         ? (dpJson.projects as Array<Record<string, unknown>>).slice(0, 12).map((p) => ({
             tier: ([1, 2, 3, 4].includes(Number(p.tier)) ? Number(p.tier) : 4) as 1 | 2 | 3 | 4,
             project: str(p.project, "—"),
@@ -2388,32 +3639,74 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
             codTarget: str(p.codTarget) || undefined,
             sourceUrl: str(p.sourceUrl) || undefined,
             relatedDemandIndustry: str(p.relatedDemandIndustry) || undefined,
+            scope: (p.scope === "domestic" || p.scope === "global" ? p.scope : marketGeography) as SectionScope,
+            jurisdiction: str(p.jurisdiction) || (marketGeography === "domestic" ? "KR" : "multi"),
+            ...(str(p.koreaRole) ? { koreaRole: str(p.koreaRole) } : {}),
+            scopeEvidence: str(p.scopeEvidence) || `pipeline:${marketGeography}`,
           }))
-        : undefined;
+        : [];
 
     // ── Step 6-D: 규제 환경 비교 — 관할권×항목 ──
-    const regResearch = await researchSources([
-      `${industry} 규제 인허가 국가별 비교`,
-      `${industry} regulation approval licensing comparison US EU`,
-    ]);
+    const regResearch = await researchSources(queriesForStep(marketGeography, "regulatory", industry));
     const regContext = regResearch.length
       ? regResearch.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.snippet}`).join("\n\n")
       : "(웹 리서치 미구성 — LLM 지식 기반)";
+    const regScopeBlock =
+      marketGeography === "domestic"
+        ? "대상 시장은 한국(KR)뿐이다. 한국에서 집행되는 규제·인허가 의무만 넣고 각 행에 scope:\"domestic\", jurisdictions:[\"KR\"]을 기록하라. 해외 관할 규제는 넣지 마라. 외국 규제기관이 한국 법인을 규율하는 내용은 regulatoryComparison이 아니라 globalNotes(affectsKorea true)로 분리하라."
+        : "대상 시장은 세계(global)다. 한국 전용 규제 행은 제외하라. 다관할 체계는 한국이 유일 대상이 아닐 때만 유지하고 jurisdictions 배열을 기록하라. 각 행에 scope:\"global\"을 기록하라.";
     const regJson = await askJsonTracked(
       industry,
-      `아래 리서치 발췌를 근거로 이 산업의 주요 관할권별(예: 한국/미국/EU/일본/중국 중 해당하는 곳) 규제·인허가 상태를 비교하세요. JSON: {"items":[{"jurisdiction":"국가/권역","item":"규제·인허가 항목","status":"현황 한 문장","confirmedDirectly":false,"sourceUrl":"리서치 발췌의 URL(있으면)"}]}. 4~8개. confirmedDirectly는 법령·공식 문서 원문을 직접 확인한 경우에만 true(리서치 발췌 기반이면 대부분 false로 두고, 법령 문서 URL이면 true).${curatedForwardDemand.length > 0 ? " 가능하면 최소 1개 항목은 아래 [큐레이션된 수요 산업] 목록의 산업에 영향을 미치는 규제 변화가 그 산업의 활동을 통해 이 시장의 파생 수요(derived demand)에 간접적으로 영향을 줄 가능성을 status에 언급하세요." : ""}\n\n리서치 발췌:\n${regContext}${curatedDemandContext}`,
+      `아래 리서치 발췌를 근거로 이 산업의 주요 관할권별 규제·인허가 상태를 비교하세요. JSON: {"items":[{"jurisdiction":"국가/권역","jurisdictions":["ISO alpha-2"],"scope":"${marketGeography}","scopeEvidence":"범위 근거","item":"규제·인허가 항목","status":"현황 한 문장","confirmedDirectly":false,"sourceUrl":"리서치 발췌의 URL(있으면)"}],"globalNotes":[{"regulator":"외국 규제기관","jurisdiction":"ISO alpha-2","instrument":"규제 수단","affectsKorea":true,"scope":"global","basis":"한국 법인에 미치는 근거","sourceUrl":"URL(있으면)"}]}. ${regScopeBlock} 4~8개. confirmedDirectly는 법령·공식 문서 원문을 직접 확인한 경우에만 true(리서치 발췌 기반이면 대부분 false로 두고, 법령 문서 URL이면 true).${curatedForwardDemand.length > 0 ? " 가능하면 최소 1개 항목은 아래 [큐레이션된 수요 산업] 목록의 산업에 영향을 미치는 규제 변화가 그 산업의 활동을 통해 이 시장의 파생 수요(derived demand)에 간접적으로 영향을 줄 가능성을 status에 언급하세요." : ""}\n\n리서치 발췌:\n${regContext}${curatedDemandContext}`,
     );
-    const regulatoryComparison: SizingMatrix["regulatoryComparison"] | undefined =
-      regJson?.items && Array.isArray(regJson.items) && regJson.items.length
-        ? (regJson.items as Array<Record<string, unknown>>).slice(0, 10).map((r) => ({
-            jurisdiction: str(r.jurisdiction, "—"),
-            item: str(r.item, "—"),
-            status: str(r.status, "현황 미확인 — 검증 전"),
-            confirmedDirectly: r.confirmedDirectly === true,
-            sourceUrl: str(r.sourceUrl) || undefined,
-            asOf: new Date().toISOString().slice(0, 10),
-          }))
-        : undefined;
+    const parseJurisdictionsFromRow = (r: Record<string, unknown>): string[] => {
+      if (Array.isArray(r.jurisdictions)) {
+        return normalizeJurisdictions({ jurisdictions: r.jurisdictions.filter((x): x is string => typeof x === "string") });
+      }
+      const single = str(r.jurisdiction);
+      if (!single) return [];
+      const parts = single.split(/[\/,|·]| and /i).map((x) => x.trim()).filter(Boolean);
+      const out: string[] = [];
+      for (const p of parts) {
+        const n = normalizeJurisdictionToken(p);
+        if (n && !out.includes(n)) out.push(n);
+      }
+      return out;
+    };
+    const regulatoryComparison: SizingMatrix["regulatoryComparison"] =
+      regJson?.items && Array.isArray(regJson.items)
+        ? (regJson.items as Array<Record<string, unknown>>).slice(0, 10).map((r) => {
+            const jurisdictions = parseJurisdictionsFromRow(r);
+            const sc = (r.scope === "domestic" || r.scope === "global" ? r.scope : marketGeography) as SectionScope;
+            return {
+              jurisdiction: jurisdictions.length === 1 ? jurisdictions[0] : jurisdictions.length > 1 ? "multi" : str(r.jurisdiction, "—"),
+              jurisdictions,
+              item: str(r.item, "—"),
+              status: str(r.status, "현황 미확인 — 검증 전"),
+              confirmedDirectly: r.confirmedDirectly === true,
+              sourceUrl: str(r.sourceUrl) || undefined,
+              asOf: new Date().toISOString().slice(0, 10),
+              scope: sc,
+              scopeEvidence: str(r.scopeEvidence) || `pipeline:${marketGeography}`,
+            };
+          })
+        : [];
+    const regulatoryGlobalNotes: SizingMatrix["regulatoryGlobalNotes"] =
+      Array.isArray(regJson?.globalNotes)
+        ? (regJson!.globalNotes as Array<Record<string, unknown>>)
+            .filter((n) => n && typeof n === "object")
+            .map((n) => ({
+              regulator: str(n.regulator, "—"),
+              jurisdiction: normalizeJurisdictionToken(str(n.jurisdiction, "")),
+              instrument: str(n.instrument, "—"),
+              affectsKorea: true as const,
+              scope: "global" as const,
+              basis: str(n.basis, "—"),
+              ...(str(n.sourceUrl) ? { sourceUrl: str(n.sourceUrl) } : {}),
+              ...(str(n.asOf) ? { asOf: str(n.asOf) } : {}),
+            }))
+            .slice(0, 6)
+        : [];
 
     // ── Step 7: limitations ──
     advance(7);
@@ -2542,18 +3835,70 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     const synthesized = stepSummaries.some((s) => s.source !== "llm");
 
     // ── Assemble the matrix and persist version 1 ──
+    const chosenWaiverRaw = appliedWaivers.length > 0 ? appliedWaivers[appliedWaivers.length - 1] : null;
+    const chosenWaiver = chosenWaiverRaw
+      ? {
+          actor: chosenWaiverRaw.actor,
+          reason: chosenWaiverRaw.reason,
+          at: chosenWaiverRaw.at,
+          decId: chosenWaiverRaw.decId,
+          scope: chosenWaiverRaw.scope,
+          ...(chosenWaiverRaw.expiresAt ? { expiresAt: chosenWaiverRaw.expiresAt } : {}),
+        }
+      : null;
+    const pinningSkipped = [
+      ...selection.skipped.map((s) => ({
+        label: s.label,
+        ...(s.url ? { url: s.url } : {}),
+        reason: s.reason,
+        ...(s.detail ? { detail: s.detail } : {}),
+        ...(s.rankKeys ? { rankKeys: s.rankKeys as unknown as Record<string, unknown> } : {}),
+      })),
+      ...segmentSelection.skipped.map((s) => ({
+        label: s.label,
+        reason: s.reason,
+        detail: `segment_source: ${s.detail ?? s.reason}`,
+      })),
+    ];
+    const sourcePinningPayload: SourcePinningPayload = {
+      state: pinningState,
+      selected: {
+        label: selectedPrimary.label,
+        url: selectedPrimary.url ?? null,
+        origin: selectedPrimary.origin,
+      },
+      skipped: pinningSkipped,
+      regionAxis: regionAxisPayload,
+      segmentAxis: segmentAxisPayload,
+      segmentSource: segmentSourcePayload,
+      coherence: coherencePayload,
+      waiver: chosenWaiver,
+      waived: Boolean(chosenWaiver),
+      ...(pinningDegradation ? { degradation: pinningDegradation } : {}),
+      countryCapture: plannedCaptureSummary,
+      asOf: asOfPinning,
+    };
+    const consistencyToleranceText =
+      marketGeography === "domestic"
+        ? domesticGrowthMode === "national_uniform"
+          ? "국내 단순화 — 전국 CAGR 기준 (non_independent: 같은 출처의 전국 CAGR에서 유도 — 수렴 배지 아님)"
+          : "국내 단순화 — 전국 CAGR 기준"
+        : td.toleranceNote;
     const matrix: SizingMatrix = {
       industryLabel: industry,
       provenance: "llm-estimate",
       synthesized: synthesized || undefined,
+      marketGeography,
+      ...(marketGeography === "domestic" ? { domesticGrowthMode } : {}),
+      primarySource: primarySourcePayload,
+      sourcePinning: sourcePinningPayload,
+      ...(cagrSourceStatus ? { cagrSourceStatus } : {}),
+      ...(regulatoryGlobalNotes && regulatoryGlobalNotes.length > 0 ? { regulatoryGlobalNotes } : {}),
+      sectionScopes: buildSectionScopes(marketGeography),
       anchor: {
         sources: anchorSources,
         total: anchorTotal,
         ...(anchorExternalReferenceMatch ? { externalReferenceMatch: anchorExternalReferenceMatch } : {}),
-        // 권역 prior 하강 기록 (design 2026-12-14-region-share-benchmark-prior §4.2)
-        // — 매트릭스 페이로드가 이미 버전 불변 스냅샷이므로 "이 버전이 무엇을 근거로
-        // 삼았는지"도 그 스냅샷과 함께 간다. 별도 테이블이면 버전과 prior의 짝이
-        // 시간이 지나 어긋난다.
         regionPrior,
       },
       segments: segs,
@@ -2575,8 +3920,9 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         bottomUpCagr: toCagrPct(bottomUpCagr),
         ...bottomUpCagrFields,
         topDownCagr,
-        tolerance: td.toleranceNote,
-        ...(td.source ? { source: td.source } : {}), // R9 — 컨센서스 기원 표기(user/web_research/llm_prior)
+        tolerance: consistencyToleranceText,
+        ...(td.source ? { source: td.source } : {}),
+        ...(preSaveWarnings.length > 0 ? { warnings: preSaveWarnings } : {}),
       },
       externalForecast,
       crossValidation,
@@ -2587,6 +3933,27 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       calibration,
       limitations: finalLimitations,
     };
+
+    // Section-scope gate on the assembled matrix (D-20/D-23): declared
+    // contradictions hard-block; competitive judgement rows warn and are recorded.
+    const sectionScopeGate = checkSectionScope(matrix);
+    if (sectionScopeGate.violations.length > 0) {
+      recordFailureRow("SECTION_SCOPE", {
+        geography: marketGeography,
+        violations: sectionScopeGate.violations,
+        warnings: sectionScopeGate.warnings,
+        sections: sectionScopeGate.sections,
+      });
+      throw new Error(
+        `섹션 범위 검증 실패(SECTION_SCOPE) — ${sectionScopeGate.violations.map((v) => v.detail).join("; ")}. 버전을 저장하지 않습니다.`,
+      );
+    }
+    if (sectionScopeGate.warnings.length > 0) {
+      const merged = [...(matrix.consistency.warnings ?? []), ...sectionScopeGate.warnings].filter(
+        (w, i, arr) => arr.findIndex((x) => x.code === w.code && x.detail === w.detail) === i,
+      );
+      matrix.consistency = { ...matrix.consistency, warnings: merged };
+    }
 
     // ADR-0131 보호 모드 분기는 삭제됐다(design 2026-12-12-s1-consistency 결정 2,
     // §3.5 대체 코드) — 결정 2로 호출 실패 실행은 어차피 이 지점에 도달하지 않고,
@@ -2706,7 +4073,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       nextVersionNo === 1
         ? "최초 분석 (8단계 LLM 파이프라인 — 추정치, 분석가 확정 전)"
         : `v${nextVersionNo} — LLM 정량 매트릭스 재생성 (8단계 전체)`;
-    const newVersionId = ulid();
+    const newVersionId = plannedVersionId;
     // Wave F-5 (migration 0125): the version carries its data-confidence grade
     // (proxy hop count x data source) so RAG data_confidence and the S1
     // completion predicate have a stored input.
@@ -2732,6 +4099,27 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         `UPDATE market_sizing_analysis SET status = 'completed', current_step = 8, completed_at = ?, rerun_in_progress = 0, error_message = NULL WHERE id = ?`,
         [now(), analysis.id],
       );
+      // Country capture rows are written in the SAME transaction as the version
+      // (same source, same batch); a gate failure above never reaches here.
+      if (countryFigureInputs.length > 0) {
+        writeCountryCapture(db, {
+          industryId: analysis.industry_id,
+          analysisId: analysis.id,
+          matrixVersionId: newVersionId,
+          sourceLabel: selectedPrimary.label,
+          sourceUrl: selectedPrimary.url ?? null,
+          capturedFrom: primaryOrigin,
+          sourceType: selectedPrimary.raw.sourceType ?? null,
+          sourceYear: selectedPrimary.raw.year,
+          marketGeography,
+          rows: countryFigureInputs,
+          totalSizeB: captureTotalForReconcile,
+          ignoreReconciliation: captureIgnoreReconcile,
+          batchId: captureBatchId,
+          now: now(),
+          declaredShareSplit,
+        });
+      }
       // 가치사슬 전파 사슬 (design §6.3, 결정 5 조각 1 ④) — **버전 저장과 같은
       // 트랜잭션**에서: 이 산업의 `rerun_started` 항목을 done으로 닫고, 깊이 1이었던
       // 항목에 한해 원점 방향을 제외한 이웃에 깊이 2 항목을 만든다. "버전은 저장됐는데

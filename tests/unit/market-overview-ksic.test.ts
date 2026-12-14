@@ -257,7 +257,7 @@ describe("POST /api/market-overview/analyses — KSIC handling", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie },
-      body: JSON.stringify({ name_ko: "코드 없는 신산업" }),
+      body: JSON.stringify({ name_ko: "코드 없는 신산업", market_geography: "global" }),
     });
     expect(res.status).toBe(201);
     expect(industryCode("코드 없는 신산업")).toBeNull();
@@ -267,7 +267,7 @@ describe("POST /api/market-overview/analyses — KSIC handling", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie },
-      body: JSON.stringify({ name_ko: "산업용 로봇 분석", ksic_code: "  29192  " }),
+      body: JSON.stringify({ name_ko: "산업용 로봇 분석", ksic_code: "  29192  ", market_geography: "global" }),
     });
     expect(res.status).toBe(201);
     expect(industryCode("산업용 로봇 분석")).toBe("29192");
@@ -277,7 +277,7 @@ describe("POST /api/market-overview/analyses — KSIC handling", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie },
-      body: JSON.stringify({ name_ko: "산업용 로봇 분석", ksic_code: "264" }),
+      body: JSON.stringify({ name_ko: "산업용 로봇 분석", ksic_code: "264", market_geography: "global" }),
     });
     // 201 = new analysis, 200 = the still-in-progress analysis is reused —
     // both are fine here; what matters is that the supplied code lands.
@@ -290,7 +290,7 @@ describe("POST /api/market-overview/analyses — KSIC handling", () => {
       const res = await req("/api/market-overview/analyses", {
         method: "POST",
         headers: { cookie: analystCookie },
-        body: JSON.stringify({ name_ko: `형식오류-${bad}`, ksic_code: bad }),
+        body: JSON.stringify({ name_ko: `형식오류-${bad}`, ksic_code: bad, market_geography: "global" }),
       });
       expect(res.status).toBe(400);
       const body = (await res.json()) as { error: { code: string } };
@@ -302,7 +302,7 @@ describe("POST /api/market-overview/analyses — KSIC handling", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie },
-      body: JSON.stringify({ name_ko: "다른 발전 산업", ksic_code: "28299" }),
+      body: JSON.stringify({ name_ko: "다른 발전 산업", ksic_code: "28299", market_geography: "global" }),
     });
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { code: string } };
@@ -313,7 +313,7 @@ describe("POST /api/market-overview/analyses — KSIC handling", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: viewerCookie },
-      body: JSON.stringify({ name_ko: "뷰어 산업" }),
+      body: JSON.stringify({ name_ko: "뷰어 산업", market_geography: "global" }),
     });
     expect(res.status).toBe(403);
   });

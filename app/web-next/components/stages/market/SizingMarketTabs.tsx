@@ -13,6 +13,7 @@ import { useState, useEffect } from "react";
 import { formatUsdBOrNa, isSyntheticSizing, SYNTHETIC_BADGE_TEXT } from "../../../lib/synthetic-value.ts";
 import { useTranslations } from "next-intl";
 import { StoredCagrValue } from "./StoredCagrValue.tsx";
+import { SectionScopeBadge } from "./PinningViews.tsx";
 
 /** ADR-0181 follow-up — the S1 analysis DECLARES its market-size unit at
  *  analysis time (person-settable, audited on the server). The declaration
@@ -173,7 +174,12 @@ export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {
       {tab === "competitive" && (
         <section aria-label={tc("competitiveStructure")} className="market-section sizing-step">
           <h3 className="sizing-step-title text-[length:var(--fs-body)]">
-            <span className="sizing-step-badge">2-A</span> {t("competitiveStructureMarketConcentrationAnd")}
+            <span className="sizing-step-badge">2-A</span> {t("competitiveStructureMarketConcentrationAnd")}{" "}
+            <SectionScopeBadge
+              scope={matrix.competitive?.scope ?? matrix.sectionScopes?.competitive}
+              section="competitive"
+              warnings={matrix.consistency?.warnings}
+            />
           </h3>
           {/* S1 competitive-intelligence 산출 — 산업 적응형 컬럼: (1) 레거시/시드 매트릭스의
             techType·용량·진행상태는 데이터가 있을 때만, (2) 파이프라인 신규 산출은

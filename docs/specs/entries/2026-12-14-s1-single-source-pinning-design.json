@@ -1,0 +1,10 @@
+{
+  "id": "2026-12-14-s1-single-source-pinning-design",
+  "title": "s1 single source pinning design",
+  "file": "docs/designs/2026-12-14-s1-single-source-pinning-design.md",
+  "status": "implemented",
+  "source": "manual",
+  "created": "2026-12-14",
+  "last_updated": "2026-12-14",
+  "review_notes": "implemented 2026-12-15; ADR-0215; DEC-20261214-07; unit suite 9230/9230 pass; migration 0211-0217; design 2026-12-14-s1-single-source-pinning-design"
+}

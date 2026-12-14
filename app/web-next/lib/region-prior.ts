@@ -80,19 +80,23 @@ export const REGION_PRIOR_REASON_STOPLIST: ReadonlyArray<string> = [
 const DIRECTION_MARKERS = ["상향", "하향", "축소", "확대", "증가", "감소", "낮", "높", "over", "under"];
 
 // ── Axes ─────────────────────────────────────────────────────────────────────
-/** The six region codes the matrix allocates across, in display order. */
-export const PRIOR_REGION_CODES = ["china", "apac_ex_china", "north_america", "europe", "mea", "latam_row"] as const;
+import { LEGACY_REGION_CODES, REGION_LABELS_KO } from "./region-taxonomy.ts";
+
+/** The six region codes (legacy default axis, in display order). Derived from
+ *  region-taxonomy — labels come from the registry, never a local table (F-8). */
+export const PRIOR_REGION_CODES = LEGACY_REGION_CODES as readonly [
+  "china",
+  "apac_ex_china",
+  "north_america",
+  "europe",
+  "mea",
+  "latam_row",
+];
 export type PriorRegionCode = (typeof PRIOR_REGION_CODES)[number];
 
-/** Korean labels for machine-built prompt/summary sentences (the UI has its own). */
-export const PRIOR_REGION_LABELS_KO: Record<PriorRegionCode, string> = {
-  china: "중국",
-  apac_ex_china: "아시아(중국 제외)",
-  north_america: "북미",
-  europe: "유럽",
-  mea: "중동·아프리카",
-  latam_row: "중남미/기타",
-};
+/** Korean labels for machine-built prompt/summary sentences, read from the
+ *  region taxonomy registry (replaces the retired local literal table). */
+export const PRIOR_REGION_LABELS_KO: Record<string, string> = REGION_LABELS_KO;
 
 /** Publication tier (design §3.4 R4) — 1차 공시·협회 통계 are checkable against
  *  the issuer's own table, press summaries are second-hand, and an LLM prior has
@@ -128,13 +132,15 @@ export type RegionSplitRejectionCode =
 export interface RegionSplitReading {
   ok: true;
   /** The source's own published numbers, never normalized or rescaled (§4.1). */
-  share: Record<PriorRegionCode, number>;
+  share: Record<string, number>;
   /** `passed` = sum and own-total both verified; `sum_only` = the source published
    *  percentages only, so the own-total test was IMPOSSIBLE — recorded as such
    *  rather than as a pass (design §3.3-2, "통과한 것처럼 적지 않는다"). */
   check: "passed" | "sum_only";
   sumPct: number;
   ownTotalGapPct: number | null;
+  /** Axis codes the split was read against (default: legacy six). */
+  codes: readonly string[];
 }
 
 export interface RegionSplitRejection {
@@ -166,14 +172,17 @@ export function readRegionSplit(input: {
   estimate: number;
   /** Per-region $B figures, when the source published them alongside `%`. */
   regionSplitB?: Record<string, number> | null;
+  /** Axis codes to read the split against (default: legacy six, D-5). */
+  codes?: readonly string[];
 }): RegionSplitResult {
   const raw = input.raw;
+  const codes = input.codes && input.codes.length > 0 ? input.codes : PRIOR_REGION_CODES;
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, code: "missing_regions", detail: "분해 없음" };
   }
-  const share = {} as Record<PriorRegionCode, number>;
+  const share: Record<string, number> = {};
   const missing: string[] = [];
-  for (const code of PRIOR_REGION_CODES) {
+  for (const code of codes) {
     const v = (raw as Record<string, unknown>)[code];
     if (v === undefined || v === null) {
       missing.push(code);
@@ -187,7 +196,7 @@ export function readRegionSplit(input: {
   if (missing.length > 0) {
     return { ok: false, code: "missing_regions", detail: `누락 ${missing.join(", ")}` };
   }
-  const sumPct = round3v(PRIOR_REGION_CODES.reduce((a, c) => a + share[c], 0));
+  const sumPct = round3v(codes.reduce((a, c) => a + share[c], 0));
   if (Math.abs(sumPct - 100) > REGION_PRIOR_SUM_TOLERANCE_PP) {
     return { ok: false, code: "sum_out_of_tolerance", detail: `합 ${sumPct}%` };
   }
@@ -197,10 +206,10 @@ export function readRegionSplit(input: {
   }
   const splitB = input.regionSplitB;
   if (!splitB || typeof splitB !== "object") {
-    return { ok: true, share, check: "sum_only", sumPct, ownTotalGapPct: null };
+    return { ok: true, share, check: "sum_only", sumPct, ownTotalGapPct: null, codes };
   }
   let sumB = 0;
-  for (const code of PRIOR_REGION_CODES) {
+  for (const code of codes) {
     const v = (splitB as Record<string, unknown>)[code];
     if (!isFiniteNum(v) || v < 0) {
       return { ok: false, code: "invalid_value", detail: `${code} 지역총액=${String(v)}` };
@@ -216,7 +225,7 @@ export function readRegionSplit(input: {
     };
   }
   const ownTotalGapPct = input.estimate > 0 ? round4((Math.abs(sumB - input.estimate) / input.estimate) * 100) : 0;
-  return { ok: true, share, check: "passed", sumPct, ownTotalGapPct };
+  return { ok: true, share, check: "passed", sumPct, ownTotalGapPct, codes };
 }
 
 // ── Eligibility (H1–H6) and ranking keys (R1–R5) ─────────────────────────────
@@ -247,9 +256,15 @@ export interface RegionPriorCandidate {
   poolIndex?: number;
   /** design §3.2 H4 — `false` means the candidate is not a step-2 pool member. */
   inPool?: boolean;
+  /** R0 — 0 for a recorded user reference, 1 otherwise (default). */
+  recordedReference?: 0 | 1;
+  /** Per-value market geography judgement (D-21). */
+  marketGeographyEvidence?: string | null;
+  marketGeographyDeclared?: string | null;
 }
 
 export interface RegionPriorRankKeys {
+  recordedReference?: 0 | 1;
   consensusTier: number;
   /** `null` when the split carries no usable year — never guessed. */
   periodDistance: number | null;
@@ -283,7 +298,7 @@ export interface RegionPriorSelected {
   estimate: number;
   year: number | null;
   /** The source's own published percentages — NOT a blend (D7). */
-  share: Record<PriorRegionCode, number>;
+  share: Record<string, number>;
   rankKeys: RegionPriorRankKeys;
   checks: {
     sumOk: boolean;
@@ -298,7 +313,7 @@ export interface RegionPriorSelected {
 export interface RegionPriorConflictWith {
   label: string;
   url?: string;
-  share: Record<PriorRegionCode, number>;
+  share: Record<string, number>;
   rankKeys: RegionPriorRankKeys;
   /** The largest per-region gap between the two splits, %p. */
   maxGapPp: number;
@@ -316,9 +331,9 @@ export interface RegionPriorDeviation {
 }
 
 export interface RegionPrior {
-  state: "selected" | "conflict" | "none";
-  /** Present on `none` (§3.7). */
-  reason?: "no_qualifying_source";
+  state: "selected" | "conflict" | "none" | "not_applicable";
+  /** Present on `none` / `not_applicable` (§3.7, §7.4). */
+  reason?: "no_qualifying_source" | "not_applicable";
   selected?: RegionPriorSelected;
   /** Both splits, by name, on `conflict` (§3.6) — never averaged. */
   conflictWith?: RegionPriorConflictWith[];
@@ -362,16 +377,21 @@ interface CandidateEvaluation {
   definitionGapPct: number;
 }
 
-/** Compare two evaluations by R1 → R2 → R3 → R4 → R5, then label (§3.4). */
+/** Compare two evaluations by the D-4/R-7 pinned order:
+ *  R0 recorded reference → R2 period distance → R3 definition distance →
+ *  R4 publication tier → R1 consensus tier → R5 identity → label. */
 function compareCandidates(a: CandidateEvaluation, b: CandidateEvaluation): number {
   const ka = a.rankKeys as RegionPriorRankKeys;
   const kb = b.rankKeys as RegionPriorRankKeys;
-  if (ka.consensusTier !== kb.consensusTier) return ka.consensusTier - kb.consensusTier;
+  const r0a = ka.recordedReference ?? 1;
+  const r0b = kb.recordedReference ?? 1;
+  if (r0a !== r0b) return r0a - r0b;
   const pa = ka.periodDistance ?? Number.MAX_SAFE_INTEGER;
   const pb = kb.periodDistance ?? Number.MAX_SAFE_INTEGER;
   if (pa !== pb) return pa - pb;
   if (ka.definitionGapPct !== kb.definitionGapPct) return ka.definitionGapPct - kb.definitionGapPct;
   if (ka.publicationTier !== kb.publicationTier) return ka.publicationTier - kb.publicationTier;
+  if (ka.consensusTier !== kb.consensusTier) return ka.consensusTier - kb.consensusTier;
   if (ka.identityOrder !== kb.identityOrder) return ka.identityOrder - kb.identityOrder;
   return a.candidate.label < b.candidate.label ? -1 : a.candidate.label > b.candidate.label ? 1 : 0;
 }
@@ -382,7 +402,7 @@ function compareCandidates(a: CandidateEvaluation, b: CandidateEvaluation): numb
  */
 function evaluateCandidate(
   candidate: RegionPriorCandidate,
-  ctx: { anchorTotal: number; anchorYear: number; index: number },
+  ctx: { anchorTotal: number; anchorYear: number; index: number; codes?: readonly string[] },
 ): CandidateEvaluation {
   const base = {
     candidate,
@@ -440,6 +460,7 @@ function evaluateCandidate(
     map: candidate.regionSplitMap,
     estimate: candidate.estimate,
     regionSplitB: candidate.regionSplitB,
+    codes: ctx.codes,
   });
   if (!split.ok) {
     const reason: RegionPriorSkipReason =
@@ -449,6 +470,7 @@ function evaluateCandidate(
     return { ...base, admissible: false, reason, detail: split.detail };
   }
   const rankKeys: RegionPriorRankKeys = {
+    ...(candidate.recordedReference !== undefined ? { recordedReference: candidate.recordedReference } : {}),
     consensusTier: candidate.consensusTier ?? CONSENSUS_TIER.consensus,
     periodDistance,
     definitionGapPct: base.definitionGapPct,
@@ -487,11 +509,14 @@ export function selectRegionPrior(input: {
   anchorTotal: number;
   anchorYear?: number;
   asOf?: string;
+  /** Axis codes the split must cover (default: legacy six) — D-5/D-15. */
+  codes?: readonly string[];
 }): RegionPrior {
   const anchorYear = input.anchorYear ?? REGION_PRIOR_ANCHOR_YEAR;
   const asOf = input.asOf ?? new Date().toISOString().slice(0, 10);
+  const codes = input.codes && input.codes.length > 0 ? input.codes : PRIOR_REGION_CODES;
   const evaluated = input.pool.map((c, index) =>
-    evaluateCandidate(c, { anchorTotal: input.anchorTotal, anchorYear, index }),
+    evaluateCandidate(c, { anchorTotal: input.anchorTotal, anchorYear, index, codes }),
   );
   const withSplit = input.pool.filter((c) => c.regionSplit !== undefined && c.regionSplit !== null).length;
   const admissible = evaluated.filter((e) => e.admissible).sort(compareCandidates);
@@ -535,8 +560,8 @@ export function selectRegionPrior(input: {
     if ((other.rankKeys as RegionPriorRankKeys).consensusTier !== selected.rankKeys.consensusTier) continue;
     const otherShare = (other.split as RegionSplitReading).share;
     let maxGapPp = 0;
-    for (const code of PRIOR_REGION_CODES) {
-      maxGapPp = Math.max(maxGapPp, Math.abs(split.share[code] - otherShare[code]));
+    for (const code of codes) {
+      maxGapPp = Math.max(maxGapPp, Math.abs((split.share[code] ?? 0) - (otherShare[code] ?? 0)));
     }
     if (maxGapPp > REGION_PRIOR_CONFLICT_PP) {
       conflictWith.push({
@@ -638,7 +663,7 @@ export function applyRegionPrior(input: {
   const overThreshold: string[] = [];
   let largest: { code: string; abs: number } | null = null;
   for (const r of input.regions) {
-    const priorWeight = share[r.code as PriorRegionCode];
+    const priorWeight = share[r.code];
     if (!isFiniteNum(priorWeight)) {
       // The prior does not cover this region — the deviation is undefined, and the
       // weight is therefore not attributable to the prior.
@@ -684,8 +709,8 @@ export function applyRegionPrior(input: {
 
 // ── Prompt text (design §5.1–§5.2) ───────────────────────────────────────────
 
-const fmtShare = (share: Record<PriorRegionCode, number>): string =>
-  PRIOR_REGION_CODES.map((code) => `${PRIOR_REGION_LABELS_KO[code]} ${share[code]}%`).join(" · ");
+const fmtShare = (share: Record<string, number>, codes: readonly string[] = PRIOR_REGION_CODES): string =>
+  codes.map((code) => `${REGION_LABELS_KO[code] ?? code} ${share[code]}%`).join(" · ");
 
 /**
  * The step-3 constraint block. The prior is a CONSTRAINT, so it is placed before
@@ -694,7 +719,11 @@ const fmtShare = (share: Record<PriorRegionCode, number>): string =>
  * prior exists will invent a plausible one and the reader will read it as
  * cross-checked (§5.2).
  */
-export function buildRegionPriorPromptBlock(prior: RegionPrior): string {
+export function buildRegionPriorPromptBlock(prior: RegionPrior, codes?: readonly string[]): string {
+  const axis = codes && codes.length > 0 ? codes : PRIOR_REGION_CODES;
+  if (prior.state === "not_applicable") {
+    return `\n\n[권역 prior 미적용] 국내(KR) 단일 권역 축 — 권역 분할·prior를 사용하지 않습니다.`;
+  }
   if (prior.state === "none" || !prior.selected) {
     return `\n\n[권역 prior 없음] 이 실행의 시장규모 출처 중 권역 분해를 제시했고 자격 조건(기준·범위·시점)을 통과한 출처가 없습니다. prior를 만들어 말하지 마세요 — 당신의 권역 비중은 외부 벤치마크와 대조되지 않은 추정이며, 화면에도 그렇게 표시됩니다.`;
   }
@@ -703,7 +732,7 @@ export function buildRegionPriorPromptBlock(prior: RegionPrior): string {
   let block =
     `\n\n[권역 점유율 외부 prior — 앵커에 가장 가까운 출처 1건]` +
     `\n출처: ${s.label} (${year}) · 기준: 매출 · step 2 시장규모 앵커($${s.estimate.toFixed(2)}B)에 가장 가까운 출처입니다.` +
-    `\n- ${fmtShare(s.share)}  (합계 ${round3v(PRIOR_REGION_CODES.reduce((a, c) => a + s.share[c], 0))})` +
+    `\n- ${fmtShare(s.share, axis)}  (합계 ${round3v(axis.reduce((a, c) => a + (s.share[c] ?? 0), 0))})` +
     `\n\n규칙:` +
     `\n1) 각 권역의 weight는 이 출처의 값을 채택하거나, 채택하지 않을 경우 adjustment에 이유·방향·크기(%p)를 쓰세요. 이유 없는 이탈은 저장되지 않습니다.` +
     `\n2) 이 값은 한 출처의 값입니다. 다른 출처·발췌·당신의 기억과 섞어 평균하지 마세요. 여러 출처의 권역 비중을 평균해 새 prior를 만들지 마세요.` +
@@ -745,6 +774,9 @@ export function buildReasonReaskNote(regions: ReadonlyArray<string>, totalVariat
  * rewrite.
  */
 export function regionPriorSummaryLine(prior: RegionPrior, deviation?: RegionPriorDeviation): string {
+  if (prior.state === "not_applicable") {
+    return " 권역 prior 미적용 — 국내(KR) 단일 권역";
+  }
   if (prior.state === "none") {
     return ` 권역 prior 없음 — 자격 통과 출처 0건(분해 제시 ${prior.pool.withSplit}/${prior.pool.evidenceSources}건)`;
   }
@@ -767,6 +799,7 @@ export function regionPriorSummaryLine(prior: RegionPrior, deviation?: RegionPri
 /** The machine limitation sentence appended to step 7 (§6.4). `null` when the
  *  prior is a clean selection (nothing to warn about). */
 export function regionPriorLimitation(prior: RegionPrior): string | null {
+  if (prior.state === "not_applicable") return null;
   if (prior.state === "none") {
     return "권역 배분은 외부 벤치마크와 대조되지 않았다 — 앵커 출처 중 권역 분해를 제공하고 자격을 통과한 출처가 없다";
   }
@@ -784,11 +817,12 @@ export function regionPriorLimitation(prior: RegionPrior): string | null {
  * distinction is evidence, not arithmetic: a selected named split whose six
  * values are themselves equal, adopted region by region.
  */
-export function hasGroundedEqualShare(prior: RegionPrior | undefined | null): boolean {
+export function hasGroundedEqualShare(prior: RegionPrior | undefined | null, codes?: readonly string[]): boolean {
   const share = prior?.selected?.share;
   if (!share || (prior?.state !== "selected" && prior?.state !== "conflict")) return false;
-  const values = PRIOR_REGION_CODES.map((c) => share[c]).filter((v) => isFiniteNum(v));
-  if (values.length !== PRIOR_REGION_CODES.length) return false;
+  const axis = codes && codes.length > 0 ? codes : PRIOR_REGION_CODES;
+  const values = axis.map((c) => share[c]).filter((v) => isFiniteNum(v));
+  if (values.length !== axis.length) return false;
   const max = Math.max(...values);
   const min = Math.min(...values);
   // 부동소수 보정 — 16.67 − 16.66 은 0.010000000000001563 이다(감지기와 같은 이유).

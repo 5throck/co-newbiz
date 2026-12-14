@@ -101,6 +101,12 @@ function insertIndustry(): string {
 }
 
 function insertPeriod(type: "year" | "quarter", endDate: string, fiscalYear: number): string {
+  // Migration 0218 enforces unique (period_type, start_date, end_date); tests in
+  // this file share one DB and reuse fixture periods, so return the existing row.
+  const existing = db
+    .query("SELECT id FROM md_period WHERE period_type = ? AND start_date = ? AND end_date = ?")
+    .get(type, endDate, endDate) as { id: string } | undefined;
+  if (existing) return existing.id;
   const id = ulid();
   db.run("INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)", [id, type, endDate, endDate, fiscalYear, NOW]);
   return id;

@@ -6,7 +6,7 @@ import { api } from "../../../lib/api.ts";
 import type { useMarketData } from "./useMarketData.ts";
 import { useTranslations } from "next-intl";
 
-export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {const t = useTranslations("stages.s1.useMarketLinking"); const tc = useTranslations("common");
+export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {const t = useTranslations("stages.s1.useMarketLinking"); const ts = useTranslations("market.sizing"); const tc = useTranslations("common");
   const { setError, newCode, setNewName, setNewCode, setKsicResults, setShowNewForm, refreshOverview, setLinkNotice, urlSync, router, setLocalIndustry, setDetail } = prev;
 
 
@@ -33,7 +33,8 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {const 
     running: boolean;
     // 방법론 패널 P0 — 대체/보완 관계는 사슬 후보에서 분리해 "대체 위협"으로 표출한다.
     substitutes: Array<{ name_ko: string; relation: string; note: string | null }>;
-  }>({ open: false, primaryName: "", rerunAnalysisId: null, candidates: [], industryKnown: false, selected: new Set(), loading: false, running: false, substitutes: [] });
+    marketGeography: "" | "domestic" | "global";
+  }>({ open: false, primaryName: "", rerunAnalysisId: null, candidates: [], industryKnown: false, selected: new Set(), loading: false, running: false, substitutes: [], marketGeography: "" });
 
   // ADR-0129 — 서버가 붙여준 linkSource/linkStatus로 "이미 등록된 활성 연계"
   // 여부를 판정하고, locked 후보는 기본 선택 상태로 미리 채운다.
@@ -45,7 +46,7 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {const 
   }
 
   async function openLinkModal(primaryName: string, rerunAnalysisId: string | null = null) {
-    setLinkModal({ open: true, primaryName, rerunAnalysisId, candidates: [], industryKnown: false, selected: new Set(), loading: true, running: false, substitutes: [] });
+    setLinkModal({ open: true, primaryName, rerunAnalysisId, candidates: [], industryKnown: false, selected: new Set(), loading: true, running: false, substitutes: [], marketGeography: "" });
     try {
       const r = await api.get<{ industry: { id: string } | null; candidates: RelatedCandidate[]; substitutes?: Array<{ name_ko: string; relation: string; note: string | null }> }>(
         `/api/market-overview/related-candidates?name=${encodeURIComponent(primaryName)}`,
@@ -111,6 +112,10 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {const 
 
   async function runWithSelections() {
     if (linkModal.running) return;
+    if (!linkModal.rerunAnalysisId && !linkModal.marketGeography) {
+      setError(ts("geography.required"));
+      return;
+    }
     setLinkModal((prev) => ({ ...prev, running: true }));
     setError(null);
     try {
@@ -118,7 +123,11 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {const 
       if (linkModal.rerunAnalysisId) {
         await api.post(`/api/market-overview/analyses/${encodeURIComponent(linkModal.rerunAnalysisId)}/rerun`);
       } else {
-        await api.post("/api/market-overview/analyses", { name_ko: linkModal.primaryName, ksic_code: newCode.trim() || undefined });
+        await api.post("/api/market-overview/analyses", {
+          name_ko: linkModal.primaryName,
+          ksic_code: newCode.trim() || undefined,
+          market_geography: linkModal.marketGeography,
+        });
         setNewName(""); setNewCode(""); setKsicResults(null); setShowNewForm(false);
       }
       // 연계 산업(재분석 모드만) — after_analysis_id 앵커로 '연계 대기' 등록.
@@ -132,12 +141,17 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {const 
       if (linkModal.rerunAnalysisId) {
         for (const name of linkModal.selected) {
           if (name === linkModal.primaryName || lockedNames.has(name)) continue;
-          await api.post("/api/market-overview/analyses", { name_ko: name, after_analysis_id: linkModal.rerunAnalysisId, linked_relation: relationByName.get(name) });
+          await api.post("/api/market-overview/analyses", {
+            name_ko: name,
+            after_analysis_id: linkModal.rerunAnalysisId,
+            linked_relation: relationByName.get(name),
+            market_geography: linkModal.marketGeography || "global",
+          });
           extraCount++;
         }
       }
       await refreshOverview();
-      setLinkModal({ open: false, primaryName: "", rerunAnalysisId: null, candidates: [], industryKnown: false, selected: new Set(), loading: false, running: false, substitutes: [] });
+      setLinkModal({ open: false, primaryName: "", rerunAnalysisId: null, candidates: [], industryKnown: false, selected: new Set(), loading: false, running: false, substitutes: [], marketGeography: "" });
       if (extraCount > 0) setLinkNotice(t("p1LinkedIndustryIesQueued", { p1: extraCount, p2: linkModal.primaryName }));
     } catch (err) {
       setError(err instanceof Error ? err.message : tc("analysisStartFailed"));

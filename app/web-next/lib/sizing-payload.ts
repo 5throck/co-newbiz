@@ -283,3 +283,223 @@ export function readSizingEffectiveScope(payload: string | null | undefined): Si
     source: "convention",
   };
 }
+
+// ── S1 pinning / market-geography metadata readers (design 2026-12-14) ──────
+// These read the optional fields added by the S1 pipeline without requiring a
+// schema change on market-sizing.ts; every reader is tolerant (missing field
+// yields null/empty, never a throw).
+
+export type SizingMarketGeography = "domestic" | "global";
+
+export interface SizingSourcePinningSummary {
+  state?: string;
+  primarySource?: {
+    label?: string;
+    url?: string | null;
+    size?: number;
+    year?: number;
+    cagr?: number;
+    toAnchor2026?: { anchorTotal?: number; method?: string; backCast?: boolean };
+  };
+  regionAxis?: {
+    source?: string;
+    sourceLabel?: string | null;
+    taxonomy?: string;
+    taxonomyVersion?: string;
+    labelMap?: Record<string, string>;
+  };
+  segmentAxis?: { source?: string; taxonomy?: string; taxonomyVersion?: string };
+  segmentSource?: { label?: string; fallback?: boolean; taxonomyVersion?: string };
+  degradation?: { code?: string; label?: string };
+  coherence?: {
+    status?: "pass" | "fail" | "not_applicable";
+    basis?: string;
+    reason?: string;
+    gComp?: number;
+    cP?: number;
+    gImplied?: number;
+    compositionYear?: number;
+    gapPpPerYear?: number;
+    tolerancePp?: number;
+    levelBand?: { upperPct?: number; lowerPct?: number };
+  };
+  waiver?: {
+    actor?: string;
+    reason?: string;
+    at?: string;
+    decId?: string;
+    scope?: string;
+    expiresAt?: string;
+  };
+  waived?: boolean;
+  countryCapture?: {
+    status?: string;
+    capturedRows?: number;
+    mappedLabels?: number;
+    unresolvedLabels?: number;
+    reconciliation?: string;
+  };
+}
+
+export interface SizingSectionScopes {
+  competitive?: "domestic" | "global";
+  demandPipeline?: "domestic" | "global";
+  regulatoryComparison?: "domestic" | "global";
+}
+
+export interface SizingConsistencyWarningView {
+  code: string;
+  detail: string;
+  section?: string;
+  row?: string;
+}
+
+function rootObject(input: unknown): Record<string, unknown> | null {
+  let data: unknown = input;
+  if (typeof input === "string") {
+    if (input === "") return null;
+    try {
+      data = JSON.parse(input) as unknown;
+    } catch {
+      return null;
+    }
+  }
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return null;
+  return data as Record<string, unknown>;
+}
+
+function metadataHolders(input: unknown): Array<Record<string, unknown>> {
+  const root = rootObject(input);
+  if (!root) return [];
+  const out: Array<Record<string, unknown>> = [root];
+  const matrix = root.matrix;
+  if (typeof matrix === "object" && matrix !== null && !Array.isArray(matrix)) {
+    out.push(matrix as Record<string, unknown>);
+  }
+  return out;
+}
+
+/** The version's market geography (`marketGeography`, top-level or matrix). */
+export function readSizingMarketGeography(input: string | Record<string, unknown> | null | undefined): SizingMarketGeography | null {
+  for (const holder of metadataHolders(input)) {
+    const g = holder.marketGeography ?? holder.market_geography;
+    if (g === "domestic" || g === "global") return g;
+  }
+  return null;
+}
+
+/** The version's domestic growth-simplification mode (D-19/D-26). */
+export function readSizingDomesticGrowthMode(
+  input: string | Record<string, unknown> | null | undefined,
+): "segmented" | "national_uniform" | "none" | null {
+  for (const holder of metadataHolders(input)) {
+    const m = holder.domesticGrowthMode ?? holder.domestic_growth_mode;
+    if (m === "segmented" || m === "national_uniform" || m === "none") return m;
+  }
+  return null;
+}
+
+/** The source pinning summary (M4) — tolerant shape reader. */
+export function readSizingSourcePinning(
+  input: string | Record<string, unknown> | null | undefined,
+): SizingSourcePinningSummary | null {
+  for (const holder of metadataHolders(input)) {
+    const sp = holder.sourcePinning ?? holder.source_pinning;
+    if (typeof sp === "object" && sp !== null && !Array.isArray(sp)) return sp as SizingSourcePinningSummary;
+  }
+  return null;
+}
+
+/** The section-scope summary (`sectionScopes`, optional). */
+export function readSizingSectionScopes(input: string | Record<string, unknown> | null | undefined): SizingSectionScopes | null {
+  for (const holder of metadataHolders(input)) {
+    const s = holder.sectionScopes ?? holder.section_scopes;
+    if (typeof s === "object" && s !== null && !Array.isArray(s)) return s as SizingSectionScopes;
+  }
+  return null;
+}
+
+/** Consistency warnings added by the S1 consistency gates (optional). */
+export function readSizingConsistencyWarnings(
+  input: string | Record<string, unknown> | null | undefined,
+): SizingConsistencyWarningView[] {
+  for (const holder of metadataHolders(input)) {
+    const consistency = holder.consistency;
+    if (typeof consistency !== "object" || consistency === null || Array.isArray(consistency)) continue;
+    const warnings = (consistency as Record<string, unknown>).warnings;
+    if (!Array.isArray(warnings)) continue;
+    const out: SizingConsistencyWarningView[] = [];
+    for (const w of warnings) {
+      if (typeof w !== "object" || w === null || Array.isArray(w)) continue;
+      const row = w as Record<string, unknown>;
+      if (typeof row.code !== "string") continue;
+      out.push({
+        code: row.code,
+        detail: typeof row.detail === "string" ? row.detail : "",
+        ...(typeof row.section === "string" ? { section: row.section } : {}),
+        ...(typeof row.row === "string" ? { row: row.row } : {}),
+      });
+    }
+    if (out.length > 0) return out;
+  }
+  return [];
+}
+
+/** Exact-key growth lookup from matrix.cagrBase[region][segment] (no case
+ *  normalization) — callers resolve the region code through an explicit alias
+ *  record first. Returns null when absent. */
+export function readSizingGrowthCell(
+  input: string | Record<string, unknown> | null | undefined,
+  regionCode: string,
+  segmentCode: string,
+): { cagr: number | null; baseline: number | null } | null {
+  for (const holder of metadataHolders(input)) {
+    const cagrBase = holder.cagrBase;
+    const baseline = holder.baseline2026;
+    const regionCagr = typeof cagrBase === "object" && cagrBase !== null && !Array.isArray(cagrBase)
+      ? (cagrBase as Record<string, unknown>)[regionCode]
+      : undefined;
+    const regionBase = typeof baseline === "object" && baseline !== null && !Array.isArray(baseline)
+      ? (baseline as Record<string, unknown>)[regionCode]
+      : undefined;
+    if (regionCagr === undefined && regionBase === undefined) continue;
+    const cagrVal =
+      typeof regionCagr === "object" && regionCagr !== null && !Array.isArray(regionCagr)
+        ? (regionCagr as Record<string, unknown>)[segmentCode]
+        : undefined;
+    const baseVal =
+      typeof regionBase === "object" && regionBase !== null && !Array.isArray(regionBase)
+        ? (regionBase as Record<string, unknown>)[segmentCode]
+        : undefined;
+    return {
+      cagr: typeof cagrVal === "number" && Number.isFinite(cagrVal) ? cagrVal : null,
+      baseline: typeof baseVal === "number" && Number.isFinite(baseVal) ? baseVal : null,
+    };
+  }
+  return null;
+}
+
+/** Sum of matrix.baseline2026[regionCode][*] (the published region total for
+ *  2026) or null when the region/keys are absent. Used by country coverage
+ *  reconciliation (complete = coverage AND sum within tau_country_total). */
+export function readSizingRegionBaseline2026Total(
+  input: string | Record<string, unknown> | null | undefined,
+  regionCode: string,
+): number | null {
+  for (const holder of metadataHolders(input)) {
+    const baseline = holder.baseline2026;
+    if (typeof baseline !== "object" || baseline === null || Array.isArray(baseline)) continue;
+    const region = (baseline as Record<string, unknown>)[regionCode];
+    if (typeof region !== "object" || region === null || Array.isArray(region)) continue;
+    let sum = 0;
+    let any = false;
+    for (const v of Object.values(region as Record<string, unknown>)) {
+      if (typeof v === "number" && Number.isFinite(v)) {
+        sum += v;
+        any = true;
+      }
+    }
+    if (any) return sum;
+  }
+  return null;
+}

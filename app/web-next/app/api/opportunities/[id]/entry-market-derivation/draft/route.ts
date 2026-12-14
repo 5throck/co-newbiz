@@ -41,13 +41,29 @@ import {
 import { extractSizingVersionScope } from "../../../../../../lib/anchor-scope.ts";
 import {
   readSizingAnchorTotal,
+  readSizingGrowthCell,
+  readSizingMarketGeography,
   readSizingRegionTrends,
   readSizingRegions,
+  readSizingSegmentAxis,
+  readSizingSegments,
 } from "../../../../../../lib/sizing-payload.ts";
 import {
+  loadLinkedScopeContext,
   readEntryMarketRecord,
   readTargetScope,
+  targetScopeContextFromLinked,
 } from "../../../../../../../../db/repositories/entry-market.repository.ts";
+import {
+  resolveTargetScopeForAxis,
+  TargetScopeValidationError,
+  validateTargetScopeInput,
+  type TargetScope,
+} from "../../../../../../lib/target-scope.ts";
+import {
+  buildCountryOptions,
+  readCountryMarketData,
+} from "../../../../../../lib/country-market-data.ts";
 import { lazyAutoLinkOnRead } from "../../../../../../lib/sizing-auto-link.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -78,13 +94,120 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       "No linked S1 market-sizing analysis — AI multiple recommendation works only off a linked S1 version.",
     );
   }
+  const rawBody = (await request.json().catch(() => null)) as unknown;
+  const bodyObj =
+    typeof rawBody === "object" && rawBody !== null && !Array.isArray(rawBody)
+      ? (rawBody as Record<string, unknown>)
+      : null;
   const targetScope = readTargetScope(db, id);
   const record = readEntryMarketRecord(db, id);
   const marketBrief = record?.market_brief ?? null;
-  const trends = targetScope ? readSizingRegionTrends(linked.promptContext.payload, targetScope.regions) : [];
+  const linkedCtx = loadLinkedScopeContext(db, id);
+  const payload = linked.promptContext.payload;
+  const axisCodes = readSizingRegions(payload).map((r) => r.code);
+  const marketGeography = readSizingMarketGeography(payload) ?? linkedCtx.marketGeography;
+  const segmentAxis = readSizingSegmentAxis(payload);
+  const hasScopeInput =
+    bodyObj !== null &&
+    (bodyObj.regions !== undefined || bodyObj.countries !== undefined || bodyObj.segments !== undefined);
+  let scopeInput: { regions: string[]; countries: string[]; segments: string[] } | null = null;
+  let requestAliases: Array<{ from: string; to: string; reason: string }> = [];
+  if (hasScopeInput && bodyObj) {
+    const regions = bodyObj.regions !== undefined ? bodyObj.regions : targetScope?.regions ?? [];
+    const countries = bodyObj.countries !== undefined ? bodyObj.countries : targetScope?.countries ?? [];
+    const segments = bodyObj.segments !== undefined ? bodyObj.segments : targetScope?.segments ?? [];
+    try {
+      const validated = validateTargetScopeInput(
+        { regions, countries, segments, unit_basis: targetScope?.unit_basis ?? "krw_m_year" },
+        targetScopeContextFromLinked(linkedCtx, { marketGeography }),
+      );
+      scopeInput = {
+        regions: validated.regions,
+        countries: validated.countries,
+        segments: validated.segments,
+      };
+      requestAliases = validated.aliases;
+    } catch (err) {
+      if (err instanceof TargetScopeValidationError) {
+        return fail(400, err.code, err.message, err.details);
+      }
+      throw err;
+    }
+  } else if (targetScope) {
+    scopeInput = {
+      regions: targetScope.regions,
+      countries: targetScope.countries ?? [],
+      segments: targetScope.segments,
+    };
+  }
+  // Reachability of segment selection against the pinned S1 segment axis.
+  if (scopeInput && segmentAxis.codes.length > 0) {
+    const axisSet = new Set(segmentAxis.codes);
+    const offAxis = scopeInput.segments.filter((seg) => !axisSet.has(seg));
+    if (offAxis.length > 0) {
+      return fail(
+        400,
+        "invalid_request",
+        `Segment codes ${offAxis.map((c) => `"${c}"`).join(", ")} are not on the pinned S1 version's segment axis (${segmentAxis.codes.join(", ")}).`,
+        {
+          segment_codes: offAxis.join(", "),
+          axis: segmentAxis.codes.join(", "),
+          pinned_version_no: null,
+        },
+      );
+    }
+  }
+  const resolvedScope = resolveTargetScopeForAxis(scopeInput, axisCodes, undefined, { marketGeography });
+  const resolvedRegions = resolvedScope.effectiveRegions;
+  const selectedCountries = resolvedScope.countries;
+  const trends = scopeInput
+    ? readSizingRegionTrends(payload, resolvedRegions.length > 0 ? resolvedRegions : scopeInput.regions)
+    : [];
+  // Country data consumption (honest degradation: none when no country rows).
+  let countryData: ReturnType<typeof readCountryMarketData> = {
+    industry_id: linkedCtx.industryId ?? "",
+    sizing_version_id: linkedCtx.versionId,
+    market_geography: marketGeography ?? null,
+    state: "none",
+    rows: [],
+    unresolved: [],
+    mapping: [],
+    coverage: null,
+  };
+  let countryOptions: ReturnType<typeof buildCountryOptions> = [];
+  if (linkedCtx.industryId && linkedCtx.versionId) {
+    countryData = readCountryMarketData(db, {
+      industryId: linkedCtx.industryId,
+      sizingVersionId: linkedCtx.versionId,
+    });
+    countryOptions = buildCountryOptions(countryData.rows, axisCodes);
+  }
+  const countryValues = countryOptions.filter((o) => selectedCountries.includes(o.iso_code));
+  let coverage = null as ReturnType<typeof readCountryMarketData>["coverage"];
+  if (resolvedRegions.length > 0 && countryData.state === "available" && linkedCtx.industryId && linkedCtx.versionId) {
+    const allowPartialRollup = bodyObj?.allow_partial_rollup === true;
+    coverage = readCountryMarketData(db, {
+      industryId: linkedCtx.industryId,
+      sizingVersionId: linkedCtx.versionId,
+      region: resolvedRegions[0],
+      allowPartialRollup,
+    }).coverage;
+  }
+  const draftState: { comparisonScope: TargetScope | null } = {
+    comparisonScope: scopeInput
+      ? {
+          regions: resolvedRegions.length > 0 ? resolvedRegions : scopeInput.regions,
+          countries: selectedCountries,
+          segments: scopeInput.segments,
+          unit_basis: targetScope?.unit_basis ?? "krw_m_year",
+          set_by: targetScope?.set_by ?? "request",
+          set_at: targetScope?.set_at ?? "",
+        }
+      : targetScope,
+  };
   // ── LLM call: only on this person-initiated request; never automatic ──
   let draftSteps: EntryMarketStep[] | null = null;
-  let growthProposal: { growth_rate: number; basis: string } | null = null;
+  let growthProposal: ReturnType<typeof deriveGrowthProposal> = null;
   let source: "llm" | "unavailable" = "unavailable";
   let note: string;
   if (!isLlmConfigured()) {
@@ -124,11 +247,46 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       // cagrBase for the selected region×segment (fraction) — deterministic,
       // not model-invented; the person confirms it through the audited PUT.
       draftSteps = steps.map((s, i) => {
-        if (i === 0 && targetScope) s.region_tags = [...targetScope.regions];
-        if (i === 1 && targetScope) s.segment_tags = [...targetScope.segments];
+        if (i === 0 && scopeInput) {
+          const tags = resolvedScope.effectiveRegions.length > 0 ? resolvedScope.effectiveRegions : resolvedScope.regions;
+          if (tags.length > 0) s.region_tags = [...tags];
+          else if (resolvedScope.unresolvedRegions.length > 0) s.region_tags = [...resolvedScope.unresolvedRegions];
+          if (selectedCountries.length > 0) s.country_tags = [...selectedCountries];
+        }
+        if (i === 1 && scopeInput && scopeInput.segments.length > 0) s.segment_tags = [...scopeInput.segments];
         return s;
       });
-      growthProposal = deriveGrowthProposal({ trends }, targetScope);
+      const growthCells: Array<{ region: string; segment: string; cagr: number | null }> = [];
+      if (scopeInput) {
+        const segCodes = scopeInput.segments.length > 0 ? scopeInput.segments : readSizingSegments(payload).map((x) => x.code);
+        for (const region of resolvedRegions) {
+          for (const seg of segCodes) {
+            const cell = readSizingGrowthCell(payload, region, seg);
+            if (cell) growthCells.push({ region, segment: seg, cagr: cell.cagr });
+          }
+        }
+      }
+      const comparisonScope: TargetScope | null = scopeInput
+        ? {
+            regions: resolvedRegions.length > 0 ? resolvedRegions : scopeInput.regions,
+            countries: selectedCountries,
+            segments: scopeInput.segments,
+            unit_basis: targetScope?.unit_basis ?? "krw_m_year",
+            set_by: targetScope?.set_by ?? "request",
+            set_at: targetScope?.set_at ?? "",
+          }
+        : targetScope;
+      growthProposal = deriveGrowthProposal(
+        {
+          trends,
+          growthCells,
+          countryOptions: countryValues,
+          resolvedRegions,
+          unresolvedRegions: resolvedScope.unresolvedRegions,
+        },
+        comparisonScope,
+      );
+      (draftState as { comparisonScope: TargetScope | null }).comparisonScope = comparisonScope;
       source = "llm";
       note = "AI 배수 추천 초안 — 모든 단계의 배율과 출처를 검증·보완한 뒤 저장하세요 (저장은 사람의 행위, 경계 #2).";
     } catch (err) {
@@ -143,7 +301,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             computed: computeEntryMarketChain(linked.anchorValue, draftSteps),
             confidence_lowering_count: confidenceLoweringCount(draftSteps),
             scope_flag: {
-              ...compareReachedScope(reachedScopeOf(draftSteps), targetScope),
+              ...compareReachedScope(reachedScopeOf(draftSteps), draftState.comparisonScope),
               note: ENTRY_MARKET_SCOPE_NOTE,
             },
             growth_proposal: growthProposal,
@@ -152,33 +310,125 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       source,
       note,
       region_caveat: REGION_DEFINITION_CAVEAT,
+      market_geography: marketGeography ?? null,
+      scope_notice: marketGeography == null ? "legacy_default_global" : null,
+      resolved_regions: resolvedScope.effectiveRegions,
+      legacy_region_aliases: [
+        ...resolvedScope.legacyRegionAliases,
+        ...requestAliases.filter(
+          (a) => !resolvedScope.legacyRegionAliases.some((x) => x.from === a.from && x.to === a.to),
+        ),
+      ],
+      unresolved_regions: resolvedScope.unresolvedRegions,
+      out_of_scope_regions: resolvedScope.outOfScopeRegions,
+      country_options: countryOptions,
+      country_values: countryValues,
+      coverage,
     },
     200,
   );
 }
 
-/** ADR-0181 slice 2 — the entry-market growth proposal: the S1 matrix's own
- *  `cagrBase[region][segment]` FRACTION for the first selected region and the
- *  first segment with a recorded value (S1-derived, deterministic — the AI
- *  does not invent growth). Null when the matrix has no value for the
- *  selection; the person decides whether to store it.
- *  결함 수정(design 2026-12-12-s1-consistency §6.4, 조각 1) — 사람이 고르지 않은
- *  세그먼트의 CAGR을 "S1 매트릭스 cagrBase" 제안으로 제시하던 경로를 막는다:
- *  세그먼트 코드가 사람이 고른 목록(고정된 버전 축의 선택분)에 없으면 그 성장률은
- *  라벨만 바꿔 반환하지 않고 제안 자체를 내지 않는다(null). */
+/** ADR-0181 slice 2 + S2 country/pinning consumption — the entry-market
+ *  growth proposal. Country path first (stored country CAGR labelled with
+ *  stated/derived), then region×segment path resolved against the linked S1
+ *  axis code (exact key, never a lowercase comparison). A country with size
+ *  but no CAGR falls back to the region value with explicit
+ *  source_level: "region", fallback: "country_cagr_missing". Null when no
+ *  value exists for the selection; the person decides whether to store it. */
 export function deriveGrowthProposal(
-  ctx: { trends: Array<{ region: string; segments: Array<{ code: string; cagr: number | null }> }> },
-  scope: { regions: readonly string[]; segments: readonly string[] } | null,
-): { growth_rate: number; basis: string } | null {
+  ctx: {
+    trends?: Array<{ region: string; segments: Array<{ code: string; cagr: number | null }> }>;
+    growthCells?: Array<{ region: string; segment: string; cagr: number | null }>;
+    countryOptions?: Array<{
+      iso_code: string;
+      size?: unknown | null;
+      cagr?: {
+        value: number;
+        unit?: { code?: string } | null;
+        value_status?: string;
+        provenance?: { source_label?: string } | null;
+      } | null;
+      has_cagr?: boolean;
+    }>;
+    resolvedRegions?: readonly string[];
+    unresolvedRegions?: readonly string[];
+  },
+  scope: { regions?: readonly string[]; countries?: readonly string[]; segments: readonly string[] } | null,
+): {
+  growth_rate: number;
+  basis: string;
+  source_level: "country" | "region";
+  country_iso?: string;
+  value_status?: string;
+  fallback?: string;
+  region?: string;
+  segment?: string;
+} | null {
   if (!scope) return null;
-  const regionLower = scope.regions.map((r) => r.toLowerCase());
-  const segmentLower = scope.segments.map((s) => s.toLowerCase());
-  for (const trend of ctx.trends) {
-    if (!regionLower.includes(trend.region.toLowerCase())) continue;
-    for (const seg of trend.segments) {
-      if (!segmentLower.includes(seg.code.toLowerCase())) continue;
-      if (seg.cagr != null && Number.isFinite(seg.cagr) && seg.cagr > 0) {
-        return { growth_rate: seg.cagr, basis: `S1 매트릭스 cagrBase (${seg.code}) — 사람 확정 필요` };
+  const selectedCountries = scope.countries ?? [];
+  const selectedRegions = ctx.resolvedRegions ?? scope.regions ?? [];
+  const options = ctx.countryOptions ?? [];
+  let countryFallbackIso: string | null = null;
+  for (const iso of selectedCountries) {
+    if ((ctx.unresolvedRegions ?? []).includes(iso)) continue;
+    const opt = options.find((o) => o.iso_code === iso);
+    if (!opt) continue;
+    const cagr = opt.cagr;
+    if (cagr && Number.isFinite(cagr.value) && cagr.value > 0) {
+      const unitCode = cagr.unit?.code;
+      const fraction = unitCode === "pct" ? cagr.value / 100 : cagr.value;
+      if (Number.isFinite(fraction) && fraction > 0 && fraction <= 1) {
+        const status = cagr.value_status === "derived" ? "derived" : "stated";
+        const sourceLabel = cagr.provenance?.source_label;
+        return {
+          growth_rate: fraction,
+          basis: `S1 country stored value (${iso}, ${status}${sourceLabel ? `, ${sourceLabel}` : ""}) — person confirmation required`,
+          source_level: "country",
+          country_iso: iso,
+          value_status: status,
+        };
+      }
+    }
+    if (countryFallbackIso === null) countryFallbackIso = iso;
+  }
+  const segmentCodes = scope.segments ?? [];
+  const regionHit = (region: string, segCode: string): number | null => {
+    if (ctx.growthCells) {
+      const hit = ctx.growthCells.find((c) => c.region === region && c.segment === segCode);
+      if (hit && hit.cagr != null && Number.isFinite(hit.cagr) && hit.cagr > 0) return hit.cagr;
+    }
+    if (ctx.trends) {
+      for (const trend of ctx.trends) {
+        if (trend.region !== region) continue;
+        for (const seg of trend.segments) {
+          if (seg.code !== segCode) continue;
+          if (seg.cagr != null && Number.isFinite(seg.cagr) && seg.cagr > 0) return seg.cagr;
+        }
+      }
+    }
+    return null;
+  };
+  for (const region of selectedRegions) {
+    for (const segCode of segmentCodes) {
+      const cagr = regionHit(region, segCode);
+      if (cagr != null) {
+        const base = {
+          growth_rate: cagr,
+          basis: `S1 매트릭스 cagrBase (${segCode}) — 사람 확정 필요`,
+          source_level: "region" as const,
+          region,
+          segment: segCode,
+        };
+        if (countryFallbackIso) {
+          return {
+            ...base,
+            country_iso: countryFallbackIso,
+            fallback: "country_cagr_missing",
+            basis: `${base.basis}; country ${countryFallbackIso} has no stored CAGR — region fallback`,
+          };
+        }
+        return base;
       }
     }
   }
@@ -203,17 +453,17 @@ interface DraftPromptContext {
   payload: string;
 }
 type DraftContext =
-  | { ok: true; anchorValue: number; promptContext: DraftPromptContext }
+  | { ok: true; anchorValue: number; promptContext: DraftPromptContext; industryId: string | null; versionId: string; marketGeography: "domestic" | "global" | null }
   | { ok: false; code: "not_linked" | "anchor_unavailable" };
 
 function readLinkedDraftContext(db: ReturnType<typeof getDb>, opportunityId: string): DraftContext | null {
   const select = () =>
     db
       .query(
-        "SELECT o.sizing_analysis_id AS analysisId, o.sizing_version_id AS versionId, mv.payload AS payload FROM opportunity o LEFT JOIN market_sizing_version mv ON mv.id = o.sizing_version_id WHERE o.id = ?",
+        "SELECT o.sizing_analysis_id AS analysisId, o.sizing_version_id AS versionId, mv.payload AS payload, a.industry_id AS industryId FROM opportunity o LEFT JOIN market_sizing_version mv ON mv.id = o.sizing_version_id LEFT JOIN market_sizing_analysis a ON a.id = COALESCE(mv.analysis_id, o.sizing_analysis_id) WHERE o.id = ?",
       )
       .get(opportunityId) as
-      | { analysisId: string | null; versionId: string | null; payload: string | null }
+      | { analysisId: string | null; versionId: string | null; payload: string | null; industryId: string | null }
       | undefined;
   let row = select();
   if (!row) return null;
@@ -259,7 +509,14 @@ function readLinkedDraftContext(db: ReturnType<typeof getDb>, opportunityId: str
     anchor_sources: anchorSources,
     payload: row.payload,
   };
-  return { ok: true as const, anchorValue, promptContext };
+  return {
+    ok: true as const,
+    anchorValue,
+    promptContext,
+    industryId: row.industryId ?? null,
+    versionId: row.versionId,
+    marketGeography: readSizingMarketGeography(row.payload) ?? null,
+  };
 }
 
 /** The valid JSON output instruction (redesign slice 3, design §5.4 #1):

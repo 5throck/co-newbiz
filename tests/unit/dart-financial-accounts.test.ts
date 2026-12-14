@@ -311,8 +311,10 @@ describe("migration 0201", () => {
       .sort();
     expect(seeded).toEqual([...CREDIT_INPUT_CODES].sort());
     expect(CREDIT_ID_KEYED_CODES).toContain("ifrs-full_ProfitLossBeforeTax");
+    // 0201 seeds 8 original + 11 credit-input accounts; 0218 (overseas
+    // financial sourcing) additively adds two canonical accounts (cash, shares).
     expect((db.query("SELECT COUNT(*) AS n FROM md_account").get() as { n: number }).n).toBe(
-      8 + CREDIT_INPUT_CODES.length,
+      8 + CREDIT_INPUT_CODES.length + 2,
     );
     for (const code of CREDIT_INPUT_CODES) expect(SQL201).toContain(`'${code}'`);
     // the writer maps the original eight by name_ko: a new row must not steal one of those names

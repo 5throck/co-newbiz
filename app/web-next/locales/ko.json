@@ -3458,6 +3458,75 @@
     "sizingCagr": {
       "lastLegOnly": "{year}년 변이점 — 최근 구간 값만 표시(구간별)",
       "notMeasured": "미측정"
+    },
+    "statementProvenance": {
+      "amendmentSuperseded": "수정공시로 대체됨",
+      "colAccount": "계정",
+      "colOrigin": "출처 구분",
+      "colPeriod": "기간",
+      "colSource": "공시 출처",
+      "colStandard": "회계기준",
+      "colValue": "값",
+      "colVerification": "검증 상태",
+      "intro": "모든 수치는 출처·등급·출처 표시와 공시일·링크·유형, 통화·단위, 회계기준, 공시값·파생값 구분, 검증 상태, 지연 여부, 누락 계정 사유를 함께 표시합니다.",
+      "missingAria": "누락 계정",
+      "missingLabel": "누락 사유",
+      "missingNoReason": "사유 없음",
+      "originDerived": "파생값",
+      "originStated": "공시값",
+      "reason": {
+        "JURISDICTION_MISSING": "관할·상장 힌트가 없어 공식 공시 시스템을 정할 수 없습니다.",
+        "NO_OFFICIAL_SOURCE": "이 회사에 사용할 수 있는 공식 공시 소스가 없습니다.",
+        "IDENTIFIER_NOT_FOUND": "공식 공시 시스템에서 식별자를 찾지 못했습니다.",
+        "IDENTIFIER_AMBIGUOUS": "후보가 여러 개라 사람이 선택해야 합니다.",
+        "SOURCE_DISABLED": "소스 레지스트리에서 이 소스는 비활성 상태입니다.",
+        "HTML_ONLY_NO_XBRL": "구조화 XBRL 공시가 없고 HTML/PDF 공시만 있습니다.",
+        "UNSUPPORTED_TAXONOMY": "허용하지 않거나 매핑되지 않은 XBRL taxonomy/concept입니다.",
+        "UNPARSEABLE_FILING": "구조화 공시를 파싱하거나 값을 검증하지 못했습니다.",
+        "PARTIAL_COVERAGE": "일부 기간·계정·차원의 사실만 확보했습니다.",
+        "AMENDMENT_SUPERSEDED": "이 사실은 수정공시로 대체되었습니다.",
+        "STALE_FILING": "최신 유효 공시가 오래되어 지연되었습니다.",
+        "CURRENCY_MISMATCH": "사실의 통화·단위가 공시 선언 또는 기대와 다릅니다.",
+        "FETCH_RATE_LIMITED": "요청이 요율 제한에 걸렸습니다. 다시 시도할 수 있습니다.",
+        "FETCH_FAILED": "수집에 실패했습니다. 다시 시도할 수 있습니다.",
+        "REQUEST_BUDGET_EXHAUSTED": "이번 실행의 요청 예산을 모두 사용했습니다.",
+        "FX_RATE_MISSING": "기록된 환율과 기준일이 없어 환산하지 않았습니다."
+      },
+      "sectionAria": "해외 재무제표 출처·근거",
+      "sectionHeading": "해외 재무제표 출처·근거",
+      "staleBadge": "지연",
+      "tableAria": "재무제표 출처·근거 표",
+      "tableCaption": "재무제표 계정별 출처, 회계기준, 검증 상태",
+      "unitKind": {
+        "monetary": "금액",
+        "shares": "주식 수",
+        "per_share": "주당",
+        "ratio": "비율"
+      }
+    },
+    "financialSourcePanel": {
+      "choose": "선택",
+      "chooseAria": "{name}({id}) 선택",
+      "chooseFailed": "선택을 저장하지 못했습니다.",
+      "chosen": "{name}({id}) 선택을 저장했습니다.",
+      "choosing": "선택 중…",
+      "formerName": "이전 사명",
+      "lastFiling": "최근 공시 {date}",
+      "loadFailed": "공시 소스 상태를 불러오지 못했습니다.",
+      "loading": "불러오는 중…",
+      "noCandidates": "저장된 후보가 없습니다.",
+      "pickHeading": "{source} 소스의 공시 대상을 선택하세요",
+      "pickHint": "후보 중 연결할 식별자를 선택하면 연결이 저장되고 감사 로그에 기록됩니다.",
+      "pickViewerOnly": "읽기 전용입니다 — 선택은 분석가 또는 관리자만 할 수 있습니다.",
+      "sectionAria": "해외 재무 공시 소스",
+      "sectionHeading": "해외 재무 공시 소스",
+      "state": {
+        "resolved": "확정됨",
+        "ambiguous": "후보 다수 — 선택 필요",
+        "unresolved": "미확정",
+        "no_official_source": "공식 소스 없음"
+      },
+      "stateNotResolved": "미확정"
     }
   },
   "errors": {
@@ -3809,7 +3878,33 @@
       "krx_api_key_missing": "서버에 KRX_API_KEY가 설정되지 않아 베타 시계열을 수집할 수 없습니다. 관리자에게 문의하세요.",
       "ecos_api_key_missing": "서버에 ECOS_API_KEY가 설정되지 않아 ECOS 금리를 수집할 수 없습니다. 관리자에게 문의하세요.",
       "dart_api_key_missing": "서버에 DART_API_KEY가 설정되지 않아 신용등급을 수집할 수 없습니다. 관리자에게 문의하세요.",
-      "no_dart_corp_code": "이 회사에는 DART 고유번호가 없어 공시 신용등급을 수집할 수 없습니다."
+      "no_dart_corp_code": "이 회사에는 DART 고유번호가 없어 공시 신용등급을 수집할 수 없습니다.",
+      "country_not_backed_by_sizing_data": "이 국가에는 연결된 S1 버전의 저장된 국가 데이터가 없습니다.",
+      "country_not_in_region": "선택한 국가가 선택한 권역 밖에 있습니다.",
+      "country_unmapped": "이 국가에는 연결된 S1 버전의 권역 매핑이 없습니다.",
+      "dec_id_required": "decId는 필수이며 DEC-YYYYMMDD-NN 형식이어야 합니다.",
+      "invalid_base_size": "base_size_b는 양의 유한수여야 합니다.",
+      "invalid_base_year": "base_year는 1900–2026 사이의 정수이며 target_year보다 늦을 수 없습니다.",
+      "invalid_cagr": "external_cagr_pct는 음수가 아닌 수여야 합니다.",
+      "invalid_correction_mode": "mode는 keep(기본) 또는 unpin이어야 합니다.",
+      "invalid_country_code": "국가 코드는 대문자 ISO 3166-1 alpha-2 코드여야 합니다.",
+      "invalid_iso_code": "iso_code는 대문자 ISO 3166-1 alpha-2 코드여야 합니다 (예: KR).",
+      "invalid_market_geography": "시장 범위는 단일 값이어야 합니다: domestic 또는 global ('both' 및 배열 불가).",
+      "invalid_size": "external_size_b는 유한수여야 합니다.",
+      "invalid_waiver_expiry": "expiresAt는 유효한 ISO 타임스탬프여야 합니다.",
+      "invalid_waiver_scope": "scope는 source_coherence, reference_conflict, country_reconciliation 중 하나여야 합니다.",
+      "invalid_year": "year는 네 자리 정수 연도여야 합니다.",
+      "market_geography_required": "시장 범위(market_geography)는 필수입니다: domestic 또는 global.",
+      "reference_incoherent": "참조의 함의 CAGR과 명시 CAGR의 차이가 허용치(1.5pp/년)를 초과합니다.",
+      "region_country_namespace_collision": "권역 코드와 국가 코드가 충돌합니다 (권역과 국가는 별도 체계입니다).",
+      "scope_change_requires_confirmation": "시장 범위 변경에는 confirm_scope_change: true와 비어 있지 않은 사유가 필요합니다.",
+      "scope_required": "권역 또는 국가를 하나 이상 선택하세요.",
+      "size_or_cagr_required": "양수의 external_cagr_pct 또는 규모 필드(external_size_b / base_size_b)를 제공해야 합니다.",
+      "unpin_confirmation_required": "고정 해제에는 confirm: true가 필요합니다.",
+      "unpin_reason_required": "고정 해제에는 비어 있지 않은 사유가 필요합니다.",
+      "waiver_fields_required": "waiver 필수 필드가 누락되었습니다 (사유·결정 ID·적용 범위·대상).",
+      "waiver_reason_required": "비어 있지 않은 waiver 사유가 필요합니다.",
+      "PIN_ANCHOR_MISMATCH": "고정 유지 모드에서는 앵커를 바꿀 수 없습니다 (고정을 해제하려면 사유와 함께 unpin 모드를 사용하세요)."
     },
     "notFound": {
       "title": "페이지를 찾을 수 없습니다",
@@ -11417,6 +11512,211 @@
       "sourcesNotInspectedReason": "이 검토는 산출물 요약만 읽었으며, 그 안에서 가리키는 문서·자료·기록은 열어 확인하지 못했습니다.",
       "legacyScopeNotDeclared": "이 이전 방식 검토에는 확인 범위가 기록되어 있지 않습니다",
       "legacyScopeNotDeclaredReason": "이 검토는 검토자 배정 메모를 '확인하지 못함' 목록과 분리하기 전에 기록되었고 다른 빈틈은 적혀 있지 않습니다. 산출물의 바탕 문서는 확인하지 못한 것으로 보십시오."
+    }
+  },
+  "market": {
+    "sizing": {
+      "pinning": {
+        "status": {
+          "pinned": "출처 고정됨",
+          "degraded": "열화됨 (출처 불일치)",
+          "unpinned": "고정 해제됨",
+          "failed": "실패",
+          "waived": "waiver 기록됨"
+        },
+        "degradation": {
+          "segmentSourceDivergence": "세그먼트 출처 성장률과 primary 전망·성장률이 어긋남",
+          "noSplitAnywhere": "권역/세그먼트 분해 출처 없음 (기본 축 사용)",
+          "noSegmentSource": "세그먼트 CAGR 출처 없음"
+        },
+        "coherence": {
+          "pass": "통과",
+          "fail": "불일치",
+          "notApplicable": "미적용",
+          "cagrOnly": "미적용 — CAGR만 있음 (전망 없음)"
+        },
+        "coherenceLabel": "출처 정합(합성 CAGR)",
+        "compositionCagr": "합성 CAGR",
+        "primaryCagr": "primary CAGR",
+        "impliedCagr": "참조 함의 CAGR",
+        "gateStatus": "게이트 상태",
+        "gateYear": "검사 연도",
+        "levelBand": "수준 표시 밴드(참고)",
+        "levelBandText": "A×(1+c_P)^(Y−2026) 대비 {lower}% ~ +{upper}% (비대칭, c_P 의존)",
+        "notApplicableReason": "미적용 사유",
+        "primarySource": "고정 출처(primary)",
+        "primarySourceLabel": "출처",
+        "originalSize": "원문 크기",
+        "originalYear": "원문 연도",
+        "originalCagr": "원문 CAGR",
+        "anchor2026": "2026 앵커",
+        "projectionMethod": "역투영 방식",
+        "sameYear": "같은 해",
+        "projected": "역투영",
+        "backCast": "역산",
+        "segmentSource": "세그먼트 출처",
+        "segmentFallbackUsed": "대체 사용",
+        "regionAxis": "권역 축",
+        "regionAxisSource": {
+          "primary": "primary 출처 분해",
+          "fallback": "다음 최근접 분해 출처",
+          "legacyDefault": "권역 분해 근거 없음 (기본 6권역)",
+          "domesticKr": "국내 단일 축 (KR)"
+        },
+        "stateLabel": "고정 상태",
+        "noSourcePinning": "레거시 버전 — 출처 고정 정보 없음",
+        "noLevelBand": "—",
+        "waiverLabel": "waiver",
+        "waiverExpired": "waiver 만료",
+        "waiverRecorded": "waiver 기록됨",
+        "unpin": {
+          "title": "고정 해제 (unpin)",
+          "modeLabel": "보정 모드",
+          "keepMode": "고정 유지 (keep pinning)",
+          "unpinMode": "고정 해제 (unpin)",
+          "reason": "해제 사유 (필수)",
+          "reasonPlaceholder": "고정을 해제하는 이유를 입력하세요",
+          "confirm": "고정을 해제하고 사유를 기록할 것을 확인합니다",
+          "confirmRequired": "고정 해제 확인이 필요합니다.",
+          "submit": "고정 해제 저장",
+          "success": "고정이 해제되었습니다.",
+          "failed": "고정 해제에 실패했습니다."
+        }
+      },
+      "scope": {
+        "domestic": "시장 범위: 국내(한국)",
+        "global": "시장 범위: 국외(세계)",
+        "legacyDefaultGlobal": "시장 범위 미기록 — 세계(global) 기준으로 표시",
+        "scopeNotice": "국내 = 한국 시장만 — 권역 분할 없음, 전국 CAGR 단순화",
+        "domesticSimplified": "국내 단순화 — 전국 CAGR 기준",
+        "domesticSingleAxis": "한국 시장만 — 권역 분할 없음",
+        "sectionBadge": {
+          "domestic": "국내",
+          "global": "국외",
+          "unrecorded": "범위 미기록 — 세계 기준"
+        }
+      },
+      "growth": {
+        "levelBand": "수준 표시 밴드",
+        "compositionGap": "합성 CAGR 정합",
+        "horizonMismatch": "호라이즌 불일치 — 성장 격차 미계산",
+        "nonIndependent": "비독립 — 같은 출처에서 유도",
+        "baseMismatch": "기준 불일치 크기 차이 (성장 격차 아님)",
+        "growthGap": "성장률 격차 (같은 기준)",
+        "sizeGap": "기준 불일치 크기 차이",
+        "growthGapText": "성장률 격차 {p1}% (같은 기준)",
+        "baseMismatchText": "기준 불일치 크기 차이 {p1}% — 성장률 격차로 해석하지 않습니다",
+        "unavailable": "—",
+        "sameBasis": "같은 기준"
+      },
+      "errors": {
+        "matrixInconsistent": "매트릭스 정합 게이트를 통과하지 못했습니다 — 저장되지 않았습니다.",
+        "pinAnchorMismatch": "고정 유지 모드에서는 앵커를 바꿀 수 없습니다 (고정 해제 모드에서 사유와 함께 해제하세요).",
+        "unpinReasonRequired": "고정 해제에는 사유가 필수입니다.",
+        "referenceIncoherent": "외부 참조의 기준 크기·성장률이 서로 모순입니다.",
+        "scopeChangeRequiresConfirmation": "시장 범위 변경은 명시적 확인이 필요합니다.",
+        "fxRateRequired": "기록된 환율이 필요한 교차 통화 비교입니다 (암묵 환산 금지).",
+        "countryNotInRegion": "선택한 국가가 선택한 권역 밖에 있습니다.",
+        "countryUnmapped": "선택한 국가에 S1 권역 매핑이 없습니다.",
+        "regionCountryNamespaceCollision": "권역 코드와 국가 코드가 충돌합니다.",
+        "invalidMarketGeography": "시장 범위는 domestic 또는 global 중 하나만 허용됩니다 ('both' 불가).",
+        "marketGeographyRequired": "시장 범위(국내/국외) 선택이 필요합니다.",
+        "countryNotBackedBySizingData": "이 국가에는 연결된 S1 버전의 저장된 국가 데이터가 없습니다.",
+        "invalidCountryCode": "국가 코드는 대문자 ISO 3166-1 alpha-2 형식이어야 합니다.",
+        "scopeRequired": "권역 또는 국가를 하나 이상 선택하세요.",
+        "invalidRequest": "입력이 올바르지 않습니다."
+      },
+      "sectionScope": {
+        "violation": "섹션 범위 위반",
+        "warningLabel": "범위 경고",
+        "warning": {
+          "koreaPresenceUnverified": "국내 경쟁자 한국 내 존재 미확인",
+          "globalCompetitorUnverified": "세계 경쟁자로 표기된 한국 전용 기업 가능성",
+          "scopeUnrecordedCompetitive": "경쟁 구조 섹션 범위 미기록",
+          "regulatoryGlobalNoteOutOfScope": "해외 규제 메모가 국내 버전에 포함됨",
+          "cagrRangeSourced": "출처 발표 CAGR이 일반 범위를 벗어남",
+          "horizonMismatch": "호라이즌 불일치로 성장 격차 미계산"
+        }
+      },
+      "waiver": {
+        "record": "waiver 기록",
+        "expired": "waiver 만료됨",
+        "title": "waiver 기록",
+        "reason": "사유",
+        "reasonPlaceholder": "waiver 사유를 입력하세요",
+        "decId": "결정 ID (DEC-YYYYMMDD-NN)",
+        "scope": "적용 범위",
+        "create": "waiver 기록하기",
+        "created": "waiver가 기록되었습니다.",
+        "required": "사유와 결정 ID가 필요합니다.",
+        "failed": "waiver 기록에 실패했습니다."
+      },
+      "countryData": {
+        "title": "국가 데이터",
+        "stated": "출처 명시값(stated)",
+        "derived": "유도값(derived)",
+        "source": "출처",
+        "year": "연도",
+        "unit": "단위",
+        "size": "규모",
+        "cagr": "CAGR",
+        "share": "점유율",
+        "selectLabel": "국가 선택 (저장된 데이터가 있는 국가만)",
+        "noData": "이 버전에는 저장된 국가 데이터가 없습니다 — 기존 권역 단위 동작을 유지합니다.",
+        "noCountryOptions": "국가 옵션 없음",
+        "partialCoverage": "부분 커버리지",
+        "completeCoverage": "전체 커버리지",
+        "partialRollup": "부분 롤업",
+        "allowPartialRollup": "부분 롤업 허용",
+        "sizeMissing": "규모 데이터 없음",
+        "cagrMissing": "CAGR 데이터 없음",
+        "fallbackRegion": "권역 값 대체 ({p1})",
+        "optionLabel": "{p1} ({p2})",
+        "provenance": "출처 추적",
+        "countryTags": "국가 태그",
+        "unknownCountry": "미매핑 국가",
+        "scopeRequired": "권역 또는 국가를 하나 이상 선택하세요.",
+        "coverage": {
+          "registryRelative": "레지스트리 기준 커버리지",
+          "registryRelativeValue": "레지스트리 기준 {p1}%",
+          "rollupNone": "롤업 없음",
+          "rollupPartial": "부분 롤업",
+          "rollupComplete": "전체 롤업",
+          "covered": "커버",
+          "missing": "누락"
+        },
+        "regression": {
+          "none": "국가 데이터 없음 — 기존 권역 동작 유지"
+        }
+      },
+      "region": {
+        "kr": "한국",
+        "we": "서유럽",
+        "ee": "동유럽",
+        "ru": "러시아",
+        "na": "북미",
+        "cn": "중국",
+        "sea": "동남아",
+        "sa": "남미",
+        "af": "아프리카",
+        "me": "중동",
+        "worldwide": "전 세계",
+        "china": "중국",
+        "apac_ex_china": "아시아(중국 제외)",
+        "north_america": "북미",
+        "europe": "유럽",
+        "mea": "중동·아프리카",
+        "latam_row": "중남미/기타",
+        "KR": "한국"
+      },
+      "geography": {
+        "label": "시장 범위",
+        "domestic": "국내(한국)",
+        "global": "국외(세계)",
+        "required": "시장 범위 선택이 필요합니다.",
+        "domesticHint": "한국 시장만 — 권역 분할 없음, 전국 CAGR 단순화",
+        "globalHint": "세계 시장 — 채택 권역 축 사용"
+      }
     }
   }
 }

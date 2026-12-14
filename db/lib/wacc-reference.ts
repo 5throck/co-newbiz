@@ -12,6 +12,12 @@
 // the caller shows N/A with a reason instead of a placeholder.
 import type { Database } from "bun:sqlite";
 import {
+  listEligibleStatementFacts,
+  isRatioEligible,
+  type StatementFactInput,
+} from "./financial-statement-facts.ts";
+import type { FinancialSourceReasonCode } from "./financial-source-reason-codes.ts";
+import {
   resolveDisclosedRating,
   type BureauEvidence,
   type DisclosedMissStatus,
@@ -726,6 +732,140 @@ function buildCreditSpreadEntry(
   };
 }
 
+// ── Overseas verified-statement WACC reference inputs (§6.1, OV-F-07) ───────
+
+export interface OverseasWaccReferenceResult {
+  available: boolean;
+  observedDe: number | null;
+  debt: number | null;
+  equity: number | null;
+  currency: string | null;
+  fiscalYear: number | null;
+  sourceCode: string | null;
+  sourceDisplayName: string | null;
+  filingUrl: string | null;
+  filingDate: string | null;
+  accountingStandard: string | null;
+  reasonCode: FinancialSourceReasonCode | null;
+  reason: string | null;
+}
+
+/**
+ * Overseas D/E input read solely from the verified seam. Only tier-A verified
+ * facts qualify for WACC reference inputs; a B/C/unverified fact is never used
+ * and no estimate is generated. Missing inputs leave the existing default in
+ * place with a reason.
+ */
+export function readOverseasWaccReference(db: Database, companyId: string): OverseasWaccReferenceResult {
+  const base: OverseasWaccReferenceResult = {
+    available: false,
+    observedDe: null,
+    debt: null,
+    equity: null,
+    currency: null,
+    fiscalYear: null,
+    sourceCode: null,
+    sourceDisplayName: null,
+    filingUrl: null,
+    filingDate: null,
+    accountingStandard: null,
+    reasonCode: null,
+    reason: null,
+  };
+  const all = listEligibleStatementFacts(db, { companyId, monetaryOnly: true }).filter(isRatioEligible);
+  if (all.length === 0) {
+    return { ...base, reason: "no verified overseas statement facts" };
+  }
+  const gradeA = all.filter((f) => f.reliabilityGrade === "A");
+  if (gradeA.length === 0) {
+    return {
+      ...base,
+      currency: all[0]?.currency ?? null,
+      reasonCode: "PARTIAL_COVERAGE",
+      reason: "only non-A-grade facts present; WACC reference uses tier-A verified facts only",
+    };
+  }
+  const currencies = [...new Set(gradeA.map((f) => f.currency))];
+  if (currencies.length > 1) {
+    return {
+      ...base,
+      currency: currencies[0] ?? null,
+      reasonCode: "CURRENCY_MISMATCH",
+      reason: "facts span multiple currencies; refusing mixed-currency D/E",
+    };
+  }
+  const annualish = (f: StatementFactInput): boolean =>
+    (f.periodKind === "instant" && (f.fiscalPeriod === null || f.fiscalPeriod === "FY" || f.fiscalPeriod === "Q4")) ||
+    (f.periodKind === "duration" &&
+      (f.fiscalPeriod === "FY" || (f.durationDays !== null && f.durationDays >= 350 && f.durationDays <= 380)));
+  const byYear = new Map<number, Record<string, StatementFactInput>>();
+  for (const f of gradeA) {
+    if (!annualish(f)) continue;
+    const slot = byYear.get(f.fiscalYear) ?? {};
+    const prev = slot[f.accountCode];
+    if (!prev || f.periodEnd > prev.periodEnd) slot[f.accountCode] = f;
+    byYear.set(f.fiscalYear, slot);
+  }
+  const years = [...byYear.keys()].sort((a, b) => b - a);
+  for (const year of years) {
+    const slot = byYear.get(year)!;
+    const debtFact = slot["ifrs-full_Liabilities"];
+    const equityFact = slot["ifrs-full_Equity"];
+    if (!debtFact || !equityFact) continue;
+    if (debtFact.currency !== equityFact.currency) {
+      return {
+        ...base,
+        currency: debtFact.currency,
+        reasonCode: "CURRENCY_MISMATCH",
+        reason: "debt and equity facts have different currencies",
+      };
+    }
+    if (debtFact.accountingStandard !== equityFact.accountingStandard) {
+      return {
+        ...base,
+        currency: debtFact.currency,
+        fiscalYear: year,
+        reasonCode: "PARTIAL_COVERAGE",
+        reason: "debt and equity facts use different accounting standards (not comparable)",
+      };
+    }
+    const debt = debtFact.value * (debtFact.unitScale || 1);
+    const equity = equityFact.value * (equityFact.unitScale || 1);
+    if (equity === 0) {
+      return {
+        ...base,
+        currency: debtFact.currency,
+        fiscalYear: year,
+        accountingStandard: debtFact.accountingStandard,
+        reasonCode: "PARTIAL_COVERAGE",
+        reason: "equity is zero — D/E undefined",
+      };
+    }
+    return {
+      available: true,
+      observedDe: debt / equity,
+      debt,
+      equity,
+      currency: debtFact.currency,
+      fiscalYear: year,
+      sourceCode: debtFact.sourceCode,
+      sourceDisplayName: debtFact.sourceDisplayName,
+      filingUrl: debtFact.filingUrl,
+      filingDate: debtFact.filingDate,
+      accountingStandard: debtFact.accountingStandard,
+      reasonCode: null,
+      reason: null,
+    };
+  }
+  return {
+    ...base,
+    currency: currencies[0] ?? null,
+    accountingStandard: gradeA[0]?.accountingStandard ?? null,
+    reasonCode: "PARTIAL_COVERAGE",
+    reason: "liabilities and equity not available for a common fiscal year",
+  };
+}
+
 export function computeWaccReference(db: Database, subjectCompanyId: string, now: Date = new Date()): WaccReference {
   const company = db.query("SELECT id, name_ko, dart_corp_code FROM md_company WHERE id = ?").get(subjectCompanyId) as
     | { id: string; name_ko: string | null; dart_corp_code: string | null }
@@ -748,12 +888,20 @@ export function computeWaccReference(db: Database, subjectCompanyId: string, now
        ORDER BY per.fiscal_year DESC`,
     )
     .all(subjectCompanyId) as Array<{ account: string; value: number; fiscal_year: number }>;
-  const latestYear = fin.length > 0 ? fin[0].fiscal_year : null;
+  let latestYear = fin.length > 0 ? fin[0].fiscal_year : null;
   const pick = (account: string, year: number | null) =>
     fin.find((r) => r.account === account && (year === null || r.fiscal_year === year))?.value ?? null;
   const debt = pick("부채총계", latestYear);
   const equity = pick("자본총계", latestYear);
-  const observedDe = debt !== null && equity !== null && equity !== 0 ? debt / equity : null;
+  let observedDe = debt !== null && equity !== null && equity !== 0 ? debt / equity : null;
+  let overseasDe: OverseasWaccReferenceResult | null = null;
+  if (observedDe === null) {
+    overseasDe = readOverseasWaccReference(db, subjectCompanyId);
+    if (overseasDe.available && overseasDe.observedDe !== null) {
+      observedDe = overseasDe.observedDe;
+      latestYear = overseasDe.fiscalYear;
+    }
+  }
 
   // Credit spread: 회사채(AA−) − 국고채 computed from the latest month in which
   // BOTH series have an observation (human-decision default, 2026-10-11).
@@ -799,12 +947,24 @@ export function computeWaccReference(db: Database, subjectCompanyId: string, now
       label: `관측 D/E${latestYear ? ` (${latestYear}.12)` : ""}`,
       value: observedDe,
       as_of: latestYear ? `${latestYear}-12-31` : null,
-      anchor_ref: observedDe !== null ? "src:dart" : null,
-      source_label: observedDe !== null ? "DART 연결재무제표" : null,
+      anchor_ref:
+        observedDe !== null
+          ? overseasDe?.available
+            ? `src:${overseasDe.sourceCode}`
+            : "src:dart"
+          : null,
+      source_label:
+        observedDe !== null
+          ? overseasDe?.available
+            ? `${overseasDe.sourceDisplayName ?? overseasDe.sourceCode} (${overseasDe.currency}, ${overseasDe.accountingStandard})`
+            : "DART 연결재무제표"
+          : null,
       reason: observedDe === null ? "DART 재무 fact 없음 — 회사 화면에서 동기화" : null,
       note:
         observedDe !== null
-          ? "장부가 D/E (최신 사업연도 재무제표의 부채/자본), 시가 D/E 아님 — 베타 재레버링 전 검토 필요"
+          ? overseasDe?.available
+            ? `장부가 D/E (해외 공시 ${overseasDe.filingDate ?? ""} ${overseasDe.filingUrl ?? ""}). 시가 D/E 아님 — 베타 재레버링 전 검토 필요`
+            : "장부가 D/E (최신 사업연도 재무제표의 부채/자본), 시가 D/E 아님 — 베타 재레버링 전 검토 필요"
           : null,
     },
   ];

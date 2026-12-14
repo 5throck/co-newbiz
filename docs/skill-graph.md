@@ -374,6 +374,8 @@ Catalog table above — not skill references and not yet resolved as graph edges
 | `adr:0212` | adr | — | — | — |
 | `adr:0213` | adr | — | — | — |
 | `adr:0214` | adr | — | — | — |
+| `adr:0215` | adr | — | — | — |
+| `adr:0216` | adr | — | — | — |
 | `dec:DEC-20260908-01` | decision | `root/project-review` | — | — |
 | `dec:DEC-20260908-02` | decision | `root/waiver-management` | — | — |
 | `dec:DEC-20260909-01` | decision | — | — | — |
@@ -498,6 +500,8 @@ Catalog table above — not skill references and not yet resolved as graph edges
 | `dec:DEC-20261214-04` | decision | `root/decision-record` | — | — |
 | `dec:DEC-20261214-05` | decision | `root/decision-record` | — | — |
 | `dec:DEC-20261214-06` | decision | `root/decision-record`, `root/script-lifecycle-manager` | — | — |
+| `dec:DEC-20261214-07` | decision | `root/decision-record` | — | — |
+| `dec:DEC-20261215-01` | decision | `root/decision-record` | — | — |
 | `doc:AGENTS.md` | doc | `root/agent-lifecycle-manager`, `root/delegate-to-hub`, `root/skill-lifecycle-manager` | — | — |
 | `doc:CLAUDE.md` | doc | `root/meeting-facilitation` | — | — |
 | `doc:CODEX.md` | doc | `root/meeting-facilitation` | — | — |
@@ -671,7 +675,7 @@ None — every capability has a single content hash.
 
 | Type | Count | Nodes |
 |------|-------|-------|
-| adr | 202 | (expected until docs `references` edges are mined) |
+| adr | 204 | (expected until docs `references` edges are mined) |
 | decision | 4 | (expected until docs `references` edges are mined) |
 | skill | 7 | root/api-documentation, root/explain-me, root/finishing-a-development-branch, root/platform-command-lifecycle-manager, root/platform-skill-lifecycle-manager, root/source-command-commit-push-pr, root/standup-synthesizer |
 
@@ -685,7 +689,7 @@ No suggestions: no procedure step pairs one of these skills with an owning agent
 
 ## Skill Usage (E3)
 
-Joined from memory `## Skills Used` sections (names resolve via capability); reference date = newest memory log (2026-12-14), window 90 days. Skill nodes with usage: 5.
+Joined from memory `## Skills Used` sections (names resolve via capability); reference date = newest memory log (2026-12-15), window 90 days. Skill nodes with usage: 5.
 
 - **used-but-unlinked** (usage > 0, no `used_by`) (1): root/decision-record
 - **unused** (0 sessions in 90 days) (104): root/accessibility-audit, root/agent-lifecycle-manager, root/antitrust-screening, root/api-documentation, root/assumption-audit, root/brownfield-feasibility, root/certification-roadmap, root/certification-transferability, root/commercial-due-diligence, root/community-partnership-planning, root/company-intelligence, root/compensation-harmonization-analysis, root/competitive-intelligence, root/compliance-monitoring, root/customer-attrition-risk, root/dd-to-valuation-bridge, root/deal-execution-playbook, root/debt-and-contingent-liability-simulation, root/delegate-to-hub, root/design-foundation, root/documentation-writing, root/evidence-ledger, root/executive-presentation, root/explain-me, root/financial-statement-analysis, root/financing-plan-review, root/finishing-a-development-branch, root/forward-industry-research, root/greenfield-feasibility, root/group-level-review, root/growth-projection-modeling, root/handbook, root/handbook-sync-audit, root/historical-financial-analysis, root/humanize-polish, root/i18n-formatting, root/i18n-layout, root/i18n-locale-config, root/incentive-clawback-assessment, root/insight-synthesis … and 64 more

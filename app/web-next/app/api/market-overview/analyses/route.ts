@@ -9,6 +9,7 @@ import { badRequest, fail, ok } from "../../../../lib/envelope.ts";
 import { runSizingPipeline, releaseQueueNext } from "../../../../lib/market-sizing-pipeline.ts";
 import { parseKsicInput } from "../../../../lib/ksic.ts";
 import { stripCitationMarkers } from "../../../../lib/value-chain-proposals.ts";
+import { parseMarketGeographyInput } from "../../../../lib/market-geography.ts";
 
 const LINKED_RELATIONS = ["전방", "전전방", "후방", "후후방"];
 
@@ -22,6 +23,7 @@ export async function GET(request: Request) {
     .query(
       `SELECT a.id, a.status, a.current_step, a.created_at, a.completed_at,
               a.after_analysis_id, a.linked_relation, a.started_at, a.error_message,
+              a.market_geography, a.market_geography_declared_at,
               i.id AS industry_id, i.name_ko, i.ksic_code,
               (SELECT MAX(version_no) FROM market_sizing_version v WHERE v.analysis_id = a.id) AS latest_version
        FROM market_sizing_analysis a JOIN md_industry i ON i.id = a.industry_id
@@ -38,12 +40,22 @@ export async function POST(request: Request) {
   const denied = requireBusinessActor(ctx, "write", { viewerMessage: "New industry-analysis creation requires the analyst role or higher." });
   if (denied) return denied;
 
-  let body: { name_ko?: string; ksic_code?: string; after_analysis_id?: string; linked_relation?: string };
+  let body: {
+    name_ko?: string;
+    ksic_code?: string;
+    after_analysis_id?: string;
+    linked_relation?: string;
+    market_geography?: unknown;
+  };
   try {
     body = (await request.json()) as typeof body;
   } catch {
     return badRequest("invalid_json", "Request body must be JSON.");
   }
+  // D-17/D-20 — market_geography is REQUIRED on a new analysis: missing →
+  // 400 market_geography_required; "both"/array/other → 400 invalid_market_geography.
+  const geography = parseMarketGeographyInput(body.market_geography);
+  if (!geography.ok) return badRequest(geography.code, geography.message);
   // 산업명은 저장·표시용 식별자 — LLM 제안 등에서 붙은 인용 표기([2] 등)가
   // 섞여 들어오지 않도록 저장 전에 제거한다(사용자 리포트, 2026-09-16).
   const nameKo = body.name_ko?.trim() ? stripCitationMarkers(body.name_ko.trim()) : undefined;
@@ -126,9 +138,20 @@ export async function POST(request: Request) {
   const queued = anchor !== null && anchor.status === "in_progress";
   const analysisId = ulid();
   db.run(
-    `INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, after_analysis_id, linked_relation)
-     VALUES (?,?,?,?,?,?,?,?,?)`,
-    [analysisId, industry.id, queued ? "pending" : "in_progress", 0, "1.1.0", ctx.userId, now, afterId, linkedRelation],
+    `INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, after_analysis_id, linked_relation, market_geography)
+     VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    [
+      analysisId,
+      industry.id,
+      queued ? "pending" : "in_progress",
+      0,
+      "1.1.0",
+      ctx.userId,
+      now,
+      afterId,
+      linkedRelation,
+      geography.value,
+    ],
   );
   appendAudit(db, {
     actor: ctx.userId,

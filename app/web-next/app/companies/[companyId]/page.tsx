@@ -18,6 +18,9 @@ import {
 } from "../../../lib/company-page-format.ts";
 import { useAuth } from "../../../lib/auth-client.tsx";
 import { canWriteBusiness } from "../../../lib/project-write-access.ts";
+import { StatementProvenancePanel } from "../../../components/StatementProvenancePanel.tsx";
+import { FinancialSourceCandidatesPanel } from "../../../components/FinancialSourceCandidatesPanel.tsx";
+import type { ProvenanceFactViewInput, MissingStatementAccountViewInput } from "../../../lib/statement-provenance-view.ts";
 
 interface SummaryCard {
   key: string;
@@ -74,6 +77,9 @@ interface View {
   };
   commentary: { summary: SummaryCard[]; callouts: Callout[]; metrics: MetricCommentary[] };
   wacc_reference: { entries: WaccEntry[]; latest_year: string | null; disclaimer?: string };
+  /** Overseas verified-statement provenance (§9.1/§9.2). */
+  facts?: ProvenanceFactViewInput[];
+  missing?: MissingStatementAccountViewInput[];
 }
 
 const WACC_LABEL_KEYS = ["risk_free", "credit_spread", "observed_de", "beta_levered"] as const;
@@ -289,6 +295,9 @@ export default function CompanyFinancialsPage() {
               </p>
             )}
           </section>
+
+          <StatementProvenancePanel facts={view.facts ?? []} missing={view.missing ?? []} />
+          <FinancialSourceCandidatesPanel companyId={companyId} />
 
           {/* ③ 지표별 해설 */}
           <section className="market-section sizing-step mt-3">

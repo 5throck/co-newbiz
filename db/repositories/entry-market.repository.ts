@@ -24,9 +24,21 @@ import {
   type EntryMarketScopeStatus,
   type EntryMarketStep,
 } from "../../app/web-next/lib/entry-market.ts";
-import { readSizingAnchorTotal } from "../../app/web-next/lib/sizing-payload.ts";
+import {
+  readSizingAnchorTotal,
+  readSizingMarketGeography,
+  readSizingRegions,
+} from "../../app/web-next/lib/sizing-payload.ts";
 import { parseTargetScopeJsonSafe } from "../../app/web-next/lib/entry-market.ts";
-import type { TargetScope } from "../../app/web-next/lib/target-scope.ts";
+import { readBackedCountryIsoCodes } from "../../app/web-next/lib/country-market-data.ts";
+import {
+  normalizeTargetScopeInput,
+  parseTargetScopeJson,
+  resolveTargetScopeForAxis,
+  type TargetScope,
+  type TargetScopeCountryInfo,
+  type TargetScopeValidationContext,
+} from "../../app/web-next/lib/target-scope.ts";
 
 export class EntryMarketRepositoryError extends Error {}
 
@@ -34,25 +46,139 @@ type Db = Database;
 
 // ── Target scope ─────────────────────────────────────────────────────────────
 
-/** The person-set target scope: the 0151 table first, the frozen
- *  target_scope_json column as fallback. Null = unset. */
+export interface LinkedScopeContext {
+  payload: string | null;
+  versionId: string | null;
+  analysisId: string | null;
+  industryId: string | null;
+  axisCodes: string[];
+  marketGeography: "domestic" | "global" | null;
+  countryInfo: TargetScopeCountryInfo;
+}
+
+/** Read the linked S1 version's scope vocabulary (region axis, geography,
+ *  backed countries) for the shared target-scope validator. Tolerant: an
+ *  unlinked opportunity yields an empty axis and no country info. */
+export function loadLinkedScopeContext(db: Db, opportunityId: string): LinkedScopeContext {
+  let row:
+    | {
+        versionId: string | null;
+        analysisId: string | null;
+        oppIndustryId: string | null;
+        analysisIndustryId: string | null;
+        payload: string | null;
+      }
+    | undefined;
+  try {
+    row = db
+      .query(
+        `SELECT o.sizing_version_id AS versionId, o.sizing_analysis_id AS analysisId,
+                o.industry_id AS oppIndustryId, a.industry_id AS analysisIndustryId, mv.payload AS payload
+         FROM opportunity o
+         LEFT JOIN market_sizing_version mv ON mv.id = o.sizing_version_id
+         LEFT JOIN market_sizing_analysis a ON a.id = COALESCE(mv.analysis_id, o.sizing_analysis_id)
+         WHERE o.id = ?`,
+      )
+      .get(opportunityId) as typeof row;
+  } catch {
+    row = undefined;
+  }
+  const payload = row?.payload ?? null;
+  const axisCodes = readSizingRegions(payload).map((r) => r.code);
+  const marketGeography = readSizingMarketGeography(payload);
+  const industryId = row?.analysisIndustryId ?? row?.oppIndustryId ?? null;
+  const versionId = row?.versionId ?? null;
+  const backed =
+    versionId && industryId
+      ? readBackedCountryIsoCodes(db, { industryId, sizingVersionId: versionId })
+      : [];
+  return {
+    payload,
+    versionId,
+    analysisId: row?.analysisId ?? null,
+    industryId,
+    axisCodes,
+    marketGeography,
+    countryInfo: { backed },
+  };
+}
+
+/** Context for the shared validator. Exported so the PUT route and the
+ *  repository write/read paths validate against the same vocabulary. */
+export function targetScopeContextFromLinked(
+  linked: LinkedScopeContext,
+  extra: Partial<TargetScopeValidationContext> = {},
+): TargetScopeValidationContext {
+  return {
+    axisCodes: linked.axisCodes,
+    marketGeography: linked.marketGeography,
+    countryInfo: linked.countryInfo,
+    ...extra,
+  };
+}
+
+/** The person-set target scope: the 0151 tables + target_scope_country first,
+ *  the frozen target_scope_json column as fallback. Null = unset. Validated
+ *  through the shared validator (read mode preserves stored unknown codes). */
 export function readTargetScope(db: Db, opportunityId: string): TargetScope | null {
   try {
     const row = db
-      .query("SELECT unit_basis, set_by, set_at FROM opportunity_target_scope WHERE opportunity_id = ?")
-      .get(opportunityId) as { unit_basis: string | null; set_by: string; set_at: string } | undefined;
+      .query("SELECT id, unit_basis, set_by, set_at FROM opportunity_target_scope WHERE opportunity_id = ?")
+      .get(opportunityId) as
+      | { id: string; unit_basis: string | null; set_by: string; set_at: string }
+      | undefined;
     if (row) {
       const regions = db
-        .query("SELECT code FROM target_scope_region WHERE scope_id = (SELECT id FROM opportunity_target_scope WHERE opportunity_id = ?) ORDER BY position")
-        .all(opportunityId) as Array<{ code: string }>;
+        .query("SELECT code FROM target_scope_region WHERE scope_id = ? ORDER BY position")
+        .all(row.id) as Array<{ code: string }>;
       const segments = db
-        .query("SELECT code FROM target_scope_segment WHERE scope_id = (SELECT id FROM opportunity_target_scope WHERE opportunity_id = ?) ORDER BY position")
-        .all(opportunityId) as Array<{ code: string }>;
-      if (regions.length === 0) return null; // corrupt row degrades to the fallback
+        .query("SELECT code FROM target_scope_segment WHERE scope_id = ? ORDER BY position")
+        .all(row.id) as Array<{ code: string }>;
+      let countries: string[] = [];
+      try {
+        const cRows = db
+          .query("SELECT code FROM target_scope_country WHERE scope_id = ? ORDER BY position")
+          .all(row.id) as Array<{ code: string }>;
+        countries = cRows.map((c) => c.code);
+      } catch {
+        countries = [];
+      }
+      if (countries.length === 0) {
+        // Legacy country read fallback: frozen JSON countries when the FK table
+        // has no rows (migration 0211 data migration normally copied them).
+        try {
+          const col = db.query("SELECT target_scope_json AS j FROM opportunity WHERE id = ?").get(opportunityId) as
+            | { j: string | null }
+            | undefined;
+          if (col?.j) {
+            const parsed = JSON.parse(col.j) as Record<string, unknown>;
+            if (Array.isArray(parsed.countries)) {
+              countries = [
+                ...new Set(
+                  parsed.countries.filter((c): c is string => typeof c === "string" && /^[A-Z]{2}$/.test(c)),
+                ),
+              ];
+            }
+          }
+        } catch {
+          // ignore malformed frozen column; countries stays []
+        }
+      }
+      if (regions.length === 0 && countries.length === 0) return null; // corrupt row degrades to the fallback
+      const normalized = normalizeTargetScopeInput(
+        {
+          regions: regions.map((r) => r.code),
+          countries,
+          segments: segments.map((s) => s.code),
+          unit_basis: row.unit_basis ?? "krw_m_year",
+        },
+        { readMode: true, preserveRegions: true },
+      );
       return {
-        regions: regions.map((r) => r.code),
-        segments: segments.map((s) => s.code),
-        unit_basis: (row.unit_basis ?? "krw_m_year") as TargetScope["unit_basis"],
+        regions: normalized.regions,
+        countries: normalized.countries,
+        segments: normalized.segments,
+        unit_basis: normalized.unit_basis,
         set_by: row.set_by,
         set_at: row.set_at,
       };
@@ -64,7 +190,13 @@ export function readTargetScope(db: Db, opportunityId: string): TargetScope | nu
     const col = db.query("SELECT target_scope_json AS j FROM opportunity WHERE id = ?").get(opportunityId) as
       | { j: string | null }
       | undefined;
-    return parseTargetScopeJsonSafe(col?.j ?? null);
+    if (!col?.j) return null;
+    const ctx = loadLinkedScopeContext(db, opportunityId);
+    return parseTargetScopeJson(col.j, {
+      axisCodes: ctx.axisCodes,
+      marketGeography: ctx.marketGeography,
+      countryInfo: ctx.countryInfo,
+    });
   } catch {
     return null;
   }
@@ -73,10 +205,21 @@ export function readTargetScope(db: Db, opportunityId: string): TargetScope | nu
 export function writeTargetScope(
   db: Db,
   opportunityId: string,
-  scope: { regions: readonly string[]; segments: readonly string[]; unit_basis: string },
+  scope: { regions: readonly string[]; countries?: readonly string[]; segments: readonly string[]; unit_basis: string },
   actor: string,
   now: string,
 ): void {
+  // Save-time validation through the single shared validator (R-4/F-6).
+  const linked = loadLinkedScopeContext(db, opportunityId);
+  const normalized = normalizeTargetScopeInput(
+    {
+      regions: [...scope.regions],
+      countries: [...(scope.countries ?? [])],
+      segments: [...scope.segments],
+      unit_basis: scope.unit_basis,
+    },
+    targetScopeContextFromLinked(linked),
+  );
   db.transaction(() => {
     const existing = db.query("SELECT id FROM opportunity_target_scope WHERE opportunity_id = ?").get(opportunityId) as
       | { id: string }
@@ -85,18 +228,30 @@ export function writeTargetScope(
     if (existing) {
       db.run("DELETE FROM target_scope_region WHERE scope_id = ?", [id]);
       db.run("DELETE FROM target_scope_segment WHERE scope_id = ?", [id]);
+      try {
+        db.run("DELETE FROM target_scope_country WHERE scope_id = ?", [id]);
+      } catch {
+        // older DBs without 0211: countries cannot be persisted; degrade
+      }
       db.run("UPDATE opportunity_target_scope SET unit_basis = ?, set_by = ?, set_at = ? WHERE id = ?", [
-        scope.unit_basis, actor, now, id,
+        normalized.unit_basis, actor, now, id,
       ]);
     } else {
       db.run("INSERT INTO opportunity_target_scope (id, opportunity_id, unit_basis, set_by, set_at) VALUES (?,?,?,?,?)", [
-        id, opportunityId, scope.unit_basis, actor, now,
+        id, opportunityId, normalized.unit_basis, actor, now,
       ]);
     }
-    scope.regions.forEach((code, i) =>
+    normalized.regions.forEach((code, i) =>
       db.run("INSERT INTO target_scope_region (id, scope_id, code, position) VALUES (?,?,?,?)", [ulid(), id, code, i]));
-    scope.segments.forEach((code, i) =>
+    normalized.segments.forEach((code, i) =>
       db.run("INSERT INTO target_scope_segment (id, scope_id, code, position) VALUES (?,?,?,?)", [ulid(), id, code, i]));
+    normalized.countries.forEach((code, i) => {
+      try {
+        db.run("INSERT INTO target_scope_country (id, scope_id, code, position) VALUES (?,?,?,?)", [ulid(), id, code, i]);
+      } catch {
+        // table absent (pre-0211 test DB) — ignore
+      }
+    });
   })();
 }
 
@@ -108,10 +263,11 @@ export function clearTargetScope(db: Db, opportunityId: string): void {
 
 function stepsFromTable(db: Db, entryMarketId: string): EntryMarketStep[] {
   const rows = db
-    .query("SELECT seq, base, factor, source, as_of, note, origin, region_tags_json, segment_tags_json FROM entry_market_step WHERE entry_market_id = ? ORDER BY seq")
+    .query("SELECT seq, base, factor, source, as_of, note, origin, region_tags_json, segment_tags_json, country_tags_json, market_geography FROM entry_market_step WHERE entry_market_id = ? ORDER BY seq")
     .all(entryMarketId) as Array<{
     seq: number; base: string; factor: number; source: string; as_of: string;
     note: string | null; origin: string | null; region_tags_json: string | null; segment_tags_json: string | null;
+    country_tags_json: string | null; market_geography: string | null;
   }>;
   return rows.map((r) => {
     const step: EntryMarketStep = {
@@ -135,6 +291,9 @@ function stepsFromTable(db: Db, entryMarketId: string): EntryMarketStep[] {
     if (rt) step.region_tags = rt;
     const st = parseTags(r.segment_tags_json);
     if (st) step.segment_tags = st;
+    const ct = parseTags(r.country_tags_json);
+    if (ct) step.country_tags = ct;
+    if (r.market_geography === "domestic" || r.market_geography === "global") step.market_geography = r.market_geography;
     return step;
   });
 }
@@ -184,13 +343,24 @@ export function writeChain(db: Db, opportunityId: string, steps: readonly EntryM
     } else {
       db.run("DELETE FROM entry_market_step WHERE entry_market_id = ?", [id]);
     }
+    let marketGeography: "domestic" | "global" | null = null;
+    try {
+      const p = db
+        .query("SELECT mv.payload AS payload FROM opportunity o LEFT JOIN market_sizing_version mv ON mv.id = o.sizing_version_id WHERE o.id = ?")
+        .get(opportunityId) as { payload: string | null } | undefined;
+      marketGeography = readSizingMarketGeography(p?.payload ?? null);
+    } catch {
+      marketGeography = null;
+    }
     steps.forEach((s, i) =>
       db.run(
-        "INSERT INTO entry_market_step (id, entry_market_id, seq, base, factor, source, as_of, note, origin, region_tags_json, segment_tags_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO entry_market_step (id, entry_market_id, seq, base, factor, source, as_of, note, origin, region_tags_json, segment_tags_json, country_tags_json, market_geography) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [
           ulid(), id, i, s.base, s.factor, s.source, s.as_of, s.note ?? null, s.origin ?? null,
           s.region_tags ? JSON.stringify(s.region_tags) : null,
           s.segment_tags ? JSON.stringify(s.segment_tags) : null,
+          s.country_tags ? JSON.stringify(s.country_tags) : null,
+          s.market_geography ?? marketGeography,
         ],
       ));
   })();
@@ -369,13 +539,37 @@ export function resolveDerivedEntryMarket(
     if (anchor == null || !Number.isFinite(anchor) || anchor <= 0) return null;
     const computed = computeEntryMarketChain(anchor, derivation.steps);
     const targetScope = readTargetScope(db, opportunityId);
-    const reached = reachedScopeOf(derivation.steps);
+    const payloadText = payload?.payload ?? null;
+    const axisCodes = readSizingRegions(payloadText).map((r) => r.code);
+    const marketGeography = readSizingMarketGeography(payloadText);
+    const reachedRaw = reachedScopeOf(derivation.steps);
+    const reachedResolved = reachedRaw
+      ? resolveTargetScopeForAxis({ regions: reachedRaw.regions, countries: reachedRaw.countries }, axisCodes, undefined, { marketGeography })
+      : null;
+    const reached = reachedResolved
+      ? {
+          regions: reachedResolved.effectiveRegions.length > 0 ? reachedResolved.effectiveRegions : reachedRaw!.regions,
+          countries: reachedRaw!.countries,
+        }
+      : null;
+    const targetResolved = targetScope
+      ? resolveTargetScopeForAxis(targetScope, axisCodes, undefined, { marketGeography })
+      : null;
+    const targetForCompare = targetScope
+      ? {
+          ...targetScope,
+          regions:
+            targetResolved && targetResolved.effectiveRegions.length > 0
+              ? targetResolved.effectiveRegions
+              : targetScope.regions.filter((r) => !(targetResolved?.unresolvedRegions ?? []).includes(r)),
+        }
+      : null;
     return {
       entry_market_krw_m: computed.entry_market_krw_m,
       steps: derivation.steps.length,
       hash: derivationHash(derivation.steps),
       factor_product: computed.factor_product,
-      scope_status: compareReachedScope(reached, targetScope).status,
+      scope_status: compareReachedScope(reached, targetForCompare).status,
     };
   } catch {
     return null; // any read failure degrades to the legacy anchor, never blocks

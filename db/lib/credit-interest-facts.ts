@@ -17,6 +17,13 @@
 import type { Database } from "bun:sqlite";
 import { BORROWING_CLASS_LIST, type BorrowingClassCode, CREDIT_INPUT_CODES } from "./dart-financial-accounts.ts";
 import type { SyntheticRegistry } from "./credit-spread-map.ts";
+import {
+  listEligibleStatementFacts,
+  isRatioEligible,
+  type StatementFactInput,
+} from "./financial-statement-facts.ts";
+import { convertStatementAmount } from "./financial-fx.ts";
+import type { FinancialSourceReasonCode } from "./financial-source-reason-codes.ts";
 
 export type InterestSource = "interest_expense" | "interest_paid" | "finance_costs";
 
@@ -164,4 +171,171 @@ export function isFinancialSectorName(
     rule.financialNameKeywords.some((k) => k !== "" && key.includes(nameKey(k))) ||
     rule.financialNameSuffixes.some((k) => k !== "" && key.endsWith(nameKey(k)))
   );
+}
+
+// ── Overseas verified-statement credit inputs (design §6.1, OV-F-07) ────────
+//
+// Reads ONLY the verified seam (A/B verified active dimensionless consolidated
+// monetary facts). Matches canonical IFRS account codes — no Korean account
+// name or KRW assumption. A missing input is "not available" with a reason;
+// no estimate is ever filled in.
+
+const OVERSEAS_OPERATING = "ifrs-full_ProfitLossFromOperatingActivities";
+const OVERSEAS_INTEREST = "ifrs-full_InterestExpense";
+const OVERSEAS_FINANCE_COSTS = "ifrs-full_FinanceCosts";
+const OVERSEAS_NET_INCOME = "ifrs-full_ProfitLoss";
+
+export interface OverseasCreditInterestYear {
+  fiscalYear: number;
+  currency: string;
+  operatingIncome: number | null;
+  interestExpense: number | null;
+  financeCosts: number | null;
+  netIncome: number | null;
+  /** operatingIncome / |interestExpense| (monetary, same currency/period). */
+  interestCoverage: number | null;
+}
+
+export interface OverseasCreditInterestResult {
+  available: boolean;
+  currency: string | null;
+  targetCurrency: string | null;
+  accountingStandard: string | null;
+  years: OverseasCreditInterestYear[];
+  reasonCode: FinancialSourceReasonCode | null;
+  reason: string | null;
+  fx: { rate: number; rateDate: string; sourceSeriesId: string } | null;
+}
+
+export interface OverseasCreditOptions {
+  /** Expected reporting currency; mismatch refuses with CURRENCY_MISMATCH. */
+  expectedCurrency?: string | null;
+  /** Convert outputs to this currency via the recorded-rate FX helper only. */
+  targetCurrency?: string | null;
+  asOfDate?: string | null;
+  opportunityId?: string;
+  runId?: string;
+}
+
+function isAnnual(f: StatementFactInput): boolean {
+  if (f.periodKind === "instant") return false;
+  if (f.fiscalPeriod === "FY") return true;
+  return f.durationDays !== null && f.durationDays >= 350 && f.durationDays <= 380;
+}
+
+export function readOverseasCreditInterestFacts(
+  db: Database,
+  companyId: string,
+  opts: OverseasCreditOptions = {},
+): OverseasCreditInterestResult {
+  const base: OverseasCreditInterestResult = {
+    available: false,
+    currency: null,
+    targetCurrency: null,
+    accountingStandard: null,
+    years: [],
+    reasonCode: null,
+    reason: null,
+    fx: null,
+  };
+  const facts = listEligibleStatementFacts(db, { companyId, monetaryOnly: true }).filter(isRatioEligible);
+  if (facts.length === 0) {
+    return { ...base, reason: "no verified overseas statement facts", reasonCode: null };
+  }
+  const currencies = [...new Set(facts.map((f) => f.currency))];
+  const standards = [...new Set(facts.map((f) => f.accountingStandard))];
+  const currency = currencies[0] ?? null;
+  if (currencies.length > 1) {
+    return {
+      ...base,
+      currency,
+      reasonCode: "CURRENCY_MISMATCH",
+      reason: "statement facts span multiple currencies (no conversion without a recorded rate)",
+    };
+  }
+  const expected = opts.expectedCurrency?.trim().toUpperCase() ?? null;
+  if (expected && currency !== expected) {
+    return { ...base, currency, reasonCode: "CURRENCY_MISMATCH", reason: `expected ${expected}, facts are ${currency}` };
+  }
+
+  const annual = facts.filter(isAnnual);
+  if (annual.length === 0) {
+    return { ...base, currency, accountingStandard: standards[0] ?? null, reasonCode: "PARTIAL_COVERAGE", reason: "no annual statement facts" };
+  }
+  const byYear = new Map<number, Record<string, StatementFactInput>>();
+  for (const f of annual) {
+    const slot = byYear.get(f.fiscalYear) ?? {};
+    const prev = slot[f.accountCode];
+    if (!prev || f.periodEnd > prev.periodEnd) slot[f.accountCode] = f;
+    byYear.set(f.fiscalYear, slot);
+  }
+  const amountOf = (f: StatementFactInput | undefined): number | null =>
+    f ? f.value * (f.unitScale || 1) : null;
+
+  let targetCurrency = currency;
+  let fx: { rate: number; rateDate: string; sourceSeriesId: string } | null = null;
+  const wanted = opts.targetCurrency?.trim().toUpperCase() ?? null;
+  let convertFactor = 1;
+  if (wanted && wanted !== currency) {
+    const conv = convertStatementAmount({
+      amount: 1,
+      fromCurrency: currency!,
+      toCurrency: wanted,
+      asOfDate: opts.asOfDate,
+      db,
+      opportunityId: opts.opportunityId,
+      runId: opts.runId,
+    });
+    if (!conv.ok) {
+      return {
+        ...base,
+        currency,
+        targetCurrency: wanted,
+        accountingStandard: standards[0] ?? null,
+        reasonCode: "FX_RATE_MISSING",
+        reason: conv.detail,
+      };
+    }
+    convertFactor = conv.rate;
+    fx = { rate: conv.rate, rateDate: conv.rateDate, sourceSeriesId: conv.sourceSeriesId };
+    targetCurrency = wanted;
+  }
+  const convert = (v: number | null): number | null => (v === null ? null : v * convertFactor);
+  const scale = (v: number | null): number | null => (v === null ? null : v / (convertFactor || 1));
+
+  const years: OverseasCreditInterestYear[] = [...byYear.keys()]
+    .sort((a, b) => b - a)
+    .map((year) => {
+      const slot = byYear.get(year)!;
+      const operatingRaw = amountOf(slot[OVERSEAS_OPERATING]);
+      const interestRaw = amountOf(slot[OVERSEAS_INTEREST]);
+      const financeRaw = amountOf(slot[OVERSEAS_FINANCE_COSTS]);
+      const netRaw = amountOf(slot[OVERSEAS_NET_INCOME]);
+      const interest = interestRaw ?? financeRaw;
+      const coverage =
+        operatingRaw !== null && interest !== null && Math.abs(interest) > 0
+          ? operatingRaw / Math.abs(interest)
+          : null;
+      return {
+        fiscalYear: year,
+        currency: targetCurrency ?? currency!,
+        operatingIncome: convert(operatingRaw),
+        interestExpense: convert(interest),
+        financeCosts: convert(financeRaw),
+        netIncome: convert(netRaw),
+        interestCoverage: coverage,
+      };
+    });
+  void scale;
+  const hasCoverage = years.some((y) => y.interestCoverage !== null);
+  return {
+    available: hasCoverage,
+    currency,
+    targetCurrency,
+    accountingStandard: standards[0] ?? null,
+    years,
+    reasonCode: hasCoverage ? null : "PARTIAL_COVERAGE",
+    reason: hasCoverage ? null : "operating income and interest expense not available for any year",
+    fx,
+  };
 }

@@ -61,7 +61,8 @@ import {
   factRowsToDartItems,
   syncCompanyFinancialFacts,
 } from "./dart-financial-facts.ts";
-import { deriveFinancialAnalysis } from "./company-financials.ts";
+import { deriveFinancialAnalysis, deriveOverseasFinancialAnalysis, type OverseasFinancialAnalysis } from "./company-financials.ts";
+import type { FinancialSourceReasonCode } from "./financial-source-reason-codes.ts";
 import {
   computeEvalScore,
   humanVerdictHashComponent,
@@ -565,6 +566,33 @@ function getRunRowItem(db: Database, itemId: string): DraftRunItemRow {
 // Financial draft.
 // ---------------------------------------------------------------------------------------------------------------
 
+export interface OverseasBrownfieldFinancialInput {
+  available: boolean;
+  currency: string | null;
+  accountingStandard: string | null;
+  analysis: OverseasFinancialAnalysis;
+  reasonCode: FinancialSourceReasonCode | null;
+  reason: string | null;
+}
+
+/**
+ * Verified overseas statement facts for the S6/S7 financial rubric (design
+ * §6.1): read only the seam, verified A/B facts only. Missing data returns
+ * `available: false` with a reason that keeps the verdict pending — never an
+ * estimate.
+ */
+export function readOverseasBrownfieldFinancialInput(db: Database, companyId: string): OverseasBrownfieldFinancialInput {
+  const analysis = deriveOverseasFinancialAnalysis(db, companyId);
+  return {
+    available: analysis.available,
+    currency: analysis.currency,
+    accountingStandard: analysis.accountingStandard,
+    analysis,
+    reasonCode: analysis.reasonCode,
+    reason: analysis.available ? null : (analysis.reason ?? "no verified overseas statement facts"),
+  };
+}
+
 async function financialDraft(
   c: Ctx,
   item: DraftRunItemRow,
@@ -596,12 +624,15 @@ async function financialDraft(
     now,
     apply: (version) => applyVersionToEvalState(db, { version, actor: c.actor, now: deps.now(), runId: c.runId }),
     produce: (): DraftVersionContent => {
-      const analysis = deriveFinancialAnalysis({
+      const dartAnalysis = deriveFinancialAnalysis({
         corpCode: facts.company.dart_corp_code ?? "",
         found: facts.rows.length > 0,
         items: factRowsToDartItems(facts.rows),
         yearly: [],
       } as Parameters<typeof deriveFinancialAnalysis>[0]);
+      // Overseas fallback: only when the DART path has no verified facts.
+      const overseas = !dartAnalysis.available ? readOverseasBrownfieldFinancialInput(db, companyId) : null;
+      const analysis = overseas?.available ? overseas.analysis : dartAnalysis;
       const items: EvalDraftPayload["items"] = pending.map((it) => {
         const d = draftFinancialVerdict(
           it.data_ref as Parameters<typeof draftFinancialVerdict>[0],

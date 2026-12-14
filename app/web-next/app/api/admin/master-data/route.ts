@@ -9,6 +9,7 @@ import { appendAudit } from "../../../../../../db/lib/access-control.ts";
 import { findMasterReferences } from "../../../../../../db/lib/master-refs.ts";
 import { ulid } from "../../../../../../db/lib/ulid.ts";
 import { authenticate, requireAdmin } from "../../../../lib/auth.ts";
+import { isKnownCountryIso2 } from "../../../../lib/country-taxonomy.ts";
 import { badRequest, fail, ok } from "../../../../lib/envelope.ts";
 
 // table → editable columns (id is immutable after create; POST generates a ULID when none is sent).
@@ -82,6 +83,24 @@ function validateFields(
   return { cols, vals };
 }
 
+// F-7 (design 2026-12-14-s1-single-source-pinning §6.4): the md_country free-text
+// write hole is closed at the admin route. Only an officially assigned ISO
+// 3166-1 alpha-2 code (uppercase two letters, present in country-taxonomy) may be
+// written; anything else is 400 invalid_iso_code and no master row is created.
+function validateCountryIso(tableName: string, fields: Record<string, unknown> | undefined): Response | null {
+  if (tableName !== "md_country") return null;
+  const raw = fields?.iso_code;
+  if (raw === undefined || raw === null || raw === "") return null;
+  const iso = typeof raw === "string" ? raw.trim() : String(raw);
+  if (!/^[A-Z]{2}$/.test(iso) || !isKnownCountryIso2(iso)) {
+    return badRequest(
+      "invalid_iso_code",
+      "iso_code must be an officially assigned ISO 3166-1 alpha-2 code (two uppercase letters, e.g. KR, US).",
+    );
+  }
+  return null;
+}
+
 export async function POST(request: Request) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
@@ -93,6 +112,8 @@ export async function POST(request: Request) {
   } | null;
   const table = tableOf(body?.table);
   if (!table) return badRequest("invalid_request", `table must be one of ${Object.keys(MASTER_TABLES).join(", ")}.`);
+  const isoError = validateCountryIso(table.name, body?.fields);
+  if (isoError) return isoError;
   const id = body?.id?.trim() || ulid();
   const { cols, vals } = validateFields(table.spec, body?.fields);
   if (cols.length === 0) return badRequest("invalid_request", "At least one field is required.");
@@ -122,6 +143,8 @@ export async function PUT(request: Request) {
   const table = tableOf(body?.table);
   if (!table) return badRequest("invalid_request", `table must be one of ${Object.keys(MASTER_TABLES).join(", ")}.`);
   if (!body?.id?.trim()) return badRequest("invalid_request", "id is required.");
+  const isoError = validateCountryIso(table.name, body.fields);
+  if (isoError) return isoError;
   const { cols, vals } = validateFields(table.spec, body.fields);
   if (cols.length === 0) return badRequest("invalid_request", "No editable fields supplied.");
   const db = getDb();

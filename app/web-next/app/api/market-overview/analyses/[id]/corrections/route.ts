@@ -17,6 +17,14 @@ import { buildCorrection } from "../../../../../../lib/sizing-correction.ts";
 import { prepareCorrection } from "../../../../../../lib/sizing-correction-request.ts";
 import { buildPropagationSummary, createPropagationItems } from "../../../../../../lib/sizing-propagation.ts";
 import { fail, ok } from "../../../../../../lib/envelope.ts";
+import { recordRunFailureSafe } from "../../../../../../lib/market-failure.ts";
+
+function failureCodeOf(violations: Array<{ code: string }>): string {
+  for (const code of ["SOURCE_COHERENCE", "COUNTRY_RECONCILIATION", "SECTION_SCOPE", "PIN_ANCHOR_MISMATCH", "SCOPE_COHERENCE"]) {
+    if (violations.some((v) => v.code === code)) return code;
+  }
+  return "matrix_inconsistent";
+}
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const prep = await prepareCorrection(request, params);
@@ -37,12 +45,35 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .filter((v): v is number => typeof v === "number" && Number.isFinite(v))
       .reduce((a, b) => a + b, 0);
     const tol = consistencyTolerances(matrix.regions.length, segmentsOf(matrix).length);
+    const industryRow = db.query("SELECT industry_id FROM market_sizing_analysis WHERE id = ?").get(analysisId) as {
+      industry_id: string;
+    } | null;
+    if (industryRow) {
+      recordRunFailureSafe(db, {
+        industryId: industryRow.industry_id,
+        analysisId,
+        code: failureCodeOf(outcome.violations),
+        route: "corrections",
+        detail: {
+          route: "corrections",
+          requester: spec.by,
+          base_version_no: baseVersionNo,
+          violations: outcome.violations,
+          warnings: outcome.warnings,
+          sections: outcome.sections,
+        },
+        baseVersionNo,
+        now: spec.at,
+      });
+    }
     return fail(
       422,
       "matrix_inconsistent",
       "The corrected matrix is not consistent, so nothing was saved. Check the violations below.",
       {
         violations: outcome.violations,
+        warnings: outcome.warnings,
+        sections: outcome.sections,
         anchor_total: matrix.anchor.total,
         cell_total: Math.round(cellTotal * 1e6) / 1e6,
         tolerances: { weight_sum: tol.weightSum, mix_sum: tol.mixSum, cell_sum: tol.cellSum },
@@ -96,6 +127,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       target: `${analysisId}:v${newVersionNo}`,
       now,
     });
+    if (outcome.unpinned) {
+      appendAudit(db, {
+        actor: spec.by,
+        action: "market_sizing_analysis.unpinned",
+        target: `${analysisId}:v${newVersionNo}#unpin`,
+        now,
+      });
+    }
     // 가치사슬 전파 항목 (design §6.3, 결정 5 조각 1 ①) — **같은 트랜잭션 안에서,
     // 모델 호출 없이**. A의 보정은 B의 저장 버전을 다시 쓰지 않는다: 알림 행만 만든다.
     // 갱신은 사람이 `/rerun`(+ propagation_item_id)으로 시작하고, 그 재분석은 A의
@@ -142,8 +181,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       version_no: newVersionNo,
       version_id: versionId,
       consistency: [],
+      warnings: outcome.warnings,
       changelog: outcome.changelog,
       corrections: outcome.matrix.corrections ?? [],
+      ...(outcome.unpinned ? { sourcePinning: { state: "unpinned", reason: outcome.unpinReason } } : {}),
     },
     201,
     { corrected: true },

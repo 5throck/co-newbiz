@@ -14,6 +14,8 @@ import { resolveTargetScope } from "../lib/target-default.ts";
 import { useAuth } from "../lib/auth-client.tsx";
 import { canWriteProject } from "../lib/project-write-access.ts";
 import { useTranslations } from "next-intl";
+import { StatementProvenancePanel } from "./StatementProvenancePanel.tsx";
+import type { ProvenanceFactViewInput, MissingStatementAccountViewInput } from "../lib/statement-provenance-view.ts";
 
 interface CompanySummary {
   id: string;
@@ -34,6 +36,13 @@ interface View {
   project: { id: string; project_no: string; track: string | null };
   company: CompanySummary | null;
   target: { target_id: string; name: string; role: string } | null;
+  overseas_financials?: {
+    available: boolean;
+    reason_code?: string | null;
+    reason?: string | null;
+    facts?: ProvenanceFactViewInput[];
+    missing?: MissingStatementAccountViewInput[];
+  } | null;
 }
 interface CompanyRow {
   id: string;
@@ -249,6 +258,13 @@ export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
                 )}
               </div>
             </section>
+          )}
+
+          {view.overseas_financials && (
+            <StatementProvenancePanel
+              facts={view.overseas_financials.facts ?? []}
+              missing={view.overseas_financials.missing ?? []}
+            />
           )}
 
           {isBrownfield && (
