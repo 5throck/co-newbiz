@@ -47,9 +47,11 @@ describe("computeSynergyScore", () => {
   });
 
   test("piecewise mature-market curve: 5.7% CAGR is NOT flattened to zero", () => {
-    const r = computeSynergyScore(baseInputs({
-      markets: [{ industry: "유압식 브레이커", cagr: 0.057, relatedIndustries: ["특수강 단조"] }],
-    }));
+    const r = computeSynergyScore(
+      baseInputs({
+        markets: [{ industry: "유압식 브레이커", cagr: 0.057, relatedIndustries: ["특수강 단조"] }],
+      }),
+    );
     const mkt = r.factors.find((f) => f.key === "market_attractiveness")!;
     expect(mkt.value).toBeCloseTo((0.057 / 0.08) * 50, 1); // ≈ 35.6
     expect(mkt.value).toBeGreaterThan(30);
@@ -76,12 +78,19 @@ describe("computeSynergyScore", () => {
     // score is a weighted AVERAGE bounded by the max factor value (100), and the
     // engine clamps regardless. With market/scope/capability all at 100 and the
     // other two factors excluded, the score must be exactly 100 — not more.
-    const r = computeSynergyScore(baseInputs({
-      capabilityCoverage: 100,
-      profile: { industryExposure: [], strengths: [], ratios: [] }, // industry·재무 팩터 제외
-      markets: [{ industry: "휴머노이드 로봇", cagr: 0.5, relatedIndustries: [] }], // scope 직접 일치 → 100
-    }));
-    expect(r.factors.filter((f) => f.value !== null).map((f) => f.key).sort()).toEqual(["capability_coverage", "market_attractiveness", "scope_match"]);
+    const r = computeSynergyScore(
+      baseInputs({
+        capabilityCoverage: 100,
+        profile: { industryExposure: [], strengths: [], ratios: [] }, // industry·재무 팩터 제외
+        markets: [{ industry: "휴머노이드 로봇", cagr: 0.5, relatedIndustries: [] }], // scope 직접 일치 → 100
+      }),
+    );
+    expect(
+      r.factors
+        .filter((f) => f.value !== null)
+        .map((f) => f.key)
+        .sort(),
+    ).toEqual(["capability_coverage", "market_attractiveness", "scope_match"]);
     expect(r.factors.filter((f) => f.value !== null).every((f) => f.value === 100)).toBe(true);
     expect(r.score).toBe(100);
     // The renormalized weights the panel displays always sum to exactly 1 —
@@ -92,15 +101,19 @@ describe("computeSynergyScore", () => {
     // And a mixed case (only 일치도 at 100) stays far below the ceiling.
     const mixed = computeSynergyScore(baseInputs({ capabilityCoverage: 40 }));
     expect(mixed.score).toBeLessThan(100);
-    expect(mixed.score).toBe(Math.round(mixed.factors.filter((f) => f.value !== null).reduce((s, f) => s + (f.value as number) * f.weight, 0)));
+    expect(mixed.score).toBe(
+      Math.round(mixed.factors.filter((f) => f.value !== null).reduce((s, f) => s + (f.value as number) * f.weight, 0)),
+    );
   });
 
   test("fail-closed: fewer than 2 usable factors → null score with missing list", () => {
-    const r = computeSynergyScore(baseInputs({
-      opportunity: { market_scope: null, value_chain_node: null, name: "op" },
-      profile: null,
-      markets: [],
-    }));
+    const r = computeSynergyScore(
+      baseInputs({
+        opportunity: { market_scope: null, value_chain_node: null, name: "op" },
+        profile: null,
+        markets: [],
+      }),
+    );
     expect(r.score).toBeNull();
     expect(r.missing.length).toBeGreaterThan(0);
   });
@@ -117,9 +130,11 @@ describe("computeSynergyScore", () => {
 
   test("scope match: direct industry-name match scores 100, unrelated scores lower", () => {
     const direct = computeSynergyScore(baseInputs());
-    const indirect = computeSynergyScore(baseInputs({
-      opportunity: { market_scope: "해운물류", value_chain_node: null, name: "op" },
-    }));
+    const indirect = computeSynergyScore(
+      baseInputs({
+        opportunity: { market_scope: "해운물류", value_chain_node: null, name: "op" },
+      }),
+    );
     const dScope = direct.factors.find((f) => f.key === "scope_match")!.value!;
     const iScope = indirect.factors.find((f) => f.key === "scope_match")!.value!;
     expect(dScope).toBe(100);
@@ -128,12 +143,14 @@ describe("computeSynergyScore", () => {
 
   test("high leverage penalizes financial capacity", () => {
     const strong = computeSynergyScore(baseInputs()).factors.find((f) => f.key === "financial_capacity")!.value!;
-    const weak = computeSynergyScore(baseInputs({
-      profile: {
-        industryExposure: ["반도체"],
-        ratios: [{ year: "2025", debtRatio: 1.2, roe: 0.01, operatingMargin: 0.01 }],
-      },
-    })).factors.find((f) => f.key === "financial_capacity")!.value!;
+    const weak = computeSynergyScore(
+      baseInputs({
+        profile: {
+          industryExposure: ["반도체"],
+          ratios: [{ year: "2025", debtRatio: 1.2, roe: 0.01, operatingMargin: 0.01 }],
+        },
+      }),
+    ).factors.find((f) => f.key === "financial_capacity")!.value!;
     expect(weak).toBeLessThan(strong);
   });
 });
@@ -143,8 +160,10 @@ describe("computeSynergyScore", () => {
 // note, never clamped to a fabricated 0/100.
 describe("market_attractiveness fail-closed guard (item C)", () => {
   const INVALID_NOTE = "성장률 비정상/비양수 — 시장 매력도 팩터 미반영";
-  const mk = (cagr: number | null) => baseInputs({ markets: [{ industry: "원자력 발전소 핵심 부품", cagr, relatedIndustries: [] }] });
-  const marketFactor = (cagr: number | null) => computeSynergyScore(mk(cagr)).factors.find((f) => f.key === "market_attractiveness")!;
+  const mk = (cagr: number | null) =>
+    baseInputs({ markets: [{ industry: "원자력 발전소 핵심 부품", cagr, relatedIndustries: [] }] });
+  const marketFactor = (cagr: number | null) =>
+    computeSynergyScore(mk(cagr)).factors.find((f) => f.key === "market_attractiveness")!;
 
   test.each([
     ["null cagr", null],
@@ -169,11 +188,13 @@ describe("market_attractiveness fail-closed guard (item C)", () => {
   });
 
   test("fewer than MIN_FACTORS usable factors remain → null score with the invalid note listed", () => {
-    const r = computeSynergyScore(baseInputs({
-      opportunity: { market_scope: null, value_chain_node: null, name: "op" },
-      profile: null,
-      markets: [{ industry: "원자력 발전소 핵심 부품", cagr: -1.0, relatedIndustries: [] }],
-    }));
+    const r = computeSynergyScore(
+      baseInputs({
+        opportunity: { market_scope: null, value_chain_node: null, name: "op" },
+        profile: null,
+        markets: [{ industry: "원자력 발전소 핵심 부품", cagr: -1.0, relatedIndustries: [] }],
+      }),
+    );
     expect(r.score).toBeNull();
     expect(r.missing).toContain(INVALID_NOTE);
     expect(r.missing.join()).toContain("최소");
@@ -186,9 +207,13 @@ describe("market_attractiveness fail-closed guard (item C)", () => {
     expect(f.weight).toBeCloseTo(MARKET_BASE_WEIGHT / 0.55, 5);
     expect(f.note).toBe("원자력 발전소 핵심 부품 성장률 36.00% → 정규화 100/100");
     // existing expected value on the below-midpoint segment (pins the curve)
-    expect(computeSynergyScore(baseInputs({
-      markets: [{ industry: "유압식 브레이커", cagr: 0.057, relatedIndustries: ["특수강 단조"] }],
-    })).factors.find((f2) => f2.key === "market_attractiveness")!.value).toBeCloseTo((0.057 / 0.08) * 50, 1);
+    expect(
+      computeSynergyScore(
+        baseInputs({
+          markets: [{ industry: "유압식 브레이커", cagr: 0.057, relatedIndustries: ["특수강 단조"] }],
+        }),
+      ).factors.find((f2) => f2.key === "market_attractiveness")!.value,
+    ).toBeCloseTo((0.057 / 0.08) * 50, 1);
   });
 });
 

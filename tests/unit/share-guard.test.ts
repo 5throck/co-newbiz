@@ -38,23 +38,53 @@ let projectId = "";
 
 function makeGreenfieldProject(): string {
   const oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, capability_gap_json, market_size_krw_m, growth_rate) VALUES (?,?,?,?,?,?,?,?,?)",
-    [oppId, "share opp", "scope", "selected", ACTOR, NOW, JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }), 80000, 0.06]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)", [ulid(), oppId, "greenfield", "r", ACTOR, NOW]);
+  db.run(
+    "INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, capability_gap_json, market_size_krw_m, growth_rate) VALUES (?,?,?,?,?,?,?,?,?)",
+    [
+      oppId,
+      "share opp",
+      "scope",
+      "selected",
+      ACTOR,
+      NOW,
+      JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }),
+      80000,
+      0.06,
+    ],
+  );
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)",
+    [ulid(), oppId, "greenfield", "r", ACTOR, NOW],
+  );
   for (const gate of ["screening", "pre_fs"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", oppId, gate, "go", "t", ACTOR, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", oppId, gate, "go", "t", ACTOR, NOW],
+    );
   }
-  db.run("INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at, business_case_lines_json) VALUES (?,?,?,?,?,?,?,?,?)",
-    [ulid(), oppId, "s", "a", "r", ACTOR, NOW, NOW, null]);
+  db.run(
+    "INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at, business_case_lines_json) VALUES (?,?,?,?,?,?,?,?,?)",
+    [ulid(), oppId, "s", "a", "r", ACTOR, NOW, NOW, null],
+  );
   return promoteOpportunity(oppId, { promotedBy: ACTOR, needToKnowBasis: "t" }).project.id;
 }
 const p50Row = (pid: string, scenario = "base") =>
-  db.query("SELECT note FROM valuation_simulation WHERE project_id = ? AND scenario = ? AND percentile = 'p50' ORDER BY created_at DESC, id DESC").get(pid, scenario) as { note: string };
+  db
+    .query(
+      "SELECT note FROM valuation_simulation WHERE project_id = ? AND scenario = ? AND percentile = 'p50' ORDER BY created_at DESC, id DESC",
+    )
+    .get(pid, scenario) as { note: string };
 const params = (pid: string, p: Record<string, number>, rationale: string) =>
   gen.recordBusinessCaseParams(db, { projectId: pid, params: p as never, rationale, actor: ACTOR });
 
 beforeAll(async () => {
-  await createUser(db, { userId: ACTOR, role: "analyst", password: "pw-share-analyst-12", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ACTOR,
+    role: "analyst",
+    password: "pw-share-analyst-12",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ACTOR, approvedBy: "test", now: NOW });
   projectId = makeGreenfieldProject();
 });
@@ -105,13 +135,28 @@ describe("resolveRatioGuardFlag (read model over the stored snapshot)", () => {
   test("null without a model, null on unparsable JSON, tripped flag on a real snapshot", () => {
     expect(sg.resolveRatioGuardFlag(db, "no-such-project")).toBeNull();
     const modelId = ulid();
-    db.run("INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at, inputs_json) VALUES (?,?,?,?,?,?,?,?)",
-      [modelId, projectId, "valuation", "junk", 5, ACTOR, NOW, "{not json"]);
+    db.run(
+      "INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at, inputs_json) VALUES (?,?,?,?,?,?,?,?)",
+      [modelId, projectId, "valuation", "junk", 5, ACTOR, NOW, "{not json"],
+    );
     expect(sg.resolveRatioGuardFlag(db, projectId)).toBeNull();
     // a snapshot the guard trips on: y1 3000 / inv 100 = 30x
     const snapId = ulid();
-    db.run("INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at, inputs_json) VALUES (?,?,?,?,?,?,?,?)",
-      [snapId, projectId, "valuation", "tripper", 5, ACTOR, NOW, JSON.stringify({ cases: [{ drivers: { revenue_y1: { value: 3000 }, initial_investment: { value: 100, source: "ratio" } } }] })]);
+    db.run(
+      "INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at, inputs_json) VALUES (?,?,?,?,?,?,?,?)",
+      [
+        snapId,
+        projectId,
+        "valuation",
+        "tripper",
+        5,
+        ACTOR,
+        NOW,
+        JSON.stringify({
+          cases: [{ drivers: { revenue_y1: { value: 3000 }, initial_investment: { value: 100, source: "ratio" } } }],
+        }),
+      ],
+    );
     const flag = sg.resolveRatioGuardFlag(db, projectId)!;
     expect(flag.tripped).toBe(true);
     expect(flag.ratio).toBeCloseTo(30, 5);
@@ -122,8 +167,19 @@ describe("resolveRatioGuardFlag (read model over the stored snapshot)", () => {
     expect(flag.label).toContain("점검"); // check-the-anchor wording
     // below the line: recorded but not tripped
     const calmId = ulid();
-    db.run("INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at, inputs_json) VALUES (?,?,?,?,?,?,?,?)",
-      [calmId, projectId, "valuation", "calm", 5, ACTOR, NOW, JSON.stringify({ cases: [{ drivers: { revenue_y1: { value: 3000 }, initial_investment: { value: 200 } } }] })]);
+    db.run(
+      "INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at, inputs_json) VALUES (?,?,?,?,?,?,?,?)",
+      [
+        calmId,
+        projectId,
+        "valuation",
+        "calm",
+        5,
+        ACTOR,
+        NOW,
+        JSON.stringify({ cases: [{ drivers: { revenue_y1: { value: 3000 }, initial_investment: { value: 200 } } }] }),
+      ],
+    );
     const calm = sg.resolveRatioGuardFlag(db, projectId)!; // latest created wins
     expect(calm.tripped).toBe(false);
     expect(calm.ratio).toBeCloseTo(15, 5);
@@ -140,7 +196,11 @@ describe("end-to-end generation", () => {
     // the year-1 revenue driver labels the share as unsourced too
     expect(row.note).toContain("capture_source=기본값");
     // p05/p95 share the note string (it describes the run, not the point)
-    const p05 = db.query("SELECT note FROM valuation_simulation WHERE project_id = ? AND scenario = 'base' AND percentile = 'p05' ORDER BY created_at DESC, id DESC").get(projectId) as { note: string };
+    const p05 = db
+      .query(
+        "SELECT note FROM valuation_simulation WHERE project_id = ? AND scenario = 'base' AND percentile = 'p05' ORDER BY created_at DESC, id DESC",
+      )
+      .get(projectId) as { note: string };
     expect(p05.note).toBe(row.note);
   });
 

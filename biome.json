@@ -82,7 +82,9 @@
         "app/web-next/components/AppShell.tsx",
         "app/web-next/app/flows/flow-graph.tsx",
         "app/web-next/app/flows/ledger-view.tsx",
-        "app/web-next/lib/business-goals-view.ts"
+        "app/web-next/lib/business-goals-view.ts",
+        "app/web-next/components/stages/route-decision/EvalTab.tsx",
+        "tests/unit/s8-copy-path-golden.test.ts"
       ],
       "formatter": { "enabled": false }
     }

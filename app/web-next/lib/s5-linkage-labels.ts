@@ -35,16 +35,29 @@ export function s5LinkageOf(basis: InvestmentBasisKey, path: "copy" | "pinned" |
 
 const pct0 = (v: number): string => formatPct(v);
 
-export interface RatioAssumptions { opexRatio: number; capexRatio: number; initialInvestmentRatio: number }
+export interface RatioAssumptions {
+  opexRatio: number;
+  capexRatio: number;
+  initialInvestmentRatio: number;
+}
 
-export interface PinLabelInput { id: string; pinnedAt: string }
+export interface PinLabelInput {
+  id: string;
+  pinnedAt: string;
+}
 
-export interface S5LinePart { key: string; params: Record<string, string> }
+export interface S5LinePart {
+  key: string;
+  params: Record<string, string>;
+}
 
 /** (a) investment source line of the status block — emit a catalog key + params; resolve through t() at render. */
 export function s5SourceLineParts(link: S5Linkage, pin: PinLabelInput | null, ratios: RatioAssumptions): S5LinePart {
   if (link === "pinned" && pin) {
-    return { key: "components.s5Linkage.sourcePinned", params: { p1: pin.id.slice(-8), p2: pin.pinnedAt.slice(0, 10) } };
+    return {
+      key: "components.s5Linkage.sourcePinned",
+      params: { p1: pin.id.slice(-8), p2: pin.pinnedAt.slice(0, 10) },
+    };
   }
   if (link === "ratio") {
     return {
@@ -84,7 +97,11 @@ export interface S5LinkageContext {
  * `detail` is the one-line reason shown next to a single status chip (chip text = `S5 값` / `가정값`);
  * `text` is the same content as one sentence for places without a chip.
  */
-export interface S5LinkageCell { kind: "s5" | "assumed"; detail: string; text: string }
+export interface S5LinkageCell {
+  kind: "s5" | "assumed";
+  detail: string;
+  text: string;
+}
 
 const PNL_REASON = "s5_pnl 기준(슬라이스 2)에서 S5 계획 줄로 대체";
 const PNL_OPEX = "계획이 있는 연도의 인건비·운영비·정부R&D; 없는 연도는 가동률 반영 매출 x 비율";
@@ -92,7 +109,11 @@ const PNL_CAPEX = "계획이 있는 연도의 설비투자; 계획 기간 외는
 const PNL_INITIAL = "출시 전(start-year 0) 투자 합계를 year-0로 무할인 계상";
 
 const s5Cell = (detail: string): S5LinkageCell => ({ kind: "s5", detail, text: `S5 값 (${detail})` });
-const assumedCell = (reason: string, prefix = "S5 미연동 — "): S5LinkageCell => ({ kind: "assumed", detail: `${prefix}${reason}`, text: `가정값 (${prefix}${reason})` });
+const assumedCell = (reason: string, prefix = "S5 미연동 — "): S5LinkageCell => ({
+  kind: "assumed",
+  detail: `${prefix}${reason}`,
+  text: `가정값 (${prefix}${reason})`,
+});
 
 /** `S5 연동` cell of one parameter row. */
 export function s5ParamLinkage(key: S5ParamKey, ctx: S5LinkageContext): S5LinkageCell {
@@ -112,17 +133,17 @@ export function s5ParamLinkage(key: S5ParamKey, ctx: S5LinkageContext): S5Linkag
       return ctx.basis === "s5_pnl"
         ? s5Cell(ctx.planCapexZero ? `${PNL_CAPEX} — 단, 계획에 설비투자 줄이 없습니다 (S5 값 (0))` : PNL_CAPEX)
         : linked
-          ? (ctx.planCapexZero
+          ? ctx.planCapexZero
             ? s5Cell("계획이 있는 연도의 설비투자; 없는 연도는 비율 — 단, 계획에 설비투자 줄이 없습니다")
-            : s5Cell("계획이 있는 연도의 설비투자; 없는 연도는 비율"))
+            : s5Cell("계획이 있는 연도의 설비투자; 없는 연도는 비율")
           : assumedCell(PNL_REASON);
     case "initial":
       return ctx.basis === "s5_pnl"
         ? s5Cell(ctx.planCapexZero ? `${PNL_INITIAL} — 출시 전 투자 미지정 (0)` : PNL_INITIAL)
         : linked
-          ? (ctx.planCapexZero
+          ? ctx.planCapexZero
             ? s5Cell("S5 계획 1차년도 집행액을 year-0로 계상 — 단, 계획에 설비투자 줄이 없어 0입니다")
-            : s5Cell("S5 계획 1차년도 집행액을 year-0로 계상"))
+            : s5Cell("S5 계획 1차년도 집행액을 year-0로 계상")
           : assumedCell(PNL_REASON);
     case "sigma":
       return assumedCell("슬라이스 3에서 S5 시뮬레이션 반영");
@@ -132,7 +153,10 @@ export function s5ParamLinkage(key: S5ParamKey, ctx: S5LinkageContext): S5Linkag
       const m = ctx.s8Iterations;
       const q = m / n;
       const reuse = Number.isInteger(q) ? String(q) : `약 ${(Math.round(q * 10) / 10).toLocaleString("ko-KR")}`;
-      return assumedCell(`S5 실행 ${n.toLocaleString("ko-KR")}회 / S8 ${m.toLocaleString("ko-KR")}회 — 한 표본 ${reuse}회 재사용`, "");
+      return assumedCell(
+        `S5 실행 ${n.toLocaleString("ko-KR")}회 / S8 ${m.toLocaleString("ko-KR")}회 — 한 표본 ${reuse}회 재사용`,
+        "",
+      );
     }
     case "ramp":
       return assumedCell("사람이 입력(S5 인력 투입 일정과 다른 개념)");

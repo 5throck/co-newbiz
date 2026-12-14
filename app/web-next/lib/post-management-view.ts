@@ -13,7 +13,13 @@ import { kt, rt, type I18nText } from "./execution-baseline-view.ts";
 export type { BaselineVarianceView };
 
 export interface PostManagementApplicability {
-  route: { track: string | null; sub_track: string | null; origin: string | null; case_type: string | null; basis: string };
+  route: {
+    track: string | null;
+    sub_track: string | null;
+    origin: string | null;
+    case_type: string | null;
+    basis: string;
+  };
   portfolio_venture_monitoring: boolean;
   integration_monitoring: boolean;
   partnership_monitoring: boolean;
@@ -22,12 +28,30 @@ export interface PostManagementApplicability {
 }
 
 export interface RampUpMeasure {
-  section: string; measure_key: string; venture_class: string; target_value: string | null; actual_value: string | null; status: string;
+  section: string;
+  measure_key: string;
+  venture_class: string;
+  target_value: string | null;
+  actual_value: string | null;
+  status: string;
 }
 export interface RampUpGoal {
-  goal_id: string; metric_key: string; label: string | null; direction: string; target_value: number; judgement: string; reference_only: true;
+  goal_id: string;
+  metric_key: string;
+  label: string | null;
+  direction: string;
+  target_value: number;
+  judgement: string;
+  reference_only: true;
 }
-export interface VentureClassOverrideEntry { review_cycle: string; before: string; after: string; note: string | null; by: string; at: string }
+export interface VentureClassOverrideEntry {
+  review_cycle: string;
+  before: string;
+  after: string;
+  note: string | null;
+  by: string;
+  at: string;
+}
 export interface EffectiveVentureClassView {
   default: string | null;
   effective: string | null;
@@ -44,8 +68,17 @@ export interface GreenfieldRampUp {
   gate_blocking: false;
 }
 export interface IntegrationMonitoring {
-  synergy: { certifications: number; latest: { id: string; run_rate_bp: number; sustained_quarters: number; signed_at: string } | null };
-  key_talent: { total: number; active: number; departed_regretted: number; departed_planned: number; retention_pct: number | null };
+  synergy: {
+    certifications: number;
+    latest: { id: string; run_rate_bp: number; sustained_quarters: number; signed_at: string } | null;
+  };
+  key_talent: {
+    total: number;
+    active: number;
+    departed_regretted: number;
+    departed_planned: number;
+    retention_pct: number | null;
+  };
   recommended: true;
 }
 export interface PartnershipMonitoring {
@@ -102,11 +135,13 @@ export function applicableItems(
   }));
 }
 
-export const isGreenfieldRampUp = (v: PostManagementView | null): v is PostManagementView & { greenfield_ramp_up: GreenfieldRampUp } =>
-  !!v && v.greenfield_ramp_up !== null;
+export const isGreenfieldRampUp = (
+  v: PostManagementView | null,
+): v is PostManagementView & { greenfield_ramp_up: GreenfieldRampUp } => !!v && v.greenfield_ramp_up !== null;
 
 /** i18n: venture class -> `common.ventureClass.*` (unknown ids pass through raw). */
-export const ventureClassI18n = (cls: string | null): I18nText => (cls ? kt(VENTURE_CLASS_I18N_KEY[cls] ?? cls) : rt("—"));
+export const ventureClassI18n = (cls: string | null): I18nText =>
+  cls ? kt(VENTURE_CLASS_I18N_KEY[cls] ?? cls) : rt("—");
 export const VENTURE_CLASS_I18N_KEY: Record<string, string> = {
   driving: "common.ventureClass.driving",
   enabling: "common.ventureClass.enabling",
@@ -120,7 +155,8 @@ export const GOAL_JUDGEMENT_I18N_KEY: Record<string, string> = {
   deviation: "common.goalJudgement.deviation",
   insufficient_evidence: "common.goalJudgement.insufficient_evidence",
 };
-export const goalJudgementI18n = (judgement: string): I18nText => kt(GOAL_JUDGEMENT_I18N_KEY[judgement] ?? GOAL_JUDGEMENT_I18N_KEY.not_judged);
+export const goalJudgementI18n = (judgement: string): I18nText =>
+  kt(GOAL_JUDGEMENT_I18N_KEY[judgement] ?? GOAL_JUDGEMENT_I18N_KEY.not_judged);
 
 export const goalJudgementMeta = (judgement: string): { icon: string; cls: string } => {
   if (judgement === "on_target") return { icon: "●", cls: "status-green" };
@@ -159,24 +195,41 @@ export interface PolicyMigrationApplies {
   pmi_tab: boolean;
 }
 /** migration_note is a <=120 char summary; the full text lives in the append-only record, identified by migration_note_hash. */
-export interface PolicyMigrationEntry { actor: string; at: string; completed_stages: string[]; migration_note: string; migration_note_hash?: string | null }
+export interface PolicyMigrationEntry {
+  actor: string;
+  at: string;
+  completed_stages: string[];
+  migration_note: string;
+  migration_note_hash?: string | null;
+}
 export interface PolicyMigrationView {
   applies: PolicyMigrationApplies;
   completed_stages: string[];
   entry: PolicyMigrationEntry | null;
 }
 
-export interface MigrationPreviewRow { /** stable row id (the label is an I18nText now). */ id: string; label: I18nText; applies: boolean; text: I18nText }
+export interface MigrationPreviewRow {
+  /** stable row id (the label is an I18nText now). */ id: string;
+  label: I18nText;
+  applies: boolean;
+  text: I18nText;
+}
 
 /** What ADR-0161 applies to this project — render strings as I18nText. */
 export function migrationPreview(a: PolicyMigrationApplies, completedStages: string[]): MigrationPreviewRow[] {
   const done = (s: string) => completedStages.includes(s);
   const baselineApplies = a.greenfield_execution_baseline === "applies";
   const baselineText = baselineApplies
-    ? done("S11") ? kt("common.pmMigration.baselineDone") : kt("common.pmMigration.baselineBlocking")
-    : a.greenfield_execution_baseline === "needs_classification" ? kt("common.pmMigration.needsClassification") : kt("common.pmMigration.notApplicable");
+    ? done("S11")
+      ? kt("common.pmMigration.baselineDone")
+      : kt("common.pmMigration.baselineBlocking")
+    : a.greenfield_execution_baseline === "needs_classification"
+      ? kt("common.pmMigration.needsClassification")
+      : kt("common.pmMigration.notApplicable");
   const item = (id: string, key: string, applies: boolean) => ({
-    id, label: kt(PM_ITEM_KEY[key]), applies,
+    id,
+    label: kt(PM_ITEM_KEY[key]),
+    applies,
     text: applies ? kt("common.pmMigration.s12RecommendedNoGate") : kt("common.pmMigration.notApplied"),
   });
   return [
@@ -184,7 +237,12 @@ export function migrationPreview(a: PolicyMigrationApplies, completedStages: str
     item("portfolio", "portfolio_venture_monitoring", a.portfolio_venture_monitoring),
     item("integration", "integration_monitoring", a.integration_monitoring),
     item("partnership", "partnership_monitoring", a.partnership_monitoring),
-    { id: "pmi", label: kt("common.pmMigration.pmiScreenLabel"), applies: a.pmi_tab, text: a.pmi_tab ? kt("common.pmMigration.pmiKept") : kt("common.pmMigration.pmiHidden") },
+    {
+      id: "pmi",
+      label: kt("common.pmMigration.pmiScreenLabel"),
+      applies: a.pmi_tab,
+      text: a.pmi_tab ? kt("common.pmMigration.pmiKept") : kt("common.pmMigration.pmiHidden"),
+    },
   ];
 }
 
@@ -196,7 +254,10 @@ export function validateMigrationNote(raw: string, max = 2000): string | null {
 }
 
 /** Whether to offer the migration form: lead, no earlier entry. */
-export function migrationFormState(isLead: boolean, entry: PolicyMigrationEntry | null): "hidden" | "recorded" | "form" {
+export function migrationFormState(
+  isLead: boolean,
+  entry: PolicyMigrationEntry | null,
+): "hidden" | "recorded" | "form" {
   if (!isLead) return "hidden";
   return entry ? "recorded" : "form";
 }
@@ -235,13 +296,21 @@ export interface ScorecardFormState {
 }
 
 export const emptyMeasureDraft = (uid: string): MeasureDraft => ({
-  uid, measure_key: "", custom_goal: "", value: "", target_value: "", status: "on_target", evidence_ref: "", observed_at: "",
+  uid,
+  measure_key: "",
+  custom_goal: "",
+  value: "",
+  target_value: "",
+  status: "on_target",
+  evidence_ref: "",
+  observed_at: "",
 });
 
 /** Whether the chosen class differs from the sub-track default (then a note is required and the override is audited). */
 export const isVentureOverride = (selected: string, def: string | null) => !!def && !!selected && selected !== def;
 
-export const resolvedMeasureKey = (m: MeasureDraft) => (m.measure_key === CUSTOM_GOAL_OPTION ? `goal:${m.custom_goal.trim()}` : m.measure_key);
+export const resolvedMeasureKey = (m: MeasureDraft) =>
+  m.measure_key === CUSTOM_GOAL_OPTION ? `goal:${m.custom_goal.trim()}` : m.measure_key;
 
 /** "" -> null; otherwise a finite number or NaN (invalid). */
 function parseNum(raw: string): number | null {
@@ -255,7 +324,14 @@ export interface ScorecardPayload {
   review_cycle: string;
   venture_class?: string;
   note?: string;
-  measures: Array<{ measure_key: string; value: number | null; target_value: number | null; status: string; evidence_ref: string; observed_at?: string }>;
+  measures: Array<{
+    measure_key: string;
+    value: number | null;
+    target_value: number | null;
+    status: string;
+    evidence_ref: string;
+    observed_at?: string;
+  }>;
 }
 
 /** Validate the form (mirrors server rules) and build the request body. Errors are Korean strings. */
@@ -271,14 +347,16 @@ export function buildScorecardPayload(
   if (override && !note) errors.push("벤처 클래스를 기본값과 다르게 기록하려면 사유(note)가 필요합니다."); // INTERIM-WORDING
   if (note.length > SCORECARD_FORM_LIMITS.note) errors.push(`사유는 ${SCORECARD_FORM_LIMITS.note}자 이하여야 합니다.`);
   if (f.measures.length === 0) errors.push("측정 지표를 한 개 이상 추가하세요.");
-  if (f.measures.length > SCORECARD_FORM_LIMITS.measures * 2) errors.push(`측정 지표는 최대 ${SCORECARD_FORM_LIMITS.measures * 2}개입니다.`);
+  if (f.measures.length > SCORECARD_FORM_LIMITS.measures * 2)
+    errors.push(`측정 지표는 최대 ${SCORECARD_FORM_LIMITS.measures * 2}개입니다.`);
   const seen = new Set<string>();
   const measures: ScorecardPayload["measures"] = [];
   f.measures.forEach((m, i) => {
     const at = `${i + 1}번째 지표`;
     const key = resolvedMeasureKey(m);
     if (!m.measure_key) errors.push(`${at}: 지표 키를 선택하세요.`);
-    else if (m.measure_key === CUSTOM_GOAL_OPTION && !GOAL_KEY_RE.test(key)) errors.push(`${at}: 사업 목표 키는 goal:소문자_숫자_밑줄 형식이어야 합니다.`);
+    else if (m.measure_key === CUSTOM_GOAL_OPTION && !GOAL_KEY_RE.test(key))
+      errors.push(`${at}: 사업 목표 키는 goal:소문자_숫자_밑줄 형식이어야 합니다.`);
     else if (seen.has(key)) errors.push(`${at}: 지표 키 '${key}'가 중복되었습니다.`);
     if (key) seen.add(key);
     const value = parseNum(m.value);
@@ -286,20 +364,31 @@ export function buildScorecardPayload(
     if (Number.isNaN(value)) errors.push(`${at}: 실적은 숫자여야 합니다.`);
     if (Number.isNaN(target)) errors.push(`${at}: 목표는 숫자여야 합니다.`);
     if (!(MEASURE_STATUS_VALUES as readonly string[]).includes(m.status)) errors.push(`${at}: 상태를 선택하세요.`);
-    else if (m.status !== "insufficient_evidence" && (value === null || target === null)) errors.push(`${at}: 실적·목표가 없으면 상태는 '근거 부족'이어야 합니다.`);
+    else if (m.status !== "insufficient_evidence" && (value === null || target === null))
+      errors.push(`${at}: 실적·목표가 없으면 상태는 '근거 부족'이어야 합니다.`);
     const ev = m.evidence_ref.trim();
-    if (!ev || ev.length > SCORECARD_FORM_LIMITS.evidence_ref || !isValidEvidenceRefText(ev)) errors.push(`${at}: 증적 참조는 ${EVIDENCE_REF_HINT}이어야 합니다.`);
+    if (!ev || ev.length > SCORECARD_FORM_LIMITS.evidence_ref || !isValidEvidenceRefText(ev))
+      errors.push(`${at}: 증적 참조는 ${EVIDENCE_REF_HINT}이어야 합니다.`);
     const obs = m.observed_at.trim();
     if (obs && !/^\d{4}-\d{2}-\d{2}$/.test(obs)) errors.push(`${at}: 관측일은 YYYY-MM-DD 형식이어야 합니다.`);
     measures.push({
-      measure_key: key, value: Number.isNaN(value) ? null : value, target_value: Number.isNaN(target) ? null : target,
-      status: m.status, evidence_ref: ev, ...(obs ? { observed_at: obs } : {}),
+      measure_key: key,
+      value: Number.isNaN(value) ? null : value,
+      target_value: Number.isNaN(target) ? null : target,
+      status: m.status,
+      evidence_ref: ev,
+      ...(obs ? { observed_at: obs } : {}),
     });
   });
   if (errors.length > 0) return { ok: false, errors };
   return {
     ok: true,
-    payload: { review_cycle: cycle, ...(f.venture_class ? { venture_class: f.venture_class } : {}), ...(note ? { note } : {}), measures },
+    payload: {
+      review_cycle: cycle,
+      ...(f.venture_class ? { venture_class: f.venture_class } : {}),
+      ...(note ? { note } : {}),
+      measures,
+    },
   };
 }
 
@@ -326,7 +415,11 @@ export const SCORECARD_ERROR_LABEL: Record<string, string> = {
 }; // INTERIM-WORDING
 
 /** Korean message for a scorecard POST failure. The server detail is appended for invalid_request only (it names the offending field). */
-export function scorecardErrorText(code: string | undefined, status: number | undefined, message: string | undefined): string {
+export function scorecardErrorText(
+  code: string | undefined,
+  status: number | undefined,
+  message: string | undefined,
+): string {
   const key = code ?? (status === 404 ? "not_found" : undefined);
   const base = key ? SCORECARD_ERROR_LABEL[key] : undefined;
   if (key === "invalid_request" && message) return `${base} (${message})`;

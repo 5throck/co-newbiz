@@ -4,11 +4,17 @@
 
 import { formatPct } from "./format.ts";
 
-export interface SyncGuidance { title: string; hint: string }
+export interface SyncGuidance {
+  title: string;
+  hint: string;
+}
 
 const BY_CODE: Record<string, SyncGuidance> = {
   dart_not_configured: { title: "DART 연동이 설정되지 않았습니다", hint: "관리자에게 DART API 키 설정을 요청하세요." },
-  corp_code_unresolved: { title: "DART 고유번호(corp code)를 찾지 못했습니다", hint: "회사명·법인 정보를 확인하거나 관리자에게 고유번호 등록을 요청하세요." },
+  corp_code_unresolved: {
+    title: "DART 고유번호(corp code)를 찾지 못했습니다",
+    hint: "회사명·법인 정보를 확인하거나 관리자에게 고유번호 등록을 요청하세요.",
+  },
   dart_retrieval_failed: { title: "DART에서 재무정보를 가져오지 못했습니다", hint: "잠시 후 다시 시도하세요." },
   company_not_found: { title: "회사를 찾을 수 없습니다", hint: "회사 목록에서 다시 선택하세요." },
   forbidden: { title: "동기화 권한이 없습니다", hint: "업무 쓰기 권한이 있는 담당자에게 요청하세요." },
@@ -18,8 +24,10 @@ const BY_CODE: Record<string, SyncGuidance> = {
 /** Map by envelope code first, then by message substring; append the server message. */
 export function mapSyncError(status: number | null, code: string | null, message: string): string {
   let g: SyncGuidance | undefined = code ? BY_CODE[code] : undefined;
-  if (!g && /DART_HTML_BLOCKED/.test(message)) g = { title: "DART가 일시적으로 접속을 차단했습니다", hint: "잠시 후 다시 시도하세요." };
-  if (!g && /DART_RATE_LIMITED/.test(message)) g = { title: "DART 요청 한도를 초과했습니다", hint: "시간을 두고 나중에 다시 시도하세요." };
+  if (!g && /DART_HTML_BLOCKED/.test(message))
+    g = { title: "DART가 일시적으로 접속을 차단했습니다", hint: "잠시 후 다시 시도하세요." };
+  if (!g && /DART_RATE_LIMITED/.test(message))
+    g = { title: "DART 요청 한도를 초과했습니다", hint: "시간을 두고 나중에 다시 시도하세요." };
   if (!g && (status === 403 || status === 401)) g = BY_CODE[status === 403 ? "forbidden" : "unauthorized"];
   if (!g && status === 404) g = BY_CODE.company_not_found;
   const detail = message ? ` (서버 메시지: ${message})` : "";

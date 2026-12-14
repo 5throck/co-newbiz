@@ -19,7 +19,11 @@ interface ScoreFactorView {
   note: string;
 }
 
-import { FINANCIAL_CAPACITY_PARAMS, MARKET_ATTRACTIVENESS_CURVE, SYNERGY_FACTOR_WEIGHTS } from "../../../lib/scoring-weights.ts";
+import {
+  FINANCIAL_CAPACITY_PARAMS,
+  MARKET_ATTRACTIVENESS_CURVE,
+  SYNERGY_FACTOR_WEIGHTS,
+} from "../../../lib/scoring-weights.ts";
 import { TranslatorFn } from "../../../i18n/config.ts";
 import { formatPct } from "../../../lib/format.ts";
 import { useTranslations } from "next-intl";
@@ -39,7 +43,10 @@ const FACTOR_RULES = (t: TranslatorFn): Array<{ key: string; label: string; rule
   {
     key: "market_attractiveness",
     label: t("marketAttractivenessWeightP1", { p1: pct(SYNERGY_FACTOR_WEIGHTS.market_attractiveness) }),
-    rule: t("convertsTheLinkedMarketCagr", { p1: pct(CURVE.cagrMidpoint), p2: pct(CURVE.cagrMidpoint + CURVE.cagrUpperSpan) }),
+    rule: t("convertsTheLinkedMarketCagr", {
+      p1: pct(CURVE.cagrMidpoint),
+      p2: pct(CURVE.cagrMidpoint + CURVE.cagrUpperSpan),
+    }),
   },
   {
     key: "industry_match",
@@ -49,7 +56,16 @@ const FACTOR_RULES = (t: TranslatorFn): Array<{ key: string; label: string; rule
   {
     key: "financial_capacity",
     label: t("financialHeadroomWeightP1", { p1: pct(SYNERGY_FACTOR_WEIGHTS.financial_capacity) }),
-    rule: t("computedFromTheDartRatios", { p1: F.base, p2: pct(F.debtFloor), p3: F.debtPenaltySlope, p4: F.debtPenaltyMax, p5: F.roeSlope, p6: pct(F.roeContribution), p7: F.marginSlope, p8: pct(F.marginContribution) }),
+    rule: t("computedFromTheDartRatios", {
+      p1: F.base,
+      p2: pct(F.debtFloor),
+      p3: F.debtPenaltySlope,
+      p4: F.debtPenaltyMax,
+      p5: F.roeSlope,
+      p6: pct(F.roeContribution),
+      p7: F.marginSlope,
+      p8: pct(F.marginContribution),
+    }),
   },
   {
     key: "scope_match",
@@ -77,10 +93,24 @@ interface ScoreEvidenceProps {
 }
 
 function isFactorArray(v: unknown): v is ScoreFactorView[] {
-  return Array.isArray(v) && v.length > 0 && v.every((f) => typeof f === "object" && f !== null && "key" in f && "label" in f && "value" in f && "weight" in f);
+  return (
+    Array.isArray(v) &&
+    v.length > 0 &&
+    v.every((f) => typeof f === "object" && f !== null && "key" in f && "label" in f && "value" in f && "weight" in f)
+  );
 }
 
-export function SynergyScoreEvidence({ factors, recommendedScore, confirmed, rationale, capabilityCoverage, capabilityCoverageNote, adjustment }: ScoreEvidenceProps) {const t = useTranslations("stages.s3.synergyScoreEvidence"); const tc = useTranslations("common");
+export function SynergyScoreEvidence({
+  factors,
+  recommendedScore,
+  confirmed,
+  rationale,
+  capabilityCoverage,
+  capabilityCoverageNote,
+  adjustment,
+}: ScoreEvidenceProps) {
+  const t = useTranslations("stages.s3.synergyScoreEvidence");
+  const tc = useTranslations("common");
   // ADR-0182 — STORED factors only. An old payload without a breakdown shows
   // an honest note instead of a client-side recompute with wrong inputs.
   const breakdown: ScoreFactorView[] = isFactorArray(factors) ? factors : [];
@@ -99,29 +129,40 @@ export function SynergyScoreEvidence({ factors, recommendedScore, confirmed, rat
   // 없다. 화면이 이 시대 차이를 설명하지 않으면 범례와 표가 어긋나 보인다.
   const hasCapabilityFactor = breakdown.some((f) => f.key === "capability_coverage");
   const legacyScheme = hasStored && !hasCapabilityFactor;
-  const storedWeightsText = usable
-    .map((f) => `${f.label} ${formatPct(f.weight)}`)
-    .join(" · ");
+  const storedWeightsText = usable.map((f) => `${f.label} ${formatPct(f.weight)}`).join(" · ");
 
   return (
-    <div className="p-2 border border-[color:var(--border)] rounded mt-2" data-testid="synergy-score-evidence" aria-label={t("synergyScoreCalculationEvidence")}>
+    /* biome-ignore lint/a11y/useAriaPropsSupportedByRole: labelled evidence card, role-less wrapper (pre-existing) — a role would change what AT announces */
+    <div
+      className="p-2 border border-[color:var(--border)] rounded mt-2"
+      data-testid="synergy-score-evidence"
+      aria-label={t("synergyScoreCalculationEvidence")}
+    >
       <h4 className="text-[length:var(--fs-caption)] font-semibold mb-1">{t("synergyScoreCalculationEvidenceBy")}</h4>
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
-        {t("scoringMethodIncludingRequiredCapability")} {breakdown.length}{t("theSumOfEachFactor")}
+        {t("scoringMethodIncludingRequiredCapability")} {breakdown.length}
+        {t("theSumOfEachFactor")}
       </p>
       {legacyScheme && (
         <p className="text-[length:var(--fs-caption)] mb-2" role="note">
           <span className="status-chip status-amber">{t("savedRecordsFromTheLegacy")}</span>{" "}
-          {t("thisAnalysisWasSavedBefore")}{storedWeightsText}{t("differsFromTheCurrentScheme")} <strong>{t("requiredCapabilityFulfillmentIsNot")}</strong>{t("theTableBelowIsThe")}
+          {t("thisAnalysisWasSavedBefore")}
+          {storedWeightsText}
+          {t("differsFromTheCurrentScheme")} <strong>{t("requiredCapabilityFulfillmentIsNot")}</strong>
+          {t("theTableBelowIsThe")}
         </p>
       )}
       {/* 2026-10-18 디시더 피드백 — 팩터 점수가 어떻게 매겨지는지 화면에서 확인 가능하게. 숫자는
           scoring-weights.ts에서 가져와 범례가 엔진과 어긋나지 않는다. */}
       <details className="mb-2">
-        <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">{t("viewFactorScoringRulesHow")}</summary>
+        <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">
+          {t("viewFactorScoringRulesHow")}
+        </summary>
         <ul className="sizing-note-list mt-1">
           {FACTOR_RULES(t).map((r) => (
-            <li key={r.key}><span className="font-semibold">{r.label}</span> — {r.rule}</li>
+            <li key={r.key}>
+              <span className="font-semibold">{r.label}</span> — {r.rule}
+            </li>
           ))}
         </ul>
       </details>
@@ -129,9 +170,18 @@ export function SynergyScoreEvidence({ factors, recommendedScore, confirmed, rat
         // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
         // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
         <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
-          <table className="data-table w-full text-[length:var(--fs-caption)]" aria-label={t("synergyScoreEvidenceByFactor")}>
+          <table
+            className="data-table w-full text-[length:var(--fs-caption)]"
+            aria-label={t("synergyScoreEvidenceByFactor")}
+          >
             <thead>
-              <tr><th scope="col">{t("factor")}</th><th scope="col">{t("score")}</th><th scope="col">{tc("weight")}</th><th scope="col">{t("contributionScoreWeight")}</th><th scope="col">{t("inputEvidence")}</th></tr>
+              <tr>
+                <th scope="col">{t("factor")}</th>
+                <th scope="col">{t("score")}</th>
+                <th scope="col">{tc("weight")}</th>
+                <th scope="col">{t("contributionScoreWeight")}</th>
+                <th scope="col">{t("inputEvidence")}</th>
+              </tr>
             </thead>
             <tbody>
               {breakdown.map((f) => (
@@ -158,7 +208,10 @@ export function SynergyScoreEvidence({ factors, recommendedScore, confirmed, rat
                 <td>{t("ruleWeightedSum")}</td>
                 <td />
                 <td className="mono-num">{formatPct(usable.reduce((s, f) => s + f.weight, 0))}</td>
-                <td className="mono-num">{ruleSum.toFixed(1)} → {ruleScore}{t("pt")}</td>
+                <td className="mono-num">
+                  {ruleSum.toFixed(1)} → {ruleScore}
+                  {t("pt")}
+                </td>
                 <td className="text-[color:var(--muted-fg)]">{t("contributionSumRuleScore")}</td>
               </tr>
             </tfoot>
@@ -171,15 +224,21 @@ export function SynergyScoreEvidence({ factors, recommendedScore, confirmed, rat
       )}
       {capabilityCoverage != null && (
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1 mb-0">
-          {t("requiredCapabilityFulfillment2")} {capabilityCoverageNote ?? formatPct(capabilityCoverage, { unit: "percent" })}
+          {t("requiredCapabilityFulfillment2")}{" "}
+          {capabilityCoverageNote ?? formatPct(capabilityCoverage, { unit: "percent" })}
         </p>
       )}
       {/* 권고 도출 단계: 규칙 가중합 → (LLM 보정) → 권고 — 등식이 화면에서 닫힌다 */}
       {hasAdjustmentGap && (
         <p className="text-[length:var(--fs-caption)] mt-1 mb-0">
-          {t("llmCalibration")} {recommendedScore !== null && ruleScore !== null && recommendedScore > ruleScore ? "+" : ""}{(recommendedScore ?? 0) - (ruleScore ?? 0)}{t("pt2")}{" "}
+          {t("llmCalibration")}{" "}
+          {recommendedScore !== null && ruleScore !== null && recommendedScore > ruleScore ? "+" : ""}
+          {(recommendedScore ?? 0) - (ruleScore ?? 0)}
+          {t("pt2")}{" "}
           {recordedDelta !== null && adjustment?.reason ? (
-            <>{tc("reasonColon")} {adjustment.reason}</>
+            <>
+              {tc("reasonColon")} {adjustment.reason}
+            </>
           ) : (
             <span className="text-[color:var(--muted-fg)]">{t("aVersionFromBeforeCalibration")}</span>
           )}
@@ -193,15 +252,30 @@ export function SynergyScoreEvidence({ factors, recommendedScore, confirmed, rat
       ) : null}
       {confirmed && (
         <p className="text-[length:var(--fs-caption)] mt-1 mb-0">
-          <span className="status-chip status-green">{t("humanConfirmationFinal")} <span className="mono-num">{confirmed.score}</span>{t("pt3")}</span>
-          {confirmed.at && <span className="text-[color:var(--muted-fg)]"> — {confirmed.at.slice(0, 10)}{confirmed.by ? ` · ${confirmed.by}` : ""}</span>}
+          <span className="status-chip status-green">
+            {t("humanConfirmationFinal")} <span className="mono-num">{confirmed.score}</span>
+            {t("pt3")}
+          </span>
+          {confirmed.at && (
+            <span className="text-[color:var(--muted-fg)]">
+              {" "}
+              — {confirmed.at.slice(0, 10)}
+              {confirmed.by ? ` · ${confirmed.by}` : ""}
+            </span>
+          )}
           {recommendedScore != null && confirmed.score !== recommendedScore && (
-            <span className="text-[color:var(--muted-fg)]"> {t("recommendation")} {recommendedScore}{t("ptIsAnotherPersonS")}</span>
+            <span className="text-[color:var(--muted-fg)]">
+              {" "}
+              {t("recommendation")} {recommendedScore}
+              {t("ptIsAnotherPersonS")}
+            </span>
           )}
         </p>
       )}
       {rationale && (
-        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1 mb-0">{t("overallEvidence")} {rationale}</p>
+        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1 mb-0">
+          {t("overallEvidence")} {rationale}
+        </p>
       )}
     </div>
   );

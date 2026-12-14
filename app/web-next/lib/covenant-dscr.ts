@@ -208,7 +208,7 @@ export function debtServiceByYear(
   const r = ratePct / 100;
   const out: number[] = [];
   let balance = principal;
-  const annuity = r > 0 ? (principal * r) / (1 - Math.pow(1 + r, -tenor)) : principal / tenor;
+  const annuity = r > 0 ? (principal * r) / (1 - (1 + r) ** -tenor) : principal / tenor;
   for (let t = 1; t <= tenor; t++) {
     const interest = balance * r;
     const repay =

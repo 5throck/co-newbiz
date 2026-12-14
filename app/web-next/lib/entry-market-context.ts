@@ -50,7 +50,7 @@ export function buildSubjectMarketContext(db: Database, opportunityId: string): 
   const derived = resolveDerivedEntryMarket(db, opportunityId);
   const currency = record?.currency ?? null;
   const fxRows = readFx(db, opportunityId);
-  const fxRow = currency ? fxRows.find((r) => r.currency === currency) ?? null : null;
+  const fxRow = currency ? (fxRows.find((r) => r.currency === currency) ?? null) : null;
   return {
     regions: scope?.regions ?? [],
     segments: scope?.segments ?? [],

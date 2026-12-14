@@ -21,8 +21,14 @@ const s10 = await import("../../app/web-next/lib/s10-checks.ts");
 const { evaluateProcess } = await import("../../app/web-next/lib/process-flow.ts");
 const { blocker } = await import("../../app/web-next/lib/process-blocker-keys.ts");
 const { seedS1ToS12Demo } = await import("../../scripts/co-newbiz/seed-s1-s12-demo.ts");
-const { computeDownsideDscr, debtServiceByYear, parseAmortization, parseDeclaredCovenants, parseTenorYears } = await import("../../app/web-next/lib/covenant-dscr.ts");
-const { adoptCase: adoptFixtureCase, addDebtForMinDscr, cfadsOf, frozenSnapshot: frozenSnapshotOf } = await import("./_dscr-fixture.ts");
+const { computeDownsideDscr, debtServiceByYear, parseAmortization, parseDeclaredCovenants, parseTenorYears } =
+  await import("../../app/web-next/lib/covenant-dscr.ts");
+const {
+  adoptCase: adoptFixtureCase,
+  addDebtForMinDscr,
+  cfadsOf,
+  frozenSnapshot: frozenSnapshotOf,
+} = await import("./_dscr-fixture.ts");
 
 const NOW = new Date().toISOString();
 const OLD = "2026-10-01T00:00:00.000Z";
@@ -37,7 +43,13 @@ function project(createdAt = NOW): string {
   db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [id, `S10-${id.slice(-8)}`, createdAt]);
   return id;
 }
-function fin(projectId: string, kind: "source" | "use", amount: number, evidence?: { kind: string; ref: string }, name = `${kind}-${ulid().slice(-4)}`) {
+function fin(
+  projectId: string,
+  kind: "source" | "use",
+  amount: number,
+  evidence?: { kind: string; ref: string },
+  name = `${kind}-${ulid().slice(-4)}`,
+) {
   db.run(
     "INSERT INTO financing_sources_uses (id, project_id, kind, name, amount_krw_m, created_by, created_at, evidence_kind, evidence_ref) VALUES (?,?,?,?,?,?,?,?,?)",
     [ulid(), projectId, kind, name, amount, "t", NOW, evidence?.kind ?? null, evidence?.ref ?? null],
@@ -46,7 +58,10 @@ function fin(projectId: string, kind: "source" | "use", amount: number, evidence
 /** An adopted case whose single capex line spends `capex` (KRW millions) once (start_year 0). */
 function adoptCase(projectId: string, capex: number | null, unit: string | null = "KRW_M"): string {
   const model = ulid();
-  db.run("INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at) VALUES (?,?,'investment_return','m',5,'t',?)", [model, projectId, NOW]);
+  db.run(
+    "INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at) VALUES (?,?,'investment_return','m',5,'t',?)",
+    [model, projectId, NOW],
+  );
   if (capex !== null) {
     db.run(
       "INSERT INTO business_case_line (id, model_id, category, name, annual_amount_krw_m, start_year, growth_rate, created_by, created_at, unit) VALUES (?,?,'capex','c',?,0,0,'t',?,?)",
@@ -69,7 +84,15 @@ describe("D2 thresholds are named constants with their owner-confirmed starting 
 
 describe("(a) uses reconcile to the S8 adopted investment (+/-5%)", () => {
   test("boundary: exactly 5% passes, just over blocks (both directions)", () => {
-    for (const [uses, blocks] of [[1000, false], [1050, false], [950, false], [1051, true], [949, true], [1100, true], [900, true]] as const) {
+    for (const [uses, blocks] of [
+      [1000, false],
+      [1050, false],
+      [950, false],
+      [1051, true],
+      [949, true],
+      [1100, true],
+      [900, true],
+    ] as const) {
       const p = project();
       adoptCase(p, 1000);
       fin(p, "use", uses);
@@ -114,10 +137,30 @@ function adoptedProject(opts: { downside?: boolean } = {}): string {
   adoptFixtureCase(db, p, opts);
   return p;
 }
-const addRawDebt = (projectId: string, cols: { principal?: number; rate?: number; maturity?: string | null; amortization?: string | null; covenant?: string | null; lender?: string } = {}) =>
+const addRawDebt = (
+  projectId: string,
+  cols: {
+    principal?: number;
+    rate?: number;
+    maturity?: string | null;
+    amortization?: string | null;
+    covenant?: string | null;
+    lender?: string;
+  } = {},
+) =>
   db.run(
     "INSERT INTO debt_instrument (id, project_id, lender, principal, rate_type, rate, maturity, amortization, covenant_json) VALUES (?,?,?,?,?,?,?,?,?)",
-    [ulid(), projectId, cols.lender ?? "Bank A", cols.principal ?? 100, "fixed", cols.rate ?? 5, cols.maturity === undefined ? "5년" : cols.maturity, cols.amortization === undefined ? "annuity" : cols.amortization, cols.covenant ?? null],
+    [
+      ulid(),
+      projectId,
+      cols.lender ?? "Bank A",
+      cols.principal ?? 100,
+      "fixed",
+      cols.rate ?? 5,
+      cols.maturity === undefined ? "5년" : cols.maturity,
+      cols.amortization === undefined ? "annuity" : cols.amortization,
+      cols.covenant ?? null,
+    ],
   );
 
 describe("(b) downside covenant headroom (DSCR >= 1.3x) - computed deterministically (D1, 2026-10-28)", () => {
@@ -181,7 +224,9 @@ describe("(b) downside covenant headroom (DSCR >= 1.3x) - computed deterministic
     expect(rep.min_dscr).toBeCloseTo(Math.min(...cfadsOf(p, "base")) / service, 2);
     const r = s10.s10CovenantHeadroom(db, p);
     expect(r.missing).toEqual([]);
-    expect(r.advisories.some((a) => a.startsWith("[권고·비차단]") && a.includes("다운사이드 케이스가 없어 기준(base)"))).toBe(true);
+    expect(
+      r.advisories.some((a) => a.startsWith("[권고·비차단]") && a.includes("다운사이드 케이스가 없어 기준(base)")),
+    ).toBe(true);
   });
 
   test("missing inputs block and NAME the input (no adopted case; maturity; amortization; rate; principal)", () => {
@@ -245,7 +290,7 @@ describe("deterministic DSCR building blocks", () => {
   test("schedules: annuity is level, equal-principal declines, bullet repays at maturity; balances clear", () => {
     const a = debtServiceByYear(100, 5, 5, "annuity");
     expect(new Set(a.map((x) => Math.round(x * 1e6))).size).toBe(1);
-    expect(a[0]).toBeCloseTo((100 * 0.05) / (1 - Math.pow(1.05, -5)), 6);
+    expect(a[0]).toBeCloseTo((100 * 0.05) / (1 - 1.05 ** -5), 6);
     const e = debtServiceByYear(100, 5, 4, "equal_principal");
     expect(e[0]).toBeCloseTo(25 + 5, 6);
     expect(e[3]).toBeCloseTo(25 + 1.25, 6);
@@ -254,10 +299,12 @@ describe("deterministic DSCR building blocks", () => {
   });
   test("covenant parsing: text and JSON forms; only DSCR is computed, the rest listed as untested", () => {
     expect(parseDeclaredCovenants("DSCR >= 1.3 · NetLev <= 3.5x")).toEqual([
-      { key: "DSCR", direction: "min", value: 1.3 }, { key: "NetLev", direction: "max", value: 3.5 },
+      { key: "DSCR", direction: "min", value: 1.3 },
+      { key: "NetLev", direction: "max", value: 3.5 },
     ]);
     expect(parseDeclaredCovenants(JSON.stringify({ DSCR_min: 1.3, NetLev_max: 3.5 }))).toEqual([
-      { key: "DSCR", direction: "min", value: 1.3 }, { key: "NetLev", direction: "max", value: 3.5 },
+      { key: "DSCR", direction: "min", value: 1.3 },
+      { key: "NetLev", direction: "max", value: 3.5 },
     ]);
     expect(parseDeclaredCovenants(null)).toEqual([]);
   });
@@ -286,7 +333,14 @@ describe("engine integration (flow.spec 2.16.0 S10 completionCriteria 2-4)", () 
     const bf = await seedS1ToS12Demo();
     expect(evaluateProcess({ type: "project", id: bf.projectId }).completedStages).toContain("S10");
     const debtId = ulid();
-    db.run("INSERT INTO debt_instrument (id, project_id, lender, principal, rate_type, rate) VALUES (?,?,?,?,?,?)", [debtId, bf.projectId, "Shinhan", 100, "fixed", 5]);
+    db.run("INSERT INTO debt_instrument (id, project_id, lender, principal, rate_type, rate) VALUES (?,?,?,?,?,?)", [
+      debtId,
+      bf.projectId,
+      "Shinhan",
+      100,
+      "fixed",
+      5,
+    ]);
     const open = evaluateProcess({ type: "project", id: bf.projectId });
     expect(open.completedStages).not.toContain("S10");
     expect(open.requiredArtifacts).toContain(blocker("s10.downside_covenant_headroom"));
@@ -300,7 +354,7 @@ describe("engine integration (flow.spec 2.16.0 S10 completionCriteria 2-4)", () 
     expect(rep0.status).toBe("computed");
     const minCf = Math.min(...rep0.periods.map((x) => x.cfads));
     expect(minCf).toBeGreaterThan(0);
-    const principal = ((minCf / 1.5) * (1 - Math.pow(1.05, -5))) / 0.05;
+    const principal = ((minCf / 1.5) * (1 - 1.05 ** -5)) / 0.05;
     db.run("UPDATE debt_instrument SET principal = ? WHERE id = ?", [principal, debtId]);
     const done = evaluateProcess({ type: "project", id: bf.projectId });
     expect(done.requiredArtifacts).not.toContain(blocker("s10.downside_covenant_headroom"));
@@ -310,13 +364,15 @@ describe("engine integration (flow.spec 2.16.0 S10 completionCriteria 2-4)", () 
     const over = evaluateProcess({ type: "project", id: bf.projectId });
     expect(over.completedStages).not.toContain("S10");
     expect(over.blockers.join("\n")).toContain("기준 1.3배 미만");
-      db.run("DELETE FROM debt_instrument WHERE project_id = ?", [bf.projectId]); // leave the shared demo deal as found
+    db.run("DELETE FROM debt_instrument WHERE project_id = ?", [bf.projectId]); // leave the shared demo deal as found
   });
   test("the seeded brownfield demo is S10-complete; stripping source evidence re-opens S10 with the stable label", async () => {
     const bf = await seedS1ToS12Demo();
     const clean = evaluateProcess({ type: "project", id: bf.projectId });
     expect(clean.completedStages).toContain("S10");
-    db.run("UPDATE financing_sources_uses SET evidence_ref = NULL WHERE project_id = ? AND kind = 'source'", [bf.projectId]);
+    db.run("UPDATE financing_sources_uses SET evidence_ref = NULL WHERE project_id = ? AND kind = 'source'", [
+      bf.projectId,
+    ]);
     const ev = evaluateProcess({ type: "project", id: bf.projectId });
     expect(ev.completedStages).not.toContain("S10");
     expect(ev.currentStage).toBe("S10");
@@ -325,7 +381,10 @@ describe("engine integration (flow.spec 2.16.0 S10 completionCriteria 2-4)", () 
   });
   test("a non-derivable adopted investment is an advisory in blockers, not a missing artifact", async () => {
     const bf = await seedS1ToS12Demo(); // demo capex lines carry no unit -> not derivable
-    db.run("UPDATE financing_sources_uses SET evidence_ref = NULL WHERE project_id = ? AND kind = 'source' AND name LIKE 'Equity%'", [bf.projectId]);
+    db.run(
+      "UPDATE financing_sources_uses SET evidence_ref = NULL WHERE project_id = ? AND kind = 'source' AND name LIKE 'Equity%'",
+      [bf.projectId],
+    );
     const ev = evaluateProcess({ type: "project", id: bf.projectId });
     expect(ev.currentStage).toBe("S10");
     expect(ev.blockers.some((b) => b.includes("대사할 수 없습니다"))).toBe(true);
@@ -333,7 +392,9 @@ describe("engine integration (flow.spec 2.16.0 S10 completionCriteria 2-4)", () 
   });
   test("grandfathering: a project whose earliest pin and creation predate the P3 date keeps the legacy S10 predicate", async () => {
     const bf = await seedS1ToS12Demo();
-    db.run("UPDATE financing_sources_uses SET evidence_ref = NULL, evidence_kind = NULL WHERE project_id = ?", [bf.projectId]);
+    db.run("UPDATE financing_sources_uses SET evidence_ref = NULL, evidence_kind = NULL WHERE project_id = ?", [
+      bf.projectId,
+    ]);
     expect(evaluateProcess({ type: "project", id: bf.projectId }).completedStages).not.toContain("S10");
     db.run("UPDATE md_project SET created_at = ? WHERE id = ?", [OLD, bf.projectId]);
     db.run("UPDATE project_policy_pin SET pinned_at = ? WHERE project_id = ?", [OLD, bf.projectId]);
@@ -388,7 +449,8 @@ describe("review hardening (platform-lead AI-2nd): frozen snapshot, same round, 
     for (const f of readdirSync(dir).filter((x) => x.endsWith(".ts"))) {
       const src = readFileSync(`${dir}/${f}`, "utf-8");
       for (const m of src.matchAll(/^\s*(?:import|export)\b[^;]*?from\s+["']([^"']*web-next\/lib[^"']*)["']/gm)) {
-        if (!(f === "snapshot-filler.ts" && m[1].endsWith("app/web-next/lib/covenant-dscr.ts"))) offenders.push(`${f} -> ${m[1]}`);
+        if (!(f === "snapshot-filler.ts" && m[1].endsWith("app/web-next/lib/covenant-dscr.ts")))
+          offenders.push(`${f} -> ${m[1]}`);
       }
     }
     expect(offenders).toEqual([]);

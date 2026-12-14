@@ -64,8 +64,20 @@ export function staffingPlanOf(lines: unknown): StaffingPlanEntry | null {
     if (!isStaffingPlanEntry(l)) continue;
     // Stored plans were validated on save; the read horizon is the widest stored headcount array
     // (bounded) so a later horizon change never drops a stored plan.
-    const widest = Array.isArray(l.rows) ? Math.max(1, ...l.rows.map((r) => (Array.isArray((r as { headcountByYear?: unknown })?.headcountByYear) ? (r as { headcountByYear: unknown[] }).headcountByYear.length : 0))) : 1;
-    const v = normalizeStaffingPlanEntry(l, Math.max(Math.min(widest, 50), typeof l.endYear === "number" ? Math.min(l.endYear, 50) : 1));
+    const widest = Array.isArray(l.rows)
+      ? Math.max(
+          1,
+          ...l.rows.map((r) =>
+            Array.isArray((r as { headcountByYear?: unknown })?.headcountByYear)
+              ? (r as { headcountByYear: unknown[] }).headcountByYear.length
+              : 0,
+          ),
+        )
+      : 1;
+    const v = normalizeStaffingPlanEntry(
+      l,
+      Math.max(Math.min(widest, 50), typeof l.endYear === "number" ? Math.min(l.endYear, 50) : 1),
+    );
     if (v.ok) return v.entry;
   }
   return null;
@@ -81,7 +93,14 @@ const QUARTER_RE = /^\d{4}-Q[1-4]$/;
 
 /** PII scrub on free-text fields: drop control characters (incl. newlines), trim, cap. */
 export function scrubStaffingText(v: unknown, cap: number): string {
-  return String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, cap);
+  return (
+    String(v ?? "")
+      // Matching C0 controls and DEL is the function's whole purpose — the Unicode
+      // property class says it without a literal control-character range.
+      .replace(/\p{Cc}/gu, " ")
+      .trim()
+      .slice(0, cap)
+  );
 }
 
 const isFiniteNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -108,77 +127,125 @@ export type StaffingPlanError = { ok: false; message: string };
  * inside a row fail the WHOLE save with a precise message (the route 400s; the client shows it) —
  * there is no silent coercion of a value the person typed.
  */
-export function normalizeStaffingPlanEntry(raw: unknown, horizon: number): { ok: true; entry: StaffingPlanEntry } | StaffingPlanError {
-  if (!isStaffingPlanEntry(raw) || !Array.isArray(raw.rows)) return { ok: false, message: "The staffing-plan entry is malformed." };
-  if (raw.rows.length > MAX_STAFFING_ROWS) return { ok: false, message: `The staffing plan allows at most ${MAX_STAFFING_ROWS} rows.` };
+export function normalizeStaffingPlanEntry(
+  raw: unknown,
+  horizon: number,
+): { ok: true; entry: StaffingPlanEntry } | StaffingPlanError {
+  if (!isStaffingPlanEntry(raw) || !Array.isArray(raw.rows))
+    return { ok: false, message: "The staffing-plan entry is malformed." };
+  if (raw.rows.length > MAX_STAFFING_ROWS)
+    return { ok: false, message: `The staffing plan allows at most ${MAX_STAFFING_ROWS} rows.` };
   const startYear = raw.startYear === undefined ? 1 : intOrNull(raw.startYear);
   const endYear = raw.endYear === undefined ? horizon : intOrNull(raw.endYear);
-  if (startYear === null || startYear < 1 || startYear > horizon) return { ok: false, message: `The staffing plan start year must be within 1..${horizon}.` };
-  if (endYear === null || endYear < 1 || endYear > horizon) return { ok: false, message: `The staffing plan end year must be within 1..${horizon}.` };
+  if (startYear === null || startYear < 1 || startYear > horizon)
+    return { ok: false, message: `The staffing plan start year must be within 1..${horizon}.` };
+  if (endYear === null || endYear < 1 || endYear > horizon)
+    return { ok: false, message: `The staffing plan end year must be within 1..${horizon}.` };
   if (endYear < startYear) return { ok: false, message: "The staffing plan end year cannot precede the start year." };
-  const attrition = raw.attritionBackfillPct === undefined || raw.attritionBackfillPct === null ? 0 : intOrNull(raw.attritionBackfillPct);
-  if (attrition === null || attrition < 0 || attrition > MAX_RATE_PCT) return { ok: false, message: `The attrition backfill rate must be in 0..${formatPct(MAX_RATE_PCT, { unit: "percent" })}.` };
+  const attrition =
+    raw.attritionBackfillPct === undefined || raw.attritionBackfillPct === null
+      ? 0
+      : intOrNull(raw.attritionBackfillPct);
+  if (attrition === null || attrition < 0 || attrition > MAX_RATE_PCT)
+    return {
+      ok: false,
+      message: `The attrition backfill rate must be in 0..${formatPct(MAX_RATE_PCT, { unit: "percent" })}.`,
+    };
   const rows: StaffingRow[] = [];
   try {
     raw.rows.forEach((r, i) => {
-    const n = i + 1;
-    if (!r || typeof r !== "object" || Array.isArray(r)) throw new RowError(`Row ${n} is malformed.`);
-    const row = r as unknown as Record<string, unknown>;
-    const roleFamily = scrubStaffingText(row.roleFamily, 60);
-    const grade = scrubStaffingText(row.grade, 60);
-    if (!roleFamily) throw new RowError(`Row ${n}: enter the job family.`);
-    if (!grade) throw new RowError(`Row ${n}: enter the grade.`);
-    if (Array.isArray(row.headcountByYear) && row.headcountByYear.length > horizon) throw new RowError(`Row ${n}: the headcount-year columns exceed the review horizon (${horizon} years).`);
-    for (const [idx, v] of (Array.isArray(row.headcountByYear) ? row.headcountByYear : []).entries()) {
-      const hc = intOrNull(v);
-      if (hc === null || hc < 0 || hc > MAX_HEADCOUNT_PER_YEAR) throw new RowError(`Row ${n}: year-${idx + 1} headcount must be an integer in 0..${MAX_HEADCOUNT_PER_YEAR}.`);
-    }
-    let salary: number | null = null;
-    if (row.avgAnnualBaseSalaryKrwM !== undefined && row.avgAnnualBaseSalaryKrwM !== null && row.avgAnnualBaseSalaryKrwM !== "") {
-      const s = intOrNull(row.avgAnnualBaseSalaryKrwM);
-      if (s === null || s < 0 || s > MAX_SALARY_KRW_M) throw new RowError(`Row ${n}: the average salary must be in 0..${MAX_SALARY_KRW_M} KRW millions.`);
-      salary = s;
-    }
-    let increase = 0;
-    if (row.salaryIncreaseRatePct !== undefined && row.salaryIncreaseRatePct !== null && row.salaryIncreaseRatePct !== "") {
-      const p = intOrNull(row.salaryIncreaseRatePct);
-      if (p === null || p < 0 || p > MAX_RATE_PCT) throw new RowError(`Row ${n}: the annual raise must be in 0..${formatPct(MAX_RATE_PCT, { unit: "percent" })}.`);
-      increase = p;
-    }
-    let onCost: number | null = null;
-    if (row.onCostRatePct !== undefined && row.onCostRatePct !== null && row.onCostRatePct !== "") {
-      const p = intOrNull(row.onCostRatePct);
-      if (p === null || p < 0 || p > MAX_RATE_PCT) throw new RowError(`Row ${n}: the premium must be in 0..${formatPct(MAX_RATE_PCT, { unit: "percent" })} (verify with HR/legal).`);
-      onCost = p;
-    }
-    const quarter = row.hireStartQuarter === undefined || row.hireStartQuarter === null || row.hireStartQuarter === "" ? null : String(row.hireStartQuarter);
-    if (quarter !== null && !QUARTER_RE.test(quarter)) throw new RowError(`Row ${n}: the hiring start quarter must match YYYY-Qn (e.g. 2027-Q1).`);
-    let recruiting = 0;
-    if (row.recruitingOneOffKrwM !== undefined && row.recruitingOneOffKrwM !== null && row.recruitingOneOffKrwM !== "") {
-      const c = intOrNull(row.recruitingOneOffKrwM);
-      if (c === null || c < 0) throw new RowError(`Row ${n}: the one-time hiring cost must be >= 0.`);
-      recruiting = c;
-    }
-    const source = row.salarySource === undefined || row.salarySource === null || row.salarySource === "" ? null : scrubStaffingText(row.salarySource, 200);
-    rows.push({
-      id: scrubStaffingText(row.id, 64) || `sr${i + 1}`,
-      roleFamily,
-      grade,
-      headcountByYear: fitHeadcountToHorizon(row.headcountByYear, horizon),
-      avgAnnualBaseSalaryKrwM: salary,
-      salaryIncreaseRatePct: increase,
-      onCostRatePct: onCost,
-      hireStartQuarter: quarter,
-      recruitingOneOffKrwM: recruiting,
-      salarySource: source,
-    });
+      const n = i + 1;
+      if (!r || typeof r !== "object" || Array.isArray(r)) throw new RowError(`Row ${n} is malformed.`);
+      const row = r as unknown as Record<string, unknown>;
+      const roleFamily = scrubStaffingText(row.roleFamily, 60);
+      const grade = scrubStaffingText(row.grade, 60);
+      if (!roleFamily) throw new RowError(`Row ${n}: enter the job family.`);
+      if (!grade) throw new RowError(`Row ${n}: enter the grade.`);
+      if (Array.isArray(row.headcountByYear) && row.headcountByYear.length > horizon)
+        throw new RowError(`Row ${n}: the headcount-year columns exceed the review horizon (${horizon} years).`);
+      for (const [idx, v] of (Array.isArray(row.headcountByYear) ? row.headcountByYear : []).entries()) {
+        const hc = intOrNull(v);
+        if (hc === null || hc < 0 || hc > MAX_HEADCOUNT_PER_YEAR)
+          throw new RowError(`Row ${n}: year-${idx + 1} headcount must be an integer in 0..${MAX_HEADCOUNT_PER_YEAR}.`);
+      }
+      let salary: number | null = null;
+      if (
+        row.avgAnnualBaseSalaryKrwM !== undefined &&
+        row.avgAnnualBaseSalaryKrwM !== null &&
+        row.avgAnnualBaseSalaryKrwM !== ""
+      ) {
+        const s = intOrNull(row.avgAnnualBaseSalaryKrwM);
+        if (s === null || s < 0 || s > MAX_SALARY_KRW_M)
+          throw new RowError(`Row ${n}: the average salary must be in 0..${MAX_SALARY_KRW_M} KRW millions.`);
+        salary = s;
+      }
+      let increase = 0;
+      if (
+        row.salaryIncreaseRatePct !== undefined &&
+        row.salaryIncreaseRatePct !== null &&
+        row.salaryIncreaseRatePct !== ""
+      ) {
+        const p = intOrNull(row.salaryIncreaseRatePct);
+        if (p === null || p < 0 || p > MAX_RATE_PCT)
+          throw new RowError(
+            `Row ${n}: the annual raise must be in 0..${formatPct(MAX_RATE_PCT, { unit: "percent" })}.`,
+          );
+        increase = p;
+      }
+      let onCost: number | null = null;
+      if (row.onCostRatePct !== undefined && row.onCostRatePct !== null && row.onCostRatePct !== "") {
+        const p = intOrNull(row.onCostRatePct);
+        if (p === null || p < 0 || p > MAX_RATE_PCT)
+          throw new RowError(
+            `Row ${n}: the premium must be in 0..${formatPct(MAX_RATE_PCT, { unit: "percent" })} (verify with HR/legal).`,
+          );
+        onCost = p;
+      }
+      const quarter =
+        row.hireStartQuarter === undefined || row.hireStartQuarter === null || row.hireStartQuarter === ""
+          ? null
+          : String(row.hireStartQuarter);
+      if (quarter !== null && !QUARTER_RE.test(quarter))
+        throw new RowError(`Row ${n}: the hiring start quarter must match YYYY-Qn (e.g. 2027-Q1).`);
+      let recruiting = 0;
+      if (
+        row.recruitingOneOffKrwM !== undefined &&
+        row.recruitingOneOffKrwM !== null &&
+        row.recruitingOneOffKrwM !== ""
+      ) {
+        const c = intOrNull(row.recruitingOneOffKrwM);
+        if (c === null || c < 0) throw new RowError(`Row ${n}: the one-time hiring cost must be >= 0.`);
+        recruiting = c;
+      }
+      const source =
+        row.salarySource === undefined || row.salarySource === null || row.salarySource === ""
+          ? null
+          : scrubStaffingText(row.salarySource, 200);
+      rows.push({
+        id: scrubStaffingText(row.id, 64) || `sr${i + 1}`,
+        roleFamily,
+        grade,
+        headcountByYear: fitHeadcountToHorizon(row.headcountByYear, horizon),
+        avgAnnualBaseSalaryKrwM: salary,
+        salaryIncreaseRatePct: increase,
+        onCostRatePct: onCost,
+        hireStartQuarter: quarter,
+        recruitingOneOffKrwM: recruiting,
+        salarySource: source,
+      });
     });
   } catch (e) {
     return { ok: false, message: e instanceof RowError ? e.message : "The staffing-plan entry is malformed." };
   }
   return {
     ok: true,
-    entry: { source: STAFFING_PLAN_SOURCE, rows, startYear, endYear: endYear as number, attritionBackfillPct: attrition as number },
+    entry: {
+      source: STAFFING_PLAN_SOURCE,
+      rows,
+      startYear,
+      endYear: endYear as number,
+      attritionBackfillPct: attrition as number,
+    },
   };
 }
 class RowError extends Error {}
@@ -186,7 +253,13 @@ class RowError extends Error {}
 /** True when two plans differ structurally (rows/windows/rates) — ignores updatedAt/updatedBy stamps. */
 export function staffingPlanChanged(a: StaffingPlanEntry | null, b: StaffingPlanEntry): boolean {
   if (!a) return b.rows.length > 0 || b.attritionBackfillPct !== 0 || b.startYear !== 1;
-  const strip = (p: StaffingPlanEntry) => JSON.stringify({ rows: p.rows, startYear: p.startYear, endYear: p.endYear, attritionBackfillPct: p.attritionBackfillPct });
+  const strip = (p: StaffingPlanEntry) =>
+    JSON.stringify({
+      rows: p.rows,
+      startYear: p.startYear,
+      endYear: p.endYear,
+      attritionBackfillPct: p.attritionBackfillPct,
+    });
   return strip(a) !== strip(b);
 }
 
@@ -197,9 +270,18 @@ export function staffingPlanChanged(a: StaffingPlanEntry | null, b: StaffingPlan
  * compensation figures. Structure (직무군·직급·인원·windows) is enough for post-hoc change
  * detection of the shape; value-level change detection on salary stays in the storage row.
  */
-export function staffingPlanAuditHash(entry: Pick<StaffingPlanEntry, "rows" | "startYear" | "endYear" | "attritionBackfillPct">): string {
+export function staffingPlanAuditHash(
+  entry: Pick<StaffingPlanEntry, "rows" | "startYear" | "endYear" | "attritionBackfillPct">,
+): string {
   const body = {
-    rows: entry.rows.map((r) => ({ roleFamily: r.roleFamily, grade: r.grade, headcountByYear: r.headcountByYear, hasSalary: r.avgAnnualBaseSalaryKrwM !== null, hasOnCost: r.onCostRatePct !== null, recruitingOneOffKrwM: r.recruitingOneOffKrwM })),
+    rows: entry.rows.map((r) => ({
+      roleFamily: r.roleFamily,
+      grade: r.grade,
+      headcountByYear: r.headcountByYear,
+      hasSalary: r.avgAnnualBaseSalaryKrwM !== null,
+      hasOnCost: r.onCostRatePct !== null,
+      recruitingOneOffKrwM: r.recruitingOneOffKrwM,
+    })),
     startYear: entry.startYear,
     endYear: entry.endYear,
     attritionBackfillPct: entry.attritionBackfillPct,
@@ -250,12 +332,17 @@ export interface StaffingPlanView {
  * startYear ≤ y ≤ endYear. A row with no salary OR no on-cost rate is never costed (null) —
  * never costed at zero silently (design §3 invariant).
  */
-export function rowAnnualCostKrwM(row: StaffingRow, plan: Pick<StaffingPlanEntry, "startYear" | "endYear" | "attritionBackfillPct">, horizon: number, y: number): number | null {
+export function rowAnnualCostKrwM(
+  row: StaffingRow,
+  plan: Pick<StaffingPlanEntry, "startYear" | "endYear" | "attritionBackfillPct">,
+  horizon: number,
+  y: number,
+): number | null {
   if (y < plan.startYear || y > Math.min(plan.endYear, horizon)) return null;
   if (row.avgAnnualBaseSalaryKrwM === null || row.onCostRatePct === null) return null;
   const hc = row.headcountByYear[y - 1] ?? 0;
   if (hc <= 0) return 0;
-  const growth = Math.pow(1 + row.salaryIncreaseRatePct / 100, y - 1);
+  const growth = (1 + row.salaryIncreaseRatePct / 100) ** (y - 1);
   const backfill = plan.attritionBackfillPct > 0 ? 1 + plan.attritionBackfillPct / 100 : 1;
   return round2(hc * row.avgAnnualBaseSalaryKrwM * growth * (1 + row.onCostRatePct / 100) * backfill);
 }
@@ -274,18 +361,38 @@ export function staffingPlanView(entry: StaffingPlanEntry, horizon: number): Sta
     const hcSum = r.headcountByYear.reduce((s, n) => s + n, 0);
     for (let y = 1; y <= H; y++) headcountByYear[y - 1] += r.headcountByYear[y - 1] ?? 0;
     const flags: string[] = [];
-    if (hcSum > 0 && r.avgAnnualBaseSalaryKrwM === null) { flags.push(FLAG_NO_SALARY); needSalaryCount += 1; }
-    else if (hcSum > 0 && r.onCostRatePct === null) { flags.push(FLAG_NO_ONCOST); needOnCostCount += 1; }
+    if (hcSum > 0 && r.avgAnnualBaseSalaryKrwM === null) {
+      flags.push(FLAG_NO_SALARY);
+      needSalaryCount += 1;
+    } else if (hcSum > 0 && r.onCostRatePct === null) {
+      flags.push(FLAG_NO_ONCOST);
+      needOnCostCount += 1;
+    }
     let rose = false;
-    for (const hc of r.headcountByYear) { if (hc > 0) rose = true; else if (rose) { flags.push(FLAG_HEADCOUNT_DIP); break; } }
+    for (const hc of r.headcountByYear) {
+      if (hc > 0) rose = true;
+      else if (rose) {
+        flags.push(FLAG_HEADCOUNT_DIP);
+        break;
+      }
+    }
     const costBy: Array<number | null> = [];
     for (let y = 1; y <= H; y++) {
       const c = rowAnnualCostKrwM(r, entry, H, y);
       costBy.push(c);
-      if (c !== null) { costByYear[y - 1] += c; totalKrwM += c; }
+      if (c !== null) {
+        costByYear[y - 1] += c;
+        totalKrwM += c;
+      }
     }
     if (r.recruitingOneOffKrwM > 0) recruitingTotalKrwM += r.recruitingOneOffKrwM;
-    rows.push({ rowId: r.id, label: `${r.roleFamily} · ${r.grade}`, costByYear: costBy, recruitingOneOffKrwM: r.recruitingOneOffKrwM, flags });
+    rows.push({
+      rowId: r.id,
+      label: `${r.roleFamily} · ${r.grade}`,
+      costByYear: costBy,
+      recruitingOneOffKrwM: r.recruitingOneOffKrwM,
+      flags,
+    });
   }
   return {
     rows,
@@ -301,17 +408,28 @@ export function staffingPlanView(entry: StaffingPlanEntry, horizon: number): Sta
 }
 
 /** Labor vector for the 투자비 요약 (ADR-0174 panel): recurring annual labor per year + recruiting one-offs per year. */
-export function staffingSummaryVector(entry: StaffingPlanEntry, horizon: number): { annualByYear: number[]; recruitingByYear: number[] } {
+export function staffingSummaryVector(
+  entry: StaffingPlanEntry,
+  horizon: number,
+): { annualByYear: number[]; recruitingByYear: number[] } {
   const view = staffingPlanView(entry, horizon);
   const recruitingByYear = Array<number>(Math.max(1, Math.floor(horizon))).fill(0);
-  for (const r of view.rows) if (r.recruitingOneOffKrwM > 0) recruitingByYear[Math.min(entry.startYear, recruitingByYear.length) - 1] += r.recruitingOneOffKrwM;
+  for (const r of view.rows)
+    if (r.recruitingOneOffKrwM > 0)
+      recruitingByYear[Math.min(entry.startYear, recruitingByYear.length) - 1] += r.recruitingOneOffKrwM;
   return { annualByYear: view.costByYear, recruitingByYear: recruitingByYear.map(round2) };
 }
 
 // ── Duplicate guard (ADR-0173 pattern, warning-only + dismissible, OD-7) ────
 
 const normalizeName = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-const tokensOf = (s: string): Set<string> => new Set(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 0));
+const tokensOf = (s: string): Set<string> =>
+  new Set(
+    s
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((t) => t.length > 0),
+  );
 
 /** Token overlap ≥ 60% (smaller set) or containment between the role family and the manual line text/note. */
 export function isLikelyStaffingDuplicate(roleFamily: string, manual: { line?: string; note?: string }): boolean {
@@ -331,7 +449,12 @@ export function isLikelyStaffingDuplicate(roleFamily: string, manual: { line?: s
 
 export const STAFFING_DUP_PREFIX = "staffing:";
 
-export interface StaffingDuplicateWarning { rowId: string; rowLabel: string; manualIndex: number; manualLine: string }
+export interface StaffingDuplicateWarning {
+  rowId: string;
+  rowLabel: string;
+  manualIndex: number;
+  manualLine: string;
+}
 
 /** Role families that read as management/executive (ADR-0177 duplicate guard for `management_labor`). */
 const MANAGEMENT_ROLE = /임원|경영|관리|대표|본부장|executive|management|manager|director|officer|ceo|cfo|cto|coo/i;
@@ -343,22 +466,39 @@ export const isManagementRoleFamily = (roleFamily: string): boolean => MANAGEMEN
  * a manual `direct_labor` line warns against every staffing row (the plan already books 직접 인건비); a manual
  * `management_labor` line warns only against management/executive role families; other or unset sub-categories keep the name rule.
  */
-export function findStaffingDuplicateWarnings(rows: StaffingRow[], manual: Array<{ line?: string; note?: string; dupDismissed?: string[]; source?: unknown; category?: unknown; subCategory?: unknown }>): StaffingDuplicateWarning[] {
+export function findStaffingDuplicateWarnings(
+  rows: StaffingRow[],
+  manual: Array<{
+    line?: string;
+    note?: string;
+    dupDismissed?: string[];
+    source?: unknown;
+    category?: unknown;
+    subCategory?: unknown;
+  }>,
+): StaffingDuplicateWarning[] {
   const out: StaffingDuplicateWarning[] = [];
   manual.forEach((m, i) => {
     if (!m || m.source === "capability" || !m?.line?.trim() || m.category !== "labor") return;
     for (const r of rows) {
       if (m.dupDismissed?.includes(`${STAFFING_DUP_PREFIX}${r.id}`)) continue;
-      const bySub = m.subCategory === "direct_labor" || (m.subCategory === "management_labor" && isManagementRoleFamily(r.roleFamily));
-      const byName = m.subCategory === "management_labor" ? isManagementRoleFamily(r.roleFamily) && isLikelyStaffingDuplicate(r.roleFamily, m) : isLikelyStaffingDuplicate(r.roleFamily, m);
-      if (bySub || byName) out.push({ rowId: r.id, rowLabel: `${r.roleFamily} · ${r.grade}`, manualIndex: i, manualLine: m.line.trim() });
+      const bySub =
+        m.subCategory === "direct_labor" ||
+        (m.subCategory === "management_labor" && isManagementRoleFamily(r.roleFamily));
+      const byName =
+        m.subCategory === "management_labor"
+          ? isManagementRoleFamily(r.roleFamily) && isLikelyStaffingDuplicate(r.roleFamily, m)
+          : isLikelyStaffingDuplicate(r.roleFamily, m);
+      if (bySub || byName)
+        out.push({ rowId: r.id, rowLabel: `${r.roleFamily} · ${r.grade}`, manualIndex: i, manualLine: m.line.trim() });
     }
   });
   return out;
 }
 
 /** "1,250백만원" — same format as the capability lib's formatKrwM, kept local to avoid a cycle. */
-export const formatStaffingKrwM = (krwM: number, locale: Locale | string = "ko"): string => `${formatNumber(round2(krwM), locale, { maximumFractionDigits: 2 })}백만원`;
+export const formatStaffingKrwM = (krwM: number, locale: Locale | string = "ko"): string =>
+  `${formatNumber(round2(krwM), locale, { maximumFractionDigits: 2 })}백만원`;
 
 // ── Read-only role masking (design OD-5) ────────────────────────────────────
 
@@ -372,25 +512,56 @@ export function maskStaffingPlanInLines(lines: unknown): unknown {
   if (!Array.isArray(lines)) return lines;
   return lines.map((l) => {
     if (!isStaffingPlanEntry(l)) return l;
-    const rows = Array.isArray(l.rows) ? l.rows.map((r) => (r && typeof r === "object" ? { ...(r as object), avgAnnualBaseSalaryKrwM: null, salaryIncreaseRatePct: 0, onCostRatePct: null, salarySource: null } : r)) : [];
+    const rows = Array.isArray(l.rows)
+      ? l.rows.map((r) =>
+          r && typeof r === "object"
+            ? {
+                ...(r as object),
+                avgAnnualBaseSalaryKrwM: null,
+                salaryIncreaseRatePct: 0,
+                onCostRatePct: null,
+                salarySource: null,
+              }
+            : r,
+        )
+      : [];
     return { ...l, rows, masked: true };
   });
 }
 
 // ── Client helpers ──────────────────────────────────────────────────────────
 
-export const emptyStaffingPlan = (horizon: number): StaffingPlanEntry => ({ source: STAFFING_PLAN_SOURCE, rows: [], startYear: 1, endYear: Math.max(1, horizon), attritionBackfillPct: 0 });
+export const emptyStaffingPlan = (horizon: number): StaffingPlanEntry => ({
+  source: STAFFING_PLAN_SOURCE,
+  rows: [],
+  startYear: 1,
+  endYear: Math.max(1, horizon),
+  attritionBackfillPct: 0,
+});
 
 /** Draft plan fitted to the (possibly changed) horizon: headcount trimmed/zero-padded, window clamped. Stamps are dropped. */
 export function fitPlanToHorizon(plan: StaffingPlanEntry, horizon: number): StaffingPlanEntry {
   const H = Math.max(1, Math.floor(horizon));
   const startYear = Math.min(Math.max(1, plan.startYear), H);
   const endYear = Math.min(Math.max(startYear, plan.endYear), H);
-  return { source: STAFFING_PLAN_SOURCE, startYear, endYear, attritionBackfillPct: plan.attritionBackfillPct, rows: plan.rows.map((r) => ({ ...r, headcountByYear: fitHeadcountToHorizon(r.headcountByYear, H) })) };
+  return {
+    source: STAFFING_PLAN_SOURCE,
+    startYear,
+    endYear,
+    attritionBackfillPct: plan.attritionBackfillPct,
+    rows: plan.rows.map((r) => ({ ...r, headcountByYear: fitHeadcountToHorizon(r.headcountByYear, H) })),
+  };
 }
 
 export const newStaffingRow = (horizon: number): StaffingRow => ({
   id: `sr${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`,
-  roleFamily: "", grade: "", headcountByYear: Array<number>(Math.max(1, horizon)).fill(0),
-  avgAnnualBaseSalaryKrwM: null, salaryIncreaseRatePct: 0, onCostRatePct: null, hireStartQuarter: null, recruitingOneOffKrwM: 0, salarySource: null,
+  roleFamily: "",
+  grade: "",
+  headcountByYear: Array<number>(Math.max(1, horizon)).fill(0),
+  avgAnnualBaseSalaryKrwM: null,
+  salaryIncreaseRatePct: 0,
+  onCostRatePct: null,
+  hireStartQuarter: null,
+  recruitingOneOffKrwM: 0,
+  salarySource: null,
 });
