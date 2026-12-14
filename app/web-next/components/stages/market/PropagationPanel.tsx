@@ -17,6 +17,7 @@
 // 문구는 전부 카탈로그가 소유한다(`stages.s1.propagationPanel`).
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api.ts";
+import { formatPct } from "../../../lib/format.ts";
 import { useTranslations } from "next-intl";
 import type { PropagationCounts, PropagationItem, PropagationPairView, PropagationSummaryView } from "./types.ts";
 
@@ -24,6 +25,12 @@ export type { PropagationCounts, PropagationItem, PropagationPairView, Propagati
 
 const fmt = (v: number | string | null | undefined, digits = 2): string =>
   typeof v === "number" ? v.toFixed(digits) : "—";
+
+/** A CAGR pair — the unit rides on the last number only ("4.00 → 6.00%").
+ *  Percentages (not fractions) here: the builder already scaled them, and precision
+ *  is the project standard (lib/format.ts PCT_DECIMALS). */
+const pctPairText = (p: PropagationPairView | undefined): string =>
+  `${formatPct(p?.from ?? null, { unit: "percent", suffix: "" })} → ${formatPct(p?.to ?? null, { unit: "percent" })}`;
 
 /** 목록 행의 칩 — 순수 표시 컴포넌트(테스트가 두 로케일로 렌더한다).
  *  도구 설명은 대표 항목의 숫자까지 말한다(설계 §6.3: `A 산업 보정(깊이 1) — 앵커 12.00 →
@@ -40,8 +47,8 @@ export function PropagationChip({ counts }: { counts?: PropagationCounts | null 
             depth: top.depth,
             anchorFrom: fmt(top.anchor_from),
             anchorTo: fmt(top.anchor_to),
-            cagrFrom: fmt(top.cagr_from, 1),
-            cagrTo: fmt(top.cagr_to, 1),
+            cagrFrom: formatPct(top.cagr_from, { unit: "percent", suffix: "" }),
+            cagrTo: formatPct(top.cagr_to, { unit: "percent", suffix: "" }),
           })
         : null;
     return (
@@ -68,8 +75,6 @@ export function PropagationChip({ counts }: { counts?: PropagationCounts | null 
 
 const pairText = (p: PropagationPairView | undefined, digits = 2): string =>
   `${fmt(p?.from ?? null, digits)} → ${fmt(p?.to ?? null, digits)}`;
-
-const pctText = (p: PropagationPairView | undefined): string => pairText(p, 1);
 
 const sameOrigin = (item: PropagationItem): boolean =>
   !item.changed_industry_id || item.changed_industry_id === item.root_industry_id;
@@ -207,7 +212,7 @@ export function PropagationPanelView({
               )}
               {item.summary && (
                 <p className="text-[length:var(--fs-caption)] tabular-nums" data-testid="propagation-summary">
-                  {`${anchorLabel} ${pairText(item.summary.anchor)} · ${bottomUpLabel} ${pctText(item.summary.bottomUpCagr)}% · ${weightedLabel} ${pctText(item.summary.weightedCagr)}%`}
+                  {`${anchorLabel} ${pairText(item.summary.anchor)} · ${bottomUpLabel} ${pctPairText(item.summary.bottomUpCagr)} · ${weightedLabel} ${pctPairText(item.summary.weightedCagr)}`}
                 </p>
               )}
               {actionNeeded && (
