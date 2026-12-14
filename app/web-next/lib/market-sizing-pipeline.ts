@@ -107,12 +107,12 @@ import {
   positiveWeightRegions,
   projectedTotal,
   reconcileDerivedCells,
-  rollupCagr,
   rollupCagrLegs,
   storedCagrFields,
   toCagrPct,
 } from "./market-sizing-derivation.ts";
 import { cagrLegsText } from "./sizing-cagr-display.ts";
+import { readGeographyTags } from "./sizing-geography.ts";
 import {
   type AllocationRead,
   type AllocationResult,
@@ -1211,7 +1211,8 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       `이 산업이 가치사슬에서 어디에 위치하는지와 인접 산업을 분석하세요. JSON: {"position":"upstream|midstream|downstream","note":"위치 판단 근거 한두 문장","relatedIndustries":[{"relation":"전방|전전방|후방|후후방","name":"산업명","note":"분석 포인트"}]}. position이 downstream/midstream이면 relation은 전방/전전방(수요처) 중심으로, upstream이면 후방/후후방(공급처) 중심으로 3~5개. ${segmentsInstruction}` +
         // ADR-0126/0128 재분석 일관성(옵션 2) — 직전 버전 앵커
         (previousChain.length > 0
-          ? `\n\n[이전 버전(v${prev!.version_no}) 산업 사슬] — 버전 간 일관성을 위해 유지·보완하세요. 산업 명칭도 가능한 한 같은 표기를 유지하고, 명백히 부적절한 항목만 교체하세요:\n` +
+          ? // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
+            `\n\n[이전 버전(v${prev!.version_no}) 산업 사슬] — 버전 간 일관성을 위해 유지·보완하세요. 산업 명칭도 가능한 한 같은 표기를 유지하고, 명백히 부적절한 항목만 교체하세요:\n` +
             previousChain.map((r) => `- [${r.relation}] ${r.name}${r.note ? `: ${r.note ?? ""}` : ""}`).join("\n")
           : "") +
         // ADR-0129 — 큐레이션된(사람이 승인/등록한) 수요 산업은 직전 버전 텍스트보다
@@ -1237,6 +1238,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         ? str(dirJson?.position)
         : "midstream") as "upstream" | "midstream" | "downstream",
       note: str(dirJson?.note, "가치사슬 위치 미확정 — 분석가 확정 필요"),
+      // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
       relatedIndustries: (Array.isArray(dirJson?.relatedIndustries) ? dirJson!.relatedIndustries : [])
         .slice(0, 6)
         .map((r) => ({
@@ -1246,6 +1248,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         })),
     };
     // 산업 축에 맞는 최종수요 세그먼트 (LLM 제안 — 검증 전). 2개 미만이면 기본값 사용.
+    // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
     const rawSegs = Array.isArray(dirJson?.segments) ? (dirJson!.segments as Array<Record<string, unknown>>) : [];
     const segDefs = rawSegs
       .map((x) => ({
@@ -1430,7 +1433,8 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         calibrationConstraints,
     );
     const rawSources = Array.isArray(anchorJson?.sources)
-      ? (anchorJson!.sources as Array<Record<string, unknown>>)
+      ? // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
+        (anchorJson!.sources as Array<Record<string, unknown>>)
       : [];
     // 명시적 AnchorSource[] 타입 — 웹 접지 소스 가산(아래 push)과 요소 타입을 맞춘다.
     // 증거 등급 (design 2026-12-11-anchor-source-dedup 개정 2026-12-14 §2 /
@@ -2010,6 +2014,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     const bandOverrides: SizingMatrix["bandOverrides"] = {};
     const rejectedOverrides: string[] = [];
     if (Array.isArray(cagrJson?.overrides)) {
+      // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
       for (const o of cagrJson!.overrides as Array<Record<string, unknown>>) {
         const key = `${str(o.region)}|${str(o.segment)}`;
         const down = o.down;
@@ -2335,6 +2340,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         industry,
         `우리 추정(과거 성장률 연장, CAGR ${ourCagrPct.toFixed(1)}%)과 외부 참조(${sourceLabel}, ${externalCagrPct != null ? `CAGR ${externalCagrPct.toFixed(1)}%` : "크기 전망"})이 ${gapPct != null ? `${gapPct >= 0 ? "+" : ""}${gapPct}%` : "유의미한"} 차이가 난다. JSON: {"gapAnalysis":"과거 드라이버 외에 어떤 요인이 이 격차를 만드는지 3~5문장","newDrivers":["신규/강화 드라이버", "..."]}. 격차 방향(외부가 높음/낮음)을 명시하고, 수요 촉발 요인·규제·기술 전환·대체재 관점에서 설명하세요.`,
       );
+      // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
       const newDrivers = (Array.isArray(gapJson?.newDrivers) ? gapJson!.newDrivers : [])
         .filter((d): d is string => typeof d === "string" && d.trim().length > 0)
         .slice(0, 6);
@@ -2394,6 +2400,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
           industry,
           `성장률 격차(우리 ${ourCagrPct.toFixed(1)}% vs 외부 참조 ${externalCagrPct?.toFixed(1)}%)를 설명하는 주요 드라이버 2~5개를 수치로 귀인하세요. 격차 방향은 "${dir === "upside" ? "외부 참조가 높음(상승 여력)" : "외부 참조가 낮음(하강 리스크)"}". JSON: {"drivers":[{"driver":"드라이버명","direction":"${dir}","impact_pct":2.5,"rationale":"이 드라이버가 CAGR을 몇 %p 움직이는지 근거와 함께"}]}. impact_pct는 해당 드라이버의 CAGR 기여 추정치(%p, 격차의 총합이 격차를 넘지 않게), rationale은 이번 분석의 리서치 근거나 상식에 근거해 1-2문장.${doNotRepropose}`,
         );
+        // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
         const attrs = Array.isArray(attrJson?.drivers) ? (attrJson!.drivers as Array<Record<string, unknown>>) : [];
         const seenDrivers = new Set<string>();
         const validCandidates: Array<{
@@ -2463,6 +2470,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       industry,
       `이 산업의 주요 상장사 관점에서 확인 가능한 매트릭스 주장 3~5개를 제시하세요. JSON: {"claims":[{"claim":"주장","status":"confirmed|directional|impossible","evidence":"근거(공시에서 확인해야 할 구체 항목)"}]}. evidence는 아직 검증 전이므로 '어디를 봐야 하는지'를 적어야 합니다.`,
     );
+    // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
     const rawClaims = Array.isArray(cvJson?.claims) ? (cvJson!.claims as Array<Record<string, unknown>>) : [];
     const crossValidation = (
       rawClaims.length
@@ -2531,11 +2539,12 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       : "(웹 리서치 미구성 — LLM 지식 기반)";
     const dpJson = await askJsonTracked(
       industry,
-      `아래 리서치 발췌를 근거로 이 산업의 수요 파이프라인(향후 착공·발주·도입이 예정된 개별 프로젝트/수주)을 조사하세요. JSON: {"projects":[{"project":"프로젝트명(발주처 포함)","tier":1,"status":"현재 상태 한 문장","codTarget":"완료/도입 목표 연도(있으면)","sourceUrl":"발췌의 URL","relatedDemandIndustry":"이 프로젝트가 속한 수요 산업명(아래 큐레이션 목록에 있으면 그 명칭 그대로, 없거나 불명확하면 생략)"}]}. tier는 신뢰도: 1=실착공·계약 확정, 2=최종 승인·선계약, 3=입찰·제안 단계, 4=비구속 MOU·초기 검토. 4~10개, tier 내림차순(확실한 것부터). 리서치 발췌에 없는 프로젝트는 LLM 지식으로 넣되 sourceUrl은 생략.\n\n리서치 발췌:\n${pipelineContext}${curatedDemandContext}`,
+      `아래 리서치 발췌를 근거로 이 산업의 수요 파이프라인(향후 착공·발주·도입이 예정된 개별 프로젝트/수주)을 조사하세요. JSON: {"projects":[{"project":"프로젝트명(발주처 포함)","tier":1,"status":"현재 상태 한 문장","codTarget":"완료/도입 목표 연도(있으면)","sourceUrl":"발췌의 URL","scope":"domestic|overseas","region":"해외일 때 6권역 코드","relatedDemandIndustry":"이 프로젝트가 속한 수요 산업명(아래 큐레이션 목록에 있으면 그 명칭 그대로, 없거나 불명확하면 생략)"}]}. tier는 신뢰도: 1=실착공·계약 확정, 2=최종 승인·선계약, 3=입찰·제안 단계, 4=비구속 MOU·초기 검토. 4~10개, tier 내림차순(확실한 것부터). 리서치 발췌에 없는 프로젝트는 LLM 지식으로 넣되 sourceUrl은 생략. scope는 발주처 소재지나 프로젝트 부지가 기준입니다 — domestic은 한국, overseas는 그 밖입니다. 해외면 region을 china|apac_ex_china|north_america|europe|mea|latam_row 중 하나로 적으세요(이 여섯 밖이면 생략). 확정할 수 없으면 scope와 region을 **둘 다 생략**하세요 — 언어·회사명·프로젝트명만 보고 추측하지 마세요.\n\n리서치 발췌:\n${pipelineContext}${curatedDemandContext}`,
     );
     const demandPipeline: SizingMatrix["demandPipeline"] | undefined =
       dpJson?.projects && Array.isArray(dpJson.projects) && dpJson.projects.length
         ? (dpJson.projects as Array<Record<string, unknown>>).slice(0, 12).map((p) => ({
+            ...readGeographyTags(p),
             tier: ([1, 2, 3, 4].includes(Number(p.tier)) ? Number(p.tier) : 4) as 1 | 2 | 3 | 4,
             project: str(p.project, "—"),
             status: str(p.status, "상태 미확인 — 검증 전"),
@@ -2555,11 +2564,12 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       : "(웹 리서치 미구성 — LLM 지식 기반)";
     const regJson = await askJsonTracked(
       industry,
-      `아래 리서치 발췌를 근거로 이 산업의 주요 관할권별(예: 한국/미국/EU/일본/중국 중 해당하는 곳) 규제·인허가 상태를 비교하세요. JSON: {"items":[{"jurisdiction":"국가/권역","item":"규제·인허가 항목","status":"현황 한 문장","confirmedDirectly":false,"sourceUrl":"리서치 발췌의 URL(있으면)"}]}. 4~8개. confirmedDirectly는 법령·공식 문서 원문을 직접 확인한 경우에만 true(리서치 발췌 기반이면 대부분 false로 두고, 법령 문서 URL이면 true).${curatedForwardDemand.length > 0 ? " 가능하면 최소 1개 항목은 아래 [큐레이션된 수요 산업] 목록의 산업에 영향을 미치는 규제 변화가 그 산업의 활동을 통해 이 시장의 파생 수요(derived demand)에 간접적으로 영향을 줄 가능성을 status에 언급하세요." : ""}\n\n리서치 발췌:\n${regContext}${curatedDemandContext}`,
+      `아래 리서치 발췌를 근거로 이 산업의 주요 관할권별(예: 한국/미국/EU/일본/중국 중 해당하는 곳) 규제·인허가 상태를 비교하세요. JSON: {"items":[{"jurisdiction":"국가/권역","item":"규제·인허가 항목","status":"현황 한 문장","confirmedDirectly":false,"sourceUrl":"리서치 발췌의 URL(있으면)","scope":"domestic|overseas","region":"해외일 때 6권역 코드"}]}. 4~8개. confirmedDirectly는 법령·공식 문서 원문을 직접 확인한 경우에만 true(리서치 발췌 기반이면 대부분 false로 두고, 법령 문서 URL이면 true). scope는 그 규제가 적용되는 관할권이 기준입니다 — domestic은 한국, overseas는 그 밖입니다. 해외면 region을 china|apac_ex_china|north_america|europe|mea|latam_row 중 하나로 적으세요(이 여섯 밖이면 생략). 확정할 수 없으면 scope와 region을 **둘 다 생략**하세요 — 관할권 문자열이나 언어만 보고 추측하지 마세요.${curatedForwardDemand.length > 0 ? " 가능하면 최소 1개 항목은 아래 [큐레이션된 수요 산업] 목록의 산업에 영향을 미치는 규제 변화가 그 산업의 활동을 통해 이 시장의 파생 수요(derived demand)에 간접적으로 영향을 줄 가능성을 status에 언급하세요." : ""}\n\n리서치 발췌:\n${regContext}${curatedDemandContext}`,
     );
     const regulatoryComparison: SizingMatrix["regulatoryComparison"] | undefined =
       regJson?.items && Array.isArray(regJson.items) && regJson.items.length
         ? (regJson.items as Array<Record<string, unknown>>).slice(0, 10).map((r) => ({
+            ...readGeographyTags(r),
             jurisdiction: str(r.jurisdiction, "—"),
             item: str(r.item, "—"),
             status: str(r.status, "현황 미확인 — 검증 전"),
@@ -2575,6 +2585,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       industry,
       `이 매트릭스의 분석 한계를 4~6개 나열하세요. JSON: {"limitations":["...", "..."]}. 각 항목은 한 문장, 판단적 보정/소스 불일치/외삽 위험을 구체적으로.`,
     );
+    // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
     const limitations = (Array.isArray(limJson?.limitations) ? limJson!.limitations : [])
       .filter((l): l is string => typeof l === "string" && l.trim().length > 0)
       .slice(0, 6);

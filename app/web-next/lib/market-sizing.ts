@@ -7,7 +7,7 @@
 // code constant — it is persisted as a regular analysis version
 // (scripts/co-newbiz/backfill-hyd-brk-report.ts, ADR-0112).
 
-import { hasGroundedEqualShare, type RegionPrior } from "./region-prior.ts";
+import { hasGroundedEqualShare, type PriorRegionCode, type RegionPrior } from "./region-prior.ts";
 import type { SegmentAxis } from "./segment-axis.ts";
 
 export const SEGMENTS = [
@@ -67,8 +67,27 @@ export interface AnchorSource {
   regionSplitCheck?: string;
 }
 
+// ── 지리 축 (design 2026-12-14-s1-geographic-splits) ─────────────────────────
+// 수요 파이프라인(4-B)과 규제 환경(5-B)은 평평한 목록으로 저장된다. 사용자는 그
+// 목록을 국내 / 해외(권역별) / 미분류로 나눠 읽는다. 분해는 **표시 축**이며 저장
+// 스키마의 필수 항목이 아니다 — 두 필드 모두 선택이고, 없으면 미분류다(규칙
+// 이전 버전은 이 필드 자체가 없고 그대로 렌더된다). 그래서 이 축은 "국내"가
+// 무엇인지를 6권역 코드에 끼워 넣지 않는다: 국내(한국)는 6권역 **밖**의 값이고,
+// 해외 항목만 6권역 코드 하나를 갖는다.
+/** 지리 범위 — 국내(한국) 또는 해외. */
+export const GEOGRAPHY_SCOPES = ["domestic", "overseas"] as const;
+export type GeographyScope = (typeof GEOGRAPHY_SCOPES)[number];
+
+/** 4-B·5-B 항목이 함께 지는 지리 표식. 둘 다 선택 — 미확정이면 필드가 없다. */
+export interface GeographyTags {
+  /** 국내/해외 구분 (선택). 없으면 미분류. */
+  scope?: GeographyScope;
+  /** 해외일 때의 6권역 코드 (선택). 국내에는 없다 — 국내는 6권역 밖이다. */
+  region?: PriorRegionCode;
+}
+
 /** 수요 파이프라인 항목 — 향후 착공/발주가 예정된 개별 프로젝트 (S1 근거 강화용, 선택). */
-export interface DemandPipelineEntry {
+export interface DemandPipelineEntry extends GeographyTags {
   /** 1(확정) ~ 4(초기 검토) 등 신뢰도 티어 */
   tier: 1 | 2 | 3 | 4;
   project: string;
@@ -81,7 +100,7 @@ export interface DemandPipelineEntry {
 }
 
 /** 규제 환경 비교 항목 — 국가/관할권별 규제 상태 (선택). */
-export interface RegulatoryComparisonEntry {
+export interface RegulatoryComparisonEntry extends GeographyTags {
   jurisdiction: string;
   item: string;
   status: string;
