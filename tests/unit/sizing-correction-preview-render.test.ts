@@ -93,19 +93,20 @@ describe("보정 미리보기 — 렌더 (§5.5)", () => {
     expect(html).toContain("2026 합계 ($B)");
     expect(html).toContain("2030 합계 ($B, 기본 시나리오)");
     expect(html).toContain("4 → 4");
-    // 1dp like every other stored CAGR in the app (StoredCagrValue, design §3.4.2).
-    expect(html).toContain("5.0%");
+    // Two decimals like every other stored CAGR in the app (project percentage
+    // standard, lib/format.ts PCT_DECIMALS).
+    expect(html).toContain("5.00%");
     expect(html).toContain("</span> → <span>");
     expect(html).toContain("12.3 → 8.1");
     // 배분 표 — 가중치 전 → 후, 권역 합계 전 → 후, 셀 기준 점유율.
     expect(html).toContain("권역 배분 (전 → 후)");
     expect(html).toContain("50 → <strong>60</strong>");
     expect(html).toContain("2.000 → <strong>2.400</strong>");
-    expect(html).toContain("60%");
+    expect(html).toContain("60.00%");
     // 셀 표 — 세그먼트 라벨은 축에서, CAGR은 %로.
     expect(html).toContain("셀 (권역 × 세그먼트, 전 → 후)");
     expect(html).toContain("세그먼트A");
-    expect(html).toContain("5.0%");
+    expect(html).toContain("5.00%");
     // 두 표는 가로 스크롤 영역 안에 있다(넓은 표 규칙).
     expect(html.match(/class="table-scroll"/g)?.length).toBe(2);
   });

@@ -4,6 +4,10 @@
 import { useChartTheme } from "../../../lib/echarts-theme.ts";
 import { EChart } from "../../EChart.tsx";
 import { type SizingMatrix, segmentsOf, regionTotal, global2026 } from "../../../lib/market-sizing.ts";
+// Every percentage on this surface prints the project standard precision
+// (lib/format.ts PCT_DECIMALS, 2026-12-14) — the allocation table, the donut and the
+// mix axis are the same numbers a reader compares across tabs, so they never diverge.
+import { formatPct, pctPoints } from "../../../lib/format.ts";
 import { SEGMENT_COLORS, fmtBillions } from "./marketFormat.ts";
 
 // Growth·전망 차트(CagrGroupedBar·ProjectionChart·ScenarioBandChart)는
@@ -121,7 +125,9 @@ export function AnchorChart({ matrix }: { matrix: SizingMatrix }) {
           className="status-chip status-green mt-1"
           title={t("externalReferenceMatchSource", { p1: matchLabel ?? match.referenceId, p2: match.sourceUrl ?? "—" })}
         >
-          {t("externalReferenceMatch", { p1: Math.abs(match.deviationPct).toFixed(1) })}
+          {t("externalReferenceMatch", {
+            p1: formatPct(Math.abs(match.deviationPct), { unit: "percent", suffix: "" }),
+          })}
         </span>
       )}
     </div>
@@ -132,14 +138,26 @@ export function RegionWeightDonut({ matrix }: { matrix: SizingMatrix }) {
   const t = useTranslations("stages.s1.sizingCharts");
   const ct = useChartTheme();
   const option: Record<string, unknown> = {
-    tooltip: { trigger: "item", formatter: (p: { name?: string; percent?: number }) => `${p.name}: ${p.percent}%` },
+    tooltip: {
+      trigger: "item",
+      formatter: (p: { name?: string; percent?: number }) =>
+        `${p.name ?? ""}: ${formatPct(p.percent, { unit: "percent" })}`,
+    },
     legend: { bottom: 0, textStyle: { color: ct.muted, fontSize: 10 } },
     series: [
       {
         type: "pie" as const,
         radius: ["42%", "70%"],
         center: ["50%", "44%"],
-        label: { color: ct.muted, formatter: "{d}%", fontSize: 10 },
+        // percentPrecision is echarts' own rounding of `percent` (and of {d});
+        // it must match lib/format.ts PCT_DECIMALS or the formatter receives an
+        // already-rounded number and prints a misleading trailing zero.
+        percentPrecision: 2,
+        label: {
+          color: ct.muted,
+          formatter: (p: { percent?: number }) => formatPct(p.percent, { unit: "percent" }),
+          fontSize: 10,
+        },
         data: matrix.regions.map((r, i) => ({
           name: r.label,
           value: r.weight,
@@ -161,7 +179,7 @@ export function SegmentMixStack({ matrix }: { matrix: SizingMatrix }) {
     xAxis: {
       type: "value" as const,
       max: 100,
-      axisLabel: { formatter: "{value}%", color: ct.muted },
+      axisLabel: { formatter: (v: unknown) => formatPct(Number(v), { unit: "percent" }), color: ct.muted },
       splitLine: { lineStyle: { color: ct.split } },
     },
     yAxis: {
@@ -180,7 +198,7 @@ export function SegmentMixStack({ matrix }: { matrix: SizingMatrix }) {
     tooltip: {
       trigger: "axis" as const,
       axisPointer: { type: "shadow" as const },
-      valueFormatter: (v: unknown) => `${Number(v)}%`,
+      valueFormatter: (v: unknown) => formatPct(Number(v), { unit: "percent" }),
     },
   };
   return <EChart option={option} ariaLabel={t("marketCompositionBySegment")} height={280} />;
@@ -206,12 +224,13 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
         ? t("regionPriorConflictHead", {
             p1: priorLabel,
             p2: conflict?.label ?? "",
-            p3: conflict?.maxGapPp ?? 0,
+            p3: formatPct(conflict?.maxGapPp ?? 0, { unit: "percent", suffix: "" }),
           })
         : prior?.state === "none"
           ? t("regionPriorNoneHead")
           : null;
-  const fmtPp = (v: number): string => `${v > 0 ? "+" : ""}${Math.round(v * 10) / 10}%p`;
+  // 권역 편차(%p) — signed percentage points, same precision as every other percentage here.
+  const fmtPp = (v: number): string => pctPoints(v, { unit: "percent", signed: true });
   return (
     <>
       {headLabel && (
@@ -283,9 +302,11 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
                   )}
                 </td>
                 {hasPriorColumn && (
-                  <td className="tabular-nums">{r.priorWeight !== undefined ? `${r.priorWeight}%` : "—"}</td>
+                  <td className="tabular-nums">
+                    {r.priorWeight !== undefined ? formatPct(r.priorWeight, { unit: "percent" }) : "—"}
+                  </td>
                 )}
-                <td className="tabular-nums">{r.weight}%</td>
+                <td className="tabular-nums">{formatPct(r.weight, { unit: "percent" })}</td>
                 {hasPriorColumn && (
                   <td className="tabular-nums">
                     {r.weightDeviationPp !== undefined ? fmtPp(r.weightDeviationPp) : "—"}
@@ -293,7 +314,7 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
                 )}
                 {segs.map((seg) => (
                   <td key={seg.code} className="tabular-nums">
-                    {r.mix[seg.code] ?? 0}%
+                    {formatPct(r.mix[seg.code] ?? 0, { unit: "percent" })}
                   </td>
                 ))}
                 <td className="tabular-nums">{regionTotal(matrix, r.code, 0).toFixed(3)}</td>
@@ -302,8 +323,8 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
             ))}
             <tr className="row-selected">
               <td className="font-semibold">{t("global")}</td>
-              {hasPriorColumn && <td className="tabular-nums">100%</td>}
-              <td className="tabular-nums">100%</td>
+              {hasPriorColumn && <td className="tabular-nums">{formatPct(100, { unit: "percent" })}</td>}
+              <td className="tabular-nums">{formatPct(100, { unit: "percent" })}</td>
               {hasPriorColumn && <td />}
               {(() => {
                 const g = global2026(matrix);
@@ -311,7 +332,7 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
                   <>
                     {segs.map((seg) => (
                       <td key={seg.code} className="tabular-nums">
-                        {Math.round(((g[seg.code] ?? 0) / g.total) * 1000) / 10}%
+                        {formatPct(((g[seg.code] ?? 0) / g.total) * 100, { unit: "percent" })}
                       </td>
                     ))}
                     <td className="tabular-nums font-semibold">

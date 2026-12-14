@@ -173,7 +173,7 @@ describe("목록 칩 — ko·en (§6.3 ②)", () => {
     const koHtml = render(chip({ needs_action: 1, reference: 0, rerun_started: 0, open: 1, top }));
     expect(koHtml).toContain("산업A 보정(깊이 1)");
     expect(koHtml).toContain("4.00 → 6.00B");
-    expect(koHtml).toContain("CAGR 4.0 → 6.0%");
+    expect(koHtml).toContain("CAGR 4.00 → 6.00%");
     const enHtml = render(chip({ needs_action: 1, reference: 0, rerun_started: 0, open: 1, top }), "en");
     expect(enHtml).toContain("산업A corrected (depth 1)");
     // 숫자가 없으면 일반 문구로 돌아간다(지어내지 않는다).
@@ -202,9 +202,9 @@ describe("리포트 전파 패널 — ko·en (§6.3 ②)", () => {
   test("두 CAGR이 같은 퍼센트 단위로 그려진다 — 가중 평균이 100배 작게 보이지 않는다(H1)", () => {
     const html = render(panel([ACTION_ITEM], "ko"));
     // 같은 변경(4%→6%)이 두 줄에서 같은 크기로 보인다.
-    expect(html).toContain("바텀업 CAGR 4.0 → 6.0%");
-    expect(html).toContain("셀 가중 평균 CAGR 4.0 → 6.0%");
-    expect(html).not.toContain("0.0 → 0.1%");
+    expect(html).toContain("바텀업 CAGR 4.00 → 6.00%");
+    expect(html).toContain("셀 가중 평균 CAGR 4.00 → 6.00%");
+    expect(html).not.toContain("0.00 → 0.10%");
   });
 
   test("en 카탈로그도 같은 항목을 영어로 그린다", () => {
@@ -214,7 +214,7 @@ describe("리포트 전파 패널 — ko·en (§6.3 ②)", () => {
     expect(html).toContain("Reflect by re-analysing");
     expect(html).toContain("Dismiss");
     expect(html).toContain("4.00 → 6.00");
-    expect(html).toContain("Cell-weighted mean CAGR 4.0 → 6.0%");
+    expect(html).toContain("Cell-weighted mean CAGR 4.00 → 6.00%");
   });
 
   test("상태 칩이 상태를 말한다 — 열림·재분석 중·실패 (§6.3 '상태')", () => {

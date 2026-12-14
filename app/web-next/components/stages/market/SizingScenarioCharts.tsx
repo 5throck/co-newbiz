@@ -7,6 +7,9 @@ import { EChart } from "../../EChart.tsx";
 import { r3 } from "./marketFormat.ts";
 import { useTranslations } from "next-intl";
 import { cagrLegsText, storedCagrView } from "../../../lib/sizing-cagr-display.ts";
+// Project percentage standard (lib/format.ts PCT_DECIMALS, 2026-12-14) — the share
+// axes, the share table and the consistency chart all read the same rule.
+import { formatPct } from "../../../lib/format.ts";
 
 // 라벨은 카탈로그 키 — 렌더 시 TranslatorFn으로 푼다.
 export const SCENARIOS_META = [
@@ -110,7 +113,9 @@ export function yearlyShareMatrix(matrix: SizingMatrix): {
     });
   }
   for (const r of matrix.regions) {
-    shares[r.code] = shares[r.code].map((v, y) => Math.round((v / totals[y]) * 1000) / 10);
+    // Shares are rounded to TWO decimals before they reach the chart and the table:
+    // rounding to fewer here would cap the display rule at lib/format.ts PCT_DECIMALS.
+    shares[r.code] = shares[r.code].map((v, y) => Math.round((v / totals[y]) * 10000) / 100);
   }
   return { years: YEARS, shares, totals: totals.map((t) => Math.round(t * 100) / 100) };
 }
@@ -131,7 +136,7 @@ export function YearlyShareAreaChart({ matrix }: { matrix: SizingMatrix }) {
     yAxis: {
       type: "value" as const,
       max: 100,
-      axisLabel: { formatter: "{value}%", color: ct.muted },
+      axisLabel: { formatter: (v: unknown) => formatPct(Number(v), { unit: "percent" }), color: ct.muted },
       splitLine: { lineStyle: { color: ct.split } },
     },
     series: matrix.regions.map((r, i) => ({
@@ -144,7 +149,10 @@ export function YearlyShareAreaChart({ matrix }: { matrix: SizingMatrix }) {
       itemStyle: { color: ct.color[i % ct.color.length] },
       symbol: "none" as const,
     })),
-    tooltip: { trigger: "axis" as const, valueFormatter: (v: unknown) => `${Number(v)}%` },
+    tooltip: {
+      trigger: "axis" as const,
+      valueFormatter: (v: unknown) => formatPct(Number(v), { unit: "percent" }),
+    },
   };
   return (
     <div>
@@ -211,7 +219,7 @@ export function YearlyShareTable({ matrix }: { matrix: SizingMatrix }) {
               <td className="font-semibold">{r.label}</td>
               {years.map((year, y) => (
                 <td key={year} className="tabular-nums">
-                  {shares[r.code][y].toFixed(1)}%
+                  {formatPct(shares[r.code][y], { unit: "percent" })}
                 </td>
               ))}
             </tr>
@@ -242,10 +250,10 @@ export function ConsistencyChart({ matrix }: { matrix: SizingMatrix }) {
   const bottomUpView = storedCagrView(matrix.consistency);
   const bottomUpValue = bottomUpView.value ?? 0;
   const bottomUpLabel = bottomUpView.legOnly
-    ? `${bottomUpValue.toFixed(1)}% (${cagrLegsText(bottomUpView.legs)})`
+    ? `${formatPct(bottomUpValue, { unit: "percent" })} (${cagrLegsText(bottomUpView.legs)})`
     : bottomUpView.value == null
       ? t("notMeasured")
-      : `${bottomUpView.value.toFixed(1)}%`;
+      : `${formatPct(bottomUpView.value, { unit: "percent" })}`;
   const cagrs = [bottomUpValue, matrix.consistency.topDownCagr].filter((v) => Number.isFinite(v) && v > 0);
   const axisMax = cagrs.length > 0 ? Math.max(8, Math.ceil((Math.max(...cagrs) * 1.1) / 5) * 5) : 8;
   const option = {
@@ -254,7 +262,7 @@ export function ConsistencyChart({ matrix }: { matrix: SizingMatrix }) {
       type: "value" as const,
       min: 0,
       max: axisMax,
-      axisLabel: { formatter: "{value}%", color: ct.muted },
+      axisLabel: { formatter: (v: unknown) => formatPct(Number(v), { unit: "percent" }), color: ct.muted },
       splitLine: { lineStyle: { color: ct.split } },
     },
     yAxis: {
@@ -277,7 +285,13 @@ export function ConsistencyChart({ matrix }: { matrix: SizingMatrix }) {
           },
         ],
         barMaxWidth: 26,
-        label: { show: true, position: "right" as const, formatter: "{c}%", color: ct.muted, fontSize: 11 },
+        label: {
+          show: true,
+          position: "right" as const,
+          formatter: (p: { value?: unknown }) => formatPct(Number(p.value), { unit: "percent" }),
+          color: ct.muted,
+          fontSize: 11,
+        },
       },
     ],
     tooltip: { trigger: "axis" as const, axisPointer: { type: "shadow" as const } },

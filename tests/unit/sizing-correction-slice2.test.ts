@@ -230,10 +230,10 @@ describe("미리보기 — CAGR·밴드의 전 → 후 (§5.5, §5.7 조각 2)",
       { ...ko },
       createElement(CorrectionPreviewView, { preview: preview(), segments: preview().segments }),
     );
-    expect(html).toContain("8.0%"); // 후 — CAGR 칸은 소수 1자리 %
-    expect(html).toContain("(← 5.0%)"); // 전
+    expect(html).toContain("8.00%"); // 후 — CAGR 칸은 프로젝트 표준 두 자리 %
+    expect(html).toContain("(← 5.00%)"); // 전
     expect(html).toContain("밴드(비관~낙관)"); // 열 제목
-    expect(html).toContain("2.0% ~ 12.0%"); // 오버라이드 후
+    expect(html).toContain("2.00% ~ 12.00%"); // 오버라이드 후
     expect(html).toContain("기본 밴드"); // 오버라이드가 없던 쪽
   });
 
@@ -272,8 +272,8 @@ describe("변경 이력 — 저장된 기록만 읽는다 (§5.4, 새 저장소 
     expect(html).toContain("중국 실제 점유율 리서치 반영"); // 사유
     expect(html).toContain("중국: 50 → 60"); // 가중치 앞뒤
     expect(html).toContain("아시아 50 → 40"); // 재정규화 목록
-    expect(html).toContain("기본 밴드 2.5% ~ 7.8%"); // 밴드 앞(기본 밴드에서 출발)
-    expect(html).toContain("2.0% ~ 12.0%"); // 밴드 뒤
+    expect(html).toContain("기본 밴드 2.50% ~ 7.75%"); // 밴드 앞(기본 밴드에서 출발)
+    expect(html).toContain("2.00% ~ 12.00%"); // 밴드 뒤
     expect(html).toContain("바텀업 CAGR"); // 재계산된 값 목록
     expect(html).toContain("읽기 전용입니다"); // 읽기 전용 안내 — 새 저장소가 아니다
   });
@@ -334,11 +334,12 @@ describe("셀 편집기 — CAGR·밴드 입력 (§5.7 조각 2)", () => {
     expect((html.match(/<input[^>]*aria-label="/g) ?? []).length).toBe(12); // 입력마다 접근 가능한 이름
     // 저장된 오버라이드의 값이 placeholder로 보이고 표식이 붙는다.
     expect(html).toContain("오버라이드");
-    // 저장된 오버라이드 0.02·0.12가 placeholder(2·12)로 보인다.
-    expect(html).toContain('placeholder="2"');
-    expect(html).toContain('placeholder="12"');
-    // 저장 CAGR 0.05가 placeholder(5)다 — 빈 입력이 곧 "변경 없음"이다.
-    expect(html).toContain('placeholder="5"');
+    // 저장된 오버라이드 0.02·0.12가 placeholder(2.00·12.00)로 보인다 — 표시 정밀도는
+    // 프로젝트 표준(lib/format.ts PCT_DECIMALS)을 따른다.
+    expect(html).toContain('placeholder="2.00"');
+    expect(html).toContain('placeholder="12.00"');
+    // 저장 CAGR 0.05가 placeholder(5.00)다 — 빈 입력이 곧 "변경 없음"이다.
+    expect(html).toContain('placeholder="5.00"');
   });
 });
 
@@ -433,12 +434,12 @@ describe("밴드 오버라이드 제거 — 편집기·초안·미리보기·이
     const html = render({ ...ko }, createElement(CorrectionPreviewView, { preview: p, segments: p.segments }));
     // 셀의 밴드 열: 뒤가 "기본 밴드"(유도 밴드)이고 앞이 지운 오버라이드다.
     expect(html).toContain(">기본 밴드</strong>");
-    expect(html).toContain("(← 2.0% ~ 12.0%)");
+    expect(html).toContain("(← 2.00% ~ 12.00%)");
     // 변경 목록이 제거를 말한다 — set(2.0% ~ 12.0%)으로 읽히지 않는다.
     expect(html).toContain("변경 목록");
     expect(html).toContain("밴드 제거");
-    expect(html).toContain("2.0% ~ 12.0% → 제거(기본 밴드로)");
-    expect(html).not.toContain("→ 2.0% ~ 12.0%");
+    expect(html).toContain("2.00% ~ 12.00% → 제거(기본 밴드로)");
+    expect(html).not.toContain("→ 2.00% ~ 12.00%");
   });
 
   test("이력 화면 — 저장된 제거 기록을 제거로 그린다(ko·en)", () => {
@@ -461,7 +462,7 @@ describe("밴드 오버라이드 제거 — 편집기·초안·미리보기·이
       }),
     );
     expect(html).toContain("밴드 제거");
-    expect(html).toContain("중국/세그먼트A: 2.0% ~ 12.0% → 제거(기본 밴드로)");
+    expect(html).toContain("중국/세그먼트A: 2.00% ~ 12.00% → 제거(기본 밴드로)");
     const enHtml = render(
       { ...en },
       createElement(CorrectionHistory, {
