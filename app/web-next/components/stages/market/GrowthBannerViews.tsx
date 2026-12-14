@@ -6,6 +6,9 @@
 // and the banner text without mounting the api client. Split out of
 // SizingGrowthTabs.tsx to keep both files under the 400-line decomposition cap.
 import { useTranslations } from "next-intl";
+// The catalog carries the "%" in these sentences; the numbers stay bare and on the
+// project percentage standard (lib/format.ts PCT_DECIMALS, 2026-12-14).
+import { formatPct } from "../../../lib/format.ts";
 
 // The top-down consensus reference chip (design 2026-11-13 §3.3a): the
 // displayed topDownCagr's source details (label, capture origin, target year,
@@ -40,7 +43,7 @@ export function ReferenceChip({
         label: sourceLabel,
         origin,
         year: targetYear,
-        cagr: externalCagrPct.toFixed(1),
+        cagr: formatPct(externalCagrPct, { unit: "percent", suffix: "" }),
         date: createdAt.slice(0, 10),
       })}
       {sourceUrl && (

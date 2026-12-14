@@ -6,8 +6,17 @@
 import { useChartTheme } from "../../../lib/echarts-theme.ts";
 import { EChart } from "../../EChart.tsx";
 import { type SizingMatrix, segmentsOf, regionTotal, projection2030, bandFor } from "../../../lib/market-sizing.ts";
+import { formatPct } from "../../../lib/format.ts";
 import { SEGMENT_COLORS, r3 } from "./marketFormat.ts";
 import { useTranslations } from "next-intl";
+
+/**
+ * The growth charts' percentage formatters. Axis labels and tooltips are the SAME
+ * function on purpose: the reported defect was this axis at 0 decimals beside a
+ * more precise tooltip. Precision comes from lib/format.ts PCT_DECIMALS (2026-12-14).
+ */
+export const growthAxisPct = (v: unknown): string => formatPct(Number(v));
+export const growthTooltipPct = growthAxisPct;
 
 export function CagrGroupedBar({ matrix }: { matrix: SizingMatrix }) {
   const t = useTranslations("stages.s1.sizingCharts");
@@ -18,7 +27,7 @@ export function CagrGroupedBar({ matrix }: { matrix: SizingMatrix }) {
     legend: { top: 0, textStyle: { color: ct.muted, fontSize: 10 } },
     xAxis: {
       type: "value" as const,
-      axisLabel: { formatter: (v: unknown) => `${(Number(v) * 100).toFixed(0)}%`, color: ct.muted },
+      axisLabel: { formatter: growthAxisPct, color: ct.muted },
       splitLine: { lineStyle: { color: ct.split } },
     },
     yAxis: {
@@ -36,7 +45,7 @@ export function CagrGroupedBar({ matrix }: { matrix: SizingMatrix }) {
     tooltip: {
       trigger: "axis" as const,
       axisPointer: { type: "shadow" as const },
-      valueFormatter: (v: unknown) => `${(Number(v) * 100).toFixed(1)}%`,
+      valueFormatter: growthTooltipPct,
     },
   };
   return <EChart option={option} ariaLabel={t("cagrComparisonBySegment")} height={280} />;
@@ -101,7 +110,7 @@ export function ScenarioBandChart({ matrix }: { matrix: SizingMatrix }) {
     grid: { left: 150, right: 60, top: 16, bottom: 32 },
     xAxis: {
       type: "value" as const,
-      axisLabel: { formatter: (v: unknown) => `${(Number(v) * 100).toFixed(0)}%`, color: ct.muted },
+      axisLabel: { formatter: growthAxisPct, color: ct.muted },
       splitLine: { lineStyle: { color: ct.split } },
     },
     yAxis: { type: "category" as const, data: rows.map((r) => r.label), axisLabel: { color: ct.muted, fontSize: 9.5 } },
@@ -141,8 +150,9 @@ export function ScenarioBandChart({ matrix }: { matrix: SizingMatrix }) {
         // rendered output stays byte-identical to the pre-fix markup.
         return t("p1P2ToOptimisticP3", {
           p1: `${r.label}<br/>`,
-          p2: (r.down * 100).toFixed(1),
-          p3: (r.up * 100).toFixed(1),
+          // The catalog owns the "%" — the numbers stay bare so the sentence reads once.
+          p2: formatPct(r.down, { suffix: "" }),
+          p3: formatPct(r.up, { suffix: "" }),
           p4: r.isOverride ? `<br/><strong>${t("sourceMismatchWide")}</strong>` : "",
         });
       },

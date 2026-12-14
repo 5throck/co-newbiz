@@ -66,9 +66,9 @@ const matrixWith = (calibration: Record<string, unknown>) =>
   }) as unknown as object;
 
 // 렌더 문자열은 SSR 이스케이프 그대로(> → &gt;, ' → &#x27;) — 마크업 평문 핀.
-const KO_LINE = "수용 드라이버 합 +12.0%p &gt; 필요 상향 3.9%p의 개연성 상한(7.8%p) — 중복 제안 기각을 검토하세요.";
+const KO_LINE = "수용 드라이버 합 +12.00%p &gt; 필요 상향 3.90%p의 개연성 상한(7.80%p) — 중복 제안 기각을 검토하세요.";
 const EN_LINE =
-  "Accepted driver sum +12.0%p exceeds the plausibility cap (7.8%p) over the anchor&#x27;s needed uplift (3.9%p) — consider dismissing duplicate proposals.";
+  "Accepted driver sum +12.00%p exceeds the plausibility cap (7.80%p) over the anchor&#x27;s needed uplift (3.90%p) — consider dismissing duplicate proposals.";
 
 describe("CalibrationPanel overshoot line (render seam)", () => {
   test("overshoot true renders the ONE muted warning line with the numbers (ko)", () => {
@@ -182,9 +182,9 @@ describe("static contract — overshoot line wiring", () => {
       normSrc('<p role="status" className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">'),
     );
     expect(panelSrc).toContain("acceptedDriverSumExceedsPlausibilityCap");
-    expect(panelSrc).toContain("cal.overshoot.acceptedImpactSumPct.toFixed(1)");
-    expect(panelSrc).toContain("cal.overshoot.neededUpliftPct.toFixed(1)");
-    expect(panelSrc).toContain("cal.overshoot.plausibleCapPct.toFixed(1)");
+    expect(panelSrc).toContain(normSrc('formatPct(cal.overshoot.acceptedImpactSumPct,{ unit: "percent",suffix: "" })'));
+    expect(panelSrc).toContain(normSrc('formatPct(cal.overshoot.neededUpliftPct,{ unit: "percent",suffix: "" })'));
+    expect(panelSrc).toContain(normSrc('formatPct(cal.overshoot.plausibleCapPct,{ unit: "percent",suffix: "" })'));
     const cpOf = (cat: Record<string, unknown>) =>
       (cat as { stages: { s1: { calibrationPanel: Record<string, string> } } }).stages.s1.calibrationPanel;
     const koCp = cpOf(ko);
