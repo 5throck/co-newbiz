@@ -195,10 +195,14 @@ export function formatKrwMillions(value: number | null | undefined, locale: Loca
   return `KRW ${compact.replace(/^(-?\d)([A-Za-z]*)$/, "$1.0$2")}`;
 }
 
-/** Format a basis-point value (e.g. run_rate_bp 9200 → "92%"). */
+/**
+ * Format a basis-point value (e.g. run_rate_bp 9200 → "92.00%").
+ * Basis points are hundredths of a percent, so the value is a percent already
+ * scaled — `unit: "percent"` after the /100, never `ratio`.
+ */
 export function formatBp(value: number | null | undefined): string {
-  if (value === null || value === undefined) return "-";
-  return `${(value / 100).toFixed(0)}%`;
+  if (value === null || value === undefined) return PCT_EMPTY;
+  return formatPct(value / 100, { unit: "percent" });
 }
 
 /** Full-precision KRW-millions number for table cells whose header carries KRW_MILLIONS_UNIT. */

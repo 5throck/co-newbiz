@@ -30,6 +30,7 @@ import {
   tabMarker,
   type GfTabKey,
 } from "../../lib/greenfield-tabs.ts";
+import { formatPct } from "../../lib/format.ts";
 import { ReviewBuckets } from "../ReviewBuckets.tsx";
 import { CapabilityJudgementEditor } from "./CapabilityJudgementEditor.tsx";
 import type { JudgementDraft } from "./CapabilityJudgementTable.tsx";
@@ -2432,13 +2433,13 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                 >
                   {t("reviewPeriod2")} {vectors.horizon}
                   {t("yrUnitKrwMillionsAssumption")} {`±`}
-                  {(effA.salaryRange * 100).toFixed(0)}
+                  {formatPct(effA.salaryRange)}
                   {t("upliftRates")} {`±`}
                   {effA.salaryIncreaseRangePp}
                   {t("capabilityCost2")} {`±`}
-                  {(effA.capabilityRange * 100).toFixed(0)}
+                  {formatPct(effA.capabilityRange)}
                   {t("generalItems3")} {`±`}
-                  {(effA.manualLineRange * 100).toFixed(0)}
+                  {formatPct(effA.manualLineRange)}
                   {t("deploymentTiming3")} {`±`}
                   {effA.rampShiftHalfYears}
                   {t("lowestHighestCombinationNoSampling")}
@@ -2711,7 +2712,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                             {r.exceed ? (
                               <span>
                                 {t("budgetCap")} {fmtM(r.exceed.envelopeKrwM)} {t("probabilityOfExceeding")}{" "}
-                                <strong className="mono-num">{(r.exceed.probability * 100).toFixed(1)}%</strong> (
+                                <strong className="mono-num">{formatPct(r.exceed.probability)}</strong> (
                                 {r.exceed.exceedCount}/{r.draws}
                                 {t("drawsReferenceEstimationOnlyNo")}
                               </span>
@@ -2818,7 +2819,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                     }}
                                   />
                                   <span className="mono-num">
-                                    {e.active ? `${fmtM(e.swingKrwM)} (${(e.share * 100).toFixed(0)}%)` : t("noImpact")}
+                                    {e.active ? `${fmtM(e.swingKrwM)} (${formatPct(e.share)})` : t("noImpact")}
                                   </span>
                                 </li>
                               ))}

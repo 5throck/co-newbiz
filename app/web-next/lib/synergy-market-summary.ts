@@ -1,6 +1,8 @@
 // S3 linkage tab — merge the per-analysis market summaries by industry so the same industry never prints twice,
 // and flag implausible gap values. Nothing is dropped: differing values are kept as a min–max range.
 
+import { formatPct } from "./format.ts";
+
 export type MarketSummaryInput = { industry: string; cagrPct: number | null; gapPct: number | null };
 
 export type MergedMarketSummary = {
@@ -49,6 +51,8 @@ export function mergeMarketSummaries(list: MarketSummaryInput[]): MergedMarketSu
 /** "4.5" or "4.5–5.5"; null when there is no value. */
 export function formatRange(min: number | null, max: number | null, signed = false): string | null {
   if (min === null || max === null) return null;
-  const f = (n: number) => `${signed && n > 0 ? "+" : ""}${n}`;
+  // The digits follow the project standard (PCT_DECIMALS); the caller appends
+  // the unit, because one range serves a rate ("%") and a gap ("%p").
+  const f = (n: number) => formatPct(n, { unit: "percent", signed: signed && n > 0, suffix: "" });
   return min === max ? f(min) : `${f(min)}–${f(max)}`;
 }

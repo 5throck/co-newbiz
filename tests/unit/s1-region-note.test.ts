@@ -91,7 +91,7 @@ describe("region note — one sentence per weight basis", () => {
       anchorTotal: ANCHOR_TOTAL,
       modelSentence: MODEL_SENTENCE,
     });
-    expect(note.startsWith("기계 산출: 가중치 22% — 앵커 근거 SIA (2026)의 권역 분해 22% 인용")).toBe(true);
+    expect(note.startsWith("기계 산출: 가중치 22.00% — 앵커 근거 SIA (2026)의 권역 분해 22.00% 인용")).toBe(true);
     // The reported defect: the sentence must not read as "uniform, then adjusted".
     expect(note).not.toContain("균등 분배");
     expect(note).not.toContain("LLM 추정");
@@ -110,9 +110,9 @@ describe("region note — one sentence per weight basis", () => {
       anchorTotal: ANCHOR_TOTAL,
       modelSentence: MODEL_SENTENCE,
     });
-    expect(note.startsWith("기계 산출: 가중치 32% — 앵커 근거 SIA (2026)의 권역 분해 22% 대비 +10%p(모델 조정)")).toBe(
-      true,
-    );
+    expect(
+      note.startsWith("기계 산출: 가중치 32.00% — 앵커 근거 SIA (2026)의 권역 분해 22.00% 대비 +10.00%p(모델 조정)"),
+    ).toBe(true);
     expect(note).not.toContain("균등 분배");
   });
 
@@ -127,7 +127,9 @@ describe("region note — one sentence per weight basis", () => {
       anchorTotal: ANCHOR_TOTAL,
       modelSentence: MODEL_SENTENCE,
     });
-    expect(note.startsWith("기계 산출: 가중치 40% — 앵커 근거 SIA (2026)의 권역 분해 22% 대비 +18%p")).toBe(true);
+    expect(note.startsWith("기계 산출: 가중치 40.00% — 앵커 근거 SIA (2026)의 권역 분해 22.00% 대비 +18.00%p")).toBe(
+      true,
+    );
     expect(note).toContain("근거 미제시");
     expect(note).not.toContain("균등 분배");
     // The missing-reason marker sits next to the number, before the model sentence.
@@ -164,7 +166,7 @@ describe("region note — the uniform frame survives only where it is the truth"
       anchorTotal: 2.03,
       modelSentence: "근거 미제공 — LLM 추정 가중치, 인접 공시 프록시 검증 필요",
     });
-    expect(note.startsWith("기계 산출: 가중치 16.67% — 균등 분배 17% 폴백 산출물 — 조정 아님")).toBe(true);
+    expect(note.startsWith("기계 산출: 가중치 16.67% — 균등 분배 17.00% 폴백 산출물 — 조정 아님")).toBe(true);
     expect(note).toContain("잔재");
     expect(note).not.toContain("대비");
     expect(note.endsWith(" — 검증 전")).toBe(true);

@@ -6,6 +6,7 @@
 // no randomness; missing inputs yield explicit nulls, never guesses.
 import { cagrLegs, type CagrLeg, type CagrLegSeries } from "./cagr-legs.ts";
 import type { FinancialAnalysis, FinancialRatioRow } from "./company-financials.ts";
+import { formatPct, pctPoints } from "./format.ts";
 
 export interface SummaryCard {
   key: "revenue_cagr" | "operating_margin" | "debt_ratio" | "roe";
@@ -36,10 +37,10 @@ export interface FinancialCommentary {
   metrics: MetricCommentary[];
 }
 
-const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
-const signedPct = (v: number): string => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%p`;
+const pct = (v: number): string => formatPct(v);
+const signedPct = (v: number): string => pctPoints(v, { signed: true });
 /** 구간 CAGR 표기 — 부호를 드러낸다(구간 문장은 방향과 부호를 함께 말한다). */
-const signPct = (v: number): string => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
+const signPct = (v: number): string => formatPct(v, { signed: true });
 
 /** 방향 단어 — 구간 문장이 어느 쪽으로 움직였는지 말할 때 쓴다. */
 const DIRECTION_WORD = { up: "상승", down: "하강", flat: "보합" } as const;
@@ -183,7 +184,7 @@ export function buildFinancialCommentary(
     value: debtRatio,
     format: "ratio",
     trend: debtDelta === null ? null : debtDelta > 0 ? "up" : debtDelta < 0 ? "down" : "flat",
-    trendText: debtDelta !== null ? `${debtDelta >= 0 ? "▲" : "▼"} 전년 대비 ${(debtDelta * 100).toFixed(0)}%p` : null,
+    trendText: debtDelta !== null ? `${debtDelta >= 0 ? "▲" : "▼"} 전년 대비 ${pctPoints(debtDelta)}` : null,
     say:
       debtRatio === null
         ? "부채·자본 총계가 없어 계산할 수 없습니다."
@@ -208,7 +209,7 @@ export function buildFinancialCommentary(
   if (debtRatio !== null && debtStreak === "up" && debtRatio >= 1.0) {
     out.callouts.push({
       tone: "warn",
-      text: `주의 — 부채비율이 ${debtStreak === "up" ? "연속 상승" : "상승"} 중(현재 ${(debtRatio * 100).toFixed(0)}%). 유상증자·대출 상환 계획 등 인수 후 자본구조 개선 수단을 실사(S9)에서 확인하세요.`,
+      text: `주의 — 부채비율이 ${debtStreak === "up" ? "연속 상승" : "상승"} 중(현재 ${pct(debtRatio)}). 유상증자·대출 상환 계획 등 인수 후 자본구조 개선 수단을 실사(S9)에서 확인하세요.`,
     });
   }
   if (opMargin !== null && opMarginDelta !== null && opMarginDelta > 0.005 && opMargin < 0.1) {
@@ -251,7 +252,7 @@ export function buildFinancialCommentary(
     sub: "부채비율 = 부채총계 / 자본총계",
     say:
       debtRatio !== null
-        ? `부채비율은 현재 ${(debtRatio * 100).toFixed(0)}%입니다. WACC 참조의 관측 D/E가 이 값(부채총계/자본총계)에서 계산되며, 목표 자본구조는 프로젝트 WACC 세션에서 사람이 확정합니다.`
+        ? `부채비율은 현재 ${pct(debtRatio)}입니다. WACC 참조의 관측 D/E가 이 값(부채총계/자본총계)에서 계산되며, 목표 자본구조는 프로젝트 WACC 세션에서 사람이 확정합니다.`
         : "부채·자본 계열이 없어 해설을 제공할 수 없습니다.",
   });
   out.metrics.push({

@@ -382,7 +382,7 @@ describe("S1 resolution aligned to the ADR-0180 industry-FK-first order (design 
     // The manifest S1 block shows the real figures (no false 없음).
     expect(brief).toContain("[S1 시장 규모·성장]");
     expect(brief).toContain("기준 규모: $12.50B");
-    expect(brief).toContain("CAGR: 18.2%");
+    expect(brief).toContain("CAGR: 18.20%");
     // The provenance line cites the SAME version identity.
     expect(brief).toContain(`market_sizing_version v${version.version_no}`);
     expect(brief).toContain(`id ${version.id}`);
@@ -390,7 +390,7 @@ describe("S1 resolution aligned to the ADR-0180 industry-FK-first order (design 
     // with the payload's CAGR, so one version feeds both sections.
     const marketSignal = computeTrackAdvisory(db, oppId).signals.find((s) => s.key === "market_growth");
     expect(marketSignal).toBeDefined();
-    expect(marketSignal?.label).toContain("18%");
+    expect(marketSignal?.label).toContain("18.20%");
   });
 
   test("(a2) industry_id set + market_scope NULL also resolves through the FK", async () => {

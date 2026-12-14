@@ -11,6 +11,7 @@
 // lib/irr-guard.ts and lib/anchor-scope.ts).
 
 import type { Database } from "bun:sqlite";
+import { formatPct } from "./format.ts";
 
 /** Governance wording owned by process-governance-manager (design §6.3). */
 export const SHARE_UN_SOURCED_LABEL = "근거 없는 기본 점유율";
@@ -18,14 +19,14 @@ export const SHARE_UN_SOURCED_LABEL = "근거 없는 기본 점유율";
 /** Standalone display label — the value is spelled out so the label reads
  *  complete where the number is not already adjacent. */
 export function shareUnsourcedLabel(captureRate: number): string {
-  return `${SHARE_UN_SOURCED_LABEL} (${(captureRate * 100).toFixed(1)}%)`;
+  return `${SHARE_UN_SOURCED_LABEL} (${formatPct(captureRate)})`;
 }
 
 /** Display-side provenance rewrite: the bare default's source text
  *  ("기본값") renders as the unsourced label everywhere the share is shown;
  *  a person-confirmed source passes through untouched. */
 export function captureSourceLabel(captureSource: string | null | undefined, captureRate: number): string {
-  return captureSource === "기본값" ? shareUnsourcedLabel(captureRate) : captureSource ?? "";
+  return captureSource === "기본값" ? shareUnsourcedLabel(captureRate) : (captureSource ?? "");
 }
 
 /** True when the capture rate in force is the bare default (no person-set
@@ -37,7 +38,10 @@ export function isShareUnsourced(captureSource: string | null | undefined): bool
 /** Run-note fragment (design §6.1): appended ONLY when a market-anchored run
  *  (no company revenue anchor — anchored cases have no share to be unsourced)
  *  used the bare default. Notes without the trigger stay byte-identical. */
-export function shareUnsourcedNoteFragment(hasRevenueAnchor: boolean, captureSource: string | null | undefined): string {
+export function shareUnsourcedNoteFragment(
+  hasRevenueAnchor: boolean,
+  captureSource: string | null | undefined,
+): string {
   return !hasRevenueAnchor && isShareUnsourced(captureSource) ? "; share_unsourced=1" : "";
 }
 
@@ -57,8 +61,13 @@ export const RATIO_GUARD_DIAGNOSTIC =
 
 /** Pure band check (mirrors irrGuardBand's contract): tripped strictly above
  *  the threshold; zero/absent investment or junk input never trips. */
-export function ratioGuardTripped(y1Revenue: number | null | undefined, planInvestment: number | null | undefined, threshold: number = Y1_INVESTMENT_RATIO_THRESHOLD): boolean {
-  if (y1Revenue == null || planInvestment == null || !Number.isFinite(y1Revenue) || !Number.isFinite(planInvestment)) return false;
+export function ratioGuardTripped(
+  y1Revenue: number | null | undefined,
+  planInvestment: number | null | undefined,
+  threshold: number = Y1_INVESTMENT_RATIO_THRESHOLD,
+): boolean {
+  if (y1Revenue == null || planInvestment == null || !Number.isFinite(y1Revenue) || !Number.isFinite(planInvestment))
+    return false;
   if (planInvestment <= 0 || y1Revenue <= 0) return false;
   return y1Revenue / planInvestment > threshold;
 }
@@ -81,7 +90,11 @@ export interface RatioGuardFlag {
  *  from params that may have changed since). Tolerant by contract: a missing
  *  model or an unparsable snapshot yields null / untripped, never a throw —
  *  a read can never break on it. Display/evidence only; never blocks. */
-export function resolveRatioGuardFlag(db: Database, projectId: string, threshold: number = Y1_INVESTMENT_RATIO_THRESHOLD): RatioGuardFlag | null {
+export function resolveRatioGuardFlag(
+  db: Database,
+  projectId: string,
+  threshold: number = Y1_INVESTMENT_RATIO_THRESHOLD,
+): RatioGuardFlag | null {
   const model = db
     .query(
       "SELECT inputs_json FROM business_case_model WHERE project_id = ? AND kind = 'valuation' AND inputs_json IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT 1",

@@ -2,6 +2,7 @@
 // these helpers only shape the request and flatten `value` objects for compact tables.
 
 import type { BreachCode, BreachItem, FamilyStatus, NotReadyReason } from "./gate-integrity-readiness.ts";
+import { formatPct } from "./format.ts";
 
 export const KPI_GATE_OPTIONS = [
   "screening",
@@ -82,7 +83,7 @@ export function kpiQueryProblem(q: KpiQuery): "range" | "minWrites" | null {
 }
 
 export function formatRate(rate: number | null): string {
-  return rate === null ? "-" : `${(rate * 100).toFixed(1)}%`;
+  return rate === null ? "-" : formatPct(rate);
 }
 
 export type CellValue = string | number | boolean | null;

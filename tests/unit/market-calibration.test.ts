@@ -35,6 +35,7 @@ const {
   EXCLUSION_PROPOSAL_BY,
 } = await import("../../app/web-next/lib/market-calibration.ts");
 const { runCalibrationSweep } = await import("../../app/web-next/lib/calibration-sweep.ts");
+const { formatPct } = await import("../../app/web-next/lib/format.ts");
 
 const NOW = new Date().toISOString();
 let industryId: string;
@@ -151,8 +152,8 @@ describe("constraint builder + decision flow", () => {
       previousGapPct: 32.9,
       acceptedDrivers: [{ driver: "AI 데이터센터 수요", direction: "upside", impact_pct: 2.5, rationale: "근거" }],
     });
-    expect(text).toContain("12.5%");
-    expect(text).toContain("32.9%");
+    expect(text).toContain("12.50%");
+    expect(text).toContain("32.90%");
     expect(text).toContain("AI 데이터센터 수요");
     expect(text).toContain("잔여 격차");
   });
@@ -221,9 +222,9 @@ describe("constraint builder — Monte Carlo sweep injection (amendment 2026-11-
   test("AC-11 — unconverged + sweep view injects the soft-constraint block with goal line, gap quantiles, top contributors, guidance", () => {
     const text = buildCalibrationConstraints({ ...baseInput, sweepView });
     expect(text).toContain("몬테카를로 스윕");
-    expect(text).toContain("12.3%가 15%선 이내 수렴 가능");
-    expect(text).toContain("격차 P50 34.2% / P90 88.7%");
-    expect(text).toContain("상위 기여 드라이버: AI 데이터센터 수요 기여 P50 ±12.3%p");
+    expect(text).toContain("12.30%가 15.00%선 이내 수렴 가능");
+    expect(text).toContain("격차 P50 34.20% / P90 88.70%");
+    expect(text).toContain("상위 기여 드라이버: AI 데이터센터 수요 기여 P50 ±12.30%p");
     expect(text).toContain("셀별 CAGR 산출에 우선 반영");
   });
 
@@ -389,7 +390,7 @@ describe("calibration sweep on the unified goal line (AC-9)", () => {
     });
     expect(view.verdict).toBe("feasible");
     expect(view.feasible_ratio).toBeGreaterThanOrEqual(0.05);
-    expect(view.message).toContain(`목표선(${CONVERGENCE_GOAL_PCT}%)`);
+    expect(view.message).toContain(`목표선(${formatPct(CONVERGENCE_GOAL_PCT, { unit: "percent" })})`);
     expect(view.message).not.toContain("에스컬레이션");
   });
 });

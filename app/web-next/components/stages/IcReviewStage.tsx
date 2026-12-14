@@ -12,6 +12,7 @@ import {
   GATE_LABEL_KEY,
   RAG_DIMENSION_KEY,
 } from "../../lib/label-keys.ts";
+import { formatPct } from "../../lib/format.ts";
 import { CommitteeMinutesRecord } from "../CommitteeMinutesRecord.tsx";
 import { CommitteeSessionRowSummary } from "../CommitteeSessionRow.tsx";
 import { useCallback, useEffect, useState } from "react";
@@ -446,7 +447,7 @@ export function IcReviewStage({ projectId }: { projectId: string }) {
                         <td>{SCENARIO_UI(tr)[s.scenario] ?? s.scenario}</td>
                         <td className="tabular-nums">{PCTL_UI(tr)[s.percentile] ?? s.percentile}</td>
                         <td className="mono-num">{fmtNpvKrwM(s.npv_krw_m)}</td>
-                        <td className="mono-num">{s.irr != null ? `${(s.irr * 100).toFixed(1)}%` : "—"}</td>
+                        <td className="mono-num">{s.irr != null ? formatPct(s.irr) : "—"}</td>
                       </tr>
                     ))}
                   </tbody>
