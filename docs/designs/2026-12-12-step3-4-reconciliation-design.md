@@ -12,6 +12,17 @@ spec: 2026-12-12-step3-4-reconciliation-design
 
 # Design — Step 3/4 Reconciliation: one structural chain, weights authoritative
 
+> **Amendment 2026-12-14 (supersedes the uniform-fallback parts below)**: the fallbacks described in
+> "Guard migration", "What happens to the uniform fallbacks" and "Per-region mechanical note" are
+> **deleted**. A step-3 reply that parses but cannot form a distribution (no regions, a missing region,
+> a missing/non-finite/negative weight or mix entry, a region mix summing to zero) now gets one bounded
+> retry and then stops the run — no uniform weight, no uniform mix, no matrix version stored. An explicit
+> `0` weight / `0` mix entry stays valid, exactly as this design already said. The `균등 분배 {U}%` text in
+> the per-region note survives **only as a comparison point** (how far a weight sits from an even split),
+> never as a stored value. Decision: `docs/decisions/DEC-20261214-04.md`; behaviour, read-time detection
+> and tests: `docs/designs/2026-12-12-s1-consistency-design.md` Amendment 2026-12-14 §11. Everything else
+> here (single structural chain, derivation formulas, residual passes, guard) stands unchanged.
+
 All prose is English; Korean appears only inside backticks (UI strings, stored-note copy,
 error messages). Code paths are relative to `app/web-next/` unless stated.
 

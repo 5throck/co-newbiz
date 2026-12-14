@@ -1,5 +1,5 @@
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
-import type { SizingMatrix } from "../../../lib/market-sizing.ts";
+import type { SizingMatrix, UniformFallbackFinding } from "../../../lib/market-sizing.ts";
 
 /** 가치사슬 전파 항목 (design 2026-12-12-s1-consistency §6.3) — 서버 라우트가
  *  그대로 내려보내는 표시용 행. 데이터 계약을 .ts에 두어 .tsx 타입 import가
@@ -233,6 +233,9 @@ export interface AnalysisDetail {
     created_at: string;
     data_confidence_grade?: string | null;
     confidence_basis?: string | null;
+    /** 균등 폴백 산출물 표시 (Amendment 2026-12-14 §11) — 서버가 읽기 시점에 계산한
+     *  서명. 있으면 이 버전의 권역 구조는 모델 추정이 아니다(배너가 말한다). */
+    uniformFallback?: UniformFallbackFinding | null;
   }>;
   // 가치사슬 전파 항목 (design §6.3 ②) — 리포트 패널이 그대로 렌더한다.
   propagation?: PropagationItem[];

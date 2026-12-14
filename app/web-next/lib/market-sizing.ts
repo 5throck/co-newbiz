@@ -597,6 +597,78 @@ export const LEGACY_CONSISTENCY_CODES: ReadonlyArray<ConsistencyViolationCode> =
 const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const fmt = (v: number): string => String(Math.round(v * 1e6) / 1e6);
 
+// ── 균등 prior 산출물 감지 (design 2026-12-12-s1-consistency Amendment 2026-12-14
+// §11, DEC-20261214-04) ────────────────────────────────────────────────────────
+// 이 설계 이전에 저장된 버전은 step 3 응답의 빈칸을 균등 prior로 채운 매트릭스를
+// 담을 수 있다 — 권역 가중치 전부 같고(6권역이면 16.67/16.66) 세그먼트 믹스가
+// 모든 권역에서 동일하다. 그런 버전은 모델 추정이 아니라 코드가 만든 구조이므로
+// 읽을 때 표시해야 한다(저장 값은 바꾸지 않는다 — 백필·마이그레이션 없음).
+//
+// 서명(두 조건을 모두 만족해야 발화):
+//  1. 권역 가중치가 반올림 안에서 모두 같다 — max−min ≤ 0.01%p. 저장 가중치는
+//     3자리로 접힌 뒤 잔여 패스를 받으므로(합을 100.000으로) 균등 prior의 흔적은
+//     16.666/16.667처럼 ±0.001 흩어진다. 0.01은 그 흩어짐을 덮고, 실제로 모델이
+//     낸 근접 동률(예: 0.02%p 이상 차이)은 덮지 않는다.
+//  2. 모든 권역의 믹스가 같다 — 같은 세그먼트 키 집합이고, 모든 (권역, 세그먼트)에서
+//     첫 권역 값과 |차이| ≤ 0.001%p.
+//
+// 왜 두 조건을 함께 요구하는가: 하나만으로는 정상 산출을 오표시한다. 가중치만 보면
+// 시장이 실제로 고르게 나뉜 산출이 걸리고, 믹스만 보면 세그먼트가 정말로 균등한
+// 산출이 걸린다. 3권역 이상에서 "가중치 전부 동일 + 전 권역 믹스 동일(2세그먼트
+// 이상)"이 정상 추정에서 나올 생성 경로는 없다 — 2권역은 반반 분할이 실제로 흔한
+// 추정이라 제외하고(권역 ≥ 3), 1세그먼트는 믹스 비교가 정보를 갖지 않으므로
+// 제외한다(세그먼트 ≥ 2).
+export const UNIFORM_FALLBACK_WEIGHT_TOLERANCE_PCT = 0.01;
+export const UNIFORM_FALLBACK_MIX_TOLERANCE_PCT = 0.001;
+// 부동소수 보정 — 16.67 − 16.66 은 0.010000000000001563 이다. 허용치와 "같은" 차이를
+// 넘는 차이로 읽으면 실제 프로덕션 페이로드(16.67/16.66)에서 발화하지 않는다.
+const TOLERANCE_EPSILON = 1e-9;
+
+export interface UniformFallbackFinding {
+  code: "UNIFORM_FALLBACK_STRUCTURE";
+  /** 권역들이 공유하는 가중치(퍼센트) — 표시용, 최솟값. */
+  equalWeight: number;
+  regions: string[];
+  segments: string[];
+}
+
+/**
+ * 저장 매트릭스가 균등 prior 산출물인지 판정한다(위 서명). 읽기 전용·순수 —
+ * 저장 값을 고치지 않고, 형태가 깨진 입력은 null(모른다)로 귀결한다.
+ */
+export function detectUniformFallback(
+  m: Pick<SizingMatrix, "regions" | "segments"> | null | undefined,
+): UniformFallbackFinding | null {
+  const regions = Array.isArray(m?.regions) ? m.regions : [];
+  const segments = Array.isArray(m?.segments) ? m.segments : [];
+  if (regions.length < 3 || segments.length < 2) return null;
+  const segmentCodes = segments.map((s) => s.code);
+  const weights: number[] = [];
+  for (const r of regions) {
+    if (!isFiniteNumber(r?.weight)) return null;
+    weights.push(r.weight);
+  }
+  const max = Math.max(...weights);
+  const min = Math.min(...weights);
+  if (max - min > UNIFORM_FALLBACK_WEIGHT_TOLERANCE_PCT + TOLERANCE_EPSILON) return null;
+  const base = regions[0]?.mix ?? {};
+  for (const seg of segmentCodes) {
+    const ref = base[seg];
+    if (!isFiniteNumber(ref)) return null;
+    for (const r of regions) {
+      const v = r.mix?.[seg];
+      if (!isFiniteNumber(v)) return null;
+      if (Math.abs(v - ref) > UNIFORM_FALLBACK_MIX_TOLERANCE_PCT + TOLERANCE_EPSILON) return null;
+    }
+  }
+  return {
+    code: "UNIFORM_FALLBACK_STRUCTURE",
+    equalWeight: min,
+    regions: regions.map((r) => r.code),
+    segments: segmentCodes,
+  };
+}
+
 /**
  * 저장 직전의 수치 정합 점검 (결정 3). 대상은 "저장 값" — 파이프라인은 k·잔여 재정합이
  * 끝난 뒤 호출하고, seed·보정은 받은 매트릭스 그대로 검사한다.

@@ -310,7 +310,12 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
       { code: "seg_b", label: "세그먼트B" },
     ],
     sources: [{ label: "스텁 소스", estimate: 12, status: "consensus", methodology: "테스트 고정 앵커" }],
-    regions: [{ code: "china", weight: 100, mix: { seg_a: 50, seg_b: 50 }, adjustment: "스텁 배분" }],
+    regions: REGION_CODES.map((r) => ({
+      code: r,
+      weight: 100 / 6,
+      mix: { seg_a: 50, seg_b: 50 },
+      adjustment: "스텁 배분",
+    })),
     baseline: Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 1.0, seg_b: 1.0 }])),
     cagr: Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 0.05, seg_b: 0.05 }])),
     overrides: [],

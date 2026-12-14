@@ -82,6 +82,7 @@ import {
   toCagrPct,
 } from "./market-sizing-derivation.ts";
 import { cagrLegsText } from "./sizing-cagr-display.ts";
+import { type AllocationResult, type AllocationUnusable, readRegionAllocation } from "./sizing-allocation.ts";
 import { searchKsic } from "./ksic.ts";
 import { systemMessage, promptAgent } from "./prompts.ts";
 import { refreshAutoSizingLinks } from "./sizing-auto-link.ts";
@@ -303,6 +304,44 @@ interface AskJsonOutcome {
   failure: LlmCallFailure | null;
 }
 
+// 결정 2의 확장 (design 2026-12-12-s1-consistency Amendment 2026-12-14 §11,
+// DEC-20261214-04) — 호출은 성공했지만 그 응답을 권역 배분으로 쓸 수 없는 경우.
+// 결정 2의 SizingStepCallFailure(호출 실패)와 구분한다: 이쪽은 파싱된 응답의
+// 필드가 사용 불가한 사건이고, 파싱 실패·제공사 오류는 여전히 결정 2가 멈춘다.
+// 두 사건을 한 클래스로 합치면 실패 기록이 "호출이 실패했다"고 거짓말한다.
+export class SizingAllocationUnusable extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SizingAllocationUnusable";
+  }
+}
+
+/** 사용 불가 사유의 사람이 읽는 짧은 조각 — 재시도·요약 문구가 같은 말을 쓴다. */
+function allocationReasonLabel(reason: AllocationUnusable): string {
+  switch (reason.code) {
+    case "no_regions":
+      return "권역 배열이 없거나 비어 있음";
+    case "region_absent":
+      return `${reason.region} 권역 누락`;
+    case "weight_invalid":
+      return `${reason.region} 가중치 없음·무효`;
+    case "mix_invalid":
+      return reason.segment ? `${reason.region} 믹스의 ${reason.segment} 없음·무효` : `${reason.region} 믹스 누락`;
+    case "mix_zero_sum":
+      return `${reason.region} 믹스 합계 0(분포 아님)`;
+  }
+}
+
+/** 실패 기록 문형 — 단계 번호·단계명과 사용 불가 사유, 재시도 여부가 실린다. */
+function allocationUnusableMessage(reason: AllocationUnusable, retried: boolean): string {
+  const stepLabel = `3단계(${PIPELINE_STEPS[2].title})`;
+  return (
+    `LLM 응답을 권역 배분으로 사용할 수 없습니다 — ${stepLabel}: ${allocationReasonLabel(reason)}. ` +
+    (retried ? "1회 재시도한 응답도 같은 이유로 사용할 수 없어 " : "") +
+    "권역 가중치·믹스를 균등값으로 채우지 않고 분석을 완료하지 못했습니다. 이번 실행의 결과는 저장되지 않았습니다. 재분석으로 다시 시도하세요."
+  );
+}
+
 /** Ask the LLM for a JSON object; a non-null `failure` carries the classified cause (결정 2). */
 async function askJson(industry: string, instruction: string, purpose = "시장분석 단계 산출"): Promise<AskJsonOutcome> {
   const res = await completeOrFallback(
@@ -438,9 +477,10 @@ export async function classifyIndustryKsic(
 // all-zero 매트릭스가 버전으로 저장된다. 균일 폴백으로 채우는 것은 근거 없는
 // 시장 구조를 날조하는 것이므로 실행을 여기서 실패로 종료한다 — 매트릭스 버전은
 // 저장되지 않고 재분석이 유일한 복구 경로다.
-// 호출 조건: step 3 completion이 실제로 파싱된 경우(allocJson !== null)에만 —
-// 결정 2(design 2026-12-12-s1-consistency)로 step 3 호출이 통째로 실패한 실행은
-// 그 단계에서 멈추므로 이 지점에 도달하지 않는다(직접 호출자·테스트 대비 조건부 유지).
+// 호출 조건: 이제 무조건이다 — Amendment 2026-12-14 §11 이후 사용 불가한 배분은
+// 실행을 멈추므로, 여기 도달한 가중치는 전부 응답에서 온 유효한 값(≥ 0, 유한)이고
+// 합계만 0일 수 있다(전 권역 명시적 0 = "시장이 없다"는 응답). 그 경우가 남은
+// 유일한 구조 붕괴다.
 export function assertUsableWeights(rawWeightSum: number): void {
   if (rawWeightSum > 0) return;
   throw new Error("기준선 구조가 모두 0 가중치로 해석되어 분석을 완료하지 못했습니다 — 재분석으로 재시도하세요");
@@ -934,6 +974,17 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         now: new Date().toISOString(),
       });
     }
+    // 결정 2 확장 (Amendment 2026-12-14 §11) — 사용 불가한 권역 배분으로 멈춘 실행도
+    // 감사 행을 남긴다. 별도 행동명인 이유: 원인이 제공사·파싱이 아니라 응답 내용이고,
+    // 같은 이름으로 묶으면 "제공사 장애" 통계가 오염된다.
+    if (err instanceof SizingAllocationUnusable) {
+      appendAudit(db, {
+        actor: "market-sizing-pipeline",
+        action: "market_sizing_analysis.allocation_unusable",
+        target: analysis.id,
+        now: new Date().toISOString(),
+      });
+    }
     // 가치사슬 전파 항목 (design §6.3, 결정 5 조각 1 ④ 뒷면) — 재분석이 실패하면
     // 항목은 `rerun_started`로 남고 사유만 실린다(설계 결정 2의 정지 경로). 상태를
     // 열린 항목으로 되돌리지 않는다: 사람이 실패 사유를 보고 다시 시작하거나 무시한다.
@@ -1331,70 +1382,64 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       ? `\n\n[권역 배분 발췌 — 참고 맥락 전용] 아래 발췌는 권역별 점유율·지리 구조 판단의 배경 자료입니다. 가중치·믹스 값을 이 발췌에서 그대로 배정하지 말 것(가짜 정밀도 방지) — 권역별 값은 아래 수요·보정 제약과 산업 지식으로 추정하세요:\n` +
         allocExcerpts.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.snippet.slice(0, 400)}`).join("\n")
       : "";
-    const allocJson = await askJsonTracked(
-      industry,
+    const allocationInstruction =
       `권역별 가중치와 세그먼트 믹스를 추정하세요. JSON: {"regions":[{"code":"china|apac_ex_china|north_america|europe|mea|latam_row","weight":26,"mix":{"${segs[0].code}":40,"${segs[1].code}":35${segs[2] ? `,"${segs[2].code}":25` : ""},"adjustment":"조정 근거 한 문장 — 어느 수요처(전방) 산업의 지리, 어느 보정 드라이버, 또는 어느 발췌 [n]에 기댔지"}]}. 6개 권역 모두 포함, weight 합계 100, 각 권역의 mix 키는 ${segs.map((x) => x.code).join("|")} 전체이고 합계 100. adjustment에 성의 없거나 자리표시자성 텍스트("LLM 추정" 등 근거 없는 문구)는 계약 위반이다 — 실제 근거를 한 문장으로 말할 것.` +
-        demandLine +
-        calibrationConstraints +
-        allocRegionContext,
-    );
-    const rawRegions = Array.isArray(allocJson?.regions) ? (allocJson!.regions as Array<Record<string, unknown>>) : [];
+      demandLine +
+      calibrationConstraints +
+      allocRegionContext;
+    const allocJson = await askJsonTracked(industry, allocationInstruction);
+    // design 2026-12-12-s1-consistency Amendment 2026-12-14 §11 (DEC-20261214-04) —
+    // 사용 불가한 배분을 균등 prior로 메우지 않는다. 이전 코드는 누락·음수·비유한
+    // 가중치를 Math.round(100/권역수), 누락 믹스 키를 Math.round(100/세그먼트수),
+    // 합이 0인 믹스를 균등 믹스로 접었다: 프로덕션에서 6권역 16.67/16.66의 균등
+    // 매트릭스가 평범한 완료 버전으로 저장됐다(01M9A0YCYACW14794BPY9VCJTG v11).
+    // 이제 빈칸은 "모델이 그 권역을 다루지 않았다"는 사실이고, 그 사실은 숫자가
+    // 아니다 — 실행을 멈춘다. 명시적 0 가중치·0 믹스 값은 유효한 값으로 보존한다
+    // (`sizing-allocation.ts` 계약).
+    const regionCodes = REGIONS.map((r) => r.code);
+    const allocationFallbackNote = "근거 미제공 — LLM 추정 가중치, 인접 공시 프록시 검증 필요";
+    const readAllocation = (json: Record<string, unknown>): AllocationResult =>
+      readRegionAllocation(
+        json,
+        regionCodes,
+        segs.map((s) => s.code),
+        allocationFallbackNote,
+      );
+    let allocation = readAllocation(allocJson);
+    // 유계 재시도 — 1회. 대상은 "파싱은 됐지만 배분으로 쓸 수 없는" 응답뿐이다.
+    // 파싱 실패는 여기 오지 않는다: askJsonTracked가 이미 결정 2(§3.1)로 그 단계에서
+    // 실행을 멈췄다(파싱 실패 = 호출 실패 / 의미적으로 빈 응답 = 호출 성공 + 필드
+    // 사용 불가 — 두 사건은 다른 사건이고 다른 문형으로 기록된다).
+    const firstUnusable = allocation.ok ? null : allocation;
+    if (!allocation.ok) allocation = readAllocation(await askJsonTracked(industry, allocationInstruction));
+    if (!allocation.ok)
+      throw new SizingAllocationUnusable(allocationUnusableMessage(allocation, firstUnusable !== null));
     // design 2026-12-12-step3-4-reconciliation — step 3의 가중치·믹스는 표기용이
     // 아니라 기준선 셀을 기계적으로 구성하는 단일 구조 사슬이다(배분 표·점유율
     // 파이·셀이 같은 점유율을 보여야 한다 — 두 표면이 서로 어긋나는 결함의 제거).
-    // 균등 prior는 권역 집합에서 추출한다(하드코딩 금지). 명시적 0 가중치는 유효한
-    // 값이다(0 셀을 정당하게 유도) — 누락·음수·비유한 값만 균등 prior로 접힌다.
-    const uniformWeight = Math.round(100 / REGIONS.length);
-    const uniformMix = Math.round(100 / segs.length);
-    // 값 기원 추적 — 가중치 폴백과 믹스 폴백도 step 4의 CAGR 폴백과 같은 기원
-    // 레코드로 들어간다(어느 층이 폴백이든 그 권역은 "fallback").
-    const weightFallback = new Set<string>();
-    const mixFallback = new Set<string>();
+    // evenSharePct는 **표시용 기준점**일 뿐 저장 값이 될 수 없다 — 각 가중치가
+    // 균등 분배에서 얼마나 떨어져 있는지 말하는 비교 대상이다(폴백 아님).
+    const evenSharePct = Math.round(100 / REGIONS.length);
     const round3 = (v: number): number => Math.round(v * 1000) / 1000;
-    const regions: SizingMatrix["regions"] = REGIONS.map((r) => {
-      const found = rawRegions.find((x) => str(x.code) === r.code);
-      const parsedWeight = found?.weight;
-      if (typeof parsedWeight !== "number" || !Number.isFinite(parsedWeight) || parsedWeight < 0) {
-        weightFallback.add(r.code);
-      }
-      const weight =
-        typeof parsedWeight === "number" && Number.isFinite(parsedWeight) && parsedWeight >= 0
-          ? parsedWeight
-          : uniformWeight;
-      const rawMix = (found?.mix && typeof found.mix === "object" ? found.mix : {}) as Record<string, unknown>;
-      const mix: Record<string, number> = {};
-      for (const seg of segs) {
-        const v = rawMix[seg.code];
-        if (typeof v !== "number" || !Number.isFinite(v) || v < 0) mixFallback.add(r.code);
-        mix[seg.code] = typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : uniformMix;
-      }
-      // 믹스 전체가 0이면(모든 키가 명시적 0) 그 권역의 믹스를 균등 폴백으로
-      // 바꾼다 — 0으로 나눈 정규화는 구조가 아니라 붕괴다.
-      const mixSum = segs.reduce((a, seg) => a + mix[seg.code], 0);
-      if (mixSum <= 0) {
-        mixFallback.add(r.code);
-        for (const seg of segs) mix[seg.code] = uniformMix;
-      }
-      return {
-        code: r.code,
-        label: r.label,
-        weight,
-        mix,
-        // Amendment 2026-12-12 §1·§2 — 저장 노트는 기계 산출문으로 시작하고(정규화
-        // 뒤 아래에서 합성) LLM 근거 문장 또는 솔직한 폴백 마커, 검증 전 접미가
-        // 뒤따른다. adjustment 생략은 "근거를 말하지 않았다"는 사실로 표기한다
-        // (근거처럼 읽히는 자리표시자 금지) — step 3의 pendingInput("인접 공시시장
-        // 프록시로 가중치 검증")과 정합.
-        adjustment: str(found?.adjustment, "근거 미제공 — LLM 추정 가중치, 인접 공시 프록시 검증 필요"),
-      };
-    });
+    const regions: SizingMatrix["regions"] = allocation.regions.map((r) => ({
+      code: r.code,
+      label: REGIONS.find((x) => x.code === r.code)?.label ?? r.code,
+      weight: r.weight,
+      mix: r.mix,
+      // Amendment 2026-12-12 §1·§2 — 저장 노트는 기계 산출문으로 시작하고(정규화
+      // 뒤 아래에서 합성) LLM 근거 문장 또는 솔직한 미제공 마커, 검증 전 접미가
+      // 뒤따른다. adjustment 생략은 "근거를 말하지 않았다"는 사실로 표기한다
+      // (근거처럼 읽히는 자리표시자 금지) — step 3의 pendingInput("인접 공시시장
+      // 프록시로 가중치 검증")과 정합.
+      adjustment: r.adjustment,
+    }));
     // 가중치 정규화 — 프롬프트 계약은 "weight 합계 100"이지만 LLM이 계약을
     // 어길 수 있다. 원문 합계(W)는 기계적 사실이며 W ≠ 100이면 정규화 사실을
     // step 3 저장 요약에 밝힌다(조용한 재스케일 금지). 저장 가중치·믹스는
     // 정규화된 값이다 — 배분 표와 파이가 셀의 점유율과 같은 수를 보여줘야 한다.
     // 셀 도출은 라운딩 전의 정확한 정규화값을 쓴다(아래 normalized*).
     const rawWeightSum = regions.reduce((a, r) => a + r.weight, 0);
-    if (allocJson !== null) assertUsableWeights(rawWeightSum);
+    assertUsableWeights(rawWeightSum);
     // 정규화는 설계 §5.1 추출로 lib/market-sizing-derivation.ts의 순수 함수가
     // 한다(파이프라인·보정 경로가 같은 구현). 여기서는 그 결과를 권역 레코드에
     // 되쓰고, 셀 도출은 라운딩 전의 정확한 정규화값(normalized*)을 쓴다.
@@ -1407,24 +1452,23 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       for (const seg of segs) r.mix[seg.code] = structure.storedMix[r.code]?.[seg.code] ?? r.mix[seg.code];
 
       // 권역별 기계 산출 노트 (Amendment 2026-12-12 §1·§2) — 이 권역의 가중치가
-      // 무엇이고, 어떻게 얻어졌으며(웹 발췌 맥락 기반 LLM 추정 / 폴백 / 발췌 없음),
-      // 셀이 앵커 × 가중치 × 믹스로 구성된다는 사실. 가중치는 소수 3자리로
-      // 접혀 저장되므로 셀 점유율과 "반올림까지" 일치한다고만 말한다(정합 주장
-      // 아님). 뒤에 LLM 근거 문장(또는 근거 미제공 마커)과 검증 전 접미가 온다 —
-      // 기계 절은 "어떻게"만 말하고 근거 제시로 읽혀서는 안 된다.
-      // 폴백 기원(미응답·무효 가중치)의 저장 가중치는 균등 prior(합 ≠ 100이면
-      // 재스케일) 그 자체라 균등 퍼센트 대비 델타는 노이즈다 — 델타 절을 빼고
-      // "균등 분배"만 적는다. LLM 추정 기원은 델타를 유지한다. step 3 호출이
-      // 통째로 실패한 실행은 결정 2로 이 지점까지 오지 않는다(그 단계에서 멈춘다).
-      const isUniformFallback = weightFallback.has(r.code);
-      const delta = isUniformFallback ? null : round3(r.weight - uniformWeight);
-      const weightOrigin = isUniformFallback
-        ? `미응답·무효 가중치 — 균등 ${uniformWeight}% 폴백`
-        : allocExcerpts.length
-          ? "웹 발췌 맥락 기반 LLM 추정"
-          : "발췌 없음 — 맥락 없이 LLM 추정";
+      // 무엇이고, 어떻게 얻어졌으며(웹 발췌 맥락 기반 LLM 추정 / 발췌 없음), 셀이
+      // 앵커 × 가중치 × 믹스로 구성된다는 사실. 가중치는 소수 3자리로 접혀
+      // 저장되므로 셀 점유율과 "반올림까지" 일치한다고만 말한다(정합 주장 아님).
+      // 뒤에 LLM 근거 문장(또는 근거 미제공 마커)과 검증 전 접미가 온다 — 기계
+      // 절은 "어떻게"만 말하고 근거 제시로 읽혀서는 안 된다.
+      // Amendment 2026-12-14 §11 — 균등 prior 폴백은 없다(사용 불가한 응답은 실행을
+      // 멈춘다). 델타는 "이 가중치가 균등 분배에서 얼마나 떨어졌는가"를 말하는
+      // 비교일 뿐이고, 0 가중치 권역은 그 사실을 그대로 적는다.
+      const delta = round3(r.weight - evenSharePct);
+      const weightOrigin =
+        r.weight === 0
+          ? "명시적 0% — 모델이 이 권역을 다루지 않는다고 응답"
+          : allocExcerpts.length
+            ? "웹 발췌 맥락 기반 LLM 추정"
+            : "발췌 없음 — 맥락 없이 LLM 추정";
       r.adjustment =
-        `기계 산출: 가중치 ${r.weight}% — 균등 분배${delta === null ? "" : ` ${uniformWeight}% 대비 ${delta === 0 ? "동일" : `${delta > 0 ? "+" : ""}${delta}%p`}`}` +
+        `기계 산출: 가중치 ${r.weight}% — 균등 분배 ${evenSharePct}% 대비 ${delta === 0 ? "동일" : `${delta > 0 ? "+" : ""}${delta}%p`}` +
         ` · ${weightOrigin} · 앵커 $${anchorTotal.toFixed(2)}B × 가중치×믹스로 기준선 셀 구성(소수 3자리 반올림)` +
         ` — ${r.adjustment} — 검증 전`;
     }
@@ -1435,15 +1479,19 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       `6개 권역 × ${segs.length}개 세그먼트(${segs.map((x) => x.label).join("/")}) 셀 배분 완료. LLM 추정 — 검증 전.`,
     );
     // 요약은 summarize 반환 후 저장 문자열에 직접 덧붙인다 — LLM 재작성에
-    // 뭉개지지 않고 기계적 사실(가중치 합계·정규화·폴백·도출 사슬)이 보장된다.
-    // W = 100이면 정규화 절을, 미응답 권역이 없으면 폴백 절을 생략한다.
-    const weightFallbackCount = weightFallback.size;
+    // 뭉개지지 않고 기계적 사실(가중치 합계·정규화·재시도·도출 사슬)이 보장된다.
+    // W = 100이면 정규화 절을 생략한다. 폴백 절은 없다(Amendment 2026-12-14 §11).
     s3.summary +=
       ` 기계 산출: 가중치 합계 ${round3(rawWeightSum)}%` +
       (rawWeightSum !== 100
         ? ` · ${round3(rawWeightSum)}≠100 — ${(100 / rawWeightSum).toFixed(3)} 배율로 정규화 후 셀 구성`
         : "") +
-      (weightFallbackCount ? ` — 미응답 권역 ${weightFallbackCount}개는 균등 ${uniformWeight}% 폴백 적용` : "") +
+      (firstUnusable
+        ? ` — 권역 배분 응답 1회 재시도(첫 응답 사용 불가: ${allocationReasonLabel(firstUnusable)}) 후 재산출`
+        : "") +
+      (allocation.zeroWeightRegions.length
+        ? ` — 명시적 0% 가중치 권역 ${allocation.zeroWeightRegions.length}개(${allocation.zeroWeightRegions.join(", ")})`
+        : "") +
       " · 가중치×믹스로 기준선 셀 구성(step 4 별도 기준선 제안 없음)";
     // 맥락 부재 투명성 — 발췌가 비면(검색 실패·쿼터 초과) 이 산업에서는 접지가
     // 작동하지 않았다는 사실을 밝힌다. 발췌가 있으면 이 문구는 없다.
@@ -1507,18 +1555,17 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // (앵커 제약의 근사가 아니라 정확한 강제). 셀의 권역 점유율은 파이·가중치 열이
     // 보이는 바로 그 ŵ_i다 — 단 저장값은 셀·가중치 모두 소수 3자리로 접히므로
     // 일치는 반올림 오차 범위까지다(정확한 동등 아님).
-    // 값 기원 추적 (design 2026-12-11-region-degeneracy-detection, 감지 1) — 가중치
-    // 폴백, 믹스 폴백, 0.05 CAGR 폴백 중 하나라도 켜지면 그 권역은 "fallback".
-    // 모든 층이 LLM 응답에서 왔을 때만 "llm" — 부분 추정 권역이 온전히 추정된
-    // 것처럼 보이지 않게 하는 보수적 판정. 값 수선은 금지(설계 경계).
+    // 값 기원 추적 (design 2026-12-11-region-degeneracy-detection, 감지 1) — 0.05 CAGR
+    // 폴백이 켜지면 그 권역은 "fallback". Amendment 2026-12-14 §11 이후 구조 층에는
+    // 폴백이 없다(사용 불가한 배분은 실행을 멈춘다) — 남은 기원은 CAGR 층뿐이고,
+    // 값 수선은 금지(설계 경계)라는 규칙은 그대로다.
     // 셀·CAGR 도출은 §5.1 추출로 순수 함수가 한다(보정 경로와 같은 구현).
     const cells = deriveCells({ anchorTotal, structure, segmentCodes: segs.map((s) => s.code), cagrInput: llmCagr });
     const cagrFallback = new Set(cells.cagrFallbackRegions);
     for (const r of regions) {
-      const structureFellBack = weightFallback.has(r.code) || mixFallback.has(r.code);
       baseline2026[r.code] = cells.baseline2026[r.code];
       cagrBase[r.code] = cells.cagrBase[r.code];
-      r.valueOrigin = structureFellBack || cagrFallback.has(r.code) ? "fallback" : "llm";
+      r.valueOrigin = cagrFallback.has(r.code) ? "fallback" : "llm";
     }
     // 최종 앵커 정합 — 두 패스(헬퍼 reconcileDerivedCells 주석 참조): 3자리 라운딩
     // 재정합 k 뒤에 0.001B 격자 잔여 패스. 곱하고 접는 k 한 패스만으로는 저장 합계가
