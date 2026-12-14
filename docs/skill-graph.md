@@ -374,6 +374,8 @@ Catalog table above — not skill references and not yet resolved as graph edges
 | `adr:0212` | adr | — | — | — |
 | `adr:0213` | adr | — | — | — |
 | `adr:0214` | adr | — | — | — |
+| `adr:0215` | adr | — | — | — |
+| `adr:0216` | adr | — | — | — |
 | `dec:DEC-20260908-01` | decision | `root/project-review` | — | — |
 | `dec:DEC-20260908-02` | decision | `root/waiver-management` | — | — |
 | `dec:DEC-20260909-01` | decision | — | — | — |
@@ -497,6 +499,7 @@ Catalog table above — not skill references and not yet resolved as graph edges
 | `dec:DEC-20261214-03` | decision | `root/decision-record` | — | — |
 | `dec:DEC-20261214-04` | decision | `root/decision-record` | — | — |
 | `dec:DEC-20261214-05` | decision | `root/decision-record` | — | — |
+| `dec:DEC-20261214-06` | decision | `root/decision-record`, `root/script-lifecycle-manager` | — | — |
 | `doc:AGENTS.md` | doc | `root/agent-lifecycle-manager`, `root/delegate-to-hub`, `root/skill-lifecycle-manager` | — | — |
 | `doc:CLAUDE.md` | doc | `root/meeting-facilitation` | — | — |
 | `doc:CODEX.md` | doc | `root/meeting-facilitation` | — | — |
@@ -670,7 +673,7 @@ None — every capability has a single content hash.
 
 | Type | Count | Nodes |
 |------|-------|-------|
-| adr | 202 | (expected until docs `references` edges are mined) |
+| adr | 204 | (expected until docs `references` edges are mined) |
 | decision | 4 | (expected until docs `references` edges are mined) |
 | skill | 7 | root/api-documentation, root/explain-me, root/finishing-a-development-branch, root/platform-command-lifecycle-manager, root/platform-skill-lifecycle-manager, root/source-command-commit-push-pr, root/standup-synthesizer |
 

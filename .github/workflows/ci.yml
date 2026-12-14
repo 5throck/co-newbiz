@@ -60,7 +60,17 @@ jobs:
         if: ${{ hashFiles('app/web-next/bun.lock') != '' }}
         run: bun install --frozen-lockfile --cwd app/web-next
 
+      # Spec-adjudication enforcement (soak ticket T-20261207-006, DEC-20261214-06).
+      # scripts/audit.ts --spec-check Check 7 fails a registered design left at a
+      # non-final status past the 14-day window with no review_notes; it shipped in
+      # WARN mode because 28 pre-existing rows carried the class, and those were
+      # adjudicated in PR #1160 (28 -> 0, 25 implemented / 2 superseded / 1
+      # intentionally open). The soak is over: CI now runs the enforced mode, so a
+      # design registered without an adjudicated status blocks the build. The flag
+      # matches the local `bun run audit` entry point; the core script is unchanged.
       - name: Run audit
+        env:
+          SPEC_EVIDENCE_ENFORCE: "1"
         run: bun scripts/audit.ts
 
   dependency-audit:

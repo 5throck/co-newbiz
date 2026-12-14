@@ -1073,6 +1073,16 @@
       "layer": "L3"
     },
     {
+      "id": "adr:0215",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
+      "id": "adr:0216",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
       "id": "agent:root/antitrust-agent",
       "type": "agent",
       "layer": "L3",
@@ -2269,6 +2279,11 @@
     },
     {
       "id": "dec:DEC-20261214-05",
+      "type": "decision",
+      "layer": "L3"
+    },
+    {
+      "id": "dec:DEC-20261214-06",
       "type": "decision",
       "layer": "L3"
     },
@@ -7189,6 +7204,18 @@
       "type": "cites_skill",
       "from": "dec:DEC-20261214-05",
       "to": "skill:root/decision-record",
+      "source": "skills_used"
+    },
+    {
+      "type": "cites_skill",
+      "from": "dec:DEC-20261214-06",
+      "to": "skill:root/decision-record",
+      "source": "skills_used"
+    },
+    {
+      "type": "cites_skill",
+      "from": "dec:DEC-20261214-06",
+      "to": "skill:root/script-lifecycle-manager",
       "source": "skills_used"
     },
     {
