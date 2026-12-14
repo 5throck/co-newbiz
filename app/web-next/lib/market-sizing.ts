@@ -39,6 +39,12 @@ export interface AnchorSource {
   sourceUrl?: string;
   /** 소스 기준 시점 (선택, ISO 날짜) */
   asOf?: string;
+  /** 증거 등급 (선택, 추가형) — design 2026-12-11-anchor-source-dedup 개정
+   *  2026-12-14 §2 / DEC-20261214-08. `verified` = 파이프라인이 인용을 실제로
+   *  가져온 항목(웹 접지 풀: URL이 발췌 검증을 통과했다). `recollection` = 모델
+   *  기억(URL이 있어도 파이프라인이 가져온 적이 없으면 주장이지 근거가 아니다).
+   *  부재 = 규칙 이전 버전 — 이전 항목은 URL 유무로만 읽는다. */
+  evidenceClass?: "verified" | "recollection";
   // ── 권역 분해 증거 (선택 6개) — design 2026-12-14-region-share-benchmark-prior
   // §4.1 D1/D2/D13. 앵커를 구성한 그 출처가 함께 말한 지리다. 새 데이터셋도, 산업
   // 프로파일 필드도 아니다 — 앵커 추출 호출 1회의 스키마가 더 읽는 선택 필드이고,
@@ -399,6 +405,13 @@ export interface SizingMatrix {
   anchor: {
     sources: AnchorSource[];
     total: number;
+    /** 서로 다른 **검증된** 출처 수 (선택, 추가형) — design 2026-12-11-
+     *  anchor-source-dedup 개정 2026-12-14 §3 / DEC-20261214-08. URL 정체성
+     *  기준의 고유 개수이며, 모델 기억(evidenceClass: recollection)은 세지
+     *  않는다. 0 = 외부 소스 없음(모델 추정), 1 = 실질 단일, 2 = 교차 확인 부족,
+     *  3 이상 = 삼각검증. 필드 부재 = 규칙 이전 버전 — UI는 옛 문구로만
+     *  폴백하고 삼각검증을 주장하지 않는다. */
+    distinctVerified?: number;
     externalReferenceMatch?: ExternalReferenceMatch;
     /** 권역 prior 하강 기록 (선택) — design 2026-12-14-region-share-benchmark-prior
      *  §4.1. 채택 출처·건너뛴 후보·불일치·편차가 버전 스냅샷과 함께 간다(별도
