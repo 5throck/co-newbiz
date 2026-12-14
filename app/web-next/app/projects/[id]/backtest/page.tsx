@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { StageTabs } from "../../../../components/StageTabs.tsx";
 import { useTranslations } from "next-intl";
 import { api } from "../../../../lib/api.ts";
+import { formatPct } from "../../../../lib/format.ts";
 import { ColGroup, PageState, useToast } from "../../../../components/ui.tsx";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
@@ -23,7 +24,8 @@ interface Proposal { id: string; scope: "org" | "project"; project_id: string | 
 
 // i18n: bias direction chips resolve through pages.projects.backtest.dir* keys at render time.
 const DIRECTION_KEY: Record<Bias["direction"], string> = { over_forecast: "dirOver", under_forecast: "dirUnder", balanced: "dirBalanced", insufficient_evidence: "dirInsufficient" };
-const signedPct = (v: number) => `${v > 0 ? "+" : ""}${v}%`;
+// *_deviation_pct fields arrive in percent points (+8.5 = +8.5%).
+const signedPct = (v: number) => formatPct(v, { unit: "percent", signed: true });
 
 function BacktestView() {
   const t = useTranslations("pages.projects.backtest");
@@ -101,7 +103,7 @@ function BacktestView() {
             <li>{t("meanDevLine", {
               mean: bias.mean_signed_deviation_pct != null ? signedPct(bias.mean_signed_deviation_pct) : t("noMeanSample"),
               median: bias.median_signed_deviation_pct != null ? signedPct(bias.median_signed_deviation_pct) : "—",
-              over: bias.over_forecast_count, under: bias.under_forecast_count, abs: org.avg_abs_deviation_pct ?? "—",
+              over: bias.over_forecast_count, under: bias.under_forecast_count, abs: org.avg_abs_deviation_pct != null ? formatPct(org.avg_abs_deviation_pct, { unit: "percent" }) : "—",
             })}</li>
             {bias.suggested_grade && <li><span className="status-chip status-amber">{t("hintChip")}</span> {t("hintLead")}<strong>{bias.suggested_grade}</strong>{t("hintTail")}</li>}
           </ul>

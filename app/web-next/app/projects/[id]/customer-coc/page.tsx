@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { StageTabs } from "../../../../components/StageTabs.tsx";
 import { useTranslations } from "next-intl";
 import { api } from "../../../../lib/api.ts";
+import { formatPct } from "../../../../lib/format.ts";
 import { ColGroup, PageState, useToast } from "../../../../components/ui.tsx";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
@@ -78,7 +79,8 @@ function CocView() {
                   <td className="font-semibold">{r.counterparty}{r.flagged ? <span className="status-chip status-red" style={{ marginLeft: 6 }}>{t("flaggedChip")}</span> : null}</td>
                   <td>{r.direction === "customer" ? t("dirCustomer") : t("dirSupplier")}</td>
                   <td>{r.coc_clause_present ? <span className="status-chip status-red">{t("clausePresent")}</span> : <span className="status-chip status-green">{t("clauseAbsent")}</span>}</td>
-                  <td className="col-num tabular-nums">{r.concentration_pct != null ? `${r.concentration_pct}%` : "—"}</td>
+                  {/* concentration_pct is stored in percent points (0..100) — helper unit "percent". */}
+                  <td className="col-num tabular-nums">{r.concentration_pct != null ? formatPct(r.concentration_pct, { unit: "percent" }) : "—"}</td>
                   <td className="col-num tabular-nums">{r.est_exit_loss != null ? t("estExitCell", { value: r.est_exit_loss }) : "—"}</td>
                   <td>
                     {canAct && (r.flagged || r.coc_clause_present) && (
@@ -92,7 +94,9 @@ function CocView() {
                             try {
                               await api.post(`/api/projects/${encodeURIComponent(id)}/dd/findings`, {
                                 category: COC_CATEGORY,
-                                description: `[${r.direction === "customer" ? "고객" : "공급"}] ${r.counterparty} — 지위 변동(CoC) 조항 ${r.coc_clause_present ? "있음" : "없음"}${r.concentration_pct != null ? `, 집중도 ${r.concentration_pct}%` : ""}${r.clause_summary ? ` — ${r.clause_summary}` : ""}`,
+                                description: `[${r.direction === "customer" ? "고객" : "공급"}] ${r.counterparty} — 지위 변동(CoC) 조항 ${r.coc_clause_present ? "있음" : "없음"}${r.concentration_pct != null ? `, 집중도 ${formatPct(r.concentration_pct, {
+                                  unit: "percent",
+                                })}` : ""}${r.clause_summary ? ` — ${r.clause_summary}` : ""}`,
                                 value_impact: r.est_exit_loss != null ? Math.round(r.est_exit_loss * 100) : null,
                                 evidence_ref: `customer-coc:${r.id}`,
                               });

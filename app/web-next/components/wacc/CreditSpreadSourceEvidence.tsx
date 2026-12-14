@@ -18,6 +18,7 @@ import {
   formatCreditAnchorPct,
   kofiaCreditView,
 } from "../../lib/wacc-reference-items.ts";
+import { formatPct } from "../../lib/format.ts";
 
 export function KofiaYieldEvidence({ suggestion }: { suggestion: ReferenceSuggestion }) {
   const t = useTranslations("stages.s8.wacc.waccPanel");
@@ -146,13 +147,18 @@ export function BondEvidenceBlock({ projectId, targetId }: { projectId: string; 
                 <li key={b.key}>
                   {t("bondEvidenceRow", {
                     name: b.name,
-                    coupon: b.couponPct === null ? "-" : b.couponPct.toFixed(3),
+                    // Coupon and yield are percent points (4.125 = 4.125%); two
+                    // decimals is the project display rule (docs/guidelines/number-format.md).
+                    coupon: b.couponPct === null ? "-" : formatPct(b.couponPct, { unit: "percent", suffix: "" }),
                     maturity: b.matursOn ?? "-",
                     balance: b.balanceKrwMillion === null ? "-" : b.balanceKrwMillion.toLocaleString("en-US"),
                   })}
                   {" · "}
                   {b.priceStatus === "traded" && b.yieldPct !== null && b.yieldAsOf
-                    ? t("bondEvidenceYield", { yield: b.yieldPct.toFixed(3), asOf: b.yieldAsOf })
+                    ? t("bondEvidenceYield", {
+                        yield: formatPct(b.yieldPct, { unit: "percent", suffix: "" }),
+                        asOf: b.yieldAsOf,
+                      })
                     : b.priceStatus === "not_traded_in_window"
                       ? t("bondEvidenceNoTrade", { months: ev.price_window_months })
                       : b.priceStatus === "lookup_failed"

@@ -53,6 +53,7 @@ import { DerivationTable } from "./DerivationTable.tsx";
 import { api, ApiError } from "../../lib/api.ts";
 import TargetSelector, { type AnalysisTarget } from "../TargetSelector.tsx";
 import { resolveTargetScope } from "../../lib/target-default.ts";
+import { formatPct } from "../../lib/format.ts";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { canWriteProject } from "../../lib/project-write-access.ts";
 import { useCollectRun } from "../../lib/use-collect-run.ts";
@@ -133,8 +134,11 @@ interface Cited {
 }
 const emptyCited = (): Cited => ({ value: "", source: "", url: "", asOf: "" });
 
+// Percentages are ratios in the WACC payload (0.095 for 9.5%); the shared
+// helper owns the precision (docs/guidelines/number-format.md), so a rate that
+// appears here and in a chart or a table reads identically. Null → em dash.
 function pct(n: number | null | undefined) {
-  return typeof n === "number" ? `${(n * 100).toFixed(2)}%` : "—";
+  return typeof n === "number" ? formatPct(n) : "—";
 }
 function nOr(s: string): number | null {
   if (s.trim() === "") return null;
@@ -298,8 +302,8 @@ function formatComponentValue(key: string, v: number): string {
   if (key === "wacc.beta_levered" || key === "wacc.beta_unlevered") return v.toFixed(2);
   if (key === "wacc.observed_de" || key === "wacc.target_de") return v.toFixed(2);
   if (key === "wacc.beta_r2") return v.toFixed(2);
-  if (key === "wacc.beta_alpha") return `${(v * 100).toFixed(2)}%`;
-  if (key === "wacc.beta_vol_asset" || key === "wacc.beta_vol_market") return `${(v * 100).toFixed(1)}%`;
+  if (key === "wacc.beta_alpha") return formatPct(v);
+  if (key === "wacc.beta_vol_asset" || key === "wacc.beta_vol_market") return formatPct(v);
   return pct(v);
 }
 
@@ -1118,7 +1122,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
       const l = hamadaRelever(u, de, tax);
       return {
         path: t("regressionBetalBetau"),
-        text: `βU = ${num2(regResult.beta)} / (1 + ${(tax * 100).toFixed(0)}%×${num2(obsDeN)}) = ${num2(u)}  →  βL* = ${num2(u)} × (1 + ${(tax * 100).toFixed(0)}%×${num2(de)}) = ${num2(l)}`,
+        text: `βU = ${num2(regResult.beta)} / (1 + ${formatPct(tax)}×${num2(obsDeN)}) = ${num2(u)}  →  βL* = ${num2(u)} × (1 + ${formatPct(tax)}×${num2(de)}) = ${num2(l)}`,
       };
     }
     const medianComponents = components.find((c) => c.key === "wacc.beta_unlevered");
@@ -1126,7 +1130,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
       const l = hamadaRelever(medianComponents.value, de, tax);
       return {
         path: t("peerCitationBetauMedian"),
-        text: `βL* = ${num2(medianComponents.value)} × (1 + ${(tax * 100).toFixed(0)}%×${num2(de)}) = ${num2(l)}`,
+        text: `βL* = ${num2(medianComponents.value)} × (1 + ${formatPct(tax)}×${num2(de)}) = ${num2(l)}`,
       };
     }
     return null;
@@ -1354,7 +1358,10 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                   .map((x) => (
                     <div key={x.key} className="min-w-0 max-w-full [overflow-wrap:anywhere]">
                       <div className="font-bold tabular-nums text-[1.05rem]">
-                        {x.key === "observed_de" ? x.value.toFixed(2) : `${x.value.toFixed(2)}%`}
+                        {/* Reference figures: observed_de is a multiple, the rest are
+                            percent POINTS (lib/wacc-suggestion-convert.ts) — the helper's
+                            "percent" unit, not "ratio". */}
+                        {x.key === "observed_de" ? x.value.toFixed(2) : formatPct(x.value, { unit: "percent" })}
                       </div>
                       <div className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
                         {x.key === "risk_free"
@@ -1606,7 +1613,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                                 ? "N/A"
                                 : r.key === "observed_de"
                                   ? r.value.toFixed(2)
-                                  : `${r.value.toFixed(2)}%`}
+                                  : formatPct(r.value, { unit: "percent" })}
                             </td>
                             <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
                               {r.value === null ? (
@@ -1680,16 +1687,19 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                                   className="btn-ghost btn-sm"
                                   aria-label={
                                     isErp
-                                      ? t("erpApplyAria", { source: r.source_label ?? "", value: r.value.toFixed(2) })
+                                      ? t("erpApplyAria", {
+                                          source: r.source_label ?? "",
+                                          value: formatPct(r.value, { unit: "percent", suffix: "" }),
+                                        })
                                       : isTax
                                         ? t("taxRateApplyAria", {
                                             source: taxBracketText(r),
-                                            value: r.value.toFixed(2),
+                                            value: formatPct(r.value, { unit: "percent", suffix: "" }),
                                           })
                                         : r.key === "credit_spread" && r.rating
                                           ? t("creditApplyAria", {
                                               rating: r.rating,
-                                              value: r.value.toFixed(2),
+                                              value: formatPct(r.value, { unit: "percent", suffix: "" }),
                                               source: CREDIT_SOURCE_LABEL[r.rating_source ?? ""] ?? "",
                                             })
                                           : undefined
