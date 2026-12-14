@@ -9151,7 +9151,8 @@
         "footnoteTail": "prompts ({p1} currently) have their agent attributed from the activity context at run time — an empty agent cell in the catalog is a designed value, not a gap.",
         "viewSystemBody": "View system prompt body",
         "noSystemBody": "(no system prompt body)",
-        "footnotePrefix": "Note:"
+        "footnotePrefix": "Note:",
+        "outputsTitle": "Stage outputs"
       },
       "stageNames": {
         "S1": "Market analysis",

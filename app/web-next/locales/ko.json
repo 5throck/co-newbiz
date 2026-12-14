@@ -9151,7 +9151,8 @@
         "footnoteTail": "프롬프트(현재 {p1}건)는 실행 시점 활동 맥락으로 에이전트가 귀속됩니다 — 카탈로그의 에이전트 칸이 비어 있는 것이 아니라 설계된 값입니다.",
         "viewSystemBody": "시스템 프롬프트 본문 보기",
         "noSystemBody": "(시스템 프롬프트 본문 없음)",
-        "footnotePrefix": "각주:"
+        "footnotePrefix": "각주:",
+        "outputsTitle": "단계 산출물"
       },
       "stageNames": {
         "S1": "시장분석",

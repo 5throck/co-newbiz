@@ -59,7 +59,17 @@ export const GET = route(async (request: Request) => {
         }),
       };
     });
-    return { id: stage.id, name: stage.name, applicableTracks: stage.applicableTracks, activities };
+    return {
+      id: stage.id,
+      name: stage.name,
+      applicableTracks: stage.applicableTracks,
+      // 단계 산출물(design 2026-10-24-flow-console-screen-design §4.4) — 스펙의
+      // 서술 데이터를 그대로 투영한다(읽기 전용·파생 없음). 생성 프러젝션이
+      // 빈 배열을 항상 방출하지만, 계약상 undefined를 반환하지 않도록 보정한다.
+      outputs: stage.outputs ?? [],
+      requiredArtifacts: stage.requiredArtifacts ?? [],
+      activities,
+    };
   });
 
   // 트랙 전문가×공통 단계 마커(DEC-20261025-02) — 표시·인지 전용이다.

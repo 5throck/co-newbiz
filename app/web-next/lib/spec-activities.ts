@@ -19,6 +19,10 @@ export interface SpecStage {
   activities?: Array<{ id: string; agent: string; skills?: string[]; procedure?: string[] }>;
   /** flow.spec.yaml stages[].applicableTracks (greenfield/brownfield). */
   applicableTracks: string[];
+  /** flow.spec.yaml stages[].outputs — 단계 산출물 서술(스펙 한국어 원문, 읽기 전용 데이터). */
+  outputs?: string[];
+  /** flow.spec.yaml stages[].requiredArtifacts — 완료 판정에 쓰는 산출물 키(읽기 전용 데이터). */
+  requiredArtifacts?: string[];
 }
 
 interface CachedSpec {

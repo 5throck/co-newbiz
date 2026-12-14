@@ -245,7 +245,14 @@ describe("process flow spec integrity (ADR-0074)", () => {
     // applicableTracks must match exactly.
     const gen = require(join(ROOT, "app", "web-next", "lib", "spec-activities.generated.ts")) as {
       SPEC_VERSION: string;
-      SPEC_STAGES: Array<{ id: string; name: string; applicableTracks: string[]; activities: Array<{ id: string; agent: string; skills: string[]; procedure: string[] }> }>;
+      SPEC_STAGES: Array<{
+        id: string;
+        name: string;
+        applicableTracks: string[];
+        outputs: string[];
+        requiredArtifacts: string[];
+        activities: Array<{ id: string; agent: string; skills: string[]; procedure: string[] }>;
+      }>;
     };
     expect(gen.SPEC_VERSION).toBe(spec.meta.version);
     expect(gen.SPEC_STAGES.map((s) => s.id)).toEqual(spec.stages.map((s) => s.id));
@@ -253,6 +260,10 @@ describe("process flow spec integrity (ADR-0074)", () => {
       const g = gen.SPEC_STAGES.find((s) => s.id === sp.id)!;
       expect(g.name).toBe(sp.name);
       expect(g.applicableTracks).toEqual(sp.applicableTracks);
+      // §4.3 (2026-12-14): 산출물·필수 산출물도 직접 투영이다 — 스펙에 없는 단계는
+      // 키 누락이 아니라 빈 배열로 떨어진다(콘솔이 undefined 가드 없이 렌더한다).
+      expect(g.outputs).toEqual(sp.outputs ?? []);
+      expect(g.requiredArtifacts).toEqual(sp.requiredArtifacts ?? []);
       expect(g.activities).toEqual(sp.activities.map((a) => ({ id: a.id, agent: a.agent, skills: a.skills, procedure: a.procedure })));
     }
   });

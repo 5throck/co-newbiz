@@ -20,6 +20,7 @@ import {
   type SpecialistMarker,
 } from "./flows-view-lib.ts";
 import { FlowGraph, markerKey, markerNote, stageDisplay } from "./flow-graph.tsx";
+import { StageOutputs } from "./stage-outputs.tsx";
 
 // 표 열 비율(2026-10-11-table-column-sizing-system 선례) — 활동 표.
 const ACTIVITY_COL_PCT = [21, 7, 16, 34, 12, 10] as const;
@@ -97,6 +98,13 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
       }),
     [activities, selectedStage, trackFilter, tracksByStage],
   );
+
+  /** 산출물 블록이 보여 줄 단계 — 표와 같은 필터 결과(활동 행이 보이는 단계)를 따른다.
+   *  활동 표 아래에서 단계 산출물을 읽으므로, 필터를 바꿨는데 산출물만 남는 불일치를 막는다. */
+  const visibleStages = useMemo(() => {
+    const ids = new Set(visibleActivities.map(({ stageId }) => stageId));
+    return stages.filter((s) => ids.has(s.id));
+  }, [stages, visibleActivities]);
 
   const agentsByKey = useMemo(() => {
     const m = new Map<string, BlueprintAgent>();
@@ -387,6 +395,10 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
           {t("footnotePrefix")} <span className="status-chip status-not-started">{t("dynamicChip")}</span> {t("footnoteTail", { p1: fmtInt(dynamicPromptCount) })}
         </p>
       </section>
+
+      {/* 단계 산출물 (§4.4, 2026-12-14) — 활동 표 뒤에 단계별 산출물을 압축 목록으로.
+          스펙 투영 데이터 그대로이며 읽기 전용이다(버튼·내비게이션·디스패치 없음). */}
+      <StageOutputs stages={visibleStages} />
     </>
   );
 }
