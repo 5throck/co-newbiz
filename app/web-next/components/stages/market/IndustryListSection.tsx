@@ -7,8 +7,8 @@ import { IndustryTable } from "./IndustryTable.tsx";
 import type { MarketAnalysisStageState } from "./useMarketList.ts";
 import { useTranslations } from "next-intl";
 
-export function IndustryListSection({ ctx }: { ctx: MarketAnalysisStageState }) {const t = useTranslations("stages.s1.industryListSection"); const tc = useTranslations("common");
-  const { statusCounts, query, setQuery, statusFilter, setStatusFilter, pinnedOnly, setPinnedOnly, canCurate, setShowNewForm, showNewForm, newName, setNewName, newCode, setNewCode, setKsicResults, ksicSearching, searchKsicCodes, ksicResults, llmStatus, hasInProgress, openLinkModal } = ctx;
+export function IndustryListSection({ ctx }: { ctx: MarketAnalysisStageState }) {const t = useTranslations("stages.s1.industryListSection"); const tc = useTranslations("common"); const ts = useTranslations("market.sizing");
+  const { statusCounts, query, setQuery, statusFilter, setStatusFilter, pinnedOnly, setPinnedOnly, canCurate, setShowNewForm, showNewForm, newName, setNewName, newCode, setNewCode, newGeography, setNewGeography, setKsicResults, ksicSearching, searchKsicCodes, ksicResults, llmStatus, hasInProgress, openLinkModal } = ctx;
   return (
     <section aria-label={t("industriesInAnalysisScope")} className="market-section">
         <SectionToolbar
@@ -62,7 +62,7 @@ export function IndustryListSection({ ctx }: { ctx: MarketAnalysisStageState }) 
         />
 
         {canCurate && showNewForm && (
-          <form onSubmit={(e) => { e.preventDefault(); if (newName.trim()) void openLinkModal(newName.trim()); }} aria-label={t("createNewIndustryAnalysis")} className="sizing-new-form mb-3">
+          <form onSubmit={(e) => { e.preventDefault(); if (newName.trim() && newGeography) void openLinkModal(newName.trim(), null, { marketGeography: newGeography }); }} aria-label={t("createNewIndustryAnalysis")} className="sizing-new-form mb-3">
             {/* 제출 시 바로 생성하지 않고 가치사슬 연계 후보 모달로 범위를 확정한다 */}
             <div className="flex flex-wrap items-end gap-2">
               <label className="text-[length:var(--fs-caption)]">
@@ -84,13 +84,36 @@ export function IndustryListSection({ ctx }: { ctx: MarketAnalysisStageState }) 
                   </button>
                 </span>
               </label>
-              <button type="submit" className="btn-ghost" disabled={!newName.trim()}>
+              <label className="text-[length:var(--fs-caption)]" data-testid="market-geography-selector">
+                <span className="block mb-1">{ts("geography.label")} *</span>
+                <select
+                  aria-label={ts("geography.label")}
+                  aria-required="true"
+                  aria-describedby="new-analysis-geo-hint"
+                  value={newGeography}
+                  onChange={(e) => setNewGeography(e.target.value as "" | "domestic" | "global")}
+                  className="sizing-new-input sizing-new-input-sm"
+                  required
+                >
+                  <option value="">{ts("geography.required")}</option>
+                  <option value="domestic">{ts("geography.domestic")}</option>
+                  <option value="global">{ts("geography.global")}</option>
+                </select>
+                <span id="new-analysis-geo-hint" className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                  {newGeography === "domestic"
+                    ? ts("geography.domesticHint")
+                    : newGeography === "global"
+                      ? ts("geography.globalHint")
+                      : ts("geography.required")}
+                </span>
+              </label>
+              <button type="submit" className="btn-ghost" disabled={!newName.trim() || !newGeography}>
                 {t("selectAnalysisScope")}
               </button>
               <button
                 type="button"
                 className="btn-ghost"
-                onClick={() => { setShowNewForm(false); setNewName(""); setNewCode(""); setKsicResults(null); }}
+                onClick={() => { setShowNewForm(false); setNewName(""); setNewCode(""); setNewGeography(""); setKsicResults(null); }}
               >
                 {tc("cancel")}
               </button>

@@ -27,6 +27,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const analysis = db
     .query(
       `SELECT a.id, a.status, a.current_step, a.methodology_version, a.created_by, a.created_at, a.completed_at,
+              a.market_geography,
               i.id AS industry_id, i.name_ko, i.ksic_code
        FROM market_sizing_analysis a JOIN md_industry i ON i.id = a.industry_id
        WHERE a.id = ?`,
@@ -39,6 +40,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     created_by: string;
     created_at: string;
     completed_at: string | null;
+    market_geography: string | null;
     industry_id: string;
     name_ko: string;
     ksic_code: string | null;

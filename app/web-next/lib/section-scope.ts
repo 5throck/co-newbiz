@@ -87,26 +87,81 @@ interface MatrixLike {
  *  (Korea variants → KR); non-country tokens (EU, multi) are kept uppercase. */
 export function normalizeJurisdictionToken(token: string): string {
   const trimmed = typeof token === "string" ? token.trim() : "";
-  if (!trimmed) return "";
-  if (/^[A-Z]{2}$/.test(trimmed)) return trimmed;
+  if (!trimmed || /^[—–\-\s]+$/.test(trimmed)) return "";
+  // Country names/aliases (including 2-letter aliases such as UK → GB) map
+  // through the taxonomy first; non-country tokens (EU, EMEA, multi) fall
+  // through to the uppercase-token rule without being invented into a country.
   const resolved = normalizeCountryLabel(trimmed);
   if ("iso2" in resolved) return resolved.iso2;
-  if (/^[A-Za-z]{2,3}$/.test(trimmed)) return trimmed.toUpperCase();
   return trimmed.toUpperCase();
 }
 
+/**
+ * Normalize a regulatory row's jurisdiction list (D-20). When `jurisdictions`
+ * is absent or resolves empty (including `[]`), fall back to the single
+ * `jurisdiction` string, split on the pipeline's existing delimiters. Missing
+ * both fields yields [] — never fabricate a jurisdiction (fail-closed stays).
+ */
+export function parseRegulatoryJurisdictions(row: {
+  jurisdiction?: unknown;
+  jurisdictions?: unknown;
+}): string[] {
+  const out: string[] = [];
+  const push = (raw: unknown) => {
+    if (typeof raw !== "string") return;
+    for (const part of raw.split(/[/,|·]| and /i)) {
+      const n = normalizeJurisdictionToken(part);
+      if (n && !out.includes(n)) out.push(n);
+    }
+  };
+  if (Array.isArray(row.jurisdictions)) for (const x of row.jurisdictions) push(x);
+  if (out.length === 0 && typeof row.jurisdiction === "string") push(row.jurisdiction);
+  return out;
+}
+
 /** Canonical normalization: new writes use jurisdictions[]; legacy single
- *  jurisdiction stays a valid fallback (R-12). */
+ *  jurisdiction stays a valid fallback (R-12). Delegates to the unified parser
+ *  so an empty jurisdictions array falls back to the single field (D-20). */
 export function normalizeJurisdictions(entry: {
   jurisdiction?: string | null;
   jurisdictions?: string[] | null;
 }): string[] {
-  const raw = Array.isArray(entry.jurisdictions) ? entry.jurisdictions : entry.jurisdiction ? [entry.jurisdiction] : [];
-  const out: string[] = [];
-  for (const r of raw) {
-    if (typeof r !== "string") continue;
-    const n = normalizeJurisdictionToken(r);
-    if (n && !out.includes(n)) out.push(n);
+  return parseRegulatoryJurisdictions(entry);
+}
+
+/**
+ * Collapse identical regulatory rows (same scope, jurisdiction set, normalized
+ * item) to the first row (D-21). Merges only `confirmedDirectly` (OR) and
+ * `sourceUrl` (first present); every other field — including `status` — stays
+ * as the first row's.
+ */
+export function dedupeRegulatoryComparison<
+  T extends {
+    scope?: string;
+    jurisdictions?: string[];
+    item?: string;
+    confirmedDirectly?: boolean;
+    sourceUrl?: string;
+    status?: string;
+  },
+>(rows: readonly T[]): T[] {
+  const out: T[] = [];
+  const index = new Map<string, number>();
+  for (const row of rows) {
+    const key = `${row.scope ?? ""}|${[...(row.jurisdictions ?? [])].sort().join("+")}|${(row.item ?? "").trim().toLowerCase()}`;
+    const at = index.get(key);
+    if (at === undefined) {
+      index.set(key, out.length);
+      out.push(row);
+      continue;
+    }
+    const first = out[at];
+    const sourceUrl = first.sourceUrl || row.sourceUrl;
+    out[at] = {
+      ...first,
+      confirmedDirectly: first.confirmedDirectly === true || row.confirmedDirectly === true,
+      ...(sourceUrl ? { sourceUrl } : {}),
+    } as T;
   }
   return out;
 }

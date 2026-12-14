@@ -106,6 +106,27 @@ function newAnalysis(marketGeography?: string): string {
   return aid;
 }
 
+function extraIndustry(label: string): string {
+  const id = ulid();
+  db.run("INSERT INTO md_industry (id, name_ko, name_en, created_at) VALUES (?,?,?,?)", [id, label, label, NOW]);
+  return id;
+}
+
+function newAnalysisState(
+  marketGeography: string | null,
+  status: string,
+  rerunInProgress = 0,
+  indId = industryId,
+): string {
+  const aid = ulid();
+  db.run(
+    `INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, market_geography, rerun_in_progress)
+     VALUES (?,?,?,?,?,?,?)`,
+    [aid, indId, status, "test", NOW, marketGeography, rerunInProgress],
+  );
+  return aid;
+}
+
 const pinnedMatrix = (over: Record<string, unknown> = {}): Record<string, any> => ({
   industryLabel: "핀닝 테스트",
   provenance: "llm-estimate",
@@ -230,6 +251,197 @@ describe("rerun — geography inheritance / change confirmation (R-14)", () => {
     const both = await call(`/api/market-overview/analyses/${aid}/rerun`, "POST", { market_geography_change: "both" });
     expect(both.status).toBe(400);
     expect((await jsonOf(both)).error?.code).toBe("invalid_market_geography");
+  });
+
+  test("legacy NULL + explicit global persists with declared_at/by + scope_declared_explicit (no confirm/reason)", async () => {
+    const aid = newAnalysis(undefined);
+    const res = await call(`/api/market-overview/analyses/${aid}/rerun`, "POST", { market_geography: "global" });
+    expect(res.status).toBe(200);
+    const body = await jsonOf(res);
+    expect(body.data.market_geography).toBe("global");
+    const row = db
+      .query(
+        "SELECT market_geography, market_geography_declared_at, market_geography_declared_by FROM market_sizing_analysis WHERE id = ?",
+      )
+      .get(aid) as {
+      market_geography: string;
+      market_geography_declared_at: string | null;
+      market_geography_declared_by: string | null;
+    };
+    expect(row.market_geography).toBe("global");
+    expect(row.market_geography_declared_at).toBeTruthy();
+    expect(row.market_geography_declared_by).toBe("s1ana");
+    const audits = db
+      .query(
+        "SELECT target, actor_user_id AS actor FROM audit_log WHERE action = 'market_sizing_analysis.scope_declared_explicit' AND target LIKE ?",
+      )
+      .all(`${aid}%`) as Array<{ target: string; actor: string }>;
+    expect(audits.length).toBe(1);
+    expect(audits[0].target).toBe(`${aid}#market-geography:null->global`);
+    expect(audits[0].actor).toBe("s1ana");
+    const changed = db
+      .query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'market_sizing_analysis.scope_changed' AND target LIKE ?")
+      .get(`${aid}%`) as { n: number };
+    expect(changed.n).toBe(0);
+  });
+
+  test("legacy NULL + explicit domestic persists domestic and audits null->domestic", async () => {
+    const aid = newAnalysis(undefined);
+    const res = await call(`/api/market-overview/analyses/${aid}/rerun`, "POST", { market_geography: "domestic" });
+    expect(res.status).toBe(200);
+    const body = await jsonOf(res);
+    expect(body.data.market_geography).toBe("domestic");
+    const row = db
+      .query(
+        "SELECT market_geography, market_geography_declared_by FROM market_sizing_analysis WHERE id = ?",
+      )
+      .get(aid) as { market_geography: string; market_geography_declared_by: string };
+    expect(row.market_geography).toBe("domestic");
+    expect(row.market_geography_declared_by).toBe("s1ana");
+    const audits = db
+      .query("SELECT target FROM audit_log WHERE action = 'market_sizing_analysis.scope_declared_explicit' AND target LIKE ?")
+      .all(`${aid}%`) as Array<{ target: string }>;
+    expect(audits.map((a) => a.target)).toEqual([`${aid}#market-geography:null->domestic`]);
+  });
+
+  test("legacy NULL + omitted geography stays backward-compatible (NULL, no scope_declared_explicit)", async () => {
+    const aid = newAnalysis(undefined);
+    const res = await call(`/api/market-overview/analyses/${aid}/rerun`, "POST", {});
+    expect(res.status).toBe(200);
+    const body = await jsonOf(res);
+    expect(body.data.market_geography).toBeNull();
+    const row = db
+      .query("SELECT market_geography FROM market_sizing_analysis WHERE id = ?")
+      .get(aid) as { market_geography: string | null };
+    expect(row.market_geography).toBeNull();
+    const audits = db
+      .query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'market_sizing_analysis.scope_declared_explicit' AND target LIKE ?")
+      .get(`${aid}%`) as { n: number };
+    expect(audits.n).toBe(0);
+  });
+
+  test("stored geography: same/omitted writes nothing; stored mismatch still requires confirmation", async () => {
+    const aid = newAnalysis("domestic");
+    const omitted = await call(`/api/market-overview/analyses/${aid}/rerun`, "POST", {});
+    expect(omitted.status).toBe(200);
+    expect((await jsonOf(omitted)).data.market_geography).toBe("domestic");
+    const same = await call(`/api/market-overview/analyses/${aid}/rerun`, "POST", { market_geography: "domestic" });
+    expect(same.status).toBe(200);
+    expect((await jsonOf(same)).data.market_geography).toBe("domestic");
+    const audits = db
+      .query(
+        "SELECT COUNT(*) AS n FROM audit_log WHERE target LIKE ? AND action IN ('market_sizing_analysis.scope_changed', 'market_sizing_analysis.scope_declared_explicit')",
+      )
+      .get(`${aid}%`) as { n: number };
+    expect(audits.n).toBe(0);
+    const row = db
+      .query("SELECT market_geography FROM market_sizing_analysis WHERE id = ?")
+      .get(aid) as { market_geography: string };
+    expect(row.market_geography).toBe("domestic");
+  });
+
+  test("early-return reuse: in_progress/pending/rerun_in_progress return stored geography or 409 mismatch", async () => {
+    // in_progress, stored global
+    const running = newAnalysisState("global", "in_progress", 0, extraIndustry("재사용 진행 산업"));
+    const runOmitted = await call(`/api/market-overview/analyses/${running}/rerun`, "POST", {});
+    expect(runOmitted.status).toBe(200);
+    const runBody = await jsonOf(runOmitted);
+    expect(runBody.data).toMatchObject({ analysis_id: running, reused: true, market_geography: "global" });
+    expect(runBody.meta.alreadyRunning).toBe(true);
+    const runSame = await call(`/api/market-overview/analyses/${running}/rerun`, "POST", {
+      market_geography: "global",
+    });
+    expect(runSame.status).toBe(200);
+    const runMismatch = await call(`/api/market-overview/analyses/${running}/rerun`, "POST", {
+      market_geography: "domestic",
+    });
+    expect(runMismatch.status).toBe(409);
+    const rm = await jsonOf(runMismatch);
+    expect(rm.error?.code).toBe("active_analysis_geography_mismatch");
+    expect(rm.error?.details).toEqual({
+      analysis_id: running,
+      stored_market_geography: "global",
+      requested_market_geography: "domestic",
+      status: "in_progress",
+    });
+
+    // pending, stored domestic
+    const pending = newAnalysisState("domestic", "pending", 0, extraIndustry("재사용 대기 산업"));
+    const pendOmitted = await call(`/api/market-overview/analyses/${pending}/rerun`, "POST", {});
+    expect(pendOmitted.status).toBe(200);
+    const pendBody = await jsonOf(pendOmitted);
+    expect(pendBody.data).toMatchObject({ analysis_id: pending, reused: true, market_geography: "domestic" });
+    expect(pendBody.meta.alreadyQueued).toBe(true);
+    const pendMismatch = await call(`/api/market-overview/analyses/${pending}/rerun`, "POST", {
+      market_geography: "global",
+    });
+    expect(pendMismatch.status).toBe(409);
+    expect((await jsonOf(pendMismatch)).error?.details).toEqual({
+      analysis_id: pending,
+      stored_market_geography: "domestic",
+      requested_market_geography: "global",
+      status: "pending",
+    });
+
+    // completed + rerun_in_progress=1, stored domestic
+    const protecting = newAnalysisState("domestic", "completed", 1, extraIndustry("재사용 보호 산업"));
+    const protOmitted = await call(`/api/market-overview/analyses/${protecting}/rerun`, "POST", {});
+    expect(protOmitted.status).toBe(200);
+    const protBody = await jsonOf(protOmitted);
+    expect(protBody.data).toMatchObject({ analysis_id: protecting, reused: true, market_geography: "domestic" });
+    expect(protBody.meta.alreadyRunning).toBe(true);
+    const protMismatch = await call(`/api/market-overview/analyses/${protecting}/rerun`, "POST", {
+      market_geography: "global",
+    });
+    expect(protMismatch.status).toBe(409);
+    expect((await jsonOf(protMismatch)).error?.details).toEqual({
+      analysis_id: protecting,
+      stored_market_geography: "domestic",
+      requested_market_geography: "global",
+      status: "completed",
+    });
+
+    // active legacy NULL + explicit geography → 409 mismatch (never silently ignore)
+    const legacyRunning = newAnalysisState(null, "in_progress", 0, extraIndustry("재사용 레거시 산업"));
+    const legacyExplicit = await call(`/api/market-overview/analyses/${legacyRunning}/rerun`, "POST", {
+      market_geography: "global",
+    });
+    expect(legacyExplicit.status).toBe(409);
+    expect((await jsonOf(legacyExplicit)).error?.details).toEqual({
+      analysis_id: legacyRunning,
+      stored_market_geography: null,
+      requested_market_geography: "global",
+      status: "in_progress",
+    });
+    const legacyRow = db
+      .query("SELECT market_geography FROM market_sizing_analysis WHERE id = ?")
+      .get(legacyRunning) as { market_geography: string | null };
+    expect(legacyRow.market_geography).toBeNull();
+    const legacyOmitted = await call(`/api/market-overview/analyses/${legacyRunning}/rerun`, "POST", {});
+    expect(legacyOmitted.status).toBe(200);
+    expect((await jsonOf(legacyOmitted)).data.market_geography).toBeNull();
+
+    for (const id of [running, pending, protecting, legacyRunning]) {
+      const audits = db
+        .query(
+          "SELECT COUNT(*) AS n FROM audit_log WHERE target LIKE ? AND action IN ('market_sizing_analysis.scope_changed', 'market_sizing_analysis.scope_declared_explicit')",
+        )
+        .get(`${id}%`) as { n: number };
+      expect(audits.n).toBe(0);
+    }
+  });
+});
+
+describe("GET analyses/[id] — market_geography (D-17)", () => {
+  test("returns stored market_geography (and null for legacy)", async () => {
+    const stored = newAnalysis("domestic");
+    const storedRes = await call(`/api/market-overview/analyses/${stored}`, "GET");
+    expect(storedRes.status).toBe(200);
+    expect((await jsonOf(storedRes)).data.market_geography).toBe("domestic");
+    const legacy = newAnalysis(undefined);
+    const legacyRes = await call(`/api/market-overview/analyses/${legacy}`, "GET");
+    expect(legacyRes.status).toBe(200);
+    expect((await jsonOf(legacyRes)).data.market_geography).toBeNull();
   });
 });
 

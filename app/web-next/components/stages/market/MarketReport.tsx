@@ -23,11 +23,13 @@ export function MarketReport({
   analysisId,
   analysisDate,
   onAddLinked,
+  onRequestRerun,
 }: {
   detail: IndustryDetail;
   analysisId: string | null;
   analysisDate: string | null;
   onAddLinked?: () => void;
+  onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string }) => void;
 }) {
   const t = useTranslations("stages.s1.marketReport");
   const tc = useTranslations("common");
@@ -54,6 +56,9 @@ export function MarketReport({
   }, [analysisId, t]);
 
   const currentAnalysis = analysis?.id === analysisId ? analysis : null;
+  // D-17: only a NULL market_geography row is legacy; CTA actions stay unavailable
+  // until the analysis detail (and its geography field) has loaded.
+  const legacyGeography = currentAnalysis?.market_geography === null;
   const rawMatrix: unknown = currentAnalysis?.versions[0]?.payload?.matrix ?? null;
   // 균등 폴백 배너 (Amendment 2026-12-14 §11) — 서버가 읽기 시점에 계산한 서명을
   // 그대로 그린다. 매트릭스가 불완전해 렌더되지 않는 경우에도 이 사실은 말해야 하므로
@@ -95,6 +100,8 @@ export function MarketReport({
         analysisId={analysisId}
         items={currentAnalysis?.propagation ?? null}
         canAct={canWriteBusiness(me?.role)}
+        legacyGeography={legacyGeography}
+        onRequestRerun={onRequestRerun}
       />
       {/* 일괄 반영 (design §6.6) — 여러 산업의 재분석을 한 번에 제출하고 산업별 진행을
           본다. 작업 상태는 작업 큐가 소유하고, 이 패널은 읽기만 한다. */}
@@ -115,12 +122,20 @@ export function MarketReport({
           <StepSensitivityChart stepNumber={1} sensitivities={detail.driver_sensitivities} />
         </section>
       )}
-      {analysis && matrixIncomplete && <IncompleteMatrixNotice analysisId={analysisId} />}
+      {analysis && matrixIncomplete && (
+        <IncompleteMatrixNotice
+          analysisId={analysisId}
+          legacyGeography={legacyGeography}
+          onRequestRerun={onRequestRerun}
+        />
+      )}
       {uniformFallback && (
         <UniformFallbackNotice
           finding={uniformFallback}
           analysisId={analysisId}
           canRerun={canWriteBusiness(me?.role)}
+          legacyGeography={legacyGeography}
+          onRequestRerun={onRequestRerun}
         />
       )}
       {matrix && (
@@ -180,6 +195,8 @@ export function MarketReport({
             stepSummaries={stepSummaries}
             analysisId={analysisId}
             onAddLinked={onAddLinked}
+            legacyGeography={legacyGeography}
+            onRequestRerun={onRequestRerun}
           />
         </>
       )}
@@ -187,8 +204,16 @@ export function MarketReport({
   );
 }
 
-/* 불완전한 매트릭스 — 크래시 대신 경고 + 재분석 (재분석은 기존 /rerun 엔드포인트) */
-function IncompleteMatrixNotice({ analysisId }: { analysisId: string | null }) {
+/* 불완전한 매트릭스 — 크래시 대신 경고 + 재분석 (재분석은 기존 /rerun 엔드포인트, 레거시는 팝업 경유) */
+function IncompleteMatrixNotice({
+  analysisId,
+  legacyGeography,
+  onRequestRerun,
+}: {
+  analysisId: string | null;
+  legacyGeography: boolean;
+  onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string }) => void;
+}) {
   const t = useTranslations("stages.s1.marketReport");
   const tc = useTranslations("common");
   const { me } = useAuth();
@@ -211,6 +236,10 @@ function IncompleteMatrixNotice({ analysisId }: { analysisId: string | null }) {
           onClick={async () => {
             if (!analysisId) {
               setError(t("analysisIdNotFoundFrom"));
+              return;
+            }
+            if (legacyGeography) {
+              onRequestRerun?.(analysisId);
               return;
             }
             try {

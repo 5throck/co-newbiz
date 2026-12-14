@@ -6,7 +6,7 @@ import { ulid } from "../../../../../../db/lib/ulid.ts";
 import { appendAudit } from "../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../lib/auth.ts";
 import { badRequest, fail, ok } from "../../../../lib/envelope.ts";
-import { runSizingPipeline, releaseQueueNext } from "../../../../lib/market-sizing-pipeline.ts";
+import { runSizingPipeline, releaseQueueNext, resolveQueueRoot } from "../../../../lib/market-sizing-pipeline.ts";
 import { parseKsicInput } from "../../../../lib/ksic.ts";
 import { stripCitationMarkers } from "../../../../lib/value-chain-proposals.ts";
 import { parseMarketGeographyInput } from "../../../../lib/market-geography.ts";
@@ -108,7 +108,12 @@ export async function POST(request: Request) {
       throw err;
     }
     industry = { id, ksic_code: ksicCode };
-  } else if (ksicCode && industry.ksic_code !== ksicCode) {
+  }
+  const pendingKsicUpdate = Boolean(industry && ksicCode && industry.ksic_code !== ksicCode);
+  // Applied only once the request is accepted (reuse match or new insert) so a
+  // 409 reuse-scope mismatch performs no writes at all (D-18).
+  const applyKsicUpdate = () => {
+    if (!pendingKsicUpdate || !industry) return null;
     try {
       db.run("UPDATE md_industry SET ksic_code = ? WHERE id = ?", [ksicCode, industry.id]);
     } catch (err) {
@@ -117,50 +122,118 @@ export async function POST(request: Request) {
       }
       throw err;
     }
-    industry = { ...industry, ksic_code: ksicCode };
-  }
+    return null;
+  };
 
-  // 앵커 검증 — 존재, 자기 참조 금지, 실패/대기 앵커에는 큐잉 금지(패널 P1-5).
-  let anchor: { id: string; status: string; industry_id: string } | null = null;
+  // 앵커 검증 — 존재, 순환/깊이, 자기 참조 금지, 실패 앵커/루트에는 큐잉 금지
+  // (D-19). pending 앵커는 큐 루트로 펼쳐 pending 형제로 등록한다(기존 409 대체).
+  let anchor: {
+    id: string;
+    status: string;
+    industry_id: string;
+    rerun_in_progress: number;
+    after_analysis_id: string | null;
+  } | null = null;
+  let queueRoot: {
+    rootId: string;
+    rootStatus: string;
+    rootRerunInProgress: number;
+    rootIndustryId: string;
+    depth: number;
+  } | null = null;
   if (afterId) {
-    anchor = db.query("SELECT id, status, industry_id FROM market_sizing_analysis WHERE id = ?").get(afterId) as {
+    anchor = db
+      .query(
+        "SELECT id, status, industry_id, rerun_in_progress, after_analysis_id FROM market_sizing_analysis WHERE id = ?",
+      )
+      .get(afterId) as {
       id: string;
       status: string;
       industry_id: string;
+      rerun_in_progress: number;
+      after_analysis_id: string | null;
     } | null;
     if (!anchor) return badRequest("anchor_not_found", "The preceding analysis (after_analysis_id) was not found.");
-    if (anchor.industry_id === industry.id)
+    queueRoot = resolveQueueRoot(db, afterId);
+    if (!queueRoot)
+      return badRequest("anchor_cycle", "The preceding-analysis link is cyclic or too deep.");
+    if (anchor.industry_id === industry.id || queueRoot.rootIndustryId === industry.id)
       return badRequest("anchor_self", "The preceding analysis targets the same industry.");
-    if (anchor.status === "failed")
+    if (anchor.status === "failed" || queueRoot.rootStatus === "failed")
       return fail(
         409,
         "anchor_not_ready",
         "The preceding analysis failed — complete a re-analysis before adding linked industries.",
       );
-    if (anchor.status === "pending")
-      return fail(
-        409,
-        "anchor_not_ready",
-        "The preceding analysis is still pending — links cannot be added to a pending analysis.",
-      );
   }
 
-  // One active analysis per industry: reuse an existing in_progress or queued
-  // (pending) analysis instead of stacking duplicates.
+  // One active analysis per industry: reuse an existing in_progress, queued
+  // (pending), or protected re-analysis (completed + rerun_in_progress=1) row
+  // instead of stacking duplicates (D-18). A matching market_geography is
+  // required; a different or NULL stored geography blocks with 409.
+  const reuseOrMismatch = (
+    row: { id: string; market_geography: string | null; status: string },
+    meta: Record<string, unknown>,
+  ) => {
+    if (row.market_geography !== geography.value) {
+      return fail(
+        409,
+        "active_analysis_geography_mismatch",
+        "An active analysis for this industry already exists with a different market_geography.",
+        {
+          analysis_id: row.id,
+          stored_market_geography: row.market_geography,
+          requested_market_geography: geography.value,
+          status: row.status,
+        },
+      );
+    }
+    const ksicErr = applyKsicUpdate();
+    if (ksicErr) return ksicErr;
+    return ok({ analysis_id: row.id, reused: true, market_geography: row.market_geography }, 200, meta);
+  };
   const existing = db
-    .query("SELECT id FROM market_sizing_analysis WHERE industry_id = ? AND status = 'in_progress'")
-    .get(industry.id) as { id: string } | null;
-  if (existing) return ok({ analysis_id: existing.id, reused: true }, 200, { status: "in_progress" });
+    .query(
+      "SELECT id, market_geography, status FROM market_sizing_analysis WHERE industry_id = ? AND status = 'in_progress'",
+    )
+    .get(industry.id) as { id: string; market_geography: string | null; status: string } | null;
+  if (existing) return reuseOrMismatch(existing, { status: "in_progress" });
   const existingPending = db
     .query(
-      "SELECT id FROM market_sizing_analysis WHERE industry_id = ? AND status = 'pending' ORDER BY created_at ASC LIMIT 1",
+      "SELECT id, market_geography, status FROM market_sizing_analysis WHERE industry_id = ? AND status = 'pending' ORDER BY created_at ASC LIMIT 1",
     )
-    .get(industry.id) as { id: string } | null;
-  if (existingPending) return ok({ analysis_id: existingPending.id, reused: true }, 200, { status: "pending" });
+    .get(industry.id) as { id: string; market_geography: string | null; status: string } | null;
+  if (existingPending) return reuseOrMismatch(existingPending, { status: "pending" });
+  const existingRerun = db
+    .query(
+      "SELECT id, market_geography, status FROM market_sizing_analysis WHERE industry_id = ? AND status = 'completed' AND rerun_in_progress = 1 ORDER BY created_at DESC LIMIT 1",
+    )
+    .get(industry.id) as { id: string; market_geography: string | null; status: string } | null;
+  if (existingRerun) return reuseOrMismatch(existingRerun, { status: "completed", rerunInProgress: true });
 
-  // Anchor states: a running anchor queues the new analysis ('pending'); a
-  // completed anchor just runs immediately (anchor kept for provenance).
-  const queued = anchor !== null && anchor.status === "in_progress";
+  // Anchor states: a busy queue root (in_progress/pending, or protected
+  // re-analysis) or an active group member queues the new analysis ('pending')
+  // as a sibling of the queue root (flatten); a completed idle root just runs
+  // immediately (anchor kept for provenance).
+  const rootId = queueRoot?.rootId ?? afterId;
+  const rootBusy =
+    queueRoot !== null &&
+    (queueRoot.rootStatus === "in_progress" ||
+      queueRoot.rootStatus === "pending" ||
+      (queueRoot.rootStatus === "completed" && queueRoot.rootRerunInProgress === 1));
+  const groupBusy =
+    queueRoot !== null &&
+    db
+      .query(
+        `SELECT 1 AS busy FROM market_sizing_analysis
+          WHERE after_analysis_id = ?
+            AND (status IN ('pending','in_progress') OR (status = 'completed' AND rerun_in_progress = 1))
+          LIMIT 1`,
+      )
+      .get(queueRoot.rootId) !== null;
+  const queued = anchor !== null && (rootBusy || groupBusy);
+  const ksicErr = applyKsicUpdate();
+  if (ksicErr) return ksicErr;
   const analysisId = ulid();
   db.run(
     `INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, after_analysis_id, linked_relation, market_geography)
@@ -173,7 +246,7 @@ export async function POST(request: Request) {
       "1.1.0",
       ctx.userId,
       now,
-      afterId,
+      rootId,
       linkedRelation,
       geography.value,
     ],
@@ -189,7 +262,7 @@ export async function POST(request: Request) {
     // 대기 등록 — 파이프라인을 지금 돌리지 않는다(202). 앵커(대상 재분석) 완료
     // 훅이 직렬 큐에서 한 건씩 시작한다. 훅이 동작하지 않은 잔여 대기는
     // watch:run 회수 패스가 담당한다.
-    return ok({ analysis_id: analysisId, reused: false, deferred: true, after_analysis_id: afterId }, 202, {
+    return ok({ analysis_id: analysisId, reused: false, deferred: true, after_analysis_id: rootId }, 202, {
       status: "pending",
     });
   }
@@ -211,5 +284,7 @@ export async function POST(request: Request) {
     }
   });
 
-  return ok({ analysis_id: analysisId, reused: false }, 201, { status: "in_progress" });
+  return ok({ analysis_id: analysisId, reused: false, market_geography: geography.value }, 201, {
+    status: "in_progress",
+  });
 }

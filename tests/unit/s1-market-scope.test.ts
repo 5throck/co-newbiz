@@ -4,6 +4,8 @@
  * + section scope (SECTION_SCOPE) + country reconciliation pure checks.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   checkCountryReconciliation,
   judgeCandidateGeography,
@@ -11,7 +13,13 @@ import {
   selectPrimarySource,
   type PrimarySourceCandidate,
 } from "../../app/web-next/lib/market-pinning.ts";
-import { carveInComplete, checkSectionScope, normalizeJurisdictions } from "../../app/web-next/lib/section-scope.ts";
+import {
+  carveInComplete,
+  checkSectionScope,
+  dedupeRegulatoryComparison,
+  normalizeJurisdictions,
+  parseRegulatoryJurisdictions,
+} from "../../app/web-next/lib/section-scope.ts";
 import {
   buildCountryCaptureSummary,
   buildDomesticKrRow,
@@ -233,6 +241,92 @@ describe("section scope (D-18/D-20/D-23/D-24/D-25, R-12)", () => {
     expect(normalizeJurisdictions({ jurisdiction: "South Korea" })).toEqual(["KR"]);
     expect(normalizeJurisdictions({ jurisdiction: "미국" })).toEqual(["US"]);
     expect(normalizeJurisdictions({ jurisdiction: "legacy", jurisdictions: ["KR", "US"] })).toEqual(["KR", "US"]);
+    expect(normalizeJurisdictions({ jurisdiction: "EU", jurisdictions: [] })).toEqual(["EU"]);
+  });
+});
+
+describe("SECTION_SCOPE regulatory jurisdiction parser + duplicate rows (D-20/D-21)", () => {
+  test("parseRegulatoryJurisdictions: empty array falls back to single jurisdiction; absent array too", () => {
+    expect(parseRegulatoryJurisdictions({ jurisdictions: [], jurisdiction: "EU" })).toEqual(["EU"]);
+    expect(parseRegulatoryJurisdictions({ jurisdiction: "미국" })).toEqual(["US"]);
+    expect(parseRegulatoryJurisdictions({ jurisdictions: ["KR", "US"] })).toEqual(["KR", "US"]);
+    expect(parseRegulatoryJurisdictions({})).toEqual([]);
+    expect(parseRegulatoryJurisdictions({ jurisdictions: [], jurisdiction: "" })).toEqual([]);
+  });
+
+  test("parseRegulatoryJurisdictions: country aliases, delimiters, non-country token, dedupe", () => {
+    expect(parseRegulatoryJurisdictions({ jurisdiction: "한국" })).toEqual(["KR"]);
+    expect(parseRegulatoryJurisdictions({ jurisdiction: "EU/UK" })).toEqual(["EU", "GB"]);
+    expect(parseRegulatoryJurisdictions({ jurisdiction: "KR and US" })).toEqual(["KR", "US"]);
+    expect(parseRegulatoryJurisdictions({ jurisdiction: "multi" })).toEqual(["MULTI"]);
+    expect(parseRegulatoryJurisdictions({ jurisdiction: "EMEA" })).toEqual(["EMEA"]);
+    expect(parseRegulatoryJurisdictions({ jurisdiction: "KR/KR/US" })).toEqual(["KR", "US"]);
+    expect(parseRegulatoryJurisdictions({ jurisdictions: ["KR", "KR", "US"] })).toEqual(["KR", "US"]);
+  });
+
+  test("no jurisdiction on either field stays [] and keeps the fail-closed SECTION_SCOPE block", () => {
+    expect(parseRegulatoryJurisdictions({ jurisdictions: [], jurisdiction: undefined })).toEqual([]);
+    const res = checkSectionScope({
+      marketGeography: "global",
+      sectionScopes: { regulatoryComparison: "global" },
+      regulatoryComparison: [{ jurisdiction: "—", jurisdictions: [], item: "no-jurisdiction", scope: "global" }],
+    });
+    const hard = res.filter((v) => v.code === "SECTION_SCOPE");
+    expect(hard.some((v) => v.detail.includes("global regulatory row has no jurisdiction"))).toBe(true);
+  });
+
+  test("checkSectionScope accepts a single jurisdiction fallback for global EU and domestic KR rows", () => {
+    const globalRes = checkSectionScope({
+      marketGeography: "global",
+      sectionScopes: { regulatoryComparison: "global" },
+      regulatoryComparison: [{ jurisdiction: "EU", jurisdictions: [], item: "eu-row", scope: "global" }],
+    });
+    expect(globalRes.filter((v) => v.code === "SECTION_SCOPE").length).toBe(0);
+    const domesticRes = checkSectionScope({
+      marketGeography: "domestic",
+      sectionScopes: { regulatoryComparison: "domestic" },
+      regulatoryComparison: [{ jurisdiction: "KR", jurisdictions: [], item: "kr-row", scope: "domestic" }],
+    });
+    expect(domesticRes.filter((v) => v.code === "SECTION_SCOPE").length).toBe(0);
+  });
+
+  test("dedupeRegulatoryComparison collapses identical scope/jurisdiction-set/item rows", () => {
+    const rows = dedupeRegulatoryComparison([
+      { scope: "global", jurisdictions: ["KR", "US"], item: "OT·SCADA 감사 및 시험 요건", confirmedDirectly: false, status: "first" },
+      { scope: "global", jurisdictions: ["US", "KR"], item: "  ot·scada 감사 및 시험 요건 ", confirmedDirectly: true, sourceUrl: "https://example.test/a", status: "second" },
+      { scope: "global", jurisdictions: ["KR", "US"], item: "different item", confirmedDirectly: false, sourceUrl: "https://example.test/b", status: "third" },
+      { scope: "domestic", jurisdictions: ["KR", "US"], item: "OT·SCADA 감사 및 시험 요건", confirmedDirectly: false, status: "fourth" },
+      { scope: "global", jurisdictions: ["KR"], item: "OT·SCADA 감사 및 시험 요건", confirmedDirectly: false, status: "fifth" },
+    ]);
+    expect(rows.length).toBe(4);
+    expect(rows[0]).toMatchObject({
+      scope: "global",
+      item: "OT·SCADA 감사 및 시험 요건",
+      confirmedDirectly: true,
+      sourceUrl: "https://example.test/a",
+      status: "first",
+    });
+    expect(rows[0].jurisdictions).toEqual(["KR", "US"]);
+    expect(rows[1].item).toBe("different item");
+    expect(rows.map((r) => r.status)).toEqual(["first", "third", "fourth", "fifth"]);
+    // first row's sourceUrl is kept over a later one
+    const kept = dedupeRegulatoryComparison([
+      { scope: "global", jurisdictions: ["EU"], item: "x", confirmedDirectly: false, sourceUrl: "https://first.test" },
+      { scope: "global", jurisdictions: ["EU"], item: "X", confirmedDirectly: true, sourceUrl: "https://second.test" },
+    ]);
+    expect(kept.length).toBe(1);
+    expect(kept[0].sourceUrl).toBe("https://first.test");
+    expect(kept[0].confirmedDirectly).toBe(true);
+  });
+
+  test("pipeline source wiring uses the shared parser and dedupe (no local parser)", () => {
+    const src = readFileSync(
+      join(import.meta.dirname, "../../app/web-next/lib/market-sizing-pipeline.ts"),
+      "utf8",
+    );
+    expect(src.includes("parseJurisdictionsFromRow")).toBe(false);
+    expect(src.includes("parseRegulatoryJurisdictions")).toBe(true);
+    expect(src.includes("dedupeRegulatoryComparison")).toBe(true);
   });
 });
 

@@ -17,6 +17,8 @@ export function useSizingReport({
   analysisId,
   versionNo,
   onAddLinked,
+  legacyGeography = false,
+  onRequestRerun,
 }: {
   detail: IndustryDetail;
   matrix: SizingMatrix;
@@ -24,6 +26,8 @@ export function useSizingReport({
   analysisId: string | null;
   versionNo: number | null;
   onAddLinked?: () => void;
+  legacyGeography?: boolean;
+  onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string }) => void;
 }) {
   const t = useTranslations("stages.s1.useSizingReport");
   const tc = useTranslations("common");
@@ -211,6 +215,8 @@ export function useSizingReport({
     proj2030Total,
     canCurate,
     onAddLinked,
+    legacyGeography,
+    onRequestRerun,
     view,
     retiringLinkId,
     retireLink,

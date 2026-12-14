@@ -52,6 +52,8 @@ const action = (over: Record<string, unknown> = {}) => ({
   rerunStarted: false,
   canCurate: true,
   onRerun: noop,
+  legacyGeography: false,
+  onRequestRerun: noop,
   ...over,
 });
 const card = (over: Record<string, unknown> = {}) => ({
@@ -59,6 +61,8 @@ const card = (over: Record<string, unknown> = {}) => ({
   rerunStarted: false,
   canCurate: true,
   onRerun: noop,
+  legacyGeography: false,
+  onRequestRerun: noop,
   rerunError: null,
   ...over,
 });
@@ -220,6 +224,15 @@ describe("mount seams — superseded banner + reference chip (design 2026-11-13 
   test("the gap card gate uses the unified goal line, not a hardcoded 20", () => {
     expect(src).toContain("Math.abs(gap)<CONVERGENCE_GOAL_PCT");
     expect(src).not.toContain("Math.abs(gap)<20");
+  });
+  test("D-17 rerun wiring threads legacyGeography/onRequestRerun to the growth CTA", () => {
+    expect(src).toContain("legacyGeography");
+    expect(src).toContain("onRequestRerun");
+    const views = normSrc(
+      readFileSync(new URL(`${WEB}/components/stages/market/GrowthBannerViews.tsx`, import.meta.url), "utf8"),
+    );
+    expect(views).toContain("legacyGeography");
+    expect(views).toContain("onRequestRerun");
   });
   test("the escalation apply path is gone from the panel (read-only history only)", () => {
     expect(panel).toContain("<EscalationSection escalation={escalation}/>");

@@ -25,6 +25,7 @@ export function useMarketData({ industryId: industryIdProp, embedded, startNew }
   const [showNewForm, setShowNewForm] = useState(!!startNew);
   const [newName, setNewName] = useState("");
   const [newCode, setNewCode] = useState("");
+  const [newGeography, setNewGeography] = useState<"" | "domestic" | "global">("");
   const [ksicResults, setKsicResults] = useState<KsicEntryView[] | null>(null);
   const [ksicSearching, setKsicSearching] = useState(false);
   const [llmStatus, setLlmStatus] = useState<LlmStatus | null>(null);
@@ -116,5 +117,5 @@ export function useMarketData({ industryId: industryIdProp, embedded, startNew }
       setKsicSearching(false);
     }
   }
-  return { setError, newCode, setNewName, setNewCode, setKsicResults, setShowNewForm, refreshOverview, setLinkNotice, urlSync, router, setLocalIndustry, setDetail, confirm, selectedIndustry, editing, savingEdit, setSavingEdit, setEditing, query, overview, statusFilter, pinnedOnly, confirmDialog, linkNotice, chainGraph, setChainGraphOpen, error, chainGraphOpen, detail, setQuery, setStatusFilter, setPinnedOnly, canCurate, showNewForm, newName, ksicSearching, searchKsicCodes, ksicResults, llmStatus, hasInProgress, pinBusyId, togglePin, loadDetail };
+  return { setError, newCode, setNewName, setNewCode, newGeography, setNewGeography, setKsicResults, setShowNewForm, refreshOverview, setLinkNotice, urlSync, router, setLocalIndustry, setDetail, confirm, selectedIndustry, editing, savingEdit, setSavingEdit, setEditing, query, overview, statusFilter, pinnedOnly, confirmDialog, linkNotice, chainGraph, setChainGraphOpen, error, chainGraphOpen, detail, setQuery, setStatusFilter, setPinnedOnly, canCurate, showNewForm, newName, ksicSearching, searchKsicCodes, ksicResults, llmStatus, hasInProgress, pinBusyId, togglePin, loadDetail };
 }

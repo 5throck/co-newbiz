@@ -33,7 +33,19 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingGrowthTabs");
   const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
-  const { tab, matrix, rerunStarted, canCurate, analysisId, setRerunError, setRerunStarted, rerunError, detail } = ctx;
+  const {
+    tab,
+    matrix,
+    rerunStarted,
+    canCurate,
+    analysisId,
+    setRerunError,
+    setRerunStarted,
+    rerunError,
+    detail,
+    legacyGeography,
+    onRequestRerun,
+  } = ctx;
   // C1 — CalibrationPanel과 같은 외부 참조 엔드포인트를 live GET한다(행 원문이므로
   // created_at 포함). GET 페이로드는 additive { reference, latest }(design
   // 2026-11-13 §3.3b): reference는 유효 참조(기존 계약), latest는 폐기 무관 최신
@@ -79,7 +91,7 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
   // C2 — 재분석 CTA를 격차 게이트와 분리: 참조가 표시 버전보다 최신이면
   // 격차와 무관하게 재분석이 유효하다.
   const ctaMode = rerunCtaMode(matrix.externalForecast?.gapPct, referenceNewer);
-  const rerunHandler = async () => {
+  const directRerunHandler = async () => {
     if (!analysisId) {
       setRerunError(t("analysisIdNotFoundFrom"));
       return;
@@ -90,6 +102,13 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
     } catch (e) {
       setRerunError(e instanceof Error ? e.message : tc("reanalyzeStartFailed"));
     }
+  };
+  const openRerunPopup = () => {
+    if (!analysisId) {
+      setRerunError(t("analysisIdNotFoundFrom"));
+      return;
+    }
+    onRequestRerun?.(analysisId);
   };
   return (
     <>
@@ -205,7 +224,9 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                 showCta={ctaMode === "staleness"}
                 rerunStarted={rerunStarted}
                 canCurate={canCurate}
-                onRerun={rerunHandler}
+                onRerun={directRerunHandler}
+                legacyGeography={legacyGeography}
+                onRequestRerun={openRerunPopup}
                 rerunError={rerunError}
               />
             )}
@@ -218,7 +239,9 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                 showCta={ctaMode !== "gap"}
                 rerunStarted={rerunStarted}
                 canCurate={canCurate}
-                onRerun={rerunHandler}
+                onRerun={directRerunHandler}
+                legacyGeography={legacyGeography}
+                onRequestRerun={openRerunPopup}
                 rerunError={rerunError}
               />
             )}
@@ -240,7 +263,13 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                           <strong>{formatPct(Math.abs(gap), { unit: "percent" })}</strong>
                           {t("deviatesByMoreThanThe")}
                         </p>
-                        <RerunAction rerunStarted={rerunStarted} canCurate={canCurate} onRerun={rerunHandler} />
+                        <RerunAction
+                          rerunStarted={rerunStarted}
+                          canCurate={canCurate}
+                          onRerun={directRerunHandler}
+                          legacyGeography={legacyGeography}
+                          onRequestRerun={openRerunPopup}
+                        />
                         {rerunError && (
                           <p
                             role="alert"

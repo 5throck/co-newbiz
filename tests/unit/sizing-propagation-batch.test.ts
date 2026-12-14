@@ -102,11 +102,12 @@ function industry(name: string): string {
 }
 
 /** 완료 분석 + 버전 1건 — 배치가 붙는 최소 형태. */
-function completedAnalysis(industryId: string): string {
+function completedAnalysis(industryId: string, opts: { geography?: string | null } = {}): string {
   const aid = ulid();
+  const geography = opts.geography === undefined ? "global" : opts.geography;
   db.run(
-    "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, completed_at) VALUES (?,?,?,?,?,?)",
-    [aid, industryId, "completed", "test", NOW, NOW],
+    "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, completed_at, market_geography) VALUES (?,?,?,?,?,?,?)",
+    [aid, industryId, "completed", "test", NOW, NOW, geography],
   );
   db.run(
     `INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, changelog, created_by, created_at)
@@ -322,6 +323,52 @@ describe("제출 — 작업 단위는 산업 하나 (§6.6)", () => {
     const res = await call("/api/market-overview/propagation-batches", "POST", { item_ids: [1, 2] });
     expect(res.status).toBe(400);
     expect((await err(res)).code).toBe("item_ids_required");
+  });
+
+  test("legacy target analysis (market_geography IS NULL) → 409 geography_confirmation_required with analysis_ids", async () => {
+    const legacyIndustry = industry("레거시 대상 산업");
+    const legacyAnalysis = completedAnalysis(legacyIndustry, { geography: null });
+    const legacyItem = item(legacyIndustry, legacyAnalysis, { relation: "전방" });
+    const stored = industryWithItem("저장 범위 대상 산업");
+
+    const jobsBefore = jobCount();
+    const batchesBefore = batchCount();
+    const res = await call("/api/market-overview/propagation-batches", "POST", {
+      item_ids: [legacyItem, stored.itemId],
+    });
+    expect(res.status).toBe(409);
+    const body = await err(res);
+    expect(body.code).toBe("geography_confirmation_required");
+    expect(body.details?.analysis_ids).toEqual([legacyAnalysis]);
+    expect(jobCount()).toBe(jobsBefore);
+    expect(batchCount()).toBe(batchesBefore);
+    expect(stateOf(legacyItem)).toBe("open");
+    expect(stateOf(stored.itemId)).toBe("open");
+
+    // Once the geography is declared, the same batch goes through.
+    db.run("UPDATE market_sizing_analysis SET market_geography = 'domestic' WHERE id = ?", [legacyAnalysis]);
+    const retry = await call("/api/market-overview/propagation-batches", "POST", {
+      item_ids: [legacyItem, stored.itemId],
+    });
+    expect(retry.status).toBe(201);
+  });
+
+  test("calibration-cycle guard: legacy completed analysis → 409 geography_confirmation_required", async () => {
+    const ind = industry("보정 사이클 대상 산업");
+    const legacyAid = completedAnalysis(ind, { geography: null });
+    const jobsBefore = jobCount();
+    const legacy = await call(`/api/market-overview/industry/${ind}/calibration-cycle`, "POST", {});
+    expect(legacy.status).toBe(409);
+    const body = await err(legacy);
+    expect(body.code).toBe("geography_confirmation_required");
+    expect(body.details?.analysis_ids).toEqual([legacyAid]);
+    expect(jobCount()).toBe(jobsBefore);
+
+    db.run("UPDATE market_sizing_analysis SET market_geography = 'global' WHERE id = ?", [legacyAid]);
+    const okRes = await call(`/api/market-overview/industry/${ind}/calibration-cycle`, "POST", {});
+    expect(okRes.status).toBe(200);
+    const okBody = (await okRes.json()) as { data: { jobs: Array<{ id: string; status: string }> } };
+    expect(okBody.data.jobs.length).toBe(1);
   });
 });
 

@@ -17,6 +17,8 @@ export function SizingReport(props0: {
   analysisId: string | null;
   versionNo: number | null;
   onAddLinked?: () => void;
+  legacyGeography?: boolean;
+  onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string }) => void;
 }) {
   const t = useTranslations("stages.s1.sizingReport");
   const h0 = useSizingReport(props0);
