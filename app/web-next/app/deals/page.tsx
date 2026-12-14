@@ -5,11 +5,16 @@
 // Read-only overview; decisions stay on their stage surfaces (boundary #2).
 //
 // Period grouping (design 2026-12-13-deals-period-grouping): the outer axis is
-// the REGISTRATION month (created_at, immutable — the current-activity date is
-// not in any API, see design §10), the group body is the S1–S12 funnel. Order of
-// application is fixed: filter chips → period scope → search → sort → grouping.
-// Search stays GLOBAL: it filters before grouping, and every group with a match
-// is force-expanded for as long as the query is non-empty.
+// the REGISTRATION month (created_at, immutable — the group must not shift under
+// the user), the group body is the S1–S12 funnel. Order of application is fixed:
+// filter chips → period scope → search → sort → grouping. Search stays GLOBAL:
+// it filters before grouping, and every group with a match is force-expanded for
+// as long as the query is non-empty.
+//
+// The "최근 활동순" sort (design §11.2) orders cards INSIDE a group by the newest
+// recorded gate decision (gate_decision.decided_at, exposed as lastActivityAt by
+// both board reads). It never changes which group a card belongs to — grouping
+// stays on created_at, exactly as the design ruled.
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -80,6 +85,8 @@ interface PipelineProject {
   blockers: string[];
   /** Registration date — the period grouping axis (design §5). */
   createdAt: string | null;
+  /** Newest recorded gate decision — the activity sort key (design §11.2); null = none recorded. */
+  lastActivityAt: string | null;
 }
 interface AgingRow {
   entityType: "opportunity" | "project";
@@ -108,6 +115,8 @@ interface OpportunityRow {
   route_decided?: number | boolean | null;
   /** Registration date — already in the API payload; the board groups by it (design §5, API change 0). */
   created_at?: string | null;
+  /** Newest recorded gate decision — the activity sort key (design §11.2); null/absent = none recorded. */
+  last_activity_at?: string | null;
 }
 
 type Track = "greenfield" | "brownfield";
@@ -143,6 +152,7 @@ const SORTS: Array<[BoardSort, string]> = [
   ["newest", "pages.deals.sortNewest"],
   ["oldest", "pages.deals.sortOldest"],
   ["name", "pages.deals.sortName"],
+  ["activity", "pages.deals.sortActivity"],
 ];
 
 function DealsBoard() {
@@ -281,6 +291,8 @@ function DealsBoard() {
           meta: t("pages.deals.metaScores", { p1: o.attractiveness_score ?? "—", p2: o.synergy_score ?? "—" }),
           createdAt: o.created_at ?? null,
           dateText: boardDateText(o.created_at),
+          lastActivityAt: o.last_activity_at ?? null,
+          activityText: boardDateText(o.last_activity_at),
           href: opportunityStatusHref(o.id, o.status),
         };
       });
@@ -308,6 +320,8 @@ function DealsBoard() {
         meta: p.projectNo,
         createdAt: p.createdAt ?? null,
         dateText: boardDateText(p.createdAt),
+        lastActivityAt: p.lastActivityAt ?? null,
+        activityText: boardDateText(p.lastActivityAt),
         href: projectStageHref(p.projectId, stage),
         sourceHref: sourceOppId ? `/deals/${encodeURIComponent(sourceOppId)}/s4` : undefined,
       };
@@ -405,13 +419,19 @@ function DealsBoard() {
           </>
         }
         summary={
-          // Polite live region: a search auto-expands groups, so say how many
-          // results that was — focus stays in the search input (design §6).
-          searching ? (
-            <span role="status" aria-live="polite" className="section-meta">
-              {t("pages.deals.searchResults", { p1: visible.length })}
-            </span>
-          ) : null
+          <>
+            {/* Polite live region: a search auto-expands groups, so say how many
+                results that was — focus stays in the search input (design §6). */}
+            {searching && (
+              <span role="status" aria-live="polite" className="section-meta">
+                {t("pages.deals.searchResults", { p1: visible.length })}
+              </span>
+            )}
+            {/* The "recent activity" sort reorders cards INSIDE a period group and
+                never moves one to another group (design §11.2). Say it here, next
+                to the control, so the option cannot be read as a regrouping. */}
+            {sort === "activity" && <span className="section-meta">{t("pages.deals.sortActivityNote")}</span>}
+          </>
         }
         actions={
           <span className="flex flex-wrap items-center gap-1">

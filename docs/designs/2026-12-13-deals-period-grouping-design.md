@@ -5,12 +5,13 @@ date: 2026-12-13
 status: approved
 owner: ux-designer-agent
 spec: 2026-12-13-deals-period-grouping-design
-related: app/web-next/app/deals/page.tsx, app/web-next/lib/gate-aging.ts, app/web-next/app/api/opportunities/route.ts, app/web-next/app/api/portfolio/pipeline/route.ts, app/web-next/app/projects/archives/page.tsx, docs/runbooks/deal-deletion-playbook.md, docs/design-system/design-components_ko.md, docs/designs/DESIGN-CHECKLIST.md
+related: app/web-next/app/deals/page.tsx, app/web-next/lib/gate-aging.ts, app/web-next/lib/deal-activity.ts, app/web-next/app/api/opportunities/route.ts, app/web-next/app/api/portfolio/pipeline/route.ts, app/web-next/app/projects/archives/page.tsx, docs/runbooks/deal-deletion-playbook.md, docs/design-system/design-components_ko.md, docs/designs/DESIGN-CHECKLIST.md
 ---
 
 # /deals 보드 — 기간 그룹핑 설계 (연/월 폴더 대신 접이식 기간 섹션)
 
-> **상태**: 제안(proposed). 사용자 판정이 필요한 항목은 §10에만 모아 두었다(3건).
+> **상태**: 제안(proposed). 사용자 판정이 필요한 항목은 §11에만 모아 두었다(3건 — 2026-12-13 전부 판정,
+> 3번은 2026-12-14 이행 완료 §11.2).
 > **JTBD**: 딜 분석가 / IC 검토자가 "지금 이 달에 무엇이 새로 들어왔고, 지난달 것은 어디로 갔는지"를
 > 스크롤 없이 확인하고, 오래된 항목은 필요할 때만 펼쳐 본다.
 > **표준 화면 패턴**: 이 화면은 **P5 Monitoring**(진행 현황판, `design-screens_ko.md` §패턴 표)이고,
@@ -83,9 +84,10 @@ PM의 입장: **폴더가 아니라 기간 그룹** — 접이식 연/월 섹션
 - 등록일은 **이미 있다**: 기회는 `GET /api/opportunities`가 `created_at`을 이미 SELECT하고
   `ORDER BY created_at DESC`로 정렬한다(`app/api/opportunities/route.ts:45,53`). 프로젝트는
   `listProjectPipeline`이 `created_at`을 SELECT하지 않는다(`lib/gate-aging.ts:80`) — 한 열 추가면 된다(§5).
-- 최근 활동일은 **지금 어떤 API에도 없다**. 있으려면 `gate_decision.decided_at`의 엔티티별 최댓값을
-  집계해야 한다(`listGateAging`은 HOLD/KILL만, 90일 창 — `lib/gate-aging.ts:39-50`). 얻는 것보다 드는
-  것이 크다. **"최근 활동순" 정렬은 선택 과제로 미룬다**(§10 열린 질문 3).
+- 최근 활동일은 **그룹핑 시점에 어떤 API에도 없었다**. 있으려면 `gate_decision.decided_at`의 엔티티별
+  최댓값을 집계해야 한다(`listGateAging`은 HOLD/KILL만, 90일 창). 얻는 것보다 드는 것이 커서 이 결정에서는
+  **"최근 활동순" 정렬을 후속 과제로 미뤘고**(§11 항목 3), 그 후속 조각이 2026-12-14에 **정렬로만**
+  이행했다(§11.2) — **그룹 축은 여전히 등록일이다.**
 
 **레이아웃 선택지 두 개**(이 결정의 핵심):
 
@@ -131,8 +133,9 @@ B를 기각하는 이유: ① 같은 기간 헤더가 **칼럼마다 4번** 반�
    기간으로 묶는다). 결과는 **소속 기간 그룹 안에** 나타나고, 질의가 비어 있지 않은 동안 **일치 카드가
    있는 그룹은 강제로 펼친다**. 질의를 지우면 사용자가 마지막으로 두었던 접힘 상태로 되돌린다. 포커스는
    검색 입력에 그대로 둔다(자동 펼침이 포커스를 훔치지 않는다).
-4. **정렬**: 그룹 **안에서만** 적용한다(그룹 간 순서는 기간이 정한다). 옵션 3개 —
-   `최근 등록순`(기본) / `오래된 등록순` / `이름순`. "단계순"은 넣지 않는다: 칼럼이 이미 단계로 나눈다.
+4. **정렬**: 그룹 **안에서만** 적용한다(그룹 간 순서는 기간이 정한다). 옵션 4개 —
+   `최근 등록순`(기본) / `오래된 등록순` / `이름순` / `최근 활동순`(2026-12-14 구현, §11.2).
+   "단계순"은 넣지 않는다: 칼럼이 이미 단계로 나눈다.
    정렬은 `filters`가 아니라 `actions` 슬롯의 검색 상자 **왼쪽**에 둔다(검색이 1차 액션).
 
 **카드에 날짜를 표시한다**: 그룹이 "언제"를 말하지만, 검색 결과와 `전체` 스코프에서는 그룹 없이도 날짜를
@@ -266,7 +269,7 @@ B를 기각하는 이유: ① 같은 기간 헤더가 **칼럼마다 4번** 반�
 | 1 | 기회 등록일 | `GET /api/opportunities`가 `created_at`을 **이미 SELECT**(`app/api/opportunities/route.ts:45`)하고 `ORDER BY created_at DESC`(`53`) | 프론트 타입만: `OpportunityRow`에 `created_at?: string`(`page.tsx:68-78`). **API 변경 0** |
 | 2 | 프로젝트 등록일 | `listProjectPipeline`이 `id, project_no, pname, track`만 SELECT(`lib/gate-aging.ts:80`) | `p.created_at` 1열 추가 + `PipelineProject.createdAt: string \| null`(`62-70`). 라우트는 `projects`를 그대로 통과시킨다(`api/portfolio/pipeline/route.ts:57`) — **라우트 변경 0** |
 | 3 | 그룹 건수 | 없음 | **API에 넣지 않는다.** 클라이언트가 이미 전부 로드한 배열에서 센다(현행 필터 건수와 같은 방식, `page.tsx:289-293`). API에 `count`를 추가하면 두 원천(기회/프로젝트)을 합산하는 두 번째 진실이 생긴다 |
-| 4 | 정렬 기준 | 없음 | 결정 1과 같은 `created_at`. 그룹 간 정렬도 `created_at` |
+| 4 | 정렬 기준 | 없음 | 결정 1과 같은 `created_at`. 그룹 간 정렬도 `created_at` — `최근 활동순`(§11.2)만 예외로 **그룹 안에서** 활동일을 쓴다 |
 
 - **마이그레이션: 없음.** `opportunity.created_at TEXT NOT NULL`(`db/migrations/0042_opportunity_and_gate_decision.sql:24`),
   `md_project.created_at TEXT NOT NULL`(`db/migrations/0001_master_data.sql:93`, 0033 재구축에서도 유지).
@@ -280,9 +283,11 @@ B를 기각하는 이유: ① 같은 기간 헤더가 **칼럼마다 4번** 반�
   (서버 렌더 텍스트가 이미 이 관례를 쓴다 — `lib/format.ts:73-95` `formatDateTimeHm`의 `timeZone` 인자).
   고정하지 않으면 1월 1일 08:00 KST 항목이 12월 그룹에 들어간다. 연/월 추출은 `Intl.DateTimeFormat`의
   `year`/`month`로 하고, 표시 문자열은 기존 `formatDate`(같은 파일 `60-63`)를 쓴다.
-- **미룬 것**: "최근 활동순" 정렬은 `gate_decision.decided_at`의 엔티티별 `MAX` 집계가 필요하다
-  (`lib/gate-aging.ts:39-50`은 HOLD/KILL만 90일 창으로 본다). 이번 조각에 넣지 않는다 — 넣는다면
-  `listGateAging` 옆에 집계 함수 1개 + 라우트 필드 1개이며 마이그레이션은 여전히 불필요하다.
+- **후속 조각에서 이행함(2026-12-14, §11.2)**: "최근 활동순" 정렬은 `gate_decision.decided_at`의
+  엔티티별 `MAX` 집계가 필요하다(`lib/gate-aging.ts`의 `listGateAging`은 HOLD/KILL만 90일 창으로 본다).
+  이 조각에서는 넣지 않았고, **후속 조각이 아래 형태로 넣었다** — 마이그레이션 없음, 인덱스 추가 없음
+  (기존 `idx_gate_decision_entity(entity_type, entity_id, gate, decided_at)`가 집계를 덮는다).
+  상세·쿼리 계획·경계 처리는 §11.2.
 
 ## 6. 접근성 (WCAG 2.1 AA)
 
@@ -381,10 +386,10 @@ B를 기각하는 이유: ① 같은 기간 헤더가 **칼럼마다 4번** 반�
    `/portfolio-view`의 몫이다. 이 화면은 그룹 본문 퍼널과 진행 에이징 표만 렌더한다.
 2. **기본 펼침을 "이번 달 + 지난 달" 2개로 할 것인가?** — **결정: 2개.** 기본 스코프는 **올해**이고,
    이번 달·지난 달을 펼치며 그보다 이른 그룹은 접는다.
-3. **"최근 활동순" 정렬을 이번에 넣을 것인가?** — **결정: 넣지 않는다.** 등록일 정렬(최근/오래된)과
-   이름 정렬만 낸다. "최근 활동순"은 `gate_decision.decided_at`의 엔티티별 `MAX` 집계가 필요하므로
-   **후속 항목으로 남긴다**(마이그레이션은 여전히 불필요 — `listGateAging` 옆 집계 함수 1개 + 라우트
-   필드 1개).
+3. **"최근 활동순" 정렬을 이번에 넣을 것인가?** — **당시 결정: 넣지 않는다** (등록일 정렬 2종과 이름
+   정렬만). 필요한 집계가 따로 있어 후속 항목으로 남겼다. **2026-12-14 이행 완료(PR #1155)** — 지금은 네 번째
+   옵션 `최근 활동순`이 있고, 무엇을 활동으로 세는지·어떻게 정렬하는지·왜 그룹핑은 그대로인지는 §11.2가
+   정본이다.
 
 ### 11.1 구현 노트 (구현 중 확정한 두 가지)
 
@@ -396,3 +401,40 @@ B를 기각하는 이유: ① 같은 기간 헤더가 **칼럼마다 4번** 반�
   10배에서 먼저 무너지는 지점이라, 기회 1건당 요청 1회를 **보드 전체 1회**(`GET /api/portfolio/paused`)로
   바꿨다. 배너 문구·딥링크·캐리어 키(entity_id) 규칙은 무변경이다.
 
+### 11.2 "최근 활동순" 정렬 — 이행 완료 (2026-12-14, PR #1155)
+
+**결정**: 넣는다. 그룹핑은 **등록일(`created_at`) 그대로** 두고, 정렬만 하나 늘린다.
+
+**그룹핑과 정렬은 다른 축이다(이 절의 핵심).** 정렬은 그룹 **안에서만** 카드 순서를 바꾼다. 활동일로
+그룹을 만들면 §3 결정 1이 기각한 문제(어제 펼쳐 둔 그룹의 카드가 오늘 다른 그룹에 있다)가 그대로 돌아온다.
+그래서 **최근 활동일은 정렬 키이지 그룹 축이 아니며**, 화면도 그것을 말한다 — 정렬을 `최근 활동순`으로
+바꾸면 툴바 요약 슬롯에 "그룹은 등록월 기준입니다"(`pages.deals.sortActivityNote`)가 함께 뜬다.
+
+| 항목 | 확정 내용 |
+|---|---|
+| 활동의 정의 | 엔티티별 **최신 게이트 판정** = `gate_decision.decided_at`의 `MAX`. 조인 키는 `(entity_type, entity_id)` 이고 `entity_id`는 그 엔티티 자신의 id다(기회·프로젝트 공통, `listGateAging`과 같은 규칙) |
+| 세지 않는 것 | S4 진출방식 결정(`route_decision.decided_at`), 기회의 상태 결정(`opportunity.decided_at`) — 이 화면의 질문은 "게이트 퍼널에서 움직였는가"이고, 두 번째 기록을 섞으면 같은 컬럼이 카드 종류마다 다른 뜻이 된다 |
+| 활동 없음 | `NULL`이다. 등록일을 활동일로 **위조하지 않는다** — 카드는 활동일을 아예 표시하지 않고, 정렬에서는 **활동이 있는 모든 카드 뒤**로 간다(그 꼬리 안에서만 등록일 내림차순, 그것이 그 딜의 유일한 날짜 사건이다) |
+| 동률 | 활동일이 같으면 등록일 내림차순, 그다음은 입력 순서(안정 정렬, `sortWithin`의 인덱스 tiebreak) |
+| 카드 표시 | 활동일이 있는 카드만 `funnel-card-meta`에 `활동 YYYY-MM-DD`(`pages.deals.activityOn`) 한 칸을 더한다. 등록일(`col-date`)은 그대로다 — 두 날짜를 함께 보여 주는 것이 "왜 이 순서인지"의 근거다. 정렬을 바꿔도 카드 내용은 바뀌지 않는다(같은 사실은 같은 자리에) |
+
+**데이터 경로**: 마이그레이션 없음, 인덱스 추가 없음. 두 보드 읽기(`GET /api/opportunities`,
+`listProjectPipeline`)가 **같은 파생 테이블 하나**를 `LEFT JOIN`한다 — `lib/deal-activity.ts`의
+`activityJoin(kind, on)`가 그 단일 정의이고 응답 필드는 `last_activity_at` / `lastActivityAt`이다.
+
+**쿼리 계획(실측, `EXPLAIN QUERY PLAN`)**
+
+- 프로젝트: `SEARCH p USING INDEX idx_md_project_status_created` +
+  `MATERIALIZE gate_activity → SEARCH gate_decision USING COVERING INDEX idx_gate_decision_entity(entity_type=?)`
+  + `SEARCH gate_activity USING AUTOMATIC COVERING INDEX (entity_id=?)`. **`TEMP B-TREE` 없음** — 정렬은
+  여전히 `created_at` 인덱스 순서다.
+- 기회: 위와 같은 `MATERIALIZE` + 자동 인덱스 탐색이 붙고, `TEMP B-TREE`는 **여전히 1개**다. 이 1개는
+  이 변경 **전에도 있던** `ORDER BY created_at DESC`의 잔여 정렬이다(부등호·OR 필터 때문에 스캔이
+  인덱스를 못 타는 기존 조건). 활동 집계는 정렬을 **추가하지 않는다** — 테스트가 두 계획의 개수를 비교해
+  고정한다(`tests/unit/deals-activity.test.ts`).
+- 즉 보드 렌더당 집계 스캔은 **2회 고정**(기회용 1 + 프로젝트용 1)이고 카드 수에 비례하지 않는다.
+  엔티티별 상관 서브쿼리(`CORRELATED SCALAR SUBQUERY`)는 계획에 없다 — 테스트가 그것도 함께 막는다.
+
+**한계(정직하게)**: 그룹이 바깥 축이므로, **지난달 등록·오늘 활동**인 카드는 이번 달 그룹 위로 올라가지
+못한다. 설계 결정 1의 직접적 결과이고, 화면이 `sortActivityNote`로 그 사실을 말한다. 기간을 가로지르는
+"최신 활동" 순서가 필요해지면 그때는 **그룹핑 축을 바꾸는 별도 설계**이지 이 정렬의 확장이 아니다.
