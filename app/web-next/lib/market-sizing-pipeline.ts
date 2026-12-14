@@ -94,6 +94,7 @@ import {
   toCagrPct,
 } from "./market-sizing-derivation.ts";
 import { cagrLegsText } from "./sizing-cagr-display.ts";
+import { readGeographyTags } from "./sizing-geography.ts";
 import {
   type AllocationRead,
   type AllocationResult,
@@ -2377,11 +2378,12 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       : "(웹 리서치 미구성 — LLM 지식 기반)";
     const dpJson = await askJsonTracked(
       industry,
-      `아래 리서치 발췌를 근거로 이 산업의 수요 파이프라인(향후 착공·발주·도입이 예정된 개별 프로젝트/수주)을 조사하세요. JSON: {"projects":[{"project":"프로젝트명(발주처 포함)","tier":1,"status":"현재 상태 한 문장","codTarget":"완료/도입 목표 연도(있으면)","sourceUrl":"발췌의 URL","relatedDemandIndustry":"이 프로젝트가 속한 수요 산업명(아래 큐레이션 목록에 있으면 그 명칭 그대로, 없거나 불명확하면 생략)"}]}. tier는 신뢰도: 1=실착공·계약 확정, 2=최종 승인·선계약, 3=입찰·제안 단계, 4=비구속 MOU·초기 검토. 4~10개, tier 내림차순(확실한 것부터). 리서치 발췌에 없는 프로젝트는 LLM 지식으로 넣되 sourceUrl은 생략.\n\n리서치 발췌:\n${pipelineContext}${curatedDemandContext}`,
+      `아래 리서치 발췌를 근거로 이 산업의 수요 파이프라인(향후 착공·발주·도입이 예정된 개별 프로젝트/수주)을 조사하세요. JSON: {"projects":[{"project":"프로젝트명(발주처 포함)","tier":1,"status":"현재 상태 한 문장","codTarget":"완료/도입 목표 연도(있으면)","sourceUrl":"발췌의 URL","scope":"domestic|overseas","region":"해외일 때 6권역 코드","relatedDemandIndustry":"이 프로젝트가 속한 수요 산업명(아래 큐레이션 목록에 있으면 그 명칭 그대로, 없거나 불명확하면 생략)"}]}. tier는 신뢰도: 1=실착공·계약 확정, 2=최종 승인·선계약, 3=입찰·제안 단계, 4=비구속 MOU·초기 검토. 4~10개, tier 내림차순(확실한 것부터). 리서치 발췌에 없는 프로젝트는 LLM 지식으로 넣되 sourceUrl은 생략. scope는 발주처 소재지나 프로젝트 부지가 기준입니다 — domestic은 한국, overseas는 그 밖입니다. 해외면 region을 china|apac_ex_china|north_america|europe|mea|latam_row 중 하나로 적으세요(이 여섯 밖이면 생략). 확정할 수 없으면 scope와 region을 **둘 다 생략**하세요 — 언어·회사명·프로젝트명만 보고 추측하지 마세요.\n\n리서치 발췌:\n${pipelineContext}${curatedDemandContext}`,
     );
     const demandPipeline: SizingMatrix["demandPipeline"] | undefined =
       dpJson?.projects && Array.isArray(dpJson.projects) && dpJson.projects.length
         ? (dpJson.projects as Array<Record<string, unknown>>).slice(0, 12).map((p) => ({
+            ...readGeographyTags(p),
             tier: ([1, 2, 3, 4].includes(Number(p.tier)) ? Number(p.tier) : 4) as 1 | 2 | 3 | 4,
             project: str(p.project, "—"),
             status: str(p.status, "상태 미확인 — 검증 전"),
@@ -2401,11 +2403,12 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       : "(웹 리서치 미구성 — LLM 지식 기반)";
     const regJson = await askJsonTracked(
       industry,
-      `아래 리서치 발췌를 근거로 이 산업의 주요 관할권별(예: 한국/미국/EU/일본/중국 중 해당하는 곳) 규제·인허가 상태를 비교하세요. JSON: {"items":[{"jurisdiction":"국가/권역","item":"규제·인허가 항목","status":"현황 한 문장","confirmedDirectly":false,"sourceUrl":"리서치 발췌의 URL(있으면)"}]}. 4~8개. confirmedDirectly는 법령·공식 문서 원문을 직접 확인한 경우에만 true(리서치 발췌 기반이면 대부분 false로 두고, 법령 문서 URL이면 true).${curatedForwardDemand.length > 0 ? " 가능하면 최소 1개 항목은 아래 [큐레이션된 수요 산업] 목록의 산업에 영향을 미치는 규제 변화가 그 산업의 활동을 통해 이 시장의 파생 수요(derived demand)에 간접적으로 영향을 줄 가능성을 status에 언급하세요." : ""}\n\n리서치 발췌:\n${regContext}${curatedDemandContext}`,
+      `아래 리서치 발췌를 근거로 이 산업의 주요 관할권별(예: 한국/미국/EU/일본/중국 중 해당하는 곳) 규제·인허가 상태를 비교하세요. JSON: {"items":[{"jurisdiction":"국가/권역","item":"규제·인허가 항목","status":"현황 한 문장","confirmedDirectly":false,"sourceUrl":"리서치 발췌의 URL(있으면)","scope":"domestic|overseas","region":"해외일 때 6권역 코드"}]}. 4~8개. confirmedDirectly는 법령·공식 문서 원문을 직접 확인한 경우에만 true(리서치 발췌 기반이면 대부분 false로 두고, 법령 문서 URL이면 true). scope는 그 규제가 적용되는 관할권이 기준입니다 — domestic은 한국, overseas는 그 밖입니다. 해외면 region을 china|apac_ex_china|north_america|europe|mea|latam_row 중 하나로 적으세요(이 여섯 밖이면 생략). 확정할 수 없으면 scope와 region을 **둘 다 생략**하세요 — 관할권 문자열이나 언어만 보고 추측하지 마세요.${curatedForwardDemand.length > 0 ? " 가능하면 최소 1개 항목은 아래 [큐레이션된 수요 산업] 목록의 산업에 영향을 미치는 규제 변화가 그 산업의 활동을 통해 이 시장의 파생 수요(derived demand)에 간접적으로 영향을 줄 가능성을 status에 언급하세요." : ""}\n\n리서치 발췌:\n${regContext}${curatedDemandContext}`,
     );
     const regulatoryComparison: SizingMatrix["regulatoryComparison"] | undefined =
       regJson?.items && Array.isArray(regJson.items) && regJson.items.length
         ? (regJson.items as Array<Record<string, unknown>>).slice(0, 10).map((r) => ({
+            ...readGeographyTags(r),
             jurisdiction: str(r.jurisdiction, "—"),
             item: str(r.item, "—"),
             status: str(r.status, "현황 미확인 — 검증 전"),

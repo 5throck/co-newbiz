@@ -2,13 +2,15 @@
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import { VALIDATION_STATUS_META, REGISTRY, STEPS } from "../../../lib/market-sizing.ts";
+import { PipelineGeographyTables, RegulationGeographyTables } from "./GeographyTables.tsx";
 import { StepSection } from "./MarketReport.tsx";
 import { RegistryStatus } from "./RegistryStatus.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
 import { useTranslations } from "next-intl";
 
-export function SizingPipelineTab({ ctx }: { ctx: SizingReportState }) {const t = useTranslations("stages.s1.sizingAnalysisTabs"); const tc = useTranslations("common");
+export function SizingPipelineTab({ ctx }: { ctx: SizingReportState }) {const t = useTranslations("stages.s1.sizingAnalysisTabs");
   const { tab, matrix } = ctx;
+  const rows = matrix.demandPipeline ? [...matrix.demandPipeline].sort((a, b) => a.tier - b.tier) : [];
   return (
     <>{tab === "pipeline" && (
         <section aria-label={t("demandPipeline")} className="market-section sizing-step sizing-step-deep">
@@ -19,37 +21,9 @@ export function SizingPipelineTab({ ctx }: { ctx: SizingReportState }) {const t 
             {t("classifiesIndividualProjectsWithPlanned")} <strong>Tier 1</strong>{t("fromGroundbreakingOrContractConfirmation")}
             <strong> Tier 4</strong>{t("mouInitialReviewTheLower")}
           </p>
-          {matrix.demandPipeline && matrix.demandPipeline.length > 0 ? (
-            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
-            <table className="data-table report-table" aria-label={t("demandPipelineProject")}>
-              <caption className="sr-only">{t("demandPipelineProjectList")}</caption>
-              <thead>
-                <tr><th scope="col" className="w-[6rem]">{t("tier")}</th><th scope="col">{t("project")}</th><th scope="col">{tc("status")}</th><th scope="col">{t("codTarget")}</th><th scope="col">{tc("source")}</th></tr>
-              </thead>
-              <tbody>
-                {[...matrix.demandPipeline].sort((a, b) => a.tier - b.tier).map((p, i) => (
-                  <tr key={`${p.project}-${i}`} className={p.tier === 1 ? "row-selected" : undefined}>
-                    <td>
-                      <span className={`status-chip ${p.tier === 1 ? "status-green" : p.tier === 2 ? "status-amber" : "status-not-started"}`}>
-                        Tier {p.tier}
-                      </span>
-                    </td>
-                    <td className="font-semibold">
-                      {p.project}
-                      {p.relatedDemandIndustry ? (
-                        <span className="block font-normal text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{p.relatedDemandIndustry}</span>
-                      ) : null}
-                    </td>
-                    <td className="text-[length:var(--fs-caption)]">{p.status}</td>
-                    <td className="tabular-nums">{p.codTarget ?? "—"}</td>
-                    <td className="text-[length:var(--fs-caption)]">
-                      {p.sourceUrl ? <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">{t("originalText")}</a> : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
+          {rows.length > 0 ? (
+            // 4-B는 국내 → 해외(권역별) → 미분류로 읽힌다 (design 2026-12-14-s1-geographic-splits).
+            <PipelineGeographyTables entries={rows} />
           ) : (
             <p className="text-[color:var(--muted-fg)] italic text-[length:var(--fs-body)]">
               {t("noDemandPipelineDataEvidence")}
@@ -60,7 +34,7 @@ export function SizingPipelineTab({ ctx }: { ctx: SizingReportState }) {const t 
   );
 }
 
-export function SizingRegulationTab({ ctx }: { ctx: SizingReportState }) {const t = useTranslations("stages.s1.sizingAnalysisTabs"); const tc = useTranslations("common");
+export function SizingRegulationTab({ ctx }: { ctx: SizingReportState }) {const t = useTranslations("stages.s1.sizingAnalysisTabs");
   const { tab, matrix } = ctx;
   return (
     <>{tab === "regulation" && (
@@ -72,38 +46,8 @@ export function SizingRegulationTab({ ctx }: { ctx: SizingReportState }) {const 
             {t("comparesRegulatoryAndPermitStatus")} <strong>{t("directPrimarySourceCheck")}</strong> {t("isShownUnverifiedIndirectEstimate")}
           </p>
           {matrix.regulatoryComparison && matrix.regulatoryComparison.length > 0 ? (
-            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
-            <table className="data-table report-table min-w-[52rem]" aria-label={t("regulatoryEnvironmentComparison")}>
-              <caption className="sr-only">{t("regulationComparisonByJurisdiction")}</caption>
-              <thead>
-                <tr>
-                  <th scope="col" className="col-label">{t("jurisdiction")}</th>
-                  <th scope="col" className="col-type">{tc("items")}</th>
-                  <th scope="col">{tc("status")}</th>
-                  <th scope="col" className="col-type">{t("primarySourceCheck")}</th>
-                  <th scope="col" className="col-text">{t("sourceAndDate")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {matrix.regulatoryComparison.map((r, i) => (
-                  <tr key={`${r.jurisdiction}-${r.item}-${i}`}>
-                    <td className="col-label font-semibold">{r.jurisdiction}</td>
-                    <td className="col-type whitespace-normal">{r.item}</td>
-                    <td className="whitespace-normal text-[length:var(--fs-caption)]">{r.status}</td>
-                    <td className="col-type">
-                      <span className={`status-chip ${r.confirmedDirectly ? "status-green" : "status-not-started"}`}>
-                        {r.confirmedDirectly ? t("directCheck") : t("indirectOrEstimated")}
-                      </span>
-                    </td>
-                    <td className="col-text whitespace-normal text-[length:var(--fs-caption)]">
-                      {r.sourceUrl ? <a href={r.sourceUrl} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">{t("originalText2")}</a> : "—"}
-                      {r.asOf ? ` · ${r.asOf}` : ""}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
+            // 5-B도 같은 축으로 읽힌다 — 국내 → 해외(권역별) → 미분류 (design 2026-12-14-s1-geographic-splits).
+            <RegulationGeographyTables entries={matrix.regulatoryComparison} />
           ) : (
             <p className="text-[color:var(--muted-fg)] italic text-[length:var(--fs-body)]">
               {t("noRegulationComparisonDataRegulatory")}
