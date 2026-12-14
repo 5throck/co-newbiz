@@ -68,6 +68,7 @@ As-built markers, verified against `app/web/src/` on 2026-08-21: ✅ built · �
 │   ├── 실사 (DD) — dd_finding list with value_impact links
 │   │   · ⚠️ partial (PR #65): `DdTab.tsx` built — `GET /api/projects/:id/dd-findings`, category filter chips (derived from the returned rows), finding cards (description, value_impact source-tooltipped by assumption_key, evidence_ref), and a visually distinct R&BD sub-panel (rbd_source, trl_grade, ip_ownership_status, commercialization_path) for `category='rbd'` rows. the write form (`POST /api/projects/:id/dd-findings`) added (UI form in `DdTab.tsx`, posts to the existing endpoint). value_impact deep-links added — a finding's assumption_key renders as an in-page link that switches to the 가정 tab with the whole-key lookup (`GET /api/assumptions?key=`, all runs) and an explicit return-to-run view control. Deferred: none remaining for this view
 │   ├── /market (S1 워크스페이스) — systematic-market-sizing 8단계 리포트 (2026-08-31 as-built): 산업 테이블 랜딩(분석 상태·분석일·재분석 액션, 신규 산업 분석 폼, LLM 구성 상태 표시) → 8단계 리치 리포트(기준 시장규모 삼각검증, 권역·세그먼트 배분 도넛/적층, 셀별 CAGR·시나리오 밴드 레인지 차트, 권역별 시나리오 2030, 4-A 연도별 점유율 적층 영역, 성장률 정합성, 외부 전망 대비 격차 분석(5-B — 입수 시), 기업 공시 교차검증 판정 표, 분석 한계 목록, 가정 레지스트리 등록 상태 라이브 뷰) + 버전 이력 바. 신규 분석은 lib/market-sizing-pipeline.ts가 LLM으로 SizingMatrix를 생성(버전 append-only, 수동 확정 항목 명시), 시장분석 인사이트는 /opportunities 상단 패널로 S2에 연동.
+│   │   · as-built 2026-12-14: 배분 탭에 사람 보정 패널(미리보기 → 저장, 셀별 CAGR·밴드 오버라이드·밴드 제거)과 읽기 전용 변경 이력, 리포트 영역에 가치사슬 전파 패널(알림 칩·건별 반영/무시·일괄 반영 진행)과 균등 폴백 배너, 배분 표에 외부 prior 열·인용 고지. 상세는 말미 `As-built 2026-12-14`.
 │   ├── 시장·체인 (Market & Chain) — ADR-0066 Phase D
 │   │   · ⚠️ partial (PR #126): `MarketChainTab.tsx` built — 체인 구조 레이어 뷰 (`GET /api/projects/:id/value-chain/topology`, 링크 계수 테이블 포함), 노드별 5년 재무 테이블 + 폴백 임포트 미니폼 (`GET .../industries/:id/financials`, `POST .../financial-imports`), 구조 시뮬레이션 러너 (런/시나리오 선택 → `POST .../structure-simulations` → P05/P50/P95 결과 테이블; 미기록 드라이버·UNASSESSED 노드 배너 공개)
 │   ├── PMI·증거 (PMI & Evidence) — ADR-0063 write surfaces
@@ -591,3 +592,41 @@ The "진출방식 결정 이력" table (`DecisionTab.tsx`) stays compact (cell-t
 - Integrated flow: 대상 범위 editor picks regions FROM the linked S1 matrix (S1 가중치 표시; enum fallback, `worldwide` exclusive) and matrix segments + free text; a new 진입 시장 정보·기준 환율 section (`entry-flow-step-section-meta`) holds the market-brief textarea (`entry-flow-market-brief`) and the per-currency FX rows (`entry-flow-fx-row-{i}`, 통화/원-통화 환율/변동폭, `entry-flow-fx-add` + `entry-flow-meta-save`) with the anchor-currency suggestion from the scope's unit basis. Step 3 drops the 지역태그/세그먼트태그/비고 inputs (ADR-0181 supersedes §B.5) — factor/source/as-of remain mandatory; the scope verdict chip reads `범위 판정: 일치/불일치/미확인` (record-level `compareAnchorScope`); the 진입시장 성장률 line shows the stored ratio as %/년 with the AI proposal + `성장률로 반영` (`entry-market-growth-adopt`); 선택 지역 동향 (`entry-market-region-trends`) renders the S1 matrix baseline/CAGR for the selected regions (S1 frozen — read-only).
 - Multi-currency FX: the strip (`entry-market-strip`) shows the 개산 KRW value `진입시장 … 백만원/년 — 개산 (USD 1400 원/통화 적용 …)` with the growth label; a needed-but-unset rate renders `기준 환율 미설정 (CCY) — 개산 불가` (never a silent pass-through). S3~S12 headers: `DealEntryMarketStrip` now also mounts on the S8~S12 project stage shell.
 - display-only decision support throughout (boundaries #2/#4); not browser-verified.
+
+## As-built 2026-12-14 - S1 correction, propagation and prior surfaces; /deals period grouping
+
+Sources: design `2026-12-12-s1-consistency` (§5.2 보정, §5.4 이력, §5.7 조각 2 셀 CAGR·밴드, §6.3 전파, §6.6 일괄 반영), DEC-20261214-02 (밴드 오버라이드 제거), design `2026-12-13-deals-period-grouping`, design `2026-12-14-region-share-benchmark-prior`, ADR-0214. All surfaces below are read-through of the existing endpoints — no new screen, no new table for the history.
+
+### S1 사람 보정 (`components/stages/market/`)
+
+- 보정 패널 `SizingCorrectionPanel` (`data-testid="sizing-correction"`, 배분/시장 탭 안): 토글 `이 버전 보정 (앵커·가중치·믹스·CAGR·밴드)` → 앵커($B)·권역별 가중치(%)·세그먼트 믹스(%)·보정 사유 입력. 사람은 **입력만** 바꾸고, 모든 셀과 파생 수치는 서버가 다시 계산한다(같은 순수 함수, 파이프라인과 동일).
+- `미리보기 계산` → `SizingCorrectionPreview`: 2026/2030 합계, 바텀업 CAGR, 외부 참조 격차, 권역 배분 전→후 표(비례 재정규화된 값에 `재정규화` 칩), 셀 표(권역 × 세그먼트, 전→후), 정합 점검 목록. 저장 버튼은 **정합 위반이 없고 초안이 미리 본 그대로일 때만** 열린다 — 초안을 고치면 미리보기를 버리므로 낡은 표를 보고 저장할 수 없다. 저장은 새 버전(N+1)만 만들고 기존 버전은 변이하지 않는다.
+- 셀별 CAGR·밴드 `CorrectionCellEditor` (같은 패널의 접이식 표): 권역 × 세그먼트 칸마다 CAGR(%)·밴드 하한(%)·밴드 상한(%). 화면은 %로만 입력하고 요청 본문은 소수 성장률이다. 밴드는 하한·상한을 모두 입력해야 적용되고 `0 ≤ 하한 ≤ CAGR ≤ 상한 ≤ 25%` 를 **서버가 판정**한다 — 범위 밖은 고정(clamp)이 아니라 거부이며 사유를 그대로 보여준다. 오버라이드가 걸린 칸에는 `밴드 오버라이드` 칩.
+- 밴드 제거 (DEC-20261214-02): 오버라이드가 있는 칸에만 `밴드 제거` 버튼(누르면 `제거 취소`로 바뀐다). 보내는 값이 없는 변경이고, 그 칸의 밴드는 모델이 유도한 기본 밴드로 돌아간다. 기본 밴드와 같은 두 경계를 보내는 것은 "변경 없음"으로 접히므로 되돌림을 표현할 수 없다 — 그래서 별도 동작이다. 오버라이드가 없는 칸은 400 `band_override_missing`, 같은 칸에 설정과 제거를 함께 보내면 `conflicting_change`.
+- 변경 이력 `CorrectionHistory` (`data-testid="correction-history"`, 버전 이력 바 아래): **읽기 전용**. 보정 기록은 이미 매트릭스 페이로드의 `corrections` 에 있으므로 새 저장소가 없고, 버전들의 기록을 `version_no` 로 합쳐 최신순으로 그린다. 각 기록에 순번·작업자·사유·변경(종류별 문장; `band_remove` 는 화살표 뒤 숫자를 지어내지 않고 `제거(기본 밴드로)`)·재정규화로 함께 움직인 값·모든 보정에서 다시 계산되는 고정 목록(바텀업 CAGR·2030 규모·외부 참조 격차·권역 점유율·퇴화 그룹)을 적는다.
+- 보정 전 생성물 표시 `PreCorrectionNotice`: 보정 이후에도 남는 AI 서술·제안은 `보정 전 생성` 칩과 한 줄 경고를 단다(그 버전의 보정 이전 숫자를 설명하며, 다음 재분석이 새 수치로 다시 생성한다). 보정은 서술·제안을 다시 만들지 않는다.
+- 보정이 성공하면 자동 연결(S1 ↔ 기회) 링크가 새 버전을 따라가고, 사람이 고정한 링크는 그대로 둔다.
+
+### S1 가치사슬 전파
+
+- 알림 칩 `PropagationChip` (`data-testid="propagation-chip"`): 연계 산업 목록 행과 전파 패널이 같은 칩을 쓴다. 열린 알림 수와 `반영 필요` / `참고` 구분을 함께 적는다(색만으로 구분하지 않는다).
+- 전파 패널 `PropagationPanel` (`data-testid="propagation-panel"`, 리포트 영역 — 매트릭스가 없어도 알림은 보인다): 알림마다 원점 산업·관계(전방/전전방/후방/후후방)·깊이, 세 값(앵커 / 바텀업 CAGR / 셀 가중 평균 CAGR)의 전→후, 상태 칩(열림·재분석 중·실패·반영됨·무시됨), 그리고 두 사람 행동 — `재분석으로 반영`(=`POST …/rerun` 에 `propagation_item_id`)과 `무시`(사유 필수, `PATCH /api/market-overview/propagation/{itemId}`). 원점 추적 문구는 사슬로 이어진 변경을, 격차 추정 문구는 그것이 추정임을 밝힌다. 정리된 알림은 `정리된 알림 N건` 접이식 목록으로 내린다.
+- 일괄 반영 `PropagationBatchPanel` (`data-testid="propagation-batch"`): 열린 `반영 필요` 알림을 골라 `일괄 반영 (N)` — 산업 하나가 작업 하나이고 상한 5개 산업(화면은 같은 수를 보여주고 강제는 서버: `batch_too_large`, 비용 상한 초과 `batch_cost_cap_exceeded`). 제출은 `POST /api/market-overview/propagation-batches`, 이후 산업별 진행 표(`대기/진행/완료/실패`, 그 행이 처리하는 알림, 실패 사유)를 `GET …/propagation-batches/{batchId}` 로 폴링한다 — 대기·진행 행이 남아 있는 동안에만 3초 간격이고 끝나면 멈춘다(새 폴링 기법을 만들지 않고 기존 "진행 중이면 3초" 규칙을 따른다). 패널은 읽기 전용이다: 어떤 수치도 여기서 쓰지 않고, 숫자를 쓰는 경로는 각 산업의 재분석 하나뿐이다.
+- 원칙(ADR-0214): 원점 산업의 보정은 수신 산업의 저장 버전을 **다시 쓰지 않는다**. 알림은 알림이고, 갱신은 사람이 시작한다.
+
+### S1 균등 폴백 배너
+
+- `UniformFallbackNotice` (`data-testid="uniform-fallback-banner"`): 저장된 버전의 권역 가중치가 모든 권역에 똑같이 배분되고 세그먼트 믹스도 권역마다 동일하면(코드가 값을 읽지 못했을 때 채우던 균등 prior의 흔적), 제목 `이 버전은 균등 폴백 산출물입니다 — 분석에 사용하지 마세요` 와 근거(권역 수·동일 가중치 %·동일 믹스)·재분석 안내를 띄운다. 값이 아니라 **상태**를 알리는 배너이고 어떤 숫자도 바꾸지 않는다.
+
+### S1 권역 prior 열
+
+- 배분 표의 열 순서는 `권역 · 외부 prior · 모델 추정 · 차이 · 세그먼트…` 이고, prior 관련 열·머리글·고지는 `matrix.anchor.regionPrior` 의 상태로만 결정된다: `selected`/`conflict` 면 `외부 prior ({출처} {연도})` 머리글과 권역별 prior% 를 렌더하고(칸이 없는 권역은 `—`, 0으로 읽히지 않게 한다), `none` 이면 **열 자체를 렌더하지 않고** 대신 상태 문장(권역 분해를 제공한 출처를 찾지 못함 — 이 배분은 외부 벤치마크와 대조되지 않은 모델 추정)과 근거 미제시 안내를 세운다. 필드 **부재**는 규칙 이전 버전이므로 열·라벨을 아예 렌더하지 않는다(부재를 근거 없음으로 단정하지 않는다).
+- `conflict` 는 채택한 근거, 어긋난 근거와 차이(%p), 사람 판정 대기 상태를 함께 적는다. 표 아래 인용 고지 한 줄: prior 를 그대로 쓴 권역의 값은 우리 추정이 아니라 인용이고, 조정이 있는 권역만 모델 추정이다.
+
+### /deals 게시판 — 기간 그룹·기간 선택·최근 활동순
+
+- 바깥 축은 **등록월**(`created_at`, 불변 — 그룹이 사용자 아래에서 움직이지 않아야 한다): `PeriodGroupSection` 이 그룹을 그리고, 그룹 본문은 S1~S12 퍼널(`DealFunnel`)이다. `PeriodSelector` 가 기간 범위를 고른다 — 월 칩이 12개 이하면 필터 줄과 같은 칩 행(`기간:` + `전체` · 연도 칩(올해는 `올해`) · 월 칩), 넘으면 연도 select + 월 select(`전체 연도`/`전체 월`)로 바뀐다. 첫 방문 기본 범위는 올해이고, 그룹마다 `펼치기/접기` 가 있으며 처음 열려 있는 그룹은 **최신 월 하나**다(URL 의 열린 그룹 목록이 있으면 그것이 우선 — 빈 목록은 사용자가 모두 닫은 상태이므로 기본값으로 되돌리지 않는다). 날짜가 없는 카드는 `날짜 미상` 그룹으로 간다.
+- 적용 순서는 고정이다: 필터 칩 → 기간 범위 → 검색 → 정렬 → 그룹. 검색은 **전역**이므로 그룹 전에 걸리고, 검색어가 있는 동안 일치하는 그룹은 강제로 펼친다.
+- 정렬 `최근 활동순` (`sortActivity`, 도움말 `그룹은 등록월 기준입니다`): 그룹 **안** 카드를 마지막으로 기록된 게이트 결정일(`gate_decision.decided_at`, 보드 응답의 `lastActivityAt`)로 정렬하고 카드에 `활동 {날짜}` 를 적는다. 어느 그룹에 속하는지는 바꾸지 않는다 — 그룹은 끝까지 등록월이다. 기존 정렬(최근 등록순·오래된 등록순·이름순)은 그대로다.
+- 일시정지 상태는 카드마다 한 번씩 읽지 않고 `GET /api/portfolio/paused` 한 번으로 받는다(보드 렌더가 요청 N건이 아니라 1건). `일시정지` 필터 칩과 카드의 `⚠ 파이프라인 일시정지 — {사유}` 배너가 이 응답을 쓰고, 딥링크는 서버가 준 `deep_link` 를 그대로 쓴다. 삭제 표시된 기회와 볼 수 없는 프로젝트는 서버가 제외한다.
+
