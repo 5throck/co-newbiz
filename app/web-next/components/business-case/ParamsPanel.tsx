@@ -17,6 +17,7 @@ import { canWriteProject } from "../../lib/project-write-access.ts";
 import { s5ParamLinkage, type S5ParamKey } from "../../lib/s5-linkage-labels.ts";
 import { ANCHOR_SCOPE_CONFIDENCE_NOTE, type AnchorScopeFlag } from "../../lib/anchor-scope.ts";
 import { SHARE_UN_SOURCED_LABEL, captureSourceLabel, isShareUnsourced, shareUnsourcedLabel } from "../../lib/share-guard.ts";
+import { formatPct } from "../../lib/format.ts";
 import { useTranslations } from "next-intl";
 
 // Mirrors EV_BAND_OPTIMISM_FLAG_FACTOR / EV_BAND_MAX_SANE / EV_BAND_SPREAD_FLAG_RATIO / ACQUISITION_EV_REVENUE_BAND in
@@ -115,7 +116,10 @@ interface SnapshotShape {
   cases?: Array<{ case_id: string; drivers: Record<string, DriverSpec> }>;
 }
 
-const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
+// Percentages are ratios in the API payload (0.069 for 6.9%); the shared
+// helper owns the precision (docs/guidelines/number-format.md). Ramp-up and
+// driver arrays below stay ratios — they are utilisation steps, not rates.
+const pct = (v: number): string => formatPct(v);
 const driverValue = (d: DriverSpec): string => {
   if (d.dist === "normal") return `N(${d.mean}, ${d.sigma})`;
   if (d.dist === "uniform") return `U(${d.low}, ${d.high})`;
@@ -171,7 +175,7 @@ interface ParamLine {
 
 function CurrentParamsTable({ resolved, track, s5Pin, s5Run, s5PinCapexTotal, anchorScope }: { resolved: ResolvedParams; track: string | null; s5Pin: S5PinStatusView | null; s5Run: { id: string; drawCount: number } | null; s5PinCapexTotal: number | null; anchorScope: AnchorScopeFlag | null }) {const tr = useTranslations(); const t = useTranslations("stages.s8.paramsPanel"); const tc = useTranslations("common");
   const gf = track === "greenfield";
-  const pct1 = (v: number) => (v * 100).toFixed(1);
+  const pct1 = (v: number) => formatPct(v, { suffix: "" });
   const s5Source = s5Pin?.path === "pinned" && s5Pin.pin
     ? t("linkedToS5DefaultFixedReferenceP1P2P3P4P5", { p1: s5Pin.pin.id.slice(-8), p2: s5Pin.pin.pinnedAt.slice(0, 10), p3: s5Pin.pin.pinnedBy, p4: s5Pin.pin.s5SimRunId ? t("simulationP1", { p1: s5Pin.pin.s5SimRunId.slice(-8) }) : "", p5: s5Pin.state === "stale" ? t("reassessmentNeeded") : "" })
     : s5Pin?.reverted
@@ -231,8 +235,8 @@ function CurrentParamsTable({ resolved, track, s5Pin, s5Run, s5PinCapexTotal, an
         sigmaRow,
         { key: "iterations", label: tc("iterations"), value: resolved.iterations.toLocaleString(), numeric: true, unit: tc("timesUnit"), source: <SourceChip source={resolved.iterationsSource} />, s5Key: "iterations" },
         // ADR-0179 slice 1 — IRR ceiling guard thresholds. Person-settable display metadata.
-        { key: "irr_flag", label: t("irrExtremeValueThreshold"), value: resolved.irrFlagThreshold != null ? pct1(resolved.irrFlagThreshold) : "100.0%", numeric: true, unit: t("yr"), source: <SourceChip source={resolved.irrFlagThresholdSource ?? tc("defaultValue")} /> },
-        { key: "irr_caution", label: t("irrCautionThreshold"), value: resolved.irrCautionThreshold != null ? pct1(resolved.irrCautionThreshold) : "50.0%", numeric: true, unit: t("yr2"), source: <SourceChip source={resolved.irrCautionThresholdSource ?? tc("defaultValue")} /> },
+        { key: "irr_flag", label: t("irrExtremeValueThreshold"), value: resolved.irrFlagThreshold != null ? pct1(resolved.irrFlagThreshold) : pct1(1.0), numeric: true, unit: t("yr"), source: <SourceChip source={resolved.irrFlagThresholdSource ?? tc("defaultValue")} /> },
+        { key: "irr_caution", label: t("irrCautionThreshold"), value: resolved.irrCautionThreshold != null ? pct1(resolved.irrCautionThreshold) : pct1(0.5), numeric: true, unit: t("yr2"), source: <SourceChip source={resolved.irrCautionThresholdSource ?? tc("defaultValue")} /> },
         { key: "horizon", label: t("paybackPeriod"), value: String(resolved.horizonYears), numeric: true, unit: tc("year"), source: <SourceChip source={resolved.horizonSource} /> },
         ...(!gf ? [
           { key: "fade", label: t("windowFadedDcf"), value: String(resolved.fadeHorizonYears), numeric: true, unit: tc("year"), source: <SourceChip source={resolved.fadeHorizonSource} /> } as ParamLine,

@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { AdminConsoleState } from "./useAdminActions.ts";
 import { api } from "../../../lib/api.ts";
+import { formatPct } from "../../../lib/format.ts";
 import { ColGroup, DevRef } from "../../ui.tsx";
 import type { GovernanceDocRow } from "./types.ts";
 import { ListSearch, Pager, adrStatusCode, matchesQuery, useAdminLabel, usePaged } from "./admin-ui.tsx";
@@ -26,7 +27,7 @@ export function ReviewAuditPanel({ ctx }: { ctx: AdminConsoleState }) {
           <h3 className="text-[length:var(--fs-body)] font-semibold mb-1">{t("kpiHeading")}</h3>
           <DevRef refs="ADR-0153" />
           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
-            {t("kpiIntroPre")} {Math.round(reviewAudit.suggested_sample_rate * 100)}% {t("kpiIntroPost")}
+            {t("kpiIntroPre")} {formatPct(reviewAudit.suggested_sample_rate)} {t("kpiIntroPost")}
             {reviewAudit.note && <span className="block">{reviewAudit.note}</span>}
           </p>
           {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
@@ -49,7 +50,7 @@ export function ReviewAuditPanel({ ctx }: { ctx: AdminConsoleState }) {
                   <td>—</td>
                   <td className="mono-num">{reviewAudit.overall.sampled}</td>
                   <td className="mono-num">{reviewAudit.overall.agreed}</td>
-                  <td className="mono-num">{reviewAudit.overall.rate === null ? "—" : `${Math.round(reviewAudit.overall.rate * 100)}%`}</td>
+                  <td className="mono-num">{reviewAudit.overall.rate === null ? "—" : formatPct(reviewAudit.overall.rate)}</td>
                 </tr>
                 {reviewAudit.by_domain.map((d) => (
                   <tr key={`d-${d.key}`}>
@@ -57,7 +58,7 @@ export function ReviewAuditPanel({ ctx }: { ctx: AdminConsoleState }) {
                     <td>{d.key}</td>
                     <td className="mono-num">{d.sampled}</td>
                     <td className="mono-num">{d.agreed}</td>
-                    <td className="mono-num">{d.rate === null ? "—" : `${Math.round(d.rate * 100)}%`}</td>
+                    <td className="mono-num">{d.rate === null ? "—" : formatPct(d.rate)}</td>
                   </tr>
                 ))}
                 {reviewAudit.by_quarter.map((q) => (
@@ -66,7 +67,7 @@ export function ReviewAuditPanel({ ctx }: { ctx: AdminConsoleState }) {
                     <td>{q.key}</td>
                     <td className="mono-num">{q.sampled}</td>
                     <td className="mono-num">{q.agreed}</td>
-                    <td className="mono-num">{q.rate === null ? "—" : `${Math.round(q.rate * 100)}%`}</td>
+                    <td className="mono-num">{q.rate === null ? "—" : formatPct(q.rate)}</td>
                   </tr>
                 ))}
               </tbody>
