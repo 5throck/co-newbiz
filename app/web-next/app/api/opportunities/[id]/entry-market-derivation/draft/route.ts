@@ -28,6 +28,7 @@ import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.t
 import { fail, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { completeDetailed, isLlmConfigured } from "../../../../../../lib/llm.ts";
 import { promptAgent, systemMessage } from "../../../../../../lib/prompts.ts";
+import { anchorPromptBlock, storedAnchorEvidenceLabel } from "../../../../../../lib/anchor-source-evidence.ts";
 import {
   compareReachedScope,
   computeEntryMarketChain,
@@ -199,7 +200,17 @@ export function deriveGrowthProposal(
 interface DraftPromptContext {
   declared_scope: { regions: readonly string[]; segments: readonly string[]; unit_basis: string | null } | null;
   regions: Array<{ code: string; label: string; weight: number }>;
-  anchor_sources: Array<{ label: string; estimate: number; as_of: string | null }>;
+  anchor_sources: Array<{
+    label: string;
+    estimate: number;
+    as_of: string | null;
+    url: string | null;
+    evidence_class: "verified" | "recollection" | null;
+  }>;
+  /** Evidence strength of the anchored number (design 2026-12-11-anchor-source-
+   *  dedup amendment 2026-12-14 §3): the prompt must not present one document
+   *  cited three times as triangulation. Null = legacy payload. */
+  anchor_evidence: string | null;
   payload: string;
 }
 type DraftContext =
@@ -227,8 +238,19 @@ function readLinkedDraftContext(db: ReturnType<typeof getDb>, opportunityId: str
   // Payload reads go through the shared shape-compatible reader (ADR-0180
   // slice 1): the pipeline writes matrix.anchor.total / matrix.regions, so a
   // top-level-only read made every live draft 409 anchor_unavailable.
-  type DraftAnchorSources = { sources?: Array<{ label?: unknown; estimate?: unknown; asOf?: unknown }> };
-  let anchorSources: Array<{ label: string; estimate: number; as_of: string | null }> = [];
+  type DraftAnchorSources = {
+    sources?: Array<{
+      label?: unknown;
+      estimate?: unknown;
+      asOf?: unknown;
+      sourceUrl?: unknown;
+      evidenceClass?: unknown;
+      methodology?: unknown;
+    }>;
+    distinctVerified?: unknown;
+  };
+  let anchorSources: DraftPromptContext["anchor_sources"] = [];
+  let anchorEvidence: string | null = null;
   try {
     const root = JSON.parse(row.payload) as Record<string, unknown>;
     const holders: Array<Record<string, unknown>> = [root];
@@ -240,10 +262,41 @@ function readLinkedDraftContext(db: ReturnType<typeof getDb>, opportunityId: str
       if (anchor && Array.isArray(anchor.sources)) {
         anchorSources = anchor.sources
           .filter(
-            (s): s is { label: string; estimate: number; asOf?: string } =>
-              typeof s?.label === "string" && typeof s?.estimate === "number",
+            (
+              s,
+            ): s is {
+              label: string;
+              estimate: number;
+              asOf?: string;
+              sourceUrl?: string;
+              evidenceClass?: unknown;
+              methodology?: string;
+            } => typeof s?.label === "string" && typeof s?.estimate === "number",
           )
-          .map((s) => ({ label: s.label, estimate: s.estimate, as_of: typeof s.asOf === "string" ? s.asOf : null }));
+          .map((s) => ({
+            label: s.label,
+            estimate: s.estimate,
+            as_of: typeof s.asOf === "string" ? s.asOf : null,
+            url: typeof s.sourceUrl === "string" && s.sourceUrl !== "" ? s.sourceUrl : null,
+            // A legacy entry without the class is recovered from its methodology
+            // alone: the web-grounded pool's fixed prefix ("웹 검색 발췌 추출…") is
+            // the only signal, and holding a URL is not proof of verification
+            // (design amendment 2026-12-14 §2).
+            evidence_class:
+              s.evidenceClass === "verified" || s.evidenceClass === "recollection"
+                ? s.evidenceClass
+                : typeof s.methodology === "string" && s.methodology.startsWith("웹 검색 발췌 추출")
+                  ? "verified"
+                  : "recollection",
+          }));
+        anchorEvidence = storedAnchorEvidenceLabel({
+          distinctVerified: anchor.distinctVerified,
+          sources: anchorSources.map((s) => ({
+            sourceUrl: s.url,
+            evidenceClass: s.evidence_class ?? undefined,
+            status: "consensus",
+          })),
+        });
         break;
       }
     }
@@ -257,6 +310,7 @@ function readLinkedDraftContext(db: ReturnType<typeof getDb>, opportunityId: str
     declared_scope: scope ? { regions: scope.regions, segments: scope.segments, unit_basis: scope.unit_basis } : null,
     regions: readSizingRegions(row.payload).map((r) => ({ code: r.code, label: r.label, weight: r.weight })),
     anchor_sources: anchorSources,
+    anchor_evidence: anchorEvidence,
     payload: row.payload,
   };
   return { ok: true as const, anchorValue, promptContext };
@@ -286,10 +340,6 @@ export function buildDraftUserPrompt(
     ctx.regions.length > 0
       ? ctx.regions.map((r) => `- ${r.label} (${r.code}): 가중치 ${r.weight}%`).join("\n")
       : "- 없음";
-  const sources =
-    ctx.anchor_sources.length > 0
-      ? ctx.anchor_sources.map((s) => `- ${s.label}: ${s.estimate}${s.as_of ? ` (기준 ${s.as_of})` : ""}`).join("\n")
-      : "- 없음";
   const target = targetScope
     ? `지역 ${targetScope.regions.join(", ")}${targetScope.segments.length ? ` · 세그먼트 ${targetScope.segments.join(", ")}` : ""}`
     : "미설정";
@@ -304,8 +354,9 @@ export function buildDraftUserPrompt(
     scopeLine,
     `[지역 구성과 가중치]`,
     regions,
-    `[앵커 출처]`,
-    sources,
+    // 앵커 증거 등급과 출처 목록 (design 2026-12-11-anchor-source-dedup 개정
+    // 2026-12-14 §3) — 문구의 단일 소유자는 anchor-source-evidence.ts다.
+    ...anchorPromptBlock(ctx.anchor_evidence, ctx.anchor_sources),
     `[기회의 대상 범위 (사람 설정)]`,
     target,
     "",
