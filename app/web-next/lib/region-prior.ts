@@ -1,0 +1,796 @@
+// Region-share prior — ONE named source, ranked down to by admissibility, or an
+// explicit "there is none" (design 2026-12-14-region-share-benchmark-prior-design).
+//
+// Why this module exists: the step-3 region weights used to come from nothing but
+// the model's own industry knowledge, while step 2 was already cross-checking
+// named sources for the ANCHOR — and throwing their geography away. The sources
+// that built the anchor can say "North America 31%, China 24%"; that is evidence
+// already in the run, and the matrix was re-guessing it from zero.
+//
+// The evidence is recovered WITHOUT blending it (user decision 2026-12-14):
+//   - candidates are the step-2 evidence pool itself (no second dataset, no
+//     industry-profile field, no extra search query or extra LLM call — D1/D2/D3);
+//   - hard exclusions (§3.2 H1–H6) decide ELIGIBILITY and remove a source from
+//     consideration entirely — they are never a ranking penalty, because a distant
+//     source that is merely outranked becomes rank 1 as soon as the good ones are
+//     filtered away;
+//   - admissibility uses ranking keys R1–R5, lexicographic (§3.4), and the descent
+//     STOPS at the first qualifying source (§3.5) — the moment you want to
+//     summarise the whole candidate list is the moment a weighted average starts
+//     (D7 forbids every average, weighted or not);
+//   - no qualifying source stores `state: "none"` with the pool size, the failed
+//     keys and every skipped candidate (§3.7) — never a uniform fallback;
+//   - same-tier disagreement above the conflict threshold stores BOTH splits,
+//     keeps the R2–R5 winner, and leaves a human adjudication item (§3.6) — the
+//     run continues, because "two reports disagree about geography" is a normal
+//     state and stopping there would delete the allocation altogether.
+//
+// Everything here is pure: no LLM, no I/O, no clock, no randomness. The pipeline
+// owns the calls and the storage; this module owns the arithmetic and the rules.
+
+// ── Thresholds — ONE place, each with the design section that fixes it ────────
+// design §12 Q1 (user-approved 2026-12-14): the four honesty thresholds are
+// 10 / 15 / 15 / 2. Q2 fixes the definition distance at 50% as an eligibility
+// key. Changing any of these is a methodology decision, not a tuning knob: a
+// lower value demands more justification and shows more disagreement, a higher
+// one lets deviations pass unexplained.
+/** Per-region deviation requiring its own written reason (design §3.4 D11). */
+export const REGION_PRIOR_PER_REGION_PP = 10;
+/** Total variation (½Σ|Δ|) requiring an overall structural reason (design §3.4 D11). */
+export const REGION_PRIOR_TOTAL_VARIATION_PP = 15;
+/** Same-tier conflict threshold between two admissible splits (design §3.6 D8). */
+export const REGION_PRIOR_CONFLICT_PP = 15;
+/** Maximum period distance between the split year and the anchor year (design §3.2 H3). */
+export const REGION_PRIOR_PERIOD_YEARS = 2;
+/** Maximum |estimate − anchorTotal| / anchorTotal for eligibility (design §3.2 H6). */
+export const REGION_PRIOR_DEFINITION_GAP_PCT = 0.5;
+/** A split's own sum tolerance: 6 × 0.5%p, the worst rounding of an integer-percent
+ *  publication (design §3.3-1, H2). */
+export const REGION_PRIOR_SUM_TOLERANCE_PP = 3.0;
+/** A region total that deviates from the source's percentage distribution by
+ *  more than this is a self-inconsistency (design §3.3-2; relative term). */
+export const REGION_PRIOR_OWN_TOTAL_REL_TOLERANCE = 0.005;
+/** The 0.001B grid floor of the relative term — a small market's rounding quantum
+ *  (design §3.3-2: `max(0.005 × estimate, 0.01 × 6)`). */
+export const REGION_PRIOR_OWN_TOTAL_ABS_FLOOR_B = 0.06;
+/** "The model adopted the prior" — |Δ| at or below this is a quotation, not an
+ *  estimate (design §3.4 D11 prior-adoption test). */
+export const REGION_PRIOR_ADOPTION_PP = 0.01;
+/** A genuine equal split and the manufactured one share this weight tolerance;
+ *  the difference is the EVIDENCE, not the numbers (design §10 D15 + the
+ *  read-time detector in market-sizing.ts). */
+export const REGION_PRIOR_EQUAL_WEIGHT_TOLERANCE_PP = 0.01;
+/** The baseline year the matrix's cells are built on (`baseline2026`). The anchor
+ *  prompt asks for the 2026 global market size, so the anchor year is 2026 until
+ *  the matrix gains a configurable baseline axis (design §3.4 R2 / H3). */
+export const REGION_PRIOR_ANCHOR_YEAR = 2026;
+
+/** Substantive-reason floor (design §5.4) — a deterministic anti-fabrication rule,
+ *  not a quality review: length, placeholder stoplist, and magnitude/direction. */
+export const REGION_PRIOR_MIN_REASON_CHARS = 12;
+export const REGION_PRIOR_REASON_STOPLIST: ReadonlyArray<string> = [
+  "llm 추정",
+  "산업 지식",
+  "추정",
+  "없음",
+  "—",
+  "n/a",
+  "근거 없음",
+];
+const DIRECTION_MARKERS = ["상향", "하향", "축소", "확대", "증가", "감소", "낮", "높", "over", "under"];
+
+// ── Axes ─────────────────────────────────────────────────────────────────────
+/** The six region codes the matrix allocates across, in display order. */
+export const PRIOR_REGION_CODES = ["china", "apac_ex_china", "north_america", "europe", "mea", "latam_row"] as const;
+export type PriorRegionCode = (typeof PRIOR_REGION_CODES)[number];
+
+/** Korean labels for machine-built prompt/summary sentences (the UI has its own). */
+export const PRIOR_REGION_LABELS_KO: Record<PriorRegionCode, string> = {
+  china: "중국",
+  apac_ex_china: "아시아(중국 제외)",
+  north_america: "북미",
+  europe: "유럽",
+  mea: "중동·아프리카",
+  latam_row: "중남미/기타",
+};
+
+/** Publication tier (design §3.4 R4) — 1차 공시·협회 통계 are checkable against
+ *  the issuer's own table, press summaries are second-hand, and an LLM prior has
+ *  no issuer at all. */
+export const PUBLICATION_TIERS: Record<string, number> = {
+  company_filing: 0,
+  trade_association: 1,
+  commissioned_research: 2,
+  trade_press: 3,
+  generic_web: 4,
+  llm_prior: 5,
+};
+
+/** Consensus membership (design §3.4 R1) — the source closest to the anchor is
+ *  the one whose number IS the anchor's total; a split from an outlier-excluded
+ *  source is not our market's split. */
+export type ConsensusTier = 0 | 1 | 2;
+export const CONSENSUS_TIER = {
+  consensus: 0,
+  dedupLoser: 1,
+  outlierExcluded: 2,
+} as const;
+
+// ── Reading one source's split ───────────────────────────────────────────────
+
+export type RegionSplitRejectionCode =
+  | "missing_regions"
+  | "invalid_value"
+  | "sum_out_of_tolerance"
+  | "unmapped_regions"
+  | "own_total_mismatch";
+
+export interface RegionSplitReading {
+  ok: true;
+  /** The source's own published numbers, never normalized or rescaled (§4.1). */
+  share: Record<PriorRegionCode, number>;
+  /** `passed` = sum and own-total both verified; `sum_only` = the source published
+   *  percentages only, so the own-total test was IMPOSSIBLE — recorded as such
+   *  rather than as a pass (design §3.3-2, "통과한 것처럼 적지 않는다"). */
+  check: "passed" | "sum_only";
+  sumPct: number;
+  ownTotalGapPct: number | null;
+}
+
+export interface RegionSplitRejection {
+  ok: false;
+  code: RegionSplitRejectionCode;
+  detail: string;
+}
+
+export type RegionSplitResult = RegionSplitReading | RegionSplitRejection;
+
+const isFiniteNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const round4 = (v: number): number => Math.round(v * 10000) / 10000;
+const round3v = (v: number): number => Math.round(v * 1000) / 1000;
+
+/**
+ * Read one source's `region_split` against design §3.3 (V1):
+ *  1. all six region codes present and finite/non-negative — a partial universe
+ *     or a regional aggregate cannot be compared to a global anchor (H2);
+ *  2. sum within ±3.0%p of 100 (§3.3-1);
+ *  3. own-total cross-check when the source ALSO published regional $B figures —
+ *     percentages-only sources get `sum_only`, never a fabricated pass (§3.3-2);
+ *  4. the original-label interpretation must be recorded (`regionSplitMap`) —
+ *     an unattributed mapping is exactly the R1 risk (an LLM inventing a
+ *     mapping the publication never made), so its absence is a rejection.
+ */
+export function readRegionSplit(input: {
+  raw: Record<string, number> | null | undefined;
+  map?: string | null;
+  estimate: number;
+  /** Per-region $B figures, when the source published them alongside `%`. */
+  regionSplitB?: Record<string, number> | null;
+}): RegionSplitResult {
+  const raw = input.raw;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, code: "missing_regions", detail: "분해 없음" };
+  }
+  const share = {} as Record<PriorRegionCode, number>;
+  const missing: string[] = [];
+  for (const code of PRIOR_REGION_CODES) {
+    const v = (raw as Record<string, unknown>)[code];
+    if (v === undefined || v === null) {
+      missing.push(code);
+      continue;
+    }
+    if (!isFiniteNum(v) || v < 0) {
+      return { ok: false, code: "invalid_value", detail: `${code}=${String(v)}` };
+    }
+    share[code] = v;
+  }
+  if (missing.length > 0) {
+    return { ok: false, code: "missing_regions", detail: `누락 ${missing.join(", ")}` };
+  }
+  const sumPct = round3v(PRIOR_REGION_CODES.reduce((a, c) => a + share[c], 0));
+  if (Math.abs(sumPct - 100) > REGION_PRIOR_SUM_TOLERANCE_PP) {
+    return { ok: false, code: "sum_out_of_tolerance", detail: `합 ${sumPct}%` };
+  }
+  const map = typeof input.map === "string" ? input.map.trim() : "";
+  if (!map) {
+    return { ok: false, code: "unmapped_regions", detail: "원문 라벨 해석 미기록" };
+  }
+  const splitB = input.regionSplitB;
+  if (!splitB || typeof splitB !== "object") {
+    return { ok: true, share, check: "sum_only", sumPct, ownTotalGapPct: null };
+  }
+  let sumB = 0;
+  for (const code of PRIOR_REGION_CODES) {
+    const v = (splitB as Record<string, unknown>)[code];
+    if (!isFiniteNum(v) || v < 0) {
+      return { ok: false, code: "invalid_value", detail: `${code} 지역총액=${String(v)}` };
+    }
+    sumB += v;
+  }
+  const tolerance = Math.max(REGION_PRIOR_OWN_TOTAL_REL_TOLERANCE * input.estimate, REGION_PRIOR_OWN_TOTAL_ABS_FLOOR_B);
+  if (Math.abs(sumB - input.estimate) > tolerance) {
+    return {
+      ok: false,
+      code: "own_total_mismatch",
+      detail: `지역합 ${round3v(sumB)}$B ≠ 자체 총액 ${round3v(input.estimate)}$B`,
+    };
+  }
+  const ownTotalGapPct = input.estimate > 0 ? round4((Math.abs(sumB - input.estimate) / input.estimate) * 100) : 0;
+  return { ok: true, share, check: "passed", sumPct, ownTotalGapPct };
+}
+
+// ── Eligibility (H1–H6) and ranking keys (R1–R5) ─────────────────────────────
+
+/** One member of the step-2 evidence pool, as the pipeline knows it. */
+export interface RegionPriorCandidate {
+  label: string;
+  url?: string | null;
+  estimate: number;
+  /** design §3.2 H1 — `revenue` is the only admissible basis (the anchor is USD
+   *  revenue); a volume/unit-based split is a different quantity. */
+  regionSplitBasis?: string | null;
+  /** design §4.1 — publication type, for R4. */
+  sourceType?: string | null;
+  /** design §3.2 H3 / §3.4 R2 — the split's own reference year. */
+  year?: number | null;
+  /** design §4.1 — the published percentages (raw, stored as published). */
+  regionSplit?: Record<string, number> | null;
+  /** design §3.3-3 — the recorded interpretation of the source's own labels. */
+  regionSplitMap?: string | null;
+  /** Optional per-region $B figures for the own-total cross-check (§3.3-2). */
+  regionSplitB?: Record<string, number> | null;
+  /** design §3.4 R1 — this source's membership in the anchor's consensus set. */
+  consensusTier?: ConsensusTier;
+  /** design §3.4 R5 — web-grounded (true) before LLM prior (false). */
+  web?: boolean;
+  /** Position in the step-2 evidence pool, for the R5 identity tie-break. */
+  poolIndex?: number;
+  /** design §3.2 H4 — `false` means the candidate is not a step-2 pool member. */
+  inPool?: boolean;
+}
+
+export interface RegionPriorRankKeys {
+  consensusTier: number;
+  /** `null` when the split carries no usable year — never guessed. */
+  periodDistance: number | null;
+  definitionGapPct: number;
+  publicationTier: number;
+  /** web(0)/LLM(1) tier × 1000 + pool position, then label — a deterministic
+   *  total order so two runs over the same pool never pick differently (D5/D6). */
+  identityOrder: number;
+}
+
+export type RegionPriorSkipReason =
+  | "no_split"
+  | "outranked"
+  | `h_excluded:${"unit_mismatch" | "partial_universe" | "period_far" | "period_unknown" | "outside_pool" | "self_inconsistent" | "definition_far"}`;
+
+export interface RegionPriorSkipped {
+  label: string;
+  url?: string;
+  reason: RegionPriorSkipReason;
+  /** Why, in the reviewer's terms (the failing key's own values). */
+  detail?: string;
+  year?: number | null;
+  basis?: string | null;
+  definitionGapPct?: number;
+  rankKeys?: RegionPriorRankKeys;
+}
+
+export interface RegionPriorSelected {
+  label: string;
+  url?: string;
+  estimate: number;
+  year: number | null;
+  /** The source's own published percentages — NOT a blend (D7). */
+  share: Record<PriorRegionCode, number>;
+  rankKeys: RegionPriorRankKeys;
+  checks: {
+    sumOk: boolean;
+    /** `null` = the own-total test was impossible (`sum_only`). */
+    ownTotalOk: boolean | null;
+    ownTotalGapPct: number | null;
+    coverage: "global";
+    splitCheck: "passed" | "sum_only";
+  };
+}
+
+export interface RegionPriorConflictWith {
+  label: string;
+  url?: string;
+  share: Record<PriorRegionCode, number>;
+  rankKeys: RegionPriorRankKeys;
+  /** The largest per-region gap between the two splits, %p. */
+  maxGapPp: number;
+}
+
+export interface RegionPriorDeviation {
+  totalVariationPp: number;
+  maxPp: number;
+  regionsOverThreshold: string[];
+  /** One structural sentence, when the run actually supplied one (§3.4 D11). */
+  overallReason: string | null;
+  /** TV above the threshold with no substantive overall reason — the reader and
+   *  the summary must say so (never snapped, never hidden). */
+  totalVariationUnexplained: boolean;
+}
+
+export interface RegionPrior {
+  state: "selected" | "conflict" | "none";
+  /** Present on `none` (§3.7). */
+  reason?: "no_qualifying_source";
+  selected?: RegionPriorSelected;
+  /** Both splits, by name, on `conflict` (§3.6) — never averaged. */
+  conflictWith?: RegionPriorConflictWith[];
+  /** Every candidate that was not chosen, with the key values and the reason. */
+  skipped: RegionPriorSkipped[];
+  pool: { evidenceSources: number; withSplit: number; admissible: number };
+  thresholds: {
+    perRegionPp: number;
+    totalVariationPp: number;
+    conflictPp: number;
+    periodYears: number;
+    definitionGapPct: number;
+  };
+  /** On `none` — what the descent looked for (§3.7). */
+  searchedKeys?: string[];
+  deviation?: RegionPriorDeviation;
+  asOf: string;
+}
+
+const publicationTierOf = (c: RegionPriorCandidate): number => {
+  const t = typeof c.sourceType === "string" ? c.sourceType.trim().toLowerCase() : "";
+  if (t && t in PUBLICATION_TIERS) return PUBLICATION_TIERS[t];
+  // No declared type: the origin is the only thing we know — an LLM prior has no
+  // issuer, a web excerpt is a generic web page until the extractor says otherwise.
+  return c.web === true ? PUBLICATION_TIERS.generic_web : PUBLICATION_TIERS.llm_prior;
+};
+
+const definitionGapOf = (c: RegionPriorCandidate, anchorTotal: number): number =>
+  anchorTotal > 0 ? round4(Math.abs(c.estimate - anchorTotal) / anchorTotal) : 1;
+
+const periodDistanceOf = (year: number | null | undefined, anchorYear: number): number | null =>
+  isFiniteNum(year) ? Math.abs(year - anchorYear) : null;
+
+interface CandidateEvaluation {
+  candidate: RegionPriorCandidate;
+  admissible: boolean;
+  reason?: RegionPriorSkipReason;
+  detail?: string;
+  split?: RegionSplitReading;
+  rankKeys?: RegionPriorRankKeys;
+  definitionGapPct: number;
+}
+
+/** Compare two evaluations by R1 → R2 → R3 → R4 → R5, then label (§3.4). */
+function compareCandidates(a: CandidateEvaluation, b: CandidateEvaluation): number {
+  const ka = a.rankKeys as RegionPriorRankKeys;
+  const kb = b.rankKeys as RegionPriorRankKeys;
+  if (ka.consensusTier !== kb.consensusTier) return ka.consensusTier - kb.consensusTier;
+  const pa = ka.periodDistance ?? Number.MAX_SAFE_INTEGER;
+  const pb = kb.periodDistance ?? Number.MAX_SAFE_INTEGER;
+  if (pa !== pb) return pa - pb;
+  if (ka.definitionGapPct !== kb.definitionGapPct) return ka.definitionGapPct - kb.definitionGapPct;
+  if (ka.publicationTier !== kb.publicationTier) return ka.publicationTier - kb.publicationTier;
+  if (ka.identityOrder !== kb.identityOrder) return ka.identityOrder - kb.identityOrder;
+  return a.candidate.label < b.candidate.label ? -1 : a.candidate.label > b.candidate.label ? 1 : 0;
+}
+
+/**
+ * Apply the hard exclusions H1–H6 (design §3.2) to one pool member. Eligibility,
+ * never a penalty: a rejected source is out of consideration entirely (D4).
+ */
+function evaluateCandidate(
+  candidate: RegionPriorCandidate,
+  ctx: { anchorTotal: number; anchorYear: number; index: number },
+): CandidateEvaluation {
+  const base = {
+    candidate,
+    definitionGapPct: definitionGapOf(candidate, ctx.anchorTotal),
+  };
+  if (candidate.regionSplit === undefined || candidate.regionSplit === null) {
+    return { ...base, admissible: false, reason: "no_split" };
+  }
+  // H4 — a split from outside the step-2 pool is not a candidate at all: its total
+  // cannot be checked against the anchor and its year/definition may differ.
+  if (candidate.inPool === false) {
+    return { ...base, admissible: false, reason: "h_excluded:outside_pool" };
+  }
+  // H1 — the anchor is USD revenue, so only a revenue-basis split is the same
+  // quantity. A missing basis is not revenue (passing it silently is the defect).
+  const basis = typeof candidate.regionSplitBasis === "string" ? candidate.regionSplitBasis.trim().toLowerCase() : "";
+  if (basis !== "revenue") {
+    return {
+      ...base,
+      admissible: false,
+      reason: "h_excluded:unit_mismatch",
+      detail: `기준 ${basis || "미상"}`,
+    };
+  }
+  // H3 — a split more than N years from the anchor describes a different market.
+  const periodDistance = periodDistanceOf(candidate.year, ctx.anchorYear);
+  if (periodDistance === null) {
+    // No year: the period key cannot be verified, so it cannot pass. Recorded with
+    // its own code (an undated split is not "far", it is unplaceable).
+    return { ...base, admissible: false, reason: "h_excluded:period_unknown" };
+  }
+  if (periodDistance > REGION_PRIOR_PERIOD_YEARS) {
+    return {
+      ...base,
+      admissible: false,
+      reason: "h_excluded:period_far",
+      detail: `${candidate.year} vs 앵커 ${ctx.anchorYear}`,
+    };
+  }
+  // H6 — a source whose own total is >50% off the anchor is talking about another
+  // market (§3.2 H6). Recorded per candidate so a reviewer can recompute R3.
+  if (base.definitionGapPct > REGION_PRIOR_DEFINITION_GAP_PCT) {
+    return {
+      ...base,
+      admissible: false,
+      reason: "h_excluded:definition_far",
+      detail: `정의 거리 ${(base.definitionGapPct * 100).toFixed(2)}%`,
+    };
+  }
+  // H2 (coverage + sum) and H5 (self-consistency) live in readRegionSplit: a
+  // missing region or an unrecorded mapping is a partial universe; a sum or
+  // own-total failure is the source contradicting itself.
+  const split = readRegionSplit({
+    raw: candidate.regionSplit,
+    map: candidate.regionSplitMap,
+    estimate: candidate.estimate,
+    regionSplitB: candidate.regionSplitB,
+  });
+  if (!split.ok) {
+    const reason: RegionPriorSkipReason =
+      split.code === "missing_regions" || split.code === "unmapped_regions"
+        ? "h_excluded:partial_universe"
+        : "h_excluded:self_inconsistent";
+    return { ...base, admissible: false, reason, detail: split.detail };
+  }
+  const rankKeys: RegionPriorRankKeys = {
+    consensusTier: candidate.consensusTier ?? CONSENSUS_TIER.consensus,
+    periodDistance,
+    definitionGapPct: base.definitionGapPct,
+    publicationTier: publicationTierOf(candidate),
+    identityOrder: (candidate.web === true ? 0 : 1) * 1000 + (candidate.poolIndex ?? ctx.index),
+  };
+  return { ...base, admissible: true, split, rankKeys };
+}
+
+const skippedOf = (e: CandidateEvaluation): RegionPriorSkipped => ({
+  label: e.candidate.label,
+  ...(e.candidate.url ? { url: e.candidate.url } : {}),
+  reason: e.reason ?? "outranked",
+  ...(e.detail ? { detail: e.detail } : {}),
+  ...(e.candidate.year !== undefined ? { year: e.candidate.year } : {}),
+  ...(e.candidate.regionSplitBasis ? { basis: e.candidate.regionSplitBasis } : {}),
+  ...(e.reason === "h_excluded:definition_far" ? { definitionGapPct: e.definitionGapPct } : {}),
+  ...(e.rankKeys ? { rankKeys: e.rankKeys } : {}),
+});
+
+const thresholdsOf = () => ({
+  perRegionPp: REGION_PRIOR_PER_REGION_PP,
+  totalVariationPp: REGION_PRIOR_TOTAL_VARIATION_PP,
+  conflictPp: REGION_PRIOR_CONFLICT_PP,
+  periodYears: REGION_PRIOR_PERIOD_YEARS,
+  definitionGapPct: REGION_PRIOR_DEFINITION_GAP_PCT,
+});
+
+/**
+ * The descent (design §3.5): filter the pool by eligibility, sort by R1–R5, take
+ * the FIRST qualifying source and stop. Everything else is recorded in `skipped[]`
+ * so a reviewer can recompute "why this source" from the stored payload (§7).
+ */
+export function selectRegionPrior(input: {
+  pool: ReadonlyArray<RegionPriorCandidate>;
+  anchorTotal: number;
+  anchorYear?: number;
+  asOf?: string;
+}): RegionPrior {
+  const anchorYear = input.anchorYear ?? REGION_PRIOR_ANCHOR_YEAR;
+  const asOf = input.asOf ?? new Date().toISOString().slice(0, 10);
+  const evaluated = input.pool.map((c, index) =>
+    evaluateCandidate(c, { anchorTotal: input.anchorTotal, anchorYear, index }),
+  );
+  const withSplit = input.pool.filter((c) => c.regionSplit !== undefined && c.regionSplit !== null).length;
+  const admissible = evaluated.filter((e) => e.admissible).sort(compareCandidates);
+  const base = {
+    skipped: [] as RegionPriorSkipped[],
+    pool: { evidenceSources: input.pool.length, withSplit, admissible: admissible.length },
+    thresholds: thresholdsOf(),
+    asOf,
+  };
+  if (admissible.length === 0) {
+    return {
+      state: "none",
+      reason: "no_qualifying_source",
+      ...base,
+      skipped: evaluated.map(skippedOf),
+      searchedKeys: ["region_split", "year", "source_type"],
+    };
+  }
+  const winner = admissible[0];
+  const split = winner.split as RegionSplitReading;
+  const selected: RegionPriorSelected = {
+    label: winner.candidate.label,
+    ...(winner.candidate.url ? { url: winner.candidate.url } : {}),
+    estimate: winner.candidate.estimate,
+    year: isFiniteNum(winner.candidate.year) ? winner.candidate.year : null,
+    share: split.share,
+    rankKeys: winner.rankKeys as RegionPriorRankKeys,
+    checks: {
+      sumOk: true,
+      ownTotalOk: split.check === "passed" ? true : null,
+      ownTotalGapPct: split.ownTotalGapPct,
+      coverage: "global",
+      splitCheck: split.check,
+    },
+  };
+  // Same-R1-tier conflict (design §3.6): a different equally-eligible source that
+  // disagrees by more than the conflict threshold on ANY region. Both are stored;
+  // the R2–R5 winner is kept; nothing is averaged.
+  const conflictWith: RegionPriorConflictWith[] = [];
+  for (const other of admissible.slice(1)) {
+    if ((other.rankKeys as RegionPriorRankKeys).consensusTier !== selected.rankKeys.consensusTier) continue;
+    const otherShare = (other.split as RegionSplitReading).share;
+    let maxGapPp = 0;
+    for (const code of PRIOR_REGION_CODES) {
+      maxGapPp = Math.max(maxGapPp, Math.abs(split.share[code] - otherShare[code]));
+    }
+    if (maxGapPp > REGION_PRIOR_CONFLICT_PP) {
+      conflictWith.push({
+        label: other.candidate.label,
+        ...(other.candidate.url ? { url: other.candidate.url } : {}),
+        share: otherShare,
+        rankKeys: other.rankKeys as RegionPriorRankKeys,
+        maxGapPp: round3v(maxGapPp),
+      });
+    }
+  }
+  const skipped = evaluated
+    .map((e) => (e === winner ? null : skippedOf(e)))
+    .filter((x): x is RegionPriorSkipped => x !== null);
+  return {
+    state: conflictWith.length > 0 ? "conflict" : "selected",
+    ...base,
+    selected,
+    ...(conflictWith.length > 0 ? { conflictWith } : {}),
+    skipped,
+  };
+}
+
+// ── Deviation — the pipeline computes it, the model never reports it (D10) ────
+
+export interface RegionWeightBasisCell {
+  code: string;
+  /** The stored weight (%) after normalization, as the matrix will carry it. */
+  weight: number;
+  /** The model's one-sentence adjustment for this region. */
+  adjustment: string;
+}
+
+export type WeightBasis = "prior" | "model" | "model_unexplained" | "ungrounded";
+
+export interface RegionPriorApplication {
+  regions: Array<{
+    code: string;
+    priorWeight?: number;
+    weightDeviationPp?: number;
+    weightBasis: WeightBasis;
+  }>;
+  deviation: RegionPriorDeviation;
+  /** Regions over the per-region threshold whose reason fails the §5.4 floor. */
+  missingJustification: string[];
+}
+
+/**
+ * Does this sentence clear the §5.4 substance floor? Deterministic, deliberately
+ * mechanical: length, the placeholder stoplist, and — for a threshold-exceeding
+ * deviation — a magnitude (%p number) or a direction word. Passing it does not
+ * make the sentence true (that is the audit's and the person's call).
+ */
+export function isSubstantiveJustification(text: string, deviationPp?: number): boolean {
+  const t = typeof text === "string" ? text.trim() : "";
+  if (t.length < REGION_PRIOR_MIN_REASON_CHARS) return false;
+  const normalized = t.toLowerCase().replace(/\s+/g, " ").trim();
+  if (REGION_PRIOR_REASON_STOPLIST.includes(normalized)) return false;
+  if (deviationPp === undefined || Math.abs(deviationPp) <= REGION_PRIOR_PER_REGION_PP) return true;
+  const hasMagnitude = /\d/.test(t) && /(%p|pp|퍼센트|%|포인트)/i.test(t);
+  const hasDirection = DIRECTION_MARKERS.some((m) => normalized.includes(m));
+  return hasMagnitude || hasDirection;
+}
+
+/**
+ * Compute Δ_r and TV from the stored weights and the selected split, then classify
+ * each region mechanically (design §4.1 `weightBasis`):
+ *   |Δ| ≤ 0.01            → `prior`            (a quotation, not an estimate)
+ *   |Δ| ≤ 10              → `model`
+ *   |Δ| > 10 + reason ok  → `model`
+ *   |Δ| > 10 + no reason  → `model_unexplained` (value kept — never snapped)
+ *   no prior at all       → `ungrounded`
+ * The model is never asked which kind it produced: it has an incentive to report a
+ * quotation as an estimate.
+ */
+export function applyRegionPrior(input: {
+  regions: ReadonlyArray<RegionWeightBasisCell>;
+  prior: RegionPrior;
+}): RegionPriorApplication {
+  const share = input.prior.selected?.share;
+  if (!share) {
+    const regions = input.regions.map((r) => ({ code: r.code, weightBasis: "ungrounded" as WeightBasis }));
+    return {
+      regions,
+      deviation: {
+        totalVariationPp: 0,
+        maxPp: 0,
+        regionsOverThreshold: [],
+        overallReason: null,
+        totalVariationUnexplained: false,
+      },
+      missingJustification: [],
+    };
+  }
+  const regions: RegionPriorApplication["regions"] = [];
+  const missingJustification: string[] = [];
+  let totalVariation = 0;
+  let maxPp = 0;
+  const overThreshold: string[] = [];
+  let largest: { code: string; abs: number } | null = null;
+  for (const r of input.regions) {
+    const priorWeight = share[r.code as PriorRegionCode];
+    if (!isFiniteNum(priorWeight)) {
+      // The prior does not cover this region — the deviation is undefined, and the
+      // weight is therefore not attributable to the prior.
+      regions.push({ code: r.code, weightBasis: "model" });
+      continue;
+    }
+    const deviationPp = round3v(r.weight - priorWeight);
+    const abs = Math.abs(deviationPp);
+    totalVariation += abs / 2;
+    maxPp = Math.max(maxPp, abs);
+    if (!largest || abs > largest.abs) largest = { code: r.code, abs };
+    const over = abs > REGION_PRIOR_PER_REGION_PP;
+    if (over) overThreshold.push(r.code);
+    const substantive = isSubstantiveJustification(r.adjustment, deviationPp);
+    if (over && !substantive) missingJustification.push(r.code);
+    const weightBasis: WeightBasis =
+      abs <= REGION_PRIOR_ADOPTION_PP ? "prior" : over && !substantive ? "model_unexplained" : "model";
+    regions.push({ code: r.code, priorWeight, weightDeviationPp: deviationPp, weightBasis });
+  }
+  const totalVariationPp = round3v(totalVariation);
+  const maxRegion = largest as { code: string; abs: number } | null;
+  const overTv = totalVariationPp > REGION_PRIOR_TOTAL_VARIATION_PP;
+  // The overall structural reason is the reason attached to the region that moved
+  // most — the only place the step-3 contract lets the model speak (§5.1 keeps the
+  // JSON contract unchanged). Absent that, the breach is recorded, not interpreted.
+  const largestCell = maxRegion ? input.regions.find((r) => r.code === maxRegion.code) : undefined;
+  const overallReason =
+    overTv && largestCell && isSubstantiveJustification(largestCell.adjustment, maxRegion?.abs)
+      ? largestCell.adjustment.trim()
+      : null;
+  return {
+    regions,
+    deviation: {
+      totalVariationPp,
+      maxPp: round3v(maxPp),
+      regionsOverThreshold: overThreshold,
+      overallReason,
+      totalVariationUnexplained: overTv && overallReason === null,
+    },
+    missingJustification,
+  };
+}
+
+// ── Prompt text (design §5.1–§5.2) ───────────────────────────────────────────
+
+const fmtShare = (share: Record<PriorRegionCode, number>): string =>
+  PRIOR_REGION_CODES.map((code) => `${PRIOR_REGION_LABELS_KO[code]} ${share[code]}%`).join(" · ");
+
+/**
+ * The step-3 constraint block. The prior is a CONSTRAINT, so it is placed before
+ * the excerpts (which are background). On `none` the block is replaced by an
+ * explicit sentence — never silently omitted, because a model that assumes a
+ * prior exists will invent a plausible one and the reader will read it as
+ * cross-checked (§5.2).
+ */
+export function buildRegionPriorPromptBlock(prior: RegionPrior): string {
+  if (prior.state === "none" || !prior.selected) {
+    return `\n\n[권역 prior 없음] 이 실행의 시장규모 출처 중 권역 분해를 제시했고 자격 조건(기준·범위·시점)을 통과한 출처가 없습니다. prior를 만들어 말하지 마세요 — 당신의 권역 비중은 외부 벤치마크와 대조되지 않은 추정이며, 화면에도 그렇게 표시됩니다.`;
+  }
+  const s = prior.selected;
+  const year = s.year ?? REGION_PRIOR_ANCHOR_YEAR;
+  let block =
+    `\n\n[권역 점유율 외부 prior — 앵커에 가장 가까운 출처 1건]` +
+    `\n출처: ${s.label} (${year}) · 기준: 매출 · step 2 시장규모 앵커($${s.estimate.toFixed(2)}B)에 가장 가까운 출처입니다.` +
+    `\n- ${fmtShare(s.share)}  (합계 ${round3v(PRIOR_REGION_CODES.reduce((a, c) => a + s.share[c], 0))})` +
+    `\n\n규칙:` +
+    `\n1) 각 권역의 weight는 이 출처의 값을 채택하거나, 채택하지 않을 경우 adjustment에 이유·방향·크기(%p)를 쓰세요. 이유 없는 이탈은 저장되지 않습니다.` +
+    `\n2) 이 값은 한 출처의 값입니다. 다른 출처·발췌·당신의 기억과 섞어 평균하지 마세요. 여러 출처의 권역 비중을 평균해 새 prior를 만들지 마세요.` +
+    `\n3) 아래 숫자에 없는 권역 값을 만들지 마세요. prior가 제시되지 않은 실행에서 prior를 발명하지 마세요 — "prior 없음"이 사실입니다.` +
+    `\n4) 이 prior를 발췌에서 다시 읽지 마세요. 발췌에서 가중치·믹스 값을 배정하는 것은 계속 금지입니다(가짜 정밀도 방지).` +
+    `\n5) 특정 권역이 prior 대비 ${REGION_PRIOR_PER_REGION_PP}%p를 넘게 벗어나면 그 근거가 필요합니다. 근거가 없으면 prior를 그대로 쓰세요 — 근거 없는 숫자보다 인용이 정직합니다.` +
+    `\n6) 화면에는 이 출처 이름, 당신의 추정, 차이가 함께 표시됩니다. prior를 채택한 값은 "인용"으로, 조정한 값만 "모델 추정"으로 보입니다.`;
+  if (prior.state === "conflict" && prior.conflictWith?.length) {
+    const c = prior.conflictWith[0];
+    block +=
+      `\n\n[같은 계층의 두 번째 출처 — 불일치] ${c.label} (${s.year ?? REGION_PRIOR_ANCHOR_YEAR}) · ${fmtShare(c.share)}` +
+      `\n두 출처가 어긋납니다. 평균하지 말고 하나를 선택하고, 어느 쪽을 따랐는지 adjustment에 밝히세요.`;
+  }
+  return block;
+}
+
+/** The re-ask fragment (design §5.4): the region list whose reason was missing,
+ *  and/or the total-variation breach (D11). Empty only when neither applies. */
+export function buildReasonReaskNote(regions: ReadonlyArray<string>, totalVariationPp?: number): string {
+  const parts: string[] = [];
+  if (regions.length > 0) {
+    const labels = regions.map((c) => PRIOR_REGION_LABELS_KO[c as PriorRegionCode] ?? c).join(", ");
+    parts.push(
+      `다음 권역이 prior 대비 ${REGION_PRIOR_PER_REGION_PP}%p를 넘게 벗어났는데 근거가 없습니다: ${labels}. 각 권역의 adjustment에 이유·방향·크기(%p)를 쓰거나, prior 값을 그대로 채택하세요.`,
+    );
+  }
+  if (totalVariationPp !== undefined && totalVariationPp > REGION_PRIOR_TOTAL_VARIATION_PP) {
+    parts.push(
+      `권역 prior 대비 총 변동이 ${totalVariationPp}%p로 임계(${REGION_PRIOR_TOTAL_VARIATION_PP}%p)를 넘습니다 — 이 배분이 조정이 아니라 다른 구조라면, 가장 크게 움직인 권역의 adjustment에 그 구조적 이유를 한 문장으로 쓰세요.`,
+    );
+  }
+  if (parts.length === 0) return "";
+  return `\n\n[근거 재요청] ${parts.join(" ")}`;
+}
+
+/**
+ * The step-3 summary sentence (§6.4). The prior's state is a mechanical fact of
+ * the run, so it is appended to the stored summary rather than left to the model's
+ * rewrite.
+ */
+export function regionPriorSummaryLine(prior: RegionPrior, deviation?: RegionPriorDeviation): string {
+  if (prior.state === "none") {
+    return ` 권역 prior 없음 — 자격 통과 출처 0건(분해 제시 ${prior.pool.withSplit}/${prior.pool.evidenceSources}건)`;
+  }
+  const s = prior.selected as RegionPriorSelected;
+  const year = s.year ?? REGION_PRIOR_ANCHOR_YEAR;
+  if (prior.state === "conflict") {
+    const c = prior.conflictWith?.[0];
+    return ` 권역 prior 불일치 — ${s.label}/${c?.label ?? "다른 출처"} 권역 ${c?.maxGapPp ?? REGION_PRIOR_CONFLICT_PP}%p 차이, ${s.label} 채택(사람 판정 대기)`;
+  }
+  const d = deviation ?? {
+    totalVariationPp: 0,
+    maxPp: 0,
+    regionsOverThreshold: [],
+    overallReason: null,
+    totalVariationUnexplained: false,
+  };
+  return ` 권역 prior: ${s.label} (${year}) 1건 · 최대 편차 ${d.maxPp}%p · 총 변동 ${d.totalVariationPp}%p · 조정 권역 ${d.regionsOverThreshold.length}개`;
+}
+
+/** The machine limitation sentence appended to step 7 (§6.4). `null` when the
+ *  prior is a clean selection (nothing to warn about). */
+export function regionPriorLimitation(prior: RegionPrior): string | null {
+  if (prior.state === "none") {
+    return "권역 배분은 외부 벤치마크와 대조되지 않았다 — 앵커 출처 중 권역 분해를 제공하고 자격을 통과한 출처가 없다";
+  }
+  if (prior.state === "conflict") {
+    const gap = prior.conflictWith?.[0]?.maxGapPp ?? REGION_PRIOR_CONFLICT_PP;
+    return `권역 prior가 출처 간 ${gap}%p 어긋난다 — 한 출처를 채택했고 사람 판정이 필요하다`;
+  }
+  return null;
+}
+
+/**
+ * Is this matrix's uniform structure explained by a NAMED source (design §10 D15)?
+ * A genuinely equal split is legitimate and must not be flagged as the
+ * manufactured fallback; the manufactured one has no source to point at. The
+ * distinction is evidence, not arithmetic: a selected named split whose six
+ * values are themselves equal, adopted region by region.
+ */
+export function hasGroundedEqualShare(prior: RegionPrior | undefined | null): boolean {
+  const share = prior?.selected?.share;
+  if (!share || (prior?.state !== "selected" && prior?.state !== "conflict")) return false;
+  const values = PRIOR_REGION_CODES.map((c) => share[c]).filter((v) => isFiniteNum(v));
+  if (values.length !== PRIOR_REGION_CODES.length) return false;
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  // 부동소수 보정 — 16.67 − 16.66 은 0.010000000000001563 이다(감지기와 같은 이유).
+  return max - min <= REGION_PRIOR_EQUAL_WEIGHT_TOLERANCE_PP + 1e-9;
+}

@@ -1015,6 +1015,11 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     adjustment: string;
     valueOrigin?: string;
     degenerateWith?: string[];
+    // 권역 prior 편차 (design 2026-12-14-region-share-benchmark-prior §4.1).
+    priorWeight?: number;
+    weightDeviationPp?: number;
+    weightBasis?: "prior" | "model" | "model_unexplained" | "ungrounded";
+    weightAdjustmentReason?: string;
   };
 
   test("퇴화 감지 1 — step 4가 한 권역의 CAGR을 누락하면 그 권역만 valueOrigin 'fallback', 온전히 응답한 권역은 'llm'", async () => {
@@ -1554,6 +1559,11 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
   const runAwkward = async (
     fixture: typeof AWKWARD_SMALL,
     cagr: Record<string, Record<string, number>> = distinctCagr,
+    // design 2026-12-14-region-share-benchmark-prior §7 D15 — 등가중·동일믹스 표는
+    // 근거(명명 출처의 genuinely-equal 분해) 없이는 저장되지 않는다. 등가중 표를
+    // 고정하는 테스트는 이 옵션으로 **그 근거를 함께** 대 준다: 발췌 1건이 6권역을
+    // 16.67%씩 매출 기준으로 공표하고 해석 라벨을 남기며, 앵커와 같은 총액을 준다.
+    opts: { equalSplitPrior?: boolean } = {},
   ) => {
     llmStub.json = {
       ...stubCompletion(),
@@ -1568,7 +1578,26 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       })),
       cagr,
     };
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    if (opts.equalSplitPrior) {
+      setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
+      llmStub.extractJson = {
+        items: [
+          {
+            source_label: "균등 분해 공표 협회",
+            url: SOURCES[0].url,
+            excerpt_index: 0,
+            size_b: fixture.estimate,
+            year: 2026,
+            source_type: "trade_association",
+            region_split: Object.fromEntries(REGION_CODES.map((c) => [c, 16.67])),
+            region_split_basis: "revenue",
+            region_split_map: "Global report: six published regions, evenly split",
+          },
+        ],
+      };
+    } else {
+      setWebResearchOverrideForTests({ configured: false, sources: [] });
+    }
     const { aid } = insertAnalysis(`잔여 패스 ${fixture.estimate}B 스텁 산업`);
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     return payloadOf(aid);
@@ -1683,9 +1712,17 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
         kOnlyTotal: 44.112,
       },
       Object.fromEntries(REGION_CODES.map((c) => [c, { seg_a: 0.05, seg_b: 0.05 }])),
+      { equalSplitPrior: true },
     ); // CAGR 행도 동일
     expect(Math.round(cellsTotal(matrix.baseline2026) * 1000)).toBe(44110);
-    for (const r of matrix.regions) expect(r.degenerateWith, r.code).toHaveLength(5);
+    // 등가중이어도 명명 출처의 genuinely-equal 분해(16.67%×6, 매출 기준)가 증거로
+    // 저장돼 있으므로 저장이 거부되지 않고(D15), 퇴화 표식도 그대로 붙는다.
+    expect(matrix.anchor.regionPrior.state).toBe("selected");
+    expect(matrix.anchor.regionPrior.selected.label).toBe("균등 분해 공표 협회");
+    for (const r of matrix.regions) {
+      expect(r.degenerateWith, r.code).toHaveLength(5);
+      expect(r.weightBasis, r.code).toBe("prior");
+    }
     const s4 = stepSummaries.find((s) => s.step === 4)?.summary ?? "";
     expect(s4).toContain("권역 6개 동일 값(퇴화): ");
     expect(s4).toContain(" → 저장 합계 44.110B = 앵커 $44.11B(0.001B 격자 기준)");
@@ -1871,6 +1908,178 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       expect(r.adjustment).not.toContain("정합");
       expect(r.adjustment).not.toContain("정확히");
     }
+  });
+
+  // ── 권역 prior (design 2026-12-14-region-share-benchmark-prior) ──────────────
+  // 앵커 추출 호출 1회가 지리 필드를 함께 읽고(D2), 하강이 한 출처를 고르면 step 3
+  // 프롬프트에 제약으로 실리며(§5.1), 자격 통과 출처가 없으면 state:"none" +
+  // ungrounded 라벨로 저장된다(§3.7). 평균 없음(D7).
+  const PRIOR_EXCERPT_ITEM = (estimate: number, split: Record<string, number>) => ({
+    source_label: "권역 분해 공표 협회",
+    url: SOURCES[0].url,
+    excerpt_index: 0,
+    size_b: estimate,
+    year: 2026,
+    source_type: "trade_association",
+    region_split: split,
+    region_split_basis: "revenue",
+    region_split_map: "NA=북미, Greater China=중국, EMEA=중동·아프리카",
+  });
+
+  test("앵커 추출은 region_split·basis·map·source_type을 보존하고, 없으면 필드 자체를 만들지 않는다 (D2/§4.1)", () => {
+    const split = { china: 30, apac_ex_china: 20, north_america: 18, europe: 14, mea: 10, latam_row: 8 };
+    const [withSplit] = validateExcerptItems(
+      [{ ...PRIOR_EXCERPT_ITEM(12, split) }],
+      SOURCES,
+      ["size_b", "year"],
+      EXCERPT_VALUE_BOUNDS,
+      { regionSplit: true },
+    );
+    expect(withSplit.regionSplit).toEqual(split);
+    expect(withSplit.regionSplitBasis).toBe("revenue");
+    expect(withSplit.regionSplitMap).toContain("NA=북미");
+    expect(withSplit.sourceType).toBe("trade_association");
+    // 값이 없으면 필드가 없다 — "그 출처가 분해를 주지 않았다"는 사실 그대로다.
+    const [withoutSplit] = validateExcerptItems(
+      [{ source_label: "x", url: SOURCES[0].url, excerpt_index: 0, size_b: 12, year: 2026 }],
+      SOURCES,
+      ["size_b", "year"],
+      EXCERPT_VALUE_BOUNDS,
+      { regionSplit: true },
+    );
+    expect(withoutSplit.regionSplit).toBeUndefined();
+    expect(withoutSplit.regionSplitBasis).toBeUndefined();
+    // 옵션을 켜지 않은 호출(다른 정량 단계)은 구조화 필드를 읽지 않는다.
+    const [plain] = validateExcerptItems(
+      [{ ...PRIOR_EXCERPT_ITEM(12, split) }],
+      SOURCES,
+      ["size_b", "year"],
+      EXCERPT_VALUE_BOUNDS,
+    );
+    expect(plain.regionSplit).toBeUndefined();
+    // 형태가 깨진 분해는 "분해 없음"으로 귀결한다(0으로 접지 않는다).
+    const [broken] = validateExcerptItems(
+      [{ ...PRIOR_EXCERPT_ITEM(12, split), region_split: { china: 30, north_america: "n/a" } }],
+      SOURCES,
+      ["size_b", "year"],
+      EXCERPT_VALUE_BOUNDS,
+      { regionSplit: true },
+    );
+    expect(broken.regionSplit).toEqual({ china: 30 });
+  });
+
+  test("자격 통과 출처가 있으면 step 3 프롬프트가 그 한 출처를 제약으로 싣고, 저장 페이로드가 prior를 복원한다 (§5.1/D13/T14/T16)", async () => {
+    const split = { ...cleanWeights }; // 모델 가중치와 일치 — 이탈 0
+    llmStub.json = stubWith(cleanRegions, distinctCagr);
+    llmStub.extractJson = { items: [PRIOR_EXCERPT_ITEM(12, split)] };
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
+    const { aid } = insertAnalysis("권역 prior 선택 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const { matrix, stepSummaries } = payloadOf(aid);
+    // 1. 프롬프트 — 출처명·연도·분해·금지 문장이 실린다.
+    const step3Prompts = llmStub.prompts.filter((p) => p.includes(STEP3_PROMPT_MARK));
+    expect(step3Prompts).toHaveLength(1); // 이탈이 없으므로 재질의 없음
+    expect(step3Prompts[0]).toContain("권역 점유율 외부 prior");
+    expect(step3Prompts[0]).toContain("권역 분해 공표 협회 (2026)");
+    expect(step3Prompts[0]).toContain("중국 30%");
+    expect(step3Prompts[0]).toContain("평균하지 마세요");
+    // 2. 저장 — 하강 기록 + 출처 단위 증거가 버전 스냅샷과 함께 간다.
+    const prior = matrix.anchor.regionPrior;
+    expect(prior.state).toBe("selected");
+    expect(prior.selected.label).toBe("권역 분해 공표 협회");
+    expect(prior.selected.share).toEqual(split);
+    expect(prior.pool).toMatchObject({ evidenceSources: 2, withSplit: 1, admissible: 1 });
+    expect(prior.selected.rankKeys.consensusTier).toBe(0);
+    const anchorSource = (matrix.anchor.sources as Array<Record<string, unknown>>).find(
+      (s) => s.label === "권역 분해 공표 협회",
+    );
+    expect(anchorSource?.regionSplit).toEqual(split);
+    // 3. 권역별 편차는 기계 산출이고 전부 인용(prior)이다.
+    for (const r of matrix.regions as StoredRegion[]) {
+      expect(r.priorWeight).toBe(split[r.code as keyof typeof split]);
+      expect(r.weightDeviationPp).toBe(0);
+      expect(r.weightBasis).toBe("prior");
+    }
+    expect(prior.deviation.totalVariationPp).toBe(0);
+    // 4. 요약·등급 — 근거가 붙은 층만 한 계단 오른다(§6.4/D16).
+    const s3 = stepSummaries.find((s) => s.step === 3)?.summary ?? "";
+    expect(s3).toContain("권역 prior: 권역 분해 공표 협회 (2026) 1건");
+    const grade = (matrix.sectionConfidence ?? []).find((s: { section: string }) => s.section === "권역·세그먼트 배분");
+    expect(grade.grade).toBe("B-");
+    expect(grade.note).toContain("권역 분해 공표 협회");
+  });
+
+  test("prior가 없으면 state:\"none\" + ungrounded 라벨 + 'prior 없음' 문장이 저장된다 (§3.7/§5.2/T15)", async () => {
+    llmStub.json = stubWith(cleanRegions, distinctCagr);
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
+    // 발췌는 있으나 분해가 없는 추출(빈 items) — 대부분 산업의 정상 상태다.
+    llmStub.extractJson = { items: [] };
+    const { aid } = insertAnalysis("권역 prior 없음 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const { matrix, stepSummaries } = payloadOf(aid);
+    const step3Prompt = llmStub.prompts.filter((p) => p.includes(STEP3_PROMPT_MARK))[0];
+    expect(step3Prompt).toContain("[권역 prior 없음]");
+    expect(step3Prompt).toContain("prior를 만들어 말하지 마세요");
+    const prior = matrix.anchor.regionPrior;
+    expect(prior.state).toBe("none");
+    expect(prior.reason).toBe("no_qualifying_source");
+    expect(prior.pool).toEqual({ evidenceSources: 1, withSplit: 0, admissible: 0 });
+    expect(prior.searchedKeys).toEqual(["region_split", "year", "source_type"]);
+    expect(prior.skipped.map((s: { reason: string }) => s.reason)).toEqual(["no_split"]);
+    // 균등 폴백이 아니다 — 배분은 모델의 값 그대로이고 라벨만 붙는다.
+    for (const r of matrix.regions as StoredRegion[]) {
+      expect(r.weightBasis).toBe("ungrounded");
+      expect(r.priorWeight).toBeUndefined();
+    }
+    expect(stepSummaries.find((s) => s.step === 3)?.summary).toContain("권역 prior 없음 — 자격 통과 출처 0건");
+    expect(matrix.limitations.some((l: string) => l.includes("외부 벤치마크와 대조되지 않았다"))).toBe(true);
+    const grade = (matrix.sectionConfidence ?? []).find((s: { section: string }) => s.section === "권역·세그먼트 배분");
+    expect(grade.grade).toBe("C-");
+  });
+
+  test("임계 초과 이탈에 근거가 없으면 1회만 재질의하고, 그래도 없으면 model_unexplained 표시 + 값 유지 (§5.4/D12)", async () => {
+    // prior의 북미 31% vs 모델 18% → −13%p(임계 10 초과), TV 16%p(임계 15 초과).
+    const split = { china: 24, apac_ex_china: 18, north_america: 31, europe: 17, mea: 6, latam_row: 4 };
+    llmStub.json = stubWith(cleanRegions, distinctCagr); // adjustment는 "스텁 배분"(근거 하한 미달)
+    llmStub.extractJson = { items: [PRIOR_EXCERPT_ITEM(12, split)] };
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
+    const { aid } = insertAnalysis("근거 누락 재질의 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const { matrix, stepSummaries } = payloadOf(aid);
+    const step3Prompts = llmStub.prompts.filter((p) => p.includes(STEP3_PROMPT_MARK));
+    // 재질의는 정확히 1회 — 무한 재시도는 비용 상한(R7)을 깨고 근거를 만들지 않는다.
+    expect(step3Prompts).toHaveLength(2);
+    expect(step3Prompts[1]).toContain("[근거 재요청]");
+    expect(step3Prompts[1]).toContain("북미");
+    // 값은 prior로 스냅되지 않는다 — 모델이 낸 18%가 그대로 저장된다.
+    const na = (matrix.regions as StoredRegion[]).find((r) => r.code === "north_america");
+    expect(na?.weight).toBe(18);
+    expect(na?.priorWeight).toBe(31);
+    expect(na?.weightDeviationPp).toBe(-13);
+    expect(na?.weightBasis).toBe("model_unexplained");
+    expect(na?.weightAdjustmentReason).toBe("스텁 배분");
+    expect(matrix.anchor.regionPrior.deviation.totalVariationPp).toBe(16);
+    expect(matrix.anchor.regionPrior.deviation.totalVariationUnexplained).toBe(true);
+    const s3 = stepSummaries.find((s) => s.step === 3);
+    expect(s3?.summary).toContain("근거 누락으로 권역 배분 1회 재질의");
+    expect(s3?.pendingInputs).toContain("권역 prior 이탈 근거 보완");
+  });
+
+  test("근거 없는 균등 표(전 권역 동일 가중치·동일 믹스)는 저장을 거부한다 (§7 D15/V6)", async () => {
+    llmStub.json = stubWith(
+      REGION_CODES.map((code) => ({
+        code,
+        weight: 100 / 6,
+        mix: { seg_a: 50, seg_b: 50 },
+        adjustment: "스텁 배분",
+      })),
+      distinctCagr,
+    );
+    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    const { aid } = insertAnalysis("근거 없는 균등 표 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).rejects.toThrow("권역 배분 저장 거부");
+    expect(versionCountOf(aid)).toBe(0);
+    expect(errorOf(aid)).toContain("명명 출처가 없다");
   });
 });
 

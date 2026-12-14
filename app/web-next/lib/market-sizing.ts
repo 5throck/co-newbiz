@@ -7,6 +7,8 @@
 // code constant — it is persisted as a regular analysis version
 // (scripts/co-newbiz/backfill-hyd-brk-report.ts, ADR-0112).
 
+import { hasGroundedEqualShare, type RegionPrior } from "./region-prior.ts";
+
 export const SEGMENTS = [
   { code: "construction", label: "건설" },
   { code: "mining", label: "광산" },
@@ -36,6 +38,26 @@ export interface AnchorSource {
   sourceUrl?: string;
   /** 소스 기준 시점 (선택, ISO 날짜) */
   asOf?: string;
+  // ── 권역 분해 증거 (선택 6개) — design 2026-12-14-region-share-benchmark-prior
+  // §4.1 D1/D2/D13. 앵커를 구성한 그 출처가 함께 말한 지리다. 새 데이터셋도, 산업
+  // 프로파일 필드도 아니다 — 앵커 추출 호출 1회의 스키마가 더 읽는 선택 필드이고,
+  // 필드 부재는 "그 출처가 분해를 주지 않았다"는 사실 그대로다(규칙 이전 버전은
+  // 이 필드가 없고, prior 없음은 `anchor.regionPrior.state: "none"`으로 구분된다).
+  /** 공표 유형 (선택) — R4 공표 계층. company_filing | trade_association |
+   *  commissioned_research | trade_press | generic_web | llm_prior */
+  sourceType?: string;
+  /** 분해의 기준 연도 (선택) — H3 시점 거리·R2의 입력 */
+  year?: number;
+  /** 6권역 점유율(%, 공표값 그대로 — 정규화하지 않는다) (선택) */
+  regionSplit?: Record<string, number>;
+  /** 분해의 기준 (선택) — `revenue`만 자격(H1). 물량·대수 기반은 다른 양이다. */
+  regionSplitBasis?: string;
+  /** 원문 라벨 → 6권역 코드 해석의 기록 (선택, 예: `NA=북미, EMEA=중동·아프리카`)
+   *  — 해석이 기록되지 않은 분해는 자격을 통과하지 못한다(§3.3-3, R1 리스크). */
+  regionSplitMap?: string;
+  /** 자체 정합 판정 결과 (선택) — `passed` | `sum_only` | `rejected:<사유>`.
+   *  `sum_only`는 지역 총액이 없어 자체 총액 대조가 **불가능**했다는 뜻이다. */
+  regionSplitCheck?: string;
 }
 
 /** 수요 파이프라인 항목 — 향후 착공/발주가 예정된 개별 프로젝트 (S1 근거 강화용, 선택). */
@@ -99,6 +121,19 @@ export interface MatrixRegion {
   /** baseline+CAGR 시그니처가 정확히 동일한 다른 권역 코드들 (선택, 퇴화 그룹) —
    *  이번 런이 감지했을 때만 존재한다(런 단위 기록, ADR-0005 run attribution). */
   degenerateWith?: string[];
+  // ── 권역 prior 편차 (선택 4개) — design 2026-12-14-region-share-benchmark-prior
+  // §4.1 D10/D13. 편차는 **파이프라인이 계산**하고 모델에게 묻지 않는다(모델이 자기
+  // 편차를 적으면 산술 오류가 검증 없이 통과한다). 필드 **부재**는 규칙 이전 버전
+  // (주장 없음)이고, `weightBasis: "ungrounded"`는 규칙 이후 근거 없음이다.
+  /** 채택된 prior 출처의 값(%p) (선택) — prior가 없으면 필드 자체가 없다. */
+  priorWeight?: number;
+  /** round3(model − prior), %p (선택) */
+  weightDeviationPp?: number;
+  /** 기계 판정 (선택) — prior(인용) | model | model_unexplained | ungrounded.
+   *  모델에게 종류를 묻지 않는다(되읊기를 추정으로 보고할 인센티브가 있다). */
+  weightBasis?: "prior" | "model" | "model_unexplained" | "ungrounded";
+  /** 근거 필수 조건에서만 존재하는 조정 이유 (선택) */
+  weightAdjustmentReason?: string;
 }
 export interface CrossValidationClaim {
   claim: string;
@@ -360,7 +395,18 @@ export interface SizingMatrix {
   /** Wave C-3 (D-2): true when any pipeline step was filled by deterministic synthesis (LLM off/failed). Caps data confidence at C. */
   synthesized?: boolean;
   /** 외부 참조 규모 일치 (선택) — 위 ExternalReferenceMatch 계약. */
-  anchor: { sources: AnchorSource[]; total: number; externalReferenceMatch?: ExternalReferenceMatch };
+  anchor: {
+    sources: AnchorSource[];
+    total: number;
+    externalReferenceMatch?: ExternalReferenceMatch;
+    /** 권역 prior 하강 기록 (선택) — design 2026-12-14-region-share-benchmark-prior
+     *  §4.1. 채택 출처·건너뛴 후보·불일치·편차가 버전 스냅샷과 함께 간다(별도
+     *  테이블이면 버전과 prior의 짝이 시간이 지나 어긋난다). 필드 부재 = 규칙
+     *  이전 버전, `state: "none"` = 규칙 이후 근거 없음 — 이 둘을 구분하지 않으면
+     *  UI가 과거 매트릭스에 거짓 라벨을 붙인다(D13). */
+    regionPrior?: RegionPrior;
+  };
+
   regions: MatrixRegion[];
   baseline2026: Record<string, Record<string, number>>; // $B
   cagrBase: Record<string, Record<string, number>>; // fraction
@@ -635,9 +681,23 @@ export interface UniformFallbackFinding {
 /**
  * 저장 매트릭스가 균등 prior 산출물인지 판정한다(위 서명). 읽기 전용·순수 —
  * 저장 값을 고치지 않고, 형태가 깨진 입력은 null(모른다)로 귀결한다.
+ *
+ * **명명된 출처의 genuinely-equal 분해는 발화하지 않는다** (design
+ * 2026-12-14-region-share-benchmark-prior §10 D15). 균등한 여섯 값이 코드가 만든
+ * 값인지 시장이 정말 고른 것인지는 **숫자가 아니라 증거**가 가른다: `regionPrior`가
+ * 명명된 출처 하나를 채택했고 그 출처의 여섯 값이 반올림 안에서 서로 같고, 모든
+ * 권역이 그 값을 **인용**했다(`weightBasis: "prior"` + `priorWeight` 일치)면, 균등은
+ * 그 출처의 주장이므로 폴백이 아니다. 증거가 없으면(필드 부재·state none·권역별
+ * basis가 model/model_unexplained) 기존 서명 판정 그대로다 — 두 판정이 서로를
+ * 덮어쓰지 않는다.
  */
 export function detectUniformFallback(
-  m: Pick<SizingMatrix, "regions" | "segments"> | null | undefined,
+  m:
+    | (Pick<SizingMatrix, "regions" | "segments"> & {
+        anchor?: Pick<SizingMatrix["anchor"], "regionPrior">;
+      })
+    | null
+    | undefined,
 ): UniformFallbackFinding | null {
   const regions = Array.isArray(m?.regions) ? m.regions : [];
   const segments = Array.isArray(m?.segments) ? m.segments : [];
@@ -660,6 +720,16 @@ export function detectUniformFallback(
       if (!isFiniteNumber(v)) return null;
       if (Math.abs(v - ref) > UNIFORM_FALLBACK_MIX_TOLERANCE_PCT + TOLERANCE_EPSILON) return null;
     }
+  }
+  // 증거 확인 — 명명 출처의 균등 분해를 모든 권역이 인용했으면 폴백이 아니다.
+  if (hasGroundedEqualShare(m?.anchor?.regionPrior)) {
+    const quoted = regions.every(
+      (r) =>
+        r.weightBasis === "prior" &&
+        isFiniteNumber(r.priorWeight) &&
+        Math.abs(r.weight - r.priorWeight) <= UNIFORM_FALLBACK_WEIGHT_TOLERANCE_PCT + TOLERANCE_EPSILON,
+    );
+    if (quoted) return null;
   }
   return {
     code: "UNIFORM_FALLBACK_STRUCTURE",

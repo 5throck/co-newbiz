@@ -60,6 +60,7 @@ import {
   recordPropagationFailure,
 } from "./sizing-propagation.ts";
 import {
+  detectUniformFallback,
   GENERIC_SEGMENTS,
   checkMatrixConsistency,
   checkSegmentAxis,
@@ -69,6 +70,17 @@ import {
   type AnchorSource,
   type SizingMatrix,
 } from "./market-sizing.ts";
+import {
+  applyRegionPrior,
+  buildReasonReaskNote,
+  buildRegionPriorPromptBlock,
+  PRIOR_REGION_CODES,
+  regionPriorLimitation,
+  regionPriorSummaryLine,
+  selectRegionPrior,
+  type RegionPrior,
+  type RegionPriorCandidate,
+} from "./region-prior.ts";
 import {
   cagrNumberFromLegs,
   deriveCells,
@@ -82,7 +94,12 @@ import {
   toCagrPct,
 } from "./market-sizing-derivation.ts";
 import { cagrLegsText } from "./sizing-cagr-display.ts";
-import { type AllocationResult, type AllocationUnusable, readRegionAllocation } from "./sizing-allocation.ts";
+import {
+  type AllocationRead,
+  type AllocationResult,
+  type AllocationUnusable,
+  readRegionAllocation,
+} from "./sizing-allocation.ts";
 import { searchKsic } from "./ksic.ts";
 import { systemMessage, promptAgent } from "./prompts.ts";
 import { refreshAutoSizingLinks } from "./sizing-auto-link.ts";
@@ -650,6 +667,35 @@ export interface ExcerptGroundedItem {
   label: string; // 출처명(발췌 제목 폴백)
   url: string; // 해당 발췌의 URL(검증 일치)
   values: Record<string, number>;
+  /** 구조화 필드 (선택) — design 2026-12-14-region-share-benchmark-prior §4.1
+   *  D2. 앵커 추출 호출 **1회**의 스키마가 더 읽는 지리 필드다(새 검색 질의·
+   *  새 LLM 호출 없음). 숫자 검증(`numericFields`)과 달리 이 필드는 형태만
+   *  통과시키고, 자격 판정은 `region-prior.ts`가 한다 — 여기서 %를 버리면
+   *  "출처가 분해를 줬다"는 사실 자체가 사라진다. */
+  regionSplit?: Record<string, number>;
+  regionSplitBasis?: string;
+  regionSplitMap?: string;
+  sourceType?: string;
+}
+
+/** 추출 항목의 구조화 필드를 읽는 옵션 — 기본 off(기존 호출부 무영향). */
+export interface StructuredExtractionOptions {
+  /** `region_split`(6권역 %)을 함께 읽는다 — 앵커 추출 호출만 켠다. */
+  regionSplit?: boolean;
+}
+
+const STRUCTURED_STR_FIELDS = ["region_split_basis", "region_split_map", "source_type"] as const;
+
+/** `region_split` 원시값 → 6권역 숫자 맵. 형태가 깨진 키는 버린다(그 사실이
+ *  `missing_regions`로 이어져 자격 판정이 제외한다 — 0으로 접지 않는다). */
+function readRawRegionSplit(v: unknown): Record<string, number> | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const out: Record<string, number> = {};
+  for (const code of PRIOR_REGION_CODES) {
+    const x = (v as Record<string, unknown>)[code];
+    if (typeof x === "number" && Number.isFinite(x)) out[code] = x;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** 항목 단위 검증 (R2 공통 규격 4단) — 값 존재 + 상식 경계 통과 + 발췌 인덱스가
@@ -660,6 +706,7 @@ export function validateExcerptItems(
   excerpts: Array<Pick<WebSource, "title" | "url">>,
   numericFields: string[],
   bounds: Record<string, { min: number; max: number }>,
+  options: StructuredExtractionOptions = {},
 ): ExcerptGroundedItem[] {
   const items = Array.isArray(raw) ? raw : [];
   const out: ExcerptGroundedItem[] = [];
@@ -682,7 +729,24 @@ export function validateExcerptItems(
       values[f] = v;
     }
     if (!ok) continue;
-    out.push({ excerptIndex: idx as number, label: str(rec.source_label, src.title), url: src.url, values });
+    const grounded: ExcerptGroundedItem = {
+      excerptIndex: idx as number,
+      label: str(rec.source_label, src.title),
+      url: src.url,
+      values,
+    };
+    if (options.regionSplit) {
+      const split = readRawRegionSplit(rec.region_split);
+      if (split) grounded.regionSplit = split;
+      for (const f of STRUCTURED_STR_FIELDS) {
+        const v = rec[f];
+        if (typeof v !== "string" || !v.trim()) continue;
+        if (f === "region_split_basis") grounded.regionSplitBasis = v.trim();
+        else if (f === "region_split_map") grounded.regionSplitMap = v.trim();
+        else grounded.sourceType = v.trim();
+      }
+    }
+    out.push(grounded);
   }
   return out;
 }
@@ -699,6 +763,10 @@ export async function extractFromExcerpts(opts: {
   schemaHint: string;
   numericFields: string[];
   bounds?: Record<string, { min: number; max: number }>;
+  /** 구조화 필드 읽기 옵션 (design 2026-12-14-region-share-benchmark-prior D2). */
+  structured?: StructuredExtractionOptions;
+  /** 스키마 힌트에 담기 어려운 구조화 필드 지시문 (선택). */
+  extraInstruction?: string;
 }): Promise<ExcerptGroundedItem[]> {
   if (opts.excerpts.length === 0) return [];
   const numbered = opts.excerpts.map((s, i) => `[${i}] ${s.title} (${s.url})\n${s.snippet.slice(0, 400)}`).join("\n");
@@ -706,10 +774,18 @@ export async function extractFromExcerpts(opts: {
     "[웹 발췌 정량 추출 — R2 프로토콜] 아래 번호 매긴 웹 발췌에서만 값을 추출하세요. " +
     "각 항목의 excerpt_index(0-based)와 url은 해당 발췌와 정확히 일치해야 하고, 발췌에 실제로 나타난 값만 담을 수 있습니다 — " +
     "발췌에 없는 값은 절대 만들어내지 말고 그 항목을 출력하지 마세요.\n" +
-    `JSON: {"items":[${opts.schemaHint}]}\n\n발췌:\n${numbered}`;
+    `JSON: {"items":[${opts.schemaHint}]}\n` +
+    (opts.extraInstruction ? `${opts.extraInstruction}\n` : "") +
+    `\n발췌:\n${numbered}`;
   const json = await opts.ask(opts.industry, instruction, opts.purpose);
   if (!json) return [];
-  return validateExcerptItems(json.items, opts.excerpts, opts.numericFields, opts.bounds ?? EXCERPT_VALUE_BOUNDS);
+  return validateExcerptItems(
+    json.items,
+    opts.excerpts,
+    opts.numericFields,
+    opts.bounds ?? EXCERPT_VALUE_BOUNDS,
+    opts.structured,
+  );
 }
 
 /** R7 소비 규칙 (수정 2026-11-14, design 2026-11-14-s1-quota-rescue §4) —
@@ -1253,8 +1329,17 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       industry,
       purpose: "S1 step 2 — 웹 발췌 시장규모 추정 추출",
       excerpts: anchorWebExcerpts,
-      schemaHint: `{"source_label":"출처명","url":"발췌 URL","excerpt_index":0,"size_b":2.5,"year":2026}`,
+      schemaHint: `{"source_label":"출처명","url":"발췌 URL","excerpt_index":0,"size_b":2.5,"year":2026,"source_type":"company_filing|trade_association|commissioned_research|trade_press|generic_web","region_split":{"china":24,"apac_ex_china":18,"north_america":31,"europe":17,"mea":6,"latam_row":4},"region_split_basis":"revenue|volume|units","region_split_map":"원문 라벨 해석 (예: NA=북미, EMEA=중동·아프리카)"}`,
       numericFields: ["size_b", "year"],
+      // design 2026-12-14-region-share-benchmark-prior D2 — 같은 발췌에서 지리 정보를
+      // 더 읽는다. 새 검색 질의도, 새 LLM 호출도 아니다(R7 비용 상한 불변): 앵커
+      // 추출 호출 1회의 스키마가 5개 선택 필드를 함께 뽑는다.
+      structured: { regionSplit: true },
+      extraInstruction:
+        "region_split은 발췌가 **세계 시장 점유율을 6개 권역으로** 제시한 경우에만 적으세요. " +
+        "권역 하나/일부만 언급했거나, 지역별 금액만 있고 %가 없거나, 발췌에 없는 분해는 적지 마세요(그 항목의 해당 필드 생략). " +
+        "region_split_basis는 그 %의 기준입니다(매출이면 revenue, 물량·대수면 volume/units). " +
+        "region_split_map에는 발췌 원문 라벨을 6개 권역 코드로 어떻게 해석했는지 적으세요 — 해석을 적을 수 없으면 region_split을 생략합니다.",
     });
     const anchorJson = await askJsonTracked(
       industry,
@@ -1287,6 +1372,13 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       sourceUrl: it.url,
       asOf: new Date().toISOString().slice(0, 10),
       note: "웹 검색 발췌에서 추출한 시장규모 추정치 — 원문 확인 전",
+      // design 2026-12-14-region-share-benchmark-prior §4.1 — 그 출처가 함께 말한
+      // 지리. 값이 있을 때만 필드가 생긴다(부재 = 분해를 주지 않았다).
+      ...(Number.isFinite(it.values.year) ? { year: Math.round(it.values.year) } : {}),
+      ...(it.sourceType ? { sourceType: it.sourceType } : {}),
+      ...(it.regionSplit ? { regionSplit: it.regionSplit } : {}),
+      ...(it.regionSplitBasis ? { regionSplitBasis: it.regionSplitBasis } : {}),
+      ...(it.regionSplitMap ? { regionSplitMap: it.regionSplitMap } : {}),
     }));
     anchorSources.push(...anchorWebEntries);
     // 동일 소스 중복 통합 (design 2026-12-11-anchor-source-dedup) — LLM 선험 풀과
@@ -1348,6 +1440,26 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     const anchorTotal = consensusSources.length
       ? r2(consensusSources.reduce((a, s) => a + s.estimate, 0) / consensusSources.length)
       : r2(median || 1.0);
+    // ── 권역 prior — 앵커의 증거 풀에서 가장 가까운 출처 하나로 내려간다 ──
+    // design 2026-12-14-region-share-benchmark-prior (사용자 판정 2026-12-14).
+    // 후보 풀은 방금 만든 step 2 증거 풀 그 자체다(중복 통합·이상치 제외 **이전**
+    // 전 출처 — D3): 중복 패배·이상치 제외 출처도 후보로 남아 R1에서 최하위가 될
+    // 뿐, 풀에서 사라지면 "왜 1순위가 아닌가"를 재계산할 수 없다. 평균은 금지
+    // (D7)이고, 자격 통과 출처가 없으면 uniform 폴백이 아니라 state:"none"이다.
+    const priorPool: RegionPriorCandidate[] = anchorSources.map((s, i) => ({
+      label: s.label,
+      url: s.sourceUrl ?? null,
+      estimate: s.estimate,
+      sourceType: s.sourceType ?? null,
+      year: s.year ?? null,
+      regionSplit: s.regionSplit ?? null,
+      regionSplitBasis: s.regionSplitBasis ?? null,
+      regionSplitMap: s.regionSplitMap ?? null,
+      consensusTier: dedupLosers.has(s) ? 1 : s.status === "excluded" ? 2 : 0,
+      web: i >= llmEntryCount,
+      poolIndex: i,
+    }));
+    const regionPrior: RegionPrior = selectRegionPrior({ pool: priorPool, anchorTotal });
     const s2 = await summarize(
       industry,
       2,
@@ -1382,11 +1494,18 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       ? `\n\n[권역 배분 발췌 — 참고 맥락 전용] 아래 발췌는 권역별 점유율·지리 구조 판단의 배경 자료입니다. 가중치·믹스 값을 이 발췌에서 그대로 배정하지 말 것(가짜 정밀도 방지) — 권역별 값은 아래 수요·보정 제약과 산업 지식으로 추정하세요:\n` +
         allocExcerpts.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.snippet.slice(0, 400)}`).join("\n")
       : "";
-    const allocationInstruction =
+    // 권역 prior는 **제약**이고 발췌는 배경이므로 제약이 먼저 온다(design
+    // 2026-12-14-region-share-benchmark-prior §5.1). prior가 없으면 블록을 조용히
+    // 생략하지 않고 "prior 없음"을 문장으로 말한다(§5.2) — 생략하면 모델은 prior가
+    // 있다고 가정해 그럴듯한 숫자를 만들고, 독자는 그것을 대조된 값으로 오독한다.
+    const regionPriorBlock = buildRegionPriorPromptBlock(regionPrior);
+    const baseAllocationInstruction =
       `권역별 가중치와 세그먼트 믹스를 추정하세요. JSON: {"regions":[{"code":"china|apac_ex_china|north_america|europe|mea|latam_row","weight":26,"mix":{"${segs[0].code}":40,"${segs[1].code}":35${segs[2] ? `,"${segs[2].code}":25` : ""},"adjustment":"조정 근거 한 문장 — 어느 수요처(전방) 산업의 지리, 어느 보정 드라이버, 또는 어느 발췌 [n]에 기댔지"}]}. 6개 권역 모두 포함, weight 합계 100, 각 권역의 mix 키는 ${segs.map((x) => x.code).join("|")} 전체이고 합계 100. adjustment에 성의 없거나 자리표시자성 텍스트("LLM 추정" 등 근거 없는 문구)는 계약 위반이다 — 실제 근거를 한 문장으로 말할 것.` +
       demandLine +
       calibrationConstraints +
+      regionPriorBlock +
       allocRegionContext;
+    const allocationInstruction = baseAllocationInstruction;
     const allocJson = await askJsonTracked(industry, allocationInstruction);
     // design 2026-12-12-s1-consistency Amendment 2026-12-14 §11 (DEC-20261214-04) —
     // 사용 불가한 배분을 균등 prior로 메우지 않는다. 이전 코드는 누락·음수·비유한
@@ -1416,61 +1535,130 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       throw new SizingAllocationUnusable(allocationUnusableMessage(allocation, firstUnusable !== null));
     // design 2026-12-12-step3-4-reconciliation — step 3의 가중치·믹스는 표기용이
     // 아니라 기준선 셀을 기계적으로 구성하는 단일 구조 사슬이다(배분 표·점유율
-    // 파이·셀이 같은 점유율을 보여야 한다 — 두 표면이 서로 어긋나는 결함의 제거).
+    // 파이·셀이 같은 점유율을 보여줘야 한다 — 두 표면이 서로 어긋나는 결함의 제거).
     // evenSharePct는 **표시용 기준점**일 뿐 저장 값이 될 수 없다 — 각 가중치가
     // 균등 분배에서 얼마나 떨어져 있는지 말하는 비교 대상이다(폴백 아님).
     const evenSharePct = Math.round(100 / REGIONS.length);
     const round3 = (v: number): number => Math.round(v * 1000) / 1000;
-    const regions: SizingMatrix["regions"] = allocation.regions.map((r) => ({
-      code: r.code,
-      label: REGIONS.find((x) => x.code === r.code)?.label ?? r.code,
-      weight: r.weight,
-      mix: r.mix,
-      // Amendment 2026-12-12 §1·§2 — 저장 노트는 기계 산출문으로 시작하고(정규화
-      // 뒤 아래에서 합성) LLM 근거 문장 또는 솔직한 미제공 마커, 검증 전 접미가
-      // 뒤따른다. adjustment 생략은 "근거를 말하지 않았다"는 사실로 표기한다
-      // (근거처럼 읽히는 자리표시자 금지) — step 3의 pendingInput("인접 공시시장
-      // 프록시로 가중치 검증")과 정합.
-      adjustment: r.adjustment,
-    }));
-    // 가중치 정규화 — 프롬프트 계약은 "weight 합계 100"이지만 LLM이 계약을
-    // 어길 수 있다. 원문 합계(W)는 기계적 사실이며 W ≠ 100이면 정규화 사실을
-    // step 3 저장 요약에 밝힌다(조용한 재스케일 금지). 저장 가중치·믹스는
-    // 정규화된 값이다 — 배분 표와 파이가 셀의 점유율과 같은 수를 보여줘야 한다.
-    // 셀 도출은 라운딩 전의 정확한 정규화값을 쓴다(아래 normalized*).
-    const rawWeightSum = regions.reduce((a, r) => a + r.weight, 0);
-    assertUsableWeights(rawWeightSum);
-    // 정규화는 설계 §5.1 추출로 lib/market-sizing-derivation.ts의 순수 함수가
-    // 한다(파이프라인·보정 경로가 같은 구현). 여기서는 그 결과를 권역 레코드에
-    // 되쓰고, 셀 도출은 라운딩 전의 정확한 정규화값(normalized*)을 쓴다.
-    const structure = deriveStructure(
-      regions,
-      segs.map((s) => s.code),
-    );
-    for (const r of regions) {
-      r.weight = structure.storedWeight[r.code] ?? r.weight;
-      for (const seg of segs) r.mix[seg.code] = structure.storedMix[r.code]?.[seg.code] ?? r.mix[seg.code];
-
-      // 권역별 기계 산출 노트 (Amendment 2026-12-12 §1·§2) — 이 권역의 가중치가
-      // 무엇이고, 어떻게 얻어졌으며(웹 발췌 맥락 기반 LLM 추정 / 발췌 없음), 셀이
-      // 앵커 × 가중치 × 믹스로 구성된다는 사실. 가중치는 소수 3자리로 접혀
-      // 저장되므로 셀 점유율과 "반올림까지" 일치한다고만 말한다(정합 주장 아님).
-      // 뒤에 LLM 근거 문장(또는 근거 미제공 마커)과 검증 전 접미가 온다 — 기계
-      // 절은 "어떻게"만 말하고 근거 제시로 읽혀서는 안 된다.
-      // Amendment 2026-12-14 §11 — 균등 prior 폴백은 없다(사용 불가한 응답은 실행을
-      // 멈춘다). 델타는 "이 가중치가 균등 분배에서 얼마나 떨어졌는가"를 말하는
-      // 비교일 뿐이고, 0 가중치 권역은 그 사실을 그대로 적는다.
-      const delta = round3(r.weight - evenSharePct);
-      const weightOrigin =
-        r.weight === 0
-          ? "명시적 0% — 모델이 이 권역을 다루지 않는다고 응답"
-          : allocExcerpts.length
-            ? "웹 발췌 맥락 기반 LLM 추정"
-            : "발췌 없음 — 맥락 없이 LLM 추정";
-      r.adjustment =
-        `기계 산출: 가중치 ${r.weight}% — 균등 분배 ${evenSharePct}% 대비 ${delta === 0 ? "동일" : `${delta > 0 ? "+" : ""}${delta}%p`}` +
-        ` · ${weightOrigin} · 앵커 $${anchorTotal.toFixed(2)}B × 가중치×믹스로 기준선 셀 구성(소수 3자리 반올림)` +
-        ` — ${r.adjustment} — 검증 전`;
+    // 모델이 쓴 근거 문장을 원문으로 보관한다 — 편차 판정(§5.4 하한)의 대상은
+    // **모델의 문장**이다. 아래에서 조립하는 기계 접두("…%p" 포함)를 판정 대상으로
+    // 쓰면 모든 문장이 임계·크기 표지를 갖춘 것처럼 통과한다.
+    const modelAdjustment: Record<string, string> = {};
+    const materialize = (
+      read: AllocationRead,
+    ): {
+      regions: SizingMatrix["regions"];
+      structure: ReturnType<typeof deriveStructure>;
+      application: ReturnType<typeof applyRegionPrior>;
+      rawWeightSum: number;
+    } => {
+      const built: SizingMatrix["regions"] = read.regions.map((r) => {
+        modelAdjustment[r.code] = r.adjustment;
+        return {
+          code: r.code,
+          label: REGIONS.find((x) => x.code === r.code)?.label ?? r.code,
+          weight: r.weight,
+          mix: r.mix,
+          // 여기 값은 모델 문장이다 — 기계 산출 접두는 정규화 뒤에 조립한다.
+          adjustment: r.adjustment,
+        };
+      });
+      // 가중치 정규화 — 프롬프트 계약은 "weight 합계 100"이지만 LLM이 계약을
+      // 어길 수 있다. 원문 합계(W)는 기계적 사실이며 W ≠ 100이면 정규화 사실을
+      // step 3 저장 요약에 밝힌다(조용한 재스케일 금지). 저장 가중치·믹스는
+      // 정규화된 값이다 — 배분 표와 파이가 셀의 점유율과 같은 수를 보여줘야 하고,
+      // 셀 도출은 구조(structure)의 정확한 정규화값으로 한다.
+      const rawWeightSum = built.reduce((a, r) => a + r.weight, 0);
+      assertUsableWeights(rawWeightSum);
+      const structure = deriveStructure(
+        built,
+        segs.map((s) => s.code),
+      );
+      for (const r of built) {
+        r.weight = structure.storedWeight[r.code] ?? r.weight;
+        for (const seg of segs) r.mix[seg.code] = structure.storedMix[r.code]?.[seg.code] ?? r.mix[seg.code];
+      }
+      // 편차는 **저장 3dp 가중치**로 계산한다(§11 R7 — 화면과 일치해야 한다).
+      const application = applyRegionPrior({
+        regions: built.map((r) => ({ code: r.code, weight: r.weight, adjustment: modelAdjustment[r.code] })),
+        prior: regionPrior,
+      });
+      const byCode = new Map(application.regions.map((a) => [a.code, a]));
+      const overSet = new Set(application.deviation.regionsOverThreshold);
+      for (const r of built) {
+        const a = byCode.get(r.code);
+        if (a) {
+          if (a.priorWeight !== undefined) r.priorWeight = a.priorWeight;
+          if (a.weightDeviationPp !== undefined) r.weightDeviationPp = a.weightDeviationPp;
+          r.weightBasis = a.weightBasis;
+          // 근거 필수 조건(임계 초과)에서만 이유 필드가 생긴다 — 임계 이하의 조정은
+          // 근거를 요구하지 않는다(D11).
+          if (overSet.has(r.code)) r.weightAdjustmentReason = modelAdjustment[r.code];
+        }
+        // 권역별 기계 산출 노트 (Amendment 2026-12-12 §1·§2) — 이 권역의 가중치가
+        // 무엇이고, 어떻게 얻어졌으며, 셀이 앵커 × 가중치 × 믹스로 구성된다는 사실.
+        // 뒤에 prior 절, LLM 근거 문장, 검증 전 접미가 온다 — 기계 절은 "어떻게"만
+        // 말하고 근거 제시로 읽혀서는 안 된다.
+        const delta = round3(r.weight - evenSharePct);
+        const weightOrigin =
+          r.weight === 0
+            ? "명시적 0% — 모델이 이 권역을 다루지 않는다고 응답"
+            : allocExcerpts.length
+              ? "웹 발췌 맥락 기반 LLM 추정"
+              : "발췌 없음 — 맥락 없이 LLM 추정";
+        // prior 절(design §6.3) — 인용인지 조정인지, 얼마나 벗어났는지. 근거가
+        // 붙지 않은 임계 초과 이탈은 "근거 미제시"라고 값 옆에서 말한다.
+        const priorClause =
+          a?.priorWeight !== undefined && a.weightDeviationPp !== undefined
+            ? a.weightBasis === "prior"
+              ? ` · 외부 prior 인용 — ${regionPrior.selected?.label ?? "prior"} ${a.priorWeight}%`
+              : ` · 외부 prior ${a.priorWeight}% 대비 ${a.weightDeviationPp > 0 ? "+" : ""}${a.weightDeviationPp}%p(${a.weightBasis === "model_unexplained" ? "근거 미제시" : "모델 조정"})`
+            : "";
+        r.adjustment =
+          `기계 산출: 가중치 ${r.weight}% — 균등 분배 ${evenSharePct}% 대비 ${delta === 0 ? "동일" : `${delta > 0 ? "+" : ""}${delta}%p`}` +
+          ` · ${weightOrigin}` +
+          priorClause +
+          ` · 앵커 $${anchorTotal.toFixed(2)}B × 가중치×믹스로 기준선 셀 구성(소수 3자리 반올림)` +
+          ` — ${modelAdjustment[r.code]} — 검증 전`;
+      }
+      return { regions: built, structure, application, rawWeightSum };
+    };
+    let materialized = materialize(allocation);
+    // 근거 재질의 — 1회(design §5.4 V4 / D12). 대상은 (1) 임계 초과 편차에 실질
+    // 근거가 없는 권역, (2) 총 변동이 임계를 넘었는데 전체 구조 근거가 없는 경우.
+    // 두 번째 응답도 사용 불가면 **첫 배분을 유지**한다 — prior로 스냅하지 않고
+    // 값을 수선하지도 않는다. 스냅은 "모델이 X라고 했다"와 "prior가 X다"를
+    // 뒤섞는다(D12).
+    let reasonReaskOutcome: "not_needed" | "improved" | "unusable_reply" = "not_needed";
+    const needsReask = (): boolean =>
+      materialized.application.missingJustification.length > 0 ||
+      materialized.application.deviation.totalVariationUnexplained;
+    if (needsReask()) {
+      const reaskNote = buildReasonReaskNote(
+        materialized.application.missingJustification,
+        materialized.application.deviation.totalVariationUnexplained
+          ? materialized.application.deviation.totalVariationPp
+          : undefined,
+      );
+      const reread = readAllocation(await askJsonTracked(industry, baseAllocationInstruction + reaskNote));
+      if (reread.ok) {
+        materialized = materialize(reread);
+        reasonReaskOutcome = "improved";
+      } else {
+        reasonReaskOutcome = "unusable_reply";
+      }
+    }
+    const { regions, structure, application: priorApplication, rawWeightSum } = materialized;
+    // 편차 기록을 prior 블록에 붙인다 — 버전 스냅샷과 함께 가는 유일한 자리(§4.2).
+    regionPrior.deviation = priorApplication.deviation;
+    // V6 — 퇴화 거부(design §7 D15): 모든 권역 가중치가 반올림 안에서 같고, 권역
+    // 간 세그먼트 믹스가 동일하고, **명명된 출처의 근거가 없으면** 저장을 거부한다.
+    // 그 화면이 정확히 관측된 결함의 서명이고, 근거 없는 균등은 값이 아니라 결함이다.
+    // 명명 출처의 genuinely-equal 분해는 통과한다(증거가 숫자를 가른다 — D15).
+    if (detectUniformFallback({ regions, segments: segs, anchor: { regionPrior } })) {
+      throw new Error(
+        "권역 배분 저장 거부 — 모든 권역 가중치가 균등하고 세그먼트 믹스가 동일한데 이를 뒷받침하는 명명 출처가 없다(design 2026-12-14-region-share-benchmark-prior §7 D15) — 재분석 필요",
+      );
     }
     const s3 = await summarize(
       industry,
@@ -1493,13 +1681,27 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         ? ` — 명시적 0% 가중치 권역 ${allocation.zeroWeightRegions.length}개(${allocation.zeroWeightRegions.join(", ")})`
         : "") +
       " · 가중치×믹스로 기준선 셀 구성(step 4 별도 기준선 제안 없음)";
+    // 권역 prior 상태(기계 사실, design §6.4) — 요약이 prior 유무·출처·편차를 말한다.
+    s3.summary += regionPriorSummaryLine(regionPrior, priorApplication.deviation);
+    if (reasonReaskOutcome === "improved") {
+      s3.summary += " — 근거 누락으로 권역 배분 1회 재질의(재응답 반영)";
+    } else if (reasonReaskOutcome === "unusable_reply") {
+      s3.summary += " — 근거 누락 재질의 1회 결과 사용 불가 — 첫 배분 유지(근거 미제시 권역은 표시됨)";
+    }
     // 맥락 부재 투명성 — 발췌가 비면(검색 실패·쿼터 초과) 이 산업에서는 접지가
     // 작동하지 않았다는 사실을 밝힌다. 발췌가 있으면 이 문구는 없다.
     if (!allocExcerpts.length) s3.summary += " 권역 배분 근거 발췌 없음 — 맥락 없이 추정됨";
     stepSummaries.push({
       step: 3,
       ...s3,
-      pendingInputs: ["인접 공시시장 프록시로 가중치 검증", "세그먼트 믹스 보정 근거 기록"],
+      pendingInputs: [
+        "인접 공시시장 프록시로 가중치 검증",
+        "세그먼트 믹스 보정 근거 기록",
+        ...(regionPrior.state === "conflict" ? ["권역 prior 불일치 — 사람 판정"] : []),
+        ...(priorApplication.regions.some((r) => r.weightBasis === "model_unexplained")
+          ? ["권역 prior 이탈 근거 보완"]
+          : []),
+      ],
     });
 
     // ── Step 4: per-cell baselines + CAGRs + band overrides ──
@@ -2225,6 +2427,11 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     const finalLimitations = limitations.length
       ? limitations
       : ["기준 시장규모 미확정(2단계 수동 입력 대기)", "배분과 CAGR은 LLM 추정 — 소스 대조 전"];
+    // 기계 한계 문장 부착 (design 2026-12-14-region-share-benchmark-prior §6.4) —
+    // prior가 없거나 불일치면 그 사실은 LLM 문장 목록에 맡길 수 없다(모델은 자기
+    // 근거의 부재를 말하지 않는다). 깨끗한 선택이면 경고할 것이 없다.
+    const priorLimitation = regionPriorLimitation(regionPrior);
+    if (priorLimitation) finalLimitations.push(priorLimitation);
     const s7 = await summarize(industry, 7, "분석 한계 목록", `${finalLimitations.length}개 한계 등록.`);
     stepSummaries.push({ step: 7, ...s7, pendingInputs: [] });
 
@@ -2272,7 +2479,19 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
             note: `웹 검색 ${anchorWebGroundedCount}건 기반 — 원문 확인 전`,
           }
         : { section: "기준 시장규모 (앵커)", grade: "C", note: "LLM 추정 다중 소스 — 벤더 리포트 원문 대조 전" },
-      { section: "권역·세그먼트 배분", grade: "C-", note: "LLM 추정 배분 — 공시 프록시 검증 전" },
+      // 권역·세그먼트 배분 등급 (design 2026-12-14-region-share-benchmark-prior
+      // §6.4 / D16): prior를 한 출처에서 채택했고 불일치가 없으면 한 계단 상승
+      // (`C-` → `B-`), 그 밖(conflict·none)은 `C-` 유지. 근거가 붙은 층과 안 붙은
+      // 층이 같은 등급이면 등급이 아무것도 말하지 않는다. 웹 스니펫은 미검증이므로
+      // B-가 상한이다(A 불가).
+      regionPrior.state === "selected"
+        ? {
+            section: "권역·세그먼트 배분",
+            grade: "B-",
+            note: `웹 검색 ${regionPrior.pool.admissible}건 권역 분해 기반(${regionPrior.selected?.label ?? "출처"}) — 원문 확인 전`,
+          }
+        : { section: "권역·세그먼트 배분", grade: "C-", note: "LLM 추정 배분 — 공시 프록시 검증 전" },
+
       growthExcerpts.length > 0
         ? { section: "셀별 CAGR", grade: "C", note: `웹 검색 ${growthExcerpts.length}건 기반 — 원문 확인 전` }
         : { section: "셀별 CAGR", grade: "C-", note: "LLM 추정 — 소스 근거 입력 전" },
@@ -2331,6 +2550,11 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         sources: anchorSources,
         total: anchorTotal,
         ...(anchorExternalReferenceMatch ? { externalReferenceMatch: anchorExternalReferenceMatch } : {}),
+        // 권역 prior 하강 기록 (design 2026-12-14-region-share-benchmark-prior §4.2)
+        // — 매트릭스 페이로드가 이미 버전 불변 스냅샷이므로 "이 버전이 무엇을 근거로
+        // 삼았는지"도 그 스냅샷과 함께 간다. 별도 테이블이면 버전과 prior의 짝이
+        // 시간이 지나 어긋난다.
+        regionPrior,
       },
       segments: segs,
       regions,

@@ -131,5 +131,11 @@ function storedMatrixAxes(payload: unknown): { matrix: Partial<SizingMatrix>; re
 function uniformFallbackOf(payload: unknown): UniformFallbackFinding | null {
   const axes = storedMatrixAxes(payload);
   if (!axes) return null;
-  return detectUniformFallback({ regions: axes.regions, segments: axes.matrix.segments ?? [] });
+  return detectUniformFallback({
+    regions: axes.regions,
+    segments: axes.matrix.segments ?? [],
+    // 명명 출처의 genuinely-equal 분해를 폴백으로 오표시하지 않기 위해 prior 블록을
+    // 함께 넘긴다(design 2026-12-14-region-share-benchmark-prior §10 D15).
+    ...(axes.matrix.anchor ? { anchor: { regionPrior: axes.matrix.anchor.regionPrior } } : {}),
+  });
 }

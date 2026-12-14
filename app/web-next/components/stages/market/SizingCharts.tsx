@@ -190,73 +190,142 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
   const t = useTranslations("stages.s1.sizingCharts");
   const tc = useTranslations("common");
   const segs = segmentsOf(matrix);
+  // 권역 prior (design 2026-12-14-region-share-benchmark-prior §6). 필드 **부재**는
+  // 규칙 이전 버전이므로 prior 열·라벨을 아예 렌더하지 않는다(D13/R8) — 부재를
+  // `none`으로 읽으면 과거 매트릭스에 거짓 라벨이 붙는다. `state: "none"`은 규칙
+  // 이후 근거 없음이고, 그때는 prior 열 대신 상태 문장이 선다.
+  const prior = matrix.anchor?.regionPrior;
+  const hasPriorColumn = prior?.state === "selected" || prior?.state === "conflict";
+  const priorLabel = prior?.selected?.label ?? "";
+  const priorYear = prior?.selected?.year ?? null;
+  const conflict = prior?.conflictWith?.[0];
+  const headLabel =
+    prior?.state === "selected"
+      ? t("regionPriorSelectedHead", { p1: priorLabel, p2: priorYear ?? "" })
+      : prior?.state === "conflict"
+        ? t("regionPriorConflictHead", {
+            p1: priorLabel,
+            p2: conflict?.label ?? "",
+            p3: conflict?.maxGapPp ?? 0,
+          })
+        : prior?.state === "none"
+          ? t("regionPriorNoneHead")
+          : null;
+  const fmtPp = (v: number): string => `${v > 0 ? "+" : ""}${Math.round(v * 10) / 10}%p`;
   return (
-    // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
-    <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
-      <table className="data-table mt-3" aria-label={t("regionSegmentAllocationTable")}>
-        <caption className="sr-only">{t("regionSegmentAllocationAnd2026")}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{tc("region")}</th>
-            <th scope="col">{tc("weight")}</th>
-            {segs.map((seg) => (
-              <th key={seg.code} scope="col">
-                {seg.label}
-              </th>
-            ))}
-            <th scope="col">2026 ($B)</th>
-            <th scope="col">{t("keyAdjustments")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {matrix.regions.map((r) => (
-            <tr key={r.code}>
-              <td className="font-semibold">
-                {r.label}
-                {/* 퇴화·폴백 표식 (design 2026-12-11-region-degeneracy-detection) —
-                    라벨 옆 작은 뮤트 칩; 숫자 셀은 건드리지 않는다. 필드가 없는
-                    기존 저장 매트릭스는 칩 없이 그대로 렌더링된다. 퇴화 그룹과
-                    폴백이 겹치면 퇴화 라벨 하나만 표시한다(치프 2개 혼잡 방지). */}
-                {(r.degenerateWith?.length || r.valueOrigin === "fallback") && (
-                  <span className="status-chip status-not-started ml-1">
-                    {r.degenerateWith?.length ? t("degenerateTieFlag") : t("fallbackValueFlag")}
-                  </span>
-                )}
-              </td>
-              <td className="tabular-nums">{r.weight}%</td>
+    <>
+      {headLabel && (
+        <p
+          className="mt-3 text-[length:var(--fs-caption)]"
+          data-testid="region-prior-head"
+          role={prior?.state === "none" ? "status" : undefined}
+        >
+          {headLabel}
+          {prior?.state === "none" && (
+            <span className="block text-[color:var(--muted-fg)]">
+              {t("regionPriorNoneBody", {
+                p1: prior.pool.evidenceSources,
+                p2: prior.pool.withSplit,
+              })}
+            </span>
+          )}
+        </p>
+      )}
+      {hasPriorColumn && (
+        <p className="mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+          {t("regionPriorCitationNotice", { p1: priorLabel })}
+        </p>
+      )}
+      {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
+      <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+        <table className="data-table mt-3" aria-label={t("regionSegmentAllocationTable")}>
+          <caption className="sr-only">{t("regionSegmentAllocationAnd2026")}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{tc("region")}</th>
+              {/* 열 순서: 권역 · 외부 prior · 모델 추정 · 차이 · 세그먼트… (design §6.1).
+                  prior가 없으면 칸 자체를 렌더하지 않는다 — 빈 열은 0으로 읽힌다. */}
+              {hasPriorColumn && <th scope="col">{t("regionPriorColumn", { p1: priorLabel })}</th>}
+              <th scope="col">{t("modelEstimateColumn")}</th>
+              {hasPriorColumn && <th scope="col">{t("differenceColumn")}</th>}
               {segs.map((seg) => (
-                <td key={seg.code} className="tabular-nums">
-                  {r.mix[seg.code] ?? 0}%
-                </td>
+                <th key={seg.code} scope="col">
+                  {seg.label}
+                </th>
               ))}
-              <td className="tabular-nums">{regionTotal(matrix, r.code, 0).toFixed(3)}</td>
-              <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{r.adjustment}</td>
+              <th scope="col">2026 ($B)</th>
+              <th scope="col">{t("keyAdjustments")}</th>
             </tr>
-          ))}
-          <tr className="row-selected">
-            <td className="font-semibold">{t("global")}</td>
-            <td className="tabular-nums">100%</td>
-            {(() => {
-              const g = global2026(matrix);
-              return (
-                <>
-                  {segs.map((seg) => (
-                    <td key={seg.code} className="tabular-nums">
-                      {Math.round(((g[seg.code] ?? 0) / g.total) * 1000) / 10}%
-                    </td>
-                  ))}
-                  <td className="tabular-nums font-semibold">
-                    {g.total.toFixed(2)} {t("anchor")}
-                    {fmtBillions(matrix.anchor.total)})
+          </thead>
+          <tbody>
+            {matrix.regions.map((r) => (
+              <tr key={r.code}>
+                <td className="font-semibold">
+                  {r.label}
+                  {/* 퇴화·폴백 표식 (design 2026-12-11-region-degeneracy-detection) —
+                      라벨 옆 작은 뮤트 칩; 숫자 셀은 건드리지 않는다. 필드가 없는
+                      기존 저장 매트릭스는 칩 없이 그대로 렌더링된다. 퇴화 그룹과
+                      폴백이 겹치면 퇴화 라벨 하나만 표시한다(치프 2개 혼잡 방지). */}
+                  {(r.degenerateWith?.length || r.valueOrigin === "fallback") && (
+                    <span className="status-chip status-not-started ml-1">
+                      {r.degenerateWith?.length ? t("degenerateTieFlag") : t("fallbackValueFlag")}
+                    </span>
+                  )}
+                  {/* 근거 미제시 칩 (design 2026-12-14-region-share-benchmark-prior §6.1)
+                      — prior 대비 임계를 넘게 벗어났는데 근거가 없는 권역. 숫자 셀은
+                      건드리지 않고 기존 폴백·퇴화 칩과 같은 자리·같은 규율을 따른다. */}
+                  {r.weightBasis === "model_unexplained" && (
+                    <span className="status-chip status-not-started ml-1">{t("unexplainedDeviationFlag")}</span>
+                  )}
+                  {r.weightBasis === "ungrounded" && (
+                    <span className="status-chip status-not-started ml-1">{t("ungroundedWeightFlag")}</span>
+                  )}
+                </td>
+                {hasPriorColumn && (
+                  <td className="tabular-nums">{r.priorWeight !== undefined ? `${r.priorWeight}%` : "—"}</td>
+                )}
+                <td className="tabular-nums">{r.weight}%</td>
+                {hasPriorColumn && (
+                  <td className="tabular-nums">
+                    {r.weightDeviationPp !== undefined ? fmtPp(r.weightDeviationPp) : "—"}
                   </td>
-                </>
-              );
-            })()}
-            <td />
-          </tr>
-        </tbody>
-      </table>
-    </div>
+                )}
+                {segs.map((seg) => (
+                  <td key={seg.code} className="tabular-nums">
+                    {r.mix[seg.code] ?? 0}%
+                  </td>
+                ))}
+                <td className="tabular-nums">{regionTotal(matrix, r.code, 0).toFixed(3)}</td>
+                <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{r.adjustment}</td>
+              </tr>
+            ))}
+            <tr className="row-selected">
+              <td className="font-semibold">{t("global")}</td>
+              {hasPriorColumn && <td className="tabular-nums">100%</td>}
+              <td className="tabular-nums">100%</td>
+              {hasPriorColumn && <td />}
+              {(() => {
+                const g = global2026(matrix);
+                return (
+                  <>
+                    {segs.map((seg) => (
+                      <td key={seg.code} className="tabular-nums">
+                        {Math.round(((g[seg.code] ?? 0) / g.total) * 1000) / 10}%
+                      </td>
+                    ))}
+                    <td className="tabular-nums font-semibold">
+                      {g.total.toFixed(2)} {t("anchor")}
+                      {fmtBillions(matrix.anchor.total)})
+                    </td>
+                  </>
+                );
+              })()}
+              <td />
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

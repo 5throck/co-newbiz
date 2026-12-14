@@ -177,27 +177,34 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
   // this stub omits and fall back exactly like the offline (null) path does.
   // Step 4 no longer proposes baselines (cells derive from the step-3 weights),
   // so the stub carries `regions` + `cagr` only; `weight` overrides the step-3 table.
-  const stubCompletion = (weight?: number) => ({
-    position: "midstream",
-    note: "스텁 — 가치사슬 위치 고정",
-    relatedIndustries: [],
-    segments: [
-      { code: "seg_a", label: "세그먼트A" },
-      { code: "seg_b", label: "세그먼트B" },
-    ],
-    sources: [{ label: "스텁 소스", estimate: 12, status: "consensus", methodology: "테스트 고정 앵커" }],
-    regions:
-      weight === undefined
-        ? REGION_CODES.map((r) => ({
-            code: r,
-            weight: 100 / 6,
-            mix: { seg_a: 50, seg_b: 50 },
-            adjustment: "스텁 배분",
-          }))
-        : REGION_CODES.map((r) => ({ code: r, weight, mix: { seg_a: 50, seg_b: 50 }, adjustment: "스텁 배분" })),
-    cagr: Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 0.05, seg_b: 0.05 }])),
-    overrides: [],
-  });
+  // design 2026-12-14-region-share-benchmark-prior §7 D15 — 권역 가중치가 전부 같고
+  // (반올림 안에서) 권역 간 믹스가 동일하며 이를 뒷받침하는 명명 출처가 없는 표는
+  // 이제 **저장되지 않는다**. 스텁의 기본형은 "건전한 표"여야 하므로 권역마다 다른
+  // 가중치를 쓴다(인자 평균 1.0 → 합 100 유지). 등가중 표 자체를 고정하는 테스트는
+  // 근거(명명 출처의 균등 분해)를 함께 대야 통과한다.
+  const STUB_WEIGHT_FACTORS = [1.6, 1.3, 1.0, 0.85, 0.7, 0.55];
+  const round2 = (v: number): number => Math.round(v * 100) / 100;
+  const stubCompletion = (weight?: number) => {
+    const base = weight ?? 100 / REGION_CODES.length;
+    return {
+      position: "midstream",
+      note: "스텁 — 가치사슬 위치 고정",
+      relatedIndustries: [],
+      segments: [
+        { code: "seg_a", label: "세그먼트A" },
+        { code: "seg_b", label: "세그먼트B" },
+      ],
+      sources: [{ label: "스텁 소스", estimate: 12, status: "consensus", methodology: "테스트 고정 앵커" }],
+      regions: REGION_CODES.map((r, i) => ({
+        code: r,
+        weight: round2(base * STUB_WEIGHT_FACTORS[i]),
+        mix: { seg_a: 50, seg_b: 50 },
+        adjustment: "스텁 배분",
+      })),
+      cagr: Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 0.05, seg_b: 0.05 }])),
+      overrides: [],
+    };
+  };
 
   const insertAnalysis = (nameKo: string): string => {
     const indId = ulid();
@@ -352,7 +359,10 @@ describe("runSizingPipeline — 결정 2: 보호 모드 실패·미설정 시작
   });
   const db = () => getDb(TEST_DB_PATH);
 
-  // 건강한 완성형 — 6 권역 × 균등 100/6 × 50/50 → 셀 $1.0B, 앵커 $12B(결정 3 점검 통과).
+  // 건강한 완성형 — 6 권역 × 서로 다른 가중치(합 100) × 50/50, 앵커 $12B(결정 3 점검
+  // 통과). 등가중(100/6) 표는 design 2026-12-14-region-share-benchmark-prior §7 D15로
+  // 근거 없이는 저장되지 않으므로, "건강한 완성형"은 더 이상 등가중이 아니다.
+  const GUARD_WEIGHT_FACTORS = [1.6, 1.3, 1.0, 0.85, 0.7, 0.55];
   const stubCompletion = () => ({
     position: "midstream",
     note: "스텁 — 가치사슬 위치 고정",
@@ -362,9 +372,9 @@ describe("runSizingPipeline — 결정 2: 보호 모드 실패·미설정 시작
       { code: "seg_b", label: "세그먼트B" },
     ],
     sources: [{ label: "스텁 소스", estimate: 12, status: "consensus", methodology: "테스트 고정 앵커" }],
-    regions: REGION_CODES.map((r) => ({
+    regions: REGION_CODES.map((r, i) => ({
       code: r,
-      weight: 100 / 6,
+      weight: Math.round((100 / REGION_CODES.length) * GUARD_WEIGHT_FACTORS[i] * 100) / 100,
       mix: { seg_a: 50, seg_b: 50 },
       adjustment: "스텁 배분",
     })),
@@ -691,27 +701,34 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
   // cells × $1.0B = the $12B anchor, every cell CAGR 0.05 → our CAGR 5.0%.
   // `weight` overrides the step-3 table exactly like the guard describe's stub —
   // step 4 no longer proposes baselines, so the completion carries none.
-  const stubCompletion = (weight?: number) => ({
-    position: "midstream",
-    note: "스텁 — 가치사슬 위치 고정",
-    relatedIndustries: [],
-    segments: [
-      { code: "seg_a", label: "세그먼트A" },
-      { code: "seg_b", label: "세그먼트B" },
-    ],
-    sources: [{ label: "스텁 소스", estimate: 12, status: "consensus", methodology: "테스트 고정 앵커" }],
-    regions:
-      weight === undefined
-        ? REGION_CODES.map((r) => ({
-            code: r,
-            weight: 100 / 6,
-            mix: { seg_a: 50, seg_b: 50 },
-            adjustment: "스텁 배분",
-          }))
-        : REGION_CODES.map((r) => ({ code: r, weight, mix: { seg_a: 50, seg_b: 50 }, adjustment: "스텁 배분" })),
-    cagr: Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 0.05, seg_b: 0.05 }])),
-    overrides: [],
-  });
+  // design 2026-12-14-region-share-benchmark-prior §7 D15 — 권역 가중치가 전부 같고
+  // (반올림 안에서) 권역 간 믹스가 동일하며 이를 뒷받침하는 명명 출처가 없는 표는
+  // 이제 **저장되지 않는다**. 스텁의 기본형은 "건전한 표"여야 하므로 권역마다 다른
+  // 가중치를 쓴다(인자 평균 1.0 → 합 100 유지). 등가중 표 자체를 고정하는 테스트는
+  // 근거(명명 출처의 균등 분해)를 함께 대야 통과한다.
+  const STUB_WEIGHT_FACTORS = [1.6, 1.3, 1.0, 0.85, 0.7, 0.55];
+  const round2 = (v: number): number => Math.round(v * 100) / 100;
+  const stubCompletion = (weight?: number) => {
+    const base = weight ?? 100 / REGION_CODES.length;
+    return {
+      position: "midstream",
+      note: "스텁 — 가치사슬 위치 고정",
+      relatedIndustries: [],
+      segments: [
+        { code: "seg_a", label: "세그먼트A" },
+        { code: "seg_b", label: "세그먼트B" },
+      ],
+      sources: [{ label: "스텁 소스", estimate: 12, status: "consensus", methodology: "테스트 고정 앵커" }],
+      regions: REGION_CODES.map((r, i) => ({
+        code: r,
+        weight: round2(base * STUB_WEIGHT_FACTORS[i]),
+        mix: { seg_a: 50, seg_b: 50 },
+        adjustment: "스텁 배분",
+      })),
+      cagr: Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 0.05, seg_b: 0.05 }])),
+      overrides: [],
+    };
+  };
 
   // Previous completed version carrying the calibration block the rerun reads
   // (gap + bottom-up CAGR basis). The analysis itself is 'completed' — that is

@@ -2461,6 +2461,15 @@
       "review_notes": "User approval 2026-12-13 (DEC-20261213-04): design approved, negative CAGR cells included (D3 reversed — no sign filter), sensitivity route an explicit non-goal. Implemented in the same PR #1143 as the pure helper weightedMeanCagrOfCells in app/web-next/lib/market-sizing.ts, the demandLine swap in app/web-next/lib/market-sizing-pipeline.ts, one honesty sentence when any included cell is at or below zero, and tests/unit/demand-growth-weighted-mean.test.ts plus two pipeline-level tests. Status flipped approved → implemented on 2026-12-14 with this evidence."
     },
     {
+      "id": "2026-12-14-region-share-benchmark-prior-design",
+      "title": "region share benchmark prior design",
+      "file": "docs/designs/2026-12-14-region-share-benchmark-prior-design.md",
+      "status": "proposed",
+      "source": "manual",
+      "created": "2026-12-14",
+      "last_updated": "2026-12-14"
+    },
+    {
       "id": "design-checklist",
       "title": "DESIGN CHECKLIST",
       "file": "docs/designs/DESIGN-CHECKLIST.md",
