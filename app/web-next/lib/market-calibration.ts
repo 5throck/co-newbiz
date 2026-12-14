@@ -7,6 +7,7 @@ import type { getDb } from "../../../db/client.ts";
 type Db = ReturnType<typeof getDb>;
 import { appendAudit } from "../../../db/lib/access-control.ts";
 import { CONVERGENCE_GOAL_PCT } from "./market-reference-staleness.ts";
+import { formatPct, pctPoints } from "./format.ts";
 
 /** 수렴 목표선 — 상수 본체는 클라이언트에서도 쓰는
  * market-reference-staleness.ts에 있다(design
@@ -374,25 +375,30 @@ export function buildCalibrationConstraints(input: {
 }): string {
   const parts: string[] = [];
   if (input.externalCagrPct !== null && input.externalCagrPct > 0) {
-    parts.push(`외부 참조 성장률: 연평균 ${input.externalCagrPct.toFixed(1)}% (사람이 출처를 확인한 참조치)`);
+    parts.push(
+      `외부 참조 성장률: 연평균 ${formatPct(input.externalCagrPct, { unit: "percent" })} (사람이 출처를 확인한 참조치)`,
+    );
   }
   if (input.previousGapPct !== null) {
-    parts.push(`이전 버전의 외부 참조 대비 격차: ${input.previousGapPct}%`);
+    parts.push(`이전 버전의 외부 참조 대비 격차: ${formatPct(input.previousGapPct, { unit: "percent" })}`);
   }
   if (input.acceptedDrivers.length > 0) {
     const drivers = input.acceptedDrivers
-      .map((d) => `${d.driver}(${d.direction === "upside" ? "상승" : "하강"} 요인, CAGR ±${d.impact_pct.toFixed(1)}%p)`)
+      .map(
+        (d) =>
+          `${d.driver}(${d.direction === "upside" ? "상승" : "하강"} 요인, CAGR ±${pctPoints(d.impact_pct, { unit: "percent" })})`,
+      )
       .join(", ");
     parts.push(`사람이 수용한 보정 드라이버: ${drivers}`);
   }
   if (input.sweepView) {
     const s = input.sweepView;
     parts.push(
-      `최신 몬테카를로 스윕 (seed 고정, ${s.sampleCount}표본): 수용 드라이버 조합의 ${(s.feasibleRatio * 100).toFixed(1)}%가 ${s.goalPct}%선 이내 수렴 가능 — 격차 P50 ${s.p50GapPct}% / P90 ${s.p90GapPct}%`,
+      `최신 몬테카를로 스윕 (seed 고정, ${s.sampleCount}표본): 수용 드라이버 조합의 ${formatPct(s.feasibleRatio)}가 ${formatPct(s.goalPct, { unit: "percent" })}선 이내 수렴 가능 — 격차 P50 ${formatPct(s.p50GapPct, { unit: "percent" })} / P90 ${formatPct(s.p90GapPct, { unit: "percent" })}`,
     );
     if (s.topDrivers.length > 0) {
       parts.push(
-        `상위 기여 드라이버: ${s.topDrivers.map((d) => `${d.driver} 기여 P50 ±${d.p50.toFixed(1)}%p`).join(", ")}`,
+        `상위 기여 드라이버: ${s.topDrivers.map((d) => `${d.driver} 기여 P50 ±${pctPoints(d.p50, { unit: "percent" })}`).join(", ")}`,
       );
     }
     parts.push("이 조합의 상한 기여를 셀별 CAGR 산출에 우선 반영하고, 잔여 격차의 근거를 제시하세요");

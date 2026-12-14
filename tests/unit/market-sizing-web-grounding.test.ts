@@ -269,7 +269,7 @@ describe("resolveTopDownConsensus — 우선순위(기록 참조 > 웹 추출 > 
     expect(td.toleranceNote).toContain("원문 출처 미확인");
     expect(td.toleranceNote).toContain("내부 정합성 확인으로만 사용(독립 검증 아님)");
     expect(td.toleranceNote).not.toContain("사람이 기록한");
-    expect(td.summaryLabel).toBe("8.7% (기록된 외부 참조)");
+    expect(td.summaryLabel).toBe("8.70% (기록된 외부 참조)");
     expect(td.source).toEqual({ label: "Gartner 전망", url: "https://example.com/gartner", origin: "llm_prior" });
   });
 
@@ -290,7 +290,7 @@ describe("resolveTopDownConsensus — 우선순위(기록 참조 > 웹 추출 > 
       webExtraction: { cagrPct: 7.26, sourceLabel: "웹 출처", sourceUrl: "https://example.com/w" },
     });
     expect(td.topDownCagr).toBe(7.3);
-    expect(td.summaryLabel).toBe("7.3% (웹 검색 추출)");
+    expect(td.summaryLabel).toBe("7.30% (웹 검색 추출)");
     expect(td.toleranceNote).toContain("웹 검색 발췌에서 추출한 값(웹 출처)");
     expect(td.toleranceNote).toContain("원문 확인 전");
     expect(td.source).toEqual({ label: "웹 출처", url: "https://example.com/w", origin: "web_research" });
@@ -303,7 +303,7 @@ describe("resolveTopDownConsensus — 우선순위(기록 참조 > 웹 추출 > 
       llmSourceLabel: "글로벌 기관 전망 평균",
     });
     expect(td.topDownCagr).toBe(8);
-    expect(td.summaryLabel).toBe("8.0%");
+    expect(td.summaryLabel).toBe("8.00%");
     expect(td.toleranceNote).toBe(
       "탑다운 컨센서스는 LLM 지식 기반 추정 — 원문 출처 확인 전. 내부 정합성 확인으로만 사용(독립 검증 아님).",
     );
@@ -1073,7 +1073,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(prompt).toContain("[수요 측 근거");
     expect(prompt).toContain("수요처 스텁 산업");
     expect(prompt).toContain("[보정 제약 — v2 루프]");
-    expect(prompt).toContain("외부 참조 성장률: 연평균 8.7%");
+    expect(prompt).toContain("외부 참조 성장률: 연평균 8.70%");
     // 프롬프트 계약 — adjustment는 실제 근거(수요처 지리·보정 드라이버·발췌 [n])를 요구한다.
     expect(prompt).toContain("어느 수요처(전방) 산업의 지리, 어느 보정 드라이버, 또는 어느 발췌 [n]에 기댔지");
     expect(prompt).toContain("계약 위반");
@@ -1120,7 +1120,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     }
     // 노트의 가중치는 정규화 뒤 값이다 — 합계 100이므로 정규화 없이 원문 그대로.
     expect(regions.find((r) => r.code === "europe")?.adjustment).toContain(
-      "기계 산출: 가중치 14% — 앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정 · 발췌 없음 — 맥락 없이 LLM 추정",
+      "기계 산출: 가중치 14.00% — 앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정 · 발췌 없음 — 맥락 없이 LLM 추정",
     );
     // 근거처럼 읽히는 구 자리표시자("LLM 추정 배분")는 adjustment 필드에 더 이상 없다.
     expect(regions.every((r) => !r.adjustment.includes("LLM 추정 배분"))).toBe(true);
@@ -1451,13 +1451,13 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     }
     const s3_102 = p102.stepSummaries.find((s) => s.step === 3);
     expect(s3_102?.summary).toContain(
-      " 기계 산출: 가중치 합계 102% · 102≠100 — 0.980 배율로 정규화 후 셀 구성 · 가중치×믹스로 기준선 셀 구성(step 4 별도 기준선 제안 없음)",
+      " 기계 산출: 가중치 합계 102.00% · 102≠100 — 0.980 배율로 정규화 후 셀 구성 · 가중치×믹스로 기준선 셀 구성(step 4 별도 기준선 제안 없음)",
     );
     // Σ = 87 — 다른 배율.
     const w87 = { china: 23, apac_ex_china: 16, north_america: 13, europe: 10, mea: 8, latam_row: 17 };
     const p87 = await run(w87, "가중치 합계 87 스텁 산업");
     const s3_87 = p87.stepSummaries.find((s) => s.step === 3);
-    expect(s3_87?.summary).toContain(" 기계 산출: 가중치 합계 87% · 87≠100 — 1.149 배율로 정규화 후 셀 구성");
+    expect(s3_87?.summary).toContain(" 기계 산출: 가중치 합계 87.00% · 87≠100 — 1.149 배율로 정규화 후 셀 구성");
     expect((p87.matrix.regions as StoredRegion[]).find((r) => r.code === "china")?.weight).toBeCloseTo(
       (23 / 87) * 100,
       3,
@@ -1466,7 +1466,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const p100 = await run(cleanWeights, "가중치 합계 100 스텁 산업");
     const s3_100 = p100.stepSummaries.find((s) => s.step === 3);
     expect(s3_100?.summary).toContain(
-      " 기계 산출: 가중치 합계 100% · 가중치×믹스로 기준선 셀 구성(step 4 별도 기준선 제안 없음)",
+      " 기계 산출: 가중치 합계 100.00% · 가중치×믹스로 기준선 셀 구성(step 4 별도 기준선 제안 없음)",
     );
     expect(s3_100?.summary).not.toContain("정규화");
     // 균등 prior 폴백 문구는 어떤 실행에서도 나오지 않는다.
@@ -1963,7 +1963,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       expect(prompt).toContain("[수요 측 근거");
       expect(prompt).toContain("가중 평균 수요처 산업");
       expect(prompt).toContain("시장규모 $11.00B");
-      expect(prompt).toContain("성장률 3.9%");
+      expect(prompt).toContain("성장률 3.91%");
       // 방법 표기 — 무엇으로 가중했고 부호 필터가 없다는 사실을 블록 머리가 밝힌다.
       expect(prompt).toContain("가중한 평균입니다");
       expect(prompt).toContain("baseline2026");
@@ -1971,8 +1971,8 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       // 축소 세그먼트를 포함한 사실 — 혼합 부호 평균을 성장률로 오독하지 않게 한다.
       expect(prompt).toContain("0% 이하(축소) 세그먼트가 있어 그 무게만큼 평균이 낮아집니다");
       // 무가중 평균(양수만 8.7% / 전셀 5.5%)이 남은 경로가 없다.
-      expect(prompt).not.toContain("성장률 8.7%");
-      expect(prompt).not.toContain("성장률 5.5%");
+      expect(prompt).not.toContain("성장률 8.70%");
+      expect(prompt).not.toContain("성장률 5.50%");
     }
   });
 
@@ -1990,7 +1990,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(prompt).toContain("시장규모 $5.50B");
     expect(prompt).toContain("성장률 미측정(가중할 2026년 셀 없음)");
     // 가중치가 없으므로 단순 평균으로 되돌아가지도, 축소 문장을 붙이지도 않는다.
-    expect(prompt).not.toContain("성장률 7.0%");
+    expect(prompt).not.toContain("성장률 7.00%");
     expect(prompt).not.toContain("0% 이하(축소) 세그먼트");
   });
 
@@ -2003,7 +2003,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const withExcerpts = payloadOf(aid).matrix.regions as StoredRegion[];
     const china = withExcerpts.find((r) => r.code === "china")?.adjustment ?? "";
     expect(china).toMatch(
-      /^기계 산출: 가중치 30% — 앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정 · 웹 발췌 맥락 기반 LLM 추정 · 앵커 \$[\d.]+B × 가중치×믹스로 기준선 셀 구성\(소수 3자리 반올림\) — 스텁 배분 — 검증 전$/,
+      /^기계 산출: 가중치 30.00% — 앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정 · 웹 발췌 맥락 기반 LLM 추정 · 앵커 \$[\d.]+B × 가중치×믹스로 기준선 셀 구성\(소수 3자리 반올림\) — 스텁 배분 — 검증 전$/,
     );
     expect(withExcerpts.find((r) => r.code === "latam_row")?.adjustment).toContain(
       "외부 벤치마크 없음 — 모델 추정 · 웹 발췌 맥락 기반",
@@ -2023,7 +2023,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     await expect(runSizingPipeline(db, aid2)).resolves.toBeUndefined();
     const noExcerpts = payloadOf(aid2).matrix.regions as StoredRegion[];
     expect(noExcerpts.find((r) => r.code === "china")?.adjustment).toContain(
-      "기계 산출: 가중치 28.431% — 앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정 · 발췌 없음 — 맥락 없이 LLM 추정",
+      "기계 산출: 가중치 28.43% — 앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정 · 발췌 없음 — 맥락 없이 LLM 추정",
     );
     // 모든 노트는 기계 산출문으로 시작하고 검증 전 접미로 끝난다 — 셀 점유율과의 정합은
     // 주장하지 않는다("반올림"까지만).
@@ -2106,7 +2106,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(step3Prompts).toHaveLength(1); // 이탈이 없으므로 재질의 없음
     expect(step3Prompts[0]).toContain("권역 점유율 외부 prior");
     expect(step3Prompts[0]).toContain("권역 분해 공표 협회 (2026)");
-    expect(step3Prompts[0]).toContain("중국 30%");
+    expect(step3Prompts[0]).toContain("중국 30.00%");
     expect(step3Prompts[0]).toContain("평균하지 마세요");
     // 2. 저장 — 하강 기록 + 출처 단위 증거가 버전 스냅샷과 함께 간다.
     const prior = matrix.anchor.regionPrior;

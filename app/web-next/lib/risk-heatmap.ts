@@ -10,6 +10,7 @@
  * returns a hash-stamped snapshot. Only real records are plotted; nothing is
  * invented when a ledger is empty.
  */
+import { formatPct } from "./format.ts";
 import { createHash } from "node:crypto";
 import type { getDb } from "../../../db/client.ts";
 import { covenantHeadroom, type CovenantHeadroomRow } from "./covenant-headroom.ts";
@@ -81,7 +82,10 @@ export function covenantDefaults(row: CovenantHeadroomRow): { likelihood: Level;
 }
 
 function applyAssessment(
-  base: Omit<HeatmapItem, "likelihood" | "impact" | "severity" | "assessed" | "assessed_by" | "assessed_at" | "mitigation" | "category"> & { category?: string | null },
+  base: Omit<
+    HeatmapItem,
+    "likelihood" | "impact" | "severity" | "assessed" | "assessed_by" | "assessed_at" | "mitigation" | "category"
+  > & { category?: string | null },
   assessment: RiskAssessmentRecord | undefined,
 ): HeatmapItem {
   const likelihood = assessment?.likelihood ?? base.auto.likelihood;
@@ -120,7 +124,18 @@ export function buildRiskHeatmap(db: Db, projectId: string): RiskHeatmap {
     const negative = f.value_impact != null && f.value_impact < 0;
     const key = `dd:${f.id}`;
     const prefix = f.category === RISK_REGISTER_CATEGORY ? "리스크" : "DD";
-    items.push(applyAssessment({ key, source: "dd", category: f.category, label: `${prefix} — ${f.description.slice(0, 24)}`, auto: { likelihood: 2, impact: negative ? 3 : 2 } }, assessments[key]));
+    items.push(
+      applyAssessment(
+        {
+          key,
+          source: "dd",
+          category: f.category,
+          label: `${prefix} — ${f.description.slice(0, 24)}`,
+          auto: { likelihood: 2, impact: negative ? 3 : 2 },
+        },
+        assessments[key],
+      ),
+    );
   }
 
   const contracts = db
@@ -128,15 +143,25 @@ export function buildRiskHeatmap(db: Db, projectId: string): RiskHeatmap {
       `SELECT id, counterparty, concentration_pct, est_exit_loss FROM contract_coc
        WHERE project_id = ? ORDER BY concentration_pct DESC, id`,
     )
-    .all(projectId) as Array<{ id: string; counterparty: string; concentration_pct: number | null; est_exit_loss: number | null }>;
+    .all(projectId) as Array<{
+    id: string;
+    counterparty: string;
+    concentration_pct: number | null;
+    est_exit_loss: number | null;
+  }>;
   let cocPlotted = 0;
   for (const c of contracts) {
     const flagged = c.concentration_pct != null && c.concentration_pct >= 30;
     if (!flagged && !c.est_exit_loss) continue;
     cocPlotted += 1;
     const key = `coc:${c.id}`;
-    const label = `고객 집중 — ${c.counterparty}${c.concentration_pct != null ? ` (${c.concentration_pct}%)` : ""}`;
-    items.push(applyAssessment({ key, source: "coc", label, auto: { likelihood: 2, impact: flagged ? 3 : 2 } }, assessments[key]));
+    const label = `고객 집중 — ${c.counterparty}${c.concentration_pct != null ? ` (${formatPct(c.concentration_pct, { unit: "percent" })})` : ""}`;
+    items.push(
+      applyAssessment(
+        { key, source: "coc", label, auto: { likelihood: 2, impact: flagged ? 3 : 2 } },
+        assessments[key],
+      ),
+    );
   }
 
   const incentives = db
@@ -147,34 +172,76 @@ export function buildRiskHeatmap(db: Db, projectId: string): RiskHeatmap {
     if (!i.clawback_rule) continue;
     incPlotted += 1;
     const key = `inc:${i.id}`;
-    items.push(applyAssessment({ key, source: "inc", label: `클로백 — ${i.program_name ?? "프로그램"}`, auto: { likelihood: 2, impact: 2 } }, assessments[key]));
+    items.push(
+      applyAssessment(
+        { key, source: "inc", label: `클로백 — ${i.program_name ?? "프로그램"}`, auto: { likelihood: 2, impact: 2 } },
+        assessments[key],
+      ),
+    );
   }
 
   const headroom = covenantHeadroom(db, projectId);
   for (const cov of headroom.covenants) {
     const key = `cov:${cov.covenant_key}`;
-    const pct = cov.min_headroom_pct != null ? ` (여력 ${Math.round(cov.min_headroom_pct * 1000) / 10}%)` : "";
+    const pct = cov.min_headroom_pct != null ? ` (여력 ${formatPct(cov.min_headroom_pct)})` : "";
     const label = `커버넌트 — ${cov.covenant_key}${cov.status === "breached" ? " (위반)" : pct}`;
     items.push(applyAssessment({ key, source: "cov", label, auto: covenantDefaults(cov) }, assessments[key]));
   }
-  const debtCount = (db.query("SELECT COUNT(*) AS c FROM debt_instrument WHERE project_id = ?").get(projectId) as { c: number }).c;
+  const debtCount = (
+    db.query("SELECT COUNT(*) AS c FROM debt_instrument WHERE project_id = ?").get(projectId) as { c: number }
+  ).c;
 
   const sources_status: HeatmapSourceStatus[] = [
     {
-      source: "dd", label: "DD 발견사항·등록 리스크", recorded: findings.length, plotted: findings.length, href: "/dd",
-      hint: findings.length === 0 ? "조사내역(dd_finding)이 없습니다 — 실사 워크스페이스에서 발견사항을 기록하거나 아래에서 리스크 항목을 등록하세요." : null,
+      source: "dd",
+      label: "DD 발견사항·등록 리스크",
+      recorded: findings.length,
+      plotted: findings.length,
+      href: "/dd",
+      hint:
+        findings.length === 0
+          ? "조사내역(dd_finding)이 없습니다 — 실사 워크스페이스에서 발견사항을 기록하거나 아래에서 리스크 항목을 등록하세요."
+          : null,
     },
     {
-      source: "coc", label: "고객·공급 계약 CoC", recorded: contracts.length, plotted: cocPlotted, href: "/customer-coc",
-      hint: contracts.length === 0 ? "계약 CoC 스캔 기록이 없습니다 — 고객 CoC 화면에서 상위 고객·공급사 계약을 등록하세요." : cocPlotted === 0 ? "집중도 30% 이상 또는 추정 이탈 손실이 있는 계약이 없어 플로팅되지 않았습니다." : null,
+      source: "coc",
+      label: "고객·공급 계약 CoC",
+      recorded: contracts.length,
+      plotted: cocPlotted,
+      href: "/customer-coc",
+      hint:
+        contracts.length === 0
+          ? "계약 CoC 스캔 기록이 없습니다 — 고객 CoC 화면에서 상위 고객·공급사 계약을 등록하세요."
+          : cocPlotted === 0
+            ? "집중도 30% 이상 또는 추정 이탈 손실이 있는 계약이 없어 플로팅되지 않았습니다."
+            : null,
     },
     {
-      source: "inc", label: "인센티브 클로백", recorded: incentives.length, plotted: incPlotted, href: "/incentives",
-      hint: incentives.length === 0 ? "인센티브 기록이 없습니다 — 해당 없으면 비워 두어도 됩니다." : incPlotted === 0 ? "클로백 조건이 적힌 인센티브가 없어 플로팅되지 않았습니다." : null,
+      source: "inc",
+      label: "인센티브 클로백",
+      recorded: incentives.length,
+      plotted: incPlotted,
+      href: "/incentives",
+      hint:
+        incentives.length === 0
+          ? "인센티브 기록이 없습니다 — 해당 없으면 비워 두어도 됩니다."
+          : incPlotted === 0
+            ? "클로백 조건이 적힌 인센티브가 없어 플로팅되지 않았습니다."
+            : null,
     },
     {
-      source: "cov", label: "커버넌트 여력", recorded: debtCount, plotted: headroom.covenants.length, href: "/debt",
-      hint: debtCount === 0 ? "차입 기록이 없습니다 — 차입이 있으면 부채 탭에서 커버넌트 조건과 함께 등록하세요." : headroom.status === "insufficient_evidence" ? (headroom.message ?? "커버넌트 여력을 계산할 수 없습니다 — 부채 탭에서 상환 조건(만기·상환방식·금리)을 등록하고 S8에서 케이스를 채택하세요.") : null,
+      source: "cov",
+      label: "커버넌트 여력",
+      recorded: debtCount,
+      plotted: headroom.covenants.length,
+      href: "/debt",
+      hint:
+        debtCount === 0
+          ? "차입 기록이 없습니다 — 차입이 있으면 부채 탭에서 커버넌트 조건과 함께 등록하세요."
+          : headroom.status === "insufficient_evidence"
+            ? (headroom.message ??
+              "커버넌트 여력을 계산할 수 없습니다 — 부채 탭에서 상환 조건(만기·상환방식·금리)을 등록하고 S8에서 케이스를 채택하세요.")
+            : null,
     },
   ];
 
@@ -188,16 +255,38 @@ export function buildRiskHeatmap(db: Db, projectId: string): RiskHeatmap {
     sources[it.source] += 1;
     if (it.assessed_at && (!assessedAt || it.assessed_at > assessedAt)) assessedAt = it.assessed_at;
   }
-  return { items, grid, counts, sources, sources_status, assessed_at: assessedAt, covenant_status: headroom.status, snapshot_hash: snapshotHash(items) };
+  return {
+    items,
+    grid,
+    counts,
+    sources,
+    sources_status,
+    assessed_at: assessedAt,
+    covenant_status: headroom.status,
+    snapshot_hash: snapshotHash(items),
+  };
 }
 
 /** The compact form attached to the IC package and the monitoring brief. */
 export function heatmapSnapshot(heatmap: RiskHeatmap, topN = 10) {
   const order: Record<HeatmapSeverity, number> = { high: 0, mid: 1, low: 2 };
   const top = [...heatmap.items]
-    .sort((a, b) => order[a.severity] - order[b.severity] || b.likelihood * b.impact - a.likelihood * a.impact || a.key.localeCompare(b.key))
+    .sort(
+      (a, b) =>
+        order[a.severity] - order[b.severity] ||
+        b.likelihood * b.impact - a.likelihood * a.impact ||
+        a.key.localeCompare(b.key),
+    )
     .slice(0, topN)
-    .map((i) => ({ key: i.key, label: i.label, likelihood: i.likelihood, impact: i.impact, severity: i.severity, assessed: i.assessed, mitigation: i.mitigation }));
+    .map((i) => ({
+      key: i.key,
+      label: i.label,
+      likelihood: i.likelihood,
+      impact: i.impact,
+      severity: i.severity,
+      assessed: i.assessed,
+      mitigation: i.mitigation,
+    }));
   return {
     total: heatmap.items.length,
     counts: heatmap.counts,

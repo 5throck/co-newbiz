@@ -6,6 +6,7 @@
 // routes that call into this module.
 import type { Database } from "bun:sqlite";
 import { getDb } from "../../../db/client.ts";
+import { formatPct } from "./format.ts";
 import { readRagView } from "../../../db/lib/rag-service.ts";
 import { effectiveState } from "../../../db/lib/gate-effective.ts";
 import { getCurrentRouteDecision } from "../../../db/repositories/route-decision.repository.ts";
@@ -152,7 +153,7 @@ function s3GapSummary(db: Database, oppId: string): string {
     .map((r) => r.capability)
     .slice(0, 5);
   return [
-    `필요 역량 ${s.total}건 — 업계 리딩 ${s.leading}·업계 평균 ${s.average}·부분 보유 ${s.partial}·미보유 ${s.none}·미판정 ${s.unevaluated}${s.coveragePct !== null ? ` (보유율 ${s.coveragePct}%)` : ""}`,
+    `필요 역량 ${s.total}건 — 업계 리딩 ${s.leading}·업계 평균 ${s.average}·부분 보유 ${s.partial}·미보유 ${s.none}·미판정 ${s.unevaluated}${s.coveragePct !== null ? ` (보유율 ${formatPct(s.coveragePct, { unit: "percent" })})` : ""}`,
     unmet.length > 0 ? `미보유: ${unmet.join(" / ")}` : "",
     "근거: 그룹/계열사 프로필 기준 — 내부(자사 단독) 역량 평가는 후속 보강",
   ]
@@ -245,7 +246,7 @@ function s1Summary(db: Database, opportunityId: string): string {
     return (
       [
         `기준 규모: ${m.anchor?.total ? `$${m.anchor.total.toFixed(2)}B` : "미상"}`,
-        `CAGR: ${m.consistency?.bottomUpCagr != null ? `${m.consistency.bottomUpCagr.toFixed(1)}%` : "미상"}`,
+        `CAGR: ${m.consistency?.bottomUpCagr != null ? formatPct(m.consistency.bottomUpCagr, { unit: "percent" }) : "미상"}`,
         s1CompetitiveLine(m.competitive),
         m.qualitative?.opportunityFactors?.length ? `기회 요인: ${m.qualitative.opportunityFactors.join(" / ")}` : "",
         m.qualitative?.riskFactors?.length ? `위험 요인: ${m.qualitative.riskFactors.join(" / ")}` : "",
@@ -442,7 +443,7 @@ function s8Summary(projectId: string): string {
     const shareLine =
       gf && bc && isShareUnsourced(bc.captureSource)
         ? [
-            `시장점유율: ${SHARE_UN_SOURCED_LABEL} (${((bc.captureRate ?? 0) * 100).toFixed(1)}%) — 사람이 근거를 남긴 값이 아닙니다 (참고 정보이며 승인 조건이 아닙니다)`,
+            `시장점유율: ${SHARE_UN_SOURCED_LABEL} (${formatPct(bc.captureRate ?? 0)}) — 사람이 근거를 남긴 값이 아닙니다 (참고 정보이며 승인 조건이 아닙니다)`,
           ]
         : [];
     let ratioLine: string[] = [];
@@ -815,7 +816,7 @@ function preFsProvenanceLines(db: Database, opp: OppRow): string[] {
   const entry = buildSubjectMarketContext(db, opp.id);
   lines.push(
     entry?.growthRate != null
-      ? `- 진입시장 성장률 (S2 확정 — ADR-0181 진입시장 근거): ${Math.round(entry.growthRate * 1000) / 10}%/년`
+      ? `- 진입시장 성장률 (S2 확정 — ADR-0181 진입시장 근거): ${formatPct(entry.growthRate)}/년`
       : `- 진입시장 성장률: ${ENTRY_MARKET_UNSET_LABEL} (S2 확정 진입시장 없음)`,
   );
   if (opp.attractiveness_score !== null || opp.synergy_score !== null) {

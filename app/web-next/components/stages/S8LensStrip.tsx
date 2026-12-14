@@ -5,6 +5,7 @@
 // alone). Decision support only: no grade cap, no gate block; a person decides.
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api.ts";
+import { formatPct } from "../../lib/format.ts";
 import { S8InvestUncertaintyBlock } from "./S8InvestUncertaintyBlock.tsx";
 import type { S8LensSummary } from "../../lib/s8-lens-summary.ts";
 import { useTranslations } from "next-intl";
@@ -51,7 +52,7 @@ export function S8LensStrip({ projectId, onOpenSelection }: { projectId: string;
       </section>
     );
   const { strip, financial, technical } = data;
-  const irr = (v: number | null) => (v === null ? "—" : `${(v * 100).toFixed(1)}%`);
+  const irr = (v: number | null) => formatPct(v);
   return (
     <section className="market-section sizing-step mb-3" aria-label={t("s8FeasibilitySummary2")}>
       <div className="grid gap-2 md:grid-cols-2">

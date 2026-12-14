@@ -33,6 +33,7 @@
  *
  * Money is INTEGER-ish KRW millions end to end (ADR-0061); nothing here converts.
  */
+import { formatPct } from "./format.ts";
 import type { Database } from "bun:sqlite";
 import { adoptedCaseCapex } from "./greenfield-execution.ts";
 import { computeDownsideDscr, S10_MIN_DOWNSIDE_DSCR } from "./covenant-dscr.ts";
@@ -81,14 +82,14 @@ export function s10UsesReconciliation(db: Database, projectId: string): S10Check
             ? "채택 케이스 capex 행 단위가 KRW_M으로 명시되어 있지 않습니다"
             : "채택 케이스 capex 합계가 양수가 아닙니다";
     out.advisories.push(
-      `[권고·비차단] 자금 사용(uses) ${fmt(uses)} 백만 KRW를 S8 채택 투자금과 대사할 수 없습니다 — ${why}. 허용 오차 ±${S10_USES_RECONCILIATION_TOLERANCE * 100}% 대사는 사람이 직접 확인하세요.`,
+      `[권고·비차단] 자금 사용(uses) ${fmt(uses)} 백만 KRW를 S8 채택 투자금과 대사할 수 없습니다 — ${why}. 허용 오차 ±${formatPct(S10_USES_RECONCILIATION_TOLERANCE)} 대사는 사람이 직접 확인하세요.`,
     );
     return out;
   }
   const deviation = Math.abs(uses - adopted.total) / adopted.total;
   if (deviation > S10_USES_RECONCILIATION_TOLERANCE + 1e-9) {
     out.blockers.push(
-      `자금 사용(uses) ${fmt(uses)} 백만 KRW가 S8 채택 투자금 ${fmt(adopted.total)} 백만 KRW와 ${fmt(deviation * 100)}% 차이납니다 — 허용 오차 ±${S10_USES_RECONCILIATION_TOLERANCE * 100}% 초과 (자금조달 계획 또는 채택 케이스를 정리하세요)`,
+      `자금 사용(uses) ${fmt(uses)} 백만 KRW가 S8 채택 투자금 ${fmt(adopted.total)} 백만 KRW와 ${formatPct(deviation)} 차이납니다 — 허용 오차 ±${formatPct(S10_USES_RECONCILIATION_TOLERANCE)} 초과 (자금조달 계획 또는 채택 케이스를 정리하세요)`,
     );
     out.missing.push(blocker("s10.uses_reconcile_adopted_investment"));
   }

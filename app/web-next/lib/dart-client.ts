@@ -67,6 +67,7 @@ export interface DartFinancials {
 
 const BASE = "https://opendart.fss.or.kr/api";
 
+import { formatPct } from "./format.ts";
 import { loadRootEnvPipelineKeys } from "./llm.ts";
 import { type CreditInputItem, extractCreditInputItems } from "../../../db/lib/dart-financial-accounts.ts";
 
@@ -952,7 +953,7 @@ export async function getShareholderSignal(corpCode: string): Promise<Shareholde
       report_dt: h.rpt_dtm?.slice(0, 8) || undefined,
     }));
     const top = holders[0];
-    const summary = `최대 대량보유자 ${top.holder} ${top.ratio}% — 보고 ${holders.length}건`;
+    const summary = `최대 대량보유자 ${top.holder} ${formatPct(top.ratio, { unit: "percent" })} — 보고 ${holders.length}건`;
     return { available: true, summary, holders };
   } catch (err) {
     return { available: false, summary: "조회 실패", holders: [], error: err instanceof Error ? err.message : "지분 조회 실패" };

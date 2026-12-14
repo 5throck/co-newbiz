@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { OurCompanyStageState } from "./useOurGroups.ts";
 import type { Profile } from "./types.ts";
 import { AnalystEditedChip, ProfileFieldEditor, ProfileProvidedSources, isEditedItem } from "./ProfileEvidence.tsx";
+import { formatPct } from "../../../lib/format.ts";
 import { useTranslations } from "next-intl";
 
 export function ProfileOverviewTab({ ctx, profile }: { ctx: OurCompanyStageState; profile: Profile }) {
@@ -115,10 +116,12 @@ export function ProfileIndustryTab({ ctx, profile }: { ctx: OurCompanyStageState
                         <td className="col-num tabular-nums">
                           {l.anchorTotalUsdB != null ? `$${l.anchorTotalUsdB.toFixed(2)}B` : "—"}
                         </td>
-                        <td className="col-num tabular-nums">{l.cagr != null ? `${l.cagr.toFixed(1)}%` : "—"}</td>
+                        <td className="col-num tabular-nums">
+                          {l.cagr != null ? formatPct(l.cagr, { unit: "percent" }) : "—"}
+                        </td>
                         <td className="col-num tabular-nums">
                           {l.externalGapPercent != null
-                            ? `${l.externalGapPercent > 0 ? "+" : ""}${l.externalGapPercent}%`
+                            ? formatPct(l.externalGapPercent, { unit: "percent", signed: true })
                             : "—"}
                         </td>
                         <td className="text-[length:var(--fs-caption)]">

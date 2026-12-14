@@ -350,7 +350,7 @@ describe("static contract — pipeline wiring (normSrc pins)", () => {
     );
     // 악화 팔의 문구는 바이트 단위로 보존된다.
     has(
-      "제외 검토 근거 — 격차 악화: 이전 버전 ${previousGapPct}% → 이번 버전 ${newGapPct}% (허용 편차 ±${EXCLUSION_NOISE_BAND_PCT}%p 초과).",
+      '제외 검토 근거 — 격차 악화: 이전 버전 ${formatPct(previousGapPct, { unit: "percent" })} → 이번 버전 ${formatPct(newGapPct, { unit: "percent" })} (허용 편차 ±${pctPoints(EXCLUSION_NOISE_BAND_PCT, { unit: "percent" })} 초과).',
     );
     has(
       "권고: ${top.driver}을(를) 수용 드라이버에서 제외하면 수렴 가능 조합 비율이 가장 크게 개선됩니다. 제외는 사람의 결정으로만 적용됩니다.",

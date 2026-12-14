@@ -4,7 +4,7 @@
 // the server module owns the DB logic and re-exports from here.
 
 import { fmtNpvEok } from "./npv-format.ts";
-import { formatNumber, type Locale } from "./format.ts";
+import { formatNumber, formatPct, type Locale } from "./format.ts";
 
 export type TargetDirection = "gte" | "lte"; // gte = 이상, lte = 이하
 
@@ -66,7 +66,9 @@ export function unitSpec(unit: TargetUnit): UnitSpec {
  * Money targets are stored in KRW millions (ADR-0061) and shown in 억원. */
 export function formatTargetValue(value: number, unit: TargetUnit, locale: Locale | string = "ko"): string {
   if (unit === "krw_m") return fmtNpvEok(value, locale);
-  if (unit === "pct") return `${formatNumber(value * 100, locale, { maximumFractionDigits: 1 })}%`;
+  // A `pct` target is stored as a RATIO (the editor's input factor is 0.01), so
+  // the helper's default `unit: "ratio"` applies — not `unit: "percent"`.
+  if (unit === "pct") return formatPct(value);
   if (unit === "none") return formatNumber(value, locale, { maximumFractionDigits: 2 });
   return `${formatNumber(value, locale, { maximumFractionDigits: 1 })}년`;
 }

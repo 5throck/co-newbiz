@@ -40,10 +40,10 @@ test("T19 — a monotone series keeps the pre-change verdict verbatim", () => {
   expect(draft.status).toBe("pass");
   expect(draft.metrics).toEqual([
     { label: "최근 매출(2025)", value: "1,464억원" },
-    { label: "5개년 CAGR", value: "+10.0%" },
-    { label: "최근 YoY", value: "+10.0%" },
+    { label: "5개년 CAGR", value: "+10.00%" },
+    { label: "최근 YoY", value: "+10.00%" },
   ]);
-  expect(draft.note).toBe("DART 자동초안(수정 가능) — 5개년 CAGR +10.0%(충족 ≥+5%), 최근 YoY +10.0% → 충족 제안");
+  expect(draft.note).toBe("DART 자동초안(수정 가능) — 5개년 CAGR +10.00%(충족 ≥+5.00%), 최근 YoY +10.00% → 충족 제안");
 });
 
 test("T20 — 태웅 is judged on its last leg: the 2023 break fails the 5-year growth item", () => {
@@ -52,16 +52,16 @@ test("T20 — 태웅 is judged on its last leg: the 2023 break fails the 5-year 
   expect(draft.status).toBe("fail");
   expect(draft.metrics).toEqual([
     { label: "최근 매출(2025)", value: "3,497억원" },
-    { label: "2021→2023 CAGR", value: "+17.3%" },
-    { label: "2023→2025 CAGR", value: "-11.2%" },
-    { label: "최근 YoY", value: "-9.5%" },
+    { label: "2021→2023 CAGR", value: "+17.33%" },
+    { label: "2023→2025 CAGR", value: "-11.23%" },
+    { label: "최근 YoY", value: "-9.49%" },
   ]);
   expect(draft.note).toContain(
-    "5개년 추세 — 2023년 변이점: 2021→2023 연평균 +17.3% (상승), 2023→2025 연평균 -11.2% (하강)",
+    "5개년 추세 — 2023년 변이점: 2021→2023 연평균 +17.33% (상승), 2023→2025 연평균 -11.23% (하강)",
   );
-  expect(draft.note).toContain("전환점 채택(SSE 감소 98.2%)");
+  expect(draft.note).toContain("전환점 채택(SSE 감소 98.20%)");
   // Q2 — the cap clause is only printed where the cap bit; on `fail` it says so.
-  expect(draft.note).toContain("최근 구간 기준 판정(충족 ≥+5%), 상한 미적용");
+  expect(draft.note).toContain("최근 구간 기준 판정(충족 ≥+5.00%), 상한 미적용");
   expect(draft.note).not.toContain("5개년 CAGR +2.1%");
 });
 
@@ -71,7 +71,7 @@ test("T20 (b) — a passing last leg is capped at partial, never pass", () => {
   expect(draft.note).toContain("상한 partial");
   expect(draft.metrics).toContainEqual({
     label: "2023→2025 CAGR",
-    value: expect.stringMatching(/^\+1[0-9]\.[0-9]%$/),
+    value: expect.stringMatching(/^\+1[0-9]\.\d{2}%$/),
   } as never);
 });
 

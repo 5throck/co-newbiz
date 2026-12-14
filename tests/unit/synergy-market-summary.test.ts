@@ -9,15 +9,15 @@ describe("mergeMarketSummaries", () => {
       { industry: "산업·제조 전력수요 산업", cagrPct: 5.5, gapPct: 20 },
     ]);
     expect(m.merged).toBe(true);
-    expect(formatRange(m.cagrMin, m.cagrMax)).toBe("4.5–5.5");
-    expect(formatRange(m.gapMin, m.gapMax, true)).toBe("+10–+20");
+    expect(formatRange(m.cagrMin, m.cagrMax)).toBe("4.50–5.50");
+    expect(formatRange(m.gapMin, m.gapMax, true)).toBe("+10.00–+20.00");
     expect(other.merged).toBe(false);
     expect(formatRange(other.cagrMin, other.cagrMax)).toBeNull();
   });
 
   test("single value formats without a range; negative gap keeps its sign", () => {
-    expect(formatRange(4.5, 4.5)).toBe("4.5");
-    expect(formatRange(-3, -3, true)).toBe("-3");
+    expect(formatRange(4.5, 4.5)).toBe("4.50");
+    expect(formatRange(-3, -3, true)).toBe("-3.00");
   });
 
   test("flags |gap| > 100 as an outlier, in either direction, and keeps the value", () => {
