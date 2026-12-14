@@ -4,11 +4,23 @@
 import type { MarketAnalysisStageState } from "./useMarketList.ts";
 import { useTranslations } from "next-intl";
 
-export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) {const t = useTranslations("stages.s1.linkCandidatesModal"); const ts = useTranslations("market.sizing"); const tc = useTranslations("common");
+export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) {
+  const t = useTranslations("stages.s1.linkCandidatesModal");
+  const ts = useTranslations("market.sizing");
+  const tc = useTranslations("common");
   const { linkModal, setLinkModal, toggleCandidate, rerunProxyAnalysis, runWithSelections, canCurate } = ctx;
   return (
-    <>{linkModal.open && (
-        <div className="modal-backdrop" onClick={() => { if (!linkModal.running) setLinkModal((prev) => ({ ...prev, open: false })); }}>
+    <>
+      {linkModal.open && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx
+        // biome-ignore lint/a11y/useKeyWithClickEvents: click only closes the modal; the dialog panel is the interactive surface
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            if (!linkModal.running) setLinkModal((prev) => ({ ...prev, open: false }));
+          }}
+        >
+          {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled by the dialog */}
           <div
             className="modal-panel"
             role="dialog"
@@ -17,7 +29,10 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
             onClick={(e) => e.stopPropagation()}
           >
             <h2 className=" mb-1">
-              {linkModal.rerunAnalysisId ? t("selectLinkedIndustriesValueChain2") : t("linkedIndustryPreviewValueChain")} — <span className="font-semibold">{linkModal.primaryName}</span>
+              {linkModal.rerunAnalysisId
+                ? t("selectLinkedIndustriesValueChain2")
+                : t("linkedIndustryPreviewValueChain")}{" "}
+              — <span className="font-semibold">{linkModal.primaryName}</span>
             </h2>
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
               {linkModal.rerunAnalysisId
@@ -25,7 +40,10 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                 : t("theFirstAnalysisRunsFor", { p1: linkModal.primaryName })}
             </p>
             {!linkModal.rerunAnalysisId && (
-              <label className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] mb-2" data-testid="market-geography-selector">
+              <label
+                className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] mb-2"
+                data-testid="market-geography-selector"
+              >
                 <span className="font-semibold">{ts("geography.label")} *</span>
                 <select
                   aria-label={ts("geography.label")}
@@ -54,7 +72,9 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
               </label>
             )}
             {linkModal.loading ? (
-              <p className="text-[length:var(--fs-body)]" role="status">{t("derivingLinkedIndustryCandidatesTakes")}</p>
+              <p className="text-[length:var(--fs-body)]" role="status">
+                {t("derivingLinkedIndustryCandidatesTakes")}
+              </p>
             ) : linkModal.candidates.length === 0 && linkModal.substitutes.length === 0 ? (
               <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                 {t("failedToDeriveRelatedIndustry")}
@@ -64,7 +84,10 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                 <ul className="sizing-note-list mb-2" aria-label={t("relatedIndustryCandidates")}>
                   {linkModal.candidates.map((c) => (
                     <li key={c.name_ko}>
-                      <label className={`flex items-start gap-2 text-[length:var(--fs-caption)] ${linkModal.rerunAnalysisId && !c.locked ? "cursor-pointer" : ""}`}>
+                      {/* biome-ignore lint/a11y/noLabelWithoutControl: in new-analysis mode the row is informational and has no control; the checkbox is rendered in rerun mode */}
+                      <label
+                        className={`flex items-start gap-2 text-[length:var(--fs-caption)] ${linkModal.rerunAnalysisId && !c.locked ? "cursor-pointer" : ""}`}
+                      >
                         {linkModal.rerunAnalysisId ? (
                           <input
                             type="checkbox"
@@ -81,11 +104,33 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                           <span className={`status-chip ${c.industry_id ? "status-green" : "status-amber"}`}>
                             {c.industry_id ? t("analyzable") : t("unregistered")}
                           </span>
-                          {c.locked && <span className="control-chip status-green" title={t("alreadyRegisteredLinkedIndustryReflected")}>{t("registeredPinned")}</span>}
-                          {c.source === "proxy" && <span className="status-chip status-not-started" title={t("aiRecommendationHypothesisNotYet")}>{t("proposal")}</span>}
-                          {c.source === "link" && <span className="status-chip status-green">{t("linkageEvidence")}</span>}
-                          {c.source === "analysis" && <span className="status-chip status-not-started">{t("pastAnalysis")}</span>}
-                          {c.note && <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{c.note}</span>}
+                          {c.locked && (
+                            <span
+                              className="control-chip status-green"
+                              title={t("alreadyRegisteredLinkedIndustryReflected")}
+                            >
+                              {t("registeredPinned")}
+                            </span>
+                          )}
+                          {c.source === "proxy" && (
+                            <span
+                              className="status-chip status-not-started"
+                              title={t("aiRecommendationHypothesisNotYet")}
+                            >
+                              {t("proposal")}
+                            </span>
+                          )}
+                          {c.source === "link" && (
+                            <span className="status-chip status-green">{t("linkageEvidence")}</span>
+                          )}
+                          {c.source === "analysis" && (
+                            <span className="status-chip status-not-started">{t("pastAnalysis")}</span>
+                          )}
+                          {c.note && (
+                            <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                              {c.note}
+                            </span>
+                          )}
                         </span>
                       </label>
                     </li>
@@ -93,12 +138,18 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                 </ul>
                 {linkModal.substitutes.length > 0 && (
                   <div className="mb-2">
-                    <p className="text-[length:var(--fs-caption)] font-semibold">{t("substituteThreatsReviewNeededLinkage")}</p>
+                    <p className="text-[length:var(--fs-caption)] font-semibold">
+                      {t("substituteThreatsReviewNeededLinkage")}
+                    </p>
                     <ul className="sizing-note-list" aria-label={t("substituteThreatCandidates")}>
                       {linkModal.substitutes.map((sub) => (
                         <li key={sub.name_ko} className="text-[length:var(--fs-caption)]">
                           {sub.name_ko}
-                          {sub.note && <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{sub.note}</span>}
+                          {sub.note && (
+                            <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                              {sub.note}
+                            </span>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -111,33 +162,46 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                   </p>
                 )}
                 {canCurate && (
-                  <button type="button" className="btn-ghost btn-sm" disabled={linkModal.loading || linkModal.running} onClick={() => void rerunProxyAnalysis()}>
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm"
+                    disabled={linkModal.loading || linkModal.running}
+                    onClick={() => void rerunProxyAnalysis()}
+                  >
                     {t("candidates")}
                   </button>
                 )}
               </>
             )}
             <div className="flex justify-end gap-2 mt-3">
-              <button type="button" className="btn-ghost" disabled={linkModal.running} onClick={() => setLinkModal((prev) => ({ ...prev, open: false }))}>
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={linkModal.running}
+                onClick={() => setLinkModal((prev) => ({ ...prev, open: false }))}
+              >
                 {tc("cancel")}
               </button>
               {canCurate && (
-              <button
-                type="button"
-                className="btn-primary"
-                disabled={linkModal.running || (!linkModal.rerunAnalysisId && !linkModal.marketGeography)}
-                onClick={() => void runWithSelections()}
-              >
-                {linkModal.running
-                  ? tc("analysisStarting")
-                  : linkModal.rerunAnalysisId
-                    ? linkModal.selected.size > 0 ? t("startP1LinkedIndustriesStart", { p1: linkModal.selected.size }) : t("start")
-                    : t("analyzeThisIndustryOnly")}
-              </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={linkModal.running || (!linkModal.rerunAnalysisId && !linkModal.marketGeography)}
+                  onClick={() => void runWithSelections()}
+                >
+                  {linkModal.running
+                    ? tc("analysisStarting")
+                    : linkModal.rerunAnalysisId
+                      ? linkModal.selected.size > 0
+                        ? t("startP1LinkedIndustriesStart", { p1: linkModal.selected.size })
+                        : t("start")
+                      : t("analyzeThisIndustryOnly")}
+                </button>
               )}
             </div>
           </div>
         </div>
-      )}</>
+      )}
+    </>
   );
 }

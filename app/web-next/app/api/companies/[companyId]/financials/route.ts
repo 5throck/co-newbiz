@@ -26,7 +26,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ comp
   if (denied) return denied;
   const { companyId } = await params;
   const db = getDb();
-  let facts;
+  let facts: ReturnType<typeof getCompanyFinancialFacts>;
   try {
     facts = getCompanyFinancialFacts(db, companyId);
   } catch {
@@ -39,7 +39,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ comp
   const accountCode = url.searchParams.get("account_code")?.trim() || undefined;
   const currency = url.searchParams.get("currency")?.trim().toUpperCase() || undefined;
   const includeDerivedRaw = url.searchParams.get("include_derived");
-  const includeDerived = includeDerivedRaw === null ? true : !(includeDerivedRaw === "false" || includeDerivedRaw === "0");
+  const includeDerived =
+    includeDerivedRaw === null ? true : !(includeDerivedRaw === "false" || includeDerivedRaw === "0");
   const cursor = url.searchParams.get("cursor");
   const limitRaw = url.searchParams.get("limit");
   const limit = limitRaw === null ? 50 : Number(limitRaw);

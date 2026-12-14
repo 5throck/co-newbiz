@@ -34,7 +34,13 @@ for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(T
 
 const realLlm = await import("../../app/web-next/lib/llm.ts");
 const realLlmSnapshot = { ...realLlm };
-let scenario: "domestic_segmented" | "domestic_no_source" | "fp_fail" | "fdiff_degraded" | "national_uniform" | "ref_conflict" = "domestic_segmented";
+let scenario:
+  | "domestic_segmented"
+  | "domestic_no_source"
+  | "fp_fail"
+  | "fdiff_degraded"
+  | "national_uniform"
+  | "ref_conflict" = "domestic_segmented";
 const prompts: string[] = [];
 const EXTRACTION_MARKER = "웹 발췌 정량 추출";
 
@@ -223,12 +229,16 @@ function newAnalysis(geography: "domestic" | "global" | null): string {
 }
 
 const versionsOf = (aid: string) =>
-  db.query("SELECT version_no, payload FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no").all(aid) as Array<{
+  db
+    .query("SELECT version_no, payload FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no")
+    .all(aid) as Array<{
     version_no: number;
     payload: string;
   }>;
 const failuresOf = (aid: string) =>
-  db.query("SELECT code, route, version_attempt FROM market_sizing_run_failure WHERE analysis_id = ?").all(aid) as Array<{
+  db
+    .query("SELECT code, route, version_attempt FROM market_sizing_run_failure WHERE analysis_id = ?")
+    .all(aid) as Array<{
     code: string;
     route: string;
     version_attempt: number;
@@ -259,7 +269,9 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
     expect(m.sourcePinning.countryCapture.status).toBe("captured");
     expect(m.sourcePinning.countryCapture.capturedRows).toBe(1);
     const rows = db
-      .query("SELECT iso_code, value, market_geography, value_status FROM fact_market_country_observation WHERE analysis_id = ?")
+      .query(
+        "SELECT iso_code, value, market_geography, value_status FROM fact_market_country_observation WHERE analysis_id = ?",
+      )
       .all(aid) as Array<{ iso_code: string; value: number; market_geography: string; value_status: string }>;
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ iso_code: "KR", value: 100, market_geography: "domestic", value_status: "stated" });
@@ -287,8 +299,11 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
     expect(rows.length).toBe(1);
     expect(rows[0]).toMatchObject({ code: "domestic_source_unavailable", route: "pipeline", version_attempt: 1 });
     const detail = JSON.parse(
-      (db.query("SELECT detail_json FROM market_sizing_run_failure WHERE analysis_id = ?").get(aid) as { detail_json: string })
-        .detail_json,
+      (
+        db.query("SELECT detail_json FROM market_sizing_run_failure WHERE analysis_id = ?").get(aid) as {
+          detail_json: string;
+        }
+      ).detail_json,
     );
     expect(detail.candidates[0].reason).toBe("scope_mismatch");
   });
@@ -301,8 +316,11 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
     const rows = failuresOf(aid);
     expect(rows[0].code).toBe("SOURCE_COHERENCE");
     const detail = JSON.parse(
-      (db.query("SELECT detail_json FROM market_sizing_run_failure WHERE analysis_id = ?").get(aid) as { detail_json: string })
-        .detail_json,
+      (
+        db.query("SELECT detail_json FROM market_sizing_run_failure WHERE analysis_id = ?").get(aid) as {
+          detail_json: string;
+        }
+      ).detail_json,
     );
     expect(detail.coherence.status).toBe("fail");
     expect(detail.coherence.gapPpPerYear).toBeCloseTo(3, 1);
@@ -334,7 +352,21 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
     db.run(
       `INSERT INTO market_external_reference (id, industry_id, version_no, source_label, target_year, external_cagr_pct, external_size_b, captured_from, created_by, created_at, market_geography, base_year, base_size_b)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [refId, industryId, 500, "Domestic user ref", 2030, 8, 100 * 1.08 ** 4, "user", "test", NOW, "domestic", 2026, 100],
+      [
+        refId,
+        industryId,
+        500,
+        "Domestic user ref",
+        2030,
+        8,
+        100 * 1.08 ** 4,
+        "user",
+        "test",
+        NOW,
+        "domestic",
+        2026,
+        100,
+      ],
     );
     await expect(pipeline.runSizingPipeline(db, aid)).rejects.toThrow(/reference_scope_mismatch/);
     expect(versionsOf(aid).length).toBe(0);
@@ -350,7 +382,7 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
       subjectKey: refId,
       actor: "s1ana",
       reason: "사람이 참조 충돌 예외 승인",
-      decId: "DEC-20261214-07",
+      decId: "DEC-20261214-09",
       at: NOW,
     });
     const aid2 = newAnalysis("global");
@@ -362,7 +394,7 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
       subjectKey: refId,
       actor: "s1ana",
       reason: "산업 단위 예외",
-      decId: "DEC-20261214-07",
+      decId: "DEC-20261214-09",
       at: NOW,
     });
     await expect(pipeline.runSizingPipeline(db, aid2)).resolves.toBeUndefined();

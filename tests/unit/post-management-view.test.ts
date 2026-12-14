@@ -5,8 +5,18 @@ import { readFileSync } from "node:fs";
 import { KEY_TALENT_STATUS_KEY } from "../../app/web-next/lib/label-keys.ts";
 import { TRANSITION_DECISION_KEY, TRANSITION_HELP_KEY } from "../../app/web-next/lib/label-keys.ts";
 import {
-  applicableItems, bpToPercent, GOAL_JUDGEMENT_I18N_KEY, goalJudgementI18n, goalJudgementMeta, migrationFormState, migrationPreview, pmiErrorI18n, retentionText,
-  validateMigrationNote, ventureClassI18n, type PostManagementApplicability,
+  applicableItems,
+  bpToPercent,
+  GOAL_JUDGEMENT_I18N_KEY,
+  goalJudgementI18n,
+  goalJudgementMeta,
+  migrationFormState,
+  migrationPreview,
+  pmiErrorI18n,
+  retentionText,
+  validateMigrationNote,
+  ventureClassI18n,
+  type PostManagementApplicability,
 } from "../../app/web-next/lib/post-management-view.ts";
 import { resolveI18n } from "../../app/web-next/lib/execution-baseline-view.ts";
 
@@ -17,24 +27,34 @@ const tr = (key: string, params?: Record<string, string>): string => {
   for (const [k, v] of Object.entries(params ?? {})) out = out.replaceAll(`{${k}}`, v);
   return out;
 };
-const tx = (m: { key: string | null; params: Record<string, string>; text: string | null }): string => resolveI18n(m, tr);
+const tx = (m: { key: string | null; params: Record<string, string>; text: string | null }): string =>
+  resolveI18n(m, tr);
 import { STAGE_TAB_GROUPS, stageTabGroupsFor } from "../../app/web-next/lib/stage-tabs.ts";
 
 const W = "./app/web-next";
 const src = (p: string) => readFileSync(`${W}/${p}`, "utf8");
 const app = (over: Partial<PostManagementApplicability> = {}): PostManagementApplicability => ({
   route: { track: "greenfield", sub_track: null, origin: null, case_type: "greenfield", basis: "case_type" },
-  portfolio_venture_monitoring: true, integration_monitoring: false, partnership_monitoring: false, pmi_applies: false, blocking: false, ...over,
+  portfolio_venture_monitoring: true,
+  integration_monitoring: false,
+  partnership_monitoring: false,
+  pmi_applies: false,
+  blocking: false,
+  ...over,
 });
 
 describe("S12 applicable items", () => {
   test("every applicable item is recommended, none blocking", () => {
     const items = applicableItems(app({ integration_monitoring: true, partnership_monitoring: true }));
-    expect(items.filter((i) => i.applies).every((i) => tx(i.chip).includes("권장") && tx(i.chip).includes("차단하지 않음"))).toBe(true);
+    expect(
+      items.filter((i) => i.applies).every((i) => tx(i.chip).includes("권장") && tx(i.chip).includes("차단하지 않음")),
+    ).toBe(true);
     expect(items.find((i) => i.key === "portfolio_venture_monitoring")?.applies).toBe(true);
   });
   test("non-applicable items say so in text", () => {
-    expect(tx(applicableItems(app()).find((i) => i.key === "integration_monitoring")!.chip)).toContain("적용 대상 아님");
+    expect(tx(applicableItems(app()).find((i) => i.key === "integration_monitoring")!.chip)).toContain(
+      "적용 대상 아님",
+    );
   });
 });
 
@@ -53,9 +73,9 @@ describe("ramp-up reference evidence", () => {
     expect(Object.keys(TRANSITION_HELP_KEY).sort()).toEqual(Object.keys(TRANSITION_DECISION_KEY).sort());
   });
   test("number helpers", () => {
-    expect(bpToPercent(1250)).toBe("12.5%");
+    expect(bpToPercent(1250)).toBe("12.50%");
     expect(retentionText(null)).toBe("—");
-    expect(retentionText(87.5)).toBe("87.5%");
+    expect(retentionText(87.5)).toBe("87.50%");
   });
 });
 
@@ -95,14 +115,26 @@ describe("PMI guard in the UI", () => {
     expect(stageTabGroupsFor({ pmiApplies: true })).toBe(STAGE_TAB_GROUPS);
   });
   test("the S12 page and panels never link to the PMI page", () => {
-    for (const f of ["components/stages/PortfolioStage.tsx", "components/stages/PostManagementPanel.tsx", "components/stages/PolicyMigrationPanel.tsx"]) {
+    for (const f of [
+      "components/stages/PortfolioStage.tsx",
+      "components/stages/PostManagementPanel.tsx",
+      "components/stages/PolicyMigrationPanel.tsx",
+    ]) {
       expect(src(f)).not.toMatch(/\/pmi["`?]/);
     }
   });
 });
 
 describe("policy migration panel", () => {
-  const applies = { track: "greenfield", sub_track: null, greenfield_execution_baseline: "applies" as const, portfolio_venture_monitoring: true, integration_monitoring: false, partnership_monitoring: false, pmi_tab: false };
+  const applies = {
+    track: "greenfield",
+    sub_track: null,
+    greenfield_execution_baseline: "applies" as const,
+    portfolio_venture_monitoring: true,
+    integration_monitoring: false,
+    partnership_monitoring: false,
+    pmi_tab: false,
+  };
   test("preview says recommended for a completed S11 and blocking-before-confirmation otherwise", () => {
     expect(tx(migrationPreview(applies, ["S11"])[0].text)).toContain("권장");
     expect(tx(migrationPreview(applies, [])[0].text)).toContain("차단");
@@ -116,7 +148,9 @@ describe("policy migration panel", () => {
   test("only leads see the form, once", () => {
     expect(migrationFormState(false, null)).toBe("hidden");
     expect(migrationFormState(true, null)).toBe("form");
-    expect(migrationFormState(true, { actor: "u", at: "2026-10-12", completed_stages: [], migration_note: "n" })).toBe("recorded");
+    expect(migrationFormState(true, { actor: "u", at: "2026-10-12", completed_stages: [], migration_note: "n" })).toBe(
+      "recorded",
+    );
   });
   test("the panel is a secondary (ghost) action, sits in S12 and posts migration_note", () => {
     const panel = src("components/stages/PolicyMigrationPanel.tsx");
@@ -128,18 +162,38 @@ describe("policy migration panel", () => {
 
 // ── S12 greenfield scorecard cycle form ──
 import {
-  buildScorecardPayload, CUSTOM_GOAL_OPTION, effectiveClassText, emptyMeasureDraft, isVentureOverride, scorecardErrorText,
+  buildScorecardPayload,
+  CUSTOM_GOAL_OPTION,
+  effectiveClassText,
+  emptyMeasureDraft,
+  isVentureOverride,
+  scorecardErrorText,
   type ScorecardFormState,
 } from "../../app/web-next/lib/post-management-view.ts";
 
-const okRow = (over = {}) => ({ ...emptyMeasureDraft("a"), measure_key: "revenue_vs_case", value: "10", target_value: "12", status: "deviation", evidence_ref: "doc:abc", ...over });
-const form = (over: Partial<ScorecardFormState> = {}): ScorecardFormState => ({ review_cycle: "2026-Q4", venture_class: "driving", note: "", measures: [okRow()], ...over });
+const okRow = (over = {}) => ({
+  ...emptyMeasureDraft("a"),
+  measure_key: "revenue_vs_case",
+  value: "10",
+  target_value: "12",
+  status: "deviation",
+  evidence_ref: "doc:abc",
+  ...over,
+});
+const form = (over: Partial<ScorecardFormState> = {}): ScorecardFormState => ({
+  review_cycle: "2026-Q4",
+  venture_class: "driving",
+  note: "",
+  measures: [okRow()],
+  ...over,
+});
 
 describe("scorecard form payload", () => {
   test("valid default-class form builds a payload", () => {
     const r = buildScorecardPayload(form(), "driving");
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.payload.measures[0]).toMatchObject({ measure_key: "revenue_vs_case", value: 10, target_value: 12 });
+    if (r.ok)
+      expect(r.payload.measures[0]).toMatchObject({ measure_key: "revenue_vs_case", value: 10, target_value: 12 });
   });
   test("override needs a note", () => {
     expect(isVentureOverride("enabling", "driving")).toBe(true);
@@ -150,13 +204,26 @@ describe("scorecard form payload", () => {
   test("bad cycle, null values with non-insufficient status, bad evidence, duplicates", () => {
     expect(buildScorecardPayload(form({ review_cycle: "2026Q4" }), "driving").ok).toBe(false);
     expect(buildScorecardPayload(form({ measures: [okRow({ value: "" })] }), "driving").ok).toBe(false);
-    expect(buildScorecardPayload(form({ measures: [okRow({ value: "", target_value: "", status: "insufficient_evidence" })] }), "driving").ok).toBe(true);
+    expect(
+      buildScorecardPayload(
+        form({ measures: [okRow({ value: "", target_value: "", status: "insufficient_evidence" })] }),
+        "driving",
+      ).ok,
+    ).toBe(true);
     expect(buildScorecardPayload(form({ measures: [okRow({ evidence_ref: "http://x" })] }), "driving").ok).toBe(false);
     expect(buildScorecardPayload(form({ measures: [okRow(), okRow({ uid: "b" })] }), "driving").ok).toBe(false);
   });
   test("custom goal key is validated", () => {
-    expect(buildScorecardPayload(form({ measures: [okRow({ measure_key: CUSTOM_GOAL_OPTION, custom_goal: "Bad Key" })] }), "driving").ok).toBe(false);
-    const r = buildScorecardPayload(form({ measures: [okRow({ measure_key: CUSTOM_GOAL_OPTION, custom_goal: "ebitda_margin" })] }), "driving");
+    expect(
+      buildScorecardPayload(
+        form({ measures: [okRow({ measure_key: CUSTOM_GOAL_OPTION, custom_goal: "Bad Key" })] }),
+        "driving",
+      ).ok,
+    ).toBe(false);
+    const r = buildScorecardPayload(
+      form({ measures: [okRow({ measure_key: CUSTOM_GOAL_OPTION, custom_goal: "ebitda_margin" })] }),
+      "driving",
+    );
     expect(r.ok && r.payload.measures[0].measure_key).toBe("goal:ebitda_margin");
   });
 });
@@ -166,14 +233,39 @@ describe("scorecard errors and effective class text", () => {
     expect(scorecardErrorText("run_required", 409, "x")).toContain("분석 실행(run)이 없습니다");
   });
   test("every documented API error code has Korean text", () => {
-    for (const c of ["invalid_request", "human_only", "role_required", "insider_required", "not_applicable_track", "needs_classification", "cycle_exists", "run_required"]) {
+    for (const c of [
+      "invalid_request",
+      "human_only",
+      "role_required",
+      "insider_required",
+      "not_applicable_track",
+      "needs_classification",
+      "cycle_exists",
+      "run_required",
+    ]) {
       expect(scorecardErrorText(c, 400, undefined).length).toBeGreaterThan(5);
     }
     expect(scorecardErrorText(undefined, 404, undefined)).toContain("찾을 수 없");
   });
   test("overridden class shows who, when, note", () => {
     const resolveClass = (cls: string | null) => tx(ventureClassI18n(cls));
-    const t = effectiveClassText({ default: "driving", effective: "enabling", overridden: true, override: { review_cycle: "2026-Q4", before: "driving", after: "enabling", note: "사유A", by: "u1", at: "2026-10-12T01:00:00Z" } }, "driving", resolveClass);
+    const t = effectiveClassText(
+      {
+        default: "driving",
+        effective: "enabling",
+        overridden: true,
+        override: {
+          review_cycle: "2026-Q4",
+          before: "driving",
+          after: "enabling",
+          note: "사유A",
+          by: "u1",
+          at: "2026-10-12T01:00:00Z",
+        },
+      },
+      "driving",
+      resolveClass,
+    );
     expect(t).toContain("변경됨");
     expect(t).toContain("u1");
     expect(t).toContain("2026-10-12");

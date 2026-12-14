@@ -78,7 +78,10 @@ const call = (path: string, method: string, body?: unknown, asCookie = cookie) =
   });
 
 const jsonOf = async (res: Response) =>
-  (await res.clone().json().catch(() => ({}))) as {
+  (await res
+    .clone()
+    .json()
+    .catch(() => ({}))) as {
     data?: any;
     meta?: any;
     error?: { code?: string; details?: any; message?: string };
@@ -87,10 +90,13 @@ const jsonOf = async (res: Response) =>
 function newAnalysis(marketGeography?: string): string {
   const aid = ulid();
   if (marketGeography === undefined) {
-    db.run(
-      "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at) VALUES (?,?,?,?,?)",
-      [aid, industryId, "completed", "test", NOW],
-    );
+    db.run("INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at) VALUES (?,?,?,?,?)", [
+      aid,
+      industryId,
+      "completed",
+      "test",
+      NOW,
+    ]);
   } else {
     db.run(
       "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, market_geography) VALUES (?,?,?,?,?,?)",
@@ -252,7 +258,12 @@ describe("external-reference — market_geography, base fields, coherence (R-14/
     const srcReq = await call(path, "PUT", { market_geography: "global", target_year: 2030, external_cagr_pct: 8 });
     expect(srcReq.status).toBe(400);
     expect((await jsonOf(srcReq)).error?.code).toBe("source_required");
-    const yearReq = await call(path, "PUT", { source_label: "R", market_geography: "global", target_year: 2026, external_cagr_pct: 8 });
+    const yearReq = await call(path, "PUT", {
+      source_label: "R",
+      market_geography: "global",
+      target_year: 2026,
+      external_cagr_pct: 8,
+    });
     expect(yearReq.status).toBe(400);
     expect((await jsonOf(yearReq)).error?.code).toBe("year_required");
     const sizeReq = await call(path, "PUT", { source_label: "R", market_geography: "global", target_year: 2030 });
@@ -333,19 +344,25 @@ describe("legacy analysis scope declaration (D-18/R-10)", () => {
     expect(resolveAnalysisGeography(db, aid, { now: NOW }).geography).toBe("global");
     expect(resolveAnalysisGeography(db, aid, { now: NOW }).declaredLegacy).toBe(true);
     const row = db
-      .query("SELECT market_geography_declared_at, market_geography_declared_by FROM market_sizing_analysis WHERE id = ?")
+      .query(
+        "SELECT market_geography_declared_at, market_geography_declared_by FROM market_sizing_analysis WHERE id = ?",
+      )
       .get(aid) as { market_geography_declared_at: string; market_geography_declared_by: string };
     expect(row.market_geography_declared_at).toBe(NOW);
     expect(row.market_geography_declared_by).toBe("legacy_default_global");
     const audits = db
-      .query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'market_sizing_analysis.scope_declared' AND target = ?")
+      .query(
+        "SELECT COUNT(*) AS n FROM audit_log WHERE action = 'market_sizing_analysis.scope_declared' AND target = ?",
+      )
       .get(`${aid}#market-geography:legacy_default_global`) as { n: number };
     expect(audits.n).toBe(1);
     resolveAnalysisGeography(db, aid, { now: new Date(Date.now() + 1000).toISOString() });
     expect(
       (
         db
-          .query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'market_sizing_analysis.scope_declared' AND target = ?")
+          .query(
+            "SELECT COUNT(*) AS n FROM audit_log WHERE action = 'market_sizing_analysis.scope_declared' AND target = ?",
+          )
           .get(`${aid}#market-geography:legacy_default_global`) as { n: number }
       ).n,
     ).toBe(1);
@@ -409,9 +426,9 @@ describe("seed gates — SECTION_SCOPE / SOURCE_COHERENCE F=P block / F≠P degr
     };
     const res2 = await seed(aid2, degraded);
     expect(res2.status).toBe(201);
-    const versions = db
-      .query("SELECT payload FROM market_sizing_version WHERE analysis_id = ?")
-      .all(aid2) as Array<{ payload: string }>;
+    const versions = db.query("SELECT payload FROM market_sizing_version WHERE analysis_id = ?").all(aid2) as Array<{
+      payload: string;
+    }>;
     const stored = JSON.parse(versions[0].payload).matrix;
     expect(stored.sourcePinning.state).toBe("degraded");
     expect(stored.sourcePinning.degradation.code).toBe("segment_source_divergence");
@@ -509,7 +526,7 @@ describe("waivers — uniform record route, human-only, append-only (R-11/§8.3)
     const badScope = await call(path, "POST", {
       scope: "bogus",
       reason: "r",
-      decId: "DEC-20261214-07",
+      decId: "DEC-20261214-09",
       subjectKey: "k",
     });
     expect(badScope.status).toBe(400);
@@ -517,7 +534,7 @@ describe("waivers — uniform record route, human-only, append-only (R-11/§8.3)
     const noReason = await call(path, "POST", {
       scope: "source_coherence",
       reason: "",
-      decId: "DEC-20261214-07",
+      decId: "DEC-20261214-09",
       subjectKey: "k",
     });
     expect(noReason.status).toBe(400);
@@ -537,7 +554,7 @@ describe("waivers — uniform record route, human-only, append-only (R-11/§8.3)
       body: JSON.stringify({
         scope: "source_coherence",
         reason: "r",
-        decId: "DEC-20261214-07",
+        decId: "DEC-20261214-09",
         subjectKey: "k",
       }),
     });
@@ -547,7 +564,7 @@ describe("waivers — uniform record route, human-only, append-only (R-11/§8.3)
     const viewerRes = await call(
       path,
       "POST",
-      { scope: "source_coherence", reason: "r", decId: "DEC-20261214-07", subjectKey: "k" },
+      { scope: "source_coherence", reason: "r", decId: "DEC-20261214-09", subjectKey: "k" },
       viewerCookie,
     );
     expect(viewerRes.status).toBe(403);
@@ -555,7 +572,7 @@ describe("waivers — uniform record route, human-only, append-only (R-11/§8.3)
     const created = await call(path, "POST", {
       scope: "source_coherence",
       reason: "사람 검토로 예외 승인",
-      decId: "DEC-20261214-07",
+      decId: "DEC-20261214-09",
       subjectKey: "SIA 2026",
     });
     expect(created.status).toBe(201);
@@ -563,7 +580,7 @@ describe("waivers — uniform record route, human-only, append-only (R-11/§8.3)
     expect(w).toMatchObject({
       actor: "s1ana",
       reason: "사람 검토로 예외 승인",
-      decId: "DEC-20261214-07",
+      decId: "DEC-20261214-09",
       scope: "source_coherence",
     });
     expect(typeof w.at).toBe("string");
@@ -585,7 +602,7 @@ describe("waivers — uniform record route, human-only, append-only (R-11/§8.3)
     const expired = await call(path, "POST", {
       scope: "reference_conflict",
       reason: "만료 waiver",
-      decId: "DEC-20261214-07",
+      decId: "DEC-20261214-09",
       subjectKey: "old-ref",
       expiresAt: "2020-01-01T00:00:00.000Z",
     });

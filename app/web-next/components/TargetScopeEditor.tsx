@@ -62,11 +62,7 @@ export interface TargetScopeCountryOption {
   } | null;
 }
 
-function regionLabelOf(
-  code: string,
-  ts: (key: string) => string,
-  locale: "ko" | "en",
-): string {
+function regionLabelOf(code: string, ts: (key: string) => string, locale: "ko" | "en"): string {
   const registry = getRegionTaxonomyEntry(code);
   if (registry) return registry.labels[locale];
   switch (code) {
@@ -263,12 +259,18 @@ export function TargetScopeEditor({
     <section aria-label={t("targetScope")} className="market-section" data-testid="target-scope-editor">
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{t("theMarketScopeThisDeal")}</p>
       {marketGeography === "domestic" && (
-        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2" data-testid="target-scope-domestic-note">
+        <p
+          className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2"
+          data-testid="target-scope-domestic-note"
+        >
           {ts("scope.scopeNotice")}
         </p>
       )}
       {linked && marketGeography == null && (
-        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2" data-testid="target-scope-legacy-scope">
+        <p
+          className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2"
+          data-testid="target-scope-legacy-scope"
+        >
           {ts("scope.legacyDefaultGlobal")}
         </p>
       )}

@@ -64,11 +64,7 @@ function datePart(value: string): string {
   return value.slice(0, 10);
 }
 
-function latestRateAtOrBefore(
-  candidates: RecordedFxRate[],
-  currency: string,
-  asOfMs: number,
-): RecordedFxRate | null {
+function latestRateAtOrBefore(candidates: RecordedFxRate[], currency: string, asOfMs: number): RecordedFxRate | null {
   let best: RecordedFxRate | null = null;
   for (const c of candidates) {
     if (normalizeCurrency(c.currency) !== currency) continue;
@@ -260,8 +256,7 @@ export function convertStatementAmount(input: ConvertStatementAmountInput): Conv
     return { ok: false, reasonCode: "FX_RATE_MISSING", detail: `no recorded rate for ${to} on/before ${asOf}` };
   }
   const rate = fromRate.rate / toRate.rate;
-  const rateDate =
-    fromRate.rateDate >= toRate.rateDate ? datePart(fromRate.rateDate) : datePart(toRate.rateDate);
+  const rateDate = fromRate.rateDate >= toRate.rateDate ? datePart(fromRate.rateDate) : datePart(toRate.rateDate);
   const sourceSeriesId =
     fromRate.sourceSeriesId === toRate.sourceSeriesId
       ? fromRate.sourceSeriesId

@@ -6,7 +6,7 @@ lang_reason: source-material
 spec: 2026-12-14-s1-single-source-pinning-design
 date: 2026-12-14
 last_updated: 2026-12-15
-related: docs/decisions/DEC-20261214-07.md, docs/adr/0215-s1-single-source-pinning.md, app/web-next/lib/market-sizing-pipeline.ts, app/web-next/lib/market-sizing.ts, app/web-next/lib/region-prior.ts, app/web-next/lib/market-calibration.ts, app/web-next/lib/target-scope.ts, app/web-next/lib/country-taxonomy.ts, app/web-next/lib/region-taxonomy.ts, app/web-next/lib/segment-taxonomy.ts, app/web-next/lib/geo-bridge.ts, app/web-next/app/api/market-overview/industry/[industryId]/external-reference/route.ts, app/web-next/app/api/opportunities/[id]/target-scope/route.ts, app/web-next/app/api/admin/master-data/route.ts, app/web-next/components/stages/market/SizingGrowthTabs.tsx, app/web-next/components/stages/market/SizingCharts.tsx, app/web-next/components/TargetScopeEditor.tsx, db/migrations/0001_master_data.sql, db/migrations/0003_fact_and_assumptions.sql, db/migrations/0151_entry_market_tables.sql, db/migrations/0184_master_data_reference_seed.sql, db/migrations/0205_fx_rate_snapshot.sql, docs/designs/2026-12-12-s1-consistency-design.md, docs/designs/2026-12-14-region-share-benchmark-prior-design.md, docs/designs/2026-11-06-s1-quantitative-web-grounding-design.md
+related: docs/decisions/DEC-20261214-09.md, docs/adr/0217-s1-single-source-pinning.md, app/web-next/lib/market-sizing-pipeline.ts, app/web-next/lib/market-sizing.ts, app/web-next/lib/region-prior.ts, app/web-next/lib/market-calibration.ts, app/web-next/lib/target-scope.ts, app/web-next/lib/country-taxonomy.ts, app/web-next/lib/region-taxonomy.ts, app/web-next/lib/segment-taxonomy.ts, app/web-next/lib/geo-bridge.ts, app/web-next/app/api/market-overview/industry/[industryId]/external-reference/route.ts, app/web-next/app/api/opportunities/[id]/target-scope/route.ts, app/web-next/app/api/admin/master-data/route.ts, app/web-next/components/stages/market/SizingGrowthTabs.tsx, app/web-next/components/stages/market/SizingCharts.tsx, app/web-next/components/TargetScopeEditor.tsx, db/migrations/0001_master_data.sql, db/migrations/0003_fact_and_assumptions.sql, db/migrations/0151_entry_market_tables.sql, db/migrations/0184_master_data_reference_seed.sql, db/migrations/0205_fx_rate_snapshot.sql, docs/designs/2026-12-12-s1-consistency-design.md, docs/designs/2026-12-14-region-share-benchmark-prior-design.md, docs/designs/2026-11-06-s1-quantitative-web-grounding-design.md
 ---
 
 # S1 단일 출처 고정 — 최근접 출처 하나가 모든 수치의 기준이다
@@ -36,15 +36,15 @@ related: docs/decisions/DEC-20261214-07.md, docs/adr/0215-s1-single-source-pinni
 > - **R-18–R-20**: §7.4 중복 블록 제거·중복 캡처 문장 수정·GET 응답 coverage 필드 정렬, 오래된 줄 번호/기호
 >   주장 정정(`market-sizing.ts`는 import-free가 아님, `ExternalReferenceRow` 범위, 저장 줄 번호,
 >   `TargetScopeEditor.tsx` 경로, `deriveGrowthProposal` 문구), 실제 테스트 파일/픽스처 이름으로 교체.
-> - **DEC/ADR/SPEC**: `DEC-20261214-07`에 "2026-12-15 revision" 반영(accepted 유지), `ADR-0215`가
+> - **DEC/ADR/SPEC**: `DEC-20261214-09`에 "2026-12-15 revision" 반영(accepted 유지), `ADR-0217`가
 >   `ADR-0212` 결정 1·4를 수정/축소함을 명시, `ADR-0212`에 상호참조 노트 추가, spec 엔트리
 >   `review_notes` 갱신.
 >
 > **상태**: **구현 완료(implemented) 2026-12-15**. 소유자가 패널 권고를 수용해 §12의
-> D-1–D-26을 전부 결정했고(상세는 `docs/decisions/DEC-20261214-07.md`), 마이그레이션 0211–0217,
+> D-1–D-26을 전부 결정했고(상세는 `docs/decisions/DEC-20261214-09.md`), 마이그레이션 0211–0217,
 > 모듈·API·UI 구현과 단위 테스트(9230/9230 통과)가 완료되었다. 구현 전 반드시 반영할 필수 보완
 > 12건은 §14(F-1–F-12)에 정리했고, 각 항목은 본문 해당 절에 함께 접어 두었다(본문과 §14가 서로
-> 어긋나지 않는다). 아래 설계 개정 이력은 설계 단계의 기록으로 보존한다. ADR-0215 구현 기록 참조.
+> 어긋나지 않는다). 아래 설계 개정 이력은 설계 단계의 기록으로 보존한다. ADR-0217 구현 기록 참조.
 >
 > **줄 번호 기준**: 2026-12-14 작업 트리의 `app/web-next/lib/market-sizing-pipeline.ts`,
 > `market-sizing.ts`, `region-prior.ts`, `market-calibration.ts`, `external-reference/route.ts`,
@@ -63,7 +63,7 @@ related: docs/decisions/DEC-20261214-07.md, docs/adr/0215-s1-single-source-pinni
 > **시장 범위(국내/국외)**, **정성 섹션의 범위 규제와 국내 성장 단순화**는 재심의하지 않는다(§2.1에
 > 그대로 옮긴다). 이 문서가 새로 내린 설계 판단(§3의 순위 키, §5.2의 분류체계 레지스트리, §6.4의
 > 국가 저장 세부, §7의 범위 세부)은 2026-12-14 소유자 승인으로 **확정**되었다 — D-1–D-26의 결정값은
-> §12의 결정 표와 `docs/decisions/DEC-20261214-07.md`에 있다.
+> §12의 결정 표와 `docs/decisions/DEC-20261214-09.md`에 있다.
 >
 > **명칭 구분(한 줄)**: `market_geography` ≠ `opportunity.market_scope`(업종명 문자열) ≠
 > `payload.scope`/`matrix.scope`(섹션 축 선언) ≠ `target_scope`(S2 권역 어휘).
@@ -1500,7 +1500,7 @@ GET /api/market-overview/industry/[industryId]/country-data
 > KRW 표시·환산 파이프라인, 국내 전용 리포트 화면이 본격화되면 **후속 상세 설계 문서로 분리**할 것을
 > 권고한다. 분리하더라도 D-P14–D-P20의 계약(범위 자격·KR 축·참조 범위·S2 전파·정성 섹션 규칙·국내
 > 성장 단순화)은 이 문서가 SSOT다.
-> 해외 기업 재무제표 수집은 `docs/designs/2026-12-15-overseas-financial-sourcing-design.md`(ADR-0216, 구현됨 — 2026-12-15) 참조.
+> 해외 기업 재무제표 수집은 `docs/designs/2026-12-15-overseas-financial-sourcing-design.md`(ADR-0218, 구현됨 — 2026-12-15) 참조.
 
 ### 7.1 가정과 파라미터 (D-17·D-18·D-20 확정)
 
@@ -2643,8 +2643,8 @@ type MarketSizingWaiver = {
 
 ## 12. 결정 표 (DECIDED — 2026-12-14 확정)
 
-소유자가 패널 권고를 수용해 **D-1–D-26 전부를 확정**했다(상세 근거: `docs/decisions/DEC-20261214-07.md`,
-ADR-0215). 아래 표의 `결정` 열이 구속값이고, 각 항목의 본문 반영 위치를 `본문` 열에 적었다. 남은
+소유자가 패널 권고를 수용해 **D-1–D-26 전부를 확정**했다(상세 근거: `docs/decisions/DEC-20261214-09.md`,
+ADR-0217). 아래 표의 `결정` 열이 구속값이고, 각 항목의 본문 반영 위치를 `본문` 열에 적었다. 남은
 열린 항목은 **DEFERRED 두 건**(§12.2)뿐이며, "미결정"이 아니라 "이 문서 범위 밖"이다.
 
 | # | 항목 | 결정 | 상태 | 소유자 | 본문 |
@@ -2731,7 +2731,7 @@ ADR-0215). 아래 표의 `결정` 열이 구속값이고, 각 항목의 본문 �
   레거시 안내·섹션 배지·국내 단순화 성장 표시까지만 다루고, 커지면 후속 상세 설계로 분리한다
   (§7.14, §12.2 DF-2).
 - **이 문서는 설계 문서 하나만 작성한다.** 설계 단계에서는 코드·테스트·설정·마이그레이션 파일·생성
-  문서를 수정하지 않았고, 구현은 2026-12-15에 완료되었다(implemented — ADR-0215, 마이그레이션 0211–0217).
+  문서를 수정하지 않았고, 구현은 2026-12-15에 완료되었다(implemented — ADR-0217, 마이그레이션 0211–0217).
 
 ---
 
@@ -2769,5 +2769,5 @@ F-1·F-2·F-5·F-6·F-8·F-9·F-10의 계약이 갱신되었고(본문 반영), 
   `process/flow.spec.yaml`에서 생성되므로 손으로 편집하지 않는다). 구현 후 콘솔에서 S1 파라미터를
   보여주기로 하면 그때 flow.spec `inputs`에 항목을 더하고 **버전 범프 + 재생성**(`spec-activities.generated.ts`,
   `docs/process-flow.md`, `process-flow.test.ts` 패리티)을 한 변경 집합으로 처리한다.
-- **ADR-0215 / DEC-20261214-07과 동기화**: 위 12건(F-1–F-12)이 구현되면 이 문서의 상태를
-  `implemented`로 올리고 ADR-0215의 상태 줄과 README 인덱스 행을 함께 갱신한다.
+- **ADR-0217 / DEC-20261214-09과 동기화**: 위 12건(F-1–F-12)이 구현되면 이 문서의 상태를
+  `implemented`로 올리고 ADR-0217의 상태 줄과 README 인덱스 행을 함께 갱신한다.

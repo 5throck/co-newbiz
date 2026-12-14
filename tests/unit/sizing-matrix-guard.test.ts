@@ -907,7 +907,7 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
     expect(p.version_id).toBe(newest.id);
     // Evidence: gap worsening, leave-one-out table, ranked recommendation, and
     // the reference-quality warning for the non-user reference.
-    expect(p.rationale).toContain("격차 악화: 이전 버전 30% → 이번 버전 50%");
+    expect(p.rationale).toContain("격차 악화: 이전 버전 30.00% → 이번 버전 50.00%");
     expect(p.rationale).toContain("leave-one-out");
     expect(p.rationale).toContain("권고: 과대 상승 가정");
     expect(p.rationale).toContain("참조 품질 주의");
@@ -1007,7 +1007,7 @@ describe("resolveTopDownConsensus — step 5 우선순위(기록 참조 > LLM �
   test("기록 참조가 있으면 external_cagr_pct(%)를 소수 1자리로 쓰고 출처 확인 노트를 돌려준다", () => {
     const td = resolveTopDownConsensus({ externalReference: ref, llmCagrFrac: null });
     expect(td.topDownCagr).toBe(8.7);
-    expect(td.summaryLabel).toBe("8.7% (기록된 외부 참조)");
+    expect(td.summaryLabel).toBe("8.70% (기록된 외부 참조)");
     // design 2026-11-13 §3.3c — user 참조 문구: 사람이 기록한 외부 참조, 출처 확인됨.
     expect(td.toleranceNote).toBe(
       "탑다운 컨센서스는 사람이 기록한 외부 참조(Gartner 전망) — 원문 출처 확인됨. 내부 정합성 확인으로만 사용(독립 검증 아님).",
@@ -1018,7 +1018,7 @@ describe("resolveTopDownConsensus — step 5 우선순위(기록 참조 > LLM �
   test("LLM 선험 성공(분수 0.08) → 8.0, 기존 LLM 추정 노트 문구 유지", () => {
     const td = resolveTopDownConsensus({ externalReference: null, llmCagrFrac: 0.08 });
     expect(td.topDownCagr).toBe(8);
-    expect(td.summaryLabel).toBe("8.0%");
+    expect(td.summaryLabel).toBe("8.00%");
     expect(td.toleranceNote).toBe(
       "탑다운 컨센서스는 LLM 지식 기반 추정 — 원문 출처 확인 전. 내부 정합성 확인으로만 사용(독립 검증 아님).",
     );

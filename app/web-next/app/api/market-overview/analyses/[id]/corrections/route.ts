@@ -20,7 +20,13 @@ import { fail, ok } from "../../../../../../lib/envelope.ts";
 import { recordRunFailureSafe } from "../../../../../../lib/market-failure.ts";
 
 function failureCodeOf(violations: Array<{ code: string }>): string {
-  for (const code of ["SOURCE_COHERENCE", "COUNTRY_RECONCILIATION", "SECTION_SCOPE", "PIN_ANCHOR_MISMATCH", "SCOPE_COHERENCE"]) {
+  for (const code of [
+    "SOURCE_COHERENCE",
+    "COUNTRY_RECONCILIATION",
+    "SECTION_SCOPE",
+    "PIN_ANCHOR_MISMATCH",
+    "SCOPE_COHERENCE",
+  ]) {
     if (violations.some((v) => v.code === code)) return code;
   }
   return "matrix_inconsistent";

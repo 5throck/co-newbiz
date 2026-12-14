@@ -8,7 +8,7 @@ owner: financial-analyst (domain), data-architect (data model), platform-lead (A
 domain: functional/analysis
 lang: ko
 lang_reason: source-material
-related: app/web-next/lib/dart-client.ts, app/web-next/lib/dart-financial-facts.ts, app/web-next/lib/company-financials.ts, app/web-next/lib/company-profile-pipeline.ts, db/migrations/0011_dd_finding_and_remaining_tables.sql, db/migrations/0184_master_data_reference_seed.sql, docs/designs/2026-12-14-s1-single-source-pinning-design.md, docs/adr/0216-overseas-financial-sourcing.md, docs/decisions/DEC-20261215-01.md
+related: app/web-next/lib/dart-client.ts, app/web-next/lib/dart-financial-facts.ts, app/web-next/lib/company-financials.ts, app/web-next/lib/company-profile-pipeline.ts, db/migrations/0011_dd_finding_and_remaining_tables.sql, db/migrations/0184_master_data_reference_seed.sql, docs/designs/2026-12-14-s1-single-source-pinning-design.md, docs/adr/0218-overseas-financial-sourcing.md, docs/decisions/DEC-20261215-01.md
 spec: 2026-12-15-overseas-financial-sourcing-design
 ---
 
@@ -18,10 +18,10 @@ spec: 2026-12-15-overseas-financial-sourcing-design
 - **설계 개정 2026-12-15**: 리뷰 finding OV-F-01–OV-F-19를 반영해 본문을 개정했다. 변경 요지는 ▸XBRL dimension·기간·범위(OV-F-01) ▸관할/FPI·다중 소스(OV-F-02) ▸기간 모델·52/53주(OV-F-03) ▸S1 `md_unit`/`md_currency` 정렬(OV-F-04) ▸수정공시·우선순위(OV-F-05) ▸정확 수치 표현·`unit_kind`(OV-F-06) ▸소비처 전수 계약·FX 헬퍼(OV-F-07) ▸읽기 seam·등급 일관성(OV-F-08) ▸API/UI 계약(OV-F-09) ▸소스 레지스트리 레코드(OV-F-10) ▸SEC 어댑터 고정(OV-F-11) ▸엔티티 해석 규칙(OV-F-12) ▸단일 사유 코드 enum(OV-F-13) ▸롤백 범위·마이그레이션 순서(OV-F-14) ▸테스트 계획 확장(OV-F-15) ▸S1/S2 경계(OV-F-16) ▸운영 절(OV-F-17) ▸사실 정정·선행조건(OV-F-18) ▸B등급 기준·C 스키마 전용(OV-F-19). 설계 개정 시점에는 구현 상태가 보류였고, 2026-12-15에 구현이 완료되었다.
 
 > 상태: **구현 완료(implemented) 2026-12-15**. 소유자 요구는 2026-12-15에 제기됐고 O3를 포함한 오픈 결정이 해소되었다. 구조 결정은
-> `docs/adr/0216-overseas-financial-sourcing.md`, 결정 기록은 `docs/decisions/DEC-20261215-01.md`다.
+> `docs/adr/0218-overseas-financial-sourcing.md`, 결정 기록은 `docs/decisions/DEC-20261215-01.md`다.
 > 이 문서는 `docs/designs/2026-12-15-overseas-financial-sourcing-design.md`에 있고 스펙 아이디는
 > `2026-12-15-overseas-financial-sourcing-design`이다. 마이그레이션 0218(선행 S1 0211–0217), 모듈·API·UI 구현과
-> 단위 테스트(9230/9230 통과)가 완료되었다. ADR-0216 구현 기록 참조.
+> 단위 테스트(9230/9230 통과)가 완료되었다. ADR-0218 구현 기록 참조.
 >
 > **줄 번호 기준**: 2026-12-15 작업 트리. 경로는 특별히 적지 않으면 `app/web-next/` 기준이다.
 >

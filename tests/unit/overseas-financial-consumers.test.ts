@@ -216,14 +216,17 @@ function setup() {
   return { db, sec, aggregator, companyIr, insert };
 }
 
-function seedStatementSet(insert: ReturnType<typeof setup>["insert"], opts: {
-  companyId?: string;
-  currency?: string;
-  unitCode?: string;
-  accountingStandard?: "US_GAAP" | "IFRS";
-  years?: number[];
-  multiplier?: number;
-} = {}) {
+function seedStatementSet(
+  insert: ReturnType<typeof setup>["insert"],
+  opts: {
+    companyId?: string;
+    currency?: string;
+    unitCode?: string;
+    accountingStandard?: "US_GAAP" | "IFRS";
+    years?: number[];
+    multiplier?: number;
+  } = {},
+) {
   const years = opts.years ?? [2023, 2024];
   const currency = opts.currency ?? "USD";
   const unitCode = opts.unitCode ?? currency.toLowerCase();
@@ -242,7 +245,10 @@ function seedStatementSet(insert: ReturnType<typeof setup>["insert"], opts: {
     insert({
       companyId: opts.companyId,
       accountIfrs: "ifrs-full_ProfitLossFromOperatingActivities",
-      conceptTag: opts.accountingStandard === "IFRS" ? "ifrs-full:ProfitLossFromOperatingActivities" : "us-gaap:OperatingIncomeLoss",
+      conceptTag:
+        opts.accountingStandard === "IFRS"
+          ? "ifrs-full:ProfitLossFromOperatingActivities"
+          : "us-gaap:OperatingIncomeLoss",
       value: base * 200_000,
       fiscalYear: y,
       currency,
@@ -353,7 +359,9 @@ describe("financial-fx — recorded-rate conversion only", () => {
   });
 
   test("same-currency conversion still requires an as-of date", () => {
-    expect(convertStatementAmount({ amount: 50, fromCurrency: "eur", toCurrency: "EUR", asOfDate: "2026-12-15" })).toMatchObject({
+    expect(
+      convertStatementAmount({ amount: 50, fromCurrency: "eur", toCurrency: "EUR", asOfDate: "2026-12-15" }),
+    ).toMatchObject({
       ok: true,
       amount: 50,
       rate: 1,
@@ -418,7 +426,14 @@ describe("company-financials — neutral StatementFactInput analysis", () => {
   test("currency mismatch across facts or expected currency refuses with CURRENCY_MISMATCH", () => {
     const { db, insert } = setup();
     seedCompany(db, "comp_mix", { countryIso: "US" });
-    insert({ companyId: "comp_mix", accountIfrs: "ifrs-full_Revenue", value: 1000, currency: "USD", unitCode: "usd", fiscalYear: 2024 });
+    insert({
+      companyId: "comp_mix",
+      accountIfrs: "ifrs-full_Revenue",
+      value: 1000,
+      currency: "USD",
+      unitCode: "usd",
+      fiscalYear: 2024,
+    });
     insert({
       companyId: "comp_mix",
       accountIfrs: "ifrs-full_ProfitLoss",
@@ -596,9 +611,10 @@ describe("consumer: tax-rate-reference", () => {
       status: "not_available",
       reasonCode: "CURRENCY_MISMATCH",
     });
-    expect(
-      lookupOverseasTaxableIncome(db, "comp1", { targetCurrency: "KRW", asOfDate: "2026-12-15" }),
-    ).toMatchObject({ status: "not_available", reasonCode: "FX_RATE_MISSING" });
+    expect(lookupOverseasTaxableIncome(db, "comp1", { targetCurrency: "KRW", asOfDate: "2026-12-15" })).toMatchObject({
+      status: "not_available",
+      reasonCode: "FX_RATE_MISSING",
+    });
 
     seedCompany(db, "comp_none", { countryIso: "US" });
     expect(lookupOverseasTaxableIncome(db, "comp_none").status).toBe("no_financials");
@@ -721,7 +737,13 @@ describe("consumer: peer benchmarking", () => {
 
     // Cross-currency without recorded rate → not comparable with FX_RATE_MISSING.
     seedCompany(db, "peer_krw", { countryIso: "KR" });
-    seedStatementSet(insert, { companyId: "peer_krw", years: [2024], multiplier: 300, currency: "KRW", unitCode: "krw" });
+    seedStatementSet(insert, {
+      companyId: "peer_krw",
+      years: [2024],
+      multiplier: 300,
+      currency: "KRW",
+      unitCode: "krw",
+    });
     const noRate = comparePeerStatementMetric(db, {
       companyIds: ["peer_a", "peer_krw"],
       accountCode: "ifrs-full_Revenue",

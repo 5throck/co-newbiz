@@ -5,12 +5,7 @@ import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { authenticate, humanOnlyDenied, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
-import {
-  createWaiver,
-  listWaivers,
-  parseWaiverBody,
-  uniformWaiverOf,
-} from "../../../../../../lib/market-waiver.ts";
+import { createWaiver, listWaivers, parseWaiverBody, uniformWaiverOf } from "../../../../../../lib/market-waiver.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -44,9 +39,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const { id } = await params;
   const db = getDb();
-  const analysis = db
-    .query("SELECT id, industry_id FROM market_sizing_analysis WHERE id = ?")
-    .get(id) as { id: string; industry_id: string } | null;
+  const analysis = db.query("SELECT id, industry_id FROM market_sizing_analysis WHERE id = ?").get(id) as {
+    id: string;
+    industry_id: string;
+  } | null;
   if (!analysis) return notFound("Analysis not found.");
 
   let body: unknown;

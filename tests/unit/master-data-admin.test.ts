@@ -30,7 +30,10 @@ beforeAll(async () => {
   await createUser(db, { userId: "root", role: "admin", password: "pw-root-12345", createdBy: "test", now });
   approveUser(db, { userId: "root", approvedBy: "test", now });
   db.run("UPDATE app_user SET must_change_password = 0");
-  const res = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: "root", password: "pw-root-12345" }) });
+  const res = await nextRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId: "root", password: "pw-root-12345" }),
+  });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 });
 
@@ -39,7 +42,8 @@ afterAll(() => {
   for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 });
 
-const send = (method: string, payload: unknown) => nextRequest(MD, { method, headers: { cookie }, body: JSON.stringify(payload) });
+const send = (method: string, payload: unknown) =>
+  nextRequest(MD, { method, headers: { cookie }, body: JSON.stringify(payload) });
 const count = (table: string) => (db.query(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
 
 describe("id auto-generation", () => {
@@ -83,10 +87,14 @@ describe("referenced-row delete guard", () => {
 
 describe("reference seed migration 0184", () => {
   test("seeds currencies, countries and the six sources", () => {
-    const iso = (t: string) => (db.query(`SELECT iso_code FROM ${t}`).all() as { iso_code: string }[]).map((r) => r.iso_code);
+    const iso = (t: string) =>
+      (db.query(`SELECT iso_code FROM ${t}`).all() as { iso_code: string }[]).map((r) => r.iso_code);
     for (const c of ["KRW", "USD", "EUR", "JPY", "CNY", "GBP"]) expect(iso("md_currency")).toContain(c);
     for (const c of ["KR", "US", "CN", "JP", "DE"]) expect(iso("md_country")).toContain(c);
-    const sources = db.query("SELECT code, reliability_grade FROM md_source").all() as { code: string; reliability_grade: string }[];
+    const sources = db.query("SELECT code, reliability_grade FROM md_source").all() as {
+      code: string;
+      reliability_grade: string;
+    }[];
     expect(sources.map((s) => s.code).sort()).toEqual([
       "aggregator",
       "asic",
@@ -111,7 +119,9 @@ describe("reference seed migration 0184", () => {
     const sql = readFileSync(join(PROJECT_ROOT, "db/migrations/0184_master_data_reference_seed.sql"), "utf8");
     for (const stmt of splitSqlStatements(sql)) db.run(stmt);
     expect([count("md_currency"), count("md_country"), count("md_source")]).toEqual(before);
-    expect((db.query("SELECT reliability_grade AS g FROM md_source WHERE code = 'kosis'").get() as { g: string }).g).toBe("B");
+    expect(
+      (db.query("SELECT reliability_grade AS g FROM md_source WHERE code = 'kosis'").get() as { g: string }).g,
+    ).toBe("B");
   });
 });
 

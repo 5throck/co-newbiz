@@ -1,4 +1,4 @@
-// @version 1.2.0
+// @version 1.3.0
 // Process Flow Spec → app/web-next/lib/spec-activities.generated.ts generator.
 // process/flow.spec.yaml is the SSOT; this script regenerates the static
 // activity projection consumed by the Next/Turbopack server bundle (ADR-0074).
@@ -13,6 +13,11 @@
 // v1.2.0 (design 2026-10-25-agent-assignment-prompt-standard §6.1): SPEC_STAGES
 // also projects stage `name` and `applicableTracks` — GET /api/flows serves the
 // direct projection instead of deriving track scope from the PM_CATALOG union.
+//
+// v1.3.0 (2026-12-14, design 2026-10-24-flow-console-screen-design §4.4): SPEC_STAGES
+// also projects each stage's `outputs` and `requiredArtifacts` — read-only descriptive
+// data the blueprint console renders. Empty arrays are always emitted (never a missing
+// key) so a consumer can render "no outputs" without an undefined guard.
 //
 // Usage: bun scripts/co-newbiz/generate-spec-activities.ts [--check]
 //   --check : exit 1 if either generated file would change (CI mode).
@@ -33,6 +38,7 @@ interface Stage {
   name: string;
   objective: string;
   activities: Activity[];
+  outputs?: string[];
   requiredArtifacts?: string[];
   completionCriteria?: string[];
   applicableTracks?: string[];
@@ -49,6 +55,8 @@ const stages = spec.stages.map((s) => ({
   id: s.id,
   name: s.name,
   applicableTracks: s.applicableTracks ?? [],
+  outputs: s.outputs ?? [],
+  requiredArtifacts: s.requiredArtifacts ?? [],
   activities: s.activities.map((a) => ({
     id: a.id,
     agent: a.agent,

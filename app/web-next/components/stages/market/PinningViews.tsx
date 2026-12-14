@@ -4,7 +4,12 @@
 // (design 2026-12-14-s1-single-source-pinning §10.2, §10.5, §10.6).
 // Pure display components (no DB, no fetch except the explicit waiver action)
 // so render tests can pin ko/en output through renderToStaticMarkup.
-import type { SizingMatrix, PrimarySourcePayload, SourcePinningPayload, ConsistencyWarning } from "../../../lib/market-sizing.ts";
+import type {
+  SizingMatrix,
+  PrimarySourcePayload,
+  SourcePinningPayload,
+  ConsistencyWarning,
+} from "../../../lib/market-sizing.ts";
 import { useTranslations } from "next-intl";
 
 const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
@@ -21,18 +26,23 @@ export function GeographyBadge({
   const geo = matrix.marketGeography;
   const label =
     geo === "domestic" ? ts("scope.domestic") : geo === "global" ? ts("scope.global") : ts("scope.legacyDefaultGlobal");
-  const tone =
-    geo === "domestic" ? "status-info" : geo === "global" ? "status-green" : "status-not-started";
+  const tone = geo === "domestic" ? "status-info" : geo === "global" ? "status-green" : "status-not-started";
   return (
     <div className="flex flex-wrap items-center gap-2 my-1" data-testid="market-geography-badge">
       <span className={`status-chip ${tone}`}>{label}</span>
       {geo === "domestic" && (
-        <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" data-testid="domestic-simplified-note">
+        <span
+          className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+          data-testid="domestic-simplified-note"
+        >
           {ts("scope.scopeNotice")}
         </span>
       )}
       {(scopeNotice === "legacy_default_global" || geo == null) && geo !== "domestic" && geo !== "global" && (
-        <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" data-testid="legacy-scope-notice">
+        <span
+          className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+          data-testid="legacy-scope-notice"
+        >
           {ts("scope.legacyDefaultGlobal")}
         </span>
       )}
@@ -70,16 +80,27 @@ export function PinningStatusBadge({
           ? ts("pinning.status.unpinned")
           : ts("pinning.status.failed");
   const tone =
-    state === "pinned" ? "status-green" : state === "degraded" ? "status-amber" : state === "failed" ? "status-red" : "status-not-started";
+    state === "pinned"
+      ? "status-green"
+      : state === "degraded"
+        ? "status-amber"
+        : state === "failed"
+          ? "status-red"
+          : "status-not-started";
   const degradation = degradationLabel(pinning, ts);
   const waiver = pinning.waiver;
-  const expired = Boolean(
-    waiver?.expiresAt && Date.parse(waiver.expiresAt) < (now ?? Date.now()),
-  );
+  const expired = Boolean(waiver?.expiresAt && Date.parse(waiver.expiresAt) < (now ?? Date.now()));
   return (
     <div className="flex flex-wrap items-center gap-1 my-1" data-testid="pinning-status-badge">
       <span className={`status-chip ${tone}`}>{label}</span>
-      {degradation && <span className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]" data-testid="pinning-degradation-label">{degradation}</span>}
+      {degradation && (
+        <span
+          className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]"
+          data-testid="pinning-degradation-label"
+        >
+          {degradation}
+        </span>
+      )}
       {(waiver || pinning.waived) && (
         <span
           className={`status-chip ${expired ? "status-not-started" : "status-info"}`}
@@ -121,7 +142,10 @@ export function PinningSummaryCard({ matrix, now }: { matrix: SizingMatrix; now?
   const primary = primaryOf(matrix, pinning);
   if (!pinning && !primary) {
     return (
-      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] my-1" data-testid="pinning-legacy-note">
+      <p
+        className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] my-1"
+        data-testid="pinning-legacy-note"
+      >
         {ts("pinning.noSourcePinning")}
       </p>
     );
@@ -172,18 +196,21 @@ export function PinningSummaryCard({ matrix, now }: { matrix: SizingMatrix; now?
           ) : null}
           {raw && Number.isFinite(raw.sizeB) ? (
             <>
-              {" "}· {ts("pinning.originalSize")} ${raw.sizeB}B @{raw.year}
+              {" "}
+              · {ts("pinning.originalSize")} ${raw.sizeB}B @{raw.year}
               {typeof raw.cagr === "number" ? ` · ${ts("pinning.originalCagr")} ${pct(raw.cagr)}` : ""}
             </>
           ) : null}
           {Number.isFinite(anchorTotal) ? (
             <>
-              {" "}· {ts("pinning.anchor2026")} ${num(anchorTotal)}B
+              {" "}
+              · {ts("pinning.anchor2026")} ${num(anchorTotal)}B
             </>
           ) : null}
           {primary.toAnchor2026 ? (
             <>
-              {" "}· {ts("pinning.projectionMethod")}{" "}
+              {" "}
+              · {ts("pinning.projectionMethod")}{" "}
               {primary.toAnchor2026.method === "same_year"
                 ? ts("pinning.sameYear")
                 : `${ts("pinning.projected")}${primary.toAnchor2026.backCast ? ` (${ts("pinning.backCast")})` : ""}`}
@@ -200,22 +227,26 @@ export function PinningSummaryCard({ matrix, now }: { matrix: SizingMatrix; now?
             </span>
             {typeof coherence.gComp === "number" && (
               <>
-                {" "}· {ts("pinning.compositionCagr")} {pct(coherence.gComp)}
+                {" "}
+                · {ts("pinning.compositionCagr")} {pct(coherence.gComp)}
               </>
             )}
             {typeof coherence.primaryCagr === "number" && (
               <>
-                {" "}· {ts("pinning.primaryCagr")} {pct(coherence.primaryCagr)}
+                {" "}
+                · {ts("pinning.primaryCagr")} {pct(coherence.primaryCagr)}
               </>
             )}
             {typeof coherence.gImplied === "number" && (
               <>
-                {" "}· {ts("pinning.impliedCagr")} {pct(coherence.gImplied)}
+                {" "}
+                · {ts("pinning.impliedCagr")} {pct(coherence.gImplied)}
               </>
             )}
             {typeof coherence.checkYear === "number" && (
               <>
-                {" "}· {ts("pinning.gateYear")} {coherence.checkYear}
+                {" "}
+                · {ts("pinning.gateYear")} {coherence.checkYear}
               </>
             )}
           </p>
@@ -263,7 +294,10 @@ export function GrowthGapSplit({ matrix }: { matrix: SizingMatrix }) {
   const hasSizeGap = typeof ext.gapPct === "number";
   if (horizonMismatch && !hasGrowthGap) {
     return (
-      <p className="mb-1 text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]" data-testid="horizon-mismatch-line">
+      <p
+        className="mb-1 text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]"
+        data-testid="horizon-mismatch-line"
+      >
         {ts("growth.horizonMismatch")}
       </p>
     );
@@ -280,7 +314,10 @@ export function GrowthGapSplit({ matrix }: { matrix: SizingMatrix }) {
         </p>
       )}
       {hasSizeGap && (
-        <p className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" data-testid="base-mismatch-line">
+        <p
+          className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+          data-testid="base-mismatch-line"
+        >
           <strong>{ts("growth.baseMismatch")}:</strong>{" "}
           {ts("growth.baseMismatchText", {
             p1: `${(ext.gapPct as number) > 0 ? "+" : ""}${(ext.gapPct as number).toFixed(1)}`,
@@ -296,24 +333,31 @@ export function SectionScopeBadge({
   section,
   warnings,
 }: {
-  scope?: "domestic" | "global" | null;
+  scope?: "domestic" | "global" | "overseas" | null;
   section: string;
   warnings?: readonly ConsistencyWarning[];
 }) {
   const ts = useTranslations("market.sizing");
   const relevant = (warnings ?? []).filter((w) => w.section === section || !w.section);
+  const normalizedScope = scope === "overseas" ? "global" : scope;
   const label =
-    scope === "domestic"
+    normalizedScope === "domestic"
       ? ts("scope.sectionBadge.domestic")
-      : scope === "global"
+      : normalizedScope === "global"
         ? ts("scope.sectionBadge.global")
         : ts("scope.sectionBadge.unrecorded");
-  const tone = scope === "domestic" ? "status-info" : scope === "global" ? "status-green" : "status-not-started";
+  const tone =
+    normalizedScope === "domestic"
+      ? "status-info"
+      : normalizedScope === "global"
+        ? "status-green"
+        : "status-not-started";
   const codeLabel = (code: string): string => {
     if (code === "korea_presence_unverified") return ts("sectionScope.warning.koreaPresenceUnverified");
     if (code === "global_competitor_unverified") return ts("sectionScope.warning.globalCompetitorUnverified");
     if (code === "scope_unrecorded_competitive") return ts("sectionScope.warning.scopeUnrecordedCompetitive");
-    if (code === "regulatory_global_note_out_of_scope") return ts("sectionScope.warning.regulatoryGlobalNoteOutOfScope");
+    if (code === "regulatory_global_note_out_of_scope")
+      return ts("sectionScope.warning.regulatoryGlobalNoteOutOfScope");
     if (code === "cagr_range_sourced") return ts("sectionScope.warning.cagrRangeSourced");
     if (code === "horizon_mismatch") return ts("sectionScope.warning.horizonMismatch");
     return code;

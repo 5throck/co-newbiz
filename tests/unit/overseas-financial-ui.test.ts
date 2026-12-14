@@ -21,11 +21,9 @@ const { createElement } = (await import(`${WEB}/node_modules/react/index.js`)) a
 const { StatementProvenanceTable } = (await import(`${WEB}/components/StatementProvenancePanel.tsx`)) as {
   StatementProvenanceTable: unknown;
 };
-const {
-  buildProvenanceRows,
-  derivationText,
-  unitDisplay,
-} = await import("../../app/web-next/lib/statement-provenance-view.ts");
+const { buildProvenanceRows, derivationText, unitDisplay } = await import(
+  "../../app/web-next/lib/statement-provenance-view.ts"
+);
 
 const fakeT = (key: string, values?: Record<string, unknown>): string => {
   if (key.startsWith("reason.")) return `reason:${key.slice("reason.".length)}`;
@@ -209,7 +207,7 @@ describe("UI source contract", () => {
     expect(picker).toContain("/financial-sources/candidates?source_code=");
     expect(picker).toContain("/financial-sources/choose");
     expect(picker).toContain("Idempotency-Key");
-    expect(picker).toContain("resolution_state === \"ambiguous\"");
+    expect(picker).toContain('resolution_state === "ambiguous"');
     expect(picker).toContain('role="status"');
     expect(picker).toContain("canAct");
     expect(picker).not.toMatch(/[\uAC00-\uD7A3]/);

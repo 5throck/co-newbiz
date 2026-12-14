@@ -5,9 +5,12 @@
 // (docs/designs/mockups/2026-09-10-wacc-capm-ui-mockup_ko.html) 기준.
 
 import type { WaccDerivation } from "../../../../db/lib/wacc-components.ts";
+import { formatPct } from "../../lib/format.ts";
 import { useTranslations } from "next-intl";
 
-const pct = (n: number) => `${(n * 100).toFixed(2)}%`;
+// Every step result is a rate stored as a ratio (0.0876); the shared helper
+// owns the precision (docs/guidelines/number-format.md).
+const pct = (n: number) => formatPct(n);
 
 export function DerivationTable({ derivation }: { derivation: WaccDerivation }) {const t = useTranslations("stages.s8.wacc.derivationTable"); const tc = useTranslations("common");
   if (derivation.steps.length === 0) {

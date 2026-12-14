@@ -161,12 +161,14 @@ describe("pinned source / coherence / growth split", () => {
         actor: "a",
         reason: "risk accepted",
         at: "2026-12-15T00:00:00.000Z",
-        decId: "DEC-20261214-07",
+        decId: "DEC-20261214-09",
         scope: "source_coherence",
       },
       waived: true,
     });
-    const html = render(createElement(PinningStatusBadge, { pinning: degraded, now: Date.parse("2026-12-16T00:00:00.000Z") }));
+    const html = render(
+      createElement(PinningStatusBadge, { pinning: degraded, now: Date.parse("2026-12-16T00:00:00.000Z") }),
+    );
     expect(html).toContain("열화됨");
     expect(html).toContain("세그먼트 출처 성장률과 primary 전망");
     expect(html).toContain("waiver 기록됨");
@@ -307,7 +309,7 @@ describe("waiver and unpin controls", () => {
             actor: "a",
             reason: "accepted risk",
             at: "2026-12-15T00:00:00.000Z",
-            decId: "DEC-20261214-07",
+            decId: "DEC-20261214-09",
             scope: "source_coherence",
           },
         }),
@@ -333,7 +335,9 @@ describe("waiver and unpin controls", () => {
     expect(html).toContain("고정 해제 (unpin)");
     expect(html).toContain("해제 사유 (필수)");
     expect(html).toContain("확인");
-    expect(render(createElement(CorrectionUnpinControls, { analysisId: "ana-1", baseVersionNo: 2, canCurate: false }))).toBe("");
+    expect(
+      render(createElement(CorrectionUnpinControls, { analysisId: "ana-1", baseVersionNo: 2, canCurate: false })),
+    ).toBe("");
     const enHtml = render(
       createElement(CorrectionUnpinControls, { analysisId: "ana-1", baseVersionNo: 2, canCurate: true }),
       "en",
@@ -344,7 +348,12 @@ describe("waiver and unpin controls", () => {
 
 describe("i18n §10.6 key catalog", () => {
   const lookup = (obj: unknown, path: string): unknown =>
-    path.split(".").reduce<unknown>((acc, k) => (acc && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined), obj);
+    path
+      .split(".")
+      .reduce<unknown>(
+        (acc, k) => (acc && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined),
+        obj,
+      );
   const required = [
     "market.sizing.pinning.status.pinned",
     "market.sizing.pinning.status.degraded",
@@ -423,10 +432,12 @@ describe("component wiring source checks", () => {
     expect(src).toContain('data-testid="target-scope-country-group"');
     expect(src).toContain("countryOptions.length > 0");
     expect(src).toContain("countries,");
-    expect(src).not.toContain('const REGION_LABEL =');
+    expect(src).not.toContain("const REGION_LABEL =");
   });
   test("LinkCandidatesModal has the required geography selector; MarketReport shows the scope badge", () => {
-    expect(srcOf("components/stages/market/LinkCandidatesModal.tsx")).toContain('data-testid="market-geography-selector"');
+    expect(srcOf("components/stages/market/LinkCandidatesModal.tsx")).toContain(
+      'data-testid="market-geography-selector"',
+    );
     expect(srcOf("components/stages/market/MarketReport.tsx")).toContain("<GeographyBadge");
     expect(srcOf("components/stages/market/SizingCharts.tsx")).toContain('data-testid="domestic-single-axis-note"');
     expect(srcOf("components/stages/market/SizingMarketTabs.tsx")).toContain("<SectionScopeBadge");

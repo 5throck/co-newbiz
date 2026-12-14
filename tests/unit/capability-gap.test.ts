@@ -1,6 +1,7 @@
 // Unit tests for the S3 capability-gap register normalizer (ADR-0136 extends
 // it with requiredLevel/currentLevel so Greenfield S5 can share the same
 // register instead of maintaining its own). Pure function — no DB.
+import { formatPct } from "../../app/web-next/lib/format.ts";
 import { test, expect, describe } from "bun:test";
 import { normalizeGapRows, parseGapRegister, summarizeGap } from "../../app/web-next/lib/capability-gap.ts";
 
@@ -109,7 +110,7 @@ describe("readLiveCapabilityCoverage (live blend + null rule)", () => {
     expect(live.value).toBe(expected);
     // Note-string parity with the pre-extraction strings (:141).
     expect(live.note).toBe(
-      `필요 역량 ${s.total}건 중 판정 ${s.evaluated}건 — 보유율 ${s.coveragePct !== null ? `${s.coveragePct}%` : "—"}, 필수 충족율 ${essential !== null ? `${essential}%` : "—"}`,
+      `필요 역량 ${s.total}건 중 판정 ${s.evaluated}건 — 보유율 ${s.coveragePct !== null ? formatPct(s.coveragePct, { unit: "percent" }) : "—"}, 필수 충족율 ${essential !== null ? formatPct(essential, { unit: "percent" }) : "—"}`,
     );
     d.close();
   });

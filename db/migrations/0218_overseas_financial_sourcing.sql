@@ -41,7 +41,7 @@
 --   financial_source_cache and view vw_financial_statement_eligible.
 --
 -- Overseas company financial-statement sourcing (design
--- 2026-12-15-overseas-financial-sourcing-design §5.2, §12; ADR-0216; DEC-20261215-01).
+-- 2026-12-15-overseas-financial-sourcing-design §5.2, §12; ADR-0218; DEC-20261215-01).
 --
 -- Dependencies (S1 must be applied first, ADR-0014 order): 0215 md_unit currency/scale
 -- columns + 7 units, 0216 md_country full ISO seed (>= 240 rows), 0217 S1 market

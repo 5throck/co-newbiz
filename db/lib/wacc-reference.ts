@@ -11,11 +11,7 @@
 // Beta is intentionally absent until the KRX price source lands (Phase 8) —
 // the caller shows N/A with a reason instead of a placeholder.
 import type { Database } from "bun:sqlite";
-import {
-  listEligibleStatementFacts,
-  isRatioEligible,
-  type StatementFactInput,
-} from "./financial-statement-facts.ts";
+import { listEligibleStatementFacts, isRatioEligible, type StatementFactInput } from "./financial-statement-facts.ts";
 import type { FinancialSourceReasonCode } from "./financial-source-reason-codes.ts";
 import {
   resolveDisclosedRating,
@@ -947,12 +943,7 @@ export function computeWaccReference(db: Database, subjectCompanyId: string, now
       label: `관측 D/E${latestYear ? ` (${latestYear}.12)` : ""}`,
       value: observedDe,
       as_of: latestYear ? `${latestYear}-12-31` : null,
-      anchor_ref:
-        observedDe !== null
-          ? overseasDe?.available
-            ? `src:${overseasDe.sourceCode}`
-            : "src:dart"
-          : null,
+      anchor_ref: observedDe !== null ? (overseasDe?.available ? `src:${overseasDe.sourceCode}` : "src:dart") : null,
       source_label:
         observedDe !== null
           ? overseasDe?.available

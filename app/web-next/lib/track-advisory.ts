@@ -5,6 +5,7 @@
 // re-review triggers (B3).
 import type { Database } from "bun:sqlite";
 import { gapCautions, parseGapRegister, summarizeGap } from "./capability-gap.ts";
+import { formatPct } from "./format.ts";
 import { buildSubjectMarketContext } from "./entry-market-context.ts";
 
 export interface AdvisorySignal {
@@ -93,7 +94,7 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
         const high = cagr >= 15;
         signals.push({
           key: "market_growth",
-          label: `시장 성장률 ${cagr.toFixed(0)}% (${cagrBasis})`,
+          label: `시장 성장률 ${formatPct(cagr, { unit: "percent" })} (${cagrBasis})`,
           leans: high ? "greenfield" : "brownfield",
           weight: high ? 3 : 2,
           note: high
@@ -202,7 +203,7 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
         if (s.coveragePct >= 70) {
           signals.push({
             key: "capability_coverage",
-            label: `역량 보유율 ${s.coveragePct}% (평정 ${s.evaluated}/${s.total})`,
+            label: `역량 보유율 ${formatPct(s.coveragePct, { unit: "percent" })} (평정 ${s.evaluated}/${s.total})`,
             leans: "greenfield",
             weight: 2,
             note: `요구 역량 대부분을 그룹/계열사가 보유 — 자체 진출 여지 (${basis})`,
@@ -210,7 +211,7 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
         } else if (s.coveragePct <= 40) {
           signals.push({
             key: "capability_coverage",
-            label: `역량 보유율 ${s.coveragePct}% (평정 ${s.evaluated}/${s.total})`,
+            label: `역량 보유율 ${formatPct(s.coveragePct, { unit: "percent" })} (평정 ${s.evaluated}/${s.total})`,
             leans: "brownfield",
             weight: 2,
             note: `필요 역량 상당수가 미보유 — 보유자와의 결합이 유리 (${basis})`,
@@ -218,7 +219,7 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
         } else {
           signals.push({
             key: "capability_coverage",
-            label: `역량 보유율 ${s.coveragePct}% (평정 ${s.evaluated}/${s.total})`,
+            label: `역량 보유율 ${formatPct(s.coveragePct, { unit: "percent" })} (평정 ${s.evaluated}/${s.total})`,
             leans: "neutral",
             weight: 1,
             note: `중간 보유율 — 시장·경쟁·시너지 신호와 함께 판단하세요 (${basis})`,

@@ -180,3 +180,13 @@ list gaps 8–10px, section separation 24px+.
 - `<main>` nesting inside `.app-content`,
 - icon-only buttons without `aria-label`,
 - `window.confirm`-less delete handlers on `api.delete` calls.
+
+### Display conventions (not lint-enforced)
+
+Percentage formatting is governed by one project-wide rule — every percentage is
+shown with two decimals — recorded in
+[`docs/guidelines/number-format.md`](../guidelines/number-format.md). The count
+of decimals comes from a named constant (`PCT_DECIMALS`) in the shared
+formatting utility, never from an inline `toFixed(2)` at a call site. Design
+lint does not check this yet; a reviewer does. Money, `$B` sizes, dates and
+counts are outside that rule.

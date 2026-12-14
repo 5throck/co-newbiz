@@ -392,7 +392,7 @@ describe("buildSupportLine (§4.3)", () => {
     const seg = buildSupportLine(c);
     expect(seg.map((s) => s.key)).toEqual(["size", "growth", "profitability"]);
     expect(seg[0]).toMatchObject({ kind: "anchor", value: "$39.88B (2026)", ref: "E2" });
-    expect(seg[1]).toMatchObject({ kind: "external_forecast", value: "5.2%", ref: idOf(c, "s1_external_forecast") });
+    expect(seg[1]).toMatchObject({ kind: "external_forecast", value: "5.20%", ref: idOf(c, "s1_external_forecast") });
     const noExt = buildUniverseEvidenceCatalog(s1Of({ ...MATRIX, externalForecast: undefined }), [], null);
     expect(buildSupportLine(noExt)[1].kind).toBe("topdown_cagr");
     const trendOnly = buildUniverseEvidenceCatalog(

@@ -102,10 +102,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ com
     ...(typeof merged.cik === "string" && merged.cik ? { cik: merged.cik } : {}),
   };
 
-  const preliminarySource =
-    requestedSourceCode ?? resolveEligibleSources(resolutionInput).primary?.sourceCode ?? null;
+  const preliminarySource = requestedSourceCode ?? resolveEligibleSources(resolutionInput).primary?.sourceCode ?? null;
   const preliminarySourceId = sourceIdForCode(db, preliminarySource);
-  const bodyCandidates = Array.isArray(rawBody.candidates) ? (rawBody.candidates as Array<Record<string, unknown>>) : [];
+  const bodyCandidates = Array.isArray(rawBody.candidates)
+    ? (rawBody.candidates as Array<Record<string, unknown>>)
+    : [];
   let storedCandidates: unknown[] = [];
   if (preliminarySourceId) {
     const link = db

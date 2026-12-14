@@ -67,6 +67,8 @@ const FILES: Record<string, Record<string, string>> = {
   // tp = pages.flows — the FU-B stageNames namespace (payload stage names are
   // resolved chrome-side through stageNameKey/stageDisplay, flow-graph.tsx).
   "blueprint-view.tsx": { t: "pages.flows.blueprint", tg: "pages.flows.graph", tp: "pages.flows", tc: "common" },
+  // 단계 산출물 블록(§4.4) — 라벨만 카탈로그, 항목은 스펙 데이터.
+  "stage-outputs.tsx": { t: "pages.flows.blueprint" },
   "flow-graph.tsx": { tg: "pages.flows.graph", tp: "pages.flows" },
   "ledger-view.tsx": { t: "pages.flows.ledger", tc: "common", tr: "" },
   "run-expansion.tsx": { t: "pages.flows.runExpansion", tc: "common", tr: "" },
@@ -256,7 +258,7 @@ const windowKeys = ["24h", "7d", "30d"].map((w) => windowTokenKey(w)!).map((k) =
 // ── tests ─────────────────────────────────────────────────────────────────────
 describe("flows i18n resolution — every consumed key resolves in ko AND en (no raw-path fallback)", () => {
   test("call-site extraction found keys in every view file (harness sanity)", () => {
-    expect(Object.keys(FILES).length).toBe(8);
+    expect(Object.keys(FILES).length).toBe(9);
     for (const file of Object.keys(FILES)) {
       expect(CALLS.some((c) => c.file === file && c.key !== null), `${file} literal keys`).toBe(true);
     }

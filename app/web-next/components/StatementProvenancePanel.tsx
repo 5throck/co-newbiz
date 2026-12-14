@@ -11,9 +11,7 @@ import {
   type ProvenanceFactViewInput,
 } from "../lib/statement-provenance-view.ts";
 
-export interface TranslateFn {
-  (key: string, values?: Record<string, unknown>): string;
-}
+export type TranslateFn = (key: string, values?: Record<string, unknown>) => string;
 
 export function StatementProvenanceTable({
   facts,
@@ -28,6 +26,8 @@ export function StatementProvenanceTable({
   return (
     <div data-testid="overseas-statement-provenance">
       {rows.length > 0 && (
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+        // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
         <div className="table-scroll" role="region" aria-label={t("tableAria")} tabIndex={0}>
           <table className="data-table" aria-label={t("tableAria")}>
             <caption className="sr-only">{t("tableCaption")}</caption>
@@ -35,7 +35,9 @@ export function StatementProvenanceTable({
               <tr>
                 <th scope="col">{t("colAccount")}</th>
                 <th scope="col">{t("colPeriod")}</th>
-                <th scope="col" className="col-num">{t("colValue")}</th>
+                <th scope="col" className="col-num">
+                  {t("colValue")}
+                </th>
                 <th scope="col">{t("colStandard")}</th>
                 <th scope="col">{t("colOrigin")}</th>
                 <th scope="col">{t("colSource")}</th>
@@ -47,7 +49,9 @@ export function StatementProvenanceTable({
                 <tr key={r.key} data-testid="provenance-row">
                   <td>
                     <span className="font-mono">{r.accountCode}</span>
-                    <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{r.conceptTag}</span>
+                    <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                      {r.conceptTag}
+                    </span>
                   </td>
                   <td className="tabular-nums">{r.period}</td>
                   <td className="col-num tabular-nums">
@@ -70,7 +74,10 @@ export function StatementProvenanceTable({
                       {r.origin === "derived" ? t("originDerived") : t("originStated")}
                     </span>
                     {r.derivationTooltip && (
-                      <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" title={r.derivationTooltip}>
+                      <span
+                        className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+                        title={r.derivationTooltip}
+                      >
                         {r.derivationTooltip}
                       </span>
                     )}
@@ -79,12 +86,19 @@ export function StatementProvenanceTable({
                     <span className="font-semibold">{r.sourceName}</span>
                     {r.sourceTier && <span className="ml-1 font-mono">({r.sourceTier})</span>}
                     <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                      <a href={r.filingUrl} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">
+                      <a
+                        href={r.filingUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[color:var(--accent)] underline"
+                      >
                         {r.filingKind} · {r.filingDate}
                       </a>
                     </span>
                     {r.attribution && (
-                      <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{r.attribution}</span>
+                      <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                        {r.attribution}
+                      </span>
                     )}
                   </td>
                   <td>

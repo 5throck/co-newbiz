@@ -32,7 +32,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ co
   if (!allowed.some((k) => k in rawBody)) {
     return fail(400, "BAD_REQUEST", "At least one jurisdiction hint field is required.");
   }
-  let patch;
+  let patch: ReturnType<typeof normalizeCompanyPatch>;
   try {
     patch = normalizeCompanyPatch(db, rawBody);
   } catch (err) {

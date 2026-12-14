@@ -13,11 +13,7 @@
 // parseTargetScopeJson, normalizeTargetScopeInput, validateTargetScopeInput,
 // write/readTargetScope, resolveTargetScopeForAxis, FK reader) shares the one
 // validator below.
-import {
-  LEGACY_TARGET_SCOPE_CODES,
-  resolveCountryRegion,
-  resolveLegacyScopeCode,
-} from "./geo-bridge.ts";
+import { LEGACY_TARGET_SCOPE_CODES, resolveCountryRegion, resolveLegacyScopeCode } from "./geo-bridge.ts";
 import { isKnownCountryIso2 } from "./country-taxonomy.ts";
 
 export const TARGET_SCOPE_REGIONS = ["kr", "we", "ee", "ru", "na", "cn", "sea", "sa", "af", "me", "worldwide"] as const;
@@ -72,10 +68,7 @@ export const SCOPE_UNIT_BASIS_CAPTION = "앵커의 단위 구분 — 절대값 �
  *  labelled as 백만원/년 or converted — the surfaces show an honest
  *  `앵커 단위 미선언` warning and the 원화 개산 stays disabled until a person
  *  declares the unit. */
-export function resolveUnitBasis(
-  saved: string | null | undefined,
-  linked: string | null | undefined,
-): string | null {
+export function resolveUnitBasis(saved: string | null | undefined, linked: string | null | undefined): string | null {
   for (const v of [saved, linked]) {
     if (typeof v === "string" && UNIT_BASIS_PATTERN.test(v)) return v;
   }
@@ -191,7 +184,10 @@ export function normalizeCountriesInput(raw: unknown): string[] {
   const seen = new Set<string>();
   for (const v of raw) {
     if (typeof v !== "string") {
-      throw new TargetScopeValidationError("Each country must be a two-letter ISO 3166-1 alpha-2 code.", "invalid_country_code");
+      throw new TargetScopeValidationError(
+        "Each country must be a two-letter ISO 3166-1 alpha-2 code.",
+        "invalid_country_code",
+      );
     }
     const trimmed = v.trim();
     if (!/^[A-Z]{2}$/.test(trimmed) || !isKnownCountryIso2(trimmed)) {
@@ -218,10 +214,7 @@ function validateSegmentsNormalized(raw: unknown): string[] {
 }
 
 function validateSegmentsStrict(raw: unknown): string[] {
-  if (
-    !Array.isArray(raw) ||
-    !raw.every((s) => typeof s === "string" && s.trim().length > 0 && s.length <= 100)
-  ) {
+  if (!Array.isArray(raw) || !raw.every((s) => typeof s === "string" && s.trim().length > 0 && s.length <= 100)) {
     throw new TargetScopeValidationError("segments must be an array of non-empty strings of at most 100 characters.");
   }
   return [...new Set((raw as string[]).map((s) => s.trim()))];
@@ -240,7 +233,10 @@ function validateUnitBasis(raw: unknown, requireUnitBasis: boolean): TargetScope
   return raw as TargetScopeUnitBasis;
 }
 
-export function validateTargetScopeInput(body: unknown, ctx: TargetScopeValidationContext = {}): ValidatedTargetScopeInput {
+export function validateTargetScopeInput(
+  body: unknown,
+  ctx: TargetScopeValidationContext = {},
+): ValidatedTargetScopeInput {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     throw new TargetScopeValidationError("The body must be an object.");
   }
@@ -262,10 +258,7 @@ export function validateTargetScopeInput(body: unknown, ctx: TargetScopeValidati
   const countries = normalizeCountriesInput(o.countries);
 
   if (regions.length === 0 && countries.length === 0) {
-    throw new TargetScopeValidationError(
-      `scope_required: select at least one region or country.`,
-      "scope_required",
-    );
+    throw new TargetScopeValidationError(`scope_required: select at least one region or country.`, "scope_required");
   }
   if (regions.length > 0 && !ctx.readMode) {
     const invalid = regions.filter((r) => !allowed.has(r));
@@ -287,8 +280,7 @@ export function validateTargetScopeInput(body: unknown, ctx: TargetScopeValidati
   if (regions.includes("worldwide") && (regions.length > 1 || countries.length > 0)) {
     throw new TargetScopeValidationError("worldwide cannot be combined with other regions or countries.");
   }
-  const segments =
-    ctx.readMode && o.segments === undefined ? [] : validateSegmentsNormalized(o.segments);
+  const segments = ctx.readMode && o.segments === undefined ? [] : validateSegmentsNormalized(o.segments);
   const unit_basis = validateUnitBasis(o.unit_basis, false);
 
   const checked = crossCheckScope(
@@ -501,10 +493,18 @@ export function parseTargetScopeJson(
     throw new TargetScopeValidationError("The target scope must be an object.");
   }
   const o = data as Record<string, unknown>;
-  if (!Array.isArray(o.segments) || !o.segments.every((s) => typeof s === "string" && s.trim().length > 0 && s.length <= 100)) {
+  if (
+    !Array.isArray(o.segments) ||
+    !o.segments.every((s) => typeof s === "string" && s.trim().length > 0 && s.length <= 100)
+  ) {
     throw new TargetScopeValidationError("segments must be an array of non-empty strings of at most 100 characters.");
   }
-  if (typeof o.set_by !== "string" || o.set_by.trim() === "" || typeof o.set_at !== "string" || o.set_at.trim() === "") {
+  if (
+    typeof o.set_by !== "string" ||
+    o.set_by.trim() === "" ||
+    typeof o.set_at !== "string" ||
+    o.set_at.trim() === ""
+  ) {
     throw new TargetScopeValidationError("Both set_by and set_at are required strings.");
   }
   const unit_basis = validateUnitBasis(o.unit_basis, true);
@@ -620,8 +620,13 @@ export function resolveTargetScopeForAxis(
   }
 
   // If only countries were selected, derive effective regions from the bridge.
-  let derivedRegions: string[] = [];
-  if (resolved.length === 0 && unresolvedRegions.length === 0 && outOfScopeRegions.length === 0 && countries.length > 0) {
+  const derivedRegions: string[] = [];
+  if (
+    resolved.length === 0 &&
+    unresolvedRegions.length === 0 &&
+    outOfScopeRegions.length === 0 &&
+    countries.length > 0
+  ) {
     for (const iso of countries) {
       const res = resolveCountryRegion(iso, codes);
       if (res.ok) {

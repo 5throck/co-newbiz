@@ -17,11 +17,7 @@
 import type { Database } from "bun:sqlite";
 import { BORROWING_CLASS_LIST, type BorrowingClassCode, CREDIT_INPUT_CODES } from "./dart-financial-accounts.ts";
 import type { SyntheticRegistry } from "./credit-spread-map.ts";
-import {
-  listEligibleStatementFacts,
-  isRatioEligible,
-  type StatementFactInput,
-} from "./financial-statement-facts.ts";
+import { listEligibleStatementFacts, isRatioEligible, type StatementFactInput } from "./financial-statement-facts.ts";
 import { convertStatementAmount } from "./financial-fx.ts";
 import type { FinancialSourceReasonCode } from "./financial-source-reason-codes.ts";
 
@@ -255,12 +251,23 @@ export function readOverseasCreditInterestFacts(
   }
   const expected = opts.expectedCurrency?.trim().toUpperCase() ?? null;
   if (expected && currency !== expected) {
-    return { ...base, currency, reasonCode: "CURRENCY_MISMATCH", reason: `expected ${expected}, facts are ${currency}` };
+    return {
+      ...base,
+      currency,
+      reasonCode: "CURRENCY_MISMATCH",
+      reason: `expected ${expected}, facts are ${currency}`,
+    };
   }
 
   const annual = facts.filter(isAnnual);
   if (annual.length === 0) {
-    return { ...base, currency, accountingStandard: standards[0] ?? null, reasonCode: "PARTIAL_COVERAGE", reason: "no annual statement facts" };
+    return {
+      ...base,
+      currency,
+      accountingStandard: standards[0] ?? null,
+      reasonCode: "PARTIAL_COVERAGE",
+      reason: "no annual statement facts",
+    };
   }
   const byYear = new Map<number, Record<string, StatementFactInput>>();
   for (const f of annual) {
@@ -269,8 +276,7 @@ export function readOverseasCreditInterestFacts(
     if (!prev || f.periodEnd > prev.periodEnd) slot[f.accountCode] = f;
     byYear.set(f.fiscalYear, slot);
   }
-  const amountOf = (f: StatementFactInput | undefined): number | null =>
-    f ? f.value * (f.unitScale || 1) : null;
+  const amountOf = (f: StatementFactInput | undefined): number | null => (f ? f.value * (f.unitScale || 1) : null);
 
   let targetCurrency = currency;
   let fx: { rate: number; rateDate: string; sourceSeriesId: string } | null = null;
@@ -313,9 +319,7 @@ export function readOverseasCreditInterestFacts(
       const netRaw = amountOf(slot[OVERSEAS_NET_INCOME]);
       const interest = interestRaw ?? financeRaw;
       const coverage =
-        operatingRaw !== null && interest !== null && Math.abs(interest) > 0
-          ? operatingRaw / Math.abs(interest)
-          : null;
+        operatingRaw !== null && interest !== null && Math.abs(interest) > 0 ? operatingRaw / Math.abs(interest) : null;
       return {
         fiscalYear: year,
         currency: targetCurrency ?? currency!,

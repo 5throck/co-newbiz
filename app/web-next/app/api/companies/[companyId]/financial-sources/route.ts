@@ -40,7 +40,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ comp
     updated_at: string;
   }>;
   const bySource = new Map(links.map((l) => [l.source_code, l]));
-  const records = listRegistryRecords().filter((r) => !sourceCodeParam || r.code === sourceCodeParam.trim().toLowerCase());
+  const records = listRegistryRecords().filter(
+    (r) => !sourceCodeParam || r.code === sourceCodeParam.trim().toLowerCase(),
+  );
   const data = records.map((rec) => {
     const link = bySource.get(rec.code) ?? null;
     let candidates: unknown[] = [];

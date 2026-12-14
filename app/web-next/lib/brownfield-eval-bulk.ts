@@ -61,7 +61,11 @@ import {
   factRowsToDartItems,
   syncCompanyFinancialFacts,
 } from "./dart-financial-facts.ts";
-import { deriveFinancialAnalysis, deriveOverseasFinancialAnalysis, type OverseasFinancialAnalysis } from "./company-financials.ts";
+import {
+  deriveFinancialAnalysis,
+  deriveOverseasFinancialAnalysis,
+  type OverseasFinancialAnalysis,
+} from "./company-financials.ts";
 import type { FinancialSourceReasonCode } from "./financial-source-reason-codes.ts";
 import {
   computeEvalScore,
@@ -581,7 +585,10 @@ export interface OverseasBrownfieldFinancialInput {
  * `available: false` with a reason that keeps the verdict pending — never an
  * estimate.
  */
-export function readOverseasBrownfieldFinancialInput(db: Database, companyId: string): OverseasBrownfieldFinancialInput {
+export function readOverseasBrownfieldFinancialInput(
+  db: Database,
+  companyId: string,
+): OverseasBrownfieldFinancialInput {
   const analysis = deriveOverseasFinancialAnalysis(db, companyId);
   return {
     available: analysis.available,

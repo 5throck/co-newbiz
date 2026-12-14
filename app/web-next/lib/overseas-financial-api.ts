@@ -27,10 +27,7 @@ import {
   updateCompanySourceFetchState,
 } from "../../../db/repositories/overseas-financial.repository.ts";
 import { SecEdgarClient, SecEdgarError, resolveSecUserAgent } from "./sec-edgar-client.ts";
-import {
-  runOverseasFinancialFetchPipeline,
-  type OverseasFetchPipelineResult,
-} from "./overseas-financial-pipeline.ts";
+import { runOverseasFinancialFetchPipeline, type OverseasFetchPipelineResult } from "./overseas-financial-pipeline.ts";
 
 export interface CompanyHints {
   country_iso: string | null;
@@ -122,7 +119,10 @@ export function normalizeCompanyPatch(db: Database, body: Record<string, unknown
     if (body.country_iso === null || body.country_iso === "") out.country_iso = null;
     else {
       const iso = validateIsoCountry(db, body.country_iso);
-      if (!iso) throw new CompanyPatchValidationError("country_iso must be an officially assigned ISO 3166-1 alpha-2 code present in md_country");
+      if (!iso)
+        throw new CompanyPatchValidationError(
+          "country_iso must be an officially assigned ISO 3166-1 alpha-2 code present in md_country",
+        );
       out.country_iso = iso;
     }
   }
@@ -490,9 +490,19 @@ export async function executeOverseasFetch(input: OverseasFetchRunnerInput): Pro
       now: input.now,
     });
   } catch (err) {
-    const reason: "FETCH_FAILED" | "FETCH_RATE_LIMITED" | "REQUEST_BUDGET_EXHAUSTED" | "SOURCE_DISABLED" | "NO_OFFICIAL_SOURCE" =
+    const reason:
+      | "FETCH_FAILED"
+      | "FETCH_RATE_LIMITED"
+      | "REQUEST_BUDGET_EXHAUSTED"
+      | "SOURCE_DISABLED"
+      | "NO_OFFICIAL_SOURCE" =
       err instanceof SecEdgarError
-        ? (err.reasonCode as "FETCH_FAILED" | "FETCH_RATE_LIMITED" | "REQUEST_BUDGET_EXHAUSTED" | "SOURCE_DISABLED" | "NO_OFFICIAL_SOURCE")
+        ? (err.reasonCode as
+            | "FETCH_FAILED"
+            | "FETCH_RATE_LIMITED"
+            | "REQUEST_BUDGET_EXHAUSTED"
+            | "SOURCE_DISABLED"
+            | "NO_OFFICIAL_SOURCE")
         : "FETCH_FAILED";
     const detail =
       err instanceof SecEdgarError ? err.detail : err instanceof Error ? err.message.slice(0, 200) : "fetch error";

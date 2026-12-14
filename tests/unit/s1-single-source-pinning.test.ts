@@ -1,7 +1,7 @@
 // @version 1.0.0
 /**
  * S1 single-source pinning core (design 2026-12-14 s1-single-source-pinning,
- * revised 2026-12-15; D-1–D-10, R-1–R-8, DEC-20261214-07).
+ * revised 2026-12-15; D-1–D-10, R-1–R-8, DEC-20261214-09).
  * Pure selection, anchor reverse projection, composition coherence gate,
  * level band, decision table and compareCandidates order.
  */
@@ -18,10 +18,7 @@ import {
 } from "../../app/web-next/lib/market-pinning.ts";
 import { checkMatrixConsistencyDetailed, checkSectionScope } from "../../app/web-next/lib/market-sizing.ts";
 import { normalizeJurisdictionToken, normalizeJurisdictions } from "../../app/web-next/lib/section-scope.ts";
-import {
-  REGION_TAXONOMY_VERSION,
-  normalizeRegionLabel,
-} from "../../app/web-next/lib/region-taxonomy.ts";
+import { REGION_TAXONOMY_VERSION, normalizeRegionLabel } from "../../app/web-next/lib/region-taxonomy.ts";
 import {
   NATIONAL_TOTAL_SEGMENT_CODE,
   SEGMENT_TAXONOMY_VERSION,
@@ -49,10 +46,7 @@ describe("selectPrimarySource — nearest one, never an average", () => {
   test("picks the single nearest eligible source; never averages or median-fabricates", () => {
     const res = selectPrimarySource({
       marketGeography: "global",
-      candidates: [
-        cand({ label: "A", sizeB: 0.84, poolIndex: 0 }),
-        cand({ label: "B", sizeB: 1.56, poolIndex: 1 }),
-      ],
+      candidates: [cand({ label: "A", sizeB: 0.84, poolIndex: 0 }), cand({ label: "B", sizeB: 1.56, poolIndex: 1 })],
     });
     expect(res.selected?.label).toBe("A");
     expect(res.selected?.toAnchor2026.anchorTotal).toBe(0.84);
@@ -160,10 +154,7 @@ describe("selectPrimarySource — nearest one, never an average", () => {
   });
 
   test("deterministic: same pool → same pick; label tie-break alphabetical", () => {
-    const pool = [
-      cand({ label: "B report", poolIndex: 0 }),
-      cand({ label: "A report", poolIndex: 0 }),
-    ];
+    const pool = [cand({ label: "B report", poolIndex: 0 }), cand({ label: "A report", poolIndex: 0 })];
     expect(selectPrimarySource({ marketGeography: "global", candidates: pool }).selected?.label).toBe("A report");
     expect(selectPrimarySource({ marketGeography: "global", candidates: pool }).selected).toEqual(
       selectPrimarySource({ marketGeography: "global", candidates: pool }).selected,
@@ -240,10 +231,28 @@ describe("R3 peer-median definition distance + compareCandidates order (R-7 / D-
     expect(order[2]).toBe("tier-cons"); // R2/R3/R4 tie → R1 consensusTier 0 beats 2
     expect(order.slice(2, 4)).toEqual(["tier-cons", "north"]);
     // R3 is skipped when null (unassessable_small_pool) → next key (R4) decides
-    const skipped = [...[
-      { label: "no-def", recordedReference: 1, periodDistance: 0, publicationTier: 1, consensusTier: 2, identityOrder: 0, definitionGap: null as unknown as number },
-      { label: "has-def", recordedReference: 1, periodDistance: 0, publicationTier: 3, consensusTier: 0, identityOrder: 1, definitionGap: 0.5 },
-    ]].sort(compareCandidates);
+    const skipped = [
+      ...[
+        {
+          label: "no-def",
+          recordedReference: 1,
+          periodDistance: 0,
+          publicationTier: 1,
+          consensusTier: 2,
+          identityOrder: 0,
+          definitionGap: null as unknown as number,
+        },
+        {
+          label: "has-def",
+          recordedReference: 1,
+          periodDistance: 0,
+          publicationTier: 3,
+          consensusTier: 0,
+          identityOrder: 1,
+          definitionGap: 0.5,
+        },
+      ],
+    ].sort(compareCandidates);
     expect(skipped[0].label).toBe("no-def"); // R3 skipped → R4 publication tier 1 wins
   });
 });
@@ -396,7 +405,14 @@ describe("payload records: R-6/R-8 surface checks", () => {
         cand({
           label: "R source",
           sizeB: 100,
-          regionSplit: { China: 24, "North America": 31, Europe: 17, "Asia-Pacific (ex-China)": 18, "Middle East & Africa": 6, "Latin America & Rest of World": 4 },
+          regionSplit: {
+            China: 24,
+            "North America": 31,
+            Europe: 17,
+            "Asia-Pacific (ex-China)": 18,
+            "Middle East & Africa": 6,
+            "Latin America & Rest of World": 4,
+          },
           regionSplitBasis: "revenue",
           regionSplitMap: "labels→codes",
         }),

@@ -51,9 +51,11 @@ afterAll(() => {
 function newVersion(payload: Record<string, unknown>): string {
   const vid = ulid();
   const no =
-    ((db.query("SELECT MAX(version_no) AS m FROM market_sizing_version WHERE analysis_id = ?").get(analysisId) as {
-      m: number | null;
-    }).m ?? 0) + 1;
+    ((
+      db.query("SELECT MAX(version_no) AS m FROM market_sizing_version WHERE analysis_id = ?").get(analysisId) as {
+        m: number | null;
+      }
+    ).m ?? 0) + 1;
   db.run(
     `INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, changelog, created_by, created_at)
      VALUES (?,?,?,?,?,?,?)`,
@@ -89,7 +91,15 @@ describe("country capture store", () => {
         { countryLabel: "United States", metric: "size", value: 4, unit: "usd_b", year: 2026, valueStatus: "stated" },
         { countryLabel: "China", metric: "size", value: 6, unit: "usd_b", year: 2026, valueStatus: "stated" },
         // duplicate: derived USA collapses into the stated row
-        { countryLabel: "USA", metric: "size", value: 4.1, unit: "usd_b", year: 2026, valueStatus: "derived", derivation: "x" },
+        {
+          countryLabel: "USA",
+          metric: "size",
+          value: 4.1,
+          unit: "usd_b",
+          year: 2026,
+          valueStatus: "derived",
+          derivation: "x",
+        },
       ],
       batchId: "batch-1",
       now: NOW,
@@ -104,7 +114,9 @@ describe("country capture store", () => {
       capturedVersionId: vid,
     });
     const rows = db
-      .query("SELECT iso_code, value, unit_code, value_status, label_map, label_map_version, matrix_version_id, analysis_id FROM fact_market_country_observation WHERE matrix_version_id = ? ORDER BY iso_code")
+      .query(
+        "SELECT iso_code, value, unit_code, value_status, label_map, label_map_version, matrix_version_id, analysis_id FROM fact_market_country_observation WHERE matrix_version_id = ? ORDER BY iso_code",
+      )
       .all(vid) as Array<Record<string, unknown>>;
     expect(rows.length).toBe(2);
     expect(rows[0]).toMatchObject({
@@ -125,7 +137,11 @@ describe("country capture store", () => {
     expect(read.rows[0].provenance.source_url).toBe("https://example.com/sia");
     expect((read.rows[0] as unknown as Record<string, unknown>).id).toBeUndefined();
     expect((read.rows[0] as unknown as Record<string, unknown>).matrix_version_id).toBeUndefined();
-    expect(read.mapping[0]).toEqual({ iso_code: "US", s1_region_code: "north_america", target_scope_region: "north_america" });
+    expect(read.mapping[0]).toEqual({
+      iso_code: "US",
+      s1_region_code: "north_america",
+      target_scope_region: "north_america",
+    });
   });
 
   test("unmapped labels go to market_country_label_unresolved AND staging_unmapped; never guessed", () => {
@@ -147,14 +163,18 @@ describe("country capture store", () => {
     });
     expect(res.summary.unresolvedLabels).toBe(1);
     const unresolved = db
-      .query("SELECT raw_country_label, reason, payload_json FROM market_country_label_unresolved WHERE matrix_version_id = ?")
+      .query(
+        "SELECT raw_country_label, reason, payload_json FROM market_country_label_unresolved WHERE matrix_version_id = ?",
+      )
       .all(vid) as Array<{ raw_country_label: string; reason: string; payload_json: string }>;
     expect(unresolved.length).toBe(1);
     expect(unresolved[0].raw_country_label).toBe("EMEA");
     expect(unresolved[0].reason).toBe("not_country");
     expect(JSON.parse(unresolved[0].payload_json).value).toBe(20);
     const staged = db
-      .query("SELECT raw_value FROM staging_unmapped WHERE attempted_master_table = 'md_country' AND raw_value = 'EMEA'")
+      .query(
+        "SELECT raw_value FROM staging_unmapped WHERE attempted_master_table = 'md_country' AND raw_value = 'EMEA'",
+      )
       .all() as Array<{ raw_value: string }>;
     expect(staged.length).toBe(1);
     const factCount = (
@@ -185,13 +205,17 @@ describe("country capture store", () => {
     expect(failed.reconciliation.status).toBe("fail");
     expect(failed.violations[0].code).toBe("COUNTRY_RECONCILIATION");
     expect(
-      (db.query("SELECT COUNT(*) AS c FROM fact_market_country_observation WHERE matrix_version_id = ?").get(vid) as {
-        c: number;
-      }).c,
+      (
+        db.query("SELECT COUNT(*) AS c FROM fact_market_country_observation WHERE matrix_version_id = ?").get(vid) as {
+          c: number;
+        }
+      ).c,
     ).toBe(0);
 
     // domestic: only KR row stored; world country dropped
-    const vid2 = newVersion({ matrix: { marketGeography: "domestic", regions: [{ code: "KR", label: "한국", weight: 100, mix: { s: 100 } }] } });
+    const vid2 = newVersion({
+      matrix: { marketGeography: "domestic", regions: [{ code: "KR", label: "한국", weight: 100, mix: { s: 100 } }] },
+    });
     const dom = writeCountryCapture(db, {
       industryId,
       analysisId,
@@ -208,7 +232,9 @@ describe("country capture store", () => {
     });
     expect(dom.ok).toBe(true);
     const krRows = db
-      .query("SELECT iso_code, market_geography, value FROM fact_market_country_observation WHERE matrix_version_id = ?")
+      .query(
+        "SELECT iso_code, market_geography, value FROM fact_market_country_observation WHERE matrix_version_id = ?",
+      )
       .all(vid2) as Array<{ iso_code: string; market_geography: string; value: number }>;
     expect(krRows).toEqual([{ iso_code: "KR", market_geography: "domestic", value: 12 }]);
   });
@@ -230,7 +256,9 @@ describe("country capture store", () => {
       capturedFrom: "web_research",
       marketGeography: "global",
       totalSizeB: 5,
-      rows: [{ countryLabel: "United States", metric: "size", value: 5, unit: "usd_b", year: 2026, valueStatus: "stated" }],
+      rows: [
+        { countryLabel: "United States", metric: "size", value: 5, unit: "usd_b", year: 2026, valueStatus: "stated" },
+      ],
       now: NOW,
     });
     const redacted = readCountryMarketData(db, { industryId, sizingVersionId: vid2 });

@@ -125,7 +125,10 @@ export function MarketReport({
       )}
       {matrix && (
         <>
-          <GeographyBadge matrix={matrix} scopeNotice={matrix.marketGeography == null ? "legacy_default_global" : null} />
+          <GeographyBadge
+            matrix={matrix}
+            scopeNotice={matrix.marketGeography == null ? "legacy_default_global" : null}
+          />
           {/* ADR-0131 — LLM이 미구성이거나 실패해 일부/전체 단계가 결정론 합성
               폴백으로 채워진 버전은 시장 규모·CAGR 등 핵심 수치가 자리표시자
               (0, 1 등)일 수 있다. 기존의 일반 "추정치" 안내와 별개로, 이 버전이

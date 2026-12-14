@@ -50,7 +50,12 @@ const putRef = (industryId: string, label: string, cagr: number) =>
   nextRequest(`/api/market-overview/industry/${encodeURIComponent(industryId)}/external-reference`, {
     method: "PUT",
     headers: { cookie: analystCookie },
-    body: JSON.stringify({ source_label: label, market_geography: "global", target_year: 2030, external_cagr_pct: cagr }),
+    body: JSON.stringify({
+      source_label: label,
+      market_geography: "global",
+      target_year: 2030,
+      external_cagr_pct: cagr,
+    }),
   });
 
 const deleteRef = (industryId: string, id: string, cookie = analystCookie) =>

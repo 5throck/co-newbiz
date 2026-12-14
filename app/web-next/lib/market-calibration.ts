@@ -9,6 +9,7 @@ import { appendAudit } from "../../../db/lib/access-control.ts";
 import { CONVERGENCE_GOAL_PCT } from "./market-reference-staleness.ts";
 import { checkReferenceCoherence, type MarketGeography } from "./market-pinning.ts";
 import { parseMarketGeographyInput } from "./market-geography.ts";
+import { formatPct, pctPoints } from "./format.ts";
 
 /** 수렴 목표선 — 상수 본체는 클라이언트에서도 쓰는
  * market-reference-staleness.ts에 있다(design
@@ -73,7 +74,8 @@ export interface ExternalReferenceView extends Omit<ExternalReferenceRow, "marke
 
 /** Structural primary eligibility of a recorded reference (legacy read rules §9.2). */
 export function deriveReferenceView(row: ExternalReferenceRow): ExternalReferenceView {
-  const geography = row.market_geography === "domestic" || row.market_geography === "global" ? row.market_geography : "unspecified";
+  const geography =
+    row.market_geography === "domestic" || row.market_geography === "global" ? row.market_geography : "unspecified";
   let primaryEligible = false;
   let reason: string | undefined;
   const baseYear = typeof row.base_year === "number" ? row.base_year : null;
@@ -139,12 +141,22 @@ export type ExternalReferenceValidation =
 /** PUT contract validation (design §10.1 / §7.3). Pure — no DB. */
 export function validateExternalReferenceInput(body: unknown): ExternalReferenceValidation {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return { ok: false, status: 400, code: "source_required", message: "source_label is required — references without a source are not recorded." };
+    return {
+      ok: false,
+      status: 400,
+      code: "source_required",
+      message: "source_label is required — references without a source are not recorded.",
+    };
   }
   const b = body as Record<string, unknown>;
   const label = typeof b.source_label === "string" ? b.source_label.trim() : "";
   if (!label) {
-    return { ok: false, status: 400, code: "source_required", message: "source_label is required — references without a source are not recorded." };
+    return {
+      ok: false,
+      status: 400,
+      code: "source_required",
+      message: "source_label is required — references without a source are not recorded.",
+    };
   }
   const geo = parseMarketGeographyInput(b.market_geography);
   if (!geo.ok) {
@@ -159,7 +171,12 @@ export function validateExternalReferenceInput(body: unknown): ExternalReference
   let cagr = 0;
   if (cagrRaw !== undefined && cagrRaw !== null) {
     if (typeof cagrRaw !== "number" || !Number.isFinite(cagrRaw) || cagrRaw < 0) {
-      return { ok: false, status: 400, code: "invalid_cagr", message: "external_cagr_pct must be a non-negative number." };
+      return {
+        ok: false,
+        status: 400,
+        code: "invalid_cagr",
+        message: "external_cagr_pct must be a non-negative number.",
+      };
     }
     cagr = cagrRaw;
   }
@@ -175,7 +192,12 @@ export function validateExternalReferenceInput(body: unknown): ExternalReference
   let baseSize: number | null = null;
   if (baseSizeRaw !== undefined && baseSizeRaw !== null) {
     if (typeof baseSizeRaw !== "number" || !Number.isFinite(baseSizeRaw) || baseSizeRaw <= 0) {
-      return { ok: false, status: 400, code: "invalid_base_size", message: "base_size_b must be a positive finite number." };
+      return {
+        ok: false,
+        status: 400,
+        code: "invalid_base_size",
+        message: "base_size_b must be a positive finite number.",
+      };
     }
     baseSize = baseSizeRaw;
   }
@@ -599,25 +621,30 @@ export function buildCalibrationConstraints(input: {
 }): string {
   const parts: string[] = [];
   if (input.externalCagrPct !== null && input.externalCagrPct > 0) {
-    parts.push(`외부 참조 성장률: 연평균 ${input.externalCagrPct.toFixed(1)}% (사람이 출처를 확인한 참조치)`);
+    parts.push(
+      `외부 참조 성장률: 연평균 ${formatPct(input.externalCagrPct, { unit: "percent" })} (사람이 출처를 확인한 참조치)`,
+    );
   }
   if (input.previousGapPct !== null) {
-    parts.push(`이전 버전의 외부 참조 대비 격차: ${input.previousGapPct}%`);
+    parts.push(`이전 버전의 외부 참조 대비 격차: ${formatPct(input.previousGapPct, { unit: "percent" })}`);
   }
   if (input.acceptedDrivers.length > 0) {
     const drivers = input.acceptedDrivers
-      .map((d) => `${d.driver}(${d.direction === "upside" ? "상승" : "하강"} 요인, CAGR ±${d.impact_pct.toFixed(1)}%p)`)
+      .map(
+        (d) =>
+          `${d.driver}(${d.direction === "upside" ? "상승" : "하강"} 요인, CAGR ±${pctPoints(d.impact_pct, { unit: "percent" })})`,
+      )
       .join(", ");
     parts.push(`사람이 수용한 보정 드라이버: ${drivers}`);
   }
   if (input.sweepView) {
     const s = input.sweepView;
     parts.push(
-      `최신 몬테카를로 스윕 (seed 고정, ${s.sampleCount}표본): 수용 드라이버 조합의 ${(s.feasibleRatio * 100).toFixed(1)}%가 ${s.goalPct}%선 이내 수렴 가능 — 격차 P50 ${s.p50GapPct}% / P90 ${s.p90GapPct}%`,
+      `최신 몬테카를로 스윕 (seed 고정, ${s.sampleCount}표본): 수용 드라이버 조합의 ${formatPct(s.feasibleRatio)}가 ${formatPct(s.goalPct, { unit: "percent" })}선 이내 수렴 가능 — 격차 P50 ${formatPct(s.p50GapPct, { unit: "percent" })} / P90 ${formatPct(s.p90GapPct, { unit: "percent" })}`,
     );
     if (s.topDrivers.length > 0) {
       parts.push(
-        `상위 기여 드라이버: ${s.topDrivers.map((d) => `${d.driver} 기여 P50 ±${d.p50.toFixed(1)}%p`).join(", ")}`,
+        `상위 기여 드라이버: ${s.topDrivers.map((d) => `${d.driver} 기여 P50 ±${pctPoints(d.p50, { unit: "percent" })}`).join(", ")}`,
       );
     }
     parts.push("이 조합의 상한 기여를 셀별 CAGR 산출에 우선 반영하고, 잔여 격차의 근거를 제시하세요");

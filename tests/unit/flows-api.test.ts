@@ -283,6 +283,27 @@ describe("GET /api/flows — blueprint (generated projections only)", () => {
     expect((s6!.applicableTracks as string[]).sort()).toEqual(["brownfield"]);
   });
 
+  test("stage outputs / requiredArtifacts are the spec's direct projection (arrays, never undefined)", async () => {
+    const body = await req("/api/flows", { headers: { cookie: analystCookie } }).then((r: Response) => r.json());
+    const stages = body.data.stages as Array<Record<string, unknown>>;
+    const spec = (await import("js-yaml")).load(
+      await Bun.file(join(PROJECT_ROOT, "process", "flow.spec.yaml")).text(),
+    ) as { stages: Array<{ id: string; outputs?: string[]; requiredArtifacts?: string[] }> };
+    expect(stages.length).toBe(spec.stages.length);
+    for (const [i, stage] of stages.entries()) {
+      // 계약: 두 필드는 항상 배열이다(스펙에 없는 단계도 undefined가 아니라 []).
+      expect(Array.isArray(stage.outputs)).toBe(true);
+      expect(Array.isArray(stage.requiredArtifacts)).toBe(true);
+      expect(stage.outputs).toEqual(spec.stages[i]!.outputs ?? []);
+      expect(stage.requiredArtifacts).toEqual(spec.stages[i]!.requiredArtifacts ?? []);
+    }
+    // v2.22.1 S1 산출물 2건이 콘솔 페이로드에 그대로 실린다(플로우 콘솔 표시 대상).
+    const s1 = stages.find((s) => s.id === "S1")!;
+    const outputs = s1.outputs as string[];
+    expect(outputs.some((o) => o.startsWith("사람 보정 이력"))).toBe(true);
+    expect(outputs.some((o) => o.startsWith("연계 산업 전파 알림"))).toBe(true);
+  });
+
   test("specialistMarkers come from SPECIALIST_TRACK_AFFINITY (kind + note, awareness-only)", async () => {
     const body = await req("/api/flows", { headers: { cookie: analystCookie } }).then((r: Response) => r.json());
     const markers = body.data.specialistMarkers as Array<Record<string, unknown>>;

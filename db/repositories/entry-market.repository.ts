@@ -89,9 +89,7 @@ export function loadLinkedScopeContext(db: Db, opportunityId: string): LinkedSco
   const industryId = row?.analysisIndustryId ?? row?.oppIndustryId ?? null;
   const versionId = row?.versionId ?? null;
   const backed =
-    versionId && industryId
-      ? readBackedCountryIsoCodes(db, { industryId, sizingVersionId: versionId })
-      : [];
+    versionId && industryId ? readBackedCountryIsoCodes(db, { industryId, sizingVersionId: versionId }) : [];
   return {
     payload,
     versionId,
@@ -124,9 +122,7 @@ export function readTargetScope(db: Db, opportunityId: string): TargetScope | nu
   try {
     const row = db
       .query("SELECT id, unit_basis, set_by, set_at FROM opportunity_target_scope WHERE opportunity_id = ?")
-      .get(opportunityId) as
-      | { id: string; unit_basis: string | null; set_by: string; set_at: string }
-      | undefined;
+      .get(opportunityId) as { id: string; unit_basis: string | null; set_by: string; set_at: string } | undefined;
     if (row) {
       const regions = db
         .query("SELECT code FROM target_scope_region WHERE scope_id = ? ORDER BY position")
@@ -154,9 +150,7 @@ export function readTargetScope(db: Db, opportunityId: string): TargetScope | nu
             const parsed = JSON.parse(col.j) as Record<string, unknown>;
             if (Array.isArray(parsed.countries)) {
               countries = [
-                ...new Set(
-                  parsed.countries.filter((c): c is string => typeof c === "string" && /^[A-Z]{2}$/.test(c)),
-                ),
+                ...new Set(parsed.countries.filter((c): c is string => typeof c === "string" && /^[A-Z]{2}$/.test(c))),
               ];
             }
           }
@@ -234,24 +228,35 @@ export function writeTargetScope(
         // older DBs without 0211: countries cannot be persisted; degrade
       }
       db.run("UPDATE opportunity_target_scope SET unit_basis = ?, set_by = ?, set_at = ? WHERE id = ?", [
-        normalized.unit_basis, actor, now, id,
+        normalized.unit_basis,
+        actor,
+        now,
+        id,
       ]);
     } else {
-      db.run("INSERT INTO opportunity_target_scope (id, opportunity_id, unit_basis, set_by, set_at) VALUES (?,?,?,?,?)", [
-        id, opportunityId, normalized.unit_basis, actor, now,
-      ]);
+      db.run(
+        "INSERT INTO opportunity_target_scope (id, opportunity_id, unit_basis, set_by, set_at) VALUES (?,?,?,?,?)",
+        [id, opportunityId, normalized.unit_basis, actor, now],
+      );
     }
-    normalized.regions.forEach((code, i) =>
-      db.run("INSERT INTO target_scope_region (id, scope_id, code, position) VALUES (?,?,?,?)", [ulid(), id, code, i]));
-    normalized.segments.forEach((code, i) =>
-      db.run("INSERT INTO target_scope_segment (id, scope_id, code, position) VALUES (?,?,?,?)", [ulid(), id, code, i]));
-    normalized.countries.forEach((code, i) => {
+    for (const [i, code] of normalized.regions.entries()) {
+      db.run("INSERT INTO target_scope_region (id, scope_id, code, position) VALUES (?,?,?,?)", [ulid(), id, code, i]);
+    }
+    for (const [i, code] of normalized.segments.entries()) {
+      db.run("INSERT INTO target_scope_segment (id, scope_id, code, position) VALUES (?,?,?,?)", [ulid(), id, code, i]);
+    }
+    for (const [i, code] of normalized.countries.entries()) {
       try {
-        db.run("INSERT INTO target_scope_country (id, scope_id, code, position) VALUES (?,?,?,?)", [ulid(), id, code, i]);
+        db.run("INSERT INTO target_scope_country (id, scope_id, code, position) VALUES (?,?,?,?)", [
+          ulid(),
+          id,
+          code,
+          i,
+        ]);
       } catch {
         // table absent (pre-0211 test DB) — ignore
       }
-    });
+    }
   })();
 }
 
@@ -263,11 +268,21 @@ export function clearTargetScope(db: Db, opportunityId: string): void {
 
 function stepsFromTable(db: Db, entryMarketId: string): EntryMarketStep[] {
   const rows = db
-    .query("SELECT seq, base, factor, source, as_of, note, origin, region_tags_json, segment_tags_json, country_tags_json, market_geography FROM entry_market_step WHERE entry_market_id = ? ORDER BY seq")
+    .query(
+      "SELECT seq, base, factor, source, as_of, note, origin, region_tags_json, segment_tags_json, country_tags_json, market_geography FROM entry_market_step WHERE entry_market_id = ? ORDER BY seq",
+    )
     .all(entryMarketId) as Array<{
-    seq: number; base: string; factor: number; source: string; as_of: string;
-    note: string | null; origin: string | null; region_tags_json: string | null; segment_tags_json: string | null;
-    country_tags_json: string | null; market_geography: string | null;
+    seq: number;
+    base: string;
+    factor: number;
+    source: string;
+    as_of: string;
+    note: string | null;
+    origin: string | null;
+    region_tags_json: string | null;
+    segment_tags_json: string | null;
+    country_tags_json: string | null;
+    market_geography: string | null;
   }>;
   return rows.map((r) => {
     const step: EntryMarketStep = {
@@ -293,7 +308,8 @@ function stepsFromTable(db: Db, entryMarketId: string): EntryMarketStep[] {
     if (st) step.segment_tags = st;
     const ct = parseTags(r.country_tags_json);
     if (ct) step.country_tags = ct;
-    if (r.market_geography === "domestic" || r.market_geography === "global") step.market_geography = r.market_geography;
+    if (r.market_geography === "domestic" || r.market_geography === "global")
+      step.market_geography = r.market_geography;
     return step;
   });
 }
@@ -303,9 +319,9 @@ function stepsFromTable(db: Db, entryMarketId: string): EntryMarketStep[] {
  *  conditional freeze). Null when unset on both. */
 export function readChain(db: Db, opportunityId: string): EntryMarketDerivation | null {
   try {
-    const row = db
-      .query("SELECT id, set_by, set_at FROM entry_market WHERE opportunity_id = ?")
-      .get(opportunityId) as { id: string; set_by: string; set_at: string } | undefined;
+    const row = db.query("SELECT id, set_by, set_at FROM entry_market WHERE opportunity_id = ?").get(opportunityId) as
+      | { id: string; set_by: string; set_at: string }
+      | undefined;
     if (row) {
       const steps = stepsFromTable(db, row.id);
       if (steps.length === 0) return null; // row present but chain cleared
@@ -326,11 +342,18 @@ export function readChain(db: Db, opportunityId: string): EntryMarketDerivation 
 
 /** Replace the whole chain atomically. Requires a pinned S1 version — the
  *  write path guards this before calling (409 not_linked upstream). */
-export function writeChain(db: Db, opportunityId: string, steps: readonly EntryMarketStep[], actor: string, now: string): void {
+export function writeChain(
+  db: Db,
+  opportunityId: string,
+  steps: readonly EntryMarketStep[],
+  actor: string,
+  now: string,
+): void {
   const link = db.query("SELECT sizing_version_id AS v FROM opportunity WHERE id = ?").get(opportunityId) as
     | { v: string | null }
     | undefined;
-  if (!link?.v) throw new EntryMarketRepositoryError("entry_market은 S1 시장규모 버전 연결이 필요합니다 (sizing_version_id NULL).");
+  if (!link?.v)
+    throw new EntryMarketRepositoryError("entry_market은 S1 시장규모 버전 연결이 필요합니다 (sizing_version_id NULL).");
   db.transaction(() => {
     const existing = db.query("SELECT id FROM entry_market WHERE opportunity_id = ?").get(opportunityId) as
       | { id: string }
@@ -338,7 +361,11 @@ export function writeChain(db: Db, opportunityId: string, steps: readonly EntryM
     const id = existing?.id ?? ulid();
     if (!existing) {
       db.run("INSERT INTO entry_market (id, opportunity_id, sizing_version_id, set_by, set_at) VALUES (?,?,?,?,?)", [
-        id, opportunityId, link.v, actor, now,
+        id,
+        opportunityId,
+        link.v,
+        actor,
+        now,
       ]);
     } else {
       db.run("DELETE FROM entry_market_step WHERE entry_market_id = ?", [id]);
@@ -346,30 +373,44 @@ export function writeChain(db: Db, opportunityId: string, steps: readonly EntryM
     let marketGeography: "domestic" | "global" | null = null;
     try {
       const p = db
-        .query("SELECT mv.payload AS payload FROM opportunity o LEFT JOIN market_sizing_version mv ON mv.id = o.sizing_version_id WHERE o.id = ?")
+        .query(
+          "SELECT mv.payload AS payload FROM opportunity o LEFT JOIN market_sizing_version mv ON mv.id = o.sizing_version_id WHERE o.id = ?",
+        )
         .get(opportunityId) as { payload: string | null } | undefined;
       marketGeography = readSizingMarketGeography(p?.payload ?? null);
     } catch {
       marketGeography = null;
     }
-    steps.forEach((s, i) =>
+    for (const [i, s] of steps.entries()) {
       db.run(
         "INSERT INTO entry_market_step (id, entry_market_id, seq, base, factor, source, as_of, note, origin, region_tags_json, segment_tags_json, country_tags_json, market_geography) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [
-          ulid(), id, i, s.base, s.factor, s.source, s.as_of, s.note ?? null, s.origin ?? null,
+          ulid(),
+          id,
+          i,
+          s.base,
+          s.factor,
+          s.source,
+          s.as_of,
+          s.note ?? null,
+          s.origin ?? null,
           s.region_tags ? JSON.stringify(s.region_tags) : null,
           s.segment_tags ? JSON.stringify(s.segment_tags) : null,
           s.country_tags ? JSON.stringify(s.country_tags) : null,
           s.market_geography ?? marketGeography,
         ],
-      ));
+      );
+    }
   })();
 }
 
 /** Clear the chain (steps) but KEEP the aggregate row — market_brief / FX /
  *  growth are independent person inputs that survive a chain clear. */
 export function clearChain(db: Db, opportunityId: string): void {
-  db.run("DELETE FROM entry_market_step WHERE entry_market_id = (SELECT id FROM entry_market WHERE opportunity_id = ?)", [opportunityId]);
+  db.run(
+    "DELETE FROM entry_market_step WHERE entry_market_id = (SELECT id FROM entry_market WHERE opportunity_id = ?)",
+    [opportunityId],
+  );
 }
 
 // ── Aggregate record (brief / currency / growth) ────────────────────────────
@@ -399,7 +440,8 @@ export function writeEntryMarketMeta(
   const link = db.query("SELECT sizing_version_id AS v FROM opportunity WHERE id = ?").get(opportunityId) as
     | { v: string | null }
     | undefined;
-  if (!link?.v) throw new EntryMarketRepositoryError("entry_market은 S1 시장규모 버전 연결이 필요합니다 (sizing_version_id NULL).");
+  if (!link?.v)
+    throw new EntryMarketRepositoryError("entry_market은 S1 시장규모 버전 연결이 필요합니다 (sizing_version_id NULL).");
   const existing = db.query("SELECT id FROM entry_market WHERE opportunity_id = ?").get(opportunityId) as
     | { id: string }
     | undefined;
@@ -414,13 +456,25 @@ export function writeEntryMarketMeta(
         ...(patch.market_brief !== undefined ? [patch.market_brief] : []),
         ...(patch.currency !== undefined ? [patch.currency] : []),
         ...(patch.growth_rate !== undefined ? [patch.growth_rate] : []),
-        actor, now, existing.id,
+        actor,
+        now,
+        existing.id,
       ],
     );
   } else {
-    db.run("INSERT INTO entry_market (id, opportunity_id, sizing_version_id, market_brief, currency, growth_rate, set_by, set_at) VALUES (?,?,?,?,?,?,?,?)", [
-      ulid(), opportunityId, link.v, patch.market_brief ?? null, patch.currency ?? null, patch.growth_rate ?? null, actor, now,
-    ]);
+    db.run(
+      "INSERT INTO entry_market (id, opportunity_id, sizing_version_id, market_brief, currency, growth_rate, set_by, set_at) VALUES (?,?,?,?,?,?,?,?)",
+      [
+        ulid(),
+        opportunityId,
+        link.v,
+        patch.market_brief ?? null,
+        patch.currency ?? null,
+        patch.growth_rate ?? null,
+        actor,
+        now,
+      ],
+    );
   }
 }
 
@@ -437,7 +491,9 @@ export interface EntryMarketFxRow {
 export function readFx(db: Db, opportunityId: string): EntryMarketFxRow[] {
   try {
     return db
-      .query("SELECT currency, rate, volatility, set_by, set_at FROM entry_market_fx WHERE entry_market_id = (SELECT id FROM entry_market WHERE opportunity_id = ?) ORDER BY currency")
+      .query(
+        "SELECT currency, rate, volatility, set_by, set_at FROM entry_market_fx WHERE entry_market_id = (SELECT id FROM entry_market WHERE opportunity_id = ?) ORDER BY currency",
+      )
       .all(opportunityId) as EntryMarketFxRow[];
   } catch {
     return [];
@@ -454,23 +510,33 @@ export function writeFx(
   db.transaction(() => {
     // Upsert the aggregate row: an FX save alone (link + rates, chain unset)
     // is the LINKED_SCOPED-adjacent state the design explicitly supports.
-    let em = db.query("SELECT id FROM entry_market WHERE opportunity_id = ?").get(opportunityId) as { id: string } | undefined;
+    let em = db.query("SELECT id FROM entry_market WHERE opportunity_id = ?").get(opportunityId) as
+      | { id: string }
+      | undefined;
     if (!em) {
       const link = db.query("SELECT sizing_version_id AS v FROM opportunity WHERE id = ?").get(opportunityId) as
         | { v: string | null }
         | undefined;
-      if (!link?.v) throw new EntryMarketRepositoryError("entry_market은 S1 시장규모 버전 연결이 필요합니다 (sizing_version_id NULL).");
+      if (!link?.v)
+        throw new EntryMarketRepositoryError(
+          "entry_market은 S1 시장규모 버전 연결이 필요합니다 (sizing_version_id NULL).",
+        );
       const id = ulid();
       db.run("INSERT INTO entry_market (id, opportunity_id, sizing_version_id, set_by, set_at) VALUES (?,?,?,?,?)", [
-        id, opportunityId, link.v, actor, now,
+        id,
+        opportunityId,
+        link.v,
+        actor,
+        now,
       ]);
       em = { id };
     }
     db.run("DELETE FROM entry_market_fx WHERE entry_market_id = ?", [em.id]);
     for (const r of rows) {
-      db.run("INSERT INTO entry_market_fx (id, entry_market_id, currency, rate, volatility, set_by, set_at) VALUES (?,?,?,?,?,?,?)", [
-        ulid(), em.id, r.currency, r.rate, r.volatility, actor, now,
-      ]);
+      db.run(
+        "INSERT INTO entry_market_fx (id, entry_market_id, currency, rate, volatility, set_by, set_at) VALUES (?,?,?,?,?,?,?)",
+        [ulid(), em.id, r.currency, r.rate, r.volatility, actor, now],
+      );
     }
   })();
 }
@@ -489,7 +555,9 @@ export interface EntryMarketCompetitiveRow {
 export function readCompetitive(db: Db, opportunityId: string): EntryMarketCompetitiveRow[] {
   try {
     return db
-      .query("SELECT player, tier, region, source, set_by, set_at FROM entry_market_competitive WHERE entry_market_id = (SELECT id FROM entry_market WHERE opportunity_id = ?) ORDER BY rowid")
+      .query(
+        "SELECT player, tier, region, source, set_by, set_at FROM entry_market_competitive WHERE entry_market_id = (SELECT id FROM entry_market WHERE opportunity_id = ?) ORDER BY rowid",
+      )
       .all(opportunityId) as EntryMarketCompetitiveRow[];
   } catch {
     return [];
@@ -504,13 +572,19 @@ export function writeCompetitive(
   now: string,
 ): void {
   db.transaction(() => {
-    const em = db.query("SELECT id FROM entry_market WHERE opportunity_id = ?").get(opportunityId) as { id: string } | undefined;
-    if (!em) throw new EntryMarketRepositoryError("경쟁 재분석 결과는 진입시장 레코드가 있을 때만 저장됩니다 (S1 연결 후 시도).");
+    const em = db.query("SELECT id FROM entry_market WHERE opportunity_id = ?").get(opportunityId) as
+      | { id: string }
+      | undefined;
+    if (!em)
+      throw new EntryMarketRepositoryError(
+        "경쟁 재분석 결과는 진입시장 레코드가 있을 때만 저장됩니다 (S1 연결 후 시도).",
+      );
     db.run("DELETE FROM entry_market_competitive WHERE entry_market_id = ?", [em.id]);
     for (const r of rows) {
-      db.run("INSERT INTO entry_market_competitive (id, entry_market_id, player, tier, region, source, set_by, set_at) VALUES (?,?,?,?,?,?,?,?)", [
-        ulid(), em.id, r.player, r.tier, r.region, r.source, actor, now,
-      ]);
+      db.run(
+        "INSERT INTO entry_market_competitive (id, entry_market_id, player, tier, region, source, set_by, set_at) VALUES (?,?,?,?,?,?,?,?)",
+        [ulid(), em.id, r.player, r.tier, r.region, r.source, actor, now],
+      );
     }
   })();
 }
@@ -524,7 +598,13 @@ export function writeCompetitive(
 export function resolveDerivedEntryMarket(
   db: Db,
   opportunityId: string,
-): { entry_market_krw_m: number; steps: number; hash: string; factor_product: number; scope_status: EntryMarketScopeStatus } | null {
+): {
+  entry_market_krw_m: number;
+  steps: number;
+  hash: string;
+  factor_product: number;
+  scope_status: EntryMarketScopeStatus;
+} | null {
   try {
     const link = db.query("SELECT sizing_version_id AS v FROM opportunity WHERE id = ?").get(opportunityId) as
       | { v: string | null }
@@ -532,9 +612,9 @@ export function resolveDerivedEntryMarket(
     if (!link?.v) return null;
     const derivation = readChain(db, opportunityId);
     if (!derivation) return null;
-    const payload = db
-      .query("SELECT payload FROM market_sizing_version WHERE id = ?")
-      .get(link.v) as { payload: string | null } | undefined;
+    const payload = db.query("SELECT payload FROM market_sizing_version WHERE id = ?").get(link.v) as
+      | { payload: string | null }
+      | undefined;
     const anchor = readSizingAnchorTotal(payload?.payload ?? null);
     if (anchor == null || !Number.isFinite(anchor) || anchor <= 0) return null;
     const computed = computeEntryMarketChain(anchor, derivation.steps);
@@ -544,7 +624,12 @@ export function resolveDerivedEntryMarket(
     const marketGeography = readSizingMarketGeography(payloadText);
     const reachedRaw = reachedScopeOf(derivation.steps);
     const reachedResolved = reachedRaw
-      ? resolveTargetScopeForAxis({ regions: reachedRaw.regions, countries: reachedRaw.countries }, axisCodes, undefined, { marketGeography })
+      ? resolveTargetScopeForAxis(
+          { regions: reachedRaw.regions, countries: reachedRaw.countries },
+          axisCodes,
+          undefined,
+          { marketGeography },
+        )
       : null;
     const reached = reachedResolved
       ? {

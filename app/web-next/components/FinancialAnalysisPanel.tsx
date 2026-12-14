@@ -5,10 +5,11 @@
 // Extracted from the standalone financial-analysis/page.tsx so it can be
 // embedded as a tab inside business-case/page.tsx (?tab=financial-analysis);
 // the standalone route now renders this same panel for deep-link compatibility.
-import { TranslatorFn } from "../i18n/config.ts";
+import type { TranslatorFn } from "../i18n/config.ts";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api.ts";
+import { formatPct } from "../lib/format.ts";
 import TargetSelector, { type AnalysisTarget } from "./TargetSelector.tsx";
 import { resolveTargetScope } from "../lib/target-default.ts";
 import { useAuth } from "../lib/auth-client.tsx";
@@ -51,7 +52,9 @@ interface CompanyRow {
   fact_years: number;
 }
 
-const pct = (v: number | null): string => (v === null ? "N/A" : `${(v * 100).toFixed(1)}%`);
+// Financial ratios arrive as fractions (0.218 = 21.8%); the shared helper owns
+// the precision and renders a missing ratio as an em dash (number-format.md).
+const pct = (v: number | null): string => formatPct(v);
 const eok = (v: number | null, t: TranslatorFn): string =>
   v === null ? "N/A" : t("p1HundredMillions", { p1: (v / 1e8).toLocaleString("ko-KR", { maximumFractionDigits: 0 }) });
 

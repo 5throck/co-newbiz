@@ -80,8 +80,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     analysis.market_geography === "domestic" || analysis.market_geography === "global"
       ? analysis.market_geography
       : "global";
-  const effectiveChange =
-    geographyChange && geographyChange !== inheritedGeography ? geographyChange : null;
+  const effectiveChange = geographyChange && geographyChange !== inheritedGeography ? geographyChange : null;
   if (effectiveChange) {
     const confirm = body?.confirm_scope_change === true;
     const reason = typeof body?.reason === "string" ? body.reason.trim() : "";

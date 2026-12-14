@@ -8,11 +8,7 @@
 // payload_json is never returned.
 import type { Database } from "bun:sqlite";
 import { COUNTRY_TAXONOMY } from "./country-taxonomy.ts";
-import {
-  GEO_BRIDGE_REGISTRY_VERSION,
-  resolveCountryRegion,
-  resolveLegacyScopeCode,
-} from "./geo-bridge.ts";
+import { GEO_BRIDGE_REGISTRY_VERSION, resolveCountryRegion, resolveLegacyScopeCode } from "./geo-bridge.ts";
 import { getCountryTaxonomyEntry } from "./country-taxonomy.ts";
 import { readSizingRegions } from "./sizing-payload.ts";
 import { TAU_COUNTRY_TOTAL } from "./market-pinning.ts";
@@ -103,7 +99,8 @@ export function computeCoverage(input: ComputeCoverageInput): CountryDataCoverag
     input.rollupSizeB > 0 &&
     typeof input.publishedRegionTotalB === "number" &&
     input.publishedRegionTotalB > 0
-      ? Math.abs(input.rollupSizeB - input.publishedRegionTotalB) / input.publishedRegionTotalB <= TAU_COUNTRY_TOTAL + 1e-9
+      ? Math.abs(input.rollupSizeB - input.publishedRegionTotalB) / input.publishedRegionTotalB <=
+        TAU_COUNTRY_TOTAL + 1e-9
       : false;
   if (setComplete && reconciled) rollup = "complete";
   else if (input.allowPartialRollup === true && covered.length > 0) rollup = "partial";
@@ -153,12 +150,17 @@ export function readCountryMarketData(db: Database, input: ReadCountryMarketData
   let axisCodes: string[] = [];
   if (version) {
     try {
-      const parsed = JSON.parse(version.payload) as { matrix?: { marketGeography?: string | null; regions?: Array<{ code: string }> } };
+      const parsed = JSON.parse(version.payload) as {
+        matrix?: { marketGeography?: string | null; regions?: Array<{ code: string }> };
+      };
       const mg = parsed.matrix?.marketGeography ?? version.analysis_geography;
       marketGeography = mg === "domestic" || mg === "global" ? mg : null;
       axisCodes = (parsed.matrix?.regions ?? []).map((r) => r.code).filter((c) => typeof c === "string");
     } catch {
-      marketGeography = version.analysis_geography === "domestic" || version.analysis_geography === "global" ? version.analysis_geography : null;
+      marketGeography =
+        version.analysis_geography === "domestic" || version.analysis_geography === "global"
+          ? version.analysis_geography
+          : null;
     }
   }
   const base: CountryDataResult = {
@@ -259,7 +261,7 @@ export function readCountryMarketData(db: Database, input: ReadCountryMarketData
     // Resolve legacy region code to the axis code when possible; read the
     // published region total from matrix.baseline2026[region][*] for the
     // complete reconciliation condition (D-16/F-5).
-    let regionAxis = resolveCountryRegionForRegion(String(input.region), axisCodes);
+    const regionAxis = resolveCountryRegionForRegion(String(input.region), axisCodes);
     let publishedRegionTotalB: number | null = null;
     if (version) {
       try {
@@ -309,7 +311,6 @@ export function currenciesComparable(currencies: readonly (string | null | undef
   const set = new Set(currencies.filter((c): c is string => typeof c === "string" && c.trim() !== ""));
   return set.size <= 1;
 }
-
 
 // ── S2 consumption helpers (design §6.6 (b)/(c), D-P11) ─────────────────────
 
@@ -442,9 +443,9 @@ export function readCountryOptionsForVersion(
   if (data.state === "none" || !input.sizingVersionId) return { options: [], data };
   let axisCodes: string[] = [];
   try {
-    const v = db
-      .query("SELECT payload FROM market_sizing_version WHERE id = ?")
-      .get(input.sizingVersionId) as { payload: string | null } | undefined;
+    const v = db.query("SELECT payload FROM market_sizing_version WHERE id = ?").get(input.sizingVersionId) as
+      | { payload: string | null }
+      | undefined;
     axisCodes = readSizingRegions(v?.payload ?? null).map((r) => r.code);
   } catch {
     axisCodes = [];

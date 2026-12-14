@@ -12,6 +12,7 @@
 // 출력은 새 페이로드·변경 기록·미리보기다. 라우트가 저장과 감사를 담당한다.
 // DB 그래프(access-control)를 import하는 모듈(market-calibration·calibration-sweep)을
 // 쓰므로 **클라이언트에서 import하지 않는다** — 계약 타입은 market-sizing.ts에 있다.
+import { formatPct, pctPoints } from "./format.ts";
 import {
   type CagrBand,
   type ConsistencyWarning,
@@ -714,13 +715,13 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
         const cited = anchorSources[citedIndex];
         anchorSources[citedIndex] = {
           ...cited,
-          methodology: `external_reference — 기록 참조 ${targetYear}년 규모 (격차 ${deviation >= 0 ? "+" : ""}${deviation}%)`,
+          methodology: `external_reference — 기록 참조 ${targetYear}년 규모 (격차 ${formatPct(deviation, { unit: "percent", signed: true })})`,
         };
       }
     } else {
       externalReferenceMatch = undefined;
       if (citedIndex >= 0) anchorSources.splice(citedIndex, 1);
-      citationNote = ` 보정: 외부 참조 인용 해제(규모 격차 ${deviation}% > ±${ANCHOR_CITATION_TOLERANCE_PCT}%)`;
+      citationNote = ` 보정: 외부 참조 인용 해제(규모 격차 ${formatPct(deviation, { unit: "percent" })} > ±${pctPoints(ANCHOR_CITATION_TOLERANCE_PCT, { unit: "percent" })})`;
     }
   }
 

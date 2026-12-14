@@ -10,11 +10,7 @@
  * FX_RATE_MISSING (not comparable) — no number is fabricated.
  */
 import type { Database } from "bun:sqlite";
-import {
-  isRatioEligible,
-  listEligibleStatementFacts,
-  type StatementFactInput,
-} from "./financial-statement-facts.ts";
+import { isRatioEligible, listEligibleStatementFacts, type StatementFactInput } from "./financial-statement-facts.ts";
 import { convertStatementAmount } from "./financial-fx.ts";
 import type { FinancialSourceReasonCode } from "./financial-source-reason-codes.ts";
 
@@ -71,10 +67,7 @@ function isAnnual(f: StatementFactInput): boolean {
   return f.durationDays !== null && f.durationDays >= 350 && f.durationDays <= 380;
 }
 
-export function comparePeerStatementMetric(
-  db: Database,
-  opts: PeerBenchmarkOptions,
-): PeerBenchmarkComparison {
+export function comparePeerStatementMetric(db: Database, opts: PeerBenchmarkOptions): PeerBenchmarkComparison {
   const targetCurrency = (opts.targetCurrency ?? "KRW").trim().toUpperCase();
   const rows: PeerMetricRow[] = [];
   const exclusions: PeerMetricExclusion[] = [];

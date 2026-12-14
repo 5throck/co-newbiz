@@ -70,9 +70,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ com
   }
 
   const link = db
-    .query(
-      `SELECT l.* FROM company_financial_source_link l WHERE l.company_id = ? AND l.source_id = ?`,
-    )
+    .query(`SELECT l.* FROM company_financial_source_link l WHERE l.company_id = ? AND l.source_id = ?`)
     .get(companyId, source.id) as {
     resolution_state: string;
     identifier_kind: string | null;
@@ -132,9 +130,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ com
     now,
   });
   const auditAction =
-    result.status === "completed"
-      ? "FINANCIAL_SOURCE_FETCH_COMPLETED"
-      : "FINANCIAL_SOURCE_FETCH_FAILED";
+    result.status === "completed" ? "FINANCIAL_SOURCE_FETCH_COMPLETED" : "FINANCIAL_SOURCE_FETCH_FAILED";
   appendAudit(db, {
     actor: auth.auth.userId,
     action: auditAction,

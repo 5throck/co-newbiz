@@ -14,6 +14,7 @@ import { useTranslations } from "next-intl";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { useCollectRun } from "../../lib/use-collect-run.ts";
 import { canWriteProject } from "../../lib/project-write-access.ts";
+import { formatPct } from "../../lib/format.ts";
 import {
   medianBetaUnlevered,
   parseSeriesInput,
@@ -49,7 +50,10 @@ export interface PeerRow {
   source: string;
 }
 
-const pct = (n: number) => `${(n * 100).toFixed(2)}%`;
+// Percentages are ratios out of the regression (annualAlpha, annualVol*); the
+// shared helper owns the precision (docs/guidelines/number-format.md). Beta,
+// D/E and R² are ratios/multiples by nature and stay two-decimal numbers.
+const pct = (n: number) => formatPct(n);
 const num = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : "—");
 
 export function BetaPanel({
@@ -133,7 +137,10 @@ export function BetaPanel({
       trigger: "item",
       formatter: (p: unknown) => {
         const d = (p as { seriesType: string; value: [number, number] }).value;
-        return t("marketP1AssetP2", { p1: (d[0] * 100).toFixed(2), p2: (d[1] * 100).toFixed(2) });
+        return t("marketP1AssetP2", {
+          p1: formatPct(d[0], { suffix: "" }),
+          p2: formatPct(d[1], { suffix: "" }),
+        });
       },
     },
     xAxis: {
@@ -142,13 +149,18 @@ export function BetaPanel({
       nameLocation: "middle",
       nameGap: 26,
       nameTextStyle: { fontSize: 10 },
-      axisLabel: { fontSize: 10, formatter: (v: number) => `${(v * 100).toFixed(1)}%` },
+      // Two-decimal percentage ticks (docs/guidelines/number-format.md): the
+      // labels are longer than the old one-decimal ones, so the axis takes
+      // fewer of them (4 steps) rather than a shorter figure.
+      splitNumber: 4,
+      axisLabel: { fontSize: 10, formatter: (v: number) => formatPct(v) },
     },
     yAxis: {
       type: "value",
       name: t("asset"),
       nameTextStyle: { fontSize: 10 },
-      axisLabel: { fontSize: 10, formatter: (v: number) => `${(v * 100).toFixed(1)}%` },
+      splitNumber: 4,
+      axisLabel: { fontSize: 10, formatter: (v: number) => formatPct(v) },
     },
     series: [
       { type: "scatter", symbolSize: 6, itemStyle: { opacity: 0.45 }, data: scatter.pts.map((p) => [p.x, p.y]) },
@@ -295,7 +307,7 @@ export function BetaPanel({
                 <th className="py-1.5 px-1.5 text-right">D/E</th>
                 <th className="py-1.5 px-1.5 text-right">
                   {t("betauComputed")}
-                  {peerTaxRate != null ? `, t=${(peerTaxRate * 100).toFixed(0)}%` : t("taxRate4Required")})
+                  {peerTaxRate != null ? `, t=${formatPct(peerTaxRate, { suffix: "" })}%` : t("taxRate4Required")})
                 </th>
                 <th className="py-1.5 px-1.5">{tc("source")}</th>
                 <th className="px-1.5" aria-label={t("deleteRow")} />
@@ -653,7 +665,7 @@ export function BetaPanel({
                   {t("volatilityRatioVsMarket")} {num(regression.volRatio)}
                   {t("beta")} {num(regression.beta)}
                   {t("interpretTogetherOfTheMarket")} {num(regression.beta)}
-                  {t("xMoveIdiosyncraticVarianceIs")} {(100 - regression.r2 * 100).toFixed(0)}%.
+                  {t("xMoveIdiosyncraticVarianceIs")} {formatPct(1 - regression.r2)}.
                 </p>
               </div>
 

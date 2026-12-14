@@ -17,6 +17,7 @@ import {
   type DartFinancials,
 } from "../lib/dart-client.ts";
 import { completeOrFallback, isLlmConfigured } from "./llm.ts";
+import { PCT_EMPTY, formatPct } from "./format.ts";
 import {
   isWebResearchConfigured,
   providerFailureCauses,
@@ -26,11 +27,7 @@ import {
 } from "./web-research.ts";
 import { noResearchDegradedReason } from "./profile-degraded.ts";
 import { deriveFinancialAnalysis, type FinancialAnalysis } from "./company-financials.ts";
-import {
-  isRatioEligible,
-  listEligibleStatementFacts,
-  type StatementFactInput,
-} from "./financial-statement-facts.ts";
+import { isRatioEligible, listEligibleStatementFacts, type StatementFactInput } from "./financial-statement-facts.ts";
 import {
   crossCheckCompetitive,
   deriveCompetitiveSectionGrade,
@@ -356,7 +353,12 @@ export function buildOverseasFinancialPromptBlock(db: Db, companyId: string | nu
   }
   const facts = listEligibleStatementFacts(db, { companyId, monetaryOnly: true }).filter(isRatioEligible);
   if (facts.length === 0) {
-    return { available: false, block: "재무 공시 미확보 — 검증된 해외 공시 재무제표 fact가 없습니다. 수치를 추정하지 마세요.", reason: "no_verified_statement_facts", facts: [] };
+    return {
+      available: false,
+      block: "재무 공시 미확보 — 검증된 해외 공시 재무제표 fact가 없습니다. 수치를 추정하지 마세요.",
+      reason: "no_verified_statement_facts",
+      facts: [],
+    };
   }
   const lines = facts.slice(0, 40).map((f) => {
     const unit = `${f.currency} ${f.unitCode} (scale ${f.unitScale})`;
@@ -423,7 +425,7 @@ export function validateNarrativeNumbers(narrative: string, facts: StatementFact
 function dartFinancialBlock(dart: DartFinancials, fa: FinancialAnalysis): string {
   if (!dart.found) return "";
   const num = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
-  const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${(v * 100).toFixed(1)}%`);
+  const pct = (v: number | null | undefined) => (v === null || v === undefined ? PCT_EMPTY : formatPct(v));
   const parts: string[] = [];
   for (const key of ["revenue", "operatingProfit", "netIncome"] as const) {
     const s = fa.series.find((x) => x.key === key);
@@ -688,10 +690,7 @@ export async function runCompanyProfilePipeline(
   // step-6 site) and a compact bounded block is appended to the prompt when DART succeeded.
   const financialAnalysis = deriveFinancialAnalysis(dart);
   const dartBlock = dartFinancialBlock(dart, financialAnalysis);
-  const overseasBlock = buildOverseasFinancialPromptBlock(
-    db,
-    subject.kind === "company" ? subject.id : null,
-  );
+  const overseasBlock = buildOverseasFinancialPromptBlock(db, subject.kind === "company" ? subject.id : null);
   const qualJson = await complete(
     [
       systemMessage("company_profile.qualitative"),

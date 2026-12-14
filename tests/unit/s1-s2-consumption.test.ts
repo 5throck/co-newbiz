@@ -31,16 +31,9 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
 const { nextRequest } = await import("./helpers/next-route-dispatch.ts");
 const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 const { ulid } = await import("../../db/lib/ulid.ts");
-const {
-  normalizeTargetScopeInput,
-  parseTargetScopeJson,
-  resolveTargetScopeForAxis,
-  TargetScopeValidationError,
-} = await import("../../app/web-next/lib/target-scope.ts");
-const {
-  readTargetScope,
-  writeTargetScope,
-} = await import("../../db/repositories/entry-market.repository.ts");
+const { normalizeTargetScopeInput, parseTargetScopeJson, resolveTargetScopeForAxis, TargetScopeValidationError } =
+  await import("../../app/web-next/lib/target-scope.ts");
+const { readTargetScope, writeTargetScope } = await import("../../db/repositories/entry-market.repository.ts");
 const { readCountryMarketData, buildCountryOptions, computeCoverage } = await import(
   "../../app/web-next/lib/country-market-data.ts"
 );
@@ -60,11 +53,11 @@ async function login(userId: string, pw: string) {
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
 
-function seedIndustryVersion(opts: {
+function seedIndustryVersion(opts: { industryId: string; versionNo?: number; payload: unknown }): {
+  analysisId: string;
+  versionId: string;
   industryId: string;
-  versionNo?: number;
-  payload: unknown;
-}): { analysisId: string; versionId: string; industryId: string } {
+} {
   const { industryId, versionNo = 1, payload } = opts;
   db.run("INSERT OR IGNORE INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
     industryId,
@@ -74,13 +67,10 @@ function seedIndustryVersion(opts: {
     NOW,
   ]);
   const analysisId = "ana-" + industryId;
-  db.run("INSERT OR IGNORE INTO market_sizing_analysis (id, industry_id, status, created_by, created_at) VALUES (?,?,?,?,?)", [
-    analysisId,
-    industryId,
-    "completed",
-    ANALYST,
-    NOW,
-  ]);
+  db.run(
+    "INSERT OR IGNORE INTO market_sizing_analysis (id, industry_id, status, created_by, created_at) VALUES (?,?,?,?,?)",
+    [analysisId, industryId, "completed", ANALYST, NOW],
+  );
   const versionId = "ver-" + industryId + "-" + versionNo;
   db.run(
     "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at, data_confidence_grade) VALUES (?,?,?,?,?,?,?)",
@@ -163,7 +153,10 @@ const postDraft = (id: string, body?: unknown) =>
 const getCountryData = (industryId: string, query: string, headers: Record<string, string> = { cookie }) =>
   nextRequest(`/api/market-overview/industry/${industryId}/country-data${query}`, { method: "GET", headers });
 
-const axisPayload = (regions: string[], opts: { geography?: "domestic" | "global" | null; segments?: string[] } = {}) => ({
+const axisPayload = (
+  regions: string[],
+  opts: { geography?: "domestic" | "global" | null; segments?: string[] } = {},
+) => ({
   methodology: "systematic-market-sizing v1.3.0",
   matrix: {
     anchor: { total: 10, sources: [] },
@@ -176,7 +169,13 @@ const axisPayload = (regions: string[], opts: { geography?: "domestic" | "global
 });
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-s2-analyst-123", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: "pw-s2-analyst-123",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   cookie = await login(ANALYST, "pw-s2-analyst-123");
@@ -205,7 +204,9 @@ describe("S1-only region code round-trip (D-P13)", () => {
     expect(readTargetScope(db, opp)?.regions).toEqual(["emea"]);
     const get = await getScope(opp);
     expect(get.status).toBe(200);
-    const getBody = (await get.json()) as { data: { scope: { regions: string[] }; matrix_regions: Array<{ code: string }> } };
+    const getBody = (await get.json()) as {
+      data: { scope: { regions: string[] }; matrix_regions: Array<{ code: string }> };
+    };
     expect(getBody.data.scope.regions).toEqual(["emea"]);
     expect(getBody.data.matrix_regions.map((r) => r.code)).toEqual(["emea"]);
 
@@ -219,9 +220,9 @@ describe("S1-only region code round-trip (D-P13)", () => {
       )?.regions,
     ).toEqual(["emea"]);
     // without the axis, the same S1-only code is not a legacy code
-    expect(() =>
-      normalizeTargetScopeInput({ regions: ["emea"], segments: [], unit_basis: "usd_m_year" }),
-    ).toThrow(TargetScopeValidationError);
+    expect(() => normalizeTargetScopeInput({ regions: ["emea"], segments: [], unit_basis: "usd_m_year" })).toThrow(
+      TargetScopeValidationError,
+    );
   });
 
   test("legacy 11-code scope remains valid; unmapped stored legacy code is preserved as unresolved", async () => {
@@ -230,21 +231,15 @@ describe("S1-only region code round-trip (D-P13)", () => {
     const res = await putScope(opp, { regions: ["we", "na"], segments: [] });
     expect(res.status).toBe(200);
     // axis emea has no mapping for 'we': read-time resolver preserves it unresolved.
-    const resolved = resolveTargetScopeForAxis(
-      { regions: ["we"], countries: [] },
-      ["emea"],
-      undefined,
-      { marketGeography: "global" },
-    );
+    const resolved = resolveTargetScopeForAxis({ regions: ["we"], countries: [] }, ["emea"], undefined, {
+      marketGeography: "global",
+    });
     expect(resolved.unresolvedRegions).toEqual(["we"]);
     expect(resolved.effectiveRegions).toEqual([]);
     // legacy code maps through the bridge when the axis matches
-    const mapped = resolveTargetScopeForAxis(
-      { regions: ["kr"], countries: [] },
-      ["KR"],
-      undefined,
-      { marketGeography: "domestic" },
-    );
+    const mapped = resolveTargetScopeForAxis({ regions: ["kr"], countries: [] }, ["KR"], undefined, {
+      marketGeography: "domestic",
+    });
     expect(mapped.effectiveRegions).toEqual(["KR"]);
     expect(mapped.legacyRegionAliases).toContainEqual({ from: "kr", to: "KR", reason: "legacy_target_scope_code" });
     // no readable axis keeps today's 11-code behavior
@@ -303,11 +298,15 @@ describe("target-scope countries storage + validation (§6.6 (a)/(c))", () => {
     const stored = readTargetScope(db, opp);
     expect(stored?.countries).toEqual(["US"]);
     const cRows = db
-      .query("SELECT code FROM target_scope_country WHERE scope_id = (SELECT id FROM opportunity_target_scope WHERE opportunity_id = ?)")
+      .query(
+        "SELECT code FROM target_scope_country WHERE scope_id = (SELECT id FROM opportunity_target_scope WHERE opportunity_id = ?)",
+      )
       .all(opp) as Array<{ code: string }>;
     expect(cRows.map((r) => r.code)).toEqual(["US"]);
     // the frozen JSON is never written by new writes
-    const jsonCol = db.query("SELECT target_scope_json AS j FROM opportunity WHERE id = ?").get(opp) as { j: string | null };
+    const jsonCol = db.query("SELECT target_scope_json AS j FROM opportunity WHERE id = ?").get(opp) as {
+      j: string | null;
+    };
     expect(jsonCol.j).toBeNull();
   });
 
@@ -376,14 +375,29 @@ describe("target-scope countries storage + validation (§6.6 (a)/(c))", () => {
         seeded.industryId,
         seeded.analysisId,
         seeded.versionId,
-        json({ regions: ["north_america"], countries: ["US"], segments: [], unit_basis: "usd_m_year", set_by: "u", set_at: NOW }),
+        json({
+          regions: ["north_america"],
+          countries: ["US"],
+          segments: [],
+          unit_basis: "usd_m_year",
+          set_by: "u",
+          set_at: NOW,
+        }),
       ],
     );
-    db.run(
-      "INSERT INTO opportunity_target_scope (id, opportunity_id, unit_basis, set_by, set_at) VALUES (?,?,?,?,?)",
-      ["scope-legacy", opp, "usd_m_year", "u", NOW],
-    );
-    db.run("INSERT INTO target_scope_region (id, scope_id, code, position) VALUES (?,?,?,?)", [ulid(), "scope-legacy", "north_america", 0]);
+    db.run("INSERT INTO opportunity_target_scope (id, opportunity_id, unit_basis, set_by, set_at) VALUES (?,?,?,?,?)", [
+      "scope-legacy",
+      opp,
+      "usd_m_year",
+      "u",
+      NOW,
+    ]);
+    db.run("INSERT INTO target_scope_region (id, scope_id, code, position) VALUES (?,?,?,?)", [
+      ulid(),
+      "scope-legacy",
+      "north_america",
+      0,
+    ]);
     insertObs({
       industryId: seeded.industryId,
       analysisId: seeded.analysisId,
@@ -457,10 +471,13 @@ describe("country-data GET route + read seam (§6.6 (b), §10.4)", () => {
   });
 
   test("auth: unauthenticated 401, unknown industry/version 404", async () => {
-    const unauth = await nextRequest(`/api/market-overview/industry/${industryId}/country-data?version_id=${seeded.versionId}`, {
-      method: "GET",
-      headers: {},
-    });
+    const unauth = await nextRequest(
+      `/api/market-overview/industry/${industryId}/country-data?version_id=${seeded.versionId}`,
+      {
+        method: "GET",
+        headers: {},
+      },
+    );
     expect(unauth.status).toBe(401);
     const noIndustry = await getCountryData("ind-nope", `?version_id=${seeded.versionId}`);
     expect(noIndustry.status).toBe(404);
@@ -493,7 +510,18 @@ describe("country-data GET route + read seam (§6.6 (b), §10.4)", () => {
     db.run(
       `INSERT INTO market_country_label_unresolved (id, industry_id, analysis_id, matrix_version_id, source_label, raw_country_label, capture_batch, reason, payload_json, created_at)
        VALUES (?,?,?,?,?,?,?,?,?,?)`,
-      [ulid(), seeded.industryId, seeded.analysisId, seeded.versionId, "Src", "Greater China", "batch-1", "not_country", '{"value":99}', NOW],
+      [
+        ulid(),
+        seeded.industryId,
+        seeded.analysisId,
+        seeded.versionId,
+        "Src",
+        "Greater China",
+        "batch-1",
+        "not_country",
+        '{"value":99}',
+        NOW,
+      ],
     );
     const res = await getCountryData(industryId, `?version_id=${seeded.versionId}&region=north_america`);
     expect(res.status).toBe(200);
@@ -528,7 +556,10 @@ describe("country-data GET route + read seam (§6.6 (b), §10.4)", () => {
     const optBody = (await optIn.json()) as { data: any };
     expect(optBody.data.coverage.rollup).toBe("partial");
 
-    const filtered = await getCountryData(industryId, `?version_id=${seeded.versionId}&iso_code=US&metric=cagr&year=2026`);
+    const filtered = await getCountryData(
+      industryId,
+      `?version_id=${seeded.versionId}&iso_code=US&metric=cagr&year=2026`,
+    );
     const fBody = (await filtered.json()) as { data: any };
     expect(fBody.data.rows).toHaveLength(1);
     expect(fBody.data.rows[0].metric).toBe("cagr");
@@ -601,7 +632,14 @@ describe("S2 draft: region axis, country options, coverage, growth proposal", ()
       },
     },
   });
-  insertObs({ industryId: seeded.industryId, analysisId: seeded.analysisId, versionId: seeded.versionId, iso: "US", metric: "size", value: 3.1 });
+  insertObs({
+    industryId: seeded.industryId,
+    analysisId: seeded.analysisId,
+    versionId: seeded.versionId,
+    iso: "US",
+    metric: "size",
+    value: 3.1,
+  });
   insertObs({
     industryId: seeded.industryId,
     analysisId: seeded.analysisId,
@@ -644,7 +682,12 @@ describe("S2 draft: region axis, country options, coverage, growth proposal", ()
     const bad = await postDraft(opp, { regions: [], countries: ["JP"], segments: ["seg_a"] });
     expect(bad.status).toBe(400);
     expect(((await bad.json()) as { error: { code: string } }).error.code).toBe("country_not_backed_by_sizing_data");
-    const res = await postDraft(opp, { regions: [], countries: ["US"], segments: ["seg_a"], allow_partial_rollup: true });
+    const res = await postDraft(opp, {
+      regions: [],
+      countries: ["US"],
+      segments: ["seg_a"],
+      allow_partial_rollup: true,
+    });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: any };
     expect(body.data.resolved_regions).toEqual(["north_america"]);
@@ -676,7 +719,11 @@ describe("S2 draft: region axis, country options, coverage, growth proposal", ()
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: any };
     expect(body.data.resolved_regions).toEqual(["KR"]);
-    expect(body.data.legacy_region_aliases).toContainEqual({ from: "kr", to: "KR", reason: "legacy_target_scope_code" });
+    expect(body.data.legacy_region_aliases).toContainEqual({
+      from: "kr",
+      to: "KR",
+      reason: "legacy_target_scope_code",
+    });
     expect(body.data.market_geography).toBe("domestic");
     // non-KR rejected on a domestic linked version
     const badScope = await putScope(opp, { regions: ["we"], segments: [] });
@@ -712,7 +759,12 @@ describe("S2 draft: region axis, country options, coverage, growth proposal", ()
       },
       scope,
     );
-    expect(withCagr).toMatchObject({ growth_rate: 0.085, source_level: "country", country_iso: "US", value_status: "derived" });
+    expect(withCagr).toMatchObject({
+      growth_rate: 0.085,
+      source_level: "country",
+      country_iso: "US",
+      value_status: "derived",
+    });
     expect(withCagr?.basis).toContain("US");
     expect(withCagr?.basis).toContain("derived");
 

@@ -188,7 +188,7 @@ describe("G1-G5 (decision based)", () => {
     for (let i = 0; i < 3; i += 1) decide({ gate: "target_screening", decision: "go", when: at("2026-09-09") });
     decide({ gate: "target_screening", decision: "hold", when: at("2026-09-09") });
     const k = kpi("G1", { gate: "target_screening" });
-    expect(k.breach.reasons.join(" ")).toContain("points versus the prior 4 weeks");
+    expect(k.breach.reasons.join(" ")).toContain("%p versus the prior 4 weeks");
   });
   test("G2: divergence = ai differs / with recommendation; 0% over 10 decisions and above 40% breach", () => {
     for (let i = 0; i < 10; i += 1) decide({ gate: "dd", decision: "go", ai: "go", when: at("2026-09-09") });

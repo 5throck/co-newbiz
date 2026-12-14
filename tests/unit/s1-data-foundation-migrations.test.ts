@@ -373,7 +373,7 @@ describe("0211–0217 apply cleanly and keep existing rows untouched", () => {
       db.run(
         `INSERT INTO market_sizing_waiver (id, industry_id, analysis_id, scope, subject_key, actor, reason, dec_id, created_at, expires_at)
          VALUES (?,?,?,?,?,?,?,?,?,?)`,
-        [id, industryId, analysisId, scope, "subject", "alice", reason, "DEC-20261214-07", NOW, null],
+        [id, industryId, analysisId, scope, "subject", "alice", reason, "DEC-20261214-09", NOW, null],
       );
     expect(() => insert("w1", "source_coherence", "operator approved")).not.toThrow();
     expect(() => insert("w2", "reference_conflict", "ok", null)).not.toThrow();

@@ -51,6 +51,74 @@ export function formatPercent(
   return new Intl.NumberFormat(intlTag(asLocale(locale)), { style: "percent", ...opts }).format(value);
 }
 
+/**
+ * Percentage precision — the project display standard (user decision, 2026-12-14):
+ * EVERY percentage shows TWO decimals. A CAGR, a growth rate, a region weight, a
+ * segment mix, a market share or 점유율, a gap percentage, a "%p" deviation, a
+ * calibration percentage, a scenario band, the correction preview and the change
+ * history, the propagation panel pairs, a growth chart's axis ticks and its
+ * tooltips — all of them, from this one constant.
+ *
+ * Why one number: one stored quantity can appear as a rate on one screen and as a
+ * comparison on another, and two precisions for it make two views of the same
+ * number look like different numbers. Two decimals also keep the digit a reader
+ * needs — a region share's second decimal is where two regions stop looking
+ * identical, and a CAGR's is often the difference between two tabs' figures — so
+ * no display earns a per-surface exception.
+ *
+ * So percentages NEVER use an inline `toFixed`: call `formatPct` (or `pctPoints`
+ * for a "%p" difference, which carries the same precision and only changes the
+ * suffix). No caller passes its own precision — the constant below is the only
+ * place it lives, so changing it moves the whole product together.
+ */
+export const PCT_DECIMALS = 2;
+
+/** What a null / non-finite percentage renders as. */
+export const PCT_EMPTY = "—";
+
+export interface PctFormatOptions {
+  /** "ratio" scales ×100 (0.0584 → "5.84%"); "percent" formats as given (5.84 → "5.84%"). */
+  unit?: "ratio" | "percent";
+  /** Prefix "+" on positive values (for signed differences). Zero stays unsigned. */
+  signed?: boolean;
+  /** Suffix: "%" (default for a rate or share), "%p" for percentage points, "" when the catalog owns the unit. */
+  suffix?: "%" | "%p" | "";
+}
+
+/**
+ * Fixed-decimal percentage — the ONE helper behind every percentage the product
+ * shows. Null, undefined, NaN and ±Infinity render as PCT_EMPTY instead of
+ * "NaN%"; a value that rounds to zero renders "0.00%", never "-0.00%".
+ *
+ * `unit` exists because stored data carries two conventions: computed ratios
+ * (weights, mixes, CAGR bases, scenario bands) are FRACTIONS (0.0584), while
+ * most stored `*_pct` fields are already percentages (5.84). Mixing them up
+ * prints 0.06% or 584.00%, so the caller states which it holds.
+ *
+ * `suffix` distinguishes what the number IS, not how precise it is: "%" for a
+ * rate or share, "%p" for the difference between two percentages (prefer
+ * `pctPoints`), "" when a catalog sentence already carries the unit.
+ */
+export function formatPct(value: number | null | undefined, opts: PctFormatOptions = {}): string {
+  const { unit = "ratio", signed = false, suffix = "%" } = opts;
+  if (value === null || value === undefined || !Number.isFinite(value)) return PCT_EMPTY;
+  const scaled = unit === "ratio" ? value * 100 : value;
+  // toFixed owns the rounding, so a raw binary float (5.839999999999999) never
+  // reaches the string. A value that rounds to zero is normalised away from
+  // "-0.00" — a negative sign on a zero measurement reads as a real negative.
+  const fixed = scaled.toFixed(PCT_DECIMALS);
+  const body = fixed === `-${(0).toFixed(PCT_DECIMALS)}` ? (0).toFixed(PCT_DECIMALS) : fixed;
+  return `${signed && Number(body) > 0 ? "+" : ""}${body}${suffix}`;
+}
+
+/**
+ * Percentage POINTS ("%p") — the difference between two percentages. Same
+ * precision as `formatPct` (PCT_DECIMALS); only the suffix differs.
+ */
+export function pctPoints(value: number | null | undefined, opts: Omit<PctFormatOptions, "suffix"> = {}): string {
+  return formatPct(value, { ...opts, suffix: "%p" });
+}
+
 function parseIso(iso: string | number | Date): Date | null {
   const d = iso instanceof Date ? iso : new Date(iso);
   return Number.isNaN(d.getTime()) ? null : d;
@@ -127,10 +195,14 @@ export function formatKrwMillions(value: number | null | undefined, locale: Loca
   return `KRW ${compact.replace(/^(-?\d)([A-Za-z]*)$/, "$1.0$2")}`;
 }
 
-/** Format a basis-point value (e.g. run_rate_bp 9200 → "92%"). */
+/**
+ * Format a basis-point value (e.g. run_rate_bp 9200 → "92.00%").
+ * Basis points are hundredths of a percent, so the value is a percent already
+ * scaled — `unit: "percent"` after the /100, never `ratio`.
+ */
 export function formatBp(value: number | null | undefined): string {
-  if (value === null || value === undefined) return "-";
-  return `${(value / 100).toFixed(0)}%`;
+  if (value === null || value === undefined) return PCT_EMPTY;
+  return formatPct(value / 100, { unit: "percent" });
 }
 
 /** Full-precision KRW-millions number for table cells whose header carries KRW_MILLIONS_UNIT. */

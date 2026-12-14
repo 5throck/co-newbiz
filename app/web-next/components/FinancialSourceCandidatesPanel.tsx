@@ -125,7 +125,9 @@ export function FinancialSourceCandidatesPanel({ companyId }: { companyId: strin
         {(sources ?? []).map((s) => (
           <li key={s.source_code} className="flex flex-wrap items-center gap-2 py-1">
             <span className="font-semibold">{s.display_name}</span>
-            <span className="font-mono text-[length:var(--fs-caption)]">({s.tier} · {s.tier_state})</span>
+            <span className="font-mono text-[length:var(--fs-caption)]">
+              ({s.tier} · {s.tier_state})
+            </span>
             <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
               {s.resolution_state ? t(`state.${s.resolution_state}` as never) : t("stateNotResolved")}
             </span>
@@ -151,17 +153,19 @@ export function FinancialSourceCandidatesPanel({ companyId }: { companyId: strin
       {ambiguous.map((s) => {
         const candidates = candidatesBySource[s.source_code] ?? [];
         return (
-          <div key={s.source_code} className="mt-2 border border-[color:var(--border)] rounded-lg p-2" data-testid="candidate-picker">
-            <h4 className="text-[length:var(--fs-body)] font-bold">
-              {t("pickHeading", { source: s.display_name })}
-            </h4>
+          <div
+            key={s.source_code}
+            className="mt-2 border border-[color:var(--border)] rounded-lg p-2"
+            data-testid="candidate-picker"
+          >
+            <h4 className="text-[length:var(--fs-body)] font-bold">{t("pickHeading", { source: s.display_name })}</h4>
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
               {canAct ? t("pickHint") : t("pickViewerOnly")}
             </p>
             {candidates.length === 0 ? (
               <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("noCandidates")}</p>
             ) : (
-              <ul className="sizing-note-list" role="list">
+              <ul className="sizing-note-list">
                 {candidates.map((c) => {
                   const id = `${c.identifier_kind}:${c.identifier_value}`;
                   return (

@@ -108,7 +108,9 @@ export async function POST(request: Request) {
   if (adminCheck) return adminCheck;
   const ctx = auth.auth;
   const body = (await request.json().catch(() => null)) as {
-    table?: string; id?: string; fields?: Record<string, unknown>;
+    table?: string;
+    id?: string;
+    fields?: Record<string, unknown>;
   } | null;
   const table = tableOf(body?.table);
   if (!table) return badRequest("invalid_request", `table must be one of ${Object.keys(MASTER_TABLES).join(", ")}.`);
@@ -138,7 +140,9 @@ export async function PUT(request: Request) {
   if (adminCheck) return adminCheck;
   const ctx = auth.auth;
   const body = (await request.json().catch(() => null)) as {
-    table?: string; id?: string; fields?: Record<string, unknown>;
+    table?: string;
+    id?: string;
+    fields?: Record<string, unknown>;
   } | null;
   const table = tableOf(body?.table);
   if (!table) return badRequest("invalid_request", `table must be one of ${Object.keys(MASTER_TABLES).join(", ")}.`);
@@ -148,12 +152,17 @@ export async function PUT(request: Request) {
   const { cols, vals } = validateFields(table.spec, body.fields);
   if (cols.length === 0) return badRequest("invalid_request", "No editable fields supplied.");
   const db = getDb();
-  const res = db.run(
-    `UPDATE ${table.name} SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`,
-    [...vals, body.id.trim()],
-  );
+  const res = db.run(`UPDATE ${table.name} SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`, [
+    ...vals,
+    body.id.trim(),
+  ]);
   if (res.changes === 0) return badRequest("not_found", "No such master-data row.");
-  appendAudit(db, { actor: ctx.userId, action: "master_data_update", target: `${table.name}:${body.id}`, now: new Date().toISOString() });
+  appendAudit(db, {
+    actor: ctx.userId,
+    action: "master_data_update",
+    target: `${table.name}:${body.id}`,
+    now: new Date().toISOString(),
+  });
   return ok({ table: table.name, id: body.id.trim() });
 }
 
@@ -165,7 +174,8 @@ export async function DELETE(request: Request) {
   const adminCheck = requireAdmin(auth.auth);
   if (adminCheck) return adminCheck;
   const body = (await request.json().catch(() => null)) as {
-    table?: string; id?: string;
+    table?: string;
+    id?: string;
   } | null;
   const table = tableOf(body?.table);
   if (!table) return badRequest("invalid_request", `table must be one of ${Object.keys(MASTER_TABLES).join(", ")}.`);
@@ -174,12 +184,19 @@ export async function DELETE(request: Request) {
   const refs = findMasterReferences(db, table.name, body.id.trim());
   if (refs.length > 0) {
     const usage = refs.map((r) => `${r.table}.${r.column} (${r.count})`).join(", ");
-    return fail(400, "referenced_row", `Other data references this row — clean up the references first: ${usage}.`, { references: refs });
+    return fail(400, "referenced_row", `Other data references this row — clean up the references first: ${usage}.`, {
+      references: refs,
+    });
   }
   try {
     const res = db.run(`DELETE FROM ${table.name} WHERE id = ?`, [body.id.trim()]);
     if (res.changes === 0) return badRequest("not_found", "No such master-data row.");
-    appendAudit(db, { actor: auth.auth.userId, action: "master_data_delete", target: `${table.name}:${body.id}`, now: new Date().toISOString() });
+    appendAudit(db, {
+      actor: auth.auth.userId,
+      action: "master_data_delete",
+      target: `${table.name}:${body.id}`,
+      now: new Date().toISOString(),
+    });
     return ok({ table: table.name, id: body.id.trim() });
   } catch {
     return badRequest("referenced_row", "Other data references this row — clean up the references first.");

@@ -2,13 +2,13 @@
 lang: en
 ---
 
-# ADR-0215: S1 single-source pinning — one nearest source sets the anchor, the region axis, the segments, the growth rates and the external forecast; country values are preserved for reuse; one market geography per run
+# ADR-0217: S1 single-source pinning — one nearest source sets the anchor, the region axis, the segments, the growth rates and the external forecast; country values are preserved for reuse; one market geography per run
 
 - Status: Accepted (2026-12-14, design approved by the user; implemented 2026-12-15)
 - Date: 2026-12-14
 - Deciders: workspace owner (human decision, design approval); New Business Review Lead (PM, ADR approval)
 - Reviewers: quant-methodologist (numeric rulings); risk-officer (tolerances, failure policy); data-architect (storage, taxonomy, bridge); region-lead (region taxonomy ownership)
-- Design of record: `docs/designs/2026-12-14-s1-single-source-pinning-design.md` (spec `2026-12-14-s1-single-source-pinning-design`, status `implemented (2026-12-15)`); decision record `DEC-20261214-07` (26 rulings)
+- Design of record: `docs/designs/2026-12-14-s1-single-source-pinning-design.md` (spec `2026-12-14-s1-single-source-pinning-design`, status `implemented (2026-12-15)`); decision record `DEC-20261214-09` (26 rulings)
 - Related: ADR-0005 (run versioning, immutable snapshots), ADR-0012 (audit append-only), ADR-0014 (migration discipline), ADR-0092 (S1 market-sizing schema), ADR-0179 and its 2026-10-17 amendment (scope compatibility, one-way S1 to S2), ADR-0180 (entry-market S2 promotion), ADR-0181 (entry market as the subject market), ADR-0212 (S1 consistency — this ADR builds on its store-refusal and recompute-on-correction rules and, as revised 2026-12-15, **amends/narrows ADR-0212 decisions 1 and 4**: segment CAGR authority is the external segment source, not the step 4 cell proposal, and anchor correction is restricted by `PIN_ANCHOR_MISMATCH`/explicit unpin), ADR-0211 (generated `schema.prisma`), ADR-0041 (FX rate-application policy: `fx_rate_snapshot`/`fx_policy`)
 - ADR trigger: DB schema change — `market_geography` columns on `market_sizing_analysis` and `market_external_reference`, a country observation store, a country label unresolved table, an append-only run-failure store, an append-only waiver store, `target_scope_country` storage, `md_country` seed expansion and admin write validation, `md_unit` extension, `entry_market_step.country_tags_json`, and a `target_scope.countries` payload field
 
@@ -49,7 +49,7 @@ that gates eligibility, the external reference, the qualitative sections and S2.
 
 ## Decision
 
-The design holds the detail and `DEC-20261214-07` records the 26 rulings with their owners. This record
+The design holds the detail and `DEC-20261214-09` records the 26 rulings with their owners. This record
 states the decisions at ADR level.
 
 1. **One primary source per run (weight contract revised 2026-12-15, R-6).** Step 2 adopts the single
@@ -207,7 +207,7 @@ states the decisions at ADR level.
 ## Acceptance record
 
 - Approver: the workspace owner (user), 2026-12-14, accepting each panel recommendation as written for
-  D-1–D-26. Recorded in `DEC-20261214-07`.
+  D-1–D-26. Recorded in `DEC-20261214-09`.
 - Basis: owner acceptance of the panel recommendations on the design of record. This record does not claim
   that the approver reviewed this ADR text separately.
 - Wording: the agent drafted this record from the approved design and the decision record. The decisions
@@ -215,7 +215,7 @@ states the decisions at ADR level.
 - Implementation status: **implemented (2026-12-15).** Migrations 0211–0217, the S1/S2 modules, API routes
   and UI were implemented and verified: unit suite 682/682 files and 9230/9230 tests pass, typecheck
   (core/web) passes, design-lint passes. Spec `2026-12-14-s1-single-source-pinning-design` is registered as
-  `implemented` (review notes `ADR-0215; DEC-20261214-07`). Design §14 lists the twelve pre-implementation
+  `implemented` (review notes `ADR-0217; DEC-20261214-09`). Design §14 lists the twelve pre-implementation
   requirements, all satisfied.
 - Amendment record: design review findings R-1–R-20 were resolved in the design body on 2026-12-15 and
   this ADR was revised in place the same day. The amendment explicitly narrows ADR-0212 decisions 1 and 4;

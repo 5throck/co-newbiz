@@ -16,6 +16,7 @@ import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope
 import { notSelectedResponse } from "../../../../../lib/selected-guard.ts";
 import { completeOrFallback, isLlmConfigured } from "../../../../../lib/llm.ts";
 import { route } from "../../../../../lib/route.ts";
+import { formatPct } from "../../../../../lib/format.ts";
 import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
 import { cagrPromptValue } from "../../../../../lib/sizing-cagr-display.ts";
 
@@ -261,7 +262,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
 
   const context = [
     `기회명: ${opp.name}`,
-    `시장: ${opp.market_scope ?? "미정"}${opp.market_size_krw_m ? ` (규모 ${opp.market_size_krw_m} 백만원)` : ""}${opp.growth_rate !== null && opp.growth_rate !== undefined ? ` · 성장률 ${(opp.growth_rate * 100).toFixed(1)}%` : ""}`,
+    `시장: ${opp.market_scope ?? "미정"}${opp.market_size_krw_m ? ` (규모 ${opp.market_size_krw_m} 백만원)` : ""}${opp.growth_rate !== null && opp.growth_rate !== undefined ? ` · 성장률 ${formatPct(opp.growth_rate)}` : ""}`,
     `가치사슬 노드: ${opp.value_chain_node ?? "미정"}`,
     `발굴 근거: ${opp.rationale ?? "없음"}`,
     `매력도: ${opp.attractiveness_score ?? "미평가"} · 시너지 점수(기회 행): ${opp.synergy_score ?? "미평가"}`,

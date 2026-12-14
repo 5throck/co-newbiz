@@ -10,10 +10,7 @@
 // only carries a countryCapture summary.
 import type { Database } from "bun:sqlite";
 import { ulid } from "../../../db/lib/ulid.ts";
-import {
-  COUNTRY_TAXONOMY_VERSION,
-  normalizeCountryLabel,
-} from "./country-taxonomy.ts";
+import { COUNTRY_TAXONOMY_VERSION, normalizeCountryLabel } from "./country-taxonomy.ts";
 import {
   checkCountryReconciliation,
   type CountryObservationLike,
@@ -113,15 +110,15 @@ export function normalizeCaptureUnit(metric: string, rawUnit: string | null | un
     usd: "usd",
     usd_m: "usd_m",
     usd_b: "usd_b",
-    "usd_million": "usd_m",
-    "usd_billion": "usd_b",
-    "usd_mn": "usd_m",
-    "usd_bn": "usd_b",
+    usd_million: "usd_m",
+    usd_billion: "usd_b",
+    usd_mn: "usd_m",
+    usd_bn: "usd_b",
     krw: "krw",
     krw_m: "krw_m",
     krw_b: "krw_b",
-    "krw_million": "krw_m",
-    "krw_billion": "krw_b",
+    krw_million: "krw_m",
+    krw_billion: "krw_b",
     pct: "pct",
   };
   if (!u) return "usd_b";
@@ -282,9 +279,7 @@ export function writeCountryCapture(db: Database, input: WriteCountryCaptureInpu
     };
   }
 
-  const unitSet = new Set(
-    (db.query("SELECT code FROM md_unit").all() as Array<{ code: string }>).map((r) => r.code),
-  );
+  const unitSet = new Set((db.query("SELECT code FROM md_unit").all() as Array<{ code: string }>).map((r) => r.code));
   const labelsToInsert: UnresolvedCountryLabel[] = [];
   let inserted = 0;
   for (const row of prepared.rows) {
@@ -352,13 +347,17 @@ export function writeCountryCapture(db: Database, input: WriteCountryCaptureInpu
     );
     // F-12 — also load the existing operating queue staging_unmapped.
     const exists = db
-      .query("SELECT 1 AS x FROM staging_unmapped WHERE attempted_master_table = 'md_country' AND raw_value = ? LIMIT 1")
+      .query(
+        "SELECT 1 AS x FROM staging_unmapped WHERE attempted_master_table = 'md_country' AND raw_value = ? LIMIT 1",
+      )
       .get(u.rawCountryLabel);
     if (!exists) {
-      db.run(
-        "INSERT INTO staging_unmapped (id, raw_value, attempted_master_table, first_seen_at) VALUES (?,?,?,?)",
-        [ulid(), u.rawCountryLabel, "md_country", now],
-      );
+      db.run("INSERT INTO staging_unmapped (id, raw_value, attempted_master_table, first_seen_at) VALUES (?,?,?,?)", [
+        ulid(),
+        u.rawCountryLabel,
+        "md_country",
+        now,
+      ]);
     }
   }
 

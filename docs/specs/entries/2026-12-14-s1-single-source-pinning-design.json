@@ -6,5 +6,5 @@
   "source": "manual",
   "created": "2026-12-14",
   "last_updated": "2026-12-14",
-  "review_notes": "implemented 2026-12-15; ADR-0215; DEC-20261214-07; unit suite 9230/9230 pass; migration 0211-0217; design 2026-12-14-s1-single-source-pinning-design"
+  "review_notes": "implemented 2026-12-15; ADR-0217; DEC-20261214-09; unit suite 9230/9230 pass; migration 0211-0217; design 2026-12-14-s1-single-source-pinning-design"
 }

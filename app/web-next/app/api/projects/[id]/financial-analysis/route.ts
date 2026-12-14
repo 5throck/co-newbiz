@@ -35,7 +35,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (targetId) {
     const { listProjectAnalysisTargets } = await import("../../../../../../../db/lib/wacc.ts");
     const t = listProjectAnalysisTargets(db, id).find((x) => x.targetId === targetId);
-    if (!t || !t.companyId) return badRequest("invalid_request", "target_id must be a shortlisted target (a company that can be analyzed).");
+    if (!t || !t.companyId)
+      return badRequest("invalid_request", "target_id must be a shortlisted target (a company that can be analyzed).");
     viewCompanyId = t.companyId;
     perTarget = { target_id: t.targetId, name: t.name, role: "target" };
   }
@@ -47,7 +48,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     role: string;
     rationale: string;
     latest_sync_at: string | null;
-    metrics: { revenue_latest: number | null; revenue_growth: number | null; operating_margin: number | null; debt_ratio: number | null; roe: number | null };
+    metrics: {
+      revenue_latest: number | null;
+      revenue_growth: number | null;
+      operating_margin: number | null;
+      debt_ratio: number | null;
+      roe: number | null;
+    };
   } | null = null;
 
   if (viewCompanyId) {
@@ -92,7 +99,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         role: p?.track === "brownfield" ? "target" : "candidate",
         rationale: p?.subject_company_rationale ?? "",
         latest_sync_at:
-          (db.query("SELECT MAX(created_at) AS at FROM fact_financial WHERE company_id = ?").get(c.id) as { at: string | null }).at ?? null,
+          (
+            db.query("SELECT MAX(created_at) AS at FROM fact_financial WHERE company_id = ?").get(c.id) as {
+              at: string | null;
+            }
+          ).at ?? null,
         metrics: {
           revenue_latest: revenue,
           revenue_growth: revenue !== null && revPrev !== null ? revenue / revPrev - 1 : null,
@@ -123,10 +134,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       linkFailure?.last_failure_code ?? null,
       { hasAnyFacts: provenance.length > 0 },
     );
-    const analysis = deriveStatementFinancialAnalysis(
-      eligible,
-      {},
-    );
+    const analysis = deriveStatementFinancialAnalysis(eligible, {});
     overseasFinancials = {
       company_id: viewCompanyId,
       available: provenance.length > 0,

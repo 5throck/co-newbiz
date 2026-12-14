@@ -42,7 +42,16 @@ describe("readSizingAnchorTotal", () => {
     expect(readSizingAnchorTotal(TOPLEVEL)).toBe(800);
   });
   test("null/empty/unparsable payloads yield null, never a throw", () => {
-    for (const p of [null, undefined, "", "not json", "[1,2]", JSON.stringify({ matrix: "x" }), JSON.stringify({ anchor: { total: -5 } }), JSON.stringify({ anchor: { total: "2" } })]) {
+    for (const p of [
+      null,
+      undefined,
+      "",
+      "not json",
+      "[1,2]",
+      JSON.stringify({ matrix: "x" }),
+      JSON.stringify({ anchor: { total: -5 } }),
+      JSON.stringify({ anchor: { total: "2" } }),
+    ]) {
       expect(readSizingAnchorTotal(p as string | null)).toBeNull();
     }
   });
@@ -50,8 +59,14 @@ describe("readSizingAnchorTotal", () => {
 
 describe("readSizingDeclaredScope", () => {
   test("top-level scope wins; matrix.scope is accepted for future scoped sizings", () => {
-    expect(readSizingDeclaredScope(TOPLEVEL)).toEqual({ regions: ["we", "ee"], segments: [], unit_basis: "usd_m_year" });
-    const nestedScoped = JSON.stringify({ matrix: { scope: { regions: ["we"], segments: ["seg-a"], unit_basis: null } } });
+    expect(readSizingDeclaredScope(TOPLEVEL)).toEqual({
+      regions: ["we", "ee"],
+      segments: [],
+      unit_basis: "usd_m_year",
+    });
+    const nestedScoped = JSON.stringify({
+      matrix: { scope: { regions: ["we"], segments: ["seg-a"], unit_basis: null } },
+    });
     expect(readSizingDeclaredScope(nestedScoped)).toEqual({ regions: ["we"], segments: ["seg-a"], unit_basis: null });
   });
   test("no scope anywhere (every live row today) yields null; malformed regions are not a scope", () => {

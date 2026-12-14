@@ -101,11 +101,7 @@ export function normalizeJurisdictions(entry: {
   jurisdiction?: string | null;
   jurisdictions?: string[] | null;
 }): string[] {
-  const raw = Array.isArray(entry.jurisdictions)
-    ? entry.jurisdictions
-    : entry.jurisdiction
-      ? [entry.jurisdiction]
-      : [];
+  const raw = Array.isArray(entry.jurisdictions) ? entry.jurisdictions : entry.jurisdiction ? [entry.jurisdiction] : [];
   const out: string[] = [];
   for (const r of raw) {
     if (typeof r !== "string") continue;
@@ -150,6 +146,8 @@ const isKoreanOnly = (jurisdictions: readonly string[]): boolean =>
  * (consistent with checkMatrixConsistency) with `warnings`, `sections` and
  * `violations` attached as properties so callers can use either shape.
  */
+const normalizeSectionScope = (v: string | undefined): string | undefined => (v === "overseas" ? "global" : v);
+
 export function checkSectionScope(matrix: MatrixLike): SectionScopeResult {
   const violations: ConsistencyViolation[] = [];
   const warnings: ConsistencyWarning[] = [];
@@ -177,7 +175,7 @@ export function checkSectionScope(matrix: MatrixLike): SectionScopeResult {
   // ── competitive (judgement rows → warning) ──────────────────────────────────
   const comp = matrix.competitive;
   if (comp !== undefined) {
-    const declared = comp.scope ?? sectionScopes.competitive;
+    const declared = normalizeSectionScope(comp.scope ?? sectionScopes.competitive);
     if (declared !== geo) {
       pushWarning(
         "scope_unrecorded_competitive",
@@ -190,7 +188,8 @@ export function checkSectionScope(matrix: MatrixLike): SectionScopeResult {
         if (geo === "domestic") {
           const type = p.koreaEvidenceType;
           const presence = p.koreaPresence;
-          const strong = type !== undefined && KOREA_PRESENCE_TYPES.includes(type as KoreaEvidenceType) && presence === true;
+          const strong =
+            type !== undefined && KOREA_PRESENCE_TYPES.includes(type as KoreaEvidenceType) && presence === true;
           if (!strong) {
             pushWarning(
               "korea_presence_unverified",
@@ -200,11 +199,14 @@ export function checkSectionScope(matrix: MatrixLike): SectionScopeResult {
             );
           }
         } else {
-          const nonKorea = p.nonKoreaEvidence === true || (typeof p.koreaRoleInGlobal === "string" && p.koreaRoleInGlobal.trim() !== "");
+          const nonKorea =
+            p.nonKoreaEvidence === true ||
+            (typeof p.koreaRoleInGlobal === "string" && p.koreaRoleInGlobal.trim() !== "");
           if (!nonKorea) {
             const looksKoreanOnly =
               p.koreaPresence === true ||
-              (p.koreaEvidenceType !== undefined && KOREA_PRESENCE_TYPES.includes(p.koreaEvidenceType as KoreaEvidenceType));
+              (p.koreaEvidenceType !== undefined &&
+                KOREA_PRESENCE_TYPES.includes(p.koreaEvidenceType as KoreaEvidenceType));
             if (looksKoreanOnly) {
               pushWarning(
                 "global_competitor_unverified",
@@ -221,7 +223,7 @@ export function checkSectionScope(matrix: MatrixLike): SectionScopeResult {
 
   // ── demandPipeline (declared rows → hard block) ─────────────────────────────
   if (matrix.demandPipeline !== undefined) {
-    const sectionScope = sectionScopes.demandPipeline;
+    const sectionScope = normalizeSectionScope(sectionScopes.demandPipeline);
     if (sectionScope !== undefined && sectionScope !== geo) {
       pushViolation("demandPipeline", `sectionScopes.demandPipeline ${sectionScope} ≠ market geography ${geo}`);
     } else if (sectionScope === undefined && matrix.demandPipeline.length === 0) {
@@ -229,7 +231,7 @@ export function checkSectionScope(matrix: MatrixLike): SectionScopeResult {
     }
     for (const row of matrix.demandPipeline ?? []) {
       const rowName = row.project ?? "—";
-      const scope = row.scope;
+      const scope = normalizeSectionScope(row.scope);
       const jurisdiction = normalizeJurisdictionToken(row.jurisdiction ?? "");
       if (scope !== geo) {
         pushViolation(
@@ -248,8 +250,7 @@ export function checkSectionScope(matrix: MatrixLike): SectionScopeResult {
           );
         }
       } else {
-        const koreanOnly =
-          jurisdiction === "KR" && !(typeof row.koreaRole === "string" && row.koreaRole.trim() !== "");
+        const koreanOnly = jurisdiction === "KR" && !(typeof row.koreaRole === "string" && row.koreaRole.trim() !== "");
         if (koreanOnly) {
           pushViolation(
             "demandPipeline",
@@ -263,15 +264,18 @@ export function checkSectionScope(matrix: MatrixLike): SectionScopeResult {
 
   // ── regulatoryComparison (declared rows → hard block) ───────────────────────
   if (matrix.regulatoryComparison !== undefined) {
-    const sectionScope = sectionScopes.regulatoryComparison;
+    const sectionScope = normalizeSectionScope(sectionScopes.regulatoryComparison);
     if (sectionScope !== undefined && sectionScope !== geo) {
-      pushViolation("regulatoryComparison", `sectionScopes.regulatoryComparison ${sectionScope} ≠ market geography ${geo}`);
+      pushViolation(
+        "regulatoryComparison",
+        `sectionScopes.regulatoryComparison ${sectionScope} ≠ market geography ${geo}`,
+      );
     } else if (sectionScope === undefined && matrix.regulatoryComparison.length === 0) {
       pushViolation("regulatoryComparison", `regulatoryComparison section scope is unrecorded for a new ${geo} matrix`);
     }
     for (const row of matrix.regulatoryComparison ?? []) {
       const rowName = row.item ?? "—";
-      const scope = row.scope;
+      const scope = normalizeSectionScope(row.scope);
       const jurisdictions = normalizeJurisdictions(row);
       if (scope !== geo) {
         pushViolation(
@@ -294,17 +298,9 @@ export function checkSectionScope(matrix: MatrixLike): SectionScopeResult {
         }
       } else {
         if (jurisdictions.length === 0) {
-          pushViolation(
-            "regulatoryComparison",
-            `global regulatory row has no jurisdiction: ${rowName}`,
-            rowName,
-          );
+          pushViolation("regulatoryComparison", `global regulatory row has no jurisdiction: ${rowName}`, rowName);
         } else if (isKoreanOnly(jurisdictions)) {
-          pushViolation(
-            "regulatoryComparison",
-            `global regulatory row is Korean-only: ${rowName}`,
-            rowName,
-          );
+          pushViolation("regulatoryComparison", `global regulatory row is Korean-only: ${rowName}`, rowName);
         }
       }
     }

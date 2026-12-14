@@ -2,6 +2,8 @@
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import { api } from "../../../lib/api.ts";
+// Project percentage standard (lib/format.ts PCT_DECIMALS, 2026-12-14).
+import { formatPct } from "../../../lib/format.ts";
 import { StepSection } from "./MarketReport.tsx";
 import { CagrGroupedBar, ProjectionChart, ScenarioBandChart } from "./SizingCharts.tsx";
 import {
@@ -25,12 +27,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { StoredCagrValue } from "./StoredCagrValue.tsx";
 import { PreCorrectionNotice, hasCorrections } from "./PreCorrectionNotice.tsx";
-import {
-  GeographyBadge,
-  PinningSummaryCard,
-  GrowthGapSplit,
-  WaiverPanel,
-} from "./PinningViews.tsx";
+import { GeographyBadge, PinningSummaryCard, GrowthGapSplit, WaiverPanel } from "./PinningViews.tsx";
 
 export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingGrowthTabs");
@@ -101,7 +98,10 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
           <StepSection n={4} id="step-4" title={t("cagrAndScenarioBandPer")}>
             <GeographyBadge matrix={matrix} />
             {matrix.marketGeography === "domestic" && (
-              <p className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" data-testid="domestic-growth-mode-note">
+              <p
+                className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+                data-testid="domestic-growth-mode-note"
+              >
                 {ts("scope.domesticSimplified")}
                 {matrix.domesticGrowthMode === "national_uniform" ? " · national_uniform" : ""}
               </p>
@@ -236,7 +236,8 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                       <div className="sizing-grade-card mt-2" role="note">
                         <p className="m-0 text-[length:var(--fs-caption)]">
                           <span className="status-chip status-red mr-1">{t("reviewNeeded")}</span>
-                          {t("theGapBetweenOurEstimate")} <strong>{Math.abs(gap).toFixed(1)}%</strong>
+                          {t("theGapBetweenOurEstimate")}{" "}
+                          <strong>{formatPct(Math.abs(gap), { unit: "percent" })}</strong>
                           {t("deviatesByMoreThanThe")}
                         </p>
                         <RerunAction rerunStarted={rerunStarted} canCurate={canCurate} onRerun={rerunHandler} />
@@ -280,23 +281,22 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                         <td className="tabular-nums">${matrix.externalForecast.marketSize.toFixed(2)}B</td>
                         <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                           {matrix.externalForecast.sourceLabel}
-                          {matrix.externalForecast.cagr
-                            ? ` · CAGR ${(matrix.externalForecast.cagr * 100).toFixed(1)}%`
-                            : ""}
+                          {matrix.externalForecast.cagr ? ` · CAGR ${formatPct(matrix.externalForecast.cagr)}` : ""}
                         </td>
                       </tr>
                       <tr className="row-selected">
                         <td className="font-semibold">{tc("gap")}</td>
                         <td className="tabular-nums font-semibold">
                           {matrix.externalForecast.gapPct !== undefined
-                            ? `${matrix.externalForecast.gapPct > 0 ? "+" : ""}${matrix.externalForecast.gapPct}%`
+                            ? formatPct(matrix.externalForecast.gapPct, { unit: "percent", signed: true })
                             : "—"}
                         </td>
                         <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                           <GrowthGapSplit matrix={matrix} />
-                          {matrix.externalForecast.cagrBasis && matrix.consistency?.warnings?.some((w) => w.code === "horizon_mismatch") && (
-                            <span data-testid="horizon-mismatch-note">{ts("growth.horizonMismatch")}</span>
-                          )}
+                          {matrix.externalForecast.cagrBasis &&
+                            matrix.consistency?.warnings?.some((w) => w.code === "horizon_mismatch") && (
+                              <span data-testid="horizon-mismatch-note">{ts("growth.horizonMismatch")}</span>
+                            )}
                         </td>
                       </tr>
                     </tbody>

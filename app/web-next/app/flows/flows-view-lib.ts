@@ -23,6 +23,11 @@ export interface BlueprintStage {
    *  표시 라벨은 이 데이터를 쓴다(과거 클라이언트 단계명 사본은 소멸 — 구현 편차 #1 해소). */
   name: string;
   applicableTracks: string[];
+  /** 단계 산출물(스펙 한국어 서술) — 읽기 전용 데이터, 표시 라벨만 카탈로그가 담당한다
+   *  (design 2026-10-24-flow-console-screen-design §4.4). 없으면 빈 배열. */
+  outputs: string[];
+  /** 완료 판정용 산출물 키(스펙 requiredArtifacts) — 읽기 전용 데이터. 없으면 빈 배열. */
+  requiredArtifacts: string[];
   activities: BlueprintActivity[];
 }
 /** 전문가 마커(§11.4) — SPECIALIST_TRACK_AFFINITY(DEC-20261025-02)의 API 사상.

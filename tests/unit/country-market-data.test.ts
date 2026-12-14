@@ -87,7 +87,13 @@ describe("buildCountryOptions", () => {
     const options = buildCountryOptions(
       [
         row(),
-        row({ metric: "cagr", value: 8.5, unit: { code: "pct", currency: null, scale: 0.01 }, value_status: "derived", derivation: "x" }),
+        row({
+          metric: "cagr",
+          value: 8.5,
+          unit: { code: "pct", currency: null, scale: 0.01 },
+          value_status: "derived",
+          derivation: "x",
+        }),
         row({ iso_code: "JP", raw_country_label: "Japan" }),
       ],
       ["north_america"],

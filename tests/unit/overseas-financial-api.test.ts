@@ -24,12 +24,9 @@ const db = getDb(TEST_DB_PATH);
 const { nextRequest } = await import("./helpers/next-route-dispatch.ts");
 const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 const { buildCanonicalPeriod } = await import("../../app/web-next/lib/financial-statement-periods.ts");
-const {
-  ensureMdPeriod,
-  lookupAccountIdByIfrsCode,
-  lookupSourceByCode,
-  recordFetchAttempt,
-} = await import("../../db/repositories/overseas-financial.repository.ts");
+const { ensureMdPeriod, lookupAccountIdByIfrsCode, lookupSourceByCode, recordFetchAttempt } = await import(
+  "../../db/repositories/overseas-financial.repository.ts"
+);
 const { EMPTY_DIMENSIONS_HASH } = await import("../../app/web-next/lib/overseas-financial-extract.ts");
 const { setOverseasFetchRunnerForTests } = await import("../../app/web-next/lib/overseas-financial-api.ts");
 const { insertProject, addMember } = await import("./_gate-integrity-support.ts");
@@ -46,15 +43,10 @@ async function loginCookie(userId: string, password: string): Promise<string> {
 }
 
 function seedCompany(id: string, extra: { countryIso?: string; ticker?: string; exchange?: string } = {}) {
-  db.run("INSERT OR IGNORE INTO md_company (id, name_ko, name_en, country_iso, ticker, exchange, created_at) VALUES (?,?,?,?,?,?,?)", [
-    id,
-    "Example Corp",
-    "Example Corp",
-    extra.countryIso ?? "US",
-    extra.ticker ?? null,
-    extra.exchange ?? null,
-    NOW,
-  ]);
+  db.run(
+    "INSERT OR IGNORE INTO md_company (id, name_ko, name_en, country_iso, ticker, exchange, created_at) VALUES (?,?,?,?,?,?,?)",
+    [id, "Example Corp", "Example Corp", extra.countryIso ?? "US", extra.ticker ?? null, extra.exchange ?? null, NOW],
+  );
 }
 
 function insertFact(opts: {
@@ -144,7 +136,10 @@ afterAll(() => {
   for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 });
 
-const req = (path: string, opts: { method?: string; cookie?: string; body?: unknown; headers?: Record<string, string> } = {}) =>
+const req = (
+  path: string,
+  opts: { method?: string; cookie?: string; body?: unknown; headers?: Record<string, string> } = {},
+) =>
   nextRequest(path, {
     method: opts.method ?? "GET",
     headers: {
@@ -156,11 +151,13 @@ const req = (path: string, opts: { method?: string; cookie?: string; body?: unkn
   });
 
 const auditActions = (targetPrefix: string) =>
-  (db.query("SELECT action, actor_user_id, target FROM audit_log WHERE target LIKE ? ORDER BY rowid").all(`${targetPrefix}%`) as Array<{
+  db
+    .query("SELECT action, actor_user_id, target FROM audit_log WHERE target LIKE ? ORDER BY rowid")
+    .all(`${targetPrefix}%`) as Array<{
     action: string;
     actor_user_id: string;
     target: string;
-  }>);
+  }>;
 
 describe("auth / roles", () => {
   test("unauthenticated requests are 401; viewer read is 200, viewer write is 403", async () => {
@@ -188,8 +185,20 @@ describe("resolve / candidates / choose + idempotency + audit", () => {
       source_code: "sec_edgar",
       hints: { country_iso: "US", ticker: "EXPL", exchange: "NASDAQ" },
       candidates: [
-        { name: "Example Inc.", identifierKind: "cik", identifierValue: "0000000011", ticker: "EXPL", exchange: "NASDAQ" },
-        { name: "Example Corp.", identifierKind: "cik", identifierValue: "0000000022", ticker: "EXPL", exchange: "NASDAQ" },
+        {
+          name: "Example Inc.",
+          identifierKind: "cik",
+          identifierValue: "0000000011",
+          ticker: "EXPL",
+          exchange: "NASDAQ",
+        },
+        {
+          name: "Example Corp.",
+          identifierKind: "cik",
+          identifierValue: "0000000022",
+          ticker: "EXPL",
+          exchange: "NASDAQ",
+        },
       ],
     };
     const res = await req("/api/companies/api_c_resolve/financial-sources/resolve", {
@@ -211,10 +220,14 @@ describe("resolve / candidates / choose + idempotency + audit", () => {
       cookie: viewerCookie,
     });
     expect(cand.status).toBe(200);
-    const cj = (await cand.json()) as { data: { candidates: Array<{ identifier_value: string }>; expires_at: string | null } };
+    const cj = (await cand.json()) as {
+      data: { candidates: Array<{ identifier_value: string }>; expires_at: string | null };
+    };
     expect(cj.data.candidates.map((c) => c.identifier_value).sort()).toEqual(["0000000011", "0000000022"]);
     expect(cj.data.expires_at).toBeTruthy();
-    expect((await req("/api/companies/api_c_resolve/financial-sources/candidates", { cookie: viewerCookie })).status).toBe(400);
+    expect(
+      (await req("/api/companies/api_c_resolve/financial-sources/candidates", { cookie: viewerCookie })).status,
+    ).toBe(400);
 
     const badChoose = await req("/api/companies/api_c_resolve/financial-sources/choose", {
       method: "POST",
@@ -267,7 +280,9 @@ describe("resolve / candidates / choose + idempotency + audit", () => {
     expect(firstJ.data.link.resolution_state).toBe("resolved");
     expect(firstJ.data.link.identifier_value).toBe("0000320193");
     const attemptsAfterFirst = (
-      db.query("SELECT COUNT(*) AS n FROM company_financial_source_resolution_attempt WHERE company_id = ?").get("api_c_idem") as {
+      db
+        .query("SELECT COUNT(*) AS n FROM company_financial_source_resolution_attempt WHERE company_id = ?")
+        .get("api_c_idem") as {
         n: number;
       }
     ).n;
@@ -280,7 +295,9 @@ describe("resolve / candidates / choose + idempotency + audit", () => {
     expect(second.status).toBe(200);
     expect(await second.json()).toEqual(firstJ);
     const attemptsAfterSecond = (
-      db.query("SELECT COUNT(*) AS n FROM company_financial_source_resolution_attempt WHERE company_id = ?").get("api_c_idem") as {
+      db
+        .query("SELECT COUNT(*) AS n FROM company_financial_source_resolution_attempt WHERE company_id = ?")
+        .get("api_c_idem") as {
         n: number;
       }
     ).n;
@@ -466,28 +483,42 @@ describe("fetch / failures + audit + 429 + pagination", () => {
     expect(j2.data.items.length).toBe(2);
     expect(j2.data.items[0].attempt_id).not.toBe(j1.data.items[0].attempt_id);
 
-    const filtered = await req(
-      "/api/companies/api_c_fail/financial-sources/failures?code=FETCH_FAILED&limit=50",
-      { cookie: viewerCookie },
-    );
+    const filtered = await req("/api/companies/api_c_fail/financial-sources/failures?code=FETCH_FAILED&limit=50", {
+      cookie: viewerCookie,
+    });
     const fj = (await filtered.json()) as { data: { items: Array<{ outcome_code: string }> } };
     expect(fj.data.items.every((x) => x.outcome_code === "FETCH_FAILED")).toBe(true);
     expect(fj.data.items.length).toBe(3);
-    expect((await req("/api/companies/api_c_fail/financial-sources/failures?limit=500", { cookie: viewerCookie })).status).toBe(400);
-    expect((await req("/api/companies/api_c_fail/financial-sources/failures?code=NOPE", { cookie: viewerCookie })).status).toBe(400);
+    expect(
+      (await req("/api/companies/api_c_fail/financial-sources/failures?limit=500", { cookie: viewerCookie })).status,
+    ).toBe(400);
+    expect(
+      (await req("/api/companies/api_c_fail/financial-sources/failures?code=NOPE", { cookie: viewerCookie })).status,
+    ).toBe(400);
   });
 });
 
 describe("financials provenance endpoint", () => {
   test("returns ProvenanceFact fields + missing reasons + currency consistency, filters and pagination", async () => {
     seedCompany("api_c_fin");
-    insertFact({ companyId: "api_c_fin", accountIfrs: "ifrs-full_Revenue", value: 200_000_000, filingDate: "2025-02-01" });
+    insertFact({
+      companyId: "api_c_fin",
+      accountIfrs: "ifrs-full_Revenue",
+      value: 200_000_000,
+      filingDate: "2025-02-01",
+    });
     insertFact({
       companyId: "api_c_fin",
       accountIfrs: "ifrs-full_ProfitLossFromOperatingActivities",
       value: 40_000_000,
       factOrigin: "derived",
-      derivationJson: JSON.stringify({ formula: "annual - ytd_9m", op: "subtract", inputs: [], unit_code: "usd", currency: "USD" }),
+      derivationJson: JSON.stringify({
+        formula: "annual - ytd_9m",
+        op: "subtract",
+        inputs: [],
+        unit_code: "usd",
+        currency: "USD",
+      }),
     });
     // Excluded C + unverified rows must not appear as facts.
     insertFact({
@@ -561,7 +592,9 @@ describe("financials provenance endpoint", () => {
     const revenueOnly = await req("/api/companies/api_c_fin/financials?account_code=ifrs-full_Revenue", {
       cookie: viewerCookie,
     });
-    const rj = (await revenueOnly.json()) as { data: { facts: Array<{ accountCode: string }>; missing: Array<{ account_code: string }> } };
+    const rj = (await revenueOnly.json()) as {
+      data: { facts: Array<{ accountCode: string }>; missing: Array<{ account_code: string }> };
+    };
     expect(rj.data.facts.map((f) => f.accountCode)).toEqual(["ifrs-full_Revenue"]);
     expect(rj.data.missing).toEqual([]);
     const limit1 = await req("/api/companies/api_c_fin/financials?limit=1", { cookie: viewerCookie });
@@ -571,7 +604,13 @@ describe("financials provenance endpoint", () => {
 
     // Currency mismatch across facts surfaces CURRENCY_MISMATCH.
     seedCompany("api_c_fin2");
-    insertFact({ companyId: "api_c_fin2", accountIfrs: "ifrs-full_Revenue", value: 100, currency: "USD", unitCode: "usd" });
+    insertFact({
+      companyId: "api_c_fin2",
+      accountIfrs: "ifrs-full_Revenue",
+      value: 100,
+      currency: "USD",
+      unitCode: "usd",
+    });
     insertFact({
       companyId: "api_c_fin2",
       accountIfrs: "ifrs-full_ProfitLoss",
@@ -580,7 +619,9 @@ describe("financials provenance endpoint", () => {
       unitCode: "eur",
     });
     const mixed = await req("/api/companies/api_c_fin2/financials", { cookie: viewerCookie });
-    const mj = (await mixed.json()) as { data: { meta: { currency_consistency: { consistent: boolean; reason_code: string } } } };
+    const mj = (await mixed.json()) as {
+      data: { meta: { currency_consistency: { consistent: boolean; reason_code: string } } };
+    };
     expect(mj.data.meta.currency_consistency).toMatchObject({ consistent: false, reason_code: "CURRENCY_MISMATCH" });
   });
 
@@ -647,7 +688,9 @@ describe("registry + PATCH company jurisdiction", () => {
     });
     expect(badListing.status).toBe(400);
     expect(((await badListing.json()) as { error: { code: string } }).error.code).toBe("INVALID_ISO_CODE");
-    expect(db.query("SELECT country_iso FROM md_company WHERE id = 'api_c_patch'").get()).toEqual({ country_iso: "US" });
+    expect(db.query("SELECT country_iso FROM md_company WHERE id = 'api_c_patch'").get()).toEqual({
+      country_iso: "US",
+    });
 
     const okRes = await req("/api/companies/api_c_patch", {
       method: "PATCH",
@@ -656,7 +699,13 @@ describe("registry + PATCH company jurisdiction", () => {
     });
     expect(okRes.status).toBe(200);
     const oj = (await okRes.json()) as {
-      data: { country_iso: string; ticker: string; exchange: string; listing_jurisdictions: string[]; previous: { country_iso: string } };
+      data: {
+        country_iso: string;
+        ticker: string;
+        exchange: string;
+        listing_jurisdictions: string[];
+        previous: { country_iso: string };
+      };
     };
     expect(oj.data).toMatchObject({
       country_iso: "IE",
@@ -666,9 +715,16 @@ describe("registry + PATCH company jurisdiction", () => {
       previous: { country_iso: "US" },
     });
     const row = db
-      .query("SELECT country_iso, ticker, exchange, listing_jurisdictions_json FROM md_company WHERE id = 'api_c_patch'")
+      .query(
+        "SELECT country_iso, ticker, exchange, listing_jurisdictions_json FROM md_company WHERE id = 'api_c_patch'",
+      )
       .get() as { country_iso: string; ticker: string; exchange: string; listing_jurisdictions_json: string };
-    expect(row).toEqual({ country_iso: "IE", ticker: "EXMP", exchange: "NYSE", listing_jurisdictions_json: '["US","IE"]' });
+    expect(row).toEqual({
+      country_iso: "IE",
+      ticker: "EXMP",
+      exchange: "NYSE",
+      listing_jurisdictions_json: '["US","IE"]',
+    });
     const audits = auditActions("api_c_patch");
     expect(audits.some((a) => a.action === "COMPANY_JURISDICTION_UPDATED")).toBe(true);
     const audit = audits.find((a) => a.action === "COMPANY_JURISDICTION_UPDATED")!;

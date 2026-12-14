@@ -26,6 +26,7 @@
  * One function feeds every consumer: s10-checks (gate), covenant-headroom (debt route, IC package,
  * heatmap, report) and db/lib/snapshot-filler (RAG `risk.covenants_breached`).
  */
+import { formatPct } from "./format.ts";
 import type { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import {
@@ -207,7 +208,7 @@ export function debtServiceByYear(
   const r = ratePct / 100;
   const out: number[] = [];
   let balance = principal;
-  const annuity = r > 0 ? (principal * r) / (1 - Math.pow(1 + r, -tenor)) : principal / tenor;
+  const annuity = r > 0 ? (principal * r) / (1 - (1 + r) ** -tenor) : principal / tenor;
   for (let t = 1; t <= tenor; t++) {
     const interest = balance * r;
     const repay =
@@ -420,7 +421,7 @@ export function computeDownsideDscr(db: Database, projectId: string): DscrReport
     if (!(d.rate > 0)) bad.push("금리(rate, % 단위; 0이거나 없음)");
     else if (d.rate < 1)
       bad.push(
-        `금리(rate=${d.rate} — % 단위입니다. 0.05처럼 소수로 입력했다면 5로 고쳐 주세요; 정말 ${d.rate}%라면 확인 후 재입력)`,
+        `금리(rate=${d.rate} — % 단위입니다. 0.05처럼 소수로 입력했다면 5로 고쳐 주세요; 정말 ${formatPct(d.rate, { unit: "percent" })}라면 확인 후 재입력)`,
       );
     else if (d.rate > 100) bad.push(`금리(rate=${d.rate} — 100% 초과)`);
     // biome-ignore format: keep on one line — i18n-lint counts Korean lines

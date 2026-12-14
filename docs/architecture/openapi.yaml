@@ -3580,7 +3580,7 @@ paths:
   /api/flows:
     get:
       operationId: getFlowsBlueprint
-      summary: S1-S12 flow console blueprint from the generated projections (stages/activities/agents/prompts/roster) — no runtime SSOT reads (ADR-0183 D4). requireBusinessActor read gate — admin gets role_forbidden (ADR-0146).
+      summary: S1-S12 flow console blueprint from the generated projections (stages with outputs/requiredArtifacts/activities, agents, prompts, roster) — no runtime SSOT reads (ADR-0183 D4). requireBusinessActor read gate — admin gets role_forbidden (ADR-0146).
       tags:
         - Agents
       responses:
@@ -12496,7 +12496,9 @@ components:
                   An out-of-range band is rejected, never clamped, and the request fails as a whole
                   with 400 band_override_rejected + details.violations.
                   `band_remove` (design §10.8, DEC-20261214-02) withdraws that cell's stored override,
-                  which restores the band the derivation produces for the cell; it carries no value.
+                  which restores the band the derivation produces for the cell; it carries no value —
+                  only `kind`, `region` and `segment`, and a body that also sends `down`, `up` or `to`
+                  with it is rejected as 400 invalid_change.
                   Sending the default bounds is NOT a removal — it reads as "no change". Removing a cell
                   with no stored override is rejected as a whole with 400 band_override_missing, and a
                   `band` set plus a `band_remove` for the same cell is rejected with 400

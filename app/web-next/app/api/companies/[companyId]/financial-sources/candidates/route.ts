@@ -52,9 +52,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ comp
       candidates = [];
     }
   }
-  const expiresAt = link?.updated_at
-    ? new Date(Date.parse(link.updated_at) + 24 * 60 * 60 * 1000).toISOString()
-    : null;
+  const expiresAt = link?.updated_at ? new Date(Date.parse(link.updated_at) + 24 * 60 * 60 * 1000).toISOString() : null;
   return ok(
     {
       source_code: sourceCode,

@@ -62,8 +62,7 @@ export class EntryMarketValidationError extends Error {}
 const isNonEmptyStr = (v: unknown, max: number): v is string =>
   typeof v === "string" && v.trim().length > 0 && v.trim().length <= max;
 
-const isTagArray = (v: unknown): v is string[] =>
-  Array.isArray(v) && v.every((t) => isNonEmptyStr(t, TAG_MAX));
+const isTagArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((t) => isNonEmptyStr(t, TAG_MAX));
 
 function normalizeStep(raw: unknown, index: number): EntryMarketStep {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
@@ -73,25 +72,53 @@ function normalizeStep(raw: unknown, index: number): EntryMarketStep {
   // Strict key whitelist (design §12.2): absolute amounts have NO accepted
   // field at any step — an unknown key (e.g. amount_krw_m) is a 400, so an
   // absolute figure can never sneak into the chain.
-  const ALLOWED = new Set(["base", "factor", "source", "as_of", "note", "region_tags", "segment_tags", "country_tags", "origin", "market_geography"]);
+  const ALLOWED = new Set([
+    "base",
+    "factor",
+    "source",
+    "as_of",
+    "note",
+    "region_tags",
+    "segment_tags",
+    "country_tags",
+    "origin",
+    "market_geography",
+  ]);
   for (const k of Object.keys(s)) {
-    if (!ALLOWED.has(k)) throw new EntryMarketValidationError(`steps[${index}]: field "${k}" is not allowed — multiplicative factors do not take absolute values.`);
+    if (!ALLOWED.has(k))
+      throw new EntryMarketValidationError(
+        `steps[${index}]: field "${k}" is not allowed — multiplicative factors do not take absolute values.`,
+      );
   }
   const expectedBase = index === 0 ? "s1_anchor" : `step:${index - 1}`;
   if (s.base !== expectedBase) {
-    throw new EntryMarketValidationError(`steps[${index}].base must be "${expectedBase}" (the chain stacks on the previous step in order).`);
+    throw new EntryMarketValidationError(
+      `steps[${index}].base must be "${expectedBase}" (the chain stacks on the previous step in order).`,
+    );
   }
   if (typeof s.factor !== "number" || !Number.isFinite(s.factor) || s.factor <= 0 || s.factor > 1) {
     throw new EntryMarketValidationError(`steps[${index}].factor must be a multiplier in the (0, 1] range.`);
   }
   if (!isNonEmptyStr(s.source, SOURCE_MAX)) {
-    throw new EntryMarketValidationError(`steps[${index}].source must be a non-empty string of at most ${SOURCE_MAX} characters (source required).`);
+    throw new EntryMarketValidationError(
+      `steps[${index}].source must be a non-empty string of at most ${SOURCE_MAX} characters (source required).`,
+    );
   }
   if (!isNonEmptyStr(s.as_of, 32)) {
     throw new EntryMarketValidationError(`steps[${index}].as_of must be a non-empty as-of date.`);
   }
-  const step: EntryMarketStep = { base: expectedBase as EntryMarketStep["base"], factor: s.factor, source: s.source.trim(), as_of: s.as_of.trim() };
-  if (s.market_geography !== undefined && s.market_geography !== null && s.market_geography !== "domestic" && s.market_geography !== "global") {
+  const step: EntryMarketStep = {
+    base: expectedBase as EntryMarketStep["base"],
+    factor: s.factor,
+    source: s.source.trim(),
+    as_of: s.as_of.trim(),
+  };
+  if (
+    s.market_geography !== undefined &&
+    s.market_geography !== null &&
+    s.market_geography !== "domestic" &&
+    s.market_geography !== "global"
+  ) {
     throw new EntryMarketValidationError(`steps[${index}].market_geography allows only "domestic" or "global".`);
   }
   if (s.origin !== undefined && s.origin !== "ai_suggested") {
@@ -99,19 +126,23 @@ function normalizeStep(raw: unknown, index: number): EntryMarketStep {
   }
   if (s.origin === "ai_suggested") step.origin = "ai_suggested";
   if (s.note !== undefined) {
-    if (!isNonEmptyStr(s.note, NOTE_MAX)) throw new EntryMarketValidationError(`steps[${index}].note must be at most ${NOTE_MAX} characters.`);
+    if (!isNonEmptyStr(s.note, NOTE_MAX))
+      throw new EntryMarketValidationError(`steps[${index}].note must be at most ${NOTE_MAX} characters.`);
     step.note = s.note.trim();
   }
   if (s.region_tags !== undefined) {
-    if (!isTagArray(s.region_tags)) throw new EntryMarketValidationError(`steps[${index}].region_tags must be an array of non-empty strings.`);
+    if (!isTagArray(s.region_tags))
+      throw new EntryMarketValidationError(`steps[${index}].region_tags must be an array of non-empty strings.`);
     step.region_tags = [...new Set(s.region_tags.map((t) => t.trim()))];
   }
   if (s.segment_tags !== undefined) {
-    if (!isTagArray(s.segment_tags)) throw new EntryMarketValidationError(`steps[${index}].segment_tags must be an array of non-empty strings.`);
+    if (!isTagArray(s.segment_tags))
+      throw new EntryMarketValidationError(`steps[${index}].segment_tags must be an array of non-empty strings.`);
     step.segment_tags = [...new Set(s.segment_tags.map((t) => t.trim()))];
   }
   if (s.country_tags !== undefined) {
-    if (!isTagArray(s.country_tags)) throw new EntryMarketValidationError(`steps[${index}].country_tags must be an array of non-empty strings.`);
+    if (!isTagArray(s.country_tags))
+      throw new EntryMarketValidationError(`steps[${index}].country_tags must be an array of non-empty strings.`);
     const tags = [...new Set(s.country_tags.map((t) => t.trim()))];
     if (tags.some((t) => !/^[A-Z]{2}$/.test(t))) {
       throw new EntryMarketValidationError(`steps[${index}].country_tags must be uppercase ISO 3166-1 alpha-2 codes.`);
@@ -154,7 +185,12 @@ export function parseEntryMarketDerivationJson(raw: string | null | undefined): 
   if (!Array.isArray(o.steps) || o.steps.length === 0 || o.steps.length > ENTRY_MARKET_MAX_STEPS) {
     throw new EntryMarketValidationError(`steps must have 1..${ENTRY_MARKET_MAX_STEPS} steps.`);
   }
-  if (typeof o.set_by !== "string" || o.set_by.trim() === "" || typeof o.set_at !== "string" || o.set_at.trim() === "") {
+  if (
+    typeof o.set_by !== "string" ||
+    o.set_by.trim() === "" ||
+    typeof o.set_at !== "string" ||
+    o.set_at.trim() === ""
+  ) {
     throw new EntryMarketValidationError("Both set_by and set_at are required strings.");
   }
   return { steps: o.steps.map((s, i) => normalizeStep(s, i)), set_by: o.set_by, set_at: o.set_at };
@@ -239,7 +275,9 @@ function canonicalStepKey(steps: readonly EntryMarketStep[]): string {
 
 /** The chain's REACHED scope: the LAST step's region/segment tags when
  *  provided, null (→ honest `unknown`) otherwise. */
-export function reachedScopeOf(steps: readonly EntryMarketStep[]): { regions: string[]; segments: string[]; countries?: string[] } | null {
+export function reachedScopeOf(
+  steps: readonly EntryMarketStep[],
+): { regions: string[]; segments: string[]; countries?: string[] } | null {
   const last = steps[steps.length - 1];
   const hasRegions = last?.region_tags && last.region_tags.length > 0;
   const hasCountries = last?.country_tags && last.country_tags.length > 0;
@@ -280,12 +318,21 @@ export function compareReachedScope(
   const regionsExact = target.length === 0 ? true : target.every((r) => reachedSet.has(r));
   const regionsPartial = target.length > 0 && target.some((r) => reachedSet.has(r));
   if (regionsExact && countriesExact) {
-    return { status: "exact", reason: `대상 범위(${[...target, ...targetCountries].join(", ")})가 사슬 도달 범위(${[...reached.regions, ...reachedCountries].join(", ")})에 포함됨` };
+    return {
+      status: "exact",
+      reason: `대상 범위(${[...target, ...targetCountries].join(", ")})가 사슬 도달 범위(${[...reached.regions, ...reachedCountries].join(", ")})에 포함됨`,
+    };
   }
   if (regionsPartial || countriesPartial) {
-    return { status: "partial", reason: `대상 범위(${[...target, ...targetCountries].join(", ")})와 사슬 도달 범위(${[...reached.regions, ...reachedCountries].join(", ")})가 부분적으로 겹침` };
+    return {
+      status: "partial",
+      reason: `대상 범위(${[...target, ...targetCountries].join(", ")})와 사슬 도달 범위(${[...reached.regions, ...reachedCountries].join(", ")})가 부분적으로 겹침`,
+    };
   }
-  return { status: "none", reason: `대상 범위(${[...target, ...targetCountries].join(", ")})와 사슬 도달 범위(${[...reached.regions, ...reachedCountries].join(", ")})가 겹치지 않음` };
+  return {
+    status: "none",
+    reason: `대상 범위(${[...target, ...targetCountries].join(", ")})와 사슬 도달 범위(${[...reached.regions, ...reachedCountries].join(", ")})가 겹치지 않음`,
+  };
 }
 
 export const ENTRY_MARKET_CONFIDENCE_NOTE =
@@ -310,7 +357,9 @@ export function confidenceLoweringCount(steps: readonly EntryMarketStep[]): numb
 
 /** Run-note fragment — appended ONLY when a derived entry-market actually
  *  replaced the anchor, so every other note stays byte-identical. */
-export function entryMarketNoteFragment(entryMarket: { steps: number; hash: string; scope_status: EntryMarketScopeStatus } | null | undefined): string {
+export function entryMarketNoteFragment(
+  entryMarket: { steps: number; hash: string; scope_status: EntryMarketScopeStatus } | null | undefined,
+): string {
   if (!entryMarket) return "";
   const scope = entryMarket.scope_status === "unknown" ? "" : `; entry_market_scope=${entryMarket.scope_status}`;
   return `; entry_market=derived; entry_market_steps=${entryMarket.steps}; entry_market_hash=${entryMarket.hash}${scope}`;

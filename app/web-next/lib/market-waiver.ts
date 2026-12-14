@@ -9,7 +9,11 @@ import type { Database } from "bun:sqlite";
 import { ulid } from "../../../db/lib/ulid.ts";
 
 export type WaiverScope = "source_coherence" | "reference_conflict" | "country_reconciliation";
-export const WAIVER_SCOPES: readonly WaiverScope[] = ["source_coherence", "reference_conflict", "country_reconciliation"];
+export const WAIVER_SCOPES: readonly WaiverScope[] = [
+  "source_coherence",
+  "reference_conflict",
+  "country_reconciliation",
+];
 
 export interface MarketSizingWaiver {
   actor: string;
@@ -72,12 +76,18 @@ export function parseWaiverBody(body: unknown): WaiverInputParse | WaiverInputEr
   }
   const rawScope = typeof b.scope === "string" ? b.scope.trim() : "";
   if (!WAIVER_SCOPES.includes(rawScope as WaiverScope)) {
-    return { ok: false, code: "invalid_waiver_scope", message: "scope must be one of source_coherence | reference_conflict | country_reconciliation." };
+    return {
+      ok: false,
+      code: "invalid_waiver_scope",
+      message: "scope must be one of source_coherence | reference_conflict | country_reconciliation.",
+    };
   }
-  const rawSubject = typeof b.subjectKey === "string" ? b.subjectKey : typeof b.subject_key === "string" ? b.subject_key : "";
+  const rawSubject =
+    typeof b.subjectKey === "string" ? b.subjectKey : typeof b.subject_key === "string" ? b.subject_key : "";
   const subjectKey = rawSubject.trim();
   if (!subjectKey) return { ok: false, code: "waiver_fields_required", message: "subjectKey is required." };
-  const rawExp = typeof b.expiresAt === "string" ? b.expiresAt : typeof b.expires_at === "string" ? b.expires_at : undefined;
+  const rawExp =
+    typeof b.expiresAt === "string" ? b.expiresAt : typeof b.expires_at === "string" ? b.expires_at : undefined;
   let expiresAt: string | undefined;
   if (rawExp !== undefined && rawExp !== null && String(rawExp).trim() !== "") {
     const parsed = new Date(rawExp);
@@ -178,7 +188,10 @@ export function uniformWaiverOf(record: WaiverRecord): MarketSizingWaiver {
   };
 }
 
-export function isWaiverActive(record: { expiresAt?: string | null; expires_at?: string | null }, now: string): boolean {
+export function isWaiverActive(
+  record: { expiresAt?: string | null; expires_at?: string | null },
+  now: string,
+): boolean {
   const exp = record.expiresAt ?? record.expires_at ?? null;
   if (!exp) return true;
   return exp > now;

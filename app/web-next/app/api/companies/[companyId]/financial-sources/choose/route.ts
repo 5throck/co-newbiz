@@ -99,7 +99,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ com
       candidates = [];
     }
   }
-  let decision;
+  let decision: ReturnType<typeof chooseIdentifierCandidate>;
   try {
     decision = chooseIdentifierCandidate({
       sourceCode,

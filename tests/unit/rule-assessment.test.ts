@@ -48,15 +48,35 @@ beforeAll(() => {
   runMigrations(TEST_DB_PATH);
   db = getDb(TEST_DB_PATH);
 
-  db.run("INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), U1, "analyst", "active", "salt", "hash", 1, NOW]);
+  db.run(
+    "INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)",
+    [ulid(), U1, "analyst", "active", "salt", "hash", 1, NOW],
+  );
 
   industryA = ulid();
   industryB = ulid();
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [industryA, "30110", "선박용 엔진", "Marine engines", NOW]);
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [industryB, "31111", "조선업", "Shipbuilding", NOW]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    industryA,
+    "30110",
+    "선박용 엔진",
+    "Marine engines",
+    NOW,
+  ]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    industryB,
+    "31111",
+    "조선업",
+    "Shipbuilding",
+    NOW,
+  ]);
 
   sourceA = ulid();
-  db.run("INSERT INTO md_source (id, code, reliability_grade, created_at) VALUES (?,?,?,?)", [sourceA, "KIS-2025", "A", NOW]);
+  db.run("INSERT INTO md_source (id, code, reliability_grade, created_at) VALUES (?,?,?,?)", [
+    sourceA,
+    "KIS-2025",
+    "A",
+    NOW,
+  ]);
 });
 
 afterAll(() => {
@@ -80,14 +100,21 @@ function insertProject(): string {
 
 function insertRun(projectId: string): string {
   const id = ulid();
-  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [id, projectId, `hash-${id.slice(-6)}`, U1, NOW]);
+  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [
+    id,
+    projectId,
+    `hash-${id.slice(-6)}`,
+    U1,
+    NOW,
+  ]);
   return id;
 }
 
 function bindIndustry(projectId: string, industryId: string): void {
-  db.run("INSERT INTO project_industry (id, project_id, industry_id, bound_by, bound_at, rationale, superseded_by) VALUES (?,?,?,?,?,?,?)", [
-    ulid(), projectId, industryId, U1, NOW, "test binding rationale", null,
-  ]);
+  db.run(
+    "INSERT INTO project_industry (id, project_id, industry_id, bound_by, bound_at, rationale, superseded_by) VALUES (?,?,?,?,?,?,?)",
+    [ulid(), projectId, industryId, U1, NOW, "test binding rationale", null],
+  );
 }
 
 let annualPeriodSeq = 0;
@@ -100,14 +127,18 @@ function insertAnnualPeriod(): string {
   const start = `2025-01-${String(seq).padStart(2, "0")}`;
   const end = `2025-12-${String(28 + seq).padStart(2, "0")}`;
   const id = ulid();
-  db.run("INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)", [id, "year", start, end, 2025, NOW]);
+  db.run(
+    "INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)",
+    [id, "year", start, end, 2025, NOW],
+  );
   return id;
 }
 
 function insertFact(industryId: string, periodId: string, metricKey: string, value: number): void {
-  db.run("INSERT INTO fact_industry (id, industry_id, period_id, metric_key, value, revision_no, source_id, created_at) VALUES (?,?,?,?,?,?,?,?)", [
-    ulid(), industryId, periodId, metricKey, value, 1, sourceA, NOW,
-  ]);
+  db.run(
+    "INSERT INTO fact_industry (id, industry_id, period_id, metric_key, value, revision_no, source_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
+    [ulid(), industryId, periodId, metricKey, value, 1, sourceA, NOW],
+  );
 }
 
 // ADR-0209 / migration 0204: value_chain_link is unique on (project, from, to), so
@@ -116,14 +147,33 @@ function insertFact(industryId: string, periodId: string, metricKey: string, val
 let linkTargetSeq = 0;
 function freshLinkTarget(): string {
   const id = ulid();
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [id, `91${String(++linkTargetSeq).padStart(3, "0")}`, "링크 대상 업종", "Link target industry", NOW]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    id,
+    `91${String(++linkTargetSeq).padStart(3, "0")}`,
+    "링크 대상 업종",
+    "Link target industry",
+    NOW,
+  ]);
   return id;
 }
 
-function insertLink(projectId: string, opts: { hhi?: number | null; grade?: string | null; r2?: number | null } = {}): void {
+function insertLink(
+  projectId: string,
+  opts: { hhi?: number | null; grade?: string | null; r2?: number | null } = {},
+): void {
   db.run(
     "INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, concentration_hhi, switching_cost_grade, r2, assessed_at) VALUES (?,?,?,?,?,?,?,?,?)",
-    [ulid(), projectId, industryA, freshLinkTarget(), "upstream", opts.hhi ?? null, opts.grade ?? null, opts.r2 ?? null, NOW],
+    [
+      ulid(),
+      projectId,
+      industryA,
+      freshLinkTarget(),
+      "upstream",
+      opts.hhi ?? null,
+      opts.grade ?? null,
+      opts.r2 ?? null,
+      NOW,
+    ],
   );
 }
 
@@ -131,20 +181,36 @@ function insertAssertion(projectId: string, varKey: string, kind: "num" | "text"
   const runId = insertRun(projectId);
   db.run(
     "INSERT INTO dimension_input (id, run_id, project_id, var_key, value_kind, value_text, value_num, evidence_ref, asserted_by, reviewed_by, rationale, observed_at, superseded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    [ulid(), runId, projectId, varKey, kind, kind === "text" ? String(value) : null, kind === "num" ? Number(value) : null, "doc://test-evidence", U1, U1, "test rationale", NOW, null],
+    [
+      ulid(),
+      runId,
+      projectId,
+      varKey,
+      kind,
+      kind === "text" ? String(value) : null,
+      kind === "num" ? Number(value) : null,
+      "doc://test-evidence",
+      U1,
+      U1,
+      "test rationale",
+      NOW,
+      null,
+    ],
   );
 }
 
 function insertDdFinding(projectId: string, opts: { trl?: string | null; ip?: string | null } = {}): void {
-  db.run("INSERT INTO dd_finding (id, project_id, category, description, trl_grade, ip_ownership_status, created_at) VALUES (?,?,?,?,?,?,?)", [
-    ulid(), projectId, "technical", "Test finding", opts.trl ?? null, opts.ip ?? null, NOW,
-  ]);
+  db.run(
+    "INSERT INTO dd_finding (id, project_id, category, description, trl_grade, ip_ownership_status, created_at) VALUES (?,?,?,?,?,?,?)",
+    [ulid(), projectId, "technical", "Test finding", opts.trl ?? null, opts.ip ?? null, NOW],
+  );
 }
 
 function insertContingent(projectId: string, probability: number, amountExpected: number): void {
-  db.run("INSERT INTO contingent_liability (id, project_id, category, probability, amount_low, amount_expected, amount_high, expected_timing_year) VALUES (?,?,?,?,?,?,?,?)", [
-    ulid(), projectId, "litigation", probability, amountExpected, amountExpected, amountExpected, 0,
-  ]);
+  db.run(
+    "INSERT INTO contingent_liability (id, project_id, category, probability, amount_low, amount_expected, amount_high, expected_timing_year) VALUES (?,?,?,?,?,?,?,?)",
+    [ulid(), projectId, "litigation", probability, amountExpected, amountExpected, amountExpected, 0],
+  );
 }
 
 function insertSimulationWithBreach(projectId: string): void {
@@ -155,24 +221,34 @@ function insertSimulationWithBreach(projectId: string): void {
 }
 
 function insertPartner(projectId: string, opts: { status?: string; dependency?: string | null } = {}): void {
-  db.run("INSERT INTO partner_candidate (id, project_id, name, partner_type, dependency_risk, status) VALUES (?,?,?,?,?,?)", [
-    ulid(), projectId, "Acme", "supplier", opts.dependency ?? null, opts.status ?? "sourcing",
-  ]);
+  db.run(
+    "INSERT INTO partner_candidate (id, project_id, name, partner_type, dependency_risk, status) VALUES (?,?,?,?,?,?)",
+    [ulid(), projectId, "Acme", "supplier", opts.dependency ?? null, opts.status ?? "sourcing"],
+  );
 }
 
 function insertHypothesis(projectId: string, vehicle: string | null): void {
-  db.run("INSERT INTO deal_structure_hypothesis (id, project_id, vehicle, hypothesized_by, hypothesized_at, rationale) VALUES (?,?,?,?,?,?)", [
-    ulid(), projectId, vehicle, U1, NOW, "test rationale",
-  ]);
+  db.run(
+    "INSERT INTO deal_structure_hypothesis (id, project_id, vehicle, hypothesized_by, hypothesized_at, rationale) VALUES (?,?,?,?,?,?)",
+    [ulid(), projectId, vehicle, U1, NOW, "test rationale"],
+  );
 }
 
-function assessmentRows(runId: string): Array<{ dimension: string; grade: string; triggered_rules: string; rationale: string }> {
+function assessmentRows(
+  runId: string,
+): Array<{ dimension: string; grade: string; triggered_rules: string; rationale: string }> {
   return db
-    .query("SELECT dimension, grade, triggered_rules, rationale FROM rag_assessment WHERE run_id = ? ORDER BY dimension")
+    .query(
+      "SELECT dimension, grade, triggered_rules, rationale FROM rag_assessment WHERE run_id = ? ORDER BY dimension",
+    )
     .all(runId) as never;
 }
 
-function assess(projectId: string, runId: string, stageGate: "screening" | "pre_fs" | "fs" | "dd" | "entity_ic" | "group_ic") {
+function assess(
+  projectId: string,
+  runId: string,
+  stageGate: "screening" | "pre_fs" | "fs" | "dd" | "entity_ic" | "group_ic",
+) {
   return assessRulesForRun(db, { runId, projectId, stageGate, now: ASSESSED_AT });
 }
 
@@ -243,7 +319,9 @@ describe("market dimension", () => {
     expect(market?.rationale).toContain("Decision 9 Green cap");
     // the disabled green right-to-win rule must not have been evaluated at all
     expect(market?.rationale).not.toContain("right-to-win'");
-    expect(JSON.parse(assessmentRows(runId).find((r) => r.dimension === "market")?.triggered_rules ?? "null")).toEqual([]);
+    expect(JSON.parse(assessmentRows(runId).find((r) => r.dimension === "market")?.triggered_rules ?? "null")).toEqual(
+      [],
+    );
   });
 });
 
@@ -293,7 +371,10 @@ describe("risk dimension", () => {
     const risk = assess(projectId, runId, "dd").outcomes.find((o) => o.dimension === "risk");
     expect(risk?.assessed).toBe(true);
     expect(risk?.grade).toBe("red"); // first-match-wins with Red restated first — the staged-priority defect D-M-RISK-4 fixed
-    expect(risk?.triggeredRuleIds).toEqual(["rule-0018-risk-dd-covenant-breach", "rule-0018-risk-dd-contingent-expected-value"]);
+    expect(risk?.triggeredRuleIds).toEqual([
+      "rule-0018-risk-dd-covenant-breach",
+      "rule-0018-risk-dd-contingent-expected-value",
+    ]);
     expect(risk?.rationale).toContain("risk-dd-covenant-breach");
   });
 
@@ -334,7 +415,9 @@ describe("runtime guards", () => {
       expect(() => assess(projectId, runId, "dd")).toThrow(/Decision 9 Green cap/);
       expect(assessmentRows(runId)).toEqual([]); // the throw precedes any write
     } finally {
-      db.run("UPDATE rag_rule SET enabled = 0, policy_id = NULL, thresholds_source = NULL WHERE rule_key = 'market-dd-right-to-win'");
+      db.run(
+        "UPDATE rag_rule SET enabled = 0, policy_id = NULL, thresholds_source = NULL WHERE rule_key = 'market-dd-right-to-win'",
+      );
     }
   });
 

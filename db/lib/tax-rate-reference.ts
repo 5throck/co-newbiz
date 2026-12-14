@@ -20,11 +20,7 @@ import type { Database } from "bun:sqlite";
 import { existsSync, readFileSync } from "node:fs";
 import * as yaml from "js-yaml";
 import { registryPath } from "./erp-reference.ts";
-import {
-  listEligibleStatementFacts,
-  isRatioEligible,
-  type StatementFactInput,
-} from "./financial-statement-facts.ts";
+import { listEligibleStatementFacts, isRatioEligible, type StatementFactInput } from "./financial-statement-facts.ts";
 import { convertStatementAmount } from "./financial-fx.ts";
 import type { FinancialSourceReasonCode } from "./financial-source-reason-codes.ts";
 
@@ -378,7 +374,10 @@ export function lookupOverseasTaxableIncome(
     monetaryOnly: true,
   }).filter((f) => isRatioEligible(f));
   const relevant = facts.filter(
-    (f) => f.accountCode === OVERSEAS_PRETAX || f.accountCode === OVERSEAS_OPERATING || f.accountCode === OVERSEAS_TAX_EXPENSE,
+    (f) =>
+      f.accountCode === OVERSEAS_PRETAX ||
+      f.accountCode === OVERSEAS_OPERATING ||
+      f.accountCode === OVERSEAS_TAX_EXPENSE,
   );
   if (relevant.length === 0) {
     return { ...base, reason: "no verified overseas statement facts for income accounts", reasonCode: null };
@@ -480,7 +479,10 @@ export function lookupOverseasTaxableIncome(
   const income = pick.fact.value * (pick.fact.unitScale || 1);
   const taxExpenseRaw = taxFact ? taxFact.value * (taxFact.unitScale || 1) : null;
   const effectiveTaxRate =
-    taxExpenseRaw !== null && taxFact?.currency === pick.fact.currency && pick.fact.accountingStandard === taxFact.accountingStandard && income !== 0
+    taxExpenseRaw !== null &&
+    taxFact?.currency === pick.fact.currency &&
+    pick.fact.accountingStandard === taxFact.accountingStandard &&
+    income !== 0
       ? taxExpenseRaw / income
       : null;
   return {

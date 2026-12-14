@@ -380,7 +380,9 @@ function metadataHolders(input: unknown): Array<Record<string, unknown>> {
 }
 
 /** The version's market geography (`marketGeography`, top-level or matrix). */
-export function readSizingMarketGeography(input: string | Record<string, unknown> | null | undefined): SizingMarketGeography | null {
+export function readSizingMarketGeography(
+  input: string | Record<string, unknown> | null | undefined,
+): SizingMarketGeography | null {
   for (const holder of metadataHolders(input)) {
     const g = holder.marketGeography ?? holder.market_geography;
     if (g === "domestic" || g === "global") return g;
@@ -411,7 +413,9 @@ export function readSizingSourcePinning(
 }
 
 /** The section-scope summary (`sectionScopes`, optional). */
-export function readSizingSectionScopes(input: string | Record<string, unknown> | null | undefined): SizingSectionScopes | null {
+export function readSizingSectionScopes(
+  input: string | Record<string, unknown> | null | undefined,
+): SizingSectionScopes | null {
   for (const holder of metadataHolders(input)) {
     const s = holder.sectionScopes ?? holder.section_scopes;
     if (typeof s === "object" && s !== null && !Array.isArray(s)) return s as SizingSectionScopes;
@@ -456,12 +460,14 @@ export function readSizingGrowthCell(
   for (const holder of metadataHolders(input)) {
     const cagrBase = holder.cagrBase;
     const baseline = holder.baseline2026;
-    const regionCagr = typeof cagrBase === "object" && cagrBase !== null && !Array.isArray(cagrBase)
-      ? (cagrBase as Record<string, unknown>)[regionCode]
-      : undefined;
-    const regionBase = typeof baseline === "object" && baseline !== null && !Array.isArray(baseline)
-      ? (baseline as Record<string, unknown>)[regionCode]
-      : undefined;
+    const regionCagr =
+      typeof cagrBase === "object" && cagrBase !== null && !Array.isArray(cagrBase)
+        ? (cagrBase as Record<string, unknown>)[regionCode]
+        : undefined;
+    const regionBase =
+      typeof baseline === "object" && baseline !== null && !Array.isArray(baseline)
+        ? (baseline as Record<string, unknown>)[regionCode]
+        : undefined;
     if (regionCagr === undefined && regionBase === undefined) continue;
     const cagrVal =
       typeof regionCagr === "object" && regionCagr !== null && !Array.isArray(regionCagr)

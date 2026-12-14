@@ -11,11 +11,7 @@ import {
   selectPrimarySource,
   type PrimarySourceCandidate,
 } from "../../app/web-next/lib/market-pinning.ts";
-import {
-  carveInComplete,
-  checkSectionScope,
-  normalizeJurisdictions,
-} from "../../app/web-next/lib/section-scope.ts";
+import { carveInComplete, checkSectionScope, normalizeJurisdictions } from "../../app/web-next/lib/section-scope.ts";
 import {
   buildCountryCaptureSummary,
   buildDomesticKrRow,
@@ -24,10 +20,7 @@ import {
 } from "../../app/web-next/lib/country-capture.ts";
 import { checkMatrixConsistency, type SizingMatrix } from "../../app/web-next/lib/market-sizing.ts";
 import { resolveCountryRegion } from "../../app/web-next/lib/geo-bridge.ts";
-import {
-  COUNTRY_TAXONOMY_VERSION,
-  normalizeCountryLabel,
-} from "../../app/web-next/lib/country-taxonomy.ts";
+import { COUNTRY_TAXONOMY_VERSION, normalizeCountryLabel } from "../../app/web-next/lib/country-taxonomy.ts";
 
 const cand = (over: Partial<PrimarySourceCandidate> = {}): PrimarySourceCandidate => ({
   label: "src",
@@ -206,7 +199,9 @@ describe("section scope (D-18/D-20/D-23/D-24/D-25, R-12)", () => {
     const ok = checkSectionScope({
       marketGeography: "domestic",
       sectionScopes: { regulatoryComparison: "domestic" },
-      regulatoryComparison: [{ jurisdiction: "EU", jurisdictions: ["EU"], item: "carve-in", scope: "domestic", classification: complete }],
+      regulatoryComparison: [
+        { jurisdiction: "EU", jurisdictions: ["EU"], item: "carve-in", scope: "domestic", classification: complete },
+      ],
     });
     expect(ok.filter((v) => v.code === "SECTION_SCOPE").length).toBe(0);
     const proposed = checkSectionScope({
@@ -256,7 +251,15 @@ describe("country capture helpers + COUNTRY_RECONCILIATION (D-11, D-12, F-12)", 
       marketGeography: "global",
       rows: [
         { countryLabel: "United States", metric: "size", value: 30, unit: "usd_b", year: 2026, valueStatus: "stated" },
-        { countryLabel: "USA", metric: "size", value: 31, unit: "usd_b", year: 2026, valueStatus: "derived", derivation: "x" },
+        {
+          countryLabel: "USA",
+          metric: "size",
+          value: 31,
+          unit: "usd_b",
+          year: 2026,
+          valueStatus: "derived",
+          derivation: "x",
+        },
         { countryLabel: "South Korea", metric: "size", value: 4, unit: "usd_b", year: 2026, valueStatus: "derived" },
         { countryLabel: "Germany", metric: "size", value: 3, unit: "bogus", year: 2026, valueStatus: "stated" },
         { countryLabel: "EMEA", metric: "share", value: 20, unit: "pct", year: 2026, valueStatus: "stated" },
@@ -361,8 +364,8 @@ describe("country capture helpers + COUNTRY_RECONCILIATION (D-11, D-12, F-12)", 
     expect(derived[0].derivation).toContain("2026");
     const summary = buildCountryCaptureSummary({ capturedRows: 1, unresolvedLabels: 0, reconciliation: "pass" });
     expect(summary).toMatchObject({ status: "captured", capturedRows: 1, reconciliation: "pass" });
-    expect(buildCountryCaptureSummary({ capturedRows: 0, unresolvedLabels: 0, reconciliation: "not_applicable" }).status).toBe(
-      "not_applicable",
-    );
+    expect(
+      buildCountryCaptureSummary({ capturedRows: 0, unresolvedLabels: 0, reconciliation: "not_applicable" }).status,
+    ).toBe("not_applicable");
   });
 });

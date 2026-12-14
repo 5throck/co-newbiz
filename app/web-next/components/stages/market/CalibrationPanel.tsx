@@ -6,6 +6,9 @@ import { useAuth } from "../../../lib/auth-client.tsx";
 import { canWriteBusiness } from "../../../lib/project-write-access.ts";
 import { useState, useCallback, useEffect } from "react";
 import { api, ApiError } from "../../../lib/api.ts";
+// Project percentage standard (lib/format.ts PCT_DECIMALS) — the calibration loop,
+// the gap-trend table and the reference chip included.
+import { formatPct } from "../../../lib/format.ts";
 import { useTranslations } from "next-intl";
 import { SupersedeReferenceButton } from "./SupersedeReferenceButton.tsx";
 import { EscalationSection } from "./CalibrationEscalation.tsx";
@@ -133,7 +136,10 @@ export function CalibrationPanel({
     } catch (err) {
       if (err instanceof ApiError && err.code === "reference_incoherent") {
         setError(ts("errors.referenceIncoherent"));
-      } else if (err instanceof ApiError && (err.code === "market_geography_required" || err.code === "invalid_market_geography")) {
+      } else if (
+        err instanceof ApiError &&
+        (err.code === "market_geography_required" || err.code === "invalid_market_geography")
+      ) {
         setError(ts("errors.marketGeographyRequired"));
       } else {
         setError(err instanceof Error ? err.message : t("failedToRecordTheExternal"));
@@ -172,7 +178,9 @@ export function CalibrationPanel({
         {triggered ? (
           <span
             className="status-chip status-red"
-            title={t("cagrRelativeGapDriverAttribution", { p1: cal?.gapPct ?? "?" })}
+            title={t("cagrRelativeGapDriverAttribution", {
+              p1: formatPct(cal?.gapPct, { unit: "percent", suffix: "" }),
+            })}
           >
             {t("calibrationNeeded")}
           </span>
@@ -191,9 +199,9 @@ export function CalibrationPanel({
       {cal?.overshoot?.overshoot === true && (
         <p role="status" className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
           {t("acceptedDriverSumExceedsPlausibilityCap", {
-            p1: cal.overshoot.acceptedImpactSumPct.toFixed(1),
-            p2: cal.overshoot.neededUpliftPct.toFixed(1),
-            p3: cal.overshoot.plausibleCapPct.toFixed(1),
+            p1: formatPct(cal.overshoot.acceptedImpactSumPct, { unit: "percent", suffix: "" }),
+            p2: formatPct(cal.overshoot.neededUpliftPct, { unit: "percent", suffix: "" }),
+            p3: formatPct(cal.overshoot.plausibleCapPct, { unit: "percent", suffix: "" }),
           })}
         </p>
       )}
@@ -203,7 +211,7 @@ export function CalibrationPanel({
         {reference ? (
           <p className="mb-1 text-[length:var(--fs-caption)]">
             {t("externalReference")} <strong>{reference.source_label}</strong> — CAGR{" "}
-            {reference.external_cagr_pct.toFixed(1)}% @{reference.target_year}
+            {formatPct(reference.external_cagr_pct, { unit: "percent" })} @{reference.target_year}
             {tc("year")}
             {reference.external_size_b ? ` · $${reference.external_size_b.toFixed(2)}B` : ""}
             {reference.market_geography === "domestic" || reference.market_geography === "global"
@@ -282,7 +290,9 @@ export function CalibrationPanel({
               <select
                 aria-label={ts("geography.label")}
                 value={refForm.market_geography}
-                onChange={(e) => setRefForm({ ...refForm, market_geography: e.target.value as "" | "domestic" | "global" })}
+                onChange={(e) =>
+                  setRefForm({ ...refForm, market_geography: e.target.value as "" | "domestic" | "global" })
+                }
                 className="sizing-new-input sizing-new-input-sm"
                 required
                 data-testid="external-reference-geography"
@@ -377,7 +387,10 @@ export function CalibrationPanel({
             <span
               key={d.id}
               className="status-chip status-green mr-1"
-              title={t("p1CagrP2ReflectedIn", { p1: d.direction, p2: d.impact_pct.toFixed(1) })}
+              title={t("p1CagrP2ReflectedIn", {
+                p1: d.direction,
+                p2: formatPct(d.impact_pct, { unit: "percent", suffix: "" }),
+              })}
             >
               {d.driver}
             </span>
@@ -410,14 +423,11 @@ export function CalibrationPanel({
                 {gapTrend.map((row) => (
                   <tr key={row.version_no}>
                     <td>v{row.version_no}</td>
+                    <td className="tabular-nums">{formatPct(row.our_cagr_pct, { unit: "percent" })}</td>
+                    <td className="tabular-nums">{formatPct(row.external_cagr_pct, { unit: "percent" })}</td>
                     <td className="tabular-nums">
-                      {row.our_cagr_pct != null ? `${row.our_cagr_pct.toFixed(1)}%` : "—"}
-                    </td>
-                    <td className="tabular-nums">
-                      {row.external_cagr_pct != null ? `${row.external_cagr_pct.toFixed(1)}%` : "—"}
-                    </td>
-                    <td className="tabular-nums">
-                      {row.gap_pct}%{row.triggered ? t("calibrationNeeded2") : ""}
+                      {formatPct(row.gap_pct, { unit: "percent" })}
+                      {row.triggered ? t("calibrationNeeded2") : ""}
                     </td>
                   </tr>
                 ))}

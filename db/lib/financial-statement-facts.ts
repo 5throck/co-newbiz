@@ -18,8 +18,18 @@ import { isStaleFiling } from "./financial-source-reason-codes.ts";
 type UnitKind = "monetary" | "shares" | "per_share" | "ratio";
 type VerificationState = "verified" | "unverified" | "html_extracted" | "unparseable";
 type FilingKind =
-  | "10-K" | "10-K/A" | "10-Q" | "10-Q/A" | "20-F" | "20-F/A" | "40-F" | "40-F/A"
-  | "6-K" | "annual_report" | "interim_report" | "other";
+  | "10-K"
+  | "10-K/A"
+  | "10-Q"
+  | "10-Q/A"
+  | "20-F"
+  | "20-F/A"
+  | "40-F"
+  | "40-F/A"
+  | "6-K"
+  | "annual_report"
+  | "interim_report"
+  | "other";
 
 export interface StatementFactInput {
   factId: string;

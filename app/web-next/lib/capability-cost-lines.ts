@@ -1579,7 +1579,9 @@ export function buildInvestmentChartData(summary: InvestmentSummary): Investment
     category: r.category,
     label: CATEGORY_LABEL[r.category],
     totalKrwM: r.totalKrwM,
-    percent: total > 0 ? Math.round((r.totalKrwM / total) * 1000) / 10 : 0,
+    // Full precision: the display owns the rounding (formatPct / PCT_DECIMALS), so a
+    // composition share is never pre-quantised to one decimal before it is shown.
+    percent: total > 0 ? (r.totalKrwM / total) * 100 : 0,
   }));
   const inflow = sched.some((s) => s.revenue !== 0 || s.govRnd !== 0);
   return {

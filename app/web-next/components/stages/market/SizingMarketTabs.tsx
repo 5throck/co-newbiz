@@ -2,6 +2,7 @@
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import { segmentsOf } from "../../../lib/market-sizing.ts";
+import { storedAnchorEvidenceLabel } from "../../../lib/anchor-source-evidence.ts";
 import { StepSection } from "./MarketReport.tsx";
 import { competitiveColPct } from "./constants.ts";
 import { ColGroup } from "../../ui.tsx";
@@ -338,6 +339,10 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingMarketTabs");
   const tc = useTranslations("common");
   const { tab, matrix } = ctx;
+  // 3소스 규칙 (design 2026-12-11-anchor-source-dedup 개정 2026-12-14 §3) —
+  // 저장된 distinctVerified로만 말한다. 필드가 없는 옛 페이로드는 옛 문구로
+  // 폴백하고(삼각검증을 주장하지 않는다) 크래시하지 않는다.
+  const evidenceLabel = storedAnchorEvidenceLabel(matrix.anchor);
   return (
     <>
       {tab === "size" && (
@@ -345,6 +350,11 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {
           <p className="mb-2 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
             {t("twoOrThreeIndependentEstimates")}
           </p>
+          {evidenceLabel && (
+            <p data-testid="anchor-evidence-label" className="mb-2 font-medium text-[length:var(--fs-body)]">
+              {evidenceLabel}
+            </p>
+          )}
           <AnchorChart matrix={matrix} />
           <ul className="sizing-note-list mt-2">
             {matrix.anchor.sources.map((s, i) => (

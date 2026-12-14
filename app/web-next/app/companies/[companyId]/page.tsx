@@ -20,7 +20,11 @@ import { useAuth } from "../../../lib/auth-client.tsx";
 import { canWriteBusiness } from "../../../lib/project-write-access.ts";
 import { StatementProvenancePanel } from "../../../components/StatementProvenancePanel.tsx";
 import { FinancialSourceCandidatesPanel } from "../../../components/FinancialSourceCandidatesPanel.tsx";
-import type { ProvenanceFactViewInput, MissingStatementAccountViewInput } from "../../../lib/statement-provenance-view.ts";
+import type {
+  ProvenanceFactViewInput,
+  MissingStatementAccountViewInput,
+} from "../../../lib/statement-provenance-view.ts";
+import { formatPct } from "../../../lib/format.ts";
 
 interface SummaryCard {
   key: string;
@@ -87,9 +91,7 @@ const WACC_LABEL_KEYS = ["risk_free", "credit_spread", "observed_de", "beta_leve
 // DART 계정명(저장 데이터의 account_name 매칭 키) — UI 문자열이 아니므로 카탈로그로 옮기지 않는다.
 const ACCOUNT_ORDER = ["매출액", "영업이익", "당기순이익", "자산총계", "부채총계", "자본총계"];
 const toEok = (v: number): string => (v / 1e8).toLocaleString("ko-KR", { maximumFractionDigits: 1 });
-const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
-const fmtCard = (c: SummaryCard): string =>
-  c.value === null ? "N/A" : c.format === "percent" ? pct(c.value) : `${(c.value * 100).toFixed(0)}%`;
+const fmtCard = (c: SummaryCard): string => (c.value === null ? "N/A" : formatPct(c.value));
 
 export default function CompanyFinancialsPage() {
   const t = useTranslations("pages.companyFinancials");

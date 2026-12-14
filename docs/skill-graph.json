@@ -1083,6 +1083,16 @@
       "layer": "L3"
     },
     {
+      "id": "adr:0217",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
+      "id": "adr:0218",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
       "id": "agent:root/antitrust-agent",
       "type": "agent",
       "layer": "L3",
@@ -2289,6 +2299,16 @@
     },
     {
       "id": "dec:DEC-20261214-07",
+      "type": "decision",
+      "layer": "L3"
+    },
+    {
+      "id": "dec:DEC-20261214-08",
+      "type": "decision",
+      "layer": "L3"
+    },
+    {
+      "id": "dec:DEC-20261214-09",
       "type": "decision",
       "layer": "L3"
     },
@@ -7231,6 +7251,24 @@
     {
       "type": "cites_skill",
       "from": "dec:DEC-20261214-07",
+      "to": "skill:root/decision-record",
+      "source": "skills_used"
+    },
+    {
+      "type": "cites_skill",
+      "from": "dec:DEC-20261214-07",
+      "to": "skill:root/systematic-market-sizing",
+      "source": "skills_used"
+    },
+    {
+      "type": "cites_skill",
+      "from": "dec:DEC-20261214-08",
+      "to": "skill:root/decision-record",
+      "source": "skills_used"
+    },
+    {
+      "type": "cites_skill",
+      "from": "dec:DEC-20261214-09",
       "to": "skill:root/decision-record",
       "source": "skills_used"
     },

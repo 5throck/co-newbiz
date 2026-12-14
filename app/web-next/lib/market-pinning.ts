@@ -1,6 +1,6 @@
 // S1 single-source pinning — pure selection, anchor, coherence gate and
 // composition arithmetic (design 2026-12-14-s1-single-source-pinning,
-// revised 2026-12-15; DEC-20261214-07; ADR-0215).
+// revised 2026-12-15; DEC-20261214-09; ADR-0217).
 //
 // This module is pure: no DB, no I/O, no clock, no randomness, no LLM. The
 // pipeline, the seed route and the correction route all call the same
@@ -97,8 +97,10 @@ export function judgeCandidateGeography(input: CandidateGeographyInput): Geograp
 } {
   const derived = input.derivedFromTotalShare === true;
   const declared = typeof input.declared === "string" ? input.declared.trim().toLowerCase() : "";
-  if (declared === "domestic") return { state: "stated_domestic", ruleId: "declared:domestic", derivedFromTotalShare: derived };
-  if (declared === "global") return { state: "stated_global", ruleId: "declared:global", derivedFromTotalShare: derived };
+  if (declared === "domestic")
+    return { state: "stated_domestic", ruleId: "declared:domestic", derivedFromTotalShare: derived };
+  if (declared === "global")
+    return { state: "stated_global", ruleId: "declared:global", derivedFromTotalShare: derived };
   if (input.evidence != null) {
     return { ...judgeGeographyFromEvidence(input.evidence), derivedFromTotalShare: derived };
   }
@@ -219,6 +221,9 @@ export interface PrimarySourceCandidate {
   retired?: boolean;
   /** True when this candidate lost a duplicate collapse (dedup loser). */
   dedupLoser?: boolean;
+  /** Anchor evidence class carried from step 2 (DEC-20261214-08) — recollections
+   *  never enter the peer-median definition reference (they are not evidence). */
+  evidenceClass?: "verified" | "recollection";
   /** Explicit inability to place the candidate inside the step-2 pool. */
   inPool?: boolean;
 }
@@ -334,8 +339,14 @@ export function compareCandidates(a: CompareCandidateLike, b: CompareCandidateLi
   const r0a = typeof a.recordedReference === "number" ? a.recordedReference : 1;
   const r0b = typeof b.recordedReference === "number" ? b.recordedReference : 1;
   if (r0a !== r0b) return r0a - r0b;
-  const pa = typeof a.periodDistance === "number" && Number.isFinite(a.periodDistance) ? a.periodDistance : Number.MAX_SAFE_INTEGER;
-  const pb = typeof b.periodDistance === "number" && Number.isFinite(b.periodDistance) ? b.periodDistance : Number.MAX_SAFE_INTEGER;
+  const pa =
+    typeof a.periodDistance === "number" && Number.isFinite(a.periodDistance)
+      ? a.periodDistance
+      : Number.MAX_SAFE_INTEGER;
+  const pb =
+    typeof b.periodDistance === "number" && Number.isFinite(b.periodDistance)
+      ? b.periodDistance
+      : Number.MAX_SAFE_INTEGER;
   if (pa !== pb) return pa - pb;
   const da = definitionKey(a);
   const db = definitionKey(b);
@@ -352,7 +363,9 @@ const publicationTierOf = (c: PrimarySourceCandidate): number => {
   const t = typeof c.sourceType === "string" ? c.sourceType.trim().toLowerCase() : "";
   if (t && t in PUBLICATION_TIERS) return PUBLICATION_TIERS[t];
   if (c.capturedFrom === "llm_prior") return PUBLICATION_TIERS.llm_prior;
-  return c.web === true || c.origin === "recorded_reference" ? PUBLICATION_TIERS.generic_web : PUBLICATION_TIERS.llm_prior;
+  return c.web === true || c.origin === "recorded_reference"
+    ? PUBLICATION_TIERS.generic_web
+    : PUBLICATION_TIERS.llm_prior;
 };
 
 const medianOf = (values: readonly number[]): number | null => {
@@ -406,6 +419,7 @@ export function selectPrimarySource(input: SelectPrimarySourceInput): SourceSele
   const peerSizes: number[] = [];
   for (const c of candidates) {
     if (c.dedupLoser === true) continue;
+    if (c.evidenceClass === "recollection") continue;
     if (c.inPool === false) continue;
     if (c.retired === true) continue;
     const g = geoOf(c);
@@ -485,8 +499,7 @@ export function selectPrimarySource(input: SelectPrimarySourceInput): SourceSele
     } else {
       definitionFit = "unassessable_small_pool";
     }
-    const identityOrder =
-      (c.web === true || c.origin === "recorded_reference" ? 0 : 1) * 1000 + (c.poolIndex ?? index);
+    const identityOrder = (c.web === true || c.origin === "recorded_reference" ? 0 : 1) * 1000 + (c.poolIndex ?? index);
     const recordedReference: 0 | 1 = c.origin === "recorded_reference" && c.capturedFrom === "user" ? 0 : 1;
     const rankKeys: PrimaryRankKeys = {
       recordedReference,
@@ -529,9 +542,17 @@ export function selectPrimarySource(input: SelectPrimarySourceInput): SourceSele
     const c = e.candidate;
     let code: UserReferenceConflict["code"] = "reference_incomplete";
     if (c.incoherent) code = "reference_incoherent";
-    else if (e.reason === "geography_ambiguous" && c.marketGeographyEvidence == null && c.marketGeographyDeclared == null) {
+    else if (
+      e.reason === "geography_ambiguous" &&
+      c.marketGeographyEvidence == null &&
+      c.marketGeographyDeclared == null
+    ) {
       code = "reference_scope_unspecified";
-    } else if (e.reason === "scope_mismatch" || e.reason === "geography_ambiguous" || e.reason === "not_stated_domestic") {
+    } else if (
+      e.reason === "scope_mismatch" ||
+      e.reason === "geography_ambiguous" ||
+      e.reason === "not_stated_domestic"
+    ) {
       code = "reference_scope_mismatch";
     }
     userReferenceConflict = {
@@ -554,8 +575,7 @@ export function selectPrimarySource(input: SelectPrimarySourceInput): SourceSele
   // Skip rows: every non-winner with its reason (winner excluded).
   const winner = eligible[0] ?? null;
   const blockedByUserRef = userReferenceConflict !== null && input.ignoreUserReferenceConflict !== true;
-  const selected: PrimarySourceSelected | null =
-    blockedByUserRef || !winner ? null : toSelected(winner);
+  const selected: PrimarySourceSelected | null = blockedByUserRef || !winner ? null : toSelected(winner);
 
   const winnerCandidate = winner?.candidate;
   const skipped: PrimarySourceSkipped[] = [];
@@ -743,9 +763,7 @@ export interface CoherenceGateInput {
 export function checkPrimarySourceCoherence(input: CoherenceGateInput): PrimarySourceCoherenceResult {
   const origin = input.compositionOrigin;
   const tolerancePp = COHERENCE_TOLERANCE_PP;
-  const finish = (
-    payload: PrimarySourceCoherencePayload,
-  ): PrimarySourceCoherenceResult => {
+  const finish = (payload: PrimarySourceCoherencePayload): PrimarySourceCoherenceResult => {
     const failed = payload.status === "fail";
     const violations = failed
       ? [
@@ -767,7 +785,9 @@ export function checkPrimarySourceCoherence(input: CoherenceGateInput): PrimaryS
     };
   };
 
-  const futureSizes = (input.futureSizes ?? []).filter((f) => isFiniteNum(f.year) && f.year > PINNING_BASE_YEAR && isFiniteNum(f.sizeB) && f.sizeB > 0);
+  const futureSizes = (input.futureSizes ?? []).filter(
+    (f) => isFiniteNum(f.year) && f.year > PINNING_BASE_YEAR && isFiniteNum(f.sizeB) && f.sizeB > 0,
+  );
   const primaryCagrRaw = isFiniteNum(input.primaryCagr) ? input.primaryCagr : null;
 
   // Choose the single gate year T (R-3(c)).
@@ -928,7 +948,10 @@ export function checkReferenceCoherence(input: ReferenceCoherenceInput): Referen
 
 // ── Matrix-level pinning gate (seed / corrections / recompute) ───────────────
 export interface PinningGateResult {
-  violations: Array<{ code: "SOURCE_COHERENCE" | "COUNTRY_RECONCILIATION" | "SCOPE_COHERENCE" | "PIN_ANCHOR_MISMATCH"; detail: string }>;
+  violations: Array<{
+    code: "SOURCE_COHERENCE" | "COUNTRY_RECONCILIATION" | "SCOPE_COHERENCE" | "PIN_ANCHOR_MISMATCH";
+    detail: string;
+  }>;
   warnings: Array<{ code: string; detail: string; section?: string; row?: string }>;
   coherence?: PrimarySourceCoherencePayload;
   blocked: boolean;
@@ -1023,9 +1046,7 @@ export function checkMatrixPinningGates(
     const T = baseCoherence.checkYear;
     const n = T - PINNING_BASE_YEAR;
     const A = matrix.anchor.total;
-    const segments = matrix.segments
-      ? matrix.segments.map((s) => s.code)
-      : Object.keys(matrix.regions[0]?.mix ?? {});
+    const segments = matrix.segments ? matrix.segments.map((s) => s.code) : Object.keys(matrix.regions[0]?.mix ?? {});
     const regionCodes = matrix.regions.map((r) => r.code);
     let projected = 0;
     for (const r of regionCodes) {
@@ -1046,7 +1067,7 @@ export function checkMatrixPinningGates(
         const gapPp = Math.abs(gComp - cP) * 100;
         const gImplied =
           isFiniteNum(baseCoherence.primarySizeAtY) && (baseCoherence.primarySizeAtY as number) > 0
-            ? (((baseCoherence.primarySizeAtY as number) / A) ** (1 / n) - 1)
+            ? ((baseCoherence.primarySizeAtY as number) / A) ** (1 / n) - 1
             : baseCoherence.gImplied;
         const pass = gapPp <= COHERENCE_TOLERANCE_PP + 1e-9;
         coherence = {
@@ -1102,7 +1123,9 @@ export function checkMatrixPinningGates(
     violations,
     warnings,
     coherence,
-    blocked: violations.some((v) => v.code === "SOURCE_COHERENCE" || v.code === "COUNTRY_RECONCILIATION" || v.code === "PIN_ANCHOR_MISMATCH"),
+    blocked: violations.some(
+      (v) => v.code === "SOURCE_COHERENCE" || v.code === "COUNTRY_RECONCILIATION" || v.code === "PIN_ANCHOR_MISMATCH",
+    ),
     degraded: coherence.status === "fail" && origin === "segment_source",
     degradation:
       coherence.status === "fail" && origin === "segment_source"
@@ -1188,7 +1211,11 @@ export function checkCountryReconciliation(input: CountryReconciliationInput): C
   }
   for (const r of rows) {
     if (!isFiniteNum(r.value)) {
-      violations.push({ code: "COUNTRY_RECONCILIATION", detail: `${r.isoCode}/${r.metric}: value is not finite`, isoCode: r.isoCode });
+      violations.push({
+        code: "COUNTRY_RECONCILIATION",
+        detail: `${r.isoCode}/${r.metric}: value is not finite`,
+        isoCode: r.isoCode,
+      });
       continue;
     }
     if (r.valueStatus === "derived") {
@@ -1215,8 +1242,7 @@ export function checkCountryReconciliation(input: CountryReconciliationInput): C
   // Share split: |Σ share − 100| ≤ min(n×0.5pp, 3.0pp)
   const shareRows = rows.filter((r) => r.metric === "share");
   let shareTol: number | null = null;
-  const expectShareCheck =
-    shareRows.length > 0 && (input.declaredShareSplit === true || shareRows.length >= 2);
+  const expectShareCheck = shareRows.length > 0 && (input.declaredShareSplit === true || shareRows.length >= 2);
   if (expectShareCheck) {
     const distinct = new Set(shareRows.map((r) => r.isoCode));
     const n = distinct.size;

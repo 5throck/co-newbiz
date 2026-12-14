@@ -6,11 +6,7 @@
 // Never throws: missing accounts are reported in missingAccounts, and every
 // derived value is null when its inputs are incomplete rather than guessed.
 import type { DartFinancials } from "./dart-client.ts";
-import {
-  isRatioEligible,
-  listEligibleStatementFacts,
-  type StatementFactInput,
-} from "./financial-statement-facts.ts";
+import { isRatioEligible, listEligibleStatementFacts, type StatementFactInput } from "./financial-statement-facts.ts";
 import type { FinancialSourceReasonCode } from "./financial-source-reason-codes.ts";
 
 export interface FinancialSeriesPoint {
@@ -44,9 +40,17 @@ export interface FinancialAnalysis {
 
 /** Korean DART account names → canonical series keys (first match wins). */
 const ALIASES: Array<{ key: FinancialSeries["key"]; label: string; names: string[] }> = [
-  { key: "revenue", label: "매출액", names: ["매출액", "영업수익", "수익(매출액)", "매출채권 및 미수금 제외 영업수익"] },
+  {
+    key: "revenue",
+    label: "매출액",
+    names: ["매출액", "영업수익", "수익(매출액)", "매출채권 및 미수금 제외 영업수익"],
+  },
   { key: "operatingProfit", label: "영업이익", names: ["영업이익", "영업이익(손실)"] },
-  { key: "netIncome", label: "당기순이익", names: ["당기순이익", "당기순이익(손실)", "반기순이익", "분기순이익", "지배기업 소유주지분 순이익"] },
+  {
+    key: "netIncome",
+    label: "당기순이익",
+    names: ["당기순이익", "당기순이익(손실)", "반기순이익", "분기순이익", "지배기업 소유주지분 순이익"],
+  },
   { key: "totalEquity", label: "자본총계", names: ["자본총계", "지배기업 소유주지분 자본"] },
   { key: "totalDebt", label: "부채총계", names: ["부채총계"] },
 ];
@@ -112,7 +116,11 @@ export function deriveFinancialAnalysis(dart: DartFinancials): FinancialAnalysis
 
   const seriesOf = (key: FinancialSeries["key"]): Map<string, number> => {
     const s = out.series.find((x) => x.key === key);
-    return new Map((s?.points ?? []).filter((p): p is { year: string; value: number } => p.value !== null).map((p) => [p.year, p.value]));
+    return new Map(
+      (s?.points ?? [])
+        .filter((p): p is { year: string; value: number } => p.value !== null)
+        .map((p) => [p.year, p.value]),
+    );
   };
   const rev = seriesOf("revenue");
   const op = seriesOf("operatingProfit");
@@ -132,7 +140,8 @@ export function deriveFinancialAnalysis(dart: DartFinancials): FinancialAnalysis
     out.ratios.push(row);
   }
   if (dart.fsDiv === "BFS") out.notes.push("연결재무제표 미제출 — 개별(BFS) 기준");
-  if (dart.fsDiv === "mixed") out.notes.push("연결·개별 재무제표가 혼합되어 있습니다 — 연도별 작성 기준이 다릅니다 (연도별 표기 참조)");
+  if (dart.fsDiv === "mixed")
+    out.notes.push("연결·개별 재무제표가 혼합되어 있습니다 — 연도별 작성 기준이 다릅니다 (연도별 표기 참조)");
   if (dart.integrity === "warning") out.notes.push(`합산 검증 경고: ${(dart.integrityNotes ?? []).join("; ")}`);
   return out;
 }
