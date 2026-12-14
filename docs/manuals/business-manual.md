@@ -12,7 +12,7 @@ counterpart: business-manual_ko.md
 
 ## What This Manual Covers
 
-What to do at each gate, how to read a checklist, where deliverables go, and how to interpret RAG grades and Kill Criteria findings.
+What to do at each gate, how to read a checklist, where deliverables go, how to interpret RAG grades and Kill Criteria findings, and how to read the market analysis screen (region basis, growth legs, corrections, propagation) and the deals board.
 
 ## 1. Your Role at Each Gate
 
@@ -65,8 +65,188 @@ Committee deliberation runs as a **turn-based dialogue meeting** between AI seat
 - **Minutes**: a finished meeting opens through a single "`회의록 보기`" (view minutes) button, with "`회의록`" (minutes) and "`전체 발언`" (full transcript) tabs. The minutes list each issue's attendees and selection reasons, key exchanges quoted verbatim, the consensus proposal, the vote tally including absent seats, seat recommendations, dissent verbatim, open items, and appendices (full transcript, interrupted attempts); a `.md` download is available. A person with analyst permission or above confirms the minutes. Meetings held before the dialogue engine keep the earlier minutes format.
 - For screen-level reading steps see the in-app guide page "S4 `진출방식 결정`", sections "`위원회 회의 진행 보기`" and "`위원회 회의록 읽기`".
 
-## 8. Related Screens
+## 8. Reading the Market Analysis Screen (S1)
 
+S1 stores a versioned market-sizing matrix: a total anchor, a region split, a segment mix, and a cell
+per region × segment with its own growth rate and scenario band. The rules below are what the screen
+now says about that matrix, and what you are expected to do with each statement.
+
+### 8.1 Where a region weight came from
+
+Every region row states its own basis, and the report header states the run's.
+
+- **A cited source.** The header reads `External prior: {source} ({year}) — the source closest to the
+  anchor`, and the region table gains three columns: `External prior ({source})`, `Model estimate`,
+  `Difference` (for example `−0.50%p`, `+12.40%p`). The prior is one named source taken from the market-size
+  anchor's own evidence pool — the source had to publish a regional split on a revenue basis, cover all
+  six regions, sit within two years of the anchor, and describe the same market (its own total within 50%
+  of the anchor). The screen says it plainly: where a region follows the prior, the figure is **quoted
+  from that source, not estimated by us**; only adjusted regions are model estimates. Sources are never
+  averaged into a synthetic prior.
+- **No basis given.** A region that moved more than 10%p away from the cited source
+  without a reason carries the `No basis given` chip. The value is kept as it is — it is not snapped back
+  to the source — so read it as an assertion the model made and did not defend. The system asks for a
+  reason once; if none arrives, the chip stays.
+- **Not benchmarked.** The header reads `No source carried a usable regional split — these shares are a
+  model estimate with no external benchmark` and the region rows carry `Not benchmarked`. No source near
+  the anchor published a split that passed the admissibility keys. The run still completes, deliberately:
+  most industries' anchor sources do not publish a geography. The limitation sentence and the lower
+  grade on the allocation section say the same thing as the chip.
+- **Sources in conflict.** When two admissible sources of the same tier disagree by more than 15%p
+  on any region, the header reads `Sources in conflict — {A} and {B} differ by {n}pp on
+  a region; {A} used, pending human adjudication`. Both splits are stored and named; nothing is averaged;
+  the run continues and the adjudication is yours.
+
+The adjustment column (`Key adjustments`) says the same per row: the sentence leads with where the weight
+came from — a quotation from the named source with its deviation, a model adjustment away from that split,
+an unexplained departure, or a no-benchmark estimate — and only then adds the model's own sentence. Only a
+legacy fallback artifact is described as an even split that was adjusted.
+
+The system does not fabricate an equal split. Equal weights across every region with an identical mix in
+every region are refused at save time unless a named source genuinely published equal shares. So equal
+weights on a screen mean one of two things: the version is an old fallback artifact (8.2), or the source
+really said so.
+
+When a version says `Not benchmarked`, you have two honest options. Have the run point at a source that
+publishes a regional split — the prior can only come from the anchor's evidence, so a run with no external
+research configured is always ungrounded — or accept the model estimate knowingly and say so in the gate
+proposal's reason, because the screen, the limitation list and the allocation grade all record that it
+was not benchmarked.
+
+### 8.2 A version created before this change
+
+A version produced before the region-basis rule may still show shares that were manufactured by the old
+uniform fallback. It opens with a red banner: `This version is a uniform-fallback artifact — do not use it
+for analysis`. The body states why — every region weight identical, the segment mix byte-identical in
+every region, so the version carries no information about regional or segment structure.
+
+- Do not quote such a version in a memo, a valuation input or a gate proposal.
+- Press `Re-analyze`; the new version is derived by the current path and becomes the version this screen
+  shows (`Re-analysis started — the new version will appear here when it completes`). The old version
+  stays in the version list; it is not rewritten.
+- The banner is computed when the version is read, so it cannot be dismissed. It disappears when the
+  version it describes is no longer the one you are reading.
+
+### 8.3 Growth across a turning point
+
+Most series yield one growth rate for the whole period, shown exactly as before. When a series turns
+decisively, the screen reports the legs instead of an average, with the turn year: `break at 2028 — recent
+leg only (see legs) — 2026→2028 −7.8% · 2028→2030 +29.6%`.
+
+- The rate printed before that label is the **last leg only**, never the whole period.
+- A turn is adopted only when it is decisive: at least three points in each leg, opposite trend signs, a
+  60% or better fall in fit error against a single trend, and a second-leg travel at least 30% of the
+  first. A one-year wobble does not split a series.
+- Why the single number is withheld: a rate averaged across a reversal is true at no point in the series.
+  One measured example reads `+2.1%` for the whole period where the series actually ran `+17.3%` and then
+  `−11.2%`.
+- How to read it: take the leg that covers the period your business case underwrites. If you underwrite
+  the post-turn leg, say so explicitly in the gate proposal and do not quote the last-leg figure as "the
+  growth rate". Do not reduce the legs to one number for a summary — that is the error the screen is
+  refusing to make.
+
+### 8.4 Correcting a stored version
+
+A correction changes **inputs only**: the anchor, a region weight, a segment mix, a per-cell CAGR, and a
+per-cell scenario band. The server re-derives every cell with the same functions the pipeline uses,
+recomputes the derived numbers (bottom-up CAGR, 2030 size, external-reference gap, region shares,
+degenerate groups), re-runs the consistency check, and saves only if it passes. Nobody types a cell's size
+or a derived total.
+
+- **Preview, then save.** `Compute preview` shows the before → after tables: `Region allocation (before →
+  after)`, `Cells (region × segment, before → after)`, the summary totals, and the consistency result.
+  `Save correction` is enabled only when the preview is consistent **and** the request is exactly the body
+  you previewed — change any field afterwards and the preview is discarded, so a save cannot happen from a
+  state nobody looked at.
+- **Weight and mix changes renormalize the rest** proportionally; the moved values are marked
+  `renormalized` in the preview and carry a machine note in the adjustment column saying renormalization
+  moved them, so a pre-correction sentence never sits next to a post-correction number.
+- **A band override can be withdrawn** as its own action (`Remove override`). Both bounds are required to
+  set one (0 or more, `down ≤ CAGR ≤ up`, `up` 25% or less); an out-of-range override is rejected, never
+  clamped. Withdrawal is recorded as a removal, not as a band of zero.
+- **Every correction appends a new version.** The version it started from is never mutated. The new
+  version carries the change record — sequence, author, time, your reason, each change old → new, what
+  renormalization moved, what was recomputed — and its changelog gains one line.
+- **Change history** is a read-only section of the report (`Human correction history ({count})`): one
+  entry per correction in order, with author, reason and change kinds. It reads the values stored with the
+  version, so it cannot drift from the numbers.
+- **Generated before the correction** chips mark the LLM narrative and the driver proposals. A correction
+  does not regenerate text: those sentences explain the pre-correction numbers, and the next re-analysis
+  regenerates them.
+- Analyst role or above is required. A base version that is no longer the latest, or an analysis that is
+  mid-re-run, blocks a save — reload and correct again, so two people cannot silently overwrite each
+  other. A correction never changes the segment axis; axis changes come only from a re-analysis.
+
+### 8.5 Propagation to linked industries
+
+A correction raises one notice per industry linked to the corrected one in the value chain, at depth 1
+and 2. Nothing is rewritten silently: the correction writes notice rows only, and the sole path that
+rewrites another industry's numbers is a re-analysis a person starts.
+
+- **Direction decides the kind.** If the corrected industry is the receiving industry's **customer**
+  (forward or forward-two), its anchor and CAGR feed that industry's prompt context and sensitivities, so
+  the notice reads `Update needed`. If the corrected industry is its **supplier** (backward or
+  backward-two), no number flows into it and the notice reads `Reference` — informational, no re-analysis
+  urged, still dismissible.
+- **Each notice shows** the industry that holds the changed value, the before → after figures (anchor,
+  bottom-up CAGR, cell-weighted mean CAGR), the relation and the depth; a chained notice also names the
+  origin. Whether re-analysis brings a gap under the noise band is an estimate and is labelled as one —
+  `verify after re-analysis`.
+- **Resolve it one of two ways.** `Reflect by re-analysing` starts the re-analysis (the notice moves to
+  re-analysing, then applied). `Dismiss` requires a reason in one sentence. Settled notices stay in a
+  collapsed list (`Settled notices: {count}`) — they are never silently removed.
+- **Submit several at once.** Open `Update needed` notices can be selected and sent as one batch (`Reflect
+  all ({n})`). At most five industries per batch — one industry is one job — and the panel shows per-
+  industry progress (`Waiting · Running · Done · Failed`) together with the batch's estimated call ceiling.
+  Over the cap the batch is refused, never truncated.
+- **A failed re-analysis** leaves the notice open with the failure recorded; retry it or dismiss it with a
+  reason.
+
+### 8.6 Segment references and the axis remap
+
+The segment axis belongs to one version and is re-derived on every re-analysis, so a code that was valid
+in v3 need not exist in v4. The structure tab also states where the axis itself came from: `Adopted from
+the source — {source}`, `Research-based segmentation — sources: …` with the note that it is **not a
+segmentation the source states**, a `Generic default — no basis`, or `Basis not recorded` for a version
+stored before the label existed. Read a research-built axis as our judgement, not a quotation.
+
+- A target-scope segment code the pinned S1 version does not define is **refused on save** — the same
+  treatment the region list already receives. The refusal names the code and the version's axis, and
+  changes nothing; entry-market step tags, which are copied from the target scope, inherit the rule.
+- Rows saved before that gate still read. They are marked stale — `Segments missing from this version
+  ({version}): {codes} — please select again` — and when the link moves on to a newer version the read path
+  also reports the last version in which the code was valid. Read stays open; only a rewrite with the code
+  is refused.
+- The **remap tool** carries stored references onto a new axis. A person states the mapping (old code → new
+  code); no mapping is inferred, one old code cannot be split into two, and unmapped codes are not dropped
+  silently — dropping them is an explicit choice that is recorded. Preview, then apply. Only the two
+  stored reference places move (target-scope segments, entry-market step tags); the matrix and its cell
+  values are never touched.
+
+## 9. The Deals Board
+
+`/deals` shows every deal — opportunities (S1–S7) and projects (S8–S12) — on one page, grouped by when it
+was **registered**.
+
+- **Grouping by registration month.** Cards sit in year → month groups, newest group first, each header a
+  button that states the count. Registration is immutable, so a card never moves between groups; grouping
+  by an axis that moves would lose your place whenever a group is collapsed. Dates are read in Seoul time;
+  a card with no usable date goes into a last `Date unknown` group.
+- **Only the newest month with cards is open** on first load; every other group is collapsed, past years
+  included. An empty month is not rendered, so a quiet current month opens the month before it.
+- **Period selector.** The scope defaults to `This year`; chips switch to all, a year, or a month, and above
+  twelve month chips the row becomes year and month selects. A scope with nothing registered offers
+  `Show all periods`.
+- **Sort** offers newest registered, oldest registered, name, and `Recent activity`. The activity sort
+  orders cards **inside** a group by the newest recorded gate decision — the note under it says `Groups
+  stay by registration month`, because a group must not shift under a collapsed header. A card with no
+  recorded decision sorts after every card that has one.
+- Search stays global and opens every group that matches; clearing the query restores your own folds. A
+  wide month renders 24 cards and then `Show more ({n} left)`.
+
+## 10. Related Screens
+
+- `/deals` — the deals board described in section 9.
 - `/flows` — stage-flow visualization with a dry-run lane (ADR-0183).
 - UI language switch — ko/en message catalogs behind cookie-based locale negotiation (ADR-0184).
 - `/wiki` — in-app viewer for the user-manual wiki.
