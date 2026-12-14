@@ -106,6 +106,10 @@ const INVENTORY: Record<string, { disposition: Disposition; note: string }> = {
     disposition: "n/a",
     note: "HOLD aging; the stage view comes from evaluateProcess (effective)",
   },
+  "app/web-next/lib/deal-activity.ts": {
+    disposition: "n/a",
+    note: "MAX(decided_at) per entity backs the /deals 'recent activity' SORT only — a display order, never a claim that an IC GO is in force (design 2026-12-13-deals-period-grouping §11.2)",
+  },
   "app/web-next/lib/gate-write-checks.ts": {
     disposition: "n/a",
     note: "rationale duplicate rule over OTHER gates' recorded text",

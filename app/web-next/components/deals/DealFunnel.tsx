@@ -82,6 +82,14 @@ function DealCard({ card: c, paused }: { card: BoardCard; paused?: PausedInfo })
           ) : null}
           <span>{c.meta}</span>
           {c.dateText && <span className="col-date tabular-nums">{c.dateText}</span>}
+          {/* Activity date (design §11.2): the newest recorded gate decision. Shown
+              whenever one exists — not only while the activity sort is selected —
+              so the card does not change its facts when the order changes. A card
+              with no recorded activity renders nothing here: its registration date
+              is already shown and must not pose as activity. */}
+          {c.activityText && (
+            <span className="col-date tabular-nums">{t("pages.deals.activityOn", { p1: c.activityText })}</span>
+          )}
         </span>
         {paused && (
           <span className="funnel-card-meta" style={{ color: "var(--amber-fg)" }}>

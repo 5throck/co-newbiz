@@ -2,6 +2,7 @@
 // recorded verdict. HOLD/HOLD-pending aging makes blocked deals visible at the
 // portfolio level instead of inside one project page.
 import type { Database } from "bun:sqlite";
+import { ACTIVITY_COLUMN, activityJoin } from "./deal-activity.ts";
 import { evaluateProcess } from "./process-flow.ts";
 
 export interface GateAgingRow {
@@ -164,6 +165,23 @@ export interface PipelineProject {
   blockers: string[];
   /** Registration date — the /deals board groups projects by it (design 2026-12-13-deals-period-grouping §5). */
   createdAt: string | null;
+  /**
+   * Newest recorded gate decision (gate_decision.decided_at) — the board's
+   * "recent activity" sort key, never the grouping axis (design §11.2). Null
+   * when the project has no decision row: the board then says nothing about its
+   * activity instead of inventing one.
+   */
+  lastActivityAt: string | null;
+}
+
+/** Row shape of the pipeline SELECT (snake_case, as SQLite returns it). */
+interface PipelineRow {
+  id: string;
+  project_no: string;
+  pname: string;
+  track: string | null;
+  created_at: string | null;
+  last_activity_at: string | null;
 }
 
 export function listProjectPipeline(db: Database): PipelineProject[] {
@@ -171,11 +189,16 @@ export function listProjectPipeline(db: Database): PipelineProject[] {
   // filter or sort key: ORDER BY created_at DESC already rides
   // idx_md_project_status_created(status, created_at DESC) (migration 0076),
   // so adding the column to the SELECT list needs no index and no migration.
+  // `last_activity_at` rides the shared grouped join (lib/deal-activity.ts):
+  // ONE scan of gate_decision for the whole board, then one index lookup per
+  // project — not a per-row subquery.
   const projects = db
     .query(
-      "SELECT id, project_no, COALESCE(project_name, project_no) AS pname, track, created_at FROM md_project WHERE status = 'open' AND deleted_at IS NULL ORDER BY created_at DESC",
+      "SELECT p.id, p.project_no, COALESCE(p.project_name, p.project_no) AS pname, p.track, p.created_at, " +
+        `${ACTIVITY_COLUMN} FROM md_project p ${activityJoin("project", "p.id")} ` +
+        "WHERE p.status = 'open' AND p.deleted_at IS NULL ORDER BY p.created_at DESC",
     )
-    .all() as Array<{ id: string; project_no: string; pname: string; track: string | null; created_at: string | null }>;
+    .all() as PipelineRow[];
   // evaluateProcess lives in the app lib — imported above (no cycle: the
   // process engine never reads gate aging).
   const out: PipelineProject[] = [];
@@ -192,6 +215,7 @@ export function listProjectPipeline(db: Database): PipelineProject[] {
         gates: evaluation.gateStatus,
         blockers: evaluation.blockers,
         createdAt: p.created_at ?? null,
+        lastActivityAt: p.last_activity_at ?? null,
       });
     } catch {
       // A project whose opportunity row vanished — skip rather than break the funnel.
