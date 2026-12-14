@@ -6,9 +6,12 @@ import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { notFound, ok } from "../../../../../lib/envelope.ts";
 import {
   checkMatrixConsistency,
+  detectUniformFallback,
   LEGACY_CONSISTENCY_CODES,
   type ConsistencyViolation,
+  type MatrixRegion,
   type SizingMatrix,
+  type UniformFallbackFinding,
 } from "../../../../../lib/market-sizing.ts";
 import { readPropagationItems } from "../../../../../lib/sizing-propagation.ts";
 import { latestPropagationBatchForAnalysis } from "../../../../../lib/sizing-propagation-batch.ts";
@@ -63,7 +66,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     } catch {
       payload = null;
     }
-    return { ...v, payload, legacyWarnings: legacyWarningsOf(payload) };
+    return { ...v, payload, legacyWarnings: legacyWarningsOf(payload), uniformFallback: uniformFallbackOf(payload) };
   });
 
   return ok(
@@ -93,23 +96,40 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 // 점검을 계산하지 않고 빈 경고로 귀결시킨다(남은 잘록힌 권역이 있으면 그 위에서만
 // 계산한다). 읽기 경로가 500이 되어서는 안 된다.
 function legacyWarningsOf(payload: unknown): ConsistencyViolation[] {
-  const matrix = (payload as { matrix?: unknown } | null)?.matrix;
-  if (typeof matrix !== "object" || matrix === null) return [];
-  const m = matrix as Partial<SizingMatrix>;
-  if (
-    !Array.isArray(m.regions) ||
-    !Array.isArray(m.segments) ||
-    !m.regions.length ||
-    typeof m.baseline2026 !== "object" ||
-    m.baseline2026 === null
-  )
-    return [];
-  const regions = m.regions.filter(
-    (r): r is SizingMatrix["regions"][number] => typeof r === "object" && r !== null && !Array.isArray(r),
-  );
-  if (!regions.length) return [];
-  return checkMatrixConsistency({ ...m, regions } as Pick<
+  const axes = storedMatrixAxes(payload);
+  if (!axes) return [];
+  if (typeof axes.matrix.baseline2026 !== "object" || axes.matrix.baseline2026 === null) return [];
+  return checkMatrixConsistency({ ...axes.matrix, regions: axes.regions } as Pick<
     SizingMatrix,
     "regions" | "baseline2026" | "cagrBase" | "anchor" | "segments"
   >).filter((v) => (LEGACY_CONSISTENCY_CODES as ReadonlyArray<string>).includes(v.code));
+}
+
+/**
+ * 저장 페이로드에서 매트릭스 축(권역·세그먼트)만 안전하게 꺼낸다 — 저장 페이로드는
+ * 임의 JSON이므로 손상된 형태는 null("모른다")로 귀결하고, 읽기 경로는 500이 되지
+ * 않는다(§4.5 QA LOW-1의 규율을 두 읽기 시점 점검이 함께 쓴다).
+ */
+function storedMatrixAxes(payload: unknown): { matrix: Partial<SizingMatrix>; regions: MatrixRegion[] } | null {
+  const matrix = (payload as { matrix?: unknown } | null)?.matrix;
+  if (typeof matrix !== "object" || matrix === null) return null;
+  const m = matrix as Partial<SizingMatrix>;
+  if (!Array.isArray(m.regions) || !Array.isArray(m.segments) || !m.regions.length) return null;
+  const regions = m.regions.filter((r): r is MatrixRegion => typeof r === "object" && r !== null && !Array.isArray(r));
+  if (!regions.length) return null;
+  return { matrix: m, regions };
+}
+
+/**
+ * 균등 prior 산출물 표시 (design 2026-12-12-s1-consistency Amendment 2026-12-14 §11,
+ * DEC-20261214-04) — 이 수정 이전에 저장된 버전은 step 3 응답의 빈칸이 균등 prior로
+ * 채워진 매트릭스를 담을 수 있다(6권역 16.67/16.66, 전 권역 동일 믹스). 저장 값을
+ * 바꾸지 않고 읽을 때 서명을 계산해 응답에 싣는다 — 배너 렌더링은 UI의 몫이고,
+ * 백필·마이그레이션은 없다. `legacyWarnings`와 별도 필드인 이유: 그것은 점유율
+ * 정합 경고(칩·행 표식)이고 이것은 "이 버전으로 판단하지 마라"는 배너다.
+ */
+function uniformFallbackOf(payload: unknown): UniformFallbackFinding | null {
+  const axes = storedMatrixAxes(payload);
+  if (!axes) return null;
+  return detectUniformFallback({ regions: axes.regions, segments: axes.matrix.segments ?? [] });
 }

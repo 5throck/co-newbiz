@@ -117,15 +117,28 @@ describe("assertUsableWeights — zero-weight fail-closed guard (item A)", () =>
 
   test("the guard is wired into Step 3 right after the weight table is built, before any version persist — and only for parsed step-3 completions", () => {
     const src = readFileSync("app/web-next/lib/market-sizing-pipeline.ts", "utf8");
-    expect(src).toContain("if (allocJson !== null) assertUsableWeights(rawWeightSum)");
-    const call = src.indexOf("if (allocJson !== null) assertUsableWeights(rawWeightSum)");
+    expect(src).toContain("assertUsableWeights(rawWeightSum)");
+    const read = src.indexOf("let allocation = readAllocation(allocJson)");
+    const retry = src.indexOf(
+      "if (!allocation.ok) allocation = readAllocation(await askJsonTracked(industry, allocationInstruction))",
+    );
+    const stop = src.indexOf("throw new SizingAllocationUnusable(");
+    const call = src.indexOf("assertUsableWeights(rawWeightSum)");
     const step4 = src.indexOf("Step 4: per-cell");
     const persist = src.indexOf("INSERT INTO market_sizing_version");
-    expect(call).toBeGreaterThan(-1);
+    // Amendment 2026-12-14 §11 — 사용 불가한 배분은 읽기 → 1회 재시도 → 정지 순서로
+    // 처리되고, 그 뒤에야 가중치 방어(전 권역 명시적 0)가 온다. 모두 저장 앞이다.
+    expect(read).toBeGreaterThan(-1);
+    expect(retry).toBeGreaterThan(read);
+    expect(stop).toBeGreaterThan(retry);
+    expect(call).toBeGreaterThan(stop);
     expect(step4).toBeGreaterThan(call); // upstream of the cell derivation it protects
     expect(persist).toBeGreaterThan(call);
     // The old step-4 baseline guard is gone — no dead export, no second guard.
     expect(src).not.toContain("assertUsableBaseline");
+    // 균등 prior 는 저장 값이 될 수 없다 — 상수 이름도 값도 남기지 않는다.
+    expect(src).not.toContain("uniformWeight");
+    expect(src).not.toContain("uniformMix");
   });
 });
 
@@ -175,7 +188,12 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
     sources: [{ label: "스텁 소스", estimate: 12, status: "consensus", methodology: "테스트 고정 앵커" }],
     regions:
       weight === undefined
-        ? [{ code: "china", weight: 100, mix: { seg_a: 50, seg_b: 50 }, adjustment: "스텁 배분" }]
+        ? REGION_CODES.map((r) => ({
+            code: r,
+            weight: 100 / 6,
+            mix: { seg_a: 50, seg_b: 50 },
+            adjustment: "스텁 배분",
+          }))
         : REGION_CODES.map((r) => ({ code: r, weight, mix: { seg_a: 50, seg_b: 50 }, adjustment: "스텁 배분" })),
     cagr: Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 0.05, seg_b: 0.05 }])),
     overrides: [],
@@ -684,7 +702,12 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
     sources: [{ label: "스텁 소스", estimate: 12, status: "consensus", methodology: "테스트 고정 앵커" }],
     regions:
       weight === undefined
-        ? [{ code: "china", weight: 100, mix: { seg_a: 50, seg_b: 50 }, adjustment: "스텁 배분" }]
+        ? REGION_CODES.map((r) => ({
+            code: r,
+            weight: 100 / 6,
+            mix: { seg_a: 50, seg_b: 50 },
+            adjustment: "스텁 배분",
+          }))
         : REGION_CODES.map((r) => ({ code: r, weight, mix: { seg_a: 50, seg_b: 50 }, adjustment: "스텁 배분" })),
     cagr: Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 0.05, seg_b: 0.05 }])),
     overrides: [],

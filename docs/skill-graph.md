@@ -495,6 +495,7 @@ Catalog table above — not skill references and not yet resolved as graph edges
 | `dec:DEC-20261214-01` | decision | `root/decision-record` | — | — |
 | `dec:DEC-20261214-02` | decision | `root/decision-record` | — | — |
 | `dec:DEC-20261214-03` | decision | `root/decision-record` | — | — |
+| `dec:DEC-20261214-04` | decision | `root/decision-record` | — | — |
 | `doc:AGENTS.md` | doc | `root/agent-lifecycle-manager`, `root/delegate-to-hub`, `root/skill-lifecycle-manager` | — | — |
 | `doc:CLAUDE.md` | doc | `root/meeting-facilitation` | — | — |
 | `doc:CODEX.md` | doc | `root/meeting-facilitation` | — | — |
