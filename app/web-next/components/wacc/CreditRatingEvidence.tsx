@@ -17,6 +17,7 @@ import {
   issuanceEvidenceRows,
   syntheticCreditView,
 } from "../../lib/wacc-reference-items.ts";
+import { formatPct } from "../../lib/format.ts";
 
 function ExternalLink({ href, label, hint }: { href: string; label: string; hint: string }) {
   return (
@@ -109,10 +110,16 @@ export function CreditRatingEvidence({ suggestion }: { suggestion: ReferenceSugg
           <div>
             {crosscheck.status === "warn" ? (
               <span className="status-chip status-amber" data-testid="credit-crosscheck-warning">
-                {t("creditCrosscheckWarnLine", { warn: crosscheck.warnGapPp.toFixed(1) })}
+                {/* warnGapPp is a difference between two percentages — the catalog
+                    sentence carries the "%p" unit, so only the two-decimal digits go in. */}
+                {t("creditCrosscheckWarnLine", {
+                  warn: formatPct(crosscheck.warnGapPp, { unit: "percent", suffix: "" }),
+                })}
               </span>
             ) : (
-              t("creditCrosscheckOkLine", { warn: crosscheck.warnGapPp.toFixed(1) })
+              t("creditCrosscheckOkLine", {
+                warn: formatPct(crosscheck.warnGapPp, { unit: "percent", suffix: "" }),
+              })
             )}
           </div>
           {crosscheck.interestSource && crosscheck.interestSource !== "interest_expense" && (
@@ -132,7 +139,8 @@ export function CreditRatingEvidence({ suggestion }: { suggestion: ReferenceSugg
               <li key={`${i.issued_on}-${i.rating_raw}-${i.coupon_pct ?? ""}-${i.maturity_on ?? ""}`}>
                 {t("creditIssuanceRow", {
                   issuedOn: i.issued_on,
-                  coupon: i.coupon_pct === null ? "-" : i.coupon_pct.toFixed(2),
+                  // coupon_pct is stored in percent points (4.35 = 4.35%); the catalog carries the "%".
+                  coupon: i.coupon_pct === null ? "-" : formatPct(i.coupon_pct, { unit: "percent", suffix: "" }),
                   rating: i.rating_raw,
                   maturity: i.maturity_on ?? "-",
                 })}

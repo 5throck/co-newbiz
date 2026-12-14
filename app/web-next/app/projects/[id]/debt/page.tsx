@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { S10Frame } from "../../../../components/stages/S10Frame.tsx";
 import { useTranslations } from "next-intl";
 import { api } from "../../../../lib/api.ts";
+import { formatPct } from "../../../../lib/format.ts";
 import { ColGroup, PageState, useToast } from "../../../../components/ui.tsx";
 import { useConfirm } from "../../../../components/crud.tsx";
 
@@ -160,7 +161,8 @@ function DebtView() {
                 <tr key={r.id}>
                   <td className="font-semibold">{r.lender ?? "—"}</td>
                   <td className="col-num tabular-nums">{r.principal}</td>
-                  <td className="tabular-nums">{r.rate_type === "fixed" ? t("rateFixed") : t("rateFloating")}{" "}{r.rate}%</td>
+                  <td className="tabular-nums">{r.rate_type === "fixed" ? t("rateFixed") : t("rateFloating")}{" "}
+                    {formatPct(r.rate, { unit: "percent" })}</td>
                   <td className="tabular-nums" title={r.amortization ? t("amortTitle", { value: r.amortization }) : undefined}>{r.maturity ?? "—"}{r.amortization ? <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"> · {r.amortization}</span> : null}</td>
                   <td className="text-[length:var(--fs-caption)]">{r.covenant_json ?? "—"}</td>
                   <td className="text-[length:var(--fs-caption)]">{[r.security, r.seniority].filter(Boolean).join(" · ") || "—"}</td>
@@ -221,7 +223,7 @@ function DebtView() {
                 <tr key={c.covenant_key}>
                   <td className="font-semibold">{c.covenant_key}</td>
                   <td className="text-[length:var(--fs-caption)]">{c.direction === "max" ? t("dirMax") : c.direction === "min" ? t("dirMin") : <span title={t("dirUnknownTitle")}>{t("dirUnknown")}</span>}</td>
-                  <td className="col-num tabular-nums">{c.min_headroom_pct != null ? `${Math.round(c.min_headroom_pct * 1000) / 10}%` : "—"}</td>
+                  <td className="col-num tabular-nums">{c.min_headroom_pct != null ? formatPct(c.min_headroom_pct) : "—"}</td>
                   <td className="tabular-nums">{c.tightest_period ?? "—"}</td>
                   <td className="col-num tabular-nums">{c.breached_periods}/{c.periods}</td>
                   <td>{c.status === "breached" ? <span className="status-chip status-red">{t("chipBreached")}</span> : c.status === "tight" ? <span className="status-chip status-amber">{t("chipTight")}</span> : c.status === "ok" ? <span className="status-chip status-green">{t("chipOk")}</span> : <span className="status-chip status-gray">{t("chipNoDir")}</span>}</td>
