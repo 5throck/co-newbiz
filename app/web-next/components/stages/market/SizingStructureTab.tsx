@@ -6,6 +6,7 @@ import { ColGroup } from "../../ui.tsx";
 import { chainLinkColPct } from "./constants.ts";
 import { StepSection } from "./MarketReport.tsx";
 import { POSITION_LABELS } from "./marketFormat.ts";
+import { SegmentAxisBasis } from "./SegmentAxisBasis.tsx";
 import { StepSensitivityChart } from "./SizingCharts.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
 import { useTranslations } from "next-intl";
@@ -75,6 +76,13 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
                             .join(" / ")}{" "}
                           ({segmentsOf(matrix).length}
                           {tc("countSuffixParen")}
+                          {/* design 2026-12-14-segment-axis-source-first §5 — 축이
+                          어디서 왔는지(출처 준용 / 리서치 기반 / 범용 기본값 /
+                          근거 미기록). 출처가 말한 축과 우리가 만든 축은 같은
+                          종류의 주장이 아니므로 라벨 없이 보여주지 않는다. */}
+                          <div className="mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                            <SegmentAxisBasis axis={matrix.segmentAxis} />
+                          </div>
                         </td>
                       </tr>
                       <tr>
