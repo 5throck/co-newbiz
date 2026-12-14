@@ -109,7 +109,7 @@ describe("CreditRatingEvidence - synthetic estimate", () => {
     );
     expect(html).toContain("시장 Kd가 실제 차입비용보다 낮습니다");
     expect(html).toContain('data-testid="credit-crosscheck-warning"');
-    expect(html).toContain("차이가 2.0%p를 넘습니다");
+    expect(html).toContain("차이가 2.00%p를 넘습니다");
     expect(html).toContain("값은 바뀌지 않으며");
     // coupons as filed
     expect(html).toContain("2026-03-10 · 이표율 4.35% · 발행 시 등급 A+(KIS) · 만기 2029-03-10");
@@ -124,7 +124,7 @@ describe("CreditRatingEvidence - synthetic estimate", () => {
     );
     expect(html).toContain("finance costs stands in for interest");
     expect(html).toContain("A stale disclosed rating AA- (2024-05-01) is on file");
-    expect(html).toContain("The gap exceeds 2.0 pp");
+    expect(html).toContain("The gap exceeds 2.00 pp");
     expect(html).toContain("two-year average");
     expect(html).toContain("coupon 4.35%");
     expect(html).not.toMatch(/\{[a-zA-Z]+\}/);
@@ -143,7 +143,7 @@ describe("CreditRatingEvidence - synthetic estimate", () => {
     expect(html).not.toContain("이자 대신 쓴 항목");
     expect(html).not.toContain('data-testid="credit-synthetic-superseded"');
     expect(html).not.toContain('data-testid="credit-crosscheck-warning"');
-    expect(html).toContain("차이가 2.0%p 이내입니다");
+    expect(html).toContain("차이가 2.00%p 이내입니다");
   });
 });
 

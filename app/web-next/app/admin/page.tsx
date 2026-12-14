@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { api } from "../../lib/api.ts";
+import { formatPct } from "../../lib/format.ts";
 import { useChartTheme } from "../../lib/echarts-theme.ts";
 import { useAdminLabel } from "../../components/admin/console/admin-ui.tsx";
 import { PageHeader } from "../../components/layout.tsx";
@@ -71,7 +72,8 @@ export default function AdminDashboardPage() {
               <h2 className="text-label mb-2">{t("charts.roleDistribution")}</h2>
               {/* Labels stay off the ring (they skewed and overlapped at this size); names and counts live in the legend + tooltip. */}
               <EChartsCore option={{
-                tooltip: { trigger: "item" as const, formatter: (p: { name: string; value: number; percent: number }) => `${p.name}: ${p.value} (${p.percent}%)` },
+                // ECharts hands the share over already in percent points (25 = 25%).
+                tooltip: { trigger: "item" as const, formatter: (p: { name: string; value: number; percent: number }) => `${p.name}: ${p.value} (${formatPct(p.percent, { unit: "percent" })})` },
                 legend: {
                   bottom: 0,
                   icon: "circle",
