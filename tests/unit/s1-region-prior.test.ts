@@ -93,7 +93,7 @@ describe("readRegionSplit — the published numbers, as published", () => {
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.code).toBe("sum_out_of_tolerance");
-    expect(r.detail).toContain("합 104.5%");
+    expect(r.detail).toContain("합 104.50%");
     // 3.0까지는 통과한다 — 6 × 0.5%p(정수 %로 공표된 출처의 최악 반올림).
     const edge = readRegionSplit({ raw: { ...SKEWED_SPLIT, china: 27 }, map: MAP, estimate: 100 });
     expect(edge.ok).toBe(true);
@@ -338,12 +338,12 @@ describe("prompt and reader wording", () => {
     const block = buildRegionPriorPromptBlock(prior);
     expect(block).toContain("권역 점유율 외부 prior");
     expect(block).toContain("SIA 2026 (2026)");
-    expect(block).toContain("중국 24%");
-    expect(block).toContain("북미 31%");
+    expect(block).toContain("중국 24.00%");
+    expect(block).toContain("북미 31.00%");
     expect(block).toContain("합계 100");
     expect(block).toContain("평균하지 마세요");
     expect(block).toContain("prior를 발명하지 마세요");
-    expect(block).toContain("10%p를 넘게 벗어나면 그 근거가 필요합니다");
+    expect(block).toContain("10.00%p를 넘게 벗어나면 그 근거가 필요합니다");
     expect(block).toContain("인용");
     // 발췌 배정 금지는 그대로 남는다(가짜 정밀도 방지).
     expect(block).toContain("발췌에서 가중치·믹스 값을 배정하는 것은 계속 금지");
@@ -431,7 +431,7 @@ describe("applyRegionPrior — the pipeline computes the deviation, the model ne
     const note = buildReasonReaskNote(app.missingJustification);
     expect(note).toContain("[근거 재요청]");
     expect(note).toContain("북미");
-    expect(note).toContain("10%p를 넘게");
+    expect(note).toContain("10.00%p를 넘게");
   });
 
   test("근거 하한은 길이·정지목록·크기/방향 3규칙이다(§5.4)", () => {

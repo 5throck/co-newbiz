@@ -2,6 +2,7 @@
 // 역량과 대조한 갭 레지스터의 타입·정규화·요약. 레지스터 본체는
 // opportunity.capability_gap_json(마이그레이션 0098)에 저장된다.
 import type { Database } from "bun:sqlite";
+import { formatPct } from "./format.ts";
 //
 // 보유 판정의 근거는 그룹/계열사 프로필(company_profile_version strengths·
 // industryExposure)뿐이다 — 내부(자사 단독) 역량 평가는 후속 보강 사항이며,
@@ -596,7 +597,7 @@ export function readLiveCapabilityCoverage(
         essential !== null && s.coveragePct !== null
           ? Math.round(s.coveragePct * 0.5 + essential * 0.5)
           : s.coveragePct,
-      note: `필요 역량 ${s.total}건 중 판정 ${s.evaluated}건 — 보유율 ${s.coveragePct !== null ? `${s.coveragePct}%` : "—"}, 필수 충족율 ${essential !== null ? `${essential}%` : "—"}`,
+      note: `필요 역량 ${s.total}건 중 판정 ${s.evaluated}건 — 보유율 ${s.coveragePct !== null ? formatPct(s.coveragePct, { unit: "percent" }) : "—"}, 필수 충족율 ${essential !== null ? formatPct(essential, { unit: "percent" }) : "—"}`,
     };
   }
   return { value: null, note: `필요 역량 ${s.total}건 모두 미판정 — 충족도 팩터 미반영` };

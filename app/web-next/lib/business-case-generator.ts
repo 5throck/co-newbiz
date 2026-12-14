@@ -41,6 +41,7 @@ import {
 import { buildSubjectMarketContext } from "./entry-market-context.ts";
 import { anchorCurrencyOfUnitBasis, resolveFxRateForCurrency, resolveLinkedDeclaredUnitBasis } from "./fx.ts";
 import { isGrowthAssumptionKey, type BaseRateWarning } from "../../../db/lib/growth-base-rate.ts";
+import { formatPct } from "./format.ts";
 import { recordFxRateSnapshot } from "../../../db/lib/fx-rate-policy.ts";
 
 import { Y1_INVESTMENT_RATIO_THRESHOLD, ratioGuardTripped, shareUnsourcedNoteFragment } from "./share-guard.ts";
@@ -134,7 +135,7 @@ export const DISP_CAP = 0.25;
 
 const clampDisp = (v: number | null): number | null =>
   v === null || !Number.isFinite(v) ? null : Math.min(DISP_CAP, Math.max(DISP_FLOOR, v));
-const pct1 = (v: number): string => `${(v * 100).toFixed(1)}%`;
+const pct1 = (v: number): string => formatPct(v);
 
 /** Resolve both variants' growth/dispersion parameters for a project.
  *  market.growth: S2 opportunity fact (fallback 5% — pre-Phase-2 behavior
@@ -162,7 +163,7 @@ export function resolveGrowthModel(
   const marketGrowth = entryCtx?.growthRate ?? opp?.growth_rate ?? 0.05;
   const marketGrowthSource =
     entryCtx?.growthRate != null
-      ? `진입시장 성장률 (S2 확정 — ${Math.round(entryCtx.growthRate * 1000) / 10}%)`
+      ? `진입시장 성장률 (S2 확정 — ${formatPct(entryCtx.growthRate)})`
       : opp?.growth_rate != null
         ? "시장 성장률 (opportunity)"
         : "기본값 5% (기회 미입력)";
@@ -1276,7 +1277,7 @@ function year1RevenueOf(inputs: CaseInputs, deltaGrowth: number): { value: numbe
   const bc = inputs.bcParams ?? resolveBusinessCaseParamsDefaults();
   return {
     value: inputs.marketSizeKrwM * bc.captureRate * deltaGrowth,
-    source: `시장규모 × 시장점유율 ${(bc.captureRate * 100).toFixed(1)}% (${bc.captureSource})`,
+    source: `시장규모 × 시장점유율 ${formatPct(bc.captureRate)} (${bc.captureSource})`,
   };
 }
 
@@ -2318,7 +2319,7 @@ export function buildS8JobSpec(
                   expected: 1.0,
                   high: 1 + (inputs.entryMarketFxVolatility ?? 0.1),
                   unit: "index",
-                  source: `환 리스크 지수 — ${inputs.entryMarketFx.currency} 기준 환율 ${inputs.entryMarketFx.rate} ±${Math.round((inputs.entryMarketFxVolatility ?? 0.1) * 100)}% (반복당 상수, fx_basis=index-no-drift)`,
+                  source: `환 리스크 지수 — ${inputs.entryMarketFx.currency} 기준 환율 ${inputs.entryMarketFx.rate} ±${formatPct(inputs.entryMarketFxVolatility ?? 0.1)} (반복당 상수, fx_basis=index-no-drift)`,
                 },
               }
             : {}),
@@ -2328,7 +2329,7 @@ export function buildS8JobSpec(
             unit: "ratio",
             source:
               inputs.targetCostWiring && scenario === "downside"
-                ? `${bc.opexSource} × 타겟코스팅 격차 반영 (+${Math.round((inputs.targetCostWiring.uplift - 1) * 100)}%, REQ-W2-3)`
+                ? `${bc.opexSource} × 타겟코스팅 격차 반영 (+${formatPct(inputs.targetCostWiring.uplift - 1)}, REQ-W2-3)`
                 : bc.opexSource,
           },
           capex_ratio: {
@@ -2490,7 +2491,7 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
       return [
         `### [재무 분석] financial-analyst — 성장 전망 (${SCENARIO_LABEL[ctx.scenario]} · ${VARIANT_LABEL[variant]})`,
         "",
-        `성장 근거: ${eff.growthSource} ${(eff.growth * 100).toFixed(2)}%/년 (시나리오 계수 ×${delta.growth}),`,
+        `성장 근거: ${eff.growthSource} ${formatPct(eff.growth)}/년 (시나리오 계수 ×${delta.growth}),`,
         `변동성 근거: ${eff.dispSource} (sigma ${pct1(eff.disp)} ×${delta.disp}).`,
         ctx.inputs.revenueAnchor
           ? `1차년도 매출은 ${(y1.value / 100).toFixed(1)} 억원 — ${y1.source} 기준, 인수 대상의 기존 매출 규모를 반영한다 (가동률 ${rampUpOf(
@@ -2498,7 +2499,7 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
             )
               .map((v) => v.toFixed(1))
               .join(" → ")}).`
-          : `1차년도 매출은 시장 점유율 ${captureRateOf(ctx.inputs) * 100}% 가정으로 ${(y1.value / 100).toFixed(1)} 억원 (가동률 ${rampUpOf(
+          : `1차년도 매출은 시장 점유율 ${formatPct(captureRateOf(ctx.inputs))} 가정으로 ${(y1.value / 100).toFixed(1)} 억원 (가동률 ${rampUpOf(
               ctx.inputs,
             )
               .map((v) => v.toFixed(1))
@@ -2547,12 +2548,7 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
             : "시나리오 매출 (year-1 앵커)",
           y1.value,
         ],
-        [
-          "opex",
-          "opex",
-          `운영비 (매출의 ${Math.round(opexRatioOf(ctx.inputs) * 100)}%)`,
-          y1.value * opexRatioOf(ctx.inputs),
-        ],
+        ["opex", "opex", `운영비 (매출의 ${formatPct(opexRatioOf(ctx.inputs))})`, y1.value * opexRatioOf(ctx.inputs)],
         s5?.pnl
           ? [
               "capex",
@@ -2570,7 +2566,7 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
             : [
                 "capex",
                 "capex",
-                `설비 투자 (year-1, 매출의 ${Math.round(capexRatioOf(ctx.inputs) * 100)}%)`,
+                `설비 투자 (year-1, 매출의 ${formatPct(capexRatioOf(ctx.inputs))})`,
                 y1.value * capexRatioOf(ctx.inputs),
               ],
       ];
@@ -2597,15 +2593,15 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
       return [
         `### [밸류에이션] valuation-agent — 밸류에이션 모델 (${SCENARIO_LABEL[ctx.scenario]} · ${VARIANT_LABEL[variant]})`,
         "",
-        `확정 WACC ${(ctx.inputs.wacc.value * 100).toFixed(2)}%·회수기간 ${horizonOf(ctx.inputs)}년 기준 NPV ${fmtNpvInteger(npv / 100)} 억원,`,
-        `성장 ${(eff.growth * 100).toFixed(2)}% (${eff.growthSource}) · sigma ${pct1(eff.disp)} (${eff.dispSource}).`,
+        `확정 WACC ${formatPct(ctx.inputs.wacc.value)}·회수기간 ${horizonOf(ctx.inputs)}년 기준 NPV ${fmtNpvInteger(npv / 100)} 억원,`,
+        `성장 ${formatPct(eff.growth)} (${eff.growthSource}) · sigma ${pct1(eff.disp)} (${eff.dispSource}).`,
         `WACC 출처: ${ctx.inputs.wacc.source}${ctx.inputs.waccScope?.scope === "target" ? " · 대상별 세션" : ""}${ctx.inputs.wacc.run_id ? ` (run ${ctx.inputs.wacc.run_id})` : ""}.`,
         ...(exitEvRevenueOf(ctx.inputs) > 0 && ctx.inputs.revenueAnchor
           ? [
               `인수 가격: 대상 매출 ${initInv.source.includes("사용자") ? "× 사용자 확정 배수" : "× 컴프 기본 배수"} = ${fmtNpvInteger(initInv.value / 100)} 억원 (${initInv.source}) — 회수 시점 동일 배수로 처분 가정.`,
             ]
           : []),
-        `IRR ${((irr(flows) ?? 0) * 100).toFixed(1)}% (greenfield-fs step 3). 모델/라인 3건 영속화 (model ${modelId}).`,
+        `IRR ${formatPct(irr(flows) ?? 0)} (greenfield-fs step 3). 모델/라인 3건 영속화 (model ${modelId}).`,
       ].join("\n");
     }
     if (step === "distributional_valuation") {
@@ -2730,12 +2726,12 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
         `### [정량 방법론] quant-methodologist — 분포 밸류에이션 (${SCENARIO_LABEL[ctx.scenario]} · ${VARIANT_LABEL[variant]})`,
         "",
         `시드 ${sim.seed}·${sim.iterations}회 몬테카를로 (ADR-0052 §D.4, 결정론적 재현 가능; 엔진 ${engineMeta.engine} · ${engineMeta.device}):`,
-        `성장 ${(eff.growth * 100).toFixed(2)}% (${eff.growthSource}) · sigma ${pct1(eff.disp)} (${eff.dispSource}).`,
+        `성장 ${formatPct(eff.growth)} (${eff.growthSource}) · sigma ${pct1(eff.disp)} (${eff.dispSource}).`,
         `NPV p05 ${fmtNpvInteger(sim.p05 / 100)} / p50 ${fmtNpvInteger(sim.p50 / 100)} / p95 ${fmtNpvInteger(sim.p95 / 100)} 억원,`,
         `분산(표준편차) ${fmtNpvInteger(sim.std)} 백만원 — 지점 추정+서술 각주 금지, 분위수 영속화 완료 (valuation_simulation 3행).`,
         ...(xcheck
           ? [
-              `구조 교차검증 (페이드 DCF ${xcheck.horizon}년 — 성장 ${pct1(eff.growth)} → ${pct1(xcheck.terminalGrowth)} 선형 수렴, 동일 배수 처분): NPV ${(xcheck.npv / 100).toFixed(1)} 억원 · IRR ${xcheck.irr != null ? (xcheck.irr * 100).toFixed(1) : "—"}% — 기본 구조 p50 대비 ${xcheck.npv >= sim.p50 ? "+" : ""}${(((xcheck.npv - sim.p50) / Math.abs(sim.p50)) * 100).toFixed(1)}% (두 표준 구조의 일치/괴리가 성장-배수 가정의 일관성 신호).`,
+              `구조 교차검증 (페이드 DCF ${xcheck.horizon}년 — 성장 ${pct1(eff.growth)} → ${pct1(xcheck.terminalGrowth)} 선형 수렴, 동일 배수 처분): NPV ${(xcheck.npv / 100).toFixed(1)} 억원 · IRR ${xcheck.irr != null ? formatPct(xcheck.irr) : "—"} — 기본 구조 p50 대비 ${xcheck.npv >= sim.p50 ? "+" : ""}${formatPct((xcheck.npv - sim.p50) / Math.abs(sim.p50))} (두 표준 구조의 일치/괴리가 성장-배수 가정의 일관성 신호).`,
             ]
           : []),
       ].join("\n");

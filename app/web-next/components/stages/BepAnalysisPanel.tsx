@@ -11,7 +11,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { EChartsOption } from "echarts";
 import { api } from "../../lib/api.ts";
 import { useChartTheme } from "../../lib/echarts-theme.ts";
-import { formatNumber } from "../../lib/format.ts";
+import { formatNumber, formatPct } from "../../lib/format.ts";
 import { EChart } from "../EChart.tsx";
 
 interface YearRow {
@@ -237,7 +237,7 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
           {BASIS_LABEL(tr)[table.basis]})
         </h4>
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
-          {t("yearTheFirstYearCumulative")} {(table.wacc * 100).toFixed(2)}
+          {t("yearTheFirstYearCumulative")} {formatPct(table.wacc, { unit: "ratio", suffix: "" })}
           {t("discountBasis")}
         </p>
         <ul className="flex flex-wrap gap-2 list-none m-0 p-0" aria-label={t("bepSummary")}>
@@ -275,7 +275,7 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
             {tc("krwMillionUnit")}
           </li>
           {table.irrValue != null && (
-            <li className="status-chip status-not-started">IRR: {(table.irrValue * 100).toFixed(1)}%</li>
+            <li className="status-chip status-not-started">IRR: {formatPct(table.irrValue)}</li>
           )}
         </ul>
         {brepRevYear ? (
@@ -376,5 +376,5 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
 }
 
 function safeMarginText(m: number | null, t: TranslatorFn): string {
-  return m !== null && Number.isFinite(m) ? t("safetyMarginP1", { p1: (m * 100).toFixed(1) }) : "";
+  return m !== null && Number.isFinite(m) ? t("safetyMarginP1", { p1: formatPct(m) }) : "";
 }

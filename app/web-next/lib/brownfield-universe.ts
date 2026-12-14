@@ -18,6 +18,7 @@
 //   4. unset — honest labels per gate-brief §9.4; no anchor is quoted.
 import type { Database } from "bun:sqlite";
 import rules from "./universe-direction-rules.json";
+import { formatPct } from "./format.ts";
 import type { CiteField, EvidenceItem, EvidenceKind, Grade } from "./universe-direction.ts";
 
 /** The market_sizing_version columns the S6 draft reads: version identity,
@@ -226,7 +227,7 @@ export function s1StructureLines(payload: string): string[] {
   // 지역 믹스: code + share%.
   const regions = (m.regions ?? []).filter((r) => r.weight != null);
   if (regions.length > 0) {
-    lines.push(`지역 믹스: ${regions.map((r) => `${r.code} ${r.weight}%`).join(" · ")}`);
+    lines.push(`지역 믹스: ${regions.map((r) => `${r.code} ${formatPct(r.weight, { unit: "percent" })}`).join(" · ")}`);
   }
   // 가치사슬 위치: chainGrade + chainDirection (an S6-declared input —
   // flow.spec S6 inputs include 시장 정의·가치사슬 구조).
@@ -565,29 +566,34 @@ export function buildUniverseEvidenceCatalog(
         ? bottomUp * 100
         : null;
     if (trendPct !== null) {
-      add("s1_trend_cagr", `Trend-extension CAGR ${fmt(trendPct)}% (past growth extended, bottom-up)`, vGrade, {
-        raw: [trendPct / 100],
-        support: `${fmt(trendPct)}%`,
-      });
+      add(
+        "s1_trend_cagr",
+        `Trend-extension CAGR ${formatPct(trendPct, { unit: "percent" })} (past growth extended, bottom-up)`,
+        vGrade,
+        {
+          raw: [trendPct / 100],
+          support: formatPct(trendPct, { unit: "percent" }),
+        },
+      );
     }
     const topDown = m.consistency?.topDownCagr;
     if (isNum(topDown)) {
       const src = m.consistency?.source?.label;
-      add("s1_topdown_cagr", `Top-down CAGR ${fmt(topDown * 100)}%${src ? ` (${src})` : ""}`, vGrade, {
+      add("s1_topdown_cagr", `Top-down CAGR ${formatPct(topDown)}${src ? ` (${src})` : ""}`, vGrade, {
         raw: [topDown],
-        support: `${fmt(topDown * 100)}%`,
+        support: formatPct(topDown),
       });
     }
     const ef = m.externalForecast;
     if (ef && isNum(ef.marketSize) && isNum(ef.targetYear)) {
-      const cagrPart = isNum(ef.cagr) ? `, CAGR ${fmt(ef.cagr * 100)}%` : "";
+      const cagrPart = isNum(ef.cagr) ? `, CAGR ${formatPct(ef.cagr)}` : "";
       add(
         "s1_external_forecast",
         `External forecast ${ef.sourceLabel ?? "source"}: ${ef.targetYear} $${fmt(ef.marketSize)}B${cagrPart}`,
         vGrade,
         {
           raw: isNum(ef.cagr) ? [ef.cagr] : [],
-          ...(isNum(ef.cagr) ? { support: `${fmt(ef.cagr * 100)}%` } : {}),
+          ...(isNum(ef.cagr) ? { support: formatPct(ef.cagr) } : {}),
         },
       );
     }
@@ -619,7 +625,10 @@ export function buildUniverseEvidenceCatalog(
     }
     const regions = (m.regions ?? []).filter((r) => r.weight != null);
     if (regions.length > 0)
-      add("s1_region_mix", `Region mix: ${regions.map((r) => `${r.code} ${r.weight}%`).join(" · ")}`);
+      add(
+        "s1_region_mix",
+        `Region mix: ${regions.map((r) => `${r.code} ${formatPct(r.weight, { unit: "percent" })}`).join(" · ")}`,
+      );
     const segs = m.segments ?? [];
     if (segs.length > 0) {
       const shown = segs.slice(0, 6).map((s) => s.label);

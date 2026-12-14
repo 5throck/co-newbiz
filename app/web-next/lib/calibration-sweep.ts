@@ -15,6 +15,7 @@ import type { getDb } from "../../../db/client.ts";
 type Db = ReturnType<typeof getDb>;
 import { appendAudit } from "../../../db/lib/access-control.ts";
 import { CONVERGENCE_GOAL_PCT } from "./market-reference-staleness.ts";
+import { formatPct } from "./format.ts";
 
 /** 스윕 판정선 — 수렴 목표선 한 줄로 통일되었다(design
  * 2026-11-13-calibration-loop-convergence §3.1·§3.2): 격차 < 목표선이면 수렴.
@@ -377,7 +378,7 @@ export function runCalibrationSweep(
     verdict,
     message:
       verdict === "feasible"
-        ? `수용 드라이버 조합 중 ${Math.round(summary.feasible_ratio * 100)}%가 목표선(${CONVERGENCE_GOAL_PCT}%) 이내로 수렴 가능합니다 — 다음 재분석 제약으로 반영할 조합을 검토하세요.`
+        ? `수용 드라이버 조합 중 ${formatPct(summary.feasible_ratio)}가 목표선(${formatPct(CONVERGENCE_GOAL_PCT, { unit: "percent" })}) 이내로 수렴 가능합니다 — 다음 재분석 제약으로 반영할 조합을 검토하세요.`
         : `수용 드라이버 조합만으로는 목표선 도달이 어렵습니다 — 제안 추가·참조 재검토를 검토하세요.`,
     our_cagr_pct: input.ourCagrPct,
     external_cagr_pct: input.externalCagrPct,

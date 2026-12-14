@@ -17,6 +17,7 @@ import {
   type DartFinancials,
 } from "../lib/dart-client.ts";
 import { completeOrFallback, isLlmConfigured } from "./llm.ts";
+import { PCT_EMPTY, formatPct } from "./format.ts";
 import {
   isWebResearchConfigured,
   providerFailureCauses,
@@ -331,7 +332,7 @@ export function normalizeSwotItems(v: unknown, cap = 5): NormalizedSwotItems {
 function dartFinancialBlock(dart: DartFinancials, fa: FinancialAnalysis): string {
   if (!dart.found) return "";
   const num = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
-  const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${(v * 100).toFixed(1)}%`);
+  const pct = (v: number | null | undefined) => (v === null || v === undefined ? PCT_EMPTY : formatPct(v));
   const parts: string[] = [];
   for (const key of ["revenue", "operatingProfit", "netIncome"] as const) {
     const s = fa.series.find((x) => x.key === key);

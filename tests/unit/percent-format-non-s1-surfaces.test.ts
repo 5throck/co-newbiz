@@ -147,7 +147,6 @@ const SWEPT: Array<[file: string, unit: "ratio" | "percent", why: string]> = [
   ["app/projects/[id]/comp-parity/page.tsx", "percent", "gap_pct is a percent-point difference"],
   ["app/projects/[id]/agent-runs/page.tsx", "percent", "agreement_pct is stored 0..100"],
   ["app/projects/[id]/debt/page.tsx", "percent", "instrument rate is percent; headroom is a fraction"],
-  ["app/projects/[id]/pmi/page.tsx", "percent", "run_rate_bp stays basis points in storage"],
   ["app/projects/[id]/backtest/page.tsx", "percent", "*_deviation_pct is stored in percentage points"],
   ["components/wacc/WaccPanel.tsx", "ratio", "WACC components are fractions, reference rows are percent"],
   ["components/wacc/DerivationTable.tsx", "ratio", "derivation step results are fractions"],
@@ -166,12 +165,23 @@ describe("swept surfaces route every percentage through the shared helper", () =
     });
   }
 
+  test("the pmi page delegates its basis-point display to the one lib helper", () => {
+    // The page has no percentage arithmetic of its own: `bpToPercent`
+    // (lib/post-management-view.ts, backed by `formatBp`) owns the bp -> percent
+    // step and states `unit: "percent"` there, so the screen cannot drift.
+    const src = read("app/projects/[id]/pmi/page.tsx");
+    expect(src).toContain('import { bpToPercent } from "../../../../lib/post-management-view.ts"');
+    expect(src).not.toMatch(/\*\s*100/);
+    expect(src).not.toMatch(/toFixed\(/);
+    const helper = read("lib/post-management-view.ts");
+    expect(helper).toContain("formatBp(bp)");
+  });
+
   test("the pre-scaled fields declare unit percent rather than a silent ×100", () => {
     for (const file of [
       "app/projects/[id]/customer-coc/page.tsx",
       "app/projects/[id]/comp-parity/page.tsx",
       "app/projects/[id]/agent-runs/page.tsx",
-      "app/projects/[id]/pmi/page.tsx",
       "app/projects/[id]/backtest/page.tsx",
     ]) {
       expect(read(file)).toContain('unit: "percent"');

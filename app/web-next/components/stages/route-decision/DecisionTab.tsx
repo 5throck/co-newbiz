@@ -5,6 +5,7 @@ import { ParamTable } from "../../ui.tsx";
 import { OVERRIDDEN_SUBS } from "./constants.ts";
 import { DecisionHistory } from "./DecisionHistory.tsx";
 import { resolveLabelTokens, SUB_TRACK_KEY, subTrackLabelKey } from "../../../lib/label-keys.ts";
+import { formatPct } from "../../../lib/format.ts";
 import type { RouteDecisionStageState } from "./useRouteDecision.ts";
 import type { OpportunityRow } from "./types.ts";
 import { useTranslations } from "next-intl";
@@ -59,7 +60,7 @@ export function DecisionTab({ ctx, selected }: { ctx: RouteDecisionStageState; s
             rows={[
               {
                 label: t("market"),
-                value: `${selected.market_scope ?? "—"}${selected.market_size_krw_m ? t("sizeP1KrwMillions", { p1: selected.market_size_krw_m.toLocaleString() }) : ""}${selected.growth_rate !== null ? ` · CAGR ${(selected.growth_rate * 100).toFixed(1)}%` : ""}`,
+                value: `${selected.market_scope ?? "—"}${selected.market_size_krw_m ? t("sizeP1KrwMillions", { p1: selected.market_size_krw_m.toLocaleString() }) : ""}${selected.growth_rate !== null ? ` · CAGR ${formatPct(selected.growth_rate)}` : ""}`,
               },
               { label: t("discoveryEvidence"), value: selected.rationale ?? "—" },
             ]}
