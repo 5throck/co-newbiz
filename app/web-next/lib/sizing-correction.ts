@@ -127,6 +127,20 @@ const KIND_LABEL_EN: Record<MatrixCorrectionChange["kind"], string> = {
 /** 성장률 소수를 기록·문구에 쓰는 표기(소수 4자리, 예: 0.081). */
 const rate = (v: number): number => Math.round(v * 1e6) / 1e6;
 
+/**
+ * 저장 문면에 쓰는 수 표기 — **저장 값은 바꾸지 않고 표기만** 걷어낸다.
+ *
+ * 요청은 화면이 계산한 수를 그대로 실어 보낼 수 있다(12 × 1.2 =
+ * 14.399999999999999). 그 수를 문장에 그대로 넣으면 저장된 변경 기록·changelog·
+ * 권역 노트가 사람이 넣지 않은 잔여를 인용한다. 값(앵커·가중치 %·믹스 %)은 저장
+ * 단위와 같은 `round3`으로, 성장률은 `rate`(소수 6자리)로 적는다.
+ */
+const shown = (v: number | undefined, kind: MatrixCorrectionChange["kind"]): string => {
+  // 밴드 제거는 `to`가 없고 두 호출부 모두 앞에서 반환한다 — 방어적 표기일 뿐이다.
+  if (!isFiniteNumber(v)) return "—";
+  return String(kind === "cagr" ? rate(v) : round3(v));
+};
+
 /** 변경 하나를 사람이 읽는 한 조각으로 — changelog·권역 노트가 같은 표기를 쓴다. */
 function changePart(c: MatrixCorrectionChange): string {
   // 제거는 "무엇이 없어졌나"를 적는다 — 뒤에 오는 값이 없으므로 화살표를 쓰지 않는다.
@@ -138,7 +152,7 @@ function changePart(c: MatrixCorrectionChange): string {
   }
   const where =
     c.kind === "weight" ? `${c.region} ` : c.kind === "mix" || c.kind === "cagr" ? `${c.region}/${c.segment} ` : "";
-  return `${where}${KIND_LABEL[c.kind]} ${c.from} → ${c.to}`;
+  return `${where}${KIND_LABEL[c.kind]} ${shown(c.from, c.kind)} → ${shown(c.to, c.kind)}`;
 }
 
 /** 권역 근거 열에 붙는 조각 — 권역 이름은 그 행이 이미 말하므로 뺀다. */
@@ -149,7 +163,24 @@ function notePart(c: MatrixCorrectionChange): string {
   if (c.kind === "band" && c.band?.to) {
     return `${KIND_LABEL.band} ${c.segment} ${rate(c.band.from.down)}~${rate(c.band.from.up)} → ${rate(c.band.to.down)}~${rate(c.band.to.up)}`;
   }
-  return `${KIND_LABEL[c.kind]} ${c.segment ? `${c.segment} ` : ""}${c.from} → ${c.to}`;
+  return `${KIND_LABEL[c.kind]} ${c.segment ? `${c.segment} ` : ""}${shown(c.from, c.kind)} → ${shown(c.to, c.kind)}`;
+}
+
+/**
+ * 재정규화로 **움직인** 권역의 근거 열에 붙는 조각 (design §5.6, 수치 검토 2026-12-14).
+ *
+ * 재정규화는 편집 대상이 아닌 권역의 가중치·믹스를 옮긴다. 그 행의 `adjustment`는
+ * 모델이 **보정 전** 수치를 인용해 쓴 문장이므로, 아무것도 덧붙이지 않으면 표는 바뀐
+ * 수와 옛 수를 설명하는 문장을 나란히 보여준다 — §5.6이 금지하는 "보정 전 숫자를
+ * 설명하는 문장"이 남는 자리가 정확히 이 행이다. 값을 넣은 것은 여전히 모델이므로
+ * `valueOrigin`은 바꾸지 않고(폴백 칩도 그대로), **왜 움직였는지**만 적는다.
+ */
+function renormalizedPart(
+  c: MatrixCorrectionChange,
+  x: { region: string; segment?: string; from: number; to: number },
+): string {
+  const label = c.kind === "mix" ? `${KIND_LABEL.mix} ${x.segment ?? ""}`.trim() : KIND_LABEL.weight;
+  return `재정규화로 ${label} ${shown(x.from, c.kind)} → ${shown(x.to, c.kind)} (${c.region} ${KIND_LABEL[c.kind]} 보정)`;
 }
 
 /**
@@ -607,6 +638,16 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
       .filter((c) => c.kind !== "anchor" && c.kind !== "band" && c.kind !== "band_remove" && c.region)
       .map((c) => c.region as string),
   );
+  // 재정규화로 움직인 권역 — 편집 대상이 아니어도 근거 열이 **왜** 움직였는지 말해야 한다
+  // (§5.6, 수치 검토 2026-12-14). 기록에 실린 `renormalized[]`가 곧 그 목록이다.
+  const movedNotes = new Map<string, string[]>();
+  for (const c of changeRecord) {
+    for (const x of c.renormalized ?? []) {
+      const list = movedNotes.get(x.region) ?? [];
+      list.push(renormalizedPart(c, x));
+      movedNotes.set(x.region, list);
+    }
+  }
   const regions = base.regions.map((r) => {
     const next: SizingMatrix["regions"][number] = {
       ...r,
@@ -618,7 +659,7 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
     };
     // §5.6 — 사람이 실제 수치를 넣은 권역은 더 폴백이 아니다("user").
     if (touched.has(r.code)) next.valueOrigin = "user";
-    const parts = changeRecord.filter((c) => c.region === r.code).map(notePart);
+    const parts = [...changeRecord.filter((c) => c.region === r.code).map(notePart), ...(movedNotes.get(r.code) ?? [])];
     if (parts.length) next.adjustment = appendRegionNote(r.adjustment ?? "", parts, date, req.reason);
     return next;
   });
