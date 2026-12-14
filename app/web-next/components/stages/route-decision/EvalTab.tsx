@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ColGroup } from "../../ui.tsx";
 import { HELD_STATUS_CHIP, HELD_STATUS_LABEL, NECESSITY_LABEL, NECESSITY_UNSET_LABEL, gapSourceLabel, type GapHeldStatus, type GapNecessity } from "../../../lib/capability-gap.ts";
 import { CAPABILITY_REG_COL_PCT, SCORE_LABEL } from "./constants.ts";
+import { formatPct } from "../../../lib/format.ts";
 import type { RouteDecisionStageState } from "./useRouteDecision.ts";
 import type { OpportunityRow } from "./types.ts";
 import { useTranslations } from "next-intl";
@@ -63,7 +64,7 @@ export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selec
                       <span className="status-chip status-amber">{t("partiallyHeld")} <strong className="ml-1">{advisory.capabilityGap.partial}{tc("countUnit")}</strong></span>
                       <span className="status-chip status-not-started">{t("notHeld")} <strong className="ml-1">{advisory.capabilityGap.none}{tc("countUnit")}</strong></span>
                       {advisory.capabilityGap.coveragePct !== null && (
-                        <span className="status-chip status-not-started">{t("holdingRate")} <strong className="ml-1">{advisory.capabilityGap.coveragePct}%</strong></span>
+                        <span className="status-chip status-not-started">{t("holdingRate")} <strong className="ml-1">{formatPct(advisory.capabilityGap.coveragePct, { unit: "percent" })}</strong></span>
                       )}
                     </div>
                     {(advisory.capabilityGap.largeGapRows?.length ?? 0) > 0 && (

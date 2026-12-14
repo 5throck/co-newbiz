@@ -60,9 +60,8 @@ describe("absorbed lib formatters keep ko output", () => {
     expect(fmtNpvEok(239_412, "ko")).toBe("2,394억원");
   });
   test("post-management-view", () => {
-    expect(bpToPercent(1250)).toBe("12.5%");
-    expect(bpToPercent(1250, "ko")).toBe("12.5%");
-    expect(retentionText(87.5, "ko")).toBe("87.5%");
+    expect(bpToPercent(1250)).toBe("12.50%");
+    expect(retentionText(87.5)).toBe("87.50%");
   });
   test("execution-baseline-view fmtMoney", () => {
     expect(fmtMoney(10030.133473)).toBe("10,030.1");

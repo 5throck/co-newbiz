@@ -21,6 +21,7 @@ interface ScoreFactorView {
 
 import { FINANCIAL_CAPACITY_PARAMS, MARKET_ATTRACTIVENESS_CURVE, SYNERGY_FACTOR_WEIGHTS } from "../../../lib/scoring-weights.ts";
 import { TranslatorFn } from "../../../i18n/config.ts";
+import { formatPct } from "../../../lib/format.ts";
 import { useTranslations } from "next-intl";
 
 export interface ScoreConfirmedInfo {
@@ -29,7 +30,7 @@ export interface ScoreConfirmedInfo {
   by: string | null;
 }
 
-const pct = (v: number) => `${Math.round(v * 100)}%`;
+const pct = (v: number) => formatPct(v);
 const CURVE = MARKET_ATTRACTIVENESS_CURVE;
 const F = FINANCIAL_CAPACITY_PARAMS;
 
@@ -99,7 +100,7 @@ export function SynergyScoreEvidence({ factors, recommendedScore, confirmed, rat
   const hasCapabilityFactor = breakdown.some((f) => f.key === "capability_coverage");
   const legacyScheme = hasStored && !hasCapabilityFactor;
   const storedWeightsText = usable
-    .map((f) => `${f.label} ${Math.round(f.weight * 100)}%`)
+    .map((f) => `${f.label} ${formatPct(f.weight)}`)
     .join(" · ");
 
   return (
@@ -137,7 +138,7 @@ export function SynergyScoreEvidence({ factors, recommendedScore, confirmed, rat
                 <tr key={f.key} className={f.value === null ? "text-[color:var(--muted-fg)]" : ""}>
                   <td className="font-semibold">{f.label}</td>
                   <td className="mono-num">{f.value !== null ? f.value.toFixed(0) : "—"}</td>
-                  <td className="mono-num">{f.value !== null ? `${Math.round(f.weight * 100)}%` : tc("exclude")}</td>
+                  <td className="mono-num">{f.value !== null ? formatPct(f.weight) : tc("exclude")}</td>
                   <td className="mono-num">{f.value !== null ? (f.value * f.weight).toFixed(1) : "—"}</td>
                   <td className="text-[color:var(--muted-fg)]">{f.note}</td>
                 </tr>
@@ -156,7 +157,7 @@ export function SynergyScoreEvidence({ factors, recommendedScore, confirmed, rat
               <tr className="font-semibold">
                 <td>{t("ruleWeightedSum")}</td>
                 <td />
-                <td className="mono-num">{Math.round(usable.reduce((s, f) => s + f.weight, 0) * 100)}%</td>
+                <td className="mono-num">{formatPct(usable.reduce((s, f) => s + f.weight, 0))}</td>
                 <td className="mono-num">{ruleSum.toFixed(1)} → {ruleScore}{t("pt")}</td>
                 <td className="text-[color:var(--muted-fg)]">{t("contributionSumRuleScore")}</td>
               </tr>
@@ -170,7 +171,7 @@ export function SynergyScoreEvidence({ factors, recommendedScore, confirmed, rat
       )}
       {capabilityCoverage != null && (
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1 mb-0">
-          {t("requiredCapabilityFulfillment2")} {capabilityCoverageNote ?? `${capabilityCoverage}%`}
+          {t("requiredCapabilityFulfillment2")} {capabilityCoverageNote ?? formatPct(capabilityCoverage, { unit: "percent" })}
         </p>
       )}
       {/* 권고 도출 단계: 규칙 가중합 → (LLM 보정) → 권고 — 등식이 화면에서 닫힌다 */}

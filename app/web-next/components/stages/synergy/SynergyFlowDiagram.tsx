@@ -5,6 +5,7 @@
 // → 필요 역량(레지스터) → 시너지 점수(판정) 흐름을 한 눈에 보여 주고, 각 노트
 // 클릭 시 해당 탭으로 이동한다. 데이터는 ctx에서 산출 — 신규 조회 없음.
 import { useCallback } from "react";
+import { formatPct } from "../../../lib/format.ts";
 import { useTranslations } from "next-intl";
 
 export interface FlowDiagramData {
@@ -25,7 +26,7 @@ export function SynergyFlowDiagram({ data, activeTab, onJump }: {
   const nodes: Array<{ key: "linkage" | "shortlist" | "capability" | "decision"; title: string; value: string; tone: string }> = [
     { key: "linkage", title: t("linkedSynergy"), value: t("p1CandidateS", { p1: data.linkageCount }), tone: activeTab === "linkage" ? "diagram-node-active" : "" },
     { key: "shortlist", title: t("prioritySynergy"), value: t("p1Selected", { p1: data.shortlistCount }), tone: activeTab === "shortlist" ? "diagram-node-active" : "" },
-    { key: "capability", title: tc("requiredCapability"), value: data.capabilityRows > 0 ? t("p1HoldingRateP2", { p1: data.capabilityRows, p2: data.capabilityCoveragePct != null ? data.capabilityCoveragePct + "%" : tc("unjudged") }) : t("noRegister"), tone: activeTab === "capability" ? "diagram-node-active" : "" },
+    { key: "capability", title: tc("requiredCapability"), value: data.capabilityRows > 0 ? t("p1HoldingRateP2", { p1: data.capabilityRows, p2: data.capabilityCoveragePct != null ? formatPct(data.capabilityCoveragePct, { unit: "percent" }) : tc("unjudged") }) : t("noRegister"), tone: activeTab === "capability" ? "diagram-node-active" : "" },
     { key: "decision", title: t("synergyScore"), value: data.synergyScore != null ? t("p1PtP2", { p1: data.synergyScore, p2: data.scoreConfirmed ? tc("confirmed") : tc("recommendation") }) : t("notComputed"), tone: activeTab === "decision" ? "diagram-node-active" : "" },
   ];
   const jump = useCallback((k: "linkage" | "shortlist" | "capability" | "decision") => () => onJump(k), [onJump]);

@@ -53,9 +53,9 @@ describe("ramp-up reference evidence", () => {
     expect(Object.keys(TRANSITION_HELP_KEY).sort()).toEqual(Object.keys(TRANSITION_DECISION_KEY).sort());
   });
   test("number helpers", () => {
-    expect(bpToPercent(1250)).toBe("12.5%");
+    expect(bpToPercent(1250)).toBe("12.50%");
     expect(retentionText(null)).toBe("—");
-    expect(retentionText(87.5)).toBe("87.5%");
+    expect(retentionText(87.5)).toBe("87.50%");
   });
 });
 

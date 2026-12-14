@@ -419,7 +419,7 @@ describe("labels", () => {
     );
     const ratio = labels.s5SourceLineParts("ratio", null, ratios);
     expect(tr(ratio.key, ratio.params)).toContain("S5와 연결 안 됨 — S5에 가져올 계획이 없어 비율 추정을 사용합니다");
-    expect(tr(ratio.key, ratio.params)).toContain("운영비 60%, 설비투자 10%, year-0 = 매출의 50%");
+    expect(tr(ratio.key, ratio.params)).toContain("운영비 60.00%, 설비투자 10.00%, year-0 = 매출의 50.00%");
     const copy = labels.s5SourceLineParts("copy", null, ratios);
     expect(tr(copy.key, copy.params)).toContain("복사본 사용 중");
   });

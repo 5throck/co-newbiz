@@ -7,7 +7,7 @@ import { getLatestConfirmedInvestmentSimulationRun } from "../../../db/repositor
 import { sourceOpportunityOf } from "./capability-attainability.ts";
 import { s5SimStatusForProject, type S5SimStaleReason, type S5SimState } from "./investment-simulation-s8.ts";
 import type { SimulationResults, TornadoKey } from "./investment-simulation.ts";
-import { formatInteger, type Locale } from "./format.ts";
+import { formatInteger, formatPct, type Locale } from "./format.ts";
 
 export const INVEST_UNCERTAINTY_LABEL = "시뮬레이션 산출물(제안) - 게이트·등급·채택에 영향 없음";
 export const INVEST_UNCERTAINTY_NONE_LINE = "투자 불확실성: 확정된 S5 투자 시뮬레이션이 없습니다 - 참고 정보이며 차단하지 않습니다";
@@ -78,8 +78,8 @@ export function investUncertaintyBriefText(v: InvestUncertaintyView, locale: Loc
   if (!v.hasRun || !v.run || !v.total) return INVEST_UNCERTAINTY_NONE_LINE;
   const parts = [
     `총 투자비 p50 ${fmt(v.total.p50, locale)} / p95 ${fmt(v.total.p95, locale)} 백만원`,
-    v.exceed ? `예산 상한 ${fmt(v.exceed.envelopeKrwM, locale)} 백만원 초과 확률 ${(v.exceed.probability * 100).toFixed(1)}%` : "",
-    v.topSensitivities.length > 0 ? `주요 민감도 ${v.topSensitivities.map((t) => `${t.label} ${(t.share * 100).toFixed(0)}%`).join(", ")}` : "",
+    v.exceed ? `예산 상한 ${fmt(v.exceed.envelopeKrwM, locale)} 백만원 초과 확률 ${formatPct(v.exceed.probability)}` : "",
+    v.topSensitivities.length > 0 ? `주요 민감도 ${v.topSensitivities.map((t) => `${t.label} ${formatPct(t.share)}`).join(", ")}` : "",
     v.npv.state === "stale" ? "NPV 분포 투자 불확실성 반영: 재평가 필요" : v.npv.includes ? "NPV 분포에 투자 불확실성 반영" : "NPV 분포에 투자 불확실성 미반영",
   ].filter(Boolean);
   return `${parts.join(" · ")} (S5 확정 실행 ${v.run.hash.slice(0, 12)}, 확정 ${v.run.confirmedBy ?? "-"} @ ${(v.run.confirmedAt ?? "").slice(0, 10)}) - ${INVEST_UNCERTAINTY_LABEL}`;

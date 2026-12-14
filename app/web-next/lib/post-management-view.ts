@@ -7,7 +7,7 @@
 // consumers resolve with the ROOT translator via resolveI18n(). Form-validation and
 // server-error surfaces stay Korean for now (INTERIM, baseline).
 import type { BaselineVarianceView } from "./baseline-variance.ts";
-import { formatNumber, formatPercent, type Locale } from "./format.ts";
+import { PCT_EMPTY, formatBp, formatPct } from "./format.ts";
 import { kt, rt, type I18nText } from "./execution-baseline-view.ts";
 
 export type { BaselineVarianceView };
@@ -132,10 +132,11 @@ export const GOAL_DIRECTION_LABEL: Record<string, string> = { gte: "이상", lte
 
 export const goalDirectionText = (d: string) => GOAL_DIRECTION_LABEL[d] ?? d;
 
-/** run_rate_bp (basis points) as a percentage string. */
-export const bpToPercent = (bp: number, locale: Locale | string = "ko") => formatPercent(bp / 10_000, locale, { maximumFractionDigits: 2 });
+/** run_rate_bp (basis points) as a percentage string — the ONE basis-point display. */
+export const bpToPercent = (bp: number) => formatBp(bp);
 
-export const retentionText = (pct: number | null, locale: Locale | string = "ko") => (pct === null ? "—" : `${formatNumber(pct, locale, { maximumFractionDigits: 1 })}%`);
+/** Retention rate, already stored in percentage points — `unit: "percent"`, not a ratio. */
+export const retentionText = (pct: number | null) => (pct === null ? PCT_EMPTY : formatPct(pct, { unit: "percent" }));
 
 /** Message for a PMI write that the server refused as not applicable to this track. */
 export function pmiErrorI18n(code: string | undefined, message: string | undefined, fallback: string): I18nText {

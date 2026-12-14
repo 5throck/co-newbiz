@@ -2,6 +2,7 @@
 
 // Split from components/stages/OurCompanyStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import { EChartsCore } from "./constants.ts";
+import { formatPct } from "../../../lib/format.ts";
 import { ColGroup } from "../../ui.tsx";
 
 // 재무 비율 (연도별) 6열 — 연도 + 수치 지표 5열, 균등 배분.
@@ -117,7 +118,7 @@ export function ProfileFinancialsTab({ ctx, profile }: { ctx: OurCompanyStageSta
                           </thead>
                           <tbody>
                             {profile.financialAnalysis.ratios.map((r) => {
-                              const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${(v * 100).toFixed(1)}%`);
+                              const pct = (v: number | null | undefined) => formatPct(v);
                               return (
                                 <tr key={r.year}>
                                   <td className="col-label font-semibold tabular-nums">{r.year}</td>

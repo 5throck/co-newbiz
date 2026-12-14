@@ -13,7 +13,7 @@
 // analyst types a value and cites salarySource. Every proposed value carries a basis string and
 // nothing saves without the person's POST.
 import { sha256Hex } from "./capability-linkage.ts";
-import { formatNumber, type Locale } from "./format.ts";
+import { formatNumber, formatPct, type Locale } from "./format.ts";
 
 export const STAFFING_PLAN_SOURCE = "staffing_plan" as const;
 
@@ -117,7 +117,7 @@ export function normalizeStaffingPlanEntry(raw: unknown, horizon: number): { ok:
   if (endYear === null || endYear < 1 || endYear > horizon) return { ok: false, message: `The staffing plan end year must be within 1..${horizon}.` };
   if (endYear < startYear) return { ok: false, message: "The staffing plan end year cannot precede the start year." };
   const attrition = raw.attritionBackfillPct === undefined || raw.attritionBackfillPct === null ? 0 : intOrNull(raw.attritionBackfillPct);
-  if (attrition === null || attrition < 0 || attrition > MAX_RATE_PCT) return { ok: false, message: `The attrition backfill rate must be in 0..${MAX_RATE_PCT}%.` };
+  if (attrition === null || attrition < 0 || attrition > MAX_RATE_PCT) return { ok: false, message: `The attrition backfill rate must be in 0..${formatPct(MAX_RATE_PCT, { unit: "percent" })}.` };
   const rows: StaffingRow[] = [];
   try {
     raw.rows.forEach((r, i) => {
@@ -142,13 +142,13 @@ export function normalizeStaffingPlanEntry(raw: unknown, horizon: number): { ok:
     let increase = 0;
     if (row.salaryIncreaseRatePct !== undefined && row.salaryIncreaseRatePct !== null && row.salaryIncreaseRatePct !== "") {
       const p = intOrNull(row.salaryIncreaseRatePct);
-      if (p === null || p < 0 || p > MAX_RATE_PCT) throw new RowError(`Row ${n}: the annual raise must be in 0..${MAX_RATE_PCT}%.`);
+      if (p === null || p < 0 || p > MAX_RATE_PCT) throw new RowError(`Row ${n}: the annual raise must be in 0..${formatPct(MAX_RATE_PCT, { unit: "percent" })}.`);
       increase = p;
     }
     let onCost: number | null = null;
     if (row.onCostRatePct !== undefined && row.onCostRatePct !== null && row.onCostRatePct !== "") {
       const p = intOrNull(row.onCostRatePct);
-      if (p === null || p < 0 || p > MAX_RATE_PCT) throw new RowError(`Row ${n}: the premium must be in 0..${MAX_RATE_PCT}% (verify with HR/legal).`);
+      if (p === null || p < 0 || p > MAX_RATE_PCT) throw new RowError(`Row ${n}: the premium must be in 0..${formatPct(MAX_RATE_PCT, { unit: "percent" })} (verify with HR/legal).`);
       onCost = p;
     }
     const quarter = row.hireStartQuarter === undefined || row.hireStartQuarter === null || row.hireStartQuarter === "" ? null : String(row.hireStartQuarter);

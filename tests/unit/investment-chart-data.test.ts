@@ -21,7 +21,7 @@ describe("buildInvestmentChartData", () => {
     expect(d.cumulative).toEqual([300, 350, 400]);
     expect(d.totalKrwM).toBe(400);
   });
-  test("composition shares sum to the total with one-decimal percentages", () => {
+  test("composition shares sum to the total; the display precision is the helper's", () => {
     const d = build([
       line({ category: "capex", period: "lumpsum", amount: 200, amountKrwM: 200 }),
       line({ category: "opex", period: "lumpsum", amount: 100, amountKrwM: 100 }),
@@ -29,8 +29,10 @@ describe("buildInvestmentChartData", () => {
     const capex = d.composition.find((c) => c.category === "capex")!;
     expect(capex.label).toBe("설비투자");
     expect(capex.totalKrwM).toBe(200);
-    expect(capex.percent).toBe(66.7);
-    expect(d.composition.find((c) => c.category === "opex")!.percent).toBe(33.3);
+    // Kept at full precision so the two-decimal display (PCT_DECIMALS) can round it once.
+    expect(capex.percent).toBeCloseTo(66.6667, 3);
+    expect(d.composition.find((c) => c.category === "opex")!.percent).toBeCloseTo(33.3333, 3);
+    expect(d.composition.reduce((sum, c) => sum + c.percent, 0)).toBeCloseTo(100, 6);
     expect(d.composition.find((c) => c.category === "labor")!.percent).toBe(0);
   });
   test("staffing-derived labour is inside the labour stack and reported separately", () => {

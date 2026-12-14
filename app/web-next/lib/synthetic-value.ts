@@ -2,6 +2,8 @@
 // facts, and degenerate values (CAGR -100%, $0 from empty inputs) must say "산정 불가" instead.
 // Pure helpers shared by the S1/S2 screens and the insights API.
 
+import { formatPct } from "./format.ts";
+
 export const SYNTHETIC_BADGE_TEXT = "합성 추정 (검증 안 됨)";
 export const NOT_COMPUTABLE_TEXT = "산정 불가";
 
@@ -25,8 +27,9 @@ export function isDegenerateSize(value: number | null | undefined): boolean {
   return value == null || !Number.isFinite(value) || value <= 0;
 }
 
-export function formatPctOrNa(pct: number | null | undefined, digits = 1): string {
-  return isDegeneratePct(pct) ? NOT_COMPUTABLE_TEXT : `${(pct as number).toFixed(digits)}%`;
+/** A non-degenerate percentage, or 산정 불가. Precision comes from the project standard (PCT_DECIMALS). */
+export function formatPctOrNa(pct: number | null | undefined): string {
+  return isDegeneratePct(pct) ? NOT_COMPUTABLE_TEXT : formatPct(pct, { unit: "percent" });
 }
 
 export function formatUsdBOrNa(value: number | null | undefined): string {

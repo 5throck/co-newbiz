@@ -191,7 +191,7 @@ describe("bottomUpCagr unit conversion → market factor (item B + C)", () => {
   test("stored bottomUpCagr 6.9 (pct) → fraction 0.069 → scores on the existing curve (≈43.1)", async () => {
     const { stored, mkt } = await rescoredFactors(sidHealthy);
     expect(mkt.value).toBeCloseTo((6.9 / 100 / 0.08) * 50, 1); // 43.125 — below-midpoint segment
-    expect(mkt.note).toContain("성장률 6.9%");
+    expect(mkt.note).toContain("성장률 6.90%");
     // usable: market 43.125 (w .3) + scope 100 (w .1, direct match) → renormalized 57.34 → 57
     expect(stored.synergyScore).toBe(57);
   });
@@ -206,7 +206,7 @@ describe("bottomUpCagr unit conversion → market factor (item B + C)", () => {
   test("stored bottomUpCagr 0.8 (pct) → 0.008, no longer passed through as a 'fraction' (old: 100/100)", async () => {
     const { mkt } = await rescoredFactors(sidSubOne);
     expect(mkt.value).toBeCloseTo((0.8 / 100 / 0.08) * 50, 5); // 5 — not the old clamp(500)→100
-    expect(mkt.note).toContain("성장률 0.8%");
+    expect(mkt.note).toContain("성장률 0.80%");
   });
 
   test("item B wiring — the >1 heuristic is gone and toCagrFraction is called at both seams", () => {

@@ -78,7 +78,7 @@ describe("(a) uses reconcile to the S8 adopted investment (+/-5%)", () => {
       expect(r.advisories).toEqual([]);
       if (blocks) {
         expect(r.missing).toEqual([blocker("s10.uses_reconcile_adopted_investment")]);
-        expect(r.blockers[0]).toContain("허용 오차 ±5% 초과");
+        expect(r.blockers[0]).toContain("허용 오차 ±5.00% 초과");
       }
     }
   });

@@ -6,6 +6,7 @@
 import { TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import Link from "next/link";
 import type { InvestUncertaintyView } from "../../lib/investment-uncertainty-s8.ts";
+import { formatPct } from "../../lib/format.ts";
 import { useTranslations } from "next-intl";
 
 const CAP = "text-[length:var(--fs-caption)]";
@@ -39,11 +40,11 @@ export function S8InvestUncertaintyBlock({ view }: { view: InvestUncertaintyView
         <>
           <p className={CAP} data-testid="s8-invest-uncertainty-total">
             {t("totalInvestmentP50")} <strong>{fmt(view.total.p50)}</strong> / p95 <strong>{fmt(view.total.p95)}</strong> {tc("krwMillionUnit")}
-            {view.exceed && <span data-testid="s8-invest-uncertainty-exceed"> {t("budgetCap")} {fmt(view.exceed.envelopeKrwM)} {t("probabilityOfExceeding")} {(view.exceed.probability * 100).toFixed(1)}%</span>}
+            {view.exceed && <span data-testid="s8-invest-uncertainty-exceed"> {t("budgetCap")} {fmt(view.exceed.envelopeKrwM)} {t("probabilityOfExceeding")} {formatPct(view.exceed.probability)}</span>}
           </p>
           {view.topSensitivities.length > 0 && (
             <p className={CAP} data-testid="s8-invest-uncertainty-tornado">
-              {t("keySensitivities")} {view.topSensitivities.map((t) => `${t.label} ${(t.share * 100).toFixed(0)}%`).join(" · ")}
+              {t("keySensitivities")} {view.topSensitivities.map((t) => `${t.label} ${formatPct(t.share)}`).join(" · ")}
             </p>
           )}
           {npv.stale && <p className={CAP} role="status" data-testid="s8-invest-uncertainty-stale">{STALE_REASON(tr)[npv.reason ?? ""] ?? ""} {t("resolvedByRegeneratingTheCase")}</p>}

@@ -9,6 +9,7 @@ import { StageTabs } from "../../../../components/StageTabs.tsx";
 import { useTranslations } from "next-intl";
 import { useConfirm } from "../../../../components/crud.tsx";
 import { api } from "../../../../lib/api.ts";
+import { bpToPercent } from "../../../../lib/post-management-view.ts";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
 import { KEY_TALENT_STATUS_KEY } from "../../../../lib/label-keys.ts";
@@ -40,10 +41,6 @@ interface Certification {
 // pmi_key_talent.status allows exactly active | departed_regretted | departed_planned (DB CHECK).
 const TALENT_STATUS_CLASS: Record<string, string> = { active: "status-green", departed_regretted: "status-red", departed_planned: "status-amber" };
 const TALENT_STATUS_ICON: Record<string, string> = { active: "●", departed_regretted: "✕", departed_planned: "◐" };
-
-function bpToPercent(bp: number): string {
-  return `${(bp / 100).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%`;
-}
 
 export default function PmiPage() {
   const tr = useTranslations();

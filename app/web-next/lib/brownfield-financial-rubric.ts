@@ -9,7 +9,7 @@
 // 같은 원칙).
 import type { FinancialAnalysis, FinancialSeries } from "./company-financials.ts";
 import { cagrLegs, type CagrBreakCandidate, type CagrLeg } from "./cagr-legs.ts";
-import { formatNumber, type Locale } from "./format.ts";
+import { formatNumber, formatPct, pctPoints, type Locale } from "./format.ts";
 
 export type FinancialDataRef = "revenue_5y" | "operating_profit_5y" | "net_income_5y" | "debt_5y";
 
@@ -146,8 +146,8 @@ const VERDICT_KO: Record<"pass" | "partial" | "fail", string> = { pass: "충족"
 
 const fmtEok = (v: number, locale: Locale | string = "ko"): string =>
   formatNumber(v, locale, { maximumFractionDigits: 0 });
-const fmtPct = (ratio: number, digits = 1): string => `${(ratio * 100).toFixed(digits)}%`;
-const fmtSignedPct = (ratio: number, digits = 1): string => `${ratio >= 0 ? "+" : ""}${(ratio * 100).toFixed(digits)}%`;
+const fmtPct = (ratio: number): string => formatPct(ratio);
+const fmtSignedPct = (ratio: number): string => formatPct(ratio, { signed: true });
 
 function seriesPoints(
   analysis: FinancialAnalysis,
@@ -187,7 +187,7 @@ function legBasis(
   const yoyText = yoy != null ? fmtSignedPct(yoy) : "—";
   // The cap is only a cap when it bit: on `fail` the sentence says what actually decided.
   // biome-ignore format: keep the sentence on one line — i18n-lint counts Korean lines
-  return `${pointCount}개년 추세 — ${breakPeriod}년 변이점: ${legs.map((leg) => `${leg.fromPeriod}→${leg.toPeriod} 연평균 ${leg.cagr != null ? fmtSignedPct(leg.cagr) : "산출 불가"} (${leg.direction === "up" ? "상승" : leg.direction === "down" ? "하강" : "보합"})`).join(", ")}. 전환점 채택(SSE 감소 ${((accepted?.sseReduction ?? 0) * 100).toFixed(1)}%). 최근 구간 기준 판정(충족 ≥+${cagrPass}%), ${status === "partial" ? "상한 partial" : "상한 미적용"}. 최근 YoY ${yoyText}`;
+  return `${pointCount}개년 추세 — ${breakPeriod}년 변이점: ${legs.map((leg) => `${leg.fromPeriod}→${leg.toPeriod} 연평균 ${leg.cagr != null ? fmtSignedPct(leg.cagr) : "산출 불가"} (${leg.direction === "up" ? "상승" : leg.direction === "down" ? "하강" : "보합"})`).join(", ")}. 전환점 채택(SSE 감소 ${fmtPct(accepted?.sseReduction ?? 0)}). 최근 구간 기준 판정(충족 ≥+${fmtPct(cagrPass / 100)}), ${status === "partial" ? "상한 partial" : "상한 미적용"}. 최근 YoY ${yoyText}`;
 }
 
 /** 재무 빌트인 항목 1건의 판정 초안 — 결정론적. facts·임계값이 같으면 같은 결과. */
@@ -237,7 +237,7 @@ export function draftFinancialVerdict(
             yoy,
             status,
           )
-        : `${pts.length}개년 CAGR ${fmtSignedPct(armCagr)}(충족 ≥+${r.cagrPass}%), 최근 YoY ${yoy != null ? fmtSignedPct(yoy) : "—"}`;
+        : `${pts.length}개년 CAGR ${fmtSignedPct(armCagr)}(충족 ≥+${fmtPct(r.cagrPass / 100)}), 최근 YoY ${yoy != null ? fmtSignedPct(yoy) : "—"}`;
     } else if (split) {
       // Q3/§4.2: a split whose LAST leg has no computable CAGR (endpoint ≤ 0) is judged
       // by that leg's level direction — the same fallback the unsplit branch uses.
@@ -304,7 +304,7 @@ export function draftFinancialVerdict(
         { label: "흑자 연도", value: `${blacks}/${pts.length}개년` },
         ...(margin != null ? [{ label: `최근 ${isOp ? "영업" : "순"}이익률`, value: fmtPct(margin.value) }] : []),
       ],
-      note: `DART 자동초안(수정 가능) — 흑자 ${blacks}/${pts.length}개년, 최근 ${isOp ? "영업" : "순"}이익률 ${margin != null ? fmtPct(margin.value) : "—"}(충족 ≥${r.marginPass}%) → ${VERDICT_KO[status]} 제안`,
+      note: `DART 자동초안(수정 가능) — 흑자 ${blacks}/${pts.length}개년, 최근 ${isOp ? "영업" : "순"}이익률 ${margin != null ? fmtPct(margin.value) : "—"}(충족 ≥${fmtPct(r.marginPass / 100)}) → ${VERDICT_KO[status]} 제안`,
     };
   }
 
@@ -320,7 +320,7 @@ export function draftFinancialVerdict(
   // 자본잠식(자본 ≤ 0)이면 부채비율이 음수·무한(0 나눗셈)으로 나온다 —
   // 수치가 낮거나 커 보여도 판정 근거가 될 수 없다.
   const insolvent = !Number.isFinite(latest.value) || latest.value <= 0;
-  const dispLatest = insolvent ? "산출불가(자본 ≤ 0)" : fmtPct(latest.value, 0);
+  const dispLatest = insolvent ? "산출불가(자본 ≤ 0)" : fmtPct(latest.value);
   let status: "pass" | "partial" | "fail";
   let extra = "";
   if (insolvent) {
@@ -340,10 +340,10 @@ export function draftFinancialVerdict(
     metrics: [
       { label: `최근 부채비율(${latest.year})`, value: dispLatest },
       ...(!insolvent
-        ? [{ label: `기간 변화(${first.year}→)`, value: `${risePp >= 0 ? "+" : ""}${risePp.toFixed(0)}p.p.` }]
+        ? [{ label: `기간 변화(${first.year}→)`, value: pctPoints(risePp, { unit: "percent", signed: true }) }]
         : []),
     ],
-    note: `DART 자동초안(수정 가능) — 최근 부채비율 ${dispLatest}(충족 ≤${r.ratioPass}%), 기간 상승 ${insolvent ? "—" : `${risePp >= 0 ? "+" : ""}${risePp.toFixed(0)}p.p.`}(허용 ≤${r.maxRisePp}p.p.)${extra ? `, ${extra}` : ""} → ${VERDICT_KO[status]} 제안`,
+    note: `DART 자동초안(수정 가능) — 최근 부채비율 ${dispLatest}(충족 ≤${fmtPct(r.ratioPass / 100)}), 기간 상승 ${insolvent ? "—" : pctPoints(risePp, { unit: "percent", signed: true })}(허용 ≤${pctPoints(r.maxRisePp, { unit: "percent" })})${extra ? `, ${extra}` : ""} → ${VERDICT_KO[status]} 제안`,
   };
 }
 

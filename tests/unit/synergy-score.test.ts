@@ -184,7 +184,7 @@ describe("market_attractiveness fail-closed guard (item C)", () => {
     expect(f.value).toBe(100); // 0.36 > 0.35 → curve cap
     // 0.3 renormalized over the usable 0.55 (market + 재무 + 일치도; relatedIndustries 없음)
     expect(f.weight).toBeCloseTo(MARKET_BASE_WEIGHT / 0.55, 5);
-    expect(f.note).toBe("원자력 발전소 핵심 부품 성장률 36.0% → 정규화 100/100");
+    expect(f.note).toBe("원자력 발전소 핵심 부품 성장률 36.00% → 정규화 100/100");
     // existing expected value on the below-midpoint segment (pins the curve)
     expect(computeSynergyScore(baseInputs({
       markets: [{ industry: "유압식 브레이커", cagr: 0.057, relatedIndustries: ["특수강 단조"] }],

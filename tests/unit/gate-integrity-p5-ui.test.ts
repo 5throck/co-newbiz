@@ -26,7 +26,7 @@ describe("KPI view helpers", () => {
     expect(kpiQueryProblem({ from: "2026-10-26", to: "2026-10-28", gate: "", minWrites: "10" })).toBeNull();
   });
   test("rate formatting and null rate", () => {
-    expect(formatRate(0.1234)).toBe("12.3%");
+    expect(formatRate(0.1234)).toBe("12.34%");
     expect(formatRate(null)).toBe("-");
   });
   test("flatten nests and summarises arrays", () => {

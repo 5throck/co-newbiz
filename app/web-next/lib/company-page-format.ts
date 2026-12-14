@@ -2,6 +2,8 @@
 // Pure helpers for /companies/[companyId]: WACC reference value/date formatting
 // and sync error/success guidance. No React, no Date parsing of as_of.
 
+import { formatPct } from "./format.ts";
+
 export interface SyncGuidance { title: string; hint: string }
 
 const BY_CODE: Record<string, SyncGuidance> = {
@@ -35,7 +37,7 @@ export function syncSuccessMessage(s: { inserted: number; unchanged: number; yea
 /** ratio -> "2.85%"; multiple -> "0.85x"; null -> "N/A" (never 0). */
 export function formatWaccValue(value: number | null, unit: "ratio" | "multiple"): string {
   if (value === null || !Number.isFinite(value)) return "N/A";
-  return unit === "ratio" ? `${(value * 100).toFixed(2)}%` : `${value.toFixed(2)}x`;
+  return unit === "ratio" ? formatPct(value) : `${value.toFixed(2)}x`;
 }
 
 /** "2026-09" / "2026-09-30" -> "2026년 9월 기준"; "2025" -> "2025 회계연도 기준"; else raw. */

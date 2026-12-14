@@ -15,6 +15,7 @@ import { buildBreach, familyStatus, type BreachItem, type FamilyStatus } from ".
 import { resolveWaccConfirmation } from "../../../db/lib/wacc-confirmation.ts";
 import { isMandatoryChecklistItem } from "./dd-checklist-tailor.ts";
 import { validateRationale } from "./rationale-check.ts";
+import { formatPct, pctPoints } from "./format.ts";
 import { CODE_FAMILY, buildShadowReport, missingNeeds, pendingEntry, NEED, type SchemaNeed, type MigrationPending, unappliedGateIntegrityMigrations } from "../../../scripts/co-newbiz/gate-integrity-shadow-report.ts";
 
 export const KPI_GATES = ["screening", "pre_fs", "target_screening", "fs", "dd", "entity_ic", "group_ic"] as const;
@@ -143,9 +144,9 @@ export function buildGateIntegrityKpis(db: Database, o: { from: string; to: stri
     const priorMix = mixByGate(priorRows());
     const found: Found = [];
     for (const [g, m] of Object.entries(mix)) {
-      if (m.total >= 10 && (m.go_share ?? 0) > 0.95) found.push(["go_share_high", { gate: g, pct: Math.round(100 * (m.go_share ?? 0)), total: m.total }, `${g}: GO share ${(100 * (m.go_share ?? 0)).toFixed(0)}% over ${m.total} decisions`]);
+      if (m.total >= 10 && (m.go_share ?? 0) > 0.95) found.push(["go_share_high", { gate: g, pct: Math.round(100 * (m.go_share ?? 0)), total: m.total }, `${g}: GO share ${formatPct(m.go_share ?? 0)} over ${m.total} decisions`]);
       const p = priorMix[g];
-      if (p && p.total > 0 && m.go_share !== null && p.go_share !== null && Math.abs(m.go_share - p.go_share) > 0.3) found.push(["go_share_shift", { gate: g, points: Math.round(100 * Math.abs(m.go_share - p.go_share)) }, `${g}: GO share moved ${(100 * Math.abs(m.go_share - p.go_share)).toFixed(0)} points versus the prior 4 weeks`]);
+      if (p && p.total > 0 && m.go_share !== null && p.go_share !== null && Math.abs(m.go_share - p.go_share) > 0.3) found.push(["go_share_shift", { gate: g, points: Math.round(100 * Math.abs(m.go_share - p.go_share)) }, `${g}: GO share moved ${pctPoints(Math.abs(m.go_share - p.go_share))} versus the prior 4 weeks`]);
     }
     const all = Object.values(mix);
     const total = all.reduce((n, m) => n + m.total, 0);
@@ -156,7 +157,7 @@ export function buildGateIntegrityKpis(db: Database, o: { from: string; to: stri
     const div = withAi.filter((r) => r.ai !== r.decision);
     const r = rate(div.length, withAi.length);
     const found: Found = [];
-    if (withAi.length >= 10 && r !== null && (r > 0.4 || r === 0)) found.push(r === 0 ? ["divergence_zero", { total: withAi.length }, "0% divergence over 10 or more decisions"] : ["divergence_high", { pct: Math.round(100 * r) }, `divergence ${(100 * r).toFixed(0)}% above 40%`]);
+    if (withAi.length >= 10 && r !== null && (r > 0.4 || r === 0)) found.push(r === 0 ? ["divergence_zero", { total: withAi.length }, "0% divergence over 10 or more decisions"] : ["divergence_high", { pct: Math.round(100 * r) }, `divergence ${formatPct(r)} above ${formatPct(0.4)}`]);
     add({ id: "G2", name: "AI-vs-human divergence rate", li: false, li_families: [], value: { divergent: div.length, with_recommendation: withAi.length }, numerator: div.length, denominator: withAi.length, rate: r, breach: buildBreach(found) });
   });
   section("G3", "Divergence-reason presence", true, ["divergence"], [NEED.snapshot, NEED.aiColumn], () => {
@@ -201,7 +202,7 @@ export function buildGateIntegrityKpis(db: Database, o: { from: string; to: stri
       } catch { /* unreadable snapshot ignored */ }
     }
     const found: Found = [];
-    for (const [g, p] of Object.entries(per)) { p.share = rate(p.unassessed, p.applicable); if (p.share !== null && p.share > 0.25) found.push(["unassessed_high", { gate: g, pct: Math.round(100 * p.share) }, `${g}: ${(100 * p.share).toFixed(0)}% unassessed`]); }
+    for (const [g, p] of Object.entries(per)) { p.share = rate(p.unassessed, p.applicable); if (p.share !== null && p.share > 0.25) found.push(["unassessed_high", { gate: g, pct: Math.round(100 * p.share) }, `${g}: ${formatPct(p.share)} unassessed`]); }
     const n = Object.values(per).reduce((a, p) => a + p.unassessed, 0);
     const d = Object.values(per).reduce((a, p) => a + p.applicable, 0);
     add({ id: "G5", name: "Unassessed kill-criteria share at GO", li: true, li_families: ["kill_binding", "snapshot_ack"], value: { by_gate: per }, numerator: n, denominator: d, rate: rate(n, d), breach: buildBreach(found) });

@@ -66,11 +66,11 @@ afterAll(() => {
 describe("share label vocabulary", () => {
   test("the unsourced label spells the rate out; the provenance rewrite only touches the bare default", () => {
     expect(sg.SHARE_UN_SOURCED_LABEL).toBe("근거 없는 기본 점유율");
-    expect(sg.shareUnsourcedLabel(0.005)).toBe("근거 없는 기본 점유율 (0.5%)");
+    expect(sg.shareUnsourcedLabel(0.005)).toBe("근거 없는 기본 점유율 (0.50%)");
     expect(sg.isShareUnsourced("기본값")).toBe(true);
     expect(sg.isShareUnsourced("user confirmed")).toBe(false);
     expect(sg.isShareUnsourced(null)).toBe(false);
-    expect(sg.captureSourceLabel("기본값", 0.005)).toBe("근거 없는 기본 점유율 (0.5%)");
+    expect(sg.captureSourceLabel("기본값", 0.005)).toBe("근거 없는 기본 점유율 (0.50%)");
     expect(sg.captureSourceLabel("user confirmed (bc.capture_rate)", 0.005)).toBe("user confirmed (bc.capture_rate)");
     expect(sg.captureSourceLabel(null, 0.005)).toBe("");
   });

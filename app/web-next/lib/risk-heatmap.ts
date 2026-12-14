@@ -10,6 +10,7 @@
  * returns a hash-stamped snapshot. Only real records are plotted; nothing is
  * invented when a ledger is empty.
  */
+import { formatPct } from "./format.ts";
 import { createHash } from "node:crypto";
 import type { getDb } from "../../../db/client.ts";
 import { covenantHeadroom, type CovenantHeadroomRow } from "./covenant-headroom.ts";
@@ -135,7 +136,7 @@ export function buildRiskHeatmap(db: Db, projectId: string): RiskHeatmap {
     if (!flagged && !c.est_exit_loss) continue;
     cocPlotted += 1;
     const key = `coc:${c.id}`;
-    const label = `고객 집중 — ${c.counterparty}${c.concentration_pct != null ? ` (${c.concentration_pct}%)` : ""}`;
+    const label = `고객 집중 — ${c.counterparty}${c.concentration_pct != null ? ` (${formatPct(c.concentration_pct, { unit: "percent" })})` : ""}`;
     items.push(applyAssessment({ key, source: "coc", label, auto: { likelihood: 2, impact: flagged ? 3 : 2 } }, assessments[key]));
   }
 
@@ -153,7 +154,7 @@ export function buildRiskHeatmap(db: Db, projectId: string): RiskHeatmap {
   const headroom = covenantHeadroom(db, projectId);
   for (const cov of headroom.covenants) {
     const key = `cov:${cov.covenant_key}`;
-    const pct = cov.min_headroom_pct != null ? ` (여력 ${Math.round(cov.min_headroom_pct * 1000) / 10}%)` : "";
+    const pct = cov.min_headroom_pct != null ? ` (여력 ${formatPct(cov.min_headroom_pct)})` : "";
     const label = `커버넌트 — ${cov.covenant_key}${cov.status === "breached" ? " (위반)" : pct}`;
     items.push(applyAssessment({ key, source: "cov", label, auto: covenantDefaults(cov) }, assessments[key]));
   }

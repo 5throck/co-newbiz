@@ -165,7 +165,7 @@ describe("business-target standards (ADR-0114)", () => {
 
   test("formatting: money shown in 억원, ratios as %", () => {
     expect(formatTargetValue(50000, "krw_m")).toBe("500억원");
-    expect(formatTargetValue(0.07, "pct")).toBe("7%");
+    expect(formatTargetValue(0.07, "pct")).toBe("7.00%");
     expect(formatTargetValue(5, "years")).toBe("5년");
   });
 

@@ -6,6 +6,7 @@
 // basis and the S5-run volatility arrive with ADR-0178 slices 2 and 3. Slice 2 (2026-10-16): the
 // `s5_pnl` basis now exists (Green Field + pinned path, person-set) - only the S5-run volatility
 // (slice 3) is still pending.
+import { formatPct } from "./format.ts";
 
 export type InvestmentBasisKey = "ratio" | "s5_plan" | "s5_plan_full" | "s5_pnl";
 /** pinned = 고정 참조로 연결, copy = 복사본(S5 계획 기준), ratio = 비율 추정(S5 금액 미사용). */
@@ -32,7 +33,7 @@ export function s5LinkageOf(basis: InvestmentBasisKey, path: "copy" | "pinned" |
   return path === "pinned" ? "pinned" : "copy";
 }
 
-const pct0 = (v: number): string => `${Math.round(v * 100)}%`;
+const pct0 = (v: number): string => formatPct(v);
 
 export interface RatioAssumptions { opexRatio: number; capexRatio: number; initialInvestmentRatio: number }
 

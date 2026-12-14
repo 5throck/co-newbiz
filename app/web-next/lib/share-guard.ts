@@ -11,6 +11,7 @@
 // lib/irr-guard.ts and lib/anchor-scope.ts).
 
 import type { Database } from "bun:sqlite";
+import { formatPct } from "./format.ts";
 
 /** Governance wording owned by process-governance-manager (design §6.3). */
 export const SHARE_UN_SOURCED_LABEL = "근거 없는 기본 점유율";
@@ -18,7 +19,7 @@ export const SHARE_UN_SOURCED_LABEL = "근거 없는 기본 점유율";
 /** Standalone display label — the value is spelled out so the label reads
  *  complete where the number is not already adjacent. */
 export function shareUnsourcedLabel(captureRate: number): string {
-  return `${SHARE_UN_SOURCED_LABEL} (${(captureRate * 100).toFixed(1)}%)`;
+  return `${SHARE_UN_SOURCED_LABEL} (${formatPct(captureRate)})`;
 }
 
 /** Display-side provenance rewrite: the bare default's source text

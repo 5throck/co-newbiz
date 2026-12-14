@@ -8,6 +8,7 @@
 // (scripts/co-newbiz/backfill-hyd-brk-report.ts, ADR-0112).
 
 import { hasGroundedEqualShare, type RegionPrior } from "./region-prior.ts";
+import { formatPct, pctPoints } from "./format.ts";
 import type { SegmentAxis } from "./segment-axis.ts";
 
 export const SEGMENTS = [
@@ -894,7 +895,7 @@ export function checkMatrixConsistency(
       violations.push({
         code: "REGION_SHARE",
         region: r.code,
-        detail: `셀 기준 점유율 ${fmt(share)}% ≠ 저장 가중치 ${fmt(stored)}% (허용 ${fmt(shareTol)}%p)`,
+        detail: `셀 기준 점유율 ${formatPct(share, { unit: "percent" })} ≠ 저장 가중치 ${formatPct(stored, { unit: "percent" })} (허용 ${pctPoints(shareTol, { unit: "percent" })})`,
       });
     }
   }

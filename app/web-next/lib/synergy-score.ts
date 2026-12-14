@@ -18,6 +18,7 @@ import {
   MARKET_ATTRACTIVENESS_CURVE,
   SYNERGY_FACTOR_WEIGHTS,
 } from "./scoring-weights.ts";
+import { formatPct } from "./format.ts";
 
 export interface ScoreFactor {
   key: "market_attractiveness" | "industry_match" | "financial_capacity" | "scope_match" | "capability_coverage";
@@ -118,7 +119,7 @@ export function computeSynergyScore(inputs: ScoreInputs): SynergyScoreResult {
     factors.push({
       key: "market_attractiveness", label: "시장 매력도",
       baseWeight: SYNERGY_FACTOR_WEIGHTS.market_attractiveness, weight: SYNERGY_FACTOR_WEIGHTS.market_attractiveness, value,
-      note: `${market.industry} 성장률 ${(c * 100).toFixed(1)}% → 정규화 ${value.toFixed(0)}/100`,
+      note: `${market.industry} 성장률 ${formatPct(c)} → 정규화 ${value.toFixed(0)}/100`,
     });
   } else if (market) {
     // 시장은 연결됐지만 성장률이 비정상/비양수 — 입력 부재가 아닌 입력 결함으로 제외.
@@ -164,7 +165,7 @@ export function computeSynergyScore(inputs: ScoreInputs): SynergyScoreResult {
     factors.push({
       key: "financial_capacity", label: "재무 여력",
       baseWeight: SYNERGY_FACTOR_WEIGHTS.financial_capacity, weight: SYNERGY_FACTOR_WEIGHTS.financial_capacity, value,
-      note: `${latest.year}년 부채비율 ${debt !== null ? (debt * 100).toFixed(0) + "%" : "—"}, ROE ${roe !== null ? (roe * 100).toFixed(1) + "%" : "—"}, 영업이익률 ${margin !== null ? (margin * 100).toFixed(1) + "%" : "—"}`,
+      note: `${latest.year}년 부채비율 ${debt !== null ? formatPct(debt) : "—"}, ROE ${roe !== null ? formatPct(roe) : "—"}, 영업이익률 ${margin !== null ? formatPct(margin) : "—"}`,
     });
   } else {
     missing.push("DART 재무 비율 없음 — 재무 여력 팩터 미반영");

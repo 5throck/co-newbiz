@@ -1,6 +1,7 @@
 "use client";
 
 import { useChartTheme } from "../../lib/echarts-theme.ts";
+import { formatPct } from "../../lib/format.ts";
 import { buildInvestmentChartData, type InvestmentSummary } from "../../lib/capability-cost-lines.ts";
 import { EChart } from "../EChart.tsx";
 import { useTranslations } from "next-intl";
@@ -41,14 +42,14 @@ export function InvestmentSummaryCharts({ summary }: { summary: InvestmentSummar
   const compOption = {
     aria: { enabled: true, decal: { show: true } },
     grid: { left: 8, right: 120, top: 8, bottom: 28, containLabel: true },
-    tooltip: { trigger: "item" as const, formatter: (p: { name?: string; dataIndex?: number }) => { const c = d.composition[p.dataIndex ?? 0]; return `${p.name}: ${fmt(c.totalKrwM)} ${tr(UNIT_KEY)} (${c.percent}%)`; } },
+    tooltip: { trigger: "item" as const, formatter: (p: { name?: string; dataIndex?: number }) => { const c = d.composition[p.dataIndex ?? 0]; return `${p.name}: ${fmt(c.totalKrwM)} ${tr(UNIT_KEY)} (${formatPct(c.percent, { unit: "percent" })})`; } },
     xAxis: { type: "value" as const, name: tr(UNIT_KEY), nameLocation: "middle" as const, nameGap: 24, ...axisBase, axisLabel: { color: ct.muted, formatter: (v: number) => fmt(v) }, splitLine: { lineStyle: { color: ct.split } } },
     yAxis: { type: "category" as const, data: d.composition.map((c) => c.label), inverse: true, ...axisBase },
     series: [{
       type: "bar" as const,
       barMaxWidth: 28,
       data: d.composition.map((c, i) => ({ value: c.totalKrwM, itemStyle: { color: ct.color[i] } })),
-      label: { show: true, position: "right" as const, color: ct.text, formatter: (p: { dataIndex?: number }) => { const c = d.composition[p.dataIndex ?? 0]; return `${fmt(c.totalKrwM)} (${c.percent}%)`; } },
+      label: { show: true, position: "right" as const, color: ct.text, formatter: (p: { dataIndex?: number }) => { const c = d.composition[p.dataIndex ?? 0]; return `${fmt(c.totalKrwM)} (${formatPct(c.percent, { unit: "percent" })})`; } },
     }],
   };
   return (
@@ -56,7 +57,7 @@ export function InvestmentSummaryCharts({ summary }: { summary: InvestmentSummar
       <h5 className="text-[length:var(--fs-caption)] mb-1">{t("investmentByYearKrwMillions")}</h5>
       <EChart option={yearOption as never} ariaLabel={t("yearlyInvestmentCumulativeBarsReview", { p1: d.years.length, p2: fmt(d.totalKrwM), p3: tr(UNIT_KEY) })} height={300} />
       <h5 className="text-[length:var(--fs-caption)] mb-1">{t("compositionByClassificationReviewPeriod")}</h5>
-      <EChart option={compOption as never} ariaLabel={t("investmentCompositionByClassificationP1", { p1: d.composition.map((c) => `${c.label} ${fmt(c.totalKrwM)} ${tr(UNIT_KEY)} ${c.percent}%`).join(", ") })} height={150} />
+      <EChart option={compOption as never} ariaLabel={t("investmentCompositionByClassificationP1", { p1: d.composition.map((c) => `${c.label} ${fmt(c.totalKrwM)} ${tr(UNIT_KEY)} ${formatPct(c.percent, { unit: "percent" })}`).join(", ") })} height={150} />
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1" data-testid="invest-chart-notes">
         {t("revenueAndGovernmentRD")}
         {d.staffingLaborKrwM > 0 && <> {t("theLaborCostIncludesThe")} {fmt(d.staffingLaborKrwM)} {tr(UNIT_KEY)}{t("isIncluded")}</>}
@@ -80,7 +81,7 @@ export function InvestmentSummaryCharts({ summary }: { summary: InvestmentSummar
                   <td className="col-num mono-num">{fmt(d.govRnd[i])}</td>
                 </tr>
               ))}
-              <tr><th scope="row">{t("composition")}</th>{d.composition.map((c) => <td className="col-num mono-num" key={c.category}>{fmt(c.totalKrwM)} ({c.percent}%)</td>)}<td colSpan={3} /></tr>
+              <tr><th scope="row">{t("composition")}</th>{d.composition.map((c) => <td className="col-num mono-num" key={c.category}>{fmt(c.totalKrwM)} ({formatPct(c.percent, { unit: "percent" })})</td>)}<td colSpan={3} /></tr>
             </tbody>
           </table>
         </div>

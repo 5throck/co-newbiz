@@ -28,6 +28,8 @@
 // Everything here is pure: no LLM, no I/O, no clock, no randomness. The pipeline
 // owns the calls and the storage; this module owns the arithmetic and the rules.
 
+import { formatPct, pctPoints } from "./format.ts";
+
 // ── Thresholds — ONE place, each with the design section that fixes it ────────
 // design §12 Q1 (user-approved 2026-12-14): the four honesty thresholds are
 // 10 / 15 / 15 / 2. Q2 fixes the definition distance at 50% as an eligibility
@@ -189,7 +191,7 @@ export function readRegionSplit(input: {
   }
   const sumPct = round3v(PRIOR_REGION_CODES.reduce((a, c) => a + share[c], 0));
   if (Math.abs(sumPct - 100) > REGION_PRIOR_SUM_TOLERANCE_PP) {
-    return { ok: false, code: "sum_out_of_tolerance", detail: `합 ${sumPct}%` };
+    return { ok: false, code: "sum_out_of_tolerance", detail: `합 ${formatPct(sumPct, { unit: "percent" })}` };
   }
   const map = typeof input.map === "string" ? input.map.trim() : "";
   if (!map) {
@@ -429,7 +431,7 @@ function evaluateCandidate(
       ...base,
       admissible: false,
       reason: "h_excluded:definition_far",
-      detail: `정의 거리 ${(base.definitionGapPct * 100).toFixed(2)}%`,
+      detail: `정의 거리 ${formatPct(base.definitionGapPct)}`,
     };
   }
   // H2 (coverage + sum) and H5 (self-consistency) live in readRegionSplit: a
@@ -685,7 +687,9 @@ export function applyRegionPrior(input: {
 // ── Prompt text (design §5.1–§5.2) ───────────────────────────────────────────
 
 const fmtShare = (share: Record<PriorRegionCode, number>): string =>
-  PRIOR_REGION_CODES.map((code) => `${PRIOR_REGION_LABELS_KO[code]} ${share[code]}%`).join(" · ");
+  PRIOR_REGION_CODES.map(
+    (code) => `${PRIOR_REGION_LABELS_KO[code]} ${formatPct(share[code], { unit: "percent" })}`,
+  ).join(" · ");
 
 /**
  * The step-3 constraint block. The prior is a CONSTRAINT, so it is placed before
@@ -709,7 +713,7 @@ export function buildRegionPriorPromptBlock(prior: RegionPrior): string {
     `\n2) 이 값은 한 출처의 값입니다. 다른 출처·발췌·당신의 기억과 섞어 평균하지 마세요. 여러 출처의 권역 비중을 평균해 새 prior를 만들지 마세요.` +
     `\n3) 아래 숫자에 없는 권역 값을 만들지 마세요. prior가 제시되지 않은 실행에서 prior를 발명하지 마세요 — "prior 없음"이 사실입니다.` +
     `\n4) 이 prior를 발췌에서 다시 읽지 마세요. 발췌에서 가중치·믹스 값을 배정하는 것은 계속 금지입니다(가짜 정밀도 방지).` +
-    `\n5) 특정 권역이 prior 대비 ${REGION_PRIOR_PER_REGION_PP}%p를 넘게 벗어나면 그 근거가 필요합니다. 근거가 없으면 prior를 그대로 쓰세요 — 근거 없는 숫자보다 인용이 정직합니다.` +
+    `\n5) 특정 권역이 prior 대비 ${pctPoints(REGION_PRIOR_PER_REGION_PP, { unit: "percent" })}를 넘게 벗어나면 그 근거가 필요합니다. 근거가 없으면 prior를 그대로 쓰세요 — 근거 없는 숫자보다 인용이 정직합니다.` +
     `\n6) 화면에는 이 출처 이름, 당신의 추정, 차이가 함께 표시됩니다. prior를 채택한 값은 "인용"으로, 조정한 값만 "모델 추정"으로 보입니다.`;
   if (prior.state === "conflict" && prior.conflictWith?.length) {
     const c = prior.conflictWith[0];
@@ -727,12 +731,12 @@ export function buildReasonReaskNote(regions: ReadonlyArray<string>, totalVariat
   if (regions.length > 0) {
     const labels = regions.map((c) => PRIOR_REGION_LABELS_KO[c as PriorRegionCode] ?? c).join(", ");
     parts.push(
-      `다음 권역이 prior 대비 ${REGION_PRIOR_PER_REGION_PP}%p를 넘게 벗어났는데 근거가 없습니다: ${labels}. 각 권역의 adjustment에 이유·방향·크기(%p)를 쓰거나, prior 값을 그대로 채택하세요.`,
+      `다음 권역이 prior 대비 ${pctPoints(REGION_PRIOR_PER_REGION_PP, { unit: "percent" })}를 넘게 벗어났는데 근거가 없습니다: ${labels}. 각 권역의 adjustment에 이유·방향·크기(%p)를 쓰거나, prior 값을 그대로 채택하세요.`,
     );
   }
   if (totalVariationPp !== undefined && totalVariationPp > REGION_PRIOR_TOTAL_VARIATION_PP) {
     parts.push(
-      `권역 prior 대비 총 변동이 ${totalVariationPp}%p로 임계(${REGION_PRIOR_TOTAL_VARIATION_PP}%p)를 넘습니다 — 이 배분이 조정이 아니라 다른 구조라면, 가장 크게 움직인 권역의 adjustment에 그 구조적 이유를 한 문장으로 쓰세요.`,
+      `권역 prior 대비 총 변동이 ${pctPoints(totalVariationPp, { unit: "percent" })}로 임계(${pctPoints(REGION_PRIOR_TOTAL_VARIATION_PP, { unit: "percent" })})를 넘습니다 — 이 배분이 조정이 아니라 다른 구조라면, 가장 크게 움직인 권역의 adjustment에 그 구조적 이유를 한 문장으로 쓰세요.`,
     );
   }
   if (parts.length === 0) return "";
@@ -752,7 +756,7 @@ export function regionPriorSummaryLine(prior: RegionPrior, deviation?: RegionPri
   const year = s.year ?? REGION_PRIOR_ANCHOR_YEAR;
   if (prior.state === "conflict") {
     const c = prior.conflictWith?.[0];
-    return ` 권역 prior 불일치 — ${s.label}/${c?.label ?? "다른 출처"} 권역 ${c?.maxGapPp ?? REGION_PRIOR_CONFLICT_PP}%p 차이, ${s.label} 채택(사람 판정 대기)`;
+    return ` 권역 prior 불일치 — ${s.label}/${c?.label ?? "다른 출처"} 권역 ${pctPoints(c?.maxGapPp ?? REGION_PRIOR_CONFLICT_PP, { unit: "percent" })} 차이, ${s.label} 채택(사람 판정 대기)`;
   }
   const d = deviation ?? {
     totalVariationPp: 0,
@@ -761,7 +765,7 @@ export function regionPriorSummaryLine(prior: RegionPrior, deviation?: RegionPri
     overallReason: null,
     totalVariationUnexplained: false,
   };
-  return ` 권역 prior: ${s.label} (${year}) 1건 · 최대 편차 ${d.maxPp}%p · 총 변동 ${d.totalVariationPp}%p · 조정 권역 ${d.regionsOverThreshold.length}개`;
+  return ` 권역 prior: ${s.label} (${year}) 1건 · 최대 편차 ${pctPoints(d.maxPp, { unit: "percent" })} · 총 변동 ${pctPoints(d.totalVariationPp, { unit: "percent" })} · 조정 권역 ${d.regionsOverThreshold.length}개`;
 }
 
 /** The machine limitation sentence appended to step 7 (§6.4). `null` when the
@@ -772,7 +776,7 @@ export function regionPriorLimitation(prior: RegionPrior): string | null {
   }
   if (prior.state === "conflict") {
     const gap = prior.conflictWith?.[0]?.maxGapPp ?? REGION_PRIOR_CONFLICT_PP;
-    return `권역 prior가 출처 간 ${gap}%p 어긋난다 — 한 출처를 채택했고 사람 판정이 필요하다`;
+    return `권역 prior가 출처 간 ${pctPoints(gap, { unit: "percent" })} 어긋난다 — 한 출처를 채택했고 사람 판정이 필요하다`;
   }
   return null;
 }
@@ -805,7 +809,7 @@ export interface RegionNoteInput {
   modelSentence: string;
 }
 
-const signedPp = (v: number): string => `${v > 0 ? "+" : ""}${round3v(v)}%p`;
+const signedPp = (v: number): string => pctPoints(v, { unit: "percent", signed: true });
 
 /** `label (year)` when the year was stored, the bare label otherwise — never a
  *  guessed year (the source record's null means unknown, not "this year"). */
@@ -835,24 +839,24 @@ export function composeRegionNote(input: RegionNoteInput): string {
   switch (input.basis) {
     case "prior":
       basisClause = hasPrior
-        ? `앵커 근거 ${src ?? "채택 출처"}의 권역 분해 ${p}% 인용(편차 ${signedPp(d)})`
+        ? `앵커 근거 ${src ?? "채택 출처"}의 권역 분해 ${formatPct(p, { unit: "percent" })} 인용(편차 ${signedPp(d)})`
         : "앵커 근거의 권역 분해 인용 — 편차 기록 없음";
       break;
     case "model":
       basisClause = hasPrior
-        ? `앵커 근거 ${src ?? "채택 출처"}의 권역 분해 ${p}% 대비 ${signedPp(d)}(모델 조정)`
+        ? `앵커 근거 ${src ?? "채택 출처"}의 권역 분해 ${formatPct(p, { unit: "percent" })} 대비 ${signedPp(d)}(모델 조정)`
         : `채택 출처 ${src ?? "앵커 근거"}에 이 권역 분해가 없어 외부 대조 없는 모델 추정`;
       break;
     case "model_unexplained":
       basisClause = hasPrior
-        ? `앵커 근거 ${src ?? "채택 출처"}의 권역 분해 ${p}% 대비 ${signedPp(d)} — 근거 미제시`
+        ? `앵커 근거 ${src ?? "채택 출처"}의 권역 분해 ${formatPct(p, { unit: "percent" })} 대비 ${signedPp(d)} — 근거 미제시`
         : "앵커 근거의 권역 분해 대비 이탈 — 근거 미제시";
       break;
     case "ungrounded":
       basisClause = "앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정";
       break;
     case "legacy_uniform":
-      basisClause = `균등 분배 ${input.evenSharePct}% 폴백 산출물 — 조정 아님(이전 버전이 응답 없는 권역을 균등값으로 메운 잔재)`;
+      basisClause = `균등 분배 ${formatPct(input.evenSharePct, { unit: "percent" })} 폴백 산출물 — 조정 아님(이전 버전이 응답 없는 권역을 균등값으로 메운 잔재)`;
       break;
   }
   // A quotation and a fallback artifact have no model-estimate origin to state.
@@ -865,7 +869,7 @@ export function composeRegionNote(input: RegionNoteInput): string {
       ? ` · 복수 근거 불일치 — ${input.prior.conflictWith?.map((c) => c.label).join("/") || "다른 출처"}와 어긋남, 채택 출처 ${src ?? "위 출처"} 기준·사람 판정 대기`
       : "";
   return (
-    `기계 산출: 가중치 ${input.weight}% — ${basisClause}` +
+    `기계 산출: 가중치 ${formatPct(input.weight, { unit: "percent" })} — ${basisClause}` +
     originClause +
     conflictClause +
     ` · 앵커 $${input.anchorTotal.toFixed(2)}B × 가중치×믹스로 기준선 셀 구성(소수 3자리 반올림)` +

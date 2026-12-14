@@ -13,6 +13,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ReviewBuckets } from "../ReviewBuckets.tsx";
 import { stageArtifactTabs } from "../../lib/review/stage-artifact-labels.ts";
+import { formatPct } from "../../lib/format.ts";
 import { api, ApiError } from "../../lib/api.ts";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { canWriteBusiness } from "../../lib/project-write-access.ts";
@@ -560,7 +561,10 @@ export function OpportunityFunnelStage({
               >
                 <span className="font-semibold">{s.industry_name}</span>
                 <span className="sizing-chip-meta">
-                  CAGR {isDegeneratePct(s.bottom_up_cagr_pct) ? NOT_COMPUTABLE_TEXT : `${s.bottom_up_cagr_pct}%`}
+                  CAGR{" "}
+                  {isDegeneratePct(s.bottom_up_cagr_pct)
+                    ? NOT_COMPUTABLE_TEXT
+                    : formatPct(s.bottom_up_cagr_pct, { unit: "percent" })}
                   {s.synthetic && <span className="status-chip status-amber ml-1">{SYNTHETIC_BADGE_TEXT}</span>}
                   {s.external_forecast?.gap_pct != null
                     ? t("gapP1P2", { p1: s.external_forecast.gap_pct > 0 ? "+" : "", p2: s.external_forecast.gap_pct })
@@ -653,7 +657,7 @@ export function OpportunityFunnelStage({
                             ? tr("components.driverLinks.directionUpside")
                             : tr("components.driverLinks.directionDownside")}{" "}
                           {d.direction === "upside" ? "+" : "-"}
-                          {d.impact_pct}%p
+                          {formatPct(d.impact_pct, { unit: "percent", suffix: "" })}%p
                         </span>{" "}
                         {d.driver}
                         <span className="status-chip ml-1">{tr("components.driverLinks.provenanceLabel")}</span>

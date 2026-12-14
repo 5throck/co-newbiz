@@ -32,7 +32,7 @@ describe("synthetic and degenerate values", () => {
     expect(isDegeneratePct(null)).toBe(true);
     expect(isDegeneratePct(-12.5)).toBe(false);
     expect(formatPctOrNa(-100)).toBe(NOT_COMPUTABLE_TEXT);
-    expect(formatPctOrNa(12.34)).toBe("12.3%");
+    expect(formatPctOrNa(12.34)).toBe("12.34%");
     expect(isDegenerateSize(0)).toBe(true);
     expect(formatUsdBOrNa(0)).toBe(NOT_COMPUTABLE_TEXT);
     expect(formatUsdBOrNa(1234.4)).toBe("$1,234B");

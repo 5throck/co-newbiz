@@ -16,6 +16,7 @@ import {
   readTargetScope,
   resolveDerivedEntryMarket,
 } from "../../../db/repositories/entry-market.repository.ts";
+import { formatPct } from "./format.ts";
 
 export interface SubjectMarketContext {
   regions: string[];
@@ -73,7 +74,7 @@ export function subjectMarketPromptBlock(ctx: SubjectMarketContext): string {
     `- 대상 지역: ${ctx.regions.join(", ") || "미설정"}`,
     `- 대상 세그먼트: ${ctx.segments.join(", ") || "미설정"}`,
     `- 진입시장 규모: ${ctx.derivedMarket != null ? ctx.derivedMarket : "미확정"}${ctx.currency ? ` (${ctx.currency})` : ""}${ctx.derivedMarketKrwM != null ? ` ≈ ${Math.round(ctx.derivedMarketKrwM * 10) / 10} 백만원` : ""}`,
-    `- 진입시장 성장률: ${ctx.growthRate != null ? `${Math.round(ctx.growthRate * 1000) / 10}%/년` : "미확정"}`,
+    `- 진입시장 성장률: ${ctx.growthRate != null ? `${formatPct(ctx.growthRate)}/년` : "미확정"}`,
   ];
   if (ctx.marketBrief) lines.push(`- 진입 시장 정보 (사람 입력): ${ctx.marketBrief}`);
   return lines.join("\n");
