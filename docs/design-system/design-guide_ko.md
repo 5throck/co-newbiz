@@ -154,3 +154,13 @@ counterpart: design-guide.md
 - `.app-content` 내부의 `<main>` 중첩,
 - `aria-label` 없는 아이콘 전용 버튼,
 - `api.delete` 호출에 `window.confirm`이 없는 삭제 핸들러.
+
+### 표기 관례 (린트 미강제)
+
+퍼센트 표기는 프로젝트 전역 규칙 하나를 따릅니다 — 모든 퍼센트는 소수 둘째
+자리까지 표시합니다. 규칙은
+[`docs/guidelines/number-format.md`](../guidelines/number-format.md)에 기록되어
+있습니다. 소수 자릿수는 공용 포맷 유틸리티의 이름 있는 상수(`PCT_DECIMALS`)에서
+오며, 호출 지점의 인라인 `toFixed(2)`에서 오지 않습니다. 디자인 린트는 아직
+이것을 검사하지 않으며 검토자가 확인합니다. 금액, `$B` 단위 규모, 날짜, 개수는
+그 규칙의 대상이 아닙니다.

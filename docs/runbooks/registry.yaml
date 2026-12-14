@@ -137,6 +137,16 @@ entries:
       ko: docs/guidelines/proxy-chain-hop-classification_ko.md
     status: active
 
+  - id: gdl-number-format
+    layer: guideline
+    title: "Number Display Format"
+    audience: frontend engineers, designers, and anyone reviewing a screenshot
+    owner: design-system-lead
+    files:
+      en: docs/guidelines/number-format.md
+      ko: docs/guidelines/number-format_ko.md
+    status: active
+
   # ── Manuals ──────────────────────────────────────────────────────────────
   - id: man-archive-manual
     layer: manual
