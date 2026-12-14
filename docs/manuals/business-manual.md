@@ -97,6 +97,11 @@ Every region row states its own basis, and the report header states the run's.
   a region; {A} used, pending human adjudication`. Both splits are stored and named; nothing is averaged;
   the run continues and the adjudication is yours.
 
+The adjustment column (`Key adjustments`) says the same per row: the sentence leads with where the weight
+came from — a quotation from the named source with its deviation, a model adjustment away from that split,
+an unexplained departure, or a no-benchmark estimate — and only then adds the model's own sentence. Only a
+legacy fallback artifact is described as an even split that was adjusted.
+
 The system does not fabricate an equal split. Equal weights across every region with an identical mix in
 every region are refused at save time unless a named source genuinely published equal shares. So equal
 weights on a screen mean one of two things: the version is an old fallback artifact (8.2), or the source
