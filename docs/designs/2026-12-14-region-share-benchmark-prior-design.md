@@ -1,6 +1,6 @@
 ---
 title: "권역 배분 prior — 앵커에 가장 가까운 출처 하나로 내려가고, 없으면 없다고 말한다(평균 없음)"
-status: proposed
+status: implemented
 date: 2026-12-14
 owner: quant-methodologist (설계), backend-engineer (추출·순위·하강·검증 순수 함수·파이프라인), frontend-engineer (권역 표 열·라벨·로케일), pm (dispatch)
 domain: functional/analysis
@@ -12,7 +12,8 @@ spec: 2026-12-14-region-share-benchmark-prior-design
 
 # 권역 배분 prior — 한 출처로 내려가거나, 없다고 말한다
 
-> **Status**: **proposed** — 사용자 판정 대기(§12). 이 문서는 설계이며 구현은 없다.
+> **Status**: **implemented** (PR #1158, 2026-12-14) — 구현 기록은 §13. 사용자 판정은 2026-12-14에 확정됐고
+> (§12의 Q1–Q4 전부 제안 기본값으로 승인), 이 문서는 그 판정을 계산 가능한 규칙으로 옮긴 SSOT다.
 >
 > **사용자 판정 2026-12-14(최종)**: (1) 앵커에 **가장 가까운 출처**부터 내려가며 쓰고, 멀리 있는 출처는
 > 아예 쓰지 않는다. (2) **출처 간 가중 평균은 금지** — 서로 다른 범위·시점·정의를 섞으면 가짜 정밀도와
@@ -527,3 +528,25 @@ prior를 되읊는 것과 추정을 구분해 보고할 인센티브가 있다.
 | Q2 | **H6 정의 거리 50%**를 자격으로 둘 것인가(현재는 50% 초과를 제외) | 50% 제외 | 앵커와 총액이 크게 다른 출처는 다른 시장일 가능성이 높지만, 시장 정의가 넓은 좋은 출처를 버릴 수도 있다. 순위 하향(R3)만 하고 살릴지, 제외할지가 판단이다 |
 | Q3 | **`none` 상태의 모델 단독 배분을 저장**할 것인가(라벨 조건) | 저장한다 (`ungrounded` 라벨 + 한계 + `C-`) | 멈추면 대부분 산업의 S1이 실행되지 않는다. 저장하면 "대조 안 된 추정"이 화면에 남는다 — 어느 쪽을 택할지는 게이트 판단에 가깝다 |
 | Q4 | **`conflict`일 때 실행 지속** vs 정지 | 지속 + 양쪽 표시 + 사람 판정 대기 | 지속은 흔한 사건에 S1을 막지 않지만, 두 근거가 병존하는 매트릭스가 유통된다. 정지는 깨끗하지만 모델 배분 자체가 사라진다 |
+
+---
+
+## 13. 구현 기록 (2026-12-14, PR #1158)
+
+이 절은 설계를 바꾸지 않는다 — 무엇이 어디에 착지했는지만 적는다.
+
+| # | 대상 | 착지 |
+|---|---|---|
+| 1 | 임계 상수 1곳 | `app/web-next/lib/region-prior.ts` — `REGION_PRIOR_PER_REGION_PP`(10)·`REGION_PRIOR_TOTAL_VARIATION_PP`(15)·`REGION_PRIOR_CONFLICT_PP`(15)·`REGION_PRIOR_PERIOD_YEARS`(2)·`REGION_PRIOR_DEFINITION_GAP_PCT`(0.5)·`REGION_PRIOR_SUM_TOLERANCE_PP`(3.0), 각 상수에 설계 절 주석 |
+| 2 | `AnchorSource` 선택 필드 6개 | `lib/market-sizing.ts` — `sourceType`·`year`·`regionSplit`·`regionSplitBasis`·`regionSplitMap`·`regionSplitCheck`(전부 선택). 부재 = 그 출처가 분해를 주지 않았다 |
+| 3 | 추출 경로 | `lib/market-sizing-pipeline.ts` `extractFromExcerpts`의 `structured: { regionSplit: true }` — 앵커 추출 호출 **1회**의 스키마가 5개 필드를 함께 뽑는다. 새 검색 질의·새 LLM 호출 없음 |
+| 4 | 하강 | 같은 파일 — `selectRegionPrior({ pool, anchorTotal })`. 풀은 중복 통합·이상치 제외 **이전**의 `anchorSources` 전체이고 R1은 `consensusTier`(0 합의 / 1 중복 패배 / 2 이상치 제외)로 들어간다 |
+| 5 | 저장 | `anchor.regionPrior`(state·selected·conflictWith·skipped·pool·thresholds·deviation·asOf) + `MatrixRegion.priorWeight/weightDeviationPp/weightBasis/weightAdjustmentReason` — 추가 선택 필드만 |
+| 6 | 프롬프트 | `buildRegionPriorPromptBlock` — `calibrationConstraints` 뒤, `allocRegionContext` **앞**. `state: "none"`이면 §5.2 문장으로 대체(블록 생략 없음) |
+| 7 | 편차·재질의 | `applyRegionPrior`(Δ·TV·`weightBasis` 기계 판정) + `buildReasonReaskNote` 1회 재질의. 두 번째 응답이 사용 불가면 **첫 배분 유지** |
+| 8 | 퇴화 거부 | `detectUniformFallback({ regions, segments, anchor: { regionPrior } })`를 저장 직전에 호출 — 읽기 시점 배너와 **같은 구현**. 명명 출처의 균등 분해는 통과(`hasGroundedEqualShare` + 권역별 `weightBasis: "prior"`) |
+| 9 | 화면 | `SizingCharts.tsx` `RegionTable` — 권역·외부 prior(출처명)·모델 추정·차이 열, 상태 머리 라벨, `근거 미제시`/`대조 안 됨` 칩, 인용·추정 구분 문장. prior 블록이 없는 페이로드는 prior 열을 렌더하지 않는다 |
+| 10 | 로케일 | `stages.s1.sizingCharts`에 10키(ko/en 동일 집합) |
+| 11 | 테스트 | `tests/unit/s1-region-prior.test.ts`(32) + `market-sizing-web-grounding.test.ts`(T14·T15·T16 포함 6건 추가) + `sizing-matrix-guard.test.ts`(D15 저장 거부 1건, 등가중 픽스처 비등가중화) |
+
+**설계에 없던 판단 8건**은 `DEC-20261214-05`에 남겼다 — 연도 미상 분해의 거절 코드, H2/H5의 경계, 해석 라벨 미기록의 거절, 총 변동 근거의 출처(JSON 계약 불변), 퇴화 판정의 단일 구현, 저장값 편차 + 모델 원문 근거 판정, 재질의 실패 시 첫 배분 유지, 앵커 연도 상수.

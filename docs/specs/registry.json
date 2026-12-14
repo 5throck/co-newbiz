@@ -2464,10 +2464,11 @@
       "id": "2026-12-14-region-share-benchmark-prior-design",
       "title": "region share benchmark prior design",
       "file": "docs/designs/2026-12-14-region-share-benchmark-prior-design.md",
-      "status": "proposed",
+      "status": "implemented",
       "source": "manual",
       "created": "2026-12-14",
-      "last_updated": "2026-12-14"
+      "last_updated": "2026-12-14",
+      "review_notes": "User approval 2026-12-14: the prior descends to ONE named source from the anchor's own step-2 evidence pool, never a weighted average, and states an explicit absence when nothing qualifies. Implemented in the same PR #1158 as lib/region-prior.ts (thresholds, H1-H6 eligibility, R1-R5 lexicographic descent, conflict, deviation, prompt and reader wording), the AnchorSource six optional fields read by the existing anchor extraction call (no new query, no new LLM call), anchor.regionPrior + four optional MatrixRegion fields, the single re-ask, the D15 write-time refusal sharing detectUniformFallback with the read-time banner, the region-table prior/estimate/difference columns in ko and en, tests/unit/s1-region-prior.test.ts (32) plus 7 pipeline cases, and DEC-20261214-05 for the eight implementation judgements the design did not decide. Status flipped proposed -> implemented on 2026-12-14 with this evidence."
     },
     {
       "id": "design-checklist",
