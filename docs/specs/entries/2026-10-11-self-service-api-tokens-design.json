@@ -2,8 +2,9 @@
   "id": "2026-10-11-self-service-api-tokens-design",
   "title": "self service api tokens design",
   "file": "docs/designs/2026-10-11-self-service-api-tokens-design.md",
-  "status": "draft",
+  "status": "implemented",
   "source": "manual",
   "created": "2026-10-11",
-  "last_updated": "2026-10-11"
+  "last_updated": "2026-12-14",
+  "review_notes": "PR #499 (commit 93f32c8a) — app/api/tokens routes, revocation, issuance hardening"
 }

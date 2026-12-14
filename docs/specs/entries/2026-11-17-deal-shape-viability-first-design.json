@@ -2,8 +2,9 @@
   "id": "2026-11-17-deal-shape-viability-first-design",
   "title": "deal shape viability first design",
   "file": "docs/designs/2026-11-17-deal-shape-viability-first-design.md",
-  "status": "draft",
+  "status": "implemented",
   "source": "pm",
   "created": "2026-11-17",
-  "last_updated": "2026-11-17"
+  "last_updated": "2026-12-14",
+  "review_notes": "PR #903 (commit 249313df) — ADR-0201; prompt s7.deal_shape_recommend rewritten to the viability-first contract, DealShapeRecommendCard landed"
 }

@@ -2,8 +2,9 @@
   "id": "2026-10-11-greenfield-investment-execution-and-post-management-design",
   "title": "greenfield investment execution and post management design",
   "file": "docs/designs/2026-10-11-greenfield-investment-execution-and-post-management-design.md",
-  "status": "draft",
+  "status": "implemented",
   "source": "manual",
   "created": "2026-10-11",
-  "last_updated": "2026-10-11"
+  "last_updated": "2026-12-14",
+  "review_notes": "PR #512 (commit 303802c6) — procedures/_shared/greenfield-execution-baseline plus S12 track coverage, ADR-0161 Accepted"
 }

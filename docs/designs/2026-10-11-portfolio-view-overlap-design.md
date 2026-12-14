@@ -1,7 +1,7 @@
 # Portfolio View Overlap Detection on Industry Keys — Design
 
 - **Date**: 2026-10-11
-- **Status**: draft (Design Gate Row 0)
+- **Status**: implemented (PR #502, commit 053ff54e — `lib/portfolio-overlap.ts` keyed on verified `md_industry` ids)
 - **Owner**: platform-lead
 - **ADR**: none required (verified — see section 8)
 - **Scope**: `/portfolio-view` strengthening per the 2026-10-11 decision to KEEP the screen as the group-oversight surface for group-review-agent / Group IC (ADR-0122 item 4), not merge it into `/deals`

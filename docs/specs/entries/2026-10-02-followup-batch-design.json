@@ -2,8 +2,9 @@
   "id": "2026-10-02-followup-batch-design",
   "title": "followup batch design",
   "file": "docs/designs/2026-10-02-followup-batch-design.md",
-  "status": "draft",
+  "status": "implemented",
   "source": "manual",
   "created": "2026-10-02",
-  "last_updated": "2026-10-02"
+  "last_updated": "2026-12-14",
+  "review_notes": "PR #449 (commit b8d7a3be) — migration 0121_venture_transition_record_columns.sql (ADR-0151), scripts/co-newbiz/generate-spec-activities.ts, pipeline status route returns status none"
 }

@@ -2,8 +2,9 @@
   "id": "2026-10-11-portfolio-view-overlap-design",
   "title": "portfolio view overlap design",
   "file": "docs/designs/2026-10-11-portfolio-view-overlap-design.md",
-  "status": "draft",
+  "status": "implemented",
   "source": "pm",
   "created": "2026-10-11",
-  "last_updated": "2026-10-11"
+  "last_updated": "2026-12-14",
+  "review_notes": "PR #502 (commit 053ff54e) — app/web-next/lib/portfolio-overlap.ts keyed on md_industry ids"
 }

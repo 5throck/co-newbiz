@@ -2,8 +2,9 @@
   "id": "2026-10-12-brownfield-dd-workspace-scope-by-subtrack-design",
   "title": "brownfield dd workspace scope by subtrack design",
   "file": "docs/designs/2026-10-12-brownfield-dd-workspace-scope-by-subtrack-design.md",
-  "status": "draft",
+  "status": "implemented",
   "source": "manual",
   "created": "2026-10-11",
-  "last_updated": "2026-10-11"
+  "last_updated": "2026-12-14",
+  "review_notes": "PR #511 (commit 3468826f) — checklists/_overlays/brownfield-workspace-scope.yaml (ovl-brownfield-workspace-scope) plus app/web-next/lib/brownfield-subtrack.ts, ADR-0162 Accepted"
 }
