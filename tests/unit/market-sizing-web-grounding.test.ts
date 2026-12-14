@@ -2162,6 +2162,123 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(grade.grade).toBe("C-");
   });
 
+  // ── 세그먼트 축의 출처 (design 2026-12-14-segment-axis-source-first) ──────────
+  // 같은 앵커 추출 호출이 발췌의 `segment_taxonomy`를 읽어 왔으면 그 축이 이
+  // 버전의 축이다(이름·순서 보존, 코드만 정규화). 읽지 못했으면 1단계 도출이
+  // 남되 `research`로 라벨되고 근거 출처가 함께 저장된다. 규칙 이전 버전은 필드
+  // 자체가 없다(화면이 `근거 미기록`으로 읽는다).
+  test("출처가 세그먼트 구분을 말하면 그 축을 채택한다 — 이름·순서 그대로, basis:source (§3.1)", async () => {
+    // 축이 출처에서 오므로 step 3 스텁도 그 코드로 답한다(축이 셀 키의 SSOT).
+    const axisRegions = REGION_CODES.map((code, i) => ({
+      code,
+      weight: cleanWeights[code],
+      mix: { hyperscale_construction: 60 - i * 4, colocation_operations: 40 + i * 4 },
+      adjustment: "스텁 배분",
+    }));
+    const axisCagr = Object.fromEntries(
+      REGION_CODES.map((r, i) => [
+        r,
+        { hyperscale_construction: 0.03 + i * 0.012, colocation_operations: 0.06 + i * 0.008 },
+      ]),
+    );
+    llmStub.json = { ...stubCompletion(), regions: axisRegions, cagr: axisCagr };
+    llmStub.extractJson = {
+      items: [
+        {
+          source_label: "세그먼트 구분 공표 협회",
+          url: SOURCES[0].url,
+          excerpt_index: 0,
+          size_b: 12,
+          year: 2026,
+          segment_taxonomy: [
+            { name: "Hyperscale construction", share: 42 },
+            { name: "Colocation operations", share: 33 },
+          ],
+          segment_taxonomy_basis: "revenue",
+        },
+      ],
+    };
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
+    const { aid } = insertAnalysis("세그먼트 축 출처 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const { matrix, stepSummaries } = payloadOf(aid);
+    // 1. 축은 1단계 도출(seg_a/seg_b)이 아니라 **출처의 구분**이다. 이름과 순서가
+    //    발췌 그대로이고, 코드만 short_english_snake로 정규화된다.
+    expect((matrix.segments as Array<{ code: string; label: string }>).map((s) => s.label)).toEqual([
+      "Hyperscale construction",
+      "Colocation operations",
+    ]);
+    expect((matrix.segments as Array<{ code: string }>).map((s) => s.code)).toEqual([
+      "hyperscale_construction",
+      "colocation_operations",
+    ]);
+    // 2. 근거가 버전에 남는다 — 출처·링크·연도·발췌 인덱스·원문 이름.
+    expect(matrix.segmentAxis.basis).toBe("source");
+    expect(matrix.segmentAxis.source).toMatchObject({
+      label: "세그먼트 구분 공표 협회",
+      url: SOURCES[0].url,
+      year: 2026,
+      excerptIndex: 0,
+      quotedNames: ["Hyperscale construction", "Colocation operations"],
+      shares: { hyperscale_construction: 42, colocation_operations: 33 },
+      shareBasis: "revenue",
+    });
+    // 3. 1단계 기록이 무엇을 근거로 삼았는지 말한다(조용한 대체 없음).
+    const s1 = stepSummaries.find((s) => s.step === 1)?.summary ?? "";
+    expect(s1).toContain("세그먼트 축: 출처 준용 — 세그먼트 구분 공표 협회 (2026) 발췌 0");
+  });
+
+  test("출처가 축을 말하지 않으면 1단계 도출을 리서치 기반으로 라벨하고 근거 출처를 남긴다 (§3.2)", async () => {
+    llmStub.json = stubWith(cleanRegions, distinctCagr);
+    llmStub.extractJson = {
+      items: [{ source_label: "규모만 말한 협회", url: SOURCES[0].url, excerpt_index: 0, size_b: 12, year: 2026 }],
+    };
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
+    const { aid } = insertAnalysis("세그먼트 축 리서치 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const { matrix, stepSummaries } = payloadOf(aid);
+    // 축은 1단계 모델 도출 그대로다 — 출처가 말한 구분인 척하지 않는다.
+    expect((matrix.segments as Array<{ code: string }>).map((s) => s.code)).toEqual(["seg_a", "seg_b"]);
+    expect(matrix.segmentAxis.basis).toBe("research");
+    expect(matrix.segmentAxis.source).toBeUndefined();
+    expect(matrix.segmentAxis.derivation).toBe("model");
+    // 근거 출처는 1단계 프롬프트에 실제로 주입된 외부 리서치 발췌다(URL 포함).
+    expect(matrix.segmentAxis.researchSources).toEqual(
+      SOURCES.slice(0, 6).map((s: { title: string; url: string }) => ({
+        label: s.title,
+        url: s.url,
+        kind: "web_research",
+      })),
+    );
+    expect(stepSummaries.find((s) => s.step === 1)?.summary).toContain("세그먼트 축: 리서치 기반 — 출처 2건");
+  });
+
+  test("1단계 도출도 2개 미만이면 범용 기본값 — basis:generic, 근거 없음을 그대로 기록한다 (§3.3)", async () => {
+    const genericRegions = REGION_CODES.map((code, i) => ({
+      code,
+      weight: cleanWeights[code],
+      mix: { primary_demand: 70 - i * 4, secondary_demand: 20 + i * 2, other_demand: 10 + i * 2 },
+      adjustment: "스텁 배분",
+    }));
+    const genericCagr = Object.fromEntries(
+      REGION_CODES.map((r, i) => [
+        r,
+        { primary_demand: 0.03 + i * 0.012, secondary_demand: 0.05 + i * 0.006, other_demand: 0.04 + i * 0.005 },
+      ]),
+    );
+    llmStub.json = { ...stubCompletion(), segments: [], ...{ regions: genericRegions }, cagr: genericCagr };
+    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    const { aid } = insertAnalysis("세그먼트 축 범용 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const { matrix } = payloadOf(aid);
+    expect((matrix.segments as Array<{ code: string }>).map((s) => s.code)).toEqual([
+      "primary_demand",
+      "secondary_demand",
+      "other_demand",
+    ]);
+    expect(matrix.segmentAxis).toEqual({ basis: "generic" });
+  });
+
   test("임계 초과 이탈에 근거가 없으면 1회만 재질의하고, 그래도 없으면 model_unexplained 표시 + 값 유지 (§5.4/D12)", async () => {
     // prior의 북미 31% vs 모델 18% → −13%p(임계 10 초과), TV 16%p(임계 15 초과).
     const split = { china: 24, apac_ex_china: 18, north_america: 31, europe: 17, mea: 6, latam_row: 4 };
