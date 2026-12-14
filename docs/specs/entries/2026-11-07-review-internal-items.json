@@ -2,8 +2,9 @@
   "id": "2026-11-07-review-internal-items",
   "title": "review internal items design",
   "file": "docs/designs/2026-11-07-review-internal-items-design.md",
-  "status": "draft",
+  "status": "implemented",
   "source": "manual",
   "created": "2026-11-07",
-  "last_updated": "2026-11-07"
+  "last_updated": "2026-12-14",
+  "review_notes": "PR #825 (commit cece6bd2) — app/web-next/lib/review/internal-item-filter.ts provenance codes and ensureCouldNotVerify"
 }

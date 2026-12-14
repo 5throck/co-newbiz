@@ -1,7 +1,7 @@
 # Direct Deal-Stage Links From the Deal Board and Related Screens — Design
 
 - **Date**: 2026-10-11
-- **Status**: draft (Design Gate Row 0)
+- **Status**: implemented (PR #506, commit 47b52008 — `lib/deal-links.ts` `dealStageHref`/`opportunityStatusHref` at the six call sites)
 - **Owner**: frontend-engineer
 - **ADR**: none required (no DB, auth or MCP change; one API field value changes, field name kept)
 - **Scope**: replace links of the form `/opportunities?opportunity=<id>` with direct `/deals/<id>/<stage>` links.

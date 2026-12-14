@@ -2,8 +2,9 @@
   "id": "2026-11-08-decision-form-hint-trim-design",
   "title": "decision form hint trim design",
   "file": "docs/designs/2026-11-08-decision-form-hint-trim-design.md",
-  "status": "draft",
+  "status": "implemented",
   "source": "pm",
   "created": "2026-11-08",
-  "last_updated": "2026-11-08"
+  "last_updated": "2026-12-14",
+  "review_notes": "PR #836 (commit 19684ccb) — components.gateSnapshot.noAckNeeded removed; decision reason moved to sr-only in GateDecisionPanel.tsx"
 }

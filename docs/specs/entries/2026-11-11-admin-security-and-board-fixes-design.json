@@ -2,8 +2,9 @@
   "id": "2026-11-11-admin-security-and-board-fixes-design",
   "title": "admin security and board fixes design",
   "file": "docs/designs/2026-11-11-admin-security-and-board-fixes-design.md",
-  "status": "draft",
+  "status": "implemented",
   "source": "manual",
   "created": "2026-11-10",
-  "last_updated": "2026-11-10"
+  "last_updated": "2026-12-14",
+  "review_notes": "PR #862 (commit 88dbfb60) — D1-D7 landed (temp-password CSPRNG helper, admin tripwire test, login_failed audit, rightmost-XFF throttle, carrier-resolve serverization, gate-aging kill chip, stage-frame coverage test); D8a and D8b verified, D8c deferred to design section 13"
 }

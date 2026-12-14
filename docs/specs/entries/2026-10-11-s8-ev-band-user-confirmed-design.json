@@ -2,8 +2,9 @@
   "id": "2026-10-11-s8-ev-band-user-confirmed-design",
   "title": "s8 ev band user confirmed design",
   "file": "docs/designs/2026-10-11-s8-ev-band-user-confirmed-design.md",
-  "status": "draft",
+  "status": "implemented",
   "source": "manual",
   "created": "2026-10-11",
-  "last_updated": "2026-10-11"
+  "last_updated": "2026-12-14",
+  "review_notes": "PR #496 (commit fc007636) — business-case/ev-band route plus human-confirmed project band"
 }

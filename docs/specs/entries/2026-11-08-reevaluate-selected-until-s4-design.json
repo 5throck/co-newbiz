@@ -2,8 +2,9 @@
   "id": "2026-11-08-reevaluate-selected-until-s4-design",
   "title": "reevaluate selected until s4 design",
   "file": "docs/designs/2026-11-08-reevaluate-selected-until-s4-design.md",
-  "status": "draft",
+  "status": "implemented",
   "source": "pm",
   "created": "2026-11-08",
-  "last_updated": "2026-11-08"
+  "last_updated": "2026-12-14",
+  "review_notes": "PR #833 (commit 1274bcea) — app/web-next/lib/attractiveness-reevaluate.ts canReEvaluateAttractiveness (selected until S4 confirmed)"
 }

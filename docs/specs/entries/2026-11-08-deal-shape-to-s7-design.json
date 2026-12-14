@@ -2,8 +2,9 @@
   "id": "2026-11-08-deal-shape-to-s7-design",
   "title": "deal shape to s7 design",
   "file": "docs/designs/2026-11-08-deal-shape-to-s7-design.md",
-  "status": "draft",
+  "status": "implemented",
   "source": "pm",
   "created": "2026-11-08",
-  "last_updated": "2026-11-08"
+  "last_updated": "2026-12-14",
+  "review_notes": "PR #837 (commit 67a147c1) — deal-shape-evaluation moved to the end of S7 in process/flow.spec.yaml, ADR-0195 Accepted"
 }

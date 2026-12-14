@@ -2,8 +2,10 @@
   "id": "2026-09-20-escalation-downstream-design",
   "title": "escalation downstream design",
   "file": "docs/designs/2026-09-20-escalation-downstream-design.md",
-  "status": "proposed",
+  "status": "superseded",
   "source": "manual",
   "created": "2026-09-20",
-  "last_updated": "2026-09-20"
+  "last_updated": "2026-12-14",
+  "superseded_by": "2026-11-13-calibration-loop-convergence-design",
+  "review_notes": "escalation removed by ADR-level successor; tests/unit/calibration-escalation.test.ts pins escalation inert per 2026-11-13-calibration-loop-convergence-design section 3.2"
 }

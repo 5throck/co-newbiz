@@ -1,7 +1,7 @@
 # Docker Build Missing Workspace Directories — Design
 
 - **Date**: 2026-10-11
-- **Status**: draft (Design Gate Row 0)
+- **Status**: implemented (PR #504, commit 69f95a92 — Dockerfile copies `mcp`/`packages`/`glossary`/`config`; `.dockerignore` re-includes them)
 - **Owner**: release-engineer
 - **ADR**: none required (build/config only; no DB schema, auth model or MCP scope change)
 
