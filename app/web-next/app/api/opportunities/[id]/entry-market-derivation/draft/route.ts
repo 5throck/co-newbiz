@@ -278,9 +278,10 @@ function readLinkedDraftContext(db: ReturnType<typeof getDb>, opportunityId: str
             estimate: s.estimate,
             as_of: typeof s.asOf === "string" ? s.asOf : null,
             url: typeof s.sourceUrl === "string" && s.sourceUrl !== "" ? s.sourceUrl : null,
-            // 등급 필드가 없는 옛 페이로드는 methodology로만 복원한다 — 웹 접지
-            // 항목의 고정 문구("웹 검색 발췌 추출…")가 유일한 단서이고, URL이
-            // 있다는 사실만으로 검증이라 부르지 않는다(개정 2026-12-14 §2).
+            // A legacy entry without the class is recovered from its methodology
+            // alone: the web-grounded pool's fixed prefix ("웹 검색 발췌 추출…") is
+            // the only signal, and holding a URL is not proof of verification
+            // (design amendment 2026-12-14 §2).
             evidence_class:
               s.evidenceClass === "verified" || s.evidenceClass === "recollection"
                 ? s.evidenceClass
