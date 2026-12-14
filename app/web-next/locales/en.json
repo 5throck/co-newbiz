@@ -4436,7 +4436,7 @@
         "consensusCitesSupersededReference": "The displayed version's consensus cites a superseded reference — re-analysis will recompute the consensus."
       },
       "sizingMarketTabs": {
-        "analysisMethodV11": "Analysis method: systematic-market-sizing v1.6.0 —",
+        "analysisMethodV11": "Analysis method: systematic-market-sizing v1.7.0 —",
         "annualRevenueEurBillionsYr": "Annual revenue (EUR billions/yr)",
         "annualRevenueEurMillionsYr": "Annual revenue (EUR millions/yr)",
         "annualRevenueKrwMillionsYr": "Annual revenue (KRW millions/yr)",
@@ -4471,7 +4471,7 @@
         "qualitativeAnalysis": "Qualitative analysis",
         "region": "— region",
         "regionAndSegmentAllocation": "Region and segment allocation",
-        "regionWeightsComeFromAdjacent": "Region weights are LLM estimates (not yet verified against adjacent disclosed-market proxies). Search excerpts are background only and are not copied into the values. The segment mix is a calibrated allocation fitted to the global cross-check value (not a bottom-up sum). Each region shows its adjustment rationale; a region without one is labelled \"rationale not provided\".",
+        "regionWeightsComeFromAdjacent": "Region weights are quoted from the nearest cited source that carries a regional split. A weight that departs from that split is a model estimate and states its reason; a split with no such source says it has no external benchmark. An even split is never manufactured to fill a gap.",
         "regionWeightsDonut": "Region weights (donut)",
         "scenarioPessimisticBaseOptimisticCagr": "Scenario: pessimistic/base/optimistic CAGR band — details in",
         "segment": "Segment:",

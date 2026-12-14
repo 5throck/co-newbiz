@@ -5,8 +5,10 @@
 // non-finite number is reported as not measured rather than as "NaN%".
 //
 // Pure: no I/O, no locale. Callers own the words; this module owns the numbers
-// and the leg range text ("2026→2028 -7.8% · 2028→2030 +29.6%").
+// and the leg range text ("2026→2028 -7.80% · 2028→2030 +29.60%"). Percentage
+// precision comes from the project standard (lib/format.ts PCT_DECIMALS).
 
+import { formatPct } from "./format.ts";
 import type { SizingCagrLeg } from "./market-sizing.ts";
 
 export interface StoredCagrSource {
@@ -40,7 +42,7 @@ export function storedCagrView(source: StoredCagrSource | null | undefined): Sto
   };
 }
 
-const signed = (pct: number, digits = 1): string => `${pct >= 0 ? "+" : ""}${pct.toFixed(digits)}%`;
+const signed = (pct: number): string => formatPct(pct, { unit: "percent", signed: true });
 
 /** "2026→2028 -7.8% · 2028→2030 +29.6%" — years always, order preserved. */
 export function cagrLegsText(legs: ReadonlyArray<SizingCagrLeg>): string {
@@ -52,9 +54,9 @@ export function cagrLegsText(legs: ReadonlyArray<SizingCagrLeg>): string {
     .join(" · ");
 }
 
-/** The rate as text: "14.4%", or null when the value is not measured. */
+/** The rate as text: "14.39%", or null when the value is not measured. */
 export function cagrPctText(view: StoredCagrView): string | null {
-  return view.value == null ? null : `${view.value.toFixed(1)}%`;
+  return view.value == null ? null : formatPct(view.value, { unit: "percent" });
 }
 
 /**
@@ -65,8 +67,8 @@ export function cagrPctText(view: StoredCagrView): string | null {
 export function cagrPromptValue(source: StoredCagrSource | null | undefined): string {
   const view = storedCagrView(source);
   if (view.value == null) return "n/a";
-  if (!view.legOnly) return `${view.value.toFixed(1)}%`;
-  return `${view.value.toFixed(1)}% [last leg only; break ${view.breakPeriod ?? "?"}; legs ${cagrLegsText(view.legs)}]`;
+  if (!view.legOnly) return formatPct(view.value, { unit: "percent" });
+  return `${formatPct(view.value, { unit: "percent" })} [last leg only; break ${view.breakPeriod ?? "?"}; legs ${cagrLegsText(view.legs)}]`;
 }
 
 /**
