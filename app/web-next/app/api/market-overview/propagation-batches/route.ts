@@ -55,6 +55,30 @@ export async function POST(request: Request) {
     );
   }
 
+  // Target analyses without a declared market geography (legacy NULL) cannot be
+  // batch-reflected — the analyst must confirm the geography through that
+  // analysis's re-run popup first (D-17).
+  if (itemIds.length > 0) {
+    const marks = itemIds.map(() => "?").join(",");
+    const legacy = db
+      .query(
+        `SELECT DISTINCT a.id AS id
+           FROM market_sizing_propagation p
+           JOIN market_sizing_analysis a ON a.id = p.analysis_id
+          WHERE p.id IN (${marks}) AND a.market_geography IS NULL
+          ORDER BY a.id`,
+      )
+      .all(...itemIds) as Array<{ id: string }>;
+    if (legacy.length > 0) {
+      return fail(
+        409,
+        "geography_confirmation_required",
+        "Legacy analyses without a market geography cannot be batch-reflected. Confirm the market geography first from that analysis's apply action.",
+        { analysis_ids: legacy.map((r) => r.id) },
+      );
+    }
+  }
+
   try {
     const submitted = submitPropagationBatch(db, {
       itemIds,

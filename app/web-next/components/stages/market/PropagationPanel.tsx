@@ -319,10 +319,14 @@ export function PropagationPanel({
   analysisId,
   items,
   canAct,
+  legacyGeography = false,
+  onRequestRerun,
 }: {
   analysisId: string | null;
   items: PropagationItem[] | null | undefined;
   canAct: boolean;
+  legacyGeography?: boolean;
+  onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string }) => void;
 }) {
   const t = useTranslations("stages.s1.propagationPanel");
   const [current, setCurrent] = useState<PropagationItem[]>(items ?? []);
@@ -337,6 +341,13 @@ export function PropagationPanel({
 
   async function rerun(id: string) {
     if (!analysisId) return;
+    // D-17: a legacy analysis confirms geography through the modal popup,
+    // carrying the propagation item id into the submit payload; stored geography
+    // keeps the direct POST path.
+    if (legacyGeography) {
+      onRequestRerun?.(analysisId, { propagationItemId: id });
+      return;
+    }
     setBusyId(id);
     setError(null);
     try {

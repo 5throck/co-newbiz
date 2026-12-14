@@ -139,7 +139,12 @@ import {
   type SourceSelectionResult,
 } from "./market-pinning.ts";
 import { resolveAnalysisGeography } from "./market-geography.ts";
-import { buildSectionScopes, normalizeJurisdictionToken, normalizeJurisdictions } from "./section-scope.ts";
+import {
+  buildSectionScopes,
+  dedupeRegulatoryComparison,
+  normalizeJurisdictionToken,
+  parseRegulatoryJurisdictions,
+} from "./section-scope.ts";
 import {
   buildCountryCaptureSummary,
   buildDomesticKrRow,
@@ -209,6 +214,53 @@ export function claimNextPendingDependent(db: Database, rootId: string): string 
   const now = new Date().toISOString();
   const claimed = db.query(QUEUE_CLAIM_SQL).get(now, rootId, rootId, rootId, rootId) as { id: string } | null;
   return claimed?.id ?? null;
+}
+
+/**
+ * Walk the after_analysis_id chain to its queue root (chain end). Returns null
+ * on a cycle or when the chain exceeds 50 hops (D-19).
+ */
+export function resolveQueueRoot(
+  db: Database,
+  anchorId: string,
+): {
+  rootId: string;
+  rootStatus: string;
+  rootRerunInProgress: number;
+  rootIndustryId: string;
+  depth: number;
+} | null {
+  const visited = new Set<string>();
+  let currentId = anchorId;
+  let depth = 0;
+  while (true) {
+    if (visited.has(currentId)) return null;
+    visited.add(currentId);
+    const row = db
+      .query(
+        "SELECT id, status, rerun_in_progress, industry_id, after_analysis_id FROM market_sizing_analysis WHERE id = ?",
+      )
+      .get(currentId) as {
+      id: string;
+      status: string;
+      rerun_in_progress: number;
+      industry_id: string;
+      after_analysis_id: string | null;
+    } | null;
+    if (!row) return null;
+    if (!row.after_analysis_id) {
+      return {
+        rootId: row.id,
+        rootStatus: row.status,
+        rootRerunInProgress: row.rerun_in_progress,
+        rootIndustryId: row.industry_id,
+        depth,
+      };
+    }
+    depth += 1;
+    if (depth > 50) return null;
+    currentId = row.after_analysis_id;
+  }
 }
 
 /** Fire-and-forget the pipeline for a claimed row (route-style defense-in-depth). */
@@ -3912,29 +3964,10 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       industry,
       `아래 리서치 발췌를 근거로 이 산업의 주요 관할권별 규제·인허가 상태를 비교하세요. JSON: {"items":[{"jurisdiction":"국가/권역","jurisdictions":["ISO alpha-2"],"scope":"${marketGeography}","region":"해외일 때 6권역 코드(china|apac_ex_china|north_america|europe|mea|latam_row)","scopeEvidence":"범위 근거","item":"규제·인허가 항목","status":"현황 한 문장","confirmedDirectly":false,"sourceUrl":"리서치 발췌의 URL(있으면)"}],"globalNotes":[{"regulator":"외국 규제기관","jurisdiction":"ISO alpha-2","instrument":"규제 수단","affectsKorea":true,"scope":"global","basis":"한국 법인에 미치는 근거","sourceUrl":"URL(있으면)"}]}. ${regScopeBlock} scope는 그 규제가 적용되는 관할권 기준이다 — domestic은 한국, global/overseas는 그 밖이다. 해외면 region을 권역 코드 하나로 적고, 이 여섯 밖이거나 확정할 수 없으면 region을 생략하라. 4~8개. confirmedDirectly는 법령·공식 문서 원문을 직접 확인한 경우에만 true(리서치 발췌 기반이면 대부분 false로 두고, 법령 문서 URL이면 true).${curatedForwardDemand.length > 0 ? " 가능하면 최소 1개 항목은 아래 [큐레이션된 수요 산업] 목록의 산업에 영향을 미치는 규제 변화가 그 산업의 활동을 통해 이 시장의 파생 수요(derived demand)에 간접적으로 영향을 줄 가능성을 status에 언급하세요." : ""}\n\n리서치 발췌:\n${regContext}${curatedDemandContext}`,
     );
-    const parseJurisdictionsFromRow = (r: Record<string, unknown>): string[] => {
-      if (Array.isArray(r.jurisdictions)) {
-        return normalizeJurisdictions({
-          jurisdictions: r.jurisdictions.filter((x): x is string => typeof x === "string"),
-        });
-      }
-      const single = str(r.jurisdiction);
-      if (!single) return [];
-      const parts = single
-        .split(/[/,|·]| and /i)
-        .map((x) => x.trim())
-        .filter(Boolean);
-      const out: string[] = [];
-      for (const p of parts) {
-        const n = normalizeJurisdictionToken(p);
-        if (n && !out.includes(n)) out.push(n);
-      }
-      return out;
-    };
-    const regulatoryComparison: SizingMatrix["regulatoryComparison"] =
+    const mappedRegulatoryComparison: SizingMatrix["regulatoryComparison"] =
       regJson?.items && Array.isArray(regJson.items)
         ? (regJson.items as Array<Record<string, unknown>>).slice(0, 10).map((r) => {
-            const jurisdictions = parseJurisdictionsFromRow(r);
+            const jurisdictions = parseRegulatoryJurisdictions(r);
             const geo = readGeographyTags(r);
             const sc = (
               r.scope === "domestic"
@@ -3962,6 +3995,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
             };
           })
         : [];
+    const regulatoryComparison = dedupeRegulatoryComparison(mappedRegulatoryComparison ?? []);
     const regulatoryGlobalNotes: SizingMatrix["regulatoryGlobalNotes"] = Array.isArray(regJson?.globalNotes)
       ? (regJson!.globalNotes as Array<Record<string, unknown>>)
           .filter((n) => n && typeof n === "object")

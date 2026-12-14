@@ -76,21 +76,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } | null;
   if (!analysis) return notFound();
   const now = new Date().toISOString();
-  const inheritedGeography: "domestic" | "global" =
+  const storedGeography: "domestic" | "global" | null =
     analysis.market_geography === "domestic" || analysis.market_geography === "global"
       ? analysis.market_geography
-      : "global";
-  const effectiveChange = geographyChange && geographyChange !== inheritedGeography ? geographyChange : null;
-  if (effectiveChange) {
-    const confirm = body?.confirm_scope_change === true;
-    const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
-    if (!confirm || !reason) {
-      return badRequest(
-        "scope_change_requires_confirmation",
-        "Changing market_geography requires confirm_scope_change: true and a non-empty reason.",
-      );
-    }
-  }
+      : null;
   // 항목 전이(`open → rerun_started`) + 감사 — 호출하는 쪽이 트랜잭션을 소유한다.
   const markItemStarted = (when: string) => {
     if (!propagationItem) return;
@@ -111,22 +100,59 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!propagationItem) return;
     db.transaction(() => markItemStarted(now))();
   };
-  if (analysis.status === "in_progress") {
+  // 조기 반환(reuse) 경로 (in_progress / pending / rerun_in_progress=1): 진행·대기·
+  // 보호 재분석 중인 분석에 다른 명시 지리를 보내거나, 저장 NULL(레거시)에 명시
+  // 지리를 보내면 409로 막는다(진행 중 범위 변경·무시 없음, 쓰기·감사 없음 — D-16).
+  if (analysis.status === "in_progress" || analysis.status === "pending" || analysis.rerun_in_progress) {
+    if (geographyChange !== null && geographyChange !== storedGeography) {
+      return fail(
+        409,
+        "active_analysis_geography_mismatch",
+        "An active analysis for this industry already exists with a different market_geography.",
+        {
+          analysis_id: id,
+          stored_market_geography: storedGeography,
+          requested_market_geography: geographyChange,
+          status: analysis.status,
+        },
+      );
+    }
     reuseStarted();
-    return ok({ analysis_id: id, status: "in_progress", reused: true }, 200, { alreadyRunning: true });
-  }
-  if (analysis.status === "pending") {
-    // 대기 중인 연계 분석을 rerun으로 띄워넘을 수 없다 — 앵커 완료 후 직렬 시작이 계약이다.
-    reuseStarted();
-    return ok({ analysis_id: id, status: "pending", reused: true }, 200, { alreadyQueued: true });
-  }
-  if (analysis.rerun_in_progress) {
-    // 보호 모드 재분석 도중엔 status가 'completed'로 그대로 남아 위 in_progress
-    // 체크를 통과한다 — 이 플래그를 따로 안 보면 같은 분석에 두 번째 파이프라인
+    if (analysis.status === "in_progress") {
+      return ok({ analysis_id: id, status: "in_progress", reused: true, market_geography: storedGeography }, 200, {
+        alreadyRunning: true,
+      });
+    }
+    if (analysis.status === "pending") {
+      // 대기 중인 연계 분석을 rerun으로 띄워넘을 수 없다 — 앵커 완료 후 직렬 시작이 계약이다.
+      return ok({ analysis_id: id, status: "pending", reused: true, market_geography: storedGeography }, 200, {
+        alreadyQueued: true,
+      });
+    }
+    // 보호 모드 재분석 도중엔 status가 'completed'로 그대로 남아 in_progress/pending
+    // 체크를 통과한다 — 이 플래그를 따로 보지 않으면 같은 분석에 두 번째 파이프라인
     // 실행이 겹쳐 붙어(current_step 경쟁, 버전 중복) 돌아갈 수 있다.
-    reuseStarted();
-    return ok({ analysis_id: id, status: "completed", reused: true }, 200, { alreadyRunning: true });
+    return ok({ analysis_id: id, status: "completed", reused: true, market_geography: storedGeography }, 200, {
+      alreadyRunning: true,
+    });
   }
+  // 저장 범위 보유 시 변경은 기존 확인+사유 계약 유지. 레거시 NULL + 명시 범위는
+  // 확인·사유 없이 최초 선언으로 영속화한다(값이 "global"이어도 저장 — D-16).
+  const effectiveChange =
+    storedGeography !== null && geographyChange !== null && geographyChange !== storedGeography
+      ? geographyChange
+      : null;
+  if (effectiveChange) {
+    const confirm = body?.confirm_scope_change === true;
+    const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
+    if (!confirm || !reason) {
+      return badRequest(
+        "scope_change_requires_confirmation",
+        "Changing market_geography requires confirm_scope_change: true and a non-empty reason.",
+      );
+    }
+  }
+  const explicitDeclaration = storedGeography === null ? geographyChange : null;
 
   // 루트 재분석 시작 시 이전 세대의 대기 연계는 모두 취소한다(백엔드 패널 P1-4 —
   // 좀비 대기 방지). 재분석 완료 후 사용자가 모달에서 다시 선택한다.
@@ -158,12 +184,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         [now, id],
       );
     }
-    if (effectiveChange) {
+    if (explicitDeclaration) {
+      db.run(
+        "UPDATE market_sizing_analysis SET market_geography = ?, market_geography_declared_at = ?, market_geography_declared_by = ? WHERE id = ?",
+        [explicitDeclaration, now, ctx.userId, id],
+      );
+      appendAudit(db, {
+        actor: ctx.userId,
+        action: "market_sizing_analysis.scope_declared_explicit",
+        target: `${id}#market-geography:null->${explicitDeclaration}`,
+        now,
+      });
+    } else if (effectiveChange) {
       db.run("UPDATE market_sizing_analysis SET market_geography = ? WHERE id = ?", [effectiveChange, id]);
       appendAudit(db, {
         actor: ctx.userId,
         action: "market_sizing_analysis.scope_changed",
-        target: `${id}#market-geography:${inheritedGeography}->${effectiveChange}`,
+        target: `${id}#market-geography:${storedGeography}->${effectiveChange}`,
         now,
       });
     }
@@ -192,8 +229,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
   });
 
-  return ok({ analysis_id: id, status: protectPriorVersion ? "completed" : "in_progress" }, 200, {
-    rerun: true,
-    rerunInProgress: protectPriorVersion,
-  });
+  return ok(
+    {
+      analysis_id: id,
+      status: protectPriorVersion ? "completed" : "in_progress",
+      market_geography: geographyChange ?? storedGeography,
+    },
+    200,
+    {
+      rerun: true,
+      rerunInProgress: protectPriorVersion,
+    },
+  );
 }

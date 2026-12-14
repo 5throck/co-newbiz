@@ -59,15 +59,20 @@ export function ReferenceChip({
 }
 
 // The rerun action: started-status / button / null tri-state, shared by the
-// gap block and the staleness card.
+// gap block and the staleness card. D-17: legacy (NULL market_geography)
+// analyses open the geography confirmation popup instead of the direct POST.
 export function RerunAction({
   rerunStarted,
   canCurate,
   onRerun,
+  legacyGeography = false,
+  onRequestRerun,
 }: {
   rerunStarted: boolean;
   canCurate: boolean;
   onRerun: () => void;
+  legacyGeography?: boolean;
+  onRequestRerun?: () => void;
 }) {
   const t = useTranslations("stages.s1.sizingGrowthTabs");
   if (rerunStarted) {
@@ -79,7 +84,14 @@ export function RerunAction({
   }
   if (!canCurate) return null;
   return (
-    <button type="button" className="btn-ghost btn-sm mt-1" onClick={onRerun}>
+    <button
+      type="button"
+      className="btn-ghost btn-sm mt-1"
+      onClick={() => {
+        if (legacyGeography) onRequestRerun?.();
+        else onRerun();
+      }}
+    >
       {t("nowReflectingTheLatestExternal")}
     </button>
   );
@@ -100,6 +112,8 @@ export function GrowthStalenessCard({
   rerunStarted,
   canCurate,
   onRerun,
+  legacyGeography = false,
+  onRequestRerun,
   rerunError,
   variant = "newer",
 }: {
@@ -107,6 +121,8 @@ export function GrowthStalenessCard({
   rerunStarted: boolean;
   canCurate: boolean;
   onRerun: () => void;
+  legacyGeography?: boolean;
+  onRequestRerun?: () => void;
   rerunError: string | null;
   variant?: "newer" | "superseded";
 }) {
@@ -118,7 +134,15 @@ export function GrowthStalenessCard({
   return (
     <div className="sizing-grade-card mt-4" role="status" data-testid="growth-staleness-card">
       <p className="m-0 text-[length:var(--fs-caption)]">{message}</p>
-      {showCta && <RerunAction rerunStarted={rerunStarted} canCurate={canCurate} onRerun={onRerun} />}
+      {showCta && (
+        <RerunAction
+          rerunStarted={rerunStarted}
+          canCurate={canCurate}
+          onRerun={onRerun}
+          legacyGeography={legacyGeography}
+          onRequestRerun={onRequestRerun}
+        />
+      )}
       {showCta && rerunError && (
         <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)] mt-1 mb-0">
           {rerunError}

@@ -1,76 +1,157 @@
 "use client";
 
-// Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
+// Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition).
+// 2026-12-15 revision: step 1 geography confirmation is legacy-rerun only; step 2
+// renders linked-industry checkboxes in both new-analysis and rerun modes.
+import { useEffect, useRef } from "react";
 import type { MarketAnalysisStageState } from "./useMarketList.ts";
 import { useTranslations } from "next-intl";
+import { useModalFocus } from "../../../lib/use-modal-focus.ts";
+import {
+  MAX_QUEUE_SELECTIONS,
+  canProceedFromGeographyStep,
+  isQueueableRelation,
+  queueableLinkedNames,
+  type LinkModalStep,
+} from "../../../lib/link-analysis-queue.ts";
 
 export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) {
   const t = useTranslations("stages.s1.linkCandidatesModal");
   const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
-  const { linkModal, setLinkModal, toggleCandidate, rerunProxyAnalysis, runWithSelections, canCurate } = ctx;
+  const {
+    linkModal,
+    setLinkModal,
+    toggleCandidate,
+    rerunProxyAnalysis,
+    runWithSelections,
+    canCurate,
+    closeLinkModal,
+    nextFromGeographyStep,
+    backToGeographyStep,
+  } = ctx;
+
+  const requestClose = () => {
+    if (linkModal.running) return;
+    if (closeLinkModal) closeLinkModal();
+    else setLinkModal((prev) => ({ ...prev, open: false }));
+  };
+  const { panelRef, onKeyDown } = useModalFocus<HTMLDivElement>(requestClose, linkModal.open);
+  const stepTitleRef = useRef<HTMLHeadingElement | null>(null);
+  const geoSelectRef = useRef<HTMLSelectElement | null>(null);
+  const prevStepRef = useRef<LinkModalStep | null>(null);
+
+  // Step transitions: 1→2 focuses the step-2 heading, 2→1 focuses the select.
+  useEffect(() => {
+    if (!linkModal.open) {
+      prevStepRef.current = null;
+      return;
+    }
+    const prev = prevStepRef.current;
+    prevStepRef.current = linkModal.step;
+    if (prev === "geography" && linkModal.step === "candidates") stepTitleRef.current?.focus();
+    else if (prev === "candidates" && linkModal.step === "geography") geoSelectRef.current?.focus();
+  }, [linkModal.open, linkModal.step]);
+
+  if (!linkModal.open) return null;
+
+  const isGeographyStep = linkModal.step === "geography";
+  const canGoBack = linkModal.rerunAnalysisId !== null && linkModal.storedGeography === null;
+  const queueableCount = queueableLinkedNames(linkModal.selected, linkModal.candidates, linkModal.primaryName).length;
+  const lockedCount = linkModal.candidates.filter((c) => c.locked).length;
+  const effectiveGeography = linkModal.storedGeography ?? linkModal.marketGeography;
+  const confirmedGeographyLabel =
+    effectiveGeography === "domestic"
+      ? ts("geography.domestic")
+      : effectiveGeography === "global"
+        ? ts("geography.global")
+        : "";
+  const geographyHint =
+    linkModal.marketGeography === "domestic"
+      ? ts("geography.domesticHint")
+      : linkModal.marketGeography === "global"
+        ? ts("geography.globalHint")
+        : ts("geography.required");
+
   return (
-    <>
-      {linkModal.open && (
-        // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx
-        // biome-ignore lint/a11y/useKeyWithClickEvents: click only closes the modal; the dialog panel is the interactive surface
-        <div
-          className="modal-backdrop"
-          onClick={() => {
-            if (!linkModal.running) setLinkModal((prev) => ({ ...prev, open: false }));
-          }}
-        >
-          {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled by the dialog */}
-          <div
-            className="modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("selectLinkedIndustriesValueChain")}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className=" mb-1">
-              {linkModal.rerunAnalysisId
-                ? t("selectLinkedIndustriesValueChain2")
-                : t("linkedIndustryPreviewValueChain")}{" "}
-              — <span className="font-semibold">{linkModal.primaryName}</span>
-            </h2>
+    // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx
+    <div
+      className="modal-backdrop"
+      onKeyDown={onKeyDown}
+      onClick={() => {
+        if (!linkModal.running) requestClose();
+      }}
+    >
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled by the dialog */}
+      <div
+        ref={panelRef}
+        className="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="link-modal-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id="link-modal-title" ref={stepTitleRef} tabIndex={-1} className=" mb-1">
+          {isGeographyStep
+            ? t("geographyStepTitle")
+            : linkModal.rerunAnalysisId
+              ? t("selectLinkedIndustriesValueChain2")
+              : t("selectLinkedIndustriesValueChain")}{" "}
+          — <span className="font-semibold">{linkModal.primaryName}</span>
+        </h2>
+        {ctx.error && (
+          <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-2">
+            {ctx.error}
+          </p>
+        )}
+
+        {isGeographyStep ? (
+          <>
+            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
+              <span className="status-chip status-not-started mr-1">{t("geographyStepIndicator")}</span>
+              {t("legacyRerunGeographyNote")}
+            </p>
+            <label
+              className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] mb-2"
+              data-testid="rerun-geography-selector"
+            >
+              <span className="font-semibold">{ts("geography.label")} *</span>
+              <select
+                ref={geoSelectRef}
+                aria-label={ts("geography.label")}
+                aria-required="true"
+                aria-describedby="geo-hint-link-modal"
+                value={linkModal.marketGeography}
+                disabled={linkModal.running}
+                onChange={(e) =>
+                  setLinkModal((prev) => ({
+                    ...prev,
+                    marketGeography: e.target.value as "" | "domestic" | "global",
+                  }))
+                }
+                className="sizing-new-input sizing-new-input-sm"
+                required
+              >
+                <option value="">{ts("geography.required")}</option>
+                <option value="domestic">{ts("geography.domestic")}</option>
+                <option value="global">{ts("geography.global")}</option>
+              </select>
+              <span id="geo-hint-link-modal" className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                {geographyHint}
+              </span>
+            </label>
+          </>
+        ) : (
+          <>
+            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
+              {t("confirmedGeography", { p1: confirmedGeographyLabel })}{" "}
+              <span className="status-chip status-not-started">{t("selectLinkedStepIndicator")}</span>
+            </p>
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
               {linkModal.rerunAnalysisId
                 ? t("candidatesRelatedToTheIndustry")
-                : t("theFirstAnalysisRunsFor", { p1: linkModal.primaryName })}
+                : t("linkedIndustrySelectDescription", { p1: linkModal.primaryName })}
             </p>
-            {!linkModal.rerunAnalysisId && (
-              <label
-                className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] mb-2"
-                data-testid="market-geography-selector"
-              >
-                <span className="font-semibold">{ts("geography.label")} *</span>
-                <select
-                  aria-label={ts("geography.label")}
-                  value={linkModal.marketGeography}
-                  disabled={linkModal.running}
-                  onChange={(e) =>
-                    setLinkModal((prev) => ({
-                      ...prev,
-                      marketGeography: e.target.value as "" | "domestic" | "global",
-                    }))
-                  }
-                  className="sizing-new-input sizing-new-input-sm"
-                  required
-                >
-                  <option value="">{ts("geography.required")}</option>
-                  <option value="domestic">{ts("geography.domestic")}</option>
-                  <option value="global">{ts("geography.global")}</option>
-                </select>
-                <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                  {linkModal.marketGeography === "domestic"
-                    ? ts("geography.domesticHint")
-                    : linkModal.marketGeography === "global"
-                      ? ts("geography.globalHint")
-                      : ts("geography.required")}
-                </span>
-              </label>
-            )}
             {linkModal.loading ? (
               <p className="text-[length:var(--fs-body)]" role="status">
                 {t("derivingLinkedIndustryCandidatesTakes")}
@@ -82,59 +163,59 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
             ) : (
               <>
                 <ul className="sizing-note-list mb-2" aria-label={t("relatedIndustryCandidates")}>
-                  {linkModal.candidates.map((c) => (
-                    <li key={c.name_ko}>
-                      {/* biome-ignore lint/a11y/noLabelWithoutControl: in new-analysis mode the row is informational and has no control; the checkbox is rendered in rerun mode */}
-                      <label
-                        className={`flex items-start gap-2 text-[length:var(--fs-caption)] ${linkModal.rerunAnalysisId && !c.locked ? "cursor-pointer" : ""}`}
-                      >
-                        {linkModal.rerunAnalysisId ? (
+                  {linkModal.candidates.map((c) => {
+                    const relationQueueable = isQueueableRelation(c.relation);
+                    const selectable = !c.locked && c.name_ko !== linkModal.primaryName && relationQueueable;
+                    return (
+                      <li key={c.name_ko}>
+                        <label
+                          className={`flex items-start gap-2 text-[length:var(--fs-caption)] ${selectable ? "cursor-pointer" : ""}`}
+                        >
                           <input
                             type="checkbox"
-                            checked={linkModal.selected.has(c.name_ko)}
-                            disabled={c.locked}
+                            checked={c.locked || linkModal.selected.has(c.name_ko)}
+                            disabled={!selectable}
+                            title={relationQueueable ? undefined : t("relationNotQueueable", { p1: c.relation })}
                             onChange={() => toggleCandidate(c.name_ko, c.locked)}
                             className="mt-1"
                           />
-                        ) : (
-                          <span className="mt-1 inline-block w-3.5" aria-hidden="true" />
-                        )}
-                        <span>
-                          <span className="font-semibold">{c.relation}</span> · {c.name_ko}{" "}
-                          <span className={`status-chip ${c.industry_id ? "status-green" : "status-amber"}`}>
-                            {c.industry_id ? t("analyzable") : t("unregistered")}
+                          <span>
+                            <span className="font-semibold">{c.relation}</span> · {c.name_ko}{" "}
+                            <span className={`status-chip ${c.industry_id ? "status-green" : "status-amber"}`}>
+                              {c.industry_id ? t("analyzable") : t("unregistered")}
+                            </span>
+                            {c.locked && (
+                              <span
+                                className="control-chip status-green"
+                                title={t("alreadyRegisteredLinkedIndustryReflected")}
+                              >
+                                {t("registeredPinned")}
+                              </span>
+                            )}
+                            {c.source === "proxy" && (
+                              <span
+                                className="status-chip status-not-started"
+                                title={t("aiRecommendationHypothesisNotYet")}
+                              >
+                                {t("proposal")}
+                              </span>
+                            )}
+                            {c.source === "link" && (
+                              <span className="status-chip status-green">{t("linkageEvidence")}</span>
+                            )}
+                            {c.source === "analysis" && (
+                              <span className="status-chip status-not-started">{t("pastAnalysis")}</span>
+                            )}
+                            {c.note && (
+                              <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                                {c.note}
+                              </span>
+                            )}
                           </span>
-                          {c.locked && (
-                            <span
-                              className="control-chip status-green"
-                              title={t("alreadyRegisteredLinkedIndustryReflected")}
-                            >
-                              {t("registeredPinned")}
-                            </span>
-                          )}
-                          {c.source === "proxy" && (
-                            <span
-                              className="status-chip status-not-started"
-                              title={t("aiRecommendationHypothesisNotYet")}
-                            >
-                              {t("proposal")}
-                            </span>
-                          )}
-                          {c.source === "link" && (
-                            <span className="status-chip status-green">{t("linkageEvidence")}</span>
-                          )}
-                          {c.source === "analysis" && (
-                            <span className="status-chip status-not-started">{t("pastAnalysis")}</span>
-                          )}
-                          {c.note && (
-                            <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                              {c.note}
-                            </span>
-                          )}
-                        </span>
-                      </label>
-                    </li>
-                  ))}
+                        </label>
+                      </li>
+                    );
+                  })}
                 </ul>
                 {linkModal.substitutes.length > 0 && (
                   <div className="mb-2">
@@ -155,10 +236,14 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                     </ul>
                   </div>
                 )}
-                {linkModal.rerunAnalysisId && (
+                {lockedCount >= 1 && (
                   <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
-                    {t("alreadyRegisteredDemandIndustriesAre")}
-                    {linkModal.selected.size >= 5 && t("upTo5ItemsCan")}
+                    {t("alreadyRegisteredLinkedIndustriesAre")}
+                  </p>
+                )}
+                {queueableCount >= MAX_QUEUE_SELECTIONS && (
+                  <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2" role="status">
+                    {t("upTo5ItemsCan")}
                   </p>
                 )}
                 {canCurate && (
@@ -173,35 +258,51 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                 )}
               </>
             )}
-            <div className="flex justify-end gap-2 mt-3">
-              <button
-                type="button"
-                className="btn-ghost"
-                disabled={linkModal.running}
-                onClick={() => setLinkModal((prev) => ({ ...prev, open: false }))}
-              >
-                {tc("cancel")}
-              </button>
-              {canCurate && (
-                <button
-                  type="button"
-                  className="btn-primary"
-                  disabled={linkModal.running || (!linkModal.rerunAnalysisId && !linkModal.marketGeography)}
-                  onClick={() => void runWithSelections()}
-                >
-                  {linkModal.running
-                    ? tc("analysisStarting")
-                    : linkModal.rerunAnalysisId
-                      ? linkModal.selected.size > 0
-                        ? t("startP1LinkedIndustriesStart", { p1: linkModal.selected.size })
-                        : t("start")
-                      : t("analyzeThisIndustryOnly")}
+          </>
+        )}
+
+        <div className="flex justify-end gap-2 mt-3">
+          <button type="button" className="btn-ghost" disabled={linkModal.running} onClick={requestClose}>
+            {tc("cancel")}
+          </button>
+          {isGeographyStep ? (
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={
+                !canProceedFromGeographyStep(linkModal.marketGeography) || linkModal.loading || linkModal.running
+              }
+              onClick={nextFromGeographyStep}
+            >
+              {t("next")}
+            </button>
+          ) : (
+            <>
+              {canGoBack && (
+                <button type="button" className="btn-ghost" disabled={linkModal.running} onClick={backToGeographyStep}>
+                  {tc("back")}
                 </button>
               )}
-            </div>
-          </div>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={linkModal.running}
+                onClick={() => void runWithSelections()}
+              >
+                {linkModal.running
+                  ? tc("analysisStarting")
+                  : linkModal.rerunAnalysisId
+                    ? queueableCount > 0
+                      ? t("startP1LinkedIndustriesStart", { p1: queueableCount })
+                      : t("start")
+                    : queueableCount > 0
+                      ? t("startWithP1LinkedQueued", { p1: queueableCount })
+                      : t("analyzeThisIndustryOnly")}
+              </button>
+            </>
+          )}
         </div>
-      )}
-    </>
+      </div>
+    </div>
   );
 }

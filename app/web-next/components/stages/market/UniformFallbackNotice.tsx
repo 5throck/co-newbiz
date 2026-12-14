@@ -17,10 +17,14 @@ export function UniformFallbackNotice({
   finding,
   analysisId,
   canRerun,
+  legacyGeography = false,
+  onRequestRerun,
 }: {
   finding: UniformFallbackFinding;
   analysisId: string | null;
   canRerun: boolean;
+  legacyGeography?: boolean;
+  onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string }) => void;
 }) {
   const t = useTranslations("stages.s1.marketReport");
   const tc = useTranslations("common");
@@ -49,6 +53,10 @@ export function UniformFallbackNotice({
           onClick={async () => {
             if (!analysisId) {
               setError(t("analysisIdNotFoundFrom"));
+              return;
+            }
+            if (legacyGeography) {
+              onRequestRerun?.(analysisId);
               return;
             }
             try {

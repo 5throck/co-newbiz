@@ -64,6 +64,7 @@ export function MarketAnalysisStage(props0: {
     canCurate,
     showNewForm,
     backToList,
+    linkModal,
   } = ctx;
   const { linkedIds, projectId: linkProjectId, loading: linkLoading, reload: reloadLink } = ctx;
   // "이 안건에 연결" CTA modal state (detail view, unlinked industries only).
@@ -157,8 +158,25 @@ export function MarketAnalysisStage(props0: {
           detail={detail}
           analysisId={analysisId}
           analysisDate={analysisDate}
-          onAddLinked={analysisId ? () => openLinkModal(detail.industry.name_ko, analysisId) : undefined}
+          onAddLinked={analysisId ? () => void openLinkModal(detail.industry.name_ko, analysisId) : undefined}
+          onRequestRerun={(rid, opts) =>
+            void openLinkModal(detail.industry.name_ko, rid, { propagationItemId: opts?.propagationItemId })
+          }
         />
+        {linkNotice && (
+          <p role="status" className="text-[color:var(--green-fg)] text-[length:var(--fs-body)] mb-2">
+            {linkNotice}
+          </p>
+        )}
+        {error && !linkModal.open && (
+          <p role="alert" className="text-[color:var(--red-fg)]">
+            {error}
+          </p>
+        )}
+        {/* The linked-industry modal must also mount in the detail view: the report
+            CTAs (incomplete matrix, uniform fallback, growth tab, propagation panel)
+            open it through openLinkModal / onRequestRerun (D-17). */}
+        <LinkCandidatesModal ctx={ctx} />
         <LinkToDealModal
           state={linkToDeal}
           projectId={linkProjectId}
@@ -199,7 +217,7 @@ export function MarketAnalysisStage(props0: {
         </span>
       </StageFrame>
 
-      {error && (
+      {error && !linkModal.open && (
         <p role="alert" className="text-[color:var(--red-fg)]">
           {error}
         </p>

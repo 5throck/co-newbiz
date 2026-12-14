@@ -3,14 +3,32 @@
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import { useAuth } from "../../../lib/auth-client.tsx";
 import { canWriteBusiness } from "../../../lib/project-write-access.ts";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "../../../lib/api.ts";
 import { useConfirm } from "../../crud.tsx";
-import type { MarketOverview, IndustryDetail, KsicEntryView, LlmStatus, IndustryRow, ChainGraphNode, ChainGraphEdge } from "./types.ts";
+import type {
+  MarketOverview,
+  IndustryDetail,
+  KsicEntryView,
+  LlmStatus,
+  IndustryRow,
+  ChainGraphNode,
+  ChainGraphEdge,
+} from "./types.ts";
 import { useTranslations } from "next-intl";
 
-export function useMarketData({ industryId: industryIdProp, embedded, startNew }: { industryId?: string; embedded?: boolean; startNew?: boolean }) {const t = useTranslations("stages.s1.useMarketData"); const tc = useTranslations("common");
+export function useMarketData({
+  industryId: industryIdProp,
+  embedded,
+  startNew,
+}: {
+  industryId?: string;
+  embedded?: boolean;
+  startNew?: boolean;
+}) {
+  const t = useTranslations("stages.s1.useMarketData");
+  const tc = useTranslations("common");
 
   const { me } = useAuth();
   const canCurate = canWriteBusiness(me?.role);
@@ -25,12 +43,15 @@ export function useMarketData({ industryId: industryIdProp, embedded, startNew }
   const [showNewForm, setShowNewForm] = useState(!!startNew);
   const [newName, setNewName] = useState("");
   const [newCode, setNewCode] = useState("");
+  const [newGeography, setNewGeography] = useState<"" | "domestic" | "global">("");
   const [ksicResults, setKsicResults] = useState<KsicEntryView[] | null>(null);
   const [ksicSearching, setKsicSearching] = useState(false);
   const [llmStatus, setLlmStatus] = useState<LlmStatus | null>(null);
   const [linkNotice, setLinkNotice] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "in_progress" | "completed" | "stale" | "pending" | "failed">("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "in_progress" | "completed" | "stale" | "pending" | "failed"
+  >("all");
   // 핵심 산업만 보기 — 연계 자동 등록(전방/전전방/후방/후후방)으로 목록이
   // 길어져도 사용자가 직접 고정(pin)한 산업만 최상위로 보이게 한다.
   // 본 산업을 고정하면 연계 그룹이 하위에 그대로 딸려 온다. 연계 산업도
@@ -58,44 +79,72 @@ export function useMarketData({ industryId: industryIdProp, embedded, startNew }
   const [chainGraphOpen, setChainGraphOpen] = useState(false);
 
   useEffect(() => {
-    api.get<{ nodes: ChainGraphNode[]; edges: ChainGraphEdge[] }>("/api/market-overview/value-chain-graph")
+    api
+      .get<{ nodes: ChainGraphNode[]; edges: ChainGraphEdge[] }>("/api/market-overview/value-chain-graph")
       .then((r) => setChainGraph(r.data))
       .catch(() => setChainGraph({ nodes: [], edges: [] }));
   }, []);
 
   const refreshOverview = useCallback(() => {
-    return api.get<MarketOverview>("/api/market-overview")
-      .then((r) => { setOverview(r.data); setError(null); })
+    return api
+      .get<MarketOverview>("/api/market-overview")
+      .then((r) => {
+        setOverview(r.data);
+        setError(null);
+      })
       .catch((e) => setError(e instanceof Error ? e.message : tc("errors.loadFailed")));
-  }, []);
+  }, [tc]);
 
   useEffect(() => {
     void refreshOverview();
-    api.get<LlmStatus>("/api/llm-status").then((r) => setLlmStatus(r.data)).catch(() => setLlmStatus({ configured: false, provider: null, model: null }));
+    api
+      .get<LlmStatus>("/api/llm-status")
+      .then((r) => setLlmStatus(r.data))
+      .catch(() => setLlmStatus({ configured: false, provider: null, model: null }));
   }, [refreshOverview]);
 
   // 분석 중인 산업이 있으면 3초 간격으로 상태 폴링 → 완료 시 목록이 자동 갱신
-  const hasInProgress = overview?.industries.some((i) => i.analysis?.status === "in_progress" || i.analysis?.status === "pending" || !!i.analysis?.rerun_in_progress) ?? false;
+  const hasInProgress =
+    overview?.industries.some(
+      (i) =>
+        i.analysis?.status === "in_progress" || i.analysis?.status === "pending" || !!i.analysis?.rerun_in_progress,
+    ) ?? false;
   useEffect(() => {
     if (!hasInProgress) return;
-    const t = setInterval(() => { void refreshOverview(); }, 3000);
+    const t = setInterval(() => {
+      void refreshOverview();
+    }, 3000);
     return () => clearInterval(t);
   }, [hasInProgress, refreshOverview]);
 
   // 상세 진입은 URL(?industry=)기반 — 상단 바의 뒤로 가기가 동작하도록 한다.
-  const loadDetail = useCallback((industryId: string) => {
-    if (urlSync) router.replace(`/market?industry=${encodeURIComponent(industryId)}`);
-    else setLocalIndustry(industryId);
-  }, [urlSync, router]);
+  const loadDetail = useCallback(
+    (industryId: string) => {
+      if (urlSync) router.replace(`/market?industry=${encodeURIComponent(industryId)}`);
+      else setLocalIndustry(industryId);
+    },
+    [urlSync, router],
+  );
 
+  const requestedIndustryRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!selectedIndustry) { setDetail(null); return; }
-    if (detail?.industry.id === selectedIndustry) return;
+    if (!selectedIndustry) {
+      requestedIndustryRef.current = null;
+      setDetail(null);
+      return;
+    }
+    if (detail?.industry.id === selectedIndustry) {
+      requestedIndustryRef.current = selectedIndustry;
+      return;
+    }
+    if (requestedIndustryRef.current === selectedIndustry) return;
+    requestedIndustryRef.current = selectedIndustry;
     setDetail(null);
-    api.get<IndustryDetail>(`/api/market-overview/industry/${encodeURIComponent(selectedIndustry)}`)
+    api
+      .get<IndustryDetail>(`/api/market-overview/industry/${encodeURIComponent(selectedIndustry)}`)
       .then((r) => setDetail(r.data))
       .catch((e) => setError(e instanceof Error ? e.message : t("failedToLoadDetails")));
-  }, [selectedIndustry]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedIndustry, detail?.industry.id, t]);
 
   // KSIC 코드 검색 — DART 검색과 동일한 표준 패턴(이름으로 검색 → 결과 선택 시 코드 채움):
   // 명시적 검색 버튼(lucide Search 아이콘 — 아이콘 어휘표 검색/조회), 검색어는 KSIC
@@ -116,5 +165,51 @@ export function useMarketData({ industryId: industryIdProp, embedded, startNew }
       setKsicSearching(false);
     }
   }
-  return { setError, newCode, setNewName, setNewCode, setKsicResults, setShowNewForm, refreshOverview, setLinkNotice, urlSync, router, setLocalIndustry, setDetail, confirm, selectedIndustry, editing, savingEdit, setSavingEdit, setEditing, query, overview, statusFilter, pinnedOnly, confirmDialog, linkNotice, chainGraph, setChainGraphOpen, error, chainGraphOpen, detail, setQuery, setStatusFilter, setPinnedOnly, canCurate, showNewForm, newName, ksicSearching, searchKsicCodes, ksicResults, llmStatus, hasInProgress, pinBusyId, togglePin, loadDetail };
+  return {
+    setError,
+    newCode,
+    setNewName,
+    setNewCode,
+    newGeography,
+    setNewGeography,
+    setKsicResults,
+    setShowNewForm,
+    refreshOverview,
+    setLinkNotice,
+    urlSync,
+    router,
+    setLocalIndustry,
+    setDetail,
+    confirm,
+    selectedIndustry,
+    editing,
+    savingEdit,
+    setSavingEdit,
+    setEditing,
+    query,
+    overview,
+    statusFilter,
+    pinnedOnly,
+    confirmDialog,
+    linkNotice,
+    chainGraph,
+    setChainGraphOpen,
+    error,
+    chainGraphOpen,
+    detail,
+    setQuery,
+    setStatusFilter,
+    setPinnedOnly,
+    canCurate,
+    showNewForm,
+    newName,
+    ksicSearching,
+    searchKsicCodes,
+    ksicResults,
+    llmStatus,
+    hasInProgress,
+    pinBusyId,
+    togglePin,
+    loadDetail,
+  };
 }

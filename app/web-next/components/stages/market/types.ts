@@ -222,6 +222,7 @@ export interface AnalysisDetail {
   status: "in_progress" | "completed";
   current_step: number;
   name_ko: string;
+  market_geography?: "domestic" | "global" | null;
   versions: Array<{
     version_no: number;
     payload: {

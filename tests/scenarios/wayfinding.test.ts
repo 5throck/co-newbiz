@@ -44,6 +44,30 @@ beforeAll(async () => {
         "INSERT INTO opportunity (id, name, status, attractiveness_score, synergy_score, created_by, created_at) VALUES (?, '두 번째 선별 기회', 'selected', 70, 66, ?, ?)",
         [SECOND, analystId, now],
       );
+      // S1 legacy rerun popup fixtures (design 2026-12-15 D-15/D-17):
+      // one analysis with NULL market_geography and one with a stored geography.
+      db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?, ?, ?, ?, ?)", [
+        "e2e-legacy-market",
+        null,
+        "E2E 레거시 시장 산업",
+        "E2E Legacy Industry",
+        now,
+      ]);
+      db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?, ?, ?, ?, ?)", [
+        "e2e-stored-market",
+        null,
+        "E2E 저장 범위 시장 산업",
+        "E2E Stored Geography Industry",
+        now,
+      ]);
+      db.run(
+        "INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, completed_at, market_geography) VALUES (?, ?, 'completed', 0, '1.1.0', ?, ?, ?, NULL)",
+        ["e2e-legacy-analysis", "e2e-legacy-market", analystId, now, now],
+      );
+      db.run(
+        "INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, completed_at, market_geography) VALUES (?, ?, 'completed', 0, '1.1.0', ?, ?, ?, 'global')",
+        ["e2e-stored-analysis", "e2e-stored-market", analystId, now, now],
+      );
     },
   });
   browser = await launchBrowser();
@@ -58,41 +82,129 @@ describe("R2-A wayfinding", () => {
   test("a new market analysis starts from the board in at most 4 clicks", async () => {
     await visit(s.page, app, "/deals");
     let clicks = 0;
-    // ADR-0197: the board CTA is a BUTTON that opens the client-request intake
-    // modal (source derives from which CTA was clicked; requester/note are
-    // optional). Submitting records the intake row, then the original
-    // destination rides its new=1 exemption as &intake=<id>.
-    await s.page.getByRole("button", { name: /새 검토 시작/ }).click();
-    clicks++;
-    const intake = s.page.getByRole("dialog", { name: "검토 요청 기록" });
-    await intake.waitFor({ state: "visible", timeout: 30_000 });
-    await intake.getByRole("button", { name: "요청 기록하고 시작" }).click();
-    clicks++;
-    // Lands on the working form, focused, not on a deal picker.
-    await s.page.waitForURL(/\/market\?new=1/);
-    const input = s.page.locator("#market-new-name");
-    await input.waitFor({ state: "visible", timeout: 30_000 });
-    expect(await s.page.evaluate(() => document.activeElement?.id)).toBe("market-new-name");
-    await input.fill("E2E 신규 로봇 산업");
-    await s.page.getByRole("button", { name: /분석 범위 선택/ }).click();
-    clicks++;
-    // The new-analysis path requires an explicit market geography (D-17): global or domestic.
-    await s.page.getByTestId("market-geography-selector").locator("select").selectOption("global");
-    await s.page.getByRole("button", { name: "이 산업만 분석" }).click();
-    clicks++;
-    // The intake-recording step (ADR-0197) adds one mandatory click to the board→form path.
-    expect(clicks).toBeLessThanOrEqual(4);
-    const deadline = Date.now() + 30_000;
-    let found = 0;
-    while (Date.now() < deadline && found === 0) {
-      found = (
-        app.readDb((d) => d.query("SELECT COUNT(*) c FROM md_industry WHERE name_ko='E2E 신규 로봇 산업'").get()) as {
-          c: number;
-        }
-      ).c;
-      if (found === 0) await new Promise((r) => setTimeout(r, 500));
+    let relatedCandidateRequests = 0;
+    const onRequest = (req: { url: () => string }) => {
+      if (req.url().includes("/api/market-overview/related-candidates")) relatedCandidateRequests++;
+    };
+    s.page.on("request", onRequest);
+    try {
+      // ADR-0197: the board CTA is a BUTTON that opens the client-request intake
+      // modal (source derives from which CTA was clicked; requester/note are
+      // optional). Submitting records the intake row, then the original
+      // destination rides its new=1 exemption as &intake=<id>.
+      await s.page.getByRole("button", { name: /새 검토 시작/ }).click();
+      clicks++;
+      const intake = s.page.getByRole("dialog", { name: "검토 요청 기록" });
+      await intake.waitFor({ state: "visible", timeout: 30_000 });
+      await intake.getByRole("button", { name: "요청 기록하고 시작" }).click();
+      clicks++;
+      // Lands on the working form, focused, not on a deal picker.
+      await s.page.waitForURL(/\/market\?new=1/);
+      const input = s.page.locator("#market-new-name");
+      await input.waitFor({ state: "visible", timeout: 30_000 });
+      expect(await s.page.evaluate(() => document.activeElement?.id)).toBe("market-new-name");
+      await input.fill("E2E 신규 로봇 산업");
+      // Geography is required in the inline form (D-3): submit stays disabled
+      // until selected, and no candidate fetch happens before confirmation.
+      const submit = s.page.getByRole("button", { name: /분석 범위 선택/ });
+      expect(await submit.isDisabled()).toBe(true);
+      await s.page.getByTestId("market-geography-selector").locator("select").selectOption("global");
+      expect(await submit.isDisabled()).toBe(false);
+      expect(relatedCandidateRequests).toBe(0);
+      await submit.click();
+      clicks++;
+      // Opens directly at the candidates step (no geography step for new analysis).
+      const dialog = s.page.getByRole("dialog");
+      await dialog.waitFor({ state: "visible", timeout: 30_000 });
+      expect(await s.page.getByTestId("rerun-geography-selector").count()).toBe(0);
+      const modalAxe = await axeScan(s.page, "new analysis candidates step");
+      expect(modalAxe.blocking.length, formatAxe([modalAxe])).toBe(0);
+      expect(relatedCandidateRequests).toBeGreaterThan(0);
+      await s.page.getByRole("button", { name: "이 산업만 분석" }).click();
+      clicks++;
+      // The intake-recording step (ADR-0197) adds one mandatory click to the board→form path.
+      expect(clicks).toBeLessThanOrEqual(4);
+      const deadline = Date.now() + 30_000;
+      let found = 0;
+      let savedGeography: string | null | undefined;
+      while (Date.now() < deadline && found === 0) {
+        const row = app.readDb((d) =>
+          d
+            .query(
+              "SELECT i.name_ko AS name, a.market_geography AS geography FROM md_industry i JOIN market_sizing_analysis a ON a.industry_id = i.id WHERE i.name_ko='E2E 신규 로봇 산업' LIMIT 1",
+            )
+            .get(),
+        ) as { name: string; geography: string | null } | null;
+        found = row ? 1 : 0;
+        savedGeography = row?.geography;
+        if (found === 0) await new Promise((r) => setTimeout(r, 500));
+      }
+      expect(found).toBe(1);
+      expect(savedGeography).toBe("global");
+    } finally {
+      s.page.off("request", onRequest);
     }
-    expect(found).toBe(1);
+  }, 120_000);
+
+  test("legacy rerun confirms geography via popup and persists the explicit declaration", async () => {
+    await visit(s.page, app, `/deals/${O}/s1`);
+    const legacyRow = s.page.locator("tr", { hasText: "E2E 레거시 시장 산업" });
+    await legacyRow.waitFor({ state: "visible", timeout: 30_000 });
+    await legacyRow.getByRole("button", { name: "재분석", exact: true }).click();
+    const dialog = s.page.getByRole("dialog");
+    await dialog.waitFor({ state: "visible", timeout: 30_000 });
+    await dialog.getByText("시장 범위(국내/국외)가 지정되지 않은 기존 분석입니다", { exact: false }).waitFor({
+      state: "visible",
+      timeout: 30_000,
+    });
+    const legacyAxe = await axeScan(s.page, "legacy rerun geography step");
+    expect(legacyAxe.blocking.length, formatAxe([legacyAxe])).toBe(0);
+    expect(await dialog.getByTestId("rerun-geography-selector").count()).toBe(1);
+    await dialog.getByTestId("rerun-geography-selector").locator("select").selectOption("global");
+    await dialog.getByRole("button", { name: "다음", exact: true }).click();
+    await dialog.getByText("2/2단계").waitFor({ state: "visible", timeout: 30_000 });
+    expect(await dialog.getByTestId("rerun-geography-selector").count()).toBe(0);
+    await dialog.getByRole("button", { name: "재분석 시작", exact: true }).click();
+    const deadline = Date.now() + 30_000;
+    type LegacyRow = { g: string | null; declared_at: string | null; declared_by: string | null };
+    let row: LegacyRow | null = null;
+    while (Date.now() < deadline) {
+      row = app.readDb((d) =>
+        d
+          .query(
+            "SELECT market_geography AS g, market_geography_declared_at AS declared_at, market_geography_declared_by AS declared_by FROM market_sizing_analysis WHERE id = ?",
+          )
+          .get("e2e-legacy-analysis"),
+      ) as LegacyRow | null;
+      if (row?.g === "global" && row.declared_at && row.declared_by) break;
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    expect(row?.g).toBe("global");
+    expect(row?.declared_by).toBe(app.analystId);
+    const audit = app.readDb((d) =>
+      d
+        .query(
+          "SELECT COUNT(*) c FROM audit_log WHERE action = 'market_sizing_analysis.scope_declared_explicit' AND target = ?",
+        )
+        .get("e2e-legacy-analysis#market-geography:null->global"),
+    ) as { c: number };
+    expect(audit.c).toBeGreaterThanOrEqual(1);
+  }, 120_000);
+
+  test("stored-geography rerun skips the geography step", async () => {
+    await visit(s.page, app, `/deals/${O}/s1`);
+    const storedRow = s.page.locator("tr", { hasText: "E2E 저장 범위 시장 산업" });
+    await storedRow.waitFor({ state: "visible", timeout: 30_000 });
+    await storedRow.getByRole("button", { name: "재분석", exact: true }).click();
+    const dialog = s.page.getByRole("dialog");
+    await dialog.waitFor({ state: "visible", timeout: 30_000 });
+    await dialog.getByRole("button", { name: "재분석 시작", exact: true }).waitFor({
+      state: "visible",
+      timeout: 30_000,
+    });
+    expect(await dialog.getByTestId("rerun-geography-selector").count()).toBe(0);
+    expect(await dialog.getByText("2/2단계").count()).toBe(1);
+    await dialog.getByRole("button", { name: "취소", exact: true }).click();
   }, 120_000);
 
   test("S1, S2, S3 and the opportunity detail each offer a breadcrumb back to the board", async () => {

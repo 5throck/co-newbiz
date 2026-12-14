@@ -38,6 +38,9 @@ const { createElement } = (await import(`${WEB}/node_modules/react/index.js`)) a
 const { NextIntlClientProvider } = (await import(`${WEB}/node_modules/next-intl`)) as {
   NextIntlClientProvider: unknown;
 };
+const { LinkCandidatesModal } = (await import(`${WEB}/components/stages/market/LinkCandidatesModal.tsx`)) as {
+  LinkCandidatesModal: unknown;
+};
 
 const render = (el: unknown, locale: "ko" | "en" = "ko") =>
   renderToStaticMarkup(
@@ -410,6 +413,187 @@ describe("i18n §10.6 key catalog", () => {
   });
 });
 
+const modalState = (over: Record<string, unknown> = {}) => ({
+  open: true,
+  primaryName: "로봇",
+  rerunAnalysisId: null,
+  step: "candidates",
+  candidatesLoaded: true,
+  storedGeography: null,
+  propagationItemId: null,
+  candidates: [],
+  industryKnown: true,
+  selected: new Set<string>(),
+  loading: false,
+  running: false,
+  substitutes: [],
+  marketGeography: "global",
+  ...over,
+});
+
+const modalCtx = (linkModal: Record<string, unknown>) => ({
+  linkModal,
+  setLinkModal: () => {},
+  toggleCandidate: () => {},
+  rerunProxyAnalysis: async () => {},
+  runWithSelections: async () => {},
+  canCurate: true,
+  closeLinkModal: () => {},
+  nextFromGeographyStep: () => {},
+  backToGeographyStep: () => {},
+});
+
+const MODAL_CANDIDATES = [
+  { name_ko: "연계산업A", industry_id: "i1", relation: "전방", note: null, source: "link", locked: false },
+  { name_ko: "연계산업B", industry_id: "i2", relation: "후방", note: null, source: "proxy", locked: false },
+  { name_ko: "잠금산업", industry_id: "i3", relation: "전방", note: null, source: "link", locked: true },
+];
+
+describe("link candidates modal — geography/value-chain revision (§5.2)", () => {
+  test("3. new-analysis candidates step: checkboxes (locked preselected+disabled), labels, no 이전", () => {
+    const html = render(
+      createElement(LinkCandidatesModal, {
+        ctx: modalCtx(
+          modalState({
+            candidates: MODAL_CANDIDATES,
+            selected: new Set(["잠금산업"]),
+            marketGeography: "global",
+          }),
+        ),
+      }),
+    );
+    expect(html.match(/type="checkbox"/g)?.length).toBe(3);
+    expect(html.match(/type="checkbox"[^>]*disabled|disabled[^>]*type="checkbox"/g)?.length).toBe(1);
+    expect(html).toContain("시장 범위: 국외(세계)");
+    expect(html).toContain("대상 산업(로봇)과 함께 분석할 가치사슬 연계 산업 후보입니다");
+    expect(html).toContain("이 산업만 분석");
+    expect(html).not.toContain(">이전</button>");
+  });
+
+  test("3b. new-analysis candidates step: selection count drives the primary button label (locked excluded)", () => {
+    const html = render(
+      createElement(LinkCandidatesModal, {
+        ctx: modalCtx(
+          modalState({
+            candidates: MODAL_CANDIDATES,
+            selected: new Set(["잠금산업", "연계산업A"]),
+          }),
+        ),
+      }),
+    );
+    expect(html).toContain("분석 시작 (연계 1건은 완료 후 자동 시작)");
+    expect(html).toContain("2/2단계");
+  });
+
+  test("4. legacy rerun geography step: rerun selector, note, disabled 다음, no candidates/checkboxes", () => {
+    const html = render(
+      createElement(LinkCandidatesModal, {
+        ctx: modalCtx(
+          modalState({
+            rerunAnalysisId: "a1",
+            storedGeography: null,
+            step: "geography",
+            marketGeography: "",
+            loading: false,
+          }),
+        ),
+      }),
+    );
+    expect(html).toContain('data-testid="rerun-geography-selector"');
+    expect(html).toContain("시장 범위(국내/국외)가 지정되지 않은 기존 분석입니다");
+    expect(html).toContain("다음");
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>다음<\/button>/);
+    expect(html).not.toContain('type="checkbox"');
+    expect(html).not.toContain("연관 산업 후보");
+  });
+
+  test("5. rerun candidates step: no geography select; stored has no 이전, legacy has 이전", () => {
+    const storedHtml = render(
+      createElement(LinkCandidatesModal, {
+        ctx: modalCtx(
+          modalState({
+            rerunAnalysisId: "a1",
+            storedGeography: "domestic",
+            step: "candidates",
+            marketGeography: "domestic",
+            candidates: MODAL_CANDIDATES,
+            selected: new Set(["잠금산업"]),
+          }),
+        ),
+      }),
+    );
+    expect(storedHtml).not.toContain('data-testid="rerun-geography-selector"');
+    expect(storedHtml).toContain("시장 범위: 국내(한국)");
+    expect(storedHtml).toContain("재분석 대상 산업과 연관성이 있는 산업 후보입니다");
+    expect(storedHtml).not.toContain(">이전</button>");
+    expect(storedHtml.match(/type="checkbox"/g)?.length).toBe(3);
+
+    const legacyHtml = render(
+      createElement(LinkCandidatesModal, {
+        ctx: modalCtx(
+          modalState({
+            rerunAnalysisId: "a1",
+            storedGeography: null,
+            step: "candidates",
+            marketGeography: "global",
+            candidates: MODAL_CANDIDATES,
+            selected: new Set(["잠금산업"]),
+          }),
+        ),
+      }),
+    );
+    expect(legacyHtml).not.toContain('data-testid="rerun-geography-selector"');
+    expect(legacyHtml).toContain(">이전</button>");
+    expect(legacyHtml).toContain("재분석 시작");
+  });
+
+  test("6. i18n: new keys exist, retired keys removed, errors + useMarketLinking contract", () => {
+    const lookup = (obj: unknown, path: string): unknown =>
+      path
+        .split(".")
+        .reduce<unknown>(
+          (acc, k) => (acc && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined),
+          obj,
+        );
+    const required = [
+      "stages.s1.linkCandidatesModal.geographyStepTitle",
+      "stages.s1.linkCandidatesModal.legacyRerunGeographyNote",
+      "stages.s1.linkCandidatesModal.geographyStepIndicator",
+      "stages.s1.linkCandidatesModal.selectLinkedStepIndicator",
+      "stages.s1.linkCandidatesModal.next",
+      "stages.s1.linkCandidatesModal.confirmedGeography",
+      "stages.s1.linkCandidatesModal.linkedIndustrySelectDescription",
+      "stages.s1.linkCandidatesModal.startWithP1LinkedQueued",
+      "stages.s1.linkCandidatesModal.alreadyRegisteredLinkedIndustriesAre",
+      "stages.s1.linkCandidatesModal.relationNotQueueable",
+      "stages.s1.useMarketLinking.linkedQueuePartialFailure",
+      "errors.codes.active_analysis_geography_mismatch",
+      "errors.codes.geography_confirmation_required",
+      "errors.codes.anchor_cycle",
+    ];
+    for (const key of required) {
+      for (const cat of [ko, en]) {
+        const v = lookup(cat, key);
+        expect([key, typeof v]).toEqual([key, "string"]);
+        expect(String(v).length).toBeGreaterThan(0);
+      }
+    }
+    for (const key of [
+      "stages.s1.linkCandidatesModal.linkedIndustryPreviewValueChain",
+      "stages.s1.linkCandidatesModal.theFirstAnalysisRunsFor",
+    ]) {
+      expect(lookup(ko, key)).toBeUndefined();
+      expect(lookup(en, key)).toBeUndefined();
+    }
+    for (const cat of [ko, en]) {
+      const linking = (cat as { stages: { s1: { useMarketLinking: Record<string, unknown> } } }).stages.s1
+        .useMarketLinking;
+      expect(Object.keys(linking).some((k) => /skip|reused/i.test(k))).toBe(false);
+      expect(JSON.stringify(linking)).not.toContain("건너뛰");
+    }
+  });
+});
+
 describe("component wiring source checks", () => {
   const srcOf = (rel: string) => readFileSync(new URL(`${WEB}/${rel}`, import.meta.url), "utf8");
   test("SizingGrowthTabs wires pinning summary, gap split, geography badge and waiver panel", () => {
@@ -434,11 +618,27 @@ describe("component wiring source checks", () => {
     expect(src).toContain("countries,");
     expect(src).not.toContain("const REGION_LABEL =");
   });
-  test("LinkCandidatesModal has the required geography selector; MarketReport shows the scope badge", () => {
-    expect(srcOf("components/stages/market/LinkCandidatesModal.tsx")).toContain(
-      'data-testid="market-geography-selector"',
-    );
-    expect(srcOf("components/stages/market/MarketReport.tsx")).toContain("<GeographyBadge");
+  test("1. IndustryListSection has the new-analysis geography selector and submits with it", () => {
+    const src = srcOf("components/stages/market/IndustryListSection.tsx");
+    expect(src).toContain('data-testid="market-geography-selector"');
+    expect(src).toContain("newGeography");
+    expect(src).toContain("setNewGeography");
+    expect(src).toContain("!newName.trim() || !newGeography");
+    expect(src).toContain("openLinkModal(newName.trim(), null, { marketGeography: newGeography })");
+  });
+  test("2. LinkCandidatesModal uses rerun-geography-selector and no preview-only copy/branch", () => {
+    const src = srcOf("components/stages/market/LinkCandidatesModal.tsx");
+    expect(src).toContain('data-testid="rerun-geography-selector"');
+    expect(src).toContain('type="checkbox"');
+    expect(src).not.toContain("theFirstAnalysisRunsFor");
+    expect(src).not.toContain("linkedIndustryPreviewValueChain");
+    expect(src).not.toContain("informational");
+  });
+  test("MarketReport shows the scope badge and delegates rerun wiring to children", () => {
+    const src = srcOf("components/stages/market/MarketReport.tsx");
+    expect(src).toContain("<GeographyBadge");
+    expect(src).toContain("legacyGeography");
+    expect(src).toContain("onRequestRerun");
     expect(srcOf("components/stages/market/SizingCharts.tsx")).toContain('data-testid="domestic-single-axis-note"');
     expect(srcOf("components/stages/market/SizingMarketTabs.tsx")).toContain("<SectionScopeBadge");
     expect(srcOf("components/stages/market/SizingAnalysisTabs.tsx")).toContain("<SectionScopeBadge");
