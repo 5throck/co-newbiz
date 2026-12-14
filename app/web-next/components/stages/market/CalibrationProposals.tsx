@@ -10,6 +10,7 @@
 // SupersedeReferenceButton과 같은 패턴)으로 명시적 확인을 요구한다.
 import { useTranslations } from "next-intl";
 import { useConfirm } from "../../crud.tsx";
+import { pctPoints } from "../../../lib/format.ts";
 import type { CalibrationProposalRow } from "./types.ts";
 
 export function CalibrationProposals({
@@ -44,7 +45,9 @@ export function CalibrationProposals({
                 <div className="flex flex-wrap items-center gap-2">
                   <strong className="text-[length:var(--fs-caption)]">{d.driver}</strong>
                   <span className="status-chip status-amber">{t("exclusionReviewChip")}</span>
-                  <span className="status-chip status-not-started tabular-nums">CAGR ±{d.impact_pct.toFixed(1)}%p</span>
+                  <span className="status-chip status-not-started tabular-nums">
+                    CAGR ±{pctPoints(d.impact_pct, { unit: "percent" })}
+                  </span>
                 </div>
                 <p className="mb-1 mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] whitespace-pre-line">
                   {d.rationale}
@@ -78,7 +81,9 @@ export function CalibrationProposals({
                   <span className={`status-chip ${d.direction === "upside" ? "status-in-progress" : "status-amber"}`}>
                     {d.direction === "upside" ? t("upsideFactor") : t("downsideFactor")}
                   </span>
-                  <span className="status-chip status-not-started tabular-nums">CAGR ±{d.impact_pct.toFixed(1)}%p</span>
+                  <span className="status-chip status-not-started tabular-nums">
+                    CAGR ±{pctPoints(d.impact_pct, { unit: "percent" })}
+                  </span>
                 </div>
                 <p className="mb-1 mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{d.rationale}</p>
                 <div className="flex gap-2">

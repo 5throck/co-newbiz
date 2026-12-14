@@ -12,6 +12,8 @@
 // `buildCorrectionChanges`, and folds to 1e-6 so 8.1% stores 0.081 — never
 // 0.08100000000000002.
 
+import { formatPct } from "./format.ts";
+
 export interface CellDraftValues {
   /** `${region}|${segment}` → screen input string (percent). */
   cagr: Record<string, string>;
@@ -29,4 +31,4 @@ export interface CellDraftValues {
 export const cellKey = (region: string, segment: string): string => `${region}|${segment}`;
 
 /** A stored growth fraction as a screen percent string — `""` means "unchanged". */
-export const pctOf = (fraction: number): string => String(Math.round(fraction * 1e5) / 1e3);
+export const pctOf = (fraction: number): string => formatPct(fraction, { suffix: "" });
