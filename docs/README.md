@@ -54,6 +54,19 @@ For project identity and standards start at
   philosophy/tokens/components/screens/accessibility pages in the same folder
 - **Due diligence** — the seven pages under [`dd/`](dd/), starting from
   [`dd/dd-overview.md`](dd/dd-overview.md)
+- **Sizing methodology** — designs of record for
+  [CAGR leg segmentation](designs/2026-12-13-cagr-leg-segmentation-design.md),
+  [size-weighted forward-demand growth](designs/2026-12-13-forward-demand-growth-weighted-mean-design.md)
+  and [the region-share prior](designs/2026-12-14-region-share-benchmark-prior-design.md);
+  decisions in [ADR-0215](adr/0215-s1-region-split-grounded-or-ungrounded.md) (the region split is
+  grounded on the anchor's own evidence or declared ungrounded) and
+  [ADR-0216](adr/0216-cagr-never-across-a-proven-direction-change.md) (a CAGR is never taken across
+  a proven direction change)
+- **Deal board and adjacent records** — the
+  [deals period-grouping design](designs/2026-12-13-deals-period-grouping-design.md);
+  [ADR-0213](adr/0213-amend-adr-0027-comp-parity-full-population-cost.md) (comp-parity harmonization
+  cost over the full population) and [ADR-0214](adr/0214-value-chain-propagation-not-silent-rewrite.md)
+  (value-chain propagation raises an item, a person starts the update)
 
 ## Top-Level Files (code dependencies — do not move)
 
