@@ -1,0 +1,161 @@
+/**
+ * Anchor evidence classes and the three-source rule (S1 step 2).
+ *
+ * Design of record: `docs/designs/2026-12-11-anchor-source-dedup-design.md`
+ * (amendment 2026-12-14, §"Amendment — evidence classes and the three-source
+ * rule"), ruling `docs/decisions/DEC-20261214-08.md`.
+ *
+ * The rule in one paragraph: an anchor candidate is either **verified** (the
+ * pipeline fetched its citation — the web-grounded extraction pool) or a
+ * **recollection** (the model's memory, with or without a URL the pipeline
+ * never retrieved). Recollections stay in the payload for transparency but
+ * they are not sources: they never enter the consensus median, the consensus
+ * mean, the outlier pass, or the count. They render as
+ * `모델 기억 — 근거 미확인`. The anchor's strength is stated as the number of
+ * **distinct verified identities**, so the same document cited three times is
+ * one source, not three.
+ *
+ * This module is pure (no DB, no network, no LLM) so both the pipeline and the
+ * reader surface speak from the same strings and the same normalisation.
+ */
+
+/** Evidence class of one anchor candidate (additive on `AnchorSource`). */
+export type AnchorEvidenceClass = "verified" | "recollection";
+
+/** A verified anchor needs at least this many distinct identities to be called
+ * triangulated. Two is a cross-check that fell short; one is not a cross-check. */
+export const MIN_TRIANGULATED_VERIFIED_SOURCES = 3;
+
+/** The mandatory render string for a recollection entry (design amendment
+ * 2026-12-14 §2). The model's memory is displayed, never counted. */
+export const RECOLLECTION_RENDER = "모델 기억 — 근거 미확인";
+
+/** The old (<3) two-source-only wording, kept for payloads stored before the
+ * `distinctVerified` field existed (legacy fallback only — never written anew). */
+export const LEGACY_SINGLE_SOURCE_LABEL = "실질 단일 소스 — 교차 아님";
+
+/**
+ * Normalised URL identity — the ONLY identity the anchor counts by.
+ *
+ * Scheme, case, `www.`, query (tracking parameters included), fragment and
+ * trailing slash are stripped, so `HTTPS://WWW.Acme.com/r/1/?utm_source=x`,
+ * `http://acme.com/r/1` and `https://www.acme.com/r/1/` are one document. A
+ * bare domain keeps its single identity (`acme.com` === `acme.com/`) — the
+ * same identity the retirement matcher (`normUrl`) uses, so the count never
+ * disagrees with the merge.
+ *
+ * `null` (no identity) for an empty/absent URL: a recollection has no URL
+ * identity, and a URL-less entry can never be a verified source.
+ */
+export function sourceIdentity(url?: string | null): string | null {
+  if (typeof url !== "string") return null;
+  const identity = url
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/[?#].*$/, "")
+    .replace(/\/+$/, "");
+  return identity === "" ? null : identity;
+}
+
+/**
+ * Note text for a recollection entry. A URL carried by a recollection is
+ * called out explicitly: the pipeline never retrieved it, so it is a claim,
+ * not evidence (design amendment §2).
+ */
+export function recollectionNote(hasUrl: boolean): string {
+  return hasUrl
+    ? `${RECOLLECTION_RENDER} (제시된 URL은 파이프라인이 가져온 적 없음 — 인용이 아니라 주장)`
+    : `${RECOLLECTION_RENDER} — 검증된 인용 없음`;
+}
+
+/**
+ * The four labels of the three-source rule (design amendment §3). Consumers
+ * read the count, never the number of rows: 3+ = triangulated, 2 = short of a
+ * cross-check, 1 = not a cross-check, 0 = no external source at all.
+ */
+export function anchorEvidenceLabel(distinctVerified: number): string {
+  if (!Number.isFinite(distinctVerified) || distinctVerified <= 0) return "외부 소스 없음 — 모델 추정";
+  if (distinctVerified === 1) return "실질 단일 소스 — 교차 아님";
+  if (distinctVerified === 2) return "실질 2개 소스 — 교차 확인 부족";
+  return `검증 소스 ${Math.floor(distinctVerified)}개 — 교차 확인`;
+}
+
+/** Minimal shape the counter reads — a subset of `AnchorSource`. */
+export interface AnchorEvidenceCandidate {
+  label?: string;
+  sourceUrl?: string | null;
+  evidenceClass?: AnchorEvidenceClass;
+  status?: string;
+}
+
+/**
+ * Distinct verified identities in a set of sources: recollections are skipped,
+ * excluded entries are skipped (they do not support the stored number), and
+ * entries without a URL have no identity to count. A repeated identity counts
+ * once — this is the "no manufacture" rule: re-citing cannot raise the count.
+ */
+export function countDistinctVerified(sources: ReadonlyArray<AnchorEvidenceCandidate>): number {
+  const identities = new Set<string>();
+  for (const source of sources) {
+    if (source.status === "excluded") continue;
+    if (source.evidenceClass === "recollection") continue;
+    const identity = sourceIdentity(source.sourceUrl);
+    if (identity !== null) identities.add(identity);
+  }
+  return identities.size;
+}
+
+/**
+ * Prompt block for a consumer that quotes the anchor — the S2 entry-market
+ * draft. The prompt is a surface of the anchor too (design amendment 2026-12-14
+ * §3): it carries the evidence label and marks a recollection row as not a
+ * source, so a downstream model cannot read model memory as cited evidence.
+ * The Korean text lives here with the other anchor strings so the block has one
+ * owner.
+ */
+export function anchorPromptBlock(
+  evidence: string | null,
+  sources: ReadonlyArray<{
+    label: string;
+    estimate: number;
+    as_of: string | null;
+    url: string | null;
+    evidence_class: AnchorEvidenceClass | null;
+  }>,
+): string[] {
+  const rows = sources.map((s) => {
+    const stamp = s.as_of ? ` (기준 ${s.as_of})` : "";
+    if (s.evidence_class === "recollection") {
+      return `- ${s.label}: ${s.estimate}${stamp} — ${RECOLLECTION_RENDER} (출처 아님, 수치의 근거로 쓰지 말 것)`;
+    }
+    return `- ${s.label}: ${s.estimate}${stamp}${s.url ? ` (${s.url})` : ""}`;
+  });
+  return ["[S1 앵커 근거]", evidence ?? "근거 강도 미기재", "[앵커 출처]", ...(rows.length > 0 ? rows : ["- 없음"])];
+}
+
+/**
+ * Label for a STORED anchor. Payloads written after the rule carry
+ * `distinctVerified` — those speak from the count alone. Legacy payloads
+ * (field absent) never get a fabricated triangulation claim: they show the old
+ * two-source-only wording when they were already non-triangulated, and nothing
+ * otherwise (design amendment §5).
+ */
+export function storedAnchorEvidenceLabel(
+  anchor:
+    | {
+        distinctVerified?: unknown;
+        sources?: ReadonlyArray<AnchorEvidenceCandidate> | null;
+      }
+    | null
+    | undefined,
+): string | null {
+  const stored = anchor?.distinctVerified;
+  if (typeof stored === "number" && Number.isFinite(stored) && stored >= 0) {
+    return anchorEvidenceLabel(stored);
+  }
+  if (!anchor || !Array.isArray(anchor.sources)) return null;
+  const consensus = anchor.sources.filter((s) => s.status !== "excluded").length;
+  return consensus < 2 ? LEGACY_SINGLE_SOURCE_LABEL : null;
+}
