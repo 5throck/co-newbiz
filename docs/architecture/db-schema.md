@@ -272,18 +272,27 @@ alone would have missed the table rebuilds (0019, 0028, 0033, 0124, 0137 and 018
 among them) that changed shapes after their original `CREATE`.
 
 **Counts.** 214 tables in the applied schema (plus the runner's own
-`schema_migrations`), 1 view (`v_comp_anonymized`), 29 triggers, 213 migrations.
-112 tables are described in this document; 10 more are named in passing; **92 have
-no coverage at all**. The last full-coverage pass this document claims is the
-68-table schema at migration 0011, so the drift is nine months of the pipeline
-being built out ahead of its schema reference.
+`schema_migrations`, which is a ledger of applied files rather than a modeled
+table and is excluded from every count below), 1 view (`v_comp_anonymized`), 29
+triggers, 213 migrations. 112 tables are described in this document; 9 more are
+named in passing only; **93 have no coverage at all** — 112 + 9 + 93 = 214. The
+last full-coverage pass this document claims is the 68-table schema at migration
+0011, so the drift is nine months of the pipeline being built out ahead of its
+schema reference.
 
-**The undocumented 92, by family** — every name below exists in the applied
+> Two arithmetic slips in this register's first revision (2026-12-14, corrected by
+> the drift guard below on its first run): the runner's ledger was counted among
+> the "named in passing" 10, and the gate family's Count read 17 against the 18
+> names it lists. The two slips cancelled into a total that still added to 214,
+> which is why neither was visible.
+
+**The undocumented 102, by family** (93 with no coverage at all + 9 named in
+passing only) — every name below exists in the applied
 schema; the descriptions are deliberately absent rather than guessed:
 
 | Family | Count | Tables |
 |---|---|---|
-| Gate, decision and deal-intake surfaces | 17 | `gate_decision`, `gate_decision_snapshot`, `gate_decision_stale`, `gate_evaluation`, `gate_brief_record`, `gate_integrity_cutoff`, `s5_plan_pin`, `decision`, `investment_decision`, `deal_intake`, `deal_comment`, `deal_archive`, `portfolio_entry`, `condition_precedent`, `kill_criteria_override`, `review_claim_ack`, `ic_review_step_record`, `confidence_grade_adjustment_proposal` |
+| Gate, decision and deal-intake surfaces | 18 | `gate_decision`, `gate_decision_snapshot`, `gate_decision_stale`, `gate_evaluation`, `gate_brief_record`, `gate_integrity_cutoff`, `s5_plan_pin`, `decision`, `investment_decision`, `deal_intake`, `deal_comment`, `deal_archive`, `portfolio_entry`, `condition_precedent`, `kill_criteria_override`, `review_claim_ack`, `ic_review_step_record`, `confidence_grade_adjustment_proposal` |
 | DD evidence and brownfield evaluation | 14 | `brownfield_eval_criterion`, `brownfield_eval_draft_run`, `brownfield_eval_draft_run_item`, `brownfield_eval_draft_version`, `brownfield_target_capability_judgement`, `brownfield_target_eval_state`, `brownfield_target_evidence`, `brownfield_target_proposal_ignore`, `contract_coc`, `contract_coc_clause`, `dd_interview`, `dd_target_open`, `partner_dd_finding`, `risk_assessment_ledger` |
 | Identity, sessions, sharing and notification delivery | 12 | `app_user`, `app_user_human_role`, `password_history`, `session`, `share_link`, `share_access`, `user_notification_pref`, `notify_webhook_target`, `notification_delivery`, `notification_recipient_policy`, `system_setting`, `dry_run_session` |
 | Financial model, financing and project state | 12 | `business_case_line`, `business_case_model`, `valuation_simulation`, `investment_simulation_run`, `financing_sources_uses`, `target_costing_analysis`, `fx_rate_snapshot`, `closure_record`, `venture_scorecard`, `venture_transition_decision`, `project_milestone`, `project_reconfirm_requirement` |
@@ -294,19 +303,26 @@ schema; the descriptions are deliberately absent rather than guessed:
 | DART external evidence and caches | 4 | `dart_disclosure`, `dart_business_report_extract`, `dart_corp_sync_state`, `dart_credit_rating_snapshot` |
 | Reporting, review sampling and scoring | 4 | `report_render`, `report_snapshot`, `review_audit_sample`, `route_decision_score` |
 | Company profile and competitive evidence | 3 | `antitrust`, `company_competitor`, `company_profile_version` |
+| Named in passing only (no row of their own) | 9 | `brownfield_target`, `company_group`, `company_group_member`, `execution_job`, `market_sizing_analysis`, `market_sizing_version`, `opportunity`, `project_checklist_item_state`, `route_decision` |
 
 Each of those tables has a migration header stating its intent (`db/migrations/`)
 and a repository or route that writes it; that is where to start a description for
 one of them, and this section is replaced table-by-table as those descriptions land.
 
-**Drift guard (recommended, not yet built).** A unit test under `tests/` would make
-the next gap impossible to leave silent: apply the migrations to a temp file (the
-same `runMigrations(dbPath)` call this audit used), read
-`SELECT name FROM sqlite_master WHERE type='table'`, and compare it against the
-tables this document describes — the **subject of a documentation row** (the first
-cell of a markdown table row), not every backticked name, or this register would
-satisfy the check by naming a table without describing it. Fail on any schema table
-without a describing row. That is the check that would have caught both the
-68→214 table drift and the market-sizing family before a reader did. It is not
-built here because it belongs with the existing schema tests in `tests/unit/`
-(`migration-*.test.ts`, `db-integrity.test.ts`), not in a documentation change.
+**Drift guard (built — `tests/unit/db-schema-doc-drift.test.ts`).** The check this
+section specified is now enforced: `bun test tests/unit/db-schema-doc-drift.test.ts`
+applies the migrations to a scratch database through the repo's own runner
+(`runMigrations(dbPath)`, the call the `migration-*.test.ts` suites already make),
+reads `SELECT name FROM sqlite_master WHERE type='table'`, and fails on any table
+that is neither the subject of a documentation row — its name as the **first cell**
+of a markdown row under a `| Table |` header — nor listed in the register above.
+Naming a table anywhere else (another row's Purpose cell, prose, or this register)
+does not count, so the register cannot satisfy its own check. The allowlist is not
+a constant in the test: it is this section, parsed, so documenting a table and
+leaving its entry here fails the register's disjointness check, and the Count
+column is asserted against the names actually listed. A new table in
+`db/migrations/` that is described nowhere fails with the table's name and the
+family it most likely belongs to. Documented-but-unmigrated names are reported on
+stderr rather than failed: this document has legitimately run a stage ahead of its
+migrations, and the guard's red should mean exactly one thing — the schema moved
+and the reference did not.
