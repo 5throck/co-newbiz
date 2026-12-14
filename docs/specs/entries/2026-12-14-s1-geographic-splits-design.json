@@ -1,0 +1,10 @@
+{
+  "id": "2026-12-14-s1-geographic-splits-design",
+  "title": "s1 geographic splits design",
+  "file": "docs/designs/2026-12-14-s1-geographic-splits-design.md",
+  "status": "implemented",
+  "source": "manual",
+  "created": "2026-12-14",
+  "last_updated": "2026-12-14",
+  "review_notes": "PR #1175: geography added as two optional fields (scope, region) through shared GeographyTags on DemandPipelineEntry and RegulatoryComparisonEntry; readGeographyTags parse point; groupByGeography grouping; both extraction prompts ask and say to omit when unknown; GeographyTables.tsx grouped h4/h5 render with per-group aria-labels; tests/unit/sizing-geography.test.ts (14) + sizing-geography-render.test.ts (11); ko/en catalog keys"
+}
