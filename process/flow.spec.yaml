@@ -21,7 +21,18 @@
 meta:
   id: co-newbiz-main-flow
   name: 신규사업 검토 메인 플로우
-  version: "2.22.0"
+  version: "2.22.1"
+  # v2.22.1 - owner decision 2026-12-14 (architecture pass proposed an `outputs` entry or a new
+  #   activity; PM ruled outputs-only): S1 outputs gain the person's correction history
+  #   (anchor · weights · mix · CAGR · band — appended as a new version, the original unchanged)
+  #   and the linked-industry propagation notices (reaction needed / reference only — closed by
+  #   a person's re-analysis or a dismissal with a reason). The two products already ship as the
+  #   sizing version's own `corrections` list and market_sizing_propagation (ADR-0214/0215); the
+  #   spec simply did not list them, so the flows console could not show them. No activity,
+  #   agent, skill, procedure, gate, blocker key, track or requiredArtifact change —
+  #   process/cross-validation-matrix.yaml registers both outputs as covered_by the sizing
+  #   estimate. Patch bump: `outputs` is descriptive, and no engine check reads it.
+
   # v2.22.0 - ADR-0205 (owner decision 2026-11-21; design 2026-11-21-s67-completion-visibility
   #   Amendment 2): brownfield S6 completes only when a person has recorded a pre_fs GO.
   #   S6 gains blocker s6.pre_fs_go (always the last blocker; artifacts [], criteria [3]) and the
@@ -490,6 +501,18 @@ stages:
         # 생성하고, 사람이 수용한 보정 드라이버·기록된 외부 참조를 다음 재분석의
         # 제약으로 주입해 버전 간 격차를 수렴시킨다 (2026-09-18-s1-growth-gap-calibration).
       - 가치사슬 구조
+      - 사람 보정 이력 (앵커·가중치·믹스·CAGR·밴드 — 새 버전으로 덧붙이고 원본 버전은 바꾸지 않는다)
+      - 연계 산업 전파 알림 (반영 필요 / 참고 — 사람의 재분석, 또는 사유를 남긴 무시로 정리된다)
+        # v2.22.1 (owner decision 2026-12-14, outputs-only option): S1 already produces both.
+        # The correction record rides the sizing version payload's own `corrections` list — no
+        # separate store — and every save appends a new version while the original stays
+        # unchanged (design 2026-12-12-s1-consistency §5.4/§5.7, ADR-0215). The propagation
+        # notices ride market_sizing_propagation and its batch pair; a notice never rewrites a
+        # receiving industry's stored version, so it closes only by a person's re-analysis or a
+        # dismissal that carries a reason (ADR-0214). Listing them here changes no activity,
+        # agent, skill, procedure, gate or blocker: the flows console derives its rows from
+        # `activities`, so these two appear in the stage SSOT and its generated document, not as
+        # console nodes.
     entryCriteria: []
     activities:
       - id: market-research
