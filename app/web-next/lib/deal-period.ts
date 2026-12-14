@@ -96,7 +96,7 @@ export function boardDateText(iso: string | null | undefined): string | null {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
-/** Current Seoul year/month — the default scope and the default expanded pair. */
+/** Current Seoul year/month — the default scope. */
 export function boardNow(now: Date = new Date()): MonthBucket {
   const p = parts(now.toISOString());
   // parts() cannot be null for a valid Date.
@@ -225,41 +225,42 @@ export function filterByScope<T extends PeriodDated>(items: readonly T[], scopeI
 }
 
 /**
- * Default expansion (design §3, decision 2): the current and previous month are
- * open; everything else is collapsed. A scope the user narrowed deliberately
- * (a specific past year, or a single month) opens all of its groups.
- * The no-date group never opens by default.
+ * Default expansion (design §3 decision 2, revised 2026-12-14): the MOST RECENT
+ * month group is open and every other group is collapsed.
+ *
+ * "Most recent" means the newest month that actually has cards — an empty month
+ * is never rendered, so the newest group present IS the most recent month with
+ * cards (the current calendar month being empty opens the month before it, not
+ * nothing). Picked by (year, month) rather than by input order, so the rule does
+ * not depend on the caller having sorted the groups. One rule for every scope: a
+ * narrowed past year opens its newest month only. The no-date group never opens.
  */
 export function defaultOpenGroupIds(
   groups: ReadonlyArray<Pick<PeriodGroup<unknown>, "id" | "year" | "month">>,
-  scopeId: string,
-  now: Date = new Date(),
 ): string[] {
-  const current = boardNow(now);
-  const narrowed = scopeId !== SCOPE_ALL && scopeId !== String(current.year);
-  if (narrowed) return groups.filter((g) => g.year !== null).map((g) => g.id);
-  const prevMonth = current.month === 1 ? 12 : current.month - 1;
-  const prevYear = current.month === 1 ? current.year - 1 : current.year;
-  const open = new Set([
-    `${current.year}-${String(current.month).padStart(2, "0")}`,
-    `${prevYear}-${String(prevMonth).padStart(2, "0")}`,
-  ]);
-  return groups.filter((g) => open.has(g.id)).map((g) => g.id);
+  let newest: { id: string; year: number; month: number } | null = null;
+  for (const g of groups) {
+    const year = g.year;
+    const month = g.month;
+    if (year === null || month === null) continue;
+    if (newest === null || year > newest.year || (year === newest.year && month > newest.month)) {
+      newest = { id: g.id, year, month };
+    }
+  }
+  return newest ? [newest.id] : [];
 }
 
 /** Expanded set for a render: an explicit URL list wins over the computed default. */
 export function resolveOpenGroupIds(
   groups: ReadonlyArray<Pick<PeriodGroup<unknown>, "id" | "year" | "month">>,
-  scopeId: string,
   urlOpen: readonly string[] | null,
-  now: Date = new Date(),
 ): string[] {
   const known = new Set(groups.map((g) => g.id));
   // null = no URL list (first visit → computed default). An EMPTY array is the
   // user having closed every group — that must stay closed, not snap back to
   // the default.
   if (urlOpen !== null) return urlOpen.filter((id) => known.has(id));
-  return defaultOpenGroupIds(groups, scopeId, now);
+  return defaultOpenGroupIds(groups);
 }
 
 export function parseOpenIds(raw: string | null | undefined): string[] | null {

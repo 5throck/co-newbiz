@@ -1,8 +1,9 @@
-// @version 1.0.0
+// @version 1.1.0
 /**
  * Deal board period grouping — pure rules (design 2026-12-13-deals-period-grouping
- * §8 tests 1–6, 10, 11). No DOM: the repo has no jsdom/happy-dom, so the render
- * seam is pinned separately in deals-period-board.test.ts.
+ * §8 tests 1–6, 10, 11; default fold rule revised 2026-12-14, §3 decision 2).
+ * No DOM: the repo has no jsdom/happy-dom, so the render seam is pinned
+ * separately in deals-period-board.test.ts.
  *
  * The buckets are pinned to Asia/Seoul on purpose: a UTC server would put a
  * 2027-01-01 08:00 KST registration in the 2026-12 group.
@@ -132,36 +133,75 @@ describe("deal-period — scope and default fold state", () => {
     { id: UNKNOWN_GROUP_ID, year: null, month: null },
   ];
 
-  test("the current and previous month open; everything older stays collapsed", () => {
-    expect(defaultOpenGroupIds(groups, "2026", NOW)).toEqual(["2026-12", "2026-11"]);
+  test("only the most recent month opens; every older group stays collapsed", () => {
+    expect(defaultOpenGroupIds(groups)).toEqual(["2026-12"]);
   });
 
-  test("the previous month crosses the year boundary in January", () => {
-    const january = new Date("2026-01-15T03:00:00Z");
-    const januaryGroups = [
-      { id: "2026-01", year: 2026, month: 1 },
-      { id: "2025-12", year: 2025, month: 12 },
-      { id: "2025-11", year: 2025, month: 11 },
-    ];
-    // scope=all: December of the PREVIOUS year is still "last month".
-    expect(defaultOpenGroupIds(januaryGroups, SCOPE_ALL, january)).toEqual(["2026-01", "2025-12"]);
-    // scope=this year: only the current month is in that scope.
-    expect(defaultOpenGroupIds(januaryGroups, "2026", january)).toEqual(["2026-01", "2025-12"]);
+  test("the newest group wins across the year boundary (January)", () => {
+    expect(
+      defaultOpenGroupIds([
+        { id: "2026-01", year: 2026, month: 1 },
+        { id: "2025-12", year: 2025, month: 12 },
+        { id: "2025-11", year: 2025, month: 11 },
+      ]),
+    ).toEqual(["2026-01"]);
+  });
+
+  test("an empty current month opens the newest NON-empty group, not nothing", () => {
+    // 2027-01 has no cards, so it is not rendered (design §7). The board must
+    // open 2026-12 instead of collapsing everything.
+    expect(
+      defaultOpenGroupIds([
+        { id: "2026-12", year: 2026, month: 12 },
+        { id: "2026-11", year: 2026, month: 11 },
+      ]),
+    ).toEqual(["2026-12"]);
+    // The newest card two months back → that group opens.
+    expect(
+      defaultOpenGroupIds([
+        { id: "2026-10", year: 2026, month: 10 },
+        { id: "2026-09", year: 2026, month: 9 },
+      ]),
+    ).toEqual(["2026-10"]);
+    // Only the no-date group exists → nothing opens.
+    expect(defaultOpenGroupIds([{ id: UNKNOWN_GROUP_ID, year: null, month: null }])).toEqual([]);
+  });
+
+  test("the rule is order-independent (newest by year, then month)", () => {
+    expect(defaultOpenGroupIds([...groups].reverse())).toEqual(["2026-12"]);
   });
 
   test("an unknown-date group never opens by default", () => {
-    expect(defaultOpenGroupIds(groups, "2026", NOW)).not.toContain(UNKNOWN_GROUP_ID);
+    expect(defaultOpenGroupIds(groups)).not.toContain(UNKNOWN_GROUP_ID);
+    expect(
+      defaultOpenGroupIds([
+        { id: UNKNOWN_GROUP_ID, year: null, month: null },
+        { id: "2026-11", year: 2026, month: 11 },
+      ]),
+    ).toEqual(["2026-11"]);
   });
 
-  test("a scope the user narrowed opens all of its groups", () => {
-    expect(defaultOpenGroupIds(groups, "2025", NOW)).toEqual(["2026-12", "2026-11", "2026-10", "2025-12"]);
-    expect(defaultOpenGroupIds([{ id: "2026-10", year: 2026, month: 10 }], "2026-10", NOW)).toEqual(["2026-10"]);
+  test("a narrowed scope opens its own newest month (a single month opens itself)", () => {
+    expect(defaultOpenGroupIds([{ id: "2026-10", year: 2026, month: 10 }])).toEqual(["2026-10"]);
+    // A narrowed past year opens its newest month only — no longer all 12.
+    expect(defaultOpenGroupIds(groups.filter((g) => g.year === 2025))).toEqual(["2025-12"]);
+  });
+
+  test("a group the user expanded survives the default on re-render", () => {
+    // First visit: the default (newest only).
+    const firstVisit = resolveOpenGroupIds(groups, null);
+    expect(firstVisit).toEqual(["2026-12"]);
+    // The user expands 2026-10 as well — that set is written to ?open=…
+    const userOpen = [...firstVisit, "2026-10"];
+    expect(resolveOpenGroupIds(groups, userOpen)).toEqual(["2026-12", "2026-10"]);
+    // Collapsing the default-open month keeps the user's own choice, not the default.
+    expect(resolveOpenGroupIds(groups, ["2026-10"])).toEqual(["2026-10"]);
   });
 
   test("an explicit fold list wins; an EMPTY list means 'all collapsed' (no snap-back)", () => {
-    expect(resolveOpenGroupIds(groups, "2026", null, NOW)).toEqual(["2026-12", "2026-11"]);
-    expect(resolveOpenGroupIds(groups, "2026", [], NOW)).toEqual([]);
-    expect(resolveOpenGroupIds(groups, "2026", ["2026-10", "2099-01"], NOW)).toEqual(["2026-10"]);
+    expect(resolveOpenGroupIds(groups, null)).toEqual(["2026-12"]);
+    expect(resolveOpenGroupIds(groups, [])).toEqual([]);
+    expect(resolveOpenGroupIds(groups, ["2026-10", "2099-01"])).toEqual(["2026-10"]);
   });
 
   test("scope filtering keeps only the scoped month, and no-date cards only under all", () => {
@@ -188,8 +228,8 @@ describe("deal-period — search over the grouped board", () => {
     const searched = cards.filter((c) => c.queryText?.toLowerCase().includes(needle));
     const groups = groupByMonth(searched);
     expect(groups.map((g) => g.id)).toEqual(["2026-12", "2026-10"]);
-    // Folded state for this scope: 2026-10 is NOT in the default open pair.
-    const openIds = resolveOpenGroupIds(groups, "2026", null, NOW);
+    // Folded state for this scope: 2026-10 is not the newest group, so collapsed.
+    const openIds = resolveOpenGroupIds(groups, null);
     expect(groupIsOpen("2026-10", openIds, false)).toBe(false);
     // While the query is active every result group is forced open — the match
     // cannot hide behind a fold …

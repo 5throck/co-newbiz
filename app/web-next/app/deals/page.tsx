@@ -363,7 +363,10 @@ function DealsBoard() {
 
   const groups = useMemo(() => groupByMonth(visible, { sort, locale }), [visible, sort, locale]);
 
-  const openIds = resolveOpenGroupIds(groups, scopeId, parseOpenIds(openParam));
+  // Only the most recent month with cards opens by default (design §3 decision
+  // 2, revised 2026-12-14); a user's explicit fold list in the URL wins, and a
+  // non-empty query force-expands every group holding a match.
+  const openIds = resolveOpenGroupIds(groups, parseOpenIds(openParam));
   const searching = query.trim().length > 0;
   const isOpen = (id: string): boolean => groupIsOpen(id, openIds, searching);
 
