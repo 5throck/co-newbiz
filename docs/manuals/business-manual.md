@@ -205,7 +205,10 @@ rewrites another industry's numbers is a re-analysis a person starts.
 ### 8.6 Segment references and the axis remap
 
 The segment axis belongs to one version and is re-derived on every re-analysis, so a code that was valid
-in v3 need not exist in v4.
+in v3 need not exist in v4. The structure tab also states where the axis itself came from: `Adopted from
+the source — {source}`, `Research-based segmentation — sources: …` with the note that it is **not a
+segmentation the source states**, a `Generic default — no basis`, or `Basis not recorded` for a version
+stored before the label existed. Read a research-built axis as our judgement, not a quotation.
 
 - A target-scope segment code the pinned S1 version does not define is **refused on save** — the same
   treatment the region list already receives. The refusal names the code and the version's axis, and
