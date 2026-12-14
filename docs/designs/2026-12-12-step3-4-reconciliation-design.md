@@ -285,8 +285,12 @@ suffix follow:
 - The order differs from the amendment's §1 sketch, which put the mechanical clause after
   the LLM sentence: the cross-domain review required the mechanical statement first,
   because the user-facing complaint was that the column gave no explanation of how the
-  weight was derived. The amendment's demand-context clause (`수요 맥락 제시: …`) is
-  **not** in this note; it is left for a follow-up.
+  weight was derived. The amendment's demand-context clause (`수요 맥락 제시: …`) was
+  **not** added on that 2026-12-12 pass; it was **superseded rather than left
+  outstanding** — "where did this weight come from" is now answered by the region-prior
+  clause (`priorClause`, `lib/market-sizing-pipeline.ts`) that Amendment 2026-12-14 added
+  to the same note, which names the cited prior, its label and the deviation from it
+  (`docs/designs/2026-12-14-region-share-benchmark-prior-design.md`, PR #1158).
 - **Skeleton path semantics change, deliberately and honestly**: today `cagrJson === null`
   forces uniform baselines + 0.05 CAGR everywhere. Under A, baselines derive from weights
   regardless of step 4, so a run where step 3 succeeded but step 4 failed stores
@@ -348,8 +352,14 @@ amendment text when both land:
    (`step 3 미응답`, `미응답·무효 가중치`) the per-region note reads `균등 분배` with no
    delta — the stored weight of a fallback region is the uniform prior (rescaled when
    W ≠ 100), so a delta against the rounded {U} is noise. LLM-estimated origins keep
-   `균등 분배 {U}% 대비 {±N%p | 동일}`; the honest-fallback marker is unchanged; §1's demand-context clause is deferred (see "Per-region mechanical note"
-   above); §2's both-elements-present rule keeps its substance with the mechanical
+   `균등 분배 {U}% 대비 {±N%p | 동일}`; the honest-fallback marker is unchanged; §1's
+   demand-context clause (`수요 맥락 제시: …`), deferred here on 2026-12-12, is
+   **superseded rather than still pending**: the "where did this weight come from"
+   evidence now comes from the region-prior clause of the same per-region note
+   (`priorClause`, `lib/market-sizing-pipeline.ts`), specified by Amendment 2026-12-14 and
+   landed in PR #1158 (`docs/designs/2026-12-14-region-share-benchmark-prior-design.md`),
+   which names the cited prior, its label and the deviation from it; §2's
+   both-elements-present rule keeps its substance with the mechanical
    statement first; §3 allocExcerpts-absence transparency
    (`권역 배분 근거 발췌 없음 — 맥락 없이 추정됨`), §5 no-re-ask recommendation, §1's
    honest-fallback marker text.
