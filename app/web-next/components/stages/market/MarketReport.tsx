@@ -8,6 +8,7 @@ import { canWriteBusiness } from "../../../lib/project-write-access.ts";
 import { isCompleteSizingMatrix, type SizingMatrix } from "../../../lib/market-sizing.ts";
 import { StepSensitivityChart } from "./SizingCharts.tsx";
 import { SizingReport } from "./SizingReport.tsx";
+import { UniformFallbackNotice } from "./UniformFallbackNotice.tsx";
 import { PropagationPanel } from "./PropagationPanel.tsx";
 import { PropagationBatchPanel } from "./PropagationBatchPanel.tsx";
 import { CorrectionHistory } from "./CorrectionHistory.tsx";
@@ -53,6 +54,10 @@ export function MarketReport({
 
   const currentAnalysis = analysis?.id === analysisId ? analysis : null;
   const rawMatrix: unknown = currentAnalysis?.versions[0]?.payload?.matrix ?? null;
+  // 균등 폴백 배너 (Amendment 2026-12-14 §11) — 서버가 읽기 시점에 계산한 서명을
+  // 그대로 그린다. 매트릭스가 불완전해 렌더되지 않는 경우에도 이 사실은 말해야 하므로
+  // 매트릭스 분기 위에 둔다(불완전 매트릭스 안내와 같은 자리).
+  const uniformFallback = currentAnalysis?.versions[0]?.uniformFallback ?? null;
   const matrix: SizingMatrix | null = isCompleteSizingMatrix(rawMatrix) ? rawMatrix : null;
   const matrixIncomplete = rawMatrix !== null && rawMatrix !== undefined && matrix === null;
   const stepSummaries = currentAnalysis?.versions[0]?.payload?.stepSummaries ?? null;
@@ -110,6 +115,13 @@ export function MarketReport({
         </section>
       )}
       {analysis && matrixIncomplete && <IncompleteMatrixNotice analysisId={analysisId} />}
+      {uniformFallback && (
+        <UniformFallbackNotice
+          finding={uniformFallback}
+          analysisId={analysisId}
+          canRerun={canWriteBusiness(me?.role)}
+        />
+      )}
       {matrix && (
         <>
           {/* ADR-0131 — LLM이 미구성이거나 실패해 일부/전체 단계가 결정론 합성
