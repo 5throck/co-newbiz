@@ -34,6 +34,7 @@ import {
 } from "../lib/entry-market-flow-state.ts";
 import type { TargetScope } from "../lib/target-scope.ts";
 import { TargetScopeEditor, type LinkedSizingReference } from "./TargetScopeEditor.tsx";
+import { SegmentRemapDialog } from "./SegmentRemapDialog.tsx";
 import { EntryMarketDerivationPanel, type EntryMarketDerivationData } from "./EntryMarketDerivationPanel.tsx";
 
 interface FlowStatusResponse {
@@ -75,6 +76,14 @@ interface FlowStatusResponse {
     pinned_version_no: number | null;
     stale: string[];
     last_valid_version_no: number | null;
+    last_remap?: {
+      remap_id: string;
+      from_version_no: number;
+      to_version_no: number;
+      applied_by: string;
+      applied_at: string;
+      affected_opportunities: number;
+    } | null;
   } | null;
 }
 
@@ -118,6 +127,9 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
   const [notice, setNotice] = useState<string | null>(null);
   // Confirm-styled inline warnings (warn, never block - design §5.3/OD-6).
   const [pendingRepin, setPendingRepin] = useState<string | null>(null);
+  // 세그먼트 축 사상 도구 (design §6.4, §6.8 지연 ⑥) — 낡은 코드를 보고 있는
+  // 사람이 여는 화면. 부모가 여닫이를 소유하고 자식은 손잡이만 그린다.
+  const [remapOpen, setRemapOpen] = useState(false);
   const [pendingUnlink, setPendingUnlink] = useState(false);
 
   const loadScope = useCallback(async () => {
@@ -501,6 +513,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
               matrixSegments={flow?.matrix_segments ?? []}
               lastValidVersionNo={flow?.segment_references?.last_valid_version_no ?? null}
               disabledReason={flowState.warnings.disableReason}
+              onOpenSegmentRemap={() => setRemapOpen(true)}
               onSaved={async (saved) => {
                 setScope(saved);
                 await refetchAll();
@@ -677,9 +690,29 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                   : null
               }
               onDataChanged={refetchAll}
+              onOpenSegmentRemap={() => setRemapOpen(true)}
             />
           </div>
         </section>
+        {/* 세그먼트 축 사상 도구 (design §6.4 "세그먼트 변경의 종류별 대응",
+            §6.8 지연 ⑥) — 두 낡은-참조 안내(② 대상 범위 편집기, ③ 진입시장 패널)의
+            손잡이가 여기를 연다. 한 인스턴스만 그린다: 분석 하나에 대한 적용이므로
+            화면 두 곳에서 서로 다른 사상을 열 수 있으면 안 된다. */}
+        {remapOpen && flow?.link && flow.reference?.version_no != null && (
+          <SegmentRemapDialog
+            analysisId={flow.link.analysis_id}
+            suggestedFromVersionNo={flow.segment_references?.last_valid_version_no ?? null}
+            versionOptions={versionOptions.map((v) => ({ version_no: v.version_no }))}
+            toVersionNo={flow.reference.version_no}
+            staleCodes={flow.segment_references?.stale ?? []}
+            toAxis={flow.matrix_segments}
+            onClose={() => setRemapOpen(false)}
+            onApplied={async () => {
+              setRemapOpen(false);
+              await refetchAll();
+            }}
+          />
+        )}
       </div>
     </section>
   );

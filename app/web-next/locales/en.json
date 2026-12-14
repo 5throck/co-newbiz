@@ -2822,6 +2822,7 @@
         "westernEuropeWe": "Western Europe (WE)",
         "worldwide": "Worldwide",
         "segmentNotInPinnedVersion": "Segments missing from this version ({p1}): {p2} — please select again.",
+        "remapAction": "Open the axis mapping tool",
         "segmentNotInPinnedVersionFromEarlier": "Segments missing from this version ({p1}): {p2} — last valid in version ({p3}). Please select again."
       }
     },
@@ -3417,8 +3418,42 @@
       "monitoringHeading": "Awaiting post-close data: {count}"
     },
     "entryMarketDerivationPanel": {
+      "segmentRemapAppliedP1P2P3P4": "Stored references were moved by a segment-axis mapping ({p1} → {p2}) — applied {p3} by {p4}.",
+      "remapAction": "Open the axis mapping tool",
       "segmentReferenceStale": "Segments missing from this version ({p1}): {p2} — please select again.",
       "segmentReferenceFromEarlier": "Segments missing from this version ({p1}): {p2} — last valid in version ({p3}). Please select again."
+    },
+    "segmentRemapDialog": {
+      "failedWithReasonP1": "The request was rejected — reason: {p1}.",
+      "title": "Segment-axis mapping (old code → new code)",
+      "close": "Close",
+      "intro": "A re-analysis changed the segment axis, so stored references point at codes this version does not define. Which old code becomes which new code is not for a machine to decide — a person states it. Only the two stored references move (target-scope segments, entry-market step tags); the stored matrix and its cell values are never touched.",
+      "fromVersion": "Version of the old axis",
+      "fromVersionPlaceholder": "Choose a version",
+      "mappingTitle": "Old code → new code",
+      "noStaleCodes": "No stored segment code is missing from this version.",
+      "mapTo": "New code for {p1}",
+      "mapNothing": "Map nothing",
+      "dropUnmapped": "Drop the codes with no mapping (explicit). A dropped code disappears from the stored references, and the record keeps that fact.",
+      "preview": "Preview",
+      "apply": "Apply",
+      "chooseVersion": "Choose the old-axis version first.",
+      "previewFailed": "The preview could not be built.",
+      "applyFailed": "The remap could not be applied.",
+      "failedWithCode": "The request was rejected ({p1}).",
+      "appliedP1P2": "Moved {p1} stored reference(s) — {p2} opportunity(ies).",
+      "summaryP1P2P3P4": "{p1} reference(s) to move · {p2} opportunity(ies) affected · {p3} code(s) already on the new axis and untouched · old axis v{p4}",
+      "columnOpportunity": "Opportunity",
+      "columnField": "Stored in",
+      "columnFrom": "Old code",
+      "columnTo": "New code",
+      "dropped": "dropped",
+      "unmappedP1": "Old codes with no mapping: {p1} — choose a new code, or tick “drop”.",
+      "legacyP1": "References that live only in a frozen JSON column: {p1} — save that screen once so the reference moves into the tables, then retry.",
+      "unusedP1": "Mappings that matched no stored reference: {p1}",
+      "violationsP1": "Codes that are not on the new axis either: {p1}",
+      "fieldTargetScope": "Target-scope segments",
+      "fieldStepTags": "Entry-market step tags"
     },
     "sizingCagr": {
       "lastLegOnly": "break at {year} — recent leg only (see legs)",

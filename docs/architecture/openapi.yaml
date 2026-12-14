@@ -4052,6 +4052,98 @@ paths:
         '409':
           description: base_version_no is stale, or the analysis is not completed / is re-running.
 
+  /api/market-overview/analyses/{id}/segment-remap:
+    post:
+      operationId: applySegmentAxisRemap
+      summary: >-
+        HUMAN-ONLY (boundary #2; agent principals get 403 human_only). Apply a person's stated
+        old→new segment-code mapping (design 2026-12-12-s1-consistency §6.4, §6.8 delayed item ⑥)
+        to the STORED REFERENCES of the opportunities already pinned to `to_version_no`:
+        target_scope_segment.code and entry_market_step.segment_tags_json. The server never
+        derives a mapping (a split/merge cannot be decided by a machine) — `mapping` is an array
+        of {from, to} pairs, so one old code mapped twice is refused (`duplicate_from_code`, the
+        only way to express a split here) instead of being folded by the JSON parser. Every refusal
+        is `400 invalid_request` whose `error.details.reason` names the check: `unknown_from_code` /
+        `unknown_to_code` (derivable only from the two axes), `duplicate_from_code`, `invalid_mapping`,
+        `invalid_version`, `unknown_version`, `segment_axis_unreadable`, `invalid_unmapped_policy`,
+        `unmapped_segment_codes` (a stored old code has no mapping and the person did not send
+        `unmapped_policy: "drop"` — never silently dropped), `nothing_to_remap`,
+        `legacy_reference_not_rewritable` (a stale reference lives only in a frozen JSON column,
+        ADR-0181) and `result_off_axis` (the result would still carry codes off the target axis). All validation runs before any write and the writes run in ONE transaction (references,
+        the segment_axis_remap record, one audit row per affected opportunity plus one for the
+        analysis) — a partial failure writes nothing. Stored matrices and their cell keys are never
+        rewritten.
+      tags:
+        - Analysis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SegmentAxisRemapRequest'
+      responses:
+        '200':
+          description: >-
+            The applied remap: remap_id, the rows that moved (field, position, from, to), the
+            unmapped/dropped codes, the affected opportunities and the target axis.
+          $ref: '#/components/responses/Ok'
+        '400':
+          description: >-
+            A rejected request — invalid body, version, axis, mapping or unmapped policy, an
+            unmapped stored code without an explicit drop, nothing to remap, a frozen-JSON-only
+            stale reference, or a result that would still carry codes off the target axis.
+            `error.details.reason` names which. Nothing is written.
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/market-overview/analyses/{id}/segment-remap/preview:
+    post:
+      operationId: previewSegmentAxisRemap
+      summary: >-
+        HUMAN-ONLY. Show what a segment-axis remap would move — every affected opportunity with
+        field, position and old→new code, the unmapped old codes, the frozen-JSON-only references,
+        the already-on-the-axis count and the post-change axis check — WITHOUT writing anything.
+        Same preparation and same planner as the apply route. Unresolved unmapped codes and
+        legacy-only references are a 200 with `can_apply: false` here (the person reads the list
+        and decides), never a 4xx.
+      tags:
+        - Analysis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SegmentAxisRemapRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          description: Same rejection contract as the apply route (invalid body/version/axis/mapping). Nothing is written.
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/market-overview/analyses/{id}/competitive:
     put:
       operationId: putMarketAnalysisCompetitive
@@ -11999,6 +12091,44 @@ components:
           schema:
             $ref: '#/components/schemas/Envelope'
   schemas:
+    SegmentAxisRemapRequest:
+      type: object
+      description: >-
+        Person-stated segment-axis mapping (design 2026-12-12-s1-consistency §6.4, §6.8 delayed
+        item ⑥). Both the preview and the apply route take the same body. `mapping` is an ARRAY of
+        pairs on purpose — a JSON object would fold a duplicate key and hide "one old code mapped
+        twice" (a split, which no machine may decide).
+      required: [from_version_no, to_version_no, mapping]
+      properties:
+        from_version_no:
+          type: integer
+          description: The version whose axis the stored references were valid under (the old axis).
+        to_version_no:
+          type: integer
+          description: >-
+            The new axis. Only opportunities already PINNED to this version are remapped, so the
+            result is inside the axis the write gate (#1149) checks.
+        mapping:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [from, to]
+            properties:
+              from:
+                type: string
+                description: An old segment code — must be on `from_version_no`'s axis.
+              to:
+                type: string
+                description: A new segment code — must be on `to_version_no`'s axis.
+        unmapped_policy:
+          type: string
+          enum: [drop]
+          description: >-
+            Optional and explicit. Omitted: stored old codes with no mapping are returned as an
+            `unmapped` list and the apply is refused (400, details.reason `unmapped_segment_codes`). "drop": the
+            person accepts those codes as dropped — they are removed from the stored references and
+            the dropped list is recorded in segment_axis_remap.
     MarketSizingCorrectionRequest:
       type: object
       description: >-
