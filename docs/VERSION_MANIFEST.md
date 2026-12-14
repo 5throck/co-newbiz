@@ -1,6 +1,6 @@
 # VERSION_MANIFEST.md
 
-**Generated**: 2026-12-14T10:13:44.342Z
+**Generated**: 2026-12-14T10:35:23.566Z
 **Manifest Version**: 1.0
 **Location**: docs/VERSION_MANIFEST.md
 
@@ -10,7 +10,7 @@
 
 - **Agents**: 45
 - **Skills**: 109
-- **Scripts**: 229 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Scripts**: 230 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 7
 
 ---
@@ -392,6 +392,7 @@
 | typecheck.ts | 1.2.0 | scripts/typecheck.ts | fs, path |
 | types.ts | 1.1.0 | scripts/co-newbiz/jobs/types.ts | N/A |
 | types.ts | 1.1.0 | scripts/eval/types.ts | N/A |
+| ui-spec-drift.ts | 1.0.0 | scripts/co-newbiz/ui-spec-drift.ts | fs, path |
 | update-footers.ts | 1.1.1 | scripts/handbook/update-footers.ts | fs, path |
 | ux-layout-check.ts | 1.0.1 | scripts/co-newbiz/ux-layout-check.ts | fs |
 | validate-agents.ts | 1.4.2 | scripts/validate-agents.ts | fs, path, process |
