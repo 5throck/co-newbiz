@@ -294,6 +294,10 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
       source_label: "스텁 리서치 기관 전망",
       target_year: 2030,
       external_cagr_pct: 8.7,
+      external_size_b: 12 * 1.087 ** 4,
+      market_geography: "global",
+      base_year: 2026,
+      base_size_b: 12,
       captured_from: "user",
       created_by: "test",
     });
@@ -307,10 +311,11 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
     // The stub's `cagr` is the step-4 matrix object (not a number), so an LLM
     // prior path would yield 0 — 8.7 can only come from the recorded reference.
     expect(matrix.consistency.topDownCagr).toBe(8.7);
-    // design 2026-11-13 §3.3c — per-captured_from lead phrase (no raw enum
-    // interpolation in the note).
-    expect(matrix.consistency.tolerance).toContain("사람이 기록한 외부 참조(스텁 리서치 기관 전망)");
-    expect(matrix.consistency.tolerance).toContain("원문 출처 확인됨");
+    // Single-source pinning: the primary source's own stated CAGR is the only input.
+    expect(matrix.consistency.tolerance).toContain(
+      "탑다운 컨센서스는 primary 출처(스텁 리서치 기관 전망)의 발표 CAGR — 같은 출처 단일 입력",
+    );
+    expect(matrix.consistency.tolerance).toContain("내부 정합성 확인으로만 사용(독립 검증 아님)");
     // The tracked LLM prior queries are not burned: step-5 consensus AND the
     // step 5-B forecast ask (both reuse the same recorded reference) are skipped.
     const prompts = llmStub.prompts.join("\n");
@@ -328,14 +333,16 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
     const matrix = (
       JSON.parse(stored.payload) as { matrix: { consistency: { topDownCagr: number; tolerance: string } } }
     ).matrix;
-    // Legacy path intact: the consensus query fired, and with the stub's
-    // non-scalar `cagr` the prior yields no consensus (0) — never fabricated.
-    expect(llmStub.prompts.join("\n")).toContain("공개된 시장 성장률 컨센서스");
+    // Single-source pinning: the removed LLM consensus ladder is never queried.
+    // The primary source carries no CAGR, so the consensus stays unset (0) —
+    // never fabricated from another source.
+    const prompts = llmStub.prompts.join("\n");
+    expect(prompts).not.toContain("공개된 시장 성장률 컨센서스");
+    expect(prompts).toContain("발표한 미래 전망치를 알고 있는가");
     expect(matrix.consistency.topDownCagr).toBe(0);
-    expect(matrix.consistency.tolerance).toContain(
-      "탑다운 컨센서스 미입력 — 보정 루프에서 외부 참조를 기록하면 재분석 때 컨센서스로 사용됩니다",
+    expect(matrix.consistency.tolerance).toBe(
+      "탑다운 컨센서스 미입력 — primary가 CAGR·두 점 정보를 제공하지 않았습니다(다른 출처로 채우지 않음).",
     );
-    expect(matrix.consistency.tolerance).toContain("내부 정합성 확인으로만 사용(독립 검증 아님)");
   });
 });
 
@@ -794,6 +801,10 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
       source_label: "스윕 스텁 리서치 기관 전망",
       target_year: 2030,
       external_cagr_pct: 10,
+      external_size_b: 12 * (1 + 10 / 100) ** 4,
+      market_geography: "global",
+      base_year: 2026,
+      base_size_b: 12,
       captured_from: "user",
       created_by: "test",
     });
@@ -835,7 +846,11 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
       industry_id: industryId,
       source_label: "수렴 스텁 리서치 기관 전망",
       target_year: 2030,
-      external_cagr_pct: 5.5, // our 5.0 → new gap 9.1 (still converged, ~no worsening)
+      external_cagr_pct: 5.5,
+      external_size_b: 12 * (1 + 5.5 / 100) ** 4,
+      market_geography: "global",
+      base_year: 2026,
+      base_size_b: 12, // our 5.0 → new gap 9.1 (still converged, ~no worsening)
       captured_from: "user",
       created_by: "test",
     });
@@ -850,7 +865,9 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
   });
 
   test("AC-exclusion — gap worsening beyond the noise band inserts ONE exclusion proposal (top leave-one-out candidate, reference-quality warning, never auto-excludes)", async () => {
-    llmStub.json = stubCompletion(100 / 6);
+    // Single-source pinning: make the llm_prior recorded reference the only
+    // candidate so it is the pinned primary and its forecast feeds calibration.
+    llmStub.json = { ...stubCompletion(100 / 6), sources: [] };
     const { aid, industryId } = insertAnalysisCompleted("제외 제안 스텁 산업");
     const prevVersionId = seedPrevVersion(aid, 30); // new gap 50 — worsened by 20 ≫ 3pp band
     insertAcceptedDriver(industryId, prevVersionId, "idc-am2-a", "과대 상승 가정", 45);
@@ -860,6 +877,10 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
       source_label: "제외 스텁 파이프라인 선험",
       target_year: 2030,
       external_cagr_pct: 10,
+      external_size_b: 12 * (1 + 10 / 100) ** 4,
+      market_geography: "global",
+      base_year: 2026,
+      base_size_b: 12,
       captured_from: "llm_prior", // non-user reference — the quality warning must fire
       created_by: "test",
     });
@@ -920,6 +941,10 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
       source_label: "소음대 스텁 리서치 기관 전망",
       target_year: 2030,
       external_cagr_pct: 5.5,
+      external_size_b: 12 * (1 + 5.5 / 100) ** 4,
+      market_geography: "global",
+      base_year: 2026,
+      base_size_b: 12,
       captured_from: "user",
       created_by: "test",
     });
@@ -948,6 +973,10 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
       source_label: "드라이버 부재 스텁 리서치 기관 전망",
       target_year: 2030,
       external_cagr_pct: 10,
+      external_size_b: 12 * (1 + 10 / 100) ** 4,
+      market_geography: "global",
+      base_year: 2026,
+      base_size_b: 12,
       captured_from: "user",
       created_by: "test",
     });

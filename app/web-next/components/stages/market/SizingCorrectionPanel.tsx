@@ -12,6 +12,7 @@ import { formatPct } from "../../../lib/format.ts";
 import { CorrectionCellEditor } from "./SizingCorrectionCellEditor.tsx";
 import { CorrectionPreviewView } from "./SizingCorrectionPreview.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
+import { CorrectionUnpinControls } from "./PinningViews.tsx";
 
 export function SizingCorrectionPanel({ ctx }: { ctx: SizingReportState }) {
   const h = useSizingCorrection({
@@ -128,6 +129,8 @@ export function SizingCorrectionPanel({ ctx }: { ctx: SizingReportState }) {
           </div>
         </form>
       )}
+
+      <CorrectionUnpinControls analysisId={ctx.analysisId} baseVersionNo={ctx.versionNo} canCurate={ctx.canCurate} />
 
       {preview && h.open && (
         <section className="mt-4" aria-label={t("previewAria")}>

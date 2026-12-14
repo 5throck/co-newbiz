@@ -38,13 +38,17 @@ import { compareAnchorScope, ANCHOR_SCOPE_CONFIDENCE_NOTE } from "../../../../..
 import { checkSegmentReferences } from "../../../../../lib/market-sizing.ts";
 import {
   readSizingEffectiveScope,
+  readSizingMarketGeography,
   readSizingRegionTrends,
   readSizingRegions,
   readSizingSegmentAxis,
   readSizingSegments,
 } from "../../../../../lib/sizing-payload.ts";
+import { resolveTargetScopeForAxis } from "../../../../../lib/target-scope.ts";
+import { readCountryOptionsForVersion } from "../../../../../lib/country-market-data.ts";
 import { extractSizingVersionScope } from "../../../../../lib/anchor-scope.ts";
 import {
+  loadLinkedScopeContext,
   readChain,
   readEntryMarketRecord,
   readFx,
@@ -176,7 +180,24 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const payloadRow = db.query("SELECT payload FROM market_sizing_version WHERE id = ?").get(linked.link.version_id) as
     | { payload: string | null }
     | undefined;
-  const regionTrends = scope ? readSizingRegionTrends(payloadRow?.payload ?? null, scope.regions) : [];
+  const linkedScopeCtx = loadLinkedScopeContext(db, id);
+  const marketGeography = readSizingMarketGeography(payloadRow?.payload ?? null) ?? linkedScopeCtx.marketGeography;
+  const axisCodes = readSizingRegions(payloadRow?.payload ?? null).map((r) => r.code);
+  const resolvedScope = resolveTargetScopeForAxis(scope, axisCodes, undefined, { marketGeography });
+  const regionTrends = scope
+    ? readSizingRegionTrends(
+        payloadRow?.payload ?? null,
+        resolvedScope.effectiveRegions.length > 0 ? resolvedScope.effectiveRegions : scope.regions,
+      )
+    : [];
+  const countryOptions =
+    linkedScopeCtx.industryId && linkedScopeCtx.versionId
+      ? readCountryOptionsForVersion(db, {
+          industryId: linkedScopeCtx.industryId,
+          sizingVersionId: linkedScopeCtx.versionId,
+          marketGeography,
+        }).options
+      : [];
   // 세그먼트 참조 정합 (design §6.4 (나)·§6.5) — 저장된 코드(대상 범위 + 진입시장
   // segment_tags)가 **고정된 버전의 축**에 있는지 읽을 때 판정한다. 저장을 막지
   // 않는다: 화면이 비차단 경고로 알리고, 자동 재기입도 하지 않는다(기계가 옛→새
@@ -250,6 +271,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       matrix_segments: readSizingSegments(payloadRow?.payload ?? null),
       region_trends: regionTrends,
       segment_references: segmentReferences,
+      market_geography: marketGeography ?? null,
+      scope_notice: marketGeography == null ? "legacy_default_global" : null,
+      resolved_regions: resolvedScope.effectiveRegions,
+      legacy_region_aliases: resolvedScope.legacyRegionAliases,
+      unresolved_regions: resolvedScope.unresolvedRegions,
+      out_of_scope_regions: resolvedScope.outOfScopeRegions,
+      country_options: countryOptions,
     },
     200,
   );

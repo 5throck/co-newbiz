@@ -5,7 +5,7 @@
 // Extracted from the standalone financial-analysis/page.tsx so it can be
 // embedded as a tab inside business-case/page.tsx (?tab=financial-analysis);
 // the standalone route now renders this same panel for deep-link compatibility.
-import { TranslatorFn } from "../i18n/config.ts";
+import type { TranslatorFn } from "../i18n/config.ts";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api.ts";
@@ -15,6 +15,8 @@ import { resolveTargetScope } from "../lib/target-default.ts";
 import { useAuth } from "../lib/auth-client.tsx";
 import { canWriteProject } from "../lib/project-write-access.ts";
 import { useTranslations } from "next-intl";
+import { StatementProvenancePanel } from "./StatementProvenancePanel.tsx";
+import type { ProvenanceFactViewInput, MissingStatementAccountViewInput } from "../lib/statement-provenance-view.ts";
 
 interface CompanySummary {
   id: string;
@@ -35,6 +37,13 @@ interface View {
   project: { id: string; project_no: string; track: string | null };
   company: CompanySummary | null;
   target: { target_id: string; name: string; role: string } | null;
+  overseas_financials?: {
+    available: boolean;
+    reason_code?: string | null;
+    reason?: string | null;
+    facts?: ProvenanceFactViewInput[];
+    missing?: MissingStatementAccountViewInput[];
+  } | null;
 }
 interface CompanyRow {
   id: string;
@@ -252,6 +261,13 @@ export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
                 )}
               </div>
             </section>
+          )}
+
+          {view.overseas_financials && (
+            <StatementProvenancePanel
+              facts={view.overseas_financials.facts ?? []}
+              missing={view.overseas_financials.missing ?? []}
+            />
           )}
 
           {isBrownfield && (

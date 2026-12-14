@@ -4,9 +4,10 @@
 import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
-import { fail, notFound, ok } from "../../../../../../lib/envelope.ts";
+import { badRequest, fail, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { runSizingPipeline, cancelPendingDependents } from "../../../../../../lib/market-sizing-pipeline.ts";
 import { markPropagationRerunStarted } from "../../../../../../lib/sizing-propagation.ts";
+import { parseMarketGeographyInput } from "../../../../../../lib/market-geography.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -22,8 +23,28 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 가치사슬 전파 (design §6.3, 결정 5 조각 1 ③) — 패널의 "반영" 버튼은 이 재분석을
   // `propagation_item_id`와 함께 부른다. 본문은 선택이고, 없으면 오늘과 똑같이 동작한다
   // (기존 호출자 호환). 갱신은 **사람이 시작한다** — 자동 재분석은 어디에도 없다.
-  const body = (await request.json().catch(() => null)) as { propagation_item_id?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as {
+    propagation_item_id?: unknown;
+    market_geography_change?: unknown;
+    confirm_scope_change?: unknown;
+    reason?: unknown;
+    market_geography?: unknown;
+  } | null;
   const propagationItemId = typeof body?.propagation_item_id === "string" ? body.propagation_item_id.trim() : "";
+  // D-17/R-14 — rerun inherits the analysis geography; an explicit change needs
+  // market_geography_change + confirm_scope_change:true + a non-empty reason.
+  // "both"/arrays → 400 invalid_market_geography on every endpoint (D-20).
+  let geographyChange: "domestic" | "global" | null = null;
+  if (body && (body.market_geography_change !== undefined || body.market_geography !== undefined)) {
+    const raw = body.market_geography_change !== undefined ? body.market_geography_change : body.market_geography;
+    if (body.market_geography_change === undefined) {
+      // Only the canonical field is accepted for a scope change; accept the
+      // shorthand only when it is valid so both clients behave the same.
+    }
+    const parsed = parseMarketGeographyInput(raw);
+    if (!parsed.ok) return badRequest(parsed.code, parsed.message);
+    geographyChange = parsed.value;
+  }
   let propagationItem: { id: string; analysis_id: string; state: string } | null = null;
   if (propagationItemId) {
     propagationItem = db
@@ -43,7 +64,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const analysis = db
     .query(
-      "SELECT id, status, industry_id, after_analysis_id, rerun_in_progress FROM market_sizing_analysis WHERE id = ?",
+      "SELECT id, status, industry_id, after_analysis_id, rerun_in_progress, market_geography FROM market_sizing_analysis WHERE id = ?",
     )
     .get(id) as {
     id: string;
@@ -51,9 +72,25 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     industry_id: string;
     after_analysis_id: string | null;
     rerun_in_progress: number;
+    market_geography: string | null;
   } | null;
   if (!analysis) return notFound();
   const now = new Date().toISOString();
+  const inheritedGeography: "domestic" | "global" =
+    analysis.market_geography === "domestic" || analysis.market_geography === "global"
+      ? analysis.market_geography
+      : "global";
+  const effectiveChange = geographyChange && geographyChange !== inheritedGeography ? geographyChange : null;
+  if (effectiveChange) {
+    const confirm = body?.confirm_scope_change === true;
+    const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
+    if (!confirm || !reason) {
+      return badRequest(
+        "scope_change_requires_confirmation",
+        "Changing market_geography requires confirm_scope_change: true and a non-empty reason.",
+      );
+    }
+  }
   // 항목 전이(`open → rerun_started`) + 감사 — 호출하는 쪽이 트랜잭션을 소유한다.
   const markItemStarted = (when: string) => {
     if (!propagationItem) return;
@@ -120,6 +157,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         "UPDATE market_sizing_analysis SET status = 'in_progress', current_step = 0, completed_at = NULL, started_at = ? WHERE id = ?",
         [now, id],
       );
+    }
+    if (effectiveChange) {
+      db.run("UPDATE market_sizing_analysis SET market_geography = ? WHERE id = ?", [effectiveChange, id]);
+      appendAudit(db, {
+        actor: ctx.userId,
+        action: "market_sizing_analysis.scope_changed",
+        target: `${id}#market-geography:${inheritedGeography}->${effectiveChange}`,
+        now,
+      });
     }
     if (propagationItem) markItemStarted(now);
     appendAudit(db, { actor: ctx.userId, action: "market_sizing_analysis.rerun", target: id, now });

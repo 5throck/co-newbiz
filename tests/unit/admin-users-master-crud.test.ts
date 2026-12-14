@@ -120,7 +120,7 @@ describe("master-data PUT / DELETE", () => {
   const MD = "/api/admin/master-data";
   test("setup: admin adds a currency code", async () => {
     expect(
-      (await json(adminCookie, "POST", MD, { table: "md_currency", id: "CUR1", fields: { iso_code: "XTS" } })).status,
+      (await json(adminCookie, "POST", MD, { table: "md_currency", id: "CUR1", fields: { iso_code: "XQZ" } })).status,
     ).toBe(201);
   });
   test("401 without a session, 403 for non-admin", async () => {
@@ -150,11 +150,11 @@ describe("master-data PUT / DELETE", () => {
   });
   test("200 PUT updates the row and audits; DELETE removes it and audits", async () => {
     expect(
-      (await json(adminCookie, "PUT", MD, { table: "md_currency", id: "CUR1", fields: { iso_code: "XTU" } })).status,
+      (await json(adminCookie, "PUT", MD, { table: "md_currency", id: "CUR1", fields: { iso_code: "XQY" } })).status,
     ).toBe(200);
     expect(
       (db.query("SELECT iso_code FROM md_currency WHERE id = 'CUR1'").get() as { iso_code: string }).iso_code,
-    ).toBe("XTU");
+    ).toBe("XQY");
     expect(auditCount("master_data_update", "md_currency:CUR1")).toBe(1);
     expect((await json(adminCookie, "DELETE", MD, { table: "md_currency", id: "CUR1" })).status).toBe(200);
     expect(db.query("SELECT id FROM md_currency WHERE id = 'CUR1'").get()).toBeNull();

@@ -208,13 +208,13 @@ describe("selectRegionPrior — hard exclusions H1–H6 remove a source (eligibi
 });
 
 describe("selectRegionPrior — R1–R5 lexicographic descent", () => {
-  test("R1 앵커 합의 집단 소속이 시점·정의·공표 유형을 모두 이긴다", () => {
+  test("D-4 순서: R2 시점 거리가 R1 합의 계층보다 앞선다(합의 계층은 정의 거리 뒤)", () => {
     const prior = selectOf([
       candidate({ label: "합의 출처", consensusTier: 0, year: 2024, poolIndex: 0 }),
       candidate({ label: "이상치 제외 출처", consensusTier: 2, year: 2026, poolIndex: 1 }),
     ]);
     expect(prior.state).toBe("selected");
-    expect(prior.selected?.label).toBe("합의 출처");
+    expect(prior.selected?.label).toBe("이상치 제외 출처");
   });
 
   test("R2 시점 거리 — 같은 합의 계층에서는 가까운 해가 이긴다", () => {

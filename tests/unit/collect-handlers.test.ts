@@ -170,6 +170,14 @@ function resetTables(): void {
   db.run("DELETE FROM fact_market_observation");
   db.run("DELETE FROM data_change_log");
   db.run("DELETE FROM raw_payload");
+  // Migration 0218 tables reference md_period / md_unit / md_source; clear them
+  // child-first so the shared reset keeps working after the overseas schema landed.
+  db.run("DELETE FROM fact_financial_statement");
+  db.run("DELETE FROM company_financial_source_resolution_attempt");
+  db.run("DELETE FROM company_financial_source_link");
+  db.run("DELETE FROM financial_source_fetch_attempt");
+  db.run("DELETE FROM financial_source_cache");
+  db.run("DELETE FROM md_source_registry");
   db.run("DELETE FROM md_period");
   db.run("DELETE FROM md_unit");
   db.run("DELETE FROM md_source");

@@ -264,15 +264,15 @@ describe("runSizingPipeline — size-only 참조가 컨센서스 폴백을 막�
       .query("SELECT payload FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1")
       .get(aid) as { payload: string };
     const m = (JSON.parse(stored.payload) as { matrix: MatrixShape & { anchor: { total: number } } }).matrix;
-    const expected = Math.round(((42.5 / m.anchor.total) ** (1 / 4) - 1) * 1000) / 10;
-    expect(m.consistency.topDownCagr).toBe(expected);
-    expect(m.consistency.source).toEqual({
-      label: "웹 검색 발췌 전망",
-      url: "https://example.com/size-only",
-      origin: "web_research",
-    });
-    // only the step-2 anchor extraction ran — no step-5 consensus extraction.
-    expect(llmStub.prompts.filter((p) => p.includes(EXTRACTION_MARKER))).toHaveLength(1);
+    // New single-source rule: an auto-captured size-only reference is an
+    // ordinary pool candidate (no own CAGR → ineligible) and never supplies a
+    // second source's top-down consensus. The primary source has no c_P here,
+    // so top-down is not entered (0) and no source is attached.
+    expect(m.consistency.topDownCagr).toBe(0);
+    expect(m.consistency.source).toBeUndefined();
+    // step 2 anchor extraction + primary-only step 5-B forecast extraction —
+    // no independent step-5 consensus extraction/ladder.
+    expect(llmStub.prompts.filter((p) => p.includes(EXTRACTION_MARKER))).toHaveLength(2);
     expect(llmStub.prompts.join("\n")).not.toContain("공개된 시장 성장률 컨센서스");
   });
 
@@ -335,17 +335,14 @@ describe("runSizingPipeline — size-only 참조가 컨센서스 폴백을 막�
       captured_from: "user",
       created_by: "test",
     });
-    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
-    const matrix = matrixOf(aid);
-    expect(matrix.consistency.topDownCagr).toBe(8.7);
-    expect(matrix.consistency.source).toEqual({
-      label: "분석가 기록 전망",
-      url: "https://example.com/recorded",
-      origin: "user",
-    });
-    // 폴백 미발사 — 웹 컨센서스 추출·LLM 선험 질의 모두 없음.
-    expect(llmStub.prompts.join("\n")).not.toContain("웹 발췌 성장률 컨센서스 추출");
-    expect(llmStub.prompts.join("\n")).not.toContain("공개된 시장 성장률 컨센서스");
+    // D-7: a user reference without size/base fields is reference_incomplete
+    // and blocks the run until a human waiver is recorded.
+    await expect(runSizingPipeline(db, aid)).rejects.toThrow(/reference_incomplete/);
+    const failures = db
+      .query("SELECT code, route FROM market_sizing_run_failure WHERE analysis_id = ?")
+      .all(aid) as Array<{ code: string; route: string }>;
+    expect(failures[0].code).toBe("reference_incomplete");
+    expect(failures[0].route).toBe("pipeline");
   });
 });
 

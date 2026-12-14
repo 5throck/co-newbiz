@@ -416,7 +416,7 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     expect(pipeline.getQuantSearchQueryCountForTests()).toBe(10);
   });
 
-  test("AC-2 — fully-blocked base chain + playwright override: the consensus source is the headless source", async () => {
+  test("AC-2 — fully-blocked base chain + playwright override: headless rescue is scoped to the pinned primary source only", async () => {
     llmStub.json = stubCompletion();
     llmStub.extractJson = stubExtraction(HEADLESS_SOURCES[0].url, HEADLESS_SOURCES[0].title);
     wr.setWebProvidersForTests([quotaTavily(), blockedDdg()]);
@@ -424,17 +424,18 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     const { aid, industryId } = insertAnalysis("헤드리스 구조 스텁 산업");
     await expect(pipeline.runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const matrix = matrixOf(aid);
-    expect(matrix.consistency.topDownCagr).toBe(Math.round(((42.5 / matrix.anchor.total) ** (1 / 4) - 1) * 1000) / 10);
-    expect(matrix.consistency.source).toEqual({
-      label: HEADLESS_SOURCES[0].title,
-      url: HEADLESS_SOURCES[0].url,
-      origin: "web_research",
-    });
+    // Single-source rule (design 2026-12-14 §3 / D-P2): the headless excerpt is a
+    // different source from the pinned primary ("스텁 소스"), so it cannot supply
+    // the step-5 consensus or a step-5-B forecast.
+    expect(matrix.consistency.topDownCagr).toBe(0);
+    expect(matrix.consistency.source).toBeUndefined();
+    expect(matrix.externalForecast).toBeUndefined();
+    // The headless search ran only for the deadline-scoped primary forecast call.
+    expect(extractionPrompts().length).toBeGreaterThanOrEqual(1);
+    expect(llmStub.prompts.join("\n")).toContain("발표한 미래 전망치를 알고 있는가");
     expect(llmStub.prompts.join("\n")).not.toContain("공개된 시장 성장률 컨센서스");
     const rows = referenceRows(industryId);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].captured_from).toBe("web_research");
-    expect(rows[0].source_url).toBe(HEADLESS_SOURCES[0].url);
+    expect(rows).toHaveLength(0);
     // the base chain is dead and steps 2/4 got no deadline — no browser sources may
     // leak into the anchor or the growth-context tiers
     expect(
@@ -443,7 +444,7 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
       ),
     ).toBe(true);
     // R7 cost bound — headless reuses the same queries (incl. the step 3 batch);
-    // consensus search skipped (single source)
+    // no separate consensus search exists anymore.
     expect(pipeline.getQuantSearchQueryCountForTests()).toBe(10);
   });
 
@@ -458,14 +459,16 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     const matrix = matrixOf(aid);
     // no excerpts anywhere → zero extraction calls (발췌 날조 금지)
     expect(extractionPrompts()).toHaveLength(0);
-    // the honest LLM-prior path stays exactly as before
-    expect(llmStub.prompts.join("\n")).toContain("공개된 시장 성장률 컨센서스");
-    expect(llmStub.prompts.join("\n")).toContain("미래 시장 전망치");
+    // Single-source pinning: the old LLM consensus ladder is gone; only the
+    // primary's own forward-statement fallback query remains (and yields nothing).
+    const prompts = llmStub.prompts.join("\n");
+    expect(prompts).not.toContain("공개된 시장 성장률 컨센서스");
+    expect(prompts).toContain("발표한 미래 전망치를 알고 있는가");
     expect(matrix.consistency.topDownCagr).toBe(0);
     expect(matrix.consistency.source).toBeUndefined();
     expect(referenceRows(industryId)).toHaveLength(0);
-    // R7 cost bound — same full-run total incl. the step 3 region-alloc batch (amendment 2026-12-11)
-    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(12);
+    // R7 cost bound — anchor 3 + allocation 2 + growth 2 + primary forecast 3 = 10
+    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(10);
   });
 });
 
@@ -484,9 +487,11 @@ describe("structural pins — market-sizing-pipeline.ts wiring", () => {
     expect(s).toContain("excerptsFromChainResult(r)");
     expect(s).not.toContain("if (r.quotaExceeded) return []");
   });
-  test("the run-scoped deadline is computed once and passed to BOTH consensus-tier call sites", () => {
+  test("the run-scoped deadline is computed once and passed to the single primary-forecast call site", () => {
     const s = source();
     expect(s).toContain("const webGroundingDeadline = Date.now() + SIZING_SEARCH_DEADLINE_MS");
-    expect(s.match(/\{ deadlineAt: webGroundingDeadline \}/g)?.length).toBe(2);
+    // Single-source pinning removed the separate consensus search; only the
+    // primary-source forecast search carries the run-scoped deadline.
+    expect(s.match(/deadlineAt: webGroundingDeadline/g)?.length).toBe(1);
   });
 });

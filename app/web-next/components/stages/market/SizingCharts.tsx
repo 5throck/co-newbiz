@@ -211,6 +211,7 @@ export function SegmentMixStack({ matrix }: { matrix: SizingMatrix }) {
 
 export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
   const t = useTranslations("stages.s1.sizingCharts");
+  const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
   const segs = segmentsOf(matrix);
   // 권역 prior (design 2026-12-14-region-share-benchmark-prior §6). 필드 **부재**는
@@ -238,6 +239,14 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
   const fmtPp = (v: number): string => pctPoints(v, { unit: "percent", signed: true });
   return (
     <>
+      {matrix.marketGeography === "domestic" && (
+        <p
+          className="mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+          data-testid="domestic-single-axis-note"
+        >
+          {ts("scope.domesticSingleAxis")}
+        </p>
+      )}
       {headLabel && (
         <p
           className="mt-3 text-[length:var(--fs-caption)]"

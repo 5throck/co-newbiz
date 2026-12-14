@@ -27,6 +27,7 @@ import {
 } from "./web-research.ts";
 import { noResearchDegradedReason } from "./profile-degraded.ts";
 import { deriveFinancialAnalysis, type FinancialAnalysis } from "./company-financials.ts";
+import { isRatioEligible, listEligibleStatementFacts, type StatementFactInput } from "./financial-statement-facts.ts";
 import {
   crossCheckCompetitive,
   deriveCompetitiveSectionGrade,
@@ -100,6 +101,13 @@ export interface CompanyProfilePayload {
   // schemaVersion 3: competitive.crossCheck 추가 (공시·리서치 원문 대조)
   /** 결정론 재무 분석 (비율·추세) — lib/company-financials.ts 참조 */
   financialAnalysis?: import("./company-financials.ts").FinancialAnalysis;
+  /** Overseas verified-statement block sent to the prompt + narrative number check (§6.1, §7). */
+  overseasFinancials?: {
+    available: boolean;
+    block: string;
+    reason: string | null;
+    narrativeValidation?: NarrativeNumberValidation | null;
+  };
   /** SWOT 기회/위협 — strengths/weaknesses는 기존 대표 필드 유지 */
   swot?: { opportunities: string[]; threats: string[] };
   /** 항목별 근거 태그 (design 2026-11-13-profile-headless-fallback §6, additive — schemaVersion 3 호환).
@@ -322,6 +330,91 @@ export function normalizeSwotItems(v: unknown, cap = 5): NormalizedSwotItems {
     }
   }
   return { items: items.slice(0, cap), basis: basis.slice(0, cap) };
+}
+
+// ── Overseas verified-statement prompt block + LLM narrative validation (§6.1, §7) ──
+
+export interface OverseasFinancialPromptBlock {
+  available: boolean;
+  block: string;
+  reason: string | null;
+  facts: StatementFactInput[];
+}
+
+/**
+ * Deterministic prompt block for verified overseas statement facts. Every
+ * number carries its source / filing date / currency / accounting standard /
+ * stated-derived label. When no facts exist the block explicitly says
+ * "재무 공시 미확보" so the LLM never fills numbers in.
+ */
+export function buildOverseasFinancialPromptBlock(db: Db, companyId: string | null): OverseasFinancialPromptBlock {
+  if (!companyId) {
+    return { available: false, block: "재무 공시 미확보 (회사 식별자 없음)", reason: "no_company", facts: [] };
+  }
+  const facts = listEligibleStatementFacts(db, { companyId, monetaryOnly: true }).filter(isRatioEligible);
+  if (facts.length === 0) {
+    return {
+      available: false,
+      block: "재무 공시 미확보 — 검증된 해외 공시 재무제표 fact가 없습니다. 수치를 추정하지 마세요.",
+      reason: "no_verified_statement_facts",
+      facts: [],
+    };
+  }
+  const lines = facts.slice(0, 40).map((f) => {
+    const unit = `${f.currency} ${f.unitCode} (scale ${f.unitScale})`;
+    const origin = f.factOrigin === "derived" ? `derived:${f.derivationNote ?? f.derivationJson ?? ""}` : "stated";
+    return `- ${f.accountCode} | ${f.periodStart}~${f.periodEnd} | ${f.value} ${unit} | ${f.accountingStandard} | ${origin} | source=${f.sourceDisplayName ?? f.sourceCode} [${f.sourceCode}/${f.sourceTier}] | filing=${f.filingKind} ${f.filingDate} ${f.filingUrl} | verification=${f.verificationState}${f.stale ? " | STALE_FILING" : ""}`;
+  });
+  return {
+    available: true,
+    block: `해외 공시 재무 (verified, 출처 메타 포함 — 이 블록의 수치는 인용 가능, 목록 외 수치 추정 금지):\n${lines.join("\n")}`,
+    reason: null,
+    facts,
+  };
+}
+
+function normalizeNumericToken(token: string): string {
+  const cleaned = token.replace(/,/g, "");
+  const num = Number(cleaned);
+  if (!Number.isFinite(num)) return cleaned;
+  return Number.isInteger(num) ? String(num) : String(num);
+}
+
+export interface NarrativeNumberValidation {
+  checked: number;
+  verified: string[];
+  unverified: string[];
+  /** Narrative with unverified numbers tagged "(추정)" (never used as calculation input). */
+  annotated: string;
+}
+
+/**
+ * Verify numbers in an LLM-generated narrative against the seam facts by
+ * string/integer comparison. Numbers with no matching fact are tagged
+ * "(추정)" and reported as unverified — they must never feed calculations.
+ */
+export function validateNarrativeNumbers(narrative: string, facts: StatementFactInput[]): NarrativeNumberValidation {
+  const allowed = new Set<string>();
+  for (const f of facts) {
+    allowed.add(normalizeNumericToken(String(f.value)));
+    if (f.unitScale && f.unitScale !== 1) {
+      allowed.add(normalizeNumericToken(String(f.value * f.unitScale)));
+    }
+  }
+  const verified: string[] = [];
+  const unverified: string[] = [];
+  const annotated = narrative.replace(/(?<![\d.])(\d[\d,]*(?:\.\d+)?)(%?)(?![\d.])/g, (match, numPart: string) => {
+    const norm = normalizeNumericToken(numPart);
+    // Calendar years are temporal context, not financial claims.
+    if (/^(19|20|21)\d{2}$/.test(norm)) return match;
+    if (allowed.has(norm)) {
+      verified.push(numPart);
+      return match;
+    }
+    unverified.push(numPart);
+    return `${match} (추정)`;
+  });
+  return { checked: verified.length + unverified.length, verified, unverified, annotated };
 }
 
 /**
@@ -597,12 +690,13 @@ export async function runCompanyProfilePipeline(
   // step-6 site) and a compact bounded block is appended to the prompt when DART succeeded.
   const financialAnalysis = deriveFinancialAnalysis(dart);
   const dartBlock = dartFinancialBlock(dart, financialAnalysis);
+  const overseasBlock = buildOverseasFinancialPromptBlock(db, subject.kind === "company" ? subject.id : null);
   const qualJson = await complete(
     [
       systemMessage("company_profile.qualitative"),
       {
         role: "user" as const,
-        content: `${company}${subject.groupName ? `(${subject.groupName} 그룹 계열사)` : ""}의 프로파일을 작성하세요. JSON: {"strengths":[{"t":"강점","b":"financial"}],"weaknesses":[{"t":"약점","b":"estimate"}],"opportunities":[{"t":"기회 요인(시장·산업·기술 관점)","b":"estimate"}],"threats":[{"t":"위협 요인(경쟁·규제·대체재 관점)","b":"estimate"}],"businessAssessment":"사업 평가 2~3문장","industryExposure":["노출 산업/부문", "..."]}. 각 SWOT 항목은 {"t":텍스트,"b":근거} 객체다. b는 아래 DART 공시 재무 블록의 수치에서 직접 도출했으면 "financial", 리서치 발췌·분석가 근거·일반 지식에서 나왔으면 "estimate"다. 강점 2~4개, 약점 2~4개, 기회/위협 2~3개씩. 기회/위협은 이 회사에 특정한 것으로 쓰고 일반론을 나열하지 말 것. 각 항목은 발췌 근거가 있으면 t 문장 끝에 출처 번호([n])를 붙이세요.${evidence.block ? ' JSON에 "dartConflict":"분석가 근거가 DART 공시와 충돌하면 한 문장으로, 아니면 빈 문자열"도 포함하세요.' : ""}\n\nDART 재무: ${dart.found ? `${dart.year}년 재무 ${dart.items.length}개 계정` : "미입수"}${dartBlock ? `\n\n${dartBlock}` : ""}\n\n리서치 발췌:\n${researchContext}${evidence.block ? `\n\n분석가 제공 근거:\n${evidence.block}` : ""}`,
+        content: `${company}${subject.groupName ? `(${subject.groupName} 그룹 계열사)` : ""}의 프로파일을 작성하세요. JSON: {"strengths":[{"t":"강점","b":"financial"}],"weaknesses":[{"t":"약점","b":"estimate"}],"opportunities":[{"t":"기회 요인(시장·산업·기술 관점)","b":"estimate"}],"threats":[{"t":"위협 요인(경쟁·규제·대체재 관점)","b":"estimate"}],"businessAssessment":"사업 평가 2~3문장","industryExposure":["노출 산업/부문", "..."]}. 각 SWOT 항목은 {"t":텍스트,"b":근거} 객체다. b는 아래 DART/해외 공시 재무 블록의 수치에서 직접 도출했으면 "financial", 리서치 발췌·분석가 근거·일반 지식에서 나왔으면 "estimate"다. 재무 공시 미확보 블록에서는 어떤 수치도 추정·생성하지 말라. 강점 2~4개, 약점 2~4개, 기회/위협 2~3개씩. 기회/위협은 이 회사에 특정한 것으로 쓰고 일반론을 나열하지 말 것. 각 항목은 발췌 근거가 있으면 t 문장 끝에 출처 번호([n])를 붙이세요.${evidence.block ? ' JSON에 "dartConflict":"분석가 근거가 DART 공시와 충돌하면 한 문장으로, 아니면 빈 문자열"도 포함하세요.' : ""}\n\nDART 재무: ${dart.found ? `${dart.year}년 재무 ${dart.items.length}개 계정` : "미입수"}${dartBlock ? `\n\n${dartBlock}` : ""}\n\n${overseasBlock.block}\n\n리서치 발췌:\n${researchContext}${evidence.block ? `\n\n분석가 제공 근거:\n${evidence.block}` : ""}`,
       },
     ],
     () =>
@@ -934,6 +1028,22 @@ export async function runCompanyProfilePipeline(
     `재무 비율·추세 ${financialAnalysis.available ? `${financialAnalysis.years.length}개년` : "미산출(데이터 부족)"}, 산업 연계 ${industryLinkage.filter((l) => l.matrixFound).length}/${industryLinkage.length}건 매칭, RAG 상한 ${ragCapRecommendation.grade.toUpperCase()}.`,
   );
 
+  // §7 LLM narrative validation: numbers not present in the verified seam facts
+  // are tagged "(추정)" and never treated as financial facts.
+  let overseasNarrativeValidation: NarrativeNumberValidation | null = null;
+  if (overseasBlock.facts.length > 0) {
+    const annotate = (text: string) => validateNarrativeNumbers(text, overseasBlock.facts).annotated;
+    businessAssessment = annotate(businessAssessment);
+    strengths = strengths.map(annotate);
+    weaknesses = weaknesses.map(annotate);
+    opportunities = opportunities.map(annotate);
+    threats = threats.map(annotate);
+    overseasNarrativeValidation = validateNarrativeNumbers(
+      [businessAssessment, ...strengths, ...weaknesses].join("\n"),
+      overseasBlock.facts,
+    );
+  }
+
   // ── Step 7: 버전 누적 저장 ──
   const payload: CompanyProfilePayload = {
     companyName: company,
@@ -972,6 +1082,12 @@ export async function runCompanyProfilePipeline(
     stepSummaries,
     // ADR-0093 확장 (schemaVersion 2) + 경쟁 대조 (schemaVersion 3)
     financialAnalysis,
+    overseasFinancials: {
+      available: overseasBlock.available,
+      block: overseasBlock.block,
+      reason: overseasBlock.reason,
+      narrativeValidation: overseasNarrativeValidation,
+    },
     swot: { opportunities, threats },
     ...(itemBasis ? { itemBasis } : {}),
     competitive,

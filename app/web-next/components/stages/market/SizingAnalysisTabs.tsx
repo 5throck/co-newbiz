@@ -6,6 +6,7 @@ import { PipelineGeographyTables, RegulationGeographyTables } from "./GeographyT
 import { StepSection } from "./MarketReport.tsx";
 import { RegistryStatus } from "./RegistryStatus.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
+import { SectionScopeBadge } from "./PinningViews.tsx";
 import { useTranslations } from "next-intl";
 
 export function SizingPipelineTab({ ctx }: { ctx: SizingReportState }) {
@@ -17,7 +18,12 @@ export function SizingPipelineTab({ ctx }: { ctx: SizingReportState }) {
       {tab === "pipeline" && (
         <section aria-label={t("demandPipeline")} className="market-section sizing-step sizing-step-deep">
           <h3 className="sizing-step-title text-[length:var(--fs-body)]">
-            <span className="sizing-step-badge sizing-step-badge-deep">4-B</span> {t("demandPipelineConfidenceTierPer")}
+            <span className="sizing-step-badge sizing-step-badge-deep">4-B</span> {t("demandPipelineConfidenceTierPer")}{" "}
+            <SectionScopeBadge
+              scope={matrix.demandPipeline?.[0]?.scope ?? matrix.sectionScopes?.demandPipeline}
+              section="demandPipeline"
+              warnings={matrix.consistency?.warnings}
+            />
           </h3>
           <p className="mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
             {t("classifiesIndividualProjectsWithPlanned")} <strong>Tier 1</strong>
@@ -48,7 +54,12 @@ export function SizingRegulationTab({ ctx }: { ctx: SizingReportState }) {
         <section aria-label={t("regulatoryEnvironment")} className="market-section sizing-step sizing-step-deep">
           <h3 className="sizing-step-title text-[length:var(--fs-body)]">
             <span className="sizing-step-badge sizing-step-badge-deep">5-B</span>{" "}
-            {t("regulatoryEnvironmentComparisonJurisdictionItem")}
+            {t("regulatoryEnvironmentComparisonJurisdictionItem")}{" "}
+            <SectionScopeBadge
+              scope={matrix.regulatoryComparison?.[0]?.scope ?? matrix.sectionScopes?.regulatoryComparison}
+              section="regulatoryComparison"
+              warnings={matrix.consistency?.warnings}
+            />
           </h3>
           <p className="mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
             {t("comparesRegulatoryAndPermitStatus")} <strong>{t("directPrimarySourceCheck")}</strong>{" "}

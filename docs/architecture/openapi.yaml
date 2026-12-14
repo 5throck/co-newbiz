@@ -227,6 +227,182 @@ paths:
           $ref: '#/components/responses/Ok'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/companies/{companyId}:
+    patch:
+      operationId: patchCompanyJurisdictionHints
+      summary: Partial update of company jurisdiction/listing hints (country_iso, ticker, exchange, listing_jurisdictions). analyst/admin; ISO 3166-1 alpha-2 + md_country validation; audit COMPANY_JURISDICTION_UPDATED.
+      tags:
+        - Analysis
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/companies/{companyId}/financial-sources:
+    get:
+      operationId: listCompanyFinancialSources
+      summary: Registry status array for one company (tier, tier_state, resolution_state, identifier, last fetch/filing/failure, attribution). viewer+.
+      tags:
+        - Analysis
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/companies/{companyId}/financial-sources/resolve:
+    post:
+      operationId: resolveCompanyFinancialSource
+      summary: Deterministic overseas entity resolution (cik/company number). analyst+; Idempotency-Key (24h); audits FINANCIAL_SOURCE_RESOLUTION_ATTEMPT.
+      tags:
+        - Analysis
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+  /api/companies/{companyId}/financial-sources/candidates:
+    get:
+      operationId: listCompanyFinancialSourceCandidates
+      summary: Stored ambiguous candidate list for human identifier pick. viewer+; source_code required.
+      tags:
+        - Analysis
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/companies/{companyId}/financial-sources/choose:
+    post:
+      operationId: chooseCompanyFinancialSourceIdentifier
+      summary: Human pick from the stored candidate list (resolution_path=human). analyst+; 422 CANDIDATE_NOT_LISTED when not listed; audits FINANCIAL_SOURCE_IDENTIFIER_CHOSEN.
+      tags:
+        - Analysis
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+  /api/companies/{companyId}/financial-sources/fetch:
+    post:
+      operationId: fetchCompanyFinancialSource
+      summary: Run the overseas fetch pipeline for a resolved identifier. analyst+; Idempotency-Key; 429 + Retry-After on budget/rate-limit; audits FETCH_STARTED/COMPLETED/FAILED.
+      tags:
+        - Analysis
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/BadRequest'
+  /api/companies/{companyId}/financial-sources/failures:
+    get:
+      operationId: listCompanyFinancialSourceFailures
+      summary: Cursor-paginated fetch attempt history (limit default 50, max 200; filters source_code, code). viewer+.
+      tags:
+        - Analysis
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/financial-source-registry:
+    get:
+      operationId: listFinancialSourceRegistry
+      summary: Public financial-source registry records (approval evidence refs masked). viewer+.
+      tags:
+        - Analysis
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/companies/{companyId}/financials:
     get:
       operationId: getCompanyFinancials
@@ -4186,6 +4362,91 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/market-overview/analyses/{id}/waivers:
+    get:
+      operationId: listMarketAnalysisWaivers
+      summary: List append-only uniform market-sizing waivers for an analysis (design 2026-12-14-s1-single-source-pinning §8.3; membership read).
+      description: >-
+        Returns `{waivers: [...]}`. Each waiver carries the uniform record shape
+        `{actor, reason, at, decId, scope, expiresAt?}` plus `id`, `industryId`, `analysisId`
+        and `subjectKey`. Rows are append-only — there is no update or delete path.
+      tags:
+        - Analysis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createMarketAnalysisWaiver
+      summary: Record a uniform waiver for an analysis (analyst+ and HUMAN-ONLY — bearer/OAuth/MCP agent principals get 403 human_only). Append-only; audits `market_sizing_waiver.record` with target `${analysisId}#waiver:${scope}:${subjectKey}`.
+      description: >-
+        The actor is taken from the authenticated session, never from the body. `industryId` is
+        derived from the analysis row. `reason` must be non-empty; `decId` must match
+        `DEC-YYYYMMDD-NN`; `scope` is one of `source_coherence`, `reference_conflict`,
+        `country_reconciliation`; `subjectKey` is required; `expiresAt` is optional and must be a
+        valid ISO timestamp. `dec_id`, `subject_key` and `expires_at` snake_case aliases are also
+        accepted. Returns 201 `{waiver: {...uniform record, id, industryId, analysisId, subjectKey}}`.
+      tags:
+        - Analysis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, decId, scope, subjectKey]
+              properties:
+                reason:
+                  type: string
+                  description: Non-empty reason for recording the waiver.
+                decId:
+                  type: string
+                  pattern: '^DEC-\d{8}-\d{2}$'
+                  description: Decision id authorizing the waiver.
+                scope:
+                  type: string
+                  enum: [source_coherence, reference_conflict, country_reconciliation]
+                subjectKey:
+                  type: string
+                  description: The waived gate subject (e.g. a coherence or country key).
+                expiresAt:
+                  type: string
+                  format: date-time
+                  description: Optional expiry; expired waivers are never matched.
+      responses:
+        '201':
+          $ref: '#/components/responses/Created'
+        '400':
+          description: >-
+            `invalid_json` or waiver validation failure — `waiver_fields_required`,
+            `waiver_reason_required`, `dec_id_required`, `invalid_waiver_scope` or
+            `invalid_waiver_expiry`.
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Requires the analyst role or higher; recording a waiver is human-only (`human_only` for bearer/OAuth/agent principals).
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/market-overview/industry/{industryId}:
     get:
       operationId: getMarketIndustry
@@ -6462,6 +6723,81 @@ paths:
           $ref: '#/components/responses/Ok'
         '401':
           $ref: '#/components/responses/Unauthorized'
+
+  /api/market-overview/industry/{industryId}/country-data:
+    get:
+      operationId: getMarketCountryData
+      summary: Read stored country-level market observations for a pinned sizing version (design 2026-12-14-s1-single-source-pinning §6.6 b; read-only, redacted).
+      description: >-
+        Auth is the existing market-overview read guard (`authenticate` + `requireBusinessActor`
+        read). Returns `{industry_id, sizing_version_id, market_geography, state:
+        "available"|"none", rows, unresolved, mapping, coverage}`. Each row carries
+        `iso_code`, `metric` (`size`|`share`|`cagr`), `value`, `unit: {code, currency, scale}`,
+        `basis`, `year`, `value_status` (`stated`|`derived`), `derivation`, `provenance`
+        (`source_label`, http(s)-only `source_url`, `captured_from`, `source_type`,
+        `source_year`), `raw_country_label` and `label_map`. `coverage` is null or
+        `{rollup: "none"|"partial"|"complete", covered, missing, coverage_pct,
+        coverage_basis: "registry_relative", registry_version}`. Internal row ids, audit actors
+        and `unresolved[].payload_json` are redacted. A version with no country rows returns
+        `state: "none"`, empty rows and creates none — rows are never invented.
+      tags:
+        - Analysis
+      parameters:
+        - name: industryId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: version_id
+          in: query
+          required: false
+          description: Sizing version to read. Unknown or another industry's version returns 404.
+          schema:
+            type: string
+        - name: iso_code
+          in: query
+          required: false
+          description: Uppercase ISO 3166-1 alpha-2 country filter (e.g. KR).
+          schema:
+            type: string
+            pattern: '^[A-Z]{2}$'
+        - name: metric
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [size, share, cagr]
+        - name: year
+          in: query
+          required: false
+          description: Four-digit integer year filter.
+          schema:
+            type: string
+            pattern: '^\d{4}$'
+        - name: region
+          in: query
+          required: false
+          description: Region axis code used to compute registry-relative coverage.
+          schema:
+            type: string
+        - name: allow_partial_rollup
+          in: query
+          required: false
+          description: 'Opt into `rollup: "partial"` when a region is only partially covered (`true` or `1`).'
+          schema:
+            type: boolean
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          description: '`invalid_iso_code`, `invalid_metric` or `invalid_year`.'
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/market-overview/industry/{industryId}/calibration:
     get:

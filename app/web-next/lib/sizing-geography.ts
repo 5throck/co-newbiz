@@ -25,8 +25,7 @@ import { PRIOR_REGION_CODES, type PriorRegionCode } from "./region-prior.ts";
 
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-const isScope = (v: unknown): v is GeographyScope =>
-  typeof v === "string" && (GEOGRAPHY_SCOPES as readonly string[]).includes(v);
+const isScope = (v: unknown): v is GeographyScope | "global" => v === "domestic" || v === "overseas" || v === "global";
 
 export const isPriorRegionCode = (v: unknown): v is PriorRegionCode =>
   typeof v === "string" && (PRIOR_REGION_CODES as readonly string[]).includes(v);
@@ -41,10 +40,11 @@ export const isPriorRegionCode = (v: unknown): v is PriorRegionCode =>
  */
 export function readGeographyTags(raw: unknown): GeographyTags {
   if (!isRec(raw)) return {};
-  const scope = isScope(raw.scope) ? raw.scope : undefined;
+  const rawScope = isScope(raw.scope) ? raw.scope : undefined;
   // scope가 없거나 모르는 값이면 권역도 의미가 없다 — 권역만 보고 해외라고
   // 정하면 그것이 곧 추측이다.
-  if (!scope) return {};
+  if (!rawScope) return {};
+  const scope: GeographyScope = rawScope === "domestic" ? "domestic" : "overseas";
   if (scope === "domestic") return { scope };
   return isPriorRegionCode(raw.region) ? { scope, region: raw.region } : { scope };
 }

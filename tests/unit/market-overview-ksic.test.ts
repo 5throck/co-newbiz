@@ -54,9 +54,21 @@ let analystCookie: string;
 let viewerCookie: string;
 
 beforeAll(async () => {
-  await createUser(db, { userId: "analyst1", role: "analyst", password: "pw-analyst-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "analyst1",
+    role: "analyst",
+    password: "pw-analyst-12345",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "analyst1", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "viewer1", role: "viewer", password: "pw-viewer-123456", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "viewer1",
+    role: "viewer",
+    password: "pw-viewer-123456",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "viewer1", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   analystCookie = await loginCookie("analyst1", "pw-analyst-12345");
@@ -117,7 +129,10 @@ describe("migration 0078 — ksic_code nullable + NEW-* cleanup", () => {
       );
       raw.run(sql);
 
-      const rows = raw.query("SELECT id, ksic_code FROM md_industry ORDER BY id").all() as Array<{ id: string; ksic_code: string | null }>;
+      const rows = raw.query("SELECT id, ksic_code FROM md_industry ORDER BY id").all() as Array<{
+        id: string;
+        ksic_code: string | null;
+      }>;
       expect(rows.find((r) => r.id === "id-1")!.ksic_code).toBeNull();
       expect(rows.find((r) => r.id === "id-2")!.ksic_code).toBeNull();
       expect(rows.find((r) => r.id === "id-3")!.ksic_code).toBe("HYD-BRK");
@@ -181,7 +196,10 @@ describe("migration 0079 — stale profile-anchor remap", () => {
       );
       raw.run(sql);
 
-      const rows = raw.query("SELECT id, ksic_code FROM md_industry ORDER BY id").all() as Array<{ id: string; ksic_code: string | null }>;
+      const rows = raw.query("SELECT id, ksic_code FROM md_industry ORDER BY id").all() as Array<{
+        id: string;
+        ksic_code: string | null;
+      }>;
       const codeOf = (id: string) => rows.find((r) => r.id === id)!.ksic_code;
       expect(codeOf("r-1")).toBe("29280"); // remapped
       expect(codeOf("r-2")).toBe("261"); // remapped
@@ -219,10 +237,12 @@ describe("migration 0080 — HYD-BRK sentinel retirement", () => {
     return { raw, path };
   }
   const apply0080 = (raw: Database) =>
-    raw.run(readFileSync(
-      join(import.meta.dirname, "..", "..", "db", "migrations", "0080_hyd_brk_sentinel_retirement.sql"),
-      "utf-8",
-    ));
+    raw.run(
+      readFileSync(
+        join(import.meta.dirname, "..", "..", "db", "migrations", "0080_hyd_brk_sentinel_retirement.sql"),
+        "utf-8",
+      ),
+    );
   const cleanup = (raw: Database, path: string) => {
     raw.close();
     for (const s of ["", "-wal", "-shm"]) if (existsSync(path + s)) rmSync(path + s);
@@ -232,7 +252,9 @@ describe("migration 0080 — HYD-BRK sentinel retirement", () => {
     const { raw, path } = openWithRows([["h-1", "HYD-BRK"]]);
     try {
       apply0080(raw);
-      const code = raw.query("SELECT ksic_code FROM md_industry WHERE id = 'h-1'").get() as { ksic_code: string | null };
+      const code = raw.query("SELECT ksic_code FROM md_industry WHERE id = 'h-1'").get() as {
+        ksic_code: string | null;
+      };
       expect(code.ksic_code).toBe("29241");
     } finally {
       cleanup(raw, path);
@@ -240,10 +262,16 @@ describe("migration 0080 — HYD-BRK sentinel retirement", () => {
   });
 
   test("falls back to NULL (미지정) when 29241 is already owned by another row", () => {
-    const { raw, path } = openWithRows([["h-1", "29241"], ["h-2", "HYD-BRK"]]);
+    const { raw, path } = openWithRows([
+      ["h-1", "29241"],
+      ["h-2", "HYD-BRK"],
+    ]);
     try {
       apply0080(raw);
-      const rows = raw.query("SELECT id, ksic_code FROM md_industry ORDER BY id").all() as Array<{ id: string; ksic_code: string | null }>;
+      const rows = raw.query("SELECT id, ksic_code FROM md_industry ORDER BY id").all() as Array<{
+        id: string;
+        ksic_code: string | null;
+      }>;
       expect(rows.find((r) => r.id === "h-1")!.ksic_code).toBe("29241");
       expect(rows.find((r) => r.id === "h-2")!.ksic_code).toBeNull();
     } finally {
@@ -257,7 +285,7 @@ describe("POST /api/market-overview/analyses — KSIC handling", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie },
-      body: JSON.stringify({ name_ko: "코드 없는 신산업" }),
+      body: JSON.stringify({ name_ko: "코드 없는 신산업", market_geography: "global" }),
     });
     expect(res.status).toBe(201);
     expect(industryCode("코드 없는 신산업")).toBeNull();
@@ -267,7 +295,7 @@ describe("POST /api/market-overview/analyses — KSIC handling", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie },
-      body: JSON.stringify({ name_ko: "산업용 로봇 분석", ksic_code: "  29192  " }),
+      body: JSON.stringify({ name_ko: "산업용 로봇 분석", ksic_code: "  29192  ", market_geography: "global" }),
     });
     expect(res.status).toBe(201);
     expect(industryCode("산업용 로봇 분석")).toBe("29192");
@@ -277,7 +305,7 @@ describe("POST /api/market-overview/analyses — KSIC handling", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie },
-      body: JSON.stringify({ name_ko: "산업용 로봇 분석", ksic_code: "264" }),
+      body: JSON.stringify({ name_ko: "산업용 로봇 분석", ksic_code: "264", market_geography: "global" }),
     });
     // 201 = new analysis, 200 = the still-in-progress analysis is reused —
     // both are fine here; what matters is that the supplied code lands.
@@ -290,7 +318,7 @@ describe("POST /api/market-overview/analyses — KSIC handling", () => {
       const res = await req("/api/market-overview/analyses", {
         method: "POST",
         headers: { cookie: analystCookie },
-        body: JSON.stringify({ name_ko: `형식오류-${bad}`, ksic_code: bad }),
+        body: JSON.stringify({ name_ko: `형식오류-${bad}`, ksic_code: bad, market_geography: "global" }),
       });
       expect(res.status).toBe(400);
       const body = (await res.json()) as { error: { code: string } };
@@ -302,7 +330,7 @@ describe("POST /api/market-overview/analyses — KSIC handling", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie },
-      body: JSON.stringify({ name_ko: "다른 발전 산업", ksic_code: "28299" }),
+      body: JSON.stringify({ name_ko: "다른 발전 산업", ksic_code: "28299", market_geography: "global" }),
     });
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { code: string } };
@@ -313,7 +341,7 @@ describe("POST /api/market-overview/analyses — KSIC handling", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: viewerCookie },
-      body: JSON.stringify({ name_ko: "뷰어 산업" }),
+      body: JSON.stringify({ name_ko: "뷰어 산업", market_geography: "global" }),
     });
     expect(res.status).toBe(403);
   });
@@ -391,7 +419,9 @@ describe("GET /api/market-overview/ksic — curated master search", () => {
   });
 
   test("Korean name search works — 74100 shows its official 11th-revision name (ADR-0111 revision)", async () => {
-    const res = await req(`/api/market-overview/ksic?q=${encodeURIComponent("사업시설")}`, { headers: { cookie: analystCookie } });
+    const res = await req(`/api/market-overview/ksic?q=${encodeURIComponent("사업시설")}`, {
+      headers: { cookie: analystCookie },
+    });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { entries: Array<{ code: string; name_ko: string }> } };
     const entry = body.data.entries.find((e) => e.code === "74100");
@@ -399,7 +429,9 @@ describe("GET /api/market-overview/ksic — curated master search", () => {
   });
 
   test("profile alias search matches via the detail field", async () => {
-    const res = await req(`/api/market-overview/ksic?q=${encodeURIComponent("발전소")}`, { headers: { cookie: analystCookie } });
+    const res = await req(`/api/market-overview/ksic?q=${encodeURIComponent("발전소")}`, {
+      headers: { cookie: analystCookie },
+    });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { entries: Array<{ code: string }> } };
     expect(body.data.entries.some((e) => e.code === "74100")).toBe(true);
@@ -408,7 +440,7 @@ describe("GET /api/market-overview/ksic — curated master search", () => {
   test("empty query returns the full curated list", async () => {
     const res = await req("/api/market-overview/ksic", { headers: { cookie: analystCookie } });
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { data: { entries: unknown[] }, meta: { count: number } };
+    const body = (await res.json()) as { data: { entries: unknown[] }; meta: { count: number } };
     expect(body.data.entries.length).toBe(13);
     expect(body.meta.count).toBe(13);
   });

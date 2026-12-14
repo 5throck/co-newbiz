@@ -2,20 +2,18 @@
 
 // TargetScopeEditor - ADR-0179 slice 1: the person-set structured target
 // scope on the S2 opportunity detail. Step 2 (대상 범위) of the consolidated
-// 진입시장 산정 card (EntryMarketFlow), now PROPS-FED (2026-10-17 entry-market
-// flow redesign slice 1): the parent owns ALL loading and passes the scope +
-// linked-S1 reference in; the editor's own GET is deleted. It only edits and
-// saves through the SAME human-only PUT (routes and payloads unchanged).
-// Amendment slice A reference display (linked S1 scope/anchor/confidence)
-// stays. Redesign slice 4 (design §7/§5.2, OD-3): the unit_basis select moves
-// OUT of the input row (regions + segments are the only person inputs) and
-// renders as DATA inside the linked-S1 reference strip with the
-// `앵커의 단위 구분 — 절대값 입력이 아닙니다` caption. unit_basis still rides
-// the PUT body unchanged (the control merely moves; the value is initialized
-// from the linked version's declared scope, falling back to krw_m_year).
-import type { TranslatorFn } from "../i18n/config.ts";
+// 진입시장 산정 card, PROPS-FED: the parent owns ALL loading and passes the
+// scope + linked-S1 reference in. It only edits and saves through the SAME
+// human-only PUT.
+//
+// Design 2026-12-14-s1-single-source-pinning §6.6 (a)/(c), D-P11/D-P13:
+// the linked S1 adopted region axis is the canonical S2 region vocabulary;
+// country options come only from stored country rows of the linked version
+// (GET target-scope returns country_options) and only backed/mapped countries
+// are offered. Honest degradation: when there are no country rows, no empty
+// country picker is rendered and region-only behavior is unchanged.
 import { useCallback, useEffect, useState } from "react";
-import { api } from "../lib/api.ts";
+import { api, ApiError } from "../lib/api.ts";
 import {
   SCOPE_UNIT_BASIS_CAPTION,
   TARGET_SCOPE_REGIONS,
@@ -24,13 +22,12 @@ import {
   type TargetScope,
   type TargetScopeUnitBasis,
 } from "../lib/target-scope.ts";
+import { getRegionTaxonomyEntry } from "../lib/region-taxonomy.ts";
 import type { extractSizingVersionScope } from "../lib/anchor-scope.ts";
 import { checkSegmentReferences } from "../lib/market-sizing.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
-/** Reference row of the LINKED S1 analysis/version: declared scope, anchor
- *  value, confidence grade and an href to open the S1 screen. Owned by the
- *  parent EntryMarketFlow and passed down. */
+/** Reference row of the LINKED S1 analysis/version. */
 export interface LinkedSizingReference {
   analysis_id: string;
   version_id: string;
@@ -41,19 +38,81 @@ export interface LinkedSizingReference {
   href: string;
 }
 
-const REGION_LABEL = (tr: TranslatorFn): Record<string, string> => ({
-  kr: "components.targetScope.editor.domesticKr",
-  we: "components.targetScope.editor.westernEuropeWe",
-  ee: "components.targetScope.editor.easternEuropeEe",
-  ru: "components.targetScope.editor.russiaRu",
-  na: "components.targetScope.editor.northAmericaNa",
-  cn: "components.targetScope.editor.chinaCn",
-  sea: "components.targetScope.editor.southeastAsiaSea",
-  sa: "components.targetScope.editor.southAmericaSa",
-  af: "components.targetScope.editor.africaAf",
-  me: "components.targetScope.editor.middleEastMe",
-  worldwide: "components.targetScope.editor.worldwide",
-});
+export interface TargetScopeCountryOption {
+  iso_code: string;
+  label: string;
+  label_ko: string;
+  s1_region_code: string;
+  has_size: boolean;
+  has_cagr: boolean;
+  has_share: boolean;
+  size: {
+    value: number;
+    unit: { code: string; currency: string | null; scale: number };
+    year: number;
+    value_status: "stated" | "derived";
+    provenance?: { source_label?: string } | null;
+  } | null;
+  cagr: {
+    value: number;
+    unit: { code: string; currency: string | null; scale: number };
+    year: number;
+    value_status: "stated" | "derived";
+    provenance?: { source_label?: string } | null;
+  } | null;
+}
+
+function regionLabelOf(code: string, ts: (key: string) => string, locale: "ko" | "en"): string {
+  const registry = getRegionTaxonomyEntry(code);
+  if (registry) return registry.labels[locale];
+  switch (code) {
+    case "kr":
+      return ts("region.kr");
+    case "we":
+      return ts("region.we");
+    case "ee":
+      return ts("region.ee");
+    case "ru":
+      return ts("region.ru");
+    case "na":
+      return ts("region.na");
+    case "cn":
+      return ts("region.cn");
+    case "sea":
+      return ts("region.sea");
+    case "sa":
+      return ts("region.sa");
+    case "af":
+      return ts("region.af");
+    case "me":
+      return ts("region.me");
+    case "worldwide":
+      return ts("region.worldwide");
+    default:
+      return code;
+  }
+}
+
+function scopeErrorKey(code: string): string | null {
+  switch (code) {
+    case "country_not_in_region":
+      return "errors.countryNotInRegion";
+    case "country_unmapped":
+      return "errors.countryUnmapped";
+    case "region_country_namespace_collision":
+      return "errors.regionCountryNamespaceCollision";
+    case "invalid_country_code":
+      return "errors.invalidCountryCode";
+    case "country_not_backed_by_sizing_data":
+      return "errors.countryNotBackedBySizingData";
+    case "scope_required":
+      return "errors.scopeRequired";
+    case "invalid_request":
+      return "errors.invalidRequest";
+    default:
+      return null;
+  }
+}
 
 export function TargetScopeEditor({
   opportunityId,
@@ -71,39 +130,50 @@ export function TargetScopeEditor({
   canAct: boolean;
   linked: LinkedSizingReference | null;
   scope: TargetScope | null;
-  /** ADR-0181 slice 2 — the LINKED S1 matrix's own regions (read-only S1
-   *  data): the entry region is picked FROM S1 when the matrix has any,
-   *  falling back to the fixed enum. */
   matrixRegions: Array<{ code: string; label: string; weight: number }>;
   matrixSegments: Array<{ code: string; label: string }>;
-  /** 서버가 계산한 "그 코드들이 마지막으로 유효했던 버전" 번호(step 3 패널과 같은 값,
-   *  `segment_references.last_valid_version_no`) — 없으면 null. */
   lastValidVersionNo?: number | null;
   disabledReason: string | null;
   onSaved: (saved: TargetScope) => void | Promise<void>;
-  /** 세그먼트 축 사상 도구를 여는 손잡이(design §6.4, §6.8 지연 ⑥) — 낡은 코드를
-   *  보고 있는 사람이 그 자리에서 옛→새 사상을 적을 수 있게 한다. */
   onOpenSegmentRemap?: (() => void) | null;
 }) {
-  const tr = useTranslations();
   const t = useTranslations("components.targetScope.editor");
+  const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
-  // Local form state, initialized from the parent-owned scope prop.
+  const locale = useLocale() === "en" ? "en" : "ko";
   const [regions, setRegions] = useState<string[]>([]);
+  const [countries, setCountries] = useState<string[]>([]);
   const [segments, setSegments] = useState("");
-  // ADR-0181 §4: the resolved basis may be a multi-currency pattern
-  // (`eur_m_year`, …) — the state carries the wider string form; the PUT body
-  // and the label lookup both accept it.
   const [unitBasis, setUnitBasis] = useState<ReturnType<typeof resolveUnitBasis>>("krw_m_year");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [countryOptions, setCountryOptions] = useState<TargetScopeCountryOption[]>([]);
+  const [marketGeography, setMarketGeography] = useState<"domestic" | "global" | null>(null);
 
-  // Slice 4: unit_basis is no longer a person input — it is carried as data
-  // for the PUT body. Initialized from the person-saved scope, falling back
-  // to the LINKED version's declared unit_basis, then to krw_m_year.
+  // Country options + linked market geography are read-only; fetched from the
+  // target-scope GET (additive fields) so the parent remains unchanged.
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get<{
+        country_options?: TargetScopeCountryOption[];
+        market_geography?: "domestic" | "global" | null;
+      }>(`/api/opportunities/${encodeURIComponent(opportunityId)}/target-scope`)
+      .then((r) => {
+        if (cancelled) return;
+        setCountryOptions(r.data.country_options ?? []);
+        setMarketGeography(r.data.market_geography ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [opportunityId]);
+
   const applyScope = useCallback((s: TargetScope | null, l: LinkedSizingReference | null) => {
     setRegions(s?.regions ?? []);
+    setCountries(s?.countries ?? []);
     setSegments((s?.segments ?? []).join(", "));
     setUnitBasis(resolveUnitBasis(s?.unit_basis, l?.scope?.unit_basis ?? null));
   }, []);
@@ -115,6 +185,7 @@ export function TargetScopeEditor({
   function toggleRegion(r: string) {
     if (r === "worldwide") {
       setRegions((cur) => (cur.includes("worldwide") ? [] : ["worldwide"]));
+      setCountries([]);
       return;
     }
     setRegions((cur) => {
@@ -123,15 +194,26 @@ export function TargetScopeEditor({
     });
   }
 
+  function toggleCountry(iso: string) {
+    setCountries((cur) => {
+      const next = cur.includes(iso) ? cur.filter((x) => x !== iso) : [...cur, iso];
+      return next;
+    });
+    setRegions((cur) => (cur.includes("worldwide") ? [] : cur));
+  }
+
   async function save() {
+    if (regions.length === 0 && countries.length === 0) {
+      setError(ts("errors.scopeRequired"));
+      return;
+    }
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      // ADR-0181 follow-up: unit_basis is NOT a scope input — the unit comes
-      // from the linked S1 declaration (analysis unit_basis / $B convention).
       const body = {
         regions,
+        countries,
         segments: segments
           .split(",")
           .map((s) => s.trim())
@@ -144,7 +226,12 @@ export function TargetScopeEditor({
       await onSaved(r.data.scope);
       setNotice(t("targetScopeSaved"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : tc("saveFailed"));
+      if (err instanceof ApiError) {
+        const key = scopeErrorKey(err.code);
+        setError(key ? ts(key) : err.message);
+      } else {
+        setError(err instanceof Error ? err.message : tc("saveFailed"));
+      }
     } finally {
       setBusy(false);
     }
@@ -152,12 +239,41 @@ export function TargetScopeEditor({
 
   if (!canAct && !scope && !disabledReason) return null;
 
+  const domestic = marketGeography === "domestic";
+  const regionChoices =
+    matrixRegions.length > 0
+      ? [
+          ...matrixRegions.map((r) => ({
+            code: r.code,
+            label: t("p1S1WeightP2", { p1: r.label, p2: r.weight }),
+          })),
+          ...regions
+            .filter((c) => !matrixRegions.some((r) => r.code === c))
+            .map((c) => ({ code: c, label: t("p1PreviouslySavedCode", { p1: c }) })),
+        ]
+      : domestic
+        ? [{ code: "KR", label: regionLabelOf("KR", ts, locale) }]
+        : TARGET_SCOPE_REGIONS.map((r) => ({ code: r, label: regionLabelOf(r, ts, locale) }));
+
   return (
     <section aria-label={t("targetScope")} className="market-section" data-testid="target-scope-editor">
-      {/* ADR-0181: the section heading ("2. 대상 범위" + status chip) lives on
-          the parent EntryMarketFlow step section — the child renders no title
-          of its own (decider feedback 2026-10-18: the title appeared twice). */}
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{t("theMarketScopeThisDeal")}</p>
+      {marketGeography === "domestic" && (
+        <p
+          className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2"
+          data-testid="target-scope-domestic-note"
+        >
+          {ts("scope.scopeNotice")}
+        </p>
+      )}
+      {linked && marketGeography == null && (
+        <p
+          className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2"
+          data-testid="target-scope-legacy-scope"
+        >
+          {ts("scope.legacyDefaultGlobal")}
+        </p>
+      )}
       {disabledReason && (
         <p
           className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2"
@@ -168,7 +284,10 @@ export function TargetScopeEditor({
       )}
       {scope && (
         <p className="text-[length:var(--fs-caption)] mb-2" data-testid="target-scope-current">
-          {t("currentRegion")} {scope.regions.map((r) => REGION_LABEL(tr)[r] ?? r).join(" / ")}
+          {t("currentRegion")} {scope.regions.map((r) => regionLabelOf(r, ts, locale)).join(" / ")}
+          {(scope.countries ?? []).length > 0
+            ? ` · ${ts("countryData.countryTags")} ${(scope.countries ?? []).join(", ")}`
+            : ""}
           {t("segmentsP1", { p1: scope.segments.length > 0 ? scope.segments.join(", ") : "—" })}
           {" · "}
           {(TARGET_SCOPE_UNIT_BASIS_LABEL as Record<string, string>)[scope.unit_basis] ?? scope.unit_basis}
@@ -186,9 +305,6 @@ export function TargetScopeEditor({
           {t("notSetFollowsTheDefault")}
         </p>
       )}
-      {/* ADR-0179 amendment slice A - reference display of the LINKED S1
-          analysis beside the scope inputs (design §12.1 (b)). Reference
-          only; nothing set automatically. */}
       {linked ? (
         <div className="text-[length:var(--fs-caption)] mb-2" data-testid="target-scope-linked-sizing">
           <span className="status-chip status-info">{t("linkedS1MarketSizingAnalysis")}</span>{" "}
@@ -198,12 +314,9 @@ export function TargetScopeEditor({
           {" · "}v{linked.version_no}
           {linked.scope
             ? t("evidenceScopeP1", {
-                p1: `${linked.scope.regions.map((r) => REGION_LABEL(tr)[r] ?? r).join(" / ")}${linked.scope.segments.length > 0 ? t("segmentsP12", { p1: linked.scope.segments.join(", ") }) : ""}${linked.scope.unit_basis ? t("unitP1", { p1: linked.scope.unit_basis }) : ""}`,
+                p1: `${linked.scope.regions.map((r) => regionLabelOf(r, ts, locale)).join(" / ")}${linked.scope.segments.length > 0 ? t("segmentsP12", { p1: linked.scope.segments.join(", ") }) : ""}${linked.scope.unit_basis ? t("unitP1", { p1: linked.scope.unit_basis }) : ""}`,
               })
             : t("evidenceScopeNotFilledScoped")}
-          {/* Slice 4 (OD-3): unit_basis as data in the reference strip, not an
-              input — the value the PUT body sends is shown, so the person
-              never reads it as an absolute-value field. */}
           <span className="text-[color:var(--muted-fg)]" data-testid="target-scope-unit-basis">
             {" · "}
             {t("unitBasis")}{" "}
@@ -226,11 +339,6 @@ export function TargetScopeEditor({
           </p>
         )
       )}
-      {/* 세그먼트 참조 정합 (design §6.4 (나)·§6.5) — 저장된 코드가 고정된 S1 버전의
-          축에 없는 경우를 읽을 때 알린다. **저장을 막지 않는다**: 이 화면의 코드 선택은
-          지연 조각의 검증 대상이고(§9.2 항목 1), 지금은 참조가 낡았다는 사실과 어느
-          버전 기준인지만 말한다. 자동 재기입은 하지 않는다 — 기계가 옛→새 사상을
-          판단하면 틀린 수치가 조용히 남는다. */}
       {(() => {
         const selected = segments
           .split(",")
@@ -242,10 +350,6 @@ export function TargetScopeEditor({
             : (linked?.scope?.segments ?? []).map((code) => ({ code, label: code }));
         const stale = checkSegmentReferences(selected, axis);
         if (stale.length === 0) return null;
-        // "이전 버전(vN) 기준" — 마지막으로 이 코드들이 유효했던 버전 번호는 서버가
-        // 계산한다(`entry-market-derivation` GET의 `segment_references.last_valid_version_no`,
-        // step 3 패널과 같은 값). 화면은 버전 목록을 갖고 있지 않으므로 스스로 판정하지
-        // 않고, 없으면 그 문장만 생략한다(지어내지 않는다).
         const fromEarlier =
           lastValidVersionNo != null
             ? t("segmentNotInPinnedVersionFromEarlier", {
@@ -268,8 +372,6 @@ export function TargetScopeEditor({
           </p>
         );
       })()}
-      {/* 낡은 코드를 보고 있는 사람에게 도구를 그 자리에서 연다 — 코드를 다시
-          고르는 일과 같은 화면에서 끝나야 한다(§6.4 분할·병합 행). */}
       {onOpenSegmentRemap && canAct && (
         <button
           type="button"
@@ -292,12 +394,6 @@ export function TargetScopeEditor({
       )}
       {canAct && (
         <div>
-          {/* ADR-0181 (decider feedback 2026-10-18): 지역과 세그먼트 are TWO
-              distinct, VISUALLY SEPARATED groups — bordered fieldsets with
-              visible legends, side by side. The entry region is picked FROM
-              the linked S1 matrix (with its S1 weight shown) when the matrix
-              has regions; the fixed enum is the fallback. S1 stays frozen
-              (read-only). */}
           <div className="grid md:grid-cols-2 gap-3 mb-2">
             <fieldset
               className="border border-[color:var(--border)] rounded p-2 min-w-0"
@@ -306,21 +402,7 @@ export function TargetScopeEditor({
             >
               <legend className="text-[length:var(--fs-caption)] font-semibold px-1">{t("region")}</legend>
               <div className="flex flex-wrap gap-x-3 gap-y-1">
-                {(matrixRegions.length > 0
-                  ? [
-                      ...matrixRegions.map((r) => ({
-                        code: r.code,
-                        label: t("p1S1WeightP2", { p1: r.label, p2: r.weight }),
-                      })),
-                      // legacy-saved codes absent from the matrix list must
-                      // stay UNCHECKABLE — render them so a person can remove
-                      // them (ADR-0181 verification finding, 2026-10-18).
-                      ...regions
-                        .filter((c) => !matrixRegions.some((r) => r.code === c))
-                        .map((c) => ({ code: c, label: t("p1PreviouslySavedCode", { p1: c }) })),
-                    ]
-                  : TARGET_SCOPE_REGIONS.map((r) => ({ code: r, label: REGION_LABEL(tr)[r] }))
-                ).map((r) => (
+                {regionChoices.map((r) => (
                   <label key={r.code} className="flex items-center gap-1 text-[length:var(--fs-caption)]">
                     <input
                       type="checkbox"
@@ -375,10 +457,52 @@ export function TargetScopeEditor({
               />
             </fieldset>
           </div>
+          {countryOptions.length > 0 && (
+            <fieldset
+              className="border border-[color:var(--border)] rounded p-2 min-w-0 mb-2"
+              disabled={disabledReason != null}
+              data-testid="target-scope-country-group"
+            >
+              <legend className="text-[length:var(--fs-caption)] font-semibold px-1">
+                {ts("countryData.selectLabel")}
+              </legend>
+              <div className="flex flex-wrap gap-x-3 gap-y-1">
+                {countryOptions.map((opt) => {
+                  const name = locale === "en" ? opt.label : opt.label_ko;
+                  const valueSummary = [
+                    opt.size
+                      ? `${ts("countryData.size")} ${opt.size.value}${opt.size.unit?.code ? ` ${opt.size.unit.code}` : ""} (${opt.size.year}, ${opt.size.value_status === "derived" ? ts("countryData.derived") : ts("countryData.stated")})`
+                      : ts("countryData.sizeMissing"),
+                    opt.cagr
+                      ? `${ts("countryData.cagr")} ${opt.cagr.value}${opt.cagr.unit?.code ? ` ${opt.cagr.unit.code}` : ""} (${opt.cagr.value_status === "derived" ? ts("countryData.derived") : ts("countryData.stated")})`
+                      : ts("countryData.cagrMissing"),
+                  ].join(" · ");
+                  return (
+                    <label
+                      key={opt.iso_code}
+                      className="flex items-start gap-1 text-[length:var(--fs-caption)]"
+                      title={valueSummary}
+                    >
+                      <input
+                        type="checkbox"
+                        disabled={disabledReason != null}
+                        checked={countries.includes(opt.iso_code)}
+                        onChange={() => toggleCountry(opt.iso_code)}
+                      />{" "}
+                      <span>
+                        {ts("countryData.optionLabel", { p1: name, p2: opt.iso_code })}
+                        <span className="block text-[color:var(--muted-fg)]">{valueSummary}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
           <button
             type="button"
             className="btn-ghost btn-sm"
-            disabled={busy || regions.length === 0 || disabledReason != null}
+            disabled={busy || (regions.length === 0 && countries.length === 0) || disabledReason != null}
             onClick={() => void save()}
           >
             {tc("save")}

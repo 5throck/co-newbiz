@@ -30,7 +30,10 @@ beforeAll(async () => {
   await createUser(db, { userId: "root", role: "admin", password: "pw-root-12345", createdBy: "test", now });
   approveUser(db, { userId: "root", approvedBy: "test", now });
   db.run("UPDATE app_user SET must_change_password = 0");
-  const res = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: "root", password: "pw-root-12345" }) });
+  const res = await nextRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId: "root", password: "pw-root-12345" }),
+  });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 });
 
@@ -39,7 +42,8 @@ afterAll(() => {
   for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 });
 
-const send = (method: string, payload: unknown) => nextRequest(MD, { method, headers: { cookie }, body: JSON.stringify(payload) });
+const send = (method: string, payload: unknown) =>
+  nextRequest(MD, { method, headers: { cookie }, body: JSON.stringify(payload) });
 const count = (table: string) => (db.query(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
 
 describe("id auto-generation", () => {
@@ -83,11 +87,30 @@ describe("referenced-row delete guard", () => {
 
 describe("reference seed migration 0184", () => {
   test("seeds currencies, countries and the six sources", () => {
-    const iso = (t: string) => (db.query(`SELECT iso_code FROM ${t}`).all() as { iso_code: string }[]).map((r) => r.iso_code);
+    const iso = (t: string) =>
+      (db.query(`SELECT iso_code FROM ${t}`).all() as { iso_code: string }[]).map((r) => r.iso_code);
     for (const c of ["KRW", "USD", "EUR", "JPY", "CNY", "GBP"]) expect(iso("md_currency")).toContain(c);
     for (const c of ["KR", "US", "CN", "JP", "DE"]) expect(iso("md_country")).toContain(c);
-    const sources = db.query("SELECT code, reliability_grade FROM md_source").all() as { code: string; reliability_grade: string }[];
-    expect(sources.map((s) => s.code).sort()).toEqual(["dart", "ecos", "kosis", "krx", "law", "opendata"]);
+    const sources = db.query("SELECT code, reliability_grade FROM md_source").all() as {
+      code: string;
+      reliability_grade: string;
+    }[];
+    expect(sources.map((s) => s.code).sort()).toEqual([
+      "aggregator",
+      "asic",
+      "companies_house",
+      "company_ir",
+      "dart",
+      "ecos",
+      "edinet",
+      "esef_bris",
+      "kosis",
+      "krx",
+      "law",
+      "opendata",
+      "sec_edgar",
+      "sedar_plus",
+    ]);
     expect(sources.find((s) => s.code === "law")?.reliability_grade).toBe("A");
   });
   test("re-running the seed changes nothing and keeps pre-existing rows", () => {
@@ -96,7 +119,42 @@ describe("reference seed migration 0184", () => {
     const sql = readFileSync(join(PROJECT_ROOT, "db/migrations/0184_master_data_reference_seed.sql"), "utf8");
     for (const stmt of splitSqlStatements(sql)) db.run(stmt);
     expect([count("md_currency"), count("md_country"), count("md_source")]).toEqual(before);
-    expect((db.query("SELECT reliability_grade AS g FROM md_source WHERE code = 'kosis'").get() as { g: string }).g).toBe("B");
+    expect(
+      (db.query("SELECT reliability_grade AS g FROM md_source WHERE code = 'kosis'").get() as { g: string }).g,
+    ).toBe("B");
+  });
+});
+
+describe("md_country ISO 3166-1 alpha-2 validation (F-7)", () => {
+  test("rejects malformed or non-official codes with 400 invalid_iso_code and creates no row", async () => {
+    const before = count("md_country");
+    for (const iso of ["kr", "us", "EU", "UK", "XK", "SEA", "ZZ", "XX", "KOR", "U", "12", "South Korea"]) {
+      const res = await send("POST", { table: "md_country", fields: { iso_code: iso } });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: { code: "invalid_iso_code" } });
+    }
+    expect(count("md_country")).toBe(before);
+    expect(db.query("SELECT 1 FROM md_country WHERE iso_code IN ('ZZ','XX','EU','UK','XK','SEA')").all()).toHaveLength(
+      0,
+    );
+  });
+
+  test("PUT also rejects an invalid iso_code and leaves the seeded row unchanged", async () => {
+    for (const iso of ["kr", "ZZ"]) {
+      const res = await send("PUT", { table: "md_country", id: "seed_cty_KR", fields: { iso_code: iso } });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: { code: "invalid_iso_code" } });
+    }
+    expect(
+      (db.query("SELECT iso_code FROM md_country WHERE id = 'seed_cty_KR'").get() as { iso_code: string }).iso_code,
+    ).toBe("KR");
+  });
+
+  test("a valid officially assigned code still inserts (existing admin behavior preserved)", async () => {
+    db.run("DELETE FROM md_country WHERE iso_code = 'AD'");
+    const res = await send("POST", { table: "md_country", fields: { iso_code: "AD" } });
+    expect(res.status).toBe(201);
+    expect(db.query("SELECT iso_code FROM md_country WHERE iso_code = 'AD'").get()).toBeTruthy();
   });
 });
 
@@ -114,7 +172,12 @@ describe("KSIC browser", () => {
     expect(browseKsic("zzzz-no-such-industry")).toEqual([]);
   });
   test("levels follow the code length", () => {
-    expect([ksicLevel("31"), ksicLevel("311"), ksicLevel("3111"), ksicLevel("31111")]).toEqual(["mid", "sub", "detail", "leaf"]);
+    expect([ksicLevel("31"), ksicLevel("311"), ksicLevel("3111"), ksicLevel("31111")]).toEqual([
+      "mid",
+      "sub",
+      "detail",
+      "leaf",
+    ]);
   });
   test("SI factor reads naturally in Korean and English", () => {
     const names = { man: "만", eok: "억", jo: "조" };

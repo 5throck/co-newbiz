@@ -3458,6 +3458,75 @@
     "sizingCagr": {
       "lastLegOnly": "break at {year} — recent leg only (see legs)",
       "notMeasured": "not measured"
+    },
+    "statementProvenance": {
+      "amendmentSuperseded": "Superseded by amendment",
+      "colAccount": "Account",
+      "colOrigin": "Origin",
+      "colPeriod": "Period",
+      "colSource": "Source",
+      "colStandard": "Accounting standard",
+      "colValue": "Value",
+      "colVerification": "Verification",
+      "intro": "Every figure shows its source, tier, and attribution together with the filing date, link, and kind, currency and unit, accounting standard, stated/derived badge, verification state, stale status, and missing-account reasons.",
+      "missingAria": "Missing accounts",
+      "missingLabel": "Missing reason",
+      "missingNoReason": "No reason provided",
+      "originDerived": "Derived",
+      "originStated": "Stated",
+      "reason": {
+        "JURISDICTION_MISSING": "No jurisdiction or listing hint, so no official filing system could be chosen.",
+        "NO_OFFICIAL_SOURCE": "No official filing source is available for this company.",
+        "IDENTIFIER_NOT_FOUND": "No identifier was found in the official filing system.",
+        "IDENTIFIER_AMBIGUOUS": "Multiple candidates were found, so a person must choose.",
+        "SOURCE_DISABLED": "This source is disabled in the source registry.",
+        "HTML_ONLY_NO_XBRL": "No structured XBRL filing is available; only HTML/PDF filings exist.",
+        "UNSUPPORTED_TAXONOMY": "Unsupported or unmapped XBRL taxonomy/concept.",
+        "UNPARSEABLE_FILING": "The structured filing could not be parsed or its values could not be verified.",
+        "PARTIAL_COVERAGE": "Only facts for some periods, accounts, or dimensions were obtained.",
+        "AMENDMENT_SUPERSEDED": "This fact was superseded by an amended filing.",
+        "STALE_FILING": "The latest valid filing is old and has been delayed.",
+        "CURRENCY_MISMATCH": "The fact's currency or unit differs from the filing's declaration or expectation.",
+        "FETCH_RATE_LIMITED": "The request was rate-limited. You can try again.",
+        "FETCH_FAILED": "Collection failed. You can try again.",
+        "REQUEST_BUDGET_EXHAUSTED": "The request budget for this run has been exhausted.",
+        "FX_RATE_MISSING": "No recorded FX rate and reference date, so no conversion was made."
+      },
+      "sectionAria": "Overseas financial statement provenance",
+      "sectionHeading": "Overseas financial statement provenance",
+      "staleBadge": "Stale",
+      "tableAria": "Financial statement provenance table",
+      "tableCaption": "Source, accounting standard, and verification state by financial statement account",
+      "unitKind": {
+        "monetary": "Monetary",
+        "shares": "Shares",
+        "per_share": "Per share",
+        "ratio": "Ratio"
+      }
+    },
+    "financialSourcePanel": {
+      "choose": "Choose",
+      "chooseAria": "Choose {name} ({id})",
+      "chooseFailed": "Could not save the selection.",
+      "chosen": "Saved the selection: {name} ({id}).",
+      "choosing": "Choosing…",
+      "formerName": "Former name",
+      "lastFiling": "Last filing {date}",
+      "loadFailed": "Could not load the financial source status.",
+      "loading": "Loading…",
+      "noCandidates": "No stored candidates.",
+      "pickHeading": "Choose the filing entity for {source}",
+      "pickHint": "Pick the identifier to link; the link is saved and recorded in the audit log.",
+      "pickViewerOnly": "Read-only — only an analyst or admin can choose.",
+      "sectionAria": "Overseas financial filing sources",
+      "sectionHeading": "Overseas financial filing sources",
+      "state": {
+        "resolved": "Resolved",
+        "ambiguous": "Ambiguous — needs a choice",
+        "unresolved": "Unresolved",
+        "no_official_source": "No official source"
+      },
+      "stateNotResolved": "Not resolved"
     }
   },
   "errors": {
@@ -3809,7 +3878,33 @@
       "krx_api_key_missing": "KRX_API_KEY is not configured on the server, so beta series cannot be collected. Contact an administrator.",
       "ecos_api_key_missing": "ECOS_API_KEY is not configured on the server, so ECOS rates cannot be collected. Contact an administrator.",
       "dart_api_key_missing": "DART_API_KEY is not configured on the server, so credit ratings cannot be collected. Contact an administrator.",
-      "no_dart_corp_code": "The company has no DART Corporation Code, so its disclosed credit rating cannot be collected."
+      "no_dart_corp_code": "The company has no DART Corporation Code, so its disclosed credit rating cannot be collected.",
+      "country_not_backed_by_sizing_data": "This country has no stored market data for the linked S1 version.",
+      "country_not_in_region": "The selected country is outside the selected regions.",
+      "country_unmapped": "This country has no explicit S1 region mapping in the linked version's axis.",
+      "dec_id_required": "decId is required and must match DEC-YYYYMMDD-NN.",
+      "invalid_base_size": "base_size_b must be a positive finite number.",
+      "invalid_base_year": "base_year must be an integer in 1900–2026 and not after target_year.",
+      "invalid_cagr": "external_cagr_pct must be a non-negative number.",
+      "invalid_correction_mode": "mode must be 'keep' (default) or 'unpin'.",
+      "invalid_country_code": "Country codes must be uppercase ISO 3166-1 alpha-2 codes.",
+      "invalid_iso_code": "iso_code must be an uppercase ISO 3166-1 alpha-2 code (e.g. KR).",
+      "invalid_market_geography": "market_geography must be a single value: 'domestic' or 'global' (no 'both', no arrays).",
+      "invalid_size": "external_size_b must be a finite number.",
+      "invalid_waiver_expiry": "expiresAt must be a valid ISO timestamp.",
+      "invalid_waiver_scope": "scope must be one of source_coherence, reference_conflict, country_reconciliation.",
+      "invalid_year": "year must be a four-digit integer year.",
+      "market_geography_required": "market_geography is required: 'domestic' or 'global'.",
+      "reference_incoherent": "The reference's implied CAGR differs from the stated CAGR by more than 1.5pp/yr.",
+      "region_country_namespace_collision": "The region code collides with the country code (region and country are separate namespaces).",
+      "scope_change_requires_confirmation": "Changing market_geography requires confirm_scope_change: true and a non-empty reason.",
+      "scope_required": "Select at least one region or country.",
+      "size_or_cagr_required": "Provide a positive external_cagr_pct or size fields (external_size_b / base_size_b).",
+      "unpin_confirmation_required": "Unpinning requires confirm: true.",
+      "unpin_reason_required": "Unpinning requires a non-empty reason.",
+      "waiver_fields_required": "Waiver fields are required.",
+      "waiver_reason_required": "A non-empty waiver reason is required.",
+      "PIN_ANCHOR_MISMATCH": "The anchor cannot change in keep-pinning mode (release the pin with a reason to change it)."
     },
     "notFound": {
       "title": "Page not found",
@@ -11440,6 +11535,211 @@
       "sourcesNotInspectedReason": "This review read only the artifact snapshot; the documents, data and records it refers to were not opened or verified.",
       "legacyScopeNotDeclared": "Scope not declared in this legacy review",
       "legacyScopeNotDeclaredReason": "This review was recorded before reviewer-routing notes were separated from the could-not-verify list and declared no other gap. Treat the documents behind the artifact as not inspected."
+    }
+  },
+  "market": {
+    "sizing": {
+      "pinning": {
+        "status": {
+          "pinned": "Source pinned",
+          "degraded": "Degraded (source mismatch)",
+          "unpinned": "Pinning released",
+          "failed": "Failed",
+          "waived": "Waiver recorded"
+        },
+        "degradation": {
+          "segmentSourceDivergence": "Segment-source growth diverges from the primary forecast/CAGR",
+          "noSplitAnywhere": "No region/segment split source (legacy default axis)",
+          "noSegmentSource": "No segment CAGR source"
+        },
+        "coherence": {
+          "pass": "Pass",
+          "fail": "Fail",
+          "notApplicable": "Not applicable",
+          "cagrOnly": "Not applicable — CAGR only (no forecast)"
+        },
+        "coherenceLabel": "Source coherence (composition CAGR)",
+        "compositionCagr": "Composition CAGR",
+        "primaryCagr": "Primary CAGR",
+        "impliedCagr": "Reference-implied CAGR",
+        "gateStatus": "Gate status",
+        "gateYear": "Check year",
+        "levelBand": "Indicative level band",
+        "levelBandText": "vs. A×(1+c_P)^(Y−2026): {lower}% to +{upper}% (asymmetric, depends on c_P)",
+        "notApplicableReason": "Reason not applicable",
+        "primarySource": "Pinned source (primary)",
+        "primarySourceLabel": "Source",
+        "originalSize": "Original size",
+        "originalYear": "Original year",
+        "originalCagr": "Original CAGR",
+        "anchor2026": "2026 anchor",
+        "projectionMethod": "Projection method",
+        "sameYear": "Same year",
+        "projected": "Projected",
+        "backCast": "Back-cast",
+        "segmentSource": "Segment source",
+        "segmentFallbackUsed": "Fallback used",
+        "regionAxis": "Region axis",
+        "regionAxisSource": {
+          "primary": "Primary source split",
+          "fallback": "Next nearest split source",
+          "legacyDefault": "No region split evidence (legacy 6 regions)",
+          "domesticKr": "Domestic single axis (KR)"
+        },
+        "stateLabel": "Pinning state",
+        "noSourcePinning": "Legacy version — no source pinning metadata",
+        "noLevelBand": "—",
+        "waiverLabel": "Waiver",
+        "waiverExpired": "Waiver expired",
+        "waiverRecorded": "Waiver recorded",
+        "unpin": {
+          "title": "Release pin (unpin)",
+          "modeLabel": "Correction mode",
+          "keepMode": "Keep pinning",
+          "unpinMode": "Release pin (unpin)",
+          "reason": "Reason for release (required)",
+          "reasonPlaceholder": "Enter the reason for releasing the pin",
+          "confirm": "I confirm releasing the pin and recording the reason",
+          "confirmRequired": "Confirmation is required to release the pin.",
+          "submit": "Save pin release",
+          "success": "The pin was released.",
+          "failed": "Failed to release the pin."
+        }
+      },
+      "scope": {
+        "domestic": "Market scope: Domestic (Korea)",
+        "global": "Market scope: Global (world)",
+        "legacyDefaultGlobal": "Market scope unrecorded — shown as global (legacy default)",
+        "scopeNotice": "Domestic = Korea only — no region split, simplified national CAGR",
+        "domesticSimplified": "Domestic simplification — national CAGR basis",
+        "domesticSingleAxis": "Korea only — no region split",
+        "sectionBadge": {
+          "domestic": "Domestic",
+          "global": "Global",
+          "unrecorded": "Scope unrecorded — global basis"
+        }
+      },
+      "growth": {
+        "levelBand": "Indicative level band",
+        "compositionGap": "Composition CAGR coherence",
+        "horizonMismatch": "Horizon mismatch — growth gap not computed",
+        "nonIndependent": "Non-independent — derived from the same source",
+        "baseMismatch": "Base-mismatched size difference (not a growth gap)",
+        "growthGap": "Growth gap (same basis)",
+        "sizeGap": "Base-mismatched size difference",
+        "growthGapText": "Growth gap {p1}% (same basis)",
+        "baseMismatchText": "Base-mismatched size difference {p1}% — not a growth gap",
+        "unavailable": "—",
+        "sameBasis": "Same basis"
+      },
+      "errors": {
+        "matrixInconsistent": "The matrix failed the consistency gate — it was not saved.",
+        "pinAnchorMismatch": "The anchor cannot change in keep-pinning mode (release the pin with a reason to change it).",
+        "unpinReasonRequired": "A reason is required to release the pin.",
+        "referenceIncoherent": "The external reference base size and CAGR contradict each other.",
+        "scopeChangeRequiresConfirmation": "Changing the market scope requires explicit confirmation.",
+        "fxRateRequired": "Cross-currency comparison requires a recorded FX rate (no implicit conversion).",
+        "countryNotInRegion": "The selected country is outside the selected region.",
+        "countryUnmapped": "The selected country has no S1 region mapping.",
+        "regionCountryNamespaceCollision": "The region code and country code collide.",
+        "invalidMarketGeography": "Market geography must be a single value: domestic or global (no 'both').",
+        "marketGeographyRequired": "Market geography (domestic/global) is required.",
+        "countryNotBackedBySizingData": "This country has no stored country data for the linked S1 version.",
+        "invalidCountryCode": "Country codes must be uppercase ISO 3166-1 alpha-2.",
+        "scopeRequired": "Select at least one region or country.",
+        "invalidRequest": "The input is invalid."
+      },
+      "sectionScope": {
+        "violation": "Section scope violation",
+        "warningLabel": "Scope warning",
+        "warning": {
+          "koreaPresenceUnverified": "Domestic competitor's Korean presence unverified",
+          "globalCompetitorUnverified": "Possible Korea-only player shown as a global competitor",
+          "scopeUnrecordedCompetitive": "Competitive section scope unrecorded",
+          "regulatoryGlobalNoteOutOfScope": "Foreign regulatory note included in a domestic version",
+          "cagrRangeSourced": "Source-published CAGR outside the usual range",
+          "horizonMismatch": "Growth gap not computed because horizons differ"
+        }
+      },
+      "waiver": {
+        "record": "Record waiver",
+        "expired": "Waiver expired",
+        "title": "Record waiver",
+        "reason": "Reason",
+        "reasonPlaceholder": "Enter the waiver reason",
+        "decId": "Decision ID (DEC-YYYYMMDD-NN)",
+        "scope": "Scope",
+        "create": "Record waiver",
+        "created": "Waiver recorded.",
+        "required": "Reason and decision ID are required.",
+        "failed": "Failed to record the waiver."
+      },
+      "countryData": {
+        "title": "Country data",
+        "stated": "Stated by source",
+        "derived": "Derived",
+        "source": "Source",
+        "year": "Year",
+        "unit": "Unit",
+        "size": "Size",
+        "cagr": "CAGR",
+        "share": "Share",
+        "selectLabel": "Select countries (only those with stored data)",
+        "noData": "No stored country data for this version — the existing region-level behavior is kept.",
+        "noCountryOptions": "No country options",
+        "partialCoverage": "Partial coverage",
+        "completeCoverage": "Full coverage",
+        "partialRollup": "Partial rollup",
+        "allowPartialRollup": "Allow partial rollup",
+        "sizeMissing": "No size data",
+        "cagrMissing": "No CAGR data",
+        "fallbackRegion": "Region fallback ({p1})",
+        "optionLabel": "{p1} ({p2})",
+        "provenance": "Provenance",
+        "countryTags": "Country tags",
+        "unknownCountry": "Unmapped country",
+        "scopeRequired": "Select at least one region or country.",
+        "coverage": {
+          "registryRelative": "Coverage relative to registry",
+          "registryRelativeValue": "{p1}% relative to registry",
+          "rollupNone": "No rollup",
+          "rollupPartial": "Partial rollup",
+          "rollupComplete": "Full rollup",
+          "covered": "Covered",
+          "missing": "Missing"
+        },
+        "regression": {
+          "none": "No country data — existing region behavior kept"
+        }
+      },
+      "region": {
+        "kr": "Korea",
+        "we": "Western Europe",
+        "ee": "Eastern Europe",
+        "ru": "Russia",
+        "na": "North America",
+        "cn": "China",
+        "sea": "Southeast Asia",
+        "sa": "South America",
+        "af": "Africa",
+        "me": "Middle East",
+        "worldwide": "Worldwide",
+        "china": "China",
+        "apac_ex_china": "Asia-Pacific (ex-China)",
+        "north_america": "North America",
+        "europe": "Europe",
+        "mea": "Middle East & Africa",
+        "latam_row": "Latin America & Rest of World",
+        "KR": "Korea"
+      },
+      "geography": {
+        "label": "Market geography",
+        "domestic": "Domestic (Korea)",
+        "global": "Global (world)",
+        "required": "Select the market geography.",
+        "domesticHint": "Korea only — no region split, simplified national CAGR",
+        "globalHint": "World market — adopted region axis"
+      }
     }
   }
 }

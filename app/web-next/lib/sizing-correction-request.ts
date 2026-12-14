@@ -62,8 +62,20 @@ export async function prepareCorrection(request: Request, params: Promise<{ id: 
   if (!isInt(baseVersionNo) || baseVersionNo < 1) {
     return { ok: false, response: badRequest("invalid_base_version", "base_version_no must be a version number.") };
   }
+  const modeRaw = b.mode === undefined || b.mode === null ? "keep" : b.mode;
+  if (modeRaw !== "keep" && modeRaw !== "unpin") {
+    return { ok: false, response: badRequest("invalid_correction_mode", "mode must be 'keep' (default) or 'unpin'.") };
+  }
+  const mode = modeRaw as "keep" | "unpin";
   const reason = typeof b.reason === "string" ? b.reason.trim() : "";
-  if (!reason) {
+  if (mode === "unpin") {
+    if (!reason) {
+      return { ok: false, response: badRequest("unpin_reason_required", "Unpinning requires a non-empty reason.") };
+    }
+    if (b.confirm !== true) {
+      return { ok: false, response: badRequest("unpin_confirmation_required", "Unpinning requires confirm: true.") };
+    }
+  } else if (!reason) {
     return { ok: false, response: badRequest("reason_required", "A correction reason is required.") };
   }
   if (!Array.isArray(b.changes)) {
@@ -160,6 +172,8 @@ export async function prepareCorrection(request: Request, params: Promise<{ id: 
         changes: b.changes as CorrectionRequest["changes"],
         by: ctx.userId,
         at: new Date().toISOString(),
+        mode,
+        ...(mode === "unpin" ? { confirm: true } : {}),
       },
     },
   };

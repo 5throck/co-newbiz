@@ -8,6 +8,13 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
+import { listEligibleStatementFacts } from "../../../../../lib/financial-statement-facts.ts";
+import { deriveStatementFinancialAnalysis } from "../../../../../lib/company-financials.ts";
+import {
+  computeMissingStatementAccounts,
+  currencyConsistency,
+  toProvenanceFact,
+} from "../../../../../lib/overseas-financial-api.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -28,7 +35,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (targetId) {
     const { listProjectAnalysisTargets } = await import("../../../../../../../db/lib/wacc.ts");
     const t = listProjectAnalysisTargets(db, id).find((x) => x.targetId === targetId);
-    if (!t || !t.companyId) return badRequest("invalid_request", "target_id must be a shortlisted target (a company that can be analyzed).");
+    if (!t || !t.companyId)
+      return badRequest("invalid_request", "target_id must be a shortlisted target (a company that can be analyzed).");
     viewCompanyId = t.companyId;
     perTarget = { target_id: t.targetId, name: t.name, role: "target" };
   }
@@ -40,7 +48,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     role: string;
     rationale: string;
     latest_sync_at: string | null;
-    metrics: { revenue_latest: number | null; revenue_growth: number | null; operating_margin: number | null; debt_ratio: number | null; roe: number | null };
+    metrics: {
+      revenue_latest: number | null;
+      revenue_growth: number | null;
+      operating_margin: number | null;
+      debt_ratio: number | null;
+      roe: number | null;
+    };
   } | null = null;
 
   if (viewCompanyId) {
@@ -85,7 +99,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         role: p?.track === "brownfield" ? "target" : "candidate",
         rationale: p?.subject_company_rationale ?? "",
         latest_sync_at:
-          (db.query("SELECT MAX(created_at) AS at FROM fact_financial WHERE company_id = ?").get(c.id) as { at: string | null }).at ?? null,
+          (
+            db.query("SELECT MAX(created_at) AS at FROM fact_financial WHERE company_id = ?").get(c.id) as {
+              at: string | null;
+            }
+          ).at ?? null,
         metrics: {
           revenue_latest: revenue,
           revenue_growth: revenue !== null && revPrev !== null ? revenue / revPrev - 1 : null,
@@ -97,7 +115,55 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }
   }
 
-  return ok({ project: { id: project.id, project_no: project.project_no, track: p?.track ?? null }, company, target: perTarget }, 200, {
-    linked: company !== null,
-  });
+  // Overseas verified-statement block (§6.1, §9.1): facts + provenance meta for
+  // the viewed company; missing data is not_available with a reason code.
+  let overseasFinancials: Record<string, unknown> | null = null;
+  if (viewCompanyId) {
+    const eligible = listEligibleStatementFacts(db, { companyId: viewCompanyId, monetaryOnly: false });
+    const provenance = eligible.map(toProvenanceFact);
+    const linkFailure = db
+      .query(
+        `SELECT l.last_failure_code, l.last_failure_detail
+           FROM company_financial_source_link l
+          WHERE l.company_id = ? AND (l.last_failure_code IS NOT NULL OR l.resolution_state <> 'resolved')
+          ORDER BY l.updated_at DESC LIMIT 1`,
+      )
+      .get(viewCompanyId) as { last_failure_code: string | null; last_failure_detail: string | null } | undefined;
+    const missing = computeMissingStatementAccounts(
+      provenance.map((f) => f.accountCode),
+      linkFailure?.last_failure_code ?? null,
+      { hasAnyFacts: provenance.length > 0 },
+    );
+    const analysis = deriveStatementFinancialAnalysis(eligible, {});
+    overseasFinancials = {
+      company_id: viewCompanyId,
+      available: provenance.length > 0,
+      status: provenance.length > 0 ? "available" : "not_available",
+      reason_code: provenance.length > 0 ? null : (linkFailure?.last_failure_code ?? null),
+      reason: provenance.length > 0 ? null : (linkFailure?.last_failure_detail ?? "재무 공시 미확보"),
+      facts: provenance,
+      missing,
+      metrics: {
+        years: analysis.years,
+        ratios: analysis.ratios,
+        currency: analysis.currency,
+        accounting_standard: analysis.accountingStandard,
+      },
+      meta: { currency_consistency: currencyConsistency(provenance) },
+    };
+  }
+
+  return ok(
+    {
+      project: { id: project.id, project_no: project.project_no, track: p?.track ?? null },
+      company,
+      target: perTarget,
+      overseas_financials: overseasFinancials,
+    },
+    200,
+    {
+      linked: company !== null,
+      overseas_available: Boolean(overseasFinancials && overseasFinancials.available),
+    },
+  );
 }

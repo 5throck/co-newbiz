@@ -18,7 +18,7 @@ For project identity and standards start at
 | [`security/`](security/) | Security model, baseline, and policy |
 | [`design-system/`](design-system/) | Design guide and the design philosophy/tokens/components/screens/accessibility pages |
 | [`dd/`](dd/) | Due-diligence methodology — overview, domain guides, findings rules, waivers, valuation bridge, best practices |
-| [`planning/`](planning/) | Dev plan, transition plan, web implementation plan, pilot research |
+| [`planning/`](planning/) | Dev plan, transition plan, web implementation plan, pilot research, and implementation status/history ([`co-newbiz-implementation-history.md`](planning/co-newbiz-implementation-history.md) — status and history only; principles live in [`co-newbiz.context.md`](co-newbiz.context.md)) |
 | [`guidelines/`](guidelines/) | Recommended-tier practice guides — expert interviews, proxy-chain hop classification |
 | [`adr/`](adr/) | Architecture Decision Records — index in `adr/README.md`, mirrored into [memory/MEMORY.md](../memory/MEMORY.md) |
 | [`audits/`](audits/) | Readiness and compliance audit reports |
@@ -54,6 +54,16 @@ For project identity and standards start at
   philosophy/tokens/components/screens/accessibility pages in the same folder
 - **Due diligence** — the seven pages under [`dd/`](dd/), starting from
   [`dd/dd-overview.md`](dd/dd-overview.md)
+- **S1 single-source pinning** — design **implemented (2026-12-15)**; ADR-0217 **Accepted (2026-12-14, design approved; implemented 2026-12-15)**; spec **implemented** —
+  [`designs/2026-12-14-s1-single-source-pinning-design.md`](designs/2026-12-14-s1-single-source-pinning-design.md) (revised 2026-12-15),
+  [`adr/0217-s1-single-source-pinning.md`](adr/0217-s1-single-source-pinning.md),
+  [`decisions/DEC-20261214-09.md`](decisions/DEC-20261214-09.md),
+  [`planning/co-newbiz-implementation-history.md`](planning/co-newbiz-implementation-history.md)
+- **Overseas company financial sourcing** — design **implemented (2026-12-15)**; ADR-0218 **Accepted (2026-12-15, design approved; implemented 2026-12-15)**; spec **implemented** —
+  [`designs/2026-12-15-overseas-financial-sourcing-design.md`](designs/2026-12-15-overseas-financial-sourcing-design.md) (revised 2026-12-15),
+  [`adr/0218-overseas-financial-sourcing.md`](adr/0218-overseas-financial-sourcing.md),
+  [`decisions/DEC-20261215-01.md`](decisions/DEC-20261215-01.md),
+  [`planning/co-newbiz-implementation-history.md`](planning/co-newbiz-implementation-history.md)
 - **Sizing methodology** — designs of record for
   [CAGR leg segmentation](designs/2026-12-13-cagr-leg-segmentation-design.md),
   [size-weighted forward-demand growth](designs/2026-12-13-forward-demand-growth-weighted-mean-design.md)

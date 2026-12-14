@@ -33,7 +33,9 @@ const db = getDb(TEST_DB_PATH);
 
 const { nextRequest } = await import("./helpers/next-route-dispatch.ts");
 const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
-const { claimNextPendingDependent, cancelPendingDependents, releaseQueueNext } = await import("../../app/web-next/lib/market-sizing-pipeline.ts");
+const { claimNextPendingDependent, cancelPendingDependents, releaseQueueNext } = await import(
+  "../../app/web-next/lib/market-sizing-pipeline.ts"
+);
 
 const NOW = new Date().toISOString();
 
@@ -55,12 +57,25 @@ function seedIndustry(name: string): string {
   db.run("INSERT INTO md_industry (id, name_ko, name_en, created_at) VALUES (?,?,?,?)", [id, name, name, NOW]);
   return id;
 }
-function seedAnalysis(industryId: string, status: string, opts: { after?: string | null; relation?: string | null; createdAt?: string; startedAt?: string | null } = {}): string {
+function seedAnalysis(
+  industryId: string,
+  status: string,
+  opts: { after?: string | null; relation?: string | null; createdAt?: string; startedAt?: string | null } = {},
+): string {
   const id = ("ana-" + String(++seq).padStart(4, "0")).padEnd(26, "x");
   db.run(
     `INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, after_analysis_id, linked_relation, started_at)
      VALUES (?,?,?,?,?,?,?,?)`,
-    [id, industryId, status, "test", opts.createdAt ?? NOW, opts.after ?? null, opts.relation ?? null, opts.startedAt ?? null],
+    [
+      id,
+      industryId,
+      status,
+      "test",
+      opts.createdAt ?? NOW,
+      opts.after ?? null,
+      opts.relation ?? null,
+      opts.startedAt ?? null,
+    ],
   );
   return id;
 }
@@ -69,9 +84,21 @@ function statusOf(id: string): { status: string; error_message: string | null; s
 }
 
 beforeAll(async () => {
-  await createUser(db, { userId: "analyst1", role: "analyst", password: "pw-analyst-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "analyst1",
+    role: "analyst",
+    password: "pw-analyst-12345",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "analyst1", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "viewer1", role: "viewer", password: "pw-viewer-123456", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "viewer1",
+    role: "viewer",
+    password: "pw-viewer-123456",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "viewer1", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   analystCookie = await loginCookie("analyst1", "pw-analyst-12345");
@@ -88,7 +115,7 @@ describe("POST /api/market-overview/analyses — serial queue", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: viewerCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: "테스트 산업" }),
+      body: JSON.stringify({ name_ko: "테스트 산업", market_geography: "global" }),
     });
     expect(res.status).toBe(403);
   });
@@ -100,7 +127,12 @@ describe("POST /api/market-overview/analyses — serial queue", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: linkedInd, after_analysis_id: rootAna, linked_relation: "전방" }),
+      body: JSON.stringify({
+        name_ko: linkedInd,
+        after_analysis_id: rootAna,
+        linked_relation: "전방",
+        market_geography: "global",
+      }),
     });
     expect(res.status).toBe(202);
     const body = await res.json();
@@ -117,13 +149,13 @@ describe("POST /api/market-overview/analyses — serial queue", () => {
     const first = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: linkedInd, after_analysis_id: rootAna }),
+      body: JSON.stringify({ name_ko: linkedInd, after_analysis_id: rootAna, market_geography: "global" }),
     });
     expect(first.status).toBe(202);
     const second = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: linkedInd, after_analysis_id: rootAna }),
+      body: JSON.stringify({ name_ko: linkedInd, after_analysis_id: rootAna, market_geography: "global" }),
     });
     expect(second.status).toBe(200);
     const body = await second.json();
@@ -135,7 +167,7 @@ describe("POST /api/market-overview/analyses — serial queue", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: "고아 산업", after_analysis_id: "nope" }),
+      body: JSON.stringify({ name_ko: "고아 산업", after_analysis_id: "nope", market_geography: "global" }),
     });
     expect(res.status).toBe(400);
 
@@ -144,7 +176,7 @@ describe("POST /api/market-overview/analyses — serial queue", () => {
     const res2 = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: "자기 참조 산업", after_analysis_id: selfAna }),
+      body: JSON.stringify({ name_ko: "자기 참조 산업", after_analysis_id: selfAna, market_geography: "global" }),
     });
     expect(res2.status).toBe(400);
   });
@@ -155,14 +187,14 @@ describe("POST /api/market-overview/analyses — serial queue", () => {
     const res = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: "후속 산업-앵커실패", after_analysis_id: failedAna }),
+      body: JSON.stringify({ name_ko: "후속 산업-앵커실패", after_analysis_id: failedAna, market_geography: "global" }),
     });
     expect(res.status).toBe(409);
 
     const res2 = await req("/api/market-overview/analyses", {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
-      body: JSON.stringify({ name_ko: "후속 산업-관계오류", linked_relation: "대체" }),
+      body: JSON.stringify({ name_ko: "후속 산업-관계오류", linked_relation: "대체", market_geography: "global" }),
     });
     expect(res2.status).toBe(400);
   });
@@ -176,9 +208,21 @@ describe("serial queue helpers", () => {
     const fwd1 = seedIndustry("클레임 전방-1");
     const fwd2 = seedIndustry("클레임 전방-2");
     // enqueue supply-side first, then two demand-side (out of created order)
-    const pBack = seedAnalysis(back1, "pending", { after: root, relation: "후방", createdAt: "2026-09-13T01:00:00.000Z" });
-    const pFwd1 = seedAnalysis(fwd1, "pending", { after: root, relation: "전방", createdAt: "2026-09-13T02:00:00.000Z" });
-    const pFwd2 = seedAnalysis(fwd2, "pending", { after: root, relation: "전전방", createdAt: "2026-09-13T03:00:00.000Z" });
+    const pBack = seedAnalysis(back1, "pending", {
+      after: root,
+      relation: "후방",
+      createdAt: "2026-09-13T01:00:00.000Z",
+    });
+    const pFwd1 = seedAnalysis(fwd1, "pending", {
+      after: root,
+      relation: "전방",
+      createdAt: "2026-09-13T02:00:00.000Z",
+    });
+    const pFwd2 = seedAnalysis(fwd2, "pending", {
+      after: root,
+      relation: "전전방",
+      createdAt: "2026-09-13T03:00:00.000Z",
+    });
 
     // root not completed yet → nothing claims
     expect(claimNextPendingDependent(db, root)).toBeNull();
@@ -210,7 +254,9 @@ describe("serial queue helpers", () => {
       expect(row.status).toBe("failed");
       expect(row.error_message).toContain("선행 분석 실패로 시작 취소");
     }
-    const count = db.query("SELECT COUNT(*) n FROM market_sizing_analysis WHERE after_analysis_id = ? AND status = 'pending'").get(root) as never as { n: number };
+    const count = db
+      .query("SELECT COUNT(*) n FROM market_sizing_analysis WHERE after_analysis_id = ? AND status = 'pending'")
+      .get(root) as never as { n: number };
     expect(count.n).toBe(0);
   });
 
@@ -233,7 +279,10 @@ describe("serial queue helpers", () => {
   test("recoverQueuePass heals stale in_progress and claims ready pendings", async () => {
     const { recoverQueuePass } = await import("../../app/web-next/lib/market-sizing-pipeline.ts");
     const staleInd = seedIndustry("스테일 루트");
-    const staleRoot = seedAnalysis(staleInd, "in_progress", { createdAt: "2026-09-01T00:00:00.000Z", startedAt: "2026-09-01T00:00:00.000Z" });
+    const staleRoot = seedAnalysis(staleInd, "in_progress", {
+      createdAt: "2026-09-01T00:00:00.000Z",
+      startedAt: "2026-09-01T00:00:00.000Z",
+    });
     const orphan = seedAnalysis(seedIndustry("스테일 연계"), "pending", { after: staleRoot, relation: "전방" });
 
     const readyInd = seedIndustry("준비 루트");

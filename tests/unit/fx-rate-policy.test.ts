@@ -62,11 +62,12 @@ afterAll(async () => {
 });
 
 describe("fx_policy rate type per item category", () => {
-  test("migration 0205 seeds one policy row per category", () => {
+  test("migration 0205 seeds one policy row per category (0215 adds market_sizing)", () => {
     const rows = db.query("SELECT scope, rate_type FROM fx_policy ORDER BY scope").all();
     expect(rows).toEqual([
       { scope: "balance_sheet", rate_type: "period_end" },
       { scope: "consideration", rate_type: "transaction_date" },
+      { scope: "market_sizing", rate_type: "transaction_date" },
       { scope: "pl", rate_type: "period_average" },
     ]);
   });

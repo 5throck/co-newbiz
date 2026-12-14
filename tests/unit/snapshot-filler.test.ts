@@ -49,15 +49,35 @@ beforeAll(() => {
   runMigrations(TEST_DB_PATH);
   db = getDb(TEST_DB_PATH);
 
-  db.run("INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), U1, "analyst", "active", "salt", "hash", 1, NOW]);
+  db.run(
+    "INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)",
+    [ulid(), U1, "analyst", "active", "salt", "hash", 1, NOW],
+  );
 
   industryA = ulid();
   industryB = ulid();
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [industryA, "30110", "선박용 엔진", "Marine engines", NOW]);
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [industryB, "31111", "조선업", "Shipbuilding", NOW]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    industryA,
+    "30110",
+    "선박용 엔진",
+    "Marine engines",
+    NOW,
+  ]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    industryB,
+    "31111",
+    "조선업",
+    "Shipbuilding",
+    NOW,
+  ]);
 
   sourceA = ulid();
-  db.run("INSERT INTO md_source (id, code, reliability_grade, created_at) VALUES (?,?,?,?)", [sourceA, "KIS-2025", "A", NOW]);
+  db.run("INSERT INTO md_source (id, code, reliability_grade, created_at) VALUES (?,?,?,?)", [
+    sourceA,
+    "KIS-2025",
+    "A",
+    NOW,
+  ]);
 });
 
 afterAll(() => {
@@ -83,7 +103,13 @@ function insertProject(): string {
 
 function insertRun(projectId: string): string {
   const id = ulid();
-  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [id, projectId, `hash-${id.slice(-6)}`, U1, NOW]);
+  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [
+    id,
+    projectId,
+    `hash-${id.slice(-6)}`,
+    U1,
+    NOW,
+  ]);
   return id;
 }
 
@@ -96,13 +122,28 @@ function insertIndustry(): string {
   // the birthday rate (~1/32768 per cross-test pair) and threw UNIQUE constraint failures in a
   // random test of this file (~1 run in 200) — the intermittent full-suite flake. A file-local
   // counter cannot collide and keeps a KSIC-shaped 5-digit code ("30001", …).
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [id, `30${String(++industrySeq).padStart(3, "0")}`, "테스트 업종", "Test industry", NOW]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    id,
+    `30${String(++industrySeq).padStart(3, "0")}`,
+    "테스트 업종",
+    "Test industry",
+    NOW,
+  ]);
   return id;
 }
 
 function insertPeriod(type: "year" | "quarter", endDate: string, fiscalYear: number): string {
+  // Migration 0218 enforces unique (period_type, start_date, end_date); tests in
+  // this file share one DB and reuse fixture periods, so return the existing row.
+  const existing = db
+    .query("SELECT id FROM md_period WHERE period_type = ? AND start_date = ? AND end_date = ?")
+    .get(type, endDate, endDate) as { id: string } | undefined;
+  if (existing) return existing.id;
   const id = ulid();
-  db.run("INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)", [id, type, endDate, endDate, fiscalYear, NOW]);
+  db.run(
+    "INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)",
+    [id, type, endDate, endDate, fiscalYear, NOW],
+  );
   return id;
 }
 
@@ -110,18 +151,35 @@ function endDaysAgo(days: number): string {
   return new Date(FILL_NOW_MS - days * 86_400_000).toISOString();
 }
 
-function insertFact(industryId: string, periodId: string, metricKey: string, value: number, opts: { revisionNo?: number; sourceId?: string | null } = {}): void {
-  db.run("INSERT INTO fact_industry (id, industry_id, period_id, metric_key, value, revision_no, source_id, created_at) VALUES (?,?,?,?,?,?,?,?)", [
-    ulid(), industryId, periodId, metricKey, value, opts.revisionNo ?? 1, opts.sourceId === undefined ? sourceA : opts.sourceId, NOW,
-  ]);
+function insertFact(
+  industryId: string,
+  periodId: string,
+  metricKey: string,
+  value: number,
+  opts: { revisionNo?: number; sourceId?: string | null } = {},
+): void {
+  db.run(
+    "INSERT INTO fact_industry (id, industry_id, period_id, metric_key, value, revision_no, source_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
+    [
+      ulid(),
+      industryId,
+      periodId,
+      metricKey,
+      value,
+      opts.revisionNo ?? 1,
+      opts.sourceId === undefined ? sourceA : opts.sourceId,
+      NOW,
+    ],
+  );
 }
 
 /** ADR-0054 / migration 0021: bind an industry to a project. bornSupersededBy seeds a NON-live successor (the flip pattern). */
 function bindIndustry(projectId: string, industryId: string, opts: { bornSupersededBy?: string } = {}): string {
   const id = ulid();
-  db.run("INSERT INTO project_industry (id, project_id, industry_id, bound_by, bound_at, rationale, superseded_by) VALUES (?,?,?,?,?,?,?)", [
-    id, projectId, industryId, U1, NOW, "test binding rationale", opts.bornSupersededBy ?? null,
-  ]);
+  db.run(
+    "INSERT INTO project_industry (id, project_id, industry_id, bound_by, bound_at, rationale, superseded_by) VALUES (?,?,?,?,?,?,?)",
+    [id, projectId, industryId, U1, NOW, "test binding rationale", opts.bornSupersededBy ?? null],
+  );
   return id;
 }
 
@@ -133,46 +191,85 @@ function supersedeBinding(oldId: string, projectId: string, industryId: string):
   return successor;
 }
 
-function insertLink(projectId: string, opts: { hhi?: number | null; grade?: string | null; r2?: number | null; assessedAt?: string } = {}): string {
+function insertLink(
+  projectId: string,
+  opts: { hhi?: number | null; grade?: string | null; r2?: number | null; assessedAt?: string } = {},
+): string {
   const id = ulid();
   db.run(
     "INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, concentration_hhi, switching_cost_grade, r2, assessed_at) VALUES (?,?,?,?,?,?,?,?,?)",
     // ADR-0209 / migration 0204: one link per (project, from, to) edge, so each fixture link gets its own target industry.
-    [id, projectId, industryA, insertIndustry(), "upstream", opts.hhi ?? null, opts.grade ?? null, opts.r2 ?? null, opts.assessedAt ?? NOW],
+    [
+      id,
+      projectId,
+      industryA,
+      insertIndustry(),
+      "upstream",
+      opts.hhi ?? null,
+      opts.grade ?? null,
+      opts.r2 ?? null,
+      opts.assessedAt ?? NOW,
+    ],
   );
   return id;
 }
 
-function insertAssertion(projectId: string, varKey: string, kind: "num" | "text", value: number | string, opts: { reviewed?: boolean } = {}): string {
+function insertAssertion(
+  projectId: string,
+  varKey: string,
+  kind: "num" | "text",
+  value: number | string,
+  opts: { reviewed?: boolean } = {},
+): string {
   const runId = insertRun(projectId);
   const id = ulid();
   db.run(
     "INSERT INTO dimension_input (id, run_id, project_id, var_key, value_kind, value_text, value_num, evidence_ref, asserted_by, reviewed_by, rationale, observed_at, superseded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
     [
-      id, runId, projectId, varKey, kind,
+      id,
+      runId,
+      projectId,
+      varKey,
+      kind,
       kind === "text" ? String(value) : null,
       kind === "num" ? Number(value) : null,
-      "doc://test-evidence", U1, opts.reviewed === false ? null : U1, "test rationale", NOW, null,
+      "doc://test-evidence",
+      U1,
+      opts.reviewed === false ? null : U1,
+      "test rationale",
+      NOW,
+      null,
     ],
   );
   return id;
 }
 
 function insertDdFinding(projectId: string, opts: { trl?: string | null; ip?: string | null } = {}): void {
-  db.run("INSERT INTO dd_finding (id, project_id, category, description, trl_grade, ip_ownership_status, created_at) VALUES (?,?,?,?,?,?,?)", [
-    ulid(), projectId, "technical", "Test finding", opts.trl ?? null, opts.ip ?? null, NOW,
-  ]);
+  db.run(
+    "INSERT INTO dd_finding (id, project_id, category, description, trl_grade, ip_ownership_status, created_at) VALUES (?,?,?,?,?,?,?)",
+    [ulid(), projectId, "technical", "Test finding", opts.trl ?? null, opts.ip ?? null, NOW],
+  );
 }
 
-function insertCert(projectId: string, opts: { transferableOnCoc?: string | null; basis?: string | null; loadBearing?: number } = {}): void {
-  db.run("INSERT INTO certification (id, project_id, name, transferable_on_coc, transferability_basis, load_bearing) VALUES (?,?,?,?,?,?)", [
-    ulid(), projectId, "ISO 9001", opts.transferableOnCoc ?? null, opts.basis ?? null, opts.loadBearing ?? 0,
-  ]);
+function insertCert(
+  projectId: string,
+  opts: { transferableOnCoc?: string | null; basis?: string | null; loadBearing?: number } = {},
+): void {
+  db.run(
+    "INSERT INTO certification (id, project_id, name, transferable_on_coc, transferability_basis, load_bearing) VALUES (?,?,?,?,?,?)",
+    [ulid(), projectId, "ISO 9001", opts.transferableOnCoc ?? null, opts.basis ?? null, opts.loadBearing ?? 0],
+  );
 }
 
 function insertPermit(projectId: string, opts: { days?: number | null; status?: string } = {}): string {
   const id = ulid();
-  db.run("INSERT INTO permit (id, project_id, name, statutory_days, status) VALUES (?,?,?,?,?)", [id, projectId, "Permit", opts.days ?? null, opts.status ?? "not_started"]);
+  db.run("INSERT INTO permit (id, project_id, name, statutory_days, status) VALUES (?,?,?,?,?)", [
+    id,
+    projectId,
+    "Permit",
+    opts.days ?? null,
+    opts.status ?? "not_started",
+  ]);
   return id;
 }
 
@@ -181,27 +278,40 @@ function insertEdge(from: string, to: string): void {
 }
 
 function insertContingent(projectId: string, probability: number, amountExpected: number): void {
-  db.run("INSERT INTO contingent_liability (id, project_id, category, probability, amount_low, amount_expected, amount_high, expected_timing_year) VALUES (?,?,?,?,?,?,?,?)", [
-    ulid(), projectId, "litigation", probability, amountExpected, amountExpected, amountExpected, 0,
-  ]);
+  db.run(
+    "INSERT INTO contingent_liability (id, project_id, category, probability, amount_low, amount_expected, amount_high, expected_timing_year) VALUES (?,?,?,?,?,?,?,?)",
+    [ulid(), projectId, "litigation", probability, amountExpected, amountExpected, amountExpected, 0],
+  );
 }
 
 function insertPartner(projectId: string, opts: { status?: string; dependency?: string | null } = {}): void {
-  db.run("INSERT INTO partner_candidate (id, project_id, name, partner_type, dependency_risk, status) VALUES (?,?,?,?,?,?)", [
-    ulid(), projectId, "Acme", "supplier", opts.dependency ?? null, opts.status ?? "sourcing",
-  ]);
+  db.run(
+    "INSERT INTO partner_candidate (id, project_id, name, partner_type, dependency_risk, status) VALUES (?,?,?,?,?,?)",
+    [ulid(), projectId, "Acme", "supplier", opts.dependency ?? null, opts.status ?? "sourcing"],
+  );
 }
 
 function insertHypothesis(projectId: string, opts: { vehicle?: string | null; hypothesizedAt?: string } = {}): void {
-  db.run("INSERT INTO deal_structure_hypothesis (id, project_id, vehicle, hypothesized_by, hypothesized_at, rationale) VALUES (?,?,?,?,?,?)", [
-    ulid(), projectId, opts.vehicle ?? null, U1, opts.hypothesizedAt ?? NOW, "test rationale",
-  ]);
+  db.run(
+    "INSERT INTO deal_structure_hypothesis (id, project_id, vehicle, hypothesized_by, hypothesized_at, rationale) VALUES (?,?,?,?,?,?)",
+    [ulid(), projectId, opts.vehicle ?? null, U1, opts.hypothesizedAt ?? NOW, "test rationale"],
+  );
 }
 
 function insertCoveragePass(projectId: string): void {
-  db.run("INSERT INTO compliance_check (id, project_id, gate, rule_key, layer, result, detail, detected_at) VALUES (?,?,?,?,?,?,?,?)", [
-    ulid(), projectId, "DD", "ma-validator-contingent-liability", "procedure", "pass", "contingent-liability pass", NOW,
-  ]);
+  db.run(
+    "INSERT INTO compliance_check (id, project_id, gate, rule_key, layer, result, detail, detected_at) VALUES (?,?,?,?,?,?,?,?)",
+    [
+      ulid(),
+      projectId,
+      "DD",
+      "ma-validator-contingent-liability",
+      "procedure",
+      "pass",
+      "contingent-liability pass",
+      NOW,
+    ],
+  );
 }
 
 interface SnapshotRow {
@@ -215,7 +325,9 @@ interface SnapshotRow {
 
 function snap(runId: string, varKey: string): SnapshotRow {
   return db
-    .query("SELECT var_key, value_num, value_text, evidence_ref, observed_at, status FROM project_variable_snapshot WHERE run_id = ? AND var_key = ?")
+    .query(
+      "SELECT var_key, value_num, value_text, evidence_ref, observed_at, status FROM project_variable_snapshot WHERE run_id = ? AND var_key = ?",
+    )
     .get(runId, varKey) as never;
 }
 
@@ -421,7 +533,11 @@ describe("fact family — project_industry binding (ADR-0054)", () => {
     const y = insertPeriod("year", endDaysAgo(100), 2026);
     insertFact(ind, y, "market_tam_krw", 80e12);
     supersedeBinding(original, pid, ind); // one live successor, one history row
-    const live = db.query("SELECT COUNT(*) AS n FROM project_industry WHERE project_id = ? AND industry_id = ? AND superseded_by IS NULL").get(pid, ind) as { n: number };
+    const live = db
+      .query(
+        "SELECT COUNT(*) AS n FROM project_industry WHERE project_id = ? AND industry_id = ? AND superseded_by IS NULL",
+      )
+      .get(pid, ind) as { n: number };
     expect(live.n).toBe(1);
     const runId = insertRun(pid);
     fill(pid, runId);
@@ -511,7 +627,10 @@ describe("value chain family — D-M-MKT-5/-6", () => {
     insertLink(lowConfPid, { grade: "low", r2: 0.5 }); // worst ordinal, only carrier is sub-floor
     const lowConfRun = insertRun(lowConfPid);
     fill(lowConfPid, lowConfRun);
-    expect(snap(lowConfRun, "market.switching_cost_grade")).toMatchObject({ status: "low_confidence", value_text: "low" });
+    expect(snap(lowConfRun, "market.switching_cost_grade")).toMatchObject({
+      status: "low_confidence",
+      value_text: "low",
+    });
 
     const presentPid = insertProject();
     insertLink(presentPid, { grade: "low", r2: 0.9 }); // worst ordinal on a trusted link
@@ -535,8 +654,17 @@ describe("asserted family — live + reviewed only", () => {
     insertAssertion(pid, "right_to_win.brand_transferability", "num", 5);
     const runId = insertRun(pid);
     fill(pid, runId);
-    expect(snap(runId, "market.entry_barrier")).toMatchObject({ status: "present", value_text: "moderate", value_num: null, evidence_ref: "doc://test-evidence" });
-    expect(snap(runId, "right_to_win.customer_overlap")).toMatchObject({ status: "present", value_num: 4, value_text: null });
+    expect(snap(runId, "market.entry_barrier")).toMatchObject({
+      status: "present",
+      value_text: "moderate",
+      value_num: null,
+      evidence_ref: "doc://test-evidence",
+    });
+    expect(snap(runId, "right_to_win.customer_overlap")).toMatchObject({
+      status: "present",
+      value_num: 4,
+      value_text: null,
+    });
     expect(snap(runId, "right_to_win.tech_overlap")).toMatchObject({ status: "present", value_num: 3 });
     expect(snap(runId, "right_to_win.brand_transferability")).toMatchObject({ status: "present", value_num: 5 });
   });
@@ -561,7 +689,21 @@ describe("asserted family — live + reviewed only", () => {
     const runId2 = insertRun(pid);
     db.run(
       "INSERT INTO dimension_input (id, run_id, project_id, var_key, value_kind, value_text, value_num, evidence_ref, asserted_by, reviewed_by, rationale, observed_at, superseded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-      [replacement, runId2, pid, "market.entry_barrier", "text", "moderate", null, "doc://test-evidence-2", U1, null, "replacement rationale", NOW, original],
+      [
+        replacement,
+        runId2,
+        pid,
+        "market.entry_barrier",
+        "text",
+        "moderate",
+        null,
+        "doc://test-evidence-2",
+        U1,
+        null,
+        "replacement rationale",
+        NOW,
+        original,
+      ],
     );
     db.run("UPDATE dimension_input SET superseded_by = ? WHERE id = ?", [replacement, original]);
     db.run("UPDATE dimension_input SET superseded_by = NULL WHERE id = ?", [replacement]);
@@ -574,7 +716,12 @@ describe("asserted family — live + reviewed only", () => {
     const pid = insertProject();
     const runId = insertRun(pid);
     fill(pid, runId);
-    for (const key of ["market.entry_barrier", "right_to_win.customer_overlap", "right_to_win.tech_overlap", "right_to_win.brand_transferability"]) {
+    for (const key of [
+      "market.entry_barrier",
+      "right_to_win.customer_overlap",
+      "right_to_win.tech_overlap",
+      "right_to_win.brand_transferability",
+    ]) {
       expect(snap(runId, key).status, key).toBe("missing");
     }
   });
@@ -691,7 +838,10 @@ describe("permit critical path — DAG longest path (D-M-TE-8)", () => {
     insertEdge(b, c);
     const runId = insertRun(pid);
     fill(pid, runId);
-    expect(snap(runId, "permit.critical_path_duration")).toMatchObject({ status: "present", value_num: Math.round((150 / 30.44) * 10) / 10 });
+    expect(snap(runId, "permit.critical_path_duration")).toMatchObject({
+      status: "present",
+      value_num: Math.round((150 / 30.44) * 10) / 10,
+    });
     expect(snap(runId, "permit.unresolved_on_critical_path")).toMatchObject({ status: "present", value_num: 3 });
   });
 
@@ -700,13 +850,18 @@ describe("permit critical path — DAG longest path (D-M-TE-8)", () => {
     const a = insertPermit(pid, { days: 100 });
     insertPermit(pid, { days: 200, status: "granted" });
     const c = insertPermit(pid, { days: 50 });
-    const b = db.query("SELECT id FROM permit WHERE project_id = ? AND statutory_days = 200").get(pid) as { id: string };
+    const b = db.query("SELECT id FROM permit WHERE project_id = ? AND statutory_days = 200").get(pid) as {
+      id: string;
+    };
     insertEdge(a, b.id);
     insertEdge(b.id, c);
     const runId = insertRun(pid);
     fill(pid, runId);
     // remaining graph: two isolated nodes → longest = 100 days, 1 node
-    expect(snap(runId, "permit.critical_path_duration")).toMatchObject({ status: "present", value_num: Math.round((100 / 30.44) * 10) / 10 });
+    expect(snap(runId, "permit.critical_path_duration")).toMatchObject({
+      status: "present",
+      value_num: Math.round((100 / 30.44) * 10) / 10,
+    });
     expect(snap(runId, "permit.unresolved_on_critical_path")).toMatchObject({ status: "present", value_num: 1 });
   });
 
@@ -721,7 +876,10 @@ describe("permit critical path — DAG longest path (D-M-TE-8)", () => {
     insertEdge(a, short);
     const runId = insertRun(pid);
     fill(pid, runId);
-    expect(snap(runId, "permit.critical_path_duration")).toMatchObject({ status: "present", value_num: Math.round((260 / 30.44) * 10) / 10 });
+    expect(snap(runId, "permit.critical_path_duration")).toMatchObject({
+      status: "present",
+      value_num: Math.round((260 / 30.44) * 10) / 10,
+    });
     expect(snap(runId, "permit.unresolved_on_critical_path")).toMatchObject({ status: "present", value_num: 3 });
   });
 
@@ -733,7 +891,10 @@ describe("permit critical path — DAG longest path (D-M-TE-8)", () => {
     insertEdge(foreign, a); // foreign node not in this project's unresolved set → edge invisible
     const runId = insertRun(pid);
     fill(pid, runId);
-    expect(snap(runId, "permit.critical_path_duration")).toMatchObject({ status: "present", value_num: Math.round((100 / 30.44) * 10) / 10 });
+    expect(snap(runId, "permit.critical_path_duration")).toMatchObject({
+      status: "present",
+      value_num: Math.round((100 / 30.44) * 10) / 10,
+    });
     expect(snap(runId, "permit.unresolved_on_critical_path")).toMatchObject({ status: "present", value_num: 1 });
   });
 
@@ -801,8 +962,14 @@ describe("covenant family — computed deterministically from the adopted case's
     addDebtForMinDscr(db, pid, 1.0, { covenant: "DSCR >= 1.25" }); // year-1 DSCR 1.0 breaches; later years clear
     const runId = insertRun(pid);
     fill(pid, runId);
-    expect(snap(runId, "risk.covenants_breached").evidence_ref).toMatch(/^covenant-dscr:case=\w+;scenario=downside;source_model=\w+;inputs=[0-9a-f]{12}$/);
-    expect(snap(runId, "risk.covenants_breached")).toMatchObject({ status: "present", value_num: 1, observed_at: FILL_NOW.toISOString() });
+    expect(snap(runId, "risk.covenants_breached").evidence_ref).toMatch(
+      /^covenant-dscr:case=\w+;scenario=downside;source_model=\w+;inputs=[0-9a-f]{12}$/,
+    );
+    expect(snap(runId, "risk.covenants_breached")).toMatchObject({
+      status: "present",
+      value_num: 1,
+      observed_at: FILL_NOW.toISOString(),
+    });
   });
 
   test("debt whose DSCR covenant holds in every downside period → present 0", () => {
@@ -838,7 +1005,10 @@ describe("covenant family — computed deterministically from the adopted case's
 
   test("debt exists but no case is adopted → missing (the covenant test is owed)", () => {
     const pid = insertProject();
-    db.run("INSERT INTO debt_instrument (id, project_id, principal, rate_type, rate, maturity, amortization) VALUES (?,?,?,?,?,?,?)", [ulid(), pid, 100, "fixed", 5, "5년", "annuity"]);
+    db.run(
+      "INSERT INTO debt_instrument (id, project_id, principal, rate_type, rate, maturity, amortization) VALUES (?,?,?,?,?,?,?)",
+      [ulid(), pid, 100, "fixed", 5, "5년", "annuity"],
+    );
     const runId = insertRun(pid);
     fill(pid, runId);
     expect(snap(runId, "risk.covenants_breached").status).toBe("missing");
@@ -916,7 +1086,11 @@ describe("partner family — active pool + dependency", () => {
     insertPartner(pid, { status: "signed", dependency: "high" });
     const runId = insertRun(pid);
     fill(pid, runId);
-    expect(snap(runId, "risk.partner_dependency_risk")).toMatchObject({ status: "present", value_text: "none", observed_at: "2026-08-22T00:00:00Z" });
+    expect(snap(runId, "risk.partner_dependency_risk")).toMatchObject({
+      status: "present",
+      value_text: "none",
+      observed_at: "2026-08-22T00:00:00Z",
+    });
   });
 });
 
@@ -931,7 +1105,9 @@ describe("fillSnapshot entry point", () => {
     const result = fillSnapshot({ runId, projectId: pid, now: FILL_NOW }, db);
     expect(result.rows).toHaveLength(46);
     expect(result.rows.map((r) => r.var_key).sort()).toEqual([...SNAPSHOT_VAR_KEYS].sort());
-    const stored = db.query("SELECT var_key, status, value_num FROM project_variable_snapshot WHERE run_id = ?").all(runId) as Array<{ var_key: string; status: string; value_num: number | null }>;
+    const stored = db
+      .query("SELECT var_key, status, value_num FROM project_variable_snapshot WHERE run_id = ?")
+      .all(runId) as Array<{ var_key: string; status: string; value_num: number | null }>;
     expect(stored).toHaveLength(46);
     // Bare project: everything missing except the determinate counts —
     // covenant present-0 (D-M-RISK-5), the two certification tripwires
@@ -973,7 +1149,9 @@ describe("fillSnapshot entry point", () => {
 
   test("a nonexistent run is rejected", () => {
     const pid = insertProject();
-    expect(() => fillSnapshot({ runId: "run-does-not-exist", projectId: pid, now: FILL_NOW }, db)).toThrow(/does not exist/);
+    expect(() => fillSnapshot({ runId: "run-does-not-exist", projectId: pid, now: FILL_NOW }, db)).toThrow(
+      /does not exist/,
+    );
   });
 });
 
@@ -982,7 +1160,12 @@ describe("fillSnapshot entry point", () => {
 // ---------------------------------------------------------------------------
 
 describe("antitrust early-screen family (ADR-0062)", () => {
-  function insertFinding(pid: string, hhiBefore: number | null, hhiAfter: number | null, at = "2026-08-24T00:00:00Z"): void {
+  function insertFinding(
+    pid: string,
+    hhiBefore: number | null,
+    hhiAfter: number | null,
+    at = "2026-08-24T00:00:00Z",
+  ): void {
     db.run(
       "INSERT INTO antitrust_finding (id, project_id, market_definition, hhi_before, hhi_after, created_at) VALUES (?,?,?,?,?,?)",
       [ulid(), pid, "test-market", hhiBefore, hhiAfter, at],
@@ -993,7 +1176,10 @@ describe("antitrust early-screen family (ADR-0062)", () => {
     const pid = insertProject();
     const runId = insertRun(pid);
     fill(pid, runId);
-    expect(snap(runId, "antitrust.presumption_screens_triggered")).toMatchObject({ status: "missing", value_num: null });
+    expect(snap(runId, "antitrust.presumption_screens_triggered")).toMatchObject({
+      status: "missing",
+      value_num: null,
+    });
   });
 
   test("findings exist but none reach the presumption zone → present 0", () => {
@@ -1040,7 +1226,8 @@ describe("Class C extension families (ADR-0063)", () => {
     expect(snap(runId, "pmi.key_talent_attrition_90d")).toMatchObject({ status: "missing" });
 
     insertTalent(pid, "departed_regretted", "2026-09-15T00:00:00Z", NOW); // 22 days after lock → in window
-    for (const s of ["active", "departed_planned", "active"]) insertTalent(pid, s, s === "active" ? null : "2026-10-01T00:00:00Z", NOW);
+    for (const s of ["active", "departed_planned", "active"])
+      insertTalent(pid, s, s === "active" ? null : "2026-10-01T00:00:00Z", NOW);
     runId = insertRun(pid);
     fill(pid, runId);
     expect(snap(runId, "pmi.key_talent_attrition_90d")).toMatchObject({ status: "present", value_num: 0.25 });
@@ -1063,7 +1250,10 @@ describe("Class C extension families (ADR-0063)", () => {
     insertTalent(pid, "active", null, NOW); // close happened
     runId = insertRun(pid);
     fill(pid, runId);
-    expect(snap(runId, "pmi.synergy_run_rate_certified")).toMatchObject({ status: "present", value_text: "not_certified" });
+    expect(snap(runId, "pmi.synergy_run_rate_certified")).toMatchObject({
+      status: "present",
+      value_text: "not_certified",
+    });
 
     db.run(
       "INSERT INTO pmi_synergy_certification (id, project_id, run_rate_bp, sustained_quarters, certified_by, baseline_locked_at, signed_at, created_at) VALUES (?,?,?,?,?,?,?,?)",
@@ -1088,8 +1278,14 @@ describe("Class C extension families (ADR-0063)", () => {
     fill(pid, runId);
     expect(snap(runId, "dealshape.viable_shapes")).toMatchObject({ status: "missing" });
 
-    db.run("INSERT INTO deal_shape_evaluation (id, project_id, shape, intent, viable, evaluated_by, evaluated_at) VALUES (?,?,?,?,?,?,?)", [ulid(), pid, "minority_stake", "capability_access", 1, U1, NOW]);
-    db.run("INSERT INTO deal_shape_evaluation (id, project_id, shape, intent, viable, evaluated_by, evaluated_at) VALUES (?,?,?,?,?,?,?)", [ulid(), pid, "full_acquisition", "integration", 0, U1, NOW]);
+    db.run(
+      "INSERT INTO deal_shape_evaluation (id, project_id, shape, intent, viable, evaluated_by, evaluated_at) VALUES (?,?,?,?,?,?,?)",
+      [ulid(), pid, "minority_stake", "capability_access", 1, U1, NOW],
+    );
+    db.run(
+      "INSERT INTO deal_shape_evaluation (id, project_id, shape, intent, viable, evaluated_by, evaluated_at) VALUES (?,?,?,?,?,?,?)",
+      [ulid(), pid, "full_acquisition", "integration", 0, U1, NOW],
+    );
     runId = insertRun(pid);
     fill(pid, runId);
     expect(snap(runId, "dealshape.viable_shapes")).toMatchObject({ status: "present", value_num: 1 });
@@ -1099,8 +1295,20 @@ describe("Class C extension families (ADR-0063)", () => {
     const pid = insertProject();
     const permitA = ulid();
     const permitB = ulid();
-    db.run("INSERT INTO permit (id, project_id, name, statutory_days, status) VALUES (?,?,?,?,?)", [permitA, pid, "P-A", 365, "not_started"]);
-    db.run("INSERT INTO permit (id, project_id, name, statutory_days, status) VALUES (?,?,?,?,?)", [permitB, pid, "P-B", 30, "not_started"]);
+    db.run("INSERT INTO permit (id, project_id, name, statutory_days, status) VALUES (?,?,?,?,?)", [
+      permitA,
+      pid,
+      "P-A",
+      365,
+      "not_started",
+    ]);
+    db.run("INSERT INTO permit (id, project_id, name, statutory_days, status) VALUES (?,?,?,?,?)", [
+      permitB,
+      pid,
+      "P-B",
+      30,
+      "not_started",
+    ]);
     db.run("INSERT INTO permit_edge (from_permit_id, to_permit_id) VALUES (?,?)", [permitA, permitB]);
 
     let runId = insertRun(pid);
@@ -1109,15 +1317,24 @@ describe("Class C extension families (ADR-0063)", () => {
 
     // Critical path = 365+30 days ≈ 12.98 months. Deadline 3 months out → exceeded.
     const soon = new Date(FILL_NOW.getTime() + 90 * 86_400_000).toISOString();
-    db.run("INSERT INTO project_incentive_deadline (id, project_id, incentive_ref, deadline, source, created_at) VALUES (?,?,?,?,?,?)", [ulid(), pid, "INC-001", soon, "test", NOW]);
+    db.run(
+      "INSERT INTO project_incentive_deadline (id, project_id, incentive_ref, deadline, source, created_at) VALUES (?,?,?,?,?,?)",
+      [ulid(), pid, "INC-001", soon, "test", NOW],
+    );
     runId = insertRun(pid);
     fill(pid, runId);
-    expect(snap(runId, "permit.critical_path_exceeds_incentive_deadline")).toMatchObject({ status: "present", value_text: "yes" });
+    expect(snap(runId, "permit.critical_path_exceeds_incentive_deadline")).toMatchObject({
+      status: "present",
+      value_text: "yes",
+    });
 
     // Deadline far outside the path → not exceeded.
     db.run("DELETE FROM project_incentive_deadline");
     const far = new Date(FILL_NOW.getTime() + 5 * 365 * 86_400_000).toISOString();
-    db.run("INSERT INTO project_incentive_deadline (id, project_id, incentive_ref, deadline, source, created_at) VALUES (?,?,?,?,?,?)", [ulid(), pid, "INC-002", far, "test", NOW]);
+    db.run(
+      "INSERT INTO project_incentive_deadline (id, project_id, incentive_ref, deadline, source, created_at) VALUES (?,?,?,?,?,?)",
+      [ulid(), pid, "INC-002", far, "test", NOW],
+    );
     runId = insertRun(pid);
     fill(pid, runId);
     expect(snap(runId, "permit.critical_path_exceeds_incentive_deadline")).toMatchObject({ value_text: "no" });
@@ -1128,7 +1345,10 @@ describe("value chain family — live rows only (ADR-0210 D9)", () => {
   test("a retired link's higher HHI and worse grade are ignored; only the live link counts", () => {
     const pid = insertProject();
     const retired = insertLink(pid, { hhi: 0.9, grade: "negligible", r2: 0.9 });
-    db.run("UPDATE value_chain_link SET superseded_by = id, superseded_at = ?, superseded_actor = ?, supersede_reason = ? WHERE id = ?", [NOW, U1, "wrong edge", retired]);
+    db.run(
+      "UPDATE value_chain_link SET superseded_by = id, superseded_at = ?, superseded_actor = ?, supersede_reason = ? WHERE id = ?",
+      [NOW, U1, "wrong edge", retired],
+    );
     insertLink(pid, { hhi: 0.3, grade: "high", r2: 0.8 });
     const runId = insertRun(pid);
     fill(pid, runId);

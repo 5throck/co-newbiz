@@ -9,6 +9,7 @@ import { appendAudit } from "../../../../../../db/lib/access-control.ts";
 import { findMasterReferences } from "../../../../../../db/lib/master-refs.ts";
 import { ulid } from "../../../../../../db/lib/ulid.ts";
 import { authenticate, requireAdmin } from "../../../../lib/auth.ts";
+import { isKnownCountryIso2 } from "../../../../lib/country-taxonomy.ts";
 import { badRequest, fail, ok } from "../../../../lib/envelope.ts";
 
 // table → editable columns (id is immutable after create; POST generates a ULID when none is sent).
@@ -82,6 +83,24 @@ function validateFields(
   return { cols, vals };
 }
 
+// F-7 (design 2026-12-14-s1-single-source-pinning §6.4): the md_country free-text
+// write hole is closed at the admin route. Only an officially assigned ISO
+// 3166-1 alpha-2 code (uppercase two letters, present in country-taxonomy) may be
+// written; anything else is 400 invalid_iso_code and no master row is created.
+function validateCountryIso(tableName: string, fields: Record<string, unknown> | undefined): Response | null {
+  if (tableName !== "md_country") return null;
+  const raw = fields?.iso_code;
+  if (raw === undefined || raw === null || raw === "") return null;
+  const iso = typeof raw === "string" ? raw.trim() : String(raw);
+  if (!/^[A-Z]{2}$/.test(iso) || !isKnownCountryIso2(iso)) {
+    return badRequest(
+      "invalid_iso_code",
+      "iso_code must be an officially assigned ISO 3166-1 alpha-2 code (two uppercase letters, e.g. KR, US).",
+    );
+  }
+  return null;
+}
+
 export async function POST(request: Request) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
@@ -89,10 +108,14 @@ export async function POST(request: Request) {
   if (adminCheck) return adminCheck;
   const ctx = auth.auth;
   const body = (await request.json().catch(() => null)) as {
-    table?: string; id?: string; fields?: Record<string, unknown>;
+    table?: string;
+    id?: string;
+    fields?: Record<string, unknown>;
   } | null;
   const table = tableOf(body?.table);
   if (!table) return badRequest("invalid_request", `table must be one of ${Object.keys(MASTER_TABLES).join(", ")}.`);
+  const isoError = validateCountryIso(table.name, body?.fields);
+  if (isoError) return isoError;
   const id = body?.id?.trim() || ulid();
   const { cols, vals } = validateFields(table.spec, body?.fields);
   if (cols.length === 0) return badRequest("invalid_request", "At least one field is required.");
@@ -117,20 +140,29 @@ export async function PUT(request: Request) {
   if (adminCheck) return adminCheck;
   const ctx = auth.auth;
   const body = (await request.json().catch(() => null)) as {
-    table?: string; id?: string; fields?: Record<string, unknown>;
+    table?: string;
+    id?: string;
+    fields?: Record<string, unknown>;
   } | null;
   const table = tableOf(body?.table);
   if (!table) return badRequest("invalid_request", `table must be one of ${Object.keys(MASTER_TABLES).join(", ")}.`);
   if (!body?.id?.trim()) return badRequest("invalid_request", "id is required.");
+  const isoError = validateCountryIso(table.name, body.fields);
+  if (isoError) return isoError;
   const { cols, vals } = validateFields(table.spec, body.fields);
   if (cols.length === 0) return badRequest("invalid_request", "No editable fields supplied.");
   const db = getDb();
-  const res = db.run(
-    `UPDATE ${table.name} SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`,
-    [...vals, body.id.trim()],
-  );
+  const res = db.run(`UPDATE ${table.name} SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`, [
+    ...vals,
+    body.id.trim(),
+  ]);
   if (res.changes === 0) return badRequest("not_found", "No such master-data row.");
-  appendAudit(db, { actor: ctx.userId, action: "master_data_update", target: `${table.name}:${body.id}`, now: new Date().toISOString() });
+  appendAudit(db, {
+    actor: ctx.userId,
+    action: "master_data_update",
+    target: `${table.name}:${body.id}`,
+    now: new Date().toISOString(),
+  });
   return ok({ table: table.name, id: body.id.trim() });
 }
 
@@ -142,7 +174,8 @@ export async function DELETE(request: Request) {
   const adminCheck = requireAdmin(auth.auth);
   if (adminCheck) return adminCheck;
   const body = (await request.json().catch(() => null)) as {
-    table?: string; id?: string;
+    table?: string;
+    id?: string;
   } | null;
   const table = tableOf(body?.table);
   if (!table) return badRequest("invalid_request", `table must be one of ${Object.keys(MASTER_TABLES).join(", ")}.`);
@@ -151,12 +184,19 @@ export async function DELETE(request: Request) {
   const refs = findMasterReferences(db, table.name, body.id.trim());
   if (refs.length > 0) {
     const usage = refs.map((r) => `${r.table}.${r.column} (${r.count})`).join(", ");
-    return fail(400, "referenced_row", `Other data references this row — clean up the references first: ${usage}.`, { references: refs });
+    return fail(400, "referenced_row", `Other data references this row — clean up the references first: ${usage}.`, {
+      references: refs,
+    });
   }
   try {
     const res = db.run(`DELETE FROM ${table.name} WHERE id = ?`, [body.id.trim()]);
     if (res.changes === 0) return badRequest("not_found", "No such master-data row.");
-    appendAudit(db, { actor: auth.auth.userId, action: "master_data_delete", target: `${table.name}:${body.id}`, now: new Date().toISOString() });
+    appendAudit(db, {
+      actor: auth.auth.userId,
+      action: "master_data_delete",
+      target: `${table.name}:${body.id}`,
+      now: new Date().toISOString(),
+    });
     return ok({ table: table.name, id: body.id.trim() });
   } catch {
     return badRequest("referenced_row", "Other data references this row — clean up the references first.");

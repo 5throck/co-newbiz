@@ -1,0 +1,10 @@
+{
+  "id": "2026-12-15-overseas-financial-sourcing-design",
+  "title": "overseas financial sourcing design",
+  "file": "docs/designs/2026-12-15-overseas-financial-sourcing-design.md",
+  "status": "implemented",
+  "source": "manual",
+  "created": "2026-12-14",
+  "last_updated": "2026-12-14",
+  "review_notes": "implemented 2026-12-15; ADR-0218; DEC-20261215-01; unit suite 9230/9230 pass; migration 0218; design 2026-12-15-overseas-financial-sourcing-design"
+}

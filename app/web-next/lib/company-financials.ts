@@ -6,6 +6,8 @@
 // Never throws: missing accounts are reported in missingAccounts, and every
 // derived value is null when its inputs are incomplete rather than guessed.
 import type { DartFinancials } from "./dart-client.ts";
+import { isRatioEligible, listEligibleStatementFacts, type StatementFactInput } from "./financial-statement-facts.ts";
+import type { FinancialSourceReasonCode } from "./financial-source-reason-codes.ts";
 
 export interface FinancialSeriesPoint {
   year: string;
@@ -38,9 +40,17 @@ export interface FinancialAnalysis {
 
 /** Korean DART account names → canonical series keys (first match wins). */
 const ALIASES: Array<{ key: FinancialSeries["key"]; label: string; names: string[] }> = [
-  { key: "revenue", label: "매출액", names: ["매출액", "영업수익", "수익(매출액)", "매출채권 및 미수금 제외 영업수익"] },
+  {
+    key: "revenue",
+    label: "매출액",
+    names: ["매출액", "영업수익", "수익(매출액)", "매출채권 및 미수금 제외 영업수익"],
+  },
   { key: "operatingProfit", label: "영업이익", names: ["영업이익", "영업이익(손실)"] },
-  { key: "netIncome", label: "당기순이익", names: ["당기순이익", "당기순이익(손실)", "반기순이익", "분기순이익", "지배기업 소유주지분 순이익"] },
+  {
+    key: "netIncome",
+    label: "당기순이익",
+    names: ["당기순이익", "당기순이익(손실)", "반기순이익", "분기순이익", "지배기업 소유주지분 순이익"],
+  },
   { key: "totalEquity", label: "자본총계", names: ["자본총계", "지배기업 소유주지분 자본"] },
   { key: "totalDebt", label: "부채총계", names: ["부채총계"] },
 ];
@@ -106,7 +116,11 @@ export function deriveFinancialAnalysis(dart: DartFinancials): FinancialAnalysis
 
   const seriesOf = (key: FinancialSeries["key"]): Map<string, number> => {
     const s = out.series.find((x) => x.key === key);
-    return new Map((s?.points ?? []).filter((p): p is { year: string; value: number } => p.value !== null).map((p) => [p.year, p.value]));
+    return new Map(
+      (s?.points ?? [])
+        .filter((p): p is { year: string; value: number } => p.value !== null)
+        .map((p) => [p.year, p.value]),
+    );
   };
   const rev = seriesOf("revenue");
   const op = seriesOf("operatingProfit");
@@ -126,7 +140,213 @@ export function deriveFinancialAnalysis(dart: DartFinancials): FinancialAnalysis
     out.ratios.push(row);
   }
   if (dart.fsDiv === "BFS") out.notes.push("연결재무제표 미제출 — 개별(BFS) 기준");
-  if (dart.fsDiv === "mixed") out.notes.push("연결·개별 재무제표가 혼합되어 있습니다 — 연도별 작성 기준이 다릅니다 (연도별 표기 참조)");
+  if (dart.fsDiv === "mixed")
+    out.notes.push("연결·개별 재무제표가 혼합되어 있습니다 — 연도별 작성 기준이 다릅니다 (연도별 표기 참조)");
   if (dart.integrity === "warning") out.notes.push(`합산 검증 경고: ${(dart.integrityNotes ?? []).join("; ")}`);
   return out;
+}
+
+// ── Overseas neutral StatementFactInput consumer (§6.1, OV-F-07/08) ─────────
+//
+// The DART path above is intentionally untouched. Overseas facts match ONLY
+// via canonical IFRS accountCode + currency/unitCode (never Korean account
+// names or a KRW assumption). C/unverified/HTML/unparseable rows never enter
+// because every input passes `isRatioEligible` and the seam returns verified
+// A/B dimensionless consolidated active facts only.
+
+export interface OverseasFinancialAnalysis extends FinancialAnalysis {
+  source: "overseas";
+  currency: string | null;
+  unitCode: string | null;
+  unitScale: number | null;
+  accountingStandard: string | null;
+  reasonCode: FinancialSourceReasonCode | null;
+  notComparableReason: "CURRENCY_MISMATCH" | "ACCOUNTING_STANDARD_MISMATCH" | null;
+  reason: string | null;
+  factCount: number;
+}
+
+const STATEMENT_SERIES: Array<{ key: FinancialSeries["key"]; label: string; accountCode: string }> = [
+  { key: "revenue", label: "Revenue", accountCode: "ifrs-full_Revenue" },
+  { key: "operatingProfit", label: "Operating profit", accountCode: "ifrs-full_ProfitLossFromOperatingActivities" },
+  { key: "netIncome", label: "Net income", accountCode: "ifrs-full_ProfitLoss" },
+  { key: "totalEquity", label: "Total equity", accountCode: "ifrs-full_Equity" },
+  { key: "totalDebt", label: "Total liabilities", accountCode: "ifrs-full_Liabilities" },
+];
+
+function isAnnualDuration(f: StatementFactInput): boolean {
+  if (f.periodKind === "instant") return f.fiscalPeriod === null || f.fiscalPeriod === "FY" || f.fiscalPeriod === "Q4";
+  if (f.fiscalPeriod === "FY") return true;
+  return f.durationDays !== null && f.durationDays >= 350 && f.durationDays <= 380;
+}
+
+export interface StatementAnalysisOptions {
+  currency?: string | null;
+  accountingStandard?: string | null;
+}
+
+export function emptyOverseasFinancialAnalysis(
+  reason: string,
+  reasonCode: FinancialSourceReasonCode | null = null,
+): OverseasFinancialAnalysis {
+  return {
+    source: "overseas",
+    available: false,
+    years: [],
+    series: [],
+    ratios: [],
+    missingAccounts: STATEMENT_SERIES.map((s) => s.accountCode),
+    notes: [],
+    currency: null,
+    unitCode: null,
+    unitScale: null,
+    accountingStandard: null,
+    reasonCode,
+    notComparableReason: null,
+    reason,
+    factCount: 0,
+  };
+}
+
+export function deriveStatementFinancialAnalysis(
+  facts: StatementFactInput[],
+  opts: StatementAnalysisOptions = {},
+): OverseasFinancialAnalysis {
+  const eligible = facts.filter((f) => isRatioEligible(f));
+  if (eligible.length === 0) {
+    return emptyOverseasFinancialAnalysis("no_verified_statement_facts");
+  }
+
+  const currencies = [...new Set(eligible.map((f) => f.currency))];
+  const standards = [...new Set(eligible.map((f) => f.accountingStandard))];
+  const currency = currencies[0] ?? null;
+  const accountingStandard = standards[0] ?? null;
+  const expectedCurrency = opts.currency ? opts.currency.trim().toUpperCase() : null;
+
+  if (currencies.length > 1 || (expectedCurrency && currency !== expectedCurrency)) {
+    const out = emptyOverseasFinancialAnalysis("currency_mismatch", "CURRENCY_MISMATCH");
+    out.notComparableReason = "CURRENCY_MISMATCH";
+    out.currency = currency;
+    out.accountingStandard = accountingStandard;
+    out.factCount = eligible.length;
+    out.notes.push("CURRENCY_MISMATCH — facts span different currencies (no conversion without a recorded FX rate)");
+    return out;
+  }
+  if (standards.length > 1 || (opts.accountingStandard && accountingStandard !== opts.accountingStandard)) {
+    const out = emptyOverseasFinancialAnalysis("accounting_standard_mismatch", null);
+    out.notComparableReason = "ACCOUNTING_STANDARD_MISMATCH";
+    out.currency = currency;
+    out.accountingStandard = accountingStandard;
+    out.factCount = eligible.length;
+    out.notes.push("ACCOUNTING_STANDARD_MISMATCH — comparison requires one accounting standard");
+    return out;
+  }
+
+  // Same account must not mix units/scales across periods.
+  for (const def of STATEMENT_SERIES) {
+    const forAccount = eligible.filter((f) => f.accountCode === def.accountCode);
+    const unitKeys = new Set(forAccount.map((f) => `${f.unitCode}:${f.unitScale}`));
+    if (unitKeys.size > 1) {
+      const out = emptyOverseasFinancialAnalysis("unit_mismatch", "CURRENCY_MISMATCH");
+      out.notComparableReason = "CURRENCY_MISMATCH";
+      out.currency = currency;
+      out.accountingStandard = accountingStandard;
+      out.factCount = eligible.length;
+      out.notes.push(`CURRENCY_MISMATCH — ${def.accountCode} mixes units (${[...unitKeys].join(", ")})`);
+      return out;
+    }
+  }
+
+  const annual = eligible.filter(isAnnualDuration);
+  if (annual.length === 0) {
+    return emptyOverseasFinancialAnalysis("no_annual_statement_facts");
+  }
+
+  // Latest period_end per (accountCode, fiscalYear).
+  const latestByCell = new Map<string, StatementFactInput>();
+  for (const f of annual) {
+    const key = `${f.accountCode}|${f.fiscalYear}`;
+    const prev = latestByCell.get(key);
+    if (!prev || f.periodEnd > prev.periodEnd) latestByCell.set(key, f);
+  }
+  const years = [...new Set([...latestByCell.values()].map((f) => String(f.fiscalYear)))].sort();
+  if (years.length === 0) {
+    return emptyOverseasFinancialAnalysis("no_annual_statement_facts");
+  }
+
+  const baseAmount = (f: StatementFactInput): number => f.value * (f.unitScale || 1);
+  const out: OverseasFinancialAnalysis = {
+    source: "overseas",
+    available: true,
+    years,
+    series: [],
+    ratios: [],
+    missingAccounts: [],
+    notes: [],
+    currency,
+    unitCode: eligible[0]?.unitCode ?? null,
+    unitScale: eligible[0]?.unitScale ?? null,
+    accountingStandard,
+    reasonCode: null,
+    notComparableReason: null,
+    reason: null,
+    factCount: eligible.length,
+  };
+
+  for (const def of STATEMENT_SERIES) {
+    const cells = new Map<string, number>();
+    for (const f of latestByCell.values()) {
+      if (f.accountCode !== def.accountCode) continue;
+      cells.set(String(f.fiscalYear), baseAmount(f));
+    }
+    if (cells.size === 0) {
+      out.missingAccounts.push(def.accountCode);
+      continue;
+    }
+    out.series.push({
+      key: def.key,
+      label: def.label,
+      points: years.map((y) => ({ year: y, value: cells.get(y) ?? null })),
+    });
+  }
+
+  const seriesOf = (key: FinancialSeries["key"]): Map<string, number> => {
+    const s = out.series.find((x) => x.key === key);
+    return new Map(
+      (s?.points ?? [])
+        .filter((p): p is { year: string; value: number } => p.value !== null)
+        .map((p) => [p.year, p.value]),
+    );
+  };
+  const rev = seriesOf("revenue");
+  const op = seriesOf("operatingProfit");
+  const ni = seriesOf("netIncome");
+  const eq = seriesOf("totalEquity");
+  const debt = seriesOf("totalDebt");
+  for (const y of years) {
+    const prev = years[years.indexOf(y) - 1];
+    const r = rev.get(y);
+    const row: FinancialRatioRow = { year: y };
+    row.revenueGrowth = r !== undefined && prev && rev.get(prev) ? r4(r / rev.get(prev)! - 1) : null;
+    row.operatingMargin = r !== undefined && op.get(y) !== undefined ? r4(op.get(y)! / r) : null;
+    row.netMargin = r !== undefined && ni.get(y) !== undefined ? r4(ni.get(y)! / r) : null;
+    row.debtRatio = eq.get(y) !== undefined && debt.get(y) !== undefined ? r4(debt.get(y)! / eq.get(y)!) : null;
+    row.roe = eq.get(y) !== undefined && ni.get(y) !== undefined ? r4(ni.get(y)! / eq.get(y)!) : null;
+    out.ratios.push(row);
+  }
+  if (out.missingAccounts.length > 0) {
+    out.reasonCode = "PARTIAL_COVERAGE";
+    out.notes.push(`PARTIAL_COVERAGE — missing accounts: ${out.missingAccounts.join(", ")}`);
+  }
+  return out;
+}
+
+/** Read the verified seam for one company and derive the neutral analysis. */
+export function deriveOverseasFinancialAnalysis(
+  db: Parameters<typeof listEligibleStatementFacts>[0],
+  companyId: string,
+  opts: StatementAnalysisOptions = {},
+): OverseasFinancialAnalysis {
+  const facts = listEligibleStatementFacts(db, { companyId, monetaryOnly: true });
+  return deriveStatementFinancialAnalysis(facts, opts);
 }

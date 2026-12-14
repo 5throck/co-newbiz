@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-15](2026-12-15.md) | docs(design): S1 single-source pinning (ADR-0217) and overseas financial sourcing (ADR-0218) — design approved — implementation pending; spec planned (approved, awaiting execution); ADR Accepted (implementation pending) |
 | [2026-12-14](2026-12-14.md) | fix(cagr): clear the CI lint errors and restore the merge-dropped memory blocks |
 | [2026-12-13](2026-12-13.md) | fix(comp-parity): cost the full population with per-side headcounts |
 | [2026-12-12](2026-12-12.md) | fix(ci): align i18n baseline and formatting |
@@ -12,7 +13,7 @@
 | [2026-12-10](2026-12-10.md) | fix(ui): wrap all unwrapped tables in the accessible table-scroll region and add design-lint rule 10 |
 | [2026-12-09](2026-12-09.md) | fix(ui): use the shared Button for undefined primary-button and outline-button classes |
 | [2026-12-08](2026-12-08.md) | docs(docs): workspace sync (1 file) |
-| [2026-12-07](2026-12-07.md) | chore(delivery): add scripts/delegate.ts v1.2.0 and scripts/merge-gate.ts v1.1.0 with SCRIPTS.md rows (T-20261207-009) |
+| 2026-12-07 | chore(delivery): add scripts/delegate.ts v1.2.0 and scripts/merge-gate.ts v1.1.0 with SCRIPTS.md rows (T-20261207-009) |
 | 2026-12-06 | chore(trail): adopt trail learnings workflow + retain memory archive |
 | 2026-12-05 | chore(codex): increase project instruction limit |
 | 2026-12-05 | chore(upgrade): template upgrade wave 2026-12-04 (adopt-template dispositions) |
@@ -223,6 +224,8 @@
 | ADR-0067 | Kill-criteria extension round 4 — screening longlist + partner DD finding surfaces; #12/#15/#16 armed; baseline 18→21 | Accepted (2026-08-25) | [0067-kill-criteria-extension-round-4.md](../docs/adr/0067-kill-criteria-extension-round-4.md) |
 | ADR-0068 | Kill-criteria extension round 5 — site infrastructure + analysis_task review plane; #20/#23/#26 armed; baseline 21→24 | Accepted (2026-08-25) | [0068-kill-criteria-extension-round-5.md](../docs/adr/0068-kill-criteria-extension-round-5.md) |
 | ADR-0075 | Pipeline execution environment discipline — per-shell secret loading, CRLF normalization, evidence-based failure verification | Accepted (2026-08-31) | [0075-pipeline-execution-environment-discipline.md](../docs/adr/0075-pipeline-execution-environment-discipline.md) |
+| ADR-0217 | S1 single-source pinning — one nearest source sets the anchor, region axis, segments, growth rates and external forecast; country values preserved for reuse; one market geography per run | Accepted (2026-12-14, implementation pending) | [0217-s1-single-source-pinning.md](../docs/adr/0217-s1-single-source-pinning.md) |
+| ADR-0218 | Overseas company financial-statement sourcing — official filings only, search locates the entity and the filing, provenance on every number | Accepted (2026-12-15, implementation pending) | [0218-overseas-financial-sourcing.md](../docs/adr/0218-overseas-financial-sourcing.md) |
 
 > Index generated from `docs/adr/*.md` front matter on 2026-08-24. Long
 > statuses are abbreviated here; the ADR file is authoritative.

@@ -707,6 +707,47 @@ model company_competitor {
   @@index([member_id, status], map: "idx_company_competitor_member")
 }
 
+model company_financial_source_link {
+  id                      String     @id
+  company_id              String
+  source_id               String
+  identifier_kind         String?
+  identifier_value        String?
+  resolution_state        String
+  resolution_path         String?
+  resolved_by             String?
+  resolved_at             String?
+  candidates_json         String?
+  resolution_request_json String?
+  last_fetch_at           String?
+  last_filing_date        String?
+  last_failure_code       String?
+  last_failure_detail     String?
+  created_at              String
+  updated_at              String
+  md_source               md_source  @relation(fields: [source_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  md_company              md_company @relation(fields: [company_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([source_id, identifier_kind, identifier_value], map: "ux_cfsl_resolved_identifier", where: raw("UNIQUE INDEX ux_cfsl_resolved_identifier\n  ON company_financial_source_link(source_id, identifier_kind, identifier_value)\n  WHERE resolution_state = 'resolved'"))
+  @@unique([company_id, source_id], map: "sqlite_autoindex_company_financial_source_link_2")
+}
+
+model company_financial_source_resolution_attempt {
+  id              String     @id
+  company_id      String
+  source_id       String?
+  attempted_at    String
+  input_json      String
+  candidates_json String?
+  outcome_code    String
+  outcome_detail  String?
+  actor           String
+  md_source       md_source? @relation(fields: [source_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  md_company      md_company @relation(fields: [company_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([company_id, attempted_at], map: "idx_cfsra_company")
+}
+
 /// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
 model company_group {
   /// Nullable primary key in the database (NOT NULL missing, design 2026-12-09-prisma-schema-drift D7); shown as required because Prisma rejects an optional @id.
@@ -1358,6 +1399,8 @@ model entry_market_step {
   origin            String?
   region_tags_json  String?
   segment_tags_json String?
+  market_geography  String?
+  country_tags_json String?
   entry_market      entry_market @relation(fields: [entry_market_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([entry_market_id, seq], map: "sqlite_autoindex_entry_market_step_2")
@@ -1430,6 +1473,63 @@ model fact_financial {
   @@unique([company_id, period_id, account_id, revision_no(sort: Desc)], map: "idx_fact_financial_latest")
 }
 
+model fact_financial_statement {
+  id                  String      @id
+  company_id          String
+  period_id           String
+  period_start        String
+  period_end          String
+  period_kind         String
+  fiscal_year         Int
+  fiscal_period       String?
+  fiscal_year_end     String?
+  duration_days       Int?
+  account_id          String
+  concept_tag         String
+  dimensions_json     String      @default("[]")
+  dimensions_hash     String
+  dimension_scope     String
+  is_consolidated     Int
+  value               Int
+  unit_code           String
+  unit_kind           String
+  currency            String
+  decimals            Int?
+  accounting_standard String
+  fact_origin         String
+  derivation_json     String?
+  derivation_note     String?
+  source_id           String
+  reliability_grade   String
+  verification_state  String
+  filing_kind         String
+  filing_id           String
+  filing_url          String
+  filing_date         String
+  accepted_at         String?
+  is_amendment        Int         @default(0)
+  amends_filing_id    String?
+  superseded_by       String?
+  filing_sequence     Int         @default(1)
+  is_active           Int         @default(1)
+  revision_no         Int         @default(1)
+  fetched_at          String
+  created_at          String
+  raw_payload         String?
+  md_source           md_source   @relation(fields: [source_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  md_currency         md_currency @relation(fields: [currency], references: [iso_code], onDelete: NoAction, onUpdate: NoAction)
+  md_unit             md_unit     @relation(fields: [unit_code], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  md_account          md_account  @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  md_period           md_period   @relation(fields: [period_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  md_company          md_company  @relation(fields: [company_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([source_id, filing_id, concept_tag, dimensions_hash, period_start, period_end, currency, unit_code, fact_origin], map: "sqlite_autoindex_fact_financial_statement_2")
+  @@index([company_id, is_active], map: "idx_ffs_active")
+  @@index([source_id, filing_id], map: "idx_ffs_filing")
+  @@index([company_id, period_end], map: "idx_ffs_company_period")
+  @@index([company_id, period_id, account_id, concept_tag, dimensions_hash, unit_code, revision_no(sort: Desc)], map: "idx_ffs_company_latest")
+}
+
 model fact_industry {
   id          String      @id
   industry_id String
@@ -1444,6 +1544,44 @@ model fact_industry {
   md_industry md_industry @relation(fields: [industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([industry_id, period_id], map: "idx_fact_industry_ind")
+}
+
+model fact_market_country_observation {
+  id                     String                 @id
+  industry_id            String
+  analysis_id            String
+  matrix_version_id      String
+  iso_code               String
+  metric                 String
+  value                  Float
+  unit_code              String
+  basis                  String
+  year                   Int
+  market_geography       String
+  value_status           String
+  derivation             String?
+  source_label           String
+  source_url             String?
+  captured_from          String
+  source_type            String?
+  source_year            Int?
+  raw_country_label      String
+  label_map              String
+  label_map_version      String?
+  capture_batch          String
+  created_at             String
+  md_unit                md_unit                @relation(fields: [unit_code], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  md_country             md_country             @relation(fields: [iso_code], references: [iso_code], onDelete: NoAction, onUpdate: NoAction)
+  market_sizing_version  market_sizing_version  @relation(fields: [matrix_version_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_sizing_analysis market_sizing_analysis @relation(fields: [analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  md_industry            md_industry            @relation(fields: [industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([capture_batch], map: "idx_fmco_batch")
+  @@index([industry_id, market_geography, basis, metric, year, iso_code], map: "idx_fmco_coverage")
+  @@index([unit_code], map: "idx_fmco_unit")
+  @@index([analysis_id], map: "idx_fmco_analysis")
+  @@index([matrix_version_id], map: "idx_fmco_version")
+  @@index([industry_id, iso_code, metric, year], map: "idx_fmco_industry_iso")
 }
 
 model fact_market_observation {
@@ -1461,6 +1599,44 @@ model fact_market_observation {
 
   @@id([series_id, period_id, revision_no])
   @@index([series_id, period_id(sort: Desc)], map: "idx_obs_latest")
+}
+
+model financial_source_cache {
+  source_id     String
+  resource_key  String
+  resource_type String
+  http_status   Int
+  etag          String?
+  last_modified String?
+  fetched_at    String
+  expires_at    String
+  payload_json  String
+  content_hash  String
+  md_source     md_source @relation(fields: [source_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([source_id, resource_key])
+  @@index([expires_at], map: "idx_fsc_expires")
+}
+
+model financial_source_fetch_attempt {
+  id             String     @id
+  company_id     String
+  source_id      String
+  attempted_at   String
+  resource_type  String
+  resource_key   String
+  http_status    Int?
+  outcome_code   String
+  outcome_detail String?
+  fact_count     Int        @default(0)
+  derived_count  Int        @default(0)
+  request_cost   Int        @default(0)
+  actor          String
+  created_at     String
+  md_source      md_source  @relation(fields: [source_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  md_company     md_company @relation(fields: [company_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([company_id, attempted_at], map: "idx_fsfa_company")
 }
 
 model financing_sources_uses {
@@ -1946,6 +2122,24 @@ model management_package {
   @@index([project_id], map: "idx_management_package_project")
 }
 
+model market_country_label_unresolved {
+  id                     String                 @id
+  industry_id            String
+  analysis_id            String
+  matrix_version_id      String?
+  source_label           String
+  raw_country_label      String
+  capture_batch          String
+  reason                 String
+  payload_json           String
+  created_at             String
+  market_sizing_version  market_sizing_version? @relation(fields: [matrix_version_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_sizing_analysis market_sizing_analysis @relation(fields: [analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  md_industry            md_industry            @relation(fields: [industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([industry_id, created_at], map: "idx_mclu_industry")
+}
+
 model market_external_reference {
   id                              String                      @id
   industry_id                     String
@@ -1960,6 +2154,9 @@ model market_external_reference {
   created_at                      String
   superseded_at                   String?
   superseded_by                   String?
+  market_geography                String?
+  base_year                       Int?
+  base_size_b                     Float?
   market_external_reference       market_external_reference?  @relation("market_external_referenceTomarket_external_reference", fields: [superseded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   other_market_external_reference market_external_reference[] @relation("market_external_referenceTomarket_external_reference")
   md_industry                     md_industry                 @relation(fields: [industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -1983,12 +2180,20 @@ model market_sizing_analysis {
   started_at                           String?
   rerun_in_progress                    Int                                    @default(0)
   unit_basis                           String?
+  market_geography                     String?
+  country_iso                          String?
+  market_geography_declared_at         String?
+  market_geography_declared_by         String?
+  fact_market_country_observation      fact_market_country_observation[]
+  market_country_label_unresolved      market_country_label_unresolved[]
   market_sizing_analysis               market_sizing_analysis?                @relation("market_sizing_analysisTomarket_sizing_analysis", fields: [after_analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   other_market_sizing_analysis         market_sizing_analysis[]               @relation("market_sizing_analysisTomarket_sizing_analysis")
   md_industry                          md_industry                            @relation(fields: [industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   market_sizing_propagation            market_sizing_propagation[]
   market_sizing_propagation_batch_item market_sizing_propagation_batch_item[]
+  market_sizing_run_failure            market_sizing_run_failure[]
   market_sizing_version                market_sizing_version[]
+  market_sizing_waiver                 market_sizing_waiver[]
   opportunity                          opportunity[]
   segment_axis_remap                   segment_axis_remap[]
 
@@ -2051,9 +2256,28 @@ model market_sizing_propagation_batch_item {
   @@index([job_id], map: "idx_mspbi_job")
 }
 
+model market_sizing_run_failure {
+  id                     String                 @id
+  industry_id            String
+  analysis_id            String
+  version_attempt        Int
+  code                   String
+  route                  String
+  detail_json            String
+  as_of                  String
+  created_at             String
+  market_sizing_analysis market_sizing_analysis @relation(fields: [analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  md_industry            md_industry            @relation(fields: [industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([industry_id, created_at(sort: Desc)], map: "idx_msrf_industry")
+  @@index([analysis_id, version_attempt], map: "idx_msrf_attempt")
+  @@index([code, created_at(sort: Desc)], map: "idx_msrf_code")
+  @@index([analysis_id, created_at(sort: Desc)], map: "idx_msrf_analysis")
+}
+
 model market_sizing_version {
   /// Nullable primary key in the database (NOT NULL missing, design 2026-12-09-prisma-schema-drift D7); shown as required because Prisma rejects an optional @id.
-  id                                                                           String                        @id
+  id                                                                           String                            @id
   analysis_id                                                                  String
   version_no                                                                   Int
   payload                                                                      String
@@ -2065,23 +2289,44 @@ model market_sizing_version {
   confidence_basis                                                             String?
   calibration_escalation                                                       calibration_escalation[]
   entry_market                                                                 entry_market[]
+  fact_market_country_observation                                              fact_market_country_observation[]
   industry_driver_calibration                                                  industry_driver_calibration[]
-  market_sizing_analysis                                                       market_sizing_analysis        @relation(fields: [analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_country_label_unresolved                                              market_country_label_unresolved[]
+  market_sizing_analysis                                                       market_sizing_analysis            @relation(fields: [analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   opportunity                                                                  opportunity[]
-  segment_axis_remap_segment_axis_remap_to_version_idTomarket_sizing_version   segment_axis_remap[]          @relation("segment_axis_remap_to_version_idTomarket_sizing_version")
-  segment_axis_remap_segment_axis_remap_from_version_idTomarket_sizing_version segment_axis_remap[]          @relation("segment_axis_remap_from_version_idTomarket_sizing_version")
+  segment_axis_remap_segment_axis_remap_to_version_idTomarket_sizing_version   segment_axis_remap[]              @relation("segment_axis_remap_to_version_idTomarket_sizing_version")
+  segment_axis_remap_segment_axis_remap_from_version_idTomarket_sizing_version segment_axis_remap[]              @relation("segment_axis_remap_from_version_idTomarket_sizing_version")
 
   @@unique([analysis_id, version_no], map: "sqlite_autoindex_market_sizing_version_2")
   @@index([analysis_id, version_no(sort: Desc)], map: "idx_msv_analysis")
 }
 
+model market_sizing_waiver {
+  id                     String                  @id
+  industry_id            String
+  analysis_id            String?
+  scope                  String
+  subject_key            String
+  actor                  String
+  reason                 String
+  dec_id                 String
+  created_at             String
+  expires_at             String?
+  market_sizing_analysis market_sizing_analysis? @relation(fields: [analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  md_industry            md_industry             @relation(fields: [industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([analysis_id, created_at(sort: Desc)], map: "idx_msw_analysis")
+  @@index([industry_id, scope, subject_key, created_at(sort: Desc)], map: "idx_msw_industry_scope")
+}
+
 model md_account {
-  id             String           @id
-  ifrs_code      String           @unique(map: "sqlite_autoindex_md_account_2")
-  name_ko        String
-  name_en        String
-  created_at     String
-  fact_financial fact_financial[]
+  id                       String                     @id
+  ifrs_code                String                     @unique(map: "sqlite_autoindex_md_account_2")
+  name_ko                  String
+  name_en                  String
+  created_at               String
+  fact_financial           fact_financial[]
+  fact_financial_statement fact_financial_statement[]
 }
 
 /// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
@@ -2108,35 +2353,47 @@ model md_business_target {
 }
 
 model md_company {
-  id                                                                String                    @id
-  dart_corp_code                                                    String?                   @unique(map: "idx_md_company_dart", where: raw("dart_corp_code IS NOT NULL"))
+  id                                                                String                                        @id
+  dart_corp_code                                                    String?                                       @unique(map: "idx_md_company_dart", where: raw("dart_corp_code IS NOT NULL"))
   biz_reg_no                                                        String?
   lei                                                               String?
   name_ko                                                           String
   name_en                                                           String?
   created_at                                                        String
+  country_iso                                                       String?
+  ticker                                                            String?
+  exchange                                                          String?
+  listing_jurisdictions_json                                        String?
   company_competitor                                                company_competitor[]
-  company_profile_version                                           company_profile_version[] @ignore
+  company_financial_source_link                                     company_financial_source_link[]
+  company_financial_source_resolution_attempt                       company_financial_source_resolution_attempt[]
+  company_profile_version                                           company_profile_version[]                     @ignore
   fact_financial                                                    fact_financial[]
+  fact_financial_statement                                          fact_financial_statement[]
+  financial_source_fetch_attempt                                    financial_source_fetch_attempt[]
+  md_country                                                        md_country?                                   @relation(fields: [country_iso], references: [iso_code], onDelete: NoAction, onUpdate: NoAction)
   md_project                                                        md_project[]
-  pipeline_run                                                      pipeline_run[]            @ignore
+  pipeline_run                                                      pipeline_run[]                                @ignore
   run                                                               run[]
-  synergy_analysis_synergy_analysis_acquirer_company_idTomd_company synergy_analysis[]        @relation("synergy_analysis_acquirer_company_idTomd_company") @ignore
-  synergy_analysis_synergy_analysis_company_idTomd_company          synergy_analysis[]        @relation("synergy_analysis_company_idTomd_company") @ignore
+  synergy_analysis_synergy_analysis_acquirer_company_idTomd_company synergy_analysis[]                            @relation("synergy_analysis_acquirer_company_idTomd_company") @ignore
+  synergy_analysis_synergy_analysis_company_idTomd_company          synergy_analysis[]                            @relation("synergy_analysis_company_idTomd_company") @ignore
 }
 
 model md_country {
-  id         String @id
-  iso_code   String @unique(map: "sqlite_autoindex_md_country_2")
-  created_at String
+  id                              String                            @id
+  iso_code                        String                            @unique(map: "sqlite_autoindex_md_country_2")
+  created_at                      String
+  fact_market_country_observation fact_market_country_observation[]
+  md_company                      md_company[]
 }
 
 model md_currency {
-  id              String            @id
-  iso_code        String            @unique(map: "sqlite_autoindex_md_currency_2")
-  created_at      String
-  debt_instrument debt_instrument[]
-  incentive       incentive[]
+  id                       String                     @id
+  iso_code                 String                     @unique(map: "sqlite_autoindex_md_currency_2")
+  created_at               String
+  debt_instrument          debt_instrument[]
+  fact_financial_statement fact_financial_statement[]
+  incentive                incentive[]
 }
 
 model md_entity {
@@ -2162,12 +2419,16 @@ model md_industry {
   calibration_sweep_result                                                          calibration_sweep_result[]
   chain_node_sensitivity                                                            chain_node_sensitivity[]
   fact_industry                                                                     fact_industry[]
+  fact_market_country_observation                                                   fact_market_country_observation[]
   industry_driver_calibration                                                       industry_driver_calibration[]
+  market_country_label_unresolved                                                   market_country_label_unresolved[]
   market_external_reference                                                         market_external_reference[]
   market_sizing_analysis                                                            market_sizing_analysis?
   market_sizing_propagation_market_sizing_propagation_root_industry_idTomd_industry market_sizing_propagation[]            @relation("market_sizing_propagation_root_industry_idTomd_industry")
   market_sizing_propagation_market_sizing_propagation_industry_idTomd_industry      market_sizing_propagation[]            @relation("market_sizing_propagation_industry_idTomd_industry")
   market_sizing_propagation_batch_item                                              market_sizing_propagation_batch_item[]
+  market_sizing_run_failure                                                         market_sizing_run_failure[]
+  market_sizing_waiver                                                              market_sizing_waiver[]
   opportunity                                                                       opportunity[]
   pipeline_run                                                                      pipeline_run[]                         @ignore
   project_industry                                                                  project_industry[]
@@ -2180,16 +2441,18 @@ model md_industry {
 }
 
 model md_period {
-  id                      String                    @id
-  period_type             String
-  start_date              String
-  end_date                String
-  fiscal_year             Int
-  created_at              String
-  fact_financial          fact_financial[]
-  fact_industry           fact_industry[]
-  fact_market_observation fact_market_observation[]
+  id                       String                     @id
+  period_type              String
+  start_date               String
+  end_date                 String
+  fiscal_year              Int
+  created_at               String
+  fact_financial           fact_financial[]
+  fact_financial_statement fact_financial_statement[]
+  fact_industry            fact_industry[]
+  fact_market_observation  fact_market_observation[]
 
+  @@unique([period_type, start_date, end_date], map: "ux_md_period_overseas")
   @@index([start_date, end_date], map: "idx_md_period_range")
 }
 
@@ -2301,15 +2564,55 @@ model md_project {
 }
 
 model md_source {
-  id                      String                    @id
-  code                    String                    @unique(map: "sqlite_autoindex_md_source_2")
-  reliability_grade       String
-  created_at              String
-  fact_financial          fact_financial[]
-  fact_industry           fact_industry[]
-  fact_market_observation fact_market_observation[]
-  industry_driver         industry_driver[]
-  raw_payload             raw_payload[]
+  id                                          String                                        @id
+  code                                        String                                        @unique(map: "sqlite_autoindex_md_source_2")
+  reliability_grade                           String
+  created_at                                  String
+  company_financial_source_link               company_financial_source_link[]
+  company_financial_source_resolution_attempt company_financial_source_resolution_attempt[]
+  fact_financial                              fact_financial[]
+  fact_financial_statement                    fact_financial_statement[]
+  fact_industry                               fact_industry[]
+  fact_market_observation                     fact_market_observation[]
+  financial_source_cache                      financial_source_cache[]
+  financial_source_fetch_attempt              financial_source_fetch_attempt[]
+  industry_driver                             industry_driver[]
+  md_source_registry                          md_source_registry?
+  raw_payload                                 raw_payload[]
+}
+
+model md_source_registry {
+  id                       String    @id
+  source_id                String    @unique(map: "sqlite_autoindex_md_source_registry_2")
+  code                     String    @unique(map: "sqlite_autoindex_md_source_registry_3")
+  display_name             String
+  tier                     String
+  jurisdictions_json       String    @default("[]")
+  regulator_jurisdiction   String
+  accepts_any_domicile     Int       @default(0)
+  identifier_kinds_json    String
+  tier_state               String
+  adapter_type             String
+  base_url                 String
+  allowed_hosts_json       String
+  tos_url                  String?
+  license_spdx             String?
+  license_text_ref         String?
+  attribution_text         String?
+  robots_policy            String
+  cache_ttl_index_seconds  Int
+  cache_ttl_filing_seconds Int
+  rate_limit_per_second    Int
+  rate_limit_burst         Int
+  ua_config_key            String
+  contact_required         Int       @default(0)
+  company_ir_code_rule     String?
+  approval_owner           String?
+  approved_at              String?
+  approval_evidence_ref    String?
+  created_at               String
+  updated_at               String
+  md_source                md_source @relation(fields: [source_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 model md_statute {
@@ -2320,12 +2623,16 @@ model md_statute {
 }
 
 model md_unit {
-  id                      String                    @id
-  code                    String                    @unique(map: "sqlite_autoindex_md_unit_2")
-  dimension               String
-  si_coefficient          Float
-  created_at              String
-  fact_market_observation fact_market_observation[]
+  id                              String                            @id
+  code                            String                            @unique(map: "sqlite_autoindex_md_unit_2")
+  dimension                       String
+  si_coefficient                  Float
+  created_at                      String
+  currency                        String?
+  scale                           Float                             @default(1)
+  fact_financial_statement        fact_financial_statement[]
+  fact_market_country_observation fact_market_country_observation[]
+  fact_market_observation         fact_market_observation[]
 }
 
 /// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
@@ -2548,6 +2855,7 @@ model opportunity_target_scope {
   set_by               String
   set_at               String
   opportunity          opportunity            @relation(fields: [opportunity_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  target_scope_country target_scope_country[]
   target_scope_region  target_scope_region[]
   target_scope_segment target_scope_segment[]
 }
@@ -3701,6 +4009,16 @@ model target_costing_analysis {
 
   @@index([project_id, created_at(sort: Desc)], map: "idx_target_costing_project")
   @@ignore
+}
+
+model target_scope_country {
+  id                       String                   @id
+  scope_id                 String
+  code                     String
+  position                 Int
+  opportunity_target_scope opportunity_target_scope @relation(fields: [scope_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([scope_id, code], map: "sqlite_autoindex_target_scope_country_2")
 }
 
 model target_scope_region {

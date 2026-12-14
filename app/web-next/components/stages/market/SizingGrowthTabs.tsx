@@ -27,9 +27,11 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { StoredCagrValue } from "./StoredCagrValue.tsx";
 import { PreCorrectionNotice, hasCorrections } from "./PreCorrectionNotice.tsx";
+import { GeographyBadge, PinningSummaryCard, GrowthGapSplit, WaiverPanel } from "./PinningViews.tsx";
 
 export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingGrowthTabs");
+  const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
   const { tab, matrix, rerunStarted, canCurate, analysisId, setRerunError, setRerunStarted, rerunError, detail } = ctx;
   // C1 — CalibrationPanel과 같은 외부 참조 엔드포인트를 live GET한다(행 원문이므로
@@ -94,6 +96,17 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
       {tab === "growth" && (
         <>
           <StepSection n={4} id="step-4" title={t("cagrAndScenarioBandPer")}>
+            <GeographyBadge matrix={matrix} />
+            {matrix.marketGeography === "domestic" && (
+              <p
+                className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+                data-testid="domestic-growth-mode-note"
+              >
+                {ts("scope.domesticSimplified")}
+                {matrix.domesticGrowthMode === "national_uniform" ? " · national_uniform" : ""}
+              </p>
+            )}
+            <PinningSummaryCard matrix={matrix} />
             <p className="mb-2 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
               {t("eachRegionSegmentCellGets")} <strong>{t("onlyCellsWithDocumentedMismatch")}</strong>{" "}
               {t("replacedWithAWiderBand")}
@@ -279,12 +292,11 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                             : "—"}
                         </td>
                         <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                          {t("theExternalOutlookIs")}{" "}
-                          {matrix.externalForecast.gapPct !== undefined && matrix.externalForecast.gapPct > 0
-                            ? t("highNewOrStrengthenedDrivers")
-                            : matrix.externalForecast.gapPct !== undefined && matrix.externalForecast.gapPct < 0
-                              ? t("lowExistingDriversLikelyTo")
-                              : t("same")}{" "}
+                          <GrowthGapSplit matrix={matrix} />
+                          {matrix.externalForecast.cagrBasis &&
+                            matrix.consistency?.warnings?.some((w) => w.code === "horizon_mismatch") && (
+                              <span data-testid="horizon-mismatch-note">{ts("growth.horizonMismatch")}</span>
+                            )}
                         </td>
                       </tr>
                     </tbody>
@@ -320,6 +332,7 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
               matrix={matrix}
               onReferenceSaved={() => setReferenceRefresh((n) => n + 1)}
             />
+            <WaiverPanel analysisId={analysisId} pinning={matrix.sourcePinning} canAct={canCurate} />
           </StepSection>
         </>
       )}

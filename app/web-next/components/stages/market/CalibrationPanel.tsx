@@ -5,7 +5,7 @@ import type { SizingMatrix } from "../../../lib/market-sizing.ts";
 import { useAuth } from "../../../lib/auth-client.tsx";
 import { canWriteBusiness } from "../../../lib/project-write-access.ts";
 import { useState, useCallback, useEffect } from "react";
-import { api } from "../../../lib/api.ts";
+import { api, ApiError } from "../../../lib/api.ts";
 // Project percentage standard (lib/format.ts PCT_DECIMALS) — the calibration loop,
 // the gap-trend table and the reference chip included.
 import { formatPct } from "../../../lib/format.ts";
@@ -37,13 +37,21 @@ export function CalibrationPanel({
   onReferenceSaved?: () => void;
 }) {
   const t = useTranslations("stages.s1.calibrationPanel");
+  const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
   const { me } = useAuth();
   const canCurate = canWriteBusiness(me?.role);
   const [proposals, setProposals] = useState<CalibrationProposalRow[]>([]);
   const [accepted, setAccepted] = useState<CalibrationAcceptedRow[]>([]);
   const [gapTrend, setGapTrend] = useState<CalibrationTrendRow[]>([]);
-  const [reference, setReference] = useState<CalibrationReferenceRow | null>(null);
+  const [reference, setReference] = useState<
+    | (CalibrationReferenceRow & {
+        market_geography?: string | null;
+        base_year?: number | null;
+        base_size_b?: number | null;
+      })
+    | null
+  >(null);
   // 에스컬레이션 이력 (design 2026-11-13 §3.2) — 읽기 전용 카드용. 적용 경로는
   // 삭제되었다(×0.85 결정론 스케일링 제거); GET의 escalation 필드는 보존된
   // 결정 기록을 보여주기 위해 남는다.
@@ -55,6 +63,9 @@ export function CalibrationPanel({
     target_year: "2030",
     external_cagr_pct: "",
     external_size_b: "",
+    market_geography: "" as "" | "domestic" | "global",
+    base_year: "",
+    base_size_b: "",
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,8 +121,11 @@ export function CalibrationPanel({
         source_label: refForm.source_label,
         source_url: refForm.source_url || null,
         target_year: Number(refForm.target_year),
-        external_cagr_pct: Number(refForm.external_cagr_pct),
+        external_cagr_pct: refForm.external_cagr_pct ? Number(refForm.external_cagr_pct) : undefined,
         external_size_b: refForm.external_size_b ? Number(refForm.external_size_b) : null,
+        market_geography: refForm.market_geography || undefined,
+        base_year: refForm.base_year ? Number(refForm.base_year) : undefined,
+        base_size_b: refForm.base_size_b ? Number(refForm.base_size_b) : undefined,
       });
       setShowRefForm(false);
       // A1 (addendum 2026-11-12b) — success only: the parent (SizingGrowthTab)
@@ -120,7 +134,16 @@ export function CalibrationPanel({
       load();
       onReferenceSaved?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("failedToRecordTheExternal"));
+      if (err instanceof ApiError && err.code === "reference_incoherent") {
+        setError(ts("errors.referenceIncoherent"));
+      } else if (
+        err instanceof ApiError &&
+        (err.code === "market_geography_required" || err.code === "invalid_market_geography")
+      ) {
+        setError(ts("errors.marketGeographyRequired"));
+      } else {
+        setError(err instanceof Error ? err.message : t("failedToRecordTheExternal"));
+      }
     } finally {
       setBusy(false);
     }
@@ -190,7 +213,13 @@ export function CalibrationPanel({
             {t("externalReference")} <strong>{reference.source_label}</strong> — CAGR{" "}
             {formatPct(reference.external_cagr_pct, { unit: "percent" })} @{reference.target_year}
             {tc("year")}
-            {reference.external_size_b ? ` · $${reference.external_size_b.toFixed(2)}B` : ""}{" "}
+            {reference.external_size_b ? ` · $${reference.external_size_b.toFixed(2)}B` : ""}
+            {reference.market_geography === "domestic" || reference.market_geography === "global"
+              ? ` · ${reference.market_geography === "domestic" ? ts("scope.domestic") : ts("scope.global")}`
+              : ` · ${ts("scope.legacyDefaultGlobal")}`}
+            {reference.base_year != null && reference.base_size_b != null
+              ? ` · ${reference.base_year} $${reference.base_size_b.toFixed(2)}B`
+              : ""}{" "}
             <span className="status-chip status-not-started">
               {reference.captured_from === "user" ? t("checkSource") : reference.captured_from}
             </span>{" "}
@@ -206,6 +235,12 @@ export function CalibrationPanel({
                     target_year: String(reference.target_year),
                     external_cagr_pct: String(reference.external_cagr_pct),
                     external_size_b: reference.external_size_b ? String(reference.external_size_b) : "",
+                    market_geography:
+                      reference.market_geography === "domestic" || reference.market_geography === "global"
+                        ? reference.market_geography
+                        : "",
+                    base_year: reference.base_year != null ? String(reference.base_year) : "",
+                    base_size_b: reference.base_size_b != null ? String(reference.base_size_b) : "",
                   });
                 }}
               >
@@ -251,6 +286,42 @@ export function CalibrationPanel({
               />
             </label>
             <label className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+              <span>{ts("geography.label")}</span>
+              <select
+                aria-label={ts("geography.label")}
+                value={refForm.market_geography}
+                onChange={(e) =>
+                  setRefForm({ ...refForm, market_geography: e.target.value as "" | "domestic" | "global" })
+                }
+                className="sizing-new-input sizing-new-input-sm"
+                required
+                data-testid="external-reference-geography"
+              >
+                <option value="">{ts("geography.required")}</option>
+                <option value="domestic">{ts("geography.domestic")}</option>
+                <option value="global">{ts("geography.global")}</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+              <span>{ts("pinning.originalYear")}</span>
+              <input
+                value={refForm.base_year}
+                onChange={(e) => setRefForm({ ...refForm, base_year: e.target.value })}
+                className="sizing-new-input"
+                style={{ width: "5rem" }}
+                placeholder="2026"
+              />
+            </label>
+            <label className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+              <span>{ts("pinning.originalSize")}</span>
+              <input
+                value={refForm.base_size_b}
+                onChange={(e) => setRefForm({ ...refForm, base_size_b: e.target.value })}
+                className="sizing-new-input"
+                style={{ width: "7rem" }}
+              />
+            </label>
+            <label className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
               <span>{t("targetYear")}</span>
               <input
                 value={refForm.target_year}
@@ -280,7 +351,12 @@ export function CalibrationPanel({
             <button
               type="button"
               className="btn-ghost btn-sm"
-              disabled={busy || !refForm.source_label.trim() || !refForm.external_cagr_pct}
+              disabled={
+                busy ||
+                !refForm.source_label.trim() ||
+                !refForm.market_geography ||
+                (!refForm.external_cagr_pct && !refForm.base_size_b && !refForm.external_size_b)
+              }
               onClick={() => void saveReference()}
             >
               {tc("record")}

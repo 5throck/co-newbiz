@@ -2511,6 +2511,16 @@
       "review_notes": "PR #1175: geography added as two optional fields (scope, region) through shared GeographyTags on DemandPipelineEntry and RegulatoryComparisonEntry; readGeographyTags parse point; groupByGeography grouping; both extraction prompts ask and say to omit when unknown; GeographyTables.tsx grouped h4/h5 render with per-group aria-labels; tests/unit/sizing-geography.test.ts (14) + sizing-geography-render.test.ts (11); ko/en catalog keys"
     },
     {
+      "id": "2026-12-14-s1-single-source-pinning-design",
+      "title": "s1 single source pinning design",
+      "file": "docs/designs/2026-12-14-s1-single-source-pinning-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-14",
+      "last_updated": "2026-12-14",
+      "review_notes": "implemented 2026-12-15; ADR-0217; DEC-20261214-09; unit suite 9230/9230 pass; migration 0211-0217; design 2026-12-14-s1-single-source-pinning-design"
+    },
+    {
       "id": "2026-12-14-segment-axis-source-first-design",
       "title": "segment axis source first design",
       "file": "docs/designs/2026-12-14-segment-axis-source-first-design.md",
@@ -2528,6 +2538,16 @@
       "source": "manual",
       "created": "2026-12-14",
       "last_updated": "2026-12-14"
+    },
+    {
+      "id": "2026-12-15-overseas-financial-sourcing-design",
+      "title": "overseas financial sourcing design",
+      "file": "docs/designs/2026-12-15-overseas-financial-sourcing-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-14",
+      "last_updated": "2026-12-14",
+      "review_notes": "implemented 2026-12-15; ADR-0218; DEC-20261215-01; unit suite 9230/9230 pass; migration 0218; design 2026-12-15-overseas-financial-sourcing-design"
     },
     {
       "id": "design-checklist",

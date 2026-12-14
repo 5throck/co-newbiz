@@ -8,8 +8,13 @@
 // (scripts/co-newbiz/backfill-hyd-brk-report.ts, ADR-0112).
 
 import { hasGroundedEqualShare, type PriorRegionCode, type RegionPrior } from "./region-prior.ts";
+import type { MarketGeography } from "./market-pinning.ts";
+import type { KoreaEvidenceType, SectionScope } from "./section-scope.ts";
 import { formatPct, pctPoints } from "./format.ts";
 import type { SegmentAxis } from "./segment-axis.ts";
+
+export type { MarketGeography, KoreaEvidenceType, SectionScope };
+export { HOME_MARKET_ISO } from "./market-pinning.ts";
 
 export const SEGMENTS = [
   { code: "construction", label: "건설" },
@@ -66,6 +71,27 @@ export interface AnchorSource {
   /** 자체 정합 판정 결과 (선택) — `passed` | `sum_only` | `rejected:<사유>`.
    *  `sum_only`는 지역 총액이 없어 자체 총액 대조가 **불가능**했다는 뜻이다. */
   regionSplitCheck?: string;
+  /** Self-reported CAGR (fraction) for single-source pinning (선택). */
+  cagr?: number;
+  /** Revenue/size hard fields (선택 — defaults revenue/size/USD/nominal). */
+  basis?: string;
+  sizeMetric?: string;
+  currency?: string;
+  nominal?: boolean;
+  /** Per-value market geography evidence (선택 — D-21). */
+  marketGeographyEvidence?: string;
+  marketGeographyDeclared?: string;
+  /** Segment split + CAGRs published by this source (선택 — fallback segment source). */
+  segmentSplit?: {
+    shares: Record<string, number>;
+    cagrs?: Record<string, number>;
+    labels?: Record<string, string>;
+    taxonomyVersion?: string;
+  };
+  /** Country-level figures published by this source (선택 — §6.2). */
+  countryFigures?: Array<Record<string, unknown>>;
+  /** Future published sizes S_P(T) (선택). */
+  futureSizes?: Array<{ year: number; sizeB: number }>;
 }
 
 // ── 지리 축 (design 2026-12-14-s1-geographic-splits) ─────────────────────────
@@ -80,9 +106,11 @@ export const GEOGRAPHY_SCOPES = ["domestic", "overseas"] as const;
 export type GeographyScope = (typeof GEOGRAPHY_SCOPES)[number];
 
 /** 4-B·5-B 항목이 함께 지는 지리 표식. 둘 다 선택 — 미확정이면 필드가 없다. */
+export type GeographyTagScope = GeographyScope | SectionScope;
+
 export interface GeographyTags {
-  /** 국내/해외 구분 (선택). 없으면 미분류. */
-  scope?: GeographyScope;
+  /** 국내/해외 구분 (선택). 없으면 미분류. `global`은 `overseas`로 읽는다. */
+  scope?: GeographyTagScope;
   /** 해외일 때의 6권역 코드 (선택). 국내에는 없다 — 국내는 6권역 밖이다. */
   region?: PriorRegionCode;
 }
@@ -98,6 +126,23 @@ export interface DemandPipelineEntry extends GeographyTags {
   sourceUrl?: string;
   /** ADR-0129 — 큐레이션된 전방/전전방 수요 산업 중 이 프로젝트와 관련된 산업명 (선택, 매칭 불명확하면 생략) */
   relatedDemandIndustry?: string;
+  /** ISO alpha-2 jurisdiction ("KR" for domestic rows). */
+  jurisdiction?: string;
+  /** Korea's role when a Korean project is part of a global programme. */
+  koreaRole?: string;
+  scopeEvidence?: string;
+}
+
+/** Regulatory carve-in classification — human-authored (R-12, D-25). */
+export interface RegulatoryClassification {
+  bindsKorea: boolean;
+  bindingInstrument?: string;
+  koreaImplementingLaw?: string;
+  effectiveForKorea?: string;
+  classifiedBy: string;
+  classifiedAt: string;
+  classificationStatus: "confirmed" | "proposed";
+  decId?: string;
 }
 
 /** 규제 환경 비교 항목 — 국가/관할권별 규제 상태 (선택). */
@@ -107,6 +152,23 @@ export interface RegulatoryComparisonEntry extends GeographyTags {
   status: string;
   /** 1차 소스로 직접 확인했는지 여부 — false면 추정/간접 확인 */
   confirmedDirectly: boolean;
+  sourceUrl?: string;
+  asOf?: string;
+  /** Canonical jurisdiction list (ISO alpha-2 / multi); legacy `jurisdiction` kept. */
+  jurisdictions?: string[];
+  classification?: RegulatoryClassification;
+  scopeEvidence?: string;
+}
+
+/** Foreign regulator affecting Korean persons — separate global-only collection
+ *  (R-12 exemption from the regulatoryComparison section-scope check). */
+export interface RegulatoryGlobalNote {
+  regulator: string;
+  jurisdiction: string;
+  instrument: string;
+  affectsKorea: true;
+  scope: "global";
+  basis: string;
   sourceUrl?: string;
   asOf?: string;
 }
@@ -206,7 +268,19 @@ export interface CompetitiveStructure {
     evidenceRef?: string;
     /** 산업별 특성 속성 (동적 컬럼 — 예: 공정 노드, 상용화 단계, 주력 시장. ADR-0092 확장) */
     attributes?: Array<{ label: string; value: string }>;
+    // D-24 evidence ladder (R-12) — domestic inclusion requires a presence type
+    // AND koreaPresence=true; unknown goes to unconfirmed[] with a warning.
+    koreaPresence?: boolean;
+    koreaEvidenceType?: KoreaEvidenceType;
+    koreaEvidenceRef?: string;
+    koreaRoleInGlobal?: string;
+    nonKoreaEvidence?: boolean;
+    scopeEvidence?: string;
   }>;
+  scope?: SectionScope;
+  scopeEvidence?: string;
+  /** D-24: players with unknown Korean presence evidence (warning, not excluded). */
+  unconfirmed?: Array<{ name: string; reason: string }>;
 }
 
 export interface QualitativeFactors {
@@ -244,6 +318,8 @@ export interface ExternalForecastGap {
   /** 웹 검색 접지 출처 URL (선택, v1.3.0) — 발췌에서 추출한 전망에만 실린다
    *  (LLM 선험·기록 참조 경로에는 없다 — provenance 솔직 표기). */
   sourceUrl?: string;
+  /** D-26: growth gap is not computed across mismatched horizons. */
+  gapStatus?: "computed" | "horizon_mismatch";
 }
 
 /**
@@ -336,6 +412,9 @@ export interface CorrectionRequestBody {
   base_version_no: number;
   reason: string;
   changes: CorrectionRequestChange[];
+  /** D-8 two modes: keep (default) or unpin (explicit confirm + reason). */
+  mode?: "keep" | "unpin";
+  confirm?: boolean;
 }
 
 /** 보정 정합 위반 — 수치 정합 5코드 + 축 위반(SEGMENT_AXIS)이 한 목록에 실린다. */
@@ -407,6 +486,11 @@ export interface CorrectionPreview {
   changes: MatrixCorrectionChange[];
   /** 저장 전 정합 점검 결과(비어 있으면 정합). 저장 경로는 비어 있을 때만 쓴다. */
   consistency: CorrectionViolation[];
+  /** Typed warnings (R-13). */
+  warnings?: ConsistencyWarning[];
+  /** Sections implicated by SECTION_SCOPE violations. */
+  sections?: string[];
+  remedy?: string;
 }
 
 /** One leg of a stored composite CAGR — its own years and rate (percent, 1dp). */
@@ -416,9 +500,118 @@ export interface SizingCagrLeg {
   cagrPct: number | null;
 }
 
+// ── Single-source pinning payload types (design §3.5, R-3/R-6/R-8/R-11) ─────
+export interface PrimarySourcePayload {
+  label: string;
+  url?: string | null;
+  origin: "recorded_reference" | "pool";
+  raw: { sizeB: number; year: number; cagr?: number; sourceType?: string };
+  toAnchor2026: {
+    anchorTotal: number;
+    method: "same_year" | "projected";
+    factor: number;
+    backCast?: boolean;
+  };
+  rankKeys: {
+    recordedReference: 0 | 1;
+    consensusTier: 0 | 1 | 2;
+    periodDistance: number;
+    definitionFit: number | "unassessable_small_pool";
+    publicationTier: number;
+    identityOrder: number;
+  };
+  definitionFitMethod?: string;
+}
+
+export interface SourcePinningSkipped {
+  label: string;
+  url?: string;
+  reason: string;
+  detail?: string;
+  rankKeys?: Record<string, unknown>;
+}
+
+export interface SourcePinningPayload {
+  state: "pinned" | "degraded" | "unpinned" | "failed";
+  selected?: { label: string; url?: string | null; origin: "recorded_reference" | "pool" };
+  skipped: SourcePinningSkipped[];
+  regionAxis?: {
+    source: "legacy_default" | "primary" | "fallback" | "domestic_kr";
+    sourceLabel?: string | null;
+    taxonomy: string;
+    taxonomyVersion: string;
+    labelMap?: Record<string, string>;
+  };
+  segmentAxis?: {
+    source: "primary" | "fallback" | "national_uniform" | "legacy_fallback";
+    sourceLabel?: string;
+    taxonomy: string;
+    taxonomyVersion: string;
+    labelMap?: Record<string, string>;
+  };
+  segmentSource?: {
+    label: string;
+    url?: string | null;
+    rankPosition: number;
+    sharesRaw: Record<string, number>;
+    sharesNormalized: Record<string, number>;
+    cagrs: Record<string, number>;
+    sumPct: number;
+    taxonomyVersion?: string;
+    map?: Record<string, string>;
+  } | null;
+  coherence?: {
+    status: "pass" | "fail" | "not_applicable";
+    checkYear?: number;
+    alternateYears?: Array<{ year: number; gComp: number; gImplied?: number }>;
+    primarySizeAtY?: number;
+    projectedAtY?: number;
+    gComp?: number;
+    gImplied?: number;
+    primaryCagr?: number;
+    gapPpPerYear?: number;
+    impliedGapPpPerYear?: number;
+    tolerancePp?: number;
+    levelBand?: { upperPct: number; lowerPct: number; clampedFloor?: boolean };
+    basis?: "composition" | "cagr_only";
+    compositionOrigin?: "primary" | "segment_source";
+    reason?: string;
+  };
+  waiver?: {
+    actor: string;
+    reason: string;
+    at: string;
+    decId: string;
+    scope: "source_coherence" | "reference_conflict" | "country_reconciliation";
+    expiresAt?: string;
+  } | null;
+  waived?: boolean;
+  degradation?: { code: string; detail: string };
+  countryCapture?: {
+    status: "captured" | "not_applicable" | "failed";
+    capturedRows: number;
+    mappedLabels: number;
+    unresolvedLabels: number;
+    reconciliation: "pass" | "fail" | "not_applicable";
+    capturedVersionId?: string;
+    capturedAt?: string;
+  } | null;
+  asOf: string;
+}
+
 export interface SizingMatrix {
   industryLabel: string;
   provenance: "frozen-research" | "llm-estimate";
+  /** Market geography axis (D-17): absent/null = legacy global + explicit notice. */
+  marketGeography?: MarketGeography | null;
+  /** Domestic growth mode (D-26): segmented | national_uniform | none. */
+  domesticGrowthMode?: "segmented" | "national_uniform" | "none";
+  /** Pinned nearest primary source (D-P1). */
+  primarySource?: PrimarySourcePayload;
+  /** Single-source pinning record (D-P1–D-8, R-3). */
+  sourcePinning?: SourcePinningPayload;
+  /** Sourced-external cell provenance (F-4 CAGR_RANGE carve-out). */
+  cagrSourceStatus?: Record<string, Record<string, "sourced_external" | "derived" | "llm">>;
   /** Wave C-3 (D-2): true when any pipeline step was filled by deterministic synthesis (LLM off/failed). Caps data confidence at C. */
   synthesized?: boolean;
   /** 외부 참조 규모 일치 (선택) — 위 ExternalReferenceMatch 계약. */
@@ -467,6 +660,8 @@ export interface SizingMatrix {
     topDownCagr: number;
     tolerance: string;
     source?: { label: string; url?: string; origin: "user" | "web_research" | "llm_prior" };
+    /** Typed consistency warnings (R-13). */
+    warnings?: ConsistencyWarning[];
   };
   externalForecast?: ExternalForecastGap;
   crossValidation: CrossValidationClaim[];
@@ -485,6 +680,14 @@ export interface SizingMatrix {
   demandPipeline?: DemandPipelineEntry[];
   /** 규제 환경 비교 — 관할권×항목 (선택). */
   regulatoryComparison?: RegulatoryComparisonEntry[];
+  /** Foreign regulators affecting Korean persons — global-only collection (R-12). */
+  regulatoryGlobalNotes?: RegulatoryGlobalNote[];
+  /** Section-scope summary for new runs (§7.8). */
+  sectionScopes?: {
+    competitive?: SectionScope;
+    demandPipeline?: SectionScope;
+    regulatoryComparison?: SectionScope;
+  };
   /** 섹션별 신뢰도 등급 (선택). */
   sectionConfidence?: SectionConfidenceEntry[];
   /** Kill criteria 제안 목록 (선택, 분석가 검토용). */
@@ -625,7 +828,17 @@ export function checkBandOverride(
 // 허용 오차의 뜻은 "반올림·재정합이 남길 수 있는 최대 오차"이고 그보다 큰 차이는
 // 반올림이 아니라 결함이다(design §4.2).
 
-export type ConsistencyViolationCode = "WEIGHT_SUM" | "MIX_SUM" | "CELL_SUM" | "REGION_SHARE" | "CAGR_RANGE";
+export type ConsistencyViolationCode =
+  | "WEIGHT_SUM"
+  | "MIX_SUM"
+  | "CELL_SUM"
+  | "REGION_SHARE"
+  | "CAGR_RANGE"
+  | "SOURCE_COHERENCE"
+  | "COUNTRY_RECONCILIATION"
+  | "SCOPE_COHERENCE"
+  | "SECTION_SCOPE"
+  | "PIN_ANCHOR_MISMATCH";
 
 export interface ConsistencyViolation {
   code: ConsistencyViolationCode;
@@ -633,6 +846,20 @@ export interface ConsistencyViolation {
   segment?: string;
   /** 숫자가 들어간 사람이 읽을 문장 (한국어 — 서버 저장·422 응답 공통 문구). */
   detail: string;
+}
+
+/** Typed non-blocking consistency warning (R-13, D-23). */
+export interface ConsistencyWarning {
+  code:
+    | "cagr_range_sourced"
+    | "korea_presence_unverified"
+    | "global_competitor_unverified"
+    | "scope_unrecorded_competitive"
+    | "regulatory_global_note_out_of_scope"
+    | "horizon_mismatch";
+  detail: string;
+  section?: string;
+  row?: string;
 }
 
 /** 결정 3 점검의 허용 오차 — 파이프라인·seed 422 응답이 같은 값을 보여주기 위한 단일 출처.
@@ -790,10 +1017,28 @@ export function detectUniformFallback(
  * 유한하지 않은 셀(NaN·문자열)은 regionTotal이 NaN을 퍼뜪므로 결함이다 — 기준선 셀은
  * CELL_SUM, CAGR은 CAGR_RANGE로 보고하고 그 숫자 검사들은 생략한다(무의미한 합계 방지).
  */
-export function checkMatrixConsistency(
-  m: Pick<SizingMatrix, "regions" | "baseline2026" | "cagrBase" | "anchor" | "segments">,
-): ConsistencyViolation[] {
+type ConsistencyMatrixInput = Pick<SizingMatrix, "regions" | "baseline2026" | "cagrBase" | "anchor" | "segments"> & {
+  cagrSourceStatus?: Record<string, Record<string, string>>;
+  sourceStatus?: Record<string, Record<string, string>>;
+  cellSourceStatus?: Record<string, Record<string, string>>;
+};
+
+function isSourcedExternalCagrCell(m: ConsistencyMatrixInput, region: string, segment: string): boolean {
+  for (const table of [m.cagrSourceStatus, m.sourceStatus, m.cellSourceStatus]) {
+    if (!table) continue;
+    const v = table[region]?.[segment];
+    if (v === "sourced_external") return true;
+    if (v && typeof v === "object" && (v as { sourceStatus?: string }).sourceStatus === "sourced_external") return true;
+  }
+  return false;
+}
+
+export function checkMatrixConsistencyDetailed(m: ConsistencyMatrixInput): {
+  violations: ConsistencyViolation[];
+  warnings: ConsistencyWarning[];
+} {
   const violations: ConsistencyViolation[] = [];
+  const warnings: ConsistencyWarning[] = [];
   const regions = m.regions ?? [];
   const axis = (m.segments ?? SEGMENTS).map((s) => s.code);
   const tol = consistencyTolerances(regions.length, axis.length);
@@ -877,12 +1122,23 @@ export function checkMatrixConsistency(
           detail: `CAGR이 유한한 수가 아님(${String(v)})`,
         });
       } else if (v < 0 || v > 0.25) {
-        violations.push({
-          code: "CAGR_RANGE",
-          region: r.code,
-          segment: seg,
-          detail: `CAGR ${fmt(v)} ${v < 0 ? "< 0" : "> 0.25"}`,
-        });
+        // F-4 carve-out: an external segment source's published CAGR is never
+        // blocked or silently widened — warn `cagr_range_sourced` instead. The
+        // global range stays unchanged for derived/composed cells.
+        if (isSourcedExternalCagrCell(m, r.code, seg)) {
+          warnings.push({
+            code: "cagr_range_sourced",
+            detail: `${r.code}/${seg}: sourced external CAGR ${fmt(v)} outside [0, 0.25]`,
+            row: `${r.code}/${seg}`,
+          });
+        } else {
+          violations.push({
+            code: "CAGR_RANGE",
+            region: r.code,
+            segment: seg,
+            detail: `CAGR ${fmt(v)} ${v < 0 ? "< 0" : "> 0.25"}`,
+          });
+        }
       }
     }
   }
@@ -895,9 +1151,9 @@ export function checkMatrixConsistency(
       code: "CELL_SUM",
       detail: `앵커가 0 이하이거나 유한한 수가 아님(${String(anchorTotal)}) — 셀 합계·점유율 검증 불가`,
     });
-    return violations;
+    return { violations, warnings };
   }
-  if (!cellsFinite) return violations;
+  if (!cellsFinite) return { violations, warnings };
 
   if (Math.abs(cellTotal - anchorTotal) > tol.cellSum) {
     violations.push({
@@ -918,7 +1174,11 @@ export function checkMatrixConsistency(
       });
     }
   }
-  return violations;
+  return { violations, warnings };
+}
+
+export function checkMatrixConsistency(m: ConsistencyMatrixInput): ConsistencyViolation[] {
+  return checkMatrixConsistencyDetailed(m).violations;
 }
 
 // ── 세그먼트 축 정합 (design §6.4 (가) — 결정 3 점검에 합쳐지는 일곱 번째 항목) ──
@@ -1135,6 +1395,20 @@ const isCellTable = (v: unknown): v is Record<string, Record<string, unknown>> =
  * 평균으로 되돌아가지 않는다(방법을 바꾸고 라벨을 두면 거짓이 된다). 계산은
  * 전정밀이고 표시 반올림은 호출자가 한다.
  */
+// S1 single-source pinning / section scope pure validators live in dedicated
+// pure modules; re-exported here so pipeline, seed and corrections import one place.
+export {
+  checkPrimarySourceCoherence,
+  checkCountryReconciliation,
+  checkMatrixPinningGates,
+  checkReferenceCoherence,
+  compareCandidates,
+  selectPrimarySource,
+  resolveAnchor2026,
+  compositionCagr as computeCompositionCagr,
+} from "./market-pinning.ts";
+export { checkSectionScope, normalizeJurisdictions, carveInComplete } from "./section-scope.ts";
+
 export function weightedMeanCagrOfCells(
   matrix:
     | {
