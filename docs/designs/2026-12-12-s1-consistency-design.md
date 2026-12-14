@@ -992,6 +992,60 @@ cagrBase" 제안으로 제시될 수 있다. → 조각 1에서 고친다: 세�
   안내를 맡는다 — 문면의 코드 이름을 화면에 그대로 띄우려면 별도 카탈로그 키가 필요하고, 그것은 이 조각의
   범위가 아니다.
 
+**구현 기록 — 사람이 입력하는 축 사상 (2026-12-14, PR #1153).** §6.8 지연 ⑥("세그먼트 축
+변경 도구(옛→새 사상을 사람이 입력)")을 착지했다. 위 표의 분할·병합 행이 요구한 "자동 사상은 하지
+않는다"를 도구로 만든 것이고, 참조를 옮기는 주체는 **사람의 진술** 하나뿐이다.
+
+- **입력.** `POST /api/market-overview/analyses/{id}/segment-remap`(+`/preview`). 본문은
+  `{from_version_no, to_version_no, mapping: [{from, to}], unmapped_policy?}`. `from`은 저장된
+  참조가 유효했던 축의 버전, `to`는 새 축의 버전이다. **사상은 배열이다** — JSON 객체는 같은 키를
+  파서가 조용히 접으므로 "한 옛 코드를 두 번 사상"을 잡을 수 없고, 잡지 못하면 분할이 조용히
+  한쪽으로 접힌다.
+- **거부(두 축에 비추어 유도되지 않는 것 전부).** 봉투 코드는 `invalid_request` 하나이고, 어느 검사가
+  걸렸는지는 `error.details.reason`이 말한다(카탈로그는 기존 코드로 끝난다 — 새 코드를 만들지 않았다):
+  `unknown_from_code`(옛 코드가 `from` 축에 없음), `unknown_to_code`(새 코드가 `to` 축에 없음),
+  `duplicate_from_code`(한 옛 코드를 두 번 — **분할은 코드→코드 사상으로 표현되지 않는다**. 코드 하나가
+  둘이 되는 일은 기계가 정할 수 없고, 정하면 조용히 틀린 수치가 된다. 분할은 사람이 그 행을 편집기에서
+  다시 고르는 일이다), `invalid_mapping`(배열이 아님·빈 값·빈 배열), `invalid_version`(정수 아님·같은
+  버전), `unknown_version`(이 분석의 버전이 아님), `segment_axis_unreadable`(축을 말할 수 없는 버전 —
+  여기서는 축이 요청의 대상이므로 #1149 게이트의 "말할 수 없는 축은 거부하지 않는다"와 반대로 거부한다),
+  `invalid_unmapped_policy`, `unmapped_segment_codes`, `nothing_to_remap`,
+  `legacy_reference_not_rewritable`, `result_off_axis`.
+  정상 병합(두 옛 코드 → 한 새 코드)은 정당하다(결과 목록에서 첫 자리만 남는다).
+- **옮기는 곳은 §6.4 표의 저장 참조 두 곳뿐이다** — `target_scope_segment.code`,
+  `entry_market_step.segment_tags_json`. **저장된 매트릭스와 그 셀 키·믹스·`cagrBase`·
+  `bandOverrides`는 다시 쓰지 않는다**: 매트릭스는 그 버전의 것이고 축은 재분석·`seed`로만 바뀐다
+  (같은 절 "보정 API로 축을 바꾸려 함 → 막는다"의 연장). 고정(`opportunity.sizing_version_id`)도
+  바꾸지 않는다 — 대상은 `to` 버전에 **이미 고정된** 기회뿐이라 결과가 그 버전의 축 안에 있다.
+  `chain_node_sensitivity.segment_code`는 버전에 묶이지 않은 자유 텍스트 시드 데이터라 대상이 아니다.
+  ADR-0181의 **동결 JSON 열**도 다시 쓰지 않는다: 그 열에서만 읽히는 낡은 참조가 있으면 400(사유
+  `legacy_reference_not_rewritable`)으로 막고, 사람이 그 화면에서 한 번 저장해 참조를 FK 테이블로
+  옮기게 한다(그 저장은 #1149 게이트를 탄다).
+- **사람의 진술이 기본값을 이긴다.** 이미 새 축 위에 있는 코드는 **사상이 없으면** 손대지 않고,
+  사상이 있으면 옮긴다 — 축에 남은 두 코드를 합치는 일(`a, b → a`)을 표현하는 유일한 방법이다.
+  자기 자신으로의 사상(`a → a`)은 이동이 아니라 아무 행도 만들지 않는다.
+- **미매핑은 조용히 버려지지 않는다.** 정책이 없으면 미해결 목록과 함께 400(사유
+  `unmapped_segment_codes`, 아무것도 쓰지 않는다). `unmapped_policy: "drop"`을 **명시**했을 때만 버려지고, 버린 코드 목록이
+  기록에 남는다. 조용한 버리기는 표현 자체가 없다.
+- **미리보기 → 적용, 계산은 하나.** 두 라우트가 같은 준비(`lib/segment-remap-request.ts`)와 같은 순수
+  계획기(`lib/segment-remap.ts`)를 쓴다(§5.5 규칙 2와 같은 이유). 미리보기는 부작용이 없고, 미해결·
+  동결 참조는 4xx가 아니라 200 + `can_apply: false`로 돌려준다(사람이 목록을 읽고 결정한다). 화면은
+  사상이 바뀌면 미리보기를 지우고 적용 버튼을 다시 잠근다.
+- **쓰기는 트랜잭션 하나다.** 참조 쓰기 + `segment_axis_remap` 기록(누가·언제·사상·버린 코드·행별
+  변경) + 감사 행(영향받은 **기회마다** `opportunity_segment_reference.remap`, 분석 한 건
+  `market_sizing_analysis.segment_remap`)이 함께 커밋되거나 함께 사라진다. 적용 **전에** 결과가 새 축
+  안에 있는지 #1149와 같은 술어(`checkSegmentReferences`)로 확인하고, 하나라도 밖이면 400(사유
+  `result_off_axis`)으로 거부한다.
+- **화면.** 낡은 참조 안내가 이미 있는 두 자리(② 대상 범위 편집기, ③ 진입시장 패널)에 손잡이를 두고,
+  도구 자체는 흐름 부모(`EntryMarketFlow`)가 한 번만 그린다 — 분석 하나에 대한 적용이므로 같은
+  분석의 두 화면이 서로 다른 사상을 열 수 있으면 안 된다.
+- **설명 가능성.** 저장된 참조 옆에 그 이동의 출처가 남는다: `entry_market-derivation` GET의
+  `segment_references.last_remap`이 마지막 적용(사상·버린 코드·적용자·시각)을 싣고, 패널이
+  "축 사상(v3 → v4)으로 옮겼습니다"라고 말한다. 기계가 지어낸 이동과 사람의 진술을 구분한다.
+- **남긴 경계.** 분할은 이 도구로 표현되지 않는다(편집기에서 행을 다시 고른다). `to` 버전에 고정되지
+  않은 기회와 동결 JSON 열만 가진 기회는 손대지 않는다. 사상 키가 저장된 참조와 한 번도 만나지 않으면
+  미리보기가 `unused_from`으로 알린다(해롭지만 사람이 알아야 한다).
+
 **형제 점검 `checkSegmentReferences`** (결정 3의 점검과 나란히, `lib/market-sizing.ts` 또는 그 옆의 순수
 모듈):
 
@@ -1088,7 +1142,7 @@ export function checkSegmentReferences(stored: readonly string[], axis: Readonly
 | 조각 | 내용 |
 |---|---|
 | **결정 5의 조각 1 (먼저 — 유용한 첫 조각)** | ① 전파 항목 테이블 + 보정 시 항목 생성(깊이 1·2, 방향별 성격) ② 목록 칩 `연계 산업 변경 — 반영 필요` + 보고서 전파 패널(원점·앞뒤 값·깊이·관계) ③ 패널의 단건 재분석(기존 `/rerun` + `propagation_item_id`)과 사유 있는 "무시" ④ 재분석 저장 시 항목 `done` + 깊이 2 이하 다음 항목(사슬) ⑤ `checkSegmentAxis`를 결정 3에 합침 ⑥ `checkSegmentReferences` 읽기 때 표시 ⑦ `deriveGrowthProposal` 결함 수정 |
-| **지연 (더 큼)** | ① 일괄 반영 작업 제출·작업 상태 화면 — **착지(§10.9)** ② 핸들러 조건부 잠금·멱등 재시도 — **착지(§10.9)** ③ 배치 산업 수 상한·비용 상한 — **착지(§10.9)** ④ LLM 429 처리·차단기 — **착지(§10.9)** ⑤ ~~대상 범위 세그먼트 코드 검증~~ **착지(2026-12-14, PR #1149 — §6.4 구현 기록)** ⑥ 세그먼트 축 변경 도구(옛→새 사상을 사람이 입력) — **범위 밖(미착지)** ⑦ "보정 전 생성" 산출물 표시 — 착지(§10.8) |
+| **지연 (더 큼)** | ① 일괄 반영 작업 제출·작업 상태 화면 — **착지(§10.9)** ② 핸들러 조건부 잠금·멱등 재시도 — **착지(§10.9)** ③ 배치 산업 수 상한·비용 상한 — **착지(§10.9)** ④ LLM 429 처리·차단기 — **착지(§10.9)** ⑤ ~~대상 범위 세그먼트 코드 검증~~ **착지(2026-12-14, PR #1149 — §6.4 구현 기록)** ⑥ ~~세그먼트 축 변경 도구(옛→새 사상을 사람이 입력)~~ **착지(2026-12-14, PR #1153 — §6.4 구현 기록·§10.10)** ⑦ "보정 전 생성" 산출물 표시 — 착지(§10.8) |
 
 **조각 1을 먼저 내는 이유**: 사용자 발화의 핵심 — "한 산업이 바뀌면 연결된 산업도 바뀌어야 한다" — 은
 알림과 사람의 갱신으로 조각 1에서 성립한다. 숫자를 자동으로 다시 쓰는 경로가 코드에 없으므로(§6.2)
@@ -1638,4 +1692,42 @@ $0.3B~$200B, n 1~12, s 1~8, 11,200건)에서도 0건이다. 이 항의 증가분
 24건(`sizing-propagation-batch` 10 · `sizing-propagation-batch-render` 6 · `execution-job-rerun-lock` 8)
 통과, `sizing-propagation`·`sizing-propagation-render`·`execution-jobs`·`openapi`·`error-messages` 회귀
 통과, `biome check` 새 오류 0, `lint:i18n`·`validate:language`·`design-lint`·`audit.ts`·
+`audit.ts --spec-check`·`db:prisma-check` 통과, Prisma 투영 재생성(ADR-0211).
+
+### 10.10 구현 기록 — 사람이 입력하는 세그먼트 축 사상 (2026-12-14, PR #1153)
+
+§6.8 지연 조각 ⑥을 착지했다. §6.4의 구현 기록(위, "사람이 입력하는 축 사상")이 계약이고, 여기는
+무엇이 어디에 생겼는지만 남긴다. ⑥은 **⑤(쓰기 거부, PR #1149) 위에 서는** 조각이다: ⑤가 "낡은 참조를
+그대로 다시 쓰는 것"을 막고, ⑥은 "낡은 참조를 사람의 사상으로 새 축 위에 올리는 길"을 연다.
+
+| 항목 | 구현 | 확장인가 추가인가 | 고정한 테스트 |
+|---|---|---|---|
+| 사상 입력·검증 | `lib/segment-remap.ts` — `validateSegmentRemapMapping`(순수). 입력은 `[{from,to}]` **배열**(객체는 중복 키를 접어 분할을 숨긴다). 거부는 봉투 `400 invalid_request` + `details.reason` 12종: `unknown_from_code`·`unknown_to_code`·`duplicate_from_code`(분할)·`invalid_mapping`·`invalid_version`·`unknown_version`·`segment_axis_unreadable`·`invalid_unmapped_policy`·`unmapped_segment_codes`·`nothing_to_remap`·`legacy_reference_not_rewritable`·`result_off_axis` | **추가** — 새 순수 모듈 | `segment-axis-remap.test.ts` "validateSegmentRemapMapping …"(8건) |
+| 계획(미리보기와 적용이 공유) | `planSegmentRemap` — 옮길 행·미해결·버림·동결 참조·이미 축 위 코드 수·사상 미사용 키·적용 후 위반을 한 번에 계산. 트랜잭션·시간·DB를 모른다 | **추가** | "planSegmentRemap — …"(4건) |
+| 라우트 2개 | `POST /api/market-overview/analyses/[id]/segment-remap`(적용)·`…/preview`(쓰기 없음). 공통 앞단 `lib/segment-remap-request.ts`(인증·human-only·본문·버전·축·사상) | **추가** — `corrections`/`corrections/preview`와 같은 2라우트 모양 | "미리보기 — 부작용 없음", "적용 — …" |
+| 쓰기 | 참조 두 곳만: `target_scope_segment`(정렬된 목록 재작성 — 병합이 `UNIQUE(scope_id, code)`와 부딪히지 않게), `entry_market_step.segment_tags_json`(빈 결과는 NULL) | **확장** — 0151 테이블의 기존 행 | "옮겨진 참조 — 순서 보존 …" |
+| 기록 | `segment_axis_remap`(마이그레이션 `0210`) — 분석·두 버전·사상·버린 코드·정책·행별 변경·적용자·시각 | **추가**(마이그레이션) | "기록 — 누가 어떤 사상을 …" |
+| 감사 | 기회마다 `opportunity_segment_reference.remap`(대상에 재매핑 id), 분석 한 건 `market_sizing_analysis.segment_remap` — 참조 쓰기와 **같은 트랜잭션** | **확장** — `appendAudit`(ADR-0012) | "감사: 기회마다 한 행 + 분석 한 행" |
+| 안전 | 적용 전 결과가 새 축 안인지 `checkSegmentReferences`로 확인(400 + 사유 `result_off_axis`). 중간 실패는 아무것도 남기지 않는다 | **확장** — #1149와 같은 술어 | "적용 결과는 #1149 쓰기 게이트를 통과한다", "중간 실패는 …" |
+| 화면 | `SegmentRemapDialog`(미리보기→적용, 사상이 바뀌면 미리보기 무효). 손잡이는 낡은 참조 안내가 있는 두 자리(② 대상 범위 편집기, ③ 진입시장 패널)에, 도구는 `EntryMarketFlow`가 한 번만 그린다 | **추가** — 새 컴포넌트 + 두 안내에 버튼 | `segment-remap-dialog-render.test.ts`(ko·en 2건) |
+| 설명 가능성 | `entry-market-derivation` GET의 `segment_references.last_remap`(additive) + 패널 문장 | **확장** — 기존 GET에 추가 필드 | "같은 to 버전에 대한 마지막 기록을 읽는다" |
+
+**구현자가 선언하고 기록하는 판단 4건**
+
+1. **사상이 기본값을 이긴다(병합 표현).** 이미 새 축 위에 있는 코드도 **명시 사상이 있으면** 옮긴다.
+   그래야 "축에 남은 두 코드를 하나로 합친다"가 표현된다. 사상이 없으면 손대지 않는다(그것이 요구된
+   "이미 새 축 위인 행은 그대로"다). 자기 자신으로의 사상은 이동이 아니다.
+2. **분할은 표현 불가로 거부한다.** 한 옛 코드를 두 번 사상하는 입력이 곧 분할이고, 코드 하나가 둘이
+   되는 일은 기계가 정할 수 없다(§6.4 분할·병합 행). 도구는 그 경우를 400으로 세우고, 사람이 편집기에서
+   행을 다시 고르게 한다.
+3. **동결 JSON 열은 422로 막는다.** `target_scope_json`/`entry_market_derivation_json`에서만 읽히는
+   낡은 참조는 다시 쓸 수 없다(ADR-0181 조건부 동결). 조용히 넘어가면 "옮겼다"고 말하면서 실제로는
+   낡은 채로 남는다 — 그래서 적용 전체를 세우고 그 기회를 이름으로 알린다.
+4. **도구는 흐름 부모가 한 번만 그린다.** 같은 분석의 두 화면(대상 범위 편집기·진입시장 패널)이 서로
+   다른 사상을 동시에 열면 어느 쪽이 적용됐는지 화면이 말할 수 없다. 손잡이는 두 곳, 인스턴스는 하나.
+
+**착지 전 실행(2026-12-14)**: `bunx tsc --noEmit` 0, `typecheck-baseline` 새 오류 0, 새 테스트 2파일
+29건(`segment-axis-remap` 27 · `segment-remap-dialog-render` 2) 통과, 회귀(`sizing-segment-refs`·
+`target-scope`·`entry-market-*`·`s9-depth-routes`·`security`·`openapi`·`mcp-stage-tools`) 통과,
+`biome check` 새 오류 0, `lint:i18n`·`validate:language`·`design-lint`·`audit.ts`·
 `audit.ts --spec-check`·`db:prisma-check` 통과, Prisma 투영 재생성(ADR-0211).

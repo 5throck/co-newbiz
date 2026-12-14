@@ -65,6 +65,7 @@ export function TargetScopeEditor({
   lastValidVersionNo,
   disabledReason,
   onSaved,
+  onOpenSegmentRemap,
 }: {
   opportunityId: string;
   canAct: boolean;
@@ -80,6 +81,9 @@ export function TargetScopeEditor({
   lastValidVersionNo?: number | null;
   disabledReason: string | null;
   onSaved: (saved: TargetScope) => void | Promise<void>;
+  /** 세그먼트 축 사상 도구를 여는 손잡이(design §6.4, §6.8 지연 ⑥) — 낡은 코드를
+   *  보고 있는 사람이 그 자리에서 옛→새 사상을 적을 수 있게 한다. */
+  onOpenSegmentRemap?: (() => void) | null;
 }) {
   const tr = useTranslations();
   const t = useTranslations("components.targetScope.editor");
@@ -264,6 +268,18 @@ export function TargetScopeEditor({
           </p>
         );
       })()}
+      {/* 낡은 코드를 보고 있는 사람에게 도구를 그 자리에서 연다 — 코드를 다시
+          고르는 일과 같은 화면에서 끝나야 한다(§6.4 분할·병합 행). */}
+      {onOpenSegmentRemap && canAct && (
+        <button
+          type="button"
+          className="btn-ghost btn-sm mb-2"
+          onClick={onOpenSegmentRemap}
+          data-testid="target-scope-open-remap"
+        >
+          {t("remapAction")}
+        </button>
+      )}
       {error && (
         <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-1">
           {error}
