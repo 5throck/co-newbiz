@@ -35,23 +35,27 @@ Two decimals is a **display** rule only. Stored values, threshold comparisons, a
 
 ## One constant, one helper
 
-`PCT_DECIMALS = 2` is exported from the shared formatting utility (`app/web-next/lib/format.ts`), together with the one helper that formats a percentage. Every percentage on every screen goes through that helper.
+The shared formatting utility (`app/web-next/lib/format.ts`) exports `PCT_DECIMALS = 2`, `PCT_EMPTY` (the em dash a missing percentage renders as), and the two helpers that format a percentage. Every percentage on every screen goes through them.
 
 - No call site writes `toFixed(1)`, `toFixed(2)`, or its own `Math.round(x * 100) / 100` in front of a percentage. A call-site precision literal is what produced the mixed-precision screens this rule removes.
-- The helper takes a **ratio** (`0.0584`), the shape the database stores. A field already stored in percentage points (`5.84`) is converted to a ratio before the call; that conversion is a unit step at the call site, not a precision choice.
+- The helper is `formatPct(value, { unit, signed, suffix })`. `unit` states which convention the stored value uses:
+  - `unit: "ratio"` (the default) is the fraction the database usually stores — `0.0584` → `5.84%`, scaled ×100 by the helper.
+  - `unit: "percent"` is a value already in percentage points — `5.84` → `5.84%`, formatted as given.
+- **The unit is always stated, never guessed.** The stored data carries both conventions — computed ratios (weights, mixes, CAGR bases, scenario bands) are fractions, while most stored `*_pct` fields are percentages — so the caller says which it holds. Choosing the wrong one prints `0.06%` for `5.84%`, or `584.00%`, a hundred-fold error that no reader can spot as a unit mistake. State the convention in a one-line comment at the conversion point when it is not obvious from the identifier.
+- `pctPoints(value, { unit, signed })` is the same helper with the `%p` suffix, for a difference between two percentages. `suffix: ""` exists for the case where a translation string already carries the unit; `signed: true` prefixes `+` on positive values.
 - If a second precision is ever needed for a technical reason, it is added as a second named constant next to `PCT_DECIMALS` with a stated reason — never as a literal at the call site. No such constant exists today.
 
 ## Worked examples
 
-| Input | Role | Rendered |
-|---|---|---|
-| `0.0584` | CAGR (ratio) | `5.84%` |
-| `16.6667` | segment share, already in percentage points | `16.67%` |
-| `4` | calibration figure | `4.00%` |
-| `1.4487` | gap between two estimates | `1.45%` |
-| `0.423` | deviation stated as a difference | `0.42%p` |
-| `-0.0004` | a value that rounds to zero | `0.00%` — never `-0.00%` |
-| `null` | missing | `—` |
+| Input | Role | Call | Rendered |
+|---|---|---|---|
+| `0.0584` | CAGR (ratio) | `formatPct(0.0584)` | `5.84%` |
+| `16.6667` | segment share, already in percentage points | `formatPct(16.6667, { unit: "percent" })` | `16.67%` |
+| `4` | calibration figure (percent) | `formatPct(4, { unit: "percent" })` | `4.00%` |
+| `1.4487` | gap between two estimates (percent) | `formatPct(1.4487, { unit: "percent" })` | `1.45%` |
+| `0.423` | deviation stated as a difference | `pctPoints(0.423)` | `0.42%p` |
+| `-0.0004` | a value that rounds to zero | `formatPct(-0.0004)` | `0.00%` — never `-0.00%` |
+| `null` | missing | `formatPct(null)` | `—` |
 
 Note the third and last rows: `4` renders as `4.00%`, not `4%`, and a value that rounds to zero renders without a negative sign.
 
@@ -97,7 +101,7 @@ Units stay in the column header or caption (`CAGR (%)`, `비중 (%)`) rather tha
 The decimal marker stays `.` in both shipped locales.
 
 - The catalogues are `ko` and `en` only (`app/web-next/i18n/config.ts`, `locales = ["ko", "en"]`); both conventions use `.` as the decimal marker and `,` as the thousands separator. No shipped locale uses a decimal comma.
-- Two existing screens confirm it. S1 market sizing renders a CAGR through `toFixed(1)` and pins `6.2%` in `tests/unit/cagr-composite-basis.test.ts:170`. The S8 valuation path writes a growth rate into its factor note (`app/web-next/lib/synergy-score.ts:121`) and pins `성장률 6.9%` in `tests/unit/synergy-rescore.test.ts:194`. Both are dot decimals.
+- Two screens confirm it. S1 market sizing pins a CAGR in `tests/unit/cagr-composite-basis.test.ts`, and the S8 synergy factor note (`app/web-next/lib/synergy-score.ts`) pins its growth rate in `tests/unit/synergy-rescore.test.ts`. Both render through this helper, so both emit a dot decimal — the helper fixes the count of decimals, and the locale would fix the separator.
 - `formatPercent` in `app/web-next/lib/format.ts` renders through `Intl` with the locale's BCP 47 tag, so a future locale that uses a decimal comma (`de`, `fr`, `es` in the 16-locale baseline) would render `5,84%` **without any code change**. That is correct behaviour, not a violation of this rule: the rule fixes the number of decimals, and the locale fixes the separator.
 
 So: do not hard-code the separator. Let the formatter emit it. The rule to enforce is the count of decimals, which is the same in every locale.
@@ -128,6 +132,7 @@ Applying `PCT_DECIMALS` to any of the above is over-application, not diligence.
 |---|---|
 | Two-decimal rule and its scope | Decider ruling, 2026-12-14 |
 | Mixed precision before the rule | `app/web-next/components/stages/market/` call sites (`toFixed(1)` beside `toFixed(2)` on the same screen) |
-| Decimal marker `.` in shipped locales | `app/web-next/i18n/config.ts` (`locales = ["ko", "en"]`), `app/web-next/lib/format.ts` (`formatPercent`), the two pinned test assertions cited above |
+| One helper, `unit` stated by the caller | `app/web-next/lib/format.ts` (`PCT_DECIMALS`, `PCT_EMPTY`, `formatPct`, `pctPoints`); reconciliation of this guideline with that signature, 2026-12-14 |
+| Decimal marker `.` in shipped locales | `app/web-next/i18n/config.ts` (`locales = ["ko", "en"]`), `app/web-next/lib/format.ts` (`formatPercent`), the two pinned test suites cited above |
 | Em dash for missing values | Existing screen convention (`—` for absent figures); `0%` would assert a measurement that did not happen |
 | Tabular figures | `app/web-next/app/styles.css` (`.col-num`, `tabular-nums`), component catalogue's table-alignment rule |

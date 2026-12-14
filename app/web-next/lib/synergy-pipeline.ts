@@ -11,6 +11,7 @@
 import type { Database } from "bun:sqlite";
 import { ulid } from "../../../db/lib/ulid.ts";
 import { completeOrFallback, isLlmConfigured } from "./llm.ts";
+import { formatPct } from "./format.ts";
 import { parseGapRegister, summarizeGap } from "./capability-gap.ts";
 import { persistGapRegister } from "./capability-register-write.ts";
 import { isWebResearchConfigured, researchSources, type WebSource } from "./web-research.ts";
@@ -450,7 +451,7 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
     marketSummaries
       .map(
         (m) =>
-          `${m.industry}: CAGR ${m.cagrLabel}${m.gapPct !== null ? `, 외부 전망 대비 격차 ${m.gapPct > 0 ? "+" : ""}${m.gapPct}%` : ""}${m.newDrivers.length ? `, 신규 드라이버: ${m.newDrivers.join("/")}` : ""}`,
+          `${m.industry}: CAGR ${m.cagrLabel}${m.gapPct !== null ? `, 외부 전망 대비 격차 ${formatPct(m.gapPct, { unit: "percent", signed: true })}` : ""}${m.newDrivers.length ? `, 신규 드라이버: ${m.newDrivers.join("/")}` : ""}`,
       )
       .join("\n") || "(완료된 시장분석 없음)";
   // ADR-0090 — 연결 기회 컨텍스트

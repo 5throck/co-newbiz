@@ -171,7 +171,7 @@ describe("AI calibration draft reads the live capability register (Amendment 202
     // Live blend of the register the human has judged (75/100 보유율, 100%
     // 필수 충족율 → 88), with the shared note strings.
     expect(prompt).toContain("- 필요 역량 충족도: 88/100");
-    expect(prompt).toContain("필요 역량 2건 중 판정 2건 — 보유율 75%, 필수 충족율 100%");
+    expect(prompt).toContain("필요 역량 2건 중 판정 2건 — 보유율 75.00%, 필수 충족율 100.00%");
     // The stored pre-judgement snapshot must not reach the prompt.
     expect(prompt).not.toContain("60/100");
     expect(prompt).not.toContain("저장 스냅샷 노트");

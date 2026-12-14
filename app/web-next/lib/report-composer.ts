@@ -6,7 +6,7 @@
 // textarea prefills. Deterministic only — the draft is PROPOSAL text; the
 // human edits and owns what gets saved.
 import type { Database } from "bun:sqlite";
-import { formatInteger } from "./format.ts";
+import { formatInteger, formatPct } from "./format.ts";
 import { findAdoptedCase, listBusinessCases, type BusinessCaseView, type StaleReason } from "./business-case.ts";
 import { ddCompletionSummary } from "./dd-checklist-tailor.ts";
 import { evaluateProcess, latestGateDecisions, type GateId } from "./process-flow.ts";
@@ -27,7 +27,7 @@ export interface ComposedReport {
   stale: StaleReason | null;
 }
 
-const pct = (v: number | null | undefined): string => (typeof v === "number" ? `${(v * 100).toFixed(1)}%` : "—");
+const pct = (v: number | null | undefined): string => (typeof v === "number" ? formatPct(v) : "—");
 const num = (v: number | null | undefined): string => (typeof v === "number" ? formatInteger(Math.round(v)) : "—");
 
 export function composeProjectReport(
@@ -76,7 +76,7 @@ export function composeProjectReport(
       if (sP50 !== null && aP50 !== null && aP50 !== 0) {
         const diff = aP50 - sP50;
         lines.push(
-          `- 관점 비교: ${sibling.variant === "historical" ? "과거 기반" : "시장 기반"} p50 ${num(sP50)} — 채택 관점 대비 ${diff >= 0 ? "+" : ""}${num(diff)} (${((diff / Math.abs(aP50)) * 100).toFixed(1)}%)`,
+          `- 관점 비교: ${sibling.variant === "historical" ? "과거 기반" : "시장 기반"} p50 ${num(sP50)} — 채택 관점 대비 ${diff >= 0 ? "+" : ""}${num(diff)} (${formatPct(diff / Math.abs(aP50))})`,
         );
       }
     } else {
@@ -99,7 +99,7 @@ export function composeProjectReport(
   if (adopted) {
     for (const l of adopted.lines) {
       lines.push(
-        `- ${l.category} · ${l.name}: ${num(l.annual_amount_krw_m)} 백만 KRW (y${l.start_year}${l.growth_rate ? `, 성장 ${(l.growth_rate * 100).toFixed(1)}%` : ""})`,
+        `- ${l.category} · ${l.name}: ${num(l.annual_amount_krw_m)} 백만 KRW (y${l.start_year}${l.growth_rate ? `, 성장 ${formatPct(l.growth_rate)}` : ""})`,
       );
     }
     const note = parseNote(simOf(adopted, "p50")?.note);
@@ -224,7 +224,7 @@ export function composeProjectReport(
     if (cov.status === "computed") {
       for (const c of cov.covenants)
         lines.push(
-          `- 커버넌트 ${c.covenant_key}: ${c.status}${c.min_headroom_pct != null ? ` (최소 여력 ${Math.round(c.min_headroom_pct * 1000) / 10}%)` : ""}`,
+          `- 커버넌트 ${c.covenant_key}: ${c.status}${c.min_headroom_pct != null ? ` (최소 여력 ${formatPct(c.min_headroom_pct)})` : ""}`,
         );
     } else {
       // biome-ignore format: keep on one line — i18n-lint counts Korean lines

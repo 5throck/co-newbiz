@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ColGroup } from "../../ui.tsx";
 import { HELD_STATUS_CHIP, HELD_STATUS_LABEL, NECESSITY_LABEL, NECESSITY_UNSET_LABEL, gapSourceLabel, type GapHeldStatus, type GapNecessity } from "../../../lib/capability-gap.ts";
 import { CAPABILITY_REG_COL_PCT, SCORE_LABEL } from "./constants.ts";
+import { formatPct } from "../../../lib/format.ts";
 import type { RouteDecisionStageState } from "./useRouteDecision.ts";
 import type { OpportunityRow } from "./types.ts";
 import { useTranslations } from "next-intl";
@@ -16,6 +17,7 @@ export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selec
         <div className="card">
           <h2>{selected.name} {t("routeFitEvaluationEvidence")}</h2>
 
+          {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: labelled summary card, role-less wrapper (pre-existing) — a role would change what AT announces */}
           <div className="sizing-grade-card mb-3" aria-label={t("s1MarketCompetitionAndCapability")}>
             {advisory === null ? (
               <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-0">
@@ -29,6 +31,8 @@ export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selec
                 <details className="mb-3">
                   <summary className="cursor-pointer text-[length:var(--fs-body)]">{t("evidenceBySignal")} {advisory.signals.length}{tc("countSuffixParen")}</summary>
                   <h4 className="text-[length:var(--fs-body)] mb-2 mt-2">{t("evidenceBySignal2")}</h4>
+                  {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
+                  {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
                   <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
                     <table className="data-table mb-3" aria-label={t("evidenceBySignal3")}>
                       <caption className="sr-only">{t("evidenceBySignal4")}</caption>
@@ -63,7 +67,7 @@ export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selec
                       <span className="status-chip status-amber">{t("partiallyHeld")} <strong className="ml-1">{advisory.capabilityGap.partial}{tc("countUnit")}</strong></span>
                       <span className="status-chip status-not-started">{t("notHeld")} <strong className="ml-1">{advisory.capabilityGap.none}{tc("countUnit")}</strong></span>
                       {advisory.capabilityGap.coveragePct !== null && (
-                        <span className="status-chip status-not-started">{t("holdingRate")} <strong className="ml-1">{advisory.capabilityGap.coveragePct}%</strong></span>
+                        <span className="status-chip status-not-started">{t("holdingRate")} <strong className="ml-1">{formatPct(advisory.capabilityGap.coveragePct, { unit: "percent" })}</strong></span>
                       )}
                     </div>
                     {(advisory.capabilityGap.largeGapRows?.length ?? 0) > 0 && (
@@ -196,6 +200,7 @@ export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selec
                       )}
                     </td>
                     <td>
+                      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would drag in UA form styling that changes the score-chip layout; role=group + aria-label is the deliberate a11y shape */}
                       <div role="group" aria-label={t("p1Score", { p1: tr(c.label) })} className="flex gap-1">
                         {[1, 2, 3].map((v) => (
                           <button

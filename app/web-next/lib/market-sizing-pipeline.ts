@@ -47,6 +47,7 @@ import {
   type ExternalReferenceRow,
 } from "./market-calibration.ts";
 import { CONVERGENCE_GOAL_PCT } from "./market-reference-staleness.ts";
+import { formatPct, pctPoints } from "./format.ts";
 import {
   runCalibrationSweep,
   rankExclusionCandidates,
@@ -585,7 +586,7 @@ export function resolveTopDownConsensus(input: {
     const basis = fc.basis === "size" ? `${fc.targetYear} $${(fc.sizeB ?? 0).toFixed(2)}B → 2026 anchor` : "CAGR";
     return {
       topDownCagr,
-      summaryLabel: `${topDownCagr.toFixed(1)}% (${fc.sourceLabel}, ${basis})`,
+      summaryLabel: `${formatPct(topDownCagr, { unit: "percent" })} (${fc.sourceLabel}, ${basis})`,
       toleranceNote: `탑다운 컨센서스는 아래 외부 전망과 같은 출처(${fc.sourceLabel}, ${basis}) — 원문 확인 필요. 내부 정합성 확인으로만 사용(독립 검증 아님).`,
       pendingInputs: ["외부 전망 원문·시장 정의 일치 여부 확인"],
       source: { label: fc.sourceLabel, ...(fc.sourceUrl ? { url: fc.sourceUrl } : {}), origin: fc.origin },
@@ -607,7 +608,7 @@ export function resolveTopDownConsensus(input: {
     const provenance = ref.captured_from === "llm_prior" ? "원문 출처 미확인" : "원문 출처 확인됨";
     return {
       topDownCagr,
-      summaryLabel: `${topDownCagr.toFixed(1)}% (기록된 외부 참조)`,
+      summaryLabel: `${formatPct(topDownCagr, { unit: "percent" })} (기록된 외부 참조)`,
       toleranceNote: `탑다운 컨센서스는 ${lead}(${ref.source_label}) — ${provenance}. 내부 정합성 확인으로만 사용(독립 검증 아님).`,
       pendingInputs: ["컨센서스 원문 출처 주기적 재확인"],
       source: {
@@ -624,7 +625,7 @@ export function resolveTopDownConsensus(input: {
     const topDownCagr = Math.round(web.cagrPct * 10) / 10;
     return {
       topDownCagr,
-      summaryLabel: `${topDownCagr.toFixed(1)}% (웹 검색 추출)`,
+      summaryLabel: `${formatPct(topDownCagr, { unit: "percent" })} (웹 검색 추출)`,
       toleranceNote: `탑다운 컨센서스는 웹 검색 발췌에서 추출한 값(${web.sourceLabel}) — 원문 확인 전. 내부 정합성 확인으로만 사용(독립 검증 아님).`,
       pendingInputs: ["컨센서스 원문 출처 확인 (웹 검색 발췌 기반)"],
       source: { label: web.sourceLabel, url: web.sourceUrl, origin: "web_research" },
@@ -637,7 +638,7 @@ export function resolveTopDownConsensus(input: {
       : 0;
   return {
     topDownCagr,
-    summaryLabel: topDownCagr > 0 ? `${topDownCagr.toFixed(1)}%` : "미입수",
+    summaryLabel: topDownCagr > 0 ? formatPct(topDownCagr, { unit: "percent" }) : "미입수",
     toleranceNote:
       topDownCagr > 0
         ? "탑다운 컨센서스는 LLM 지식 기반 추정 — 원문 출처 확인 전. 내부 정합성 확인으로만 사용(독립 검증 아님)."
@@ -1388,7 +1389,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
             .map(
               (d) =>
                 `- ${d.name}: 시장규모 ${d.total != null ? `$${d.total.toFixed(2)}B` : "미측정"}, 성장률 ${
-                  d.cagr != null ? `${(d.cagr * 100).toFixed(1)}%` : "미측정(가중할 2026년 셀 없음)"
+                  d.cagr != null ? formatPct(d.cagr) : "미측정(가중할 2026년 셀 없음)"
                 }`,
             )
             .join("\n")
@@ -1828,7 +1829,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // 뭉개지지 않고 기계적 사실(가중치 합계·정규화·재시도·도출 사슬)이 보장된다.
     // W = 100이면 정규화 절을 생략한다. 폴백 절은 없다(Amendment 2026-12-14 §11).
     s3.summary +=
-      ` 기계 산출: 가중치 합계 ${round3(rawWeightSum)}%` +
+      ` 기계 산출: 가중치 합계 ${formatPct(rawWeightSum, { unit: "percent" })}` +
       (rawWeightSum !== 100
         ? ` · ${round3(rawWeightSum)}≠100 — ${(100 / rawWeightSum).toFixed(3)} 배율로 정규화 후 셀 구성`
         : "") +
@@ -2281,7 +2282,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // years instead of printing the last leg as if it were the market's growth (design §3.4.2).
     const storedLegs = bottomUpCagrFields.bottomUpCagrLegs;
     // biome-ignore format: keep the sentence on one line — i18n-lint counts Korean lines
-    const bottomUpLine = `바텀업 롤업 CAGR ${Number.isFinite(bottomUpCagr) ? `${(bottomUpCagr * 100).toFixed(1)}%` : "미측정"}${bottomUpCagrFields.bottomUpCagrBasis === "last_leg" && storedLegs ? ` (구간 반전 — ${cagrLegsText(storedLegs)}, 최근 구간 값만 표시)` : ""} vs 탑다운 컨센서스 ${td.summaryLabel} — 내부 정합성 확인으로만 사용.`;
+    const bottomUpLine = `바텀업 롤업 CAGR ${Number.isFinite(bottomUpCagr) ? formatPct(bottomUpCagr) : "미측정"}${bottomUpCagrFields.bottomUpCagrBasis === "last_leg" && storedLegs ? ` (구간 반전 — ${cagrLegsText(storedLegs)}, 최근 구간 값만 표시)` : ""} vs 탑다운 컨센서스 ${td.summaryLabel} — 내부 정합성 확인으로만 사용.`;
     const s5 = await summarize(industry, 5, "성장률 정합성 확인", bottomUpLine);
     stepSummaries.push({ step: 5, ...s5, pendingInputs: td.pendingInputs });
     const pendingDriverProposals: Array<{
@@ -2329,7 +2330,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
           label: citationRef.source_label,
           estimate: externalSize,
           status: "consensus",
-          methodology: `external_reference — 기록 참조 ${citationRef.target_year}년 규모 (격차 ${sizeGapPct >= 0 ? "+" : ""}${sizeGapPct}%)`,
+          methodology: `external_reference — 기록 참조 ${citationRef.target_year}년 규모 (격차 ${formatPct(sizeGapPct, { unit: "percent", signed: true })})`,
           sourceUrl: citationRef.source_url ?? undefined,
           asOf: citationRef.created_at.slice(0, 10),
           note: `기록된 외부 참조와 규모 일치 — external_reference 기원 (웹 발췌 아님, 원문 확인 전)`,
@@ -2338,7 +2339,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       const triggered = externalCagrPct != null && isCalibrationTriggered(ourCagrPct, externalCagrPct);
       const gapJson = await askJsonTracked(
         industry,
-        `우리 추정(과거 성장률 연장, CAGR ${ourCagrPct.toFixed(1)}%)과 외부 참조(${sourceLabel}, ${externalCagrPct != null ? `CAGR ${externalCagrPct.toFixed(1)}%` : "크기 전망"})이 ${gapPct != null ? `${gapPct >= 0 ? "+" : ""}${gapPct}%` : "유의미한"} 차이가 난다. JSON: {"gapAnalysis":"과거 드라이버 외에 어떤 요인이 이 격차를 만드는지 3~5문장","newDrivers":["신규/강화 드라이버", "..."]}. 격차 방향(외부가 높음/낮음)을 명시하고, 수요 촉발 요인·규제·기술 전환·대체재 관점에서 설명하세요.`,
+        `우리 추정(과거 성장률 연장, CAGR ${formatPct(ourCagrPct, { unit: "percent" })}))과 외부 참조(${sourceLabel}, ${externalCagrPct != null ? `CAGR ${formatPct(externalCagrPct, { unit: "percent" })}` : "크기 전망"})이 ${gapPct != null ? formatPct(gapPct, { unit: "percent", signed: true }) : "유의미한"} 차이가 난다. JSON: {"gapAnalysis":"과거 드라이버 외에 어떤 요인이 이 격차를 만드는지 3~5문장","newDrivers":["신규/강화 드라이버", "..."]}. 격차 방향(외부가 높음/낮음)을 명시하고, 수요 촉발 요인·규제·기술 전환·대체재 관점에서 설명하세요.`,
       );
       // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
       const newDrivers = (Array.isArray(gapJson?.newDrivers) ? gapJson!.newDrivers : [])
@@ -2398,7 +2399,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
           : "";
         const attrJson = await askJsonTracked(
           industry,
-          `성장률 격차(우리 ${ourCagrPct.toFixed(1)}% vs 외부 참조 ${externalCagrPct?.toFixed(1)}%)를 설명하는 주요 드라이버 2~5개를 수치로 귀인하세요. 격차 방향은 "${dir === "upside" ? "외부 참조가 높음(상승 여력)" : "외부 참조가 낮음(하강 리스크)"}". JSON: {"drivers":[{"driver":"드라이버명","direction":"${dir}","impact_pct":2.5,"rationale":"이 드라이버가 CAGR을 몇 %p 움직이는지 근거와 함께"}]}. impact_pct는 해당 드라이버의 CAGR 기여 추정치(%p, 격차의 총합이 격차를 넘지 않게), rationale은 이번 분석의 리서치 근거나 상식에 근거해 1-2문장.${doNotRepropose}`,
+          `성장률 격차(우리 ${formatPct(ourCagrPct, { unit: "percent" })} vs 외부 참조 ${formatPct(externalCagrPct, { unit: "percent" })})를 설명하는 주요 드라이버 2~5개를 수치로 귀인하세요. 격차 방향은 "${dir === "upside" ? "외부 참조가 높음(상승 여력)" : "외부 참조가 낮음(하강 리스크)"}". JSON: {"drivers":[{"driver":"드라이버명","direction":"${dir}","impact_pct":2.5,"rationale":"이 드라이버가 CAGR을 몇 %p 움직이는지 근거와 함께"}]}. impact_pct는 해당 드라이버의 CAGR 기여 추정치(%p, 격차의 총합이 격차를 넘지 않게), rationale은 이번 분석의 리서치 근거나 상식에 근거해 1-2문장.${doNotRepropose}`,
         );
         // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
         const attrs = Array.isArray(attrJson?.drivers) ? (attrJson!.drivers as Array<Record<string, unknown>>) : [];
@@ -2441,7 +2442,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       5,
       "외부 전망 대비 격차 분석",
       externalForecast
-        ? `외부 참조 입수(${externalForecast.sourceLabel}${externalForecast.cagrBasis ? ", CAGR 기준" : `, ${externalForecast.targetYear}년 ${externalForecast.marketSize.toFixed(2)}B`}) — 격차 ${externalForecast.cagrGapPct != null ? `${externalForecast.cagrGapPct}%` : `${externalForecast.gapPct}%`}${calibration?.triggered ? ` — 미수렴(목표선 ${CONVERGENCE_GOAL_PCT}% 미달)` : ""}`
+        ? `외부 참조 입수(${externalForecast.sourceLabel}${externalForecast.cagrBasis ? ", CAGR 기준" : `, ${externalForecast.targetYear}년 ${externalForecast.marketSize.toFixed(2)}B`}) — 격차 ${externalForecast.cagrGapPct != null ? formatPct(externalForecast.cagrGapPct, { unit: "percent", signed: true }) : formatPct(externalForecast.gapPct, { unit: "percent", signed: true })}${calibration?.triggered ? ` — 미수렴(목표선 ${formatPct(CONVERGENCE_GOAL_PCT, { unit: "percent" })} 미달)` : ""}`
         : "입수된 외부 미래 전망이 없어 기존 방식(CAGR 외삽)을 유지합니다.",
     );
     stepSummaries.push({ step: 5, ...s5b, pendingInputs: externalForecast ? ["외부 전망 출처의 원문 확인"] : [] });
@@ -2455,7 +2456,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         industry,
         5,
         "격차 드라이버 귀인 제안",
-        `격차가 수렴 목표선(≥${CONVERGENCE_GOAL_PCT}%) 이상 — 미수렴 상태로 드라이버 귀인 제안 ${pendingDriverProposals.length}건 생성${dedupeNote}. 수용은 사람(경계 #2).`,
+        `격차가 수렴 목표선(≥${formatPct(CONVERGENCE_GOAL_PCT, { unit: "percent" })}) 이상 — 미수렴 상태로 드라이버 귀인 제안 ${pendingDriverProposals.length}건 생성${dedupeNote}. 수용은 사람(경계 #2).`,
       );
       stepSummaries.push({
         step: 5,
@@ -2822,7 +2823,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         const table = ranked
           .map(
             (c, i) =>
-              `${i + 1}. ${c.driver} 제외 시 ${(c.feasibleRatioWithout * 100).toFixed(1)}% (${c.improvementPct >= 0 ? "+" : ""}${c.improvementPct.toFixed(1)}%p)`,
+              `${i + 1}. ${c.driver} 제외 시 ${formatPct(c.feasibleRatioWithout)} (${pctPoints(c.improvementPct, { unit: "percent", signed: true })})`,
           )
           .join("\n");
         const qualityWarning =
@@ -2831,8 +2832,8 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
             : "";
         const rationaleHead =
           arm === "worsening"
-            ? `제외 검토 근거 — 격차 악화: 이전 버전 ${previousGapPct}% → 이번 버전 ${newGapPct}% (허용 편차 ±${EXCLUSION_NOISE_BAND_PCT}%p 초과).`
-            : `제외 검토 근거 — 수용 집합 과잉: 수용 드라이버 impact 합계 +${calibration?.overshoot?.acceptedImpactSumPct}%p가 필요 상향 ${calibration?.overshoot?.neededUpliftPct}%p의 개연성 상한(${calibration?.overshoot?.plausibleCapPct}%p)을 넘어 목표선 도달 비율이 ${(baselineFeasibleRatio * 100).toFixed(1)}%로 붕괴했습니다.`;
+            ? `제외 검토 근거 — 격차 악화: 이전 버전 ${formatPct(previousGapPct, { unit: "percent" })} → 이번 버전 ${formatPct(newGapPct, { unit: "percent" })} (허용 편차 ±${pctPoints(EXCLUSION_NOISE_BAND_PCT, { unit: "percent" })} 초과).`
+            : `제외 검토 근거 — 수용 집합 과잉: 수용 드라이버 impact 합계 +${pctPoints(calibration?.overshoot?.acceptedImpactSumPct, { unit: "percent" })}가 필요 상향 ${pctPoints(calibration?.overshoot?.neededUpliftPct, { unit: "percent" })}의 개연성 상한(${pctPoints(calibration?.overshoot?.plausibleCapPct, { unit: "percent" })})을 넘어 목표선 도달 비율이 ${formatPct(baselineFeasibleRatio)}로 붕괴했습니다.`;
         const recommendation =
           arm === "worsening"
             ? `권고: ${top.driver}을(를) 수용 드라이버에서 제외하면 수렴 가능 조합 비율이 가장 크게 개선됩니다. 제외는 사람의 결정으로만 적용됩니다.`
@@ -2843,7 +2844,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
           impact_pct: top.impact_pct,
           rationale: [
             rationaleHead,
-            `leave-one-out (몬테카를로, seed 고정, ${sampleCount}표본) — 전체 조합의 목표선(${CONVERGENCE_GOAL_PCT}%선) 이내 도달 비율 ${(baselineFeasibleRatio * 100).toFixed(1)}% 기준:`,
+            `leave-one-out (몬테카를로, seed 고정, ${sampleCount}표본) — 전체 조합의 목표선(${formatPct(CONVERGENCE_GOAL_PCT, { unit: "percent" })}선) 이내 도달 비율 ${formatPct(baselineFeasibleRatio)} 기준:`,
             table,
             `${recommendation}${qualityWarning}`,
           ].join("\n"),

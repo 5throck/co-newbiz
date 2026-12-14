@@ -441,7 +441,7 @@ describe("§4.2 — input manifest expansion (S1-declared structure + full S3 ro
 
     // The user message carries the numbered catalog, not free-form context lines.
     expect(userText).toContain("Segments: 핵심부품 · 검사장비 · 유지보수 서비스");
-    expect(userText).toContain("Region mix: KR 60% · US 40%");
+    expect(userText).toContain("Region mix: KR 60.00% · US 40.00%");
     expect(userText).toContain("Value-chain position: midstream (chain grade B, hops 2)");
     expect(userText).toContain("Opportunity factor: 원전 재가동 수요");
     expect(userText).toContain("Opportunity factor: 수출 인증 수혜");
