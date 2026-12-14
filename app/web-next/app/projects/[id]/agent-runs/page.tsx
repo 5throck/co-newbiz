@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { StageTabs } from "../../../../components/StageTabs.tsx";
 import { useTranslations } from "next-intl";
 import { api } from "../../../../lib/api.ts";
+import { formatPct } from "../../../../lib/format.ts";
 import { ColGroup, PageState } from "../../../../components/ui.tsx";
 
 // 실행 타임라인 6열 — 시각·단계·유형·상태는 좁게, 활동 id에 넉넉한 몫.
@@ -77,7 +78,7 @@ function AgentRunsView() {
                   <td className="font-semibold">{r.gate}</td>
                   <td className="col-num tabular-nums">{r.total}</td>
                   <td className="col-num tabular-nums">{r.accepted}</td>
-                  <td className="col-num tabular-nums"><span className={`status-chip ${r.agreement_pct >= 70 ? "status-green" : "status-amber"}`}>{r.agreement_pct}%</span></td>
+                  <td className="col-num tabular-nums"><span className={`status-chip ${r.agreement_pct >= 70 ? "status-green" : "status-amber"}`}>{formatPct(r.agreement_pct, { unit: "percent" })}</span></td>
                 </tr>
               ))}</tbody>
             </table>

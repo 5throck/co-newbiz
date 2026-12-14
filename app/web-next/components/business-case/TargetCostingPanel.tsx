@@ -8,6 +8,7 @@
 import { TranslatorFn } from "../../i18n/config.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api.ts";
+import { formatPct } from "../../lib/format.ts";
 import { Button, ParamTable } from "../ui.tsx";
 import { useTranslations } from "next-intl";
 import { runExclusive } from "../../lib/submit-guard.ts";
@@ -47,7 +48,10 @@ interface GapAnalysis {
 }
 
 const won = (v: number, t: TranslatorFn): string => t("p1Krw", { p1: v.toLocaleString(undefined, { maximumFractionDigits: 1 }) });
-const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
+// target_margin and gap_ratio are ratios (lib/target-costing.ts: "target_margin
+// must be in the [0, 1) range"); two decimals come from lib/format.ts, and a
+// non-finite gap (allowable cost = 0) renders as an em dash, not "Infinity%".
+const pct = (v: number): string => formatPct(v);
 
 export function TargetCostingPanel({ projectId }: { projectId: string }) {const t = useTranslations("stages.s8.targetCostingPanel"); const tc = useTranslations("common");
   const [latest, setLatest] = useState<GapAnalysis | null>(null);
@@ -197,7 +201,7 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
       <section className="market-section sizing-step" aria-label={t("latestTargetCostingAnalysis")}>
         <h3 className="sizing-step-title">
           {t("targetCostingGapAnalysis")}
-          <span className="status-chip status-info">{t("threshold")}{Math.round(threshold * 100)}{t("downsideOpexReflectedWhenExceeded")}</span>
+          <span className="status-chip status-info">{t("threshold")}{formatPct(threshold, { suffix: "" })}{t("downsideOpexReflectedWhenExceeded")}</span>
         </h3>
         {!latest ? (
           <p className="text-sm text-[color:var(--muted-fg)]">
