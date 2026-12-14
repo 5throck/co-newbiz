@@ -76,6 +76,8 @@ describe("R2-A wayfinding", () => {
     await input.fill("E2E 신규 로봇 산업");
     await s.page.getByRole("button", { name: /분석 범위 선택/ }).click();
     clicks++;
+    // The new-analysis path requires an explicit market geography (D-17): global or domestic.
+    await s.page.getByTestId("market-geography-selector").locator("select").selectOption("global");
     await s.page.getByRole("button", { name: "이 산업만 분석" }).click();
     clicks++;
     // The intake-recording step (ADR-0197) adds one mandatory click to the board→form path.

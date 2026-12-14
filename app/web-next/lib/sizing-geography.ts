@@ -25,8 +25,7 @@ import { PRIOR_REGION_CODES, type PriorRegionCode } from "./region-prior.ts";
 
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-const isScope = (v: unknown): v is GeographyScope | "global" =>
-  v === "domestic" || v === "overseas" || v === "global";
+const isScope = (v: unknown): v is GeographyScope | "global" => v === "domestic" || v === "overseas" || v === "global";
 
 export const isPriorRegionCode = (v: unknown): v is PriorRegionCode =>
   typeof v === "string" && (PRIOR_REGION_CODES as readonly string[]).includes(v);

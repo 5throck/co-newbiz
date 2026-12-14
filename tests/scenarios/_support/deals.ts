@@ -101,7 +101,7 @@ export async function seedGreenfieldDeal(dbPath: string, analystId: string, opts
       ],
     );
     // S2 entry-market predicate (ADR-0180): S1 sizing link (above) plus a person-set target scope.
-    writeTargetScope(db, oppId, { regions: ["KR"], segments: ["e2e_core"], unit_basis: "krw_m_year" }, actor, now);
+    writeTargetScope(db, oppId, { regions: ["kr"], segments: ["e2e_core"], unit_basis: "krw_m_year" }, actor, now);
     db.run(
       `INSERT INTO md_project (id, project_no, created_at, current_stage_gate, company_id, origin, establishment_mode, source_opportunity_id, track, project_name, charter_json, charter_confirmed_at, status, subject_company_rationale)
        VALUES (?, 'E2E-GF', ?, 'fs', ?, 'internal', 'new_entity', ?, 'greenfield', ?, ?, ?, 'open', ?)`,
