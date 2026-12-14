@@ -1,14 +1,19 @@
-import { TranslatorFn, resolveLabels } from "../../../i18n/config.ts";
+import { type TranslatorFn, resolveLabels } from "../../../i18n/config.ts";
 import { useTranslations } from "next-intl";
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
+//
+// Percentages on this surface never use an inline toFixed: they go through
+// lib/format.ts (formatPct / pctPoints), which owns the project display precision
+// (PCT_DECIMALS — user decision 2026-12-14, two decimals for every percentage).
 
 export const SEGMENT_COLORS = [0, 1, 2, 3, 4];
 export const r3 = (v: number) => Math.round(v * 1000) / 1000;
-export const POSITION_LABELS = (tr: TranslatorFn): Record<string, string> => resolveLabels(tr, {
-  upstream: "stages.s1.marketFormat.upstreamMaterialsAndParts",
-  midstream: "stages.s1.marketFormat.midstreamAssemblyAndProcessing",
-  downstream: "stages.s1.marketFormat.downstreamFinishedGoodsDemandSide",
-});
+export const POSITION_LABELS = (tr: TranslatorFn): Record<string, string> =>
+  resolveLabels(tr, {
+    upstream: "stages.s1.marketFormat.upstreamMaterialsAndParts",
+    midstream: "stages.s1.marketFormat.midstreamAssemblyAndProcessing",
+    downstream: "stages.s1.marketFormat.downstreamFinishedGoodsDemandSide",
+  });
 
 /** Anchor totals below $10B keep two decimals — Math.round turned $0.9B into "$1B" (user-manual D-13). */
 export function fmtBillions(n: number): string {

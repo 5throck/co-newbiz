@@ -124,7 +124,7 @@ test("N1 — a prompt carrying the figure also carries its legs", () => {
   expect(prompt).toContain("2026→2028");
   expect(prompt).toContain("2028→2030");
   // The reversal-spanning rate is not what any prompt receives.
-  expect(cagrPromptValue({ bottomUpCagr: 6.2, bottomUpCagrBasis: "single" })).toBe("6.2%");
+  expect(cagrPromptValue({ bottomUpCagr: 6.2, bottomUpCagrBasis: "single" })).toBe("6.20%");
 });
 
 // ── rendering — the bare figure may never be the whole surface ──
@@ -157,17 +157,17 @@ const render = (consistency: Record<string, unknown>, locale: "ko" | "en"): stri
 for (const locale of ["ko", "en"] as const) {
   test(`N1 — the rendered surface (${locale}) carries the legs beside the last-leg rate`, () => {
     const html = render({ bottomUpCagr: 14.4, ...storedCagrFields(uShapedLegs()) }, locale);
-    expect(html).toContain("14.4%");
+    expect(html).toContain("14.40%");
     expect(html).toContain("2026→2028");
     expect(html).toContain("2028→2030");
     expect(html).toContain("2028");
     // The bare figure alone is exactly what must never appear.
-    expect(html).not.toMatch(/^<span[^>]*>14\.4%<\/span>$/);
+    expect(html).not.toMatch(/^<span[^>]*>14\.40%<\/span>$/);
   });
 }
 
 test("N1 — a monotone stored rate renders unchanged, and a non-finite one reads as not measured", () => {
-  expect(render({ bottomUpCagr: 6.2, bottomUpCagrBasis: "single" }, "ko")).toContain("6.2%");
+  expect(render({ bottomUpCagr: 6.2, bottomUpCagrBasis: "single" }, "ko")).toContain("6.20%");
   const nan = render({ bottomUpCagr: Number.NaN }, "ko");
   expect(nan).not.toContain("NaN");
   expect(nan).toContain("미측정");

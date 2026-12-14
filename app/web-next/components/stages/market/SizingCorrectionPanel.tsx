@@ -7,6 +7,8 @@
 // 점검이 비었고 **초안이 미리 본 그대로일 때만** 열린다(§5.5 — 초안을 고치면
 // 미리보기가 버려지므로 낡은 표를 보고 저장할 수 없다).
 import { useSizingCorrection } from "./useSizingCorrection.ts";
+// Input hints print percentages at the project standard precision (lib/format.ts PCT_DECIMALS).
+import { formatPct } from "../../../lib/format.ts";
 import { CorrectionCellEditor } from "./SizingCorrectionCellEditor.tsx";
 import { CorrectionPreviewView } from "./SizingCorrectionPreview.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
@@ -62,8 +64,9 @@ export function SizingCorrectionPanel({ ctx }: { ctx: SizingReportState }) {
                     min="0"
                     max="100"
                     className="sizing-new-input sizing-new-input-sm"
+                    // 가중치·믹스 입력 힌트 — 표시 정밀도는 lib/format.ts PCT_DECIMALS를 따른다.
                     value={h.draft.weights[r.code] ?? ""}
-                    placeholder={String(r.weight)}
+                    placeholder={formatPct(r.weight, { unit: "percent", suffix: "" })}
                     onChange={(e) => h.setWeight(r.code, e.target.value)}
                   />
                 </label>
@@ -79,7 +82,7 @@ export function SizingCorrectionPanel({ ctx }: { ctx: SizingReportState }) {
                       max="100"
                       className="sizing-new-input sizing-new-input-sm"
                       value={h.draft.mix[r.code]?.[s.code] ?? ""}
-                      placeholder={String(r.mix?.[s.code] ?? 0)}
+                      placeholder={formatPct(r.mix?.[s.code] ?? 0, { unit: "percent", suffix: "" })}
                       onChange={(e) => h.setMix(r.code, s.code, e.target.value)}
                     />
                   </label>
