@@ -110,6 +110,8 @@ export function PipelineGeographyTables({ entries }: { entries: readonly DemandP
   const t = useTranslations("stages.s1.sizingAnalysisTabs");
   const tc = useTranslations("common");
   const table = (rows: readonly DemandPipelineEntry[], ariaLabel: string) => (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+    // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
     <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
       <table className="data-table report-table" aria-label={ariaLabel}>
         <caption className="sr-only">{t("demandPipelineProjectList")}</caption>
@@ -126,6 +128,7 @@ export function PipelineGeographyTables({ entries }: { entries: readonly DemandP
         </thead>
         <tbody>
           {rows.map((p, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the same text can repeat (project / jurisdiction / claim), so a non-index key would collide; the list is render-only and never reordered in place
             <tr key={`${p.project}-${i}`} className={p.tier === 1 ? "row-selected" : undefined}>
               <td>
                 <span
@@ -178,6 +181,8 @@ export function RegulationGeographyTables({ entries }: { entries: readonly Regul
   const t = useTranslations("stages.s1.sizingAnalysisTabs");
   const tc = useTranslations("common");
   const table = (rows: readonly RegulatoryComparisonEntry[], ariaLabel: string) => (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+    // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
     <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
       <table className="data-table report-table min-w-[52rem]" aria-label={ariaLabel}>
         <caption className="sr-only">{t("regulationComparisonByJurisdiction")}</caption>
@@ -200,6 +205,7 @@ export function RegulationGeographyTables({ entries }: { entries: readonly Regul
         </thead>
         <tbody>
           {rows.map((r, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the same text can repeat (project / jurisdiction / claim), so a non-index key would collide; the list is render-only and never reordered in place
             <tr key={`${r.jurisdiction}-${r.item}-${i}`}>
               <td className="col-label font-semibold">{r.jurisdiction}</td>
               <td className="col-type whitespace-normal">{r.item}</td>

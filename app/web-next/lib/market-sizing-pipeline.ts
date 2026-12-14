@@ -106,7 +106,6 @@ import {
   positiveWeightRegions,
   projectedTotal,
   reconcileDerivedCells,
-  rollupCagr,
   rollupCagrLegs,
   storedCagrFields,
   toCagrPct,
@@ -1211,6 +1210,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       `이 산업이 가치사슬에서 어디에 위치하는지와 인접 산업을 분석하세요. JSON: {"position":"upstream|midstream|downstream","note":"위치 판단 근거 한두 문장","relatedIndustries":[{"relation":"전방|전전방|후방|후후방","name":"산업명","note":"분석 포인트"}]}. position이 downstream/midstream이면 relation은 전방/전전방(수요처) 중심으로, upstream이면 후방/후후방(공급처) 중심으로 3~5개. ${segmentsInstruction}` +
         // ADR-0126/0128 재분석 일관성(옵션 2) — 직전 버전 앵커
         (previousChain.length > 0
+          // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
           ? `\n\n[이전 버전(v${prev!.version_no}) 산업 사슬] — 버전 간 일관성을 위해 유지·보완하세요. 산업 명칭도 가능한 한 같은 표기를 유지하고, 명백히 부적절한 항목만 교체하세요:\n` +
             previousChain.map((r) => `- [${r.relation}] ${r.name}${r.note ? `: ${r.note ?? ""}` : ""}`).join("\n")
           : "") +
@@ -1237,6 +1237,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         ? str(dirJson?.position)
         : "midstream") as "upstream" | "midstream" | "downstream",
       note: str(dirJson?.note, "가치사슬 위치 미확정 — 분석가 확정 필요"),
+      // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
       relatedIndustries: (Array.isArray(dirJson?.relatedIndustries) ? dirJson!.relatedIndustries : [])
         .slice(0, 6)
         .map((r) => ({
@@ -1246,6 +1247,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         })),
     };
     // 산업 축에 맞는 최종수요 세그먼트 (LLM 제안 — 검증 전). 2개 미만이면 기본값 사용.
+    // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
     const rawSegs = Array.isArray(dirJson?.segments) ? (dirJson!.segments as Array<Record<string, unknown>>) : [];
     const segDefs = rawSegs
       .map((x) => ({
@@ -1430,6 +1432,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         calibrationConstraints,
     );
     const rawSources = Array.isArray(anchorJson?.sources)
+      // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
       ? (anchorJson!.sources as Array<Record<string, unknown>>)
       : [];
     // 명시적 AnchorSource[] 타입 — 웹 접지 소스 가산(아래 push)과 요소 타입을 맞춘다.
@@ -1975,6 +1978,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     const bandOverrides: SizingMatrix["bandOverrides"] = {};
     const rejectedOverrides: string[] = [];
     if (Array.isArray(cagrJson?.overrides)) {
+      // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
       for (const o of cagrJson!.overrides as Array<Record<string, unknown>>) {
         const key = `${str(o.region)}|${str(o.segment)}`;
         const down = o.down;
@@ -2300,6 +2304,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         industry,
         `우리 추정(과거 성장률 연장, CAGR ${ourCagrPct.toFixed(1)}%)과 외부 참조(${sourceLabel}, ${externalCagrPct != null ? `CAGR ${externalCagrPct.toFixed(1)}%` : "크기 전망"})이 ${gapPct != null ? `${gapPct >= 0 ? "+" : ""}${gapPct}%` : "유의미한"} 차이가 난다. JSON: {"gapAnalysis":"과거 드라이버 외에 어떤 요인이 이 격차를 만드는지 3~5문장","newDrivers":["신규/강화 드라이버", "..."]}. 격차 방향(외부가 높음/낮음)을 명시하고, 수요 촉발 요인·규제·기술 전환·대체재 관점에서 설명하세요.`,
       );
+      // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
       const newDrivers = (Array.isArray(gapJson?.newDrivers) ? gapJson!.newDrivers : [])
         .filter((d): d is string => typeof d === "string" && d.trim().length > 0)
         .slice(0, 6);
@@ -2359,6 +2364,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
           industry,
           `성장률 격차(우리 ${ourCagrPct.toFixed(1)}% vs 외부 참조 ${externalCagrPct?.toFixed(1)}%)를 설명하는 주요 드라이버 2~5개를 수치로 귀인하세요. 격차 방향은 "${dir === "upside" ? "외부 참조가 높음(상승 여력)" : "외부 참조가 낮음(하강 리스크)"}". JSON: {"drivers":[{"driver":"드라이버명","direction":"${dir}","impact_pct":2.5,"rationale":"이 드라이버가 CAGR을 몇 %p 움직이는지 근거와 함께"}]}. impact_pct는 해당 드라이버의 CAGR 기여 추정치(%p, 격차의 총합이 격차를 넘지 않게), rationale은 이번 분석의 리서치 근거나 상식에 근거해 1-2문장.${doNotRepropose}`,
         );
+        // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
         const attrs = Array.isArray(attrJson?.drivers) ? (attrJson!.drivers as Array<Record<string, unknown>>) : [];
         const seenDrivers = new Set<string>();
         const validCandidates: Array<{
@@ -2428,6 +2434,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       industry,
       `이 산업의 주요 상장사 관점에서 확인 가능한 매트릭스 주장 3~5개를 제시하세요. JSON: {"claims":[{"claim":"주장","status":"confirmed|directional|impossible","evidence":"근거(공시에서 확인해야 할 구체 항목)"}]}. evidence는 아직 검증 전이므로 '어디를 봐야 하는지'를 적어야 합니다.`,
     );
+    // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
     const rawClaims = Array.isArray(cvJson?.claims) ? (cvJson!.claims as Array<Record<string, unknown>>) : [];
     const crossValidation = (
       rawClaims.length
@@ -2542,6 +2549,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       industry,
       `이 매트릭스의 분석 한계를 4~6개 나열하세요. JSON: {"limitations":["...", "..."]}. 각 항목은 한 문장, 판단적 보정/소스 불일치/외삽 위험을 구체적으로.`,
     );
+    // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
     const limitations = (Array.isArray(limJson?.limitations) ? limJson!.limitations : [])
       .filter((l): l is string => typeof l === "string" && l.trim().length > 0)
       .slice(0, 6);

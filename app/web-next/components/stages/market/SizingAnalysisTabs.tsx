@@ -83,6 +83,7 @@ export function SizingRiskTab({ ctx }: { ctx: SizingReportState }) {const t = us
               <h4 className="text-[length:var(--fs-body)] text-[color:var(--muted-fg)] mb-2">{t("killCriteriaProposal")}{matrix.killCriteriaProposals.length}{t("itemSAnalystReviewNeeded")}</h4>
               <div className="grid gap-2">
                 {matrix.killCriteriaProposals.map((k, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the same text can repeat (project / jurisdiction / claim), so a non-index key would collide; the list is render-only and never reordered in place
                   <div key={i} className="sizing-grade-card">
                     <div className="flex items-center gap-2">
                       <span className={`status-chip ${k.severity === "high" ? "status-red" : k.severity === "medium" ? "status-amber" : "status-not-started"}`}>
@@ -112,6 +113,7 @@ export function SizingRiskTab({ ctx }: { ctx: SizingReportState }) {const t = us
                   </thead>
                   <tbody>
                     {matrix.verificationLedger.map((v, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the same text can repeat (project / jurisdiction / claim), so a non-index key would collide; the list is render-only and never reordered in place
                       <tr key={i}>
                         <td className="font-semibold">{v.claim}</td>
                         <td className="sizing-verdict-cell">
@@ -146,6 +148,8 @@ export function SizingValidateTab({ ctx }: { ctx: SizingReportState }) {const t 
         <p className="mb-2 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
           {t("listedCompaniesAnnualAndInterim")} <strong>{t("cannotVerify")}</strong>{t("statesItExplicitlyALimit")}
         </p>
+        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
+        {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
         <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
         <table className="data-table report-table" aria-label={t("corporateFilingResults")}>
           <caption className="sr-only">{t("corporateFilingResults2")}</caption>
@@ -173,6 +177,7 @@ export function SizingValidateTab({ ctx }: { ctx: SizingReportState }) {const t 
           {t("judgementalCalibrationsSourceMismatchesAnd")}
         </p>
         <ol className="sizing-limitations">
+          {/* biome-ignore lint/suspicious/noArrayIndexKey: the same text can repeat (project / jurisdiction / claim), so a non-index key would collide; the list is render-only and never reordered in place */}
           {matrix.limitations.map((l, i) => <li key={i}>{l}</li>)}
         </ol>
         {matrix.sectionConfidence && matrix.sectionConfidence.length > 0 && (
@@ -188,6 +193,7 @@ export function SizingValidateTab({ ctx }: { ctx: SizingReportState }) {const t 
                 </thead>
                 <tbody>
                   {matrix.sectionConfidence.map((s, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the same text can repeat (project / jurisdiction / claim), so a non-index key would collide; the list is render-only and never reordered in place
                     <tr key={i}>
                       <td className="font-semibold">{s.section}</td>
                       <td>
@@ -224,6 +230,7 @@ export function SizingValidateTab({ ctx }: { ctx: SizingReportState }) {const t 
               // 드라이버 보정 루프 — market-sizing-pipeline.ts) — step 값만 키로 쓰면
               // 중복 key "5"가 된다(2026-10-22 사용자 리포트). 목록은 렌더 내 append-only
               // 이므로 step-색인 복합 키를 쓴다.
+              // biome-ignore lint/suspicious/noArrayIndexKey: the same text can repeat (project / jurisdiction / claim), so a non-index key would collide; the list is render-only and never reordered in place
               <li key={`${s.step}-${i}`}>
                 <strong>{s.step}. {STEPS[s.step - 1]?.title ?? s.step}</strong>{" "}
                 <span className={`status-chip ${s.source === "llm" ? "status-in-progress" : "status-not-started"}`}>
