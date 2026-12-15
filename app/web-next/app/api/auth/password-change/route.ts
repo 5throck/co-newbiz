@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   if (!body?.currentPassword || !body?.newPassword) {
     return badRequest("invalid_request", "currentPassword and newPassword are required.");
   }
-  let issued;
+  let issued: Awaited<ReturnType<typeof changePassword>>;
   try {
     issued = await changePassword(getDb(), {
       userId: a.userId,

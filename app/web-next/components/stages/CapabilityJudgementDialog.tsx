@@ -196,7 +196,7 @@ export function CapabilityJudgementDialog({
       row.necessity ? (
         NECESSITY_LABEL[row.necessity]
       ) : (
-        <span className="text-[color:var(--muted-fg)]">{NECESSITY_UNSET_LABEL}</span>
+        <span key="necessity-unset" className="text-[color:var(--muted-fg)]">{NECESSITY_UNSET_LABEL}</span>
       ),
     ],
     [tc("requiredLevel"), levelText(row.required_level)],
