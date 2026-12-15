@@ -29,6 +29,7 @@ export function NotificationDetailDrawer({ id, onClose }: { id: string; onClose:
   const [detail, setDetail] = useState<AdminNotificationDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: id is the fetch key; t only feeds the error fallback text — adding the translator would refetch on translator identity churn
   useEffect(() => {
     let cancelled = false;
     api

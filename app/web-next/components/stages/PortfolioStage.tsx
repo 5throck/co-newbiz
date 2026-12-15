@@ -178,6 +178,7 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on projectId; t only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(() => {
     api
       .get<ScorecardView>(`/api/projects/${encodeURIComponent(projectId)}/scorecard`)

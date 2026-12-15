@@ -43,6 +43,7 @@ export function PolicyMigrationPanel({ projectId, canAct }: { projectId: string;
 
   const formState = migrationFormState(isLead, view?.entry ?? null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on base/isLead; t only feeds the error text — adding the translator would refetch on translator identity churn
   useEffect(() => {
     if (!isLead) return;
     let live = true;

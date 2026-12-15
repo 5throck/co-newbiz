@@ -71,6 +71,7 @@ export default function ProjectOverviewPage() {
   const [data, setData] = useState<OverviewData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on projectId; t only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(() => {
     if (!projectId) return;
     Promise.all([

@@ -237,6 +237,7 @@ export function RowMenu({
   }, [open, positionMenu]);
 
   // Focus the first item once the panel is positioned (opacity:0 while unpositioned; visibility:hidden would block focus).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: itemEls is a plain DOM helper recreated each render; the effect is keyed on open/pos and must not refocus on helper identity
   useEffect(() => {
     if (!open) focusedOnOpen.current = false;
     else if (pos && !focusedOnOpen.current) {

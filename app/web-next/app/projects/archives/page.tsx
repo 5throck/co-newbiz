@@ -80,6 +80,7 @@ export function ProjectArchivesView() {
       .catch((err) => setError(err instanceof Error ? err.message : t("deletedLoadFailed")));
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only load; load is a plain helper recreated per render and t/tc only feed error text
   useEffect(() => {
     load();
   }, []);

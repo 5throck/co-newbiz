@@ -319,6 +319,7 @@ export function GateConditionsPanel({
       { body: c.text, confirmLabel: tc("record") },
     );
   }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: acting is the retry trigger that clears the previous error; the effect does not read it
   useEffect(() => {
     setError(null);
   }, [acting]);

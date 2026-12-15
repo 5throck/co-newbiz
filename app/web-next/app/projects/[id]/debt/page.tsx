@@ -92,6 +92,7 @@ function DebtView() {
   const [scenarioCf, setScenarioCf] = useState("");
   const [stress, setStress] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on id; tc only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(() => {
     api
       .get<{ instruments: Instrument[]; headroom: Headroom }>(`/api/projects/${encodeURIComponent(id)}/debt`)

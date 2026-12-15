@@ -80,6 +80,7 @@ function PortfolioView() {
   const [result, setResult] = useState<OverlapResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only load; tc only feeds the error text — adding the translator would refetch on translator identity churn
   useEffect(() => {
     api
       .get<OverlapResult>("/api/portfolio/overlap")

@@ -47,6 +47,7 @@ export function AiJudgementSupport({
   const [briefLoading, setBriefLoading] = useState(false);
   const [briefError, setBriefError] = useState<string | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: projectId is the reset trigger for a project switch; the effect clears state and does not read it
   useEffect(() => {
     setReco(null);
     setRecoError(null);

@@ -106,6 +106,7 @@ function SitesView() {
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on id; tc only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(() => {
     api
       .get<{ sites: Row[] }>(`/api/projects/${encodeURIComponent(id)}/sites`)

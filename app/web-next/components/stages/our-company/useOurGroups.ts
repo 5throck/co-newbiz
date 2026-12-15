@@ -64,6 +64,7 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
   // 리포트 차트 테마 — 훅은 최상위에서 1회만 호출
 
   // 시너지 정합성과 동일한 선택→상세 흐름: ?member=<id> 가 상태의 유일한 원본
+  // biome-ignore lint/correctness/useExhaustiveDependencies: profiles is read at call time; base-hook setters are stable useState identities and loadProfile is a hoisted helper recreated per render that must not recreate the callback
   const openDetail = useCallback(
     (memberId: string) => {
       if (urlSync) router.replace(`/our-company?member=${encodeURIComponent(memberId)}`);
@@ -72,9 +73,11 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
       if (!profiles[memberId] || profiles[memberId] === "loading") void loadProfile(memberId);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     },
+    // biome-ignore lint/correctness/useExhaustiveDependencies: loadProfile is a hoisted helper recreated per render; listing it would recreate openDetail every render
     [urlSync, router, loadProfile],
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: base-hook setters are stable useState identities destructured from useOurCompanyBase
   const backToList = useCallback(() => {
     if (urlSync) router.replace("/our-company");
     else setLocalMember(null);
@@ -83,6 +86,7 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
 
   // ADR-0094 역할 분리 — 프로파일 완성 후 시너지·전략적 적합성(/synergy)으로 이동.
   // 이 계열사를 대상으로 한 기존 분석이 있으면 상세로 딥링크한다.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: setSynergyLink is a stable useState identity destructured from useOurCompanyBase; the fetch is keyed on openMember
   useEffect(() => {
     if (!openMember) return;
     setSynergyLink({ analysisId: null, checked: false });
@@ -100,6 +104,7 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
   }, [openMember]);
 
   const memberIdParam = urlSync ? searchParams.get("member") : localMember;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: openMember is a guard against the sync loop, profiles is read at call time, and loadProfile is a hoisted helper; listing them would refetch on every profile cache change
   useEffect(() => {
     if (memberIdParam && memberIdParam !== openMember) {
       setOpenMember(memberIdParam);
@@ -108,6 +113,7 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memberIdParam]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loadGroups only calls stable useState setters destructured from useOurCompanyBase and tc only feeds the error text
   const loadGroups = useCallback(() => {
     api
       .get<{ groups: GroupRow[] }>("/api/our-company/groups")
@@ -115,6 +121,7 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
       .catch((e) => setError(e instanceof Error ? e.message : tc("errors.loadFailed")));
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loadGroup only calls stable useState setters destructured from useOurCompanyBase and t only feeds the error text
   const loadGroup = useCallback((id: string) => {
     setLoadingGroupId(id);
     api
@@ -129,6 +136,7 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
   }, [loadGroups]);
 
   // 열려있는 계열사 프로파일 폴링 — 분석 완료 시 자동 반영, 실패 시 사용자에게 보고
+  // biome-ignore lint/correctness/useExhaustiveDependencies: polling is keyed on selectedGroup/openMember/loadGroup; setError/setProfiles are stable useState identities and t only feeds the failure text
   useEffect(() => {
     if (!selectedGroup || !openMember) return;
     const timer = setInterval(async () => {

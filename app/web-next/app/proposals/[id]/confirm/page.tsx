@@ -140,7 +140,7 @@ export default function ProposalConfirmPage() {
         if (e instanceof ApiError && e.status === 404) setMissing(true);
         else setError(e instanceof ApiError ? e.message : t("loadFailed"));
       });
-  }, [id, ts]);
+  }, [id, ts, t]);
 
   useEffect(load, [load]);
 

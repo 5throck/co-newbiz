@@ -98,6 +98,7 @@ export function useAdminData({ section }: { section: Section }) {
     return res.data;
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: auditStats/reviewAudit are fetch-once guards and listing them would re-run the effect and clear error state on load; t/tc only feed error text — adding translators would refetch on translator identity churn
   useEffect(() => {
     setError(null);
     if (section === "users" && users === null) {

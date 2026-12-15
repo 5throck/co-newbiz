@@ -102,6 +102,7 @@ export function DryRunSessionView() {
     setBufferAgentKey(s.override_agent_key ?? "");
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: session fetch is keyed on sessionId and retryTick; executeOn/syncBuffer are hoisted helpers recreated per render and t only feeds the error text
   useEffect(() => {
     let alive = true;
     setStatus("loading");

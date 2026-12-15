@@ -78,6 +78,7 @@ export function BusinessTargetsPanel({ ctx }: { ctx: OurCompanyStageState }) {
   // 행 편집 상태 (값·방향만 수정 가능 — 범위·지표는 삭제 후 재등록)
   const [editing, setEditing] = useState<{ id: string; value: string; direction: TargetDirection } | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loadTargets is keyed on groupId; tc only feeds the error text — adding the translator would recreate the callback on translator identity churn
   const loadTargets = useCallback(() => {
     if (!groupId) return;
     api

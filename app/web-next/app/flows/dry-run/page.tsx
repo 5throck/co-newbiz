@@ -62,6 +62,7 @@ export function DryRunSessionsView() {
   const [errorText, setErrorText] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fetch is keyed on mine and the retry trigger; t only feeds the error text, so adding the translator would refetch on translator identity churn
   useEffect(() => {
     let alive = true;
     setStatus("loading");

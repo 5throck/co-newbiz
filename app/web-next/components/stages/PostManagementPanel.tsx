@@ -73,6 +73,7 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
   const { me } = useAuth();
   const canAct = canWriteProject(me?.role);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on projectId; t/tx only feed the error text — tx is recreated per render and adding translators would refetch on translator identity churn
   const load = useCallback(
     async (isLive: () => boolean = () => true) => {
       try {

@@ -46,6 +46,7 @@ export function BenchmarksView() {
   const closeModal = useCallback(() => setDetailCase(null), []);
   const { panelRef, onKeyDown } = useModalFocus(closeModal);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: apiFetch is a hoisted helper recreated each render; load is keyed on q/dealType and listing apiFetch would rebuild it every render (and refetch)
   const load = useCallback(() => {
     const params = new URLSearchParams();
     if (q.trim()) params.set("q", q.trim());

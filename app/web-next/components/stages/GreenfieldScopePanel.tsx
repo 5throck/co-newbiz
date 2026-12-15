@@ -75,6 +75,7 @@ export function GreenfieldScopePanel({
   const wsActive = !!workspaceView(scope);
 
   // Read-only preview of the opt-in (nothing is written); only while the new workspace scope is not active.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scope.opted_in is an intentional refetch trigger; the body reads only the derived named/wsActive/optBase values
   useEffect(() => {
     if (!named || wsActive) {
       setPreview(null);

@@ -48,6 +48,7 @@ function RouteDecisionRedirect() {
     router.replace(`/deals/${encodeURIComponent(opportunityId)}/s4${qs}`);
   }, [router, opportunityId, rationale]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loadRows is a mount load; tc only feeds the error text — adding the translator would recreate loadRows and refetch on translator identity churn
   const loadRows = useCallback(() => {
     // includePromoted=1 — project_id가 있어 이미 프로젝트로 승격된 검토/안건
     // (뒤에 별도로 삭제 표시(deleted_at)까지 된 것 포함)도 함께 가져와
