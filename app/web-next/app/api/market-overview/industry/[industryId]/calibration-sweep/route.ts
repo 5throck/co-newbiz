@@ -4,7 +4,11 @@
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
-import { resolveExternalReference } from "../../../../../../lib/market-calibration.ts";
+import {
+  deriveReferenceView,
+  effectiveReferenceCagr,
+  resolveExternalReference,
+} from "../../../../../../lib/market-calibration.ts";
 import { latestSweep, runCalibrationSweep } from "../../../../../../lib/calibration-sweep.ts";
 import { classifyStoredVersionGrounding } from "../../../../../../lib/s1-grounding.ts";
 
@@ -36,6 +40,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ ind
     return badRequest(
       "reference_required",
       "No external reference recorded — record the reference with its source first.",
+    );
+  }
+  // A reference with no stated CAGR may use its implied CAGR (base → target
+  // sizes, flagged `cagr_basis: "implied"` in the response); with neither the
+  // sweep has no external line to scan against (ADR-0228 D-2).
+  const referenceCagr = effectiveReferenceCagr(reference);
+  if (referenceCagr.cagrPct === null) {
+    return badRequest(
+      "cagr_required",
+      "The recorded reference states no CAGR and has no base/target sizes to derive one — record a CAGR or both sizes first.",
     );
   }
   // 최신 완료 payload의 바텀업 CAGR·앵커·셀 구조를 읽는다.
@@ -94,7 +108,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ind
   const view = runCalibrationSweep(db, {
     industryId,
     ourCagrPct: bottomUp,
-    externalCagrPct: reference.external_cagr_pct,
+    externalCagrPct: referenceCagr.cagrPct,
     externalSourceLabel: reference.source_label,
     drivers: accepted.map((d) => ({ driver: d.driver, direction: d.direction, impact_pct: d.impact_pct })),
     sampleCount: typeof body?.samples === "number" ? body.samples : undefined,
@@ -106,5 +120,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ ind
       require("../../../../../../lib/calibration-sweep.ts") as typeof import("../../../../../../lib/calibration-sweep.ts");
     return bandMonteCarlo({ cells, targetYear: reference.target_year, seed: view.seed });
   })();
-  return ok({ ...view, band, external_reference: reference }, 200);
+  return ok({ ...view, band, external_reference: deriveReferenceView(reference) }, 200);
 }

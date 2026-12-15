@@ -20,7 +20,7 @@ Every backup produces two files: `<name>.sqlite.<timestamp>.bak` and `<name>.sql
 
 ## 2. Backup — When
 
-- **Immediately before any migration** (ADR-0014) — not "recently," immediately. This includes migration `0223` (`s1_source_domain`).
+- **Immediately before any migration** (ADR-0014) — not "recently," immediately. This includes migrations `0223` (`s1_source_domain`) and `0224` (`market_external_reference.external_cagr_pct` nullable table rebuild — back up first even though no row changes).
 - **Daily** (`docs/governance/ops-cadence.md`'s cadence table, Stage 5 automation row).
 - Before any operation with meaningful blast radius on the live data — including manual data cleanup such as the S1–S12 demo-chain cleanup (operations manual section 3.5). The cleanup script can take its own `sqlite3 .backup` snapshot with `--backup-dir`. The live cleanup on 2026-12-15 used `db/backups/co-newbiz.sqlite.2026-12-15T10-07-27-977Z.bak`.
 
@@ -32,6 +32,15 @@ Every backup produces two files: `<name>.sqlite.<timestamp>.bak` and `<name>.sql
 4. Run a health check (confirm the API server starts and `/api/health` responds, confirm `bun test` passes against the migrated schema).
 5. **If rollback is needed**: `bun scripts/co-newbiz/restore.ts <the-backup-from-step-2>`. This restores the pre-migration state and verifies it.
 6. Irreversible migrations (`@reversible: false`) require joint release-engineer + dba sign-off before step 3 — a higher bar than the default review.
+
+### 3.1 Migration 0224 + external-CAGR backfill (ADR-0228) — post-merge order
+
+1. **Backup**: `bun scripts/co-newbiz/backup.ts --db-path <live.sqlite> --backup-dir <dir>` (Docker: `--backup-dir /backups`).
+2. **Migrate**: `bun scripts/co-newbiz/newbiz.ts db:migrate`. 0224 rebuilds `market_external_reference` inside `BEGIN IMMEDIATE … COMMIT` because the S1 pipeline writes the table concurrently; prefer a moment with no running S1 analysis.
+3. **Verify**: `GET /api/health` 200; `PRAGMA foreign_key_check` empty; `PRAGMA table_info(market_external_reference)` shows `external_cagr_pct` with `notnull = 0`; the row count equals the pre-migration count.
+4. **Deploy the new code** (the writer, view and UI that understand NULL).
+5. **Backfill dry run**: `bun scripts/co-newbiz/backfill-external-cagr-null.ts --dry-run` and review the counts (2026-12-15 live copy: 21 candidates, 6 `user` rows untouched).
+6. **Backfill apply**: `bun scripts/co-newbiz/backfill-external-cagr-null.ts --apply --db-path <live.sqlite> --backup-dir <dir>`. `--apply` (and `--rollback <manifest> --apply`) refuses to run without BOTH explicit paths; in Docker the backup dir must be `--backup-dir /backups`. The script takes its own backup and writes a rollback manifest next to it; `--rollback <manifest> --apply` reverts the data, `restore.ts` with the step-1 backup reverts everything.
 
 ## 4. Rehearsal Log
 

@@ -10,27 +10,59 @@ import { useTranslations } from "next-intl";
 // project percentage standard (lib/format.ts PCT_DECIMALS, 2026-12-14).
 import { formatPct } from "../../../lib/format.ts";
 
+// How a reference's CAGR is shown (ADR-0228 D-2): a stated value as-is, an
+// implied value (derived from base/target sizes at read time) tagged as
+// computed, and no value at all as "not stated" -- never "0.00%".
+export type ReferenceCagrBasis = "stated" | "implied" | "none";
+
+export interface ReferenceCagrFields {
+  external_cagr_pct?: number | null;
+  effective_cagr_pct?: number | null;
+  cagr_basis?: ReferenceCagrBasis | null;
+}
+
+export function resolveReferenceCagr(ref: ReferenceCagrFields): { pct: number | null; basis: ReferenceCagrBasis } {
+  if (ref.cagr_basis === "stated" || ref.cagr_basis === "implied" || ref.cagr_basis === "none") {
+    return { pct: ref.cagr_basis === "none" ? null : (ref.effective_cagr_pct ?? null), basis: ref.cagr_basis };
+  }
+  // Older server without the additive fields: a positive stored CAGR is stated, anything else is not stated.
+  const stated = typeof ref.external_cagr_pct === "number" && ref.external_cagr_pct > 0 ? ref.external_cagr_pct : null;
+  return stated !== null ? { pct: stated, basis: "stated" } : { pct: null, basis: "none" };
+}
+
+export function useReferenceCagrLabel(): (ref: ReferenceCagrFields) => string {
+  const t = useTranslations("stages.s1.sizingGrowthTabs");
+  return (ref) => {
+    const { pct, basis } = resolveReferenceCagr(ref);
+    if (pct === null || basis === "none") return t("cagrNotStated");
+    const text = formatPct(pct, { unit: "percent" });
+    return basis === "implied" ? t("cagrImplied", { cagr: text }) : text;
+  };
+}
+
 // The top-down consensus reference chip (design 2026-11-13 §3.3a): the
-// displayed topDownCagr's source details (label, capture origin, target year,
-// CAGR, record date, optional URL) surfaced next to the consistency display
-// instead of living only inside CalibrationPanel. Rendered from the tab's
-// existing live GET — no new fetch.
+// displayed topDownCagr's source details (label linked to the source URL,
+// capture origin, target year, CAGR with its basis, record date) surfaced next
+// to the consistency display instead of living only inside CalibrationPanel.
+// Rendered from the tab's existing live GET -- no new fetch. Line 1 of the
+// compact consensus block; ConsensusCaveat is line 2 (ADR-0228 D-5).
 export function ReferenceChip({
   sourceLabel,
   sourceUrl,
   targetYear,
-  externalCagrPct,
+  cagr,
   capturedFrom,
   createdAt,
 }: {
   sourceLabel: string;
   sourceUrl: string | null;
   targetYear: number;
-  externalCagrPct: number;
+  cagr: ReferenceCagrFields;
   capturedFrom: string;
   createdAt: string;
 }) {
   const t = useTranslations("stages.s1.sizingGrowthTabs");
+  const cagrLabel = useReferenceCagrLabel();
   const origin =
     capturedFrom === "user"
       ? t("refCapturedUser")
@@ -38,22 +70,53 @@ export function ReferenceChip({
         ? t("refCapturedWebResearch")
         : t("refCapturedLlmPrior");
   return (
-    <p className="mb-2 mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-      {t("topDownReferenceChip", {
-        label: sourceLabel,
-        origin,
-        year: targetYear,
-        cagr: formatPct(externalCagrPct, { unit: "percent", suffix: "" }),
-        date: createdAt.slice(0, 10),
-      })}
-      {sourceUrl && (
-        <>
-          {" "}
-          <a href={sourceUrl} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">
-            {sourceUrl}
-          </a>
-        </>
-      )}
+    <p
+      data-testid="consensus-reference-chip"
+      className="mb-0 mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+    >
+      {t("topDownReferenceChipLead")}{" "}
+      {sourceUrl ? (
+        <a href={sourceUrl} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">
+          {sourceLabel}
+        </a>
+      ) : (
+        <span>{sourceLabel}</span>
+      )}{" "}
+      ·{" "}
+      {t("topDownReferenceChipMeta", { origin, year: targetYear, cagr: cagrLabel(cagr), date: createdAt.slice(0, 10) })}
+    </p>
+  );
+}
+
+// Line 2 of the compact consensus block: a short caveat that keeps only what the
+// chip lacks (single-source / unverified / internal-check-only). Versions stored
+// before ADR-0228 carry no toleranceKind and keep rendering their stored note.
+export type ConsensusToleranceKind = "same_source" | "unverified_extract" | "llm_prior" | "not_entered";
+
+export function ConsensusCaveat({
+  kind,
+  legacyNote,
+}: {
+  kind: ConsensusToleranceKind | undefined;
+  legacyNote: string;
+}) {
+  const t = useTranslations("stages.s1.sizingGrowthTabs");
+  const text =
+    kind === "same_source"
+      ? t("consensusCaveatSameSource")
+      : kind === "unverified_extract"
+        ? t("consensusCaveatUnverifiedExtract")
+        : kind === "llm_prior"
+          ? t("consensusCaveatLlmPrior")
+          : kind === "not_entered"
+            ? t("consensusCaveatNotEntered")
+            : legacyNote;
+  return (
+    <p
+      data-testid="consensus-caveat"
+      className="sizing-note-list mb-2 mt-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+    >
+      {text}
     </p>
   );
 }

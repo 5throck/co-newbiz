@@ -390,7 +390,10 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
 
     // step 5 — single-source rule (2026-12-04): the consensus is the step 5-B web
     // forecast's size converted to an implied CAGR (same source, no 2nd search)
-    expect(matrix.consistency.topDownCagr).toBe(Math.round(((42.5 / matrix.anchor.total) ** (1 / 4) - 1) * 1000) / 10);
+    // ADR-0228 D-3: the consensus keeps two decimals (no 1-decimal rounding).
+    expect(matrix.consistency.topDownCagr).toBe(
+      Math.round(((42.5 / matrix.anchor.total) ** (1 / 4) - 1) * 10000) / 100,
+    );
     expect(matrix.consistency.source).toEqual({
       label: SOURCES[0].title,
       url: SOURCES[0].url,
@@ -407,6 +410,8 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].captured_from).toBe("web_research");
     expect(rows[0].source_url).toBe(SOURCES[0].url);
+    // ADR-0228 D-1: the primary stated no CAGR, so the auto-saved row stores NULL — never the 0 sentinel.
+    expect(rows[0].external_cagr_pct).toBeNull();
 
     // step 2 — the anchor also gains its URL-grounded source through the same fix
     const withUrl = (matrix.anchor.sources as Array<{ sourceUrl?: string }>).filter((s) => s.sourceUrl);
@@ -417,6 +422,46 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     // primary forecast 3 = 12 tracked queries (the 2 consensus queries are skipped
     // because the step 5-B forecast already supplies the consensus source).
     expect(pipeline.getQuantSearchQueryCountForTests()).toBe(12);
+  });
+
+  test("AC-1b — a stated 7.73% CAGR is auto-saved at two decimals and drives the consensus (ADR-0228 D-3)", async () => {
+    llmStub.json = stubCompletion();
+    const stated: wrT.WebSource[] = [
+      {
+        title: SOURCES[0].title,
+        url: SOURCES[0].url,
+        snippet: "2026년 글로벌 시장 규모는 12.8B 달러이며 2030년 17.24B 달러 전망, 연평균 성장률(CAGR)은 7.73%이다.",
+      },
+      SOURCES[1],
+    ];
+    llmStub.extractJson = {
+      items: [
+        {
+          source_label: SOURCES[0].title,
+          url: SOURCES[0].url,
+          excerpt_index: 0,
+          size_b: 12.8,
+          year: 2026,
+          cagr: 0.0773,
+        },
+        { source_label: SOURCES[0].title, url: SOURCES[0].url, excerpt_index: 0, target_year: 2030, size_b: 17.24 },
+      ],
+    };
+    wr.setWebProvidersForTests([
+      quotaTavily(),
+      { name: "ddg", unavailable: () => null, search: async () => ({ sources: stated, status: "ok" }) },
+    ]);
+    const { aid, industryId } = insertAnalysis("두자리 CAGR 저장 스텁 산업");
+    await expect(pipeline.runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const matrix = matrixOf(aid);
+    expect(matrix.consistency.topDownCagr).toBe(7.73);
+    expect(matrix.consistency.topDownCagrBasis).toBe("stated");
+    expect(matrix.consistency.toleranceKind).toBe("same_source");
+    const rows = referenceRows(industryId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].external_cagr_pct).toBe(7.73);
+    llmStub.armed = false;
+    pipeline.resetQuantSearchQueryCountForTests();
   });
 
   test("AC-2 — fully-blocked base chain + playwright override: headless rescue is scoped to the pinned primary source only", async () => {

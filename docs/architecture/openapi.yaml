@@ -7117,7 +7117,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     get:
       operationId: getMarketExternalReference
-      summary: "Active and newest recorded external growth reference for the industry (ADR-0142 calibration loop), optional ?market_geography=domestic|global filter. ExternalReferenceView carries market_geography ('unspecified' for legacy NULL, never domestic), base_year, base_size_b, primaryEligible, reason, legacy_incomplete and missing_fields (base_year|base_size_b|market_geography); a legacy incomplete reference has primaryEligible=false and reason=reference_legacy_incomplete."
+      summary: "Active and newest recorded external growth reference for the industry (ADR-0142 calibration loop), optional ?market_geography=domestic|global filter. ExternalReferenceView carries external_cagr_pct (nullable: null = the source stated no CAGR, never 0), effective_cagr_pct and cagr_basis (stated|implied|none; implied is derived at read time from base/target sizes and shown as computed), market_geography ('unspecified' for legacy NULL, never domestic), base_year, base_size_b, primaryEligible, reason, legacy_incomplete and missing_fields (base_year|base_size_b|market_geography); a legacy incomplete reference has primaryEligible=false and reason=reference_legacy_incomplete."
       tags:
         - Analysis
       parameters:
@@ -7141,7 +7141,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
     put:
       operationId: setMarketExternalReference
-      summary: "Record/refresh the external growth reference with a mandatory source label and market_geography (400 source_required / market_geography_required / invalid_market_geography). Accepts target_year > 2026, external_size_b, external_cagr_pct, optional base_year (1900-2026, <= target_year; 400 invalid_base_year) and base_size_b (400 invalid_base_size); requires size or CAGR basis (400 size_or_cagr_required); own-coherence check returns 422 reference_incoherent with gapPpPerYear/tolerancePp; 201 {reference}. Analyst+."
+      summary: "Record/refresh the external growth reference with a mandatory source label and market_geography (400 source_required / market_geography_required / invalid_market_geography). Accepts target_year > 2026, external_size_b, external_cagr_pct, optional base_year (1900-2026, <= target_year; 400 invalid_base_year) and base_size_b (400 invalid_base_size); requires size or CAGR basis (400 size_or_cagr_required; an omitted/zero CAGR is stored NULL, a positive one at 2 decimals); own-coherence check returns 422 reference_incoherent with gapPpPerYear/tolerancePp; 201 {reference}. Analyst+."
       description: >-
         The stored row carries `captured_from = "user"` and `created_by` = the calling user, and the
         write is audited as `market_external_reference.set` with target `<industryId>@<via>`

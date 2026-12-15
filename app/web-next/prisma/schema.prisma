@@ -2177,7 +2177,7 @@ model market_external_reference {
   source_label                    String
   source_url                      String?
   target_year                     Int
-  external_cagr_pct               Float
+  external_cagr_pct               Float?
   external_size_b                 Float?
   captured_from                   String
   created_by                      String

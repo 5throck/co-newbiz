@@ -364,7 +364,11 @@ export interface CalibrationReferenceRow {
   source_label: string;
   source_url: string | null;
   target_year: number;
-  external_cagr_pct: number;
+  /** Stated CAGR; null = not stated (ADR-0228). */
+  external_cagr_pct: number | null;
+  /** Usable CAGR + basis from the GET view; `implied` is derived from the sizes. */
+  effective_cagr_pct?: number | null;
+  cagr_basis?: "stated" | "implied" | "none";
   external_size_b: number | null;
   captured_from: string;
 }
