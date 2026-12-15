@@ -6,7 +6,10 @@ import { badRequest, forbidden, notFound, ok } from "../../../../../../../../lib
 import { route } from "../../../../../../../../lib/route.ts";
 import { visibleProject } from "../../../../../../../../lib/project-visibility.ts";
 
-const SEVERITIES = ["high", "medium", "low"];
+// 테이블 CHECK(마이그레이션 0031)와 같은 어휘 — severity red|amber|green,
+// workstream financial_distress|ip_chain|general.
+const SEVERITIES = ["red", "amber", "green"];
+const WORKSTREAMS = ["financial_distress", "ip_chain", "general"];
 
 export const PUT = route(
   async (request: Request, { params }: { params: Promise<{ id: string; partnerId: string; findingId: string }> }) => {
@@ -27,6 +30,9 @@ export const PUT = route(
       severity?: string;
       description?: string;
     } | null;
+    if (body?.workstream && !WORKSTREAMS.includes(body.workstream.trim())) {
+      return badRequest("invalid_request", `workstream must be one of: ${WORKSTREAMS.join(" | ")}.`);
+    }
     if (body?.severity && !SEVERITIES.includes(body.severity.trim())) {
       return badRequest("invalid_request", `severity must be one of: ${SEVERITIES.join(" | ")}.`);
     }
