@@ -459,11 +459,17 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ in
   return ok(updated, 200);
 }
 
-// 산업 삭제 — market-sizing 분석 레지스트리와 함께 제거한다. 산업을 참조하는
-// 모든 행(proxy_link·value_chain_link·project_industry·분석 산출물)도 같은
-// 트랜잭션에서 연쇄 삭제한다 — 은퇴(soft-retire)한 링크 행이나 제거 경로가
-// 없는 프로젝트 도메인 행을 참조로 남겨두면 산업 삭제가 영구 막다른 길에
-// 빠진다(2026-09-14 사용자 리포트 — 유압식 브레이커).
+// 산업 삭제 — S1 산업 마스터와 그 S1 소유 산출물(분석·버전·외부참조·실패/면제·
+// 전파·보정·국가 관측 등)을 한 트랜잭션에서 연쇄 삭제한다(2026-09-14 사용자
+// 리포트 — 유압식 브레이커; 2026-12-15 확장 — S2/S3 파생 테이블과 승격 사용 보호).
+//
+// 경계:
+// - 승격된 프로젝트(opportunity.project_id IS NOT NULL)나 확정 산출물(사업성 모델·
+//   게이트 결정의 S1 기준선 참조 등)이 이 S1 기준선을 사용 중이면 삭제를 409로
+//   막는다 — 재현성 의존 대상을 조용히 지우지 않는 fail-closed 정책.
+// - 승격되지 않은 S2 기회(project_id IS NULL)와 그 하위 행(라우트 결정·타깃·
+//   시너지·진출시장·기회 스케치·목표 범위 등)은 S1 삭제에 함께 연쇄 삭제한다.
+// - 각 단계의 변경 행 수는 감사로그(action=industry_delete)의 cascade 맵에 남긴다.
 export async function DELETE(request: Request, { params }: { params: Promise<{ industryId: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
@@ -498,30 +504,457 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     );
   }
 
+  const selectIds = (sql: string, params: string[] = []): string[] =>
+    (db.query(sql).all(...params) as Array<{ id: string }>).map((r) => r.id);
+  const inClause = (ids: string[]) => ({
+    sql: ids.length > 0 ? `(${ids.map(() => "?").join(",")})` : "(NULL)",
+    params: ids,
+  });
+
+  const analysisIds = selectIds("SELECT id FROM market_sizing_analysis WHERE industry_id = ?", [industryId]);
+  const versionIds = selectIds(
+    `SELECT v.id AS id FROM market_sizing_version v
+     JOIN market_sizing_analysis a ON a.id = v.analysis_id
+     WHERE a.industry_id = ?`,
+    [industryId],
+  );
+  const inAnalyses = inClause(analysisIds);
+  const inVersions = inClause(versionIds);
+
+  // 승격 사용 확인(fail-closed) — 승격된 프로젝트·확정 산출물이 이 S1 기준선과
+  // 버전을 참조하면 삭제하지 않고 사용 목록을 돌려준다. 재현성이 의존하는 S1
+  // 버전을 조용히 지우지 않는다.
+  const linkedOppSubquery = `SELECT id FROM opportunity
+    WHERE industry_id = ? OR market_scope = ?
+       OR sizing_analysis_id IN ${inAnalyses.sql} OR sizing_version_id IN ${inVersions.sql}`;
+  const linkedOppParams = [industryId, industry.name_ko, ...inAnalyses.params, ...inVersions.params];
+  const usage = {
+    promoted_opportunities: selectIds(
+      `SELECT id FROM opportunity
+       WHERE project_id IS NOT NULL
+         AND (industry_id = ? OR market_scope = ?
+              OR sizing_analysis_id IN ${inAnalyses.sql} OR sizing_version_id IN ${inVersions.sql})`,
+      [industryId, industry.name_ko, ...inAnalyses.params, ...inVersions.params],
+    ),
+    projects: selectIds(
+      `SELECT id FROM md_project WHERE source_opportunity_id IN (${linkedOppSubquery})`,
+      linkedOppParams,
+    ),
+    business_case_models: selectIds(
+      `SELECT id FROM business_case_model
+       WHERE s1_sizing_version_id IN ${inVersions.sql}
+          OR target_id IN (SELECT id FROM brownfield_target WHERE opportunity_id IN (${linkedOppSubquery}))`,
+      [...inVersions.params, ...linkedOppParams],
+    ),
+    gate_decisions: selectIds(
+      `SELECT decision_id AS id FROM gate_decision_s1_reference
+       WHERE s1_sizing_version_id IN ${inVersions.sql} OR latest_sizing_version_id IN ${inVersions.sql}`,
+      [...inVersions.params, ...inVersions.params],
+    ),
+    entry_markets: selectIds(
+      `SELECT e.id AS id FROM entry_market e
+       JOIN opportunity o ON o.id = e.opportunity_id
+       WHERE e.sizing_version_id IN ${inVersions.sql} AND o.project_id IS NOT NULL`,
+      inVersions.params,
+    ),
+  };
+  if (Object.values(usage).some((ids) => ids.length > 0)) {
+    return fail(
+      409,
+      "industry_in_use",
+      "This industry's S1 baseline is used by a promoted project or confirmed downstream artifact and cannot be deleted.",
+      { reason: "promoted_usage", usage },
+    );
+  }
+
   try {
     db.query("BEGIN").run();
-    // 시장분석 버전·분석 레지스트리부터 정리한다 (append-only 버전 행 포함).
-    db.query(
-      `DELETE FROM market_sizing_version WHERE analysis_id IN (SELECT id FROM market_sizing_analysis WHERE industry_id = ?)`,
-    ).run(industryId);
-    db.query("DELETE FROM market_sizing_analysis WHERE industry_id = ?").run(industryId);
-    // S2 연동 정리 — 이 산업에서 발굴되어 아직 검토/안건으로 승격되지 않은 기회는 함께 삭제한다
-    // (S1 삭제가 S2 파생 데이터를 남기지 않도록). 승격된 기회(project_id 있음)는
-    // 이력 보호를 위해 유지하고 market_scope만 해제한다.
-    db.run("DELETE FROM opportunity WHERE market_scope = ? AND project_id IS NULL", [industry.name_ko]);
-    db.run("UPDATE opportunity SET market_scope = NULL WHERE market_scope = ? AND project_id IS NOT NULL", [
+    const unpromotedOppIds = selectIds(
+      "SELECT id FROM opportunity WHERE project_id IS NULL AND (industry_id = ? OR market_scope = ?)",
+      [industryId, industry.name_ko],
+    );
+    const inOpps = inClause(unpromotedOppIds);
+    const targets = selectIds(`SELECT id FROM brownfield_target WHERE opportunity_id IN ${inOpps.sql}`, inOpps.params);
+    const criteria = selectIds(
+      `SELECT id FROM brownfield_eval_criterion WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    const draftRuns = selectIds(
+      `SELECT id FROM brownfield_eval_draft_run WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    const inTargets = inClause(targets);
+    const inCriteria = inClause(criteria);
+    const inRuns = inClause(draftRuns);
+    const draftVersions = selectIds(
+      `SELECT id FROM brownfield_eval_draft_version
+       WHERE run_id IN ${inRuns.sql} OR brownfield_target_id IN ${inTargets.sql}`,
+      [...inRuns.params, ...inTargets.params],
+    );
+    const inDraftVersions = inClause(draftVersions);
+    const routeDecisionIds = selectIds(
+      `SELECT id FROM route_decision WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    const inRouteDecisions = inClause(routeDecisionIds);
+    const entryMarketIds = selectIds(
+      `SELECT id FROM entry_market WHERE opportunity_id IN ${inOpps.sql} OR sizing_version_id IN ${inVersions.sql}`,
+      [...inOpps.params, ...inVersions.params],
+    );
+    const inEntryMarkets = inClause(entryMarketIds);
+    const scopeIds = selectIds(
+      `SELECT id FROM opportunity_target_scope WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    const inScopes = inClause(scopeIds);
+    const synergyIds = selectIds(`SELECT id FROM synergy_analysis WHERE opportunity_id IN ${inOpps.sql}`, inOpps.params);
+    const inSynergies = inClause(synergyIds);
+    const stepIds = selectIds(
+      `SELECT id FROM entity_establishment_step WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    const inSteps = inClause(stepIds);
+    const simRunIds = selectIds(
+      `SELECT id FROM investment_simulation_run WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    const inSimRuns = inClause(simRunIds);
+    const planPinIds = selectIds(
+      `SELECT id FROM s5_plan_pin WHERE opportunity_id IN ${inOpps.sql} OR s5_sim_run_id IN ${inSimRuns.sql}`,
+      [...inOpps.params, ...inSimRuns.params],
+    );
+    const inPlanPins = inClause(planPinIds);
+    const dealShapeIds = selectIds(
+      `SELECT id FROM opportunity_deal_shape_evaluation WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    const inDealShapes = inClause(dealShapeIds);
+    const waiverIds = selectIds(`SELECT id FROM waiver WHERE target_id IN ${inTargets.sql}`, inTargets.params);
+    const inWaivers = inClause(waiverIds);
+
+    const cascaded: Record<string, number> = {};
+    const cascade = (label: string, sql: string, params: string[] = []) => {
+      cascaded[label] = Number((params.length > 0 ? db.run(sql, params) : db.run(sql)).changes);
+    };
+
+    // 승격되지 않은 S2 기회의 하위 의존 행을 깊은 쪽부터 정리한다.
+    // 보존 대상(프로젝트 사업성 모델·체크리스트 등)의 nullable 참조는 먼저 해제한다.
+    cascade(
+      "business_case_model_target_unlink",
+      `UPDATE business_case_model SET target_id = NULL WHERE target_id IN ${inTargets.sql}`,
+      inTargets.params,
+    );
+    cascade(
+      "route_decision_superseded_unlink",
+      `UPDATE route_decision SET superseded_by = NULL WHERE superseded_by IN ${inRouteDecisions.sql}`,
+      inRouteDecisions.params,
+    );
+    cascade(
+      "investment_simulation_run_superseded_unlink",
+      `UPDATE investment_simulation_run SET superseded_by = NULL WHERE superseded_by IN ${inSimRuns.sql}`,
+      inSimRuns.params,
+    );
+    cascade(
+      "s5_plan_pin_superseded_unlink",
+      `UPDATE s5_plan_pin SET superseded_by = NULL WHERE superseded_by IN ${inPlanPins.sql}`,
+      inPlanPins.params,
+    );
+    cascade(
+      "opportunity_deal_shape_evaluation_superseded_unlink",
+      `UPDATE opportunity_deal_shape_evaluation SET superseded_by = NULL WHERE superseded_by IN ${inDealShapes.sql}`,
+      inDealShapes.params,
+    );
+    cascade(
+      "project_checklist_item_state_waiver_unlink",
+      `UPDATE project_checklist_item_state SET waiver_id = NULL WHERE waiver_id IN ${inWaivers.sql}`,
+      inWaivers.params,
+    );
+    cascade(
+      "brownfield_target_eval_state",
+      `DELETE FROM brownfield_target_eval_state
+       WHERE brownfield_target_id IN ${inTargets.sql} OR criterion_id IN ${inCriteria.sql}
+          OR source_version_id IN ${inDraftVersions.sql} OR confirmed_from_version_id IN ${inDraftVersions.sql}`,
+      [...inTargets.params, ...inCriteria.params, ...inDraftVersions.params, ...inDraftVersions.params],
+    );
+    cascade(
+      "brownfield_target_capability_judgement",
+      `DELETE FROM brownfield_target_capability_judgement
+       WHERE brownfield_target_id IN ${inTargets.sql} OR criterion_id IN ${inCriteria.sql}`,
+      [...inTargets.params, ...inCriteria.params],
+    );
+    cascade(
+      "brownfield_eval_draft_run_item",
+      `DELETE FROM brownfield_eval_draft_run_item
+       WHERE run_id IN ${inRuns.sql} OR brownfield_target_id IN ${inTargets.sql}
+          OR technical_version_id IN ${inDraftVersions.sql} OR financial_version_id IN ${inDraftVersions.sql}`,
+      [...inRuns.params, ...inTargets.params, ...inDraftVersions.params, ...inDraftVersions.params],
+    );
+    cascade(
+      "brownfield_eval_draft_version",
+      `DELETE FROM brownfield_eval_draft_version
+       WHERE run_id IN ${inRuns.sql} OR brownfield_target_id IN ${inTargets.sql}`,
+      [...inRuns.params, ...inTargets.params],
+    );
+    cascade(
+      "brownfield_eval_draft_run",
+      `DELETE FROM brownfield_eval_draft_run WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    cascade(
+      "project_checklist_item_state",
+      `DELETE FROM project_checklist_item_state
+       WHERE target_id IN ${inTargets.sql} OR waiver_id IN ${inWaivers.sql}`,
+      [...inTargets.params, ...inWaivers.params],
+    );
+    cascade(
+      "project_checklist_item_custom",
+      `DELETE FROM project_checklist_item_custom WHERE target_id IN ${inTargets.sql}`,
+      inTargets.params,
+    );
+    cascade("dd_target_open", `DELETE FROM dd_target_open WHERE target_id IN ${inTargets.sql}`, inTargets.params);
+    cascade("dd_finding", `DELETE FROM dd_finding WHERE target_id IN ${inTargets.sql}`, inTargets.params);
+    cascade("antitrust", `DELETE FROM antitrust WHERE target_id IN ${inTargets.sql}`, inTargets.params);
+    cascade(
+      "brownfield_target_evidence",
+      `DELETE FROM brownfield_target_evidence WHERE target_id IN ${inTargets.sql}`,
+      inTargets.params,
+    );
+    cascade("waiver", `DELETE FROM waiver WHERE target_id IN ${inTargets.sql}`, inTargets.params);
+    cascade(
+      "brownfield_eval_criterion",
+      `DELETE FROM brownfield_eval_criterion WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    cascade("brownfield_target", `DELETE FROM brownfield_target WHERE opportunity_id IN ${inOpps.sql}`, inOpps.params);
+    cascade(
+      "route_decision_score",
+      `DELETE FROM route_decision_score WHERE decision_id IN ${inRouteDecisions.sql}`,
+      inRouteDecisions.params,
+    );
+    cascade("route_decision", `DELETE FROM route_decision WHERE opportunity_id IN ${inOpps.sql}`, inOpps.params);
+    cascade(
+      "entry_market_competitive",
+      `DELETE FROM entry_market_competitive WHERE entry_market_id IN ${inEntryMarkets.sql}`,
+      inEntryMarkets.params,
+    );
+    cascade(
+      "entry_market_fx",
+      `DELETE FROM entry_market_fx WHERE entry_market_id IN ${inEntryMarkets.sql}`,
+      inEntryMarkets.params,
+    );
+    cascade(
+      "entry_market_step",
+      `DELETE FROM entry_market_step WHERE entry_market_id IN ${inEntryMarkets.sql}`,
+      inEntryMarkets.params,
+    );
+    cascade("entry_market", `DELETE FROM entry_market WHERE id IN ${inEntryMarkets.sql}`, inEntryMarkets.params);
+    cascade(
+      "target_scope_region",
+      `DELETE FROM target_scope_region WHERE scope_id IN ${inScopes.sql}`,
+      inScopes.params,
+    );
+    cascade(
+      "target_scope_segment",
+      `DELETE FROM target_scope_segment WHERE scope_id IN ${inScopes.sql}`,
+      inScopes.params,
+    );
+    cascade(
+      "target_scope_country",
+      `DELETE FROM target_scope_country WHERE scope_id IN ${inScopes.sql}`,
+      inScopes.params,
+    );
+    cascade(
+      "opportunity_target_scope",
+      `DELETE FROM opportunity_target_scope WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    cascade("synergy_version", `DELETE FROM synergy_version WHERE analysis_id IN ${inSynergies.sql}`, inSynergies.params);
+    cascade(
+      "synergy_linkage_item",
+      `DELETE FROM synergy_linkage_item WHERE analysis_id IN ${inSynergies.sql}`,
+      inSynergies.params,
+    );
+    cascade(
+      "synergy_shortlist_curation",
+      `DELETE FROM synergy_shortlist_curation WHERE analysis_id IN ${inSynergies.sql}`,
+      inSynergies.params,
+    );
+    cascade("synergy_analysis", `DELETE FROM synergy_analysis WHERE opportunity_id IN ${inOpps.sql}`, inOpps.params);
+    cascade(
+      "entity_establishment_step_event",
+      `DELETE FROM entity_establishment_step_event WHERE step_id IN ${inSteps.sql}`,
+      inSteps.params,
+    );
+    cascade(
+      "entity_establishment_step",
+      `DELETE FROM entity_establishment_step WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    cascade("s5_plan_pin", `DELETE FROM s5_plan_pin WHERE id IN ${inPlanPins.sql}`, inPlanPins.params);
+    cascade(
+      "investment_simulation_run",
+      `DELETE FROM investment_simulation_run WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    cascade(
+      "opportunity_deal_shape_evaluation",
+      `DELETE FROM opportunity_deal_shape_evaluation WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    cascade(
+      "brownfield_target_proposal_ignore",
+      `DELETE FROM brownfield_target_proposal_ignore WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    cascade("deal_intake", `DELETE FROM deal_intake WHERE opportunity_id IN ${inOpps.sql}`, inOpps.params);
+    cascade(
+      "greenfield_assessment",
+      `DELETE FROM greenfield_assessment WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    cascade("investment_decision", `DELETE FROM investment_decision WHERE opportunity_id IN ${inOpps.sql}`, inOpps.params);
+    cascade("portfolio_entry", `DELETE FROM portfolio_entry WHERE opportunity_id IN ${inOpps.sql}`, inOpps.params);
+    cascade(
+      "opportunity_sketch_version",
+      `DELETE FROM opportunity_sketch_version WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    cascade(
+      "md_project_source_opportunity_unlink",
+      `UPDATE md_project SET source_opportunity_id = NULL WHERE source_opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
+    cascade(
+      "opportunity",
+      "DELETE FROM opportunity WHERE project_id IS NULL AND (industry_id = ? OR market_scope = ?)",
+      [industryId, industry.name_ko],
+    );
+
+    // 남은 기회(승격 사용은 위에서 차단됨)의 S1·산업 링크를 해제하고, 삭제될
+    // 버전을 참조하는 보존 행의 nullable 참조도 해제한다.
+    cascade("opportunity_industry_unlink", "UPDATE opportunity SET industry_id = NULL WHERE industry_id = ?", [
+      industryId,
+    ]);
+    cascade("opportunity_scope_unlink", "UPDATE opportunity SET market_scope = NULL WHERE market_scope = ?", [
       industry.name_ko,
     ]);
+    cascade(
+      "opportunity_s1_analysis_unlink",
+      `UPDATE opportunity SET sizing_analysis_id = NULL WHERE sizing_analysis_id IN ${inAnalyses.sql}`,
+      inAnalyses.params,
+    );
+    cascade(
+      "opportunity_s1_version_unlink",
+      `UPDATE opportunity SET sizing_version_id = NULL WHERE sizing_version_id IN ${inVersions.sql}`,
+      inVersions.params,
+    );
+    cascade(
+      "route_decision_s1_version_unlink",
+      `UPDATE route_decision SET s1_sizing_version_id = NULL WHERE s1_sizing_version_id IN ${inVersions.sql}`,
+      inVersions.params,
+    );
+    cascade(
+      "brownfield_target_s1_version_unlink",
+      `UPDATE brownfield_target SET s1_sizing_version_id = NULL WHERE s1_sizing_version_id IN ${inVersions.sql}`,
+      inVersions.params,
+    );
+    cascade(
+      "opportunity_sketch_version_s1_version_unlink",
+      `UPDATE opportunity_sketch_version SET s1_sizing_version_id = NULL WHERE s1_sizing_version_id IN ${inVersions.sql}`,
+      inVersions.params,
+    );
+    cascade(
+      "business_case_model_s1_version_unlink",
+      `UPDATE business_case_model SET s1_sizing_version_id = NULL WHERE s1_sizing_version_id IN ${inVersions.sql}`,
+      inVersions.params,
+    );
+    cascade(
+      "gate_decision_s1_reference_version_unlink",
+      `UPDATE gate_decision_s1_reference SET s1_sizing_version_id = NULL WHERE s1_sizing_version_id IN ${inVersions.sql}`,
+      inVersions.params,
+    );
+    cascade(
+      "gate_decision_s1_reference_latest_version_unlink",
+      `UPDATE gate_decision_s1_reference SET latest_sizing_version_id = NULL WHERE latest_sizing_version_id IN ${inVersions.sql}`,
+      inVersions.params,
+    );
+
+    // S1 산업·분석·버전에 직접 매달린 산출물을 정리한다.
+    cascade(
+      "segment_axis_remap",
+      `DELETE FROM segment_axis_remap
+       WHERE analysis_id IN ${inAnalyses.sql}
+          OR from_version_id IN ${inVersions.sql} OR to_version_id IN ${inVersions.sql}`,
+      [...inAnalyses.params, ...inVersions.params, ...inVersions.params],
+    );
+    cascade(
+      "fact_market_country_observation",
+      `DELETE FROM fact_market_country_observation
+       WHERE industry_id = ? OR analysis_id IN ${inAnalyses.sql} OR matrix_version_id IN ${inVersions.sql}`,
+      [industryId, ...inAnalyses.params, ...inVersions.params],
+    );
+    cascade(
+      "market_country_label_unresolved",
+      `DELETE FROM market_country_label_unresolved
+       WHERE industry_id = ? OR analysis_id IN ${inAnalyses.sql} OR matrix_version_id IN ${inVersions.sql}`,
+      [industryId, ...inAnalyses.params, ...inVersions.params],
+    );
+    cascade(
+      "industry_driver_calibration",
+      `DELETE FROM industry_driver_calibration WHERE industry_id = ? OR version_id IN ${inVersions.sql}`,
+      [industryId, ...inVersions.params],
+    );
+    cascade(
+      "calibration_escalation",
+      `DELETE FROM calibration_escalation WHERE industry_id = ? OR version_id IN ${inVersions.sql}`,
+      [industryId, ...inVersions.params],
+    );
+    cascade("calibration_sweep_result", "DELETE FROM calibration_sweep_result WHERE industry_id = ?", [industryId]);
+    cascade(
+      "market_sizing_run_failure",
+      `DELETE FROM market_sizing_run_failure WHERE industry_id = ? OR analysis_id IN ${inAnalyses.sql}`,
+      [industryId, ...inAnalyses.params],
+    );
+    cascade(
+      "market_sizing_waiver",
+      `DELETE FROM market_sizing_waiver WHERE industry_id = ? OR analysis_id IN ${inAnalyses.sql}`,
+      [industryId, ...inAnalyses.params],
+    );
+    cascade(
+      "market_sizing_propagation_batch_item",
+      `DELETE FROM market_sizing_propagation_batch_item WHERE industry_id = ? OR analysis_id IN ${inAnalyses.sql}`,
+      [industryId, ...inAnalyses.params],
+    );
+    cascade(
+      "market_sizing_propagation",
+      `DELETE FROM market_sizing_propagation
+       WHERE root_industry_id = ? OR industry_id = ? OR analysis_id IN ${inAnalyses.sql}`,
+      [industryId, industryId, ...inAnalyses.params],
+    );
+    cascade(
+      "market_sizing_analysis_after_unlink",
+      `UPDATE market_sizing_analysis SET after_analysis_id = NULL WHERE after_analysis_id IN ${inAnalyses.sql}`,
+      inAnalyses.params,
+    );
+    cascade(
+      "market_external_reference_superseded_unlink",
+      "UPDATE market_external_reference SET superseded_by = NULL WHERE superseded_by IN (SELECT id FROM market_external_reference WHERE industry_id = ?)",
+      [industryId],
+    );
+    cascade("market_external_reference", "DELETE FROM market_external_reference WHERE industry_id = ?", [industryId]);
+    cascade(
+      "market_sizing_version",
+      "DELETE FROM market_sizing_version WHERE analysis_id IN (SELECT id FROM market_sizing_analysis WHERE industry_id = ?)",
+      [industryId],
+    );
+    cascade("market_sizing_analysis", "DELETE FROM market_sizing_analysis WHERE industry_id = ?", [industryId]);
+
     // 산업을 참조하는 나머지 행을 모두 정리한다. 링크 "제거"는 평소 은퇴
     // (status='retired', ADR-0129)지만 산업 마스터가 사라지면 은퇴 행도 남을
     // 수 없다. relation IS NULL인 레거시 무태깅 행(ADR-0126 시절)도 마찬가지.
     // project_industry·value_chain_link·fact_industry 등 프로젝트/분석 도메인
     // 행은 개별 제거 경로가 없어 참조만으로는 삭제가 영구 차단된다. 감사
     // 추적은 감사로그(action=industry_delete)로 대신한다.
-    const cascaded: Record<string, number> = {};
-    const cascade = (label: string, sql: string, params: string[]) => {
-      cascaded[label] = Number(db.run(sql, params).changes);
-    };
     cascade(
       "project_industry_superseded",
       "UPDATE project_industry SET superseded_by = NULL WHERE superseded_by IN (SELECT id FROM project_industry WHERE industry_id = ?)",
@@ -544,6 +977,11 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     ]);
     cascade("pipeline_run", "DELETE FROM pipeline_run WHERE industry_id = ?", [industryId]);
     db.query("DELETE FROM md_industry WHERE id = ?").run(industryId);
+
+    const fkViolations = db.query("PRAGMA foreign_key_check").all() as Array<Record<string, unknown>>;
+    if (fkViolations.length > 0) {
+      throw new Error(`fk_check_failed_after_cascade: ${JSON.stringify(fkViolations.slice(0, 5))}`);
+    }
     db.query("COMMIT").run();
     appendAudit(db, {
       actor: ctx.userId,
