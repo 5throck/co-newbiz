@@ -7,5 +7,9 @@
 import { issueOverrideHandler, listOverridesHandler } from "../../../../../lib/kill-override-http.ts";
 import { route } from "../../../../../lib/route.ts";
 
-export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => listOverridesHandler(request, "project", (await params).id));
-export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => issueOverrideHandler(request, "project", (await params).id));
+export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) =>
+  listOverridesHandler(request, "project", (await params).id),
+);
+export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) =>
+  issueOverrideHandler(request, "project", (await params).id),
+);

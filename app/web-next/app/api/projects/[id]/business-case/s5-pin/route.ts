@@ -11,15 +11,23 @@ import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { fail, forbidden, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { s5PinStatusForProject, getCurrentS5PlanPin } from "../../../../../../lib/s5-plan-pin-s8.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
-import { createS5PlanPin, previewS5Repin, repinS5Plan, S5PinError } from "../../../../../../../../db/repositories/s5-plan-pin.ts";
+import {
+  createS5PlanPin,
+  previewS5Repin,
+  repinS5Plan,
+  S5PinError,
+} from "../../../../../../../../db/repositories/s5-plan-pin.ts";
 import { S5ReimportError } from "../../../../../../../../db/repositories/s5-cost-import.ts";
 
 async function guard(request: Request, params: Promise<{ id: string }>) {
   const auth = authenticate(request);
   if (!auth.ok) return { response: auth.response };
   const ctx = auth.auth;
-  if (currentPrincipal()) return { response: forbidden("human_only", "Only a human can refresh the pinned S5 reference (boundary #2).") };
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Pinned S5 reference refresh requires the analyst role or higher." });
+  if (currentPrincipal())
+    return { response: forbidden("human_only", "Only a human can refresh the pinned S5 reference (boundary #2).") };
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "Pinned S5 reference refresh requires the analyst role or higher.",
+  });
   if (denied) return { response: denied };
   const { id } = await params;
   if (!visibleProject(ctx, id)) return { response: notFound() };
@@ -57,7 +65,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const hadPin = !!getCurrentS5PlanPin(db, g.id);
     const result = hadPin
       ? repinS5Plan(db, g.id, g.ctx!.userId)
-      : { ...createS5PlanPin(db, { projectId: g.id, actor: g.ctx!.userId }), copy_refreshed: false, copy_model_id: null, archived_model_ids: [] as string[] };
+      : {
+          ...createS5PlanPin(db, { projectId: g.id, actor: g.ctx!.userId }),
+          copy_refreshed: false,
+          copy_model_id: null,
+          archived_model_ids: [] as string[],
+        };
     return ok(
       {
         pin_id: result.pin.id,

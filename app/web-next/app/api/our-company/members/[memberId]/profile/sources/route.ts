@@ -5,5 +5,10 @@ import { addManualSource } from "../../../../../../../lib/profile-analyst-edit.t
 
 export async function POST(request: Request, { params }: { params: Promise<{ memberId: string }> }) {
   const { memberId } = await params;
-  return handleMemberProfileEdit(request, memberId, (db, userId, body) => addManualSource(db, { kind: "member", id: memberId }, userId, body), { status: 201 });
+  return handleMemberProfileEdit(
+    request,
+    memberId,
+    (db, userId, body) => addManualSource(db, { kind: "member", id: memberId }, userId, body),
+    { status: 201 },
+  );
 }

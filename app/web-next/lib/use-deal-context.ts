@@ -14,7 +14,10 @@ export interface DealContext {
   projectId: string | null;
 }
 
-interface OppLite { name: string; project_id: string | null }
+interface OppLite {
+  name: string;
+  project_id: string | null;
+}
 
 const TTL_MS = 3000;
 const inflight = new Map<string, { at: number; p: Promise<DealContext | null> }>();
@@ -31,13 +34,20 @@ function fetchDealContext(id: string): Promise<DealContext | null> {
 }
 
 /** `state` is "loading" until the first answer, then "ready" (ctx may be null when unresolvable). */
-export function useDealContext(id: string | undefined, enabled = true): { state: "loading" | "ready"; ctx: DealContext | null } {
+export function useDealContext(
+  id: string | undefined,
+  enabled = true,
+): { state: "loading" | "ready"; ctx: DealContext | null } {
   const [res, setRes] = useState<{ id: string; ctx: DealContext | null } | null>(null);
   useEffect(() => {
     if (!id || !enabled) return;
     let alive = true;
-    void fetchDealContext(id).then((ctx) => { if (alive) setRes({ id, ctx }); });
-    return () => { alive = false; };
+    void fetchDealContext(id).then((ctx) => {
+      if (alive) setRes({ id, ctx });
+    });
+    return () => {
+      alive = false;
+    };
   }, [id, enabled]);
   if (!id || !enabled) return { state: "ready", ctx: null };
   if (!res || res.id !== id) return { state: "loading", ctx: null };

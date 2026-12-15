@@ -11,8 +11,8 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 100), 1), 500);
   const before = url.searchParams.get("before");
-  const action = url.searchParams.get("action")?.trim() || null;   // 접두 매칭 (예: synergy_)
-  const actor = url.searchParams.get("actor")?.trim() || null;      // 행위자 user_id
+  const action = url.searchParams.get("action")?.trim() || null; // 접두 매칭 (예: synergy_)
+  const actor = url.searchParams.get("actor")?.trim() || null; // 행위자 user_id
   const rows = getDb()
     .query(
       `SELECT id, actor_user_id, action, target, created_at FROM audit_log

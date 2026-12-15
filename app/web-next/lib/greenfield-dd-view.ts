@@ -15,7 +15,13 @@ export interface GfScope {
     basis: "confirmed" | "default" | "unconfirmed";
     site_steps_apply: boolean;
     /** Legacy two-person field: absent/null now (the confirmation is effective immediately); tolerated and ignored if present. */
-    pending_assertion?: { id: string; value: boolean; asserted_by: string; rationale: string; evidence_ref?: string } | null;
+    pending_assertion?: {
+      id: string;
+      value: boolean;
+      asserted_by: string;
+      rationale: string;
+      evidence_ref?: string;
+    } | null;
     /** Who/when of the effective confirmation, when the server provides them (field names tolerated in either form). */
     confirmed_by?: string | null;
     confirmed_at?: string | null;
@@ -36,7 +42,11 @@ export function showSubTrackPanel(scope: GfScope | null | undefined): boolean {
 
 /** Whether to show the step list (an unknown value falls back to the default step set, so only a warning is shown). */
 export function showStepList(scope: GfScope | null | undefined): boolean {
-  return !!scope && (scope.sub_track_class === "existing_business_rbd" || scope.sub_track_class === "intra_venture") && scope.selection_active;
+  return (
+    !!scope &&
+    (scope.sub_track_class === "existing_business_rbd" || scope.sub_track_class === "intra_venture") &&
+    scope.selection_active
+  );
 }
 
 export function subTrackName(scope: GfScope): string {
@@ -46,7 +56,7 @@ export function subTrackName(scope: GfScope): string {
 
 /** S9 heading: only the named sub-tracks use the plan-verification wording; null and unknown keep the legacy heading. */
 export function s9Heading(scope: GfScope | null | undefined): string {
-    // i18n (T3-6): whole-heading catalog key — resolve with resolveLabelTokens/tr at render.
+  // i18n (T3-6): whole-heading catalog key — resolve with resolveLabelTokens/tr at render.
   return showStepList(scope) ? GF_HEADING_KEY.s9Plan : GF_HEADING_KEY.s9Legacy; // gitleaks:allow — catalog-key constant, not a credential
 }
 
@@ -72,13 +82,28 @@ export function siteControlState(scope: GfScope, _meUserId?: string | null): Sit
     const who = site.confirmed_by ?? site.asserted_by ?? null;
     const when = site.confirmed_at ?? site.asserted_at ?? null;
     const by = who || when ? ` (${[who, when].filter(Boolean).join(", ")})` : "";
-    return { kind: "confirmed", text: `확인됨 — 부지 ${site.site_required ? "필요" : "불필요"}${by}`, siteStepsApply: site.site_steps_apply, icon: "✓" }; // INTERIM-WORDING
+    return {
+      kind: "confirmed",
+      text: `확인됨 — 부지 ${site.site_required ? "필요" : "불필요"}${by}`,
+      siteStepsApply: site.site_steps_apply,
+      icon: "✓",
+    }; // INTERIM-WORDING
   }
   if (site.basis === "default") {
-    return { kind: "default", text: `세부 트랙 기본값 — 부지 ${site.site_required ? "필요" : "불필요"} (사람 확인 없음)`, siteStepsApply: site.site_steps_apply, icon: "ⓘ" };
+    return {
+      kind: "default",
+      text: `세부 트랙 기본값 — 부지 ${site.site_required ? "필요" : "불필요"} (사람 확인 없음)`,
+      siteStepsApply: site.site_steps_apply,
+      icon: "ⓘ",
+    };
   }
   // Neutral wording: an unanswered question, not an error. Steps 1 and 3 are included until a person decides.
-  return { kind: "unconfirmed", text: `부지: 아직 확인하지 않았습니다 — 확인 전에는 부지 관련 단계(${GF_SITE_STEPS.join(", ")})가 포함됩니다`, siteStepsApply: true, icon: "ⓘ" }; // INTERIM-WORDING
+  return {
+    kind: "unconfirmed",
+    text: `부지: 아직 확인하지 않았습니다 — 확인 전에는 부지 관련 단계(${GF_SITE_STEPS.join(", ")})가 포함됩니다`,
+    siteStepsApply: true,
+    icon: "ⓘ",
+  }; // INTERIM-WORDING
 }
 
 /** Label of the site disclosure: asking while unconfirmed, re-confirming afterwards. */
@@ -108,7 +133,8 @@ const GF_SITE_ITEM_SCOPE: Record<string, readonly string[]> = {
 export function needsNaReason(scope: GfScope | null | undefined, checklistId: string, itemId?: string): boolean {
   if (!scope || !scope.na_reason_checklists.includes(checklistId)) return false;
   const siteItems = GF_SITE_ITEM_SCOPE[checklistId];
-  if (siteItems && !scope.extra_checklists.includes(checklistId)) return itemId === undefined || siteItems.includes(itemId);
+  if (siteItems && !scope.extra_checklists.includes(checklistId))
+    return itemId === undefined || siteItems.includes(itemId);
   return true;
 }
 
@@ -116,7 +142,10 @@ export function validateNaReason(note: string): string | null {
   return note.trim() ? null : "해당 없음 사유를 입력하세요.";
 }
 
-export interface SiteFormInput { value: boolean | null; rationale: string }
+export interface SiteFormInput {
+  value: boolean | null;
+  rationale: string;
+}
 
 export function validateSiteForm(f: SiteFormInput): string | null {
   if (f.value === null) return "부지 필요 여부를 선택하세요.";
@@ -139,15 +168,26 @@ export function siteFormMissing(f: SiteFormInput): string[] {
 /** Readable Korean text for any non-2xx greenfield-scope POST outcome. */
 export function scopeErrorText(code: string | undefined, status: number | undefined, message: string): string {
   switch (code) {
-    case "no_run": return "이 프로젝트에는 분석 실행(run) 기록이 없어 부지 필요 여부를 기록할 수 없습니다. 먼저 분석을 실행하세요."; // INTERIM-WORDING
-    case "human_only": return "부지 필요 여부 확인은 사람 계정으로 로그인한 경우에만 할 수 있습니다."; // INTERIM-WORDING
-    case "role_required": return "이 작업은 analyst 역할 이상이 필요합니다."; // INTERIM-WORDING
-    case "not_greenfield": return "그린필드 경로 프로젝트에서만 기록할 수 있습니다."; // INTERIM-WORDING
-    case "already_opted_in": return "이미 세부 트랙 규칙으로 전환된 프로젝트입니다."; // INTERIM-WORDING
-    case "not_found": return "현재 유효한 부지 필요 여부 확인이 없습니다 — 화면을 새로고침한 뒤 다시 시도하세요."; // INTERIM-WORDING
-    case "write_rejected": return `기록이 거부되었습니다 — 확인한 사람과 다른 사람이 검토해야 하는 등 규칙을 확인하세요. (${message})`; // INTERIM-WORDING
-    case "invalid_request": return `입력을 확인하세요 — ${message}`; // INTERIM-WORDING
-    default: return status === 401 || status === 403 ? "권한이 없거나 로그인이 만료되었습니다." : message || "기록하지 못했습니다."; // INTERIM-WORDING
+    case "no_run":
+      return "이 프로젝트에는 분석 실행(run) 기록이 없어 부지 필요 여부를 기록할 수 없습니다. 먼저 분석을 실행하세요."; // INTERIM-WORDING
+    case "human_only":
+      return "부지 필요 여부 확인은 사람 계정으로 로그인한 경우에만 할 수 있습니다."; // INTERIM-WORDING
+    case "role_required":
+      return "이 작업은 analyst 역할 이상이 필요합니다."; // INTERIM-WORDING
+    case "not_greenfield":
+      return "그린필드 경로 프로젝트에서만 기록할 수 있습니다."; // INTERIM-WORDING
+    case "already_opted_in":
+      return "이미 세부 트랙 규칙으로 전환된 프로젝트입니다."; // INTERIM-WORDING
+    case "not_found":
+      return "현재 유효한 부지 필요 여부 확인이 없습니다 — 화면을 새로고침한 뒤 다시 시도하세요."; // INTERIM-WORDING
+    case "write_rejected":
+      return `기록이 거부되었습니다 — 확인한 사람과 다른 사람이 검토해야 하는 등 규칙을 확인하세요. (${message})`; // INTERIM-WORDING
+    case "invalid_request":
+      return `입력을 확인하세요 — ${message}`; // INTERIM-WORDING
+    default:
+      return status === 401 || status === 403
+        ? "권한이 없거나 로그인이 만료되었습니다."
+        : message || "기록하지 못했습니다."; // INTERIM-WORDING
   }
 }
 
@@ -252,7 +292,10 @@ export function tabKeyOf(domain: Pick<WsDomainLike, "domain" | "checklistId">): 
 }
 
 /** Tab title: the overlay's interim greenfield label while the workspace scope is active, otherwise the shared Korean label. */
-export function tabLabel(scope: GfScope | null | undefined, d: Pick<WsDomainLike, "domain" | "checklistId" | "title">): string {
+export function tabLabel(
+  scope: GfScope | null | undefined,
+  d: Pick<WsDomainLike, "domain" | "checklistId" | "title">,
+): string {
   // The overlay's entity_formation label says "법인"; a business-unit project keeps its own title.
   if (d.checklistId === "chk-business-unit-formation-checklist") return d.title;
   const ws = workspaceView(scope);
@@ -277,7 +320,10 @@ export interface StepTagView {
 }
 
 /** Procedure steps a tab serves, each with its in-scope / out-of-scope text. Empty when the tab serves no step. */
-export function tabStepTags(scope: GfScope | null | undefined, d: Pick<WsDomainLike, "domain" | "checklistId">): StepTagView[] {
+export function tabStepTags(
+  scope: GfScope | null | undefined,
+  d: Pick<WsDomainLike, "domain" | "checklistId">,
+): StepTagView[] {
   const ws = workspaceView(scope);
   const tags = ws?.step_tabs[tabKeyOf(d)] ?? [];
   return tags.map((t) => ({
@@ -290,7 +336,12 @@ export function tabStepTags(scope: GfScope | null | undefined, d: Pick<WsDomainL
   }));
 }
 
-export interface CodeMeta { code: WsCode; icon: string; label: string; hint: string }
+export interface CodeMeta {
+  code: WsCode;
+  icon: string;
+  label: string;
+  hint: string;
+}
 
 const CODE_META: Record<WsCode, Omit<CodeMeta, "code">> = {
   A: { icon: "●", label: "A 그대로 적용", hint: "원문 그대로 판정합니다." }, // INTERIM-WORDING
@@ -302,15 +353,19 @@ const CODE_META: Record<WsCode, Omit<CodeMeta, "code">> = {
 /** Code badge of an item. A `C` cell (site rule) shows the resolved code plus the rule that decided it. */
 export function codeMeta(sc: WsItemScope): CodeMeta & { ruleText: string | null } {
   const base = CODE_META[sc.code];
-  const ruleText = sc.rule === "site_rule"
-    ? "부지 필요 여부에 따라 정해집니다(C)" // INTERIM-WORDING
-    : sc.rule === "fail_closed"
-      ? "오버레이에 승인된 행이 없어 그대로 판정합니다" // INTERIM-WORDING
-      : null;
+  const ruleText =
+    sc.rule === "site_rule"
+      ? "부지 필요 여부에 따라 정해집니다(C)" // INTERIM-WORDING
+      : sc.rule === "fail_closed"
+        ? "오버레이에 승인된 행이 없어 그대로 판정합니다" // INTERIM-WORDING
+        : null;
   return { code: sc.code, ...base, ruleText };
 }
 
-export interface ItemSplit<T> { judgeable: T[]; excluded: T[] }
+export interface ItemSplit<T> {
+  judgeable: T[];
+  excluded: T[];
+}
 
 /** Judgeable rows go to the judgement table; N / X rows that are not judgeable go to the collapsed "excluded by track rule" list. */
 export function splitItems<T extends { scope?: WsItemScope }>(items: T[]): ItemSplit<T> {
@@ -333,7 +388,9 @@ export function tabCounts(d: WsDomainLike): { judged: number; judgeable: number;
 export function notCountedNotice(d: Pick<WsDomainLike, "counted" | "counted_reason">): { text: string } | null {
   // The backend counted_reason is English; the Korean sentence is derived from counted:false and the raw string is never rendered.
   if (d.counted !== false) return null;
-  return { text: "참고용 탭입니다. 이 프로젝트는 2026-10-01 이전에 만들어져 이 탭의 판정은 S9 완료 건수와 게이트 판정에 반영되지 않으며, 판정 자체는 그대로 기록됩니다." }; // INTERIM-WORDING
+  return {
+    text: "참고용 탭입니다. 이 프로젝트는 2026-10-01 이전에 만들어져 이 탭의 판정은 S9 완료 건수와 게이트 판정에 반영되지 않으며, 판정 자체는 그대로 기록됩니다.",
+  }; // INTERIM-WORDING
 }
 
 /** Where the single "Judged X / Y" line lives: the scope panel for RBD / IV with an active workspace scope, otherwise the stage header. */
@@ -355,7 +412,8 @@ export interface JudgedLine {
   text: string;
 }
 
-export const REPLACED_JUDGED_HELP = "대체 항목이 판정되면 원 항목은 판정 대상에서 빠집니다 — 그때까지는 이 숫자에 포함됩니다."; // INTERIM-WORDING
+export const REPLACED_JUDGED_HELP =
+  "대체 항목이 판정되면 원 항목은 판정 대상에서 빠집니다 — 그때까지는 이 숫자에 포함됩니다."; // INTERIM-WORDING
 export const REPLACED_PENDING_NOTE = "N 원 항목은 대체 항목이 판정(통과·미충족)되면 빠집니다"; // INTERIM-WORDING
 
 /** X rows across the given tabs. */
@@ -383,10 +441,24 @@ export function judgedLine(scope: GfScope | null | undefined, domains: WsDomainL
   const extraJudged = Math.max(0, ws.counts.judged - judged);
   const extra = extraJudgeable > 0 ? { judged: extraJudged, judgeable: extraJudgeable } : null;
   const text = `판정 ${judged} / ${judgeable}`; // INTERIM-WORDING
-  return { judged, judgeable, excluded: ws.counts.excluded, mandatoryUnmet: ws.counts.mandatory_unmet, extra, replacedCount: countReplaced(workspaceTabs), text };
+  return {
+    judged,
+    judgeable,
+    excluded: ws.counts.excluded,
+    mandatoryUnmet: ws.counts.mandatory_unmet,
+    extra,
+    replacedCount: countReplaced(workspaceTabs),
+    text,
+  };
 }
 
-const STATUS_TEXT: Record<string, string> = { pending: "판정 대기", pass: "충족", fail: "미충족", na: "해당 없음", waived: "면제(waived)" };
+const STATUS_TEXT: Record<string, string> = {
+  pending: "판정 대기",
+  pass: "충족",
+  fail: "미충족",
+  na: "해당 없음",
+  waived: "면제(waived)",
+};
 export function statusText(status: string | null | undefined): string {
   return STATUS_TEXT[status ?? "pending"] ?? String(status);
 }
@@ -394,7 +466,9 @@ export function statusText(status: string | null | undefined): string {
 /** Read-only line for a "Replaced by" pointer: where it is judged and what is recorded there. */
 export function pointerText(p: WsPointer): string {
   const where = p.in_s9 ? "S9 안" : p.stage;
-  const state = p.judged ? `판정: ${statusText(p.status)}${p.assessed_by ? ` (${p.assessed_by}${p.assessed_at ? ` · ${p.assessed_at.slice(0, 10)}` : ""})` : ""}` : "아직 판정되지 않음";
+  const state = p.judged
+    ? `판정: ${statusText(p.status)}${p.assessed_by ? ` (${p.assessed_by}${p.assessed_at ? ` · ${p.assessed_at.slice(0, 10)}` : ""})` : ""}`
+    : "아직 판정되지 않음";
   return `${p.checklist_id.replace(/^chk-/, "").replace(/-checklist$/, "")} ${p.item_id} — ${where} — ${state}`; // INTERIM-WORDING
 }
 
@@ -449,10 +523,17 @@ export function outOfScopeSteps(scope: GfScope): Array<{ step: number; label: st
   const reasons = new Map<number, string | null>();
   const ws = workspaceView(scope);
   if (ws) {
-    for (const tags of Object.values(ws.step_tabs)) for (const t of tags) if (!t.in_scope) reasons.set(t.step, t.reason);
+    for (const tags of Object.values(ws.step_tabs))
+      for (const t of tags) if (!t.in_scope) reasons.set(t.step, t.reason);
     for (const r of ws.plan_readiness) if (!r.in_scope) reasons.set(r.step, r.reason);
   }
-  return [...scope.excluded_steps].sort((a, b) => a - b).map((step) => ({ step, label: GF_DD_STEP_KEY[step] ?? `\ub2e8\uacc4 ${step}`, reason: reasons.get(step) ?? null })); // i18n: key — resolve at render
+  return [...scope.excluded_steps]
+    .sort((a, b) => a - b)
+    .map((step) => ({
+      step,
+      label: GF_DD_STEP_KEY[step] ?? `\ub2e8\uacc4 ${step}`,
+      reason: reasons.get(step) ?? null,
+    })); // i18n: key — resolve at render
 }
 
 // ── People/organization plan readiness (what the greenfield panel leads with) ─────────────────────────
@@ -495,23 +576,31 @@ export function peoplePlanView(scope: GfScope | null | undefined, domains: WsDom
       const pts = t2.pointers;
       const judged = pts.filter((p) => p.judged).length;
       steps.push({
-        step: 2, label: GF_DD_STEP_KEY["2"] ?? t2.purpose, // i18n: key — resolve at render
+        step: 2,
+        label: GF_DD_STEP_KEY["2"] ?? t2.purpose, // i18n: key — resolve at render
         text: t2.in_scope ? (pts.length ? `범위 안 — 판정 ${judged} / ${pts.length}` : "범위 안") : "범위 밖", // INTERIM-WORDING
-        icon: t2.in_scope ? "✓" : "—", detail: t2.in_scope ? null : t2.reason,
+        icon: t2.in_scope ? "✓" : "—",
+        detail: t2.in_scope ? null : t2.reason,
       });
     }
     const row6 = ws.plan_readiness.find((r) => r.step === 6);
     if (row6) {
       const st = PLAN_STATUS_TEXT[row6.status];
-      steps.push({ step: 6, label: GF_DD_STEP_KEY["6"] ?? row6.purpose, // i18n: key — resolve at render
-        text: row6.in_scope ? st.text : "범위 밖", icon: row6.in_scope ? st.icon : "—", detail: row6.in_scope ? row6.detail : row6.reason });
+      steps.push({
+        step: 6,
+        label: GF_DD_STEP_KEY["6"] ?? row6.purpose, // i18n: key — resolve at render
+        text: row6.in_scope ? st.text : "범위 밖",
+        icon: row6.in_scope ? st.icon : "—",
+        detail: row6.in_scope ? row6.detail : row6.reason,
+      });
     }
   }
   return {
     heading: "계획 준비 상태 — 인력/조직", // INTERIM-WORDING
     tabIndex: hr ? idx : null,
     tabLabel: hr ? tabLabel(scope, hr) : "인력/조직 계획", // INTERIM-WORDING
-    judged: c.judged, judgeable: c.judgeable,
+    judged: c.judged,
+    judgeable: c.judgeable,
     reference: !!hr && notCountedNotice(hr) !== null,
     steps,
   };

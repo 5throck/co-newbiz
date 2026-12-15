@@ -38,11 +38,12 @@ interface StripFlowResponse {
   fx: Array<{ currency: string; rate: number; volatility: number | null }>;
 }
 
-const UNIT_LABEL = (tr: TranslatorFn): Record<string, string> => resolveLabels(tr, {
-  krw_m_year: "common.krwMillionPerYear",
-  units_year: "components.entryMarketContext.strip.unitsYr",
-  usd_m_year: "components.entryMarketContext.strip.usdMillionsYr",
-});
+const UNIT_LABEL = (tr: TranslatorFn): Record<string, string> =>
+  resolveLabels(tr, {
+    krw_m_year: "common.krwMillionPerYear",
+    units_year: "components.entryMarketContext.strip.unitsYr",
+    usd_m_year: "components.entryMarketContext.strip.usdMillionsYr",
+  });
 
 /** Unit label for any declared basis, including the multi-currency/scale
  *  patterns (ADR-0181 amendment). Keys resolve through the component's
@@ -76,9 +77,12 @@ const SCOPE_CHIP = (tr: TranslatorFn): Record<string, { label: string; cls: stri
   unknown: { label: "components.entryMarketContext.strip.scopeUnverified", cls: "status-chip status-not-started" },
 });
 
-export function EntryMarketContextStrip({ opportunityId }: { opportunityId: string }) {const tr = useTranslations(); const t = useTranslations("components.entryMarketContext.strip"); const tc = useTranslations("common");
+export function EntryMarketContextStrip({ opportunityId }: { opportunityId: string }) {
+  const tr = useTranslations();
+  const t = useTranslations("components.entryMarketContext.strip");
+  const tc = useTranslations("common");
   const locale = useLocale();
-  const fmt = (n: number): string =>formatNumber(n, locale, { maximumFractionDigits: 2 });
+  const fmt = (n: number): string => formatNumber(n, locale, { maximumFractionDigits: 2 });
   const [flow, setFlow] = useState<StripFlowResponse | null>(null);
   const [linkedMissing, setLinkedMissing] = useState(false);
 
@@ -108,7 +112,11 @@ export function EntryMarketContextStrip({ opportunityId }: { opportunityId: stri
         aria-label={t("entryMarketS2Estimate")}
       >
         {t("entryMarketS2EstimateNot")}{" "}
-        <Link href={`/opportunities/${encodeURIComponent(opportunityId)}?tab=entry`} className="guide-link" data-testid="entry-market-link-s2">
+        <Link
+          href={`/opportunities/${encodeURIComponent(opportunityId)}?tab=entry`}
+          className="guide-link"
+          data-testid="entry-market-link-s2"
+        >
           {t("entryMarketLinkS2")}
         </Link>
       </p>
@@ -127,7 +135,7 @@ export function EntryMarketContextStrip({ opportunityId }: { opportunityId: stri
   // — the ~1,400× mislabel this prevents).
   const anchorUnit = anchorUnitOf(flow?.scope_unit_basis ?? null);
   const anchorCcy = flow?.currency ?? anchorUnit?.currency ?? null;
-  const fxRow = anchorCcy ? (flow?.fx ?? []).find((r) => r.currency === anchorCcy) ?? null : null;
+  const fxRow = anchorCcy ? ((flow?.fx ?? []).find((r) => r.currency === anchorCcy) ?? null) : null;
   const needsFx = anchorCcy != null;
   const scale = anchorUnit?.scale ?? 1;
   const krwValue = derived != null && needsFx && fxRow ? derived * fxRow.rate * scale : null;
@@ -145,16 +153,35 @@ export function EntryMarketContextStrip({ opportunityId }: { opportunityId: stri
       {flow?.derivation == null ? (
         <span className="text-[color:var(--muted-fg)]">
           {t("derivationChainNotSetDerive")}
-          {anchor != null ? t("s1AnchorVP1P2", { p1: flow?.reference?.version_no ?? "-", p2: fmt(anchor), p3: unit ? ` ${unit}` : "" }) : ""}
+          {anchor != null
+            ? t("s1AnchorVP1P2", {
+                p1: flow?.reference?.version_no ?? "-",
+                p2: fmt(anchor),
+                p3: unit ? ` ${unit}` : "",
+              })
+            : ""}
         </span>
       ) : krwValue != null ? (
         <>
           <strong>
             {fmt(krwValue)} {tc("krwMillionPerYear")}
           </strong>
-          {t("estimateP1P2PerCurrency", { p1: anchorCcy ?? "", p2: fmt(fxRow!.rate), p3: scale > 1 ? ` ×${fmt(scale)}` : "", p4: fmt(derived!), p5: unit ? ` ${unit}` : "", p6: fmt(flow?.computed?.factor_product ?? 1), p7: flow?.derivation.steps.length })}
+          {t("estimateP1P2PerCurrency", {
+            p1: anchorCcy ?? "",
+            p2: fmt(fxRow!.rate),
+            p3: scale > 1 ? ` ×${fmt(scale)}` : "",
+            p4: fmt(derived!),
+            p5: unit ? ` ${unit}` : "",
+            p6: fmt(flow?.computed?.factor_product ?? 1),
+            p7: flow?.derivation.steps.length,
+          })}
           {growthLabel && t("growthP1", { p1: growthLabel })}
-          {scopeChip && <>{" "}<span className={`${scopeChip.cls} ml-1`}>{tr(scopeChip.label)}</span></>}
+          {scopeChip && (
+            <>
+              {" "}
+              <span className={`${scopeChip.cls} ml-1`}>{tr(scopeChip.label)}</span>
+            </>
+          )}
         </>
       ) : derived != null && unitUndeclared ? (
         <>
@@ -162,9 +189,17 @@ export function EntryMarketContextStrip({ opportunityId }: { opportunityId: stri
             {fmt(derived)}
             {unit ? ` ${unit}` : t("anchorUnit")}
           </strong>
-          {t("factorP1ChainP2Steps", { p1: fmt(flow?.computed?.factor_product ?? 1), p2: flow?.derivation.steps.length })}
-          {" "}<span className="status-chip status-warn ml-1">{t("anchorUnitUndeclaredDeclaringThe")}</span>
-          {scopeChip && <>{" "}<span className={`${scopeChip.cls} ml-1`}>{tr(scopeChip.label)}</span></>}
+          {t("factorP1ChainP2Steps", {
+            p1: fmt(flow?.computed?.factor_product ?? 1),
+            p2: flow?.derivation.steps.length,
+          })}{" "}
+          <span className="status-chip status-warn ml-1">{t("anchorUnitUndeclaredDeclaringThe")}</span>
+          {scopeChip && (
+            <>
+              {" "}
+              <span className={`${scopeChip.cls} ml-1`}>{tr(scopeChip.label)}</span>
+            </>
+          )}
         </>
       ) : derived != null ? (
         <>
@@ -172,10 +207,28 @@ export function EntryMarketContextStrip({ opportunityId }: { opportunityId: stri
             {fmt(derived)}
             {unit ? ` ${unit}` : ""}
           </strong>
-          {t("s1AnchorP1FactorP2", { p1: fmt(flow?.computed?.anchor_value_krw_m ?? 0), p2: fmt(flow?.computed?.factor_product ?? 1), p3: flow?.derivation.steps.length })}
+          {t("s1AnchorP1FactorP2", {
+            p1: fmt(flow?.computed?.anchor_value_krw_m ?? 0),
+            p2: fmt(flow?.computed?.factor_product ?? 1),
+            p3: flow?.derivation.steps.length,
+          })}
           {growthLabel && t("growthP12", { p1: growthLabel })}
-          {fxMissing && <>{" "}<span className="status-chip status-warn ml-1">{t("referenceFxRateNotSet")}{anchorCcy}{t("cannotEstimate")}</span></>}
-          {scopeChip && <>{" "}<span className={`${scopeChip.cls} ml-1`}>{tr(scopeChip.label)}</span></>}
+          {fxMissing && (
+            <>
+              {" "}
+              <span className="status-chip status-warn ml-1">
+                {t("referenceFxRateNotSet")}
+                {anchorCcy}
+                {t("cannotEstimate")}
+              </span>
+            </>
+          )}
+          {scopeChip && (
+            <>
+              {" "}
+              <span className={`${scopeChip.cls} ml-1`}>{tr(scopeChip.label)}</span>
+            </>
+          )}
         </>
       ) : (
         <span className="text-[color:var(--muted-fg)]">{t("cannotComputeTheDerivedValue")}</span>

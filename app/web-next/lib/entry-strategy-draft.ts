@@ -9,7 +9,15 @@
 import type { LlmMessage } from "./llm.ts";
 import { HELD_STATUS_LABEL, NECESSITY_LABEL, type CapabilityGapRow } from "./capability-gap.ts";
 import { scrubPii } from "./capability-judgement-draft.ts";
-import { ENTRY_ALTERNATIVES_CAP, ENTRY_MODES, ENTRY_MODE_LABEL, ENTRY_RATIONALE_CAP, normalizeModes, type EntryMode, type EntryStrategyProposal } from "./greenfield-entry-strategy.ts";
+import {
+  ENTRY_ALTERNATIVES_CAP,
+  ENTRY_MODES,
+  ENTRY_MODE_LABEL,
+  ENTRY_RATIONALE_CAP,
+  normalizeModes,
+  type EntryMode,
+  type EntryStrategyProposal,
+} from "./greenfield-entry-strategy.ts";
 import { FAILURE_LABEL, runJsonBatches, STRICT_JSON_REMINDER, type FailureCategory, type LlmCall } from "./llm-json.ts";
 
 export const ENTRY_BASIS_CAP = 300;
@@ -20,12 +28,20 @@ const pick = (r: Record<string, unknown>, ...names: string[]): unknown => {
   for (const n of names) if (r[n] !== undefined && r[n] !== null && r[n] !== "") return r[n];
   return undefined;
 };
-const text = (v: unknown, max: number): string => (typeof v === "string" ? scrubPii(v.replace(/\s+/g, " ").trim()).slice(0, max) : "");
+const text = (v: unknown, max: number): string =>
+  typeof v === "string" ? scrubPii(v.replace(/\s+/g, " ").trim()).slice(0, max) : "";
 const multiline = (v: unknown, max: number): string => (typeof v === "string" ? scrubPii(v.trim()).slice(0, max) : "");
-const clip = (v: unknown, cap: number): string => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, cap);
+const clip = (v: unknown, cap: number): string =>
+  String(v ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, cap);
 
 function parseMode(v: unknown): EntryMode | null {
-  const t = String(v ?? "").trim().toLowerCase().replace(/[\s_\-*]+/g, "");
+  const t = String(v ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_\-*]+/g, "");
   if ((ENTRY_MODES as string[]).includes(t)) return t as EntryMode;
   for (const k of ENTRY_MODES) if (ENTRY_MODE_LABEL[k].replace(/\s/g, "") === t) return k;
   return t === "영입" ? "hire" : null;
@@ -49,13 +65,19 @@ export function normalizeEntryProposal(raw: unknown): EntryStrategyProposal | nu
     modes.push({ mode, main: false, reason });
     if (o.main === true || String(o.main).toLowerCase() === "true") mainAsked ??= mode;
   }
-  const norm = normalizeModes(modes.map((m) => m.mode), mainAsked);
+  const norm = normalizeModes(
+    modes.map((m) => m.mode),
+    mainAsked,
+  );
   const finalModes = norm.modes.map((mode) => ({ ...modes.find((m) => m.mode === mode)!, main: mode === norm.main }));
   const b = pick(r, "basis", "근거출처");
   const bo = (b && typeof b === "object" && !Array.isArray(b) ? b : {}) as Record<string, unknown>;
   const bs = typeof b === "string" ? text(b, ENTRY_BASIS_CAP) : "";
   const cautionsRaw = pick(r, "cautions", "주의");
-  const cautions = (Array.isArray(cautionsRaw) ? cautionsRaw : []).map((c) => text(c, 200)).filter(Boolean).slice(0, 5);
+  const cautions = (Array.isArray(cautionsRaw) ? cautionsRaw : [])
+    .map((c) => text(c, 200))
+    .filter(Boolean)
+    .slice(0, 5);
   const conf = String(r.confidence ?? "").toLowerCase();
   const proposal: EntryStrategyProposal = {
     modes: finalModes,
@@ -68,10 +90,14 @@ export function normalizeEntryProposal(raw: unknown): EntryStrategyProposal | nu
       assumption: text(bo.assumption ?? bo.estimate ?? bo.가정, ENTRY_BASIS_CAP) || undefined,
     },
     cautions,
-    ...(conf === "low" || conf === "medium" || conf === "high" ? { confidence: conf as "low" | "medium" | "high" } : {}),
+    ...(conf === "low" || conf === "medium" || conf === "high"
+      ? { confidence: conf as "low" | "medium" | "high" }
+      : {}),
   };
   // Strip undefined basis keys for stable JSON.
-  proposal.basis = Object.fromEntries(Object.entries(proposal.basis).filter(([, v]) => v)) as EntryStrategyProposal["basis"];
+  proposal.basis = Object.fromEntries(
+    Object.entries(proposal.basis).filter(([, v]) => v),
+  ) as EntryStrategyProposal["basis"];
   if (proposal.modes.length === 0 && !proposal.rationale && !proposal.alternatives) return null;
   return proposal;
 }
@@ -80,7 +106,8 @@ export function normalizeEntryProposal(raw: unknown): EntryStrategyProposal | nu
 
 /** S3 register lines: 필수 capabilities with a held gap come first and are marked. */
 export function capabilityEvidenceLines(rows: readonly CapabilityGapRow[], cap = 20): string[] {
-  const gap = (r: CapabilityGapRow) => r.necessity === "essential" && r.held.status !== "leading" && r.held.status !== "average";
+  const gap = (r: CapabilityGapRow) =>
+    r.necessity === "essential" && r.held.status !== "leading" && r.held.status !== "average";
   const sorted = [...rows].sort((a, b) => Number(gap(b)) - Number(gap(a)));
   return sorted.slice(0, cap).map((r) => {
     const a = r.attainability;
@@ -89,17 +116,27 @@ export function capabilityEvidenceLines(rows: readonly CapabilityGapRow[], cap =
 }
 
 /** S4 route decision record (latest final), if stored. Never throws. */
-export function routeDecisionLines(db: { query: (sql: string) => { get: (...a: unknown[]) => unknown } }, opportunityId: string): string[] {
+export function routeDecisionLines(
+  db: { query: (sql: string) => { get: (...a: unknown[]) => unknown } },
+  opportunityId: string,
+): string[] {
   try {
-    const d = db.query("SELECT track, sub_track, rationale, alternatives_considered FROM route_decision WHERE opportunity_id = ? AND status = 'final' ORDER BY decided_at DESC, id DESC LIMIT 1").get(opportunityId) as
-      { track: string; sub_track: string | null; rationale: string | null; alternatives_considered: string | null } | undefined;
+    const d = db
+      .query(
+        "SELECT track, sub_track, rationale, alternatives_considered FROM route_decision WHERE opportunity_id = ? AND status = 'final' ORDER BY decided_at DESC, id DESC LIMIT 1",
+      )
+      .get(opportunityId) as
+      | { track: string; sub_track: string | null; rationale: string | null; alternatives_considered: string | null }
+      | undefined;
     if (!d) return [];
     return [
       `S4 진출 경로 결정: ${d.track}${d.sub_track ? ` / ${d.sub_track}` : ""}`,
       d.rationale ? `S4 결정 근거: ${clip(d.rationale, 400)}` : "",
       d.alternatives_considered ? `S4 검토 대안: ${clip(d.alternatives_considered, 300)}` : "",
     ].filter(Boolean);
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 
 // ── prompt and orchestration ─────────────────────────────────────────────────
@@ -121,13 +158,18 @@ export function buildEntryPrompt(i: EntryPromptInput): string {
     i.marketScope?.trim() ? `시장 범위: ${clip(i.marketScope, 200)}` : "",
     i.valueChainNode?.trim() ? `밸류체인 위치: ${clip(i.valueChainNode, 120)}` : "",
     ...(i.contextLines ?? []),
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
   return [
     "S5 진출전략(직접 구축 build / 전략 제휴 partner / 인력 영입 hire / 지분 투자 invest, 복수 선택 가능·주된 방식 1개)을 제안하세요. 제안일 뿐이며 결정·승인은 하지 않습니다.",
     "[기회 맥락]\n" + ctx,
-    "[S3 필요 역량 레지스터 — [핵심 격차]는 필수 역량 중 부분 보유·미보유·미판정]\n" + (i.capabilityLines.length ? i.capabilityLines.join("\n") : "(없음)"),
+    "[S3 필요 역량 레지스터 — [핵심 격차]는 필수 역량 중 부분 보유·미보유·미판정]\n" +
+      (i.capabilityLines.length ? i.capabilityLines.join("\n") : "(없음)"),
     i.routeLines?.length ? "[S4 결정 기록]\n" + i.routeLines.join("\n") : "[S4 결정 기록] 저장된 내용 없음",
-    i.profileLines?.length ? "[그룹·계열사 프로필 근거 — [미검증] 표시 줄은 맥락일 뿐 사실로 인용하지 않음]\n" + i.profileLines.join("\n") : "[그룹·계열사 프로필 근거] 없음",
+    i.profileLines?.length
+      ? "[그룹·계열사 프로필 근거 — [미검증] 표시 줄은 맥락일 뿐 사실로 인용하지 않음]\n" + i.profileLines.join("\n")
+      : "[그룹·계열사 프로필 근거] 없음",
     i.disclosureLines?.length ? "[공시·재무 근거]\n" + i.disclosureLines.join("\n") : "",
     [
       "규칙:",
@@ -136,9 +178,11 @@ export function buildEntryPrompt(i: EntryPromptInput): string {
       "- alternatives(600자 이내): 검토했으나 선택하지 않은 방식과 사유.",
       "- basis: {modes, rationale, alternatives, assumption} 각 한 줄 근거(어떤 자료에서 왔는지).",
       "- cautions: 근거 부족·상충 등 주의 사항(없으면 빈 배열). 근거가 없으면 modes를 비우세요. 사실을 지어내지 마세요. 개인정보는 쓰지 않습니다.",
-      "출력(JSON만): {\"proposals\":[{\"id\":\"entry\",\"modes\":[{\"mode\":\"partner\",\"main\":true,\"reason\":\"\"}],\"rationale\":\"\",\"alternatives\":\"\",\"basis\":{\"modes\":\"\",\"rationale\":\"\",\"alternatives\":\"\",\"assumption\":\"\"},\"cautions\":[],\"confidence\":\"low|medium|high\"}]}",
+      '출력(JSON만): {"proposals":[{"id":"entry","modes":[{"mode":"partner","main":true,"reason":""}],"rationale":"","alternatives":"","basis":{"modes":"","rationale":"","alternatives":"","assumption":""},"cautions":[],"confidence":"low|medium|high"}]}',
     ].join("\n"),
-  ].filter(Boolean).join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 export interface EntryRunResult {
@@ -147,25 +191,52 @@ export interface EntryRunResult {
   note: string;
 }
 
-export async function runEntryStrategyDraft(opts: EntryPromptInput & {
-  system: LlmMessage;
-  call: LlmCall;
-  deadlineMs?: number;
-  now?: () => number;
-  log?: (line: string) => void;
-}): Promise<EntryRunResult> {
+export async function runEntryStrategyDraft(
+  opts: EntryPromptInput & {
+    system: LlmMessage;
+    call: LlmCall;
+    deadlineMs?: number;
+    now?: () => number;
+    log?: (line: string) => void;
+  },
+): Promise<EntryRunResult> {
   const results = await runJsonBatches({
-    call: opts.call, batches: [[{ id: "entry" }]], arrayKeys: ["proposals"], label: "greenfield/entry-strategy-draft",
-    buildMessages: (_rows, retry) => [opts.system, { role: "user" as const, content: buildEntryPrompt(opts) + (retry ? STRICT_JSON_REMINDER : "") }],
-    itemRowId: () => "entry", rowId: (r) => r.id, maxTokens: 2400, concurrency: 1, deadlineMs: opts.deadlineMs, now: opts.now, log: opts.log,
+    call: opts.call,
+    batches: [[{ id: "entry" }]],
+    arrayKeys: ["proposals"],
+    label: "greenfield/entry-strategy-draft",
+    buildMessages: (_rows, retry) => [
+      opts.system,
+      { role: "user" as const, content: buildEntryPrompt(opts) + (retry ? STRICT_JSON_REMINDER : "") },
+    ],
+    itemRowId: () => "entry",
+    rowId: (r) => r.id,
+    maxTokens: 2400,
+    concurrency: 1,
+    deadlineMs: opts.deadlineMs,
+    now: opts.now,
+    log: opts.log,
   });
   const b = results[0];
   const item = b?.arrays.proposals[0];
   if (!item) {
     const label = b?.failure ? FAILURE_LABEL[b.failure as FailureCategory] : "응답 없음";
-    return { proposal: null, source: "synthesis", note: `LLM 응답을 쓸 수 없어 제안하지 못했습니다(사유: ${label}). ${NO_WEB_NOTE} 다시 시도하세요.` };
+    return {
+      proposal: null,
+      source: "synthesis",
+      note: `LLM 응답을 쓸 수 없어 제안하지 못했습니다(사유: ${label}). ${NO_WEB_NOTE} 다시 시도하세요.`,
+    };
   }
   const proposal = normalizeEntryProposal(item);
-  if (!proposal) return { proposal: null, source: "llm", note: `근거가 부족해 제안하지 않았습니다. ${NO_WEB_NOTE} 사람이 직접 선택하세요.` };
-  return { proposal, source: "llm", note: `진출전략을 제안했습니다 — 비어 있는 칸만 채우며 저장·결정은 사람이 합니다. ${NO_WEB_NOTE}` };
+  if (!proposal)
+    return {
+      proposal: null,
+      source: "llm",
+      note: `근거가 부족해 제안하지 않았습니다. ${NO_WEB_NOTE} 사람이 직접 선택하세요.`,
+    };
+  return {
+    proposal,
+    source: "llm",
+    note: `진출전략을 제안했습니다 — 비어 있는 칸만 채우며 저장·결정은 사람이 합니다. ${NO_WEB_NOTE}`,
+  };
 }

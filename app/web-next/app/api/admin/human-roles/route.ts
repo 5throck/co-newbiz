@@ -6,7 +6,13 @@
 // it (waiver approve, na confirm; later countersign and override), deny-by-default (ADR-0038).
 import { getDb } from "../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../db/lib/access-control.ts";
-import { HumanRoleError, issueHumanRoleGrant, listHumanRoleGrants, pendingCountersignConflicts, GRANTABLE_ROLE_KEYS } from "../../../../../../db/lib/human-roles.ts";
+import {
+  HumanRoleError,
+  issueHumanRoleGrant,
+  listHumanRoleGrants,
+  pendingCountersignConflicts,
+  GRANTABLE_ROLE_KEYS,
+} from "../../../../../../db/lib/human-roles.ts";
 import { AGENT_KEYS } from "../../../../lib/agent-registry.generated.ts";
 import { authenticate, requireAdmin } from "../../../../lib/auth.ts";
 import { badRequest, fail, ok } from "../../../../lib/envelope.ts";
@@ -46,12 +52,19 @@ export const POST = route(async (request: Request) => {
   const now = new Date().toISOString();
   // ADR-0186 D6 (family `maker_checker`): the maker of a pending IC GO cannot be placed in the checker seat for it.
   const conflicts = pendingCountersignConflicts(db, userId, roleKey);
-  const conflictDenied = conflicts.length === 0 ? null : applyFamily("maker_checker", { entityType: "project", entityId: conflicts[0].project_id, gate: `grant:${roleKey}`, actor: ctx.userId }, () => ({
-    status: 409,
-    code: "checker_conflict",
-    message: `User ${userId} recorded a pending ${conflicts[0].gate} GO that a ${roleKey} grant would let them countersign; another reviewer must countersign it first.`,
-    details: { decisions: conflicts },
-  }));
+  const conflictDenied =
+    conflicts.length === 0
+      ? null
+      : applyFamily(
+          "maker_checker",
+          { entityType: "project", entityId: conflicts[0].project_id, gate: `grant:${roleKey}`, actor: ctx.userId },
+          () => ({
+            status: 409,
+            code: "checker_conflict",
+            message: `User ${userId} recorded a pending ${conflicts[0].gate} GO that a ${roleKey} grant would let them countersign; another reviewer must countersign it first.`,
+            details: { decisions: conflicts },
+          }),
+        );
   if (conflictDenied) {
     recordRefusal(db, { actor: ctx.userId, scope: "grant.issue", target: `${userId}:${roleKey}` }, "checker_conflict");
     return conflictDenied;
@@ -62,7 +75,8 @@ export const POST = route(async (request: Request) => {
     return ok({ id, user_id: userId, role_key: roleKey, granted_by: ctx.userId, granted_at: now }, 201);
   } catch (err) {
     if (err instanceof HumanRoleError) {
-      const status = err.code === "already_granted" ? 409 : err.code === "self_grant" || err.code === "agent_account" ? 403 : 400;
+      const status =
+        err.code === "already_granted" ? 409 : err.code === "self_grant" || err.code === "agent_account" ? 403 : 400;
       return fail(status, err.code === "self_grant" ? "self_grant_forbidden" : err.code, err.message);
     }
     throw err;

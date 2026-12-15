@@ -57,17 +57,44 @@ export default function PasswordChangePage() {
 
   return (
     <main className="login-page">
-      <form onSubmit={onSubmit} method="post" action="/api/auth/password-change" className="login-form" aria-labelledby="pw-heading">
+      <form
+        onSubmit={onSubmit}
+        method="post"
+        action="/api/auth/password-change"
+        className="login-form"
+        aria-labelledby="pw-heading"
+      >
         <h1 id="pw-heading">{t("heading")}</h1>
-        <p>
-          {t("intro")}
-        </p>
+        <p>{t("intro")}</p>
         <label htmlFor="currentPassword">{t("lblCurrent")}</label>
-        <input id="currentPassword" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+        <input
+          id="currentPassword"
+          type="password"
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={(e) => setCurrentPassword(e.target.value)}
+          required
+        />
         <label htmlFor="newPassword">{t("lblNew")}</label>
-        <input id="newPassword" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} />
+        <input
+          id="newPassword"
+          type="password"
+          autoComplete="new-password"
+          value={newPassword}
+          onChange={(e) => setNewPassword(e.target.value)}
+          required
+          minLength={8}
+        />
         <label htmlFor="confirmPassword">{t("lblConfirm")}</label>
-        <input id="confirmPassword" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} />
+        <input
+          id="confirmPassword"
+          type="password"
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          required
+          minLength={8}
+        />
         {error && (
           <p role="alert" className="text-[color:var(--red-fg)]">
             {error}

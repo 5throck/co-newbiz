@@ -32,9 +32,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(ctx.userId)) {
-    return forbidden("human_only", "Only a human can directly propose custom checklist items — agent proposals go through the tailor path.");
+    return forbidden(
+      "human_only",
+      "Only a human can directly propose custom checklist items — agent proposals go through the tailor path.",
+    );
   }
-  if (ctx.role === "viewer") return forbidden("role_required", "Proposing custom checklist items requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden("role_required", "Proposing custom checklist items requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
@@ -48,12 +52,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!body?.domain || !isDdDomain(body.domain)) {
     return badRequest("invalid_request", `domain must be one of: ${DD_DOMAINS.join(" | ")}.`);
   }
-  if (typeof body.item_label !== "string" || !body.item_label.trim()) return badRequest("invalid_request", "item_label is required.");
-  if (body.item_label.trim().length > MAX_ITEM_LABEL_LEN) return badRequest("invalid_request", `item_label must be at most ${MAX_ITEM_LABEL_LEN} characters.`);
-  if (body.rationale != null && (typeof body.rationale !== "string" || body.rationale.trim().length > MAX_RATIONALE_LEN)) {
+  if (typeof body.item_label !== "string" || !body.item_label.trim())
+    return badRequest("invalid_request", "item_label is required.");
+  if (body.item_label.trim().length > MAX_ITEM_LABEL_LEN)
+    return badRequest("invalid_request", `item_label must be at most ${MAX_ITEM_LABEL_LEN} characters.`);
+  if (
+    body.rationale != null &&
+    (typeof body.rationale !== "string" || body.rationale.trim().length > MAX_RATIONALE_LEN)
+  ) {
     return badRequest("invalid_request", `rationale must be a string of at most ${MAX_RATIONALE_LEN} characters.`);
   }
-  if (!validSourceUrl(body.source_url)) return badRequest("invalid_request", "source_url must be an http(s) URL of at most 2000 characters.");
+  if (!validSourceUrl(body.source_url))
+    return badRequest("invalid_request", "source_url must be an http(s) URL of at most 2000 characters.");
   if (body.source_reliability != null && !(RELIABILITY as readonly string[]).includes(body.source_reliability)) {
     return badRequest("invalid_request", "source_reliability must be one of: A | B | C.");
   }

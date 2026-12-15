@@ -28,11 +28,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ comp
 export async function POST(request: Request, { params }: { params: Promise<{ companyId: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Registering competitors requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Registering competitors requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { companyId } = await params;
   const body = (await request.json().catch(() => null)) as {
-    name?: string; dart_corp_code?: string | null; note?: string | null;
+    name?: string;
+    dart_corp_code?: string | null;
+    note?: string | null;
     discovery_source?: string;
     evidence?: Array<{ title: string | null; url: string }> | null;
   } | null;

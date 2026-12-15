@@ -50,9 +50,15 @@ export const SKETCH_BLOCK_LABELS: Record<SketchBlockKey, string> = {
 };
 
 export const SKETCH_BLOCKS: SketchBlockKey[] = [
-  "keyPartners", "keyActivities", "keyResources", "valuePropositions",
-  "customerRelationships", "channels", "customerSegments",
-  "costStructure", "revenueStreams",
+  "keyPartners",
+  "keyActivities",
+  "keyResources",
+  "valuePropositions",
+  "customerRelationships",
+  "channels",
+  "customerSegments",
+  "costStructure",
+  "revenueStreams",
 ];
 
 const ERRC_ACTIONS: ErrcAction[] = ["eliminate", "reduce", "raise", "create"];
@@ -66,7 +72,10 @@ const str = (v: unknown): string => {
 
 const strArr = (v: unknown, cap = 8): string[] =>
   Array.isArray(v)
-    ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim()).slice(0, cap)
+    ? v
+        .filter((x): x is string => typeof x === "string" && x.trim() !== "")
+        .map((x) => x.trim())
+        .slice(0, cap)
     : typeof v === "string" && v.trim() !== ""
       ? [v.trim()]
       : [];

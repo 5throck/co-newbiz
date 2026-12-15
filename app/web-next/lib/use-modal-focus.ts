@@ -39,8 +39,7 @@ export function useModalFocus<T extends HTMLElement = HTMLDivElement>(onClose: (
     if (!active) return;
     const panel = panelRef.current;
     if (!panel) return;
-    const previous =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     panel.tabIndex = -1;
     const focusables = focusableElements(panel);
     (focusables[0] ?? panel).focus({ preventScroll: true });

@@ -17,13 +17,19 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "RAG recomputation requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden("role_required", "RAG recomputation requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(ctx, id, { includeClosed: true, includeDeleted: true })) return notFound();
 
   const db = getDb();
   const result = recomputeRag(db, id, "manual", { actor: ctx.userId });
-  appendAudit(db, { actor: ctx.userId, action: "rag_recompute", target: `${id}:manual`, now: new Date().toISOString() });
+  appendAudit(db, {
+    actor: ctx.userId,
+    action: "rag_recompute",
+    target: `${id}:manual`,
+    now: new Date().toISOString(),
+  });
   const view = readRagView(db, id);
   return ok({
     result: {

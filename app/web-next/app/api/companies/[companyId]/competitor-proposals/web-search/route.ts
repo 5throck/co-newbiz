@@ -8,7 +8,9 @@ import { webSearchCompetitorProposals } from "../../../../../../lib/competitor-w
 export async function POST(request: Request, { params }: { params: Promise<{ companyId: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Web-search proposal generation requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Web-search proposal generation requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { companyId } = await params;
   const db = getDb();

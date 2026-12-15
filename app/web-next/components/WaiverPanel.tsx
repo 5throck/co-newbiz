@@ -32,20 +32,40 @@ interface WaiverRow {
   created_at: string;
   effective_status: "pending" | "active" | "expired" | "rejected" | "revoked";
 }
-interface GovernanceDocRef { id: string; layer: string; key: string; title: string }
+interface GovernanceDocRef {
+  id: string;
+  layer: string;
+  key: string;
+  title: string;
+}
 
-const STATUS_META = (tr: TranslatorFn): Record<WaiverRow["effective_status"], { icon: string; label: string; cls: string }> => resolveLabels(tr, {
-  active: { icon: "✓", label: "components.waiver.panel.active", cls: "status-green" },
-  pending: { icon: "◐", label: "components.waiver.panel.awaitingApproval", cls: "status-amber" },
-  expired: { icon: "◌", label: "components.waiver.panel.expires", cls: "status-chip" },
-  rejected: { icon: "✕", label: "common.dismiss", cls: "status-red" },
-  revoked: { icon: "✕", label: "common.withdraw", cls: "status-red" },
-});
+const STATUS_META = (
+  tr: TranslatorFn,
+): Record<WaiverRow["effective_status"], { icon: string; label: string; cls: string }> =>
+  resolveLabels(tr, {
+    active: { icon: "✓", label: "components.waiver.panel.active", cls: "status-green" },
+    pending: { icon: "◐", label: "components.waiver.panel.awaitingApproval", cls: "status-amber" },
+    expired: { icon: "◌", label: "components.waiver.panel.expires", cls: "status-chip" },
+    rejected: { icon: "✕", label: "common.dismiss", cls: "status-red" },
+    revoked: { icon: "✕", label: "common.withdraw", cls: "status-red" },
+  });
 
-export interface WaiverPrefill { clause: string; reason?: string; checklist_id?: string; item_id?: string }
+export interface WaiverPrefill {
+  clause: string;
+  reason?: string;
+  checklist_id?: string;
+  item_id?: string;
+}
 
 /** The waiver request form - shared by the panel and the per-row dialog on S9. Layout wraps (auto-fit), never overlaps. */
-export function WaiverRequestForm({ projectId, docs, prefill, targetId, onDone, onCancel }: {
+export function WaiverRequestForm({
+  projectId,
+  docs,
+  prefill,
+  targetId,
+  onDone,
+  onCancel,
+}: {
   projectId: string;
   docs: GovernanceDocRef[];
   prefill?: WaiverPrefill | null;
@@ -53,23 +73,35 @@ export function WaiverRequestForm({ projectId, docs, prefill, targetId, onDone, 
   targetId?: string | null;
   onDone: () => void;
   onCancel: () => void;
-}) {const t = useTranslations("components.waiver.panel"); const tc = useTranslations("common");
-  const [form, setForm] = useState({ doc: "", clause: prefill?.clause ?? "", reason: prefill?.reason ?? "", approverRole: "process-governance-manager", expiresAt: "" });
+}) {
+  const t = useTranslations("components.waiver.panel");
+  const tc = useTranslations("common");
+  const [form, setForm] = useState({
+    doc: "",
+    clause: prefill?.clause ?? "",
+    reason: prefill?.reason ?? "",
+    approverRole: "process-governance-manager",
+    expiresAt: "",
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // dd_item 요청(행 prefll 아님, R2-E)에서는 조항이 서버 파생이고 사유도 서버 기본값이 있어 필수가 아니다.
   const ddMode = Boolean(prefill?.checklist_id && prefill?.item_id);
-  const missing = [!form.doc && t("policyDocuments"), !ddMode && !form.clause.trim() && t("clause"), !ddMode && !form.reason.trim() && tc("reason"), !form.expiresAt && t("expiryDate")].filter(Boolean) as string[];
+  const missing = [
+    !form.doc && t("policyDocuments"),
+    !ddMode && !form.clause.trim() && t("clause"),
+    !ddMode && !form.reason.trim() && tc("reason"),
+    !form.expiresAt && t("expiryDate"),
+  ].filter(Boolean) as string[];
   const submit = async () => {
-    setSaving(true); setError(null);
+    setSaving(true);
+    setError(null);
     try {
       await api.post(`/api/projects/${encodeURIComponent(projectId)}/waivers`, {
         governance_doc_id: form.doc,
         clause_ref: ddMode ? undefined : form.clause,
         reason: form.reason,
-        dd_item: ddMode
-          ? { checklist_id: prefill!.checklist_id!, item_id: prefill!.item_id! }
-          : undefined,
+        dd_item: ddMode ? { checklist_id: prefill!.checklist_id!, item_id: prefill!.item_id! } : undefined,
         approver_role: form.approverRole,
         expires_at: form.expiresAt ? new Date(form.expiresAt).toISOString() : "",
         target_id: targetId ?? undefined,
@@ -82,12 +114,21 @@ export function WaiverRequestForm({ projectId, docs, prefill, targetId, onDone, 
     }
   };
   return (
+    // biome-ignore lint/a11y/useSemanticElements: waiver request form group — a fieldset would add default border/padding and change the form layout
     <div className="sizing-new-form mb-4" role="group" aria-label={t("requestWaiver")}>
-      {error && <p role="alert" className="text-[length:var(--fs-caption)] mb-2" style={{ color: "var(--red-fg)" }}>{error}</p>}
+      {error && (
+        <p role="alert" className="text-[length:var(--fs-caption)] mb-2" style={{ color: "var(--red-fg)" }}>
+          {error}
+        </p>
+      )}
       <div className="waiver-grid">
         <label className="text-[length:var(--fs-caption)]">
           {t("policyDocuments2")}
-          <select className="sizing-new-input mt-1 w-full" value={form.doc} onChange={(e) => setForm((f) => ({ ...f, doc: e.target.value }))}>
+          <select
+            className="sizing-new-input mt-1 w-full"
+            value={form.doc}
+            onChange={(e) => setForm((f) => ({ ...f, doc: e.target.value }))}
+          >
             <option value="">{t("item")}</option>
             {docs.map((d) => (
               <option key={d.id} value={d.id}>{`[${d.layer}] ${d.key} — ${d.title}`}</option>
@@ -96,25 +137,58 @@ export function WaiverRequestForm({ projectId, docs, prefill, targetId, onDone, 
         </label>
         <label className="text-[length:var(--fs-caption)]">
           {t("clause2")}
-          <input className="sizing-new-input mt-1 w-full" value={form.clause} onChange={(e) => setForm((f) => ({ ...f, clause: e.target.value }))} placeholder={t("eG1")} />
+          <input
+            className="sizing-new-input mt-1 w-full"
+            value={form.clause}
+            onChange={(e) => setForm((f) => ({ ...f, clause: e.target.value }))}
+            placeholder={t("eG1")}
+          />
         </label>
         <label className="text-[length:var(--fs-caption)]">
           {t("expiryDateRequired")}
-          <input type="date" className="sizing-new-input mt-1 w-full" value={form.expiresAt} onChange={(e) => setForm((f) => ({ ...f, expiresAt: e.target.value }))} />
+          <input
+            type="date"
+            className="sizing-new-input mt-1 w-full"
+            value={form.expiresAt}
+            onChange={(e) => setForm((f) => ({ ...f, expiresAt: e.target.value }))}
+          />
         </label>
       </div>
       <label className="text-[length:var(--fs-caption)] block mt-2">
         {tc("reason")}
-        <textarea className="sizing-new-input mt-1 w-full" rows={2} value={form.reason} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} placeholder={t("whyThisClauseShouldBe")} />
+        <textarea
+          className="sizing-new-input mt-1 w-full"
+          rows={2}
+          value={form.reason}
+          onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
+          placeholder={t("whyThisClauseShouldBe")}
+        />
       </label>
       <label className="text-[length:var(--fs-caption)] block mt-2">
         {t("approvalRolesPolicyHierarchyGroup")}
-        <input className="sizing-new-input mt-1 w-full" value={form.approverRole} onChange={(e) => setForm((f) => ({ ...f, approverRole: e.target.value }))} />
+        <input
+          className="sizing-new-input mt-1 w-full"
+          value={form.approverRole}
+          onChange={(e) => setForm((f) => ({ ...f, approverRole: e.target.value }))}
+        />
       </label>
       <div className="flex flex-wrap items-center justify-end gap-2 mt-2">
-        {missing.length > 0 && <span id="waiver-req-reason" className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("toRequest")} {missing.join(", ")}{t("enterIt")}</span>}
-        <button type="button" className="btn-ghost btn-sm" onClick={onCancel}>{tc("cancel")}</button>
-        <button type="button" className="btn-premium btn-sm" disabled={saving || missing.length > 0} aria-describedby={missing.length > 0 ? "waiver-req-reason" : undefined} onClick={() => void submit()}>
+        {missing.length > 0 && (
+          <span id="waiver-req-reason" className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+            {t("toRequest")} {missing.join(", ")}
+            {t("enterIt")}
+          </span>
+        )}
+        <button type="button" className="btn-ghost btn-sm" onClick={onCancel}>
+          {tc("cancel")}
+        </button>
+        <button
+          type="button"
+          className="btn-premium btn-sm"
+          disabled={saving || missing.length > 0}
+          aria-describedby={missing.length > 0 ? "waiver-req-reason" : undefined}
+          onClick={() => void submit()}
+        >
           {t("request")}
         </button>
       </div>
@@ -122,7 +196,20 @@ export function WaiverRequestForm({ projectId, docs, prefill, targetId, onDone, 
   );
 }
 
-export function WaiverPanel({ projectId, prefill, onRequested, targetId }: { projectId: string; prefill?: WaiverPrefill | null; onRequested?: () => void; targetId?: string | null }) {const tr = useTranslations(); const t = useTranslations("components.waiver.panel"); const tc = useTranslations("common");
+export function WaiverPanel({
+  projectId,
+  prefill,
+  onRequested,
+  targetId,
+}: {
+  projectId: string;
+  prefill?: WaiverPrefill | null;
+  onRequested?: () => void;
+  targetId?: string | null;
+}) {
+  const tr = useTranslations();
+  const t = useTranslations("components.waiver.panel");
+  const tc = useTranslations("common");
   const { me } = useAuth();
   const canAct = canWriteProject(me?.role);
   const { confirm, confirmDialog } = useConfirm();
@@ -132,20 +219,31 @@ export function WaiverPanel({ projectId, prefill, onRequested, targetId }: { pro
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
   // A row-level "면제 요청" prefills and opens the form (R2-B item 5).
-  useEffect(() => { if (prefill) setShowForm(true); }, [prefill]);
+  useEffect(() => {
+    if (prefill) setShowForm(true);
+  }, [prefill]);
 
   const basePath = `/api/projects/${encodeURIComponent(projectId)}/waivers`;
 
   const load = useCallback(() => {
-    api.get<{ waivers: WaiverRow[]; governanceDocs: GovernanceDocRef[] }>(targetId ? `${basePath}?target_id=${encodeURIComponent(targetId)}` : basePath)
-      .then((r) => { setWaivers(r.data.waivers); setDocs(r.data.governanceDocs); })
+    api
+      .get<{ waivers: WaiverRow[]; governanceDocs: GovernanceDocRef[] }>(
+        targetId ? `${basePath}?target_id=${encodeURIComponent(targetId)}` : basePath,
+      )
+      .then((r) => {
+        setWaivers(r.data.waivers);
+        setDocs(r.data.governanceDocs);
+      })
       .catch((e) => setError(e instanceof Error ? e.message : t("failedToLoadTheWaiver")));
   }, [basePath, targetId]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const decide = (id: string, decision: "approve" | "reject" | "revoke") => {
     const run = async () => {
-      setSaving(true); setError(null);
+      setSaving(true);
+      setError(null);
       try {
         await api.patch(`${basePath}/${encodeURIComponent(id)}`, { decision });
         load();
@@ -155,12 +253,14 @@ export function WaiverPanel({ projectId, prefill, onRequested, targetId }: { pro
         setSaving(false);
       }
     };
-    if (decision === "approve") { void run(); return; }
-    confirm(
-      decision === "reject" ? t("dismissWaiver") : t("withdrawWaiver"),
-      () => void run(),
-      { body: decision === "reject" ? t("dismissThisRequest") : t("withdrawTheActiveWaiverWithdraw"), confirmLabel: decision === "reject" ? tc("dismiss") : tc("withdraw") },
-    );
+    if (decision === "approve") {
+      void run();
+      return;
+    }
+    confirm(decision === "reject" ? t("dismissWaiver") : t("withdrawWaiver"), () => void run(), {
+      body: decision === "reject" ? t("dismissThisRequest") : t("withdrawTheActiveWaiverWithdraw"),
+      confirmLabel: decision === "reject" ? tc("dismiss") : tc("withdraw"),
+    });
   };
 
   return (
@@ -176,7 +276,11 @@ export function WaiverPanel({ projectId, prefill, onRequested, targetId }: { pro
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-3">
         {t("unmetRequiredItemsCannotPass")}
       </p>
-      {error && <p className="text-[length:var(--fs-caption)] mb-2" style={{ color: "var(--red-fg)" }}>{error}</p>}
+      {error && (
+        <p className="text-[length:var(--fs-caption)] mb-2" style={{ color: "var(--red-fg)" }}>
+          {error}
+        </p>
+      )}
 
       {showForm && canAct && (
         <WaiverRequestForm
@@ -184,7 +288,11 @@ export function WaiverPanel({ projectId, prefill, onRequested, targetId }: { pro
           docs={docs}
           prefill={prefill}
           targetId={targetId}
-          onDone={() => { setShowForm(false); load(); onRequested?.(); }}
+          onDone={() => {
+            setShowForm(false);
+            load();
+            onRequested?.();
+          }}
           onCancel={() => setShowForm(false)}
         />
       )}
@@ -192,13 +300,24 @@ export function WaiverPanel({ projectId, prefill, onRequested, targetId }: { pro
       {waivers.length === 0 ? (
         <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">{t("noWaiversRegistered")}</p>
       ) : (
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+        // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
         <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
           <table className="data-table table-fixed-pct tmin-56">
             <caption className="sr-only">{t("projectWaiverListEffectiveStatus")}</caption>
             <ColGroup widths={canAct ? WAIVER_COL_PCT : WAIVER_RO_COL_PCT} />
             <thead>
               <tr>
-                <th className="col-label">{t("rulesAndClauses")}</th><th>{tc("status")}</th><th className="col-text">{tc("reason")}</th><th>{t("requestAndApproval")}</th><th className="col-num">{t("expires2")}</th>{canAct && <th><span className="sr-only">{tc("actions")}</span></th>}
+                <th className="col-label">{t("rulesAndClauses")}</th>
+                <th>{tc("status")}</th>
+                <th className="col-text">{tc("reason")}</th>
+                <th>{t("requestAndApproval")}</th>
+                <th className="col-num">{t("expires2")}</th>
+                {canAct && (
+                  <th>
+                    <span className="sr-only">{tc("actions")}</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -208,12 +327,23 @@ export function WaiverPanel({ projectId, prefill, onRequested, targetId }: { pro
                 return (
                   <tr key={w.id}>
                     <td className="col-label">{(doc ? doc.key : w.governance_doc_id) + " " + w.clause_ref}</td>
-                    <td><span className={`status-chip ${meta.cls}`}>{meta.icon} {meta.label}</span></td>
+                    <td>
+                      <span className={`status-chip ${meta.cls}`}>
+                        {meta.icon} {meta.label}
+                      </span>
+                    </td>
                     <td className="col-text">{w.reason}</td>
                     <td>
                       <span className="text-[length:var(--fs-caption)]">{w.requested_by}</span>
-                      {w.approved_by && <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"> → {w.approved_by}</span>}
-                      <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("approvingRole")} {w.approver_role}</span>
+                      {w.approved_by && (
+                        <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                          {" "}
+                          → {w.approved_by}
+                        </span>
+                      )}
+                      <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                        {t("approvingRole")} {w.approver_role}
+                      </span>
                     </td>
                     <td className="col-num">{w.expires_at.slice(0, 10)}</td>
                     {canAct && (
@@ -221,12 +351,33 @@ export function WaiverPanel({ projectId, prefill, onRequested, targetId }: { pro
                         <span className="actions-row">
                           {w.effective_status === "pending" && (
                             <>
-                              <button type="button" className="btn-ghost btn-sm" disabled={saving} onClick={() => decide(w.id, "approve")}>{tc("approve")}</button>
-                              <button type="button" className="btn-danger btn-sm" disabled={saving} onClick={() => decide(w.id, "reject")}>{tc("dismiss")}</button>
+                              <button
+                                type="button"
+                                className="btn-ghost btn-sm"
+                                disabled={saving}
+                                onClick={() => decide(w.id, "approve")}
+                              >
+                                {tc("approve")}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-danger btn-sm"
+                                disabled={saving}
+                                onClick={() => decide(w.id, "reject")}
+                              >
+                                {tc("dismiss")}
+                              </button>
                             </>
                           )}
                           {w.effective_status === "active" && (
-                            <button type="button" className="btn-danger btn-sm" disabled={saving} onClick={() => decide(w.id, "revoke")}>{tc("withdraw")}</button>
+                            <button
+                              type="button"
+                              className="btn-danger btn-sm"
+                              disabled={saving}
+                              onClick={() => decide(w.id, "revoke")}
+                            >
+                              {tc("withdraw")}
+                            </button>
                           )}
                         </span>
                       </td>

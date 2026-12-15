@@ -52,7 +52,16 @@ export function useSuggestion(promptKey: string): SuggestionState {
     }
   }
 
-  return { suggestion, busy, errorText, request, discard: () => { setSuggestion(null); setErrorText(null); } };
+  return {
+    suggestion,
+    busy,
+    errorText,
+    request,
+    discard: () => {
+      setSuggestion(null);
+      setErrorText(null);
+    },
+  };
 }
 
 /** "Get AI improvement" trigger: optional evidence note + button. */
@@ -94,17 +103,25 @@ export function SuggestionResult({
   const proposal = suggestion?.available ? suggestion.proposal : null;
   const improved = proposal?.type === "prompt_improvement" ? proposal.improvedSystem : null;
   const rows = useMemo(() => (improved ? lineDiffRows(current, improved) : []), [current, improved]);
-  const summary = useMemo(() => (improved ? lineDiffSummary(current, improved) : { added: 0, removed: 0 }), [current, improved]);
+  const summary = useMemo(
+    () => (improved ? lineDiffSummary(current, improved) : { added: 0, removed: 0 }),
+    [current, improved],
+  );
 
   return (
     <div aria-live="polite">
-      {state.errorText && <p role="alert" className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">✕ {state.errorText}</p>}
+      {state.errorText && (
+        <p role="alert" className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">
+          ✕ {state.errorText}
+        </p>
+      )}
       {suggestion === null ? (
         <p className="m-0 text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{t("noSuggestionYet")}</p>
       ) : !suggestion.available ? (
         <p role="alert" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
           <span className="status-chip status-not-started">{t("suggestUnavailableChip")}</span>{" "}
-          {suggestion.reason ?? t("reasonNotProvided")}{t("suggestUnavailableTail")}
+          {suggestion.reason ?? t("reasonNotProvided")}
+          {t("suggestUnavailableTail")}
         </p>
       ) : (
         proposal && (
@@ -121,30 +138,51 @@ export function SuggestionResult({
               <>
                 <p className="mt-2 mb-1 flex flex-wrap items-center gap-1 text-[length:var(--fs-caption)] font-semibold">
                   {t("diffHeading")}
-                  {summary.added > 0 && <span className="status-chip status-approved">{t("diffAdded", { p1: fmtInt(summary.added) })}</span>}
-                  {summary.removed > 0 && <span className="status-chip status-rejected">{t("diffRemoved", { p1: fmtInt(summary.removed) })}</span>}
-                  {summary.added + summary.removed === 0 && <span className="status-chip status-not-started">{t("diffSame")}</span>}
+                  {summary.added > 0 && (
+                    <span className="status-chip status-approved">{t("diffAdded", { p1: fmtInt(summary.added) })}</span>
+                  )}
+                  {summary.removed > 0 && (
+                    <span className="status-chip status-rejected">
+                      {t("diffRemoved", { p1: fmtInt(summary.removed) })}
+                    </span>
+                  )}
+                  {summary.added + summary.removed === 0 && (
+                    <span className="status-chip status-not-started">{t("diffSame")}</span>
+                  )}
                 </p>
+                {/* biome-ignore lint/a11y/useSemanticElements: diff group — a fieldset would add a block box and UA form styling that change the diff layout */}
                 <div className="dry-run-diff" role="group" aria-label={t("diffHeading")}>
                   {rows.map((r, i) => (
                     <div key={i} className={`dry-run-diff-row dry-run-diff-${r.kind}`}>
-                      <span className="dry-run-diff-mark" aria-hidden="true">{r.kind === "add" ? "+" : r.kind === "del" ? "−" : " "}</span>
-                      {r.kind !== "same" && <span className="sr-only">{r.kind === "add" ? t("diffLineAdded") : t("diffLineRemoved")}</span>}
+                      <span className="dry-run-diff-mark" aria-hidden="true">
+                        {r.kind === "add" ? "+" : r.kind === "del" ? "−" : " "}
+                      </span>
+                      {r.kind !== "same" && (
+                        <span className="sr-only">{r.kind === "add" ? t("diffLineAdded") : t("diffLineRemoved")}</span>
+                      )}
                       <span className="dry-run-diff-text">{r.text || " "}</span>
                     </div>
                   ))}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => onApplyPrompt(improved)}>{t("acceptOverrideCta")}</Button>
-                  <Button size="sm" onClick={state.discard}>{t("discardCta")}</Button>
+                  <Button size="sm" onClick={() => onApplyPrompt(improved)}>
+                    {t("acceptOverrideCta")}
+                  </Button>
+                  <Button size="sm" onClick={state.discard}>
+                    {t("discardCta")}
+                  </Button>
                 </div>
               </>
             )}
 
             {proposal.type === "agent_reassignment" && (
               <div className="mt-2 flex flex-wrap gap-2 items-center">
-                <p className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("candidatesInPicker")}</p>
-                <Button size="sm" onClick={state.discard}>{t("discardCta")}</Button>
+                <p className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                  {t("candidatesInPicker")}
+                </p>
+                <Button size="sm" onClick={state.discard}>
+                  {t("discardCta")}
+                </Button>
               </div>
             )}
 
@@ -153,18 +191,23 @@ export function SuggestionResult({
                 {t("evidenceSummary", { p1: suggestion.evidence.recentFailures, p2: "" })}
               </summary>
               {suggestion.evidence.recentFailures === 0 ? (
-                <p className="mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("noRecentFailures")}</p>
+                <p className="mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                  {t("noRecentFailures")}
+                </p>
               ) : (
                 <ul className="ml-4 mb-0 list-disc text-[length:var(--fs-caption)]">
                   {suggestion.evidence.failures.map((f, i) => (
                     <li key={i} className="mb-1">
-                      <span className="tabular-nums">{fmtDateTime(f.createdAt)}</span> — <code style={{ wordBreak: "break-all" }}>{f.error || t("noErrorMessage")}</code>
+                      <span className="tabular-nums">{fmtDateTime(f.createdAt)}</span> —{" "}
+                      <code style={{ wordBreak: "break-all" }}>{f.error || t("noErrorMessage")}</code>
                     </li>
                   ))}
                 </ul>
               )}
               <p className="mt-1 mb-0 text-[length:var(--fs-caption)]">
-                <Link href="/flows?tab=ledger" className="text-[color:var(--accent)] underline">{t("viewFailuresInLedger")}</Link>
+                <Link href="/flows?tab=ledger" className="text-[color:var(--accent)] underline">
+                  {t("viewFailuresInLedger")}
+                </Link>
               </p>
             </details>
           </div>
@@ -188,12 +231,21 @@ export function CandidateChips({
   const proposal = state.suggestion?.available ? state.suggestion.proposal : null;
   if (!proposal || proposal.type !== "agent_reassignment" || proposal.candidateAgents.length === 0) return null;
   return (
-    <div className="mt-1 mb-2" role="group" aria-label={t("candidatesHeading", { p1: proposal.candidateAgents.length })}>
-      <p className="mb-1 mt-0 text-[length:var(--fs-caption)] font-semibold">{t("candidatesHeading", { p1: proposal.candidateAgents.length })}</p>
+    // biome-ignore lint/a11y/useSemanticElements: candidate group — a fieldset would add UA form styling and change the list layout
+    <div
+      className="mt-1 mb-2"
+      role="group"
+      aria-label={t("candidatesHeading", { p1: proposal.candidateAgents.length })}
+    >
+      <p className="mb-1 mt-0 text-[length:var(--fs-caption)] font-semibold">
+        {t("candidatesHeading", { p1: proposal.candidateAgents.length })}
+      </p>
       <ul className="m-0 p-0 list-none">
         {proposal.candidateAgents.map((c) => (
           <li key={c.key} className="mb-1 flex flex-wrap items-center gap-2">
-            <FilterChip selected={selectedKey === c.key} onClick={() => onPick(c.key)}>{c.key}</FilterChip>
+            <FilterChip selected={selectedKey === c.key} onClick={() => onPick(c.key)}>
+              {c.key}
+            </FilterChip>
             <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{c.rationale}</span>
           </li>
         ))}

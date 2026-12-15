@@ -11,21 +11,25 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Registering affiliates requires the analyst role or higher." });
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "Registering affiliates requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
-  const body = (await request.json().catch(() => null)) as
-    | { company_name?: string; dart_corp_code?: string | null; role?: "hq" | "affiliate" }
-    | null;
+  const body = (await request.json().catch(() => null)) as {
+    company_name?: string;
+    dart_corp_code?: string | null;
+    role?: "hq" | "affiliate";
+  } | null;
   const name = body?.company_name?.trim();
   if (!name) return badRequest("invalid_request", "company_name is required.");
   const role = body?.role === "hq" ? "hq" : "affiliate";
   const db = getDb();
   if (!db.query("SELECT id FROM company_group WHERE id = ?").get(id)) return notFound();
 
-  const dup = db
-    .query("SELECT id FROM company_group_member WHERE group_id = ? AND company_name = ?")
-    .get(id, name) as { id: string } | undefined;
+  const dup = db.query("SELECT id FROM company_group_member WHERE group_id = ? AND company_name = ?").get(id, name) as
+    | { id: string }
+    | undefined;
   if (dup) return ok({ id: dup.id, reused: true }, 200);
 
   const memberId = ulid();
@@ -40,18 +44,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Updating affiliates requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Updating affiliates requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
-  const body = (await request.json().catch(() => null)) as
-    | { member_id?: string; company_name?: string; dart_corp_code?: string | null; role?: "hq" | "affiliate" }
-    | null;
+  const body = (await request.json().catch(() => null)) as {
+    member_id?: string;
+    company_name?: string;
+    dart_corp_code?: string | null;
+    role?: "hq" | "affiliate";
+  } | null;
   const memberId = body?.member_id;
   if (!memberId) return badRequest("invalid_request", "member_id is required.");
   const db = getDb();
-  const member = db
-    .query("SELECT id FROM company_group_member WHERE id = ? AND group_id = ?")
-    .get(memberId, id) as { id: string } | undefined;
+  const member = db.query("SELECT id FROM company_group_member WHERE id = ? AND group_id = ?").get(memberId, id) as
+    | { id: string }
+    | undefined;
   if (!member) return notFound();
 
   if (typeof body?.dart_corp_code === "string") {
@@ -73,7 +82,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Removing affiliates requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Removing affiliates requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as { member_id?: string; reason?: string } | null;
@@ -89,13 +100,10 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   // 모든 목록/조회가 이 표시를 필터링한다.
   const now = new Date().toISOString();
   const reason = body?.reason?.trim() || `deleted by ${auth.auth.userId}`;
-  db.run("UPDATE company_group_member SET deleted_at = ?, deleted_by = ?, delete_reason = ? WHERE id = ? AND group_id = ?", [
-    now,
-    auth.auth.userId,
-    reason,
-    memberId,
-    id,
-  ]);
+  db.run(
+    "UPDATE company_group_member SET deleted_at = ?, deleted_by = ?, delete_reason = ? WHERE id = ? AND group_id = ?",
+    [now, auth.auth.userId, reason, memberId, id],
+  );
   appendAudit(db, {
     actor: auth.auth.userId,
     action: "company_member_delete",

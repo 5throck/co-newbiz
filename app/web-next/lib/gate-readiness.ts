@@ -22,13 +22,22 @@ export interface MakerCheckerReadiness {
 export function makerCheckerReadiness(db: Database): MakerCheckerReadiness {
   const mode = gateIntegrityMode("maker_checker");
   const roles = READINESS_ROLES.map((role) => {
-    const n = (db.query("SELECT COUNT(DISTINCT user_id) AS c FROM app_user_human_role WHERE role_key = ? AND revoked_at IS NULL").get(role) as { c: number }).c;
+    const n = (
+      db
+        .query("SELECT COUNT(DISTINCT user_id) AS c FROM app_user_human_role WHERE role_key = ? AND revoked_at IS NULL")
+        .get(role) as { c: number }
+    ).c;
     return { role, active_holders: n, required: MIN_HOLDERS, ok: n >= MIN_HOLDERS };
   });
   const ready = roles.every((r) => r.ok);
   const warnings =
     mode === "enforce" && !ready
-      ? roles.filter((r) => !r.ok).map((r) => `maker_checker=enforce but ${r.role} has ${r.active_holders} active holder(s); at least ${MIN_HOLDERS} distinct people are needed or the gate cannot be countersigned.`)
+      ? roles
+          .filter((r) => !r.ok)
+          .map(
+            (r) =>
+              `maker_checker=enforce but ${r.role} has ${r.active_holders} active holder(s); at least ${MIN_HOLDERS} distinct people are needed or the gate cannot be countersigned.`,
+          )
       : [];
   return { mode, ready, roles, warnings };
 }

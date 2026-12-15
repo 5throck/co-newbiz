@@ -14,7 +14,9 @@ import { route } from "../../../../../../lib/route.ts";
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Baseline import requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Baseline import requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
@@ -23,7 +25,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   // a re-classification — a project moved to brownfield (or unresolvable) keeps its
   // historical baseline but must not import from it (same guard shape as the S5 route).
   if (resolveTrack(id, getDb()).track !== "greenfield") {
-    return fail(409, "not_applicable_track", "Execution-baseline import applies only to greenfield projects — the current track is brownfield or undetermined.");
+    return fail(
+      409,
+      "not_applicable_track",
+      "Execution-baseline import applies only to greenfield projects — the current track is brownfield or undetermined.",
+    );
   }
   try {
     const result = importBaselineMilestones(getDb(), id, auth.auth.userId);

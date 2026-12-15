@@ -80,14 +80,25 @@ export function attainabilitySummary(rows: CapabilityGapRow[]): AttainabilitySum
   }
   return {
     total: rows.length,
-    held: { leading: gap.leading, average: gap.average, partial: gap.partial, none: gap.none, unevaluated: gap.unevaluated },
+    held: {
+      leading: gap.leading,
+      average: gap.average,
+      partial: gap.partial,
+      none: gap.none,
+      unevaluated: gap.unevaluated,
+    },
     grades,
     confirmed,
     awaitingConfirmation: awaiting,
     stale,
     banner: reasons.length > 0,
     bannerReasons: reasons,
-    bannerText: reasons.length === 0 ? null : rows.length === 0 || reasons.includes("empty") || reasons.includes("unevaluated") ? ATTAINABILITY_EMPTY_BANNER_TEXT : ATTAINABILITY_BANNER_TEXT,
+    bannerText:
+      reasons.length === 0
+        ? null
+        : rows.length === 0 || reasons.includes("empty") || reasons.includes("unevaluated")
+          ? ATTAINABILITY_EMPTY_BANNER_TEXT
+          : ATTAINABILITY_BANNER_TEXT,
   };
 }
 
@@ -163,13 +174,13 @@ export function rowView(r: CapabilityGapRow): AttainabilityRowView {
     rationale: a?.rationale ?? "",
     evidence: a?.evidence ?? [],
     drafted_by: a?.draftedBy ?? null,
-    confirmed_by: stale ? null : a?.confirmedBy ?? null,
-    confirmed_at: stale ? null : a?.confirmedAt ?? null,
+    confirmed_by: stale ? null : (a?.confirmedBy ?? null),
+    confirmed_at: stale ? null : (a?.confirmedAt ?? null),
     required_note: r.requiredNote ?? "",
     held_holders: r.held.holders,
     held_evidence: r.held.evidence,
     stale,
-    stale_since: stale ? a?.staleSince ?? null : null,
+    stale_since: stale ? (a?.staleSince ?? null) : null,
     basis_hash: a?.basisHash ?? null,
     s3_hash: capabilityRowHash(r),
     s3_changes: stale ? s3Changes(r) : [],
@@ -179,7 +190,12 @@ export function rowView(r: CapabilityGapRow): AttainabilityRowView {
   };
 }
 
-export function buildAttainabilityView(opportunityId: string | null, rows: CapabilityGapRow[], updatedAt: string | null, removed: RemovedCapability[] = []) {
+export function buildAttainabilityView(
+  opportunityId: string | null,
+  rows: CapabilityGapRow[],
+  updatedAt: string | null,
+  removed: RemovedCapability[] = [],
+) {
   return {
     opportunity_id: opportunityId,
     stored: updatedAt !== null,
@@ -228,7 +244,17 @@ export type AttainabilityError =
   | { code: "stale_requires_rejudge"; message: string };
 
 /** S3-owned fields (ADR-0170 D2, ADR-0172 D4): the judgement writers (S5) may not write them; edit in S3. */
-export const S3_OWNED_PATCH_FIELDS = ["capability", "requiredNote", "necessity", "necessityScopeNote", "held", "requiredLevel", "currentLevel", "source", "note"] as const;
+export const S3_OWNED_PATCH_FIELDS = [
+  "capability",
+  "requiredNote",
+  "necessity",
+  "necessityScopeNote",
+  "held",
+  "requiredLevel",
+  "currentLevel",
+  "source",
+  "note",
+] as const;
 
 const RESOLUTIONS = ["build", "partner", "hire", "invest"];
 const GRADE_KEYS = ["high", "medium", "low"];
@@ -244,16 +270,24 @@ export function applyAttainabilityPatches(
   patches: unknown,
   actor: { userId: string; human: boolean },
 ): { ok: true; rows: CapabilityGapRow[]; changedIds: string[] } | { ok: false; error: AttainabilityError } {
-  if (!Array.isArray(patches) || patches.length === 0) return { ok: false, error: { code: "invalid_request", message: "rows(행별 판정 배열)는 필수입니다." } };
+  if (!Array.isArray(patches) || patches.length === 0)
+    return { ok: false, error: { code: "invalid_request", message: "rows(행별 판정 배열)는 필수입니다." } };
   const byId = new Map(rows.map((r) => [r.id, r]));
   const out = new Map<string, CapabilityGapRow>();
   for (const raw of patches as Array<Record<string, unknown>>) {
     const id = typeof raw?.id === "string" ? raw.id : "";
     const base = out.get(id) ?? byId.get(id);
-    if (!id || !base) return { ok: false, error: { code: "unknown_row", message: `레지스터에 없는 행입니다: ${id || "(id 없음)"}` } };
+    if (!id || !base)
+      return { ok: false, error: { code: "unknown_row", message: `레지스터에 없는 행입니다: ${id || "(id 없음)"}` } };
     const owned = S3_OWNED_PATCH_FIELDS.find((f) => f in raw);
     if (owned) {
-      return { ok: false, error: { code: "s3_owned_field", message: `${owned}은(는) S3가 소유한 항목이라 판정 화면(S5)에서 바꿀 수 없습니다 — S3에서 수정하세요.` } };
+      return {
+        ok: false,
+        error: {
+          code: "s3_owned_field",
+          message: `${owned}은(는) S3가 소유한 항목이라 판정 화면(S5)에서 바꿀 수 없습니다 — S3에서 수정하세요.`,
+        },
+      };
     }
     if ("s3Hash" in raw && raw.s3Hash !== null && typeof raw.s3Hash !== "string") {
       return { ok: false, error: { code: "invalid_request", message: "s3Hash는 문자열입니다." } };
@@ -261,22 +295,40 @@ export function applyAttainabilityPatches(
     let next: CapabilityGapRow = { ...base };
     if ("resolution" in raw) {
       if (raw.resolution !== null && raw.resolution !== "" && !RESOLUTIONS.includes(raw.resolution as string)) {
-        return { ok: false, error: { code: "invalid_request", message: "resolution은 build | partner | hire | invest 또는 null입니다." } };
+        return {
+          ok: false,
+          error: { code: "invalid_request", message: "resolution은 build | partner | hire | invest 또는 null입니다." },
+        };
       }
       next.resolution = raw.resolution ? (raw.resolution as GapResolution) : null;
     }
     const prevA: CapabilityAttainability = base.attainability ?? normalizeAttainability({})!;
     const a: CapabilityAttainability = { ...prevA };
     if ("expectedLevel" in raw) {
-      if (raw.expectedLevel !== null && typeof raw.expectedLevel !== "string") return { ok: false, error: { code: "invalid_request", message: "expectedLevel은 문자열입니다." } };
+      if (raw.expectedLevel !== null && typeof raw.expectedLevel !== "string")
+        return { ok: false, error: { code: "invalid_request", message: "expectedLevel은 문자열입니다." } };
       const v = typeof raw.expectedLevel === "string" ? raw.expectedLevel.trim() : "";
-      if (v.length > NARRATIVE_CAP) return { ok: false, error: { code: "text_too_long", message: `${base.capability}: 기대 수준은 ${NARRATIVE_CAP}자 이내여야 합니다.` } };
+      if (v.length > NARRATIVE_CAP)
+        return {
+          ok: false,
+          error: {
+            code: "text_too_long",
+            message: `${base.capability}: 기대 수준은 ${NARRATIVE_CAP}자 이내여야 합니다.`,
+          },
+        };
       if (v) a.expectedLevel = v;
       else delete a.expectedLevel;
     }
     if ("category" in raw) {
-      if (raw.category !== null && raw.category !== "" && !JUDGEMENT_CATEGORIES.includes(raw.category as JudgementCategory)) {
-        return { ok: false, error: { code: "invalid_request", message: "category는 labor | opex | capex 또는 null(미입력)입니다." } };
+      if (
+        raw.category !== null &&
+        raw.category !== "" &&
+        !JUDGEMENT_CATEGORIES.includes(raw.category as JudgementCategory)
+      ) {
+        return {
+          ok: false,
+          error: { code: "invalid_request", message: "category는 labor | opex | capex 또는 null(미입력)입니다." },
+        };
       }
       const cat = raw.category ? (raw.category as JudgementCategory) : undefined;
       if (cat) a.category = cat;
@@ -285,7 +337,13 @@ export function applyAttainabilityPatches(
     if ("spendPeriod" in raw) {
       const SP = ["monthly", "quarterly", "yearly", "lumpsum"];
       if (raw.spendPeriod !== null && raw.spendPeriod !== "" && !SP.includes(raw.spendPeriod as string)) {
-        return { ok: false, error: { code: "invalid_request", message: "spendPeriod는 monthly | quarterly | yearly | lumpsum 또는 null(미입력)입니다." } };
+        return {
+          ok: false,
+          error: {
+            code: "invalid_request",
+            message: "spendPeriod는 monthly | quarterly | yearly | lumpsum 또는 null(미입력)입니다.",
+          },
+        };
       }
       const sp = raw.spendPeriod ? (raw.spendPeriod as "monthly" | "quarterly" | "yearly" | "lumpsum") : undefined;
       if (sp) a.spendPeriod = sp;
@@ -293,42 +351,65 @@ export function applyAttainabilityPatches(
     }
     if ("closingCostKrwM" in raw) {
       const n = numOrNull(raw.closingCostKrwM);
-      if (n === "bad") return { ok: false, error: { code: "invalid_cost", message: "해소 비용(백만원)은 0 이상의 숫자여야 합니다." } };
+      if (n === "bad")
+        return { ok: false, error: { code: "invalid_cost", message: "해소 비용(백만원)은 0 이상의 숫자여야 합니다." } };
       a.closingCostKrwM = n;
     }
     if ("monthsToAttain" in raw) {
       const n = numOrNull(raw.monthsToAttain);
-      if (n === "bad") return { ok: false, error: { code: "invalid_cost", message: "달성 기간(개월)은 0 이상의 숫자여야 합니다." } };
+      if (n === "bad")
+        return { ok: false, error: { code: "invalid_cost", message: "달성 기간(개월)은 0 이상의 숫자여야 합니다." } };
       a.monthsToAttain = n;
     }
     if ("grade" in raw) {
       if (raw.grade !== null && raw.grade !== "" && !GRADE_KEYS.includes(raw.grade as string)) {
-        return { ok: false, error: { code: "invalid_request", message: "grade는 high | medium | low 또는 null(미판정)입니다." } };
+        return {
+          ok: false,
+          error: { code: "invalid_request", message: "grade는 high | medium | low 또는 null(미판정)입니다." },
+        };
       }
       a.grade = raw.grade ? (raw.grade as AttainabilityGrade) : null;
     }
     if ("rationale" in raw) {
-      if (typeof raw.rationale !== "string") return { ok: false, error: { code: "invalid_request", message: "rationale은 문자열입니다." } };
+      if (typeof raw.rationale !== "string")
+        return { ok: false, error: { code: "invalid_request", message: "rationale은 문자열입니다." } };
       a.rationale = raw.rationale.trim().slice(0, 600);
     }
     if ("evidence" in raw) {
-      if (!Array.isArray(raw.evidence)) return { ok: false, error: { code: "invalid_request", message: "evidence는 문자열 배열입니다." } };
-      a.evidence = raw.evidence.map((x) => String(x ?? "").trim().slice(0, 300)).filter(Boolean).slice(0, 8);
+      if (!Array.isArray(raw.evidence))
+        return { ok: false, error: { code: "invalid_request", message: "evidence는 문자열 배열입니다." } };
+      a.evidence = raw.evidence
+        .map((x) =>
+          String(x ?? "")
+            .trim()
+            .slice(0, 300),
+        )
+        .filter(Boolean)
+        .slice(0, 8);
     }
     if ((a.grade === "high" || a.grade === "low") && !a.rationale) {
-      return { ok: false, error: { code: "rationale_required", message: `${base.capability}: 달성 가능성 '높음'·'낮음'은 판정 근거가 필요합니다.` } };
+      return {
+        ok: false,
+        error: {
+          code: "rationale_required",
+          message: `${base.capability}: 달성 가능성 '높음'·'낮음'은 판정 근거가 필요합니다.`,
+        },
+      };
     }
     // A fresh save on a stale row IS the re-judgement, even if the values stay the same.
     const changed =
-      JSON.stringify({ ...prevA, confirmedBy: null, confirmedAt: null, draftedBy: null }) !== JSON.stringify({ ...a, confirmedBy: null, confirmedAt: null, draftedBy: null }) ||
-      next.resolution !== base.resolution || isStale(base);
+      JSON.stringify({ ...prevA, confirmedBy: null, confirmedAt: null, draftedBy: null }) !==
+        JSON.stringify({ ...a, confirmedBy: null, confirmedAt: null, draftedBy: null }) ||
+      next.resolution !== base.resolution ||
+      isStale(base);
     if (changed) {
       a.draftedBy = actor.human ? "human" : "ai";
       a.confirmedBy = null;
       a.confirmedAt = null;
       // Server-side stamp of the S3 basis this judgement is made on (a client-sent basisHash is never read).
       const current = capabilityRowHash(next);
-      const seen = typeof raw.s3Hash === "string" && raw.s3Hash.trim() !== "" ? raw.s3Hash.trim().slice(0, 40) : current;
+      const seen =
+        typeof raw.s3Hash === "string" && raw.s3Hash.trim() !== "" ? raw.s3Hash.trim().slice(0, 40) : current;
       a.basisHash = seen;
       // The snapshot describes the basis; when the page was outdated we do not know those
       // values, so the previously stored snapshot (if any) is kept rather than the new S3 values.
@@ -339,7 +420,15 @@ export function applyAttainabilityPatches(
     const candidate = milestoneCandidateOf({ ...next, attainability: a });
     if (candidate) a.milestoneCandidate = candidate;
     else delete a.milestoneCandidate;
-    const hasContent = !!a.expectedLevel || a.grade !== null || a.closingCostKrwM !== null || a.monthsToAttain !== null || a.rationale !== "" || a.evidence.length > 0 || !!a.category || (a.history?.length ?? 0) > 0;
+    const hasContent =
+      !!a.expectedLevel ||
+      a.grade !== null ||
+      a.closingCostKrwM !== null ||
+      a.monthsToAttain !== null ||
+      a.rationale !== "" ||
+      a.evidence.length > 0 ||
+      !!a.category ||
+      (a.history?.length ?? 0) > 0;
     if (hasContent) next = { ...next, attainability: a };
     else {
       const { attainability: _x, ...rest } = next;
@@ -361,13 +450,20 @@ export function confirmAttainability(
   const known = new Set(rows.map((r) => r.id));
   if (rowIds) {
     const bad = rowIds.find((x) => !known.has(x));
-    if (bad !== undefined) return { ok: false, error: { code: "unknown_row", message: `레지스터에 없는 행입니다: ${bad}` } };
+    if (bad !== undefined)
+      return { ok: false, error: { code: "unknown_row", message: `레지스터에 없는 행입니다: ${bad}` } };
   }
   // ADR-0170: a judgement made on an outdated S3 basis cannot be confirmed; it needs a fresh save first.
   const staleTargets = rows.filter((r) => isStale(r) && (!rowIds || rowIds.includes(r.id)));
   const explicitStale = rowIds ? staleTargets : [];
   if (explicitStale.length > 0) {
-    return { ok: false, error: { code: "stale_requires_rejudge", message: `S3 내용이 바뀐 행은 재판정(저장) 후에 확정할 수 있습니다: ${explicitStale.map((r) => r.capability).join(", ")}` } };
+    return {
+      ok: false,
+      error: {
+        code: "stale_requires_rejudge",
+        message: `S3 내용이 바뀐 행은 재판정(저장) 후에 확정할 수 있습니다: ${explicitStale.map((r) => r.capability).join(", ")}`,
+      },
+    };
   }
   // ADR-0172 OD-7: a judgement with a 해소 방식 needs a 기대 수준 to be confirmed (record completeness, not a gate block).
   const missingExpected = rows.filter((r) => {
@@ -377,7 +473,13 @@ export function confirmAttainability(
     return !!r.resolution && !(a.expectedLevel ?? "").trim();
   });
   if (missingExpected.length > 0) {
-    return { ok: false, error: { code: "expected_level_required", message: `해소 방식을 정한 행은 기대 수준을 입력해야 확정할 수 있습니다: ${missingExpected.map((r) => r.capability).join(", ")}` } };
+    return {
+      ok: false,
+      error: {
+        code: "expected_level_required",
+        message: `해소 방식을 정한 행은 기대 수준을 입력해야 확정할 수 있습니다: ${missingExpected.map((r) => r.capability).join(", ")}`,
+      },
+    };
   }
   // ADR-0173 amendment 2026-10-15 (decider): a judgement with a 해소 비용 needs a 분류 to be
   // confirmed (record completeness, same style as 기대 수준) — the derived investment line's
@@ -389,7 +491,13 @@ export function confirmAttainability(
     return (a.closingCostKrwM ?? 0) > 0 && !a.category;
   });
   if (missingCategory.length > 0) {
-    return { ok: false, error: { code: "category_required", message: `해소 비용이 있는 행은 분류(인건비·운영비·설비투자)를 입력해야 확정할 수 있습니다: ${missingCategory.map((r) => r.capability).join(", ")}` } };
+    return {
+      ok: false,
+      error: {
+        code: "category_required",
+        message: `해소 비용이 있는 행은 분류(인건비·운영비·설비투자)를 입력해야 확정할 수 있습니다: ${missingCategory.map((r) => r.capability).join(", ")}`,
+      },
+    };
   }
   const confirmed: string[] = [];
   const next = rows.map((r) => {
@@ -399,17 +507,42 @@ export function confirmAttainability(
     if (isStale(r)) return r;
     confirmed.push(r.id);
     // Legacy judgements get their basis stamped on confirmation.
-    return { ...r, attainability: { ...a, confirmedBy: userId, confirmedAt: at, basisHash: a.basisHash && !a.basisHash.startsWith("v1:") ? a.basisHash : capabilityRowHash(r), s3Snapshot: a.basisHash && !a.basisHash.startsWith("v1:") ? a.s3Snapshot ?? s3SnapshotOf(r) : s3SnapshotOf(r) } };
+    return {
+      ...r,
+      attainability: {
+        ...a,
+        confirmedBy: userId,
+        confirmedAt: at,
+        basisHash: a.basisHash && !a.basisHash.startsWith("v1:") ? a.basisHash : capabilityRowHash(r),
+        s3Snapshot: a.basisHash && !a.basisHash.startsWith("v1:") ? (a.s3Snapshot ?? s3SnapshotOf(r)) : s3SnapshotOf(r),
+      },
+    };
   });
   if (confirmed.length === 0 && staleTargets.length > 0) {
-    return { ok: false, error: { code: "stale_requires_rejudge", message: "S3 내용이 바뀐 행은 재판정(저장) 후에 확정할 수 있습니다." } };
+    return {
+      ok: false,
+      error: { code: "stale_requires_rejudge", message: "S3 내용이 바뀐 행은 재판정(저장) 후에 확정할 수 있습니다." },
+    };
   }
-  if (confirmed.length === 0) return { ok: false, error: { code: "nothing_to_confirm", message: "확정할 판정이 없습니다 — 달성 가능성을 판정한 행만 확정할 수 있습니다." } };
+  if (confirmed.length === 0)
+    return {
+      ok: false,
+      error: {
+        code: "nothing_to_confirm",
+        message: "확정할 판정이 없습니다 — 달성 가능성을 판정한 행만 확정할 수 있습니다.",
+      },
+    };
   return { ok: true, rows: next, confirmedIds: confirmed };
 }
 
 export function sourceOpportunityOf(db: Database, projectId: string): string | null {
-  return (db.query("SELECT source_opportunity_id AS id FROM md_project WHERE id = ?").get(projectId) as { id: string | null } | null)?.id ?? null;
+  return (
+    (
+      db.query("SELECT source_opportunity_id AS id FROM md_project WHERE id = ?").get(projectId) as {
+        id: string | null;
+      } | null
+    )?.id ?? null
+  );
 }
 
 /**
@@ -418,12 +551,16 @@ export function sourceOpportunityOf(db: Database, projectId: string): string | n
  * both tracks: PUT/confirm return 410 moved with this `editAt`.
  */
 export function editStageOf(db: Database, projectId: string): { track: string | null; editAt: "S5" | "S7" } {
-  const track = (db.query("SELECT track FROM md_project WHERE id = ?").get(projectId) as { track: string | null } | null)?.track ?? null;
+  const track =
+    (db.query("SELECT track FROM md_project WHERE id = ?").get(projectId) as { track: string | null } | null)?.track ??
+    null;
   return { track, editAt: track === "brownfield" ? "S7" : "S5" };
 }
 
 export function readRegister(db: Database, opportunityId: string) {
-  const row = db.query("SELECT capability_gap_json AS j FROM opportunity WHERE id = ?").get(opportunityId) as { j: string | null } | null;
+  const row = db.query("SELECT capability_gap_json AS j FROM opportunity WHERE id = ?").get(opportunityId) as {
+    j: string | null;
+  } | null;
   if (!row) return null;
   return { json: row.j, ...parseGapRegister(row.j), removed: parseRemovedCapabilities(row.j) };
 }
@@ -454,13 +591,20 @@ export function saveAttainability(
   patches: unknown,
   actor: { userId: string; human: boolean },
   audit: { action: string; target: string; at: string },
-): { ok: true; rows: CapabilityGapRow[]; removed: RemovedCapability[]; changedIds: string[]; updatedAt: string | null } | { ok: false; error: AttainabilityError } {
+):
+  | { ok: true; rows: CapabilityGapRow[]; removed: RemovedCapability[]; changedIds: string[]; updatedAt: string | null }
+  | { ok: false; error: AttainabilityError } {
   return db.transaction(() => {
     const reg = readRegister(db, opportunityId);
-    if (!reg) return { ok: false as const, error: { code: "invalid_request" as const, message: "원 기회를 찾을 수 없습니다." } };
+    if (!reg)
+      return {
+        ok: false as const,
+        error: { code: "invalid_request" as const, message: "원 기회를 찾을 수 없습니다." },
+      };
     const res = applyAttainabilityPatches(reg.rows, patches, actor);
     if (!res.ok) return res;
-    if (res.changedIds.length === 0) return { ok: true as const, rows: reg.rows, removed: reg.removed, changedIds: [], updatedAt: reg.updatedAt };
+    if (res.changedIds.length === 0)
+      return { ok: true as const, rows: reg.rows, removed: reg.removed, changedIds: [], updatedAt: reg.updatedAt };
     const w = writeRegister(db, opportunityId, res.rows, { actor: actor.userId, ...audit });
     return { ok: true as const, rows: w.rows, removed: w.removed, changedIds: res.changedIds, updatedAt: audit.at };
   })();
@@ -473,10 +617,16 @@ export function confirmAndWrite(
   rowIds: string[] | null,
   userId: string,
   audit: { action: string; target: string; at: string },
-): { ok: true; rows: CapabilityGapRow[]; removed: RemovedCapability[]; confirmedIds: string[] } | { ok: false; error: AttainabilityError } {
+):
+  | { ok: true; rows: CapabilityGapRow[]; removed: RemovedCapability[]; confirmedIds: string[] }
+  | { ok: false; error: AttainabilityError } {
   return db.transaction(() => {
     const reg = readRegister(db, opportunityId);
-    if (!reg) return { ok: false as const, error: { code: "invalid_request" as const, message: "원 기회를 찾을 수 없습니다." } };
+    if (!reg)
+      return {
+        ok: false as const,
+        error: { code: "invalid_request" as const, message: "원 기회를 찾을 수 없습니다." },
+      };
     const res = confirmAttainability(reg.rows, rowIds, userId, audit.at);
     if (!res.ok) return res;
     const w = writeRegister(db, opportunityId, res.rows, { actor: userId, ...audit });

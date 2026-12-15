@@ -6,4 +6,5 @@ import { route } from "../../../../../../lib/route.ts";
 import { handleReview } from "../../../../../../lib/review/http.ts";
 
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) =>
-  handleReview(request, "project", (await params).id, "ai-2nd"));
+  handleReview(request, "project", (await params).id, "ai-2nd"),
+);

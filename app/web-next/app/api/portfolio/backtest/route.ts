@@ -16,6 +16,8 @@ import { visibleProject } from "../../../../lib/project-visibility.ts";
 export const GET = route(async (request: Request) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const result = runBacktest(getDb(), (projectId) => Boolean(visibleProject(auth.auth, projectId, { includeClosed: true, includeDeleted: true })));
+  const result = runBacktest(getDb(), (projectId) =>
+    Boolean(visibleProject(auth.auth, projectId, { includeClosed: true, includeDeleted: true })),
+  );
   return ok(result, 200, { count: result.rows.length });
 });

@@ -18,12 +18,19 @@ import {
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Confirming EV/Revenue bands requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Confirming EV/Revenue bands requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   try {
-    const v = validateEvBandInput({ min: body?.min, max: body?.max, default: body?.default, rationale: body?.rationale, source: body?.source });
+    const v = validateEvBandInput({
+      min: body?.min,
+      max: body?.max,
+      default: body?.default,
+      rationale: body?.rationale,
+      source: body?.source,
+    });
     const result = await recordEvRevenueBand(getDb(), { projectId: id, ...v, actor: auth.auth.userId });
     return ok({ run_id: result.run_id, evRevenueBand: evRevenueBandPayload(resolveConfirmedEvBand(getDb(), id)) }, 201);
   } catch (err) {

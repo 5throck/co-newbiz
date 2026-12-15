@@ -26,5 +26,11 @@ export function useKillCriteriaLabels() {
     const k = `caveats.${criterionId ?? ""}`;
     return criterionId && t.has(k as never) ? t(k as never) : fallback;
   };
-  return { title, action, caveat, caveatOfKey: (key: string, fallback: string) => caveat(criterionIdOfKey(key), fallback), titleOfKey: (key: string, fallback: string) => title(criterionIdOfKey(key), fallback) };
+  return {
+    title,
+    action,
+    caveat,
+    caveatOfKey: (key: string, fallback: string) => caveat(criterionIdOfKey(key), fallback),
+    titleOfKey: (key: string, fallback: string) => title(criterionIdOfKey(key), fallback),
+  };
 }

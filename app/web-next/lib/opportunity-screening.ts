@@ -17,20 +17,22 @@ export interface ScreeningState {
 export function loadScreeningState(id: string): ScreeningState | null {
   const row = getDb()
     .query("SELECT synergy_score, synergy_rationale, attractiveness_score FROM opportunity WHERE id = ?")
-    .get(id) as Omit<ScreeningState, "gate"> & { attractiveness_score: number | null } | undefined;
+    .get(id) as (Omit<ScreeningState, "gate"> & { attractiveness_score: number | null }) | undefined;
   if (!row) return null;
   return { ...row, gate: gateRecommendation(row) };
 }
 
 /** screening 진행 권고 — 매력도·시너지 두 값을 조합.
  *  gate-brief.ts의 결정론 폴백도 동일 기준을 재사용한다 (ADR-0118). */
-export function gateRecommendation(row: { attractiveness_score: number | null; synergy_score: number | null }): ScreeningState["gate"] {
+export function gateRecommendation(row: {
+  attractiveness_score: number | null;
+  synergy_score: number | null;
+}): ScreeningState["gate"] {
   if (row.synergy_score === null || row.attractiveness_score === null) return null;
   const attractiveness = row.attractiveness_score;
   const synergy = row.synergy_score;
-  const recommendation = (synergy >= 60 && attractiveness >= 60) ? "Go"
-    : (synergy < 40 || attractiveness < 60) ? "Kill"
-    : "Hold";
+  const recommendation =
+    synergy >= 60 && attractiveness >= 60 ? "Go" : synergy < 40 || attractiveness < 60 ? "Kill" : "Hold";
   return {
     recommendation,
     rationale: `시장 매력도 ${attractiveness}점 + 시너지 ${synergy}점 → screening 진행 권고 ${recommendation} (합의 기준: 매력도 ≥ 60 AND 시너지 ≥ 60 → Go, 매력도 < 60 OR 시너지 < 40 → Kill, 그 외 Hold)`,
@@ -38,5 +40,9 @@ export function gateRecommendation(row: { attractiveness_score: number | null; s
 }
 
 export function stampDecision(id: string, userId: string): void {
-  getDb().run("UPDATE opportunity SET decided_by = ?, decided_at = ? WHERE id = ?", [userId, new Date().toISOString(), id]);
+  getDb().run("UPDATE opportunity SET decided_by = ?, decided_at = ? WHERE id = ?", [
+    userId,
+    new Date().toISOString(),
+    id,
+  ]);
 }

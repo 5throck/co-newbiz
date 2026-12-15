@@ -24,6 +24,13 @@ export async function GET(request: Request) {
          )
        ORDER BY o.created_at DESC`,
     )
-    .all() as Array<{ id: string; name: string; market_scope: string | null; synergy_score: number | null; sub_track: string | null; assessed_at: string | null }>;
+    .all() as Array<{
+    id: string;
+    name: string;
+    market_scope: string | null;
+    synergy_score: number | null;
+    sub_track: string | null;
+    assessed_at: string | null;
+  }>;
   return ok({ opportunities: opps }, 200, { count: opps.length });
 }

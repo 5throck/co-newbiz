@@ -8,7 +8,14 @@ import { useModalFocus } from "../../lib/use-modal-focus.ts";
 
 function Dialog({ close }: { close: () => void }) {
   const { panelRef, onKeyDown } = useModalFocus(close);
-  return <div className="modal-backdrop" onKeyDown={onKeyDown}><div className="modal-panel" ref={panelRef}><button onClick={close}>close dialog</button><div style={{ height: 2000 }} /></div></div>;
+  return (
+    <div className="modal-backdrop" onKeyDown={onKeyDown}>
+      <div className="modal-panel" ref={panelRef}>
+        <button onClick={close}>close dialog</button>
+        <div style={{ height: 2000 }} />
+      </div>
+    </div>
+  );
 }
 
 function App() {
@@ -27,7 +34,10 @@ function App() {
         <button id="outside">outside</button>
         <button onClick={() => setDialog(true)}>open dialog</button>
         {dialog && <Dialog close={() => setDialog(false)} />}
-        <RowMenu label="row" items={Array.from({ length: 20 }, (_, i) => ({ key: String(i), label: `Item ${i}`, onSelect: () => {} }))} />
+        <RowMenu
+          label="row"
+          items={Array.from({ length: 20 }, (_, i) => ({ key: String(i), label: `Item ${i}`, onSelect: () => {} }))}
+        />
       </div>
     </NextIntlClientProvider>
   );

@@ -22,12 +22,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Registering permits/certifications requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Registering permits/certifications requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
-    kind?: string; name?: string; agency?: string | null; statutory_days?: number | null;
-    transferable_on_coc?: string | null; status?: string;
+    kind?: string;
+    name?: string;
+    agency?: string | null;
+    statutory_days?: number | null;
+    transferable_on_coc?: string | null;
+    status?: string;
   } | null;
   if (body?.kind !== "permit" && body?.kind !== "certification") {
     return badRequest("kind_required", "kind must be permit or certification.");
@@ -35,20 +40,35 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!body?.name?.trim()) return badRequest("name_required", "name is required.");
   const rid = ulid();
   if (body.kind === "permit") {
-    getDb().run(
-      "INSERT INTO permit (id, project_id, name, agency, statutory_days, status) VALUES (?,?,?,?,?,?)",
-      [rid, id, body.name.trim(), body.agency?.trim() || null, body.statutory_days ?? null,
-       body.status?.trim() || "not_started"],
-    );
+    getDb().run("INSERT INTO permit (id, project_id, name, agency, statutory_days, status) VALUES (?,?,?,?,?,?)", [
+      rid,
+      id,
+      body.name.trim(),
+      body.agency?.trim() || null,
+      body.statutory_days ?? null,
+      body.status?.trim() || "not_started",
+    ]);
   } else {
     getDb().run(
       `INSERT INTO certification (id, project_id, name, agency, statutory_days, status, transferable_on_coc)
        VALUES (?,?,?,?,?,?,?)`,
-      [rid, id, body.name.trim(), body.agency?.trim() || null, body.statutory_days ?? null,
-       body.status?.trim() || "not_started", body.transferable_on_coc?.trim() || null],
+      [
+        rid,
+        id,
+        body.name.trim(),
+        body.agency?.trim() || null,
+        body.statutory_days ?? null,
+        body.status?.trim() || "not_started",
+        body.transferable_on_coc?.trim() || null,
+      ],
     );
   }
-  appendAudit(getDb(), { actor: auth.auth.userId, action: `${body.kind}.create`, target: `${id}:${rid}`, now: new Date().toISOString() });
+  appendAudit(getDb(), {
+    actor: auth.auth.userId,
+    action: `${body.kind}.create`,
+    target: `${id}:${rid}`,
+    now: new Date().toISOString(),
+  });
   return ok({ id: rid, kind: body.kind }, 201);
 }
 
@@ -60,16 +80,20 @@ const STATUS_ALLOWED = new Set(["not_started", "in_progress", "granted", "denied
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Deleting permits/certifications requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Deleting permits/certifications requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const url = new URL(request.url);
   const kind = url.searchParams.get("kind") ?? "";
   const rid = url.searchParams.get("id") ?? "";
-  if (kind !== "permit" && kind !== "certification") return badRequest("kind_required", "kind must be permit or certification.");
+  if (kind !== "permit" && kind !== "certification")
+    return badRequest("kind_required", "kind must be permit or certification.");
   const db = getDb();
   const table = kind === "permit" ? "permit" : "certification";
-  const row = db.query(`SELECT id FROM ${table} WHERE id = ? AND project_id = ?`).get(rid, id) as { id: string } | undefined;
+  const row = db.query(`SELECT id FROM ${table} WHERE id = ? AND project_id = ?`).get(rid, id) as
+    | { id: string }
+    | undefined;
   if (!row) return notFound();
   const now = new Date().toISOString();
   db.transaction(() => {
@@ -85,7 +109,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Updating permits/certifications requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Updating permits/certifications requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as { kind?: unknown; id?: unknown; status?: unknown } | null;
@@ -94,9 +119,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const status = typeof body?.status === "string" ? body.status.trim() : "";
   if (!kind || !rid) return badRequest("invalid_request", "kind and id are required.");
   if (!status) return badRequest("invalid_request", "status is required.");
-  if (!STATUS_ALLOWED.has(status)) return badRequest("invalid_request", `status must be one of: ${[...STATUS_ALLOWED].join(" | ")}.`);
+  if (!STATUS_ALLOWED.has(status))
+    return badRequest("invalid_request", `status must be one of: ${[...STATUS_ALLOWED].join(" | ")}.`);
   const db = getDb();
-  const row = db.query(`SELECT id FROM ${kind} WHERE id = ? AND project_id = ?`).get(rid, id) as { id: string } | undefined;
+  const row = db.query(`SELECT id FROM ${kind} WHERE id = ? AND project_id = ?`).get(rid, id) as
+    | { id: string }
+    | undefined;
   if (!row) return notFound();
   const now = new Date().toISOString();
   db.run(`UPDATE ${kind} SET status = ? WHERE id = ?`, [status, rid]);

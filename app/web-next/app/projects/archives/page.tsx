@@ -44,7 +44,12 @@ interface DeletedDealRow {
 }
 
 interface ArchiveDetail extends DeletedDealRow {
-  market_freeze: Array<{ industryId: string; analysisId: string | null; versionId: string | null; versionNo: number | null }> | null;
+  market_freeze: Array<{
+    industryId: string;
+    analysisId: string | null;
+    versionId: string | null;
+    versionNo: number | null;
+  }> | null;
 }
 
 // i18n: status chips resolve through pages.projectsArchives.status* keys at render time.
@@ -109,9 +114,7 @@ export function ProjectArchivesView() {
   return (
     <main>
       <h1>{t("heading")}</h1>
-      <p className="mt-[0.15rem] mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
-        {t("intro")}
-      </p>
+      <p className="mt-[0.15rem] mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">{t("intro")}</p>
       {error && (
         <p role="alert" className="text-[color:var(--red-fg)]">
           {error}
@@ -125,6 +128,8 @@ export function ProjectArchivesView() {
         ) : archived.length === 0 ? (
           <p className="text-[color:var(--muted-fg)]">{t("emptyArchived")}</p>
         ) : (
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+          // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
           <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
             <table className="data-table table-fixed-pct tmin-48">
               <caption className="sr-only">{t("archivedCaption")}</caption>
@@ -159,7 +164,12 @@ export function ProjectArchivesView() {
                           {t("overviewLink")}
                         </Link>
                         {p.is_lead && (
-                          <button type="button" className="btn-danger btn-sm" title={t("deleteBtnTitle")} onClick={() => removeProject(p)}>
+                          <button
+                            type="button"
+                            className="btn-danger btn-sm"
+                            title={t("deleteBtnTitle")}
+                            onClick={() => removeProject(p)}
+                          >
                             {tc("delete")}
                           </button>
                         )}
@@ -186,7 +196,11 @@ export function ProjectArchivesView() {
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div>
                     <span className="font-semibold mr-2">{d.project_name ?? d.project_no ?? d.id}</span>
-                    {d.project_no && <span className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)] mr-2">{d.project_no}</span>}
+                    {d.project_no && (
+                      <span className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)] mr-2">
+                        {d.project_no}
+                      </span>
+                    )}
                     <span className="status-chip status-red">{t("deletedChip")}</span>
                   </div>
                   <div className="flex gap-2">
@@ -202,7 +216,13 @@ export function ProjectArchivesView() {
                 </div>
                 <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1 mb-0">
                   {t("deletedBy", { by: d.acted_by, date: fmtDate(d.acted_at) })}
-                  {d.status_at_archive ? t("statusAtArchive", { status: STATUS_KEY[d.status_at_archive] ? t(STATUS_KEY[d.status_at_archive]) : d.status_at_archive }) : ""}
+                  {d.status_at_archive
+                    ? t("statusAtArchive", {
+                        status: STATUS_KEY[d.status_at_archive]
+                          ? t(STATUS_KEY[d.status_at_archive])
+                          : d.status_at_archive,
+                      })
+                    : ""}
                   {d.reason ? t("reasonLine", { reason: d.reason }) : ""}
                 </p>
                 {detail[d.id] && (
@@ -211,7 +231,11 @@ export function ProjectArchivesView() {
                     <ul className="list-disc pl-5">
                       {(detail[d.id].market_freeze ?? []).map((f, i) => (
                         <li key={i}>
-                          {t("freezeLine", { industry: f.industryId, analysis: f.analysisId ?? t("noAnalysis"), version: f.versionNo ?? "—" })}
+                          {t("freezeLine", {
+                            industry: f.industryId,
+                            analysis: f.analysisId ?? t("noAnalysis"),
+                            version: f.versionNo ?? "—",
+                          })}
                         </li>
                       ))}
                       {(detail[d.id].market_freeze ?? []).length === 0 && <li>{t("noMarketFreeze")}</li>}

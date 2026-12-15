@@ -124,7 +124,8 @@ const LINK_RE = /(!?)\[([^\]\n]*)\]\(([^()\s]*)(?:\s+"[^"]*")?\)/g;
  */
 export function rewriteWikiLinks(markdown: string, ctx: WikiRewriteContext = defaultRewriteContext()): string {
   return markdown.replace(LINK_RE, (whole, bang: string, text: string, target: string) => {
-    if (target === "" || target.startsWith("#") || target.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(target)) return whole;
+    if (target === "" || target.startsWith("#") || target.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(target))
+      return whole;
     const hash = target.indexOf("#");
     const path = hash >= 0 ? target.slice(0, hash) : target;
     const suffix = hash >= 0 ? target.slice(hash) : "";
@@ -242,7 +243,8 @@ function createWikiMarked(opts: WikiRenderOptions = {}): Marked {
       // 파싱하므로 콜아웃 안의 강조·링크가 산다.
       blockquote({ tokens }: Tokens.Blockquote): string {
         const first = tokens[0];
-        const m = first?.type === "paragraph" ? first.raw.trim().match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]$/) : null;
+        const m =
+          first?.type === "paragraph" ? first.raw.trim().match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]$/) : null;
         if (m) {
           const body = this.parser.parse(tokens.slice(1));
           return `<div class="wiki-callout wiki-callout-${m[1].toLowerCase()}"><p class="wiki-callout-label">${ALERT_LABELS[m[1]]}</p>${body}</div>\n`;

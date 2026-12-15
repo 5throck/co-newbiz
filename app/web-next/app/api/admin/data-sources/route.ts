@@ -14,9 +14,12 @@ export async function GET(request: Request) {
   // process.env unless imported here (allowlisted keys only, no values out).
   loadRootEnvPipelineKeys();
   const grades = new Map(
-    (getDb().query("SELECT code, reliability_grade FROM md_source").all() as { code: string; reliability_grade: string }[]).map(
-      (r) => [r.code.toLowerCase(), r.reliability_grade],
-    ),
+    (
+      getDb().query("SELECT code, reliability_grade FROM md_source").all() as {
+        code: string;
+        reliability_grade: string;
+      }[]
+    ).map((r) => [r.code.toLowerCase(), r.reliability_grade]),
   );
   // 실제 자격증명 env var 이름은 소스마다 제각각이다(CO_NEWBIZ_ 접두사 규칙이
   // 아니다). source-adapters.ts의 credentialEnv가 유일한 정답 소스이다.

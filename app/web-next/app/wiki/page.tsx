@@ -37,7 +37,9 @@ function stripLeadingH1(body: string): string {
 function WikiMarkdown({ text, stripTitle = false }: { text: string; stripTitle?: boolean }) {
   const t = useTranslations("pages.wiki");
   const rewritten = rewriteWikiLinks(stripTitle ? stripLeadingH1(text) : text, defaultRewriteContext());
-  const html = renderWikiMarkdown(rewritten, { fullSizeLabel: (alt) => (alt ? t("openFullSize", { alt }) : t("openFullSizeNoAlt")) });
+  const html = renderWikiMarkdown(rewritten, {
+    fullSizeLabel: (alt) => (alt ? t("openFullSize", { alt }) : t("openFullSizeNoAlt")),
+  });
   return <div className="library-doc-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -64,7 +66,8 @@ export function WikiIndexView() {
       <h1>{t("heading")}</h1>
       <p className="mt-[0.15rem] mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
         {t("introPre")}
-        <code className="library-doc-path"> docs/wiki/ko/</code>{t("introPost")}
+        <code className="library-doc-path"> docs/wiki/ko/</code>
+        {t("introPost")}
       </p>
       {error && (
         <p role="alert" className="text-[color:var(--red-fg)]">
@@ -86,7 +89,9 @@ export function WikiIndexView() {
                 <ul className="wiki-group-items">
                   {g.items.map((item) => (
                     <li key={item.slug}>
-                      <Link className="wiki-index-link" href={`/wiki/${item.slug}`}>{item.title}</Link>
+                      <Link className="wiki-index-link" href={`/wiki/${item.slug}`}>
+                        {item.title}
+                      </Link>
                     </li>
                   ))}
                 </ul>

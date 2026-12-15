@@ -16,7 +16,9 @@ import type { WikiPageContent, WikiSidebarGroup } from "../../../lib/wiki.ts";
 function WikiMarkdown({ text }: { text: string }) {
   const t = useTranslations("pages.wiki");
   const rewritten = rewriteWikiLinks(text, defaultRewriteContext());
-  const html = renderWikiMarkdown(rewritten, { fullSizeLabel: (alt) => (alt ? t("openFullSize", { alt }) : t("openFullSizeNoAlt")) });
+  const html = renderWikiMarkdown(rewritten, {
+    fullSizeLabel: (alt) => (alt ? t("openFullSize", { alt }) : t("openFullSizeNoAlt")),
+  });
   return <div className="library-doc-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -37,7 +39,9 @@ function PageBadges({ page }: { page: WikiPageContent }) {
           {p}
         </li>
       ))}
-      {page.verified_on && <li className="wiki-badge wiki-badge-verified">{t("verifiedSuffix", { date: page.verified_on })}</li>}
+      {page.verified_on && (
+        <li className="wiki-badge wiki-badge-verified">{t("verifiedSuffix", { date: page.verified_on })}</li>
+      )}
     </ul>
   );
 }

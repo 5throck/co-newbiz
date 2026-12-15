@@ -15,7 +15,12 @@ export async function POST(request: Request) {
     return badRequest("invalid_request", "userId and tempPassword are required.");
   }
   try {
-    await resetPassword(getDb(), { userId: body.userId, tempPassword: body.tempPassword, resetBy: auth.auth.userId, now: new Date().toISOString() });
+    await resetPassword(getDb(), {
+      userId: body.userId,
+      tempPassword: body.tempPassword,
+      resetBy: auth.auth.userId,
+      now: new Date().toISOString(),
+    });
   } catch (err) {
     return badRequest("password_reset_failed", err instanceof Error ? err.message : "Password reset failed.");
   }

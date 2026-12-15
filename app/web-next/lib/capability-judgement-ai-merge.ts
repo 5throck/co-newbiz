@@ -10,7 +10,13 @@ export const JUDGEMENT_ROW_CAP = 12;
 
 export type JudgementField = "resolution" | "expectedLevel" | "cost" | "months" | "grade" | "rationale" | "category";
 export const JUDGEMENT_FIELD_LABEL: Record<JudgementField, string> = {
-  resolution: "해소 방식", expectedLevel: "기대 수준", cost: "비용", months: "기간", grade: "달성 가능성", rationale: "근거·증빙", category: "분류",
+  resolution: "해소 방식",
+  expectedLevel: "기대 수준",
+  cost: "비용",
+  months: "기간",
+  grade: "달성 가능성",
+  rationale: "근거·증빙",
+  category: "분류",
 };
 
 export interface JudgementProposal {
@@ -21,12 +27,29 @@ export interface JudgementProposal {
   grade: AttainabilityGrade | null;
   rationale: string;
   category: JudgementCategory | null;
-  basis: { resolution: string; expectedLevel: string; cost: string; months: string; grade: string; category: string; estimate?: string };
+  basis: {
+    resolution: string;
+    expectedLevel: string;
+    cost: string;
+    months: string;
+    grade: string;
+    category: string;
+    estimate?: string;
+  };
   confidence?: "low" | "medium" | "high";
 }
 
 /** Page draft state shape (mirrors JudgementDraft in CapabilityJudgementTable.tsx; strings only). */
-export interface PageJudgementDraft { resolution: string; expectedLevel: string; cost: string; months: string; grade: string; rationale: string; category: string; /** 2026-10-18 decider ask — 집행 주기 (금액 = 주기당). "" = 미입력(일시불 취급). */ period: string }
+export interface PageJudgementDraft {
+  resolution: string;
+  expectedLevel: string;
+  cost: string;
+  months: string;
+  grade: string;
+  rationale: string;
+  category: string /** 2026-10-18 decider ask — 집행 주기 (금액 = 주기당). "" = 미입력(일시불 취급). */;
+  period: string;
+}
 export type AiMarks = Record<string, JudgementField[]>;
 
 /**
@@ -36,7 +59,13 @@ export type AiMarks = Record<string, JudgementField[]>;
  */
 export function mergeJudgementProposals(
   current: Record<string, PageJudgementDraft>,
-  proposals: Record<string, Pick<JudgementProposal, "resolution" | "expectedLevel" | "costKrwM" | "monthsToAttain" | "grade" | "rationale" | "category">>,
+  proposals: Record<
+    string,
+    Pick<
+      JudgementProposal,
+      "resolution" | "expectedLevel" | "costKrwM" | "monthsToAttain" | "grade" | "rationale" | "category"
+    >
+  >,
 ): { drafts: Record<string, PageJudgementDraft>; marks: AiMarks; applied: number } {
   const drafts = { ...current };
   const marks: AiMarks = {};
@@ -46,13 +75,34 @@ export function mergeJudgementProposals(
     if (!base) continue;
     const d = { ...base };
     const m: JudgementField[] = [];
-    if (!d.resolution.trim() && p.resolution) { d.resolution = p.resolution; m.push("resolution"); }
-    if (!d.category.trim() && p.category) { d.category = p.category; m.push("category"); }
-    if (!d.expectedLevel.trim() && p.expectedLevel) { d.expectedLevel = p.expectedLevel; m.push("expectedLevel"); }
-    if (!d.cost.trim() && p.costKrwM !== null) { d.cost = String(p.costKrwM); m.push("cost"); }
-    if (!d.months.trim() && p.monthsToAttain !== null) { d.months = String(p.monthsToAttain); m.push("months"); }
-    if (!d.rationale.trim() && p.rationale) { d.rationale = p.rationale; m.push("rationale"); }
-    if (!d.grade && p.grade && (p.grade === "medium" || d.rationale.trim())) { d.grade = p.grade; m.push("grade"); }
+    if (!d.resolution.trim() && p.resolution) {
+      d.resolution = p.resolution;
+      m.push("resolution");
+    }
+    if (!d.category.trim() && p.category) {
+      d.category = p.category;
+      m.push("category");
+    }
+    if (!d.expectedLevel.trim() && p.expectedLevel) {
+      d.expectedLevel = p.expectedLevel;
+      m.push("expectedLevel");
+    }
+    if (!d.cost.trim() && p.costKrwM !== null) {
+      d.cost = String(p.costKrwM);
+      m.push("cost");
+    }
+    if (!d.months.trim() && p.monthsToAttain !== null) {
+      d.months = String(p.monthsToAttain);
+      m.push("months");
+    }
+    if (!d.rationale.trim() && p.rationale) {
+      d.rationale = p.rationale;
+      m.push("rationale");
+    }
+    if (!d.grade && p.grade && (p.grade === "medium" || d.rationale.trim())) {
+      d.grade = p.grade;
+      m.push("grade");
+    }
     if (m.length === 0) continue;
     drafts[id] = d;
     marks[id] = m;
@@ -60,4 +110,3 @@ export function mergeJudgementProposals(
   }
   return { drafts, marks, applied };
 }
-

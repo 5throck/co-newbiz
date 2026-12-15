@@ -40,7 +40,14 @@ export interface UncertaintyScope {
   s5_sim_hash?: string | null;
 }
 
-const CONSTANT_DRIVER_KEYS: UncertaintyDriver[] = ["revenue_y1", "ramp_up", "opex_ratio", "capex_ratio", "initial_investment", "exit_ev_revenue"];
+const CONSTANT_DRIVER_KEYS: UncertaintyDriver[] = [
+  "revenue_y1",
+  "ramp_up",
+  "opex_ratio",
+  "capex_ratio",
+  "initial_investment",
+  "exit_ev_revenue",
+];
 
 /**
  * Derive the scope from a job-spec's first case drivers (+ the S5 pairing facts the drivers
@@ -70,15 +77,30 @@ export function deriveUncertaintyScope(
     if (i >= 0) held.splice(i, 1);
   }
   held.push("discount_rate");
-  return { version: 1, varied, held_constant: held, s5_run: s5.run, ...(s5.run === "applied" ? { s5_sim_hash: s5.simHash ?? null } : {}) };
+  return {
+    version: 1,
+    varied,
+    held_constant: held,
+    s5_run: s5.run,
+    ...(s5.run === "applied" ? { s5_sim_hash: s5.simHash ?? null } : {}),
+  };
 }
 
 /** Parse the scope out of a stored snapshot (inputs_json); legacy snapshots are derived from their drivers. */
 export function uncertaintyScopeOfSnapshot(inputsJson: string | null | undefined): UncertaintyScope | null {
   if (!inputsJson) return null;
   try {
-    const spec = JSON.parse(inputsJson) as { uncertainty_scope?: UncertaintyScope; cases?: Array<{ drivers?: Record<string, { dist?: string }> }>; drivers?: Record<string, { dist?: string }> };
-    if (spec.uncertainty_scope && Array.isArray(spec.uncertainty_scope.varied) && Array.isArray(spec.uncertainty_scope.held_constant)) return spec.uncertainty_scope;
+    const spec = JSON.parse(inputsJson) as {
+      uncertainty_scope?: UncertaintyScope;
+      cases?: Array<{ drivers?: Record<string, { dist?: string }> }>;
+      drivers?: Record<string, { dist?: string }>;
+    };
+    if (
+      spec.uncertainty_scope &&
+      Array.isArray(spec.uncertainty_scope.varied) &&
+      Array.isArray(spec.uncertainty_scope.held_constant)
+    )
+      return spec.uncertainty_scope;
     const drivers = spec.cases?.[0]?.drivers ?? spec.drivers;
     // Legacy snapshot: the S5 pairing is not recorded, so it is not claimed either way.
     return drivers ? deriveUncertaintyScope(drivers, { run: "no_s5_plan" }) : null;
@@ -92,7 +114,10 @@ export function uncertaintyScopeOfSnapshot(inputsJson: string | null | undefined
  * case without simulation rows (e.g. a manual / greenfield_cost model) is null. Otherwise the
  * stored scope, or - for snapshots that predate it - the one derived from the stored drivers.
  */
-export function uncertaintyScopeForCase(inputsJson: string | null | undefined, simulationCount: number): UncertaintyScope | null {
+export function uncertaintyScopeForCase(
+  inputsJson: string | null | undefined,
+  simulationCount: number,
+): UncertaintyScope | null {
   return simulationCount > 0 ? uncertaintyScopeOfSnapshot(inputsJson) : null;
 }
 

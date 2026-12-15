@@ -12,8 +12,29 @@ import { formatInteger, type Locale } from "./format.ts";
 const FIELD_CAP = 320;
 const COMPANY_CAP = 2600;
 
-const clip = (v: unknown, cap = FIELD_CAP): string => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, cap);
-const list = (v: unknown, n: number, cap = FIELD_CAP): string => (Array.isArray(v) ? v.slice(0, n).map((x) => clip(typeof x === "string" ? x : (x as { name?: string; note?: string })?.name ? `${(x as { name?: string }).name}${(x as { note?: string }).note ? `(${clip((x as { note?: string }).note, 80)})` : ""}` : "", 120)).filter(Boolean).join(" / ").slice(0, cap) : "");
+const clip = (v: unknown, cap = FIELD_CAP): string =>
+  String(v ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, cap);
+const list = (v: unknown, n: number, cap = FIELD_CAP): string =>
+  Array.isArray(v)
+    ? v
+        .slice(0, n)
+        .map((x) =>
+          clip(
+            typeof x === "string"
+              ? x
+              : (x as { name?: string; note?: string })?.name
+                ? `${(x as { name?: string }).name}${(x as { note?: string }).note ? `(${clip((x as { note?: string }).note, 80)})` : ""}`
+                : "",
+            120,
+          ),
+        )
+        .filter(Boolean)
+        .join(" / ")
+        .slice(0, cap)
+    : "";
 
 export interface ProfileEvidence {
   lines: string[];
@@ -38,7 +59,10 @@ function fieldState(ledger: LedgerEntry[], keys: string[], researched: boolean):
   const hits = keys.map((k) => ledger.find((l) => l.item === k)).filter((x): x is LedgerEntry => Boolean(x));
   if (hits.length > 0) {
     if (hits.every((h) => h.status === "confirmed")) return { label: VERIFIED, citable: true };
-    return { label: hits.some((h) => h.status === "needs_judgement") ? "[미검증 — LLM 추정]" : "[미검증 — 확인 불가]", citable: false };
+    return {
+      label: hits.some((h) => h.status === "needs_judgement") ? "[미검증 — LLM 추정]" : "[미검증 — 확인 불가]",
+      citable: false,
+    };
   }
   return researched ? { label: BY_RESEARCH, citable: true } : { label: NO_RESEARCH, citable: false };
 }
@@ -48,9 +72,16 @@ export function profileEvidence(companyName: string, p: CompanyProfilePayload | 
   if (!p) return { lines: [], citable: false, researched: false };
   // Analyst-provided URLs count only when they carry a readable body; a note counts as analyst evidence (ADR-0172 amendment 4).
   const userBacked = hasUsableAnalystEvidence(p);
-  const researched = (p.dataSources?.webResearchCount ?? 0) > 0 || (p.researchSources ?? []).some((x) => !x.provided) || userBacked;
+  const researched =
+    (p.dataSources?.webResearchCount ?? 0) > 0 || (p.researchSources ?? []).some((x) => !x.provided) || userBacked;
   const ledger = (p.verificationLedger ?? []) as LedgerEntry[];
-  const itemKeys = (prefix: string, v: unknown, n: number): string[] => (Array.isArray(v) ? v.slice(0, n).filter((x): x is string => typeof x === "string").map((x) => `${prefix}: ${x.slice(0, 60)}`) : []);
+  const itemKeys = (prefix: string, v: unknown, n: number): string[] =>
+    Array.isArray(v)
+      ? v
+          .slice(0, n)
+          .filter((x): x is string => typeof x === "string")
+          .map((x) => `${prefix}: ${x.slice(0, 60)}`)
+      : [];
   const fields: Array<[string, string, string[]]> = [
     ["사업 평가", clip(p.businessAssessment, 500), ["사업 평가"]],
     ["강점", list(p.strengths, 6), itemKeys("강점", p.strengths, 6)],
@@ -59,7 +90,11 @@ export function profileEvidence(companyName: string, p: CompanyProfilePayload | 
     ["SWOT 기회", list(p.swot?.opportunities, 4), []],
     ["SWOT 위협", list(p.swot?.threats, 4), []],
     ["경쟁 포지셔닝", clip(p.competitive?.positioning), ["경쟁 포지셔닝 서술"]],
-    ["주요 경쟁사", list(p.competitive?.competitors, 6), (p.competitive?.competitors ?? []).slice(0, 6).map((c) => `경쟁사: ${c?.name}`)],
+    [
+      "주요 경쟁사",
+      list(p.competitive?.competitors, 6),
+      (p.competitive?.competitors ?? []).slice(0, 6).map((c) => `경쟁사: ${c?.name}`),
+    ],
   ];
   const lines: string[] = [];
   let citable = false;
@@ -76,10 +111,16 @@ export function profileEvidence(companyName: string, p: CompanyProfilePayload | 
   for (const s of (p.stepSummaries ?? []).slice(0, 6)) {
     // Steps 1 (DART intake) and 6 (deterministic synthesis) are facts about stored data, not LLM claims.
     const deterministic = s.step === 1 || s.step === 6;
-    push(`분석 단계 ${s.title}`, clip(s.summary, 240), deterministic ? { label: "[검증됨 — 공시·결정론]", citable: false } : fieldState(ledger, [], researched));
+    push(
+      `분석 단계 ${s.title}`,
+      clip(s.summary, 240),
+      deterministic ? { label: "[검증됨 — 공시·결정론]", citable: false } : fieldState(ledger, [], researched),
+    );
   }
   if (lines.length > 0 && !researched) {
-    lines.unshift(`- ${companyName} · 안내: 이 프로필의 정성 내용은 외부 검색 근거 없이 생성되어 미검증입니다(웹 리서치 0건) — [미검증] 줄은 보유 근거로 인용하지 않습니다.`);
+    lines.unshift(
+      `- ${companyName} · 안내: 이 프로필의 정성 내용은 외부 검색 근거 없이 생성되어 미검증입니다(웹 리서치 0건) — [미검증] 줄은 보유 근거로 인용하지 않습니다.`,
+    );
   }
   return { lines, citable, researched };
 }
@@ -89,12 +130,24 @@ export function profileEvidenceLines(companyName: string, p: CompanyProfilePaylo
   return profileEvidence(companyName, p).lines;
 }
 
-export interface DisclosureItem { name: string; value: number; year?: string }
+export interface DisclosureItem {
+  name: string;
+  value: number;
+  year?: string;
+}
 
-const fmtKrw = (v: number, locale: Locale | string = "ko"): string => (Math.abs(v) >= 1e8 ? `${formatInteger(Math.round(v / 1e8), locale)}억원` : `${formatInteger(Math.round(v), locale)}원`);
+const fmtKrw = (v: number, locale: Locale | string = "ko"): string =>
+  Math.abs(v) >= 1e8
+    ? `${formatInteger(Math.round(v / 1e8), locale)}억원`
+    : `${formatInteger(Math.round(v), locale)}원`;
 
 /** "[공시·재무 근거]" lines: stored DART account values (latest years first, compact). */
-export function disclosureEvidenceLines(companyName: string, items: DisclosureItem[], maxItems = 24, locale: Locale | string = "ko"): string[] {
+export function disclosureEvidenceLines(
+  companyName: string,
+  items: DisclosureItem[],
+  maxItems = 24,
+  locale: Locale | string = "ko",
+): string[] {
   const rows = items.filter((i) => i && i.name && Number.isFinite(i.value));
   if (rows.length === 0) return [];
   const byYear = new Map<string, DisclosureItem[]>();
@@ -108,7 +161,9 @@ export function disclosureEvidenceLines(companyName: string, items: DisclosureIt
   for (const y of years) {
     const part = (byYear.get(y) ?? []).slice(0, left);
     left -= part.length;
-    lines.push(`- ${companyName} · 공시 ${y}: ${part.map((r) => `${clip(r.name, 30)} ${fmtKrw(r.value, locale)}`).join(", ")}`);
+    lines.push(
+      `- ${companyName} · 공시 ${y}: ${part.map((r) => `${clip(r.name, 30)} ${fmtKrw(r.value, locale)}`).join(", ")}`,
+    );
     if (left <= 0) break;
   }
   return lines;
@@ -118,7 +173,12 @@ export function disclosureEvidenceLines(companyName: string, items: DisclosureIt
 export function opportunityContextLines(marketScope: string | null, synergyAreasText: string): string[] {
   const out: string[] = [];
   if (marketScope?.trim()) out.push(`- 시장 범위(S1): ${clip(marketScope, 200)}`);
-  for (const l of synergyAreasText.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 8)) out.push(`- 시너지 영역(S2/S3): ${clip(l, 240)}`);
+  for (const l of synergyAreasText
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .slice(0, 8))
+    out.push(`- 시너지 영역(S2/S3): ${clip(l, 240)}`);
   return out;
 }
 
@@ -130,27 +190,39 @@ export function loadDisclosureItems(
 ): DisclosureItem[] {
   if (dartCorpCode) {
     try {
-      const company = db.query("SELECT id FROM md_company WHERE dart_corp_code = ? LIMIT 1").get(dartCorpCode) as { id: string } | undefined;
+      const company = db.query("SELECT id FROM md_company WHERE dart_corp_code = ? LIMIT 1").get(dartCorpCode) as
+        | { id: string }
+        | undefined;
       if (company) {
-        const rows = db.query(
-          `SELECT a.name_ko AS name, f.value AS value, CAST(per.fiscal_year AS TEXT) AS year
+        const rows = db
+          .query(
+            `SELECT a.name_ko AS name, f.value AS value, CAST(per.fiscal_year AS TEXT) AS year
            FROM fact_financial f JOIN md_account a ON a.id = f.account_id JOIN md_period per ON per.id = f.period_id
            WHERE f.company_id = ? AND f.revision_no = (SELECT MAX(f2.revision_no) FROM fact_financial f2 WHERE f2.company_id = f.company_id AND f2.period_id = f.period_id AND f2.account_id = f.account_id)
            ORDER BY per.fiscal_year DESC LIMIT 60`,
-        ).all(company.id) as DisclosureItem[];
+          )
+          .all(company.id) as DisclosureItem[];
         if (rows.length > 0) return rows;
       }
-    } catch { /* fact tables unavailable — fall back to the profile snapshot */ }
+    } catch {
+      /* fact tables unavailable — fall back to the profile snapshot */
+    }
   }
   const d = profile?.dartFinancials;
-  return d?.available && Array.isArray(d.items) ? d.items.map((i) => ({ name: i.name, value: i.value, year: d.year })) : [];
+  return d?.available && Array.isArray(d.items)
+    ? d.items.map((i) => ({ name: i.name, value: i.value, year: d.year }))
+    : [];
 }
 
 /** Max other group members added when the user ticks "그룹 내 다른 계열사 프로필도 참고". */
 export const GROUP_EXTRA_MEMBER_CAP = 8;
 
 /** The other members of the same group(s) as the scoped member(s), in a stable order, capped. Pure. */
-export function selectGroupExtraMembers<M extends { id: string; company_name: string; group_id: string }>(all: M[], scoped: M[], max = GROUP_EXTRA_MEMBER_CAP): M[] {
+export function selectGroupExtraMembers<M extends { id: string; company_name: string; group_id: string }>(
+  all: M[],
+  scoped: M[],
+  max = GROUP_EXTRA_MEMBER_CAP,
+): M[] {
   const groups = new Set(scoped.map((m) => m.group_id).filter(Boolean));
   const inScope = new Set(scoped.map((m) => m.id));
   return all

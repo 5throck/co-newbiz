@@ -48,16 +48,26 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     if (typeof token !== "string" || !ULID_PATTERN.test(token)) return notFound();
 
     const db = getDb();
-    const link = db.query(
-      "SELECT id, title, payload_json, expires_at, revoked_at, watermark FROM share_link WHERE token = ?",
-    ).get(token) as
-      | { id: string; title: string; payload_json: string; expires_at: string; revoked_at: string | null; watermark: string | null }
+    const link = db
+      .query("SELECT id, title, payload_json, expires_at, revoked_at, watermark FROM share_link WHERE token = ?")
+      .get(token) as
+      | {
+          id: string;
+          title: string;
+          payload_json: string;
+          expires_at: string;
+          revoked_at: string | null;
+          watermark: string | null;
+        }
       | undefined;
     if (!link || link.revoked_at || link.expires_at < new Date().toISOString()) {
       return notFound();
     }
-    db.run("INSERT INTO share_access (id, link_id, accessed_at) VALUES (?,?,?)",
-      [ulid(), link.id, new Date().toISOString()]);
+    db.run("INSERT INTO share_access (id, link_id, accessed_at) VALUES (?,?,?)", [
+      ulid(),
+      link.id,
+      new Date().toISOString(),
+    ]);
     let payload: unknown;
     try {
       payload = JSON.parse(link.payload_json) as unknown;
@@ -67,12 +77,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       console.error(JSON.stringify({ event: "share_payload_unparseable", link_id: link.id }));
       return notFound();
     }
-    return ok({
-      found: true,
-      title: link.title,
-      watermark: link.watermark,
-      payload,
-    }, 200, { access: "granted" });
+    return ok(
+      {
+        found: true,
+        title: link.title,
+        watermark: link.watermark,
+        payload,
+      },
+      200,
+      { access: "granted" },
+    );
   } finally {
     release();
   }

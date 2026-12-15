@@ -41,8 +41,17 @@ export interface ReviseFormValues {
 
 /** Fields compared in the history view, in display order. */
 export const VERSION_FIELDS = [
-  "direction", "elasticity", "lag_months", "correlation", "r2", "pass_through_rate",
-  "pass_through_lag_months", "concentration_hhi", "switching_cost_grade", "substitution_threat", "evidence_ref",
+  "direction",
+  "elasticity",
+  "lag_months",
+  "correlation",
+  "r2",
+  "pass_through_rate",
+  "pass_through_lag_months",
+  "concentration_hhi",
+  "switching_cost_grade",
+  "substitution_threat",
+  "evidence_ref",
 ] as const;
 export type VersionField = (typeof VERSION_FIELDS)[number];
 
@@ -99,16 +108,31 @@ export function buildRetirePayload(reason: string) {
 }
 
 /** Typed values from the create form, mapped onto the revise form (duplicate_link path, design 6). */
-export function formFromTyped(typed: { direction: string; elasticity: string; lag_months: string; switching_cost_grade: string; substitution_threat: string; evidence_ref: string }): ReviseFormValues {
+export function formFromTyped(typed: {
+  direction: string;
+  elasticity: string;
+  lag_months: string;
+  switching_cost_grade: string;
+  substitution_threat: string;
+  evidence_ref: string;
+}): ReviseFormValues {
   return { ...typed };
 }
 
-export interface FieldChange { field: VersionField; before: string; after: string }
+export interface FieldChange {
+  field: VersionField;
+  before: string;
+  after: string;
+}
 
 /** Field-level difference between two versions; empty values render as an em dash. */
 export function diffVersions(before: SupersedableLink, after: SupersedableLink): FieldChange[] {
   const show = (v: string | number | null) => (v === null || v === undefined || v === "" ? "—" : String(v));
-  return VERSION_FIELDS.filter((f) => before[f] !== after[f]).map((field) => ({ field, before: show(before[field]), after: show(after[field]) }));
+  return VERSION_FIELDS.filter((f) => before[f] !== after[f]).map((field) => ({
+    field,
+    before: show(before[field]),
+    after: show(after[field]),
+  }));
 }
 
 export type VersionState = "live" | "superseded" | "retired";
@@ -137,8 +161,12 @@ export function groupHistory(rows: readonly HistoryLink[]): EdgeHistory[] {
     byEdge.set(key, [...(byEdge.get(key) ?? []), r]);
   }
   return [...byEdge.entries()].map(([key, list]) => {
-    const asc = [...list].sort((a, b) => (a.assessed_at < b.assessed_at ? -1 : a.assessed_at > b.assessed_at ? 1 : a.id < b.id ? -1 : 1));
-    const versions = asc.map((row, i) => ({ row, state: versionState(row), changes: i === 0 ? [] : diffVersions(asc[i - 1], row) })).reverse();
+    const asc = [...list].sort((a, b) =>
+      a.assessed_at < b.assessed_at ? -1 : a.assessed_at > b.assessed_at ? 1 : a.id < b.id ? -1 : 1,
+    );
+    const versions = asc
+      .map((row, i) => ({ row, state: versionState(row), changes: i === 0 ? [] : diffVersions(asc[i - 1], row) }))
+      .reverse();
     return { key, from_industry_id: asc[0].from_industry_id, to_industry_id: asc[0].to_industry_id, versions };
   });
 }
@@ -149,16 +177,33 @@ export function groupHistory(rows: readonly HistoryLink[]): EdgeHistory[] {
  */
 export function resolveIndustryName(
   industryId: string,
-  live: ReadonlyArray<{ from_industry_id: string; to_industry_id: string; from_industry_ko: string; to_industry_ko: string }>,
-  history: ReadonlyArray<Pick<HistoryLink, "from_industry_id" | "to_industry_id" | "from_industry_ko" | "to_industry_ko">> | null,
+  live: ReadonlyArray<{
+    from_industry_id: string;
+    to_industry_id: string;
+    from_industry_ko: string;
+    to_industry_ko: string;
+  }>,
+  history: ReadonlyArray<
+    Pick<HistoryLink, "from_industry_id" | "to_industry_id" | "from_industry_ko" | "to_industry_ko">
+  > | null,
   boundName?: string | null,
 ): string {
   for (const l of live) {
-    const name = l.from_industry_id === industryId ? l.from_industry_ko : l.to_industry_id === industryId ? l.to_industry_ko : null;
+    const name =
+      l.from_industry_id === industryId
+        ? l.from_industry_ko
+        : l.to_industry_id === industryId
+          ? l.to_industry_ko
+          : null;
     if (name) return name;
   }
   for (const h of history ?? []) {
-    const name = h.from_industry_id === industryId ? h.from_industry_ko : h.to_industry_id === industryId ? h.to_industry_ko : null;
+    const name =
+      h.from_industry_id === industryId
+        ? h.from_industry_ko
+        : h.to_industry_id === industryId
+          ? h.to_industry_ko
+          : null;
     if (name) return name;
   }
   return boundName || industryId;

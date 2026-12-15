@@ -10,7 +10,10 @@ export function listenForRowMenuDismissal(
     const target = event.target as Node;
     if (!menu()?.contains(target) && !trigger()?.contains(target)) close();
   };
-  const onResize = () => { if (window.innerWidth !== initialWidth) close(); else reposition(); };
+  const onResize = () => {
+    if (window.innerWidth !== initialWidth) close();
+    else reposition();
+  };
   const onScroll = (event: Event) => {
     if (!menu()?.contains(event.target as Node)) close();
   };

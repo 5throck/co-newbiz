@@ -22,7 +22,8 @@ export function ReviewAuditPanel({ ctx }: { ctx: AdminConsoleState }) {
   const tc = useTranslations("common");
   const { section, reviewAudit } = ctx;
   return (
-    <>{section === "governance" && reviewAudit !== null && reviewAudit !== undefined && (
+    <>
+      {section === "governance" && reviewAudit !== null && reviewAudit !== undefined && (
         <section aria-label={t("kpiSectionAria")} className="market-section mb-3">
           <h3 className="text-[length:var(--fs-body)] font-semibold mb-1">{t("kpiHeading")}</h3>
           <DevRef refs="ADR-0153" />
@@ -50,7 +51,9 @@ export function ReviewAuditPanel({ ctx }: { ctx: AdminConsoleState }) {
                   <td>—</td>
                   <td className="mono-num">{reviewAudit.overall.sampled}</td>
                   <td className="mono-num">{reviewAudit.overall.agreed}</td>
-                  <td className="mono-num">{reviewAudit.overall.rate === null ? "—" : formatPct(reviewAudit.overall.rate)}</td>
+                  <td className="mono-num">
+                    {reviewAudit.overall.rate === null ? "—" : formatPct(reviewAudit.overall.rate)}
+                  </td>
                 </tr>
                 {reviewAudit.by_domain.map((d) => (
                   <tr key={`d-${d.key}`}>
@@ -74,7 +77,8 @@ export function ReviewAuditPanel({ ctx }: { ctx: AdminConsoleState }) {
             </table>
           </div>
         </section>
-      )}</>
+      )}
+    </>
   );
 }
 
@@ -117,7 +121,9 @@ export function GovernancePanel({ ctx }: { ctx: AdminConsoleState }) {
     try {
       const res = await api.post<GovSyncResult>("/api/admin/governance/sync", {});
       setSync(res.data);
-      setNotice(t("syncDone", { p1: res.data.inserted, p2: res.data.superseded, p3: res.data.updated, p4: res.data.unchanged }));
+      setNotice(
+        t("syncDone", { p1: res.data.inserted, p2: res.data.superseded, p3: res.data.updated, p4: res.data.unchanged }),
+      );
       const list = await api.get<GovernanceDocRow[]>("/api/admin/governance");
       setFresh(list.data);
     } catch (e) {
@@ -130,108 +136,171 @@ export function GovernancePanel({ ctx }: { ctx: AdminConsoleState }) {
   const missingText = (m: string[]) => m.map((x) => label("govMissing", x.split("(")[0])).join(", ");
   const reviewChip = (g: GovernanceDocRow) => {
     switch (g.review_status) {
-      case "overdue": return <span className="status-chip status-red"><span aria-hidden="true">!</span> {t("reviewOverdue")}</span>;
-      case "due_soon": return <span className="status-chip status-amber"><span aria-hidden="true">●</span> {t("reviewSoon")}</span>;
-      case "ok": return <span className="status-chip status-green"><span aria-hidden="true">✓</span> {t("reviewOk")}</span>;
-      default: return <span className="text-[color:var(--muted-fg)]">{t("reviewNone")}</span>;
+      case "overdue":
+        return (
+          <span className="status-chip status-red">
+            <span aria-hidden="true">!</span> {t("reviewOverdue")}
+          </span>
+        );
+      case "due_soon":
+        return (
+          <span className="status-chip status-amber">
+            <span aria-hidden="true">●</span> {t("reviewSoon")}
+          </span>
+        );
+      case "ok":
+        return (
+          <span className="status-chip status-green">
+            <span aria-hidden="true">✓</span> {t("reviewOk")}
+          </span>
+        );
+      default:
+        return <span className="text-[color:var(--muted-fg)]">{t("reviewNone")}</span>;
     }
   };
 
   return (
-    <>{section === "governance" &&
+    <>
+      {section === "governance" &&
         (rows === null ? (
           <p>{tc("loading")}</p>
         ) : rows.length === 0 ? (
           <>
             <p className="text-[color:var(--muted-fg)] italic">{t("emptyDocs")}</p>
-            <button type="button" className="btn-primary mt-2" disabled={busy} onClick={() => void runSync()}>{busy ? t("syncing") : t("syncButton")}</button>
+            <button type="button" className="btn-primary mt-2" disabled={busy} onClick={() => void runSync()}>
+              {busy ? t("syncing") : t("syncButton")}
+            </button>
           </>
         ) : (
           <>
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <ListSearch value={query} onChange={setQuery} ariaLabel={t("searchAria")} placeholder={t("searchPlaceholder")} />
-            <select aria-label={t("filterLayerAria")} value={layer} onChange={(e) => setLayer(e.target.value)}>
-              <option value="">{t("filterLayerAll")}</option>
-              {["policy", "procedure", "guideline", "checklist", "template"].map((l) => <option key={l} value={l}>{label("govLayer", l)}</option>)}
-            </select>
-            <label className="inline-flex items-center gap-1 text-[length:var(--fs-caption)]">
-              <input type="checkbox" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} /> {t("showPast")}
-            </label>
-            <button type="button" className="btn-primary" disabled={busy} onClick={() => void runSync()}>{busy ? t("syncing") : t("syncButton")}</button>
-          </div>
-          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{t("editedInRepo")} {t("syncHint")}</p>
-          {sync && (
-            <section role="status" aria-live="polite" className="market-section mb-3">
-              {sync.orphans.length > 0 && <p className="text-[length:var(--fs-caption)]">{t("orphansNote", { p1: sync.orphans.length })}</p>}
-              {sync.findings.length > 0 && (
-                <>
-                  <h3 className="text-[length:var(--fs-body)] font-semibold mb-1">{t("findingsHeading", { p1: sync.findings.length })}</h3>
-                  <ul className="text-[length:var(--fs-caption)]">
-                    {sync.findings.map((f) => (
-                      <li key={f.path}>
-                        <span className={`status-chip ${f.severity === "error" ? "status-red" : "status-amber"}`}>{f.severity === "error" ? t("findingNotRegistered") : t("findingIncomplete")}</span>{" "}
-                        <span className="font-mono">{f.path}</span> — {t("findingMissing", { p1: missingText(f.missing) })}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </section>
-          )}
-          {filtered.length === 0 ? <p className="text-[color:var(--muted-fg)] italic">{tl("noMatch")}</p> : (
-          <>
-          <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
-<table className="data-table table-fixed-pct tmin-56">
-            <caption className="sr-only">{t("registryCaption")}</caption>
-            <ColGroup widths={GOVERNANCE_COL_PCT} />
-            <thead>
-              <tr>
-                <th scope="col">{t("colTitle")}</th>
-                <th scope="col">{t("colLayer")}</th>
-                <th scope="col">{t("colVersion")}</th>
-                <th scope="col">{t("colEffective")}</th>
-                <th scope="col">{t("colNextReview")}</th>
-                <th scope="col">{t("colEnforceability")}</th>
-                <th scope="col">{t("colOwner")}</th>
-                <th scope="col">{t("colWaivers")}</th>
-                <th scope="col">{t("colDocument")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paged.slice.map((g) => (
-                <tr key={g.id}>
-                  <td>
-                    {g.title}
-                    <div className="font-mono text-xs text-[color:var(--muted-fg)]">{g.key}</div>
-                    <div>{g.superseded_by ? <span className="status-chip status-not-started">{t("superseded", { p1: g.superseded_by })}</span> : null}</div>
-                  </td>
-                  <td>{label("govLayer", g.layer)}</td>
-                  <td>{g.version}</td>
-                  <td className="mono-num">{g.effective_from || "—"}</td>
-                  <td>
-                    <div className="mono-num">{g.next_review ?? "—"}</div>
-                    {reviewChip(g)}
-                  </td>
-                  <td>{label("govEnforce", g.enforceability)}</td>
-                  <td>{label("govOwner", g.owner_agent)}</td>
-                  <td>
-                    <span className="mono-num">{t("waiverCount", { p1: g.active_waivers ?? 0 })}</span>
-                    {g.waiver_concentrated && <span className="status-chip status-amber ml-1" title={t("waiverConcentratedNote")}>{t("waiverConcentrated")}</span>}
-                    {(g.waiver_clauses ?? []).length > 0 && (
-                      <div className="font-mono text-xs text-[color:var(--muted-fg)]">{(g.waiver_clauses ?? []).map((c) => `${c.clause_ref} ×${c.count}`).join(", ")}</div>
-                    )}
-                  </td>
-                  <td>{g.library_id ? <a href={`/library?doc=${encodeURIComponent(g.library_id)}`}>{t("openDoc")}</a> : <span className="text-[color:var(--muted-fg)]">{t("noDoc")}</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-</div>
-          <Pager page={paged.page} pages={paged.pages} total={paged.total} onPage={paged.setPage} />
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <ListSearch
+                value={query}
+                onChange={setQuery}
+                ariaLabel={t("searchAria")}
+                placeholder={t("searchPlaceholder")}
+              />
+              <select aria-label={t("filterLayerAria")} value={layer} onChange={(e) => setLayer(e.target.value)}>
+                <option value="">{t("filterLayerAll")}</option>
+                {["policy", "procedure", "guideline", "checklist", "template"].map((l) => (
+                  <option key={l} value={l}>
+                    {label("govLayer", l)}
+                  </option>
+                ))}
+              </select>
+              <label className="inline-flex items-center gap-1 text-[length:var(--fs-caption)]">
+                <input type="checkbox" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} />{" "}
+                {t("showPast")}
+              </label>
+              <button type="button" className="btn-primary" disabled={busy} onClick={() => void runSync()}>
+                {busy ? t("syncing") : t("syncButton")}
+              </button>
+            </div>
+            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
+              {t("editedInRepo")} {t("syncHint")}
+            </p>
+            {sync && (
+              <section role="status" aria-live="polite" className="market-section mb-3">
+                {sync.orphans.length > 0 && (
+                  <p className="text-[length:var(--fs-caption)]">{t("orphansNote", { p1: sync.orphans.length })}</p>
+                )}
+                {sync.findings.length > 0 && (
+                  <>
+                    <h3 className="text-[length:var(--fs-body)] font-semibold mb-1">
+                      {t("findingsHeading", { p1: sync.findings.length })}
+                    </h3>
+                    <ul className="text-[length:var(--fs-caption)]">
+                      {sync.findings.map((f) => (
+                        <li key={f.path}>
+                          <span className={`status-chip ${f.severity === "error" ? "status-red" : "status-amber"}`}>
+                            {f.severity === "error" ? t("findingNotRegistered") : t("findingIncomplete")}
+                          </span>{" "}
+                          <span className="font-mono">{f.path}</span> —{" "}
+                          {t("findingMissing", { p1: missingText(f.missing) })}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </section>
+            )}
+            {filtered.length === 0 ? (
+              <p className="text-[color:var(--muted-fg)] italic">{tl("noMatch")}</p>
+            ) : (
+              <>
+                {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
+                {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
+                <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                  <table className="data-table table-fixed-pct tmin-56">
+                    <caption className="sr-only">{t("registryCaption")}</caption>
+                    <ColGroup widths={GOVERNANCE_COL_PCT} />
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("colTitle")}</th>
+                        <th scope="col">{t("colLayer")}</th>
+                        <th scope="col">{t("colVersion")}</th>
+                        <th scope="col">{t("colEffective")}</th>
+                        <th scope="col">{t("colNextReview")}</th>
+                        <th scope="col">{t("colEnforceability")}</th>
+                        <th scope="col">{t("colOwner")}</th>
+                        <th scope="col">{t("colWaivers")}</th>
+                        <th scope="col">{t("colDocument")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paged.slice.map((g) => (
+                        <tr key={g.id}>
+                          <td>
+                            {g.title}
+                            <div className="font-mono text-xs text-[color:var(--muted-fg)]">{g.key}</div>
+                            <div>
+                              {g.superseded_by ? (
+                                <span className="status-chip status-not-started">
+                                  {t("superseded", { p1: g.superseded_by })}
+                                </span>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td>{label("govLayer", g.layer)}</td>
+                          <td>{g.version}</td>
+                          <td className="mono-num">{g.effective_from || "—"}</td>
+                          <td>
+                            <div className="mono-num">{g.next_review ?? "—"}</div>
+                            {reviewChip(g)}
+                          </td>
+                          <td>{label("govEnforce", g.enforceability)}</td>
+                          <td>{label("govOwner", g.owner_agent)}</td>
+                          <td>
+                            <span className="mono-num">{t("waiverCount", { p1: g.active_waivers ?? 0 })}</span>
+                            {g.waiver_concentrated && (
+                              <span className="status-chip status-amber ml-1" title={t("waiverConcentratedNote")}>
+                                {t("waiverConcentrated")}
+                              </span>
+                            )}
+                            {(g.waiver_clauses ?? []).length > 0 && (
+                              <div className="font-mono text-xs text-[color:var(--muted-fg)]">
+                                {(g.waiver_clauses ?? []).map((c) => `${c.clause_ref} ×${c.count}`).join(", ")}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            {g.library_id ? (
+                              <a href={`/library?doc=${encodeURIComponent(g.library_id)}`}>{t("openDoc")}</a>
+                            ) : (
+                              <span className="text-[color:var(--muted-fg)]">{t("noDoc")}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Pager page={paged.page} pages={paged.pages} total={paged.total} onPage={paged.setPage} />
+              </>
+            )}
           </>
-          )}
-          </>
-        ))}</>
+        ))}
+    </>
   );
 }
 
@@ -242,7 +311,13 @@ export function AdrPanel({ ctx }: { ctx: AdminConsoleState }) {
   const tl = useTranslations("admin.list");
   const { section, adrs } = ctx;
   const [query, setQuery] = useState("");
-  const filtered = useMemo(() => (adrs ?? []).filter((a) => matchesQuery(query, a.id, a.title, a.file, label("adrStatus", adrStatusCode(a.status)))), [adrs, query, label]);
+  const filtered = useMemo(
+    () =>
+      (adrs ?? []).filter((a) =>
+        matchesQuery(query, a.id, a.title, a.file, label("adrStatus", adrStatusCode(a.status))),
+      ),
+    [adrs, query, label],
+  );
   const paged = usePaged(filtered, ADR_PAGE_SIZE);
   const idCounts = useMemo(() => {
     const m = new Map<string, number>();
@@ -250,49 +325,70 @@ export function AdrPanel({ ctx }: { ctx: AdminConsoleState }) {
     return m;
   }, [adrs]);
   return (
-    <>{section === "adr" &&
+    <>
+      {section === "adr" &&
         (adrs === null ? (
           <p>{tc("loading")}</p>
         ) : adrs.length === 0 ? (
           <p className="text-[color:var(--muted-fg)] italic">{t("emptyAdrs")}</p>
         ) : (
           <>
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <ListSearch value={query} onChange={setQuery} ariaLabel={t("adrSearchAria")} placeholder={t("adrSearchPlaceholder")} />
-            <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("adrReadOnlyNote")}</span>
-          </div>
-          {filtered.length === 0 ? <p className="text-[color:var(--muted-fg)] italic">{tl("noMatch")}</p> : (
-          <>
-          <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}><table className="data-table table-fixed-pct tmin-56">
-            <caption className="sr-only">{t("adrCaption")}</caption>
-            <ColGroup widths={ADR_COL_PCT} />
-            <thead>
-              <tr>
-                <th scope="col">{t("colId")}</th>
-                <th scope="col">{t("colTitle")}</th>
-                <th scope="col">{tc("status")}</th>
-                <th scope="col">{t("colFile")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paged.slice.map((a) => (
-                // Two ADR files can share a number (e.g. 0142), so the file name is the unique key.
-                <tr key={a.file}>
-                  <td className="font-mono text-[length:var(--fs-caption)]">
-                    {a.id}
-                    {(idCounts.get(a.id) ?? 0) > 1 && <span className="status-chip status-amber ml-1" title={t("adrDuplicateNote")}>{t("adrDuplicateChip")}</span>}
-                  </td>
-                  <td title={a.title}>{a.title}</td>
-                  <td title={a.status}>{label("adrStatus", adrStatusCode(a.status))}</td>
-                  <td className="font-mono text-[length:var(--fs-caption)] cell-truncate" title={a.file}>{a.file}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
-          <Pager page={paged.page} pages={paged.pages} total={paged.total} onPage={paged.setPage} />
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <ListSearch
+                value={query}
+                onChange={setQuery}
+                ariaLabel={t("adrSearchAria")}
+                placeholder={t("adrSearchPlaceholder")}
+              />
+              <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                {t("adrReadOnlyNote")}
+              </span>
+            </div>
+            {filtered.length === 0 ? (
+              <p className="text-[color:var(--muted-fg)] italic">{tl("noMatch")}</p>
+            ) : (
+              <>
+                {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
+                {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
+                <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                  <table className="data-table table-fixed-pct tmin-56">
+                    <caption className="sr-only">{t("adrCaption")}</caption>
+                    <ColGroup widths={ADR_COL_PCT} />
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("colId")}</th>
+                        <th scope="col">{t("colTitle")}</th>
+                        <th scope="col">{tc("status")}</th>
+                        <th scope="col">{t("colFile")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paged.slice.map((a) => (
+                        // Two ADR files can share a number (e.g. 0142), so the file name is the unique key.
+                        <tr key={a.file}>
+                          <td className="font-mono text-[length:var(--fs-caption)]">
+                            {a.id}
+                            {(idCounts.get(a.id) ?? 0) > 1 && (
+                              <span className="status-chip status-amber ml-1" title={t("adrDuplicateNote")}>
+                                {t("adrDuplicateChip")}
+                              </span>
+                            )}
+                          </td>
+                          <td title={a.title}>{a.title}</td>
+                          <td title={a.status}>{label("adrStatus", adrStatusCode(a.status))}</td>
+                          <td className="font-mono text-[length:var(--fs-caption)] cell-truncate" title={a.file}>
+                            {a.file}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Pager page={paged.page} pages={paged.pages} total={paged.total} onPage={paged.setPage} />
+              </>
+            )}
           </>
-          )}
-          </>
-        ))}</>
+        ))}
+    </>
   );
 }

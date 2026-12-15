@@ -103,17 +103,21 @@ export interface ModeOptionView {
 }
 
 /** Radio cards. business_unit is disabled with a reason unless the server lists it as allowed (origin internal). */
-export function modeOptions(state: Pick<ModeState, "allowed_modes"> | null, origin: string | null | undefined): ModeOptionView[] {
+export function modeOptions(
+  state: Pick<ModeState, "allowed_modes"> | null,
+  origin: string | null | undefined,
+): ModeOptionView[] {
   const allowed = state?.allowed_modes ?? [];
   return ESTABLISHMENT_MODE_VALUES.map((value) => {
     const ok = allowed.includes(value);
     let disabledReason: string | null = null;
     if (!ok) {
-      disabledReason = value === "business_unit"
-        ? (origin && origin !== "internal"
-          ? "신규 사업부 추진은 내부 추진 프로젝트에서만 선택할 수 있습니다. 합작 프로젝트는 신규 법인 설립으로 진행합니다."
-          : "이 프로젝트에서는 신규 사업부 추진을 선택할 수 없습니다. 내부 추진 그린필드 프로젝트에서만 선택할 수 있습니다.")
-        : "이 프로젝트에서는 설립 방식을 선택할 수 없습니다.";
+      disabledReason =
+        value === "business_unit"
+          ? origin && origin !== "internal"
+            ? "신규 사업부 추진은 내부 추진 프로젝트에서만 선택할 수 있습니다. 합작 프로젝트는 신규 법인 설립으로 진행합니다."
+            : "이 프로젝트에서는 신규 사업부 추진을 선택할 수 없습니다. 내부 추진 그린필드 프로젝트에서만 선택할 수 있습니다."
+          : "이 프로젝트에서는 설립 방식을 선택할 수 없습니다.";
     }
     return { value, label: MODE_LABEL[value], description: MODE_DESCRIPTION[value], disabled: !ok, disabledReason };
   });
@@ -124,7 +128,11 @@ export function suggestionText(suggested: EstablishmentModeValue | null | undefi
 }
 
 /** Early client check for a change; the first choice needs no reason. */
-export function validateModeChange(current: EstablishmentModeValue | null, next: EstablishmentModeValue | null, reason: string): string | null {
+export function validateModeChange(
+  current: EstablishmentModeValue | null,
+  next: EstablishmentModeValue | null,
+  reason: string,
+): string | null {
   if (!next) return "설립 방식을 선택하세요.";
   if (current === next) return "현재 설립 방식과 같습니다. 다른 방식을 선택하세요.";
   if (current) {
@@ -136,21 +144,30 @@ export function validateModeChange(current: EstablishmentModeValue | null, next:
 }
 
 /** PUT body: reason is sent only when changing a stored mode. */
-export function buildModeBody(current: EstablishmentModeValue | null, next: EstablishmentModeValue, reason: string): { mode: EstablishmentModeValue; reason?: string } {
+export function buildModeBody(
+  current: EstablishmentModeValue | null,
+  next: EstablishmentModeValue,
+  reason: string,
+): { mode: EstablishmentModeValue; reason?: string } {
   return current ? { mode: next, reason: reason.trim() } : { mode: next };
 }
 
 // ── Error text ──────────────────────────────────────────────────────────────
 
 const ERROR_TEXT: Record<string, string> = {
-  not_applicable: "이 프로젝트의 추진 방식에는 설립 방식 선택이 적용되지 않습니다. 설립 방식은 내부 추진·합작 프로젝트에만 있습니다.",
-  mode_not_allowed: "신규 사업부 추진은 내부 추진 그린필드 프로젝트에서만 선택할 수 있습니다. 합작 프로젝트는 신규 법인 설립으로 진행합니다.",
-  reason_required: "이미 정해진 설립 방식을 바꾸려면 사유(10자 이상)가 필요합니다. 기존 방식의 단계 기록은 이력으로 남습니다.",
+  not_applicable:
+    "이 프로젝트의 추진 방식에는 설립 방식 선택이 적용되지 않습니다. 설립 방식은 내부 추진·합작 프로젝트에만 있습니다.",
+  mode_not_allowed:
+    "신규 사업부 추진은 내부 추진 그린필드 프로젝트에서만 선택할 수 있습니다. 합작 프로젝트는 신규 법인 설립으로 진행합니다.",
+  reason_required:
+    "이미 정해진 설립 방식을 바꾸려면 사유(10자 이상)가 필요합니다. 기존 방식의 단계 기록은 이력으로 남습니다.",
   human_only: "설립 방식은 사람이 직접 확정해야 합니다. 에이전트는 제안만 할 수 있습니다.",
   role_required: "설립 방식을 확정하려면 분석가 이상의 역할이 필요합니다.",
-  invalid_request: "요청 내용을 확인하세요. 설립 방식은 '신규 법인 설립' 또는 '신규 사업부 추진' 중 하나이며, 바꾸는 사유는 10자 이상 2000자 이하입니다.",
+  invalid_request:
+    "요청 내용을 확인하세요. 설립 방식은 '신규 법인 설립' 또는 '신규 사업부 추진' 중 하나이며, 바꾸는 사유는 10자 이상 2000자 이하입니다.",
   mode_not_chosen: MODE_NOT_CHOSEN_NOTICE,
-  mode_mismatch: "요청한 설립 방식이 이 프로젝트의 현재 설립 방식과 다릅니다. 설립 방식은 S10 화면에서만 바꿀 수 있습니다.",
+  mode_mismatch:
+    "요청한 설립 방식이 이 프로젝트의 현재 설립 방식과 다릅니다. 설립 방식은 S10 화면에서만 바꿀 수 있습니다.",
 };
 
 /** Map a server error code to plain Korean; unknown codes keep the (already localized) server message. */
@@ -193,7 +210,9 @@ export function withBusinessUnitForm(note: string, form: BusinessUnitForm | ""):
 }
 
 export function stripBusinessUnitForm(note: string): string {
-  const labels = Object.values(BUSINESS_UNIT_FORM_LABEL).map((l) => l.replace(/[()]/g, "\\$&")).join("|");
+  const labels = Object.values(BUSINESS_UNIT_FORM_LABEL)
+    .map((l) => l.replace(/[()]/g, "\\$&"))
+    .join("|");
   return note.replace(new RegExp(`^${BUSINESS_UNIT_FORM_PREFIX}(?:${labels})(?: / )?`), "");
 }
 
@@ -218,11 +237,20 @@ export interface HistoryStepView {
 }
 
 /** Previous-mode rows worth showing: pending rows carry no history. Ordered by mode, then step. */
-export function visibleHistorySteps<T extends { mode: string; step_no: number; status: string }>(rows: readonly T[] | null | undefined): T[] {
-  return (rows ?? []).filter((r) => r.status !== "pending").slice().sort((a, b) => a.mode.localeCompare(b.mode) || a.step_no - b.step_no);
+export function visibleHistorySteps<T extends { mode: string; step_no: number; status: string }>(
+  rows: readonly T[] | null | undefined,
+): T[] {
+  return (rows ?? [])
+    .filter((r) => r.status !== "pending")
+    .slice()
+    .sort((a, b) => a.mode.localeCompare(b.mode) || a.step_no - b.step_no);
 }
 
 /** Step title for a mode, from the API's all_step_titles with a safe fallback. */
-export function titleFor(titles: Record<string, Record<string, string>> | null | undefined, mode: string, stepNo: number): string {
+export function titleFor(
+  titles: Record<string, Record<string, string>> | null | undefined,
+  mode: string,
+  stepNo: number,
+): string {
   return titles?.[mode]?.[String(stepNo)] ?? `${stepNo}단계`;
 }

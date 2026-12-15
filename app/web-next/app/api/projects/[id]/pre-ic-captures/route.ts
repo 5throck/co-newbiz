@@ -36,13 +36,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
   const captures = listPreIcCaptures(id, db);
   const links = preIcLinkStatus(id, latestExecutionBaseline(id, db)?.entries ?? EMPTY_ENTRIES, db);
-  return ok({ ...captures, s11_links: links }, 200, { permits: captures.permits.length, incentives: captures.incentives.length, unlinked: links.unlinked });
+  return ok({ ...captures, s11_links: links }, 200, {
+    permits: captures.permits.length,
+    incentives: captures.incentives.length,
+    unlinked: links.unlinked,
+  });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Capturing pre-IC permits/incentives requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Capturing pre-IC permits/incentives requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
@@ -57,18 +63,40 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const actor = auth.auth.userId;
   const r =
     body.kind === "permit"
-      ? capturePermitCandidate({ projectId: id, stage: body.stage, name: body.name, agency: body.agency, statutory_days: body.statutory_days, actor }, db)
+      ? capturePermitCandidate(
+          {
+            projectId: id,
+            stage: body.stage,
+            name: body.name,
+            agency: body.agency,
+            statutory_days: body.statutory_days,
+            actor,
+          },
+          db,
+        )
       : body.kind === "incentive"
         ? captureIncentiveCandidate(
             {
-              projectId: id, stage: body.stage, program_name: body.program_name, type: body.type, grantor: body.grantor,
-              npv_value: body.npv_value, clawback_rule: body.clawback_rule, application_deadline: body.application_deadline,
-              construction_deadline: body.construction_deadline, evidence_ref: body.evidence_ref, actor,
+              projectId: id,
+              stage: body.stage,
+              program_name: body.program_name,
+              type: body.type,
+              grantor: body.grantor,
+              npv_value: body.npv_value,
+              clawback_rule: body.clawback_rule,
+              application_deadline: body.application_deadline,
+              construction_deadline: body.construction_deadline,
+              evidence_ref: body.evidence_ref,
+              actor,
             },
             db,
           )
         : null;
-  if (!r) return badRequest("kind_required", "kind must be permit or incentive (certifications are registered separately, boundary 5).");
+  if (!r)
+    return badRequest(
+      "kind_required",
+      "kind must be permit or incentive (certifications are registered separately, boundary 5).",
+    );
   if (!r.ok) return captureFailure(r);
   return ok({ id: r.id, kind: body.kind }, 201);
 }

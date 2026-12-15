@@ -26,7 +26,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const { id } = await params;
-if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
+  if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   // ADR-0157: optional ?target_id= — omitted = the selected/legacy scope the gate judges.
   const scope = scopeOrResponse(id, new URL(request.url).searchParams.get("target_id"));
   if ("response" in scope) return scope.response;
@@ -36,24 +36,32 @@ if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true }
   let tool_counts: Record<string, unknown> | null = null;
   if (!scope.targetId) {
     const db = getDb();
-    const coc = db.query(
-      `SELECT COUNT(*) AS total,
+    const coc = db
+      .query(
+        `SELECT COUNT(*) AS total,
               COALESCE(SUM(CASE WHEN concentration_pct >= 30 OR est_exit_loss IS NOT NULL THEN 1 ELSE 0 END), 0) AS plotted
        FROM contract_coc WHERE project_id = ?`,
-    ).get(id) as { total: number; plotted: number };
-    const compensation = db.query(
-      `SELECT (SELECT COUNT(*) FROM management_package WHERE project_id = ?) AS packages,
+      )
+      .get(id) as { total: number; plotted: number };
+    const compensation = db
+      .query(
+        `SELECT (SELECT COUNT(*) FROM management_package WHERE project_id = ?) AS packages,
               (SELECT COUNT(*) FROM comp_benchmark WHERE project_id = ?) AS parity_rows`,
-    ).get(id, id) as { packages: number; parity_rows: number };
-    const interviews = db.query(
-      "SELECT claim, interviewee, evidence_ref FROM dd_interview WHERE project_id = ?",
-    ).all(id) as InterviewSourceRow[];
+      )
+      .get(id, id) as { packages: number; parity_rows: number };
+    const interviews = db
+      .query("SELECT claim, interviewee, evidence_ref FROM dd_interview WHERE project_id = ?")
+      .all(id) as InterviewSourceRow[];
     const tri = summarizeTriangulation(interviews);
     const heat = buildRiskHeatmap(db, id);
     tool_counts = {
       contracts: { total: coc.total, plotted: coc.plotted },
       compensation: compensation,
-      interviews: { total: interviews.length, triangulated_claims: tri.triangulated_count, pending_claims: tri.pending_count },
+      interviews: {
+        total: interviews.length,
+        triangulated_claims: tri.triangulated_count,
+        pending_claims: tri.pending_count,
+      },
       heatmap: { total: heat.items.length, high: heat.counts.high },
     };
   }

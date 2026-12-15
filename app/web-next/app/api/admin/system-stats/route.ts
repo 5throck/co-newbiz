@@ -12,37 +12,45 @@ export async function GET(request: Request) {
   if (denied) return denied;
   const db = getDb();
 
-  const auditDaily = db.query(
-    `SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS count
+  const auditDaily = db
+    .query(
+      `SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS count
      FROM audit_log WHERE created_at >= date('now', '-29 days')
      GROUP BY day ORDER BY day`,
-  ).all() as Array<{ day: string; count: number }>;
+    )
+    .all() as Array<{ day: string; count: number }>;
 
-  const usersByRole = db.query(
-    "SELECT role, COUNT(*) AS count FROM app_user GROUP BY role",
-  ).all() as Array<{ role: string; count: number }>;
+  const usersByRole = db.query("SELECT role, COUNT(*) AS count FROM app_user GROUP BY role").all() as Array<{
+    role: string;
+    count: number;
+  }>;
 
-  const usersByStatus = db.query(
-    "SELECT status, COUNT(*) AS count FROM app_user GROUP BY status",
-  ).all() as Array<{ status: string; count: number }>;
+  const usersByStatus = db.query("SELECT status, COUNT(*) AS count FROM app_user GROUP BY status").all() as Array<{
+    status: string;
+    count: number;
+  }>;
 
-  const tokens = db.query(
-    `SELECT
+  const tokens = db
+    .query(
+      `SELECT
        SUM(CASE WHEN revoked_at IS NULL THEN 1 ELSE 0 END) AS active,
        SUM(CASE WHEN revoked_at IS NOT NULL THEN 1 ELSE 0 END) AS revoked
      FROM api_token`,
-  ).get() as { active: number | null; revoked: number | null };
+    )
+    .get() as { active: number | null; revoked: number | null };
 
-  const jobRuns = db.query(
-    `SELECT job_key,
+  const jobRuns = db
+    .query(
+      `SELECT job_key,
             SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) AS success,
             SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
      FROM job_run GROUP BY job_key ORDER BY job_key`,
-  ).all() as Array<{ job_key: string; success: number; failed: number }>;
+    )
+    .all() as Array<{ job_key: string; success: number; failed: number }>;
 
-  const opportunityFunnel = db.query(
-    "SELECT status, COUNT(*) AS count FROM opportunity GROUP BY status",
-  ).all() as Array<{ status: string; count: number }>;
+  const opportunityFunnel = db
+    .query("SELECT status, COUNT(*) AS count FROM opportunity GROUP BY status")
+    .all() as Array<{ status: string; count: number }>;
 
   return ok({
     auditDaily,

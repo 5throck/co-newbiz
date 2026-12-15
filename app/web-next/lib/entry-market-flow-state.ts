@@ -46,11 +46,9 @@ export const STEP3_SET = "유도 있음";
 export const STEP3_UNSET = "유도 없음";
 export const NEWER_HINT = "최신 버전 힌트";
 export const DISABLE_REASON =
-  "S1 시장규모 분석이 연결되지 않았습니다 — " +
-  "1단계에서 버전 ID로 S1 분석을 연결하면 2·3단계가 활성화됩니다.";
+  "S1 시장규모 분석이 연결되지 않았습니다 — " + "1단계에서 버전 ID로 S1 분석을 연결하면 2·3단계가 활성화됩니다.";
 export const SCOPE_WARNING =
-  "대상 범위가 미설정이어서 사슬 도달 범위 판정을 매길 수 없습니다 — " +
-  "2단계에서 범위를 설정하면 판정이 매겨집니다.";
+  "대상 범위가 미설정이어서 사슬 도달 범위 판정을 매길 수 없습니다 — " + "2단계에서 범위를 설정하면 판정이 매겨집니다.";
 
 /** Derive the consolidated flow status. Pure — no fetch, no write. */
 export function deriveEntryFlowStatus(input: {
@@ -136,8 +134,7 @@ export const STATE_CHIP_UNLINKED = "S1 미연결";
 export const ANCHOR_LEGACY_LINE_PREFIX = "앵커: 레거시 기회 필드";
 export const ANCHOR_DEFAULT_LINE = "앵커: 기본값 50,000 — 시장규모 미확정";
 /** Advisory STALE line: re-pinning re-bases the chain's anchor (warn, OD-6). */
-export const STALE_LINE =
-  "더 최신 S1 버전 있음 — S1 버전을 바꾸면 사슬 앵커가 새 버전 값으로 다시 계산됩니다";
+export const STALE_LINE = "더 최신 S1 버전 있음 — S1 버전을 바꾸면 사슬 앵커가 새 버전 값으로 다시 계산됩니다";
 /** Confirm-styled inline warning before re-pinning S1 with a chain present. */
 export const REPIN_WARNING =
   "도출 사슬이 연결되어 있습니다 — S1 버전을 바꾸면 사슬의 앵커가 새 버전의 1차년도 값으로 다시 계산됩니다.";
@@ -185,7 +182,12 @@ export function anchorLegacyLine(legacy: LegacyAnchor | null, locale: Locale | s
  *  ADR-0181 amendment: the value is in the DECLARED anchor unit (십억 USD/년
  *  etc.) — never labelled KRW M unless the declaration says so; undeclared
  *  renders an honest 미선언 marker. */
-export function derivedValueLine(entryMarketKrwM: number, factorProduct: number, unitBasis?: string | null, locale: Locale | string = "ko"): string {
+export function derivedValueLine(
+  entryMarketKrwM: number,
+  factorProduct: number,
+  unitBasis?: string | null,
+  locale: Locale | string = "ko",
+): string {
   const label = unitBasis ? unitBasisLabel(unitBasis) : "앵커 단위 미선언";
   return `진입시장 ${formatNumber(entryMarketKrwM, locale)} ${label} (배율 곱 ${factorProduct.toFixed(4)})`;
 }
@@ -235,7 +237,8 @@ export function deriveFlowState(input: FlowStateInput): FlowState {
     derivationSet: input.derivationSet,
   });
   const header: FlowStateHeader = {
-    stateChipLabel: state === "UNLINKED" ? STATE_CHIP_UNLINKED : derived ? STATE_CHIP_DERIVED : STATE_CHIP_LEGACY_ANCHOR,
+    stateChipLabel:
+      state === "UNLINKED" ? STATE_CHIP_UNLINKED : derived ? STATE_CHIP_DERIVED : STATE_CHIP_LEGACY_ANCHOR,
     stateChipTone: state === "UNLINKED" ? "muted" : "info",
     anchorLine: derived
       ? derivedValueLine(input.computed!.entry_market_krw_m, input.computed!.factor_product, input.unitBasis)
@@ -281,7 +284,13 @@ export interface DerivationStepForm {
 }
 
 export const EMPTY_DERIVATION_STEP: DerivationStepForm = {
-  factor: "", source: "", as_of: "", note: "", region_tags: "", segment_tags: "", origin: null,
+  factor: "",
+  source: "",
+  as_of: "",
+  note: "",
+  region_tags: "",
+  segment_tags: "",
+  origin: null,
 };
 
 /** Two always-present empty base cards — the empty state's exact shape. */
@@ -292,7 +301,8 @@ export function emptyDerivationSteps(count: number = DERIVATION_BASE_STEP_COUNT)
 /** Stored/draft step JSON → form row (tolerant: non-conforming fields degrade
  *  to their empty value; origin marker preserved). */
 export function derivationStepToForm(s: Record<string, unknown>): DerivationStepForm {
-  const tags = (v: unknown): string => (Array.isArray(v) ? v.filter((t): t is string => typeof t === "string").join(", ") : "");
+  const tags = (v: unknown): string =>
+    Array.isArray(v) ? v.filter((t): t is string => typeof t === "string").join(", ") : "";
   return {
     factor: typeof s.factor === "number" ? String(s.factor) : "",
     source: typeof s.source === "string" ? s.source : "",
@@ -307,7 +317,11 @@ export function derivationStepToForm(s: Record<string, unknown>): DerivationStep
 /** Form row → server payload fragment (optional keys omitted exactly as the
  *  previous UI did — the PUT body stays byte-identical). */
 export function derivationStepFromForm(s: DerivationStepForm): Record<string, unknown> {
-  const tags = (v: string): string[] => v.split(",").map((t) => t.trim()).filter(Boolean);
+  const tags = (v: string): string[] =>
+    v
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
   const out: Record<string, unknown> = {
     base: "",
     factor: Number(s.factor),
@@ -325,7 +339,12 @@ export function derivationStepFromForm(s: DerivationStepForm): Record<string, un
  *  step:1 ...). Byte-equal to the previous inline builder for identical form
  *  values — tested against a fixed fixture. */
 export function buildDerivationSavePayload(steps: DerivationStepForm[]): Array<Record<string, unknown>> {
-  return steps.map((s, i): Record<string, unknown> => ({ ...derivationStepFromForm(s), base: i === 0 ? "s1_anchor" : `step:${i - 1}` }));
+  return steps.map(
+    (s, i): Record<string, unknown> => ({
+      ...derivationStepFromForm(s),
+      base: i === 0 ? "s1_anchor" : `step:${i - 1}`,
+    }),
+  );
 }
 
 /** Client-side save pre-check (early message only; the server re-validates
@@ -336,9 +355,12 @@ export function derivationFormError(steps: DerivationStepForm[]): string | null 
   const body = buildDerivationSavePayload(steps);
   for (let i = 0; i < body.length; i++) {
     const f = body[i].factor;
-    if (typeof f !== "number" || !Number.isFinite(f) || f <= 0 || f > 1) return `steps[${i}].factor는 (0, 1] 배율이어야 합니다.`;
-    if (typeof body[i].source !== "string" || (body[i].source as string).trim() === "") return `steps[${i}].source는 필수입니다.`;
-    if (typeof body[i].as_of !== "string" || (body[i].as_of as string).trim() === "") return `steps[${i}].as_of는 필수입니다.`;
+    if (typeof f !== "number" || !Number.isFinite(f) || f <= 0 || f > 1)
+      return `steps[${i}].factor는 (0, 1] 배율이어야 합니다.`;
+    if (typeof body[i].source !== "string" || (body[i].source as string).trim() === "")
+      return `steps[${i}].source는 필수입니다.`;
+    if (typeof body[i].as_of !== "string" || (body[i].as_of as string).trim() === "")
+      return `steps[${i}].as_of는 필수입니다.`;
   }
   return null;
 }

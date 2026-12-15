@@ -66,7 +66,10 @@ const NA_REASON_FALLBACK_KEY: Record<string, string> = {
   no_live_binding: "naReasonNoBinding",
 };
 const TIER_LABEL_KEY: Record<OverlapGroup["tier"], string> = { exact: "tierExact", name_prefix: "tierNamePrefix" };
-const TIER_CLASS: Record<OverlapGroup["tier"], string> = { exact: "status-chip status-unknown", name_prefix: "status-chip status-amber" };
+const TIER_CLASS: Record<OverlapGroup["tier"], string> = {
+  exact: "status-chip status-unknown",
+  name_prefix: "status-chip status-amber",
+};
 const TIER_ICON: Record<OverlapGroup["tier"], string> = { exact: "✓", name_prefix: "≈" };
 
 function PortfolioView() {
@@ -78,7 +81,8 @@ function PortfolioView() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.get<OverlapResult>("/api/portfolio/overlap")
+    api
+      .get<OverlapResult>("/api/portfolio/overlap")
       .then((r) => {
         setResult(r.data);
         setOpps(r.data.counts.active_opportunities);
@@ -90,12 +94,13 @@ function PortfolioView() {
   const loading = result === null && error === null;
   const groups = result?.groups ?? [];
   const hiddenCount = result?.na.hidden_promoted?.count ?? result?.counts.hidden_promoted_opportunities ?? 0;
-  const naTotal = result?.counts.na_total ?? ((result?.counts.na_opportunities ?? 0) + (result?.counts.na_projects ?? 0));
+  const naTotal = result?.counts.na_total ?? (result?.counts.na_opportunities ?? 0) + (result?.counts.na_projects ?? 0);
   const dupCount = (result?.counts.exact_groups ?? 0) + (result?.counts.name_prefix_groups ?? 0);
 
   const memberLabel = (m: OverlapMember): string =>
     m.kind === "project" ? t("memberProject", { name: m.name }) : t("memberOpportunity", { name: m.name });
-  const naReason = (reason: string, fallbackKey: string): string => NA_REASON_KEY[reason] ? t(NA_REASON_KEY[reason]) : t(fallbackKey);
+  const naReason = (reason: string, fallbackKey: string): string =>
+    NA_REASON_KEY[reason] ? t(NA_REASON_KEY[reason]) : t(fallbackKey);
 
   return (
     <main>
@@ -103,18 +108,34 @@ function PortfolioView() {
       <p className="objective">{t("objective")}</p>
       {error && <PageState state="error" errorText={error} onRetry={() => window.location.reload()} />}
       <div className="summary-cards mb-4">
-        <div className="summary-card glass text-left"><span className="summary-value mono-num">{opps ?? 0}</span><span className="text-label">{t("statActiveOpps")}</span></div>
-        <div className="summary-card glass text-left"><span className="summary-value mono-num">{projs ?? 0}</span><span className="text-label">{t("statProjects")}</span></div>
-        <div className="summary-card glass text-left"><span className="summary-value mono-num">{dupCount}</span><span className="text-label">{t("statDup")}</span></div>
+        <div className="summary-card glass text-left">
+          <span className="summary-value mono-num">{opps ?? 0}</span>
+          <span className="text-label">{t("statActiveOpps")}</span>
+        </div>
+        <div className="summary-card glass text-left">
+          <span className="summary-value mono-num">{projs ?? 0}</span>
+          <span className="text-label">{t("statProjects")}</span>
+        </div>
+        <div className="summary-card glass text-left">
+          <span className="summary-value mono-num">{dupCount}</span>
+          <span className="text-label">{t("statDup")}</span>
+        </div>
       </div>
       <section className="market-section" aria-label={t("sectionAria")}>
-        <h2 className=" mb-2">{t("heading2")} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] font-normal">{t("sectionNote")}</span></h2>
+        <h2 className=" mb-2">
+          {t("heading2")}{" "}
+          <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] font-normal">
+            {t("sectionNote")}
+          </span>
+        </h2>
         {hiddenCount > 0 && (
           <p className="glass p-3 mb-3 status-amber" role="note">
             <span aria-hidden="true">⚠</span> {t("hiddenNote", { count: hiddenCount })}
           </p>
         )}
-        {loading ? <PageState state="loading" /> : groups.length === 0 ? (
+        {loading ? (
+          <PageState state="loading" />
+        ) : groups.length === 0 ? (
           naTotal > 0 || hiddenCount > 0 ? (
             <p className="glass p-3" role="note">
               <span aria-hidden="true">ℹ</span> {t("emptyPartialNote")}
@@ -137,7 +158,11 @@ function PortfolioView() {
                           return (
                             <>
                               {n.primary}
-                              {n.secondary ? <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">{n.secondary}</span> : null}
+                              {n.secondary ? (
+                                <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">
+                                  {n.secondary}
+                                </span>
+                              ) : null}
                             </>
                           );
                         })()}
@@ -146,14 +171,26 @@ function PortfolioView() {
                         </span>
                       </>
                     ) : (
-                      <>{g.key_label} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("noIndustrySuffix")}</span></>
+                      <>
+                        {g.key_label}{" "}
+                        <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                          {t("noIndustrySuffix")}
+                        </span>
+                      </>
                     )}
                   </h3>
                   <p className="mb-2">
-                    <span className={TIER_CLASS[tier]} aria-label={t("precisionAria", { label: t(TIER_LABEL_KEY[tier]) })}>
+                    <span
+                      className={TIER_CLASS[tier]}
+                      aria-label={t("precisionAria", { label: t(TIER_LABEL_KEY[tier]) })}
+                    >
                       <span aria-hidden="true">{TIER_ICON[tier]}</span> {t(TIER_LABEL_KEY[tier])}
                     </span>
-                    {tier === "name_prefix" && <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-2">{t("tierNamePrefixNote")}</span>}
+                    {tier === "name_prefix" && (
+                      <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-2">
+                        {t("tierNamePrefixNote")}
+                      </span>
+                    )}
                   </p>
                   <ul className="mb-2 pl-5" aria-label={t("membersAria", { count: g.members.length })}>
                     {g.members.map((m) => (
@@ -166,7 +203,9 @@ function PortfolioView() {
                     ))}
                   </ul>
                   <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] m-0">
-                    {t("groupFootnoteLead")}<strong>{t("groupFootnoteBold")}</strong>{t("groupFootnoteTail")}
+                    {t("groupFootnoteLead")}
+                    <strong>{t("groupFootnoteBold")}</strong>
+                    {t("groupFootnoteTail")}
                   </p>
                 </article>
               );
@@ -174,23 +213,43 @@ function PortfolioView() {
           </div>
         )}
         {!loading && (
-          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-2" data-testid="overlap-limits-note">
+          <p
+            className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-2"
+            data-testid="overlap-limits-note"
+          >
             <span aria-hidden="true">ℹ</span> {t("limitsNote")}
           </p>
         )}
       </section>
       {result && (naTotal > 0 || result.counts.na_opportunities > 0 || result.counts.na_projects > 0) && (
         <section className="market-section mt-4" aria-label={t("naSectionAria")}>
-          <h2 className=" mb-2">{t("naHeading")} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] font-normal">{t("naNote")}</span></h2>
-          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-            {t("naExplainer")}
-          </p>
+          <h2 className=" mb-2">
+            {t("naHeading")}{" "}
+            <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] font-normal">
+              {t("naNote")}
+            </span>
+          </h2>
+          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("naExplainer")}</p>
           <ul className="pl-5 text-[length:var(--fs-caption)]">
             {result.na.opportunities_without_industry.map((o) => (
-              <li key={o.id}><Link href={dealStageHref(o.id)} className="underline">{t("naOpportunityLink", { name: o.name })}</Link> <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">({naReason(o.reason, "naReasonNoPinned")})</span></li>
+              <li key={o.id}>
+                <Link href={dealStageHref(o.id)} className="underline">
+                  {t("naOpportunityLink", { name: o.name })}
+                </Link>{" "}
+                <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                  ({naReason(o.reason, "naReasonNoPinned")})
+                </span>
+              </li>
             ))}
             {result.na.projects_without_industry.map((p) => (
-              <li key={p.id}><Link href={`/projects/${p.id}/process`} className="underline">{t("naProjectLink", { no: p.project_no })}</Link> <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">({naReason(p.reason, "naReasonNoBinding")})</span></li>
+              <li key={p.id}>
+                <Link href={`/projects/${p.id}/process`} className="underline">
+                  {t("naProjectLink", { no: p.project_no })}
+                </Link>{" "}
+                <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                  ({naReason(p.reason, "naReasonNoBinding")})
+                </span>
+              </li>
             ))}
           </ul>
         </section>
@@ -200,5 +259,9 @@ function PortfolioView() {
 }
 
 export default function PortfolioOverviewPage() {
-  return <Suspense fallback={null}><PortfolioView /></Suspense>;
+  return (
+    <Suspense fallback={null}>
+      <PortfolioView />
+    </Suspense>
+  );
 }

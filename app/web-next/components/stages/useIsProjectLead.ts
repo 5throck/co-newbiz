@@ -11,10 +11,17 @@ export function useIsProjectLead(projectId: string): boolean {
   const [isLead, setIsLead] = useState(false);
   useEffect(() => {
     let live = true;
-    api.get<Array<{ id: string; is_lead?: boolean }>>("/api/projects?status=all")
-      .then((r) => { if (live) setIsLead(r.data.some((p) => p.id === projectId && p.is_lead === true)); })
-      .catch(() => { /* not a lead as far as we can tell */ });
-    return () => { live = false; };
+    api
+      .get<Array<{ id: string; is_lead?: boolean }>>("/api/projects?status=all")
+      .then((r) => {
+        if (live) setIsLead(r.data.some((p) => p.id === projectId && p.is_lead === true));
+      })
+      .catch(() => {
+        /* not a lead as far as we can tell */
+      });
+    return () => {
+      live = false;
+    };
   }, [projectId]);
   return isLead;
 }

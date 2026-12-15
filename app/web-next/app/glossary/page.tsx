@@ -72,7 +72,9 @@ export function GlossaryView() {
         <p className="text-[color:var(--muted-fg)] italic">{t("empty")}</p>
       ) : (
         <>
-          <p className="mt-[0.15rem] mb-0 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">{t("totalCount", { count: filtered.length })}</p>
+          <p className="mt-[0.15rem] mb-0 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
+            {t("totalCount", { count: filtered.length })}
+          </p>
           <div className="glossary-split">
             <ul className="glossary-grid">
               {filtered.map((term) => (
@@ -84,7 +86,9 @@ export function GlossaryView() {
                   >
                     <div className="glossary-card-head">
                       <strong>{dedupTermNames(term.ko, term.en).primary}</strong>
-                      {term.category && <span className="dd-category-badge">{glossaryCategoryLabel(term.category).label}</span>}
+                      {term.category && (
+                        <span className="dd-category-badge">{glossaryCategoryLabel(term.category).label}</span>
+                      )}
                     </div>
                     <p className="mt-[0.15rem] mb-0 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
                       {dedupTermNames(term.ko, term.en).secondary && `${dedupTermNames(term.ko, term.en).secondary} · `}
@@ -135,9 +139,7 @@ function GlossaryPreview({ termKey }: { termKey: string }) {
       alive = false;
     };
   }, [termKey]);
-  return preview ? (
-    <p className="glossary-preview">{preview}</p>
-  ) : null;
+  return preview ? <p className="glossary-preview">{preview}</p> : null;
 }
 
 function GlossaryDetailPanel({
@@ -156,9 +158,7 @@ function GlossaryDetailPanel({
   if (!detail) {
     return (
       <aside className="glossary-detail" aria-label={t("detailAriaEmpty")}>
-        <p className="text-[color:var(--muted-fg)] italic">
-          {loading ? tc("loading") : t("detailEmptyPrompt")}
-        </p>
+        <p className="text-[color:var(--muted-fg)] italic">{loading ? tc("loading") : t("detailEmptyPrompt")}</p>
       </aside>
     );
   }
@@ -173,7 +173,9 @@ function GlossaryDetailPanel({
       <p className="glossary-detail-en">
         {dedupTermNames(detail.ko, detail.en).secondary && `${dedupTermNames(detail.ko, detail.en).secondary} · `}
         <code>{detail.key}</code>
-        {detail.category && <span className="dd-category-badge ml-2">{glossaryCategoryLabel(detail.category).label}</span>}
+        {detail.category && (
+          <span className="dd-category-badge ml-2">{glossaryCategoryLabel(detail.category).label}</span>
+        )}
       </p>
       <section aria-label={t("secDefinition")}>
         <h3>{t("secDefinition")}</h3>

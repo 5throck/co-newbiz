@@ -47,13 +47,20 @@ export interface FinancialLensSummary {
 
 /** 미판정 without an adopted case or base simulation; 주의 on a hurdle miss, a missed goal or downside NPV p50 < 0; else 충족. */
 export function financialLensStatus(i: FinancialLensInput): FinancialLensSummary {
-  const base = { baseIrr: i.baseIrr, hurdleIrr: i.hurdleIrr, downsideNpvP50: i.downsideNpvP50, missedGoals: i.missedGoals, goalCount: i.goalCount };
+  const base = {
+    baseIrr: i.baseIrr,
+    hurdleIrr: i.hurdleIrr,
+    downsideNpvP50: i.downsideNpvP50,
+    missedGoals: i.missedGoals,
+    goalCount: i.goalCount,
+  };
   if (!i.hasAdoptedCase) return { status: "undetermined", reasons: ["채택된 사업성 케이스가 없습니다."], ...base };
   if (i.baseIrr === null) return { status: "undetermined", reasons: ["기본 시나리오 시뮬레이션이 없습니다."], ...base };
   const reasons: string[] = [];
   if (i.hurdleIrr !== null && i.baseIrr < i.hurdleIrr) reasons.push("기본 시나리오 IRR이 목표 수익률에 못 미칩니다.");
   if (i.missedGoals > 0) reasons.push(`미달 사업 목표 ${i.missedGoals}건`);
-  if (i.downsideNpvP50 !== null && i.downsideNpvP50 < FINANCIAL_LENS_THRESHOLDS.downsideNpvP50MinKrwM) reasons.push("하방 시나리오 NPV(p50)가 0 미만입니다.");
+  if (i.downsideNpvP50 !== null && i.downsideNpvP50 < FINANCIAL_LENS_THRESHOLDS.downsideNpvP50MinKrwM)
+    reasons.push("하방 시나리오 NPV(p50)가 0 미만입니다.");
   return { status: reasons.length > 0 ? "caution" : "met", reasons, ...base };
 }
 
@@ -67,7 +74,11 @@ export function lensCard(status: LensStatus): LensCardView {
   return { status, ...LENS_VIEW[status] };
 }
 
-export interface GoalsStatusInput { goalCount: number; met: number; hasCase: boolean }
+export interface GoalsStatusInput {
+  goalCount: number;
+  met: number;
+  hasCase: boolean;
+}
 /** Short goals line for the strip ("목표 N개 중 달성 M개"). Reference only. */
 export function goalsStatusText(g: GoalsStatusInput): string {
   if (g.goalCount === 0) return "목표 미설정";
@@ -77,7 +88,14 @@ export function goalsStatusText(g: GoalsStatusInput): string {
 
 export interface S8LensStripView {
   goalsText: string;
-  technical: LensCardView & { judged: number; total: number; cautionCount: number; worstItem: string | null; mismatchCount: number; staleCount: number };
+  technical: LensCardView & {
+    judged: number;
+    total: number;
+    cautionCount: number;
+    worstItem: string | null;
+    mismatchCount: number;
+    staleCount: number;
+  };
   financial: LensCardView & { reasons: string[] };
   /** Shown only for a technical 주의; warning, never a cap. */
   warning: string | null;
@@ -86,13 +104,29 @@ export interface S8LensStripView {
 }
 
 export function buildLensStripView(
-  technical: { status: LensStatus; judged: number; total: number; cautionCount: number; worstItem: string | null; mismatchCount?: number; staleCount?: number },
+  technical: {
+    status: LensStatus;
+    judged: number;
+    total: number;
+    cautionCount: number;
+    worstItem: string | null;
+    mismatchCount?: number;
+    staleCount?: number;
+  },
   financial: { status: LensStatus; reasons: string[] },
   goals: GoalsStatusInput = { goalCount: 0, met: 0, hasCase: false },
 ): S8LensStripView {
   return {
     goalsText: goalsStatusText(goals),
-    technical: { ...lensCard(technical.status), judged: technical.judged, total: technical.total, cautionCount: technical.cautionCount, worstItem: technical.worstItem, mismatchCount: technical.mismatchCount ?? 0, staleCount: technical.staleCount ?? 0 },
+    technical: {
+      ...lensCard(technical.status),
+      judged: technical.judged,
+      total: technical.total,
+      cautionCount: technical.cautionCount,
+      worstItem: technical.worstItem,
+      mismatchCount: technical.mismatchCount ?? 0,
+      staleCount: technical.staleCount ?? 0,
+    },
     financial: { ...lensCard(financial.status), reasons: financial.reasons },
     warning: technical.cautionCount > 0 ? TECHNICAL_CAUTION_WARNING : null,
     caption: LENS_STRIP_CAPTION,
@@ -101,7 +135,13 @@ export function buildLensStripView(
 }
 
 /** One informational gate-brief line (fs gate); never a block. */
-export function technicalLensBriefLine(t: { status: LensStatus; judged: number; total: number; cautionItems: string[]; staleCount?: number }): string {
+export function technicalLensBriefLine(t: {
+  status: LensStatus;
+  judged: number;
+  total: number;
+  cautionItems: string[];
+  staleCount?: number;
+}): string {
   const items = t.cautionItems.length > 0 ? `, 주의 항목 ${t.cautionItems.join("·")}` : "";
   const stale = (t.staleCount ?? 0) > 0 ? `, 재판정 필요 ${t.staleCount}건` : "";
   return `기술적 타당성: ${LENS_STATUS_LABEL[t.status]} (판정 ${t.judged}/${t.total}${items}${stale}) — 참고 정보이며 승인 조건이 아닙니다`;

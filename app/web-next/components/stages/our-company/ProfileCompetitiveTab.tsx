@@ -27,6 +27,8 @@ export function ProfileCompetitiveTab({ ctx, profile }: { ctx: OurCompanyStageSt
                       {t("noConfirmedCompetitorsYetAccept")}
                     </p>
                   ) : (
+                    // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+                    // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
                     <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
                       <table className="data-table report-table competitor-table table-fixed-pct tmin-48" aria-label={t("confirmedCompetitors2")}>
                         <caption className="sr-only">{t("confirmedCompetitors3")}</caption>
@@ -229,6 +231,8 @@ export function ProfileCompetitiveTab({ ctx, profile }: { ctx: OurCompanyStageSt
                           </p>
                         )}
                         {profile.competitive.crossCheck.claims.length > 0 ? (
+                          // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+                          // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
                           <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
                             <table className="data-table" aria-label={t("competitiveClaimResults")}>
                               <caption className="sr-only">{t("competitiveClaimResults2")}</caption>

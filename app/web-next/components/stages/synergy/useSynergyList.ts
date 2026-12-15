@@ -11,7 +11,19 @@ import type { SynergyAnalysis } from "./types.ts";
 import { tabFromParam, type TabKey } from "./synergyFormat.ts";
 import { useTranslations } from "next-intl";
 
-export function useSynergyList({ opportunityId, analysisId, embedded, noSourceOpportunity }: { opportunityId?: string; analysisId?: string; embedded?: boolean; noSourceOpportunity?: boolean }) {const t = useTranslations("stages.s3.useSynergyList"); const tc = useTranslations("common");
+export function useSynergyList({
+  opportunityId,
+  analysisId,
+  embedded,
+  noSourceOpportunity,
+}: {
+  opportunityId?: string;
+  analysisId?: string;
+  embedded?: boolean;
+  noSourceOpportunity?: boolean;
+}) {
+  const t = useTranslations("stages.s3.useSynergyList");
+  const tc = useTranslations("common");
 
   const { me } = useAuth();
   const canCurate = canWriteBusiness(me?.role);
@@ -25,7 +37,9 @@ export function useSynergyList({ opportunityId, analysisId, embedded, noSourceOp
   const [corpCode, setCorpCode] = useState("");
   // 새 분석 폼 — 대상(그룹/계열사 레지스트리) + 기회 연결 (ADR-0090)
   const [showNewForm, setShowNewForm] = useState(false);
-  const [targets, setTargets] = useState<Array<{ kind: "affiliate" | "group"; id: string; label: string; groupName: string; hasProfile: boolean }>>([]);
+  const [targets, setTargets] = useState<
+    Array<{ kind: "affiliate" | "group"; id: string; label: string; groupName: string; hasProfile: boolean }>
+  >([]);
   const [targetSel, setTargetSel] = useState<{ kind: "affiliate" | "group"; id: string } | null>(null);
   const [opps, setOpps] = useState<Array<{ id: string; name: string; status: string }>>([]);
   const [oppSel, setOppSel] = useState("");
@@ -37,28 +51,45 @@ export function useSynergyList({ opportunityId, analysisId, embedded, noSourceOp
   // S3 deal scope (design 2026-10-11): inside a deal the list defaults to this deal's analyses.
   const dealScoped = !!embedded && (!!opportunityId || !!noSourceOpportunity);
   const [scope, setScope] = useState<"deal" | "all">("deal");
-  const listUrl = dealScoped && scope === "deal"
-    ? `/api/synergy/analyses?opportunityId=${encodeURIComponent(opportunityId!)}`
-    : "/api/synergy/analyses";
+  const listUrl =
+    dealScoped && scope === "deal"
+      ? `/api/synergy/analyses?opportunityId=${encodeURIComponent(opportunityId!)}`
+      : "/api/synergy/analyses";
 
   const urlSync = !analysisId && !embedded;
   const [localSelectedId, setLocalSelectedId] = useState<string | null>(analysisId ?? null);
   const selectedId = urlSync ? searchParams.get("company") : localSelectedId;
 
-  const changeScope = useCallback((next: "deal" | "all") => {
-    if (next !== scope) { setAnalyses(null); setScope(next); }
-  }, [scope]);
+  const changeScope = useCallback(
+    (next: "deal" | "all") => {
+      if (next !== scope) {
+        setAnalyses(null);
+        setScope(next);
+      }
+    },
+    [scope],
+  );
 
   const refresh = useCallback(() => {
     loadTargets(); // 대상(그룹/계열사 프로파일) 목록 갱신 — ADR-0090
     // Project deal without a source opportunity: nothing can be linked, skip the fetch.
-    if (dealScoped && scope === "deal" && !opportunityId) { setAnalyses([]); setError(null); return Promise.resolve(); }
-    return api.get<{ analyses: SynergyAnalysis[] }>(listUrl)
-      .then((r) => { setAnalyses(r.data.analyses); setError(null); })
+    if (dealScoped && scope === "deal" && !opportunityId) {
+      setAnalyses([]);
+      setError(null);
+      return Promise.resolve();
+    }
+    return api
+      .get<{ analyses: SynergyAnalysis[] }>(listUrl)
+      .then((r) => {
+        setAnalyses(r.data.analyses);
+        setError(null);
+      })
       .catch((e) => setError(e instanceof Error ? e.message : tc("errors.loadFailed")));
   }, [listUrl, dealScoped, scope, opportunityId]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   // URL(?company=) 기반 선택 — 상단 바 뒤로 가기와 연동
   useEffect(() => {
@@ -71,9 +102,13 @@ export function useSynergyList({ opportunityId, analysisId, embedded, noSourceOp
     if (analyses === null) return;
     const found = analyses.find((a) => a.id === selectedId) ?? null;
     setSelected(found);
-    if (!found) { setDetail(null); return; }
+    if (!found) {
+      setDetail(null);
+      return;
+    }
     if (found.status === "completed") {
-      api.get<SynergyAnalysis>(`/api/synergy/analyses/${encodeURIComponent(found.id)}`)
+      api
+        .get<SynergyAnalysis>(`/api/synergy/analyses/${encodeURIComponent(found.id)}`)
         .then((r) => setDetail(r.data))
         .catch((e) => setError(e instanceof Error ? e.message : tc("errors.loadFailed")));
     } else {
@@ -84,7 +119,9 @@ export function useSynergyList({ opportunityId, analysisId, embedded, noSourceOp
   const hasInProgress = analyses?.some((a) => a.status === "in_progress" || !!a.rerun_in_progress) ?? false;
   useEffect(() => {
     if (!hasInProgress) return;
-    const t = setInterval(() => { void refresh(); }, 4000);
+    const t = setInterval(() => {
+      void refresh();
+    }, 4000);
     return () => clearInterval(t);
   }, [hasInProgress, refresh]);
 
@@ -94,29 +131,39 @@ export function useSynergyList({ opportunityId, analysisId, embedded, noSourceOp
     const t = setInterval(async () => {
       try {
         const r = await api.get<SynergyAnalysis>(`/api/synergy/analyses/${encodeURIComponent(selectedId)}`);
-        if (r.data.status === "completed") { setDetail(r.data); setSelected(r.data); }
-      } catch { /* 다음 폴링에서 재시도 */ }
+        if (r.data.status === "completed") {
+          setDetail(r.data);
+          setSelected(r.data);
+        }
+      } catch {
+        /* 다음 폴링에서 재시도 */
+      }
     }, 4000);
     return () => clearInterval(t);
   }, [selectedId, selected?.status]);
 
   const refreshDetail = useCallback((analysisId: string) => {
-    return api.get<SynergyAnalysis>(`/api/synergy/analyses/${encodeURIComponent(analysisId)}`)
+    return api
+      .get<SynergyAnalysis>(`/api/synergy/analyses/${encodeURIComponent(analysisId)}`)
       .then((r) => setDetail(r.data))
       .catch((e) => setError(e instanceof Error ? e.message : tc("errors.loadFailed")));
   }, []);
 
-  const openDetail = useCallback((a: SynergyAnalysis) => {
-    if (urlSync) router.replace(`/synergy?company=${encodeURIComponent(a.id)}`);
-    else setLocalSelectedId(a.id);
-    setSelected(a);
-    setDetail(null);
-    if (a.status === "completed") {
-      api.get<SynergyAnalysis>(`/api/synergy/analyses/${encodeURIComponent(a.id)}`)
-        .then((r) => setDetail(r.data))
-        .catch((e) => setError(e instanceof Error ? e.message : tc("errors.loadFailed")));
-    }
-  }, [urlSync, router]);
+  const openDetail = useCallback(
+    (a: SynergyAnalysis) => {
+      if (urlSync) router.replace(`/synergy?company=${encodeURIComponent(a.id)}`);
+      else setLocalSelectedId(a.id);
+      setSelected(a);
+      setDetail(null);
+      if (a.status === "completed") {
+        api
+          .get<SynergyAnalysis>(`/api/synergy/analyses/${encodeURIComponent(a.id)}`)
+          .then((r) => setDetail(r.data))
+          .catch((e) => setError(e instanceof Error ? e.message : tc("errors.loadFailed")));
+      }
+    },
+    [urlSync, router],
+  );
 
   // deals 탭 — 캐리어 기회에 연결된 분석을 1회 자동 선택한다(?analysis= 딥링크가
   // 없을 때). 완료된 분석을 우선하고, 없으면 진행 중인 분석이라도 선택한다.
@@ -130,14 +177,35 @@ export function useSynergyList({ opportunityId, analysisId, embedded, noSourceOp
   }, [embedded, analysisId, opportunityId, analyses]);
 
   const loadTargets = useCallback(() => {
-    api.get<{ groups: Array<{ id: string; name: string; member_count: number }> }>("/api/our-company/groups")
+    api
+      .get<{ groups: Array<{ id: string; name: string; member_count: number }> }>("/api/our-company/groups")
       .then(async (gr) => {
-        const out: Array<{ kind: "affiliate" | "group"; id: string; label: string; groupName: string; hasProfile: boolean }> = [];
+        const out: Array<{
+          kind: "affiliate" | "group";
+          id: string;
+          label: string;
+          groupName: string;
+          hasProfile: boolean;
+        }> = [];
         for (const g of gr.data.groups) {
-          const detail = await api.get<{ members: Array<{ id: string; company_name: string; latest_version: number | null }> }>(`/api/our-company/groups/${encodeURIComponent(g.id)}`);
-          out.push({ kind: "group", id: g.id, label: t("wholeGroupP1", { p1: g.name }), groupName: g.name, hasProfile: detail.data.members.some((m) => m.latest_version !== null) });
+          const detail = await api.get<{
+            members: Array<{ id: string; company_name: string; latest_version: number | null }>;
+          }>(`/api/our-company/groups/${encodeURIComponent(g.id)}`);
+          out.push({
+            kind: "group",
+            id: g.id,
+            label: t("wholeGroupP1", { p1: g.name }),
+            groupName: g.name,
+            hasProfile: detail.data.members.some((m) => m.latest_version !== null),
+          });
           for (const m of detail.data.members) {
-            out.push({ kind: "affiliate", id: m.id, label: m.company_name, groupName: g.name, hasProfile: m.latest_version !== null });
+            out.push({
+              kind: "affiliate",
+              id: m.id,
+              label: m.company_name,
+              groupName: g.name,
+              hasProfile: m.latest_version !== null,
+            });
           }
         }
         setTargets(out);
@@ -146,7 +214,8 @@ export function useSynergyList({ opportunityId, analysisId, embedded, noSourceOp
     // GET /api/opportunities returns the rows array directly in `data` (same as
     // app/page.tsx) — parsing it as { rows } used to throw on undefined and the
     // .catch silently emptied the 기회 dropdown.
-    api.get<Array<{ id: string; name: string; status: string }>>("/api/opportunities")
+    api
+      .get<Array<{ id: string; name: string; status: string }>>("/api/opportunities")
       .then((r) => setOpps(r.data))
       .catch(() => setOpps([]));
   }, []);
@@ -199,9 +268,6 @@ export function useSynergyList({ opportunityId, analysisId, embedded, noSourceOp
     void refresh();
   }, [refresh, urlSync, router]);
 
-
-
-
   async function rerun(a: SynergyAnalysis, opts: { stayOnList?: boolean } = {}) {
     setError(null);
     try {
@@ -211,7 +277,10 @@ export function useSynergyList({ opportunityId, analysisId, embedded, noSourceOp
       // 화면 이동은 사람이 연결 기회를 클릭했을 때만 일어난다(2026-09-15
       // 사용자 리포트). 상세 화면 안의 재분석은 그 화면에 머물며 진행 칩과
       // 완료 시 리포트 갱신을 위해 in_progress로 전환한다.
-      await api.post<{ analysis_id: string; reused: boolean }>(`/api/synergy/analyses/${encodeURIComponent(a.id)}/rerun`, {});
+      await api.post<{ analysis_id: string; reused: boolean }>(
+        `/api/synergy/analyses/${encodeURIComponent(a.id)}/rerun`,
+        {},
+      );
       if (opts.stayOnList) void refresh();
       else openDetail({ ...a, status: "in_progress", latest_version: a.latest_version });
       void refresh();
@@ -219,7 +288,37 @@ export function useSynergyList({ opportunityId, analysisId, embedded, noSourceOp
       setError(err instanceof Error ? err.message : tc("reanalyzeStartFailed"));
     }
   }
-  return { dealScoped, scope, setScope: changeScope, confirmDialog, error, opportunityId, selected, detail, tab, setTab, backToList, rerun, refreshDetail, analyses, canCurate, setShowNewForm, showNewForm, selectedId, openDetail, removeAnalysis, hasInProgress, targets, targetSel, setTargetSel, oppSel, setOppSel, opps, creating, createAnalysis };
+  return {
+    dealScoped,
+    scope,
+    setScope: changeScope,
+    confirmDialog,
+    error,
+    opportunityId,
+    selected,
+    detail,
+    tab,
+    setTab,
+    backToList,
+    rerun,
+    refreshDetail,
+    analyses,
+    canCurate,
+    setShowNewForm,
+    showNewForm,
+    selectedId,
+    openDetail,
+    removeAnalysis,
+    hasInProgress,
+    targets,
+    targetSel,
+    setTargetSel,
+    oppSel,
+    setOppSel,
+    opps,
+    creating,
+    createAnalysis,
+  };
 }
 
 export type SynergyStageState = ReturnType<typeof useSynergyList>;

@@ -25,9 +25,7 @@ export function ProcedureViewer({
 }) {
   return (
     <div>
-      <p>
-        적용 계층: {procedure.layersApplied.join(" → ")}
-      </p>
+      <p>적용 계층: {procedure.layersApplied.join(" → ")}</p>
       <ol className="procedure-steps">
         {procedure.steps.map((step) => (
           <li key={step.id} className="procedure-step">

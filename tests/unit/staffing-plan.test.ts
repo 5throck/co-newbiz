@@ -32,10 +32,23 @@ const koCatalog = await import("../../app/web-next/locales/ko.json");
 const NOW = new Date().toISOString();
 const json = JSON.stringify;
 const WEB = join(ROOT, "app/web-next");
-const row = (o: Record<string, unknown> = {}) => ({ id: "r1", roleFamily: "생산", grade: "과장", headcountByYear: [10, 10, 10], avgAnnualBaseSalaryKrwM: 60, salaryIncreaseRatePct: 0, onCostRatePct: 20, ...o });
+const row = (o: Record<string, unknown> = {}) => ({
+  id: "r1",
+  roleFamily: "생산",
+  grade: "과장",
+  headcountByYear: [10, 10, 10],
+  avgAnnualBaseSalaryKrwM: 60,
+  salaryIncreaseRatePct: 0,
+  onCostRatePct: 20,
+  ...o,
+});
 const plan = (rows: unknown[], o: Record<string, unknown> = {}) => ({ source: "staffing_plan", rows, ...o });
 const norm = (p: unknown, h = 3) => sp.normalizeStaffingPlanEntry(p, h);
-const okPlan = (rows: unknown[], h = 3, o: Record<string, unknown> = {}) => { const v = norm(plan(rows, o), h); if (!v.ok) throw new Error(v.message); return v.entry; };
+const okPlan = (rows: unknown[], h = 3, o: Record<string, unknown> = {}) => {
+  const v = norm(plan(rows, o), h);
+  if (!v.ok) throw new Error(v.message);
+  return v.entry;
+};
 
 describe("validation table", () => {
   const bad: Array<[string, unknown[], Record<string, unknown>, RegExp]> = [
@@ -55,8 +68,15 @@ describe("validation table", () => {
     ["attrition > 100", [row()], { attritionBackfillPct: 101 }, /attrition backfill rate/],
     ["non-object row", ["x"], {}, /malformed/],
   ];
-  for (const [name, rows, o, re] of bad) test(`rejects ${name}`, () => { const v = norm(plan(rows, o)); expect(v.ok).toBe(false); if (!v.ok) expect(v.message).toMatch(re); });
-  test("rejects more than 100 rows", () => { expect(norm(plan(Array.from({ length: 101 }, (_, i) => row({ id: `x${i}` })))).ok).toBe(false); });
+  for (const [name, rows, o, re] of bad)
+    test(`rejects ${name}`, () => {
+      const v = norm(plan(rows, o));
+      expect(v.ok).toBe(false);
+      if (!v.ok) expect(v.message).toMatch(re);
+    });
+  test("rejects more than 100 rows", () => {
+    expect(norm(plan(Array.from({ length: 101 }, (_, i) => row({ id: `x${i}` })))).ok).toBe(false);
+  });
   test("integers: decimals round, headcount is zero-padded to the horizon", () => {
     const e = okPlan([row({ headcountByYear: [2.4], avgAnnualBaseSalaryKrwM: 59.6 })]);
     expect(e.rows[0].headcountByYear).toEqual([2, 0, 0]);
@@ -68,7 +88,9 @@ describe("validation table", () => {
     expect(e.rows[0].onCostRatePct).toBeNull();
   });
   test("PII scrub: control characters/newlines removed, 60-char cap; the schema has no name field", () => {
-    const e = okPlan([row({ roleFamily: "생산\n팀\u0000", grade: "가".repeat(80), name: "홍길동", employeeName: "김철수" })]);
+    const e = okPlan([
+      row({ roleFamily: "생산\n팀\u0000", grade: "가".repeat(80), name: "홍길동", employeeName: "김철수" }),
+    ]);
     expect(e.rows[0].roleFamily).toBe("생산 팀");
     expect(e.rows[0].grade).toHaveLength(60);
     expect(JSON.stringify(e)).not.toContain("홍길동");
@@ -78,7 +100,9 @@ describe("validation table", () => {
 
 describe("cost math", () => {
   test("headcount x salary x (1+inc)^(y-1) x (1+on-cost), 2-decimal rounding", () => {
-    const e = okPlan([row({ headcountByYear: [10, 10, 10], avgAnnualBaseSalaryKrwM: 60, salaryIncreaseRatePct: 5, onCostRatePct: 20 })]);
+    const e = okPlan([
+      row({ headcountByYear: [10, 10, 10], avgAnnualBaseSalaryKrwM: 60, salaryIncreaseRatePct: 5, onCostRatePct: 20 }),
+    ]);
     const v = sp.staffingPlanView(e, 3);
     expect(v.costByYear).toEqual([720, 756, 793.8]);
     expect(v.totalKrwM).toBe(2269.8);
@@ -86,7 +110,9 @@ describe("cost math", () => {
     expect(v.avgHeadcount).toBe(10);
   });
   test("compounding rounds per cell, not on the total", () => {
-    const e = okPlan([row({ headcountByYear: [3, 3, 3], avgAnnualBaseSalaryKrwM: 33, salaryIncreaseRatePct: 3, onCostRatePct: 17 })]);
+    const e = okPlan([
+      row({ headcountByYear: [3, 3, 3], avgAnnualBaseSalaryKrwM: 33, salaryIncreaseRatePct: 3, onCostRatePct: 17 }),
+    ]);
     const v = sp.staffingPlanView(e, 3);
     expect(v.costByYear).toEqual([115.83, 119.3, 122.88]);
   });
@@ -95,7 +121,11 @@ describe("cost math", () => {
     expect(sp.staffingPlanView(e, 3).costByYear).toEqual([0, 720, 0]);
   });
   test("row without salary or on-cost is excluded and flagged, never costed at zero", () => {
-    const e = okPlan([row({ id: "a" }), row({ id: "b", avgAnnualBaseSalaryKrwM: null }), row({ id: "c", onCostRatePct: null })]);
+    const e = okPlan([
+      row({ id: "a" }),
+      row({ id: "b", avgAnnualBaseSalaryKrwM: null }),
+      row({ id: "c", onCostRatePct: null }),
+    ]);
     const v = sp.staffingPlanView(e, 3);
     expect(v.totalKrwM).toBe(2160); // only row a: 10 x 60 x 1.2 x 3
     expect(v.rows[1].costByYear).toEqual([null, null, null]);
@@ -114,8 +144,21 @@ describe("cost math", () => {
 });
 
 describe("totals and summary integration", () => {
-  const view = { lines: [], orphans: [], totals: { capabilityKrwM: 0, reflectedKrwM: 0, reflectedCount: 0, needsRejudgeCount: 0 } } as any;
-  const manualLabor = { line: "본사 파견 인력", category: "labor", amount: 100, amountUnit: "krw_m", amountUnitConfirmed: true, amountKrwM: 100, currency: "KRW", period: "lumpsum" };
+  const view = {
+    lines: [],
+    orphans: [],
+    totals: { capabilityKrwM: 0, reflectedKrwM: 0, reflectedCount: 0, needsRejudgeCount: 0 },
+  } as any;
+  const manualLabor = {
+    line: "본사 파견 인력",
+    category: "labor",
+    amount: 100,
+    amountUnit: "krw_m",
+    amountUnitConfirmed: true,
+    amountKrwM: 100,
+    currency: "KRW",
+    period: "lumpsum",
+  };
   test("staffing labor adds to grand total once; manual lines are untouched", () => {
     const e = okPlan([row({ recruitingOneOffKrwM: 10 })]);
     const without = cl.investmentTotals(view, new Set(), [manualLabor]);
@@ -161,9 +204,22 @@ describe("duplicate guard", () => {
 
 describe("meta entry in stored lines (pure normalizer)", () => {
   const actor = { userId: "u", at: NOW };
-  const manual = { line: "임대료", category: "opex", amount: 5, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "yearly" };
+  const manual = {
+    line: "임대료",
+    category: "opex",
+    amount: 5,
+    amountUnit: "krw_m",
+    amountUnitConfirmed: true,
+    currency: "KRW",
+    period: "yearly",
+  };
   test("kept once, stamped, never turned into a manual line", () => {
-    const r = cl.normalizeBusinessCaseLines([{ source: "plan_meta", horizonYears: 3 }, plan([row()]), plan([row({ id: "dup" })]), manual], [], null, actor);
+    const r = cl.normalizeBusinessCaseLines(
+      [{ source: "plan_meta", horizonYears: 3 }, plan([row()]), plan([row({ id: "dup" })]), manual],
+      [],
+      null,
+      actor,
+    );
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.lines.filter(sp.isStaffingPlanEntry)).toHaveLength(1);
@@ -171,15 +227,32 @@ describe("meta entry in stored lines (pure normalizer)", () => {
     expect(r.lines).toHaveLength(3);
   });
   test("an invalid row fails the whole save with a precise message", () => {
-    const r = cl.normalizeBusinessCaseLines([{ source: "plan_meta", horizonYears: 3 }, plan([row({ grade: "" })])], [], null, actor);
+    const r = cl.normalizeBusinessCaseLines(
+      [{ source: "plan_meta", horizonYears: 3 }, plan([row({ grade: "" })])],
+      [],
+      null,
+      actor,
+    );
     expect(r.ok).toBe(false);
-    if (!r.ok) { expect(r.error.code).toBe("invalid_request"); expect(r.error.message).toContain("Row 1: enter the grade"); }
+    if (!r.ok) {
+      expect(r.error.code).toBe("invalid_request");
+      expect(r.error.message).toContain("Row 1: enter the grade");
+    }
   });
   test("lines without the plan keep the stored one; an explicit empty-rows save clears it", () => {
-    const stored = [{ source: "plan_meta", horizonYears: 3 }, { ...okPlan([row()]), updatedAt: NOW, updatedBy: "u" }, manual];
+    const stored = [
+      { source: "plan_meta", horizonYears: 3 },
+      { ...okPlan([row()]), updatedAt: NOW, updatedBy: "u" },
+      manual,
+    ];
     const keep = cl.normalizeBusinessCaseLines([{ source: "plan_meta", horizonYears: 3 }, manual], [], stored, actor);
     expect(keep.ok && keep.lines.some(sp.isStaffingPlanEntry)).toBe(true);
-    const clear = cl.normalizeBusinessCaseLines([{ source: "plan_meta", horizonYears: 3 }, plan([]), manual], [], stored, actor);
+    const clear = cl.normalizeBusinessCaseLines(
+      [{ source: "plan_meta", horizonYears: 3 }, plan([]), manual],
+      [],
+      stored,
+      actor,
+    );
     expect(clear.ok && (clear.lines.find(sp.isStaffingPlanEntry) as any).rows).toEqual([]);
   });
   test("promotion split ignores the staffing entry (S8 hand-off is slice 2)", () => {
@@ -194,20 +267,46 @@ describe("routes: partial saves, masking, audit", () => {
   let lead = "";
   let viewer = "";
   let oppId = "";
-  const login = async (u: string) => ((await nextRequest("/api/auth/login", { method: "POST", body: json({ userId: u, password: `pw-${u}-12345` }) })).headers.getSetCookie()[0] ?? "").split(";")[0];
-  const post = (body: unknown, cookie = lead) => nextRequest(`/api/greenfield/${oppId}`, { method: "POST", headers: { cookie }, body: json(body) });
-  const get = async (cookie = lead) => ((await (await nextRequest(`/api/greenfield/${oppId}`, { headers: { cookie } })).json()) as any).data;
-  const stored = (): any[] => JSON.parse((db.query("SELECT business_case_lines_json j FROM greenfield_assessment WHERE opportunity_id = ?").get(oppId) as { j: string }).j);
+  const login = async (u: string) =>
+    (
+      (
+        await nextRequest("/api/auth/login", { method: "POST", body: json({ userId: u, password: `pw-${u}-12345` }) })
+      ).headers.getSetCookie()[0] ?? ""
+    ).split(";")[0];
+  const post = (body: unknown, cookie = lead) =>
+    nextRequest(`/api/greenfield/${oppId}`, { method: "POST", headers: { cookie }, body: json(body) });
+  const get = async (cookie = lead) =>
+    ((await (await nextRequest(`/api/greenfield/${oppId}`, { headers: { cookie } })).json()) as any).data;
+  const stored = (): any[] =>
+    JSON.parse(
+      (
+        db
+          .query("SELECT business_case_lines_json j FROM greenfield_assessment WHERE opportunity_id = ?")
+          .get(oppId) as { j: string }
+      ).j,
+    );
   const META = { source: "plan_meta", horizonYears: 3 };
-  const manual = { line: "임대료", category: "opex", amount: 5, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "yearly" };
+  const manual = {
+    line: "임대료",
+    category: "opex",
+    amount: 5,
+    amountUnit: "krw_m",
+    amountUnitConfirmed: true,
+    currency: "KRW",
+    period: "yearly",
+  };
   // Volatile tokens in server output — ISO timestamps and ULIDs — can contain a numeric sentinel's
   // digits by chance (the ".777Z" millisecond field flaked the raw-JSON check once per ~1000 runs,
   // and a ULID's base32 chars can spell a short digit run too). Scrub them so a match can only mean
   // a genuine salary leak — the same discipline as the detail strip below.
-  const scrubVolatile = (s: string) => s.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, "").replace(/[0-9A-Z]{26}/g, "");
+  const scrubVolatile = (s: string) =>
+    s.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, "").replace(/[0-9A-Z]{26}/g, "");
 
   beforeAll(async () => {
-    for (const [u, role] of [[LEAD, "analyst"], [VIEW, "viewer"]] as const) {
+    for (const [u, role] of [
+      [LEAD, "analyst"],
+      [VIEW, "viewer"],
+    ] as const) {
       await createUser(db, { userId: u, role, password: `pw-${u}-12345`, createdBy: "test", now: NOW });
       approveUser(db, { userId: u, approvedBy: "test", now: NOW });
     }
@@ -215,12 +314,31 @@ describe("routes: partial saves, masking, audit", () => {
     lead = await login(LEAD);
     viewer = await login(VIEW);
     oppId = ulid();
-    db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [oppId, "인력 계획 기회", "산업", "selected", LEAD, NOW]);
-    db.run("INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, rationale, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)", [ulid(), oppId, "[진출방식] build*\n근거", "test", LEAD, NOW, NOW]);
+    db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+      oppId,
+      "인력 계획 기회",
+      "산업",
+      "selected",
+      LEAD,
+      NOW,
+    ]);
+    db.run(
+      "INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, rationale, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+      [ulid(), oppId, "[진출방식] build*\n근거", "test", LEAD, NOW, NOW],
+    );
   });
 
   test("staffing save stores the entry, returns it with a server view, and audits without salary values", async () => {
-    const res = await post({ business_case_lines: [META, plan([row({ avgAnnualBaseSalaryKrwM: 777, onCostRatePct: 33, salarySource: "내부 추정" })], { startYear: 1, endYear: 3 }), manual] });
+    const res = await post({
+      business_case_lines: [
+        META,
+        plan([row({ avgAnnualBaseSalaryKrwM: 777, onCostRatePct: 33, salarySource: "내부 추정" })], {
+          startYear: 1,
+          endYear: 3,
+        }),
+        manual,
+      ],
+    });
     expect(res.status).toBe(200);
     const lines = stored();
     expect(lines.filter(sp.isStaffingPlanEntry)).toHaveLength(1);
@@ -228,12 +346,18 @@ describe("routes: partial saves, masking, audit", () => {
     const d = await get();
     expect(d.staffing_plan_masked).toBe(false);
     expect(d.staffing_plan_view.totalKrwM).toBe(Math.round(10 * 777 * 1.33 * 3 * 100) / 100);
-    const audit = db.query("SELECT actor_user_id AS actor, action, target FROM audit_log WHERE action = 'staffing_plan.updated'").all() as Array<{ actor: string; target: string }>;
+    const audit = db
+      .query("SELECT actor_user_id AS actor, action, target FROM audit_log WHERE action = 'staffing_plan.updated'")
+      .all() as Array<{ actor: string; target: string }>;
     expect(audit).toHaveLength(1);
     expect(audit[0].actor).toBe(LEAD);
     // The target is "<opportunity ulid>#<hash>": strip those random id/hash parts so a salary or rate value
     // can never match by chance inside a random id (the earlier check flaked on "33" inside a ULID).
-    const detail = audit[0].target.split("#").slice(1).join("#").replace(/[0-9a-f]{8,}/gi, "");
+    const detail = audit[0].target
+      .split("#")
+      .slice(1)
+      .join("#")
+      .replace(/[0-9a-f]{8,}/gi, "");
     for (const v of ["777", "33", "내부 추정"]) expect(detail).not.toContain(v);
     expect(audit[0].target).not.toContain("내부 추정");
     expect(scrubVolatile(audit[0].target)).not.toContain("777");
@@ -243,17 +367,31 @@ describe("routes: partial saves, masking, audit", () => {
     expect((await post({ business_case_lines: [META, manual] })).status).toBe(200);
     expect(stored().filter(sp.isStaffingPlanEntry)).toHaveLength(1);
     const kept = stored().find(sp.isStaffingPlanEntry) as StaffingPlanEntry;
-    expect((await post({ business_case_lines: [META, plan(kept.rows, { startYear: 1, endYear: 3 }), manual] })).status).toBe(200);
-    expect((db.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'staffing_plan.updated'").get() as { n: number }).n).toBe(1);
+    expect(
+      (await post({ business_case_lines: [META, plan(kept.rows, { startYear: 1, endYear: 3 }), manual] })).status,
+    ).toBe(200);
+    expect(
+      (db.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'staffing_plan.updated'").get() as { n: number }).n,
+    ).toBe(1);
   });
 
   test("a staffing change keeps the manual lines and entry_strategy; a changed plan audits again", async () => {
     const kept = stored().find(sp.isStaffingPlanEntry) as StaffingPlanEntry;
     const rows = [...kept.rows, row({ id: "r2", roleFamily: "영업", grade: "사원", headcountByYear: [2, 2, 2] })];
-    expect((await post({ business_case_lines: [META, plan(rows, { startYear: 1, endYear: 3 }), manual] })).status).toBe(200);
+    expect((await post({ business_case_lines: [META, plan(rows, { startYear: 1, endYear: 3 }), manual] })).status).toBe(
+      200,
+    );
     expect(stored().filter((l) => !sp.isStaffingPlanEntry(l) && l.source !== "plan_meta")).toHaveLength(1);
-    expect((db.query("SELECT entry_strategy e FROM greenfield_assessment WHERE opportunity_id = ?").get(oppId) as { e: string }).e).toContain("build");
-    expect((db.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'staffing_plan.updated'").get() as { n: number }).n).toBe(2);
+    expect(
+      (
+        db.query("SELECT entry_strategy e FROM greenfield_assessment WHERE opportunity_id = ?").get(oppId) as {
+          e: string;
+        }
+      ).e,
+    ).toContain("build");
+    expect(
+      (db.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'staffing_plan.updated'").get() as { n: number }).n,
+    ).toBe(2);
   });
 
   test("invalid rows are a 400 with the precise message; nothing is stored", async () => {
@@ -296,9 +434,21 @@ describe("S5 UI structure (source)", () => {
   });
   test("grid, + 행 추가, delete, canAct gating and the masked cell", () => {
     // i18n: section copy resolves through the catalog — pin the key call sites and structural testids.
-    for (const s of ['t("staffingPlan")', 't("addRow")', 't("averageSalaryKrwMillions")', 't("upliftRate")', 't("hiringCostKrwMillions")', 'tc("needsCheck")', 't("annualAverage")', "staffing-masked-cell", 't("noViewPermission")', "aria-expanded"]) expect(sec).toContain(s);
+    for (const s of [
+      't("staffingPlan")',
+      't("addRow")',
+      't("averageSalaryKrwMillions")',
+      't("upliftRate")',
+      't("hiringCostKrwMillions")',
+      'tc("needsCheck")',
+      't("annualAverage")',
+      "staffing-masked-cell",
+      't("noViewPermission")',
+      "aria-expanded",
+    ])
+      expect(sec).toContain(s);
     expect(sec).toContain("disabled={disabled}");
-    expect(sec).toContain("masked ? mask");
+    expect(sec).toMatch(/masked \?\s*\(?\s*mask/);
     // The keys resolve to the original Korean labels in the ko master catalog.
     expect(koCatalog.stages.s5.staffingPlan.averageSalaryKrwMillions).toBe("평균 연봉(백만원)");
     expect(koCatalog.stages.s5.staffingPlan.upliftRate).toBe("가산율(%)");

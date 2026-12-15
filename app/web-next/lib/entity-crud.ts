@@ -89,28 +89,24 @@ export function updateEntity(
   if (errors.length > 0) return { error: errors.join(" ") };
   if (cols.length === 0) return { error: "No editable fields supplied." };
   const projectCol = spec.projectColumn ?? "project_id";
-  const owned = db
-    .query(`SELECT id FROM ${spec.table} WHERE id = ? AND ${projectCol} = ?`)
-    .get(rowId, crud.projectId);
+  const owned = db.query(`SELECT id FROM ${spec.table} WHERE id = ? AND ${projectCol} = ?`).get(rowId, crud.projectId);
   if (!owned) return { error: "not_found" };
   const now = new Date().toISOString();
-  db.run(
-    `UPDATE ${spec.table} SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`,
-    [...vals, rowId],
-  );
+  db.run(`UPDATE ${spec.table} SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`, [...vals, rowId]);
   appendAudit(db, { actor: crud.actor, action: `${spec.table}_update`, target: `${crud.projectNo}:${rowId}`, now });
   return { ok: true };
 }
 
-export function deleteEntity(
-  spec: EntitySpec,
-  crud: CrudContext,
-  rowId: string,
-): { ok: true } | { error: string } {
+export function deleteEntity(spec: EntitySpec, crud: CrudContext, rowId: string): { ok: true } | { error: string } {
   const db = getDb();
   const projectCol = spec.projectColumn ?? "project_id";
   const res = db.run(`DELETE FROM ${spec.table} WHERE id = ? AND ${projectCol} = ?`, [rowId, crud.projectId]);
   if (res.changes === 0) return { error: "not_found" };
-  appendAudit(db, { actor: crud.actor, action: `${spec.table}_delete`, target: `${crud.projectNo}:${rowId}`, now: new Date().toISOString() });
+  appendAudit(db, {
+    actor: crud.actor,
+    action: `${spec.table}_delete`,
+    target: `${crud.projectNo}:${rowId}`,
+    now: new Date().toISOString(),
+  });
   return { ok: true };
 }

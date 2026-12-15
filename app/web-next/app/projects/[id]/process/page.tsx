@@ -74,7 +74,15 @@ const GATES_BY_STAGE: Record<string, string[]> = {
 /** The flow spec lists required artifacts as Korean prose (not record keys); only unmapped non-prose tokens fall back to the placeholder. */
 const isProseRequirement = (k: string): boolean => /[\uAC00-\uD7A3]/.test(k);
 
-function StageList({ stages, gateStatus, awaiting = [] }: { stages: StageView[]; gateStatus: Record<string, string>; awaiting?: string[] }) {
+function StageList({
+  stages,
+  gateStatus,
+  awaiting = [],
+}: {
+  stages: StageView[];
+  gateStatus: Record<string, string>;
+  awaiting?: string[];
+}) {
   const tr = useTranslations();
   const ti = useTranslations("components.gateIntegrity");
   const t = useTranslations("pages.projects.process");
@@ -82,15 +90,30 @@ function StageList({ stages, gateStatus, awaiting = [] }: { stages: StageView[];
     <ol className="mt-2 space-y-1">
       {stages.map((s) => (
         <li key={s.id} className="flex flex-wrap items-start gap-2 text-[length:var(--fs-body)]">
-          <span className={`status-chip ${STATUS_CLASS[s.status]} whitespace-nowrap justify-center`}>{tr(STAGE_STATUS_KEY[s.status] ?? s.status)}</span>
+          <span className={`status-chip ${STATUS_CLASS[s.status]} whitespace-nowrap justify-center`}>
+            {tr(STAGE_STATUS_KEY[s.status] ?? s.status)}
+          </span>
           <span className="w-8 font-semibold tabular-nums">{s.id}</span>
           <span className="flex-1 min-w-0">
             {s.name}
             {s.status === "current" && s.requiredArtifacts.length > 0 && (
               <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                {t("requiredPrefix")}{s.requiredArtifacts.map((k) => (RECORD_KEY[k] ? tr(RECORD_KEY[k]) : isProseRequirement(k) ? localizeBlocker(tr, k, s.id) : tr("common.unclassified"))).join(", ")}
+                {t("requiredPrefix")}
+                {s.requiredArtifacts
+                  .map((k) =>
+                    RECORD_KEY[k]
+                      ? tr(RECORD_KEY[k])
+                      : isProseRequirement(k)
+                        ? localizeBlocker(tr, k, s.id)
+                        : tr("common.unclassified"),
+                  )
+                  .join(", ")}
                 {s.requiredArtifacts.some((k) => !RECORD_KEY[k] && !isProseRequirement(k)) && (
-                  <RawKey parts={s.requiredArtifacts.filter((k) => !RECORD_KEY[k] && !isProseRequirement(k)).map((k) => ({ label: "", raw: k, isFallback: true }))} />
+                  <RawKey
+                    parts={s.requiredArtifacts
+                      .filter((k) => !RECORD_KEY[k] && !isProseRequirement(k))
+                      .map((k) => ({ label: "", raw: k, isFallback: true }))}
+                  />
                 )}
               </span>
             )}
@@ -107,7 +130,12 @@ function StageList({ stages, gateStatus, awaiting = [] }: { stages: StageView[];
                   >
                     {t("gateChip", { gate: tr(GATE_LABEL_KEY[g] ?? g) })}
                     {decision ? ` · ${tr(DECISION_LABEL_KEY[decision] ?? decision)}` : ""}
-                    {awaiting.includes(g) && <span data-testid="process-awaiting-countersign"> · <span aria-hidden="true">◐</span> {ti("awaiting")}</span>}
+                    {awaiting.includes(g) && (
+                      <span data-testid="process-awaiting-countersign">
+                        {" "}
+                        · <span aria-hidden="true">◐</span> {ti("awaiting")}
+                      </span>
+                    )}
                   </span>
                 );
               })}
@@ -130,14 +158,32 @@ export default function ProjectProcessPage() {
 
   const load = useCallback(() => {
     if (!projectId) return;
-    api.get<ProcessView>(`/api/projects/${encodeURIComponent(projectId)}/process`)
-      .then((r) => { setData(r.data); setError(null); })
+    api
+      .get<ProcessView>(`/api/projects/${encodeURIComponent(projectId)}/process`)
+      .then((r) => {
+        setData(r.data);
+        setError(null);
+      })
       .catch((e) => setError(e instanceof Error ? e.message : t("loadFailed")));
   }, [projectId]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  if (error) return <main className="p-6"><p role="alert" className="text-[color:var(--red-fg)]">{error}</p></main>;
-  if (!data) return <main className="p-6"><p role="status">{tc("loading")}</p></main>;
+  if (error)
+    return (
+      <main className="p-6">
+        <p role="alert" className="text-[color:var(--red-fg)]">
+          {error}
+        </p>
+      </main>
+    );
+  if (!data)
+    return (
+      <main className="p-6">
+        <p role="status">{tc("loading")}</p>
+      </main>
+    );
 
   const stagesWithGates = data.stages.map((s) => ({
     ...s,
@@ -161,9 +207,19 @@ export default function ProjectProcessPage() {
         <PageHeader title={t("pageHeading", { project: data.project.project_no ?? data.project.id })} />
         {data.track && (
           <div className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-            {t("trackLine", { track: resolveLabelTokens(trackKeysText(data.track, data.subTrack), tr), current: stageNameOf(data.currentStage), next: stageNameOf(data.nextStage) })}
+            {t("trackLine", {
+              track: resolveLabelTokens(trackKeysText(data.track, data.subTrack), tr),
+              current: stageNameOf(data.currentStage),
+              next: stageNameOf(data.nextStage),
+            })}
             {data.terminated && t("killSuffix")}
-            <RawKey parts={trackKeyParts(data.track, data.subTrack).map((p2) => ({ label: "", raw: p2.raw, isFallback: p2.key === null }))} />
+            <RawKey
+              parts={trackKeyParts(data.track, data.subTrack).map((p2) => ({
+                label: "",
+                raw: p2.raw,
+                isFallback: p2.key === null,
+              }))}
+            />
           </div>
         )}
       </header>
@@ -172,7 +228,9 @@ export default function ProjectProcessPage() {
         <section aria-label={t("blockersHeading")} className="market-section">
           <h2 className=" font-semibold mb-1">{t("blockersHeading")}</h2>
           <ul className="sizing-note-list text-[length:var(--fs-body)]">
-            {data.blockers.map((b, i) => <li key={i}>{localizeBlocker(tr, b)}</li>)}
+            {data.blockers.map((b, i) => (
+              <li key={i}>{localizeBlocker(tr, b)}</li>
+            ))}
           </ul>
         </section>
       )}
@@ -185,7 +243,13 @@ export default function ProjectProcessPage() {
       {data.opportunity && (
         <section aria-label={t("opportunityStagesAria")} className="market-section">
           <h2 className=" font-semibold">
-            {t("opportunityStagesHeading")} <a className="text-[color:var(--accent)] underline text-[length:var(--fs-caption)]" href={dealStageHref(data.opportunity.id, opportunityStages?.find((s) => s.status === "current")?.id)}>{t("opportunityLink")}</a>
+            {t("opportunityStagesHeading")}{" "}
+            <a
+              className="text-[color:var(--accent)] underline text-[length:var(--fs-caption)]"
+              href={dealStageHref(data.opportunity.id, opportunityStages?.find((s) => s.status === "current")?.id)}
+            >
+              {t("opportunityLink")}
+            </a>
           </h2>
           <StageList stages={opportunityStages ?? []} gateStatus={data.opportunity.gateStatus} />
         </section>

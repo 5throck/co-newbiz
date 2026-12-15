@@ -19,7 +19,11 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "The gate snapshot supports recording a decision and requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden(
+      "role_required",
+      "The gate snapshot supports recording a decision and requires the analyst role or higher.",
+    );
   const { id } = await params;
   const url = new URL(request.url);
   const gate = url.searchParams.get("gate")?.trim() ?? "";
@@ -28,6 +32,13 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   }
   if (!visibleProject(ctx, id)) return notFound();
   const briefId = url.searchParams.get("brief_id")?.trim() || null;
-  const built = previewGateSnapshot({ entityType: "project", entityId: id, gate, actor: ctx.userId, briefId, db: getDb() });
+  const built = previewGateSnapshot({
+    entityType: "project",
+    entityId: id,
+    gate,
+    actor: ctx.userId,
+    briefId,
+    db: getDb(),
+  });
   return ok({ gate, snapshot_hash: built.hash, snapshot: built.snapshot, cached: built.cached, legacy: false });
 });

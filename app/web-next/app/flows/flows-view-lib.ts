@@ -210,8 +210,12 @@ export function fmtSeconds(ms: number | null | undefined): string {
 }
 
 /** 토큰 합계 — input+output+cache_read+cache_write (llm-rollup TOKENS_TOTAL 규약). */
-export function totalTokens(row: Pick<LlmCallRow, "input_tokens" | "output_tokens" | "cache_read_tokens" | "cache_write_tokens">): number {
-  return (row.input_tokens ?? 0) + (row.output_tokens ?? 0) + (row.cache_read_tokens ?? 0) + (row.cache_write_tokens ?? 0);
+export function totalTokens(
+  row: Pick<LlmCallRow, "input_tokens" | "output_tokens" | "cache_read_tokens" | "cache_write_tokens">,
+): number {
+  return (
+    (row.input_tokens ?? 0) + (row.output_tokens ?? 0) + (row.cache_read_tokens ?? 0) + (row.cache_write_tokens ?? 0)
+  );
 }
 
 /** 런 레저 차트 주축(호출 수) 상한 — 스택 최댓값에서 결정적으로 유도한다(2026-10-25
@@ -281,13 +285,18 @@ export function truncateToWidth(s: string, fontSize: number, maxWidth: number): 
 // ── 상태 칩 (A5: 색 단독 금지 — 아이콘+텍스트 병기) ───────────────────────
 // i18n (design 2026-10-23-i18n-ui-adoption): 칩 문구는 catalog 키로 방출하고
 // 화면에서 tr(key)로 풀어 쓴다. 미지 값은 key=null + label=원문 폴백.
-export interface ChipView { key: string | null; label: string; cls: string }
+export interface ChipView {
+  key: string | null;
+  label: string;
+  cls: string;
+}
 
 export const RUN_STATUS_OK = new Set(["succeeded", "completed", "complete", "ok", "running", "in_progress", "pending"]);
 
 export function runStatusChip(status: string): ChipView {
   if (status === "failed") return { key: "pages.flows.chips.runFailed", label: "", cls: "status-chip status-rejected" };
-  if (RUN_STATUS_OK.has(status)) return { key: "pages.flows.chips.runSuccess", label: "", cls: "status-chip status-approved" };
+  if (RUN_STATUS_OK.has(status))
+    return { key: "pages.flows.chips.runSuccess", label: "", cls: "status-chip status-approved" };
   return { key: null, label: status, cls: "status-chip status-not-started" };
 }
 
@@ -295,7 +304,8 @@ export function runStatusChip(status: string): ChipView {
  *  3값(카탈로그/규칙/AI 폴백) 구분은 불가능하다(구현 편차 #4): synthesis=결정론,
  *  llm+matched=카탈로그, llm+unmatched=카탈로그 외. */
 export function classifiedByChip(row: Pick<LlmCallRow, "source" | "catalogMatched">): { key: string; cls: string } {
-  if (row.source === "synthesis") return { key: "pages.flows.chips.deterministic", cls: "status-chip status-not-started" };
+  if (row.source === "synthesis")
+    return { key: "pages.flows.chips.deterministic", cls: "status-chip status-not-started" };
   if (row.catalogMatched) return { key: "pages.flows.chips.catalog", cls: "status-chip status-not-started" };
   return { key: "pages.flows.chips.offCatalog", cls: "status-chip status-in-progress" };
 }
@@ -404,8 +414,10 @@ export const DRY_RUN_DISCLOSURE_KEY = "pages.flows.dryRunSession.disclosure";
 
 /** 세션 상태 칩 — active는 아직 실행 전이라 "편집 중"(§6.1 상태 칩 어휘). */
 export function sessionStatusChip(status: string): ChipView {
-  if (status === "active") return { key: "pages.flows.chips.sessionEditing", label: "", cls: "status-chip status-in-progress" };
-  if (status === "closed") return { key: "pages.flows.chips.sessionDone", label: "", cls: "status-chip status-approved" };
+  if (status === "active")
+    return { key: "pages.flows.chips.sessionEditing", label: "", cls: "status-chip status-in-progress" };
+  if (status === "closed")
+    return { key: "pages.flows.chips.sessionDone", label: "", cls: "status-chip status-approved" };
   return { key: null, label: status, cls: "status-chip status-not-started" };
 }
 
@@ -445,9 +457,19 @@ export function expiryChip(
   const hours = (t - nowMs) / 3600_000;
   if (hours > 72) return null;
   if (hours <= 0) {
-    return { key: "pages.flows.chips.expired", cls: "status-chip status-rejected", titleKey: "pages.flows.chips.expiredTitle", titleParams: { p1: fmtDateTime(expiresAt) } };
+    return {
+      key: "pages.flows.chips.expired",
+      cls: "status-chip status-rejected",
+      titleKey: "pages.flows.chips.expiredTitle",
+      titleParams: { p1: fmtDateTime(expiresAt) },
+    };
   }
-  return { key: "pages.flows.chips.expiringSoon", cls: "status-chip status-amber", titleKey: "pages.flows.chips.expiringSoonTitle", titleParams: { p1: fmtDateTime(expiresAt) } };
+  return {
+    key: "pages.flows.chips.expiringSoon",
+    cls: "status-chip status-amber",
+    titleKey: "pages.flows.chips.expiringSoonTitle",
+    titleParams: { p1: fmtDateTime(expiresAt) },
+  };
 }
 
 /** 실행 전 비용 확인용 추정(화면 설계 §6.2). Row 5 API는 실행 시점 재조회용

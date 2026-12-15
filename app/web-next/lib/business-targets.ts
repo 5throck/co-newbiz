@@ -19,7 +19,15 @@ import {
 } from "./business-targets-format.ts";
 import type { MetricPreset, TargetDirection, TargetUnit } from "./business-targets-format.ts";
 
-export { CUSTOM_METRIC_KEY, METRIC_PRESETS, formatDirectionLabel, formatTargetValue, parseDirection, parseTargetValue, presetFor };
+export {
+  CUSTOM_METRIC_KEY,
+  METRIC_PRESETS,
+  formatDirectionLabel,
+  formatTargetValue,
+  parseDirection,
+  parseTargetValue,
+  presetFor,
+};
 export type { MetricPreset, TargetDirection, TargetUnit };
 
 export interface BusinessTargetRow {
@@ -108,9 +116,21 @@ export function resolveBusinessTargets(groupId: string, memberId: string | null)
   for (const [, slot] of byKey) {
     if (slot.affiliate) {
       const shadowed: ShadowedTarget[] = slot.group ? [{ source: "group", row: slot.group }] : [];
-      resolved.push({ row: slot.affiliate, source: "affiliate", shadowed, overridden: slot.group ?? null, source_name: slot.affiliate.member_name ?? undefined });
+      resolved.push({
+        row: slot.affiliate,
+        source: "affiliate",
+        shadowed,
+        overridden: slot.group ?? null,
+        source_name: slot.affiliate.member_name ?? undefined,
+      });
     } else if (slot.group) {
-      resolved.push({ row: slot.group, source: "group", shadowed: [], overridden: null, source_name: slot.group.group_name });
+      resolved.push({
+        row: slot.group,
+        source: "group",
+        shadowed: [],
+        overridden: null,
+        source_name: slot.group.group_name,
+      });
     }
   }
   return resolved;
@@ -146,28 +166,40 @@ export function projectTargetScope(projectId: string): ProjectTargetScope | null
        ORDER BY (m.dart_corp_code IS NOT NULL AND m.dart_corp_code = c.dart_corp_code) DESC
        LIMIT 1`,
     )
-    .get(projectId) as
-      | { member_id: string; member_name: string; group_id: string; group_name: string }
-      | undefined;
+    .get(projectId) as { member_id: string; member_name: string; group_id: string; group_name: string } | undefined;
   if (linked) {
-    return { groupId: linked.group_id, groupName: linked.group_name, memberId: linked.member_id, memberName: linked.member_name };
+    return {
+      groupId: linked.group_id,
+      groupName: linked.group_name,
+      memberId: linked.member_id,
+      memberName: linked.member_name,
+    };
   }
   // Single-group deployment: group-common standards apply without a company link.
-  const groups = db.query("SELECT id, name FROM company_group WHERE deleted_at IS NULL").all() as Array<{ id: string; name: string }>;
-  if (groups.length === 1) return { groupId: groups[0].id, groupName: groups[0].name, memberId: null, memberName: null };
+  const groups = db.query("SELECT id, name FROM company_group WHERE deleted_at IS NULL").all() as Array<{
+    id: string;
+    name: string;
+  }>;
+  if (groups.length === 1)
+    return { groupId: groups[0].id, groupName: groups[0].name, memberId: null, memberName: null };
   return null;
 }
 
 /** Project goals > affiliate standard > group standard, per metric (ADR-0159).
  * Project goals apply even when the standards scope is unresolved (scope null);
  * the standards merge in only when `projectTargetScope` resolves. */
-export function resolveProjectTargets(projectId: string): { scope: ProjectTargetScope | null; resolved: ResolvedTarget[] } {
+export function resolveProjectTargets(projectId: string): {
+  scope: ProjectTargetScope | null;
+  resolved: ResolvedTarget[];
+} {
   const scope = projectTargetScope(projectId);
   const standards = scope ? resolveBusinessTargets(scope.groupId, scope.memberId) : [];
   const goals = listProjectGoals(projectId);
   if (goals.length === 0) return { scope, resolved: standards };
 
-  const proj = getDb().query("SELECT COALESCE(project_name, project_no) AS name FROM md_project WHERE id = ?").get(projectId) as { name: string } | null;
+  const proj = getDb()
+    .query("SELECT COALESCE(project_name, project_no) AS name FROM md_project WHERE id = ?")
+    .get(projectId) as { name: string } | null;
   const keyOf = (r: { metric_key: string; label: string | null }) => `${r.metric_key}\u0000${r.label ?? ""}`;
   const standardByKey = new Map(standards.map((t) => [keyOf(t.row), t]));
   const goalKeys = new Set<string>();
@@ -178,8 +210,18 @@ export function resolveProjectTargets(projectId: string): { scope: ProjectTarget
     const std = standardByKey.get(key);
     // Shadowed list mirrors precedence: the winning standard first (affiliate
     // before group), then whatever that standard itself shadowed.
-    const shadowed: ShadowedTarget[] = std ? [{ source: std.source as StandardSource, row: std.row as BusinessTargetRow }, ...std.shadowed] : [];
-    resolved.push({ row: g, source: "project", shadowed, overridden: null, source_name: proj?.name ?? projectId, rationale: g.rationale, set_by: g.created_by });
+    const shadowed: ShadowedTarget[] = std
+      ? [{ source: std.source as StandardSource, row: std.row as BusinessTargetRow }, ...std.shadowed]
+      : [];
+    resolved.push({
+      row: g,
+      source: "project",
+      shadowed,
+      overridden: null,
+      source_name: proj?.name ?? projectId,
+      rationale: g.rationale,
+      set_by: g.created_by,
+    });
   }
   for (const t of standards) if (!goalKeys.has(keyOf(t.row))) resolved.push(t);
   return { scope, resolved };
@@ -231,7 +273,10 @@ export function countGoalsBySource(entries: Array<{ source: TargetSource }>): Re
  * S8 page rendering ("y{start_year}, 성장 {growth_rate}%"). Lines starting
  * beyond the horizon contribute nothing. A line whose `end_year` has passed
  * before the final year contributes 0 (its spending window has expired). */
-export function finalYearLineAmount(line: { annual_amount_krw_m: number; start_year: number; growth_rate: number; end_year?: number | null }, horizonYears: number): number {
+export function finalYearLineAmount(
+  line: { annual_amount_krw_m: number; start_year: number; growth_rate: number; end_year?: number | null },
+  horizonYears: number,
+): number {
   if (line.start_year > horizonYears) return 0;
   if (line.end_year != null && line.end_year < horizonYears) return 0;
   const exponent = Math.max(0, horizonYears - line.start_year);
@@ -242,7 +287,10 @@ export function finalYearLineAmount(line: { annual_amount_krw_m: number; start_y
  * stays out of the margin numerator (documented in ADR-0114). `gov_rnd`
  * (government R&D grants) falls through the same way — it isn't core
  * commercial revenue either (ADR-0138). */
-export function finalYearCaseFigures(adopted: BusinessCaseView): { revenueKrwM: number | null; operatingMargin: number | null } {
+export function finalYearCaseFigures(adopted: BusinessCaseView): {
+  revenueKrwM: number | null;
+  operatingMargin: number | null;
+} {
   let revenue = 0;
   let operatingCost = 0;
   for (const line of adopted.lines) {
@@ -258,8 +306,13 @@ export function finalYearCaseFigures(adopted: BusinessCaseView): { revenueKrwM: 
  * requested scenario's p50 is missing the result is indeterminate with `missing` set. Since
  * 2026-10-28 (D4) callers pass the JUDGED case's own scenario (the adopted case, or base
  * before adoption) - never the engine-recommended one, which is usually the upside. */
-function baseCaseSim(adopted: BusinessCaseView, recommendedScenario: string | null): { npv_krw_m: number | null; irr: number | null; missing: boolean } {
-  const base = adopted.simulations.find((s) => s.percentile === "p50" && recommendedScenario != null && s.scenario === recommendedScenario);
+function baseCaseSim(
+  adopted: BusinessCaseView,
+  recommendedScenario: string | null,
+): { npv_krw_m: number | null; irr: number | null; missing: boolean } {
+  const base = adopted.simulations.find(
+    (s) => s.percentile === "p50" && recommendedScenario != null && s.scenario === recommendedScenario,
+  );
   if (!base) return { npv_krw_m: null, irr: null, missing: true };
   return { npv_krw_m: base.npv_krw_m, irr: base.irr, missing: false };
 }
@@ -277,7 +330,11 @@ interface EvalContext {
   sim: { npv_krw_m: number | null; irr: number | null; missing?: boolean };
 }
 
-function evaluateResolved(resolved: ResolvedTarget[], scope: ProjectTargetScope | null, ctx: EvalContext): TargetCheckEntry[] {
+function evaluateResolved(
+  resolved: ResolvedTarget[],
+  scope: ProjectTargetScope | null,
+  ctx: EvalContext,
+): TargetCheckEntry[] {
   const { caseCase: adoptedCase, sim } = ctx;
   const figures = adoptedCase ? finalYearCaseFigures(adoptedCase) : { revenueKrwM: null, operatingMargin: null };
 
@@ -304,23 +361,31 @@ function evaluateResolved(resolved: ResolvedTarget[], scope: ProjectTargetScope 
     } else if (row.metric_key === "revenue") {
       actual = figures.revenueKrwM;
       actual_basis = "채택 Case 최종 연도 매출 (라인 성장 복리)";
-      status = actual == null ? "indeterminate" : directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
+      status =
+        actual == null ? "indeterminate" : directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
     } else if (row.metric_key === "operating_margin") {
       actual = figures.operatingMargin;
       actual_basis = "최종 연도 (매출 − 노무·운영비) ÷ 매출";
-      status = actual == null ? "indeterminate" : directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
+      status =
+        actual == null ? "indeterminate" : directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
     } else if (row.metric_key === "period") {
       actual = adoptedCase.horizon_years;
       actual_basis = "Business Case 계획 기간";
       status = directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
     } else if (row.metric_key === "npv") {
       actual = sim.npv_krw_m;
-      actual_basis = sim.missing ? "판정 대상 시나리오의 p50 시뮬레이션 없음 — 다른 시나리오로 대체하지 않음" : `${ctx.simBasis} p50 NPV (${adoptedCase.scenario ?? "시나리오 미지정"})`;
-      status = actual == null ? "indeterminate" : directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
+      actual_basis = sim.missing
+        ? "판정 대상 시나리오의 p50 시뮬레이션 없음 — 다른 시나리오로 대체하지 않음"
+        : `${ctx.simBasis} p50 NPV (${adoptedCase.scenario ?? "시나리오 미지정"})`;
+      status =
+        actual == null ? "indeterminate" : directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
     } else if (row.metric_key === "irr") {
       actual = sim.irr;
-      actual_basis = sim.missing ? "판정 대상 시나리오의 p50 시뮬레이션 없음 — 다른 시나리오로 대체하지 않음" : `${ctx.simBasis} p50 IRR (${adoptedCase.scenario ?? "시나리오 미지정"})`;
-      status = actual == null ? "indeterminate" : directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
+      actual_basis = sim.missing
+        ? "판정 대상 시나리오의 p50 시뮬레이션 없음 — 다른 시나리오로 대체하지 않음"
+        : `${ctx.simBasis} p50 IRR (${adoptedCase.scenario ?? "시나리오 미지정"})`;
+      status =
+        actual == null ? "indeterminate" : directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
     } else {
       status = "manual";
       actual_basis = "수동 확인 — 자동 산출 미지원 지표";
@@ -334,7 +399,7 @@ function evaluateResolved(resolved: ResolvedTarget[], scope: ProjectTargetScope 
       unit,
       custom,
       source,
-      source_name: source_name ?? (source === "affiliate" ? scope?.memberName ?? "" : scope?.groupName ?? ""),
+      source_name: source_name ?? (source === "affiliate" ? (scope?.memberName ?? "") : (scope?.groupName ?? "")),
       shadowed: shadowed.map((x) => ({ source: x.source, target_value: x.row.target_value })),
       shadowed_note,
       overridden_note: shadowed_note,
@@ -362,7 +427,11 @@ export function evaluateTargets(
   basis: GoalJudgedBasis = "adopted",
 ): TargetCheckEntry[] {
   const sim = caseView ? baseCaseSim(caseView, caseView.scenario) : { npv_krw_m: null, irr: null, missing: false };
-  return evaluateResolved(resolved, scope, { simBasis: basis === "adopted" ? "채택 Case" : "채택 전 — 기준(base) Case", caseCase: caseView, sim });
+  return evaluateResolved(resolved, scope, {
+    simBasis: basis === "adopted" ? "채택 Case" : "채택 전 — 기준(base) Case",
+    caseCase: caseView,
+    sim,
+  });
 }
 
 /** Same status logic as evaluateTargets, for ANY scenario case so the scenario
@@ -407,18 +476,32 @@ export function createBusinessTarget(input: CreateTargetInput): { ok: true; id: 
   const refError = validateRefs(db, input);
   if (refError) return { ok: false, code: refError };
   if (!Number.isFinite(input.targetValue)) return { ok: false, code: "invalid_value" };
-  if (input.metricKey === CUSTOM_METRIC_KEY && !(input.label ?? "").trim()) return { ok: false, code: "custom_label_required" };
+  if (input.metricKey === CUSTOM_METRIC_KEY && !(input.label ?? "").trim())
+    return { ok: false, code: "custom_label_required" };
   const now = new Date().toISOString();
   const id = ulid();
   try {
     db.run(
       `INSERT INTO md_business_target (id, group_id, member_id, metric_key, label, direction, target_value, created_by, created_at)
        VALUES (?,?,?,?,?,?,?,?,?)`,
-      [id, input.groupId, input.memberId, input.metricKey, input.label, input.direction, input.targetValue, input.actor, now],
+      [
+        id,
+        input.groupId,
+        input.memberId,
+        input.metricKey,
+        input.label,
+        input.direction,
+        input.targetValue,
+        input.actor,
+        now,
+      ],
     );
   } catch (err) {
     // idx_bt_scope_metric_active — duplicate scope+metric for the same scope
-    return { ok: false, code: err instanceof Error && err.message.includes("UNIQUE") ? "duplicate_target" : "insert_failed" };
+    return {
+      ok: false,
+      code: err instanceof Error && err.message.includes("UNIQUE") ? "duplicate_target" : "insert_failed",
+    };
   }
   appendAudit(db, { actor: input.actor, action: "business_target_add", target: `md_business_target:${id}`, now });
   return { ok: true, id };
@@ -438,10 +521,13 @@ export interface UpdateTargetInput {
 export function updateBusinessTarget(input: UpdateTargetInput): { ok: true } | { ok: false; code: string } {
   const db = getDb();
   const row = db
-    .query(`SELECT id FROM md_business_target WHERE id = ? AND deleted_at IS NULL${input.groupId ? " AND group_id = ?" : ""}`)
+    .query(
+      `SELECT id FROM md_business_target WHERE id = ? AND deleted_at IS NULL${input.groupId ? " AND group_id = ?" : ""}`,
+    )
     .get(...(input.groupId ? [input.id, input.groupId] : [input.id]));
   if (!row) return { ok: false, code: "not_found" };
-  if (input.targetValue !== undefined && !Number.isFinite(input.targetValue)) return { ok: false, code: "invalid_value" };
+  if (input.targetValue !== undefined && !Number.isFinite(input.targetValue))
+    return { ok: false, code: "invalid_value" };
   const sets: string[] = [];
   const vals: Array<string | number> = [];
   if (input.direction !== undefined) {
@@ -457,11 +543,21 @@ export function updateBusinessTarget(input: UpdateTargetInput): { ok: true } | {
   vals.push(new Date().toISOString());
   vals.push(input.id);
   db.run(`UPDATE md_business_target SET ${sets.join(", ")} WHERE id = ?`, vals);
-  appendAudit(db, { actor: input.actor, action: "business_target_update", target: `md_business_target:${input.id}`, now: new Date().toISOString() });
+  appendAudit(db, {
+    actor: input.actor,
+    action: "business_target_update",
+    target: `md_business_target:${input.id}`,
+    now: new Date().toISOString(),
+  });
   return { ok: true };
 }
 
-export function deleteBusinessTarget(id: string, actor: string, reason: string, groupId?: string): { ok: true } | { ok: false; code: string } {
+export function deleteBusinessTarget(
+  id: string,
+  actor: string,
+  reason: string,
+  groupId?: string,
+): { ok: true } | { ok: false; code: string } {
   const db = getDb();
   const res = db.run(
     `UPDATE md_business_target SET deleted_at = ?, deleted_by = ?, delete_reason = ?
@@ -469,6 +565,11 @@ export function deleteBusinessTarget(id: string, actor: string, reason: string, 
     [new Date().toISOString(), actor, reason || "사용자 삭제", id, ...(groupId ? [groupId] : [])],
   );
   if (res.changes === 0) return { ok: false, code: "not_found" };
-  appendAudit(db, { actor, action: "business_target_delete", target: `md_business_target:${id}`, now: new Date().toISOString() });
+  appendAudit(db, {
+    actor,
+    action: "business_target_delete",
+    target: `md_business_target:${id}`,
+    now: new Date().toISOString(),
+  });
   return { ok: true };
 }

@@ -59,10 +59,21 @@ export function quarterEnd(cycle: string): string | null {
 /** Hiring plan rows name a quarter ('YYYY-QN'); other shapes are treated as due (counted). */
 const quarterDue = (q: string, cycle: string) => !/^\d{4}-Q[1-4]$/.test(q) || q <= cycle;
 
-interface ScorecardRow { section: string; measure_key: string; target_value: string | null; actual_value: string | null; status: string }
+interface ScorecardRow {
+  section: string;
+  measure_key: string;
+  target_value: string | null;
+  actual_value: string | null;
+  status: string;
+}
 
-function row(partial: Omit<BaselineVarianceRow, "variance" | "status"> & { status?: VarianceStatus }): BaselineVarianceRow {
-  const variance = partial.baseline != null && partial.actual != null ? Math.round((partial.actual - partial.baseline) * 1000) / 1000 : null;
+function row(
+  partial: Omit<BaselineVarianceRow, "variance" | "status"> & { status?: VarianceStatus },
+): BaselineVarianceRow {
+  const variance =
+    partial.baseline != null && partial.actual != null
+      ? Math.round((partial.actual - partial.baseline) * 1000) / 1000
+      : null;
   let status: VarianceStatus = partial.status ?? "insufficient_evidence";
   if (!partial.status) {
     if (variance === null) status = "insufficient_evidence";
@@ -71,7 +82,13 @@ function row(partial: Omit<BaselineVarianceRow, "variance" | "status"> & { statu
   return { ...partial, variance, status };
 }
 
-export function buildBaselineVariance(db: Db, projectId: string, entries: BaselineEntries, cycle: string, scorecard: ScorecardRow[]): BaselineVarianceRow[] {
+export function buildBaselineVariance(
+  db: Db,
+  projectId: string,
+  entries: BaselineEntries,
+  cycle: string,
+  scorecard: ScorecardRow[],
+): BaselineVarianceRow[] {
   const end = quarterEnd(cycle);
   const sc = (key: string) => scorecard.find((r) => r.measure_key === key);
   const rows: BaselineVarianceRow[] = [];
@@ -82,34 +99,51 @@ export function buildBaselineVariance(db: Db, projectId: string, entries: Baseli
   if (rec.tranches.length > 0) {
     const released = rec.tranches.filter((t) => t.status === "released").reduce((a, t) => a + t.amount, 0);
     const deployed = sc("capex_deployed_vs_tranche");
-    rows.push(row({
-      area: "capex", key: "capex_deployed_vs_tranche", label: "설비투자 집행 (트랜치 대비)",
-      baseline: released, actual: deployed ? num(deployed.actual_value) : null,
-      comparison: "tranche_release_progress",
-      note: `트랜치 ${rec.tranches.length}개 · 계획 합계 ${rec.tranche_total} · 릴리스 ${released}${deployed ? "" : " — 스코어카드에 집행 실적 행 없음"}`,
-    }));
+    rows.push(
+      row({
+        area: "capex",
+        key: "capex_deployed_vs_tranche",
+        label: "설비투자 집행 (트랜치 대비)",
+        baseline: released,
+        actual: deployed ? num(deployed.actual_value) : null,
+        comparison: "tranche_release_progress",
+        note: `트랜치 ${rec.tranches.length}개 · 계획 합계 ${rec.tranche_total} · 릴리스 ${released}${deployed ? "" : " — 스코어카드에 집행 실적 행 없음"}`,
+      }),
+    );
   }
 
   // Hiring — headcount due by the cycle vs the scorecard's headcount_vs_plan actual.
   if (entries.hiring_plan.length > 0) {
     const due = entries.hiring_plan.filter((h) => quarterDue(h.quarter, cycle)).reduce((a, h) => a + h.headcount, 0);
     const hc = sc("headcount_vs_plan");
-    rows.push(row({
-      area: "hiring", key: "headcount_vs_plan", label: "채용 (계획 대비 인원)",
-      baseline: due, actual: hc ? num(hc.actual_value) : null, comparison: "count_due_by_cycle",
-      note: hc ? null : "스코어카드에 headcount_vs_plan 행 없음",
-    }));
+    rows.push(
+      row({
+        area: "hiring",
+        key: "headcount_vs_plan",
+        label: "채용 (계획 대비 인원)",
+        baseline: due,
+        actual: hc ? num(hc.actual_value) : null,
+        comparison: "count_due_by_cycle",
+        note: hc ? null : "스코어카드에 headcount_vs_plan 행 없음",
+      }),
+    );
   }
 
   // Ramp-up KPI targets — each target due by the cycle vs goal:<metric_key> (or the bare key).
   for (const k of entries.kpi_targets) {
     if (end && k.due > end) continue;
     const r = sc(`goal:${k.metric_key}`) ?? sc(k.metric_key);
-    rows.push(row({
-      area: "kpi", key: k.metric_key, label: `가동 KPI — ${k.metric_key}${k.unit ? ` (${k.unit})` : ""}`,
-      baseline: k.target_value, actual: r ? num(r.actual_value) : null, comparison: "higher_is_better_assumed",
-      note: r ? `기한 ${k.due}` : `기한 ${k.due} — 스코어카드에 실적 행 없음`,
-    }));
+    rows.push(
+      row({
+        area: "kpi",
+        key: k.metric_key,
+        label: `가동 KPI — ${k.metric_key}${k.unit ? ` (${k.unit})` : ""}`,
+        baseline: k.target_value,
+        actual: r ? num(r.actual_value) : null,
+        comparison: "higher_is_better_assumed",
+        note: r ? `기한 ${k.due}` : `기한 ${k.due} — 스코어카드에 실적 행 없음`,
+      }),
+    );
   }
 
   // Permit / certification milestones — count due by the cycle vs *_milestones_met actual.
@@ -120,37 +154,77 @@ export function buildBaselineVariance(db: Db, projectId: string, entries: Baseli
     if (list.length === 0) continue;
     const due = list.filter((m) => !end || m.target_date <= end).length;
     const met = sc(key);
-    rows.push(row({
-      area, key, label, baseline: due, actual: met ? num(met.actual_value) : null, comparison: "count_due_by_cycle",
-      note: `기한 도래 ${due}/${list.length}${met ? "" : " — 스코어카드에 달성 건수 행 없음"}`,
-    }));
+    rows.push(
+      row({
+        area,
+        key,
+        label,
+        baseline: due,
+        actual: met ? num(met.actual_value) : null,
+        comparison: "count_due_by_cycle",
+        note: `기한 도래 ${due}/${list.length}${met ? "" : " — 스코어카드에 달성 건수 행 없음"}`,
+      }),
+    );
   }
 
   // Incentive obligations — reference only (no scorecard measure exists for them).
   const dueObligations = entries.incentive_obligations.filter((o) => !o.deadline || !end || o.deadline <= end);
   if (entries.incentive_obligations.length > 0) {
-    rows.push(row({
-      area: "incentives", key: "incentive_obligations_due", label: "인센티브 의무 (기한 도래)",
-      baseline: dueObligations.length, actual: null, comparison: "reference_only", status: "insufficient_evidence",
-      note: `기한 도래 ${dueObligations.length}/${entries.incentive_obligations.length} — 이행 여부는 인센티브 화면·증적으로 확인`,
-    }));
+    rows.push(
+      row({
+        area: "incentives",
+        key: "incentive_obligations_due",
+        label: "인센티브 의무 (기한 도래)",
+        baseline: dueObligations.length,
+        actual: null,
+        comparison: "reference_only",
+        status: "insufficient_evidence",
+        note: `기한 도래 ${dueObligations.length}/${entries.incentive_obligations.length} — 이행 여부는 인센티브 화면·증적으로 확인`,
+      }),
+    );
   }
   return rows;
 }
 
 export function baselineVariance(db: Db, projectId: string, reviewCycle?: string | null): BaselineVarianceView {
   const empty: Record<VarianceStatus, number> = { on_plan: 0, behind: 0, ahead: 0, insufficient_evidence: 0 };
-  const base = { review_cycle: null, baseline_confirmed_at: null, rows: [], summary: { ...empty }, gate_blocking: false as const };
+  const base = {
+    review_cycle: null,
+    baseline_confirmed_at: null,
+    rows: [],
+    summary: { ...empty },
+    gate_blocking: false as const,
+  };
   if (resolveTrack(projectId, db).track !== "greenfield") return { status: "not_applicable", ...base };
   const baseline = latestConfirmedBaseline(projectId, db);
   if (!baseline?.confirmation) return { status: "no_confirmed_baseline", ...base };
-  const cycle = reviewCycle ?? (db.query("SELECT MAX(review_cycle) AS c FROM venture_scorecard WHERE project_id = ?").get(projectId) as { c: string | null }).c;
-  if (!cycle) return { status: "no_scorecard_cycle", ...base, baseline_confirmed_at: baseline.confirmation.confirmed_at ?? baseline.recorded_at };
+  const cycle =
+    reviewCycle ??
+    (
+      db.query("SELECT MAX(review_cycle) AS c FROM venture_scorecard WHERE project_id = ?").get(projectId) as {
+        c: string | null;
+      }
+    ).c;
+  if (!cycle)
+    return {
+      status: "no_scorecard_cycle",
+      ...base,
+      baseline_confirmed_at: baseline.confirmation.confirmed_at ?? baseline.recorded_at,
+    };
   const scorecard = db
-    .query("SELECT section, measure_key, target_value, actual_value, status FROM venture_scorecard WHERE project_id = ? AND review_cycle = ?")
+    .query(
+      "SELECT section, measure_key, target_value, actual_value, status FROM venture_scorecard WHERE project_id = ? AND review_cycle = ?",
+    )
     .all(projectId, cycle) as ScorecardRow[];
   const rows = buildBaselineVariance(db, projectId, baseline.entries, cycle, scorecard);
   const summary = { ...empty };
   for (const r of rows) summary[r.status] += 1;
-  return { status: "computed", review_cycle: cycle, baseline_confirmed_at: baseline.confirmation.confirmed_at ?? baseline.recorded_at, rows, summary, gate_blocking: false };
+  return {
+    status: "computed",
+    review_cycle: cycle,
+    baseline_confirmed_at: baseline.confirmation.confirmed_at ?? baseline.recorded_at,
+    rows,
+    summary,
+    gate_blocking: false,
+  };
 }

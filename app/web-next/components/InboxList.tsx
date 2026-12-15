@@ -57,12 +57,19 @@ export function InboxList({
             aria-current={it.id === selectedId ? "true" : undefined}
             onClick={() => onSelect(it.id)}
           >
-            <span className="inbox-row-kind">{KIND_ICON[it.kind]} {t(KIND_LABEL_KEY[it.kind])}</span>
+            <span className="inbox-row-kind">
+              {KIND_ICON[it.kind]} {t(KIND_LABEL_KEY[it.kind])}
+            </span>
             <span className="inbox-row-title">{it.title}</span>
             <span className="inbox-row-meta">
-              <span className="inbox-chip">{it.dealName}{it.stage ? ` · ${it.stage}` : ""}</span>
+              <span className="inbox-chip">
+                {it.dealName}
+                {it.stage ? ` · ${it.stage}` : ""}
+              </span>
               <span>{it.ageDays}일 경과</span>
-              <span className={`status-chip ${SEVERITY_CLASS[it.severity]}`}>{SEVERITY_ICON[it.severity]} {SEVERITY_LABEL[it.severity]}</span>
+              <span className={`status-chip ${SEVERITY_CLASS[it.severity]}`}>
+                {SEVERITY_ICON[it.severity]} {SEVERITY_LABEL[it.severity]}
+              </span>
             </span>
           </button>
         </li>

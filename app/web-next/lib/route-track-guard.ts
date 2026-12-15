@@ -34,9 +34,7 @@ export function trackConflictResponse(
  *  recorded gate decisions stay live. Post-promotion widening goes through the
  *  sanctioned ADR-0157 per-target DD path on existing Short List members. */
 export function promotedCarrierResponse(db: Database, opportunityId: string, message: string): Response | null {
-  const promoted = db
-    .query("SELECT id FROM opportunity WHERE id = ? AND project_id IS NOT NULL")
-    .get(opportunityId);
+  const promoted = db.query("SELECT id FROM opportunity WHERE id = ? AND project_id IS NOT NULL").get(opportunityId);
   if (promoted) return fail(409, "already_promoted", message);
   return null;
 }

@@ -56,12 +56,16 @@ export function listConfirmedCompetitors(db: Db, subject: Pick<ProfileSubject, "
     .all(id) as CompetitorRow[];
 }
 
-export function findCompetitor(db: Db, subject: Pick<ProfileSubject, "kind" | "id">, competitorId: string): CompetitorRow | null {
+export function findCompetitor(
+  db: Db,
+  subject: Pick<ProfileSubject, "kind" | "id">,
+  competitorId: string,
+): CompetitorRow | null {
   const { column, id } = subjectEq(subject);
   return (
-    (db
-      .query(`SELECT * FROM company_competitor WHERE id = ? AND ${column} = ?`)
-      .get(competitorId, id) as CompetitorRow | undefined) ?? null
+    (db.query(`SELECT * FROM company_competitor WHERE id = ? AND ${column} = ?`).get(competitorId, id) as
+      | CompetitorRow
+      | undefined) ?? null
   );
 }
 
@@ -75,9 +79,9 @@ export function listCompetitorProposals(db: Db, subject: Pick<ProfileSubject, "k
   const claimFor = (name: string) => claims.find((c) => c.claim.startsWith(`경쟁사 ${name}:`));
   const { column, id } = subjectEq(subject);
   const known = new Set(
-    (db
-      .query(`SELECT name FROM company_competitor WHERE ${column} = ?`)
-      .all(id) as Array<{ name: string }>).map((r) => r.name),
+    (db.query(`SELECT name FROM company_competitor WHERE ${column} = ?`).all(id) as Array<{ name: string }>).map(
+      (r) => r.name,
+    ),
   );
   const seen = new Set<string>();
   const proposals: CompetitorProposal[] = [];
@@ -127,7 +131,10 @@ export function registerCompetitor(
   const dup = db
     .query(`SELECT id FROM company_competitor WHERE ${column} = ? AND name = ? AND status != 'excluded'`)
     .get(id, name) as { id: string } | undefined;
-  if (dup) throw Object.assign(new Error(`'${name}'은(는) 이미 확정 경쟁사로 등록되어 있습니다.`), { code: "duplicate_competitor" });
+  if (dup)
+    throw Object.assign(new Error(`'${name}'은(는) 이미 확정 경쟁사로 등록되어 있습니다.`), {
+      code: "duplicate_competitor",
+    });
 
   let verdict = input.crosscheck_verdict ?? null;
   let evidence = input.evidence ?? null;
@@ -179,11 +186,18 @@ export function updateCompetitor(
   const row = findCompetitor(db, subject, competitorId);
   if (!row) return null;
   const now = new Date().toISOString();
-  db.run(
-    "UPDATE company_competitor SET note = ?, dart_corp_code = ?, updated_at = ? WHERE id = ?",
-    [patch.note !== undefined ? patch.note?.trim() || null : row.note, patch.dart_corp_code !== undefined ? patch.dart_corp_code?.trim() || null : row.dart_corp_code, now, competitorId],
-  );
-  appendAudit(db, { actor: actorUserId, action: "competitor.update", target: `${subject.kind}:${subject.id}:${competitorId}`, now });
+  db.run("UPDATE company_competitor SET note = ?, dart_corp_code = ?, updated_at = ? WHERE id = ?", [
+    patch.note !== undefined ? patch.note?.trim() || null : row.note,
+    patch.dart_corp_code !== undefined ? patch.dart_corp_code?.trim() || null : row.dart_corp_code,
+    now,
+    competitorId,
+  ]);
+  appendAudit(db, {
+    actor: actorUserId,
+    action: "competitor.update",
+    target: `${subject.kind}:${subject.id}:${competitorId}`,
+    now,
+  });
   return findCompetitor(db, subject, competitorId);
 }
 
@@ -200,8 +214,17 @@ export function excludeCompetitor(
   if (!row) return null;
   if (!reason.trim()) throw Object.assign(new Error("제외 사유는 필수입니다."), { code: "reason_required" });
   const now = new Date().toISOString();
-  db.run("UPDATE company_competitor SET status = 'excluded', exclusion_reason = ?, updated_at = ? WHERE id = ?", [reason.trim(), now, competitorId]);
-  appendAudit(db, { actor: actorUserId, action: "competitor.exclude", target: `${subject.kind}:${subject.id}:${competitorId}`, now });
+  db.run("UPDATE company_competitor SET status = 'excluded', exclusion_reason = ?, updated_at = ? WHERE id = ?", [
+    reason.trim(),
+    now,
+    competitorId,
+  ]);
+  appendAudit(db, {
+    actor: actorUserId,
+    action: "competitor.exclude",
+    target: `${subject.kind}:${subject.id}:${competitorId}`,
+    now,
+  });
   return findCompetitor(db, subject, competitorId);
 }
 
@@ -220,7 +243,15 @@ export function restoreCompetitor(
     .get(subject.id, row.name, competitorId) as { id: string } | undefined;
   if (dup) return { row, duplicate: true };
   const now = new Date().toISOString();
-  db.run("UPDATE company_competitor SET status = 'confirmed', exclusion_reason = NULL, updated_at = ? WHERE id = ?", [now, competitorId]);
-  appendAudit(db, { actor: actorUserId, action: "competitor.restore", target: `${subject.kind}:${subject.id}:${competitorId}`, now });
+  db.run("UPDATE company_competitor SET status = 'confirmed', exclusion_reason = NULL, updated_at = ? WHERE id = ?", [
+    now,
+    competitorId,
+  ]);
+  appendAudit(db, {
+    actor: actorUserId,
+    action: "competitor.restore",
+    target: `${subject.kind}:${subject.id}:${competitorId}`,
+    now,
+  });
   return { row: findCompetitor(db, subject, competitorId), duplicate: false };
 }

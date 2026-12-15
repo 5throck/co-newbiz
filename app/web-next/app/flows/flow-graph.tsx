@@ -244,6 +244,8 @@ export function FlowGraph({ stages, agentsByKey, markers, selectedStage, onSelec
           F5: 스크롤이 실제로 있을 때만 우측 에지 페이드 베일이 잘린 단서를 준다
           (토큰 색 그라디언트 + 네이티브 title 힌트). */}
       <div style={{ position: "relative", width: "100%" }}>
+        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
+        {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container (same WAI region pattern as every table-scroll region) */}
         <div ref={scrollRef} role="region" tabIndex={0} aria-label={tg("sectionAria")} title={tg("scrollHint")} style={{ overflowX: "auto", width: "100%" }}>
           <svg
             viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}

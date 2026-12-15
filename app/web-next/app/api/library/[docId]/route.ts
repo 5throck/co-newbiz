@@ -5,10 +5,7 @@ import { authenticate } from "../../../../lib/auth.ts";
 import { getChecklistItems, getLibraryDoc } from "../../../../lib/library.ts";
 import { notFound, ok } from "../../../../lib/envelope.ts";
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ docId: string }> },
-) {
+export async function GET(request: Request, { params }: { params: Promise<{ docId: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const { docId } = await params;
@@ -16,6 +13,11 @@ export async function GET(
   if (!doc) return notFound(`No library document with id ${docId}.`);
   // Checklists carry the per-item review status next to the raw content (informational).
   const items = doc.category === "checklist" ? getChecklistItems(docId) : null;
-  const review_items = items?.map((i) => ({ id: i.id, review_status: i.review_status, reviewer: i.reviewer, verified_on: i.verified_on }));
+  const review_items = items?.map((i) => ({
+    id: i.id,
+    review_status: i.review_status,
+    reviewer: i.reviewer,
+    verified_on: i.verified_on,
+  }));
   return ok(review_items ? { ...doc, review_items } : doc, 200);
 }

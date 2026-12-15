@@ -140,13 +140,30 @@ describe("process flow spec integrity (ADR-0074)", () => {
       "ip-fto-dd:ip-agent",
     ]);
     for (const a of s9.activities) {
-      if (a.id === "capability-dd" || /^(antitrust-dd|customer-retention-dd|incentive-dd|contingent-liability-dd|certification-transferability-dd)$/.test(a.id)) { expect(a.procedure).toEqual(["brownfield-dd"]); continue; } // brownfield-only (greenfield answers capability at S5)
+      if (
+        a.id === "capability-dd" ||
+        /^(antitrust-dd|customer-retention-dd|incentive-dd|contingent-liability-dd|certification-transferability-dd)$/.test(
+          a.id,
+        )
+      ) {
+        expect(a.procedure).toEqual(["brownfield-dd"]);
+        continue;
+      } // brownfield-only (greenfield answers capability at S5)
       // ip-fto-dd and region-labor-review host greenfield-dd too since v2.15.0 (ADR-0187 P2, W2-b / W2-d) — falls through to the shared assertion.
       expect(a.procedure).toEqual(["greenfield-dd", "brownfield-dd"]);
     }
     const skillsOf = (id: string) => s9.activities.find((a) => a.id === id)!.skills;
-    expect(skillsOf("financial-dd")).toEqual(["quality-of-earnings", "historical-financial-analysis", "dd-to-valuation-bridge"]);
-    expect(skillsOf("hr-dd")).toEqual(["org-readiness-assessment", "talent-pipeline-planning", "management-incentive-review", "compensation-harmonization-analysis"]); // ADR-0185 F-11
+    expect(skillsOf("financial-dd")).toEqual([
+      "quality-of-earnings",
+      "historical-financial-analysis",
+      "dd-to-valuation-bridge",
+    ]);
+    expect(skillsOf("hr-dd")).toEqual([
+      "org-readiness-assessment",
+      "talent-pipeline-planning",
+      "management-incentive-review",
+      "compensation-harmonization-analysis",
+    ]); // ADR-0185 F-11
     expect(skillsOf("market-dd")).toEqual(["competitive-intelligence"]);
     expect(skillsOf("financing-dd")).toEqual(["financing-plan-review"]); // ADR-0185 F-11
   });
@@ -154,20 +171,37 @@ describe("process flow spec integrity (ADR-0074)", () => {
   test("S11/S12 track-scoped execution and monitoring activities (v2.8.0, ADR-0161)", () => {
     const act = (stage: string) => spec.stages.find((s) => s.id === stage)!.activities;
     expect(act("S11").map((a) => a.id)).toEqual([
-      "ic-preparation", "charter-baseline", "investment-structuring", "risk-review", "group-review",
-      "entity-establishment-execution", "pmi-kickoff", "greenfield-execution-baseline",
+      "ic-preparation",
+      "charter-baseline",
+      "investment-structuring",
+      "risk-review",
+      "group-review",
+      "entity-establishment-execution",
+      "pmi-kickoff",
+      "greenfield-execution-baseline",
     ]);
     // Q6: one activity id, owner unchanged; the greenfield owner lives in entity-ic-review step 3.1.
     expect(act("S11").find((a) => a.id === "investment-structuring")!.agent).toBe("brownfield-agent");
     const gx = act("S11").find((a) => a.id === "greenfield-execution-baseline")!;
-    expect([gx.agent, gx.skills, gx.procedure]).toEqual(["greenfield-agent", ["greenfield-feasibility", "talent-pipeline-planning", "certification-roadmap", "financing-plan-review", "incentive-clawback-assessment"], ["greenfield-execution-baseline"]]);
+    expect([gx.agent, gx.skills, gx.procedure]).toEqual([
+      "greenfield-agent",
+      [
+        "greenfield-feasibility",
+        "talent-pipeline-planning",
+        "certification-roadmap",
+        "financing-plan-review",
+        "incentive-clawback-assessment",
+      ],
+      ["greenfield-execution-baseline"],
+    ]);
     expect(act("S12").map((a) => `${a.id}:${a.agent}:${a.procedure.join(",")}`)).toEqual([
       "portfolio-monitoring:group-review-agent:portfolio-venture-monitoring",
       "integration-monitoring:pmi-agent:pmi-integration-execution",
       "partnership-monitoring:partnership-agent:jv-lifecycle-governance",
     ]);
     // Activity-level applicableTracks is not supported (ADR-0160 follow-up, ADR-0161 §5.5).
-    for (const s of spec.stages) for (const a of s.activities) expect((a as unknown as Record<string, unknown>).applicableTracks).toBeUndefined();
+    for (const s of spec.stages)
+      for (const a of s.activities) expect((a as unknown as Record<string, unknown>).applicableTracks).toBeUndefined();
   });
 
   test("applicable tracks are valid", () => {
@@ -199,7 +233,7 @@ describe("process flow spec integrity (ADR-0074)", () => {
     const specStages = (spec as { stages: Array<Stage> }).stages;
     expect(specStages.length).toBe(12);
     for (const st of specStages) {
-      const row = src.match(new RegExp(`id: "${st.id}", sequence: [0-9]+, name: "${st.name}"`));
+      const row = src.match(new RegExp(`id: "${st.id}",\\s*sequence: [0-9]+,?\\s*name: "${st.name}"`));
       expect(row).not.toBeNull();
       const block = src.slice(src.indexOf(`id: "${st.id}",`));
       const end = block.indexOf("},");
@@ -220,7 +254,15 @@ describe("process flow spec integrity (ADR-0074)", () => {
     // 데이터원이다. id·순서·이름·목표·게이트·필수산출물이 스펙과 문자열 단위로
     // 일치하는지 강제한다 (applicableTracks는 엔진 정규화 ["all"] == [gf, bf]).
     const { STAGES } = require(join(ROOT, "app", "web-next", "lib", "process-flow.ts")) as {
-      STAGES: Array<{ id: string; name: string; sequence: number; objective: string; applicableTracks: string[]; gateIds: string[]; requiredArtifacts: string[] }>;
+      STAGES: Array<{
+        id: string;
+        name: string;
+        sequence: number;
+        objective: string;
+        applicableTracks: string[];
+        gateIds: string[];
+        requiredArtifacts: string[];
+      }>;
     };
     expect(STAGES.length).toBe(spec.stages.length);
     for (let i = 0; i < spec.stages.length; i++) {
@@ -264,7 +306,9 @@ describe("process flow spec integrity (ADR-0074)", () => {
       // 키 누락이 아니라 빈 배열로 떨어진다(콘솔이 undefined 가드 없이 렌더한다).
       expect(g.outputs).toEqual(sp.outputs ?? []);
       expect(g.requiredArtifacts).toEqual(sp.requiredArtifacts ?? []);
-      expect(g.activities).toEqual(sp.activities.map((a) => ({ id: a.id, agent: a.agent, skills: a.skills, procedure: a.procedure })));
+      expect(g.activities).toEqual(
+        sp.activities.map((a) => ({ id: a.id, agent: a.agent, skills: a.skills, procedure: a.procedure })),
+      );
     }
   });
 
@@ -361,10 +405,14 @@ describe("opportunity carrier scope marker (review 2026-10-22, T-014)", () => {
 
   test("mid-flight opportunity (no track, S1 incomplete): marker false", () => {
     const id = ulid();
-    db.run(
-      "INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)",
-      [id, "마커 테스트 기회", "마커 테스트 산업", "identified", "tester", NOW],
-    );
+    db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+      id,
+      "마커 테스트 기회",
+      "마커 테스트 산업",
+      "identified",
+      "tester",
+      NOW,
+    ]);
     const ev = evaluateProcess({ type: "opportunity", id });
     expect(ev.currentStage).toBe("S1");
     expect(ev.track).toBeNull();
@@ -427,7 +475,10 @@ describe("S12 scorecard demand keyed on track (review 2026-10-22, T-001)", () =>
         NOW,
         JSON.stringify({
           entries: {},
-          confirmation: { rationale: "테스트 픽스처 실행 기준선 확인", tranche_hash: trancheSnapshotHash(trancheReconciliation(gf.projectId, db)) },
+          confirmation: {
+            rationale: "테스트 픽스처 실행 기준선 확인",
+            tranche_hash: trancheSnapshotHash(trancheReconciliation(gf.projectId, db)),
+          },
         }),
       ],
     );

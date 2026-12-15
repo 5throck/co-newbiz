@@ -52,14 +52,23 @@ export function registerTerm(input: RegisterTermInput): { key: string; file: str
   // why_it_matters_ko is the schema's whole point — a definition without a
   // project-specific rationale is exactly what _schema.yaml rejects.
   if (!input.why_it_matters_ko.trim()) {
-    throw new GlossaryWriteError("why_it_matters_required", "why_it_matters_ko is required (a definition alone does not say why the term matters here).");
+    throw new GlossaryWriteError(
+      "why_it_matters_required",
+      "why_it_matters_ko is required (a definition alone does not say why the term matters here).",
+    );
   }
   const file = CATEGORY_FILE[input.category.trim()];
   if (!file) {
-    throw new GlossaryWriteError("invalid_category", `category must be one of ${Object.keys(CATEGORY_FILE).join(", ")}.`);
+    throw new GlossaryWriteError(
+      "invalid_category",
+      `category must be one of ${Object.keys(CATEGORY_FILE).join(", ")}.`,
+    );
   }
   if (loadGlossary().some((t) => t.key.toLowerCase() === key.toLowerCase())) {
-    throw new GlossaryWriteError("duplicate_term", `A term with key '${key}' already exists (merge duplicates instead of re-registering).`);
+    throw new GlossaryWriteError(
+      "duplicate_term",
+      `A term with key '${key}' already exists (merge duplicates instead of re-registering).`,
+    );
   }
 
   const entry: Record<string, unknown> = {
@@ -74,7 +83,11 @@ export function registerTerm(input: RegisterTermInput): { key: string; file: str
 
   const path = join(findGlossaryDir(), file);
   if (existsSync(path)) {
-    const doc = yaml.load(readFileSync(path, "utf8")) as { version?: string; last_updated?: string; terms?: Record<string, unknown> } | null;
+    const doc = yaml.load(readFileSync(path, "utf8")) as {
+      version?: string;
+      last_updated?: string;
+      terms?: Record<string, unknown>;
+    } | null;
     const terms = doc?.terms ?? {};
     terms[key] = entry;
     writeFileSync(

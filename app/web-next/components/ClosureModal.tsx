@@ -108,7 +108,15 @@ export function ClosureModal({
   const learningMissing = !!sel && sel.requires_learning_capture && !learning.trim();
   const blockers: string[] = [];
   if (!type) blockers.push("종료 유형을 선택하세요.");
-  if (sel && !sel.satisfied) blockers.push(`전제조건 기록이 없습니다: ${sel.missing.map((m) => { const k = closureRecordKeyOf(m.record); return k ? tr(k.label) : m.record; }).join(", ")}`);
+  if (sel && !sel.satisfied)
+    blockers.push(
+      `전제조건 기록이 없습니다: ${sel.missing
+        .map((m) => {
+          const k = closureRecordKeyOf(m.record);
+          return k ? tr(k.label) : m.record;
+        })
+        .join(", ")}`,
+    );
   if (sel && reasonShort)
     blockers.push(
       sel.min_reason_length > 1 ? `사유를 ${sel.min_reason_length}자 이상 입력하세요.` : "사유를 입력하세요.",
@@ -195,15 +203,35 @@ export function ClosureModal({
                         </span>
                       </label>
                       <div id={descId} className="ml-6 text-[color:var(--muted-fg)]">
-                        <span>{tr(TYPE_HINT_KEY[t], { p1: tr(TRANSITION_DECISION_KEY[t === "graduated_to_core" ? "graduate_to_core" : t === "divested" ? "reduce_or_divest" : "kill_with_learning_captured"]) })}</span>
+                        <span>
+                          {tr(TYPE_HINT_KEY[t], {
+                            p1: tr(
+                              TRANSITION_DECISION_KEY[
+                                t === "graduated_to_core"
+                                  ? "graduate_to_core"
+                                  : t === "divested"
+                                    ? "reduce_or_divest"
+                                    : "kill_with_learning_captured"
+                              ],
+                            ),
+                          })}
+                        </span>
                         {!p.satisfied && (
                           <ul className="mt-1 mb-0 pl-4">
                             {p.missing.map((m) => {
                               const link = recordLink(entity, entityId, m.record);
                               return (
                                 <li key={m.record}>
-                                  <span className="font-semibold">누락: {(() => { const k = closureRecordKeyOf(m.record); return k ? tr(k.label) : m.record; })()}</span> — {(() => { const k = closureRecordKeyOf(m.record); return k ? tr(k.message) : localizeMessage(m.message); })()}{" "}
-                                  {link && (
+                                  <span className="font-semibold">
+                                    누락: {(() => {
+                                      const k = closureRecordKeyOf(m.record);
+                                      return k ? tr(k.label) : m.record;
+                                    })()}
+                                  </span>{" "}
+                                  — {(() => {
+                                    const k = closureRecordKeyOf(m.record);
+                                    return k ? tr(k.message) : localizeMessage(m.message);
+                                  })()} {link && (
                                     <Link href={link.href} className="text-[color:var(--accent)] underline">
                                       {link.label}
                                     </Link>
@@ -248,7 +276,11 @@ export function ClosureModal({
               />
             </label>
 
-            <p id={blockId} className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2" aria-live="polite">
+            <p
+              id={blockId}
+              className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2"
+              aria-live="polite"
+            >
               {blockers.length > 0 ? `제출할 수 없음: ${blockers.join(" / ")}` : "모든 조건이 충족되었습니다."}
             </p>
             {error && (

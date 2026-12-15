@@ -5,7 +5,10 @@
 // person than the creator).
 import { getDb } from "../../../../../../../db/client.ts";
 import { logDataAccess, requireInsiderIfMnpi } from "../../../../../../../db/lib/access-control.ts";
-import { listConditions, type ConditionStatus } from "../../../../../../../db/repositories/condition-precedent.repository.ts";
+import {
+  listConditions,
+  type ConditionStatus,
+} from "../../../../../../../db/repositories/condition-precedent.repository.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
@@ -22,9 +25,17 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   } catch (e) {
     return forbidden("insider_required", (e as Error).message);
   }
-  logDataAccess(getDb(), { userId: auth.auth.userId, tableKey: "condition_precedent", recordRef: id, projectId: id, action: "read", at: new Date().toISOString() });
+  logDataAccess(getDb(), {
+    userId: auth.auth.userId,
+    tableKey: "condition_precedent",
+    recordRef: id,
+    projectId: id,
+    action: "read",
+    at: new Date().toISOString(),
+  });
   const status = new URL(request.url).searchParams.get("status");
-  if (status !== null && !["open", "cleared", "withdrawn"].includes(status)) return badRequest("invalid_request", "status must be open | cleared | withdrawn.");
+  if (status !== null && !["open", "cleared", "withdrawn"].includes(status))
+    return badRequest("invalid_request", "status must be open | cleared | withdrawn.");
   const conditions = listConditions(id, { status: (status as ConditionStatus | null) ?? undefined, db: getDb() });
   return ok({ conditions }, 200, { count: conditions.length });
 });

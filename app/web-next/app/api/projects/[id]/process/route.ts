@@ -16,9 +16,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // 아카이브(보관/삭제 표시) 프로젝트도 원본 열람이 가능해야 한다.
   const project = visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true });
   if (!project) return notFound();
-  const sourceOpportunityId = (getDb()
-    .query("SELECT source_opportunity_id FROM md_project WHERE id = ?")
-    .get(id) as { source_opportunity_id: string | null })?.source_opportunity_id ?? null;
+  const sourceOpportunityId =
+    (
+      getDb().query("SELECT source_opportunity_id FROM md_project WHERE id = ?").get(id) as {
+        source_opportunity_id: string | null;
+      }
+    )?.source_opportunity_id ?? null;
   const evaluation = evaluateProcess({ type: "project", id });
   const opportunityEvaluation = sourceOpportunityId
     ? evaluateProcess({ type: "opportunity", id: sourceOpportunityId })

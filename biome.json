@@ -85,6 +85,10 @@
         "app/web-next/app/flows/ledger-view.tsx",
         "app/web-next/lib/business-goals-view.ts",
         "app/web-next/components/stages/route-decision/EvalTab.tsx",
+        "app/web-next/components/stages/our-company/ProfileCompetitiveTab.tsx",
+        "app/web-next/components/stages/synergy/SynergyCapabilityTab.tsx",
+        "app/web-next/components/stages/synergy/SynergyTabs.tsx",
+        "app/web-next/components/stages/synergy/useSynergyResult.ts",
         "tests/unit/s8-copy-path-golden.test.ts"
       ],
       "formatter": { "enabled": false }

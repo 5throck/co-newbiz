@@ -66,7 +66,11 @@ export async function POST(request: Request) {
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
       return badRequest("invalid_request", "userId and password are required.");
     }
-    const { userId: rawUserId, password: rawPassword, displayName: rawDisplayName } = parsed as {
+    const {
+      userId: rawUserId,
+      password: rawPassword,
+      displayName: rawDisplayName,
+    } = parsed as {
       userId?: unknown;
       password?: unknown;
       displayName?: unknown;
