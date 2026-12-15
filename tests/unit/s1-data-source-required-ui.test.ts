@@ -1,13 +1,13 @@
 // S1 data_source_required UI/API/i18n seam (design
 // 2026-12-15-s1-data-source-required-gate-design D-10/D-11/D-13, DEC-20261215-06):
-// DataSourceRequiredNotice empty/retained states, the one-line guidance,
-// the external-reference form wiring, list chips/filters, detail empty-state
+// DataSourceRequiredNotice empty/retained states, the 7-item checklist, the
+// external-reference form wiring, list chips/filters, detail empty-state
 // suppression, ko/en parity and source-level wiring.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import ko from "../../app/web-next/locales/ko.json";
 import en from "../../app/web-next/locales/en.json";
-import { dataSourceRequiredErrorMessage } from "../../app/web-next/lib/s1-grounding.ts";
+import { dataSourceRequiredErrorMessage, REQUIRED_MATERIAL_FIELDS } from "../../app/web-next/lib/s1-grounding.ts";
 
 const WEB = "../../app/web-next";
 const { renderToStaticMarkup } = (await import(`${WEB}/node_modules/react-dom/server.js`)) as {
@@ -59,7 +59,7 @@ const lookup = (obj: unknown, path: string): unknown =>
     );
 
 describe("DataSourceRequiredNotice — empty state (ko)", () => {
-  test("renders title/body as a polite status region, one-line guidance, reference form and rerun action (no duplicate checklist)", () => {
+  test("renders title/body as a polite status region, the 7-item checklist, reference form and rerun action", () => {
     const html = render(createElement(DataSourceRequiredNotice, noticeProps()));
     expect(html).toContain('data-testid="data-source-required-notice"');
     expect(html).toContain('data-mode="empty"');
@@ -69,14 +69,19 @@ describe("DataSourceRequiredNotice — empty state (ko)", () => {
     expect(html).toContain("시장 분석 자료 필요");
     expect(html).toContain("외부 근거가 있는 시장 분석 출처가 없어 분석을 진행하지 않았습니다.");
     expect(html).toContain("자료가 없어 새 버전을 만들지 않았습니다.");
-    expect(html).not.toContain("sizing-note-list");
-    expect(html).not.toContain("<ul");
-    expect(html).not.toContain("<li");
-    expect(html).not.toContain("필요한 자료");
-    expect(html).toContain(
-      "아래 외부 참조 등록에서 시장 범위·기준연도·기준 시장규모·성장률(CAGR)·출처명·URL을 입력하면 됩니다.",
-    );
-    expect(html).toContain("시장 정의·범위 근거는 출처명과 URL에 시장 정의와 범위가 드러나도록 기재하세요.");
+    expect(html).toMatch(/<ul[^>]*class="sizing-note-list"/);
+    expect(html.match(/<li/g)?.length).toBe(REQUIRED_MATERIAL_FIELDS.length);
+    for (const label of [
+      "시장 범위(국내/국외)",
+      "기준연도(base_year)",
+      "기준 시장규모(base_size_b)",
+      "성장률(CAGR)",
+      "출처명",
+      "출처 URL",
+      "시장 정의·범위 근거",
+    ]) {
+      expect(html).toContain(label);
+    }
     expect(html).toContain('data-testid="data-source-required-reference-form"');
     expect(html).toContain("외부 참조 등록");
     expect(html).toContain('name="source_label"');
@@ -95,7 +100,7 @@ describe("DataSourceRequiredNotice — empty state (ko)", () => {
 });
 
 describe("DataSourceRequiredNotice — retained state", () => {
-  test("renders the retained banner with the kept grounded version and keeps the same guidance/form/action", () => {
+  test("renders the retained banner with the kept grounded version and keeps the same checklist/form/action", () => {
     const html = render(
       createElement(
         DataSourceRequiredNotice,
@@ -110,25 +115,18 @@ describe("DataSourceRequiredNotice — retained state", () => {
     expect(html).toContain('data-mode="retained"');
     expect(html).toContain('data-has-grounded-versions="true"');
     expect(html).toContain("시장 분석 자료 필요 — 최신 유효 버전 v13 유지");
-    expect(html).not.toContain("<ul");
-    expect(html).not.toContain("<li");
-    expect(html).toContain("아래 외부 참조 등록에서 시장 범위");
+    expect(html.match(/<li/g)?.length).toBe(REQUIRED_MATERIAL_FIELDS.length);
     expect(html).toContain('data-testid="data-source-required-reference-form"');
     expect(html).toContain("자료 등록 후 재분석");
   });
 
-  test("en locale parity for title/body/guidance/actions and retained banner", () => {
+  test("en locale parity for title/body/checklist/actions and retained banner", () => {
     const emptyEn = render(createElement(DataSourceRequiredNotice, noticeProps()), "en");
     expect(emptyEn).toContain("Market analysis data required");
     expect(emptyEn).toContain("No externally grounded market source was found, so the analysis did not run.");
-    expect(emptyEn).not.toContain("<ul");
-    expect(emptyEn).not.toContain("Required materials");
-    expect(emptyEn).toContain(
-      "Enter market scope, base year, base market size, growth rate (CAGR), source name and URL in the external reference form below.",
-    );
-    expect(emptyEn).toContain(
-      "For market definition and scope evidence, make sure the source name and URL identify the market definition and scope.",
-    );
+    expect(emptyEn).toContain("Market scope (domestic/global)");
+    expect(emptyEn).toContain("Base year (base_year)");
+    expect(emptyEn).toContain("Market definition and scope evidence");
     expect(emptyEn).toContain("Register external reference");
     expect(emptyEn).toContain("Re-analyze after providing data");
     const retainedEn = render(
@@ -146,12 +144,10 @@ describe("DataSourceRequiredNotice — retained state", () => {
     expect(retainedEn).toContain("Market analysis data required — latest valid v13 is kept");
   });
 
-  test("viewers without curation rights see the notice and guidance without the form/rerun action", () => {
+  test("viewers without curation rights see the notice and checklist without the form/rerun action", () => {
     const html = render(createElement(DataSourceRequiredNotice, noticeProps({ canCurate: false })));
     expect(html).toContain("시장 분석 자료 필요");
-    expect(html).not.toContain("<ul");
-    expect(html).not.toContain("<li");
-    expect(html).toContain("아래 외부 참조 등록에서 시장 범위");
+    expect(html.match(/<li/g)?.length).toBe(REQUIRED_MATERIAL_FIELDS.length);
     expect(html).not.toContain('data-testid="data-source-required-reference-form"');
     expect(html).not.toContain("자료 등록 후 재분석");
   });
@@ -162,7 +158,14 @@ describe("i18n catalog — data_source_required keys (ko/en)", () => {
     const required = [
       "stages.s1.dataSourceRequired.title",
       "stages.s1.dataSourceRequired.body",
-      "stages.s1.dataSourceRequired.guidance",
+      "stages.s1.dataSourceRequired.checklistTitle",
+      "stages.s1.dataSourceRequired.checklistScope",
+      "stages.s1.dataSourceRequired.checklistBaseYear",
+      "stages.s1.dataSourceRequired.checklistBaseSize",
+      "stages.s1.dataSourceRequired.checklistCagr",
+      "stages.s1.dataSourceRequired.checklistSourceLabel",
+      "stages.s1.dataSourceRequired.checklistSourceUrl",
+      "stages.s1.dataSourceRequired.checklistDefinition",
       "stages.s1.dataSourceRequired.registerReference",
       "stages.s1.dataSourceRequired.formHint",
       "stages.s1.dataSourceRequired.referenceSaved",
@@ -201,25 +204,6 @@ describe("i18n catalog — data_source_required keys (ko/en)", () => {
       "Market analysis data required — latest valid v{p1} is kept",
     );
     expect(lookup(ko, "stages.s1.dataSourceRequired.noVersionBumped")).toBe("자료가 없어 새 버전을 만들지 않았습니다.");
-    expect(lookup(ko, "stages.s1.dataSourceRequired.guidance")).toBe(
-      "아래 외부 참조 등록에서 시장 범위·기준연도·기준 시장규모·성장률(CAGR)·출처명·URL을 입력하면 됩니다.",
-    );
-    expect(lookup(en, "stages.s1.dataSourceRequired.guidance")).toBe(
-      "Enter market scope, base year, base market size, growth rate (CAGR), source name and URL in the external reference form below.",
-    );
-    for (const removed of [
-      "stages.s1.dataSourceRequired.checklistTitle",
-      "stages.s1.dataSourceRequired.checklistScope",
-      "stages.s1.dataSourceRequired.checklistBaseYear",
-      "stages.s1.dataSourceRequired.checklistBaseSize",
-      "stages.s1.dataSourceRequired.checklistCagr",
-      "stages.s1.dataSourceRequired.checklistSourceLabel",
-      "stages.s1.dataSourceRequired.checklistSourceUrl",
-      "stages.s1.dataSourceRequired.checklistDefinition",
-    ]) {
-      expect(lookup(ko, removed)).toBeUndefined();
-      expect(lookup(en, removed)).toBeUndefined();
-    }
     expect(lookup(ko, "errors.codes.data_source_required")).toBe(
       "외부 근거가 있는 시장 분석 출처가 없습니다. 시장 범위·기준연도·기준 시장규모·CAGR·출처명/URL·시장 정의 근거를 등록한 뒤 재분석하세요.",
     );
@@ -361,10 +345,7 @@ describe("source wiring — D-10/D-11", () => {
     expect(src).toContain("target_year");
     expect(src).toContain("external_cagr_pct");
     expect(src).toContain("external_size_b");
-    expect(src).not.toContain("REQUIRED_MATERIAL_FIELDS");
-    expect(src).not.toContain("sizing-note-list");
-    expect(src).not.toContain("checklistTitle");
-    expect(src).toContain('t("guidance")');
+    expect(src).toContain("REQUIRED_MATERIAL_FIELDS");
     expect(src).toContain('role="status"');
     expect(src).toContain('aria-live="polite"');
     expect(src).toContain('type="button"');
