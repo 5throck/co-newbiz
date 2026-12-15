@@ -21,6 +21,8 @@ import { SEGMENT_COLORS, fmtBillions } from "./marketFormat.ts";
 export { CagrGroupedBar, ProjectionChart, ScenarioBandChart } from "./SizingCharts.growth.tsx";
 import type { DriverSensitivity } from "./types.ts";
 import { UnmeasuredSensitivityNote, sensitivityBars } from "./SensitivityViews.tsx";
+import { ColGroup } from "../../ui.tsx";
+import { regionAllocationColPct } from "./constants.ts";
 import { useTranslations } from "next-intl";
 
 /* ── 단계별 차트 ── */
@@ -285,22 +287,35 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
       {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
       <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
-        <table className="data-table mt-3" aria-label={t("regionSegmentAllocationTable")}>
+        <table className="data-table table-fixed-pct tmin-64 mt-3" aria-label={t("regionSegmentAllocationTable")}>
           <caption className="sr-only">{t("regionSegmentAllocationAnd2026")}</caption>
+          <ColGroup widths={regionAllocationColPct(noteColSpan + 1)} />
           <thead>
             <tr>
               <th scope="col">{tc("region")}</th>
               {/* 열 순서: 권역 · 외부 prior · 모델 추정 · 차이 · 세그먼트… (design §6.1).
                   prior가 없으면 칸 자체를 렌더하지 않는다 — 빈 열은 0으로 읽힌다. */}
-              {hasPriorColumn && <th scope="col">{t("regionPriorColumn", { p1: priorLabel })}</th>}
-              <th scope="col">{t("modelEstimateColumn")}</th>
-              {hasPriorColumn && <th scope="col">{t("differenceColumn")}</th>}
+              {hasPriorColumn && (
+                <th scope="col" className="!text-right">
+                  {t("regionPriorColumn", { p1: priorLabel })}
+                </th>
+              )}
+              <th scope="col" className="!text-right">
+                {t("modelEstimateColumn")}
+              </th>
+              {hasPriorColumn && (
+                <th scope="col" className="!text-right">
+                  {t("differenceColumn")}
+                </th>
+              )}
               {segs.map((seg) => (
-                <th key={seg.code} scope="col">
+                <th key={seg.code} scope="col" className="!text-right">
                   {seg.label}
                 </th>
               ))}
-              <th scope="col">2026 ($B)</th>
+              <th scope="col" className="!text-right">
+                2026 ($B)
+              </th>
               <th scope="col">{t("keyAdjustments")}</th>
             </tr>
           </thead>
@@ -329,22 +344,22 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
                   )}
                 </td>
                 {hasPriorColumn && (
-                  <td className="tabular-nums">
+                  <td className="col-num tabular-nums">
                     {r.priorWeight !== undefined ? formatPct(r.priorWeight, { unit: "percent" }) : "—"}
                   </td>
                 )}
-                <td className="tabular-nums">{formatPct(r.weight, { unit: "percent" })}</td>
+                <td className="col-num tabular-nums">{formatPct(r.weight, { unit: "percent" })}</td>
                 {hasPriorColumn && (
-                  <td className="tabular-nums">
+                  <td className="col-num tabular-nums">
                     {r.weightDeviationPp !== undefined ? fmtPp(r.weightDeviationPp) : "—"}
                   </td>
                 )}
                 {segs.map((seg) => (
-                  <td key={seg.code} className="tabular-nums">
+                  <td key={seg.code} className="col-num tabular-nums">
                     {formatPct(r.mix[seg.code] ?? 0, { unit: "percent" })}
                   </td>
                 ))}
-                <td className="tabular-nums">{regionTotal(matrix, r.code, 0).toFixed(3)}</td>
+                <td className="col-num tabular-nums">{regionTotal(matrix, r.code, 0).toFixed(3)}</td>
                 <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] [overflow-wrap:anywhere]">
                   {adjustmentDisplay.rows[rowIndex]?.specific || "—"}
                 </td>
@@ -352,19 +367,19 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
             ))}
             <tr className="row-selected">
               <td className="font-semibold">{t("total")}</td>
-              {hasPriorColumn && <td className="tabular-nums">{formatPct(100, { unit: "percent" })}</td>}
-              <td className="tabular-nums">{formatPct(100, { unit: "percent" })}</td>
+              {hasPriorColumn && <td className="col-num tabular-nums">{formatPct(100, { unit: "percent" })}</td>}
+              <td className="col-num tabular-nums">{formatPct(100, { unit: "percent" })}</td>
               {hasPriorColumn && <td />}
               {(() => {
                 const g = global2026(matrix);
                 return (
                   <>
                     {segs.map((seg) => (
-                      <td key={seg.code} className="tabular-nums">
+                      <td key={seg.code} className="col-num tabular-nums">
                         {formatPct(((g[seg.code] ?? 0) / g.total) * 100, { unit: "percent" })}
                       </td>
                     ))}
-                    <td className="tabular-nums font-semibold">
+                    <td className="col-num tabular-nums font-semibold">
                       {g.total.toFixed(2)} {t("anchor")}
                       {fmtBillions(matrix.anchor.total)})
                     </td>

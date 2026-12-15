@@ -209,8 +209,8 @@ describe("전역(global) 분석 — 레거시 행도 지역별로 묶고 한국 
     expect(headingTexts(html, "h4")).toEqual(["해외 (4)"]);
     expect(headingTexts(html, "h5")).toEqual(["중국 (1)", "아시아(중국 제외) (1)", "북미 (1)", "유럽 (1)"]);
     expect(html).not.toContain('data-testid="geography-domestic"');
-    expect(html).not.toContain('<td class="col-label font-semibold">한국</td>');
-    expect(html).toContain('<td class="col-label font-semibold">미국</td>');
+    expect(html).not.toContain('<td class="font-semibold">한국</td>');
+    expect(html).toContain('<td class="font-semibold">미국</td>');
   });
 
   test("5-B — 한국+다른 관할권 행은 남기고, 한국 전용만 모두 지워지면 빈 상태 문구", () => {
@@ -312,5 +312,91 @@ describe("5-B 규제 환경 — 같은 그룹핑, 다른 열", () => {
     expect(html).toContain("이 버전에는 국내·해외 구분 정보가 없습니다");
     expect(html).not.toContain('data-testid="geography-groups"');
     expect(html.match(/<table/g)?.length).toBe(1);
+  });
+});
+
+// design 2026-12-15-s1-geography-table-column-alignment — 권역마다 표가 나뉘어도 같은 열이 같은
+// x 위치에 오도록 모든 그룹 표가 같은 고정 레이아웃 + 같은 <colgroup>을 쓴다.
+describe("권역 표 열 정렬 — 섹션 안의 모든 표가 같은 colgroup", () => {
+  const colgroupOf = (html: string) => [...html.matchAll(/<colgroup>.*?<\/colgroup>/g)].map((m) => m[0]);
+  const widthsOf = (cg: string) => [...cg.matchAll(/width:([\d.]+)%/g)].map((m) => Number(m[1]));
+
+  const pipelineEntries = [
+    domesticProject("한국 조선소 프로젝트"),
+    overseasProject("텍사스 프로젝트", "north_america"),
+    overseasProject("독일 프로젝트", "europe"),
+    overseasProject("싱가포르 프로젝트", "apac_ex_china"),
+    legacyProject("지리 미확인 프로젝트"),
+  ];
+  const regulationEntries = [
+    { jurisdiction: "한국", item: "인허가", status: "완료", confirmedDirectly: true, scope: "domestic" },
+    {
+      jurisdiction: "미국",
+      item: "인증",
+      status: "진행",
+      confirmedDirectly: false,
+      scope: "overseas",
+      region: "north_america",
+    },
+    { jurisdiction: "EU", item: "인증", status: "진행", confirmedDirectly: false, scope: "overseas", region: "europe" },
+    {
+      jurisdiction: "싱가포르",
+      item: "인허가",
+      status: "진행",
+      confirmedDirectly: true,
+      scope: "overseas",
+      region: "apac_ex_china",
+    },
+  ];
+
+  for (const locale of ["ko", "en"] as const) {
+    test(`4-B (${locale}) — 모든 그룹 표가 같은 fixed-pct 표 + 같은 colgroup(합 100, 열 5개)`, () => {
+      const html = render(
+        createElement(SizingPipelineTab, { ctx: ctxOf("pipeline", pipeline(pipelineEntries)) }),
+        locale,
+      );
+      const tables = html.match(/<table[^>]*>/g) ?? [];
+      expect(tables.length).toBe(5); // 국내 1 + 해외 3권역 + 미분류 1
+      for (const tag of tables) expect(tag).toContain("table-fixed-pct");
+      const cgs = colgroupOf(html);
+      expect(cgs.length).toBe(5);
+      expect(new Set(cgs).size).toBe(1);
+      const w = widthsOf(cgs[0]);
+      expect(w.length).toBe(5);
+      expect(w.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 5);
+    });
+
+    test(`5-B (${locale}) — 모든 그룹 표가 같은 fixed-pct 표 + 같은 colgroup(합 100, 열 5개)`, () => {
+      const html = render(
+        createElement(SizingRegulationTab, { ctx: ctxOf("regulation", regulation(regulationEntries)) }),
+        locale,
+      );
+      const tables = html.match(/<table[^>]*>/g) ?? [];
+      expect(tables.length).toBe(4);
+      for (const tag of tables) expect(tag).toContain("table-fixed-pct");
+      const cgs = colgroupOf(html);
+      expect(cgs.length).toBe(4);
+      expect(new Set(cgs).size).toBe(1);
+      const w = widthsOf(cgs[0]);
+      expect(w.length).toBe(5);
+      expect(w.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 5);
+    });
+  }
+
+  test("표 의미 보존 — 열 머리글은 scope=col, 키보드 스크롤 래퍼·캡션 유지, 긴 문장은 줄바꿈(말줄임 없음)", () => {
+    const long = "아주 긴 상태 문장 ".repeat(20);
+    const html = render(
+      createElement(SizingPipelineTab, {
+        ctx: ctxOf("pipeline", pipeline([{ ...domesticProject("한국 프로젝트"), status: long }])),
+      }),
+    );
+    const heads = html.match(/<th(?=[\s>])[^>]*>/g) ?? [];
+    expect(heads.length).toBe(5);
+    for (const th of heads) expect(th).toContain('scope="col"');
+    expect(html).toContain('class="table-scroll"');
+    expect(html).toContain("<caption");
+    expect(html).not.toContain("cell-truncate");
+    expect(html).not.toContain("cell-clamp");
+    expect(html).toContain(long.trim());
   });
 });
