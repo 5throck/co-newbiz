@@ -51,7 +51,7 @@ export const CATALOG_VERSION = "1.0.0";
 export const SPEC_VERSION = "2.23.0";
 /** SSOT 원문 해시(앞 16자) — 드리프트 원인 규명용. */
 export const CATALOG_SOURCES = {
-  "promptsJson": "9234960f4618079d",
+  "promptsJson": "bd64ff98ee95c6ac",
   "flowSpecYaml": "a75ae3a0fab05f86",
   "agentRoster": "ca52ae0fb7e729ce"
 };
@@ -96,6 +96,17 @@ export const PM_CATALOG: Record<PromptKey, PmCatalogEntry> = {
     "activityId": "market-research",
     "stageId": "S1",
     "purpose": "산업 KSIC 코드 분류 제안",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.industry_name_translate": {
+    "promptKey": "s1.industry_name_translate",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "market-research",
+    "stageId": "S1",
+    "purpose": "산업 영문명 표기 제안",
     "trackScope": [
       "greenfield",
       "brownfield"

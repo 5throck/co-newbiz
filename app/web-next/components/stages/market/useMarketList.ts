@@ -13,6 +13,8 @@ import type { useDealIndustryLink } from "./useDealIndustryLink.ts";
 import type { IndustryRow } from "./types.ts";
 import { buildIndustryGroups, filterPinned, flattenGroups, splitGroups } from "./grouping.ts";
 import { isDataSourceRequiredMessage } from "../../../lib/s1-grounding.ts";
+import { hasHangul } from "../../../lib/industry-name-en.ts";
+import { buildIndustryEditPatch } from "./industry-edit.ts";
 import { useTranslations } from "next-intl";
 
 export function useMarketList(
@@ -62,13 +64,17 @@ export function useMarketList(
       setError(t("theIndustryNameIsRequired"));
       return;
     }
+    if (hasHangul(editing.nameEn)) {
+      setError(t("theEnglishNameMustUseLatinLetters"));
+      return;
+    }
     setSavingEdit(true);
     setError(null);
     try {
-      await api.patch(`/api/market-overview/industry/${encodeURIComponent(editing.id)}`, {
-        name_ko: editing.name.trim(),
-        ksic_code: editing.code.trim() || null,
-      });
+      await api.patch(
+        `/api/market-overview/industry/${encodeURIComponent(editing.id)}`,
+        buildIndustryEditPatch(editing),
+      );
       setEditing(null);
       await refreshOverview();
     } catch (err) {

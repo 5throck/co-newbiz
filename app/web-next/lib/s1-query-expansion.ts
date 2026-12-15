@@ -2,6 +2,7 @@
 // and retry triggers (design 2026-12-15-s1-search-source-acquisition, D-2 / D-3).
 // Pure module: no IO, no DB, no LLM imports. Domain registry data is injected structurally so the
 // Phase 2 registry module (WP3) can pass its SourceDomainRegistry without a circular dependency.
+import { stripDisplayTags } from "./industry-name-en.ts";
 import {
   localeForMarket,
   normalizeCountryIso,
@@ -97,14 +98,18 @@ function normalizeDomain(domain: string): string {
     .replace(/^www\./, "");
 }
 
+// Display tags such as "[demo]" or "(demo)" label a row in the UI; they are not part of the
+// industry and must never reach a search query (design 2026-12-15-industry-name-en-auto).
+const clean = (s: string | null | undefined): string => stripDisplayTags(s ?? "");
+
 function chooseIndustryTerm(ctx: SearchMarketContext, lang: "ko" | "en"): string {
-  const aliases = (ctx.aliases ?? []).map((a) => collapse(a ?? "")).filter(Boolean);
+  const aliases = (ctx.aliases ?? []).map(clean).filter(Boolean);
   const candidates =
     lang === "ko"
       ? [ctx.industryName, ...aliases, ctx.industryNameEn]
       : [ctx.industryNameEn, ...aliases, ctx.industryName];
   for (const c of candidates) {
-    const t = collapse(c ?? "");
+    const t = clean(c);
     if (!t) continue;
     if (lang === "en" && HANGUL.test(t)) continue;
     return t;
@@ -113,9 +118,7 @@ function chooseIndustryTerm(ctx: SearchMarketContext, lang: "ko" | "en"): string
     // Korean-only industry names have no Latin candidate. Never fall back to the
     // generic word "market" — it turns templates into "market market size 2026".
     // Fall back to the original industry name so mixed queries stay anchored.
-    return (
-      collapse(ctx.industryName ?? "") || collapse(ctx.industryNameEn ?? "") || collapse(aliases[0] ?? "") || "industry"
-    );
+    return clean(ctx.industryName) || clean(ctx.industryNameEn) || aliases[0] || "industry";
   }
   return "산업";
 }
@@ -124,7 +127,7 @@ function selectAliases(ctx: SearchMarketContext, lang: "ko" | "en", limit = 2): 
   const name = chooseIndustryTerm(ctx, lang).toLowerCase();
   const out: string[] = [];
   for (const raw of ctx.aliases ?? []) {
-    const t = collapse(raw ?? "");
+    const t = clean(raw);
     if (!t) continue;
     if (lang === "en" && HANGUL.test(t)) continue;
     const lower = t.toLowerCase();
@@ -637,10 +640,7 @@ export function buildExpansionPrompt(input: QueryExpansionInput): string {
   const { ctx } = input;
   const locale = localeForMarket(ctx);
   const n = chooseIndustryTerm(ctx, locale.queryLanguage);
-  const aliases = (ctx.aliases ?? [])
-    .map((a) => collapse(a ?? ""))
-    .filter(Boolean)
-    .slice(0, 6);
+  const aliases = (ctx.aliases ?? []).map(clean).filter(Boolean).slice(0, 6);
   const y = baseYearOf(ctx);
   const fb = input.feedback;
   const lines: string[] = [

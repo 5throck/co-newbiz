@@ -4020,6 +4020,10 @@ paths:
               properties:
                 name_ko:
                   type: string
+                name_en:
+                  type: string
+                  nullable: true
+                  description: Optional explicit English name (1-120 chars, no Hangul/CJK; 400 invalid_name_en otherwise). When omitted or null on a new industry, the server suggests one from name_ko and falls back to name_ko when no suggestion is available (ADR-0229).
                 ksic_code:
                   type: string
                 market_geography:
@@ -4801,15 +4805,23 @@ paths:
           $ref: '#/components/responses/Unauthorized'
     patch:
       operationId: updateMarketIndustry
-      summary: Partial update of industry name, KSIC code and S1 home-industry pin (analyst+).
+      summary: Partial update of industry name, English name, KSIC code and S1 home-industry pin (analyst+).
       description: >-
-        Partial update: send any non-empty subset of `name_ko`, `ksic_code` and `pinned`
-        (each field may be sent alone). `name_ko` is optional and required only when it is the
+        Partial update: send any non-empty subset of `name_ko`, `name_en`, `ksic_code` and
+        `pinned` (each field may be sent alone). `name_en` (ADR-0229) is the English name S1 uses
+        for English-language searches: a string (trimmed, 1-120 chars, no Hangul/CJK, no control
+        characters) is stored as given and wins; `null` requests an automatic suggestion from the
+        Korean name; any other value answers 400 `invalid_name_en`. When `name_ko` changes and
+        `name_en` is omitted, the English name is re-suggested only if the stored value is not
+        human-set (empty, equal to the previous Korean name, contains Hangul, or equal to the
+        previous automatic suggestion); an unavailable suggestion leaves it unchanged. The 200
+        `meta.name_en_source` is `explicit`, `llm`, `latin_passthrough` or `unchanged`.
+        `name_ko` is optional and required only when it is the
         field being changed (trimmed; blank or non-string answers 400 `invalid_request`).
         `ksic_code` is preserved when omitted, cleared by an explicit `null` or an empty /
         whitespace-only string, and otherwise must be 2-6 digits (e.g. `28121`) or the response
         is 400 `invalid_ksic_code`. `pinned` must be a boolean (400 `invalid_request` otherwise).
-        A missing body, a non-object body, or a body carrying none of the three keys answers 400
+        A missing body, a non-object body, or a body carrying none of the four keys answers 400
         `invalid_request`. Unknown industry answers 404; a KSIC code already assigned to another
         industry answers 409 `code_in_use`. 200 returns the updated row including `pinned`
         (`{id, name_ko, name_en, ksic_code, naics_code, pinned}`). Analyst+ only; an admin actor

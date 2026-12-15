@@ -12,6 +12,13 @@ import { stripCitationMarkers } from "../../../../lib/value-chain-proposals.ts";
 import { parseMarketGeographyInput } from "../../../../lib/market-geography.ts";
 import { buildAnalysisDataState } from "../../../../lib/s1-grounding.ts";
 import { inspectAnalysisQuarantine } from "../../../../lib/s1-quarantine.ts";
+import { validateExplicitNameEn } from "../../../../lib/industry-name-en.ts";
+import {
+  NAME_EN_LLM_FILL_ACTION,
+  NAME_EN_SET_ACTION,
+  nameEnAuditTarget,
+  suggestIndustryNameEn,
+} from "../../../../lib/industry-name-en-suggest.ts";
 
 const LINKED_RELATIONS = ["전방", "전전방", "후방", "후후방"];
 
@@ -66,6 +73,7 @@ export async function POST(request: Request) {
 
   let body: {
     name_ko?: string;
+    name_en?: unknown;
     ksic_code?: string;
     after_analysis_id?: string;
     linked_relation?: string;
@@ -87,6 +95,18 @@ export async function POST(request: Request) {
   const ksic = parseKsicInput(body.ksic_code);
   if (!ksic.ok) return badRequest("invalid_ksic_code", ksic.reason);
   const ksicCode = ksic.code;
+  // Optional explicit English name; null/absent/blank → suggested automatically when a new
+  // industry row is created (design 2026-12-15-industry-name-en-auto).
+  let explicitNameEn: string | null = null;
+  if (
+    body.name_en !== undefined &&
+    body.name_en !== null &&
+    !(typeof body.name_en === "string" && !body.name_en.trim())
+  ) {
+    const checked = validateExplicitNameEn(body.name_en);
+    if (!checked.ok) return badRequest("invalid_name_en", checked.reason);
+    explicitNameEn = checked.value;
+  }
 
   // 직렬 큐 앵커(설계 2026-09-13) — 재분석 모달에서 연계 산업을 고르면
   // after_analysis_id(재분석 중인 대상)에 채워 온다. 대상이 in_progress면
@@ -112,13 +132,35 @@ export async function POST(request: Request) {
   } | null;
   if (!industry) {
     const id = ulid();
+    // name_en is NOT NULL: the Korean name stays the deterministic fallback when no explicit
+    // value was given and the suggestion is unavailable (no LLM, failure, unusable output).
+    let nameEn = nameKo;
+    let nameEnAudit: string | null = null;
+    if (explicitNameEn) {
+      nameEn = explicitNameEn;
+      nameEnAudit = NAME_EN_SET_ACTION;
+    } else {
+      const suggestion = await suggestIndustryNameEn(nameKo);
+      if (suggestion.nameEn) {
+        nameEn = suggestion.nameEn;
+        if (suggestion.source === "llm") nameEnAudit = NAME_EN_LLM_FILL_ACTION;
+      }
+    }
     try {
       // ksic_code is nullable (ADR-0111): no code → NULL ("미지정"), never a
       // fabricated placeholder. The UNIQUE index still guards real collisions.
       db.run(
         "INSERT INTO md_industry (id, ksic_code, naics_code, isic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?,?,?)",
-        [id, ksicCode, null, null, nameKo, nameKo, now],
+        [id, ksicCode, null, null, nameKo, nameEn, now],
       );
+      if (nameEnAudit) {
+        appendAudit(db, {
+          actor: ctx.userId,
+          action: nameEnAudit,
+          target: nameEnAuditTarget(id, nameEn),
+          now,
+        });
+      }
     } catch (err) {
       if (err instanceof Error && err.message.includes("UNIQUE")) {
         return fail(

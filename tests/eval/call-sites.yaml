@@ -101,6 +101,9 @@ call_sites:
   - file: app/web-next/lib/market-sizing-pipeline.ts
     sites: 4
     exempt: "Evidence or web-research pipeline (S1 search query expansion added in 2026-12-15-s1-search-source-acquisition); the golden set has no expectation type for it, and design 3.3 forbids new research in this wave."
+  - file: app/web-next/lib/industry-name-en-suggest.ts
+    sites: 1
+    exempt: "Display-term suggestion (English industry name, ADR-0229): output is re-validated by sanitizeSuggestedNameEn (Latin-only, <=120 chars), has a deterministic fallback, is never evidence, and a person can overwrite it; the golden set has no expectation type for translation."
   - file: app/web-next/lib/s1-search-assist.ts
     sites: 1
     exempt: "Evidence or web-research pipeline (S1 search-assist excerpt extraction — quote-verified, never persists unverified values); the golden set has no expectation type for it."

@@ -82,6 +82,10 @@ lang_reason: source-material
   [`designs/2026-12-15-mcp-record-market-external-reference-design.md`](designs/2026-12-15-mcp-record-market-external-reference-design.md) 및
   [`adr/0227-mcp-record-market-external-reference.md`](adr/0227-mcp-record-market-external-reference.md)
   (새 `record_market_external_reference` 도구가 외부 참조 `PUT`을 감싼다; 호출한 사용자의 참조로 기록한 뒤 `rerun_market_analysis`; 폐기는 열지 않음; 스키마 변경 없음)
+- **산업 영문명 자동 제안** — 설계 **작업 트리 구현 (2026-12-16)**; ADR-0229 **Proposed (2026-12-16, PM 승인 대기)** —
+  [`designs/2026-12-15-industry-name-en-auto-design.md`](designs/2026-12-15-industry-name-en-auto-design.md) 및
+  [`adr/0229-industry-name-en-auto-suggestion.md`](adr/0229-industry-name-en-auto-suggestion.md)
+  (`PATCH …/industry/{industryId}`가 `name_en`을 받는다; 사람이 정하지 않은 영문명일 때만 생성·이름 변경 시 LLM이 제안; S1 질의에서 표시 태그 제거; 스키마 변경 없음)
 - **권역 조정 비고와 전역 4-B/5-B 표시 후속** — 설계 **구현 (2026-12-15)** —
   [`designs/2026-12-15-s1-region-adjustment-notes-display-design.md`](designs/2026-12-15-s1-region-adjustment-notes-display-design.md)
   (반복되는 주요 조정 조항을 표 아래 공통 비고 행으로 통합) 및

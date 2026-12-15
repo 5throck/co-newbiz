@@ -10,6 +10,14 @@ import { parseKsicInput } from "../../../../../lib/ksic.ts";
 import { weightedMeanCagrOfCells } from "../../../../../lib/market-sizing.ts";
 import { classifyStoredVersionGrounding } from "../../../../../lib/s1-grounding.ts";
 import { latestCompletedS1 } from "../../../../../lib/s1-reference.ts";
+import { isAutoManagedNameEn, validateExplicitNameEn } from "../../../../../lib/industry-name-en.ts";
+import {
+  NAME_EN_LLM_FILL_ACTION,
+  NAME_EN_SET_ACTION,
+  lastAutoNameEn,
+  nameEnAuditTarget,
+  suggestIndustryNameEn,
+} from "../../../../../lib/industry-name-en-suggest.ts";
 
 /** 시장분석 매트릭스 가운데 이 라우트가 읽는 부분 — 저장 payload는 신뢰할 수 없는 JSON이다. */
 type SizingMatrixShape = {
@@ -404,9 +412,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
   );
 }
 
-// 산업 정보 수정 — 산업명·KSIC 코드·고정(pin) 부분 수정 (analyst+).
-// 전달된 필드만 변경한다: name_ko·ksic_code·pinned 각각 단독 또는 조합 가능.
+// 산업 정보 수정 — 산업명·영문명·KSIC 코드·고정(pin) 부분 수정 (analyst+).
+// 전달된 필드만 변경한다: name_ko·name_en·ksic_code·pinned 각각 단독 또는 조합 가능.
 // ksic_code 는 생략 시 기존 값 유지, null/빈 문자열이면 해제(미지정).
+// name_en: 문자열이면 그대로 저장(명시 값이 우선), null 이면 자동 제안을 요청한다.
+// 생략하고 name_ko 만 바뀌면, 현재 name_en 이 사람이 정한 값이 아닐 때만(비어 있음·
+// 이전 한글명과 동일·한글 포함·자동 제안값 그대로) 영문명을 자동 갱신한다.
 export async function PATCH(request: Request, { params }: { params: Promise<{ industryId: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
@@ -424,8 +435,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ in
   const hasName = body !== null && Object.hasOwn(body, "name_ko");
   const hasKsic = body !== null && Object.hasOwn(body, "ksic_code");
   const hasPinned = body !== null && Object.hasOwn(body, "pinned");
+  const hasNameEn = body !== null && Object.hasOwn(body, "name_en");
 
-  if (body === null || (!hasName && !hasKsic && !hasPinned)) {
+  if (body === null || (!hasName && !hasKsic && !hasPinned && !hasNameEn)) {
     return badRequest("invalid_request", "Industry name is required.");
   }
 
@@ -435,6 +447,20 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ in
     const trimmed = typeof rawName === "string" ? rawName.trim() : "";
     if (!trimmed) return badRequest("invalid_request", "Industry name is required.");
     name = trimmed;
+  }
+
+  // name_en: string → explicit (wins); null → request an automatic suggestion; else 400.
+  let explicitNameEn: string | undefined;
+  let requestAutoNameEn = false;
+  if (hasNameEn) {
+    const rawNameEn = body.name_en;
+    if (rawNameEn === null) {
+      requestAutoNameEn = true;
+    } else {
+      const checked = validateExplicitNameEn(rawNameEn);
+      if (!checked.ok) return badRequest("invalid_name_en", checked.reason);
+      explicitNameEn = checked.value;
+    }
   }
 
   let pinned: boolean | undefined;
@@ -455,14 +481,45 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ in
   }
 
   const db = getDb();
-  const industry = db.query("SELECT id FROM md_industry WHERE id = ?").get(industryId) as { id: string } | null;
+  const industry = db.query("SELECT id, name_ko, name_en FROM md_industry WHERE id = ?").get(industryId) as {
+    id: string;
+    name_ko: string;
+    name_en: string | null;
+  } | null;
   if (!industry) return notFound();
+
+  // English name resolution (design 2026-12-15-industry-name-en-auto):
+  // explicit value > explicit null (suggest) > auto-follow of a Korean rename when the stored
+  // value was never human-set. A failed/unavailable suggestion leaves name_en untouched.
+  let nameEnToSet: string | undefined;
+  let nameEnAction: string | null = null;
+  let nameEnSource: "explicit" | "llm" | "latin_passthrough" | "unchanged" = "unchanged";
+  const renamed = name !== undefined && name !== industry.name_ko;
+  if (explicitNameEn !== undefined) {
+    nameEnToSet = explicitNameEn;
+    nameEnAction = NAME_EN_SET_ACTION;
+    nameEnSource = "explicit";
+  } else if (
+    requestAutoNameEn ||
+    (renamed && isAutoManagedNameEn(industry.name_en, industry.name_ko, lastAutoNameEn(db, industryId)))
+  ) {
+    const suggestion = await suggestIndustryNameEn(name ?? industry.name_ko);
+    if (suggestion.nameEn) {
+      nameEnToSet = suggestion.nameEn;
+      nameEnSource = suggestion.source;
+      nameEnAction = suggestion.source === "llm" ? NAME_EN_LLM_FILL_ACTION : null;
+    }
+  }
 
   const sets: string[] = [];
   const values: Array<string | number | null> = [];
   if (name !== undefined) {
     sets.push("name_ko = ?");
     values.push(name);
+  }
+  if (nameEnToSet !== undefined) {
+    sets.push("name_en = ?");
+    values.push(nameEnToSet);
   }
   if (hasKsic) {
     sets.push("ksic_code = ?");
@@ -474,7 +531,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ in
   }
 
   try {
-    db.query(`UPDATE md_industry SET ${sets.join(", ")} WHERE id = ?`).run(...values, industryId);
+    // An auto-suggestion request that produced nothing leaves nothing to write.
+    if (sets.length > 0) db.query(`UPDATE md_industry SET ${sets.join(", ")} WHERE id = ?`).run(...values, industryId);
   } catch (err) {
     if (err instanceof Error && err.message.includes("UNIQUE")) {
       return fail(409, "code_in_use", `KSIC code ${code} is already assigned to another industry.`);
@@ -485,10 +543,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ in
       `Error updating the industry: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
+  if (nameEnToSet !== undefined && nameEnAction) {
+    appendAudit(db, {
+      actor: auth.auth.userId,
+      action: nameEnAction,
+      target: nameEnAuditTarget(industryId, nameEnToSet),
+      now: new Date().toISOString(),
+    });
+  }
   const updated = db
     .query("SELECT id, name_ko, name_en, ksic_code, naics_code, pinned FROM md_industry WHERE id = ?")
     .get(industryId);
-  return ok(updated, 200);
+  return ok(updated, 200, { name_en_source: nameEnSource });
 }
 
 // 산업 삭제 — S1 기준선(산업·분석·버전·산출물)과 그에 종속된 S2/S3 미승격

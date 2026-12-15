@@ -121,6 +121,10 @@ For project identity and standards start at
   [`designs/2026-12-15-mcp-record-market-external-reference-design.md`](designs/2026-12-15-mcp-record-market-external-reference-design.md) and
   [`adr/0227-mcp-record-market-external-reference.md`](adr/0227-mcp-record-market-external-reference.md)
   (new `record_market_external_reference` tool wraps the external-reference `PUT`; recorded as the calling user's reference, then `rerun_market_analysis`; retirement not exposed; no schema change)
+- **Automatic English industry name** — design **implemented in working tree (2026-12-16)**; ADR-0229 **Proposed (2026-12-16, pending PM approval)** —
+  [`designs/2026-12-15-industry-name-en-auto-design.md`](designs/2026-12-15-industry-name-en-auto-design.md) and
+  [`adr/0229-industry-name-en-auto-suggestion.md`](adr/0229-industry-name-en-auto-suggestion.md)
+  (`PATCH …/industry/{industryId}` accepts `name_en`; an LLM suggestion on create/rename only while the stored value is not human-set; S1 queries strip display tags; no schema change)
 - **Region adjustment notes and the global 4-B/5-B display follow-up** — designs **implemented (2026-12-15)** —
   [`designs/2026-12-15-s1-region-adjustment-notes-display-design.md`](designs/2026-12-15-s1-region-adjustment-notes-display-design.md)
   (repeated key-adjustment clauses collapse into one shared notes row) and the
