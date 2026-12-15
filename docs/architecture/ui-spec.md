@@ -87,7 +87,7 @@ As-built markers, verified against `app/web/src/` on 2026-08-21: ✅ built · �
 │   ├── 실사 (DD) — dd_finding list with value_impact links
 │   │   · ⚠️ partial (PR #65): `DdTab.tsx` built — `GET /api/projects/:id/dd-findings`, category filter chips (derived from the returned rows), finding cards (description, value_impact source-tooltipped by assumption_key, evidence_ref), and a visually distinct R&BD sub-panel (rbd_source, trl_grade, ip_ownership_status, commercialization_path) for `category='rbd'` rows. the write form (`POST /api/projects/:id/dd-findings`) added (UI form in `DdTab.tsx`, posts to the existing endpoint). value_impact deep-links added — a finding's assumption_key renders as an in-page link that switches to the 가정 tab with the whole-key lookup (`GET /api/assumptions?key=`, all runs) and an explicit return-to-run view control. Deferred: none remaining for this view
 │   ├── /market (S1 워크스페이스) — systematic-market-sizing 8단계 리포트 (2026-08-31 as-built): 산업 테이블 랜딩(분석 상태·분석일·재분석 액션, 신규 산업 분석 폼, LLM 구성 상태 표시) → 8단계 리치 리포트(기준 시장규모 삼각검증, 권역·세그먼트 배분 도넛/적층, 셀별 CAGR·시나리오 밴드 레인지 차트, 권역별 시나리오 2030, 4-A 연도별 점유율 적층 영역, 성장률 정합성, 외부 전망 대비 격차 분석(5-B — 입수 시), 기업 공시 교차검증 판정 표, 분석 한계 목록, 가정 레지스트리 등록 상태 라이브 뷰) + 버전 이력 바. 신규 분석은 lib/market-sizing-pipeline.ts가 LLM으로 SizingMatrix를 생성(버전 append-only, 수동 확정 항목 명시), 시장분석 인사이트는 /opportunities 상단 패널로 S2에 연동.
-│   │   · as-built 2026-12-14: 배분 탭에 사람 보정 패널(미리보기 → 저장, 셀별 CAGR·밴드 오버라이드·밴드 제거)과 읽기 전용 변경 이력, 리포트 영역에 가치사슬 전파 패널(알림 칩·건별 반영/무시·일괄 반영 진행)과 균등 폴백 배너, 배분 표에 외부 prior 열·인용 고지. 상세는 말미 `As-built 2026-12-14`.
+│   │   · as-built 2026-12-14 (갱신 2026-12-15): 배분 탭에 사람 보정 패널(미리보기 → 저장, 셀별 CAGR·밴드 오버라이드·밴드 제거)과 읽기 전용 변경 이력, 리포트 영역에 가치사슬 전파 패널(알림 칩·건별 반영/무시·일괄 반영 진행)과 균등 폴백 배너, 배분 표에 외부 prior 열·인용 고지. 권역 가중치는 앵커의 증거 풀에서 고른 이름 있는 출처 하나에서만 나오고(최근접 자격 출처, 여러 출처 평균 없음), 자격 출처가 없으면 `대조 안 됨`(`ungrounded`) 상태 문장과 함께 prior 열을 렌더하지 않으며, 균등 prior는 제조하지 않고 옛 균등 폴백 버전만 읽기 시 배너로 표시한다. 구조 탭의 세그먼트 행은 축의 출처(`segmentBasis`: 출처 준용/리서치 기반/범용 기본값/근거 미기록)를 밝히고, 모든 백분율은 소수점 둘째 자리(`formatPct`, 차이는 `%p`, 값 없음은 `—`)로 표기한다. 상세는 말미 `As-built 2026-12-14`와 `As-built 2026-12-14 — 백분율 표기 통일`.
 │   ├── 시장·체인 (Market & Chain) — ADR-0066 Phase D
 │   │   · ⚠️ partial (PR #126): `MarketChainTab.tsx` built — 체인 구조 레이어 뷰 (`GET /api/projects/:id/value-chain/topology`, 링크 계수 테이블 포함), 노드별 5년 재무 테이블 + 폴백 임포트 미니폼 (`GET .../industries/:id/financials`, `POST .../financial-imports`), 구조 시뮬레이션 러너 (런/시나리오 선택 → `POST .../structure-simulations` → P05/P50/P95 결과 테이블; 미기록 드라이버·UNASSESSED 노드 배너 공개)
 │   ├── PMI·증거 (PMI & Evidence) — ADR-0063 write surfaces
@@ -675,12 +675,20 @@ Sources: design `2026-12-12-s1-consistency` (§5.2 보정, §5.4 이력, §5.7 �
 
 ### S1 균등 폴백 배너
 
-- `UniformFallbackNotice` (`data-testid="uniform-fallback-banner"`): 저장된 버전의 권역 가중치가 모든 권역에 똑같이 배분되고 세그먼트 믹스도 권역마다 동일하면(코드가 값을 읽지 못했을 때 채우던 균등 prior의 흔적), 제목 `이 버전은 균등 폴백 산출물입니다 — 분석에 사용하지 마세요` 와 근거(권역 수·동일 가중치 %·동일 믹스)·재분석 안내를 띄운다. 값이 아니라 **상태**를 알리는 배너이고 어떤 숫자도 바꾸지 않는다.
+- `UniformFallbackNotice` (`data-testid="uniform-fallback-banner"`, PR #1156): 저장된 버전의 권역 가중치가 모든 권역에 똑같이 배분되고 세그먼트 믹스도 권역마다 동일하면(코드가 값을 읽지 못했을 때 채우던 균등 prior의 흔적), 제목 `이 버전은 균등 폴백 산출물입니다 — 분석에 사용하지 마세요` 와 근거(권역 수·동일 가중치 %·동일 믹스)·재분석 안내를 띄운다. 값이 아니라 **상태**를 알리는 배너이고 어떤 숫자도 바꾸지 않는다. 새 실행은 균등 배분을 만들어 내지 않는다(DEC-20261214-04): 이름 있는 출처가 실제로 같은 값을 공표한 경우가 아닌 한 균등 배분 저장이 거부된다.
 
-### S1 권역 prior 열
+### S1 권역 prior 열 (PR #1158, #1156, #1166)
 
-- 배분 표의 열 순서는 `권역 · 외부 prior · 모델 추정 · 차이 · 세그먼트…` 이고, prior 관련 열·머리글·고지는 `matrix.anchor.regionPrior` 의 상태로만 결정된다: `selected`/`conflict` 면 `외부 prior ({출처} {연도})` 머리글과 권역별 prior% 를 렌더하고(칸이 없는 권역은 `—`, 0으로 읽히지 않게 한다), `none` 이면 **열 자체를 렌더하지 않고** 대신 상태 문장(권역 분해를 제공한 출처를 찾지 못함 — 이 배분은 외부 벤치마크와 대조되지 않은 모델 추정)과 근거 미제시 안내를 세운다. 필드 **부재**는 규칙 이전 버전이므로 열·라벨을 아예 렌더하지 않는다(부재를 근거 없음으로 단정하지 않는다).
-- `conflict` 는 채택한 근거, 어긋난 근거와 차이(%p), 사람 판정 대기 상태를 함께 적는다. 표 아래 인용 고지 한 줄: prior 를 그대로 쓴 권역의 값은 우리 추정이 아니라 인용이고, 조정이 있는 권역만 모델 추정이다.
+- 권역 가중치는 앵커의 **증거 풀**(step 2에서 앵커를 만든 후보 출처)에서 나온다 — 별도 검색·두 번째 LLM 호출·별도 데이터셋·프로파일 필드가 없다. 자격 조건(매출 기준·6권역 전부 덮음·앵커와 2년 이내·증거 풀 소속·자기 총계 정합·정의 거리 50% 이내)을 통과한 후보만 R1–R5 사전순(앵커 합의 계층 → 시점 거리 → 정의 거리 → 발행 등급 → 식별자)으로 내려가며 **첫 자격 출처 하나에서 멈춘다**. 여러 출처를 평균·가중평균·중앙값으로 합치지 않는다. 선택 출처·순위 키와 자격 탈락 사유를 포함한 건너뛴 후보(`skipped[]`)를 저장해 "왜 이 출처인가"를 재계산할 수 있다.
+- 배분 표의 열 순서는 `권역 · 외부 prior · 모델 추정 · 차이 · 세그먼트…` 이고, prior 관련 열·머리글·고지는 `matrix.anchor.regionPrior` 의 상태로만 결정된다: `selected`/`conflict` 면 `외부 prior ({출처} {연도})` 머리글과 권역별 prior% 를 렌더하고(칸이 없는 권역은 `—`, 0으로 읽히지 않게 한다), `none` 이면 **열 자체를 렌더하지 않고** 대신 상태 문장(`권역 분해를 제공한 출처를 찾지 못했습니다 — 이 배분은 외부 벤치마크와 대조되지 않은 모델 추정입니다`)과 근거 풀 통계를 세우며 모든 권역에 `대조 안 됨`(`weightBasis: "ungrounded"`) 칩을 붙인다. 필드 **부재**는 규칙 이전 버전이므로 열·라벨을 아예 렌더하지 않는다(부재를 근거 없음으로 단정하지 않는다).
+- prior 대비 10%p 넘게 벗어났는데 사유가 없는 권역에는 `근거 미제시`(`weightBasis: "model_unexplained"`) 칩이 붙는다 — 값을 prior 로 되돌리지 않고 그대로 둔다(한 번 다시 묻고, 그래도 없으면 칩이 남는다).
+- `conflict` 는 채택한 근거, 어긋난 근거와 차이(`%p`, 소수 둘째 자리), 사람 판정 대기 상태를 함께 적는다. 같은 계층 자격 출처 두 건이 어느 권역에서든 15%p 넘게 어긋나면 두 분해를 이름·URL과 함께 저장·표시하고 어느 쪽도 평균하지 않으며 실행은 계속된다. 표 아래 인용 고지 한 줄: prior 를 그대로 쓴 권역의 값은 우리 추정이 아니라 인용이고, 조정이 있는 권역만 모델 추정이다.
+- `주요 조정` 열의 문장은 **근거가 먼저**다(PR #1166): `기계 산출: 가중치 N% — 앵커 근거 {출처}의 권역 분해 N% 인용(편차 ±N%p)` / `… 대비 ±N%p(모델 조정)` / `… — 근거 미제시` / `앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정`처럼 가중치의 출처를 먼저 말하고 모델 문장을 뒤에 붙인다. `균등 분배 N% 대비 ±N%p`라는 균등 기준 프레임은 옛 균등 폴백 산출물(`legacy_uniform`)에만 남는다.
+
+### S1 세그먼트 축 근거 (`segmentBasis`, PR #1172, DEC-20261214-07)
+
+- 구조 탭의 세그먼트 행 아래 `SegmentAxisBasis` (`data-testid="segment-axis-basis"`)가 축의 출처를 한 줄로 밝힌다. 네 상태: `source` → `출처 준용 — {출처}`(출처명 링크, `(연도 · 발췌 N)`) / `research` → `리서치 기반 세그먼트화 — 출처: …`와 `(출처가 말한 구분이 아닙니다)` 경고(명명 출처가 없으면 `명명 출처 없음(모델 산업 지식)`, 큐레이션 산업 출처에는 `큐레이션 산업` 표기) / `generic` → `범용 기본값 — 근거 없음` / 필드 부재(규칙 이전 버전) → `근거 미기록`.
+- 가산 전용이다: 필드가 없는 버전에는 소급 라벨을 붙이지 않는다. 축은 버전별 SSOT이고, 축 변경은 재분석 또는 사람이 적는 축 사상 도구로만 일어난다.
 
 ### /deals 게시판 — 기간 그룹·기간 선택·최근 활동순
 
@@ -688,6 +696,13 @@ Sources: design `2026-12-12-s1-consistency` (§5.2 보정, §5.4 이력, §5.7 �
 - 적용 순서는 고정이다: 필터 칩 → 기간 범위 → 검색 → 정렬 → 그룹. 검색은 **전역**이므로 그룹 전에 걸리고, 검색어가 있는 동안 일치하는 그룹은 강제로 펼친다.
 - 정렬 `최근 활동순` (`sortActivity`, 도움말 `그룹은 등록월 기준입니다`): 그룹 **안** 카드를 마지막으로 기록된 게이트 결정일(`gate_decision.decided_at`, 보드 응답의 `lastActivityAt`)로 정렬하고 카드에 `활동 {날짜}` 를 적는다. 어느 그룹에 속하는지는 바꾸지 않는다 — 그룹은 끝까지 등록월이다. 기존 정렬(최근 등록순·오래된 등록순·이름순)은 그대로다.
 - 일시정지 상태는 카드마다 한 번씩 읽지 않고 `GET /api/portfolio/paused` 한 번으로 받는다(보드 렌더가 요청 N건이 아니라 1건). `일시정지` 필터 칩과 카드의 `⚠ 파이프라인 일시정지 — {사유}` 배너가 이 응답을 쓰고, 딥링크는 서버가 준 `deep_link` 를 그대로 쓴다. 삭제 표시된 기회와 볼 수 없는 프로젝트는 서버가 제외한다.
+
+
+## As-built 2026-12-14 — 백분율 표기 통일 (소수점 둘째 자리, PR #1173, #1181, #1184)
+
+- 제품의 모든 백분율은 소수점 둘째 자리로 표기한다(`5.84%`, `16.67%`, `0.42%`). 두 백분율의 차이는 소수점 둘째 자리에 `%p` 단위로 적고(`1.45%p`), null·undefined·NaN·계산 불가 값은 `0%`가 아니라 `—`로 표시한다. 규칙 정본은 `docs/guidelines/number-format.md`(gdl-number-format, PR #1168)다.
+- 구현은 `app/web-next/lib/format.ts`의 단일 상수·헬퍼다: `PCT_DECIMALS = 2`, `PCT_EMPTY = "—"`, `formatPct(value, { unit, signed, suffix })`(기본 `unit: "ratio"`는 비율을 ×100, `unit: "percent"`는 이미 % 단위인 값을 그대로), 차이용 `pctPoints(...)`. 호출부가 자체 `toFixed(1)`·`toFixed(2)`나 반올림을 쓰지 않는다. 표시 규칙일 뿐 저장 값·임계 비교·게이트 산술은 전체 정밀도를 유지한다.
+- 적용 범위: S1 화면 전부(PR #1173) → 사업성·DD·WACC·관리자·라이브러리·단계 화면 전부(PR #1181, #1184). 차트 축·툴팁·조밀한 표도 같은 규칙을 따른다. 금액 표기(`## As-built 2026-09-05 — 금액 표기 통일`)는 별개 규칙으로 그대로 유효하다.
 
 
 ## As-built 2026-12-14 — 화면 인벤토리 (전 화면, 현행)
@@ -738,7 +753,7 @@ Sources: design `2026-12-12-s1-consistency` (§5.2 보정, §5.4 이력, §5.7 �
 
 | 단계 | 본문(공유 컴포넌트) | 핵심 표면 |
 |---|---|---|
-| S1 | `market/MarketAnalysisStage` + 하단 `LearningCorpusPanel` | 산업 목록(분석 상태·분석일·재분석 액션, `+ 신규 산업 분석`) → 11탭 리포트: 개요 · 시장 구조 · 경쟁 구조 · 시장 규모 · 권역·세그먼트(배분) · 성장률 · 수요 파이프라인 · 정성 분석 · 규제 환경 · 신뢰도·리스크 · 검증·한계. 배분 탭에 사람 보정 패널(미리보기→저장)·셀별 CAGR·밴드·`밴드 제거`·변경 이력, 리포트에 가치사슬 전파 패널·일괄 반영, 균등 폴백 배너, 외부 prior 열 |
+| S1 | `market/MarketAnalysisStage` + 하단 `LearningCorpusPanel` | 산업 목록(분석 상태·분석일·재분석 액션, `+ 신규 산업 분석`) → 11탭 리포트: 개요 · 시장 구조 · 경쟁 구조 · 시장 규모 · 권역·세그먼트(배분) · 성장률 · 수요 파이프라인 · 정성 분석 · 규제 환경 · 신뢰도·리스크 · 검증·한계. 배분 탭에 사람 보정 패널(미리보기→저장)·셀별 CAGR·밴드·`밴드 제거`·변경 이력, 리포트에 가치사슬 전파 패널·일괄 반영, 균등 폴백 배너, 외부 prior 열(선택 출처 하나 · 근거 없으면 `대조 안 됨`), 구조 탭 세그먼트 축 근거(`segmentBasis`) |
 | S2 | `OpportunityFunnelStage` + `LearningCorpusPanel`, `DealBreadcrumb` | 기회 퍼널 표(행 액션 선별·제외·비즈니스 모델 검토·삭제), 기회명 클릭은 `/opportunities/[id]` 상세로 |
 | S3 | `SynergyStage`(+`DealEntryMarketStrip`) / `?surface=company`면 `OurCompanyStage` | 상단 스위처(시너지 정합성 / 그룹/계열사), 4요소 탭(연계 시너지 → 주요 검토 영역 → 필요 역량 → 시너지 점수 평가 → 의사결정 → 출처·노트) |
 | S4 | `RouteDecisionStage` | 진출방식 결정(트랙 권고·근거 패널·위원회 심의 이력·결정 플로우 가이드·결정 이력 표 + 행 상세) |
@@ -808,11 +823,11 @@ Sources: design `2026-12-12-s1-consistency` (§5.2 보정, §5.4 이력, §5.7 �
 
 ### 13. 이번 검토에서 고치지 않은 것 (PM이 후속으로 배치할 항목)
 
-1. **S1 지리(권역) 분할 기준** — `cedd377d`(2026-12-13)가 권역 가중치를 앵커의 최근접 출처에 근거시키고 근거가 없으면 그렇게 말하도록 바꿨다. 이 문서의 S1 절과 §2의 배분 서술은 그 이전 상태를 적고 있으며, **권역 분할의 최종 서술은 이 변경이 한 주 더 굳은 뒤에 확정**해야 한다(같은 이유로 `SegmentAxisBasis`·`PreCorrectionNotice`의 문안도 지금 고정하지 않았다).
-2. **세그먼트 축 기준**(design `2026-12-14-segment-axis-source-first`, DEC-20261214-07) — 축의 출처 3분류(출처 준용/리서치 기반/범용 기본값/근거 미기록)는 설계 확정 직후라 화면 문안이 더 움직일 수 있다.
-3. **백분율·숫자 표기 스윕**(2026-12-14 진행 중, `59e51fa1` 등) — S1 렌더의 퍼센트 표기 규칙이 정리되는 중이라 표 열 설명에 표기 규칙을 쓰지 않았다. §"As-built 2026-09-05 금액 표기 통일"의 `fmt()` 서술은 그대로 유효하다.
-4. **`/projects/[id]/pipeline`** — `NON_MENU_ROUTES`에 남아 있으나 `page.tsx`가 없다(죽은 허용 목록 항목). 문서가 아니라 코드/테스트 정리 대상이므로 기록만 한다.
-5. **`components/DataTab.tsx`(수입자 없음)와 `GlossaryText`(소비자 없음)** — 삭제 또는 재배선은 코드·설계 결정이라 이 문서에서 손대지 않았다(§1 배너에 사실만 기록).
+1. ~~**S1 지리(권역) 분할 기준**~~ — **닫힘 (PR #1158, #1156, #1166, 2026-12-15 갱신)**: 권역 가중치는 앵커 증거 풀에서 고른 이름 있는 출처 하나에서만 나오고(최근접 자격 출처, 여러 출처 평균·중앙값 없음), 자격 출처가 없으면 모든 권역을 `ungrounded`(`대조 안 됨`)로 라벨하고 prior 열을 렌더하지 않으며, 균등 prior는 제조하지 않고 옛 균등 폴백 버전은 읽기 시 배너로 표시한다(값 재작성 없음). `주요 조정` 문장은 근거를 먼저 말하도록 다시 썼다. 현재 동작은 §2 `/market` as-built 줄과 `As-built 2026-12-14 — S1 권역 prior 열`에 기록했다.
+2. ~~**세그먼트 축 기준**~~ (design `2026-12-14-segment-axis-source-first`, DEC-20261214-07) — **닫힘 (PR #1172)**: `segmentBasis` 네 상태(`source`/`research`/`generic`/필드 부재 = `근거 미기록`)와 화면 문구를 `As-built 2026-12-14 — S1 세그먼트 축 근거 (segmentBasis)`에 기록했다.
+3. ~~**백분율·숫자 표기 스윕**~~ — **닫힘 (PR #1173, #1181, #1184; guideline `docs/guidelines/number-format.md`, PR #1168)**: 모든 백분율은 소수점 둘째 자리, 차이는 `%p`, 결측은 `—`. `As-built 2026-12-14 — 백분율 표기 통일 (소수점 둘째 자리)`에 규칙과 헬퍼(`formatPct`/`pctPoints`)를 기록했다. §"As-built 2026-09-05 금액 표기 통일"의 `fmt()` 서술은 그대로 유효하다.
+4. **`/projects/[id]/pipeline`** — `NON_MENU_ROUTES`에 남아 있으나 `page.tsx`가 없다(죽은 허용 목록 항목). 문서가 아니라 코드/테스트 정리 대상이므로 기록만 한다. (2026-12-15 재확인: 그대로 — `lib/navigation.ts`에 항목은 있고 `app/web-next/app/projects/[id]/pipeline/` 디렉터리가 없다.)
+5. **`components/DataTab.tsx`(수입자 없음)와 `GlossaryText`(소비자 없음)** — 삭제 또는 재배선은 코드·설계 결정이라 이 문서에서 손대지 않았다(§1 배너에 사실만 기록). (2026-12-15 재확인: 둘 다 그대로 — `DataTab.tsx`는 `app/web-next` 어디에서도 import되지 않고, `GlossaryText`는 `lib/glossary-provider.tsx`의 export 외에 소비자가 없다.)
 6. **§5의 옛 섹션명**(`사용자 관리`, `로그 관리` 등) — UI는 이미 `사용자·토큰`, `감사 로그`로 바뀌었고 FR 표기와의 대응은 기획 확인이 필요해 §5에서 현행명만 병기했다.
 7. **S8~S12의 세부 화면 서술** — ADR-0165/0167/0174/0176/0178 계열 as-built 항목이 최신 상태를 이미 촘촘히 기록하고 있어 중복 서술을 만들지 않았다(§6은 구조와 진입만 기록).
 
@@ -820,5 +835,5 @@ Sources: design `2026-12-12-s1-consistency` (§5.2 보정, §5.4 이력, §5.7 �
 
 이 문서에는 오랫동안 **자동 staleness 게이트가 없었다** — 마지막 검토 표시(위 헤더)는 사람이 갱신하는 문장이고, 2026-10-18 이후 `app/web-next` 커밋 489건 동안 이 파일은 갱신되지 않았다. 그 원인을 닫는 검사를 2026-12-14에 만들었다: `bun scripts/co-newbiz/ui-spec-drift.ts`.
 
-- `scripts/co-newbiz/ui-spec-drift.ts` (v1.0.0, 2026-12-14) — (a) `app/**/page.tsx` 전수 목록과 이 문서의 라우트 **기재**(닫는 인벤토리 + §5 표) 및 **언급**(문서 어디든 이름이 나온 라우트)을 대조해 **문서에 없는 라우트**와 **코드에 없는 라우트**를 보고하고, (b) `lib/navigation.ts`의 `NAV_SECTIONS`/`ADMIN_NAV`를 이 문서의 정보구조 절과 비교하며(카탈로그 키를 `locales/ko.json`으로 풀어 **이름으로** 보고), (c) 관리자 라우트를 `ADMIN_NAV`·§5 표와 대조하고 AdminConsole 섹션 수를 센다. 출력은 경고(exit 0)이고 `--strict`일 때만 1이다 — 문서를 고치지 않았을 때 CI를 세우면 문서가 코드보다 먼저 바뀌는 정상 흐름을 막기 때문이다. **어디에도 연결하지 않았다**: `audit.ts`/`audit-variant.ts` 배선은 PM의 판단이며, 그때는 실패를 게이트로 접지 않고 advisory 줄로 남기는 형태가 된다.
+- `scripts/co-newbiz/ui-spec-drift.ts` (v1.0.0, 2026-12-14) — (a) `app/**/page.tsx` 전수 목록과 이 문서의 라우트 **기재**(닫는 인벤토리 + §5 표) 및 **언급**(문서 어디든 이름이 나온 라우트)을 대조해 **문서에 없는 라우트**와 **코드에 없는 라우트**를 보고하고, (b) `lib/navigation.ts`의 `NAV_SECTIONS`/`ADMIN_NAV`를 이 문서의 정보구조 절과 비교하며(카탈로그 키를 `locales/ko.json`으로 풀어 **이름으로** 보고), (c) 관리자 라우트를 `ADMIN_NAV`·§5 표와 대조하고 AdminConsole 섹션 수를 센다. 출력은 경고(exit 0)이고 `--strict`일 때만 1이다 — 문서를 고치지 않았을 때 CI를 세우면 문서가 코드보다 먼저 바뀌는 정상 흐름을 막기 때문이다. **advisory로 배선됨 (2026-12-15)**: `scripts/co-newbiz/audit-variant.ts` v1.14.0이 `bun scripts/co-newbiz/ui-spec-drift.ts`를 서브프로세스로 실행해 요약 줄을 `⚠ [WARN] UI-spec drift (advisory, does not fail audit): N routes, M documented, K findings`로 출력한다. 실패를 게이트로 접지 않는다 — 0건이든 N건이든 감사 종료 코드는 변하지 않고, `--strict`는 쓰지 않는다.
 - 최소 버전(파일 1개): `package.json` 별칭 없이 `bun scripts/co-newbiz/ui-spec-drift.ts`로 직접 실행한다(PR 본문에 요약 줄을 붙이는 방식). `lib/stage-tabs.ts`의 탭 집합 비교는 이 버전에 없다 — 라우트·내비·관리자 세 축만 본다.
