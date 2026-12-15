@@ -14,8 +14,10 @@
 // 지리 표식이 하나도 없는 목록(규칙 이전에 저장된 버전)은 그룹을 **만들지
 // 않는다**: 한 줄로 그 사실을 말하고 오늘과 같은 평면 표를 그대로 보인다.
 //
-// 열·셀은 이 변경이 만지지 않는다: 아래 두 표 컴포넌트는 분해 이전의 마크업을
-// 그대로 옮긴 것이고, 그룹은 그 표를 감쌀 뿐이다.
+// 열 폭은 섹션 안의 모든 그룹 표가 공유한다(design 2026-12-15-s1-geography-table-
+// column-alignment): 표마다 table-layout:auto로 제 내용에 맞추면 권역마다 같은 열이
+// 다른 x에 놓여 행이 가로로 맞지 않는다. 그래서 아래 두 표는 같은 ColGroup 프리셋 +
+// table-fixed-pct를 쓰고, 긴 문장은 잘리지 않고 줄바꿈한다. 열·셀의 내용은 그대로다.
 
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -28,6 +30,8 @@ import {
   type SizingSectionKind,
 } from "../../../lib/s1-section-geography-display.ts";
 import { groupByGeography, REGION_LABEL_KEYS } from "../../../lib/sizing-geography.ts";
+import { ColGroup } from "../../ui.tsx";
+import { DEMAND_PIPELINE_COL_PCT, REGULATORY_COMPARISON_COL_PCT } from "./constants.ts";
 
 export function GeographyTables<T extends SizingGeographyEntry>({
   entries,
@@ -136,13 +140,12 @@ export function PipelineGeographyTables({
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
     // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
     <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
-      <table className="data-table report-table" aria-label={ariaLabel}>
+      <table className="data-table report-table table-fixed-pct tmin-48" aria-label={ariaLabel}>
         <caption className="sr-only">{t("demandPipelineProjectList")}</caption>
+        <ColGroup widths={DEMAND_PIPELINE_COL_PCT} />
         <thead>
           <tr>
-            <th scope="col" className="w-[6rem]">
-              {t("tier")}
-            </th>
+            <th scope="col">{t("tier")}</th>
             <th scope="col">{t("project")}</th>
             <th scope="col">{tc("status")}</th>
             <th scope="col">{t("codTarget")}</th>
@@ -215,38 +218,31 @@ export function RegulationGeographyTables({
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
     // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
     <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
-      <table className="data-table report-table min-w-[52rem]" aria-label={ariaLabel}>
+      <table className="data-table report-table table-fixed-pct tmin-48" aria-label={ariaLabel}>
         <caption className="sr-only">{t("regulationComparisonByJurisdiction")}</caption>
+        <ColGroup widths={REGULATORY_COMPARISON_COL_PCT} />
         <thead>
           <tr>
-            <th scope="col" className="col-label">
-              {t("jurisdiction")}
-            </th>
-            <th scope="col" className="col-type">
-              {tc("items")}
-            </th>
+            <th scope="col">{t("jurisdiction")}</th>
+            <th scope="col">{tc("items")}</th>
             <th scope="col">{tc("status")}</th>
-            <th scope="col" className="col-type">
-              {t("primarySourceCheck")}
-            </th>
-            <th scope="col" className="col-text">
-              {t("sourceAndDate")}
-            </th>
+            <th scope="col">{t("primarySourceCheck")}</th>
+            <th scope="col">{t("sourceAndDate")}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the same text can repeat (project / jurisdiction / claim), so a non-index key would collide; the list is render-only and never reordered in place
             <tr key={`${r.jurisdiction}-${r.item}-${i}`}>
-              <td className="col-label font-semibold">{r.jurisdiction}</td>
-              <td className="col-type whitespace-normal">{r.item}</td>
+              <td className="font-semibold">{r.jurisdiction}</td>
+              <td className="whitespace-normal">{r.item}</td>
               <td className="whitespace-normal text-[length:var(--fs-caption)]">{r.status}</td>
-              <td className="col-type">
+              <td>
                 <span className={`status-chip ${r.confirmedDirectly ? "status-green" : "status-not-started"}`}>
                   {r.confirmedDirectly ? t("directCheck") : t("indirectOrEstimated")}
                 </span>
               </td>
-              <td className="col-text whitespace-normal text-[length:var(--fs-caption)]">
+              <td className="whitespace-normal text-[length:var(--fs-caption)]">
                 {r.sourceUrl ? (
                   <a
                     href={r.sourceUrl}

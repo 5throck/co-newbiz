@@ -32,3 +32,37 @@ export function chainLinkColPct(n: number): number[] {
   if (n === 7) return [12, 16, 12, 16, 10, 22, 12];
   return Array.from({ length: Math.max(n, 1) }, () => 100 / Math.max(n, 1));
 }
+
+/**
+ * 4-B 수요 파이프라인 표 (GeographyTables) — 등급/프로젝트/상태/COD 목표/출처.
+ * 권역별로 표가 나뉘어도 같은 열이 같은 x 위치에 오도록 모든 그룹 표가 이 프리셋을 공유한다
+ * (design 2026-12-15-s1-geography-table-column-alignment). 등급 칩·COD 연도·출처 링크는 짧아 좁게,
+ * 프로젝트·상태(긴 문장)가 남는 폭을 가져가며 줄바꿈한다.
+ */
+export const DEMAND_PIPELINE_COL_PCT = [11, 29, 32, 14, 14] as const;
+
+/**
+ * 5-B 규제 환경 표 (GeographyTables) — 관할권/항목/상태/1차 소스 확인/출처·시점.
+ * 4-B와 같은 원칙: 관할권·항목·확인 칩·출처는 고정에 가까운 좁은 폭, 상태(긴 문장)가 가장 넓다.
+ */
+export const REGULATORY_COMPARISON_COL_PCT = [14, 18, 28, 14, 26] as const;
+
+/**
+ * S1 권역 배분 표 (SizingCharts RegionTable) — 권역 · [외부 prior] · 모델 추정 · [차이] · 세그먼트… · 2026 ($B) · 주요 조정.
+ * 세그먼트 수가 분석마다 달라 n은 표의 **전체 열 수**(= 세그먼트 수 + 4, prior 열이 있으면 +2)다.
+ * 권역 14%는 "폴백 값"·"대조 안 됨" 칩이 붙어도 들어가는 고정 폭, 2026 ($B) 14%는 "30.03 (앵커 $30)"가
+ * 한 줄로 들어가는 폭, 그 사이 수치 열(모델 추정·prior·차이·세그먼트)은 열당 11% 상한의 균등 폭이다.
+ * 마지막 열(주요 조정)은 나머지를 모두 흡수하되 24% 하한을 보장한다 — 긴 문장이 와도 수치 열이 눌리지 않고
+ * 그 열 안에서 줄바꿈된다 (design 2026-12-15-s1-geography-table-column-alignment §7).
+ * n < 4(수치 열이 없는 퇴화 입력)는 균등 분할로 대체한다.
+ */
+export function regionAllocationColPct(n: number): number[] {
+  if (n < 4) return Array.from({ length: Math.max(n, 1) }, () => 100 / Math.max(n, 1));
+  const region = 14;
+  const total = 14;
+  const notesFloor = 24;
+  const numeric = n - 3; // 모델 추정 + (prior·차이) + 세그먼트
+  const share = Math.min(11, Math.floor(((100 - region - total - notesFloor) / numeric) * 100) / 100);
+  const notes = Math.round((100 - region - total - share * numeric) * 100) / 100;
+  return [region, ...Array.from({ length: numeric }, () => share), total, notes];
+}

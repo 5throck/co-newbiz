@@ -3734,7 +3734,9 @@ label > .sizing-new-input {
 }
 .sizing-step-badge {
   display: inline-flex; align-items: center; justify-content: center;
-  min-width: 1.4rem; height: 1.4rem;
+  /* "4-B"/"5-B" are wider than the 1.4rem circle: pad the pill and forbid shrink/wrap so the text is
+     never clipped by the rounded edge (design 2026-12-15-s1-geography-table-column-alignment). */
+  min-width: 1.4rem; height: 1.4rem; padding-inline: 0.35rem; flex-shrink: 0; white-space: nowrap; line-height: 1;
   border-radius: var(--radius-full);
   background: var(--accent); color: var(--accent-fg);
   font-size: var(--fs-caption); font-weight: 700;
