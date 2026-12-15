@@ -211,11 +211,13 @@ describe("region note — the uniform frame survives only where it is the truth"
 });
 
 describe("region note — rendering surface", () => {
-  test("the note is a stored Korean string rendered verbatim; the catalog carries only the column header", () => {
-    // SizingCharts.tsx renders `{r.adjustment}` raw (the '주요 조정' cell), exactly
-    // like the stored region labels beside it — the note never passes through the
-    // translator, so there is no en rendering to pin. What IS translated is the
-    // column head; that key must exist in both catalogs.
+  test("the note is a stored Korean string rendered verbatim; the catalog carries only the labels", () => {
+    // SizingCharts.tsx renders the stored note through the presentation helper
+    // `consolidateRegionAdjustments` (design 2026-12-15-s1-region-adjustment-notes-display):
+    // row-specific fragments stay in the '주요 조정' cell and repeated clauses move
+    // to the shared '비고' tfoot row. The note text never passes through the
+    // translator, so there is no en rendering to pin. What IS translated are the
+    // column head and the notes label; both keys must exist in both catalogs.
     const keyAdjustments = (loc: unknown): string | undefined => {
       const walk = (node: unknown): string | undefined => {
         if (!node || typeof node !== "object") return undefined;
@@ -231,6 +233,8 @@ describe("region note — rendering surface", () => {
     };
     expect(keyAdjustments(ko)).toBe("주요 조정");
     expect(keyAdjustments(en)).toBe("Key adjustments");
+    expect(ko.stages.s1.sizingCharts.regionNotes).toBe("비고");
+    expect(en.stages.s1.sizingCharts.regionNotes).toBe("Notes");
     // No catalog value carries the note — it is stored prose, not a translated label.
     expect(JSON.stringify(ko)).not.toContain("기계 산출");
     expect(JSON.stringify(en)).not.toContain("기계 산출");

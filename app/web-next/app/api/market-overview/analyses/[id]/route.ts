@@ -90,12 +90,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     latestGroundedVersionNo,
     invalidatedVersions,
   });
+  // D-9/D-10/D-17 additive read: latest data_source_required failure row whose
+  // detail_json carries a `search` diagnostics payload. Scrubbed/whitelisted
+  // fields only (URLs, titles, reasons, counters); no raw text or secrets.
+  const searchDiagnostics = latestSearchDiagnostics(db, id, analysis.market_geography);
 
   return ok(
     {
       ...analysis,
       versions: versionsWithParsed,
       data_state: dataState,
+      search_diagnostics: searchDiagnostics,
       propagation: readPropagationItems(db, id),
       // 일괄 반영(§6.6) — 이 분석이 마지막으로 참여한 배치의 산업별 진행. 행 상태는
       // `execution_job.status`에서 읽는다(사본 없음). 패널은 새 폴링 기법을 만들지 않고
@@ -161,4 +166,207 @@ function uniformFallbackOf(payload: unknown): UniformFallbackFinding | null {
     // 함께 넘긴다(design 2026-12-14-region-share-benchmark-prior §10 D15).
     ...(axes.matrix.anchor ? { anchor: { regionPrior: axes.matrix.anchor.regionPrior } } : {}),
   });
+}
+
+// ── search_diagnostics view (design 2026-12-15-s1-search-source-acquisition D-9/D-10/D-17) ──
+// Whitelists only the additive SearchDiagnosticsView fields and scrubs values:
+// no fetched text, headers, API keys, credentials or arbitrary JSON keys pass.
+type JsonRecord = Record<string, unknown>;
+const isRecord = (v: unknown): v is JsonRecord => typeof v === "object" && v !== null && !Array.isArray(v);
+
+function stripDiagnosticControlChars(s: string): string {
+  let out = "";
+  for (const ch of s) {
+    const code = ch.codePointAt(0) ?? 0;
+    out += code < 32 || code === 127 ? " " : ch;
+  }
+  return out;
+}
+
+function cleanDiagnosticText(v: unknown, max: number): string | null {
+  if (typeof v !== "string") return null;
+  const cleaned = stripDiagnosticControlChars(v)
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/-]+=*/gi, "$1[redacted]")
+    .replace(/\b(?:sk|pk|rk)-[A-Za-z0-9_-]{8,}\b/g, "[redacted]")
+    .replace(/((?:api[_-]?key|access[_-]?token|token|secret|password)\s*[:=]\s*)[^\s,;]+/gi, "$1[redacted]");
+  if (!cleaned) return null;
+  return cleaned.length > max ? `${cleaned.slice(0, max - 1)}…` : cleaned;
+}
+
+function cleanDiagnosticUrl(v: unknown): string | null {
+  const s = cleanDiagnosticText(v, 2000);
+  if (!s) return null;
+  try {
+    const u = new URL(s);
+    u.username = "";
+    u.password = "";
+    for (const key of [...u.searchParams.keys()]) {
+      const k = key.toLowerCase();
+      if (
+        k.startsWith("utm_") ||
+        ["gclid", "fbclid", "ref", "api_key", "apikey", "key", "token", "access_token", "auth", "signature"].includes(k)
+      ) {
+        u.searchParams.delete(key);
+      }
+    }
+    return u.toString().slice(0, 2000);
+  } catch {
+    return s;
+  }
+}
+
+function numOrZero(v: unknown): number {
+  return typeof v === "number" && Number.isFinite(v) ? v : 0;
+}
+
+function sanitizeLineage(v: unknown): JsonRecord | null {
+  if (!isRecord(v)) return null;
+  const out: JsonRecord = {};
+  for (const key of ["kind", "resolution", "verification"] as const) {
+    const s = cleanDiagnosticText(v[key], 60);
+    if (s) out[key] = s;
+  }
+  if (typeof v.depth === "number" && Number.isFinite(v.depth)) out.depth = v.depth;
+  const citedFromUrl = cleanDiagnosticUrl(v.citedFromUrl);
+  if (citedFromUrl) out.citedFromUrl = citedFromUrl;
+  const citedFromLabel = cleanDiagnosticText(v.citedFromLabel, 200);
+  if (citedFromLabel) out.citedFromLabel = citedFromLabel;
+  const citedFromQuote = cleanDiagnosticText(v.citedFromQuote, 500);
+  if (citedFromQuote) out.citedFromQuote = citedFromQuote;
+  const referenceRaw = cleanDiagnosticText(v.referenceRaw, 500);
+  if (referenceRaw) out.referenceRaw = referenceRaw;
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+function sanitizeSearchDiagnostics(
+  search: JsonRecord,
+  analysisId: string,
+  fallbackGeography: string | null,
+  rowCreatedAt: string,
+): JsonRecord {
+  const localeRaw = isRecord(search.locale) ? search.locale : {};
+  const locale: JsonRecord = {
+    gl: cleanDiagnosticText(localeRaw.gl, 20) ?? "",
+    hl: cleanDiagnosticText(localeRaw.hl, 20) ?? "",
+  };
+  if (typeof localeRaw.locale_fallback === "boolean") locale.locale_fallback = localeRaw.locale_fallback;
+
+  const rounds = (Array.isArray(search.rounds) ? search.rounds : []).slice(0, 10).map((r) => {
+    const round = isRecord(r) ? r : {};
+    const queries = (Array.isArray(round.queries) ? round.queries : []).slice(0, 20).map((q) => {
+      const query = isRecord(q) ? q : {};
+      const providers = (Array.isArray(query.providers) ? query.providers : []).slice(0, 12).map((p) => {
+        const pv = isRecord(p) ? p : {};
+        const out: JsonRecord = {
+          name: cleanDiagnosticText(pv.name, 60) ?? "",
+          status: cleanDiagnosticText(pv.status, 60) ?? "",
+        };
+        if (typeof pv.http === "number" && Number.isFinite(pv.http)) out.http = pv.http;
+        if (typeof pv.circuitOpen === "boolean") out.circuitOpen = pv.circuitOpen;
+        if (typeof pv.resultCount === "number" && Number.isFinite(pv.resultCount)) out.resultCount = pv.resultCount;
+        return out;
+      });
+      const out: JsonRecord = {
+        query: cleanDiagnosticText(query.query, 200) ?? "",
+        origin: cleanDiagnosticText(query.origin, 40) ?? "",
+        providers,
+        resultCount: numOrZero(query.resultCount),
+      };
+      const family = cleanDiagnosticText(query.family, 60);
+      if (family) out.family = family;
+      return out;
+    });
+    const skipped = (Array.isArray(round.skipped) ? round.skipped : []).slice(0, 100).map((s) => {
+      const sk = isRecord(s) ? s : {};
+      const out: JsonRecord = { reason: cleanDiagnosticText(sk.reason, 80) ?? "" };
+      const url = cleanDiagnosticUrl(sk.url);
+      if (url) out.url = url;
+      const detail = cleanDiagnosticText(sk.detail, 300);
+      if (detail) out.detail = detail;
+      return out;
+    });
+    return {
+      round: numOrZero(round.round),
+      queries,
+      groundedCount: numOrZero(round.groundedCount),
+      skipped,
+    };
+  });
+
+  const candidates = (Array.isArray(search.candidates) ? search.candidates : []).slice(0, 100).map((c) => {
+    const cv = isRecord(c) ? c : {};
+    const out: JsonRecord = {
+      title: cleanDiagnosticText(cv.title, 300) ?? "",
+      url: cleanDiagnosticUrl(cv.url) ?? "",
+      status: cleanDiagnosticText(cv.status, 80) ?? "",
+    };
+    const publisher = cleanDiagnosticText(cv.publisher, 200);
+    if (publisher) out.publisher = publisher;
+    if (typeof cv.credibilityTier === "number" && Number.isFinite(cv.credibilityTier))
+      out.credibilityTier = cv.credibilityTier;
+    const category = cleanDiagnosticText(cv.category, 80);
+    if (category) out.category = category;
+    const reason = cleanDiagnosticText(cv.reason, 120);
+    if (reason) out.reason = reason;
+    const lineage = sanitizeLineage(cv.lineage);
+    if (lineage) out.lineage = lineage;
+    return out;
+  });
+
+  const totalsRaw = isRecord(search.totals) ? search.totals : {};
+  const totals = {
+    queries: numOrZero(totalsRaw.queries),
+    candidates: numOrZero(totalsRaw.candidates),
+    fetches: numOrZero(totalsRaw.fetches),
+    groundedItems: numOrZero(totalsRaw.groundedItems),
+    llmExpansionCalls: numOrZero(totalsRaw.llmExpansionCalls),
+    durationMs: numOrZero(totalsRaw.durationMs),
+  };
+  const failureCauses = (Array.isArray(search.failure_causes) ? search.failure_causes : [])
+    .slice(0, 20)
+    .map((s) => cleanDiagnosticText(s, 300))
+    .filter((s): s is string => s !== null);
+
+  const view: JsonRecord = {
+    failed_at: cleanDiagnosticText(search.failed_at, 40) ?? cleanDiagnosticText(rowCreatedAt, 40) ?? rowCreatedAt,
+    search_run_id: cleanDiagnosticText(search.search_run_id, 64),
+    analysis_id: cleanDiagnosticText(search.analysis_id, 64) ?? analysisId,
+    stage: cleanDiagnosticText(search.stage, 40),
+    started_at: cleanDiagnosticText(search.started_at, 40),
+    finished_at: cleanDiagnosticText(search.finished_at, 40),
+    geography: cleanDiagnosticText(search.geography, 20) ?? fallbackGeography ?? "",
+    locale,
+    rounds,
+    candidates,
+    totals,
+    failure_causes: failureCauses,
+  };
+  return view;
+}
+
+function latestSearchDiagnostics(
+  db: ReturnType<typeof getDb>,
+  analysisId: string,
+  fallbackGeography: string | null,
+): JsonRecord | null {
+  const rows = db
+    .query(
+      `SELECT detail_json, created_at FROM market_sizing_run_failure
+       WHERE analysis_id = ? AND code = 'data_source_required'
+       ORDER BY created_at DESC, id DESC`,
+    )
+    .all(analysisId) as Array<{ detail_json: string; created_at: string }>;
+  for (const row of rows) {
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(row.detail_json) as unknown;
+    } catch {
+      parsed = null;
+    }
+    if (!isRecord(parsed) || !isRecord(parsed.search)) continue;
+    return sanitizeSearchDiagnostics(parsed.search, analysisId, fallbackGeography, row.created_at);
+  }
+  return null;
 }

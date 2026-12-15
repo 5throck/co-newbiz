@@ -98,6 +98,10 @@ export const ROUTE_TABLE: readonly RouteEntry[] = [
     load: () => import("../../app/api/market-overview/analyses/[id]/seed/route.ts"),
   },
   {
+    pattern: "/api/market-overview/industry/:industryId",
+    load: () => import("../../app/api/market-overview/industry/[industryId]/route.ts"),
+  },
+  {
     pattern: "/api/market-overview/industry/:industryId/chain-links",
     load: () => import("../../app/api/market-overview/industry/[industryId]/chain-links/route.ts"),
   },

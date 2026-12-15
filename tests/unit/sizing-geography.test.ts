@@ -19,6 +19,10 @@ import {
   readGeographyTags,
   REGION_LABEL_KEYS,
 } from "../../app/web-next/lib/sizing-geography.ts";
+import {
+  normalizeSectionGeography,
+  resolveSectionMarketGeography,
+} from "../../app/web-next/lib/s1-section-geography-display.ts";
 import { PRIOR_REGION_CODES } from "../../app/web-next/lib/region-prior.ts";
 
 const ko = (await import("../../app/web-next/locales/ko.json")).default as Record<string, unknown>;
@@ -151,6 +155,159 @@ describe("groupByGeography — 국내 → 해외(권역별) → 미분류", () =
     const snapshot = JSON.stringify(entries);
     groupByGeography(entries);
     expect(JSON.stringify(entries)).toBe(snapshot);
+  });
+});
+
+describe("resolveSectionMarketGeography — 매트릭스 우선, 레거시는 분석 축으로 폴백", () => {
+  test("매트릭스 값이 있으면 그것을 쓰고, 없으면 분석 값을 쓴다", () => {
+    expect(resolveSectionMarketGeography("global", null)).toBe("global");
+    expect(resolveSectionMarketGeography("domestic", "global")).toBe("domestic");
+    expect(resolveSectionMarketGeography(null, "global")).toBe("global");
+    expect(resolveSectionMarketGeography(undefined, "domestic")).toBe("domestic");
+    expect(resolveSectionMarketGeography(null, null)).toBeNull();
+    expect(resolveSectionMarketGeography(undefined, undefined)).toBeNull();
+  });
+});
+
+describe("normalizeSectionGeography — 전역 표시 정규화 (읽기 전용)", () => {
+  test("레거시 4-B 행의 프로젝트/상태 키워드로 권역을 추론한다", () => {
+    const entries: DemandPipelineEntry[] = [
+      { tier: 2 as const, project: "Ontario rail signalling programme", status: "planned" },
+      { tier: 2 as const, project: "Sydney metro upgrade", status: "approved" },
+      { tier: 2 as const, project: "Toulouse line B extension", status: "tender" },
+      { tier: 2 as const, project: "Chennai signalling contract", status: "planned" },
+    ];
+    const out = normalizeSectionGeography(entries, { section: "demandPipeline", marketGeography: "global" });
+    expect(out.forceGrouped).toBe(true);
+    expect(out.inferredCount).toBe(4);
+    expect(out.entries.map((e) => [e.project, e.scope, e.region])).toEqual([
+      ["Ontario rail signalling programme", "overseas", "north_america"],
+      ["Sydney metro upgrade", "overseas", "apac_ex_china"],
+      ["Toulouse line B extension", "overseas", "europe"],
+      ["Chennai signalling contract", "overseas", "apac_ex_china"],
+    ]);
+    // 그룹핑도 정규화 결과로 동작한다 (원래 표식이 없어도 해외 권역 그룹이 생긴다).
+    const grouped = groupByGeography(out.entries);
+    expect(grouped.hasGeography).toBe(true);
+    expect(grouped.overseas.map((g) => g.region)).toEqual(["apac_ex_china", "north_america", "europe"]);
+    expect(grouped.domestic).toEqual([]);
+  });
+
+  test("전역 4-B — 국내 표식·한국 관할권·한국 전용 프로젝트는 제외, global 프로그램 행은 유지", () => {
+    const entries = [
+      pipelineEntry("한국 조선소 프로젝트", { scope: "domestic" }),
+      { ...pipelineEntry("국내 미표식 프로젝트"), jurisdiction: "KR" },
+      pipelineEntry("한국형 원전 프로젝트"),
+      { ...pipelineEntry("글로벌 프로그램 한국 지사"), scope: "global" as never, jurisdiction: "KR" },
+      pipelineEntry("미국 공장 프로젝트", { scope: "overseas", region: "north_america" }),
+      pipelineEntry("어느 곳인지 모를 프로젝트"),
+    ];
+    const out = normalizeSectionGeography(entries, { section: "demandPipeline", marketGeography: "global" });
+    expect(out.excludedCount).toBe(3);
+    expect(out.entries.map((e) => e.project)).toEqual([
+      "글로벌 프로그램 한국 지사",
+      "미국 공장 프로젝트",
+      "어느 곳인지 모를 프로젝트",
+    ]);
+    expect(placeOf(out.entries[1])).toEqual({ group: "overseas", region: "north_america" });
+    expect(placeOf(out.entries[2])).toEqual({ group: "unclassified" });
+  });
+
+  test("전역 4-B — scope: global인데 권역이 없는 행도 텍스트로 추론한다", () => {
+    const entries = [
+      { ...pipelineEntry("텍사스 교통 신호 프로젝트"), scope: "global" as never },
+      { ...pipelineEntry("미확인 프로젝트"), scope: "global" as never },
+    ];
+    const out = normalizeSectionGeography(entries, { section: "demandPipeline", marketGeography: "global" });
+    expect(out.entries.map((e) => e.region)).toEqual(["north_america", undefined]);
+    expect(out.inferredCount).toBe(1);
+    expect(placeOf(out.entries[1])).toEqual({ group: "unclassified" });
+  });
+
+  test("전역 5-B — 한국 전용 관할권은 제외하고 레거시 관할권 라벨로 권역을 추론한다", () => {
+    const entries = [
+      regulationEntry("한국"),
+      regulationEntry("대한민국"),
+      regulationEntry("KR"),
+      regulationEntry("South Korea"),
+      regulationEntry("한국", { scope: "domestic" }),
+      regulationEntry("미국"),
+      regulationEntry("EU"),
+      regulationEntry("일본"),
+      regulationEntry("중국"),
+      regulationEntry("모르는 나라"),
+    ];
+    const out = normalizeSectionGeography(entries, { section: "regulatoryComparison", marketGeography: "global" });
+    expect(out.excludedCount).toBe(5);
+    expect(out.entries.map((e) => [e.jurisdiction, e.region])).toEqual([
+      ["미국", "north_america"],
+      ["EU", "europe"],
+      ["일본", "apac_ex_china"],
+      ["중국", "china"],
+      ["모르는 나라", undefined],
+    ]);
+    const grouped = groupByGeography(out.entries);
+    expect(grouped.domestic).toEqual([]);
+    expect(grouped.overseas.map((g) => g.region)).toEqual(["china", "apac_ex_china", "north_america", "europe"]);
+    expect(grouped.unclassified.map((e) => e.jurisdiction)).toEqual(["모르는 나라"]);
+  });
+
+  test("전역 5-B — 한국을 포함한 다관할권 행은 다른 관할권이 있으면 남긴다", () => {
+    const entries = [
+      regulationEntry("한국·미국"),
+      { ...regulationEntry("한국, 미국"), jurisdictions: ["KR", "US"] },
+      { ...regulationEntry("한국"), jurisdictions: ["KR"] },
+      { ...regulationEntry("미국"), jurisdictions: ["US"] },
+    ];
+    const out = normalizeSectionGeography(entries, { section: "regulatoryComparison", marketGeography: "global" });
+    expect(out.excludedCount).toBe(1);
+    expect(out.entries.map((e) => [e.jurisdiction, e.region])).toEqual([
+      ["한국·미국", "north_america"],
+      ["한국, 미국", "north_america"],
+      ["미국", "north_america"],
+    ]);
+  });
+
+  test("명시적 global scope + 유효 권역은 그대로 두고, 이미 정규화된 결과는 멱등하다", () => {
+    const entry = regulationEntry("EU", { scope: "global" as never, region: "europe" });
+    const first = normalizeSectionGeography([entry], { section: "regulatoryComparison", marketGeography: "global" });
+    expect(first.entries[0]).toEqual(entry);
+    expect(first.inferredCount).toBe(0);
+    const second = normalizeSectionGeography(first.entries, {
+      section: "regulatoryComparison",
+      marketGeography: "global",
+    });
+    expect(second.entries).toEqual(first.entries);
+    expect(second.inferredCount).toBe(0);
+    expect(second.excludedCount).toBe(0);
+  });
+
+  test("국내·미지 맥락은 기존 동작 그대로 — 추론·필터 없음", () => {
+    for (const market of ["domestic", null] as const) {
+      const entries = [
+        pipelineEntry("한국 조선소 프로젝트"),
+        pipelineEntry("Ontario rail programme"),
+        pipelineEntry("명시적 해외", { scope: "overseas", region: "europe" }),
+      ];
+      const out = normalizeSectionGeography(entries, { section: "demandPipeline", marketGeography: market });
+      expect(out.entries).toEqual(entries);
+      expect(out.excludedCount).toBe(0);
+      expect(out.inferredCount).toBe(0);
+      expect(out.forceGrouped).toBe(false);
+      expect(groupByGeography(out.entries).hasGeography).toBe(true); // 명시적 태그만으로 기존처럼 그룹
+    }
+  });
+
+  test("입력 배열·개체를 변이하지 않는다 (저장 페이로드 불변)", () => {
+    const entries = [
+      pipelineEntry("Ontario rail programme"),
+      pipelineEntry("한국 조선소 프로젝트", { scope: "domestic" }),
+    ];
+    const snapshot = JSON.stringify(entries);
+    const out = normalizeSectionGeography(entries, { section: "demandPipeline", marketGeography: "global" });
+    expect(JSON.stringify(entries)).toBe(snapshot);
+    expect(out.entries[0]).not.toBe(entries[0]);
+    expect(out.entries[0].region).toBe("north_america");
   });
 });
 

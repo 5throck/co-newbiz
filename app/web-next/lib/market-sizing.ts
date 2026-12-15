@@ -12,6 +12,7 @@ import type { MarketGeography } from "./market-pinning.ts";
 import type { KoreaEvidenceType, SectionScope } from "./section-scope.ts";
 import { formatPct, pctPoints } from "./format.ts";
 import type { SegmentAxis } from "./segment-axis.ts";
+import type { SourceLineage } from "./s1-citation-extract.ts";
 
 export type { MarketGeography, KoreaEvidenceType, SectionScope };
 export { HOME_MARKET_ISO } from "./market-pinning.ts";
@@ -92,6 +93,28 @@ export interface AnchorSource {
   countryFigures?: Array<Record<string, unknown>>;
   /** Future published sizes S_P(T) (선택). */
   futureSizes?: Array<{ year: number; sizeB: number }>;
+  // ── Phase 2 source-acquisition metadata (additive; design D-5/D-7/D-8/D-10) ──
+  /** Short verbatim quote (<= 500 chars) verified against the fetched source text. */
+  quote?: string;
+  /** Extraction path that produced this source: snippet | full_text | pdf | table. */
+  extractionSource?: "snippet" | "full_text" | "pdf" | "table";
+  /** Actual document URL the quote was extracted from (alias of sourceUrl metadata). */
+  extractedFrom?: string;
+  reportTitle?: string;
+  publisher?: string;
+  author?: string;
+  publishedAt?: string;
+  fetchedAt?: string;
+  credibilityTier?: number;
+  sourceCategory?: string;
+  reportUrl?: string;
+  /** Unit/currency conversion metadata (original value kept beside normalized USD billions). */
+  fxRate?: number;
+  fxDate?: string;
+  originalValue?: number;
+  originalUnit?: string;
+  /** Citation snowballing provenance (kind cited_reference, depth, citing URL, verification). */
+  lineage?: SourceLineage;
 }
 
 // ── 지리 축 (design 2026-12-14-s1-geographic-splits) ─────────────────────────
@@ -521,6 +544,23 @@ export interface PrimarySourcePayload {
     identityOrder: number;
   };
   definitionFitMethod?: string;
+  // Phase 2 additive source-acquisition metadata (D-5/D-7/D-8/D-10).
+  quote?: string;
+  extractionSource?: "snippet" | "full_text" | "pdf" | "table";
+  extractedFrom?: string;
+  reportTitle?: string;
+  publisher?: string;
+  author?: string;
+  publishedAt?: string;
+  fetchedAt?: string;
+  credibilityTier?: number;
+  sourceCategory?: string;
+  reportUrl?: string;
+  fxRate?: number;
+  fxDate?: string;
+  originalValue?: number;
+  originalUnit?: string;
+  lineage?: SourceLineage;
 }
 
 export interface SourcePinningSkipped {
@@ -856,7 +896,9 @@ export interface ConsistencyWarning {
     | "global_competitor_unverified"
     | "scope_unrecorded_competitive"
     | "regulatory_global_note_out_of_scope"
-    | "horizon_mismatch";
+    | "horizon_mismatch"
+    | "forecast_incoherent"
+    | "forecast_source_mismatch";
   detail: string;
   section?: string;
   row?: string;

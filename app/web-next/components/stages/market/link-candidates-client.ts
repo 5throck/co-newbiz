@@ -28,6 +28,8 @@ export interface LinkModalState {
   candidatesLoaded: boolean; // 후보 조회 시작 여부(1회만 조회)
   storedGeography: MarketGeographyValue | null; // 재분석 저장 범위. null = 레거시 NULL·조회 실패·신규
   propagationItemId: string | null;
+  /** Phase 3 assisted-search keywords forwarded to the rerun body (max 3, each <=120 chars). */
+  extraQueries: string[] | null;
   candidates: RelatedCandidate[];
   industryKnown: boolean; // 대상이 산업 마스터에 등록되어 있는지
   selected: Set<string>;
@@ -50,6 +52,7 @@ export const emptyLinkModal = (): LinkModalState => ({
   candidatesLoaded: false,
   storedGeography: null,
   propagationItemId: null,
+  extraQueries: null,
   candidates: [],
   industryKnown: false,
   selected: new Set(),

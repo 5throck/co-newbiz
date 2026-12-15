@@ -2,7 +2,7 @@
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import { segmentsOf } from "../../../lib/market-sizing.ts";
-import { storedAnchorEvidenceLabel } from "../../../lib/anchor-source-evidence.ts";
+import { storedAnchorEvidenceLabel, visibleAnchorSources } from "../../../lib/anchor-source-evidence.ts";
 import { StepSection } from "./MarketReport.tsx";
 import { competitiveColPct } from "./constants.ts";
 import { ColGroup } from "../../ui.tsx";
@@ -343,6 +343,9 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {
   // 저장된 distinctVerified로만 말한다. 필드가 없는 옛 페이로드는 옛 문구로
   // 폴백하고(삼각검증을 주장하지 않는다) 크래시하지 않는다.
   const evidenceLabel = storedAnchorEvidenceLabel(matrix.anchor);
+  // Chart와 같은 읽기 시점 필터 — 같은 URL 문서를 가리키는 synthetic
+  // external_reference 행은 표시하지 않는다(저장 페이로드는 변경하지 않는다).
+  const sources = visibleAnchorSources(matrix.anchor.sources);
   return (
     <>
       {tab === "size" && (
@@ -357,7 +360,7 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {
           )}
           <AnchorChart matrix={matrix} />
           <ul className="sizing-note-list mt-2">
-            {matrix.anchor.sources.map((s, i) => (
+            {sources.map((s, i) => (
               <li
                 // biome-ignore lint/suspicious/noArrayIndexKey: dedup-loser rows can repeat a label; the list is static per render and never reordered
                 key={`${s.label}-${i}`}

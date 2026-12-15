@@ -183,6 +183,22 @@ describe("pm catalog (ADR-0183 D1)", () => {
     }
   });
 
+  test("S1 data-source-acquisition prompts map to the new activity with stable purposes", () => {
+    const expected: Record<string, string> = {
+      "s1.search_query_expand": "S1 데이터 출처 검색 — 질의 확장",
+      "s1.search_excerpt_extract": "S1 데이터 출처 검색 — 웹 발췌 시장규모 추출",
+      "s1.search_reference_verify": "S1 데이터 출처 검색 — 인용 원출처 검증",
+    };
+    for (const [key, purpose] of Object.entries(expected)) {
+      const entry = PM_CATALOG[key as keyof typeof PM_CATALOG];
+      expect(entry).toBeDefined();
+      expect(entry!.purpose).toBe(purpose);
+      expect(entry!.agentKey).toBe("market-intelligence-agent");
+      expect(entry!.stageId).toBe("S1");
+      expect(entry!.activityId).toBe("data-source-acquisition");
+    }
+  });
+
   test("catalog version and spec version are recorded", () => {
     expect(CATALOG_VERSION.length).toBeGreaterThan(0);
     expect(SPEC_VERSION.length).toBeGreaterThan(0);

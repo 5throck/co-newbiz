@@ -66,8 +66,9 @@ Codex는 TOML을 쓰므로 같은 command, args, env 값을 `[mcp_servers.co-new
 
 - **도구는 내 역할을 그대로 따른다**(ADR-0146). 서버는 내 토큰을 REST API에 전달할 뿐이므로 도구는 내가 할 수 있는 일만 할 수 있다. 쓰기 도구와 `propose_*` 도구는 analyst 토큰이 필요하다.
 - **`propose_*` 도구는 제안 초안만 만든다.** 제안은 확인 링크(`/proposals/{id}/confirm`)를 돌려준다. 사람이 자기 웹 화면에서 이 링크를 열어 살펴보고 확정한다. 결정을 남기는 쪽은 언제나 사람이다. 제안은 72시간 뒤 만료된다.
+- **`update_market_industry`(쓰기 도구)**는 산업의 `name_ko`, `ksic_code`, `pinned`를 부분 `PATCH /api/market-overview/industry/{industryId}`로 바꾼다. `읽기·쓰기` 권한이 있는 analyst 토큰이 필요하다. 바꿀 필드만 보낸다 — KSIC 코드만 바꿀 때는 `{"industryId":"<id>","body":{"ksic_code":"28121"}}`처럼 `name_ko`를 뺀다. `ksic_code`를 빼면 기존 코드를 유지하고, `null`이나 빈 문자열을 보내면 지운다. `pinned`는 불리언이다. KSIC 형식이 잘못되면 400 `invalid_ksic_code`(요청 본문이 잘못되면 400 `invalid_request`), 이미 쓰인 코드이면 409 `code_in_use`로 답한다. 호출은 MCP 도구 호출로 감사 로그에 남는다.
 - **MNPI 표시가 붙은 프로젝트는 기본으로 도구 응답에서 빠진다.**
-- **관리 기능은 열려 있지 않다**: 사용자 관리, 데이터베이스 관리, 배치·일정 관리, 규정·절차 작성, 마스터 데이터 정정.
+- **관리 기능은 열려 있지 않다**: 사용자 관리, 데이터베이스 관리, 배치·일정 관리, 규정·절차 작성, 마스터 데이터 정정, 그리고 S1 출처 도메인 레지스트리(`/admin/source-domains`).
 - 도구 호출마다 REST 호출과 `audit_log` 항목이 생긴다. 읽기 전용 호출도 마찬가지다.
 
 이 도구가 내놓는 AI 산출물은 의사결정 지원 자료다. 투자 조언이나 법률 의견이 아니다.

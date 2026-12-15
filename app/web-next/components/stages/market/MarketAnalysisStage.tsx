@@ -175,7 +175,10 @@ export function MarketAnalysisStage(props0: {
           analysisRefreshKey={analysisRefreshKey}
           onAddLinked={analysisId ? () => void openLinkModal(detail.industry.name_ko, analysisId) : undefined}
           onRequestRerun={(rid, opts) =>
-            void openLinkModal(detail.industry.name_ko, rid, { propagationItemId: opts?.propagationItemId })
+            void openLinkModal(detail.industry.name_ko, rid, {
+              propagationItemId: opts?.propagationItemId,
+              extraQueries: opts?.extraQueries,
+            })
           }
         />
         {linkNotice && (

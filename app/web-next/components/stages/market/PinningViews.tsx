@@ -328,6 +328,54 @@ export function GrowthGapSplit({ matrix }: { matrix: SizingMatrix }) {
   );
 }
 
+/** Step-5 amber warning for forecast extraction items rejected by the
+ *  source-identity / coherence gates (design 2026-12-15-s1-search-source-acquisition
+ *  D-14/§8). States the rejection plainly — the version has no external
+ *  forecast gap rather than a fabricated/zero gap. */
+export function ForecastConsistencyWarning({ warnings }: { warnings?: readonly ConsistencyWarning[] }) {
+  const ts = useTranslations("market.sizing");
+  const relevant = (warnings ?? []).filter(
+    (w) => w.code === "forecast_incoherent" || w.code === "forecast_source_mismatch",
+  );
+  if (relevant.length === 0) return null;
+  return (
+    <div
+      className="sizing-grade-card mt-2"
+      role="note"
+      data-testid="forecast-consistency-warning"
+      style={{ overflowWrap: "anywhere" }}
+    >
+      {relevant.map((w, i) => (
+        <p
+          // biome-ignore lint/suspicious/noArrayIndexKey: warning list is static per render
+          key={`${w.code}-${i}`}
+          className="m-0 text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]"
+          data-testid={`forecast-warning-${w.code}`}
+          title={w.detail}
+        >
+          <span className="status-chip status-amber mr-1">{ts("sectionScope.warningLabel")}</span>
+          <strong>
+            {w.code === "forecast_incoherent" ? ts("growth.forecastIncoherent") : ts("growth.forecastSourceMismatch")}
+          </strong>
+          <span className="block text-[color:var(--muted-fg)]">
+            {w.code === "forecast_incoherent"
+              ? ts("growth.forecastIncoherentBody")
+              : ts("growth.forecastSourceMismatchBody")}
+          </span>
+          {w.detail && (
+            <details className="mt-0.5">
+              <summary className="cursor-pointer text-[color:var(--accent)]">
+                {ts("growth.forecastWarningDetails")}
+              </summary>
+              <span className="block text-[color:var(--muted-fg)]">{w.detail}</span>
+            </details>
+          )}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 export function SectionScopeBadge({
   scope,
   section,
@@ -360,6 +408,8 @@ export function SectionScopeBadge({
       return ts("sectionScope.warning.regulatoryGlobalNoteOutOfScope");
     if (code === "cagr_range_sourced") return ts("sectionScope.warning.cagrRangeSourced");
     if (code === "horizon_mismatch") return ts("sectionScope.warning.horizonMismatch");
+    if (code === "forecast_incoherent") return ts("sectionScope.warning.forecastIncoherent");
+    if (code === "forecast_source_mismatch") return ts("sectionScope.warning.forecastSourceMismatch");
     return code;
   };
   return (

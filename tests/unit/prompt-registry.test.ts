@@ -49,6 +49,25 @@ describe("prompt registry", () => {
     );
   });
 
+  test("S1 data-source acquisition prompts keep stable catalog purposes and forward detail/context", () => {
+    for (const [key, purpose] of [
+      ["s1.search_query_expand", "S1 데이터 출처 검색 — 질의 확장"],
+      ["s1.search_excerpt_extract", "S1 데이터 출처 검색 — 웹 발췌 시장규모 추출"],
+      ["s1.search_reference_verify", "S1 데이터 출처 검색 — 인용 원출처 검증"],
+    ] as const) {
+      expect(PROMPTS[key].purpose).toBe(purpose);
+      const meta = promptAgent(key, {
+        contextType: "market_sizing_analysis",
+        contextId: "an-1",
+        detail: { search_run_id: "01J", step: "anchor", round: 2 },
+      });
+      expect(meta.purpose).toBe(purpose);
+      expect(meta.contextType).toBe("market_sizing_analysis");
+      expect(meta.contextId).toBe("an-1");
+      expect(meta.detail).toEqual({ search_run_id: "01J", step: "anchor", round: 2 });
+    }
+  });
+
   test("systemMessage returns the exact SSOT text", () => {
     for (const p of SSOT.prompts) {
       expect(systemMessage(p.key as PromptKey)).toEqual({ role: "system", content: p.system });

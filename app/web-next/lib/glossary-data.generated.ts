@@ -919,6 +919,51 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "owner": "process-governance-manager"
   },
   {
+    "key": "External Reference",
+    "ko": "외부 참조",
+    "en": "External Reference",
+    "aliases": [
+      "외부 참조 레코드",
+      "externally recorded reference",
+      "market_external_reference"
+    ],
+    "definition_ko": "사람이 특정 산업·시장 범위에 대해 직접 기록한 외부 시장 규모·성장률 참조 레코드. 출처 이름(source_label), URL, 시장 범위(국내/해외), 기준연도·기준 규모, 목표연도, 외부 규모 또는 CAGR을 담아 market_external_reference에 저장한다.",
+    "why_it_matters_ko": "S1은 검증 가능한 외부 근거 없이는 버전을 저장하지 않으므로(ADR-0219), 이 레코드가 사람이 근거를 기록하는 정식 통로다. 기준연도·기준 규모·시장 범위가 빠진 옛 참조는 백필하지 않고 reference_legacy_incomplete로 폐쇄 실패하며, 폐기는 삭제가 아니라 슈퍼시드(은퇴)라 이력이 남는다. 어떤 참조가 실제로 쓰였는지는 /flows와 리포트 배지로 확인한다.",
+    "category": "business",
+    "source": "ADR-0219, ADR-0221; app/web-next/app/api/market-overview/industry/[industryId]/external-reference/route.ts",
+    "related": [
+      "Data-Source Acquisition",
+      "S1 Source-Domain Registry"
+    ],
+    "used_in": [
+      "market-data-pipeline"
+    ],
+    "owner": "market-intelligence-agent"
+  },
+  {
+    "key": "Region Adjustment Notes",
+    "ko": "권역 조정 비고",
+    "en": "Region Adjustment Notes",
+    "aliases": [
+      "조정 비고",
+      "권역 비고",
+      "비고 행",
+      "shared region notes",
+      "주요 조정 공통 조항"
+    ],
+    "definition_ko": "S1 시장 리포트의 권역 배분 표에서 행마다 반복되는 공통 조항(앵커 기준선 셀 구성 문장, 웹 발췌 맥락 기반 LLM 추정, 검증 전, 근거 미제공 안내 등)을 표 하단 비고(tfoot) 한 줄로 모으고, 각 행에는 그 권역 고유 조항만 남기는 표시 규칙.",
+    "why_it_matters_ko": "같은 문장이 여러 행에 반복되면 표를 훑기 어렵고 권역별 차이가 묻힌다. 두 행 이상 그리고 절반 이상에서 나타난 조각만 공통으로 올려 우연히 같은 가중치 값이 비고로 끌려 올라가지 않게 하고, 모델 문장은 원래 구분자를 유지한 채 그 행에 남긴다. 공통 조항이 없으면 비고 행을 만들지 않으며, 저장된 조정 문장은 바꾸지 않는다(표시 전용).",
+    "category": "business",
+    "source": "design 2026-12-15-s1-region-adjustment-notes-display; app/web-next/lib/region-adjustment-display.ts",
+    "related": [
+      "Market Share"
+    ],
+    "used_in": [
+      "systematic-market-sizing"
+    ],
+    "owner": "frontend-engineer"
+  },
+  {
     "key": "WACC",
     "ko": "가중평균자본비용",
     "en": "Weighted Average Cost of Capital",
@@ -2222,5 +2267,103 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "stage-gate-governance"
     ],
     "owner": "process-governance-manager"
+  },
+  {
+    "key": "S1 Source-Domain Registry",
+    "ko": "S1 출처 도메인 레지스트리",
+    "en": "S1 Source-Domain Registry",
+    "aliases": [
+      "출처 도메인 레지스트리",
+      "신뢰 도메인 레지스트리",
+      "trusted source-domain registry",
+      "s1_source_domain"
+    ],
+    "definition_ko": "S1 시장 분석의 웹 검색에서 '신뢰 출처'로 분류해 질의 타깃·랭킹 가점·Playwright 마지막 수단 도메인으로 쓰는 목록. 정부·공공, 재무공시(financial_disclosure), 연구소, 증권사 리서치, 산업협회, 시장조사, 무역언론, 일반 웹 8개 범주로 나뉘고, 관리자 콘솔에서 추가·수정·비활성화한다(마이그레이션 0223의 s1_source_domain 테이블, 배포 JSON 시드 101건).",
+    "why_it_matters_ko": "이 레지스트리는 힌트이지 배제 필터가 아니다 — 등재되지 않은 출처의 결과도 그대로 유효하고 마지막 라운드는 광역 웹으로 폴백한다. 등재 여부를 출처 통제 수단으로 착각하면 좋은 출처를 스스로 버리게 된다. 폐기는 삭제가 아니라 비활성화라 이력이 남고, 테이블이 없거나 완전히 비어 있으면 배포 JSON이, 행은 있는데 전부 비활성이면 빈 목록이 런타임에 쓰인다. 관리자 라우트·화면은 MCP에 노출되지 않는다.",
+    "category": "technical",
+    "source": "ADR-0225; db/migrations/0223_s1_source_domains.sql; app/web-next/lib/s1-source-domains.json",
+    "related": [
+      "Assisted Search",
+      "Search Diagnostics",
+      "Data-Source Acquisition",
+      "External Reference"
+    ],
+    "used_in": [
+      "market-data-pipeline",
+      "systematic-market-sizing"
+    ],
+    "owner": "market-intelligence-agent"
+  },
+  {
+    "key": "Assisted Search",
+    "ko": "검색 보조",
+    "en": "Assisted Search",
+    "aliases": [
+      "사용자 보조 출처 확보",
+      "assisted acquisition",
+      "search-assist",
+      "출처 직접 찾기"
+    ],
+    "definition_ko": "S1 분석이 data_source_required로 멈췄을 때 분석가가 화면에서 URL을 제출해 공개 페이지·PDF를 추출하거나 키워드(최대 3개, 각 120자)로 다시 검색해 후보·인용 검증 결과를 받는 기능. 결과는 빈 외부 참조 폼 필드만 미리 채우고 자동 저장·자동 재분석은 하지 않는다.",
+    "why_it_matters_ko": "게이트를 우회하는 지름길이 아니라, 게이트가 요구하는 근거를 사람이 더 빨리 찾도록 돕는 통로다. 기록과 재분석은 기존 외부 참조 등록·재분석 경로로 사람이 직접 하고, 제출한 원문 URL·키워드는 감사에 건수와 짧은 해시로만 남는다. 요청은 사용자별 분당 10회로 제한된다.",
+    "category": "technical",
+    "source": "ADR-0223 D-9; app/web-next/components/stages/market/SearchAssistSection.tsx",
+    "related": [
+      "Search Diagnostics",
+      "External Reference",
+      "S1 Source-Domain Registry"
+    ],
+    "used_in": [
+      "market-data-pipeline"
+    ],
+    "owner": "market-intelligence-agent"
+  },
+  {
+    "key": "Search Diagnostics",
+    "ko": "검색 진단",
+    "en": "Search Diagnostics",
+    "aliases": [
+      "검색 진단 패널",
+      "search diagnostics panel",
+      "search_diagnostics"
+    ],
+    "definition_ko": "S1 검색 실행 1회의 라운드·질의·제공자 상태·건너뛴 후보와 사유·후보 URL·발행처/범주/신뢰 계층·출처 계보·합계를 보여 주는 스크럽된 진단 뷰. 최신 data_source_required 실패 행의 detail_json.search에서 파생되고, 그런 실패가 없으면 null이다.",
+    "why_it_matters_ko": "자료를 못 찾은 이유를 사람이 확인할 수 없으면 게이트 실패는 그냥 막힌 벽이다. 진단은 검색이 실제로 무엇을 했는지 보여 주되 가져온 본문·키·비밀·원문 쿼리는 노출하지 않고 URL 추적 파라미터도 제거한다. 분석 화면과 /flows Ledger가 같은 패널을 공유한다.",
+    "category": "technical",
+    "source": "ADR-0223 D-9/D-10/D-17; app/web-next/lib/s1-search-diagnostics.ts",
+    "related": [
+      "Assisted Search",
+      "Data-Source Acquisition",
+      "S1 Source-Domain Registry"
+    ],
+    "used_in": [
+      "market-data-pipeline"
+    ],
+    "owner": "market-intelligence-agent"
+  },
+  {
+    "key": "Data-Source Acquisition",
+    "ko": "데이터 출처 검색·확보",
+    "en": "Data-Source Acquisition",
+    "aliases": [
+      "출처 확보 활동",
+      "데이터 소스 검색",
+      "data-source-acquisition activity"
+    ],
+    "definition_ko": "S1 시장 분석에서 외부 근거를 찾아 확보하는 활동 전체 — 시장별 로케일 라우팅, 기준연도를 변수로 둔 결정론 질의 템플릿과 숫자를 만들지 않는 LLM 질의 확장, 최대 3라운드 재검색, 전체 문서·표·PDF 추출과 인용 검증, 인용 추적(원출처 확인), 사용자 보조 확보. flow.spec의 S1 data-source-acquisition 활동이며 프롬프트 3종(질의 확장·발췌 추출·인용 원출처 검증)이 이 활동에 묶인다.",
+    "why_it_matters_ko": "S1은 검증된 외부 근거 없이는 버전을 저장하지 않으므로(ADR-0219), 근거를 찾고 증명하는 계층이 파이프라인의 일부가 되었다. 이 활동은 필수 산출물이 아닌 비차단 출력이지만, 실제 LLM 토큰·비용과 실패 원인이 /flows에서 이 활동·목적 기준으로 집계된다 — 관측되지 않는 비용은 통제되지 않는다.",
+    "category": "technical",
+    "source": "ADR-0223; process/flow.spec.yaml S1.data-source-acquisition",
+    "related": [
+      "Search Diagnostics",
+      "Assisted Search",
+      "External Reference",
+      "S1 Source-Domain Registry"
+    ],
+    "used_in": [
+      "market-data-pipeline",
+      "systematic-market-sizing"
+    ],
+    "owner": "market-intelligence-agent"
   }
 ];

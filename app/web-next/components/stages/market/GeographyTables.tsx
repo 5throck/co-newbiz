@@ -19,30 +19,47 @@
 
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import type { DemandPipelineEntry, GeographyTags, RegulatoryComparisonEntry } from "../../../lib/market-sizing.ts";
+import type { DemandPipelineEntry, RegulatoryComparisonEntry } from "../../../lib/market-sizing.ts";
+import type { MarketGeography } from "../../../lib/market-pinning.ts";
 import type { PriorRegionCode } from "../../../lib/region-prior.ts";
+import {
+  normalizeSectionGeography,
+  type SizingGeographyEntry,
+  type SizingSectionKind,
+} from "../../../lib/s1-section-geography-display.ts";
 import { groupByGeography, REGION_LABEL_KEYS } from "../../../lib/sizing-geography.ts";
 
-export function GeographyTables<T extends GeographyTags>({
+export function GeographyTables<T extends SizingGeographyEntry>({
   entries,
   renderTable,
   flatTableAriaLabel,
+  section,
+  marketGeography,
 }: {
   entries: readonly T[];
   /** 그룹(또는 레거시 평면 표)의 행을 그린다. `ariaLabel`은 그룹마다 다르다. */
   renderTable: (rows: readonly T[], ariaLabel: string) => ReactNode;
   /** 레거시(지리 표식 없음) 평면 표의 aria-label. */
   flatTableAriaLabel: string;
+  /** 전역 정규화(한국 전용 필터·레거시 권역 추론)를 적용할 섹션. */
+  section: SizingSectionKind;
+  /** 분석의 시장 지리. 전역일 때만 읽기 시점 표시 정규화를 적용한다. */
+  marketGeography?: MarketGeography | null;
 }) {
   const t = useTranslations("stages.s1.sizingAnalysisTabs");
-  const groups = groupByGeography(entries);
-  if (!groups.hasGeography) {
+  // 표시 정규화는 복사본에만 적용한다 — 저장된 페이로드/입력 배열은 변이하지 않는다.
+  const normalized = normalizeSectionGeography(entries, { section, marketGeography });
+  const displayEntries = normalized.entries;
+  const groups = groupByGeography(displayEntries);
+  const isGlobal = normalized.marketGeography === "global";
+  const showGroups = groups.hasGeography || normalized.forceGrouped;
+  if (!showGroups) {
     return (
       <>
         <p className="mb-2 text-[color:var(--muted-fg)] italic text-[length:var(--fs-caption)]">
           {t("geographyUnknownForThisVersion")}
         </p>
-        {renderTable(entries, flatTableAriaLabel)}
+        {renderTable(displayEntries, flatTableAriaLabel)}
       </>
     );
   }
@@ -55,7 +72,7 @@ export function GeographyTables<T extends GeographyTags>({
   const unclassifiedLabel = t("geographyUnclassified");
   return (
     <div data-testid="geography-groups">
-      {groups.domestic.length > 0 && (
+      {!isGlobal && groups.domestic.length > 0 && (
         <section
           aria-label={groupAria(domesticLabel, groups.domestic.length)}
           className="mt-3"
@@ -106,7 +123,13 @@ export function GeographyTables<T extends GeographyTags>({
 }
 
 /** 4-B 수요 파이프라인 — 프로젝트별 신뢰도 티어 표(열·셀은 분해 이전과 같다). */
-export function PipelineGeographyTables({ entries }: { entries: readonly DemandPipelineEntry[] }) {
+export function PipelineGeographyTables({
+  entries,
+  marketGeography,
+}: {
+  entries: readonly DemandPipelineEntry[];
+  marketGeography?: MarketGeography | null;
+}) {
   const t = useTranslations("stages.s1.sizingAnalysisTabs");
   const tc = useTranslations("common");
   const table = (rows: readonly DemandPipelineEntry[], ariaLabel: string) => (
@@ -171,13 +194,21 @@ export function PipelineGeographyTables({ entries }: { entries: readonly DemandP
     <GeographyTables
       entries={entries}
       flatTableAriaLabel={t("demandPipelineProject")}
+      section="demandPipeline"
+      marketGeography={marketGeography}
       renderTable={(rows, ariaLabel) => table(rows, ariaLabel)}
     />
   );
 }
 
 /** 5-B 규제 환경 — 관할권×항목 표(열·셀은 분해 이전과 같다). */
-export function RegulationGeographyTables({ entries }: { entries: readonly RegulatoryComparisonEntry[] }) {
+export function RegulationGeographyTables({
+  entries,
+  marketGeography,
+}: {
+  entries: readonly RegulatoryComparisonEntry[];
+  marketGeography?: MarketGeography | null;
+}) {
   const t = useTranslations("stages.s1.sizingAnalysisTabs");
   const tc = useTranslations("common");
   const table = (rows: readonly RegulatoryComparisonEntry[], ariaLabel: string) => (
@@ -240,6 +271,8 @@ export function RegulationGeographyTables({ entries }: { entries: readonly Regul
     <GeographyTables
       entries={entries}
       flatTableAriaLabel={t("regulatoryEnvironmentComparison")}
+      section="regulatoryComparison"
+      marketGeography={marketGeography}
       renderTable={(rows, ariaLabel) => table(rows, ariaLabel)}
     />
   );

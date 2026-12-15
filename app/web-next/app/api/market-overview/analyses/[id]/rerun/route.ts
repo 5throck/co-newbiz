@@ -15,6 +15,23 @@ import {
   legacyIncompleteReferenceFields,
 } from "../../../../../../lib/market-pinning.ts";
 import { findActiveWaiver } from "../../../../../../lib/market-waiver.ts";
+import { isActiveRun, markActiveRun, unmarkActiveRun } from "../../../../../../lib/market-sizing-active-runs.ts";
+import { summarizeQueriesForAudit, validateSearchKeywords } from "../../../../../../lib/s1-search-assist.ts";
+
+/**
+ * Recovery rule: a row that looks active (`in_progress`, or a protected
+ * `completed` + `rerun_in_progress=1` rerun) but is NOT in this process's
+ * active-run registry is treated as abandoned by a process restart and
+ * recovered immediately instead of returning `alreadyRunning` for minutes.
+ *
+ * This short grace only avoids racing a request that just wrote `started_at`
+ * but has not marked the registry yet (pipeline start happens later in the
+ * same handler). Rows that ARE active in this process, or rows started within
+ * the grace window, keep the existing reuse behavior. Because the registry is
+ * process-local, runs hosted by another process (e.g. watch:run's queue
+ * worker) fall back to the time-based recovery in `market-sizing-pipeline.ts`.
+ */
+const ACTIVE_RUN_GRACE_SECONDS = 5;
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -36,8 +53,28 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     confirm_scope_change?: unknown;
     reason?: unknown;
     market_geography?: unknown;
+    extra_queries?: unknown;
   } | null;
   const propagationItemId = typeof body?.propagation_item_id === "string" ? body.propagation_item_id.trim() : "";
+  // Phase 3 (design 2026-12-15-s1-search-source-acquisition D-9/D-10):
+  // optional extra_queries (max 3, each <=120 chars, control chars stripped,
+  // deduped). Omitted = existing behavior untouched; [] = clear stored keywords
+  // on the next fresh run; invalid shapes -> 400. Raw keywords are never logged;
+  // only a count + short hash summary is written to the audit log.
+  const extraQueriesProvided = Boolean(
+    body && Object.prototype.hasOwnProperty.call(body, "extra_queries") && body.extra_queries !== undefined,
+  );
+  let extraQueries: string[] | null = null;
+  if (extraQueriesProvided) {
+    const checkedQueries = validateSearchKeywords(body?.extra_queries, {
+      allowEmpty: true,
+      code: "invalid_extra_queries",
+    });
+    if (!checkedQueries.ok) {
+      return badRequest("invalid_extra_queries", checkedQueries.message);
+    }
+    extraQueries = checkedQueries.keywords;
+  }
   // D-17/R-14 — rerun inherits the analysis geography; an explicit change needs
   // market_geography_change + confirm_scope_change:true + a non-empty reason.
   // "both"/arrays → 400 invalid_market_geography on every endpoint (D-20).
@@ -71,7 +108,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const analysis = db
     .query(
-      "SELECT id, status, industry_id, after_analysis_id, rerun_in_progress, market_geography FROM market_sizing_analysis WHERE id = ?",
+      "SELECT id, status, industry_id, after_analysis_id, rerun_in_progress, market_geography, started_at, created_at FROM market_sizing_analysis WHERE id = ?",
     )
     .get(id) as {
     id: string;
@@ -80,9 +117,76 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     after_analysis_id: string | null;
     rerun_in_progress: number;
     market_geography: string | null;
+    started_at: string | null;
+    created_at: string | null;
   } | null;
   if (!analysis) return notFound();
+  const hasExtraQueriesColumn = (): boolean => {
+    try {
+      const cols = db.query("PRAGMA table_info(market_sizing_analysis)").all() as Array<{ name: string }>;
+      return cols.some((c) => c.name === "extra_search_queries");
+    } catch {
+      return false;
+    }
+  };
+  if (extraQueries !== null && !hasExtraQueriesColumn()) {
+    return fail(503, "migration_pending", "Restart the server to apply pending migrations");
+  }
   const now = new Date().toISOString();
+  // Stale-run recovery: a row that looks active is only genuinely active when
+  // THIS process is executing it (or it was started within the tiny grace
+  // window). Otherwise a process restart abandoned it — heal it here with the
+  // same system-actor audit the queue recovery writes, then fall through to the
+  // normal rerun start in this request.
+  const graceCutoff = new Date(Date.now() - ACTIVE_RUN_GRACE_SECONDS * 1000).toISOString();
+  const startedAt = analysis.started_at ?? analysis.created_at;
+  const pastGrace = typeof startedAt !== "string" || startedAt < graceCutoff;
+  const inProgress = analysis.status === "in_progress";
+  const rerunFlag = Boolean(analysis.rerun_in_progress);
+  const staleActiveRun = !isActiveRun(id) && pastGrace && (inProgress || rerunFlag);
+  if (staleActiveRun) {
+    db.transaction(() => {
+      if (inProgress) {
+        const healed = db.run(
+          `UPDATE market_sizing_analysis
+           SET status = 'data_source_required', current_step = 0, completed_at = NULL,
+               rerun_in_progress = 0, error_message = ?
+           WHERE id = ? AND status = 'in_progress'
+             AND COALESCE(started_at, created_at) < ?`,
+          [
+            "이전 분석 실행이 진행 중단 상태로 남아 재분석 대기 상태로 복구했습니다. 재분석을 시작하세요.",
+            id,
+            graceCutoff,
+          ],
+        );
+        if (healed.changes > 0) {
+          appendAudit(db, {
+            actor: "market-sizing-queue",
+            action: "market_sizing_analysis.queue_recover",
+            target: id,
+            now,
+          });
+        }
+      } else if (rerunFlag) {
+        // Protected rerun: keep status='completed' and existing versions intact.
+        const healed = db.run(
+          `UPDATE market_sizing_analysis
+           SET rerun_in_progress = 0, error_message = NULL
+           WHERE id = ? AND rerun_in_progress = 1
+             AND COALESCE(started_at, created_at) < ?`,
+          [id, graceCutoff],
+        );
+        if (healed.changes > 0) {
+          appendAudit(db, {
+            actor: "market-sizing-queue",
+            action: "market_sizing_analysis.queue_recover",
+            target: id,
+            now,
+          });
+        }
+      }
+    })();
+  }
   const storedGeography: "domestic" | "global" | null =
     analysis.market_geography === "domestic" || analysis.market_geography === "global"
       ? analysis.market_geography
@@ -110,7 +214,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 조기 반환(reuse) 경로 (in_progress / pending / rerun_in_progress=1): 진행·대기·
   // 보호 재분석 중인 분석에 다른 명시 지리를 보내거나, 저장 NULL(레거시)에 명시
   // 지리를 보내면 409로 막는다(진행 중 범위 변경·무시 없음, 쓰기·감사 없음 — D-16).
-  if (analysis.status === "in_progress" || analysis.status === "pending" || analysis.rerun_in_progress) {
+  // 복구된 stale 행은 이 경로를 지나지 않으므로 일반 검증(범위 변경 확인+사유)을 받는다.
+  if ((!staleActiveRun && (inProgress || rerunFlag)) || analysis.status === "pending") {
     if (geographyChange !== null && geographyChange !== storedGeography) {
       return fail(
         409,
@@ -248,30 +353,50 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         now,
       });
     }
+    if (extraQueries !== null) {
+      db.run("UPDATE market_sizing_analysis SET extra_search_queries = ? WHERE id = ?", [
+        extraQueries.length > 0 ? JSON.stringify(extraQueries) : null,
+        id,
+      ]);
+      const summary = summarizeQueriesForAudit(extraQueries);
+      appendAudit(db, {
+        actor: ctx.userId,
+        action: "market_sizing_analysis.extra_queries",
+        target: `${id}#extra_queries:n${summary.count}:${summary.hash}`,
+        now,
+      });
+    }
     if (propagationItem) markItemStarted(now);
     appendAudit(db, { actor: ctx.userId, action: "market_sizing_analysis.rerun", target: id, now });
   })();
 
-  void runSizingPipeline(db, id).catch((err) => {
-    console.error("market-sizing pipeline rerun failed:", err);
-    // Defense in depth: see analyses/route.ts POST for rationale.
-    try {
-      if (protectPriorVersion) {
-        // status/completed_at은 손대지 않는다 — 이전 완료 버전이 계속 "최신"으로 보인다.
-        db.run("UPDATE market_sizing_analysis SET rerun_in_progress = 0, error_message = ? WHERE id = ?", [
-          (err instanceof Error ? err.message : String(err)).slice(0, 2000),
-          id,
-        ]);
-      } else {
-        db.run(
-          "UPDATE market_sizing_analysis SET status = 'failed', error_message = ? WHERE id = ? AND status = 'in_progress'",
-          [(err instanceof Error ? err.message : String(err)).slice(0, 2000), id],
-        );
+  // 이 프로세스에서 실행 중임을 등록한 뒤 파이프라인을 기동한다. 재시작으로
+  // 프로세스가 비워지면 rerun 엔드포인트가 즉시 회수할 수 있다.
+  markActiveRun(id);
+  void runSizingPipeline(db, id)
+    .catch((err) => {
+      console.error("market-sizing pipeline rerun failed:", err);
+      // Defense in depth: see analyses/route.ts POST for rationale.
+      try {
+        if (protectPriorVersion) {
+          // status/completed_at은 손대지 않는다 — 이전 완료 버전이 계속 "최신"으로 보인다.
+          db.run("UPDATE market_sizing_analysis SET rerun_in_progress = 0, error_message = ? WHERE id = ?", [
+            (err instanceof Error ? err.message : String(err)).slice(0, 2000),
+            id,
+          ]);
+        } else {
+          db.run(
+            "UPDATE market_sizing_analysis SET status = 'failed', error_message = ? WHERE id = ? AND status = 'in_progress'",
+            [(err instanceof Error ? err.message : String(err)).slice(0, 2000), id],
+          );
+        }
+      } catch (dbErr) {
+        console.error("market-sizing pipeline: failed to mark analysis failed:", dbErr);
       }
-    } catch (dbErr) {
-      console.error("market-sizing pipeline: failed to mark analysis failed:", dbErr);
-    }
-  });
+    })
+    .finally(() => {
+      unmarkActiveRun(id);
+    });
 
   return ok(
     {

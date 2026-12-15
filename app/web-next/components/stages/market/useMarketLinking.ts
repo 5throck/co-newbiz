@@ -79,7 +79,11 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
   async function openLinkModal(
     primaryName: string,
     rerunAnalysisId: string | null = null,
-    opts?: { marketGeography?: MarketGeographyValue; propagationItemId?: string | null },
+    opts?: {
+      marketGeography?: MarketGeographyValue;
+      propagationItemId?: string | null;
+      extraQueries?: string[] | null;
+    },
   ) {
     const epoch = ++epochRef.current;
     if (rerunAnalysisId === null) {
@@ -97,6 +101,7 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
         candidatesLoaded: true,
         storedGeography: null,
         propagationItemId: null,
+        extraQueries: null,
         loading: true,
         marketGeography: geography,
       });
@@ -167,6 +172,7 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
       candidatesLoaded: false,
       storedGeography,
       propagationItemId: opts?.propagationItemId ?? null,
+      extraQueries: opts?.extraQueries ?? null,
       loading: false,
       marketGeography: storedGeography ?? "",
     });
@@ -252,6 +258,9 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
         }>(`/api/market-overview/analyses/${encodeURIComponent(linkModal.rerunAnalysisId)}/rerun`, {
           ...rerunRequest.payload,
           ...(linkModal.propagationItemId ? { propagation_item_id: linkModal.propagationItemId } : {}),
+          ...(linkModal.extraQueries && linkModal.extraQueries.length > 0
+            ? { extra_queries: linkModal.extraQueries }
+            : {}),
         });
         anchorId = rerunRes.data.analysis_id;
         effectiveGeography =

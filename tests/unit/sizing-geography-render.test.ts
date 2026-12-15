@@ -37,8 +37,9 @@ const render = (el: unknown, locale: "ko" | "en" = "ko") =>
     ),
   );
 
-// 탭 컴포넌트는 ctx의 tab·matrix만 읽는다 — 나머지 훅 표면은 이 화면과 무관하다.
-const ctxOf = (tab: string, matrix: Record<string, unknown>) => ({ tab, matrix }) as never;
+// 탭 컴포넌트는 ctx의 tab·matrix(와 레거시 지리 폴백 analysisMarketGeography)를 읽는다.
+const ctxOf = (tab: string, matrix: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+  ({ tab, matrix, ...extra }) as never;
 
 const pipeline = (entries: Array<Record<string, unknown>>) => ({ demandPipeline: entries });
 const regulation = (entries: Array<Record<string, unknown>>) => ({ regulatoryComparison: entries });
@@ -147,6 +148,123 @@ describe("4-B 수요 파이프라인 — 국내 → 해외(권역별) → 미분
     const html = render(createElement(SizingPipelineTab, { ctx: ctxOf("pipeline", { demandPipeline: [] }) }));
     expect(html).toContain("수요 파이프라인 데이터가 없습니다");
     expect(html).not.toContain('data-testid="geography-groups"');
+  });
+});
+
+describe("전역(global) 분석 — 레거시 행도 지역별로 묶고 한국 전용 행은 숨긴다", () => {
+  const legacyGlobalPipeline = [
+    domesticProject("한국 조선소 프로젝트"),
+    legacyProject("Ontario rail signalling programme"),
+    legacyProject("Sydney metro upgrade"),
+    legacyProject("Toulouse line B extension"),
+    legacyProject("Chennai signalling contract"),
+    legacyProject("Project Nucleus"),
+  ];
+
+  test("4-B — matrix.marketGeography=global: 한국 행 제외 + 레거시 키워드로 권역 그룹", () => {
+    const html = render(
+      createElement(SizingPipelineTab, {
+        ctx: ctxOf("pipeline", { ...pipeline(legacyGlobalPipeline), marketGeography: "global" }),
+      }),
+    );
+    expect(headingTexts(html, "h4")).toEqual(["해외 (4)", "미분류 (1)"]);
+    expect(headingTexts(html, "h5")).toEqual(["아시아(중국 제외) (2)", "북미 (1)", "유럽 (1)"]);
+    expect(html).toContain('data-testid="geography-groups"');
+    expect(html).not.toContain('data-testid="geography-domestic"');
+    expect(html).not.toContain("한국 조선소 프로젝트");
+    expect(html).toContain("Ontario rail signalling programme");
+    expect(html).toContain("Toulouse line B extension");
+  });
+
+  test("4-B — scope: global인데 region이 없는 v3 행도 텍스트로 추론해 그룹", () => {
+    const html = render(
+      createElement(SizingPipelineTab, {
+        ctx: ctxOf("pipeline", {
+          ...pipeline([{ tier: 1, project: "텍사스 교통 신호 프로젝트", status: "착공 확정", scope: "global" }]),
+          marketGeography: "global",
+        }),
+      }),
+    );
+    expect(headingTexts(html, "h4")).toEqual(["해외 (1)"]);
+    expect(headingTexts(html, "h5")).toEqual(["북미 (1)"]);
+    expect(html).not.toContain("이 버전에는 국내·해외 구분 정보가 없습니다");
+  });
+
+  test("5-B — 레거시 버전은 analysisMarketGeography(global) 폴백으로 묶고 한국을 제외", () => {
+    const html = render(
+      createElement(SizingRegulationTab, {
+        ctx: ctxOf(
+          "regulation",
+          regulation([
+            { jurisdiction: "한국", item: "인허가", status: "완료", confirmedDirectly: true },
+            { jurisdiction: "미국", item: "인증", status: "진행", confirmedDirectly: false },
+            { jurisdiction: "EU", item: "인증", status: "진행", confirmedDirectly: false },
+            { jurisdiction: "일본", item: "수입 허가", status: "미확인", confirmedDirectly: false },
+            { jurisdiction: "중국", item: "인증", status: "진행", confirmedDirectly: false },
+          ]),
+          { analysisMarketGeography: "global" },
+        ),
+      }),
+    );
+    expect(headingTexts(html, "h4")).toEqual(["해외 (4)"]);
+    expect(headingTexts(html, "h5")).toEqual(["중국 (1)", "아시아(중국 제외) (1)", "북미 (1)", "유럽 (1)"]);
+    expect(html).not.toContain('data-testid="geography-domestic"');
+    expect(html).not.toContain('<td class="col-label font-semibold">한국</td>');
+    expect(html).toContain('<td class="col-label font-semibold">미국</td>');
+  });
+
+  test("5-B — 한국+다른 관할권 행은 남기고, 한국 전용만 모두 지워지면 빈 상태 문구", () => {
+    const mixed = render(
+      createElement(SizingRegulationTab, {
+        ctx: ctxOf("regulation", {
+          ...regulation([
+            { jurisdiction: "한국·미국", item: "인증", status: "진행", confirmedDirectly: false },
+            { jurisdiction: "한국", item: "인허가", status: "완료", confirmedDirectly: true },
+          ]),
+          marketGeography: "global",
+        }),
+      }),
+    );
+    expect(headingTexts(mixed, "h4")).toEqual(["해외 (1)"]);
+    expect(headingTexts(mixed, "h5")).toEqual(["북미 (1)"]);
+    expect(mixed).toContain("한국·미국");
+
+    const onlyKorea = render(
+      createElement(SizingRegulationTab, {
+        ctx: ctxOf("regulation", {
+          ...regulation([{ jurisdiction: "한국", item: "인허가", status: "완료", confirmedDirectly: true }]),
+          marketGeography: "global",
+        }),
+      }),
+    );
+    expect(onlyKorea).toContain("규제 비교 데이터가 없습니다");
+    expect(onlyKorea).not.toContain('data-testid="geography-groups"');
+  });
+
+  test("전역인데 전부 미분류면 레거시 평면 표가 아니라 미분류 그룹만 그린다", () => {
+    const html = render(
+      createElement(SizingPipelineTab, {
+        ctx: ctxOf("pipeline", { ...pipeline([legacyProject("Project Nucleus")]), marketGeography: "global" }),
+      }),
+    );
+    expect(headingTexts(html, "h4")).toEqual(["미분류 (1)"]);
+    expect(html).toContain('data-testid="geography-groups"');
+    expect(html).toContain('data-testid="geography-unclassified"');
+    expect(html).not.toContain("이 버전에는 국내·해외 구분 정보가 없습니다");
+  });
+
+  test("국내 분석은 기존 동작 그대로 — 추론 없이 레거시 평면 표", () => {
+    const html = render(
+      createElement(SizingPipelineTab, {
+        ctx: ctxOf("pipeline", {
+          ...pipeline([legacyProject("Ontario rail signalling programme"), legacyProject("Sydney metro upgrade")]),
+          marketGeography: "domestic",
+        }),
+      }),
+    );
+    expect(html).toContain("이 버전에는 국내·해외 구분 정보가 없습니다");
+    expect(html).not.toContain('data-testid="geography-groups"');
+    expect(html.match(/<table/g)?.length).toBe(1);
   });
 });
 

@@ -99,8 +99,11 @@ call_sites:
     json_parse_migration: "Deferred: dd-tailor and business-case suites currently score the text path and there is no opt-in LLM baseline yet; moving to completeStructured now would change measured behavior before it is measured. Migrate after the first LLM scoreboard."
     suites: [dd-tailor, business-case]
   - file: app/web-next/lib/market-sizing-pipeline.ts
-    sites: 3
-    exempt: "Evidence or web-research pipeline; the golden set has no expectation type for it, and design 3.3 forbids new research in this wave."
+    sites: 4
+    exempt: "Evidence or web-research pipeline (S1 search query expansion added in 2026-12-15-s1-search-source-acquisition); the golden set has no expectation type for it, and design 3.3 forbids new research in this wave."
+  - file: app/web-next/lib/s1-search-assist.ts
+    sites: 1
+    exempt: "Evidence or web-research pipeline (S1 search-assist excerpt extraction — quote-verified, never persists unverified values); the golden set has no expectation type for it."
   - file: app/web-next/lib/opportunity-factors.ts
     sites: 1
     json_parse_migration: "Deferred: no suite covers it (exempt); migrating without a suite would be unmeasured."

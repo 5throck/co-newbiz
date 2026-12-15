@@ -63,6 +63,8 @@ counterpart: operations-manual.md
 
 앱 수집과 예약 수집 작업은 키(`DART_API_KEY`, `KRX_API_KEY`, `ECOS_API_KEY`, `LAW_API_OC`, `KOSIS_API_KEY`, `DATA_GO_KR_API_KEY`)를 서버가 시작할 때 저장소 맨 위 `.env`에서 읽습니다. 바꾼 뒤에는 서버를 다시 시작합니다. 키가 없으면 앱 수집은 `503 <출처>_api_key_missing`을 돌려 주고 예약 작업은 `credential_missing`으로 건너뜁니다. 키가 있어도 출처가 계정이나 데이터셋을 승인하지 않았으면 실패할 수 있습니다. 출처별 신청 방법, 승인 안내, data.go.kr 데이터셋 등록부는 [관리자 매뉴얼](admin-manual_ko.md) 6절에 있습니다.
 
+S1 검색은 별도로 관리 콘솔 `/admin/source-domains`에서 관리하는 신뢰 출처 도메인 레지스트리를 씁니다(환경변수 키가 아닙니다). 마이그레이션 `0223`이 `s1_source_domain` 표를 만들고 101건을 시드하며, 관리자의 변경은 서버를 다시 시작하지 않아도 다음 검색부터 반영됩니다. 레지스트리는 힌트로만 쓰이고 배제 필터가 아닙니다. [관리자 매뉴얼](admin-manual_ko.md) 6.4절을 보십시오.
+
 ### 3.3 몬테카를로 엔진 GPU 가속 (`CO_NEWBIZ_SIM_GPU`)
 
 S8 몬테카를로 엔진(`python/sim_engine`)은 언제나 CPU(numpy)로 돌아갑니다. GPU는 선택 사항이며 큰 시뮬레이션에서만 이득이 있습니다. `반복 횟수 x 케이스 수`가 **200,000**(`GPU_WORK_THRESHOLD`) 이상일 때만 엔진이 GPU를 쓰고, 그보다 작으면 GPU가 있어도 데이터 옮기는 비용 때문에 CPU가 더 빠릅니다. 그래서 `bc.iterations`를 기본값보다 훨씬 크게 올릴 때에만 GPU가 도움이 됩니다.
@@ -101,6 +103,22 @@ S8 몬테카를로 엔진(`python/sim_engine`)은 언제나 CPU(numpy)로 돌아
    ```bash
    sqlite3 db/data/co-newbiz.sqlite "SELECT job_key, started_at, status, substr(COALESCE(error,''),1,120) FROM job_run WHERE env IS NOT NULL AND status <> 'success' ORDER BY started_at DESC LIMIT 20;"
    ```
+
+### 3.5 데모 데이터 정리
+
+`scripts/co-newbiz/cleanup-demo-data.ts`(v1.0.0)는 라이브 데이터베이스에서 S1~S12 데모 체인(`demo-s1-s12-*`)을 정리한다. 저장소 맨 위에서 실행한다.
+
+```bash
+bun scripts/co-newbiz/cleanup-demo-data.ts [--db-path <path>] [--apply] [--backup-dir <dir>] [--json]
+```
+
+- **기본은 드라이런.** `--apply` 없이 실행하면 데이터베이스를 읽기 전용으로 열어 표별 계획을 출력한다. `--apply`는 톰스톤·삭제·감사 행 삽입을 **한 트랜잭션**에서 실행한다.
+- **먼저 백업.** 적용 전에 백업을 받는다(평소 백업 시점은 `docs/runbooks/backup-restore_ko.md` §2). `--backup-dir <dir>`를 주면 적용 전에 스크립트가 그 디렉터리로 `sqlite3 .backup` 스냅샷을 만든다. 주지 않으면 백업이 있는지 확인하라는 안내만 출력한다. `--db-path <path>`는 기본 데이터베이스가 아닌 다른 파일을 대상으로 한다.
+- **안전 거절.** 대상 데이터베이스에 기대하는 정확한 `demo-s1-s12-*` 식별자가 없으면 스크립트는 실행을 거부한다.
+- **바꾸는 것.** `md_project`의 `demo-s1-s12-project`를 톰스톤 처리하고(`deleted_at`·`deleted_by`·`delete_reason` 설정, 기회·회사 연결 해제) 가변 데모 행(기회, 산업, 분석·버전, 회사와 파생 행)을 삭제한다. 2026-12-15 라이브 실행에서는 50개 표에서 502행이 삭제되었다. 추가 전용 표(`audit_log`, `gate_decision`, `gate_decision_snapshot`, `gate_brief_record`, `gate_decision_s1_reference`, `condition_precedent`, `s5_plan_pin`)와 그 표가 참조하는 행은 보존된다.
+- **검증과 멱등성.** 커밋 전에 `PRAGMA foreign_key_check`가 비어 있는지 확인하고 위반이 있으면 롤백한다. 감사 로그에 `demo_cleanup` 한 행을 남긴다. 두 번째 실행은 바꿀 것이 없어 감사 행을 더 남기지 않고 빈 동작으로 끝난다.
+- **라이브 정리 기록.** 라이브 정리는 2026-12-15에 백업 `db/backups/co-newbiz.sqlite.2026-12-15T10-07-27-977Z.bak`과 함께 실행했다. `[시연] 발전소 OT 보안` 산업은 의도적으로 남겼다. 백업에서 되돌리는 절차는 백업·복원 런북(`docs/runbooks/backup-restore_ko.md`)을 따른다.
+- **시드 CLI 보호.** v1.17.3부터 `scripts/co-newbiz/seed-s1-s12-demo.ts`의 CLI는 `--db-path <path>` 또는 `--allow-live`를 주지 않으면 기본 라이브 데이터베이스에 시드하지 않도록 거부한다. 라이브러리 함수는 그대로다.
 
 ## 4. 접근 제어 (운영자 대상)
 

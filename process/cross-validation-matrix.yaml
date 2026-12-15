@@ -121,6 +121,10 @@ stages:
       # tables — no independent artifact, so they are covered by the sizing estimate's review.
       - { match: "사람 보정 이력", artifact_type: market, review: covered_by, covered_by: "시장 규모·성장 추정" }
       - { match: "연계 산업 전파 알림", artifact_type: market, review: covered_by, covered_by: "시장 규모·성장 추정" }
+      # v2.23.0: non-blocking diagnostic record (search queries, provider status, candidates, quote
+      # verification, original-source lineage) emitted by data-source-acquisition; reviewed as part
+      # of the sizing estimate's AI-2nd snapshot, never a requiredArtifact or blocker.
+      - { match: "외부 데이터 출처 검색·확보 기록", artifact_type: market, review: covered_by, covered_by: "시장 규모·성장 추정" }
   S2:
     default_type: strategy
     required:

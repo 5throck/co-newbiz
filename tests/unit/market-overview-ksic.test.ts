@@ -82,6 +82,7 @@ beforeAll(async () => {
   );
   ins.run(["test-industry-owner", "28299", null, null, "코드 소유 산업", "owner", NOW]);
   ins.run(["test-industry-patch-target", "35111", null, null, "기존 발전 산업", "patch-target", NOW]);
+  ins.run(["test-industry-partial-patch", "99991", null, null, "부분 수정 산업", "partial", NOW]);
 });
 
 afterAll(async () => {
@@ -391,6 +392,155 @@ describe("PATCH /api/market-overview/industry/:id — KSIC handling", () => {
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { code: string } };
     expect(body.error.code).toBe("code_in_use");
+  });
+
+  const PARTIAL_ID = "test-industry-partial-patch";
+  const partialPath = `/api/market-overview/industry/${PARTIAL_ID}`;
+  function resetPartialIndustry() {
+    db.run("UPDATE md_industry SET name_ko = ?, ksic_code = ?, pinned = 0 WHERE id = ?", [
+      "부분 수정 산업",
+      "99991",
+      PARTIAL_ID,
+    ]);
+  }
+  function partialRow() {
+    return db.query("SELECT name_ko, ksic_code, pinned FROM md_industry WHERE id = ?").get(PARTIAL_ID) as {
+      name_ko: string;
+      ksic_code: string | null;
+      pinned: number | null;
+    };
+  }
+
+  test("ksic_code-only update changes the code and preserves the name", async () => {
+    resetPartialIndustry();
+    const res = await req(partialPath, {
+      method: "PATCH",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ ksic_code: "99992" }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: { name_ko: string; ksic_code: string | null } };
+    expect(body.data.name_ko).toBe("부분 수정 산업");
+    expect(body.data.ksic_code).toBe("99992");
+    expect(partialRow()).toMatchObject({ name_ko: "부분 수정 산업", ksic_code: "99992" });
+  });
+
+  test("name_ko-only update changes the name and preserves the code", async () => {
+    resetPartialIndustry();
+    const res = await req(partialPath, {
+      method: "PATCH",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ name_ko: "  새 산업명  " }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: { name_ko: string; ksic_code: string | null } };
+    expect(body.data.name_ko).toBe("새 산업명");
+    expect(body.data.ksic_code).toBe("99991");
+    expect(partialRow()).toMatchObject({ name_ko: "새 산업명", ksic_code: "99991" });
+  });
+
+  test("ksic_code-only explicit null or empty string clears the code", async () => {
+    resetPartialIndustry();
+    const clearNull = await req(partialPath, {
+      method: "PATCH",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ ksic_code: null }),
+    });
+    expect(clearNull.status).toBe(200);
+    expect(partialRow()).toMatchObject({ name_ko: "부분 수정 산업", ksic_code: null });
+
+    resetPartialIndustry();
+    const clearEmpty = await req(partialPath, {
+      method: "PATCH",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ ksic_code: "" }),
+    });
+    expect(clearEmpty.status).toBe(200);
+    expect(partialRow()).toMatchObject({ name_ko: "부분 수정 산업", ksic_code: null });
+  });
+
+  test("ksic_code-only invalid value → 400 invalid_ksic_code and leaves the row unchanged", async () => {
+    resetPartialIndustry();
+    const res = await req(partialPath, {
+      method: "PATCH",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ ksic_code: "not-a-code" }),
+    });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("invalid_ksic_code");
+    expect(partialRow()).toMatchObject({ name_ko: "부분 수정 산업", ksic_code: "99991" });
+  });
+
+  test("ksic_code-only duplicate → 409 code_in_use and leaves the row unchanged", async () => {
+    resetPartialIndustry();
+    const res = await req(partialPath, {
+      method: "PATCH",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ ksic_code: "28299" }),
+    });
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("code_in_use");
+    expect(partialRow()).toMatchObject({ name_ko: "부분 수정 산업", ksic_code: "99991" });
+  });
+
+  test("pinned-only update toggles pinning and preserves name and code", async () => {
+    resetPartialIndustry();
+    const res = await req(partialPath, {
+      method: "PATCH",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ pinned: true }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: { name_ko: string; ksic_code: string | null; pinned: number } };
+    expect(body.data.name_ko).toBe("부분 수정 산업");
+    expect(body.data.ksic_code).toBe("99991");
+    expect(body.data.pinned).toBe(1);
+    expect(partialRow()).toMatchObject({ name_ko: "부분 수정 산업", ksic_code: "99991", pinned: 1 });
+  });
+
+  test("pinned combined with name and ksic updates all supplied fields", async () => {
+    resetPartialIndustry();
+    const res = await req(partialPath, {
+      method: "PATCH",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ name_ko: "결합 수정 산업", ksic_code: "99993", pinned: true }),
+    });
+    expect(res.status).toBe(200);
+    expect(partialRow()).toEqual({ name_ko: "결합 수정 산업", ksic_code: "99993", pinned: 1 });
+  });
+
+  test("empty body or empty name → 400 invalid_request and leaves the row unchanged", async () => {
+    resetPartialIndustry();
+    const empty = await req(partialPath, {
+      method: "PATCH",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({}),
+    });
+    expect(empty.status).toBe(400);
+    expect(((await empty.json()) as { error: { code: string } }).error.code).toBe("invalid_request");
+    expect(partialRow()).toMatchObject({ name_ko: "부분 수정 산업", ksic_code: "99991" });
+
+    const blankName = await req(partialPath, {
+      method: "PATCH",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ name_ko: "   " }),
+    });
+    expect(blankName.status).toBe(400);
+    expect(((await blankName.json()) as { error: { code: string } }).error.code).toBe("invalid_request");
+    expect(partialRow()).toMatchObject({ name_ko: "부분 수정 산업", ksic_code: "99991" });
+  });
+
+  test("viewer is forbidden from updating an industry", async () => {
+    resetPartialIndustry();
+    const res = await req(partialPath, {
+      method: "PATCH",
+      headers: { cookie: viewerCookie },
+      body: JSON.stringify({ ksic_code: "99992" }),
+    });
+    expect(res.status).toBe(403);
+    expect(partialRow()).toMatchObject({ name_ko: "부분 수정 산업", ksic_code: "99991" });
   });
 });
 

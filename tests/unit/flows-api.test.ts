@@ -297,11 +297,21 @@ describe("GET /api/flows — blueprint (generated projections only)", () => {
       expect(stage.outputs).toEqual(spec.stages[i]!.outputs ?? []);
       expect(stage.requiredArtifacts).toEqual(spec.stages[i]!.requiredArtifacts ?? []);
     }
-    // v2.22.1 S1 산출물 2건이 콘솔 페이로드에 그대로 실린다(플로우 콘솔 표시 대상).
+    // v2.22.1 S1 산출물 2건 + v2.23.0 데이터 출처 검색 산출물 1건이 콘솔 페이로드에 그대로 실린다.
     const s1 = stages.find((s) => s.id === "S1")!;
     const outputs = s1.outputs as string[];
     expect(outputs.some((o) => o.startsWith("사람 보정 이력"))).toBe(true);
     expect(outputs.some((o) => o.startsWith("연계 산업 전파 알림"))).toBe(true);
+    expect(outputs.some((o) => o.startsWith("외부 데이터 출처 검색·확보 기록"))).toBe(true);
+    // Blueprint auto-projects the new S1 activity and its three prompts.
+    const s1Activities = s1.activities as Array<{ id: string; prompts: Array<{ key: string; purpose: string }> }>;
+    const acquisition = s1Activities.find((a) => a.id === "data-source-acquisition");
+    expect(acquisition).toBeDefined();
+    expect(acquisition!.prompts.map((p) => p.key).sort()).toEqual([
+      "s1.search_excerpt_extract",
+      "s1.search_query_expand",
+      "s1.search_reference_verify",
+    ]);
   });
 
   test("specialistMarkers come from SPECIALIST_TRACK_AFFINITY (kind + note, awareness-only)", async () => {
@@ -475,5 +485,318 @@ describe("migration 0170 — idx_agent_run_agent_key", () => {
     expect(row).toBeDefined();
     expect(row!.sql).toContain("agent_key");
     expect(row!.sql).toContain("started_at");
+  });
+});
+
+describe("D-18 ledger filters, attribution, summary and searchRuns", () => {
+  test("activityId/purpose/stageId filters, row detail/attribution, usageByActivity/byPurpose", async () => {
+    const purpose = "S1 데이터 출처 검색 — 웹 발췌 시장규모 추출";
+    const callId = ulid();
+    const createdAt = new Date().toISOString();
+    db.run(
+      `INSERT INTO llm_call_log (id, agent_key, purpose, context_type, context_id, source, provider, model, ok, error,
+                                 latency_ms, created_by, created_at, input_tokens, output_tokens, cost_usd, detail_json)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        callId,
+        "market-intelligence-agent",
+        purpose,
+        "market_sizing_analysis",
+        "analysis-d18",
+        "llm",
+        "openai",
+        "gpt-test",
+        1,
+        null,
+        120,
+        "system",
+        createdAt,
+        111,
+        22,
+        0.02,
+        JSON.stringify({
+          search_run_id: "01JLEDGER",
+          analysis_id: "analysis-d18",
+          stage: "S1",
+          step: "anchor",
+          round: 2,
+          role: "excerpt_extract",
+          purposeDetail: "S1 step 2 — 웹 발췌 시장규모 추정 추출",
+        }),
+      ],
+    );
+    try {
+      const byActivity = await req("/api/flows/runs?activityId=S1.data-source-acquisition&window=30d", {
+        headers: { cookie: analystCookie },
+      }).then((r: Response) => r.json());
+      expect(byActivity.data.llmCalls.map((c: Record<string, unknown>) => c.id)).toEqual([callId]);
+      expect(byActivity.data.processRuns.length).toBe(0);
+      const call = byActivity.data.llmCalls[0];
+      expect(call.catalogMatched).toBe(true);
+      expect(call.stageId).toBe("S1");
+      expect(call.activityId).toBe("S1.data-source-acquisition");
+      expect(call.detail).toMatchObject({
+        search_run_id: "01JLEDGER",
+        step: "anchor",
+        round: 2,
+        role: "excerpt_extract",
+      });
+      expect(call.purposeDetail).toBe("S1 step 2 — 웹 발췌 시장규모 추정 추출");
+      expect(byActivity.data.summary.usageByActivity["S1.data-source-acquisition"]).toEqual({
+        calls: 1,
+        errors: 0,
+        inputTokens: 111,
+        outputTokens: 22,
+        costUsd: 0.02,
+      });
+      expect(byActivity.data.summary.byPurpose[purpose]).toEqual({
+        calls: 1,
+        errors: 0,
+        catalogMatched: true,
+      });
+
+      const byPurpose = await req(`/api/flows/runs?purpose=${encodeURIComponent(purpose)}&window=30d`, {
+        headers: { cookie: analystCookie },
+      }).then((r: Response) => r.json());
+      expect(byPurpose.data.llmCalls.map((c: Record<string, unknown>) => c.id)).toEqual([callId]);
+      // Purpose filter applies to llm calls; process runs stay unfiltered (like source).
+      expect(byPurpose.data.processRuns.length).toBe(3);
+
+      const byStage = await req("/api/flows/runs?stageId=S1&window=30d", {
+        headers: { cookie: analystCookie },
+      }).then((r: Response) => r.json());
+      expect(byStage.data.processRuns.length).toBe(1);
+      expect(byStage.data.llmCalls.length).toBe(3);
+      expect(byStage.data.llmCalls.every((c: Record<string, unknown>) => c.stageId === "S1")).toBe(true);
+      expect(byStage.data.llmCalls.some((c: Record<string, unknown>) => c.id === callId)).toBe(true);
+      expect(byStage.data.summary.usageByActivity["S1.market-research"]).toBeDefined();
+      expect(byStage.data.summary.usageByActivity["S1.data-source-acquisition"]).toBeDefined();
+    } finally {
+      db.run("DELETE FROM llm_call_log WHERE id = ?", [callId]);
+    }
+  });
+
+  test("searchRuns: visibility, scrubbing, entity/activity filters, and analyses search_diagnostics", async () => {
+    const indId = ulid();
+    const aid = ulid();
+    const failId = ulid();
+    const oppId = ulid();
+    const indName = `검색진단산업-${indId.slice(-6)}`;
+    const analysisNoFailure = ulid();
+    const publicIndId = ulid();
+    const publicAid = ulid();
+    const publicFailId = ulid();
+    const publicOppId = ulid();
+    const publicIndName = `공개검색산업-${publicIndId.slice(-6)}`;
+    const search = {
+      search_run_id: "01JSEARCHRUN",
+      analysis_id: aid,
+      geography: "domestic",
+      locale: { gl: "kr", hl: "ko", locale_fallback: false },
+      failed_at: NEWER,
+      rounds: [
+        {
+          round: 1,
+          queries: [
+            {
+              query: "수소 연료전지 국내 시장 규모",
+              origin: "template",
+              providers: [{ name: "tavily", status: "ok", resultCount: 5 }],
+              resultCount: 5,
+            },
+          ],
+          groundedCount: 0,
+          skipped: [
+            {
+              url: "https://example.com/report.pdf?utm_source=newsletter",
+              reason: "scope_mismatch",
+              detail: "global only",
+            },
+          ],
+        },
+      ],
+      candidates: [
+        {
+          title: "수소연료전지 산업 전망",
+          url: "https://example.com/report?utm_source=x&ok=1",
+          publisher: "○○연구원",
+          credibilityTier: 2,
+          category: "research_institute",
+          status: "skipped",
+          reason: "quote_not_found",
+          lineage: {
+            kind: "cited_reference",
+            depth: 1,
+            citedFromUrl: "https://example.com/citing?utm_medium=y",
+            resolution: "explicit_url",
+            verification: "unverified",
+          },
+          prompt: "RAW CANDIDATE PROMPT",
+        },
+      ],
+      totals: { queries: 1, candidates: 1, fetches: 0, groundedItems: 0, llmExpansionCalls: 0, durationMs: 1234 },
+      failure_causes: ["Tavily 쿼터 초과(432)"],
+      prompt: "RAW SEARCH PROMPT",
+      body: "FETCHED BODY TEXT",
+      api_key: "sk-THIS-MUST-NOT-LEAK-12345",
+      extra: { secret: "nested" },
+    };
+    const detail = JSON.stringify({ geography: "domestic", reason: "no_external_source", search });
+    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+      indId,
+      null,
+      indName,
+      indName,
+      NOW,
+    ]);
+    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+      publicIndId,
+      null,
+      publicIndName,
+      publicIndName,
+      NOW,
+    ]);
+    // Project-linked industry (visible only to projects members: alice).
+    db.run(
+      "INSERT INTO opportunity (id, project_id, name, market_scope, status, created_by, created_at, industry_id) VALUES (?,?,?,?,?,?,?,?)",
+      [oppId, projectId, "프로젝트 기회", indName, "identified", "test", NOW, indId],
+    );
+    // Public opportunity (no project) -> visible to any business actor.
+    db.run(
+      "INSERT INTO opportunity (id, project_id, name, market_scope, status, created_by, created_at, industry_id) VALUES (?,?,?,?,?,?,?,?)",
+      [publicOppId, null, "공개 기회", publicIndName, "identified", "test", NOW, publicIndId],
+    );
+    for (const [aId, industry] of [
+      [aid, indId],
+      [analysisNoFailure, indId],
+      [publicAid, publicIndId],
+    ] as const) {
+      db.run(
+        `INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, market_geography)
+         VALUES (?,?,?,?,?,?,?,?)`,
+        [aId, industry, "data_source_required", 2, "1.1.0", "test", NOW, "domestic"],
+      );
+    }
+    db.run(
+      `INSERT INTO market_sizing_run_failure (id, industry_id, analysis_id, version_attempt, code, route, detail_json, as_of, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      [failId, indId, aid, 1, "data_source_required", "pipeline", detail, NOW, NEWER],
+    );
+    db.run(
+      `INSERT INTO market_sizing_run_failure (id, industry_id, analysis_id, version_attempt, code, route, detail_json, as_of, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      [
+        publicFailId,
+        publicIndId,
+        publicAid,
+        1,
+        "data_source_required",
+        "pipeline",
+        JSON.stringify({
+          search: {
+            search_run_id: "01JPUBLIC",
+            analysis_id: publicAid,
+            geography: "global",
+            locale: { gl: "us", hl: "en" },
+            rounds: [],
+            candidates: [],
+            totals: { queries: 0, candidates: 0, fetches: 0, groundedItems: 0, llmExpansionCalls: 0, durationMs: 10 },
+            failure_causes: [],
+          },
+        }),
+        NOW,
+        NEWER,
+      ],
+    );
+    const cleanup = () => {
+      db.run("DELETE FROM market_sizing_run_failure WHERE id IN (?,?)", [failId, publicFailId]);
+      db.run("DELETE FROM market_sizing_analysis WHERE id IN (?,?,?)", [aid, analysisNoFailure, publicAid]);
+      db.run("DELETE FROM opportunity WHERE id IN (?,?)", [oppId, publicOppId]);
+      db.run("DELETE FROM md_industry WHERE id IN (?,?)", [indId, publicIndId]);
+    };
+    try {
+      const analyst = await req("/api/flows/runs?window=30d", { headers: { cookie: analystCookie } }).then(
+        (r: Response) => r.json(),
+      );
+      expect(analyst.data.searchRuns.map((r: Record<string, unknown>) => r.search_run_id)).toEqual(
+        expect.arrayContaining(["01JSEARCHRUN", "01JPUBLIC"]),
+      );
+      const run = analyst.data.searchRuns.find((r: Record<string, unknown>) => r.search_run_id === "01JSEARCHRUN");
+      expect(run).toMatchObject({
+        analysis_id: aid,
+        industry_name: indName,
+        geography: "domestic",
+        failed_at: NEWER,
+        origins: ["template"],
+        candidate_count: 1,
+        skipped_count: 1,
+        has_lineage: true,
+        failure_causes: ["Tavily 쿼터 초과(432)"],
+        totals: { queries: 1, candidates: 1, fetches: 0, groundedItems: 0, llmExpansionCalls: 0, durationMs: 1234 },
+      });
+      const runJson = JSON.stringify(run);
+      expect(runJson).not.toContain("RAW SEARCH PROMPT");
+      expect(runJson).not.toContain("RAW CANDIDATE PROMPT");
+      expect(runJson).not.toContain("FETCHED BODY TEXT");
+      expect(runJson).not.toContain("sk-THIS-MUST-NOT-LEAK");
+      expect(runJson).not.toContain("utm_source");
+      expect(runJson).not.toContain("utm_medium");
+      expect(runJson).not.toContain("nested");
+      expect(run.candidates[0].url).toBe("https://example.com/report?ok=1");
+      expect(run.candidates[0].lineage.citedFromUrl).toBe("https://example.com/citing");
+      expect(run.rounds[0].skipped[0].url).toBe("https://example.com/report.pdf");
+
+      // Outsider (not a project member) does not see the project-linked analysis diagnostic.
+      const outsider = await req("/api/flows/runs?window=30d", { headers: { cookie: outsiderCookie } }).then(
+        (r: Response) => r.json(),
+      );
+      expect(outsider.data.searchRuns.map((r: Record<string, unknown>) => r.search_run_id)).toEqual(["01JPUBLIC"]);
+
+      const filtered = await req("/api/flows/runs?activityId=S1.data-source-acquisition&window=30d", {
+        headers: { cookie: analystCookie },
+      }).then((r: Response) => r.json());
+      expect(filtered.data.searchRuns.length).toBeGreaterThanOrEqual(2);
+      const notSearch = await req("/api/flows/runs?activityId=S1.market-research&window=30d", {
+        headers: { cookie: analystCookie },
+      }).then((r: Response) => r.json());
+      expect(notSearch.data.searchRuns).toEqual([]);
+      const byEntity = await req(`/api/flows/runs?entityType=project&entityId=${projectId}&window=30d`, {
+        headers: { cookie: analystCookie },
+      }).then((r: Response) => r.json());
+      expect(byEntity.data.searchRuns.map((r: Record<string, unknown>) => r.search_run_id)).toEqual(["01JSEARCHRUN"]);
+
+      // Analyses detail additive search_diagnostics (same scrubbed view).
+      const analysisRes = await req(`/api/market-overview/analyses/${aid}`, {
+        headers: { cookie: analystCookie },
+      });
+      expect(analysisRes.status).toBe(200);
+      const analysisBody = await analysisRes.json();
+      const diagnostics = analysisBody.data.search_diagnostics;
+      expect(diagnostics).toMatchObject({
+        search_run_id: "01JSEARCHRUN",
+        analysis_id: aid,
+        geography: "domestic",
+        locale: { gl: "kr", hl: "ko", locale_fallback: false },
+        failure_causes: ["Tavily 쿼터 초과(432)"],
+        totals: { queries: 1, candidates: 1, fetches: 0, groundedItems: 0, llmExpansionCalls: 0, durationMs: 1234 },
+      });
+      expect(diagnostics.rounds[0].queries[0]).toMatchObject({
+        query: "수소 연료전지 국내 시장 규모",
+        origin: "template",
+        resultCount: 5,
+      });
+      expect(diagnostics.candidates[0].url).toBe("https://example.com/report?ok=1");
+      expect(JSON.stringify(diagnostics)).not.toContain("RAW SEARCH PROMPT");
+      expect(JSON.stringify(diagnostics)).not.toContain("sk-THIS-MUST-NOT-LEAK");
+      expect(JSON.stringify(diagnostics)).not.toContain("utm_source");
+
+      const noFailureRes = await req(`/api/market-overview/analyses/${analysisNoFailure}`, {
+        headers: { cookie: analystCookie },
+      });
+      expect(noFailureRes.status).toBe(200);
+      expect((await noFailureRes.json()).data.search_diagnostics).toBeNull();
+    } finally {
+      cleanup();
+    }
   });
 });

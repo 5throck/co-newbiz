@@ -62,6 +62,27 @@ lang_reason: source-material
   [`adr/0220-s2-s8-s1-reference-baseline.md`](adr/0220-s2-s8-s1-reference-baseline.md),
   [`adr/0221-s1-source-horizon-and-legacy-reference-retirement.md`](adr/0221-s1-source-horizon-and-legacy-reference-retirement.md),
   [`adr/0222-s1-analysis-intake-and-rerun-geography-flow.md`](adr/0222-s1-analysis-intake-and-rerun-geography-flow.md)
+- **S1 외부 출처 검색·확보 강화** — 설계 **구현 (2026-12-15)**; ADR-0223 **Accepted (2026-12-15, 구현 2026-12-15)** —
+  [`designs/2026-12-15-s1-search-source-acquisition-design.md`](designs/2026-12-15-s1-search-source-acquisition-design.md)
+  (시장별 로케일 라우팅·다회차 검색, SSRF/robots 안전 페이지·PDF 추출과 인용·수치 검증, 인용 추적, 자동 저장 없는 보조 출처 확보, `/flows` 검색 관측),
+  [`adr/0223-s1-external-source-search-and-citation-verification.md`](adr/0223-s1-external-source-search-and-citation-verification.md)
+- **S1 출처 도메인 레지스트리 관리자 관리(DB)** — ADR-0225 **Accepted (2026-12-15, 구현 2026-12-15)**; ADR-0223 D-4 확장 —
+  [`adr/0225-s1-source-domain-registry-admin.md`](adr/0225-s1-source-domain-registry-admin.md) 및
+  [`designs/2026-12-15-s1-search-source-acquisition-design.md` §11.5](designs/2026-12-15-s1-search-source-acquisition-design.md)
+  (마이그레이션 `0223_s1_source_domains.sql`: `s1_source_domain` 표, 시드 101건, `financial_disclosure` 포함 8개 범주; 관리자 전용 목록·등록·부분 수정 API와 후보 제안; 삭제 없이 `active=false` 비활성화; 런타임은 활성 행을 읽고 JSON 폴백; 레지스트리는 힌트일 뿐 배제 필터 아님; 관리자 경로는 MCP 비노출. **이번 작업에서는 마이그레이션 0223을 라이브 DB에 적용하지 않음**)
+- **S1 산업 삭제 정책** — 설계 **개정·구현 2026-12-15**; ADR-0224 **Accepted (2026-12-15)** —
+  [`adr/0224-s1-industry-deletion-policy.md`](adr/0224-s1-industry-deletion-policy.md) 및
+  [`designs/2026-09-14-s1-industry-delete-cascade-design.md`](designs/2026-09-14-s1-industry-delete-cascade-design.md)
+  (미사용 S1 산업은 삭제, 미승격 S2 파생은 감사와 함께 연쇄 삭제, 승격·확정 사용은 `409 industry_in_use`로 차단)
+- **산업 KSIC/고정 부분 수정과 MCP 도구** — 설계 **구현 (2026-12-15)**; ADR-0226 **Accepted (2026-12-15, 구현 2026-12-15)** —
+  [`designs/2026-12-15-mcp-industry-ksic-update-design.md`](designs/2026-12-15-mcp-industry-ksic-update-design.md) 및
+  [`adr/0226-s1-industry-ksic-partial-update-and-mcp-tool.md`](adr/0226-s1-industry-ksic-partial-update-and-mcp-tool.md)
+  (바꿀 필드만 전송; `ksic_code` 생략 시 유지, `null`/빈 문자열은 해제; 새 `update_market_industry` 도구; 스키마 변경 없음)
+- **권역 조정 비고와 전역 4-B/5-B 표시 후속** — 설계 **구현 (2026-12-15)** —
+  [`designs/2026-12-15-s1-region-adjustment-notes-display-design.md`](designs/2026-12-15-s1-region-adjustment-notes-display-design.md)
+  (반복되는 주요 조정 조항을 표 아래 공통 비고 행으로 통합) 및
+  [2026-12-14 지리 분해 설계](designs/2026-12-14-s1-geographic-splits-design.md)의 2026-12-15 구현 후속
+  (읽기 시점 전역 4-B/5-B 그룹화; 저장 페이로드는 불변, 파이프라인 파서 필터링은 미포함)
 - **S1 산정 방법론** — [CAGR 구간 분할](designs/2026-12-13-cagr-leg-segmentation-design.md),
   [규모 가중 전방 수요 성장률](designs/2026-12-13-forward-demand-growth-weighted-mean-design.md),
   [권역 사전](designs/2026-12-14-region-share-benchmark-prior-design.md),

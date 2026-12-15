@@ -404,7 +404,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
   );
 }
 
-// 산업 정보 수정 — 산업명·KSIC 코드 변경 (analyst+).
+// 산업 정보 수정 — 산업명·KSIC 코드·고정(pin) 부분 수정 (analyst+).
+// 전달된 필드만 변경한다: name_ko·ksic_code·pinned 각각 단독 또는 조합 가능.
+// ksic_code 는 생략 시 기존 값 유지, null/빈 문자열이면 해제(미지정).
 export async function PATCH(request: Request, { params }: { params: Promise<{ industryId: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
@@ -413,37 +415,66 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ in
   });
   if (denied) return denied;
   const { industryId } = await params;
-  const body = (await request.json().catch(() => null)) as {
-    name_ko?: string;
-    ksic_code?: string | null;
-    pinned?: boolean;
-  } | null;
+  const rawBody = await request.json().catch(() => null);
+  const body =
+    rawBody !== null && typeof rawBody === "object" && !Array.isArray(rawBody)
+      ? (rawBody as Record<string, unknown>)
+      : null;
 
-  // 고정(pin) 토글 — S1 목록 큐레이션(전체 보기/핵심만 보기). name_ko 없이
-  // pinned만 오면 이 경로로 처리하고, 아래 이름·KSIC 코드 수정 경로는 건드리지 않는다.
-  if (body?.name_ko === undefined && typeof body?.pinned === "boolean") {
-    const db = getDb();
-    const industry = db.query("SELECT id FROM md_industry WHERE id = ?").get(industryId) as { id: string } | null;
-    if (!industry) return notFound();
-    db.query("UPDATE md_industry SET pinned = ? WHERE id = ?").run(body.pinned ? 1 : 0, industryId);
-    const updated = db
-      .query("SELECT id, name_ko, name_en, ksic_code, naics_code, pinned FROM md_industry WHERE id = ?")
-      .get(industryId);
-    return ok(updated, 200);
+  const hasName = body !== null && Object.hasOwn(body, "name_ko");
+  const hasKsic = body !== null && Object.hasOwn(body, "ksic_code");
+  const hasPinned = body !== null && Object.hasOwn(body, "pinned");
+
+  if (body === null || (!hasName && !hasKsic && !hasPinned)) {
+    return badRequest("invalid_request", "Industry name is required.");
   }
 
-  const name = body?.name_ko?.trim();
-  if (!name) return badRequest("invalid_request", "Industry name is required.");
-  const ksic = parseKsicInput(body?.ksic_code);
-  if (!ksic.ok) return badRequest("invalid_ksic_code", ksic.reason);
-  const code = ksic.code;
+  let name: string | undefined;
+  if (hasName) {
+    const rawName = body.name_ko;
+    const trimmed = typeof rawName === "string" ? rawName.trim() : "";
+    if (!trimmed) return badRequest("invalid_request", "Industry name is required.");
+    name = trimmed;
+  }
+
+  let pinned: boolean | undefined;
+  if (hasPinned) {
+    const rawPinned = body.pinned;
+    if (typeof rawPinned !== "boolean") {
+      return badRequest("invalid_request", "pinned must be a boolean.");
+    }
+    pinned = rawPinned;
+  }
+
+  let code: string | null = null;
+  if (hasKsic) {
+    const rawKsic = body.ksic_code;
+    const ksic = parseKsicInput(rawKsic === null || typeof rawKsic === "string" ? rawKsic : "\u0000");
+    if (!ksic.ok) return badRequest("invalid_ksic_code", ksic.reason);
+    code = ksic.code;
+  }
 
   const db = getDb();
   const industry = db.query("SELECT id FROM md_industry WHERE id = ?").get(industryId) as { id: string } | null;
   if (!industry) return notFound();
 
+  const sets: string[] = [];
+  const values: Array<string | number | null> = [];
+  if (name !== undefined) {
+    sets.push("name_ko = ?");
+    values.push(name);
+  }
+  if (hasKsic) {
+    sets.push("ksic_code = ?");
+    values.push(code);
+  }
+  if (pinned !== undefined) {
+    sets.push("pinned = ?");
+    values.push(pinned ? 1 : 0);
+  }
+
   try {
-    db.query("UPDATE md_industry SET name_ko = ?, ksic_code = ? WHERE id = ?").run(name, code, industryId);
+    db.query(`UPDATE md_industry SET ${sets.join(", ")} WHERE id = ?`).run(...values, industryId);
   } catch (err) {
     if (err instanceof Error && err.message.includes("UNIQUE")) {
       return fail(409, "code_in_use", `KSIC code ${code} is already assigned to another industry.`);
@@ -455,16 +486,20 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ in
     );
   }
   const updated = db
-    .query("SELECT id, name_ko, name_en, ksic_code, naics_code FROM md_industry WHERE id = ?")
+    .query("SELECT id, name_ko, name_en, ksic_code, naics_code, pinned FROM md_industry WHERE id = ?")
     .get(industryId);
   return ok(updated, 200);
 }
 
-// 산업 삭제 — market-sizing 분석 레지스트리와 함께 제거한다. 산업을 참조하는
-// 모든 행(proxy_link·value_chain_link·project_industry·분석 산출물)도 같은
-// 트랜잭션에서 연쇄 삭제한다 — 은퇴(soft-retire)한 링크 행이나 제거 경로가
-// 없는 프로젝트 도메인 행을 참조로 남겨두면 산업 삭제가 영구 막다른 길에
-// 빠진다(2026-09-14 사용자 리포트 — 유압식 브레이커).
+// 산업 삭제 — S1 기준선(산업·분석·버전·산출물)과 그에 종속된 S2/S3 미승격
+// 파생 행을 한 트랜잭션에서 정리한다.
+// 3단계 정책(design 2026-09-14, revision 2026-12-15):
+//  1) S2 사용이 없으면 S1 소유 행 전체를 지우고 삭제한다.
+//  2) 승격되지 않은(project_id IS NULL) S2 기회·파생 행만 있으면 FK 안전한
+//     순서로 함께 삭제한다(감사로그 cascade 맵에 단계별 건수 기록).
+//  3) 승격된 프로젝트/확정된 하위 산출물이 이 S1 기준선을 실제로 쓰면
+//     아무것도 지우지 않고 409 industry_in_use(promoted_usage)로 fail-closed.
+// 승격된 기회의 market_scope 를 해제해 보존하던 이전 동작은 폐기했다.
 export async function DELETE(request: Request, { params }: { params: Promise<{ industryId: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
@@ -499,35 +534,435 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     );
   }
 
+  const ph = (n: number) => Array.from({ length: n }, () => "?").join(",");
+  const idsOf = (sql: string, params: string[] = []): string[] =>
+    (db.query(sql).all(...params) as Array<{ id: string }>).map((r) => r.id);
+  const condIn = (col: string, ids: string[]) =>
+    ids.length > 0 ? { sql: `${col} IN (${ph(ids.length)})`, params: ids } : null;
+  const combineOr = (...parts: Array<{ sql: string; params: string[] } | null>) => {
+    const present = parts.filter((p): p is { sql: string; params: string[] } => p !== null);
+    if (present.length === 0) return { sql: "0", params: [] as string[] };
+    return {
+      sql: `(${present.map((p) => p.sql).join(" OR ")})`,
+      params: present.flatMap((p) => p.params),
+    };
+  };
+
+  // 이 산업의 S1 분석·버전과, 그 기준선을 참조하는 기회(승격/미승격 모두).
+  const analysisIds = idsOf("SELECT id FROM market_sizing_analysis WHERE industry_id = ?", [industryId]);
+  const versionIds = idsOf(
+    `SELECT id FROM market_sizing_version WHERE analysis_id ${analysisIds.length ? `IN (${ph(analysisIds.length)})` : "IN (NULL)"}`,
+    analysisIds,
+  );
+  const analysisIn = condIn("o.sizing_analysis_id", analysisIds);
+  const versionRefConds = [
+    condIn("o.sizing_version_id", versionIds),
+    versionIds.length > 0
+      ? {
+          sql: `EXISTS (SELECT 1 FROM route_decision rd WHERE rd.opportunity_id = o.id AND rd.s1_sizing_version_id IN (${ph(versionIds.length)}))`,
+          params: versionIds,
+        }
+      : null,
+    versionIds.length > 0
+      ? {
+          sql: `EXISTS (SELECT 1 FROM brownfield_target bt WHERE bt.opportunity_id = o.id AND bt.s1_sizing_version_id IN (${ph(versionIds.length)}))`,
+          params: versionIds,
+        }
+      : null,
+    versionIds.length > 0
+      ? {
+          sql: `EXISTS (SELECT 1 FROM opportunity_sketch_version osv WHERE osv.opportunity_id = o.id AND osv.s1_sizing_version_id IN (${ph(versionIds.length)}))`,
+          params: versionIds,
+        }
+      : null,
+    versionIds.length > 0
+      ? {
+          sql: `EXISTS (SELECT 1 FROM entry_market em WHERE em.opportunity_id = o.id AND em.sizing_version_id IN (${ph(versionIds.length)}))`,
+          params: versionIds,
+        }
+      : null,
+  ];
+  const linkedWhere = combineOr(
+    { sql: "o.industry_id = ?", params: [industryId] },
+    { sql: "o.market_scope = ?", params: [industry.name_ko] },
+    analysisIn,
+    ...versionRefConds,
+  );
+  const linkedOppRows = db
+    .query(`SELECT o.id, o.project_id FROM opportunity o WHERE ${linkedWhere.sql}`)
+    .all(...linkedWhere.params) as Array<{ id: string; project_id: string | null }>;
+  const linkedOppIds = linkedOppRows.map((r) => r.id);
+  const promotedLinkedOppIds = linkedOppRows.filter((r) => r.project_id !== null).map((r) => r.id);
+  const oppIds = linkedOppRows.filter((r) => r.project_id === null).map((r) => r.id);
+
+  const targetCond = combineOr(
+    condIn("bt.opportunity_id", linkedOppIds),
+    condIn("bt.s1_sizing_version_id", versionIds),
+  );
+  const linkedTargetIds =
+    targetCond.sql === "0"
+      ? []
+      : idsOf(`SELECT bt.id FROM brownfield_target bt WHERE ${targetCond.sql}`, targetCond.params);
+
+  // Tier 3 — 승격된 프로젝트/확정된 하위 산출물이 이 S1 기준선을 쓰는지
+  // 삭제 전에 검사하고, 하나라도 있으면 아무것도 바꾸지 않고 409로 막는다.
+  const usage: Record<string, string[]> = {};
+  if (promotedLinkedOppIds.length > 0) usage.promoted_opportunities = [...new Set(promotedLinkedOppIds)].sort();
+
+  const projectIds = new Set<string>();
+  const addIds = (sql: string, params: string[] = []) => {
+    for (const id of idsOf(sql, params)) projectIds.add(id);
+  };
+  const linkedOppIn = condIn("opportunity_id", linkedOppIds);
+  const linkedOppIdIn = condIn("id", linkedOppIds);
+  if (linkedOppIn && linkedOppIdIn) {
+    addIds(
+      `SELECT DISTINCT project_id AS id FROM opportunity WHERE ${linkedOppIdIn.sql} AND project_id IS NOT NULL`,
+      linkedOppIds,
+    );
+    addIds(
+      `SELECT DISTINCT project_id AS id FROM route_decision WHERE ${linkedOppIn.sql} AND project_id IS NOT NULL`,
+      linkedOppIds,
+    );
+    addIds(
+      `SELECT DISTINCT project_id AS id FROM entity_establishment_step WHERE ${linkedOppIn.sql} AND project_id IS NOT NULL`,
+      linkedOppIds,
+    );
+  }
+  const sourceOppIn = condIn("source_opportunity_id", linkedOppIds);
+  if (sourceOppIn) {
+    addIds(`SELECT DISTINCT id FROM md_project WHERE ${sourceOppIn.sql}`, linkedOppIds);
+  }
+  const targetIn = condIn("target_id", linkedTargetIds);
+  if (targetIn) {
+    for (const table of [
+      "business_case_model",
+      "antitrust",
+      "dd_finding",
+      "dd_target_open",
+      "waiver",
+      "project_checklist_item_custom",
+      "project_checklist_item_state",
+    ]) {
+      addIds(`SELECT DISTINCT project_id AS id FROM ${table} WHERE ${targetIn.sql}`, linkedTargetIds);
+    }
+  }
+  // Append-only confirmed-plan pins cannot be cascade-deleted; treat them as
+  // promoted/confirmed usage and fail closed.
+  if (linkedOppIds.length > 0) {
+    const inLinkedOpp = `IN (${ph(linkedOppIds.length)})`;
+    const pinRows = db
+      .query(
+        `SELECT sp.id, sp.project_id FROM s5_plan_pin sp
+         WHERE sp.opportunity_id ${inLinkedOpp}
+            OR sp.s5_sim_run_id IN (
+              SELECT isr.id FROM investment_simulation_run isr WHERE isr.opportunity_id ${inLinkedOpp}
+            )`,
+      )
+      .all(...linkedOppIds, ...linkedOppIds) as Array<{ id: string; project_id: string }>;
+    for (const pin of pinRows) projectIds.add(pin.project_id);
+    if (pinRows.length > 0) usage.s5_plan_pins = [...new Set(pinRows.map((p) => p.id))].sort();
+  }
+  if (projectIds.size > 0) usage.projects = [...projectIds].sort();
+
+  const bcmIds = new Set<string>();
+  const bcmWhere = combineOr(condIn("s1_sizing_version_id", versionIds), targetIn);
+  if (bcmWhere.sql !== "0") {
+    for (const id of idsOf(`SELECT DISTINCT id FROM business_case_model WHERE ${bcmWhere.sql}`, bcmWhere.params))
+      bcmIds.add(id);
+  }
+  if (bcmIds.size > 0) usage.business_case_models = [...bcmIds].sort();
+
+  if (versionIds.length > 0) {
+    const inV = `IN (${ph(versionIds.length)})`;
+    const likeParts = versionIds.map(() => "artifact_pins_json LIKE ?").join(" OR ");
+    const gateRefIds = idsOf(
+      `SELECT DISTINCT decision_id FROM gate_decision_s1_reference
+       WHERE s1_sizing_version_id ${inV} OR latest_sizing_version_id ${inV} OR (${likeParts})`,
+      [...versionIds, ...versionIds, ...versionIds.map((v) => `%${v}%`)],
+    );
+    if (gateRefIds.length > 0) usage.gate_decision_s1_references = [...new Set(gateRefIds)].sort();
+  }
+
+  if (promotedLinkedOppIds.length > 0) {
+    const entryMarketIds = idsOf(
+      `SELECT DISTINCT id FROM entry_market WHERE opportunity_id IN (${ph(promotedLinkedOppIds.length)})`,
+      promotedLinkedOppIds,
+    );
+    if (entryMarketIds.length > 0) usage.entry_markets = [...new Set(entryMarketIds)].sort();
+  }
+
+  if (Object.keys(usage).length > 0) {
+    return fail(
+      409,
+      "industry_in_use",
+      "This industry is used by a promoted project or confirmed downstream artifact and cannot be deleted.",
+      { reason: "promoted_usage", usage },
+    );
+  }
+
   try {
     db.query("BEGIN").run();
-    // 시장분석 버전·분석 레지스트리부터 정리한다 (append-only 버전 행 포함).
-    db.query(
-      `DELETE FROM market_sizing_version WHERE analysis_id IN (SELECT id FROM market_sizing_analysis WHERE industry_id = ?)`,
-    ).run(industryId);
-    db.query("DELETE FROM market_sizing_analysis WHERE industry_id = ?").run(industryId);
-    // S2 연동 정리 — 이 산업에서 발굴되어 아직 검토/안건으로 승격되지 않은 기회는 함께 삭제한다
-    // (S1 삭제가 S2 파생 데이터를 남기지 않도록). 승격된 기회(project_id 있음)는
-    // 이력 보호를 위해 유지하고 market_scope만 해제한다.
-    db.run("DELETE FROM opportunity WHERE market_scope = ? AND project_id IS NULL", [industry.name_ko]);
-    db.run("UPDATE opportunity SET market_scope = NULL WHERE market_scope = ? AND project_id IS NOT NULL", [
-      industry.name_ko,
-    ]);
-    // 산업을 참조하는 나머지 행을 모두 정리한다. 링크 "제거"는 평소 은퇴
-    // (status='retired', ADR-0129)지만 산업 마스터가 사라지면 은퇴 행도 남을
-    // 수 없다. relation IS NULL인 레거시 무태깅 행(ADR-0126 시절)도 마찬가지.
-    // project_industry·value_chain_link·fact_industry 등 프로젝트/분석 도메인
-    // 행은 개별 제거 경로가 없어 참조만으로는 삭제가 영구 차단된다. 감사
-    // 추적은 감사로그(action=industry_delete)로 대신한다.
     const cascaded: Record<string, number> = {};
-    const cascade = (label: string, sql: string, params: string[]) => {
+    const cascade = (label: string, sql: string, params: Array<string | number | null> = []) => {
       cascaded[label] = Number(db.run(sql, params).changes);
     };
-    cascade(
-      "project_industry_superseded",
-      "UPDATE project_industry SET superseded_by = NULL WHERE superseded_by IN (SELECT id FROM project_industry WHERE industry_id = ?)",
-      [industryId],
+    const delWhere = (label: string, table: string, where: { sql: string; params: string[] } | null) => {
+      if (!where || where.sql === "0") {
+        cascaded[label] = 0;
+        return;
+      }
+      cascade(label, `DELETE FROM ${table} WHERE ${where.sql}`, where.params);
+    };
+    const of = (table: string, where: { sql: string; params: string[] } | null) =>
+      !where || where.sql === "0" ? [] : idsOf(`SELECT id FROM ${table} WHERE ${where.sql}`, where.params);
+
+    // --- self-referencing FKs: null before deleting referenced rows ---
+    const analysisAfter = condIn("after_analysis_id", analysisIds);
+    if (analysisAfter) {
+      cascade(
+        "market_sizing_analysis_after_ref",
+        `UPDATE market_sizing_analysis SET after_analysis_id = NULL WHERE ${analysisAfter.sql}`,
+        analysisAfter.params,
+      );
+    }
+    const extRefIds = idsOf("SELECT id FROM market_external_reference WHERE industry_id = ?", [industryId]);
+    const extSup = condIn("superseded_by", extRefIds);
+    if (extSup) {
+      cascade(
+        "market_external_reference_superseded_by",
+        `UPDATE market_external_reference SET superseded_by = NULL WHERE ${extSup.sql}`,
+        extSup.params,
+      );
+    }
+    const piIds = idsOf("SELECT id FROM project_industry WHERE industry_id = ?", [industryId]);
+    const piSup = condIn("superseded_by", piIds);
+    if (piSup) {
+      cascade(
+        "project_industry_superseded",
+        `UPDATE project_industry SET superseded_by = NULL WHERE ${piSup.sql}`,
+        piSup.params,
+      );
+    }
+
+    const routeDecisionIds = of("route_decision", condIn("opportunity_id", oppIds));
+    const routeSup = condIn("superseded_by", routeDecisionIds);
+    if (routeSup) {
+      cascade(
+        "route_decision_superseded_by",
+        `UPDATE route_decision SET superseded_by = NULL WHERE ${routeSup.sql}`,
+        routeSup.params,
+      );
+    }
+    const dealShapeIds = of("opportunity_deal_shape_evaluation", condIn("opportunity_id", oppIds));
+    const dealShapeSup = condIn("superseded_by", dealShapeIds);
+    if (dealShapeSup) {
+      cascade(
+        "opportunity_deal_shape_evaluation_superseded_by",
+        `UPDATE opportunity_deal_shape_evaluation SET superseded_by = NULL WHERE ${dealShapeSup.sql}`,
+        dealShapeSup.params,
+      );
+    }
+
+    // --- S2/S3 children of unpromoted opportunities (FK-safe order) ---
+    const criterionIds = of("brownfield_eval_criterion", condIn("opportunity_id", oppIds));
+    const draftRunIds = of("brownfield_eval_draft_run", condIn("opportunity_id", oppIds));
+    const draftVersionIds = of(
+      "brownfield_eval_draft_version",
+      combineOr(condIn("brownfield_target_id", linkedTargetIds), condIn("run_id", draftRunIds)),
     );
+    const targetCondUnprefixed = condIn("brownfield_target_id", linkedTargetIds);
+    delWhere(
+      "brownfield_target_eval_state",
+      "brownfield_target_eval_state",
+      combineOr(
+        targetCondUnprefixed,
+        condIn("criterion_id", criterionIds),
+        condIn("source_version_id", draftVersionIds),
+        condIn("confirmed_from_version_id", draftVersionIds),
+      ),
+    );
+    delWhere(
+      "brownfield_target_capability_judgement",
+      "brownfield_target_capability_judgement",
+      combineOr(targetCondUnprefixed, condIn("criterion_id", criterionIds)),
+    );
+    delWhere(
+      "brownfield_eval_draft_run_item",
+      "brownfield_eval_draft_run_item",
+      combineOr(
+        targetCondUnprefixed,
+        condIn("run_id", draftRunIds),
+        condIn("financial_version_id", draftVersionIds),
+        condIn("technical_version_id", draftVersionIds),
+      ),
+    );
+
+    const synergyIds = of("synergy_analysis", condIn("opportunity_id", oppIds));
+    delWhere("synergy_linkage_item", "synergy_linkage_item", condIn("analysis_id", synergyIds));
+    delWhere("synergy_shortlist_curation", "synergy_shortlist_curation", condIn("analysis_id", synergyIds));
+    delWhere("synergy_version", "synergy_version", condIn("analysis_id", synergyIds));
+    delWhere("synergy_analysis", "synergy_analysis", condIn("id", synergyIds));
+
+    const entryMarketIds = of(
+      "entry_market",
+      combineOr(condIn("opportunity_id", oppIds), condIn("sizing_version_id", versionIds)),
+    );
+    delWhere("entry_market_step", "entry_market_step", condIn("entry_market_id", entryMarketIds));
+    delWhere("entry_market_fx", "entry_market_fx", condIn("entry_market_id", entryMarketIds));
+    delWhere("entry_market_competitive", "entry_market_competitive", condIn("entry_market_id", entryMarketIds));
+    delWhere("entry_market", "entry_market", condIn("id", entryMarketIds));
+
+    const targetScopeIds = of("opportunity_target_scope", condIn("opportunity_id", oppIds));
+    delWhere("target_scope_region", "target_scope_region", condIn("scope_id", targetScopeIds));
+    delWhere("target_scope_segment", "target_scope_segment", condIn("scope_id", targetScopeIds));
+    delWhere("target_scope_country", "target_scope_country", condIn("scope_id", targetScopeIds));
+    delWhere("opportunity_target_scope", "opportunity_target_scope", condIn("id", targetScopeIds));
+
+    delWhere(
+      "opportunity_sketch_version",
+      "opportunity_sketch_version",
+      combineOr(condIn("opportunity_id", oppIds), condIn("s1_sizing_version_id", versionIds)),
+    );
+
+    const simRunIds = of("investment_simulation_run", condIn("opportunity_id", oppIds));
+    delWhere("investment_simulation_run", "investment_simulation_run", condIn("id", simRunIds));
+
+    delWhere("route_decision_score", "route_decision_score", condIn("decision_id", routeDecisionIds));
+    delWhere("route_decision", "route_decision", condIn("id", routeDecisionIds));
+
+    delWhere("opportunity_deal_shape_evaluation", "opportunity_deal_shape_evaluation", condIn("id", dealShapeIds));
+
+    const stepIds = of("entity_establishment_step", condIn("opportunity_id", oppIds));
+    delWhere("entity_establishment_step_event", "entity_establishment_step_event", condIn("step_id", stepIds));
+    delWhere("entity_establishment_step", "entity_establishment_step", condIn("id", stepIds));
+
+    delWhere("deal_intake", "deal_intake", condIn("opportunity_id", oppIds));
+    delWhere("greenfield_assessment", "greenfield_assessment", condIn("opportunity_id", oppIds));
+    delWhere("investment_decision", "investment_decision", condIn("opportunity_id", oppIds));
+    delWhere("portfolio_entry", "portfolio_entry", condIn("opportunity_id", oppIds));
+
+    // gate_decision / gate_decision_snapshot / gate_decision_s1_reference are
+    // append-only (ADR-0186) and are never deleted here; gate_decision_s1_reference
+    // blocks above when it pins an S1 version of this industry.
+    const oppIdCond = condIn("entity_id", oppIds);
+    const oppEntityWhere = oppIdCond
+      ? { sql: `entity_type = 'opportunity' AND ${oppIdCond.sql}`, params: oppIdCond.params }
+      : null;
+    delWhere("decision_proposal", "decision_proposal", oppEntityWhere);
+    delWhere("decision", "decision", oppEntityWhere);
+
+    delWhere("brownfield_target_evidence", "brownfield_target_evidence", condIn("target_id", linkedTargetIds));
+    delWhere(
+      "brownfield_target",
+      "brownfield_target",
+      combineOr(condIn("id", linkedTargetIds), condIn("opportunity_id", oppIds)),
+    );
+    // Draft versions are deleted only by the brownfield_target ON DELETE CASCADE
+    // (immutability trigger trg_bedv_no_orphan_delete); record the cascaded count.
+    if (draftVersionIds.length > 0) {
+      const remainingDraftVersions = idsOf(
+        `SELECT id FROM brownfield_eval_draft_version WHERE id IN (${ph(draftVersionIds.length)})`,
+        draftVersionIds,
+      );
+      cascaded.brownfield_eval_draft_version = draftVersionIds.length - remainingDraftVersions.length;
+    }
+    delWhere("brownfield_eval_draft_run", "brownfield_eval_draft_run", condIn("opportunity_id", oppIds));
+    delWhere("brownfield_eval_criterion", "brownfield_eval_criterion", condIn("opportunity_id", oppIds));
+    delWhere(
+      "brownfield_target_proposal_ignore",
+      "brownfield_target_proposal_ignore",
+      condIn("opportunity_id", oppIds),
+    );
+
+    delWhere(
+      "opportunity_industry_backfill_report",
+      "opportunity_industry_backfill_report",
+      condIn("opportunity_id", oppIds),
+    );
+    delWhere("opportunity", "opportunity", condIn("id", oppIds));
+
+    // --- S1 industry-scoped rows (analyses/versions and all extended S1 tables) ---
+    delWhere(
+      "fact_market_country_observation",
+      "fact_market_country_observation",
+      combineOr(
+        condIn("industry_id", [industryId]),
+        condIn("analysis_id", analysisIds),
+        condIn("matrix_version_id", versionIds),
+      ),
+    );
+    delWhere(
+      "market_country_label_unresolved",
+      "market_country_label_unresolved",
+      combineOr(
+        condIn("industry_id", [industryId]),
+        condIn("analysis_id", analysisIds),
+        condIn("matrix_version_id", versionIds),
+      ),
+    );
+    delWhere(
+      "segment_axis_remap",
+      "segment_axis_remap",
+      combineOr(
+        condIn("analysis_id", analysisIds),
+        condIn("from_version_id", versionIds),
+        condIn("to_version_id", versionIds),
+      ),
+    );
+    delWhere(
+      "industry_driver_calibration",
+      "industry_driver_calibration",
+      combineOr(condIn("industry_id", [industryId]), condIn("version_id", versionIds)),
+    );
+    delWhere(
+      "calibration_escalation",
+      "calibration_escalation",
+      combineOr(condIn("industry_id", [industryId]), condIn("version_id", versionIds)),
+    );
+    delWhere("calibration_sweep_result", "calibration_sweep_result", condIn("industry_id", [industryId]));
+    delWhere(
+      "market_sizing_waiver",
+      "market_sizing_waiver",
+      combineOr(condIn("industry_id", [industryId]), condIn("analysis_id", analysisIds)),
+    );
+    delWhere(
+      "market_sizing_run_failure",
+      "market_sizing_run_failure",
+      combineOr(condIn("industry_id", [industryId]), condIn("analysis_id", analysisIds)),
+    );
+    delWhere(
+      "market_sizing_propagation",
+      "market_sizing_propagation",
+      combineOr(
+        condIn("industry_id", [industryId]),
+        condIn("root_industry_id", [industryId]),
+        condIn("analysis_id", analysisIds),
+      ),
+    );
+    const propagationItemCond = combineOr(condIn("industry_id", [industryId]), condIn("analysis_id", analysisIds));
+    const affectedBatchIds = of("market_sizing_propagation_batch_item", propagationItemCond);
+    delWhere("market_sizing_propagation_batch_item", "market_sizing_propagation_batch_item", propagationItemCond);
+    if (affectedBatchIds.length > 0) {
+      const orphanBatches = idsOf(
+        `SELECT b.id FROM market_sizing_propagation_batch b
+         WHERE b.id IN (${ph(affectedBatchIds.length)})
+           AND NOT EXISTS (SELECT 1 FROM market_sizing_propagation_batch_item i WHERE i.batch_id = b.id)`,
+        affectedBatchIds,
+      );
+      if (orphanBatches.length > 0) {
+        cascade(
+          "market_sizing_propagation_batch",
+          `DELETE FROM market_sizing_propagation_batch WHERE id IN (${ph(orphanBatches.length)})`,
+          orphanBatches,
+        );
+      }
+    }
+    delWhere("market_external_reference", "market_external_reference", condIn("industry_id", [industryId]));
+    delWhere("market_sizing_version", "market_sizing_version", condIn("analysis_id", analysisIds));
+    delWhere("market_sizing_analysis", "market_sizing_analysis", condIn("industry_id", [industryId]));
+
+    // --- direct industry references (existing cascade + new self-ref handling) ---
     cascade("project_industry", "DELETE FROM project_industry WHERE industry_id = ?", [industryId]);
     cascade("value_chain_link", "DELETE FROM value_chain_link WHERE from_industry_id = ? OR to_industry_id = ?", [
       industryId,
@@ -544,7 +979,12 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       industryId,
     ]);
     cascade("pipeline_run", "DELETE FROM pipeline_run WHERE industry_id = ?", [industryId]);
-    db.query("DELETE FROM md_industry WHERE id = ?").run(industryId);
+    cascade("md_industry", "DELETE FROM md_industry WHERE id = ?", [industryId]);
+
+    const fkViolations = db.query("PRAGMA foreign_key_check").all() as unknown[];
+    if (fkViolations.length > 0) {
+      throw new Error(`FOREIGN KEY check failed after cascade: ${JSON.stringify(fkViolations.slice(0, 5))}`);
+    }
     db.query("COMMIT").run();
     appendAudit(db, {
       actor: ctx.userId,

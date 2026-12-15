@@ -16,6 +16,22 @@
 
 export const DATA_SOURCE_REQUIRED_CODE = "data_source_required";
 
+/**
+ * Failure codes that mean "no eligible external source" and must surface the
+ * data_source_required acquisition surface (source form, search assist,
+ * diagnostics, rerun) even when the analysis row is `failed` rather than
+ * `data_source_required`. `rejectFailure` / `rejectAnalysis` persist those
+ * rows as `failed`; without this set the UI hid every source-acquisition path.
+ */
+export const SOURCE_ELIGIBILITY_BLOCKING_CODES = [
+  "data_source_required",
+  "primary_source_unavailable",
+  "global_source_unavailable",
+  "domestic_source_unavailable",
+] as const;
+
+export type SourceEligibilityBlockingCode = (typeof SOURCE_ELIGIBILITY_BLOCKING_CODES)[number];
+
 export const REQUIRED_MATERIAL_FIELDS = [
   "market_scope",
   "base_year",
@@ -144,9 +160,31 @@ export function isDataSourceRequiredMessage(message: string | null | undefined):
   return typeof message === "string" && message.includes(DATA_SOURCE_REQUIRED_CODE);
 }
 
+/**
+ * Returns the source-eligibility blocking code carried by the analysis status
+ * or error_message, or null when the failure is unrelated. Prefers an exact
+ * status match, then scans error_message for any blocking code token (the
+ * pipeline writes the token in parentheses, e.g. `... (primary_source_unavailable)`).
+ */
+export function sourceEligibilityBlockingCode(
+  status: string | null | undefined,
+  errorMessage: string | null | undefined,
+): SourceEligibilityBlockingCode | null {
+  const statusTrim = typeof status === "string" ? status.trim() : "";
+  for (const code of SOURCE_ELIGIBILITY_BLOCKING_CODES) {
+    if (statusTrim === code) return code;
+  }
+  if (typeof errorMessage === "string") {
+    for (const code of SOURCE_ELIGIBILITY_BLOCKING_CODES) {
+      if (errorMessage.includes(code)) return code;
+    }
+  }
+  return null;
+}
+
 export interface AnalysisDataState {
   required: boolean;
-  code: typeof DATA_SOURCE_REQUIRED_CODE | null;
+  code: SourceEligibilityBlockingCode | null;
   has_grounded_versions: boolean;
   latest_grounded_version_no: number | null;
   required_materials: readonly RequiredMaterialField[];
@@ -161,10 +199,10 @@ export function buildAnalysisDataState(input: {
   latestGroundedVersionNo: number | null;
   invalidatedVersions?: number;
 }): AnalysisDataState {
-  const required = input.status === DATA_SOURCE_REQUIRED_CODE || isDataSourceRequiredMessage(input.errorMessage);
+  const code = sourceEligibilityBlockingCode(input.status, input.errorMessage);
   return {
-    required,
-    code: required ? DATA_SOURCE_REQUIRED_CODE : null,
+    required: code !== null,
+    code,
     has_grounded_versions: input.hasGroundedVersions,
     latest_grounded_version_no: input.latestGroundedVersionNo,
     required_materials: REQUIRED_MATERIAL_FIELDS,

@@ -75,11 +75,13 @@ const SOURCES = [
   {
     title: "글로벌 리서치 전망 리포트",
     url: "https://example.com/report-1",
-    snippet: "2026년 글로벌 시장 규모는 12.8B 달러이며 2030년 42.5B 달러 전망, 연평균 성장률은 8.0%이다.",
+    snippet: "2026년 글로벌 시장 규모는 12.8B 달러이며 2030년 42.5B 달러 전망, 연평균 성장률은 8.0%이다. 참고 12B.",
   },
 ];
 
 afterAll(async () => {
+  mock.restore();
+  mock.module("../../app/web-next/lib/llm.ts", () => realLlmSnapshot);
   resetDb();
   setWebResearchOverrideForTests(null);
   for (let attempt = 0; attempt < 5; attempt++) {

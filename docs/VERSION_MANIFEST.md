@@ -10,7 +10,7 @@
 
 - **Agents**: 45
 - **Skills**: 109
-- **Scripts**: 233 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Scripts**: 234 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 7
 
 ---
@@ -235,6 +235,7 @@
 | check-tables.ts | 1.0.0 | scripts/handbook/check-tables.ts | fs, path |
 | check-wiki-nav.ts | 1.0.2 | scripts/co-newbiz/check-wiki-nav.ts | fs, path |
 | cleanup-completed-md.ts | 1.1.0 | scripts/cleanup-completed-md.ts | fs, path |
+| cleanup-demo-data.ts | 1.0.1 | scripts/co-newbiz/cleanup-demo-data.ts | bun:sqlite, fs, path |
 | clear-pm-approval.ts | 1.0.0 | scripts/clear-pm-approval.ts | fs |
 | committee-deliberation.ts | 1.4.0 | scripts/co-newbiz/committee-deliberation.ts | fs, path |
 | common.ts | 1.0.0 | scripts/co-newbiz/jobs/collect/common.ts | N/A |
@@ -370,7 +371,7 @@
 | seed-committee-turn-demo.ts | 1.1.0 | scripts/co-newbiz/seed-committee-turn-demo.ts | N/A |
 | seed-demo-gate-contract.ts | 1.0.0 | scripts/co-newbiz/seed-demo-gate-contract.ts | bun:sqlite |
 | seed-hydraulic-breaker-matrix.ts | 1.1.0 | scripts/co-newbiz/seed-hydraulic-breaker-matrix.ts | N/A |
-| seed-s1-s12-demo.ts | 1.17.2 | scripts/co-newbiz/seed-s1-s12-demo.ts | N/A |
+| seed-s1-s12-demo.ts | 1.17.3 | scripts/co-newbiz/seed-s1-s12-demo.ts | N/A |
 | segment.test.ts | 1.0.0 | scripts/humanize/tests/segment.test.ts | bun:test |
 | setup-github-branch-protection.ts | 1.1.1 | scripts/setup-github-branch-protection.ts | bun, fs, os, path |
 | setup-python-env.ts | 1.0.0 | scripts/co-newbiz/setup-python-env.ts | child_process, crypto, fs, path |

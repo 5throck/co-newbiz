@@ -37,6 +37,8 @@ Next.js 자체 빌드가 하나의 프로세스에서 `/api/**`(Route Handlers)�
 2. `bun scripts/co-newbiz/newbiz.ts db:migrate` — 대기 중인 `db/migrations/*.sql`을 파일명 순서로 적용.
 3. 이 릴리스의 모든 신규 마이그레이션에 `@reversible: true|false` 태그가 있는지 확인(`db-migration-governance`) — 되돌릴 수 없는 마이그레이션은 release-engineer + dba 공동 서명이 필요하며 이 단계 이전에, 이후가 아니라 이전에 획득해야 합니다.
 
+**릴리스 참고 — 마이그레이션 0221~0223.** 마이그레이션 `0221`(`market_sizing_analysis.extra_search_queries` 추가), `0222`(`llm_call_log.detail_json`과 purpose 인덱스 추가), `0223`(`s1_source_domain` 표 생성과 출처 도메인 시드 101건)은 모두 가산적이며 되돌릴 수 있다. 마이그레이션 실행 외에 별도의 배포 단계는 필요 없다. 마이그레이션 후 `s1_source_domain` 표가 있는지 확인하고, `0223`이 적용되었다면 시드 101건이 들어 있는지 확인한다(`SELECT COUNT(*) FROM s1_source_domain;`). 관리 콘솔(`/admin/source-domains`)에서 바꾼 출처 도메인은 재배포 없이 다음 검색부터 런타임에 반영된다.
+
 ### 마이그레이션 먼저, 코드 나중 (컨테이너 릴리스)
 
 `bun scripts/deploy-web.ts`는 순서를 보장할 수 없습니다. 이미지를 빌드(또는 pull)한 뒤 `docker compose up -d`를 실행하고, 컨테이너 부팅이 대기 중 마이그레이션을 적용하기 때문입니다. 릴리스가 새 코드가 트래픽을 받기 **전에** 마이그레이션해야 한다면 운영 호스트에서 다음 순서로 실행합니다.

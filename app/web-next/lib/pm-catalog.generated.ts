@@ -48,11 +48,11 @@ export interface SpecialistTrackAffinity {
 }
 
 export const CATALOG_VERSION = "1.0.0";
-export const SPEC_VERSION = "2.22.1";
+export const SPEC_VERSION = "2.23.0";
 /** SSOT 원문 해시(앞 16자) — 드리프트 원인 규명용. */
 export const CATALOG_SOURCES = {
-  "promptsJson": "0b141ed2bb6edb57",
-  "flowSpecYaml": "b3478a166a5accd4",
+  "promptsJson": "9234960f4618079d",
+  "flowSpecYaml": "a75ae3a0fab05f86",
   "agentRoster": "ca52ae0fb7e729ce"
 };
 
@@ -96,6 +96,39 @@ export const PM_CATALOG: Record<PromptKey, PmCatalogEntry> = {
     "activityId": "market-research",
     "stageId": "S1",
     "purpose": "산업 KSIC 코드 분류 제안",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.search_query_expand": {
+    "promptKey": "s1.search_query_expand",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "data-source-acquisition",
+    "stageId": "S1",
+    "purpose": "S1 데이터 출처 검색 — 질의 확장",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.search_excerpt_extract": {
+    "promptKey": "s1.search_excerpt_extract",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "data-source-acquisition",
+    "stageId": "S1",
+    "purpose": "S1 데이터 출처 검색 — 웹 발췌 시장규모 추출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.search_reference_verify": {
+    "promptKey": "s1.search_reference_verify",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "data-source-acquisition",
+    "stageId": "S1",
+    "purpose": "S1 데이터 출처 검색 — 인용 원출처 검증",
     "trackScope": [
       "greenfield",
       "brownfield"

@@ -1,5 +1,37 @@
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import type { SizingMatrix, UniformFallbackFinding } from "../../../lib/market-sizing.ts";
+import type { SearchDiagnosticsView, SearchDiagnosticsCandidate } from "../../../lib/s1-search-diagnostics.ts";
+
+/** POST /api/market-overview/analyses/[id]/search-assist response (design §5.3, no DB write). */
+export interface SearchAssistReferencePrefill {
+  source_label?: string;
+  source_url?: string;
+  market_geography?: "domestic" | "global";
+  base_year?: number;
+  base_size_b?: number;
+  target_year?: number;
+  external_cagr_pct?: number;
+  quote?: string;
+  notes?: string;
+}
+
+export interface SearchAssistQuote {
+  url: string;
+  quote: string;
+  verified: boolean;
+}
+
+export interface SearchAssistCandidate extends SearchDiagnosticsCandidate {
+  quoteVerified?: boolean;
+  skipReason?: string;
+}
+
+export interface SearchAssistResponse {
+  candidates: SearchAssistCandidate[];
+  reference_prefill: SearchAssistReferencePrefill | null;
+  quotes: SearchAssistQuote[];
+  warnings: string[];
+}
 
 /** 가치사슬 전파 항목 (design 2026-12-12-s1-consistency §6.3) — 서버 라우트가
  *  그대로 내려보내는 표시용 행. 데이터 계약을 .ts에 두어 .tsx 타입 import가
@@ -96,9 +128,15 @@ export interface PropagationBatch {
 }
 
 export interface AnalysisDataState {
-  /** true when status=data_source_required or error_message carries the code token */
+  /** true when status or error_message carries a source-eligibility blocking code
+   *  (data_source_required, primary/global/domestic_source_unavailable) */
   required: boolean;
-  code: "data_source_required" | null;
+  code:
+    | "data_source_required"
+    | "primary_source_unavailable"
+    | "global_source_unavailable"
+    | "domestic_source_unavailable"
+    | null;
   has_grounded_versions: boolean;
   latest_grounded_version_no: number | null;
   required_materials: readonly string[];
@@ -237,6 +275,8 @@ export interface AnalysisDetail {
   error_message?: string | null;
   /** D-9/D-10 data_state contract — absent on older servers (UI falls back to status/error_message). */
   data_state?: AnalysisDataState | null;
+  /** D-9/D-10 additive search diagnostics view (latest data_source_required failure); null when none. */
+  search_diagnostics?: SearchDiagnosticsView | null;
   versions: Array<{
     version_no: number;
     payload: {

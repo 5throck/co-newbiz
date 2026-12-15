@@ -168,6 +168,24 @@ describe("process flow spec integrity (ADR-0074)", () => {
     expect(skillsOf("financing-dd")).toEqual(["financing-plan-review"]); // ADR-0185 F-11
   });
 
+  test("S1 data-source-acquisition activity and additive search output (v2.23.0, design 2026-12-15-s1-search-source-acquisition)", () => {
+    const s1 = spec.stages.find((s) => s.id === "S1")!;
+    expect(s1.activities.map((a) => a.id)).toEqual([
+      "market-research",
+      "competitive-intelligence",
+      "value-chain-analysis",
+      "data-source-acquisition",
+    ]);
+    const acquisition = s1.activities.find((a) => a.id === "data-source-acquisition")!;
+    expect(acquisition.agent).toBe("market-intelligence-agent");
+    expect(acquisition.skills).toEqual(["market-data-pipeline", "research-analysis", "systematic-market-sizing"]);
+    expect(acquisition.procedure).toEqual(["greenfield-screening", "brownfield-screening"]);
+    expect(s1.outputs.some((o) => o.startsWith("외부 데이터 출처 검색·확보 기록"))).toBe(true);
+    // Descriptive only: no requiredArtifact / blocker key addition.
+    expect(s1.requiredArtifacts).toEqual(["시장 규모·성장 추정", "경쟁 구조", "가치사슬 구조"]);
+    expect(s1.requiredArtifacts.some((r) => r.startsWith("외부 데이터 출처 검색·확보 기록"))).toBe(false);
+  });
+
   test("S11/S12 track-scoped execution and monitoring activities (v2.8.0, ADR-0161)", () => {
     const act = (stage: string) => spec.stages.find((s) => s.id === stage)!.activities;
     expect(act("S11").map((a) => a.id)).toEqual([

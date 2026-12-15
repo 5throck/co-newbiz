@@ -12,7 +12,7 @@ counterpart: business-manual_ko.md
 
 ## What This Manual Covers
 
-What to do at each gate, how to read a checklist, where deliverables go, how to interpret RAG grades and Kill Criteria findings, and how to read the market analysis screen (anchor-source basis, region basis, growth legs, geographic grouping, percentage display, corrections, propagation) and the deals board.
+What to do at each gate, how to read a checklist, where deliverables go, how to interpret RAG grades and Kill Criteria findings, and how to read the market analysis screen (anchor-source basis, region basis, growth legs, geographic grouping, percentage display, corrections, propagation, search diagnostics and assisted source acquisition, deletion policy) and the deals board.
 
 ## 1. Your Role at Each Gate
 
@@ -277,12 +277,21 @@ Africa, Latin America / other — with only regions that hold entries shown. Eac
 its count (`Domestic (3)`, `Overseas (5)`, `North America (2)`, `Unclassified (1)`); the columns and
 cells inside each table are unchanged, and the group counts add up to the section total.
 
-An entry whose geography cannot be established goes to **unclassified** — never guessed from language,
-company name, project name or jurisdiction text. That covers a legacy entry with no recorded scope, and
-an overseas entry with no region or an unknown region code. The unclassified group is shown only when
-it is not empty; its entries count in the section total but in neither domestic nor overseas. A version
-stored before geography existed says so in one line (`This version carries no domestic/overseas classification — the full list below is shown in its stored order.`)
+In a **global** analysis, **Korea-only rows are hidden**: a row whose recorded scope is domestic, or
+whose jurisdiction/text is Korea-only, is not shown in a global report. A global programme row that is
+explicitly recorded with scope `global` and carries a Korea role stays visible.
+
+An entry whose geography cannot be established goes to **unclassified**. Geography is never inferred
+from language, company name, project name or jurisdiction text in general; for a legacy row stored
+before geography tags existed, a global read may apply only the explicit keyword/label mapping when
+it identifies exactly one overseas region, and any row spanning several regions or matching no region
+stays **unclassified**. Nothing else is guessed. The unclassified group is shown only when it is not
+empty; its entries count in the section total but in neither domestic nor overseas. A version stored
+before geography existed says so in one line (`This version carries no domestic/overseas classification — the full list below is shown in its stored order.`)
 and shows the flat table, with no empty groups invented.
+
+Grouping and hiding are **display only** — the stored version payload is not changed. Domestic analyses
+and legacy domestic displays are unchanged. (Design `2026-12-14-s1-geographic-splits-design`.)
 
 ### 8.9 Reading percentages on screen
 
@@ -293,6 +302,95 @@ is never interchangeable with `%`. A missing value is shown as `—`, never as `
 zero. Dense charts use fewer ticks, not fewer decimals. The rule and its worked examples are in
 [`docs/guidelines/number-format.md`](../guidelines/number-format.md)
 ([`number-format_ko.md`](../guidelines/number-format_ko.md)).
+
+### 8.10 Search diagnostics and assisted source acquisition
+
+When an S1 run ends in `data_source_required` (or a retained notice sits above a still-valid version), the
+notice carries a collapsible `View search diagnostics` panel, readable by viewers and analysts alike.
+
+- **What the diagnostics show.** Failure causes, the locale used (`gl`/`hl`, and a note when an
+  unrecognised country fell back to the default), each search round with its queries and origin
+  (deterministic template, LLM expansion, domain target, user keywords, citation tracking), provider
+  status per query (success / empty / quota exceeded / blocked / HTTP error / no key / disabled /
+  unavailable, with HTTP code, circuit-open and result count), skipped candidates and their localised
+  reasons (robots.txt, inaccessible, quote not found, quote mismatch, scope mismatch, period out of
+  window, FX rate/date missing, duplicate republished, PDF empty/extractor unavailable, unresolved,
+  budget exhausted, candidate cap, and extraction validation reasons), candidate source URLs with
+  publisher/category/credibility tier/optional quote and citation lineage (`Citing document → Original
+  source verified` or `could not be verified`), and totals. When no diagnostics were stored the panel
+  says `No search diagnostics were recorded.`
+- **Assisted search (`Find sources · assisted search`, analysts and above only).** Enter a public URL of a
+  web page or PDF and press `Extract from this source`; or enter up to three comma-separated keywords
+  (each 120 characters or fewer) and press `Search again with keywords`. Results list candidate sources
+  with `Quote verified in source` / `Quote not verified` chips, skip reasons, category/publisher and a
+  quote preview; warnings are shown as chips; extracted quotes appear in a list. Selecting `Extract from
+  this source` on a candidate fills **only empty** fields of the external-reference form immediately
+  below (market scope, source label/URL, base/target year, base/external size, CAGR) — it never
+  overwrites a value you typed and shows `Extracted values were filled into the form. Review and record
+  them.` **Nothing is saved or re-run automatically:** review the form, press `Record`, then start the
+  rerun (`Re-analyze after recording`). After a keyword search, `Re-analyze with these keywords` opens the
+  shared rerun flow with those keywords (max 3); they are stored on the analysis until a successful run
+  consumes them (a failure keeps them for retry) and audits record only count and a short hash.
+- **Boundaries.** Only public pages are fetched; login, paywalls and paid reports are never bypassed,
+  robots.txt Disallow is respected and only short quotes (≤500 characters) and metadata are stored or
+  displayed — fetched full text is never saved or logged. HTTP errors show a short message (for example
+  `Too many requests. Try again shortly.` for the per-user rate limit), and failed extraction never
+  changes the analysis's `data_source_required` status or version number. Search vendors currently
+  configured are the existing web providers (Tavily, Brave, Serper, DuckDuckGo, Playwright); Naver Search
+  and the Korean public-data APIs (DART/KOSIS/ECOS/data.go.kr) are not wired into S1 search.
+- **Trusted source domains (admin-managed).** S1 search uses a trusted source-domain registry that
+  administrators maintain at `/admin/source-domains` (menu `Source domains`). Only active
+  entries are used, and only as hints — query targeting, a ranking bonus and the last-resort Playwright
+  fallback. The registry is **never an exclusion filter**: results from unregistered domains remain valid.
+  Domains are normalized to lowercase hostnames and must be unique across active and inactive rows; an
+  entry is deactivated (`active=false`), not deleted. The registry includes major official
+  financial-disclosure and company-registry sites (the `financial_disclosure` category, for example DART,
+  KIND/FSS, SEC EDGAR, EDINET, Companies House and others). Admin edits take effect on the next search,
+  and the shipped JSON registry is the fallback only when the table is missing or empty — when all active
+  rows are deactivated the registry is empty, not refilled from the seed. Administration details are in
+  the admin manual section 6.4.
+
+### 8.11 When an external forecast is rejected (amber warning)
+
+During step 5-B the pipeline tries to read a forward forecast from the primary source's own report. Two
+deterministic gates can reject an extracted forecast item; the version still saves, but **without an
+external forecast gap**, and the screen shows an amber warning card instead of a zero or plausible gap.
+
+- `Forecast extraction did not match the primary source identity and was excluded` — the extracted item
+  was not from the same report (strict URL/report-ID identity; another report from the same publisher or
+  a generic publisher label does not count). Warning code `forecast_source_mismatch`.
+- `Forecast extraction conflicted with the primary source CAGR and was excluded` — the item's implied or
+  stated CAGR differs from the primary source's own CAGR/size by more than the 1.5 pp/year coherence
+  tolerance. Warning code `forecast_incoherent`.
+- Open `View detail` under the warning to read the exact base size/CAGR/target size figures that caused
+  the rejection. Rejected items are never used for the external forecast gap or calibration. When you
+  see this warning, treat the version as having **no external forecast comparison** — do not record a
+  zero gap, and note the warning in the gate proposal if an external comparison was expected. The same
+  codes appear as chips on the relevant section header.
+
+### 8.12 Deleting an S1 industry
+
+The `Delete` action on an S1 industry row is analyst-and-above only and irreversible; the confirmation
+dialog states the actual scope. The server applies three tiers:
+
+- **Unused S1 industry.** The industry, its analyses and versions (including quarantined versions),
+  external references, run failures, waivers, propagation rows, calibration results, country
+  observations/remaps, value-chain/proxy links (retired and legacy rows too), project-industry bindings
+  and other S1-owned rows are deleted together in one transaction. An audit row `industry_delete`
+  records each table's cascade count.
+- **Unpromoted S2/S3 derivative work only.** Opportunities derived from the industry that have not been
+  promoted to a project (matched by industry link, legacy market-scope name, or S1 version references)
+  and their transitive derivative rows (route decisions, brownfield targets/evaluations, synergy,
+  entry market, target scope, sketch, establishment steps, decision/intake rows, simulations) are
+  deleted with the industry in the same transaction; the confirmation dialog warns you first and the
+  audit row records the counts.
+- **Promoted or confirmed usage blocks deletion.** If a promoted opportunity/project, a confirmed
+  business-case model, a gate decision baseline, or a promoted entry market uses the industry's S1
+  baseline, the request answers 409 `industry_in_use` with a usage list and **nothing is deleted,
+  unlinked or nulled** (the promoted opportunity's market scope is no longer detaching the industry).
+  The screen shows the refusal message; resolve the downstream usage first (or archive the project
+  through the project flow) if deletion is truly intended. An industry with a running analysis or
+  protected rerun answers 409 `analysis_running` until the run completes.
 
 ## 9. The Deals Board
 

@@ -135,6 +135,66 @@ export function anchorPromptBlock(
   return ["[S1 앵커 근거]", evidence ?? "근거 강도 미기재", "[앵커 출처]", ...(rows.length > 0 ? rows : ["- 없음"])];
 }
 
+/** Minimal shape of an anchor source as stored in a matrix payload. */
+export interface AnchorSourceDisplayLike {
+  label?: string;
+  sourceUrl?: string | null;
+  methodology?: string | null;
+}
+
+/**
+ * True when an anchor source row is the synthetic `external_reference` entry
+ * the pipeline adds for a matching recorded reference (methodology prefix).
+ */
+export function isSyntheticExternalReferenceSource(source: { methodology?: string | null }): boolean {
+  return typeof source.methodology === "string" && source.methodology.startsWith("external_reference");
+}
+
+/**
+ * Read-time display filter for stored anchor source rows (pure — the stored
+ * payload is never mutated). A synthetic `external_reference` row that repeats
+ * the same document URL (canonical source identity) as another anchor source
+ * row is hidden: the same link with a future-year figure is not a second
+ * source. Distinct-reference synthetic rows, URL-less rows, and all normal rows
+ * (including excluded dedup losers) stay visible.
+ */
+export function visibleAnchorSources<T extends AnchorSourceDisplayLike>(sources: ReadonlyArray<T>): T[] {
+  const identities = sources.map((s) => sourceIdentity(s.sourceUrl));
+  return sources.filter((source, i) => {
+    if (!isSyntheticExternalReferenceSource(source)) return true;
+    const identity = identities[i];
+    if (!identity) return true;
+    const collidesWithNormal = sources.some(
+      (other, j) => j !== i && !isSyntheticExternalReferenceSource(other) && identities[j] === identity,
+    );
+    if (collidesWithNormal) return false;
+    // No normal row shares the URL: keep only the first synthetic row for an
+    // identity so two legacy synthetic rows never both disappear or duplicate.
+    return !sources.some(
+      (other, j) => j < i && isSyntheticExternalReferenceSource(other) && identities[j] === identity,
+    );
+  });
+}
+
+/**
+ * Read-time badge filter for `anchor.externalReferenceMatch`: hide the
+ * "external reference matches" badge when its URL is the same document as an
+ * existing non-synthetic anchor source. A distinct recorded reference keeps
+ * its badge (and URL-less matches are left untouched).
+ */
+export function visibleExternalReferenceMatch<T extends { sourceUrl?: string | null }>(
+  match: T | null | undefined,
+  sources: ReadonlyArray<AnchorSourceDisplayLike>,
+): T | undefined {
+  if (!match) return undefined;
+  const identity = sourceIdentity(match.sourceUrl);
+  if (!identity) return match;
+  const duplicatesNormalSource = sources.some(
+    (source) => !isSyntheticExternalReferenceSource(source) && sourceIdentity(source.sourceUrl) === identity,
+  );
+  return duplicatesNormalSource ? undefined : match;
+}
+
 /**
  * Label for a STORED anchor. Payloads written after the rule carry
  * `distinctVerified` — those speak from the count alone. Legacy payloads

@@ -2123,7 +2123,9 @@ model llm_call_log {
   prompt_hash        String?
   is_dry_run         Int     @default(0)
   dry_run_group_id   String?
+  detail_json        String?
 
+  @@index([purpose, created_at(sort: Desc)], map: "idx_llm_call_log_purpose")
   @@index([dry_run_group_id, created_at], map: "idx_llm_call_log_dry_run_group")
   @@index([project_id, created_at(sort: Desc)], map: "idx_llm_call_log_project")
   @@index([agent_key, created_at(sort: Desc)], map: "idx_llm_call_log_agent")
@@ -2212,6 +2214,7 @@ model market_sizing_analysis {
   country_iso                          String?
   market_geography_declared_at         String?
   market_geography_declared_by         String?
+  extra_search_queries                 String?
   fact_market_country_observation      fact_market_country_observation[]
   market_country_label_unresolved      market_country_label_unresolved[]
   market_sizing_analysis               market_sizing_analysis?                @relation("market_sizing_analysisTomarket_sizing_analysis", fields: [after_analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -3645,6 +3648,26 @@ model run_input {
   run            run    @relation(fields: [run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([run_id, assumption_key])
+}
+
+model s1_source_domain {
+  id           String  @id
+  name_ko      String
+  name_en      String
+  site_url     String?
+  domains_json String
+  category     String
+  markets_json String
+  priority     Int
+  active       Int     @default(1)
+  source       String  @default("seed")
+  notes        String?
+  created_by   String?
+  updated_by   String?
+  created_at   String
+  updated_at   String
+
+  @@index([category, active], map: "idx_s1_source_domain_category_active")
 }
 
 model s5_plan_pin {

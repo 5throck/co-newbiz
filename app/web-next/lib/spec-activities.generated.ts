@@ -5,7 +5,7 @@
 // this projection mirrors the spec.)
 import type { SpecStage } from "./spec-activities.ts";
 
-export const SPEC_VERSION = "2.22.1";
+export const SPEC_VERSION = "2.23.0";
 export const SPEC_STAGES: SpecStage[] = [
   {
     "id": "S1",
@@ -20,7 +20,8 @@ export const SPEC_STAGES: SpecStage[] = [
       "외부 미래 전망 대비 격차 분석 (입수 시 — 신규·강화 드라이버 요인 포함, S2 인사이트로 연동)",
       "가치사슬 구조",
       "사람 보정 이력 (앵커·가중치·믹스·CAGR·밴드 — 새 버전으로 덧붙이고 원본 버전은 바꾸지 않는다)",
-      "연계 산업 전파 알림 (반영 필요 / 참고 — 사람의 재분석, 또는 사유를 남긴 무시로 정리된다)"
+      "연계 산업 전파 알림 (반영 필요 / 참고 — 사람의 재분석, 또는 사유를 남긴 무시로 정리된다)",
+      "외부 데이터 출처 검색·확보 기록 (검색 질의·제공자 상태·후보 URL·인용 검증·원출처 계보 진단 — data-source-acquisition 액티비티 산출, data_source_required 실패 상세/검색 진단에 기록)"
     ],
     "requiredArtifacts": [
       "시장 규모·성장 추정",
@@ -59,6 +60,19 @@ export const SPEC_STAGES: SpecStage[] = [
         "skills": [
           "value-chain-linkage-analysis",
           "value-chain-stage-financials"
+        ],
+        "procedure": [
+          "greenfield-screening",
+          "brownfield-screening"
+        ]
+      },
+      {
+        "id": "data-source-acquisition",
+        "agent": "market-intelligence-agent",
+        "skills": [
+          "market-data-pipeline",
+          "research-analysis",
+          "systematic-market-sizing"
         ],
         "procedure": [
           "greenfield-screening",

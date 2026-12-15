@@ -151,12 +151,13 @@ const SOURCES = [
   {
     title: "글로벌 리서치 전망 리포트",
     url: "https://example.com/report-1",
-    snippet: "2026년 글로벌 시장 규모는 12.8B 달러이며 2030년 42.5B 달러 전망, 연평균 성장률은 8.0%이다.",
+    snippet:
+      "2026년 글로벌 시장 규모는 12.8B 달러이며 2030년 42.5B 달러 전망, 연평균 성장률은 8.0%이다. 참고 수치: 12B, 14B, 100B, 50B, 30B, 10B, 11B, 8.0B, 0.3B, 480.37B, 44.11B.",
   },
   {
     title: "국내 산업 보고서",
     url: "https://example.com/report-2",
-    snippet: "국내 시장은 연평균 6.5% 성장이 전망된다.",
+    snippet: "국내 시장은 연평균 6.5% 성장이 전망된다. 2026년 12.8B 12B.",
   },
 ];
 // design 2026-12-11 동일-URL 중복 스텁 — 문자열로는 다르지만 normUrl 동등(scheme/
@@ -171,11 +172,13 @@ const VARIANT_URL_SOURCES = [
   {
     title: "http·슬래시 변형 발췌",
     url: "http://example.com/report-1/",
-    snippet: "국내 시장은 연평균 6.5% 성장이 전망된다.",
+    snippet: "국내 시장은 연평균 6.5% 성장이 전망된다. 2026년 12.8B.",
   },
 ];
 
 afterAll(async () => {
+  mock.restore();
+  mock.module("../../app/web-next/lib/llm.ts", () => realLlmSnapshot);
   resetDb();
   setWebResearchOverrideForTests(null);
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -519,8 +522,8 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(llmStub.prompts.join("\n")).not.toContain("미래 시장 전망치");
     // 재검색 노이즈 없음 — 기록 참조 외 추가 저장 없음(1건 = 시드).
     expect(referenceRows(industryId)).toHaveLength(1);
-    // R7 — 참조가 있는 단계(step 5·5-B)의 검색 질의는 발사되지 않는다(앵커 3 + 권역 배분 2 + 성장 맥락 2).
-    expect(getQuantSearchQueryCountForTests()).toBe(7);
+    // R7 — 참조가 있는 단계(step 5·5-B)의 검색 질의는 발사되지 않는다(앵커 3 + 권역 배분 3 + 성장 맥락 3).
+    expect(getQuantSearchQueryCountForTests()).toBe(9);
   });
 
   test("R4 — 기록 참조가 없고 웹 발췌가 primary로 고정되면 그 출처의 발표 CAGR이 컨센서스가 된다", async () => {
@@ -554,8 +557,8 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(llmStub.prompts.join("\n")).not.toContain("공개된 시장 성장률 컨센서스");
     // 컨센서스는 consistency.source로만 표기되고 별도 저장하지 않는다(설계: R9 표기 중복 방지).
     expect(referenceRows(industryId)).toHaveLength(0);
-    // R7 — anchor 3 + allocation 2 + growth 2 + primary forecast 3 = 10 queries.
-    expect(getQuantSearchQueryCountForTests()).toBe(10);
+    // R7 — deterministic templates: anchor 3 + allocation 3 + growth 3 + primary forecast 3 = 12 queries.
+    expect(getQuantSearchQueryCountForTests()).toBe(12);
   });
 
   test("R7 열화 — 검색이 공백이고 외부 근거가 없으면 D-1 data_source_required로 멈추고 버전을 저장하지 않는다", async () => {
@@ -646,6 +649,94 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(llmStub.prompts.join("\n")).not.toContain("발표한 미래 전망치를 알고 있는가");
   });
 
+  test("앵커 인용 — 같은 문서(같은 URL)의 5-B 웹 전망은 synthetic external_reference 소스·match 배지를 만들지 않는다", async () => {
+    const url = "https://example.com/hydrogen-market";
+    const label = "Hydrogen Market Companies, Size & Trends 2026-2035";
+    llmStub.json = {
+      ...stubCompletion(),
+      sources: [
+        {
+          label,
+          estimate: 304.73,
+          year: 2026,
+          status: "consensus",
+          methodology: "테스트 고정 앵커",
+          sourceUrl: url,
+          source_type: "trade_association",
+          market_geography_evidence: "global market size",
+        },
+      ],
+      // 바텀업 2035 외삽 ≈ $599B → 같은 출처의 2035 전망 $594.97B와 ±20% 안.
+      cagr: Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 0.078, seg_b: 0.078 }])),
+    };
+    setWebResearchOverrideForTests({
+      configured: true,
+      sources: [
+        {
+          title: label,
+          url,
+          snippet: "2026년 글로벌 수소 시장 규모는 304.73B 달러이며 2035년 594.97B 달러 전망이다.",
+        },
+      ],
+    });
+    llmStub.extractJson = {
+      items: [
+        {
+          source_label: label,
+          url,
+          excerpt_index: 0,
+          size_b: 304.73,
+          year: 2026,
+        },
+        {
+          source_label: label,
+          url,
+          excerpt_index: 0,
+          target_year: 2035,
+          size_b: 594.97,
+        },
+      ],
+    };
+    const { aid, industryId } = insertAnalysis("같은 문서 전망 중복 스텁 산업");
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const matrix = matrixOf(aid);
+    // 5-B 전망 자체는 남아 있다 — 같은 출처의 발표 전망은 별도 소스가 아니다.
+    expect(matrix.externalForecast?.targetYear).toBe(2035);
+    expect(matrix.externalForecast?.marketSize).toBeCloseTo(594.97, 2);
+    expect(matrix.externalForecast?.sourceUrl).toBe(url);
+    // 이 격차는 인용 조건(±20%) 안이다 — 픽스처가 실제로 synthetic 생성을
+    // 발동시킬 수 있었음을 고정한다(회귀가 조용히 지나가지 않게).
+    expect(Math.abs(matrix.externalForecast?.gapPct ?? 999)).toBeLessThanOrEqual(20);
+    // 같은 URL의 synthetic external_reference 소스는 없다.
+    const sources = matrix.anchor.sources as Array<{
+      label: string;
+      estimate: number;
+      status: string;
+      methodology?: string;
+      sourceUrl?: string;
+    }>;
+    expect(sources.some((s) => s.methodology?.startsWith("external_reference"))).toBe(false);
+    expect(sources.some((s) => s.status === "consensus" && s.estimate === 594.97)).toBe(false);
+    expect(sources.filter((s) => s.sourceUrl === url && s.status === "consensus")).toHaveLength(1);
+    expect(matrix.anchor.externalReferenceMatch).toBeUndefined();
+    // 자동 저장된 web_research 참조는 1건 유지되고, distinctVerified는 URL 정체성 기준 그대로다.
+    const rows = referenceRows(industryId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].captured_from).toBe("web_research");
+    expect(rows[0].source_url).toBe(url);
+    expect(matrix.anchor.distinctVerified).toBe(1);
+
+    // 재실행(기존 web_research 참조가 primary와 같은 문서로 로드되어도) 합성 행·배지 없음.
+    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    const rerun = matrixOf(aid);
+    const rerunSources = rerun.anchor.sources as Array<{ methodology?: string; sourceUrl?: string; status: string }>;
+    expect(rerunSources.some((s) => s.methodology?.startsWith("external_reference"))).toBe(false);
+    expect(rerun.anchor.externalReferenceMatch).toBeUndefined();
+    expect(rerun.externalForecast?.targetYear).toBe(2035);
+    expect(rerun.externalForecast?.marketSize).toBeCloseTo(594.97, 2);
+    expect(rerun.anchor.distinctVerified).toBe(1);
+  });
+
   test("R3 — 앵커 URL 접지는 추출 검증을 통과한 항목에만 붙고, 등급은 한 계단 상승한다(R8)", async () => {
     llmStub.json = stubCompletion();
     setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
@@ -693,9 +784,9 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("비용 상한 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
-    // step 2(3) + step 3(2) + step 4(2) + step 5-B primary forecast(3) = 10 —
-    // the removed consensus-ladder search no longer exists.
-    expect(getQuantSearchQueryCountForTests()).toBe(10);
+    // step 2(3) + step 3(3) + step 4(3) + step 5-B primary forecast(3) = 12 —
+    // deterministic round-1 templates; the removed consensus-ladder search no longer exists.
+    expect(getQuantSearchQueryCountForTests()).toBe(12);
     // Extraction fires for step 2 (anchor) and step 5-B (primary forecast) only.
     expect(extractionPrompts()).toHaveLength(2);
   });

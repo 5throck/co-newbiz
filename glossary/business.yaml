@@ -1,5 +1,5 @@
-version: 1.6.0
-last_updated: 2026-11-17
+version: 1.7.0
+last_updated: 2026-12-15
 terms:
   Green Field:
     ko: 그린필드
@@ -473,3 +473,27 @@ terms:
     related: [Countersign, Maker Checker Separation, WACC Confirmation, Condition Precedent]
     used_in: [stage-gate-governance, compliance-monitoring]
     owner: process-governance-manager
+
+  External Reference:
+    ko: 외부 참조
+    en: External Reference
+    aliases: [외부 참조 레코드, externally recorded reference, market_external_reference]
+    definition_ko: 사람이 특정 산업·시장 범위에 대해 직접 기록한 외부 시장 규모·성장률 참조 레코드. 출처 이름(source_label), URL, 시장 범위(국내/해외), 기준연도·기준 규모, 목표연도, 외부 규모 또는 CAGR을 담아 market_external_reference에 저장한다.
+    why_it_matters_ko: S1은 검증 가능한 외부 근거 없이는 버전을 저장하지 않으므로(ADR-0219), 이 레코드가 사람이 근거를 기록하는 정식 통로다. 기준연도·기준 규모·시장 범위가 빠진 옛 참조는 백필하지 않고 reference_legacy_incomplete로 폐쇄 실패하며, 폐기는 삭제가 아니라 슈퍼시드(은퇴)라 이력이 남는다. 어떤 참조가 실제로 쓰였는지는 /flows와 리포트 배지로 확인한다.
+    category: business
+    source: ADR-0219, ADR-0221; app/web-next/app/api/market-overview/industry/[industryId]/external-reference/route.ts
+    related: [Data-Source Acquisition, S1 Source-Domain Registry]
+    used_in: [market-data-pipeline]
+    owner: market-intelligence-agent
+
+  Region Adjustment Notes:
+    ko: 권역 조정 비고
+    en: Region Adjustment Notes
+    aliases: [조정 비고, 권역 비고, 비고 행, shared region notes, 주요 조정 공통 조항]
+    definition_ko: S1 시장 리포트의 권역 배분 표에서 행마다 반복되는 공통 조항(앵커 기준선 셀 구성 문장, 웹 발췌 맥락 기반 LLM 추정, 검증 전, 근거 미제공 안내 등)을 표 하단 비고(tfoot) 한 줄로 모으고, 각 행에는 그 권역 고유 조항만 남기는 표시 규칙.
+    why_it_matters_ko: 같은 문장이 여러 행에 반복되면 표를 훑기 어렵고 권역별 차이가 묻힌다. 두 행 이상 그리고 절반 이상에서 나타난 조각만 공통으로 올려 우연히 같은 가중치 값이 비고로 끌려 올라가지 않게 하고, 모델 문장은 원래 구분자를 유지한 채 그 행에 남긴다. 공통 조항이 없으면 비고 행을 만들지 않으며, 저장된 조정 문장은 바꾸지 않는다(표시 전용).
+    category: business
+    source: design 2026-12-15-s1-region-adjustment-notes-display; app/web-next/lib/region-adjustment-display.ts
+    related: [Market Share]
+    used_in: [systematic-market-sizing]
+    owner: frontend-engineer

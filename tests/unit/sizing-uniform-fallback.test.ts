@@ -33,7 +33,7 @@ const EXTRACTION_MARKER = "웹 발췌 정량 추출";
 const WEB_EXCERPT_SOURCE = {
   title: "검증 웹 출처",
   url: "https://example.com/verified-src",
-  snippet: "시장 규모 및 구성 검증 발췌",
+  snippet: "시장 규모 및 구성 검증 발췌 — 2026년 12B",
 };
 const llmStub: {
   armed: boolean;
@@ -591,4 +591,12 @@ describe("GET /api/market-overview/analyses/[id] — uniformFallback 필드", ()
     // D-9 read guard hides unparseable/ungrounded payloads; the read must not 500.
     expect(body.data.versions).toEqual([]);
   });
+});
+
+afterAll(() => {
+  llmStub.armed = false;
+  mock.restore();
+  mock.module("../../app/web-next/lib/llm.ts", () => realLlmSnapshot);
+  resetDb();
+  for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 });

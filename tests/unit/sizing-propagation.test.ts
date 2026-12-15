@@ -37,7 +37,7 @@ const realLlmSnapshot = { ...realLlm };
 const WEB_EXCERPT_SOURCE = {
   title: "검증 웹 출처",
   url: "https://example.com/verified-src",
-  snippet: "시장 규모 및 구성 검증 발췌",
+  snippet: "시장 규모 및 구성 검증 발췌 — 2026년 12B",
 };
 const llmStub: { armed: boolean; json: Record<string, unknown> } = { armed: false, json: {} };
 mock.module("../../app/web-next/lib/llm.ts", () => ({
@@ -127,6 +127,8 @@ beforeAll(async () => {
 
 afterAll(() => {
   llmStub.armed = false;
+  mock.restore();
+  mock.module("../../app/web-next/lib/llm.ts", () => realLlmSnapshot);
   setWebResearchOverrideForTests(null);
   for (const [k, v] of LLM_ENV_ORIGINALS) {
     if (v === undefined) delete process.env[k];

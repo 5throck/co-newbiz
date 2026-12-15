@@ -36,6 +36,8 @@ Next.js's own build serves both `/api/**` (Route Handlers) and the App Router pa
 2. `bun scripts/co-newbiz/newbiz.ts db:migrate` — applies any pending `db/migrations/*.sql` in filename order.
 3. Confirm every new migration in this release is tagged `@reversible: true|false` (`db-migration-governance`) — an irreversible one requires joint release-engineer + dba sign-off, obtained before this step, not after this step.
 
+**Release note — migrations 0221–0223.** Migrations `0221` (adds `market_sizing_analysis.extra_search_queries`), `0222` (adds `llm_call_log.detail_json` and its purpose index) and `0223` (creates `s1_source_domain` and seeds 101 source-domain rows) are additive and reversible. No extra deploy step is needed beyond running the migrations: after migrating, verify that the `s1_source_domain` table exists and, once migration `0223` has been applied, that it holds the expected 101 seed rows (`SELECT COUNT(*) FROM s1_source_domain;`). Source-domain edits made in the admin console (`/admin/source-domains`) take effect at runtime on the next search without a redeploy.
+
 ### Migration first, code second (container release)
 
 `bun scripts/deploy-web.ts` cannot guarantee the order: it builds (or pulls) the image and then runs `docker compose up -d`, and the container's own boot applies pending migrations. When the release must migrate **before** the new code serves traffic, run this sequence on the production host, in this order:

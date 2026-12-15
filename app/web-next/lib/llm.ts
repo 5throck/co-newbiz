@@ -811,6 +811,97 @@ export interface AgentCallMeta {
   projectId?: string;
   functionName?: string;
   promptHash?: string;
+  /** Additive call metadata persisted as llm_call_log.detail_json (0222):
+   * stage, round, role, search_run_id, analysis_id, candidate/item counts and
+   * a human-readable purpose label only. Never prompts, responses, raw queries,
+   * fetched text, or secrets — sanitized and capped at 2,000 chars on insert. */
+  detail?: Record<string, unknown>;
+}
+
+// ── llm_call_log.detail_json sanitizer (design 2026-12-15-s1-search-source-acquisition D-16/D-17) ──
+// Metadata only: stage, round, role, search_run_id, analysis_id, counts, durations,
+// and a short human-readable purpose label. Prompt/response/query text and secrets
+// are dropped by key, strings are scrubbed/truncated, and the serialized object is
+// capped at 2,000 chars (still valid JSON).
+export const LLM_CALL_DETAIL_MAX_CHARS = 2000;
+const DETAIL_FORBIDDEN_KEY =
+  /^(?:prompt|prompts|system|messages?|response|responses|completion|content|text|body|raw|html|query|queries|keyword|keywords|searchquery|secret|secrets|api_?key|apikey|token|password|passwd|authorization|cookie|credential|credentials|header|headers)$/i;
+const DETAIL_ALLOWED_LABEL_KEYS = new Set(["purposeDetail", "purpose_detail", "prompt_detail", "promptDetail"]);
+
+function stripDetailControlChars(s: string): string {
+  let out = "";
+  for (const ch of s) {
+    const code = ch.codePointAt(0) ?? 0;
+    out += code < 32 || code === 127 ? " " : ch;
+  }
+  return out;
+}
+
+function isForbiddenDetailKey(key: string): boolean {
+  if (DETAIL_ALLOWED_LABEL_KEYS.has(key)) return false;
+  if (DETAIL_FORBIDDEN_KEY.test(key)) return true;
+  const lower = key.toLowerCase();
+  if (/(secret|password|api_?key|authorization|cookie|credential)/.test(lower)) return true;
+  return /^(prompt|response|messages?|query|queries|keyword|keywords|content|body|html)/.test(lower);
+}
+
+function scrubDetailString(raw: string, max = 200): string {
+  const cleaned = stripDetailControlChars(raw)
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/-]+=*/gi, "$1[redacted]")
+    .replace(/\b(?:sk|pk|rk)-[A-Za-z0-9_-]{8,}\b/g, "[redacted]")
+    .replace(/((?:api[_-]?key|access[_-]?token|token|secret|password)\s*[:=]\s*)[^\s,;]+/gi, "$1[redacted]");
+  return cleaned.length > max ? `${cleaned.slice(0, max - 1)}…` : cleaned;
+}
+
+function sanitizeDetailValue(value: unknown, depth: number): unknown {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string") return scrubDetailString(value);
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "boolean") return value;
+  if (Array.isArray(value)) {
+    if (depth >= 2) return undefined;
+    return value
+      .slice(0, 20)
+      .map((v) => sanitizeDetailValue(v, depth + 1))
+      .filter((v) => v !== undefined);
+  }
+  if (typeof value === "object" && depth < 2) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (isForbiddenDetailKey(k)) continue;
+      const clean = sanitizeDetailValue(v, depth + 1);
+      if (clean !== undefined) out[k] = clean;
+    }
+    return out;
+  }
+  return undefined;
+}
+
+/** Serialize AgentCallMeta.detail into the bounded metadata JSON stored in
+ * llm_call_log.detail_json. Returns null when there is nothing safe to store. */
+export function serializeCallDetail(detail: Record<string, unknown> | undefined | null): string | null {
+  if (!detail || typeof detail !== "object" || Array.isArray(detail)) return null;
+  const sanitized = sanitizeDetailValue(detail, 0);
+  if (!sanitized || typeof sanitized !== "object" || Array.isArray(sanitized)) return null;
+  const obj = sanitized as Record<string, unknown>;
+  if (Object.keys(obj).length === 0) return null;
+  let text = JSON.stringify(obj);
+  if (text.length <= LLM_CALL_DETAIL_MAX_CHARS) return text;
+  // Progressively shorten long string values, then drop lowest-priority keys
+  // from the end until the serialized JSON fits the cap as valid JSON.
+  for (let max = 120; max >= 16 && text.length > LLM_CALL_DETAIL_MAX_CHARS; max = Math.floor(max / 2)) {
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v === "string" && v.length > max) obj[k] = `${v.slice(0, max - 1)}…`;
+    }
+    text = JSON.stringify(obj);
+  }
+  while (text.length > LLM_CALL_DETAIL_MAX_CHARS && Object.keys(obj).length > 0) {
+    delete obj[Object.keys(obj).at(-1)!];
+    text = JSON.stringify(obj);
+  }
+  return Object.keys(obj).length > 0 ? text : null;
 }
 
 /** ADR-0183 D2 — 분류 근거 어휘. "catalog"은 단계 산출물 provenance용(후속 로우에서
@@ -898,38 +989,57 @@ function logAgentCall(
     const { getDb } = require("../../../db/client.ts") as typeof import("../../../db/client.ts");
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- node built-ins only
     const { ulid } = require("../../../db/lib/ulid.ts") as typeof import("../../../db/lib/ulid.ts");
-    getDb().run(
-      `INSERT INTO llm_call_log (id, agent_key, purpose, context_type, context_id, source, provider, model, ok, error, latency_ms, created_by, created_at,
-                                 input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, usage_estimated, project_id, function_name, prompt_hash,
-                                 is_dry_run, dry_run_group_id)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [
-        ulid(),
-        agent.key,
-        agent.purpose,
-        agent.contextType ?? null,
-        agent.contextId ?? null,
-        outcome.source,
-        outcome.provider,
-        outcome.model,
-        ok ? 1 : 0,
-        error,
-        latencyMs,
-        "system",
-        new Date().toISOString(),
-        usage ? usage.inputTokens : null,
-        usage ? usage.outputTokens : null,
-        usage ? usage.cacheReadTokens : null,
-        usage ? usage.cacheWriteTokens : null,
-        usage ? costUsd(usage) : null,
-        usage?.estimated ? 1 : 0,
-        projectId ?? null,
-        agent.functionName ?? null,
-        agent.promptHash ?? null,
-        dryRun?.groupId ? 1 : 0,
-        dryRun?.groupId ?? null,
-      ],
-    );
+    const detailJson = serializeCallDetail(agent.detail);
+    const baseParams = [
+      ulid(),
+      agent.key,
+      agent.purpose,
+      agent.contextType ?? null,
+      agent.contextId ?? null,
+      outcome.source,
+      outcome.provider,
+      outcome.model,
+      ok ? 1 : 0,
+      error,
+      latencyMs,
+      "system",
+      new Date().toISOString(),
+      usage ? usage.inputTokens : null,
+      usage ? usage.outputTokens : null,
+      usage ? usage.cacheReadTokens : null,
+      usage ? usage.cacheWriteTokens : null,
+      usage ? costUsd(usage) : null,
+      usage?.estimated ? 1 : 0,
+      projectId ?? null,
+      agent.functionName ?? null,
+      agent.promptHash ?? null,
+      dryRun?.groupId ? 1 : 0,
+      dryRun?.groupId ?? null,
+    ];
+    const db = getDb();
+    try {
+      db.run(
+        `INSERT INTO llm_call_log (id, agent_key, purpose, context_type, context_id, source, provider, model, ok, error, latency_ms, created_by, created_at,
+                                   input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, usage_estimated, project_id, function_name, prompt_hash,
+                                   is_dry_run, dry_run_group_id, detail_json)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [...baseParams, detailJson],
+      );
+    } catch (insertErr) {
+      // Legacy/partial schemas without 0222 still record the ledger row (detail is
+      // additive metadata). Only the missing-column case falls back; other errors rethrow.
+      if (insertErr instanceof Error && /no such column:\s*detail_json/i.test(insertErr.message)) {
+        db.run(
+          `INSERT INTO llm_call_log (id, agent_key, purpose, context_type, context_id, source, provider, model, ok, error, latency_ms, created_by, created_at,
+                                     input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, usage_estimated, project_id, function_name, prompt_hash,
+                                     is_dry_run, dry_run_group_id)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          baseParams,
+        );
+      } else {
+        throw insertErr;
+      }
+    }
   } catch (err) {
     // 런 장부 기록 실패는 본 기능을 막지 않는다 — 관찰 가능성 손실만 남긴다.
     console.error("llm_call_log write failed:", err instanceof Error ? err.message : err);

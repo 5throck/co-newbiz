@@ -6,6 +6,7 @@
 // 이므로 headless에서도 안정적이다. 실패 시 항상 [] — 호출자가 결정론 폴백으로
 // 떨어지는 기존 계약을 유지한다.
 import type { WebSource } from "./web-research.ts";
+import { DOMESTIC_LOCALE, type SearchLocaleProfile } from "./s1-search-locale.ts";
 
 // 테스트 시임 — 실제 Chrome 기동·네트워크 호출 없이 회귀 테스트를 단일하게
 // 만든다(web-research.ts의 setWebResearchOverrideForTests와 같은 취지).
@@ -20,6 +21,23 @@ export function hasPlaywrightOverrideForTests(): boolean {
 }
 
 export type PlaywrightStatus = "ok" | "empty" | "unavailable" | "blocked";
+
+export const PLAYWRIGHT_USER_AGENT =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+
+/** Pure context options for browser.newContext — exported so tests can pin locale wiring without launching Chrome. */
+export function buildPlaywrightContextOptions(locale?: SearchLocaleProfile): {
+  userAgent: string;
+  locale: string;
+  extraHTTPHeaders: { "Accept-Language": string };
+} {
+  const profile = locale ?? DOMESTIC_LOCALE;
+  return {
+    userAgent: PLAYWRIGHT_USER_AGENT,
+    locale: profile.playwrightLocale || "ko-KR",
+    extraHTTPHeaders: { "Accept-Language": profile.acceptLanguage || "ko,en;q=0.8" },
+  };
+}
 
 function findChromeBinary(): string | null {
   if (process.env.CHROME_PATH?.trim()) return process.env.CHROME_PATH.trim();
@@ -75,8 +93,12 @@ export function parseDuckDuckGoHtml(html: string, limit: number): WebSource[] {
 /** Playwright headless(시스템 Chrome)로 여러 쿼리를 검색해 근거를 모은다.
  * 검색 엔진은 DuckDuckGo HTML 엔드포인트 — 스크래핑 차단이 가장 온화하고
  * 결과 마크업이 안정적이다. 브라우저는 배치당 1회 기동 후 정리한다. */
-export async function playwrightSearch(queries: string[], limit = 10): Promise<WebSource[]> {
-  return (await playwrightSearchDetailed(queries, limit)).sources;
+export async function playwrightSearch(
+  queries: string[],
+  limit = 10,
+  locale?: SearchLocaleProfile,
+): Promise<WebSource[]> {
+  return (await playwrightSearchDetailed(queries, limit, locale)).sources;
 }
 
 /** Same search with an outcome status for the web-research provider chain:
@@ -84,6 +106,7 @@ export async function playwrightSearch(queries: string[], limit = 10): Promise<W
 export async function playwrightSearchDetailed(
   queries: string[],
   limit = 10,
+  locale?: SearchLocaleProfile,
 ): Promise<{ sources: WebSource[]; status: PlaywrightStatus }> {
   if (testOverride) return { sources: testOverride.slice(0, limit), status: testOverride.length > 0 ? "ok" : "empty" };
   const chromeBinary = findChromeBinary();
@@ -110,11 +133,7 @@ export async function playwrightSearchDetailed(
       executablePath: chromeBinary,
       args: ["--no-sandbox", "--disable-dev-shm-usage"],
     });
-    const context = await browser.newContext({
-      userAgent:
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-      locale: "ko-KR",
-    });
+    const context = await browser.newContext(buildPlaywrightContextOptions(locale));
     const page = await context.newPage();
     for (const q of queries) {
       if (merged.length >= limit) break;

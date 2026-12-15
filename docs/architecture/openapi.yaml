@@ -3203,6 +3203,189 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/admin/source-domains:
+    get:
+      operationId: adminListSourceDomains
+      summary: >-
+        Admin-managed S1 trusted source-domain registry list. Returns {items, total, categories,
+        category_meta} with optional q/category/market/active/limit/offset filters. Admin role.
+      tags:
+        - Admin
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: market
+          in: query
+          schema:
+            type: string
+            enum: [domestic, global]
+        - name: active
+          in: query
+          schema:
+            type: string
+            enum: ['true', 'false', '1', '0']
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: adminCreateSourceDomain
+      summary: >-
+        Create an admin-managed source-domain entry (validated: names, normalized host domains,
+        category, markets, priority, optional http(s) site_url). 409 on duplicate id or domain;
+        422 on validation errors. Audited (s1_source_domain.create). Admin role.
+      tags:
+        - Admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name_ko, name_en, domains, category]
+              properties:
+                id:
+                  type: string
+                name_ko:
+                  type: string
+                name_en:
+                  type: string
+                site_url:
+                  type: string
+                  nullable: true
+                domains:
+                  type: array
+                  items:
+                    type: string
+                category:
+                  type: string
+                markets:
+                  type: array
+                  items:
+                    type: string
+                    enum: [domestic, global]
+                priority:
+                  type: integer
+                  minimum: 1
+                  maximum: 3
+                active:
+                  type: boolean
+                notes:
+                  type: string
+                  nullable: true
+      responses:
+        '201':
+          $ref: '#/components/responses/Created'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/admin/source-domains/candidates:
+    get:
+      operationId: adminListSourceDomainCandidates
+      summary: >-
+        Candidate suggestions from market_external_reference source_url domains not yet in the
+        registry, with sample_url/source_label/count/last_seen_at and suggested fields. Admin role.
+      tags:
+        - Admin
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/admin/source-domains/{id}:
+    patch:
+      operationId: adminUpdateSourceDomain
+      summary: >-
+        Partial update of one source-domain entry, including soft deactivation via
+        {active: false} (no hard DELETE route). 404 unknown; 409 duplicate domain; 422 invalid.
+        Audited (s1_source_domain.update; changed field names only). Admin role.
+      tags:
+        - Admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name_ko:
+                  type: string
+                name_en:
+                  type: string
+                site_url:
+                  type: string
+                  nullable: true
+                domains:
+                  type: array
+                  items:
+                    type: string
+                category:
+                  type: string
+                markets:
+                  type: array
+                  items:
+                    type: string
+                    enum: [domestic, global]
+                priority:
+                  type: integer
+                  minimum: 1
+                  maximum: 3
+                active:
+                  type: boolean
+                notes:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /api/admin/retention:
     get:
       operationId: listRetentionPolicies
@@ -3594,7 +3777,7 @@ paths:
   /api/flows/runs:
     get:
       operationId: listFlowRuns
-      summary: Global run ledger — process_run→activity_run→agent_run expansion, llm_call_log rows and a windowed usage summary (ADR-0183 D4). Cursor pagination (limit+before); project-entity rows are membership-scoped, opportunity rows are open to business actors. requireBusinessActor read gate (ADR-0146).
+      summary: Global run ledger — process_run→activity_run→agent_run expansion, llm_call_log rows (with catalog attribution, stage/activity/detail) and a windowed usage summary plus scrubbed search-run summaries (ADR-0183 D4, ADR-0223 D-18). Cursor pagination (limit+before); project-entity rows are membership-scoped, opportunity rows are open to business actors; searchRuns applies the same visibility. requireBusinessActor read gate (ADR-0146).
       tags:
         - Agents
       parameters:
@@ -3629,6 +3812,21 @@ paths:
           schema:
             type: string
             enum: [llm, synthesis]
+        - name: activityId
+          in: query
+          schema:
+            type: string
+          description: 'Optional catalog activity filter (e.g. `S1.data-source-acquisition`). LLM rows match through purpose → PM_CATALOG; process runs match activity_run/stage directly. Also limits searchRuns to the S1 search-acquisition activity; other activity filters return no searchRuns.'
+        - name: purpose
+          in: query
+          schema:
+            type: string
+          description: Exact catalog purpose filter on llm_call_log.purpose (parameterized).
+        - name: stageId
+          in: query
+          schema:
+            type: string
+          description: Optional stage filter (e.g. `S1`). Matches process runs by stage and LLM calls through purpose → PM_CATALOG; a non-S1 stage filter returns no searchRuns. `summary.usageByActivity` / `summary.byPurpose` and `counts.searchRuns` are added additively; llmCalls rows carry `stageId`, `activityId`, `detail` (parsed detail_json) and `purposeDetail`; searchRuns contains scrubbed `data_source_required` failure summaries (search_run_id, analysis_id, industry_name, geography, failed_at, totals, failure_causes, origins, candidate_count, skipped_count, has_lineage, rounds, candidates).'
         - name: includeDryRun
           in: query
           schema:
@@ -3859,7 +4057,7 @@ paths:
   /api/market-overview/analyses/{id}:
     get:
       operationId: getMarketAnalysis
-      summary: "Market-sizing analysis detail with active grounded version history and data_state. Invalidated (quarantined) and ungrounded versions are excluded; when status=data_source_required the report renders the empty needs-data notice, and a completed analysis with the data_source_required error_message prefix renders the retained notice above the latest grounded version."
+      summary: "Market-sizing analysis detail with active grounded version history and data_state, plus additive `search_diagnostics` (scrubbed latest `data_source_required` failure `detail_json.search`, or null; fields failed_at, search_run_id, analysis_id, stage, started_at, finished_at, geography, locale, rounds, candidates, totals, failure_causes). Invalidated (quarantined) and ungrounded versions are excluded; when status=data_source_required the report renders the empty needs-data notice, and a completed analysis with the data_source_required error_message prefix renders the retained notice above the latest grounded version."
       tags:
         - Analysis
       parameters:
@@ -3914,6 +4112,69 @@ paths:
       responses:
         "200":
           description: A bounded adjustment proposal or an honest note.
+  /api/market-overview/analyses/{id}/search-assist:
+    post:
+      operationId: searchAssistMarketAnalysis
+      summary: 'S1 user-assisted source acquisition (ADR-0223 D-9/D-10): extract from a submitted public URL/PDF or search by keywords and return candidates, reference prefill, quotes and warnings. Write role required; no automatic save or rerun; no database write except one summary audit row.'
+      description: >-
+        Body is `{mode:"url", url}` or `{mode:"keywords", keywords:[...]}` (max 3 keywords,
+        each <=120 chars, control/zero-width characters stripped, deduplicated). URL mode fetches
+        through the SSRF-safe source fetcher (http/https ports 80/443, public pages only, robots
+        respected for automatic acquisition, PDF via optional unpdf) and verifies extracted quotes
+        against the fetched text. Keyword mode runs the analysis locale search and extracts from
+        bounded candidates. Response 200 `{candidates, reference_prefill, quotes, warnings}`;
+        prefill fills empty external-reference form fields only and the human records via the
+        existing PUT external-reference route and starts the existing rerun (`extra_queries`
+        optional). Per-user rate limit 10 requests / 60 s (429 `rate_limited`, `retry_after_seconds`);
+        audit `market_sizing_analysis.search_assist` target carries analysis id, mode, count and
+        short hash only — never raw URL or keywords. viewer 403 `role_required`; unknown analysis
+        404 `not_found`; invalid URL/keyword shape 400/422; SSRF-blocked 422.
+      tags:
+        - Analysis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode:
+                  type: string
+                  enum: [url, keywords]
+                url:
+                  type: string
+                  maxLength: 2000
+                  description: Public http/https URL of a web page or PDF (used when mode=url).
+                keywords:
+                  type: array
+                  maxItems: 3
+                  items:
+                    type: string
+                    maxLength: 120
+                  description: Search keywords (used when mode=keywords).
+      responses:
+        '200':
+          description: '`{candidates: [{title, url, publisher?, publishedAt?, quote?, quoteVerified, lineage?, skipReason?}], reference_prefill: {source_label?, source_url?, market_geography?, base_year?, base_size_b?, target_year?, external_cagr_pct?, quote?, notes?}, quotes: [{url, quote, verified}], warnings: string[]}`'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: 'Validation or SSRF refusal (`invalid_url`, `invalid_keywords`, `ssrf_blocked`).'
+        '429':
+          description: '`rate_limited` — more than 10 search-assist requests per user within 60 s (`details.retry_after_seconds`).'
+
   /api/market-overview/analyses/{id}/unit:
     get:
       operationId: getMarketAnalysisUnit
@@ -3934,7 +4195,7 @@ paths:
   /api/market-overview/analyses/{id}/rerun:
     post:
       operationId: rerunMarketAnalysis
-      summary: Re-run an analysis (append-only version N+1).
+      summary: Re-run an analysis (append-only version N+1; optional `extra_queries` user keywords, ADR-0223).
       description: >-
         Starts a re-analysis in the background. When `propagation_item_id` is supplied (value-chain
         propagation, design 2026-12-12-s1-consistency §6.3) the item must belong to THIS analysis and
@@ -3948,13 +4209,21 @@ paths:
         to change a stored non-null value send `{ market_geography_change, confirm_scope_change: true,
         reason }`, which audits `market_sizing_analysis.scope_changed` (missing confirmation or
         reason → 400 `scope_change_requires_confirmation`; both/array → 400
-        `invalid_market_geography`). A legacy incomplete active external reference pre-blocks with
-        409 `reference_legacy_incomplete` (details: reference_id, reference_label, missing_fields,
-        geography) unless a matching reference_conflict waiver exists. An active analysis with a
-        different/NULL stored geography returns 409 `active_analysis_geography_mismatch`. A
-        `data_source_required` analysis starts a fresh run (`in_progress`). Response data carries
-        `market_geography` (the effective geography for linked-industry queue payloads) and
-        `status`.
+        `invalid_market_geography`). Optional `extra_queries` (migration 0221; max 3, each <=120
+        chars, control characters stripped, deduplicated) is persisted as JSON in
+        `market_sizing_analysis.extra_search_queries` and audited as
+        `market_sizing_analysis.extra_queries` with count + short hash only (no raw keyword);
+        omitting it preserves a stored value, `[]` clears it; invalid shape → 400
+        `invalid_extra_queries`; missing column → 503 `migration_pending`. A legacy incomplete
+        active external reference pre-blocks with 409 `reference_legacy_incomplete` (details:
+        reference_id, reference_label, missing_fields, geography) unless a matching reference_conflict
+        waiver exists. An active analysis with a different/NULL stored geography returns 409
+        `active_analysis_geography_mismatch`. A `data_source_required` analysis starts a fresh run
+        (`in_progress`). A row that looks active (`in_progress` or protected `rerun_in_progress=1`)
+        but is absent from this process's active-run registry after a 5 s grace is recovered as an
+        abandoned run (audit `market_sizing_analysis.queue_recover`) before starting the rerun.
+        Response data carries `market_geography` (the effective geography for linked-industry queue
+        payloads) and `status`.
       tags:
         - Analysis
       parameters:
@@ -3988,6 +4257,13 @@ paths:
                 reason:
                   type: string
                   description: Non-empty reason recorded for a scope change.
+                extra_queries:
+                  type: array
+                  maxItems: 3
+                  items:
+                    type: string
+                    maxLength: 120
+                  description: 'Optional user keywords for the next run (ADR-0223 Phase 3; migration 0221). Control/zero-width characters are stripped, duplicates removed; `[]` clears a stored list; invalid shape → 400 `invalid_extra_queries`. Raw keywords are never logged; audit records count + short hash only.'
       responses:
         '200':
           $ref: '#/components/responses/Ok'
@@ -4006,6 +4282,8 @@ paths:
             `propagation_item_closed` (item already done/dismissed), `reference_legacy_incomplete`
             (legacy incomplete active external reference), or `active_analysis_geography_mismatch`
             (active analysis exists with a different/NULL market_geography).
+        '503':
+          description: '`migration_pending` when `extra_queries` is supplied before migration 0221 is applied.'
 
   /api/market-overview/propagation/{itemId}:
     patch:
@@ -4523,17 +4801,52 @@ paths:
           $ref: '#/components/responses/Unauthorized'
     patch:
       operationId: updateMarketIndustry
-      summary: Update industry name/KSIC (analyst+).
+      summary: Partial update of industry name, KSIC code and S1 home-industry pin (analyst+).
+      description: >-
+        Partial update: send any non-empty subset of `name_ko`, `ksic_code` and `pinned`
+        (each field may be sent alone). `name_ko` is optional and required only when it is the
+        field being changed (trimmed; blank or non-string answers 400 `invalid_request`).
+        `ksic_code` is preserved when omitted, cleared by an explicit `null` or an empty /
+        whitespace-only string, and otherwise must be 2-6 digits (e.g. `28121`) or the response
+        is 400 `invalid_ksic_code`. `pinned` must be a boolean (400 `invalid_request` otherwise).
+        A missing body, a non-object body, or a body carrying none of the three keys answers 400
+        `invalid_request`. Unknown industry answers 404; a KSIC code already assigned to another
+        industry answers 409 `code_in_use`. 200 returns the updated row including `pinned`
+        (`{id, name_ko, name_en, ksic_code, naics_code, pinned}`). Analyst+ only; an admin actor
+        answers 403 `role_forbidden`. The MCP tool `update_market_industry` wraps this route.
       tags:
         - Analysis
       responses:
         '200':
           $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
     delete:
       operationId: deleteMarketIndustry
-      summary: Delete industry + its market-sizing analyses (analyst+; 409 when referenced).
+      summary: Delete industry with its S1 analyses/versions and cascade unpromoted S2/S3 derivatives (analyst+; 409 industry_in_use promoted_usage when a promoted project or confirmed downstream artifact uses the S1 baseline).
+      description: >-
+        Deletes the industry and all S1-owned rows (analyses/versions, external references, run
+        failures, waivers, propagation and orphan batch rows, calibrations, country observations,
+        segment remaps) inside one transaction. Unpromoted S2 opportunities (matched by
+        `industry_id`, legacy `market_scope` name, or S1 analysis/version references) and all
+        transitive S2/S3 child rows are cascaded in FK-safe order and each step count is recorded in
+        the audit log action=industry_delete cascade map; append-only gate decisions and `s5_plan_pin`
+        rows are never deleted; the transaction aborts and rolls back on a residual
+        `PRAGMA foreign_key_check` violation. If a promoted project or confirmed downstream
+        artifact references the S1 baseline, nothing is deleted or unlinked and the response is 409
+        with error.code industry_in_use and error.details {reason: promoted_usage, usage} where
+        usage may carry `promoted_opportunities`, `projects`, `business_case_models`,
+        `gate_decision_s1_references`, `entry_markets` and `s5_plan_pins` id lists. A running analysis
+        (`in_progress` or `rerun_in_progress=1`) still answers 409 `analysis_running` before any
+        write.
       tags:
         - Analysis
       responses:
@@ -4541,6 +4854,8 @@ paths:
           $ref: '#/components/responses/Ok'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /api/market-overview/ksic:
     get:
