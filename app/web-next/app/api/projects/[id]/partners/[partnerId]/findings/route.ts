@@ -1,5 +1,6 @@
-// 파트너 실사 지적사항 등록 (partner_dd_finding) — severity는
-// high | medium | low, workstream은 실사 워크스트림(재무/법무/기술/컴플라이언스 등).
+// 파트너 실사 지적사항 등록 (partner_dd_finding) — 검증 어휘는 테이블
+// CHECK(마이그레이션 0031)가 SSOT다: severity-red|amber|green,
+// workstream-financial_distress|ip_chain|general.
 import { getDb } from "../../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../../db/lib/access-control.ts";
 import { ulid } from "../../../../../../../../../db/lib/ulid.ts";
@@ -8,7 +9,8 @@ import { badRequest, forbidden, notFound, ok } from "../../../../../../../lib/en
 import { route } from "../../../../../../../lib/route.ts";
 import { visibleProject } from "../../../../../../../lib/project-visibility.ts";
 
-const SEVERITIES = ["high", "medium", "low"] as const;
+const SEVERITIES = ["red", "amber", "green"] as const;
+const WORKSTREAMS = ["financial_distress", "ip_chain", "general"] as const;
 
 export const POST = route(
   async (request: Request, { params }: { params: Promise<{ id: string; partnerId: string }> }) => {
@@ -29,6 +31,9 @@ export const POST = route(
     const description = body?.description?.trim();
     if (!workstream || !severity || !description) {
       return badRequest("invalid_request", "workstream, severity, and description are required.");
+    }
+    if (!(WORKSTREAMS as readonly string[]).includes(workstream)) {
+      return badRequest("invalid_request", `workstream must be one of: ${WORKSTREAMS.join(" | ")}.`);
     }
     if (!(SEVERITIES as readonly string[]).includes(severity)) {
       return badRequest("invalid_request", `severity must be one of: ${SEVERITIES.join(" | ")}.`);

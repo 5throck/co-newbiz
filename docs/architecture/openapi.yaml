@@ -2659,7 +2659,7 @@ paths:
   /api/projects/{id}/partners/{partnerId}/findings:
     post:
       operationId: createPartnerFinding
-      summary: Record a partner DD finding (workstream + severity high|medium|low + description). Analyst+; audited.
+      summary: Record a partner DD finding (workstream financial_distress|ip_chain|general + severity red|amber|green + description). Analyst+; audited.
       tags:
         - Deal Review
       parameters:
