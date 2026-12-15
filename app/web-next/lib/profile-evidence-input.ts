@@ -27,10 +27,24 @@ export async function parseProfileEvidenceBody(request: Request): Promise<Profil
   }
   const { urls, invalid, tooMany } = validateSourceUrls(body.sourceUrls);
   if (invalid.length > 0) {
-    return { ok: false, response: badRequest("invalid_source_urls", `Invalid evidence URLs (http/https, ports 80/443, no credentials): ${invalid.join(", ")}`) };
+    return {
+      ok: false,
+      response: badRequest(
+        "invalid_source_urls",
+        `Invalid evidence URLs (http/https, ports 80/443, no credentials): ${invalid.join(", ")}`,
+      ),
+    };
   }
-  if (tooMany) return { ok: false, response: badRequest("too_many_source_urls", `At most ${MAX_USER_URLS} evidence URLs are allowed.`) };
+  if (tooMany)
+    return {
+      ok: false,
+      response: badRequest("too_many_source_urls", `At most ${MAX_USER_URLS} evidence URLs are allowed.`),
+    };
   const note = typeof body.companyNote === "string" ? body.companyNote.trim() : "";
-  if (note.length > MAX_NOTE_CHARS) return { ok: false, response: badRequest("company_note_too_long", `The company note must be at most ${MAX_NOTE_CHARS} characters.`) };
+  if (note.length > MAX_NOTE_CHARS)
+    return {
+      ok: false,
+      response: badRequest("company_note_too_long", `The company note must be at most ${MAX_NOTE_CHARS} characters.`),
+    };
   return { ok: true, sourceUrls: urls, companyNote: note };
 }

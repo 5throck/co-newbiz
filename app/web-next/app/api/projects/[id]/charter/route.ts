@@ -14,7 +14,9 @@ interface CharterFile {
 }
 
 function readCharter(projectId: string): CharterFile | null {
-  const row = getDb().query("SELECT charter_json, charter_confirmed_at, project_name FROM md_project WHERE id = ?").get(projectId) as
+  const row = getDb()
+    .query("SELECT charter_json, charter_confirmed_at, project_name FROM md_project WHERE id = ?")
+    .get(projectId) as
     | { charter_json: string | null; charter_confirmed_at: string | null; project_name: string | null }
     | undefined;
   if (!row) return null;
@@ -44,13 +46,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "Amending the charter requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden("role_required", "Amending the charter requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
-  const body = (await request.json().catch(() => null)) as
-    | { note?: string; patch?: { entryScope?: string; purpose?: string; kpis?: Array<{ key: string; label: string; target: string }> } }
-    | null;
-  if (!body?.note?.trim()) return badRequest("invalid_request", "note (change reason) is required — recorded to track scope creep.");
+  const body = (await request.json().catch(() => null)) as {
+    note?: string;
+    patch?: { entryScope?: string; purpose?: string; kpis?: Array<{ key: string; label: string; target: string }> };
+  } | null;
+  if (!body?.note?.trim())
+    return badRequest("invalid_request", "note (change reason) is required — recorded to track scope creep.");
   try {
     const result = appendCharterAmendment(getDb(), id, {
       builtBy: ctx.userId,
@@ -61,7 +66,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         kpis: body.patch?.kpis,
       },
     });
-    appendAudit(getDb(), { actor: ctx.userId, action: "project_charter.amend", target: `${id}:v${result.version}`, now: new Date().toISOString() });
+    appendAudit(getDb(), {
+      actor: ctx.userId,
+      action: "project_charter.amend",
+      target: `${id}:v${result.version}`,
+      now: new Date().toISOString(),
+    });
     return ok(result, 201);
   } catch (err) {
     return badRequest("charter_amend_failed", err instanceof Error ? err.message : "Charter amendment failed.");

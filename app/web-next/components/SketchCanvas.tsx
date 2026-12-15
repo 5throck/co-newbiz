@@ -61,9 +61,7 @@ interface SketchV2Loose {
     배치상 "기회·위험 요인" 탭 아래에 노출된다(사용자 요청) — 별도 컴포넌트로
     분리해 두 화면에서 같은 데이터를 재사용한다. */
 export function ScenarioPremises({ sketch, actions }: { sketch: Record<string, unknown> | null; actions?: ReactNode }) {
-  const scenarios = sketch && sketchSchema(sketch) === 2
-    ? (sketch as SketchV2Loose).scenarios ?? []
-    : [];
+  const scenarios = sketch && sketchSchema(sketch) === 2 ? ((sketch as SketchV2Loose).scenarios ?? []) : [];
   if (scenarios.length === 0) return null;
   return (
     <>
@@ -119,13 +117,14 @@ export function SketchCanvas({ sketch }: { sketch: Record<string, unknown> }) {
     <div className="bms-root">
       {isV2 && v2 && (
         <div>
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
+          {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
           <div className="table-scroll" role="region" tabIndex={0} aria-label={t("sketchCanvasRegion")}>
-          <div className="bms-canvas">
-            {SKETCH_BLOCKS.map((key) => (
-              <Block key={key} blockKey={key} items={v2.canvas?.[key] ?? []} />
-            ))}
-          </div>
-
+            <div className="bms-canvas">
+              {SKETCH_BLOCKS.map((key) => (
+                <Block key={key} blockKey={key} items={v2.canvas?.[key] ?? []} />
+              ))}
+            </div>
           </div>
 
           {(v2.marketEntry?.length ?? 0) > 0 && (

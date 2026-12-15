@@ -44,9 +44,7 @@ function parseJson(text: string): Record<string, unknown> | null {
 
 /** 근거 블록 — [n] 번호로 인용 가능한 형태(브라운필드 screening-draft 규약). */
 function evidenceBlock(sources: WebSource[]): string {
-  return sources
-    .map((s, i) => `[${i + 1}] ${s.title}\nURL: ${s.url}\n${s.snippet.slice(0, 220)}`)
-    .join("\n\n");
+  return sources.map((s, i) => `[${i + 1}] ${s.title}\nURL: ${s.url}\n${s.snippet.slice(0, 220)}`).join("\n\n");
 }
 
 function buildUserPrompt(companyName: string, existingNames: string[], sources: WebSource[]): string {
@@ -165,7 +163,8 @@ export async function webSearchCompetitorProposals(
       const headless = await playwrightSearch(queries, 8);
       if (headless.length > 0) {
         sources = headless;
-        searchNote = "웹 검색 쿼터가 초과되어 Playwright headless 검색으로 근거를 확보했습니다 — 출처 URL을 반드시 확인하세요.";
+        searchNote =
+          "웹 검색 쿼터가 초과되어 Playwright headless 검색으로 근거를 확보했습니다 — 출처 URL을 반드시 확인하세요.";
       } else {
         environmentFailure = true;
       }
@@ -173,7 +172,8 @@ export async function webSearchCompetitorProposals(
   } else {
     sources = await playwrightSearch(queries, 8);
     if (sources.length > 0) {
-      searchNote = "웹 검색 API가 설정되지 않아 Playwright headless 검색으로 근거를 확보했습니다 — 출처 URL을 반드시 확인하세요.";
+      searchNote =
+        "웹 검색 API가 설정되지 않아 Playwright headless 검색으로 근거를 확보했습니다 — 출처 URL을 반드시 확인하세요.";
     } else {
       environmentFailure = true;
     }
@@ -183,7 +183,10 @@ export async function webSearchCompetitorProposals(
     // 근거 0건 — 환경 문제면 LLM 자체 지식 폴백(미검증), 단순 0건이면 빈 결과를
     // 정직하게 돌려준다(경쟁사에는 md_company 결정론 매칭이 성립하지 않는다).
     const llmRes: LlmOrFallback = await completeOrFallback(
-      [systemMessage("company_profile.competitor_web_search"), { role: "user" as const, content: knowledgeFallbackText(companyName, existingNames) }],
+      [
+        systemMessage("company_profile.competitor_web_search"),
+        { role: "user" as const, content: knowledgeFallbackText(companyName, existingNames) },
+      ],
       () => "",
       {
         maxTokens: 900,
@@ -196,7 +199,12 @@ export async function webSearchCompetitorProposals(
       },
     );
     const suggestions = knowledgeNormalize(llmRes, existingNames);
-    appendAudit(db, { actor, action: "competitor_proposal.web_search_llm_knowledge", target: `${subject.kind}:${subject.id}`, now: new Date().toISOString() });
+    appendAudit(db, {
+      actor,
+      action: "competitor_proposal.web_search_llm_knowledge",
+      target: `${subject.kind}:${subject.id}`,
+      now: new Date().toISOString(),
+    });
     return {
       source: "llm_knowledge",
       provider: llmRes.provider,
@@ -225,11 +233,19 @@ export async function webSearchCompetitorProposals(
   );
 
   const suggestions = normalizeWebSuggestions(llmRes, sources, existingNames);
-  appendAudit(db, { actor, action: "competitor_proposal.web_search", target: `${subject.kind}:${subject.id}`, now: new Date().toISOString() });
+  appendAudit(db, {
+    actor,
+    action: "competitor_proposal.web_search",
+    target: `${subject.kind}:${subject.id}`,
+    now: new Date().toISOString(),
+  });
   return {
     source: llmRes.source,
     provider: llmRes.provider,
-    note: llmRes.source === "llm" ? (searchNote ?? "웹검색 근거 기반 제안") : "LLM 호출 실패 — 제안을 만들지 못했습니다. 프로필 재분석으로 제안을 갱신하세요.",
+    note:
+      llmRes.source === "llm"
+        ? (searchNote ?? "웹검색 근거 기반 제안")
+        : "LLM 호출 실패 — 제안을 만들지 못했습니다. 프로필 재분석으로 제안을 갱신하세요.",
     suggestions,
   };
 }

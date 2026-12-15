@@ -244,7 +244,7 @@ describe("components (source reading)", () => {
   const stage = readFileSync("app/web-next/components/stages/DdStage.tsx", "utf8");
   test("the panel uses the brownfield opt-in route with a required migration_note and a preview GET", () => {
     expect(panel).toContain("/brownfield-scope/workspace-opt-in");
-    expect(panel).toContain("api.get<");
+    expect(panel).toMatch(/api\s*\.get</);
     expect(panel).toContain("api.post(optBase, { migration_note");
     expect(panel).toContain("validateMigrationNote");
   });

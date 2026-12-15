@@ -27,20 +27,32 @@ export function DegradedChip({
   const c = degradedChip(degraded, dartGrounded);
   return (
     <>
-      <span className="status-chip status-amber" title={`${degraded} — ${c.hint}`}><span aria-hidden="true">!</span> {c.label}</span>
+      <span className="status-chip status-amber" title={`${degraded} — ${c.hint}`}>
+        <span aria-hidden="true">!</span> {c.label}
+      </span>
       {showHint && <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{c.hint}</span>}
     </>
   );
 }
 
 /** 상세 헤더 요약 칩 — 프로파일 메타 (DART·리서치·폴백 상태). */
-export function ProfileChips({ profile }: { profile: Profile | "loading" | undefined }) {const tc = useTranslations("common");
+export function ProfileChips({ profile }: { profile: Profile | "loading" | undefined }) {
+  const tc = useTranslations("common");
   if (!profile || profile === "loading") return null;
   return (
     <span className="flex items-center gap-1">
-      {profile.dataSources?.dart && <span className="status-chip status-green">DART {profile.dataSources.dartYear ?? ""}</span>}
-      {(profile.dataSources?.webResearchCount ?? 0) > 0 && <span className="status-chip status-in-progress">{tc("externalResearch")} {profile.dataSources!.webResearchCount}{tc("countUnit")}</span>}
-      {profile.dataSources?.webResearchPlaywright && <span className="status-chip status-in-progress">{tc("headlessSearchChip")}</span>}
+      {profile.dataSources?.dart && (
+        <span className="status-chip status-green">DART {profile.dataSources.dartYear ?? ""}</span>
+      )}
+      {(profile.dataSources?.webResearchCount ?? 0) > 0 && (
+        <span className="status-chip status-in-progress">
+          {tc("externalResearch")} {profile.dataSources!.webResearchCount}
+          {tc("countUnit")}
+        </span>
+      )}
+      {profile.dataSources?.webResearchPlaywright && (
+        <span className="status-chip status-in-progress">{tc("headlessSearchChip")}</span>
+      )}
       {hasAnalystEvidence(profile) && <AnalystEvidenceChip />}
       {showDegradedChip(profile) && (
         <DegradedChip degraded={profile.degraded!} dartGrounded={profile.dataSources?.dart === true} />

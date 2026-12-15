@@ -15,10 +15,14 @@ function OurCompanyView() {
   return (
     <main>
       <h1>{tr("pages.ourCompany.h1")}</h1>
-      <p className="mt-[0.15rem] mb-2 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">{tr(OUR_COMPANY_COPY.s3Lead)}</p>
+      <p className="mt-[0.15rem] mb-2 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
+        {tr(OUR_COMPANY_COPY.s3Lead)}
+      </p>
       <details className="how-used mb-3">
         <summary>{tr(OUR_COMPANY_COPY.howUsedSummary)}</summary>
-        <p className="mt-2 mb-0 text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{tr(OUR_COMPANY_COPY.howUsedBody)}</p>
+        <p className="mt-2 mb-0 text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
+          {tr(OUR_COMPANY_COPY.howUsedBody)}
+        </p>
       </details>
       <OurCompanyStage />
     </main>

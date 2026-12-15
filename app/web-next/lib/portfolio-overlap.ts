@@ -74,8 +74,16 @@ export interface OverlapGroup {
 }
 
 export interface OverlapNa {
-  opportunities_without_industry: Array<{ id: string; name: string; reason: "no_pinned_industry" | "industry_unresolved" }>;
-  projects_without_industry: Array<{ id: string; project_no: string; reason: "no_live_binding" | "industry_unresolved" }>;
+  opportunities_without_industry: Array<{
+    id: string;
+    name: string;
+    reason: "no_pinned_industry" | "industry_unresolved";
+  }>;
+  projects_without_industry: Array<{
+    id: string;
+    project_no: string;
+    reason: "no_live_binding" | "industry_unresolved";
+  }>;
   /**
    * Count-only: promoted, live opportunities whose project the caller cannot
    * see. Deliberately carries no ids/names/industries (need-to-know).

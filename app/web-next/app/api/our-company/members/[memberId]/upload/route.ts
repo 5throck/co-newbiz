@@ -14,25 +14,37 @@ const MAX_SIZE = 20 * 1024 * 1024;
 export async function POST(request: Request, { params }: { params: Promise<{ memberId: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "File uploads require the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "File uploads require the analyst role or higher.",
+  });
   if (denied) return denied;
   const { memberId } = await params;
   const db = getDb();
-  const member = db
-    .query("SELECT id, company_name FROM company_group_member WHERE id = ?")
-    .get(memberId) as { id: string; company_name: string } | null;
+  const member = db.query("SELECT id, company_name FROM company_group_member WHERE id = ?").get(memberId) as {
+    id: string;
+    company_name: string;
+  } | null;
   if (!member) return notFound();
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return badRequest("invalid_request", "file (multipart) is required.");
-  if (file.size === 0 || file.size > MAX_SIZE) return badRequest("invalid_request", "File must be larger than 0 bytes and at most 20MB.");
+  if (file.size === 0 || file.size > MAX_SIZE)
+    return badRequest("invalid_request", "File must be larger than 0 bytes and at most 20MB.");
 
   const safeName = file.name.replace(/[^\w.\-가-힣 ]/g, "_").slice(0, 120);
   const stored = `${ulid()}-${safeName}`;
   mkdirSync(UPLOAD_DIR, { recursive: true });
   writeFileSync(join(UPLOAD_DIR, stored), Buffer.from(await file.arrayBuffer()));
 
-  appendAudit(db, { actor: auth.auth.userId, action: "member_upload.create", target: `${memberId}:${stored}`, now: new Date().toISOString() });
-  return ok({ stored_as: stored, original_name: file.name, size: file.size, member_id: memberId, company: member.company_name }, 201);
+  appendAudit(db, {
+    actor: auth.auth.userId,
+    action: "member_upload.create",
+    target: `${memberId}:${stored}`,
+    now: new Date().toISOString(),
+  });
+  return ok(
+    { stored_as: stored, original_name: file.name, size: file.size, member_id: memberId, company: member.company_name },
+    201,
+  );
 }

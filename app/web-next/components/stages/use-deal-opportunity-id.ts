@@ -13,15 +13,23 @@ export type DealOpportunityState =
   | { status: "ready"; opportunityId: string | null }
   | { status: "error"; message: string };
 
-export function useDealOpportunityId(routeId: string): DealOpportunityState {const t = useTranslations("components.dealOpportunityId.hook");
+export function useDealOpportunityId(routeId: string): DealOpportunityState {
+  const t = useTranslations("components.dealOpportunityId.hook");
   const [state, setState] = useState<DealOpportunityState>({ status: "loading" });
   useEffect(() => {
     let alive = true;
     setState({ status: "loading" });
     resolveDealCarrier<CarrierProcess>((u) => api.get(u), routeId)
-      .then((c) => { if (alive) setState({ status: "ready", opportunityId: c.opportunityId }); })
-      .catch((e) => { if (alive) setState({ status: "error", message: e instanceof Error ? e.message : t("failedToLoadDealInformation") }); });
-    return () => { alive = false; };
+      .then((c) => {
+        if (alive) setState({ status: "ready", opportunityId: c.opportunityId });
+      })
+      .catch((e) => {
+        if (alive)
+          setState({ status: "error", message: e instanceof Error ? e.message : t("failedToLoadDealInformation") });
+      });
+    return () => {
+      alive = false;
+    };
   }, [routeId]);
   return state;
 }

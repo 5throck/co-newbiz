@@ -18,12 +18,17 @@ export function ProjectAccessGuard({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!projectId) return;
     let alive = true;
-    api.get(`/api/projects/${encodeURIComponent(projectId)}/process`)
-      .then(() => { if (alive) setDenied(false); })
+    api
+      .get(`/api/projects/${encodeURIComponent(projectId)}/process`)
+      .then(() => {
+        if (alive) setDenied(false);
+      })
       .catch((e) => {
         if (alive && e instanceof ApiError && (e.status === 403 || e.status === 404)) setDenied(true);
       });
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [projectId]);
 
   if (denied) return <ProjectNotFound />;

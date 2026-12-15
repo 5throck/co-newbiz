@@ -20,7 +20,12 @@ const PAGE = "app/portfolio-view/page.tsx";
 const koCatalog = await import("../../app/web-next/locales/ko.json");
 
 function koOf(key: string): string {
-  const v = key.split(".").reduce<unknown>((acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined), koCatalog);
+  const v = key
+    .split(".")
+    .reduce<unknown>(
+      (acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined),
+      koCatalog,
+    );
   if (typeof v !== "string") throw new Error(`ko catalog key not found: ${key}`);
   return v;
 }
@@ -35,7 +40,7 @@ describe("portfolio-view overlap UI (design 2026-10-11)", () => {
   });
 
   test("page consumes GET /api/portfolio/overlap", () => {
-    expect(src).toMatch(/api\.get<[^>]*>\("\/api\/portfolio\/overlap"\)/);
+    expect(src).toMatch(/api\s*\.get<[^>]*>\("\/api\/portfolio\/overlap"\)/);
   });
 
   test("no client-side market_scope dedup remains", () => {

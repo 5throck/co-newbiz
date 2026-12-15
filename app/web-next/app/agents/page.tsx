@@ -14,8 +14,19 @@ import { ColGroup } from "../../components/ui.tsx";
 const AGENT_ROSTER_COL_PCT = [18, 18, 48, 16] as const;
 const AGENT_STEPS_COL_PCT = [8, 16, 18, 44, 14] as const;
 
-interface AgentEntry { key: string; name: string; role: string; domain: string | null }
-interface StepResult { step: number; agentKey: string; purpose: string; summary: string; source: string }
+interface AgentEntry {
+  key: string;
+  name: string;
+  role: string;
+  domain: string | null;
+}
+interface StepResult {
+  step: number;
+  agentKey: string;
+  purpose: string;
+  summary: string;
+  source: string;
+}
 interface QueryResult {
   mode: "single" | "chain";
   agentKey?: string;
@@ -39,11 +50,17 @@ export function AgentsView() {
   const [roster, setRoster] = useState<AgentEntry[] | null>(null);
 
   const loadRoster = useCallback(() => {
-    api.get<{ agents: AgentEntry[] }>("/api/agents/registry").then((r) => setRoster(r.data.agents)).catch(() => setRoster([]));
+    api
+      .get<{ agents: AgentEntry[] }>("/api/agents/registry")
+      .then((r) => setRoster(r.data.agents))
+      .catch(() => setRoster([]));
   }, []);
   useEffect(() => {
     loadRoster();
-    api.get<Array<{ id: string; name: string }>>("/api/opportunities").then((r) => setOpportunities(r.data)).catch(() => setOpportunities([]));
+    api
+      .get<Array<{ id: string; name: string }>>("/api/opportunities")
+      .then((r) => setOpportunities(r.data))
+      .catch(() => setOpportunities([]));
   }, [loadRoster]);
 
   async function ask() {
@@ -67,11 +84,13 @@ export function AgentsView() {
   return (
     <main>
       <h1>{t("heading")}</h1>
-      <p className="mt-[0.15rem] mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
-        {t("intro")}
-      </p>
+      <p className="mt-[0.15rem] mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">{t("intro")}</p>
 
-      {error && <p role="alert" className="text-[color:var(--red-fg)]">{error}</p>}
+      {error && (
+        <p role="alert" className="text-[color:var(--red-fg)]">
+          {error}
+        </p>
+      )}
 
       <section aria-label={t("sectionAria")} className="market-section">
         <SectionToolbar title={t("toolbarTitle")} icon="" />
@@ -82,17 +101,25 @@ export function AgentsView() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") void ask(); }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void ask();
+                }}
                 placeholder={t("phQuery")}
                 className="sizing-new-input w-full"
               />
             </label>
             <label className="text-[length:var(--fs-caption)]" style={{ flex: "1 1 12rem" }}>
               <span className="block mb-1">{t("lblOpp")}</span>
-              <select value={opportunityId} onChange={(e) => setOpportunityId(e.target.value)} className="sizing-new-input w-full">
+              <select
+                value={opportunityId}
+                onChange={(e) => setOpportunityId(e.target.value)}
+                className="sizing-new-input w-full"
+              >
                 <option value="">{t("optNone")}</option>
                 {opportunities.map((o) => (
-                  <option key={o.id} value={o.id}>{o.name}</option>
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
                 ))}
               </select>
             </label>
@@ -102,7 +129,11 @@ export function AgentsView() {
           </div>
         </div>
 
-        {busy && <p role="status" className="text-[length:var(--fs-body)] mt-2">{t("busyStatus")}</p>}
+        {busy && (
+          <p role="status" className="text-[length:var(--fs-body)] mt-2">
+            {t("busyStatus")}
+          </p>
+        )}
 
         {result && (
           <div className="sizing-grade-card mt-3">
@@ -110,33 +141,49 @@ export function AgentsView() {
               <span className={`status-chip ${result.mode === "chain" ? "status-in-progress" : "status-green"}`}>
                 {result.mode === "chain" ? t("chipChain") : t("chipAssigned", { agent: result.agentKey ?? "" })}
               </span>
-              {result.task && <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{result.task}</span>}
-              {result.classifiedBy && <span className="status-chip status-not-started">{result.classifiedBy === "llm" ? t("chipLlmClassified") : t("chipRuleClassified")}</span>}
+              {result.task && (
+                <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{result.task}</span>
+              )}
+              {result.classifiedBy && (
+                <span className="status-chip status-not-started">
+                  {result.classifiedBy === "llm" ? t("chipLlmClassified") : t("chipRuleClassified")}
+                </span>
+              )}
               <span className="status-chip status-amber">{t("chipProposalOnly")}</span>
             </div>
             {result.steps && result.steps.length > 0 && (
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+              // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
               <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
-              <table className="data-table mb-2 table-fixed-pct tmin-48" aria-label={t("stepsTableAria")}>
-                <caption className="sr-only">{t("stepsTableAria")}</caption>
-                <ColGroup widths={AGENT_STEPS_COL_PCT} />
-                <thead>
-                  <tr><th scope="col">{tc("stage")}</th><th scope="col">{t("thAgent")}</th><th scope="col">{t("thPurpose")}</th><th scope="col">{t("thSummary")}</th><th scope="col">{tc("source")}</th></tr>
-                </thead>
-                <tbody>
-                  {result.steps.map((s) => (
-                    <tr key={s.step}>
-                      <td className="tabular-nums">{s.step}</td>
-                      <td>{s.agentKey}</td>
-                      <td>{s.purpose}</td>
-                      <td className="cell-truncate text-[length:var(--fs-caption)]">{s.summary}</td>
-                      <td>{s.source === "llm" ? t("srcLlm") : t("srcDeterministic")}</td>
+                <table className="data-table mb-2 table-fixed-pct tmin-48" aria-label={t("stepsTableAria")}>
+                  <caption className="sr-only">{t("stepsTableAria")}</caption>
+                  <ColGroup widths={AGENT_STEPS_COL_PCT} />
+                  <thead>
+                    <tr>
+                      <th scope="col">{tc("stage")}</th>
+                      <th scope="col">{t("thAgent")}</th>
+                      <th scope="col">{t("thPurpose")}</th>
+                      <th scope="col">{t("thSummary")}</th>
+                      <th scope="col">{tc("source")}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {result.steps.map((s) => (
+                      <tr key={s.step}>
+                        <td className="tabular-nums">{s.step}</td>
+                        <td>{s.agentKey}</td>
+                        <td>{s.purpose}</td>
+                        <td className="cell-truncate text-[length:var(--fs-caption)]">{s.summary}</td>
+                        <td>{s.source === "llm" ? t("srcLlm") : t("srcDeterministic")}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
-            <p className="text-[length:var(--fs-body)] mb-0" style={{ whiteSpace: "pre-line" }}>{result.answer}</p>
+            <p className="text-[length:var(--fs-body)] mb-0" style={{ whiteSpace: "pre-line" }}>
+              {result.answer}
+            </p>
           </div>
         )}
       </section>
@@ -149,23 +196,38 @@ export function AgentsView() {
           <p className="text-[color:var(--muted-fg)] italic">{t("rosterLoadFailed")}</p>
         ) : (
           <details>
-            <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">{t("rosterSummary", { count: roster.length })}</summary>
+            <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">
+              {t("rosterSummary", { count: roster.length })}
+            </summary>
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
+            {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
             <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
-            <table className="data-table mt-2 table-fixed-pct tmin-40" aria-label={t("rosterTitle")}>
-              <caption className="sr-only">{t("rosterTitle")}</caption>
-              <ColGroup widths={AGENT_ROSTER_COL_PCT} />
-              <thead><tr><th scope="col">{t("thKey")}</th><th scope="col">{t("thName")}</th><th scope="col">{t("thRole")}</th><th scope="col">{t("thDomain")}</th></tr></thead>
-              <tbody>
-                {roster.map((a) => (
-                  <tr key={a.key}>
-                    <td><code className="dd-item-id">{a.key}</code></td>
-                    <td className="font-semibold">{a.name}</td>
-                    <td className="cell-truncate text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{a.role}</td>
-                    <td>{a.domain ?? "—"}</td>
+              <table className="data-table mt-2 table-fixed-pct tmin-40" aria-label={t("rosterTitle")}>
+                <caption className="sr-only">{t("rosterTitle")}</caption>
+                <ColGroup widths={AGENT_ROSTER_COL_PCT} />
+                <thead>
+                  <tr>
+                    <th scope="col">{t("thKey")}</th>
+                    <th scope="col">{t("thName")}</th>
+                    <th scope="col">{t("thRole")}</th>
+                    <th scope="col">{t("thDomain")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {roster.map((a) => (
+                    <tr key={a.key}>
+                      <td>
+                        <code className="dd-item-id">{a.key}</code>
+                      </td>
+                      <td className="font-semibold">{a.name}</td>
+                      <td className="cell-truncate text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                        {a.role}
+                      </td>
+                      <td>{a.domain ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </details>
         )}

@@ -16,10 +16,10 @@ import { route } from "../../../../../../../lib/route.ts";
 
 type Relation = "전방" | "전전방" | "후방" | "후후방";
 const RELATION_TO_HOP_DISTANCE: Record<Relation, 1 | 2> = {
-  "전방": 1,
-  "전전방": 2,
-  "후방": 1,
-  "후후방": 2,
+  전방: 1,
+  전전방: 2,
+  후방: 1,
+  후후방: 2,
 };
 
 interface ProxyLinkRow {
@@ -35,7 +35,9 @@ export const PATCH = route(
     const auth = authenticate(request);
     if (!auth.ok) return auth.response;
     const ctx = auth.auth;
-    const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Updating value-chain links requires the analyst role or higher." });
+    const denied = requireBusinessActor(ctx, "write", {
+      viewerMessage: "Updating value-chain links requires the analyst role or higher.",
+    });
     if (denied) return denied;
     const { industryId, linkId } = await params;
     const db = getDb();
@@ -48,7 +50,9 @@ export const PATCH = route(
     if (!link) return notFound();
 
     const body = (await request.json().catch(() => null)) as {
-      status?: string; rationale?: string; relation?: string;
+      status?: string;
+      rationale?: string;
+      relation?: string;
     } | null;
     if (!body) return badRequest("invalid_request", "Request body is required.");
 
@@ -61,10 +65,11 @@ export const PATCH = route(
       const rationale = body.rationale?.trim();
       if (!rationale) return badRequest("invalid_request", "Retiring requires a rationale.");
 
-      db.run(
-        "UPDATE proxy_link SET status = 'retired', retired_at = ?, retired_by = ? WHERE id = ?",
-        [now, ctx.userId, linkId],
-      );
+      db.run("UPDATE proxy_link SET status = 'retired', retired_at = ?, retired_by = ? WHERE id = ?", [
+        now,
+        ctx.userId,
+        linkId,
+      ]);
       appendAudit(db, {
         actor: ctx.userId,
         action: "proxy_link_retire",
@@ -78,7 +83,10 @@ export const PATCH = route(
     if (body.relation !== undefined) {
       const relation = body.relation as Relation;
       if (!(relation in RELATION_TO_HOP_DISTANCE)) {
-        return badRequest("invalid_request", "relation must be one of: forward | forward-plus-forward | backward | backward-plus-backward.");
+        return badRequest(
+          "invalid_request",
+          "relation must be one of: forward | forward-plus-forward | backward | backward-plus-backward.",
+        );
       }
       if (link.relation !== null) {
         return badRequest(

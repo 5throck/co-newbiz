@@ -24,7 +24,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (currentPrincipal()) return forbidden("human_only", "Only a human can restore from a copy (boundary #2).");
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Restore from copy requires the analyst role or higher." });
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "Restore from copy requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();

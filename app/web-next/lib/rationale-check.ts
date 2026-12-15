@@ -40,7 +40,10 @@ const REPEAT_SHARE_MAX = 0.7;
 const ENDINGS = [...denylist.ko_endings].sort((a, b) => b.length - a.length);
 
 export function normalizeForDenylist(raw: string): string {
-  let s = raw.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}/]/gu, "");
+  let s = raw
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}/]/gu, "");
   for (const ending of ENDINGS) {
     if (s.length > ending.length && s.endsWith(ending)) {
       s = s.slice(0, -ending.length);
@@ -55,18 +58,27 @@ const DENY_STEMS: Set<string> = new Set(
 );
 // Entries that are themselves endings must also match unstripped.
 for (const e of [...denylist.ko, ...denylist.en]) {
-  const bare = e.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}/]/gu, "");
+  const bare = e
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}/]/gu, "");
   if (bare) DENY_STEMS.add(bare);
 }
 
 function isDenied(token: string): boolean {
-  const bare = token.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}/]/gu, "");
+  const bare = token
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}/]/gu, "");
   return DENY_STEMS.has(bare) || DENY_STEMS.has(normalizeForDenylist(token));
 }
 
 /** Normalized comparison key for the cross-gate duplicate rule. */
 export function rationaleKey(text: string): string {
-  return text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 export function validateRationale(
@@ -111,7 +123,8 @@ export function validateRationale(
 
   if (profile === "decision" && opts.otherRationales) {
     const key = rationaleKey(t);
-    if (opts.otherRationales.some((o) => rationaleKey(o) === key)) return { ok: false, reason: "duplicate_of_other_gate" };
+    if (opts.otherRationales.some((o) => rationaleKey(o) === key))
+      return { ok: false, reason: "duplicate_of_other_gate" };
   }
   return { ok: true };
 }

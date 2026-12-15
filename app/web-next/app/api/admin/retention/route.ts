@@ -21,10 +21,18 @@ export async function POST(request: Request) {
   if (!auth.ok) return auth.response;
   const adminCheck = requireAdmin(auth.auth);
   if (adminCheck) return adminCheck;
-  const body = (await request.json().catch(() => null)) as
-    | { table_key?: string; basis?: string; retention_months?: number; action?: string }
-    | null;
-  if (!body?.table_key?.trim() || !body?.basis?.trim() || !Number.isInteger(body?.retention_months) || body.retention_months! < 0) {
+  const body = (await request.json().catch(() => null)) as {
+    table_key?: string;
+    basis?: string;
+    retention_months?: number;
+    action?: string;
+  } | null;
+  if (
+    !body?.table_key?.trim() ||
+    !body?.basis?.trim() ||
+    !Number.isInteger(body?.retention_months) ||
+    body.retention_months! < 0
+  ) {
     return badRequest("invalid_request", "table_key, basis and a non-negative integer retention_months are required.");
   }
   // action is optional and derived from the registry; a conflicting client value is rejected (400 action_not_allowed).
@@ -42,6 +50,11 @@ export async function POST(request: Request) {
        action = excluded.action`,
     [body.table_key.trim(), body.basis.trim(), body.retention_months!, action],
   );
-  appendAudit(db, { actor: auth.auth.userId, action: "retention_policy_set", target: `${body.table_key}:${action}:${body.retention_months}m`, now });
+  appendAudit(db, {
+    actor: auth.auth.userId,
+    action: "retention_policy_set",
+    target: `${body.table_key}:${action}:${body.retention_months}m`,
+    now,
+  });
   return ok({ ok: true, table_key: body.table_key.trim() }, 201);
 }

@@ -62,9 +62,30 @@ export interface GateChecklist {
 }
 
 export const GATE_CHECKLISTS: readonly GateChecklist[] = [
-  { docId: "chk-legal-regulatory", gate: "screening", stage: "S4", blockerKey: "s4.legal_regulatory_screening", ledgerStage: "s4_legal_regulatory_screen", tracks: ["greenfield", "brownfield"] },
-  { docId: "chk-greenfield-feasibility", gate: "pre_fs", stage: "S5", blockerKey: "s5.greenfield_feasibility_checklist", ledgerStage: "s5_greenfield_feasibility_screen", tracks: ["greenfield"] },
-  { docId: "chk-site-selection", gate: "pre_fs", stage: "S5", blockerKey: "s5.site_selection_checklist", ledgerStage: "s5_site_selection_screen", tracks: ["greenfield"] },
+  {
+    docId: "chk-legal-regulatory",
+    gate: "screening",
+    stage: "S4",
+    blockerKey: "s4.legal_regulatory_screening",
+    ledgerStage: "s4_legal_regulatory_screen",
+    tracks: ["greenfield", "brownfield"],
+  },
+  {
+    docId: "chk-greenfield-feasibility",
+    gate: "pre_fs",
+    stage: "S5",
+    blockerKey: "s5.greenfield_feasibility_checklist",
+    ledgerStage: "s5_greenfield_feasibility_screen",
+    tracks: ["greenfield"],
+  },
+  {
+    docId: "chk-site-selection",
+    gate: "pre_fs",
+    stage: "S5",
+    blockerKey: "s5.site_selection_checklist",
+    ledgerStage: "s5_site_selection_screen",
+    tracks: ["greenfield"],
+  },
 ];
 
 export function gateChecklist(docId: string): GateChecklist | undefined {
@@ -75,7 +96,10 @@ export type ItemResult = "pass" | "fail" | "not_applicable";
 export const ITEM_RESULTS: readonly ItemResult[] = ["pass", "fail", "not_applicable"];
 export const MIN_NA_NOTE_LENGTH = 10;
 
-export interface ItemRecord { result: ItemResult; note: string }
+export interface ItemRecord {
+  result: ItemResult;
+  note: string;
+}
 export interface ChecklistRecord {
   id: string;
   docId: string;
@@ -85,7 +109,10 @@ export interface ChecklistRecord {
 }
 
 export class ChecklistRecordError extends Error {
-  constructor(public readonly code: "invalid_input" | "agent_forbidden" | "unknown_checklist", message: string) {
+  constructor(
+    public readonly code: "invalid_input" | "agent_forbidden" | "unknown_checklist",
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -108,11 +135,19 @@ export function latestChecklistRecord(db: Database, opportunityId: string, docId
        WHERE entity_type = 'opportunity' AND entity_id = ? AND stage = ? AND status = 'done'
        ORDER BY started_at DESC, id DESC LIMIT 1`,
     )
-    .get(opportunityId, def.ledgerStage) as { id: string; started_by: string; finished_at: string | null; meta_json: string | null } | undefined;
+    .get(opportunityId, def.ledgerStage) as
+    | { id: string; started_by: string; finished_at: string | null; meta_json: string | null }
+    | undefined;
   if (!row?.meta_json) return null;
   try {
     const meta = JSON.parse(row.meta_json) as { items?: Record<string, ItemRecord> };
-    return { id: row.id, docId, recordedBy: row.started_by, recordedAt: row.finished_at ?? "", items: meta.items ?? {} };
+    return {
+      id: row.id,
+      docId,
+      recordedBy: row.started_by,
+      recordedAt: row.finished_at ?? "",
+      items: meta.items ?? {},
+    };
   } catch {
     return null;
   }
@@ -125,20 +160,43 @@ export function latestChecklistRecord(db: Database, opportunityId: string, docId
  */
 export function recordChecklistScreening(
   db: Database,
-  input: { opportunityId: string; docId: string; items: Array<{ id: string; result: string; note?: string }>; recordedBy: string; now?: string },
+  input: {
+    opportunityId: string;
+    docId: string;
+    items: Array<{ id: string; result: string; note?: string }>;
+    recordedBy: string;
+    now?: string;
+  },
 ): ChecklistRecord {
   const def = gateChecklist(input.docId);
-  if (!def) throw new ChecklistRecordError("unknown_checklist", `checklist must be one of ${GATE_CHECKLISTS.map((c) => c.docId).join(", ")}.`);
-  if (AGENT_KEYS.has(input.recordedBy)) throw new ChecklistRecordError("agent_forbidden", "Only a person (the session user) can record a checklist screening.");
+  if (!def)
+    throw new ChecklistRecordError(
+      "unknown_checklist",
+      `checklist must be one of ${GATE_CHECKLISTS.map((c) => c.docId).join(", ")}.`,
+    );
+  if (AGENT_KEYS.has(input.recordedBy))
+    throw new ChecklistRecordError(
+      "agent_forbidden",
+      "Only a person (the session user) can record a checklist screening.",
+    );
   const known = new Map(checklistItems(input.docId).map((i) => [i.id, i]));
-  if (!Array.isArray(input.items) || input.items.length === 0) throw new ChecklistRecordError("invalid_input", "items must be a non-empty array of { id, result, note? }.");
+  if (!Array.isArray(input.items) || input.items.length === 0)
+    throw new ChecklistRecordError("invalid_input", "items must be a non-empty array of { id, result, note? }.");
   const items: Record<string, ItemRecord> = {};
   for (const it of input.items) {
-    if (!known.has(it.id)) throw new ChecklistRecordError("invalid_input", `item '${it.id}' is not an item of ${input.docId}.`);
-    if (!(ITEM_RESULTS as readonly string[]).includes(it.result)) throw new ChecklistRecordError("invalid_input", `item '${it.id}': result must be one of ${ITEM_RESULTS.join("|")}.`);
+    if (!known.has(it.id))
+      throw new ChecklistRecordError("invalid_input", `item '${it.id}' is not an item of ${input.docId}.`);
+    if (!(ITEM_RESULTS as readonly string[]).includes(it.result))
+      throw new ChecklistRecordError(
+        "invalid_input",
+        `item '${it.id}': result must be one of ${ITEM_RESULTS.join("|")}.`,
+      );
     const note = (it.note ?? "").trim();
     if (it.result === "not_applicable" && note.length < MIN_NA_NOTE_LENGTH)
-      throw new ChecklistRecordError("invalid_input", `item '${it.id}': not_applicable needs a written reason (at least ${MIN_NA_NOTE_LENGTH} characters).`);
+      throw new ChecklistRecordError(
+        "invalid_input",
+        `item '${it.id}': not_applicable needs a written reason (at least ${MIN_NA_NOTE_LENGTH} characters).`,
+      );
     if (items[it.id]) throw new ChecklistRecordError("invalid_input", `item '${it.id}' appears more than once.`);
     items[it.id] = { result: it.result as ItemResult, note };
   }
@@ -147,7 +205,20 @@ export function recordChecklistScreening(
   db.run(
     `INSERT INTO process_run (id, entity_type, entity_id, project_id, spec_version, stage, status, source, started_by, started_at, finished_at, meta_json)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [id, "opportunity", input.opportunityId, null, SPEC_VERSION, def.ledgerStage, "done", "web", input.recordedBy, now, now, JSON.stringify({ checklist: input.docId, items })],
+    [
+      id,
+      "opportunity",
+      input.opportunityId,
+      null,
+      SPEC_VERSION,
+      def.ledgerStage,
+      "done",
+      "web",
+      input.recordedBy,
+      now,
+      now,
+      JSON.stringify({ checklist: input.docId, items }),
+    ],
   );
   return { id, docId: input.docId, recordedBy: input.recordedBy, recordedAt: now, items };
 }
@@ -156,7 +227,8 @@ export function recordChecklistScreening(
 export function gateRequirements(docId: string, record: ChecklistRecord | null): GateRequirement[] {
   return checklistItems(docId).map((item) => {
     const r = record?.items[item.id];
-    const satisfied = !!r && (r.result === "pass" || (r.result === "not_applicable" && r.note.length >= MIN_NA_NOTE_LENGTH));
+    const satisfied =
+      !!r && (r.result === "pass" || (r.result === "not_applicable" && r.note.length >= MIN_NA_NOTE_LENGTH));
     return {
       ruleKey: `${docId}:${item.id}`,
       layer: "checklist" as const,
@@ -169,14 +241,19 @@ export function gateRequirements(docId: string, record: ChecklistRecord | null):
   });
 }
 
-export interface RequirementOutcome { ruleKey: string; result: "pass" | "blocked" | "reason_required" }
+export interface RequirementOutcome {
+  ruleKey: string;
+  result: "pass" | "blocked" | "reason_required";
+}
 
 /** db/lib/compliance.ts checkGate() semantics without persistence or waivers (pre-project carrier). */
 export function evaluateRequirements(requirements: GateRequirement[]): { pass: boolean; rows: RequirementOutcome[] } {
-  const rows = requirements.map((r): RequirementOutcome => ({
-    ruleKey: r.ruleKey,
-    result: r.satisfied ? "pass" : r.mandatory ? "blocked" : "reason_required",
-  }));
+  const rows = requirements.map(
+    (r): RequirementOutcome => ({
+      ruleKey: r.ruleKey,
+      result: r.satisfied ? "pass" : r.mandatory ? "blocked" : "reason_required",
+    }),
+  );
   return { pass: rows.every((r) => r.result !== "blocked"), rows };
 }
 
@@ -203,7 +280,10 @@ export function checklistGateState(db: Database, opportunityId: string, docId: s
   };
 }
 
-export interface ChecklistBlockers { blockers: string[]; missing: string[] }
+export interface ChecklistBlockers {
+  blockers: string[];
+  missing: string[];
+}
 
 /**
  * Stage contribution of the gate checklists of one stage for one opportunity.

@@ -4,7 +4,10 @@
 // Green Field — a current pin applies unless a person explicitly reverted (`bc.s5_source = 0`
 // wins over everything; the latest user row decides). Stale state is informational: it never
 // blocks a gate, changes a grade or alters an adopted result.
-import { getInvestmentSimulationRun, getLatestConfirmedInvestmentSimulationRun } from "../../../db/repositories/investment-simulation-run.repository.ts";
+import {
+  getInvestmentSimulationRun,
+  getLatestConfirmedInvestmentSimulationRun,
+} from "../../../db/repositories/investment-simulation-run.repository.ts";
 import { drawInvestmentFactors } from "./investment-simulation.ts";
 import { loadInvestmentVectorsInput } from "./investment-simulation-input.ts";
 import type { S5SimConsumption } from "./investment-simulation-s8.ts";
@@ -15,7 +18,9 @@ import type { Database } from "bun:sqlite";
 
 /** Structural subset of bun:sqlite Database (resolveBusinessCaseParams takes the loose form). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type LooseDb = { query: (sql: string) => { get: (...args: any[]) => unknown; all: (...args: any[]) => unknown[] } };
+export type LooseDb = {
+  query: (sql: string) => { get: (...args: any[]) => unknown; all: (...args: any[]) => unknown[] };
+};
 
 export interface S5PlanPinRow {
   id: string;
@@ -33,12 +38,17 @@ export interface S5PlanPinRow {
   audit_id: string | null;
 }
 
-const PIN_COLUMNS = "id, project_id, opportunity_id, plan_hash, s5_sim_run_id, s5_sim_input_hash, input_snapshot_json, pinned_by, pinned_at, superseded_at, superseded_by, reason, audit_id";
+const PIN_COLUMNS =
+  "id, project_id, opportunity_id, plan_hash, s5_sim_run_id, s5_sim_input_hash, input_snapshot_json, pinned_by, pinned_at, superseded_at, superseded_by, reason, audit_id";
 
 /** The current pin row of a project, or null (no row, or migration 0147 pending). */
 export function getCurrentS5PlanPin(db: LooseDb, projectId: string): S5PlanPinRow | null {
   try {
-    return (db.query(`SELECT ${PIN_COLUMNS} FROM s5_plan_pin WHERE project_id = ? AND superseded_at IS NULL`).get(projectId) as S5PlanPinRow | undefined) ?? null;
+    return (
+      (db
+        .query(`SELECT ${PIN_COLUMNS} FROM s5_plan_pin WHERE project_id = ? AND superseded_at IS NULL`)
+        .get(projectId) as S5PlanPinRow | undefined) ?? null
+    );
   } catch {
     return null;
   }
@@ -47,7 +57,9 @@ export function getCurrentS5PlanPin(db: LooseDb, projectId: string): S5PlanPinRo
 /** Every pin row of a project, newest first (the supersede chain). */
 export function listS5PlanPins(db: LooseDb, projectId: string): S5PlanPinRow[] {
   try {
-    return db.query(`SELECT ${PIN_COLUMNS} FROM s5_plan_pin WHERE project_id = ? ORDER BY pinned_at DESC, id DESC`).all(projectId) as S5PlanPinRow[];
+    return db
+      .query(`SELECT ${PIN_COLUMNS} FROM s5_plan_pin WHERE project_id = ? ORDER BY pinned_at DESC, id DESC`)
+      .all(projectId) as S5PlanPinRow[];
   } catch {
     return [];
   }
@@ -103,7 +115,10 @@ export function resolveActivePin(db: LooseDb, projectId: string): ActiveS5Pin | 
  * (`pin.s5_sim_run_id`), not "the latest confirmed run". Still requires the run to be confirmed
  * (a person's act) - an unconfirmed pinned run is treated as none.
  */
-export function resolvePinnedS5SimConsumption(db: Database, pin: Pick<S5PlanPinRow, "opportunity_id" | "s5_sim_run_id">): S5SimConsumption | null {
+export function resolvePinnedS5SimConsumption(
+  db: Database,
+  pin: Pick<S5PlanPinRow, "opportunity_id" | "s5_sim_run_id">,
+): S5SimConsumption | null {
   if (!pin.s5_sim_run_id) return null;
   try {
     const run = getInvestmentSimulationRun(pin.opportunity_id, pin.s5_sim_run_id, db);
@@ -144,7 +159,14 @@ export interface S5PinStatus {
   optedIn: boolean;
   /** True when a person explicitly reverted (bc.s5_source = 0); the copy path then persists across generations. */
   reverted: boolean;
-  pin: { id: string; planHash: string; pinnedAt: string; pinnedBy: string; reason: "initial" | "repin"; s5SimRunId: string | null } | null;
+  pin: {
+    id: string;
+    planHash: string;
+    pinnedAt: string;
+    pinnedBy: string;
+    reason: "initial" | "repin";
+    s5SimRunId: string | null;
+  } | null;
   /** `not_applicable` = no pin row. Otherwise `stale` when any rule fires. Computed even off the pinned path (display only). */
   state: S5PinState;
   stale: boolean;
@@ -168,7 +190,16 @@ export function s5PinStatusForProject(db: Database, projectId: string): S5PinSta
     path: !reverted && pin ? "pinned" : "copy",
     optedIn,
     reverted,
-    pin: pin ? { id: pin.id, planHash: pin.plan_hash, pinnedAt: pin.pinned_at, pinnedBy: pin.pinned_by, reason: pin.reason, s5SimRunId: pin.s5_sim_run_id } : null,
+    pin: pin
+      ? {
+          id: pin.id,
+          planHash: pin.plan_hash,
+          pinnedAt: pin.pinned_at,
+          pinnedBy: pin.pinned_by,
+          reason: pin.reason,
+          s5SimRunId: pin.s5_sim_run_id,
+        }
+      : null,
     state,
     stale: state === "stale",
     reasons,
@@ -188,10 +219,14 @@ export function s5PinStatusForProject(db: Database, projectId: string): S5PinSta
       const pinned = getInvestmentSimulationRun(pin.opportunity_id, pin.s5_sim_run_id, db);
       if (pinned && pinned.status === "superseded") reasons.push("pinned_run_superseded");
     }
-  } catch { /* migration 0144/0146 pending: no run rules */ }
+  } catch {
+    /* migration 0144/0146 pending: no run rules */
+  }
   // Rule 3: the latest case of the project was generated against an older pin.
   const row = db
-    .query("SELECT note FROM valuation_simulation WHERE project_id = ? AND note LIKE '%s5_pin=%' ORDER BY created_at DESC, id DESC LIMIT 1")
+    .query(
+      "SELECT note FROM valuation_simulation WHERE project_id = ? AND note LIKE '%s5_pin=%' ORDER BY created_at DESC, id DESC LIMIT 1",
+    )
     .get(projectId) as { note: string | null } | null;
   const caseOn = s5PinFragmentOfNote(row?.note);
   if (caseOn && caseOn !== pin.id) reasons.push("case_on_older_pin");

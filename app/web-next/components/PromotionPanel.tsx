@@ -48,8 +48,16 @@ interface PromoteResult {
 // 권한 차이가 구현되지 않은 미구현 분류였다 — 구현된 차이만 노출한다.
 type ProjectRole = "lead" | "member";
 const ROLE_LABEL: Record<ProjectRole, string> = { lead: "리더", member: "팀원" };
-interface UserHit { user_id: string; display_name: string; role: string }
-interface TeamMember { userId: string; displayName: string; projectRole: ProjectRole }
+interface UserHit {
+  user_id: string;
+  display_name: string;
+  role: string;
+}
+interface TeamMember {
+  userId: string;
+  displayName: string;
+  projectRole: ProjectRole;
+}
 
 /** 트랙별 추진 진입 단계 — greenfield는 S5, brownfield는 S7 (flow.spec applicableTracks). */
 function finalStageOf(track: ProcessView["track"]): string | null {
@@ -132,7 +140,8 @@ export function PromotionPanel({
   useEffect(() => {
     const t = setTimeout(() => {
       setSearchBusy(true);
-      api.get<{ users: UserHit[] }>(`/api/users/lookup?q=${encodeURIComponent(query)}`)
+      api
+        .get<{ users: UserHit[] }>(`/api/users/lookup?q=${encodeURIComponent(query)}`)
         .then((r) => setHits(r.data.users))
         .catch(() => setHits([]))
         .finally(() => setSearchBusy(false));
@@ -145,9 +154,7 @@ export function PromotionPanel({
   const isViewer = me?.role === "viewer";
   const finalStageId = proc ? finalStageOf(proc.track) : null;
   const finalStage =
-    proc !== null && finalStageId !== null
-      ? proc.stages.find((s) => s.id === finalStageId)
-      : undefined;
+    proc !== null && finalStageId !== null ? proc.stages.find((s) => s.id === finalStageId) : undefined;
   // 준비 여부는 서버 평가의 캐리어 스코프 마커 한 곳에서 판정한다 — 트랙 최종
   // 단계 완료 + 미승격을 로컬에서 다시 유추하지 않는다 (단계 상태 이중 해석 방지).
   const ready = proc !== null && proc.carrierScopeFinished;
@@ -158,7 +165,10 @@ export function PromotionPanel({
   function addMember(hit: UserHit) {
     if (members.some((m) => m.userId === hit.user_id)) return;
     // 추가 배정되는 팀원은 항상 'member' — 리더는 추진자 본인뿐이다.
-    setMembers((prev) => [...prev, { userId: hit.user_id, displayName: hit.display_name || hit.user_id, projectRole: "member" }]);
+    setMembers((prev) => [
+      ...prev,
+      { userId: hit.user_id, displayName: hit.display_name || hit.user_id, projectRole: "member" },
+    ]);
   }
   function removeMember(userId: string) {
     setMembers((prev) => prev.filter((m) => m.userId !== userId));
@@ -173,15 +183,14 @@ export function PromotionPanel({
         setBusy(true);
         setError(null);
         try {
-          const r = await api.post<PromoteResult>(
-            `/api/opportunities/${encodeURIComponent(opportunityId)}/promote`,
-            {
-              needToKnowBasis: needToKnowBasis.trim(),
-              ...(origin ? { origin } : {}),
-              ...(projectName.trim() ? { project_name: projectName.trim() } : {}),
-              ...(members.length > 0 ? { members: members.map((m) => ({ userId: m.userId, projectRole: m.projectRole })) } : {}),
-            },
-          );
+          const r = await api.post<PromoteResult>(`/api/opportunities/${encodeURIComponent(opportunityId)}/promote`, {
+            needToKnowBasis: needToKnowBasis.trim(),
+            ...(origin ? { origin } : {}),
+            ...(projectName.trim() ? { project_name: projectName.trim() } : {}),
+            ...(members.length > 0
+              ? { members: members.map((m) => ({ userId: m.userId, projectRole: m.projectRole })) }
+              : {}),
+          });
           // 품평회 2026-10-22 잔여 #3 — 승격 직후 캐리어 캐시를 무효화해 레일의
           // "미승격/미적용" 표시가 하드 리로드 없이 갱신되게 한다.
           invalidateCarrierCaches(opportunityId, r.data.project_id);
@@ -205,7 +214,9 @@ export function PromotionPanel({
     return (
       <section aria-label="프로젝트로 추진" className="market-section">
         <div className="section-toolbar">
-          <span className="section-title"><h2>{heading ?? baseHeading}</h2></span>
+          <span className="section-title">
+            <h2>{heading ?? baseHeading}</h2>
+          </span>
           <span className="status-chip status-green">추진됨</span>
         </div>
         <p className="mb-0 text-[length:var(--fs-body)]">
@@ -250,8 +261,8 @@ export function PromotionPanel({
       {proc !== null && proc.track !== null && !ready && (
         <div className="mb-0 text-[length:var(--fs-caption)]">
           <p className="mt-0 mb-1">
-            트랙 최종 단계({proc.track === "brownfield" ? "S7 대상 선정" : "S5 역량 평가"})의 완료
-            요건이 아직 충족되지 않았습니다 — 충족 후 추진할 수 있습니다.
+            트랙 최종 단계({proc.track === "brownfield" ? "S7 대상 선정" : "S5 역량 평가"})의 완료 요건이 아직 충족되지
+            않았습니다 — 충족 후 추진할 수 있습니다.
           </p>
           {proc.blockers.length > 0 && (
             <ul className="sizing-note-list m-0">
@@ -266,7 +277,9 @@ export function PromotionPanel({
       {ready && (
         <form onSubmit={requestPromote} className="sizing-new-form mb-0" aria-label="프로젝트 추진">
           <label className="text-[length:var(--fs-caption)] w-full">
-            <span className="block mb-1">본인의 프로젝트 접근 필요 근거 * (need-to-know — 추진 사유가 아니라 멤버십 부여의 감사 근거입니다)</span>
+            <span className="block mb-1">
+              본인의 프로젝트 접근 필요 근거 * (need-to-know — 추진 사유가 아니라 멤버십 부여의 감사 근거입니다)
+            </span>
             <textarea
               value={needToKnowBasis}
               onChange={(e) => setNeedToKnowBasis(e.target.value)}
@@ -277,18 +290,17 @@ export function PromotionPanel({
               style={{ width: "100%" }}
             />
             <span className="block mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-              위 예비타당성 검토 게이트의 진행 근거(사업 판단)와는 별개입니다 — 이 프로젝트는 추진 즉시 접근이
-              차단된 상태로 시작되며(need-to-know 원칙), 여기 적은 내용은 &ldquo;왜 본인이 이 데이터를
-              봐야 하는가&rdquo;를 기록하는 접근 권한 부여 근거입니다. 아래에서 추가하는 팀원에게도
-              동일한 근거가 적용됩니다.
+              위 예비타당성 검토 게이트의 진행 근거(사업 판단)와는 별개입니다 — 이 프로젝트는 추진 즉시 접근이 차단된
+              상태로 시작되며(need-to-know 원칙), 여기 적은 내용은 &ldquo;왜 본인이 이 데이터를 봐야 하는가&rdquo;를
+              기록하는 접근 권한 부여 근거입니다. 아래에서 추가하는 팀원에게도 동일한 근거가 적용됩니다.
             </span>
           </label>
 
           <div className="sizing-grade-card mb-3">
             <h4 className="text-[length:var(--fs-caption)] mb-1">팀원 배정 (선택)</h4>
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-0 mb-2">
-              추가되는 팀원은 <b>팀원</b> 역할로 배정됩니다 — 프로젝트 데이터 열람·작성 권한(need-to-know 승인).
-              리더는 추진자 본인이며, 삭제·종료 등 관리 권한을 함께 갖습니다.
+              추가되는 팀원은 <b>팀원</b> 역할로 배정됩니다 — 프로젝트 데이터 열람·작성 권한(need-to-know 승인). 리더는
+              추진자 본인이며, 삭제·종료 등 관리 권한을 함께 갖습니다.
             </p>
             <div className="flex flex-wrap items-end gap-2 mb-2">
               <label className="text-[length:var(--fs-caption)]" style={{ flex: "1 1 14rem" }}>
@@ -301,15 +313,26 @@ export function PromotionPanel({
                 />
               </label>
             </div>
-            {searchBusy && <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">검색 중...</p>}
+            {searchBusy && (
+              <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">검색 중...</p>
+            )}
             {hits && hits.length > 0 && (
               <ul className="sizing-note-list mb-2">
-                {hits.filter((h) => h.user_id !== me?.userId).map((h) => (
-                  <li key={h.user_id} className="flex items-center justify-between gap-2 mb-1">
-                    <span>{h.display_name || h.user_id} <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">({h.user_id} · {h.role})</span></span>
-                    <button type="button" className="btn-ghost btn-sm shrink-0" onClick={() => addMember(h)}>추가</button>
-                  </li>
-                ))}
+                {hits
+                  .filter((h) => h.user_id !== me?.userId)
+                  .map((h) => (
+                    <li key={h.user_id} className="flex items-center justify-between gap-2 mb-1">
+                      <span>
+                        {h.display_name || h.user_id}{" "}
+                        <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                          ({h.user_id} · {h.role})
+                        </span>
+                      </span>
+                      <button type="button" className="btn-ghost btn-sm shrink-0" onClick={() => addMember(h)}>
+                        추가
+                      </button>
+                    </li>
+                  ))}
               </ul>
             )}
             {members.length > 0 && (
@@ -317,7 +340,15 @@ export function PromotionPanel({
                 {members.map((m) => (
                   <span key={m.userId} className="control-chip">
                     {m.displayName} · {ROLE_LABEL[m.projectRole]}
-                    <button type="button" className="btn-ghost btn-sm" aria-label={`${m.displayName} 제거`} onClick={() => removeMember(m.userId)} style={{ marginLeft: 6 }}>✕</button>
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
+                      aria-label={`${m.displayName} 제거`}
+                      onClick={() => removeMember(m.userId)}
+                      style={{ marginLeft: 6 }}
+                    >
+                      ✕
+                    </button>
                   </span>
                 ))}
               </div>

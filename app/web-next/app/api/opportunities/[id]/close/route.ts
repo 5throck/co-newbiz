@@ -6,7 +6,11 @@
 //        learningCapture?}; closed_by is the session user. 409 names the
 //        missing record.
 import { getDb } from "../../../../../../../db/client.ts";
-import { ClosureError, closeEntity, getClosurePreconditions } from "../../../../../../../db/repositories/closure.repository.ts";
+import {
+  ClosureError,
+  closeEntity,
+  getClosurePreconditions,
+} from "../../../../../../../db/repositories/closure.repository.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { AGENT_IDS, closureErrorResponse, parseCloseBody } from "../../../../../lib/closure-http.ts";
 import { notFound, ok } from "../../../../../lib/envelope.ts";
@@ -14,7 +18,10 @@ import { notFound, ok } from "../../../../../lib/envelope.ts";
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  { const denied = requireBusinessActor(auth.auth, "read"); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(auth.auth, "read");
+    if (denied) return denied;
+  }
   const { id } = await params;
   if (!getDb().query("SELECT id FROM opportunity WHERE id = ?").get(id)) return notFound();
   return ok(getClosurePreconditions("opportunity", id, { agentIds: AGENT_IDS }));
@@ -23,7 +30,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  { const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Opportunity closure requires the analyst role." }); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(auth.auth, "write", {
+      viewerMessage: "Opportunity closure requires the analyst role.",
+    });
+    if (denied) return denied;
+  }
   const { id } = await params;
   const parsed = parseCloseBody(await request.json().catch(() => null), "opportunity");
   if ("response" in parsed) return parsed.response;

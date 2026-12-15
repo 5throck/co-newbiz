@@ -24,7 +24,10 @@ export interface ItemDisplay {
 export function ddItemDisplay(state: StoredItemState | null | undefined): ItemDisplay {
   if (!state) return { status: "pending", judged: false, byline: null };
   const judged = state.status !== "pending";
-  const byline = judged && state.assessed_by ? `${state.assessed_by}${state.assessed_at ? ` · ${state.assessed_at.slice(0, 10)}` : ""}` : null;
+  const byline =
+    judged && state.assessed_by
+      ? `${state.assessed_by}${state.assessed_at ? ` · ${state.assessed_at.slice(0, 10)}` : ""}`
+      : null;
   return { status: state.status, judged, byline };
 }
 

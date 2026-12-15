@@ -4,7 +4,9 @@
 import { revokeOverrideHandler } from "../../../../../../../lib/kill-override-http.ts";
 import { route } from "../../../../../../../lib/route.ts";
 
-export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string; overrideId: string }> }) => {
-  const p = await params;
-  return revokeOverrideHandler(request, "opportunity", p.id, p.overrideId);
-});
+export const POST = route(
+  async (request: Request, { params }: { params: Promise<{ id: string; overrideId: string }> }) => {
+    const p = await params;
+    return revokeOverrideHandler(request, "opportunity", p.id, p.overrideId);
+  },
+);

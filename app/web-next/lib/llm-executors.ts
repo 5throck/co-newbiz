@@ -54,7 +54,10 @@ export function makeLlmBusinessCaseExecutor(): BusinessCaseStepExecutor {
       const prose = await complete(
         [
           systemMessage("s8.business_case_prose"),
-          { role: "user", content: `단계/역할: ${BC_STEP_ROLE[step]}\n시나리오: ${ctx.scenario}\n\n[확정 수치 블록]\n${deterministic}` },
+          {
+            role: "user",
+            content: `단계/역할: ${BC_STEP_ROLE[step]}\n시나리오: ${ctx.scenario}\n\n[확정 수치 블록]\n${deterministic}`,
+          },
         ],
         { temperature: 0.4, maxTokens: 800, agent: promptAgent("s8.business_case_prose", { key: BC_AGENT_KEY[step] }) },
       );
@@ -82,9 +85,15 @@ export function parseDrafts(raw: string): TailorItemDraft[] {
   if (!Array.isArray(parsed)) return [];
   const drafts: TailorItemDraft[] = [];
   for (const item of parsed) {
-    const label = typeof (item as { item_label?: unknown }).item_label === "string" ? (item as { item_label: string }).item_label.trim() : "";
+    const label =
+      typeof (item as { item_label?: unknown }).item_label === "string"
+        ? (item as { item_label: string }).item_label.trim()
+        : "";
     if (!label) continue; // never persist an empty proposal
-    const rationale = typeof (item as { rationale?: unknown }).rationale === "string" ? (item as { rationale: string }).rationale.trim() : "";
+    const rationale =
+      typeof (item as { rationale?: unknown }).rationale === "string"
+        ? (item as { rationale: string }).rationale.trim()
+        : "";
     drafts.push({
       itemLabel: label.slice(0, 500),
       rationale: rationale.slice(0, 2000),
@@ -100,13 +109,11 @@ export function makeLlmDdTailorExecutor(): DdTailorExecutor {
   return async (domain, ctx) => {
     if (!isLlmConfigured()) throw llmUnavailable();
     const userPrompt = `도메인: ${domain}\n산업: ${ctx.industry}\n프로젝트: ${ctx.projectId}`;
-    const raw = await complete(
-      [
-        systemMessage("s9.dd_tailor"),
-        { role: "user", content: userPrompt },
-      ],
-      { temperature: 0.4, maxTokens: 1400, agent: promptAgent("s9.dd_tailor") },
-    );
+    const raw = await complete([systemMessage("s9.dd_tailor"), { role: "user", content: userPrompt }], {
+      temperature: 0.4,
+      maxTokens: 1400,
+      agent: promptAgent("s9.dd_tailor"),
+    });
     let drafts = parseDrafts(raw);
     if (drafts.length === 0) throw new Error("LLM tailor 응답을 항목 배열로 해석하지 못했습니다.");
     // 2026-10-19 decider report ("산업 맞춤 제안이 영어로 작성"): the model ignored the
@@ -144,10 +151,15 @@ export function makeLlmDdTailorExecutor(): DdTailorExecutor {
       for (let attempt = 1; attempt <= 2; attempt++) {
         const repaired = await repairOnce(rejectedText, attempt);
         if (repaired.length === 0) throw new Error("LLM tailor 재시도 응답을 항목 배열로 해석하지 못했습니다.");
-        if (repaired.every(labelKorean)) { drafts = repaired; break; }
+        if (repaired.every(labelKorean)) {
+          drafts = repaired;
+          break;
+        }
         rejectedText = JSON.stringify(repaired.map((d) => ({ item_label: d.itemLabel, rationale: d.rationale })));
         if (attempt === 2 && !repaired.every(labelKorean)) {
-          throw new Error("LLM tailor 응답이 두 번의 재시도 후에도 한국어로 작성되지 않았습니다 — 다시 생성을 실행하세요.");
+          throw new Error(
+            "LLM tailor 응답이 두 번의 재시도 후에도 한국어로 작성되지 않았습니다 — 다시 생성을 실행하세요.",
+          );
         }
       }
     }

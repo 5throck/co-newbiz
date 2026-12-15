@@ -227,6 +227,8 @@ export function SynergyShortlistTab({ ctx, p }: { ctx: SynergyResultState; p: Sy
     <>{tab === "shortlist" && (
             <div className="text-[length:var(--fs-body)]">
               <h3 className="sizing-step-title text-[length:var(--fs-body)]">{t("keyReviewAreasSelectionResults")}</h3>
+              {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
+              {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
               <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
               <table className="data-table list-table table-fixed-pct tmin-56" aria-label={tc("keyReviewAreas")}>
                 <caption className="sr-only">{tc("keyReviewAreas")}</caption>

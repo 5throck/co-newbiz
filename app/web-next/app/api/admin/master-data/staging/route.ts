@@ -28,7 +28,8 @@ export async function POST(request: Request) {
   if (adminCheck) return adminCheck;
   const ctx = auth.auth;
   const body = (await request.json().catch(() => null)) as {
-    id?: string; action?: "map" | "reject";
+    id?: string;
+    action?: "map" | "reject";
   } | null;
   if (!body?.id || !body?.action) {
     return badRequest("invalid_request", "id and action (map|reject) are required.");

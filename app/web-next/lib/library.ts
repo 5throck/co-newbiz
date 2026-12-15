@@ -10,7 +10,17 @@ import {
   LIBRARY_WORKSPACE_OVERLAY,
 } from "./library.generated.ts";
 
-export type LibraryCategory = "checklist" | "manual" | "policy" | "procedure" | "reference" | "template" | "design" | "dd" | "runbook" | "guideline";
+export type LibraryCategory =
+  | "checklist"
+  | "manual"
+  | "policy"
+  | "procedure"
+  | "reference"
+  | "template"
+  | "design"
+  | "dd"
+  | "runbook"
+  | "guideline";
 
 export interface LibraryDocSummary {
   id: string;
@@ -30,7 +40,18 @@ export interface LibraryDocContent extends LibraryDocSummary {
   content: string;
 }
 
-const CATEGORIES: LibraryCategory[] = ["checklist", "manual", "policy", "procedure", "reference", "template", "design", "dd", "runbook", "guideline"];
+const CATEGORIES: LibraryCategory[] = [
+  "checklist",
+  "manual",
+  "policy",
+  "procedure",
+  "reference",
+  "template",
+  "design",
+  "dd",
+  "runbook",
+  "guideline",
+];
 
 export function listLibrary(): LibraryDocSummary[] {
   return [...LIBRARY_DOCS];

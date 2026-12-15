@@ -32,32 +32,62 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // ADR-0176 slice 3: S5 investment-simulation consumption / staleness of the latest s5_plan case.
   // Informational only - never blocks generation, a gate or a grade.
   let s5Sim = null;
-  try { s5Sim = s5SimStatusForProject(getDb(), id); } catch { /* migration pending: omit */ }
-  const track = (getDb().query("SELECT track FROM md_project WHERE id = ?").get(id) as { track: string | null } | undefined)?.track ?? null;
+  try {
+    s5Sim = s5SimStatusForProject(getDb(), id);
+  } catch {
+    /* migration pending: omit */
+  }
+  const track =
+    (getDb().query("SELECT track FROM md_project WHERE id = ?").get(id) as { track: string | null } | undefined)
+      ?.track ?? null;
   // ADR-0178 slice 0: S5 pin state (copy path vs pinned reference, stale rules). Green Field only;
   // informational - never blocks generation, a gate or a grade.
   let s5Pin = null;
   if (track === "greenfield") {
-    try { s5Pin = s5PinStatusForProject(getDb(), id); } catch { /* migration pending: omit */ }
+    try {
+      s5Pin = s5PinStatusForProject(getDb(), id);
+    } catch {
+      /* migration pending: omit */
+    }
   }
   // S8 `S5 연결` block: S5 simulation run state + the run S8 draws from (Green Field only, informational).
   let s5Connect = null;
   if (track === "greenfield") {
-    try { s5Connect = s5ConnectViewForProject(getDb(), id); } catch { /* migration pending: omit */ }
+    try {
+      s5Connect = s5ConnectViewForProject(getDb(), id);
+    } catch {
+      /* migration pending: omit */
+    }
   }
   // ADR-0179 slice 2: anchor scope-compatibility flag — the read model's live
   // truth next to the anchor (generator notes hold what a run used; the two
   // can legitimately disagree right after a scope fix, design §5.2). Additive
   // display field; never blocks generation, a gate or a grade.
   let anchorScope = null;
-  try { anchorScope = resolveAnchorScopeFlag(getDb(), id); } catch { /* omit on read failure */ }
-  return ok({ params: resolved, s5_sim: s5Sim, s5_pin: s5Pin, s5_connect: s5Connect, track, s5_pin_capex_total_krw_m: track === "greenfield" ? pinnedPlanCapexTotal(getDb(), id) : null, anchor_scope: anchorScope }, 200);
+  try {
+    anchorScope = resolveAnchorScopeFlag(getDb(), id);
+  } catch {
+    /* omit on read failure */
+  }
+  return ok(
+    {
+      params: resolved,
+      s5_sim: s5Sim,
+      s5_pin: s5Pin,
+      s5_connect: s5Connect,
+      track,
+      s5_pin_capex_total_krw_m: track === "greenfield" ? pinnedPlanCapexTotal(getDb(), id) : null,
+      anchor_scope: anchorScope,
+    },
+    200,
+  );
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Confirming parameters requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Confirming parameters requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
@@ -70,7 +100,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!rationale) return badRequest("invalid_request", "Confirming parameters requires a rationale.");
   const raw = body?.params ?? {};
   if (Object.keys(raw).some((k) => k.replace(/^bc\./, "").startsWith("acquisition_ev_revenue_band"))) {
-    return badRequest("invalid_request", "EV/Revenue bands can only be confirmed via the human-only path (business-case/ev-band).");
+    return badRequest(
+      "invalid_request",
+      "EV/Revenue bands can only be confirmed via the human-only path (business-case/ev-band).",
+    );
   }
   // ADR-0178: switching a project to the pinned S5 reference is a person's opt-in - never an agent's.
   if (raw["s5_source"] !== undefined && raw["s5_source"] !== null && raw["s5_source"] !== "" && currentPrincipal()) {
@@ -79,11 +112,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // ADR-0178 slice 2 (s5_pnl): switching to the plan P&L basis is a person's act too, and it is
   // Green Field + pinned-path only (OD-5/OD-6). Checked before the other field validations.
   if (raw["investment_basis"] !== undefined && raw["investment_basis"] !== null && raw["investment_basis"] !== "") {
-    const nb = typeof raw["investment_basis"] === "number" ? investmentBasisOfCode(raw["investment_basis"] as number) : String(raw["investment_basis"]);
+    const nb =
+      typeof raw["investment_basis"] === "number"
+        ? investmentBasisOfCode(raw["investment_basis"] as number)
+        : String(raw["investment_basis"]);
     if (nb === "s5_pnl") {
-      if (currentPrincipal()) return forbidden("human_only", "Only a human can confirm the switch to the s5_pnl basis (boundary #2).");
-      const proj = getDb().query("SELECT track FROM md_project WHERE id = ?").get(id) as { track: string | null } | undefined;
-      if (proj?.track !== "greenfield") return badRequest("invalid_request", "The s5_pnl basis is available only for Green Field projects (OD-5).");
+      if (currentPrincipal())
+        return forbidden("human_only", "Only a human can confirm the switch to the s5_pnl basis (boundary #2).");
+      const proj = getDb().query("SELECT track FROM md_project WHERE id = ?").get(id) as
+        | { track: string | null }
+        | undefined;
+      if (proj?.track !== "greenfield")
+        return badRequest("invalid_request", "The s5_pnl basis is available only for Green Field projects (OD-5).");
       if (!getCurrentS5PlanPin(getDb(), id) || !resolveS5InvestmentPlan(getDb(), id)) {
         return badRequest("invalid_request", "The s5_pnl basis requires a pinned S5 reference (OD-6).");
       }
@@ -115,7 +155,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         const v = raw["investment_basis"];
         if (v === undefined || v === null || v === "") return undefined;
         if (typeof v === "number") {
-          if (!Number.isInteger(v) || v < 0 || v > 3) throw new Error("investment_basis는 0, 1, 2, 3 중 하나의 정수여야 합니다.");
+          if (!Number.isInteger(v) || v < 0 || v > 3)
+            throw new Error("investment_basis는 0, 1, 2, 3 중 하나의 정수여야 합니다.");
           return investmentBasisOfCode(v);
         }
         if (typeof v === "string" && v in INVESTMENT_BASIS_CODES) return v as InvestmentBasis;
@@ -128,9 +169,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         const n = Number(v);
         if (n !== 0 && n !== 1) throw new Error("s5_source는 0(복사본) 또는 1(고정 참조)이어야 합니다.");
         if (n === 1) {
-          const proj = getDb().query("SELECT track FROM md_project WHERE id = ?").get(id) as { track: string | null } | undefined;
-          if (proj?.track !== "greenfield") throw new Error("S5 고정 참조는 Green Field 프로젝트에서만 사용할 수 있습니다.");
-          if (!getCurrentS5PlanPin(getDb(), id)) throw new Error("고정된 S5 참조가 없습니다 — 먼저 S5 고정 참조를 만드세요.");
+          const proj = getDb().query("SELECT track FROM md_project WHERE id = ?").get(id) as
+            | { track: string | null }
+            | undefined;
+          if (proj?.track !== "greenfield")
+            throw new Error("S5 고정 참조는 Green Field 프로젝트에서만 사용할 수 있습니다.");
+          if (!getCurrentS5PlanPin(getDb(), id))
+            throw new Error("고정된 S5 참조가 없습니다 — 먼저 S5 고정 참조를 만드세요.");
         }
         return n as 0 | 1;
       })(),
@@ -156,7 +201,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       referenceClassKey: typeof body?.reference_class_key === "string" ? body.reference_class_key : null,
     });
     return ok(
-      { written: result.written, run_id: result.run_id, warnings: result.warnings, params: resolveBusinessCaseParams(getDb(), id) },
+      {
+        written: result.written,
+        run_id: result.run_id,
+        warnings: result.warnings,
+        params: resolveBusinessCaseParams(getDb(), id),
+      },
       201,
       { written_count: String(result.written.length), warning_count: String(result.warnings.length) },
     );

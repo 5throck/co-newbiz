@@ -9,24 +9,71 @@ import type { GroupRow, GroupDetail, Profile } from "./types.ts";
 import { evidenceBody, evidenceFromProfile, type EvidenceDraft } from "./profile-evidence.ts";
 import { useTranslations } from "next-intl";
 
-export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & ReturnType<typeof useOurCompetitors>) {const t = useTranslations("components.ourCompany.useOurGroups"); const tc = useTranslations("common");
-  const { urlSync, router, setLocalMember, setOpenMember, profiles, openMember, setSynergyLink, searchParams, localMember, setGroups, setError, setSelectedGroup, selectedGroup, setProfiles, groupName, busy, setBusy, setGroupName, setShowGroupForm, memberForm, dartSearching, setDartSearching, setDartResults, groupNameDraft, setEditGroupName, confirm, setMemberForm, setShowMemberForm, setEditMember, editMember, savingMember, setSavingMember, savingRole, setSavingRole, setUploadingMember, setUploadedNames, setProfileTab, setS1Requests } = prev;
- const [loadingGroupId, setLoadingGroupId] = useState<string | null>(null);
- // 분석가 제공 근거 입력(주소·메모) — 멤버별 초안. 없으면 마지막 저장 버전의 입력을 재사용한다.
- const [evidenceDrafts, setEvidenceDrafts] = useState<Record<string, EvidenceDraft>>({});
- const [profileVersions, setProfileVersions] = useState<Record<string, Array<{ version_no: number; source_ref: string | null; created_by: string; created_at: string }>>>({});
- const [editBusy, setEditBusy] = useState(false);
- const setEvidenceDraft = (memberId: string, draft: EvidenceDraft) => setEvidenceDrafts((p) => ({ ...p, [memberId]: draft }));
- // 리포트 차트 테마 — 훅은 최상위에서 1회만 호출
+export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & ReturnType<typeof useOurCompetitors>) {
+  const t = useTranslations("components.ourCompany.useOurGroups");
+  const tc = useTranslations("common");
+  const {
+    urlSync,
+    router,
+    setLocalMember,
+    setOpenMember,
+    profiles,
+    openMember,
+    setSynergyLink,
+    searchParams,
+    localMember,
+    setGroups,
+    setError,
+    setSelectedGroup,
+    selectedGroup,
+    setProfiles,
+    groupName,
+    busy,
+    setBusy,
+    setGroupName,
+    setShowGroupForm,
+    memberForm,
+    dartSearching,
+    setDartSearching,
+    setDartResults,
+    groupNameDraft,
+    setEditGroupName,
+    confirm,
+    setMemberForm,
+    setShowMemberForm,
+    setEditMember,
+    editMember,
+    savingMember,
+    setSavingMember,
+    savingRole,
+    setSavingRole,
+    setUploadingMember,
+    setUploadedNames,
+    setProfileTab,
+    setS1Requests,
+  } = prev;
+  const [loadingGroupId, setLoadingGroupId] = useState<string | null>(null);
+  // 분석가 제공 근거 입력(주소·메모) — 멤버별 초안. 없으면 마지막 저장 버전의 입력을 재사용한다.
+  const [evidenceDrafts, setEvidenceDrafts] = useState<Record<string, EvidenceDraft>>({});
+  const [profileVersions, setProfileVersions] = useState<
+    Record<string, Array<{ version_no: number; source_ref: string | null; created_by: string; created_at: string }>>
+  >({});
+  const [editBusy, setEditBusy] = useState(false);
+  const setEvidenceDraft = (memberId: string, draft: EvidenceDraft) =>
+    setEvidenceDrafts((p) => ({ ...p, [memberId]: draft }));
+  // 리포트 차트 테마 — 훅은 최상위에서 1회만 호출
 
   // 시너지 정합성과 동일한 선택→상세 흐름: ?member=<id> 가 상태의 유일한 원본
-  const openDetail = useCallback((memberId: string) => {
-    if (urlSync) router.replace(`/our-company?member=${encodeURIComponent(memberId)}`);
-    else setLocalMember(memberId);
-    setOpenMember(memberId);
-    if (!profiles[memberId] || profiles[memberId] === "loading") void loadProfile(memberId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlSync, router, loadProfile]);
+  const openDetail = useCallback(
+    (memberId: string) => {
+      if (urlSync) router.replace(`/our-company?member=${encodeURIComponent(memberId)}`);
+      else setLocalMember(memberId);
+      setOpenMember(memberId);
+      if (!profiles[memberId] || profiles[memberId] === "loading") void loadProfile(memberId);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    },
+    [urlSync, router, loadProfile],
+  );
 
   const backToList = useCallback(() => {
     if (urlSync) router.replace("/our-company");
@@ -39,8 +86,16 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
   useEffect(() => {
     if (!openMember) return;
     setSynergyLink({ analysisId: null, checked: false });
-    api.get<{ analyses: Array<{ id: string; member_id?: string | null; group_id?: string | null }> }>("/api/synergy/analyses")
-      .then((r) => setSynergyLink({ analysisId: r.data.analyses.find((a) => a.member_id === openMember)?.id ?? null, checked: true }))
+    api
+      .get<{ analyses: Array<{ id: string; member_id?: string | null; group_id?: string | null }> }>(
+        "/api/synergy/analyses",
+      )
+      .then((r) =>
+        setSynergyLink({
+          analysisId: r.data.analyses.find((a) => a.member_id === openMember)?.id ?? null,
+          checked: true,
+        }),
+      )
       .catch(() => setSynergyLink({ analysisId: null, checked: true }));
   }, [openMember]);
 
@@ -54,31 +109,48 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
   }, [memberIdParam]);
 
   const loadGroups = useCallback(() => {
-    api.get<{ groups: GroupRow[] }>("/api/our-company/groups").then((r) => setGroups(r.data.groups)).catch((e) => setError(e instanceof Error ? e.message : tc("errors.loadFailed")));
+    api
+      .get<{ groups: GroupRow[] }>("/api/our-company/groups")
+      .then((r) => setGroups(r.data.groups))
+      .catch((e) => setError(e instanceof Error ? e.message : tc("errors.loadFailed")));
   }, []);
 
   const loadGroup = useCallback((id: string) => {
     setLoadingGroupId(id);
-    api.get<GroupDetail>(`/api/our-company/groups/${encodeURIComponent(id)}`).then((r) => setSelectedGroup(r.data)).catch((e) => setError(e instanceof Error ? e.message : t("failedToLoadGroups"))).finally(() => setLoadingGroupId((cur) => (cur === id ? null : cur)));
+    api
+      .get<GroupDetail>(`/api/our-company/groups/${encodeURIComponent(id)}`)
+      .then((r) => setSelectedGroup(r.data))
+      .catch((e) => setError(e instanceof Error ? e.message : t("failedToLoadGroups")))
+      .finally(() => setLoadingGroupId((cur) => (cur === id ? null : cur)));
   }, []);
 
-  useEffect(() => { loadGroups(); }, [loadGroups]);
+  useEffect(() => {
+    loadGroups();
+  }, [loadGroups]);
 
   // 열려있는 계열사 프로파일 폴링 — 분석 완료 시 자동 반영, 실패 시 사용자에게 보고
   useEffect(() => {
     if (!selectedGroup || !openMember) return;
     const timer = setInterval(async () => {
       try {
-        const r = await api.get<{ profile: Profile | null; status: string; error?: string }>(`/api/our-company/members/${openMember}/profile`);
+        const r = await api.get<{ profile: Profile | null; status: string; error?: string }>(
+          `/api/our-company/members/${openMember}/profile`,
+        );
         if (r.data.status === "completed" && r.data.profile) {
           setProfiles((prev) => ({ ...prev, [openMember]: r.data.profile! }));
           loadGroup(selectedGroup.group.id);
         } else if (r.data.status === "failed") {
           // 파이프라인이 죽으면 version이 생기지 않는다 — 실패를 보고하지 않으면 "분석 중..."에 영구 머문다.
           setError(t("analysisFailedP1Run", { p1: r.data.error ?? t("unknownError") }));
-          setProfiles((prev) => { const n = { ...prev }; delete n[openMember]; return n; });
+          setProfiles((prev) => {
+            const n = { ...prev };
+            delete n[openMember];
+            return n;
+          });
         }
-      } catch { /* 다음 폴링에서 재시도 */ }
+      } catch {
+        /* 다음 폴링에서 재시도 */
+      }
     }, 4000);
     return () => clearInterval(timer);
   }, [selectedGroup, openMember, loadGroup]);
@@ -86,10 +158,12 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
   async function createGroup(e: React.FormEvent) {
     e.preventDefault();
     if (!groupName.trim() || busy) return;
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     try {
       const res = await api.post<{ id: string }>("/api/our-company/groups", { name: groupName.trim() });
-      setGroupName(""); setShowGroupForm(false);
+      setGroupName("");
+      setShowGroupForm(false);
       loadGroups();
       loadGroup(res.data.id);
     } catch (err) {
@@ -105,7 +179,16 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
     setDartSearching(true);
     setError(null);
     try {
-      const res = await api.get<{ configured: boolean; results: Array<{ corp_code: string; corp_name: string; source?: "dart" | "local" | "web"; validated?: boolean | null }>; error?: string }>(`/api/synergy/dart-search?q=${encodeURIComponent(q)}`);
+      const res = await api.get<{
+        configured: boolean;
+        results: Array<{
+          corp_code: string;
+          corp_name: string;
+          source?: "dart" | "local" | "web";
+          validated?: boolean | null;
+        }>;
+        error?: string;
+      }>(`/api/synergy/dart-search?q=${encodeURIComponent(q)}`);
       setDartResults(res.data.results);
       if (!res.data.configured) setError(t("theDartApiKeyIs"));
       else if (res.data.error) setError(res.data.error);
@@ -120,7 +203,8 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
 
   async function saveGroupName() {
     if (!selectedGroup || !groupNameDraft.trim() || busy) return;
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     try {
       await api.patch(`/api/our-company/groups/${selectedGroup.group.id}`, { name: groupNameDraft.trim() });
       setEditGroupName(false);
@@ -137,14 +221,10 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
     if (!selectedGroup || !memberForm.company_name.trim() || busy) return;
     // DART 미입력 경고 — 상장·외감 계열사는 DART 고유번호 확인 권장, 비상장은 확인 후 등록
     if (!memberForm.dart_corp_code.trim()) {
-      confirm(
-        t("p1IsMissingItsDart", { p1: memberForm.company_name.trim() }),
-        () => void doAddMember(),
-        {
-          body: t("findTheDartIdWith"),
-          confirmLabel: tc("register"),
-        },
-      );
+      confirm(t("p1IsMissingItsDart", { p1: memberForm.company_name.trim() }), () => void doAddMember(), {
+        body: t("findTheDartIdWith"),
+        confirmLabel: tc("register"),
+      });
       return;
     }
     void doAddMember();
@@ -152,7 +232,8 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
 
   async function doAddMember() {
     if (!selectedGroup || !memberForm.company_name.trim() || busy) return;
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     try {
       await api.post(`/api/our-company/groups/${selectedGroup.group.id}/members`, {
         company_name: memberForm.company_name.trim(),
@@ -210,7 +291,10 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
   async function saveMemberEdit() {
     if (!selectedGroup || !editMember || savingMember) return;
     const name = editMember.name.trim();
-    if (!name) { setError(t("theCompanyNameIsRequired")); return; }
+    if (!name) {
+      setError(t("theCompanyNameIsRequired"));
+      return;
+    }
     setSavingMember(true);
     setError(null);
     try {
@@ -282,18 +366,33 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
       }
       setError(err instanceof Error ? err.message : tc("analysisStartFailed"));
       // 시작 실패 시 loading 상태를 지우지 않으면 버튼이 "분석 중..."에 영구 머문다.
-      setProfiles((prev) => { const n = { ...prev }; delete n[memberId]; return n; });
+      setProfiles((prev) => {
+        const n = { ...prev };
+        delete n[memberId];
+        return n;
+      });
     }
   }
 
   async function loadProfile(memberId: string) {
     setProfiles((prev) => ({ ...prev, [memberId]: "loading" }));
     try {
-      const r = await api.get<{ profile: Profile | null; versions?: Array<{ version_no: number; source_ref: string | null; created_by: string; created_at: string }>; status: string }>(`/api/our-company/members/${memberId}/profile`);
+      const r = await api.get<{
+        profile: Profile | null;
+        versions?: Array<{ version_no: number; source_ref: string | null; created_by: string; created_at: string }>;
+        status: string;
+      }>(`/api/our-company/members/${memberId}/profile`);
       if (r.data.versions) setProfileVersions((prev) => ({ ...prev, [memberId]: r.data.versions! }));
       if (r.data.profile) setProfiles((prev) => ({ ...prev, [memberId]: r.data.profile! }));
-      else setProfiles((prev) => { const n = { ...prev }; delete n[memberId]; return n; });
-    } catch { /* 프로파일 없음 */ }
+      else
+        setProfiles((prev) => {
+          const n = { ...prev };
+          delete n[memberId];
+          return n;
+        });
+    } catch {
+      /* 프로파일 없음 */
+    }
   }
 
   // 분석가 편집(출처 추가·필드 수정) — 사람이 직접 하는 변경이며 새 버전으로 저장된다(ADR-0172 개정 4).
@@ -303,7 +402,10 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
     setError(null);
     try {
       await call();
-      const r = await api.get<{ profile: Profile | null; versions?: Array<{ version_no: number; source_ref: string | null; created_by: string; created_at: string }> }>(`/api/our-company/members/${memberId}/profile`);
+      const r = await api.get<{
+        profile: Profile | null;
+        versions?: Array<{ version_no: number; source_ref: string | null; created_by: string; created_at: string }>;
+      }>(`/api/our-company/members/${memberId}/profile`);
       if (r.data.profile) setProfiles((prev) => ({ ...prev, [memberId]: r.data.profile! }));
       if (r.data.versions) setProfileVersions((prev) => ({ ...prev, [memberId]: r.data.versions! }));
       return true;
@@ -316,8 +418,14 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
   }
   const addManualSource = (memberId: string, input: { url: string; title: string; excerpt: string }) =>
     runProfileEdit(memberId, () => api.post(`/api/our-company/members/${memberId}/profile/sources`, input));
-  const updateManualSource = (memberId: string, sourceId: string, input: { url: string; title: string; excerpt: string }) =>
-    runProfileEdit(memberId, () => api.patch(`/api/our-company/members/${memberId}/profile/sources/${sourceId}`, input));
+  const updateManualSource = (
+    memberId: string,
+    sourceId: string,
+    input: { url: string; title: string; excerpt: string },
+  ) =>
+    runProfileEdit(memberId, () =>
+      api.patch(`/api/our-company/members/${memberId}/profile/sources/${sourceId}`, input),
+    );
   const removeManualSource = (memberId: string, sourceId: string) =>
     runProfileEdit(memberId, () => api.delete(`/api/our-company/members/${memberId}/profile/sources/${sourceId}`));
   const saveFieldOverrides = (memberId: string, input: Record<string, unknown>) =>
@@ -329,16 +437,50 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
     setS1Requests((prev) => ({ ...prev, [industry]: { status: "creating" } }));
     setError(null);
     try {
-      const r = await api.post<{ analysis_id: string; reused: boolean }>("/api/market-overview/analyses", { name_ko: industry });
-      const industryId = await api.get<{ industries: Array<{ id: string; name_ko: string }> }>("/api/market-overview")
+      const r = await api.post<{ analysis_id: string; reused: boolean }>("/api/market-overview/analyses", {
+        name_ko: industry,
+      });
+      const industryId = await api
+        .get<{ industries: Array<{ id: string; name_ko: string }> }>("/api/market-overview")
         .then((res) => res.data.industries.find((i) => i.name_ko === industry)?.id);
       setS1Requests((prev) => ({ ...prev, [industry]: { status: "created", industryId } }));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("failedToRequestS1Analysis"));
-      setS1Requests((prev) => { const n = { ...prev }; delete n[industry]; return n; });
+      setS1Requests((prev) => {
+        const n = { ...prev };
+        delete n[industry];
+        return n;
+      });
     }
   }
-  return { loadingGroupId, evidenceDrafts, setEvidenceDraft, profileVersions, editBusy, addManualSource, updateManualSource, removeManualSource, saveFieldOverrides, createGroup, backToList, loadGroup, saveGroupName, removeGroup, addMember, searchMemberDart, saveMemberEdit, openDetail, updateMemberRole, analyzeMember, startMemberEdit, uploadMemberFile, removeMember, requestS1Analysis };
+  return {
+    loadingGroupId,
+    evidenceDrafts,
+    setEvidenceDraft,
+    profileVersions,
+    editBusy,
+    addManualSource,
+    updateManualSource,
+    removeManualSource,
+    saveFieldOverrides,
+    createGroup,
+    backToList,
+    loadGroup,
+    saveGroupName,
+    removeGroup,
+    addMember,
+    searchMemberDart,
+    saveMemberEdit,
+    openDetail,
+    updateMemberRole,
+    analyzeMember,
+    startMemberEdit,
+    uploadMemberFile,
+    removeMember,
+    requestS1Analysis,
+  };
 }
 
-export type OurCompanyStageState = ReturnType<typeof useOurCompanyBase> & ReturnType<typeof useOurCompetitors> & ReturnType<typeof useOurGroups>;
+export type OurCompanyStageState = ReturnType<typeof useOurCompanyBase> &
+  ReturnType<typeof useOurCompetitors> &
+  ReturnType<typeof useOurGroups>;

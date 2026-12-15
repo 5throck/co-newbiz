@@ -18,7 +18,9 @@ console.log(`DART 구성: ${isDartConfigured()}`);
 console.log("고유번호 전체 덤프 강제 갱신을 시도합니다…");
 
 const meta = await searchCorpCodesWithMeta("삼성전자", 3); // 덤프 로드 트리거 + 정상성 검증용 프로브
-console.log(`프로브(삼성전자 직접 검색): ${meta.results.length > 0 ? `성공 — ${meta.results.map((r) => `${r.corp_name}/${r.corp_code}`).join(", ")}` : `실패(${meta.error ?? "무응답"})`}`);
+console.log(
+  `프로브(삼성전자 직접 검색): ${meta.results.length > 0 ? `성공 — ${meta.results.map((r) => `${r.corp_name}/${r.corp_code}`).join(", ")}` : `실패(${meta.error ?? "무응답"})`}`,
+);
 
 const { readFileSync, existsSync, statSync } = await import("node:fs");
 const candidates = [
@@ -27,7 +29,11 @@ const candidates = [
 ];
 const cachePath = candidates.find((c) => existsSync(c));
 if (cachePath) {
-  const parsed = JSON.parse(readFileSync(cachePath, "utf-8")) as { fetched_at: string; row_count?: number; rows: unknown[] };
+  const parsed = JSON.parse(readFileSync(cachePath, "utf-8")) as {
+    fetched_at: string;
+    row_count?: number;
+    rows: unknown[];
+  };
   console.log(`캐시: ${cachePath}`);
   console.log(`  갱신 시각: ${parsed.fetched_at} · 행 수: ${parsed.row_count ?? parsed.rows.length}`);
 } else {

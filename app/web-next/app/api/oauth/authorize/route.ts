@@ -12,7 +12,10 @@
 // sent to redirect_uri (no open redirect).
 import { getDb } from "../../../../../../db/client.ts";
 import {
-  allowedScopesForRole, issueAuthorizationCode, validateAuthorizeRequest, type AuthorizeParams,
+  allowedScopesForRole,
+  issueAuthorizationCode,
+  validateAuthorizeRequest,
+  type AuthorizeParams,
 } from "../../../../../../db/lib/oauth.ts";
 import { authenticate } from "../../../../lib/auth.ts";
 import { badRequest, forbidden, ok } from "../../../../lib/envelope.ts";
@@ -41,7 +44,13 @@ function requireHumanSession(request: Request) {
   const auth = authenticate(request);
   if (!auth.ok) return auth;
   if (auth.auth.via !== "cookie") {
-    return { ok: false as const, response: forbidden("session_required", "OAuth consent requires your own web session; bearer tokens cannot authorize clients.") };
+    return {
+      ok: false as const,
+      response: forbidden(
+        "session_required",
+        "OAuth consent requires your own web session; bearer tokens cannot authorize clients.",
+      ),
+    };
   }
   return auth;
 }
@@ -50,7 +59,11 @@ export async function GET(request: Request) {
   const auth = requireHumanSession(request);
   if (!auth.ok) return auth.response;
   const url = new URL(request.url);
-  const v = validateAuthorizeRequest(getDb(), paramsFrom((k) => url.searchParams.get(k)), mcpResource(request));
+  const v = validateAuthorizeRequest(
+    getDb(),
+    paramsFrom((k) => url.searchParams.get(k)),
+    mcpResource(request),
+  );
   if (!v.ok) {
     if (!v.redirectSafe) return badRequest(v.error, v.description);
     const p = paramsFrom((k) => url.searchParams.get(k));
@@ -58,7 +71,12 @@ export async function GET(request: Request) {
       valid: false,
       error: v.error,
       error_description: v.description,
-      redirect_to: redirectWith(p.redirectUri ?? "", { error: v.error, error_description: v.description, state: p.state, iss: publicOrigin(request) }),
+      redirect_to: redirectWith(p.redirectUri ?? "", {
+        error: v.error,
+        error_description: v.description,
+        state: p.state,
+        iss: publicOrigin(request),
+      }),
     });
   }
   const allowed = allowedScopesForRole(auth.auth.role);
@@ -82,9 +100,15 @@ export async function POST(request: Request) {
   if (!v.ok) return badRequest(v.error, v.description);
   const iss = publicOrigin(request);
   if (body.decision !== "approve") {
-    return ok({ redirect_to: redirectWith(v.request.redirectUri, { error: "access_denied", state: v.request.state, iss }) });
+    return ok({
+      redirect_to: redirectWith(v.request.redirectUri, { error: "access_denied", state: v.request.state, iss }),
+    });
   }
-  const issued = issueAuthorizationCode(db, { userId: auth.auth.userId, request: v.request, now: new Date().toISOString() });
+  const issued = issueAuthorizationCode(db, {
+    userId: auth.auth.userId,
+    request: v.request,
+    now: new Date().toISOString(),
+  });
   if (!issued.ok) return forbidden(issued.error, issued.description);
   return ok({ redirect_to: redirectWith(v.request.redirectUri, { code: issued.code, state: v.request.state, iss }) });
 }

@@ -82,11 +82,7 @@ export interface StageArtifact {
   contentHash: string;
 }
 
-export function buildStageArtifact(
-  stageId: StageId,
-  artifactIndex: number,
-  entityId: string,
-): StageArtifact {
+export function buildStageArtifact(stageId: StageId, artifactIndex: number, entityId: string): StageArtifact {
   const def = stageArtifactDef(stageId, artifactIndex);
   if (!def) {
     throw new Error(`No stage artifact ${artifactKeyForStage(stageId, artifactIndex)} in the registry`);
@@ -98,9 +94,7 @@ export function buildStageArtifact(
   // The named artifact is the review unit; the deterministic AI 1st check
   // reuses the stage completion predicate (lib/process-flow) and reports
   // which of the stage's blockers cite this artifact.
-  const artifactSpecificBlockers = current
-    ? ev.blockers.filter((b) => b.includes(def.name))
-    : [];
+  const artifactSpecificBlockers = current ? ev.blockers.filter((b) => b.includes(def.name)) : [];
   const stages: GateArtifactStage[] = [
     {
       id: stageId,

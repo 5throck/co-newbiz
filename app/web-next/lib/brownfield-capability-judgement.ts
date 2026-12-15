@@ -47,7 +47,11 @@ const RESOLUTIONS: GapResolution[] = ["build", "partner", "hire", "invest"];
 
 // ── Evaluation-state hash (second half of the BF staleness basis) ────────────
 
-export interface EvalStateLike { status: string; note: string | null; evidence_ref: string | null }
+export interface EvalStateLike {
+  status: string;
+  note: string | null;
+  evidence_ref: string | null;
+}
 
 /** Versioned hash of what a person recorded for the target x seeded criterion. No row = pending. */
 export function evalStateHash(state: EvalStateLike | null | undefined): string {
@@ -61,7 +65,10 @@ export function evalStateHash(state: EvalStateLike | null | undefined): string {
 
 // ── Stored shape ─────────────────────────────────────────────────────────────
 
-export interface StoredJudgement { resolution: GapResolution | null; attainability: CapabilityAttainability }
+export interface StoredJudgement {
+  resolution: GapResolution | null;
+  attainability: CapabilityAttainability;
+}
 
 interface StoredRow {
   id: string;
@@ -92,16 +99,29 @@ const serialize = (j: StoredJudgement) => JSON.stringify({ resolution: j.resolut
 
 // ── Scope and context ────────────────────────────────────────────────────────
 
-export interface TargetScope { id: string; opportunity_id: string; status: string; company_name: string }
+export interface TargetScope {
+  id: string;
+  opportunity_id: string;
+  status: string;
+  company_name: string;
+}
 
-export type ScopeResult = { ok: true; target: TargetScope } | { ok: false; code: "not_found" | "target_not_in_scope"; message: string };
+export type ScopeResult =
+  | { ok: true; target: TargetScope }
+  | { ok: false; code: "not_found" | "target_not_in_scope"; message: string };
 
 /** Judgements exist only for shortlisted targets (the selected target is always one of them). */
 export function targetScope(db: Database, targetId: string): ScopeResult {
-  const t = db.query("SELECT id, opportunity_id, status, company_name FROM brownfield_target WHERE id = ?").get(targetId) as TargetScope | null;
+  const t = db
+    .query("SELECT id, opportunity_id, status, company_name FROM brownfield_target WHERE id = ?")
+    .get(targetId) as TargetScope | null;
   if (!t) return { ok: false, code: "not_found", message: "후보를 찾을 수 없습니다." };
   if (t.status !== "shortlisted") {
-    return { ok: false, code: "target_not_in_scope", message: "필요 역량 점검은 최종 후보(숏리스트)로 선정된 대상에만 합니다 — 숏리스트 후 점검하세요." };
+    return {
+      ok: false,
+      code: "target_not_in_scope",
+      message: "필요 역량 점검은 최종 후보(숏리스트)로 선정된 대상에만 합니다 — 숏리스트 후 점검하세요.",
+    };
   }
   return { ok: true, target: t };
 }
@@ -120,10 +140,16 @@ function loadCtx(db: Database, target: TargetScope): Ctx {
   const reg = readRegister(db, target.opportunity_id);
   const s3Rows = reg?.rows ?? [];
   const criteria = db
-    .query("SELECT * FROM brownfield_eval_criterion WHERE opportunity_id = ? AND category = 'technical' AND source = 'seeded' AND deleted_at IS NULL AND retired_at IS NULL")
+    .query(
+      "SELECT * FROM brownfield_eval_criterion WHERE opportunity_id = ? AND category = 'technical' AND source = 'seeded' AND deleted_at IS NULL AND retired_at IS NULL",
+    )
     .all(target.opportunity_id) as unknown as EvalCriterion[];
   const criterionByRow = new Map(criteria.filter((c) => c.seed_ref).map((c) => [c.seed_ref as string, c]));
-  const states = db.query("SELECT criterion_id, status, note, evidence_ref FROM brownfield_target_eval_state WHERE brownfield_target_id = ?").all(target.id) as Array<EvalStateLike & { criterion_id: string }>;
+  const states = db
+    .query(
+      "SELECT criterion_id, status, note, evidence_ref FROM brownfield_target_eval_state WHERE brownfield_target_id = ?",
+    )
+    .all(target.id) as Array<EvalStateLike & { criterion_id: string }>;
   const stateByCrit = new Map(states.map((s) => [s.criterion_id, s]));
   const evalHashByRow = new Map<string, string>();
   const evalStatusByRow = new Map<string, string>();
@@ -134,7 +160,11 @@ function loadCtx(db: Database, target: TargetScope): Ctx {
     evalStatusByRow.set(r.id, st?.status ?? "pending");
   }
   const stored = new Map(
-    (db.query("SELECT * FROM brownfield_target_capability_judgement WHERE brownfield_target_id = ?").all(target.id) as unknown as StoredRow[]).map((s) => [s.capability_row_id, s]),
+    (
+      db
+        .query("SELECT * FROM brownfield_target_capability_judgement WHERE brownfield_target_id = ?")
+        .all(target.id) as unknown as StoredRow[]
+    ).map((s) => [s.capability_row_id, s]),
   );
   return { target, s3Rows, criterionByRow, evalHashByRow, evalStatusByRow, stored };
 }
@@ -142,7 +172,12 @@ function loadCtx(db: Database, target: TargetScope): Ctx {
 // ── Pseudo rows (S3 row + this target's judgement) ──────────────────────────
 
 /** Why a stored judgement is stale (empty = current). */
-export function staleReasons(s3Row: CapabilityGapRow, stored: StoredJudgement | null, storedEvalHash: string | null, currentEvalHash: string): Array<"s3" | "eval"> {
+export function staleReasons(
+  s3Row: CapabilityGapRow,
+  stored: StoredJudgement | null,
+  storedEvalHash: string | null,
+  currentEvalHash: string,
+): Array<"s3" | "eval"> {
   const a = stored?.attainability;
   if (!a) return [];
   const out: Array<"s3" | "eval"> = [];
@@ -178,7 +213,13 @@ export function targetJudgementRows(db: Database, target: TargetScope): Capabili
 
 // ── Invalidation (materialise history + audit under the calling user) ───────
 
-function historyEntry(row: CapabilityGapRow, a: CapabilityAttainability, resolution: GapResolution | null, at: string, reason: "s3_changed" | "eval_changed") {
+function historyEntry(
+  row: CapabilityGapRow,
+  a: CapabilityAttainability,
+  resolution: GapResolution | null,
+  at: string,
+  reason: "s3_changed" | "eval_changed",
+) {
   return {
     grade: a.grade,
     closingCostKrwM: a.closingCostKrwM,
@@ -203,7 +244,9 @@ function historyEntry(row: CapabilityGapRow, a: CapabilityAttainability, resolut
  * Returns the S3 row ids that were invalidated by this call.
  */
 export function invalidateTargetJudgements(db: Database, targetId: string, actor: string, at: string): string[] {
-  const scope = db.query("SELECT id, opportunity_id, status, company_name FROM brownfield_target WHERE id = ?").get(targetId) as TargetScope | null;
+  const scope = db
+    .query("SELECT id, opportunity_id, status, company_name FROM brownfield_target WHERE id = ?")
+    .get(targetId) as TargetScope | null;
   if (!scope) return [];
   const ctx = loadCtx(db, scope);
   const invalidated: string[] = [];
@@ -216,19 +259,34 @@ export function invalidateTargetJudgements(db: Database, targetId: string, actor
     const reason = reasons.includes("s3") ? "s3_changed" : "eval_changed";
     let history = [...(j.attainability.history ?? []), historyEntry(s3Row, j.attainability, j.resolution, at, reason)];
     if (history.length > HISTORY_CAP) history = history.slice(-HISTORY_CAP);
-    const next: StoredJudgement = { resolution: j.resolution, attainability: { ...j.attainability, confirmedBy: null, confirmedAt: null, staleSince: at, history } };
-    db.run("UPDATE brownfield_target_capability_judgement SET judgement_json = ?, updated_at = ?, updated_by = ? WHERE id = ?", [serialize(next), at, actor, s.id]);
+    const next: StoredJudgement = {
+      resolution: j.resolution,
+      attainability: { ...j.attainability, confirmedBy: null, confirmedAt: null, staleSince: at, history },
+    };
+    db.run(
+      "UPDATE brownfield_target_capability_judgement SET judgement_json = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+      [serialize(next), at, actor, s.id],
+    );
     invalidated.push(rowId);
   }
   if (invalidated.length > 0) {
-    appendAudit(db, { actor, action: "capability_attainability.invalidate", target: `${scope.opportunity_id}#capability-stale@surface=${BF_SURFACE}:target_id=${targetId}:rows=${invalidated.join(",")}`, now: at });
+    appendAudit(db, {
+      actor,
+      action: "capability_attainability.invalidate",
+      target: `${scope.opportunity_id}#capability-stale@surface=${BF_SURFACE}:target_id=${targetId}:rows=${invalidated.join(",")}`,
+      now: at,
+    });
   }
   return invalidated;
 }
 
 /** Invalidate every shortlisted target of an opportunity (used by reconcile and S3-aware callers). */
 export function invalidateOpportunityTargets(db: Database, opportunityId: string, actor: string, at: string): string[] {
-  const ids = (db.query("SELECT id FROM brownfield_target WHERE opportunity_id = ? AND status = 'shortlisted'").all(opportunityId) as Array<{ id: string }>).map((x) => x.id);
+  const ids = (
+    db
+      .query("SELECT id FROM brownfield_target WHERE opportunity_id = ? AND status = 'shortlisted'")
+      .all(opportunityId) as Array<{ id: string }>
+  ).map((x) => x.id);
   return ids.flatMap((id) => invalidateTargetJudgements(db, id, actor, at));
 }
 
@@ -273,7 +331,7 @@ export function buildTargetView(db: Database, target: TargetScope): TargetJudgem
       // The concurrency token carries both halves: "<s3 row hash>|<evaluation-state hash>".
       s3_hash: `${v.s3_hash}|${ctx.evalHashByRow.get(p.id) ?? ""}`,
       stale: reasons.length > 0,
-      stale_since: reasons.length > 0 ? j?.attainability.staleSince ?? v.stale_since : null,
+      stale_since: reasons.length > 0 ? (j?.attainability.staleSince ?? v.stale_since) : null,
       stale_reasons: reasons,
       basis_hash: j?.attainability.basisHash ?? null,
       criterion_id: crit?.id ?? null,
@@ -296,7 +354,11 @@ export function buildTargetView(db: Database, target: TargetScope): TargetJudgem
       removedBy: s.updated_by,
     });
   }
-  const updatedAt = [...ctx.stored.values()].map((s) => s.updated_at).sort().pop() ?? null;
+  const updatedAt =
+    [...ctx.stored.values()]
+      .map((s) => s.updated_at)
+      .sort()
+      .pop() ?? null;
   return {
     opportunity_id: target.opportunity_id,
     target_id: target.id,
@@ -315,7 +377,11 @@ export function buildTargetView(db: Database, target: TargetScope): TargetJudgem
 
 export type TargetJudgementError = AttainabilityError | { code: "criteria_not_reconciled"; message: string };
 
-export interface AuditCtx { action: string; via: string; at: string }
+export interface AuditCtx {
+  action: string;
+  via: string;
+  at: string;
+}
 
 function auditTarget(scope: TargetScope, via: string): string {
   return `${scope.opportunity_id}#capability@${via}:surface=${BF_SURFACE}:target_id=${scope.id}`;
@@ -355,7 +421,14 @@ export function saveTargetJudgements(
       for (const raw of split.patches as Array<Record<string, unknown>>) {
         const id = typeof raw?.id === "string" ? raw.id : "";
         if (id && ctx.s3Rows.some((r) => r.id === id) && !ctx.criterionByRow.has(id)) {
-          return { ok: false as const, error: { code: "criteria_not_reconciled" as const, message: "S3에 추가된 역량이 아직 S7 평가 기준에 반영되지 않았습니다 — 먼저 기준을 맞춘(reconcile) 뒤 판정하세요." } };
+          return {
+            ok: false as const,
+            error: {
+              code: "criteria_not_reconciled" as const,
+              message:
+                "S3에 추가된 역량이 아직 S7 평가 기준에 반영되지 않았습니다 — 먼저 기준을 맞춘(reconcile) 뒤 판정하세요.",
+            },
+          };
         }
       }
     }
@@ -388,7 +461,13 @@ export function saveTargetJudgements(
         );
       }
     }
-    if (res.changedIds.length > 0) appendAudit(db, { actor: actor.userId, action: audit.action, target: auditTarget(scope, audit.via), now: audit.at });
+    if (res.changedIds.length > 0)
+      appendAudit(db, {
+        actor: actor.userId,
+        action: audit.action,
+        target: auditTarget(scope, audit.via),
+        now: audit.at,
+      });
     return { ok: true as const, changedIds: res.changedIds };
   })();
 }
@@ -412,7 +491,10 @@ export function confirmTargetJudgements(
       const existing = ctx.stored.get(id);
       if (!existing || !row.attainability) continue;
       const body = serialize({ resolution: row.resolution ?? null, attainability: row.attainability });
-      db.run("UPDATE brownfield_target_capability_judgement SET judgement_json = ?, updated_by = ?, updated_at = ? WHERE id = ?", [body, userId, audit.at, existing.id]);
+      db.run(
+        "UPDATE brownfield_target_capability_judgement SET judgement_json = ?, updated_by = ?, updated_at = ? WHERE id = ?",
+        [body, userId, audit.at, existing.id],
+      );
     }
     appendAudit(db, { actor: userId, action: audit.action, target: auditTarget(scope, audit.via), now: audit.at });
     return { ok: true as const, confirmedIds: res.confirmedIds };
@@ -421,7 +503,11 @@ export function confirmTargetJudgements(
 
 // ── One-off legacy copy (ADR-0171 Consequences) ──────────────────────────────
 
-export interface LegacyCopyItem { rowId: string; capability: string; outcome: "copied" | "skip_existing" | "skip_no_criterion" }
+export interface LegacyCopyItem {
+  rowId: string;
+  capability: string;
+  outcome: "copied" | "skip_existing" | "skip_no_criterion";
+}
 
 /**
  * Copy legacy Brown Field judgements stored on the S3 register rows to ONE target as UNCONFIRMED
@@ -429,25 +515,54 @@ export interface LegacyCopyItem { rowId: string; capability: string; outcome: "c
  * skipped (reconcile first). Confirmation is never copied (human-only). `apply=false` writes nothing.
  * Idempotent: a second run finds every row as skip_existing.
  */
-export function copyLegacyJudgementsToTarget(db: Database, scope: TargetScope, opts: { apply: boolean; actor: string; at: string }): LegacyCopyItem[] {
+export function copyLegacyJudgementsToTarget(
+  db: Database,
+  scope: TargetScope,
+  opts: { apply: boolean; actor: string; at: string },
+): LegacyCopyItem[] {
   const run = (): LegacyCopyItem[] => {
     const ctx = loadCtx(db, scope);
     const out: LegacyCopyItem[] = [];
     for (const r of ctx.s3Rows) {
       if (!r.attainability && !r.resolution) continue;
-      if (ctx.stored.has(r.id)) { out.push({ rowId: r.id, capability: r.capability, outcome: "skip_existing" }); continue; }
+      if (ctx.stored.has(r.id)) {
+        out.push({ rowId: r.id, capability: r.capability, outcome: "skip_existing" });
+        continue;
+      }
       const crit = ctx.criterionByRow.get(r.id);
-      if (!crit) { out.push({ rowId: r.id, capability: r.capability, outcome: "skip_no_criterion" }); continue; }
+      if (!crit) {
+        out.push({ rowId: r.id, capability: r.capability, outcome: "skip_no_criterion" });
+        continue;
+      }
       out.push({ rowId: r.id, capability: r.capability, outcome: "copied" });
       if (!opts.apply) continue;
       const a = normalizeAttainability(r.attainability ?? {})!;
-      const body = serialize({ resolution: r.resolution ?? null, attainability: { ...a, confirmedBy: null, confirmedAt: null } });
+      const body = serialize({
+        resolution: r.resolution ?? null,
+        attainability: { ...a, confirmedBy: null, confirmedAt: null },
+      });
       db.run(
         `INSERT INTO brownfield_target_capability_judgement (id, brownfield_target_id, capability_row_id, criterion_id, judgement_json, eval_basis_hash, created_by, created_at, updated_by, updated_at)
          VALUES (?,?,?,?,?,?,?,?,?,?)`,
-        [ulid(), scope.id, r.id, crit.id, body, ctx.evalHashByRow.get(r.id) ?? evalStateHash(null), opts.actor, opts.at, opts.actor, opts.at],
+        [
+          ulid(),
+          scope.id,
+          r.id,
+          crit.id,
+          body,
+          ctx.evalHashByRow.get(r.id) ?? evalStateHash(null),
+          opts.actor,
+          opts.at,
+          opts.actor,
+          opts.at,
+        ],
       );
-      appendAudit(db, { actor: opts.actor, action: "capability_attainability.legacy_copy", target: `${scope.opportunity_id}#capability@script:surface=${BF_SURFACE}:target_id=${scope.id}:row=${r.id}`, now: opts.at });
+      appendAudit(db, {
+        actor: opts.actor,
+        action: "capability_attainability.legacy_copy",
+        target: `${scope.opportunity_id}#capability@script:surface=${BF_SURFACE}:target_id=${scope.id}:row=${r.id}`,
+        now: opts.at,
+      });
     }
     return out;
   };
@@ -477,7 +592,11 @@ export interface CapabilityReadiness {
 }
 
 export function capabilityReadiness(db: Database, opportunityId: string): CapabilityReadiness {
-  const shortlisted = db.query("SELECT id, opportunity_id, status, company_name FROM brownfield_target WHERE opportunity_id = ? AND status = 'shortlisted' ORDER BY rank, company_name").all(opportunityId) as unknown as TargetScope[];
+  const shortlisted = db
+    .query(
+      "SELECT id, opportunity_id, status, company_name FROM brownfield_target WHERE opportunity_id = ? AND status = 'shortlisted' ORDER BY rank, company_name",
+    )
+    .all(opportunityId) as unknown as TargetScope[];
   const targets: TargetCapabilityReadiness[] = shortlisted.map((t) => {
     const v = buildTargetView(db, t);
     return {
@@ -495,13 +614,16 @@ export function capabilityReadiness(db: Database, opportunityId: string): Capabi
   const open = targets.filter((t) => t.total > 0 && (t.confirmed < t.total || t.stale > 0));
   const parts: string[] = [];
   if (open.length > 0) {
-    parts.push(`필요 역량 점검이 끝나지 않은 최종 후보 ${open.length}/${targets.length}건 (확정 전 ${open.reduce((a, t) => a + t.unconfirmed, 0)}, 재판정 필요 ${open.reduce((a, t) => a + t.stale, 0)}, 미판정 ${open.reduce((a, t) => a + t.unjudged, 0)})`);
+    parts.push(
+      `필요 역량 점검이 끝나지 않은 최종 후보 ${open.length}/${targets.length}건 (확정 전 ${open.reduce((a, t) => a + t.unconfirmed, 0)}, 재판정 필요 ${open.reduce((a, t) => a + t.stale, 0)}, 미판정 ${open.reduce((a, t) => a + t.unjudged, 0)})`,
+    );
   }
   if (!reconcile.inSync) parts.push("S3 필요 역량과 S7 평가 기준이 맞지 않음(기준 맞추기 필요)");
   return {
     opportunity_id: opportunityId,
     targets,
     reconcile,
-    warning: parts.length === 0 ? null : `${parts.join(" · ")} — 참고용 경고이며 대상 선정 게이트나 등급을 막지 않습니다.`,
+    warning:
+      parts.length === 0 ? null : `${parts.join(" · ")} — 참고용 경고이며 대상 선정 게이트나 등급을 막지 않습니다.`,
   };
 }

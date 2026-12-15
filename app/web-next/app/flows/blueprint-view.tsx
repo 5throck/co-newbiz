@@ -138,7 +138,11 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
         setRecentRuns((prev) => ({
           ...prev,
           [key]: (r.data.processRuns ?? [])
-            .filter((run) => Array.isArray(run.activities) && (run.activities as Array<{ activity_id?: string }>).some((a) => a.activity_id === activityId))
+            .filter(
+              (run) =>
+                Array.isArray(run.activities) &&
+                (run.activities as Array<{ activity_id?: string }>).some((a) => a.activity_id === activityId),
+            )
             .slice(0, 3),
         }));
       })
@@ -175,9 +179,7 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
         <SectionToolbar
           title={tg("sectionTitle")}
           summary={
-            <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-              {tg("sectionHint")}
-            </span>
+            <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{tg("sectionHint")}</span>
           }
         />
         <FlowGraph
@@ -205,12 +207,19 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
           title={t("activityTitle")}
           count={visibleActivities.length}
           filters={
+            // biome-ignore lint/a11y/useSemanticElements: filter chip group — a fieldset would change the toolbar DOM/styling shared across stage toolbars
             <span className="flex flex-wrap items-center gap-1" role="group" aria-label={t("trackFilterGroup")}>
-              <FilterChip selected={trackFilter === "all"} onClick={() => setTrackFilter("all")}>{t("allTracks")}</FilterChip>
+              <FilterChip selected={trackFilter === "all"} onClick={() => setTrackFilter("all")}>
+                {t("allTracks")}
+              </FilterChip>
               {/* F9 — 트랙 칩 라벨 카탈로그화(graph.trackGreenfield/Brownfield — 그래프
                   밴드 라벨과 같은 키, 하드코딩 영문 라벨 금지). */}
-              <FilterChip selected={trackFilter === "greenfield"} onClick={() => setTrackFilter("greenfield")}>{tg("trackGreenfield")}</FilterChip>
-              <FilterChip selected={trackFilter === "brownfield"} onClick={() => setTrackFilter("brownfield")}>{tg("trackBrownfield")}</FilterChip>
+              <FilterChip selected={trackFilter === "greenfield"} onClick={() => setTrackFilter("greenfield")}>
+                {tg("trackGreenfield")}
+              </FilterChip>
+              <FilterChip selected={trackFilter === "brownfield"} onClick={() => setTrackFilter("brownfield")}>
+                {tg("trackBrownfield")}
+              </FilterChip>
               {selectedStage && (
                 <FilterChip selected={false} onClick={() => selectStage(null)}>
                   {t("clearStage", { p1: selectedStage })}
@@ -227,6 +236,8 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
         {visibleActivities.length === 0 ? (
           <PageState state="empty" emptyText={t("emptyActivities")} />
         ) : (
+          // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
           <div className="table-scroll" role="region" aria-label={t("tableScrollRegion")} tabIndex={0}>
             <table className="data-table table-fixed-pct tmin-40" aria-label={t("activityTableAria")}>
               <caption className="sr-only">{t("activityTableCaption")}</caption>
@@ -251,7 +262,11 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
                   return (
                     <tr key={key}>
                       <td>
-                        <details onToggle={(e) => { if ((e.target as HTMLDetailsElement).open) loadRecentRuns(stageId, activity.id); }}>
+                        <details
+                          onToggle={(e) => {
+                            if ((e.target as HTMLDetailsElement).open) loadRecentRuns(stageId, activity.id);
+                          }}
+                        >
                           <summary className="cursor-pointer font-semibold" style={{ listStyle: "revert" }}>
                             <code className="dd-item-id">{activity.id}</code>
                           </summary>
@@ -259,20 +274,30 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
                             <p className="mb-1">
                               <strong>{t("skillsLabel")}</strong>{" "}
                               {activity.skills.length > 0
-                                ? activity.skills.map((sk) => <code key={sk} className="dd-item-id mr-1">{sk}</code>)
+                                ? activity.skills.map((sk) => (
+                                    <code key={sk} className="dd-item-id mr-1">
+                                      {sk}
+                                    </code>
+                                  ))
                                 : "—"}
                             </p>
                             <p className="mb-1">
                               <strong>{t("procedureLabel")}</strong>{" "}
                               {activity.procedure.length > 0
-                                ? activity.procedure.map((p) => <code key={p} className="dd-item-id mr-1">{p}</code>)
+                                ? activity.procedure.map((p) => (
+                                    <code key={p} className="dd-item-id mr-1">
+                                      {p}
+                                    </code>
+                                  ))
                                 : "—"}
                             </p>
                             {/* 전문가 마커 전용 표기(§11.4) — 표시·인지 전용(DEC-20261025-02). */}
                             {marker && (
                               <p className="mb-1">
                                 <strong>{tg("markerChip")}</strong>{" "}
-                                <span className="status-chip status-in-progress">{tg(markerKey(marker.kind, "short"))}</span>{" "}
+                                <span className="status-chip status-in-progress">
+                                  {tg(markerKey(marker.kind, "short"))}
+                                </span>{" "}
                                 {/* F9 — 해설은 로케일 해소(markerNote: 카탈로그 markers.notes.*,
                                     미지 마커만 페이로드 note 폴백) — EN 화면 한국어 유입 차단. */}
                                 <span className="text-[color:var(--muted-fg)]">{markerNote(marker, tg)}</span>
@@ -280,7 +305,9 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
                             )}
                             <p className="mb-1">
                               <strong>{t("sourcePrompts", { p1: activity.prompts.length })}</strong>
-                              {hasDynamic && <span className="status-chip status-not-started ml-1">{t("includesDynamic")}</span>}
+                              {hasDynamic && (
+                                <span className="status-chip status-not-started ml-1">{t("includesDynamic")}</span>
+                              )}
                             </p>
                             <ul className="ml-4 list-disc">
                               {activity.prompts.map((p) => (
@@ -298,9 +325,21 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
                               <p className="text-[color:var(--muted-fg)]">{t("recentRunsEmpty")}</p>
                             ) : (
                               <>
-                                <p className="mt-1"><strong>{t("recentRunsCount", { p1: runs.length })}</strong></p>
-                                <div className="table-scroll" role="region" aria-label={t("tableScrollRegion")} tabIndex={0}>
-                                  <table className="data-table table-fixed-pct tmin-40 mb-1" aria-label={t("recentRunsAria", { p1: activity.id })}>
+                                <p className="mt-1">
+                                  <strong>{t("recentRunsCount", { p1: runs.length })}</strong>
+                                </p>
+                                {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
+                                <div
+                                  className="table-scroll"
+                                  role="region"
+                                  aria-label={t("tableScrollRegion")}
+                                  // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+                                  tabIndex={0}
+                                >
+                                  <table
+                                    className="data-table table-fixed-pct tmin-40 mb-1"
+                                    aria-label={t("recentRunsAria", { p1: activity.id })}
+                                  >
                                     <caption className="sr-only">{t("recentRunsCaption", { p1: activity.id })}</caption>
                                     <ColGroup widths={RECENT_RUN_COL_PCT} />
                                     <thead>
@@ -308,22 +347,39 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
                                         <th scope="col">{t("colTime")}</th>
                                         <th scope="col">{t("colRunId")}</th>
                                         <th scope="col">{tc("status")}</th>
-                                        <th scope="col" className="col-num">{t("colDuration")}</th>
+                                        <th scope="col" className="col-num">
+                                          {t("colDuration")}
+                                        </th>
                                       </tr>
                                     </thead>
                                     <tbody>
                                       {runs.map((run) => {
-                                        const r = run as { id: string; started_at: string; finished_at: string | null; status: string };
-                                        const dur = r.started_at && r.finished_at ? new Date(r.finished_at).getTime() - new Date(r.started_at).getTime() : null;
-                                        const chip = r.status === "failed"
-                                          ? { label: t("chipFailed"), cls: "status-chip status-rejected" }
-                                          : { label: t("chipSuccess"), cls: "status-chip status-approved" };
+                                        const r = run as {
+                                          id: string;
+                                          started_at: string;
+                                          finished_at: string | null;
+                                          status: string;
+                                        };
+                                        const dur =
+                                          r.started_at && r.finished_at
+                                            ? new Date(r.finished_at).getTime() - new Date(r.started_at).getTime()
+                                            : null;
+                                        const chip =
+                                          r.status === "failed"
+                                            ? { label: t("chipFailed"), cls: "status-chip status-rejected" }
+                                            : { label: t("chipSuccess"), cls: "status-chip status-approved" };
                                         return (
                                           <tr key={r.id}>
                                             <td className="tabular-nums">{fmtDateTime(r.started_at)}</td>
-                                            <td><code className="dd-item-id">{r.id.slice(0, 12)}</code></td>
-                                            <td><span className={chip.cls}>{chip.label}</span></td>
-                                            <td className="col-num tabular-nums">{dur !== null ? fmtInt(dur) + "ms" : "—"}</td>
+                                            <td>
+                                              <code className="dd-item-id">{r.id.slice(0, 12)}</code>
+                                            </td>
+                                            <td>
+                                              <span className={chip.cls}>{chip.label}</span>
+                                            </td>
+                                            <td className="col-num tabular-nums">
+                                              {dur !== null ? fmtInt(dur) + "ms" : "—"}
+                                            </td>
                                           </tr>
                                         );
                                       })}
@@ -335,14 +391,18 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
                           </div>
                         </details>
                       </td>
-                      <td><code className="dd-item-id">{stageId}</code></td>
+                      <td>
+                        <code className="dd-item-id">{stageId}</code>
+                      </td>
                       <td>
                         {/* 에이전트 드릴다운 — 이름/역할/도메인(§4.1). */}
                         {agent ? (
                           <details>
                             <summary className="cursor-pointer">{activity.agent}</summary>
                             <div className="mt-1 text-[length:var(--fs-caption)]">
-                              <p className="mb-0"><strong>{agent.name}</strong></p>
+                              <p className="mb-0">
+                                <strong>{agent.name}</strong>
+                              </p>
                               <p className="mb-0 text-[color:var(--muted-fg)]">{agent.role || t("roleUnspecified")}</p>
                               <p className="mb-0">{t("domainLabel", { p1: agent.domain ?? "—" })}</p>
                             </div>
@@ -350,21 +410,37 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
                         ) : (
                           activity.agent
                         )}
-                        {hasDynamic && <div className="mt-1"><span className="status-chip status-not-started">{t("dynamicChip")}</span></div>}
+                        {hasDynamic && (
+                          <div className="mt-1">
+                            <span className="status-chip status-not-started">{t("dynamicChip")}</span>
+                          </div>
+                        )}
                       </td>
                       <td className="text-[length:var(--fs-caption)]">
                         {activity.prompts.map((p) => (
-                          <div key={p.key}><code className="dd-item-id">{p.key}</code></div>
+                          <div key={p.key}>
+                            <code className="dd-item-id">{p.key}</code>
+                          </div>
                         ))}
                         {activity.skills.length > 0 && (
                           <div className="mt-1 text-[color:var(--muted-fg)]">
                             {activity.skills.map((sk) => (
-                              <span key={sk} className="status-chip status-not-started mr-1 mb-1" style={{ whiteSpace: "normal" }}>{sk}</span>
+                              <span
+                                key={sk}
+                                className="status-chip status-not-started mr-1 mb-1"
+                                style={{ whiteSpace: "normal" }}
+                              >
+                                {sk}
+                              </span>
                             ))}
                           </div>
                         )}
                       </td>
-                      <td><span className="status-chip status-not-started">{trackScopeLabel(tracksByStage.get(stageId) ?? [], t)}</span></td>
+                      <td>
+                        <span className="status-chip status-not-started">
+                          {trackScopeLabel(tracksByStage.get(stageId) ?? [], t)}
+                        </span>
+                      </td>
                       <td>
                         {/* 드라이런 시작(Row 6, §6.6) — 첫 정적 프롬프트로 세션 생성 후 세션 화면으로.
                             동적 항목만 있는 활동은 v1 드라이런 대상이 아니므로 이유를 텍스트로 알린다. */}
@@ -378,7 +454,10 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
                             {creatingPromptKey !== null ? t("creating") : t("dryRunStart")}
                           </button>
                         ) : (
-                          <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" title={t("dynamicTitle")}>
+                          <span
+                            className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+                            title={t("dynamicTitle")}
+                          >
                             {t("dynamicNoRun")}
                           </span>
                         )}
@@ -392,7 +471,8 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
         )}
         {/* §4.1-3 각주 — 동적 항목 귀속 설명. */}
         <p className="mt-1 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-          {t("footnotePrefix")} <span className="status-chip status-not-started">{t("dynamicChip")}</span> {t("footnoteTail", { p1: fmtInt(dynamicPromptCount) })}
+          {t("footnotePrefix")} <span className="status-chip status-not-started">{t("dynamicChip")}</span>{" "}
+          {t("footnoteTail", { p1: fmtInt(dynamicPromptCount) })}
         </p>
       </section>
 
@@ -409,11 +489,18 @@ function PromptSystemDrillDown({ system }: { system: string | null }) {
   const t = useTranslations("pages.flows.blueprint");
   return (
     <details className="mt-1">
-      <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">{t("viewSystemBody")}</summary>
+      <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">
+        {t("viewSystemBody")}
+      </summary>
       {system === null ? (
         <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{t("noSystemBody")}</p>
       ) : (
-        <pre className="mt-1 text-[length:var(--fs-caption)]" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "18rem", overflowY: "auto" }}>{system}</pre>
+        <pre
+          className="mt-1 text-[length:var(--fs-caption)]"
+          style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "18rem", overflowY: "auto" }}
+        >
+          {system}
+        </pre>
       )}
     </details>
   );

@@ -7,8 +7,18 @@ import { getDb } from "../../../../../../db/client.ts";
 import { authenticate } from "../../../../lib/auth.ts";
 import { ok } from "../../../../lib/envelope.ts";
 
-interface Edge { from: string; to: string; relation: string; hopDistance: number | null }
-interface Node { id: string; name_ko: string; analyzed: boolean; layer: number }
+interface Edge {
+  from: string;
+  to: string;
+  relation: string;
+  hopDistance: number | null;
+}
+interface Node {
+  id: string;
+  name_ko: string;
+  analyzed: boolean;
+  layer: number;
+}
 
 export async function GET(request: Request) {
   const auth = authenticate(request);
@@ -26,7 +36,10 @@ export async function GET(request: Request) {
   if (edgeRows.length === 0) return ok({ nodes: [], edges: [] });
 
   const nodeIds = new Set<string>();
-  for (const e of edgeRows) { nodeIds.add(e.from_id); nodeIds.add(e.to_id); }
+  for (const e of edgeRows) {
+    nodeIds.add(e.from_id);
+    nodeIds.add(e.to_id);
+  }
 
   const namesRows = db
     .query(`SELECT id, name_ko FROM md_industry WHERE id IN (${[...nodeIds].map(() => "?").join(",")})`)
@@ -76,7 +89,12 @@ export async function GET(request: Request) {
     analyzed: analyzedSet.has(id),
     layer: layerOf.get(id) ?? 0,
   }));
-  const edges: Edge[] = edgeRows.map((e) => ({ from: e.from_id, to: e.to_id, relation: e.relation, hopDistance: e.hop_distance }));
+  const edges: Edge[] = edgeRows.map((e) => ({
+    from: e.from_id,
+    to: e.to_id,
+    relation: e.relation,
+    hopDistance: e.hop_distance,
+  }));
 
   return ok({ nodes, edges }, 200, { count: nodes.length });
 }

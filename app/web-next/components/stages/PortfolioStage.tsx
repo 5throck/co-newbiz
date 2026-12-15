@@ -37,22 +37,49 @@ import { useTranslations } from "next-intl";
 
 interface RollupRow {
   id: string;
-  project_no: string; venture_class: string; section: string; measure_key: string;
-  target_value: string | null; actual_value: string | null; status: string;
-  evidence_ref: string; observed_at: string;
+  project_no: string;
+  venture_class: string;
+  section: string;
+  measure_key: string;
+  target_value: string | null;
+  actual_value: string | null;
+  status: string;
+  evidence_ref: string;
+  observed_at: string;
 }
-interface ClassRollupEntry { venture_class: string; ventures: number; measures: number; on_target: number; deviation: number; insufficient_evidence: number }
-interface TrendEntry { review_cycle: string; measures: number; on_target: number; deviation: number; insufficient_evidence: number }
+interface ClassRollupEntry {
+  venture_class: string;
+  ventures: number;
+  measures: number;
+  on_target: number;
+  deviation: number;
+  insufficient_evidence: number;
+}
+interface TrendEntry {
+  review_cycle: string;
+  measures: number;
+  on_target: number;
+  deviation: number;
+  insufficient_evidence: number;
+}
 interface DecisionRow {
-  id: string; review_cycle: string; decision: string; decided_by: string;
-  decided_at: string; rationale: string; learning_capture: string | null;
-  created_at: string; recorded_by: string;
+  id: string;
+  review_cycle: string;
+  decision: string;
+  decided_by: string;
+  decided_at: string;
+  rationale: string;
+  learning_capture: string | null;
+  created_at: string;
+  recorded_by: string;
 }
 interface ScorecardView {
   project: { id: string; project_no: string };
   rollup: {
-    review_cycle: string | null; resolved_from: "explicit" | "latest";
-    financial: RollupRow[]; strategic: RollupRow[];
+    review_cycle: string | null;
+    resolved_from: "explicit" | "latest";
+    financial: RollupRow[];
+    strategic: RollupRow[];
     class_rollup: ClassRollupEntry[];
     insufficient_evidence: Array<{ project_id: string; section: string; measure_key: string }>;
     provenance: { runs: string[]; review_cycles_available: string[] };
@@ -65,29 +92,47 @@ interface ScorecardView {
 // 통합 (design 2026-10-11-ui-label-and-mobile-table-sweep §1.2). 서버가 재검증한다.
 
 // P5: 상태는 색+아이콘+텍스트의 조합 — 색 단독으로 상태를 전달하지 않는다.
-const STATUS_META = (tr: TranslatorFn): Record<string, { icon: string; label: string; cls: string }> => resolveLabels(tr, {
-  on_target: { icon: "●", label: "common.goalAttainment", cls: "status-green" },
-  deviation: { icon: "◐", label: "common.churn", cls: "status-amber" },
-  insufficient_evidence: { icon: "○", label: "common.insufficientEvidence", cls: "status-not-started" },
-});
+const STATUS_META = (tr: TranslatorFn): Record<string, { icon: string; label: string; cls: string }> =>
+  resolveLabels(tr, {
+    on_target: { icon: "●", label: "common.goalAttainment", cls: "status-green" },
+    deviation: { icon: "◐", label: "common.churn", cls: "status-amber" },
+    insufficient_evidence: { icon: "○", label: "common.insufficientEvidence", cls: "status-not-started" },
+  });
 
 function statusMeta(status: string | undefined, tr: TranslatorFn) {
   const m = STATUS_META(tr)[status ?? ""];
   return m ? { ...m, label: m.label } : { icon: "?", label: status ?? "unknown", cls: "status-not-started" };
 }
 
-const EMPTY_FORM = { decision: "next_tranche_released", rationale: "", learning_capture: "", review_cycle: "", record: "" };
+const EMPTY_FORM = {
+  decision: "next_tranche_released",
+  rationale: "",
+  learning_capture: "",
+  review_cycle: "",
+  record: "",
+};
 
 // ADR-0151: each non-kill transition carries its own dedicated record column;
 // the route answers 400 without it, so the form must collect it.
-const RECORD_FIELD = (tr: TranslatorFn): Record<string, { key: "tranche_condition" | "core_handoff" | "divest_plan"; label: string }> => ({
-  next_tranche_released: { key: "tranche_condition", label: tr("stages.s12.stage.nextExecutionStageConditionRequired") },
-  held_evidence_incomplete: { key: "tranche_condition", label: tr("stages.s12.stage.nextExecutionStageConditionRequired2") },
+const RECORD_FIELD = (
+  tr: TranslatorFn,
+): Record<string, { key: "tranche_condition" | "core_handoff" | "divest_plan"; label: string }> => ({
+  next_tranche_released: {
+    key: "tranche_condition",
+    label: tr("stages.s12.stage.nextExecutionStageConditionRequired"),
+  },
+  held_evidence_incomplete: {
+    key: "tranche_condition",
+    label: tr("stages.s12.stage.nextExecutionStageConditionRequired2"),
+  },
   graduate_to_core: { key: "core_handoff", label: tr("stages.s12.stage.coreBusinessHandoverRecordRequired") },
   reduce_or_divest: { key: "divest_plan", label: tr("stages.s12.stage.divestmentLiquidationPlanRequired") },
 });
 
-export function PortfolioStage({ projectId }: { projectId: string }) {const tr = useTranslations(); const t = useTranslations("stages.s12.stage"); const tc = useTranslations("common");
+export function PortfolioStage({ projectId }: { projectId: string }) {
+  const tr = useTranslations();
+  const t = useTranslations("stages.s12.stage");
+  const tc = useTranslations("common");
   const { me } = useAuth();
   const canAct = canWriteProject(me?.role);
   const { confirm, confirmDialog } = useConfirm();
@@ -121,7 +166,8 @@ export function PortfolioStage({ projectId }: { projectId: string }) {const tr =
 
   async function generateBrief() {
     if (recoLoading) return;
-    setRecoLoading(true); setRecoError(null);
+    setRecoLoading(true);
+    setRecoError(null);
     try {
       const r = await api.post<MonitoringBrief>(`/api/projects/${encodeURIComponent(projectId)}/monitoring-brief`, {});
       setReco(r.data);
@@ -133,38 +179,46 @@ export function PortfolioStage({ projectId }: { projectId: string }) {const tr =
   }
 
   const load = useCallback(() => {
-    api.get<ScorecardView>(`/api/projects/${encodeURIComponent(projectId)}/scorecard`)
+    api
+      .get<ScorecardView>(`/api/projects/${encodeURIComponent(projectId)}/scorecard`)
       .then((r) => setView(r.data))
       .catch((e) => setError(e instanceof Error ? e.message : t("failedToLoadTheScorecard")));
   }, [projectId]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   function recordDecision() {
-    confirm(t("recordPortfolioTransitionDecision"), () => {
-      void (async () => {
-        setBusy(true); setError(null);
-        try {
-          await api.post(`/api/projects/${encodeURIComponent(projectId)}/transition-decision`, {
-            decision: form.decision,
-            rationale: form.rationale,
-            learning_capture: form.learning_capture || undefined,
-            review_cycle: form.review_cycle || undefined,
-            ...(recordField && form.record.trim() ? { [recordField.key]: form.record.trim() } : {}),
-          });
-          setNotice(t("transitionDecisionRecordedTheDecider"));
-          setForm({ ...EMPTY_FORM });
-          load();
-        } catch (e) {
-          setError(e instanceof Error ? e.message : t("failedToRecordTheTransition"));
-        } finally {
-          setBusy(false);
-        }
-      })();
-    }, {
-      body: t("recordsTheDecisionInThe"),
-      confirmLabel: tc("record"),
-    });
+    confirm(
+      t("recordPortfolioTransitionDecision"),
+      () => {
+        void (async () => {
+          setBusy(true);
+          setError(null);
+          try {
+            await api.post(`/api/projects/${encodeURIComponent(projectId)}/transition-decision`, {
+              decision: form.decision,
+              rationale: form.rationale,
+              learning_capture: form.learning_capture || undefined,
+              review_cycle: form.review_cycle || undefined,
+              ...(recordField && form.record.trim() ? { [recordField.key]: form.record.trim() } : {}),
+            });
+            setNotice(t("transitionDecisionRecordedTheDecider"));
+            setForm({ ...EMPTY_FORM });
+            load();
+          } catch (e) {
+            setError(e instanceof Error ? e.message : t("failedToRecordTheTransition"));
+          } finally {
+            setBusy(false);
+          }
+        })();
+      },
+      {
+        body: t("recordsTheDecisionInThe"),
+        confirmLabel: tc("record"),
+      },
+    );
   }
 
   const isKill = form.decision === "kill_with_learning_captured";
@@ -172,7 +226,7 @@ export function PortfolioStage({ projectId }: { projectId: string }) {const tr =
   const rollup = view?.rollup;
 
   return (
-<>
+    <>
       {/* 리뷰 2026-10-22 (사용자 리포트): StageTabs는 레일 슬롯으로 — 머리 위치 일관성. */}
       <StageFrame
         stageId="S12"
@@ -189,7 +243,9 @@ export function PortfolioStage({ projectId }: { projectId: string }) {const tr =
           disabledReason={t("closingTheProjectRequiresThe")}
         />
         {canWriteProject(me?.role) && (
-          <p className="mb-3 text-[length:var(--fs-body)] text-[color:var(--muted-fg)]">{t("closurePreconditionsAreCheckedIn")}</p>
+          <p className="mb-3 text-[length:var(--fs-body)] text-[color:var(--muted-fg)]">
+            {t("closurePreconditionsAreCheckedIn")}
+          </p>
         )}
         {closing && (
           <ClosureModal
@@ -197,46 +253,84 @@ export function PortfolioStage({ projectId }: { projectId: string }) {const tr =
             entityId={projectId}
             entityName={projectId}
             onClose={() => setClosing(false)}
-            onDone={() => { setClosing(false); router.push("/projects/archives"); }}
+            onDone={() => {
+              setClosing(false);
+              router.push("/projects/archives");
+            }}
           />
         )}
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
           {t("theS12CompletionCriteriaAre")}
           {view && rollup?.review_cycle && (
-            <span className={`status-chip ${rollup.financial.length + rollup.strategic.length > 0 ? "status-green" : "status-amber"} ml-2`}>
+            <span
+              className={`status-chip ${rollup.financial.length + rollup.strategic.length > 0 ? "status-green" : "status-amber"} ml-2`}
+            >
               {rollup.financial.length + rollup.strategic.length > 0
-                ? t("latestCycleP1P2", { p1: rollup.review_cycle, p2: rollup.resolved_from === "latest" ? t("automaticInterpretationOfTheLatest") : t("explicitlySpecified") })
+                ? t("latestCycleP1P2", {
+                    p1: rollup.review_cycle,
+                    p2:
+                      rollup.resolved_from === "latest"
+                        ? t("automaticInterpretationOfTheLatest")
+                        : t("explicitlySpecified"),
+                  })
                 : t("noScorecardRecordedP1", { p1: rollup.review_cycle })}
             </span>
           )}
         </p>
 
-        {error && <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-2">✕ {error}</p>}
-        {notice && <p role="status" className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)] mb-2">✓ {notice}</p>}
+        {error && (
+          <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-2">
+            ✕ {error}
+          </p>
+        )}
+        {notice && (
+          <p role="status" className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)] mb-2">
+            ✓ {notice}
+          </p>
+        )}
 
         {/* ── 주기별 트렌드 ──────────────────────────────────────────── */}
         <section className="market-section sizing-step" aria-label={t("scorecardTrend")}>
           <h3 className="sizing-step-title text-[length:var(--fs-body)]">
-            <span className="sizing-step-badge" aria-hidden="true">📈</span> {t("scorecardTrendQuarterlySummary")}
+            <span className="sizing-step-badge" aria-hidden="true">
+              📈
+            </span>{" "}
+            {t("scorecardTrendQuarterlySummary")}
           </h3>
           {(view?.trend.length ?? 0) > 0 ? (
-            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}><table className="data-table" aria-label={t("quarterlyScorecardSummary")}>
-              <caption className="sr-only">{t("measurementSummaryByReviewCycle")}</caption>
-              <thead>
-                <tr><th scope="col">{tc("reviewCycle")}</th><th scope="col">{t("measurementCount")}</th><th scope="col">{tc("goalAttainment")}</th><th scope="col">{tc("churn")}</th><th scope="col">{tc("insufficientEvidence")}</th></tr>
-              </thead>
-              <tbody>
-                {view!.trend.map((t) => (
-                  <tr key={t.review_cycle}>
-                    <td className="tabular-nums">{t.review_cycle}</td>
-                    <td className="tabular-nums">{t.measures}</td>
-                    <td className="tabular-nums"><span className="status-chip status-green">● {t.on_target}</span></td>
-                    <td className="tabular-nums"><span className="status-chip status-amber">◐ {t.deviation}</span></td>
-                    <td className="tabular-nums"><span className="status-chip status-not-started">○ {t.insufficient_evidence}</span></td>
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+            // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
+            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+              <table className="data-table" aria-label={t("quarterlyScorecardSummary")}>
+                <caption className="sr-only">{t("measurementSummaryByReviewCycle")}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{tc("reviewCycle")}</th>
+                    <th scope="col">{t("measurementCount")}</th>
+                    <th scope="col">{tc("goalAttainment")}</th>
+                    <th scope="col">{tc("churn")}</th>
+                    <th scope="col">{tc("insufficientEvidence")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table></div>
+                </thead>
+                <tbody>
+                  {view!.trend.map((t) => (
+                    <tr key={t.review_cycle}>
+                      <td className="tabular-nums">{t.review_cycle}</td>
+                      <td className="tabular-nums">{t.measures}</td>
+                      <td className="tabular-nums">
+                        <span className="status-chip status-green">● {t.on_target}</span>
+                      </td>
+                      <td className="tabular-nums">
+                        <span className="status-chip status-amber">◐ {t.deviation}</span>
+                      </td>
+                      <td className="tabular-nums">
+                        <span className="status-chip status-not-started">○ {t.insufficient_evidence}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
               {t("noScorecardCyclesRecordedYet")}
@@ -247,56 +341,90 @@ export function PortfolioStage({ projectId }: { projectId: string }) {const tr =
         {/* ── 최신 주기 롤업 ─────────────────────────────────────────── */}
         <section className="market-section sizing-step mt-3" aria-label={t("latestCycleScorecard")}>
           <h3 className="sizing-step-title text-[length:var(--fs-body)]">
-            <span className="sizing-step-badge" aria-hidden="true">🗂</span> {t("latestCycle")}
+            <span className="sizing-step-badge" aria-hidden="true">
+              🗂
+            </span>{" "}
+            {t("latestCycle")}
             {rollup?.review_cycle && <span className="status-chip status-not-started ml-2">{rollup.review_cycle}</span>}
           </h3>
           {(rollup?.class_rollup.length ?? 0) > 0 && (
-            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}><table className="data-table table-fixed-pct tmin-40" aria-label={t("ventureClass")}>
-              <caption className="sr-only">{t("summaryByClass")}</caption>
-              <ColGroup widths={CLASS_ROLLUP_COL_PCT} />
-              <thead>
-                <tr><th scope="col">{t("class")}</th><th scope="col">{t("ventureCount")}</th><th scope="col">{tc("measurement")}</th><th scope="col">{t("attained")}</th><th scope="col">{tc("churn")}</th><th scope="col">{tc("insufficientEvidence")}</th></tr>
-              </thead>
-              <tbody>
-                {rollup!.class_rollup.map((c) => (
-                  <tr key={c.venture_class}>
-                    <td>{tr(VENTURE_CLASS_KEY[c.venture_class] ?? c.venture_class)}</td>
-                    <td className="tabular-nums">{c.ventures}</td>
-                    <td className="tabular-nums">{c.measures}</td>
-                    <td className="tabular-nums">{c.on_target}</td>
-                    <td className="tabular-nums">{c.deviation}</td>
-                    <td className="tabular-nums">{c.insufficient_evidence}</td>
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+            // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
+            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+              <table className="data-table table-fixed-pct tmin-40" aria-label={t("ventureClass")}>
+                <caption className="sr-only">{t("summaryByClass")}</caption>
+                <ColGroup widths={CLASS_ROLLUP_COL_PCT} />
+                <thead>
+                  <tr>
+                    <th scope="col">{t("class")}</th>
+                    <th scope="col">{t("ventureCount")}</th>
+                    <th scope="col">{tc("measurement")}</th>
+                    <th scope="col">{t("attained")}</th>
+                    <th scope="col">{tc("churn")}</th>
+                    <th scope="col">{tc("insufficientEvidence")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table></div>
+                </thead>
+                <tbody>
+                  {rollup!.class_rollup.map((c) => (
+                    <tr key={c.venture_class}>
+                      <td>{tr(VENTURE_CLASS_KEY[c.venture_class] ?? c.venture_class)}</td>
+                      <td className="tabular-nums">{c.ventures}</td>
+                      <td className="tabular-nums">{c.measures}</td>
+                      <td className="tabular-nums">{c.on_target}</td>
+                      <td className="tabular-nums">{c.deviation}</td>
+                      <td className="tabular-nums">{c.insufficient_evidence}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
           {(["financial", "strategic"] as const).map((section) => (
             <div key={section} className="mt-2">
-              <h4 className="text-[length:var(--fs-body)] mb-1">{section === "financial" ? tc("finance") : t("strategy")} {tc("section")}</h4>
+              <h4 className="text-[length:var(--fs-body)] mb-1">
+                {section === "financial" ? tc("finance") : t("strategy")} {tc("section")}
+              </h4>
               {(rollup?.[section].length ?? 0) > 0 ? (
-                <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}><table className="data-table" aria-label={t("p1MeasurementDetails", { p1: section })}>
-                  <caption className="sr-only">{section} {t("sectionMeasurementDetails")}</caption>
-                  <thead>
-                    <tr><th scope="col">{tc("measurement")}</th><th scope="col">{t("class2")}</th><th scope="col">{tc("target")}</th><th scope="col">{tc("actual")}</th><th scope="col">{tc("status")}</th></tr>
-                  </thead>
-                  <tbody>
-                    {rollup![section].map((r) => {
-                      const meta = statusMeta(r.status, tr);
-                      return (
-                        <tr key={r.id}>
-                          <td>{r.measure_key}</td>
-                          <td>{tr(VENTURE_CLASS_KEY[r.venture_class] ?? r.venture_class)}</td>
-                          <td>{r.target_value ?? "—"}</td>
-                          <td>{r.actual_value ?? "—"}</td>
-                          <td><span className={`status-chip ${meta.cls}`}>{meta.icon} {meta.label}</span></td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table></div>
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+                // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
+                <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+                  <table className="data-table" aria-label={t("p1MeasurementDetails", { p1: section })}>
+                    <caption className="sr-only">
+                      {section} {t("sectionMeasurementDetails")}
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{tc("measurement")}</th>
+                        <th scope="col">{t("class2")}</th>
+                        <th scope="col">{tc("target")}</th>
+                        <th scope="col">{tc("actual")}</th>
+                        <th scope="col">{tc("status")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rollup![section].map((r) => {
+                        const meta = statusMeta(r.status, tr);
+                        return (
+                          <tr key={r.id}>
+                            <td>{r.measure_key}</td>
+                            <td>{tr(VENTURE_CLASS_KEY[r.venture_class] ?? r.venture_class)}</td>
+                            <td>{r.target_value ?? "—"}</td>
+                            <td>{r.actual_value ?? "—"}</td>
+                            <td>
+                              <span className={`status-chip ${meta.cls}`}>
+                                {meta.icon} {meta.label}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               ) : (
-                <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("noMeasurementRecordsForThis")}</p>
+                <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                  {t("noMeasurementRecordsForThis")}
+                </p>
               )}
             </div>
           ))}
@@ -304,7 +432,8 @@ export function PortfolioStage({ projectId }: { projectId: string }) {const tr =
             <ul className="sizing-note-list mt-2">
               {rollup!.insufficient_evidence.map((e, i) => (
                 <li key={`${e.section}-${e.measure_key}-${i}`}>
-                  <strong>{t("exception")}</strong>: {e.measure_key} ({e.section}{t("cannotJudgeWithoutATarget")}
+                  <strong>{t("exception")}</strong>: {e.measure_key} ({e.section}
+                  {t("cannotJudgeWithoutATarget")}
                 </li>
               ))}
             </ul>
@@ -319,46 +448,93 @@ export function PortfolioStage({ projectId }: { projectId: string }) {const tr =
           <section className="market-section sizing-step mt-3" aria-label={t("aiMonitoringBrief")}>
             <h3 className="sizing-step-title text-[length:var(--fs-body)]">{t("aiMonitoringBriefDraft")}</h3>
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
-              {t("principleBoundaryTheTransitionDecision")} <b>{t("draft")}</b>{t("item")}
+              {t("principleBoundaryTheTransitionDecision")} <b>{t("draft")}</b>
+              {t("item")}
             </p>
-            {recoError && <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)] mb-2">{recoError}</p>}
+            {recoError && (
+              <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)] mb-2">
+                {recoError}
+              </p>
+            )}
             {!reco && !recoLoading && !recoError && (
               <div className="flex flex-wrap items-center gap-2 mb-0">
-                <button type="button" className="btn-ghost" onClick={() => void generateBrief()}>{t("generateMonitoringBrief")}</button>
-                <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("draftsTheInvestmentStatusEvaluation")}</span>
+                <button type="button" className="btn-ghost" onClick={() => void generateBrief()}>
+                  {t("generateMonitoringBrief")}
+                </button>
+                <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                  {t("draftsTheInvestmentStatusEvaluation")}
+                </span>
               </div>
             )}
-            {recoLoading && <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-0">{t("draftingFromScorecardCertificationAnd")}</p>}
+            {recoLoading && (
+              <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-0">
+                {t("draftingFromScorecardCertificationAnd")}
+              </p>
+            )}
             {reco && (
               <>
                 <p className="mb-1 flex flex-wrap items-center gap-1">
-                  <span className={`status-chip ${reco.source === "llm" ? "status-in-progress" : "status-not-started"}`}>
-                    {reco.source === "llm" ? t("llmDraftP1", { p1: reco.provider ? ` · ${reco.provider}` : "" }) : tc("deterministicFallback")}
+                  <span
+                    className={`status-chip ${reco.source === "llm" ? "status-in-progress" : "status-not-started"}`}
+                  >
+                    {reco.source === "llm"
+                      ? t("llmDraftP1", { p1: reco.provider ? ` · ${reco.provider}` : "" })
+                      : tc("deterministicFallback")}
                   </span>
                   {reco.brief.transition_suggestion && (
-                    <span className="status-chip status-amber">{t("transitionProposal")} {tr(TRANSITION_DECISION_KEY[reco.brief.transition_suggestion] ?? reco.brief.transition_suggestion)}</span>
+                    <span className="status-chip status-amber">
+                      {t("transitionProposal")}{" "}
+                      {tr(
+                        TRANSITION_DECISION_KEY[reco.brief.transition_suggestion] ?? reco.brief.transition_suggestion,
+                      )}
+                    </span>
                   )}
                 </p>
                 <WaccStatusBadge status={reco.wacc_status} projectId={projectId} className="mb-1" />
-                {reco.note && <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">{reco.note}</p>}
-                {reco.brief.assessment_draft && <p className="text-[length:var(--fs-caption)] mb-1"><span className="font-semibold">{t("statusEvaluationDraft")}</span> {reco.brief.assessment_draft}</p>}
-                {reco.brief.risk_flags.length > 0 && (
-                  <p className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg, var(--accent))] mb-1">{t("risk")} {reco.brief.risk_flags.join(" / ")}</p>
+                {reco.note && (
+                  <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">{reco.note}</p>
                 )}
-                {reco.brief.rationale_draft && <p className="text-[length:var(--fs-caption)] mb-1"><span className="font-semibold">{t("transitionEvidenceDraft")}</span> {reco.brief.rationale_draft}</p>}
-                {reco.brief.learning_capture_draft && <p className="text-[length:var(--fs-caption)] mb-1"><span className="font-semibold">{t("lessonsSummaryDraft")}</span> {reco.brief.learning_capture_draft}</p>}
-                <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">{t("evidenceArtifactsOfThisProposal")} {reco.manifest.join(" · ")}</p>
+                {reco.brief.assessment_draft && (
+                  <p className="text-[length:var(--fs-caption)] mb-1">
+                    <span className="font-semibold">{t("statusEvaluationDraft")}</span> {reco.brief.assessment_draft}
+                  </p>
+                )}
+                {reco.brief.risk_flags.length > 0 && (
+                  <p className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg, var(--accent))] mb-1">
+                    {t("risk")} {reco.brief.risk_flags.join(" / ")}
+                  </p>
+                )}
+                {reco.brief.rationale_draft && (
+                  <p className="text-[length:var(--fs-caption)] mb-1">
+                    <span className="font-semibold">{t("transitionEvidenceDraft")}</span> {reco.brief.rationale_draft}
+                  </p>
+                )}
+                {reco.brief.learning_capture_draft && (
+                  <p className="text-[length:var(--fs-caption)] mb-1">
+                    <span className="font-semibold">{t("lessonsSummaryDraft")}</span>{" "}
+                    {reco.brief.learning_capture_draft}
+                  </p>
+                )}
+                <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
+                  {t("evidenceArtifactsOfThisProposal")} {reco.manifest.join(" · ")}
+                </p>
                 <button
                   type="button"
                   className="btn-ghost btn-sm"
-                  onClick={() => confirm(t("applyTheBriefDraftTo"), () => {
-                    setForm((f) => ({
-                      ...f,
-                      decision: reco.brief.transition_suggestion ?? f.decision,
-                      rationale: reco.brief.rationale_draft || f.rationale,
-                      learning_capture: reco.brief.learning_capture_draft || f.learning_capture,
-                    }));
-                  }, { body: t("fillsTheDecisionFormWith"), confirmLabel: tc("reflect") })}
+                  onClick={() =>
+                    confirm(
+                      t("applyTheBriefDraftTo"),
+                      () => {
+                        setForm((f) => ({
+                          ...f,
+                          decision: reco.brief.transition_suggestion ?? f.decision,
+                          rationale: reco.brief.rationale_draft || f.rationale,
+                          learning_capture: reco.brief.learning_capture_draft || f.learning_capture,
+                        }));
+                      },
+                      { body: t("fillsTheDecisionFormWith"), confirmLabel: tc("reflect") },
+                    )
+                  }
                 >
                   {t("applyToDecisionForm")}
                 </button>
@@ -368,48 +544,81 @@ export function PortfolioStage({ projectId }: { projectId: string }) {const tr =
         )}
 
         {/* ── 전환 결정 장부 ─────────────────────────────────────────── */}
-        <ReviewBuckets entityType="project" entityId={projectId} variant="expanded" gates={["transition"]} artifacts={stageArtifactTabs("S12")} />
+        <ReviewBuckets
+          entityType="project"
+          entityId={projectId}
+          variant="expanded"
+          gates={["transition"]}
+          artifacts={stageArtifactTabs("S12")}
+        />
         <section className="market-section sizing-step mt-3" aria-label={t("portfolioTransitionDecision")}>
           <h3 className="sizing-step-title text-[length:var(--fs-body)]">
             <span className="sizing-step-badge">⚖️</span> {t("portfolioTransitionDecisionHumanDecision")}
           </h3>
           <div className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
-            {t("theRecordBelowIsA")} <strong>{tc("record")}</strong>{t("roleOnlyTheDeciderIs")}
-            <RawKey parts={[
-                      { label: "", raw: "decided_by", isFallback: false },
-                      { label: "", raw: "recorded_by", isFallback: true },
-                    ]} />
+            {t("theRecordBelowIsA")} <strong>{tc("record")}</strong>
+            {t("roleOnlyTheDeciderIs")}
+            <RawKey
+              parts={[
+                { label: "", raw: "decided_by", isFallback: false },
+                { label: "", raw: "recorded_by", isFallback: true },
+              ]}
+            />
           </div>
           {(view?.decisions.history.length ?? 0) > 0 ? (
-            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}><table className="data-table" aria-label={t("transitionDecisionHistory")}>
-              <caption className="sr-only">{t("transitionDecisionHistory2")}</caption>
-              <thead>
-                <tr><th scope="col">{tc("cycle")}</th><th scope="col">{tc("decision")}</th><th scope="col">{tc("evidence")}</th><th scope="col">{t("decisionDate")}</th><th scope="col">{tc("recordedBy")}</th></tr>
-              </thead>
-              <tbody>
-                {view!.decisions.history.map((d) => (
-                  <tr key={d.id}>
-                    <td className="tabular-nums">{d.review_cycle}</td>
-                    <td><span className={`status-chip ${d.decision === "kill_with_learning_captured" || d.decision === "reduce_or_divest" ? "status-red" : d.decision === "next_tranche_released" || d.decision === "graduate_to_core" ? "status-green" : "status-amber"}`}>
-                      {tr(TRANSITION_DECISION_KEY[d.decision] ?? d.decision)}
-                    </span>
-                      {d.learning_capture && (
-                        <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("learningRecovery")} {d.learning_capture}</span>
-                      )}
-                    </td>
-                    <td className="text-[length:var(--fs-caption)]">{d.rationale}</td>
-                    <td className="text-[length:var(--fs-caption)] tabular-nums">{d.decided_at.slice(0, 10)}</td>
-                    <td className="text-[length:var(--fs-caption)]">{d.recorded_by}</td>
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+            // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
+            <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+              <table className="data-table" aria-label={t("transitionDecisionHistory")}>
+                <caption className="sr-only">{t("transitionDecisionHistory2")}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{tc("cycle")}</th>
+                    <th scope="col">{tc("decision")}</th>
+                    <th scope="col">{tc("evidence")}</th>
+                    <th scope="col">{t("decisionDate")}</th>
+                    <th scope="col">{tc("recordedBy")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table></div>
+                </thead>
+                <tbody>
+                  {view!.decisions.history.map((d) => (
+                    <tr key={d.id}>
+                      <td className="tabular-nums">{d.review_cycle}</td>
+                      <td>
+                        <span
+                          className={`status-chip ${d.decision === "kill_with_learning_captured" || d.decision === "reduce_or_divest" ? "status-red" : d.decision === "next_tranche_released" || d.decision === "graduate_to_core" ? "status-green" : "status-amber"}`}
+                        >
+                          {tr(TRANSITION_DECISION_KEY[d.decision] ?? d.decision)}
+                        </span>
+                        {d.learning_capture && (
+                          <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                            {t("learningRecovery")} {d.learning_capture}
+                          </span>
+                        )}
+                      </td>
+                      <td className="text-[length:var(--fs-caption)]">{d.rationale}</td>
+                      <td className="text-[length:var(--fs-caption)] tabular-nums">{d.decided_at.slice(0, 10)}</td>
+                      <td className="text-[length:var(--fs-caption)]">{d.recorded_by}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
-            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("noTransitionDecisionsRecordedYet")}</p>
+            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+              {t("noTransitionDecisionsRecordedYet")}
+            </p>
           )}
 
           {canAct && (
-            <form className="sizing-new-form mt-2" aria-label={t("recordTransitionDecision")} onSubmit={(e) => { e.preventDefault(); recordDecision(); }}>
+            <form
+              className="sizing-new-form mt-2"
+              aria-label={t("recordTransitionDecision")}
+              onSubmit={(e) => {
+                e.preventDefault();
+                recordDecision();
+              }}
+            >
               <div className="flex flex-wrap items-end gap-2">
                 <label className="text-[length:var(--fs-caption)]">
                   <span className="block mb-1">{t("decisionVocabulary")}</span>
@@ -418,7 +627,11 @@ export function PortfolioStage({ projectId }: { projectId: string }) {const tr =
                     onChange={(e) => setForm({ ...form, decision: e.target.value })}
                     className="sizing-new-input sizing-new-input-sm"
                   >
-                    {Object.keys(TRANSITION_DECISION_KEY).map((k) => <option key={k} value={k}>{tr(TRANSITION_DECISION_KEY[k])}</option>)}
+                    {Object.keys(TRANSITION_DECISION_KEY).map((k) => (
+                      <option key={k} value={k}>
+                        {tr(TRANSITION_DECISION_KEY[k])}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="text-[length:var(--fs-caption)]">
@@ -473,6 +686,6 @@ export function PortfolioStage({ projectId }: { projectId: string }) {const tr =
         <PolicyMigrationPanel projectId={projectId} canAct={canAct} />
         {confirmDialog}
       </StageFrame>
-</>
+    </>
   );
 }

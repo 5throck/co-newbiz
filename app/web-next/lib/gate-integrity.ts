@@ -9,7 +9,13 @@ import { fail, forbidden, type EnvelopeStatus } from "./envelope.ts";
 import { gateIntegrityMode, type GateIntegrityFamily } from "./gate-integrity-flags.ts";
 import { humanOnlyDenied, requireBusinessActor, type AuthContext } from "./auth.ts";
 
-export { GATE_INTEGRITY_FAMILIES, gateIntegrityEnvName, gateIntegrityMode, type GateIntegrityFamily, type GateIntegrityMode } from "./gate-integrity-flags.ts";
+export {
+  GATE_INTEGRITY_FAMILIES,
+  gateIntegrityEnvName,
+  gateIntegrityMode,
+  type GateIntegrityFamily,
+  type GateIntegrityMode,
+} from "./gate-integrity-flags.ts";
 
 export const WOULD_BLOCK_TARGET_MAX = 200;
 
@@ -18,21 +24,43 @@ export const WOULD_BLOCK_TARGET_MAX = 200;
  * (action, target, day) and capped per actor per day like recordWouldBlock, so a refusal leaves a trail without letting
  * a caller flood the append-only audit_log. Returns true when a row was written.
  */
-export function recordRefusal(db: Database, ctx: { actor: string; scope: string; target: string }, code: string, now: Date = new Date()): boolean {
+export function recordRefusal(
+  db: Database,
+  ctx: { actor: string; scope: string; target: string },
+  code: string,
+  now: Date = new Date(),
+): boolean {
   const action = `${ctx.scope}.refused:${code}`;
   const target = ctx.target.slice(0, WOULD_BLOCK_TARGET_MAX);
   const dayStart = `${now.toISOString().slice(0, 10)}T00:00:00.000Z`;
   const actorToday = db
-    .query("SELECT COUNT(*) AS c FROM audit_log WHERE actor_user_id = ? AND action LIKE '%.refused:%' AND created_at >= ?")
+    .query(
+      "SELECT COUNT(*) AS c FROM audit_log WHERE actor_user_id = ? AND action LIKE '%.refused:%' AND created_at >= ?",
+    )
     .get(ctx.actor, dayStart) as { c: number };
   if (actorToday.c >= WOULD_BLOCK_PER_ACTOR_PER_DAY) {
     // Security review H2: the cap itself leaves ONE marker row per actor per day, so a flood is visible, not silent.
     const capAction = `${ctx.scope}.refused_cap_reached`;
-    const marked = db.query("SELECT 1 FROM audit_log WHERE actor_user_id = ? AND action LIKE '%.refused_cap_reached' AND created_at >= ? LIMIT 1").get(ctx.actor, dayStart);
-    if (!marked) appendAudit(db, { actor: ctx.actor, action: capAction, target: `cap:${WOULD_BLOCK_PER_ACTOR_PER_DAY}`, now: now.toISOString() });
+    const marked = db
+      .query(
+        "SELECT 1 FROM audit_log WHERE actor_user_id = ? AND action LIKE '%.refused_cap_reached' AND created_at >= ? LIMIT 1",
+      )
+      .get(ctx.actor, dayStart);
+    if (!marked)
+      appendAudit(db, {
+        actor: ctx.actor,
+        action: capAction,
+        target: `cap:${WOULD_BLOCK_PER_ACTOR_PER_DAY}`,
+        now: now.toISOString(),
+      });
     return false;
   }
-  if (db.query("SELECT 1 FROM audit_log WHERE action = ? AND target = ? AND created_at >= ? LIMIT 1").get(action, target, dayStart)) return false;
+  if (
+    db
+      .query("SELECT 1 FROM audit_log WHERE action = ? AND target = ? AND created_at >= ? LIMIT 1")
+      .get(action, target, dayStart)
+  )
+    return false;
   appendAudit(db, { actor: ctx.actor, action, target, now: now.toISOString() });
   return true;
 }
@@ -40,7 +68,11 @@ export function recordRefusal(db: Database, ctx: { actor: string; scope: string;
 /** Grant check for use INSIDE a write transaction (read fresh, no cache): the failure to return, or null. */
 export function grantFailure(db: Database, userId: string, roles: readonly string[]): IntegrityFailure | null {
   if (hasHumanRole(db, userId, roles)) return null;
-  return { status: 403, code: "human_role_required", message: `This action requires an active human-role grant (${roles.join(" | ")}); an administrator issues grants.` };
+  return {
+    status: 403,
+    code: "human_role_required",
+    message: `This action requires an active human-role grant (${roles.join(" | ")}); an administrator issues grants.`,
+  };
 }
 export const WOULD_BLOCK_PER_ACTOR_PER_DAY = 100;
 
@@ -70,10 +102,14 @@ export function recordWouldBlock(db: Database, ctx: IntegrityContext, code: stri
   const target = `${ctx.entityType}:${ctx.entityId}:${ctx.gate}`.slice(0, WOULD_BLOCK_TARGET_MAX);
   const dayStart = `${now.toISOString().slice(0, 10)}T00:00:00.000Z`;
   const actorToday = db
-    .query("SELECT COUNT(*) AS c FROM audit_log WHERE actor_user_id = ? AND action LIKE 'gate_integrity.would_block:%' AND created_at >= ?")
+    .query(
+      "SELECT COUNT(*) AS c FROM audit_log WHERE actor_user_id = ? AND action LIKE 'gate_integrity.would_block:%' AND created_at >= ?",
+    )
     .get(ctx.actor, dayStart) as { c: number };
   if (actorToday.c >= WOULD_BLOCK_PER_ACTOR_PER_DAY) return false;
-  const seen = db.query("SELECT 1 FROM audit_log WHERE action = ? AND target = ? AND created_at >= ? LIMIT 1").get(action, target, dayStart);
+  const seen = db
+    .query("SELECT 1 FROM audit_log WHERE action = ? AND target = ? AND created_at >= ? LIMIT 1")
+    .get(action, target, dayStart);
   if (seen) return false;
   appendAudit(db, { actor: ctx.actor, action, target, now: now.toISOString() });
   return true;
@@ -84,7 +120,12 @@ export function recordWouldBlock(db: Database, ctx: IntegrityContext, code: stri
  * null; it is not called at all in off mode. In shadow mode a failure is audited and null is
  * returned (the request proceeds). Used where the caller must unwind a transaction itself.
  */
-export function applyFamilyFailure(family: GateIntegrityFamily, ctx: IntegrityContext, check: () => IntegrityFailure | null, db: Database = getDb()): IntegrityFailure | null {
+export function applyFamilyFailure(
+  family: GateIntegrityFamily,
+  ctx: IntegrityContext,
+  check: () => IntegrityFailure | null,
+  db: Database = getDb(),
+): IntegrityFailure | null {
   const mode = gateIntegrityMode(family);
   if (mode === "off") return null;
   const failure = check();
@@ -102,7 +143,11 @@ export function applyFamilyFailure(family: GateIntegrityFamily, ctx: IntegrityCo
  * returned (the request proceeds). In enforce mode the failure becomes the
  * error response.
  */
-export function applyFamily(family: GateIntegrityFamily, ctx: IntegrityContext, check: () => IntegrityFailure | null): Response | null {
+export function applyFamily(
+  family: GateIntegrityFamily,
+  ctx: IntegrityContext,
+  check: () => IntegrityFailure | null,
+): Response | null {
   const failure = applyFamilyFailure(family, ctx, check);
   return failure ? fail(failure.status, failure.code, failure.message, failure.details) : null;
 }
@@ -118,9 +163,16 @@ export function bearerPresent(request: Request): boolean {
 
 export function humanSessionDenied(request: Request, auth: AuthContext | null): Response | null {
   if (bearerPresent(request)) {
-    return forbidden("human_only", "This action is exercised from a human web session; bearer tokens and agent sessions cannot perform it.");
+    return forbidden(
+      "human_only",
+      "This action is exercised from a human web session; bearer tokens and agent sessions cannot perform it.",
+    );
   }
-  if (auth) return humanOnlyDenied(auth, "This action is exercised from a human web session; bearer tokens and agent sessions cannot perform it.");
+  if (auth)
+    return humanOnlyDenied(
+      auth,
+      "This action is exercised from a human web session; bearer tokens and agent sessions cannot perform it.",
+    );
   return null;
 }
 
@@ -129,7 +181,10 @@ export function requireHumanRoleGrant(auth: AuthContext, roles: readonly string[
   const denied = requireBusinessActor(auth, "write");
   if (denied) return denied;
   if (!hasHumanRole(getDb(), auth.userId, roles)) {
-    return forbidden("human_role_required", `This action requires an active human-role grant (${roles.join(" | ")}); an administrator issues grants.`);
+    return forbidden(
+      "human_role_required",
+      `This action requires an active human-role grant (${roles.join(" | ")}); an administrator issues grants.`,
+    );
   }
   return null;
 }
@@ -139,11 +194,17 @@ export function requireHumanRoleGrant(auth: AuthContext, roles: readonly string[
 const RL_KEY = Symbol.for("co-newbiz.gateIntegrityRateHits");
 type RlHolder = { [RL_KEY]?: Map<string, number[]> };
 const rlHolder = globalThis as RlHolder;
-const rateHits = rlHolder[RL_KEY] ?? (rlHolder[RL_KEY] = new Map<string, number[]>());
+const rateHits = rlHolder[RL_KEY] ?? new Map<string, number[]>();
+if (!rlHolder[RL_KEY]) rlHolder[RL_KEY] = rateHits;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 export const GATE_INTEGRITY_MAX_ACTIONS_PER_HOUR = 60;
 
-export function rateLimited(bucket: string, userId: string, now: number = Date.now(), max: number = GATE_INTEGRITY_MAX_ACTIONS_PER_HOUR): Response | null {
+export function rateLimited(
+  bucket: string,
+  userId: string,
+  now: number = Date.now(),
+  max: number = GATE_INTEGRITY_MAX_ACTIONS_PER_HOUR,
+): Response | null {
   const key = `${bucket}:${userId}`;
   const recent = (rateHits.get(key) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
   if (recent.length >= max) {

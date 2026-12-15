@@ -80,17 +80,21 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const db = getDb();
 
   // Subject company: md_project.company_id, falling back to rank-1 shortlist.
-  const project = db
-    .query("SELECT company_id, source_opportunity_id FROM md_project WHERE id = ?")
-    .get(id) as { company_id: string | null; source_opportunity_id: string | null } | undefined;
+  const project = db.query("SELECT company_id, source_opportunity_id FROM md_project WHERE id = ?").get(id) as
+    | { company_id: string | null; source_opportunity_id: string | null }
+    | undefined;
   if (!project) return notFound();
   let companyId = project.company_id;
   if (!companyId && project.source_opportunity_id) {
     const rank1 = db
-      .query("SELECT company_name FROM brownfield_target WHERE opportunity_id = ? AND status = 'shortlisted' ORDER BY rank LIMIT 1")
+      .query(
+        "SELECT company_name FROM brownfield_target WHERE opportunity_id = ? AND status = 'shortlisted' ORDER BY rank LIMIT 1",
+      )
       .get(project.source_opportunity_id) as { company_name: string } | undefined;
     if (rank1) {
-      const c = db.query("SELECT id FROM md_company WHERE name_ko = ?").get(rank1.company_name) as { id: string } | undefined;
+      const c = db.query("SELECT id FROM md_company WHERE name_ko = ?").get(rank1.company_name) as
+        | { id: string }
+        | undefined;
       if (c) companyId = c.id;
     }
   }
@@ -121,7 +125,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     .map((p) => ({ date: p.date, price: p.value, index: indexByDate.get(p.date)! }));
 
   // Additive diagnostics so the panel can explain an empty result without a migration.
-  const company = db.query("SELECT name_ko FROM md_company WHERE id = ?").get(companyId) as { name_ko: string } | undefined;
+  const company = db.query("SELECT name_ko FROM md_company WHERE id = ?").get(companyId) as
+    | { name_ko: string }
+    | undefined;
   const sourceRegistered = db.query("SELECT 1 AS present FROM md_source WHERE code = 'krx'").get() != null;
   const diag = diagnose(price.length, index.length, rows.length);
   const hintCode: HintCode = usedFallback && diag.hint_code === "ok" ? "index_fallback" : diag.hint_code;

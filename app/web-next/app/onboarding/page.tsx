@@ -15,7 +15,9 @@ export default async function OnboardingPage() {
   const t = await getTranslations("pages.onboarding");
   return (
     <main>
-      <h1>{t("heading")} <span className="status-chip status-gray">{t("badge")}</span></h1>
+      <h1>
+        {t("heading")} <span className="status-chip status-gray">{t("badge")}</span>
+      </h1>
       <p className="objective">{t("objective")}</p>
       <section className="market-section" aria-label={t("sectionAria")}>
         {STEPS.map((s) => (
@@ -23,7 +25,12 @@ export default async function OnboardingPage() {
             <h2 className=" mb-1">
               <span className="sizing-step-num">{s.n}</span> {t(s.labelKey)}
             </h2>
-            <p className="text-[length:var(--fs-caption)]" style={{ margin: "0 0 6px" /* design-token-exempt: off-scale legacy spacing (visual-preserving) */ }}>{t(s.descKey)}</p>
+            <p
+              className="text-[length:var(--fs-caption)]"
+              style={{ margin: "0 0 6px" /* design-token-exempt: off-scale legacy spacing (visual-preserving) */ }}
+            >
+              {t(s.descKey)}
+            </p>
             {/* 품평회 2026-10-22 잔여 #7 — 중첩 market-section과 동일 무게 CTA 나열에서
                 진입 CTA가 묻히지 않게 첫 단계를 primary "여기서 시작"으로 격상한다.
                 나머지 단계는 종속 탐색으로 유지해 위계를 만든다. */}
@@ -36,18 +43,30 @@ export default async function OnboardingPage() {
             없다: 승격은 트랙 최종 단계(S5/S7) 화면에서 사람이 실행한다. */}
         <div className="market-section" style={{ marginBottom: 10 }}>
           <h2 className=" mb-1">{t("promotionHeading")}</h2>
-          <p className="text-[length:var(--fs-caption)]" style={{ margin: "0 0 6px" /* design-token-exempt: off-scale legacy spacing (visual-preserving) */ }}>
+          <p
+            className="text-[length:var(--fs-caption)]"
+            style={{ margin: "0 0 6px" /* design-token-exempt: off-scale legacy spacing (visual-preserving) */ }}
+          >
             {t("promotionDesc")}
           </p>
         </div>
         <div className="market-section" style={{ marginBottom: 10 }}>
           <h2 className=" mb-1">{t("projectStagesHeading")}</h2>
-          <p className="text-[length:var(--fs-caption)]" style={{ margin: "0 0 6px" /* design-token-exempt: off-scale legacy spacing (visual-preserving) */ }}>
+          <p
+            className="text-[length:var(--fs-caption)]"
+            style={{ margin: "0 0 6px" /* design-token-exempt: off-scale legacy spacing (visual-preserving) */ }}
+          >
             {t("projectStagesDesc")}
           </p>
         </div>
       </section>
-      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("demoNotePre")}<Link href="/deals" className="text-[color:var(--accent)] underline">{t("demoLink")}</Link>{t("demoNotePost")}</p>
+      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+        {t("demoNotePre")}
+        <Link href="/deals" className="text-[color:var(--accent)] underline">
+          {t("demoLink")}
+        </Link>
+        {t("demoNotePost")}
+      </p>
     </main>
   );
 }

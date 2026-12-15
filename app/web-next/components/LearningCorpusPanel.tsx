@@ -8,8 +8,21 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api.ts";
 
-interface LearningRow { project_id: string | null; project_no: string | null; name: string | null; track: string | null; review_cycle: string; decided_at: string; rationale: string; learning_capture: string }
-interface Corpus { rows: LearningRow[]; by_track: Array<{ track: string | null; kills: number }>; total: number }
+interface LearningRow {
+  project_id: string | null;
+  project_no: string | null;
+  name: string | null;
+  track: string | null;
+  review_cycle: string;
+  decided_at: string;
+  rationale: string;
+  learning_capture: string;
+}
+interface Corpus {
+  rows: LearningRow[];
+  by_track: Array<{ track: string | null; kills: number }>;
+  total: number;
+}
 
 const TRACK_LABEL: Record<string, string> = { greenfield: "Green Field", brownfield: "Brown Field" };
 
@@ -21,10 +34,17 @@ export function LearningCorpusPanel({ track, limit = 5 }: { track?: string | nul
     let alive = true;
     const qs = new URLSearchParams({ limit: String(limit) });
     if (track) qs.set("track", track);
-    api.get<Corpus>(`/api/portfolio/learnings?${qs.toString()}`)
-      .then((r) => { if (alive) setCorpus(r.data); })
-      .catch(() => { if (alive) setFailed(true); });
-    return () => { alive = false; };
+    api
+      .get<Corpus>(`/api/portfolio/learnings?${qs.toString()}`)
+      .then((r) => {
+        if (alive) setCorpus(r.data);
+      })
+      .catch(() => {
+        if (alive) setFailed(true);
+      });
+    return () => {
+      alive = false;
+    };
   }, [track, limit]);
 
   if (failed || !corpus || corpus.total === 0) return null;
@@ -40,12 +60,16 @@ export function LearningCorpusPanel({ track, limit = 5 }: { track?: string | nul
         {corpus.rows.map((r, i) => (
           <li key={`${r.project_id ?? "anon"}-${r.review_cycle}-${i}`}>
             <strong>{r.name ?? "(프로젝트 비공개)"}</strong>
-            <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">{TRACK_LABEL[r.track ?? ""] ?? r.track ?? ""} · {r.review_cycle} · {r.decided_at.slice(0, 10)}</span>
+            <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">
+              {TRACK_LABEL[r.track ?? ""] ?? r.track ?? ""} · {r.review_cycle} · {r.decided_at.slice(0, 10)}
+            </span>
             <span className="block text-[length:var(--fs-caption)]">{r.learning_capture}</span>
           </li>
         ))}
       </ul>
-      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginBottom: 0 }}>참고 표시 — S1/S2 기본률에 어떻게 반영할지는 risk-officer·사람이 판단합니다 (ADR-0150 기준 6).</p>
+      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginBottom: 0 }}>
+        참고 표시 — S1/S2 기본률에 어떻게 반영할지는 risk-officer·사람이 판단합니다 (ADR-0150 기준 6).
+      </p>
     </details>
   );
 }

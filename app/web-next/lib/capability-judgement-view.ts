@@ -2,10 +2,16 @@
 // the one-sentence 판정 요약, the to-do filter (tabs + counts) and prev/next navigation.
 import { ATTAINABILITY_GRADE_LABEL, RESOLUTION_LABEL, type GapResolution } from "./capability-gap.ts";
 
-export interface SummaryDraft { resolution: string; expectedLevel: string; months: string; grade: string }
+export interface SummaryDraft {
+  resolution: string;
+  expectedLevel: string;
+  months: string;
+  grade: string;
+}
 
-const resLabel = (d: SummaryDraft) => (d.resolution ? RESOLUTION_LABEL[d.resolution as GapResolution] ?? "" : "");
-const gradeLabel = (d: SummaryDraft) => (d.grade ? ATTAINABILITY_GRADE_LABEL[d.grade as keyof typeof ATTAINABILITY_GRADE_LABEL] ?? "" : "");
+const resLabel = (d: SummaryDraft) => (d.resolution ? (RESOLUTION_LABEL[d.resolution as GapResolution] ?? "") : "");
+const gradeLabel = (d: SummaryDraft) =>
+  d.grade ? (ATTAINABILITY_GRADE_LABEL[d.grade as keyof typeof ATTAINABILITY_GRADE_LABEL] ?? "") : "";
 const monthsLabel = (d: SummaryDraft) => (d.months.trim() !== "" ? `${d.months.trim()}개월` : "");
 
 /** Short table sentence: "인수 통합 · 높음" (해소 방식 · 달성 가능성; months only in the detail); "" when empty. */
@@ -21,7 +27,12 @@ export function buildJudgementDetail(d: SummaryDraft): string {
 }
 
 export type JudgementFilter = "todo" | "all";
-export interface FilterRow { id: string; stale: boolean; grade: string | null; confirmed_at: string | null }
+export interface FilterRow {
+  id: string;
+  stale: boolean;
+  grade: string | null;
+  confirmed_at: string | null;
+}
 
 export const isTodo = (r: FilterRow, dirty: ReadonlySet<string>) => r.stale || !r.grade || dirty.has(r.id);
 
@@ -48,4 +59,3 @@ export const staleChipText = (r: { stale_reasons?: Array<"s3" | "eval"> }): stri
   if (x.length > 0 && !x.includes("s3")) return "S7 평가 변경 — 재판정 필요";
   return x.includes("s3") && x.includes("eval") ? "S3·S7 평가 변경 — 재판정 필요" : "S3 변경 — 재판정 필요";
 };
-

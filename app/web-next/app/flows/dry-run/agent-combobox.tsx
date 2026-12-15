@@ -39,11 +39,16 @@ export function AgentCombobox({
 
   const groupLabel = (g: AgentDomainGroup): string => {
     switch (g) {
-      case "functional": return t("agentGroupFunctional");
-      case "technical": return t("agentGroupTechnical");
-      case "industry": return t("agentGroupIndustry");
-      case "region": return t("agentGroupRegion");
-      default: return t("agentGroupOther");
+      case "functional":
+        return t("agentGroupFunctional");
+      case "technical":
+        return t("agentGroupTechnical");
+      case "industry":
+        return t("agentGroupIndustry");
+      case "region":
+        return t("agentGroupRegion");
+      default:
+        return t("agentGroupOther");
     }
   };
   const groups = useMemo(() => groupAgents(agents, query), [agents, query]);
@@ -51,7 +56,8 @@ export function AgentCombobox({
   const flat: Flat[] = useMemo(() => {
     const out: Flat[] = [];
     if (query.trim() === "") out.push({ value: "", label: unchangedLabel, id: `${uid}-opt-unchanged` });
-    for (const g of groups) for (const a of g.agents) out.push({ value: a.key, label: `${a.key} — ${a.name}`, id: `${uid}-opt-${a.key}` });
+    for (const g of groups)
+      for (const a of g.agents) out.push({ value: a.key, label: `${a.key} — ${a.name}`, id: `${uid}-opt-${a.key}` });
     return out;
   }, [groups, query, unchangedLabel, uid]);
 
@@ -118,8 +124,15 @@ export function AgentCombobox({
         disabled={disabled}
         placeholder={display}
         value={open ? query : display}
-        onFocus={() => { setOpen(true); setActive(0); }}
-        onChange={(e) => { setQuery(e.target.value); setOpen(true); setActive(0); }}
+        onFocus={() => {
+          setOpen(true);
+          setActive(0);
+        }}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpen(true);
+          setActive(0);
+        }}
         onKeyDown={onKeyDown}
       />
       {selectedGroup && !open && <span className="agent-combobox-group-tag">{selectedGroup}</span>}
@@ -138,8 +151,11 @@ export function AgentCombobox({
             </div>
           )}
           {groups.map((g) => (
+            // biome-ignore lint/a11y/useSemanticElements: combobox option group — a fieldset is invalid inside a listbox and would change the group layout
             <div key={g.group} role="group" aria-label={groupLabel(g.group)}>
-              <div className="agent-combobox-heading" aria-hidden="true">{groupLabel(g.group)}</div>
+              <div className="agent-combobox-heading" aria-hidden="true">
+                {groupLabel(g.group)}
+              </div>
               {g.agents.map((a) => {
                 const idx = flat.findIndex((f) => f.value === a.key);
                 return (
@@ -158,7 +174,11 @@ export function AgentCombobox({
               })}
             </div>
           ))}
-          {flat.length === 0 && <div className="agent-combobox-empty" role="status">{t("agentPickerEmpty")}</div>}
+          {flat.length === 0 && (
+            <div className="agent-combobox-empty" role="status">
+              {t("agentPickerEmpty")}
+            </div>
+          )}
         </div>
       )}
     </div>

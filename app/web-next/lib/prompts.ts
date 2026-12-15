@@ -23,5 +23,10 @@ export function promptAgent(key: PromptKey, overrides: Partial<AgentCallMeta> = 
   const entry = PROMPTS[key];
   const agentKey = overrides.key ?? entry.agent;
   if (!agentKey) throw new Error(`prompt '${key}' has no static agent — pass overrides.key`);
-  return { key: agentKey, purpose: overrides.purpose ?? entry.purpose, contextType: overrides.contextType, contextId: overrides.contextId };
+  return {
+    key: agentKey,
+    purpose: overrides.purpose ?? entry.purpose,
+    contextType: overrides.contextType,
+    contextId: overrides.contextId,
+  };
 }

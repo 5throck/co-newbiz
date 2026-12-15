@@ -6,7 +6,14 @@
 // KRW manual lines + reflected, priced capability lines) so a fresh pin and a fresh copy yield the
 // same plan vectors - the parity test freezes that. Nothing here touches the database.
 import { createHash } from "node:crypto";
-import { manualLineInKrw, manualLineKrwM, manualLineNeedsConfirm, type CapabilityCostLine, type FxRates, type ManualCostLine } from "./capability-cost-lines.ts";
+import {
+  manualLineInKrw,
+  manualLineKrwM,
+  manualLineNeedsConfirm,
+  type CapabilityCostLine,
+  type FxRates,
+  type ManualCostLine,
+} from "./capability-cost-lines.ts";
 import { staffingSummaryVector, type StaffingPlanEntry } from "./staffing-plan.ts";
 import { readFx } from "../../../db/repositories/entry-market.repository.ts";
 import { investmentInputPayload } from "./investment-simulation.ts";
@@ -57,8 +64,20 @@ export function serializePinSnapshot(input: InvestmentVectorsInput): string {
 export function parsePinSnapshot(json: string | null | undefined): InvestmentVectorsInput | null {
   if (!json) return null;
   let s: Partial<PinSnapshot> | null = null;
-  try { s = JSON.parse(json) as Partial<PinSnapshot>; } catch { return null; }
-  if (!s || s.v !== 1 || !Array.isArray(s.manual) || !Array.isArray(s.capLines) || typeof s.horizon !== "number" || !Array.isArray(s.reflectedKeys)) return null;
+  try {
+    s = JSON.parse(json) as Partial<PinSnapshot>;
+  } catch {
+    return null;
+  }
+  if (
+    !s ||
+    s.v !== 1 ||
+    !Array.isArray(s.manual) ||
+    !Array.isArray(s.capLines) ||
+    typeof s.horizon !== "number" ||
+    !Array.isArray(s.reflectedKeys)
+  )
+    return null;
   return {
     manual: s.manual,
     capLines: s.capLines,
@@ -85,11 +104,22 @@ export function pinPlanLinesOf(input: InvestmentVectorsInput): { horizon: number
     const mult = PERIOD_MULTIPLIER[m.period ?? "yearly"] ?? 1;
     const annual = (manualLineKrwM(m) ?? 0) * mult;
     const start = m.startYear ?? 1;
-    const end = m.period === "lumpsum" ? start : m.endYear ?? null;
+    const end = m.period === "lumpsum" ? start : (m.endYear ?? null);
     // Same validation as the copy path (writeS5CostModel.lineGrowthRate): the S5 line's own rate,
     // clamped to [0,1]; missing/invalid stays 0 so both paths stay in parity.
-    const growth = typeof m.growthRate === "number" && Number.isFinite(m.growthRate) && m.growthRate > 0 ? Math.min(m.growthRate, 1) : 0;
-    lines.push({ category: String(m.category), annual_amount_krw_m: annual, start_year: start, end_year: end, growth_rate: growth, unit: "KRW_M", note: null });
+    const growth =
+      typeof m.growthRate === "number" && Number.isFinite(m.growthRate) && m.growthRate > 0
+        ? Math.min(m.growthRate, 1)
+        : 0;
+    lines.push({
+      category: String(m.category),
+      annual_amount_krw_m: annual,
+      start_year: start,
+      end_year: end,
+      growth_rate: growth,
+      unit: "KRW_M",
+      note: null,
+    });
   }
   for (const c of input.capLines) {
     if (!(c.reflected && c.persisted) || !(c.costKrwM > 0)) continue;
@@ -98,7 +128,15 @@ export function pinPlanLinesOf(input: InvestmentVectorsInput): { horizon: number
     // write (cost at start year) under-read every 월간/연간-windowed pin.
     const recurring = c.period === "monthly" || c.period === "quarterly" || c.period === "yearly";
     const annual = recurring ? Math.round(c.costKrwM * (PERIOD_MULTIPLIER[c.period] ?? 1) * 100) / 100 : c.costKrwM;
-    lines.push({ category: c.category, annual_amount_krw_m: annual, start_year: c.startYear, end_year: recurring ? c.endYear ?? c.startYear : c.startYear, growth_rate: 0, unit: "KRW_M", note: CAPABILITY_LINE_NOTE_MARK });
+    lines.push({
+      category: c.category,
+      annual_amount_krw_m: annual,
+      start_year: c.startYear,
+      end_year: recurring ? (c.endYear ?? c.startYear) : c.startYear,
+      growth_rate: 0,
+      unit: "KRW_M",
+      note: CAPABILITY_LINE_NOTE_MARK,
+    });
   }
   return { horizon: input.horizon, lines };
 }
@@ -147,7 +185,11 @@ export interface AggregatedPlan {
  * (rows derived from the snapshot), so the two cannot diverge. Moved verbatim from the generator:
  * the copy path stays bit-identical.
  */
-export function aggregatePlanLines(horizonRaw: number, lines: ReadonlyArray<PlanLineRow>, fxRates?: FxRates): AggregatedPlan {
+export function aggregatePlanLines(
+  horizonRaw: number,
+  lines: ReadonlyArray<PlanLineRow>,
+  fxRates?: FxRates,
+): AggregatedPlan {
   const horizon = Math.min(Math.max(Math.round(horizonRaw), 1), 50);
   const capexByYear = new Array<number>(horizon).fill(0);
   const laborByYear = new Array<number>(horizon).fill(0);
@@ -163,7 +205,10 @@ export function aggregatePlanLines(horizonRaw: number, lines: ReadonlyArray<Plan
   let preLaunchLines = 0;
   for (const rawLine of lines) {
     // ADR-0181 seam — foreign lines convert at the person-set rate; KRW lines pass through.
-    const l = manualLineInKrw(rawLine as unknown as { amount?: unknown; amountUnit?: unknown; currency?: unknown }, fxRates) as unknown as PlanLineRow;
+    const l = manualLineInKrw(
+      rawLine as unknown as { amount?: unknown; amountUnit?: unknown; currency?: unknown },
+      fxRates,
+    ) as unknown as PlanLineRow;
     if (l.unit === "KRW_M" && l.start_year === 0) {
       preLaunchKrwM += l.annual_amount_krw_m;
       preLaunchLines += 1;
@@ -197,7 +242,20 @@ export function aggregatePlanLines(horizonRaw: number, lines: ReadonlyArray<Plan
       if (!isCapex && !isGovRnd) opexCovered[y - 1] = true;
     }
   }
-  return { horizonYears: horizon, capexByYear, laborByYear, opexByYear, laborOpexByYear, govRndByYear, opexCovered, capexCapabilityByYear, laborOpexCapabilityByYear, staffingLaborByYear, skippedLines, ...(preLaunchLines > 0 ? { preLaunchKrwM, preLaunchLines } : {}) };
+  return {
+    horizonYears: horizon,
+    capexByYear,
+    laborByYear,
+    opexByYear,
+    laborOpexByYear,
+    govRndByYear,
+    opexCovered,
+    capexCapabilityByYear,
+    laborOpexCapabilityByYear,
+    staffingLaborByYear,
+    skippedLines,
+    ...(preLaunchLines > 0 ? { preLaunchKrwM, preLaunchLines } : {}),
+  };
 }
 
 /**
@@ -209,7 +267,10 @@ export function aggregatePlanLines(horizonRaw: number, lines: ReadonlyArray<Plan
  * Mutates and returns `agg`. The plan_hash is unaffected: it hashes the snapshot input
  * (staffing included) directly, not the aggregated vectors.
  */
-export function applyStaffingLaborToPlan(agg: AggregatedPlan, staffing: StaffingPlanEntry | null | undefined): AggregatedPlan {
+export function applyStaffingLaborToPlan(
+  agg: AggregatedPlan,
+  staffing: StaffingPlanEntry | null | undefined,
+): AggregatedPlan {
   if (!staffing) return agg;
   const vec = staffingSummaryVector(staffing, agg.horizonYears);
   for (let i = 0; i < agg.horizonYears; i++) {

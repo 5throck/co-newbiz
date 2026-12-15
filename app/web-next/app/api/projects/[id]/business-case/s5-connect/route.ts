@@ -22,7 +22,9 @@ async function guard(request: Request, params: Promise<{ id: string }>) {
   if (!auth.ok) return { response: auth.response };
   const ctx = auth.auth;
   if (currentPrincipal()) return { response: forbidden("human_only", "Only a human can link to S5 (boundary #2).") };
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Linking to S5 requires the analyst role or higher." });
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "Linking to S5 requires the analyst role or higher.",
+  });
   if (denied) return { response: denied };
   const { id } = await params;
   if (!visibleProject(ctx, id)) return { response: notFound() };

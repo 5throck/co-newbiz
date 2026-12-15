@@ -9,9 +9,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function NotFound() {
   const t = await getTranslations("errors");
-  return (
-    <StatusPage title={t("notFound.title")}>
-      {t("notFound.body")}
-    </StatusPage>
-  );
+  return <StatusPage title={t("notFound.title")}>{t("notFound.body")}</StatusPage>;
 }

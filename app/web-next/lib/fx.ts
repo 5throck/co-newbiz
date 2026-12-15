@@ -41,7 +41,10 @@ export interface FxRateResolution {
 /** Resolve the reference KRW rate for ONE currency: the person-set value
  *  wins; USD alone falls back to the labelled default; any other unset
  *  currency yields null (no conversion — honest unset, never fabricated). */
-export function resolveFxRateForCurrency(currency: string, personRate: number | null | undefined): FxRateResolution | null {
+export function resolveFxRateForCurrency(
+  currency: string,
+  personRate: number | null | undefined,
+): FxRateResolution | null {
   if (typeof personRate === "number" && Number.isFinite(personRate) && personRate > 0 && personRate <= FX_RATE_MAX) {
     return { rate: personRate, source: "person" };
   }
@@ -57,7 +60,7 @@ export function resolveFxRateForCurrency(currency: string, personRate: number | 
  *  currency. */
 export function anchorCurrencyOfUnitBasis(
   unitBasis: string | null | undefined,
-): { currency: string; /** multiplier from the anchor unit to 백만원 after the FX rate */ scale: number } | null {
+): { currency: string /** multiplier from the anchor unit to 백만원 after the FX rate */; scale: number } | null {
   if (!unitBasis) return null;
   if (unitBasis === "krw_m_year" || unitBasis === "units_year") return null;
   const m = unitBasis.match(/^([a-z]{3})_([mb])_year$/);
@@ -72,7 +75,9 @@ export function anchorCurrencyOfUnitBasis(
 export function resolveLinkedDeclaredUnitBasis(db: Database, opportunityId: string): string | null {
   try {
     const row = db
-      .query("SELECT mv.payload AS payload FROM opportunity o LEFT JOIN market_sizing_version mv ON mv.id = o.sizing_version_id WHERE o.id = ?")
+      .query(
+        "SELECT mv.payload AS payload FROM opportunity o LEFT JOIN market_sizing_version mv ON mv.id = o.sizing_version_id WHERE o.id = ?",
+      )
       .get(opportunityId) as { payload: string | null } | undefined;
     if (!row?.payload) return null;
     // ADR-0181 amendment: explicit declaration first, then the pipeline's

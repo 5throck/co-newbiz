@@ -5,7 +5,13 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  buildJudgementDetail, buildJudgementSummary, defaultFilter, filterCounts, filterRows, neighborId, type FilterRow,
+  buildJudgementDetail,
+  buildJudgementSummary,
+  defaultFilter,
+  filterCounts,
+  filterRows,
+  neighborId,
+  type FilterRow,
 } from "../../app/web-next/lib/capability-judgement-view.ts";
 
 const read = (f: string) => readFileSync(join(import.meta.dir, "../../app/web-next/components/stages", f), "utf8");
@@ -21,28 +27,57 @@ describe("summary table structure", () => {
     const head = src.slice(src.indexOf("<thead>"), src.indexOf("</thead>"));
     expect(head.match(/<th scope="col"/g)?.length).toBe(5);
     // i18n: headers resolve through the common catalog — pin the keys in order.
-    for (const k of ['tc("requiredCapability")', 'tc("necessity")', 'tc("heldJudgement")', 'tc("judgement")', 'tc("actions")']) expect(head).toContain(`>{${k}}</th>`);
+    const headerIdx = [
+      'tc("requiredCapability")',
+      'tc("necessity")',
+      'tc("heldJudgement")',
+      'tc("judgement")',
+      'tc("actions")',
+    ].map((k) => head.indexOf(k));
+    expect(headerIdx.every((i) => i >= 0)).toBe(true);
+    expect([...headerIdx].sort((a, b) => a - b)).toEqual(headerIdx);
     // round 4 (decider): 판정 요약·확정·S9 검증 merged into ONE 판정 cell — no separate S9 column
     expect(src).not.toContain('data-testid="capability-s9-col"');
-    expect(src).toContain('data-testid={`capability-s9-cell-${r.id}`}');
+    expect(src).toContain("data-testid={`capability-s9-cell-${r.id}`}");
     expect(src).toContain('data-testid="judgement-summary"');
-    for (const k of ["<input", "<select", "<textarea", "NarrativeCell", "HeldEvidenceButton", "colSpan", "rowSpan", "aria-expanded", "cap-sticky"]) expect(src).not.toContain(k);
-    const pct = src.match(/COL_PCT = \[([^\]]*)\]/)![1].split(",").map(Number);
+    for (const k of [
+      "<input",
+      "<select",
+      "<textarea",
+      "NarrativeCell",
+      "HeldEvidenceButton",
+      "colSpan",
+      "rowSpan",
+      "aria-expanded",
+      "cap-sticky",
+    ])
+      expect(src).not.toContain(k);
+    const pct = src
+      .match(/COL_PCT = \[([^\]]*)\]/)![1]
+      .split(",")
+      .map(Number);
     expect(pct.length).toBe(5);
     expect(pct.reduce((a, b) => a + b, 0)).toBe(100);
     expect(pct).toEqual([42, 9, 11, 28, 10]);
     expect(src).not.toContain("COL_PCT_S9");
-    const mins = src.match(/COL_MIN_REM = \[([^\]]*)\]/)![1].split(",").map(Number);
+    const mins = src
+      .match(/COL_MIN_REM = \[([^\]]*)\]/)![1]
+      .split(",")
+      .map(Number);
     expect(mins.length).toBe(5);
-    pct.forEach((p, i) => expect((p / 100) * 1200).toBeGreaterThanOrEqual(mins[i] * 16)); // each column fits its content at a 1200px table
-    mins.slice(1).forEach((m) => expect(src).toContain(`minWidth: "${m}rem"`));
+    pct.forEach((p, i) => {
+      expect((p / 100) * 1200).toBeGreaterThanOrEqual(mins[i] * 16); // each column fits its content at a 1200px table
+    });
+    mins.slice(1).forEach((m) => {
+      expect(src).toContain(`minWidth: "${m}rem"`);
+    });
     expect(pct[0]).toBe(Math.max(...pct)); // 필요 역량 is the widest column
     expect(src).toContain("table-fixed-pct tmin-48");
   });
   test("판정 button only when editable; S8 gets the S5에서 판정 link; viewers get nothing", () => {
     expect(src).toContain("const canEdit = editable && !!onSet;");
-    expect(src).toMatch(/\{canEdit\s*\? <button[\s\S]*?\{tc\("judgement"\)\}<\/button>/);
-    expect(src).toContain("judgeHref ? <a href={judgeHref}");
+    expect(src).toMatch(/\{canEdit\s*\?\s*\(?\s*<button[\s\S]*?\{tc\("judgement"\)\}\s*<\/button>/);
+    expect(src).toMatch(/judgeHref \?\s*\(?\s*<a\s+href=\{judgeHref\}/);
     expect(src).toContain('tc("judgedInS5")'); // default link label; callers pass track-specific keys
     expect(src).not.toContain('tc("view")');
   });
@@ -65,7 +100,7 @@ describe("summary table structure", () => {
     expect(src).toContain('role="tab"');
     expect(src).toContain("aria-selected={filter === f}");
     expect(src).toContain("{FILTER_LABEL(tr)[f]} ({counts[f]})");
-    expect(src).toContain('todo: tr("components.capabilityJudgement.table.toProcess"), all: tr("common.all")');
+    expect(src).toMatch(/todo: tr\("components\.capabilityJudgement\.table\.toProcess"\),\s*all: tr\("common\.all"\)/);
     expect(src).toContain("defaultFilter(counts.todo)");
     expect(src).toContain('t("noJudgementsToProcessCheck")');
     expect(src).toContain('data-testid="filter-empty"');
@@ -81,7 +116,8 @@ describe("summary table structure", () => {
   test("save payload omits evidence and S3 values", () => {
     const patch = src.slice(src.indexOf("export const judgementPatch"), src.indexOf("const levelText"));
     expect(patch).not.toContain("evidence");
-    for (const f of ["requiredLevel", "currentLevel", "necessity", "capability", "held"]) expect(patch).not.toContain(`${f}:`);
+    for (const f of ["requiredLevel", "currentLevel", "necessity", "capability", "held"])
+      expect(patch).not.toContain(`${f}:`);
     expect(patch).toContain("expectedLevel: d.expectedLevel");
   });
 });
@@ -104,21 +140,43 @@ describe("judgement dialog structure", () => {
     const s3Block = dlg.slice(s3, s5);
     const rowDefs = dlg.slice(dlg.indexOf("const s3Rows"), s3); // field list rendered by the S3 block
     // i18n: S3 field labels resolve through the common catalog — pin the keys in order.
-    const order3 = ["necessity", "requiredLevel", "heldJudgement", "heldLevel", "heldEvidence"].map((k) => rowDefs.indexOf(`[tc("${k}")`));
+    const order3 = ["necessity", "requiredLevel", "heldJudgement", "heldLevel", "heldEvidence"].map((k) =>
+      rowDefs.indexOf(`tc("${k}")`),
+    );
     expect(order3.every((i) => i >= 0)).toBe(true);
     expect([...order3].sort((a, b) => a - b)).toEqual(order3);
-    for (const k of ["legacy-holders-caption", "stale-history", "row.s3_changes", 't("withThePreviousJudgement")', 't("invalidatedByS3Change")']) {
+    for (const k of [
+      "legacy-holders-caption",
+      "stale-history",
+      "row.s3_changes",
+      't("withThePreviousJudgement")',
+      't("invalidatedByS3Change")',
+    ]) {
       expect(s3Block).toContain(k);
     }
-    const s5Block = dlg.slice(s5, dlg.indexOf("<div className=\"flex flex-wrap justify-end"));
+    const s5Block = dlg.slice(s5, dlg.indexOf('<div className="flex flex-wrap justify-end'));
     // i18n: S5 field labels are catalog keys — pin their call sites in order.
-    const order5 = ['t("resolutionMethod")', 't("expectedLevel")', 'tc("classification")', 't("amountPerCycleKrwMillions")', 'tc("cycle")', 't("startYear")', 't("durationMonths")', 't("endYear")', 't("attainability")', 't("evidenceAndDocumentation")', 'tc("notes")'].map((k) => s5Block.indexOf(k));
+    const order5 = [
+      't("resolutionMethod")',
+      't("expectedLevel")',
+      'tc("classification")',
+      't("amountPerCycleKrwMillions")',
+      'tc("cycle")',
+      't("startYear")',
+      't("durationMonths")',
+      't("endYear")',
+      't("attainability")',
+      't("evidenceAndDocumentation")',
+      'tc("notes")',
+    ].map((k) => s5Block.indexOf(k));
     expect(order5.every((i) => i >= 0)).toBe(true);
     expect([...order5].sort((a, b) => a - b)).toEqual(order5);
   });
   test("S5 inputs: 기대 수준 textarea 4 rows / 400 cap, 근거·증빙 6 rows / 600 cap, number inputs, grade select, hint", () => {
-    expect(dlg).toContain("rows={4} maxLength={NARRATIVE_CAP}");
-    expect(dlg).toContain("rows={6} maxLength={RATIONALE_MAX}");
+    expect(dlg).toContain("rows={4}");
+    expect(dlg).toContain("maxLength={NARRATIVE_CAP}");
+    expect(dlg).toContain("rows={6}");
+    expect(dlg).toContain("maxLength={RATIONALE_MAX}");
     expect(dlg).toContain("export const RATIONALE_MAX = 600");
     // 2026-10-18: the 시작 연차 input joins 금액·기간(개월) — the dialog now has three numeric inputs.
     expect(dlg.match(/type="number"/g)?.length).toBe(3);
@@ -134,8 +192,13 @@ describe("judgement dialog structure", () => {
     }
     // i18n: grade option labels are catalog keys — pin the key map.
     expect(dlg).toContain('{ value: "", text: "common.unjudged" }');
-    for (const [v, k] of [["high", "common.high"], ["medium", "common.medium"], ["low", "common.low"]]) expect(dlg).toContain(`{ value: "${v}", text: "${k}" }`);
-    expect(dlg).toContain('{tc(g.text)}'); // resolved at render
+    for (const [v, k] of [
+      ["high", "common.high"],
+      ["medium", "common.medium"],
+      ["low", "common.low"],
+    ])
+      expect(dlg).toContain(`{ value: "${v}", text: "${k}" }`);
+    expect(dlg).toContain("{tc(g.text)}"); // resolved at render
     expect(dlg).toContain("RESOLUTION_EXPECTED_LEVEL_HINT[resolution]");
     expect(dlg).toContain('data-testid="expected-level-hint"');
     expect(dlg).toContain("note !== undefined"); // 비고 only where the page shows it
@@ -143,7 +206,8 @@ describe("judgement dialog structure", () => {
   });
   test("buttons: 적용 / 적용 후 다음 / 이전 / 취소; apply writes the draft, never saves or confirms", () => {
     // i18n: button labels resolve through the catalogs — pin the keys.
-    for (const b of ['{tc("cancel")}', '{t("previous")}', '{t("nextAfterApplying")}', '{tc("apply")}']) expect(dlg).toContain(b);
+    for (const b of ['{tc("cancel")}', '{t("previous")}', '{t("nextAfterApplying")}', '{tc("apply")}'])
+      expect(dlg).toContain(b);
     expect(dlg).toContain('apply("close")');
     expect(dlg).toContain('apply("next")');
     expect(dlg).toContain('apply("prev")');
@@ -184,7 +248,17 @@ describe("CapabilityJudgementEditor (S5)", () => {
 describe("S8 CapabilityAttainabilityPanel is read-only", () => {
   test("shared table with editable={false}; S5에서 판정 link; no inputs or save/confirm of its own", () => {
     expect(panel).toContain("<CapabilityJudgementTable");
-    for (const k of ["<input", "<select", "<textarea", 't("saveDraft")', 't("confirmJudgement")', "api.put", "api.post", "btn-primary"]) expect(panel).not.toContain(k);
+    for (const k of [
+      "<input",
+      "<select",
+      "<textarea",
+      't("saveDraft")',
+      't("confirmJudgement")',
+      "api.put",
+      "api.post",
+      "btn-primary",
+    ])
+      expect(panel).not.toContain(k);
     // 2026-10-17 round 2: brownfield judgement moved to the S9 tab — the entry
     // is track-conditional and the S5/S7 anchors stay for greenfield/S7 scopes.
     expect(panel).toContain("judgeHref={isBrownfield ? s9Href : editHref}");
@@ -210,16 +284,26 @@ describe("S8 CapabilityAttainabilityPanel is read-only", () => {
 });
 
 describe("pure view helpers", () => {
-  const d = (o: Partial<{ resolution: string; expectedLevel: string; months: string; grade: string }>) => ({ resolution: "", expectedLevel: "", months: "", grade: "", ...o });
+  const d = (o: Partial<{ resolution: string; expectedLevel: string; months: string; grade: string }>) => ({
+    resolution: "",
+    expectedLevel: "",
+    months: "",
+    grade: "",
+    ...o,
+  });
   test("judgement summary sentence is short: 해소 방식 · 달성 가능성 (+ months); detail keeps the expected level", () => {
     expect(buildJudgementSummary(d({}))).toBe("");
-    expect(buildJudgementSummary(d({ resolution: "partner", expectedLevel: "업계 평균", months: "12", grade: "high" }))).toBe("전략 제휴 · 높음");
+    expect(
+      buildJudgementSummary(d({ resolution: "partner", expectedLevel: "업계 평균", months: "12", grade: "high" })),
+    ).toBe("전략 제휴 · 높음");
     expect(buildJudgementSummary(d({ resolution: "partner", grade: "high" }))).toBe("전략 제휴 · 높음");
     expect(buildJudgementSummary(d({ grade: "low" }))).toBe("낮음");
     expect(buildJudgementSummary(d({ months: "6" }))).toBe("");
     expect(buildJudgementSummary(d({ resolution: "build" }))).toBe("직접 구축");
     expect(buildJudgementSummary(d({ expectedLevel: "긴 기대 수준" }))).toBe(""); // expected level never appears in the sentence
-    expect(buildJudgementDetail(d({ resolution: "partner", expectedLevel: "업계 평균", months: "12", grade: "high" }))).toBe("전략 제휴 → 업계 평균 · 12개월 · 높음");
+    expect(
+      buildJudgementDetail(d({ resolution: "partner", expectedLevel: "업계 평균", months: "12", grade: "high" })),
+    ).toBe("전략 제휴 → 업계 평균 · 12개월 · 높음");
     expect(buildJudgementDetail(d({ expectedLevel: "  a \n b  " }))).toBe("→ a b");
     expect(buildJudgementDetail(d({ expectedLevel: "가".repeat(30) }))).toBe(`→ ${"가".repeat(30)}`);
   });

@@ -36,13 +36,36 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const body = (await request.json().catch(() => null)) as { reason?: string; items?: unknown } | null;
   const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
   if (!reason) return badRequest("invalid_request", "reason is required.");
-  const items = body?.items === undefined ? [...RECONFIRM_ITEMS] : Array.isArray(body.items) ? (body.items as unknown[]).map(String) : null;
+  const items =
+    body?.items === undefined
+      ? [...RECONFIRM_ITEMS]
+      : Array.isArray(body.items)
+        ? (body.items as unknown[]).map(String)
+        : null;
   if (!items) return badRequest("invalid_request", "items must be an array.");
   try {
-    const row = createRequirement(getDb(), { projectId: id, items, reason: reason.slice(0, 2000), by: auth.auth.userId, now: new Date().toISOString() });
-    return ok({ id: row.id, project_id: id, items: JSON.parse(row.items_json), created_by: row.created_by, created_at: row.created_at }, 201);
+    const row = createRequirement(getDb(), {
+      projectId: id,
+      items,
+      reason: reason.slice(0, 2000),
+      by: auth.auth.userId,
+      now: new Date().toISOString(),
+    });
+    return ok(
+      {
+        id: row.id,
+        project_id: id,
+        items: JSON.parse(row.items_json),
+        created_by: row.created_by,
+        created_at: row.created_at,
+      },
+      201,
+    );
   } catch (e) {
-    if (e instanceof ReconfirmError) return e.failure.status === 404 ? notFound() : fail(e.failure.status, e.failure.code, e.failure.message, e.failure.details);
+    if (e instanceof ReconfirmError)
+      return e.failure.status === 404
+        ? notFound()
+        : fail(e.failure.status, e.failure.code, e.failure.message, e.failure.details);
     throw e;
   }
 });

@@ -21,7 +21,8 @@ import { idempotencyErrorResponse, readIdempotencyKey } from "../../../../../../
 export async function POST(request: Request, { params }: { params: Promise<{ id: string; linkId: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Revising value-chain links requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Revising value-chain links requires the analyst role or higher.");
   const { id, linkId } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
 
@@ -63,20 +64,34 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (replayed) return ok({ link }, 200, { link_id: link.id, superseded_link_id, idempotent_replay: true });
     return ok({ link }, 201, { link_id: link.id, superseded_link_id });
   } catch (err) {
-    if (err instanceof LinkNotFoundError) return fail(404, "link_not_found", "No such value-chain link in this project.");
+    if (err instanceof LinkNotFoundError)
+      return fail(404, "link_not_found", "No such value-chain link in this project.");
     if (err instanceof LinkSupersededError) {
-      return fail(409, "link_superseded", "This link was already revised or retired; reload and revise the current one.", {
-        current_link_id: err.currentLinkId,
-      });
+      return fail(
+        409,
+        "link_superseded",
+        "This link was already revised or retired; reload and revise the current one.",
+        {
+          current_link_id: err.currentLinkId,
+        },
+      );
     }
-    if (err instanceof EdgeImmutableError) return badRequest("edge_immutable", "The industries of a link cannot change; retire it and register a new one.");
-    if (err instanceof SupersedeReasonRequiredError) return badRequest("supersede_reason_required", "A reason for the revision is required.");
-    if (err instanceof RevisionUnchangedError) return fail(422, "revision_unchanged", "No value differs from the current link; nothing was stored.");
+    if (err instanceof EdgeImmutableError)
+      return badRequest("edge_immutable", "The industries of a link cannot change; retire it and register a new one.");
+    if (err instanceof SupersedeReasonRequiredError)
+      return badRequest("supersede_reason_required", "A reason for the revision is required.");
+    if (err instanceof RevisionUnchangedError)
+      return fail(422, "revision_unchanged", "No value differs from the current link; nothing was stored.");
     if (err instanceof LinkCycleError) {
-      return fail(409, "link_cycle", "This link would close a cycle in the project's value chain; nothing was stored.", {
-        cycle_industry_ids: err.cycleIndustryIds,
-        cycle_link_ids: err.cycleLinkIds,
-      });
+      return fail(
+        409,
+        "link_cycle",
+        "This link would close a cycle in the project's value chain; nothing was stored.",
+        {
+          cycle_industry_ids: err.cycleIndustryIds,
+          cycle_link_ids: err.cycleLinkIds,
+        },
+      );
     }
     const keyed = idempotencyErrorResponse(err);
     if (keyed) return keyed;

@@ -26,12 +26,7 @@ export type {
   MilestoneCategory,
   MilestoneStatus,
 } from "./milestone-view.ts";
-import {
-  DUE_SOON_DAYS,
-  MILESTONE_CATEGORIES,
-  type MilestoneCategory,
-  type MilestoneStatus,
-} from "./milestone-view.ts";
+import { DUE_SOON_DAYS, MILESTONE_CATEGORIES, type MilestoneCategory, type MilestoneStatus } from "./milestone-view.ts";
 export const DUE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface MilestoneRow {
@@ -76,13 +71,17 @@ export function milestoneStatus(dueDate: string, doneAt: string | null, now?: st
 
 export function withStatus(row: MilestoneRow, now?: string): MilestoneView {
   const t = today(now);
-  const days = Number.isFinite(Date.parse(row.due_date)) ? Math.round((Date.parse(row.due_date) - Date.parse(t)) / 86_400_000) : null;
+  const days = Number.isFinite(Date.parse(row.due_date))
+    ? Math.round((Date.parse(row.due_date) - Date.parse(t)) / 86_400_000)
+    : null;
   return { ...row, status: milestoneStatus(row.due_date, row.done_at, now), days_to_due: days };
 }
 
 export function listMilestones(db: Db, projectId: string, now?: string): MilestoneView[] {
   const rows = db
-    .query("SELECT * FROM project_milestone WHERE project_id = ? ORDER BY due_date ASC, done_at IS NULL DESC, created_at ASC")
+    .query(
+      "SELECT * FROM project_milestone WHERE project_id = ? ORDER BY due_date ASC, done_at IS NULL DESC, created_at ASC",
+    )
     .all(projectId) as MilestoneRow[];
   return rows.map((r) => withStatus(r, now));
 }
@@ -127,10 +126,25 @@ export function createMilestone(db: Db, input: CreateMilestoneInput): MilestoneR
     db.run(
       `INSERT INTO project_milestone (id, project_id, title, category, due_date, owner, source, done_at, notes, created_by, created_at)
        VALUES (?,?,?,?,?,?,?,NULL,?,?,?)`,
-      [id, input.projectId, title, input.category, input.dueDate, input.owner?.trim() || null,
-       input.source ?? "manual", input.notes?.trim() || null, input.by, now],
+      [
+        id,
+        input.projectId,
+        title,
+        input.category,
+        input.dueDate,
+        input.owner?.trim() || null,
+        input.source ?? "manual",
+        input.notes?.trim() || null,
+        input.by,
+        now,
+      ],
     );
-    appendAudit(db, { actor: input.by, action: "project_milestone.created", target: `${input.projectId}:${id}:${input.dueDate}`, now });
+    appendAudit(db, {
+      actor: input.by,
+      action: "project_milestone.created",
+      target: `${input.projectId}:${id}:${input.dueDate}`,
+      now,
+    });
   })();
   return db.query("SELECT * FROM project_milestone WHERE id = ?").get(id) as MilestoneRow;
 }
@@ -158,26 +172,44 @@ export function updateMilestone(db: Db, input: UpdateMilestoneInput): MilestoneR
   if (input.title !== undefined) {
     const t = input.title.trim();
     if (!t || t.length > 200) throw new MilestoneError("title must be 1-200 characters.");
-    sets.push("title = ?"); params.push(t);
+    sets.push("title = ?");
+    params.push(t);
   }
   if (input.category !== undefined) {
-    if (!(MILESTONE_CATEGORIES as readonly string[]).includes(input.category)) throw new MilestoneError("Invalid category.");
-    sets.push("category = ?"); params.push(input.category);
+    if (!(MILESTONE_CATEGORIES as readonly string[]).includes(input.category))
+      throw new MilestoneError("Invalid category.");
+    sets.push("category = ?");
+    params.push(input.category);
   }
   if (input.dueDate !== undefined) {
     if (!validDate(input.dueDate)) throw new MilestoneError("due_date must be a YYYY-MM-DD date.");
-    sets.push("due_date = ?"); params.push(input.dueDate);
+    sets.push("due_date = ?");
+    params.push(input.dueDate);
   }
-  if (input.owner !== undefined) { sets.push("owner = ?"); params.push(input.owner?.trim() || null); }
-  if (input.notes !== undefined) { sets.push("notes = ?"); params.push(input.notes?.trim() || null); }
-  if (input.done !== undefined) { sets.push("done_at = ?"); params.push(input.done ? (input.now ?? new Date().toISOString()) : null); }
+  if (input.owner !== undefined) {
+    sets.push("owner = ?");
+    params.push(input.owner?.trim() || null);
+  }
+  if (input.notes !== undefined) {
+    sets.push("notes = ?");
+    params.push(input.notes?.trim() || null);
+  }
+  if (input.done !== undefined) {
+    sets.push("done_at = ?");
+    params.push(input.done ? (input.now ?? new Date().toISOString()) : null);
+  }
   if (sets.length === 0) throw new MilestoneError("No fields to change.");
   const now = input.now ?? new Date().toISOString();
   sets.push("updated_by = ?", "updated_at = ?");
   params.push(input.by, now, input.milestoneId, input.projectId);
   db.transaction(() => {
     db.run(`UPDATE project_milestone SET ${sets.join(", ")} WHERE id = ? AND project_id = ?`, ...params);
-    appendAudit(db, { actor: input.by, action: "project_milestone.updated", target: `${input.projectId}:${input.milestoneId}`, now });
+    appendAudit(db, {
+      actor: input.by,
+      action: "project_milestone.updated",
+      target: `${input.projectId}:${input.milestoneId}`,
+      now,
+    });
   })();
   return db.query("SELECT * FROM project_milestone WHERE id = ?").get(input.milestoneId) as MilestoneRow;
 }
@@ -201,23 +233,45 @@ export function deleteMilestone(db: Db, projectId: string, milestoneId: string, 
  * already exists (same source, same title) are skipped, so re-importing is
  * idempotent. Returns how many rows were added.
  */
-export function importBaselineMilestones(db: Db, projectId: string, by: string, now?: string): { added: number; skipped: number } {
+export function importBaselineMilestones(
+  db: Db,
+  projectId: string,
+  by: string,
+  now?: string,
+): { added: number; skipped: number } {
   const baseline = latestConfirmedBaseline(projectId, db);
-  if (!baseline?.confirmation) throw new MilestoneError("No confirmed execution baseline — confirm the baseline in S11 first.");
+  if (!baseline?.confirmation)
+    throw new MilestoneError("No confirmed execution baseline — confirm the baseline in S11 first.");
   const entries = baseline.entries;
   const existing = new Set(
-    (db.query("SELECT title FROM project_milestone WHERE project_id = ? AND source = 'execution_baseline'").all(projectId) as Array<{ title: string }>)
-      .map((r) => r.title),
+    (
+      db
+        .query("SELECT title FROM project_milestone WHERE project_id = ? AND source = 'execution_baseline'")
+        .all(projectId) as Array<{ title: string }>
+    ).map((r) => r.title),
   );
-  let added = 0, skipped = 0;
+  let added = 0,
+    skipped = 0;
   const at = now ?? new Date().toISOString();
-  for (const [category, list] of [["permit", entries.permit_milestones], ["certification", entries.certification_milestones]] as const) {
+  for (const [category, list] of [
+    ["permit", entries.permit_milestones],
+    ["certification", entries.certification_milestones],
+  ] as const) {
     for (const m of list) {
-      if (existing.has(m.name)) { skipped += 1; continue; }
+      if (existing.has(m.name)) {
+        skipped += 1;
+        continue;
+      }
       createMilestone(db, {
-        projectId, title: m.name, category, dueDate: m.target_date,
-        owner: m.issuer || null, notes: m.gates_ref ? `gates_ref: ${m.gates_ref}` : null,
-        source: "execution_baseline", by, now: at,
+        projectId,
+        title: m.name,
+        category,
+        dueDate: m.target_date,
+        owner: m.issuer || null,
+        notes: m.gates_ref ? `gates_ref: ${m.gates_ref}` : null,
+        source: "execution_baseline",
+        by,
+        now: at,
       });
       existing.add(m.name);
       added += 1;

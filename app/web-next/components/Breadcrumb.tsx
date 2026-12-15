@@ -23,7 +23,11 @@ export function Breadcrumb({ items }: { items: Crumb[] }) {
               ) : (
                 <Link href={c.href}>{c.label}</Link>
               )}
-              {!last && <span className="breadcrumb-sep" aria-hidden="true">›</span>}
+              {!last && (
+                <span className="breadcrumb-sep" aria-hidden="true">
+                  ›
+                </span>
+              )}
             </li>
           );
         })}

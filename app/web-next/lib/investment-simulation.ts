@@ -6,7 +6,15 @@
 // but inert while non-KRW lines are excluded from KRW totals. Decision support only: no gate, no grade.
 // Per-draw vectors are never stored: the seed + inputs reproduce any draw index exactly.
 import { createHash } from "node:crypto";
-import { buildInvestmentVectors, effectiveAssumptions, shiftAdvanceHalf, shiftDelayHalf, staffingAnnualVectorWithFactors, FX_RANGE, type InvestmentVectorsInput } from "./investment-vectors.ts";
+import {
+  buildInvestmentVectors,
+  effectiveAssumptions,
+  shiftAdvanceHalf,
+  shiftDelayHalf,
+  staffingAnnualVectorWithFactors,
+  FX_RANGE,
+  type InvestmentVectorsInput,
+} from "./investment-vectors.ts";
 import { staffingSummaryVector } from "./staffing-plan.ts";
 import { mulberry32 } from "./calibration-sweep.ts";
 
@@ -49,7 +57,11 @@ export function percentile(sorted: number[], p: number): number {
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
 }
 
-export interface SimBand { p05: number; p50: number; p95: number }
+export interface SimBand {
+  p05: number;
+  p50: number;
+  p95: number;
+}
 
 const bandOf = (values: number[]): SimBand => {
   const s = [...values].sort((a, b) => a - b);
@@ -87,7 +99,11 @@ export interface SimulationResults {
   draws: number;
   seed: number;
   /** Deterministic mode (the stored S5 totals) for reference next to the bands. */
-  mode: { grandKrwM: number; totalByYear: number[]; /** ADR-0178 slice 1: present only with a 시작 전 line. */ preLaunchKrwM?: number };
+  mode: {
+    grandKrwM: number;
+    totalByYear: number[] /** ADR-0178 slice 1: present only with a 시작 전 line. */;
+    preLaunchKrwM?: number;
+  };
   total: SimBand & { mean: number; min: number; max: number; histogram: { edges: number[]; counts: number[] } };
   totalByYear: SimBand[];
   /** ADR-0178 slice 1: p05/p50/p95 of the 시작 전 amount (inside `total`, not in totalByYear); only with a 시작 전 line. */
@@ -110,7 +126,14 @@ export interface SimulationInput extends InvestmentVectorsInput {
   envelopeKrwM?: number | null;
 }
 
-export interface DrawFactors { salary: number; inc: number; onc: number; ramp: number; cap: number; man: number }
+export interface DrawFactors {
+  salary: number;
+  inc: number;
+  onc: number;
+  ramp: number;
+  cap: number;
+  man: number;
+}
 type Factors = DrawFactors;
 const NEUTRAL: Factors = { salary: 1, inc: 0, onc: 0, ramp: 0, cap: 1, man: 1 };
 
@@ -131,7 +154,14 @@ export function investmentInputPayload(input: InvestmentVectorsInput) {
   const eff = effectiveAssumptions(input.overrides);
   // ADR-0178 slice 1: `p` joins the payload ONLY when a pre-launch line exists, so every legacy hash is unchanged.
   const p = v.mode.preLaunchKrwM;
-  return { h: v.horizon, c: v.mode.capabilityByYear, m: v.mode.manualByYear, s: input.staffing, eff, ...(p !== undefined ? { p } : {}) };
+  return {
+    h: v.horizon,
+    c: v.mode.capabilityByYear,
+    m: v.mode.manualByYear,
+    s: input.staffing,
+    eff,
+    ...(p !== undefined ? { p } : {}),
+  };
 }
 
 /**
@@ -140,7 +170,11 @@ export function investmentInputPayload(input: InvestmentVectorsInput) {
  * are the effective ones (a stored run carries them in its assumptions), so a draw is reproducible
  * from (seed, draws, ranges) alone - per-draw vectors are never stored.
  */
-export function drawInvestmentFactors(seed: number, draws: number, eff: ReturnType<typeof effectiveAssumptions>): DrawFactors[] {
+export function drawInvestmentFactors(
+  seed: number,
+  draws: number,
+  eff: ReturnType<typeof effectiveAssumptions>,
+): DrawFactors[] {
   const rng = mulberry32(seed);
   const w = Math.min(Math.max(eff.rampShiftHalfYears, 0), 1);
   const out: DrawFactors[] = [];
@@ -193,14 +227,30 @@ export function simulateInvestment(input: SimulationInput): SimulationResults {
   const factors = drawInvestmentFactors(input.seed, draws, eff);
   const totals: number[] = [];
   const years = (): number[][] => Array.from({ length: H }, () => []);
-  const yTotal = years(), yCap = years(), yMan = years(), yStaff = years();
-  const cTotal: number[] = [], cCap: number[] = [], cMan: number[] = [], cStaff: number[] = [], cPre: number[] = [];
+  const yTotal = years(),
+    yCap = years(),
+    yMan = years(),
+    yStaff = years();
+  const cTotal: number[] = [],
+    cCap: number[] = [],
+    cMan: number[] = [],
+    cStaff: number[] = [],
+    cPre: number[] = [];
   for (let d = 0; d < draws; d++) {
     const f = factors[d];
     const v = vectorsFor(f);
-    for (let i = 0; i < H; i++) { yTotal[i].push(v.total[i]); yCap[i].push(v.cap[i]); yMan[i].push(v.man[i]); yStaff[i].push(v.staff[i]); }
+    for (let i = 0; i < H; i++) {
+      yTotal[i].push(v.total[i]);
+      yCap[i].push(v.cap[i]);
+      yMan[i].push(v.man[i]);
+      yStaff[i].push(v.staff[i]);
+    }
     const t = totalOf(v);
-    totals.push(t); cCap.push(sumOf(v.cap)); cMan.push(sumOf(v.man) + v.pre); cStaff.push(sumOf(v.staff)); if (modePre > 0) cPre.push(v.pre);
+    totals.push(t);
+    cCap.push(sumOf(v.cap));
+    cMan.push(sumOf(v.man) + v.pre);
+    cStaff.push(sumOf(v.staff));
+    if (modePre > 0) cPre.push(v.pre);
   }
 
   const sortedTotals = [...totals].sort((a, b) => a - b);
@@ -208,29 +258,49 @@ export function simulateInvestment(input: SimulationInput): SimulationResults {
   const max = sortedTotals[sortedTotals.length - 1];
   const span = max - min;
   const counts = Array<number>(HISTOGRAM_BINS).fill(0);
-  for (const t of totals) counts[span > 0 ? Math.min(HISTOGRAM_BINS - 1, Math.floor(((t - min) / span) * HISTOGRAM_BINS)) : 0] += 1;
+  for (const t of totals)
+    counts[span > 0 ? Math.min(HISTOGRAM_BINS - 1, Math.floor(((t - min) / span) * HISTOGRAM_BINS)) : 0] += 1;
   const edges = Array.from({ length: HISTOGRAM_BINS + 1 }, (_, i) => round2(min + (span * i) / HISTOGRAM_BINS));
 
   // Analytic tornado: each variable at its min/max, every other variable at its mode.
   const modeTotal = totalOf(vectorsFor(NEUTRAL));
   const tornadoDefs: Array<{ key: TornadoKey; lo: Partial<Factors>; hi: Partial<Factors>; applicable: boolean }> = [
     { key: "salary", lo: { salary: 1 - eff.salaryRange }, hi: { salary: 1 + eff.salaryRange }, applicable: true },
-    { key: "salaryIncrease", lo: { inc: -eff.salaryIncreaseRangePp }, hi: { inc: eff.salaryIncreaseRangePp }, applicable: true },
+    {
+      key: "salaryIncrease",
+      lo: { inc: -eff.salaryIncreaseRangePp },
+      hi: { inc: eff.salaryIncreaseRangePp },
+      applicable: true,
+    },
     { key: "onCost", lo: { onc: -eff.onCostRangePp }, hi: { onc: eff.onCostRangePp }, applicable: true },
     { key: "ramp", lo: { ramp: -w }, hi: { ramp: w }, applicable: true },
     { key: "capability", lo: { cap: 1 - eff.capabilityRange }, hi: { cap: 1 + eff.capabilityRange }, applicable: true },
-    { key: "manualLines", lo: { man: 1 - eff.manualLineRange }, hi: { man: 1 + eff.manualLineRange }, applicable: true },
+    {
+      key: "manualLines",
+      lo: { man: 1 - eff.manualLineRange },
+      hi: { man: 1 + eff.manualLineRange },
+      applicable: true,
+    },
     { key: "fx", lo: {}, hi: {}, applicable: false },
   ];
   const raw = tornadoDefs.map((t) => {
     const a = t.applicable ? totalOf(vectorsFor({ ...NEUTRAL, ...t.lo })) : modeTotal;
     const b = t.applicable ? totalOf(vectorsFor({ ...NEUTRAL, ...t.hi })) : modeTotal;
-    return { key: t.key, lowKrwM: round2(Math.min(a, b)), highKrwM: round2(Math.max(a, b)), swingKrwM: round2(Math.abs(a - b)) };
+    return {
+      key: t.key,
+      lowKrwM: round2(Math.min(a, b)),
+      highKrwM: round2(Math.max(a, b)),
+      swingKrwM: round2(Math.abs(a - b)),
+    };
   });
   const swingSum = raw.reduce((a, r) => a + r.swingKrwM, 0);
   const order = raw.map((r) => r.key);
   const tornado: TornadoEntry[] = raw
-    .map((r) => ({ ...r, share: swingSum > 0 ? round2(r.swingKrwM / swingSum) : 0, active: r.key !== "fx" && r.swingKrwM > 0 }))
+    .map((r) => ({
+      ...r,
+      share: swingSum > 0 ? round2(r.swingKrwM / swingSum) : 0,
+      active: r.key !== "fx" && r.swingKrwM > 0,
+    }))
     .sort((a, b) => b.swingKrwM - a.swingKrwM || order.indexOf(a.key) - order.indexOf(b.key));
 
   const env = input.envelopeKrwM ?? null;
@@ -240,8 +310,18 @@ export function simulateInvestment(input: SimulationInput): SimulationResults {
     horizon: H,
     draws,
     seed: input.seed >>> 0,
-    mode: { grandKrwM: base.mode.grandKrwM, totalByYear: base.mode.totalByYear, ...(modePre > 0 ? { preLaunchKrwM: modePre } : {}) },
-    total: { ...bandOf(totals), mean: round2(totals.reduce((a, n) => a + n, 0) / totals.length), min: round2(min), max: round2(max), histogram: { edges, counts } },
+    mode: {
+      grandKrwM: base.mode.grandKrwM,
+      totalByYear: base.mode.totalByYear,
+      ...(modePre > 0 ? { preLaunchKrwM: modePre } : {}),
+    },
+    total: {
+      ...bandOf(totals),
+      mean: round2(totals.reduce((a, n) => a + n, 0) / totals.length),
+      min: round2(min),
+      max: round2(max),
+      histogram: { edges, counts },
+    },
     totalByYear: yTotal.map(bandOf),
     byCategory: {
       capability: { total: bandOf(cCap), byYear: yCap.map(bandOf) },

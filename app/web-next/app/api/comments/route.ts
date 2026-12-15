@@ -36,7 +36,9 @@ export async function POST(request: Request) {
   const denied = requireBusinessActor(auth.auth, "write");
   if (denied) return denied;
   const body = (await request.json().catch(() => null)) as {
-    entity_type?: string; entity_id?: string; body?: string;
+    entity_type?: string;
+    entity_id?: string;
+    body?: string;
   } | null;
   if ((body?.entity_type !== "opportunity" && body?.entity_type !== "project") || !body?.entity_id) {
     return badRequest("entity_required", "entity_type(opportunity|project)·entity_id is required.");

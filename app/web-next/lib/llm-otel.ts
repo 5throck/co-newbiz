@@ -26,7 +26,10 @@ const hex = (bytes: number): string => {
 
 type OtlpValue = { stringValue: string } | { intValue: string };
 const sv = (key: string, v: string): { key: string; value: OtlpValue } => ({ key, value: { stringValue: v } });
-const iv = (key: string, v: number): { key: string; value: OtlpValue } => ({ key, value: { intValue: String(Math.floor(v)) } });
+const iv = (key: string, v: number): { key: string; value: OtlpValue } => ({
+  key,
+  value: { intValue: String(Math.floor(v)) },
+});
 
 /** Fire-and-forget export of a finished span. Never throws, never blocks the caller. */
 export function emitGenAiSpan(attrs: SpanAttrs, startMs: number, endMs: number, ok: boolean): void {

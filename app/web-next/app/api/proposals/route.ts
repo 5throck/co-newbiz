@@ -26,27 +26,47 @@ const STATUSES = new Set(["pending", "confirmed", "rejected", "expired", "supers
 export const GET = route(async (request: Request) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  { const denied = requireBusinessActor(auth.auth, "read"); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(auth.auth, "read");
+    if (denied) return denied;
+  }
   const status = new URL(request.url).searchParams.get("status");
-  if (status && !STATUSES.has(status)) return badRequest("invalid_request", "status must be pending|confirmed|rejected|expired|superseded.");
+  if (status && !STATUSES.has(status))
+    return badRequest("invalid_request", "status must be pending|confirmed|rejected|expired|superseded.");
   const rows = listProposalsFor(auth.auth.userId, { status: (status as ProposalStatus | null) ?? undefined });
-  return ok(rows.map((p) => ({ ...p, confirm_url: confirmUrl(request, p.id) })), 200, { count: rows.length });
+  return ok(
+    rows.map((p) => ({ ...p, confirm_url: confirmUrl(request, p.id) })),
+    200,
+    { count: rows.length },
+  );
 });
 
 export const POST = route(async (request: Request) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  { const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Decision proposals require the analyst role or higher." }); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(ctx, "write", {
+      viewerMessage: "Decision proposals require the analyst role or higher.",
+    });
+    if (denied) return denied;
+  }
   // An OAuth-delegated principal needs the dedicated 'propose' scope; 'write'
   // alone never creates a proposal and no scope executes a decision.
   const delegated = currentPrincipal();
   if (delegated && !delegated.scopes.includes("propose")) {
-    return forbidden("insufficient_scope", "This token lacks the 'propose' scope required to record a decision proposal.");
+    return forbidden(
+      "insufficient_scope",
+      "This token lacks the 'propose' scope required to record a decision proposal.",
+    );
   }
 
   const body = (await request.json().catch(() => null)) as {
-    kind?: string; entity_id?: string; payload?: unknown; rationale?: string; evidence_refs?: unknown;
+    kind?: string;
+    entity_id?: string;
+    payload?: unknown;
+    rationale?: string;
+    evidence_refs?: unknown;
   } | null;
   if (!body?.kind || !(PROPOSAL_KINDS as readonly string[]).includes(body.kind)) {
     return badRequest("invalid_request", `kind must be one of ${PROPOSAL_KINDS.join("|")}.`);
@@ -60,9 +80,16 @@ export const POST = route(async (request: Request) => {
   const payload = validated.payload;
 
   const rationale = (body.rationale ?? (typeof payload.rationale === "string" ? payload.rationale : "")).trim();
-  if (!rationale) return badRequest("invalid_request", "rationale is required — a proposal without its reasoning cannot be reviewed.");
+  if (!rationale)
+    return badRequest(
+      "invalid_request",
+      "rationale is required — a proposal without its reasoning cannot be reviewed.",
+    );
   const refs = body.evidence_refs;
-  if (refs !== undefined && (!Array.isArray(refs) || refs.length > 20 || refs.some((r) => typeof r !== "string" || r.length > 500))) {
+  if (
+    refs !== undefined &&
+    (!Array.isArray(refs) || refs.length > 20 || refs.some((r) => typeof r !== "string" || r.length > 500))
+  ) {
     return badRequest("invalid_request", "evidence_refs must be an array of at most 20 strings.");
   }
 
@@ -76,13 +103,27 @@ export const POST = route(async (request: Request) => {
 
   const now = new Date().toISOString();
   const proposal = createProposal({
-    kind, entityType, entityId, stageId: stageFor(kind, payload), payload, rationale,
-    evidenceRefs: (refs as string[] | undefined) ?? [], proposedByUserId: ctx.userId,
-    viaClientId: delegated?.clientId ?? null, supersedeKey: kind === "gate_decision" ? String(payload.gate) : null, now,
+    kind,
+    entityType,
+    entityId,
+    stageId: stageFor(kind, payload),
+    payload,
+    rationale,
+    evidenceRefs: (refs as string[] | undefined) ?? [],
+    proposedByUserId: ctx.userId,
+    viaClientId: delegated?.clientId ?? null,
+    supersedeKey: kind === "gate_decision" ? String(payload.gate) : null,
+    now,
   });
   appendAudit(db, { actor: ctx.userId, action: "decision_proposal.create", target: `${kind}:${proposal.id}`, now });
   return ok(
-    { proposal_id: proposal.id, kind, status: proposal.status, expires_at: proposal.expires_at, confirm_url: confirmUrl(request, proposal.id) },
+    {
+      proposal_id: proposal.id,
+      kind,
+      status: proposal.status,
+      expires_at: proposal.expires_at,
+      confirm_url: confirmUrl(request, proposal.id),
+    },
     201,
   );
 });

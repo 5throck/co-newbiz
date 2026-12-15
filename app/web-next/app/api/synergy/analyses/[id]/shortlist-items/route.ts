@@ -10,13 +10,17 @@ import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.t
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { route } from "../../../../../../lib/route.ts";
 
-interface SynergyPayloadShape { shortList?: Array<{ area: string }> }
+interface SynergyPayloadShape {
+  shortList?: Array<{ area: string }>;
+}
 
 export const PUT = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Priority synergy domain judgement edits require the analyst role or higher." });
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "Priority synergy domain judgement edits require the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   const db = getDb();
@@ -32,13 +36,21 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
   if (!reason) return badRequest("invalid_request", "reason is required.");
 
   // 이 영역이 최신 LLM 산출(payload.shortList)에 이미 있었는지로 origin을 정한다.
-  const latest = db.query("SELECT payload FROM synergy_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1").get(id) as { payload: string } | null;
+  const latest = db
+    .query("SELECT payload FROM synergy_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1")
+    .get(id) as { payload: string } | null;
   let payload: SynergyPayloadShape | null = null;
-  try { payload = latest ? (JSON.parse(latest.payload) as SynergyPayloadShape) : null; } catch { payload = null; }
+  try {
+    payload = latest ? (JSON.parse(latest.payload) as SynergyPayloadShape) : null;
+  } catch {
+    payload = null;
+  }
   const llmAreas = new Set((payload?.shortList ?? []).map((s) => s.area));
 
   const now = new Date().toISOString();
-  const existing = db.query("SELECT id, origin FROM synergy_shortlist_curation WHERE analysis_id = ? AND area = ?").get(id, area) as { id: string; origin: string } | null;
+  const existing = db
+    .query("SELECT id, origin FROM synergy_shortlist_curation WHERE analysis_id = ? AND area = ?")
+    .get(id, area) as { id: string; origin: string } | null;
 
   if (existing) {
     db.run(
@@ -58,8 +70,24 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
   db.run(
     `INSERT INTO synergy_shortlist_curation (id, analysis_id, area, origin, verdict, reason, created_by, created_at, updated_by, updated_at)
      VALUES (?,?,?,?,?,?,?,?,?,?)`,
-    [curationId, id, area, origin, verdict, reason, ctx.userId, now, origin === "llm" ? ctx.userId : null, origin === "llm" ? now : null],
+    [
+      curationId,
+      id,
+      area,
+      origin,
+      verdict,
+      reason,
+      ctx.userId,
+      now,
+      origin === "llm" ? ctx.userId : null,
+      origin === "llm" ? now : null,
+    ],
   );
-  appendAudit(db, { actor: ctx.userId, action: origin === "human" ? "synergy.shortlist_item_add" : "synergy.shortlist_item_edit", target: `${id}:${area}`, now });
+  appendAudit(db, {
+    actor: ctx.userId,
+    action: origin === "human" ? "synergy.shortlist_item_add" : "synergy.shortlist_item_edit",
+    target: `${id}:${area}`,
+    now,
+  });
   return ok({ id: curationId, origin }, 201);
 });

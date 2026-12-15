@@ -11,14 +11,24 @@ import { api } from "../../../lib/api.ts";
 import type { LinkableIndustry } from "./types.ts";
 import { useTranslations } from "next-intl";
 
-export interface LinkToDealModalState { open: boolean; industry: LinkableIndustry | null }
+export interface LinkToDealModalState {
+  open: boolean;
+  industry: LinkableIndustry | null;
+}
 
-export function LinkToDealModal({ state, projectId, onClose, onLinked }: {
+export function LinkToDealModal({
+  state,
+  projectId,
+  onClose,
+  onLinked,
+}: {
   state: LinkToDealModalState;
   projectId: string | null;
   onClose: () => void;
   onLinked: (industryName: string) => void;
-}) {const t = useTranslations("stages.s1.linkToDealModal"); const tc = useTranslations("common");
+}) {
+  const t = useTranslations("stages.s1.linkToDealModal");
+  const tc = useTranslations("common");
   const [rationale, setRationale] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,19 +36,32 @@ export function LinkToDealModal({ state, projectId, onClose, onLinked }: {
   if (!projectId) {
     return (
       <div className="modal-backdrop" onClick={onClose}>
-        <div className="modal-panel" role="dialog" aria-modal="true" aria-label={t("linkIndustryToTheDeal")} onClick={(e) => e.stopPropagation()}>
+        <div
+          className="modal-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("linkIndustryToTheDeal")}
+          onClick={(e) => e.stopPropagation()}
+        >
           <h2 className=" mb-1">{tc("linkToThisDeal")}</h2>
           <p role="note" className="text-[length:var(--fs-body)] mb-2">
             {t("thisReviewHasNoBusiness")}
           </p>
           <div className="flex justify-end mt-3">
-            <button type="button" className="btn-ghost btn-sm" onClick={onClose}>{tc("close")}</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={onClose}>
+              {tc("close")}
+            </button>
           </div>
         </div>
       </div>
     );
   }
-  const close = () => { setRationale(""); setBusy(false); setError(null); onClose(); };
+  const close = () => {
+    setRationale("");
+    setBusy(false);
+    setError(null);
+    onClose();
+  };
   const submit = async () => {
     if (!state.industry || busy) return;
     if (!rationale.trim()) {
@@ -47,10 +70,10 @@ export function LinkToDealModal({ state, projectId, onClose, onLinked }: {
     }
     setBusy(true);
     try {
-      await api.post(
-        `/api/projects/${encodeURIComponent(projectId ?? "")}/industries`,
-        { industry_id: state.industry.id, rationale: rationale.trim() },
-      );
+      await api.post(`/api/projects/${encodeURIComponent(projectId ?? "")}/industries`, {
+        industry_id: state.industry.id,
+        rationale: rationale.trim(),
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : t("linkFailed"));
       setBusy(false);
@@ -61,7 +84,13 @@ export function LinkToDealModal({ state, projectId, onClose, onLinked }: {
   };
   return (
     <div className="modal-backdrop" onClick={close}>
-      <div className="modal-panel" role="dialog" aria-modal="true" aria-label={t("linkIndustryToTheDeal2")} onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("linkIndustryToTheDeal2")}
+        onClick={(e) => e.stopPropagation()}
+      >
         <h2 className=" mb-1">{tc("linkToThisDeal")}</h2>
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
           <strong>{state.industry.name_ko}</strong> {t("linksTheAnalysisAsThis")}
@@ -76,10 +105,23 @@ export function LinkToDealModal({ state, projectId, onClose, onLinked }: {
             className="sizing-new-input w-full"
           />
         </label>
-        {error && <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-2">{error}</p>}
+        {error && (
+          <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-2">
+            {error}
+          </p>
+        )}
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn-ghost btn-sm" onClick={close} disabled={busy}>{tc("cancel")}</button>
-          <button type="button" className="btn-primary btn-sm" onClick={() => void submit()} disabled={busy || !rationale.trim()}>{tc("link")}</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={close} disabled={busy}>
+            {tc("cancel")}
+          </button>
+          <button
+            type="button"
+            className="btn-primary btn-sm"
+            onClick={() => void submit()}
+            disabled={busy || !rationale.trim()}
+          >
+            {tc("link")}
+          </button>
         </div>
       </div>
     </div>

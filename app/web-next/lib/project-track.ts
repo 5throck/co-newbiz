@@ -25,10 +25,18 @@ export function resolveTrack(projectId: string, db: Database = getDb()): Resolve
       "SELECT r.track, r.sub_track FROM route_decision r JOIN md_project m ON m.source_opportunity_id = r.opportunity_id WHERE m.id = ? AND r.is_current = 1",
     )
     .get(projectId) as { track: string | null; sub_track: string | null } | null;
-  const proj = db.query("SELECT track, origin FROM md_project WHERE id = ?").get(projectId) as { track: string | null; origin: string | null } | null;
+  const proj = db.query("SELECT track, origin FROM md_project WHERE id = ?").get(projectId) as {
+    track: string | null;
+    origin: string | null;
+  } | null;
   const caseType = cls?.case_type ?? null;
   const routeTrack = route?.track ?? proj?.track ?? null;
-  const base = { case_type: caseType, route_track: routeTrack, sub_track: route?.sub_track ?? null, origin: cls?.origin ?? proj?.origin ?? null };
+  const base = {
+    case_type: caseType,
+    route_track: routeTrack,
+    sub_track: route?.sub_track ?? null,
+    origin: cls?.origin ?? proj?.origin ?? null,
+  };
   const valid = (v: string | null): v is "greenfield" | "brownfield" => v === "greenfield" || v === "brownfield";
   if (caseType && routeTrack && caseType !== routeTrack) return { ...base, track: null, basis: "conflict" };
   if (valid(caseType)) return { ...base, track: caseType, basis: routeTrack ? "case_type+route" : "case_type" };

@@ -7,12 +7,23 @@ import { Breadcrumb, type Crumb } from "./Breadcrumb.tsx";
 import { STAGE_META, type StageMetaId } from "../lib/stage-meta.ts";
 import { useDealContext } from "../lib/use-deal-context.ts";
 
-export function DealBreadcrumb({ dealId, stageId, tail = [] }: { dealId: string; stageId?: StageMetaId; tail?: Crumb[] }) {
+export function DealBreadcrumb({
+  dealId,
+  stageId,
+  tail = [],
+}: {
+  dealId: string;
+  stageId?: StageMetaId;
+  tail?: Crumb[];
+}) {
   const { ctx } = useDealContext(dealId);
   const stage = stageId ? STAGE_META.find((s) => s.id === stageId) : undefined;
   const items: Crumb[] = [
     { label: "검토/안건 보드", href: "/deals" },
-    { label: ctx?.name ?? "검토/안건", href: stage || tail.length > 0 ? `/deals/${encodeURIComponent(dealId)}` : undefined },
+    {
+      label: ctx?.name ?? "검토/안건",
+      href: stage || tail.length > 0 ? `/deals/${encodeURIComponent(dealId)}` : undefined,
+    },
   ];
   if (stage) {
     items.push({

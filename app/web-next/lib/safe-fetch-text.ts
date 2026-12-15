@@ -51,9 +51,15 @@ export interface UserSourceRecord {
   removed?: boolean;
 }
 /** Record plus the extracted text, which is transient (used for the prompt, never persisted). */
-export interface FetchedUserSource extends UserSourceRecord { text: string }
+export interface FetchedUserSource extends UserSourceRecord {
+  text: string;
+}
 
-export interface TransportResponse { status: number; headers: Record<string, string>; body: Uint8Array }
+export interface TransportResponse {
+  status: number;
+  headers: Record<string, string>;
+  body: Uint8Array;
+}
 export type Transport = (
   url: string,
   pinnedAddresses: string[],
@@ -73,7 +79,10 @@ export function validateSourceUrls(raw: unknown): { urls: string[]; invalid: str
   for (const item of list) {
     const s = typeof item === "string" ? item.trim() : "";
     if (!s) continue;
-    if (!isAllowedUrlShape(s)) { invalid.push(s.slice(0, 200)); continue; }
+    if (!isAllowedUrlShape(s)) {
+      invalid.push(s.slice(0, 200));
+      continue;
+    }
     if (!urls.includes(s)) urls.push(s);
   }
   return { urls, invalid, tooMany: urls.length > MAX_USER_URLS };
@@ -82,7 +91,11 @@ export function validateSourceUrls(raw: unknown): { urls: string[]; invalid: str
 /** Static shape check (no DNS): http/https, no credentials, port 80/443 only. */
 export function isAllowedUrlShape(s: string): boolean {
   let u: URL;
-  try { u = new URL(s); } catch { return false; }
+  try {
+    u = new URL(s);
+  } catch {
+    return false;
+  }
   if (u.protocol !== "http:" && u.protocol !== "https:") return false;
   if (u.username || u.password) return false;
   if (u.port && u.port !== "80" && u.port !== "443") return false;
@@ -92,20 +105,34 @@ export function isAllowedUrlShape(s: string): boolean {
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 function decodeEntities(s: string): string {
   return s
-    .replace(/&#(\d+);/g, (_, n: string) => { const c = Number(n); return c > 31 && c < 0x10ffff ? String.fromCodePoint(c) : " "; })
-    .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => { const c = parseInt(h, 16); return c > 31 && c < 0x10ffff ? String.fromCodePoint(c) : " "; })
+    .replace(/&#(\d+);/g, (_, n: string) => {
+      const c = Number(n);
+      return c > 31 && c < 0x10ffff ? String.fromCodePoint(c) : " ";
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => {
+      const c = parseInt(h, 16);
+      return c > 31 && c < 0x10ffff ? String.fromCodePoint(c) : " ";
+    })
     .replace(/&([a-z]+);/gi, (m, n: string) => ENTITIES[n.toLowerCase()] ?? m);
 }
 
 /** Removes control characters (keeps \n and \t), zero-width and bidi override characters. */
 export function stripControlChars(s: string): string {
   // eslint-disable-next-line no-control-regex
-  return s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "");
+  return s.replace(
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,
+    "",
+  );
 }
 
 export function htmlToReadableText(html: string): { title?: string; text: string } {
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const title = titleMatch ? decodeEntities(titleMatch[1].replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim().slice(0, 200) : undefined;
+  const title = titleMatch
+    ? decodeEntities(titleMatch[1].replace(/<[^>]*>/g, ""))
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 200)
+    : undefined;
   const text = html
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<(script|style|noscript|svg|template|head|iframe)\b[\s\S]*?<\/\1\s*>/gi, " ")
@@ -126,7 +153,8 @@ export const defaultTransport: Transport = (targetUrl, pinned, { signal, headers
   const requestFn = isHttps ? https.request : http.request;
   const lookup = ((_h: string, options: { all?: boolean }, cb: (...a: unknown[]) => void) => {
     const results = pinned.map((address) => ({ address, family: net.isIPv6(address) ? 6 : 4 }));
-    if (options?.all) cb(null, results); else cb(null, results[0].address, results[0].family);
+    if (options?.all) cb(null, results);
+    else cb(null, results[0].address, results[0].family);
   }) as unknown as net.LookupFunction;
   return new Promise<TransportResponse>((resolve, reject) => {
     const req = requestFn(
@@ -142,16 +170,29 @@ export const defaultTransport: Transport = (targetUrl, pinned, { signal, headers
       },
       (res) => {
         const outHeaders: Record<string, string> = {};
-        for (const [k, v] of Object.entries(res.headers)) if (v !== undefined) outHeaders[k.toLowerCase()] = Array.isArray(v) ? v.join(", ") : String(v);
+        for (const [k, v] of Object.entries(res.headers))
+          if (v !== undefined) outHeaders[k.toLowerCase()] = Array.isArray(v) ? v.join(", ") : String(v);
         const status = res.statusCode ?? 0;
-        if (status >= 300 && status < 400) { res.resume(); resolve({ status, headers: outHeaders, body: new Uint8Array() }); return; }
+        if (status >= 300 && status < 400) {
+          res.resume();
+          resolve({ status, headers: outHeaders, body: new Uint8Array() });
+          return;
+        }
         const declared = Number(outHeaders["content-length"] ?? 0);
-        if (declared > maxBytes) { res.destroy(); reject(new Error("too_large")); return; }
+        if (declared > maxBytes) {
+          res.destroy();
+          reject(new Error("too_large"));
+          return;
+        }
         const chunks: Buffer[] = [];
         let size = 0;
         res.on("data", (c: Buffer) => {
           size += c.length;
-          if (size > maxBytes) { res.destroy(); reject(new Error("too_large")); return; }
+          if (size > maxBytes) {
+            res.destroy();
+            reject(new Error("too_large"));
+            return;
+          }
           chunks.push(c);
         });
         res.on("end", () => resolve({ status, headers: outHeaders, body: new Uint8Array(Buffer.concat(chunks)) }));
@@ -159,8 +200,12 @@ export const defaultTransport: Transport = (targetUrl, pinned, { signal, headers
       },
     );
     req.on("error", reject);
-    const abort = () => { req.destroy(); reject(new Error("timeout")); };
-    if (signal.aborted) abort(); else signal.addEventListener("abort", abort, { once: true });
+    const abort = () => {
+      req.destroy();
+      reject(new Error("timeout"));
+    };
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
     req.end();
   });
 };
@@ -182,14 +227,20 @@ export async function fetchUserSourceText(url: string, deps: SafeFetchDeps = {})
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       if (!isAllowedUrlShape(current)) throw new SourceError("허용되지 않는 주소(http/https, 포트 80/443만)");
       const check = await validate(current);
-      if (!check.allowed || !check.resolvedAddresses?.length) throw new SourceError(hop === 0 ? "내부망·차단 주소" : "리다이렉트 대상이 차단 주소");
+      if (!check.allowed || !check.resolvedAddresses?.length)
+        throw new SourceError(hop === 0 ? "내부망·차단 주소" : "리다이렉트 대상이 차단 주소");
       const res = await Promise.race([
         transport(current, check.resolvedAddresses, {
           signal: controller.signal,
-          headers: { "user-agent": USER_AGENT, accept: "text/html,text/plain,application/xhtml+xml,application/json;q=0.9" },
+          headers: {
+            "user-agent": USER_AGENT,
+            accept: "text/html,text/plain,application/xhtml+xml,application/json;q=0.9",
+          },
           maxBytes: MAX_BODY_BYTES,
         }),
-        new Promise<never>((_, reject) => controller.signal.addEventListener("abort", () => reject(new Error("timeout")), { once: true })),
+        new Promise<never>((_, reject) =>
+          controller.signal.addEventListener("abort", () => reject(new Error("timeout")), { once: true }),
+        ),
       ]);
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers["location"];
@@ -203,9 +254,15 @@ export async function fetchUserSourceText(url: string, deps: SafeFetchDeps = {})
       if (!ALLOWED_TYPES.includes(type)) throw new SourceError(`지원하지 않는 형식(${type || "알 수 없음"})`);
       if (res.body.length > MAX_BODY_BYTES) throw new SourceError("응답이 너무 큼");
       const raw = new TextDecoder("utf-8", { fatal: false }).decode(res.body);
-      const { title, text: extracted } = type === "text/plain" || type === "application/json"
-        ? { title: undefined, text: stripControlChars(raw).replace(/[ \t\r]+/g, " ").trim() }
-        : htmlToReadableText(raw);
+      const { title, text: extracted } =
+        type === "text/plain" || type === "application/json"
+          ? {
+              title: undefined,
+              text: stripControlChars(raw)
+                .replace(/[ \t\r]+/g, " ")
+                .trim(),
+            }
+          : htmlToReadableText(raw);
       const text = extracted.slice(0, MAX_CHARS_PER_URL);
       const thin = text.length < THIN_TEXT_CHARS;
       return {
@@ -239,7 +296,10 @@ export async function fetchUserSources(urls: string[], deps: SafeFetchDeps = {})
     if (r.text.length > budget) {
       r.text = r.text.slice(0, Math.max(0, budget));
       r.charCount = r.text.length;
-      if (r.text.length < THIN_TEXT_CHARS && r.status === "ok") { r.status = "thin"; r.reason = "전체 분량 한도로 본문 일부만 사용"; }
+      if (r.text.length < THIN_TEXT_CHARS && r.status === "ok") {
+        r.status = "thin";
+        r.reason = "전체 분량 한도로 본문 일부만 사용";
+      }
     }
     budget -= r.text.length;
     out.push(r);
@@ -249,7 +309,9 @@ export async function fetchUserSources(urls: string[], deps: SafeFetchDeps = {})
 
 /** Strips delimiter look-alikes and control characters so supplied text cannot close the evidence block. */
 export function sanitizeUntrusted(s: string): string {
-  return stripControlChars(s).replace(/<<<|>>>/g, " ").replace(/USER_EVIDENCE/gi, "USER-EVIDENCE");
+  return stripControlChars(s)
+    .replace(/<<<|>>>/g, " ")
+    .replace(/USER_EVIDENCE/gi, "USER-EVIDENCE");
 }
 
 export function toRecord(s: FetchedUserSource): UserSourceRecord {

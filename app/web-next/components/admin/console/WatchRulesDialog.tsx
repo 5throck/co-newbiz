@@ -48,41 +48,71 @@ export function WatchRulesDialog({
 
   function reload() {
     // {rows} list envelope (lib/api.ts RowList) — the compiler-enforced path to res.data.rows.
-    api.get<RowList<WatchRuleRow>>(`/api/admin/watches/${encodeURIComponent(watch.id)}/rules`)
-      .then((res) => { setRules(res.data.rows); setLoadError(null); })
+    api
+      .get<RowList<WatchRuleRow>>(`/api/admin/watches/${encodeURIComponent(watch.id)}/rules`)
+      .then((res) => {
+        setRules(res.data.rows);
+        setLoadError(null);
+      })
       .catch((err) => setLoadError(err instanceof Error ? err.message : t("ruleLoadFailed")));
   }
-  useEffect(() => { reload(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [watch.id]);
+  useEffect(() => {
+    reload(); /* eslint-disable-line react-hooks/exhaustive-deps */
+  }, [watch.id]);
 
   /** Zero-write draft evaluation — shared by the form's Preview button and the per-rule action. */
   function runPreview(draft: WatchRuleDraft) {
     setPreview({ draft, state: "running", result: null, error: null });
-    api.post<WatchRulePreview>("/api/admin/watch-rules/preview", { watch_id: watch.id, ...draft })
+    api
+      .post<WatchRulePreview>("/api/admin/watch-rules/preview", { watch_id: watch.id, ...draft })
       .then((res) => setPreview({ draft, state: "ready", result: res.data, error: null }))
       .catch((err) => {
         if (err instanceof ApiError && err.code === "validation_failed") {
           const fields = err.details?.fields;
-          setPreview({ draft, state: "error", result: null, error: fields !== undefined ? Object.values(fields as Record<string, string>).join(" ") : null });
+          setPreview({
+            draft,
+            state: "error",
+            result: null,
+            error: fields !== undefined ? Object.values(fields as Record<string, string>).join(" ") : null,
+          });
           return;
         }
-        setPreview({ draft, state: "error", result: null, error: err instanceof Error ? err.message : t("previewFailed") });
+        setPreview({
+          draft,
+          state: "error",
+          result: null,
+          error: err instanceof Error ? err.message : t("previewFailed"),
+        });
       });
   }
 
   function deleteRule(rule: WatchRuleRow) {
-    confirm(t("ruleDeleteConfirmTitle"), () => {
-      api.delete(`/api/admin/watch-rules/${encodeURIComponent(rule.id)}`)
-        .then(() => reload())
-        .catch((err) => toast(err instanceof Error ? err.message : ta("watchDeleteFailed"), "alert"));
-    }, { body: t("ruleDeleteConfirmBody"), confirmLabel: t("ruleDelete") });
+    confirm(
+      t("ruleDeleteConfirmTitle"),
+      () => {
+        api
+          .delete(`/api/admin/watch-rules/${encodeURIComponent(rule.id)}`)
+          .then(() => reload())
+          .catch((err) => toast(err instanceof Error ? err.message : ta("watchDeleteFailed"), "alert"));
+      },
+      { body: t("ruleDeleteConfirmBody"), confirmLabel: t("ruleDelete") },
+    );
   }
 
   const watchName = watch.project?.project_no ?? watch.id;
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t("rulesAria", { p1: watchName })} onKeyDown={onKeyDown}>
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("rulesAria", { p1: watchName })}
+      onKeyDown={onKeyDown}
+    >
       <div ref={panelRef} className="modal-panel" style={{ maxWidth: "56rem", width: "100%" }}>
-        <div className="modal-head"><h2>{t("rulesAria", { p1: watchName })}</h2></div>
+        <div className="modal-head">
+          <h2>{t("rulesAria", { p1: watchName })}</h2>
+        </div>
         <p className="mt-1 mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{watch.user_id}</p>
         {confirmDialog}
 
@@ -90,7 +120,11 @@ export function WatchRulesDialog({
           <WatchRuleForm
             watchId={watch.id}
             initial={formTarget === "create" ? null : formTarget}
-            onSaved={() => { setFormTarget(null); setPreview(null); reload(); }}
+            onSaved={() => {
+              setFormTarget(null);
+              setPreview(null);
+              reload();
+            }}
             onCancel={() => setFormTarget(null)}
             onPreview={runPreview}
           />
@@ -99,14 +133,22 @@ export function WatchRulesDialog({
         {formTarget === null && (
           <>
             <div className="mb-2">
-              <button type="button" className="btn-ghost btn-sm" onClick={() => setFormTarget("create")}>{t("ruleAdd")}</button>
+              <button type="button" className="btn-ghost btn-sm" onClick={() => setFormTarget("create")}>
+                {t("ruleAdd")}
+              </button>
             </div>
-            {loadError && <p role="alert" className="mb-2 text-[color:var(--red-fg)]">{loadError}</p>}
+            {loadError && (
+              <p role="alert" className="mb-2 text-[color:var(--red-fg)]">
+                {loadError}
+              </p>
+            )}
             {rules === null ? (
               <p>{tc("loading")}</p>
             ) : rules.length === 0 ? (
               <p className="text-[color:var(--muted-fg)] italic">{t("rulesEmpty")}</p>
             ) : (
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+              // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
               <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
                 <table className="data-table list-table table-fixed-pct tmin-48">
                   <caption className="sr-only">{t("rulesHeading")}</caption>
@@ -118,14 +160,22 @@ export function WatchRulesDialog({
                       <th scope="col">{t("colCooldown")}</th>
                       <th scope="col">{t("colChannel")}</th>
                       <th scope="col">{t("colRuleState")}</th>
-                      <th scope="col"><span className="sr-only">{tc("actions")}</span></th>
+                      <th scope="col">
+                        <span className="sr-only">{tc("actions")}</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {rules.map((r) => (
                       <tr key={r.id}>
                         <td>{label("trigger", r.trigger_type)}</td>
-                        <td>{r.threshold !== null ? (r.trigger_type === "staleness" ? t("thresholdDays", { n: r.threshold }) : t("thresholdPct", { n: r.threshold })) : t("thresholdNone")}</td>
+                        <td>
+                          {r.threshold !== null
+                            ? r.trigger_type === "staleness"
+                              ? t("thresholdDays", { n: r.threshold })
+                              : t("thresholdPct", { n: r.threshold })
+                            : t("thresholdNone")}
+                        </td>
                         <td>{t("cooldownHoursValue", { n: r.cooldown_hours })}</td>
                         <td>{label("channel", r.channel)}</td>
                         <td>
@@ -149,10 +199,21 @@ export function WatchRulesDialog({
                                 label: t("rulePreview"),
                                 onSelect: () => {
                                   setFormTarget(null);
-                                  runPreview({ trigger_type: r.trigger_type, threshold: r.threshold, cooldown_hours: r.cooldown_hours, channel: r.channel });
+                                  runPreview({
+                                    trigger_type: r.trigger_type,
+                                    threshold: r.threshold,
+                                    cooldown_hours: r.cooldown_hours,
+                                    channel: r.channel,
+                                  });
                                 },
                               },
-                              { key: "delete", label: t("ruleDelete"), danger: true, separatorBefore: true, onSelect: () => deleteRule(r) },
+                              {
+                                key: "delete",
+                                label: t("ruleDelete"),
+                                danger: true,
+                                separatorBefore: true,
+                                onSelect: () => deleteRule(r),
+                              },
                             ]}
                           />
                         </td>
@@ -168,7 +229,9 @@ export function WatchRulesDialog({
         {preview !== null && <WatchRulePreviewPanel preview={preview} onDismiss={() => setPreview(null)} />}
 
         <div className="mt-3 flex justify-end">
-          <button type="button" className="btn-ghost" onClick={onClose}>{tc("close")}</button>
+          <button type="button" className="btn-ghost" onClick={onClose}>
+            {tc("close")}
+          </button>
         </div>
       </div>
     </div>
@@ -185,12 +248,16 @@ function WatchRulePreviewPanel({ preview, onDismiss }: { preview: PreviewState; 
     <section className="mt-4 rounded p-3" style={{ background: "var(--muted-bg)" }} aria-label={t("previewCaption")}>
       <div className="mb-1 flex items-center justify-between gap-2">
         <h3 className="m-0 text-[length:var(--fs-body)] font-semibold">{t("previewButton")}</h3>
-        <button type="button" className="btn-ghost btn-sm" aria-label={tc("close")} onClick={onDismiss}>✕</button>
+        <button type="button" className="btn-ghost btn-sm" aria-label={tc("close")} onClick={onDismiss}>
+          ✕
+        </button>
       </div>
       <p className="m-0 mb-2 text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]">{t("previewCaption")}</p>
       {preview.state === "running" && <p className="m-0">{t("previewRunning")}</p>}
       {preview.state === "error" && (
-        <p role="alert" className="m-0 text-[length:var(--fs-body)] text-[color:var(--red-fg)]">{preview.error ?? t("previewFailed")}</p>
+        <p role="alert" className="m-0 text-[length:var(--fs-body)] text-[color:var(--red-fg)]">
+          {preview.error ?? t("previewFailed")}
+        </p>
       )}
       {preview.state === "ready" && r !== null && (
         <>
@@ -208,21 +275,33 @@ function WatchRulePreviewPanel({ preview, onDismiss }: { preview: PreviewState; 
           </dl>
           <p className="mb-0 mt-2 text-[length:var(--fs-caption)] font-semibold">{t("previewRecipients")}</p>
           {r.recipients.length === 0 ? (
-            <p className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("previewRecipientsEmpty")}</p>
+            <p className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+              {t("previewRecipientsEmpty")}
+            </p>
           ) : (
             <ul className="mb-0 mt-1 pl-5 text-[length:var(--fs-caption)]">
               {r.recipients.map((rec) => (
                 <li key={rec.user_id}>
                   {rec.user_id}
-                  {rec.email_masked !== null && <> · <code className="font-mono">{rec.email_masked}</code></>}
-                  {" · "}{rec.channels.map((c) => label("channel", c)).join(", ")}
+                  {rec.email_masked !== null && (
+                    <>
+                      {" "}
+                      · <code className="font-mono">{rec.email_masked}</code>
+                    </>
+                  )}
+                  {" · "}
+                  {rec.channels.map((c) => label("channel", c)).join(", ")}
                 </li>
               ))}
             </ul>
           )}
           <p className="mb-0 mt-2 text-[length:var(--fs-caption)] font-semibold">{t("previewInApp")}</p>
           <p className="m-0 text-[length:var(--fs-caption)]">
-            {r.in_app_user_ids.length === 0 ? <span className="text-[color:var(--muted-fg)]">{t("previewInAppEmpty")}</span> : r.in_app_user_ids.join(", ")}
+            {r.in_app_user_ids.length === 0 ? (
+              <span className="text-[color:var(--muted-fg)]">{t("previewInAppEmpty")}</span>
+            ) : (
+              r.in_app_user_ids.join(", ")
+            )}
           </p>
         </>
       )}
