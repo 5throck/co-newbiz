@@ -157,6 +157,10 @@ export type ExternalReferenceValidation =
     }
   | { ok: false; status: number; code: string; message: string; details?: Record<string, unknown> };
 
+const SOURCE_LABEL_MAX_LENGTH = 300;
+const SOURCE_URL_MAX_LENGTH = 2048;
+const HTTP_URL_PATTERN = /^https?:\/\//i;
+
 /** PUT contract validation (design §10.1 / §7.3). Pure — no DB. */
 export function validateExternalReferenceInput(body: unknown): ExternalReferenceValidation {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -176,6 +180,47 @@ export function validateExternalReferenceInput(body: unknown): ExternalReference
       code: "source_required",
       message: "source_label is required — references without a source are not recorded.",
     };
+  }
+  if (label.length > SOURCE_LABEL_MAX_LENGTH) {
+    return {
+      ok: false,
+      status: 400,
+      code: "source_label_too_long",
+      message: `source_label must be at most ${SOURCE_LABEL_MAX_LENGTH} characters.`,
+    };
+  }
+  // source_url is stored and later rendered as a link; only http(s) is accepted so a
+  // javascript:/data: URL can never be recorded. Absent, null or blank stays "no URL".
+  let sourceUrl: string | null = null;
+  if (b.source_url !== undefined && b.source_url !== null) {
+    if (typeof b.source_url !== "string") {
+      return {
+        ok: false,
+        status: 400,
+        code: "invalid_source_url",
+        message: "source_url must be an http(s) URL string.",
+      };
+    }
+    const trimmedUrl = b.source_url.trim();
+    if (trimmedUrl) {
+      if (trimmedUrl.length > SOURCE_URL_MAX_LENGTH) {
+        return {
+          ok: false,
+          status: 400,
+          code: "source_url_too_long",
+          message: `source_url must be at most ${SOURCE_URL_MAX_LENGTH} characters.`,
+        };
+      }
+      if (!HTTP_URL_PATTERN.test(trimmedUrl)) {
+        return {
+          ok: false,
+          status: 400,
+          code: "invalid_source_url",
+          message: "source_url must start with http:// or https://.",
+        };
+      }
+      sourceUrl = trimmedUrl;
+    }
   }
   const geo = parseMarketGeographyInput(b.market_geography);
   if (!geo.ok) {
@@ -271,7 +316,7 @@ export function validateExternalReferenceInput(body: unknown): ExternalReference
     ok: true,
     value: {
       source_label: label,
-      source_url: typeof b.source_url === "string" && b.source_url.trim() ? b.source_url.trim() : null,
+      source_url: sourceUrl,
       target_year: targetYear,
       external_cagr_pct: cagr,
       external_size_b: extSize,
@@ -505,6 +550,8 @@ export function appendExternalReference(
     market_geography?: "domestic" | "global" | null;
     base_year?: number | null;
     base_size_b?: number | null;
+    /** Call path (ADR-0165 addendum): "ui" | "api" | "mcp"; omitted → "unknown". */
+    via?: string;
   },
 ): ExternalReferenceRow {
   // version_no counts over all rows (superseded included) so it never repeats
@@ -546,7 +593,8 @@ export function appendExternalReference(
     appendAudit(db, {
       actor: input.created_by,
       action: "market_external_reference.set",
-      target: input.industry_id,
+      // audit_log has no detail column, so the call path rides in the target (ADR-0165 addendum).
+      target: `${input.industry_id}@${input.via ?? "unknown"}`,
       now,
     });
   }

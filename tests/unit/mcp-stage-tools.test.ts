@@ -235,6 +235,61 @@ describe("thin wrappers", () => {
     ]);
   });
 
+  test("record_market_external_reference forwards the PUT body, requires write scope, and states attribution", async () => {
+    const { port, calls } = recorder();
+    const tool = REGISTRY.find((t) => t.name === "record_market_external_reference");
+    expect(tool?.routes).toEqual(["PUT /api/market-overview/industry/{industryId}/external-reference"]);
+    expect(tool?.scope).toBe("write");
+    expect(tool?.kind).toBe("write");
+    expect(matchRoute("/api/market-overview/industry/ind-1/external-reference")).not.toBeNull();
+    // The description must attribute the record to the calling user and point at the next step;
+    // the body hint (body property description) must name the route's real fields.
+    const bodyHint = String(
+      (tool?.inputSchema as { properties?: Record<string, { description?: string }> }).properties?.body?.description,
+    );
+    expect(tool?.description).toContain("calling user");
+    expect(tool?.description).toContain("rerun_market_analysis");
+    for (const field of [
+      "source_label",
+      "source_url",
+      "market_geography",
+      "target_year",
+      "external_cagr_pct",
+      "external_size_b",
+      "base_year",
+      "base_size_b",
+    ]) {
+      expect(bodyHint).toContain(field);
+    }
+
+    const body = {
+      source_label: "Example Research - Global Widget Market 2025",
+      source_url: "https://example.com/widgets",
+      market_geography: "global",
+      target_year: 2030,
+      external_cagr_pct: 6.5,
+    };
+    await expect(
+      callTool("stdio", { port, scopes: ["read"] }, "record_market_external_reference", {
+        industryId: "ind-1",
+        body,
+      }),
+    ).rejects.toBeInstanceOf(MCPScopeError);
+    expect(calls).toHaveLength(0);
+
+    await callTool("stdio", { port, scopes: ["write"] }, "record_market_external_reference", {
+      industryId: "ind 1",
+      body,
+    });
+    expect(calls).toEqual([
+      {
+        method: "PUT",
+        path: "/api/market-overview/industry/ind%201/external-reference",
+        body,
+      },
+    ]);
+  });
+
   test("record_deal_structure refuses the human-only four-axis completion", async () => {
     const { port, calls } = recorder();
     await expect(

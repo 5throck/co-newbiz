@@ -1,7 +1,7 @@
 // 외부 성장률 참조 — 사람이 출처와 함께 기록·갱신한다(ADR: 보정 루프 설계문서
 // 2026-09-18-s1-growth-gap-calibration). 기록된 참조는 재분석 때 LLM 선험보다
 // 우선하며, 이것이 "재분석 = 단순 반복"을 끊는 첫 고리다.
-import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
+import { authenticate, callPathOf, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { badRequest, fail, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import {
@@ -88,6 +88,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ indu
     base_size_b: v.base_size_b,
     captured_from: "user",
     created_by: auth.auth.userId,
+    via: callPathOf(auth.auth),
   });
   return ok({ reference: deriveReferenceView(reference) }, 201);
 }
