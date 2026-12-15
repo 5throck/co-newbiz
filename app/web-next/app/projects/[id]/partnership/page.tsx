@@ -64,8 +64,15 @@ const STATUS_CLASS: Record<string, string> = {
   sourcing: "status-not-started", contacted: "status-in-progress", nda: "status-in-progress",
   dd: "status-in-progress", term_sheet: "status-in-progress", selected: "status-green", dropped: "status-red",
 };
-const SEVERITY_KEY: Record<string, string> = { high: "severityHigh", medium: "severityMedium", low: "severityLow" };
-const SEVERITY_CLASS: Record<string, string> = { high: "status-red", medium: "status-amber", low: "status-not-started" };
+// partner_dd_finding CHECK 어휘(마이그레이션 0031)와 일치: severity red|amber|green.
+const SEVERITY_KEY: Record<string, string> = { red: "severityRed", amber: "severityAmber", green: "severityGreen" };
+const SEVERITY_CLASS: Record<string, string> = { red: "status-red", amber: "status-amber", green: "status-green" };
+const WORKSTREAMS = ["financial_distress", "ip_chain", "general"] as const;
+const WORKSTREAM_KEY: Record<string, string> = {
+  financial_distress: "workstreamFinancialDistress",
+  ip_chain: "workstreamIpChain",
+  general: "workstreamGeneral",
+};
 
 const emptyNew = {
   name: "", partner_type: "", region_code: "", capability_score: "", capacity_score: "",
@@ -135,8 +142,8 @@ export default function PartnershipPage() {
     if (!f?.workstream.trim() || !f?.description.trim()) {
       setError(t("errFindingRequired")); return;
     }
-    void send("post", `/partners/${partnerId}/findings`, { workstream: f.workstream.trim(), severity: f.severity || "medium", description: f.description.trim() });
-    setNewFinding({ ...newFinding, [partnerId]: { workstream: "", severity: "medium", description: "" } });
+    void send("post", `/partners/${partnerId}/findings`, { workstream: f.workstream.trim(), severity: f.severity || "amber", description: f.description.trim() });
+    setNewFinding({ ...newFinding, [partnerId]: { workstream: "", severity: "amber", description: "" } });
   }
 
   function addTerm() {
@@ -245,7 +252,7 @@ export default function PartnershipPage() {
                 <tbody>
                   {p.findings.map((f) => (
                     <tr key={f.id}>
-                      <td>{f.workstream}</td>
+                      <td>{WORKSTREAM_KEY[f.workstream] ? t(WORKSTREAM_KEY[f.workstream]) : f.workstream}</td>
                       <td><span className={`status-chip ${SEVERITY_CLASS[f.severity] ?? "status-not-started"}`}>{SEVERITY_KEY[f.severity] ? t(SEVERITY_KEY[f.severity]) : f.severity}</span></td>
                       <td>{f.description}</td>
                       <td>{f.created_at.slice(0, 10)}</td>
@@ -262,14 +269,17 @@ export default function PartnershipPage() {
             </div>
             {canAct && (
               <div className="flex flex-wrap gap-2 mt-2 text-[length:var(--fs-caption)]">
-                <input className="sizing-new-input text-[length:var(--fs-caption)]" style={{ maxWidth: "10rem" }} placeholder={t("phWorkstream")}
-                  value={newFinding[p.id]?.workstream ?? ""} onChange={(e) => setNewFinding({ ...newFinding, [p.id]: { ...(newFinding[p.id] ?? { severity: "medium", description: "" }), workstream: e.target.value } })} />
-                <select className="sizing-new-input text-[length:var(--fs-caption)]" value={newFinding[p.id]?.severity ?? "medium"}
+                <select className="sizing-new-input text-[length:var(--fs-caption)]" style={{ maxWidth: "12rem" }} aria-label={t("colWorkstream")}
+                  value={newFinding[p.id]?.workstream ?? ""} onChange={(e) => setNewFinding({ ...newFinding, [p.id]: { ...(newFinding[p.id] ?? { severity: "amber", description: "" }), workstream: e.target.value } })}>
+                  <option value="">{t("phWorkstream")}</option>
+                  {WORKSTREAMS.map((w) => <option key={w} value={w}>{t(WORKSTREAM_KEY[w])}</option>)}
+                </select>
+                <select className="sizing-new-input text-[length:var(--fs-caption)]" aria-label={t("colSeverity")} value={newFinding[p.id]?.severity ?? "amber"}
                   onChange={(e) => setNewFinding({ ...newFinding, [p.id]: { ...(newFinding[p.id] ?? { workstream: "", description: "" }), severity: e.target.value } })}>
-                  <option value="high">{t("severityHigh")}</option><option value="medium">{t("severityMedium")}</option><option value="low">{t("severityLow")}</option>
+                  <option value="red">{t("severityRed")}</option><option value="amber">{t("severityAmber")}</option><option value="green">{t("severityGreen")}</option>
                 </select>
                 <input className="sizing-new-input text-[length:var(--fs-caption)] flex-1" style={{ minWidth: "16rem" }} placeholder={t("phFinding")}
-                  value={newFinding[p.id]?.description ?? ""} onChange={(e) => setNewFinding({ ...newFinding, [p.id]: { ...(newFinding[p.id] ?? { workstream: "", severity: "medium" }), description: e.target.value } })} />
+                  value={newFinding[p.id]?.description ?? ""} onChange={(e) => setNewFinding({ ...newFinding, [p.id]: { ...(newFinding[p.id] ?? { workstream: "", severity: "amber" }), description: e.target.value } })} />
                 <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => addFinding(p.id)}>{t("addFindingCta")}</button>
               </div>
             )}
