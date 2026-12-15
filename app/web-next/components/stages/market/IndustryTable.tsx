@@ -132,14 +132,34 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                   <tr key={ind.id} className={selectedIndustry === ind.id ? "row-selected" : undefined}>
                     <td className="cell-primary">
                       {isEditing ? (
-                        <input
-                          aria-label={t("editIndustryName")}
-                          value={editing.name}
-                          onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                          className="sizing-new-input"
-                          // biome-ignore lint/a11y/noAutofocus: the inline editor opens on a person's click and should take focus
-                          autoFocus
-                        />
+                        <div className="flex flex-col gap-1">
+                          <input
+                            aria-label={t("editIndustryName")}
+                            value={editing.name}
+                            onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                            className="sizing-new-input"
+                            // biome-ignore lint/a11y/noAutofocus: the inline editor opens on a person's click and should take focus
+                            autoFocus
+                          />
+                          <label className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                            <span>{t("englishNameLabel")}</span>
+                            <input
+                              lang="en"
+                              maxLength={120}
+                              value={editing.nameEn}
+                              onChange={(e) => setEditing({ ...editing, nameEn: e.target.value })}
+                              placeholder={t("englishNamePlaceholder")}
+                              aria-describedby={`industry-name-en-hint-${ind.id}`}
+                              className="sizing-new-input"
+                            />
+                          </label>
+                          <span
+                            id={`industry-name-en-hint-${ind.id}`}
+                            className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+                          >
+                            {t("englishNameHint")}
+                          </span>
+                        </div>
                       ) : (
                         <span
                           className="flex items-center gap-1.5"
@@ -427,7 +447,15 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                                 type="button"
                                 className="btn-ghost btn-sm"
                                 title={t("editIndustryNameAndKsic")}
-                                onClick={() => setEditing({ id: ind.id, name: ind.name_ko, code: ind.ksic_code ?? "" })}
+                                onClick={() =>
+                                  setEditing({
+                                    id: ind.id,
+                                    name: ind.name_ko,
+                                    code: ind.ksic_code ?? "",
+                                    nameEn: ind.name_en ?? "",
+                                    nameEnOriginal: ind.name_en ?? "",
+                                  })
+                                }
                               >
                                 {tc("edit")}
                               </button>

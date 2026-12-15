@@ -72,7 +72,13 @@ export function useMarketData({
       setPinBusyId(null);
     }
   }
-  const [editing, setEditing] = useState<{ id: string; name: string; code: string } | null>(null);
+  const [editing, setEditing] = useState<{
+    id: string;
+    name: string;
+    code: string;
+    nameEn: string;
+    nameEnOriginal: string;
+  } | null>(null);
   const { confirm, confirmDialog } = useConfirm();
   const [savingEdit, setSavingEdit] = useState(false);
   const [chainGraph, setChainGraph] = useState<{ nodes: ChainGraphNode[]; edges: ChainGraphEdge[] } | null>(null);

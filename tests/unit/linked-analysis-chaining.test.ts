@@ -35,6 +35,9 @@ runMigrations(TEST_DB_PATH);
 const db = getDb(TEST_DB_PATH);
 
 const { nextRequest } = await import("./helpers/next-route-dispatch.ts");
+// Creation suggests an English name through the LLM (ADR-0229); keep these route tests off the network.
+const { setIndustryNameEnTranslator } = await import("../../app/web-next/lib/industry-name-en-suggest.ts");
+setIndustryNameEnTranslator(async () => null);
 const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 const { claimNextPendingDependent, cancelPendingDependents, releaseQueueNext } = await import(
   "../../app/web-next/lib/market-sizing-pipeline.ts"

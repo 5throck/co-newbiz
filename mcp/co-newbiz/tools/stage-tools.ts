@@ -106,10 +106,10 @@ const SPECS: readonly RouteToolSpec[] = [
     path: "/api/market-overview/industry/{industryId}",
     body: "required",
     bodyHint:
-      '{"name_ko":"...","ksic_code":"28121"|null,"pinned":true|false} — send only the fields to change; ksic_code can be set alone',
+      '{"name_ko":"...","name_en":"Operational technology (OT) security"|null,"ksic_code":"28121"|null,"pinned":true|false} — send only the fields to change; ksic_code can be set alone; name_en null requests an automatic English-name suggestion',
     activities: ["market-research"],
     description:
-      "Update an industry's name, KSIC code, or S1 list pinning (partial update; send only the fields to change). KSIC code format validation (400 invalid_ksic_code) and duplicate code rejection (409 code_in_use) come from the route; the call is audited as an MCP tool call.",
+      "Update an industry's Korean name, English name, KSIC code, or S1 list pinning (partial update; send only the fields to change). name_en is the English term S1 uses for English-language searches: an explicit string (1-120 chars, no Hangul; 400 invalid_name_en otherwise) is stored as given and wins; null asks the server to suggest one from the Korean name. When name_ko changes and name_en is omitted, the server re-suggests the English name only if the stored value was never human-set (empty, equal to the old Korean name, containing Hangul, or the previous automatic suggestion); a person-set English name is kept, and an unavailable suggestion leaves it unchanged. KSIC code format validation (400 invalid_ksic_code) and duplicate code rejection (409 code_in_use) come from the route; the call is audited as an MCP tool call.",
   },
   {
     name: "record_market_external_reference",

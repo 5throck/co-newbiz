@@ -235,6 +235,37 @@ describe("thin wrappers", () => {
     ]);
   });
 
+  test("update_market_industry documents name_en (ADR-0229) and forwards it, including null = suggest", async () => {
+    const { port, calls } = recorder();
+    const tool = REGISTRY.find((t) => t.name === "update_market_industry");
+    const bodyHint = String(
+      (tool?.inputSchema as { properties?: Record<string, { description?: string }> } | undefined)?.properties?.body
+        ?.description,
+    );
+    expect(bodyHint).toContain("name_en");
+    expect(bodyHint).toContain("automatic English-name suggestion");
+    expect(tool?.description).toContain("name_en");
+    expect(tool?.description).toContain("invalid_name_en");
+    expect(tool?.description).toContain("never human-set");
+
+    await callTool("stdio", { port, scopes: ["write"] }, "update_market_industry", {
+      industryId: "ind-1",
+      body: { name_en: "Operational technology (OT) security" },
+    });
+    await callTool("stdio", { port, scopes: ["write"] }, "update_market_industry", {
+      industryId: "ind-1",
+      body: { name_en: null },
+    });
+    expect(calls).toEqual([
+      {
+        method: "PATCH",
+        path: "/api/market-overview/industry/ind-1",
+        body: { name_en: "Operational technology (OT) security" },
+      },
+      { method: "PATCH", path: "/api/market-overview/industry/ind-1", body: { name_en: null } },
+    ]);
+  });
+
   test("record_market_external_reference forwards the PUT body, requires write scope, and states attribution", async () => {
     const { port, calls } = recorder();
     const tool = REGISTRY.find((t) => t.name === "record_market_external_reference");

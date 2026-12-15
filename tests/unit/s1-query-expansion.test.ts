@@ -573,3 +573,68 @@ describe("retry predicate and budget helpers", () => {
     expect(clampQueriesToBudget(["a"], { stageQueriesUsed: 8 })).toEqual([]);
   });
 });
+
+describe("display tags never reach a query (design 2026-12-15-industry-name-en-auto)", () => {
+  const tagged: SearchMarketContext = {
+    marketGeography: "global",
+    countryIso: "us",
+    industryName: "OT 보안 [시연]",
+    industryNameEn: "Operational technology (OT) security [demo]",
+    aliases: ["산업제어 보안 (시연)", "ICS security (demo)"],
+    baseYear: 2026,
+  };
+  const BRACKET_TAG = /\[[^\]]*\]|\((시연|demo)\)/i;
+
+  test("English queries use the cleaned name_en, without bracket or parenthesized tags", () => {
+    const seeds = buildDeterministicQueries({ ctx: tagged, step: "anchor", round: 1 }, null);
+    expect(seeds.length).toBeGreaterThan(0);
+    for (const seed of seeds) {
+      expect(seed.query).not.toMatch(BRACKET_TAG);
+      expect(seed.query).not.toMatch(HANGUL);
+    }
+    expect(seeds.some((s) => s.query.includes("Operational technology (OT) security"))).toBe(true);
+  });
+
+  test("Korean queries drop the tag but keep the name", () => {
+    const seeds = buildDeterministicQueries(
+      { ctx: { ...tagged, marketGeography: "domestic", countryIso: undefined }, step: "anchor", round: 1 },
+      null,
+    );
+    expect(seeds.length).toBeGreaterThan(0);
+    for (const seed of seeds) expect(seed.query).not.toMatch(BRACKET_TAG);
+    expect(seeds.some((s) => s.query.includes("OT 보안"))).toBe(true);
+  });
+
+  test("a Hangul-only English name falls back to the cleaned Korean name, with no tag", () => {
+    const ctx: SearchMarketContext = {
+      marketGeography: "global",
+      countryIso: "us",
+      industryName: "OT 보안 [시연]",
+      industryNameEn: "OT 보안",
+      aliases: [],
+      baseYear: 2026,
+    };
+    const seeds = buildDeterministicQueries({ ctx, step: "anchor", round: 1 }, null);
+    for (const seed of seeds) expect(seed.query).not.toMatch(BRACKET_TAG);
+    expect(seeds.some((s) => s.query.includes("OT 보안 market size"))).toBe(true);
+  });
+
+  test("the LLM expansion prompt carries the cleaned industry name and aliases", () => {
+    const prompt = buildExpansionPrompt({ ctx: tagged, step: "anchor", round: 2 });
+    expect(prompt).not.toMatch(/시연|\bdemo\b/i);
+    expect(prompt).toContain("[산업명] Operational technology (OT) security");
+    expect(prompt).toContain("[동의어] 산업제어 보안, ICS security");
+  });
+
+  test("a qualifier that is part of a real name survives (parentheses are stripped only for tag words)", () => {
+    const ctx: SearchMarketContext = {
+      marketGeography: "domestic",
+      industryName: "에너지저장장치(ESS)",
+      industryNameEn: "Energy storage system (ESS)",
+      aliases: [],
+      baseYear: 2026,
+    };
+    const seeds = buildDeterministicQueries({ ctx, step: "anchor", round: 1 }, null);
+    expect(seeds.some((s) => s.query.includes("에너지저장장치(ESS)"))).toBe(true);
+  });
+});
