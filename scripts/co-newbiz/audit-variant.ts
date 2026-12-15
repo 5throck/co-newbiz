@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.13.1
+// @version 1.14.0
 /**
  * co-newbiz variant audit hook — executed by scripts/audit.ts §27 (the
  * pluggable variant-specific audit checks; declared in variant.json
@@ -116,6 +116,11 @@
  *     designLint override remains the post-burn-down activation step). No
  *     behavior change — version bump applied under the bump-on-modify
  *     convention.
+ *   - UI-spec drift advisory (v1.14.0, design 2026-12-14-ui-spec-drift-check-design
+ *     §"Wiring, deliberately deferred"): runs scripts/co-newbiz/ui-spec-drift.ts
+ *     (v1.0.0, WARN-only, default exit 0) as a subprocess and logs its summary
+ *     line as an advisory. The exit code is NEVER folded into `failed` — the
+ *     UI spec is allowed to lag a screen; this surfaces drift without gating.
  */
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -730,6 +735,47 @@ function runSkillLifecycleGate(): void {
 }
 
 runSkillLifecycleGate();
+
+/**
+ * UI-spec drift advisory (v1.14.0, design 2026-12-14-ui-spec-drift-check-design
+ * §"Wiring, deliberately deferred"). WARN-only: the checker defaults to exit 0
+ * and we never pass --strict; its exit code is NOT folded into `failed`, so the
+ * audit's own exit code is identical whether the check finds 0 or N findings.
+ * Missing script = non-web context, skip with a visible note.
+ */
+function runUiSpecDriftAdvisory(): void {
+  const scriptPath = join(ROOT, "scripts", "co-newbiz", "ui-spec-drift.ts");
+  if (!existsSync(scriptPath)) {
+    console.log("  – UI-spec drift advisory skipped: ui-spec-drift.ts not present (non-web context)");
+    return;
+  }
+  const proc = Bun.spawnSync(["bun", scriptPath], {
+    cwd: ROOT,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const out = new TextDecoder().decode(proc.stdout);
+  const err = new TextDecoder().decode(proc.stderr).trim();
+  const summary = out
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => /^\d+ routes, \d+ documented, \d+ findings?$/.test(line));
+  if (proc.exitCode !== 0) {
+    console.log(
+      `  ⚠ [WARN] UI-spec drift (advisory, does not fail audit): checker exited ${proc.exitCode}${
+        err ? ` — ${err.split("\n")[0]}` : ""
+      }`,
+    );
+    return;
+  }
+  console.log(
+    `  ⚠ [WARN] UI-spec drift (advisory, does not fail audit): ${
+      summary ?? "summary line not found in checker output"
+    }`,
+  );
+}
+
+runUiSpecDriftAdvisory();
 
 // ADR-0187 P2-P4: BLOCKING_CHECKS (all eight checks) fail the audit.
 const ssot = runAll();
