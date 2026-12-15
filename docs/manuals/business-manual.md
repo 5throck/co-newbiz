@@ -12,7 +12,7 @@ counterpart: business-manual_ko.md
 
 ## What This Manual Covers
 
-What to do at each gate, how to read a checklist, where deliverables go, how to interpret RAG grades and Kill Criteria findings, and how to read the market analysis screen (region basis, growth legs, corrections, propagation) and the deals board.
+What to do at each gate, how to read a checklist, where deliverables go, how to interpret RAG grades and Kill Criteria findings, and how to read the market analysis screen (anchor-source basis, region basis, growth legs, geographic grouping, percentage display, corrections, propagation) and the deals board.
 
 ## 1. Your Role at Each Gate
 
@@ -242,6 +242,57 @@ stored before the label existed. Read a research-built axis as our judgement, no
   silently — dropping them is an explicit choice that is recorded. Preview, then apply. Only the two
   stored reference places move (target-scope segments, entry-market step tags); the matrix and its cell
   values are never touched.
+
+### 8.7 Anchor sources — only distinct cited sources count
+
+Step 2 splits the anchor's evidence into two classes. A **verified source** is one whose real URL the
+pipeline fetched and matched to an excerpt it retrieved. **Model recollection** is a name the model
+supplied from memory — with no link at all, or with a link the pipeline never fetched; a URL the model
+wrote is a claim, not evidence. Recollection entries stay in the list, labelled
+`Model recollection — citation unverified` (`모델 기억 — 근거 미확인`), and never enter the median, the
+mean, the outlier pass, or the source count.
+
+Sources are counted by URL identity, so the same document under two labels, or with tracking parameters
+attached, is one source. A merged duplicate stays visible, struck through, with a note naming the entry
+it was merged into.
+
+The anchor states how many distinct verified sources it rests on. The label appears in the step-2
+summary, at the top of the size tab's step 2, in the anchor section-confidence note, and in the S2
+entry-market draft prompt:
+
+| Label | What it means | What to do |
+|---|---|---|
+| `No external source — model estimate` | 0 verified sources; the total is the model's own median estimate. | Do not read it as triangulated. Treat it as an explicit estimate and say so in the gate proposal's reason. |
+| `Effectively a single source — not cross-checked` | 1 distinct verified source. | The total restates one document. Quote it as that source's figure, not as consensus. |
+| `Effectively 2 sources — cross-check insufficient` | 2 distinct verified sources. | A cross-check that fell short; look for a third source before relying on the total. |
+| `N verified sources — cross-checked` | 3 or more distinct verified sources. | The anchor is triangulated; cite it as a cross-checked total and keep the source list. |
+
+### 8.8 Demand pipeline and regulatory environment by geography
+
+The 4-B demand pipeline table and the 5-B regulatory environment table are grouped **domestic (Korea)
+→ overseas by region → unclassified**. Domestic is a single group — Korea, judged by the client's or
+project site's location in 4-B and by the jurisdiction the regulation applies to in 5-B. Overseas is
+split by the six matrix regions — China, Asia (excl. China), North America, Europe, Middle East &
+Africa, Latin America / other — with only regions that hold entries shown. Each group heading carries
+its count (`Domestic (3)`, `Overseas (5)`, `North America (2)`, `Unclassified (1)`); the columns and
+cells inside each table are unchanged, and the group counts add up to the section total.
+
+An entry whose geography cannot be established goes to **unclassified** — never guessed from language,
+company name, project name or jurisdiction text. That covers a legacy entry with no recorded scope, and
+an overseas entry with no region or an unknown region code. The unclassified group is shown only when
+it is not empty; its entries count in the section total but in neither domestic nor overseas. A version
+stored before geography existed says so in one line (`This version carries no domestic/overseas classification — the full list below is shown in its stored order.`)
+and shows the flat table, with no empty groups invented.
+
+### 8.9 Reading percentages on screen
+
+Every percentage on screen is shown with **two decimals**, whether it is a rate (a CAGR), a share (a
+region weight, a segment mix, a market-share column) or a comparison figure (a gap percentage or a
+deviation in `%p`). `%` is a rate or a share; `%p` (percentage points) is the difference between two percentages and
+is never interchangeable with `%`. A missing value is shown as `—`, never as `0%` — `0.00%` is a measured
+zero. Dense charts use fewer ticks, not fewer decimals. The rule and its worked examples are in
+[`docs/guidelines/number-format.md`](../guidelines/number-format.md)
+([`number-format_ko.md`](../guidelines/number-format_ko.md)).
 
 ## 9. The Deals Board
 

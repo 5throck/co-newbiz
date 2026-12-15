@@ -1440,8 +1440,8 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "key": "MktSizingBaseline",
     "ko": "기준 시장규모 산정",
     "en": "Baseline Market Sizing (Multi-source Cross-estimation)",
-    "definition_ko": "독립 추정치 2~3개를 모아 기준연도 총시장 규모를 합의치로 삼고, 이상치는 명시적으로 제외하는 절차. systematic-market-sizing 2단계.",
-    "why_it_matters_ko": "이후 모든 권역·세그먼트 배분이 이 기준값으로 수렴하므로, 단일 소스 인용이나 이상치 혼입은 매트릭스 전체를 왜곡한다.",
+    "definition_ko": "URL 동일성이 서로 다른 검증 소스 3개 이상을 모아 기준연도 총시장 규모의 삼각검증값을 삼고, 모델 기억은 개수와 평균에서 빼며, 이상치는 명시적으로 제외하는 절차. systematic-market-sizing 2단계. 서로 다른 검증 소스가 0·1·2·3개 이상일 때 각각 모델 추정·단일 소스·교차 확인 부족·교차 확인 라벨이 붙는다.",
+    "why_it_matters_ko": "이후 모든 권역·세그먼트 배분이 이 기준값으로 수렴하므로, 같은 문서를 여러 번 인용하거나 모델 기억을 출처로 세면 교차검증이 실제보다 강해 보이고 매트릭스 전체가 왜곡된다. 네 라벨이 앵커의 근거 강도를 그대로 드러낸다.",
     "category": "industry",
     "aliases": [
       "앵커 삼각검증",
@@ -1450,7 +1450,9 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     ],
     "related": [
       "MktSizingAllocation",
-      "MktSizingConsistency"
+      "MktSizingConsistency",
+      "VerifiedSource",
+      "ModelRecollection"
     ],
     "used_in": [
       "systematic-market-sizing"
@@ -1461,12 +1463,14 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "key": "MktSizingAllocation",
     "ko": "권역·세그먼트 배분",
     "en": "Region and Segment Allocation",
-    "definition_ko": "기준 시장규모를 권역 가중치와 세그먼트 믹스로 나누어 권역×세그먼트 셀을 만드는 절차. 믹스는 바텀업 합산이 아니라 글로벌 교차검증치에 맞춘 보정 배분이다.",
-    "why_it_matters_ko": "보정 배분을 소스 기반 데이터처럼 표기하면 근거 등급을 속이는 것이 되므로, 셀별 판단 조정을 반드시 출처와 함께 기록해야 한다.",
+    "definition_ko": "기준 시장규모를 권역 가중치와 세그먼트 믹스로 나누어 권역×세그먼트 셀을 만드는 절차. 권역 분할은 앵커 증거 풀의 가장 가까운 이름 있는 출처 하나를 그대로 채택하거나(평균 없음), 자격 출처가 없으면 명시적 미대조(ungrounded) 상태로 남긴다. 읽지 못한 값을 균등 배분으로 채우지 않으며, 분포를 이루지 못하는 배분 응답은 한 번 재시도한 뒤 실행을 멈춘다.",
+    "why_it_matters_ko": "출처가 말한 권역 구조를 버리고 모델 추정으로 다시 만들거나 균등 배분을 채워 넣으면 없는 구조를 있는 것처럼 저장하게 된다. 인용한 값과 모델 추정을 화면에서 구분해야 게이트와 밸류에이션 입력이 근거 등급을 속이지 않는다.",
     "category": "industry",
     "related": [
       "MktSizingBaseline",
-      "MktSizingCellCagr"
+      "MktSizingCellCagr",
+      "RegionSharePrior",
+      "UniformFallback"
     ],
     "used_in": [
       "systematic-market-sizing"
@@ -1512,8 +1516,8 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "key": "MktSizingConsistency",
     "ko": "성장률 정합성 확인",
     "en": "Growth-rate Consistency Check (Bottom-up vs Top-down)",
-    "definition_ko": "매트릭스 롤업의 암시 글로벌 CAGR을 탑다운 컨센서스와 비교하는 내부 정합성 확인. 양쪽 모두 같은 부류의 소스로 소급되므로 독립적 확인이 아니다.",
-    "why_it_matters_ko": "이 확인을 독립적 검증처럼 표현하면 근거가 이중으로 세는 착시가 생긴다. 허용 오차 밖이면 배분을 재검토해야 한다.",
+    "definition_ko": "매트릭스 롤업의 암시 글로벌 CAGR을 탑다운 컨센서스와 비교하는 내부 정합성 확인. 양쪽 모두 같은 부류의 소스로 소급되므로 독립적 확인이 아니다. 바텀업 CAGR이 변이점을 가진 계열이면 최근 구간 값만 담고 구간 목록과 기준(`single`/`last_leg`)을 함께 지닌다. 별도로 저장 전에는 권역·세그먼트 점유율·셀·가중치 합의 정합을 점검해 어긋나면 저장을 거부한다.",
+    "why_it_matters_ko": "이 확인을 독립적 검증처럼 표현하면 근거가 이중으로 세는 착시가 생긴다. 허용 오차 밖이면 배분을 재검토해야 하고, 사전 정합 점검을 통과하지 못한 버전은 저장되지 않는다.",
     "category": "industry",
     "aliases": [
       "정합성 체크",
@@ -1588,6 +1592,174 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "evidence-ledger"
     ],
     "owner": "market-intelligence-agent"
+  },
+  {
+    "key": "VerifiedSource",
+    "ko": "검증 소스",
+    "en": "Verified Source",
+    "definition_ko": "S1 step 2 앵커 증거 중 파이프라인이 실제로 URL을 가져와 발췌와 대조한 출처. 스킴·www·쿼리·추적 파라미터·조각·끝 슬래시를 제거한 URL 동일성이 같으면 라벨이 달라도 한 소스로 센다.",
+    "why_it_matters_ko": "앵커의 근거 강도는 행 수가 아니라 서로 다른 검증 소스 수로 정해진다. 같은 문서를 여러 번 인용하거나 모델 기억을 섞으면 교차검증이 있는 것처럼 보이므로, 개수와 네 라벨(0 모델 추정 / 1 단일 소스 / 2 교차 확인 부족 / 3개 이상 교차 확인)이 그 사실을 화면에 드러낸다.",
+    "category": "industry",
+    "aliases": [
+      "verified evidence",
+      "웹 접지 출처"
+    ],
+    "related": [
+      "ModelRecollection",
+      "MktSizingBaseline"
+    ],
+    "used_in": [
+      "systematic-market-sizing"
+    ],
+    "owner": "quant-methodologist"
+  },
+  {
+    "key": "ModelRecollection",
+    "ko": "모델 기억",
+    "en": "Model Recollection",
+    "definition_ko": "S1 step 2 앵커 후보 중 모델이 기억으로 제시한 출처. 링크가 없거나 링크가 있어도 파이프라인이 그 URL을 가져온 적이 없으면 모델 기억으로 분류하며, 화면에는 `모델 기억 — 근거 미확인`으로 표시된다.",
+    "why_it_matters_ko": "모델은 그럴듯한 보고서 이름과 URL을 지어낼 수 있으므로, 이것을 출처로 세면 앵커 총액이 인용 근거 없이 결정된다. 모델 기억은 목록에 투명하게 남기되 중앙값·평균·이상치 판정·출처 개수·권역 prior 후보에서 제외해야 한다.",
+    "category": "industry",
+    "aliases": [
+      "LLM recollection",
+      "recollection",
+      "기억 출처"
+    ],
+    "related": [
+      "VerifiedSource",
+      "MktSizingBaseline",
+      "RegionSharePrior"
+    ],
+    "used_in": [
+      "systematic-market-sizing"
+    ],
+    "owner": "quant-methodologist"
+  },
+  {
+    "key": "RegionSharePrior",
+    "ko": "권역 사전",
+    "en": "Region Share Prior",
+    "definition_ko": "앵커 증거 풀의 출처가 공표한 권역 분할을 S1 step 3의 권역 가중치 prior로 채택하는 장치. 매출 기준·6권역·기간 거리 2년 이내·같은 시장 정의 등 하드 제외 조건을 통과한 출처를 다섯 순위 키로 정렬해 첫 한 곳만 채택하고, 출처를 평균하거나 가중 평균하지 않는다. 자격 출처가 없으면 상태를 `none`으로 남기고 미대조 라벨을 단다.",
+    "why_it_matters_ko": "앵커가 이미 읽은 지리 증거를 버리고 모델이 권역 구조를 다시 지어내던 문제를 막는다. 한 출처를 이름과 함께 인용하고 건너뛴 후보·편차·불일치를 기록하므로 '이 권역 가중치가 왜 이 값인가'를 재계산으로 확인할 수 있다.",
+    "category": "industry",
+    "aliases": [
+      "region prior",
+      "권역 분해 prior",
+      "region-share prior"
+    ],
+    "related": [
+      "MktSizingAllocation",
+      "VerifiedSource",
+      "UniformFallback"
+    ],
+    "used_in": [
+      "systematic-market-sizing"
+    ],
+    "owner": "quant-methodologist"
+  },
+  {
+    "key": "UniformFallback",
+    "ko": "균등 폴백",
+    "en": "Uniform-Fallback",
+    "definition_ko": "step 3 배분 응답에서 읽지 못한 권역 가중치·세그먼트 믹스를 코드가 100÷권역 수 같은 균등 값으로 채우던 옛 폴백. 이제 새로 만들지 않으며, 누락·비유한·음수 값은 배분 응답 전체를 사용 불가로 처리해 한 번 재시도한 뒤 실행을 멈춘다.",
+    "why_it_matters_ko": "균등 폴백은 추정이 아니라 산술이라 권역·세그먼트 구조에 대한 정보가 없고, 화면에는 모델 추정 가중치처럼 보여 심사자를 속인다. 규칙 이전에 저장된 폴백 산출물은 다시 쓰지 않고 읽을 때 빨간 배너로 분석에 사용하지 말라고 표시한다.",
+    "category": "industry",
+    "aliases": [
+      "uniform prior",
+      "균등 prior",
+      "균등 배분 폴백"
+    ],
+    "related": [
+      "MktSizingAllocation",
+      "RegionSharePrior"
+    ],
+    "used_in": [
+      "systematic-market-sizing"
+    ],
+    "owner": "quant-methodologist"
+  },
+  {
+    "key": "CagrLeg",
+    "ko": "변이점·구간별 CAGR",
+    "en": "CAGR Leg (Direction-Change Segmentation)",
+    "definition_ko": "계열의 추세를 먼저 Theil–Sen으로 추정한 뒤, 방향이 반대이고 적합 오차가 60% 이상 줄며 두 번째 구간 이동폭이 첫 구간의 30% 이상인 내부 변이점 하나만 채택해 구간별로 계산하는 CAGR. 구간마다 점 3개 이상이 필요하고, 채택되면 기간 전체 머리 성장률을 내지 않으며, 두 구간은 (1+g₁)^n₁ × (1+g₂)^n₂ = end/start로 전체 변화와 맞아야 한다.",
+    "why_it_matters_ko": "상승 뒤 하락한 계열의 평균 CAGR은 계열의 어느 시점에서도 참이 아닌 잔여값인데, 그 숫자가 루브릭 임계값과 사업성 전제로 흘러간다. 변이점을 채택한 저장 경로는 최근 구간 값만 단독으로 인쇄하지 않고 구간 목록과 기준(`single`/`last_leg`)을 함께 남긴다.",
+    "category": "industry",
+    "aliases": [
+      "CAGR leg",
+      "변이점",
+      "구간별 CAGR",
+      "cagr leg segmentation"
+    ],
+    "related": [
+      "MktSizingCellCagr"
+    ],
+    "used_in": [
+      "systematic-market-sizing"
+    ],
+    "owner": "quant-methodologist"
+  },
+  {
+    "key": "SegmentAxisBasis",
+    "ko": "세그먼트 축 근거",
+    "en": "Segment Axis Basis",
+    "definition_ko": "매트릭스의 세그먼트 축이 어디서 왔는지 남기는 표시. 출처가 시장 구분을 말했으면 그 분류를 그대로 채택한 `source`, 출처가 없어 리서치나 큐레이션 목록으로 도출했으면 `research`, 그것도 없으면 `generic`, 규칙 이전 버전은 근거 미기록이다.",
+    "why_it_matters_ko": "축은 매트릭스의 모든 셀 키이고 S2 대상 범위·전파·보정이 참조하므로, 우리가 만든 축이 산업의 공표 구조처럼 보이면 모든 하위 판단이 잘못된 전제 위에 선다. 리서치 기반과 범용 기본값을 라벨로 구분해야 독자가 인용과 판단을 섞지 않는다.",
+    "category": "industry",
+    "aliases": [
+      "segment axis basis",
+      "세그먼트 축 출처",
+      "segment taxonomy basis"
+    ],
+    "related": [
+      "MktSizingAllocation"
+    ],
+    "used_in": [
+      "systematic-market-sizing"
+    ],
+    "owner": "quant-methodologist"
+  },
+  {
+    "key": "HumanCorrection",
+    "ko": "사람 보정",
+    "en": "Human Correction",
+    "definition_ko": "S1 저장 버전의 입력(앵커·권역 가중치·세그먼트 믹스·셀별 CAGR·시나리오 밴드)만 바꾸는 단일 쓰기 경로. 서버가 미리보기에서 모든 셀과 파생 수치를 다시 유도하고 저장 전 정합 점검을 통과할 때만 새 버전을 덧붙이며, 보정 이력과 보정 전 생성 표시를 함께 남긴다.",
+    "why_it_matters_ko": "셀 크기나 파생 합계를 사람이 직접 넣으면 매트릭스가 서로 어긋난 숫자를 싣게 된다. 입력만 바꾸고 전부 다시 계산해야 보정 뒤에도 권역·세그먼트·성장률이 한 사슬로 맞고, 어떤 판단이 언제 바뀌었는지가 버전에 남는다.",
+    "category": "industry",
+    "aliases": [
+      "manual correction",
+      "저장된 버전 보정",
+      "S1 correction"
+    ],
+    "related": [
+      "MktSizingAllocation",
+      "MktSizingConsistency",
+      "PropagationItem"
+    ],
+    "used_in": [
+      "systematic-market-sizing"
+    ],
+    "owner": "quant-methodologist"
+  },
+  {
+    "key": "PropagationItem",
+    "ko": "전파 항목",
+    "en": "Propagation Item",
+    "definition_ko": "S1 보정이 가치사슬로 연결된 산업(깊이 1·2)에 남기는 알림 행. 보정된 산업이 받는 산업의 고객이면 `반영 필요`, 공급자면 `참고`로 분류하고, 다른 산업의 숫자를 다시 쓰는 경로는 사람이 시작하는 재분석뿐이다. 무시에는 사유가 필요하고 산업별 배치는 5개로 제한된다.",
+    "why_it_matters_ko": "연결 산업의 숫자를 조용히 다시 쓰면 어느 분석이 어떤 근거로 바뀌었는지 잃는다. 항목으로 남기고 사람이 재분석을 시작하게 해야 전파가 감사 가능한 판단으로 남고, 방향에 따라 재분석이 필요한 산업과 참고만 하면 되는 산업을 구분할 수 있다.",
+    "category": "industry",
+    "aliases": [
+      "전파 알림",
+      "propagation notice",
+      "value-chain propagation"
+    ],
+    "related": [
+      "HumanCorrection"
+    ],
+    "used_in": [
+      "systematic-market-sizing"
+    ],
+    "owner": "quant-methodologist"
   },
   {
     "key": "기업결합신고",
