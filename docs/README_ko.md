@@ -83,6 +83,18 @@ lang_reason: source-material
   (반복되는 주요 조정 조항을 표 아래 공통 비고 행으로 통합) 및
   [2026-12-14 지리 분해 설계](designs/2026-12-14-s1-geographic-splits-design.md)의 2026-12-15 구현 후속
   (읽기 시점 전역 4-B/5-B 그룹화; 저장 페이로드는 불변, 파이프라인 파서 필터링은 미포함)
+- **S1 산정 방법론** — [CAGR 구간 분할](designs/2026-12-13-cagr-leg-segmentation-design.md),
+  [규모 가중 전방 수요 성장률](designs/2026-12-13-forward-demand-growth-weighted-mean-design.md),
+  [권역 사전](designs/2026-12-14-region-share-benchmark-prior-design.md),
+  [세그먼트 축 출처 우선 규칙](designs/2026-12-14-segment-axis-source-first-design.md),
+  [S1 지리 분해](designs/2026-12-14-s1-geographic-splits-design.md),
+  [앵커 소스 중복 통합](designs/2026-12-11-anchor-source-dedup-design.md)(검증 소스 개정 구현 2026-12-14);
+  [ADR-0215](adr/0215-s1-region-split-grounded-or-ungrounded.md), [ADR-0216](adr/0216-cagr-never-across-a-proven-direction-change.md),
+  [`DEC-20261214-07`](decisions/DEC-20261214-07.md), [`DEC-20261214-08`](decisions/DEC-20261214-08.md)
+- **UI 명세 관리·PR 자동화** — [UI 명세 드리프트 검사](designs/2026-12-14-ui-spec-drift-check-design.md) **구현 2026-12-14**,
+  [UI 명세 §13 유예 종결](designs/2026-12-15-ui-spec-13-deferral-closure-design.md) **구현 2026-12-15**;
+  [자동 병합 명시적 옵트인](designs/2026-12-13-auto-merge-explicit-opt-in-design.md) **구현 2026-12-14**,
+  [`DEC-20261213-01`](decisions/DEC-20261213-01.md)
 
 ## 최상위 파일 (코드 의존성 — 이동 금지)
 

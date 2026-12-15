@@ -4570,7 +4570,7 @@
         "weightShareByRegion": "Weight share by region"
       },
       "sizingCorrection": {
-        "sectionAria": "Manual correction",
+        "sectionAria": "Human correction",
         "openForm": "+ Correct this version (anchor, weights, mix, CAGR, band)",
         "closeForm": "Close the correction form",
         "formAria": "Correction input",

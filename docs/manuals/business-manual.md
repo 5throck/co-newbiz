@@ -12,7 +12,7 @@ counterpart: business-manual_ko.md
 
 ## What This Manual Covers
 
-What to do at each gate, how to read a checklist, where deliverables go, how to interpret RAG grades and Kill Criteria findings, and how to read the market analysis screen (region basis, growth legs, corrections, propagation, search diagnostics and assisted source acquisition, deletion policy) and the deals board.
+What to do at each gate, how to read a checklist, where deliverables go, how to interpret RAG grades and Kill Criteria findings, and how to read the market analysis screen (anchor-source basis, region basis, growth legs, geographic grouping, percentage display, corrections, propagation, search diagnostics and assisted source acquisition, deletion policy) and the deals board.
 
 ## 1. Your Role at Each Gate
 
@@ -53,7 +53,7 @@ When you start an S1 market analysis you must say which market the analysis is a
 
 - **Why it matters.** A domestic run and a global run are different populations. Mixing them is how a global market size ends up being compared with a Korea-only anchor, which makes the numbers look comparable when they are not.
 - **Sources.** A domestic run uses only figures published for the Korean market, and a global run uses only global figures. A domestic run that has no Korea-specific source **stops and says so** — it does not scale a global number down to Korea, and it does not fall back silently.
-- **External source required.** Without an external data source — a verified web-research source or a human-recorded external reference with base year, base size, market geography and source — the analysis does not proceed. An LLM prior or recollection is never used as an anchor, growth fallback, region prior or justification for equal weights. With zero external candidates the run fails with `data_source_required` (`시장 분석 자료 필요`) and **creates no new version**. The list and report show the needs-data state, a guidance line naming the required materials (market scope, base year, base size, CAGR, source name, source URL, market definition/scope evidence), the external-reference form, a search diagnostics panel and (for writers) assisted search; register a reference and re-run. Existing ungrounded versions are quarantined, not deleted; if a grounded version remains, it stays as the active version with a needs-data notice.
+- **External source required.** Without an external data source — a verified web-research source or a human-recorded external reference with base year, base size, market geography and source — the analysis does not proceed. An LLM prior or recollection is never used as an anchor, growth fallback, region prior or justification for equal weights. With zero external candidates the run fails with `data_source_required` (`시장 분석 자료 필요`) and **creates no new version**. The list and report show the needs-data state, the required-materials checklist (market scope, base year, base size, CAGR, source name, source URL, market definition/scope evidence) and the external-reference form; register a reference and re-run. Existing ungrounded versions are quarantined, not deleted; if a grounded version remains, it stays as the active version with a needs-data notice.
 - **Period horizon and legacy references.** A candidate's basis year is limited to forward +5 years from 2026 (2027–2031; 2031 requires the source's own CAGR) and backward −4 years (2022–2025). A legacy external reference missing base year, base size or market geography is never backfilled and blocks re-analysis; use the `레거시 참조 폐기 후 재분석` button in the screen to retire it (record-preserving, audited) and then re-run.
 - **One source.** One adopted source determines the anchor, the growth rate and the external outlook. Figures from different sources are not mixed and are not averaged; if the numbers do not reconcile, the analysis is not saved and the reason is recorded.
 - **What changes in a domestic run.** You see a single region (Korea) with segment columns instead of a region split, no region prior, and a simplified national growth rate with the mode shown. The qualitative sections (competitors, demand projects, regulation) list Korea-only content, and each section shows which market it covers.
@@ -132,12 +132,6 @@ publishes a regional split — the prior can only come from the anchor's evidenc
 research configured is always ungrounded — or accept the model estimate knowingly and say so in the gate
 proposal's reason, because the screen, the limitation list and the allocation grade all record that it
 was not benchmarked.
-
-**Shared adjustment notes.** Repeated clauses that appear across rows of the region table's `Key
-adjustments` column are consolidated into one table-footer `Notes` row below the
-table; each row keeps only its region-specific text. When no clause is common to the rows, no `Notes` row
-is shown and the stored strings appear as recorded. The stored version payload is not changed — this is a
-display-only consolidation (design `2026-12-15-s1-region-adjustment-notes-display-design`).
 
 ### 8.2 A version created before this change
 
@@ -249,7 +243,67 @@ stored before the label existed. Read a research-built axis as our judgement, no
   stored reference places move (target-scope segments, entry-market step tags); the matrix and its cell
   values are never touched.
 
-### 8.7 Search diagnostics and assisted source acquisition
+### 8.7 Anchor sources — only distinct cited sources count
+
+Step 2 splits the anchor's evidence into two classes. A **verified source** is one whose real URL the
+pipeline fetched and matched to an excerpt it retrieved. **Model recollection** is a name the model
+supplied from memory — with no link at all, or with a link the pipeline never fetched; a URL the model
+wrote is a claim, not evidence. Recollection entries stay in the list, labelled
+`Model recollection — citation unverified` (`모델 기억 — 근거 미확인`), and never enter the median, the
+mean, the outlier pass, or the source count.
+
+Sources are counted by URL identity, so the same document under two labels, or with tracking parameters
+attached, is one source. A merged duplicate stays visible, struck through, with a note naming the entry
+it was merged into.
+
+The anchor states how many distinct verified sources it rests on. The label appears in the step-2
+summary, at the top of the size tab's step 2, in the anchor section-confidence note, and in the S2
+entry-market draft prompt:
+
+| Label | What it means | What to do |
+|---|---|---|
+| `No external source — model estimate` | 0 verified sources; the total is the model's own median estimate. | Do not read it as triangulated. Treat it as an explicit estimate and say so in the gate proposal's reason. |
+| `Effectively a single source — not cross-checked` | 1 distinct verified source. | The total restates one document. Quote it as that source's figure, not as consensus. |
+| `Effectively 2 sources — cross-check insufficient` | 2 distinct verified sources. | A cross-check that fell short; look for a third source before relying on the total. |
+| `N verified sources — cross-checked` | 3 or more distinct verified sources. | The anchor is triangulated; cite it as a cross-checked total and keep the source list. |
+
+### 8.8 Demand pipeline and regulatory environment by geography
+
+The 4-B demand pipeline table and the 5-B regulatory environment table are grouped **domestic (Korea)
+→ overseas by region → unclassified**. Domestic is a single group — Korea, judged by the client's or
+project site's location in 4-B and by the jurisdiction the regulation applies to in 5-B. Overseas is
+split by the six matrix regions — China, Asia (excl. China), North America, Europe, Middle East &
+Africa, Latin America / other — with only regions that hold entries shown. Each group heading carries
+its count (`Domestic (3)`, `Overseas (5)`, `North America (2)`, `Unclassified (1)`); the columns and
+cells inside each table are unchanged, and the group counts add up to the section total.
+
+In a **global** analysis, **Korea-only rows are hidden**: a row whose recorded scope is domestic, or
+whose jurisdiction/text is Korea-only, is not shown in a global report. A global programme row that is
+explicitly recorded with scope `global` and carries a Korea role stays visible.
+
+An entry whose geography cannot be established goes to **unclassified**. Geography is never inferred
+from language, company name, project name or jurisdiction text in general; for a legacy row stored
+before geography tags existed, a global read may apply only the explicit keyword/label mapping when
+it identifies exactly one overseas region, and any row spanning several regions or matching no region
+stays **unclassified**. Nothing else is guessed. The unclassified group is shown only when it is not
+empty; its entries count in the section total but in neither domestic nor overseas. A version stored
+before geography existed says so in one line (`This version carries no domestic/overseas classification — the full list below is shown in its stored order.`)
+and shows the flat table, with no empty groups invented.
+
+Grouping and hiding are **display only** — the stored version payload is not changed. Domestic analyses
+and legacy domestic displays are unchanged. (Design `2026-12-14-s1-geographic-splits-design`.)
+
+### 8.9 Reading percentages on screen
+
+Every percentage on screen is shown with **two decimals**, whether it is a rate (a CAGR), a share (a
+region weight, a segment mix, a market-share column) or a comparison figure (a gap percentage or a
+deviation in `%p`). `%` is a rate or a share; `%p` (percentage points) is the difference between two percentages and
+is never interchangeable with `%`. A missing value is shown as `—`, never as `0%` — `0.00%` is a measured
+zero. Dense charts use fewer ticks, not fewer decimals. The rule and its worked examples are in
+[`docs/guidelines/number-format.md`](../guidelines/number-format.md)
+([`number-format_ko.md`](../guidelines/number-format_ko.md)).
+
+### 8.10 Search diagnostics and assisted source acquisition
 
 When an S1 run ends in `data_source_required` (or a retained notice sits above a still-valid version), the
 notice carries a collapsible `View search diagnostics` panel, readable by viewers and analysts alike.
@@ -296,7 +350,7 @@ notice carries a collapsible `View search diagnostics` panel, readable by viewer
   rows are deactivated the registry is empty, not refilled from the seed. Administration details are in
   the admin manual section 6.4.
 
-### 8.8 When an external forecast is rejected (amber warning)
+### 8.11 When an external forecast is rejected (amber warning)
 
 During step 5-B the pipeline tries to read a forward forecast from the primary source's own report. Two
 deterministic gates can reject an extracted forecast item; the version still saves, but **without an
@@ -314,7 +368,7 @@ external forecast gap**, and the screen shows an amber warning card instead of a
   zero gap, and note the warning in the gate proposal if an external comparison was expected. The same
   codes appear as chips on the relevant section header.
 
-### 8.9 Deleting an S1 industry
+### 8.12 Deleting an S1 industry
 
 The `Delete` action on an S1 industry row is analyst-and-above only and irreversible; the confirmation
 dialog states the actual scope. The server applies three tiers:
@@ -337,22 +391,6 @@ dialog states the actual scope. The server applies three tiers:
   The screen shows the refusal message; resolve the downstream usage first (or archive the project
   through the project flow) if deletion is truly intended. An industry with a running analysis or
   protected rerun answers 409 `analysis_running` until the run completes.
-
-### 8.10 Global demand pipeline and regulatory tables (implemented 2026-12-15)
-
-In a **global** analysis, the 4-B demand pipeline and 5-B regulatory-environment tables are displayed as
-groups instead of one flat list: **domestic → overseas by the six regions → unclassified** (in that
-order).
-
-- **Korea-only rows are hidden.** A row whose recorded scope is domestic, or whose jurisdiction/text is
-  Korea-only, is not shown in a global report. A global programme row that is explicitly recorded with
-  scope `global` and carries a Korea role stays visible.
-- **Legacy rows may be inferred only from unambiguous evidence.** A row stored before geography tags
-  existed may be assigned an overseas region only when its text or keywords make the region unambiguous;
-  a row spanning several regions or matching no region stays **unclassified**. Nothing is guessed.
-- **Display only.** The stored version payload is not changed — grouping and hiding happen at read time.
-  Domestic analyses and legacy domestic displays are unchanged. (Design
-  `2026-12-14-s1-geographic-splits-design`.)
 
 ## 9. The Deals Board
 
@@ -378,11 +416,7 @@ was **registered**.
 ## 10. Related Screens
 
 - `/deals` — the deals board described in section 9.
-- `/flows` — stage-flow visualization with a dry-run lane (ADR-0183). The Blueprint now shows the S1
-  `data-source-acquisition` activity and its search prompts; the Ledger (`?tab=ledger`) adds activity and
-  purpose filters, catalog attribution, grouping of S1 LLM calls by search run, and a `Data-source search
-  runs` section with scrubbed diagnostics (queries, provider status, candidates, lineage, linked LLM
-  tokens/cost) for actors allowed to see those analyses.
+- `/flows` — stage-flow visualization with a dry-run lane (ADR-0183).
 - UI language switch — ko/en message catalogs behind cookie-based locale negotiation (ADR-0184).
 - `/wiki` — in-app viewer for the user-manual wiki.
 - [`mcp-user-guide.md`](mcp-user-guide.md) — connecting an AI client (Connected Apps screen, personal API token).

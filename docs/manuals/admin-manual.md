@@ -145,7 +145,7 @@ There is **no hard delete**. To retire an entry, press `Deactivate`, which sets 
 
 **Observed candidates.** The `Candidates` panel lists hostnames seen in `market_external_reference.source_url` that are not yet in the registry (`www.` stripped; IP addresses, generic and malformed hosts excluded), grouped by domain with a sample URL, source label, observation count and last-seen time. Pressing `Add to registry` prefills the add form for human review — **nothing is added automatically**; an administrator must review the values and press `Register`.
 
-**API and audit.** All routes are admin-only and are **never exposed through MCP**: `GET /api/admin/source-domains` and `POST /api/admin/source-domains` (list/filter and create), `PATCH /api/admin/source-domains/{id}` (partial update, including `{"active": false}`), and `GET /api/admin/source-domains/candidates`. Creating an entry writes audit action `s1_source_domain.create`; an update writes `s1_source_domain.update` with the changed field names only (never row contents). What the registry does for search is described in the business manual section 8.7.
+**API and audit.** All routes are admin-only and are **never exposed through MCP**: `GET /api/admin/source-domains` and `POST /api/admin/source-domains` (list/filter and create), `PATCH /api/admin/source-domains/{id}` (partial update, including `{"active": false}`), and `GET /api/admin/source-domains/candidates`. Creating an entry writes audit action `s1_source_domain.create`; an update writes `s1_source_domain.update` with the changed field names only (never row contents). What the registry does for search is described in the business manual section 8.10.
 
 ## 7. Connected Apps Administration (OAuth clients)
 

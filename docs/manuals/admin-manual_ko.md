@@ -146,7 +146,7 @@ sqlite3 db/data/co-newbiz.sqlite "SELECT started_at, status, \"trigger\", detail
 
 **관찰된 후보.** `추가 후보` 구역은 `market_external_reference.source_url`에 나타났지만 아직 레지스트리에 없는 호스트 이름(`www.` 제거, IP 주소·일반 호스트·형식이 잘못된 호스트 제외)을 도메인별로 묶어 예시 URL, 출처 표시, 관찰 횟수, 마지막 관찰 시각과 함께 보여 준다. `레지스트리에 추가`를 누르면 추가 양식이 미리 채워지지만 **자동으로 등록되지 않는다**. 관리자가 값을 검토한 뒤 `등록`을 눌러야 반영된다.
 
-**API와 감사.** 모든 경로는 관리자 전용이며 **MCP로 노출되지 않는다**: `GET /api/admin/source-domains`·`POST /api/admin/source-domains`(목록·필터와 등록), `PATCH /api/admin/source-domains/{id}`(부분 수정, `{"active": false}` 포함), `GET /api/admin/source-domains/candidates`. 등록은 감사 로그에 `s1_source_domain.create`, 수정은 바뀐 필드 이름만 담은 `s1_source_domain.update`로 남는다(행 내용은 남기지 않는다). 레지스트리가 검색에 하는 일은 사업 매뉴얼 8.7절에 있다.
+**API와 감사.** 모든 경로는 관리자 전용이며 **MCP로 노출되지 않는다**: `GET /api/admin/source-domains`·`POST /api/admin/source-domains`(목록·필터와 등록), `PATCH /api/admin/source-domains/{id}`(부분 수정, `{"active": false}` 포함), `GET /api/admin/source-domains/candidates`. 등록은 감사 로그에 `s1_source_domain.create`, 수정은 바뀐 필드 이름만 담은 `s1_source_domain.update`로 남는다(행 내용은 남기지 않는다). 레지스트리가 검색에 하는 일은 사업 매뉴얼 8.10절에 있다.
 
 ## 7. 연결된 앱 관리(OAuth 클라이언트)
 

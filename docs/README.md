@@ -79,12 +79,19 @@ For project identity and standards start at
   [`decisions/DEC-20261215-06.md`](decisions/DEC-20261215-06.md)
 - **Sizing methodology** — designs of record for
   [CAGR leg segmentation](designs/2026-12-13-cagr-leg-segmentation-design.md),
-  [size-weighted forward-demand growth](designs/2026-12-13-forward-demand-growth-weighted-mean-design.md)
-  and [the region-share prior](designs/2026-12-14-region-share-benchmark-prior-design.md);
-  decisions in [ADR-0215](adr/0215-s1-region-split-grounded-or-ungrounded.md) (the region split is
+  [size-weighted forward-demand growth](designs/2026-12-13-forward-demand-growth-weighted-mean-design.md),
+  [the region-share prior](designs/2026-12-14-region-share-benchmark-prior-design.md),
+  [the segment axis source-first rule](designs/2026-12-14-segment-axis-source-first-design.md) and
+  [S1 geographic splits](designs/2026-12-14-s1-geographic-splits-design.md);
+  [anchor-source dedup](designs/2026-12-11-anchor-source-dedup-design.md) (with its
+  [verified-source amendment](designs/2026-12-11-anchor-source-dedup-design.md#amendment--evidence-classes-and-the-three-source-rule-2026-12-14)
+  implemented 2026-12-14); decisions in
+  [ADR-0215](adr/0215-s1-region-split-grounded-or-ungrounded.md) (the region split is
   grounded on the anchor's own evidence or declared ungrounded) and
   [ADR-0216](adr/0216-cagr-never-across-a-proven-direction-change.md) (a CAGR is never taken across
-  a proven direction change)
+  a proven direction change),
+  [`DEC-20261214-07`](decisions/DEC-20261214-07.md) and
+  [`DEC-20261214-08`](decisions/DEC-20261214-08.md)
 - **Deal board and adjacent records** — the
   [deals period-grouping design](designs/2026-12-13-deals-period-grouping-design.md);
   [ADR-0213](adr/0213-amend-adr-0027-comp-parity-full-population-cost.md) (comp-parity harmonization
@@ -116,6 +123,10 @@ For project identity and standards start at
   [2026-12-14 geographic-splits design](designs/2026-12-14-s1-geographic-splits-design.md) implementation follow-up
   of 2026-12-15
   (read-time 4-B/5-B global grouping; stored payloads unchanged, pipeline parser filtering not included)
+- **UI spec maintenance and pull-request automation** — [UI spec drift check](designs/2026-12-14-ui-spec-drift-check-design.md)
+  **implemented (2026-12-14)** and [UI spec §13 deferral closure](designs/2026-12-15-ui-spec-13-deferral-closure-design.md)
+  **implemented (2026-12-15)**; [auto-merge explicit opt-in](designs/2026-12-13-auto-merge-explicit-opt-in-design.md)
+  **implemented (2026-12-14)** with [`DEC-20261213-01`](decisions/DEC-20261213-01.md)
 
 ## Top-Level Files (code dependencies — do not move)
 
