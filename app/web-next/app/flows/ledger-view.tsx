@@ -39,7 +39,6 @@ const LLM_COL_PCT = [13, 13, 20, 12, 10, 9, 9, 8, 6] as const;
 const CHART_TABLE_COL_PCT = [25, 25, 25, 25] as const;
 
 const RUNS_COLS = 6;
-const LLM_COLS = 9;
 
 const ADMIN_FORBIDDEN_KEY = "adminForbidden";
 

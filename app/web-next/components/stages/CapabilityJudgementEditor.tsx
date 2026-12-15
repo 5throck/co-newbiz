@@ -241,7 +241,9 @@ export function CapabilityJudgementEditor({
     const next = { ...draftsRef.current };
     const dirtyNext = new Set(dirtyRef.current);
     for (const [id, fields] of Object.entries(aiMarks)) {
-      const base = toJudgementDraft(view.rows.find((r) => r.id === id)!);
+      const row = view.rows.find((r) => r.id === id);
+      if (!row) continue;
+      const base = toJudgementDraft(row);
       const d = { ...next[id] };
       for (const f of fields) (d as Record<string, string>)[f] = (base as unknown as Record<string, string>)[f];
       next[id] = d;
@@ -407,11 +409,11 @@ export function CapabilityJudgementEditor({
           dirty={dirty}
           ai={aiWiring}
           note={
-            noteMap
+            noteMap && gap
               ? {
                   value: (id) => noteMap.get(id) ?? "",
                   onChange: (id, v) => {
-                    gap!.setRows((prev) => prev.map((g) => (g.id === id ? { ...g, note: v } : g)));
+                    gap.setRows((prev) => prev.map((g) => (g.id === id ? { ...g, note: v } : g)));
                     setNotesDirty(true);
                   },
                 }

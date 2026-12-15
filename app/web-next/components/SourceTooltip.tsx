@@ -74,12 +74,16 @@ export function SourceTooltip({
         <span ref={popoverRef} role="tooltip" id={popoverId} className="source-popover">
           <strong className="source-popover-title">출처 정보</strong>
           <dl>
-            {fields.map(({ key, label }) => (
-              <div key={key} className="source-field">
-                <dt>{label}</dt>
-                <dd>{key === "as_of" || key === "assessed_at" ? formatDateTime(picked[key]!, locale) : picked[key]}</dd>
-              </div>
-            ))}
+            {fields.map(({ key, label }) => {
+              const value = picked[key];
+              if (typeof value !== "string") return null;
+              return (
+                <div key={key} className="source-field">
+                  <dt>{label}</dt>
+                  <dd>{key === "as_of" || key === "assessed_at" ? formatDateTime(value, locale) : value}</dd>
+                </div>
+              );
+            })}
           </dl>
         </span>
       )}

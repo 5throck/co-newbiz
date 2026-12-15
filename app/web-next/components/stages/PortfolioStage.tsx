@@ -5,7 +5,7 @@
 // projectId에 결합되어 있어 컴포넌트가 직접 렌더링한다 — 호출자는 main 셸만 제공.
 
 import { WaccStatusBadge, type WaccStatusLike } from "../WaccStatusBadge.tsx";
-import { TranslatorFn, resolveLabels } from "../../i18n/config.ts";
+import { type TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import { useCallback, useEffect, useState } from "react";
 import { StageTabs } from "../StageTabs.tsx";
 import { api } from "../../lib/api.ts";
@@ -298,7 +298,7 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
             </span>{" "}
             {t("scorecardTrendQuarterlySummary")}
           </h3>
-          {(view?.trend.length ?? 0) > 0 ? (
+          {view && view.trend.length > 0 ? (
             // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
             // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
             <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
@@ -314,7 +314,7 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {view!.trend.map((t) => (
+                  {view.trend.map((t) => (
                     <tr key={t.review_cycle}>
                       <td className="tabular-nums">{t.review_cycle}</td>
                       <td className="tabular-nums">{t.measures}</td>
@@ -348,7 +348,7 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
             {t("latestCycle")}
             {rollup?.review_cycle && <span className="status-chip status-not-started ml-2">{rollup.review_cycle}</span>}
           </h3>
-          {(rollup?.class_rollup.length ?? 0) > 0 && (
+          {rollup && rollup.class_rollup.length > 0 && (
             // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
             // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
             <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
@@ -366,7 +366,7 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {rollup!.class_rollup.map((c) => (
+                  {rollup.class_rollup.map((c) => (
                     <tr key={c.venture_class}>
                       <td>{tr(VENTURE_CLASS_KEY[c.venture_class] ?? c.venture_class)}</td>
                       <td className="tabular-nums">{c.ventures}</td>
@@ -385,7 +385,7 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
               <h4 className="text-[length:var(--fs-body)] mb-1">
                 {section === "financial" ? tc("finance") : t("strategy")} {tc("section")}
               </h4>
-              {(rollup?.[section].length ?? 0) > 0 ? (
+              {rollup && rollup[section].length > 0 ? (
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
                 // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
                 <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
@@ -403,7 +403,7 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {rollup![section].map((r) => {
+                      {rollup[section].map((r) => {
                         const meta = statusMeta(r.status, tr);
                         return (
                           <tr key={r.id}>
@@ -429,9 +429,9 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
               )}
             </div>
           ))}
-          {(rollup?.insufficient_evidence.length ?? 0) > 0 && (
+          {rollup && rollup.insufficient_evidence.length > 0 && (
             <ul className="sizing-note-list mt-2">
-              {rollup!.insufficient_evidence.map((e) => (
+              {rollup.insufficient_evidence.map((e) => (
                 <li key={`${e.project_id}-${e.section}-${e.measure_key}`}>
                   <strong>{t("exception")}</strong>: {e.measure_key} ({e.section}
                   {t("cannotJudgeWithoutATarget")}
@@ -566,7 +566,7 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
               ]}
             />
           </div>
-          {(view?.decisions.history.length ?? 0) > 0 ? (
+          {view && view.decisions.history.length > 0 ? (
             // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
             // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
             <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
@@ -582,7 +582,7 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {view!.decisions.history.map((d) => (
+                  {view.decisions.history.map((d) => (
                     <tr key={d.id}>
                       <td className="tabular-nums">{d.review_cycle}</td>
                       <td>

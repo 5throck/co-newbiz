@@ -254,11 +254,13 @@ function DealOverview() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: oppData is derived from opp (listed); the inline fallback object is recreated every render, so listing oppData would defeat memoization
   const ov = useMemo<Overview | null>(() => {
     if (!proc) return null;
+    const holdEntityId = proc.evaluatedOnProject ? proc.projectId : null;
+    if (proc.evaluatedOnProject && !holdEntityId) throw new Error("evaluatedOnProject requires a projectId");
     const holds: OverviewHold[] = Object.entries(proc.gateStatus ?? {})
       .filter(([, d]) => d === "hold")
       .map(([gate]) => ({
         entityType: (proc.evaluatedOnProject ? "project" : "opportunity") as "project" | "opportunity",
-        entityId: proc.evaluatedOnProject ? proc.projectId! : id,
+        entityId: holdEntityId ?? id,
         gate,
         decidedAt: holdDates[gate] ?? null,
       }));
@@ -588,7 +590,8 @@ function FlowRow({ label, entry }: { label: string; entry: Overview["flow"]["pre
 
 function NextActionBody({ ov }: { ov: Overview }) {
   const root = useTranslations();
-  const raw = ov.nextAction!;
+  const raw = ov.nextAction;
+  if (!raw) return null;
   // i18n: gate subjects/button targets arrive as common.gate.* keys — resolve them for
   // the interim Korean next-action copy (deal-overview-view), which stays a §4 surface.
   const a = {

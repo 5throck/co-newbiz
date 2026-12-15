@@ -65,7 +65,7 @@ export function EstablishmentModePanel({
     void reload();
   }, [projectId]);
 
-  if (!loaded || !state || !state.applicable) {
+  if (!loaded || !state?.applicable) {
     return loaded && state && !state.applicable ? (
       <section className="market-section sizing-step mb-3" aria-label={tc("establishmentType")}>
         <h3 className="sizing-step-title text-[length:var(--fs-body)]">{tc("establishmentType")}</h3>

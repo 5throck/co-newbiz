@@ -3,7 +3,7 @@
 // ADR-0176 slice 4: S8 `투자 불확실성` block. Read-only view of the latest CONFIRMED S5 investment
 // simulation run - S5 owns editing, confirming and re-running (link only). Simulation output /
 // proposal: no gate block, no grade cap, no adoption trigger; a missing or stale run is informational.
-import { TranslatorFn, resolveLabels } from "../../i18n/config.ts";
+import { type TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import Link from "next/link";
 import type { InvestUncertaintyView } from "../../lib/investment-uncertainty-s8.ts";
 import { formatPct } from "../../lib/format.ts";

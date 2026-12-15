@@ -19,8 +19,12 @@ export function IndustryChainGraph({ nodes, edges }: { nodes: ChainGraphNode[]; 
 
   const byLayer = new Map<number, ChainGraphNode[]>();
   for (const n of nodes) {
-    if (!byLayer.has(n.layer)) byLayer.set(n.layer, []);
-    byLayer.get(n.layer)!.push(n);
+    let bucket = byLayer.get(n.layer);
+    if (!bucket) {
+      bucket = [];
+      byLayer.set(n.layer, bucket);
+    }
+    bucket.push(n);
   }
   for (const list of byLayer.values()) list.sort((a, b) => a.name_ko.localeCompare(b.name_ko));
 
@@ -28,7 +32,7 @@ export function IndustryChainGraph({ nodes, edges }: { nodes: ChainGraphNode[]; 
   const layerKeys = [...byLayer.keys()].sort((a, b) => a - b);
   let maxRows = 1;
   for (const layer of layerKeys) {
-    const list = byLayer.get(layer)!;
+    const list = byLayer.get(layer) ?? [];
     maxRows = Math.max(maxRows, list.length);
     list.forEach((n, i) => {
       pos.set(n.id, { x: PAD + layer * COL_W, y: PAD + i * ROW_H });
@@ -83,7 +87,8 @@ export function IndustryChainGraph({ nodes, edges }: { nodes: ChainGraphNode[]; 
           );
         })}
         {nodes.map((n) => {
-          const p = pos.get(n.id)!;
+          const p = pos.get(n.id);
+          if (!p) return null;
           return (
             <g key={n.id} transform={`translate(${p.x}, ${p.y})`}>
               <rect

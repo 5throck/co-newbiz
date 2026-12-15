@@ -1,5 +1,5 @@
 // Split from components/stages/SynergyStage.tsx (Wave U-3 decomposition); behavior unchanged.
-import { type CapabilityGapRow } from "../../../lib/capability-gap.ts";
+import type { CapabilityGapRow } from "../../../lib/capability-gap.ts";
 
 export interface SynergyStepSummary {
   step: number;

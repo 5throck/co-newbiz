@@ -196,10 +196,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
   const regionMap = new Map<string, { region: string; scenarios: Set<string>; p50s: number[] }>();
   for (const s of simulations) {
     if (!s.region_code) continue;
-    if (!regionMap.has(s.region_code)) {
-      regionMap.set(s.region_code, { region: s.region_code, scenarios: new Set(), p50s: [] });
+    let entry = regionMap.get(s.region_code);
+    if (!entry) {
+      entry = { region: s.region_code, scenarios: new Set(), p50s: [] };
+      regionMap.set(s.region_code, entry);
     }
-    const entry = regionMap.get(s.region_code)!;
     entry.scenarios.add(s.scenario);
     if (s.p50 !== null) entry.p50s.push(s.p50);
   }

@@ -1,10 +1,7 @@
 // S5 자체 진출 — Greenfield 기회 목록 / 평가 저장 (greenfield-capability-assessment).
 import { getDb } from "../../../../../db/client.ts";
-import { ulid } from "../../../../../db/lib/ulid.ts";
 import { authenticate, requireBusinessActor } from "../../../lib/auth.ts";
-import { badRequest, notFound, ok } from "../../../lib/envelope.ts";
-
-const now = () => new Date().toISOString();
+import { ok } from "../../../lib/envelope.ts";
 
 export async function GET(request: Request) {
   const auth = authenticate(request);

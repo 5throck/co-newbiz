@@ -7,7 +7,7 @@
 // the snapshot section renders the persisted job-spec of the latest
 // generated model — the execution contract the results came from.
 
-import { TranslatorFn, resolveLabels } from "../../i18n/config.ts";
+import { type TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import { useCallback, useEffect, useState } from "react";
 import { KO_DATA } from "../../lib/ko-data-values.ts";
 import { api } from "../../lib/api.ts";
@@ -16,22 +16,17 @@ import { useAuth } from "../../lib/auth-client.tsx";
 import { canWriteProject } from "../../lib/project-write-access.ts";
 import { s5ParamLinkage, type S5ParamKey } from "../../lib/s5-linkage-labels.ts";
 import { ANCHOR_SCOPE_CONFIDENCE_NOTE, type AnchorScopeFlag } from "../../lib/anchor-scope.ts";
-import {
-  SHARE_UN_SOURCED_LABEL,
-  captureSourceLabel,
-  isShareUnsourced,
-  shareUnsourcedLabel,
-} from "../../lib/share-guard.ts";
+import { captureSourceLabel, isShareUnsourced, shareUnsourcedLabel } from "../../lib/share-guard.ts";
 import { formatPct } from "../../lib/format.ts";
 import { useTranslations } from "next-intl";
 
 // Mirrors EV_BAND_OPTIMISM_FLAG_FACTOR / EV_BAND_MAX_SANE / EV_BAND_SPREAD_FLAG_RATIO / ACQUISITION_EV_REVENUE_BAND in
 // lib/business-case-generator.ts (DB-bound module, not bundleable here); drift is caught by
 // tests/unit/business-case-targets.test.ts. The server stays authoritative.
-const EV_BAND_OPTIMISM_FLAG_FACTOR = 1.5;
+export const EV_BAND_OPTIMISM_FLAG_FACTOR = 1.5;
+export const EV_BAND_SPREAD_FLAG_RATIO = 4.5;
+export const EV_BAND_REF = { min: 2, max: 6 } as const;
 const EV_BAND_MAX_SANE = 50;
-const EV_BAND_SPREAD_FLAG_RATIO = 4.5;
-const EV_BAND_REF = { min: 2, max: 6 } as const;
 
 interface ConfirmedBand {
   min: number;
@@ -1187,7 +1182,7 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
         <h3 className="sizing-step-title">
           {t("executionSnapshot2")} <span className="status-chip status-info">{t("runContractOfTheLatest")}</span>
         </h3>
-        {!snapshot ? (
+        {!snapshot || !latestSnapshot ? (
           <p className="text-sm text-[color:var(--muted-fg)]">
             {t("noSavedExecutionSnapshotYet")}
             {snapshotCases.length > 0 ? t("thisModelSnapshotIsIn") : ""}
@@ -1211,8 +1206,8 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
               ]}
             />
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
-              {t("model")} {latestSnapshot!.name}{" "}
-              {latestSnapshot!.adopted ? t("adopted") : latestSnapshot!.recommended ? t("recommendation") : ""}
+              {t("model")} {latestSnapshot.name}{" "}
+              {latestSnapshot.adopted ? t("adopted") : latestSnapshot.recommended ? t("recommendation") : ""}
             </p>
             {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
             {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}

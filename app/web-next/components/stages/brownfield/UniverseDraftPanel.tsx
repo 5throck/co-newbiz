@@ -11,7 +11,6 @@ export function UniverseDraftPanel({ ctx }: { ctx: BrownfieldStageState }) {
   const t = useTranslations("stages.s67.discoveryPanels");
   const tc = useTranslations("common");
   const { uniReco, uniBusy, uniRecoApplied, setUniReco, setUniRecoApplied, generateUniReco, applyUniReco } = ctx;
-  const draft = uniReco?.draft ?? null;
   const regenerate = (label: string) => (
     <button type="button" className="btn-ghost btn-sm" disabled={uniBusy} onClick={() => void generateUniReco()}>
       {uniBusy ? tc("regenerating") : label}

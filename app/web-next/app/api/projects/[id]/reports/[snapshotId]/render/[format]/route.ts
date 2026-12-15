@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
 import { getDb } from "../../../../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../../../../lib/auth.ts";
-import { fail, notFound, ok } from "../../../../../../../../lib/envelope.ts";
+import { fail, notFound } from "../../../../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../../../../lib/project-visibility.ts";
 import { route } from "../../../../../../../../lib/route.ts";
 

@@ -147,6 +147,7 @@ export function CapabilityDdTab({ projectId }: { projectId: string }) {
           </thead>
           <tbody>
             {rows.map((r) => {
+              const verdict = r.verdict;
               const d = drafts[r.id];
               const effCoverage = d?.coverage || (r.verdict?.coverage as CapabilityDdCoverage | undefined) || "";
               return (
@@ -161,12 +162,12 @@ export function CapabilityDdTab({ projectId }: { projectId: string }) {
                     {r.requiredNote || "—"}
                   </td>
                   <td data-label={tc("judgement")}>
-                    {r.verdict && !d ? (
+                    {verdict && !d ? (
                       <>
                         <span
-                          className={`status-chip ${r.verdict.coverage === "resolved" ? "status-green" : r.verdict.coverage === "partial" ? "status-amber" : "status-red"}`}
+                          className={`status-chip ${verdict.coverage === "resolved" ? "status-green" : verdict.coverage === "partial" ? "status-amber" : "status-red"}`}
                         >
-                          {CAPABILITY_DD_COVERAGE_KO[r.verdict.coverage]}
+                          {CAPABILITY_DD_COVERAGE_KO[verdict.coverage]}
                         </span>
                         <button
                           type="button"
@@ -174,7 +175,7 @@ export function CapabilityDdTab({ projectId }: { projectId: string }) {
                           onClick={() =>
                             setDrafts((cur) => ({
                               ...cur,
-                              [r.id]: { coverage: r.verdict!.coverage, note: r.verdict!.note ?? "" },
+                              [r.id]: { coverage: verdict.coverage, note: verdict.note ?? "" },
                             }))
                           }
                         >
@@ -206,10 +207,10 @@ export function CapabilityDdTab({ projectId }: { projectId: string }) {
                         ))}
                       </select>
                     )}
-                    {r.verdict && !d && (
+                    {verdict && !d && (
                       <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                        {r.verdict.by} · {r.verdict.at.slice(0, 10)}
-                        {r.verdict.note && ` — ${r.verdict.note}`}
+                        {verdict.by} · {verdict.at.slice(0, 10)}
+                        {verdict.note && ` — ${verdict.note}`}
                       </span>
                     )}
                   </td>

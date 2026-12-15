@@ -1,5 +1,5 @@
 // Pure helpers for the analyst-supplied evidence inputs of the profile generation panel (ADR-0172 amendment 4).
-import { TranslatorFn } from "../../../i18n/config.ts";
+import type { TranslatorFn } from "../../../i18n/config.ts";
 import type { Profile } from "./types.ts";
 
 export interface EvidenceDraft {

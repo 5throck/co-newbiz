@@ -53,7 +53,7 @@ import { stageDisplayName, truncateToWidth } from "./flows-view-lib.ts";
 // NODE_W−8(=256px)은 최장 실측 라벨(약 233px @12px)을 무축약으로 수용한다. design-token-exempt: prose
 const NODE_W = 264;
 const NODE_H = 80;
-const COL_GAP = 32; // 같은 행 인접 카드 간 최소 간격(열 피치 = NODE_W + COL_GAP = 296)
+export const COL_GAP = 32; // 같은 행 인접 카드 간 최소 간격(열 피치 = NODE_W + COL_GAP = 296)
 const R1_Y = 16; // 첫째 줄 — 공통 S1→S4 (좌→우)
 const GF_Y = 128; // 분기 밴드 위 라인 — greenfield S5 (밴드는 우→좌 진행)
 const BF_Y = 240; // 분기 밴드 아래 라인 — brownfield S6→S7
@@ -61,7 +61,6 @@ const MERGE_Y = 184; // S8 재합류 — 두 라인 카드 세로 중앙(168/280
 const R3_Y = 352; // 셋째 줄 — 공통 S9→S12 (좌→우)
 const VIEW_W = 1184; // 좌측 여백 16 + 열 피치 296×3 + NODE_W + 우측 여백 16(트렁크 x=1176 포함)
 const VIEW_H = 460; // 셋째 줄 카드 하단(432) + 마커 거터 라벨(444 baseline, 12px) + 하단 여백 design-token-exempt: prose
-const ENTRY_GAP = 4; // 화살촉이 노드 변에 닿을 여백
 
 /** 단계 좌표표 — 3줄 감기. 첫째 줄 S1→S4(좌→우), 둘째 줄 분기 밴드(S5 위 라인·
  *  S6→S7 아래 라인이 우→좌로 진행하고 S8이 두 라인의 세로 중앙에서 합류),

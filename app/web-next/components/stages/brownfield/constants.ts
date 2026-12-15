@@ -1,7 +1,6 @@
 // Split from components/stages/BrownfieldStage.tsx (Wave U-3 decomposition); behavior unchanged.
-import { TranslatorFn, resolveLabels } from "../../../i18n/config.ts";
+import { type TranslatorFn, resolveLabels } from "../../../i18n/config.ts";
 import type { EvalItem, TargetRow } from "./types.ts";
-import { useTranslations } from "next-intl";
 
 export const EVAL_CATEGORY_LABEL = (tr: TranslatorFn): Record<EvalItem["category"], string> =>
   resolveLabels(tr, {

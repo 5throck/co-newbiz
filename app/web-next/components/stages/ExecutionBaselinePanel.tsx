@@ -115,11 +115,15 @@ function EntrySection({
     deadline: "errFormatDeadline",
   };
   const entryErrorText = (err: EntryError): string => {
-    if (err.kind === "required")
-      return t("errRequired", { p1: tx(ENTRY_SPECS[kind].fields.find((f) => f.key === err.field)!.label) });
+    const fieldLabel = (key: string): string => {
+      const field = ENTRY_SPECS[kind].fields.find((f) => f.key === key);
+      if (!field) throw new Error(`unknown entry field: ${key}`);
+      return tx(field.label);
+    };
+    if (err.kind === "required") return t("errRequired", { p1: fieldLabel(err.field) });
     if (err.kind === "maxLength")
       return t("errMaxLength", {
-        p1: tx(ENTRY_SPECS[kind].fields.find((f) => f.key === err.field)!.label),
+        p1: fieldLabel(err.field),
         p2: String(err.max),
       });
     return t(FORMAT_ERR_KEY[err.code]);
@@ -533,13 +537,14 @@ export function ExecutionBaselinePanel({ projectId, canAct }: { projectId: strin
     const problem = canConfirm(canAct, rationale, isLead);
     setRationaleError(problem.reason ? tx(problem.reason) : null);
     if (!problem.allowed) return;
-    if ((status?.missing_sections ?? []).length > 0) {
-      setServerMissing(status!.missing_sections!);
+    if (!status) throw new Error("baseline status is not loaded");
+    if ((status.missing_sections ?? []).length > 0) {
+      setServerMissing(status.missing_sections ?? []);
       setError(tx(confirmErrorText("baseline_empty", undefined)));
       return;
     }
     setError(null);
-    setAckFindings(acknowledgeableFindings(status!.findings));
+    setAckFindings(acknowledgeableFindings(status.findings));
   }
 
   async function submitConfirm(acknowledged: AcknowledgedFinding[]) {
@@ -632,8 +637,9 @@ export function ExecutionBaselinePanel({ projectId, canAct }: { projectId: strin
       {confirmedRecord?.confirmation && (
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1">
           {t("confirmationEvidence")} {confirmedRecord.confirmation.rationale}
-          {(confirmedRecord.confirmation.acknowledged_findings?.length ?? 0) > 0 &&
-            t("evidenceLeftForP1Item", { p1: confirmedRecord.confirmation.acknowledged_findings!.length })}
+          {confirmedRecord.confirmation.acknowledged_findings &&
+            confirmedRecord.confirmation.acknowledged_findings.length > 0 &&
+            t("evidenceLeftForP1Item", { p1: confirmedRecord.confirmation.acknowledged_findings.length })}
         </p>
       )}
       {error && (
@@ -797,14 +803,14 @@ export function ExecutionBaselinePanel({ projectId, canAct }: { projectId: strin
       })}
 
       {/* S8 사업 목표: 참고 증적 (판정 아님) */}
-      {(status.sources?.goals_reference_only.length ?? 0) > 0 && (
+      {status.sources && status.sources.goals_reference_only.length > 0 && (
         <div className="mt-3" data-testid="gx-goals-reference">
           <h4 className="text-[length:var(--fs-body)] mb-1">{t("referenceEvidenceS8BusinessGoals")}</h4>
           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
             {t("aReferenceValueForSetting")}
           </p>
           <ul className="sizing-note-list">
-            {status.sources!.goals_reference_only.map((g) => (
+            {status.sources.goals_reference_only.map((g) => (
               <li key={g.id}>
                 <span className="tabular-nums">goal:{g.metric_key}</span> — {g.label ?? g.metric_key}:{" "}
                 {fmtNumber(g.target_value)} {g.direction === "gte" ? t("orMore") : t("orLess")} {t("reference2")}

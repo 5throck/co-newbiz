@@ -220,7 +220,9 @@ export function ProfileProvidedSources({
                     type="button"
                     className="btn-ghost btn-sm"
                     disabled={editBusy}
-                    onClick={() => void removeManualSource(memberId, s.id!)}
+                    onClick={() => {
+                      if (s.id) void removeManualSource(memberId, s.id);
+                    }}
                   >
                     {tc("delete")}
                   </button>

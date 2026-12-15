@@ -110,7 +110,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       ?.company_id ?? null;
   if (targetId) {
     const t = listProjectAnalysisTargets(db, id).find((x) => x.targetId === targetId);
-    if (!t || !t.companyId)
+    if (!t?.companyId)
       return badRequest("invalid_request", "target_id must be a shortlisted target (a company that can be analyzed).");
     companyId = t.companyId;
   }

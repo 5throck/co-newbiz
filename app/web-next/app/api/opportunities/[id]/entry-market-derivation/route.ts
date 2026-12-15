@@ -154,7 +154,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   let derivation: EntryMarketDerivation | null = null;
   try {
     derivation = readChain(db, id);
-  } catch (err) {
+  } catch (_err) {
     derivation = null;
   }
   let computed = null;

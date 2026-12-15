@@ -214,14 +214,6 @@ function DebtView() {
     if (!Number.isFinite(end)) return 5;
     return Math.max(1, Math.round(((end - Date.now()) / (365.25 * 24 * 3600 * 1000)) * 10) / 10);
   }
-  // 연금 상환액 — 원금 × r / (1 − (1+r)^−n)
-  function annualDebtService(p: Instrument): number {
-    const r = p.rate_type === "fixed" ? p.rate / 100 : p.rate / 100; // 변동금리는 현재값 기준 시나리오
-    const n = remainingYears(p.maturity);
-    if (r <= 0) return p.principal / n;
-    return Math.round(p.principal * (r / (1 - Math.pow(1 + r, -n))));
-  }
-
   return (
     <main>
       <S10Frame projectId={id} />
@@ -550,7 +542,7 @@ function DebtView() {
                   const rate = (stress ? r.rate + 2 : r.rate) / 100;
                   const n = remainingYears(r.maturity);
                   const ds =
-                    r.principal > 0 && rate >= 0 ? Math.round(r.principal * (rate / (1 - Math.pow(1 + rate, -n)))) : 0;
+                    r.principal > 0 && rate >= 0 ? Math.round(r.principal * (rate / (1 - (1 + rate) ** -n))) : 0;
                   const dscr = ds > 0 ? Math.round((Number(scenarioCf) / ds) * 100) / 100 : null;
                   const th = parseThresholds(r.covenant_json).find((cv) => /dscr/i.test(cv.key));
                   const pass = dscr != null && th ? dscr >= th.value : null;

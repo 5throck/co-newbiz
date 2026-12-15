@@ -35,7 +35,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (targetId) {
     const { listProjectAnalysisTargets } = await import("../../../../../../../db/lib/wacc.ts");
     const t = listProjectAnalysisTargets(db, id).find((x) => x.targetId === targetId);
-    if (!t || !t.companyId)
+    if (!t?.companyId)
       return badRequest("invalid_request", "target_id must be a shortlisted target (a company that can be analyzed).");
     viewCompanyId = t.companyId;
     perTarget = { target_id: t.targetId, name: t.name, role: "target" };
@@ -78,9 +78,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       const latestYear = latest.length > 0 ? latest[0].fiscal_year : null;
       const byAccount = new Map<string, number>();
       const prevByAccount = new Map<string, number>();
-      for (const r of latest) {
-        if (r.fiscal_year === latestYear) byAccount.set(r.account, r.value);
-        else if (prevByAccount.size === 0 || r.fiscal_year === latestYear! - 1) prevByAccount.set(r.account, r.value);
+      if (latestYear !== null) {
+        for (const r of latest) {
+          if (r.fiscal_year === latestYear) byAccount.set(r.account, r.value);
+          else if (prevByAccount.size === 0 || r.fiscal_year === latestYear - 1) prevByAccount.set(r.account, r.value);
+        }
       }
       const num = (m: Map<string, number>, k: string): number | null => {
         const v = m.get(k);
@@ -163,7 +165,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     200,
     {
       linked: company !== null,
-      overseas_available: Boolean(overseasFinancials && overseasFinancials.available),
+      overseas_available: Boolean(overseasFinancials?.available),
     },
   );
 }

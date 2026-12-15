@@ -95,7 +95,7 @@ export function FlowsView() {
           {/* 블루프린트 데이터는 두 탭 모두 소비한다(런 레저의 에이전트 필터 드롭다운).
               오류 시에도 런 레저는 자체 조회로 동작 가능해야 하므로 blueprint 실패를
               탭별로 격리하지 않고, blueprint null이면 런 레저의 에이전트 드롭다운만 비운다. */}
-          {status === "ok" && tab === "blueprint" && <BlueprintView blueprint={blueprint!} />}
+          {status === "ok" && tab === "blueprint" && blueprint && <BlueprintView blueprint={blueprint} />}
           {status === "ok" && tab === "ledger" && <LedgerView agents={blueprint?.agents ?? []} />}
         </>
       )}

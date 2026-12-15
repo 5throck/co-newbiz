@@ -3,7 +3,7 @@
 import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
-import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 import {
   deriveAndSaveFactors,
   loadOpportunityWithFactors,

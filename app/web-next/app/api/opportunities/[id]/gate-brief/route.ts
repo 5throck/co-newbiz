@@ -12,7 +12,7 @@ import {
   OPPORTUNITY_GATE_BRIEFS,
 } from "../../../../../lib/gate-brief.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
-import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 import { completeOrFallback, isLlmConfigured } from "../../../../../lib/llm.ts";
 import { route } from "../../../../../lib/route.ts";
 import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
@@ -45,9 +45,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
 
   // ADR-0186 D3: kill-criteria outcomes are evaluated (and, for a project gate, persisted) before the brief is composed.
   const killEval = briefKillEvaluation(db, { entityType: "opportunity", entityId: id, gate, actor: ctx.userId });
-  const manifest = killEval
-    ? [...gateManifest("opportunity", gate)!, KILL_MANIFEST_ENTRY]
-    : gateManifest("opportunity", gate)!;
+  const baseManifest = gateManifest("opportunity", gate);
+  if (!baseManifest) return badRequest("invalid_request", `unknown opportunity gate: ${gate}.`);
+  const manifest = killEval ? [...baseManifest, KILL_MANIFEST_ENTRY] : baseManifest;
   const context = buildGateContext(db, "opportunity", id, gate) + (killEval ? killContextBlock(killEval.kill) : "");
   // Design 2026-12-15 D-4: record the S1 reference the brief actually read.
   const s1Reference = s1ReferenceSummary(resolveS1Reference(db, id, { purpose: "industry_market" }));

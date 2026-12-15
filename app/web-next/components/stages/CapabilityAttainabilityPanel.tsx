@@ -66,15 +66,15 @@ export function CapabilityAttainabilityPanel({
       }>(`/api/projects/${encodeURIComponent(projectId)}/capability-dd`)
       .then((res) => {
         if (!alive) return;
-        const withVerdict = (res.data.rows ?? []).filter((r) => r.verdict);
+        const withVerdict = (res.data.rows ?? []).flatMap((r) => (r.verdict ? [{ ...r, verdict: r.verdict }] : []));
         setDdVerdicts(
           withVerdict.map((r) => ({
             rowId: r.id,
             capability: r.capability,
-            coverage: r.verdict!.coverage,
-            note: r.verdict!.note,
-            by: r.verdict!.by,
-            at: r.verdict!.at,
+            coverage: r.verdict.coverage,
+            note: r.verdict.note,
+            by: r.verdict.by,
+            at: r.verdict.at,
           })),
         );
       })

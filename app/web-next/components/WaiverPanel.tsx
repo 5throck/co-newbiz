@@ -5,7 +5,7 @@
 // 권위(ADR-0036) — 읽기 시점에 파생되어 'expired'로 표시된다(컬럼 재작성 없음).
 // 경계 #2: 승인 권한 라우팅(규정 계층→그룹 투자심의위원회, 절차→PGM, 체크리스트→도메인 리드)은
 // 프로세스 규율이며, 이 패널은 인간 판정을 기록한다.
-import { TranslatorFn, resolveLabels } from "../i18n/config.ts";
+import { type TranslatorFn, resolveLabels } from "../i18n/config.ts";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api.ts";
 import { useAuth } from "../lib/auth-client.tsx";
@@ -86,7 +86,9 @@ export function WaiverRequestForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // dd_item 요청(행 prefll 아님, R2-E)에서는 조항이 서버 파생이고 사유도 서버 기본값이 있어 필수가 아니다.
-  const ddMode = Boolean(prefill?.checklist_id && prefill?.item_id);
+  const ddChecklistId = prefill?.checklist_id;
+  const ddItemId = prefill?.item_id;
+  const ddMode = Boolean(ddChecklistId && ddItemId);
   const missing = [
     !form.doc && t("policyDocuments"),
     !ddMode && !form.clause.trim() && t("clause"),
@@ -101,7 +103,7 @@ export function WaiverRequestForm({
         governance_doc_id: form.doc,
         clause_ref: ddMode ? undefined : form.clause,
         reason: form.reason,
-        dd_item: ddMode ? { checklist_id: prefill!.checklist_id!, item_id: prefill!.item_id! } : undefined,
+        dd_item: ddChecklistId && ddItemId ? { checklist_id: ddChecklistId, item_id: ddItemId } : undefined,
         approver_role: form.approverRole,
         expires_at: form.expiresAt ? new Date(form.expiresAt).toISOString() : "",
         target_id: targetId ?? undefined,

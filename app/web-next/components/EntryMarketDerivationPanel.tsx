@@ -9,21 +9,19 @@
 // legacy stored chains (editable/removable). AI 배수 추천 is the empty
 // state's primary action and fills BOTH base cards in one action. Save
 // payload byte-identical (base chain as before via the lib mappers).
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../lib/api.ts";
 import {
   BASE_STEP_LABELS,
   EXTRA_STEP_LABEL,
   DERIVATION_BASE_STEP_COUNT,
-  EMPTY_DERIVATION_STEP,
   emptyDerivationSteps,
   derivationStepToForm,
-  derivationStepFromForm,
   buildDerivationSavePayload,
   derivationFormError,
   type DerivationStepForm,
 } from "../lib/entry-market-flow-state.ts";
-import { computeEntryMarketChain, ENTRY_MARKET_MAX_STEPS, REGION_DEFINITION_CAVEAT } from "../lib/entry-market.ts";
+import { computeEntryMarketChain } from "../lib/entry-market.ts";
 import { unitBasisLabel } from "../lib/target-scope.ts";
 import { useTranslations } from "next-intl";
 
@@ -83,7 +81,7 @@ export interface EntryMarketDerivationData {
 export function EntryMarketDerivationPanel({
   opportunityId,
   canAct,
-  scopeSet,
+  scopeSet: _scopeSet,
   disabledReason,
   scopeWarning,
   data,
@@ -108,7 +106,7 @@ export function EntryMarketDerivationPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [, setFormError] = useState<string | null>(null);
   const [growthProposal, setGrowthProposal] = useState<{ growth_rate: number; basis: string } | null>(null);
   // locally adopted growth rate (avoiding a parent refetch that would wipe an
   // unsaved draft form)
@@ -224,8 +222,6 @@ export function EntryMarketDerivationPanel({
   }
 
   const anchor = data?.reference?.anchor_value_krw_m ?? null;
-  const hasForm = steps.length > 0;
-  const storedCount = data?.derivation?.steps?.length ?? 0;
   const dirty = JSON.stringify(steps) !== JSON.stringify((data?.derivation?.steps ?? []).map(derivationStepToForm));
   const formInvalid = derivationFormError(steps) != null;
   const isEmptyState = data?.derivation == null;

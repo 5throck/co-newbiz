@@ -120,9 +120,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   // Align by date — regression needs both legs on the same trading day.
   const indexByDate = new Map(index.map((r) => [r.date, r.value]));
-  const rows = price
-    .filter((p) => indexByDate.has(p.date))
-    .map((p) => ({ date: p.date, price: p.value, index: indexByDate.get(p.date)! }));
+  const rows: Array<{ date: string; price: number; index: number }> = [];
+  for (const p of price) {
+    const indexValue = indexByDate.get(p.date);
+    if (indexValue !== undefined) rows.push({ date: p.date, price: p.value, index: indexValue });
+  }
 
   // Additive diagnostics so the panel can explain an empty result without a migration.
   const company = db.query("SELECT name_ko FROM md_company WHERE id = ?").get(companyId) as

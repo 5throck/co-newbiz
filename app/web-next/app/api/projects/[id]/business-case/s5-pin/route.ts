@@ -5,7 +5,7 @@
 // `s5_plan_pin.repinned` - one transaction). Existing cases/simulations/adopted results are never
 // touched and bc.s5_source / bc.investment_basis are never changed. Human only (agent principals are
 // rejected, boundary #2), analyst+, deny-by-default visibility, Green Field only.
-import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
+import { authenticate, requireBusinessActor, type AuthContext } from "../../../../../../lib/auth.ts";
 import { currentPrincipal } from "../../../../../../lib/mcp/principal-context.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { fail, forbidden, notFound, ok } from "../../../../../../lib/envelope.ts";
@@ -19,7 +19,10 @@ import {
 } from "../../../../../../../../db/repositories/s5-plan-pin.ts";
 import { S5ReimportError } from "../../../../../../../../db/repositories/s5-cost-import.ts";
 
-async function guard(request: Request, params: Promise<{ id: string }>) {
+async function guard(
+  request: Request,
+  params: Promise<{ id: string }>,
+): Promise<{ response: Response } | { ctx: AuthContext; id: string }> {
   const auth = authenticate(request);
   if (!auth.ok) return { response: auth.response };
   const ctx = auth.auth;
@@ -64,9 +67,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const db = getDb();
     const hadPin = !!getCurrentS5PlanPin(db, g.id);
     const result = hadPin
-      ? repinS5Plan(db, g.id, g.ctx!.userId)
+      ? repinS5Plan(db, g.id, g.ctx.userId)
       : {
-          ...createS5PlanPin(db, { projectId: g.id, actor: g.ctx!.userId }),
+          ...createS5PlanPin(db, { projectId: g.id, actor: g.ctx.userId }),
           copy_refreshed: false,
           copy_model_id: null,
           archived_model_ids: [] as string[],

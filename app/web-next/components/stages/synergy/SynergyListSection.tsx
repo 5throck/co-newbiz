@@ -179,7 +179,7 @@ export function SynergyListSection({ ctx }: { ctx: SynergyStageState }) {
                     <tr key={a.id} className={selectedId === a.id ? "row-selected" : undefined}>
                       {companyCell !== null &&
                         (() => {
-                          const groupLen = groups.get(analysisGroupKey(companyCell))!.length;
+                          const groupLen = groups.get(analysisGroupKey(companyCell))?.length ?? 1;
                           // 회사 셀은 항상 묶음 헤더(레이블)일 뿐이다 — 상세 진입은
                           // 연결 기회 셀의 리포트 버튼이 일관되게 담당한다.
                           return (

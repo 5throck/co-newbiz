@@ -8,7 +8,7 @@ import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { ulid } from "../../../../../../../db/lib/ulid.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { normalizeSketchV2, SKETCH_BLOCKS } from "../../../../../lib/sketch-schema.ts";
-import { forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { completeOrFallback, isLlmConfigured } from "../../../../../lib/llm.ts";
 import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
 import { resolveS1Reference, s1ReferenceSummary } from "../../../../../lib/s1-reference.ts";

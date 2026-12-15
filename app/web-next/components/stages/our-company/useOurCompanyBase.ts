@@ -49,7 +49,7 @@ export function useOurCompanyBase({ memberId: memberIdProp, embedded }: { member
   // 역할(지주/HQ·계열사) 인라인 변경 중인 member id — 행별 저장 표시용.
   const [savingRole, setSavingRole] = useState<string | null>(null);
   const [uploadingMember, setUploadingMember] = useState<string | null>(null);
-  const [uploadedNames, setUploadedNames] = useState<Record<string, string>>({});
+  const [, setUploadedNames] = useState<Record<string, string>>({});
   const [openMember, setOpenMember] = useState<string | null>(null);
   const [competitors, setCompetitors] = useState<CompetitorRowView[] | null>(null);
   const [competitorProposals, setCompetitorProposals] = useState<CompetitorProposalView[] | null>(null);
@@ -74,7 +74,7 @@ export function useOurCompanyBase({ memberId: memberIdProp, embedded }: { member
     Record<string, { status: "creating" | "created"; industryId?: string; error?: string }>
   >({});
   // 상세 상단 "시너지 분석" 버튼 — 이 계열사의 기존 시너지 분석 id (없으면 /synergy 랜딩)
-  const [synergyLink, setSynergyLink] = useState<{ analysisId: string | null; checked: boolean }>({
+  const [, setSynergyLink] = useState<{ analysisId: string | null; checked: boolean }>({
     analysisId: null,
     checked: true,
   });

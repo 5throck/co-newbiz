@@ -230,7 +230,7 @@ export function CandidateChips({
 }) {
   const t = useTranslations("pages.flows.dryRunSession");
   const proposal = state.suggestion?.available ? state.suggestion.proposal : null;
-  if (!proposal || proposal.type !== "agent_reassignment" || proposal.candidateAgents.length === 0) return null;
+  if (proposal?.type !== "agent_reassignment" || proposal.candidateAgents.length === 0) return null;
   return (
     // biome-ignore lint/a11y/useSemanticElements: candidate group — a fieldset would add UA form styling and change the list layout
     <div

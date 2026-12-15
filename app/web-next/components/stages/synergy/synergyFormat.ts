@@ -1,6 +1,6 @@
 // Split from components/stages/SynergyStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import dynamic from "next/dynamic";
-import { TranslatorFn } from "../../../i18n/config.ts";
+import type { TranslatorFn } from "../../../i18n/config.ts";
 import type { SynergyAnalysis } from "./types.ts";
 
 export const EChartsCore = dynamic(() => import("echarts-for-react"), { ssr: false });

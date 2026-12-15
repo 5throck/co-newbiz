@@ -7,7 +7,7 @@
 // Existing cases / simulations / adopted results are never recalculated. Human only (agent
 // principals are rejected, boundary #2), analyst+, deny-by-default visibility, Green Field only,
 // 409 `no_importable_lines` when S5 has nothing importable.
-import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
+import { authenticate, requireBusinessActor, type AuthContext } from "../../../../../../lib/auth.ts";
 import { currentPrincipal } from "../../../../../../lib/mcp/principal-context.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { fail, forbidden, notFound, ok } from "../../../../../../lib/envelope.ts";
@@ -17,7 +17,10 @@ import { connectS5, previewS5Connect, S5ConnectError } from "../../../../../../.
 import { S5PinError } from "../../../../../../../../db/repositories/s5-plan-pin.ts";
 import { S5ReimportError } from "../../../../../../../../db/repositories/s5-cost-import.ts";
 
-async function guard(request: Request, params: Promise<{ id: string }>) {
+async function guard(
+  request: Request,
+  params: Promise<{ id: string }>,
+): Promise<{ response: Response } | { ctx: AuthContext; id: string }> {
   const auth = authenticate(request);
   if (!auth.ok) return { response: auth.response };
   const ctx = auth.auth;
@@ -54,7 +57,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if ("response" in g) return g.response;
   try {
     const db = getDb();
-    const result = connectS5(db, g.id, g.ctx!.userId);
+    const result = connectS5(db, g.id, g.ctx.userId);
     return ok({ ...result, status: s5PinStatusForProject(db, g.id) }, 200, { pin_written: String(result.pin_written) });
   } catch (e) {
     return s5ConnectErrorResponse(e);

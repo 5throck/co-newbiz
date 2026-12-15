@@ -282,8 +282,8 @@ export function ValuationMethodology({
                         : t("initialInvestmentRevenueRatio")}
                 </td>
                 <td className="col-num mono-num">
-                  {isAcquisition
-                    ? t("p1XP2", { p1: acqEv!.toFixed(2), p2: fmtNpvEok(revLine!.annual_amount_krw_m * acqEv!) })
+                  {acqEv !== null && revLine != null
+                    ? t("p1XP2", { p1: acqEv.toFixed(2), p2: fmtNpvEok(revLine.annual_amount_krw_m * acqEv) })
                     : pnlBasis
                       ? preLaunchKrwM != null
                         ? t("p1P2", {
@@ -338,8 +338,9 @@ export function ValuationMethodology({
       )}
 
       {(() => {
-        const band = irrGuardBand(mf?.irr, params?.irrFlagThreshold, params?.irrCautionThreshold);
-        if (!band) return null;
+        const irr = mf?.irr;
+        const band = irrGuardBand(irr, params?.irrFlagThreshold, params?.irrCautionThreshold);
+        if (!band || irr == null) return null;
         return (
           <div
             role="status"
@@ -347,7 +348,7 @@ export function ValuationMethodology({
             className="mt-2 p-3 border border-[color:var(--border)] rounded-[length:var(--radius)]"
           >
             <span className="status-chip status-amber">
-              IRR {pct1(mf!.irr!)} — {tr(IRR_GUARD_LABEL_KEYS[band])} {t("base")}{" "}
+              IRR {pct1(irr)} — {tr(IRR_GUARD_LABEL_KEYS[band])} {t("base")}{" "}
               {pct1(band === "extreme" ? (params?.irrFlagThreshold ?? 1.0) : (params?.irrCautionThreshold ?? 0.5))})
             </span>{" "}
             <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
