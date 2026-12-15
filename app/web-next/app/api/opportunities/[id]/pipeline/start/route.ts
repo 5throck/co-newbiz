@@ -38,7 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const db = getDb();
   if (!db.query("SELECT id FROM opportunity WHERE id = ?").get(id)) return notFound();
 
-  let run;
+  let run: ReturnType<typeof startPipeline>;
   try {
     run = startPipeline({
       entityType: "opportunity",

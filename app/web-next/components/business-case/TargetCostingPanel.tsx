@@ -7,7 +7,7 @@
 
 import { TranslatorFn } from "../../i18n/config.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "../../lib/api.ts";
+import { api, type Envelope } from "../../lib/api.ts";
 import { formatPct } from "../../lib/format.ts";
 import { Button, ParamTable } from "../ui.tsx";
 import { useTranslations } from "next-intl";
@@ -92,7 +92,7 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {
     } catch (e) {
       setError(e instanceof Error ? e.message : t("failedToLoadTheTarget"));
     }
-  }, [projectId]);
+  }, [projectId, t]);
 
   useEffect(() => {
     load();
@@ -145,7 +145,7 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {
     }
   }
 
-  function useProposal(p: PriceProposal) {
+  function applyProposal(p: PriceProposal) {
     setMarketPrice(String(p.unit_price));
     setChosenEvidence({
       unit_price: p.unit_price,
@@ -186,7 +186,7 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {
           price_evidence: chosenEvidence ?? undefined,
           rationale: chosenEvidence ? `${chosenEvidence.source_url ?? ""}` : undefined,
         };
-        let res;
+        let res: Envelope<{ analysis: GapAnalysis }>;
         try {
           res = await api.post<{ analysis: GapAnalysis }>(
             `/api/projects/${encodeURIComponent(projectId)}/target-costing`,
@@ -297,7 +297,7 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {
                     <span className="font-semibold tabular-nums">
                       {p.unit_price.toLocaleString()} {p.currency}/{p.unit}
                     </span>
-                    <Button type="button" size="sm" onClick={() => useProposal(p)}>
+                    <Button type="button" size="sm" onClick={() => applyProposal(p)}>
                       {t("useThisPrice")}
                     </Button>
                   </div>

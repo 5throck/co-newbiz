@@ -196,7 +196,9 @@ export function CapabilityJudgementDialog({
       row.necessity ? (
         NECESSITY_LABEL[row.necessity]
       ) : (
-        <span className="text-[color:var(--muted-fg)]">{NECESSITY_UNSET_LABEL}</span>
+        <span key="necessity-unset" className="text-[color:var(--muted-fg)]">
+          {NECESSITY_UNSET_LABEL}
+        </span>
       ),
     ],
     [tc("requiredLevel"), levelText(row.required_level)],
@@ -220,7 +222,6 @@ export function CapabilityJudgementDialog({
         aria-modal="true"
         aria-label={title}
         style={{ maxWidth: "44rem", width: "100%", overflowY: "auto" }}
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-head">
           <h2 style={{ fontSize: "0.95rem" }}>{title}</h2>

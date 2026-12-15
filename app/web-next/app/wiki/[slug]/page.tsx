@@ -19,6 +19,7 @@ function WikiMarkdown({ text }: { text: string }) {
   const html = renderWikiMarkdown(rewritten, {
     fullSizeLabel: (alt) => (alt ? t("openFullSize", { alt }) : t("openFullSizeNoAlt")),
   });
+  // biome-ignore lint/security/noDangerouslySetInnerHtml: content comes from the static generated projection of committed wiki docs (no user input, no write path)
   return <div className="library-doc-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -118,7 +119,7 @@ export function WikiPageView() {
         if (err instanceof ApiError && err.status === 404) setMissing(true);
         else setError(err instanceof Error ? err.message : tc("errors.loadFailed"));
       });
-  }, [slug]);
+  }, [slug, tc]);
 
   return (
     <main>

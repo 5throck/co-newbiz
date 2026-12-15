@@ -242,11 +242,10 @@ export function normalizeUnevaluatedReason(raw: unknown): string {
   const held =
     r.held && typeof r.held === "object" && !Array.isArray(r.held) ? (r.held as Record<string, unknown>) : {};
   const v = [basis.reason, r.reason, held.reason].find((x) => typeof x === "string" && x.trim());
-  // eslint-disable-next-line no-control-regex
   return typeof v === "string"
     ? v
         .replace(/<[^>]*>/g, " ")
-        .replace(/[\u0000-\u001f\u007f]/g, " ")
+        .replace(/[\p{Cc}]/gu, " ")
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, REASON_CAP)

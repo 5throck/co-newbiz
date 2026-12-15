@@ -40,7 +40,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return forbidden("insider_required", (e as Error).message);
   }
   const body = await request.json().catch(() => null);
-  let r;
+  let r: ReturnType<typeof recordGreenfieldScorecardFromRequest>;
   try {
     r = recordGreenfieldScorecardFromRequest({ projectId: id, body, actor: ctx.userId });
   } catch (e) {
