@@ -57,6 +57,11 @@ lang_reason: source-material
   철학·토큰·컴포넌트·표준화면·접근성 페이지
 - **실사** — [`dd/`](dd/) 아래 7개 문서, 시작은
   [`dd/dd-overview.md`](dd/dd-overview.md)
+- **S1 자료 출처 게이트·참조 시점 창·입력/재분석 시장 범위·S2~S8 S1 기준선** — 설계 **구현 2026-12-15**(S2 설계는 **Phase 1 구현, Phase 2–3 예정**); ADR-0219~0222 **Accepted (2026-12-15)** —
+  [`adr/0219-s1-data-source-required-gate.md`](adr/0219-s1-data-source-required-gate.md),
+  [`adr/0220-s2-s8-s1-reference-baseline.md`](adr/0220-s2-s8-s1-reference-baseline.md),
+  [`adr/0221-s1-source-horizon-and-legacy-reference-retirement.md`](adr/0221-s1-source-horizon-and-legacy-reference-retirement.md),
+  [`adr/0222-s1-analysis-intake-and-rerun-geography-flow.md`](adr/0222-s1-analysis-intake-and-rerun-geography-flow.md)
 
 ## 최상위 파일 (코드 의존성 — 이동 금지)
 

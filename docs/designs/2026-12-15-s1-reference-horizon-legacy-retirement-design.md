@@ -1,6 +1,6 @@
 ---
 title: "S1 참조 시점 창(전방 +5·후방 −4)과 레거시 미완성 외부 참조 폐기 — 기준 연도·규모·범위가 없는 참조는 백필하지 않고 폐기 후 재분석한다"
-status: approved
+status: implemented (2026-12-15)
 lang: ko
 lang_reason: source-material
 spec: 2026-12-15-s1-reference-horizon-legacy-retirement-design
@@ -11,7 +11,7 @@ related: docs/decisions/DEC-20261215-03.md, docs/designs/2026-12-14-s1-single-so
 
 # S1 참조 시점 창과 레거시 미완성 외부 참조 폐기
 
-- **Status**: approved (2026-12-15, DEC-20261215-03)
+- **Status**: implemented (2026-12-15, DEC-20261215-03; PR #1190 merge `43f46e97`)
 - **승인 근거(사용자 2026-12-15)**: "권고대로 해줘" — S1 분석 `데이터센터 비상전원 시험서비스` 재분석이 `reference_incomplete`(2035 vs 2026)로 막히는 문제에 대해 제시된 두 정책(시점 창 전방 +5·후방 −4, 레거시 미완성 참조는 백필하지 않고 폐기)과 원클릭 UI를 승인했다.
 - **대상 데이터**: `md_industry.id = 01M9A0YCY8Z61GSJT3Y852R69D`, `market_sizing_analysis.id = 01M9A0YCYACW14794BPY9VCJTG`, 활성 사용자 기록 참조 `mer-6i3x394wmxfpgytz`(DataM Intelligence, `target_year=2035`, `external_size_b=14.73`, `external_cagr_pct=11.0`, `captured_from='user'`, `base_year NULL`, `base_size_b NULL`, `market_geography NULL`).
 - **이 설계가 대체하는 결정**: `docs/designs/2026-12-14-s1-single-source-pinning-design.md`의 D-10/H-P10(균일 `|y_P−2026| ≤ 4`년 창)은 이 문서의 D-1로 대체(supersede)된다. 나머지 D-P/D 결정은 유효하다.

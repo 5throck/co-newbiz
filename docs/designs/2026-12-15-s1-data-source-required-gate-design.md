@@ -1,6 +1,6 @@
 ---
 title: "S1 외부 근거 필수 게이트 — 외부 출처가 없는 시장 분석은 자료를 요청하고, 버전을 올리지 않으며, 기존 분석도 같은 기준으로 초기화한다"
-status: approved
+status: implemented (2026-12-15)
 lang: ko
 lang_reason: source-material
 spec: 2026-12-15-s1-data-source-required-gate-design
@@ -11,7 +11,7 @@ related: docs/decisions/DEC-20261215-06.md, docs/designs/2026-12-14-s1-single-so
 
 # S1 외부 근거 필수 게이트와 기존 분석 일괄 초기화
 
-- **Status**: approved (2026-12-15, DEC-20261215-06)
+- **Status**: implemented (2026-12-15, DEC-20261215-06; PR #1192 merge `07d496cd`)
 - **사용자 승인(2026-12-15)**: S1 시장 분석에 외부 데이터 출처가 없을 때 분석을 가능한 것처럼 진행하지 말고 **시장 분석 자료를 요청**하며, **모든 데이터를 초기화하고 버전을 올리지 않는다**. 이어서 **기존 산업 분석에도 같은 기준을 적용**한다.
 - **선행 결정과의 관계**: `2026-12-14-s1-single-source-pinning-design` D-P1/D-P2/D-26(단일 출처 고정·LLM 선험 금지)과 `2026-12-15-s1-reference-horizon-legacy-retirement-design`(D-1 시점 창, D-3/D-4 레거시 미완성 참조)를 유지한다. 이 설계는 "LLM 선험이 primary 자격에서 빠지지 않는 구멍"을 **H-P0 외부 근거 필터**로 닫고, `data_source_required` 실패 코드·무버전 증가·격리/초기화·기존 데이터 정리 계약을 확정한다.
 - **명칭 구분**: `data_source_required` ≠ `primary_source_unavailable`/`domestic_source_unavailable`/`global_source_unavailable` ≠ `reference_legacy_incomplete`(DEC-03) ≠ `SOURCE_COHERENCE`(단일 출처 정합 게이트).
