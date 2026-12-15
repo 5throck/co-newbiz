@@ -266,8 +266,8 @@ export function PromotionPanel({
           </p>
           {proc.blockers.length > 0 && (
             <ul className="sizing-note-list m-0">
-              {proc.blockers.map((b, i) => (
-                <li key={i}>{localizeRequirement(b)}</li>
+              {proc.blockers.map((b) => (
+                <li key={b}>{localizeRequirement(b)}</li>
               ))}
             </ul>
           )}

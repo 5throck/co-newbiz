@@ -4,7 +4,7 @@
 // per-finding acknowledgement (1..500 chars); the confirm button stays disabled until all are filled.
 // The result is sent as acknowledged_findings: [{code, rationale}]. Human-only (boundary #2).
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "../../lib/use-modal-focus.ts";
 import { useTranslations } from "next-intl";
@@ -36,6 +36,7 @@ export function BaselineConfirmDialog({
   const tx = (m: I18nText): string => (m.key ? tr(m.key, m.params) : (m.text ?? ""));
   const uid = useId();
   const { panelRef, onKeyDown } = useModalFocus(onCancel);
+  const confirmRef = useRef<HTMLButtonElement>(null);
   const [texts, setTexts] = useState<Record<string, string>>({});
   const build = buildAcknowledgements(
     findings.map((f) => f.code),
@@ -43,8 +44,16 @@ export function BaselineConfirmDialog({
   );
   const remaining = build.missingCodes.length;
 
+  // Explicit initial focus on the confirm action when there is nothing to acknowledge;
+  // with findings, useModalFocus lands on the first acknowledgement field (cancel is first only when none).
+  useEffect(() => {
+    if (findings.length === 0) confirmRef.current?.focus();
+  }, [findings.length]);
+
   return createPortal(
+    // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx (Esc/Tab handled by useModalFocus)
     <div className="modal-backdrop" onClick={onCancel} role="presentation" onKeyDown={onKeyDown}>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled on the backdrop */}
       <div
         ref={panelRef}
         className="modal-panel"
@@ -107,9 +116,9 @@ export function BaselineConfirmDialog({
             {tc("cancel")}
           </button>
           <button
+            ref={confirmRef}
             type="button"
             className="btn-premium btn-sm"
-            autoFocus={findings.length === 0}
             disabled={busy || !build.ok}
             onClick={() => onConfirm(build.acknowledged)}
           >

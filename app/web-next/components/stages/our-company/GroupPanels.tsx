@@ -54,6 +54,7 @@ export function GroupSelectPanel({ ctx }: { ctx: OurCompanyStageState }) {
                 placeholder={t("eGTechcrossGroup")}
                 required
                 className="sizing-new-input"
+                // biome-ignore lint/a11y/noAutofocus: the group form opens on a person's click and its first field should take focus
                 autoFocus
               />
             </label>

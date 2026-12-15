@@ -17,7 +17,7 @@ export function Breadcrumb({ items }: { items: Crumb[] }) {
         {items.map((c, i) => {
           const last = i === items.length - 1;
           return (
-            <li key={`${i}-${c.label}`}>
+            <li key={`${c.href ?? ""}-${c.label}`}>
               {last || !c.href ? (
                 <span aria-current={last ? "page" : undefined}>{c.label}</span>
               ) : (

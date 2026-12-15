@@ -974,6 +974,7 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
             <div className="flex gap-2">
               {ramp.map((v, i) => (
                 <input
+                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length year-slot array (index is the year slot; inputs are position-addressed)
                   key={i}
                   className="form-input w-20"
                   aria-label={t("utilizationYearP1", { p1: i + 1 })}

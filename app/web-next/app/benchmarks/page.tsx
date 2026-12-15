@@ -162,6 +162,8 @@ export function BenchmarksView() {
           onClick={closeModal}
           onKeyDown={onKeyDown}
         >
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: modal panel; click only stops backdrop-close propagation and keyboard is handled on the dialog */}
+          {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled on the dialog */}
           <div ref={panelRef} className="modal-panel" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <h2>{detailCase.title}</h2>

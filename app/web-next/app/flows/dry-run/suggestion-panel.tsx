@@ -153,6 +153,7 @@ export function SuggestionResult({
                 {/* biome-ignore lint/a11y/useSemanticElements: diff group — a fieldset would add a block box and UA form styling that change the diff layout */}
                 <div className="dry-run-diff" role="group" aria-label={t("diffHeading")}>
                   {rows.map((r, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: diff rows are positional lines of a computed text diff (stable per proposal; duplicate lines allowed)
                     <div key={i} className={`dry-run-diff-row dry-run-diff-${r.kind}`}>
                       <span className="dry-run-diff-mark" aria-hidden="true">
                         {r.kind === "add" ? "+" : r.kind === "del" ? "−" : " "}
@@ -196,8 +197,8 @@ export function SuggestionResult({
                 </p>
               ) : (
                 <ul className="ml-4 mb-0 list-disc text-[length:var(--fs-caption)]">
-                  {suggestion.evidence.failures.map((f, i) => (
-                    <li key={i} className="mb-1">
+                  {suggestion.evidence.failures.map((f) => (
+                    <li key={`${f.createdAt}-${f.error}`} className="mb-1">
                       <span className="tabular-nums">{fmtDateTime(f.createdAt)}</span> —{" "}
                       <code style={{ wordBreak: "break-all" }}>{f.error || t("noErrorMessage")}</code>
                     </li>
