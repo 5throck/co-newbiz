@@ -267,10 +267,12 @@ describe("R2-A wayfinding", () => {
     const deadline = Date.now() + 30_000;
     let rerunAudit = 0;
     while (Date.now() < deadline && rerunAudit === 0) {
-      rerunAudit = app.readDb((d) =>
-        d
-          .query("SELECT COUNT(*) c FROM audit_log WHERE action = 'market_sizing_analysis.rerun' AND target = ?")
-          .get("e2e-stored-analysis"),
+      rerunAudit = (
+        app.readDb((d) =>
+          d
+            .query("SELECT COUNT(*) c FROM audit_log WHERE action = 'market_sizing_analysis.rerun' AND target = ?")
+            .get("e2e-stored-analysis"),
+        ) as { c: number }
       ).c;
       if (rerunAudit === 0) await new Promise((r) => setTimeout(r, 300));
     }
@@ -328,12 +330,14 @@ describe("R2-A wayfinding", () => {
           .get("e2e-stored-change-analysis"),
       ) as { g: string | null };
       g = row.g;
-      auditCount = app.readDb((d) =>
-        d
-          .query(
-            "SELECT COUNT(*) c FROM audit_log WHERE action = 'market_sizing_analysis.scope_changed' AND target = ?",
-          )
-          .get("e2e-stored-change-analysis#market-geography:domestic->global"),
+      auditCount = (
+        app.readDb((d) =>
+          d
+            .query(
+              "SELECT COUNT(*) c FROM audit_log WHERE action = 'market_sizing_analysis.scope_changed' AND target = ?",
+            )
+            .get("e2e-stored-change-analysis#market-geography:domestic->global"),
+        ) as { c: number }
       ).c;
       if (g !== "global" || auditCount === 0) await new Promise((r) => setTimeout(r, 300));
     }
