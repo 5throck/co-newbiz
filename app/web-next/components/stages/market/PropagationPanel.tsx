@@ -319,13 +319,11 @@ export function PropagationPanel({
   analysisId,
   items,
   canAct,
-  legacyGeography = false,
   onRequestRerun,
 }: {
   analysisId: string | null;
   items: PropagationItem[] | null | undefined;
   canAct: boolean;
-  legacyGeography?: boolean;
   onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string }) => void;
 }) {
   const t = useTranslations("stages.s1.propagationPanel");
@@ -339,27 +337,13 @@ export function PropagationPanel({
     setCurrent(items ?? []);
   }, [items]);
 
-  async function rerun(id: string) {
+  function rerun(id: string) {
     if (!analysisId) return;
-    // D-17: a legacy analysis confirms geography through the modal popup,
-    // carrying the propagation item id into the submit payload; stored geography
-    // keeps the direct POST path.
-    if (legacyGeography) {
-      onRequestRerun?.(analysisId, { propagationItemId: id });
-      return;
-    }
-    setBusyId(id);
+    // Every single-analysis rerun goes through the shared modal (geography step
+    // included), carrying the propagation item id into the submit payload. The
+    // server marks the item rerun_started; refreshOverview() after submit updates it.
     setError(null);
-    try {
-      await api.post(`/api/market-overview/analyses/${encodeURIComponent(analysisId)}/rerun`, {
-        propagation_item_id: id,
-      });
-      setCurrent((cur) => cur.map((i) => (i.id === id ? { ...i, state: "rerun_started", last_error: null } : i)));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("requestFailed"));
-    } finally {
-      setBusyId(null);
-    }
+    onRequestRerun?.(analysisId, { propagationItemId: id });
   }
 
   async function dismiss(id: string) {
@@ -393,7 +377,7 @@ export function PropagationPanel({
       }}
       onCancelDismiss={() => setDismissCandidate(null)}
       onReasonChange={setDismissReason}
-      onRerun={(id) => void rerun(id)}
+      onRerun={rerun}
       onDismiss={(id) => void dismiss(id)}
       title={t("title")}
       actionNeededLabel={t("actionNeeded")}

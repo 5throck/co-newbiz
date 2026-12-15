@@ -17,7 +17,6 @@ export function useSizingReport({
   analysisId,
   versionNo,
   onAddLinked,
-  legacyGeography = false,
   onRequestRerun,
 }: {
   detail: IndustryDetail;
@@ -26,7 +25,6 @@ export function useSizingReport({
   analysisId: string | null;
   versionNo: number | null;
   onAddLinked?: () => void;
-  legacyGeography?: boolean;
   onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string }) => void;
 }) {
   const t = useTranslations("stages.s1.useSizingReport");
@@ -45,7 +43,6 @@ export function useSizingReport({
     | "risk"
     | "validate"
   >("overview");
-  const [rerunStarted, setRerunStarted] = useState(false);
   const [rerunError, setRerunError] = useState<string | null>(null);
   // ADR-0126 — 가치사슬 연계 제안 승인 (analyst+). 승인 시 structural hop으로
   // 등록되고 산업 상세를 다시 불러와 링크 테이블·제안 목록을 갱신한다. 부모가
@@ -215,7 +212,6 @@ export function useSizingReport({
     proj2030Total,
     canCurate,
     onAddLinked,
-    legacyGeography,
     onRequestRerun,
     view,
     retiringLinkId,
@@ -233,11 +229,9 @@ export function useSizingReport({
     legacyAssigning,
     assignLegacyRelation,
     detail,
-    rerunStarted,
     analysisId,
     versionNo,
     setRerunError,
-    setRerunStarted,
     rerunError,
     stepSummaries,
     reload,

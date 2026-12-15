@@ -1,5 +1,6 @@
 // Linked-industry queue selection and payload helpers (design
-// 2026-12-15-s1-new-analysis-geography-value-chain-design D-1..D-12).
+// 2026-12-15-s1-new-analysis-geography-value-chain-design D-1..D-12; rerun
+// geography step revision 2026-12-15-s1-region-total-label-and-rerun-geography-design D-3..D-7).
 // Pure, React-free module — unit tested by tests/unit/link-analysis-queue.test.ts.
 import { KO_DATA } from "./ko-data-values.ts";
 
@@ -16,6 +17,7 @@ export const MAX_QUEUE_SELECTIONS = 5;
 
 export type MarketGeographyValue = "domestic" | "global";
 export type LinkModalStep = "geography" | "candidates";
+export type RerunGeographyMode = "inherit" | "declare" | "change";
 
 export function isQueueableRelation(r: string): r is LinkedRelation {
   return (LINKED_RELATIONS as readonly string[]).includes(r);
@@ -24,13 +26,14 @@ export function isQueueableRelation(r: string): r is LinkedRelation {
 /**
  * New analysis (rerunAnalysisId === null) never uses the geography step — the
  * form already confirmed the geography and the modal opens at "candidates".
- * Re-analysis opens at "geography" only for a legacy row (storedGeography null).
+ * Re-analysis always opens at "geography" (stored value preselected, legacy
+ * NULL left empty and required) so the scope can be kept or changed (D-3).
  */
 export function initialLinkModalStep(
   rerunAnalysisId: string | null,
-  storedGeography: MarketGeographyValue | null,
+  _storedGeography: MarketGeographyValue | null,
 ): LinkModalStep {
-  if (rerunAnalysisId !== null && storedGeography === null) return "geography";
+  if (rerunAnalysisId !== null) return "geography";
   return "candidates";
 }
 
@@ -39,9 +42,59 @@ export function canSubmitNewAnalysisForm(name: string, geography: "" | MarketGeo
   return name.trim().length > 0 && geography !== "";
 }
 
-/** Legacy rerun geography step "다음" gate. */
+/** 1단계 선택 게이트(신규·공통): 범위 선택 필수. */
 export function canProceedFromGeographyStep(geo: "" | MarketGeographyValue): boolean {
   return geo !== "";
+}
+
+/** 저장 범위와 다른 범위를 고른 경우(변경 모드)인가. */
+export function isRerunGeographyChange(
+  chosen: "" | MarketGeographyValue,
+  stored: MarketGeographyValue | null,
+): boolean {
+  return chosen !== "" && stored !== null && chosen !== stored;
+}
+
+/** 재분석 1단계 `다음` 게이트: 범위 선택 + (변경 모드이면) 사유 비어 있지 않음. */
+export function canProceedFromRerunGeographyStep(
+  chosen: "" | MarketGeographyValue,
+  stored: MarketGeographyValue | null,
+  reason: string,
+): boolean {
+  if (!canProceedFromGeographyStep(chosen)) return false;
+  if (isRerunGeographyChange(chosen, stored)) return reason.trim() !== "";
+  return true;
+}
+
+export type RerunGeographyRequest =
+  | { ok: false; reason: "geography_required" | "reason_required" }
+  | { ok: true; mode: RerunGeographyMode; payload: Record<string, unknown> };
+
+/** 재분석 본문 지리 필드를 단일 규칙으로 만든다(D-7). */
+export function resolveRerunGeographyRequest(input: {
+  chosen: "" | MarketGeographyValue;
+  stored: MarketGeographyValue | null;
+  reason: string;
+}): RerunGeographyRequest {
+  const { chosen, stored, reason } = input;
+  if (chosen === "") return { ok: false, reason: "geography_required" };
+  if (stored === null) {
+    return { ok: true, mode: "declare", payload: { market_geography: chosen } };
+  }
+  if (chosen === stored) {
+    return { ok: true, mode: "inherit", payload: {} };
+  }
+  const trimmed = reason.trim();
+  if (trimmed === "") return { ok: false, reason: "reason_required" };
+  return {
+    ok: true,
+    mode: "change",
+    payload: {
+      market_geography_change: chosen,
+      confirm_scope_change: true,
+      reason: trimmed,
+    },
+  };
 }
 
 export interface QueueCandidate {

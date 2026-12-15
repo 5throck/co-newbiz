@@ -83,7 +83,7 @@ export function RegionScenarioTable({ matrix }: { matrix: SizingMatrix }) {
             </tr>
           ))}
           <tr className="row-selected">
-            <td className="font-semibold">{t("global")}</td>
+            <td className="font-semibold">{t("total")}</td>
             {SCENARIOS_META.map((s, i) => (
               <td key={s.key} className="tabular-nums font-semibold">
                 {r3(globals[i]).toFixed(2)}
@@ -225,7 +225,7 @@ export function YearlyShareTable({ matrix }: { matrix: SizingMatrix }) {
             </tr>
           ))}
           <tr className="row-selected">
-            <td className="font-semibold">{t("globalTotalMarket")}</td>
+            <td className="font-semibold">{t("totalMarket")}</td>
             {years.map((year, y) => (
               <td key={year} className="tabular-nums font-semibold">
                 {totals[y].toFixed(2)}

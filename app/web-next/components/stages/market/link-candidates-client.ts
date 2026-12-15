@@ -26,7 +26,7 @@ export interface LinkModalState {
   industryId: string | null; // 목록 lookup에서 얻은 산업 id (레거시 참조 사전 확인·폐기용)
   step: LinkModalStep;
   candidatesLoaded: boolean; // 후보 조회 시작 여부(1회만 조회)
-  storedGeography: MarketGeographyValue | null; // 재분석 저장 범위(상속). null = 레거시 NULL·조회 실패·신규
+  storedGeography: MarketGeographyValue | null; // 재분석 저장 범위. null = 레거시 NULL·조회 실패·신규
   propagationItemId: string | null;
   candidates: RelatedCandidate[];
   industryKnown: boolean; // 대상이 산업 마스터에 등록되어 있는지
@@ -35,8 +35,10 @@ export interface LinkModalState {
   running: boolean;
   // 방법론 패널 P0 — 대체/보완 관계는 사슬 후보에서 분리해 "대체 위협"으로 표출한다.
   substitutes: Array<{ name_ko: string; relation: string; note: string | null }>;
-  /** 확정된/입력 중인 시장 범위. 신규: 폼에서 전달된 값. 레거시 재분석: 1단계 select 값. */
+  /** 확정된/입력 중인 시장 범위. 신규: 폼에서 전달된 값. 재분석: 1단계 select 값(저장 범위 미리 선택). */
   marketGeography: "" | MarketGeographyValue;
+  /** 재분석 1단계에서 저장 범위와 다른 범위를 고를 때 입력하는 변경 사유. */
+  geographyReason: string;
 }
 
 export const emptyLinkModal = (): LinkModalState => ({
@@ -55,6 +57,7 @@ export const emptyLinkModal = (): LinkModalState => ({
   running: false,
   substitutes: [],
   marketGeography: "",
+  geographyReason: "",
 });
 
 // ADR-0129 — 서버가 붙여준 linkSource/linkStatus로 "이미 등록된 활성 연계"

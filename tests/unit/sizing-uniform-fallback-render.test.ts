@@ -43,7 +43,14 @@ const FINDING = {
 
 describe("UniformFallbackNotice — 두 언어 모두 경고 배너로 그려진다", () => {
   test("ko — role=alert 배너, 공유 가중치·권역 수, 재분석 버튼", () => {
-    const html = render(createElement(UniformFallbackNotice, { finding: FINDING, analysisId: "an-1", canRerun: true }));
+    const html = render(
+      createElement(UniformFallbackNotice, {
+        finding: FINDING,
+        analysisId: "an-1",
+        canRerun: true,
+        onRequestRerun: () => {},
+      }),
+    );
     expect(html).toContain('data-testid="uniform-fallback-banner"');
     expect(html).toContain('role="alert"');
     expect(html).toContain("이 버전은 균등 폴백 산출물입니다");
@@ -57,7 +64,12 @@ describe("UniformFallbackNotice — 두 언어 모두 경고 배너로 그려진
 
   test("en — the same banner in English, same numbers", () => {
     const html = render(
-      createElement(UniformFallbackNotice, { finding: FINDING, analysisId: "an-1", canRerun: true }),
+      createElement(UniformFallbackNotice, {
+        finding: FINDING,
+        analysisId: "an-1",
+        canRerun: true,
+        onRequestRerun: () => {},
+      }),
       "en",
     );
     expect(html).toContain('data-testid="uniform-fallback-banner"');
@@ -68,12 +80,16 @@ describe("UniformFallbackNotice — 두 언어 모두 경고 배너로 그려진
     expect(html).toContain("Re-analyze");
   });
 
-  test("재분석 권한이 없으면 문장만 남고 버튼은 그리지 않는다", () => {
+  test("재분석 권한이 없거나 콜백이 없으면 문장만 남고 버튼은 그리지 않는다", () => {
     const html = render(
       createElement(UniformFallbackNotice, { finding: FINDING, analysisId: "an-1", canRerun: false }),
     );
     expect(html).toContain("분석에 사용하지 마세요");
     expect(html).not.toContain("<button");
+    const noCallback = render(
+      createElement(UniformFallbackNotice, { finding: FINDING, analysisId: "an-1", canRerun: true }),
+    );
+    expect(noCallback).not.toContain("<button");
   });
 });
 
@@ -92,6 +108,9 @@ describe("배너 배선 — 서버 필드 → 리포트 상단", () => {
     expect(banner).toBeGreaterThan(-1);
     // 배너는 리포트(배분 표·파이)보다 위에 있다 — 숫자를 읽기 전에 읽힌다.
     expect(report).toBeGreaterThan(banner);
+    // 직접 POST·legacyGeography 분기 없이 항상 공유 모달 콜백으로 간다.
+    expect(src).not.toContain("legacyGeography");
+    expect(src).not.toMatch(/api\.post\([\s\S]{0,200}?\/rerun/);
   });
 
   test("AnalysisDetail 버전 타입이 필드를 안다 — 화면이 조용히 undefined를 읽지 않는다", () => {

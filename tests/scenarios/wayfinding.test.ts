@@ -44,8 +44,9 @@ beforeAll(async () => {
         "INSERT INTO opportunity (id, name, status, attractiveness_score, synergy_score, created_by, created_at) VALUES (?, '두 번째 선별 기회', 'selected', 70, 66, ?, ?)",
         [SECOND, analystId, now],
       );
-      // S1 legacy rerun popup fixtures (design 2026-12-15 D-15/D-17):
-      // one analysis with NULL market_geography and one with a stored geography.
+      // S1 rerun geography fixtures (design 2026-12-15-s1-region-total-label-and-rerun-geography-design §5.3):
+      // one analysis with NULL market_geography, one stored-geography fixture kept
+      // unchanged, and a second stored-geography fixture changed to global with a reason.
       db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?, ?, ?, ?, ?)", [
         "e2e-legacy-market",
         null,
@@ -60,13 +61,24 @@ beforeAll(async () => {
         "E2E Stored Geography Industry",
         now,
       ]);
+      db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?, ?, ?, ?, ?)", [
+        "e2e-stored-change-market",
+        null,
+        "E2E 저장 범위 변경 시장 산업",
+        "E2E Stored Geography Change Industry",
+        now,
+      ]);
       db.run(
         "INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, completed_at, market_geography) VALUES (?, ?, 'completed', 0, '1.1.0', ?, ?, ?, NULL)",
         ["e2e-legacy-analysis", "e2e-legacy-market", analystId, now, now],
       );
       db.run(
-        "INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, completed_at, market_geography) VALUES (?, ?, 'completed', 0, '1.1.0', ?, ?, ?, 'global')",
+        "INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, completed_at, market_geography) VALUES (?, ?, 'completed', 0, '1.1.0', ?, ?, ?, 'domestic')",
         ["e2e-stored-analysis", "e2e-stored-market", analystId, now, now],
+      );
+      db.run(
+        "INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, completed_at, market_geography) VALUES (?, ?, 'completed', 0, '1.1.0', ?, ?, ?, 'domestic')",
+        ["e2e-stored-change-analysis", "e2e-stored-change-market", analystId, now, now],
       );
     },
   });
@@ -191,20 +203,142 @@ describe("R2-A wayfinding", () => {
     expect(audit.c).toBeGreaterThanOrEqual(1);
   }, 120_000);
 
-  test("stored-geography rerun skips the geography step", async () => {
+  test("stored-geography rerun opens at geography preselected; 다음 fetches candidates once and 이전 preserves them", async () => {
+    await visit(s.page, app, `/deals/${O}/s1`);
+    const storedRow = s.page.locator("tr", { hasText: "E2E 저장 범위 시장 산업" });
+    await storedRow.waitFor({ state: "visible", timeout: 30_000 });
+    let relatedCandidateRequests = 0;
+    const onRequest = (req: { url: () => string }) => {
+      if (req.url().includes("/api/market-overview/related-candidates")) relatedCandidateRequests++;
+    };
+    s.page.on("request", onRequest);
+    try {
+      await storedRow.getByRole("button", { name: "재분석", exact: true }).click();
+      const dialog = s.page.getByRole("dialog");
+      await dialog.waitFor({ state: "visible", timeout: 30_000 });
+      await dialog.getByText("현재 저장된 시장 범위는 국내(한국)입니다", { exact: false }).waitFor({
+        state: "visible",
+        timeout: 30_000,
+      });
+      const select = dialog.getByTestId("rerun-geography-selector").locator("select");
+      expect(await select.inputValue()).toBe("domestic");
+      expect(await dialog.getByTestId("rerun-geography-reason").count()).toBe(0);
+      expect(relatedCandidateRequests).toBe(0);
+      await dialog.getByRole("button", { name: "다음", exact: true }).click();
+      await dialog.getByText("2/2단계").waitFor({ state: "visible", timeout: 30_000 });
+      const deadline = Date.now() + 30_000;
+      while (Date.now() < deadline && relatedCandidateRequests === 0) await new Promise((r) => setTimeout(r, 100));
+      expect(relatedCandidateRequests).toBeGreaterThan(0);
+      // Wait for the candidate derivation (GET, then POST when empty) to finish before snapshotting.
+      await dialog
+        .getByText("연계 산업 후보를 도출하는 중입니다", { exact: false })
+        .waitFor({ state: "hidden", timeout: 30_000 })
+        .catch(() => {});
+      await new Promise((r) => setTimeout(r, 500));
+      const countAfterNext = relatedCandidateRequests;
+      await dialog.getByRole("button", { name: "이전", exact: true }).click();
+      await dialog.getByTestId("rerun-geography-selector").waitFor({ state: "visible", timeout: 30_000 });
+      expect(await dialog.getByTestId("rerun-geography-selector").locator("select").inputValue()).toBe("domestic");
+      expect(relatedCandidateRequests).toBe(countAfterNext);
+      await dialog.getByRole("button", { name: "다음", exact: true }).click();
+      await dialog.getByText("2/2단계").waitFor({ state: "visible", timeout: 30_000 });
+      await new Promise((r) => setTimeout(r, 500));
+      expect(relatedCandidateRequests).toBe(countAfterNext);
+      await dialog.getByRole("button", { name: "취소", exact: true }).click();
+    } finally {
+      s.page.off("request", onRequest);
+    }
+  }, 120_000);
+
+  test("stored-geography rerun kept unchanged inherits geography and records no scope change", async () => {
     await visit(s.page, app, `/deals/${O}/s1`);
     const storedRow = s.page.locator("tr", { hasText: "E2E 저장 범위 시장 산업" });
     await storedRow.waitFor({ state: "visible", timeout: 30_000 });
     await storedRow.getByRole("button", { name: "재분석", exact: true }).click();
     const dialog = s.page.getByRole("dialog");
     await dialog.waitFor({ state: "visible", timeout: 30_000 });
-    await dialog.getByRole("button", { name: "재분석 시작", exact: true }).waitFor({
+    await dialog.getByText("현재 저장된 시장 범위는 국내(한국)입니다", { exact: false }).waitFor({
       state: "visible",
       timeout: 30_000,
     });
-    expect(await dialog.getByTestId("rerun-geography-selector").count()).toBe(0);
-    expect(await dialog.getByText("2/2단계").count()).toBe(1);
-    await dialog.getByRole("button", { name: "취소", exact: true }).click();
+    await dialog.getByRole("button", { name: "다음", exact: true }).click();
+    await dialog.getByText("2/2단계").waitFor({ state: "visible", timeout: 30_000 });
+    await dialog.getByRole("button", { name: "재분석 시작", exact: true }).click();
+    const deadline = Date.now() + 30_000;
+    let rerunAudit = 0;
+    while (Date.now() < deadline && rerunAudit === 0) {
+      rerunAudit = app.readDb((d) =>
+        d
+          .query("SELECT COUNT(*) c FROM audit_log WHERE action = 'market_sizing_analysis.rerun' AND target = ?")
+          .get("e2e-stored-analysis"),
+      ).c;
+      if (rerunAudit === 0) await new Promise((r) => setTimeout(r, 300));
+    }
+    expect(rerunAudit).toBeGreaterThanOrEqual(1);
+    const row = app.readDb((d) =>
+      d.query("SELECT market_geography AS g FROM market_sizing_analysis WHERE id = ?").get("e2e-stored-analysis"),
+    ) as { g: string | null };
+    expect(row.g).toBe("domestic");
+    const scopeChanged = app.readDb((d) =>
+      d
+        .query(
+          "SELECT COUNT(*) c FROM audit_log WHERE action = 'market_sizing_analysis.scope_changed' AND target LIKE ?",
+        )
+        .get("e2e-stored-analysis#market-geography:%"),
+    ) as { c: number };
+    expect(scopeChanged.c).toBe(0);
+  }, 120_000);
+
+  test("stored-geography change requires a reason and records the scope change audit", async () => {
+    await visit(s.page, app, `/deals/${O}/s1`);
+    const storedRow = s.page.locator("tr", { hasText: "E2E 저장 범위 변경 시장 산업" });
+    await storedRow.waitFor({ state: "visible", timeout: 30_000 });
+    await storedRow.getByRole("button", { name: "재분석", exact: true }).click();
+    const dialog = s.page.getByRole("dialog");
+    await dialog.waitFor({ state: "visible", timeout: 30_000 });
+    const select = dialog.getByTestId("rerun-geography-selector").locator("select");
+    expect(await select.inputValue()).toBe("domestic");
+    await select.selectOption("global");
+    await dialog
+      .getByText("저장된 시장 범위(국내(한국))와 다른 범위(국외(세계))로 변경합니다", { exact: false })
+      .waitFor({
+        state: "visible",
+        timeout: 30_000,
+      });
+    const reason = dialog.locator("#rerun-geography-reason");
+    await reason.waitFor({ state: "visible", timeout: 30_000 });
+    expect(
+      await dialog.getByText("시장 범위를 변경하려면 사유를 입력해야 합니다.", { exact: false }).count(),
+    ).toBeGreaterThanOrEqual(1);
+    const next = dialog.getByRole("button", { name: "다음", exact: true });
+    expect(await next.isDisabled()).toBe(true);
+    await reason.fill("국외 시장 확대 검토");
+    expect(await next.isDisabled()).toBe(false);
+    await next.click();
+    await dialog.getByText("2/2단계").waitFor({ state: "visible", timeout: 30_000 });
+    expect(await dialog.getByTestId("scope-change-notice").count()).toBe(1);
+    await dialog.getByRole("button", { name: "재분석 시작", exact: true }).click();
+    const deadline = Date.now() + 30_000;
+    let g: string | null = null;
+    let auditCount = 0;
+    while (Date.now() < deadline && (g !== "global" || auditCount === 0)) {
+      const row = app.readDb((d) =>
+        d
+          .query("SELECT market_geography AS g FROM market_sizing_analysis WHERE id = ?")
+          .get("e2e-stored-change-analysis"),
+      ) as { g: string | null };
+      g = row.g;
+      auditCount = app.readDb((d) =>
+        d
+          .query(
+            "SELECT COUNT(*) c FROM audit_log WHERE action = 'market_sizing_analysis.scope_changed' AND target = ?",
+          )
+          .get("e2e-stored-change-analysis#market-geography:domestic->global"),
+      ).c;
+      if (g !== "global" || auditCount === 0) await new Promise((r) => setTimeout(r, 300));
+    }
+    expect(g).toBe("global");
+    expect(auditCount).toBeGreaterThanOrEqual(1);
   }, 120_000);
 
   test("S1, S2, S3 and the opportunity detail each offer a breadcrumb back to the board", async () => {

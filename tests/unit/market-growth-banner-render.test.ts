@@ -51,8 +51,6 @@ const noop = () => {};
 const action = (over: Record<string, unknown> = {}) => ({
   rerunStarted: false,
   canCurate: true,
-  onRerun: noop,
-  legacyGeography: false,
   onRequestRerun: noop,
   ...over,
 });
@@ -60,8 +58,6 @@ const card = (over: Record<string, unknown> = {}) => ({
   showCta: true,
   rerunStarted: false,
   canCurate: true,
-  onRerun: noop,
-  legacyGeography: false,
   onRequestRerun: noop,
   rerunError: null,
   ...over,
@@ -225,13 +221,16 @@ describe("mount seams — superseded banner + reference chip (design 2026-11-13 
     expect(src).toContain("Math.abs(gap)<CONVERGENCE_GOAL_PCT");
     expect(src).not.toContain("Math.abs(gap)<20");
   });
-  test("D-17 rerun wiring threads legacyGeography/onRequestRerun to the growth CTA", () => {
-    expect(src).toContain("legacyGeography");
+  test("all growth rerun CTAs route through onRequestRerun with no direct POST or legacyGeography branch", () => {
+    expect(src).not.toContain("legacyGeography");
+    expect(src).not.toContain("directRerunHandler");
+    expect(src).not.toMatch(/api\.post\([\s\S]{0,200}?\/rerun/);
     expect(src).toContain("onRequestRerun");
     const views = normSrc(
       readFileSync(new URL(`${WEB}/components/stages/market/GrowthBannerViews.tsx`, import.meta.url), "utf8"),
     );
-    expect(views).toContain("legacyGeography");
+    expect(views).not.toContain("legacyGeography");
+    expect(views).not.toContain("onRerun");
     expect(views).toContain("onRequestRerun");
   });
   test("the escalation apply path is gone from the panel (read-only history only)", () => {
