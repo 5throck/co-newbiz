@@ -345,10 +345,11 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
     // prior path would yield 0 — 8.7 can only come from the recorded reference.
     expect(matrix.consistency.topDownCagr).toBe(8.7);
     // Single-source pinning: the primary source's own stated CAGR is the only input.
-    expect(matrix.consistency.tolerance).toContain(
-      "탑다운 컨센서스는 primary 출처(스텁 리서치 기관 전망)의 발표 CAGR — 같은 출처 단일 입력",
-    );
-    expect(matrix.consistency.tolerance).toContain("내부 정합성 확인으로만 사용(독립 검증 아님)");
+    // ADR-0228 D-5: the persisted note is the short caveat (source/CAGR basis live in
+    // consistency.source and the reference chip) and carries a stable toleranceKind.
+    expect(matrix.consistency.tolerance).toBe("같은 출처 단일 입력 · 내부 정합성 확인용(독립 검증 아님)");
+    expect((matrix.consistency as { toleranceKind?: string }).toleranceKind).toBe("same_source");
+    expect(matrix.consistency.tolerance).not.toContain("스텁 리서치 기관 전망");
     // The tracked LLM prior queries are not burned: step-5 consensus AND the
     // step 5-B forecast ask (both reuse the same recorded reference) are skipped.
     const prompts = llmStub.prompts.join("\n");
@@ -1051,14 +1052,14 @@ describe("resolveTopDownConsensus — step 5 우선순위(기록 참조 > LLM �
   // fails TopDownConsensusSource assignability (runtime unchanged).
   const ref: TopDownConsensusSource = { source_label: "Gartner 전망", captured_from: "user", external_cagr_pct: 8.74 };
 
-  test("기록 참조가 있으면 external_cagr_pct(%)를 소수 1자리로 쓰고 출처 확인 노트를 돌려준다", () => {
+  test("기록 참조가 있으면 external_cagr_pct(%)를 소수 2자리로 쓰고 짧은 주의 노트를 돌려준다", () => {
     const td = resolveTopDownConsensus({ externalReference: ref, llmCagrFrac: null });
-    expect(td.topDownCagr).toBe(8.7);
-    expect(td.summaryLabel).toBe("8.70% (기록된 외부 참조)");
-    // design 2026-11-13 §3.3c — user 참조 문구: 사람이 기록한 외부 참조, 출처 확인됨.
-    expect(td.toleranceNote).toBe(
-      "탑다운 컨센서스는 사람이 기록한 외부 참조(Gartner 전망) — 원문 출처 확인됨. 내부 정합성 확인으로만 사용(독립 검증 아님).",
-    );
+    expect(td.topDownCagr).toBe(8.74);
+    expect(td.cagrBasis).toBe("stated");
+    expect(td.summaryLabel).toBe("8.74% (기록된 외부 참조)");
+    // ADR-0228 D-5 — short source-free caveat; origin/label are carried by td.source and the chip.
+    expect(td.toleranceNote).toBe("같은 출처 단일 입력 · 내부 정합성 확인용(독립 검증 아님)");
+    expect(td.toleranceKind).toBe("same_source");
     expect(td.pendingInputs).toEqual(["컨센서스 원문 출처 주기적 재확인"]);
   });
 
@@ -1066,9 +1067,8 @@ describe("resolveTopDownConsensus — step 5 우선순위(기록 참조 > LLM �
     const td = resolveTopDownConsensus({ externalReference: null, llmCagrFrac: 0.08 });
     expect(td.topDownCagr).toBe(8);
     expect(td.summaryLabel).toBe("8.00%");
-    expect(td.toleranceNote).toBe(
-      "탑다운 컨센서스는 LLM 지식 기반 추정 — 원문 출처 확인 전. 내부 정합성 확인으로만 사용(독립 검증 아님).",
-    );
+    expect(td.toleranceNote).toBe("LLM 지식 기반 추정 · 원문 확인 전 · 내부 정합성 확인용(독립 검증 아님)");
+    expect(td.toleranceKind).toBe("llm_prior");
     expect(td.pendingInputs).toEqual(["컨센서스 CAGR의 원문 출처 확인"]);
   });
 
@@ -1086,6 +1086,32 @@ describe("resolveTopDownConsensus — step 5 우선순위(기록 참조 > LLM �
     const td = resolveTopDownConsensus({ externalReference: { ...ref, external_cagr_pct: 0 }, llmCagrFrac: null });
     expect(td.topDownCagr).toBe(0);
     expect(td.toleranceNote).toContain("탑다운 컨센서스 미입력");
+    expect(td.toleranceKind).toBe("not_entered");
+  });
+
+  test("stated CAGR NULL(미기재)이고 크기가 있으면 함의 CAGR을 쓰되 cagrBasis=implied로 산출값을 표시한다 (ADR-0228 D-2)", () => {
+    const td = resolveTopDownConsensus({
+      externalReference: {
+        ...ref,
+        external_cagr_pct: null,
+        base_year: 2026,
+        base_size_b: 304.73,
+        target_year: 2035,
+        external_size_b: 594.97,
+      },
+      llmCagrFrac: null,
+    });
+    // (594.97 / 304.73) ^ (1/9) - 1 = 7.72% — derived from the sizes, flagged implied.
+    expect(td.topDownCagr).toBe(7.72);
+    expect(td.cagrBasis).toBe("implied");
+    expect(td.toleranceKind).toBe("same_source");
+  });
+
+  test("stated CAGR NULL이고 크기도 없으면 컨센서스로 쓰지 않는다 (0이 아닌 미기재)", () => {
+    const td = resolveTopDownConsensus({ externalReference: { ...ref, external_cagr_pct: null }, llmCagrFrac: null });
+    expect(td.topDownCagr).toBe(0);
+    expect(td.cagrBasis).toBeUndefined();
+    expect(td.toleranceKind).toBe("not_entered");
   });
 });
 

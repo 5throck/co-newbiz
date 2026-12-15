@@ -131,6 +131,8 @@ import {
   isCalibrationTriggered,
   relativeCagrGapPct,
   resolveExternalReference,
+  effectiveReferenceCagr,
+  roundCagrPct,
   retiredExternalSources,
   isRetiredSource,
   EXCLUSION_NOISE_BAND_PCT,
@@ -1013,13 +1015,31 @@ export interface TopDownConsensusSource {
   /** 기록 계열 — toleranceNote 문구와 R9 origin 표기가 이 값별로 갈린다
    *  (design 2026-11-13 §3.3c: llm_prior가 "user"로 오표기되던 결함 수정). */
   captured_from: "user" | "web_research" | "llm_prior";
-  external_cagr_pct: number;
+  /** Stated CAGR in percent; NULL = not stated (ADR-0228) — the implied CAGR is
+   *  then derived from the optional size fields below, never read as 0. */
+  external_cagr_pct: number | null;
+  target_year?: number;
+  external_size_b?: number | null;
+  base_year?: number | null;
+  base_size_b?: number | null;
 }
 
+// Short, source-free caveats persisted as consistency.tolerance (ADR-0228 D-5):
+// the source label, origin and CAGR basis live in consistency.source and the
+// reference chip, so the note keeps only what those lack.
+const TOLERANCE_CAVEAT = {
+  same_source: "같은 출처 단일 입력 · 내부 정합성 확인용(독립 검증 아님)",
+  unverified_extract: "웹 발췌 값 · 원문 확인 전 · 내부 정합성 확인용(독립 검증 아님)",
+  llm_prior: "LLM 지식 기반 추정 · 원문 확인 전 · 내부 정합성 확인용(독립 검증 아님)",
+} as const;
+
 export interface TopDownConsensus {
-  topDownCagr: number; // % 단위(예: 8.0) — 미입력이면 0(UI가 '미입력'으로 표시)
+  topDownCagr: number; // % 단위, 소수 2자리(예: 7.73) — 미입력이면 0(UI가 '미입력'으로 표시)
+  /** Basis of topDownCagr when it came from a recorded reference (implied = derived from sizes). */
+  cagrBasis?: "stated" | "implied";
   summaryLabel: string; // step-5 summary의 컨센서스 표기
   toleranceNote: string; // consistency.tolerance 노트
+  toleranceKind: "same_source" | "unverified_extract" | "llm_prior" | "not_entered";
   pendingInputs: string[];
   /** R9 (v1.3.0) — 컨센서스 기원 표기 (선택): 기록 참조=user, 웹 검색 추출=
    *  web_research, LLM 선험=llm_prior. 값이 없으면(미입력) 생략. */
@@ -1045,40 +1065,39 @@ export function resolveTopDownConsensus(input: {
     sizeB?: number;
   } | null;
 }): TopDownConsensus {
-  const ref = input.externalReference && input.externalReference.external_cagr_pct > 0 ? input.externalReference : null;
+  const refCagr = input.externalReference
+    ? effectiveReferenceCagr({ ...input.externalReference, target_year: input.externalReference.target_year ?? 0 })
+    : null;
+  const ref = input.externalReference && refCagr && refCagr.cagrPct !== null ? input.externalReference : null;
   const fc =
     !ref && input.forecast && Number.isFinite(input.forecast.cagrPct) && input.forecast.cagrPct !== 0
       ? input.forecast
       : null;
   if (fc) {
-    const topDownCagr = Math.round(fc.cagrPct * 10) / 10;
+    const topDownCagr = roundCagrPct(fc.cagrPct);
     const basis = fc.basis === "size" ? `${fc.targetYear} $${(fc.sizeB ?? 0).toFixed(2)}B → 2026 anchor` : "CAGR";
     return {
       topDownCagr,
       summaryLabel: `${formatPct(topDownCagr, { unit: "percent" })} (${fc.sourceLabel}, ${basis})`,
-      toleranceNote: `탑다운 컨센서스는 아래 외부 전망과 같은 출처(${fc.sourceLabel}, ${basis}) — 원문 확인 필요. 내부 정합성 확인으로만 사용(독립 검증 아님).`,
+      toleranceNote: TOLERANCE_CAVEAT.same_source,
+      toleranceKind: "same_source",
       pendingInputs: ["외부 전망 원문·시장 정의 일치 여부 확인"],
       source: { label: fc.sourceLabel, ...(fc.sourceUrl ? { url: fc.sourceUrl } : {}), origin: fc.origin },
     };
   }
   if (ref) {
     // 기록 참조 경로 — external_cagr_pct는 이미 % 단위(LLM 경로의 분수 × 100과 동일 값).
-    // captured_from별 출처 문구 (design 2026-11-13-calibration-loop-convergence
-    // §3.3c): 파이프라인 자동 저장분(llm_prior)까지 "사람이 기록한 외부 참조"로
-    // 오표기하던 결함을 고친다. llm_prior는 출처 검증 전이므로 provenance 절도
-    // "미확인"으로 갈린다. 공통 접미사는 모든 경로에서 동일하게 유지한다.
-    const topDownCagr = Math.round(ref.external_cagr_pct * 10) / 10;
-    const lead =
-      ref.captured_from === "user"
-        ? "사람이 기록한 외부 참조"
-        : ref.captured_from === "web_research"
-          ? "웹 검색으로 입수한 참조"
-          : "파이프라인이 저장한 LLM 선험 참조(검증 필요)";
-    const provenance = ref.captured_from === "llm_prior" ? "원문 출처 미확인" : "원문 출처 확인됨";
+    // 발표 CAGR이 없으면(NULL) 기준·목표 규모에서 산출한 함의 CAGR을 쓰되 cagrBasis로
+    // 산출값임을 표시한다(ADR-0228 D-2). 출처·기원은 consistency.source와 칩이 보여주므로
+    // 노트는 짧은 주의 문구만 남긴다(D-5); llm_prior 기원만 원문 미확인 문구로 갈린다.
+    const topDownCagr = roundCagrPct(refCagr?.cagrPct ?? 0);
+    const refKind = ref.captured_from === "llm_prior" ? "llm_prior" : "same_source";
     return {
       topDownCagr,
+      ...(refCagr && refCagr.basis !== "none" ? { cagrBasis: refCagr.basis } : {}),
       summaryLabel: `${formatPct(topDownCagr, { unit: "percent" })} (기록된 외부 참조)`,
-      toleranceNote: `탑다운 컨센서스는 ${lead}(${ref.source_label}) — ${provenance}. 내부 정합성 확인으로만 사용(독립 검증 아님).`,
+      toleranceNote: TOLERANCE_CAVEAT[refKind],
+      toleranceKind: refKind,
       pendingInputs: ["컨센서스 원문 출처 주기적 재확인"],
       source: {
         label: ref.source_label,
@@ -1091,11 +1110,12 @@ export function resolveTopDownConsensus(input: {
   // 검증을 통과한 값만 여기에 도달하며 스니펫은 미검증 출처임을 노트에 명시한다.
   const web = input.webExtraction && input.webExtraction.cagrPct > 0 ? input.webExtraction : null;
   if (web) {
-    const topDownCagr = Math.round(web.cagrPct * 10) / 10;
+    const topDownCagr = roundCagrPct(web.cagrPct);
     return {
       topDownCagr,
       summaryLabel: `${formatPct(topDownCagr, { unit: "percent" })} (웹 검색 추출)`,
-      toleranceNote: `탑다운 컨센서스는 웹 검색 발췌에서 추출한 값(${web.sourceLabel}) — 원문 확인 전. 내부 정합성 확인으로만 사용(독립 검증 아님).`,
+      toleranceNote: TOLERANCE_CAVEAT.unverified_extract,
+      toleranceKind: "unverified_extract",
       pendingInputs: ["컨센서스 원문 출처 확인 (웹 검색 발췌 기반)"],
       source: { label: web.sourceLabel, url: web.sourceUrl, origin: "web_research" },
     };
@@ -1103,14 +1123,15 @@ export function resolveTopDownConsensus(input: {
   // LLM 선험 경로(기존 동작 유지) — 분수(0.08)를 %(8.0)로 환산한다.
   const topDownCagr =
     typeof input.llmCagrFrac === "number" && input.llmCagrFrac > 0 && input.llmCagrFrac < 1
-      ? Math.round(input.llmCagrFrac * 1000) / 10
+      ? roundCagrPct(input.llmCagrFrac * 100)
       : 0;
   return {
     topDownCagr,
     summaryLabel: topDownCagr > 0 ? formatPct(topDownCagr, { unit: "percent" }) : "미입수",
+    toleranceKind: topDownCagr > 0 ? "llm_prior" : "not_entered",
     toleranceNote:
       topDownCagr > 0
-        ? "탑다운 컨센서스는 LLM 지식 기반 추정 — 원문 출처 확인 전. 내부 정합성 확인으로만 사용(독립 검증 아님)."
+        ? TOLERANCE_CAVEAT.llm_prior
         : "탑다운 컨센서스 미입력 — 보정 루프에서 외부 참조를 기록하면 재분석 때 컨센서스로 사용됩니다. 내부 정합성 확인으로만 사용(독립 검증 아님).",
     pendingInputs:
       topDownCagr > 0 ? ["컨센서스 CAGR의 원문 출처 확인"] : ["보정 루프에서 외부 참조로 탑다운 컨센서스 CAGR 기록"],
@@ -2955,6 +2976,10 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     appliedWaivers.push({ ...uniformWaiverOf(refWaiver), scope: "reference_conflict" });
     externalReference = null;
   }
+  // Usable reference CAGR: the stated value, else the implied CAGR from the
+  // reference's own base/target sizes (read-time derivation, never persisted as
+  // stated — ADR-0228 D-2). NULL when neither exists, so no `> 0` sentinel checks.
+  const externalRefCagrPct = externalReference ? effectiveReferenceCagr(externalReference).cagrPct : null;
   // Sources a person retired in the calibration loop — never auto-picked again
   // (web search or LLM prior); only a person can re-record one.
   const retiredSources = retiredExternalSources(db, analysis.industry_id);
@@ -2969,22 +2994,21 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
   let sweepInject: CalibrationSweepInject | null = null;
   const sweepGap =
     previousGapPct ??
-    (previousOurCagrPct !== null && externalReference
-      ? relativeCagrGapPct(previousOurCagrPct, externalReference.external_cagr_pct)
+    (previousOurCagrPct !== null && externalRefCagrPct !== null
+      ? relativeCagrGapPct(previousOurCagrPct, externalRefCagrPct)
       : null);
   if (
     sweepGap !== null &&
     sweepGap >= CONVERGENCE_GOAL_PCT &&
     acceptedDrivers.length > 0 &&
-    externalReference &&
-    externalReference.external_cagr_pct > 0 &&
+    externalRefCagrPct !== null &&
     previousOurCagrPct !== null
   ) {
     const sweepView = runCalibrationSweep(db, {
       industryId: analysis.industry_id,
       ourCagrPct: previousOurCagrPct,
-      externalCagrPct: externalReference.external_cagr_pct,
-      externalSourceLabel: externalReference.source_label,
+      externalCagrPct: externalRefCagrPct,
+      externalSourceLabel: externalReference?.source_label ?? "",
       drivers: acceptedDrivers.map((d) => ({
         driver: d.driver,
         direction: d.direction,
@@ -3007,7 +3031,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
   }
   const calibrationConstraints = buildCalibrationConstraints({
     industry,
-    externalCagrPct: externalReference ? externalReference.external_cagr_pct : null,
+    externalCagrPct: externalRefCagrPct,
     previousGapPct,
     acceptedDrivers: acceptedDrivers,
     sweepView: sweepInject,
@@ -4717,22 +4741,24 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       const extSize = typeof ref.external_size_b === "number" && ref.external_size_b > 0 ? ref.external_size_b : null;
       const rawSize = hasBase ? (ref.base_size_b as number) : extSize;
       const rawYear = hasBase ? (ref.base_year as number) : ref.target_year;
+      const statedRefCagr =
+        typeof ref.external_cagr_pct === "number" && ref.external_cagr_pct > 0 ? ref.external_cagr_pct : null;
       let cagrFraction: number | null = null;
       if (hasBase) {
-        if (ref.external_cagr_pct > 0) cagrFraction = ref.external_cagr_pct / 100;
+        if (statedRefCagr !== null) cagrFraction = statedRefCagr / 100;
         else if (extSize !== null && ref.target_year > (ref.base_year as number)) {
           cagrFraction =
             (extSize / (ref.base_size_b as number)) ** (1 / (ref.target_year - (ref.base_year as number))) - 1;
         }
-      } else if (extSize !== null && ref.external_cagr_pct > 0) {
-        cagrFraction = ref.external_cagr_pct / 100;
+      } else if (extSize !== null && statedRefCagr !== null) {
+        cagrFraction = statedRefCagr / 100;
       }
       const refCoherence = checkReferenceCoherence({
         baseYear: ref.base_year ?? null,
         baseSizeB: ref.base_size_b ?? null,
         externalSizeB: ref.external_size_b ?? null,
         targetYear: ref.target_year,
-        externalCagrPct: ref.external_cagr_pct > 0 ? ref.external_cagr_pct : null,
+        externalCagrPct: statedRefCagr,
       });
       const futureSizes: Array<{ year: number; sizeB: number }> = [];
       if (hasBase && extSize !== null && ref.target_year > 2026) {
@@ -5796,7 +5822,12 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
             source_label: sourceLabel,
             source_url: externalForecastSourceUrl ?? null,
             target_year: targetYear,
-            external_cagr_pct: externalCagrFrac ? Math.round(externalCagrFrac * 1000) / 10 : 0,
+            // NULL when the source stated no CAGR — never the 0 sentinel (ADR-0228 D-1);
+            // 2-decimal percent so 7.73 is stored as 7.73, not 7.7 (D-3).
+            external_cagr_pct:
+              typeof externalCagrFrac === "number" && externalCagrFrac > 0
+                ? roundCagrPct(externalCagrFrac * 100)
+                : null,
             external_size_b: externalSize,
             market_geography: marketGeography,
             base_year: selectedPrimary.raw.year,
@@ -5832,16 +5863,18 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       }
     }
     const topDownFrac = statedCP !== null ? statedCP : twoPointImplied;
-    const topDownCagr = topDownFrac !== null ? Math.round(topDownFrac * 1000) / 10 : 0;
+    const topDownCagr = topDownFrac !== null ? roundCagrPct(topDownFrac * 100) : 0;
     const td: TopDownConsensus = {
       topDownCagr,
+      ...(topDownFrac !== null ? { cagrBasis: statedCP !== null ? ("stated" as const) : ("implied" as const) } : {}),
+      toleranceKind: topDownFrac !== null ? "same_source" : "not_entered",
       summaryLabel:
         topDownFrac !== null
-          ? `${topDownCagr.toFixed(1)}% (${selectedPrimary.label}${statedCP === null ? ", 두 점 함의 CAGR" : ""})`
+          ? `${topDownCagr.toFixed(2)}% (${selectedPrimary.label}${statedCP === null ? ", 두 점 함의 CAGR" : ""})`
           : "미입력",
       toleranceNote:
         topDownFrac !== null
-          ? `탑다운 컨센서스는 primary 출처(${selectedPrimary.label})의 ${statedCP === null ? "두 점 함의 CAGR" : "발표 CAGR"} — 같은 출처 단일 입력. 내부 정합성 확인으로만 사용(독립 검증 아님).`
+          ? TOLERANCE_CAVEAT.same_source
           : "탑다운 컨센서스 미입력 — primary가 CAGR·두 점 정보를 제공하지 않았습니다(다른 출처로 채우지 않음).",
       pendingInputs: topDownFrac !== null ? ["primary 출처 성장률 원문 확인"] : ["primary 출처 전망 보완"],
       ...(topDownFrac !== null
@@ -5885,7 +5918,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         yearIndex,
       );
       const ourCagrPct = toCagrPct(bottomUpCagr);
-      const externalCagrPct = externalCagrFrac != null ? Math.round(externalCagrFrac * 1000) / 10 : null;
+      const externalCagrPct = externalCagrFrac != null ? roundCagrPct(externalCagrFrac * 100) : null;
       // D-26 horizon rule: a growth gap is computed only when the primary's
       // horizon equals our period T (4 years); otherwise record horizon_mismatch
       // and carry no numeric gap.
@@ -6652,6 +6685,9 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         ...bottomUpCagrFields,
         topDownCagr,
         tolerance: consistencyToleranceText,
+        // Domestic simplification keeps its own free-text note, so no kind.
+        ...(marketGeography === "domestic" ? {} : { toleranceKind: td.toleranceKind }),
+        ...(td.cagrBasis ? { topDownCagrBasis: td.cagrBasis } : {}),
         ...(td.source ? { source: td.source } : {}),
         ...(preSaveWarnings.length > 0 ? { warnings: preSaveWarnings } : {}),
       },
@@ -6723,13 +6759,13 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     if (
       (worseningExclusion || overshootExclusion) &&
       externalReference &&
-      externalReference.external_cagr_pct > 0 &&
+      externalRefCagrPct !== null &&
       acceptedDrivers.length > 0 &&
       typeof calibration?.ourCagrPct === "number"
     ) {
       const { baselineFeasibleRatio, sampleCount, ranked } = rankExclusionCandidates({
         ourCagrPct: calibration.ourCagrPct,
-        externalCagrPct: externalReference.external_cagr_pct,
+        externalCagrPct: externalRefCagrPct,
         drivers: acceptedDrivers.map((d) => ({
           driver: d.driver,
           direction: d.direction,

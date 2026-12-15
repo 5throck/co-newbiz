@@ -22,7 +22,13 @@ import {
   referenceNewerThanVersion,
   rerunCtaMode,
 } from "../../../lib/market-reference-staleness.ts";
-import { GrowthStalenessCard, ReferenceChip, RerunAction } from "./GrowthBannerViews.tsx";
+import {
+  ConsensusCaveat,
+  GrowthStalenessCard,
+  ReferenceChip,
+  RerunAction,
+  type ReferenceCagrBasis,
+} from "./GrowthBannerViews.tsx";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { StoredCagrValue } from "./StoredCagrValue.tsx";
@@ -48,7 +54,11 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
     source_label: string;
     source_url: string | null;
     target_year: number;
-    external_cagr_pct: number;
+    /** Stated CAGR; null = not stated (ADR-0228) -- never rendered as 0. */
+    external_cagr_pct: number | null;
+    /** Usable CAGR and its basis; `implied` is derived from the sizes and shown as computed. */
+    effective_cagr_pct?: number | null;
+    cagr_basis?: ReferenceCagrBasis;
     external_size_b: number | null;
     captured_from: string;
     created_at: string;
@@ -75,6 +85,16 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
       .catch(() => {});
   }, [detail.industry.id, referenceRefresh]);
   const referenceNewer = referenceNewerThanVersion(reference?.created_at, detail.versions[0]?.created_at);
+  const chip = reference ? (
+    <ReferenceChip
+      sourceLabel={reference.source_label}
+      sourceUrl={reference.source_url}
+      targetYear={reference.target_year}
+      cagr={reference}
+      capturedFrom={reference.captured_from}
+      createdAt={reference.created_at}
+    />
+  ) : null;
   // C1b (design 2026-11-13 §3.3b) — 표시 버전이 폐기된 참조를 인용: 유효 참조
   // 없음(폐기로 reference=null) + 최신 행 폐기 + 표시 버전이 폐기 시각 이전
   // (폐기 이후 버전은 폴백 사다리로 재산출되므로 제외).
@@ -186,20 +206,20 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
             </p>
             <ConsistencyChart matrix={matrix} />
             <ForecastConsistencyWarning warnings={matrix.consistency.warnings} />
-            <p className="sizing-note-list mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-              {matrix.consistency.tolerance}
-            </p>
-            {/* 3a (design 2026-11-13 §3.3a) — 컨센서스 참조 칩: 표시 topDownCagr의
-                출처를 노출한다. 데이터는 위 live GET(reference)에 이미 있다. */}
-            {reference && (
-              <ReferenceChip
-                sourceLabel={reference.source_label}
-                sourceUrl={reference.source_url}
-                targetYear={reference.target_year}
-                externalCagrPct={reference.external_cagr_pct}
-                capturedFrom={reference.captured_from}
-                createdAt={reference.created_at}
-              />
+            {/* Compact consensus block (ADR-0228 D-5): line 1 = the reference chip (source
+                label linked, origin, year, CAGR with basis, record date); line 2 = a short
+                caveat that keeps only what the chip lacks. Versions stored before the
+                toleranceKind field keep their stored note, rendered above the chip as before. */}
+            {matrix.consistency.toleranceKind ? (
+              <>
+                {chip}
+                <ConsensusCaveat kind={matrix.consistency.toleranceKind} legacyNote={matrix.consistency.tolerance} />
+              </>
+            ) : (
+              <>
+                <ConsensusCaveat kind={undefined} legacyNote={matrix.consistency.tolerance} />
+                {chip}
+              </>
             )}
             {referenceNewer && (
               <GrowthStalenessCard

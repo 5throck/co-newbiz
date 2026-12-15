@@ -11,6 +11,7 @@ import { api, ApiError } from "../../../lib/api.ts";
 import { formatPct } from "../../../lib/format.ts";
 import { useTranslations } from "next-intl";
 import { SupersedeReferenceButton } from "./SupersedeReferenceButton.tsx";
+import { useReferenceCagrLabel } from "./GrowthBannerViews.tsx";
 import { EscalationSection } from "./CalibrationEscalation.tsx";
 import { CalibrationProposals } from "./CalibrationProposals.tsx";
 import { PreCorrectionNotice, hasCorrections } from "./PreCorrectionNotice.tsx";
@@ -39,6 +40,7 @@ export function CalibrationPanel({
   const t = useTranslations("stages.s1.calibrationPanel");
   const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
+  const cagrLabel = useReferenceCagrLabel();
   const { me } = useAuth();
   const canCurate = canWriteBusiness(me?.role);
   const [proposals, setProposals] = useState<CalibrationProposalRow[]>([]);
@@ -210,8 +212,8 @@ export function CalibrationPanel({
       <div className="mb-2">
         {reference ? (
           <p className="mb-1 text-[length:var(--fs-caption)]">
-            {t("externalReference")} <strong>{reference.source_label}</strong> — CAGR{" "}
-            {formatPct(reference.external_cagr_pct, { unit: "percent" })} @{reference.target_year}
+            {t("externalReference")} <strong>{reference.source_label}</strong> — CAGR {cagrLabel(reference)} @
+            {reference.target_year}
             {tc("year")}
             {reference.external_size_b ? ` · $${reference.external_size_b.toFixed(2)}B` : ""}
             {reference.market_geography === "domestic" || reference.market_geography === "global"
@@ -233,7 +235,7 @@ export function CalibrationPanel({
                     source_label: reference.source_label,
                     source_url: reference.source_url ?? "",
                     target_year: String(reference.target_year),
-                    external_cagr_pct: String(reference.external_cagr_pct),
+                    external_cagr_pct: reference.external_cagr_pct != null ? String(reference.external_cagr_pct) : "",
                     external_size_b: reference.external_size_b ? String(reference.external_size_b) : "",
                     market_geography:
                       reference.market_geography === "domestic" || reference.market_geography === "global"

@@ -21,7 +21,7 @@ counterpart: backup-restore.md
 
 ## 2. 백업 — 시점
 
-- **모든 마이그레이션 직전** (ADR-0014) — "최근에"가 아니라 "직전"에. 마이그레이션 `0223`(`s1_source_domain`)도 해당한다.
+- **모든 마이그레이션 직전** (ADR-0014) — "최근에"가 아니라 "직전"에. 마이그레이션 `0223`(`s1_source_domain`)과 `0224`(`market_external_reference.external_cagr_pct` NULL 허용 테이블 재작성 — 행이 바뀌지 않아도 먼저 백업)도 해당한다.
 - **매일** (`docs/governance/ops-cadence.md`의 주기 테이블, Stage 5 자동화 행).
 - 라이브 데이터에 의미 있는 영향 반경을 갖는 모든 작업 전 — S1~S12 데모 체인 정리 같은 수동 데이터 정리(운영 매뉴얼 3.5절)도 포함한다. 정리 스크립트는 `--backup-dir`로 자체 `sqlite3 .backup` 스냅샷을 받을 수 있다. 2026-12-15 라이브 정리에는 `db/backups/co-newbiz.sqlite.2026-12-15T10-07-27-977Z.bak`을 썼다.
 
@@ -33,6 +33,15 @@ counterpart: backup-restore.md
 4. 헬스 체크 실행(API 서버가 시작되고 `/api/health`가 응답하는지 확인, 마이그레이션된 스키마에 대해 `bun test` 통과 확인).
 5. **롤백이 필요한 경우**: `bun scripts/co-newbiz/restore.ts <2단계에서 만든 백업>`. 마이그레이션 이전 상태를 복원하고 검증합니다.
 6. 되돌릴 수 없는 마이그레이션(`@reversible: false`)은 3단계 이전에 release-engineer + dba 공동 서명 필요 — 기본 검토보다 높은 기준.
+
+### 3.1 마이그레이션 0224 + 외부 CAGR 정리(ADR-0228) — 병합 후 순서
+
+1. **백업**: `bun scripts/co-newbiz/backup.ts --db-path <live.sqlite> --backup-dir <dir>` (Docker: `--backup-dir /backups`).
+2. **마이그레이션**: `bun scripts/co-newbiz/newbiz.ts db:migrate`. 0224는 S1 파이프라인이 이 테이블에 동시에 쓰므로 `BEGIN IMMEDIATE … COMMIT` 안에서 테이블을 다시 만듭니다. 실행 중인 S1 분석이 없을 때 적용하는 편이 좋습니다.
+3. **확인**: `GET /api/health` 200, `PRAGMA foreign_key_check` 결과 없음, `external_cagr_pct`의 `notnull = 0`, 행 수가 적용 전과 같음.
+4. **새 코드 배포**(NULL을 이해하는 저장·조회·화면).
+5. **정리 모의 실행**: `bun scripts/co-newbiz/backfill-external-cagr-null.ts --dry-run` 후 건수를 검토합니다.
+6. **정리 적용**: `bun scripts/co-newbiz/backfill-external-cagr-null.ts --apply --db-path <live.sqlite> --backup-dir <dir>`. `--apply`(와 `--rollback <manifest> --apply`)는 두 경로를 모두 명시해야 실행되며, Docker에서는 `--backup-dir /backups`가 필요합니다. 스크립트가 자체 백업과 되돌리기 목록을 남깁니다.
 
 ## 4. 리허설 로그
 

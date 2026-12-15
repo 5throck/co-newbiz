@@ -281,11 +281,11 @@ describe("resolveTopDownConsensus — 우선순위(기록 참조 > 웹 추출 > 
       llmCagrFrac: 0.09,
       webExtraction: { cagrPct: 7.2, sourceLabel: "웹 출처", sourceUrl: "https://example.com/w" },
     });
-    expect(td.topDownCagr).toBe(8.7);
-    // design 2026-11-13 §3.3c — the note leads with the per-captured_from
-    // phrase (no raw captured_from interpolation); origin follows captured_from.
-    expect(td.toleranceNote).toContain("사람이 기록한 외부 참조(Gartner 전망)");
-    expect(td.toleranceNote).toContain("원문 출처 확인됨");
+    expect(td.topDownCagr).toBe(8.74);
+    // ADR-0228 D-5 — the note is the short source-free caveat; the label and
+    // origin are carried by td.source (and rendered by the reference chip).
+    expect(td.toleranceNote).toBe("같은 출처 단일 입력 · 내부 정합성 확인용(독립 검증 아님)");
+    expect(td.toleranceNote).not.toContain("Gartner 전망");
     expect(td.source).toEqual({ label: "Gartner 전망", url: "https://example.com/gartner", origin: "user" });
   });
 
@@ -294,12 +294,12 @@ describe("resolveTopDownConsensus — 우선순위(기록 참조 > 웹 추출 > 
       externalReference: { ...ref, captured_from: "llm_prior" as const },
       llmCagrFrac: null,
     });
-    expect(td.topDownCagr).toBe(8.7);
-    expect(td.toleranceNote).toContain("파이프라인이 저장한 LLM 선험 참조(검증 필요)(Gartner 전망)");
-    expect(td.toleranceNote).toContain("원문 출처 미확인");
-    expect(td.toleranceNote).toContain("내부 정합성 확인으로만 사용(독립 검증 아님)");
+    expect(td.topDownCagr).toBe(8.74);
+    // llm_prior records keep the unverified-source caveat (kind llm_prior), still source-free.
+    expect(td.toleranceKind).toBe("llm_prior");
+    expect(td.toleranceNote).toBe("LLM 지식 기반 추정 · 원문 확인 전 · 내부 정합성 확인용(독립 검증 아님)");
     expect(td.toleranceNote).not.toContain("사람이 기록한");
-    expect(td.summaryLabel).toBe("8.70% (기록된 외부 참조)");
+    expect(td.summaryLabel).toBe("8.74% (기록된 외부 참조)");
     expect(td.source).toEqual({ label: "Gartner 전망", url: "https://example.com/gartner", origin: "llm_prior" });
   });
 
@@ -308,8 +308,7 @@ describe("resolveTopDownConsensus — 우선순위(기록 참조 > 웹 추출 > 
       externalReference: { ...ref, captured_from: "web_research" as const, source_url: null },
       llmCagrFrac: null,
     });
-    expect(td.toleranceNote).toContain("웹 검색으로 입수한 참조(Gartner 전망)");
-    expect(td.toleranceNote).toContain("원문 출처 확인됨");
+    expect(td.toleranceNote).toBe("같은 출처 단일 입력 · 내부 정합성 확인용(독립 검증 아님)");
     expect(td.source).toEqual({ label: "Gartner 전망", origin: "web_research" });
   });
 
@@ -319,10 +318,10 @@ describe("resolveTopDownConsensus — 우선순위(기록 참조 > 웹 추출 > 
       llmCagrFrac: 0.09,
       webExtraction: { cagrPct: 7.26, sourceLabel: "웹 출처", sourceUrl: "https://example.com/w" },
     });
-    expect(td.topDownCagr).toBe(7.3);
-    expect(td.summaryLabel).toBe("7.30% (웹 검색 추출)");
-    expect(td.toleranceNote).toContain("웹 검색 발췌에서 추출한 값(웹 출처)");
-    expect(td.toleranceNote).toContain("원문 확인 전");
+    expect(td.topDownCagr).toBe(7.26);
+    expect(td.summaryLabel).toBe("7.26% (웹 검색 추출)");
+    expect(td.toleranceKind).toBe("unverified_extract");
+    expect(td.toleranceNote).toBe("웹 발췌 값 · 원문 확인 전 · 내부 정합성 확인용(독립 검증 아님)");
     expect(td.source).toEqual({ label: "웹 출처", url: "https://example.com/w", origin: "web_research" });
   });
 
@@ -334,9 +333,7 @@ describe("resolveTopDownConsensus — 우선순위(기록 참조 > 웹 추출 > 
     });
     expect(td.topDownCagr).toBe(8);
     expect(td.summaryLabel).toBe("8.00%");
-    expect(td.toleranceNote).toBe(
-      "탑다운 컨센서스는 LLM 지식 기반 추정 — 원문 출처 확인 전. 내부 정합성 확인으로만 사용(독립 검증 아님).",
-    );
+    expect(td.toleranceNote).toBe("LLM 지식 기반 추정 · 원문 확인 전 · 내부 정합성 확인용(독립 검증 아님)");
     expect(td.source).toEqual({ label: "글로벌 기관 전망 평균", origin: "llm_prior" });
   });
 
@@ -551,8 +548,9 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       url: SOURCES[0].url,
       origin: "web_research",
     });
-    expect(matrix.consistency.tolerance).toContain("primary 출처(글로벌 리서치 전망 리포트)의 발표 CAGR");
-    expect(matrix.consistency.tolerance).toContain("같은 출처 단일 입력");
+    // ADR-0228 D-5 — short caveat + kind; the label stays in consistency.source.
+    expect(matrix.consistency.tolerance).toBe("같은 출처 단일 입력 · 내부 정합성 확인용(독립 검증 아님)");
+    expect((matrix.consistency as { toleranceKind?: string }).toleranceKind).toBe("same_source");
     // The removed LLM-prior consensus query never fires.
     expect(llmStub.prompts.join("\n")).not.toContain("공개된 시장 성장률 컨센서스");
     // 컨센서스는 consistency.source로만 표기되고 별도 저장하지 않는다(설계: R9 표기 중복 방지).

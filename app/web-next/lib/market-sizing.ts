@@ -699,6 +699,13 @@ export interface SizingMatrix {
     bottomUpCagrLegs?: SizingCagrLeg[];
     topDownCagr: number;
     tolerance: string;
+    /** Which standard caveat `tolerance` stands for (ADR-0228 D-5). Present on
+     *  versions stored from 2026-12-15; the UI renders the catalog caveat for it
+     *  and shows the legacy `tolerance` text as-is when it is absent. */
+    toleranceKind?: "same_source" | "unverified_extract" | "llm_prior" | "not_entered";
+    /** Basis of `topDownCagr`: `stated` = the source's own CAGR; `implied` =
+     *  derived from two sizes (shown as computed). Absent when not entered. */
+    topDownCagrBasis?: "stated" | "implied";
     source?: { label: string; url?: string; origin: "user" | "web_research" | "llm_prior" };
     /** Typed consistency warnings (R-13). */
     warnings?: ConsistencyWarning[];

@@ -56,7 +56,9 @@ export interface ExternalReferenceRow {
   source_label: string;
   source_url: string | null;
   target_year: number;
-  external_cagr_pct: number;
+  /** Stated CAGR in percent units, 2 decimals. NULL = the source did not state
+   *  one (migration 0224, ADR-0228) — never the legacy 0 sentinel. */
+  external_cagr_pct: number | null;
   external_size_b: number | null;
   captured_from: "user" | "web_research" | "llm_prior";
   created_by: string;
@@ -72,7 +74,49 @@ export interface ExternalReferenceRow {
   base_size_b?: number | null;
 }
 
+/** Where a reference's usable CAGR comes from: `stated` = the source's own
+ *  figure; `implied` = derived from base/target sizes at read time (never
+ *  persisted as stated); `none` = neither is available ("not stated"). */
+export type ReferenceCagrBasis = "stated" | "implied" | "none";
+
+export interface EffectiveReferenceCagr {
+  cagrPct: number | null;
+  basis: ReferenceCagrBasis;
+}
+
+/** 2-decimal percent rounding shared by storage, read-time derivation and the
+ *  top-down consensus (ADR-0228 D-3): 7.73 stays 7.73, never 7.7. */
+export function roundCagrPct(pct: number): number {
+  return Math.round(pct * 100) / 100;
+}
+
+/** Effective reference CAGR in percent: the stated value when positive, else
+ *  the implied CAGR from (base_year, base_size_b) → (target_year,
+ *  external_size_b), else none. Pure; the implied value is a read-time
+ *  derivation and is never written back as a stated CAGR. */
+export function effectiveReferenceCagr(row: {
+  external_cagr_pct?: number | null;
+  external_size_b?: number | null;
+  base_year?: number | null;
+  base_size_b?: number | null;
+  target_year: number;
+}): EffectiveReferenceCagr {
+  const stated = row.external_cagr_pct;
+  if (typeof stated === "number" && Number.isFinite(stated) && stated > 0) {
+    return { cagrPct: stated, basis: "stated" };
+  }
+  const { base_year: by, base_size_b: bs, external_size_b: es, target_year: ty } = row;
+  if (typeof by === "number" && typeof bs === "number" && bs > 0 && typeof es === "number" && es > 0 && ty > by) {
+    const implied = ((es / bs) ** (1 / (ty - by)) - 1) * 100;
+    if (Number.isFinite(implied) && implied > 0) return { cagrPct: roundCagrPct(implied), basis: "implied" };
+  }
+  return { cagrPct: null, basis: "none" };
+}
+
 export interface ExternalReferenceView extends Omit<ExternalReferenceRow, "market_geography"> {
+  /** Usable CAGR (percent) and its basis — `implied` must be shown as computed. */
+  effective_cagr_pct: number | null;
+  cagr_basis: ReferenceCagrBasis;
   /** Stored NULL geography presented as "unspecified" (never read as domestic). */
   market_geography: MarketGeography | "unspecified" | null;
   base_year: number | null;
@@ -93,6 +137,7 @@ export function deriveReferenceView(row: ExternalReferenceRow): ExternalReferenc
   const baseSize = typeof row.base_size_b === "number" ? row.base_size_b : null;
   const extSize = typeof row.external_size_b === "number" ? row.external_size_b : null;
   const extCagr = typeof row.external_cagr_pct === "number" ? row.external_cagr_pct : null;
+  const effective = effectiveReferenceCagr(row);
   const missingFields = legacyIncompleteReferenceFields(row);
   const legacyIncomplete = isLegacyIncompleteReference(row);
   const coherence = checkReferenceCoherence({
@@ -131,6 +176,8 @@ export function deriveReferenceView(row: ExternalReferenceRow): ExternalReferenc
   if (coherence.applicable && !coherence.coherent && !reason) reason = "reference_incoherent";
   return {
     ...row,
+    effective_cagr_pct: effective.cagrPct,
+    cagr_basis: effective.basis,
     market_geography: geography,
     base_year: baseYear,
     base_size_b: baseSize,
@@ -148,7 +195,8 @@ export type ExternalReferenceValidation =
         source_label: string;
         source_url: string | null;
         target_year: number;
-        external_cagr_pct: number;
+        /** NULL when the caller stated no (positive) CAGR — never the 0 sentinel. */
+        external_cagr_pct: number | null;
         external_size_b: number | null;
         market_geography: MarketGeography;
         base_year: number | null;
@@ -232,7 +280,7 @@ export function validateExternalReferenceInput(body: unknown): ExternalReference
   const targetYear = Math.round(b.target_year);
 
   const cagrRaw = b.external_cagr_pct;
-  let cagr = 0;
+  let cagr: number | null = null;
   if (cagrRaw !== undefined && cagrRaw !== null) {
     if (typeof cagrRaw !== "number" || !Number.isFinite(cagrRaw) || cagrRaw < 0) {
       return {
@@ -242,7 +290,9 @@ export function validateExternalReferenceInput(body: unknown): ExternalReference
         message: "external_cagr_pct must be a non-negative number.",
       };
     }
-    cagr = cagrRaw;
+    // A zero/omitted CAGR means "not stated" — stored as NULL; positive input is
+    // kept at 2 decimals (ADR-0228 D-3).
+    cagr = cagrRaw > 0 ? roundCagrPct(cagrRaw) : null;
   }
   const extSizeRaw = b.external_size_b;
   let extSize: number | null = null;
@@ -265,7 +315,7 @@ export function validateExternalReferenceInput(body: unknown): ExternalReference
     }
     baseSize = baseSizeRaw;
   }
-  if (!(cagr > 0) && extSize === null && baseSize === null) {
+  if (cagr === null && extSize === null && baseSize === null) {
     return {
       ok: false,
       status: 400,
@@ -297,7 +347,7 @@ export function validateExternalReferenceInput(body: unknown): ExternalReference
     baseSizeB: baseSize,
     externalSizeB: extSize,
     targetYear,
-    externalCagrPct: cagr > 0 ? cagr : null,
+    externalCagrPct: cagr,
   });
   if (coherence.applicable && !coherence.coherent) {
     return {
@@ -543,7 +593,8 @@ export function appendExternalReference(
     source_label: string;
     source_url?: string | null;
     target_year: number;
-    external_cagr_pct: number;
+    /** NULL = the source stated no CAGR; callers must not pass 0 as a sentinel. */
+    external_cagr_pct: number | null;
     external_size_b?: number | null;
     captured_from: "user" | "web_research" | "llm_prior";
     created_by: string;
@@ -572,7 +623,9 @@ export function appendExternalReference(
       input.source_label,
       input.source_url ?? null,
       input.target_year,
-      input.external_cagr_pct,
+      typeof input.external_cagr_pct === "number" && input.external_cagr_pct > 0
+        ? roundCagrPct(input.external_cagr_pct)
+        : null,
       input.external_size_b ?? null,
       input.captured_from,
       input.created_by,
