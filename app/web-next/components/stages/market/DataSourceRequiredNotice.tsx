@@ -6,33 +6,13 @@
 //    report entirely so no fabricated/incomplete matrix is rendered.
 //  - "retained": a grounded prior version remains while the latest attempt needs
 //    data — banner above the still-valid report.
-// The required-materials checklist, external-reference registration form and the
-// rerun action are shared by both modes. The rerun action delegates to the existing
-// shared rerun path (geography confirmation popup included); no direct /rerun POST
-// lives here.
+// The external-reference registration form (which captures every required
+// material) and the rerun action are shared by both modes. The rerun action
+// delegates to the existing shared rerun path (geography confirmation popup
+// included); no direct /rerun POST lives here.
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { api, ApiError } from "../../../lib/api.ts";
-import type { REQUIRED_MATERIAL_FIELDS } from "../../../lib/s1-grounding.ts";
-
-type ChecklistKey =
-  | "checklistScope"
-  | "checklistBaseYear"
-  | "checklistBaseSize"
-  | "checklistCagr"
-  | "checklistSourceLabel"
-  | "checklistSourceUrl"
-  | "checklistDefinition";
-
-const CHECKLIST: ReadonlyArray<{ field: (typeof REQUIRED_MATERIAL_FIELDS)[number]; key: ChecklistKey }> = [
-  { field: "market_scope", key: "checklistScope" },
-  { field: "base_year", key: "checklistBaseYear" },
-  { field: "base_size_b", key: "checklistBaseSize" },
-  { field: "cagr", key: "checklistCagr" },
-  { field: "source_label", key: "checklistSourceLabel" },
-  { field: "source_url", key: "checklistSourceUrl" },
-  { field: "market_definition_evidence", key: "checklistDefinition" },
-];
 
 type RefGeography = "" | "domestic" | "global";
 
@@ -152,12 +132,7 @@ export function DataSourceRequiredNotice({
         <p className="mt-0 mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("noVersionBumped")}</p>
       </div>
 
-      <h3 className="text-[length:var(--fs-body)] mt-2 mb-1">{t("checklistTitle")}</h3>
-      <ul className="sizing-note-list" aria-label={t("checklistTitle")}>
-        {CHECKLIST.map((item) => (
-          <li key={item.field}>{t(item.key)}</li>
-        ))}
-      </ul>
+      <p className="mt-2 mb-1 text-[length:var(--fs-caption)]">{t("guidance")}</p>
 
       {canCurate && (
         <>

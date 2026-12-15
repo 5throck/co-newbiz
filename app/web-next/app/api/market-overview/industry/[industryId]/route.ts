@@ -607,7 +607,10 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       inOpps.params,
     );
     const inScopes = inClause(scopeIds);
-    const synergyIds = selectIds(`SELECT id FROM synergy_analysis WHERE opportunity_id IN ${inOpps.sql}`, inOpps.params);
+    const synergyIds = selectIds(
+      `SELECT id FROM synergy_analysis WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
     const inSynergies = inClause(synergyIds);
     const stepIds = selectIds(
       `SELECT id FROM entity_establishment_step WHERE opportunity_id IN ${inOpps.sql}`,
@@ -768,7 +771,11 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       `DELETE FROM opportunity_target_scope WHERE opportunity_id IN ${inOpps.sql}`,
       inOpps.params,
     );
-    cascade("synergy_version", `DELETE FROM synergy_version WHERE analysis_id IN ${inSynergies.sql}`, inSynergies.params);
+    cascade(
+      "synergy_version",
+      `DELETE FROM synergy_version WHERE analysis_id IN ${inSynergies.sql}`,
+      inSynergies.params,
+    );
     cascade(
       "synergy_linkage_item",
       `DELETE FROM synergy_linkage_item WHERE analysis_id IN ${inSynergies.sql}`,
@@ -812,7 +819,11 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       `DELETE FROM greenfield_assessment WHERE opportunity_id IN ${inOpps.sql}`,
       inOpps.params,
     );
-    cascade("investment_decision", `DELETE FROM investment_decision WHERE opportunity_id IN ${inOpps.sql}`, inOpps.params);
+    cascade(
+      "investment_decision",
+      `DELETE FROM investment_decision WHERE opportunity_id IN ${inOpps.sql}`,
+      inOpps.params,
+    );
     cascade("portfolio_entry", `DELETE FROM portfolio_entry WHERE opportunity_id IN ${inOpps.sql}`, inOpps.params);
     cascade(
       "opportunity_sketch_version",
