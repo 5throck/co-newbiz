@@ -43,6 +43,7 @@
         "scripts/dev-sync.ts",
         "scripts/generate-skill-graph.ts",
         "scripts/handbook/check-authoring.ts",
+        "scripts/handbook/check-external-links.ts",
         "scripts/lib/audit-fail-hint.ts",
         "scripts/lib/ssrf.ts",
         "scripts/helpers/pm-md-parser.ts",
