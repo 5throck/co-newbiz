@@ -102,6 +102,10 @@ export const ROUTE_TABLE: readonly RouteEntry[] = [
     load: () => import("../../app/api/market-overview/industry/[industryId]/route.ts"),
   },
   {
+    pattern: "/api/market-overview/industry/:industryId/external-reference",
+    load: () => import("../../app/api/market-overview/industry/[industryId]/external-reference/route.ts"),
+  },
+  {
     pattern: "/api/market-overview/industry/:industryId/chain-links",
     load: () => import("../../app/api/market-overview/industry/[industryId]/chain-links/route.ts"),
   },
@@ -372,6 +376,8 @@ export const HUMAN_ONLY_ROUTES: readonly HumanOnlyRule[] = [
   { method: "POST", pattern: "/api/projects/:id/pmi/kickoff" },
   { method: "POST", pattern: "/api/opportunities/:id/synergy-confirm" },
   { method: "DELETE", pattern: "/api/opportunities/:id/synergy-confirm" },
+  // ADR-0227: retiring a recorded external reference changes the basis of the next analysis; a person's act (the web UI click).
+  { method: "DELETE", pattern: "/api/market-overview/industry/:industryId/external-reference" },
   { method: "POST", pattern: "/api/brownfield/:oppId/targets/:targetId/rerank" },
   // ADR-0200: Short List promotion and accepting rule verdicts as human verdicts are person's acts (the confirm route A6 is gone).
   { method: "POST", pattern: "/api/brownfield/:oppId/targets/:targetId/shortlist" },

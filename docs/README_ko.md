@@ -78,6 +78,10 @@ lang_reason: source-material
   [`designs/2026-12-15-mcp-industry-ksic-update-design.md`](designs/2026-12-15-mcp-industry-ksic-update-design.md) 및
   [`adr/0226-s1-industry-ksic-partial-update-and-mcp-tool.md`](adr/0226-s1-industry-ksic-partial-update-and-mcp-tool.md)
   (바꿀 필드만 전송; `ksic_code` 생략 시 유지, `null`/빈 문자열은 해제; 새 `update_market_industry` 도구; 스키마 변경 없음)
+- **사용자 제공 시장 자료 출처 등록 MCP 도구** — 설계 **구현 (2026-12-15)**; ADR-0227 **Accepted (2026-12-15, 구현 2026-12-15)** —
+  [`designs/2026-12-15-mcp-record-market-external-reference-design.md`](designs/2026-12-15-mcp-record-market-external-reference-design.md) 및
+  [`adr/0227-mcp-record-market-external-reference.md`](adr/0227-mcp-record-market-external-reference.md)
+  (새 `record_market_external_reference` 도구가 외부 참조 `PUT`을 감싼다; 호출한 사용자의 참조로 기록한 뒤 `rerun_market_analysis`; 폐기는 열지 않음; 스키마 변경 없음)
 - **권역 조정 비고와 전역 4-B/5-B 표시 후속** — 설계 **구현 (2026-12-15)** —
   [`designs/2026-12-15-s1-region-adjustment-notes-display-design.md`](designs/2026-12-15-s1-region-adjustment-notes-display-design.md)
   (반복되는 주요 조정 조항을 표 아래 공통 비고 행으로 통합) 및

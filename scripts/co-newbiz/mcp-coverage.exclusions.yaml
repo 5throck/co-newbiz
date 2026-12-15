@@ -184,6 +184,10 @@ exclusions:
     kind: route
     route: "DELETE /api/opportunities/{}/synergy-confirm"
     reason: Withdrawing a human confirmation is a human act.
+  - id: external-reference-retire
+    kind: route
+    route: "DELETE /api/market-overview/industry/{}/external-reference"
+    reason: Retiring a recorded external reference changes the basis of the next analysis and is a person's act behind an explicit click (ADR-0227); an agent registers references but never retires them.
   - id: target-rerank
     kind: route
     route: "POST /api/brownfield/{}/targets/{}/rerank"

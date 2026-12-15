@@ -117,6 +117,10 @@ For project identity and standards start at
   [`designs/2026-12-15-mcp-industry-ksic-update-design.md`](designs/2026-12-15-mcp-industry-ksic-update-design.md) and
   [`adr/0226-s1-industry-ksic-partial-update-and-mcp-tool.md`](adr/0226-s1-industry-ksic-partial-update-and-mcp-tool.md)
   (send only the fields to change; omitted `ksic_code` preserves, `null`/empty clears; new `update_market_industry` tool; no schema change)
+- **MCP tool to register a user-supplied market source** — design **implemented (2026-12-15)**; ADR-0227 **Accepted (2026-12-15, implemented 2026-12-15)** —
+  [`designs/2026-12-15-mcp-record-market-external-reference-design.md`](designs/2026-12-15-mcp-record-market-external-reference-design.md) and
+  [`adr/0227-mcp-record-market-external-reference.md`](adr/0227-mcp-record-market-external-reference.md)
+  (new `record_market_external_reference` tool wraps the external-reference `PUT`; recorded as the calling user's reference, then `rerun_market_analysis`; retirement not exposed; no schema change)
 - **Region adjustment notes and the global 4-B/5-B display follow-up** — designs **implemented (2026-12-15)** —
   [`designs/2026-12-15-s1-region-adjustment-notes-display-design.md`](designs/2026-12-15-s1-region-adjustment-notes-display-design.md)
   (repeated key-adjustment clauses collapse into one shared notes row) and the

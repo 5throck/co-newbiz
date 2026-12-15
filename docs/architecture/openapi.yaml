@@ -7142,6 +7142,16 @@ paths:
     put:
       operationId: setMarketExternalReference
       summary: "Record/refresh the external growth reference with a mandatory source label and market_geography (400 source_required / market_geography_required / invalid_market_geography). Accepts target_year > 2026, external_size_b, external_cagr_pct, optional base_year (1900-2026, <= target_year; 400 invalid_base_year) and base_size_b (400 invalid_base_size); requires size or CAGR basis (400 size_or_cagr_required); own-coherence check returns 422 reference_incoherent with gapPpPerYear/tolerancePp; 201 {reference}. Analyst+."
+      description: >-
+        The stored row carries `captured_from = "user"` and `created_by` = the calling user, and the
+        write is audited as `market_external_reference.set` with target `<industryId>@<via>`
+        (`ui`, `api` or `mcp`). `source_url`, when present, must start with `http://` or `https://`
+        (400 `invalid_source_url`); `source_label` is capped at 300 characters (400
+        `source_label_too_long`) and `source_url` at 2048 (400 `source_url_too_long`). The MCP tool
+        `record_market_external_reference` (ADR-0227) wraps this route: the record is a
+        human-recorded reference attributed to the calling user, and the caller's next step is
+        `rerun_market_analysis`. The supersede `DELETE` below is human-only (refused by the MCP in-process
+        port) and not exposed as an MCP tool.
       tags:
         - Analysis
       responses:
