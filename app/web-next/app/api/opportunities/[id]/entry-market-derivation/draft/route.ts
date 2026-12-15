@@ -40,6 +40,7 @@ import {
   type EntryMarketStep,
 } from "../../../../../../lib/entry-market.ts";
 import { extractSizingVersionScope } from "../../../../../../lib/anchor-scope.ts";
+import { classifyStoredVersionGrounding } from "../../../../../../lib/s1-grounding.ts";
 import {
   readSizingAnchorTotal,
   readSizingGrowthCell,
@@ -477,10 +478,16 @@ function readLinkedDraftContext(db: ReturnType<typeof getDb>, opportunityId: str
   const select = () =>
     db
       .query(
-        "SELECT o.sizing_analysis_id AS analysisId, o.sizing_version_id AS versionId, mv.payload AS payload, a.industry_id AS industryId FROM opportunity o LEFT JOIN market_sizing_version mv ON mv.id = o.sizing_version_id LEFT JOIN market_sizing_analysis a ON a.id = COALESCE(mv.analysis_id, o.sizing_analysis_id) WHERE o.id = ?",
+        "SELECT o.sizing_analysis_id AS analysisId, o.sizing_version_id AS versionId, mv.payload AS payload, mv.invalidated_at AS invalidatedAt, a.industry_id AS industryId FROM opportunity o LEFT JOIN market_sizing_version mv ON mv.id = o.sizing_version_id LEFT JOIN market_sizing_analysis a ON a.id = COALESCE(mv.analysis_id, o.sizing_analysis_id) WHERE o.id = ?",
       )
       .get(opportunityId) as
-      | { analysisId: string | null; versionId: string | null; payload: string | null; industryId: string | null }
+      | {
+          analysisId: string | null;
+          versionId: string | null;
+          payload: string | null;
+          invalidatedAt: string | null;
+          industryId: string | null;
+        }
       | undefined;
   let row = select();
   if (!row) return null;
@@ -490,7 +497,13 @@ function readLinkedDraftContext(db: ReturnType<typeof getDb>, opportunityId: str
     row = select();
     if (!row) return null;
   }
-  if (!row.versionId || !row.payload) return { ok: false, code: "not_linked" };
+  if (
+    !row.versionId ||
+    !row.payload ||
+    row.invalidatedAt != null ||
+    !classifyStoredVersionGrounding(row.payload).grounded
+  )
+    return { ok: false, code: "not_linked" };
   // Payload reads go through the shared shape-compatible reader (ADR-0180
   // slice 1): the pipeline writes matrix.anchor.total / matrix.regions, so a
   // top-level-only read made every live draft 409 anchor_unavailable.

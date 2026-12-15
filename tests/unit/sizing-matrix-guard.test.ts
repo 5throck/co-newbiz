@@ -56,6 +56,33 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
     if (llmStub.notJsonMarkers?.some((m) => text.includes(m))) {
       return Promise.resolve({ source: "llm" as const, text: "스텁 원문 — JSON 아님" });
     }
+    if (text.includes("웹 발췌 정량 추출")) {
+      const sources = Array.isArray(llmStub.json.sources)
+        ? (llmStub.json.sources as Array<Record<string, unknown>>)
+        : [];
+      if (sources.length === 0) {
+        return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ items: [] }) });
+      }
+      const s = sources[0] ?? {};
+      return Promise.resolve({
+        source: "llm" as const,
+        text: JSON.stringify({
+          items: [
+            {
+              excerpt_index: 0,
+              url: WEB_EXCERPT_SOURCE.url,
+              source_label: typeof s.label === "string" ? s.label : "스텁 소스",
+              size_b: typeof s.estimate === "number" ? s.estimate : 12,
+              year: typeof s.year === "number" ? s.year : 2026,
+              ...(typeof s.cagr === "number" ? { cagr: s.cagr } : {}),
+              source_type: typeof s.source_type === "string" ? s.source_type : "trade_association",
+              market_geography: "global",
+              market_geography_evidence: "global market size",
+            },
+          ],
+        }),
+      });
+    }
     return Promise.resolve({
       source: "llm" as const,
       text: opts?.maxTokens === 400 ? "스텁 단계 요약 — 테스트 고정문" : JSON.stringify(llmStub.json),
@@ -83,6 +110,12 @@ const { appendExternalReference, acceptedCalibrationDrivers, EXCLUSION_PROPOSAL_
 const { evaluateProcess } = await import("../../app/web-next/lib/process-flow.ts");
 const { ulid } = await import("../../db/lib/ulid.ts");
 const { setWebResearchOverrideForTests } = await import("../../app/web-next/lib/web-research.ts");
+const WEB_EXCERPT_SOURCE = {
+  title: "검증 웹 출처",
+  url: "https://example.com/verified-src",
+  snippet: "시장 규모 및 구성 검증 발췌",
+};
+const GROUNDED_WEB_OVERRIDE = { configured: true, sources: [WEB_EXCERPT_SOURCE] };
 
 describe("isCompleteSizingMatrix", () => {
   test("rejects the old demo shape and non-objects", () => {
@@ -162,7 +195,7 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
     llmStub.armed = true;
     llmStub.prompts.length = 0;
     llmStub.notJsonMarkers = undefined;
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests(GROUNDED_WEB_OVERRIDE);
   });
   afterAll(() => {
     llmStub.armed = false;
@@ -338,7 +371,8 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
     // never fabricated from another source.
     const prompts = llmStub.prompts.join("\n");
     expect(prompts).not.toContain("공개된 시장 성장률 컨센서스");
-    expect(prompts).toContain("발표한 미래 전망치를 알고 있는가");
+    // D-2: the step 5-B LLM-prior forecast fallback is removed — never asked.
+    expect(prompts).not.toContain("발표한 미래 전망치를 알고 있는가");
     expect(matrix.consistency.topDownCagr).toBe(0);
     expect(matrix.consistency.tolerance).toBe(
       "탑다운 컨센서스 미입력 — primary가 CAGR·두 점 정보를 제공하지 않았습니다(다른 출처로 채우지 않음).",
@@ -358,7 +392,7 @@ describe("runSizingPipeline — 결정 2: 보호 모드 실패·미설정 시작
     llmStub.armed = true;
     llmStub.prompts.length = 0;
     llmStub.notJsonMarkers = undefined;
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests(GROUNDED_WEB_OVERRIDE);
   });
   afterAll(() => {
     llmStub.armed = false;
@@ -695,7 +729,7 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
   beforeEach(() => {
     llmStub.armed = true;
     llmStub.prompts.length = 0;
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests(GROUNDED_WEB_OVERRIDE);
   });
   afterAll(() => {
     llmStub.armed = false;
@@ -751,7 +785,19 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
         aid,
         1,
         JSON.stringify({
-          matrix: { calibration: { gapPct, ourCagrPct: 5, externalCagrPct: 10, triggered: gapPct >= 15 } },
+          matrix: {
+            anchor: {
+              total: 12,
+              sources: [
+                {
+                  label: "스텁 소스",
+                  sourceUrl: "https://example.com/verified-src",
+                  evidenceClass: "verified",
+                },
+              ],
+            },
+            calibration: { gapPct, ourCagrPct: 5, externalCagrPct: 10, triggered: gapPct >= 15 },
+          },
         }),
         "test",
         NOW,
@@ -874,14 +920,15 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
     insertAcceptedDriver(industryId, prevVersionId, "idc-am2-b", "소폭 수요 상승", 5);
     appendExternalReference(db(), {
       industry_id: industryId,
-      source_label: "제외 스텁 파이프라인 선험",
+      source_label: "제외 스텁 파이프라인 웹 참조",
+      source_url: "https://example.com/verified-src",
       target_year: 2030,
       external_cagr_pct: 10,
       external_size_b: 12 * (1 + 10 / 100) ** 4,
       market_geography: "global",
       base_year: 2026,
       base_size_b: 12,
-      captured_from: "llm_prior", // non-user reference — the quality warning must fire
+      captured_from: "web_research", // non-user reference — the quality warning must fire
       created_by: "test",
     });
     await expect(runSizingPipeline(db(), aid)).resolves.toBeUndefined();
@@ -911,7 +958,7 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
     expect(p.rationale).toContain("leave-one-out");
     expect(p.rationale).toContain("권고: 과대 상승 가정");
     expect(p.rationale).toContain("참조 품질 주의");
-    expect(p.rationale).toContain("llm_prior");
+    expect(p.rationale).toContain("web_research");
     // R6 — the pipeline NEVER auto-excludes: the accepted set is untouched.
     expect(acceptedCalibrationDrivers(db(), industryId).map((d) => d.driver)).toContain("과대 상승 가정");
   });

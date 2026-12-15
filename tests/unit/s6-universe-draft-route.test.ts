@@ -75,6 +75,12 @@ function matrixPayload(anchor: number, rich: boolean): string {
     matrix: {
       industryLabel: "원자력 부품·장비",
       anchor: { total: anchor },
+      primarySource: {
+        label: "Verified web source",
+        url: "https://example.com/verified",
+        origin: "pool",
+        raw: { sizeB: anchor, year: 2026, sourceType: "generic_web" },
+      },
       competitive: { structure: "과점 — 3사 점유" },
       ...(rich
         ? {
@@ -465,6 +471,12 @@ describe("§4.2 — input manifest expansion (S1-declared structure + full S3 ro
     const payload = JSON.stringify({
       matrix: {
         anchor: { total: 10 },
+        primarySource: {
+          label: "Verified web source",
+          url: "https://example.com/verified",
+          origin: "pool",
+          raw: { sizeB: 10, year: 2026, sourceType: "generic_web" },
+        },
         segments: many,
         regions: [],
       },

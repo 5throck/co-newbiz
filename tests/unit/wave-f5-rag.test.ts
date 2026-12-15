@@ -27,11 +27,15 @@ resetDb();
 runMigrations(TEST_DB_PATH);
 const db = getDb(TEST_DB_PATH);
 
-const { gradeFromHops, provenanceCap, worseGrade, deriveDataConfidence } = await import("../../db/lib/data-confidence.ts");
+const { gradeFromHops, provenanceCap, worseGrade, deriveDataConfidence } = await import(
+  "../../db/lib/data-confidence.ts"
+);
 const { assessRun } = await import("../../db/lib/rag-engine.ts");
 const { recomputeRag } = await import("../../db/lib/rag-service.ts");
 const { evaluateProcess, WAVE_F_PREDICATE_DATE } = await import("../../app/web-next/lib/process-flow.ts");
-const { recordPmiKickoff, latestPmiKickoff, PmiKickoffError, pmiKickoffApplies } = await import("../../app/web-next/lib/pmi-kickoff.ts");
+const { recordPmiKickoff, latestPmiKickoff, PmiKickoffError, pmiKickoffApplies } = await import(
+  "../../app/web-next/lib/pmi-kickoff.ts"
+);
 
 const NOW = "2026-10-08T09:00:00Z";
 const PRE_F = "2026-09-18T09:00:00Z";
@@ -43,21 +47,36 @@ const next = (p: string) => `${p}-${++seq}-${Math.random().toString(36).slice(2,
 function seedIndustry(): { id: string; name: string } {
   const id = next("ind");
   const name = `웨이브에프 산업 ${seq}`;
-  db.run(
-    "INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)",
-    [id, `90000${seq}`, name, "wave-f-test", NOW],
-  );
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    id,
+    `90000${seq}`,
+    name,
+    "wave-f-test",
+    NOW,
+  ]);
   return { id, name };
 }
 
 function seedProxyLink(fromId: string, toId: string, hopType: "engineering" | "statistical", r2: number | null): void {
   db.run(
     "INSERT INTO proxy_link (id, from_industry_id, to_industry_id, hop_type, coefficient, beta, r2, evidence_ref) VALUES (?,?,?,?,?,?,?,?)",
-    [next("px"), fromId, toId, hopType, hopType === "engineering" ? 1.0 : null, hopType === "statistical" ? 0.9 : null, hopType === "statistical" ? r2 : null, "test://evidence"],
+    [
+      next("px"),
+      fromId,
+      toId,
+      hopType,
+      hopType === "engineering" ? 1.0 : null,
+      hopType === "statistical" ? 0.9 : null,
+      hopType === "statistical" ? r2 : null,
+      "test://evidence",
+    ],
   );
 }
 
-function seedSizedAnalysis(industryId: string, opts: { provenance?: string; grade?: string | null; competitive?: boolean; versionNo?: number } = {}): void {
+function seedSizedAnalysis(
+  industryId: string,
+  opts: { provenance?: string; grade?: string | null; competitive?: boolean; versionNo?: number } = {},
+): void {
   const analysisId = next("msa");
   db.run(
     "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, completed_at) VALUES (?,?,?,?,?,?)",
@@ -66,6 +85,12 @@ function seedSizedAnalysis(industryId: string, opts: { provenance?: string; grad
   const payload = JSON.stringify({
     matrix: {
       anchor: { total: 100 },
+      primarySource: {
+        label: "Verified web source",
+        url: "https://example.com/verified",
+        origin: "pool",
+        raw: { sizeB: 100, year: 2026, sourceType: "generic_web" },
+      },
       competitive: opts.competitive === false ? undefined : { structure: "테스트", players: [{ name: "A" }] },
       ...(opts.provenance ? { provenance: opts.provenance } : {}),
     },
@@ -81,7 +106,20 @@ function seedOpportunity(marketScope: string, createdAt: string): string {
   db.run(
     `INSERT INTO opportunity (id, name, market_scope, market_size_krw_m, growth_rate, value_chain_node, attractiveness_score, synergy_score, rationale, status, created_by, created_at)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [id, `opp-${id.slice(-6)}`, marketScope, 500000, 9.4, "셀 제조", 70, 65, "적합성 판단 근거", "selected", U1, createdAt],
+    [
+      id,
+      `opp-${id.slice(-6)}`,
+      marketScope,
+      500000,
+      9.4,
+      "셀 제조",
+      70,
+      65,
+      "적합성 판단 근거",
+      "selected",
+      U1,
+      createdAt,
+    ],
   );
   return id;
 }
@@ -134,8 +172,19 @@ describe("migration 0125 backfill SQL parity with deriveDataConfidence", () => {
       { hops: [["statistical", 0.8]], provenance: "frozen-research" },
       { hops: [["statistical", 0.8]] },
       { hops: [["statistical", 0.5]] },
-      { hops: [["statistical", 0.9], ["statistical", 0.9]] },
-      { hops: [["engineering", null], ["statistical", 0.7]], provenance: "llm-estimate" },
+      {
+        hops: [
+          ["statistical", 0.9],
+          ["statistical", 0.9],
+        ],
+      },
+      {
+        hops: [
+          ["engineering", null],
+          ["statistical", 0.7],
+        ],
+        provenance: "llm-estimate",
+      },
     ];
     for (const shape of shapes) {
       const ind = seedIndustry();
@@ -183,11 +232,20 @@ describe("migration 0126 opportunity industry FK backfill", () => {
     // NULLing the derived FK and re-running the 0126 backfill verbatim.
     db.run("UPDATE opportunity SET industry_id = NULL WHERE id IN (?,?,?)", [exact, ambiguous, noMatch]);
     const sql = readFileSync("db/migrations/0126_opportunity_industry_fk.sql", "utf-8");
-    const backfill = sql.slice(sql.indexOf("-- @backfill-begin") + "-- @backfill-begin".length, sql.indexOf("-- @backfill-end"));
+    const backfill = sql.slice(
+      sql.indexOf("-- @backfill-begin") + "-- @backfill-begin".length,
+      sql.indexOf("-- @backfill-end"),
+    );
     db.run(backfill);
-    expect((db.query("SELECT industry_id AS i FROM opportunity WHERE id = ?").get(exact) as { i: string | null }).i).toBe(unique.id);
-    expect((db.query("SELECT industry_id AS i FROM opportunity WHERE id = ?").get(ambiguous) as { i: string | null }).i).toBeNull();
-    expect((db.query("SELECT industry_id AS i FROM opportunity WHERE id = ?").get(noMatch) as { i: string | null }).i).toBeNull();
+    expect(
+      (db.query("SELECT industry_id AS i FROM opportunity WHERE id = ?").get(exact) as { i: string | null }).i,
+    ).toBe(unique.id);
+    expect(
+      (db.query("SELECT industry_id AS i FROM opportunity WHERE id = ?").get(ambiguous) as { i: string | null }).i,
+    ).toBeNull();
+    expect(
+      (db.query("SELECT industry_id AS i FROM opportunity WHERE id = ?").get(noMatch) as { i: string | null }).i,
+    ).toBeNull();
     const reports = db
       .query("SELECT reason FROM opportunity_industry_backfill_report WHERE opportunity_id IN (?, ?)")
       .all(ambiguous, noMatch) as Array<{ reason: string }>;
@@ -199,7 +257,14 @@ describe("migration 0126 opportunity industry FK backfill", () => {
 // ── RAG confidence cap + recompute idempotency ──────────────────────────
 
 function seedRun(pid: string, runId: string): void {
-  db.run("INSERT INTO run (id, project_id, label, input_hash, created_by, created_at) VALUES (?,?,?,?,?,?)", [runId, pid, "test", "hash", U1, NOW]);
+  db.run("INSERT INTO run (id, project_id, label, input_hash, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    runId,
+    pid,
+    "test",
+    "hash",
+    U1,
+    NOW,
+  ]);
 }
 
 /** All-green input except the given chain grade. */
@@ -207,7 +272,7 @@ function greenInput(chainGrade: "A" | "B" | "C" | undefined) {
   return {
     stageGate: "fs" as const,
     chainGrade,
-    financial: { irr: 0.18, hurdle: 0.10, dscrDownside: 1.5 },
+    financial: { irr: 0.18, hurdle: 0.1, dscrDownside: 1.5 },
     marketGrade: "green" as const,
     regulatory: { remedyType: "none" as const },
     technicalGrade: "green" as const,
@@ -226,7 +291,14 @@ describe("assessRun enforceConfidenceCeiling (boundary #4)", () => {
     // 1 day later confidence worsens to B — hysteresis would HOLD green.
     const r2 = next("run");
     seedRun(pid, r2);
-    const held = assessRun(db, { projectId: pid, runId: r2, input: greenInput("B"), irrOverHurdlePp: 8, previousIrrOverHurdlePp: 8, now: t0.replace("01", "02") });
+    const held = assessRun(db, {
+      projectId: pid,
+      runId: r2,
+      input: greenInput("B"),
+      irrOverHurdlePp: 8,
+      previousIrrOverHurdlePp: 8,
+      now: t0.replace("01", "02"),
+    });
     expect(held.recordedOverall).toBe("green"); // CLI semantics unchanged (flag unset)
     const r3 = next("run");
     seedRun(pid, r3);
@@ -250,7 +322,7 @@ describe("assessRun enforceConfidenceCeiling (boundary #4)", () => {
     const result = assessRun(db, {
       projectId: pid,
       runId: r,
-      input: { ...greenInput(undefined), financial: { irr: 0.11, hurdle: 0.10, dscrDownside: 1.05 } },
+      input: { ...greenInput(undefined), financial: { irr: 0.11, hurdle: 0.1, dscrDownside: 1.05 } },
       irrOverHurdlePp: 1,
       now: NOW,
     });
@@ -346,14 +418,18 @@ describe("S3 sourced capability list predicate (Wave F-6)", () => {
       JSON.stringify({ rows: [{ capability: "엔진 정비망", gap: "부족", how: "파트너십", source: "synergy_area" }] }),
       withSource,
     ]);
-    expect(evaluateProcess({ type: "opportunity", id: withSource }).blockers.some((b) => b.includes("필요 역량 목록"))).toBe(false);
+    expect(
+      evaluateProcess({ type: "opportunity", id: withSource }).blockers.some((b) => b.includes("필요 역량 목록")),
+    ).toBe(false);
 
     const withoutSource = seedOpportunity(ind.name, NOW);
     db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
       JSON.stringify({ rows: [{ capability: "엔진 정비망", gap: "부족", how: "파트너십" }] }),
       withoutSource,
     ]);
-    expect(evaluateProcess({ type: "opportunity", id: withoutSource }).blockers.some((b) => b.includes("필요 역량 목록"))).toBe(true);
+    expect(
+      evaluateProcess({ type: "opportunity", id: withoutSource }).blockers.some((b) => b.includes("필요 역량 목록")),
+    ).toBe(true);
   });
 
   test("pre-cutoff opportunities are grandfathered — no capability rows needed", () => {
@@ -361,7 +437,9 @@ describe("S3 sourced capability list predicate (Wave F-6)", () => {
     seedSizedAnalysis(ind.id, { grade: null });
     const oppId = seedOpportunity(ind.name, PRE_F);
     db.run("UPDATE opportunity SET industry_id = ? WHERE id = ?", [ind.id, oppId]);
-    expect(evaluateProcess({ type: "opportunity", id: oppId }).blockers.some((b) => b.includes("필요 역량 목록"))).toBe(false);
+    expect(evaluateProcess({ type: "opportunity", id: oppId }).blockers.some((b) => b.includes("필요 역량 목록"))).toBe(
+      false,
+    );
   });
 });
 
@@ -376,12 +454,27 @@ describe("S11 PMI kickoff record (Wave F-6)", () => {
   test("a person records the kickoff; an agent persona is refused; latest record is read back", () => {
     const pid = seedProject("brownfield", NOW);
     expect(latestPmiKickoff(db, pid)).toBeNull();
-    const rec = recordPmiKickoff(db, { projectId: pid, owner: "통합 책임자", planNote: "100일 통합 계획 기준선 — 시스템·인력·고객 통합 순서를 확정한다.", recordedBy: U1, now: NOW });
+    const rec = recordPmiKickoff(db, {
+      projectId: pid,
+      owner: "통합 책임자",
+      planNote: "100일 통합 계획 기준선 — 시스템·인력·고객 통합 순서를 확정한다.",
+      recordedBy: U1,
+      now: NOW,
+    });
     expect(rec.id).toBeTruthy();
     const latest = latestPmiKickoff(db, pid);
     expect(latest?.recordedBy).toBe(U1);
     expect(latest?.owner).toBe("통합 책임자");
-    expect(() => recordPmiKickoff(db, { projectId: pid, owner: "x", planNote: "짧은 메모", recordedBy: U1 })).toThrow(PmiKickoffError);
-    expect(() => recordPmiKickoff(db, { projectId: pid, owner: "x", planNote: "에이전트가 기록하려는 시도용 충분히 긴 메모입니다.", recordedBy: "pmi-agent" })).toThrow(PmiKickoffError);
+    expect(() => recordPmiKickoff(db, { projectId: pid, owner: "x", planNote: "짧은 메모", recordedBy: U1 })).toThrow(
+      PmiKickoffError,
+    );
+    expect(() =>
+      recordPmiKickoff(db, {
+        projectId: pid,
+        owner: "x",
+        planNote: "에이전트가 기록하려는 시도용 충분히 긴 메모입니다.",
+        recordedBy: "pmi-agent",
+      }),
+    ).toThrow(PmiKickoffError);
   });
 });

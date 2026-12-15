@@ -15,6 +15,7 @@ import {
   checkExtrasReferences,
   integrityActive,
   parseDecisionExtras,
+  parseS1StaleAckReason,
   recordGateDecisionRow,
 } from "../../../../../lib/gate-decision-contract.ts";
 import { primeSnapshotCache } from "../../../../../lib/gate-snapshot.ts";
@@ -137,6 +138,8 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     brief_id?: string;
     divergence_reason?: string;
     kill_override_id?: string;
+    // Design 2026-12-15 D-7 — optional stale acknowledgement (Phase 2 guard).
+    s1_stale_acknowledgement?: { reason?: string };
   } | null;
   if (!body?.gate || !GATES.has(body.gate)) {
     return badRequest(
@@ -253,6 +256,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     learningCapture: body.decision === "kill" ? learningCapture : null,
     judgementConfirmationsJson: judgementConfirmations.length > 0 ? JSON.stringify(judgementConfirmations) : null,
     extras,
+    s1StaleAckReason: parseS1StaleAckReason(body as unknown as Record<string, unknown>),
     now: nowTs,
   });
   if (!recorded.ok) {

@@ -7,6 +7,7 @@ import { authenticate, requireBusinessActor } from "../../../../lib/auth.ts";
 import { ok } from "../../../../lib/envelope.ts";
 import { acceptedCalibrationDrivers } from "../../../../lib/market-calibration.ts";
 import { isSyntheticSizing } from "../../../../lib/synthetic-value.ts";
+import { classifyStoredVersionGrounding } from "../../../../lib/s1-grounding.ts";
 
 export async function GET(request: Request) {
   const auth = authenticate(request);
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
   // 산업당 최신 완료 analysis만 (가치사슬 연계 재분석이 analysis 행을 추가로
   // 만들어도 같은 산업이 중복 노출되지 않게 한다 — dedupe는 질의에서 하고,
   // 응답 shape은 그대로 유지한다).
-  const rows = db
+  const rawRows = db
     .query(
       `SELECT a.id, a.completed_at,
               i.id AS industry_id, i.name_ko, i.ksic_code,
@@ -26,11 +27,13 @@ export async function GET(request: Request) {
        FROM market_sizing_analysis a
        JOIN md_industry i ON i.id = a.industry_id
        JOIN market_sizing_version v ON v.analysis_id = a.id
-       WHERE a.status = 'completed'
+       WHERE a.status = 'completed' AND v.invalidated_at IS NULL
+         AND COALESCE(json_extract(v.payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'
          AND a.id = (SELECT a2.id FROM market_sizing_analysis a2
                      WHERE a2.industry_id = a.industry_id AND a2.status = 'completed'
                      ORDER BY a2.completed_at DESC, a2.id DESC LIMIT 1)
-         AND v.version_no = (SELECT MAX(version_no) FROM market_sizing_version x WHERE x.analysis_id = a.id)
+         AND v.version_no = (SELECT MAX(x.version_no) FROM market_sizing_version x
+                             WHERE x.analysis_id = a.id AND x.invalidated_at IS NULL)
        ORDER BY a.completed_at DESC`,
     )
     .all() as Array<{
@@ -42,6 +45,7 @@ export async function GET(request: Request) {
     payload: string;
     version_no: number;
   }>;
+  const rows = rawRows.filter((r) => classifyStoredVersionGrounding(r.payload).grounded);
 
   const insights = rows.map((r) => {
     type MatrixShape = {

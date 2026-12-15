@@ -7,6 +7,7 @@
 // market_sizing_version is append-only, and the pinned version id keeps the
 // as-of view reachable forever.
 import { ulid } from "../../../db/lib/ulid.ts";
+import { classifyStoredVersionGrounding } from "./s1-grounding.ts";
 
 export interface DealManifest {
   marketFreezeJson: string;
@@ -28,11 +29,17 @@ export function buildDealManifest(db: /* bun:sqlite Database */ any, projectId: 
     const analysis = db
       .query("SELECT id FROM market_sizing_analysis WHERE industry_id = ? ORDER BY created_at DESC LIMIT 1")
       .get(industry_id) as { id: string } | undefined;
-    const version = analysis
-      ? db
-          .query("SELECT id, version_no FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1")
-          .get(analysis.id) as { id: string; version_no: number } | undefined
-      : undefined;
+    const versionRows = analysis
+      ? (db
+          .query(
+            `SELECT id, version_no, payload FROM market_sizing_version
+             WHERE analysis_id = ? AND invalidated_at IS NULL
+               AND COALESCE(json_extract(payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'
+             ORDER BY version_no DESC LIMIT 25`,
+          )
+          .all(analysis.id) as Array<{ id: string; version_no: number; payload: string }>)
+      : [];
+    const version = versionRows.find((v) => classifyStoredVersionGrounding(v.payload).grounded);
     return {
       industryId: industry_id,
       analysisId: analysis?.id ?? null,

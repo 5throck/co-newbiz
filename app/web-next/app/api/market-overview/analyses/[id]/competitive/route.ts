@@ -12,6 +12,7 @@ import { deriveDataConfidence } from "../../../../../../../../db/lib/data-confid
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import type { CompetitiveStructure, SizingMatrix } from "../../../../../../lib/market-sizing.ts";
+import { classifyStoredVersionGrounding } from "../../../../../../lib/s1-grounding.ts";
 
 const TIERS = new Set(["leader", "challenger", "niche"]);
 
@@ -19,7 +20,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  { const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Competitive-structure inputs require the analyst role or higher." }); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(ctx, "write", {
+      viewerMessage: "Competitive-structure inputs require the analyst role or higher.",
+    });
+    if (denied) return denied;
+  }
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as {
     structure?: string;
@@ -34,7 +40,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   for (const p of body.players) {
     const name = p.name?.trim();
     if (!name) return badRequest("invalid_request", "Each player requires a name.");
-    if (p.tier !== undefined && !TIERS.has(p.tier)) return badRequest("invalid_request", `tier must be one of ${[...TIERS].join("|")}.`);
+    if (p.tier !== undefined && !TIERS.has(p.tier))
+      return badRequest("invalid_request", `tier must be one of ${[...TIERS].join("|")}.`);
     if (p.share_pct !== undefined && (typeof p.share_pct !== "number" || p.share_pct < 0 || p.share_pct > 100)) {
       return badRequest("invalid_request", "share_pct must be a number between 0 and 100.");
     }
@@ -50,29 +57,66 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   }
 
   const db = getDb();
-  const analysis = db.query("SELECT id, industry_id, status FROM market_sizing_analysis WHERE id = ?").get(id) as
-    | { id: string; industry_id: string; status: string } | null;
+  const analysis = db.query("SELECT id, industry_id, status FROM market_sizing_analysis WHERE id = ?").get(id) as {
+    id: string;
+    industry_id: string;
+    status: string;
+  } | null;
   if (!analysis) return notFound();
-  const latest = db
-    .query("SELECT version_no, payload FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1")
-    .get(id) as { version_no: number; payload: string } | null;
-  if (!latest) return badRequest("no_version", "No completed analysis version — run the industry market analysis first.");
+  const latestRows = db
+    .query(
+      `SELECT version_no, payload FROM market_sizing_version
+       WHERE analysis_id = ? AND invalidated_at IS NULL
+         AND COALESCE(json_extract(payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'
+       ORDER BY version_no DESC LIMIT 25`,
+    )
+    .all(id) as Array<{ version_no: number; payload: string }>;
+  const latest = latestRows.find((r) => classifyStoredVersionGrounding(r.payload).grounded) ?? null;
+  if (!latest)
+    return badRequest("no_version", "No completed analysis version — run the industry market analysis first.");
   let parsed: { methodology?: string; matrix?: SizingMatrix; stepSummaries?: unknown[] };
-  try { parsed = JSON.parse(latest.payload); } catch { return badRequest("invalid_payload", "Cannot read the latest version payload."); }
+  try {
+    parsed = JSON.parse(latest.payload);
+  } catch {
+    return badRequest("invalid_payload", "Cannot read the latest version payload.");
+  }
   if (!parsed.matrix) return badRequest("invalid_payload", "The latest version has no matrix.");
 
   const matrix: SizingMatrix = { ...parsed.matrix, competitive: { structure, players } };
   const now = new Date().toISOString();
-  const nextVersionNo = latest.version_no + 1;
+  const nextVersionNo =
+    ((
+      db.query("SELECT MAX(version_no) AS m FROM market_sizing_version WHERE analysis_id = ?").get(id) as {
+        m: number | null;
+      }
+    ).m ?? latest.version_no) + 1;
   const versionId = ulid();
-  const confidence = deriveDataConfidence(db, analysis.industry_id, matrix.provenance, { synthesized: matrix.synthesized === true });
+  const confidence = deriveDataConfidence(db, analysis.industry_id, matrix.provenance, {
+    synthesized: matrix.synthesized === true,
+  });
   db.transaction(() => {
     db.run(
       `INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, changelog, created_by, created_at, data_confidence_grade, chain_hops, confidence_basis)
        VALUES (?,?,?,?,?,?,?,?,?,?)`,
-      [versionId, id, nextVersionNo, JSON.stringify({ ...parsed, matrix }), `v${nextVersionNo} — 경쟁 구조 수동 입력(집중도 요약·주요 플레이어)`, ctx.userId, now, confidence.grade, confidence.chainHops, confidence.basis],
+      [
+        versionId,
+        id,
+        nextVersionNo,
+        JSON.stringify({ ...parsed, matrix }),
+        `v${nextVersionNo} — 경쟁 구조 수동 입력(집중도 요약·주요 플레이어)`,
+        ctx.userId,
+        now,
+        confidence.grade,
+        confidence.chainHops,
+        confidence.basis,
+      ],
     );
   })();
-  appendAudit(db, { actor: ctx.userId, action: "market_sizing_analysis.competitive_input", target: `${id}:v${nextVersionNo}`, now });
+  appendAudit(db, {
+    actor: ctx.userId,
+    action: "market_sizing_analysis.competitive_input",
+    target: `${id}:v${nextVersionNo}`,
+    now,
+  });
   return ok({ analysis_id: id, version_no: nextVersionNo, version_id: versionId }, 201);
 }

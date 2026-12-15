@@ -39,6 +39,13 @@ import {
   resolveDerivedEntryMarket,
 } from "../../../db/repositories/entry-market.repository.ts";
 import { buildSubjectMarketContext } from "./entry-market-context.ts";
+import {
+  currentEntryMarketDerivationSnapshot,
+  currentEntryMarketDerivationStaleness,
+  resolveS1Reference,
+  s1ReferenceSummary,
+  type EntryMarketDerivationSnapshot,
+} from "./s1-reference.ts";
 import { anchorCurrencyOfUnitBasis, resolveFxRateForCurrency, resolveLinkedDeclaredUnitBasis } from "./fx.ts";
 import { isGrowthAssumptionKey, type BaseRateWarning } from "../../../db/lib/growth-base-rate.ts";
 import { formatPct } from "./format.ts";
@@ -794,6 +801,12 @@ export interface CaseInputs {
    *  the derived value can neither be labelled nor converted, so the legacy
    *  anchor path resumes with an honest run-note marker. */
   entryMarketUnitUndeclared?: boolean;
+  /** Design 2026-12-15 D-2/D-4 — the canonical S1 reference (subject_market
+   *  purpose) this case snapshots; absent on hand-built legacy inputs. */
+  s1Reference?: Omit<import("./s1-reference.ts").S1Reference, "payload"> | null;
+  /** Design 2026-12-15 D-4 — current entry-market derivation snapshot under
+   *  the canonical pin (null when no chain / no pin). */
+  entryMarketDerivationSnapshot?: EntryMarketDerivationSnapshot | null;
 }
 
 /** Default sales-plan curve (design REQ-W1-2) — utilization by year. */
@@ -1950,8 +1963,19 @@ export function caseInputsBaseForProject(projectId: string): Omit<CaseInputs, "g
   // exist (design §12.2); resolved once here so marketSizeKrwM and the
   // run-note provenance use the same numbers. Unlinked / chain-absent /
   // unparsable → null → legacy path, bit-identical.
+  const sourceOpportunityId = row?.source_opportunity_id ?? null;
   const entryMarketDerived = row?.sizing_version_id
-    ? resolveDerivedEntryMarket(getDb(), row.source_opportunity_id ?? "")
+    ? resolveDerivedEntryMarket(getDb(), sourceOpportunityId ?? "")
+    : null;
+  // Design 2026-12-15 D-2/D-4: S8 snapshots the canonical opportunity pin
+  // (subject_market resolver) and the derivation provenance snapshot; the
+  // entry_market mirror is never an independent pin path.
+  const s1Ref = sourceOpportunityId
+    ? resolveS1Reference(getDb(), sourceOpportunityId, { purpose: "subject_market" })
+    : null;
+  const s1RefSummary = s1Ref && s1Ref.version_id ? s1ReferenceSummary(s1Ref) : null;
+  const derivationSnapshot = sourceOpportunityId
+    ? currentEntryMarketDerivationSnapshot(getDb(), sourceOpportunityId)
     : null;
   // ADR-0180 slice 7 — the S1→S8 currency seam. The derived entry market
   // carries the S1 anchor's UNIT (the person-declared unit_basis chain:
@@ -2064,6 +2088,8 @@ export function caseInputsBaseForProject(projectId: string): Omit<CaseInputs, "g
     entryMarketFxUnsetCcy,
     entryMarketUnitBasis,
     entryMarketUnitUndeclared,
+    ...(s1RefSummary ? { s1Reference: s1RefSummary } : {}),
+    ...(derivationSnapshot ? { entryMarketDerivationSnapshot: derivationSnapshot } : {}),
   };
 }
 
@@ -2428,6 +2454,25 @@ export function buildS8JobSpec(
     device: "auto",
     iterations: bc.iterations,
     horizon_years: bc.horizonYears,
+    ...(inputs.s1Reference
+      ? {
+          s1_reference: {
+            version_id: inputs.s1Reference.version_id,
+            analysis_id: inputs.s1Reference.analysis_id,
+            version_no: inputs.s1Reference.version_no,
+            resolution: inputs.s1Reference.resolution,
+          },
+        }
+      : {}),
+    ...(inputs.entryMarketDerivationSnapshot
+      ? {
+          entry_market_derivation: {
+            hash: inputs.entryMarketDerivationSnapshot.steps_hash,
+            derivation_version: inputs.entryMarketDerivationSnapshot.derivation_version,
+            scope: inputs.entryMarketDerivationSnapshot.scope,
+          },
+        }
+      : {}),
     discount_rate: {
       value: inputs.wacc.value,
       subject: inputs.waccSubject?.subject ?? "promoter",
@@ -2653,8 +2698,13 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
       const flows = deterministicCashflows(ctx.inputs, ctx.scenario, variant);
       const npv = flows.reduce((acc, cf, i) => acc + cf / (1 + ctx.inputs.wacc.value) ** i, 0); // flows[0]=year-0
       const subjectLabel = ctx.target ? `${ctx.target.name} — ` : "";
+      // Design 2026-12-15 D-4: snapshot the canonical opportunity pin and the
+      // entry-market derivation provenance on the created model row.
+      const s1Snapshot = ctx.inputs.entryMarketDerivationSnapshot ?? null;
+      const derivationHashValue = s1Snapshot?.steps_hash ?? null;
+      const derivationJsonValue = s1Snapshot ? JSON.stringify(s1Snapshot) : null;
       db.run(
-        `INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at, variant, target_id) VALUES (?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at, variant, target_id, s1_sizing_version_id, entry_market_derivation_hash, entry_market_derivation_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
         [
           modelId,
           ctx.inputs.projectId,
@@ -2665,6 +2715,9 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
           nowIso(),
           variant,
           ctx.target?.id ?? null,
+          ctx.inputs.s1Reference?.version_id ?? null,
+          derivationHashValue,
+          derivationJsonValue,
         ],
       );
       const y1 = year1RevenueOf(ctx.inputs, delta.growth);
@@ -2941,6 +2994,22 @@ export interface GenerationResult {
   recommendedScenario: Scenario | null;
 }
 
+/** Design 2026-12-15 D-6 — new S8 case creation is refused (409
+ *  entry_market_derivation_stale) until the entry-market derivation is
+ *  explicitly re-derived and confirmed for the current canonical pin. */
+export class EntryMarketDerivationStaleError extends Error {
+  readonly code = "entry_market_derivation_stale" as const;
+  constructor(
+    readonly opportunityId: string,
+    readonly reasons: string[],
+  ) {
+    super(
+      `entry_market_derivation_stale: the entry-market derivation of opportunity ${opportunityId} is stale (${reasons.join(", ")}) — re-derive and confirm the entry market for the current S1 pin before creating a new business case.`,
+    );
+    this.name = "EntryMarketDerivationStaleError";
+  }
+}
+
 /**
  * Generate the scenario business cases under ONE process_run (entity =
  * project, ADR-0096). Activities run sequentially so the GET status route can
@@ -2972,6 +3041,16 @@ export async function generateBusinessCases(
     | { id: string; track: "greenfield" | "brownfield" | null; source_opportunity_id: string | null }
     | undefined;
   if (!project) throw new Error(`project '${projectId}' not found`);
+  // Design 2026-12-15 D-6: a new S8 case is blocked while the source
+  // opportunity's entry-market derivation is stale against its canonical pin
+  // (rebase/pin change without explicit re-derivation). The HTTP layer maps
+  // this typed error to 409 entry_market_derivation_stale.
+  if (project.source_opportunity_id) {
+    const staleness = currentEntryMarketDerivationStaleness(db, project.source_opportunity_id);
+    if (staleness.stale) {
+      throw new EntryMarketDerivationStaleError(project.source_opportunity_id, staleness.reasons);
+    }
+  }
 
   // ADR-0178 Amendment 2026-10-16: the pinned reference + unified S5 basis are the DEFAULT for a
   // Green Field project with an importable S5 plan, applied lazily at generation — the initial pin

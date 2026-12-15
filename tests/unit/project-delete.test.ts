@@ -51,33 +51,97 @@ beforeAll(async () => {
   projId = ulid();
   oppA = ulid();
   // opportunity ↔ md_project reference each other — insert, then link
-  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [oppA, "딜 삭제 테스트 기회", "selected", "test", NOW]);
-  db.run("INSERT INTO md_project (id, project_no, created_at, project_name, source_opportunity_id, track) VALUES (?,?,?,?,?,?)", [projId, "PRJ-DELTEST", NOW, "삭제 테스트 프로젝트", oppA, "brownfield"]);
+  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [
+    oppA,
+    "딜 삭제 테스트 기회",
+    "selected",
+    "test",
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO md_project (id, project_no, created_at, project_name, source_opportunity_id, track) VALUES (?,?,?,?,?,?)",
+    [projId, "PRJ-DELTEST", NOW, "삭제 테스트 프로젝트", oppA, "brownfield"],
+  );
   db.run("UPDATE opportunity SET project_id = ?, promoted_at = ? WHERE id = ?", [projId, NOW, oppA]);
-  for (const [u, role] of [["lead-del", "lead"], ["contrib-del", "member"]] as const) {
-    db.run("INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)", [projId, u, role, "test", NOW, "test"]);
+  for (const [u, role] of [
+    ["lead-del", "lead"],
+    ["contrib-del", "member"],
+  ] as const) {
+    db.run(
+      "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
+      [projId, u, role, "test", NOW, "test"],
+    );
   }
 
   // market linkage for the manifest freeze (industry → analysis → version)
-  db.run("INSERT INTO md_industry (id, name_ko, name_en, created_at) VALUES (?,?,?,?)", ["ind-arc", "아카이브 산업", "Archive Industry", NOW]);
-  db.run("INSERT INTO project_industry (id, project_id, industry_id, bound_by, bound_at, rationale) VALUES (?,?,?,?,?,?)", [ulid(), projId, "ind-arc", "test", NOW, "근거"]);
+  db.run("INSERT INTO md_industry (id, name_ko, name_en, created_at) VALUES (?,?,?,?)", [
+    "ind-arc",
+    "아카이브 산업",
+    "Archive Industry",
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO project_industry (id, project_id, industry_id, bound_by, bound_at, rationale) VALUES (?,?,?,?,?,?)",
+    [ulid(), projId, "ind-arc", "test", NOW, "근거"],
+  );
   const msId = ulid();
-  db.run("INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, created_by, created_at) VALUES (?,?,?,?,?,?)", [msId, "ind-arc", "completed", 3, "test", NOW]);
-  db.run("INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)", [ulid(), msId, 1, '{"tam":1}', "test", NOW]);
+  db.run(
+    "INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, created_by, created_at) VALUES (?,?,?,?,?,?)",
+    [msId, "ind-arc", "completed", 3, "test", NOW],
+  );
+  db.run(
+    "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
+    [
+      ulid(),
+      msId,
+      1,
+      JSON.stringify({
+        matrix: {
+          anchor: { total: 1 },
+          primarySource: {
+            label: "Verified web source",
+            url: "https://example.com/verified",
+            origin: "pool",
+            raw: { sizeB: 1, year: 2026, sourceType: "generic_web" },
+          },
+        },
+      }),
+      "test",
+      NOW,
+    ],
+  );
 
   // S4 route decision — survives the delete-mark (audit requirement)
-  db.run("INSERT INTO route_decision (id, opportunity_id, project_id, track, sub_track, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), oppA, projId, "brownfield", "m_and_a", "테스트 경로 사유", "test", NOW]);
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, project_id, track, sub_track, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+    [ulid(), oppA, projId, "brownfield", "m_and_a", "테스트 경로 사유", "test", NOW],
+  );
 
   // second deal that stays promoted (refusal test)
   oppB = ulid();
   const projB = ulid();
-  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [oppB, "승격 유지 기회", "selected", "test", NOW]);
-  db.run("INSERT INTO md_project (id, project_no, created_at, project_name, source_opportunity_id) VALUES (?,?,?,?,?)", [projB, "PRJ-DELTEST2", NOW, "승격 유지 프로젝트", oppB]);
+  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [
+    oppB,
+    "승격 유지 기회",
+    "selected",
+    "test",
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO md_project (id, project_no, created_at, project_name, source_opportunity_id) VALUES (?,?,?,?,?)",
+    [projB, "PRJ-DELTEST2", NOW, "승격 유지 프로젝트", oppB],
+  );
   db.run("UPDATE opportunity SET project_id = ?, promoted_at = ? WHERE id = ?", [projB, NOW, oppB]);
 
   // third deal — unpromoted opportunity (opportunity mark test)
   oppC = ulid();
-  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [oppC, "단독 기회", "identified", "test", NOW]);
+  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [
+    oppC,
+    "단독 기회",
+    "identified",
+    "test",
+    NOW,
+  ]);
 });
 
 afterAll(() => {
@@ -119,8 +183,18 @@ describe("DELETE /api/projects/[id] — deletion mark", () => {
     expect(count("route_decision", "opportunity_id = ?", oppA)).toBe(1);
     // manifest: kind, member allowlist, market freeze
     const manifest = db
-      .query("SELECT kind, entity_type, project_id, market_freeze_json, member_user_ids_json FROM deal_archive WHERE project_id = ? AND kind = 'deleted'")
-      .get(projId) as { kind: string; entity_type: string; project_id: string; market_freeze_json: string; member_user_ids_json: string } | undefined;
+      .query(
+        "SELECT kind, entity_type, project_id, market_freeze_json, member_user_ids_json FROM deal_archive WHERE project_id = ? AND kind = 'deleted'",
+      )
+      .get(projId) as
+      | {
+          kind: string;
+          entity_type: string;
+          project_id: string;
+          market_freeze_json: string;
+          member_user_ids_json: string;
+        }
+      | undefined;
     expect(manifest?.kind).toBe("deleted");
     expect(manifest?.entity_type).toBe("project");
     expect(manifest?.member_user_ids_json).toContain("lead-del");
@@ -158,7 +232,9 @@ describe("DELETE /api/opportunities/[id] — deletion mark", () => {
   test("unpromoted opportunity gets its own delete mark + manifest; excluded from the list but still resolvable by id", async () => {
     const res = await nextRequest(`/api/opportunities/${oppC}`, { method: "DELETE", headers: { cookie: leadCookie } });
     expect(res.status).toBe(200);
-    const opp = db.query("SELECT deleted_at FROM opportunity WHERE id = ?").get(oppC) as { deleted_at: string | null } | undefined;
+    const opp = db.query("SELECT deleted_at FROM opportunity WHERE id = ?").get(oppC) as
+      | { deleted_at: string | null }
+      | undefined;
     expect(opp?.deleted_at).toBeTruthy();
     expect(count("deal_archive", "opportunity_id = ? AND kind = 'deleted'", oppC)).toBe(1);
 

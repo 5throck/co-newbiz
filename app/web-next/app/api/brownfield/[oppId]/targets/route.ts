@@ -17,6 +17,7 @@ import { promotedCarrierResponse, trackConflictResponse } from "../../../../../l
 import { directionRecordKeys } from "../../../../../lib/universe-direction.ts";
 import { evalDraftView } from "../../../../../lib/brownfield-eval-draft-view.ts";
 import { opportunityGrandfathered } from "../../../../../lib/process-flow.ts";
+import { resolveS1Reference, s1ReferenceSummary } from "../../../../../lib/s1-reference.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ oppId: string }> }) {
   const auth = authenticate(request);
@@ -47,10 +48,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ oppI
   } catch {
     /* treat as unset */
   }
+  const s1Ref = resolveS1Reference(db, oppId, { purpose: "industry_market" });
   return ok(
     {
       opportunity: { id: opp.id, name: opp.name },
       universe,
+      s1_reference: s1ReferenceSummary(s1Ref),
       checklist: screeningItems().map((i) => ({
         id: i.id,
         text: i.text,

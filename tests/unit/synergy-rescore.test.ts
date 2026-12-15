@@ -63,6 +63,7 @@ beforeAll(async () => {
     NOW,
   ]);
   const msId = ulid();
+  const msVerId = ulid();
   db.run(
     "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, completed_at) VALUES (?,?,?,?,?,?)",
     [msId, indId, "completed", "test", NOW, NOW],
@@ -70,10 +71,21 @@ beforeAll(async () => {
   db.run(
     "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
     [
-      ulid(),
+      msVerId,
       msId,
       1,
-      JSON.stringify({ matrix: { consistency: { bottomUpCagr: 12 }, chainDirection: { relatedIndustries: [] } } }),
+      JSON.stringify({
+        matrix: {
+          consistency: { bottomUpCagr: 12 },
+          chainDirection: { relatedIndustries: [] },
+          primarySource: {
+            label: "Verified web source",
+            url: "https://example.com/verified",
+            origin: "pool",
+            raw: { sizeB: 10, year: 2026, sourceType: "generic_web" },
+          },
+        },
+      }),
       "test",
       NOW,
     ],
@@ -89,8 +101,23 @@ beforeAll(async () => {
     updatedAt: NOW,
   });
   db.run(
-    "INSERT INTO opportunity (id, name, status, market_scope, synergy_score, synergy_rationale, synergy_score_confirmed_at, synergy_score_confirmed_by, capability_gap_json, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-    [oppId, "재계산 기회", "assessed", "휴머노이드 로봇", 50, "구 확정 근거", NOW, "techcross", gapJson, "test", NOW],
+    "INSERT INTO opportunity (id, name, status, market_scope, synergy_score, synergy_rationale, synergy_score_confirmed_at, synergy_score_confirmed_by, capability_gap_json, created_by, created_at, industry_id, sizing_analysis_id, sizing_version_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    [
+      oppId,
+      "재계산 기회",
+      "assessed",
+      "휴머노이드 로봇",
+      50,
+      "구 확정 근거",
+      NOW,
+      "techcross",
+      gapJson,
+      "test",
+      NOW,
+      indId,
+      msId,
+      msVerId,
+    ],
   );
 
   // legacy 4-factor analysis (no capability_coverage factor) linked to it
@@ -148,6 +175,7 @@ beforeAll(async () => {
       NOW,
     ]);
     const msId = ulid();
+    const msVerId = ulid();
     db.run(
       "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, completed_at) VALUES (?,?,?,?,?,?)",
       [msId, indId, "completed", "test", NOW, NOW],
@@ -155,23 +183,30 @@ beforeAll(async () => {
     db.run(
       "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
       [
-        ulid(),
+        msVerId,
         msId,
         1,
-        JSON.stringify({ matrix: { consistency: { bottomUpCagr }, chainDirection: { relatedIndustries: [] } } }),
+        JSON.stringify({
+          matrix: {
+            consistency: { bottomUpCagr },
+            chainDirection: { relatedIndustries: [] },
+            primarySource: {
+              label: "Verified web source",
+              url: "https://example.com/verified",
+              origin: "pool",
+              raw: { sizeB: 10, year: 2026, sourceType: "generic_web" },
+            },
+          },
+        }),
         "test",
         NOW,
       ],
     );
     const oid = ulid();
-    db.run("INSERT INTO opportunity (id, name, status, market_scope, created_by, created_at) VALUES (?,?,?,?,?,?)", [
-      oid,
-      `${industryName} 기회`,
-      "assessed",
-      industryName,
-      "test",
-      NOW,
-    ]);
+    db.run(
+      "INSERT INTO opportunity (id, name, status, market_scope, created_by, created_at, industry_id, sizing_analysis_id, sizing_version_id) VALUES (?,?,?,?,?,?,?,?,?)",
+      [oid, `${industryName} 기회`, "assessed", industryName, "test", NOW, indId, msId, msVerId],
+    );
     const sid = ulid();
     db.run(
       "INSERT INTO synergy_analysis (id, company_id, status, current_step, created_by, created_at, opportunity_id) VALUES (?,?,?,?,?,?,?)",

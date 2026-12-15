@@ -28,6 +28,7 @@ import {
   killContextBlock,
   persistBriefRecord,
 } from "../../../../../lib/gate-brief-integrity.ts";
+import { resolveProjectS1Reference, s1ReferenceSummary } from "../../../../../lib/s1-reference.ts";
 
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
@@ -59,6 +60,20 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     }
   }
   const context = buildGateContext(db, "project", id, gate) + (killEval ? killContextBlock(killEval.kill) : "");
+  // Design 2026-12-15 D-2/D-4: project gate brief reads the source opportunity
+  // pin (plus the adopted BC snapshot as artifact context) and records it.
+  const projectRef = resolveProjectS1Reference(db, id, { purpose: "industry_market" });
+  const s1Reference = {
+    ...s1ReferenceSummary(projectRef.reference),
+    source_opportunity_id: projectRef.source_opportunity_id,
+    adopted_business_case: projectRef.adopted_business_case
+      ? {
+          model_id: projectRef.adopted_business_case.model_id,
+          s1_sizing_version_id: projectRef.adopted_business_case.s1_sizing_version_id,
+          entry_market_derivation_hash: projectRef.adopted_business_case.entry_market_derivation_hash,
+        }
+      : null,
+  };
 
   let brief: ReturnType<typeof normalizeGateBrief>;
   let source: "llm" | "synthesis" = "synthesis";
@@ -117,6 +132,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     source,
     provider,
     evalRunId: killEval?.evalRunId ?? null,
+    s1Reference,
   });
   appendAudit(db, {
     actor: ctx.userId,
@@ -134,6 +150,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       brief,
       brief_id: briefId,
       kill: killEval?.kill ?? null,
+      s1_reference: s1Reference,
       wacc_status: waccStatusView(id, db),
       staleness: resolveS8Staleness(id),
       reconfirmation: reconfirmNotice(db, id),

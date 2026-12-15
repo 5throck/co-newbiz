@@ -55,6 +55,33 @@ async function login(): Promise<string> {
   return setCookie.split(";")[0];
 }
 
+/** D-9 read guard: fixture payloads carry a verified web primarySource. */
+function groundedPayload(payload: unknown): string {
+  const obj = payload as { matrix?: Record<string, unknown> };
+  if (obj && typeof obj === "object" && obj.matrix && typeof obj.matrix === "object") {
+    if (!("primarySource" in obj.matrix)) {
+      const anchor = (obj.matrix.anchor as { total?: number } | undefined) ?? {};
+      const size = typeof anchor.total === "number" ? anchor.total : 10;
+      obj.matrix.primarySource = {
+        label: "Verified web source",
+        url: "https://example.com/verified",
+        origin: "pool",
+        raw: { sizeB: size, year: 2026, sourceType: "generic_web" },
+        toAnchor2026: { anchorTotal: size, method: "same_year", factor: 1 },
+        rankKeys: {
+          recordedReference: 1,
+          consensusTier: 0,
+          periodDistance: 0,
+          definitionFit: "unassessable_small_pool",
+          publicationTier: 4,
+          identityOrder: 0,
+        },
+      };
+    }
+  }
+  return JSON.stringify(obj);
+}
+
 /** 대상 산업(민감도 행 없음) + 완료 분석 버전 payload 하나. */
 function insertIndustryWithVersion(nameKo: string, payload?: unknown): string {
   seq += 1;
@@ -76,7 +103,7 @@ function insertIndustryWithVersion(nameKo: string, payload?: unknown): string {
     ]);
     db.run(
       "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
-      [`ver-${seq}`, analysisId, 1, JSON.stringify(payload), "test", NOW],
+      [`ver-${seq}`, analysisId, 1, groundedPayload(payload), "test", NOW],
     );
   }
   return industryId;
@@ -102,7 +129,7 @@ function linkDemandIndustry(targetIndustryId: string, nameKo: string, payload?: 
     ]);
     db.run(
       "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
-      [`ver-${seq}`, `an-${seq}`, 1, JSON.stringify(payload), "test", NOW],
+      [`ver-${seq}`, `an-${seq}`, 1, groundedPayload(payload), "test", NOW],
     );
   }
   db.run(

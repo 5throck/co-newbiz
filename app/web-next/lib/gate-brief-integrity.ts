@@ -26,20 +26,27 @@ export interface BriefKillEvaluation {
  * snapshot-related family is on (legacy brief, byte-identical) or when the evaluation faulted (a brief is
  * decision support; its absence of a kill block must never stop it - the fault is logged).
  */
-export function briefKillEvaluation(db: Database, input: { entityType: SnapshotEntity; entityId: string; gate: string; actor: string }): BriefKillEvaluation | null {
+export function briefKillEvaluation(
+  db: Database,
+  input: { entityType: SnapshotEntity; entityId: string; gate: string; actor: string },
+): BriefKillEvaluation | null {
   if (gateIntegrityMode("snapshot_ack") === "off" && gateIntegrityMode("kill_binding") === "off") return null;
   try {
     const built = db.transaction(() => buildGateSnapshot({ ...input, event: "brief", briefId: null, db }))();
     return { kill: built.snapshot.kill, evalRunId: built.evalRunId };
   } catch (e) {
-    console.error(`[gate-brief] kill-criteria evaluation failed for ${input.entityType}:${input.entityId}:${input.gate}:`, e);
+    console.error(
+      `[gate-brief] kill-criteria evaluation failed for ${input.entityType}:${input.entityId}:${input.gate}:`,
+      e,
+    );
     return null;
   }
 }
 
 /** The kill block as prompt context (model-facing). */
 export function killContextBlock(kill: GateSnapshot["kill"]): string {
-  const fmt = (xs: Array<{ title: string; action: string }>) => xs.map((x) => `${x.title} (${x.action})`).join(" / ") || "none";
+  const fmt = (xs: Array<{ title: string; action: string }>) =>
+    xs.map((x) => `${x.title} (${x.action})`).join(" / ") || "none";
   return [
     "\n[Kill criteria evaluation (deterministic)]",
     `evaluated ${kill.evaluated} - inert (not evaluated) ${kill.inert}`,
@@ -51,13 +58,33 @@ export function killContextBlock(kill: GateSnapshot["kill"]): string {
 /** Persist the brief's recommendation. Best effort: a failure is logged and the brief is returned without a brief_id. */
 export function persistBriefRecord(
   db: Database,
-  input: { entityType: SnapshotEntity; entityId: string; gate: string; actor: string; brief: GateBrief; source: "llm" | "synthesis"; provider: string | null; evalRunId: string | null },
+  input: {
+    entityType: SnapshotEntity;
+    entityId: string;
+    gate: string;
+    actor: string;
+    brief: GateBrief;
+    source: "llm" | "synthesis";
+    provider: string | null;
+    evalRunId: string | null;
+    /** Design 2026-12-15 D-4: the S1 reference the brief actually read. */
+    s1Reference?: unknown;
+  },
 ): string | null {
   try {
     return insertBriefRecord(db, {
-      entity_type: input.entityType, entity_id: input.entityId, gate: input.gate, recommended: input.brief.recommendation, confidence: input.brief.confidence,
-      source: input.source, rationale_draft_hash: input.brief.rationale_draft ? sha256Hex(input.brief.rationale_draft) : null, llm_call_ref: input.provider,
-      eval_run_id: input.evalRunId, generated_by: input.actor, generated_at: new Date().toISOString(),
+      entity_type: input.entityType,
+      entity_id: input.entityId,
+      gate: input.gate,
+      recommended: input.brief.recommendation,
+      confidence: input.brief.confidence,
+      source: input.source,
+      rationale_draft_hash: input.brief.rationale_draft ? sha256Hex(input.brief.rationale_draft) : null,
+      llm_call_ref: input.provider,
+      eval_run_id: input.evalRunId,
+      generated_by: input.actor,
+      generated_at: new Date().toISOString(),
+      s1_reference_json: input.s1Reference === undefined ? null : JSON.stringify(input.s1Reference),
     });
   } catch (e) {
     console.error(`[gate-brief] brief record failed for ${input.entityType}:${input.entityId}:${input.gate}:`, e);

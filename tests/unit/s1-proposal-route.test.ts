@@ -58,7 +58,17 @@ beforeAll(async () => {
         id,
         aid,
         ver,
-        JSON.stringify({ matrix: { chainDirection: { relatedIndustries: [{ name, relation: rel }] } } }),
+        JSON.stringify({
+          matrix: {
+            primarySource: {
+              label: "Verified web source",
+              url: "https://example.com/verified",
+              origin: "pool",
+              raw: { sizeB: 10, year: 2026, sourceType: "generic_web" },
+            },
+            chainDirection: { relatedIndustries: [{ name, relation: rel }] },
+          },
+        }),
         "s1-alignment",
         now,
       ],
@@ -105,7 +115,17 @@ test("approval rejects stale versions and guessed candidates without writes", as
       "align-v2",
       "align-new-analysis",
       2,
-      JSON.stringify({ matrix: { chainDirection: { relatedIndustries: [] } } }),
+      JSON.stringify({
+        matrix: {
+          primarySource: {
+            label: "Verified web source",
+            url: "https://example.com/verified",
+            origin: "pool",
+            raw: { sizeB: 10, year: 2026, sourceType: "generic_web" },
+          },
+          chainDirection: { relatedIndustries: [] },
+        },
+      }),
       "s1-alignment",
       now,
     ],
@@ -162,7 +182,17 @@ test("active link relation is interpreted from the reverse endpoint", async () =
       "align-reverse-v1",
       "align-reverse",
       1,
-      JSON.stringify({ matrix: { chainDirection: { relatedIndustries: [{ name: "대상", relation: "전방" }] } } }),
+      JSON.stringify({
+        matrix: {
+          primarySource: {
+            label: "Verified web source",
+            url: "https://example.com/verified",
+            origin: "pool",
+            raw: { sizeB: 10, year: 2026, sourceType: "generic_web" },
+          },
+          chainDirection: { relatedIndustries: [{ name: "대상", relation: "전방" }] },
+        },
+      }),
       "s1-alignment",
       now,
     ],

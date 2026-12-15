@@ -41,7 +41,7 @@ const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 const { ulid } = await import("../../db/lib/ulid.ts");
 
 // Fake the LLM so a proceeding draft exercises the full route with no live call.
-const realLlm = { ...await import("../../app/web-next/lib/llm.ts") }; // snapshot BEFORE mock.module mutates the module in place
+const realLlm = { ...(await import("../../app/web-next/lib/llm.ts")) }; // snapshot BEFORE mock.module mutates the module in place
 let replies: string[] = [];
 mock.module("../../app/web-next/lib/llm.ts", () => ({
   ...realLlm,
@@ -50,7 +50,14 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
     const text = replies.shift() ?? "";
     return {
       text,
-      usage: { inputTokens: 10, outputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, model: "mock-model", provider: "mock" },
+      usage: {
+        inputTokens: 10,
+        outputTokens: 10,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        model: "mock-model",
+        provider: "mock",
+      },
       finishReason: "stop",
     };
   },
@@ -60,21 +67,63 @@ const NOW = new Date().toISOString();
 const ANALYST = "draft-auto-analyst";
 let cookie = "";
 const json = JSON.stringify;
-const ANCHOR_PAYLOAD = json({ anchor: { sources: [], total: 800 }, scope: { regions: ["we"], segments: [], unit_basis: "usd_m_year" } });
+const ANCHOR_PAYLOAD = json({
+  anchor: { sources: [], total: 800 },
+  scope: { regions: ["we"], segments: [], unit_basis: "usd_m_year" },
+});
 /** A parseable matrix with NO anchor value - the link is fine, the anchor is not. */
-const ANCHORLESS_PAYLOAD = json({ anchor: { sources: [] }, scope: { regions: ["we"], segments: [], unit_basis: "usd_m_year" } });
+const ANCHORLESS_PAYLOAD = json({
+  anchor: { sources: [] },
+  scope: { regions: ["we"], segments: [], unit_basis: "usd_m_year" },
+});
 
 async function login(userId: string, pw: string) {
   const res = await nextRequest("/api/auth/login", { method: "POST", body: json({ userId, password: pw }) });
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
 
+const GROUNDED_PRIMARY = {
+  label: "Verified web source",
+  url: "https://example.com/verified",
+  origin: "pool",
+  raw: { sizeB: 800, year: 2026, sourceType: "generic_web" },
+  toAnchor2026: { anchorTotal: 800, method: "same_year", factor: 1 },
+  rankKeys: {
+    recordedReference: 1,
+    consensusTier: 0,
+    periodDistance: 0,
+    definitionFit: "unassessable_small_pool",
+    publicationTier: 4,
+    identityOrder: 0,
+  },
+};
+/** D-9 read guard: ensure fixture payloads are matrix-rooted with a verified primarySource. */
+function groundedPayload(raw: string): string {
+  const obj = JSON.parse(raw) as Record<string, unknown>;
+  let matrix = obj.matrix as Record<string, unknown> | undefined;
+  if (!matrix || typeof matrix !== "object" || Array.isArray(matrix)) {
+    matrix = { ...obj };
+    obj.matrix = matrix;
+  }
+  if (!("primarySource" in matrix)) matrix.primarySource = GROUNDED_PRIMARY;
+  return JSON.stringify(obj);
+}
+
 function seedSizing(industryId: string, payload: string) {
-  db.run("INSERT OR IGNORE INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [industryId, industryId, "t", "Test Industry", NOW]);
-  db.run("INSERT OR IGNORE INTO market_sizing_analysis (id, industry_id, status, created_by, created_at) VALUES (?,?,?,?,?)", ["ana-" + industryId, industryId, "completed", ANALYST, NOW]);
+  db.run("INSERT OR IGNORE INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    industryId,
+    industryId,
+    "t",
+    "Test Industry",
+    NOW,
+  ]);
+  db.run(
+    "INSERT OR IGNORE INTO market_sizing_analysis (id, industry_id, status, created_by, created_at) VALUES (?,?,?,?,?)",
+    ["ana-" + industryId, industryId, "completed", ANALYST, NOW],
+  );
   db.run(
     "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at, data_confidence_grade) VALUES (?,?,?,?,?,?,?)",
-    ["ver-" + industryId, "ana-" + industryId, 1, payload, ANALYST, NOW, "C"],
+    ["ver-" + industryId, "ana-" + industryId, 1, groundedPayload(payload), ANALYST, NOW, "C"],
   );
   return "ver-" + industryId;
 }
@@ -94,8 +143,22 @@ const postDraft = (id: string, headers: Record<string, string> = { cookie }) =>
 function goodStepsJson(): string {
   return json({
     steps: [
-      { base: "s1_anchor", factor: 0.5, source: "region share", as_of: "2026-06", region_tags: ["we"], segment_tags: [] },
-      { base: "step:0", factor: 0.4, source: "segment share", as_of: "2026-06", region_tags: [], segment_tags: ["seg"] },
+      {
+        base: "s1_anchor",
+        factor: 0.5,
+        source: "region share",
+        as_of: "2026-06",
+        region_tags: ["we"],
+        segment_tags: [],
+      },
+      {
+        base: "step:0",
+        factor: 0.4,
+        source: "segment share",
+        as_of: "2026-06",
+        region_tags: [],
+        segment_tags: ["seg"],
+      },
     ],
   });
 }
@@ -120,7 +183,9 @@ describe("draft route consults the same lazy auto-link as the card", () => {
     const opp = makeOpp("ind-draft-auto");
     // precondition: no stored link yet - the card would show the chip only
     // because readSizingLink lazily auto-links on ITS reads.
-    const before = db.query("SELECT sizing_version_id AS v FROM opportunity WHERE id = ?").get(opp) as { v: string | null };
+    const before = db.query("SELECT sizing_version_id AS v FROM opportunity WHERE id = ?").get(opp) as {
+      v: string | null;
+    };
     expect(before.v).toBeNull();
     replies = [goodStepsJson()];
     const res = await postDraft(opp);
@@ -130,14 +195,20 @@ describe("draft route consults the same lazy auto-link as the card", () => {
     expect(body.data.draft).not.toBeNull();
     expect(body.data.draft.computed.anchor_value_krw_m).toBe(800);
     // the lazy auto-link has now materialized on the draft read too
-    const after = db.query("SELECT sizing_version_id AS v FROM opportunity WHERE id = ?").get(opp) as { v: string | null };
+    const after = db.query("SELECT sizing_version_id AS v FROM opportunity WHERE id = ?").get(opp) as {
+      v: string | null;
+    };
     expect(after.v).toBe(versionId);
   });
 
   test("stored link whose pinned version has NO anchor value: distinct anchor_unavailable, not the generic not_linked", async () => {
     seedSizing("ind-draft-anchorless", ANCHORLESS_PAYLOAD);
     const opp = makeOpp("ind-draft-anchorless");
-    db.run("UPDATE opportunity SET sizing_analysis_id = ?, sizing_version_id = ? WHERE id = ?", ["ana-ind-draft-anchorless", "ver-ind-draft-anchorless", opp]);
+    db.run("UPDATE opportunity SET sizing_analysis_id = ?, sizing_version_id = ? WHERE id = ?", [
+      "ana-ind-draft-anchorless",
+      "ver-ind-draft-anchorless",
+      opp,
+    ]);
     const res = await postDraft(opp);
     expect(res.status).toBe(409);
     const body = await res.json();

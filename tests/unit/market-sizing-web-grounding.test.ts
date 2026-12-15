@@ -86,7 +86,34 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
       return Promise.resolve({ source: "llm" as const, text: "스텁 원문 — JSON 아님" });
     }
     if (text.includes(EXTRACTION_MARKER)) {
-      return Promise.resolve({ source: "llm" as const, text: JSON.stringify(llmStub.extractJson) });
+      const items = Array.isArray(llmStub.extractJson.items) ? llmStub.extractJson.items : [];
+      if (items.length > 0) {
+        return Promise.resolve({ source: "llm" as const, text: JSON.stringify(llmStub.extractJson) });
+      }
+      // Default grounded web fixture for completion tests (D-1): derive a
+      // verified web item from the first LLM source so the anchor is grounded
+      // while its number/label stay the test's own stub source.
+      const sources = Array.isArray(llmStub.json.sources)
+        ? (llmStub.json.sources as Array<Record<string, unknown>>)
+        : [];
+      const s = sources[0] ?? {};
+      return Promise.resolve({
+        source: "llm" as const,
+        text: JSON.stringify({
+          items: [
+            {
+              excerpt_index: 0,
+              url: SOURCES[0].url,
+              source_label: typeof s.label === "string" ? s.label : "스텁 소스",
+              size_b: typeof s.estimate === "number" ? s.estimate : 12,
+              year: typeof s.year === "number" ? s.year : 2026,
+              ...(typeof s.cagr === "number" ? { cagr: s.cagr } : {}),
+              source_type: typeof s.source_type === "string" ? s.source_type : "trade_association",
+              market_geography_evidence: "global market size",
+            },
+          ],
+        }),
+      });
     }
     return Promise.resolve({
       source: "llm" as const,
@@ -441,6 +468,23 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
 
   const extractionPrompts = (): string[] => llmStub.prompts.filter((p) => p.includes(EXTRACTION_MARKER));
 
+  // D-1 fixture: a complete human-recorded external reference grounds a run
+  // without injecting web excerpts (for tests that assert no-excerpt paths).
+  const insertGroundedReference = (industryId: string, estimate = 12): void => {
+    appendExternalReference(db, {
+      industry_id: industryId,
+      source_label: "검증 기준 참조",
+      target_year: 2026,
+      external_cagr_pct: 0,
+      external_size_b: null,
+      market_geography: "global",
+      base_year: 2026,
+      base_size_b: estimate,
+      captured_from: "user",
+      created_by: "test",
+    });
+  };
+
   test("R1 우선 — 기록 참조가 있으면 컨센서스·전망의 검색/추출/LLM 질의가 모두 생략되고 참조값·user 기원이 유지된다", async () => {
     llmStub.json = stubCompletion();
     setWebResearchOverrideForTests({ configured: true, sources: SOURCES }); // 검색이 "가능"해도 참조가 이긴다
@@ -514,49 +558,39 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(getQuantSearchQueryCountForTests()).toBe(10);
   });
 
-  test("R7 열화 — 검색이 공백(또는 쿼터 초과)이면 추출 호출 0회, 기존 LLM 선험 경로·등급이 그대로다", async () => {
+  test("R7 열화 — 검색이 공백이고 외부 근거가 없으면 D-1 data_source_required로 멈추고 버전을 저장하지 않는다", async () => {
     llmStub.json = stubCompletion();
     setWebResearchOverrideForTests({ configured: true, sources: [] }); // 검색 가능하지만 결과 0건
     const { aid, industryId } = insertAnalysis("검색 공백 열화 스텁 산업");
-    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
-    const matrix = matrixOf(aid);
+    await expect(runSizingPipeline(db, aid)).rejects.toThrow(/data_source_required/);
     // 발췌가 없으므로 추출 호출이 아예 없다(날조 금지).
     expect(extractionPrompts()).toHaveLength(0);
-    // Single-source pinning: no consensus-ladder query exists; the only
-    // forecast fallback asks about the primary source itself and finds nothing.
     const prompts = llmStub.prompts.join("\n");
     expect(prompts).not.toContain("공개된 시장 성장률 컨센서스");
-    expect(prompts).toContain("발표한 미래 전망치를 알고 있는가");
-    expect(matrix.consistency.topDownCagr).toBe(0);
-    expect(matrix.consistency.source).toBeUndefined();
-    // 폴백 등급 유지 (R8).
-    const anchor = (matrix.sectionConfidence ?? []).find(
-      (s: { section: string }) => s.section === "기준 시장규모 (앵커)",
-    );
-    const cagr = (matrix.sectionConfidence ?? []).find((s: { section: string }) => s.section === "셀별 CAGR");
-    expect(anchor.grade).toBe("C");
-    // 개정 2026-12-14 §3 — 검증 출처가 없으면 앵커는 "다중 소스"가 아니라 모델 추정이다.
-    expect(anchor.note).toBe("외부 소스 없음 — 모델 추정 — 벤더 리포트 원문 대조 전");
-    expect(cagr.grade).toBe("C-");
-    // 저장 없음 — 전망도 컨센서스도 web_research/llm_prior 참조를 남기지 않는다.
+    // D-2: the step 5-B LLM-prior forecast fallback is removed.
+    expect(prompts).not.toContain("발표한 미래 전망치를 알고 있는가");
+    expect(versionCountOf(aid)).toBe(0);
+    const failure = db.query("SELECT code FROM market_sizing_run_failure WHERE analysis_id = ?").get(aid) as {
+      code: string;
+    };
+    expect(failure.code).toBe("data_source_required");
     expect(referenceRows(industryId)).toHaveLength(0);
   });
 
-  test("R2 계약 위반 — 추출 출력의 발췌 인덱스가 범위 밖이면 항목이 폐기되고 LLM 선험으로 폴백한다", async () => {
+  test("R2 계약 위반 — 추출 출력의 발췌 인덱스가 범위 밖이면 항목이 폐기되고 data_source_required로 멈춘다", async () => {
     llmStub.json = stubCompletion();
     setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     llmStub.extractJson = { items: [{ source_label: "x", url: SOURCES[0].url, excerpt_index: 99, cagr: 0.08 }] };
     const { aid } = insertAnalysis("계약 위반 폴백 스텁 산업");
-    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
-    const matrix = matrixOf(aid);
-    // 추출 호출은 발사됐지만 통과 항목이 없어 LLM 소스가 primary로 남는다.
+    await expect(runSizingPipeline(db, aid)).rejects.toThrow(/data_source_required/);
+    // 추출 호출은 발사됐지만 통과 항목이 없어 외부 근거 후보가 0건이다.
     expect(extractionPrompts().length).toBeGreaterThanOrEqual(1);
-    expect(matrix.primarySource.label).toBe("스텁 소스");
-    expect(matrix.anchor.total).toBe(12);
-    expect(llmStub.prompts.join("\n")).not.toContain("공개된 시장 성장률 컨센서스");
-    expect(llmStub.prompts.join("\n")).toContain("발표한 미래 전망치를 알고 있는가");
-    expect(matrix.consistency.topDownCagr).toBe(0);
-    expect(matrix.consistency.source).toBeUndefined();
+    expect(versionCountOf(aid)).toBe(0);
+    const failure = db
+      .query("SELECT code, detail_json FROM market_sizing_run_failure WHERE analysis_id = ?")
+      .get(aid) as { code: string; detail_json: string };
+    expect(failure.code).toBe("data_source_required");
+    expect(JSON.parse(failure.detail_json).candidates[0].reason).toBe("llm_prior_ineligible");
   });
 
   test("R9 — step 5-B primary 출처 웹 추출 전망은 captured_from='web_research'로 1회 저장되고 sourceUrl을 실는다", async () => {
@@ -584,6 +618,13 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
           excerpt_index: 0,
           target_year: 2030,
           size_b: 42.5,
+        },
+        {
+          source_label: "글로벌 리서치 전망 리포트",
+          url: SOURCES[0].url,
+          excerpt_index: 0,
+          size_b: 12,
+          year: 2026,
         },
       ],
     };
@@ -911,23 +952,34 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
         { label: "Bosch 파워셀 연구", estimate: 9.0, status: "consensus", methodology: "별개 출처" },
       ],
     };
-    setWebResearchOverrideForTests({ configured: false, sources: [] }); // 웹 접지 없음 — LLM 풀만
+    // D-1: a grounded web source is required — keep the LLM pool for the dedup
+    // assertions while the verified web source grounds the anchor.
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
+    llmStub.extractJson = {
+      items: [{ source_label: "검증 웹 출처", url: SOURCES[0].url, excerpt_index: 0, size_b: 8.0, year: 2026 }],
+    };
     const { aid } = insertAnalysis("앵커 중복 재발간판 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
-    const sources = payloadOf(aid).matrix.anchor.sources as Array<{ label: string; status: string; note: string }>;
-    expect(sources).toHaveLength(3);
-    expect(sources[0].status).toBe("consensus"); // 먼저 온 항목 — 승자
-    expect(sources[1].label).toBe("Acme 배터리 Outlook 2031");
-    expect(sources[1].status).toBe("excluded");
-    expect(sources[1].note).toContain("동일 소스 중복 — Acme 배터리 시장 전망 2030 (2025 ed.)과(와) 통합");
-    expect(sources[2].label).toBe("Bosch 파워셀 연구"); // 음성 대조 — 대안 후보, 단일 선택에서 탈락
-    expect(sources[2].status).toBe("excluded");
-    // Single-source pinning: the first eligible source is the anchor (no average);
+    const sources = payloadOf(aid).matrix.anchor.sources as Array<{
+      label: string;
+      status: string;
+      note: string;
+      sourceUrl?: string;
+    }>;
+    expect(sources).toHaveLength(4);
+    const web = sources.find((s) => s.sourceUrl === SOURCES[0].url);
+    expect(web?.status).toBe("consensus");
+    expect(web?.label).toBe("검증 웹 출처");
+    const republish = sources.find((s) => s.label === "Acme 배터리 Outlook 2031");
+    expect(republish?.status).toBe("excluded");
+    expect(republish?.note).toContain("동일 소스 중복 — Acme 배터리 시장 전망 2030 (2025 ed.)과(와) 통합");
+    const bosch = sources.find((s) => s.label === "Bosch 파워셀 연구");
+    expect(bosch?.status).toBe("excluded");
+    // Single-source pinning: the grounded web source is the anchor (no average);
     // the merged republish estimate (8.4) is never counted.
     expect(payloadOf(aid).matrix.anchor.total).toBeCloseTo(8.0, 5);
-    expect(payloadOf(aid).matrix.primarySource.label).toBe("Acme 배터리 시장 전망 2030 (2025 ed.)");
-    expect(payloadOf(aid).matrix.anchor.distinctVerified).toBe(0);
-    expect(payloadOf(aid).stepSummaries.find((s) => s.step === 2)?.summary).toContain("외부 소스 없음 — 모델 추정");
+    expect(payloadOf(aid).matrix.primarySource.label).toBe("검증 웹 출처");
+    expect(payloadOf(aid).matrix.anchor.distinctVerified).toBe(1);
   });
 
   test("앵커 단일 출처 고정 — 중복 통합·단일 선택 뒤 저장에는 primary 하나만 남는다", async () => {
@@ -940,14 +992,13 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
         { label: "유일 출처 리포트", estimate: 12.5, status: "consensus", methodology: "같은 출처의 다른 표기" },
       ],
     };
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("앵커 단일소스 가드 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const single = payloadOf(aid);
-    expect((single.matrix.anchor.sources as Array<{ status: string }>).map((s) => s.status)).toEqual([
-      "consensus",
-      "excluded",
-    ]);
+    const singleSources = single.matrix.anchor.sources as Array<{ status: string; sourceUrl?: string }>;
+    expect(singleSources.filter((s) => s.status === "consensus")).toHaveLength(1);
+    expect(singleSources.find((s) => s.status === "consensus")?.sourceUrl).toBe(SOURCES[0].url);
     expect(single.matrix.anchor.total).toBeCloseTo(12.0, 5); // 승자 추정치만 반영
     expect(single.matrix.primarySource.label).toBe("유일 출처 리포트");
     expect(single.stepSummaries.find((s) => s.step === 2)?.summary).toContain("단일 출처 고정: 유일 출처 리포트");
@@ -965,10 +1016,9 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const multi = payloadOf(aid2);
     expect(multi.matrix.anchor.total).toBeCloseTo(12.0, 5);
     expect(multi.matrix.primarySource.label).toBe("갑 출처");
-    expect((multi.matrix.anchor.sources as Array<{ status: string }>).map((s) => s.status)).toEqual([
-      "consensus",
-      "excluded",
-    ]);
+    const multSources = multi.matrix.anchor.sources as Array<{ status: string; sourceUrl?: string }>;
+    expect(multSources.filter((s) => s.status === "consensus")).toHaveLength(1);
+    expect(multSources.find((s) => s.status === "consensus")?.sourceUrl).toBe(SOURCES[0].url);
   });
 
   test("앵커 3소스 규칙 라벨 — 검증 출처 1개는 단일 소스, 2개는 교차 부족, 0개는 모델 추정이다", async () => {
@@ -1135,7 +1185,28 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
         ulid(),
         demandAid,
         1,
-        JSON.stringify({ matrix: { anchor: { total: 5.5 }, cagrBase: { china: { seg_a: 0.08, seg_b: 0.06 } } } }),
+        JSON.stringify({
+          matrix: {
+            anchor: { total: 5.5 },
+            innerDemandPrimarySource: true,
+            primarySource: {
+              label: "Verified demand source",
+              url: "https://example.com/demand-verified",
+              origin: "pool",
+              raw: { sizeB: 5.5, year: 2026, sourceType: "generic_web" },
+              toAnchor2026: { anchorTotal: 5.5, method: "same_year", factor: 1 },
+              rankKeys: {
+                recordedReference: 1,
+                consensusTier: 0,
+                periodDistance: 0,
+                definitionFit: "unassessable_small_pool",
+                publicationTier: 4,
+                identityOrder: 0,
+              },
+            },
+            cagrBase: { china: { seg_a: 0.08, seg_b: 0.06 } },
+          },
+        }),
         "test",
         NOW,
       ],
@@ -1179,7 +1250,8 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
   test("step 3 열화 — 검색이 공백이면 권역 배분 발췌 블록이 생략되고 기존 맥락 없는 프롬프트로 간다", async () => {
     llmStub.json = stubCompletion();
     setWebResearchOverrideForTests({ configured: true, sources: [] }); // 검색 가능하지만 결과 0건
-    const { aid } = insertAnalysis("권역 배분 열화 스텁 산업");
+    const { aid, industryId } = insertAnalysis("권역 배분 열화 스텁 산업");
+    insertGroundedReference(industryId);
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const step3 = llmStub.prompts.filter((p) => p.includes("권역별 가중치와 세그먼트 믹스를 추정하세요"));
     expect(step3).toHaveLength(1);
@@ -1195,7 +1267,8 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       regions: cleanRegions.map((r) => (r.code === "china" ? r : { code: r.code, weight: r.weight, mix: r.mix })),
     };
     setWebResearchOverrideForTests({ configured: false, sources: [] });
-    const { aid } = insertAnalysis("권역 폴백 노트 스텁 산업");
+    const { aid, industryId } = insertAnalysis("권역 폴백 노트 스텁 산업");
+    insertGroundedReference(industryId);
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const regions = payloadOf(aid).matrix.regions as Array<{ code: string; adjustment: string }>;
     // §5.6 Amendment 2026-12-14b — 기계 절이 먼저("어떻게"), 그다음 가중치가 실제로
@@ -1242,7 +1315,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
 
   test("퇴화 감지 1 — step 4가 한 권역의 CAGR을 누락하면 그 권역만 valueOrigin 'fallback', 온전히 응답한 권역은 'llm'", async () => {
     llmStub.json = stubWith(cleanRegions, omitKey(distinctCagr, "mea"));
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("권역 누락 기원 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const regions = payloadOf(aid).matrix.regions as StoredRegion[];
@@ -1269,7 +1342,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
         REGION_CODES.map((r) => [r, ["apac_ex_china", "mea", "latam_row"].includes(r) ? twinRow : distinctCagr[r]]),
       ),
     );
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("LLM 복제 퇴화 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const regions = payloadOf(aid).matrix.regions as StoredRegion[];
@@ -1299,7 +1372,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
         "latam_row",
       ),
     );
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("혼합 기원 퇴화 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const regions = payloadOf(aid).matrix.regions as StoredRegion[];
@@ -1316,7 +1389,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
   });
 
   test("퇴화 감지 3 — 퇴화 런의 step-4 요약·pendingInputs에 검증 마커가 있고 깨끗한 런에는 없다", async () => {
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     // 깨끗한 런 — 권역별 상이한 가중치·믹스·CAGR, 전원 온전히 응답.
     llmStub.json = stubWith(cleanRegions, distinctCagr);
     const { aid } = insertAnalysis("퇴화 없는 깨끗한 스텁 산업");
@@ -1349,7 +1422,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     // 저장하지 않고 그 자리에서 실패로 끝난다 — 기준선은 이미 유도됐어도 저장 안 된다.
     llmStub.json = stubCompletion(); // china 가중치 100, 나머지 5개 권역 미응답
     llmStub.notJsonMarkers = [STEP4_PROMPT_MARK];
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("스켈레톤 퇴화 스텁 산업");
     await expect(runSizingPipeline(db, aid)).rejects.toThrow("4단계");
     expect(statusOf(aid)).toBe("failed");
@@ -1367,7 +1440,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       china: { seg_a: 0.07, seg_b: "0.08" as unknown as number }, // 문자열 — 유한 수 아님
       mea: { seg_a: null as unknown as number, seg_b: 0.04 }, // null
     });
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("잘못된 CAGR 셀 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const { matrix } = payloadOf(aid);
@@ -1393,7 +1466,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       { region: "apac_ex_china", segment: "seg_a", down: 0.05, up: 0.06 }, // down > c
       { region: "north_america", segment: "seg_b", down: 0.03, up: 0.09 }, // 0.03 ≤ 0.076 ≤ 0.09 — 정상
     ];
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("밴드 오버라이드 범위 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const { matrix, stepSummaries } = payloadOf(aid);
@@ -1409,11 +1482,12 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(s4?.pendingInputs).toContain("밴드 오버라이드 재제안 필요(2건)");
   });
 
-  test("결정 2 예외(§3.2) — 웹 발췌 추출 호출만 실패해도 실행은 진행한다(접지 없이 정직하게 완료)", async () => {
+  test("결정 2 예외(§3.2) — 웹 발췌 추출 호출만 실패해도 외부 참조가 있으면 접지 없이 정직하게 완료한다", async () => {
     llmStub.json = stubWith(cleanRegions, distinctCagr);
     llmStub.notJsonMarkers = [EXTRACTION_MARKER]; // 추출 3건만 파싱 실패
     setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
-    const { aid } = insertAnalysis("추출 실패 열화 스텁 산업");
+    const { aid, industryId } = insertAnalysis("추출 실패 열화 스텁 산업");
+    insertGroundedReference(industryId);
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     expect(statusOf(aid)).toBe("completed");
     const { matrix, stepSummaries } = payloadOf(aid);
@@ -1434,7 +1508,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
 
   test("정합 1 — 셀이 내는 권역 점유율 = 가중치 열·파이 값 (보고된 결함의 회귀 잠금, 발산 0)", async () => {
     llmStub.json = stubWith(cleanRegions, distinctCagr);
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("정합 코히어런스 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const { matrix } = payloadOf(aid);
@@ -1479,7 +1553,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       REGION_CODES.map((code) => ({ code, weight: weights[code], mix: mixes[code], adjustment: "스텁 배분" })),
       distinctCagr,
     );
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("재정합 수학 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const { matrix } = payloadOf(aid);
@@ -1510,7 +1584,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
   });
 
   test("정합 3 — 가중치 정규화: 원문 합계 102·87은 저장 셀에 반영되고 요약에 합계·정규화가 밝혀진다; 합계 100은 정규화 절이 없다", async () => {
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     // Amendment 2026-12-14 §11 — 6권역 전부 응답해야 한다(누락은 균등 prior가 아니라 정지).
     // 합계가 100이 아니면 정규화는 그대로 일어난다(오프계약 응답은 폴백이 아니다).
     const run = async (weightsByCode: Record<string, number>, name: string) => {
@@ -1579,7 +1653,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       REGION_CODES.map((code) => ({ code, weight: 0, mix: { seg_a: 50, seg_b: 50 }, adjustment: "스텁 배분" })),
       distinctCagr,
     );
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("제로 가중치 정합 스텁 산업");
     await expect(runSizingPipeline(db, aid)).rejects.toThrow("기준선 구조가 모두 0 가중치로 해석되어");
     expect(
@@ -1595,7 +1669,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       }),
       distinctCagr,
     );
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("음수 가중치 정지 스텁 산업");
     await expect(runSizingPipeline(db, aid)).rejects.toThrow("권역 배분으로 사용할 수 없습니다");
     // 실패 기록은 단계·사유를 말하고, 매트릭스 버전은 저장되지 않는다.
@@ -1609,7 +1683,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
   });
 
   test("정합 5 — 같은 가중치·믹스를 응답한 두 권역은 같은 기준선을 유도해 하나의 퇴화 그룹이 된다; CAGR이 다르면 묶지 않는다", async () => {
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     // Amendment 2026-12-14 §11 — 누락 권역은 더 이상 같은 균등 prior로 유도되지 않는다.
     // 퇴화 그룹은 이제 "모델이 같은 구조를 두 번 말했다"로만 생긴다: mea와 latam_row에
     // 같은 가중치·같은 믹스를 준다(둘 다 유효한 응답 값이다).
@@ -1645,7 +1719,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
   test("정합 5 (결정 2로 뒤집힘, design §3.5) — 이중 실패(step 3·4 모두 unparseable): 3단계에서 멈춘다, 버전 없음", async () => {
     llmStub.json = stubCompletion();
     llmStub.notJsonMarkers = [STEP3_PROMPT_MARK, STEP4_PROMPT_MARK];
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("이중 실패 정지 스텁 산업");
     await expect(runSizingPipeline(db, aid)).rejects.toThrow("3단계");
     // 균등 스켈레톤(anchorTotal / 18)은 더 이상 저장되지 않는다 — step 3 실패가
@@ -1657,7 +1731,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
 
   test("정합 6 — 기계 보고·레이어링: step 3·4 요약은 summarize 뒤 저장 문자열에 덧붙여지고 scale/rawTotal 문구는 없다; step 4 프롬프트는 기준선을 요구하지 않는다", async () => {
     llmStub.json = stubWith(cleanRegions, distinctCagr);
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("기계 보고 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const { stepSummaries } = payloadOf(aid);
@@ -1684,8 +1758,9 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
 
   test("정합 6 — 맥락 부재 투명성: allocExcerpts가 비면 step 3 요약에 발췌 없음 문구가 있고, 발췌가 있으면 없다", async () => {
     llmStub.json = stubWith(cleanRegions, distinctCagr);
-    setWebResearchOverrideForTests({ configured: true, sources: [] });
-    const { aid } = insertAnalysis("배분 발췌 공백 스텁 산업");
+    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    const { aid, industryId } = insertAnalysis("배분 발췌 공백 스텁 산업");
+    insertGroundedReference(industryId);
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     expect(payloadOf(aid).stepSummaries.find((s) => s.step === 3)?.summary).toContain(
       " 권역 배분 근거 발췌 없음 — 맥락 없이 추정됨",
@@ -1698,7 +1773,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
 
   test("정합 7 — 레거시: 가중치와 무관한 기준선의 저장 매트릭스도 가드를 통과하고 보조 함수가 그대로 돈다", async () => {
     llmStub.json = stubWith(cleanRegions, distinctCagr);
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("레거시 매트릭스 대조 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     // 정합 이전 저장 매트릭스의 형태 — 셀은 별도 LLM 제안이라 가중치와 무관하고,
@@ -1816,7 +1891,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
         ],
       };
     } else {
-      setWebResearchOverrideForTests({ configured: false, sources: [] });
+      setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     }
     const { aid } = insertAnalysis(`잔여 패스 ${fixture.estimate}B 스텁 산업`);
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
@@ -1955,7 +2030,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       cleanRegions.map((r) => (r.code === "mea" ? { ...r, weight: Number.NaN } : r)),
       distinctCagr,
     );
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("NaN 가중치 스텁 산업");
     await expect(runSizingPipeline(db, aid)).rejects.toThrow("권역 배분으로 사용할 수 없습니다");
     expect(errorOf(aid)).toContain("mea 가중치");
@@ -1979,7 +2054,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       cleanRegions.map((r) => (r.code === "north_america" ? { ...r, mix: { seg_a: 37.5, seg_b: "bad" } } : r)),
       distinctCagr,
     );
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("부분 무효 믹스 스텁 산업");
     await expect(runSizingPipeline(db, aid)).rejects.toThrow("권역 배분으로 사용할 수 없습니다");
     expect(errorOf(aid)).toContain("north_america 믹스의 seg_b");
@@ -2014,6 +2089,26 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       "test",
       NOW,
     ]);
+    const matrix = (payload as { matrix?: Record<string, unknown> }).matrix;
+    if (matrix && !("primarySource" in matrix)) {
+      const anchor = (matrix.anchor as { total?: number } | undefined) ?? {};
+      const size = typeof anchor.total === "number" ? anchor.total : 1;
+      matrix.primarySource = {
+        label: "Verified demand source",
+        url: "https://example.com/demand-verified",
+        origin: "pool",
+        raw: { sizeB: size, year: 2026, sourceType: "generic_web" },
+        toAnchor2026: { anchorTotal: size, method: "same_year", factor: 1 },
+        rankKeys: {
+          recordedReference: 1,
+          consensusTier: 0,
+          periodDistance: 0,
+          definitionFit: "unassessable_small_pool",
+          publicationTier: 4,
+          identityOrder: 0,
+        },
+      };
+    }
     db.run(
       "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
       [ulid(), demandAid, 1, JSON.stringify(payload), "test", NOW],
@@ -2032,7 +2127,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
 
   test("전방 수요 성장률 — 2026 셀 규모 가중 평균이 세 소비처 프롬프트에 실리고, 축소 세그먼트 문장이 붙는다", async () => {
     llmStub.json = stubCompletion();
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     // 설계 §3.4 예시 1 — china×construction 9.0B@4%, china×mining 0.5B@20%,
     // europe×other 0.5B@2%, europe×mining 1.0B@−4%(축소).
     // 가중 = 0.43/11.0 = 3.909…% / 전셀 단순 평균 = 5.5% / 양수만 단순 평균 = 8.7%.
@@ -2075,7 +2170,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
 
   test("전방 수요 성장률 열화 — baseline2026이 없는 레거시 payload는 미측정 사유를 인쇄하고 실행은 계속된다", async () => {
     llmStub.json = stubCompletion();
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertDemandRef(
       "레거시 수요처 산업",
       { matrix: { anchor: { total: 5.5 }, cagrBase: { china: { seg_a: 0.08, seg_b: 0.06 } } } },
@@ -2116,7 +2211,8 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       distinctCagr,
     );
     setWebResearchOverrideForTests({ configured: true, sources: [] });
-    const { aid: aid2 } = insertAnalysis("기계 산출 노트 정규화 스텁 산업");
+    const { aid: aid2, industryId: industryId2 } = insertAnalysis("기계 산출 노트 정규화 스텁 산업");
+    insertGroundedReference(industryId2);
     await expect(runSizingPipeline(db, aid2)).resolves.toBeUndefined();
     const noExcerpts = payloadOf(aid2).matrix.regions as StoredRegion[];
     expect(noExcerpts.find((r) => r.code === "china")?.adjustment).toContain(
@@ -2245,7 +2341,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const prior = matrix.anchor.regionPrior;
     expect(prior.state).toBe("none");
     expect(prior.reason).toBe("no_qualifying_source");
-    expect(prior.pool).toEqual({ evidenceSources: 1, withSplit: 0, admissible: 0 });
+    expect(prior.pool).toEqual({ evidenceSources: 2, withSplit: 0, admissible: 0 });
     expect(prior.searchedKeys).toEqual(["region_split", "year", "source_type"]);
     expect(prior.skipped.map((s: { reason: string }) => s.reason)).toEqual(["no_split"]);
     // 균등 폴백이 아니다 — 배분은 모델의 값 그대로이고 라벨만 붙는다.
@@ -2364,7 +2460,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       ]),
     );
     llmStub.json = { ...stubCompletion(), segments: [], ...{ regions: genericRegions }, cagr: genericCagr };
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("세그먼트 축 범용 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const { matrix } = payloadOf(aid);
@@ -2412,7 +2508,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       })),
       distinctCagr,
     );
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid } = insertAnalysis("근거 없는 균등 표 스텁 산업");
     await expect(runSizingPipeline(db, aid)).rejects.toThrow("권역 배분 저장 거부");
     expect(versionCountOf(aid)).toBe(0);

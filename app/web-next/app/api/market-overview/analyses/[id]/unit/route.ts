@@ -11,6 +11,7 @@ import { authenticate, callPathOf, requireBusinessActor } from "../../../../../.
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { UNIT_BASIS_PATTERN } from "../../../../../../lib/target-scope.ts";
+import { classifyStoredVersionGrounding } from "../../../../../../lib/s1-grounding.ts";
 
 const CONVENTION_UNIT = "usd_b_year";
 
@@ -18,18 +19,27 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  { const d = requireBusinessActor(ctx, "write", { viewerMessage: "Market-size unit declaration requires the analyst role or higher." }); if (d) return d; }
+  {
+    const d = requireBusinessActor(ctx, "write", {
+      viewerMessage: "Market-size unit declaration requires the analyst role or higher.",
+    });
+    if (d) return d;
+  }
   const { id } = await params;
   const db = getDb();
-  const row = db
-    .query("SELECT id, unit_basis FROM market_sizing_analysis WHERE id = ?")
-    .get(id) as { id: string; unit_basis: string | null } | undefined;
+  const row = db.query("SELECT id, unit_basis FROM market_sizing_analysis WHERE id = ?").get(id) as
+    | { id: string; unit_basis: string | null }
+    | undefined;
   if (!row) return notFound();
   const body = (await request.json().catch(() => null)) as unknown;
-  if (typeof body !== "object" || body === null) return badRequest("invalid_request", "Not a unit-declaration request.");
+  if (typeof body !== "object" || body === null)
+    return badRequest("invalid_request", "Not a unit-declaration request.");
   const raw = (body as Record<string, unknown>).unit_basis;
   if (raw !== undefined && raw !== null && (typeof raw !== "string" || !UNIT_BASIS_PATTERN.test(raw))) {
-    return badRequest("invalid_request", "unit_basis must be krw_m_year / units_year / <currency>_[mb]_year (e.g. usd_b_year).");
+    return badRequest(
+      "invalid_request",
+      "unit_basis must be krw_m_year / units_year / <currency>_[mb]_year (e.g. usd_b_year).",
+    );
   }
   const declared: string = typeof raw === "string" ? raw : CONVENTION_UNIT;
   const now = new Date().toISOString();
@@ -38,21 +48,35 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     db.run("UPDATE market_sizing_analysis SET unit_basis = ? WHERE id = ?", [raw ?? null, id]);
     // Patch the LATEST version's payload scope DECLARATION only - estimation
     // data stays byte-identical. A changelog note records the change.
-    const latest = db
-      .query("SELECT id, version_no, payload, changelog FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1")
-      .get(id) as { id: string; version_no: number; payload: string; changelog: string | null } | undefined;
+    const latestRows = db
+      .query(
+        `SELECT id, version_no, payload, changelog FROM market_sizing_version
+         WHERE analysis_id = ? AND invalidated_at IS NULL
+           AND COALESCE(json_extract(payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'
+         ORDER BY version_no DESC LIMIT 25`,
+      )
+      .all(id) as Array<{ id: string; version_no: number; payload: string; changelog: string | null }>;
+    const latest = latestRows.find((r) => classifyStoredVersionGrounding(r.payload).grounded);
     if (latest) {
       const root = JSON.parse(latest.payload) as Record<string, unknown>;
       const patchScope = (holder: Record<string, unknown>): void => {
-        const scope = (typeof holder.scope === "object" && holder.scope !== null ? holder.scope : {}) as Record<string, unknown>;
+        const scope = (typeof holder.scope === "object" && holder.scope !== null ? holder.scope : {}) as Record<
+          string,
+          unknown
+        >;
         scope.unit_basis = declared;
         holder.scope = scope;
       };
       patchScope(root);
-      if (typeof root.matrix === "object" && root.matrix !== null && !Array.isArray(root.matrix)) patchScope(root.matrix as Record<string, unknown>);
+      if (typeof root.matrix === "object" && root.matrix !== null && !Array.isArray(root.matrix))
+        patchScope(root.matrix as Record<string, unknown>);
       const note = `단위 선언 변경 → ${declared} (${ctx.userId}, ${now.slice(0, 10)}) — 선언만 갱신, 추정 데이터 불변`;
       const changelog = latest.changelog ? `${latest.changelog}; ${note}` : note;
-      db.run("UPDATE market_sizing_version SET payload = ?, changelog = ? WHERE id = ?", [JSON.stringify(root), changelog, latest.id]);
+      db.run("UPDATE market_sizing_version SET payload = ?, changelog = ? WHERE id = ?", [
+        JSON.stringify(root),
+        changelog,
+        latest.id,
+      ]);
     }
     appendAudit(db, { actor: ctx.userId, action: "market_sizing_unit.write", target: `${id}@${callPathOf(ctx)}`, now });
   })();

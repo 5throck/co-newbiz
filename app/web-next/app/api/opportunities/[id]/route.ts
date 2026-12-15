@@ -232,7 +232,10 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
         const version = analysis
           ? (db
               .query(
-                "SELECT id, version_no FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1",
+                `SELECT id, version_no FROM market_sizing_version
+                 WHERE analysis_id = ? AND invalidated_at IS NULL
+                   AND COALESCE(json_extract(payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'
+                 ORDER BY version_no DESC LIMIT 1`,
               )
               .get(analysis.id) as { id: string; version_no: number } | undefined)
           : undefined;

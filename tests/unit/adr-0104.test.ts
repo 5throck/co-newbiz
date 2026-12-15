@@ -71,13 +71,36 @@ beforeAll(() => {
   const matrix = JSON.stringify({
     matrix: {
       consistency: { bottomUpCagr: 36 },
+      primarySource: {
+        label: "Verified web source",
+        url: "https://example.com/verified",
+        origin: "pool",
+        raw: { sizeB: 10, year: 2026, sourceType: "generic_web" },
+        toAnchor2026: { anchorTotal: 10, method: "same_year", factor: 1 },
+        rankKeys: {
+          recordedReference: 1,
+          consensusTier: 0,
+          periodDistance: 0,
+          definitionFit: "unassessable_small_pool",
+          publicationTier: 4,
+          identityOrder: 0,
+        },
+      },
       chainDirection: { relatedIndustries: [{ name: "정밀 감속기" }, { name: "AI 반도체" }] },
     },
   });
+  const versionId = ulid();
   db.run(
     "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, changelog, created_by, created_at) VALUES (?,?,?,?,?,?,?)",
-    [ulid(), analysis, 1, matrix, "v1", "t", NOW],
+    [versionId, analysis, 1, matrix, "v1", "t", NOW],
   );
+  // Design 2026-12-15: S4 consumers read the canonical opportunity pin.
+  db.run("UPDATE opportunity SET industry_id = ?, sizing_analysis_id = ?, sizing_version_id = ? WHERE id = ?", [
+    industry,
+    analysis,
+    versionId,
+    oppHighGrowth,
+  ]);
 
   // completed S1 pipeline run needs process_run for committee minutes test
   sessionId = ulid();

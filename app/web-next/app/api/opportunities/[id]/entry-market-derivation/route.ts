@@ -47,6 +47,7 @@ import {
 import { resolveTargetScopeForAxis } from "../../../../../lib/target-scope.ts";
 import { readCountryOptionsForVersion } from "../../../../../lib/country-market-data.ts";
 import { extractSizingVersionScope } from "../../../../../lib/anchor-scope.ts";
+import { classifyStoredVersionGrounding } from "../../../../../lib/s1-grounding.ts";
 import {
   loadLinkedScopeContext,
   readChain,
@@ -66,19 +67,17 @@ import { readLatestSegmentRemap } from "../../../../../../../db/repositories/seg
 function linkedDeclaredUnit(db: ReturnType<typeof getDb>, opportunityId: string): string | null {
   const link = readSizingLink(db, opportunityId);
   if (!link?.link) return null;
-  const v = db.query("SELECT payload FROM market_sizing_version WHERE id = ?").get(link.link.version_id) as
-    | { payload: string | null }
-    | undefined;
-  const eff = readSizingEffectiveScope(v?.payload ?? null);
+  const eff = readSizingEffectiveScope(pinnedPayload(db, link.link.version_id));
   return eff?.unit_basis ?? null;
 }
 
-/** The pinned version's stored payload (S1 is FROZEN — read only). */
+/** The pinned version's stored payload (S1 is FROZEN — read only; D-9 guard). */
 function pinnedPayload(db: ReturnType<typeof getDb>, versionId: string): string | null {
-  const v = db.query("SELECT payload FROM market_sizing_version WHERE id = ?").get(versionId) as
-    | { payload: string | null }
+  const v = db.query("SELECT payload, invalidated_at FROM market_sizing_version WHERE id = ?").get(versionId) as
+    | { payload: string | null; invalidated_at: string | null }
     | undefined;
-  return v?.payload ?? null;
+  if (!v?.payload || v.invalidated_at != null || !classifyStoredVersionGrounding(v.payload).grounded) return null;
+  return v.payload;
 }
 
 const FX_RATE_MAX = 1_000_000;
@@ -95,10 +94,14 @@ function lastValidSegmentVersion(
 ): number | null {
   const rows = db
     .query(
-      "SELECT version_no, payload FROM market_sizing_version WHERE analysis_id = ? AND version_no < ? ORDER BY version_no DESC",
+      `SELECT version_no, payload FROM market_sizing_version
+       WHERE analysis_id = ? AND version_no < ? AND invalidated_at IS NULL
+         AND COALESCE(json_extract(payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'
+       ORDER BY version_no DESC`,
     )
     .all(analysisId, pinnedVersionNo) as Array<{ version_no: number; payload: string }>;
   for (const row of rows) {
+    if (!classifyStoredVersionGrounding(row.payload).grounded) continue;
     const known = new Set(readSizingSegments(row.payload).map((s) => s.code));
     if (known.size > 0 && staleCodes.every((code) => known.has(code))) return row.version_no;
   }
@@ -165,10 +168,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     // ADR-0181 amendment: the anchor side uses the EFFECTIVE coverage
     // (explicit declaration, then the pipeline $B-payload convention) so a
     // legacy undeclared version still produces a meaningful verdict.
-    const v = db.query("SELECT payload FROM market_sizing_version WHERE id = ?").get(linked.link.version_id) as
-      | { payload: string | null }
-      | undefined;
-    const anchorScope = extractSizingVersionScope(v?.payload ?? null) ?? readSizingEffectiveScope(v?.payload ?? null);
+    const anchorPayload = pinnedPayload(db, linked.link.version_id);
+    const anchorScope = extractSizingVersionScope(anchorPayload) ?? readSizingEffectiveScope(anchorPayload);
     const verdict = compareAnchorScope(anchorScope, scope);
     scopeFlag = {
       status: verdict.status,
@@ -177,16 +178,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     };
   }
   // Read-only S1 trends for the selected regions (S1 frozen — payload read).
-  const payloadRow = db.query("SELECT payload FROM market_sizing_version WHERE id = ?").get(linked.link.version_id) as
-    | { payload: string | null }
-    | undefined;
+  const payloadRow = { payload: pinnedPayload(db, linked.link.version_id) };
   const linkedScopeCtx = loadLinkedScopeContext(db, id);
-  const marketGeography = readSizingMarketGeography(payloadRow?.payload ?? null) ?? linkedScopeCtx.marketGeography;
-  const axisCodes = readSizingRegions(payloadRow?.payload ?? null).map((r) => r.code);
+  const marketGeography = readSizingMarketGeography(payloadRow.payload) ?? linkedScopeCtx.marketGeography;
+  const axisCodes = readSizingRegions(payloadRow.payload).map((r) => r.code);
   const resolvedScope = resolveTargetScopeForAxis(scope, axisCodes, undefined, { marketGeography });
   const regionTrends = scope
     ? readSizingRegionTrends(
-        payloadRow?.payload ?? null,
+        payloadRow.payload,
         resolvedScope.effectiveRegions.length > 0 ? resolvedScope.effectiveRegions : scope.regions,
       )
     : [];
@@ -204,7 +203,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // 사상을 판단하면 틀린 수치가 조용히 남는다 — §6.4 표). 자동 연결이 기회를 새
   // 버전으로 옮겨 참조가 낡았다면 그 참조가 마지막으로 유효했던 이전 버전 번호를
   // 함께 실어 화면이 "이전 버전(vN) 기준"이라고 말할 수 있게 한다.
-  const axisSegments = readSizingSegments(payloadRow?.payload ?? null);
+  const axisSegments = readSizingSegments(payloadRow.payload);
   const storedSegmentCodes = new Set<string>(scope?.segments ?? []);
   for (const step of derivation?.steps ?? []) for (const tag of step.segment_tags ?? []) storedSegmentCodes.add(tag);
   const staleSegments = axisSegments.length > 0 ? checkSegmentReferences([...storedSegmentCodes], axisSegments) : [];

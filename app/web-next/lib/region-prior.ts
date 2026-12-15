@@ -29,6 +29,7 @@
 // owns the calls and the storage; this module owns the arithmetic and the rules.
 
 import { formatPct, pctPoints } from "./format.ts";
+import { externalGroundingOfCandidate, type CandidateGroundingInput } from "./s1-grounding.ts";
 
 // ── Thresholds — ONE place, each with the design section that fixes it ────────
 // design §12 Q1 (user-approved 2026-12-14): the four honesty thresholds are
@@ -242,6 +243,10 @@ export interface RegionPriorCandidate {
   regionSplitBasis?: string | null;
   /** design §4.1 — publication type, for R4. */
   sourceType?: string | null;
+  /** D-13 external-grounding metadata (H-P0 eligibility for a region split). */
+  origin?: "recorded_reference" | "pool";
+  capturedFrom?: "user" | "web_research" | "llm_prior";
+  evidenceClass?: "verified" | "recollection";
   /** design §3.2 H3 / §3.4 R2 — the split's own reference year. */
   year?: number | null;
   /** design §4.1 — the published percentages (raw, stored as published). */
@@ -280,7 +285,7 @@ export interface RegionPriorRankKeys {
 export type RegionPriorSkipReason =
   | "no_split"
   | "outranked"
-  | `h_excluded:${"unit_mismatch" | "partial_universe" | "period_far" | "period_unknown" | "outside_pool" | "self_inconsistent" | "definition_far"}`;
+  | `h_excluded:${"unit_mismatch" | "partial_universe" | "period_far" | "period_unknown" | "outside_pool" | "self_inconsistent" | "definition_far" | "llm_prior_ineligible" | "ungrounded_source"}`;
 
 export interface RegionPriorSkipped {
   label: string;
@@ -302,6 +307,16 @@ export interface RegionPriorSelected {
   /** The source's own published percentages — NOT a blend (D7). */
   share: Record<string, number>;
   rankKeys: RegionPriorRankKeys;
+  /** D-13 — stored metadata re-checked deterministically by
+   *  hasGroundedEqualShare; missing proof (older payloads) is false. */
+  sourceGrounding?: {
+    origin?: "recorded_reference" | "pool";
+    capturedFrom?: "user" | "web_research" | "llm_prior";
+    sourceType?: string | null;
+    evidenceClass?: "verified" | "recollection";
+    web?: boolean;
+    url?: string | null;
+  };
   checks: {
     sumOk: boolean;
     /** `null` = the own-total test was impossible (`sum_only`). */
@@ -417,6 +432,20 @@ function evaluateCandidate(
   // cannot be checked against the anchor and its year/definition may differ.
   if (candidate.inPool === false) {
     return { ...base, admissible: false, reason: "h_excluded:outside_pool" };
+  }
+  // H-P0 (D-13) — LLM prior / recollection / ungrounded candidates cannot turn
+  // a region split into numbers; exclusions apply to every candidate.
+  const grounding = externalGroundingOfCandidate(candidate as CandidateGroundingInput);
+  if (!grounding.grounded) {
+    return {
+      ...base,
+      admissible: false,
+      reason: `h_excluded:${grounding.reason ?? "ungrounded_source"}` as RegionPriorSkipReason,
+      detail:
+        grounding.reason === "llm_prior_ineligible"
+          ? "LLM 선험/recollection — 외부 근거 없음"
+          : "검증된 외부 출처 URL/증거 없음",
+    };
   }
   // H1 — the anchor is USD revenue, so only a revenue-basis split is the same
   // quantity. A missing basis is not revenue (passing it silently is the defect).
@@ -546,6 +575,14 @@ export function selectRegionPrior(input: {
     year: isFiniteNum(winner.candidate.year) ? winner.candidate.year : null,
     share: split.share,
     rankKeys: winner.rankKeys as RegionPriorRankKeys,
+    sourceGrounding: {
+      ...(winner.candidate.origin !== undefined ? { origin: winner.candidate.origin } : {}),
+      ...(winner.candidate.capturedFrom !== undefined ? { capturedFrom: winner.candidate.capturedFrom } : {}),
+      ...(winner.candidate.sourceType !== undefined ? { sourceType: winner.candidate.sourceType } : {}),
+      ...(winner.candidate.evidenceClass !== undefined ? { evidenceClass: winner.candidate.evidenceClass } : {}),
+      ...(winner.candidate.web !== undefined ? { web: winner.candidate.web } : {}),
+      ...(winner.candidate.url !== undefined ? { url: winner.candidate.url } : {}),
+    },
     checks: {
       sumOk: true,
       ownTotalOk: split.check === "passed" ? true : null,
@@ -920,6 +957,10 @@ export function composeRegionNote(input: RegionNoteInput): string {
 export function hasGroundedEqualShare(prior: RegionPrior | undefined | null, codes?: readonly string[]): boolean {
   const share = prior?.selected?.share;
   if (!share || (prior?.state !== "selected" && prior?.state !== "conflict")) return false;
+  // D-13 — the named equal split must be externally grounded; a missing proof
+  // field (older payloads, including v15) is conservatively false.
+  const proof = prior?.selected?.sourceGrounding;
+  if (!proof || !externalGroundingOfCandidate(proof).grounded) return false;
   const axis = codes && codes.length > 0 ? codes : PRIOR_REGION_CODES;
   const values = axis.map((c) => share[c]).filter((v) => isFiniteNum(v));
   if (values.length !== axis.length) return false;

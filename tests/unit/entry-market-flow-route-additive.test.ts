@@ -37,18 +37,58 @@ async function login(userId: string, pw: string) {
 
 function seedIndustryAndVersion() {
   const ind = "ind-em-" + ulid().slice(-6);
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [ind, ind, "t", "Test Industry", NOW]);
-  db.run("INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, completed_at) VALUES (?,?,?,?,?,?)",
-    ["ana-" + ind, ind, "completed", ANALYST, NOW, NOW]);
-  db.run("INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at, data_confidence_grade) VALUES (?,?,?,?,?,?,?)",
-    ["ver-" + ind, "ana-" + ind, 1, json({ anchor: { sources: [], total: 90000 }, scope: { regions: ["kr"], segments: ["Stage V"], unit_basis: "usd_m_year" } }), ANALYST, NOW, "B"]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    ind,
+    ind,
+    "t",
+    "Test Industry",
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, completed_at) VALUES (?,?,?,?,?,?)",
+    ["ana-" + ind, ind, "completed", ANALYST, NOW, NOW],
+  );
+  db.run(
+    "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at, data_confidence_grade) VALUES (?,?,?,?,?,?,?)",
+    [
+      "ver-" + ind,
+      "ana-" + ind,
+      1,
+      json({
+        matrix: {
+          anchor: { sources: [], total: 90000 },
+          scope: { regions: ["kr"], segments: ["Stage V"], unit_basis: "usd_m_year" },
+          primarySource: {
+            label: "Verified web source",
+            url: "https://example.com/verified",
+            origin: "pool",
+            raw: { sizeB: 90000, year: 2026, sourceType: "generic_web" },
+            toAnchor2026: { anchorTotal: 90000, method: "same_year", factor: 1 },
+            rankKeys: {
+              recordedReference: 1,
+              consensusTier: 0,
+              periodDistance: 0,
+              definitionFit: "unassessable_small_pool",
+              publicationTier: 4,
+              identityOrder: 0,
+            },
+          },
+        },
+      }),
+      ANALYST,
+      NOW,
+      "B",
+    ],
+  );
   return ind;
 }
 
 function makeOpp(industryId: string | null): string {
   const oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, industry_id) VALUES (?,?,?,?,?,?,?)",
-    [oppId, "opp " + oppId.slice(-5), "scope", "selected", ANALYST, NOW, industryId]);
+  db.run(
+    "INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, industry_id) VALUES (?,?,?,?,?,?,?)",
+    [oppId, "opp " + oppId.slice(-5), "scope", "selected", ANALYST, NOW, industryId],
+  );
   return oppId;
 }
 
@@ -69,15 +109,22 @@ describe("entry-market GET additive fields", () => {
     const oppId = makeOpp(ind);
     // Person-set scope so scope_set/scope_unit_basis are non-default.
     const putScope = await nextRequest(`/api/opportunities/${oppId}/target-scope`, {
-      method: "PUT", headers: { cookie }, body: json({ regions: ["kr"], segments: ["Stage V"], unit_basis: "usd_m_year" }),
+      method: "PUT",
+      headers: { cookie },
+      body: json({ regions: ["kr"], segments: ["Stage V"], unit_basis: "usd_m_year" }),
     });
     expect(putScope.status).toBe(200);
     // Pin the S1 version through the human-only sizing-link PUT.
     const putLink = await nextRequest(`/api/opportunities/${oppId}/sizing-link`, {
-      method: "PUT", headers: { cookie }, body: json({ version_id: "ver-" + ind }),
+      method: "PUT",
+      headers: { cookie },
+      body: json({ version_id: "ver-" + ind }),
     });
     expect(putLink.status).toBe(200);
-    const res = await nextRequest(`/api/opportunities/${oppId}/entry-market-derivation`, { method: "GET", headers: { cookie } });
+    const res = await nextRequest(`/api/opportunities/${oppId}/entry-market-derivation`, {
+      method: "GET",
+      headers: { cookie },
+    });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.data.scope_set).toBe(true);
@@ -89,7 +136,10 @@ describe("entry-market GET additive fields", () => {
     const oppId = makeOpp(null);
     // Legacy anchor fields so legacy_anchor is non-null.
     db.run("UPDATE opportunity SET market_size_krw_m = 77000, growth_rate = 0.05 WHERE id = ?", [oppId]);
-    const res = await nextRequest(`/api/opportunities/${oppId}/entry-market-derivation`, { method: "GET", headers: { cookie } });
+    const res = await nextRequest(`/api/opportunities/${oppId}/entry-market-derivation`, {
+      method: "GET",
+      headers: { cookie },
+    });
     expect(res.status).toBe(409);
     const body = await res.json();
     expect(body.error.code).toBe("not_linked");

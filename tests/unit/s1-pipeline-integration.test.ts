@@ -43,6 +43,88 @@ let scenario:
   | "ref_conflict" = "domestic_segmented";
 const prompts: string[] = [];
 const EXTRACTION_MARKER = "웹 발췌 정량 추출";
+const WEB_EXCERPT_SOURCES = [
+  { title: "검증 웹 출처 1", url: "https://example.com/alpha-market-report", snippet: "시장 규모 및 구성 검증 발췌 1" },
+  { title: "검증 웹 출처 2", url: "https://example.com/beta-market-report", snippet: "시장 규모 및 구성 검증 발췌 2" },
+];
+
+function sourcesForScenario(scn: typeof scenario): Array<Record<string, unknown>> {
+  if (scn === "domestic_segmented" || scn === "domestic_no_source") {
+    return [
+      {
+        label: scn === "domestic_no_source" ? "Global only report" : "KR SIA 2026",
+        estimate: 100,
+        year: 2026,
+        cagr: 0.08,
+        status: "consensus",
+        source_type: "trade_association",
+        market_geography_evidence: scn === "domestic_no_source" ? "global market size" : "South Korea market size",
+        ...(scn === "domestic_segmented"
+          ? {
+              segment_split: [
+                { label: "Construction", share_pct: 40, cagr: 0.07 },
+                { label: "Mining", share_pct: 60, cagr: 0.09 },
+              ],
+            }
+          : {}),
+      },
+    ];
+  }
+  if (scn === "national_uniform") {
+    return [
+      {
+        label: "KR national source",
+        estimate: 50,
+        year: 2026,
+        cagr: 0.06,
+        status: "consensus",
+        source_type: "trade_association",
+        market_geography_evidence: "South Korea market size",
+      },
+    ];
+  }
+  if (scn === "fp_fail") {
+    return [
+      {
+        label: "SIA 2026",
+        estimate: 100,
+        year: 2026,
+        cagr: 0.11,
+        status: "consensus",
+        source_type: "trade_association",
+        market_geography_evidence: "global market size",
+        segment_split: [
+          { label: "Construction", share_pct: 50, cagr: 0.08 },
+          { label: "Mining", share_pct: 50, cagr: 0.08 },
+        ],
+      },
+    ];
+  }
+  return [
+    {
+      label: "SIA 2026",
+      estimate: 100,
+      year: 2026,
+      cagr: 0.11,
+      status: "consensus",
+      source_type: "company_filing",
+      market_geography_evidence: "global market size",
+    },
+    {
+      label: "WSTS segments",
+      estimate: 105,
+      year: 2026,
+      cagr: 0.08,
+      status: "consensus",
+      source_type: "trade_association",
+      market_geography_evidence: "global market size",
+      segment_split: [
+        { label: "Construction", share_pct: 50, cagr: 0.08 },
+        { label: "Mining", share_pct: 50, cagr: 0.08 },
+      ],
+    },
+  ];
+}
 
 mock.module("../../app/web-next/lib/llm.ts", () => ({
   ...realLlmSnapshot,
@@ -54,7 +136,38 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
       return Promise.resolve({ source: "llm" as const, text: "스텁 요약" });
     }
     if (text.includes(EXTRACTION_MARKER)) {
-      return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ items: [] }) });
+      if (text.includes("primary 출처") && (scenario === "fp_fail" || scenario === "fdiff_degraded")) {
+        return Promise.resolve({
+          source: "llm" as const,
+          text: JSON.stringify({
+            items: [
+              {
+                excerpt_index: 0,
+                url: WEB_EXCERPT_SOURCES[0].url,
+                source_label: "SIA 2026",
+                target_year: 2030,
+                size_b: 100 * 1.08 ** 4,
+                year: 2026,
+                base_year: 2026,
+                base_size_b: 100,
+                cagr: 0.08,
+              },
+            ],
+          }),
+        });
+      }
+      const items = sourcesForScenario(scenario).map((s, i) => ({
+        excerpt_index: i,
+        url: WEB_EXCERPT_SOURCES[i % WEB_EXCERPT_SOURCES.length].url,
+        source_label: s.label,
+        size_b: s.estimate,
+        year: s.year,
+        ...(typeof s.cagr === "number" ? { cagr: s.cagr } : {}),
+        source_type: s.source_type,
+        market_geography_evidence: s.market_geography_evidence,
+        ...(Array.isArray(s.segment_split) ? { segment_split: s.segment_split } : {}),
+      }));
+      return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ items }) });
     }
     if (text.includes("가치사슬에서 어디에 위치")) {
       return Promise.resolve({
@@ -77,83 +190,10 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
       });
     }
     if (text.includes("추정치를 3개 소스 관점에서 제시")) {
-      let sources: Array<Record<string, unknown>>;
-      if (scenario === "domestic_segmented" || scenario === "domestic_no_source") {
-        sources = [
-          {
-            label: scenario === "domestic_no_source" ? "Global only report" : "KR SIA 2026",
-            estimate: 100,
-            year: 2026,
-            cagr: 0.08,
-            status: "consensus",
-            source_type: "trade_association",
-            market_geography_evidence:
-              scenario === "domestic_no_source" ? "global market size" : "South Korea market size",
-            ...(scenario === "domestic_segmented"
-              ? {
-                  segment_split: [
-                    { label: "Construction", share_pct: 40, cagr: 0.07 },
-                    { label: "Mining", share_pct: 60, cagr: 0.09 },
-                  ],
-                }
-              : {}),
-          },
-        ];
-      } else if (scenario === "national_uniform") {
-        sources = [
-          {
-            label: "KR national source",
-            estimate: 50,
-            year: 2026,
-            cagr: 0.06,
-            status: "consensus",
-            source_type: "trade_association",
-            market_geography_evidence: "South Korea market size",
-          },
-        ];
-      } else if (scenario === "fp_fail") {
-        sources = [
-          {
-            label: "SIA 2026",
-            estimate: 100,
-            year: 2026,
-            cagr: 0.11,
-            status: "consensus",
-            source_type: "trade_association",
-            market_geography_evidence: "global market size",
-            segment_split: [
-              { label: "Construction", share_pct: 50, cagr: 0.08 },
-              { label: "Mining", share_pct: 50, cagr: 0.08 },
-            ],
-          },
-        ];
-      } else {
-        sources = [
-          {
-            label: "SIA 2026",
-            estimate: 100,
-            year: 2026,
-            cagr: 0.11,
-            status: "consensus",
-            source_type: "company_filing",
-            market_geography_evidence: "global market size",
-          },
-          {
-            label: "WSTS segments",
-            estimate: 105,
-            year: 2026,
-            cagr: 0.08,
-            status: "consensus",
-            source_type: "trade_association",
-            market_geography_evidence: "global market size",
-            segment_split: [
-              { label: "Construction", share_pct: 50, cagr: 0.08 },
-              { label: "Mining", share_pct: 50, cagr: 0.08 },
-            ],
-          },
-        ];
-      }
-      return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ sources }) });
+      return Promise.resolve({
+        source: "llm" as const,
+        text: JSON.stringify({ sources: sourcesForScenario(scenario) }),
+      });
     }
     if (text.includes("권역별 가중치와 세그먼트 믹스를 추정하세요")) {
       const codes = ["china", "apac_ex_china", "north_america", "europe", "mea", "latam_row"];
@@ -195,6 +235,7 @@ const { ulid } = await import("../../db/lib/ulid.ts");
 const pipeline = await import("../../app/web-next/lib/market-sizing-pipeline.ts");
 const wr = await import("../../app/web-next/lib/web-research.ts");
 wr.setWebProvidersForTests([]);
+wr.setWebResearchOverrideForTests({ configured: true, sources: WEB_EXCERPT_SOURCES });
 
 const NOW = new Date().toISOString();
 const industryId = ulid();
@@ -211,6 +252,7 @@ beforeAll(() => {
 
 afterAll(() => {
   wr.setWebProvidersForTests(null);
+  wr.setWebResearchOverrideForTests(null);
   resetDb();
   for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
   for (const [k, v] of ENV_ORIGINALS) {
@@ -305,7 +347,8 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
         }
       ).detail_json,
     );
-    expect(detail.candidates[0].reason).toBe("scope_mismatch");
+    expect(detail.externalCandidateCount).toBe(1);
+    expect(detail.candidates.some((c: { reason: string }) => c.reason === "scope_mismatch")).toBe(true);
   });
 
   test("F=P coherence failure (11% stated vs 8% composed) → blocked SOURCE_COHERENCE, no version", async () => {

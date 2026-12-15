@@ -13,6 +13,8 @@ import { PropagationPanel } from "./PropagationPanel.tsx";
 import { PropagationBatchPanel } from "./PropagationBatchPanel.tsx";
 import { CorrectionHistory } from "./CorrectionHistory.tsx";
 import { GeographyBadge } from "./PinningViews.tsx";
+import { DataSourceRequiredNotice } from "./DataSourceRequiredNotice.tsx";
+import { isDataSourceRequiredMessage } from "../../../lib/s1-grounding.ts";
 import type { IndustryDetail, AnalysisDetail, VersionInfo } from "./types.ts";
 import { useTranslations } from "next-intl";
 
@@ -22,24 +24,28 @@ export function MarketReport({
   detail,
   analysisId,
   analysisDate,
+  analysisRefreshKey,
   onAddLinked,
   onRequestRerun,
 }: {
   detail: IndustryDetail;
   analysisId: string | null;
   analysisDate: string | null;
+  /** Overview-derived revision token: re-fetches the analysis after a rerun starts/finishes. */
+  analysisRefreshKey?: string;
   onAddLinked?: () => void;
   onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string }) => void;
 }) {
   const t = useTranslations("stages.s1.marketReport");
   const tc = useTranslations("common");
   const { me } = useAuth();
+  const canCurate = canWriteBusiness(me?.role);
   const [analysis, setAnalysis] = useState<AnalysisDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: analysisRefreshKey intentionally refetches the same analysisId when the overview state changes (rerun start/finish)
   useEffect(() => {
     let cancelled = false;
-    setAnalysis(null);
     setError(null);
     if (analysisId)
       api
@@ -53,9 +59,21 @@ export function MarketReport({
     return () => {
       cancelled = true;
     };
-  }, [analysisId, t]);
+  }, [analysisId, t, analysisRefreshKey]);
 
   const currentAnalysis = analysis?.id === analysisId ? analysis : null;
+  // D-10 data_state contract with backward-compatible fallback for older servers:
+  // required when status=data_source_required or error_message carries the code token.
+  const dataState = currentAnalysis?.data_state ?? null;
+  const dataRequiredFallback = currentAnalysis
+    ? currentAnalysis.status === "data_source_required" || isDataSourceRequiredMessage(currentAnalysis.error_message)
+    : false;
+  const dataRequired = dataState?.required ?? dataRequiredFallback;
+  const hasGroundedVersions = dataState?.has_grounded_versions ?? (currentAnalysis?.versions.length ?? 0) > 0;
+  const latestGroundedVersionNo =
+    dataState?.latest_grounded_version_no ?? currentAnalysis?.versions[0]?.version_no ?? null;
+  const dataSourceEmpty = Boolean(currentAnalysis) && dataRequired && !hasGroundedVersions;
+  const dataSourceRetained = Boolean(currentAnalysis) && dataRequired && hasGroundedVersions;
   const rawMatrix: unknown = currentAnalysis?.versions[0]?.payload?.matrix ?? null;
   // 균등 폴백 배너 (Amendment 2026-12-14 §11) — 서버가 읽기 시점에 계산한 서명을
   // 그대로 그린다. 매트릭스가 불완전해 렌더되지 않는 경우에도 이 사실은 말해야 하므로
@@ -64,6 +82,9 @@ export function MarketReport({
   const matrix: SizingMatrix | null = isCompleteSizingMatrix(rawMatrix) ? rawMatrix : null;
   const matrixIncomplete = rawMatrix !== null && rawMatrix !== undefined && matrix === null;
   const stepSummaries = currentAnalysis?.versions[0]?.payload?.stepSummaries ?? null;
+  const latestVersion = currentAnalysis?.versions[0] ?? null;
+  const latestConfidenceGrade = latestVersion?.data_confidence_grade ?? null;
+  const latestConfidenceBasis = latestVersion?.confidence_basis ?? null;
   // provenance는 데이터가 스스로 말한다: 수동 연구 시드(frozen-research)인지 파이프라인 산출인지.
   const manualResearch = matrix?.provenance === "frozen-research";
   const llmUsed = stepSummaries?.every((s) => s.source === "llm") ?? false;
@@ -96,7 +117,7 @@ export function MarketReport({
       <PropagationPanel
         analysisId={analysisId}
         items={currentAnalysis?.propagation ?? null}
-        canAct={canWriteBusiness(me?.role)}
+        canAct={canCurate}
         onRequestRerun={onRequestRerun}
       />
       {/* 일괄 반영 (design §6.6) — 여러 산업의 재분석을 한 번에 제출하고 산업별 진행을
@@ -104,7 +125,7 @@ export function MarketReport({
       <PropagationBatchPanel
         items={currentAnalysis?.propagation ?? null}
         batch={currentAnalysis?.propagation_batch ?? null}
-        canAct={canWriteBusiness(me?.role)}
+        canAct={canCurate}
       />
       {error && (
         <p role="alert" className="text-[color:var(--red-fg)]">
@@ -112,24 +133,50 @@ export function MarketReport({
         </p>
       )}
       {!analysis && <p className="market-section">{t("loadingAnalysisResults")}</p>}
-      {analysis && !matrix && !matrixIncomplete && (
+      {currentAnalysis && analysisId && dataSourceEmpty && (
+        <DataSourceRequiredNotice
+          analysisId={analysisId}
+          industryId={detail.industry.id}
+          status={currentAnalysis.status}
+          hasGroundedVersions={false}
+          latestGroundedVersionNo={null}
+          geography={currentAnalysis.market_geography ?? null}
+          mode="empty"
+          onRerun={onRequestRerun ? () => onRequestRerun(analysisId) : undefined}
+          canCurate={canCurate}
+        />
+      )}
+      {currentAnalysis && analysisId && dataSourceRetained && (
+        <DataSourceRequiredNotice
+          analysisId={analysisId}
+          industryId={detail.industry.id}
+          status={currentAnalysis.status}
+          hasGroundedVersions={true}
+          latestGroundedVersionNo={latestGroundedVersionNo}
+          geography={currentAnalysis.market_geography ?? null}
+          mode="retained"
+          onRerun={onRequestRerun ? () => onRequestRerun(analysisId) : undefined}
+          canCurate={canCurate}
+        />
+      )}
+      {analysis && !dataSourceEmpty && !matrix && !matrixIncomplete && (
         <section aria-label={t("noAnalysis")} className="market-section sizing-step">
           <p className="text-[color:var(--muted-fg)] italic">{t("noFormalAnalysisRecordVersion")}</p>
           <StepSensitivityChart stepNumber={1} sensitivities={detail.driver_sensitivities} />
         </section>
       )}
-      {analysis && matrixIncomplete && (
+      {analysis && !dataSourceEmpty && matrixIncomplete && (
         <IncompleteMatrixNotice analysisId={analysisId} onRequestRerun={onRequestRerun} />
       )}
-      {uniformFallback && (
+      {!dataSourceEmpty && uniformFallback && (
         <UniformFallbackNotice
           finding={uniformFallback}
           analysisId={analysisId}
-          canRerun={canWriteBusiness(me?.role)}
+          canRerun={canCurate}
           onRequestRerun={onRequestRerun}
         />
       )}
-      {matrix && (
+      {!dataSourceEmpty && matrix && (
         <>
           <GeographyBadge
             matrix={matrix}
@@ -165,17 +212,17 @@ export function MarketReport({
           )}
           {/* Wave C-3 (D-2): the grade shown here IS the stored one (market_sizing_version.data_confidence_grade),
               the same value the S1 predicate and the RAG data_confidence cap read. */}
-          {currentAnalysis?.versions[0]?.data_confidence_grade && (
+          {latestConfidenceGrade && (
             <p
               className="market-section text-[length:var(--fs-caption)]"
               role="note"
               data-testid="data-confidence-grade"
             >
               <strong>
-                {t("dataConfidenceGrade")} {currentAnalysis!.versions[0].data_confidence_grade}
+                {t("dataConfidenceGrade")} {latestConfidenceGrade}
               </strong>{" "}
               {t("savedGradeTheRagCap")}
-              {currentAnalysis!.versions[0].confidence_basis && <> · {currentAnalysis!.versions[0].confidence_basis}</>}
+              {latestConfidenceBasis && <> · {latestConfidenceBasis}</>}
             </p>
           )}
           <SizingReport

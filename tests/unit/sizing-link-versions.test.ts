@@ -38,23 +38,59 @@ async function login(userId: string, pw: string) {
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
 
-function seedSizing(industryId: string, versions: Array<{ id: string; no: number; grade: string | null; at: string; scoped: boolean }>) {
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [industryId, industryId, "t", "Test Industry", NOW]);
-  db.run("INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, completed_at) VALUES (?,?,?,?,?,?)",
-    ["ana-" + industryId, industryId, "completed", ANALYST, NOW, NOW]);
+function seedSizing(
+  industryId: string,
+  versions: Array<{ id: string; no: number; grade: string | null; at: string; scoped: boolean }>,
+) {
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    industryId,
+    industryId,
+    "t",
+    "Test Industry",
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, completed_at) VALUES (?,?,?,?,?,?)",
+    ["ana-" + industryId, industryId, "completed", ANALYST, NOW, NOW],
+  );
+  const primarySource = {
+    label: "Verified web source",
+    url: "https://example.com/verified",
+    origin: "pool",
+    raw: { sizeB: 5, year: 2026, sourceType: "generic_web" },
+    toAnchor2026: { anchorTotal: 5, method: "same_year", factor: 1 },
+    rankKeys: {
+      recordedReference: 1,
+      consensusTier: 0,
+      periodDistance: 0,
+      definitionFit: "unassessable_small_pool",
+      publicationTier: 4,
+      identityOrder: 0,
+    },
+  };
   for (const v of versions) {
     const payload = v.scoped
-      ? json({ anchor: { sources: [], total: 123 }, scope: { regions: ["we"], segments: ["Stage V"], unit_basis: "usd_m_year" } })
-      : json({ anchor: { sources: [], total: 5 } });
-    db.run("INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at, data_confidence_grade) VALUES (?,?,?,?,?,?,?)",
-      [v.id, "ana-" + industryId, v.no, payload, ANALYST, v.at, v.grade]);
+      ? json({
+          matrix: {
+            anchor: { sources: [], total: 123 },
+            primarySource,
+            scope: { regions: ["we"], segments: ["Stage V"], unit_basis: "usd_m_year" },
+          },
+        })
+      : json({ matrix: { anchor: { sources: [], total: 5 }, primarySource } });
+    db.run(
+      "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at, data_confidence_grade) VALUES (?,?,?,?,?,?,?)",
+      [v.id, "ana-" + industryId, v.no, payload, ANALYST, v.at, v.grade],
+    );
   }
 }
 
 function makeOpp(industryId: string | null): string {
   const oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, industry_id) VALUES (?,?,?,?,?,?,?)",
-    [oppId, "opp " + oppId.slice(-5), "scope", "selected", ANALYST, NOW, industryId]);
+  db.run(
+    "INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, industry_id) VALUES (?,?,?,?,?,?,?)",
+    [oppId, "opp " + oppId.slice(-5), "scope", "selected", ANALYST, NOW, industryId],
+  );
   return oppId;
 }
 
@@ -62,7 +98,13 @@ const getVersions = (id: string, headers: Record<string, string> = { cookie }) =
   nextRequest(`/api/opportunities/${id}/sizing-link/versions`, { method: "GET", headers });
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-sizing-versions-1", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: "pw-sizing-versions-1",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   cookie = await login(ANALYST, "pw-sizing-versions-1");
@@ -118,13 +160,25 @@ describe("sizing-link versions listing (additive GET)", () => {
     const oppId = makeOpp(ind);
     const listed = await (await getVersions(oppId)).json();
     const versionId = listed.data.versions[0].id;
-    const pin = await nextRequest(`/api/opportunities/${oppId}/sizing-link`, { method: "PUT", headers: { cookie }, body: json({ version_id: versionId }) });
+    const pin = await nextRequest(`/api/opportunities/${oppId}/sizing-link`, {
+      method: "PUT",
+      headers: { cookie },
+      body: json({ version_id: versionId }),
+    });
     expect(pin.status).toBe(200);
-    const link = await (await nextRequest(`/api/opportunities/${oppId}/sizing-link`, { method: "GET", headers: { cookie } })).json();
+    const link = await (
+      await nextRequest(`/api/opportunities/${oppId}/sizing-link`, { method: "GET", headers: { cookie } })
+    ).json();
     expect(link.data.link).toEqual({ analysis_id: "ana-" + ind, version_id: "ver-pin" });
-    const clear = await nextRequest(`/api/opportunities/${oppId}/sizing-link`, { method: "PUT", headers: { cookie }, body: json({ analysis_id: null, version_id: null }) });
+    const clear = await nextRequest(`/api/opportunities/${oppId}/sizing-link`, {
+      method: "PUT",
+      headers: { cookie },
+      body: json({ analysis_id: null, version_id: null }),
+    });
     expect(clear.status).toBe(200);
-    const after = await (await nextRequest(`/api/opportunities/${oppId}/sizing-link`, { method: "GET", headers: { cookie } })).json();
+    const after = await (
+      await nextRequest(`/api/opportunities/${oppId}/sizing-link`, { method: "GET", headers: { cookie } })
+    ).json();
     expect(after.data.link).toBeNull();
   });
 

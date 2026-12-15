@@ -8,6 +8,7 @@ import { getChecklistItems } from "./library.ts";
 import { canonicalCompanyName } from "./company-name.ts";
 import { listOrSeedCriteria } from "./brownfield-eval-criteria.ts";
 import { normalizeVerdict } from "./brownfield-precheck.ts";
+import { resolveS1Reference } from "./s1-reference.ts";
 
 // Library registry id for the S7 screening checklist (checklists/target-screening-checklist.yaml).
 // NOTE: the registry id is "chk-target-screening-checklist" — a previous
@@ -35,6 +36,7 @@ export interface TargetRow {
   screening_evidence_json: string | null;
   created_at: string;
   updated_at: string;
+  s1_sizing_version_id?: string | null;
 }
 
 export function screeningItems() {
@@ -202,10 +204,13 @@ export function createTarget(
   // md_company.name_ko hold the canonical form; the raw glossed string stays
   // on the proposal card / evidence trail only.
   const canonical = canonicalCompanyName(companyName);
+  // Design D-4/D-10: a brownfield target snapshots the opportunity's canonical
+  // S1 pin at creation (never an implicit latest fallback).
+  const s1VersionId = resolveS1Reference(db, opportunityId, { purpose: "industry_market" }).version_id ?? null;
   db.transaction(() => {
     db.run(
-      `INSERT INTO brownfield_target (id, opportunity_id, company_name, dart_corp_code, universe_note, discovery_source, proposal_accepted_at, status, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO brownfield_target (id, opportunity_id, company_name, dart_corp_code, universe_note, discovery_source, proposal_accepted_at, status, created_at, updated_at, s1_sizing_version_id)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       [
         id,
         opportunityId,
@@ -217,6 +222,7 @@ export function createTarget(
         "pending",
         now,
         now,
+        s1VersionId,
       ],
     );
     resolveOrCreateCompany(db, canonical, dartCorpCode);

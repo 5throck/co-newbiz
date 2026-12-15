@@ -34,20 +34,52 @@ for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(T
 // 원래 함수로 그대로 넘긴다(형제 스위트의 환경 기반 동작 불변, 마지막에 disarm).
 const realLlm = await import("../../app/web-next/lib/llm.ts");
 const realLlmSnapshot = { ...realLlm };
+const WEB_EXCERPT_SOURCE = {
+  title: "검증 웹 출처",
+  url: "https://example.com/verified-src",
+  snippet: "시장 규모 및 구성 검증 발췌",
+};
 const llmStub: { armed: boolean; json: Record<string, unknown> } = { armed: false, json: {} };
 mock.module("../../app/web-next/lib/llm.ts", () => ({
   ...realLlmSnapshot,
   isLlmConfigured: () => (llmStub.armed ? true : realLlmSnapshot.isLlmConfigured()),
-  completeOrFallback: (messages: unknown, fallback: unknown, opts?: unknown) =>
-    llmStub.armed
-      ? Promise.resolve({ source: "llm" as const, text: JSON.stringify(llmStub.json) })
-      : (
-          realLlmSnapshot.completeOrFallback as unknown as (
-            m: unknown,
-            f: unknown,
-            o?: unknown,
-          ) => Promise<{ source: string; text: string }>
-        )(messages, fallback, opts),
+  completeOrFallback: (messages: unknown, fallback: unknown, opts?: unknown) => {
+    if (!llmStub.armed) {
+      return (
+        realLlmSnapshot.completeOrFallback as unknown as (
+          m: unknown,
+          f: unknown,
+          o?: unknown,
+        ) => Promise<{ source: string; text: string }>
+      )(messages, fallback, opts);
+    }
+    const text = JSON.stringify(messages);
+    if (text.includes("웹 발췌 정량 추출")) {
+      const sources = Array.isArray(llmStub.json.sources)
+        ? (llmStub.json.sources as Array<Record<string, unknown>>)
+        : [];
+      if (sources.length === 0) return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ items: [] }) });
+      const s = sources[0];
+      return Promise.resolve({
+        source: "llm" as const,
+        text: JSON.stringify({
+          items: [
+            {
+              excerpt_index: 0,
+              url: WEB_EXCERPT_SOURCE.url,
+              source_label: typeof s.label === "string" ? s.label : "스텁 소스",
+              size_b: typeof s.estimate === "number" ? s.estimate : 12,
+              year: typeof s.year === "number" ? s.year : 2026,
+              source_type: typeof s.source_type === "string" ? s.source_type : "trade_association",
+              market_geography: "global",
+              market_geography_evidence: "global market size",
+            },
+          ],
+        }),
+      });
+    }
+    return Promise.resolve({ source: "llm" as const, text: JSON.stringify(llmStub.json) });
+  },
 }));
 
 const { resetDb, getDb } = await import("../../db/client.ts");
@@ -76,7 +108,7 @@ beforeAll(async () => {
   // 관문에 닿기 **전에** 가치사슬 리서치를 실행하므로(runSizingPipeline 1단계 앞),
   // 시임이 없으면 DDG 폴백이 켜진 기계에서 실네트워크로 나가 30초 타임아웃이 된다.
   // 성공 실행 케이스도 같은 값(미설정·빈 소스)을 쓴다.
-  setWebResearchOverrideForTests({ configured: false, sources: [] });
+  setWebResearchOverrideForTests({ configured: true, sources: [WEB_EXCERPT_SOURCE] });
   await createUser(db, {
     userId: "prop-analyst",
     role: "analyst",
@@ -115,6 +147,21 @@ const call = (path: string, method: string, body?: unknown) =>
 const baseMatrix = (segmentCodes: [string, string] = ["seg_a", "seg_b"]): Record<string, unknown> => ({
   industryLabel: "propagation-base",
   provenance: "llm-estimate",
+  primarySource: {
+    label: "Verified web source",
+    url: "https://example.com/verified-src",
+    origin: "pool",
+    raw: { sizeB: 4, year: 2026, sourceType: "generic_web" },
+    toAnchor2026: { anchorTotal: 4, method: "same_year", factor: 1 },
+    rankKeys: {
+      recordedReference: 1,
+      consensusTier: 0,
+      periodDistance: 0,
+      definitionFit: "unassessable_small_pool",
+      publicationTier: 4,
+      identityOrder: 0,
+    },
+  },
   segments: [
     { code: segmentCodes[0], label: "세그먼트A" },
     { code: segmentCodes[1], label: "세그먼트B" },

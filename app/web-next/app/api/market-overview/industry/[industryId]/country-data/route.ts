@@ -11,6 +11,7 @@ import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.t
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { readCountryMarketData } from "../../../../../../lib/country-market-data.ts";
 import { isKnownCountryIso2 } from "../../../../../../lib/country-taxonomy.ts";
+import { classifyStoredVersionGrounding } from "../../../../../../lib/s1-grounding.ts";
 
 const METRICS = new Set(["size", "share", "cagr"]);
 
@@ -47,10 +48,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
   if (versionId) {
     const version = db
       .query(
-        "SELECT mv.id FROM market_sizing_version mv JOIN market_sizing_analysis a ON a.id = mv.analysis_id WHERE mv.id = ? AND a.industry_id = ?",
+        "SELECT mv.id, mv.payload FROM market_sizing_version mv JOIN market_sizing_analysis a ON a.id = mv.analysis_id WHERE mv.id = ? AND a.industry_id = ? AND mv.invalidated_at IS NULL",
       )
-      .get(versionId, industryId);
-    if (!version) return notFound();
+      .get(versionId, industryId) as { id: string; payload: string } | undefined;
+    if (!version || !classifyStoredVersionGrounding(version.payload).grounded) return notFound();
   }
   const result = readCountryMarketData(db, {
     industryId,

@@ -16,6 +16,7 @@ import { ulid } from "../../../../../../../../db/lib/ulid.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { route } from "../../../../../../lib/route.ts";
+import { classifyStoredVersionGrounding } from "../../../../../../lib/s1-grounding.ts";
 
 type Relation = "전방" | "전전방" | "후방" | "후후방";
 const RELATION_TO_HOP_DISTANCE: Record<Relation, 1 | 2> = {
@@ -77,10 +78,13 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       if (body?.approved_proposal === true) {
         if (!body.analysisId || !Number.isInteger(body.versionNo) || !Number.isInteger(body.candidateKey))
           return badRequest("invalid_request", "A current analysis, version and candidate are required.");
-        const version = db
+        const versionRows = db
           .query(`SELECT v.version_no, v.payload FROM market_sizing_version v JOIN market_sizing_analysis a ON a.id = v.analysis_id
-      WHERE a.id = ? AND a.industry_id = ? AND a.status = 'completed' ORDER BY v.version_no DESC LIMIT 1`)
-          .get(body.analysisId, industryId) as { version_no: number; payload: string } | null;
+      WHERE a.id = ? AND a.industry_id = ? AND a.status = 'completed' AND v.invalidated_at IS NULL
+        AND COALESCE(json_extract(v.payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'
+      ORDER BY v.version_no DESC LIMIT 25`)
+          .all(body.analysisId, industryId) as Array<{ version_no: number; payload: string }>;
+        const version = versionRows.find((r) => classifyStoredVersionGrounding(r.payload).grounded) ?? null;
         if (!version || version.version_no !== body.versionNo)
           return badRequest("stale_proposal", "Analysis version changed. Refresh before approval.");
         let rows: unknown;

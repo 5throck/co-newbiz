@@ -14,6 +14,7 @@ import { parseGapRegister, RESOLUTION_LABEL, type GapResolution } from "../../..
 import { entryStrategyText } from "../../../../../lib/greenfield-entry-strategy.ts";
 import { SUB_CATEGORIES, validSubCategory, type SubCategoryKey } from "../../../../../lib/capability-cost-lines.ts";
 import { cagrPromptValue } from "../../../../../lib/sizing-cagr-display.ts";
+import { classifyStoredVersionGrounding } from "../../../../../lib/s1-grounding.ts";
 
 interface RecoPayload {
   /** sub_category (ADR-0177 slice 1): optional 세부 과목 proposal, kept only when valid under the category; never a price. */
@@ -112,15 +113,18 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         | { id: string }
         | undefined)
     : undefined;
-  const version = ind
+  const versionRows = ind
     ? (db
         .query(
           `SELECT v.payload FROM market_sizing_version v
          JOIN market_sizing_analysis a ON a.id = v.analysis_id
-         WHERE a.industry_id = ? AND a.status = 'completed' ORDER BY v.version_no DESC LIMIT 1`,
+         WHERE a.industry_id = ? AND a.status = 'completed' AND v.invalidated_at IS NULL
+           AND COALESCE(json_extract(v.payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'
+         ORDER BY v.version_no DESC LIMIT 25`,
         )
-        .get(ind.id) as { payload: string } | undefined)
-    : undefined;
+        .all(ind.id) as Array<{ payload: string }>)
+    : [];
+  const version = versionRows.find((v) => classifyStoredVersionGrounding(v.payload).grounded);
   if (version) {
     try {
       const m =

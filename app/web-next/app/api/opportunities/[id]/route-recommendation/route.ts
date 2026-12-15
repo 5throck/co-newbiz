@@ -19,6 +19,7 @@ import { route } from "../../../../../lib/route.ts";
 import { formatPct } from "../../../../../lib/format.ts";
 import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
 import { cagrPromptValue } from "../../../../../lib/sizing-cagr-display.ts";
+import { resolveS1Reference } from "../../../../../lib/s1-reference.ts";
 
 const TRACKS = ["greenfield", "brownfield"] as const;
 const GF_SUB = ["existing_business_rbd", "intra_venture"] as const;
@@ -180,23 +181,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
 
   const advisory = computeTrackAdvisory(db, id);
 
-  // S1 근거 — 기회의 산업의 최신 완료 시장분석 (스케치 생성과 동일한 출처).
+  // S1 근거 — 기회 정본 pin(S1 참조 해석기, design 2026-12-15 D-1/D-2).
+  // 결정 소비자이므로 derived_latest 는 허용하지 않는다.
   let s1 = "S1 시장분석: 없음";
-  const ind = opp.market_scope
-    ? (db.query("SELECT id FROM md_industry WHERE name_ko = ? LIMIT 1").get(opp.market_scope) as
-        | { id: string }
-        | undefined)
-    : undefined;
-  const version = ind
-    ? (db
-        .query(
-          `SELECT v.payload FROM market_sizing_version v
-         JOIN market_sizing_analysis a ON a.id = v.analysis_id
-         WHERE a.industry_id = ? AND a.status = 'completed'
-         ORDER BY v.version_no DESC LIMIT 1`,
-        )
-        .get(ind.id) as { payload: string } | undefined)
-    : undefined;
+  const ref = resolveS1Reference(db, id, { purpose: "industry_market" });
+  const version = ref.version_id && ref.payload ? { payload: ref.payload, version_no: ref.version_no } : undefined;
   if (version) {
     try {
       const m =
@@ -216,6 +205,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
           }
         ).matrix ?? {};
       s1 = [
+        `S1 \uAE30\uC900: v${version.version_no ?? "?"}`,
         `기준 시장규모: ${m.anchor?.total ? `$${m.anchor.total.toFixed(2)}B` : "미상"}`,
         `CAGR: ${cagrPromptValue(m.consistency)}`,
         m.competitive?.structure ? `경쟁 구조: ${m.competitive.structure}` : "",

@@ -36,7 +36,11 @@ async function loginCookie(userId: string, password: string): Promise<string> {
 }
 
 beforeAll(async () => {
-  for (const [u, role] of [["member-a", "analyst"], ["outsider-a", "analyst"], ["admin-a", "admin"]] as const) {
+  for (const [u, role] of [
+    ["member-a", "analyst"],
+    ["outsider-a", "analyst"],
+    ["admin-a", "admin"],
+  ] as const) {
     await createUser(db, { userId: u, role, password: `pw-${u}-12345`, createdBy: "test", now: NOW });
     approveUser(db, { userId: u, approvedBy: "test", now: NOW });
   }
@@ -47,17 +51,69 @@ beforeAll(async () => {
 
   projId = ulid();
   oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [oppId, "아카이브 테스트 기회", "selected", "test", NOW]);
-  db.run("INSERT INTO md_project (id, project_no, created_at, project_name, source_opportunity_id, track) VALUES (?,?,?,?,?,?)", [projId, "PRJ-ARCH", NOW, "아카이브 프로젝트", oppId, "greenfield"]);
+  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [
+    oppId,
+    "아카이브 테스트 기회",
+    "selected",
+    "test",
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO md_project (id, project_no, created_at, project_name, source_opportunity_id, track) VALUES (?,?,?,?,?,?)",
+    [projId, "PRJ-ARCH", NOW, "아카이브 프로젝트", oppId, "greenfield"],
+  );
   db.run("UPDATE opportunity SET project_id = ?, promoted_at = ? WHERE id = ?", [projId, NOW, oppId]);
-  db.run("INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)", [projId, "member-a", "lead", "test", NOW, "test"]);
+  db.run(
+    "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
+    [projId, "member-a", "lead", "test", NOW, "test"],
+  );
 
   // market linkage for the freeze
-  db.run("INSERT INTO md_industry (id, name_ko, name_en, created_at) VALUES (?,?,?,?)", ["ind-freeze", "고정 산업", "Freeze Industry", NOW]);
-  db.run("INSERT INTO project_industry (id, project_id, industry_id, bound_by, bound_at, rationale) VALUES (?,?,?,?,?,?)", [ulid(), projId, "ind-freeze", "test", NOW, "근거"]);
+  db.run("INSERT INTO md_industry (id, name_ko, name_en, created_at) VALUES (?,?,?,?)", [
+    "ind-freeze",
+    "고정 산업",
+    "Freeze Industry",
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO project_industry (id, project_id, industry_id, bound_by, bound_at, rationale) VALUES (?,?,?,?,?,?)",
+    [ulid(), projId, "ind-freeze", "test", NOW, "근거"],
+  );
   const msId = ulid();
-  db.run("INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, created_by, created_at) VALUES (?,?,?,?,?,?)", [msId, "ind-freeze", "completed", 3, "test", NOW]);
-  db.run("INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)", [ulid(), msId, 1, '{"tam":100}', "test", NOW]);
+  db.run(
+    "INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, created_by, created_at) VALUES (?,?,?,?,?,?)",
+    [msId, "ind-freeze", "completed", 3, "test", NOW],
+  );
+  db.run(
+    "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
+    [
+      ulid(),
+      msId,
+      1,
+      JSON.stringify({
+        matrix: {
+          anchor: { total: 100, sources: [] },
+          primarySource: {
+            label: "Verified web source",
+            url: "https://example.com/verified",
+            origin: "pool",
+            raw: { sizeB: 100, year: 2026, sourceType: "generic_web" },
+            toAnchor2026: { anchorTotal: 100, method: "same_year", factor: 1 },
+            rankKeys: {
+              recordedReference: 1,
+              consensusTier: 0,
+              periodDistance: 0,
+              definitionFit: "unassessable_small_pool",
+              publicationTier: 4,
+              identityOrder: 0,
+            },
+          },
+        },
+      }),
+      "test",
+      NOW,
+    ],
+  );
 });
 
 afterAll(() => {
@@ -75,7 +131,11 @@ describe("deal_archive lifecycle", () => {
     const closeRes = await nextRequest(`/api/projects/${projId}/close`, {
       method: "POST",
       headers: { cookie: memberCookie },
-      body: JSON.stringify({ closureType: "withdrawn", closureReason: "철회 사유 테스트 — 20자 이상 필요", learningCapture: "학습 포착 테스트" }),
+      body: JSON.stringify({
+        closureType: "withdrawn",
+        closureReason: "철회 사유 테스트 — 20자 이상 필요",
+        learningCapture: "학습 포착 테스트",
+      }),
     });
     expect(closeRes.status).toBe(200);
     const res = await nextRequest(`/api/projects/${projId}/close`, {
@@ -84,7 +144,9 @@ describe("deal_archive lifecycle", () => {
       body: JSON.stringify({ status: "archived", closure_reason: "보관 사유 테스트" }),
     });
     expect(res.status).toBe(200);
-    const manifest = db.query("SELECT * FROM deal_archive WHERE project_id = ? AND kind = 'archived' AND status_at_archive = 'archived'").get(projId) as
+    const manifest = db
+      .query("SELECT * FROM deal_archive WHERE project_id = ? AND kind = 'archived' AND status_at_archive = 'archived'")
+      .get(projId) as
       | { status_at_archive: string; market_freeze_json: string; member_user_ids_json: string; reason: string | null }
       | undefined;
     expect(manifest).toBeTruthy();

@@ -53,6 +53,41 @@ async function login(userId: string, pw: string) {
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
 
+/** D-9 read guard: test fixtures carry a verified web primarySource so the
+ *  stored version is externally grounded (otherwise hidden from active reads). */
+function withGroundedPrimary(payload: unknown): string {
+  const text = typeof payload === "string" ? payload : json(payload);
+  try {
+    const parsed = JSON.parse(text) as Record<string, unknown>;
+    const matrix = parsed?.matrix;
+    if (matrix && typeof matrix === "object" && !Array.isArray(matrix)) {
+      const m = matrix as Record<string, unknown>;
+      if (!("primarySource" in m)) {
+        const anchor = (m.anchor as { total?: number } | undefined) ?? {};
+        const size = typeof anchor.total === "number" ? anchor.total : 10;
+        m.primarySource = {
+          label: "Verified web source",
+          url: "https://example.com/verified",
+          origin: "pool",
+          raw: { sizeB: size, year: 2026, sourceType: "generic_web" },
+          toAnchor2026: { anchorTotal: size, method: "same_year", factor: 1 },
+          rankKeys: {
+            recordedReference: 1,
+            consensusTier: 0,
+            periodDistance: 0,
+            definitionFit: "unassessable_small_pool",
+            publicationTier: 4,
+            identityOrder: 0,
+          },
+        };
+      }
+    }
+    return JSON.stringify(parsed);
+  } catch {
+    return text;
+  }
+}
+
 function seedIndustryVersion(opts: { industryId: string; versionNo?: number; payload: unknown }): {
   analysisId: string;
   versionId: string;
@@ -74,7 +109,7 @@ function seedIndustryVersion(opts: { industryId: string; versionNo?: number; pay
   const versionId = "ver-" + industryId + "-" + versionNo;
   db.run(
     "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at, data_confidence_grade) VALUES (?,?,?,?,?,?,?)",
-    [versionId, analysisId, versionNo, typeof payload === "string" ? payload : json(payload), ANALYST, NOW, "C"],
+    [versionId, analysisId, versionNo, withGroundedPrimary(payload), ANALYST, NOW, "C"],
   );
   return { analysisId, versionId, industryId };
 }

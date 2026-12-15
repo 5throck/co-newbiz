@@ -11,6 +11,7 @@ import {
   joinLegacyMissingFields,
   parseLegacyReferenceFailureMessage,
 } from "./legacy-reference.ts";
+import { isDataSourceRequiredMessage } from "../../../lib/s1-grounding.ts";
 
 // 분석 대상 산업 목록 6열 — 산업명·분석 상태가 가장 긴 텍스트 열.
 const INDUSTRY_COL_PCT = [26, 8, 10, 22, 12, 22] as const;
@@ -91,7 +92,7 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                     .map((i2) => i2.analysis)
                     .filter(
                       (x): x is AnalysisInfo =>
-                        Boolean(x) && x!.status === "pending" && x!.after_analysis_id === a.after_analysis_id,
+                        x != null && x.status === "pending" && x.after_analysis_id === a.after_analysis_id,
                     )
                     .sort((x, y) => x.created_at.localeCompare(y.created_at));
                   const idx = sibs.findIndex((x) => x.id === a.id);
@@ -103,6 +104,12 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                     ? (Date.now() - new Date(analysisDate).getTime()) / 86400000 > STALE_DAYS
                     : false;
                 const isEditing = editing?.id === ind.id;
+                const dataSourceRetained = Boolean(
+                  a && a.status === "completed" && isDataSourceRequiredMessage(a.error_message),
+                );
+                const dataSourceRequired = Boolean(
+                  a && (a.status === "data_source_required" || isDataSourceRequiredMessage(a.error_message)),
+                );
                 const legacyFailure = Boolean(a && isLegacyReferenceFailureMessage(a.error_message));
                 const legacyParsed = legacyFailure
                   ? parseLegacyReferenceFailureMessage(a?.error_message)
@@ -249,6 +256,22 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                           {t("n8StepsPreviousV")}
                           {a.latest_version ?? 1} {tc("keptSuffix")}
                         </span>
+                      ) : a?.status === "data_source_required" ? (
+                        <span
+                          className="status-chip status-amber"
+                          data-testid={`data-source-required-${a.id}`}
+                          title={t("dataSourceRequiredChipTitle")}
+                        >
+                          {t("dataSourceRequiredChip")}
+                        </span>
+                      ) : dataSourceRetained ? (
+                        <span
+                          className="status-chip status-amber"
+                          data-testid={`data-source-required-${a?.id}`}
+                          title={t("dataSourceRequiredRetainedChipTitle", { p1: a?.latest_version ?? 1 })}
+                        >
+                          {t("dataSourceRequiredRetainedChip", { p1: a?.latest_version ?? 1 })}
+                        </span>
                       ) : a?.status === "completed" && a.error_message ? (
                         // 보호 모드 재분석이 LLM 장애로 실패한 직후 — status/completed_at은 그대로,
                         // error_message만 이번 시도 실패 사유로 남는다(날짜·버전 변경 없음).
@@ -334,6 +357,22 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                               {legacyRowError}
                             </span>
                           )}
+                        </div>
+                      )}
+                      {dataSourceRequired && a && !busy && (
+                        <div
+                          role="status"
+                          data-testid={`data-source-required-notice-${a.id}`}
+                          className="flex flex-wrap items-center gap-2 mt-1 text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]"
+                        >
+                          <span>
+                            {dataSourceRetained
+                              ? t("dataSourceRequiredRetainedInline", { p1: a.latest_version ?? 1 })
+                              : t("dataSourceRequiredInline")}
+                          </span>
+                          <button type="button" className="btn-ghost btn-sm" onClick={() => loadDetail(ind.id)}>
+                            {t("dataSourceRequiredOpenReport")}
+                          </button>
                         </div>
                       )}
                       {/* 가치사슬 전파 (design §6.3 ②) — 원점 산업의 변경을 이 행이

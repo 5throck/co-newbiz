@@ -105,9 +105,33 @@ function industry(name: string): string {
 
 function analysis(status = "completed"): string {
   const aid = ulid();
+  const indId = industry(`핸들러-${aid.slice(-6)}`);
   db.run(
     "INSERT INTO market_sizing_analysis (id, industry_id, status, rerun_in_progress, created_by, created_at, completed_at) VALUES (?,?,?,?,?,?,?)",
-    [aid, industry(`핸들러-${aid.slice(-6)}`), status, 0, "test", NOW, status === "completed" ? NOW : null],
+    [aid, indId, status, 0, "test", NOW, status === "completed" ? NOW : null],
+  );
+  // D-3: external grounding is required for a pipeline run to reach version save.
+  db.run(
+    `INSERT INTO market_external_reference
+       (id, industry_id, version_no, source_label, source_url, target_year, external_cagr_pct, external_size_b,
+        captured_from, created_by, created_at, market_geography, base_year, base_size_b)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [
+      ulid(),
+      indId,
+      1,
+      "Verified web source",
+      "https://example.com/verified",
+      2026,
+      5,
+      10.5,
+      "user",
+      "test",
+      NOW,
+      "global",
+      2025,
+      10,
+    ],
   );
   return aid;
 }

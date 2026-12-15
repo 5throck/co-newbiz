@@ -402,9 +402,11 @@ model brownfield_target {
   discovery_source                       String                                   @default("manual")
   proposal_accepted_at                   String?
   screening_evidence_json                String?
+  s1_sizing_version_id                   String?
   antitrust                              antitrust[]
   brownfield_eval_draft_run_item         brownfield_eval_draft_run_item[]
   brownfield_eval_draft_version          brownfield_eval_draft_version[]
+  market_sizing_version                  market_sizing_version?                   @relation(fields: [s1_sizing_version_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   gate_evaluation                        gate_evaluation?                         @relation(fields: [gate_evaluation_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   opportunity                            opportunity                              @relation(fields: [opportunity_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   brownfield_target_capability_judgement brownfield_target_capability_judgement[]
@@ -417,6 +419,7 @@ model brownfield_target {
   project_checklist_item_state           project_checklist_item_state[]
   waiver                                 waiver[]
 
+  @@index([s1_sizing_version_id], map: "idx_bft_s1_version")
   @@index([opportunity_id, status], map: "idx_bf_target_opp")
   @@ignore
 }
@@ -515,23 +518,28 @@ model business_case_line {
 }
 
 model business_case_model {
-  id                   String                 @id
-  project_id           String
-  kind                 String
-  name                 String
-  horizon_years        Int                    @default(5)
-  created_by           String
-  created_at           String
-  variant              String                 @default("market_forward")
-  inputs_json          String?
-  target_id            String?
-  archived_at          String?
-  archived_by          String?
-  business_case_line   business_case_line[]
-  brownfield_target    brownfield_target?     @relation(fields: [target_id], references: [id], onDelete: NoAction, onUpdate: NoAction) @ignore
-  md_project           md_project             @relation(fields: [project_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  valuation_simulation valuation_simulation[]
+  id                           String                 @id
+  project_id                   String
+  kind                         String
+  name                         String
+  horizon_years                Int                    @default(5)
+  created_by                   String
+  created_at                   String
+  variant                      String                 @default("market_forward")
+  inputs_json                  String?
+  target_id                    String?
+  archived_at                  String?
+  archived_by                  String?
+  s1_sizing_version_id         String?
+  entry_market_derivation_hash String?
+  entry_market_derivation_json String?
+  business_case_line           business_case_line[]
+  market_sizing_version        market_sizing_version? @relation(fields: [s1_sizing_version_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  brownfield_target            brownfield_target?     @relation(fields: [target_id], references: [id], onDelete: NoAction, onUpdate: NoAction) @ignore
+  md_project                   md_project             @relation(fields: [project_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  valuation_simulation         valuation_simulation[]
 
+  @@index([s1_sizing_version_id], map: "idx_bcm_s1_version")
   @@index([project_id, target_id], map: "idx_bc_model_project_target")
   @@index([project_id, kind], map: "idx_bc_model_project")
 }
@@ -1692,6 +1700,7 @@ model gate_brief_record {
   eval_run_id            String?
   generated_by           String
   generated_at           String
+  s1_reference_json      String?
   run                    run?                     @relation(fields: [eval_run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   gate_decision          gate_decision[]
   gate_decision_snapshot gate_decision_snapshot[]
@@ -1700,7 +1709,7 @@ model gate_brief_record {
 }
 
 model gate_decision {
-  id                           String                  @id
+  id                           String                      @id
   entity_type                  String
   entity_id                    String
   gate                         String
@@ -1717,12 +1726,31 @@ model gate_decision {
   ai_brief_id                  String?
   divergence_reason            String?
   condition_precedent          condition_precedent[]
-  gate_brief_record            gate_brief_record?      @relation(fields: [ai_brief_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  gate_evaluation              gate_evaluation?        @relation(fields: [gate_evaluation_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  gate_brief_record            gate_brief_record?          @relation(fields: [ai_brief_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  gate_evaluation              gate_evaluation?            @relation(fields: [gate_evaluation_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  gate_decision_s1_reference   gate_decision_s1_reference?
   gate_decision_snapshot       gate_decision_snapshot?
   gate_decision_stale          gate_decision_stale?
 
   @@index([entity_type, entity_id, gate, decided_at], map: "idx_gate_decision_entity")
+}
+
+model gate_decision_s1_reference {
+  decision_id                                                                                      String                 @id
+  s1_sizing_version_id                                                                             String?
+  resolution                                                                                       String
+  artifact_pins_json                                                                               String?
+  latest_sizing_version_id                                                                         String?
+  stale                                                                                            Int                    @default(0)
+  stale_acknowledged                                                                               Int                    @default(0)
+  stale_ack_reason                                                                                 String?
+  recorded_by                                                                                      String
+  recorded_at                                                                                      String
+  market_sizing_version_gate_decision_s1_reference_latest_sizing_version_idTomarket_sizing_version market_sizing_version? @relation("gate_decision_s1_reference_latest_sizing_version_idTomarket_sizing_version", fields: [latest_sizing_version_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_sizing_version_gate_decision_s1_reference_s1_sizing_version_idTomarket_sizing_version     market_sizing_version? @relation("gate_decision_s1_reference_s1_sizing_version_idTomarket_sizing_version", fields: [s1_sizing_version_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  gate_decision                                                                                    gate_decision          @relation(fields: [decision_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([s1_sizing_version_id], map: "idx_gdsr_version")
 }
 
 model gate_decision_snapshot {
@@ -2277,27 +2305,37 @@ model market_sizing_run_failure {
 
 model market_sizing_version {
   /// Nullable primary key in the database (NOT NULL missing, design 2026-12-09-prisma-schema-drift D7); shown as required because Prisma rejects an optional @id.
-  id                                                                           String                            @id
-  analysis_id                                                                  String
-  version_no                                                                   Int
-  payload                                                                      String
-  changelog                                                                    String?
-  created_by                                                                   String
-  created_at                                                                   String
-  data_confidence_grade                                                        String?
-  chain_hops                                                                   Int?
-  confidence_basis                                                             String?
-  calibration_escalation                                                       calibration_escalation[]
-  entry_market                                                                 entry_market[]
-  fact_market_country_observation                                              fact_market_country_observation[]
-  industry_driver_calibration                                                  industry_driver_calibration[]
-  market_country_label_unresolved                                              market_country_label_unresolved[]
-  market_sizing_analysis                                                       market_sizing_analysis            @relation(fields: [analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  opportunity                                                                  opportunity[]
-  segment_axis_remap_segment_axis_remap_to_version_idTomarket_sizing_version   segment_axis_remap[]              @relation("segment_axis_remap_to_version_idTomarket_sizing_version")
-  segment_axis_remap_segment_axis_remap_from_version_idTomarket_sizing_version segment_axis_remap[]              @relation("segment_axis_remap_from_version_idTomarket_sizing_version")
+  id                                                                                                    String                            @id
+  analysis_id                                                                                           String
+  version_no                                                                                            Int
+  payload                                                                                               String
+  changelog                                                                                             String?
+  created_by                                                                                            String
+  created_at                                                                                            String
+  data_confidence_grade                                                                                 String?
+  chain_hops                                                                                            Int?
+  confidence_basis                                                                                      String?
+  invalidated_at                                                                                        String?
+  invalidated_reason                                                                                    String?
+  invalidated_by                                                                                        String?
+  brownfield_target                                                                                     brownfield_target[]               @ignore
+  business_case_model                                                                                   business_case_model[]
+  calibration_escalation                                                                                calibration_escalation[]
+  entry_market                                                                                          entry_market[]
+  fact_market_country_observation                                                                       fact_market_country_observation[]
+  gate_decision_s1_reference_gate_decision_s1_reference_latest_sizing_version_idTomarket_sizing_version gate_decision_s1_reference[]      @relation("gate_decision_s1_reference_latest_sizing_version_idTomarket_sizing_version")
+  gate_decision_s1_reference_gate_decision_s1_reference_s1_sizing_version_idTomarket_sizing_version     gate_decision_s1_reference[]      @relation("gate_decision_s1_reference_s1_sizing_version_idTomarket_sizing_version")
+  industry_driver_calibration                                                                           industry_driver_calibration[]
+  market_country_label_unresolved                                                                       market_country_label_unresolved[]
+  market_sizing_analysis                                                                                market_sizing_analysis            @relation(fields: [analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  opportunity                                                                                           opportunity[]
+  opportunity_sketch_version                                                                            opportunity_sketch_version[]
+  route_decision                                                                                        route_decision[]
+  segment_axis_remap_segment_axis_remap_to_version_idTomarket_sizing_version                            segment_axis_remap[]              @relation("segment_axis_remap_to_version_idTomarket_sizing_version")
+  segment_axis_remap_segment_axis_remap_from_version_idTomarket_sizing_version                          segment_axis_remap[]              @relation("segment_axis_remap_from_version_idTomarket_sizing_version")
 
   @@unique([analysis_id, version_no], map: "sqlite_autoindex_market_sizing_version_2")
+  @@index([analysis_id, version_no(sort: Desc)], map: "idx_msv_active", where: raw("s_id, version_no DESC) WHERE invalidated_at IS NULL"))
   @@index([analysis_id, version_no(sort: Desc)], map: "idx_msv_analysis")
 }
 
@@ -2834,14 +2872,16 @@ model opportunity_industry_backfill_report {
 
 model opportunity_sketch_version {
   /// Nullable primary key in the database (NOT NULL missing, design 2026-12-09-prisma-schema-drift D7); shown as required because Prisma rejects an optional @id.
-  id             String      @id
-  opportunity_id String
-  version_no     Int
-  sketch_json    String
-  source         String?
-  created_by     String
-  created_at     String
-  opportunity    opportunity @relation(fields: [opportunity_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                    String                 @id
+  opportunity_id        String
+  version_no            Int
+  sketch_json           String
+  source                String?
+  created_by            String
+  created_at            String
+  s1_sizing_version_id  String?
+  market_sizing_version market_sizing_version? @relation(fields: [s1_sizing_version_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  opportunity           opportunity            @relation(fields: [opportunity_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([opportunity_id, version_no], map: "sqlite_autoindex_opportunity_sketch_version_2")
   @@index([opportunity_id, version_no(sort: Desc)], map: "idx_opp_sketch_version")
@@ -3536,6 +3576,8 @@ model route_decision {
   updated_at              String?
   is_current              Int                    @default(0)
   superseded_by           String?
+  s1_sizing_version_id    String?
+  market_sizing_version   market_sizing_version? @relation(fields: [s1_sizing_version_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   route_decision          route_decision?        @relation("route_decisionToroute_decision", fields: [superseded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   other_route_decision    route_decision[]       @relation("route_decisionToroute_decision")
   gate_evaluation         gate_evaluation?       @relation(fields: [gate_evaluation_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -3543,6 +3585,7 @@ model route_decision {
   opportunity             opportunity            @relation(fields: [opportunity_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   route_decision_score    route_decision_score[]
 
+  @@index([s1_sizing_version_id], map: "idx_rd_s1_version")
   @@index([project_id], map: "idx_route_decision_proj")
   @@index([opportunity_id], map: "idx_route_decision_opp")
 }

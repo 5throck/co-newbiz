@@ -260,7 +260,15 @@ describe("runSizingPipeline — size-only 참조가 컨센서스 폴백을 막�
     llmStub.json = stubCompletion(Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 1.0, seg_b: 1.0 }])));
     setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     llmStub.extractJson = {
-      items: [{ source_label: "글로벌 리서치 전망 리포트", url: SOURCES[0].url, excerpt_index: 0, cagr: 0.08 }],
+      items: [
+        {
+          source_label: "글로벌 리서치 전망 리포트",
+          url: SOURCES[0].url,
+          excerpt_index: 0,
+          size_b: 12,
+          year: 2026,
+        },
+      ],
     };
     const { aid, industryId } = insertAnalysis("규모 전용 참조 단일 출처 스텁 산업");
     seedSizeOnlyReference(industryId);
@@ -295,6 +303,7 @@ describe("runSizingPipeline — size-only 참조가 컨센서스 폴백을 막�
           cagr: 0.08,
           target_year: 2030,
           size_b: 42.5,
+          year: 2026,
         },
       ],
     };
@@ -310,17 +319,21 @@ describe("runSizingPipeline — size-only 참조가 컨센서스 폴백을 막�
       created_by: "market-sizing-pipeline",
     });
     supersedeExternalReference(db, industryId, ref.id, "analyst");
-    await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
-    const stored = db
-      .query("SELECT payload FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1")
-      .get(aid) as { payload: string };
-    const m = (
-      JSON.parse(stored.payload) as {
-        matrix: MatrixShape & { externalForecast?: { sourceLabel: string } };
-      }
-    ).matrix;
-    expect(m.externalForecast?.sourceLabel).not.toBe("글로벌 리서치 전망 리포트");
-    expect(m.consistency.source?.label).not.toBe("글로벌 리서치 전망 리포트");
+    // D-1: the only web source is retired, so there is no eligible external
+    // grounded source — the run fails data_source_required and saves nothing
+    // (the retired source is neither re-selected nor re-saved).
+    await expect(runSizingPipeline(db, aid)).rejects.toThrow(/primary_source_unavailable/);
+    const versions = db.query("SELECT COUNT(*) AS n FROM market_sizing_version WHERE analysis_id = ?").get(aid) as {
+      n: number;
+    };
+    expect(versions.n).toBe(0);
+    const failure = db
+      .query("SELECT code, detail_json FROM market_sizing_run_failure WHERE analysis_id = ?")
+      .get(aid) as { code: string; detail_json: string };
+    expect(failure.code).toBe("primary_source_unavailable");
+    expect(JSON.parse(failure.detail_json).candidates.some((c: { reason: string }) => c.reason === "retired")).toBe(
+      true,
+    );
     const active = db
       .query("SELECT COUNT(*) AS n FROM market_external_reference WHERE industry_id = ? AND superseded_at IS NULL")
       .get(industryId) as { n: number };

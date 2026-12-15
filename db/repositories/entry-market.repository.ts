@@ -30,7 +30,13 @@ import {
   readSizingRegions,
 } from "../../app/web-next/lib/sizing-payload.ts";
 import { parseTargetScopeJsonSafe } from "../../app/web-next/lib/entry-market.ts";
+import { classifyStoredVersionGrounding } from "../../app/web-next/lib/s1-grounding.ts";
 import { readBackedCountryIsoCodes } from "../../app/web-next/lib/country-market-data.ts";
+import {
+  currentEntryMarketDerivationSnapshot,
+  resolveS1Reference,
+  type EntryMarketDerivationSnapshot,
+} from "../../app/web-next/lib/s1-reference.ts";
 import {
   normalizeTargetScopeInput,
   parseTargetScopeJson,
@@ -67,13 +73,15 @@ export function loadLinkedScopeContext(db: Db, opportunityId: string): LinkedSco
         oppIndustryId: string | null;
         analysisIndustryId: string | null;
         payload: string | null;
+        invalidatedAt: string | null;
       }
     | undefined;
   try {
     row = db
       .query(
         `SELECT o.sizing_version_id AS versionId, o.sizing_analysis_id AS analysisId,
-                o.industry_id AS oppIndustryId, a.industry_id AS analysisIndustryId, mv.payload AS payload
+                o.industry_id AS oppIndustryId, a.industry_id AS analysisIndustryId,
+                mv.payload AS payload, mv.invalidated_at AS invalidatedAt
          FROM opportunity o
          LEFT JOIN market_sizing_version mv ON mv.id = o.sizing_version_id
          LEFT JOIN market_sizing_analysis a ON a.id = COALESCE(mv.analysis_id, o.sizing_analysis_id)
@@ -83,11 +91,14 @@ export function loadLinkedScopeContext(db: Db, opportunityId: string): LinkedSco
   } catch {
     row = undefined;
   }
-  const payload = row?.payload ?? null;
+  // D-9 read guard: a quarantined or externally ungrounded pinned version is
+  // not a valid scope vocabulary source.
+  const valid = !!row?.payload && row.invalidatedAt == null && classifyStoredVersionGrounding(row.payload).grounded;
+  const payload = valid ? (row?.payload ?? null) : null;
   const axisCodes = readSizingRegions(payload).map((r) => r.code);
   const marketGeography = readSizingMarketGeography(payload);
   const industryId = row?.analysisIndustryId ?? row?.oppIndustryId ?? null;
-  const versionId = row?.versionId ?? null;
+  const versionId = valid ? (row?.versionId ?? null) : null;
   const backed =
     versionId && industryId ? readBackedCountryIsoCodes(db, { industryId, sizingVersionId: versionId }) : [];
   return {
@@ -368,6 +379,9 @@ export function writeChain(
         now,
       ]);
     } else {
+      // D-3: entry_market.sizing_version_id is a synchronized mirror of the
+      // canonical opportunity pin on every existing-row write.
+      db.run("UPDATE entry_market SET sizing_version_id = ? WHERE id = ?", [link.v, id]);
       db.run("DELETE FROM entry_market_step WHERE entry_market_id = ?", [id]);
     }
     let marketGeography: "domestic" | "global" | null = null;
@@ -447,12 +461,13 @@ export function writeEntryMarketMeta(
     | undefined;
   if (existing) {
     db.run(
-      "UPDATE entry_market SET " +
+      "UPDATE entry_market SET sizing_version_id = ?, " +
         (patch.market_brief !== undefined ? "market_brief = ?, " : "") +
         (patch.currency !== undefined ? "currency = ?, " : "") +
         (patch.growth_rate !== undefined ? "growth_rate = ?, " : "") +
         "set_by = ?, set_at = ? WHERE id = ?",
       [
+        link.v,
         ...(patch.market_brief !== undefined ? [patch.market_brief] : []),
         ...(patch.currency !== undefined ? [patch.currency] : []),
         ...(patch.growth_rate !== undefined ? [patch.growth_rate] : []),
@@ -513,14 +528,14 @@ export function writeFx(
     let em = db.query("SELECT id FROM entry_market WHERE opportunity_id = ?").get(opportunityId) as
       | { id: string }
       | undefined;
+    const link = db.query("SELECT sizing_version_id AS v FROM opportunity WHERE id = ?").get(opportunityId) as
+      | { v: string | null }
+      | undefined;
+    if (!link?.v)
+      throw new EntryMarketRepositoryError(
+        "entry_market은 S1 시장규모 버전 연결이 필요합니다 (sizing_version_id NULL).",
+      );
     if (!em) {
-      const link = db.query("SELECT sizing_version_id AS v FROM opportunity WHERE id = ?").get(opportunityId) as
-        | { v: string | null }
-        | undefined;
-      if (!link?.v)
-        throw new EntryMarketRepositoryError(
-          "entry_market은 S1 시장규모 버전 연결이 필요합니다 (sizing_version_id NULL).",
-        );
       const id = ulid();
       db.run("INSERT INTO entry_market (id, opportunity_id, sizing_version_id, set_by, set_at) VALUES (?,?,?,?,?)", [
         id,
@@ -530,6 +545,9 @@ export function writeFx(
         now,
       ]);
       em = { id };
+    } else {
+      // D-3: keep the mirror aligned on existing-row FX writes too.
+      db.run("UPDATE entry_market SET sizing_version_id = ? WHERE id = ?", [link.v, em.id]);
     }
     db.run("DELETE FROM entry_market_fx WHERE entry_market_id = ?", [em.id]);
     for (const r of rows) {
@@ -606,20 +624,18 @@ export function resolveDerivedEntryMarket(
   scope_status: EntryMarketScopeStatus;
 } | null {
   try {
-    const link = db.query("SELECT sizing_version_id AS v FROM opportunity WHERE id = ?").get(opportunityId) as
-      | { v: string | null }
-      | undefined;
-    if (!link?.v) return null;
+    // D-1/D-2: the canonical opportunity pin (subject_market purpose) is the
+    // single baseline; the entry_market mirror is validated by the resolver and
+    // never silently chosen over the canonical pin.
+    const ref = resolveS1Reference(db, opportunityId, { purpose: "subject_market" });
+    if (!ref.version_id) return null;
     const derivation = readChain(db, opportunityId);
     if (!derivation) return null;
-    const payload = db.query("SELECT payload FROM market_sizing_version WHERE id = ?").get(link.v) as
-      | { payload: string | null }
-      | undefined;
-    const anchor = readSizingAnchorTotal(payload?.payload ?? null);
+    const payloadText = ref.payload ?? null;
+    const anchor = readSizingAnchorTotal(payloadText);
     if (anchor == null || !Number.isFinite(anchor) || anchor <= 0) return null;
     const computed = computeEntryMarketChain(anchor, derivation.steps);
     const targetScope = readTargetScope(db, opportunityId);
-    const payloadText = payload?.payload ?? null;
     const axisCodes = readSizingRegions(payloadText).map((r) => r.code);
     const marketGeography = readSizingMarketGeography(payloadText);
     const reachedRaw = reachedScopeOf(derivation.steps);
@@ -659,4 +675,45 @@ export function resolveDerivedEntryMarket(
   } catch {
     return null; // any read failure degrades to the legacy anchor, never blocks
   }
+}
+
+/** D-3 mirror consistency read model: entry_market.sizing_version_id is the
+ *  synchronized mirror of the canonical opportunity pin, never a second pin.
+ *  A row with a different mirror version is reported inconsistent — neither
+ *  side is silently chosen. */
+export function readEntryMarketMirrorConsistency(
+  db: Db,
+  opportunityId: string,
+): {
+  exists: boolean;
+  mirror_version_id: string | null;
+  canonical_pin_version_id: string | null;
+  consistent: boolean;
+} {
+  const opp = db.query("SELECT sizing_version_id AS v FROM opportunity WHERE id = ?").get(opportunityId) as
+    | { v: string | null }
+    | undefined;
+  const canonicalPin = opp?.v ?? null;
+  let em: { v: string | null } | undefined;
+  try {
+    em = db.query("SELECT sizing_version_id AS v FROM entry_market WHERE opportunity_id = ?").get(opportunityId) as
+      | { v: string | null }
+      | undefined;
+  } catch {
+    em = undefined;
+  }
+  if (!em) return { exists: false, mirror_version_id: null, canonical_pin_version_id: canonicalPin, consistent: true };
+  return {
+    exists: true,
+    mirror_version_id: em.v ?? null,
+    canonical_pin_version_id: canonicalPin,
+    consistent: canonicalPin !== null && em.v === canonicalPin,
+  };
+}
+
+/** D-4/D-5 derivation provenance snapshot lookup helper: the current
+ *  entry-market derivation snapshot under the canonical pin (null when the
+ *  opportunity has no pin or no chain). */
+export function readEntryMarketDerivationSnapshot(db: Db, opportunityId: string): EntryMarketDerivationSnapshot | null {
+  return currentEntryMarketDerivationSnapshot(db, opportunityId);
 }

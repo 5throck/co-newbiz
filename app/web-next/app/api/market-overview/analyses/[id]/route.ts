@@ -15,6 +15,7 @@ import {
 } from "../../../../../lib/market-sizing.ts";
 import { readPropagationItems } from "../../../../../lib/sizing-propagation.ts";
 import { latestPropagationBatchForAnalysis } from "../../../../../lib/sizing-propagation-batch.ts";
+import { buildAnalysisDataState, classifyStoredVersionGrounding } from "../../../../../lib/s1-grounding.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -27,7 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const analysis = db
     .query(
       `SELECT a.id, a.status, a.current_step, a.methodology_version, a.created_by, a.created_at, a.completed_at,
-              a.market_geography,
+              a.market_geography, a.error_message,
               i.id AS industry_id, i.name_ko, i.ksic_code
        FROM market_sizing_analysis a JOIN md_industry i ON i.id = a.industry_id
        WHERE a.id = ?`,
@@ -41,16 +42,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     created_at: string;
     completed_at: string | null;
     market_geography: string | null;
+    error_message: string | null;
     industry_id: string;
     name_ko: string;
     ksic_code: string | null;
   } | null;
   if (!analysis) return notFound();
 
-  const versions = db
+  const versionRows = db
     .query(
       `SELECT version_no, payload, changelog, created_by, created_at, data_confidence_grade, confidence_basis
-       FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no DESC`,
+       FROM market_sizing_version
+       WHERE analysis_id = ? AND invalidated_at IS NULL
+         AND COALESCE(json_extract(payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'
+       ORDER BY version_no DESC`,
     )
     .all(id) as Array<{
     version_no: number;
@@ -61,6 +66,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     data_confidence_grade: string | null;
     confidence_basis: string | null;
   }>;
+  // D-9 read guard: active grounded versions only (defense in depth even before cleanup).
+  const versions = versionRows.filter((v) => classifyStoredVersionGrounding(v.payload).grounded);
+  const invalidatedVersions = (
+    db
+      .query("SELECT COUNT(*) AS n FROM market_sizing_version WHERE analysis_id = ? AND invalidated_at IS NOT NULL")
+      .get(id) as { n: number }
+  ).n;
   const versionsWithParsed = versions.map((v) => {
     let payload: unknown = null;
     try {
@@ -70,11 +82,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }
     return { ...v, payload, legacyWarnings: legacyWarningsOf(payload), uniformFallback: uniformFallbackOf(payload) };
   });
+  const latestGroundedVersionNo = versionsWithParsed.length > 0 ? versionsWithParsed[0].version_no : null;
+  const dataState = buildAnalysisDataState({
+    status: analysis.status,
+    errorMessage: analysis.error_message,
+    hasGroundedVersions: versionsWithParsed.length > 0,
+    latestGroundedVersionNo,
+    invalidatedVersions,
+  });
 
   return ok(
     {
       ...analysis,
       versions: versionsWithParsed,
+      data_state: dataState,
       propagation: readPropagationItems(db, id),
       // 일괄 반영(§6.6) — 이 분석이 마지막으로 참여한 배치의 산업별 진행. 행 상태는
       // `execution_job.status`에서 읽는다(사본 없음). 패널은 새 폴링 기법을 만들지 않고

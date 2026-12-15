@@ -7,6 +7,7 @@ import {
   latestCalibrationEscalation,
   EXCLUSION_PROPOSAL_BY,
 } from "../../../../../../lib/market-calibration.ts";
+import { classifyStoredVersionGrounding } from "../../../../../../lib/s1-grounding.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ industryId: string }> }) {
   const auth = authenticate(request);
@@ -35,38 +36,40 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
     .query(
       `SELECT v.id, v.version_no, v.created_at, v.payload
        FROM market_sizing_version v JOIN market_sizing_analysis a ON a.id = v.analysis_id
-       WHERE a.industry_id = ? AND a.status = 'completed'
+       WHERE a.industry_id = ? AND a.status = 'completed' AND v.invalidated_at IS NULL
        ORDER BY v.version_no ASC`,
     )
     .all(industryId) as Array<{ id: string; version_no: number; created_at: string; payload: string }>;
-  const gapTrend = versions.flatMap((v) => {
-    try {
-      const c = (
-        JSON.parse(v.payload) as {
-          matrix?: {
-            calibration?: {
-              gapPct?: number | null;
-              ourCagrPct?: number;
-              externalCagrPct?: number | null;
-              triggered?: boolean;
+  const gapTrend = versions
+    .filter((v) => classifyStoredVersionGrounding(v.payload).grounded)
+    .flatMap((v) => {
+      try {
+        const c = (
+          JSON.parse(v.payload) as {
+            matrix?: {
+              calibration?: {
+                gapPct?: number | null;
+                ourCagrPct?: number;
+                externalCagrPct?: number | null;
+                triggered?: boolean;
+              };
             };
-          };
-        }
-      ).matrix?.calibration;
-      if (!c || c.gapPct == null) return [];
-      return [
-        {
-          version_no: v.version_no,
-          created_at: v.created_at,
-          gap_pct: c.gapPct,
-          our_cagr_pct: c.ourCagrPct ?? null,
-          external_cagr_pct: c.externalCagrPct ?? null,
-          triggered: c.triggered ?? false,
-        },
-      ];
-    } catch {
-      return [];
-    }
-  });
+          }
+        ).matrix?.calibration;
+        if (!c || c.gapPct == null) return [];
+        return [
+          {
+            version_no: v.version_no,
+            created_at: v.created_at,
+            gap_pct: c.gapPct,
+            our_cagr_pct: c.ourCagrPct ?? null,
+            external_cagr_pct: c.externalCagrPct ?? null,
+            triggered: c.triggered ?? false,
+          },
+        ];
+      } catch {
+        return [];
+      }
+    });
   return ok({ proposals, accepted, gapTrend, escalation: latestCalibrationEscalation(db, industryId) }, 200);
 }

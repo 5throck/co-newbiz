@@ -95,14 +95,25 @@ export interface PropagationBatch {
   rows: PropagationBatchRow[];
 }
 
+export interface AnalysisDataState {
+  /** true when status=data_source_required or error_message carries the code token */
+  required: boolean;
+  code: "data_source_required" | null;
+  has_grounded_versions: boolean;
+  latest_grounded_version_no: number | null;
+  required_materials: readonly string[];
+  invalidated_versions?: number;
+}
+
 export interface AnalysisInfo {
   id: string;
-  status: "in_progress" | "completed" | "failed" | "pending";
+  status: "in_progress" | "completed" | "failed" | "pending" | "data_source_required";
   current_step: number;
   latest_version: number | null;
   created_at: string;
   completed_at: string | null;
   error_message?: string | null;
+  data_state?: AnalysisDataState;
   after_analysis_id?: string | null;
   linked_relation?: string | null;
   // ADR-0131 — 완료된 분석의 재분석이 진행 중이면 status는 여전히 'completed'로
@@ -219,10 +230,13 @@ export interface IndustryDetail {
 }
 export interface AnalysisDetail {
   id: string;
-  status: "in_progress" | "completed";
+  status: "in_progress" | "completed" | "failed" | "pending" | "data_source_required";
   current_step: number;
   name_ko: string;
   market_geography?: "domestic" | "global" | null;
+  error_message?: string | null;
+  /** D-9/D-10 data_state contract — absent on older servers (UI falls back to status/error_message). */
+  data_state?: AnalysisDataState | null;
   versions: Array<{
     version_no: number;
     payload: {

@@ -17,6 +17,7 @@ import {
 import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { route } from "../../../../../lib/route.ts";
+import { resolveS1Reference } from "../../../../../lib/s1-reference.ts";
 
 export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
@@ -33,23 +34,11 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   if (!opp) return notFound();
   const advisory = computeTrackAdvisory(db, id);
 
-  // S1 근거 — 기회 산업의 최신 완료 시장분석 버전 (route-recommendation·
-  // gate-brief·opportunity-factors와 동일한 조회 관용법).
-  const ind = opp.market_scope
-    ? (db.query("SELECT id, name_ko FROM md_industry WHERE name_ko = ? LIMIT 1").get(opp.market_scope) as
-        | { id: string; name_ko: string }
-        | undefined)
-    : undefined;
-  const version = ind
-    ? (db
-        .query(
-          `SELECT v.version_no, v.payload FROM market_sizing_version v
-         JOIN market_sizing_analysis a ON a.id = v.analysis_id
-         WHERE a.industry_id = ? AND a.status = 'completed'
-         ORDER BY v.version_no DESC LIMIT 1`,
-        )
-        .get(ind.id) as { version_no: number; payload: string } | undefined)
-    : undefined;
+  // S1 근거 — 기회 정본 pin(S1 참조 해석기, design 2026-12-15 D-1/D-2).
+  // 최신 직접 조회는 하지 않는다.
+  const ref = resolveS1Reference(db, id, { purpose: "industry_market" });
+  const version = ref.version_id && ref.payload ? { version_no: ref.version_no ?? 0, payload: ref.payload } : undefined;
+  const industryName = ref.industry_name ?? opp.market_scope ?? "";
   let s1Evidence: {
     industryName: string;
     versionNo: number | null;
@@ -87,7 +76,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
         .filter((p) => p.name)
         .slice(0, 12);
       s1Evidence = {
-        industryName: ind!.name_ko,
+        industryName,
         versionNo: version.version_no,
         marketSizeUsdB: m.anchor?.total ?? null,
         cagr: m.consistency?.bottomUpCagr ?? null,

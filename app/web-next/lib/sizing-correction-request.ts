@@ -15,6 +15,7 @@ import { getDb } from "../../../db/client.ts";
 import { authenticate, requireBusinessActor } from "./auth.ts";
 import { badRequest, fail, notFound } from "./envelope.ts";
 import { isCompleteSizingMatrix } from "./market-sizing.ts";
+import { classifyStoredVersionGrounding } from "./s1-grounding.ts";
 import type { CorrectionPayload, CorrectionRequest, CorrectionStepSummary } from "./sizing-correction.ts";
 
 export interface CorrectionBase {
@@ -101,11 +102,15 @@ export async function prepareCorrection(request: Request, params: Promise<{ id: 
     };
   }
 
-  const latest = db
+  const latestRows = db
     .query(
-      "SELECT version_no, payload FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1",
+      `SELECT version_no, payload FROM market_sizing_version
+       WHERE analysis_id = ? AND invalidated_at IS NULL
+         AND COALESCE(json_extract(payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'
+       ORDER BY version_no DESC LIMIT 25`,
     )
-    .get(id) as { version_no: number; payload: string } | null;
+    .all(id) as Array<{ version_no: number; payload: string }>;
+  const latest = latestRows.find((r) => classifyStoredVersionGrounding(r.payload).grounded) ?? null;
   if (!latest) {
     return {
       ok: false,
@@ -123,6 +128,15 @@ export async function prepareCorrection(request: Request, params: Promise<{ id: 
       ),
     };
   }
+  // D-4 — the next version number is MAX(version_no over all rows including
+  // quarantined rows) + 1; a quarantined row never frees its number.
+  const maxVersionNo =
+    (
+      db.query("SELECT MAX(version_no) AS m FROM market_sizing_version WHERE analysis_id = ?").get(id) as {
+        m: number | null;
+      }
+    ).m ?? latest.version_no;
+  const nextVersionNo = Math.max(latest.version_no, maxVersionNo) + 1;
 
   let parsed: unknown;
   try {
@@ -163,11 +177,11 @@ export async function prepareCorrection(request: Request, params: Promise<{ id: 
       analysisId: id,
       userId: ctx.userId,
       baseVersionNo,
-      newVersionNo: latest.version_no + 1,
+      newVersionNo: nextVersionNo,
       payload: base,
       request: {
         base_version_no: baseVersionNo,
-        new_version_no: latest.version_no + 1,
+        new_version_no: nextVersionNo,
         reason,
         changes: b.changes as CorrectionRequest["changes"],
         by: ctx.userId,
