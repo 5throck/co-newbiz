@@ -183,6 +183,7 @@ export function CapabilityAttainabilityPanel({
       {isBrownfield && ddVerdicts && ddVerdicts.length > 0 ? (
         <p
           className="m-0 mb-2 text-[length:var(--fs-caption)]"
+          role="note"
           aria-label={t("s9RequiredCapabilityVerificationSummary")}
           data-testid="capability-s9-summary"
         >

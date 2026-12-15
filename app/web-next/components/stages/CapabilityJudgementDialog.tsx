@@ -210,7 +210,9 @@ export function CapabilityJudgementDialog({
     [tc("heldEvidence"), levelText(row.held_evidence)],
   ];
   return createPortal(
+    // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx (Esc/Tab handled by useModalFocus)
     <div className="modal-backdrop" onClick={onClose} role="presentation" onKeyDown={onKeyDown}>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled on the backdrop */}
       <div
         ref={panelRef}
         className="modal-panel"
@@ -590,6 +592,7 @@ export function CapabilityJudgementDialog({
                 {t("existingDocumentation")}
                 <ul className="m-0 pl-4">
                   {row.evidence.map((x, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: read-only evidence text from the S3 row (free-text strings may repeat)
                     <li key={i}>{x}</li>
                   ))}
                 </ul>

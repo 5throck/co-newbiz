@@ -430,8 +430,8 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
           ))}
           {(rollup?.insufficient_evidence.length ?? 0) > 0 && (
             <ul className="sizing-note-list mt-2">
-              {rollup!.insufficient_evidence.map((e, i) => (
-                <li key={`${e.section}-${e.measure_key}-${i}`}>
+              {rollup!.insufficient_evidence.map((e) => (
+                <li key={`${e.project_id}-${e.section}-${e.measure_key}`}>
                   <strong>{t("exception")}</strong>: {e.measure_key} ({e.section}
                   {t("cannotJudgeWithoutATarget")}
                 </li>

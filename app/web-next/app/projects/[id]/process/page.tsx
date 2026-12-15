@@ -228,8 +228,8 @@ export default function ProjectProcessPage() {
         <section aria-label={t("blockersHeading")} className="market-section">
           <h2 className=" font-semibold mb-1">{t("blockersHeading")}</h2>
           <ul className="sizing-note-list text-[length:var(--fs-body)]">
-            {data.blockers.map((b, i) => (
-              <li key={i}>{localizeBlocker(tr, b)}</li>
+            {data.blockers.map((b) => (
+              <li key={b}>{localizeBlocker(tr, b)}</li>
             ))}
           </ul>
         </section>

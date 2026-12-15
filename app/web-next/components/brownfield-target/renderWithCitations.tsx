@@ -15,9 +15,11 @@ export function renderWithCitations(
   return text.split(/(\[\d+\])/g).map((part, i) => {
     const m = /^\[(\d+)\]$/.exec(part);
     const src = m ? sources[Number(m[1]) - 1] : undefined;
+    // biome-ignore lint/suspicious/noArrayIndexKey: positional split segments of one immutable source text
     if (!m || !src) return <span key={i}>{part}</span>;
     return (
       <a
+        // biome-ignore lint/suspicious/noArrayIndexKey: positional split segments of one immutable source text
         key={i}
         href={src.url}
         target="_blank"

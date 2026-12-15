@@ -86,6 +86,7 @@ export function MembersPanel({ ctx }: { ctx: OurCompanyStageState }) {
                     value={groupNameDraft}
                     onChange={(e) => setGroupNameDraft(e.target.value)}
                     className="sizing-new-input sizing-new-input-sm"
+                    // biome-ignore lint/a11y/noAutofocus: the inline group-name editor opens on a person's click and should take focus
                     autoFocus
                     onKeyDown={(e) => {
                       if (e.key === "Enter") void saveGroupName();
@@ -161,6 +162,7 @@ export function MembersPanel({ ctx }: { ctx: OurCompanyStageState }) {
                       }}
                       required
                       className="sizing-new-input"
+                      // biome-ignore lint/a11y/noAutofocus: the member form opens on a person's click and its first field should take focus
                       autoFocus
                     />
                     <button
@@ -209,7 +211,7 @@ export function MembersPanel({ ctx }: { ctx: OurCompanyStageState }) {
                 </span>
               </div>
               {dartResults.length > 0 && (
-                <ul className="sizing-note-list mt-2" role="listbox" aria-label={t("dartSearchResults")}>
+                <ul className="sizing-note-list mt-2" aria-label={t("dartSearchResults")}>
                   {dartResults.map((r) => (
                     <li key={r.corp_code}>
                       <button
@@ -286,6 +288,7 @@ export function MembersPanel({ ctx }: { ctx: OurCompanyStageState }) {
                               }}
                               aria-label={t("editP1CompanyName", { p1: m.company_name })}
                               className="sizing-new-input sizing-new-input-sm member-edit-input"
+                              // biome-ignore lint/a11y/noAutofocus: the inline name editor opens on a person's edit action and should take focus
                               autoFocus
                             />
                           ) : (

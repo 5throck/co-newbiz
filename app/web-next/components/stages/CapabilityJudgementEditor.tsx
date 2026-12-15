@@ -313,7 +313,7 @@ export function CapabilityJudgementEditor({
   const noteMap = gap ? new Map(gap.rows.map((g) => [g.id, g.note])) : null;
   const unsaved = dirty.size > 0 || notesDirty;
   return (
-    <div aria-label={t("judgeCapabilityAttainability")}>
+    <section aria-label={t("judgeCapabilityAttainability")}>
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
         {intro ?? t("aPersonJudgesWhetherThe")}{" "}
         <a href={s3Href} className="text-[color:var(--accent)] underline">
@@ -421,6 +421,6 @@ export function CapabilityJudgementEditor({
         />
       )}
       <RemovedCapabilities removed={view.removed_capabilities ?? []} />
-    </div>
+    </section>
   );
 }

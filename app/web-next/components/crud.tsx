@@ -30,7 +30,9 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmState | null; 
   const { panelRef, onKeyDown } = useModalFocus(onClose);
   if (!state || !mounted) return null;
   return createPortal(
+    // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx (Esc/Tab handled by useModalFocus)
     <div className="modal-backdrop" onClick={onClose} role="presentation" onKeyDown={onKeyDown}>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled on the backdrop */}
       <div
         ref={panelRef}
         className="modal-panel"
@@ -53,6 +55,7 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmState | null; 
           <button
             type="button"
             className={state.tone === "neutral" ? "btn-premium btn-sm" : "btn-danger btn-sm"}
+            // biome-ignore lint/a11y/noAutofocus: dialog opens on a person's action; the confirm action is the intended initial focus
             autoFocus
             onClick={() => {
               state.onConfirm();
@@ -153,6 +156,7 @@ export function RowEdit({
         placeholder={placeholder}
         className="sizing-new-input sizing-new-input-sm"
         style={{ width }}
+        // biome-ignore lint/a11y/noAutofocus: the inline editor opens on a person's click and should take focus
         autoFocus
         onKeyDown={(e) => {
           if (e.key === "Enter") onSave();

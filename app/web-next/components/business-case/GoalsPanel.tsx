@@ -134,7 +134,9 @@ export function GoalPromptDialog({
         ? t("enterP1ToProceed", { p1: textLabel })
         : null; // INTERIM-WORDING
   return createPortal(
+    // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx (Esc/Tab handled by useModalFocus)
     <div className="modal-backdrop" onClick={onClose} role="presentation" onKeyDown={onKeyDown}>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled on the backdrop */}
       <div
         ref={panelRef}
         className="modal-panel"
@@ -386,7 +388,7 @@ export function GoalsPanel({
       <SectionToolbar
         filters={
           resolved.length > 0 ? (
-            <span className="section-meta" aria-label={t("numberOfApplicableTargets")}>
+            <span className="section-meta" role="note" aria-label={t("numberOfApplicableTargets")}>
               {resolved.length}
               {t("itemSApplied")}
             </span>
