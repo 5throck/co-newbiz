@@ -45,7 +45,7 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `gateguard` | 1.0.2 | active | pm | 2026-08-01 | — | — |
 | `greenfield-feasibility` | 1.2.0 | active | greenfield-agent | 2026-10-01 | — | Wave 5.8C — Green Field Screening/Pre-FS |
 | `growth-projection-modeling` | 1.2.0 | active | financial-analyst | 2026-10-28 | — | Wave 5.8G — ADR-0018 anchor_ref + top-decile base-rate warning, feeds the Kill Criterion |
-| `handbook` | 0.6.2 | active | pm | 2026-09-20 | — | — |
+| `handbook` | 0.8.0 | active | pm | 2026-12-14 | — | — |
 | `historical-financial-analysis` | 1.0.1 | active | financial-analyst | 2026-10-28 | — | Wave 5.8G (design §9.3 financial/simulation group) — historical distribution feeding the growth-projection anchor |
 | `humanize-polish` | 1.1.0 | active | docs-writer | 2026-11-21 | — | Spec humanize-server-migration — pre-output Korean polishing via the pinned Humanize server (external-deps entry `humanize`, 5throck/Humanize v1.0.0), default-deny eligibility, deterministic gates (anchor multiset + change rate); polished text stays a proposal |
 | `i18n-audit` | 1.0.2 | active | i18n-specialist | 2026-11-19 | — | — |
@@ -95,7 +95,7 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `stage-gate-governance` | 1.4.3 | active | process-governance-manager | 2026-10-27 | — | Wave 5.8C — Screening-DD-Entity IC-Group IC sequence + 6-item Kill Criteria list |
 | `standup-synthesizer` | 1.1.0 | active | pm | 2026-11-06 | — | Daily standup digest synthesizer aggregating commits, issues, PRs, and blockers |
 | `strategic-fit-screening` | 1.2.0 | active | process-governance-manager | 2026-11-22 | — | ADR-0051 (PR-10 workflow concretization) — entity-level knock-out + scorecard screen at first gate per chk-strategic-fit; thresholds adopted policy (DEC-20260909-03); rationale + deterministic go/hold/kill recommendation chip, human records the gate decision (ADR-0192/ADR-0053) |
-| `sync` | 1.12.0 | active | automation-engineer | 2026-12-06 | — | Full project sync pipeline — lifecycle, audit, publish, commit, push, PR. Reassigned from lifecycle-manager — same orphan cause as security-scan |
+| `sync` | 1.13.2 | active | automation-engineer | 2026-12-14 | — | Full project sync pipeline — lifecycle, audit, publish, commit, push, PR. Reassigned from lifecycle-manager — same orphan cause as security-scan |
 | `systematic-market-sizing` | 1.7.0 | active | market-intelligence-agent | 2026-12-13 | — | 1.7.0 — the correction write path (inputs only, server re-derivation, gate before save, change record quoting stored values, legacy re-entry), value-chain propagation (an item for a person at depth 1–2, never a silent rewrite of a neighbour), CAGR legs (trend first, an accepted break only on all four conditions, per-leg years reported, composition invariant), and the size-weighted forward-demand growth mean (designs 2026-12-12-s1-consistency §5/§6.3, 2026-12-13-cagr-leg-segmentation, 2026-12-13-forward-demand-growth-weighted-mean) |
 | `talent-pipeline-planning` | 1.1.0 | active | hr-integration-agent | 2026-08-23 | — | Wave 5.8C — Green Field local labor-market supply assessment |
 | `target-costing-analysis` | 1.1.0 | experimental | quant-methodologist | — | — | Added by fleet resync reconcile backfill (2026-09-22) |
