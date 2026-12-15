@@ -291,8 +291,7 @@ function DealOverview() {
 
   const railStatus = useMemo(() => (proc ? railStatusFromStages(proc.stages) : undefined), [proc]);
 
-  const focusHold = (e: React.MouseEvent) => {
-    e.preventDefault();
+  const focusHold = () => {
     const el = [...document.querySelectorAll<HTMLElement>(".deal-overview-hold")].find((n) => n.offsetParent !== null);
     el?.focus();
     el?.scrollIntoView({ block: "center" });
@@ -344,10 +343,14 @@ function DealOverview() {
                 </span>
               )}
               {hasHold && (
-                <a href="#ov-hold-aside" onClick={focusHold} className="status-chip status-amber deal-overview-link">
+                <button
+                  type="button"
+                  onClick={focusHold}
+                  className="status-chip status-amber deal-overview-link border-0 cursor-pointer"
+                >
                   <PauseCircle size={14} aria-hidden="true" />
                   HOLD
-                </a>
+                </button>
               )}
             </div>
           </>
@@ -522,7 +525,7 @@ function DealOverview() {
                       ))}
                     </dl>
                     {ov.gates.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-2" aria-label={tr("gatesAria")}>
+                      <section className="flex flex-wrap gap-1 mt-2" aria-label={tr("gatesAria")}>
                         {ov.gates.map((g) => (
                           <GateChip
                             key={g.gate}
@@ -531,7 +534,7 @@ function DealOverview() {
                             decisionLabel={resolveLabelTokens(g.decisionLabel, root)}
                           />
                         ))}
-                      </div>
+                      </section>
                     )}
                   </>
                 )}

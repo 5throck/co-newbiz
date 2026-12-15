@@ -103,7 +103,7 @@ export function AiJudgementSupport({
       </div>
 
       {canAct && (
-        <div className="border border-[color:var(--border)] rounded-lg px-3 py-2 mb-2" aria-label="채택할 케이스">
+        <section className="border border-[color:var(--border)] rounded-lg px-3 py-2 mb-2" aria-label="채택할 케이스">
           <h4 className="font-semibold text-[length:var(--fs-body)] mt-0 mb-1">채택할 케이스</h4>
           {recoError && (
             <p role="alert" className={`${CAP} text-[color:var(--red-fg)] mb-1`}>
@@ -155,11 +155,11 @@ export function AiJudgementSupport({
               </p>
             </>
           )}
-        </div>
+        </section>
       )}
 
       {canBrief && (
-        <div className="border border-[color:var(--border)] rounded-lg px-3 py-2" aria-label="게이트 판단">
+        <section className="border border-[color:var(--border)] rounded-lg px-3 py-2" aria-label="게이트 판단">
           <h4 className="font-semibold text-[length:var(--fs-body)] mt-0 mb-1">게이트 판단</h4>
           {briefError && (
             <p role="alert" className={`${CAP} text-[color:var(--red-fg)] mb-1`}>
@@ -177,7 +177,7 @@ export function AiJudgementSupport({
           {brief && (
             <GateBriefBody briefData={brief} currentGate={gate} onApply={onApplyRationale} projectId={projectId} />
           )}
-        </div>
+        </section>
       )}
     </section>
   );

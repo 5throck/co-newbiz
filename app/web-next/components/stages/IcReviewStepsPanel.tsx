@@ -474,6 +474,7 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
           {insight.draft.tensions.length > 0 && (
             <ul className="sizing-note-list">
               {insight.draft.tensions.map((x, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: read-only AI draft tensions (free-text strings may repeat)
                 <li key={`t-${i}`}>
                   {t("tension")} {x}
                 </li>
@@ -483,6 +484,7 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
           {insight.draft.open_questions.length > 0 && (
             <ul className="sizing-note-list">
               {insight.draft.open_questions.map((q, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: read-only AI draft open questions (free-text strings may repeat)
                 <li key={`q-${i}`}>
                   {t("question")} {q}
                 </li>

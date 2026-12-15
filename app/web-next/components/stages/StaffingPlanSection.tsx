@@ -336,18 +336,18 @@ export function StaffingPlanSection({
               <tbody>
                 <tr>
                   <th scope="row">{tc("laborCost")}</th>
-                  {view.costByYear.map((c, i) => (
-                    <td className="mono-num" key={i}>
-                      {fmt(c)}
+                  {years.map((y, i) => (
+                    <td className="mono-num" key={y}>
+                      {fmt(view.costByYear[i] ?? 0)}
                     </td>
                   ))}
                   <td className="mono-num">{fmt(view.totalKrwM)}</td>
                 </tr>
                 <tr>
                   <th scope="row">{t("headcount")}</th>
-                  {view.headcountByYear.map((h, i) => (
-                    <td className="mono-num" key={i}>
-                      {fmt(h)}
+                  {years.map((y, i) => (
+                    <td className="mono-num" key={y}>
+                      {fmt(view.headcountByYear[i] ?? 0)}
                     </td>
                   ))}
                   <td className="mono-num">

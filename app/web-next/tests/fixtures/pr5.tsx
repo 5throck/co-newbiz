@@ -9,9 +9,12 @@ import { useModalFocus } from "../../lib/use-modal-focus.ts";
 function Dialog({ close }: { close: () => void }) {
   const { panelRef, onKeyDown } = useModalFocus(close);
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: fixture modal-backdrop; Esc/Tab are handled by useModalFocus
     <div className="modal-backdrop" onKeyDown={onKeyDown}>
       <div className="modal-panel" ref={panelRef}>
-        <button onClick={close}>close dialog</button>
+        <button type="button" onClick={close}>
+          close dialog
+        </button>
         <div style={{ height: 2000 }} />
       </div>
     </div>
@@ -31,8 +34,12 @@ function App() {
           <SourceTooltip provenance={{ source: "test source" }}>source-left</SourceTooltip>
           <SourceTooltip provenance={{ source: "test source" }}>source-right</SourceTooltip>
         </div>
-        <button id="outside">outside</button>
-        <button onClick={() => setDialog(true)}>open dialog</button>
+        <button type="button" id="outside">
+          outside
+        </button>
+        <button type="button" onClick={() => setDialog(true)}>
+          open dialog
+        </button>
         {dialog && <Dialog close={() => setDialog(false)} />}
         <RowMenu
           label="row"

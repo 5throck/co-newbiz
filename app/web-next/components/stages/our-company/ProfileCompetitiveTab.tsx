@@ -134,7 +134,7 @@ export function ProfileCompetitiveTab({ ctx, profile }: { ctx: OurCompanyStageSt
                               <p className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                                 {tc("evidenceColon")}{" "}
                                 {p.evidence.map((e, i) => (
-                                  <span key={i}>{i > 0 && " · "}<a href={e.url} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">{e.title || tc("source")}</a></span>
+                                  <span key={`${e.url}-${e.title ?? ""}`}>{i > 0 && " · "}<a href={e.url} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">{e.title || tc("source")}</a></span>
                                 ))}
                               </p>
                             )}
@@ -164,7 +164,7 @@ export function ProfileCompetitiveTab({ ctx, profile }: { ctx: OurCompanyStageSt
                             <p className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                               {tc("evidenceColon")}{" "}
                               {ws.sources.map((e, i) => (
-                                <span key={i}>{i > 0 && " · "}<a href={e.url} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">{e.title || tc("source")}</a></span>
+                                <span key={`${e.url}-${e.title ?? ""}`}>{i > 0 && " · "}<a href={e.url} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">{e.title || tc("source")}</a></span>
                               ))}
                             </p>
                           )}
@@ -240,8 +240,8 @@ export function ProfileCompetitiveTab({ ctx, profile }: { ctx: OurCompanyStageSt
                                 <tr><th scope="col" className="col-label w-[34%]">{tc("items")}</th><th scope="col" className="w-[7rem]">{tc("judgement")}</th><th scope="col" className="col-text">{tc("evidence")}</th></tr>
                               </thead>
                               <tbody>
-                                {profile.competitive.crossCheck.claims.map((cl, i) => (
-                                  <tr key={i}>
+                                {profile.competitive.crossCheck.claims.map((cl) => (
+                                  <tr key={`${cl.claim}-${cl.source}`}>
                                     <td className="col-label font-semibold">{cl.claim}</td>
                                     <td>
                                       <span className={`status-chip ${CROSSCHECK_VERDICT_META[cl.verdict].chip}`}>{tr(CROSSCHECK_VERDICT_META[cl.verdict].label)}</span>

@@ -14,14 +14,14 @@ const base = {
 
 export function CheckIcon() {
   return (
-    <svg {...base}>
+    <svg {...base} aria-hidden="true">
       <path d="M3 8.5l3.2 3L13 4.5" />
     </svg>
   );
 }
 export function ClockIcon() {
   return (
-    <svg {...base}>
+    <svg {...base} aria-hidden="true">
       <circle cx="8" cy="8" r="6" />
       <path d="M8 4.5V8l2.2 1.5" />
     </svg>

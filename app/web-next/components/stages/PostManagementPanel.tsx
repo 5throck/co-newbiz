@@ -246,10 +246,10 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {ramp.measures.map((r, i) => {
+                  {ramp.measures.map((r) => {
                     const m = measureStatus(r.status, tr);
                     return (
-                      <tr key={`${r.section}-${r.measure_key}-${i}`}>
+                      <tr key={`${r.section}-${r.measure_key}`}>
                         <td>{r.measure_key}</td>
                         <td>{resolveI18n(ventureClassI18n(r.venture_class), tr)}</td>
                         <td>{r.target_value ?? "—"}</td>
@@ -449,10 +449,10 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {partner.measures.map((m, i) => {
+                  {partner.measures.map((m) => {
                     const st = measureStatus(m.status, tr);
                     return (
-                      <tr key={`${m.section}-${m.measure_key}-${i}`}>
+                      <tr key={`${m.section}-${m.measure_key}`}>
                         <td>
                           {m.section === "financial"
                             ? tc("finance")
