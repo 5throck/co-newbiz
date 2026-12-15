@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.0.0
+// @version 1.0.1
 /**
  * One-off cleanup of the S1-S12 Brownfield demo chain (`demo-s1-s12-*`) from a
  * live/operational SQLite database.
@@ -649,7 +649,7 @@ export function cleanupDemoData(opts: CleanupOptions = {}): CleanupResult {
         let deletedForTable = 0;
         for (const part of chunk(rids, 400)) {
           const placeholders = part.map(() => "?").join(",");
-          const res = db.run(`DELETE FROM ${ident(table)} WHERE rowid IN (${placeholders})`, ...part);
+          const res = db.run(`DELETE FROM ${ident(table)} WHERE rowid IN (${placeholders})`, part);
           deletedForTable += Number(res.changes);
         }
         actualDeletes += deletedForTable;

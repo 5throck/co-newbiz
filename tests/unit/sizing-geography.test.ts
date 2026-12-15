@@ -171,7 +171,7 @@ describe("resolveSectionMarketGeography — 매트릭스 우선, 레거시는 �
 
 describe("normalizeSectionGeography — 전역 표시 정규화 (읽기 전용)", () => {
   test("레거시 4-B 행의 프로젝트/상태 키워드로 권역을 추론한다", () => {
-    const entries = [
+    const entries: DemandPipelineEntry[] = [
       { tier: 2 as const, project: "Ontario rail signalling programme", status: "planned" },
       { tier: 2 as const, project: "Sydney metro upgrade", status: "approved" },
       { tier: 2 as const, project: "Toulouse line B extension", status: "tender" },

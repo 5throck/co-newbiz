@@ -235,7 +235,7 @@
 | check-tables.ts | 1.0.0 | scripts/handbook/check-tables.ts | fs, path |
 | check-wiki-nav.ts | 1.0.2 | scripts/co-newbiz/check-wiki-nav.ts | fs, path |
 | cleanup-completed-md.ts | 1.1.0 | scripts/cleanup-completed-md.ts | fs, path |
-| cleanup-demo-data.ts | 1.0.0 | scripts/co-newbiz/cleanup-demo-data.ts | bun:sqlite, fs, path |
+| cleanup-demo-data.ts | 1.0.1 | scripts/co-newbiz/cleanup-demo-data.ts | bun:sqlite, fs, path |
 | clear-pm-approval.ts | 1.0.0 | scripts/clear-pm-approval.ts | fs |
 | committee-deliberation.ts | 1.4.0 | scripts/co-newbiz/committee-deliberation.ts | fs, path |
 | common.ts | 1.0.0 | scripts/co-newbiz/jobs/collect/common.ts | N/A |

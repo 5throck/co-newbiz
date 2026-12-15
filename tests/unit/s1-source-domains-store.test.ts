@@ -13,6 +13,7 @@ import rawRegistry from "../../app/web-next/lib/s1-source-domains.json";
 import { SOURCE_DOMAIN_REGISTRY } from "../../app/web-next/lib/s1-source-domains.ts";
 import { splitSqlStatements } from "../../db/migrate.ts";
 import {
+  type SourceDomainErrorStatus,
   SourceDomainStoreError,
   createSourceDomain,
   getActiveSourceDomainRegistry,
@@ -60,7 +61,7 @@ function insertRef(
   );
 }
 
-function expectStoreError(fn: () => unknown, status: number, code: string): SourceDomainStoreError {
+function expectStoreError(fn: () => unknown, status: SourceDomainErrorStatus, code: string): SourceDomainStoreError {
   let caught: unknown;
   try {
     fn();

@@ -657,7 +657,7 @@ describe("S1 search pipeline — dynamic domain hints and registry Playwright fa
     fetchedAt: NOW,
     charCount: 0,
     reason: "inaccessible" as const,
-    untrusted: true,
+    untrusted: true as const,
   });
 
   test("anchor falls back to registry-targeted Playwright when providers return nothing and extraction uses it", async () => {
