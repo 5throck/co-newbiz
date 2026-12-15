@@ -50,14 +50,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
 
   const scenarios = ["base", "downside", "upside"] as const;
-  return ok({
-    wacc: inputs.wacc,
-    // Pricing semantics for the panel: an acquisition-priced case shows 인수가격(EV),
-    // not a build-out 초기 투자.
-    acquisition: inputs.acquisition
-      ? { evRevenue: inputs.acquisition.evRevenue, source: inputs.acquisition.source }
-      : null,
-    subject,
-    scenarios: Object.fromEntries(scenarios.map((s) => [s, deterministicCaseYearTable(inputs, s)])),
-  }, 200);
+  return ok(
+    {
+      wacc: inputs.wacc,
+      // Pricing semantics for the panel: an acquisition-priced case shows 인수가격(EV),
+      // not a build-out 초기 투자.
+      acquisition: inputs.acquisition
+        ? { evRevenue: inputs.acquisition.evRevenue, source: inputs.acquisition.source }
+        : null,
+      subject,
+      scenarios: Object.fromEntries(scenarios.map((s) => [s, deterministicCaseYearTable(inputs, s)])),
+    },
+    200,
+  );
 }

@@ -7,7 +7,23 @@
 import { NextResponse } from "next/server";
 import { applySecurityHeaders } from "./security-headers.ts";
 
-export type EnvelopeStatus = 200 | 201 | 202 | 400 | 401 | 403 | 404 | 408 | 409 | 410 | 413 | 422 | 423 | 429 | 500 | 503;
+export type EnvelopeStatus =
+  | 200
+  | 201
+  | 202
+  | 400
+  | 401
+  | 403
+  | 404
+  | 408
+  | 409
+  | 410
+  | 413
+  | 422
+  | 423
+  | 429
+  | 500
+  | 503;
 
 export interface ErrorBody {
   code: string;

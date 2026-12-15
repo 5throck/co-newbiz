@@ -377,7 +377,7 @@ describe("S8 IA cleanup (2026-10-14): one home per fact", () => {
     expect(g).toContain("disabled={takenKeys.has(p.key)}");
     expect(g).toContain('t("set")');
     expect(koOf("stages.s8.goalsPanel.set")).toBe(" (설정됨)");
-    expect(g).toContain("presets.map((p) => <option");
+    expect(g).toMatch(/presets\.map\(\(p\) =>\s*\(?\s*<option/);
     expect(g).toContain("canAct && data && !editor && resolved.length === 0 && (");
     expect(g).toContain('querySelector<HTMLElement>("select, input, textarea")?.focus()');
   });

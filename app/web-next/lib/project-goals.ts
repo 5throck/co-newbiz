@@ -38,16 +38,26 @@ const COLS = `id, project_id, metric_key, label, direction, target_value, ration
 export function listProjectGoals(projectId: string, opts: { includeHistory?: boolean } = {}): ProjectGoalRow[] {
   const where = opts.includeHistory ? "" : "AND superseded_at IS NULL AND retired_at IS NULL";
   return getDb()
-    .query(`SELECT ${COLS} FROM project_business_goal WHERE project_id = ? ${where} ORDER BY metric_key, COALESCE(label, ''), created_at, id`)
+    .query(
+      `SELECT ${COLS} FROM project_business_goal WHERE project_id = ? ${where} ORDER BY metric_key, COALESCE(label, ''), created_at, id`,
+    )
     .all(projectId) as unknown as ProjectGoalRow[];
 }
 
 function getGoal(projectId: string, goalId: string): ProjectGoalRow | null {
-  return (getDb().query(`SELECT ${COLS} FROM project_business_goal WHERE id = ? AND project_id = ?`).get(goalId, projectId) as ProjectGoalRow | null) ?? null;
+  return (
+    (getDb()
+      .query(`SELECT ${COLS} FROM project_business_goal WHERE id = ? AND project_id = ?`)
+      .get(goalId, projectId) as ProjectGoalRow | null) ?? null
+  );
 }
 
 export const MAX_GOAL_TEXT_LEN = 2000;
-const bad = (message: string): { ok: false; code: GoalErrorCode; message: string } => ({ ok: false, code: "invalid_request", message });
+const bad = (message: string): { ok: false; code: GoalErrorCode; message: string } => ({
+  ok: false,
+  code: "invalid_request",
+  message,
+});
 
 /** Goal values are non-negative finite numbers; strings are accepted only when
  * they parse as a finite number (an empty string is not zero). */
@@ -79,7 +89,7 @@ export function createProjectGoal(input: CreateGoalInput): GoalResult<{ goal: Pr
   if (!preset && metricKey !== CUSTOM_METRIC_KEY) return bad("metric_key는 지표 프리셋 또는 custom이어야 합니다.");
   const label = metricKey === CUSTOM_METRIC_KEY ? trimmed(input.label) : "";
   if (metricKey === CUSTOM_METRIC_KEY && !label) return bad("사용자 지정 지표에는 label이 필요합니다.");
-  const direction = input.direction == null ? preset?.direction ?? null : parseDirection(input.direction);
+  const direction = input.direction == null ? (preset?.direction ?? null) : parseDirection(input.direction);
   if (!direction) return bad("direction은 gte | lte 중 하나입니다.");
   const value = parseValue(input.targetValue);
   if (value == null) return bad("target_value는 0 이상의 유한한 숫자여야 합니다.");
@@ -91,24 +101,30 @@ export function createProjectGoal(input: CreateGoalInput): GoalResult<{ goal: Pr
   const db = getDb();
   const id = ulid();
   const now = new Date().toISOString();
-  const exists = { ok: false, code: "goal_exists", message: "같은 지표의 활성 목표가 이미 있습니다 — 새 버전으로 수정(supersede)하세요." } as const;
+  const exists = {
+    ok: false,
+    code: "goal_exists",
+    message: "같은 지표의 활성 목표가 이미 있습니다 — 새 버전으로 수정(supersede)하세요.",
+  } as const;
   try {
-    const dup = db.transaction(() => {
-      const found = db
-        .query(
-          `SELECT id FROM project_business_goal WHERE project_id = ? AND metric_key = ? AND COALESCE(label,'') = ?
+    const dup = db
+      .transaction(() => {
+        const found = db
+          .query(
+            `SELECT id FROM project_business_goal WHERE project_id = ? AND metric_key = ? AND COALESCE(label,'') = ?
            AND superseded_at IS NULL AND retired_at IS NULL`,
-        )
-        .get(input.projectId, metricKey, label);
-      if (found) return true;
-      db.run(
-        `INSERT INTO project_business_goal (id, project_id, metric_key, label, direction, target_value, rationale, source_note, created_by, created_at)
+          )
+          .get(input.projectId, metricKey, label);
+        if (found) return true;
+        db.run(
+          `INSERT INTO project_business_goal (id, project_id, metric_key, label, direction, target_value, rationale, source_note, created_by, created_at)
          VALUES (?,?,?,?,?,?,?,?,?,?)`,
-        [id, input.projectId, metricKey, label || null, direction, value, rationale, sourceNote, input.actor, now],
-      );
-      appendAudit(db, { actor: input.actor, action: "project_goal.create", target: `${input.projectId}:${id}`, now });
-      return false;
-    }).immediate();
+          [id, input.projectId, metricKey, label || null, direction, value, rationale, sourceNote, input.actor, now],
+        );
+        appendAudit(db, { actor: input.actor, action: "project_goal.create", target: `${input.projectId}:${id}`, now });
+        return false;
+      })
+      .immediate();
     if (dup) return exists;
   } catch (e) {
     if (/UNIQUE constraint failed/i.test((e as Error).message)) return exists;
@@ -127,7 +143,9 @@ export interface SupersedeGoalInput {
   actor: string;
 }
 
-export function supersedeProjectGoal(input: SupersedeGoalInput): GoalResult<{ goal: ProjectGoalRow; superseded_id: string }> {
+export function supersedeProjectGoal(
+  input: SupersedeGoalInput,
+): GoalResult<{ goal: ProjectGoalRow; superseded_id: string }> {
   const goalId = trimmed(input.goalId);
   if (!goalId) return bad("goal_id는 필수입니다.");
   const value = parseValue(input.targetValue);
@@ -137,7 +155,8 @@ export function supersedeProjectGoal(input: SupersedeGoalInput): GoalResult<{ go
   if (rationale.length > MAX_GOAL_TEXT_LEN) return bad(`rationale은 ${MAX_GOAL_TEXT_LEN}자 이하여야 합니다.`);
   const prev = getGoal(input.projectId, goalId);
   if (!prev) return { ok: false, code: "not_found", message: "목표를 찾을 수 없습니다." };
-  if (prev.superseded_at || prev.retired_at) return { ok: false, code: "goal_not_active", message: "이미 교체되었거나 폐기된 목표입니다." };
+  if (prev.superseded_at || prev.retired_at)
+    return { ok: false, code: "goal_not_active", message: "이미 교체되었거나 폐기된 목표입니다." };
   const direction = input.direction == null ? prev.direction : parseDirection(input.direction);
   if (!direction) return bad("direction은 gte | lte 중 하나입니다.");
   const sourceNote = input.sourceNote === undefined ? prev.source_note : trimmed(input.sourceNote) || null;
@@ -151,7 +170,19 @@ export function supersedeProjectGoal(input: SupersedeGoalInput): GoalResult<{ go
     db.run(
       `INSERT INTO project_business_goal (id, project_id, metric_key, label, direction, target_value, rationale, source_note, supersedes_id, created_by, created_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-      [id, prev.project_id, prev.metric_key, prev.label, direction, value, rationale, sourceNote, prev.id, input.actor, now],
+      [
+        id,
+        prev.project_id,
+        prev.metric_key,
+        prev.label,
+        direction,
+        value,
+        rationale,
+        sourceNote,
+        prev.id,
+        input.actor,
+        now,
+      ],
     );
     appendAudit(db, { actor: input.actor, action: "project_goal.supersede", target: `${input.projectId}:${id}`, now });
   })();
@@ -173,12 +204,23 @@ export function retireProjectGoal(input: RetireGoalInput): GoalResult<{ goal_id:
   if (reason.length > MAX_GOAL_TEXT_LEN) return bad(`reason은 ${MAX_GOAL_TEXT_LEN}자 이하여야 합니다.`);
   const prev = getGoal(input.projectId, goalId);
   if (!prev) return { ok: false, code: "not_found", message: "목표를 찾을 수 없습니다." };
-  if (prev.superseded_at || prev.retired_at) return { ok: false, code: "goal_not_active", message: "이미 교체되었거나 폐기된 목표입니다." };
+  if (prev.superseded_at || prev.retired_at)
+    return { ok: false, code: "goal_not_active", message: "이미 교체되었거나 폐기된 목표입니다." };
   const db = getDb();
   const now = new Date().toISOString();
   db.transaction(() => {
-    db.run("UPDATE project_business_goal SET retired_at = ?, retired_by = ?, retire_reason = ? WHERE id = ?", [now, input.actor, reason, prev.id]);
-    appendAudit(db, { actor: input.actor, action: "project_goal.retire", target: `${input.projectId}:${prev.id}`, now });
+    db.run("UPDATE project_business_goal SET retired_at = ?, retired_by = ?, retire_reason = ? WHERE id = ?", [
+      now,
+      input.actor,
+      reason,
+      prev.id,
+    ]);
+    appendAudit(db, {
+      actor: input.actor,
+      action: "project_goal.retire",
+      target: `${input.projectId}:${prev.id}`,
+      now,
+    });
   })();
   return { ok: true, goal_id: prev.id, retired_at: now };
 }

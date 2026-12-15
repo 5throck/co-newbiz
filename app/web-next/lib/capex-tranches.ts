@@ -45,7 +45,14 @@ export interface CapexTrancheRow {
   pending_release: { requested_by: string; requested_at: string } | null;
 }
 
-export type TrancheErrorCode = "invalid_request" | "not_found" | "not_greenfield" | "tranche_exists" | "invalid_transition" | "second_person_required" | "release_pending";
+export type TrancheErrorCode =
+  | "invalid_request"
+  | "not_found"
+  | "not_greenfield"
+  | "tranche_exists"
+  | "invalid_transition"
+  | "second_person_required"
+  | "release_pending";
 export type TrancheResult<T> = ({ ok: true } & T) | { ok: false; code: TrancheErrorCode; message: string };
 const fail = (code: TrancheErrorCode, message: string) => ({ ok: false as const, code, message });
 
@@ -58,7 +65,11 @@ const ALLOWED: Record<TrancheStatus, TrancheStatus[]> = {
   released: [],
 };
 
-export function listCapexTranches(projectId: string, opts: { includeRetired?: boolean } = {}, db: Database = getDb()): CapexTrancheRow[] {
+export function listCapexTranches(
+  projectId: string,
+  opts: { includeRetired?: boolean } = {},
+  db: Database = getDb(),
+): CapexTrancheRow[] {
   const where = opts.includeRetired ? "" : "AND retired_at IS NULL";
   const rows = db
     .query(`SELECT ${COLS} FROM capex_tranche WHERE project_id = ? ${where} ORDER BY tranche_no, created_at, id`)
@@ -81,13 +92,18 @@ function withPending(row: CapexTrancheRow, db: Database): CapexTrancheRow {
       `SELECT actor_user_id AS requested_by, created_at AS requested_at FROM audit_log
        WHERE action = ? AND ${TARGET_MATCH} AND created_at > ? ORDER BY created_at DESC, id DESC LIMIT 1`,
     )
-    .get(RELEASE_REQUESTED, ...targetArgs(`${row.project_id}:${row.id}`), row.status_changed_at ?? "") as { requested_by: string; requested_at: string } | null;
+    .get(RELEASE_REQUESTED, ...targetArgs(`${row.project_id}:${row.id}`), row.status_changed_at ?? "") as {
+    requested_by: string;
+    requested_at: string;
+  } | null;
   return { ...row, pending_release: req ?? null };
 }
 
 function getLive(projectId: string, id: unknown, db: Database): CapexTrancheRow | null {
   if (typeof id !== "string" || !id) return null;
-  const row = db.query(`SELECT ${COLS} FROM capex_tranche WHERE id = ? AND project_id = ? AND retired_at IS NULL`).get(id, projectId) as CapexTrancheRow | null;
+  const row = db
+    .query(`SELECT ${COLS} FROM capex_tranche WHERE id = ? AND project_id = ? AND retired_at IS NULL`)
+    .get(id, projectId) as CapexTrancheRow | null;
   return row ? withPending(row, db) : null;
 }
 
@@ -111,10 +127,20 @@ function requireGreenfield(projectId: string, db: Database) {
 }
 
 export function createCapexTranche(
-  input: { projectId: string; trancheNo: unknown; amount: unknown; currency?: unknown; releaseCondition: unknown; sourceStage?: unknown; actor: string; now?: string },
+  input: {
+    projectId: string;
+    trancheNo: unknown;
+    amount: unknown;
+    currency?: unknown;
+    releaseCondition: unknown;
+    sourceStage?: unknown;
+    actor: string;
+    now?: string;
+  },
   db: Database = getDb(),
 ): TrancheResult<{ tranche: CapexTrancheRow }> {
-  if (!requireGreenfield(input.projectId, db)) return fail("not_greenfield", "Capex tranches are recorded only on greenfield-route projects.");
+  if (!requireGreenfield(input.projectId, db))
+    return fail("not_greenfield", "Capex tranches are recorded only on greenfield-route projects.");
   const no = Number(input.trancheNo);
   if (!Number.isInteger(no) || no < 1) return fail("invalid_request", "tranche_no must be an integer >= 1.");
   const amount = parseAmount(input.amount);
@@ -123,23 +149,40 @@ export function createCapexTranche(
   if (!currency) return fail("invalid_request", "currency must be a three-letter uppercase ISO 4217 code.");
   const cond = text(input.releaseCondition);
   if (!cond) return fail("invalid_request", "release_condition is required.");
-  if (cond.length > MAX_CONDITION_LEN) return fail("invalid_request", `release_condition must be at most ${MAX_CONDITION_LEN} characters.`);
-  const stage = input.sourceStage === undefined || input.sourceStage === null || input.sourceStage === "" ? "S10" : input.sourceStage;
-  if (!(TRANCHE_SOURCE_STAGES as readonly unknown[]).includes(stage)) return fail("invalid_request", "source_stage must be one of: S10 | S11 | S12.");
+  if (cond.length > MAX_CONDITION_LEN)
+    return fail("invalid_request", `release_condition must be at most ${MAX_CONDITION_LEN} characters.`);
+  const stage =
+    input.sourceStage === undefined || input.sourceStage === null || input.sourceStage === ""
+      ? "S10"
+      : input.sourceStage;
+  if (!(TRANCHE_SOURCE_STAGES as readonly unknown[]).includes(stage))
+    return fail("invalid_request", "source_stage must be one of: S10 | S11 | S12.");
   const now = input.now ?? new Date().toISOString();
   const id = ulid();
   const exists = () => fail("tranche_exists", `Tranche ${no} already exists — modify it or discard it first.`);
   try {
-    const dup = db.transaction(() => {
-      if (db.query("SELECT id FROM capex_tranche WHERE project_id = ? AND tranche_no = ? AND retired_at IS NULL").get(input.projectId, no)) return true;
-      db.run(
-        `INSERT INTO capex_tranche (id, project_id, tranche_no, amount, currency, release_condition, status, source_stage, created_by, created_at)
+    const dup = db
+      .transaction(() => {
+        if (
+          db
+            .query("SELECT id FROM capex_tranche WHERE project_id = ? AND tranche_no = ? AND retired_at IS NULL")
+            .get(input.projectId, no)
+        )
+          return true;
+        db.run(
+          `INSERT INTO capex_tranche (id, project_id, tranche_no, amount, currency, release_condition, status, source_stage, created_by, created_at)
          VALUES (?,?,?,?,?,?, 'planned', ?,?,?)`,
-        [id, input.projectId, no, amount, currency, cond, stage as string, input.actor, now],
-      );
-      appendAudit(db, { actor: input.actor, action: "capex_tranche.create", target: `${input.projectId}:${id}`, now });
-      return false;
-    }).immediate();
+          [id, input.projectId, no, amount, currency, cond, stage as string, input.actor, now],
+        );
+        appendAudit(db, {
+          actor: input.actor,
+          action: "capex_tranche.create",
+          target: `${input.projectId}:${id}`,
+          now,
+        });
+        return false;
+      })
+      .immediate();
     if (dup) return exists();
   } catch (e) {
     if (/UNIQUE constraint failed/i.test((e as Error).message)) return exists();
@@ -149,14 +192,25 @@ export function createCapexTranche(
 }
 
 export function updateCapexTranche(
-  input: { projectId: string; trancheId: unknown; amount?: unknown; currency?: unknown; releaseCondition?: unknown; actor: string; now?: string },
+  input: {
+    projectId: string;
+    trancheId: unknown;
+    amount?: unknown;
+    currency?: unknown;
+    releaseCondition?: unknown;
+    actor: string;
+    now?: string;
+  },
   db: Database = getDb(),
 ): TrancheResult<{ tranche: CapexTrancheRow }> {
   const row = getLive(input.projectId, input.trancheId, db);
   if (!row) return fail("not_found", "Tranche not found.");
   if (row.status === "released") return fail("invalid_transition", "A released tranche cannot be modified.");
   if (row.pending_release) {
-    return fail("release_pending", "A tranche with a pending release request cannot be modified — void the request by withholding it first.");
+    return fail(
+      "release_pending",
+      "A tranche with a pending release request cannot be modified — void the request by withholding it first.",
+    );
   }
   const amount = input.amount === undefined ? row.amount : parseAmount(input.amount);
   if (amount === null) return fail("invalid_request", "amount must be a number greater than 0.");
@@ -164,21 +218,30 @@ export function updateCapexTranche(
   if (!currency) return fail("invalid_request", "currency must be a three-letter uppercase ISO 4217 code.");
   const cond = input.releaseCondition === undefined ? row.release_condition : text(input.releaseCondition);
   if (!cond) return fail("invalid_request", "release_condition is required.");
-  if (cond.length > MAX_CONDITION_LEN) return fail("invalid_request", `release_condition must be at most ${MAX_CONDITION_LEN} characters.`);
+  if (cond.length > MAX_CONDITION_LEN)
+    return fail("invalid_request", `release_condition must be at most ${MAX_CONDITION_LEN} characters.`);
   const now = input.now ?? new Date().toISOString();
   const detail = JSON.stringify({
     before: { amount: row.amount, currency: row.currency, release_condition: row.release_condition },
     after: { amount, currency, release_condition: cond },
   });
-  const blocked = db.transaction(() => {
-    // Re-check inside the write transaction so a request landing between the read and the write still blocks the edit.
-    if (getLive(input.projectId, row.id, db)?.pending_release) return true;
-    db.run("UPDATE capex_tranche SET amount = ?, currency = ?, release_condition = ?, updated_by = ?, updated_at = ? WHERE id = ?", [
-      amount, currency, cond, input.actor, now, row.id,
-    ]);
-    appendAudit(db, { actor: input.actor, action: "capex_tranche.update", target: `${input.projectId}:${row.id}|${detail}`, now });
-    return false;
-  }).immediate();
+  const blocked = db
+    .transaction(() => {
+      // Re-check inside the write transaction so a request landing between the read and the write still blocks the edit.
+      if (getLive(input.projectId, row.id, db)?.pending_release) return true;
+      db.run(
+        "UPDATE capex_tranche SET amount = ?, currency = ?, release_condition = ?, updated_by = ?, updated_at = ? WHERE id = ?",
+        [amount, currency, cond, input.actor, now, row.id],
+      );
+      appendAudit(db, {
+        actor: input.actor,
+        action: "capex_tranche.update",
+        target: `${input.projectId}:${row.id}|${detail}`,
+        now,
+      });
+      return false;
+    })
+    .immediate();
   if (blocked) return fail("release_pending", "A tranche with a pending release request cannot be modified.");
   return { ok: true, tranche: getLive(input.projectId, row.id, db)! };
 }
@@ -189,43 +252,72 @@ export function setCapexTrancheStatus(
 ): TrancheResult<{ tranche: CapexTrancheRow; release_pending: boolean }> {
   const row = getLive(input.projectId, input.trancheId, db);
   if (!row) return fail("not_found", "Tranche not found.");
-  if (!(TRANCHE_STATUSES as readonly unknown[]).includes(input.status)) return fail("invalid_request", "status must be one of: planned | released | withheld.");
+  if (!(TRANCHE_STATUSES as readonly unknown[]).includes(input.status))
+    return fail("invalid_request", "status must be one of: planned | released | withheld.");
   const next = input.status as TrancheStatus;
-  if (!ALLOWED[row.status].includes(next)) return fail("invalid_transition", `The ${row.status} -> ${next} transition is not allowed.`);
+  if (!ALLOWED[row.status].includes(next))
+    return fail("invalid_transition", `The ${row.status} -> ${next} transition is not allowed.`);
   const reason = text(input.reason);
-  if (!reason) return fail("invalid_request", "A status change requires a reason — the release-condition basis or the hold reason.");
-  if (reason.length > MAX_REASON_LEN) return fail("invalid_request", `reason must be at most ${MAX_REASON_LEN} characters.`);
+  if (!reason)
+    return fail(
+      "invalid_request",
+      "A status change requires a reason — the release-condition basis or the hold reason.",
+    );
+  if (reason.length > MAX_REASON_LEN)
+    return fail("invalid_request", `reason must be at most ${MAX_REASON_LEN} characters.`);
   const now = input.now ?? new Date().toISOString();
   const target = `${input.projectId}:${row.id}`;
   if (next === "released") {
     const pending = row.pending_release;
     if (!pending) {
-      db.transaction(() => appendAudit(db, { actor: input.actor, action: RELEASE_REQUESTED, target: `${target}|${JSON.stringify({ reason })}`, now }))();
+      db.transaction(() =>
+        appendAudit(db, {
+          actor: input.actor,
+          action: RELEASE_REQUESTED,
+          target: `${target}|${JSON.stringify({ reason })}`,
+          now,
+        }),
+      )();
       return { ok: true, tranche: getLive(input.projectId, row.id, db)!, release_pending: true };
     }
     if (input.actor === pending.requested_by) return { ok: true, tranche: row, release_pending: true };
     if (input.actor === row.created_by) {
-      return fail("second_person_required", "Release must be approved by someone other than the tranche author and the release requester.");
+      return fail(
+        "second_person_required",
+        "Release must be approved by someone other than the tranche author and the release requester.",
+      );
     }
     // Anyone who edited the tranche since the request (or is its last editor) cannot be the approver.
     const editedSince = db
-      .query(`SELECT 1 FROM audit_log WHERE action = 'capex_tranche.update' AND ${TARGET_MATCH} AND actor_user_id = ? AND created_at >= ? LIMIT 1`)
+      .query(
+        `SELECT 1 FROM audit_log WHERE action = 'capex_tranche.update' AND ${TARGET_MATCH} AND actor_user_id = ? AND created_at >= ? LIMIT 1`,
+      )
       .get(...targetArgs(target), input.actor, pending.requested_at);
     if (editedSince || (row.updated_by === input.actor && (row.updated_at ?? "") >= pending.requested_at)) {
-      return fail("second_person_required", "Whoever modified the tranche after the release request cannot approve the release.");
+      return fail(
+        "second_person_required",
+        "Whoever modified the tranche after the release request cannot approve the release.",
+      );
     }
     db.transaction(() => {
-      db.run("UPDATE capex_tranche SET status = ?, status_reason = ?, status_changed_by = ?, status_changed_at = ? WHERE id = ?", [
-        next, reason, input.actor, now, row.id,
-      ]);
-      appendAudit(db, { actor: input.actor, action: "capex_tranche.released", target: `${target}:requested_by=${pending.requested_by}`, now });
+      db.run(
+        "UPDATE capex_tranche SET status = ?, status_reason = ?, status_changed_by = ?, status_changed_at = ? WHERE id = ?",
+        [next, reason, input.actor, now, row.id],
+      );
+      appendAudit(db, {
+        actor: input.actor,
+        action: "capex_tranche.released",
+        target: `${target}:requested_by=${pending.requested_by}`,
+        now,
+      });
     })();
     return { ok: true, tranche: getLive(input.projectId, row.id, db)!, release_pending: false };
   }
   db.transaction(() => {
-    db.run("UPDATE capex_tranche SET status = ?, status_reason = ?, status_changed_by = ?, status_changed_at = ? WHERE id = ?", [
-      next, reason, input.actor, now, row.id,
-    ]);
+    db.run(
+      "UPDATE capex_tranche SET status = ?, status_reason = ?, status_changed_by = ?, status_changed_at = ? WHERE id = ?",
+      [next, reason, input.actor, now, row.id],
+    );
     appendAudit(db, { actor: input.actor, action: `capex_tranche.${next}`, target, now });
   })();
   return { ok: true, tranche: getLive(input.projectId, row.id, db)!, release_pending: false };
@@ -240,11 +332,22 @@ export function retireCapexTranche(
   if (row.status === "released") return fail("invalid_transition", "A released tranche cannot be discarded.");
   const reason = text(input.reason);
   if (!reason) return fail("invalid_request", "Discarding requires a reason.");
-  if (reason.length > MAX_REASON_LEN) return fail("invalid_request", `reason must be at most ${MAX_REASON_LEN} characters.`);
+  if (reason.length > MAX_REASON_LEN)
+    return fail("invalid_request", `reason must be at most ${MAX_REASON_LEN} characters.`);
   const now = input.now ?? new Date().toISOString();
   db.transaction(() => {
-    db.run("UPDATE capex_tranche SET retired_at = ?, retired_by = ?, retire_reason = ? WHERE id = ?", [now, input.actor, reason, row.id]);
-    appendAudit(db, { actor: input.actor, action: "capex_tranche.retire", target: `${input.projectId}:${row.id}`, now });
+    db.run("UPDATE capex_tranche SET retired_at = ?, retired_by = ?, retire_reason = ? WHERE id = ?", [
+      now,
+      input.actor,
+      reason,
+      row.id,
+    ]);
+    appendAudit(db, {
+      actor: input.actor,
+      action: "capex_tranche.retire",
+      target: `${input.projectId}:${row.id}`,
+      now,
+    });
   })();
   return { ok: true, tranche_id: row.id, retired_at: now };
 }

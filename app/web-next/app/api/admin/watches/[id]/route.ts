@@ -15,7 +15,10 @@ import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireAdmin } from "../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 
-function loadWatch(db: ReturnType<typeof getDb>, id: string): { id: string; project_id: string; user_id: string } | undefined {
+function loadWatch(
+  db: ReturnType<typeof getDb>,
+  id: string,
+): { id: string; project_id: string; user_id: string } | undefined {
   return db.query("SELECT id, project_id, user_id FROM watch WHERE id = ?").get(id) as
     | { id: string; project_id: string; user_id: string }
     | undefined;
@@ -37,14 +40,20 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
   if ("name" in body) {
     // Drift note (§13.6 says "rename"): the watch table has no name column — see module docstring.
-    return badRequest("invalid_request", "rename is not supported: the watch table has no name column (schema 0007/0033).");
+    return badRequest(
+      "invalid_request",
+      "rename is not supported: the watch table has no name column (schema 0007/0033).",
+    );
   }
   const unknownFields = Object.keys(body).filter((k) => k !== "enabled");
   if (unknownFields.length > 0) {
     return badRequest("invalid_request", `unknown field(s): ${unknownFields.join(", ")} (only enabled is supported).`);
   }
   if (typeof body.enabled !== "boolean") {
-    return badRequest("invalid_request", "enabled (boolean) is required — watch-level enable/disable maps to all of the watch's rules.");
+    return badRequest(
+      "invalid_request",
+      "enabled (boolean) is required — watch-level enable/disable maps to all of the watch's rules.",
+    );
   }
 
   const db = getDb();

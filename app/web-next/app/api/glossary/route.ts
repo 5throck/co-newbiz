@@ -8,7 +8,10 @@ import { renderGlossaryDataModule } from "../../../lib/glossary-generate.ts";
 import { findGlossaryDuplicates, isGlossaryWriteBlocked } from "../../../lib/glossary-form.ts";
 
 class GlossaryWriteError extends Error {
-  constructor(public code: string, message: string) {
+  constructor(
+    public code: string,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -40,9 +43,18 @@ async function registerTermRuntime(input: {
   const KEY_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} _+-]*$/u;
   const MAX_FIELD_LENGTH = 2000;
   if (!KEY_PATTERN.test(key)) {
-    throw new GlossaryWriteError("invalid_request", "key must start with a letter or digit and use only letters, digits, spaces, and _ + -.");
+    throw new GlossaryWriteError(
+      "invalid_request",
+      "key must start with a letter or digit and use only letters, digits, spaces, and _ + -.",
+    );
   }
-  for (const [field, value] of Object.entries({ ko: input.ko, en: input.en, definition_ko: input.definition_ko, why_it_matters_ko: input.why_it_matters_ko, owner: input.owner })) {
+  for (const [field, value] of Object.entries({
+    ko: input.ko,
+    en: input.en,
+    definition_ko: input.definition_ko,
+    why_it_matters_ko: input.why_it_matters_ko,
+    owner: input.owner,
+  })) {
     if (value.length > MAX_FIELD_LENGTH) {
       throw new GlossaryWriteError("invalid_request", `${field} must be at most ${MAX_FIELD_LENGTH} characters.`);
     }
@@ -54,10 +66,17 @@ async function registerTermRuntime(input: {
     throw new GlossaryWriteError("invalid_request", "ko, en, and definition_ko are required.");
   }
   if (!input.why_it_matters_ko.trim()) {
-    throw new GlossaryWriteError("why_it_matters_required", "why_it_matters_ko is required (a definition alone does not say why the term matters here).");
+    throw new GlossaryWriteError(
+      "why_it_matters_required",
+      "why_it_matters_ko is required (a definition alone does not say why the term matters here).",
+    );
   }
   const file = CATEGORY_FILE[input.category.trim()];
-  if (!file) throw new GlossaryWriteError("invalid_category", `category must be one of ${Object.keys(CATEGORY_FILE).join(", ")}.`);
+  if (!file)
+    throw new GlossaryWriteError(
+      "invalid_category",
+      `category must be one of ${Object.keys(CATEGORY_FILE).join(", ")}.`,
+    );
   // Server-side repeat of the client duplicate check (spec §5.3): keys, ko/en
   // terms and aliases, case- and space-insensitive.
   const existing = loadGlossary();
@@ -69,7 +88,10 @@ async function registerTermRuntime(input: {
     const detail = dupHits
       .map((d) => `${d.field} '${d.value}' clashes with existing term '${d.entryKey}' (${d.entryField})`)
       .join("; ");
-    throw new GlossaryWriteError("duplicate_term", `Duplicate glossary identity: ${detail}. Merge into the existing term instead of re-registering.`);
+    throw new GlossaryWriteError(
+      "duplicate_term",
+      `Duplicate glossary identity: ${detail}. Merge into the existing term instead of re-registering.`,
+    );
   }
 
   const importRuntime = new Function("specifier", "return import(specifier)") as (specifier: string) => Promise<any>;
@@ -102,10 +124,32 @@ async function registerTermRuntime(input: {
   if (fs.existsSync(fullPath)) {
     // JSON_SCHEMA on both directions so a numeric-looking string round-trips
     // identically (the generator reads the same files with JSON_SCHEMA).
-    const doc = yaml.load(fs.readFileSync(fullPath, "utf8"), { schema: yaml.JSON_SCHEMA }) as { version?: string; last_updated?: string; terms?: Record<string, unknown> } | null;
-    fs.writeFileSync(fullPath, yaml.dump({ ...(doc ?? {}), last_updated: new Date().toISOString().slice(0, 10), terms: { ...(doc?.terms ?? {}), [key]: entry } }, { lineWidth: 120, schema: yaml.JSON_SCHEMA }), "utf8");
+    const doc = yaml.load(fs.readFileSync(fullPath, "utf8"), { schema: yaml.JSON_SCHEMA }) as {
+      version?: string;
+      last_updated?: string;
+      terms?: Record<string, unknown>;
+    } | null;
+    fs.writeFileSync(
+      fullPath,
+      yaml.dump(
+        {
+          ...(doc ?? {}),
+          last_updated: new Date().toISOString().slice(0, 10),
+          terms: { ...(doc?.terms ?? {}), [key]: entry },
+        },
+        { lineWidth: 120, schema: yaml.JSON_SCHEMA },
+      ),
+      "utf8",
+    );
   } else {
-    fs.appendFileSync(fullPath, yaml.dump({ version: "1.0.0", last_updated: new Date().toISOString().slice(0, 10), terms: { [key]: entry } }, { lineWidth: 120, schema: yaml.JSON_SCHEMA }), "utf8");
+    fs.appendFileSync(
+      fullPath,
+      yaml.dump(
+        { version: "1.0.0", last_updated: new Date().toISOString().slice(0, 10), terms: { [key]: entry } },
+        { lineWidth: 120, schema: yaml.JSON_SCHEMA },
+      ),
+      "utf8",
+    );
   }
   addGlossaryTermToCache({ key, ...entry });
 
@@ -120,14 +164,21 @@ async function registerTermRuntime(input: {
   if (fs.existsSync(generatedPath)) {
     try {
       const all: Array<Record<string, unknown>> = [];
-      for (const f of (fs.readdirSync(dir) as string[]).filter((n) => n.endsWith(".yaml") && !n.startsWith("_")).sort()) {
-        const parsed = yaml.load(fs.readFileSync(path.join(dir, f), "utf8"), { schema: yaml.JSON_SCHEMA }) as { terms?: Record<string, Record<string, unknown>> } | null;
+      for (const f of (fs.readdirSync(dir) as string[])
+        .filter((n) => n.endsWith(".yaml") && !n.startsWith("_"))
+        .sort()) {
+        const parsed = yaml.load(fs.readFileSync(path.join(dir, f), "utf8"), { schema: yaml.JSON_SCHEMA }) as {
+          terms?: Record<string, Record<string, unknown>>;
+        } | null;
         for (const [k, v] of Object.entries(parsed?.terms ?? {})) all.push({ key: k, ...v });
       }
       fs.writeFileSync(generatedPath, renderGlossaryDataModule(all), "utf8");
       regenerated = true;
     } catch (err) {
-      console.error("[glossary] generated-module regeneration failed after a successful YAML write; run `bun run glossary:generate`.", err);
+      console.error(
+        "[glossary] generated-module regeneration failed after a successful YAML write; run `bun run glossary:generate`.",
+        err,
+      );
     }
   }
   return { key, file, regenerated };
@@ -137,10 +188,14 @@ export async function GET(request: Request) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const terms = loadGlossary();
-  return ok(terms.map((t) => ({ key: t.key, ko: t.ko, en: t.en, category: t.category, aliases: t.aliases ?? [] })), 200, {
-    count: terms.length,
-    writable: !isGlossaryWriteBlocked(),
-  });
+  return ok(
+    terms.map((t) => ({ key: t.key, ko: t.ko, en: t.en, category: t.category, aliases: t.aliases ?? [] })),
+    200,
+    {
+      count: terms.length,
+      writable: !isGlossaryWriteBlocked(),
+    },
+  );
 }
 
 export async function POST(request: Request) {
@@ -150,20 +205,21 @@ export async function POST(request: Request) {
     return forbidden("role_required", "Glossary registration is an admin operation (glossary-curator review applies).");
   }
   if (isGlossaryWriteBlocked()) {
-    return forbidden("glossary_write_disabled", "Glossary terms are added through the repository in a deployed build; registration is disabled here.");
+    return forbidden(
+      "glossary_write_disabled",
+      "Glossary terms are added through the repository in a deployed build; registration is disabled here.",
+    );
   }
-  const body = (await request.json().catch(() => null)) as
-    | {
-      key?: string;
-      ko?: string;
-      en?: string;
-      definition_ko?: string;
-      why_it_matters_ko?: string;
-      category?: string;
-      owner?: string;
-      aliases?: string[];
-    }
-    | null;
+  const body = (await request.json().catch(() => null)) as {
+    key?: string;
+    ko?: string;
+    en?: string;
+    definition_ko?: string;
+    why_it_matters_ko?: string;
+    category?: string;
+    owner?: string;
+    aliases?: string[];
+  } | null;
   try {
     const result = await registerTermRuntime({
       key: body?.key ?? "",
@@ -175,7 +231,12 @@ export async function POST(request: Request) {
       owner: body?.owner ?? "",
       aliases: Array.isArray(body?.aliases) ? body.aliases : undefined,
     });
-    appendAudit(getDb(), { actor: auth.auth.userId, action: "glossary_register", target: result.key, now: new Date().toISOString() });
+    appendAudit(getDb(), {
+      actor: auth.auth.userId,
+      action: "glossary_register",
+      target: result.key,
+      now: new Date().toISOString(),
+    });
     return ok(result, 201);
   } catch (err) {
     if (err instanceof GlossaryWriteError) {

@@ -4,10 +4,29 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  EMPTY_ENTRIES, ENTRY_KINDS, ENTRY_SPECS, buildEntry, canAddEntry, canConfirm, confirmationView, cumulativeHeadcounts, emptyValues,
-  entriesClearConfirmation, permitStepNote, baselineErrorText, reconciliationVerdict, requirementView, rowCells, validateRationale, valuesOf, withEntry,
-  FINDING_LABEL_KEY, findingText, fmtMoney,
-  type BaselineRecord, type TrancheReconciliationView,
+  EMPTY_ENTRIES,
+  ENTRY_KINDS,
+  ENTRY_SPECS,
+  buildEntry,
+  canAddEntry,
+  canConfirm,
+  confirmationView,
+  cumulativeHeadcounts,
+  emptyValues,
+  entriesClearConfirmation,
+  permitStepNote,
+  baselineErrorText,
+  reconciliationVerdict,
+  requirementView,
+  rowCells,
+  validateRationale,
+  valuesOf,
+  withEntry,
+  FINDING_LABEL_KEY,
+  findingText,
+  fmtMoney,
+  type BaselineRecord,
+  type TrancheReconciliationView,
 } from "../../app/web-next/lib/execution-baseline-view.ts";
 
 const W = "./app/web-next";
@@ -16,16 +35,40 @@ const src = (p: string) => readFileSync(`${W}/${p}`, "utf8");
 // master catalog value (the original Korean wording, byte-identical to the pre-extraction lib).
 const koCatalog = await import("../../app/web-next/locales/ko.json");
 const koOf = (key: string): string =>
-  key.split(".").reduce<unknown>((acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined), koCatalog) as string;
-const ko = (m: { key: string | null; text: string | null }): string => (m.key ? koOf(m.key) : m.text ?? "");
+  key
+    .split(".")
+    .reduce<unknown>(
+      (acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined),
+      koCatalog,
+    ) as string;
+const ko = (m: { key: string | null; text: string | null }): string => (m.key ? koOf(m.key) : (m.text ?? ""));
 
 const rec = (over: Partial<TrancheReconciliationView> = {}): TrancheReconciliationView => ({
-  tranches: [], tranche_total: 100, tranche_currencies: ["KRW"], case: { model_id: "m", capex_total_krw_m: 100, capex_lines: 1, unit_issue: false },
-  s10_structure_recorded: true, difference: 0, matches: true, findings: [], ...over,
+  tranches: [],
+  tranche_total: 100,
+  tranche_currencies: ["KRW"],
+  case: { model_id: "m", capex_total_krw_m: 100, capex_lines: 1, unit_issue: false },
+  s10_structure_recorded: true,
+  difference: 0,
+  matches: true,
+  findings: [],
+  ...over,
 });
 const record = (confirmed: boolean): BaselineRecord => ({
-  id: "r1", recorded_by: "u1", recorded_at: "2026-10-12T00:00:00Z", entries: EMPTY_ENTRIES,
-  confirmation: confirmed ? { confirmed_by: "u2", confirmed_at: "2026-10-13T00:00:00Z", rationale: "ok", tranche_ids: [], tranche_hash: "h", open_findings: [] } : null,
+  id: "r1",
+  recorded_by: "u1",
+  recorded_at: "2026-10-12T00:00:00Z",
+  entries: EMPTY_ENTRIES,
+  confirmation: confirmed
+    ? {
+        confirmed_by: "u2",
+        confirmed_at: "2026-10-13T00:00:00Z",
+        rationale: "ok",
+        tranche_ids: [],
+        tranche_hash: "h",
+        open_findings: [],
+      }
+    : null,
 });
 
 describe("requirement / retroactive messaging", () => {
@@ -94,7 +137,10 @@ describe("entry forms mirror the server limits", () => {
   });
   test("milestone: required fields, date format, length limit", () => {
     const base = { name: "공장 건축허가", issuer: "시청", target_date: "2027-03-01", gates_ref: "", source_id: "" };
-    expect(buildEntry("permit_milestones", base)).toEqual({ ok: true, value: { name: "공장 건축허가", issuer: "시청", target_date: "2027-03-01", gates_ref: null, source_id: null } });
+    expect(buildEntry("permit_milestones", base)).toEqual({
+      ok: true,
+      value: { name: "공장 건축허가", issuer: "시청", target_date: "2027-03-01", gates_ref: null, source_id: null },
+    });
     expect(buildEntry("permit_milestones", { ...base, name: "" }).ok).toBe(false);
     expect(buildEntry("permit_milestones", { ...base, target_date: "2027-13-01" }).ok).toBe(false);
     const long = buildEntry("certification_milestones", { ...base, name: "가".repeat(201) });
@@ -104,23 +150,55 @@ describe("entry forms mirror the server limits", () => {
     if (!long.ok) expect(koOf("stages.s11.executionBaseline.errMaxLength")).toContain("자 이하여야");
   });
   test("hiring plan is aggregate only: quarter format and integer headcount", () => {
-    expect(buildEntry("hiring_plan", { role_family: "생산", quarter: "2027-Q2", headcount: "12" })).toEqual({ ok: true, value: { role_family: "생산", quarter: "2027-Q2", headcount: 12 } });
+    expect(buildEntry("hiring_plan", { role_family: "생산", quarter: "2027-Q2", headcount: "12" })).toEqual({
+      ok: true,
+      value: { role_family: "생산", quarter: "2027-Q2", headcount: 12 },
+    });
     expect(buildEntry("hiring_plan", { role_family: "생산", quarter: "2027-5", headcount: "12" }).ok).toBe(false);
     expect(buildEntry("hiring_plan", { role_family: "생산", quarter: "2027-Q2", headcount: "1.5" }).ok).toBe(false);
     expect(buildEntry("hiring_plan", { role_family: "생산", quarter: "2027-Q2", headcount: "-1" }).ok).toBe(false);
     expect(ENTRY_SPECS.hiring_plan.fields.map((f) => f.key)).toEqual(["role_family", "quarter", "headcount"]);
-    expect(cumulativeHeadcounts([{ role_family: "a", quarter: "2027-Q1", headcount: 3 }, { role_family: "b", quarter: "2027-Q2", headcount: 4 }])).toEqual([3, 7]);
+    expect(
+      cumulativeHeadcounts([
+        { role_family: "a", quarter: "2027-Q1", headcount: 3 },
+        { role_family: "b", quarter: "2027-Q2", headcount: 4 },
+      ]),
+    ).toEqual([3, 7]);
   });
   test("kpi target: metric key shape (goal: prefix allowed), finite value, due format", () => {
-    expect(buildEntry("kpi_targets", { metric_key: "goal:revenue", target_value: "10.5", unit: "", due: "2028-Q1" }).ok).toBe(true);
-    expect(buildEntry("kpi_targets", { metric_key: "Revenue", target_value: "10", unit: "", due: "2028-Q1" }).ok).toBe(false);
-    expect(buildEntry("kpi_targets", { metric_key: "revenue", target_value: "", unit: "", due: "2028-Q1" }).ok).toBe(false);
-    expect(buildEntry("kpi_targets", { metric_key: "revenue", target_value: "10", unit: "", due: "내년" }).ok).toBe(false);
+    expect(
+      buildEntry("kpi_targets", { metric_key: "goal:revenue", target_value: "10.5", unit: "", due: "2028-Q1" }).ok,
+    ).toBe(true);
+    expect(buildEntry("kpi_targets", { metric_key: "Revenue", target_value: "10", unit: "", due: "2028-Q1" }).ok).toBe(
+      false,
+    );
+    expect(buildEntry("kpi_targets", { metric_key: "revenue", target_value: "", unit: "", due: "2028-Q1" }).ok).toBe(
+      false,
+    );
+    expect(buildEntry("kpi_targets", { metric_key: "revenue", target_value: "10", unit: "", due: "내년" }).ok).toBe(
+      false,
+    );
   });
   test("incentive obligation: text required, deadline optional but dated", () => {
-    expect(buildEntry("incentive_obligations", { obligation: "고용 50명 유지", deadline: "", depends_on: "", incentive_id: "" }).ok).toBe(true);
-    expect(buildEntry("incentive_obligations", { obligation: "x", deadline: "soon", depends_on: "", incentive_id: "" }).ok).toBe(false);
-    expect(buildEntry("incentive_obligations", { obligation: "가".repeat(1001), deadline: "", depends_on: "", incentive_id: "" }).ok).toBe(false);
+    expect(
+      buildEntry("incentive_obligations", {
+        obligation: "고용 50명 유지",
+        deadline: "",
+        depends_on: "",
+        incentive_id: "",
+      }).ok,
+    ).toBe(true);
+    expect(
+      buildEntry("incentive_obligations", { obligation: "x", deadline: "soon", depends_on: "", incentive_id: "" }).ok,
+    ).toBe(false);
+    expect(
+      buildEntry("incentive_obligations", {
+        obligation: "가".repeat(1001),
+        deadline: "",
+        depends_on: "",
+        incentive_id: "",
+      }).ok,
+    ).toBe(false);
   });
   test("withEntry add / replace / remove returns new lists and never mutates", () => {
     const a = withEntry(EMPTY_ENTRIES, "hiring_plan", null, { role_family: "a", quarter: "2027-Q1", headcount: 1 });
@@ -132,9 +210,18 @@ describe("entry forms mirror the server limits", () => {
     expect(canAddEntry(EMPTY_ENTRIES, "hiring_plan")).toBe(true);
   });
   test("valuesOf round-trips a row into form values and emptyValues covers all fields", () => {
-    expect(valuesOf("kpi_targets", { metric_key: "a", target_value: 3, unit: null, due: "2028-Q1" })).toEqual({ metric_key: "a", target_value: "3", unit: "", due: "2028-Q1" });
-    expect(Object.keys(emptyValues("permit_milestones"))).toEqual(ENTRY_SPECS.permit_milestones.fields.map((f) => f.key));
-    expect(rowCells("hiring_plan", { role_family: "a", quarter: "2027-Q1", headcount: 3 }, { cumulativeHeadcount: 3 })).toEqual(["a", "2027-Q1", "3", "3"]);
+    expect(valuesOf("kpi_targets", { metric_key: "a", target_value: 3, unit: null, due: "2028-Q1" })).toEqual({
+      metric_key: "a",
+      target_value: "3",
+      unit: "",
+      due: "2028-Q1",
+    });
+    expect(Object.keys(emptyValues("permit_milestones"))).toEqual(
+      ENTRY_SPECS.permit_milestones.fields.map((f) => f.key),
+    );
+    expect(
+      rowCells("hiring_plan", { role_family: "a", quarter: "2027-Q1", headcount: 3 }, { cumulativeHeadcount: 3 }),
+    ).toEqual(["a", "2027-Q1", "3", "3"]);
   });
 });
 
@@ -148,7 +235,11 @@ describe("confirmation form and messages", () => {
     expect(canConfirm(true, "근거").allowed).toBe(true);
   });
   test("server messages win, codes fill the gaps, no raw English fallback", () => {
-    expect(baselineErrorText("invalid_request", "목표일은 YYYY-MM-DD 날짜여야 합니다.")).toEqual({ key: null, params: {}, text: "목표일은 YYYY-MM-DD 날짜여야 합니다." }); // server message passthrough (data)
+    expect(baselineErrorText("invalid_request", "목표일은 YYYY-MM-DD 날짜여야 합니다.")).toEqual({
+      key: null,
+      params: {},
+      text: "목표일은 YYYY-MM-DD 날짜여야 합니다.",
+    }); // server message passthrough (data)
     expect(ko(baselineErrorText("not_applicable_track", undefined))).toContain("PMI");
     expect(ko(baselineErrorText(undefined, undefined))).toBe("기록하지 못했습니다.");
   });
@@ -167,10 +258,16 @@ describe("component wiring (source checks)", () => {
     // informational notice (never silent null, never a form); loading stays a bare status line.
     expect(panel).toContain('status.applicability.state === "not_applicable"');
     expect(panel).toContain('data-testid="gx-not-applicable"');
-    expect(panel).toContain('적용 대상 아님');
-    const na = panel.slice(panel.indexOf('state === "not_applicable"'), panel.indexOf('if (status.requirement === "classification_conflict")'));
+    expect(panel).toContain("적용 대상 아님");
+    const na = panel.slice(
+      panel.indexOf('state === "not_applicable"'),
+      panel.indexOf('if (status.requirement === "classification_conflict")'),
+    );
     expect(na).not.toContain("<form");
-    const nc = panel.slice(panel.indexOf('state === "needs_classification"'), panel.indexOf("const rec = status.reconciliation"));
+    const nc = panel.slice(
+      panel.indexOf('state === "needs_classification"'),
+      panel.indexOf("const rec = status.reconciliation"),
+    );
     expect(nc).not.toContain("<form");
     expect(nc).toContain("NEEDS_CLASSIFICATION_KEY");
   });
@@ -196,14 +293,14 @@ describe("component wiring (source checks)", () => {
 describe("ADR-0161 review-fix wiring (source checks)", () => {
   test("policy-migration panel: shared lead hook, hash display, insider gate", () => {
     const panel = src("components/stages/PolicyMigrationPanel.tsx");
-    expect(panel).toContain('useIsProjectLead');
+    expect(panel).toContain("useIsProjectLead");
     expect(panel).toContain("pm-migration-hash");
     expect(panel).toContain("migration_note_hash");
     expect(panel).toContain("INSIDER_REQUIRED_KEY");
   });
   test("post-management panel GET maps insider_required through baselineErrorText", () => {
     const panel = src("components/stages/PostManagementPanel.tsx");
-    expect(panel).toContain('baselineErrorText((e as { code?: string } | null)?.code');
+    expect(panel).toMatch(/baselineErrorText\(\s*\(e as \{ code\?: string \} \| null\)\?\.code/);
     expect(panel).toContain('from "../../lib/execution-baseline-view.ts"');
   });
   test("baseline panel: lead-only gating, findings dialog, ack payload, withheld rows, conflict no-form", () => {
@@ -235,7 +332,11 @@ describe("ADR-0161 review-fix wiring (source checks)", () => {
 describe("findingText / fmtMoney (display only)", () => {
   test("known codes emit their catalog key (never the raw backend message)", () => {
     for (const code of Object.keys(FINDING_LABEL_KEY)) {
-      expect(findingText({ code, message: "RAW backend message (planned·released)" })).toEqual({ key: FINDING_LABEL_KEY[code], params: {}, text: null });
+      expect(findingText({ code, message: "RAW backend message (planned·released)" })).toEqual({
+        key: FINDING_LABEL_KEY[code],
+        params: {},
+        text: null,
+      });
       expect(koOf(FINDING_LABEL_KEY[code]).length).toBeGreaterThan(0);
     }
   });

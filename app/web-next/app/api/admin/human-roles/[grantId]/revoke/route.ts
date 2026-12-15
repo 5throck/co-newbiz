@@ -25,7 +25,12 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const now = new Date().toISOString();
   try {
     const row = revokeHumanRoleGrant(db, { id: grantId, revokedBy: ctx.userId, now });
-    appendAudit(db, { actor: ctx.userId, action: "grant.revoke", target: `${row.user_id}:${row.role_key}:${row.id}`, now });
+    appendAudit(db, {
+      actor: ctx.userId,
+      action: "grant.revoke",
+      target: `${row.user_id}:${row.role_key}:${row.id}`,
+      now,
+    });
     return ok(row);
   } catch (err) {
     if (err instanceof HumanRoleError) {

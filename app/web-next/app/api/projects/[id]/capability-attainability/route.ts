@@ -12,7 +12,12 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { moved, notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
-import { buildAttainabilityView, editStageOf, readRegister, sourceOpportunityOf } from "../../../../../lib/capability-attainability.ts";
+import {
+  buildAttainabilityView,
+  editStageOf,
+  readRegister,
+  sourceOpportunityOf,
+} from "../../../../../lib/capability-attainability.ts";
 import { selectedTargetId } from "../../../../../lib/dd-target.ts";
 import { buildTargetView, targetScope } from "../../../../../lib/brownfield-capability-judgement.ts";
 
@@ -26,34 +31,75 @@ function load(projectId: string) {
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  { const denied = requireBusinessActor(auth.auth, "read"); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(auth.auth, "read");
+    if (denied) return denied;
+  }
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const { db, oppId, reg } = load(id);
   const stage = editStageOf(db, id);
-  if (!oppId || !reg) return ok({ ...buildAttainabilityView(null, [], null), edit_at: stage.editAt, track: stage.track }, 200);
+  if (!oppId || !reg)
+    return ok({ ...buildAttainabilityView(null, [], null), edit_at: stage.editAt, track: stage.track }, 200);
   if (stage.editAt === "S7") {
     // Brown Field: S3 definitions plus the selected target's S7 judgement (read-only; edit at S7).
     const tid = selectedTargetId(id, db);
     const scope = tid ? targetScope(db, tid) : null;
     if (scope?.ok) {
       const v = buildTargetView(db, scope.target);
-      return ok({ ...v, edit_at: "S7", track: stage.track, selected_target: { id: scope.target.id, company_name: scope.target.company_name }, edit_href: null }, 200); // 2026-10-20: the S7 per-target judgement surface is retired — S8 points at S9 (capability-dd)
+      return ok(
+        {
+          ...v,
+          edit_at: "S7",
+          track: stage.track,
+          selected_target: { id: scope.target.id, company_name: scope.target.company_name },
+          edit_href: null,
+        },
+        200,
+      ); // 2026-10-20: the S7 per-target judgement surface is retired — S8 points at S9 (capability-dd)
     }
     // No (shortlisted) target selected yet: S3 definitions only, every judgement unjudged.
     const bare = reg.rows.map(({ attainability: _a, resolution: _r, ...r }) => ({ ...r, resolution: null }));
-    return ok({ ...buildAttainabilityView(oppId, bare, null, []), edit_at: "S7", track: stage.track, selected_target: null, edit_href: null }, 200);
+    return ok(
+      {
+        ...buildAttainabilityView(oppId, bare, null, []),
+        edit_at: "S7",
+        track: stage.track,
+        selected_target: null,
+        edit_href: null,
+      },
+      200,
+    );
   }
-  return ok({ ...buildAttainabilityView(oppId, reg.rows, reg.json === null ? null : reg.updatedAt ?? "", reg.removed), edit_at: stage.editAt, track: stage.track }, 200);
+  return ok(
+    {
+      ...buildAttainabilityView(oppId, reg.rows, reg.json === null ? null : (reg.updatedAt ?? ""), reg.removed),
+      edit_at: stage.editAt,
+      track: stage.track,
+    },
+    200,
+  );
 }
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  { const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Capability-attainability saves require the analyst role or higher." }); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(ctx, "write", {
+      viewerMessage: "Capability-attainability saves require the analyst role or higher.",
+    });
+    if (denied) return denied;
+  }
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
-  if (editStageOf(getDb(), id).editAt === "S5") return moved("Editing capability attainability has moved to S5 — edit it there (PUT /api/opportunities/{id}/capability-attainability).", "S5");
-  return moved("Editing capability attainability has moved to the S7 per-target check — edit it there (PUT /api/brownfield/targets/{targetId}/capability-judgements).", "S7");
+  if (editStageOf(getDb(), id).editAt === "S5")
+    return moved(
+      "Editing capability attainability has moved to S5 — edit it there (PUT /api/opportunities/{id}/capability-attainability).",
+      "S5",
+    );
+  return moved(
+    "Editing capability attainability has moved to the S7 per-target check — edit it there (PUT /api/brownfield/targets/{targetId}/capability-judgements).",
+    "S7",
+  );
 }

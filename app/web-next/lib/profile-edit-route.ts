@@ -13,7 +13,9 @@ export async function handleMemberProfileEdit(
 ): Promise<Response> {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Profile updates requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Profile updates requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const db = getDb();
   const member = db.query("SELECT id FROM company_group_member WHERE id = ?").get(memberId);
@@ -22,7 +24,8 @@ export async function handleMemberProfileEdit(
   if (opts.hasBody !== false) {
     try {
       const parsed = JSON.parse(await request.text()) as unknown;
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return badRequest("invalid_body", "Request body must be a JSON object.");
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+        return badRequest("invalid_body", "Request body must be a JSON object.");
       body = parsed as Record<string, unknown>;
     } catch {
       return badRequest("invalid_body", "Request body is not valid JSON.");

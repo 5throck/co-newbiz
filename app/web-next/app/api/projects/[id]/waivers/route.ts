@@ -19,7 +19,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const { id } = await params;
-if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
+  if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();
   // ADR-0157: ?target_id= selects a comparison target; omitted = the selected/legacy scope.
   const scope = scopeOrResponse(id, new URL(request.url).searchParams.get("target_id"));
@@ -44,8 +44,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // waiving instead of a hand-built clause string — the route derives clause_ref
   // from the item itself so no client-side reshaping is needed.
   const body = (await request.json().catch(() => null)) as {
-    governance_doc_id?: string; clause_ref?: string; reason?: string;
-    approver_role?: string; expires_at?: string; approved_by?: string;
+    governance_doc_id?: string;
+    clause_ref?: string;
+    reason?: string;
+    approver_role?: string;
+    expires_at?: string;
+    approved_by?: string;
     dd_item?: { checklist_id?: string; item_id?: string };
     target_id?: string;
   } | null;
@@ -55,19 +59,26 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const governanceDocId = body?.governance_doc_id?.trim();
   const ddItemId = body?.dd_item?.item_id?.trim();
   const ddChecklistId = body?.dd_item?.checklist_id?.trim();
-  const clauseRef = body?.clause_ref?.trim() ?? (ddItemId && ddChecklistId ? `${ddChecklistId} ${ddItemId}` : undefined);
+  const clauseRef =
+    body?.clause_ref?.trim() ?? (ddItemId && ddChecklistId ? `${ddChecklistId} ${ddItemId}` : undefined);
   const reason = body?.reason?.trim() || (ddItemId ? `DD 항목 ${ddChecklistId} ${ddItemId} 면제 요청` : undefined);
   const approverRole = body?.approver_role?.trim();
   const expiresAt = body?.expires_at?.trim();
   if (!governanceDocId || !clauseRef || !reason || !approverRole || !expiresAt) {
-    return badRequest("invalid_request", "governance_doc_id, clause_ref, reason, approver_role, and expires_at are all required.");
+    return badRequest(
+      "invalid_request",
+      "governance_doc_id, clause_ref, reason, approver_role, and expires_at are all required.",
+    );
   }
   const now = new Date().toISOString();
   if (Number.isNaN(Date.parse(expiresAt))) {
     return badRequest("invalid_request", "expires_at is not an ISO date.");
   }
   if (expiresAt <= now) {
-    return badRequest("invalid_request", "expires_at must be in the future — indefinite or retroactive waivers are not allowed (ADR-0036).");
+    return badRequest(
+      "invalid_request",
+      "expires_at must be in the future — indefinite or retroactive waivers are not allowed (ADR-0036).",
+    );
   }
   const db = getDb();
   if (!db.query("SELECT id FROM governance_doc WHERE id = ?").get(governanceDocId)) {
@@ -81,22 +92,29 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     )
     .get(id, governanceDocId, clauseRef, now, scope.targetId);
   if (dupe) {
-    return badRequest("duplicate_active", `An active waiver for the same clause (${dupe.id}) already exists — revoke it before re-requesting.`);
+    return badRequest(
+      "duplicate_active",
+      `An active waiver for the same clause (${dupe.id}) already exists — revoke it before re-requesting.`,
+    );
   }
   // ADR-0186 D5 + D2. Families: `waiver` (clause resolves, not_waivable, approver_role) and
   // `rationale` (ack profile on the reason). off = legacy; shadow = audited only; enforce = 422.
   const integrityCtx = { entityType: "project" as const, entityId: id, gate: "waiver_request", actor: ctx.userId };
-  const issueDenied = applyFamily("waiver", integrityCtx, () => waiverIssueFailure({ clauseRef, approverRole, db, projectId: id }));
+  const issueDenied = applyFamily("waiver", integrityCtx, () =>
+    waiverIssueFailure({ clauseRef, approverRole, db, projectId: id }),
+  );
   if (issueDenied) return issueDenied;
   // Only a client-supplied reason is judged: the defaulted dd_item reason is boilerplate built from ids.
   const reasonDenied = applyFamily("rationale", integrityCtx, () => {
     const r = validateRationale(body?.reason?.trim() ?? "", "ack");
-    return r.ok ? null : {
-      status: 422,
-      code: "rationale_insufficient",
-      message: `The waiver reason does not meet the minimum substance profile (${r.reason}); state the actual reason.`,
-      details: { field: "reason", reason: r.reason, profile: "ack" },
-    };
+    return r.ok
+      ? null
+      : {
+          status: 422,
+          code: "rationale_insufficient",
+          message: `The waiver reason does not meet the minimum substance profile (${r.reason}); state the actual reason.`,
+          details: { field: "reason", reason: r.reason, profile: "ack" },
+        };
   });
   if (reasonDenied) return reasonDenied;
   // The free-text `approved_by` body field NEVER confers authority, in any mode (boundary #2): a request
@@ -106,9 +124,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (body?.approved_by?.trim()) {
     const mode = gateIntegrityMode("waiver");
     if (mode === "enforce" && process.env.CO_NEWBIZ_WAIVER_APPROVED_BY_COMPAT === "0") {
-      return fail(400, "approved_by_removed", "approved_by is no longer accepted in the request body; a waiver is approved through POST /api/projects/:id/waivers/:waiverId/approve by an authenticated human-role holder.");
+      return fail(
+        400,
+        "approved_by_removed",
+        "approved_by is no longer accepted in the request body; a waiver is approved through POST /api/projects/:id/waivers/:waiverId/approve by an authenticated human-role holder.",
+      );
     }
-    appendAudit(db, { actor: ctx.userId, action: "waiver.approved_by_ignored", target: `${id}:${governanceDocId}`.slice(0, 200), now });
+    appendAudit(db, {
+      actor: ctx.userId,
+      action: "waiver.approved_by_ignored",
+      target: `${id}:${governanceDocId}`.slice(0, 200),
+      now,
+    });
   }
   let waiverId: string;
   try {

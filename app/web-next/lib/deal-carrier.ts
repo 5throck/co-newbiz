@@ -13,7 +13,10 @@ export interface ResolvedCarrier<P extends CarrierProcess> {
   opportunityId: string | null;
 }
 
-export async function resolveDealCarrier<P extends CarrierProcess>(get: CarrierGet, routeId: string): Promise<ResolvedCarrier<P>> {
+export async function resolveDealCarrier<P extends CarrierProcess>(
+  get: CarrierGet,
+  routeId: string,
+): Promise<ResolvedCarrier<P>> {
   const enc = encodeURIComponent(routeId);
   try {
     const r = await get<P>(`/api/opportunities/${enc}/process`);

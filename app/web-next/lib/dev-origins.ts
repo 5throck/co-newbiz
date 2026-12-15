@@ -31,7 +31,11 @@ export function parseDevOrigins(raw: string | undefined | null): ParsedDevOrigin
     let host = token.trim().replace(/^["']|["']$/g, "");
     if (!host) continue;
     const original = host;
-    host = host.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").replace(/[/?#].*$/, "").replace(/:\d+$/, "").toLowerCase();
+    host = host
+      .replace(/^[a-z][a-z0-9+.-]*:\/\//i, "")
+      .replace(/[/?#].*$/, "")
+      .replace(/:\d+$/, "")
+      .toLowerCase();
     if (!host || !HOST_RE.test(host)) {
       warnings.push(`ignored invalid ${DEV_ORIGINS_ENV_KEY} entry "${original}"`);
       continue;

@@ -15,9 +15,7 @@ import aliasData from "./ksic-aliases.json";
 
 const KSIC_CODE_RE = /^\d{2,6}$/;
 
-export type KsicParseResult =
-  | { ok: true; code: string | null }
-  | { ok: false; reason: string };
+export type KsicParseResult = { ok: true; code: string | null } | { ok: false; reason: string };
 
 export function parseKsicInput(value: string | null | undefined): KsicParseResult {
   const code = value?.trim() ?? "";
@@ -62,8 +60,7 @@ const ENTRIES: KsicEntry[] = (master.codes as KsicEntry[])
 export function searchKsic(query: string, limit = 20): KsicEntry[] {
   const q = query.trim();
   const profileFirst = (a: KsicEntry, b: KsicEntry) =>
-    Number(b.profile) - Number(a.profile) ||
-    (a.code === b.code ? 0 : a.code < b.code ? -1 : 1);
+    Number(b.profile) - Number(a.profile) || (a.code === b.code ? 0 : a.code < b.code ? -1 : 1);
   if (!q) return ENTRIES.filter((e) => e.profile).slice(0, limit);
   if (/^\d+$/.test(q)) {
     return ENTRIES.filter((e) => e.code.startsWith(q))

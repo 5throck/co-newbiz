@@ -185,7 +185,12 @@ export function BusinessTargetsPanel({ ctx }: { ctx: OurCompanyStageState }) {
           summary={<span className="section-meta">{t("sectionSummary")}</span>}
           actions={
             canAct ? (
-              <button type="button" className="btn-ghost btn-sm" aria-expanded={createOpen} onClick={() => setCreateOpen((v) => !v)}>
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                aria-expanded={createOpen}
+                onClick={() => setCreateOpen((v) => !v)}
+              >
                 {createOpen ? tc("close") : t("addButton")}
               </button>
             ) : undefined
@@ -202,7 +207,7 @@ export function BusinessTargetsPanel({ ctx }: { ctx: OurCompanyStageState }) {
           </p>
         )}
 
-        {(
+        {
           <>
             <InlineCreateForm
               open={canAct && createOpen}
@@ -211,7 +216,13 @@ export function BusinessTargetsPanel({ ctx }: { ctx: OurCompanyStageState }) {
               disabled={saving || !formValue}
               ariaLabel={t("formAria")}
             >
-              <select aria-label={t("scopeAria")} className="sizing-new-input sizing-new-input-sm" style={{ flex: "0 1 12rem" }} value={formMemberId} onChange={(e) => setFormMemberId(e.target.value)}>
+              <select
+                aria-label={t("scopeAria")}
+                className="sizing-new-input sizing-new-input-sm"
+                style={{ flex: "0 1 12rem" }}
+                value={formMemberId}
+                onChange={(e) => setFormMemberId(e.target.value)}
+              >
                 <option value="">{t("groupCommon")}</option>
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -248,7 +259,13 @@ export function BusinessTargetsPanel({ ctx }: { ctx: OurCompanyStageState }) {
                   onChange={(e) => setFormCustomLabel(e.target.value)}
                 />
               )}
-              <select aria-label={t("directionAria")} className="sizing-new-input sizing-new-input-sm" style={{ flex: "0 1 5.5rem" }} value={formDirection} onChange={(e) => setFormDirection(e.target.value as TargetDirection)}>
+              <select
+                aria-label={t("directionAria")}
+                className="sizing-new-input sizing-new-input-sm"
+                style={{ flex: "0 1 5.5rem" }}
+                value={formDirection}
+                onChange={(e) => setFormDirection(e.target.value as TargetDirection)}
+              >
                 <option value="gte">{t("directionGte")}</option>
                 <option value="lte">{t("directionLte")}</option>
               </select>
@@ -273,6 +290,8 @@ export function BusinessTargetsPanel({ ctx }: { ctx: OurCompanyStageState }) {
             ) : targets.length === 0 ? (
               <p className="text-[color:var(--muted-fg)] italic">{t("emptyTargets")}</p>
             ) : (
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+              // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
               <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
                 <table className="data-table list-table table-fixed-pct tmin-48" aria-label={t("tableAria")}>
                   <ColGroup widths={TARGETS_COL_PCT} />
@@ -280,9 +299,15 @@ export function BusinessTargetsPanel({ ctx }: { ctx: OurCompanyStageState }) {
                     <tr>
                       <th scope="col">{t("colScope")}</th>
                       <th scope="col">{t("colMetric")}</th>
-                      <th scope="col" className="col-num">{t("colTarget")}</th>
-                      <th scope="col" className="col-date">{t("colCreatedDate")}</th>
-                      <th scope="col"><span className="sr-only">{tc("actions")}</span></th>
+                      <th scope="col" className="col-num">
+                        {t("colTarget")}
+                      </th>
+                      <th scope="col" className="col-date">
+                        {t("colCreatedDate")}
+                      </th>
+                      <th scope="col">
+                        <span className="sr-only">{tc("actions")}</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -300,7 +325,9 @@ export function BusinessTargetsPanel({ ctx }: { ctx: OurCompanyStageState }) {
                           </td>
                           <td>
                             {metricDisplayName(row)}
-                            {!presetFor(row.metric_key) && <span className="section-meta">{t("customMetricSuffix")}</span>}
+                            {!presetFor(row.metric_key) && (
+                              <span className="section-meta">{t("customMetricSuffix")}</span>
+                            )}
                           </td>
                           <td className="col-num">
                             {isEditing ? (
@@ -310,7 +337,9 @@ export function BusinessTargetsPanel({ ctx }: { ctx: OurCompanyStageState }) {
                                   className="sizing-new-input sizing-new-input-sm"
                                   style={{ width: "4.5rem", minWidth: "4.5rem" }}
                                   value={editing.direction}
-                                  onChange={(e) => setEditing({ ...editing, direction: e.target.value as TargetDirection })}
+                                  onChange={(e) =>
+                                    setEditing({ ...editing, direction: e.target.value as TargetDirection })
+                                  }
                                 >
                                   <option value="gte">≥</option>
                                   <option value="lte">≤</option>
@@ -342,23 +371,29 @@ export function BusinessTargetsPanel({ ctx }: { ctx: OurCompanyStageState }) {
                           <td className="col-date">{(row.updated_at ?? row.created_at).slice(0, 10)}</td>
                           <td className="sizing-actions-cell">
                             {canAct && (
-                            <div className="actions-row">
-                              <button
-                                type="button"
-                                className="btn-ghost btn-sm"
-                                onClick={() => setEditing({ id: row.id, value: toInputText(row.target_value, unit), direction: row.direction })}
-                              >
-                                {tc("edit")}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-danger btn-sm"
-                                title={t("deleteTitle")}
-                                onClick={() => removeTarget(row)}
-                              >
-                                {tc("delete")}
-                              </button>
-                            </div>
+                              <div className="actions-row">
+                                <button
+                                  type="button"
+                                  className="btn-ghost btn-sm"
+                                  onClick={() =>
+                                    setEditing({
+                                      id: row.id,
+                                      value: toInputText(row.target_value, unit),
+                                      direction: row.direction,
+                                    })
+                                  }
+                                >
+                                  {tc("edit")}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-danger btn-sm"
+                                  title={t("deleteTitle")}
+                                  onClick={() => removeTarget(row)}
+                                >
+                                  {tc("delete")}
+                                </button>
+                              </div>
                             )}
                           </td>
                         </tr>
@@ -368,11 +403,9 @@ export function BusinessTargetsPanel({ ctx }: { ctx: OurCompanyStageState }) {
                 </table>
               </div>
             )}
-            <p className="section-meta">
-              {t("footnote")}
-            </p>
+            <p className="section-meta">{t("footnote")}</p>
           </>
-        )}
+        }
       </section>
     </>
   );

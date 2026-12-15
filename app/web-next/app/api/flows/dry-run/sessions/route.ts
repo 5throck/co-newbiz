@@ -28,11 +28,15 @@ export const GET = route(async (request: Request) => {
 export const POST = route(async (request: Request) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const guard = requireBusinessActor(auth.auth, "write", { viewerMessage: "Dry-run session creation requires the analyst role or higher." });
+  const guard = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Dry-run session creation requires the analyst role or higher.",
+  });
   if (guard) return guard;
 
   const body = (await request.json().catch(() => null)) as {
-    promptKey?: string; overrideSystem?: string | null; overrideAgentKey?: string | null;
+    promptKey?: string;
+    overrideSystem?: string | null;
+    overrideAgentKey?: string | null;
   } | null;
   if (!body?.promptKey || typeof body.promptKey !== "string") {
     return badRequest("invalid_request", "promptKey is required.");
@@ -47,7 +51,12 @@ export const POST = route(async (request: Request) => {
     const status = r.code === "unknown_prompt" || r.code === "unknown_agent" ? 400 : 422;
     return (status === 400 ? badRequest : unprocessable)(r.code, r.reason);
   }
-  appendAudit(getDb(), { actor: auth.auth.userId, action: "dry_run.session.create", target: r.session.id, now: new Date().toISOString() });
+  appendAudit(getDb(), {
+    actor: auth.auth.userId,
+    action: "dry_run.session.create",
+    target: r.session.id,
+    now: new Date().toISOString(),
+  });
   return ok({ session: r.session, estimate: r.estimate }, 201, {
     note: "세션이 생성되었습니다 — SSOT에는 반영되지 않으며, 실행은 별도 확인(비용 확인) 후 /execute 로 수행합니다.",
   });

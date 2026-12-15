@@ -24,7 +24,8 @@ export interface DelegatedPrincipal {
 const KEY = Symbol.for("co-newbiz.mcp.delegatedPrincipal");
 type Holder = { [KEY]?: AsyncLocalStorage<DelegatedPrincipal> };
 const holder = globalThis as Holder;
-const store: AsyncLocalStorage<DelegatedPrincipal> = holder[KEY] ?? (holder[KEY] = new AsyncLocalStorage<DelegatedPrincipal>());
+const store: AsyncLocalStorage<DelegatedPrincipal> = holder[KEY] ?? new AsyncLocalStorage<DelegatedPrincipal>();
+if (!holder[KEY]) holder[KEY] = store;
 
 export function runAsPrincipal<T>(principal: DelegatedPrincipal, fn: () => Promise<T>): Promise<T> {
   return store.run(principal, fn);

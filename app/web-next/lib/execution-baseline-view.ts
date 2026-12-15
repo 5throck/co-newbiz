@@ -8,27 +8,59 @@
 import { formatNumber, type Locale } from "./format.ts";
 
 /** A render string reference: catalog `key` + `params`, or raw server `text` passthrough. */
-export interface I18nText { key: string | null; params: Record<string, string>; text: string | null }
+export interface I18nText {
+  key: string | null;
+  params: Record<string, string>;
+  text: string | null;
+}
 /** Catalog-key message (resolved through `tr(key, params)` at render). */
 export const kt = (key: string, params: Record<string, string> = {}): I18nText => ({ key, params, text: null });
 /** Raw passthrough text (server message / unknown data key) — rendered verbatim. */
 export const rt = (text: string): I18nText => ({ key: null, params: {}, text });
 /** Resolve an I18nText with the ROOT translator (key+params) or pass raw text through. */
 export const resolveI18n = (m: I18nText, tr: (key: string, params?: Record<string, string>) => string): string =>
-  m.key ? tr(m.key, m.params) : m.text ?? "";
+  m.key ? tr(m.key, m.params) : (m.text ?? "");
 
 // ── Types of GET /api/projects/:id/execution-baseline ────────────────────
 
 export type BaselineApplicability = "applies" | "not_applicable" | "needs_classification";
 export type BaselineRequirement =
-  | "satisfied" | "blocking" | "recommended" | "reconfirm_required"
-  | "not_applicable" | "needs_classification" | "classification_conflict";
+  | "satisfied"
+  | "blocking"
+  | "recommended"
+  | "reconfirm_required"
+  | "not_applicable"
+  | "needs_classification"
+  | "classification_conflict";
 
-export interface Finding { code: string; message: string }
-export interface Milestone { name: string; issuer: string; target_date: string; gates_ref: string | null; source_id: string | null }
-export interface HiringRow { role_family: string; quarter: string; headcount: number }
-export interface KpiTarget { metric_key: string; target_value: number; unit: string | null; due: string }
-export interface IncentiveObligation { obligation: string; deadline: string | null; depends_on: string | null; incentive_id: string | null }
+export interface Finding {
+  code: string;
+  message: string;
+}
+export interface Milestone {
+  name: string;
+  issuer: string;
+  target_date: string;
+  gates_ref: string | null;
+  source_id: string | null;
+}
+export interface HiringRow {
+  role_family: string;
+  quarter: string;
+  headcount: number;
+}
+export interface KpiTarget {
+  metric_key: string;
+  target_value: number;
+  unit: string | null;
+  due: string;
+}
+export interface IncentiveObligation {
+  obligation: string;
+  deadline: string | null;
+  depends_on: string | null;
+  incentive_id: string | null;
+}
 export interface BaselineEntries {
   permit_milestones: Milestone[];
   certification_milestones: Milestone[];
@@ -36,17 +68,37 @@ export interface BaselineEntries {
   kpi_targets: KpiTarget[];
   incentive_obligations: IncentiveObligation[];
 }
-export interface AcknowledgedFinding { code: string; rationale: string }
+export interface AcknowledgedFinding {
+  code: string;
+  rationale: string;
+}
 export interface BaselineConfirmation {
-  confirmed_by: string; confirmed_at: string; rationale: string;
+  confirmed_by: string;
+  confirmed_at: string;
+  rationale: string;
   /** Who recorded the confirmed entries (may differ from the confirmer). */
   entries_recorded_by?: string | null;
-  tranche_ids: string[]; tranche_hash: string; open_findings: string[];
+  tranche_ids: string[];
+  tranche_hash: string;
+  open_findings: string[];
   acknowledged_findings?: AcknowledgedFinding[];
 }
-export interface BaselineRecord { id: string; recorded_by: string; recorded_at: string; entries: BaselineEntries; confirmation: BaselineConfirmation | null }
+export interface BaselineRecord {
+  id: string;
+  recorded_by: string;
+  recorded_at: string;
+  entries: BaselineEntries;
+  confirmation: BaselineConfirmation | null;
+}
 export interface TrancheRow {
-  id: string; tranche_no: number; amount: number; currency: string; release_condition: string; status: string; source_stage: string; pending_release: boolean;
+  id: string;
+  tranche_no: number;
+  amount: number;
+  currency: string;
+  release_condition: string;
+  status: string;
+  source_stage: string;
+  pending_release: boolean;
 }
 export interface TrancheReconciliationView {
   tranches: TrancheRow[];
@@ -58,9 +110,28 @@ export interface TrancheReconciliationView {
   matches: boolean;
   findings: Finding[];
 }
-export interface SourceRef { id: string; name: string; agency: string | null; status: string | null }
-export interface SourceIncentive { id: string; type: string; program_name: string | null; direction: string | null; status: string | null; application_deadline: string | null; construction_deadline: string | null }
-export interface SourceGoal { id: string; metric_key: string; label: string | null; direction: string; target_value: number }
+export interface SourceRef {
+  id: string;
+  name: string;
+  agency: string | null;
+  status: string | null;
+}
+export interface SourceIncentive {
+  id: string;
+  type: string;
+  program_name: string | null;
+  direction: string | null;
+  status: string | null;
+  application_deadline: string | null;
+  construction_deadline: string | null;
+}
+export interface SourceGoal {
+  id: string;
+  metric_key: string;
+  label: string | null;
+  direction: string;
+  target_value: number;
+}
 export interface ExecutionBaselineStatus {
   applicability: { state: BaselineApplicability; permit_step_applies: boolean; reason: string };
   requirement: BaselineRequirement;
@@ -70,7 +141,12 @@ export interface ExecutionBaselineStatus {
   /** Non-blocking warning (needs_classification, reconfirm after S11 complete, recommended). */
   warning?: string | null;
   reconciliation: TrancheReconciliationView | null;
-  sources: { permits: SourceRef[]; certifications: SourceRef[]; incentives: SourceIncentive[]; goals_reference_only: SourceGoal[] } | null;
+  sources: {
+    permits: SourceRef[];
+    certifications: SourceRef[];
+    incentives: SourceIncentive[];
+    goals_reference_only: SourceGoal[];
+  } | null;
   record: BaselineRecord | null;
   /** Latest CONFIRMED record; may be older than `record`. */
   confirmed_record?: BaselineRecord | null;
@@ -78,7 +154,13 @@ export interface ExecutionBaselineStatus {
   missing_sections?: string[];
 }
 
-export const EMPTY_ENTRIES: BaselineEntries = { permit_milestones: [], certification_milestones: [], hiring_plan: [], kpi_targets: [], incentive_obligations: [] };
+export const EMPTY_ENTRIES: BaselineEntries = {
+  permit_milestones: [],
+  certification_milestones: [],
+  hiring_plan: [],
+  kpi_targets: [],
+  incentive_obligations: [],
+};
 
 // ── Limits (mirror ENTRY_LIMITS in lib/greenfield-execution.ts) ──────────
 
@@ -106,7 +188,11 @@ export interface RequirementView {
 export function requirementView(requirement: BaselineRequirement, blocks = true): RequirementView {
   switch (requirement) {
     case "satisfied":
-      return { cls: "status-green", chip: kt("stages.s11.executionBaseline.reqSatisfiedChip"), text: kt("stages.s11.executionBaseline.reqSatisfiedText") };
+      return {
+        cls: "status-green",
+        chip: kt("stages.s11.executionBaseline.reqSatisfiedChip"),
+        text: kt("stages.s11.executionBaseline.reqSatisfiedText"),
+      };
     case "recommended":
       return {
         cls: "status-amber",
@@ -132,11 +218,23 @@ export function requirementView(requirement: BaselineRequirement, blocks = true)
             text: kt("stages.s11.executionBaseline.reqReconfirmSoftText"),
           };
     case "classification_conflict":
-      return { cls: "status-amber", chip: kt("stages.s11.executionBaseline.reqConflictChip"), text: kt("stages.s11.executionBaseline.reqConflictText") };
+      return {
+        cls: "status-amber",
+        chip: kt("stages.s11.executionBaseline.reqConflictChip"),
+        text: kt("stages.s11.executionBaseline.reqConflictText"),
+      };
     case "needs_classification":
-      return { cls: "status-not-started", chip: kt("stages.s11.executionBaseline.reqNeedsClassChip"), text: kt("stages.s11.executionBaseline.reqNeedsClassText") };
+      return {
+        cls: "status-not-started",
+        chip: kt("stages.s11.executionBaseline.reqNeedsClassChip"),
+        text: kt("stages.s11.executionBaseline.reqNeedsClassText"),
+      };
     default:
-      return { cls: "status-not-started", chip: kt("stages.s11.executionBaseline.reqNotApplicableChip"), text: kt("stages.s11.executionBaseline.reqNotApplicableText") };
+      return {
+        cls: "status-not-started",
+        chip: kt("stages.s11.executionBaseline.reqNotApplicableChip"),
+        text: kt("stages.s11.executionBaseline.reqNotApplicableText"),
+      };
   }
 }
 
@@ -156,16 +254,32 @@ export interface ConfirmationView {
  * 미확정 / 확정됨 chip. The confirmation shown is the LATEST CONFIRMED record (`confirmed`, which
  * may be older than `record`); newer entries or a changed tranche set after it downgrade the chip.
  */
-export function confirmationView(record: BaselineRecord | null, findings: Finding[], confirmed: BaselineRecord | null = null): ConfirmationView {
+export function confirmationView(
+  record: BaselineRecord | null,
+  findings: Finding[],
+  confirmed: BaselineRecord | null = null,
+): ConfirmationView {
   const source = confirmed?.confirmation ? confirmed : record;
   const c = source?.confirmation ?? null;
   const tranchesChanged = findings.some((f) => f.code === TRANCHES_CHANGED_CODE);
-  if (!c) return { cls: "status-amber", chip: kt("stages.s11.executionBaseline.confUnconfirmed"), detail: null, recordedBy: null, tranchesChanged: false, entriesNewer: false };
+  if (!c)
+    return {
+      cls: "status-amber",
+      chip: kt("stages.s11.executionBaseline.confUnconfirmed"),
+      detail: null,
+      recordedBy: null,
+      tranchesChanged: false,
+      entriesNewer: false,
+    };
   const entriesNewer = !!record && !!source && record.id !== source.id;
   const stale = tranchesChanged || entriesNewer;
   return {
     cls: stale ? "status-amber" : "status-green",
-    chip: tranchesChanged ? kt("stages.s11.executionBaseline.confTranchesChanged") : entriesNewer ? kt("stages.s11.executionBaseline.confEntriesChanged") : kt("stages.s11.executionBaseline.confConfirmed"),
+    chip: tranchesChanged
+      ? kt("stages.s11.executionBaseline.confTranchesChanged")
+      : entriesNewer
+        ? kt("stages.s11.executionBaseline.confEntriesChanged")
+        : kt("stages.s11.executionBaseline.confConfirmed"),
     detail: `${c.confirmed_by} · ${c.confirmed_at.slice(0, 10)}`,
     recordedBy: c.entries_recorded_by ?? null,
     tranchesChanged,
@@ -187,10 +301,18 @@ export interface ReconciliationVerdict {
 /** Exact match only: a difference is a finding for a human, never a pass. */
 export function reconciliationVerdict(rec: TrancheReconciliationView): ReconciliationVerdict {
   if (rec.difference === null) {
-    return { cls: "status-not-started", chip: kt("stages.s11.executionBaseline.verdictIncomparableChip"), text: kt("stages.s11.executionBaseline.verdictIncomparableText") };
+    return {
+      cls: "status-not-started",
+      chip: kt("stages.s11.executionBaseline.verdictIncomparableChip"),
+      text: kt("stages.s11.executionBaseline.verdictIncomparableText"),
+    };
   }
   if (rec.matches) {
-    return { cls: "status-green", chip: kt("stages.s11.executionBaseline.verdictMatchChip"), text: kt("stages.s11.executionBaseline.verdictMatchText") };
+    return {
+      cls: "status-green",
+      chip: kt("stages.s11.executionBaseline.verdictMatchChip"),
+      text: kt("stages.s11.executionBaseline.verdictMatchText"),
+    };
   }
   return {
     cls: "status-amber",
@@ -199,7 +321,8 @@ export function reconciliationVerdict(rec: TrancheReconciliationView): Reconcili
   };
 }
 
-export const fmtNumber = (n: number, locale: Locale | string = "ko") => formatNumber(n, locale, { maximumFractionDigits: 6 });
+export const fmtNumber = (n: number, locale: Locale | string = "ko") =>
+  formatNumber(n, locale, { maximumFractionDigits: 6 });
 
 /**
  * Display-only money format: thousand separators, at most 1 decimal for KRW (백만 KRW) and at
@@ -250,7 +373,12 @@ export function acknowledgeableFindings(findings: Finding[]): Finding[] {
   });
 }
 
-export interface AckBuild { ok: boolean; acknowledged: AcknowledgedFinding[]; missingCodes: string[]; tooLongCodes: string[] }
+export interface AckBuild {
+  ok: boolean;
+  acknowledged: AcknowledgedFinding[];
+  missingCodes: string[];
+  tooLongCodes: string[];
+}
 
 /** One required acknowledgement (1..500 chars) per open finding code; no duplicates, at most 50. */
 export function buildAcknowledgements(openCodes: string[], texts: Record<string, string>): AckBuild {
@@ -264,16 +392,37 @@ export function buildAcknowledgements(openCodes: string[], texts: Record<string,
     else if (t.length > MAX_ACK_RATIONALE_LEN) tooLongCodes.push(code);
     else acknowledged.push({ code, rationale: t });
   }
-  return { ok: missingCodes.length === 0 && tooLongCodes.length === 0 && codes.length <= MAX_ACKNOWLEDGED_FINDINGS, acknowledged, missingCodes, tooLongCodes };
+  return {
+    ok: missingCodes.length === 0 && tooLongCodes.length === 0 && codes.length <= MAX_ACKNOWLEDGED_FINDINGS,
+    acknowledged,
+    missingCodes,
+    tooLongCodes,
+  };
 }
 
 // ── Missing required sections (409 baseline_empty / GET missing_sections) ──
 
-export interface MissingSectionView { key: string; label: I18nText; anchor: string }
+export interface MissingSectionView {
+  key: string;
+  label: I18nText;
+  anchor: string;
+}
 const MISSING_SECTION: Record<string, MissingSectionView> = {
-  kpi_targets: { key: "kpi_targets", label: kt("stages.s11.executionBaseline.sectionKpiTargets"), anchor: "gx-kpi_targets" },
-  hiring_plan: { key: "hiring_plan", label: kt("stages.s11.executionBaseline.sectionHiringPlan"), anchor: "gx-hiring_plan" },
-  permit_or_certification_milestones: { key: "permit_or_certification_milestones", label: kt("stages.s11.executionBaseline.sectionPermitOrCert"), anchor: "gx-permit_milestones" },
+  kpi_targets: {
+    key: "kpi_targets",
+    label: kt("stages.s11.executionBaseline.sectionKpiTargets"),
+    anchor: "gx-kpi_targets",
+  },
+  hiring_plan: {
+    key: "hiring_plan",
+    label: kt("stages.s11.executionBaseline.sectionHiringPlan"),
+    anchor: "gx-hiring_plan",
+  },
+  permit_or_certification_milestones: {
+    key: "permit_or_certification_milestones",
+    label: kt("stages.s11.executionBaseline.sectionPermitOrCert"),
+    anchor: "gx-permit_milestones",
+  },
 };
 
 export function missingSectionViews(keys: string[] | undefined): MissingSectionView[] {
@@ -306,10 +455,23 @@ export interface EntryKindSpec {
 const EK = "stages.s11.executionBaseline";
 
 const MILESTONE_FIELDS = (kind: "permit" | "certification"): EntryField[] => [
-  { key: "name", label: kt(`${EK}.fld${kind === "permit" ? "Permit" : "Cert"}Name`), kind: "text", required: true, max: ENTRY_LIMITS.short },
+  {
+    key: "name",
+    label: kt(`${EK}.fld${kind === "permit" ? "Permit" : "Cert"}Name`),
+    kind: "text",
+    required: true,
+    max: ENTRY_LIMITS.short,
+  },
   { key: "issuer", label: kt(`${EK}.fldIssuer`), kind: "text", required: true, max: ENTRY_LIMITS.short },
   { key: "target_date", label: kt(`${EK}.fldTargetDate`), kind: "date", required: true },
-  { key: "gates_ref", label: kt(`${EK}.fldGatesRef`), kind: "text", required: false, max: ENTRY_LIMITS.short, placeholder: kt(`${EK}.fldGatesRefPlaceholder`) },
+  {
+    key: "gates_ref",
+    label: kt(`${EK}.fldGatesRef`),
+    kind: "text",
+    required: false,
+    max: ENTRY_LIMITS.short,
+    placeholder: kt(`${EK}.fldGatesRefPlaceholder`),
+  },
   { key: "source_id", label: kt(`${EK}.fldSourceId`), kind: "select", required: false },
 ];
 
@@ -336,7 +498,13 @@ export const ENTRY_SPECS: Record<EntryKind, EntryKindSpec> = {
     description: kt(`${EK}.specHiringDesc`),
     fields: [
       { key: "role_family", label: kt(`${EK}.fldRoleFamily`), kind: "text", required: true, max: 100 },
-      { key: "quarter", label: kt(`${EK}.fldQuarter`), kind: "text", required: true, placeholder: kt(`${EK}.fldQuarterPlaceholder`) },
+      {
+        key: "quarter",
+        label: kt(`${EK}.fldQuarter`),
+        kind: "text",
+        required: true,
+        placeholder: kt(`${EK}.fldQuarterPlaceholder`),
+      },
       { key: "headcount", label: kt(`${EK}.fldHeadcount`), kind: "number", required: true },
     ],
     headers: [kt(`${EK}.hdrHiring1`), kt(`${EK}.hdrHiring2`), kt(`${EK}.hdrHiring3`), kt(`${EK}.hdrHiring4`)],
@@ -347,7 +515,14 @@ export const ENTRY_SPECS: Record<EntryKind, EntryKindSpec> = {
     title: kt(`${EK}.specKpiTitle`),
     description: kt(`${EK}.specKpiDesc`),
     fields: [
-      { key: "metric_key", label: kt(`${EK}.fldMetricKey`), kind: "text", required: true, max: 80, placeholder: kt(`${EK}.fldMetricKeyPlaceholder`) },
+      {
+        key: "metric_key",
+        label: kt(`${EK}.fldMetricKey`),
+        kind: "text",
+        required: true,
+        max: 80,
+        placeholder: kt(`${EK}.fldMetricKeyPlaceholder`),
+      },
       { key: "target_value", label: kt(`${EK}.fldTargetValue`), kind: "number", required: true },
       { key: "unit", label: kt(`${EK}.fldUnit`), kind: "text", required: false, max: 20 },
       { key: "due", label: kt(`${EK}.fldDue`), kind: "text", required: true },
@@ -365,12 +540,23 @@ export const ENTRY_SPECS: Record<EntryKind, EntryKindSpec> = {
       { key: "depends_on", label: kt(`${EK}.fldDependsOn`), kind: "text", required: false, max: ENTRY_LIMITS.short },
       { key: "incentive_id", label: kt(`${EK}.fldIncentiveId`), kind: "select", required: false },
     ],
-    headers: [kt(`${EK}.hdrIncentive1`), kt(`${EK}.hdrIncentive2`), kt(`${EK}.hdrIncentive3`), kt(`${EK}.hdrIncentive4`)],
+    headers: [
+      kt(`${EK}.hdrIncentive1`),
+      kt(`${EK}.hdrIncentive2`),
+      kt(`${EK}.hdrIncentive3`),
+      kt(`${EK}.hdrIncentive4`),
+    ],
     addLabel: kt(`${EK}.specIncentiveAdd`),
   },
 };
 
-export const ENTRY_KINDS: EntryKind[] = ["permit_milestones", "certification_milestones", "hiring_plan", "kpi_targets", "incentive_obligations"];
+export const ENTRY_KINDS: EntryKind[] = [
+  "permit_milestones",
+  "certification_milestones",
+  "hiring_plan",
+  "kpi_targets",
+  "incentive_obligations",
+];
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const QUARTER_RE = /^\d{4}-Q[1-4]$/;
@@ -385,7 +571,10 @@ export type EntryValues = Record<string, string>;
 export type EntryError =
   | { kind: "required"; field: string }
   | { kind: "maxLength"; field: string; max: number }
-  | { kind: "format"; code: "target_date" | "quarter" | "headcount" | "metric_key" | "target_value" | "due" | "deadline" };
+  | {
+      kind: "format";
+      code: "target_date" | "quarter" | "headcount" | "metric_key" | "target_value" | "due" | "deadline";
+    };
 
 function text(values: EntryValues, key: string): string {
   return (values[key] ?? "").trim();
@@ -401,7 +590,10 @@ function checkLengths(kind: EntryKind, values: EntryValues): EntryError | null {
 }
 
 /** Validate and normalise one form into the entry shape the API stores. Same rules as the server parser. */
-export function buildEntry(kind: EntryKind, values: EntryValues): EntryBuild<Milestone | HiringRow | KpiTarget | IncentiveObligation> {
+export function buildEntry(
+  kind: EntryKind,
+  values: EntryValues,
+): EntryBuild<Milestone | HiringRow | KpiTarget | IncentiveObligation> {
   const lengthProblem = checkLengths(kind, values);
   if (lengthProblem) return { ok: false, error: lengthProblem };
   if (kind === "permit_milestones" || kind === "certification_milestones") {
@@ -410,8 +602,11 @@ export function buildEntry(kind: EntryKind, values: EntryValues): EntryBuild<Mil
     return {
       ok: true,
       value: {
-        name: text(values, "name"), issuer: text(values, "issuer"), target_date: date,
-        gates_ref: text(values, "gates_ref") || null, source_id: text(values, "source_id") || null,
+        name: text(values, "name"),
+        issuer: text(values, "issuer"),
+        target_date: date,
+        gates_ref: text(values, "gates_ref") || null,
+        source_id: text(values, "source_id") || null,
       },
     };
   }
@@ -436,7 +631,12 @@ export function buildEntry(kind: EntryKind, values: EntryValues): EntryBuild<Mil
   if (dl && !isDate(dl)) return { ok: false, error: { kind: "format", code: "deadline" } };
   return {
     ok: true,
-    value: { obligation: text(values, "obligation"), deadline: dl || null, depends_on: text(values, "depends_on") || null, incentive_id: text(values, "incentive_id") || null },
+    value: {
+      obligation: text(values, "obligation"),
+      deadline: dl || null,
+      depends_on: text(values, "depends_on") || null,
+      incentive_id: text(values, "incentive_id") || null,
+    },
   };
 }
 
@@ -455,7 +655,12 @@ export function emptyValues(kind: EntryKind): EntryValues {
 }
 
 /** New entries object with one list changed: add (index null), replace (index) or remove (value null). The server replaces the whole set. */
-export function withEntry(entries: BaselineEntries, kind: EntryKind, index: number | null, value: object | null): BaselineEntries {
+export function withEntry(
+  entries: BaselineEntries,
+  kind: EntryKind,
+  index: number | null,
+  value: object | null,
+): BaselineEntries {
   const list = [...(entries[kind] as object[])];
   if (value === null) {
     if (index !== null) list.splice(index, 1);
@@ -487,16 +692,18 @@ export function rowCells(
     const src = ctx.sourceLabel?.((r.source_id as string | null) ?? null);
     const gatesRef = r.gates_ref ? String(r.gates_ref) : null;
     // The "출처:" prefix is UI wording — composed catalog keys with the data as params.
-    const link: EntryCell = gatesRef && src
-      ? kt("stages.s11.executionBaseline.rowLink", { p1: gatesRef, p2: src })
-      : gatesRef
-        ? gatesRef
-        : src
-          ? kt("stages.s11.executionBaseline.rowSourceRef", { p1: src })
-          : "—";
+    const link: EntryCell =
+      gatesRef && src
+        ? kt("stages.s11.executionBaseline.rowLink", { p1: gatesRef, p2: src })
+        : gatesRef
+          ? gatesRef
+          : src
+            ? kt("stages.s11.executionBaseline.rowSourceRef", { p1: src })
+            : "—";
     return [dash(r.name), dash(r.issuer), dash(r.target_date), link];
   }
-  if (kind === "hiring_plan") return [dash(r.role_family), dash(r.quarter), dash(r.headcount), dash(ctx.cumulativeHeadcount)];
+  if (kind === "hiring_plan")
+    return [dash(r.role_family), dash(r.quarter), dash(r.headcount), dash(ctx.cumulativeHeadcount)];
   if (kind === "kpi_targets") return [dash(r.metric_key), dash(r.target_value), dash(r.unit), dash(r.due)];
   const src = ctx.sourceLabel?.((r.incentive_id as string | null) ?? null);
   return [dash(r.obligation), dash(r.deadline), dash(r.depends_on), src ?? dash(r.incentive_id)];
@@ -513,7 +720,8 @@ export function cumulativeHeadcounts(rows: HiringRow[]): number[] {
 export function validateRationale(rawInput: string): I18nText | null {
   const t = rawInput.trim();
   if (!t) return kt("stages.s11.executionBaseline.errRationaleRequired");
-  if (t.length > MAX_RATIONALE_LEN) return kt("stages.s11.executionBaseline.errRationaleMaxLength", { p1: String(MAX_RATIONALE_LEN) });
+  if (t.length > MAX_RATIONALE_LEN)
+    return kt("stages.s11.executionBaseline.errRationaleMaxLength", { p1: String(MAX_RATIONALE_LEN) });
   return null;
 }
 
@@ -558,7 +766,13 @@ export function permitStepNote(permitStepApplies: boolean): I18nText | null {
 }
 
 /** Label for a permit / certification / incentive source row in a select. */
-export function sourceOptionLabel(s: { name?: string | null; program_name?: string | null; type?: string; agency?: string | null; status?: string | null }): string {
+export function sourceOptionLabel(s: {
+  name?: string | null;
+  program_name?: string | null;
+  type?: string;
+  agency?: string | null;
+  status?: string | null;
+}): string {
   const name = s.name ?? s.program_name ?? s.type ?? "";
   return [name, s.agency, s.status].filter(Boolean).join(" · ");
 }
@@ -567,7 +781,11 @@ export function sourceOptionLabel(s: { name?: string | null; program_name?: stri
  * Whether the confirm control may run now: the project lead (analyst+ writer) with a valid
  * rationale. Per-finding acknowledgements are checked separately (buildAcknowledgements).
  */
-export function canConfirm(canAct: boolean, rationale: string, isLead = true): { allowed: boolean; reason: I18nText | null } {
+export function canConfirm(
+  canAct: boolean,
+  rationale: string,
+  isLead = true,
+): { allowed: boolean; reason: I18nText | null } {
   if (!canAct) return { allowed: false, reason: kt("stages.s11.executionBaseline.errAnalystRequired") };
   if (!isLead) return { allowed: false, reason: kt("stages.s11.executionBaseline.errLeadOnlyConfirm") };
   const problem = validateRationale(rationale);

@@ -39,13 +39,27 @@ export function isDdgEnabled(): boolean {
 export function isWebResearchConfigured(): boolean {
   if (testOverride) return testOverride.configured;
   loadRootEnvPipelineKeys();
-  return Boolean(process.env.TAVILY_API_KEY?.trim() || process.env.BRAVE_SEARCH_API_KEY?.trim() || process.env.SERPER_API_KEY?.trim()) || isDdgEnabled();
+  return (
+    Boolean(
+      process.env.TAVILY_API_KEY?.trim() ||
+        process.env.BRAVE_SEARCH_API_KEY?.trim() ||
+        process.env.SERPER_API_KEY?.trim(),
+    ) || isDdgEnabled()
+  );
 }
 
 // ── Per-provider diagnostics and circuit breaker (2026-10-14) ──
 
 export type ProviderName = "tavily" | "brave" | "serper" | "ddg" | "playwright";
-export type ProviderStatus = "ok" | "empty" | "quota_exceeded" | "blocked" | "http_error" | "no_key" | "disabled" | "unavailable";
+export type ProviderStatus =
+  | "ok"
+  | "empty"
+  | "quota_exceeded"
+  | "blocked"
+  | "http_error"
+  | "no_key"
+  | "disabled"
+  | "unavailable";
 export interface ProviderDiag {
   name: ProviderName;
   status: ProviderStatus;
@@ -54,7 +68,13 @@ export interface ProviderDiag {
   circuitOpen?: boolean;
 }
 
-const PROVIDER_LABEL: Record<ProviderName, string> = { tavily: "Tavily", brave: "Brave Search", serper: "Serper", ddg: "DuckDuckGo", playwright: "Playwright" };
+const PROVIDER_LABEL: Record<ProviderName, string> = {
+  tavily: "Tavily",
+  brave: "Brave Search",
+  serper: "Serper",
+  ddg: "DuckDuckGo",
+  playwright: "Playwright",
+};
 const CIRCUIT_MS = 10 * 60 * 1000;
 const circuits = new Map<ProviderName, { until: number; status: ProviderStatus; http?: number }>();
 let nowFn: () => number = () => Date.now();
@@ -66,13 +86,20 @@ export function resetWebResearchStateForTests(): void {
   nowFn = () => Date.now();
   providerOverride = null;
 }
-export function setWebResearchClockForTests(fn: (() => number) | null): void { nowFn = fn ?? (() => Date.now()); }
-export function setWebProvidersForTests(list: SearchProvider[] | null): void { providerOverride = list; }
+export function setWebResearchClockForTests(fn: (() => number) | null): void {
+  nowFn = fn ?? (() => Date.now());
+}
+export function setWebProvidersForTests(list: SearchProvider[] | null): void {
+  providerOverride = list;
+}
 
 export function isProviderCircuitOpen(name: ProviderName, at: number = nowFn()): boolean {
   const c = circuits.get(name);
   if (!c) return false;
-  if (at >= c.until) { circuits.delete(name); return false; }
+  if (at >= c.until) {
+    circuits.delete(name);
+    return false;
+  }
   return true;
 }
 function openCircuit(name: ProviderName, status: ProviderStatus, http?: number): void {
@@ -99,16 +126,32 @@ export function providerFailureCauses(providers: ProviderDiag[]): string[] {
 }
 /** No provider could serve and at least one failed (so "no results" is really "search unavailable"). */
 export function allProvidersUnavailable(providers: ProviderDiag[]): boolean {
-  return providers.length > 0 && providers.some((p) => isProviderFailure(p.status)) && !providers.some((p) => p.status === "ok" || p.status === "empty");
+  return (
+    providers.length > 0 &&
+    providers.some((p) => isProviderFailure(p.status)) &&
+    !providers.some((p) => p.status === "ok" || p.status === "empty")
+  );
 }
 export const SEARCH_KEY_ACTION = "Tavily 한도 확인 또는 다른 검색 키 설정(BRAVE_SEARCH_API_KEY, SERPER_API_KEY)";
 
-const STATUS_RANK: Record<ProviderStatus, number> = { ok: 0, empty: 1, no_key: 2, disabled: 2, http_error: 3, unavailable: 3, blocked: 4, quota_exceeded: 5 };
+const STATUS_RANK: Record<ProviderStatus, number> = {
+  ok: 0,
+  empty: 1,
+  no_key: 2,
+  disabled: 2,
+  http_error: 3,
+  unavailable: 3,
+  blocked: 4,
+  quota_exceeded: 5,
+};
 /** Merge diagnostics from several calls: ok wins, otherwise the most severe failure is kept. */
 export function mergeProviderDiags(into: ProviderDiag[], more: ProviderDiag[]): ProviderDiag[] {
   for (const d of more) {
     const i = into.findIndex((x) => x.name === d.name);
-    if (i < 0) { into.push({ ...d }); continue; }
+    if (i < 0) {
+      into.push({ ...d });
+      continue;
+    }
     const cur = into[i];
     if (cur.status === "ok") continue;
     if (d.status === "ok" || STATUS_RANK[d.status] > STATUS_RANK[cur.status]) into[i] = { ...d };
@@ -116,7 +159,11 @@ export function mergeProviderDiags(into: ProviderDiag[], more: ProviderDiag[]): 
   return into;
 }
 
-interface ProviderOutcome { sources: WebSource[]; status: ProviderStatus; http?: number }
+interface ProviderOutcome {
+  sources: WebSource[];
+  status: ProviderStatus;
+  http?: number;
+}
 export interface SearchProvider {
   name: ProviderName;
   /** "no_key" / "disabled" when it cannot run at all, otherwise null. */
@@ -126,29 +173,48 @@ export interface SearchProvider {
   searchMany?(queries: string[], maxResults: number): Promise<ProviderOutcome>;
 }
 
-const failFor = (status: number): ProviderStatus => (status === 432 || status === 429 || status === 402 ? "quota_exceeded" : "http_error");
+const failFor = (status: number): ProviderStatus =>
+  status === 432 || status === 429 || status === 402 ? "quota_exceeded" : "http_error";
 
 const tavilyProvider: SearchProvider = {
   name: "tavily",
-  unavailable: () => { loadRootEnvPipelineKeys(); return process.env.TAVILY_API_KEY?.trim() ? null : "no_key"; },
+  unavailable: () => {
+    loadRootEnvPipelineKeys();
+    return process.env.TAVILY_API_KEY?.trim() ? null : "no_key";
+  },
   async search(query, maxResults) {
     const r = await tavilySearchDetailed(query, { maxResults });
-    return { sources: r.sources, status: r.quotaExceeded ? "quota_exceeded" : r.sources.length ? "ok" : r.httpStatus ? "http_error" : "empty", http: r.quotaExceeded ? 432 : r.httpStatus };
+    return {
+      sources: r.sources,
+      status: r.quotaExceeded ? "quota_exceeded" : r.sources.length ? "ok" : r.httpStatus ? "http_error" : "empty",
+      http: r.quotaExceeded ? 432 : r.httpStatus,
+    };
   },
 };
 
 const braveProvider: SearchProvider = {
   name: "brave",
-  unavailable: () => { loadRootEnvPipelineKeys(); return process.env.BRAVE_SEARCH_API_KEY?.trim() ? null : "no_key"; },
+  unavailable: () => {
+    loadRootEnvPipelineKeys();
+    return process.env.BRAVE_SEARCH_API_KEY?.trim() ? null : "no_key";
+  },
   async search(query, maxResults) {
     const key = process.env.BRAVE_SEARCH_API_KEY?.trim() ?? "";
     try {
-      const res = await fetch(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${maxResults}`, {
-        headers: { Accept: "application/json", "X-Subscription-Token": key }, signal: AbortSignal.timeout(15_000),
-      });
+      const res = await fetch(
+        `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${maxResults}`,
+        {
+          headers: { Accept: "application/json", "X-Subscription-Token": key },
+          signal: AbortSignal.timeout(15_000),
+        },
+      );
       if (!res.ok) return { sources: [], status: failFor(res.status), http: res.status };
-      const json = (await res.json()) as { web?: { results?: Array<{ title?: string; url?: string; description?: string }> } };
-      const sources = (json.web?.results ?? []).filter((r) => r.url).map((r) => ({ title: r.title ?? r.url!, url: r.url!, snippet: (r.description ?? "").slice(0, 400) }));
+      const json = (await res.json()) as {
+        web?: { results?: Array<{ title?: string; url?: string; description?: string }> };
+      };
+      const sources = (json.web?.results ?? [])
+        .filter((r) => r.url)
+        .map((r) => ({ title: r.title ?? r.url!, url: r.url!, snippet: (r.description ?? "").slice(0, 400) }));
       return { sources, status: sources.length ? "ok" : "empty" };
     } catch (err) {
       console.error("brave search failed:", err instanceof Error ? err.message : err);
@@ -159,17 +225,24 @@ const braveProvider: SearchProvider = {
 
 const serperProvider: SearchProvider = {
   name: "serper",
-  unavailable: () => { loadRootEnvPipelineKeys(); return process.env.SERPER_API_KEY?.trim() ? null : "no_key"; },
+  unavailable: () => {
+    loadRootEnvPipelineKeys();
+    return process.env.SERPER_API_KEY?.trim() ? null : "no_key";
+  },
   async search(query, maxResults) {
     const key = process.env.SERPER_API_KEY?.trim() ?? "";
     try {
       const res = await fetch("https://google.serper.dev/search", {
-        method: "POST", headers: { "content-type": "application/json", "X-API-KEY": key },
-        body: JSON.stringify({ q: query, num: maxResults, gl: "kr", hl: "ko" }), signal: AbortSignal.timeout(15_000),
+        method: "POST",
+        headers: { "content-type": "application/json", "X-API-KEY": key },
+        body: JSON.stringify({ q: query, num: maxResults, gl: "kr", hl: "ko" }),
+        signal: AbortSignal.timeout(15_000),
       });
       if (!res.ok) return { sources: [], status: failFor(res.status), http: res.status };
       const json = (await res.json()) as { organic?: Array<{ title?: string; link?: string; snippet?: string }> };
-      const sources = (json.organic ?? []).filter((r) => r.link).map((r) => ({ title: r.title ?? r.link!, url: r.link!, snippet: (r.snippet ?? "").slice(0, 400) }));
+      const sources = (json.organic ?? [])
+        .filter((r) => r.link)
+        .map((r) => ({ title: r.title ?? r.link!, url: r.link!, snippet: (r.snippet ?? "").slice(0, 400) }));
       return { sources, status: sources.length ? "ok" : "empty" };
     } catch (err) {
       console.error("serper search failed:", err instanceof Error ? err.message : err);
@@ -263,7 +336,13 @@ export async function tavilySearch(query: string, opts: { maxResults?: number } 
  * 실제 출처 URL을 복원한다. 광고·내부 링크(http(s) 외)는 버린다. */
 export function parseDdgResults(html: string, limit = 10): WebSource[] {
   const decodeEntities = (s: string) =>
-    s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&nbsp;/g, " ");
+    s
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#x27;|&#39;/g, "'")
+      .replace(/&nbsp;/g, " ");
   const stripTags = (s: string) => s.replace(/<[^>]*>/g, "");
   const links = [...html.matchAll(/<a[^>]+class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
   const snippets = [...html.matchAll(/<a[^>]+class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/a>/g)];
@@ -281,7 +360,9 @@ export function parseDdgResults(html: string, limit = 10): WebSource[] {
       // 상대 경로 등 파싱 불가한 href — 원문을 남기고 https 필터에서 걸러진다.
     }
     if (!/^https?:\/\//.test(url)) continue;
-    const snippet = snippets[i] ? stripTags(decodeEntities(snippets[i][1])).replace(/\s+/g, " ").trim().slice(0, 400) : "";
+    const snippet = snippets[i]
+      ? stripTags(decodeEntities(snippets[i][1])).replace(/\s+/g, " ").trim().slice(0, 400)
+      : "";
     out.push({ title, url, snippet });
   }
   return out;
@@ -296,7 +377,14 @@ export function isDdgChallengePage(html: string, status = 200): boolean {
 
 /** Parser for the lite endpoint (table layout, `result-link` anchors, `result-snippet` cells). Attribute order is not assumed. */
 export function parseDdgLiteResults(html: string, limit = 10): WebSource[] {
-  const strip = (x: string) => x.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, " ").trim();
+  const strip = (x: string) =>
+    x
+      .replace(/<[^>]*>/g, "")
+      .replace(/&amp;/g, "&")
+      .replace(/&quot;/g, '"')
+      .replace(/&#x27;|&#39;/g, "'")
+      .replace(/\s+/g, " ")
+      .trim();
   const anchors = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].filter((m) => /result-link/.test(m[1]));
   const snippets = [...html.matchAll(/<td[^>]*class=['"][^'"]*result-snippet[^'"]*['"][^>]*>([\s\S]*?)<\/td>/g)];
   const out: WebSource[] = [];
@@ -307,7 +395,9 @@ export function parseDdgLiteResults(html: string, limit = 10): WebSource[] {
     try {
       const u = new URL(url.startsWith("//") ? `https:${url}` : url);
       url = u.searchParams.get("uddg") ?? u.toString();
-    } catch { /* unparsable href is dropped by the http filter below */ }
+    } catch {
+      /* unparsable href is dropped by the http filter below */
+    }
     const title = strip(anchors[i][2]);
     if (!title || !/^https?:\/\//.test(url)) continue;
     out.push({ title, url, snippet: snippets[i] ? strip(snippets[i][1]).slice(0, 400) : "" });
@@ -315,7 +405,8 @@ export function parseDdgLiteResults(html: string, limit = 10): WebSource[] {
   return out;
 }
 
-const DDG_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+const DDG_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
 async function ddgSearchDetailed(query: string, opts: { maxResults?: number } = {}): Promise<ProviderOutcome> {
   const max = opts.maxResults ?? 5;
@@ -344,7 +435,11 @@ async function ddgSearchDetailed(query: string, opts: { maxResults?: number } = 
   try {
     const res = await fetch("https://lite.duckduckgo.com/lite/", {
       method: "POST",
-      headers: { "User-Agent": DDG_UA, "Accept-Language": "ko,en;q=0.8", "content-type": "application/x-www-form-urlencoded" },
+      headers: {
+        "User-Agent": DDG_UA,
+        "Accept-Language": "ko,en;q=0.8",
+        "content-type": "application/x-www-form-urlencoded",
+      },
       body: `q=${encodeURIComponent(query)}`,
       signal: AbortSignal.timeout(15_000),
     });
@@ -368,7 +463,11 @@ interface ResearchSourcesDetailed {
 }
 
 /** Run every query through one provider; the first quota/blocked answer stops the remaining queries. */
-async function runProvider(p: SearchProvider, queries: string[], maxQueries?: number): Promise<{ sources: WebSource[]; diag: ProviderDiag }> {
+async function runProvider(
+  p: SearchProvider,
+  queries: string[],
+  maxQueries?: number,
+): Promise<{ sources: WebSource[]; diag: ProviderDiag }> {
   const sources: WebSource[] = [];
   let worst = "empty" as ProviderStatus;
   let http: number | undefined;
@@ -376,7 +475,10 @@ async function runProvider(p: SearchProvider, queries: string[], maxQueries?: nu
   const note = (o: ProviderOutcome) => {
     for (const s of o.sources) sources.push(s);
     if (o.status === "ok") anyOk = true;
-    else if (STATUS_RANK[o.status] > STATUS_RANK[worst]) { worst = o.status; http = o.http; }
+    else if (STATUS_RANK[o.status] > STATUS_RANK[worst]) {
+      worst = o.status;
+      http = o.http;
+    }
   };
   if (p.searchMany) {
     note(await p.searchMany(queries.slice(0, maxQueries ?? queries.length), 8));
@@ -407,7 +509,11 @@ export interface ResearchOptions {
 }
 const PLAYWRIGHT_MIN_REMAINING_MS = 8_000;
 
-export async function researchSourcesDetailed(queries: string[], limit = 10, opts: ResearchOptions = {}): Promise<ResearchSourcesDetailed> {
+export async function researchSourcesDetailed(
+  queries: string[],
+  limit = 10,
+  opts: ResearchOptions = {},
+): Promise<ResearchSourcesDetailed> {
   if (testOverride) return { sources: testOverride.sources.slice(0, limit), quotaExceeded: false, providers: [] };
   const seen = new Set<string>();
   const merged: WebSource[] = [];
@@ -415,10 +521,18 @@ export async function researchSourcesDetailed(queries: string[], limit = 10, opt
   let quotaExceeded = false;
   for (const p of providerChain(opts.playwright === true)) {
     const off = p.unavailable();
-    if (off) { providers.push({ name: p.name, status: off }); continue; }
+    if (off) {
+      providers.push({ name: p.name, status: off });
+      continue;
+    }
     if (isProviderCircuitOpen(p.name)) {
       const c = circuits.get(p.name)!;
-      providers.push({ name: p.name, status: c.status, ...(c.http !== undefined ? { http: c.http } : {}), circuitOpen: true });
+      providers.push({
+        name: p.name,
+        status: c.status,
+        ...(c.http !== undefined ? { http: c.http } : {}),
+        circuitOpen: true,
+      });
       if (c.status === "quota_exceeded") quotaExceeded = true;
       continue;
     }
@@ -426,8 +540,13 @@ export async function researchSourcesDetailed(queries: string[], limit = 10, opt
       // Last resort: only when nothing was found and there is time left for a browser session.
       if (merged.length > 0) continue;
       if (opts.deadlineAt !== undefined && opts.deadlineAt - nowFn() < PLAYWRIGHT_MIN_REMAINING_MS) continue;
-    } else if (merged.length > 0 && !quotaExceeded) { continue; }
-    if (p.name === "ddg") console.info(`[web-research] ddg fallback engaged — ${queries.length} query(ies), quotaExceeded=${quotaExceeded}`);
+    } else if (merged.length > 0 && !quotaExceeded) {
+      continue;
+    }
+    if (p.name === "ddg")
+      console.info(
+        `[web-research] ddg fallback engaged — ${queries.length} query(ies), quotaExceeded=${quotaExceeded}`,
+      );
     const r = await runProvider(p, queries, p.name === "playwright" ? (opts.playwrightQueries ?? 1) : undefined);
     providers.push(r.diag);
     if (r.diag.status === "quota_exceeded") quotaExceeded = true;

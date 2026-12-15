@@ -14,9 +14,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ comp
   if (denied) return denied;
   const { companyId } = await params;
   const db = getDb();
-  const company = db.query("SELECT id, name_ko, dart_corp_code FROM md_company WHERE id = ?").get(companyId) as
-    | { id: string; name_ko: string; dart_corp_code: string | null }
-    | null;
+  const company = db.query("SELECT id, name_ko, dart_corp_code FROM md_company WHERE id = ?").get(companyId) as {
+    id: string;
+    name_ko: string;
+    dart_corp_code: string | null;
+  } | null;
   if (!company) return notFound();
 
   const versions = db
@@ -31,7 +33,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ comp
   // 분석을 명시적으로 실행하기 전까지는 job도 version도 없다 — 이 경우
   // "in_progress"가 아니라 "not_started"로 구분해 폴링 루프를 막는다.
   const job = getProfileJobStatus({ kind: "company", id: companyId });
-  const status = profile ? "completed" : job?.status === "failed" ? "failed" : job?.status === "running" ? "in_progress" : "not_started";
+  const status = profile
+    ? "completed"
+    : job?.status === "failed"
+      ? "failed"
+      : job?.status === "running"
+        ? "in_progress"
+        : "not_started";
 
   return ok(
     {

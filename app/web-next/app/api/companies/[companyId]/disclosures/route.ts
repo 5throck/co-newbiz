@@ -21,7 +21,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ comp
     | undefined;
   if (!company) return notFound();
   if (!company.dart_corp_code) {
-    return ok({ company: { id: company.id, name_ko: company.name_ko }, dart_linked: false, presets: DISCLOSURE_PRESETS, disclosures: [] }, 200, { count: 0 });
+    return ok(
+      {
+        company: { id: company.id, name_ko: company.name_ko },
+        dart_linked: false,
+        presets: DISCLOSURE_PRESETS,
+        disclosures: [],
+      },
+      200,
+      { count: 0 },
+    );
   }
   const url = new URL(request.url);
   const presetParam = url.searchParams.get("preset") ?? "recent";

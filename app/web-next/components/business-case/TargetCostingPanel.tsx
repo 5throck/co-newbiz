@@ -12,7 +12,12 @@ import { formatPct } from "../../lib/format.ts";
 import { Button, ParamTable } from "../ui.tsx";
 import { useTranslations } from "next-intl";
 import { runExclusive } from "../../lib/submit-guard.ts";
-import { IDEMPOTENCY_HEADER, createIdempotencySlot, outcomeOfSuccess, shouldSettleAfterFailure } from "../../lib/idempotency-key.ts";
+import {
+  IDEMPOTENCY_HEADER,
+  createIdempotencySlot,
+  outcomeOfSuccess,
+  shouldSettleAfterFailure,
+} from "../../lib/idempotency-key.ts";
 
 interface PriceProposal {
   unit_price: number;
@@ -47,13 +52,16 @@ interface GapAnalysis {
   created_at: string;
 }
 
-const won = (v: number, t: TranslatorFn): string => t("p1Krw", { p1: v.toLocaleString(undefined, { maximumFractionDigits: 1 }) });
+const won = (v: number, t: TranslatorFn): string =>
+  t("p1Krw", { p1: v.toLocaleString(undefined, { maximumFractionDigits: 1 }) });
 // target_margin and gap_ratio are ratios (lib/target-costing.ts: "target_margin
 // must be in the [0, 1) range"); two decimals come from lib/format.ts, and a
 // non-finite gap (allowable cost = 0) renders as an em dash, not "Infinity%".
 const pct = (v: number): string => formatPct(v);
 
-export function TargetCostingPanel({ projectId }: { projectId: string }) {const t = useTranslations("stages.s8.targetCostingPanel"); const tc = useTranslations("common");
+export function TargetCostingPanel({ projectId }: { projectId: string }) {
+  const t = useTranslations("stages.s8.targetCostingPanel");
+  const tc = useTranslations("common");
   const [latest, setLatest] = useState<GapAnalysis | null>(null);
   const [threshold, setThreshold] = useState(0.1);
   const [marketPrice, setMarketPrice] = useState("");
@@ -66,7 +74,9 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saveFeedback, setSaveFeedback] = useState<{ kind: "error" | "success"; text: string; seq: number } | null>(null);
+  const [saveFeedback, setSaveFeedback] = useState<{ kind: "error" | "success"; text: string; seq: number } | null>(
+    null,
+  );
   const saveKeyRef = useRef(createIdempotencySlot());
   const savingRef = useRef(false);
   const saveSeqRef = useRef(0);
@@ -90,7 +100,10 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
 
   // Some browsers drop focus to <body> when a focused button becomes disabled; restore it once the request settles.
   useEffect(() => {
-    if (saving) { saveWasPendingRef.current = true; return; }
+    if (saving) {
+      saveWasPendingRef.current = true;
+      return;
+    }
     if (!saveWasPendingRef.current) return;
     saveWasPendingRef.current = false;
     if (document.activeElement === document.body) {
@@ -104,10 +117,14 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
   }
 
   // live preview of the gap for the values being typed
-  const allowable = Number.isFinite(Number(marketPrice)) && marketPrice !== "" ? Number(marketPrice) * (1 - Number(targetMargin || 0)) : null;
-  const gapPreview = allowable !== null && estimatedUnitCost !== "" && Number.isFinite(Number(estimatedUnitCost))
-    ? Number(estimatedUnitCost) - allowable
-    : null;
+  const allowable =
+    Number.isFinite(Number(marketPrice)) && marketPrice !== ""
+      ? Number(marketPrice) * (1 - Number(targetMargin || 0))
+      : null;
+  const gapPreview =
+    allowable !== null && estimatedUnitCost !== "" && Number.isFinite(Number(estimatedUnitCost))
+      ? Number(estimatedUnitCost) - allowable
+      : null;
   const gapRatioPreview = gapPreview !== null && allowable ? gapPreview / allowable : null;
 
   async function fetchDraft() {
@@ -139,7 +156,9 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
       quote: p.quote,
       searched_at: new Date().toISOString(),
     });
-    setMessage(t("filledInPriceP1P2", { p1: p.unit_price.toLocaleString(), p2: p.currency, p3: p.unit, p4: p.source_name }));
+    setMessage(
+      t("filledInPriceP1P2", { p1: p.unit_price.toLocaleString(), p2: p.currency, p3: p.unit, p4: p.source_name }),
+    );
   }
 
   async function submit(e: React.FormEvent) {
@@ -159,7 +178,10 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
           market_price: Number(marketPrice),
           target_margin: Number(targetMargin),
           estimated_unit_cost: Number(estimatedUnitCost),
-          levers: levers.split(",").map((l) => l.trim()).filter((l) => l !== ""),
+          levers: levers
+            .split(",")
+            .map((l) => l.trim())
+            .filter((l) => l !== ""),
           source: chosenEvidence ? "peer_benchmark" : "user",
           price_evidence: chosenEvidence ?? undefined,
           rationale: chosenEvidence ? `${chosenEvidence.source_url ?? ""}` : undefined,
@@ -195,18 +217,24 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
 
   return (
     <>
-      {error && <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-2">✕ {error}</p>}
+      {error && (
+        <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-2">
+          ✕ {error}
+        </p>
+      )}
       {message && <p className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)] mb-2">✓ {message}</p>}
 
       <section className="market-section sizing-step" aria-label={t("latestTargetCostingAnalysis")}>
         <h3 className="sizing-step-title">
           {t("targetCostingGapAnalysis")}
-          <span className="status-chip status-info">{t("threshold")}{formatPct(threshold, { suffix: "" })}{t("downsideOpexReflectedWhenExceeded")}</span>
+          <span className="status-chip status-info">
+            {t("threshold")}
+            {formatPct(threshold, { suffix: "" })}
+            {t("downsideOpexReflectedWhenExceeded")}
+          </span>
         </h3>
         {!latest ? (
-          <p className="text-sm text-[color:var(--muted-fg)]">
-            {t("noAnalysisRecordYetEnter")}
-          </p>
+          <p className="text-sm text-[color:var(--muted-fg)]">{t("noAnalysisRecordYetEnter")}</p>
         ) : (
           <>
             <ParamTable
@@ -226,11 +254,16 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
                     </span>
                   ),
                 },
-                { label: tc("source"), value: latest.source === "peer_benchmark" ? t("peerBenchmark") : t("userInput") },
+                {
+                  label: tc("source"),
+                  value: latest.source === "peer_benchmark" ? t("peerBenchmark") : t("userInput"),
+                },
               ]}
             />
             {latest.levers.length > 0 && (
-              <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-2">{t("downsizingPlan")} {latest.levers.join(" · ")}</p>
+              <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-2">
+                {t("downsizingPlan")} {latest.levers.join(" · ")}
+              </p>
             )}
             {latest.thresholdExceeded && (
               <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-2">
@@ -255,14 +288,25 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
           {draft && draft.proposals.length > 0 && (
             <div className="grid gap-2">
               {draft.proposals.map((p, i) => (
-                <div key={`${p.source_url}-${p.unit_price}`} className="grid gap-1 border rounded p-2 text-sm" style={{ borderColor: "var(--border)" }}>
+                <div
+                  key={`${p.source_url}-${p.unit_price}`}
+                  className="grid gap-1 border rounded p-2 text-sm"
+                  style={{ borderColor: "var(--border)" }}
+                >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold tabular-nums">{p.unit_price.toLocaleString()} {p.currency}/{p.unit}</span>
-                    <Button type="button" size="sm" onClick={() => useProposal(p)}>{t("useThisPrice")}</Button>
+                    <span className="font-semibold tabular-nums">
+                      {p.unit_price.toLocaleString()} {p.currency}/{p.unit}
+                    </span>
+                    <Button type="button" size="sm" onClick={() => useProposal(p)}>
+                      {t("useThisPrice")}
+                    </Button>
                   </div>
                   <div className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
-                    <a href={p.source_url} target="_blank" rel="noreferrer" className="underline">{p.source_name}</a>
-                    {t("confidence")}{p.confidence}
+                    <a href={p.source_url} target="_blank" rel="noreferrer" className="underline">
+                      {p.source_name}
+                    </a>
+                    {t("confidence")}
+                    {p.confidence}
                   </div>
                   {p.quote && <div className="text-[length:var(--fs-caption)]">"{p.quote.slice(0, 160)}"</div>}
                   <span className="sr-only">{i}</span>
@@ -271,28 +315,80 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {const 
             </div>
           )}
           <div className="grid gap-2 md:grid-cols-2">
-            <label className="grid gap-1 text-sm">{t("marketPriceKrwEa")}<input className="form-input" value={marketPrice} onChange={(e) => setMarketPrice(e.target.value)} placeholder="12000" /></label>
-            <label className="grid gap-1 text-sm">{t("targetMarginRatioEG")}<input className="form-input" value={targetMargin} onChange={(e) => setTargetMargin(e.target.value)} placeholder="0.15" /></label>
-            <label className="grid gap-1 text-sm">{t("estimatedUnitCostKrwEa")}<input className="form-input" value={estimatedUnitCost} onChange={(e) => setEstimatedUnitCost(e.target.value)} placeholder="11800" /></label>
-            <label className="grid gap-1 text-sm">{tc("source")}<select className="form-input" value={"user"} onChange={() => undefined}><option value="user">{t("userInput2")}</option></select></label>
+            <label className="grid gap-1 text-sm">
+              {t("marketPriceKrwEa")}
+              <input
+                className="form-input"
+                value={marketPrice}
+                onChange={(e) => setMarketPrice(e.target.value)}
+                placeholder="12000"
+              />
+            </label>
+            <label className="grid gap-1 text-sm">
+              {t("targetMarginRatioEG")}
+              <input
+                className="form-input"
+                value={targetMargin}
+                onChange={(e) => setTargetMargin(e.target.value)}
+                placeholder="0.15"
+              />
+            </label>
+            <label className="grid gap-1 text-sm">
+              {t("estimatedUnitCostKrwEa")}
+              <input
+                className="form-input"
+                value={estimatedUnitCost}
+                onChange={(e) => setEstimatedUnitCost(e.target.value)}
+                placeholder="11800"
+              />
+            </label>
+            <label className="grid gap-1 text-sm">
+              {tc("source")}
+              <select className="form-input" value={"user"} onChange={() => undefined}>
+                <option value="user">{t("userInput2")}</option>
+              </select>
+            </label>
           </div>
-          <label className="grid gap-1 text-sm">{t("downsizingPlanCommaSeparatedOptional")}<input className="form-input" value={levers} onChange={(e) => setLevers(e.target.value)} placeholder={t("sourcingPriceNegotiation")} /></label>
+          <label className="grid gap-1 text-sm">
+            {t("downsizingPlanCommaSeparatedOptional")}
+            <input
+              className="form-input"
+              value={levers}
+              onChange={(e) => setLevers(e.target.value)}
+              placeholder={t("sourcingPriceNegotiation")}
+            />
+          </label>
           {gapRatioPreview !== null && (
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
               {t("previewAllowedCost")} {won(allowable!, t)} {t("gap")} {won(gapPreview!, t)} ({pct(gapRatioPreview)})
             </p>
           )}
-          <Button id="target-costing-save" variant="primary" className="justify-self-start" type="submit" disabled={saving} aria-describedby="target-costing-save-feedback">
+          <Button
+            id="target-costing-save"
+            variant="primary"
+            className="justify-self-start"
+            type="submit"
+            disabled={saving}
+            aria-describedby="target-costing-save-feedback"
+          >
             {saving ? tc("saving") : t("saveGapAnalysis")}
           </Button>
           <div id="target-costing-save-feedback" role="status" aria-live="polite" aria-atomic="true">
             {saving && <span className="sr-only">{tc("savingPolite")}</span>}
             {!saving && saveFeedback?.kind === "success" && (
-              <p key={saveFeedback.seq} className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)]">✓ {saveFeedback.text}</p>
+              <p key={saveFeedback.seq} className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)]">
+                ✓ {saveFeedback.text}
+              </p>
             )}
           </div>
           {!saving && saveFeedback?.kind === "error" && (
-            <p key={saveFeedback.seq} role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)]">✕ {saveFeedback.text}</p>
+            <p
+              key={saveFeedback.seq}
+              role="alert"
+              className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)]"
+            >
+              ✕ {saveFeedback.text}
+            </p>
           )}
           <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
             {t("gapEstimatedUnitCostAllowed")}

@@ -14,7 +14,10 @@ export function useS10Subtitle(isGf: boolean, isBu: boolean): string {
   const t = useTranslations("stages.s10.stage");
   const tc = useTranslations("common");
   return isGf
-    ? t("s10P1P2ReviewFunding", { p1: tr(GF_HEADING_KEY.s10Stage), p2: isBu ? tc("newDivisionForm") : tc("establishedEntityForm") })
+    ? t("s10P1P2ReviewFunding", {
+        p1: tr(GF_HEADING_KEY.s10Stage),
+        p2: isBu ? tc("newDivisionForm") : tc("establishedEntityForm"),
+      })
     : t("s10InvestmentStructureDesignInvesting");
 }
 
@@ -26,19 +29,29 @@ export function S10Frame({ projectId }: { projectId: string }) {
   useEffect(() => {
     let alive = true;
     const base = `/api/projects/${encodeURIComponent(projectId)}`;
-    api.get<{ greenfield_scope: unknown | null }>(`${base}/greenfield-scope`)
+    api
+      .get<{ greenfield_scope: unknown | null }>(`${base}/greenfield-scope`)
       .then((r) => {
         if (!alive) return;
         const gf = !!r.data.greenfield_scope;
         setIsGf(gf);
         if (gf) {
-          api.get<ModeState>(`${base}/establishment-mode`)
-            .then((m) => { if (alive) setIsBu(m.data.active_mode === "business_unit"); })
-            .catch(() => { if (alive) setIsBu(false); });
+          api
+            .get<ModeState>(`${base}/establishment-mode`)
+            .then((m) => {
+              if (alive) setIsBu(m.data.active_mode === "business_unit");
+            })
+            .catch(() => {
+              if (alive) setIsBu(false);
+            });
         }
       })
-      .catch(() => { if (alive) setIsGf(false); });
-    return () => { alive = false; };
+      .catch(() => {
+        if (alive) setIsGf(false);
+      });
+    return () => {
+      alive = false;
+    };
   }, [projectId]);
   const heading = useS10Subtitle(isGf, isBu);
   return <StageFrame stageId="S10" subtitle={heading} railSlot={<StageTabs projectId={projectId} />} />;

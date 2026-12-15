@@ -13,7 +13,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Linked synergy domain additions require the analyst role or higher." });
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "Linked synergy domain additions require the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   const db = getDb();
@@ -21,7 +23,12 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (!analysis) return notFound();
 
   const body = (await request.json().catch(() => null)) as {
-    area?: string; synergyType?: string; rationale?: string; opportunity?: string; risk?: string; sources?: string[];
+    area?: string;
+    synergyType?: string;
+    rationale?: string;
+    opportunity?: string;
+    risk?: string;
+    sources?: string[];
   } | null;
   const area = body?.area?.trim();
   const synergyType = body?.synergyType?.trim();
@@ -35,8 +42,18 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   db.run(
     `INSERT INTO synergy_linkage_item (id, analysis_id, area, synergy_type, rationale, opportunity, risk, sources_json, created_by, created_at)
      VALUES (?,?,?,?,?,?,?,?,?,?)`,
-    [itemId, id, area, synergyType, rationale, body?.opportunity?.trim() ?? null, body?.risk?.trim() ?? null,
-      Array.isArray(body?.sources) ? JSON.stringify(body.sources) : null, ctx.userId, now],
+    [
+      itemId,
+      id,
+      area,
+      synergyType,
+      rationale,
+      body?.opportunity?.trim() ?? null,
+      body?.risk?.trim() ?? null,
+      Array.isArray(body?.sources) ? JSON.stringify(body.sources) : null,
+      ctx.userId,
+      now,
+    ],
   );
   appendAudit(db, { actor: ctx.userId, action: "synergy.linkage_item_add", target: `${id}:${area}`, now });
   return ok({ id: itemId }, 201);

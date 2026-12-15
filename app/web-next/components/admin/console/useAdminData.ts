@@ -5,9 +5,26 @@ import { useTranslations } from "next-intl";
 import { useAuth } from "../../../lib/auth-client.tsx";
 import { useChartTheme } from "../../../lib/echarts-theme.ts";
 import { useState, type FormEvent, useEffect } from "react";
-import { type AdminUser, type DataSourceRow, type ScheduleJobRow, type RetentionPolicyRow, type DatabaseOverview, type RetentionPreview, api, type AuditLogRow } from "../../../lib/api.ts";
+import {
+  type AdminUser,
+  type DataSourceRow,
+  type ScheduleJobRow,
+  type RetentionPolicyRow,
+  type DatabaseOverview,
+  type RetentionPreview,
+  api,
+  type AuditLogRow,
+} from "../../../lib/api.ts";
 import { useConfirm } from "../../crud.tsx";
-import type { AuditStats, GlossaryTermRow, GlossaryLintQueue, AdrRow, GovernanceDocRow, ReviewAuditSummary, Section } from "./types.ts";
+import type {
+  AuditStats,
+  GlossaryTermRow,
+  GlossaryLintQueue,
+  AdrRow,
+  GovernanceDocRow,
+  ReviewAuditSummary,
+  Section,
+} from "./types.ts";
 
 export function useAdminData({ section }: { section: Section }) {
   const t = useTranslations("admin.data");
@@ -16,8 +33,18 @@ export function useAdminData({ section }: { section: Section }) {
   const { me } = useAuth();
   const ct = useChartTheme();
   const [auditStats, setAuditStats] = useState<AuditStats | null>(null);
-  const [auditLog, setAuditLog] = useState<Array<{ id: string; actor_user_id: string; action: string; target: string; created_at: string }> | null>(null);
-  const [auditFilters, setAuditFilters] = useState<{ actor: string; action: string; days: number }>({ actor: "", action: "", days: 30 });
+  const [auditLog, setAuditLog] = useState<Array<{
+    id: string;
+    actor_user_id: string;
+    action: string;
+    target: string;
+    created_at: string;
+  }> | null>(null);
+  const [auditFilters, setAuditFilters] = useState<{ actor: string; action: string; days: number }>({
+    actor: "",
+    action: "",
+    days: 30,
+  });
   const [showAuditTable, setShowAuditTable] = useState(false);
   const [users, setUsers] = useState<AdminUser[] | null>(null);
   const { confirm, confirmDialog } = useConfirm();
@@ -29,7 +56,10 @@ export function useAdminData({ section }: { section: Section }) {
   const [jobs, setJobs] = useState<ScheduleJobRow[] | null>(null);
   const [retention, setRetention] = useState<RetentionPolicyRow[] | null>(null);
   const [dbOverview, setDbOverview] = useState<DatabaseOverview | null>(null);
-  const [preview, setPreview] = useState<{ state: "idle" | "loading" | "ready" | "error"; count: number | null }>({ state: "idle", count: null });
+  const [preview, setPreview] = useState<{ state: "idle" | "loading" | "ready" | "error"; count: number | null }>({
+    state: "idle",
+    count: null,
+  });
   // notifications state moved to NotificationSection.tsx (P4: server-side filters + paging
   // made the section self-contained — design 2026-10-29-scheduled-jobs-design §13.5).
   const [glossary, setGlossary] = useState<GlossaryTermRow[] | null>(null);
@@ -150,7 +180,14 @@ export function useAdminData({ section }: { section: Section }) {
   // Impact preview — refreshed as table / date column / months change (count only).
   useEffect(() => {
     const monthsValue = Number(months);
-    if (section !== "database" || !tableKey || !basis || months.trim() === "" || !Number.isInteger(monthsValue) || monthsValue < 0) {
+    if (
+      section !== "database" ||
+      !tableKey ||
+      !basis ||
+      months.trim() === "" ||
+      !Number.isInteger(monthsValue) ||
+      monthsValue < 0
+    ) {
       setPreview({ state: "idle", count: null });
       return;
     }
@@ -158,11 +195,20 @@ export function useAdminData({ section }: { section: Section }) {
     setPreview({ state: "loading", count: null });
     const timer = setTimeout(() => {
       api
-        .get<RetentionPreview>(`/api/admin/retention/preview?table=${encodeURIComponent(tableKey)}&column=${encodeURIComponent(basis)}&months=${monthsValue}`)
-        .then((res) => { if (!cancelled) setPreview({ state: "ready", count: res.data.affected_count }); })
-        .catch(() => { if (!cancelled) setPreview({ state: "error", count: null }); });
+        .get<RetentionPreview>(
+          `/api/admin/retention/preview?table=${encodeURIComponent(tableKey)}&column=${encodeURIComponent(basis)}&months=${monthsValue}`,
+        )
+        .then((res) => {
+          if (!cancelled) setPreview({ state: "ready", count: res.data.affected_count });
+        })
+        .catch(() => {
+          if (!cancelled) setPreview({ state: "error", count: null });
+        });
     }, 250);
-    return () => { cancelled = true; clearTimeout(timer); };
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [section, tableKey, basis, months]);
 
   async function approve(userId: string) {
@@ -187,5 +233,57 @@ export function useAdminData({ section }: { section: Section }) {
       setNotice(err instanceof Error ? err.message : t("createFailed"));
     }
   }
-  return { setNotice, setError, confirm, setUsers, setNoticePinned, jobs, setJobs, setRetentionFormError, setRetentionNotice, months, tableKey, basis, setTableKey, setBasis, setMonths, setRetention, dbOverview, setDbOverview, preview, confirmDialog, section, error, notice, noticePinned, createUserAccount, newUserId, setNewUserId, newUserRole, setNewUserRole, users, me, approve, auditStats, ct, auditLog, auditFilters, setAuditFilters, setAuditLog, setShowAuditTable, showAuditTable, sources, retention, retentionFormError, retentionNotice, glossary, lintQueue, registerGlossaryTerm, glossaryWritable, reviewAudit, governance, adrs };
+  return {
+    setNotice,
+    setError,
+    confirm,
+    setUsers,
+    setNoticePinned,
+    jobs,
+    setJobs,
+    setRetentionFormError,
+    setRetentionNotice,
+    months,
+    tableKey,
+    basis,
+    setTableKey,
+    setBasis,
+    setMonths,
+    setRetention,
+    dbOverview,
+    setDbOverview,
+    preview,
+    confirmDialog,
+    section,
+    error,
+    notice,
+    noticePinned,
+    createUserAccount,
+    newUserId,
+    setNewUserId,
+    newUserRole,
+    setNewUserRole,
+    users,
+    me,
+    approve,
+    auditStats,
+    ct,
+    auditLog,
+    auditFilters,
+    setAuditFilters,
+    setAuditLog,
+    setShowAuditTable,
+    showAuditTable,
+    sources,
+    retention,
+    retentionFormError,
+    retentionNotice,
+    glossary,
+    lintQueue,
+    registerGlossaryTerm,
+    glossaryWritable,
+    reviewAudit,
+    governance,
+    adrs,
+  };
 }

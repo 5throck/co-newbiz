@@ -8,7 +8,12 @@
 import { getDb } from "../../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
-import { tailorDdChecklist, DD_TAILOR_STAGE, DD_TAILOR_DOMAINS, type DdTailorDomain } from "../../../../../../lib/dd-checklist-tailor.ts";
+import {
+  tailorDdChecklist,
+  DD_TAILOR_STAGE,
+  DD_TAILOR_DOMAINS,
+  type DdTailorDomain,
+} from "../../../../../../lib/dd-checklist-tailor.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { scopeOrResponse } from "../../../../../../lib/dd-target-http.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
@@ -21,11 +26,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "Checklist tailoring requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden("role_required", "Checklist tailoring requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
 
-  const body = (await request.json().catch(() => null)) as { domains?: string[]; target_id?: string; regenerate?: boolean } | null;
+  const body = (await request.json().catch(() => null)) as {
+    domains?: string[];
+    target_id?: string;
+    regenerate?: boolean;
+  } | null;
   // 2026-10-19 decider: regenerate replaces UNAPPROVED drafts (status 'proposed' only —
   // approved/rejected items are recorded review outcomes and stay) so a prompt or context
   // improvement can re-draft them. Audited; the deletion never touches approvals or state rows.
@@ -57,17 +67,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     domains = [...new Set(body.domains)] as DdTailorDomain[];
   }
 
-  const existing = regenerate ? undefined : getDb()
-    .query(
-      `SELECT id FROM process_run
+  const existing = regenerate
+    ? undefined
+    : (getDb()
+        .query(
+          `SELECT id FROM process_run
        WHERE entity_type = 'project' AND entity_id = ? AND stage = ? AND status != 'failed'
        ORDER BY started_at DESC LIMIT 1`,
-    )
-    .get(id, DD_TAILOR_STAGE) as { id: string } | undefined;
+        )
+        .get(id, DD_TAILOR_STAGE) as { id: string } | undefined);
   // After an S8 re-selection (ADR-0157) the old run's proposals were stamped to the former
   // target; the newly selected scope has none, so it may be tailored afresh.
-  const reselected = !!getDb().query("SELECT 1 FROM dd_target_open WHERE project_id = ? AND source = 'reselection' LIMIT 1").get(id);
-  const scopeHasProposals = !!getDb().query("SELECT 1 FROM project_checklist_item_custom WHERE project_id = ? AND target_id IS NULL LIMIT 1").get(id);
+  const reselected = !!getDb()
+    .query("SELECT 1 FROM dd_target_open WHERE project_id = ? AND source = 'reselection' LIMIT 1")
+    .get(id);
+  const scopeHasProposals = !!getDb()
+    .query("SELECT 1 FROM project_checklist_item_custom WHERE project_id = ? AND target_id IS NULL LIMIT 1")
+    .get(id);
   if (scope.targetId === null && existing && !(reselected && !scopeHasProposals)) {
     return ok({ runId: existing.id, alreadyRun: true, domains }, 200);
   }

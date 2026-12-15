@@ -7,7 +7,14 @@
 // scorecard evaluates against (C2).
 import type { Database } from "bun:sqlite";
 import { entryStrategyText } from "./greenfield-entry-strategy.ts";
-import { HELD_STATUS_LABEL, NECESSITY_LABEL, NECESSITY_UNSET_LABEL, parseGapRegister, RESOLUTION_LABEL, type GapNecessity } from "./capability-gap.ts";
+import {
+  HELD_STATUS_LABEL,
+  NECESSITY_LABEL,
+  NECESSITY_UNSET_LABEL,
+  parseGapRegister,
+  RESOLUTION_LABEL,
+  type GapNecessity,
+} from "./capability-gap.ts";
 
 export interface CharterKpi {
   key: string;
@@ -39,8 +46,11 @@ export function buildProjectCharter(
   db: Database,
   opts: { opportunityId: string; track: "greenfield" | "brownfield" | null; builtBy: string; now: string },
 ): { name: string; charter: CharterVersion } {
-  const opp = db.query("SELECT name, market_scope, value_chain_node FROM opportunity WHERE id = ?")
-    .get(opts.opportunityId) as { name: string; market_scope: string | null; value_chain_node: string | null } | undefined;
+  const opp = db
+    .query("SELECT name, market_scope, value_chain_node FROM opportunity WHERE id = ?")
+    .get(opts.opportunityId) as
+    | { name: string; market_scope: string | null; value_chain_node: string | null }
+    | undefined;
   const route = db
     .query(
       // ADR-0135: 권위 행은 is_current=1 (기회당 최대 1건, 부분 유니크 인덱스).
@@ -55,21 +65,28 @@ export function buildProjectCharter(
   const kpis: CharterKpi[] = [];
   if (opts.track === "greenfield") {
     const gf = db
-      .query("SELECT entry_strategy FROM greenfield_assessment WHERE opportunity_id = ? ORDER BY updated_at DESC LIMIT 1")
+      .query(
+        "SELECT entry_strategy FROM greenfield_assessment WHERE opportunity_id = ? ORDER BY updated_at DESC LIMIT 1",
+      )
       .get(opts.opportunityId) as { entry_strategy: string | null } | undefined;
     entryScope = clamp(entryStrategyText(gf?.entry_strategy), 600) || "진출전략 미기록";
     // Source of truth is the S3/S5 register (opportunity.capability_gap_json, ADR-0136); rows already met are not gaps.
-    const reg = db.query("SELECT capability_gap_json FROM opportunity WHERE id = ?")
-      .get(opts.opportunityId) as { capability_gap_json: string | null } | undefined;
+    const reg = db.query("SELECT capability_gap_json FROM opportunity WHERE id = ?").get(opts.opportunityId) as
+      | { capability_gap_json: string | null }
+      | undefined;
     // ADR-0172 display order: 필요도, 보유 판정, then the resolution. 필수 gaps come first (stable sort).
     const NECESSITY_RANK: Record<GapNecessity, number> = { essential: 0, partial_essential: 1, "": 2, optional: 3 };
-    const gaps = parseGapRegister(reg?.capability_gap_json).rows
-      .filter((r) => r.capability && r.held.status !== "leading" && r.held.status !== "average")
+    const gaps = parseGapRegister(reg?.capability_gap_json)
+      .rows.filter((r) => r.capability && r.held.status !== "leading" && r.held.status !== "average")
       .sort((a, b) => NECESSITY_RANK[a.necessity] - NECESSITY_RANK[b.necessity]);
     for (const g of gaps.slice(0, 3)) {
       const target = g.resolution ? RESOLUTION_LABEL[g.resolution] : clamp(g.note, 120);
       const necessity = g.necessity ? NECESSITY_LABEL[g.necessity] : NECESSITY_UNSET_LABEL;
-      kpis.push({ key: `gap:${g.capability.slice(0, 24)}`, label: `역량 해소 — ${g.capability} (필요도 ${necessity}, 보유 판정 ${HELD_STATUS_LABEL[g.held.status]})`, target: target || "해소 방안 확인" });
+      kpis.push({
+        key: `gap:${g.capability.slice(0, 24)}`,
+        label: `역량 해소 — ${g.capability} (필요도 ${necessity}, 보유 판정 ${HELD_STATUS_LABEL[g.held.status]})`,
+        target: target || "해소 방안 확인",
+      });
     }
     kpis.push({ key: "entry_revenue", label: "진출 매출 기준선 설정", target: "첫 분기 채널별 매출 기록" });
   } else if (opts.track === "brownfield") {
@@ -118,7 +135,7 @@ export function getCharterKpis(db: Database, projectId: string): CharterKpi[] {
   if (!row?.charter_json) return [];
   try {
     const parsed = JSON.parse(row.charter_json) as { versions?: CharterVersion[] } | CharterVersion[];
-    const versions = Array.isArray(parsed) ? parsed : parsed.versions ?? [];
+    const versions = Array.isArray(parsed) ? parsed : (parsed.versions ?? []);
     const latest = versions[versions.length - 1];
     return latest?.kpis ?? [];
   } catch {
@@ -135,7 +152,9 @@ export function appendCharterAmendment(
   const row = db.query("SELECT charter_json FROM md_project WHERE id = ?").get(projectId) as
     | { charter_json: string | null }
     | undefined;
-  const parsed = row?.charter_json ? (JSON.parse(row.charter_json) as { versions?: CharterVersion[] }) : { versions: [] as CharterVersion[] };
+  const parsed = row?.charter_json
+    ? (JSON.parse(row.charter_json) as { versions?: CharterVersion[] })
+    : { versions: [] as CharterVersion[] };
   const versions = parsed.versions ?? [];
   const latest = versions[versions.length - 1];
   if (!latest) throw new Error("charter_amendment_failed: no base charter — promote the project first.");

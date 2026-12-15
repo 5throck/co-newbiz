@@ -37,14 +37,23 @@ function extractJsonObject(text: string): Record<string, unknown> | null {
     let escaped = false;
     for (let i = start; i < text.length; i++) {
       const c = text[i];
-      if (escaped) { escaped = false; continue; }
-      if (c === "\\") { escaped = true; continue; }
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (c === "\\") {
+        escaped = true;
+        continue;
+      }
       if (c === '"') inString = !inString;
       if (inString) continue;
       if (c === "{") depth += 1;
       else if (c === "}") {
         depth -= 1;
-        if (depth === 0) { attempts.push(text.slice(start, i + 1)); break; }
+        if (depth === 0) {
+          attempts.push(text.slice(start, i + 1));
+          break;
+        }
       }
     }
   }
@@ -62,21 +71,37 @@ function extractJsonObject(text: string): Record<string, unknown> | null {
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  { const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "AI band recommendation requires the analyst role or higher." }); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(auth.auth, "write", {
+      viewerMessage: "AI band recommendation requires the analyst role or higher.",
+    });
+    if (denied) return denied;
+  }
   const { id } = await params;
   const db = getDb();
   const project = db
     .query("SELECT id, track, company_id, source_opportunity_id FROM md_project WHERE id = ?")
-    .get(id) as { id: string; track: string | null; company_id: string | null; source_opportunity_id: string | null } | undefined;
+    .get(id) as
+    | { id: string; track: string | null; company_id: string | null; source_opportunity_id: string | null }
+    | undefined;
   if (!project) return notFound();
 
   // Subject target + revenue anchor — the same resolution the BEP route uses.
   // Without a brownfield subject the recommendation has nothing real to anchor
   // on, so it 409s honestly instead of drafting from thin air.
   const subjects = project.source_opportunity_id ? listShortlistSubjects(db, project.source_opportunity_id) : [];
-  const picked = (project.company_id ? subjects.find((t: { companyId: string | null }) => t.companyId === project.company_id) : undefined) ?? subjects[0] ?? null;
+  const picked =
+    (project.company_id
+      ? subjects.find((t: { companyId: string | null }) => t.companyId === project.company_id)
+      : undefined) ??
+    subjects[0] ??
+    null;
   if (!picked) {
-    return fail(409, "no_subject", "No brownfield target — AI band recommendation works only off Short List target revenue.");
+    return fail(
+      409,
+      "no_subject",
+      "No brownfield target — AI band recommendation works only off Short List target revenue.",
+    );
   }
   const inputs = caseInputsForTarget(id, { id: picked.id, companyId: picked.companyId });
   const revenueKrwM = inputs.revenueAnchor?.krwM ?? null;
@@ -93,9 +118,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     let lastFailure: string | null = null;
     const userPrompt = [
       `대상 회사: ${picked.name}`,
-      revenueKrwM !== null ? `대상 최신 연매출: ${Math.round(revenueKrwM).toLocaleString("ko-KR")} 백만원 (${revenueSource})` : "대상 연매출: 확인 불가",
+      revenueKrwM !== null
+        ? `대상 최신 연매출: ${Math.round(revenueKrwM).toLocaleString("ko-KR")} 백만원 (${revenueSource})`
+        : "대상 연매출: 확인 불가",
       `참고 밴드 (출처 미확보 스크리닝 자리값): ${ACQUISITION_EV_REVENUE_BAND.min}–${ACQUISITION_EV_REVENUE_BAND.max}×`,
-      confirmed ? `현재 확정 밴드: ${confirmed.min}–${confirmed.max}×${confirmed.default ? ` (기본 ${confirmed.default}×)` : ""}` : "현재 확정 밴드: 없음",
+      confirmed
+        ? `현재 확정 밴드: ${confirmed.min}–${confirmed.max}×${confirmed.default ? ` (기본 ${confirmed.default}×)` : ""}`
+        : "현재 확정 밴드: 없음",
       "위 정보를 근거로 EV/Revenue 밴드 {min, max, default, rationale, source}를 초안하세요.",
       '출력 스키마: {"min": 숫자, "max": 숫자, "default": 숫자, "rationale": "10자 이상", "source": "3자 이상"}',
     ].join("\n");
@@ -107,10 +136,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const parse = (text: string) => {
         lastFailure = null;
         const parsed = extractJsonObject(text);
-        if (!parsed) { lastFailure = "모델 응답에서 JSON을 찾을 수 없습니다."; return null; }
+        if (!parsed) {
+          lastFailure = "모델 응답에서 JSON을 찾을 수 없습니다.";
+          return null;
+        }
         try {
           return validateEvBandInput({
-            min: parsed.min, max: parsed.max, default: parsed.default ?? undefined, rationale: parsed.rationale, source: parsed.source,
+            min: parsed.min,
+            max: parsed.max,
+            default: parsed.default ?? undefined,
+            rationale: parsed.rationale,
+            source: parsed.source,
           });
         } catch (err) {
           lastFailure = err instanceof Error ? err.message : String(err);

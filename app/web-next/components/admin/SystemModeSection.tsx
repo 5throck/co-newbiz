@@ -25,29 +25,37 @@ export function SystemModeSection() {
   const { confirm, confirmDialog } = useConfirm();
 
   const load = useCallback(() => {
-    api.get<SystemModeResponse>("/api/admin/system-mode")
+    api
+      .get<SystemModeResponse>("/api/admin/system-mode")
       .then((r) => setState(r.data))
       .catch((e) => setError(e instanceof Error ? e.message : t("loadFailed")));
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   function applyMode(mode: "production" | "development") {
     if (!state || state.mode === mode || saving) return;
-    setSaving(true); setError(null); setNotice(null);
-    api.post<{ mode: string }>("/api/admin/system-mode", { mode })
-      .then(() => { setNotice(t("changedNotice", { p1: mode === "production" ? t("modeProduction") : t("modeDevelopment") })); load(); })
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    api
+      .post<{ mode: string }>("/api/admin/system-mode", { mode })
+      .then(() => {
+        setNotice(t("changedNotice", { p1: mode === "production" ? t("modeProduction") : t("modeDevelopment") }));
+        load();
+      })
       .catch((e) => setError(e instanceof Error ? e.message : t("changeFailed")))
       .finally(() => setSaving(false));
   }
 
   function requestMode(mode: "production" | "development") {
     if (mode === "development") {
-      confirm(
-        t("devConfirmTitle"),
-        () => applyMode("development"),
-        { body: t("devConfirmBody"), confirmLabel: t("switchLabel") },
-      );
+      confirm(t("devConfirmTitle"), () => applyMode("development"), {
+        body: t("devConfirmBody"),
+        confirmLabel: t("switchLabel"),
+      });
     } else {
       applyMode("production");
     }
@@ -56,10 +64,12 @@ export function SystemModeSection() {
   return (
     <div className="card">
       <h2>{t("heading")}</h2>
-      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-3">
-        {t("intro")}
-      </p>
-      {error && <p role="alert" className="text-[color:var(--red-fg)]">{error}</p>}
+      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-3">{t("intro")}</p>
+      {error && (
+        <p role="alert" className="text-[color:var(--red-fg)]">
+          {error}
+        </p>
+      )}
       {notice && <p className="text-[color:var(--green-fg)]">{notice}</p>}
       {!state && !error && <p>{tc("loading")}</p>}
       {state && (
@@ -75,10 +85,20 @@ export function SystemModeSection() {
             )}
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-primary" disabled={saving || state.mode === "production"} onClick={() => requestMode("production")}>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={saving || state.mode === "production"}
+              onClick={() => requestMode("production")}
+            >
               {t("toProductionButton")}
             </button>
-            <button type="button" className="btn-ghost" disabled={saving || state.mode === "development"} onClick={() => requestMode("development")}>
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={saving || state.mode === "development"}
+              onClick={() => requestMode("development")}
+            >
               {t("toDevelopmentButton")}
             </button>
           </div>

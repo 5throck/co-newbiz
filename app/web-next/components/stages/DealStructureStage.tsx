@@ -934,7 +934,10 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                               {EVIDENCE_KIND_LABEL(tr)[e.evidence_kind] ?? e.evidence_kind}
                             </span>
                           ) : (
-                            <span className="status-chip status-amber mr-1" title={t("noDocumentationReferencesSuchAs")}>
+                            <span
+                              className="status-chip status-amber mr-1"
+                              title={t("noDocumentationReferencesSuchAs")}
+                            >
                               {t("noDocumentation")}
                             </span>
                           ))}

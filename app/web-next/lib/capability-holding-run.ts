@@ -9,9 +9,30 @@
  */
 import type { LlmMessage } from "./llm.ts";
 import type { CapabilityGapRow } from "./capability-gap.ts";
-import { applyHeldDraft, draftItemId, HELD_DROP_LABEL, judgeCitedHeldDraft, type DraftMark } from "./capability-gap-necessity-draft.ts";
-import { allUnevaluatedHint, buildHoldingPrompt, unverifiedProfileNote, holdingNote, normalizeUnevaluatedReason, type HoldingCounts, type HoldingSearchResult } from "./capability-holding-check.ts";
-import { chunk, FAILURE_LABEL, runJsonBatches, STRICT_JSON_REMINDER, type FailureCategory, type LlmCall } from "./llm-json.ts";
+import {
+  applyHeldDraft,
+  draftItemId,
+  HELD_DROP_LABEL,
+  judgeCitedHeldDraft,
+  type DraftMark,
+} from "./capability-gap-necessity-draft.ts";
+import {
+  allUnevaluatedHint,
+  buildHoldingPrompt,
+  unverifiedProfileNote,
+  holdingNote,
+  normalizeUnevaluatedReason,
+  type HoldingCounts,
+  type HoldingSearchResult,
+} from "./capability-holding-check.ts";
+import {
+  chunk,
+  FAILURE_LABEL,
+  runJsonBatches,
+  STRICT_JSON_REMINDER,
+  type FailureCategory,
+  type LlmCall,
+} from "./llm-json.ts";
 
 export const HOLDING_BATCH_ROWS = 6;
 
@@ -52,40 +73,93 @@ export async function runHoldingCheck(opts: {
   log?: (line: string) => void;
 }): Promise<HoldingRunResult> {
   const { targets, search, profileNames } = opts;
-  const counts: HoldingCounts = { proposed: 0, insufficient: 0, profile: 0, disclosure: 0, web: 0, kept: 0, reasons: {} };
+  const counts: HoldingCounts = {
+    proposed: 0,
+    insufficient: 0,
+    profile: 0,
+    disclosure: 0,
+    web: 0,
+    kept: 0,
+    reasons: {},
+  };
   const drafts: Record<string, DraftMark> = {};
   const rows = opts.current.map((r) => ({ ...r, held: { ...r.held } }));
   const unevaluatedReasons: Record<string, string> = {};
   counts.reasonTexts = {};
   const results = await runJsonBatches({
-    call: opts.call, batches: chunk(targets, HOLDING_BATCH_ROWS), arrayKeys: ["rows"], label: "capability-gap/holding-check",
+    call: opts.call,
+    batches: chunk(targets, HOLDING_BATCH_ROWS),
+    arrayKeys: ["rows"],
+    label: "capability-gap/holding-check",
     buildMessages: (batch, retry) => [
       opts.system,
-      { role: "user" as const, content: buildHoldingPrompt({ oppName: opts.oppName, marketScope: opts.marketScope, rows: batch, profileLines: opts.profileLines, disclosureLines: opts.disclosureLines, contextLines: opts.contextLines, extraCompanyNames: opts.groupScope?.extraNames, search }) + (retry ? STRICT_JSON_REMINDER : "") },
+      {
+        role: "user" as const,
+        content:
+          buildHoldingPrompt({
+            oppName: opts.oppName,
+            marketScope: opts.marketScope,
+            rows: batch,
+            profileLines: opts.profileLines,
+            disclosureLines: opts.disclosureLines,
+            contextLines: opts.contextLines,
+            extraCompanyNames: opts.groupScope?.extraNames,
+            search,
+          }) + (retry ? STRICT_JSON_REMINDER : ""),
+      },
     ],
-    itemRowId: draftItemId, rowId: (r) => r.id, maxTokens: 2800, concurrency: 2, log: opts.log,
+    itemRowId: draftItemId,
+    rowId: (r) => r.id,
+    maxTokens: 2800,
+    concurrency: 2,
+    log: opts.log,
   });
   const byId = new Map<string, Record<string, unknown>>();
-  for (const b of results) for (const it of b.arrays.rows) { const id = draftItemId(it); if (id && !byId.has(id)) byId.set(id, it); }
+  for (const b of results)
+    for (const it of b.arrays.rows) {
+      const id = draftItemId(it);
+      if (id && !byId.has(id)) byId.set(id, it);
+    }
   const failures = results.filter((b) => b.failure);
   const labels = () => [...new Set(failures.map((b) => FAILURE_LABEL[b.failure as FailureCategory]))].join("·");
   const answered = results.some((b) => b.arrays.rows.length > 0 || !b.failure);
   if (!answered) {
-    return { rows, drafts, counts, unevaluatedReasons, source: "synthesis", note: `LLM 응답을 쓸 수 없어 행은 변경되지 않았습니다(사유: ${labels()}). 다시 시도하세요.` };
+    return {
+      rows,
+      drafts,
+      counts,
+      unevaluatedReasons,
+      source: "synthesis",
+      note: `LLM 응답을 쓸 수 없어 행은 변경되지 않았습니다(사유: ${labels()}). 다시 시도하세요.`,
+    };
   }
   for (const t of targets) {
-    const { cited, reason } = judgeCitedHeldDraft(byId.get(t.id), { allowedSources: search.perRow[t.id] ?? [], sources: search.sources, profileNames, verifiedProfileNames: opts.verifiedProfileNames, disclosureNames: opts.disclosureNames ?? [] });
+    const { cited, reason } = judgeCitedHeldDraft(byId.get(t.id), {
+      allowedSources: search.perRow[t.id] ?? [],
+      sources: search.sources,
+      profileNames,
+      verifiedProfileNames: opts.verifiedProfileNames,
+      disclosureNames: opts.disclosureNames ?? [],
+    });
     if (!cited) {
       counts.insufficient++;
       if (reason) counts.reasons![reason] = (counts.reasons![reason] ?? 0) + 1;
       // The LLM's own words when it gave a reason; otherwise the structural drop reason.
-      const text = (reason === "unevaluated" ? normalizeUnevaluatedReason(byId.get(t.id)) : "") || (reason === "unevaluated" ? "LLM이 사유 없이 미판정으로 답함" : reason ? HELD_DROP_LABEL[reason] : "");
-      if (text) { unevaluatedReasons[t.id] = text; counts.reasonTexts![text] = (counts.reasonTexts![text] ?? 0) + 1; }
+      const text =
+        (reason === "unevaluated" ? normalizeUnevaluatedReason(byId.get(t.id)) : "") ||
+        (reason === "unevaluated" ? "LLM이 사유 없이 미판정으로 답함" : reason ? HELD_DROP_LABEL[reason] : "");
+      if (text) {
+        unevaluatedReasons[t.id] = text;
+        counts.reasonTexts![text] = (counts.reasonTexts![text] ?? 0) + 1;
+      }
       continue;
     }
     const idx = rows.findIndex((r) => r.id === t.id);
     const ap = applyHeldDraft(rows[idx], cited, null);
-    if (!ap.mark) { counts.kept!++; continue; } // a person already filled these cells; nothing to apply
+    if (!ap.mark) {
+      counts.kept!++;
+      continue;
+    } // a person already filled these cells; nothing to apply
     counts.proposed++;
     if (cited.origins.includes("profile")) counts.profile++;
     if (cited.origins.includes("dart")) counts.disclosure!++;
@@ -93,7 +167,9 @@ export async function runHoldingCheck(opts: {
     rows[idx] = ap.row;
     drafts[t.id] = ap.mark;
   }
-  let note = `${opts.profileScope}. ${opts.scopeNote ? `${opts.scopeNote} ` : ""}` + holdingNote({ counts, search, webEnabled: opts.webEnabled, targeted: targets.length });
+  let note =
+    `${opts.profileScope}. ${opts.scopeNote ? `${opts.scopeNote} ` : ""}` +
+    holdingNote({ counts, search, webEnabled: opts.webEnabled, targeted: targets.length });
   const hintNames = opts.verifiedProfileNames ?? profileNames;
   if (counts.proposed === 0 && (counts.kept ?? 0) === 0 && counts.insufficient > 0 && hintNames.length > 0) {
     note += ` ${allUnevaluatedHint(hintNames, Boolean(opts.groupScope?.extraNames.length))}`;

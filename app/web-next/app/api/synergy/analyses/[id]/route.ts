@@ -28,9 +28,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
        LEFT JOIN company_group g ON g.id = sa.group_id
        WHERE sa.id = ?`,
     )
-    .get(id) as
-    | { id: string; status: string; current_step: number; created_by: string; created_at: string; completed_at: string | null; source_ref: string | null; company_id: string; company_name: string; dart_corp_code: string | null; acquirer_name: string | null }
-    | null;
+    .get(id) as {
+    id: string;
+    status: string;
+    current_step: number;
+    created_by: string;
+    created_at: string;
+    completed_at: string | null;
+    source_ref: string | null;
+    company_id: string;
+    company_name: string;
+    dart_corp_code: string | null;
+    acquirer_name: string | null;
+  } | null;
   if (!analysis) return notFound();
 
   const versions = db
@@ -38,7 +48,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       `SELECT version_no, payload, changelog, created_by, created_at
        FROM synergy_version WHERE analysis_id = ? ORDER BY version_no DESC`,
     )
-    .all(id) as Array<{ version_no: number; payload: string; changelog: string | null; created_by: string; created_at: string }>;
+    .all(id) as Array<{
+    version_no: number;
+    payload: string;
+    changelog: string | null;
+    created_by: string;
+    created_at: string;
+  }>;
   const parsed = versions.map((v) => {
     try {
       return { ...v, payload: JSON.parse(v.payload) as unknown };
@@ -63,24 +79,57 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         `SELECT id, area, synergy_type, rationale, opportunity, risk, sources_json, created_by, created_at
          FROM synergy_linkage_item WHERE analysis_id = ? ORDER BY created_at`,
       )
-      .all(id) as Array<{ id: string; area: string; synergy_type: string; rationale: string; opportunity: string | null; risk: string | null; sources_json: string | null; created_by: string; created_at: string }>;
+      .all(id) as Array<{
+      id: string;
+      area: string;
+      synergy_type: string;
+      rationale: string;
+      opportunity: string | null;
+      risk: string | null;
+      sources_json: string | null;
+      created_by: string;
+      created_at: string;
+    }>;
     if (payload.marketLinkage) {
       const llmAreas = (payload.marketLinkage.synergyAreas ?? []).map((a) => ({ ...a, origin: "llm" as const }));
       const humanAreas = linkageAdditions.map((a) => ({
-        area: a.area, synergyType: a.synergy_type, rationale: a.rationale,
-        opportunity: a.opportunity ?? "", risk: a.risk ?? "",
+        area: a.area,
+        synergyType: a.synergy_type,
+        rationale: a.rationale,
+        opportunity: a.opportunity ?? "",
+        risk: a.risk ?? "",
         sources: a.sources_json ? (JSON.parse(a.sources_json) as string[]) : [],
-        origin: "human" as const, createdBy: a.created_by, createdAt: a.created_at,
+        origin: "human" as const,
+        createdBy: a.created_by,
+        createdAt: a.created_at,
       }));
       payload.marketLinkage = { ...payload.marketLinkage, synergyAreas: [...llmAreas, ...humanAreas] };
     }
 
     const curationRows = db
-      .query(`SELECT area, origin, verdict, reason, rank, updated_by, updated_at FROM synergy_shortlist_curation WHERE analysis_id = ?`)
-      .all(id) as Array<{ area: string; origin: "llm" | "human"; verdict: string; reason: string; rank: number | null; updated_by: string | null; updated_at: string | null }>;
+      .query(
+        `SELECT area, origin, verdict, reason, rank, updated_by, updated_at FROM synergy_shortlist_curation WHERE analysis_id = ?`,
+      )
+      .all(id) as Array<{
+      area: string;
+      origin: "llm" | "human";
+      verdict: string;
+      reason: string;
+      rank: number | null;
+      updated_by: string | null;
+      updated_at: string | null;
+    }>;
     const curationByArea = new Map(curationRows.map((r) => [r.area, r]));
     const baseAreas = new Set((payload.shortList ?? []).map((s) => s.area));
-    interface MergedShortListItem { rank: number; area: string; verdict: string; reason: string; origin: "llm" | "human"; editedBy: string | null; editedAt: string | null }
+    interface MergedShortListItem {
+      rank: number;
+      area: string;
+      verdict: string;
+      reason: string;
+      origin: "llm" | "human";
+      editedBy: string | null;
+      editedAt: string | null;
+    }
     const mergedShortList: MergedShortListItem[] = (payload.shortList ?? []).map((s, i) => {
       const c = curationByArea.get(s.area);
       return {
@@ -95,10 +144,23 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     });
     for (const r of curationRows) {
       if (r.origin === "human" && !baseAreas.has(r.area)) {
-        mergedShortList.push({ rank: r.rank ?? mergedShortList.length + 1, area: r.area, verdict: r.verdict, reason: r.reason, origin: "human", editedBy: r.updated_by, editedAt: r.updated_at });
+        mergedShortList.push({
+          rank: r.rank ?? mergedShortList.length + 1,
+          area: r.area,
+          verdict: r.verdict,
+          reason: r.reason,
+          origin: "human",
+          editedBy: r.updated_by,
+          editedAt: r.updated_at,
+        });
       }
     }
-    payload.shortList = mergedShortList as unknown as Array<{ rank: number; area: string; verdict: string; reason: string }>;
+    payload.shortList = mergedShortList as unknown as Array<{
+      rank: number;
+      area: string;
+      verdict: string;
+      reason: string;
+    }>;
   }
 
   return ok({ ...analysis, versions: parsed }, 200, { status: analysis.status, versions: parsed.length });
@@ -111,7 +173,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Synergy-analysis deletion requires the analyst role or higher." });
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "Synergy-analysis deletion requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   const db = getDb();
@@ -122,13 +186,23 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
        LEFT JOIN opportunity o ON o.id = sa.opportunity_id
        WHERE sa.id = ?`,
     )
-    .get(id) as
-    | { id: string; deleted_at: string | null; status: string; rerun_in_progress: number; opp_status: string | null; project_id: string | null; opp_deleted_at: string | null }
-    | null;
+    .get(id) as {
+    id: string;
+    deleted_at: string | null;
+    status: string;
+    rerun_in_progress: number;
+    opp_status: string | null;
+    project_id: string | null;
+    opp_deleted_at: string | null;
+  } | null;
   if (!analysis) return notFound();
   if (analysis.deleted_at) return badRequest("already_deleted", "This synergy analysis is already soft-deleted.");
   if (analysis.status === "in_progress" || analysis.rerun_in_progress) {
-    return fail(409, "analysis_running", "This synergy analysis cannot be deleted while an analysis (or re-analysis) is running — retry after it completes.");
+    return fail(
+      409,
+      "analysis_running",
+      "This synergy analysis cannot be deleted while an analysis (or re-analysis) is running — retry after it completes.",
+    );
   }
   if (!analysis.opp_deleted_at && (analysis.opp_status === "selected" || analysis.project_id)) {
     return fail(

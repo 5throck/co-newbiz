@@ -24,7 +24,9 @@ export async function POST(request: Request) {
   } catch (err) {
     return badRequest("password_change_failed", err instanceof Error ? err.message : "Password change failed.");
   }
-  const response = ok(a.via === "bearer" ? { ok: true, session: { token: issued.token, expiresAt: issued.expiresAt } } : { ok: true });
+  const response = ok(
+    a.via === "bearer" ? { ok: true, session: { token: issued.token, expiresAt: issued.expiresAt } } : { ok: true },
+  );
   response.cookies.set(SESSION_COOKIE, issued.token, sessionCookieOpts(requestIsSecure(request)));
   return response;
 }

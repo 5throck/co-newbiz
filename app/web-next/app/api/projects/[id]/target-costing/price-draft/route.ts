@@ -20,7 +20,9 @@ function resolveSubject(db: ReturnType<typeof getDb>, projectId: string): { subj
        LEFT JOIN opportunity o ON o.id = p.source_opportunity_id
        WHERE p.id = ?`,
     )
-    .get(projectId) as { company_name: string | null; opp_name: string | null; market_scope: string | null } | undefined;
+    .get(projectId) as
+    | { company_name: string | null; opp_name: string | null; market_scope: string | null }
+    | undefined;
   const company = row?.company_name?.trim() || null;
   const subject = row?.opp_name?.trim() || row?.market_scope?.trim() || "신규사업 제품";
   return { subject, company };
@@ -29,7 +31,8 @@ function resolveSubject(db: ReturnType<typeof getDb>, projectId: string): { subj
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Pricing-draft generation requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Pricing-draft generation requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as { subject?: unknown } | null;
@@ -42,6 +45,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const draft = await draftPriceEvidence({ subject: custom ?? subject, company });
     return ok({ ...draft, subject: custom ?? subject }, 200);
   } catch (err) {
-    return badRequest("price_draft_failed", err instanceof Error ? err.message : "Failed to generate the pricing draft.");
+    return badRequest(
+      "price_draft_failed",
+      err instanceof Error ? err.message : "Failed to generate the pricing draft.",
+    );
   }
 }

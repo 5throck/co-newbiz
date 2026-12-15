@@ -9,7 +9,9 @@ import { webSearchCompetitorProposals } from "../../../../../../../lib/competito
 export async function POST(request: Request, { params }: { params: Promise<{ memberId: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Web-search proposal generation requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Web-search proposal generation requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { memberId } = await params;
   const db = getDb();

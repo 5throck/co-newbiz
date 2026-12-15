@@ -26,10 +26,7 @@ function resolveWikiImagesDir(): string {
   return path.join(process.cwd(), "docs", "wiki", "ko", "images");
 }
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ file: string }> },
-) {
+export async function GET(request: Request, { params }: { params: Promise<{ file: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const { file: rawFile } = await params;

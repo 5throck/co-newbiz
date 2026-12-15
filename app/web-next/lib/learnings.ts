@@ -38,10 +38,20 @@ export function killLearnings(
   opts: { track?: string | null; industryId?: string | null; limit?: number; visible: (projectId: string) => boolean },
 ): LearningCorpus {
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
-  const where: string[] = ["v.decision = 'kill_with_learning_captured'", "v.learning_capture IS NOT NULL", "v.learning_capture <> ''"];
+  const where: string[] = [
+    "v.decision = 'kill_with_learning_captured'",
+    "v.learning_capture IS NOT NULL",
+    "v.learning_capture <> ''",
+  ];
   const params: Array<string | number> = [];
-  if (opts.track) { where.push("p.track = ?"); params.push(opts.track); }
-  if (opts.industryId) { where.push("o.industry_id = ?"); params.push(opts.industryId); }
+  if (opts.track) {
+    where.push("p.track = ?");
+    params.push(opts.track);
+  }
+  if (opts.industryId) {
+    where.push("o.industry_id = ?");
+    params.push(opts.industryId);
+  }
   const raw = db
     .query(
       `SELECT v.project_id, p.project_no, p.project_name, p.track, o.industry_id, v.review_cycle, v.decided_at, v.rationale, v.learning_capture
@@ -51,7 +61,17 @@ export function killLearnings(
        WHERE ${where.join(" AND ")}
        ORDER BY v.decided_at DESC, v.id DESC LIMIT ?`,
     )
-    .all(...params, limit) as Array<{ project_id: string; project_no: string; project_name: string | null; track: string | null; industry_id: string | null; review_cycle: string; decided_at: string; rationale: string; learning_capture: string }>;
+    .all(...params, limit) as Array<{
+    project_id: string;
+    project_no: string;
+    project_name: string | null;
+    track: string | null;
+    industry_id: string | null;
+    review_cycle: string;
+    decided_at: string;
+    rationale: string;
+    learning_capture: string;
+  }>;
   const rows: LearningRow[] = raw.map((r) => {
     const visible = opts.visible(r.project_id);
     return {

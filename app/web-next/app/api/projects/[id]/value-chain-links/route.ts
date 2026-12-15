@@ -7,7 +7,12 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
-import { DuplicateLinkError, LinkCycleError, listLinks, registerValueChainLink } from "../../../../../../../db/repositories/value-chain-link.repository.ts";
+import {
+  DuplicateLinkError,
+  LinkCycleError,
+  listLinks,
+  registerValueChainLink,
+} from "../../../../../../../db/repositories/value-chain-link.repository.ts";
 import { idempotencyErrorResponse, readIdempotencyKey } from "../../../../../lib/idempotency-http.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -23,7 +28,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Registering value-chain links requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Registering value-chain links requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
 
@@ -55,23 +61,27 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   try {
-    const { link, replayed } = registerValueChainLink(getDb(), {
-      project_id: id,
-      from_industry_id: body.from_industry_id.trim(),
-      to_industry_id: body.to_industry_id.trim(),
-      direction: body.direction,
-      elasticity: body.elasticity ?? null,
-      lag_months: body.lag_months ?? null,
-      correlation: body.correlation ?? null,
-      r2: body.r2 ?? null,
-      pass_through_rate: body.pass_through_rate ?? null,
-      pass_through_lag_months: body.pass_through_lag_months ?? null,
-      concentration_hhi: body.concentration_hhi ?? null,
-      switching_cost_grade: body.switching_cost_grade ?? null,
-      substitution_threat: body.substitution_threat ?? null,
-      evidence_ref: body.evidence_ref ?? null,
-      assessed_by: auth.auth.userId,
-    }, idem.key);
+    const { link, replayed } = registerValueChainLink(
+      getDb(),
+      {
+        project_id: id,
+        from_industry_id: body.from_industry_id.trim(),
+        to_industry_id: body.to_industry_id.trim(),
+        direction: body.direction,
+        elasticity: body.elasticity ?? null,
+        lag_months: body.lag_months ?? null,
+        correlation: body.correlation ?? null,
+        r2: body.r2 ?? null,
+        pass_through_rate: body.pass_through_rate ?? null,
+        pass_through_lag_months: body.pass_through_lag_months ?? null,
+        concentration_hhi: body.concentration_hhi ?? null,
+        switching_cost_grade: body.switching_cost_grade ?? null,
+        substitution_threat: body.substitution_threat ?? null,
+        evidence_ref: body.evidence_ref ?? null,
+        assessed_by: auth.auth.userId,
+      },
+      idem.key,
+    );
     if (replayed) return ok({ link }, 200, { link_id: link.id, idempotent_replay: true });
     return ok({ link }, 201, { link_id: link.id });
   } catch (err) {
@@ -83,10 +93,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       });
     }
     if (err instanceof LinkCycleError) {
-      return fail(409, "link_cycle", "This link would close a cycle in the project's value chain; nothing was stored.", {
-        cycle_industry_ids: err.cycleIndustryIds,
-        cycle_link_ids: err.cycleLinkIds,
-      });
+      return fail(
+        409,
+        "link_cycle",
+        "This link would close a cycle in the project's value chain; nothing was stored.",
+        {
+          cycle_industry_ids: err.cycleIndustryIds,
+          cycle_link_ids: err.cycleLinkIds,
+        },
+      );
     }
     const keyed = idempotencyErrorResponse(err);
     if (keyed) return keyed;

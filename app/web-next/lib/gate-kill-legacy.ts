@@ -40,22 +40,50 @@ export function listLegacyScreeningKillAcks(db: Database = getDb()): LegacyKillA
          AND NOT EXISTS (SELECT 1 FROM gate_decision k WHERE k.entity_type = g.entity_type AND k.entity_id = g.entity_id AND k.decision = 'kill')
        ORDER BY g.decided_at, g.id`,
     )
-    .all() as Array<{ decision_id: string; entity_type: "opportunity" | "project"; entity_id: string; gate: string; decided_by: string; decided_at: string; acknowledgements_json: string }>;
+    .all() as Array<{
+    decision_id: string;
+    entity_type: "opportunity" | "project";
+    entity_id: string;
+    gate: string;
+    decided_by: string;
+    decided_at: string;
+    acknowledgements_json: string;
+  }>;
   const out: LegacyKillAckRow[] = [];
   for (const r of rows) {
-    const name = r.entity_type === "opportunity"
-      ? ((db.query("SELECT name FROM opportunity WHERE id = ?").get(r.entity_id) as { name: string } | null)?.name ?? null)
-      : null;
+    const name =
+      r.entity_type === "opportunity"
+        ? ((db.query("SELECT name FROM opportunity WHERE id = ?").get(r.entity_id) as { name: string } | null)?.name ??
+          null)
+        : null;
     let acks: Array<{ key: string; kind: string; reason: string }> = [];
-    try { acks = JSON.parse(r.acknowledgements_json) as typeof acks; } catch { acks = []; }
+    try {
+      acks = JSON.parse(r.acknowledgements_json) as typeof acks;
+    } catch {
+      acks = [];
+    }
     for (const a of acks.filter((x) => x.kind === "kill_unassessed")) {
       const i = a.key.indexOf(":");
-      const entry = loadKillCriteriaRegistry(a.key.slice(0, i)).find((e) => e.criterion_id === a.key.slice(i + 1)) as unknown as { evaluable_from?: string; reevaluate_at?: string } | undefined;
+      const entry = loadKillCriteriaRegistry(a.key.slice(0, i)).find(
+        (e) => e.criterion_id === a.key.slice(i + 1),
+      ) as unknown as { evaluable_from?: string; reevaluate_at?: string } | undefined;
       const nominal = GATE_LAST_STAGE[r.gate];
       out.push({
-        decision_id: r.decision_id, entity_type: r.entity_type, entity_id: r.entity_id, entity_name: name, gate: r.gate, decided_by: r.decided_by, decided_at: r.decided_at,
-        key: a.key, reason: a.reason, evaluable_from: entry?.evaluable_from ?? null, reevaluate_at: entry?.reevaluate_at ?? null,
-        implicit_carry: !!entry?.evaluable_from && !!nominal && (stageIndex(entry.evaluable_from) > stageIndex(nominal) || deferredToLaterGate(entry.reevaluate_at, r.gate)),
+        decision_id: r.decision_id,
+        entity_type: r.entity_type,
+        entity_id: r.entity_id,
+        entity_name: name,
+        gate: r.gate,
+        decided_by: r.decided_by,
+        decided_at: r.decided_at,
+        key: a.key,
+        reason: a.reason,
+        evaluable_from: entry?.evaluable_from ?? null,
+        reevaluate_at: entry?.reevaluate_at ?? null,
+        implicit_carry:
+          !!entry?.evaluable_from &&
+          !!nominal &&
+          (stageIndex(entry.evaluable_from) > stageIndex(nominal) || deferredToLaterGate(entry.reevaluate_at, r.gate)),
       });
     }
   }

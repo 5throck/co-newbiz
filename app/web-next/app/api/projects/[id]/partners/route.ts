@@ -40,7 +40,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const { id } = await params;
-if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
+  if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();
   const partners = db
     .query(
@@ -76,18 +76,28 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "Registering partner candidates requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden("role_required", "Registering partner candidates requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
-    name?: string; partner_type?: string; region_code?: string | null;
-    capability_score?: number | null; capacity_score?: number | null; financial_score?: number | null;
-    compliance_risk?: string | null; customer_base_fit?: number | null; dependency_risk?: string | null;
-    status?: string; nda_signed?: boolean; evidence_ref?: string | null;
+    name?: string;
+    partner_type?: string;
+    region_code?: string | null;
+    capability_score?: number | null;
+    capacity_score?: number | null;
+    financial_score?: number | null;
+    compliance_risk?: string | null;
+    customer_base_fit?: number | null;
+    dependency_risk?: string | null;
+    status?: string;
+    nda_signed?: boolean;
+    evidence_ref?: string | null;
   } | null;
   const name = body?.name?.trim();
   const partnerType = body?.partner_type?.trim();
-  if (!name || !partnerType) return badRequest("invalid_request", "name (candidate name) and partner_type (partnership type) are required.");
+  if (!name || !partnerType)
+    return badRequest("invalid_request", "name (candidate name) and partner_type (partnership type) are required.");
   const status = body?.status?.trim() || "sourcing";
   const db = getDb();
   const now = new Date().toISOString();
@@ -114,9 +124,23 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         financial_score, compliance_risk, customer_base_fit, dependency_risk, status,
         contacted_at, nda_signed, evidence_ref)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [row.id, row.project_id, row.name, row.partner_type, row.region_code, row.capability_score,
-      row.capacity_score, row.financial_score, row.compliance_risk, row.customer_base_fit,
-      row.dependency_risk, row.status, row.contacted_at, row.nda_signed, row.evidence_ref],
+    [
+      row.id,
+      row.project_id,
+      row.name,
+      row.partner_type,
+      row.region_code,
+      row.capability_score,
+      row.capacity_score,
+      row.financial_score,
+      row.compliance_risk,
+      row.customer_base_fit,
+      row.dependency_risk,
+      row.status,
+      row.contacted_at,
+      row.nda_signed,
+      row.evidence_ref,
+    ],
   );
   appendAudit(db, { actor: ctx.userId, action: "partner_candidate.create", target: `${id}:${row.id}`, now });
   return ok(db.query("SELECT * FROM partner_candidate WHERE id = ?").get(row.id), 201);

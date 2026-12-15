@@ -12,10 +12,25 @@
 import type { LlmMessage } from "./llm.ts";
 import type { CapabilityGapRow } from "./capability-gap.ts";
 import {
-  applyNecessityDraft, draftItemId, missingRequirementCells, normalizeNecessityDraft, type DraftMark,
+  applyNecessityDraft,
+  draftItemId,
+  missingRequirementCells,
+  normalizeNecessityDraft,
+  type DraftMark,
 } from "./capability-gap-necessity-draft.ts";
-import { isRequirementSourceKind, newGapRowFromSource, type RequirementSourceKind } from "./capability-requirement-sources.ts";
-import { chunk, FAILURE_LABEL, runJsonBatches, STRICT_JSON_REMINDER, type FailureCategory, type LlmCall } from "./llm-json.ts";
+import {
+  isRequirementSourceKind,
+  newGapRowFromSource,
+  type RequirementSourceKind,
+} from "./capability-requirement-sources.ts";
+import {
+  chunk,
+  FAILURE_LABEL,
+  runJsonBatches,
+  STRICT_JSON_REMINDER,
+  type FailureCategory,
+  type LlmCall,
+} from "./llm-json.ts";
 
 export const BATCH_ROWS = 6;
 export const BATCH_CONCURRENCY = 2;
@@ -40,12 +55,24 @@ export interface RequirementDraftContext {
 
 /** All evidence blocks as one labelled text (synergy areas first). */
 function sourcesBlock(ctx: RequirementDraftContext): string {
-  return [ctx.synergyAreasText ? `[S3 연계 시너지 영역 — 선별 우선]\n${ctx.synergyAreasText}` : "", ctx.extraSourcesText ?? ""].filter(Boolean).join("\n\n");
+  return [
+    ctx.synergyAreasText ? `[S3 연계 시너지 영역 — 선별 우선]\n${ctx.synergyAreasText}` : "",
+    ctx.extraSourcesText ?? "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
-function systemOf(system: LlmMessage): LlmMessage[] { return [system]; }
+function systemOf(system: LlmMessage): LlmMessage[] {
+  return [system];
+}
 
-export function buildMissingBatchMessages(system: LlmMessage, ctx: RequirementDraftContext, rows: CapabilityGapRow[], retry: boolean): LlmMessage[] {
+export function buildMissingBatchMessages(
+  system: LlmMessage,
+  ctx: RequirementDraftContext,
+  rows: CapabilityGapRow[],
+  retry: boolean,
+): LlmMessage[] {
   const rowsText = rows
     .map((r, i) => {
       const m = missingRequirementCells(r);
@@ -62,13 +89,23 @@ export function buildMissingBatchMessages(system: LlmMessage, ctx: RequirementDr
         'JSON: {"rows":[{"id":"원본 행 id 그대로","necessity":"essential|partial_essential|optional","necessityScopeNote":"부분 필수일 때만","requiredLevel":"필요 수준","basis":{"necessity":"왜","requiredLevel":"왜"}}]}\n\n' +
         `기회명: ${ctx.oppName} / 시장: ${ctx.marketScope ?? "미정"}\n` +
         (sourcesBlock(ctx) ? `\n${sourcesBlock(ctx)}\n` : "") +
-        `\n[필요 역량 행]\n${rowsText}` + (retry ? STRICT_JSON_REMINDER : ""),
+        `\n[필요 역량 행]\n${rowsText}` +
+        (retry ? STRICT_JSON_REMINDER : ""),
     },
   ];
 }
 
-export function buildNewRowsMessages(system: LlmMessage, ctx: RequirementDraftContext, existing: CapabilityGapRow[], retry: boolean): LlmMessage[] {
-  const names = existing.map((r) => r.capability).slice(0, 40).join(", ") || "(없음)";
+export function buildNewRowsMessages(
+  system: LlmMessage,
+  ctx: RequirementDraftContext,
+  existing: CapabilityGapRow[],
+  retry: boolean,
+): LlmMessage[] {
+  const names =
+    existing
+      .map((r) => r.capability)
+      .slice(0, 40)
+      .join(", ") || "(없음)";
   return [
     ...systemOf(system),
     {
@@ -76,7 +113,8 @@ export function buildNewRowsMessages(system: LlmMessage, ctx: RequirementDraftCo
       content:
         `아래 근거 블록(시너지 영역·S2 스케치·S1 요인)을 채우는 데 필요한데 아래 기존 목록에 없는 역량을 newRows로 제안하세요(최대 ${MAX_NEW_ROWS}개, requiredNote에 근거 블록의 영역명·항목을 인용, 기존 역량 중복 금지). 각 새 행에 source(${(ctx.sourceKinds ?? ["synergy_area"]).join("|")} 중 근거가 된 블록)를 적습니다. 각 새 행은 necessity와 requiredLevel을 반드시 함께 채웁니다(근거가 뒷받침하지 않는 칸만 비움). ${NECESSITY_PROMPT} ${JSON_ONLY}\n` +
         'JSON: {"newRows":[{"capability":"역량명","source":"${(ctx.sourceKinds ?? ["synergy_area"])[0]}","requiredNote":"시너지 영역 X에서 도출 — 사유","necessity":"essential|partial_essential|optional","necessityScopeNote":"","requiredLevel":"필요 수준","basis":{"necessity":"왜","requiredLevel":"왜"}}]}\n\n' +
-        `기회명: ${ctx.oppName} / 시장: ${ctx.marketScope ?? "미정"}\n\n${sourcesBlock(ctx)}\n\n[기존 필요 역량]\n${names}` + (retry ? STRICT_JSON_REMINDER : ""),
+        `기회명: ${ctx.oppName} / 시장: ${ctx.marketScope ?? "미정"}\n\n${sourcesBlock(ctx)}\n\n[기존 필요 역량]\n${names}` +
+        (retry ? STRICT_JSON_REMINDER : ""),
     },
   ];
 }
@@ -106,22 +144,36 @@ export async function runRequirementDraft(opts: {
   const { system, ctx, current, call } = opts;
   const drafts: Record<string, DraftMark> = {};
   let rows: CapabilityGapRow[] = current.map((r) => ({ ...r, held: { ...r.held } }));
-  const targets = current.filter((r) => { const m = missingRequirementCells(r); return m.necessity || m.requiredLevel; });
+  const targets = current.filter((r) => {
+    const m = missingRequirementCells(r);
+    return m.necessity || m.requiredLevel;
+  });
   const failures: FailureCategory[] = [];
   let failedCells = 0;
   let answered = false;
 
   if (targets.length > 0) {
     const results = await runJsonBatches({
-      call, batches: chunk(targets, BATCH_ROWS), arrayKeys: ["rows"], label: "capability-gap/llm-draft",
+      call,
+      batches: chunk(targets, BATCH_ROWS),
+      arrayKeys: ["rows"],
+      label: "capability-gap/llm-draft",
       buildMessages: (batch, retry) => buildMissingBatchMessages(system, ctx, batch, retry),
-      itemRowId: draftItemId, rowId: (r) => r.id,
-      maxTokens: BATCH_MAX_TOKENS, concurrency: BATCH_CONCURRENCY, deadlineMs: opts.deadlineMs, now: opts.now, log: opts.log,
+      itemRowId: draftItemId,
+      rowId: (r) => r.id,
+      maxTokens: BATCH_MAX_TOKENS,
+      concurrency: BATCH_CONCURRENCY,
+      deadlineMs: opts.deadlineMs,
+      now: opts.now,
+      log: opts.log,
     });
     const byId = new Map<string, Record<string, unknown>>();
     for (const b of results) {
       if (b.arrays.rows.length > 0 || b.failure === null) answered = true;
-      for (const it of b.arrays.rows) { const id = draftItemId(it); if (id && !byId.has(id)) byId.set(id, it); }
+      for (const it of b.arrays.rows) {
+        const id = draftItemId(it);
+        if (id && !byId.has(id)) byId.set(id, it);
+      }
     }
     rows = rows.map((r) => {
       const item = byId.get(r.id);
@@ -144,25 +196,43 @@ export async function runRequirementDraft(opts: {
 
   let proposedNew = 0;
   if (ctx.synergyAreasText || ctx.extraSourcesText) {
-    const kinds = ctx.sourceKinds && ctx.sourceKinds.length > 0 ? ctx.sourceKinds : (["synergy_area"] as RequirementSourceKind[]);
+    const kinds =
+      ctx.sourceKinds && ctx.sourceKinds.length > 0 ? ctx.sourceKinds : (["synergy_area"] as RequirementSourceKind[]);
     const [res] = await runJsonBatches({
-      call, batches: [[{ id: "__new" }]], arrayKeys: ["newRows"], label: "capability-gap/llm-draft:new-rows",
+      call,
+      batches: [[{ id: "__new" }]],
+      arrayKeys: ["newRows"],
+      label: "capability-gap/llm-draft:new-rows",
       buildMessages: (_b, retry) => buildNewRowsMessages(system, ctx, rows, retry),
-      itemRowId: () => "__new", rowId: (r) => r.id,
-      maxTokens: NEW_ROWS_MAX_TOKENS, deadlineMs: opts.deadlineMs, now: opts.now, log: opts.log,
+      itemRowId: () => "__new",
+      rowId: (r) => r.id,
+      maxTokens: NEW_ROWS_MAX_TOKENS,
+      deadlineMs: opts.deadlineMs,
+      now: opts.now,
+      log: opts.log,
     });
     if (res) {
       if (res.arrays.newRows.length > 0 || res.failure === null) answered = true;
-      if (res.failure) { failures.push(res.failure); }
+      if (res.failure) {
+        failures.push(res.failure);
+      }
       const existing = new Set(rows.map((r) => normName(r.capability)));
       const added: CapabilityGapRow[] = [];
       for (const n of res.arrays.newRows) {
         if (added.length >= MAX_NEW_ROWS) break;
-        const capability = String(n?.capability ?? "").trim().slice(0, 200);
+        const capability = String(n?.capability ?? "")
+          .trim()
+          .slice(0, 200);
         if (!capability || existing.has(normName(capability))) continue;
         existing.add(normName(capability));
-        const source: RequirementSourceKind = isRequirementSourceKind(n?.source) && kinds.includes(n.source) ? n.source : kinds[0];
-        const base = newGapRowFromSource(source, capability, String(n?.requiredNote ?? ""), `LLM ${source === "synergy_area" ? "시너지 영역" : source === "s2_sketch" ? "S2 스케치" : "S1 요인"} 도출 초안 — 사람이 확인해 확정하세요.`);
+        const source: RequirementSourceKind =
+          isRequirementSourceKind(n?.source) && kinds.includes(n.source) ? n.source : kinds[0];
+        const base = newGapRowFromSource(
+          source,
+          capability,
+          String(n?.requiredNote ?? ""),
+          `LLM ${source === "synergy_area" ? "시너지 영역" : source === "s2_sketch" ? "S2 스케치" : "S1 요인"} 도출 초안 — 사람이 확인해 확정하세요.`,
+        );
         const nd = applyNecessityDraft(base, normalizeNecessityDraft(n));
         if (nd.mark) drafts[base.id] = nd.mark;
         added.push(nd.row);

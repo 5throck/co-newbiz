@@ -29,16 +29,34 @@ import { completeOrFallback } from "../../../../../lib/llm.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
 
-interface InsightDraft { synthesis: string; tensions: string[]; open_questions: string[]; recommendation_note: string }
+interface InsightDraft {
+  synthesis: string;
+  tensions: string[];
+  open_questions: string[];
+  recommendation_note: string;
+}
 
 function normalizeInsight(raw: Record<string, unknown>): InsightDraft {
   const strList = (arr: unknown, max: number) =>
-    Array.isArray(arr) ? arr.map((s) => String(s ?? "").trim().slice(0, 300)).filter(Boolean).slice(0, max) : [];
+    Array.isArray(arr)
+      ? arr
+          .map((s) =>
+            String(s ?? "")
+              .trim()
+              .slice(0, 300),
+          )
+          .filter(Boolean)
+          .slice(0, max)
+      : [];
   return {
-    synthesis: String(raw.synthesis ?? "").trim().slice(0, 2000),
+    synthesis: String(raw.synthesis ?? "")
+      .trim()
+      .slice(0, 2000),
     tensions: strList(raw.tensions, 8),
     open_questions: strList(raw.open_questions, 8),
-    recommendation_note: String(raw.recommendation_note ?? "").trim().slice(0, 1000),
+    recommendation_note: String(raw.recommendation_note ?? "")
+      .trim()
+      .slice(0, 1000),
   };
 }
 
@@ -53,7 +71,9 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Investment-review procedure step records require the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Investment-review procedure step records require the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
@@ -96,29 +116,47 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         const end = res.text.lastIndexOf("}");
         let raw: Record<string, unknown> | null = null;
         if (start !== -1 && end > start) {
-          try { raw = JSON.parse(res.text.slice(start, end + 1)) as Record<string, unknown>; } catch { raw = null; }
+          try {
+            raw = JSON.parse(res.text.slice(start, end + 1)) as Record<string, unknown>;
+          } catch {
+            raw = null;
+          }
         }
         draft = raw ? normalizeInsight(raw) : insightFallback(view, memo);
-        note = raw ? "LLM 초안 — 검토 후 4.5 단계 메모로 사람이 기록합니다 (경계 #2)." : "LLM 응답 파싱 실패 — 결정론 폴백으로 대체했습니다.";
+        note = raw
+          ? "LLM 초안 — 검토 후 4.5 단계 메모로 사람이 기록합니다 (경계 #2)."
+          : "LLM 응답 파싱 실패 — 결정론 폴백으로 대체했습니다.";
       } else {
         draft = insightFallback(view, memo);
         note = "LLM 미구성 — 결정론 폴백(통합 해석 없음). CO_NEWBIZ_LLM_* 구성 후 재생성하세요.";
       }
-      appendAudit(db, { actor: auth.auth.userId, action: "ic_insight_draft.generate", target: `${id}:${res.source}`, now: new Date().toISOString() });
+      appendAudit(db, {
+        actor: auth.auth.userId,
+        action: "ic_insight_draft.generate",
+        target: `${id}:${res.source}`,
+        now: new Date().toISOString(),
+      });
       return ok({ source: res.source, provider: res.provider, note, draft }, 200);
     }
     if (body?.action === "record") {
       const procedure = body.procedure as IcProcedure;
       const stepId = typeof body.step_id === "string" ? body.step_id : "";
-      const payload = body.payload && typeof body.payload === "object" ? (body.payload as Record<string, unknown>) : null;
+      const payload =
+        body.payload && typeof body.payload === "object" ? (body.payload as Record<string, unknown>) : null;
       const row = recordIcReviewStep(db, {
-        projectId: id, procedure, stepId, payload,
+        projectId: id,
+        procedure,
+        stepId,
+        payload,
         evidenceRef: typeof body.evidence_ref === "string" ? body.evidence_ref : null,
         by: auth.auth.userId,
       });
       return ok(row, 201);
     }
-    return badRequest("invalid_action", "action must be one of: record | snapshot_ic_memo | draft_insight_review | attach_decision_deck.");
+    return badRequest(
+      "invalid_action",
+      "action must be one of: record | snapshot_ic_memo | draft_insight_review | attach_decision_deck.",
+    );
   } catch (err) {
     if (err instanceof IcReviewStepError) return badRequest("invalid_request", err.message);
     throw err;

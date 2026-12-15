@@ -47,7 +47,9 @@ export default function InboxPage() {
   const [snoozed, setSnoozed] = useState<Record<string, number>>({});
   const detailHeading = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => { setSnoozed(readSnooze()); }, []);
+  useEffect(() => {
+    setSnoozed(readSnooze());
+  }, []);
 
   // Single-column layout (<= 880px): the detail pane is a pushed view, so the list view needs its own primary. (design-token-exempt: prose)
   const [narrow, setNarrow] = useState(false);
@@ -60,7 +62,13 @@ export default function InboxPage() {
   }, []);
 
   const items = useMemo(
-    () => (result?.items ?? []).filter((i) => (kinds.size === 0 || kinds.has(i.kind)) && (!deal || i.dealId === deal) && !((snoozed[i.id] ?? 0) > Date.now())),
+    () =>
+      (result?.items ?? []).filter(
+        (i) =>
+          (kinds.size === 0 || kinds.has(i.kind)) &&
+          (!deal || i.dealId === deal) &&
+          !((snoozed[i.id] ?? 0) > Date.now()),
+      ),
     [result, kinds, deal, snoozed],
   );
   const deals = useMemo(() => {
@@ -70,7 +78,11 @@ export default function InboxPage() {
   }, [result]);
   const selected: InboxItem | null = items.find((i) => i.id === selectedId) ?? items[0] ?? null;
   const showReview = !!(selected?.entityType && selected.dealId && selected.gate && REVIEW_GATES.has(selected.gate));
-  const primaryLink = selected ? <Link href={selected.href} className="btn-primary">{ti(PRIMARY_LABEL_KEY[selected.kind] ?? "openTarget")}</Link> : null;
+  const primaryLink = selected ? (
+    <Link href={selected.href} className="btn-primary">
+      {ti(PRIMARY_LABEL_KEY[selected.kind] ?? "openTarget")}
+    </Link>
+  ) : null;
 
   function select(id: string) {
     setSelectedId(id);
@@ -78,12 +90,21 @@ export default function InboxPage() {
     window.setTimeout(() => detailHeading.current?.focus(), 0);
   }
   function toggleKind(k: InboxKind) {
-    setKinds((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+    setKinds((prev) => {
+      const n = new Set(prev);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    });
   }
   function snooze(id: string) {
     const next = { ...snoozed, [id]: Date.now() + 86_400_000 };
     setSnoozed(next);
-    try { localStorage.setItem(SNOOZE_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+    try {
+      localStorage.setItem(SNOOZE_KEY, JSON.stringify(next));
+    } catch {
+      /* storage unavailable */
+    }
     setMobileDetail(false);
   }
 
@@ -97,9 +118,7 @@ export default function InboxPage() {
           </span>
         )}
       </div>
-      <p className="inbox-lead">
-        {ti("lead")}
-      </p>
+      <p className="inbox-lead">{ti("lead")}</p>
 
       {result && result.failed.length > 0 && (
         <div role="alert">
@@ -111,16 +130,25 @@ export default function InboxPage() {
         </div>
       )}
 
+      {/* biome-ignore lint/a11y/useSemanticElements: filter chip group — a fieldset would change the toolbar DOM/styling shared across board sections */}
       <div className="inbox-filters" role="group" aria-label={ti("filtersAria")}>
-        <FilterChip selected={kinds.size === 0} onClick={() => setKinds(new Set())}>{tc("all")}</FilterChip>
+        <FilterChip selected={kinds.size === 0} onClick={() => setKinds(new Set())}>
+          {tc("all")}
+        </FilterChip>
         {ALL_KINDS.map((k) => (
-          <FilterChip key={k} selected={kinds.has(k)} onClick={() => toggleKind(k)}>{t(KIND_LABEL_KEY[k])}</FilterChip>
+          <FilterChip key={k} selected={kinds.has(k)} onClick={() => toggleKind(k)}>
+            {t(KIND_LABEL_KEY[k])}
+          </FilterChip>
         ))}
         <label className="inbox-deal-filter">
           <span>{ti("reviewDeal")}</span>
           <select className="form-input" value={deal} onChange={(e) => setDeal(e.target.value)}>
             <option value="">{tc("all")}</option>
-            {deals.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            {deals.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
           </select>
         </label>
       </div>
@@ -128,7 +156,9 @@ export default function InboxPage() {
       {loading ? (
         <PageState state="loading" />
       ) : items.length === 0 ? (
-        <p className="inbox-empty" role="status">{ti("empty")}</p>
+        <p className="inbox-empty" role="status">
+          {ti("empty")}
+        </p>
       ) : (
         <div className="inbox-layout" data-detail={mobileDetail ? "open" : "closed"}>
           <div className="inbox-list-pane">
@@ -139,12 +169,29 @@ export default function InboxPage() {
               <button type="button" className="btn-ghost btn-sm inbox-back" onClick={() => setMobileDetail(false)}>
                 <ArrowLeft size={14} aria-hidden="true" /> {tc("backToList")}
               </button>
-              <h2 tabIndex={-1} ref={detailHeading}>{selected.title}</h2>
+              <h2 tabIndex={-1} ref={detailHeading}>
+                {selected.title}
+              </h2>
               <dl className="inbox-facts">
-                <div><dt>{ti("dtKind")}</dt><dd>{t(KIND_LABEL_KEY[selected.kind])}</dd></div>
-                <div><dt>{ti("reviewDeal")}</dt><dd>{selected.dealName}{selected.stage ? ` · ${selected.stage}` : ""}</dd></div>
-                <div><dt>{ti("dtAge")}</dt><dd>{ti("ageDaysValue", { days: selected.ageDays })}</dd></div>
-                <div><dt>{ti("dtSeverity")}</dt><dd>{SEVERITY_LABEL[selected.severity]}</dd></div>
+                <div>
+                  <dt>{ti("dtKind")}</dt>
+                  <dd>{t(KIND_LABEL_KEY[selected.kind])}</dd>
+                </div>
+                <div>
+                  <dt>{ti("reviewDeal")}</dt>
+                  <dd>
+                    {selected.dealName}
+                    {selected.stage ? ` · ${selected.stage}` : ""}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{ti("dtAge")}</dt>
+                  <dd>{ti("ageDaysValue", { days: selected.ageDays })}</dd>
+                </div>
+                <div>
+                  <dt>{ti("dtSeverity")}</dt>
+                  <dd>{SEVERITY_LABEL[selected.severity]}</dd>
+                </div>
               </dl>
               {selected.aiDraft && (
                 <p className="inbox-ai-draft">
@@ -165,9 +212,13 @@ export default function InboxPage() {
               )}
               <div className="inbox-actions">
                 {selected.entityType === "project" && selected.dealId && (
-                  <Link href={`/projects/${encodeURIComponent(selected.dealId)}/process`} className="btn-ghost">{ti("openInStage")}</Link>
+                  <Link href={`/projects/${encodeURIComponent(selected.dealId)}/process`} className="btn-ghost">
+                    {ti("openInStage")}
+                  </Link>
                 )}
-                <button type="button" className="btn-ghost" onClick={() => snooze(selected.id)}>{ti("snoozeDay")}</button>
+                <button type="button" className="btn-ghost" onClick={() => snooze(selected.id)}>
+                  {ti("snoozeDay")}
+                </button>
               </div>
             </aside>
           )}

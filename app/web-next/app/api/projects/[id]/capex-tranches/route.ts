@@ -39,7 +39,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(ctx.userId)) {
-    return forbidden("human_only", "Only a human can record capex tranches and decide release (boundary #2) — agents may only propose.");
+    return forbidden(
+      "human_only",
+      "Only a human can record capex tranches and decide release (boundary #2) — agents may only propose.",
+    );
   }
   if (ctx.role === "viewer") return forbidden("role_required", "Requires the analyst role or higher.");
   const { id } = await params;
@@ -70,11 +73,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return r.ok ? ok({ tranche: r.tranche }, 200) : failure(r);
   }
   if (action === "set_status") {
-    const r = setCapexTrancheStatus({ projectId: id, trancheId: body?.tranche_id, status: body?.status, reason: body?.reason, actor: ctx.userId });
+    const r = setCapexTrancheStatus({
+      projectId: id,
+      trancheId: body?.tranche_id,
+      status: body?.status,
+      reason: body?.reason,
+      actor: ctx.userId,
+    });
     return r.ok ? ok({ tranche: r.tranche, release_pending: r.release_pending }, 200) : failure(r);
   }
   if (action === "retire") {
-    const r = retireCapexTranche({ projectId: id, trancheId: body?.tranche_id, reason: body?.reason, actor: ctx.userId });
+    const r = retireCapexTranche({
+      projectId: id,
+      trancheId: body?.tranche_id,
+      reason: body?.reason,
+      actor: ctx.userId,
+    });
     return r.ok ? ok({ tranche_id: r.tranche_id, retired_at: r.retired_at }, 200) : failure(r);
   }
   return badRequest("invalid_request", "action must be one of: create | update | set_status | retire.");

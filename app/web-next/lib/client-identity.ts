@@ -114,7 +114,12 @@ let warnedMissingSecret = false;
  * into the shared untrusted bucket (never a caller-supplied forwarding value).
  */
 export function resolveClientIdentity(request: Request): ClientIdentity {
-  if (trustsCloudflareProxy() && !hasEdgeSecretConfigured() && process.env.NODE_ENV === "production" && !warnedMissingSecret) {
+  if (
+    trustsCloudflareProxy() &&
+    !hasEdgeSecretConfigured() &&
+    process.env.NODE_ENV === "production" &&
+    !warnedMissingSecret
+  ) {
     warnedMissingSecret = true;
     console.warn(
       JSON.stringify({

@@ -51,8 +51,12 @@ export const D9_RULE_DATE = "2026-10-28";
 
 /** True when the project predates the D9 re-key (earliest policy pin, else creation, before D9_RULE_DATE). */
 export function d9Legacy(projectId: string, db: Database = getDb()): boolean {
-  const p = db.query("SELECT created_at FROM md_project WHERE id = ?").get(projectId) as { created_at: string | null } | undefined;
-  const pin = db.query("SELECT MIN(pinned_at) AS at FROM project_policy_pin WHERE project_id = ?").get(projectId) as { at: string | null };
+  const p = db.query("SELECT created_at FROM md_project WHERE id = ?").get(projectId) as
+    | { created_at: string | null }
+    | undefined;
+  const pin = db.query("SELECT MIN(pinned_at) AS at FROM project_policy_pin WHERE project_id = ?").get(projectId) as {
+    at: string | null;
+  };
   return (pin.at ?? p?.created_at ?? "") < D9_RULE_DATE;
 }
 
@@ -67,9 +71,15 @@ export function d9TrimApplies(cls: "none" | GreenfieldSubTrack | "unknown"): boo
  * sub-track rule, whether or not the by-date sub-track selection is active. greenfield-dd 1.3.0 states the
  * sub-track rule; projects pinned to an earlier greenfield-dd keep that version's predicates (ADR-0020).
  */
-export function d9TrimmedStepsFor(projectId: string, cls: "none" | GreenfieldSubTrack | "unknown", db: Database = getDb()): number[] {
+export function d9TrimmedStepsFor(
+  projectId: string,
+  cls: "none" | GreenfieldSubTrack | "unknown",
+  db: Database = getDb(),
+): number[] {
   if (d9Legacy(projectId, db)) {
-    const o = db.query("SELECT origin FROM md_project WHERE id = ?").get(projectId) as { origin: string | null } | undefined;
+    const o = db.query("SELECT origin FROM md_project WHERE id = ?").get(projectId) as
+      | { origin: string | null }
+      | undefined;
     return o?.origin === "internal" ? [...D9_TRIMMED_STEPS] : [];
   }
   return d9TrimApplies(cls) ? [...D9_TRIMMED_STEPS] : [];
@@ -108,7 +118,9 @@ export function extraChecklistsForMode(cls: GreenfieldSubTrack, mode: string | n
 
 /** Recorded establishment mode of a project (null = legacy / not chosen / unknown project). */
 export function projectEstablishmentMode(projectId: string, db: Database = getDb()): string | null {
-  const row = db.query("SELECT establishment_mode FROM md_project WHERE id = ?").get(projectId) as { establishment_mode: string | null } | undefined;
+  const row = db.query("SELECT establishment_mode FROM md_project WHERE id = ?").get(projectId) as
+    | { establishment_mode: string | null }
+    | undefined;
   return row?.establishment_mode ?? null;
 }
 
@@ -169,7 +181,9 @@ export function hasValidDdGateDecision(projectId: string, db: Database = getDb()
 /** Live opt-in pin: a human re-pinned greenfield-dd to the sub-track version. */
 export function hasSubTrackOptIn(projectId: string, db: Database = getDb()): boolean {
   return !!db
-    .query("SELECT id FROM project_policy_pin WHERE project_id = ? AND policy_doc_id = ? AND pinned_version = ? AND superseded_by IS NULL")
+    .query(
+      "SELECT id FROM project_policy_pin WHERE project_id = ? AND policy_doc_id = ? AND pinned_version = ? AND superseded_by IS NULL",
+    )
     .get(projectId, GF_DD_POLICY_DOC_ID, GF_DD_SUBTRACK_VERSION);
 }
 
@@ -179,9 +193,13 @@ export function hasSubTrackOptIn(projectId: string, db: Database = getDb()): boo
  * 1.0.0 (site-centric, no extras) selection.
  */
 export function subTrackSelectionActive(projectId: string, db: Database = getDb()): boolean {
-  const proj = db.query("SELECT created_at FROM md_project WHERE id = ?").get(projectId) as { created_at: string | null } | undefined;
+  const proj = db.query("SELECT created_at FROM md_project WHERE id = ?").get(projectId) as
+    | { created_at: string | null }
+    | undefined;
   if (!proj) return false;
-  const pin = db.query("SELECT MIN(pinned_at) AS at FROM project_policy_pin WHERE project_id = ?").get(projectId) as { at: string | null };
+  const pin = db.query("SELECT MIN(pinned_at) AS at FROM project_policy_pin WHERE project_id = ?").get(projectId) as {
+    at: string | null;
+  };
   if (hasSubTrackOptIn(projectId, db)) return true;
   // DEC-20261013-05: the by-date selection does not reach a project whose dd gate was already decided.
   if (hasValidDdGateDecision(projectId, db)) return false;
@@ -200,7 +218,13 @@ export interface SiteScope {
    * effective immediately, so there is no pending-review state. Kept in the
    * payload (null) for client compatibility.
    */
-  pending_assertion: { id: string; value: boolean; asserted_by: string; rationale: string; evidence_ref: string } | null;
+  pending_assertion: {
+    id: string;
+    value: boolean;
+    asserted_by: string;
+    rationale: string;
+    evidence_ref: string;
+  } | null;
 }
 
 export interface GreenfieldSelection {
@@ -226,7 +250,8 @@ function siteScope(projectId: string, cls: GreenfieldSelection["sub_track_class"
     return { site_required: snap.value, basis: "confirmed", site_steps_apply: snap.value, pending_assertion: pending };
   }
   // No default for existing_business_rbd or intra_venture: a human must confirm; site steps apply until then.
-  if (cls === "intra_venture" || cls === "existing_business_rbd") return { site_required: null, basis: "unconfirmed", site_steps_apply: true, pending_assertion: pending };
+  if (cls === "intra_venture" || cls === "existing_business_rbd")
+    return { site_required: null, basis: "unconfirmed", site_steps_apply: true, pending_assertion: pending };
   return { site_required: true, basis: "default", site_steps_apply: true, pending_assertion: pending };
 }
 
@@ -253,17 +278,26 @@ export function greenfieldSelection(projectId: string, db: Database = getDb()): 
       selection_active: active,
       opted_in: optedIn,
       extra_checklists: [],
-      site: active ? site : { site_required: true, basis: "default", site_steps_apply: true, pending_assertion: site.pending_assertion },
+      site: active
+        ? site
+        : { site_required: true, basis: "default", site_steps_apply: true, pending_assertion: site.pending_assertion },
       na_reason_checklists: [],
       excluded_steps: [6, 7, 8, ...d9TrimmedStepsFor(projectId, cls, db)].sort((x, y) => x - y),
       warnings,
     };
   }
   if ((cls === "existing_business_rbd" || cls === "intra_venture") && site.basis === "unconfirmed") {
-    warnings.push("기존사업 R&BD·사내벤처 세부 트랙은 부지 필요 여부의 기본값이 없습니다 — 사람이 확인하기 전까지 부지 단계가 적용됩니다.");
+    warnings.push(
+      "기존사업 R&BD·사내벤처 세부 트랙은 부지 필요 여부의 기본값이 없습니다 — 사람이 확인하기 전까지 부지 단계가 적용됩니다.",
+    );
   }
   const extra = extraChecklistsForMode(cls, projectEstablishmentMode(projectId, db));
-  const excluded = [2, ...(site.site_steps_apply ? [] : [1, 3]), ...(cls === "intra_venture" ? [] : [8]), ...d9TrimmedStepsFor(projectId, cls, db)].sort((a, b) => a - b);
+  const excluded = [
+    2,
+    ...(site.site_steps_apply ? [] : [1, 3]),
+    ...(cls === "intra_venture" ? [] : [8]),
+    ...d9TrimmedStepsFor(projectId, cls, db),
+  ].sort((a, b) => a - b);
   return {
     track: "greenfield",
     sub_track: route.sub_track,
@@ -283,14 +317,20 @@ export function greenfieldSelection(projectId: string, db: Database = getDb()): 
  * Workspace scope (design §10): for a greenfield project in the new workspace scope every item
  * of the seven workspace checklists needs a reason on `na`.
  */
-export function naRequiresReason(projectId: string, checklistId: string, itemId?: string, db: Database = getDb()): boolean {
+export function naRequiresReason(
+  projectId: string,
+  checklistId: string,
+  itemId?: string,
+  db: Database = getDb(),
+): boolean {
   const sel = greenfieldSelection(projectId, db);
   if (!sel) return false;
   if (WORKSPACE_CHECKLIST_IDS.includes(checklistId) && workspaceScopeActive(projectId, sel, db)) return true;
   if (!sel.na_reason_checklists.includes(checklistId)) return false;
   const siteItems = GF_SITE_ITEM_SCOPE[checklistId];
   // Sub-track extra checklists keep whole-checklist scope; a site checklist only for its site items.
-  if (siteItems && !sel.extra_checklists.includes(checklistId)) return itemId === undefined || siteItems.includes(itemId);
+  if (siteItems && !sel.extra_checklists.includes(checklistId))
+    return itemId === undefined || siteItems.includes(itemId);
   return true;
 }
 
@@ -310,7 +350,9 @@ export const MAX_MIGRATION_NOTE_LEN = 2000;
 
 function latestRunId(projectId: string, db: Database): string | null {
   const r = db
-    .query("SELECT id FROM run WHERE project_id = ? AND superseded_by IS NULL ORDER BY created_at DESC, id DESC LIMIT 1")
+    .query(
+      "SELECT id FROM run WHERE project_id = ? AND superseded_by IS NULL ORDER BY created_at DESC, id DESC LIMIT 1",
+    )
     .get(projectId) as { id: string } | undefined;
   return r?.id ?? null;
 }
@@ -323,7 +365,8 @@ export function confirmSiteRequired(
   const rationale = typeof input.rationale === "string" ? input.rationale.trim() : "";
   if (!rationale) return err("invalid_request", "부지 필요 여부 확인에는 rationale이 필요합니다.");
   const route = currentRoute(input.projectId, db);
-  if (!route || route.track !== "greenfield") return err("not_greenfield", "부지 필요 여부는 greenfield 경로 프로젝트에만 기록합니다.");
+  if (!route || route.track !== "greenfield")
+    return err("not_greenfield", "부지 필요 여부는 greenfield 경로 프로젝트에만 기록합니다.");
   // Plain greenfield (no sub-track): site_required defaults to true and has no UI control; only true may be confirmed.
   if ((route.sub_track === null || route.sub_track === "none") && input.value === false) {
     return err("invalid_request", "세부 트랙이 없는 신규 사업은 부지 불필요로 확인할 수 없습니다");
@@ -362,10 +405,13 @@ export function optInSubTrackSelection(
 ): ScopeResult<{ pin_id: string }> {
   const note = typeof input.migrationNote === "string" ? input.migrationNote.trim() : "";
   if (!note) return err("invalid_request", "migration_note가 필요합니다.");
-  if (note.length > MAX_MIGRATION_NOTE_LEN) return err("invalid_request", `migration_note는 ${MAX_MIGRATION_NOTE_LEN}자 이하여야 합니다.`);
+  if (note.length > MAX_MIGRATION_NOTE_LEN)
+    return err("invalid_request", `migration_note는 ${MAX_MIGRATION_NOTE_LEN}자 이하여야 합니다.`);
   const route = currentRoute(input.projectId, db);
-  if (!route || route.track !== "greenfield") return err("not_greenfield", "세부 트랙 선택 전환은 greenfield 경로 프로젝트에만 적용합니다.");
-  if (hasSubTrackOptIn(input.projectId, db)) return err("already_opted_in", "이미 세부 트랙 선택으로 전환된 프로젝트입니다.");
+  if (!route || route.track !== "greenfield")
+    return err("not_greenfield", "세부 트랙 선택 전환은 greenfield 경로 프로젝트에만 적용합니다.");
+  if (hasSubTrackOptIn(input.projectId, db))
+    return err("already_opted_in", "이미 세부 트랙 선택으로 전환된 프로젝트입니다.");
   const now = input.now ?? new Date().toISOString();
   const id = ulid();
   db.transaction(() => {
@@ -474,7 +520,8 @@ export interface WorkspaceOverlay {
 
 const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v : undefined);
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const obj = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 const SCOPE_KEYS: readonly WorkspaceScopeKey[] = ["none", ...GREENFIELD_SUB_TRACKS];
 
 /** Normalise the raw projection; null when the overlay is absent or unusable (fail-closed to A). */
@@ -528,14 +575,19 @@ export function parseWorkspaceOverlay(raw: unknown): WorkspaceOverlay | null {
         step: so.step,
         purpose: str(so.purpose) ?? "",
         tabs: arr(so.tabs).filter((t): t is string => typeof t === "string"),
-        items: arr(so.items).map((i) => ({ checklist: str(obj(i).checklist) ?? "", ids: arr(obj(i).ids).filter((x): x is string => typeof x === "string") })),
+        items: arr(so.items).map((i) => ({
+          checklist: str(obj(i).checklist) ?? "",
+          ids: arr(obj(i).ids).filter((x): x is string => typeof x === "string"),
+        })),
         pointers: arr(so.pointers).map((i) => ({
           checklist: str(obj(i).checklist) ?? "",
           ids: arr(obj(i).ids).filter((x): x is string => typeof x === "string"),
           stage: str(obj(i).stage) ?? "",
         })),
         artefact: str(so.artefact) ?? null,
-        applies: Object.fromEntries(SCOPE_KEYS.map((k) => [k, str(obj(so.applies)[k])]).filter(([, v]) => v)) as OverlayStep["applies"],
+        applies: Object.fromEntries(
+          SCOPE_KEYS.map((k) => [k, str(obj(so.applies)[k])]).filter(([, v]) => v),
+        ) as OverlayStep["applies"],
       },
     ];
   });
@@ -567,7 +619,9 @@ export function hasWorkspaceScopeOptIn(projectId: string, db: Database = getDb()
 }
 
 function earliestPinOrCreation(projectId: string, db: Database): string | null {
-  const proj = db.query("SELECT created_at FROM md_project WHERE id = ?").get(projectId) as { created_at: string | null } | undefined;
+  const proj = db.query("SELECT created_at FROM md_project WHERE id = ?").get(projectId) as
+    | { created_at: string | null }
+    | undefined;
   if (!proj) return null;
   // Opt-in pins (this overlay, or the ADR-0160 1.1.0 re-pin) are excluded: a recorded
   // opt-in of one scope must never move a grandfathered project into the other (§10).
@@ -594,7 +648,11 @@ export function workspaceScopeByDate(projectId: string, db: Database = getDb()):
  * sub-tracks — the ADR-0160 sub-track selection is active too (the overlay's
  * replacements point into the sub-track extra checklists).
  */
-export function workspaceScopeActive(projectId: string, sel: GreenfieldSelection | null, db: Database = getDb()): boolean {
+export function workspaceScopeActive(
+  projectId: string,
+  sel: GreenfieldSelection | null,
+  db: Database = getDb(),
+): boolean {
   if (!sel || !workspaceOverlay()) return false;
   if (!workspaceScopeByDate(projectId, db) && !hasWorkspaceScopeOptIn(projectId, db)) return false;
   if (isGreenfieldSubTrack(sel.sub_track_class) && !sel.selection_active) return false;
@@ -642,7 +700,9 @@ type StateLite = { status: string; assessed_by: string | null; assessed_at: stri
 function stateMap(projectId: string, db: Database): Map<string, StateLite> {
   const m = new Map<string, StateLite>();
   for (const r of db
-    .query("SELECT checklist_id, item_id, status, assessed_by, assessed_at, waiver_id FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL")
+    .query(
+      "SELECT checklist_id, item_id, status, assessed_by, assessed_at, waiver_id FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL",
+    )
     .all(projectId) as Array<StateLite & { checklist_id: string; item_id: string }>) {
     m.set(`${r.checklist_id}:${r.item_id}`, r);
   }
@@ -679,11 +739,27 @@ function resolveItem(
   const cell = row?.cells[key];
   if (!row || !cell || !row.approved) {
     return {
-      ...base, overlay_code: null, code: "A", judgeable: true, reading: null, reason: null, note: null, replaced_by: [],
-      fallback: !row || !cell ? "missing_from_overlay" : "unapproved", rule: "fail_closed",
+      ...base,
+      overlay_code: null,
+      code: "A",
+      judgeable: true,
+      reading: null,
+      reason: null,
+      note: null,
+      replaced_by: [],
+      fallback: !row || !cell ? "missing_from_overlay" : "unapproved",
+      rule: "fail_closed",
     };
   }
-  const common = { ...base, overlay_code: cell.code, reading: cell.reading ?? null, note: cell.note ?? null, replaced_by: [] as ReplacementPointer[], fallback: null, rule: "overlay" as const };
+  const common = {
+    ...base,
+    overlay_code: cell.code,
+    reading: cell.reading ?? null,
+    note: cell.note ?? null,
+    replaced_by: [] as ReplacementPointer[],
+    fallback: null,
+    rule: "overlay" as const,
+  };
   if (cell.code === "A" || cell.code === "R") return { ...common, code: cell.code, judgeable: true, reason: null };
   if (cell.code === "N") return { ...common, code: "N", judgeable: false, reason: cell.na_reason ?? null };
   if (cell.code === "C") {
@@ -712,7 +788,14 @@ function resolveItem(
   // na, waived, pending or a missing row leaves the original item judgeable.
   const anyUndecided = pointers.some((p) => !p.judged);
   if (pointers.length === 0 || internalMissing || anyUndecided) {
-    return { ...common, code: "A", judgeable: true, reason: null, replaced_by: pointers, fallback: "replacement_not_judged" };
+    return {
+      ...common,
+      code: "A",
+      judgeable: true,
+      reason: null,
+      replaced_by: pointers,
+      fallback: "replacement_not_judged",
+    };
   }
   return { ...common, code: "X", judgeable: false, reason: cell.note ?? null, replaced_by: pointers };
 }
@@ -734,8 +817,18 @@ export function resolveWorkspaceItems(
       const scope = ov
         ? resolveItem(ov, key, sel, checklistId, item.id, states, steps)
         : ({
-            checklist_id: checklistId, item_id: item.id, overlay_code: null, code: "A", judgeable: true, reading: null, reason: null, note: null,
-            replaced_by: [], fallback: "missing_from_overlay", rule: "fail_closed", steps: [],
+            checklist_id: checklistId,
+            item_id: item.id,
+            overlay_code: null,
+            code: "A",
+            judgeable: true,
+            reading: null,
+            reason: null,
+            note: null,
+            replaced_by: [],
+            fallback: "missing_from_overlay",
+            rule: "fail_closed",
+            steps: [],
           } satisfies WorkspaceItemScope);
       out.set(`${checklistId}:${item.id}`, scope);
     }
@@ -748,7 +841,12 @@ export function resolveWorkspaceItems(
  * point). null = the workspace scope does not apply (brownfield, grandfathered,
  * or not one of the seven workspace checklists) — the caller keeps today's path.
  */
-export function workspaceItemScope(projectId: string, checklistId: string, itemId: string, db: Database = getDb()): WorkspaceItemScope | null {
+export function workspaceItemScope(
+  projectId: string,
+  checklistId: string,
+  itemId: string,
+  db: Database = getDb(),
+): WorkspaceItemScope | null {
   if (!WORKSPACE_CHECKLIST_IDS.includes(checklistId)) return null;
   const sel = greenfieldSelection(projectId, db);
   if (!sel || !workspaceScopeActive(projectId, sel, db)) return null;
@@ -764,7 +862,10 @@ export interface StepTag {
   pointers: Array<{ checklist_id: string; item_id: string; stage: string; status: string | null; judged: boolean }>;
 }
 
-function stepInScope(applies: string | undefined, sel: GreenfieldSelection): { in_scope: boolean; reason: string | null } {
+function stepInScope(
+  applies: string | undefined,
+  sel: GreenfieldSelection,
+): { in_scope: boolean; reason: string | null } {
   switch (applies) {
     case "yes":
       return { in_scope: true, reason: null };
@@ -793,10 +894,20 @@ export function stepTabMap(sel: GreenfieldSelection, states: Map<string, StateLi
     const pointers = s.pointers.flatMap((p) =>
       p.ids.map((id) => {
         const st = states.get(`${p.checklist}:${id}`);
-        return { checklist_id: p.checklist, item_id: id, stage: p.stage, status: st?.status ?? null, judged: isDecisive(st?.status) };
+        return {
+          checklist_id: p.checklist,
+          item_id: id,
+          stage: p.stage,
+          status: st?.status ?? null,
+          judged: isDecisive(st?.status),
+        };
       }),
     );
-    for (const tab of s.tabs) (out[tab] ??= []).push({ step: s.step, purpose: s.purpose, ...scope, pointers });
+    for (const tab of s.tabs) {
+      const list = out[tab] ?? [];
+      out[tab] = list;
+      list.push({ step: s.step, purpose: s.purpose, ...scope, pointers });
+    }
   }
   return out;
 }
@@ -813,7 +924,11 @@ export interface PlanReadinessRow {
 }
 
 /** Steps 4/5/6 status rows (never counted in Y; step 6 reads hdd-01 of the hr tab). */
-export function planReadinessRows(projectId: string, sel: GreenfieldSelection, db: Database = getDb()): PlanReadinessRow[] {
+export function planReadinessRows(
+  projectId: string,
+  sel: GreenfieldSelection,
+  db: Database = getDb(),
+): PlanReadinessRow[] {
   const ov = workspaceOverlay();
   if (!ov) return [];
   const key = workspaceScopeKey(sel);
@@ -823,21 +938,29 @@ export function planReadinessRows(projectId: string, sel: GreenfieldSelection, d
     let status: PlanReadinessRow["status"] = "not_tracked";
     let detail: string | null = null;
     if (s.step === 4) {
-      const n = (db
-        .query("SELECT COUNT(*) AS c FROM dd_finding WHERE project_id = ? AND target_id IS NULL AND (value_impact IS NOT NULL OR assumption_key IS NOT NULL)")
-        .get(projectId) as { c: number }).c;
+      const n = (
+        db
+          .query(
+            "SELECT COUNT(*) AS c FROM dd_finding WHERE project_id = ? AND target_id IS NULL AND (value_impact IS NOT NULL OR assumption_key IS NOT NULL)",
+          )
+          .get(projectId) as { c: number }
+      ).c;
       status = n > 0 ? "recorded" : "not_recorded";
       detail = `value_impact / assumption_key에 연결된 발견사항 ${n}건`;
     } else if (s.step === 5) {
       const g = db
-        .query("SELECT decision, decided_at FROM gate_decision WHERE entity_type = 'project' AND entity_id = ? AND gate = 'dd' ORDER BY decided_at DESC LIMIT 1")
+        .query(
+          "SELECT decision, decided_at FROM gate_decision WHERE entity_type = 'project' AND entity_id = ? AND gate = 'dd' ORDER BY decided_at DESC LIMIT 1",
+        )
         .get(projectId) as { decision: string; decided_at: string } | undefined;
       status = g ? "recorded" : "not_recorded";
       detail = g ? `DD 게이트 결정: ${g.decision} (${g.decided_at})` : null;
     } else if (s.step === 6) {
       // Core-team readiness is judged on the hr tab: hdd-01 (key-people map) of the gate scope.
       const st = db
-        .query("SELECT status FROM project_checklist_item_state WHERE project_id = ? AND checklist_id = ? AND item_id = 'hdd-01' AND target_id IS NULL")
+        .query(
+          "SELECT status FROM project_checklist_item_state WHERE project_id = ? AND checklist_id = ? AND item_id = 'hdd-01' AND target_id IS NULL",
+        )
         .get(projectId, DD_WORKSPACE_CHECKLISTS.hr) as { status: string } | undefined;
       if (st?.status === "pass") {
         status = "recorded";
@@ -870,7 +993,10 @@ export interface PreviousScopeEntry {
 }
 
 /** Judgements recorded on items that are now X or N (kept, never deleted; listed as history). */
-export function previousScopeEntries(items: Map<string, WorkspaceItemScope>, states: Map<string, StateLite>): PreviousScopeEntry[] {
+export function previousScopeEntries(
+  items: Map<string, WorkspaceItemScope>,
+  states: Map<string, StateLite>,
+): PreviousScopeEntry[] {
   const out: PreviousScopeEntry[] = [];
   for (const [k, sc] of items) {
     if (sc.judgeable) continue;
@@ -898,12 +1024,22 @@ export interface WorkspaceScopeContext {
 }
 
 /** Everything a reader needs, or null when the workspace scope is not active for the project. */
-export function workspaceScopeContext(projectId: string, db: Database = getDb(), selIn?: GreenfieldSelection | null): WorkspaceScopeContext | null {
+export function workspaceScopeContext(
+  projectId: string,
+  db: Database = getDb(),
+  selIn?: GreenfieldSelection | null,
+): WorkspaceScopeContext | null {
   const sel = selIn === undefined ? greenfieldSelection(projectId, db) : selIn;
   const ov = workspaceOverlay();
   if (!sel || !ov || !workspaceScopeActive(projectId, sel, db)) return null;
   const states = stateMap(projectId, db);
-  return { sel, key: workspaceScopeKey(sel), overlay_version: ov.version, items: resolveWorkspaceItems(projectId, sel, db, { states }), states };
+  return {
+    sel,
+    key: workspaceScopeKey(sel),
+    overlay_version: ov.version,
+    items: resolveWorkspaceItems(projectId, sel, db, { states }),
+    states,
+  };
 }
 
 /** The same resolution as if the project were in scope (opt-in preview); null for brownfield / no overlay. */
@@ -912,9 +1048,16 @@ export function hypotheticalWorkspaceScope(projectId: string, db: Database = get
   const ov = workspaceOverlay();
   if (!sel0 || !ov) return null;
   // The opt-in records the ADR-0160 pin too when needed (design §10), so preview with the selection active.
-  const sel = sel0.selection_active || !isGreenfieldSubTrack(sel0.sub_track_class) ? sel0 : previewSelection(projectId, sel0, db);
+  const sel =
+    sel0.selection_active || !isGreenfieldSubTrack(sel0.sub_track_class) ? sel0 : previewSelection(projectId, sel0, db);
   const states = stateMap(projectId, db);
-  return { sel, key: workspaceScopeKey(sel), overlay_version: ov.version, items: resolveWorkspaceItems(projectId, sel, db, { states }), states };
+  return {
+    sel,
+    key: workspaceScopeKey(sel),
+    overlay_version: ov.version,
+    items: resolveWorkspaceItems(projectId, sel, db, { states }),
+    states,
+  };
 }
 
 function previewSelection(projectId: string, sel: GreenfieldSelection, db: Database): GreenfieldSelection {
@@ -942,7 +1085,8 @@ export function optInWorkspaceScope(
 ): ScopeResult<{ pin_id: string; subtrack_pin_id: string | null }> {
   const note = typeof input.migrationNote === "string" ? input.migrationNote.trim() : "";
   if (!note) return err("invalid_request", "migration_note가 필요합니다.");
-  if (note.length > MAX_MIGRATION_NOTE_LEN) return err("invalid_request", `migration_note는 ${MAX_MIGRATION_NOTE_LEN}자 이하여야 합니다.`);
+  if (note.length > MAX_MIGRATION_NOTE_LEN)
+    return err("invalid_request", `migration_note는 ${MAX_MIGRATION_NOTE_LEN}자 이하여야 합니다.`);
   const ov = workspaceOverlay();
   if (!ov) return err("overlay_unavailable", "작업 범위 오버레이를 읽을 수 없습니다 — 기존 화면을 유지합니다.");
   const sel = greenfieldSelection(input.projectId, db);
@@ -953,33 +1097,41 @@ export function optInWorkspaceScope(
   // sub-track pin and the workspace pin commit or roll back together (the
   // nested optInSubTrackSelection transaction becomes a savepoint).
   try {
-    return db.transaction((): ScopeResult<{ pin_id: string; subtrack_pin_id: string | null }> => {
-      if (workspaceScopeActive(input.projectId, sel, db)) throw new OptInAbort(err("already_opted_in", "이미 새 작업 범위가 적용된 프로젝트입니다."));
-      let subtrackPinId: string | null = null;
-      if (isGreenfieldSubTrack(sel.sub_track_class) && !sel.selection_active) {
-        const r = optInSubTrackSelection({ projectId: input.projectId, migrationNote: note, actor: input.actor, now }, db);
-        if (!r.ok) throw new OptInAbort(r);
-        subtrackPinId = r.pin_id;
-      }
-      const live = db
-        .query("SELECT id FROM project_policy_pin WHERE project_id = ? AND policy_doc_id = ? AND superseded_by IS NULL")
-        .get(input.projectId, GF_WS_POLICY_DOC_ID) as { id: string } | undefined;
-      db.run(
-        "INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by, superseded_by) VALUES (?,?,?,?,?,?,?)",
-        [id, input.projectId, GF_WS_POLICY_DOC_ID, ov.version, now, input.actor, live?.id ?? null],
-      );
-      if (live) {
-        db.run("UPDATE project_policy_pin SET superseded_by = ? WHERE id = ?", [id, live.id]);
-        db.run("UPDATE project_policy_pin SET superseded_by = NULL WHERE id = ?", [id]);
-      }
-      appendAudit(db, {
-        actor: input.actor,
-        action: "policy_pin_migrated",
-        target: `${input.projectId}:${GF_WS_POLICY_DOC_ID}:${ov.version} migration_note=${note.slice(0, 500)}`,
-        now,
-      });
-      return { ok: true, pin_id: id, subtrack_pin_id: subtrackPinId };
-    }).immediate();
+    return db
+      .transaction((): ScopeResult<{ pin_id: string; subtrack_pin_id: string | null }> => {
+        if (workspaceScopeActive(input.projectId, sel, db))
+          throw new OptInAbort(err("already_opted_in", "이미 새 작업 범위가 적용된 프로젝트입니다."));
+        let subtrackPinId: string | null = null;
+        if (isGreenfieldSubTrack(sel.sub_track_class) && !sel.selection_active) {
+          const r = optInSubTrackSelection(
+            { projectId: input.projectId, migrationNote: note, actor: input.actor, now },
+            db,
+          );
+          if (!r.ok) throw new OptInAbort(r);
+          subtrackPinId = r.pin_id;
+        }
+        const live = db
+          .query(
+            "SELECT id FROM project_policy_pin WHERE project_id = ? AND policy_doc_id = ? AND superseded_by IS NULL",
+          )
+          .get(input.projectId, GF_WS_POLICY_DOC_ID) as { id: string } | undefined;
+        db.run(
+          "INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by, superseded_by) VALUES (?,?,?,?,?,?,?)",
+          [id, input.projectId, GF_WS_POLICY_DOC_ID, ov.version, now, input.actor, live?.id ?? null],
+        );
+        if (live) {
+          db.run("UPDATE project_policy_pin SET superseded_by = ? WHERE id = ?", [id, live.id]);
+          db.run("UPDATE project_policy_pin SET superseded_by = NULL WHERE id = ?", [id]);
+        }
+        appendAudit(db, {
+          actor: input.actor,
+          action: "policy_pin_migrated",
+          target: `${input.projectId}:${GF_WS_POLICY_DOC_ID}:${ov.version} migration_note=${note.slice(0, 500)}`,
+          now,
+        });
+        return { ok: true, pin_id: id, subtrack_pin_id: subtrackPinId };
+      })
+      .immediate();
   } catch (e) {
     if (e instanceof OptInAbort) return e.result;
     throw e;

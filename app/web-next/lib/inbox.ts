@@ -13,12 +13,7 @@
 
 import { gateDisplayName } from "./review/review-display.ts";
 
-export type InboxKind =
-  | "gate_proposal"
-  | "decision_proposal"
-  | "gate_hold"
-  | "closure_precondition"
-  | "notification";
+export type InboxKind = "gate_proposal" | "decision_proposal" | "gate_hold" | "closure_precondition" | "notification";
 
 export type InboxSeverity = "high" | "medium" | "low";
 
@@ -54,7 +49,8 @@ export const KIND_LABEL_KEY: Record<InboxKind, string> = {
 };
 
 /** Open decision items only (the sidebar badge). Unread notifications are counted by the top-bar bell instead. */
-export const countOpenDecisions = (items: readonly InboxItem[]): number => items.filter((i) => i.kind !== "notification").length;
+export const countOpenDecisions = (items: readonly InboxItem[]): number =>
+  items.filter((i) => i.kind !== "notification").length;
 
 export const SEVERITY_LABEL: Record<InboxSeverity, string> = {
   high: "긴급",
@@ -194,7 +190,8 @@ function proposalTitle(p: ProposalSrc): string {
 function notificationHref(n: NotificationSrc): string {
   try {
     const parsed = JSON.parse(n.payload) as { href?: unknown };
-    if (typeof parsed.href === "string" && parsed.href.startsWith("/") && !parsed.href.startsWith("//")) return parsed.href;
+    if (typeof parsed.href === "string" && parsed.href.startsWith("/") && !parsed.href.startsWith("//"))
+      return parsed.href;
   } catch {
     /* payload is free text */
   }
@@ -285,7 +282,8 @@ export function buildInbox(src: InboxSources, nowMs: number = Date.now()): Inbox
     });
   }
   return items.sort(
-    (a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || Date.parse(a.createdAt) - Date.parse(b.createdAt),
+    (a, b) =>
+      SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || Date.parse(a.createdAt) - Date.parse(b.createdAt),
   );
 }
 
@@ -305,7 +303,10 @@ export async function loadInbox(get: Getter, nowMs: number = Date.now()): Promis
     get<NotificationSrc[]>("/api/notifications"),
   ]);
   const failed: InboxLoadResult["failed"] = [];
-  const val = <T,>(name: InboxLoadResult["failed"][number]["source"], r: PromiseSettledResult<{ data: T }>): T | undefined => {
+  const val = <T>(
+    name: InboxLoadResult["failed"][number]["source"],
+    r: PromiseSettledResult<{ data: T }>,
+  ): T | undefined => {
     if (r.status === "fulfilled") return r.value.data;
     failed.push({ source: name, message: r.reason instanceof Error ? r.reason.message : String(r.reason) });
     return undefined;

@@ -20,7 +20,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Renaming groups requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Renaming groups requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as { name?: string } | null;
@@ -39,7 +41,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Deleting groups requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Deleting groups requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as { reason?: string } | null;
@@ -56,7 +60,12 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       "UPDATE company_group_member SET deleted_at = ?, deleted_by = ?, delete_reason = ? WHERE group_id = ? AND deleted_at IS NULL",
       [now, auth.auth.userId, reason, id],
     );
-    db.run("UPDATE company_group SET deleted_at = ?, deleted_by = ?, delete_reason = ? WHERE id = ?", [now, auth.auth.userId, reason, id]);
+    db.run("UPDATE company_group SET deleted_at = ?, deleted_by = ?, delete_reason = ? WHERE id = ?", [
+      now,
+      auth.auth.userId,
+      reason,
+      id,
+    ]);
   })();
   appendAudit(db, {
     actor: auth.auth.userId,

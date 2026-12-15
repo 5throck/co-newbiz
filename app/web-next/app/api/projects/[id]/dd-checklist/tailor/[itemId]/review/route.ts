@@ -25,9 +25,16 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(ctx.userId)) {
-    return forbidden("human_only", "Only a human can approve/reject proposals (boundary #2) — agents may only propose.");
+    return forbidden(
+      "human_only",
+      "Only a human can approve/reject proposals (boundary #2) — agents may only propose.",
+    );
   }
-  if (ctx.role === "viewer") return forbidden("role_required", "Approving/rejecting proposals is a human decision requiring the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden(
+      "role_required",
+      "Approving/rejecting proposals is a human decision requiring the analyst role or higher.",
+    );
   const { id, itemId } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as { decision?: string } | null;

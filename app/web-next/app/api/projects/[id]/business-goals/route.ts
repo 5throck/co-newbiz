@@ -11,7 +11,12 @@ import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { badRequest, fail, forbidden, migrationPendingResponse, notFound, ok } from "../../../../../lib/envelope.ts";
 import { AGENT_KEYS } from "../../../../../lib/agent-registry.generated.ts";
 import { currentPrincipal } from "../../../../../lib/mcp/principal-context.ts";
-import { METRIC_PRESETS, countGoalsBySource, presetFor, resolveProjectTargets } from "../../../../../lib/business-targets.ts";
+import {
+  METRIC_PRESETS,
+  countGoalsBySource,
+  presetFor,
+  resolveProjectTargets,
+} from "../../../../../lib/business-targets.ts";
 import {
   createProjectGoal,
   listProjectGoals,
@@ -28,7 +33,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!visibleProject(auth.auth, id)) return notFound();
   const history = new URL(request.url).searchParams.get("history") === "1";
   try {
-    const goals = listProjectGoals(id, { includeHistory: history }).map((g) => ({ ...g, unit: presetFor(g.metric_key)?.unit ?? "none" }));
+    const goals = listProjectGoals(id, { includeHistory: history }).map((g) => ({
+      ...g,
+      unit: presetFor(g.metric_key)?.unit ?? "none",
+    }));
     const { scope, resolved } = resolveProjectTargets(id);
     const resolvedView = resolved.map((t) => ({
       metric_key: t.row.metric_key,
@@ -73,7 +81,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (ctx.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(ctx.userId)) {
     return forbidden("human_only", "Only a human can set business goals (boundary #2) — agents may only propose.");
   }
-  if (ctx.role === "viewer") return forbidden("role_required", "Setting business goals requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden("role_required", "Setting business goals requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;

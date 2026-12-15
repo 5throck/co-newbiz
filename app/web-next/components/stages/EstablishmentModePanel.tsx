@@ -9,17 +9,33 @@ import { useToast } from "../ui.tsx";
 import { useConfirm } from "../crud.tsx";
 import { useTranslations } from "next-intl";
 import {
-  buildModeBody, isModeValue, MODE_CHANGE_WARNING, MODE_CHANGED_AFTER_GATE_TEXT, modeEventSummary, modeErrorText,
-  modeLabel, modeOptions, suggestionText, validateModeChange, BUSINESS_UNIT_NO_ISOLATION_NOTE,
-  type EstablishmentModeValue, type ModeState,
+  buildModeBody,
+  isModeValue,
+  MODE_CHANGE_WARNING,
+  MODE_CHANGED_AFTER_GATE_TEXT,
+  modeEventSummary,
+  modeErrorText,
+  modeLabel,
+  modeOptions,
+  suggestionText,
+  validateModeChange,
+  BUSINESS_UNIT_NO_ISOLATION_NOTE,
+  type EstablishmentModeValue,
+  type ModeState,
 } from "../../lib/establishment-mode-view.ts";
 
-export function EstablishmentModePanel({ projectId, canAct, onState }: {
+export function EstablishmentModePanel({
+  projectId,
+  canAct,
+  onState,
+}: {
   projectId: string;
   canAct: boolean;
   /** Lets the structure form follow the stored mode. */
   onState?: (state: ModeState | null) => void;
-}) {const t = useTranslations("stages.s10.establishmentMode"); const tc = useTranslations("common");
+}) {
+  const t = useTranslations("stages.s10.establishmentMode");
+  const tc = useTranslations("common");
   const { confirm, confirmDialog } = useConfirm();
   const { toast } = useToast();
   const [state, setState] = useState<ModeState | null>(null);
@@ -44,13 +60,17 @@ export function EstablishmentModePanel({ projectId, canAct, onState }: {
     }
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void reload(); }, [projectId]);
+  useEffect(() => {
+    void reload();
+  }, [projectId]);
 
   if (!loaded || !state || !state.applicable) {
     return loaded && state && !state.applicable ? (
       <section className="market-section sizing-step mb-3" aria-label={tc("establishmentType")}>
         <h3 className="sizing-step-title text-[length:var(--fs-body)]">{tc("establishmentType")}</h3>
-        <p role="note" className="status-chip status-not-started" style={{ whiteSpace: "normal" }}>{t("establishmentTypeSelectionDoesNot")}</p>
+        <p role="note" className="status-chip status-not-started" style={{ whiteSpace: "normal" }}>
+          {t("establishmentTypeSelectionDoesNot")}
+        </p>
       </section>
     ) : null;
   }
@@ -63,28 +83,44 @@ export function EstablishmentModePanel({ projectId, canAct, onState }: {
   function save() {
     const next = choice;
     const problem = validateModeChange(current, next, reason);
-    if (problem || !next) { setError(problem); return; }
-    confirm(current ? t("changeEstablishmentType") : tc("confirmEstablishmentType"), () => {
-      void (async () => {
-        setBusy(true); setError(null);
-        try {
-          await api.put(url, buildModeBody(current, next, reason));
-          toast(t("theEstablishmentTypeWasP1", { p1: modeLabel(next), p2: current ? t("change") : tc("confirmed") }));
-          setChanging(false); setChoice(null); setReason("");
-          await reload();
-        } catch (e) {
-          setError(e instanceof ApiError ? modeErrorText(e.code, e.message) : e instanceof Error ? e.message : t("failedToSaveTheEstablishment"));
-        } finally {
-          setBusy(false);
-        }
-      })();
-    }, {
-      body: current
-        ? t("p1P2P3ThisChange", { p1: modeLabel(current), p2: modeLabel(next), p3: MODE_CHANGE_WARNING })
-        : t("confirmsAsP1TheEstablishment", { p1: modeLabel(next) }),
-      confirmLabel: current ? t("change2") : tc("confirmed"),
-      tone: "neutral",
-    });
+    if (problem || !next) {
+      setError(problem);
+      return;
+    }
+    confirm(
+      current ? t("changeEstablishmentType") : tc("confirmEstablishmentType"),
+      () => {
+        void (async () => {
+          setBusy(true);
+          setError(null);
+          try {
+            await api.put(url, buildModeBody(current, next, reason));
+            toast(t("theEstablishmentTypeWasP1", { p1: modeLabel(next), p2: current ? t("change") : tc("confirmed") }));
+            setChanging(false);
+            setChoice(null);
+            setReason("");
+            await reload();
+          } catch (e) {
+            setError(
+              e instanceof ApiError
+                ? modeErrorText(e.code, e.message)
+                : e instanceof Error
+                  ? e.message
+                  : t("failedToSaveTheEstablishment"),
+            );
+          } finally {
+            setBusy(false);
+          }
+        })();
+      },
+      {
+        body: current
+          ? t("p1P2P3ThisChange", { p1: modeLabel(current), p2: modeLabel(next), p3: MODE_CHANGE_WARNING })
+          : t("confirmsAsP1TheEstablishment", { p1: modeLabel(next) }),
+        confirmLabel: current ? t("change2") : tc("confirmed"),
+        tone: "neutral",
+      },
+    );
   }
 
   return (
@@ -93,38 +129,90 @@ export function EstablishmentModePanel({ projectId, canAct, onState }: {
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
         {t("decidesWhetherToEstablishA")}
       </p>
-      {suggestion && <p role="note" className="text-[length:var(--fs-caption)] mb-2">ⓘ {suggestion}</p>}
-      {error && <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-2">✕ {error}</p>}
-      {state.changed_after_gate && <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg,var(--accent))] mb-2">⚠ {MODE_CHANGED_AFTER_GATE_TEXT}</p>}
+      {suggestion && (
+        <p role="note" className="text-[length:var(--fs-caption)] mb-2">
+          ⓘ {suggestion}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-2">
+          ✕ {error}
+        </p>
+      )}
+      {state.changed_after_gate && (
+        <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg,var(--accent))] mb-2">
+          ⚠ {MODE_CHANGED_AFTER_GATE_TEXT}
+        </p>
+      )}
 
       {current && !changing && (
         <div className="flex flex-wrap items-center gap-2 mb-2">
           <span className="status-chip status-green">● {modeLabel(current)}</span>
-          {state.steps_started && <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("s11EstablishmentExecutionHasAlready")}</span>}
+          {state.steps_started && (
+            <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+              {t("s11EstablishmentExecutionHasAlready")}
+            </span>
+          )}
           {canAct && (
-            <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => { setChanging(true); setChoice(null); setReason(""); setError(null); }}>{t("changeMethod")}</button>
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              disabled={busy}
+              onClick={() => {
+                setChanging(true);
+                setChoice(null);
+                setReason("");
+                setError(null);
+              }}
+            >
+              {t("changeMethod")}
+            </button>
           )}
         </div>
       )}
 
       {selecting && (
-        <form onSubmit={(e) => { e.preventDefault(); save(); }} aria-label={current ? t("changeEstablishmentType2") : tc("confirmEstablishmentType")}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            save();
+          }}
+          aria-label={current ? t("changeEstablishmentType2") : tc("confirmEstablishmentType")}
+        >
           <fieldset className="mb-2" disabled={!canAct || busy}>
-            <legend className="text-[length:var(--fs-caption)] mb-1">{current ? t("currentP1ChooseTheMode", { p1: modeLabel(current) }) : t("chooseTheEstablishmentTypeNo")}</legend>
+            <legend className="text-[length:var(--fs-caption)] mb-1">
+              {current ? t("currentP1ChooseTheMode", { p1: modeLabel(current) }) : t("chooseTheEstablishmentTypeNo")}
+            </legend>
             <div className="flex flex-wrap gap-2">
               {options.map((o) => {
                 const disabled = o.disabled || o.value === current;
                 const checked = choice === o.value;
                 const descId = `est-mode-${o.value}-desc`;
                 return (
-                  <label key={o.value} className={`sizing-grade-card flex-1 min-w-[16rem] ${disabled ? "opacity-70" : "cursor-pointer"}`}>
+                  <label
+                    key={o.value}
+                    className={`sizing-grade-card flex-1 min-w-[16rem] ${disabled ? "opacity-70" : "cursor-pointer"}`}
+                  >
                     <span className="flex items-center gap-2">
-                      <input type="radio" name="establishment-mode" value={o.value} checked={checked} disabled={disabled} aria-describedby={descId}
-                        onChange={() => { setChoice(o.value); setError(null); }} />
+                      <input
+                        type="radio"
+                        name="establishment-mode"
+                        value={o.value}
+                        checked={checked}
+                        disabled={disabled}
+                        aria-describedby={descId}
+                        onChange={() => {
+                          setChoice(o.value);
+                          setError(null);
+                        }}
+                      />
                       <span className="font-semibold">{o.label}</span>
                       {o.value === current && <span className="status-chip status-not-started">{t("current")}</span>}
                     </span>
-                    <span id={descId} className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1">
+                    <span
+                      id={descId}
+                      className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1"
+                    >
                       {o.description}
                       {o.disabled && o.disabledReason && <span className="block mt-1">ⓘ {o.disabledReason}</span>}
                     </span>
@@ -133,32 +221,72 @@ export function EstablishmentModePanel({ projectId, canAct, onState }: {
               })}
             </div>
           </fieldset>
-          {choice === "business_unit" && <p role="note" className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg,var(--accent))] mb-2">⚠ {BUSINESS_UNIT_NO_ISOLATION_NOTE}</p>}
+          {choice === "business_unit" && (
+            <p role="note" className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg,var(--accent))] mb-2">
+              ⚠ {BUSINESS_UNIT_NO_ISOLATION_NOTE}
+            </p>
+          )}
           {current && (
             <>
               <label className="block text-[length:var(--fs-caption)] mb-1">
                 <span className="block mb-1">{t("changeReasonRequired10Chars")}</span>
-                <textarea value={reason} onChange={(e) => setReason(e.target.value)} className="sizing-new-input w-full" rows={2} aria-required="true" disabled={!canAct || busy} />
+                <textarea
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  className="sizing-new-input w-full"
+                  rows={2}
+                  aria-required="true"
+                  disabled={!canAct || busy}
+                />
               </label>
               <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{MODE_CHANGE_WARNING}</p>
             </>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <button type="submit" className="btn-ghost btn-sm" disabled={!canAct || busy || !choice}>{busy ? tc("saving") : current ? t("confirmMethodChange") : tc("confirmEstablishmentType")}</button>
-            {changing && <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => { setChanging(false); setChoice(null); setReason(""); setError(null); }}>{tc("cancel")}</button>}
-            {!canAct && <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("confirmingTheEstablishmentTypeRequires")}</span>}
+            <button type="submit" className="btn-ghost btn-sm" disabled={!canAct || busy || !choice}>
+              {busy ? tc("saving") : current ? t("confirmMethodChange") : tc("confirmEstablishmentType")}
+            </button>
+            {changing && (
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                disabled={busy}
+                onClick={() => {
+                  setChanging(false);
+                  setChoice(null);
+                  setReason("");
+                  setError(null);
+                }}
+              >
+                {tc("cancel")}
+              </button>
+            )}
+            {!canAct && (
+              <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                {t("confirmingTheEstablishmentTypeRequires")}
+              </span>
+            )}
           </div>
         </form>
       )}
 
       {state.history.length > 0 && (
         <details className="mt-2">
-          <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">{t("establishmentTypeHistory")}{state.history.length}{tc("countSuffixParen")}</summary>
+          <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">
+            {t("establishmentTypeHistory")}
+            {state.history.length}
+            {tc("countSuffixParen")}
+          </summary>
           <ul className="sizing-note-list" aria-label={t("establishmentTypeHistory2")}>
             {state.history.map((h) => (
               <li key={h.id} className="text-[length:var(--fs-caption)]">
-                <span className="tabular-nums">{h.created_at.slice(0, 16).replace("T", " ")}</span> · {h.actor_name ?? h.actor_user_id} · {isModeValue(h.to_mode) ? modeEventSummary(h) : h.kind}
-                {h.reason && <span className="block text-[color:var(--muted-fg)]">{tc("reasonColon")} {h.reason}</span>}
+                <span className="tabular-nums">{h.created_at.slice(0, 16).replace("T", " ")}</span> ·{" "}
+                {h.actor_name ?? h.actor_user_id} · {isModeValue(h.to_mode) ? modeEventSummary(h) : h.kind}
+                {h.reason && (
+                  <span className="block text-[color:var(--muted-fg)]">
+                    {tc("reasonColon")} {h.reason}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

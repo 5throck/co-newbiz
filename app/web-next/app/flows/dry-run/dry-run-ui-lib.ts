@@ -48,8 +48,11 @@ export function lineDiffRows(before: string, after: string): DiffRow[] {
   let i = 0;
   let j = 0;
   while (i < n && j < m) {
-    if (a[i] === b[j]) { out.push({ kind: "same", text: a[i] }); i++; j++; }
-    else if (lcs[i + 1][j] >= lcs[i][j + 1]) out.push({ kind: "del", text: a[i++] });
+    if (a[i] === b[j]) {
+      out.push({ kind: "same", text: a[i] });
+      i++;
+      j++;
+    } else if (lcs[i + 1][j] >= lcs[i][j + 1]) out.push({ kind: "del", text: a[i++] });
     else out.push({ kind: "add", text: b[j++] });
   }
   while (i < n) out.push({ kind: "del", text: a[i++] });
@@ -76,7 +79,10 @@ export interface AgentGroup {
 export function groupAgents(agents: BlueprintAgent[], query: string): AgentGroup[] {
   const q = query.trim().toLowerCase();
   const hit = (a: BlueprintAgent) =>
-    q === "" || a.key.toLowerCase().includes(q) || a.name.toLowerCase().includes(q) || (a.role ?? "").toLowerCase().includes(q);
+    q === "" ||
+    a.key.toLowerCase().includes(q) ||
+    a.name.toLowerCase().includes(q) ||
+    (a.role ?? "").toLowerCase().includes(q);
   return AGENT_DOMAIN_ORDER.map((group) => ({
     group,
     agents: agents.filter((a) => agentGroupOf(a.domain) === group && hit(a)),
@@ -90,15 +96,14 @@ export type SessionStatusFilter = (typeof SESSION_STATUS_FILTERS)[number];
 
 export function statusCounts(sessions: Pick<DryRunSessionDetail, "status">[]): Record<SessionStatusFilter, number> {
   const out: Record<SessionStatusFilter, number> = { all: sessions.length, active: 0, closed: 0, expired: 0 };
-  for (const s of sessions) if (s.status === "active" || s.status === "closed" || s.status === "expired") out[s.status] += 1;
+  for (const s of sessions)
+    if (s.status === "active" || s.status === "closed" || s.status === "expired") out[s.status] += 1;
   return out;
 }
 
-export function filterSessions<T extends Pick<DryRunSessionDetail, "id" | "status" | "purpose" | "prompt_key" | "activity_id">>(
-  sessions: T[],
-  status: SessionStatusFilter,
-  query: string,
-): T[] {
+export function filterSessions<
+  T extends Pick<DryRunSessionDetail, "id" | "status" | "purpose" | "prompt_key" | "activity_id">,
+>(sessions: T[], status: SessionStatusFilter, query: string): T[] {
   const q = query.trim().toLowerCase();
   return sessions.filter((s) => {
     if (status !== "all" && s.status !== status) return false;

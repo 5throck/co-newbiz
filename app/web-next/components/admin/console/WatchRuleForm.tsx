@@ -17,7 +17,13 @@ import type { WatchRuleDraft, WatchRuleRow } from "./types.ts";
 
 /** The watch_rule CHECK's 7-value set — NOT the notification table's 11 (see lib/admin/watch-rules.ts). */
 export const RULE_TRIGGER_TYPES = [
-  "rag_upgrade", "rag_downgrade", "kill_criteria", "regulation_change", "threshold_breach", "staleness", "batch_failure",
+  "rag_upgrade",
+  "rag_downgrade",
+  "kill_criteria",
+  "regulation_change",
+  "threshold_breach",
+  "staleness",
+  "batch_failure",
 ] as const;
 /** threshold is required (> 0) for exactly these triggers and rejected for the other five. */
 export const THRESHOLD_BEARING_TRIGGERS: readonly string[] = ["threshold_breach", "staleness"];
@@ -50,7 +56,9 @@ export function WatchRuleForm({
   const label = useAdminLabel();
   const editing = initial !== null;
   const [triggerType, setTriggerType] = useState<string>(initial?.trigger_type ?? "rag_downgrade");
-  const [threshold, setThreshold] = useState<string>(initial?.threshold !== null && initial?.threshold !== undefined ? String(initial.threshold) : "");
+  const [threshold, setThreshold] = useState<string>(
+    initial?.threshold !== null && initial?.threshold !== undefined ? String(initial.threshold) : "",
+  );
   const [cooldown, setCooldown] = useState<string>(String(initial?.cooldown_hours ?? DEFAULT_COOLDOWN));
   const [channel, setChannel] = useState<string>(initial?.channel ?? "in_app");
   const [enabled, setEnabled] = useState<boolean>(initial?.enabled !== 0);
@@ -60,7 +68,8 @@ export function WatchRuleForm({
 
   const thresholdBearing = isThresholdBearing(triggerType);
   const thresholdValue = Number(threshold);
-  const thresholdOk = !thresholdBearing || (threshold.trim() !== "" && Number.isFinite(thresholdValue) && thresholdValue > 0);
+  const thresholdOk =
+    !thresholdBearing || (threshold.trim() !== "" && Number.isFinite(thresholdValue) && thresholdValue > 0);
   const cooldownValue = Number(cooldown);
   const cooldownOk = Number.isInteger(cooldownValue) && cooldownValue >= COOLDOWN_MIN && cooldownValue <= COOLDOWN_MAX;
   const canSave = thresholdOk && cooldownOk && !busy;
@@ -113,19 +122,35 @@ export function WatchRuleForm({
   }
 
   return (
-    <form onSubmit={(e) => { void submit(e); }} aria-label={editing ? t("ruleFormEditAria") : t("ruleFormCreateAria")} className="stack-form">
+    <form
+      onSubmit={(e) => {
+        void submit(e);
+      }}
+      aria-label={editing ? t("ruleFormEditAria") : t("ruleFormCreateAria")}
+      className="stack-form"
+    >
       <div className="stack-form-row">
         <label htmlFor="ruleTrigger">{t("triggerLabel")}</label>
         <select
           id="ruleTrigger"
           value={triggerType}
-          onChange={(e) => { setTriggerType(e.target.value); setThreshold(""); setFieldErrors((f) => ({ ...f, trigger_type: "", threshold: "" })); }}
+          onChange={(e) => {
+            setTriggerType(e.target.value);
+            setThreshold("");
+            setFieldErrors((f) => ({ ...f, trigger_type: "", threshold: "" }));
+          }}
           aria-describedby="ruleTriggerHint"
           aria-invalid={fieldErrors.trigger_type !== undefined && fieldErrors.trigger_type !== ""}
         >
-          {RULE_TRIGGER_TYPES.map((v) => <option key={v} value={v}>{label("trigger", v)}</option>)}
+          {RULE_TRIGGER_TYPES.map((v) => (
+            <option key={v} value={v}>
+              {label("trigger", v)}
+            </option>
+          ))}
         </select>
-        <p id="ruleTriggerHint" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("triggerHint")}</p>
+        <p id="ruleTriggerHint" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+          {t("triggerHint")}
+        </p>
         <FieldError message={fieldErrors.trigger_type} />
       </div>
       {thresholdBearing && (
@@ -160,15 +185,29 @@ export function WatchRuleForm({
           aria-describedby="ruleCooldownHint"
           aria-invalid={!cooldownOk || (fieldErrors.cooldown_hours !== undefined && fieldErrors.cooldown_hours !== "")}
         />
-        <p id="ruleCooldownHint" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("cooldownHint")}</p>
+        <p id="ruleCooldownHint" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+          {t("cooldownHint")}
+        </p>
         <FieldError message={fieldErrors.cooldown_hours} />
       </div>
       <div className="stack-form-row">
         <label htmlFor="ruleChannel">{t("channelLabel")}</label>
-        <select id="ruleChannel" value={channel} onChange={(e) => setChannel(e.target.value)} aria-describedby="ruleChannelHint" aria-invalid={fieldErrors.channel !== undefined && fieldErrors.channel !== ""}>
-          {RULE_CHANNELS.map((v) => <option key={v} value={v}>{label("channel", v)}</option>)}
+        <select
+          id="ruleChannel"
+          value={channel}
+          onChange={(e) => setChannel(e.target.value)}
+          aria-describedby="ruleChannelHint"
+          aria-invalid={fieldErrors.channel !== undefined && fieldErrors.channel !== ""}
+        >
+          {RULE_CHANNELS.map((v) => (
+            <option key={v} value={v}>
+              {label("channel", v)}
+            </option>
+          ))}
         </select>
-        <p id="ruleChannelHint" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("channelHint")}</p>
+        <p id="ruleChannelHint" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+          {t("channelHint")}
+        </p>
         <FieldError message={fieldErrors.channel} />
       </div>
       {editing && (
@@ -181,12 +220,22 @@ export function WatchRuleForm({
         </div>
       )}
       <FieldError message={fieldErrors.body} />
-      {formError !== null && <p role="alert" className="m-0 text-[length:var(--fs-body)] text-[color:var(--red-fg)]">{formError}</p>}
+      {formError !== null && (
+        <p role="alert" className="m-0 text-[length:var(--fs-body)] text-[color:var(--red-fg)]">
+          {formError}
+        </p>
+      )}
       <div className="mt-3 flex justify-end gap-2">
-        <button type="button" className="btn-ghost" onClick={runPreview} disabled={!thresholdOk || !cooldownOk}>{t("previewButton")}</button>
+        <button type="button" className="btn-ghost" onClick={runPreview} disabled={!thresholdOk || !cooldownOk}>
+          {t("previewButton")}
+        </button>
         <span className="flex-1" />
-        <button type="button" className="btn-ghost" onClick={onCancel}>{tc("cancel")}</button>
-        <button type="submit" className="btn-primary" disabled={!canSave}>{busy ? tc("saving") : tc("save")}</button>
+        <button type="button" className="btn-ghost" onClick={onCancel}>
+          {tc("cancel")}
+        </button>
+        <button type="submit" className="btn-primary" disabled={!canSave}>
+          {busy ? tc("saving") : tc("save")}
+        </button>
       </div>
     </form>
   );
@@ -195,5 +244,9 @@ export function WatchRuleForm({
 /** One inline server field error (validation_failed → error.details.fields). */
 export function FieldError({ message }: { message: string | undefined }) {
   if (message === undefined || message === "") return null;
-  return <p role="alert" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">{message}</p>;
+  return (
+    <p role="alert" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">
+      {message}
+    </p>
+  );
 }

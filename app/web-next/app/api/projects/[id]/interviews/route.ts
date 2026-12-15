@@ -26,12 +26,18 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Recording interviews requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Recording interviews requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
-    interviewee?: string; topic?: string; response_summary?: string;
-    disagreement?: string | null; follow_up?: string | null; evidence_ref?: string; claim?: string | null;
+    interviewee?: string;
+    topic?: string;
+    response_summary?: string;
+    disagreement?: string | null;
+    follow_up?: string | null;
+    evidence_ref?: string;
+    claim?: string | null;
   } | null;
   if (!body?.interviewee?.trim() || !body?.topic?.trim() || !body?.response_summary?.trim()) {
     return badRequest("fields_required", "interviewee·topic·response_summary is required.");
@@ -44,9 +50,20 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   getDb().run(
     `INSERT INTO dd_interview (id, project_id, interviewee, topic, response_summary, disagreement, follow_up, evidence_ref, claim, created_by, created_at, updated_at)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [rid, id, body.interviewee.trim(), body.topic.trim(), body.response_summary.trim(),
-     body.disagreement?.trim() || null, body.follow_up?.trim() || null, body.evidence_ref.trim(), claim,
-     auth.auth.userId, now, now],
+    [
+      rid,
+      id,
+      body.interviewee.trim(),
+      body.topic.trim(),
+      body.response_summary.trim(),
+      body.disagreement?.trim() || null,
+      body.follow_up?.trim() || null,
+      body.evidence_ref.trim(),
+      claim,
+      auth.auth.userId,
+      now,
+      now,
+    ],
   );
   appendAudit(getDb(), { actor: auth.auth.userId, action: "dd_interview.create", target: `${id}:${rid}`, now });
   return ok({ interview: { id: rid, claim } }, 201);

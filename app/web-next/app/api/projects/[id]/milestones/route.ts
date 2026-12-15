@@ -33,15 +33,24 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Milestone registration requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Milestone registration requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
-    title?: unknown; category?: unknown; due_date?: unknown; owner?: unknown; notes?: unknown;
+    title?: unknown;
+    category?: unknown;
+    due_date?: unknown;
+    owner?: unknown;
+    notes?: unknown;
   } | null;
-  const category = (typeof body?.category === "string" && (MILESTONE_CATEGORIES as readonly string[]).includes(body.category)
-    ? body.category : "custom") as MilestoneCategory;
+  const category = (
+    typeof body?.category === "string" && (MILESTONE_CATEGORIES as readonly string[]).includes(body.category)
+      ? body.category
+      : "custom"
+  ) as MilestoneCategory;
   try {
     const row = createMilestone(getDb(), {
       projectId: id,

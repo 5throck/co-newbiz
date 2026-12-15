@@ -20,10 +20,23 @@ export function narrativeButtonLabelKey(value: string, readOnly: boolean): strin
   return value.trim() === "" ? "common.input" : "common.edit";
 }
 
-export function CapabilityNarrativeDialog({ capability, field, value, readOnly, onSave, onClose }: {
-  capability: string; field: NarrativeField; value: string; readOnly: boolean;
-  onSave?: (v: string) => void; onClose: () => void;
-}) {const t = useTranslations("components.capabilityJudgement.narrativeDialog"); const tc = useTranslations("common");
+export function CapabilityNarrativeDialog({
+  capability,
+  field,
+  value,
+  readOnly,
+  onSave,
+  onClose,
+}: {
+  capability: string;
+  field: NarrativeField;
+  value: string;
+  readOnly: boolean;
+  onSave?: (v: string) => void;
+  onClose: () => void;
+}) {
+  const t = useTranslations("components.capabilityJudgement.narrativeDialog");
+  const tc = useTranslations("common");
   const [mounted, setMounted] = useState(false);
   const [text, setText] = useState(value);
   const areaId = useId();
@@ -33,21 +46,54 @@ export function CapabilityNarrativeDialog({ capability, field, value, readOnly, 
   const title = `${capability} ${field}`;
   return createPortal(
     <div className="modal-backdrop" onClick={onClose} role="presentation" onKeyDown={onKeyDown}>
-      <div ref={panelRef} className="modal-panel" role="dialog" aria-modal="true" aria-label={title} style={{ maxWidth: "36rem", width: "100%" }} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head"><h2 style={{ fontSize: "0.95rem" }}>{title}</h2></div>
-        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1 mb-2">{t("requiredCapabilities")} {capability}</p>
+      <div
+        ref={panelRef}
+        className="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        style={{ maxWidth: "36rem", width: "100%" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-head">
+          <h2 style={{ fontSize: "0.95rem" }}>{title}</h2>
+        </div>
+        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1 mb-2">
+          {t("requiredCapabilities")} {capability}
+        </p>
         {readOnly ? (
-          <p className="m-0" style={{ whiteSpace: "pre-wrap" }}>{value.trim() === "" ? <span className="text-[color:var(--muted-fg)]">{tc("notEntered")}</span> : value}</p>
+          <p className="m-0" style={{ whiteSpace: "pre-wrap" }}>
+            {value.trim() === "" ? <span className="text-[color:var(--muted-fg)]">{tc("notEntered")}</span> : value}
+          </p>
         ) : (
           <>
-            <label className="block text-[length:var(--fs-caption)] font-semibold mb-1" htmlFor={areaId}>{field} {t("narrative")}</label>
-            <textarea id={areaId} className="sizing-new-input w-full" rows={8} autoFocus maxLength={NARRATIVE_CAP} value={text} onChange={(e) => setText(e.target.value)} />
-            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1" aria-live="polite">{text.length} / {NARRATIVE_CAP}{tc("charSuffix")}</p>
+            <label className="block text-[length:var(--fs-caption)] font-semibold mb-1" htmlFor={areaId}>
+              {field} {t("narrative")}
+            </label>
+            <textarea
+              id={areaId}
+              className="sizing-new-input w-full"
+              rows={8}
+              autoFocus
+              maxLength={NARRATIVE_CAP}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1" aria-live="polite">
+              {text.length} / {NARRATIVE_CAP}
+              {tc("charSuffix")}
+            </p>
           </>
         )}
         <div className="flex justify-end gap-2 mt-4">
-          <button type="button" className="btn-ghost btn-sm" onClick={onClose}>{readOnly ? tc("close") : tc("cancel")}</button>
-          {!readOnly && onSave && <button type="button" className="btn-ghost btn-sm" onClick={() => onSave(text.trim())}>{tc("save")}</button>}
+          <button type="button" className="btn-ghost btn-sm" onClick={onClose}>
+            {readOnly ? tc("close") : tc("cancel")}
+          </button>
+          {!readOnly && onSave && (
+            <button type="button" className="btn-ghost btn-sm" onClick={() => onSave(text.trim())}>
+              {tc("save")}
+            </button>
+          )}
         </div>
       </div>
     </div>,
@@ -56,13 +102,34 @@ export function CapabilityNarrativeDialog({ capability, field, value, readOnly, 
 }
 
 /** Table cell: 2-line preview (single 미입력 marker when empty) + the dialog button. */
-export function NarrativeCell({ capability, field, value, readOnly, onOpen }: {
-  capability: string; field: NarrativeField; value: string; readOnly: boolean; onOpen: () => void;
-}) {const t = useTranslations(); const tc = useTranslations("common");
+export function NarrativeCell({
+  capability,
+  field,
+  value,
+  readOnly,
+  onOpen,
+}: {
+  capability: string;
+  field: NarrativeField;
+  value: string;
+  readOnly: boolean;
+  onOpen: () => void;
+}) {
+  const t = useTranslations();
+  const tc = useTranslations("common");
   return (
     <>
-      {value.trim() === "" ? <span className="block text-[color:var(--muted-fg)]">{tc("notEntered")}</span> : <ClampedText text={value} />}
-      <button type="button" className="btn-ghost btn-sm mt-1" aria-label={`${capability} ${field} ${t(narrativeButtonLabelKey(value, readOnly))}`} onClick={onOpen}>
+      {value.trim() === "" ? (
+        <span className="block text-[color:var(--muted-fg)]">{tc("notEntered")}</span>
+      ) : (
+        <ClampedText text={value} />
+      )}
+      <button
+        type="button"
+        className="btn-ghost btn-sm mt-1"
+        aria-label={`${capability} ${field} ${t(narrativeButtonLabelKey(value, readOnly))}`}
+        onClick={onOpen}
+      >
         {t(narrativeButtonLabelKey(value, readOnly))}
       </button>
     </>
@@ -74,25 +141,59 @@ export function NarrativeCell({ capability, field, value, readOnly, onOpen }: {
  * in the table, no 입력/수정 button). Four rows (min 5.75rem), vertical resize with auto-grow, maxLength
  * NARRATIVE_CAP, counter shown on focus or near the cap. Read-only users see the clamped text.
  */
-export function NarrativeInput({ capability, field, value, readOnly, onChange }: {
-  capability: string; field: NarrativeField; value: string; readOnly: boolean; onChange: (v: string) => void;
-}) {const tc = useTranslations("common");
+export function NarrativeInput({
+  capability,
+  field,
+  value,
+  readOnly,
+  onChange,
+}: {
+  capability: string;
+  field: NarrativeField;
+  value: string;
+  readOnly: boolean;
+  onChange: (v: string) => void;
+}) {
+  const tc = useTranslations("common");
   const [focused, setFocused] = useState(false);
   const counterId = useId();
   if (readOnly) {
-    return value.trim() === "" ? <span className="block text-[color:var(--muted-fg)]">{tc("notEntered")}</span> : <ClampedText text={value} />;
+    return value.trim() === "" ? (
+      <span className="block text-[color:var(--muted-fg)]">{tc("notEntered")}</span>
+    ) : (
+      <ClampedText text={value} />
+    );
   }
   const near = value.length >= NARRATIVE_CAP * 0.8;
   return (
     <>
       <textarea
-        aria-label={`${capability} ${field}`} aria-describedby={focused || near ? counterId : undefined}
-        placeholder={field} rows={4} maxLength={NARRATIVE_CAP} value={value}
-        className="sizing-new-input sizing-new-input-sm w-full" style={{ resize: "vertical", minHeight: "5.75rem", maxHeight: "15rem" }}
-        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-        onChange={(e) => { onChange(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${Math.min(e.target.scrollHeight + 2, 240)}px`; }}
+        aria-label={`${capability} ${field}`}
+        aria-describedby={focused || near ? counterId : undefined}
+        placeholder={field}
+        rows={4}
+        maxLength={NARRATIVE_CAP}
+        value={value}
+        className="sizing-new-input sizing-new-input-sm w-full"
+        style={{ resize: "vertical", minHeight: "5.75rem", maxHeight: "15rem" }}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onChange={(e) => {
+          onChange(e.target.value);
+          e.target.style.height = "auto";
+          e.target.style.height = `${Math.min(e.target.scrollHeight + 2, 240)}px`;
+        }}
       />
-      {(focused || near) && <span id={counterId} className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" aria-live="polite">{value.length} / {NARRATIVE_CAP}{tc("charSuffix")}</span>}
+      {(focused || near) && (
+        <span
+          id={counterId}
+          className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+          aria-live="polite"
+        >
+          {value.length} / {NARRATIVE_CAP}
+          {tc("charSuffix")}
+        </span>
+      )}
     </>
   );
 }

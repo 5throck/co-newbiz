@@ -49,7 +49,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(ctx.userId)) {
-    return forbidden("human_only", "Only a human can confirm site requirements and opt in (boundary #2) — agents may only propose.");
+    return forbidden(
+      "human_only",
+      "Only a human can confirm site requirements and opt in (boundary #2) — agents may only propose.",
+    );
   }
   if (ctx.role === "viewer") return forbidden("role_required", "Requires the analyst role or higher.");
   const { id } = await params;
@@ -57,12 +60,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const action = body?.action;
   if (action === undefined || action === "confirm_site_required") {
-    const r = confirmSiteRequired({ projectId: id, value: body?.site_required, rationale: body?.rationale, actor: ctx.userId });
+    const r = confirmSiteRequired({
+      projectId: id,
+      value: body?.site_required,
+      rationale: body?.rationale,
+      actor: ctx.userId,
+    });
     return r.ok ? ok({ assertion_id: r.assertion_id, greenfield_scope: greenfieldSelection(id) }, 201) : failure(r);
   }
   if (action === "opt_in") {
     const r = optInSubTrackSelection({ projectId: id, migrationNote: body?.migration_note, actor: ctx.userId });
     return r.ok ? ok({ pin_id: r.pin_id, greenfield_scope: greenfieldSelection(id) }, 201) : failure(r);
   }
-  return badRequest("invalid_request", "action must be one of: omit (site-requirement check) | confirm_site_required | opt_in.");
+  return badRequest(
+    "invalid_request",
+    "action must be one of: omit (site-requirement check) | confirm_site_required | opt_in.",
+  );
 }

@@ -35,7 +35,12 @@ import {
   type FactView,
 } from "../../../lib/deal-overview-view.ts";
 
-interface StageLite { id: string; status: string; gateIds?: string[]; requiredArtifacts?: string[] }
+interface StageLite {
+  id: string;
+  status: string;
+  gateIds?: string[];
+  requiredArtifacts?: string[];
+}
 interface ProcessView {
   currentStage: string | null;
   nextStage: string | null;
@@ -60,14 +65,27 @@ interface ProcessView {
 // 해석한다(eyebrow·objective·section*). "보류 중" 섹션 라벨은 INTERIM-WORDING(design O-1)이다.
 const stageNameOf = (id: string): string | null => STAGE_META.find((s) => s.id === id)?.name ?? null;
 
-type OppState = { status: "loading" } | { status: "error"; message: string } | { status: "ok"; data: OverviewOpportunity };
+type OppState =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ok"; data: OverviewOpportunity };
 
 function Value({ f }: { f: FactView }) {
   if (f.state === "pending") {
-    return <span className="text-[color:var(--muted-fg)]"><Clock size={14} aria-hidden="true" className="inline mr-1" />{f.text}</span>;
+    return (
+      <span className="text-[color:var(--muted-fg)]">
+        <Clock size={14} aria-hidden="true" className="inline mr-1" />
+        {f.text}
+      </span>
+    );
   }
   if (f.state === "missing") {
-    return <span className="text-[color:var(--amber-fg)]"><AlertTriangle size={14} aria-hidden="true" className="inline mr-1" />{f.text}</span>;
+    return (
+      <span className="text-[color:var(--amber-fg)]">
+        <AlertTriangle size={14} aria-hidden="true" className="inline mr-1" />
+        {f.text}
+      </span>
+    );
   }
   return <span className="font-semibold">{f.text}</span>;
 }
@@ -77,7 +95,8 @@ function GateChip({ label, decision, decisionLabel }: { label: string; decision:
   const Icon = kind === "go" ? CheckCircle2 : kind === "kill" ? XCircle : PauseCircle;
   return (
     <span className={`status-chip ${kind === "go" ? "status-green" : kind === "kill" ? "status-red" : "status-amber"}`}>
-      <Icon size={14} aria-hidden="true" />{label} · {decisionLabel}
+      <Icon size={14} aria-hidden="true" />
+      {label} · {decisionLabel}
     </span>
   );
 }
@@ -87,17 +106,29 @@ function HoldCard({ holds, suffix }: { holds: Overview["holds"]; suffix: string 
   const t = useTranslations("pages.dealOverview");
   const headId = `ov-hold-h-${suffix}`;
   return (
-    <section id={`ov-hold-${suffix}`} className={`card deal-overview-card deal-overview-hold deal-overview-hold-${suffix}`} aria-labelledby={headId} tabIndex={-1}>
-      <h2 id={headId} className=" mb-2">{t("sectionHold")}</h2>
+    <section
+      id={`ov-hold-${suffix}`}
+      className={`card deal-overview-card deal-overview-hold deal-overview-hold-${suffix}`}
+      aria-labelledby={headId}
+      tabIndex={-1}
+    >
+      <h2 id={headId} className=" mb-2">
+        {t("sectionHold")}
+      </h2>
       <ul className="list-none p-0 m-0 grid gap-2">
         {holds.map((h) => {
           const age = holdAgeText(h.ageDays);
           return (
             <li key={h.gate} className="flex flex-wrap items-center gap-2">
-              <span className="status-chip status-amber"><PauseCircle size={14} aria-hidden="true" />HOLD</span>
+              <span className="status-chip status-amber">
+                <PauseCircle size={14} aria-hidden="true" />
+                HOLD
+              </span>
               <span>{resolveLabelTokens(h.gateLabel, root)}</span>
               {age && <span className="text-[color:var(--muted-fg)]">{age}</span>}
-              <Link href={h.href} className="guide-link deal-overview-link">{t("openDecision")}</Link>
+              <Link href={h.href} className="guide-link deal-overview-link">
+                {t("openDecision")}
+              </Link>
             </li>
           );
         })}
@@ -107,7 +138,11 @@ function HoldCard({ holds, suffix }: { holds: Overview["holds"]; suffix: string 
 }
 
 function CardSkeleton({ rows = 3 }: { rows?: number }) {
-  return <div className="card deal-overview-card"><PageState state="loading" rows={rows} /></div>;
+  return (
+    <div className="card deal-overview-card">
+      <PageState state="loading" rows={rows} />
+    </div>
+  );
 }
 
 function DealOverview() {
@@ -122,64 +157,108 @@ function DealOverview() {
   const [error, setError] = useState<string | null>(null);
 
   const loadOpp = useCallback((opportunityId: string | null, alive: () => boolean) => {
-    if (!opportunityId) { setOpp({ status: "ok", data: { status: null, attractiveness_score: null, synergy_score: null } }); return; }
+    if (!opportunityId) {
+      setOpp({ status: "ok", data: { status: null, attractiveness_score: null, synergy_score: null } });
+      return;
+    }
     setOpp({ status: "loading" });
-    api.get<OverviewOpportunity>(`/api/opportunities/${encodeURIComponent(opportunityId)}`)
-      .then((r) => { if (alive()) setOpp({ status: "ok", data: r.data }); })
-      .catch((e) => { if (alive()) setOpp({ status: "error", message: e instanceof Error ? e.message : tr("oppLoadFailed") }); });
+    api
+      .get<OverviewOpportunity>(`/api/opportunities/${encodeURIComponent(opportunityId)}`)
+      .then((r) => {
+        if (alive()) setOpp({ status: "ok", data: r.data });
+      })
+      .catch((e) => {
+        if (alive()) setOpp({ status: "error", message: e instanceof Error ? e.message : tr("oppLoadFailed") });
+      });
   }, []);
 
-  const loadAll = useCallback((alive: () => boolean) => {
-    setError(null);
-    setProc(null);
-    setOpp({ status: "loading" });
-    resolveDealCarrier<ProcessView>((u) => api.get(u), id)
-      .then(async (c) => {
-        // A promoted opportunity's journey continues on its project: read stage, blockers and gates
-        // from the project process so the overview agrees with the project view (journey review H3).
-        let eff: ProcessView = c.proc;
-        if (c.proc.projectId && c.opportunityId === id) {
-          try {
-            const pp = await api.get<ProcessView>(`/api/projects/${encodeURIComponent(c.proc.projectId)}/process`);
-            eff = { ...pp.data, projectId: c.proc.projectId, opportunity: c.proc.opportunity ?? { id }, evaluatedOnProject: true };
-          } catch { /* keep the opportunity-side evaluation */ }
-        }
-        if (!alive()) return;
-        c = { ...c, proc: eff };
-        setProc(c.proc);
-        setOppId(c.opportunityId);
-        loadOpp(c.opportunityId, alive);
-        // Hold age: latest "hold" decision timestamp per gate (best effort; null = age not shown).
-        const holdGates = Object.entries(c.proc.gateStatus ?? {}).filter(([, d]) => d === "hold");
-        if (holdGates.length > 0) {
-          const url = c.proc.evaluatedOnProject && c.proc.projectId ? `/api/projects/${encodeURIComponent(c.proc.projectId)}/gate-decisions` : c.proc.project ? `/api/projects/${encodeURIComponent(id)}/gate-decisions` : c.opportunityId ? `/api/opportunities/${encodeURIComponent(c.opportunityId)}/gate-decisions` : null;
-          if (url) {
-            api.get<{ history: Array<{ gate: string; decision: string; decided_at: string }> }>(url)
-              .then((r) => { if (alive()) setHoldDates(holdDatesFromHistory(r.data?.history)); })
-              .catch(() => { /* heldSince stays null */ });
+  const loadAll = useCallback(
+    (alive: () => boolean) => {
+      setError(null);
+      setProc(null);
+      setOpp({ status: "loading" });
+      resolveDealCarrier<ProcessView>((u) => api.get(u), id)
+        .then(async (c) => {
+          // A promoted opportunity's journey continues on its project: read stage, blockers and gates
+          // from the project process so the overview agrees with the project view (journey review H3).
+          let eff: ProcessView = c.proc;
+          if (c.proc.projectId && c.opportunityId === id) {
+            try {
+              const pp = await api.get<ProcessView>(`/api/projects/${encodeURIComponent(c.proc.projectId)}/process`);
+              eff = {
+                ...pp.data,
+                projectId: c.proc.projectId,
+                opportunity: c.proc.opportunity ?? { id },
+                evaluatedOnProject: true,
+              };
+            } catch {
+              /* keep the opportunity-side evaluation */
+            }
           }
-        }
-      })
-      .catch((e) => { if (alive()) setError(e instanceof Error ? e.message : tr("processLoadFailed")); });
-  }, [id, loadOpp]);
+          if (!alive()) return;
+          c = { ...c, proc: eff };
+          setProc(c.proc);
+          setOppId(c.opportunityId);
+          loadOpp(c.opportunityId, alive);
+          // Hold age: latest "hold" decision timestamp per gate (best effort; null = age not shown).
+          const holdGates = Object.entries(c.proc.gateStatus ?? {}).filter(([, d]) => d === "hold");
+          if (holdGates.length > 0) {
+            const url =
+              c.proc.evaluatedOnProject && c.proc.projectId
+                ? `/api/projects/${encodeURIComponent(c.proc.projectId)}/gate-decisions`
+                : c.proc.project
+                  ? `/api/projects/${encodeURIComponent(id)}/gate-decisions`
+                  : c.opportunityId
+                    ? `/api/opportunities/${encodeURIComponent(c.opportunityId)}/gate-decisions`
+                    : null;
+            if (url) {
+              api
+                .get<{ history: Array<{ gate: string; decision: string; decided_at: string }> }>(url)
+                .then((r) => {
+                  if (alive()) setHoldDates(holdDatesFromHistory(r.data?.history));
+                })
+                .catch(() => {
+                  /* heldSince stays null */
+                });
+            }
+          }
+        })
+        .catch((e) => {
+          if (alive()) setError(e instanceof Error ? e.message : tr("processLoadFailed"));
+        });
+    },
+    [id, loadOpp],
+  );
 
   useEffect(() => {
     let alive = true;
     loadAll(() => alive);
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [loadAll]);
 
   // statusText is either engine wording or a catalog key (journey finished).
   const statusTextOf = (text: string): string => (text.startsWith("pages.") ? root(text) : text);
-  const retryAll = () => { loadAll(() => true); };
-  const retryOpp = () => { loadOpp(oppId, () => true); };
+  const retryAll = () => {
+    loadAll(() => true);
+  };
+  const retryOpp = () => {
+    loadOpp(oppId, () => true);
+  };
 
-  const oppData: OverviewOpportunity = opp.status === "ok" ? opp.data : { status: null, attractiveness_score: null, synergy_score: null };
+  const oppData: OverviewOpportunity =
+    opp.status === "ok" ? opp.data : { status: null, attractiveness_score: null, synergy_score: null };
   const ov = useMemo<Overview | null>(() => {
     if (!proc) return null;
     const holds: OverviewHold[] = Object.entries(proc.gateStatus ?? {})
       .filter(([, d]) => d === "hold")
-      .map(([gate]) => ({ entityType: (proc.evaluatedOnProject ? "project" : "opportunity") as "project" | "opportunity", entityId: proc.evaluatedOnProject ? proc.projectId! : id, gate, decidedAt: holdDates[gate] ?? null }));
+      .map(([gate]) => ({
+        entityType: (proc.evaluatedOnProject ? "project" : "opportunity") as "project" | "opportunity",
+        entityId: proc.evaluatedOnProject ? proc.projectId! : id,
+        gate,
+        decidedAt: holdDates[gate] ?? null,
+      }));
     const overviewProc: OverviewProcess = {
       currentStage: proc.currentStage,
       nextStage: proc.nextStage,
@@ -193,15 +272,17 @@ function DealOverview() {
       projectName: proc.project?.project_name ?? null,
       projectId: proc.projectId ?? null,
       stages: proc.stages.map((s) => ({ id: s.id, status: s.status, requiredArtifacts: s.requiredArtifacts })),
-      ...(proc.evaluatedOnProject && proc.projectId ? { carrier: { type: "project" as const, id: proc.projectId } } : {}),
+      ...(proc.evaluatedOnProject && proc.projectId
+        ? { carrier: { type: "project" as const, id: proc.projectId } }
+        : {}),
     };
     return buildDealOverview(id, oppData, overviewProc, holds);
-  // oppData is derived from opp
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oppData is derived from opp
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proc, opp, id, holdDates]);
 
   // The name is known once the process (project carrier) or the opportunity (opportunity carrier) resolved.
-  const knownName = (proc?.project?.project_name?.trim() || (opp.status === "ok" ? opp.data.name?.trim() : "")) || null;
+  const knownName = proc?.project?.project_name?.trim() || (opp.status === "ok" ? opp.data.name?.trim() : "") || null;
   const nameReady = !!proc && (!!proc.project?.project_name?.trim() || opp.status !== "loading");
 
   useEffect(() => {
@@ -232,7 +313,12 @@ function DealOverview() {
   const factsView = ov
     ? ov.facts.map((f) => {
         const v = factView(f, stageNameOf);
-        return { ...v, text: resolveLabelTokens(v.text, root), note: v.note ? resolveLabelTokens(v.note, root) : null, linkText: v.linkText ? resolveLabelTokens(v.linkText, root) : null };
+        return {
+          ...v,
+          text: resolveLabelTokens(v.text, root),
+          note: v.note ? resolveLabelTokens(v.note, root) : null,
+          linkText: v.linkText ? resolveLabelTokens(v.linkText, root) : null,
+        };
       })
     : [];
 
@@ -244,19 +330,32 @@ function DealOverview() {
           <>
             <h1 id="deal-title">{knownName ?? tr("eyebrow")}</h1>
             <div className="flex flex-wrap items-center gap-2">
-              {ov.identity.terminated && <span className="status-chip status-red"><XCircle size={14} aria-hidden="true" />{tr("terminated")}</span>}
+              {ov.identity.terminated && (
+                <span className="status-chip status-red">
+                  <XCircle size={14} aria-hidden="true" />
+                  {tr("terminated")}
+                </span>
+              )}
               {ov.identity.statusLabel && <span className="status-chip">{ov.identity.statusLabel}</span>}
-              {stageChip && <span className="status-chip"><Flag size={14} aria-hidden="true" />{stageChip}</span>}
+              {stageChip && (
+                <span className="status-chip">
+                  <Flag size={14} aria-hidden="true" />
+                  {stageChip}
+                </span>
+              )}
               {hasHold && (
                 <a href="#ov-hold-aside" onClick={focusHold} className="status-chip status-amber deal-overview-link">
-                  <PauseCircle size={14} aria-hidden="true" />HOLD
+                  <PauseCircle size={14} aria-hidden="true" />
+                  HOLD
                 </a>
               )}
             </div>
           </>
         ) : (
           <>
-            <h1 id="deal-title" className="sr-only">{tr("eyebrow")}</h1>
+            <h1 id="deal-title" className="sr-only">
+              {tr("eyebrow")}
+            </h1>
             <div className="skeleton" style={{ width: "40%" }} aria-hidden="true" />
             <div className="skeleton" style={{ width: "25%" }} aria-hidden="true" />
           </>
@@ -267,26 +366,36 @@ function DealOverview() {
       {proc && ov && railStatus && ov.currentStage ? (
         <StageRail current={[ov.currentStage.id as StageMetaId]} status={railStatus} sticky={false} />
       ) : !ov ? (
-        <div className="card deal-overview-card" aria-busy="true"><div className="skeleton" style={{ width: "100%" }} /></div>
+        <div className="card deal-overview-card" aria-busy="true">
+          <div className="skeleton" style={{ width: "100%" }} />
+        </div>
       ) : null}
 
       <div className="deal-overview-grid">
         <div className="deal-overview-main">
           {!ov ? (
             <>
-              <CardSkeleton /><CardSkeleton /><CardSkeleton />
+              <CardSkeleton />
+              <CardSkeleton />
+              <CardSkeleton />
             </>
           ) : (
             <>
               <section className="card deal-overview-card" aria-labelledby="ov-stage">
-                <h2 id="ov-stage" className=" mb-2">{tr("sectionStage")}</h2>
+                <h2 id="ov-stage" className=" mb-2">
+                  {tr("sectionStage")}
+                </h2>
                 {ov.currentStage ? (
                   <>
-                    <p className="m-0 deal-overview-stage-name font-semibold">{ov.currentStage.id} {ov.currentStage.name}</p>
+                    <p className="m-0 deal-overview-stage-name font-semibold">
+                      {ov.currentStage.id} {ov.currentStage.name}
+                    </p>
                     <p className="m-0 text-[color:var(--muted-fg)]">{ov.currentStage.objective}</p>
                   </>
                 ) : (
-                  <p className="m-0 text-[color:var(--muted-fg)]">{ov.statusText ? statusTextOf(ov.statusText) : tr("noCurrentStage")}</p>
+                  <p className="m-0 text-[color:var(--muted-fg)]">
+                    {ov.statusText ? statusTextOf(ov.statusText) : tr("noCurrentStage")}
+                  </p>
                 )}
                 <dl className="m-0 mt-3">
                   <FlowRow label={tr("receives")} entry={ov.flow.previous} />
@@ -295,32 +404,53 @@ function DealOverview() {
               </section>
 
               <section className="card deal-overview-card" aria-labelledby="ov-next">
-                <h2 id="ov-next" className=" mb-2">{tr("sectionNext")}</h2>
+                <h2 id="ov-next" className=" mb-2">
+                  {tr("sectionNext")}
+                </h2>
                 {ov.nextAction ? (
                   <NextActionBody ov={ov} />
                 ) : (
-                  <p className="m-0" role="status">{ov.statusText ? statusTextOf(ov.statusText) : null}</p>
+                  <p className="m-0" role="status">
+                    {ov.statusText ? statusTextOf(ov.statusText) : null}
+                  </p>
                 )}
               </section>
 
               {hasHold && <HoldCard holds={ov.holds} suffix="inline" />}
 
               <section className="card deal-overview-card" aria-labelledby="ov-done">
-                <h2 id="ov-done" className=" mb-2">{tr("sectionDone")}</h2>
+                <h2 id="ov-done" className=" mb-2">
+                  {tr("sectionDone")}
+                </h2>
                 {ov.completion.length === 0 ? (
                   <p className="m-0 text-[color:var(--muted-fg)]">{tr("noRequiredArtifacts")}</p>
                 ) : (
                   <>
-                    <p className="m-0 mb-2 text-[color:var(--muted-fg)]">{tr("completionProgress", { p1: ov.completionCounts.total, p2: ov.completionCounts.done })}</p>
+                    <p className="m-0 mb-2 text-[color:var(--muted-fg)]">
+                      {tr("completionProgress", { p1: ov.completionCounts.total, p2: ov.completionCounts.done })}
+                    </p>
                     <ul className="list-none p-0 m-0 grid gap-2">
                       {ov.completion.map((c) => (
-                        <li key={c.label} id={c.isNext ? "ov-next-criterion" : undefined} className="flex flex-wrap items-center gap-2">
-                          {c.done
-                            ? <CheckCircle2 size={16} aria-hidden="true" className="text-[color:var(--green-fg)]" />
-                            : <Circle size={16} aria-hidden="true" className="text-[color:var(--muted-fg)]" />}
+                        <li
+                          key={c.label}
+                          id={c.isNext ? "ov-next-criterion" : undefined}
+                          className="flex flex-wrap items-center gap-2"
+                        >
+                          {c.done ? (
+                            <CheckCircle2 size={16} aria-hidden="true" className="text-[color:var(--green-fg)]" />
+                          ) : (
+                            <Circle size={16} aria-hidden="true" className="text-[color:var(--muted-fg)]" />
+                          )}
                           <span>{c.label}</span>
-                          <span className={`status-chip ${c.done ? "status-green" : ""}`}>{c.done ? tr("done") : tr("notDone")}</span>
-                          {c.isNext && <span className="status-chip status-amber"><ArrowRight size={14} aria-hidden="true" />{tr("nextChip")}</span>}
+                          <span className={`status-chip ${c.done ? "status-green" : ""}`}>
+                            {c.done ? tr("done") : tr("notDone")}
+                          </span>
+                          {c.isNext && (
+                            <span className="status-chip status-amber">
+                              <ArrowRight size={14} aria-hidden="true" />
+                              {tr("nextChip")}
+                            </span>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -331,7 +461,14 @@ function DealOverview() {
                     <h3 className="text-[length:var(--fs-caption)] mt-3 mb-1">{tr("otherBlockers")}</h3>
                     <ul className="list-none p-0 m-0 grid gap-1">
                       {ov.otherBlockers.map((b) => (
-                        <li key={b}><AlertTriangle size={16} aria-hidden="true" className="inline mr-1 text-[color:var(--amber-fg)]" />{b}</li>
+                        <li key={b}>
+                          <AlertTriangle
+                            size={16}
+                            aria-hidden="true"
+                            className="inline mr-1 text-[color:var(--amber-fg)]"
+                          />
+                          {b}
+                        </li>
                       ))}
                     </ul>
                   </>
@@ -348,7 +485,9 @@ function DealOverview() {
             <>
               {hasHold && <HoldCard holds={ov.holds} suffix="aside" />}
               <section className="card deal-overview-card" aria-labelledby="ov-facts">
-                <h2 id="ov-facts" className=" mb-2">{tr("sectionFacts")}</h2>
+                <h2 id="ov-facts" className=" mb-2">
+                  {tr("sectionFacts")}
+                </h2>
                 {opp.status === "loading" ? (
                   <PageState state="loading" rows={3} />
                 ) : opp.status === "error" ? (
@@ -362,15 +501,36 @@ function DealOverview() {
                           <dd className="m-0">
                             <Value f={f} />
                             {f.note && <span className="text-[color:var(--muted-fg)]"> ({f.note})</span>}
-                            {f.href && f.linkText && <> <Link href={f.href} className="guide-link deal-overview-link">{f.linkText}</Link></>}
-                            {f.key === "project" && f.href && !f.linkText && <> <Link href={f.href} className="guide-link deal-overview-link">{tr("openLink")}</Link></>}
+                            {f.href && f.linkText && (
+                              <>
+                                {" "}
+                                <Link href={f.href} className="guide-link deal-overview-link">
+                                  {f.linkText}
+                                </Link>
+                              </>
+                            )}
+                            {f.key === "project" && f.href && !f.linkText && (
+                              <>
+                                {" "}
+                                <Link href={f.href} className="guide-link deal-overview-link">
+                                  {tr("openLink")}
+                                </Link>
+                              </>
+                            )}
                           </dd>
                         </div>
                       ))}
                     </dl>
                     {ov.gates.length > 0 && (
                       <div className="flex flex-wrap gap-1 mt-2" aria-label={tr("gatesAria")}>
-                        {ov.gates.map((g) => <GateChip key={g.gate} label={resolveLabelTokens(g.gateLabel, root)} decision={g.decision} decisionLabel={resolveLabelTokens(g.decisionLabel, root)} />)}
+                        {ov.gates.map((g) => (
+                          <GateChip
+                            key={g.gate}
+                            label={resolveLabelTokens(g.gateLabel, root)}
+                            decision={g.decision}
+                            decisionLabel={resolveLabelTokens(g.decisionLabel, root)}
+                          />
+                        ))}
                       </div>
                     )}
                   </>
@@ -387,7 +547,13 @@ function DealOverview() {
 function FlowRow({ label, entry }: { label: string; entry: Overview["flow"]["previous"] }) {
   const t = useTranslations("pages.dealOverview");
   const artifacts = entry?.artifacts ?? [];
-  const name = entry ? <span className="font-semibold">{entry.id} {entry.name}</span> : <span className="text-[color:var(--muted-fg)]">{t("none")}</span>;
+  const name = entry ? (
+    <span className="font-semibold">
+      {entry.id} {entry.name}
+    </span>
+  ) : (
+    <span className="text-[color:var(--muted-fg)]">{t("none")}</span>
+  );
   return (
     <div className="deal-overview-flow-row">
       <dt className="text-[color:var(--muted-fg)]">{label}</dt>
@@ -395,12 +561,19 @@ function FlowRow({ label, entry }: { label: string; entry: Overview["flow"]["pre
         {artifacts.length > 0 ? (
           // INTERIM-WORDING: "산출물 N건" — artifact names stay one tap away so the next action stays above the fold.
           <details className="deal-overview-flow-details">
-            <summary>{name} <span className="text-[color:var(--muted-fg)]">{t("artifactsCount", { p1: artifacts.length })}</span></summary>
+            <summary>
+              {name}{" "}
+              <span className="text-[color:var(--muted-fg)]">{t("artifactsCount", { p1: artifacts.length })}</span>
+            </summary>
             <ul className="m-0 mt-1 pl-4 text-[color:var(--muted-fg)]">
-              {artifacts.map((a) => <li key={a}>{a}</li>)}
+              {artifacts.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
             </ul>
           </details>
-        ) : name}
+        ) : (
+          name
+        )}
       </dd>
     </div>
   );
@@ -411,11 +584,20 @@ function NextActionBody({ ov }: { ov: Overview }) {
   const raw = ov.nextAction!;
   // i18n: gate subjects/button targets arrive as common.gate.* keys — resolve them for
   // the interim Korean next-action copy (deal-overview-view), which stays a §4 surface.
-  const a = { ...raw, subject: resolveLabelTokens(raw.subject, root), buttonTarget: resolveLabelTokens(raw.buttonTarget, root) };
+  const a = {
+    ...raw,
+    subject: resolveLabelTokens(raw.subject, root),
+    buttonTarget: resolveLabelTokens(raw.buttonTarget, root),
+  };
   // ADR-0186: the awaiting-second-review copy resolves through the catalog (the interim Korean copy stays a fallback for pure callers).
-  const copy = a.type === "await_countersign"
-    ? { what: root("pages.dealOverview.awaitCountersign", { gate: a.subject }), why: root("pages.dealOverview.awaitCountersignWhy"), cta: root("pages.dealOverview.awaitCountersignCta", { gate: a.subject }) }
-    : nextActionCopy(a);
+  const copy =
+    a.type === "await_countersign"
+      ? {
+          what: root("pages.dealOverview.awaitCountersign", { gate: a.subject }),
+          why: root("pages.dealOverview.awaitCountersignWhy"),
+          cta: root("pages.dealOverview.awaitCountersignCta", { gate: a.subject }),
+        }
+      : nextActionCopy(a);
   const describedBy = a.type === "record_artifact" ? "ov-next-criterion" : undefined;
   return (
     <>

@@ -6,10 +6,7 @@ import { authenticate } from "../../../../lib/auth.ts";
 import { decodePathSegment, getWikiPage } from "../../../../lib/wiki.ts";
 import { notFound, ok } from "../../../../lib/envelope.ts";
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ slug: string }> },
-) {
+export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const { slug: rawSlug } = await params;

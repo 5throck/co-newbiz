@@ -146,13 +146,20 @@ export async function POST(request: Request) {
 
   const release = tryAcquireSlot("oauth-register", ctx.ip);
   if (!release) {
-    return refuse(ctx, "too_many_concurrent", 429, "invalid_request", "Too many concurrent registrations; retry later.");
+    return refuse(
+      ctx,
+      "too_many_concurrent",
+      429,
+      "invalid_request",
+      "Too many concurrent registrations; retry later.",
+    );
   }
   let parsed: unknown;
   try {
     const body = await readJsonBodyWithinLimits(request);
     if (!body.ok) {
-      const reason = body.status === 413 ? "body_too_large" : body.status === 408 ? "body_read_timeout" : "body_not_json";
+      const reason =
+        body.status === 413 ? "body_too_large" : body.status === 408 ? "body_read_timeout" : "body_not_json";
       return refuse(ctx, reason, body.status, "invalid_client_metadata", body.message);
     }
     parsed = body.value;

@@ -14,16 +14,22 @@ export async function GET(request: Request) {
   const db = getDb();
 
   const policies = new Map(
-    (db.query("SELECT table_key, basis, retention_months, action FROM retention_policy").all() as Array<{
-      table_key: string; basis: string; retention_months: number; action: string;
-    }>).map((p) => [p.table_key, p]),
+    (
+      db.query("SELECT table_key, basis, retention_months, action FROM retention_policy").all() as Array<{
+        table_key: string;
+        basis: string;
+        retention_months: number;
+        action: string;
+      }>
+    ).map((p) => [p.table_key, p]),
   );
 
   const tables = RETENTION_ELIGIBLE_TABLES.map((t) => {
     const rowCount = (db.query(`SELECT COUNT(*) AS n FROM ${t.table}`).get() as { n: number }).n;
     const dateColumns = t.dateColumns.map((c) => {
       const r = db.query(`SELECT MIN(${c.column}) AS oldest, MAX(${c.column}) AS newest FROM ${t.table}`).get() as {
-        oldest: string | null; newest: string | null;
+        oldest: string | null;
+        newest: string | null;
       };
       return { column: c.column, label: c.label, oldest: r.oldest, newest: r.newest };
     });
@@ -40,13 +46,17 @@ export async function GET(request: Request) {
   });
 
   const migrations = db.query("SELECT filename, applied_at FROM schema_migrations ORDER BY filename").all() as Array<{
-    filename: string; applied_at: string;
+    filename: string;
+    applied_at: string;
   }>;
   const latest = migrations[migrations.length - 1] ?? null;
 
   return ok({
     tables,
-    migrations: { applied_count: migrations.length, latest: latest ? { filename: latest.filename, applied_at: latest.applied_at } : null },
+    migrations: {
+      applied_count: migrations.length,
+      latest: latest ? { filename: latest.filename, applied_at: latest.applied_at } : null,
+    },
     backup_history: null, // no data source yet (dba owns backups under db/backups)
   });
 }

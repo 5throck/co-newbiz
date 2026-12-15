@@ -24,13 +24,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "Target selection requires the analyst role or higher — selection is a human judgement.");
+  if (ctx.role === "viewer")
+    return forbidden(
+      "role_required",
+      "Target selection requires the analyst role or higher — selection is a human judgement.",
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as { target_id?: string; rationale?: string } | null;
   if (!body?.target_id) return badRequest("invalid_request", "target_id is required.");
-  if (!body.rationale?.trim()) return badRequest("invalid_request", "Selection rationale is required (ADR-0053 decision record).");
-  if (body.rationale.length > 4000) return badRequest("invalid_request", "The selection rationale must be at most 4,000 characters.");
+  if (!body.rationale?.trim())
+    return badRequest("invalid_request", "Selection rationale is required (ADR-0053 decision record).");
+  if (body.rationale.length > 4000)
+    return badRequest("invalid_request", "The selection rationale must be at most 4,000 characters.");
   try {
     const selection = selectTarget(id, body.target_id, body.rationale, ctx.userId);
     // ADR-0153: the human's target selection is the human_final review of the S8 artifacts.

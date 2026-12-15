@@ -1,4 +1,6 @@
-export interface SubmitGuard { current: boolean }
+export interface SubmitGuard {
+  current: boolean;
+}
 
 /** Runs `fn` only when no run is in flight. Returns false when skipped. Always releases, then rethrows fn's error. */
 export async function runExclusive(guard: SubmitGuard, fn: () => Promise<void>): Promise<boolean> {

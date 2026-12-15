@@ -15,7 +15,9 @@ import { route } from "../../../../../lib/route.ts";
 export const POST = route(async (request: Request) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const guard = requireBusinessActor(auth.auth, "write", { viewerMessage: "Improvement-proposal generation requires the analyst role or higher." });
+  const guard = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Improvement-proposal generation requires the analyst role or higher.",
+  });
   if (guard) return guard;
 
   const body = (await request.json().catch(() => null)) as {
@@ -25,11 +27,20 @@ export const POST = route(async (request: Request) => {
   if (!body?.promptKey || typeof body.promptKey !== "string") {
     return badRequest("invalid_request", "promptKey is required.");
   }
-  const evidence = body.evidence && typeof body.evidence === "object"
-    ? { recentFailures: body.evidence.recentFailures, note: body.evidence.note ?? null }
-    : undefined;
+  const evidence =
+    body.evidence && typeof body.evidence === "object"
+      ? { recentFailures: body.evidence.recentFailures, note: body.evidence.note ?? null }
+      : undefined;
   const r = await suggestDryRunImprovement(body.promptKey, evidence);
   if (!r.ok) return badRequest(r.code, r.reason);
-  appendAudit(getDb(), { actor: auth.auth.userId, action: "dry_run.suggest", target: body.promptKey, now: new Date().toISOString() });
-  return ok(r.suggestion, 200, { proposalOnly: true, note: "제안은 수락 시 드라이런 세션 오버라이드에만 적용됩니다 — 저장소 반영은 제안 패키지 경로 뿐입니다." });
+  appendAudit(getDb(), {
+    actor: auth.auth.userId,
+    action: "dry_run.suggest",
+    target: body.promptKey,
+    now: new Date().toISOString(),
+  });
+  return ok(r.suggestion, 200, {
+    proposalOnly: true,
+    note: "제안은 수락 시 드라이런 세션 오버라이드에만 적용됩니다 — 저장소 반영은 제안 패키지 경로 뿐입니다.",
+  });
 });
