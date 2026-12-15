@@ -1,6 +1,6 @@
 ---
 title: "S1 산업 분석 — 시장 범위(국내/국외) 확인과 가치사슬 연계 산업 선택·큐잉, 레거시 재분석 범위 확인, SECTION_SCOPE 원인 수정"
-status: approved
+status: implemented (2026-12-15)
 lang: ko
 lang_reason: source-material
 spec: 2026-12-15-s1-new-analysis-geography-value-chain-design
@@ -11,7 +11,7 @@ related: app/web-next/components/stages/market/useMarketLinking.ts, app/web-next
 
 # S1 산업 분석 — 시장 범위 확인, 가치사슬 연계 산업 선택·큐잉, 레거시 재분석 팝업, SECTION_SCOPE 수정 (최종 개정)
 
-- **Status**: approved (2026-12-15, DEC-20261215-02)
+- **Status**: implemented (2026-12-15, DEC-20261215-02; PR #1189 merge `485d027a`)
 - **요구 1(구속, 사용자 2026-12-15)**: "S1 산업분석을 시작하려고 할 때 국내 / 국외 선택을 먼저 확인한 뒤 가치사슬을 선택할 수 있도록 하면 좋을 듯 해. 더불어 가치사슬 산업을 선택할 수 없는 문제가 발생하고 있어."
 - **요구 2(구속, 사용자 2026-12-15)**: "기존에 분석했던 S1의 시장분석의 경우 재분석 시 국내/국외 지정이 안되어 있기 때문에 해당 영역에 대한 확인을 팝업을 통해 확인하도록 하면 좋을 듯 한데 어떻게 생각해. 그렇게 하면 시장분석 시 실패하는 문제가 해결될 듯 해."
 - **최종 사용자 확정 결정**:

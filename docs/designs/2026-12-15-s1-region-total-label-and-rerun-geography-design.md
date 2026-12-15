@@ -1,6 +1,6 @@
 ---
 title: "S1 권역 합계 라벨을 '총합'으로 변경, 재분석 시 시장 범위(국내/국외) 항상 선택"
-status: approved
+status: implemented (2026-12-15)
 lang: ko
 lang_reason: source-material
 spec: 2026-12-15-s1-region-total-label-and-rerun-geography-design
@@ -11,7 +11,7 @@ related: docs/designs/2026-12-15-s1-new-analysis-geography-value-chain-design.md
 
 # S1 권역 합계 라벨 '총합' 변경·재분석 시장 범위 항상 선택 (최종 개정)
 
-- **Status**: approved (2026-12-15, DEC-20261215-04)
+- **Status**: implemented (2026-12-15, DEC-20261215-04; PR #1191 merge `0b90d536`, fix `7b417c25`)
 - **요구 1(구속, 사용자 2026-12-15)**: "권역으로 구분된 시장을 다 더할 때 총합을 글로벌이라고 표현하고 있는데 총합으로 바꾸어야 할 듯 해."
 - **요구 2(구속, 사용자 2026-12-15)**: "또한 재분석 시에도 국내와 국외를 선택할 수 있어야 할 듯 해."
 
