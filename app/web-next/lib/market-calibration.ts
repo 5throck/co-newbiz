@@ -7,7 +7,15 @@ import type { getDb } from "../../../db/client.ts";
 type Db = ReturnType<typeof getDb>;
 import { appendAudit } from "../../../db/lib/access-control.ts";
 import { CONVERGENCE_GOAL_PCT } from "./market-reference-staleness.ts";
-import { checkReferenceCoherence, type MarketGeography } from "./market-pinning.ts";
+import {
+  checkReferenceCoherence,
+  isLegacyIncompleteReference,
+  LEGACY_REFERENCE_FAILURE_CODE,
+  legacyIncompleteReferenceFields,
+  periodHorizonBreach,
+  type LegacyReferenceField,
+  type MarketGeography,
+} from "./market-pinning.ts";
 import { parseMarketGeographyInput } from "./market-geography.ts";
 import { formatPct, pctPoints } from "./format.ts";
 
@@ -68,6 +76,8 @@ export interface ExternalReferenceView extends Omit<ExternalReferenceRow, "marke
   market_geography: MarketGeography | "unspecified" | null;
   base_year: number | null;
   base_size_b: number | null;
+  legacy_incomplete: boolean;
+  missing_fields: LegacyReferenceField[];
   primaryEligible: boolean;
   reason?: string;
 }
@@ -82,6 +92,8 @@ export function deriveReferenceView(row: ExternalReferenceRow): ExternalReferenc
   const baseSize = typeof row.base_size_b === "number" ? row.base_size_b : null;
   const extSize = typeof row.external_size_b === "number" ? row.external_size_b : null;
   const extCagr = typeof row.external_cagr_pct === "number" ? row.external_cagr_pct : null;
+  const missingFields = legacyIncompleteReferenceFields(row);
+  const legacyIncomplete = isLegacyIncompleteReference(row);
   const coherence = checkReferenceCoherence({
     baseYear,
     baseSizeB: baseSize,
@@ -89,8 +101,12 @@ export function deriveReferenceView(row: ExternalReferenceRow): ExternalReferenc
     targetYear: row.target_year,
     externalCagrPct: extCagr,
   });
-  if (baseSize !== null && baseSize > 0 && baseYear !== null) {
-    if (Math.abs(baseYear - 2026) > 4 && baseYear !== 2026) {
+  if (legacyIncomplete) {
+    // D-4 fail-closed takes priority over period/coherence diagnostics.
+    primaryEligible = false;
+    reason = LEGACY_REFERENCE_FAILURE_CODE;
+  } else if (baseSize !== null && baseSize > 0 && baseYear !== null) {
+    if (periodHorizonBreach(baseYear) !== null) {
       primaryEligible = false;
       reason = "period_too_far";
     } else if (coherence.applicable && !coherence.coherent) {
@@ -100,7 +116,7 @@ export function deriveReferenceView(row: ExternalReferenceRow): ExternalReferenc
       primaryEligible = true;
     }
   } else if (extSize !== null && extSize > 0 && extCagr !== null && extCagr > 0) {
-    if (Math.abs(row.target_year - 2026) > 4 && row.target_year !== 2026) {
+    if (periodHorizonBreach(row.target_year) !== null) {
       primaryEligible = false;
       reason = "period_too_far";
     } else {
@@ -117,6 +133,8 @@ export function deriveReferenceView(row: ExternalReferenceRow): ExternalReferenc
     market_geography: geography,
     base_year: baseYear,
     base_size_b: baseSize,
+    legacy_incomplete: legacyIncomplete,
+    missing_fields: missingFields,
     primaryEligible,
     ...(reason ? { reason } : {}),
   };

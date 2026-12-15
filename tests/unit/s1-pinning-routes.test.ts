@@ -26,7 +26,8 @@ const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 const { issueApiToken } = await import("../../db/lib/api-tokens.ts");
 const { nextRequest } = await import("./helpers/next-route-dispatch.ts");
 const { resolveAnalysisGeography } = await import("../../app/web-next/lib/market-geography.ts");
-const { findActiveWaiver } = await import("../../app/web-next/lib/market-waiver.ts");
+const { findActiveWaiver, createWaiver } = await import("../../app/web-next/lib/market-waiver.ts");
+const { LEGACY_REFERENCE_FAILURE_CODE } = await import("../../app/web-next/lib/market-pinning.ts");
 
 const NOW = new Date().toISOString();
 let cookie = "";
@@ -126,6 +127,50 @@ function newAnalysisState(
   );
   return aid;
 }
+
+function insertLegacyReference(
+  indId: string,
+  over: { id?: string; label?: string; targetYear?: number; cagr?: number; size?: number | null } = {},
+): { id: string; label: string } {
+  const id = over.id ?? `mer-legacy-${ulid()}`;
+  const label = over.label ?? "DataM Intelligence";
+  db.run(
+    `INSERT INTO market_external_reference
+       (id, industry_id, version_no, source_label, target_year, external_cagr_pct, external_size_b, captured_from, created_by, created_at, market_geography, base_year, base_size_b)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [
+      id,
+      indId,
+      1,
+      label,
+      over.targetYear ?? 2035,
+      over.cagr ?? 11.0,
+      over.size === undefined ? 14.73 : over.size,
+      "user",
+      "test",
+      NOW,
+      null,
+      null,
+      null,
+    ],
+  );
+  return { id, label };
+}
+
+type AnalysisSnapshot = {
+  status: string;
+  rerun_in_progress: number;
+  error_message: string | null;
+  started_at: string | null;
+  current_step: number | null;
+  market_geography: string | null;
+};
+const analysisSnapshot = (aid: string): AnalysisSnapshot =>
+  db
+    .query(
+      "SELECT status, rerun_in_progress, error_message, started_at, current_step, market_geography FROM market_sizing_analysis WHERE id = ?",
+    )
+    .get(aid) as AnalysisSnapshot;
 
 const pinnedMatrix = (over: Record<string, unknown> = {}): Record<string, any> => ({
   industryLabel: "핀닝 테스트",
@@ -522,7 +567,9 @@ describe("external-reference — market_geography, base fields, coherence (R-14/
     expect(ref.market_geography).toBe("global");
     expect(ref.base_year).toBe(2026);
     expect(ref.primaryEligible).toBe(true);
-    // CAGR-only reference stored but primaryEligible=false, reason no_size
+    expect(ref.legacy_incomplete).toBe(false);
+    expect(ref.missing_fields).toEqual([]);
+    // CAGR-only reference (no base year/size) is legacy incomplete
     const cagrOnly = await call(path, "PUT", {
       source_label: "CAGR only",
       market_geography: "global",
@@ -532,10 +579,16 @@ describe("external-reference — market_geography, base fields, coherence (R-14/
     expect(cagrOnly.status).toBe(201);
     const co = (await jsonOf(cagrOnly)).data.reference;
     expect(co.primaryEligible).toBe(false);
-    expect(co.reason).toBe("no_size");
+    expect(co.legacy_incomplete).toBe(true);
+    expect(co.missing_fields).toEqual(["base_year", "base_size_b"]);
+    expect(co.reason).toBe(LEGACY_REFERENCE_FAILURE_CODE);
     // GET filter: global returns active; domestic returns null
     const g = await call(`${path}?market_geography=global`, "GET");
-    expect((await jsonOf(g)).data.reference.source_label).toBe("CAGR only");
+    const gRef = (await jsonOf(g)).data.reference;
+    expect(gRef.source_label).toBe("CAGR only");
+    expect(gRef.legacy_incomplete).toBe(true);
+    expect(gRef.missing_fields).toEqual(["base_year", "base_size_b"]);
+    expect((await jsonOf(g)).data.latest.legacy_incomplete).toBe(true);
     const d = await call(`${path}?market_geography=domestic`, "GET");
     expect((await jsonOf(d)).data.reference).toBeNull();
     const gBoth = await call(`${path}?market_geography=both`, "GET");
@@ -551,6 +604,9 @@ describe("external-reference — market_geography, base fields, coherence (R-14/
     const legacyGet = await call(path, "GET");
     const lg = (await jsonOf(legacyGet)).data;
     expect(lg.reference.market_geography).toBe("unspecified");
+    expect(lg.reference.legacy_incomplete).toBe(true);
+    expect(lg.reference.missing_fields).toEqual(["base_year", "base_size_b", "market_geography"]);
+    expect(lg.latest.legacy_incomplete).toBe(true);
   });
 });
 
@@ -832,5 +888,164 @@ describe("waivers — uniform record route, human-only, append-only (R-11/§8.3)
         now: new Date().toISOString(),
       }),
     ).toBeNull();
+  });
+});
+
+describe("legacy incomplete reference — rerun pre-block, waiver, supersede (D-4/D-5/D-6)", () => {
+  test("rerun pre-blocks 409 reference_legacy_incomplete with details and no writes", async () => {
+    const ind = extraIndustry("레거시 차단 산업");
+    const ref = insertLegacyReference(ind);
+    const aid = newAnalysisState(null, "completed", 0, ind);
+    const dependent = newAnalysisState(null, "pending", 0, ind);
+    db.run("UPDATE market_sizing_analysis SET after_analysis_id = ? WHERE id = ?", [aid, dependent]);
+    const beforeAnalysis = analysisSnapshot(aid);
+    const auditsBefore = (
+      db
+        .query("SELECT COUNT(*) AS n FROM audit_log WHERE target LIKE ? AND action = 'market_sizing_analysis.rerun'")
+        .get(`${aid}%`) as { n: number }
+    ).n;
+    const scopeAuditsBefore = (
+      db
+        .query(
+          "SELECT COUNT(*) AS n FROM audit_log WHERE target LIKE ? AND action IN ('market_sizing_analysis.scope_declared_explicit','market_sizing_analysis.scope_changed')",
+        )
+        .get(`${aid}%`) as { n: number }
+    ).n;
+
+    // Omitted geography inherits legacy NULL → global in the block detail.
+    const res = await call(`/api/market-overview/analyses/${aid}/rerun`, "POST", {});
+    expect(res.status).toBe(409);
+    const body = await jsonOf(res);
+    expect(body.error?.code).toBe(LEGACY_REFERENCE_FAILURE_CODE);
+    expect(body.error?.details).toEqual({
+      reference_id: ref.id,
+      reference_label: ref.label,
+      missing_fields: ["base_year", "base_size_b", "market_geography"],
+      geography: "global",
+    });
+    expect(analysisSnapshot(aid)).toEqual(beforeAnalysis);
+    const depRow = db.query("SELECT status FROM market_sizing_analysis WHERE id = ?").get(dependent) as {
+      status: string;
+    };
+    expect(depRow.status).toBe("pending");
+    expect(
+      (
+        db
+          .query("SELECT COUNT(*) AS n FROM audit_log WHERE target LIKE ? AND action = 'market_sizing_analysis.rerun'")
+          .get(`${aid}%`) as { n: number }
+      ).n,
+    ).toBe(auditsBefore);
+    expect(
+      (
+        db
+          .query(
+            "SELECT COUNT(*) AS n FROM audit_log WHERE target LIKE ? AND action IN ('market_sizing_analysis.scope_declared_explicit','market_sizing_analysis.scope_changed')",
+          )
+          .get(`${aid}%`) as { n: number }
+      ).n,
+    ).toBe(scopeAuditsBefore);
+    expect(failureRows(aid).length).toBe(0);
+
+    // Explicit requested geography is reflected in details and still writes nothing.
+    const requested = await call(`/api/market-overview/analyses/${aid}/rerun`, "POST", {
+      market_geography: "domestic",
+    });
+    expect(requested.status).toBe(409);
+    expect((await jsonOf(requested)).error?.details).toEqual({
+      reference_id: ref.id,
+      reference_label: ref.label,
+      missing_fields: ["base_year", "base_size_b", "market_geography"],
+      geography: "domestic",
+    });
+    expect(analysisSnapshot(aid)).toEqual(beforeAnalysis);
+    const refRow = db
+      .query(
+        "SELECT superseded_at, base_year, base_size_b, market_geography FROM market_external_reference WHERE id = ?",
+      )
+      .get(ref.id) as {
+      superseded_at: string | null;
+      base_year: number | null;
+      base_size_b: number | null;
+      market_geography: string | null;
+    };
+    expect(refRow).toEqual({ superseded_at: null, base_year: null, base_size_b: null, market_geography: null });
+  });
+
+  test("matching reference_conflict waiver (label subject) allows the rerun", async () => {
+    const ind = extraIndustry("레거시 waiver 산업");
+    const ref = insertLegacyReference(ind, { label: "DataM waiver label" });
+    const aid = newAnalysisState("global", "failed", 0, ind);
+    createWaiver(db, {
+      industryId: ind,
+      analysisId: null,
+      scope: "reference_conflict",
+      subjectKey: ref.label,
+      actor: "s1ana",
+      reason: "사람이 레거시 참조 예외 승인",
+      decId: "DEC-20261215-03",
+      at: NOW,
+    });
+    const res = await call(`/api/market-overview/analyses/${aid}/rerun`, "POST", {});
+    expect(res.status).toBe(200);
+    const body = await jsonOf(res);
+    expect(body.data.analysis_id).toBe(aid);
+    expect(body.meta.rerun).toBe(true);
+  });
+
+  test("DELETE supersede returns legacy view fields, is idempotent, keeps version, and unblocks rerun", async () => {
+    const ind = extraIndustry("레거시 폐기 산업");
+    const ref = insertLegacyReference(ind, { label: "DataM retire me" });
+    const aid = newAnalysisState("global", "completed", 0, ind);
+    const versionId = `msv-${ulid()}`;
+    const payload = JSON.stringify({ matrix: { preserved: true } });
+    db.run(
+      "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
+      [versionId, aid, 1, payload, "test", NOW],
+    );
+    const blocked = await call(`/api/market-overview/analyses/${aid}/rerun`, "POST", {});
+    expect(blocked.status).toBe(409);
+
+    const path = `/api/market-overview/industry/${ind}/external-reference`;
+    const del = await call(path, "DELETE", { id: ref.id });
+    expect(del.status).toBe(200);
+    const delRef = (await jsonOf(del)).data.reference;
+    expect(delRef.id).toBe(ref.id);
+    expect(delRef.superseded_at).toBeTruthy();
+    expect(delRef.legacy_incomplete).toBe(true);
+    expect(delRef.missing_fields).toEqual(["base_year", "base_size_b", "market_geography"]);
+    const supersedeAudit = () =>
+      (
+        db
+          .query(
+            "SELECT COUNT(*) AS n FROM audit_log WHERE action = 'market_external_reference.supersede' AND target = ?",
+          )
+          .get(ind) as { n: number }
+      ).n;
+    expect(supersedeAudit()).toBe(1);
+    const storedRow = db
+      .query(
+        "SELECT superseded_at, base_year, base_size_b, market_geography FROM market_external_reference WHERE id = ?",
+      )
+      .get(ref.id) as {
+      superseded_at: string | null;
+      base_year: number | null;
+      base_size_b: number | null;
+      market_geography: string | null;
+    };
+    expect(storedRow.superseded_at).toBeTruthy();
+    expect(storedRow.base_year).toBeNull();
+    expect(storedRow.base_size_b).toBeNull();
+    expect(storedRow.market_geography).toBeNull();
+    const versionRow = db.query("SELECT payload FROM market_sizing_version WHERE id = ?").get(versionId) as {
+      payload: string;
+    };
+    expect(versionRow.payload).toBe(payload);
+
+    const repeat = await call(path, "DELETE", { id: ref.id });
+    expect(repeat.status).toBe(200);
+    expect(supersedeAudit()).toBe(1);
+
+    const allowed = await call(`/api/market-overview/analyses/${aid}/rerun`, "POST", {});
+    expect(allowed.status).toBe(200);
   });
 });

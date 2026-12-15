@@ -6,6 +6,11 @@ import { KO_DATA, isDownstreamRelation } from "../../../lib/ko-data-values.ts";
 import { ColGroup } from "../../ui.tsx";
 import type { FlatIndustryRow } from "./grouping.ts";
 import { PropagationChip } from "./PropagationPanel.tsx";
+import {
+  isLegacyReferenceFailureMessage,
+  joinLegacyMissingFields,
+  parseLegacyReferenceFailureMessage,
+} from "./legacy-reference.ts";
 
 // 분석 대상 산업 목록 6열 — 산업명·분석 상태가 가장 긴 텍스트 열.
 const INDUSTRY_COL_PCT = [26, 8, 10, 22, 12, 22] as const;
@@ -15,6 +20,7 @@ import { useTranslations } from "next-intl";
 export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; rows?: FlatIndustryRow[] }) {
   const t = useTranslations("stages.s1.industryTable");
   const tc = useTranslations("common");
+  const tl = useTranslations("stages.s1.useMarketLinking");
   const {
     overview,
     editing,
@@ -32,6 +38,8 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
     STALE_DAYS,
     relDate,
     rerunAnalysis,
+    legacyRefAction,
+    retireLegacyReferenceAndRerun,
   } = ctx;
   const shown = rows ?? flatRows;
   return (
@@ -95,6 +103,24 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                     ? (Date.now() - new Date(analysisDate).getTime()) / 86400000 > STALE_DAYS
                     : false;
                 const isEditing = editing?.id === ind.id;
+                const legacyFailure = Boolean(a && isLegacyReferenceFailureMessage(a.error_message));
+                const legacyParsed = legacyFailure
+                  ? parseLegacyReferenceFailureMessage(a?.error_message)
+                  : { label: null, missingFields: [] };
+                const legacyRowBusy = Boolean(
+                  legacyRefAction?.busy && a && legacyRefAction.target?.analysisId === a.id,
+                );
+                const legacyRowError =
+                  a && legacyRefAction?.error && legacyRefAction.target?.analysisId === a.id
+                    ? legacyRefAction.error
+                    : null;
+                const legacyInlineText =
+                  legacyParsed.label && legacyParsed.missingFields.length > 0
+                    ? tl("legacyReferenceInlineAlert", {
+                        p1: legacyParsed.label,
+                        p2: joinLegacyMissingFields(legacyParsed.missingFields, tl),
+                      })
+                    : (a?.error_message ?? "");
                 return (
                   <tr key={ind.id} className={selectedIndustry === ind.id ? "row-selected" : undefined}>
                     <td className="cell-primary">
@@ -278,6 +304,37 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                         </span>
                       ) : (
                         <span className="status-chip status-not-started">{t("analysisPending")}</span>
+                      )}
+                      {legacyFailure && a && (
+                        <div
+                          role="alert"
+                          data-testid={`legacy-reference-error-${a.id}`}
+                          className="flex flex-wrap items-center gap-2 mt-1 text-[length:var(--fs-caption)] text-[color:var(--red-fg)]"
+                        >
+                          <span>{legacyInlineText}</span>
+                          <button
+                            type="button"
+                            className="btn-danger btn-sm"
+                            disabled={legacyRowBusy}
+                            aria-busy={legacyRowBusy || undefined}
+                            onClick={() =>
+                              void retireLegacyReferenceAndRerun({
+                                primaryName: ind.name_ko,
+                                analysisId: a.id,
+                                industryId: ind.id,
+                                referenceLabel: legacyParsed.label ?? undefined,
+                                missingFields: legacyParsed.missingFields,
+                              })
+                            }
+                          >
+                            {legacyRowBusy ? tl("legacyReferenceRetiring") : tl("legacyReferenceRetireAndRerun")}
+                          </button>
+                          {legacyRowError && (
+                            <span role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">
+                              {legacyRowError}
+                            </span>
+                          )}
+                        </div>
                       )}
                       {/* 가치사슬 전파 (design §6.3 ②) — 원점 산업의 변경을 이 행이
                           알아야 한다는 표시. 반영 필요(노란 칩)가 없고 참고(공급자

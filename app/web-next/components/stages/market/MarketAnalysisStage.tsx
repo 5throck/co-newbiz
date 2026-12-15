@@ -26,6 +26,7 @@ import { useDealIndustryLink } from "./useDealIndustryLink.ts";
 import { useMarketList } from "./useMarketList.ts";
 import { IndustryListSection } from "./IndustryListSection.tsx";
 import { LinkCandidatesModal } from "./LinkCandidatesModal.tsx";
+import { LegacyReferenceAlertDialog } from "./LegacyReferenceAlertDialog.tsx";
 import { LinkToDealModal, type LinkToDealModalState } from "./LinkToDealModal.tsx";
 import { MarketReport } from "./MarketReport.tsx";
 import { IndustryChainGraph } from "./IndustryChainGraph.tsx";
@@ -65,6 +66,9 @@ export function MarketAnalysisStage(props0: {
     showNewForm,
     backToList,
     linkModal,
+    legacyRefAction,
+    retireLegacyReferenceAndRerun,
+    cancelLegacyReferenceRetire,
   } = ctx;
   const { linkedIds, projectId: linkProjectId, loading: linkLoading, reload: reloadLink } = ctx;
   // "이 안건에 연결" CTA modal state (detail view, unlinked industries only).
@@ -177,6 +181,15 @@ export function MarketAnalysisStage(props0: {
             CTAs (incomplete matrix, uniform fallback, growth tab, propagation panel)
             open it through openLinkModal / onRequestRerun (D-17). */}
         <LinkCandidatesModal ctx={ctx} />
+        <LegacyReferenceAlertDialog
+          open={legacyRefAction.open}
+          referenceLabel={legacyRefAction.referenceLabel}
+          missingFields={legacyRefAction.missingFields}
+          busy={legacyRefAction.busy}
+          error={legacyRefAction.error}
+          onConfirm={() => void retireLegacyReferenceAndRerun()}
+          onCancel={cancelLegacyReferenceRetire}
+        />
         <LinkToDealModal
           state={linkToDeal}
           projectId={linkProjectId}
@@ -228,6 +241,15 @@ export function MarketAnalysisStage(props0: {
 
       {/* ── 가치사슬 연계 후보 모달 (분석·재분석 범위 선택, ADR-0126 확장) ── */}
       <LinkCandidatesModal ctx={ctx} />
+      <LegacyReferenceAlertDialog
+        open={legacyRefAction.open}
+        referenceLabel={legacyRefAction.referenceLabel}
+        missingFields={legacyRefAction.missingFields}
+        busy={legacyRefAction.busy}
+        error={legacyRefAction.error}
+        onConfirm={() => void retireLegacyReferenceAndRerun()}
+        onCancel={cancelLegacyReferenceRetire}
+      />
 
       {/* ── 산업 간 가치사슬 관계도 모달 ── */}
       {chainGraphOpen && chainGraph && (
