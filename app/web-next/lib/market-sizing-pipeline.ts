@@ -132,7 +132,10 @@ import {
 import {
   checkReferenceCoherence,
   geographyMatches,
+  isLegacyIncompleteReference,
   judgeCandidateGeography,
+  LEGACY_REFERENCE_FAILURE_CODE,
+  legacyIncompleteReferenceFields,
   selectPrimarySource,
   type PrimarySourceCandidate,
   type PrimarySourceSelected,
@@ -1703,10 +1706,93 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     }
     return null;
   };
+  // 결정 2(design §3.6) — 시작 관문과 catch의 보호 모드 판별은 실행 **시작 시점의**
+  // 행 상태로 한다. 끝날 때 status로 판별하는 이전 방식은 catch 안에서는 이미
+  // 늦었다(결함 3-c). 보호 모드 재분석(ADR-0131: 완료 분석의 status·completed_at을
+  // 건드리지 않는 재분석)에서 실패하면 status는 'completed'로 남고 이전 완료
+  // 버전이 "최신 완료 버전" 조회에 계속 잡힌다.
+  const startRow = db
+    .query("SELECT status, rerun_in_progress FROM market_sizing_analysis WHERE id = ?")
+    .get(analysis.id) as { status: string; rerun_in_progress: number } | null;
+  const startedProtectedRerun = (startRow?.status ?? "") === "completed" || startRow?.rerun_in_progress === 1;
+  /** 실패 기록의 단일 경로 — 보호 모드면 status를 건드리지 않는다(결함 3-c 수정). */
+  const recordFailure = (err: unknown): void => {
+    const message = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
+    if (startedProtectedRerun) {
+      db.run("UPDATE market_sizing_analysis SET rerun_in_progress = 0, error_message = ? WHERE id = ?", [
+        message,
+        analysis.id,
+      ]);
+    } else {
+      db.run("UPDATE market_sizing_analysis SET status = 'failed', error_message = ? WHERE id = ?", [
+        message,
+        analysis.id,
+      ]);
+    }
+    if (err instanceof SizingStepCallFailure) {
+      appendAudit(db, {
+        actor: "market-sizing-pipeline",
+        action: "market_sizing_analysis.llm_failure",
+        target: analysis.id,
+        now: new Date().toISOString(),
+      });
+    }
+    // 결정 2 확장 (Amendment 2026-12-14 §11) — 사용 불가한 권역 배분으로 멈춘 실행도
+    // 감사 행을 남긴다. 별도 행동명인 이유: 원인이 제공사·파싱이 아니라 응답 내용이고,
+    // 같은 이름으로 묶으면 "제공사 장애" 통계가 오염된다.
+    if (err instanceof SizingAllocationUnusable) {
+      appendAudit(db, {
+        actor: "market-sizing-pipeline",
+        action: "market_sizing_analysis.allocation_unusable",
+        target: analysis.id,
+        now: new Date().toISOString(),
+      });
+    }
+    // 가치사슬 전파 항목 (design §6.3, 결정 5 조각 1 ④ 뒷면) — 재분석이 실패하면
+    // 항목은 `rerun_started`로 남고 사유만 실린다(설계 결정 2의 정지 경로). 상태를
+    // 열린 항목으로 되돌리지 않는다: 사람이 실패 사유를 보고 다시 시작하거나 무시한다.
+    try {
+      recordPropagationFailure(db, analysis.id, message);
+    } catch (propErr) {
+      console.error("market-sizing pipeline: failed to record propagation last_error:", propErr);
+    }
+  };
+  const appliedWaivers: Array<{
+    actor: string;
+    reason: string;
+    at: string;
+    decId: string;
+    scope: WaiverScope;
+    expiresAt?: string;
+  }> = [];
   // 보정 루프 (v1.2.0) — 기록된 외부 참조와 사람이 수용한 보정 드라이버를
   // 읽어 2·4단계 프롬프트에 제약으로 주입한다. 이전 버전의 격차와 함께
   // 주입되므로 재분석이 "단순 반복"이 아니라 수렴 방향으로 움직인다.
-  const externalReference = resolveExternalReference(db, analysis.industry_id);
+  let externalReference = resolveExternalReference(db, analysis.industry_id);
+  // D-4/D-5 (design 2026-12-15) — a legacy incomplete active reference fails
+  // closed before LLM calls or candidate construction. An active human
+  // reference_conflict waiver exempts this run while excluding the reference.
+  if (externalReference && isLegacyIncompleteReference(externalReference)) {
+    const ref = externalReference;
+    const missingFields = legacyIncompleteReferenceFields(ref);
+    const refWaiver = findWaiverFor("reference_conflict", [ref.id, ref.source_label]);
+    if (!refWaiver) {
+      recordFailureRow(LEGACY_REFERENCE_FAILURE_CODE, {
+        geography: marketGeography,
+        referenceId: ref.id,
+        referenceLabel: ref.source_label,
+        missingFields,
+        detail: `legacy incomplete reference missing: ${missingFields.join(", ")}`,
+      });
+      const legacyError = new Error(
+        `출처 고정 차단(${LEGACY_REFERENCE_FAILURE_CODE}) — 사람이 기록한 활성 외부 참조(${ref.source_label})에 기준 연도·기준 규모·시장 범위가 없어 재분석할 수 없습니다(누락: ${missingFields.join(", ")}). 기준값을 추정해 채우지 않으며, 레거시 참조를 폐기한 뒤 재분석하세요.`,
+      );
+      recordFailure(legacyError);
+      throw legacyError;
+    }
+    appliedWaivers.push({ ...uniformWaiverOf(refWaiver), scope: "reference_conflict" });
+    externalReference = null;
+  }
   // Sources a person retired in the calibration loop — never auto-picked again
   // (web search or LLM prior); only a person can re-record one.
   const retiredSources = retiredExternalSources(db, analysis.industry_id);
@@ -1825,59 +1911,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
   };
   const stepSummaries: StepSummary[] = [];
 
-  // 결정 2(design §3.6) — 시작 관문과 catch의 보호 모드 판별은 실행 **시작 시점의**
-  // 행 상태로 한다. 끝날 때 status로 판별하는 이전 방식은 catch 안에서는 이미
-  // 늦었다(결함 3-c). 보호 모드 재분석(ADR-0131: 완료 분석의 status·completed_at을
-  // 건드리지 않는 재분석)에서 실패하면 status는 'completed'로 남고 이전 완료
-  // 버전이 "최신 완료 버전" 조회에 계속 잡힌다.
-  const startRow = db
-    .query("SELECT status, rerun_in_progress FROM market_sizing_analysis WHERE id = ?")
-    .get(analysis.id) as { status: string; rerun_in_progress: number } | null;
-  const startedProtectedRerun = (startRow?.status ?? "") === "completed" || startRow?.rerun_in_progress === 1;
   const llmConfiguredAtStart = isLlmConfigured();
-
-  /** 실패 기록의 단일 경로 — 보호 모드면 status를 건드리지 않는다(결함 3-c 수정). */
-  const recordFailure = (err: unknown): void => {
-    const message = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
-    if (startedProtectedRerun) {
-      db.run("UPDATE market_sizing_analysis SET rerun_in_progress = 0, error_message = ? WHERE id = ?", [
-        message,
-        analysis.id,
-      ]);
-    } else {
-      db.run("UPDATE market_sizing_analysis SET status = 'failed', error_message = ? WHERE id = ?", [
-        message,
-        analysis.id,
-      ]);
-    }
-    if (err instanceof SizingStepCallFailure) {
-      appendAudit(db, {
-        actor: "market-sizing-pipeline",
-        action: "market_sizing_analysis.llm_failure",
-        target: analysis.id,
-        now: new Date().toISOString(),
-      });
-    }
-    // 결정 2 확장 (Amendment 2026-12-14 §11) — 사용 불가한 권역 배분으로 멈춘 실행도
-    // 감사 행을 남긴다. 별도 행동명인 이유: 원인이 제공사·파싱이 아니라 응답 내용이고,
-    // 같은 이름으로 묶으면 "제공사 장애" 통계가 오염된다.
-    if (err instanceof SizingAllocationUnusable) {
-      appendAudit(db, {
-        actor: "market-sizing-pipeline",
-        action: "market_sizing_analysis.allocation_unusable",
-        target: analysis.id,
-        now: new Date().toISOString(),
-      });
-    }
-    // 가치사슬 전파 항목 (design §6.3, 결정 5 조각 1 ④ 뒷면) — 재분석이 실패하면
-    // 항목은 `rerun_started`로 남고 사유만 실린다(설계 결정 2의 정지 경로). 상태를
-    // 열린 항목으로 되돌리지 않는다: 사람이 실패 사유를 보고 다시 시작하거나 무시한다.
-    try {
-      recordPropagationFailure(db, analysis.id, message);
-    } catch (propErr) {
-      console.error("market-sizing pipeline: failed to record propagation last_error:", propErr);
-    }
-  };
 
   // 결정 2 — 추적 JSON 호출이 실패하면 그 자리에서 실행을 끝낸다. 매트릭스는
   // 저장되지 않고(저장은 마지막 트랜잭션 하나), 실패 기록에 단계·원인이 남는다.
@@ -2470,14 +2504,6 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       marketGeography,
       asOf: selectionAsOf,
     });
-    const appliedWaivers: Array<{
-      actor: string;
-      reason: string;
-      at: string;
-      decId: string;
-      scope: WaiverScope;
-      expiresAt?: string;
-    }> = [];
     if (selection.userReferenceConflict) {
       const conflict = selection.userReferenceConflict;
       const refWaiver = findWaiverFor("reference_conflict", [conflict.referenceId, conflict.label]);

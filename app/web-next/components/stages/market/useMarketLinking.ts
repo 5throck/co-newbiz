@@ -12,58 +12,26 @@ import {
   canToggleQueueSelection,
   buildLinkedQueuePayloads,
   initialLinkModalStep,
-  type LinkModalStep,
   type MarketGeographyValue,
 } from "../../../lib/link-analysis-queue.ts";
+import {
+  emptyLegacyRefAction,
+  fetchActiveExternalReference,
+  legacyAlertState,
+  legacyReferenceDetailsFromError,
+  resolveIndustryIdForAnalysis,
+  type LegacyRefActionState,
+  type LegacyReferenceField,
+  type LegacyReferenceClientView,
+  type LegacyRerunTarget,
+} from "./legacy-reference.ts";
 
-interface RelatedCandidate {
-  name_ko: string;
-  industry_id: string | null;
-  relation: string;
-  note: string | null;
-  source: "link" | "analysis" | "proxy";
-  linkSource?: string;
-  linkStatus?: string;
-  // ADR-0129 — 이미 등록된 활성 proxy_link 행에서 온 후보인지. locked 후보는
-  // 재분석 시 자동 반영되므로 해제할 수 없고(선택 해제 불가), 기본 선택됨.
-  locked: boolean;
-}
-
-interface LinkModalState {
-  open: boolean;
-  primaryName: string; // 이번에 분석(또는 재분석)할 대상
-  rerunAnalysisId: string | null; // 재분석 모드일 때 대상 분석 id
-  step: LinkModalStep;
-  candidatesLoaded: boolean; // 후보 조회 시작 여부(1회만 조회)
-  storedGeography: MarketGeographyValue | null; // 재분석 저장 범위(상속). null = 레거시 NULL·조회 실패·신규
-  propagationItemId: string | null;
-  candidates: RelatedCandidate[];
-  industryKnown: boolean; // 대상이 산업 마스터에 등록되어 있는지
-  selected: Set<string>;
-  loading: boolean;
-  running: boolean;
-  // 방법론 패널 P0 — 대체/보완 관계는 사슬 후보에서 분리해 "대체 위협"으로 표출한다.
-  substitutes: Array<{ name_ko: string; relation: string; note: string | null }>;
-  /** 확정된/입력 중인 시장 범위. 신규: 폼에서 전달된 값. 레거시 재분석: 1단계 select 값. */
-  marketGeography: "" | MarketGeographyValue;
-}
-
-const emptyLinkModal = (): LinkModalState => ({
-  open: false,
-  primaryName: "",
-  rerunAnalysisId: null,
-  step: "candidates",
-  candidatesLoaded: false,
-  storedGeography: null,
-  propagationItemId: null,
-  candidates: [],
-  industryKnown: false,
-  selected: new Set(),
-  loading: false,
-  running: false,
-  substitutes: [],
-  marketGeography: "",
-});
+import {
+  emptyLinkModal,
+  fetchCandidates as fetchCandidatesForModal,
+  rerunProxyAnalysisForModal,
+  type LinkModalState,
+} from "./link-candidates-client.ts";
 
 export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
   const t = useTranslations("stages.s1.useMarketLinking");
@@ -88,60 +56,12 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
   // ── 가치사슬 연계 후보 모달 (S1 분석·재분석 범위 선택) ──
   const [linkModal, setLinkModal] = useState<LinkModalState>(emptyLinkModal);
   const epochRef = useRef(0);
+  // ── 레거시 미완성 외부 참조 폐기 (design 2026-12-15, DEC-20261215-03 D-7) ──
+  const [legacyRefAction, setLegacyRefAction] = useState<LegacyRefActionState>(emptyLegacyRefAction);
+  const legacyRetireBusyRef = useRef(false);
 
-  // ADR-0129 — 서버가 붙여준 linkSource/linkStatus로 "이미 등록된 활성 연계"
-  // 여부를 판정하고, locked 후보는 기본 선택 상태로 미리 채운다.
-  function markLocked(candidates: RelatedCandidate[]): RelatedCandidate[] {
-    return candidates.map((c) => ({ ...c, locked: c.linkSource !== undefined && c.linkStatus === "active" }));
-  }
-  function preselectLocked(candidates: RelatedCandidate[]): Set<string> {
-    return new Set(candidates.filter((c) => c.locked).map((c) => c.name_ko));
-  }
-
-  async function fetchCandidates(primaryName: string, epoch: number) {
-    try {
-      const r = await api.get<{
-        industry: { id: string } | null;
-        candidates: RelatedCandidate[];
-        substitutes?: Array<{ name_ko: string; relation: string; note: string | null }>;
-      }>(`/api/market-overview/related-candidates?name=${encodeURIComponent(primaryName)}`);
-      if (epochRef.current !== epoch) return;
-      if (r.data.candidates.length > 0 || (r.data.substitutes?.length ?? 0) > 0) {
-        const candidates = markLocked(r.data.candidates);
-        setLinkModal((p) => ({
-          ...p,
-          loading: false,
-          candidatesLoaded: true,
-          industryKnown: r.data.industry !== null,
-          candidates,
-          selected: preselectLocked(candidates),
-          substitutes: r.data.substitutes ?? [],
-        }));
-        return;
-      }
-      // 저장된 후보(연계 링크·과거 분석)가 없으면 1차 가치사슬 연계 산업 분석을
-      // 자동 실행해 관련 산업과 연관성을 먼저 보여준다 (사용자 결정 사항).
-      setLinkModal((p) => ({ ...p, loading: true, industryKnown: r.data.industry !== null }));
-      const p = await api.post<{
-        industry: { id: string } | null;
-        candidates: RelatedCandidate[];
-        substitutes?: Array<{ name_ko: string; relation: string; note: string | null }>;
-      }>("/api/market-overview/related-candidates", { name: primaryName });
-      if (epochRef.current !== epoch) return;
-      const candidates = markLocked(p.data.candidates);
-      setLinkModal((prevState) => ({
-        ...prevState,
-        loading: false,
-        candidatesLoaded: true,
-        industryKnown: p.data.industry !== null,
-        candidates,
-        selected: preselectLocked(candidates),
-        substitutes: p.data.substitutes ?? [],
-      }));
-    } catch {
-      if (epochRef.current !== epoch) return;
-      setLinkModal((p) => ({ ...p, loading: false }));
-    }
+  function fetchCandidates(primaryName: string, epoch: number) {
+    return fetchCandidatesForModal({ epochRef, setLinkModal }, primaryName, epoch);
   }
 
   function resetLinkModal() {
@@ -182,21 +102,55 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
       return;
     }
 
-    // 재분석: 목록 lookup으로 저장 범위를 확인한다. 조회 실패는 fail-safe로
-    // 레거시 NULL과 동일하게 지리 확인 단계를 노출한다.
+    // 재분석: 목록 lookup으로 저장 범위와 industry_id를 확인한다. 조회 실패는
+    // fail-safe로 레거시 NULL과 동일하게 지리 확인 단계를 노출한다.
     let storedGeography: MarketGeographyValue | null = null;
+    let industryId: string | null = null;
     try {
-      const r = await api.get<{ analyses: Array<{ id: string; market_geography?: string | null }> }>(
-        "/api/market-overview/analyses",
-      );
+      const r = await api.get<{
+        analyses: Array<{ id: string; market_geography?: string | null; industry_id?: string | null }>;
+      }>("/api/market-overview/analyses");
       const row = r.data.analyses.find((a) => a.id === rerunAnalysisId);
       if (row?.market_geography === "domestic" || row?.market_geography === "global") {
         storedGeography = row.market_geography;
       }
+      if (typeof row?.industry_id === "string" && row.industry_id) industryId = row.industry_id;
     } catch {
       storedGeography = null;
     }
     if (epochRef.current !== epoch) return;
+
+    // 레거시 미완성 활성 참조 사전 확인(D-7 진입점 1): 있으면 모달을 열지 않고
+    // 경고 대화상자로 수렴한다. 사전 조회 실패는 fail-safe로 기존 모달 흐름 유지.
+    if (industryId) {
+      try {
+        const refRes = await api.get<{ reference: LegacyReferenceClientView | null }>(
+          `/api/market-overview/industry/${encodeURIComponent(industryId)}/external-reference`,
+        );
+        if (epochRef.current !== epoch) return;
+        const reference = refRes.data.reference;
+        if (reference?.legacy_incomplete) {
+          setLegacyRefAction(
+            legacyAlertState(
+              {
+                referenceId: reference.id,
+                referenceLabel: reference.source_label,
+                missingFields: reference.missing_fields ?? [],
+              },
+              {
+                primaryName,
+                analysisId: rerunAnalysisId,
+                industryId,
+                propagationItemId: opts?.propagationItemId ?? null,
+              },
+            ),
+          );
+          return;
+        }
+      } catch {
+        // fail-safe: proceed to open modal; 409/pipeline failure converges downstream
+      }
+    }
 
     const step = initialLinkModalStep(rerunAnalysisId, storedGeography);
     const candidateStep = step === "candidates";
@@ -205,6 +159,7 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
       open: true,
       primaryName,
       rerunAnalysisId,
+      industryId,
       step,
       candidatesLoaded: candidateStep,
       storedGeography,
@@ -236,33 +191,8 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
   }
 
   // 1차 가치사슬 연계 산업 분석 재실행 — 모달 안에서 수동으로 다시 돌릴 수 있다.
-  async function rerunProxyAnalysis() {
-    if (linkModal.loading || linkModal.running) return;
-    const epoch = epochRef.current;
-    setLinkModal((prev) => ({ ...prev, loading: true }));
-    try {
-      const p = await api.post<{
-        industry: { id: string } | null;
-        candidates: RelatedCandidate[];
-        substitutes?: Array<{ name_ko: string; relation: string; note: string | null }>;
-      }>("/api/market-overview/related-candidates", { name: linkModal.primaryName });
-      if (epochRef.current !== epoch) return;
-      const candidates = markLocked(p.data.candidates);
-      setLinkModal((prev) => ({
-        ...prev,
-        loading: false,
-        candidatesLoaded: true,
-        industryKnown: p.data.industry !== null,
-        candidates,
-        substitutes: p.data.substitutes ?? [],
-        // 재실행으로 새로 온 locked 후보도 선택 목록에 포함시키되, 사용자가
-        // 이미 직접 고른(비-locked) 선택은 유지한다.
-        selected: new Set([...prev.selected, ...preselectLocked(candidates)]),
-      }));
-    } catch {
-      if (epochRef.current !== epoch) return;
-      setLinkModal((prev) => ({ ...prev, loading: false }));
-    }
+  function rerunProxyAnalysis() {
+    return rerunProxyAnalysisForModal({ epochRef, setLinkModal }, linkModal);
   }
 
   // 레드팀 가드레일 — 대기 큐 상한: 무제한 큐는 비용·시간 폭탄이 된다.
@@ -360,11 +290,108 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
         setLinkNotice(t("p1LinkedIndustryIesQueued", { p1: extraCount, p2: linkModal.primaryName }));
       }
     } catch (err) {
+      // 409 reference_legacy_incomplete (D-7) — 같은 폐기 경고 경로로 수렴시킨다.
+      const legacyDetails = linkModal.rerunAnalysisId ? legacyReferenceDetailsFromError(err) : null;
+      if (legacyDetails && linkModal.rerunAnalysisId) {
+        const target: LegacyRerunTarget = {
+          primaryName: linkModal.primaryName,
+          analysisId: linkModal.rerunAnalysisId,
+          industryId: linkModal.industryId ?? null,
+          propagationItemId: linkModal.propagationItemId,
+        };
+        resetLinkModal();
+        setError(null);
+        setLegacyRefAction(legacyAlertState(legacyDetails, target));
+        return;
+      }
       // 대상 POST 실패 — 범위 불일치 409(active_analysis_geography_mismatch) 포함.
       // 모달 유지(2단계), running=false. 레거시 재분석이면 "이전"으로 1단계 복귀 가능.
       setError(err instanceof Error ? err.message : tc("analysisStartFailed"));
       setLinkModal((prev) => ({ ...prev, running: false }));
     }
+  }
+
+  // 레거시 참조 폐기 → 성공 알림·목록 새로고침 → 기존 재분석 흐름 계속(모달/지리 확인 유지).
+  async function runLegacyRetire(
+    target: LegacyRerunTarget,
+    meta: { referenceId: string | null; referenceLabel: string; missingFields: LegacyReferenceField[] },
+    openDialog: boolean,
+  ) {
+    if (legacyRetireBusyRef.current) return;
+    legacyRetireBusyRef.current = true;
+    setError(null);
+    setLegacyRefAction({ phase: "superseding", open: openDialog, ...meta, target, busy: true, error: null });
+    try {
+      let industryId = target.industryId;
+      if (!industryId) {
+        industryId = await resolveIndustryIdForAnalysis(target.analysisId);
+        if (!industryId) throw new Error(tc("analysisStartFailed"));
+      }
+      const active = await fetchActiveExternalReference(industryId);
+      let label = meta.referenceLabel || active?.source_label || "";
+      if (active?.legacy_incomplete) {
+        await api.delete(`/api/market-overview/industry/${encodeURIComponent(industryId)}/external-reference`, {
+          id: active.id,
+        });
+        label = active.source_label || label;
+      } else if (active?.source_label) {
+        label = active.source_label;
+      }
+      setLinkNotice(t("legacyReferenceRetiredNotice", { p1: label }));
+      await refreshOverview();
+    } catch (err) {
+      legacyRetireBusyRef.current = false;
+      setLegacyRefAction((prev) => ({
+        ...prev,
+        phase: "error",
+        busy: false,
+        error: t("legacyReferenceRetireFailed", {
+          p1: err instanceof Error ? err.message : tc("analysisStartFailed"),
+        }),
+      }));
+      return;
+    }
+    legacyRetireBusyRef.current = false;
+    setLegacyRefAction(emptyLegacyRefAction());
+    await openLinkModal(target.primaryName, target.analysisId, {
+      ...(target.propagationItemId ? { propagationItemId: target.propagationItemId } : {}),
+    });
+  }
+
+  /** Explicit click: retire (re-check GET first, skip DELETE if already gone/complete) then rerun. */
+  async function retireLegacyReferenceAndRerun(params?: {
+    primaryName: string;
+    analysisId: string;
+    industryId: string | null;
+    referenceLabel?: string;
+    missingFields?: LegacyReferenceField[];
+  }) {
+    if (legacyRetireBusyRef.current) return;
+    if (params) {
+      await runLegacyRetire(
+        {
+          primaryName: params.primaryName,
+          analysisId: params.analysisId,
+          industryId: params.industryId,
+          propagationItemId: null,
+        },
+        {
+          referenceId: null,
+          referenceLabel: params.referenceLabel ?? "",
+          missingFields: params.missingFields ?? [],
+        },
+        false,
+      );
+      return;
+    }
+    const action = legacyRefAction;
+    if (!action.open || !action.target) return;
+    await runLegacyRetire(action.target, action, true);
+  }
+
+  function cancelLegacyReferenceRetire() {
+    if (legacyRetireBusyRef.current || legacyRefAction.busy) return;
+    setLegacyRefAction(emptyLegacyRefAction());
   }
 
   const backToList = useCallback(() => {
@@ -401,5 +428,8 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
     toggleCandidate,
     rerunProxyAnalysis,
     runWithSelections,
+    legacyRefAction,
+    retireLegacyReferenceAndRerun,
+    cancelLegacyReferenceRetire,
   };
 }

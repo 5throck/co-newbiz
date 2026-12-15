@@ -230,6 +230,11 @@ describe("runSizingPipeline — size-only 참조가 컨센서스 폴백을 막�
       target_year: 2030,
       external_cagr_pct: 0,
       external_size_b: 42.5,
+      // Legacy completeness gate: basis year mirrored at the target year so the
+      // size-only row stays an ineligible pool candidate (no own CAGR).
+      base_year: 2030,
+      base_size_b: 42.5,
+      market_geography: "global",
       captured_from: "web_research",
       created_by: "market-sizing-pipeline",
     });
@@ -322,7 +327,7 @@ describe("runSizingPipeline — size-only 참조가 컨센서스 폴백을 막�
     expect(active.n).toBe(0);
   });
 
-  test("CAGR-bearing reference path unchanged — the consensus still equals the reference and no fallback runs", async () => {
+  test("legacy incomplete user reference (no base fields/geography) blocks with reference_legacy_incomplete (D-4)", async () => {
     llmStub.json = stubCompletion(Object.fromEntries(REGION_CODES.map((r) => [r, { seg_a: 1.0, seg_b: 1.0 }])));
     setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid, industryId } = insertAnalysis("CAGR 참조 불변 스텁 산업");
@@ -335,13 +340,13 @@ describe("runSizingPipeline — size-only 참조가 컨센서스 폴백을 막�
       captured_from: "user",
       created_by: "test",
     });
-    // D-7: a user reference without size/base fields is reference_incomplete
-    // and blocks the run until a human waiver is recorded.
-    await expect(runSizingPipeline(db, aid)).rejects.toThrow(/reference_incomplete/);
+    // D-4: a user reference without base year/size/geography is legacy
+    // incomplete and blocks the run before any LLM call.
+    await expect(runSizingPipeline(db, aid)).rejects.toThrow(/reference_legacy_incomplete/);
     const failures = db
       .query("SELECT code, route FROM market_sizing_run_failure WHERE analysis_id = ?")
       .all(aid) as Array<{ code: string; route: string }>;
-    expect(failures[0].code).toBe("reference_incomplete");
+    expect(failures[0].code).toBe("reference_legacy_incomplete");
     expect(failures[0].route).toBe("pipeline");
   });
 });

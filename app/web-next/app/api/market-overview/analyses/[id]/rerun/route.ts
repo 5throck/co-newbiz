@@ -8,6 +8,13 @@ import { badRequest, fail, notFound, ok } from "../../../../../../lib/envelope.t
 import { runSizingPipeline, cancelPendingDependents } from "../../../../../../lib/market-sizing-pipeline.ts";
 import { markPropagationRerunStarted } from "../../../../../../lib/sizing-propagation.ts";
 import { parseMarketGeographyInput } from "../../../../../../lib/market-geography.ts";
+import { resolveExternalReference } from "../../../../../../lib/market-calibration.ts";
+import {
+  isLegacyIncompleteReference,
+  LEGACY_REFERENCE_FAILURE_CODE,
+  legacyIncompleteReferenceFields,
+} from "../../../../../../lib/market-pinning.ts";
+import { findActiveWaiver } from "../../../../../../lib/market-waiver.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -153,6 +160,41 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
   }
   const explicitDeclaration = storedGeography === null ? geographyChange : null;
+
+  // D-4/D-5 (design 2026-12-15) — legacy incomplete active reference pre-blocks
+  // before cancelPendingDependents/state writes. A matching human
+  // reference_conflict waiver (subject = reference id or label) allows the rerun.
+  const activeReference = resolveExternalReference(db, analysis.industry_id);
+  if (activeReference && isLegacyIncompleteReference(activeReference)) {
+    const waiverNow = new Date().toISOString();
+    let referenceWaiver: ReturnType<typeof findActiveWaiver> = null;
+    for (const subjectKey of [activeReference.id, activeReference.source_label]) {
+      if (!subjectKey) continue;
+      referenceWaiver = findActiveWaiver(db, {
+        industryId: analysis.industry_id,
+        analysisId: id,
+        scope: "reference_conflict",
+        subjectKey,
+        now: waiverNow,
+      });
+      if (referenceWaiver) break;
+    }
+    if (!referenceWaiver) {
+      const missingFields = legacyIncompleteReferenceFields(activeReference);
+      const detailGeography = geographyChange ?? storedGeography ?? "global";
+      return fail(
+        409,
+        LEGACY_REFERENCE_FAILURE_CODE,
+        `레거시 외부 참조(${activeReference.source_label})에 기준 연도·기준 규모·시장 범위가 없어 재분석할 수 없습니다. 레거시 참조를 폐기한 뒤 재분석하세요.`,
+        {
+          reference_id: activeReference.id,
+          reference_label: activeReference.source_label,
+          missing_fields: missingFields,
+          geography: detailGeography,
+        },
+      );
+    }
+  }
 
   // 루트 재분석 시작 시 이전 세대의 대기 연계는 모두 취소한다(백엔드 패널 P1-4 —
   // 좀비 대기 방지). 재분석 완료 후 사용자가 모달에서 다시 선택한다.

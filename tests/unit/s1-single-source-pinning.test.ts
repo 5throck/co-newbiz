@@ -8,10 +8,17 @@
 import { describe, expect, test } from "bun:test";
 import {
   COHERENCE_TOLERANCE_PP,
+  LEGACY_REFERENCE_FAILURE_CODE,
+  PERIOD_BACKWARD_YEARS,
+  PERIOD_FORWARD_YEARS,
   checkPrimarySourceCoherence,
   compareCandidates,
   compositionCagr,
+  isLegacyIncompleteReference,
+  legacyIncompleteReferenceFields,
   levelBandFor,
+  periodHorizonBreach,
+  periodTooFarDetail,
   resolveAnchor2026,
   selectPrimarySource,
   type PrimarySourceCandidate,
@@ -70,12 +77,59 @@ describe("selectPrimarySource — nearest one, never an average", () => {
     expect(res.skipped.find((s) => s.label === "SIA 2026")?.reason).toBe("reverse_projection_impossible");
   });
 
-  test("period window: y_P=2026 uncapped, otherwise |Δ| ≤ 4; missing year ineligible", () => {
-    const ok = selectPrimarySource({ marketGeography: "global", candidates: [cand({ year: 2022, cagr: 0.05 })] });
-    expect(ok.selected).not.toBeNull();
-    const far = selectPrimarySource({ marketGeography: "global", candidates: [cand({ year: 2021, cagr: 0.05 })] });
-    expect(far.selected).toBeNull();
-    expect(far.skipped[0].reason).toBe("period_too_far");
+  test("period horizon: 2026 uncapped, forward +5 (≤2031), backward -4 (≥2022); details name direction/limit", () => {
+    expect(PERIOD_FORWARD_YEARS).toBe(5);
+    expect(PERIOD_BACKWARD_YEARS).toBe(4);
+    expect(periodHorizonBreach(2026)).toBeNull();
+    expect(periodHorizonBreach(2031)).toBeNull();
+    expect(periodHorizonBreach(2032)).toBe("forward");
+    expect(periodHorizonBreach(2022)).toBeNull();
+    expect(periodHorizonBreach(2021)).toBe("backward");
+    expect(periodTooFarDetail(2032)).toBe("2032 vs 2026 (+5y max)");
+    expect(periodTooFarDetail(2021)).toBe("2021 vs 2026 (-4y max)");
+    // 2031 + own CAGR → allowed (back-cast); 2031 without CAGR → reverse_projection_impossible
+    const a2031 = resolveAnchor2026({ sizeB: 110, year: 2031, cagr: 0.05 });
+    expect(a2031?.method).toBe("projected");
+    expect(a2031?.backCast).toBe(true);
+    expect(a2031?.anchorTotal).toBeCloseTo(110 / 1.05 ** 5, 10);
+    const ok2031 = selectPrimarySource({
+      marketGeography: "global",
+      candidates: [cand({ year: 2031, cagr: 0.05 })],
+    });
+    expect(ok2031.selected).not.toBeNull();
+    expect(ok2031.selected?.toAnchor2026.backCast).toBe(true);
+    const noCagr2031 = selectPrimarySource({
+      marketGeography: "global",
+      candidates: [cand({ year: 2031, cagr: null })],
+    });
+    expect(noCagr2031.selected).toBeNull();
+    expect(noCagr2031.skipped[0].reason).toBe("reverse_projection_impossible");
+    // 2032 → period_too_far with forward limit detail
+    const farForward = selectPrimarySource({
+      marketGeography: "global",
+      candidates: [cand({ year: 2032, cagr: 0.05 })],
+    });
+    expect(farForward.selected).toBeNull();
+    expect(farForward.skipped[0].reason).toBe("period_too_far");
+    expect(farForward.skipped[0].detail).toContain("2032 vs 2026 (+5y max)");
+    // 2022 + CAGR → allowed; 2022 without CAGR → reverse_projection_impossible
+    const ok2022 = selectPrimarySource({ marketGeography: "global", candidates: [cand({ year: 2022, cagr: 0.05 })] });
+    expect(ok2022.selected).not.toBeNull();
+    const noCagr2022 = selectPrimarySource({
+      marketGeography: "global",
+      candidates: [cand({ year: 2022, cagr: null })],
+    });
+    expect(noCagr2022.selected).toBeNull();
+    expect(noCagr2022.skipped[0].reason).toBe("reverse_projection_impossible");
+    // 2021 → period_too_far with backward limit detail
+    const farBack = selectPrimarySource({ marketGeography: "global", candidates: [cand({ year: 2021, cagr: 0.05 })] });
+    expect(farBack.selected).toBeNull();
+    expect(farBack.skipped[0].reason).toBe("period_too_far");
+    expect(farBack.skipped[0].detail).toContain("2021 vs 2026 (-4y max)");
+    // 2026 without CAGR → same_year allowed
+    const same = selectPrimarySource({ marketGeography: "global", candidates: [cand({ year: 2026, cagr: null })] });
+    expect(same.selected).not.toBeNull();
+    expect(same.selected?.toAnchor2026.method).toBe("same_year");
     const missing = selectPrimarySource({ marketGeography: "global", candidates: [cand({ year: null as never })] });
     expect(missing.skipped[0].reason).toBe("no_year");
     const noSize = selectPrimarySource({ marketGeography: "global", candidates: [cand({ sizeB: null })] });
@@ -386,13 +440,46 @@ describe("composition gate g_comp (D-1, R-1/R-2/R-3) + v13 regression", () => {
       compositionOrigin: "primary",
     });
     expect(cLargest.checkYear).toBe(2032);
-    // (d) y_P > 2026 within window back-casts
+    // (d) y_P > 2026 within window back-casts (2031 is the +5 boundary)
     const d = resolveAnchor2026({ sizeB: 110, year: 2028, cagr: 0.05 });
     expect(d?.backCast).toBe(true);
     expect(d?.method).toBe("projected");
-    const tooFar = resolveAnchor2026({ sizeB: 110, year: 2031, cagr: 0.05 });
+    const at2031 = resolveAnchor2026({ sizeB: 110, year: 2031, cagr: 0.05 });
+    expect(at2031?.method).toBe("projected");
+    expect(at2031?.backCast).toBe(true);
+    const tooFar = resolveAnchor2026({ sizeB: 110, year: 2032, cagr: 0.05 });
     expect(tooFar).toBeNull();
     // (e)/(f) state unions exist in payload types; blocked/degraded flags are covered above.
+  });
+});
+
+describe("legacy incomplete reference helpers (D-3)", () => {
+  test("complete row → [] / false; DataM shape → all three missing fields", () => {
+    expect(legacyIncompleteReferenceFields({ base_year: 2026, base_size_b: 10, market_geography: "global" })).toEqual(
+      [],
+    );
+    expect(isLegacyIncompleteReference({ base_year: 2026, base_size_b: 10, market_geography: "domestic" })).toBe(false);
+    const datam = { base_year: null, base_size_b: null, market_geography: null };
+    expect(legacyIncompleteReferenceFields(datam)).toEqual(["base_year", "base_size_b", "market_geography"]);
+    expect(isLegacyIncompleteReference(datam)).toBe(true);
+    expect(LEGACY_REFERENCE_FAILURE_CODE).toBe("reference_legacy_incomplete");
+  });
+
+  test("single-field omissions, base_size_b=0, and unspecified geography are missing", () => {
+    expect(legacyIncompleteReferenceFields({ base_size_b: 10, market_geography: "global" })).toEqual(["base_year"]);
+    expect(legacyIncompleteReferenceFields({ base_year: 2026, market_geography: "global" })).toEqual(["base_size_b"]);
+    expect(legacyIncompleteReferenceFields({ base_year: 2026, base_size_b: 10, market_geography: null })).toEqual([
+      "market_geography",
+    ]);
+    expect(legacyIncompleteReferenceFields({ base_year: 2026, base_size_b: 0, market_geography: "global" })).toEqual([
+      "base_size_b",
+    ]);
+    expect(
+      legacyIncompleteReferenceFields({ base_year: 2026, base_size_b: 10, market_geography: "unspecified" }),
+    ).toEqual(["market_geography"]);
+    expect(
+      legacyIncompleteReferenceFields({ base_year: Number.NaN, base_size_b: -1, market_geography: "both" }),
+    ).toEqual(["base_year", "base_size_b", "market_geography"]);
   });
 });
 

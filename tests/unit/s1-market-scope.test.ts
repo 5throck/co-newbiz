@@ -10,6 +10,7 @@ import {
   checkCountryReconciliation,
   judgeCandidateGeography,
   judgeGeographyFromEvidence,
+  LEGACY_REFERENCE_FAILURE_CODE,
   selectPrimarySource,
   type PrimarySourceCandidate,
 } from "../../app/web-next/lib/market-pinning.ts";
@@ -29,6 +30,7 @@ import {
 import { checkMatrixConsistency, type SizingMatrix } from "../../app/web-next/lib/market-sizing.ts";
 import { resolveCountryRegion } from "../../app/web-next/lib/geo-bridge.ts";
 import { COUNTRY_TAXONOMY_VERSION, normalizeCountryLabel } from "../../app/web-next/lib/country-taxonomy.ts";
+import { deriveReferenceView, type ExternalReferenceRow } from "../../app/web-next/lib/market-calibration.ts";
 
 const cand = (over: Partial<PrimarySourceCandidate> = {}): PrimarySourceCandidate => ({
   label: "src",
@@ -490,5 +492,89 @@ describe("country capture helpers + COUNTRY_RECONCILIATION (D-11, D-12, F-12)", 
     expect(
       buildCountryCaptureSummary({ capturedRows: 0, unresolvedLabels: 0, reconciliation: "not_applicable" }).status,
     ).toBe("not_applicable");
+  });
+});
+
+describe("deriveReferenceView — legacy incomplete flags (D-3/D-4/D-8)", () => {
+  const baseRow = (over: Partial<ExternalReferenceRow> = {}): ExternalReferenceRow => ({
+    id: "mer-view-1",
+    industry_id: "ind-1",
+    version_no: 1,
+    source_label: "참조",
+    source_url: null,
+    target_year: 2030,
+    external_cagr_pct: 8,
+    external_size_b: 10 * 1.08 ** 4,
+    captured_from: "user",
+    created_by: "test",
+    created_at: "2026-12-15T00:00:00.000Z",
+    superseded_at: null,
+    superseded_by: null,
+    market_geography: "global",
+    base_year: 2026,
+    base_size_b: 10,
+    ...over,
+  });
+
+  test("complete reference → legacy_incomplete false, missing_fields [], still eligible", () => {
+    const view = deriveReferenceView(baseRow());
+    expect(view.legacy_incomplete).toBe(false);
+    expect(view.missing_fields).toEqual([]);
+    expect(view.primaryEligible).toBe(true);
+    expect(view.market_geography).toBe("global");
+  });
+
+  test("DataM shape → all three missing fields, ineligible with legacy code, unspecified geography preserved", () => {
+    const view = deriveReferenceView(
+      baseRow({
+        target_year: 2035,
+        external_cagr_pct: 11,
+        external_size_b: 14.73,
+        market_geography: null,
+        base_year: null,
+        base_size_b: null,
+      }),
+    );
+    expect(view.legacy_incomplete).toBe(true);
+    expect(view.missing_fields).toEqual(["base_year", "base_size_b", "market_geography"]);
+    expect(view.market_geography).toBe("unspecified");
+    expect(view.primaryEligible).toBe(false);
+    expect(view.reason).toBe(LEGACY_REFERENCE_FAILURE_CODE);
+  });
+
+  test("zero base_size and bad geography count as missing; basis-year horizon uses +5/-4 helper", () => {
+    const zeroSize = deriveReferenceView(baseRow({ base_size_b: 0 }));
+    expect(zeroSize.legacy_incomplete).toBe(true);
+    expect(zeroSize.missing_fields).toEqual(["base_size_b"]);
+    const badGeo = deriveReferenceView(baseRow({ market_geography: "both" as never }));
+    expect(badGeo.legacy_incomplete).toBe(true);
+    expect(badGeo.missing_fields).toEqual(["market_geography"]);
+    expect(badGeo.market_geography).toBe("unspecified");
+    // complete but out of forward horizon (+5 max) → period_too_far
+    const far = deriveReferenceView(
+      baseRow({ base_year: 2032, target_year: 2035, base_size_b: 10, external_cagr_pct: 8, external_size_b: null }),
+    );
+    expect(far.legacy_incomplete).toBe(false);
+    expect(far.primaryEligible).toBe(false);
+    expect(far.reason).toBe("period_too_far");
+    const at2031 = deriveReferenceView(
+      baseRow({ base_year: 2031, target_year: 2035, base_size_b: 10, external_cagr_pct: 8, external_size_b: null }),
+    );
+    expect(at2031.legacy_incomplete).toBe(false);
+    expect(at2031.primaryEligible).toBe(true);
+  });
+
+  test("recorded reference without geography is blocked for a scoped analysis (scope unspecified)", () => {
+    const legacyRef = cand({
+      label: "Legacy ref",
+      origin: "recorded_reference",
+      capturedFrom: "user",
+      referenceId: "mer-legacy",
+      marketGeographyDeclared: undefined,
+      marketGeographyEvidence: null,
+    });
+    const res = selectPrimarySource({ marketGeography: "global", candidates: [legacyRef] });
+    expect(res.selected).toBeNull();
+    expect(res.userReferenceConflict?.code).toBe("reference_scope_unspecified");
   });
 });

@@ -23,10 +23,53 @@ export const COHERENCE_TOLERANCE_PP = 1.5;
 export const COHERENCE_TOLERANCE_FRACTION = COHERENCE_TOLERANCE_PP / 100;
 /** Soft definition distance limit (H-P4): 0.50 = 50 %. */
 export const DEFINITION_DISTANCE_MAX = 0.5;
-/** Reverse/forward projection window |y_P − 2026| ≤ 4 (D-10). */
-export const PERIOD_WINDOW_YEARS = 4;
+/** Forward projection window from 2026: +5 years (2027..2031). */
+export const PERIOD_FORWARD_YEARS = 5;
+/** Backward projection window from 2026: -4 years (2022..2025). */
+export const PERIOD_BACKWARD_YEARS = 4;
 /** Base year of the matrix (baseline2026). */
 export const PINNING_BASE_YEAR = 2026;
+
+/** Fail-closed code for an active recorded reference missing its base fields. */
+export const LEGACY_REFERENCE_FAILURE_CODE = "reference_legacy_incomplete";
+
+/** null = within horizon; "forward" | "backward" = outside on that side. */
+export function periodHorizonBreach(year: number): "forward" | "backward" | null {
+  const delta = year - PINNING_BASE_YEAR;
+  if (delta > PERIOD_FORWARD_YEARS) return "forward";
+  if (delta < -PERIOD_BACKWARD_YEARS) return "backward";
+  return null;
+}
+
+/** Out-of-range detail naming the direction and limit (+5y max / -4y max). */
+export function periodTooFarDetail(year: number): string {
+  const breach = periodHorizonBreach(year);
+  if (breach === "forward") return `${year} vs ${PINNING_BASE_YEAR} (+${PERIOD_FORWARD_YEARS}y max)`;
+  if (breach === "backward") return `${year} vs ${PINNING_BASE_YEAR} (-${PERIOD_BACKWARD_YEARS}y max)`;
+  return `${year} vs ${PINNING_BASE_YEAR}`;
+}
+
+export type LegacyReferenceField = "base_year" | "base_size_b" | "market_geography";
+
+export interface LegacyReferenceLike {
+  base_year?: number | null;
+  base_size_b?: number | null;
+  market_geography?: string | null;
+}
+
+/** Missing fields, in stable order. Empty array = complete (not legacy incomplete). */
+export function legacyIncompleteReferenceFields(row: LegacyReferenceLike): LegacyReferenceField[] {
+  const missing: LegacyReferenceField[] = [];
+  if (typeof row.base_year !== "number" || !Number.isFinite(row.base_year)) missing.push("base_year");
+  if (typeof row.base_size_b !== "number" || !Number.isFinite(row.base_size_b) || !(row.base_size_b > 0))
+    missing.push("base_size_b");
+  if (row.market_geography !== "domestic" && row.market_geography !== "global") missing.push("market_geography");
+  return missing;
+}
+
+export function isLegacyIncompleteReference(row: LegacyReferenceLike): boolean {
+  return legacyIncompleteReferenceFields(row).length > 0;
+}
 /** Country share-sum tolerance: min(n × 0.5pp, 3.0pp). */
 export const COUNTRY_SHARE_TOLERANCE_PER_COUNTRY_PP = 0.5;
 export const COUNTRY_SHARE_TOLERANCE_MAX_PP = 3.0;
@@ -154,7 +197,7 @@ export function resolveAnchor2026(
   if (year === PINNING_BASE_YEAR) {
     return { anchorTotal: sizeB, method: "same_year", factor: 1 };
   }
-  if (Math.abs(year - PINNING_BASE_YEAR) > PERIOD_WINDOW_YEARS) return null;
+  if (periodHorizonBreach(year) !== null) return null;
   if (typeof cagr !== "number" || !Number.isFinite(cagr)) return null;
   const base = 1 + cagr;
   if (base <= 0) return null;
@@ -451,10 +494,10 @@ export function selectPrimarySource(input: SelectPrimarySourceInput): SourceSele
     // H-P1 — finite positive size + confirmed year.
     if (!isFiniteNum(c.sizeB) || c.sizeB <= 0) return skip("no_size");
     if (!isFiniteNum(c.year)) return skip("no_year");
-    // H-P10 — period window (D-10). y=2026 uncapped; otherwise |Δ| ≤ 4.
+    // H-P10 — period horizon (D-1): y=2026 uncapped; forward ≤ +5, backward ≤ -4.
     const periodDistance = Math.abs(c.year - PINNING_BASE_YEAR);
-    if (c.year !== PINNING_BASE_YEAR && periodDistance > PERIOD_WINDOW_YEARS) {
-      return skip("period_too_far", `${c.year} vs ${PINNING_BASE_YEAR}`);
+    if (periodHorizonBreach(c.year) !== null) {
+      return skip("period_too_far", periodTooFarDetail(c.year));
     }
     // H-P2 — 2026 expressible: y=2026 or own c_P present.
     const anchor = resolveAnchor2026({ sizeB: c.sizeB, year: c.year, cagr: c.cagr ?? null });

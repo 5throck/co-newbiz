@@ -720,6 +720,8 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       external_cagr_pct: 5.8, // 바텀업 ≈5.0 → CAGR 격차 ≈13.8% < 목표선 15% — 미수렴 아님
       external_size_b: 14.0, // 2030 전망 — 2026 앵커는 14 / 1.058^4 로 역투영된다
       market_geography: "global",
+      base_year: 2026,
+      base_size_b: 14 / 1.058 ** 4,
       captured_from: "user",
       created_by: "test",
     });
@@ -773,17 +775,19 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(matrix.externalForecast.gapPct).toBeGreaterThan(20);
   });
 
-  test("앵커 인용 — 규모 없는 CAGR-only 사용자 참조는 reference_incomplete로 저장 차단된다 (D-7)", async () => {
+  test("앵커 인용 — 비레거시(기준 연도·규모·범위 완비)지만 CAGR 없는 사용자 참조는 reference_incomplete로 저장 차단된다 (D-7)", async () => {
     llmStub.json = stubCompletion();
     setWebResearchOverrideForTests({ configured: false, sources: [] });
-    const { aid, industryId } = insertAnalysis("앵커 인용 CAGR전용 스텁 산업");
+    const { aid, industryId } = insertAnalysis("앵커 인용 CAGR없음 스텁 산업");
     appendExternalReference(db, {
       industry_id: industryId,
-      source_label: "CAGR 전용 참조",
+      source_label: "CAGR 없는 참조",
       target_year: 2030,
-      external_cagr_pct: 6,
+      external_cagr_pct: 0,
       external_size_b: null,
       market_geography: "global",
+      base_year: 2025,
+      base_size_b: 12,
       captured_from: "user",
       created_by: "test",
     });
