@@ -49,8 +49,6 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
               <div className="chart-half">
                 {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
                 {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
-                {/* biome-ignore lint/a11y/useSemanticElements: scrollable table region needs an accessible label. */}
-                {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the region must be keyboard-scrollable. */}
                 <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
                   <table className="data-table sizing-axes-table" aria-label={t("analysisAxisDefinitions")}>
                     <caption className="sr-only">{t("analysisAxisDefinitions2")}</caption>
@@ -223,14 +221,14 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
             )}
             {/* ADR-0126 — S1 시장 구조 정의가 도출한 인접 산업 중 산업 마스터와
             매칭된 것을 승인 대기 제안으로 제시한다. 등록은 사람의 행위다. */}
-            {canCurate && (view.proposals?.length ?? 0) > 0 && (
+            {canCurate && view.proposals && view.proposals.length > 0 && (
               <div className="sizing-grade-card mt-2">
                 <p className="text-[length:var(--fs-caption)] mb-1">
                   <span className="font-semibold">{t("proposalsAwaitingApproval")}</span>{" "}
                   {t("adjacentIndustriesDerivedFromThe")}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {view.proposals!.map((p) => (
+                  {view.proposals.map((p) => (
                     <span key={p.key} className="control-chip">
                       <span className="font-semibold">{p.relation}</span> · {p.name}{" "}
                       {p.name !== p.name_ko && <>→ {p.name_ko}</>}
@@ -252,11 +250,11 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
                 )}
               </div>
             )}
-            {(view.unmatchedProposals?.length ?? 0) > 0 && (
+            {view.unmatchedProposals && view.unmatchedProposals.length > 0 && (
               <p className="mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                 {t("candidateReviewNeeded")}{" "}
-                {view
-                  .unmatchedProposals!.map((u) => `${u.relation} ${u.name} (${t(`candidateReason.${u.reason}`)})`)
+                {view.unmatchedProposals
+                  .map((u) => `${u.relation} ${u.name} (${t(`candidateReason.${u.reason}`)})`)
                   .join(", ")}
               </p>
             )}

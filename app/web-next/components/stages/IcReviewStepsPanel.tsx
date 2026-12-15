@@ -7,7 +7,7 @@
 // (AI 종합 등급 제안, 투자심의위원회 결정)는 각자의 원장이 권위이며 여기서
 // 기록하지 않는다. 절차 격차는 진행 결정의 누락 산출물 예외 근거 대상이다
 // (decider 2026-10-21 — 차단이 아니라 사람의 근거를 요구한다).
-import { TranslatorFn, resolveLabels } from "../../i18n/config.ts";
+import { type TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/api.ts";
 import { PageState, useToast } from "../ui.tsx";
@@ -233,9 +233,10 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
       </p>
     );
   if (!view) return <PageState state="loading" />;
-  const step2 = view.entity.find((s) => s.id === "2")!;
-  const step3 = view.entity.find((s) => s.id === "3")!;
-  const step4 = view.entity.find((s) => s.id === "4")!;
+  const step2 = view.entity.find((s) => s.id === "2");
+  const step3 = view.entity.find((s) => s.id === "3");
+  const step4 = view.entity.find((s) => s.id === "4");
+  if (!step2 || !step3 || !step4) throw new Error("entity review steps 2-4 are required");
   const allAnswered = view.kill_criteria.every((c) => verdicts[c.key]);
 
   return (

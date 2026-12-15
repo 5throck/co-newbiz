@@ -96,9 +96,7 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
   const table = data?.[scenario] ?? null;
   const years = table?.rows.filter((r) => r.year > 0) ?? [];
   // Y0 exists only for pre-launch (start_year 0) spend; a plan-year-aligned case has none.
-  const showY0 =
-    table != null && table.rows.some((r) => r.year === 0 && (r.capex !== 0 || r.opex !== 0 || r.fcf !== 0));
-  const firstPosYear = years.find((r) => r.cumulativeDiscountedFcf >= 0) ?? null;
+  const showY0 = table?.rows.some((r) => r.year === 0 && (r.capex !== 0 || r.opex !== 0 || r.fcf !== 0));
   const brepRevYear = years.find((r) => r.breakEvenRevenue !== null && r.revenue > 0) ?? null;
   const safetyMargin =
     brepRevYear && brepRevYear.breakEvenRevenue !== null

@@ -3,7 +3,5 @@
 import { AdminConsole } from "../../../components/admin/AdminConsole.tsx";
 
 export default function AdminUsersPage() {
-  {
-    return <AdminConsole section="users" />;
-  }
+  return <AdminConsole section="users" />;
 }

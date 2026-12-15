@@ -8,7 +8,7 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { persistGapRegister } from "../../../../../lib/capability-register-write.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
-import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 import {
   carryOverAttainability,
   normalizeGapRows,

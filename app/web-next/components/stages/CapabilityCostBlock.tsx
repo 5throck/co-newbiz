@@ -56,7 +56,6 @@ export function CapabilityCostBlock({
   onDismiss: (w: DuplicateWarning) => void;
   reflection?: ReflectionUi;
 }) {
-  const tr = useTranslations();
   const t = useTranslations("stages.s5.capabilityCost");
   const tc = useTranslations("common");
   const r = reflection;

@@ -1030,12 +1030,18 @@ export function WaccPanel({ projectId }: { projectId: string }) {
       if (usable.length > 0) {
         try {
           const { median } = medianBetaUnlevered(
-            usable.map((p) => ({
-              label: p.name,
-              betaLevered: nOr(p.beta)!,
-              deRatio: nOr(p.de) ?? 0,
-              taxRate: taxN ?? 0,
-            })),
+            usable.flatMap((p) => {
+              const betaLevered = nOr(p.beta);
+              if (betaLevered === null) return [];
+              return [
+                {
+                  label: p.name,
+                  betaLevered,
+                  deRatio: nOr(p.de) ?? 0,
+                  taxRate: taxN ?? 0,
+                },
+              ];
+            }),
           );
           comps.push({
             key: "wacc.beta_unlevered",
@@ -1103,13 +1109,14 @@ export function WaccPanel({ projectId }: { projectId: string }) {
     { kd: derivation?.computed.kd ?? null, ke: derivation?.computed.ke ?? null },
     kdMode === "rating" ? (sugg?.suggestions ?? []).find((x) => x.key === "credit_spread")?.kd_indicative_pct : null,
   );
+  const kdSpreadN = nOr(kdSpread.value);
 
   useEffect(() => {
     if (!waccTouched && computedWacc != null) setWaccFinal(computedWacc.toFixed(4));
   }, [computedWacc, waccTouched]);
 
-  const mismatch =
-    computedWacc != null && nOr(waccFinal) !== null && Math.abs(computedWacc - nOr(waccFinal)!) > 0.00005;
+  const waccFinalN = nOr(waccFinal);
+  const mismatch = computedWacc != null && waccFinalN !== null && Math.abs(computedWacc - waccFinalN) > 0.00005;
 
   // Hamada 체인 표시 (② 패널 하단) — tax = 법인세율(수치), t = 번역기
   const chain = useMemo(() => {
@@ -1899,10 +1906,10 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                     field={kdSpread}
                     onChange={setKdSpread}
                   />
-                  {rfN != null && nOr(kdSpread.value) != null && (
+                  {rfN != null && kdSpreadN != null && (
                     <div className="grid gap-2 md:grid-cols-2 mt-2 text-sm">
                       <StatCard k={t("costOfDebtKdRf")}>
-                        {pct(rfN)} + {pct(nOr(kdSpread.value))} = <b>{pct(rfN + nOr(kdSpread.value)!)}</b>
+                        {pct(rfN)} + {pct(kdSpreadN)} = <b>{pct(rfN + kdSpreadN)}</b>
                       </StatCard>
                     </div>
                   )}
@@ -2169,7 +2176,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
         </>
       )}
       {/* 저장된 CAPM 세션 — 계산 과정은 저장 후에도 레지스트리에서 재현된다 (ADR-0115) */}
-      {view && view.derivation && view.components.length > 0 && (
+      {view?.derivation && view.components.length > 0 && (
         <section className="market-section sizing-step">
           <h3 className="sizing-step-title">
             {t("savedSessionFormulaBreakdown")}

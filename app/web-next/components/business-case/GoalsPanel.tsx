@@ -11,7 +11,7 @@ import { createPortal } from "react-dom";
 import { api } from "../../lib/api.ts";
 import { useModalFocus } from "../../lib/use-modal-focus.ts";
 import { SectionToolbar } from "../layout.tsx";
-import { TranslatorFn } from "../../i18n/config.ts";
+import type { TranslatorFn } from "../../i18n/config.ts";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import {
@@ -28,6 +28,7 @@ import {
   STARTER_METRIC_KEYS,
   bannerText,
   goalsBannerState,
+  // biome-ignore lint/correctness/noUnusedImports: tests/unit/s8-goals-ui.test.ts pins goalsLoadErrorText presence in this panel
   goalsLoadErrorText,
   type GoalCountBySource,
   type GoalSource,

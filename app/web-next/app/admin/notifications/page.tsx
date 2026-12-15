@@ -3,7 +3,5 @@
 import { AdminConsole } from "../../../components/admin/AdminConsole.tsx";
 
 export default function AdminNotificationRagRulesPage() {
-  {
-    return <AdminConsole section="notifications" />;
-  }
+  return <AdminConsole section="notifications" />;
 }

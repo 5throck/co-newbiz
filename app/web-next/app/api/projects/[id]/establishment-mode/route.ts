@@ -58,7 +58,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     callPathOf(ctx),
   );
   if (!result.ok) return establishmentErrorResponse(result.error);
-  const state = getEstablishmentModeState(id)!;
+  const state = getEstablishmentModeState(id);
+  if (!state) return notFound();
   return ok(
     {
       mode: result.mode,

@@ -58,7 +58,9 @@ export async function GET(request: Request) {
   const successors = new Map<string, string[]>([...nodeIds].map((n) => [n, []]));
   const inDeg = new Map<string, number>([...nodeIds].map((n) => [n, 0]));
   for (const e of edgeRows) {
-    successors.get(e.from_id)!.push(e.to_id);
+    const succ = successors.get(e.from_id);
+    if (!succ) throw new Error(`unknown successor node: ${e.from_id}`);
+    succ.push(e.to_id);
     inDeg.set(e.to_id, (inDeg.get(e.to_id) ?? 0) + 1);
   }
   const layerOf = new Map<string, number>();

@@ -23,6 +23,8 @@ export function ProfileReport({ ctx, openMember }: { ctx: OurCompanyStageState; 
         profiles[openMember] !== "loading" &&
         (() => {
           const profile = profiles[openMember] as Profile;
+          const webResearchCount = profile.dataSources?.webResearchCount ?? 0;
+          const degraded = profile.degraded;
           return (
             <>
               <div className="flex flex-wrap items-center gap-2 mb-2">
@@ -32,9 +34,9 @@ export function ProfileReport({ ctx, openMember }: { ctx: OurCompanyStageState; 
                 {profile.dataSources?.dart && (
                   <span className="status-chip status-green">DART {profile.dataSources.dartYear ?? ""}</span>
                 )}
-                {(profile.dataSources?.webResearchCount ?? 0) > 0 && (
+                {webResearchCount > 0 && (
                   <span className="status-chip status-in-progress">
-                    {tc("externalResearch")} {profile.dataSources!.webResearchCount}
+                    {tc("externalResearch")} {webResearchCount}
                     {tc("countUnit")}
                   </span>
                 )}
@@ -42,12 +44,8 @@ export function ProfileReport({ ctx, openMember }: { ctx: OurCompanyStageState; 
                   <span className="status-chip status-in-progress">{tc("headlessSearchChip")}</span>
                 )}
                 {hasAnalystEvidence(profile) && <AnalystEvidenceChip />}
-                {showDegradedChip(profile) && (
-                  <DegradedChip
-                    degraded={profile.degraded!}
-                    dartGrounded={profile.dataSources?.dart === true}
-                    showHint
-                  />
+                {degraded && showDegradedChip(profile) && (
+                  <DegradedChip degraded={degraded} dartGrounded={profile.dataSources?.dart === true} showHint />
                 )}
               </div>
               <div className="library-tabs" role="tablist" aria-label={t("profileSections")}>

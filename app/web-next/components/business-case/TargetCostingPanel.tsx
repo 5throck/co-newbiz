@@ -5,7 +5,7 @@
 // 시장가격을 목표마진으로 역산한 허용원가와 추정 단위원가의 격차를 기록하고,
 // 임계(+10%) 초과 격차는 downside 시나리오 opex 드라이버에 반영됨을 표시한다.
 
-import { TranslatorFn } from "../../i18n/config.ts";
+import type { TranslatorFn } from "../../i18n/config.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Envelope } from "../../lib/api.ts";
 import { formatPct } from "../../lib/format.ts";
@@ -358,9 +358,9 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {
               placeholder={t("sourcingPriceNegotiation")}
             />
           </label>
-          {gapRatioPreview !== null && (
+          {gapRatioPreview !== null && allowable !== null && gapPreview !== null && (
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-              {t("previewAllowedCost")} {won(allowable!, t)} {t("gap")} {won(gapPreview!, t)} ({pct(gapRatioPreview)})
+              {t("previewAllowedCost")} {won(allowable, t)} {t("gap")} {won(gapPreview, t)} ({pct(gapRatioPreview)})
             </p>
           )}
           <Button

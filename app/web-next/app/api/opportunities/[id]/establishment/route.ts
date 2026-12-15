@@ -7,7 +7,7 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { ulid } from "../../../../../../../db/lib/ulid.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { authenticate, humanOnlyDenied, requireBusinessActor } from "../../../../../lib/auth.ts";
-import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { badRequest, fail, notFound, ok } from "../../../../../lib/envelope.ts";
 import { route } from "../../../../../lib/route.ts";
 
 const STATUSES = ["pending", "in_progress", "done", "halted", "escalated"] as const;

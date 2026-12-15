@@ -3,7 +3,7 @@ import { getDb } from "../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../db/lib/access-control.ts";
 import { ulid } from "../../../../../../db/lib/ulid.ts";
 import { authenticate, requireAdmin } from "../../../../lib/auth.ts";
-import { badRequest, forbidden, notFound, ok } from "../../../../lib/envelope.ts";
+import { badRequest, notFound, ok } from "../../../../lib/envelope.ts";
 
 const DEAL_TYPES = new Set(["greenfield", "brownfield", "license-in", "jv", "partnership"]);
 

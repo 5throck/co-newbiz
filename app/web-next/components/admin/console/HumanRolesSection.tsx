@@ -63,7 +63,7 @@ export function HumanRolesPanel({ ctx }: { ctx: AdminConsoleState }) {
     <section className="market-section mt-4" aria-label={t("heading")} data-testid="human-roles-panel">
       <h2 className=" font-semibold">{t("heading")}</h2>
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{t("intro")}</p>
-      {(data?.grants.length ?? 0) === 0 ? (
+      {!data || data.grants.length === 0 ? (
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("empty")}</p>
       ) : (
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
@@ -81,7 +81,7 @@ export function HumanRolesPanel({ ctx }: { ctx: AdminConsoleState }) {
               </tr>
             </thead>
             <tbody>
-              {data!.grants.map((g) => (
+              {data.grants.map((g) => (
                 <tr key={g.id}>
                   <td>{g.user_id}</td>
                   <td>{roleLabel(g.role_key)}</td>

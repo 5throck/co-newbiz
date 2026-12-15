@@ -7,7 +7,7 @@
 import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireAdmin } from "../../../../../lib/auth.ts";
-import { badRequest, fail, notFound, ok } from "../../../../../lib/envelope.ts";
+import { fail, notFound, ok } from "../../../../../lib/envelope.ts";
 import { validateWatchRuleFields, type WatchRuleValues } from "../../../../../lib/admin/watch-rules.ts";
 
 interface RuleRow extends WatchRuleValues {

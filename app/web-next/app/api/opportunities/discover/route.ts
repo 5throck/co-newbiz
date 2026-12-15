@@ -8,7 +8,7 @@
 import { getDb } from "../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../lib/auth.ts";
-import { badRequest, forbidden, notFound, ok } from "../../../../lib/envelope.ts";
+import { badRequest, ok } from "../../../../lib/envelope.ts";
 import { completeOrFallback, type LlmOrFallback } from "../../../../lib/llm.ts";
 import { deriveAndSaveFactors } from "../../../../lib/opportunity-factors.ts";
 import { ulid } from "../../../../../../db/lib/ulid.ts";
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
   });
   if (llmRes.source === "llm") {
     const parsed = parseJson(llmRes.text);
-    proposals = (Array.isArray(parsed?.opportunities) ? (parsed!.opportunities as Array<Record<string, unknown>>) : [])
+    proposals = (Array.isArray(parsed?.opportunities) ? (parsed.opportunities as Array<Record<string, unknown>>) : [])
       .map((o) => ({
         name: typeof o.name === "string" ? o.name.trim().slice(0, 120) : "",
         value_chain_node: typeof o.value_chain_node === "string" ? o.value_chain_node.trim().slice(0, 120) : null,

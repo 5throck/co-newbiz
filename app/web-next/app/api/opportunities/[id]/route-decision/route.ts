@@ -12,7 +12,7 @@ import {
 import { ulid } from "../../../../../../../db/lib/ulid.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
-import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 import { notSelectedResponse } from "../../../../../lib/selected-guard.ts";
 import { route } from "../../../../../lib/route.ts";
 import { recordHumanFinalForStageArtifacts } from "../../../../../lib/review/human-final.ts";
@@ -144,7 +144,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   // 사전배제 — 통제 필요도=高 + 역량접근 의도 + 라이선스/공동개발 성 라우트
   // (brownfield 라우트만 존재하는 하위 유형이다)
   if (track === "brownfield") {
-    const controlNeed = scoreRows.find((s) => s.criterion === "control_need")!.score;
+    const controlRow = scoreRows.find((s) => s.criterion === "control_need");
+    if (!controlRow) return badRequest("invalid_request", "control_need score is required.");
+    const controlNeed = controlRow.score;
     if (
       intentValue === "capability_access" &&
       controlNeed === 3 &&
@@ -259,7 +261,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     db.run(
       `INSERT INTO route_decision_score (id, decision_id, intent, criterion, score, evidence_note, created_at)
        VALUES (?,?,?,?,?,?,?)`,
-      [ulid(), decisionId, intentValue!, s.criterion, s.score, s.evidence_note, now],
+      [ulid(), decisionId, intentValue, s.criterion, s.score, s.evidence_note, now],
     );
   }
   appendAudit(db, { actor: ctx.userId, action: "route_decision.create", target: id, now });

@@ -371,9 +371,9 @@ export function EstablishmentPanel({
                       <span className={`status-chip ${meta.cls}`}>
                         {meta.icon} {labelOf(row?.status)}
                       </span>
-                      {(row?.reopen_count ?? 0) > 0 && (
+                      {row && (row.reopen_count ?? 0) > 0 && (
                         <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                          {t("resume2")} {row!.reopen_count}
+                          {t("resume2")} {row.reopen_count ?? 0}
                           {tc("timesUnit")}
                         </span>
                       )}

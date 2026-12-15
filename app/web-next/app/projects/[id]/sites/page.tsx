@@ -52,7 +52,6 @@ function SitesView() {
     infra_notes: "",
     labor_notes: "",
   });
-  const [busy, setBusy] = useState(false);
   const { confirm, confirmDialog } = useConfirm();
 
   // 2026-10-21 lifecycle — 후보 삭제 (잘못 입력한 행이 영구 잔존하지 않도록).
@@ -116,45 +115,6 @@ function SitesView() {
   useEffect(() => {
     load();
   }, [load]);
-
-  async function create(e: React.FormEvent) {
-    e.preventDefault();
-    if (!form.name.trim() || busy) return;
-    setBusy(true);
-    try {
-      const n = (k: string) => (form[k as keyof typeof form] ? Number(form[k as keyof typeof form]) : undefined);
-      await api.post(`/api/projects/${encodeURIComponent(id)}/sites`, {
-        name: form.name.trim(),
-        address: form.address.trim() || undefined,
-        region_code: form.region_code.trim() || undefined,
-        infra_notes: form.infra_notes.trim() || undefined,
-        labor_notes: form.labor_notes.trim() || undefined,
-        infra_score: n("infra_score"),
-        logistics_score: n("logistics_score"),
-        labor_score: n("labor_score"),
-        permit_lead_time_days: n("permit_lead_time_days"),
-        total_score: n("total_score"),
-      });
-      toast(t("created"));
-      setForm({
-        name: "",
-        address: "",
-        region_code: "",
-        infra_score: "",
-        logistics_score: "",
-        labor_score: "",
-        permit_lead_time_days: "",
-        total_score: "",
-        infra_notes: "",
-        labor_notes: "",
-      });
-      load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : tc("errors.createFailed"));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <main>
@@ -362,8 +322,8 @@ function SitesView() {
               />
             </label>
             <div className="md:col-span-3">
-              <button type="submit" className="btn-primary" disabled={busy}>
-                {busy ? tc("registering") : tc("register")}
+              <button type="submit" className="btn-primary">
+                {tc("register")}
               </button>
             </div>
           </div>

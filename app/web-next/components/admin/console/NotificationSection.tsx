@@ -119,7 +119,6 @@ export function NotificationSection() {
 
   // Debounced server query — rebuilt and re-run on any filter/page change; stale responses drop.
   // biome-ignore lint/correctness/useExhaustiveDependencies: observed is written by THIS effect (fresh-project collect); depending on it would loop.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: tc only feeds an error string; next-intl memoizes it per locale.
   useEffect(() => {
     const bounds = periodFrom(filters.period, filters.from, filters.to);
     const params = new URLSearchParams();

@@ -35,7 +35,7 @@ import {
 import type { TargetScope } from "../lib/target-scope.ts";
 import { TargetScopeEditor, type LinkedSizingReference } from "./TargetScopeEditor.tsx";
 import { SegmentRemapDialog } from "./SegmentRemapDialog.tsx";
-import { EntryMarketDerivationPanel, type EntryMarketDerivationData } from "./EntryMarketDerivationPanel.tsx";
+import { EntryMarketDerivationPanel } from "./EntryMarketDerivationPanel.tsx";
 import { S1ReferenceBanner, type S1ReferenceData } from "./S1ReferenceBanner.tsx";
 
 interface FlowStatusResponse {

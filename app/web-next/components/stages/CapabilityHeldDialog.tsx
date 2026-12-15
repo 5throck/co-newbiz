@@ -7,7 +7,7 @@
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "../../lib/use-modal-focus.ts";
-import { TranslatorFn } from "../../i18n/config.ts";
+import type { TranslatorFn } from "../../i18n/config.ts";
 import { useTranslations } from "next-intl";
 
 // Mirrors the normalizeGapRows cap in lib/capability-gap.ts.

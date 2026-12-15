@@ -194,9 +194,9 @@ function Topbar({ pathname, hasAppHistory, sidebarState, sidebarDocked, isPhone,
       : found?.parent ? found.parent.label : item?.label ?? "common.backToList";
   const sidebarToggleLabel = sidebarState === "open" ? t("nav.sidebar.close") : t("nav.sidebar.open");
   const bell = me.role !== "admin" ? (
-    <button type="button" className="topbar-logout" onClick={() => void markAllRead()} aria-label={t("common.notifications.markAll", { count: unreadCount > 0 ? unreadCount : 0 })} title={t("common.notifications.markAllHint")}>
+    <button type="button" className="topbar-logout" onClick={() => void markAllRead()} aria-label={t("common.notifications.markAll", { count: Math.max(unreadCount, 0) })} title={t("common.notifications.markAllHint")}>
       <Bell size={16} />
-      <span>{t("common.notifications.count", { count: unreadCount > 0 ? unreadCount : 0 })}</span>
+      <span>{t("common.notifications.count", { count: Math.max(unreadCount, 0) })}</span>
     </button>
   ) : null;
   return (

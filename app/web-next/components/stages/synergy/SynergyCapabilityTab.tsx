@@ -36,7 +36,7 @@ function DraftChip({ basis, sources }: { basis?: string; sources?: Array<{ title
   );
 }
 
-export function SynergyCapabilityTab({ ctx, p }: { ctx: SynergyResultState; p: SynergyPayload }) {const t = useTranslations("stages.s3.synergyCapabilityTab"); const tc = useTranslations("common");
+export function SynergyCapabilityTab({ ctx, p: _p }: { ctx: SynergyResultState; p: SynergyPayload }) {const t = useTranslations("stages.s3.synergyCapabilityTab"); const tc = useTranslations("common");
   const { tab, canCurate, opportunityId, gapRows, gapBusy, discardDrafts, dismissGapNote, draftGap, saveGap, gapNote, gapDrafts, gapDirty, holdBusy, checkHolding, includeGroup, setIncludeGroup, holdReasons, gapError, updateGapHeld, updateGapRow, setGapRows, newGapCap, setNewGapCap, addGapRow } = ctx;
   const proposePrimary = !gapDirty && gapRows.length === 0;
   const missing = countMissingRequirement(gapRows);

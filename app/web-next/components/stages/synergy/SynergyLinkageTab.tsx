@@ -2,70 +2,16 @@
 
 // Split from components/stages/SynergyStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import { useState } from "react";
-import { SectionToolbar } from "../../layout.tsx";
 import { api } from "../../../lib/api.ts";
-import {
-  type GapHeldStatus,
-  type GapNecessity,
-  HELD_STATUS_CHIP,
-  HELD_STATUS_LABEL,
-  NECESSITY_LABEL,
-  NECESSITY_UNSET_LABEL,
-  NECESSITY_NOTE_CAP,
-  gapCautions,
-  summarizeGap,
-  gapSourceLabel,
-} from "../../../lib/capability-gap.ts";
-import {
-  countDraftFields,
-  countMissingRequirement,
-  missingRequirementCells,
-} from "../../../lib/capability-gap-necessity-draft.ts";
 import type { SynergyResultState } from "./useSynergyResult.ts";
 import type { SynergyPayload } from "./types.ts";
 import { ColGroup } from "../../ui.tsx";
-import { ClampedText } from "../ClampedText.tsx";
-import { CapabilityHeldDialog, HeldEvidenceButton } from "../CapabilityHeldDialog.tsx";
-import { NarrativeInput } from "../CapabilityNarrativeDialog.tsx";
-import { SourceLinks } from "./SourceLinks.tsx";
 import { ExpandableCell } from "./ExpandableCell.tsx";
 import { formatRange, mergeMarketSummaries } from "../../../lib/synergy-market-summary.ts";
 import { useTranslations } from "next-intl";
 
 // 시너지 영역 6열 — 근거·기회·위험이 긴 문단 열.
 // 필요 역량 수준 8열 — 필요 역량·서술 열이 넓고 선택 열은 좁게.
-const GAP_COL_PCT = [23, 8, 24, 9, 23, 9, 4] as const;
-
-/** 누락 표식 — 아이콘+글자. 제안 후에도 값이 없는 칸에 남아 사람이 입력할 곳을 보여 준다. */
-function MissingMark() {
-  const t = useTranslations("stages.s3.synergyLinkageTab");
-  return (
-    <span className="status-chip status-amber mt-1" data-testid="missing-mark">
-      <span aria-hidden="true">!</span> {t("missing")}
-    </span>
-  );
-}
-
-/** AI 초안 표식 — 아이콘+글자(색만으로 구분하지 않음), 근거는 툴팁과 짧은 본문으로. */
-function DraftChip({ basis, sources }: { basis?: string; sources?: Array<{ title: string; url: string }> }) {
-  const t = useTranslations("stages.s3.synergyLinkageTab");
-  const tc = useTranslations("common");
-  return (
-    <span className="block mt-1">
-      <span className="status-chip status-in-progress" title={basis ? t("evidenceP1", { p1: basis }) : undefined}>
-        <span aria-hidden="true">✦</span> {tc("aiDraft")}
-      </span>
-      {basis && (
-        <ClampedText
-          text={t("evidenceP12", { p1: basis })}
-          className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
-        />
-      )}
-      <SourceLinks sources={sources} />
-    </span>
-  );
-}
-
 const SYNERGY_AREA_COL_PCT = [14, 10, 30, 20, 16, 10] as const;
 
 export function SynergyLinkageTab({ ctx, p }: { ctx: SynergyResultState; p: SynergyPayload }) {
@@ -83,35 +29,10 @@ export function SynergyLinkageTab({ ctx, p }: { ctx: SynergyResultState; p: Syne
     linkageSaving,
     addLinkageItem,
     opportunityId,
-    gapRows,
-    gapBusy,
-    discardDrafts,
-    dismissGapNote,
-    draftGap,
-    saveGap,
-    gapNote,
-    gapDrafts,
-    gapDirty,
-    holdBusy,
-    checkHolding,
-    includeGroup,
-    setIncludeGroup,
-    holdReasons,
-    gapError,
-    updateGapHeld,
-    updateGapRow,
-    setGapRows,
-    newGapCap,
-    setNewGapCap,
-    addGapRow,
     inProgress,
     onRerun,
   } = ctx;
   const mergedMarkets = mergeMarketSummaries(p.marketLinkage.marketSummaries);
-  const proposePrimary = !gapDirty && gapRows.length === 0;
-  const missing = countMissingRequirement(gapRows);
-  const draftCount = countDraftFields(gapDrafts);
-  const [heldEditing, setHeldEditing] = useState<string | null>(null);
   // ADR-0182 Phase 4 — AI 영역 제안(초안). 서버가 무엇도 쓰지 않고 제안만
   // 돌려주며, 추가 폼 프리필과 저장은 전부 사람의 행위다(경계 #2).
   const [aiAreasBusy, setAiAreasBusy] = useState(false);

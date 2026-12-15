@@ -7,6 +7,25 @@ import { addGlossaryTermToCache, loadGlossary, type GlossaryTerm } from "../../.
 import { renderGlossaryDataModule } from "../../../lib/glossary-generate.ts";
 import { findGlossaryDuplicates, isGlossaryWriteBlocked } from "../../../lib/glossary-form.ts";
 
+interface RuntimeFsModule {
+  existsSync(path: string): boolean;
+  readFileSync(path: string, encoding: string): string;
+  writeFileSync(path: string, data: string, encoding?: string): void;
+  appendFileSync(path: string, data: string, encoding?: string): void;
+  readdirSync(path: string): string[];
+}
+
+interface RuntimePathModule {
+  join(...parts: string[]): string;
+  dirname(path: string): string;
+}
+
+interface RuntimeYamlModule {
+  JSON_SCHEMA: unknown;
+  load(input: string, options?: { schema?: unknown }): unknown;
+  dump(value: unknown, options?: { lineWidth?: number; schema?: unknown }): string;
+}
+
 class GlossaryWriteError extends Error {
   constructor(
     public code: string,
@@ -94,10 +113,12 @@ async function registerTermRuntime(input: {
     );
   }
 
-  const importRuntime = new Function("specifier", "return import(specifier)") as (specifier: string) => Promise<any>;
-  const fs = await importRuntime("node:fs");
-  const path = await importRuntime("node:path");
-  const yaml = await importRuntime("js-yaml");
+  const importRuntime = new Function("specifier", "return import(specifier)") as (
+    specifier: string,
+  ) => Promise<unknown>;
+  const fs = (await importRuntime("node:fs")) as RuntimeFsModule;
+  const path = (await importRuntime("node:path")) as RuntimePathModule;
+  const yaml = (await importRuntime("js-yaml")) as RuntimeYamlModule;
 
   let dir = process.cwd();
   for (let i = 0; i < 6; i++) {

@@ -6,7 +6,6 @@ import { committeeSessionForOpportunity } from "../../../../../../lib/committee-
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
-import { getDb } from "../../../../../../../../db/client.ts";
 import { getCommitteeSession } from "../../../../../../lib/committee-session.ts";
 import { route } from "../../../../../../lib/route.ts";
 

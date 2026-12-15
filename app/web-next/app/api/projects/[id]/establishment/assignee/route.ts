@@ -27,7 +27,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const stepNo = Number(body?.step_no);
   if (!Number.isInteger(stepNo) || stepNo < 1 || stepNo > 5)
     return badRequest("invalid_request", "step_no must be a number between 1 and 5.");
-  if (!body || !Object.prototype.hasOwnProperty.call(body, "assignee_user_id")) {
+  if (!body || !Object.hasOwn(body, "assignee_user_id")) {
     return badRequest("invalid_request", "assignee_user_id is required (null to unassign).");
   }
   const assignee = body.assignee_user_id;

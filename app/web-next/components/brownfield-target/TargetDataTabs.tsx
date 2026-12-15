@@ -22,9 +22,12 @@ export function TargetFinancialsTab({ ctx }: { ctx: TargetDetailViewState }) {
                 그래프화가 되어야 할 듯"). AI 분석을 아직 실행하지 않았다면 아래
                 요약(fact_financial 동기화 기반)만 보인다. */}
           {companyProfile?.profile?.dartFinancials?.available &&
-            companyProfile.profile.dartFinancials.items &&
             (() => {
-              const items = companyProfile.profile.dartFinancials.items!;
+              const profile = companyProfile?.profile;
+              if (!profile) return null;
+              const dartFinancials = profile.dartFinancials;
+              if (!dartFinancials?.items) return null;
+              const items = dartFinancials.items;
               const years = [...new Set(items.map((i) => i.year ?? ""))].filter(Boolean).sort().reverse();
               const accounts = [...new Set(items.map((i) => i.name))];
               const byKey = new Map(items.map((i) => [`${i.year}|${i.name}`, i.value]));
@@ -65,7 +68,7 @@ export function TargetFinancialsTab({ ctx }: { ctx: TargetDetailViewState }) {
               return (
                 <div className="card mb-3">
                   <h4 className="text-[length:var(--fs-body)] mb-2">
-                    {t("dartFinancialsHeading", { p1: String(companyProfile.profile.dartFinancials!.year) })}
+                    {t("dartFinancialsHeading", { p1: String(dartFinancials.year) })}
                   </h4>
                   <EChart option={chartOption} height={300} ariaLabel={t("dartChartAria")} />
                   <p className="mt-1 mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
@@ -105,7 +108,7 @@ export function TargetFinancialsTab({ ctx }: { ctx: TargetDetailViewState }) {
                       </tbody>
                     </table>
                   </div>
-                  {companyProfile.profile.dartFinancials?.fsDiv === "mixed" && (
+                  {dartFinancials.fsDiv === "mixed" && (
                     <p className="mt-2 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                       {t("mixedSourceNote")}
                     </p>
@@ -134,7 +137,6 @@ export function TargetFinancialsTab({ ctx }: { ctx: TargetDetailViewState }) {
 
 export function TargetDisclosuresTab({ ctx }: { ctx: TargetDetailViewState }) {
   const t = useTranslations("components.brownfieldTarget.dataTabs");
-  const tc = useTranslations("common");
   const { profileTab, dartCode, companyId, discPreset, setDiscPreset, disclosures } = ctx;
   const presetLabel = (label: string): string =>
     label === "presetRecent" ? t("presetRecent") : label === "presetBusiness" ? t("presetBusiness") : label;

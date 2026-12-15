@@ -77,7 +77,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ com
     identifier_value: string | null;
     last_failure_code: string | null;
   } | null;
-  if (!link || link.resolution_state !== "resolved" || !link.identifier_value) {
+  if (link?.resolution_state !== "resolved" || !link.identifier_value) {
     const state = link?.resolution_state ?? "unresolved";
     const code =
       state === "ambiguous"

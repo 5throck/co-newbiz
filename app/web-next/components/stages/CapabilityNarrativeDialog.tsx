@@ -8,7 +8,7 @@ import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "../../lib/use-modal-focus.ts";
 import { NARRATIVE_CAP } from "../../lib/capability-gap.ts";
-import { type KoNarrativeField } from "../../lib/ko-data-values.ts";
+import type { KoNarrativeField } from "../../lib/ko-data-values.ts";
 import { ClampedText } from "./ClampedText.tsx";
 import { useTranslations } from "next-intl";
 

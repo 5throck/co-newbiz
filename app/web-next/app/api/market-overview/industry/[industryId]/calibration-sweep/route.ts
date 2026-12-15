@@ -4,7 +4,7 @@
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
-import { appendExternalReference, resolveExternalReference } from "../../../../../../lib/market-calibration.ts";
+import { resolveExternalReference } from "../../../../../../lib/market-calibration.ts";
 import { latestSweep, runCalibrationSweep } from "../../../../../../lib/calibration-sweep.ts";
 import { classifyStoredVersionGrounding } from "../../../../../../lib/s1-grounding.ts";
 

@@ -20,7 +20,6 @@ import {
   TARGET_SCOPE_UNIT_BASIS_LABEL,
   resolveUnitBasis,
   type TargetScope,
-  type TargetScopeUnitBasis,
 } from "../lib/target-scope.ts";
 import { getRegionTaxonomyEntry } from "../lib/region-taxonomy.ts";
 import type { extractSizingVersionScope } from "../lib/anchor-scope.ts";
