@@ -1,16 +1,18 @@
 "use client";
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition).
-// 2026-12-15 revision: step 1 geography confirmation is legacy-rerun only; step 2
-// renders linked-industry checkboxes in both new-analysis and rerun modes.
+// 2026-12-15 revision: every rerun opens at step 1 (geography, stored value
+// preselected; stored-value changes require a reason); step 2 renders
+// linked-industry checkboxes in both new-analysis and rerun modes.
 import { useEffect, useRef } from "react";
 import type { MarketAnalysisStageState } from "./useMarketList.ts";
 import { useTranslations } from "next-intl";
 import { useModalFocus } from "../../../lib/use-modal-focus.ts";
 import {
   MAX_QUEUE_SELECTIONS,
-  canProceedFromGeographyStep,
+  canProceedFromRerunGeographyStep,
   isQueueableRelation,
+  isRerunGeographyChange,
   queueableLinkedNames,
   type LinkModalStep,
 } from "../../../lib/link-analysis-queue.ts";
@@ -27,6 +29,7 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
     runWithSelections,
     canCurate,
     closeLinkModal,
+    setGeographyReason,
     nextFromGeographyStep,
     backToGeographyStep,
   } = ctx;
@@ -56,16 +59,20 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
   if (!linkModal.open) return null;
 
   const isGeographyStep = linkModal.step === "geography";
-  const canGoBack = linkModal.rerunAnalysisId !== null && linkModal.storedGeography === null;
+  const canGoBack = linkModal.rerunAnalysisId !== null;
   const queueableCount = queueableLinkedNames(linkModal.selected, linkModal.candidates, linkModal.primaryName).length;
   const lockedCount = linkModal.candidates.filter((c) => c.locked).length;
-  const effectiveGeography = linkModal.storedGeography ?? linkModal.marketGeography;
-  const confirmedGeographyLabel =
-    effectiveGeography === "domestic"
-      ? ts("geography.domestic")
-      : effectiveGeography === "global"
-        ? ts("geography.global")
-        : "";
+  const geographyLabel = (value: "" | "domestic" | "global") =>
+    value === "domestic" ? ts("geography.domestic") : value === "global" ? ts("geography.global") : "";
+  const confirmedGeographyLabel = geographyLabel(linkModal.marketGeography);
+  const storedGeographyLabel = geographyLabel(linkModal.storedGeography ?? "");
+  const isScopeChange = isRerunGeographyChange(linkModal.marketGeography, linkModal.storedGeography);
+  const reasonRequired = isScopeChange && linkModal.geographyReason.trim() === "";
+  const canProceedGeography = canProceedFromRerunGeographyStep(
+    linkModal.marketGeography,
+    linkModal.storedGeography,
+    linkModal.geographyReason,
+  );
   const geographyHint =
     linkModal.marketGeography === "domestic"
       ? ts("geography.domesticHint")
@@ -109,7 +116,9 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
           <>
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
               <span className="status-chip status-not-started mr-1">{t("geographyStepIndicator")}</span>
-              {t("legacyRerunGeographyNote")}
+              {linkModal.storedGeography !== null
+                ? t("storedRerunGeographyNote", { p1: storedGeographyLabel })
+                : t("legacyRerunGeographyNote")}
             </p>
             <label
               className="flex flex-col gap-0.5 text-[length:var(--fs-caption)] mb-2"
@@ -120,7 +129,7 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                 ref={geoSelectRef}
                 aria-label={ts("geography.label")}
                 aria-required="true"
-                aria-describedby="geo-hint-link-modal"
+                aria-describedby={isScopeChange ? "geo-hint-link-modal geo-change-warning" : "geo-hint-link-modal"}
                 value={linkModal.marketGeography}
                 disabled={linkModal.running}
                 onChange={(e) =>
@@ -140,6 +149,46 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                 {geographyHint}
               </span>
             </label>
+            {isScopeChange && (
+              <div className="mb-2 flex w-full flex-col gap-2">
+                <p
+                  id="geo-change-warning"
+                  data-testid="scope-change-warning"
+                  className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]"
+                >
+                  {t("scopeChangeWarning", { p1: storedGeographyLabel, p2: confirmedGeographyLabel })}
+                </p>
+                <label
+                  htmlFor="rerun-geography-reason"
+                  className="flex w-full flex-col gap-0.5 text-[length:var(--fs-caption)]"
+                >
+                  <span className="font-semibold">{t("scopeChangeReasonLabel")} *</span>
+                  <textarea
+                    id="rerun-geography-reason"
+                    data-testid="rerun-geography-reason"
+                    rows={2}
+                    maxLength={500}
+                    value={linkModal.geographyReason}
+                    disabled={linkModal.running}
+                    required
+                    aria-required="true"
+                    aria-invalid={reasonRequired ? "true" : undefined}
+                    aria-describedby={reasonRequired ? "scope-change-reason-hint" : undefined}
+                    placeholder={t("scopeChangeReasonPlaceholder")}
+                    onChange={(e) => setGeographyReason(e.target.value)}
+                    className="sizing-new-input sizing-new-input-sm w-full"
+                  />
+                  {reasonRequired && (
+                    <span
+                      id="scope-change-reason-hint"
+                      className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)]"
+                    >
+                      {t("scopeChangeReasonRequired")}
+                    </span>
+                  )}
+                </label>
+              </div>
+            )}
           </>
         ) : (
           <>
@@ -147,6 +196,14 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
               {t("confirmedGeography", { p1: confirmedGeographyLabel })}{" "}
               <span className="status-chip status-not-started">{t("selectLinkedStepIndicator")}</span>
             </p>
+            {isScopeChange && (
+              <p
+                data-testid="scope-change-notice"
+                className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1"
+              >
+                {t("scopeChangeNotice", { p1: confirmedGeographyLabel })}
+              </p>
+            )}
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
               {linkModal.rerunAnalysisId
                 ? t("candidatesRelatedToTheIndustry")
@@ -269,9 +326,7 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
             <button
               type="button"
               className="btn-primary"
-              disabled={
-                !canProceedFromGeographyStep(linkModal.marketGeography) || linkModal.loading || linkModal.running
-              }
+              disabled={!canProceedGeography || linkModal.loading || linkModal.running}
               onClick={nextFromGeographyStep}
             >
               {t("next")}

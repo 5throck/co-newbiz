@@ -1,25 +1,29 @@
-// Linked-industry queue pure helpers (design 2026-12-15-s1-new-analysis-geography-value-chain-design §5.1).
+// Linked-industry queue pure helpers (design 2026-12-15-s1-new-analysis-geography-value-chain-design §5.1;
+// rerun geography revision 2026-12-15-s1-region-total-label-and-rerun-geography-design §5.1).
 import { describe, expect, test } from "bun:test";
 import {
   LINKED_RELATIONS,
   MAX_QUEUE_SELECTIONS,
   buildLinkedQueuePayloads,
   canProceedFromGeographyStep,
+  canProceedFromRerunGeographyStep,
   canSubmitNewAnalysisForm,
   canToggleQueueSelection,
   initialLinkModalStep,
   isQueueableRelation,
+  isRerunGeographyChange,
   queueableLinkedNames,
+  resolveRerunGeographyRequest,
 } from "../../app/web-next/lib/link-analysis-queue.ts";
 
 const cand = (name_ko: string, relation: string, locked = false) => ({ name_ko, relation, locked });
 
 describe("link-analysis-queue helpers", () => {
-  test("1. initialLinkModalStep — new never uses the geography step; only legacy rerun does", () => {
+  test("1. initialLinkModalStep — new uses candidates; every rerun opens at geography", () => {
     expect(initialLinkModalStep(null, null)).toBe("candidates");
     expect(initialLinkModalStep(null, "domestic")).toBe("candidates");
-    expect(initialLinkModalStep("a1", "domestic")).toBe("candidates");
-    expect(initialLinkModalStep("a1", "global")).toBe("candidates");
+    expect(initialLinkModalStep("a1", "domestic")).toBe("geography");
+    expect(initialLinkModalStep("a1", "global")).toBe("geography");
     expect(initialLinkModalStep("a1", null)).toBe("geography");
   });
 
@@ -35,6 +39,57 @@ describe("link-analysis-queue helpers", () => {
     expect(canProceedFromGeographyStep("")).toBe(false);
     expect(canProceedFromGeographyStep("domestic")).toBe(true);
     expect(canProceedFromGeographyStep("global")).toBe(true);
+  });
+
+  test("3a. isRerunGeographyChange — only a non-empty choice differing from a stored value", () => {
+    expect(isRerunGeographyChange("", "domestic")).toBe(false);
+    expect(isRerunGeographyChange("domestic", null)).toBe(false);
+    expect(isRerunGeographyChange("domestic", "domestic")).toBe(false);
+    expect(isRerunGeographyChange("global", "domestic")).toBe(true);
+    expect(isRerunGeographyChange("domestic", "global")).toBe(true);
+  });
+
+  test("3b. canProceedFromRerunGeographyStep — choice required; reason only for a stored-value change", () => {
+    expect(canProceedFromRerunGeographyStep("", null, "")).toBe(false);
+    expect(canProceedFromRerunGeographyStep("", "domestic", "reason")).toBe(false);
+    // legacy NULL declaration needs no reason
+    expect(canProceedFromRerunGeographyStep("global", null, "")).toBe(true);
+    // same as stored: inherit, no reason needed
+    expect(canProceedFromRerunGeographyStep("domestic", "domestic", "")).toBe(true);
+    // changed from stored: reason required and trimmed
+    expect(canProceedFromRerunGeographyStep("global", "domestic", "")).toBe(false);
+    expect(canProceedFromRerunGeographyStep("global", "domestic", "   ")).toBe(false);
+    expect(canProceedFromRerunGeographyStep("global", "domestic", "시장 확대")).toBe(true);
+  });
+
+  test("3c. resolveRerunGeographyRequest — inherit / legacy declare / change with reason", () => {
+    expect(resolveRerunGeographyRequest({ chosen: "", stored: "domestic", reason: "x" })).toEqual({
+      ok: false,
+      reason: "geography_required",
+    });
+    expect(resolveRerunGeographyRequest({ chosen: "global", stored: null, reason: "" })).toEqual({
+      ok: true,
+      mode: "declare",
+      payload: { market_geography: "global" },
+    });
+    expect(resolveRerunGeographyRequest({ chosen: "domestic", stored: "domestic", reason: "" })).toEqual({
+      ok: true,
+      mode: "inherit",
+      payload: {},
+    });
+    expect(resolveRerunGeographyRequest({ chosen: "global", stored: "domestic", reason: "  " })).toEqual({
+      ok: false,
+      reason: "reason_required",
+    });
+    expect(resolveRerunGeographyRequest({ chosen: "global", stored: "domestic", reason: "  시장 확대  " })).toEqual({
+      ok: true,
+      mode: "change",
+      payload: {
+        market_geography_change: "global",
+        confirm_scope_change: true,
+        reason: "시장 확대",
+      },
+    });
   });
 
   test("4. queueableLinkedNames excludes locked, primary and non-whitelisted; keeps candidate-list order", () => {

@@ -59,19 +59,15 @@ export function ReferenceChip({
 }
 
 // The rerun action: started-status / button / null tri-state, shared by the
-// gap block and the staleness card. D-17: legacy (NULL market_geography)
-// analyses open the geography confirmation popup instead of the direct POST.
+// gap block and the staleness card. Every rerun opens the shared modal through
+// onRequestRerun (geography step included); there is no direct POST path.
 export function RerunAction({
-  rerunStarted,
+  rerunStarted = false,
   canCurate,
-  onRerun,
-  legacyGeography = false,
   onRequestRerun,
 }: {
-  rerunStarted: boolean;
+  rerunStarted?: boolean;
   canCurate: boolean;
-  onRerun: () => void;
-  legacyGeography?: boolean;
   onRequestRerun?: () => void;
 }) {
   const t = useTranslations("stages.s1.sizingGrowthTabs");
@@ -84,14 +80,7 @@ export function RerunAction({
   }
   if (!canCurate) return null;
   return (
-    <button
-      type="button"
-      className="btn-ghost btn-sm mt-1"
-      onClick={() => {
-        if (legacyGeography) onRequestRerun?.();
-        else onRerun();
-      }}
-    >
+    <button type="button" className="btn-ghost btn-sm mt-1" onClick={() => onRequestRerun?.()}>
       {t("nowReflectingTheLatestExternal")}
     </button>
   );
@@ -109,21 +98,17 @@ export function RerunAction({
 // source assertion in the test).
 export function GrowthStalenessCard({
   showCta,
-  rerunStarted,
+  rerunStarted = false,
   canCurate,
-  onRerun,
-  legacyGeography = false,
   onRequestRerun,
-  rerunError,
+  rerunError = null,
   variant = "newer",
 }: {
   showCta: boolean;
-  rerunStarted: boolean;
+  rerunStarted?: boolean;
   canCurate: boolean;
-  onRerun: () => void;
-  legacyGeography?: boolean;
   onRequestRerun?: () => void;
-  rerunError: string | null;
+  rerunError?: string | null;
   variant?: "newer" | "superseded";
 }) {
   const t = useTranslations("stages.s1.sizingGrowthTabs");
@@ -134,15 +119,7 @@ export function GrowthStalenessCard({
   return (
     <div className="sizing-grade-card mt-4" role="status" data-testid="growth-staleness-card">
       <p className="m-0 text-[length:var(--fs-caption)]">{message}</p>
-      {showCta && (
-        <RerunAction
-          rerunStarted={rerunStarted}
-          canCurate={canCurate}
-          onRerun={onRerun}
-          legacyGeography={legacyGeography}
-          onRequestRerun={onRequestRerun}
-        />
-      )}
+      {showCta && <RerunAction rerunStarted={rerunStarted} canCurate={canCurate} onRequestRerun={onRequestRerun} />}
       {showCta && rerunError && (
         <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)] mt-1 mb-0">
           {rerunError}

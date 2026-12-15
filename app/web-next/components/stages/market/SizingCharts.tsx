@@ -336,7 +336,7 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
               </tr>
             ))}
             <tr className="row-selected">
-              <td className="font-semibold">{t("global")}</td>
+              <td className="font-semibold">{t("total")}</td>
               {hasPriorColumn && <td className="tabular-nums">{formatPct(100, { unit: "percent" })}</td>}
               <td className="tabular-nums">{formatPct(100, { unit: "percent" })}</td>
               {hasPriorColumn && <td />}

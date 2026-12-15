@@ -285,6 +285,7 @@ describe("i18n catalog — new legacy-reference keys and errors.codes entry", ()
     "stages.s1.useMarketLinking.legacyReferenceMissingFieldBaseSize",
     "stages.s1.useMarketLinking.legacyReferenceMissingFieldGeography",
     "stages.s1.useMarketLinking.legacyReferenceInlineAlert",
+    "stages.s1.useMarketLinking.scopeChangeReasonRequired",
     "errors.codes.reference_legacy_incomplete",
   ];
   test("all design keys exist non-empty in ko and en with ko/en parity", () => {
@@ -331,6 +332,10 @@ describe("component wiring source checks", () => {
     expect(open.indexOf("/external-reference")).toBeLessThan(
       open.indexOf("const step = initialLinkModalStep(rerunAnalysisId"),
     );
+    // Every rerun opens at the geography step with no immediate candidate fetch (D-3).
+    const rerunOpen = open.slice(open.indexOf("const step = initialLinkModalStep(rerunAnalysisId"));
+    expect(rerunOpen).toContain("candidatesLoaded: false");
+    expect(rerunOpen).not.toContain("fetchCandidates");
     expect(open).toContain("return;");
     expect(linkingSrc).toContain("if (epochRef.current !== epoch) return;");
   });

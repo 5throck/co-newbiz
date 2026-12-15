@@ -428,6 +428,7 @@ const modalState = (over: Record<string, unknown> = {}) => ({
   running: false,
   substitutes: [],
   marketGeography: "global",
+  geographyReason: "",
   ...over,
 });
 
@@ -439,6 +440,7 @@ const modalCtx = (linkModal: Record<string, unknown>) => ({
   runWithSelections: async () => {},
   canCurate: true,
   closeLinkModal: () => {},
+  setGeographyReason: () => {},
   nextFromGeographyStep: () => {},
   backToGeographyStep: () => {},
 });
@@ -485,7 +487,7 @@ describe("link candidates modal — geography/value-chain revision (§5.2)", () 
     expect(html).toContain("2/2단계");
   });
 
-  test("4. legacy rerun geography step: rerun selector, note, disabled 다음, no candidates/checkboxes", () => {
+  test("4. legacy rerun geography step: rerun selector, legacy note, disabled 다음, no candidates/checkboxes", () => {
     const html = render(
       createElement(LinkCandidatesModal, {
         ctx: modalCtx(
@@ -494,6 +496,7 @@ describe("link candidates modal — geography/value-chain revision (§5.2)", () 
             storedGeography: null,
             step: "geography",
             marketGeography: "",
+            geographyReason: "",
             loading: false,
           }),
         ),
@@ -501,13 +504,76 @@ describe("link candidates modal — geography/value-chain revision (§5.2)", () 
     );
     expect(html).toContain('data-testid="rerun-geography-selector"');
     expect(html).toContain("시장 범위(국내/국외)가 지정되지 않은 기존 분석입니다");
+    expect(html).not.toContain("현재 저장된 시장 범위는");
     expect(html).toContain("다음");
     expect(html).toMatch(/<button[^>]*disabled[^>]*>다음<\/button>/);
+    expect(html).not.toContain('data-testid="rerun-geography-reason"');
+    expect(html).not.toContain("변경 사유 (필수)");
     expect(html).not.toContain('type="checkbox"');
     expect(html).not.toContain("연관 산업 후보");
   });
 
-  test("5. rerun candidates step: no geography select; stored has no 이전, legacy has 이전", () => {
+  test("4b. stored rerun geography step: stored value preselected, stored note, 다음 active, no reason field", () => {
+    const html = render(
+      createElement(LinkCandidatesModal, {
+        ctx: modalCtx(
+          modalState({
+            rerunAnalysisId: "a1",
+            storedGeography: "domestic",
+            step: "geography",
+            marketGeography: "domestic",
+            geographyReason: "",
+            loading: false,
+          }),
+        ),
+      }),
+    );
+    expect(html).toContain('data-testid="rerun-geography-selector"');
+    expect(html).toContain("현재 저장된 시장 범위는 국내(한국)입니다");
+    expect(html).toMatch(/<option[^>]*value="domestic"[^>]*selected/);
+    expect(html).not.toContain("시장 범위(국내/국외)가 지정되지 않은 기존 분석입니다");
+    expect(html).not.toContain('data-testid="rerun-geography-reason"');
+    expect(html).not.toContain("변경 사유 (필수)");
+    expect(html).not.toContain('data-testid="scope-change-warning"');
+    expect(html).not.toMatch(/<button[^>]*disabled[^>]*>다음<\/button>/);
+    expect(html).toMatch(/<button[^>]*class="btn-primary"[^>]*>다음<\/button>/);
+    expect(html).not.toContain('type="checkbox"');
+  });
+
+  test("4c. stored rerun change: warning + reason textarea, 다음 disabled until a reason is entered", () => {
+    const base = {
+      rerunAnalysisId: "a1",
+      storedGeography: "domestic",
+      step: "geography",
+      marketGeography: "global",
+      loading: false,
+    };
+    const empty = render(
+      createElement(LinkCandidatesModal, {
+        ctx: modalCtx(modalState({ ...base, geographyReason: "" })),
+      }),
+    );
+    expect(empty).toContain('data-testid="scope-change-warning"');
+    expect(empty).toContain("저장된 시장 범위(국내(한국))와 다른 범위(국외(세계))로 변경합니다");
+    expect(empty).toContain('data-testid="rerun-geography-reason"');
+    expect(empty).toContain("변경 사유 (필수)");
+    expect(empty).toContain("시장 범위를 변경하려면 사유를 입력해야 합니다.");
+    expect(empty).toContain('aria-invalid="true"');
+    expect(empty).toMatch(/<button[^>]*disabled[^>]*>다음<\/button>/);
+    expect(empty).toContain('id="geo-change-warning"');
+
+    const withReason = render(
+      createElement(LinkCandidatesModal, {
+        ctx: modalCtx(modalState({ ...base, geographyReason: "국외 시장 확대" })),
+      }),
+    );
+    expect(withReason).toContain("국외 시장 확대");
+    expect(withReason).not.toContain('aria-invalid="true"');
+    expect(withReason).not.toContain("시장 범위를 변경하려면 사유를 입력해야 합니다.");
+    expect(withReason).not.toMatch(/<button[^>]*disabled[^>]*>다음<\/button>/);
+  });
+
+  test("5. rerun candidates step: no geography select; stored and legacy both have 이전; change notice shown", () => {
     const storedHtml = render(
       createElement(LinkCandidatesModal, {
         ctx: modalCtx(
@@ -525,7 +591,8 @@ describe("link candidates modal — geography/value-chain revision (§5.2)", () 
     expect(storedHtml).not.toContain('data-testid="rerun-geography-selector"');
     expect(storedHtml).toContain("시장 범위: 국내(한국)");
     expect(storedHtml).toContain("재분석 대상 산업과 연관성이 있는 산업 후보입니다");
-    expect(storedHtml).not.toContain(">이전</button>");
+    expect(storedHtml).toContain(">이전</button>");
+    expect(storedHtml).not.toContain('data-testid="scope-change-notice"');
     expect(storedHtml.match(/type="checkbox"/g)?.length).toBe(3);
 
     const legacyHtml = render(
@@ -545,6 +612,26 @@ describe("link candidates modal — geography/value-chain revision (§5.2)", () 
     expect(legacyHtml).not.toContain('data-testid="rerun-geography-selector"');
     expect(legacyHtml).toContain(">이전</button>");
     expect(legacyHtml).toContain("재분석 시작");
+
+    const changedHtml = render(
+      createElement(LinkCandidatesModal, {
+        ctx: modalCtx(
+          modalState({
+            rerunAnalysisId: "a1",
+            storedGeography: "domestic",
+            step: "candidates",
+            marketGeography: "global",
+            geographyReason: "국외 시장 확대",
+            candidates: MODAL_CANDIDATES,
+            selected: new Set(["잠금산업"]),
+          }),
+        ),
+      }),
+    );
+    expect(changedHtml).toContain("시장 범위: 국외(세계)");
+    expect(changedHtml).toContain('data-testid="scope-change-notice"');
+    expect(changedHtml).toContain("재분석 시작 시 변경된 시장 범위(국외(세계))가 새 버전에 적용됩니다.");
+    expect(changedHtml).toContain(">이전</button>");
   });
 
   test("6. i18n: new keys exist, retired keys removed, errors + useMarketLinking contract", () => {
@@ -558,6 +645,12 @@ describe("link candidates modal — geography/value-chain revision (§5.2)", () 
     const required = [
       "stages.s1.linkCandidatesModal.geographyStepTitle",
       "stages.s1.linkCandidatesModal.legacyRerunGeographyNote",
+      "stages.s1.linkCandidatesModal.storedRerunGeographyNote",
+      "stages.s1.linkCandidatesModal.scopeChangeWarning",
+      "stages.s1.linkCandidatesModal.scopeChangeReasonLabel",
+      "stages.s1.linkCandidatesModal.scopeChangeReasonPlaceholder",
+      "stages.s1.linkCandidatesModal.scopeChangeReasonRequired",
+      "stages.s1.linkCandidatesModal.scopeChangeNotice",
       "stages.s1.linkCandidatesModal.geographyStepIndicator",
       "stages.s1.linkCandidatesModal.selectLinkedStepIndicator",
       "stages.s1.linkCandidatesModal.next",
@@ -567,6 +660,11 @@ describe("link candidates modal — geography/value-chain revision (§5.2)", () 
       "stages.s1.linkCandidatesModal.alreadyRegisteredLinkedIndustriesAre",
       "stages.s1.linkCandidatesModal.relationNotQueueable",
       "stages.s1.useMarketLinking.linkedQueuePartialFailure",
+      "stages.s1.useMarketLinking.scopeChangeReasonRequired",
+      "stages.s1.sizingCharts.total",
+      "stages.s1.sizingScenarioCharts.total",
+      "stages.s1.sizingScenarioCharts.totalMarket",
+      "stages.s1.sizingScenarioCharts.regionalShareByYearAnd",
       "errors.codes.active_analysis_geography_mismatch",
       "errors.codes.geography_confirmation_required",
       "errors.codes.anchor_cycle",
@@ -578,9 +676,22 @@ describe("link candidates modal — geography/value-chain revision (§5.2)", () 
         expect(String(v).length).toBeGreaterThan(0);
       }
     }
+    expect(lookup(ko, "stages.s1.sizingCharts.total")).toBe("총합");
+    expect(lookup(en, "stages.s1.sizingCharts.total")).toBe("Total");
+    expect(lookup(ko, "stages.s1.sizingScenarioCharts.total")).toBe("총합");
+    expect(lookup(en, "stages.s1.sizingScenarioCharts.total")).toBe("Total");
+    expect(lookup(ko, "stages.s1.sizingScenarioCharts.totalMarket")).toBe("총합 ($B)");
+    expect(lookup(en, "stages.s1.sizingScenarioCharts.totalMarket")).toBe("Total ($B)");
+    expect(lookup(ko, "stages.s1.sizingScenarioCharts.regionalShareByYearAnd")).toBe("연도별 권역 점유율 및 총합");
+    expect(lookup(en, "stages.s1.sizingScenarioCharts.regionalShareByYearAnd")).toBe(
+      "Regional share by year and total",
+    );
     for (const key of [
       "stages.s1.linkCandidatesModal.linkedIndustryPreviewValueChain",
       "stages.s1.linkCandidatesModal.theFirstAnalysisRunsFor",
+      "stages.s1.sizingCharts.global",
+      "stages.s1.sizingScenarioCharts.global",
+      "stages.s1.sizingScenarioCharts.globalTotalMarket",
     ]) {
       expect(lookup(ko, key)).toBeUndefined();
       expect(lookup(en, key)).toBeUndefined();
@@ -637,10 +748,76 @@ describe("component wiring source checks", () => {
   test("MarketReport shows the scope badge and delegates rerun wiring to children", () => {
     const src = srcOf("components/stages/market/MarketReport.tsx");
     expect(src).toContain("<GeographyBadge");
-    expect(src).toContain("legacyGeography");
+    expect(src).not.toContain("legacyGeography");
     expect(src).toContain("onRequestRerun");
     expect(srcOf("components/stages/market/SizingCharts.tsx")).toContain('data-testid="domestic-single-axis-note"');
     expect(srcOf("components/stages/market/SizingMarketTabs.tsx")).toContain("<SectionScopeBadge");
     expect(srcOf("components/stages/market/SizingAnalysisTabs.tsx")).toContain("<SectionScopeBadge");
+  });
+  test("3. region total labels use total/totalMarket keys, never the old global/globalTotalMarket keys", () => {
+    const charts = srcOf("components/stages/market/SizingCharts.tsx");
+    const scenario = srcOf("components/stages/market/SizingScenarioCharts.tsx");
+    expect(charts).toContain('t("total")');
+    expect(charts).not.toContain('t("global")');
+    expect(charts).not.toContain('t("globalTotalMarket")');
+    expect(scenario).toContain('t("total")');
+    expect(scenario).toContain('t("totalMarket")');
+    expect(scenario).not.toContain('t("global")');
+    expect(scenario).not.toContain('t("globalTotalMarket")');
+  });
+  test("4. useMarketLinking opens reruns at geography with stored preselected and no candidate fetch", () => {
+    const linking = srcOf("components/stages/market/useMarketLinking.ts");
+    const open = linking.slice(
+      linking.indexOf("async function openLinkModal("),
+      linking.indexOf("function setGeographyReason("),
+    );
+    const rerunOpen = open.slice(open.indexOf("const step = initialLinkModalStep(rerunAnalysisId"));
+    expect(rerunOpen).toContain("const step = initialLinkModalStep(rerunAnalysisId, storedGeography)");
+    expect(rerunOpen).toContain("candidatesLoaded: false");
+    expect(rerunOpen).toContain('marketGeography: storedGeography ?? ""');
+    expect(rerunOpen).not.toContain("fetchCandidates");
+    expect(rerunOpen).not.toContain("await fetchCandidates");
+    expect(linking).toContain("canProceedFromRerunGeographyStep(");
+    expect(linking).toContain("resolveRerunGeographyRequest(");
+    expect(linking).toContain("...rerunRequest.payload");
+    expect(linking).toContain("scopeChangeReasonRequired");
+    expect(linking).toContain("propagation_item_id");
+    const queue = srcOf("lib/link-analysis-queue.ts");
+    expect(queue).toContain("market_geography_change");
+    expect(queue).toContain("confirm_scope_change: true");
+    expect(queue).toContain("reason: trimmed");
+    expect(queue).toContain('mode: "declare"');
+    expect(queue).toContain('mode: "inherit"');
+    expect(queue).toContain('mode: "change"');
+  });
+  test("5. LinkCandidatesModal wires stored/legacy notes, change warning, reason and notice", () => {
+    const src = srcOf("components/stages/market/LinkCandidatesModal.tsx");
+    expect(src).toContain("storedRerunGeographyNote");
+    expect(src).toContain("legacyRerunGeographyNote");
+    expect(src).toContain("scopeChangeWarning");
+    expect(src).toContain("scopeChangeReasonLabel");
+    expect(src).toContain("scopeChangeReasonRequired");
+    expect(src).toContain("scopeChangeNotice");
+    expect(src).toContain('data-testid="rerun-geography-reason"');
+    expect(src).toContain('htmlFor="rerun-geography-reason"');
+    expect(src).toContain("canProceedFromRerunGeographyStep(");
+    expect(src).toContain("aria-required");
+    expect(src).toContain("aria-invalid");
+  });
+  test("6. all single-item rerun entry points route through onRequestRerun with no direct /rerun POST", () => {
+    for (const rel of [
+      "components/stages/market/MarketReport.tsx",
+      "components/stages/market/UniformFallbackNotice.tsx",
+      "components/stages/market/SizingGrowthTabs.tsx",
+      "components/stages/market/GrowthBannerViews.tsx",
+      "components/stages/market/PropagationPanel.tsx",
+    ]) {
+      const src = srcOf(rel);
+      expect([rel, src.includes("legacyGeography")]).toEqual([rel, false]);
+      expect([rel, /api\.post\([\s\S]{0,200}?\/rerun/.test(src)]).toEqual([rel, false]);
+      expect(src).toContain("onRequestRerun");
+    }
+    const prop = srcOf("components/stages/market/PropagationPanel.tsx");
+    expect(prop).toContain("onRequestRerun?.(analysisId, { propagationItemId: id })");
   });
 });

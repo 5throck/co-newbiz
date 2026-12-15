@@ -2,16 +2,18 @@
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 // 2026-12-15 geography/value-chain revision: modal step machine, deferred candidate
-// fetch, linked queueing for both new and rerun modes, legacy rerun geography step.
+// fetch, linked queueing for both new and rerun modes; rerun always confirms geography
+// (stored preselected, scope change requires a reason).
 import { useState, useCallback, useRef } from "react";
 import { api } from "../../../lib/api.ts";
 import type { useMarketData } from "./useMarketData.ts";
 import { useTranslations } from "next-intl";
 import {
-  canProceedFromGeographyStep,
+  canProceedFromRerunGeographyStep,
   canToggleQueueSelection,
   buildLinkedQueuePayloads,
   initialLinkModalStep,
+  resolveRerunGeographyRequest,
   type MarketGeographyValue,
 } from "../../../lib/link-analysis-queue.ts";
 import {
@@ -153,7 +155,8 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
     }
 
     const step = initialLinkModalStep(rerunAnalysisId, storedGeography);
-    const candidateStep = step === "candidates";
+    // 재분석은 항상 1단계(지리 확인)로 열고 저장 범위를 미리 선택한다. 후보 조회는
+    // 1단계 `다음` 이후까지 미룬다(D-3/D-6). 조회 실패는 storedGeography null fail-safe.
     setLinkModal({
       ...emptyLinkModal(),
       open: true,
@@ -161,19 +164,23 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
       rerunAnalysisId,
       industryId,
       step,
-      candidatesLoaded: candidateStep,
+      candidatesLoaded: false,
       storedGeography,
       propagationItemId: opts?.propagationItemId ?? null,
-      loading: candidateStep,
-      marketGeography: candidateStep ? (storedGeography ?? "") : "",
+      loading: false,
+      marketGeography: storedGeography ?? "",
     });
-    if (candidateStep) {
-      await fetchCandidates(primaryName, epoch);
-    }
+  }
+
+  function setGeographyReason(reason: string) {
+    setLinkModal((prevState) => ({ ...prevState, geographyReason: reason }));
   }
 
   function nextFromGeographyStep() {
-    if (!canProceedFromGeographyStep(linkModal.marketGeography)) return;
+    if (
+      !canProceedFromRerunGeographyStep(linkModal.marketGeography, linkModal.storedGeography, linkModal.geographyReason)
+    )
+      return;
     if (linkModal.running) return;
     const shouldFetch = !linkModal.candidatesLoaded;
     setLinkModal((prevState) => ({
@@ -186,7 +193,7 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
 
   function backToGeographyStep() {
     if (linkModal.running) return;
-    if (linkModal.rerunAnalysisId === null || linkModal.storedGeography !== null) return;
+    if (linkModal.rerunAnalysisId === null) return;
     setLinkModal((prevState) => ({ ...prevState, step: "geography" }));
   }
 
@@ -212,32 +219,45 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
 
   async function runWithSelections() {
     if (linkModal.running) return;
-    const geography = linkModal.storedGeography ?? linkModal.marketGeography;
-    if (!geography) {
+    let rerunRequest: ReturnType<typeof resolveRerunGeographyRequest> | null = null;
+    if (linkModal.rerunAnalysisId) {
+      rerunRequest = resolveRerunGeographyRequest({
+        chosen: linkModal.marketGeography,
+        stored: linkModal.storedGeography,
+        reason: linkModal.geographyReason,
+      });
+      if (!rerunRequest.ok) {
+        setError(rerunRequest.reason === "reason_required" ? t("scopeChangeReasonRequired") : ts("geography.required"));
+        return;
+      }
+    }
+    const chosenGeography = linkModal.marketGeography;
+    if (!chosenGeography) {
       setError(ts("geography.required"));
       return;
     }
+    const geography: MarketGeographyValue = chosenGeography;
     setLinkModal((prev) => ({ ...prev, running: true }));
     setError(null);
     try {
       let anchorId: string;
       let effectiveGeography: MarketGeographyValue = geography;
-      if (linkModal.rerunAnalysisId) {
-        // 재분석: 저장 범위 보유면 본문에 범위 미전송(상속), 레거시 NULL이면 명시 선언 전송(D-16)
+      if (linkModal.rerunAnalysisId && rerunRequest?.ok) {
+        // 재분석: 상속(chosen===stored) / 레거시 명시 선언 / 저장 범위 변경(사유 필수) — D-7
         const rerunRes = await api.post<{
           analysis_id: string;
           status: string;
           reused?: boolean;
           market_geography?: string | null;
         }>(`/api/market-overview/analyses/${encodeURIComponent(linkModal.rerunAnalysisId)}/rerun`, {
-          ...(linkModal.storedGeography === null ? { market_geography: geography } : {}),
+          ...rerunRequest.payload,
           ...(linkModal.propagationItemId ? { propagation_item_id: linkModal.propagationItemId } : {}),
         });
         anchorId = rerunRes.data.analysis_id;
         effectiveGeography =
           rerunRes.data.market_geography === "domestic" || rerunRes.data.market_geography === "global"
             ? rerunRes.data.market_geography
-            : geography;
+            : (linkModal.marketGeography as MarketGeographyValue);
       } else {
         const res = await api.post<{ analysis_id: string; reused?: boolean; market_geography?: string }>(
           "/api/market-overview/analyses",
@@ -304,8 +324,9 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
         setLegacyRefAction(legacyAlertState(legacyDetails, target));
         return;
       }
-      // 대상 POST 실패 — 범위 불일치 409(active_analysis_geography_mismatch) 포함.
-      // 모달 유지(2단계), running=false. 레거시 재분석이면 "이전"으로 1단계 복귀 가능.
+      // 대상 POST 실패 — 범위 불일치 409(active_analysis_geography_mismatch)·400
+      // (scope_change_requires_confirmation) 포함. 모달 유지(2단계), running=false.
+      // 모든 재분석은 "이전"으로 1단계 복귀 가능.
       setError(err instanceof Error ? err.message : tc("analysisStartFailed"));
       setLinkModal((prev) => ({ ...prev, running: false }));
     }
@@ -423,6 +444,7 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
     linkModal,
     setLinkModal,
     closeLinkModal,
+    setGeographyReason,
     nextFromGeographyStep,
     backToGeographyStep,
     toggleCandidate,

@@ -56,9 +56,6 @@ export function MarketReport({
   }, [analysisId, t]);
 
   const currentAnalysis = analysis?.id === analysisId ? analysis : null;
-  // D-17: only a NULL market_geography row is legacy; CTA actions stay unavailable
-  // until the analysis detail (and its geography field) has loaded.
-  const legacyGeography = currentAnalysis?.market_geography === null;
   const rawMatrix: unknown = currentAnalysis?.versions[0]?.payload?.matrix ?? null;
   // 균등 폴백 배너 (Amendment 2026-12-14 §11) — 서버가 읽기 시점에 계산한 서명을
   // 그대로 그린다. 매트릭스가 불완전해 렌더되지 않는 경우에도 이 사실은 말해야 하므로
@@ -100,7 +97,6 @@ export function MarketReport({
         analysisId={analysisId}
         items={currentAnalysis?.propagation ?? null}
         canAct={canWriteBusiness(me?.role)}
-        legacyGeography={legacyGeography}
         onRequestRerun={onRequestRerun}
       />
       {/* 일괄 반영 (design §6.6) — 여러 산업의 재분석을 한 번에 제출하고 산업별 진행을
@@ -123,18 +119,13 @@ export function MarketReport({
         </section>
       )}
       {analysis && matrixIncomplete && (
-        <IncompleteMatrixNotice
-          analysisId={analysisId}
-          legacyGeography={legacyGeography}
-          onRequestRerun={onRequestRerun}
-        />
+        <IncompleteMatrixNotice analysisId={analysisId} onRequestRerun={onRequestRerun} />
       )}
       {uniformFallback && (
         <UniformFallbackNotice
           finding={uniformFallback}
           analysisId={analysisId}
           canRerun={canWriteBusiness(me?.role)}
-          legacyGeography={legacyGeography}
           onRequestRerun={onRequestRerun}
         />
       )}
@@ -195,7 +186,6 @@ export function MarketReport({
             stepSummaries={stepSummaries}
             analysisId={analysisId}
             onAddLinked={onAddLinked}
-            legacyGeography={legacyGeography}
             onRequestRerun={onRequestRerun}
           />
         </>
@@ -204,60 +194,34 @@ export function MarketReport({
   );
 }
 
-/* 불완전한 매트릭스 — 크래시 대신 경고 + 재분석 (재분석은 기존 /rerun 엔드포인트, 레거시는 팝업 경유) */
+/* 불완전한 매트릭스 — 크래시 대신 경고 + 재분석. 모든 재분석은 공유 모달(지리 단계 포함)을 경유한다. */
 function IncompleteMatrixNotice({
   analysisId,
-  legacyGeography,
   onRequestRerun,
 }: {
   analysisId: string | null;
-  legacyGeography: boolean;
   onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string }) => void;
 }) {
   const t = useTranslations("stages.s1.marketReport");
   const tc = useTranslations("common");
   const { me } = useAuth();
   const canCurate = canWriteBusiness(me?.role);
-  const [started, setStarted] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   return (
     <section aria-label={t("matrixIncomplete")} className="market-section sizing-step" data-testid="incomplete-matrix">
       <p role="alert" className="font-semibold text-[color:var(--amber-fg)]">
         {t("theMatrixIsIncompleteNeeded")}
       </p>
-      {started ? (
-        <p role="status" className="text-[length:var(--fs-caption)] text-[color:var(--green-fg)]">
-          {t("startedTheListAnalysisDate")}
-        </p>
-      ) : canCurate ? (
+      {canCurate && onRequestRerun ? (
         <button
           type="button"
           className="btn-primary"
-          onClick={async () => {
-            if (!analysisId) {
-              setError(t("analysisIdNotFoundFrom"));
-              return;
-            }
-            if (legacyGeography) {
-              onRequestRerun?.(analysisId);
-              return;
-            }
-            try {
-              await api.post(`/api/market-overview/analyses/${encodeURIComponent(analysisId)}/rerun`);
-              setStarted(true);
-            } catch (e) {
-              setError(e instanceof Error ? e.message : tc("reanalyzeStartFailed"));
-            }
+          onClick={() => {
+            if (analysisId) onRequestRerun(analysisId);
           }}
         >
           {tc("reanalyze")}
         </button>
       ) : null}
-      {error && (
-        <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">
-          {error}
-        </p>
-      )}
     </section>
   );
 }
