@@ -50,7 +50,7 @@ const STAGE_ROUTES = [
   "projects/[id]/process",
 ];
 const IS_STAGE_PAGE = (f: string) =>
-  STAGE_ROUTES.some((r) => f.includes(r + "/page.tsx") || f.includes(r + "\page.tsx"));
+  STAGE_ROUTES.some((r) => f.includes(r + "/page.tsx") || f.includes(r + "\\page.tsx"));
 
 for (const file of [...walkTsxs(APP_DIR), ...walkTsxs(COMPONENT_DIR)]) {
   const src = readFileSync(file, "utf-8");
