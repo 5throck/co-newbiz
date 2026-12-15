@@ -312,6 +312,7 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
               const it = kpi.breach.items?.[i];
               const text = it ? breachText(it.code, it.params) : null;
               return (
+                // biome-ignore lint/suspicious/noArrayIndexKey: server-ordered breach reasons paired positionally with kpi.breach.items[i]
                 <li key={`${i}-${r}`} {...(text ? {} : { lang: "en" })}>
                   {text ?? r}
                 </li>

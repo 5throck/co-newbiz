@@ -182,6 +182,7 @@ function PortfolioView() {
                   <p className="mb-2">
                     <span
                       className={TIER_CLASS[tier]}
+                      role="img"
                       aria-label={t("precisionAria", { label: t(TIER_LABEL_KEY[tier]) })}
                     >
                       <span aria-hidden="true">{TIER_ICON[tier]}</span> {t(TIER_LABEL_KEY[tier])}

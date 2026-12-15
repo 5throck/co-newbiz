@@ -123,8 +123,8 @@ export function GlossaryLintPanel({ ctx }: { ctx: AdminConsoleState }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {lintQueue.undefined.map((u, i) => (
-                      <tr key={`${u.token}-${u.file}-${u.line}-${i}`}>
+                    {lintQueue.undefined.map((u) => (
+                      <tr key={`${u.token}-${u.file}-${u.line}`}>
                         <td className={MONO_CAPTION}>{u.token}</td>
                         <td className={MONO_CAPTION}>{u.file}</td>
                         <td>{u.line}</td>
@@ -415,8 +415,8 @@ export function GlossaryFormPanel({ ctx }: { ctx: AdminConsoleState }) {
             <div role="alert" className="rounded border border-[color:var(--red-fg)] p-3">
               <p className="font-semibold">⚠ {t("dupHeading")}</p>
               <ul className="mt-1 list-disc pl-5">
-                {duplicates.map((d, i) => (
-                  <li key={`${d.field}-${d.value}-${d.entryKey}-${i}`}>
+                {duplicates.map((d) => (
+                  <li key={`${d.field}-${d.value}-${d.entryKey}`}>
                     {t("dupItem", {
                       p1: fieldLabel(d.field),
                       p2: d.value,

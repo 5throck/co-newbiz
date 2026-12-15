@@ -151,16 +151,14 @@ export function GreenfieldScopePanel({
           {/* INTERIM-WORDING */}
           <p className="text-[length:var(--fs-body)]">
             {people.tabIndex !== null && onSelectTab ? (
-              <a
-                href="#dd-tab-hr"
+              <button
+                type="button"
+                className="border-0 bg-transparent p-0 text-[color:var(--accent)] underline cursor-pointer font-[inherit]"
                 data-testid="gf-people-link"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onSelectTab(people.tabIndex!);
-                }}
+                onClick={() => onSelectTab(people.tabIndex!)}
               >
                 {resolveLabelTokens(people.tabLabel, tr)} {t("judgeInTheTab")}
-              </a>
+              </button>
             ) : (
               <strong>{resolveLabelTokens(people.tabLabel, tr)}</strong>
             )}{" "}
@@ -446,7 +444,9 @@ function WorkspaceOptInDialog({
     }
   }
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx (Esc/Tab handled by useModalFocus)
     <div className="modal-backdrop" role="presentation" onKeyDown={onKeyDown} onClick={onClose}>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled on the backdrop */}
       <div
         ref={panelRef}
         className="modal-panel"

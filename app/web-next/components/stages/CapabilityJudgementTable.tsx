@@ -127,6 +127,7 @@ export function SummaryStrip({ s }: { s: AttainabilitySummary }) {
     <>
       <p
         className="m-0 mb-2 text-[length:var(--fs-caption)]"
+        role="note"
         aria-label={t("requiredCapabilitySummary")}
         data-testid="capability-summary"
       >
@@ -160,8 +161,8 @@ export function RemovedCapabilities({ removed }: { removed: RemovedCapability[] 
         {tc("countUnit")}
       </summary>
       <ul className="m-0 pl-4 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-        {removed.map((x, i) => (
-          <li key={`${x.rowId}-${i}`}>
+        {removed.map((x) => (
+          <li key={`${x.rowId}-${x.removedAt}`}>
             {x.capability} {t("required")} {levelText(x.requiredLevel, tc)} {t("held")} {levelText(x.currentLevel, tc)}
             {t("lastJudgement")}{" "}
             {x.attainability?.grade ? ATTAINABILITY_GRADE_LABEL[x.attainability.grade] : tc("unjudged")}

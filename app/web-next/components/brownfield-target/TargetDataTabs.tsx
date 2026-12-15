@@ -260,8 +260,8 @@ export function TargetSourcesTab({ ctx }: { ctx: TargetDetailViewState }) {
                 <p className="mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("noWebSources")}</p>
               ) : (
                 <ul className="sizing-note-list mb-0" style={{ fontSize: "0.88rem" }}>
-                  {companyProfile.profile.researchSources.map((s, i) => (
-                    <li key={i}>
+                  {companyProfile.profile.researchSources.map((s) => (
+                    <li key={s.url}>
                       <a href={s.url} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">
                         {s.title}
                       </a>

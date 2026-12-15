@@ -62,6 +62,7 @@ export function CompetitiveInputForm({ analysisId }: { analysisId: string }) {
             />
           </label>
           {players.map((p, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: append-only player list (no remove/reorder); index identity stays stable
             <div key={i} className="flex flex-wrap items-end gap-2 mb-1">
               <label className="text-[length:var(--fs-caption)]">
                 <span className="block mb-1">

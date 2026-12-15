@@ -254,6 +254,7 @@ function SitesView() {
           <p className="text-[length:var(--fs-caption)]">{draft.synthesis}</p>
           <ul className="sizing-note-list mt-1">
             {draft.items.map((it, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: read-only server-generated draft items (no id; never edited or reordered)
               <li key={i}>
                 <strong>[{it.area}]</strong> {it.issue}
                 <span className="block text-[color:var(--muted-fg)]">{t("checkLine", { value: it.check })}</span>

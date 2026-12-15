@@ -189,7 +189,7 @@ function HeatmapView() {
                   const cellItems = cell(likelihood, impact);
                   return (
                     <div
-                      key={idx}
+                      key={`${likelihood}-${impact}`}
                       style={{
                         minHeight: 74,
                         border: "1px solid var(--border)",

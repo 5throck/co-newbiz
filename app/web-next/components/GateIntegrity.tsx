@@ -52,6 +52,7 @@ export function ConditionsEditor({
       {value.length === 0 && <p className={`${small} ${muted} m-0 mb-2`}>{t("conditionsEditor.none")}</p>}
       <ul className="list-none p-0 m-0 grid gap-3">
         {value.map((c, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: ConditionDraft has no id; rows are index-addressed by the editor and controlled inputs keep values by position
           <li key={i} className="flex flex-wrap items-end gap-2">
             <label className={`${small} flex-1 min-w-[14rem]`}>
               <span className="block mb-1">{t("conditionsEditor.text", { n: i + 1 })}</span>

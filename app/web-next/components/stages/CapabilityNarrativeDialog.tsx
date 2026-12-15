@@ -45,7 +45,9 @@ export function CapabilityNarrativeDialog({
   if (!mounted) return null;
   const title = `${capability} ${field}`;
   return createPortal(
+    // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx (Esc/Tab handled by useModalFocus)
     <div className="modal-backdrop" onClick={onClose} role="presentation" onKeyDown={onKeyDown}>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled on the backdrop */}
       <div
         ref={panelRef}
         className="modal-panel"
@@ -74,7 +76,6 @@ export function CapabilityNarrativeDialog({
               id={areaId}
               className="sizing-new-input w-full"
               rows={8}
-              autoFocus
               maxLength={NARRATIVE_CAP}
               value={text}
               onChange={(e) => setText(e.target.value)}

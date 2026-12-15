@@ -109,6 +109,7 @@ export function EntryMarketContextStrip({ opportunityId }: { opportunityId: stri
       <p
         className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] market-section mb-2"
         data-testid="entry-market-strip"
+        role="note"
         aria-label={t("entryMarketS2Estimate")}
       >
         {t("entryMarketS2EstimateNot")}{" "}
@@ -147,6 +148,7 @@ export function EntryMarketContextStrip({ opportunityId }: { opportunityId: stri
     <p
       className="text-[length:var(--fs-caption)] market-section mb-2"
       data-testid="entry-market-strip"
+      role="note"
       aria-label={t("entryMarketS2Estimate2")}
     >
       {t("entryMarketS2Estimate3")}

@@ -59,7 +59,7 @@ export function IndustryChainGraph({ nodes, edges }: { nodes: ChainGraphNode[]; 
             <path d="M0,0 L10,5 L0,10 z" fill={ct.muted} />
           </marker>
         </defs>
-        {edges.map((e, i) => {
+        {edges.map((e) => {
           const a = pos.get(e.from);
           const b = pos.get(e.to);
           if (!a || !b) return null;
@@ -70,7 +70,7 @@ export function IndustryChainGraph({ nodes, edges }: { nodes: ChainGraphNode[]; 
           const midX = (x1 + x2) / 2;
           return (
             <path
-              key={i}
+              key={`${e.from}-${e.to}-${e.relation}-${e.hopDistance ?? ""}`}
               d={`M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`}
               fill="none"
               stroke={ct.muted}
