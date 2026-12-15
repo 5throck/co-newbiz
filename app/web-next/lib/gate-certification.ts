@@ -38,7 +38,9 @@ interface CertRow {
   confirmed_at: string | null;
 }
 
-export function certificationProblem(r: Pick<CertRow, "transferability_basis" | "transferable_on_coc" | "transferability_evidence_ref" | "confirmed_at">): string | null {
+export function certificationProblem(
+  r: Pick<CertRow, "transferability_basis" | "transferable_on_coc" | "transferability_evidence_ref" | "confirmed_at">,
+): string | null {
   if (r.transferability_basis !== "verified") return "not_verified";
   if (r.transferable_on_coc !== "yes" && r.transferable_on_coc !== "no") return "no_position";
   if (!r.transferability_evidence_ref?.trim()) return "no_evidence";

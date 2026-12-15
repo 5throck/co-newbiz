@@ -18,11 +18,16 @@ export type KsicLevel = "mid" | "sub" | "detail" | "leaf" | "other";
 /** KSIC 10th revision: 2 digits = 중분류, 3 = 소분류, 4 = 세분류, 5 = 세세분류. */
 export function ksicLevel(code: string): KsicLevel {
   switch (code.length) {
-    case 2: return "mid";
-    case 3: return "sub";
-    case 4: return "detail";
-    case 5: return "leaf";
-    default: return "other";
+    case 2:
+      return "mid";
+    case 3:
+      return "sub";
+    case 4:
+      return "detail";
+    case 5:
+      return "leaf";
+    default:
+      return "other";
   }
 }
 
@@ -56,7 +61,11 @@ export function formatSiFactor(value: number, locale: string, names?: SiMagnitud
   if (!Number.isFinite(value)) return "—";
   const ko = locale.startsWith("ko");
   if (ko && names && Math.abs(value) >= 1e4) {
-    const steps: Array<[number, string]> = [[1e12, names.jo], [1e8, names.eok], [1e4, names.man]];
+    const steps: Array<[number, string]> = [
+      [1e12, names.jo],
+      [1e8, names.eok],
+      [1e4, names.man],
+    ];
     for (const [size, name] of steps) {
       if (Math.abs(value) >= size) return `${Number((value / size).toPrecision(6)).toLocaleString("ko-KR")}${name}`;
     }

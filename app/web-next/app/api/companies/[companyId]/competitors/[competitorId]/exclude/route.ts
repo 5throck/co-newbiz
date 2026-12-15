@@ -5,10 +5,15 @@ import { getDb } from "../../../../../../../../../db/client.ts";
 import { resolveCompanySubject } from "../../../../../../../lib/company-profile-pipeline.ts";
 import { excludeCompetitor } from "../../../../../../../lib/company-competitors.ts";
 
-export async function POST(request: Request, { params }: { params: Promise<{ companyId: string; competitorId: string }> }) {
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ companyId: string; competitorId: string }> },
+) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Excluding competitors requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Excluding competitors requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { companyId, competitorId } = await params;
   const body = (await request.json().catch(() => null)) as { reason?: string } | null;

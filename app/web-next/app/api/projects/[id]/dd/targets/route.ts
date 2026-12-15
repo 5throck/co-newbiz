@@ -22,12 +22,17 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.via !== "cookie") {
-    return forbidden("session_required", "Target DD can be opened only from a logged-in human web session — agents/tokens may only propose via propose_approval.");
+    return forbidden(
+      "session_required",
+      "Target DD can be opened only from a logged-in human web session — agents/tokens may only propose via propose_approval.",
+    );
   }
   if (AGENT_KEYS.has(ctx.userId)) {
     return forbidden("agent_forbidden", "Agent identities cannot open target DD (boundaries #1/#2).");
   }
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Opening per-target DD requires the analyst role or higher." });
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "Opening per-target DD requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();

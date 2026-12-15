@@ -25,7 +25,10 @@ import {
 export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  { const denied = requireBusinessActor(auth.auth, "read"); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(auth.auth, "read");
+    if (denied) return denied;
+  }
   const { id } = await params;
   const db = getDb();
   if (!db.query("SELECT id FROM opportunity WHERE id = ?").get(id)) return notFound();
@@ -49,18 +52,38 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  { const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Recording a checklist screening requires the analyst role or higher." }); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(ctx, "write", {
+      viewerMessage: "Recording a checklist screening requires the analyst role or higher.",
+    });
+    if (denied) return denied;
+  }
   const { id } = await params;
   const db = getDb();
   if (!db.query("SELECT id FROM opportunity WHERE id = ?").get(id)) return notFound();
-  const body = (await request.json().catch(() => null)) as { checklist?: string; items?: Array<{ id: string; result: string; note?: string }> } | null;
+  const body = (await request.json().catch(() => null)) as {
+    checklist?: string;
+    items?: Array<{ id: string; result: string; note?: string }>;
+  } | null;
   try {
-    const rec = recordChecklistScreening(db, { opportunityId: id, docId: body?.checklist ?? "", items: body?.items ?? [], recordedBy: ctx.userId });
-    appendAudit(db, { actor: ctx.userId, action: "checklist_screening.record", target: `${id}:${rec.docId}:${rec.id}`, now: rec.recordedAt });
+    const rec = recordChecklistScreening(db, {
+      opportunityId: id,
+      docId: body?.checklist ?? "",
+      items: body?.items ?? [],
+      recordedBy: ctx.userId,
+    });
+    appendAudit(db, {
+      actor: ctx.userId,
+      action: "checklist_screening.record",
+      target: `${id}:${rec.docId}:${rec.id}`,
+      now: rec.recordedAt,
+    });
     return ok({ record: rec, state: checklistGateState(db, id, rec.docId) }, 201);
   } catch (err) {
     if (err instanceof ChecklistRecordError) {
-      return err.code === "agent_forbidden" ? forbidden(err.code, err.message) : badRequest("invalid_request", err.message);
+      return err.code === "agent_forbidden"
+        ? forbidden(err.code, err.message)
+        : badRequest("invalid_request", err.message);
     }
     throw err;
   }

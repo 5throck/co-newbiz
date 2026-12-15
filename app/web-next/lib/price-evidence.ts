@@ -55,7 +55,11 @@ function parseProposals(text: string): PriceProposal[] {
   } catch {
     return [];
   }
-  const list = Array.isArray(parsed) ? parsed : Array.isArray((parsed as { proposals?: unknown }).proposals) ? (parsed as { proposals: unknown[] }).proposals : [];
+  const list = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray((parsed as { proposals?: unknown }).proposals)
+      ? (parsed as { proposals: unknown[] }).proposals
+      : [];
   const out: PriceProposal[] = [];
   const seen = new Set<string>();
   for (const raw of list) {
@@ -71,7 +75,8 @@ function parseProposals(text: string): PriceProposal[] {
     if (!currency || !unit) continue;
     if (!httpUrl(sourceUrl)) continue;
     const quote = typeof r.quote === "string" ? r.quote.trim() : "";
-    const confidence = r.confidence === "high" || r.confidence === "medium" || r.confidence === "low" ? r.confidence : "low";
+    const confidence =
+      r.confidence === "high" || r.confidence === "medium" || r.confidence === "low" ? r.confidence : "low";
     const dedupeKey = `${sourceUrl}|${unitPrice}`;
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
@@ -80,7 +85,8 @@ function parseProposals(text: string): PriceProposal[] {
       currency,
       unit,
       source_url: sourceUrl,
-      source_name: typeof r.source_name === "string" && r.source_name.trim() ? r.source_name.trim() : new URL(sourceUrl).hostname,
+      source_name:
+        typeof r.source_name === "string" && r.source_name.trim() ? r.source_name.trim() : new URL(sourceUrl).hostname,
       quote,
       confidence,
     });
@@ -89,29 +95,45 @@ function parseProposals(text: string): PriceProposal[] {
 }
 
 function evidenceBlock(sources: WebSource[]): string {
-  return sources
-    .map((s, i) => `[${i + 1}] ${s.title}\nURL: ${s.url}\n본문: ${s.snippet.slice(0, 600)}`)
-    .join("\n\n");
+  return sources.map((s, i) => `[${i + 1}] ${s.title}\nURL: ${s.url}\n본문: ${s.snippet.slice(0, 600)}`).join("\n\n");
 }
 
 /** Draft price proposals from web-search evidence. PROPOSALS ONLY — the
  *  caller persists nothing; confirmation lands through the existing
  *  target-costing POST with the human as the actor. */
-export async function draftPriceEvidence(opts: { subject: string; company?: string | null }): Promise<PriceDraftResult> {
+export async function draftPriceEvidence(opts: {
+  subject: string;
+  company?: string | null;
+}): Promise<PriceDraftResult> {
   const subject = opts.company?.trim() ? `${opts.company.trim()} ${opts.subject.trim()}`.trim() : opts.subject.trim();
   const queries = priceQueries(subject);
 
   if (!isWebResearchConfigured()) {
-    return { proposals: [], queries, note: "웹검색이 구성되지 않았습니다(TAVILY_API_KEY 없음, DDG 비활성) — 가격을 수동으로 입력하세요.", source: "fallback" };
+    return {
+      proposals: [],
+      queries,
+      note: "웹검색이 구성되지 않았습니다(TAVILY_API_KEY 없음, DDG 비활성) — 가격을 수동으로 입력하세요.",
+      source: "fallback",
+    };
   }
 
   const { sources } = await researchSourcesDetailed(queries, 12);
   if (sources.length === 0) {
-    return { proposals: [], queries, note: "검색 결과가 0건입니다 — 근거 없는 가격은 생성하지 않습니다. 수동 입력 또는 다른 표현으로 재검색하세요.", source: "fallback" };
+    return {
+      proposals: [],
+      queries,
+      note: "검색 결과가 0건입니다 — 근거 없는 가격은 생성하지 않습니다. 수동 입력 또는 다른 표현으로 재검색하세요.",
+      source: "fallback",
+    };
   }
 
   if (!isLlmConfigured()) {
-    return { proposals: [], queries, note: "LLM이 구성되지 않아 검색 결과에서 가격을 추출하지 못했습니다 — 검색 결과를 확인해 수동 입력하세요.", source: "fallback" };
+    return {
+      proposals: [],
+      queries,
+      note: "LLM이 구성되지 않아 검색 결과에서 가격을 추출하지 못했습니다 — 검색 결과를 확인해 수동 입력하세요.",
+      source: "fallback",
+    };
   }
 
   const messages: LlmMessage[] = [

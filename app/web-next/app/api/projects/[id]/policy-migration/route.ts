@@ -13,7 +13,11 @@ import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/en
 import { AGENT_KEYS } from "../../../../../lib/agent-registry.generated.ts";
 import { currentPrincipal } from "../../../../../lib/mcp/principal-context.ts";
 import { evaluateProcess } from "../../../../../lib/process-flow.ts";
-import { adr0161Applicability, policyMigrationEntry, recordPolicyMigration } from "../../../../../lib/greenfield-execution.ts";
+import {
+  adr0161Applicability,
+  policyMigrationEntry,
+  recordPolicyMigration,
+} from "../../../../../lib/greenfield-execution.ts";
 
 function completedStages(id: string): string[] {
   return evaluateProcess({ type: "project", id }).completedStages.filter((s) => Number(s.slice(1)) >= 8);
@@ -29,7 +33,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   } catch (e) {
     return forbidden("insider_required", (e as Error).message);
   }
-  return ok({ applies: adr0161Applicability(id), completed_stages: completedStages(id), entry: policyMigrationEntry(id) }, 200);
+  return ok(
+    { applies: adr0161Applicability(id), completed_stages: completedStages(id), entry: policyMigrationEntry(id) },
+    200,
+  );
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -48,7 +55,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return forbidden("insider_required", (e as Error).message);
   }
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  const r = recordPolicyMigration({ projectId: id, migrationNote: body?.migration_note, completedStages: completedStages(id), actor: ctx.userId });
+  const r = recordPolicyMigration({
+    projectId: id,
+    migrationNote: body?.migration_note,
+    completedStages: completedStages(id),
+    actor: ctx.userId,
+  });
   if (!r.ok) {
     if (r.code === "invalid_request") return badRequest("invalid_request", r.message);
     if (r.code === "lead_required" || r.code === "agent_forbidden") return forbidden(r.code, r.message);

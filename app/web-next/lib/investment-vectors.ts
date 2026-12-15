@@ -4,7 +4,15 @@
 // helpers are reused; nothing is recomputed differently), so mode === the stored totals.
 // Bands are DETERMINISTIC extremes of human-confirmed assumption ranges — no sampling, no
 // draws, no probabilities (those are slice 2). Decision support only; never a gate or a cap.
-import { manualLineKrwM, manualLineNeedsConfirm, manualLineYearVector, preLaunchAmountOf, type CapabilityCostLine, type SimOverrides, capabilityYearVector } from "./capability-cost-lines.ts";
+import {
+  manualLineKrwM,
+  manualLineNeedsConfirm,
+  manualLineYearVector,
+  preLaunchAmountOf,
+  type CapabilityCostLine,
+  type SimOverrides,
+  capabilityYearVector,
+} from "./capability-cost-lines.ts";
 import { rowAnnualCostKrwM, staffingSummaryVector, type StaffingPlanEntry, type StaffingRow } from "./staffing-plan.ts";
 
 /** Loose manual-line shape (same subset the S5 summary accepts). */
@@ -23,7 +31,7 @@ export interface VectorManualLine {
 // ── Assumption ranges (ADR-0176, human-confirmed 2026-10-15) ─────────────────
 
 /** Salary base +-10% (a range shift on an analyst-entered base; never fabricated). */
-export const SALARY_RANGE = 0.10;
+export const SALARY_RANGE = 0.1;
 /** Salary increase rate +-2pp; applied only where a rate exists (entered, non-zero). */
 export const SALARY_INCREASE_RANGE_PP = 2;
 /** On-cost rate +-2pp; applied only after a person entered a rate — never fabricated. */
@@ -31,11 +39,11 @@ export const ON_COST_RANGE_PP = 2;
 /** Headcount ramp: a half-year shift (delayed for low, advanced for high, triangular weights). */
 export const RAMP_SHIFT_HALF_YEARS = 0.5;
 /** Capability closing costs +-30%. */
-export const CAPABILITY_RANGE = 0.30;
+export const CAPABILITY_RANGE = 0.3;
 /** Manual cost lines +-20%. */
-export const MANUAL_LINE_RANGE = 0.20;
+export const MANUAL_LINE_RANGE = 0.2;
 /** FX +-10% — defined but INACTIVE in slice 1: non-KRW lines are excluded from KRW totals. */
-export const FX_RANGE = 0.10;
+export const FX_RANGE = 0.1;
 
 export interface InvestmentAssumptions {
   salary: { range: number; appliesTo: "analyst-entered base only" };
@@ -140,9 +148,17 @@ const scaled = (v: number[], f: number): number[] => v.map((n) => round2(n * f))
 const hasIncreaseRate = (r: StaffingRow): boolean => r.salaryIncreaseRatePct > 0;
 
 /** Effective assumption values for the UI (override when valid, else the ADR constant). */
-export function effectiveAssumptions(overrides?: SimOverrides | null): { salaryRange: number; salaryIncreaseRangePp: number; onCostRangePp: number; rampShiftHalfYears: number; capabilityRange: number; manualLineRange: number } {
+export function effectiveAssumptions(overrides?: SimOverrides | null): {
+  salaryRange: number;
+  salaryIncreaseRangePp: number;
+  onCostRangePp: number;
+  rampShiftHalfYears: number;
+  capabilityRange: number;
+  manualLineRange: number;
+} {
   const ov = overrides ?? {};
-  const eff = (v: number | undefined, d: number): number => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : d);
+  const eff = (v: number | undefined, d: number): number =>
+    typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : d;
   return {
     salaryRange: eff(ov.salaryRange, SALARY_RANGE),
     salaryIncreaseRangePp: eff(ov.salaryIncreaseRangePp, SALARY_INCREASE_RANGE_PP),
@@ -171,7 +187,11 @@ function modeManualVector(manual: ReadonlyArray<VectorManualLine>, H: number): n
 }
 
 /** Mode capability vector: reflected lines land costKrwM on their (clamped) start year. */
-function modeCapabilityVector(capLines: ReadonlyArray<CapabilityCostLine>, H: number, reflectedKeys: ReadonlySet<string>): number[] {
+function modeCapabilityVector(
+  capLines: ReadonlyArray<CapabilityCostLine>,
+  H: number,
+  reflectedKeys: ReadonlySet<string>,
+): number[] {
   const out = Array<number>(H).fill(0);
   for (const c of capLines) {
     if (!reflectedKeys.has(c.capabilityKey)) continue;
@@ -190,21 +210,35 @@ function modeStaffingVector(staffing: StaffingPlanEntry, H: number): number[] {
 // ── Bands ────────────────────────────────────────────────────────────────────
 
 /** Capability band: ± the effective capability range on the mode vector (same years, same lines). */
-const capabilityBand = (mode: number[], range: number): { low: number[]; high: number[] } => ({ low: scaled(mode, 1 - range), high: scaled(mode, 1 + range) });
+const capabilityBand = (mode: number[], range: number): { low: number[]; high: number[] } => ({
+  low: scaled(mode, 1 - range),
+  high: scaled(mode, 1 + range),
+});
 
 /** Manual band: ± the effective manual-line range on the mode vector. */
-const manualBand = (mode: number[], range: number): { low: number[]; high: number[] } => ({ low: scaled(mode, 1 - range), high: scaled(mode, 1 + range) });
+const manualBand = (mode: number[], range: number): { low: number[]; high: number[] } => ({
+  low: scaled(mode, 1 - range),
+  high: scaled(mode, 1 + range),
+});
 
 /** Staffing annual vector under drawn factors — the SAME annual-cost formula (rowAnnualCostKrwM)
  *  the mode uses; a row without a salary or on-cost rate stays uncosted (nothing is fabricated),
  *  and the increase/on-cost pp shifts apply only where a rate exists. No ramp shift, no recruiting. */
-export function staffingAnnualVectorWithFactors(staffing: StaffingPlanEntry, H: number, salaryFactor: number, dIncreasePp: number, dOnCostPp: number): number[] {
+export function staffingAnnualVectorWithFactors(
+  staffing: StaffingPlanEntry,
+  H: number,
+  salaryFactor: number,
+  dIncreasePp: number,
+  dOnCostPp: number,
+): number[] {
   const vec = Array<number>(H).fill(0);
   for (const r of staffing.rows) {
     const perturbed: StaffingRow = {
       ...r,
       avgAnnualBaseSalaryKrwM: r.avgAnnualBaseSalaryKrwM === null ? null : r.avgAnnualBaseSalaryKrwM * salaryFactor,
-      salaryIncreaseRatePct: hasIncreaseRate(r) ? Math.max(0, r.salaryIncreaseRatePct + dIncreasePp) : r.salaryIncreaseRatePct,
+      salaryIncreaseRatePct: hasIncreaseRate(r)
+        ? Math.max(0, r.salaryIncreaseRatePct + dIncreasePp)
+        : r.salaryIncreaseRatePct,
       onCostRatePct: r.onCostRatePct === null ? null : Math.max(0, r.onCostRatePct + dOnCostPp),
     };
     for (let y = 1; y <= H; y++) {
@@ -220,10 +254,23 @@ export function staffingAnnualVectorWithFactors(staffing: StaffingPlanEntry, H: 
  * staffingAnnualVectorWithFactors; the ramp moves as a triangular half-year shift: delayed for low,
  * advanced for high. Recruiting one-offs are person-entered lumps with no defined range — unperturbed.
  */
-function staffingBand(staffing: StaffingPlanEntry, H: number, salaryRange: number, increasePp: number, onCostPp: number, w: number): { low: number[]; high: number[] } {
+function staffingBand(
+  staffing: StaffingPlanEntry,
+  H: number,
+  salaryRange: number,
+  increasePp: number,
+  onCostPp: number,
+  w: number,
+): { low: number[]; high: number[] } {
   const recruiting = staffingSummaryVector(staffing, H).recruitingByYear;
-  const low = shiftDelayHalf(staffingAnnualVectorWithFactors(staffing, H, 1 - salaryRange, -increasePp, -onCostPp), w).map((v, i) => round2(v + recruiting[i]));
-  const high = shiftAdvanceHalf(staffingAnnualVectorWithFactors(staffing, H, 1 + salaryRange, increasePp, onCostPp), w).map((v, i) => round2(v + recruiting[i]));
+  const low = shiftDelayHalf(
+    staffingAnnualVectorWithFactors(staffing, H, 1 - salaryRange, -increasePp, -onCostPp),
+    w,
+  ).map((v, i) => round2(v + recruiting[i]));
+  const high = shiftAdvanceHalf(
+    staffingAnnualVectorWithFactors(staffing, H, 1 + salaryRange, increasePp, onCostPp),
+    w,
+  ).map((v, i) => round2(v + recruiting[i]));
   return { low, high };
 }
 
@@ -238,11 +285,19 @@ export function buildInvestmentVectors(input: InvestmentVectorsInput): Investmen
   const modeManual = modeManualVector(input.manual, H);
   const modeStaffing = input.staffing ? modeStaffingVector(input.staffing, H) : Array<number>(H).fill(0);
   const ov = input.overrides ?? {};
-  const eff = (v: number | undefined, d: number): number => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : d);
+  const eff = (v: number | undefined, d: number): number =>
+    typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : d;
   const capB = capabilityBand(modeCapability, eff(ov.capabilityRange, CAPABILITY_RANGE));
   const manB = manualBand(modeManual, eff(ov.manualLineRange, MANUAL_LINE_RANGE));
   const staffB = input.staffing
-    ? staffingBand(input.staffing, H, eff(ov.salaryRange, SALARY_RANGE), eff(ov.salaryIncreaseRangePp, SALARY_INCREASE_RANGE_PP), eff(ov.onCostRangePp, ON_COST_RANGE_PP), eff(ov.rampShiftHalfYears, RAMP_SHIFT_HALF_YEARS))
+    ? staffingBand(
+        input.staffing,
+        H,
+        eff(ov.salaryRange, SALARY_RANGE),
+        eff(ov.salaryIncreaseRangePp, SALARY_INCREASE_RANGE_PP),
+        eff(ov.onCostRangePp, ON_COST_RANGE_PP),
+        eff(ov.rampShiftHalfYears, RAMP_SHIFT_HALF_YEARS),
+      )
     : { low: modeStaffing, high: modeStaffing };
   // ADR-0178 slice 1: pre-launch capex lump sums carry the manual-line range like any manual line.
   const pre = round2(preLaunchAmountOf(input.manual));

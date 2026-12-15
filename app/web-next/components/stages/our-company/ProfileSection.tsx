@@ -10,13 +10,18 @@ import { ProfileEvidencePanel } from "./ProfileEvidence.tsx";
 import type { OurCompanyStageState } from "./useOurGroups.ts";
 import { useTranslations } from "next-intl";
 
-export function ProfileSection({ ctx }: { ctx: OurCompanyStageState }) {const t = useTranslations("components.ourCompany.profileSection"); const tc = useTranslations("common");
+export function ProfileSection({ ctx }: { ctx: OurCompanyStageState }) {
+  const t = useTranslations("components.ourCompany.profileSection");
+  const tc = useTranslations("common");
   const { openMember, profiles, canAct, analyzeMember, backToList } = ctx;
   return (
-    <>{openMember && (
+    <>
+      {openMember && (
         <section aria-label={t("affiliateProfileReport")} className="market-section sizing-step">
           {/* Back navigation sits on its own line so the toolbar keeps one action + one next-stage link. */}
-          <div className="mb-2"><ListBackButton onClick={backToList} /></div>
+          <div className="mb-2">
+            <ListBackButton onClick={backToList} />
+          </div>
           <SectionToolbar
             title={t("affiliateProfileAnalysis")}
             summary={<ProfileChips profile={profiles[openMember]} />}
@@ -27,26 +32,34 @@ export function ProfileSection({ ctx }: { ctx: OurCompanyStageState }) {const t 
                     방법이 없어 평문 플랫 링크로 통일한다. 피커/리졸버가 검토/안건을
                     고른 뒤 S3 탭에서 이 계열사를 다시 고르는 2단계가 된다. */}
                 {profiles[openMember] && profiles[openMember] !== "loading" && (
-                  <Link
-                    href="/synergy"
-                    className="btn-ghost"
-                    title={t("runTheSynergyAndStrategic")}
-                  >
+                  <Link href="/synergy" className="btn-ghost" title={t("runTheSynergyAndStrategic")}>
                     {t("synergyAnalysis")}
                   </Link>
                 )}
                 {canAct && (
-                <button type="button" className="btn-ghost" disabled={profiles[openMember] === "loading"} onClick={() => analyzeMember(openMember)}>
-                  {profiles[openMember] === "loading" ? tc("analyzing") : tc("reanalyze")}
-                </button>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    disabled={profiles[openMember] === "loading"}
+                    onClick={() => analyzeMember(openMember)}
+                  >
+                    {profiles[openMember] === "loading" ? tc("analyzing") : tc("reanalyze")}
+                  </button>
                 )}
               </>
             }
           />
-          {canAct && profiles[openMember] !== "loading" && <ProfileEvidencePanel ctx={ctx} memberId={openMember} profile={profiles[openMember]} />}
-          {profiles[openMember] === "loading" && <p className="text-[length:var(--fs-body)]" role="status">{t("analysisInProgressItWill")}</p>}
+          {canAct && profiles[openMember] !== "loading" && (
+            <ProfileEvidencePanel ctx={ctx} memberId={openMember} profile={profiles[openMember]} />
+          )}
+          {profiles[openMember] === "loading" && (
+            <p className="text-[length:var(--fs-body)]" role="status">
+              {t("analysisInProgressItWill")}
+            </p>
+          )}
           <ProfileReport ctx={ctx} openMember={openMember} />
         </section>
-      )}</>
+      )}
+    </>
   );
 }

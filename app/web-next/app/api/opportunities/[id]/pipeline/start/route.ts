@@ -14,7 +14,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  { const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Pipeline starts require the analyst role or higher." }); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(ctx, "write", {
+      viewerMessage: "Pipeline starts require the analyst role or higher.",
+    });
+    if (denied) return denied;
+  }
 
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as {
@@ -24,7 +29,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const industryId = body?.industry_id?.trim();
   const companyId = body?.initiating_company_id?.trim();
   if (!industryId || !companyId) {
-    return badRequest("invalid_request", "Both industry_id and initiating_company_id are required (industry selection + affiliate decision).");
+    return badRequest(
+      "invalid_request",
+      "Both industry_id and initiating_company_id are required (industry selection + affiliate decision).",
+    );
   }
 
   const db = getDb();

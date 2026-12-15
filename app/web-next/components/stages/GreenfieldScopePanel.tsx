@@ -36,7 +36,15 @@ import {
   REPLACED_JUDGED_HELP,
 } from "../../lib/greenfield-dd-view.ts";
 
-export function GreenfieldScopePanel({ projectId, scope, domains, meUserId, canAct, onChanged, onSelectTab }: {
+export function GreenfieldScopePanel({
+  projectId,
+  scope,
+  domains,
+  meUserId,
+  canAct,
+  onChanged,
+  onSelectTab,
+}: {
   projectId: string;
   scope: GfScope;
   /** Domain tabs of the S9 payload; the judged line counts from them so numerator and denominator agree. */
@@ -46,7 +54,10 @@ export function GreenfieldScopePanel({ projectId, scope, domains, meUserId, canA
   onChanged: () => void;
   /** Selects a domain tab of the S9 payload by index (the people/organization link). */
   onSelectTab?: (index: number) => void;
-}) {const tr = useTranslations(); const t = useTranslations("stages.s9.greenfieldScope"); const tc = useTranslations("common");
+}) {
+  const tr = useTranslations();
+  const t = useTranslations("stages.s9.greenfieldScope");
+  const tc = useTranslations("common");
   const uid = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,12 +76,22 @@ export function GreenfieldScopePanel({ projectId, scope, domains, meUserId, canA
 
   // Read-only preview of the opt-in (nothing is written); only while the new workspace scope is not active.
   useEffect(() => {
-    if (!named || wsActive) { setPreview(null); return; }
+    if (!named || wsActive) {
+      setPreview(null);
+      return;
+    }
     let live = true;
-    api.get<{ preview: OptInPreviewLike }>(optBase)
-      .then((r) => { if (live) setPreview(r.data.preview); })
-      .catch(() => { if (live) setPreview(null); });
-    return () => { live = false; };
+    api
+      .get<{ preview: OptInPreviewLike }>(optBase)
+      .then((r) => {
+        if (live) setPreview(r.data.preview);
+      })
+      .catch(() => {
+        if (live) setPreview(null);
+      });
+    return () => {
+      live = false;
+    };
   }, [named, wsActive, optBase, scope.opted_in]);
 
   // The null sub-track keeps the legacy view; only an unknown-value warning would still need to show.
@@ -87,7 +108,9 @@ export function GreenfieldScopePanel({ projectId, scope, domains, meUserId, canA
 
   async function act(body: Record<string, unknown>, success: string): Promise<boolean> {
     if (busy) return false;
-    setBusy(true); setError(null); setNotice(null);
+    setBusy(true);
+    setError(null);
+    setNotice(null);
     try {
       await api.post(base, body);
       setNotice(success);
@@ -96,7 +119,13 @@ export function GreenfieldScopePanel({ projectId, scope, domains, meUserId, canA
       onChanged();
       return true;
     } catch (e) {
-      setError(scopeErrorText((e as { code?: string } | null)?.code, (e as { status?: number } | null)?.status, e instanceof Error ? e.message : ""));
+      setError(
+        scopeErrorText(
+          (e as { code?: string } | null)?.code,
+          (e as { status?: number } | null)?.status,
+          e instanceof Error ? e.message : "",
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -104,26 +133,58 @@ export function GreenfieldScopePanel({ projectId, scope, domains, meUserId, canA
   }
 
   return (
-    <section className="market-section sizing-step mb-3" aria-label={t("greenfieldScopeSummary")} data-testid="gf-scope-panel">
-      <h3 className="sizing-step-title text-[length:var(--fs-body)]">{t("scopeSummary")} {resolveLabelTokens(subTrackName(scope), tr)}</h3> {/* INTERIM-WORDING */}
-
+    <section
+      className="market-section sizing-step mb-3"
+      aria-label={t("greenfieldScopeSummary")}
+      data-testid="gf-scope-panel"
+    >
+      <h3 className="sizing-step-title text-[length:var(--fs-body)]">
+        {t("scopeSummary")} {resolveLabelTokens(subTrackName(scope), tr)}
+      </h3>{" "}
+      {/* INTERIM-WORDING */}
       {people && (
+        // biome-ignore lint/a11y/useSemanticElements: read-only summary group — a fieldset would add form-control semantics and change the panel layout
         <div role="group" aria-labelledby={`${uid}-people`} className="mb-2" data-testid="gf-people-plan">
-          <p id={`${uid}-people`} className="mb-1"><strong>{people.heading}</strong></p> {/* INTERIM-WORDING */}
+          <p id={`${uid}-people`} className="mb-1">
+            <strong>{people.heading}</strong>
+          </p>{" "}
+          {/* INTERIM-WORDING */}
           <p className="text-[length:var(--fs-body)]">
             {people.tabIndex !== null && onSelectTab ? (
-              <a href="#dd-tab-hr" data-testid="gf-people-link" onClick={(e) => { e.preventDefault(); onSelectTab(people.tabIndex!); }}>{resolveLabelTokens(people.tabLabel, tr)} {t("judgeInTheTab")}</a>
+              <a
+                href="#dd-tab-hr"
+                data-testid="gf-people-link"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onSelectTab(people.tabIndex!);
+                }}
+              >
+                {resolveLabelTokens(people.tabLabel, tr)} {t("judgeInTheTab")}
+              </a>
             ) : (
               <strong>{resolveLabelTokens(people.tabLabel, tr)}</strong>
-            )}
-            {" "}<span className="tabular-nums" data-testid="gf-people-judged">{tc("judgement")} {people.judged} / {people.judgeable}</span>
-            {people.reference && <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"> {t("referenceValueExcludedFromCompletion")}</span>} {/* INTERIM-WORDING */}
+            )}{" "}
+            <span className="tabular-nums" data-testid="gf-people-judged">
+              {tc("judgement")} {people.judged} / {people.judgeable}
+            </span>
+            {people.reference && (
+              <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                {" "}
+                {t("referenceValueExcludedFromCompletion")}
+              </span>
+            )}{" "}
+            {/* INTERIM-WORDING */}
           </p>
           {people.steps.length > 0 && (
             <ul className="text-[length:var(--fs-caption)] mt-1" data-testid="gf-people-steps">
               {people.steps.map((st) => (
                 <li key={st.step}>
-                  {st.step}{tc("stage")} {resolveLabelTokens(st.label, tr)}: <span className="status-chip status-not-started"><span aria-hidden="true">{st.icon} </span>{st.text}</span>
+                  {st.step}
+                  {tc("stage")} {resolveLabelTokens(st.label, tr)}:{" "}
+                  <span className="status-chip status-not-started">
+                    <span aria-hidden="true">{st.icon} </span>
+                    {st.text}
+                  </span>
                   {st.detail && <span className="text-[color:var(--muted-fg)]"> — {st.detail}</span>}
                 </li>
               ))}
@@ -131,61 +192,143 @@ export function GreenfieldScopePanel({ projectId, scope, domains, meUserId, canA
           )}
         </div>
       )}
-
       {warnings.length > 0 && (
         <ul role="status" className="mb-2" data-testid="gf-scope-warnings">
           {warnings.map((w) => (
-            <li key={w} className="status-chip status-amber block mb-1"><span aria-hidden="true">⚠ </span>{w}</li>
+            <li key={w} className="status-chip status-amber block mb-1">
+              <span aria-hidden="true">⚠ </span>
+              {w}
+            </li>
           ))}
         </ul>
       )}
-
-      {error && <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-2">✕ {error}</p>}
-      {notice && <p role="status" className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)] mb-2">✓ {notice}</p>}
-
+      {error && (
+        <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-2">
+          ✕ {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)] mb-2">
+          ✓ {notice}
+        </p>
+      )}
       {named && (
-        <div role="group" aria-labelledby={`${uid}-site`} className="text-[length:var(--fs-caption)] mt-1" data-testid="gf-site-required">
+        // biome-ignore lint/a11y/useSemanticElements: read-only summary group — a fieldset would add form-control semantics and change the panel layout
+        <div
+          role="group"
+          aria-labelledby={`${uid}-site`}
+          className="text-[length:var(--fs-caption)] mt-1"
+          data-testid="gf-site-required"
+        >
           <p id={`${uid}-site`} className="mb-1">
-            <span className={`status-chip ${site.kind === "confirmed" ? "status-green" : site.kind === "unconfirmed" ? "status-info" : "status-not-started"}`}>
+            <span
+              className={`status-chip ${site.kind === "confirmed" ? "status-green" : site.kind === "unconfirmed" ? "status-info" : "status-not-started"}`}
+            >
               <span aria-hidden="true">{site.icon} </span>
               {site.kind === "confirmed" || site.kind === "default" ? t("siteP1", { p1: site.text }) : site.text}
             </span>
           </p>
           {site.kind === "unconfirmed" && notes.length > 0 && (
             <ul role="note" className="mb-1 text-[color:var(--muted-fg)]" data-testid="gf-scope-notes">
-              {notes.map((n) => <li key={n}><span aria-hidden="true">ⓘ </span>{n}</li>)}
+              {notes.map((n) => (
+                <li key={n}>
+                  <span aria-hidden="true">ⓘ </span>
+                  {n}
+                </li>
+              ))}
             </ul>
           )}
 
           {canAct ? (
-            <details open={siteOpen} onToggle={(e) => setSiteOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="gf-site-disclosure">
-              <summary className="cursor-pointer" style={{ minHeight: "2.75rem" }}>{siteDisclosureLabel(site.kind)}</summary>
+            <details
+              open={siteOpen}
+              onToggle={(e) => setSiteOpen((e.currentTarget as HTMLDetailsElement).open)}
+              data-testid="gf-site-disclosure"
+            >
+              <summary className="cursor-pointer" style={{ minHeight: "2.75rem" }}>
+                {siteDisclosureLabel(site.kind)}
+              </summary>
               <form
-                aria-label={t("checkSiteRequirement")} /* INTERIM-WORDING: success notice says the confirmation applies immediately */
-                onSubmit={(e) => { e.preventDefault(); setTouched(true); if (!siteProblem) void act({ action: "confirm_site_required", site_required: value, rationale: rationale.trim() }, t("siteRequirementCheckRecordedApplied")).then((ok) => { if (ok) { setValue(null); setRationale(""); } }); }}
+                aria-label={t(
+                  "checkSiteRequirement",
+                )} /* INTERIM-WORDING: success notice says the confirmation applies immediately */
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setTouched(true);
+                  if (!siteProblem)
+                    void act(
+                      { action: "confirm_site_required", site_required: value, rationale: rationale.trim() },
+                      t("siteRequirementCheckRecordedApplied"),
+                    ).then((ok) => {
+                      if (ok) {
+                        setValue(null);
+                        setRationale("");
+                      }
+                    });
+                }}
               >
                 <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-                  <legend className="text-[length:var(--fs-caption)] font-semibold mb-1">{t("doesThisPlanNeedA")}</legend>
+                  <legend className="text-[length:var(--fs-caption)] font-semibold mb-1">
+                    {t("doesThisPlanNeedA")}
+                  </legend>
                   <div role="radiogroup" className="flex flex-wrap gap-3 text-[length:var(--fs-caption)]">
                     <label className="flex items-center gap-1" style={{ minHeight: "2.75rem" }}>
-                      <input type="radio" name={`${uid}-site-value`} checked={value === true} onChange={() => setValue(true)} /> {t("neededSiteStageApplies")}
+                      <input
+                        type="radio"
+                        name={`${uid}-site-value`}
+                        checked={value === true}
+                        onChange={() => setValue(true)}
+                      />{" "}
+                      {t("neededSiteStageApplies")}
                     </label>
                     <label className="flex items-center gap-1" style={{ minHeight: "2.75rem" }}>
-                      <input type="radio" name={`${uid}-site-value`} checked={value === false} onChange={() => setValue(false)} /> {t("notNeededSiteStageExcluded")}
+                      <input
+                        type="radio"
+                        name={`${uid}-site-value`}
+                        checked={value === false}
+                        onChange={() => setValue(false)}
+                      />{" "}
+                      {t("notNeededSiteStageExcluded")}
                     </label>
                   </div>
                 </fieldset>
                 <div className="flex flex-wrap items-end gap-2 mt-1 text-[length:var(--fs-caption)]">
-                  <label htmlFor={`${uid}-why`}>{t("confirmationEvidenceRequired")}
-                    <input id={`${uid}-why`} className="sizing-new-input ml-1" style={{ minWidth: "16rem" }} value={rationale} aria-invalid={touched && !rationale.trim()} onChange={(e) => setRationale(e.target.value)} />
+                  <label htmlFor={`${uid}-why`}>
+                    {t("confirmationEvidenceRequired")}
+                    <input
+                      id={`${uid}-why`}
+                      className="sizing-new-input ml-1"
+                      style={{ minWidth: "16rem" }}
+                      value={rationale}
+                      aria-invalid={touched && !rationale.trim()}
+                      onChange={(e) => setRationale(e.target.value)}
+                    />
                   </label>
-                  <button type="submit" className="btn-ghost btn-sm" disabled={busy || siteMissing.length > 0} aria-describedby={`${uid}-missing`}>{t("checkSiteRequirement2")}</button>
+                  <button
+                    type="submit"
+                    className="btn-ghost btn-sm"
+                    disabled={busy || siteMissing.length > 0}
+                    aria-describedby={`${uid}-missing`}
+                  >
+                    {t("checkSiteRequirement2")}
+                  </button>
                 </div>
-                <p id={`${uid}-missing`} role="note" className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1">
+                <p
+                  id={`${uid}-missing`}
+                  role="note"
+                  className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1"
+                >
                   {t("onlyAPersonCanConfirm")} {/* INTERIM-WORDING */}
-                  {siteMissing.length > 0 ? t("enterTheseBeforeUsingThe", { p1: siteMissing.join(", ") }) : t("inputCompletePressTheConfirm")} {/* INTERIM-WORDING */}
+                  {siteMissing.length > 0
+                    ? t("enterTheseBeforeUsingThe", { p1: siteMissing.join(", ") })
+                    : t("inputCompletePressTheConfirm")}{" "}
+                  {/* INTERIM-WORDING */}
                 </p>
-                {touched && siteProblem && <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mt-1">✕ {siteProblem}</p>}
+                {touched && siteProblem && (
+                  <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mt-1">
+                    ✕ {siteProblem}
+                  </p>
+                )}
               </form>
             </details>
           ) : (
@@ -193,52 +336,69 @@ export function GreenfieldScopePanel({ projectId, scope, domains, meUserId, canA
           )}
         </div>
       )}
-
       {outSteps.length > 0 && (
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-2" data-testid="gf-out-of-scope">
-          <strong>{t("steps")}</strong>{" "} {/* INTERIM-WORDING */}
-          {outSteps.map((s) => t("stepP1P2", { p1: s.step, p2: resolveLabelTokens(s.label, tr) })).join(", ")} {t("theReasonIsVisibleIn")}
+          <strong>{t("steps")}</strong> {/* INTERIM-WORDING */}
+          {outSteps.map((s) => t("stepP1P2", { p1: s.step, p2: resolveLabelTokens(s.label, tr) })).join(", ")}{" "}
+          {t("theReasonIsVisibleIn")}
         </p>
       )}
-
       {line && (
         <p className="mt-2 text-[length:var(--fs-body)]" data-testid="gf-judged-line">
           <span role="status" aria-live="polite" aria-atomic="true">
             <strong className="tabular-nums">{line.text}</strong>
-            <span className="ml-3">{t("requiredCriteriaNotMet")} <span className="tabular-nums">{line.mandatoryUnmet}</span>{tc("countUnit")}</span> {/* INTERIM-WORDING */}
-            <span className="ml-3">{t("excludedByTrackRule")} <span className="tabular-nums">{line.excluded}</span>{tc("countUnit")}</span> {/* INTERIM-WORDING */}
+            <span className="ml-3">
+              {t("requiredCriteriaNotMet")} <span className="tabular-nums">{line.mandatoryUnmet}</span>
+              {tc("countUnit")}
+            </span>{" "}
+            {/* INTERIM-WORDING */}
+            <span className="ml-3">
+              {t("excludedByTrackRule")} <span className="tabular-nums">{line.excluded}</span>
+              {tc("countUnit")}
+            </span>{" "}
+            {/* INTERIM-WORDING */}
             <span className="sr-only">{countAnnouncement(line)}</span>
           </span>
           {line.replacedCount > 0 && (
-            <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" data-testid="gf-replaced-help">{REPLACED_JUDGED_HELP}</span>
+            <span
+              className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+              data-testid="gf-replaced-help"
+            >
+              {REPLACED_JUDGED_HELP}
+            </span>
           )}
           {line.extra && (
             <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-              {t("additionalChecklistJudgementRBd")} {line.extra.judged} / {line.extra.judgeable} {t("countedSeparatelyFromTheRow")} {/* INTERIM-WORDING */}
+              {t("additionalChecklistJudgementRBd")} {line.extra.judged} / {line.extra.judgeable}{" "}
+              {t("countedSeparatelyFromTheRow")} {/* INTERIM-WORDING */}
             </span>
           )}
         </p>
       )}
-
       {named && !wsActive && canOfferWorkspaceOptIn(preview) && (
         <div className="mt-3" data-testid="gf-optin">
           <p className="text-[length:var(--fs-caption)] mb-1">
             {t("thisProjectStartedBeforeThe")} {/* INTERIM-WORDING */}
           </p>
           {canAct ? (
-            <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setOptOpen(true)}>{t("preview")}</button>
+            <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setOptOpen(true)}>
+              {t("preview")}
+            </button>
           ) : (
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("onlyAPersonWithThe2")}</p>
           )}
         </div>
       )}
-
       {optOpen && preview && (
         <WorkspaceOptInDialog
           preview={preview}
           optBase={optBase}
           onClose={() => setOptOpen(false)}
-          onDone={() => { setOptOpen(false); setNotice(t("switchedToTheNewWork")); onChanged(); }}
+          onDone={() => {
+            setOptOpen(false);
+            setNotice(t("switchedToTheNewWork"));
+            onChanged();
+          }}
         />
       )}
     </section>
@@ -246,12 +406,19 @@ export function GreenfieldScopePanel({ projectId, scope, domains, meUserId, canA
 }
 
 /** Opt-in dialog: shows the server preview (before / after), then a required migration_note. A person confirms; nothing is written before. */
-function WorkspaceOptInDialog({ preview, optBase, onClose, onDone }: {
+function WorkspaceOptInDialog({
+  preview,
+  optBase,
+  onClose,
+  onDone,
+}: {
   preview: OptInPreviewLike;
   optBase: string;
   onClose: () => void;
   onDone: () => void;
-}) {const t = useTranslations("stages.s9.greenfieldScope"); const tc = useTranslations("common");
+}) {
+  const t = useTranslations("stages.s9.greenfieldScope");
+  const tc = useTranslations("common");
   const { panelRef, onKeyDown } = useModalFocus(onClose);
   const [note, setNote] = useState("");
   const [touched, setTouched] = useState(false);
@@ -261,25 +428,49 @@ function WorkspaceOptInDialog({ preview, optBase, onClose, onDone }: {
   async function submit() {
     setTouched(true);
     if (problem || saving) return;
-    setSaving(true); setError(null);
+    setSaving(true);
+    setError(null);
     try {
       await api.post(optBase, { migration_note: note.trim() });
       onDone();
     } catch (e) {
-      setError(scopeErrorText((e as { code?: string } | null)?.code, (e as { status?: number } | null)?.status, e instanceof Error ? e.message : ""));
+      setError(
+        scopeErrorText(
+          (e as { code?: string } | null)?.code,
+          (e as { status?: number } | null)?.status,
+          e instanceof Error ? e.message : "",
+        ),
+      );
     } finally {
       setSaving(false);
     }
   }
   return (
     <div className="modal-backdrop" role="presentation" onKeyDown={onKeyDown} onClick={onClose}>
-      <div ref={panelRef} className="modal-panel" role="dialog" aria-modal="true" aria-labelledby="gf-optin-title" style={{ maxWidth: "40rem", width: "100%", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
-        <h3 id="gf-optin-title" className="text-[1rem] font-semibold mb-1">{t("switchToTheNewWork")}</h3> {/* INTERIM-WORDING */}
-        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{t("theFollowingIsAPreview")}</p>
+      <div
+        ref={panelRef}
+        className="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="gf-optin-title"
+        style={{ maxWidth: "40rem", width: "100%", overflowY: "auto" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 id="gf-optin-title" className="text-[1rem] font-semibold mb-1">
+          {t("switchToTheNewWork")}
+        </h3>{" "}
+        {/* INTERIM-WORDING */}
+        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
+          {t("theFollowingIsAPreview")}
+        </p>
         <ul className="sizing-note-list mb-3" data-testid="gf-optin-preview">
-          {optInPreviewLines(preview).map((l) => <li key={l}>{l}</li>)}
+          {optInPreviewLines(preview).map((l) => (
+            <li key={l}>{l}</li>
+          ))}
         </ul>
-        <label className="text-[length:var(--fs-caption)] block" htmlFor="gf-optin-note">{t("transitionReasonRequired")}</label>
+        <label className="text-[length:var(--fs-caption)] block" htmlFor="gf-optin-note">
+          {t("transitionReasonRequired")}
+        </label>
         <textarea
           id="gf-optin-note"
           className="sizing-new-input mt-1 w-full"
@@ -292,12 +483,21 @@ function WorkspaceOptInDialog({ preview, optBase, onClose, onDone }: {
           aria-describedby="gf-optin-error"
           onChange={(e) => setNote(e.target.value)}
         />
-        <p id="gf-optin-error" role="alert" aria-live="assertive" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mt-1 min-h-[1.25rem]">
+        <p
+          id="gf-optin-error"
+          role="alert"
+          aria-live="assertive"
+          className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mt-1 min-h-[1.25rem]"
+        >
           {error ? `✕ ${error}` : touched && problem ? `✕ ${problem}` : ""}
         </p>
         <div className="flex flex-wrap items-center justify-end gap-2 mt-2">
-          <button type="button" className="btn-ghost btn-sm" onClick={onClose}>{tc("cancel")}</button>
-          <button type="button" className="btn-premium btn-sm" disabled={saving} onClick={() => void submit()}>{saving ? tc("recording") : t("transitionRecord")}</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={onClose}>
+            {tc("cancel")}
+          </button>
+          <button type="button" className="btn-premium btn-sm" disabled={saving} onClick={() => void submit()}>
+            {saving ? tc("recording") : t("transitionRecord")}
+          </button>
         </div>
       </div>
     </div>

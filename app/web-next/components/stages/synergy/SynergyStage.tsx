@@ -18,11 +18,34 @@ import { NewSynergyForm } from "./NewSynergyForm.tsx";
 import { SynergyResult } from "./SynergyResult.tsx";
 import { useTranslations } from "next-intl";
 
-export function SynergyStage(props0: { opportunityId?: string; analysisId?: string; embedded?: boolean; noSourceOpportunity?: boolean }) {const t = useTranslations("stages.s3.synergyStage"); const tc = useTranslations("common");
+export function SynergyStage(props0: {
+  opportunityId?: string;
+  analysisId?: string;
+  embedded?: boolean;
+  noSourceOpportunity?: boolean;
+}) {
+  const t = useTranslations("stages.s3.synergyStage");
+  const tc = useTranslations("common");
   const h0 = useSynergyList(props0);
   const ctx = { ...h0 };
-  const { confirmDialog, error, opportunityId, selected, detail, tab, setTab, backToList, rerun, refreshDetail, canCurate, showNewForm, setShowNewForm, targetSel, creating, createAnalysis } = ctx;
-
+  const {
+    confirmDialog,
+    error,
+    opportunityId,
+    selected,
+    detail,
+    tab,
+    setTab,
+    backToList,
+    rerun,
+    refreshDetail,
+    canCurate,
+    showNewForm,
+    setShowNewForm,
+    targetSel,
+    creating,
+    createAnalysis,
+  } = ctx;
 
   // ── 상세 (회사 선택 시) ──
   if (selected) {
@@ -45,15 +68,37 @@ export function SynergyStage(props0: { opportunityId?: string; analysisId?: stri
     <>
       {confirmDialog}
       {!canCurate ? (
-        <PrimaryAction label={t("runSynergyAnalysis")} disabled disabledReason={t("synergyAnalysisRequiresTheAnalyst")} />
+        <PrimaryAction
+          label={t("runSynergyAnalysis")}
+          disabled
+          disabledReason={t("synergyAnalysisRequiresTheAnalyst")}
+        />
       ) : !showNewForm || !targetSel ? (
-        <PrimaryAction inline label={t("newSynergyEvaluationInput")} onClick={() => { setShowNewForm(true); setTimeout(() => document.querySelector(".sizing-new-form")?.scrollIntoView({ block: "center" }), 0); }} />
+        <PrimaryAction
+          inline
+          label={t("newSynergyEvaluationInput")}
+          onClick={() => {
+            setShowNewForm(true);
+            setTimeout(() => document.querySelector(".sizing-new-form")?.scrollIntoView({ block: "center" }), 0);
+          }}
+        />
       ) : (
-        <PrimaryAction label={creating ? tc("analysisStarting") : t("runSynergyAnalysis2")} disabled={creating} disabledReason={t("startingTheAnalysis")} onClick={() => void createAnalysis()} />
+        <PrimaryAction
+          label={creating ? tc("analysisStarting") : t("runSynergyAnalysis2")}
+          disabled={creating}
+          disabledReason={t("startingTheAnalysis")}
+          onClick={() => void createAnalysis()}
+        />
       )}
 
-      {error && <p role="alert" className="text-[color:var(--red-fg)]">{error}</p>}
-      {opportunityId && <ReviewBuckets entityType="opportunity" entityId={opportunityId} artifacts={stageArtifactTabs("S3")} />}
+      {error && (
+        <p role="alert" className="text-[color:var(--red-fg)]">
+          {error}
+        </p>
+      )}
+      {opportunityId && (
+        <ReviewBuckets entityType="opportunity" entityId={opportunityId} artifacts={stageArtifactTabs("S3")} />
+      )}
 
       <SynergyListSection ctx={ctx} />
 

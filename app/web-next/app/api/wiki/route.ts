@@ -10,9 +10,5 @@ export async function GET(request: Request) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const pages = listWikiPages();
-  return ok(
-    { pages, groups: getWikiSidebarGroups(), footer: getWikiFooter() },
-    200,
-    { count: pages.length },
-  );
+  return ok({ pages, groups: getWikiSidebarGroups(), footer: getWikiFooter() }, 200, { count: pages.length });
 }

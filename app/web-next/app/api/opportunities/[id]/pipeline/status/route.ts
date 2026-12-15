@@ -8,7 +8,11 @@
 // lib/pipeline.ts). Deny-by-default mirrors the opportunity read routes: no
 // opportunity row → 404, unauthenticated → 401.
 import { getDb } from "../../../../../../../../db/client.ts";
-import { maybeReopenStaleS12, pauseLinkFor, type PipelineRunRow } from "../../../../../../../../app/web-next/lib/pipeline.ts";
+import {
+  maybeReopenStaleS12,
+  pauseLinkFor,
+  type PipelineRunRow,
+} from "../../../../../../../../app/web-next/lib/pipeline.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { notFound, ok } from "../../../../../../lib/envelope.ts";
 import { route } from "../../../../../../lib/route.ts";
@@ -16,10 +20,15 @@ import { route } from "../../../../../../lib/route.ts";
 export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  { const denied = requireBusinessActor(auth.auth, "read"); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(auth.auth, "read");
+    if (denied) return denied;
+  }
   const { id } = await params;
   const db = getDb();
-  const opp = db.query("SELECT id, project_id FROM opportunity WHERE id = ?").get(id) as { id: string; project_id: string | null } | undefined;
+  const opp = db.query("SELECT id, project_id FROM opportunity WHERE id = ?").get(id) as
+    | { id: string; project_id: string | null }
+    | undefined;
   if (!opp) return notFound();
 
   // Latest run across both segments; an active (running/paused) segment wins

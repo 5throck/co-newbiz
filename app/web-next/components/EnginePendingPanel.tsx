@@ -3,13 +3,7 @@
 // Honest placeholder for analysis views that depend on the valuation/model
 // engine, which does not exist yet. Renders an explicit "arrives with the
 // engine" note — never fabricated data or a silent empty state.
-export function EnginePendingPanel({
-  title,
-  note,
-}: {
-  title: string;
-  note: string;
-}) {
+export function EnginePendingPanel({ title, note }: { title: string; note: string }) {
   return (
     <section aria-label={title} className="mt-6">
       <h4 className="font-semibold mb-2">{title}</h4>

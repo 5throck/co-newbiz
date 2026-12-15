@@ -42,7 +42,7 @@ export async function GET(request: Request) {
       const idMatch = f.match(/^(\d{4})-/);
       const id = idMatch ? `ADR-${idMatch[1]}` : f;
       const titleMatch = raw.match(/^#\s+ADR-\d+:\s*(.+)$/m);
-            return {
+      return {
         id,
         title: titleMatch ? titleMatch[1].trim() : f,
         status: parseAdrStatus(raw) ?? "Unknown",

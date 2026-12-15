@@ -40,8 +40,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!project) return notFound();
   // visibleProject's row carries only id/project_no — origin comes straight
   // from md_project (0063 column, origin∈{internal,joint} applies per ADR-0047).
-  const origin = (getDb().query("SELECT origin FROM md_project WHERE id = ?").get(id) as { origin: string | null })
-    ?.origin ?? null;
+  const origin =
+    (getDb().query("SELECT origin FROM md_project WHERE id = ?").get(id) as { origin: string | null })?.origin ?? null;
   const steps = listEstablishmentSteps(id);
   const progress = establishmentProgress(id);
   const modeState = getEstablishmentModeState(id);
@@ -75,23 +75,33 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "Updating establishment-execution records requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden("role_required", "Updating establishment-execution records requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
-    step_no?: number; status?: string; origin?: string;
-    checklist_item?: string; evidence_url?: string; note?: string; assignee_user_id?: string | null;
+    step_no?: number;
+    status?: string;
+    origin?: string;
+    checklist_item?: string;
+    evidence_url?: string;
+    note?: string;
+    assignee_user_id?: string | null;
     /** ADR-0167 — optional statement of the active mode; it can never SET it (409 mode_mismatch). */
     mode?: string;
   } | null;
   // Completing a step is a human act (boundary #2). Enforced here, not only at
   // the MCP in-process port: a bearer token reaches this route directly.
   if (body?.status === "done") {
-    const denied = humanOnlyDenied(ctx, "설립 실행 단계 완료 처리는 사람만 할 수 있습니다 (boundary #2) — 에이전트는 진행 중·중단·에스컬레이션만 기록합니다.");
+    const denied = humanOnlyDenied(
+      ctx,
+      "설립 실행 단계 완료 처리는 사람만 할 수 있습니다 (boundary #2) — 에이전트는 진행 중·중단·에스컬레이션만 기록합니다.",
+    );
     if (denied) return denied;
   }
   const stepNo = Number(body?.step_no);
-  if (!Number.isInteger(stepNo) || stepNo < 1 || stepNo > 5) return badRequest("invalid_request", "step_no must be a number between 1 and 5.");
+  if (!Number.isInteger(stepNo) || stepNo < 1 || stepNo > 5)
+    return badRequest("invalid_request", "step_no must be a number between 1 and 5.");
   const status = body?.status;
   if (!status || !CHANGEABLE.includes(status as (typeof CHANGEABLE)[number])) {
     return badRequest("invalid_request", `status must be one of: ${CHANGEABLE.join(" | ")}.`);
@@ -101,7 +111,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     return badRequest("invalid_request", "origin must be one of: internal | joint (ADR-0047).");
   }
   for (const f of ["evidence_url", "note", "checklist_item"] as const) {
-    if (body?.[f] != null && typeof body[f] !== "string") return badRequest("invalid_request", `${f} must be a string.`);
+    if (body?.[f] != null && typeof body[f] !== "string")
+      return badRequest("invalid_request", `${f} must be a string.`);
   }
   if ((body?.note?.length ?? 0) > 2000) return badRequest("invalid_request", "note must be at most 2,000 characters.");
   if (body?.mode != null && !(ESTABLISHMENT_MODES as readonly string[]).includes(body.mode)) {
@@ -132,9 +143,15 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const progress = establishmentProgress(id);
   return ok(
     {
-      id: result.id, step_no: result.step_no, status: result.status, title: result.title,
-      step_done: result.step_done, assignee_user_id: result.assignee_user_id, updated_at: result.updated_at,
-      complete: progress.complete, progress: `${progress.done}/5`,
+      id: result.id,
+      step_no: result.step_no,
+      status: result.status,
+      title: result.title,
+      step_done: result.step_done,
+      assignee_user_id: result.assignee_user_id,
+      updated_at: result.updated_at,
+      complete: progress.complete,
+      progress: `${progress.done}/5`,
     },
     200,
   );

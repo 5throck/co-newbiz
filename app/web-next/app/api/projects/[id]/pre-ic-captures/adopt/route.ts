@@ -22,7 +22,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(ctx.userId)) {
-    return forbidden("human_only", "Only a human can adopt captures into the execution baseline (boundary #2) — agents may only draft.");
+    return forbidden(
+      "human_only",
+      "Only a human can adopt captures into the execution baseline (boundary #2) — agents may only draft.",
+    );
   }
   const denied = requireBusinessActor(ctx, "write");
   if (denied) return denied;

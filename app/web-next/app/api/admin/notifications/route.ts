@@ -37,7 +37,10 @@ function normalizeBound(value: string, kind: "from" | "to"): string | null {
 
 /** Escape LIKE wildcards so a user-supplied % or _ matches literally, then bound the needle length. */
 function likeNeedle(q: string): string {
-  return q.trim().slice(0, Q_MAX_CHARS).replace(/[\\%_]/g, (c) => `\\${c}`);
+  return q
+    .trim()
+    .slice(0, Q_MAX_CHARS)
+    .replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
 export async function GET(request: Request) {
@@ -119,16 +122,16 @@ export async function GET(request: Request) {
   if (q && q.trim() !== "") {
     const needle = likeNeedle(q);
     // Bounded excerpt: payload heads are searched, not whole blobs (§13.5 "payload excerpt").
-    where.push("(n.title LIKE '%' || ? || '%' ESCAPE '\\' OR substr(n.payload, 1, 500) LIKE '%' || ? || '%' ESCAPE '\\')");
+    where.push(
+      "(n.title LIKE '%' || ? || '%' ESCAPE '\\' OR substr(n.payload, 1, 500) LIKE '%' || ? || '%' ESCAPE '\\')",
+    );
     values.push(needle, needle);
   }
 
   const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
   const db = getDb();
 
-  const total = (
-    db.query(`SELECT COUNT(*) AS c FROM notification n ${whereSql}`).get(...values) as { c: number }
-  ).c;
+  const total = (db.query(`SELECT COUNT(*) AS c FROM notification n ${whereSql}`).get(...values) as { c: number }).c;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const rows = db
     .query(
@@ -167,7 +170,9 @@ export async function GET(request: Request) {
     for (const c of counts) {
       const perRow = delivery[c.notification_id];
       if (!perRow) continue;
-      (perRow[c.channel] ??= {})[c.status] = c.c;
+      const channelCounts = perRow[c.channel] ?? {};
+      perRow[c.channel] = channelCounts;
+      channelCounts[c.status] = c.c;
     }
   }
 

@@ -11,7 +11,12 @@ const jsonOrNull = (v: unknown): string | null | undefined => {
   if (v === null || (typeof v === "string" && v.trim() === "")) return null;
   if (typeof v === "object") return JSON.stringify(v);
   if (typeof v === "string") {
-    try { JSON.parse(v); return v; } catch { return JSON.stringify(v); }
+    try {
+      JSON.parse(v);
+      return v;
+    } catch {
+      return JSON.stringify(v);
+    }
   }
   return JSON.stringify(v);
 };
@@ -20,17 +25,22 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "Updating JV terms requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden("role_required", "Updating JV terms requires the analyst role or higher.");
   const { id, termId } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const db = getDb();
-  const existing = db
-    .query("SELECT id FROM jv_term WHERE id = ? AND project_id = ?")
-    .get(termId, id) as { id: string } | undefined;
+  const existing = db.query("SELECT id FROM jv_term WHERE id = ? AND project_id = ?").get(termId, id) as
+    | { id: string }
+    | undefined;
   if (!existing) return notFound();
   const body = (await request.json().catch(() => null)) as {
-    equity_split?: string | null; governance?: unknown; veto_matters?: string | null;
-    contribution?: unknown; exit_clause?: string | null; deadlock_mechanism?: string | null;
+    equity_split?: string | null;
+    governance?: unknown;
+    veto_matters?: string | null;
+    contribution?: unknown;
+    exit_clause?: string | null;
+    deadlock_mechanism?: string | null;
     non_compete_scope?: string | null;
   } | null;
   const now = new Date().toISOString();
@@ -59,20 +69,23 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
   return ok(db.query("SELECT * FROM jv_term WHERE id = ?").get(termId), 200);
 });
 
-export const DELETE = route(async (request: Request, { params }: { params: Promise<{ id: string; termId: string }> }) => {
-  const auth = authenticate(request);
-  if (!auth.ok) return auth.response;
-  const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "Deleting JV terms requires the analyst role or higher.");
-  const { id, termId } = await params;
-  if (!visibleProject(ctx, id)) return notFound();
-  const db = getDb();
-  const existing = db
-    .query("SELECT id FROM jv_term WHERE id = ? AND project_id = ?")
-    .get(termId, id) as { id: string } | undefined;
-  if (!existing) return notFound();
-  const now = new Date().toISOString();
-  db.run("DELETE FROM jv_term WHERE id = ?", [termId]);
-  appendAudit(db, { actor: ctx.userId, action: "jv_term.delete", target: `${id}:${termId}`, now });
-  return ok({ deleted: termId }, 200);
-});
+export const DELETE = route(
+  async (request: Request, { params }: { params: Promise<{ id: string; termId: string }> }) => {
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    const ctx = auth.auth;
+    if (ctx.role === "viewer")
+      return forbidden("role_required", "Deleting JV terms requires the analyst role or higher.");
+    const { id, termId } = await params;
+    if (!visibleProject(ctx, id)) return notFound();
+    const db = getDb();
+    const existing = db.query("SELECT id FROM jv_term WHERE id = ? AND project_id = ?").get(termId, id) as
+      | { id: string }
+      | undefined;
+    if (!existing) return notFound();
+    const now = new Date().toISOString();
+    db.run("DELETE FROM jv_term WHERE id = ?", [termId]);
+    appendAudit(db, { actor: ctx.userId, action: "jv_term.delete", target: `${id}:${termId}`, now });
+    return ok({ deleted: termId }, 200);
+  },
+);

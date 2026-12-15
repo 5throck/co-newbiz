@@ -17,19 +17,30 @@ import {
   type I18nText,
 } from "../../lib/execution-baseline-view.ts";
 
-export function BaselineConfirmDialog({ findings, busy, onCancel, onConfirm }: {
+export function BaselineConfirmDialog({
+  findings,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
   /** Open findings (already de-duplicated by code). */
   findings: Finding[];
   busy: boolean;
   onCancel: () => void;
   onConfirm: (acknowledged: AcknowledgedFinding[]) => void;
-}) {const t = useTranslations("stages.s11.baselineConfirm"); const tc = useTranslations("common"); const tr = useTranslations();
+}) {
+  const t = useTranslations("stages.s11.baselineConfirm");
+  const tc = useTranslations("common");
+  const tr = useTranslations();
   /** Resolve a lib-emitted render reference: catalog key + params, or raw server text passthrough. */
-  const tx = (m: I18nText): string => (m.key ? tr(m.key, m.params) : m.text ?? "");
+  const tx = (m: I18nText): string => (m.key ? tr(m.key, m.params) : (m.text ?? ""));
   const uid = useId();
   const { panelRef, onKeyDown } = useModalFocus(onCancel);
   const [texts, setTexts] = useState<Record<string, string>>({});
-  const build = buildAcknowledgements(findings.map((f) => f.code), texts);
+  const build = buildAcknowledgements(
+    findings.map((f) => f.code),
+    texts,
+  );
   const remaining = build.missingCodes.length;
 
   return createPortal(
@@ -43,13 +54,20 @@ export function BaselineConfirmDialog({ findings, busy, onCancel, onConfirm }: {
         style={{ maxWidth: "36rem", width: "100%", overflowY: "auto" }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="modal-head"><h2 style={{ fontSize: "0.95rem" }}>{tc("confirmExecutionBaseline")}</h2></div>
+        <div className="modal-head">
+          <h2 style={{ fontSize: "0.95rem" }}>{tc("confirmExecutionBaseline")}</h2>
+        </div>
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-2 mb-0">
           {t("recordsThatTheProjectLead")} {/* INTERIM-WORDING */}
         </p>
         {findings.length > 0 && (
           <div className="mt-3" data-testid="gx-ack-list">
-            <p className="text-[length:var(--fs-body)] mb-1">{t("openItemsNeedingConfirmation")} {findings.length}{t("itemSEachNeedsConfirmation")}{MAX_ACK_RATIONALE_LEN}{t("chars")}</p>
+            <p className="text-[length:var(--fs-body)] mb-1">
+              {t("openItemsNeedingConfirmation")} {findings.length}
+              {t("itemSEachNeedsConfirmation")}
+              {MAX_ACK_RATIONALE_LEN}
+              {t("chars")}
+            </p>
             <ul className="list-none p-0 m-0">
               {findings.map((f) => {
                 const v = texts[f.code] ?? "";
@@ -57,7 +75,10 @@ export function BaselineConfirmDialog({ findings, busy, onCancel, onConfirm }: {
                 return (
                   <li key={f.code} className="mb-2">
                     <label className="text-[length:var(--fs-caption)] block" htmlFor={`${uid}-${f.code}`}>
-                      <span className="block mb-1"><span aria-hidden="true">▲ </span>{tx(findingText(f))} <span className="text-[color:var(--muted-fg)]">{t("required")}</span></span>
+                      <span className="block mb-1">
+                        <span aria-hidden="true">▲ </span>
+                        {tx(findingText(f))} <span className="text-[color:var(--muted-fg)]">{t("required")}</span>
+                      </span>
                     </label>
                     <textarea
                       id={`${uid}-${f.code}`}
@@ -69,7 +90,9 @@ export function BaselineConfirmDialog({ findings, busy, onCancel, onConfirm }: {
                       aria-invalid={invalid && v.length > 0 ? true : undefined}
                       onChange={(e) => setTexts({ ...texts, [f.code]: e.target.value })}
                     />
-                    <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] tabular-nums">{v.trim().length}/{MAX_ACK_RATIONALE_LEN}</span>
+                    <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] tabular-nums">
+                      {v.trim().length}/{MAX_ACK_RATIONALE_LEN}
+                    </span>
                   </li>
                 );
               })}
@@ -80,7 +103,9 @@ export function BaselineConfirmDialog({ findings, busy, onCancel, onConfirm }: {
           {remaining > 0 ? t("p1ItemSStillNeed", { p1: remaining }) : t("confirmationEvidenceEnteredForEvery")}
         </p>
         <div className="flex justify-end gap-2 mt-4">
-          <button type="button" className="btn-ghost btn-sm" onClick={onCancel}>{tc("cancel")}</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={onCancel}>
+            {tc("cancel")}
+          </button>
           <button
             type="button"
             className="btn-premium btn-sm"
@@ -92,7 +117,10 @@ export function BaselineConfirmDialog({ findings, busy, onCancel, onConfirm }: {
           </button>
         </div>
         {remaining > 0 && (
-          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1 text-right">{t("itemsWithConfirmationEvidenceRemaining")} {remaining}{tc("countUnit")}</p>
+          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1 text-right">
+            {t("itemsWithConfirmationEvidenceRemaining")} {remaining}
+            {tc("countUnit")}
+          </p>
         )}
       </div>
     </div>,

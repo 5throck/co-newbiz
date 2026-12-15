@@ -40,11 +40,15 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const { id } = await params;
-if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
+  if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();
   const view: DealStructureView = {
     hypotheses: getHypotheses(id, db),
-    financing: { entries: listFinancingEntries(id, db), totals: financingTotals(id, db), certainty: financingCertainty(id, db) },
+    financing: {
+      entries: listFinancingEntries(id, db),
+      totals: financingTotals(id, db),
+      certainty: financingCertainty(id, db),
+    },
   };
   return ok(view, 200);
 });
@@ -53,7 +57,8 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "Recording deal-structure design requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden("role_required", "Recording deal-structure design requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const db = getDb();
@@ -90,9 +95,15 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       const hypothesisId = body?.hypothesis_id as string | undefined;
       const artifactRef = body?.artifact_ref as string | undefined;
       if (!hypothesisId || !artifactRef?.trim()) {
-        return badRequest("invalid_request", "hypothesis_id and artifact_ref (a deal_structure_review artifact reference) are required.");
+        return badRequest(
+          "invalid_request",
+          "hypothesis_id and artifact_ref (a deal_structure_review artifact reference) are required.",
+        );
       }
-      const row = completeFourAxisReview({ hypothesis_id: hypothesisId, reviewed_by: ctx.userId, artifact_ref: artifactRef.trim() }, db);
+      const row = completeFourAxisReview(
+        { hypothesis_id: hypothesisId, reviewed_by: ctx.userId, artifact_ref: artifactRef.trim() },
+        db,
+      );
       // ADR-0153: the human's four-axis completion (reviewed_by recorded) is the
       // human_final review of the S10 artifacts.
       recordHumanFinalForStageArtifacts("S10", id, ctx.userId, "deal_structure_four_axis");
@@ -123,8 +134,14 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       if (!removed) return notFound();
       return ok({ ok: true }, 200);
     }
-    return badRequest("invalid_action", "action must be one of: hypothesize | complete_four_axis | add_financing_entry | remove_financing_entry.");
+    return badRequest(
+      "invalid_action",
+      "action must be one of: hypothesize | complete_four_axis | add_financing_entry | remove_financing_entry.",
+    );
   } catch (err) {
-    return badRequest("deal_structure_write_failed", err instanceof Error ? err.message : "Deal-structure write failed.");
+    return badRequest(
+      "deal_structure_write_failed",
+      err instanceof Error ? err.message : "Deal-structure write failed.",
+    );
   }
 });

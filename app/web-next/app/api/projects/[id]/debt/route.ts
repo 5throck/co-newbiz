@@ -21,16 +21,15 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
-  const instruments = getDb()
-    .query("SELECT * FROM debt_instrument WHERE project_id = ? ORDER BY rowid")
-    .all(id);
+  const instruments = getDb().query("SELECT * FROM debt_instrument WHERE project_id = ? ORDER BY rowid").all(id);
   return ok({ instruments, headroom: covenantHeadroom(getDb(), id) }, 200, { instruments: instruments.length });
 });
 
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Registering debt instruments requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Registering debt instruments requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const raw = await request.json().catch(() => null);
@@ -45,10 +44,25 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   getDb().run(
     `INSERT INTO debt_instrument (id, project_id, lender, principal, rate_type, rate, maturity, amortization, covenant_json, security, seniority)
      VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-    [rid, id, body.lender?.trim() || null, body.principal, rateType, body.rate,
-     body.maturity?.trim() || null, body.amortization?.trim() || null, body.covenant_json?.trim() || null,
-     body.security?.trim() || null, body.seniority?.trim() || null],
+    [
+      rid,
+      id,
+      body.lender?.trim() || null,
+      body.principal,
+      rateType,
+      body.rate,
+      body.maturity?.trim() || null,
+      body.amortization?.trim() || null,
+      body.covenant_json?.trim() || null,
+      body.security?.trim() || null,
+      body.seniority?.trim() || null,
+    ],
   );
-  appendAudit(getDb(), { actor: auth.auth.userId, action: "debt.create", target: `${id}:${rid}`, now: new Date().toISOString() });
+  appendAudit(getDb(), {
+    actor: auth.auth.userId,
+    action: "debt.create",
+    target: `${id}:${rid}`,
+    now: new Date().toISOString(),
+  });
   return ok({ id: rid }, 201);
 });

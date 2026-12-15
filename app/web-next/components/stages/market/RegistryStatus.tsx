@@ -6,10 +6,15 @@ import { REGISTRY } from "../../../lib/market-sizing.ts";
 import type { IndustryDetail } from "./types.ts";
 import { useTranslations } from "next-intl";
 
-export function RegistryStatus({ sizing, referenceImplementation }: {
+export function RegistryStatus({
+  sizing,
+  referenceImplementation,
+}: {
   sizing: IndustryDetail["sizing"];
   referenceImplementation: string;
-}) {const t = useTranslations("stages.s1.registryStatus"); const tc = useTranslations("common");
+}) {
+  const t = useTranslations("stages.s1.registryStatus");
+  const tc = useTranslations("common");
   const counts = useMemo(() => {
     const byPrefix: { baseline_2026: number; cagr: number } = { baseline_2026: 0, cagr: 0 };
     for (const a of sizing?.assumptions ?? []) {
@@ -33,38 +38,61 @@ export function RegistryStatus({ sizing, referenceImplementation }: {
     <div>
       <div className="driver-derivation mb-3">
         <div className="driver-derivation-step">
-          <span className={`status-chip ${ok ? "status-green" : "status-amber"}`}>{ok ? t("registered") : t("mismatch")}</span>
-          <span>run <code className="text-[length:var(--fs-caption)]">{sizing.run_label}</code></span>
+          <span className={`status-chip ${ok ? "status-green" : "status-amber"}`}>
+            {ok ? t("registered") : t("mismatch")}
+          </span>
+          <span>
+            run <code className="text-[length:var(--fs-caption)]">{sizing.run_label}</code>
+          </span>
         </div>
         <span className="driver-arrow">→</span>
         <div className="driver-derivation-step">
-          <span className="status-chip status-in-progress">baseline {counts.baseline_2026}/{REGISTRY.expectedRows.baseline}</span>
+          <span className="status-chip status-in-progress">
+            baseline {counts.baseline_2026}/{REGISTRY.expectedRows.baseline}
+          </span>
           <span>{t("n2026Baseline")}</span>
         </div>
         <span className="driver-arrow">→</span>
         <div className="driver-derivation-step">
-          <span className="status-chip status-in-progress">cagr {counts.cagr}/{REGISTRY.expectedRows.cagr}</span>
+          <span className="status-chip status-in-progress">
+            cagr {counts.cagr}/{REGISTRY.expectedRows.cagr}
+          </span>
           <span>{t("pessimisticBaseOptimisticBand")}</span>
         </div>
       </div>
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-        {t("total")} {counts.total} {t("rowAllAssumedRationaleRequired")} {REGISTRY.ttlDays}{t("daysEditsNewRow")}
+        {t("total")} {counts.total} {t("rowAllAssumedRationaleRequired")} {REGISTRY.ttlDays}
+        {t("daysEditsNewRow")}
       </p>
       <details className="mt-2">
-        <summary className="text-[length:var(--fs-caption)] cursor-pointer text-[color:var(--accent)]">{t("viewAllRegistryRows")}{counts.total}{tc("countSuffixParen")}</summary>
+        <summary className="text-[length:var(--fs-caption)] cursor-pointer text-[color:var(--accent)]">
+          {t("viewAllRegistryRows")}
+          {counts.total}
+          {tc("countSuffixParen")}
+        </summary>
         {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}
         <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
           <table className="data-table mt-2" aria-label={t("registryRow")}>
             <caption className="sr-only">{t("registryRowList")}</caption>
             <thead>
-              <tr><th scope="col">assumption_key</th><th scope="col">kind</th><th scope="col">value</th><th scope="col">anchor_ref</th><th scope="col">TTL</th></tr>
+              <tr>
+                <th scope="col">assumption_key</th>
+                <th scope="col">kind</th>
+                <th scope="col">value</th>
+                <th scope="col">anchor_ref</th>
+                <th scope="col">TTL</th>
+              </tr>
             </thead>
             <tbody>
               {sizing.assumptions.map((a) => (
                 <tr key={a.assumption_key}>
-                  <td><code className="text-[length:var(--fs-caption)]">{a.assumption_key}</code></td>
-                  <td><span className="status-chip status-in-progress">{a.kind}</span></td>
+                  <td>
+                    <code className="text-[length:var(--fs-caption)]">{a.assumption_key}</code>
+                  </td>
+                  <td>
+                    <span className="status-chip status-in-progress">{a.kind}</span>
+                  </td>
                   <td className="tabular-nums">{a.value}</td>
                   <td className="text-[length:var(--fs-caption)]">{a.anchor_ref ?? "—"}</td>
                   <td className="tabular-nums">{a.ttl_days ?? "—"}d</td>

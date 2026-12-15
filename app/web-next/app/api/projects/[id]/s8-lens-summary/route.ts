@@ -12,7 +12,10 @@ import { buildS8LensSummary } from "../../../../../lib/s8-lens-summary.ts";
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  { const denied = requireBusinessActor(auth.auth, "read"); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(auth.auth, "read");
+    if (denied) return denied;
+  }
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   return ok({ ...buildS8LensSummary(getDb(), id), wacc_status: waccStatusView(id) }, 200);

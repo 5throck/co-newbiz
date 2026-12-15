@@ -9,13 +9,21 @@ import { computeTrackAdvisory } from "./track-advisory.ts";
 export function buildBriefingPack(db: Database, entity: ProcessEntity): string {
   const lines: string[] = [];
   const evaluation = evaluateProcess(entity);
-  const label = entity.type === "project" ? evaluation.stages.find((s) => s.status === "current")?.name ?? "—" : entity.id;
+  const label =
+    entity.type === "project" ? (evaluation.stages.find((s) => s.status === "current")?.name ?? "—") : entity.id;
 
   lines.push(`# 파이프라인 브리핑 팩 — ${entity.type}:${entity.id}`);
   lines.push("");
   lines.push(`- 트랙: ${evaluation.track ?? "미결정"}${evaluation.subTrack ? ` / ${evaluation.subTrack}` : ""}`);
-  lines.push(`- 현재 단계: ${evaluation.currentStage ?? "—"} (${label}) · 다음: ${evaluation.nextStage ?? "—"}${evaluation.terminated ? " · KILL 종료" : ""}`);
-  lines.push("- 진행: " + Object.entries(evaluation.gateStatus).map(([g, v]) => `${g}=${v}`).join(", "));
+  lines.push(
+    `- 현재 단계: ${evaluation.currentStage ?? "—"} (${label}) · 다음: ${evaluation.nextStage ?? "—"}${evaluation.terminated ? " · KILL 종료" : ""}`,
+  );
+  lines.push(
+    "- 진행: " +
+      Object.entries(evaluation.gateStatus)
+        .map(([g, v]) => `${g}=${v}`)
+        .join(", "),
+  );
   lines.push("");
 
   if (evaluation.blockers.length) {
@@ -31,18 +39,27 @@ export function buildBriefingPack(db: Database, entity: ProcessEntity): string {
   lines.push("");
 
   // Track advisory (opportunity branch) — the S4 decision evidence.
-  const oppId = entity.type === "opportunity"
-    ? entity.id
-    : (db.query("SELECT source_opportunity_id AS id FROM md_project WHERE id = ?").get(entity.id) as { id: string | null } | undefined)?.id ?? null;
+  const oppId =
+    entity.type === "opportunity"
+      ? entity.id
+      : ((
+          db.query("SELECT source_opportunity_id AS id FROM md_project WHERE id = ?").get(entity.id) as
+            | { id: string | null }
+            | undefined
+        )?.id ?? null);
   if (oppId) {
     try {
       const advisory = computeTrackAdvisory(db, oppId);
       lines.push("## 트랙 어드바이저");
-      lines.push(`- 권고: ${advisory.recommendedTrack} (greenfield ${advisory.greenfieldScore} : brownfield ${advisory.brownfieldScore})`);
+      lines.push(
+        `- 권고: ${advisory.recommendedTrack} (greenfield ${advisory.greenfieldScore} : brownfield ${advisory.brownfieldScore})`,
+      );
       for (const s of advisory.signals) lines.push(`- [${s.leans}] ${s.label} — ${s.note}`);
       for (const t of advisory.reReviewTriggers) lines.push(`- 재검토: ${t}`);
       lines.push("");
-    } catch { /* advisory is best-effort context */ }
+    } catch {
+      /* advisory is best-effort context */
+    }
   }
 
   lines.push("---");

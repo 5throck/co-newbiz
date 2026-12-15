@@ -23,13 +23,7 @@ export interface ConfirmState {
   onConfirm: () => void;
 }
 
-export function ConfirmDialog({
-  state,
-  onClose,
-}: {
-  state: ConfirmState | null;
-  onClose: () => void;
-}) {
+export function ConfirmDialog({ state, onClose }: { state: ConfirmState | null; onClose: () => void }) {
   const tc = useTranslations("common");
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -77,8 +71,11 @@ export function ConfirmDialog({
 export function useConfirm() {
   const [state, setState] = useState<ConfirmState | null>(null);
   const confirm = useCallback(
-    (title: string, onConfirm: () => void, opts?: { body?: string; confirmLabel?: string; tone?: "danger" | "neutral" }) =>
-      setState({ title, onConfirm, ...opts }),
+    (
+      title: string,
+      onConfirm: () => void,
+      opts?: { body?: string; confirmLabel?: string; tone?: "danger" | "neutral" },
+    ) => setState({ title, onConfirm, ...opts }),
     [],
   );
   const dialog = <ConfirmDialog state={state} onClose={() => setState(null)} />;
@@ -172,7 +169,6 @@ export function RowEdit({
   );
 }
 
-
 /* ── RowMenu: overflow ("more actions") menu for rows and toolbars ──
    Same role="menu" / role="menuitem" pattern as StageTabs' More menu. Arrows/Home/End move,
    Escape closes and returns focus to the trigger, Tab and outside click close. The panel is
@@ -188,14 +184,28 @@ export interface RowMenuItem {
   separatorBefore?: boolean;
 }
 
-export function RowMenu({ label, items, triggerClassName = "btn-ghost btn-sm" }: { label: string; items: RowMenuItem[]; triggerClassName?: string }) {
+export function RowMenu({
+  label,
+  items,
+  triggerClassName = "btn-ghost btn-sm",
+}: {
+  label: string;
+  items: RowMenuItem[];
+  triggerClassName?: string;
+}) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number | "auto"; bottom: number | "auto"; right: number; maxHeight: number } | null>(null);
+  const [pos, setPos] = useState<{
+    top: number | "auto";
+    bottom: number | "auto";
+    right: number;
+    maxHeight: number;
+  } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const focusedOnOpen = useRef(false);
 
-  const itemEls = () => Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ?? []);
+  const itemEls = () =>
+    Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ?? []);
   const close = useCallback((returnFocus: boolean) => {
     setOpen(false);
     if (returnFocus) triggerRef.current?.focus();
@@ -211,9 +221,11 @@ export function RowMenu({ label, items, triggerClassName = "btn-ghost btn-sm" }:
     const below = Math.max(0, window.innerHeight - r.bottom - 12);
     const above = Math.max(0, r.top - 12);
     const opensAbove = h > below && above > below;
-    setPos(opensAbove
-      ? { top: "auto", bottom: window.innerHeight - r.top + 4, right, maxHeight: above }
-      : { top: r.bottom + 4, bottom: "auto", right, maxHeight: below });
+    setPos(
+      opensAbove
+        ? { top: "auto", bottom: window.innerHeight - r.top + 4, right, maxHeight: above }
+        : { top: r.bottom + 4, bottom: "auto", right, maxHeight: below },
+    );
   }, []);
 
   useLayoutEffect(() => {
@@ -239,19 +251,36 @@ export function RowMenu({ label, items, triggerClassName = "btn-ghost btn-sm" }:
 
   useEffect(() => {
     if (!open) return;
-    return listenForRowMenuDismissal(() => menuRef.current, () => triggerRef.current, () => close(false), positionMenu);
+    return listenForRowMenuDismissal(
+      () => menuRef.current,
+      () => triggerRef.current,
+      () => close(false),
+      positionMenu,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, close, positionMenu]);
 
   function onMenuKeyDown(e: React.KeyboardEvent) {
     const els = itemEls();
     const i = els.indexOf(document.activeElement as HTMLButtonElement);
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); }
-    else if (e.key === "Tab") close(false);
-    else if (e.key === "ArrowDown") { e.preventDefault(); els[(i + 1) % els.length]?.focus(); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); els[(i - 1 + els.length) % els.length]?.focus(); }
-    else if (e.key === "Home") { e.preventDefault(); els[0]?.focus(); }
-    else if (e.key === "End") { e.preventDefault(); els[els.length - 1]?.focus(); }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close(true);
+    } else if (e.key === "Tab") close(false);
+    else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      els[(i + 1) % els.length]?.focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      els[(i - 1 + els.length) % els.length]?.focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      els[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      els[els.length - 1]?.focus();
+    }
   }
 
   return (
@@ -264,11 +293,22 @@ export function RowMenu({ label, items, triggerClassName = "btn-ghost btn-sm" }:
         title={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => { setPos(null); setOpen((v) => !v); }}
-        onKeyDown={(e) => { if (e.key === "ArrowDown" && !open) { e.preventDefault(); setPos(null); setOpen(true); } }}
+        onClick={() => {
+          setPos(null);
+          setOpen((v) => !v);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && !open) {
+            e.preventDefault();
+            setPos(null);
+            setOpen(true);
+          }
+        }}
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
-          <circle cx="8" cy="3" r="1.4" /><circle cx="8" cy="8" r="1.4" /><circle cx="8" cy="13" r="1.4" />
+          <circle cx="8" cy="3" r="1.4" />
+          <circle cx="8" cy="8" r="1.4" />
+          <circle cx="8" cy="13" r="1.4" />
         </svg>
       </button>
       {open && (
@@ -282,13 +322,16 @@ export function RowMenu({ label, items, triggerClassName = "btn-ghost btn-sm" }:
         >
           {items.map((it) => (
             <div key={it.key} role="none">
-              {it.separatorBefore && <div role="separator" className="row-menu-sep" />}
+              {it.separatorBefore && <hr className="row-menu-sep" />}
               <button
                 type="button"
                 role="menuitem"
                 disabled={it.disabled}
                 className={`stage-tab-menu-item row-menu-item${it.danger ? " row-menu-item-danger" : ""}`}
-                onClick={() => { close(true); it.onSelect(); }}
+                onClick={() => {
+                  close(true);
+                  it.onSelect();
+                }}
               >
                 {it.label}
               </button>

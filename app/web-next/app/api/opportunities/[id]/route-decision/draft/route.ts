@@ -13,19 +13,42 @@ import { route } from "../../../../../../lib/route.ts";
 
 const TRACKS = ["greenfield", "brownfield"] as const;
 const GF_SUB = ["existing_business_rbd", "intra_venture"] as const;
-const BF_SUB = ["m_and_a", "jv", "strategic_investment", "minority_investment", "partnership", "rbd", "corporate_venture"] as const;
+const BF_SUB = [
+  "m_and_a",
+  "jv",
+  "strategic_investment",
+  "minority_investment",
+  "partnership",
+  "rbd",
+  "corporate_venture",
+] as const;
 const INTENTS = ["integration", "capability_access"] as const;
-const CRITERIA = ["control_need", "capability_criticality", "market_uncertainty", "integration_capacity", "speed_to_capability"] as const;
+const CRITERIA = [
+  "control_need",
+  "capability_criticality",
+  "market_uncertainty",
+  "integration_capacity",
+  "speed_to_capability",
+] as const;
 
 export const PUT = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  { const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Market-entry decision draft saves require the analyst role or higher." }); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(ctx, "write", {
+      viewerMessage: "Market-entry decision draft saves require the analyst role or higher.",
+    });
+    if (denied) return denied;
+  }
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as {
-    track?: string; sub_track?: string; rationale?: string; alternatives_considered?: string;
-    intent?: string; scores?: Array<{ criterion?: string; score?: number; evidence_note?: string }>;
+    track?: string;
+    sub_track?: string;
+    rationale?: string;
+    alternatives_considered?: string;
+    intent?: string;
+    scores?: Array<{ criterion?: string; score?: number; evidence_note?: string }>;
   } | null;
 
   const db = getDb();
@@ -34,18 +57,18 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
 
   // 값이 왔다면 형식은 검증한다 — 초안이라고 잘못된 값을 그냥 저장하지 않는다.
   const track = body?.track;
-  if (track && !TRACKS.includes(track as typeof TRACKS[number])) {
+  if (track && !TRACKS.includes(track as (typeof TRACKS)[number])) {
     return badRequest("invalid_request", "track must be one of: greenfield | brownfield.");
   }
   const subTrack = body?.sub_track?.trim() || null;
-  if (subTrack && track === "greenfield" && !GF_SUB.includes(subTrack as typeof GF_SUB[number])) {
+  if (subTrack && track === "greenfield" && !GF_SUB.includes(subTrack as (typeof GF_SUB)[number])) {
     return badRequest("invalid_request", "greenfield sub_track must be one of: existing_business_rbd | intra_venture.");
   }
-  if (subTrack && track === "brownfield" && !BF_SUB.includes(subTrack as typeof BF_SUB[number])) {
+  if (subTrack && track === "brownfield" && !BF_SUB.includes(subTrack as (typeof BF_SUB)[number])) {
     return badRequest("invalid_request", "Invalid brownfield sub_track value.");
   }
   const intent = body?.intent || null;
-  if (intent && !INTENTS.includes(intent as typeof INTENTS[number])) {
+  if (intent && !INTENTS.includes(intent as (typeof INTENTS)[number])) {
     return badRequest("invalid_request", "intent must be one of: integration | capability_access.");
   }
 
@@ -57,14 +80,33 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
     db.run(
       `UPDATE route_decision SET track=?, sub_track=?, rationale=?, alternatives_considered=?, intent=?, updated_at=?
        WHERE id=?`,
-      [track ?? existing.track, subTrack, body?.rationale?.trim() || null, body?.alternatives_considered?.trim() || null, intent, now, decisionId],
+      [
+        track ?? existing.track,
+        subTrack,
+        body?.rationale?.trim() || null,
+        body?.alternatives_considered?.trim() || null,
+        intent,
+        now,
+        decisionId,
+      ],
     );
   } else {
     if (!track) return badRequest("invalid_request", "track is required to create a new draft.");
     db.run(
       `INSERT INTO route_decision (id, opportunity_id, track, sub_track, rationale, alternatives_considered, decided_by, decided_at, intent, status, updated_at)
        VALUES (?,?,?,?,?,?,?,?,?,'draft',?)`,
-      [decisionId, id, track, subTrack, body?.rationale?.trim() || null, body?.alternatives_considered?.trim() || null, ctx.userId, now, intent, now],
+      [
+        decisionId,
+        id,
+        track,
+        subTrack,
+        body?.rationale?.trim() || null,
+        body?.alternatives_considered?.trim() || null,
+        ctx.userId,
+        now,
+        intent,
+        now,
+      ],
     );
   }
 
@@ -75,7 +117,7 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
       const criterion = String(s?.criterion ?? "");
       const score = Number(s?.score);
       const note = String(s?.evidence_note ?? "").trim();
-      if (!CRITERIA.includes(criterion as typeof CRITERIA[number])) continue;
+      if (!CRITERIA.includes(criterion as (typeof CRITERIA)[number])) continue;
       if (!Number.isInteger(score) || score < 1 || score > 3) continue;
       if (!note) continue;
       db.run(
@@ -86,6 +128,11 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
     }
   }
 
-  appendAudit(db, { actor: ctx.userId, action: existing ? "route_decision_draft.update" : "route_decision_draft.create", target: `${id}:${decisionId}`, now });
+  appendAudit(db, {
+    actor: ctx.userId,
+    action: existing ? "route_decision_draft.update" : "route_decision_draft.create",
+    target: `${id}:${decisionId}`,
+    now,
+  });
   return ok({ id: decisionId, status: "draft", updated_at: now }, 200);
 });

@@ -80,9 +80,17 @@ export function targetSubject(targetId: string): string {
 
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
-const strOrNull = (v: unknown, max: number): string | null => { const s = str(v, max); return s || null; };
+const strOrNull = (v: unknown, max: number): string | null => {
+  const s = str(v, max);
+  return s || null;
+};
 const strList = (v: unknown, n: number, max: number): string[] =>
-  Array.isArray(v) ? v.map((x) => str(x, max)).filter(Boolean).slice(0, n) : [];
+  Array.isArray(v)
+    ? v
+        .map((x) => str(x, max))
+        .filter(Boolean)
+        .slice(0, n)
+    : [];
 const drafted = (v: unknown): DraftedBy => (v === "human" || v === "ai" ? v : null);
 
 function plainDetail(v: unknown): Record<string, unknown> {
@@ -117,7 +125,8 @@ export function normalizeVerificationRow(raw: unknown): TechnicalVerificationRow
   if (!isRec(raw)) return null;
   const s8Ref = str(raw.s8Ref, 200);
   if (!s8Ref) return null;
-  const result: VerificationResult = raw.result === "verified" || raw.result === "different" || raw.result === "unverifiable" ? raw.result : null;
+  const result: VerificationResult =
+    raw.result === "verified" || raw.result === "different" || raw.result === "unverifiable" ? raw.result : null;
   return {
     s8Ref,
     s8RevisionAt: strOrNull(raw.s8RevisionAt, 40),
@@ -232,16 +241,27 @@ export interface TechnicalLensSummary {
 
 /** T1 from the S3 register rows: 충족 if all rows are human-confirmed and none low; 주의 if any low; else 미판정. */
 export function deriveT1(rows: CapabilityGapRow[]): { status: LensStatus; judged: boolean; note: string } {
-  if (rows.length === 0) return { status: "undetermined", judged: false, note: "S3 필요 역량 레지스터가 비어 있습니다." };
+  if (rows.length === 0)
+    return { status: "undetermined", judged: false, note: "S3 필요 역량 레지스터가 비어 있습니다." };
   // ADR-0170: a row whose S3 content changed after the judgement counts as unjudged.
   const stale = rows.filter((r) => isStale(r)).length;
   const fresh = rows.filter((r) => !isStale(r));
   const staleNote = stale > 0 ? ` (재판정 필요 ${stale}건)` : "";
   const low = fresh.filter((r) => r.attainability?.grade === "low").length;
-  if (low > 0) return { status: "caution", judged: stale === 0 && fresh.every((r) => !!r.attainability?.confirmedAt), note: `달성 가능성 '낮음' ${low}건${staleNote}` };
+  if (low > 0)
+    return {
+      status: "caution",
+      judged: stale === 0 && fresh.every((r) => !!r.attainability?.confirmedAt),
+      note: `달성 가능성 '낮음' ${low}건${staleNote}`,
+    };
   const confirmed = fresh.filter((r) => r.attainability?.grade && r.attainability.confirmedAt).length;
-  if (stale === 0 && confirmed === rows.length) return { status: "met", judged: true, note: `${rows.length}건 모두 사람이 확정` };
-  return { status: "undetermined", judged: false, note: `사람이 확정한 판정 ${confirmed}/${rows.length}건${staleNote}` };
+  if (stale === 0 && confirmed === rows.length)
+    return { status: "met", judged: true, note: `${rows.length}건 모두 사람이 확정` };
+  return {
+    status: "undetermined",
+    judged: false,
+    note: `사람이 확정한 판정 ${confirmed}/${rows.length}건${staleNote}`,
+  };
 }
 
 /** Rows needing re-judgement after an S3 change (ADR-0170). */
@@ -256,7 +276,13 @@ function storedStatus(it: TechnicalLensItem | undefined): { status: LensStatus; 
 }
 
 /** 2026-10-20 round 5: brownfield T1 reads the S9 capability-dd verdicts (the recording home). */
-export interface S9CapabilityCoverage { total: number; judged: number; resolved: number; partial: number; unresolved: number }
+export interface S9CapabilityCoverage {
+  total: number;
+  judged: number;
+  resolved: number;
+  partial: number;
+  unresolved: number;
+}
 
 export function summarizeTechnicalLens(
   rows: CapabilityGapRow[],
@@ -272,18 +298,19 @@ export function summarizeTechnicalLens(
   const subject = lens?.subjects[opts.subject ?? PROJECT_SUBJECT];
   const t1 = deriveT1(rows);
   const cap = opts.s9Capability;
-  const t1Item: LensItemView = cap && cap.judged > 0
-    ? {
-        key: "T1",
-        label: TECH_ITEM_LABELS.T1,
-        // S9 verdicts cover the register: met when every capability is resolved, caution when
-        // any is partial/unresolved; incomplete coverage stays undetermined (warning-only lens).
-        status: cap.judged < cap.total ? "undetermined" : cap.partial + cap.unresolved > 0 ? "caution" : "met",
-        derived: true,
-        judged: cap.judged >= cap.total && cap.total > 0,
-        note: `S9 필요 역량 검증 ${cap.judged}/${cap.total} · 해소 ${cap.resolved} · 부분 해소 ${cap.partial} · 미해소 ${cap.unresolved}`,
-      }
-    : { key: "T1", label: TECH_ITEM_LABELS.T1, status: t1.status, derived: true, judged: t1.judged, note: t1.note };
+  const t1Item: LensItemView =
+    cap && cap.judged > 0
+      ? {
+          key: "T1",
+          label: TECH_ITEM_LABELS.T1,
+          // S9 verdicts cover the register: met when every capability is resolved, caution when
+          // any is partial/unresolved; incomplete coverage stays undetermined (warning-only lens).
+          status: cap.judged < cap.total ? "undetermined" : cap.partial + cap.unresolved > 0 ? "caution" : "met",
+          derived: true,
+          judged: cap.judged >= cap.total && cap.total > 0,
+          note: `S9 필요 역량 검증 ${cap.judged}/${cap.total} · 해소 ${cap.resolved} · 부분 해소 ${cap.partial} · 미해소 ${cap.unresolved}`,
+        }
+      : { key: "T1", label: TECH_ITEM_LABELS.T1, status: t1.status, derived: true, judged: t1.judged, note: t1.note };
   const items: LensItemView[] = [t1Item];
   for (const k of ["T2", "T3", "T4", "T5"] as const) {
     // 2026-10-20 decider round 5c: T2-T5 are DERIVED from the S9 DD structure as it is — each
@@ -315,7 +342,14 @@ export function summarizeTechnicalLens(
       continue;
     }
     const s = storedStatus(subject?.items[k]);
-    items.push({ key: k, label: TECH_ITEM_LABELS[k], status: s.status, derived: false, judged: s.judged, note: s.judged ? "" : "S9 실사·검증의 체크리스트 항목으로 판정됩니다 — 이 트랙에는 구성 항목이 없습니다." });
+    items.push({
+      key: k,
+      label: TECH_ITEM_LABELS[k],
+      status: s.status,
+      derived: false,
+      judged: s.judged,
+      note: s.judged ? "" : "S9 실사·검증의 체크리스트 항목으로 판정됩니다 — 이 트랙에는 구성 항목이 없습니다.",
+    });
   }
   // T6 — how far the S9 DD judgements are reflected into T2-T5: complete when every roll-up is
   // complete; until then the note counts the gap.
@@ -326,12 +360,24 @@ export function summarizeTechnicalLens(
     status: s9Judged === 4 ? "met" : "undetermined",
     derived: true,
     judged: s9Judged === 4,
-    note: s9Judged === 4 ? "T2~T5 모두 S9 실사 판정이 반영되었습니다." : `S9 실사 반영 ${s9Judged}/4 — 나머지 항목의 구성 체크리스트를 S9에서 판정하세요.`,
+    note:
+      s9Judged === 4
+        ? "T2~T5 모두 S9 실사 판정이 반영되었습니다."
+        : `S9 실사 반영 ${s9Judged}/4 — 나머지 항목의 구성 체크리스트를 S9에서 판정하세요.`,
   });
   const judged = items.filter((i) => i.judged).length;
   const cautions = items.filter((i) => i.status === "caution");
   const status: LensStatus = items.some((i) => !i.judged) ? "undetermined" : cautions.length > 0 ? "caution" : "met";
   let mismatchCount = 0;
   for (const v of Object.values(subject?.verification ?? {})) if (v?.result === "different") mismatchCount += 1;
-  return { status, total: items.length, judged, cautionCount: cautions.length, worstItem: cautions[0]?.label ?? null, items, mismatchCount, staleCount: staleRowCount(rows) };
+  return {
+    status,
+    total: items.length,
+    judged,
+    cautionCount: cautions.length,
+    worstItem: cautions[0]?.label ?? null,
+    items,
+    mismatchCount,
+    staleCount: staleRowCount(rows),
+  };
 }

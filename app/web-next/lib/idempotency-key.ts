@@ -82,15 +82,29 @@ export interface LinkFailureInput {
   typedFrom: string;
   typedTo: string;
 }
-export interface LinkRowNames { id: string; from_industry_ko: string; to_industry_ko: string }
-export interface BindingNames { industry_id: string; industry_name: string | null }
+export interface LinkRowNames {
+  id: string;
+  from_industry_ko: string;
+  to_industry_ko: string;
+}
+export interface BindingNames {
+  industry_id: string;
+  industry_name: string | null;
+}
 
 export interface LinkFailureDescriptor {
   kind: FailureFeedbackKind;
   /** Key in pages.projects.proxyChain. */
   textKey:
-    | "linkDuplicateNamed" | "linkDuplicateUnnamed" | "linkGoneNothingStored" | "linkCreateFailed"
-    | "linkSupersededReload" | "linkRevisionUnchanged" | "linkReasonRequired" | "linkNotFound" | "linkEdgeImmutable";
+    | "linkDuplicateNamed"
+    | "linkDuplicateUnnamed"
+    | "linkGoneNothingStored"
+    | "linkCreateFailed"
+    | "linkSupersededReload"
+    | "linkRevisionUnchanged"
+    | "linkReasonRequired"
+    | "linkNotFound"
+    | "linkEdgeImmutable";
   params: { from: string; to: string } | Record<string, never>;
   /** Only the generic fallback: render the server/client error message when one exists. */
   useErrorMessage: boolean;
@@ -115,7 +129,14 @@ export function describeLinkFailure(
   ctx: { links: readonly LinkRowNames[]; bindings: readonly BindingNames[] },
 ): LinkFailureDescriptor {
   if (failure.code === "idempotency_resource_gone") {
-    return { kind: "error", textKey: "linkGoneNothingStored", params: {}, useErrorMessage: false, existingLinkId: null, currentLinkId: null };
+    return {
+      kind: "error",
+      textKey: "linkGoneNothingStored",
+      params: {},
+      useErrorMessage: false,
+      existingLinkId: null,
+      currentLinkId: null,
+    };
   }
   if (typeof failure.code === "string" && failure.code in SUPERSEDE_TEXT_KEY) {
     const cur = failure.details?.current_link_id;
@@ -129,17 +150,45 @@ export function describeLinkFailure(
     };
   }
   if (failure.code !== "duplicate_link") {
-    return { kind: "error", textKey: "linkCreateFailed", params: {}, useErrorMessage: true, existingLinkId: null, currentLinkId: null };
+    return {
+      kind: "error",
+      textKey: "linkCreateFailed",
+      params: {},
+      useErrorMessage: true,
+      existingLinkId: null,
+      currentLinkId: null,
+    };
   }
   const rawId = failure.details?.existing_link_id;
   const wantedId = typeof rawId === "string" && rawId ? rawId : null;
   const row = wantedId ? ctx.links.find((l) => l.id === wantedId) : undefined;
   if (row) {
-    return { kind: "info", textKey: "linkDuplicateNamed", params: { from: row.from_industry_ko, to: row.to_industry_ko }, useErrorMessage: false, existingLinkId: row.id, currentLinkId: null };
+    return {
+      kind: "info",
+      textKey: "linkDuplicateNamed",
+      params: { from: row.from_industry_ko, to: row.to_industry_ko },
+      useErrorMessage: false,
+      existingLinkId: row.id,
+      currentLinkId: null,
+    };
   }
   const nameOf = (id: string) => ctx.bindings.find((b) => b.industry_id === id)?.industry_name || id;
   if (!failure.typedFrom && !failure.typedTo) {
-    return { kind: "info", textKey: "linkDuplicateUnnamed", params: {}, useErrorMessage: false, existingLinkId: null, currentLinkId: null };
+    return {
+      kind: "info",
+      textKey: "linkDuplicateUnnamed",
+      params: {},
+      useErrorMessage: false,
+      existingLinkId: null,
+      currentLinkId: null,
+    };
   }
-  return { kind: "info", textKey: "linkDuplicateNamed", params: { from: nameOf(failure.typedFrom), to: nameOf(failure.typedTo) }, useErrorMessage: false, existingLinkId: null, currentLinkId: null };
+  return {
+    kind: "info",
+    textKey: "linkDuplicateNamed",
+    params: { from: nameOf(failure.typedFrom), to: nameOf(failure.typedTo) },
+    useErrorMessage: false,
+    existingLinkId: null,
+    currentLinkId: null,
+  };
 }

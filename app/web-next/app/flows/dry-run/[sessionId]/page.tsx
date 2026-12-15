@@ -69,8 +69,13 @@ export function DryRunSessionView() {
   const [blueprint, setBlueprint] = useState<FlowsBlueprint | null>(null);
   useEffect(() => {
     let alive = true;
-    api.get<FlowsBlueprint>("/api/flows").then((r) => alive && setBlueprint(r.data)).catch(() => alive && setBlueprint(null));
-    return () => { alive = false; };
+    api
+      .get<FlowsBlueprint>("/api/flows")
+      .then((r) => alive && setBlueprint(r.data))
+      .catch(() => alive && setBlueprint(null));
+    return () => {
+      alive = false;
+    };
   }, []);
 
   // Editor buffer (local, unsaved). Starts from the saved override, or from the base prompt text.
@@ -78,7 +83,10 @@ export function DryRunSessionView() {
   const [bufferAgentKey, setBufferAgentKey] = useState("");
   const [sampleUser, setSampleUser] = useState("");
   const [sampleOpen, setSampleOpen] = useState(false);
-  const preview = (v: string) => { const x = v.trim().replace(/\s+/g, " "); return x.length > 40 ? `${x.slice(0, 40)}…` : x; };
+  const preview = (v: string) => {
+    const x = v.trim().replace(/\s+/g, " ");
+    return x.length > 40 ? `${x.slice(0, 40)}…` : x;
+  };
   const [busyRun, setBusyRun] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
   const [busyExport, setBusyExport] = useState(false);
@@ -143,22 +151,21 @@ export function DryRunSessionView() {
   );
 
   const diff = useMemo(
-    () => (session ? lineDiffSummary(session.base_system, bufferSystem.trim() || session.base_system) : { added: 0, removed: 0 }),
+    () =>
+      session
+        ? lineDiffSummary(session.base_system, bufferSystem.trim() || session.base_system)
+        : { added: 0, removed: 0 },
     [session, bufferSystem],
   );
 
   function askRun() {
     if (!session) return;
     const est = estimateFromLedger(session.ledger);
-    confirm(
-      t("executeConfirmTitle"),
-      () => void doRun(),
-      {
-        tone: "neutral",
-        confirmLabel: t("executeConfirmAction"),
-        body: `${tr(est.noteKey, est.noteParams)}\n${tr(DRY_RUN_DISCLOSURE_KEY)}`,
-      },
-    );
+    confirm(t("executeConfirmTitle"), () => void doRun(), {
+      tone: "neutral",
+      confirmLabel: t("executeConfirmAction"),
+      body: `${tr(est.noteKey, est.noteParams)}\n${tr(DRY_RUN_DISCLOSURE_KEY)}`,
+    });
   }
 
   /** Execute an existing session (clean buffer, or the freshly derived one). A failure leaves the session unrun for retry. */
@@ -187,7 +194,9 @@ export function DryRunSessionView() {
       await executeOn(session, sampleUser);
       return;
     }
-    const body: { promptKey: string; overrideSystem?: string; overrideAgentKey?: string } = { promptKey: session.prompt_key };
+    const body: { promptKey: string; overrideSystem?: string; overrideAgentKey?: string } = {
+      promptKey: session.prompt_key,
+    };
     if (bufferOverrideSystem !== null) body.overrideSystem = bufferOverrideSystem.trim();
     if (bufferAgentKey) body.overrideAgentKey = bufferAgentKey;
     setBusyRun(true);
@@ -292,14 +301,19 @@ export function DryRunSessionView() {
   const expiry = expiryChip(session.expires_at);
   const grade = gradeFromPreference(session.preference);
   const editing = session.status === "active";
-  const statusChip = (() => { const c = sessionStatusChip(session.status); return { cls: c.cls, text: c.key ? tr(c.key) : c.label }; })();
+  const statusChip = (() => {
+    const c = sessionStatusChip(session.status);
+    return { cls: c.cls, text: c.key ? tr(c.key) : c.label };
+  })();
   const statusIcon = session.status === "closed" ? "✓" : editing ? "✎" : "⌛";
   const estimate = estimateFromLedger(session.ledger);
   const sessionExpired = session.status === "expired";
   const runBlockedReason = !llmConfigured
     ? t("blockedNoLlm")
     : dirty
-      ? (bufferHasOverride ? undefined : t("blockedNoOverride"))
+      ? bufferHasOverride
+        ? undefined
+        : t("blockedNoOverride")
       : sessionExpired
         ? t("blockedExpired")
         : session.status === "closed"
@@ -322,8 +336,17 @@ export function DryRunSessionView() {
             <span aria-hidden="true">{statusIcon} </span>
             {statusChip.text}
           </span>
-          {expiry && <span className={expiry.cls} title={tr(expiry.titleKey, expiry.titleParams)}>{tr(expiry.key)}</span>}
-          <Link href="/flows?tab=blueprint" className="text-[color:var(--accent)] underline text-[length:var(--fs-body)]">{t("blueprintLink")}</Link>
+          {expiry && (
+            <span className={expiry.cls} title={tr(expiry.titleKey, expiry.titleParams)}>
+              {tr(expiry.key)}
+            </span>
+          )}
+          <Link
+            href="/flows?tab=blueprint"
+            className="text-[color:var(--accent)] underline text-[length:var(--fs-body)]"
+          >
+            {t("blueprintLink")}
+          </Link>
           <span className="text-[length:var(--fs-body)]">
             {t("costTotal")}: <strong className="tabular-nums">{fmtUsd(session.ledger.costUsd)}</strong>
           </span>
@@ -340,7 +363,9 @@ export function DryRunSessionView() {
       </div>
 
       {/* Proposal-only banner — once on this screen. */}
-      <p role="note" className="dry-run-banner">{t("proposalOnlyBanner")}</p>
+      <p role="note" className="dry-run-banner">
+        {t("proposalOnlyBanner")}
+      </p>
 
       {/* Session info — collapsed by default. */}
       <details className="dry-run-info market-section">
@@ -348,17 +373,30 @@ export function DryRunSessionView() {
         <dl className="m-0 mt-2 grid gap-x-4 gap-y-1" style={{ gridTemplateColumns: "max-content minmax(0, 1fr)" }}>
           <MetaRow label={t("colSessionId")}>
             <span className="inline-flex flex-wrap items-center gap-1">
-              <code className="dd-item-id cell-truncate" style={{ display: "inline-block", maxWidth: "16rem", verticalAlign: "bottom" }} title={session.id}>
+              <code
+                className="dd-item-id cell-truncate"
+                style={{ display: "inline-block", maxWidth: "16rem", verticalAlign: "bottom" }}
+                title={session.id}
+              >
                 {session.id}
               </code>
-              <button type="button" className="btn-ghost btn-sm" aria-label={t("copySessionIdAria")} onClick={copySessionId}>
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                aria-label={t("copySessionIdAria")}
+                onClick={copySessionId}
+              >
                 {tc("copy")}
               </button>
             </span>
           </MetaRow>
           <MetaRow label={t("labelPurpose")}>{session.purpose}</MetaRow>
           <MetaRow label={t("labelActivity")}>
-            {session.activity_id ? <code className="dd-item-id">{session.activity_id}</code> : <span className="text-[color:var(--muted-fg)]">—</span>}
+            {session.activity_id ? (
+              <code className="dd-item-id">{session.activity_id}</code>
+            ) : (
+              <span className="text-[color:var(--muted-fg)]">—</span>
+            )}
           </MetaRow>
           <MetaRow label={t("promptWord")}>
             <code className="dd-item-id">{session.prompt_key}</code>
@@ -367,10 +405,16 @@ export function DryRunSessionView() {
             <code className="dd-item-id">{session.base_agent_key}</code>
           </MetaRow>
           <MetaRow label={t("labelOverrideAgent")}>
-            {session.override_agent_key ? <code className="dd-item-id">{session.override_agent_key}</code> : <span className="text-[color:var(--muted-fg)]">{t("unchanged")}</span>}
+            {session.override_agent_key ? (
+              <code className="dd-item-id">{session.override_agent_key}</code>
+            ) : (
+              <span className="text-[color:var(--muted-fg)]">{t("unchanged")}</span>
+            )}
           </MetaRow>
           <MetaRow label={t("labelCreated")}>
-            <span className="tabular-nums">{t("createdValue", { p1: fmtDateTime(session.created_at), p2: session.created_by })}</span>
+            <span className="tabular-nums">
+              {t("createdValue", { p1: fmtDateTime(session.created_at), p2: session.created_by })}
+            </span>
           </MetaRow>
           <MetaRow label={t("labelExpiry")}>
             <span className="tabular-nums">{fmtDateTime(session.expires_at)}</span>
@@ -388,8 +432,19 @@ export function DryRunSessionView() {
       <section aria-label={t("overrideSection")} className="market-section" style={{ minWidth: 0 }}>
         <SectionToolbar
           title={t("overrideTitle")}
-          filters={dirty ? <span className="status-chip status-amber"><span aria-hidden="true">● </span>{t("dirtyChip")}</span> : undefined}
-          summary={<span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("overrideScopeNote")}</span>}
+          filters={
+            dirty ? (
+              <span className="status-chip status-amber">
+                <span aria-hidden="true">● </span>
+                {t("dirtyChip")}
+              </span>
+            ) : undefined
+          }
+          summary={
+            <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+              {t("overrideScopeNote")}
+            </span>
+          }
         />
         <div className="dry-run-edit-grid">
           <div style={{ minWidth: 0 }}>
@@ -404,11 +459,20 @@ export function DryRunSessionView() {
                 aria-describedby="dry-run-override-note"
               />
             </label>
-            <p id="dry-run-override-note" className="mt-1 mb-1 flex flex-wrap items-center gap-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+            <p
+              id="dry-run-override-note"
+              className="mt-1 mb-1 flex flex-wrap items-center gap-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+            >
               {diff.added + diff.removed > 0 ? (
                 <>
-                  {diff.added > 0 && <span className="status-chip status-approved">{t("diffAdded", { p1: fmtInt(diff.added) })}</span>}
-                  {diff.removed > 0 && <span className="status-chip status-rejected">{t("diffRemoved", { p1: fmtInt(diff.removed) })}</span>}
+                  {diff.added > 0 && (
+                    <span className="status-chip status-approved">{t("diffAdded", { p1: fmtInt(diff.added) })}</span>
+                  )}
+                  {diff.removed > 0 && (
+                    <span className="status-chip status-rejected">
+                      {t("diffRemoved", { p1: fmtInt(diff.removed) })}
+                    </span>
+                  )}
                 </>
               ) : (
                 <span className="status-chip status-not-started">{t("diffSame")}</span>
@@ -442,19 +506,39 @@ export function DryRunSessionView() {
             disabled={roster.length === 0}
           />
         </div>
-        <CandidateChips state={suggestion} selectedKey={bufferAgentKey} onPick={(key) => { setBufferAgentKey(key); toast(t("agentAppliedToast", { p1: key })); }} />
+        <CandidateChips
+          state={suggestion}
+          selectedKey={bufferAgentKey}
+          onPick={(key) => {
+            setBufferAgentKey(key);
+            toast(t("agentAppliedToast", { p1: key }));
+          }}
+        />
         <p className="mt-1 mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("reassignContext")}</p>
         {roster.length === 0 && (
           <p className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("rosterFailed")}</p>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={!dirty || busyRun} onClick={revertEdits}>{t("revertEdits")}</Button>
+          <Button size="sm" disabled={!dirty || busyRun} onClick={revertEdits}>
+            {t("revertEdits")}
+          </Button>
         </div>
         <details className="mt-2">
-          <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">{t("basePromptRef")}</summary>
+          <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">
+            {t("basePromptRef")}
+          </summary>
           <pre
             className="mt-1 mb-0 text-[length:var(--fs-body)]"
-            style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "14rem", overflowY: "auto", border: "1px solid var(--border)", background: "var(--muted-bg)", borderRadius: "var(--radius-sm)", padding: "0.5rem 0.75rem" }}
+            style={{
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+              maxHeight: "14rem",
+              overflowY: "auto",
+              border: "1px solid var(--border)",
+              background: "var(--muted-bg)",
+              borderRadius: "var(--radius-sm)",
+              padding: "0.5rem 0.75rem",
+            }}
           >
             {session.base_system}
           </pre>
@@ -463,19 +547,31 @@ export function DryRunSessionView() {
 
       {/* 2) Run — sample input + Run (save-and-run). */}
       <section aria-label={t("runCardTitle")} className="market-section">
-        <SectionToolbar
-          title={t("runCardTitle")}
-        />
+        <SectionToolbar title={t("runCardTitle")} />
         <div className="flex flex-wrap items-end gap-2">
-          <p className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ flex: "1 1 12rem", minWidth: 0 }}>
+          <p
+            className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+            style={{ flex: "1 1 12rem", minWidth: 0 }}
+          >
             <span className="font-semibold">{t("costEstimateLabel")}:</span>{" "}
             <span className="tabular-nums">{tr(estimate.noteKey, estimate.noteParams)}</span>
           </p>
         </div>
         <div className="mt-2 text-[length:var(--fs-caption)]">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[color:var(--muted-fg)]" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" }}>
-              {sampleUser.trim() ? t("sampleInputLinePreview", { p1: preview(sampleUser) }) : t("sampleInputLineDefault")}
+            <span
+              className="text-[color:var(--muted-fg)]"
+              style={{
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                maxWidth: "100%",
+              }}
+            >
+              {sampleUser.trim()
+                ? t("sampleInputLinePreview", { p1: preview(sampleUser) })
+                : t("sampleInputLineDefault")}
             </span>
             <button
               type="button"
@@ -499,17 +595,30 @@ export function DryRunSessionView() {
                   onChange={(e) => setSampleUser(e.target.value)}
                 />
               </label>
-              <button type="button" className="btn-ghost btn-sm" onClick={() => { setSampleUser(""); setSampleOpen(false); }}>
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                onClick={() => {
+                  setSampleUser("");
+                  setSampleOpen(false);
+                }}
+              >
                 {t("sampleInputReset")}
               </button>
             </div>
           )}
         </div>
-        {dirty && <p className="mt-2 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("dirtyNote")}</p>}
+        {dirty && (
+          <p className="mt-2 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("dirtyNote")}</p>
+        )}
         {runBlockedReason && (
           <p className="mt-2 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{runBlockedReason}</p>
         )}
-        {runError && <p role="alert" className="mt-2 mb-0 text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">✕ {runError}</p>}
+        {runError && (
+          <p role="alert" className="mt-2 mb-0 text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">
+            ✕ {runError}
+          </p>
+        )}
       </section>
 
       {/* 3) Result — A (previous = base) and B (new = this session's override) side by side, then one preference line. */}
@@ -517,18 +626,24 @@ export function DryRunSessionView() {
         <SectionToolbar
           title={t("abTitle")}
           filters={<span className={grade.cls}>{t("gradeLabel", { p1: tr(grade.key) })}</span>}
-          summary={<span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("abScopeNote")}</span>}
+          summary={
+            <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("abScopeNote")}</span>
+          }
         />
         {!executed ? (
           <>
             <div className="dry-run-ab-grid">
               <div className="sizing-grade-card">
                 <div className="text-[length:var(--fs-caption)] font-semibold">{t("legBaseTitle")}</div>
-                <p className="mt-1 mb-0 text-[length:var(--fs-body)] text-[color:var(--muted-fg)]">{t("legBaseEmpty")}</p>
+                <p className="mt-1 mb-0 text-[length:var(--fs-body)] text-[color:var(--muted-fg)]">
+                  {t("legBaseEmpty")}
+                </p>
               </div>
               <div className="sizing-grade-card">
                 <div className="text-[length:var(--fs-caption)] font-semibold">{t("legOverrideTitle")}</div>
-                <p className="mt-1 mb-0 text-[length:var(--fs-body)] text-[color:var(--muted-fg)]">{t("legOverrideEmpty")}</p>
+                <p className="mt-1 mb-0 text-[length:var(--fs-body)] text-[color:var(--muted-fg)]">
+                  {t("legOverrideEmpty")}
+                </p>
               </div>
             </div>
             <p className="mt-2 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("notExecuted")}</p>
@@ -540,24 +655,49 @@ export function DryRunSessionView() {
               text={session.base_output ?? ""}
               source={session.base_output_source}
               costUsd={latestRun?.baseCostUsd ?? null}
-              snapshot={latestRun ? t("snapshotLabel", { p1: latestRun.baseAgentKey ?? session.base_agent_key, p2: shortHash(latestRun.basePromptHash) }) : undefined}
+              snapshot={
+                latestRun
+                  ? t("snapshotLabel", {
+                      p1: latestRun.baseAgentKey ?? session.base_agent_key,
+                      p2: shortHash(latestRun.basePromptHash),
+                    })
+                  : undefined
+              }
             />
             <LegCard
               title={t("legOverrideTitle")}
               text={session.override_output ?? ""}
               source={session.override_output_source}
               costUsd={latestRun?.overrideCostUsd ?? null}
-              snapshot={latestRun ? t("snapshotLabel", { p1: latestRun.overrideAgentKey ?? session.base_agent_key, p2: shortHash(latestRun.overridePromptHash) }) : undefined}
+              snapshot={
+                latestRun
+                  ? t("snapshotLabel", {
+                      p1: latestRun.overrideAgentKey ?? session.base_agent_key,
+                      p2: shortHash(latestRun.overridePromptHash),
+                    })
+                  : undefined
+              }
             />
           </div>
         )}
 
         {/* Preference line — base | override | tie chips + inline optional note; unavailable until a run exists. */}
+        {/* biome-ignore lint/a11y/useSemanticElements: preference chip group — a fieldset would add UA form styling and change the inline row layout */}
         <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={t("prefGroup")}>
           <span className="text-[length:var(--fs-caption)] font-semibold">{t("prefRecordLabel")}</span>
-          <FilterChip disabled={!executed} selected={prefChoice === "base"} onClick={() => setPrefChoice("base")}>{t("prefBase")}</FilterChip>
-          <FilterChip disabled={!executed} selected={prefChoice === "override"} onClick={() => setPrefChoice("override")}>{t("prefOverride")}</FilterChip>
-          <FilterChip disabled={!executed} selected={prefChoice === "tie"} onClick={() => setPrefChoice("tie")}>{t("prefTie")}</FilterChip>
+          <FilterChip disabled={!executed} selected={prefChoice === "base"} onClick={() => setPrefChoice("base")}>
+            {t("prefBase")}
+          </FilterChip>
+          <FilterChip
+            disabled={!executed}
+            selected={prefChoice === "override"}
+            onClick={() => setPrefChoice("override")}
+          >
+            {t("prefOverride")}
+          </FilterChip>
+          <FilterChip disabled={!executed} selected={prefChoice === "tie"} onClick={() => setPrefChoice("tie")}>
+            {t("prefTie")}
+          </FilterChip>
           <input
             className="sizing-new-input sizing-new-input-sm"
             style={{ flex: "1 1 12rem" }}
@@ -568,14 +708,25 @@ export function DryRunSessionView() {
             value={prefNote}
             onChange={(e) => setPrefNote(e.target.value)}
           />
-          <Button size="sm" disabled={!executed || !prefChoice || busyPref} onClick={() => void recordPreference(prefChoice as DryRunPreference, prefNote)}>
+          <Button
+            size="sm"
+            disabled={!executed || !prefChoice || busyPref}
+            onClick={() => void recordPreference(prefChoice as DryRunPreference, prefNote)}
+          >
             {busyPref ? t("recording") : t("recordCta")}
           </Button>
         </div>
-        {!executed && <p className="mt-1 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("prefBeforeExecute")}</p>}
+        {!executed && (
+          <p className="mt-1 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+            {t("prefBeforeExecute")}
+          </p>
+        )}
         {session.preference && (
           <p className="mt-1 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-            {t("prefRecordedLine", { p1: prefLabel(session.preference), p2: session.preference_note ? ` — ${session.preference_note}` : "" })}
+            {t("prefRecordedLine", {
+              p1: prefLabel(session.preference),
+              p2: session.preference_note ? ` — ${session.preference_note}` : "",
+            })}
           </p>
         )}
       </section>
@@ -586,16 +737,22 @@ export function DryRunSessionView() {
         {session.runs.length === 0 ? (
           <p className="mt-2 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("emptyHistory")}</p>
         ) : (
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+          // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
           <div className="table-scroll mt-2" role="region" aria-label={t("tableScrollRegion")} tabIndex={0}>
             <table className="data-table tmin-40" aria-label={t("historyTableAria")}>
               <caption className="sr-only">{t("historyTableCaption", { p1: session.id })}</caption>
               <thead>
                 <tr>
-                  <th scope="col" className="col-num">{t("colRun")}</th>
+                  <th scope="col" className="col-num">
+                    {t("colRun")}
+                  </th>
                   <th scope="col">{t("colTime")}</th>
                   <th scope="col">{t("colAgent")}</th>
                   <th scope="col">{t("colPromptHash")}</th>
-                  <th scope="col" className="col-num">{t("colCost")}</th>
+                  <th scope="col" className="col-num">
+                    {t("colCost")}
+                  </th>
                   <th scope="col">{t("colSnapshot")}</th>
                 </tr>
               </thead>
@@ -604,13 +761,24 @@ export function DryRunSessionView() {
                   <tr key={run.index}>
                     <td className="col-num tabular-nums">{run.index}</td>
                     <td className="tabular-nums">{fmtDateTime(run.at)}</td>
-                    <td><code className="dd-item-id">{run.overrideAgentKey ?? run.baseAgentKey ?? "—"}</code></td>
-                    <td><code className="dd-item-id" title={run.overridePromptHash ?? undefined}>{shortHash(run.overridePromptHash)}</code></td>
+                    <td>
+                      <code className="dd-item-id">{run.overrideAgentKey ?? run.baseAgentKey ?? "—"}</code>
+                    </td>
+                    <td>
+                      <code className="dd-item-id" title={run.overridePromptHash ?? undefined}>
+                        {shortHash(run.overridePromptHash)}
+                      </code>
+                    </td>
                     <td className="col-num tabular-nums">{fmtUsd(run.costUsd)}</td>
                     <td>
-                      {run.matchesCurrent
-                        ? <span className="status-chip status-approved"><span aria-hidden="true">✓ </span>{t("currentMarker")}</span>
-                        : <span className="text-[color:var(--muted-fg)]">—</span>}
+                      {run.matchesCurrent ? (
+                        <span className="status-chip status-approved">
+                          <span aria-hidden="true">✓ </span>
+                          {t("currentMarker")}
+                        </span>
+                      ) : (
+                        <span className="text-[color:var(--muted-fg)]">—</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -630,8 +798,12 @@ export function DryRunSessionView() {
 function MetaRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
-      <dt className="text-[length:var(--fs-caption)] font-semibold text-[color:var(--muted-fg)] whitespace-nowrap">{label}</dt>
-      <dd className="m-0 text-[length:var(--fs-body)]" style={{ minWidth: 0 }}>{children}</dd>
+      <dt className="text-[length:var(--fs-caption)] font-semibold text-[color:var(--muted-fg)] whitespace-nowrap">
+        {label}
+      </dt>
+      <dd className="m-0 text-[length:var(--fs-body)]" style={{ minWidth: 0 }}>
+        {children}
+      </dd>
     </>
   );
 }
@@ -641,11 +813,17 @@ function BackLinks() {
   const t = useTranslations("pages.flows.dryRunSession");
   return (
     <p className="mb-1 text-[length:var(--fs-caption)]">
-      <Link href="/flows" className="text-[color:var(--accent)] underline">{t("backToFlows")}</Link>
+      <Link href="/flows" className="text-[color:var(--accent)] underline">
+        {t("backToFlows")}
+      </Link>
       {" · "}
-      <Link href="/flows?tab=blueprint" className="text-[color:var(--accent)] underline">{t("blueprintLink")}</Link>
+      <Link href="/flows?tab=blueprint" className="text-[color:var(--accent)] underline">
+        {t("blueprintLink")}
+      </Link>
       {" · "}
-      <Link href="/flows/dry-run" className="text-[color:var(--accent)] underline">{t("sessionListLink")}</Link>
+      <Link href="/flows/dry-run" className="text-[color:var(--accent)] underline">
+        {t("sessionListLink")}
+      </Link>
     </p>
   );
 }
@@ -673,9 +851,15 @@ function LegCard({
         <span className={chip.cls}>{tr(chip.key)}</span>
       </div>
       <div className="mt-1 mb-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] tabular-nums">
-        {fmtUsd(costUsd)}{snapshot ? ` · ${snapshot}` : ""}
+        {fmtUsd(costUsd)}
+        {snapshot ? ` · ${snapshot}` : ""}
       </div>
-      <pre className="mb-0 text-[length:var(--fs-caption)]" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "20rem", overflowY: "auto" }}>{text}</pre>
+      <pre
+        className="mb-0 text-[length:var(--fs-caption)]"
+        style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "20rem", overflowY: "auto" }}
+      >
+        {text}
+      </pre>
     </div>
   );
 }

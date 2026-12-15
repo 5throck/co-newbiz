@@ -19,11 +19,15 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "Deleting a project requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden("role_required", "Deleting a project requires the analyst role or higher.");
   // ADR-0133 — production 모드에서는 딜 데이터 삭제(톰스톤 포함)를 전면 차단한다.
   // 관리자가 /admin/system-mode에서 development로 전환해야 다시 허용된다.
   if (getSystemMode(getDb()) === "production") {
-    return forbidden("production_mode_delete_blocked", "Project deletion is blocked in production mode — an admin must switch the system mode to development.");
+    return forbidden(
+      "production_mode_delete_blocked",
+      "Project deletion is blocked in production mode — an admin must switch the system mode to development.",
+    );
   }
   const { id } = await params;
   const project = visibleProject(ctx, id, { includeClosed: true, includeDeleted: true });
@@ -33,9 +37,18 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const db = getDb();
   const now = new Date().toISOString();
   const existing = db
-    .query("SELECT source_opportunity_id, deleted_at, project_no, project_name, track, status FROM md_project WHERE id = ?")
+    .query(
+      "SELECT source_opportunity_id, deleted_at, project_no, project_name, track, status FROM md_project WHERE id = ?",
+    )
     .get(id) as
-    | { source_opportunity_id: string | null; deleted_at: string | null; project_no: string; project_name: string | null; track: string | null; status: string }
+    | {
+        source_opportunity_id: string | null;
+        deleted_at: string | null;
+        project_no: string;
+        project_name: string | null;
+        track: string | null;
+        status: string;
+      }
     | undefined;
   if (!existing) return notFound();
   if (existing.deleted_at) return badRequest("already_deleted", "This project is already soft-deleted.");

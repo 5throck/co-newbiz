@@ -11,12 +11,31 @@ import { ColGroup } from "../ui.tsx";
 import { ClampedText } from "./ClampedText.tsx";
 import { CapabilityJudgementDialog, type DialogNav } from "./CapabilityJudgementDialog.tsx";
 import {
-  ATTAINABILITY_GRADE_LABEL, HELD_STATUS_CHIP, HELD_STATUS_LABEL, NECESSITY_LABEL, NECESSITY_UNSET_LABEL, gapCautions,
+  ATTAINABILITY_GRADE_LABEL,
+  HELD_STATUS_CHIP,
+  HELD_STATUS_LABEL,
+  NECESSITY_LABEL,
+  NECESSITY_UNSET_LABEL,
+  gapCautions,
   type RemovedCapability,
 } from "../../lib/capability-gap.ts";
 import type { AttainabilityRowView, AttainabilitySummary } from "../../lib/capability-attainability.ts";
-import { JUDGEMENT_FIELD_LABEL, type AiMarks, type JudgementField, type JudgementProposal } from "../../lib/capability-judgement-ai-merge.ts";
-import { staleChipText, buildJudgementDetail, buildJudgementSummary, defaultFilter, filterCounts, filterRows, neighborId, type JudgementFilter } from "../../lib/capability-judgement-view.ts";
+import {
+  JUDGEMENT_FIELD_LABEL,
+  type AiMarks,
+  type JudgementField,
+  type JudgementProposal,
+} from "../../lib/capability-judgement-ai-merge.ts";
+import {
+  staleChipText,
+  buildJudgementDetail,
+  buildJudgementSummary,
+  defaultFilter,
+  filterCounts,
+  filterRows,
+  neighborId,
+  type JudgementFilter,
+} from "../../lib/capability-judgement-view.ts";
 import { useTranslations } from "next-intl";
 
 export interface AttainabilityViewData {
@@ -39,7 +58,14 @@ export interface AiDraftResponse {
   unfilled: Record<string, string>;
   source: "llm" | "synthesis";
   note: string;
-  counts: { rows: number; proposed: number; fieldsFilled: number; fieldsUnfilled: number; kept: number; failedRows: number };
+  counts: {
+    rows: number;
+    proposed: number;
+    fieldsFilled: number;
+    fieldsUnfilled: number;
+    kept: number;
+    failedRows: number;
+  };
 }
 
 /** AI proposal wiring from the S5 editor (absent on S8 / viewers: no AI button anywhere). */
@@ -78,38 +104,70 @@ export const toJudgementDraft = (r: AttainabilityRowView): JudgementDraft => ({
 
 /** Server patch body for one dirty row: judgement-owned fields plus the S3 hash the page showed. */
 export const judgementPatch = (id: string, d: JudgementDraft, s3Hash: string | undefined) => ({
-  id, s3Hash, resolution: d.resolution || null, expectedLevel: d.expectedLevel,
-  closingCostKrwM: d.cost.trim() === "" ? null : Number(d.cost), monthsToAttain: d.months.trim() === "" ? null : Number(d.months),
-  grade: d.grade || null, rationale: d.rationale,
+  id,
+  s3Hash,
+  resolution: d.resolution || null,
+  expectedLevel: d.expectedLevel,
+  closingCostKrwM: d.cost.trim() === "" ? null : Number(d.cost),
+  monthsToAttain: d.months.trim() === "" ? null : Number(d.months),
+  grade: d.grade || null,
+  rationale: d.rationale,
   category: d.category || null,
   spendPeriod: d.period || null,
 });
 
-
 const levelText = (v: string, tc: TranslatorFn) => (v.trim() === "" ? tc("undetermined") : v);
 
-export function SummaryStrip({ s }: { s: AttainabilitySummary }) {const t = useTranslations("components.capabilityJudgement.table"); const tc = useTranslations("common");
+export function SummaryStrip({ s }: { s: AttainabilitySummary }) {
+  const t = useTranslations("components.capabilityJudgement.table");
+  const tc = useTranslations("common");
   const judged = Math.max(0, s.total - s.grades.unjudged);
   const unjudged = Math.max(0, s.grades.unjudged - s.stale);
   return (
     <>
-      <p className="m-0 mb-2 text-[length:var(--fs-caption)]" aria-label={t("requiredCapabilitySummary")} data-testid="capability-summary">
-        {tc("judgement")} {judged}/{s.total} {t("confirmed")} {s.confirmed} · {s.stale > 0 ? <span className="status-chip status-amber"><span aria-hidden="true">!</span> {tc("rejudgeNeeded")} {s.stale}</span> : t("zeroNeeding")} {t("notJudged")} {unjudged}
+      <p
+        className="m-0 mb-2 text-[length:var(--fs-caption)]"
+        aria-label={t("requiredCapabilitySummary")}
+        data-testid="capability-summary"
+      >
+        {tc("judgement")} {judged}/{s.total} {t("confirmed")} {s.confirmed} ·{" "}
+        {s.stale > 0 ? (
+          <span className="status-chip status-amber">
+            <span aria-hidden="true">!</span> {tc("rejudgeNeeded")} {s.stale}
+          </span>
+        ) : (
+          t("zeroNeeding")
+        )}{" "}
+        {t("notJudged")} {unjudged}
       </p>
-      {s.banner && s.bannerText && <div className="legacy-model-notice mb-2" role="alert"><p className="legacy-model-notice-text">{s.bannerText}</p></div>}
+      {s.banner && s.bannerText && (
+        <div className="legacy-model-notice mb-2" role="alert">
+          <p className="legacy-model-notice-text">{s.bannerText}</p>
+        </div>
+      )}
     </>
   );
 }
 
-export function RemovedCapabilities({ removed }: { removed: RemovedCapability[] }) {const t = useTranslations("components.capabilityJudgement.table"); const tc = useTranslations("common");
+export function RemovedCapabilities({ removed }: { removed: RemovedCapability[] }) {
+  const t = useTranslations("components.capabilityJudgement.table");
+  const tc = useTranslations("common");
   if (removed.length === 0) return null;
   return (
     <details className="mb-2">
-      <summary className="cursor-pointer text-[length:var(--fs-caption)]">{t("deletedCapabilitiesJudgementHistory")} {removed.length}{tc("countUnit")}</summary>
+      <summary className="cursor-pointer text-[length:var(--fs-caption)]">
+        {t("deletedCapabilitiesJudgementHistory")} {removed.length}
+        {tc("countUnit")}
+      </summary>
       <ul className="m-0 pl-4 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
         {removed.map((x, i) => (
           <li key={`${x.rowId}-${i}`}>
-            {x.capability} {t("required")} {levelText(x.requiredLevel, tc)} {t("held")} {levelText(x.currentLevel, tc)}{t("lastJudgement")} {x.attainability?.grade ? ATTAINABILITY_GRADE_LABEL[x.attainability.grade] : tc("unjudged")}{x.attainability?.confirmedBy ? t("confirmedP1", { p1: x.attainability.confirmedBy }) : ""} · {x.removedAt.slice(0, 10)} {t("deletedInS3")}{x.removedBy})
+            {x.capability} {t("required")} {levelText(x.requiredLevel, tc)} {t("held")} {levelText(x.currentLevel, tc)}
+            {t("lastJudgement")}{" "}
+            {x.attainability?.grade ? ATTAINABILITY_GRADE_LABEL[x.attainability.grade] : tc("unjudged")}
+            {x.attainability?.confirmedBy ? t("confirmedP1", { p1: x.attainability.confirmedBy }) : ""} ·{" "}
+            {x.removedAt.slice(0, 10)} {t("deletedInS3")}
+            {x.removedBy})
           </li>
         ))}
       </ul>
@@ -117,16 +175,23 @@ export function RemovedCapabilities({ removed }: { removed: RemovedCapability[] 
   );
 }
 
-
 // Column widths sized from real content (16px rem) at a ~1200px table (1280px viewport) — design-token-exempt: prose:
 // 필요 역량 wraps (widest, remainder); 필요도 chip "! 부분 필수"; 보유 판정 chip "! 업계 리딩";
 // 판정 요약 one line "인력 영입 · 중간" (ellipsis + tooltip); 확정 chip "! 재판정 필요" + "<name> · MM-DD";
 // 작업 link "S5에서 판정" (must not wrap). Index 0 (name) has no minimum. Below ~960px (design-token-exempt: prose) tmin scrolls horizontally.
 const COL_PCT = [42, 9, 11, 28, 10] as const;
 export const COL_MIN_REM = [0, 6.5, 6.5, 10, 7] as const;
-const FILTER_LABEL = (tr: TranslatorFn): Record<JudgementFilter, string> => ({ todo: tr("components.capabilityJudgement.table.toProcess"), all: tr("common.all") });
+const FILTER_LABEL = (tr: TranslatorFn): Record<JudgementFilter, string> => ({
+  todo: tr("components.capabilityJudgement.table.toProcess"),
+  all: tr("common.all"),
+});
 /** S9 필요 역량 검증 판정 (capability-dd) — S8 패널은 읽기 전용 반영, 기록은 S9 탭(사람 전용). */
-export interface CapabilityDdVerdictView { coverage: string; note: string; by: string; at: string }
+export interface CapabilityDdVerdictView {
+  coverage: string;
+  note: string;
+  by: string;
+  at: string;
+}
 // 라벨은 카탈로그 키 — 렌더 시 TranslatorFn으로 푼다.
 const S9_COVERAGE_LABEL: Record<string, { label: string; cls: string }> = {
   resolved: { label: "components.capabilityJudgement.table.resolvedTargetHoldsIt", cls: "status-green" },
@@ -135,7 +200,22 @@ const S9_COVERAGE_LABEL: Record<string, { label: string; cls: string }> = {
 };
 const EMPTY_DIRTY: ReadonlySet<string> = new Set();
 
-export function CapabilityJudgementTable({ rows, drafts, editable, onSet, s3Href, note, dirty = EMPTY_DIRTY, judgeHref, judgeLabel, ai, startYearFor, onStartYearChange, s9, showFilter = true }: {
+export function CapabilityJudgementTable({
+  rows,
+  drafts,
+  editable,
+  onSet,
+  s3Href,
+  note,
+  dirty = EMPTY_DIRTY,
+  judgeHref,
+  judgeLabel,
+  ai,
+  startYearFor,
+  onStartYearChange,
+  s9,
+  showFilter = true,
+}: {
   rows: AttainabilityRowView[];
   drafts: Record<string, JudgementDraft>;
   /** True only on the S5 edit surface; S8 and viewers get no inputs and no dialog. */
@@ -161,7 +241,10 @@ export function CapabilityJudgementTable({ rows, drafts, editable, onSet, s3Href
   /** 2026-10-20 round 5: the S8 read-only panel hides the 처리할 것/전체 filter — nothing is
    *  "processed" in S8 (judgement lives in S5/S7/S9), so every row is shown. */
   showFilter?: boolean;
-}) {const tr = useTranslations(); const t = useTranslations("components.capabilityJudgement.table"); const tc = useTranslations("common");
+}) {
+  const tr = useTranslations();
+  const t = useTranslations("components.capabilityJudgement.table");
+  const tc = useTranslations("common");
   const canEdit = editable && !!onSet;
   const counts = filterCounts(rows, dirty);
   const judgeLabelText = judgeLabel ?? tc("judgedInS5");
@@ -169,7 +252,7 @@ export function CapabilityJudgementTable({ rows, drafts, editable, onSet, s3Href
   const [editingId, setEditingId] = useState<string | null>(null);
   const shown = showFilter ? filterRows(rows, filter, dirty) : rows;
   const shownIds = shown.map((x) => x.id);
-  const editing = canEdit && editingId ? rows.find((x) => x.id === editingId) ?? null : null;
+  const editing = canEdit && editingId ? (rows.find((x) => x.id === editingId) ?? null) : null;
   const draftOf = (r: AttainabilityRowView) => drafts[r.id] ?? toJudgementDraft(r);
 
   const apply = (r: AttainabilityRowView, d: JudgementDraft, noteVal: string | undefined, nav: DialogNav) => {
@@ -183,7 +266,14 @@ export function CapabilityJudgementTable({ rows, drafts, editable, onSet, s3Href
       {showFilter && (
         <div role="tablist" aria-label={t("requiredCapabilityViewFilter")} className="flex flex-wrap gap-1 mb-2">
           {(["todo", "all"] as const).map((f) => (
-            <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? "btn-primary btn-sm" : "btn-ghost btn-sm"} onClick={() => setFilter(f)}>
+            <button
+              key={f}
+              type="button"
+              role="tab"
+              aria-selected={filter === f}
+              className={filter === f ? "btn-primary btn-sm" : "btn-ghost btn-sm"}
+              onClick={() => setFilter(f)}
+            >
               {FILTER_LABEL(tr)[f]} ({counts[f]})
             </button>
           ))}
@@ -194,19 +284,37 @@ export function CapabilityJudgementTable({ rows, drafts, editable, onSet, s3Href
           {showFilter && filter === "todo" ? t("noJudgementsToProcessCheck") : t("noMatchingRequiredCapabilities")}
         </p>
       ) : (
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+        // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
         <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
           <table className="data-table mb-2 table-fixed-pct tmin-48" aria-label={t("capabilityAttainabilityTable")}>
             <caption className="sr-only">{t("capabilityAttainabilityByNecessityHeld")}</caption>
             <ColGroup widths={COL_PCT} />
             <thead>
               <tr>
-                <th scope="col">{tc("requiredCapability")}</th><th scope="col" style={{ minWidth: "6.5rem" }}>{tc("necessity")}</th><th scope="col" style={{ minWidth: "6.5rem" }}>{tc("heldJudgement")}</th><th scope="col" style={{ minWidth: "10rem" }}>{tc("judgement")}</th><th scope="col" style={{ minWidth: "7rem" }}>{tc("actions")}</th>
+                <th scope="col">{tc("requiredCapability")}</th>
+                <th scope="col" style={{ minWidth: "6.5rem" }}>
+                  {tc("necessity")}
+                </th>
+                <th scope="col" style={{ minWidth: "6.5rem" }}>
+                  {tc("heldJudgement")}
+                </th>
+                <th scope="col" style={{ minWidth: "10rem" }}>
+                  {tc("judgement")}
+                </th>
+                <th scope="col" style={{ minWidth: "7rem" }}>
+                  {tc("actions")}
+                </th>
               </tr>
             </thead>
             <tbody>
               {shown.map((r) => {
-                const cautions = gapCautions({ necessity: r.necessity, requiredLevel: r.required_level, currentLevel: r.current_level, held: { status: r.held_status, holders: r.held_holders, evidence: r.held_evidence } })
-                  .filter((c) => c.key !== "unevaluated");
+                const cautions = gapCautions({
+                  necessity: r.necessity,
+                  requiredLevel: r.required_level,
+                  currentLevel: r.current_level,
+                  held: { status: r.held_status, holders: r.held_holders, evidence: r.held_evidence },
+                }).filter((c) => c.key !== "unevaluated");
                 const sentence = r.stale && !dirty.has(r.id) ? "" : buildJudgementSummary(draftOf(r));
                 return (
                   <tr key={r.id}>
@@ -214,22 +322,37 @@ export function CapabilityJudgementTable({ rows, drafts, editable, onSet, s3Href
                       <span className="font-semibold">{r.capability}</span>
                       {(r.stale || cautions.length > 0) && (
                         <div className="flex flex-wrap gap-1 mt-1" data-testid="capability-chips">
-                          {r.stale && <span className="status-chip status-amber"><span aria-hidden="true">!</span> {r.stale_reasons?.length ? staleChipText(r) : t("s3ChangeNeeded")}</span>}
+                          {r.stale && (
+                            <span className="status-chip status-amber">
+                              <span aria-hidden="true">!</span>{" "}
+                              {r.stale_reasons?.length ? staleChipText(r) : t("s3ChangeNeeded")}
+                            </span>
+                          )}
                           {cautions.map((c) => (
-                            <span key={c.key} className={`status-chip ${c.tone === "red" ? "status-red" : c.tone === "amber" ? "status-amber" : "status-not-started"}`}>
-                              <span aria-hidden="true">{c.tone === "red" ? "▲" : c.tone === "amber" ? "!" : "·"}</span> {c.label}
+                            <span
+                              key={c.key}
+                              className={`status-chip ${c.tone === "red" ? "status-red" : c.tone === "amber" ? "status-amber" : "status-not-started"}`}
+                            >
+                              <span aria-hidden="true">{c.tone === "red" ? "▲" : c.tone === "amber" ? "!" : "·"}</span>{" "}
+                              {c.label}
                             </span>
                           ))}
                         </div>
                       )}
                     </td>
                     <td className="text-[length:var(--fs-caption)]">
-                      {r.necessity
-                        ? <span className="status-chip status-not-started"><span aria-hidden="true">●</span> {NECESSITY_LABEL[r.necessity]}</span>
-                        : <span className="text-[color:var(--muted-fg)]">{NECESSITY_UNSET_LABEL}</span>}
+                      {r.necessity ? (
+                        <span className="status-chip status-not-started">
+                          <span aria-hidden="true">●</span> {NECESSITY_LABEL[r.necessity]}
+                        </span>
+                      ) : (
+                        <span className="text-[color:var(--muted-fg)]">{NECESSITY_UNSET_LABEL}</span>
+                      )}
                     </td>
                     <td className="text-[length:var(--fs-caption)]">
-                      <span className={`status-chip ${HELD_STATUS_CHIP[r.held_status]}`}>{HELD_STATUS_LABEL[r.held_status]}</span>
+                      <span className={`status-chip ${HELD_STATUS_CHIP[r.held_status]}`}>
+                        {HELD_STATUS_LABEL[r.held_status]}
+                      </span>
                     </td>
                     <td className="text-[length:var(--fs-caption)]" data-testid="judgement-summary">
                       {(() => {
@@ -238,35 +361,93 @@ export function CapabilityJudgementTable({ rows, drafts, editable, onSet, s3Href
                         // (when recorded), the S5/S7 judgement sentence, and the confirmation meta.
                         const v = s9?.[r.id];
                         const cov = v ? S9_COVERAGE_LABEL[v.coverage] : undefined;
-                        const s9Tip = v ? t("evidenceP1P2P3Judgement", { p1: v.note || "—", p2: v.by, p3: v.at.slice(0, 10) }) : "";
+                        const s9Tip = v
+                          ? t("evidenceP1P2P3Judgement", { p1: v.note || "—", p2: v.by, p3: v.at.slice(0, 10) })
+                          : "";
                         const s5s7Empty = !sentence && !r.confirmed_at && !r.stale && !r.grade;
                         return (
                           <>
                             {v && cov && (
                               <span className="block mb-1" data-testid={`capability-s9-cell-${r.id}`} title={s9Tip}>
-                                <span className={`status-chip ${cov.cls}`}><span aria-hidden="true">{v.coverage === "resolved" ? "✓" : v.coverage === "partial" ? "◐" : "▲"}</span> {tr(cov.label)}</span>
-                                <span className="block break-words text-[color:var(--muted-fg)]">{t("s9Record")} {v.by} · {v.at.slice(5, 10)}</span>
+                                <span className={`status-chip ${cov.cls}`}>
+                                  <span aria-hidden="true">
+                                    {v.coverage === "resolved" ? "✓" : v.coverage === "partial" ? "◐" : "▲"}
+                                  </span>{" "}
+                                  {tr(cov.label)}
+                                </span>
+                                <span className="block break-words text-[color:var(--muted-fg)]">
+                                  {t("s9Record")} {v.by} · {v.at.slice(5, 10)}
+                                </span>
                               </span>
                             )}
-                            {sentence
-                              ? <ClampedText text={sentence} title={buildJudgementDetail(draftOf(r))} lines={1} />
-                              : !v && <span className="text-[color:var(--muted-fg)]">{tc("unjudged")}</span>}
+                            {sentence ? (
+                              <ClampedText text={sentence} title={buildJudgementDetail(draftOf(r))} lines={1} />
+                            ) : (
+                              !v && <span className="text-[color:var(--muted-fg)]">{tc("unjudged")}</span>
+                            )}
                             {dirty.has(r.id) && (
                               <span className="block text-[color:var(--muted-fg)]">
-                                {tc("unsaved")}{ai?.marks[r.id]?.length ? <> · <span className="status-chip status-not-started" data-testid="ai-draft-chip" title={t("aiDraftUnsavedP1A", { p1: ai.marks[r.id].map((f) => JUDGEMENT_FIELD_LABEL[f]).join(", ") })}><span aria-hidden="true">✦</span> {tc("aiDraft")}</span></> : null}
+                                {tc("unsaved")}
+                                {ai?.marks[r.id]?.length ? (
+                                  <>
+                                    {" "}
+                                    ·{" "}
+                                    <span
+                                      className="status-chip status-not-started"
+                                      data-testid="ai-draft-chip"
+                                      title={t("aiDraftUnsavedP1A", {
+                                        p1: ai.marks[r.id].map((f) => JUDGEMENT_FIELD_LABEL[f]).join(", "),
+                                      })}
+                                    >
+                                      <span aria-hidden="true">✦</span> {tc("aiDraft")}
+                                    </span>
+                                  </>
+                                ) : null}
                               </span>
                             )}
-                            {r.confirmed_at && <span className="block mt-1"><span className="status-chip status-green"><span aria-hidden="true">✓</span> {tc("confirmed")}</span><span className="block break-words text-[color:var(--muted-fg)]">{r.confirmed_by} · {r.confirmed_at.slice(5, 10)}</span></span>}
-                            {!r.confirmed_at && r.stale && <span className="status-chip status-amber"><span aria-hidden="true">!</span> {tc("rejudgeNeeded")}</span>}
-                            {!r.confirmed_at && !r.stale && r.grade && <span className="status-chip status-not-started"><span aria-hidden="true">○</span> {t("item")}</span>}
+                            {r.confirmed_at && (
+                              <span className="block mt-1">
+                                <span className="status-chip status-green">
+                                  <span aria-hidden="true">✓</span> {tc("confirmed")}
+                                </span>
+                                <span className="block break-words text-[color:var(--muted-fg)]">
+                                  {r.confirmed_by} · {r.confirmed_at.slice(5, 10)}
+                                </span>
+                              </span>
+                            )}
+                            {!r.confirmed_at && r.stale && (
+                              <span className="status-chip status-amber">
+                                <span aria-hidden="true">!</span> {tc("rejudgeNeeded")}
+                              </span>
+                            )}
+                            {!r.confirmed_at && !r.stale && r.grade && (
+                              <span className="status-chip status-not-started">
+                                <span aria-hidden="true">○</span> {t("item")}
+                              </span>
+                            )}
                           </>
                         );
                       })()}
                     </td>
                     <td className="text-[length:var(--fs-caption)]">
-                      {canEdit
-                        ? <button type="button" className="btn-ghost btn-sm" aria-label={t("p1Judgement", { p1: r.capability })} onClick={() => setEditingId(r.id)}>{tc("judgement")}</button>
-                        : judgeHref ? <a href={judgeHref} className="text-[color:var(--accent)] underline" aria-label={`${r.capability} ${judgeLabelText}`}>{judgeLabelText}</a> : null}
+                      {canEdit ? (
+                        <button
+                          type="button"
+                          className="btn-ghost btn-sm"
+                          aria-label={t("p1Judgement", { p1: r.capability })}
+                          onClick={() => setEditingId(r.id)}
+                        >
+                          {tc("judgement")}
+                        </button>
+                      ) : judgeHref ? (
+                        <a
+                          href={judgeHref}
+                          className="text-[color:var(--accent)] underline"
+                          aria-label={`${r.capability} ${judgeLabelText}`}
+                        >
+                          {judgeLabelText}
+                        </a>
+                      ) : null}
                     </td>
                   </tr>
                 );
@@ -276,9 +457,23 @@ export function CapabilityJudgementTable({ rows, drafts, editable, onSet, s3Href
         </div>
       )}
       {editing && (
-        <CapabilityJudgementDialog key={editing.id} row={editing} draft={draftOf(editing)} note={note ? note.value(editing.id) : undefined} s3Href={s3Href} startYear={startYearFor?.(editing.id) ?? null} onStartYearChange={(v) => onStartYearChange?.(editing.id, v)}
-          hasPrev={neighborId(shownIds, editing.id, -1) !== null} hasNext={neighborId(shownIds, editing.id, 1) !== null}
-          ai={ai} aiFields={ai?.marks[editing.id] ?? []} onAiFields={(f, b) => ai?.markFields(editing.id, f, b)} onApply={(d, n, nav) => apply(editing, d, n, nav)} onRejudge={() => onSet?.(editing.id, {})} onClose={() => setEditingId(null)} />
+        <CapabilityJudgementDialog
+          key={editing.id}
+          row={editing}
+          draft={draftOf(editing)}
+          note={note ? note.value(editing.id) : undefined}
+          s3Href={s3Href}
+          startYear={startYearFor?.(editing.id) ?? null}
+          onStartYearChange={(v) => onStartYearChange?.(editing.id, v)}
+          hasPrev={neighborId(shownIds, editing.id, -1) !== null}
+          hasNext={neighborId(shownIds, editing.id, 1) !== null}
+          ai={ai}
+          aiFields={ai?.marks[editing.id] ?? []}
+          onAiFields={(f, b) => ai?.markFields(editing.id, f, b)}
+          onApply={(d, n, nav) => apply(editing, d, n, nav)}
+          onRejudge={() => onSet?.(editing.id, {})}
+          onClose={() => setEditingId(null)}
+        />
       )}
     </>
   );

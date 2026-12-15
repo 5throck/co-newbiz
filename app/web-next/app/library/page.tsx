@@ -15,7 +15,17 @@ import type { ReviewStatus } from "../../lib/checklist-review-status.ts";
 // 두 표면이 같은 원본을 서로 다른 방식으로 복제해 SSOT가 깨지는 문제가 있어
 // 폐기하고 이 화면 하나로 합쳤다.
 
-type Category = "checklist" | "manual" | "policy" | "procedure" | "reference" | "template" | "design" | "dd" | "runbook" | "guideline";
+type Category =
+  | "checklist"
+  | "manual"
+  | "policy"
+  | "procedure"
+  | "reference"
+  | "template"
+  | "design"
+  | "dd"
+  | "runbook"
+  | "guideline";
 
 interface DocSummary {
   id: string;
@@ -54,7 +64,15 @@ function MarkdownView({ text }: { text: string }) {
   return <div className="library-doc-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-function DocViewer({ docs, allDocs, initialDocId }: { docs: DocSummary[]; allDocs: DocSummary[]; initialDocId?: string | null }) {
+function DocViewer({
+  docs,
+  allDocs,
+  initialDocId,
+}: {
+  docs: DocSummary[];
+  allDocs: DocSummary[];
+  initialDocId?: string | null;
+}) {
   // initialDocId — /wiki 등 다른 화면의 딥링크(?doc=<id>)로 특정 문서를 연 채로
   // 시작하는 마운트 훅(2026-10-23 위키 인앱 뷰어 설계 D5 규칙 4). 이후 전환은
   // 기존대로 이 화면 안에서만 일어난다.
@@ -119,18 +137,17 @@ function DocViewer({ docs, allDocs, initialDocId }: { docs: DocSummary[]; allDoc
             <div className="library-content-head">
               <h2 className="library-content-title">{detail.title}</h2>
               {counterpartDoc && (
-                <button
-                  type="button"
-                  className="library-tab"
-                  onClick={() => setSelectedId(counterpartDoc.id)}
-                >
+                <button type="button" className="library-tab" onClick={() => setSelectedId(counterpartDoc.id)}>
                   {counterpartDoc.lang === "ko" ? t("viewInKorean") : t("viewInEnglish")}
                 </button>
               )}
               <code className="library-doc-path">{detail.file}</code>
             </div>
             {detail.review_items && detail.review_items.length > 0 && (
-              <ul className="flex flex-wrap gap-x-3 gap-y-1 mb-3 text-[length:var(--fs-caption)]" aria-label={t("reviewStatusAria")}>
+              <ul
+                className="flex flex-wrap gap-x-3 gap-y-1 mb-3 text-[length:var(--fs-caption)]"
+                aria-label={t("reviewStatusAria")}
+              >
                 {detail.review_items.map((i) => (
                   <li key={i.id}>
                     <span className="tabular-nums">{i.id}</span>
@@ -208,9 +225,7 @@ export function LibraryView() {
   return (
     <main>
       <h1>{t("heading")}</h1>
-      <p className="mt-[0.15rem] mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
-        {t("intro")}
-      </p>
+      <p className="mt-[0.15rem] mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">{t("intro")}</p>
       {error && (
         <p role="alert" className="text-[color:var(--red-fg)]">
           {error}

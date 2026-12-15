@@ -12,9 +12,15 @@ import { useTranslations } from "next-intl";
 // owns the precision (docs/guidelines/number-format.md).
 const pct = (n: number) => formatPct(n);
 
-export function DerivationTable({ derivation }: { derivation: WaccDerivation }) {const t = useTranslations("stages.s8.wacc.derivationTable"); const tc = useTranslations("common");
+export function DerivationTable({ derivation }: { derivation: WaccDerivation }) {
+  const t = useTranslations("stages.s8.wacc.derivationTable");
+  const tc = useTranslations("common");
   if (derivation.steps.length === 0) {
-    return <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{t("componentsNeededForTheFormula")}</p>;
+    return (
+      <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
+        {t("componentsNeededForTheFormula")}
+      </p>
+    );
   }
   return (
     // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
@@ -40,10 +46,14 @@ export function DerivationTable({ derivation }: { derivation: WaccDerivation }) 
               >
                 <td className="py-2 px-1.5 whitespace-nowrap">{s.item}</td>
                 <td className="py-2 px-1.5">
-                  <code className="font-mono text-[0.82em] bg-[color:var(--muted-bg)] rounded px-1 py-0.5">{s.formula}</code>
+                  <code className="font-mono text-[0.82em] bg-[color:var(--muted-bg)] rounded px-1 py-0.5">
+                    {s.formula}
+                  </code>
                 </td>
                 <td className="py-2 px-1.5 font-mono text-[0.8em]">{s.substitution}</td>
-                <td className={`py-2 px-1.5 text-right font-bold tabular-nums whitespace-nowrap ${isWacc ? "text-[color:var(--accent)]" : ""}`}>
+                <td
+                  className={`py-2 px-1.5 text-right font-bold tabular-nums whitespace-nowrap ${isWacc ? "text-[color:var(--accent)]" : ""}`}
+                >
                   {s.resultLabel ?? pct(s.result)}
                 </td>
               </tr>

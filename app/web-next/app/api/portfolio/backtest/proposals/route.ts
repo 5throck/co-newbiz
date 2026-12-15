@@ -51,7 +51,9 @@ export const GET = route(async (request: Request) => {
 export const POST = route(async (request: Request) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Reliability-grade adjustment proposals/decisions requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Reliability-grade adjustment proposals/decisions requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const action = body?.action;
@@ -64,7 +66,11 @@ export const POST = route(async (request: Request) => {
     const grade = typeof body?.proposed_grade === "string" ? body.proposed_grade.toUpperCase() : "";
     if (!GRADES.has(grade)) return badRequest("invalid_request", "proposed_grade must be one of: A | B | C.");
     const rationale = typeof body?.rationale === "string" ? body.rationale.trim() : "";
-    if (rationale.length < 10) return badRequest("invalid_request", "rationale must be at least 10 characters — grade adjustment proposals cannot be recorded without a basis.");
+    if (rationale.length < 10)
+      return badRequest(
+        "invalid_request",
+        "rationale must be at least 10 characters — grade adjustment proposals cannot be recorded without a basis.",
+      );
     let projectId: string | null = null;
     if (scope === "project") {
       projectId = typeof body?.project_id === "string" ? body.project_id.trim() : "";
@@ -72,7 +78,7 @@ export const POST = route(async (request: Request) => {
       if (!visibleProject(auth.auth, projectId, { includeClosed: true })) return notFound();
     }
     const backtest = runBacktest(db, (pid) => pid === projectId);
-    const projectRow = projectId ? backtest.rows.find((r) => r.project_id === projectId) ?? null : null;
+    const projectRow = projectId ? (backtest.rows.find((r) => r.project_id === projectId) ?? null) : null;
     const biasStats = { org: backtest.org, project: projectRow, captured_at: now };
     const id = ulid();
     db.run(
@@ -81,28 +87,57 @@ export const POST = route(async (request: Request) => {
        VALUES (?,?,?,?,?,?,'proposed',?,?)`,
       [id, scope, projectId, grade, JSON.stringify(biasStats), rationale, auth.auth.userId, now],
     );
-    appendAudit(db, { actor: auth.auth.userId, action: "confidence_grade_adjustment.proposed", target: `${scope}:${projectId ?? "org"}:${grade}:${id}`, now });
-    return ok({ id, scope, project_id: projectId, proposed_grade: grade, status: "proposed", bias: backtest.org.bias }, 201);
+    appendAudit(db, {
+      actor: auth.auth.userId,
+      action: "confidence_grade_adjustment.proposed",
+      target: `${scope}:${projectId ?? "org"}:${grade}:${id}`,
+      now,
+    });
+    return ok(
+      { id, scope, project_id: projectId, proposed_grade: grade, status: "proposed", bias: backtest.org.bias },
+      201,
+    );
   }
 
   if (action === "approve" || action === "reject") {
     const id = typeof body?.id === "string" ? body.id.trim() : "";
     if (!id) return badRequest("invalid_request", "id is required.");
     const decisionRationale = typeof body?.decision_rationale === "string" ? body.decision_rationale.trim() : "";
-    if (decisionRationale.length < 5) return badRequest("invalid_request", "decision_rationale must be at least 5 characters.");
-    const row = db.query("SELECT * FROM confidence_grade_adjustment_proposal WHERE id = ?").get(id) as ProposalRow | undefined;
+    if (decisionRationale.length < 5)
+      return badRequest("invalid_request", "decision_rationale must be at least 5 characters.");
+    const row = db.query("SELECT * FROM confidence_grade_adjustment_proposal WHERE id = ?").get(id) as
+      | ProposalRow
+      | undefined;
     if (!row) return notFound();
-    if (row.status !== "proposed") return badRequest("invalid_state", `A proposal already in ${row.status} cannot be decided again — submit a new proposal.`);
+    if (row.status !== "proposed")
+      return badRequest(
+        "invalid_state",
+        `A proposal already in ${row.status} cannot be decided again — submit a new proposal.`,
+      );
     // 2026-10-21 (decider: proceed with the remaining work) — two-person rule: the
     // person who filed the proposal cannot be the one who decides it.
-    if (row.proposed_by === auth.auth.userId) return badRequest("self_decision_not_allowed", "A proposer cannot approve/reject their own proposal — another analyst+ must decide.");
-    if (row.scope === "project" && row.project_id && !visibleProject(auth.auth, row.project_id, { includeClosed: true })) return notFound();
+    if (row.proposed_by === auth.auth.userId)
+      return badRequest(
+        "self_decision_not_allowed",
+        "A proposer cannot approve/reject their own proposal — another analyst+ must decide.",
+      );
+    if (
+      row.scope === "project" &&
+      row.project_id &&
+      !visibleProject(auth.auth, row.project_id, { includeClosed: true })
+    )
+      return notFound();
     const status = action === "approve" ? "approved" : "rejected";
     db.run(
       "UPDATE confidence_grade_adjustment_proposal SET status = ?, decided_by = ?, decided_at = ?, decision_rationale = ? WHERE id = ? AND status = 'proposed'",
       [status, auth.auth.userId, now, decisionRationale, id],
     );
-    appendAudit(db, { actor: auth.auth.userId, action: `confidence_grade_adjustment.${status}`, target: `${row.scope}:${row.project_id ?? "org"}:${row.proposed_grade}:${id}`, now });
+    appendAudit(db, {
+      actor: auth.auth.userId,
+      action: `confidence_grade_adjustment.${status}`,
+      target: `${row.scope}:${row.project_id ?? "org"}:${row.proposed_grade}:${id}`,
+      now,
+    });
     return ok({ id, status, decided_by: auth.auth.userId, decided_at: now }, 200);
   }
 

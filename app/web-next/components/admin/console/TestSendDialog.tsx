@@ -33,10 +33,17 @@ export function TestSendDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (channel === "webhook" || users !== null) return;
     let cancelled = false;
-    api.get<AdminUser[]>("/api/admin/users")
-      .then((res) => { if (!cancelled) setUsers(res.data.filter((u) => u.status === "active")); })
-      .catch(() => { if (!cancelled) setUsers([]); });
-    return () => { cancelled = true; };
+    api
+      .get<AdminUser[]>("/api/admin/users")
+      .then((res) => {
+        if (!cancelled) setUsers(res.data.filter((u) => u.status === "active"));
+      })
+      .catch(() => {
+        if (!cancelled) setUsers([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [channel, users]);
 
   const canSubmit = target.trim() !== "" && !busy && queued === null;
@@ -47,7 +54,10 @@ export function TestSendDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      const res = await api.post<{ notification_id: string; channel: string; target_masked: string }>("/api/admin/notifications/test", { channel, target: target.trim() });
+      const res = await api.post<{ notification_id: string; channel: string; target_masked: string }>(
+        "/api/admin/notifications/test",
+        { channel, target: target.trim() },
+      );
       setQueued({ notification_id: res.data.notification_id });
     } catch (err) {
       if (err instanceof ApiError && err.code === "rate_limited") setError(t("testRateLimited"));
@@ -58,27 +68,62 @@ export function TestSendDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t("testSendAria")} onKeyDown={onKeyDown}>
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("testSendAria")}
+      onKeyDown={onKeyDown}
+    >
       <div ref={panelRef} className="modal-panel" style={{ maxWidth: "30rem", width: "100%" }}>
-        <div className="modal-head"><h2>{t("testSendAria")}</h2></div>
+        <div className="modal-head">
+          <h2>{t("testSendAria")}</h2>
+        </div>
         <p className="mt-2 mb-3 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("testIntro")}</p>
         {queued !== null ? (
           <>
             <p className="text-[color:var(--green-fg)] font-semibold">{t("testSuccessTitle")}</p>
-            <p className="mt-1 mb-0"><span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("testSuccessId")}: </span>
-              <code className="font-mono text-[length:var(--fs-caption)]" style={{ wordBreak: "break-all" }}>{queued.notification_id}</code>
+            <p className="mt-1 mb-0">
+              <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                {t("testSuccessId")}:{" "}
+              </span>
+              <code className="font-mono text-[length:var(--fs-caption)]" style={{ wordBreak: "break-all" }}>
+                {queued.notification_id}
+              </code>
             </p>
-            <p className="mt-2 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("testSuccessNote")}</p>
+            <p className="mt-2 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+              {t("testSuccessNote")}
+            </p>
             <div className="mt-3 flex justify-end">
-              <button type="button" className="btn-ghost" onClick={onClose}>{tc("close")}</button>
+              <button type="button" className="btn-ghost" onClick={onClose}>
+                {tc("close")}
+              </button>
             </div>
           </>
         ) : (
-          <form onSubmit={(e) => { void submit(e); }} aria-label={t("testSendAria")} className="stack-form">
+          <form
+            onSubmit={(e) => {
+              void submit(e);
+            }}
+            aria-label={t("testSendAria")}
+            className="stack-form"
+          >
             <div className="stack-form-row">
               <label htmlFor="testChannel">{t("testChannelLabel")}</label>
-              <select id="testChannel" value={channel} onChange={(e) => { setChannel(e.target.value as TestChannel); setTarget(""); setError(null); }}>
-                {TEST_CHANNELS.map((c) => <option key={c} value={c}>{label("channel", c)}</option>)}
+              <select
+                id="testChannel"
+                value={channel}
+                onChange={(e) => {
+                  setChannel(e.target.value as TestChannel);
+                  setTarget("");
+                  setError(null);
+                }}
+              >
+                {TEST_CHANNELS.map((c) => (
+                  <option key={c} value={c}>
+                    {label("channel", c)}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="stack-form-row">
@@ -94,25 +139,50 @@ export function TestSendDialog({ onClose }: { onClose: () => void }) {
                     autoComplete="off"
                     aria-describedby="testTargetHint"
                   />
-                  <p id="testTargetHint" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("testTargetWebhookHint")}</p>
+                  <p id="testTargetHint" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                    {t("testTargetWebhookHint")}
+                  </p>
                 </>
               ) : (
                 <>
-                  <select id="testTarget" value={target} onChange={(e) => setTarget(e.target.value)} aria-describedby="testTargetHint" required>
-                    <option value="" disabled>—</option>
+                  <select
+                    id="testTarget"
+                    value={target}
+                    onChange={(e) => setTarget(e.target.value)}
+                    aria-describedby="testTargetHint"
+                    required
+                  >
+                    <option value="" disabled>
+                      —
+                    </option>
                     {(users ?? []).map((u) => (
-                      <option key={u.user_id} value={u.user_id}>{u.user_id}{u.display_name ? ` (${u.display_name})` : ""}</option>
+                      <option key={u.user_id} value={u.user_id}>
+                        {u.user_id}
+                        {u.display_name ? ` (${u.display_name})` : ""}
+                      </option>
                     ))}
                   </select>
-                  <p id="testTargetHint" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("testTargetUserHint")}</p>
+                  <p id="testTargetHint" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                    {t("testTargetUserHint")}
+                  </p>
                 </>
               )}
             </div>
-            {users !== null && users.length === 0 && channel !== "webhook" && <p className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("testUsersFailed")}</p>}
-            {error !== null && <p role="alert" className="m-0 text-[length:var(--fs-body)] text-[color:var(--red-fg)]">{error}</p>}
+            {users !== null && users.length === 0 && channel !== "webhook" && (
+              <p className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("testUsersFailed")}</p>
+            )}
+            {error !== null && (
+              <p role="alert" className="m-0 text-[length:var(--fs-body)] text-[color:var(--red-fg)]">
+                {error}
+              </p>
+            )}
             <div className="mt-3 flex justify-end gap-2">
-              <button type="button" className="btn-ghost" onClick={onClose}>{tc("cancel")}</button>
-              <button type="submit" className="btn-primary" disabled={!canSubmit}>{busy ? tc("saving") : t("testSubmit")}</button>
+              <button type="button" className="btn-ghost" onClick={onClose}>
+                {tc("cancel")}
+              </button>
+              <button type="submit" className="btn-primary" disabled={!canSubmit}>
+                {busy ? tc("saving") : t("testSubmit")}
+              </button>
             </div>
           </form>
         )}

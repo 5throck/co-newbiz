@@ -47,7 +47,10 @@ export async function POST(request: Request) {
     return badRequest("invalid_request", `channel must be one of: ${TEST_CHANNELS.join(", ")}.`);
   }
   if (typeof body.target !== "string" || body.target.trim() === "") {
-    return badRequest("invalid_request", "target is required (user id for email/in_app, webhook channel key for webhook).");
+    return badRequest(
+      "invalid_request",
+      "target is required (user id for email/in_app, webhook channel key for webhook).",
+    );
   }
   const channel = body.channel as TestChannel;
   const target = body.target.trim();
@@ -68,9 +71,9 @@ export async function POST(request: Request) {
     recipientUserId = "system"; // channel-level target, no single user (0185 convention)
     maskedTarget = target; // a channel key is config, not a secret — the URL in env is
   } else {
-    const user = db
-      .query("SELECT user_id, email FROM app_user WHERE user_id = ? AND status = 'active'")
-      .get(target) as { user_id: string; email: string | null } | undefined;
+    const user = db.query("SELECT user_id, email FROM app_user WHERE user_id = ? AND status = 'active'").get(target) as
+      | { user_id: string; email: string | null }
+      | undefined;
     if (!user) {
       return badRequest("invalid_target", `target user '${target}' does not exist or is not active.`);
     }

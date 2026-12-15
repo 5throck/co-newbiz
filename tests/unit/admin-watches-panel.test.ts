@@ -148,22 +148,22 @@ describe("§13.6 rules dialog", () => {
 
   test("threshold renders with the trigger's unit (%p for threshold_breach, days for staleness)", () => {
     expect(DIALOG).toMatch(
-      /r\.trigger_type === "staleness" \? t\("thresholdDays", \{ n: r\.threshold \}\) : t\("thresholdPct", \{ n: r\.threshold \}\)/,
+      /r\.trigger_type === "staleness"\s*\?\s*t\("thresholdDays", \{ n: r\.threshold \}\)\s*:\s*t\("thresholdPct", \{ n: r\.threshold \}\)/,
     );
     expect(koOf("admin.watches.thresholdPct")).toBe("{n}%p");
     expect(koOf("admin.watches.thresholdDays")).toBe("{n}일");
   });
 
   test("rule delete is a hard DELETE of the configuration row (watch_rule is not append-only)", () => {
-    expect(DIALOG).toMatch(/api\.delete\(`\/api\/admin\/watch-rules\/\$\{encodeURIComponent\(rule\.id\)\}`\)/);
+    expect(DIALOG).toMatch(/api\s*\.delete\(`\/api\/admin\/watch-rules\/\$\{encodeURIComponent\(rule\.id\)\}`\)/);
     expect(koOf("admin.watches.ruleDeleteConfirmBody")).toContain("더 이상 평가되지 않습니다");
   });
 });
 
 describe("§13.6 rule form (server-authoritative validation matrix)", () => {
   test("trigger select is the watch_rule CHECK's 7-value set — not the notification table's 11", () => {
-    expect(FORM).toMatch(
-      /"rag_upgrade", "rag_downgrade", "kill_criteria", "regulation_change", "threshold_breach", "staleness", "batch_failure"/,
+    expect(FORM.replace(/\s+/g, " ")).toContain(
+      '"rag_upgrade", "rag_downgrade", "kill_criteria", "regulation_change", "threshold_breach", "staleness", "batch_failure"',
     );
     expect(FORM).not.toMatch(/pipeline_paused/);
     expect(FORM).not.toMatch(/establishment_step_reopened/);
@@ -215,7 +215,7 @@ describe("§13.6 rule form (server-authoritative validation matrix)", () => {
 describe("§13.6 preview (zero-write evaluation)", () => {
   test("POST /api/admin/watch-rules/preview with the watch-scoped draft; both entry points wired", () => {
     expect(DIALOG).toMatch(
-      /api\.post<WatchRulePreview>\("\/api\/admin\/watch-rules\/preview", \{ watch_id: watch\.id, \.\.\.draft \}\)/,
+      /api\s*\.post<WatchRulePreview>\("\/api\/admin\/watch-rules\/preview", \{ watch_id: watch\.id, \.\.\.draft \}\)/,
     );
     // entry point 1: the form's 미리보기 button (unsaved draft)
     expect(FORM).toMatch(/function runPreview\(\)/);
@@ -223,7 +223,7 @@ describe("§13.6 preview (zero-write evaluation)", () => {
     // entry point 2: the per-rule preview RowMenu action (saved rule values)
     expect(DIALOG).toMatch(/key: "preview",\s*\n?\s*label: t\("rulePreview"\)/);
     expect(DIALOG).toMatch(
-      /runPreview\(\{ trigger_type: r\.trigger_type, threshold: r\.threshold, cooldown_hours: r\.cooldown_hours, channel: r\.channel \}\)/,
+      /runPreview\(\{\s*trigger_type: r\.trigger_type,\s*threshold: r\.threshold,\s*cooldown_hours: r\.cooldown_hours,\s*channel: r\.channel,?\s*\}\)/,
     );
   });
 
@@ -265,7 +265,7 @@ describe("list envelope typing (P4 QA S-1 — the {rows} runtime-crash guard)", 
     expect(API_LIB).toMatch(/export interface RowList<T> \{\n  rows: T\[\];\n\}/);
     expect(SECTION).toMatch(/\.get<RowList<WatchListRow>>\(\s*"\/api\/admin\/watches"\s*\)/);
     expect(SECTION).toContain("setWatches(res.data.rows);");
-    expect(DIALOG).toMatch(/api\.get<RowList<WatchRuleRow>>\(`\/api\/admin\/watches/);
+    expect(DIALOG).toMatch(/api\s*\.get<RowList<WatchRuleRow>>\(`\/api\/admin\/watches/);
     expect(DIALOG).toContain("setRules(res.data.rows);");
     expect(SECTION).not.toMatch(/api\.get<WatchListRow\[\]>|api\.get<\{ rows/);
     expect(DIALOG).not.toMatch(/api\.get<WatchRuleRow\[\]>|api\.get<\{ rows/);

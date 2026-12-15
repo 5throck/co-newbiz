@@ -6,7 +6,12 @@
 // All Korean strings are INTERIM-WORDING.
 
 import { formatDirectionSymbol, formatTargetValue } from "../../lib/business-targets-format.ts";
-import { SOURCE_VIEW, attainmentView, summarizeAttainment, type CaseAttainmentEntry } from "../../lib/business-goals-view.ts";
+import {
+  SOURCE_VIEW,
+  attainmentView,
+  summarizeAttainment,
+  type CaseAttainmentEntry,
+} from "../../lib/business-goals-view.ts";
 import { useTranslations } from "next-intl";
 
 export function AttainmentStatus({ status }: { status: CaseAttainmentEntry["status"] | null }) {
@@ -26,11 +31,14 @@ export function GoalAttainmentTable({
   cases: Array<{ id: string; header: string }>;
   attainment: Record<string, CaseAttainmentEntry[]> | undefined;
   goalCount: number;
-}) {const t = useTranslations("stages.s8.goalAttainment"); const tc = useTranslations("common");
+}) {
+  const t = useTranslations("stages.s8.goalAttainment");
+  const tc = useTranslations("common");
   if (goalCount === 0) {
     return (
       <section className="mt-4" aria-label={tc("scenarioAttainment")}>
-        <h3 className="sizing-step-title text-[length:var(--fs-body)]">{tc("scenarioAttainment")}</h3> {/* INTERIM-WORDING */}
+        <h3 className="sizing-step-title text-[length:var(--fs-body)]">{tc("scenarioAttainment")}</h3>{" "}
+        {/* INTERIM-WORDING */}
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" role="note">
           <AttainmentStatus status={null} /> {t("onceATargetIsAdded")} {/* INTERIM-WORDING */}
         </p>
@@ -43,17 +51,29 @@ export function GoalAttainmentTable({
   if (rowsSource.length === 0) return null;
   return (
     <section className="mt-4" aria-label={tc("scenarioAttainment")}>
-      <h3 className="sizing-step-title text-[length:var(--fs-body)]">{tc("scenarioAttainment")}</h3> {/* INTERIM-WORDING */}
+      <h3 className="sizing-step-title text-[length:var(--fs-body)]">{tc("scenarioAttainment")}</h3>{" "}
+      {/* INTERIM-WORDING */}
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
         {t("referenceEvidenceTheJudgementIs")} {/* INTERIM-WORDING */}
-        <span data-testid="attainment-legend"> {(["met", "missed", "indeterminate", "manual"] as const).map((k) => `${attainmentView(k).icon} ${attainmentView(k).label}`).join(" · ")}</span>
+        <span data-testid="attainment-legend">
+          {" "}
+          {(["met", "missed", "indeterminate", "manual"] as const)
+            .map((k) => `${attainmentView(k).icon} ${attainmentView(k).label}`)
+            .join(" · ")}
+        </span>
       </p>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
+      {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
       <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
         <table className="data-table" aria-label={t("goalAttainment")}>
           <thead>
             <tr>
               <th scope="col">{tc("target")}</th>
-              {cases.map((c) => <th key={c.id} scope="col">{c.header}</th>)}
+              {cases.map((c) => (
+                <th key={c.id} scope="col">
+                  {c.header}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -65,7 +85,9 @@ export function GoalAttainmentTable({
                   <th scope="row">
                     {row.label}{" "}
                     <span className="section-meta">
-                      <span aria-hidden="true">{formatDirectionSymbol(row.direction)}</span> {formatTargetValue(row.target_value, row.unit)} · <span aria-hidden="true">{src.icon}</span> {src.label}
+                      <span aria-hidden="true">{formatDirectionSymbol(row.direction)}</span>{" "}
+                      {formatTargetValue(row.target_value, row.unit)} · <span aria-hidden="true">{src.icon}</span>{" "}
+                      {src.label}
                     </span>
                   </th>
                   {cases.map((c) => {
@@ -73,8 +95,16 @@ export function GoalAttainmentTable({
                     return (
                       <td key={c.id}>
                         <AttainmentStatus status={e?.status ?? null} />
-                        {e && e.status !== "manual" && e.actual != null && <span className="section-meta" style={{ display: "block" }}>{formatTargetValue(e.actual, e.unit)}</span>}
-                        {e && e.status === "indeterminate" && <span className="section-meta" style={{ display: "block" }}>{e.actual_basis}</span>}
+                        {e && e.status !== "manual" && e.actual != null && (
+                          <span className="section-meta" style={{ display: "block" }}>
+                            {formatTargetValue(e.actual, e.unit)}
+                          </span>
+                        )}
+                        {e && e.status === "indeterminate" && (
+                          <span className="section-meta" style={{ display: "block" }}>
+                            {e.actual_basis}
+                          </span>
+                        )}
                       </td>
                     );
                   })}
@@ -85,10 +115,18 @@ export function GoalAttainmentTable({
         </table>
       </div>
       <p className="section-meta mt-1">
-        {cases.map((c) => {
-          const sum = summarizeAttainment(attainment?.[c.id]);
-          return t("p1MetP2MissedP3", { p1: c.header, p2: sum.met, p3: sum.missed, p4: sum.indeterminate, p5: sum.manual });
-        }).join("  |  ")}
+        {cases
+          .map((c) => {
+            const sum = summarizeAttainment(attainment?.[c.id]);
+            return t("p1MetP2MissedP3", {
+              p1: c.header,
+              p2: sum.met,
+              p3: sum.missed,
+              p4: sum.indeterminate,
+              p5: sum.manual,
+            });
+          })
+          .join("  |  ")}
       </p>
     </section>
   );

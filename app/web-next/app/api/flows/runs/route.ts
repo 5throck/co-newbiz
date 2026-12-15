@@ -44,13 +44,23 @@ function parseFilters(url: URL, callerId: string) {
   // 요약 카드 기간 창(화면 설계 §5.1) — 목록 커서와 독립.
   const windowParam = url.searchParams.get("window")?.trim() || "7d";
 
-  if (okParam !== null && okParam !== "0" && okParam !== "1") return { error: "ok 는 0 또는 1 이어야 합니다." } as const;
-  if (source !== null && source !== "llm" && source !== "synthesis") return { error: "source 는 llm 또는 synthesis 이어야 합니다." } as const;
-  if ((entityType === null) !== (entityId === null)) return { error: "entityType 과 entityId 는 함께 지정해야 합니다." } as const;
+  if (okParam !== null && okParam !== "0" && okParam !== "1")
+    return { error: "ok 는 0 또는 1 이어야 합니다." } as const;
+  if (source !== null && source !== "llm" && source !== "synthesis")
+    return { error: "source 는 llm 또는 synthesis 이어야 합니다." } as const;
+  if ((entityType === null) !== (entityId === null))
+    return { error: "entityType 과 entityId 는 함께 지정해야 합니다." } as const;
   if (entityType !== null && entityType !== "opportunity" && entityType !== "project") {
     return { error: "entityType 은 opportunity 또는 project 이어야 합니다." } as const;
   }
-  const windowMs = windowParam === "24h" ? 24 * 3600_000 : windowParam === "30d" ? 30 * 86400_000 : windowParam === "7d" ? 7 * 86400_000 : null;
+  const windowMs =
+    windowParam === "24h"
+      ? 24 * 3600_000
+      : windowParam === "30d"
+        ? 30 * 86400_000
+        : windowParam === "7d"
+          ? 7 * 86400_000
+          : null;
   if (windowMs === null) return { error: "window 는 24h, 7d, 30d 중 하나여야 합니다." } as const;
   const windowStart = new Date(Date.now() - windowMs).toISOString();
 
@@ -70,8 +80,10 @@ function parseFilters(url: URL, callerId: string) {
   const dailyConds = [...llmConds];
   const dailyParams: SQLQueryBindings[] = [...llmParams];
   const pushLlm = (cond: string, ...p: SQLQueryBindings[]) => {
-    llmConds.push(cond); llmParams.push(...p);
-    dailyConds.push(cond); dailyParams.push(...p);
+    llmConds.push(cond);
+    llmParams.push(...p);
+    dailyConds.push(cond);
+    dailyParams.push(...p);
   };
   if (before) {
     runConds.push("r.started_at < ?");
@@ -89,7 +101,12 @@ function parseFilters(url: URL, callerId: string) {
     runParams.push(entityType, entityId);
     // llm_call_log는 0130 project_id 호환 열이 있어 프로젝트 컨텍스트는 어느 쪽이든 매칭.
     if (entityType === "project") {
-      pushLlm(`((l.context_type = ? AND l.context_id = ?) OR (l.context_type IS NULL AND l.project_id = ?))`, entityType, entityId, entityId);
+      pushLlm(
+        `((l.context_type = ? AND l.context_id = ?) OR (l.context_type IS NULL AND l.project_id = ?))`,
+        entityType,
+        entityId,
+        entityId,
+      );
     } else {
       pushLlm("(l.context_type = ? AND l.context_id = ?)", entityType, entityId);
     }
@@ -134,7 +151,18 @@ export const GET = route(async (request: Request) => {
 
   const parsed = parseFilters(new URL(request.url), auth.auth.userId);
   if ("error" in parsed && parsed.error) return badRequest("invalid_filter", parsed.error);
-  const { limit, before, includeDryRun, windowStart, runWhere, runParams, llmWhere, llmParams, dailyWhere, dailyParams } = parsed;
+  const {
+    limit,
+    before,
+    includeDryRun,
+    windowStart,
+    runWhere,
+    runParams,
+    llmWhere,
+    llmParams,
+    dailyWhere,
+    dailyParams,
+  } = parsed;
   const db = getDb();
 
   // ── processRuns: 런 → 활동 → 에이전트 3단 확장 ──────────────────────────
@@ -265,11 +293,14 @@ export const GET = route(async (request: Request) => {
       includeDryRun,
       // §6.6 — 드라이런 행은 기본 제외다. 파라미터가 꺼져 있을 때만 note를
       // 남긴다(켜져 있으면 필터가 실제로 작동하므로 안내가 필요 없다).
-      ...(includeDryRun ? {} : { includeDryRunNote: "드라이런 런(is_dry_run=1)은 기본 제외입니다 — includeDryRun=1 로 포함하세요." }),
+      ...(includeDryRun
+        ? {}
+        : { includeDryRunNote: "드라이런 런(is_dry_run=1)은 기본 제외입니다 — includeDryRun=1 로 포함하세요." }),
       counts: { processRuns: processRuns.length, llmCalls: llmCalls.length },
       nextBefore: {
-        processRuns: (processRuns.at(-1) as Record<string, unknown> | undefined)?.started_at as string | undefined ?? null,
-        llmCalls: (llmCalls.at(-1) as Record<string, unknown> | undefined)?.created_at as string | undefined ?? null,
+        processRuns:
+          ((processRuns.at(-1) as Record<string, unknown> | undefined)?.started_at as string | undefined) ?? null,
+        llmCalls: ((llmCalls.at(-1) as Record<string, unknown> | undefined)?.created_at as string | undefined) ?? null,
       },
     },
   );

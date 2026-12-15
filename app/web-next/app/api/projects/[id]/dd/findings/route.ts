@@ -16,18 +16,29 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Registering DD findings requires the analyst role or higher." });
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "Registering DD findings requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
-    category?: string; description?: string; value_impact?: number | null; assumption_key?: string; evidence_ref?: string; target_id?: string;
+    category?: string;
+    description?: string;
+    value_impact?: number | null;
+    assumption_key?: string;
+    evidence_ref?: string;
+    target_id?: string;
   } | null;
   const category = body?.category?.trim();
   const description = body?.description?.trim();
   if (!category || !description) return badRequest("invalid_request", "Both category and description are required.");
   if (category.length > 64) return badRequest("invalid_request", "category must be at most 64 characters.");
-  if (category === "rbd") return badRequest("invalid_request", "The rbd category requires rbd_source and cannot be registered via this path.");
+  if (category === "rbd")
+    return badRequest(
+      "invalid_request",
+      "The rbd category requires rbd_source and cannot be registered via this path.",
+    );
   if (body?.value_impact != null && !Number.isInteger(body.value_impact)) {
     return badRequest("invalid_request", "value_impact must be an integer (KRW millions).");
   }
@@ -39,12 +50,31 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   db.run(
     `INSERT INTO dd_finding (id, project_id, category, description, value_impact, assumption_key, evidence_ref, created_at, target_id)
      VALUES (?,?,?,?,?,?,?,?,?)`,
-    [rowId, id, category, description, body?.value_impact ?? null, body?.assumption_key?.trim() || null, body?.evidence_ref?.trim() || null, now, scope.targetId],
+    [
+      rowId,
+      id,
+      category,
+      description,
+      body?.value_impact ?? null,
+      body?.assumption_key?.trim() || null,
+      body?.evidence_ref?.trim() || null,
+      now,
+      scope.targetId,
+    ],
   );
   appendAudit(db, { actor: ctx.userId, action: "dd_finding.create", target: `${id}:${rowId}`, now });
-  return ok({ id: rowId, project_id: id, target_id: scope.targetId, category, description, value_impact: body?.value_impact ?? null }, 201);
+  return ok(
+    {
+      id: rowId,
+      project_id: id,
+      target_id: scope.targetId,
+      category,
+      description,
+      value_impact: body?.value_impact ?? null,
+    },
+    201,
+  );
 });
-
 
 // PUT/DELETE — 2026-10-19 decider: recorded findings needed a correction path.
 // Analyst+ person writes with dd_finding.update / dd_finding.delete audit; the
@@ -53,18 +83,23 @@ export const POST = route(async (request: Request, { params }: { params: Promise
 export const PUT = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "DD finding corrections require the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "DD finding corrections require the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
-    finding_id?: string; description?: string; value_impact?: number | null; evidence_ref?: string;
+    finding_id?: string;
+    description?: string;
+    value_impact?: number | null;
+    evidence_ref?: string;
   } | null;
   const findingId = body?.finding_id?.trim();
   if (!findingId) return badRequest("invalid_request", "finding_id is required.");
-  const existing = getDb()
-    .query("SELECT id FROM dd_finding WHERE project_id = ? AND id = ?")
-    .get(id, findingId) as { id: string } | undefined;
+  const existing = getDb().query("SELECT id FROM dd_finding WHERE project_id = ? AND id = ?").get(id, findingId) as
+    | { id: string }
+    | undefined;
   if (!existing) return notFound();
   const description = typeof body?.description === "string" ? body.description.trim() : "";
   if (!description) return badRequest("invalid_request", "description is required.");
@@ -73,10 +108,13 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
   }
   const db = getDb();
   const now = new Date().toISOString();
-  db.run(
-    "UPDATE dd_finding SET description = ?, value_impact = ?, evidence_ref = ? WHERE project_id = ? AND id = ?",
-    [description, body?.value_impact ?? null, body?.evidence_ref?.trim() || null, id, findingId],
-  );
+  db.run("UPDATE dd_finding SET description = ?, value_impact = ?, evidence_ref = ? WHERE project_id = ? AND id = ?", [
+    description,
+    body?.value_impact ?? null,
+    body?.evidence_ref?.trim() || null,
+    id,
+    findingId,
+  ]);
   appendAudit(db, { actor: auth.auth.userId, action: "dd_finding.update", target: `${id}:${findingId}`, now });
   return ok({ id: findingId }, 200);
 });
@@ -84,16 +122,18 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
 export const DELETE = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Deleting DD findings requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Deleting DD findings requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as { finding_id?: string } | null;
   const findingId = body?.finding_id?.trim();
   if (!findingId) return badRequest("invalid_request", "finding_id is required.");
-  const existing = getDb()
-    .query("SELECT id FROM dd_finding WHERE project_id = ? AND id = ?")
-    .get(id, findingId) as { id: string } | undefined;
+  const existing = getDb().query("SELECT id FROM dd_finding WHERE project_id = ? AND id = ?").get(id, findingId) as
+    | { id: string }
+    | undefined;
   if (!existing) return notFound();
   const db = getDb();
   const now = new Date().toISOString();

@@ -5,10 +5,19 @@ import type { FactState, KeyFact, NextAction } from "./deal-overview.ts";
 export type RailStatus = "complete" | "current" | "skipped" | "pending";
 
 /** Process stage statuses -> the four rail states (blocked/locked/terminated read as not yet reached). */
-export function railStatusFromStages(stages: ReadonlyArray<{ id: string; status: string }>): Record<string, RailStatus> {
+export function railStatusFromStages(
+  stages: ReadonlyArray<{ id: string; status: string }>,
+): Record<string, RailStatus> {
   const out: Record<string, RailStatus> = {};
   for (const s of stages) {
-    out[s.id] = s.status === "complete" ? "complete" : s.status === "current" ? "current" : s.status === "skipped" ? "skipped" : "pending";
+    out[s.id] =
+      s.status === "complete"
+        ? "complete"
+        : s.status === "current"
+          ? "current"
+          : s.status === "skipped"
+            ? "skipped"
+            : "pending";
   }
   return out;
 }
@@ -29,18 +38,33 @@ export function nextActionCopy(a: NextAction): NextActionCopy {
     case "record_artifact":
       return {
         what: a.subject.endsWith("기록") ? a.subject : `${a.subject} 기록`,
-        why: r.type === "artifact_missing" ? `${r.stageId} ${r.stageName} 완료에 필요합니다 (${r.done}/${r.total} 완료)` : "",
+        why:
+          r.type === "artifact_missing"
+            ? `${r.stageId} ${r.stageName} 완료에 필요합니다 (${r.done}/${r.total} 완료)`
+            : "",
         cta: `${a.buttonTarget} 열기`,
       };
     case "request_gate_decision":
-      return { what: `${a.subject} 결정 요청`, why: `${a.subject} 게이트 결정이 있어야 다음 단계로 진행합니다`, cta: `${a.subject} 결정 열기` };
+      return {
+        what: `${a.subject} 결정 요청`,
+        why: `${a.subject} 게이트 결정이 있어야 다음 단계로 진행합니다`,
+        cta: `${a.subject} 결정 열기`,
+      };
     case "await_countersign":
       // Resolved through the catalog (pages.dealOverview.awaitCountersign*) by the page.
       return { what: "", why: "", cta: "" };
     case "advance_stage":
-      return { what: `${a.subject} 단계로 진행`, why: r.type === "stage_complete" ? `${r.stageId} ${r.stageName}의 완료 조건을 모두 채웠습니다` : "", cta: `${a.buttonTarget} 열기` };
+      return {
+        what: `${a.subject} 단계로 진행`,
+        why: r.type === "stage_complete" ? `${r.stageId} ${r.stageName}의 완료 조건을 모두 채웠습니다` : "",
+        cta: `${a.buttonTarget} 열기`,
+      };
     case "resolve_hold":
-      return { what: `${a.subject} 보류 해소`, why: "보류가 해소될 때까지 진행이 멈춥니다", cta: `${a.subject} 보류 해소하기` };
+      return {
+        what: `${a.subject} 보류 해소`,
+        why: "보류가 해소될 때까지 진행이 멈춥니다",
+        cta: `${a.subject} 보류 해소하기`,
+      };
   }
 }
 
@@ -75,14 +99,30 @@ export function factView(f: KeyFact, stageName: (id: string) => string | null): 
   switch (f.state) {
     case "pending": {
       const at = f.applicableFromStage;
-      return { ...base, text: at ? `${at}${stageName(at) ? ` ${stageName(at)}` : ""} 단계에서 결정` : f.value.text, note: null, href: null, linkText: null };
+      return {
+        ...base,
+        text: at ? `${at}${stageName(at) ? ` ${stageName(at)}` : ""} 단계에서 결정` : f.value.text,
+        note: null,
+        href: null,
+        linkText: null,
+      };
     }
     case "missing":
       return { ...base, text: f.value.text, note: null, linkText: f.href ? "기록하러 가기" : null };
     case "none":
-      return { ...base, text: `${f.value.text}: ${f.note ?? "결정 없음"}`, note: null, linkText: f.href ? "결정 화면 열기" : null };
+      return {
+        ...base,
+        text: `${f.value.text}: ${f.note ?? "결정 없음"}`,
+        note: null,
+        linkText: f.href ? "결정 화면 열기" : null,
+      };
     case "value":
-      return { ...base, text: f.value.text, note: f.note, linkText: f.key === "gate" && f.href ? "결정 화면 열기" : null };
+      return {
+        ...base,
+        text: f.value.text,
+        note: f.note,
+        linkText: f.key === "gate" && f.href ? "결정 화면 열기" : null,
+      };
   }
 }
 

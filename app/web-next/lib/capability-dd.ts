@@ -44,7 +44,9 @@ export function parseCapabilityDdVerdicts(raw: string | null | undefined): Capab
     if (!Array.isArray(parsed?.rows)) return [];
     return parsed.rows.filter(
       (r): r is CapabilityDdVerdict =>
-        !!r && typeof r === "object" && typeof (r as CapabilityDdVerdict).rowId === "string" &&
+        !!r &&
+        typeof r === "object" &&
+        typeof (r as CapabilityDdVerdict).rowId === "string" &&
         typeof (r as CapabilityDdVerdict).capability === "string" &&
         CAPABILITY_DD_COVERAGES.includes((r as CapabilityDdVerdict).coverage) &&
         typeof (r as CapabilityDdVerdict).at === "string",

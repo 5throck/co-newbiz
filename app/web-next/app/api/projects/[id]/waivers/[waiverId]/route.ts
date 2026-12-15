@@ -27,7 +27,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return badRequest("invalid_request", `decision must be one of ${[...DECISIONS].join("|")}.`);
   }
   const db = getDb();
-  const waiver = db.query("SELECT id, project_id, requested_by, approver_role, expires_at FROM waiver WHERE id = ?").get(waiverId) as
+  const waiver = db
+    .query("SELECT id, project_id, requested_by, approver_role, expires_at FROM waiver WHERE id = ?")
+    .get(waiverId) as
     | { id: string; project_id: string; requested_by: string; approver_role: string; expires_at: string }
     | undefined;
   if (!waiver || waiver.project_id !== id) return notFound();
@@ -37,14 +39,25 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   // POST .../approve. off = legacy; shadow = recorded, not blocked; enforce = blocked.
   if (decision === "approve") {
     // All modes: nobody approves their own request, and an expired request cannot be approved.
-    if (waiver.requested_by === ctx.userId) return forbidden("approver_must_differ", "The approver of a waiver must differ from its requester.");
-    if (waiver.expires_at <= now) return badRequest("invalid_transition", "expires_at already passed - approve a re-filed request instead.");
-    const denied = applyFamily("waiver", { entityType: "project", entityId: id, gate: "waiver_approve", actor: ctx.userId }, (): IntegrityFailure | null => {
-      if (humanOnlyDenied(ctx, "human session required")) {
-        return { status: 403, code: "human_only", message: "Waiver approval is exercised from a human web session; bearer tokens and agent sessions cannot approve." };
-      }
-      return waiverApproveFailure(db, waiver, ctx.userId, now);
-    });
+    if (waiver.requested_by === ctx.userId)
+      return forbidden("approver_must_differ", "The approver of a waiver must differ from its requester.");
+    if (waiver.expires_at <= now)
+      return badRequest("invalid_transition", "expires_at already passed - approve a re-filed request instead.");
+    const denied = applyFamily(
+      "waiver",
+      { entityType: "project", entityId: id, gate: "waiver_approve", actor: ctx.userId },
+      (): IntegrityFailure | null => {
+        if (humanOnlyDenied(ctx, "human session required")) {
+          return {
+            status: 403,
+            code: "human_only",
+            message:
+              "Waiver approval is exercised from a human web session; bearer tokens and agent sessions cannot approve.",
+          };
+        }
+        return waiverApproveFailure(db, waiver, ctx.userId, now);
+      },
+    );
     if (denied) return denied;
   }
   try {

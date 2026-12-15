@@ -38,9 +38,14 @@ export function idempotencyErrorResponse(err: unknown): Response | null {
     });
   }
   if (err instanceof IdempotencyResourceGoneError) {
-    return fail(409, "idempotency_resource_gone", "The record created by the original request no longer exists; submit again with a new key.", {
-      operation: err.operation,
-    });
+    return fail(
+      409,
+      "idempotency_resource_gone",
+      "The record created by the original request no longer exists; submit again with a new key.",
+      {
+        operation: err.operation,
+      },
+    );
   }
   return null;
 }

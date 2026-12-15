@@ -15,9 +15,12 @@ export function ProjectNotFound() {
         <h1>{PROJECT_NOT_FOUND_HEADING}</h1>
         <p className="status-page-text">{PROJECT_NOT_FOUND_TEXT}</p>
         <p>
-          <Link className="btn-ghost" href="/projects">프로젝트 목록으로</Link>
-          {" "}
-          <Link className="btn-ghost" href="/deals">검토/안건 보드로</Link>
+          <Link className="btn-ghost" href="/projects">
+            프로젝트 목록으로
+          </Link>{" "}
+          <Link className="btn-ghost" href="/deals">
+            검토/안건 보드로
+          </Link>
         </p>
       </section>
     </main>

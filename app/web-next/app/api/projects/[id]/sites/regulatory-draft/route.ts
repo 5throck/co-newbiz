@@ -15,24 +15,53 @@ import { promptAgent, systemMessage } from "../../../../../../lib/prompts.ts";
 import { route } from "../../../../../../lib/route.ts";
 
 interface SiteRow {
-  id: string; name: string; region_code: string | null; address: string | null;
-  infra_notes: string | null; labor_notes: string | null; note: string | null;
+  id: string;
+  name: string;
+  region_code: string | null;
+  address: string | null;
+  infra_notes: string | null;
+  labor_notes: string | null;
+  note: string | null;
 }
 
-interface RegulatoryDraft { synthesis: string; items: Array<{ area: string; issue: string; check: string }>; cautions: string[] }
+interface RegulatoryDraft {
+  synthesis: string;
+  items: Array<{ area: string; issue: string; check: string }>;
+  cautions: string[];
+}
 
 function normalize(raw: Record<string, unknown>): RegulatoryDraft {
   const strList = (arr: unknown, max: number) =>
-    Array.isArray(arr) ? arr.map((s) => String(s ?? "").trim().slice(0, 300)).filter(Boolean).slice(0, max) : [];
+    Array.isArray(arr)
+      ? arr
+          .map((s) =>
+            String(s ?? "")
+              .trim()
+              .slice(0, 300),
+          )
+          .filter(Boolean)
+          .slice(0, max)
+      : [];
   const items = Array.isArray(raw.items)
-    ? (raw.items as Array<Record<string, unknown>>).slice(0, 12).map((it) => ({
-        area: String(it.area ?? "").trim().slice(0, 80),
-        issue: String(it.issue ?? "").trim().slice(0, 400),
-        check: String(it.check ?? "").trim().slice(0, 300),
-      })).filter((it) => it.area && it.issue)
+    ? (raw.items as Array<Record<string, unknown>>)
+        .slice(0, 12)
+        .map((it) => ({
+          area: String(it.area ?? "")
+            .trim()
+            .slice(0, 80),
+          issue: String(it.issue ?? "")
+            .trim()
+            .slice(0, 400),
+          check: String(it.check ?? "")
+            .trim()
+            .slice(0, 300),
+        }))
+        .filter((it) => it.area && it.issue)
     : [];
   return {
-    synthesis: String(raw.synthesis ?? "").trim().slice(0, 2000),
+    synthesis: String(raw.synthesis ?? "")
+      .trim()
+      .slice(0, 2000),
     items,
     cautions: strList(raw.cautions, 6),
   };
@@ -53,7 +82,9 @@ function fallback(site: SiteRow): RegulatoryDraft {
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Regulatory pre-check draft generation requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Regulatory pre-check draft generation requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
@@ -61,7 +92,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const siteId = typeof body?.site_id === "string" ? body.site_id : "";
   if (!siteId) return badRequest("invalid_request", "site_id is required.");
   const site = getDb()
-    .query("SELECT id, name, region_code, address, infra_notes, labor_notes, note FROM site WHERE id = ? AND project_id = ?")
+    .query(
+      "SELECT id, name, region_code, address, infra_notes, labor_notes, note FROM site WHERE id = ? AND project_id = ?",
+    )
     .get(siteId, id) as SiteRow | undefined;
   if (!site) return notFound();
 
@@ -72,7 +105,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     site.infra_notes ? `인프라 확인 메모(상하수도·전기·도로·물류): ${site.infra_notes}` : null,
     site.labor_notes ? `인력 확인 메모(주변 학교·인력pool): ${site.labor_notes}` : null,
     site.note ? `비고: ${site.note}` : null,
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   const res = await completeOrFallback(
     [
@@ -95,14 +130,25 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     const end = res.text.lastIndexOf("}");
     let raw: Record<string, unknown> | null = null;
     if (start !== -1 && end > start) {
-      try { raw = JSON.parse(res.text.slice(start, end + 1)) as Record<string, unknown>; } catch { raw = null; }
+      try {
+        raw = JSON.parse(res.text.slice(start, end + 1)) as Record<string, unknown>;
+      } catch {
+        raw = null;
+      }
     }
     draft = raw ? normalize(raw) : fallback(site);
-    note = raw ? "LLM 초안 — k-law 원문 확인 후 사람이 확정합니다 (경계 #2)." : "LLM 응답 파싱 실패 — 결정론 폴백으로 대체했습니다.";
+    note = raw
+      ? "LLM 초안 — k-law 원문 확인 후 사람이 확정합니다 (경계 #2)."
+      : "LLM 응답 파싱 실패 — 결정론 폴백으로 대체했습니다.";
   } else {
     draft = fallback(site);
     note = "LLM 미구성 — 결정론 폴백(축 나열만). CO_NEWBIZ_LLM_* 구성 후 재생성하세요.";
   }
-  appendAudit(getDb(), { actor: auth.auth.userId, action: "site_regulatory_draft.generate", target: `${id}:${siteId}:${res.source}`, now: new Date().toISOString() });
+  appendAudit(getDb(), {
+    actor: auth.auth.userId,
+    action: "site_regulatory_draft.generate",
+    target: `${id}:${siteId}:${res.source}`,
+    now: new Date().toISOString(),
+  });
   return ok({ source: res.source, provider: res.provider, note, draft }, 200);
 });

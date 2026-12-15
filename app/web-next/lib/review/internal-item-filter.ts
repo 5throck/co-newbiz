@@ -189,10 +189,7 @@ const FALLBACK_CLAIMS = new Set([
   "Reviewer chosen by fallback routing, not by a cross-validation matrix entry",
   KO.legacyClaims.fallback,
 ]);
-const EXEMPT_CLAIMS = new Set([
-  "Orchestrator agents excluded from the author-domain check",
-  KO.legacyClaims.exempt,
-]);
+const EXEMPT_CLAIMS = new Set(["Orchestrator agents excluded from the author-domain check", KO.legacyClaims.exempt]);
 const UNRESOLVED_CLAIMS = new Set([
   "Domain of some authoring agents could not be resolved",
   KO.legacyClaims.unresolved,

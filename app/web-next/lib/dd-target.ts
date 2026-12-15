@@ -58,12 +58,20 @@ interface ProjectLite {
 }
 
 function projectLite(db: Database, projectId: string): ProjectLite | undefined {
-  return db.query("SELECT id, track, source_opportunity_id FROM md_project WHERE id = ?").get(projectId) as ProjectLite | undefined;
+  return db.query("SELECT id, track, source_opportunity_id FROM md_project WHERE id = ?").get(projectId) as
+    | ProjectLite
+    | undefined;
 }
 
-function shortlistedTarget(db: Database, project: ProjectLite, targetId: string): { id: string; company_name: string } | undefined {
+function shortlistedTarget(
+  db: Database,
+  project: ProjectLite,
+  targetId: string,
+): { id: string; company_name: string } | undefined {
   return db
-    .query("SELECT id, company_name FROM brownfield_target WHERE id = ? AND opportunity_id = ? AND status = 'shortlisted'")
+    .query(
+      "SELECT id, company_name FROM brownfield_target WHERE id = ? AND opportunity_id = ? AND status = 'shortlisted'",
+    )
     .get(targetId, project.source_opportunity_id ?? "") as { id: string; company_name: string } | undefined;
 }
 
@@ -79,13 +87,17 @@ export function isDdTargetOpen(projectId: string, targetId: string, db: Database
  */
 export function resolveDdScope(projectId: string, raw: unknown, db: Database = getDb()): DdScope {
   if (raw === undefined || raw === null || raw === "") return { ok: true, targetId: null };
-  if (typeof raw !== "string") return { ok: false, error: new DdTargetError(400, "invalid_request", "target_id must be a string.") };
+  if (typeof raw !== "string")
+    return { ok: false, error: new DdTargetError(400, "invalid_request", "target_id must be a string.") };
   const targetId = raw.trim();
   if (!targetId) return { ok: true, targetId: null };
   const project = projectLite(db, projectId);
   if (!project) return { ok: false, error: new DdTargetError(404, "not_found", "project not found") };
   if (project.track !== "brownfield") {
-    return { ok: false, error: new DdTargetError(400, "invalid_request", "Target DD applies only to brownfield projects.") };
+    return {
+      ok: false,
+      error: new DdTargetError(400, "invalid_request", "Target DD applies only to brownfield projects."),
+    };
   }
   if (targetId === selectedTargetId(projectId, db)) return { ok: true, targetId: null };
   if (!shortlistedTarget(db, project, targetId)) {
@@ -120,7 +132,16 @@ interface OpenRow {
 }
 
 function toRecord(r: OpenRow, created: boolean): DdTargetOpenRecord {
-  return { id: r.id, projectId: r.project_id, targetId: r.target_id, openedBy: r.opened_by, openedAt: r.opened_at, rationale: r.rationale, source: r.source, created };
+  return {
+    id: r.id,
+    projectId: r.project_id,
+    targetId: r.target_id,
+    openedBy: r.opened_by,
+    openedAt: r.opened_at,
+    rationale: r.rationale,
+    source: r.source,
+    created,
+  };
 }
 
 /**
@@ -128,19 +149,35 @@ function toRecord(r: OpenRow, created: boolean): DdTargetOpenRecord {
  * the session). Requires a rationale; idempotent on (project, target); writes an
  * audit entry on first open.
  */
-export function openDdTarget(projectId: string, targetId: string, rationale: string, openedBy: string): DdTargetOpenRecord {
+export function openDdTarget(
+  projectId: string,
+  targetId: string,
+  rationale: string,
+  openedBy: string,
+): DdTargetOpenRecord {
   const db = getDb();
   const project = projectLite(db, projectId);
   if (!project) throw new DdTargetError(404, "not_found", "project not found");
-  if (project.track !== "brownfield") throw new DdTargetError(400, "invalid_request", "Target DD applies only to brownfield projects.");
+  if (project.track !== "brownfield")
+    throw new DdTargetError(400, "invalid_request", "Target DD applies only to brownfield projects.");
   const trimmed = rationale?.trim() ?? "";
   if (!trimmed) throw new DdTargetError(400, "invalid_request", "The rationale for opening DD is required.");
-  if (trimmed.length > 4000) throw new DdTargetError(400, "invalid_request", "The rationale must be at most 4,000 characters.");
-  if (!shortlistedTarget(db, project, targetId)) throw new DdTargetError(400, "invalid_target", "Not a Short List target of this project.");
+  if (trimmed.length > 4000)
+    throw new DdTargetError(400, "invalid_request", "The rationale must be at most 4,000 characters.");
+  if (!shortlistedTarget(db, project, targetId))
+    throw new DdTargetError(400, "invalid_target", "Not a Short List target of this project.");
   const selected = selectedTargetId(projectId, db);
-  if (!selected) throw new DdTargetError(400, "selection_required", "Select a target in S8 before opening another target's DD.");
-  if (targetId === selected) throw new DdTargetError(400, "already_selected", "The selected target is already the default DD scope — no need to open it separately.");
-  const existing = db.query("SELECT * FROM dd_target_open WHERE project_id = ? AND target_id = ?").get(projectId, targetId) as OpenRow | undefined;
+  if (!selected)
+    throw new DdTargetError(400, "selection_required", "Select a target in S8 before opening another target's DD.");
+  if (targetId === selected)
+    throw new DdTargetError(
+      400,
+      "already_selected",
+      "The selected target is already the default DD scope — no need to open it separately.",
+    );
+  const existing = db
+    .query("SELECT * FROM dd_target_open WHERE project_id = ? AND target_id = ?")
+    .get(projectId, targetId) as OpenRow | undefined;
   if (existing) return toRecord(existing, false);
   const now = new Date().toISOString();
   const id = ulid();
@@ -149,7 +186,18 @@ export function openDdTarget(projectId: string, targetId: string, rationale: str
     [id, projectId, targetId, openedBy, now, trimmed],
   );
   appendAudit(db, { actor: openedBy, action: "dd_target_opened", target: `${projectId}:${targetId}`, now });
-  return toRecord({ id, project_id: projectId, target_id: targetId, opened_by: openedBy, opened_at: now, rationale: trimmed, source: "manual" }, true);
+  return toRecord(
+    {
+      id,
+      project_id: projectId,
+      target_id: targetId,
+      opened_by: openedBy,
+      opened_at: now,
+      rationale: trimmed,
+      source: "manual",
+    },
+    true,
+  );
 }
 
 // ── Summary (GET /dd targets[]) ────────────────────────────────────────────
@@ -173,7 +221,12 @@ export interface DdTargetSummary {
 }
 
 /** The DD tables a scope owns; the re-selection transaction moves all four together. */
-export const DD_SCOPED_TABLES = ["project_checklist_item_state", "project_checklist_item_custom", "dd_finding", "waiver"] as const;
+export const DD_SCOPED_TABLES = [
+  "project_checklist_item_state",
+  "project_checklist_item_custom",
+  "dd_finding",
+  "waiver",
+] as const;
 
 // ── Re-selection (S8 selection changes A to B) ─────────────────────────────
 
@@ -187,7 +240,14 @@ export const DD_SCOPED_TABLES = ["project_checklist_item_state", "project_checkl
  *   4. every existing dd gate decision is marked stale in gate_decision_stale
  *      (re-judgement required; the decision rows are never edited).
  */
-export function applyDdReselection(db: Database, projectId: string, fromTargetId: string | null, toTargetId: string, actor: string, now: string): void {
+export function applyDdReselection(
+  db: Database,
+  projectId: string,
+  fromTargetId: string | null,
+  toTargetId: string,
+  actor: string,
+  now: string,
+): void {
   if (!fromTargetId || fromTargetId === toTargetId) return;
   for (const table of DD_SCOPED_TABLES) {
     db.run(`UPDATE ${table} SET target_id = ? WHERE project_id = ? AND target_id IS NULL`, [fromTargetId, projectId]);

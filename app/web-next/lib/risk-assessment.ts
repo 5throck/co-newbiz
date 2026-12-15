@@ -32,18 +32,23 @@ export class RiskAssessmentValidationError extends Error {}
 
 /** Validate one person assessment: source key + likelihood/impact in 1..3 (+ optional mitigation). */
 export function validateRiskAssessmentInput(input: {
-  key?: unknown; likelihood?: unknown; impact?: unknown; mitigation?: unknown;
+  key?: unknown;
+  likelihood?: unknown;
+  impact?: unknown;
+  mitigation?: unknown;
 }): { key: string; likelihood: 1 | 2 | 3; impact: 1 | 2 | 3; mitigation: string | null } {
   const bad = (m: string) => new RiskAssessmentValidationError(m);
   const key = typeof input.key === "string" ? input.key.trim() : "";
   if (!key || !RISK_ITEM_KEY_PATTERN.test(key)) throw bad("key는 dd:|coc:|inc:|cov: 접두어를 가져야 합니다.");
-  if (input.likelihood !== 1 && input.likelihood !== 2 && input.likelihood !== 3) throw bad("likelihood는 1~3이어야 합니다.");
+  if (input.likelihood !== 1 && input.likelihood !== 2 && input.likelihood !== 3)
+    throw bad("likelihood는 1~3이어야 합니다.");
   if (input.impact !== 1 && input.impact !== 2 && input.impact !== 3) throw bad("impact는 1~3이어야 합니다.");
   let mitigation: string | null = null;
   if (input.mitigation !== undefined && input.mitigation !== null) {
     if (typeof input.mitigation !== "string") throw bad("mitigation은 문자열이어야 합니다.");
     mitigation = input.mitigation.trim() || null;
-    if (mitigation && mitigation.length > MITIGATION_MAX_LENGTH) throw bad(`mitigation은 ${MITIGATION_MAX_LENGTH}자 이내여야 합니다.`);
+    if (mitigation && mitigation.length > MITIGATION_MAX_LENGTH)
+      throw bad(`mitigation은 ${MITIGATION_MAX_LENGTH}자 이내여야 합니다.`);
   }
   return { key, likelihood: input.likelihood, impact: input.impact, mitigation };
 }
@@ -86,9 +91,22 @@ export function latestRiskAssessments(db: Db, projectId: string): Record<string,
       `SELECT item_key, likelihood, impact, mitigation, recorded_by, recorded_at
        FROM risk_assessment_ledger WHERE project_id = ? ORDER BY recorded_at ASC, id ASC`,
     )
-    .all(projectId) as Array<{ item_key: string; likelihood: 1 | 2 | 3; impact: 1 | 2 | 3; mitigation: string | null; recorded_by: string; recorded_at: string }>;
+    .all(projectId) as Array<{
+    item_key: string;
+    likelihood: 1 | 2 | 3;
+    impact: 1 | 2 | 3;
+    mitigation: string | null;
+    recorded_by: string;
+    recorded_at: string;
+  }>;
   for (const r of ledger) {
-    out[r.item_key] = { likelihood: r.likelihood, impact: r.impact, mitigation: r.mitigation, by: r.recorded_by, at: r.recorded_at };
+    out[r.item_key] = {
+      likelihood: r.likelihood,
+      impact: r.impact,
+      mitigation: r.mitigation,
+      by: r.recorded_by,
+      at: r.recorded_at,
+    };
   }
   return out;
 }

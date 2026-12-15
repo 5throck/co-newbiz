@@ -11,14 +11,34 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api.ts";
 import { useModalFocus } from "../../lib/use-modal-focus.ts";
-import { REPLACED_JUDGED_HELP, optInPreviewLines, validateMigrationNote, type WsDomainLike } from "../../lib/greenfield-dd-view.ts";
+import {
+  REPLACED_JUDGED_HELP,
+  optInPreviewLines,
+  validateMigrationNote,
+  type WsDomainLike,
+} from "../../lib/greenfield-dd-view.ts";
 import { useTranslations } from "next-intl";
 import { resolveLabelTokens } from "../../lib/label-keys.ts";
 import {
-  bfCanOfferOptIn, bfOptInExtrasLines, type BfOptInPreview, bfCountAnnouncement, bfJudgedLine, bfScopeBlock, bfScopeErrorText, bfSubTrackName, type BfScopeBlock,
+  bfCanOfferOptIn,
+  bfOptInExtrasLines,
+  type BfOptInPreview,
+  bfCountAnnouncement,
+  bfJudgedLine,
+  bfScopeBlock,
+  bfScopeErrorText,
+  bfSubTrackName,
+  type BfScopeBlock,
 } from "../../lib/brownfield-dd-view.ts";
 
-export function BrownfieldScopePanel({ projectId, block, domains, canAct, previewEnabled, onChanged }: {
+export function BrownfieldScopePanel({
+  projectId,
+  block,
+  domains,
+  canAct,
+  previewEnabled,
+  onChanged,
+}: {
   projectId: string;
   /** `brownfield_scope` of the dd payload; absent for m_and_a, null sub-track and grandfathered projects. */
   block: BfScopeBlock | null | undefined;
@@ -28,7 +48,9 @@ export function BrownfieldScopePanel({ projectId, block, domains, canAct, previe
   previewEnabled: boolean;
   onChanged: () => void;
 }) {
-  const tr = useTranslations();const t = useTranslations("stages.s9.brownfieldScope"); const tc = useTranslations("common");
+  const tr = useTranslations();
+  const t = useTranslations("stages.s9.brownfieldScope");
+  const tc = useTranslations("common");
   const active = bfScopeBlock(block);
   const [preview, setPreview] = useState<BfOptInPreview | null>(null);
   const [optOpen, setOptOpen] = useState(false);
@@ -37,12 +59,22 @@ export function BrownfieldScopePanel({ projectId, block, domains, canAct, previe
 
   // Read-only preview (nothing is written). Not requested once the scoped view is active.
   useEffect(() => {
-    if (active || !previewEnabled) { setPreview(null); return; }
+    if (active || !previewEnabled) {
+      setPreview(null);
+      return;
+    }
     let live = true;
-    api.get<{ preview: BfOptInPreview }>(optBase)
-      .then((r) => { if (live) setPreview(r.data.preview); })
-      .catch(() => { if (live) setPreview(null); });
-    return () => { live = false; };
+    api
+      .get<{ preview: BfOptInPreview }>(optBase)
+      .then((r) => {
+        if (live) setPreview(r.data.preview);
+      })
+      .catch(() => {
+        if (live) setPreview(null);
+      });
+    return () => {
+      live = false;
+    };
   }, [active, previewEnabled, optBase]);
 
   const offer = bfCanOfferOptIn(block, preview);
@@ -51,28 +83,59 @@ export function BrownfieldScopePanel({ projectId, block, domains, canAct, previe
   const line = bfJudgedLine(active, domains);
 
   return (
-    <section className="market-section sizing-step mb-3" aria-label={t("brownfieldScopeSummary")} data-testid="bf-scope-panel">
+    <section
+      className="market-section sizing-step mb-3"
+      aria-label={t("brownfieldScopeSummary")}
+      data-testid="bf-scope-panel"
+    >
       <h3 className="sizing-step-title text-[length:var(--fs-body)]">
-        {t("scopeSummary")}{active ? ` — ${resolveLabelTokens(bfSubTrackName(active.sub_track), tr)}` : ""} {/* INTERIM-WORDING */}
+        {t("scopeSummary")}
+        {active ? ` — ${resolveLabelTokens(bfSubTrackName(active.sub_track), tr)}` : ""} {/* INTERIM-WORDING */}
       </h3>
 
-      {notice && <p role="status" className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)] mb-2">✓ {notice}</p>}
+      {notice && (
+        <p role="status" className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)] mb-2">
+          ✓ {notice}
+        </p>
+      )}
 
       {line && (
         <p className="mt-1 text-[length:var(--fs-body)]" data-testid="bf-judged-line">
           <span role="status" aria-live="polite" aria-atomic="true">
             <strong className="tabular-nums">{line.text}</strong>
-            <span className="ml-3">{t("requiredCriteriaNotMet")} <span className="tabular-nums">{line.mandatoryUnmet}</span>{tc("countUnit")}</span> {/* INTERIM-WORDING */}
-            <span className="ml-3">{t("excludedByTrackRule")} <span className="tabular-nums" data-testid="bf-excluded-count">{line.excluded}</span>{tc("countUnit")}</span> {/* INTERIM-WORDING */}
+            <span className="ml-3">
+              {t("requiredCriteriaNotMet")} <span className="tabular-nums">{line.mandatoryUnmet}</span>
+              {tc("countUnit")}
+            </span>{" "}
+            {/* INTERIM-WORDING */}
+            <span className="ml-3">
+              {t("excludedByTrackRule")}{" "}
+              <span className="tabular-nums" data-testid="bf-excluded-count">
+                {line.excluded}
+              </span>
+              {tc("countUnit")}
+            </span>{" "}
+            {/* INTERIM-WORDING */}
             <span className="sr-only">{bfCountAnnouncement(line)}</span>
           </span>
           {line.replacedCount > 0 && (
-            <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" data-testid="bf-replaced-help">{REPLACED_JUDGED_HELP}</span>
+            <span
+              className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+              data-testid="bf-replaced-help"
+            >
+              {REPLACED_JUDGED_HELP}
+            </span>
           )}
           {(line.extra || line.extrasExcluded > 0) && (
-            <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" data-testid="bf-extra-line">
-              {line.extra ? t("additionalChecklistJudgedP1P2", { p1: line.extra.judged, p2: line.extra.judgeable }) : t("additionalChecklist")}
-              {line.extrasExcluded > 0 ? t("excludedByTrackRulesP1", { p1: line.extrasExcluded }) : ""} {t("countedSeparatelyFromTheRow")} {/* INTERIM-WORDING */}
+            <span
+              className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+              data-testid="bf-extra-line"
+            >
+              {line.extra
+                ? t("additionalChecklistJudgedP1P2", { p1: line.extra.judged, p2: line.extra.judgeable })
+                : t("additionalChecklist")}
+              {line.extrasExcluded > 0 ? t("excludedByTrackRulesP1", { p1: line.extrasExcluded }) : ""}{" "}
+              {t("countedSeparatelyFromTheRow")} {/* INTERIM-WORDING */}
             </span>
           )}
         </p>
@@ -84,7 +147,9 @@ export function BrownfieldScopePanel({ projectId, block, domains, canAct, previe
             {t("thisProjectStartedBeforeThe")} {/* INTERIM-WORDING */}
           </p>
           {canAct ? (
-            <button type="button" className="btn-ghost btn-sm" onClick={() => setOptOpen(true)}>{t("preview")}</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setOptOpen(true)}>
+              {t("preview")}
+            </button>
           ) : (
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("onlyAPersonWithThe")}</p>
           )}
@@ -96,7 +161,11 @@ export function BrownfieldScopePanel({ projectId, block, domains, canAct, previe
           preview={preview}
           optBase={optBase}
           onClose={() => setOptOpen(false)}
-          onDone={() => { setOptOpen(false); setNotice(t("switchedToTheNewWork")); onChanged(); }}
+          onDone={() => {
+            setOptOpen(false);
+            setNotice(t("switchedToTheNewWork"));
+            onChanged();
+          }}
         />
       )}
     </section>
@@ -104,12 +173,19 @@ export function BrownfieldScopePanel({ projectId, block, domains, canAct, previe
 }
 
 /** Opt-in dialog: server preview (before / after, moved judgements, fails that stay unmet), then a required migration_note. Nothing is written before the person confirms. */
-function BrownfieldOptInDialog({ preview, optBase, onClose, onDone }: {
+function BrownfieldOptInDialog({
+  preview,
+  optBase,
+  onClose,
+  onDone,
+}: {
   preview: BfOptInPreview;
   optBase: string;
   onClose: () => void;
   onDone: () => void;
-}) {const t = useTranslations("stages.s9.brownfieldScope"); const tc = useTranslations("common");
+}) {
+  const t = useTranslations("stages.s9.brownfieldScope");
+  const tc = useTranslations("common");
   const { panelRef, onKeyDown } = useModalFocus(onClose);
   const [note, setNote] = useState("");
   const [touched, setTouched] = useState(false);
@@ -119,25 +195,49 @@ function BrownfieldOptInDialog({ preview, optBase, onClose, onDone }: {
   async function submit() {
     setTouched(true);
     if (problem || saving) return;
-    setSaving(true); setError(null);
+    setSaving(true);
+    setError(null);
     try {
       await api.post(optBase, { migration_note: note.trim() });
       onDone();
     } catch (e) {
-      setError(bfScopeErrorText((e as { code?: string } | null)?.code, (e as { status?: number } | null)?.status, e instanceof Error ? e.message : ""));
+      setError(
+        bfScopeErrorText(
+          (e as { code?: string } | null)?.code,
+          (e as { status?: number } | null)?.status,
+          e instanceof Error ? e.message : "",
+        ),
+      );
     } finally {
       setSaving(false);
     }
   }
   return (
     <div className="modal-backdrop" role="presentation" onKeyDown={onKeyDown} onClick={onClose}>
-      <div ref={panelRef} className="modal-panel" role="dialog" aria-modal="true" aria-labelledby="bf-optin-title" style={{ maxWidth: "40rem", width: "100%", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
-        <h3 id="bf-optin-title" className="text-[1rem] font-semibold mb-1">{t("switchToTheNewWork")}</h3> {/* INTERIM-WORDING */}
-        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{t("theFollowingIsAPreview")}</p>
+      <div
+        ref={panelRef}
+        className="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="bf-optin-title"
+        style={{ maxWidth: "40rem", width: "100%", overflowY: "auto" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 id="bf-optin-title" className="text-[1rem] font-semibold mb-1">
+          {t("switchToTheNewWork")}
+        </h3>{" "}
+        {/* INTERIM-WORDING */}
+        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
+          {t("theFollowingIsAPreview")}
+        </p>
         <ul className="sizing-note-list mb-3" data-testid="bf-optin-preview">
-          {[...optInPreviewLines(preview), ...bfOptInExtrasLines(preview)].map((l) => <li key={l}>{l}</li>)}
+          {[...optInPreviewLines(preview), ...bfOptInExtrasLines(preview)].map((l) => (
+            <li key={l}>{l}</li>
+          ))}
         </ul>
-        <label className="text-[length:var(--fs-caption)] block" htmlFor="bf-optin-note">{t("transitionReasonRequired")}</label>
+        <label className="text-[length:var(--fs-caption)] block" htmlFor="bf-optin-note">
+          {t("transitionReasonRequired")}
+        </label>
         <textarea
           id="bf-optin-note"
           className="sizing-new-input mt-1 w-full"
@@ -150,12 +250,21 @@ function BrownfieldOptInDialog({ preview, optBase, onClose, onDone }: {
           aria-describedby="bf-optin-error"
           onChange={(e) => setNote(e.target.value)}
         />
-        <p id="bf-optin-error" role="alert" aria-live="assertive" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mt-1 min-h-[1.25rem]">
+        <p
+          id="bf-optin-error"
+          role="alert"
+          aria-live="assertive"
+          className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mt-1 min-h-[1.25rem]"
+        >
           {error ? `✕ ${error}` : touched && problem ? `✕ ${problem}` : ""}
         </p>
         <div className="flex flex-wrap items-center justify-end gap-2 mt-2">
-          <button type="button" className="btn-ghost btn-sm" onClick={onClose}>{tc("cancel")}</button>
-          <button type="button" className="btn-premium btn-sm" disabled={saving} onClick={() => void submit()}>{saving ? tc("recording") : t("transitionRecord")}</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={onClose}>
+            {tc("cancel")}
+          </button>
+          <button type="button" className="btn-premium btn-sm" disabled={saving} onClick={() => void submit()}>
+            {saving ? tc("recording") : t("transitionRecord")}
+          </button>
         </div>
       </div>
     </div>

@@ -21,7 +21,9 @@ type Db = ReturnType<typeof getDb>;
 
 function getRow(db: Db, id: string): SynergyRow | undefined {
   return db
-    .query("SELECT id, synergy_score, synergy_rationale, synergy_score_confirmed_at, synergy_score_confirmed_by FROM opportunity WHERE id = ?")
+    .query(
+      "SELECT id, synergy_score, synergy_rationale, synergy_score_confirmed_at, synergy_score_confirmed_by FROM opportunity WHERE id = ?",
+    )
     .get(id) as SynergyRow | undefined;
 }
 
@@ -40,7 +42,10 @@ function state(row: SynergyRow) {
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  { const denied = requireBusinessActor(auth.auth, "read"); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(auth.auth, "read");
+    if (denied) return denied;
+  }
   const { id } = await params;
   const row = getRow(getDb(), id);
   if (!row) return notFound();
@@ -50,7 +55,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  { const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Synergy-score confirmation requires the analyst role or higher." }); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(auth.auth, "write", {
+      viewerMessage: "Synergy-score confirmation requires the analyst role or higher.",
+    });
+    if (denied) return denied;
+  }
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as { score?: unknown; rationale?: unknown } | null;
 
@@ -63,11 +73,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   let score = row.synergy_score;
   if (body?.score !== undefined && body.score !== null && body.score !== "") {
     const n = Number(body.score);
-    if (!Number.isFinite(n) || n < 0 || n > 100) return badRequest("invalid_request", "score must be a number between 0 and 100.");
+    if (!Number.isFinite(n) || n < 0 || n > 100)
+      return badRequest("invalid_request", "score must be a number between 0 and 100.");
     score = Math.round(n);
   }
-  if (score === null || score === undefined) return badRequest("no_recommendation", "No synergy recommendation to confirm — send a score or complete the S3 analysis first.");
-  const rationale = typeof body?.rationale === "string" && body.rationale.trim() ? body.rationale.trim().slice(0, 2000) : row.synergy_rationale;
+  if (score === null || score === undefined)
+    return badRequest(
+      "no_recommendation",
+      "No synergy recommendation to confirm — send a score or complete the S3 analysis first.",
+    );
+  const rationale =
+    typeof body?.rationale === "string" && body.rationale.trim()
+      ? body.rationale.trim().slice(0, 2000)
+      : row.synergy_rationale;
 
   const at = now();
   db.run(
@@ -81,7 +99,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  { const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Synergy-score confirmation revocation requires the analyst role or higher." }); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(auth.auth, "write", {
+      viewerMessage: "Synergy-score confirmation revocation requires the analyst role or higher.",
+    });
+    if (denied) return denied;
+  }
   const { id } = await params;
   const db = getDb();
   const row = getRow(db, id);
@@ -89,7 +112,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   if (!row.synergy_score_confirmed_at) return badRequest("not_confirmed", "No confirmation record exists.");
   const at = now();
   // 점수 자체는 남기고 확정 표시만 지운다 — 값은 권고 상태로 되돌아간다.
-  db.run("UPDATE opportunity SET synergy_score_confirmed_at = NULL, synergy_score_confirmed_by = NULL WHERE id = ?", [id]);
+  db.run("UPDATE opportunity SET synergy_score_confirmed_at = NULL, synergy_score_confirmed_by = NULL WHERE id = ?", [
+    id,
+  ]);
   appendAudit(db, { actor: auth.auth.userId, action: "synergy_score.retract", target: id, now: at });
   return ok(state(getRow(db, id)!), 200);
 }

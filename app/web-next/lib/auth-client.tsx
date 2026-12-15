@@ -32,10 +32,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refresh();
   }, [refresh]);
 
-  const login = useCallback(async (userId: string, password: string) => {
-    await api.post("/api/auth/login", { userId, password });
-    await refresh();
-  }, [refresh]);
+  const login = useCallback(
+    async (userId: string, password: string) => {
+      await api.post("/api/auth/login", { userId, password });
+      await refresh();
+    },
+    [refresh],
+  );
 
   const logout = useCallback(async () => {
     await api.post("/api/auth/logout");

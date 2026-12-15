@@ -37,7 +37,10 @@ export interface S5SimConsumption {
 export const pairedDrawIndex = (iteration: number, drawCount: number): number => iteration % drawCount;
 
 /** Latest confirmed run's draw factors for the opportunity, or null (no table/column yet, no run, none confirmed). */
-export function resolveS5SimConsumption(db: Database, opportunityId: string | null | undefined): S5SimConsumption | null {
+export function resolveS5SimConsumption(
+  db: Database,
+  opportunityId: string | null | undefined,
+): S5SimConsumption | null {
   if (!opportunityId) return null;
   try {
     const run = getLatestConfirmedInvestmentSimulationRun(opportunityId, db);
@@ -95,21 +98,32 @@ const LABEL: Record<S5SimState, string> = {
  * has been generated (ratio basis, brownfield, nothing run yet).
  */
 export function s5SimStatusForProject(db: Database, projectId: string): S5SimStatus {
-  const mk = (state: S5SimState, reason: S5SimStaleReason | null, used: string | null, latest: string | null): S5SimStatus =>
-    ({ state, stale: state === "stale", reason, used, latest, label: LABEL[state] });
-  const proj = db.query("SELECT source_opportunity_id FROM md_project WHERE id = ?").get(projectId) as { source_opportunity_id: string | null } | null;
+  const mk = (
+    state: S5SimState,
+    reason: S5SimStaleReason | null,
+    used: string | null,
+    latest: string | null,
+  ): S5SimStatus => ({ state, stale: state === "stale", reason, used, latest, label: LABEL[state] });
+  const proj = db.query("SELECT source_opportunity_id FROM md_project WHERE id = ?").get(projectId) as {
+    source_opportunity_id: string | null;
+  } | null;
   // D7 (2026-10-28): the status describes the case the person ADOPTED (its own note), so a newer
   // non-adopted s5_plan case can no longer mask that the adopted one carries no S5 draws. Before
   // any adoption (or when the adopted case is not an s5_plan case) the latest s5_plan case speaks.
   const adoptedId = adoptedModelId(projectId, db);
   const adoptedRow = adoptedId
     ? (db
-        .query("SELECT note FROM valuation_simulation WHERE project_id = ? AND model_id = ? AND note LIKE '%basis=s5_plan%' ORDER BY created_at DESC, id DESC LIMIT 1")
+        .query(
+          "SELECT note FROM valuation_simulation WHERE project_id = ? AND model_id = ? AND note LIKE '%basis=s5_plan%' ORDER BY created_at DESC, id DESC LIMIT 1",
+        )
         .get(projectId, adoptedId) as { note: string | null } | null)
     : null;
-  const row = adoptedRow
-    ?? (db
-      .query("SELECT note FROM valuation_simulation WHERE project_id = ? AND note LIKE '%basis=s5_plan%' ORDER BY created_at DESC, id DESC LIMIT 1")
+  const row =
+    adoptedRow ??
+    (db
+      .query(
+        "SELECT note FROM valuation_simulation WHERE project_id = ? AND note LIKE '%basis=s5_plan%' ORDER BY created_at DESC, id DESC LIMIT 1",
+      )
       .get(projectId) as { note: string | null } | null);
   const used = s5SimFragmentOfNote(row?.note);
   if (!row || used === null) return mk("not_applicable", null, null, null);
@@ -128,7 +142,8 @@ export function s5SimStatusForProject(db: Database, projectId: string): S5SimSta
       latest = null;
     }
   }
-  if (used === "none") return latest ? mk("stale", "run_confirmed_after_generation", used, latest) : mk("none", null, used, null);
+  if (used === "none")
+    return latest ? mk("stale", "run_confirmed_after_generation", used, latest) : mk("none", null, used, null);
   if (!latest) return mk("stale", "run_missing", used, null);
   if (latest !== used) return mk("stale", "run_changed", used, latest);
   if (current !== latest) return mk("stale", "s5_lines_changed", used, latest);

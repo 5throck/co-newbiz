@@ -29,8 +29,13 @@ export function getGroupDetail(db: Database, id: string) {
        FROM company_group_member m WHERE m.group_id = ? AND m.deleted_at IS NULL ORDER BY m.created_at`,
     )
     .all(id) as Array<{
-    id: string; company_name: string; dart_corp_code: string | null; role: "hq" | "affiliate";
-    created_at: string; latest_version: number | null; analyzed_at: string | null;
+    id: string;
+    company_name: string;
+    dart_corp_code: string | null;
+    role: "hq" | "affiliate";
+    created_at: string;
+    latest_version: number | null;
+    analyzed_at: string | null;
   }>;
 
   const profiles = members.map((m) => ({

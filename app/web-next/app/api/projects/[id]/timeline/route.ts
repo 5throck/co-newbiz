@@ -20,9 +20,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();
 
-  const project = db.query(
-    "SELECT source_opportunity_id, created_at FROM md_project WHERE id = ?",
-  ).get(id) as { source_opportunity_id: string | null; created_at: string } | undefined;
+  const project = db.query("SELECT source_opportunity_id, created_at FROM md_project WHERE id = ?").get(id) as
+    | { source_opportunity_id: string | null; created_at: string }
+    | undefined;
   if (!project) return notFound();
   const opp = project.source_opportunity_id;
 
@@ -33,24 +33,47 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return r?.d ?? null;
   };
   const m: Record<string, string | null> = {
-    S1: opp ? milestone(
-      `SELECT MAX(a.completed_at) AS d FROM market_sizing_analysis a
+    S1: opp
+      ? milestone(
+          `SELECT MAX(a.completed_at) AS d FROM market_sizing_analysis a
          JOIN opportunity o ON o.industry_id = a.industry_id
-        WHERE o.id = ? AND a.status = 'completed'`, opp) : null,
+        WHERE o.id = ? AND a.status = 'completed'`,
+          opp,
+        )
+      : null,
     S2: opp ? milestone("SELECT MIN(created_at) AS d FROM opportunity WHERE id = ?", opp) : null,
-    S3: opp ? milestone("SELECT MAX(completed_at) AS d FROM synergy_analysis WHERE opportunity_id = ? AND status = 'completed'", opp) : null,
+    S3: opp
+      ? milestone(
+          "SELECT MAX(completed_at) AS d FROM synergy_analysis WHERE opportunity_id = ? AND status = 'completed'",
+          opp,
+        )
+      : null,
     S4: opp ? milestone("SELECT MIN(decided_at) AS d FROM route_decision WHERE opportunity_id = ?", opp) : null,
     S5: opp ? milestone("SELECT MIN(created_at) AS d FROM greenfield_assessment WHERE opportunity_id = ?", opp) : null,
     S6: opp ? milestone("SELECT MIN(created_at) AS d FROM brownfield_target WHERE opportunity_id = ?", opp) : null,
-    S7: opp ? milestone("SELECT MIN(updated_at) AS d FROM brownfield_target WHERE opportunity_id = ? AND status = 'shortlisted'", opp) : null,
+    S7: opp
+      ? milestone(
+          "SELECT MIN(updated_at) AS d FROM brownfield_target WHERE opportunity_id = ? AND status = 'shortlisted'",
+          opp,
+        )
+      : null,
     S8: milestone("SELECT MIN(created_at) AS d FROM business_case_model WHERE project_id = ?", id),
-    S9: milestone("SELECT MIN(assessed_at) AS d FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL AND status != 'pending'", id),
+    S9: milestone(
+      "SELECT MIN(assessed_at) AS d FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL AND status != 'pending'",
+      id,
+    ),
     S10: milestone("SELECT MIN(hypothesized_at) AS d FROM deal_structure_hypothesis WHERE project_id = ?", id),
-    S11: milestone("SELECT MIN(decided_at) AS d FROM gate_decision WHERE entity_type = 'project' AND entity_id = ?", id),
+    S11: milestone(
+      "SELECT MIN(decided_at) AS d FROM gate_decision WHERE entity_type = 'project' AND entity_id = ?",
+      id,
+    ),
     S12: milestone("SELECT MAX(observed_at) AS d FROM venture_scorecard WHERE project_id = ?", id),
   };
 
-  const sla = db.query("SELECT stage_id, target_days FROM stage_sla").all() as Array<{ stage_id: string; target_days: number }>;
+  const sla = db.query("SELECT stage_id, target_days FROM stage_sla").all() as Array<{
+    stage_id: string;
+    target_days: number;
+  }>;
   const slaMap = new Map(sla.map((r) => [r.stage_id, r.target_days]));
 
   // Stage status comes from the SAME engine as the stage rail (/process):
@@ -76,8 +99,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     let breach: boolean | null = null;
     if (elapsed !== null && target !== null) breach = elapsed > target;
     stages.push({
-      stage_id: sid, milestone_at: done, elapsed_days: elapsed,
-      sla_target_days: target, sla_breach: breach,
+      stage_id: sid,
+      milestone_at: done,
+      elapsed_days: elapsed,
+      sla_target_days: target,
+      sla_breach: breach,
       sla_set: slaMap.has(sid),
       status: stageStatus.get(sid) ?? null,
       not_applicable: stageStatus.get(sid) === "skipped",

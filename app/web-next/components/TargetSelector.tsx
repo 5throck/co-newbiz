@@ -30,10 +30,22 @@ interface TargetSelectorProps {
 
 const badge = "ml-1.5 rounded-full border border-current px-1.5 text-[length:var(--fs-caption)] font-normal";
 
-export default function TargetSelector({ targets, selected, onSelect, boundLabel = "게이트 기준", ariaLabel = "분석 대상 선택" }: TargetSelectorProps) {
+export default function TargetSelector({
+  targets,
+  selected,
+  onSelect,
+  boundLabel = "게이트 기준",
+  ariaLabel = "분석 대상 선택",
+}: TargetSelectorProps) {
   if (targets.length <= 1) return null;
   return (
-    <div role="group" aria-label={ariaLabel} className="flex flex-wrap items-center gap-2" data-testid="target-selector">
+    // biome-ignore lint/a11y/useSemanticElements: target selector group — a fieldset would change the inline toolbar DOM/styling
+    <div
+      role="group"
+      aria-label={ariaLabel}
+      className="flex flex-wrap items-center gap-2"
+      data-testid="target-selector"
+    >
       {targets.map((t) => (
         <FilterChip
           key={t.targetId}

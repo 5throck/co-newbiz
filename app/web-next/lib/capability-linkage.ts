@@ -40,7 +40,7 @@ const rotr = (x: number, n: number) => (x >>> n) | (x << (32 - n));
 export function sha256Hex(input: string): string {
   const bytes = new TextEncoder().encode(input);
   const bitLen = bytes.length * 8;
-  const padded = new Uint8Array((((bytes.length + 9 + 63) >> 6) << 6));
+  const padded = new Uint8Array(((bytes.length + 9 + 63) >> 6) << 6);
   padded.set(bytes);
   padded[bytes.length] = 0x80;
   const view = new DataView(padded.buffer);
@@ -63,10 +63,23 @@ export function sha256Hex(input: string): string {
       const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
       const maj = (a & b) ^ (a & c) ^ (b & c);
       const t2 = (S0 + maj) >>> 0;
-      hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      hh = g;
+      g = f;
+      f = e;
+      e = (d + t1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (t1 + t2) >>> 0;
     }
-    h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0;
-    h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0; h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
+    h[0] = (h[0] + a) >>> 0;
+    h[1] = (h[1] + b) >>> 0;
+    h[2] = (h[2] + c) >>> 0;
+    h[3] = (h[3] + d) >>> 0;
+    h[4] = (h[4] + e) >>> 0;
+    h[5] = (h[5] + f) >>> 0;
+    h[6] = (h[6] + g) >>> 0;
+    h[7] = (h[7] + hh) >>> 0;
   }
   return h.map((x) => x.toString(16).padStart(8, "0")).join("");
 }
@@ -151,7 +164,12 @@ export function isStale(row: CapabilityGapRow): boolean {
   return !basisMatches(a.basisHash, row);
 }
 
-export interface S3Change { field: string; label: string; before: string; after: string }
+export interface S3Change {
+  field: string;
+  label: string;
+  before: string;
+  after: string;
+}
 
 const levelText = (v: string) => (v === "" ? "미정" : v);
 
@@ -163,12 +181,43 @@ export function s3Changes(row: CapabilityGapRow): S3Change[] {
   if (!old) return [];
   const cur = s3SnapshotOf(row);
   const out: S3Change[] = [];
-  if (old.capability !== cur.capability) out.push({ field: "capability", label: "필요 역량", before: old.capability, after: cur.capability });
-  if (old.requiredNote !== cur.requiredNote) out.push({ field: "requiredNote", label: "요구 설명", before: old.requiredNote || "없음", after: cur.requiredNote || "없음" });
-  if ((old.necessity ?? "") !== (cur.necessity ?? "")) out.push({ field: "necessity", label: "필요도", before: old.necessity ? NECESSITY_LABEL[old.necessity] : NECESSITY_UNSET_LABEL, after: cur.necessity ? NECESSITY_LABEL[cur.necessity] : NECESSITY_UNSET_LABEL });
-  if (old.heldStatus !== cur.heldStatus) out.push({ field: "heldStatus", label: "보유 판정", before: HELD_STATUS_LABEL[old.heldStatus], after: HELD_STATUS_LABEL[cur.heldStatus] });
-  if (old.requiredLevel !== cur.requiredLevel) out.push({ field: "requiredLevel", label: "필요 수준", before: levelText(old.requiredLevel), after: levelText(cur.requiredLevel) });
-  if (old.currentLevel !== cur.currentLevel) out.push({ field: "currentLevel", label: "보유 수준", before: levelText(old.currentLevel), after: levelText(cur.currentLevel) });
+  if (old.capability !== cur.capability)
+    out.push({ field: "capability", label: "필요 역량", before: old.capability, after: cur.capability });
+  if (old.requiredNote !== cur.requiredNote)
+    out.push({
+      field: "requiredNote",
+      label: "요구 설명",
+      before: old.requiredNote || "없음",
+      after: cur.requiredNote || "없음",
+    });
+  if ((old.necessity ?? "") !== (cur.necessity ?? ""))
+    out.push({
+      field: "necessity",
+      label: "필요도",
+      before: old.necessity ? NECESSITY_LABEL[old.necessity] : NECESSITY_UNSET_LABEL,
+      after: cur.necessity ? NECESSITY_LABEL[cur.necessity] : NECESSITY_UNSET_LABEL,
+    });
+  if (old.heldStatus !== cur.heldStatus)
+    out.push({
+      field: "heldStatus",
+      label: "보유 판정",
+      before: HELD_STATUS_LABEL[old.heldStatus],
+      after: HELD_STATUS_LABEL[cur.heldStatus],
+    });
+  if (old.requiredLevel !== cur.requiredLevel)
+    out.push({
+      field: "requiredLevel",
+      label: "필요 수준",
+      before: levelText(old.requiredLevel),
+      after: levelText(cur.requiredLevel),
+    });
+  if (old.currentLevel !== cur.currentLevel)
+    out.push({
+      field: "currentLevel",
+      label: "보유 수준",
+      before: levelText(old.currentLevel),
+      after: levelText(cur.currentLevel),
+    });
   return out;
 }
 
@@ -212,7 +261,12 @@ function historyEntryOf(row: CapabilityGapRow, a: CapabilityAttainability, at: s
  * - a row that matches its basis again drops the stale mark;
  * - judged rows that no longer exist go to removedCapabilities[] (cap 30).
  */
-export function applyRegisterLinkage(rows: CapabilityGapRow[], storedJson: string | null | undefined, at: string, by: string): LinkageResult {
+export function applyRegisterLinkage(
+  rows: CapabilityGapRow[],
+  storedJson: string | null | undefined,
+  at: string,
+  by: string,
+): LinkageResult {
   const invalidated: string[] = [];
   const trimmed: string[] = [];
   const out = rows.map((r) => {
@@ -220,7 +274,9 @@ export function applyRegisterLinkage(rows: CapabilityGapRow[], storedJson: strin
     if (!a || !a.basisHash) return r;
     if (basisMatches(a.basisHash, r)) {
       // Lazy v1 -> v2 re-stamp: the row is unchanged, so only the stamp format moves.
-      const restamped = a.basisHash.startsWith("v1:") ? { ...a, basisHash: capabilityRowHash(r), s3Snapshot: s3SnapshotOf(r) } : a;
+      const restamped = a.basisHash.startsWith("v1:")
+        ? { ...a, basisHash: capabilityRowHash(r), s3Snapshot: s3SnapshotOf(r) }
+        : a;
       if (!restamped.staleSince) return restamped === a ? r : { ...r, attainability: restamped };
       const { staleSince: _drop, ...rest } = restamped;
       return { ...r, attainability: rest };
@@ -241,7 +297,15 @@ export function applyRegisterLinkage(rows: CapabilityGapRow[], storedJson: strin
   for (const old of parseGapRegister(storedJson).rows) {
     if (keep.has(old.id) || !old.attainability) continue;
     archived.push(old.id);
-    added.push({ rowId: old.id, capability: old.capability, requiredLevel: old.requiredLevel, currentLevel: old.currentLevel, attainability: old.attainability, removedAt: at, removedBy: by });
+    added.push({
+      rowId: old.id,
+      capability: old.capability,
+      requiredLevel: old.requiredLevel,
+      currentLevel: old.currentLevel,
+      attainability: old.attainability,
+      removedAt: at,
+      removedBy: by,
+    });
   }
   let removed = [...parseRemovedCapabilities(storedJson), ...added];
   if (removed.length > REMOVED_CAP) {

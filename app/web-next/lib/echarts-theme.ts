@@ -57,7 +57,16 @@ function readTokenList(names: string[]): string[] | null {
 
 /** Resolve the ChartTheme for the CURRENTLY applied theme attribute. */
 function resolveChartTheme(): ChartTheme {
-  const color = readTokenList(["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5", "--chart-6", "--chart-7", "--chart-8"]);
+  const color = readTokenList([
+    "--chart-1",
+    "--chart-2",
+    "--chart-3",
+    "--chart-4",
+    "--chart-5",
+    "--chart-6",
+    "--chart-7",
+    "--chart-8",
+  ]);
   const text = readToken("--fg");
   const muted = readToken("--muted-fg");
   const tooltipBg = readToken("--surface");
@@ -66,7 +75,8 @@ function resolveChartTheme(): ChartTheme {
   const split = readToken("--border-subtle");
   const statusOk = readToken("--chart-2");
   const statusFailed = readToken("--chart-4");
-  if (!color || !text || !muted || !tooltipBg || !tooltipBorder || !axis || !split || !statusOk || !statusFailed) return UNRESOLVED;
+  if (!color || !text || !muted || !tooltipBg || !tooltipBorder || !axis || !split || !statusOk || !statusFailed)
+    return UNRESOLVED;
   return { color, text, muted, tooltipBg, tooltipBorder, axis, split, statusOk, statusFailed };
 }
 

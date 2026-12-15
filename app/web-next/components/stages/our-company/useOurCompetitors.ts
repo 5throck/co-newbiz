@@ -7,16 +7,43 @@ import type { useOurCompanyBase } from "./useOurCompanyBase.ts";
 import type { CompetitorRowView, CompetitorProposalView, WebSuggestionView } from "./types.ts";
 import { useTranslations } from "next-intl";
 
-export function useOurCompetitors(prev: ReturnType<typeof useOurCompanyBase>) {const t = useTranslations("components.ourCompany.useOurCompetitors");
-  const { setCompetitors, setCompetitorProposals, openMember, setDismissedProposals, setExcludingCompetitor, setEditingCompetitor, compBusy, setCompBusy, setCompError, webBusy, setWebBusy, setWebSuggestions, setWebNote, competitorForm, setCompetitorForm, setCompetitorDartResults, competitorDartSearching, setCompetitorDartSearching, excludingCompetitor, editingCompetitor } = prev;
-
+export function useOurCompetitors(prev: ReturnType<typeof useOurCompanyBase>) {
+  const t = useTranslations("components.ourCompany.useOurCompetitors");
+  const {
+    setCompetitors,
+    setCompetitorProposals,
+    openMember,
+    setDismissedProposals,
+    setExcludingCompetitor,
+    setEditingCompetitor,
+    compBusy,
+    setCompBusy,
+    setCompError,
+    webBusy,
+    setWebBusy,
+    setWebSuggestions,
+    setWebNote,
+    competitorForm,
+    setCompetitorForm,
+    setCompetitorDartResults,
+    competitorDartSearching,
+    setCompetitorDartSearching,
+    excludingCompetitor,
+    editingCompetitor,
+  } = prev;
 
   // ── 경쟁사 레지스트리 액션 (ADR-0142) ──────────────────────────────
   const loadCompetitors = useCallback((memberId: string) => {
-    api.get<{ competitors: CompetitorRowView[] }>(`/api/our-company/members/${encodeURIComponent(memberId)}/competitors`)
-      .then((r) => setCompetitors(r.data.competitors)).catch(() => setCompetitors([]));
-    api.get<{ proposals: CompetitorProposalView[] }>(`/api/our-company/members/${encodeURIComponent(memberId)}/competitor-proposals`)
-      .then((r) => setCompetitorProposals(r.data.proposals)).catch(() => setCompetitorProposals([]));
+    api
+      .get<{ competitors: CompetitorRowView[] }>(`/api/our-company/members/${encodeURIComponent(memberId)}/competitors`)
+      .then((r) => setCompetitors(r.data.competitors))
+      .catch(() => setCompetitors([]));
+    api
+      .get<{ proposals: CompetitorProposalView[] }>(
+        `/api/our-company/members/${encodeURIComponent(memberId)}/competitor-proposals`,
+      )
+      .then((r) => setCompetitorProposals(r.data.proposals))
+      .catch(() => setCompetitorProposals([]));
   }, []);
 
   useEffect(() => {
@@ -29,9 +56,13 @@ export function useOurCompetitors(prev: ReturnType<typeof useOurCompanyBase>) {c
 
   async function acceptProposal(name: string) {
     if (!openMember || compBusy) return;
-    setCompBusy(true); setCompError(null);
+    setCompBusy(true);
+    setCompError(null);
     try {
-      await api.post(`/api/our-company/members/${encodeURIComponent(openMember)}/competitors`, { name, discovery_source: "ai_proposal" });
+      await api.post(`/api/our-company/members/${encodeURIComponent(openMember)}/competitors`, {
+        name,
+        discovery_source: "ai_proposal",
+      });
       setDismissedProposals((prev) => [...prev, name]);
       loadCompetitors(openMember);
     } catch (err) {
@@ -43,9 +74,13 @@ export function useOurCompetitors(prev: ReturnType<typeof useOurCompanyBase>) {c
 
   async function runCompetitorWebSearch() {
     if (!openMember || webBusy) return;
-    setWebBusy(true); setCompError(null);
+    setWebBusy(true);
+    setCompError(null);
     try {
-      const r = await api.post<{ source: "llm" | "llm_knowledge"; note: string; suggestions: WebSuggestionView[] }>(`/api/our-company/members/${encodeURIComponent(openMember)}/competitor-proposals/web-search`, {});
+      const r = await api.post<{ source: "llm" | "llm_knowledge"; note: string; suggestions: WebSuggestionView[] }>(
+        `/api/our-company/members/${encodeURIComponent(openMember)}/competitor-proposals/web-search`,
+        {},
+      );
       setWebSuggestions(r.data.suggestions ?? []);
       setWebNote(r.data.note ?? null);
     } catch (err) {
@@ -57,7 +92,8 @@ export function useOurCompetitors(prev: ReturnType<typeof useOurCompanyBase>) {c
 
   async function acceptWebSuggestion(ws: WebSuggestionView) {
     if (!openMember || compBusy) return;
-    setCompBusy(true); setCompError(null);
+    setCompBusy(true);
+    setCompError(null);
     try {
       await api.post(`/api/our-company/members/${encodeURIComponent(openMember)}/competitors`, {
         name: ws.name,
@@ -76,7 +112,8 @@ export function useOurCompetitors(prev: ReturnType<typeof useOurCompanyBase>) {c
 
   async function registerManualCompetitor() {
     if (!openMember || compBusy || !competitorForm.name.trim()) return;
-    setCompBusy(true); setCompError(null);
+    setCompBusy(true);
+    setCompError(null);
     try {
       await api.post(`/api/our-company/members/${encodeURIComponent(openMember)}/competitors`, {
         name: competitorForm.name,
@@ -97,9 +134,14 @@ export function useOurCompetitors(prev: ReturnType<typeof useOurCompanyBase>) {c
   async function searchCompetitorDart() {
     const q = competitorForm.name.trim();
     if (!q || competitorDartSearching) return;
-    setCompetitorDartSearching(true); setCompError(null);
+    setCompetitorDartSearching(true);
+    setCompError(null);
     try {
-      const res = await api.get<{ configured: boolean; results: Array<{ corp_code: string; corp_name: string; source?: string; validated?: boolean | null }>; error?: string }>(`/api/synergy/dart-search?q=${encodeURIComponent(q)}`);
+      const res = await api.get<{
+        configured: boolean;
+        results: Array<{ corp_code: string; corp_name: string; source?: string; validated?: boolean | null }>;
+        error?: string;
+      }>(`/api/synergy/dart-search?q=${encodeURIComponent(q)}`);
       setCompetitorDartResults(res.data.results ?? []);
     } catch (err) {
       setCompError(err instanceof Error ? err.message : t("dartSearchFailed"));
@@ -110,9 +152,13 @@ export function useOurCompetitors(prev: ReturnType<typeof useOurCompanyBase>) {c
 
   async function saveCompetitorExclude() {
     if (!openMember || !excludingCompetitor?.reason.trim() || compBusy) return;
-    setCompBusy(true); setCompError(null);
+    setCompBusy(true);
+    setCompError(null);
     try {
-      await api.post(`/api/our-company/members/${encodeURIComponent(openMember)}/competitors/${encodeURIComponent(excludingCompetitor.id)}/exclude`, { reason: excludingCompetitor.reason.trim() });
+      await api.post(
+        `/api/our-company/members/${encodeURIComponent(openMember)}/competitors/${encodeURIComponent(excludingCompetitor.id)}/exclude`,
+        { reason: excludingCompetitor.reason.trim() },
+      );
       setExcludingCompetitor(null);
       loadCompetitors(openMember);
     } catch (err) {
@@ -124,9 +170,13 @@ export function useOurCompetitors(prev: ReturnType<typeof useOurCompanyBase>) {c
 
   async function restoreCompetitorRow(id: string) {
     if (!openMember || compBusy) return;
-    setCompBusy(true); setCompError(null);
+    setCompBusy(true);
+    setCompError(null);
     try {
-      await api.post(`/api/our-company/members/${encodeURIComponent(openMember)}/competitors/${encodeURIComponent(id)}/restore`, {});
+      await api.post(
+        `/api/our-company/members/${encodeURIComponent(openMember)}/competitors/${encodeURIComponent(id)}/restore`,
+        {},
+      );
       loadCompetitors(openMember);
     } catch (err) {
       setCompError(err instanceof Error ? err.message : t("failedToRestoreTheCompetitor"));
@@ -137,12 +187,16 @@ export function useOurCompetitors(prev: ReturnType<typeof useOurCompanyBase>) {c
 
   async function saveCompetitorEdit() {
     if (!openMember || !editingCompetitor || compBusy) return;
-    setCompBusy(true); setCompError(null);
+    setCompBusy(true);
+    setCompError(null);
     try {
-      await api.patch(`/api/our-company/members/${encodeURIComponent(openMember)}/competitors/${encodeURIComponent(editingCompetitor.id)}`, {
-        note: editingCompetitor.note || null,
-        dart_corp_code: editingCompetitor.dart || null,
-      });
+      await api.patch(
+        `/api/our-company/members/${encodeURIComponent(openMember)}/competitors/${encodeURIComponent(editingCompetitor.id)}`,
+        {
+          note: editingCompetitor.note || null,
+          dart_corp_code: editingCompetitor.dart || null,
+        },
+      );
       setEditingCompetitor(null);
       loadCompetitors(openMember);
     } catch (err) {
@@ -151,5 +205,14 @@ export function useOurCompetitors(prev: ReturnType<typeof useOurCompanyBase>) {c
       setCompBusy(false);
     }
   }
-  return { saveCompetitorEdit, saveCompetitorExclude, restoreCompetitorRow, runCompetitorWebSearch, acceptProposal, acceptWebSuggestion, searchCompetitorDart, registerManualCompetitor };
+  return {
+    saveCompetitorEdit,
+    saveCompetitorExclude,
+    restoreCompetitorRow,
+    runCompetitorWebSearch,
+    acceptProposal,
+    acceptWebSuggestion,
+    searchCompetitorDart,
+    registerManualCompetitor,
+  };
 }

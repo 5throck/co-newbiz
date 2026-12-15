@@ -57,12 +57,17 @@ export function PipelineStatus({ opportunityId }: { opportunityId: string }) {
 
   const { chip, icon } = STATE_CHIP[status.status];
   const label =
-    status.status === "running" ? "자동 진행 중"
-    : status.status === "paused_for_human" ? `확인 대기: ${reasonLabel(status.paused_reason ?? "")}`
-    : status.status === "completed" ? "파이프라인 완료"
-    : status.status === "killed" ? "중단(KILL)"
-    : status.status === "withdrawn" ? "철회(종료)"
-    : "파이프라인 실패";
+    status.status === "running"
+      ? "자동 진행 중"
+      : status.status === "paused_for_human"
+        ? `확인 대기: ${reasonLabel(status.paused_reason ?? "")}`
+        : status.status === "completed"
+          ? "파이프라인 완료"
+          : status.status === "killed"
+            ? "중단(KILL)"
+            : status.status === "withdrawn"
+              ? "철회(종료)"
+              : "파이프라인 실패";
 
   const chipNode = (
     <span className={`status-chip ${chip}`}>

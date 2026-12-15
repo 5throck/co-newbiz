@@ -22,14 +22,16 @@ export interface GlossaryDuplicateHit {
 
 /** Existing registry keys read like the English term itself ("Stage Gate", "Pre-FS", "WACC"). */
 export function suggestKey(en: string): string {
-  return en
-    .replace(/[^A-Za-z0-9 _+-]+/g, " ")
-    .split(/[\s_]+/)
-    .filter(Boolean)
-    // Title-case plain lowercase words only; words with digits or internal
-    // capitals ("v2", "Pre-FS", "WACC") keep their form, like existing keys.
-    .map((word) => (/^[a-z]+$/.test(word) ? word[0].toUpperCase() + word.slice(1) : word))
-    .join(" ");
+  return (
+    en
+      .replace(/[^A-Za-z0-9 _+-]+/g, " ")
+      .split(/[\s_]+/)
+      .filter(Boolean)
+      // Title-case plain lowercase words only; words with digits or internal
+      // capitals ("v2", "Pre-FS", "WACC") keep their form, like existing keys.
+      .map((word) => (/^[a-z]+$/.test(word) ? word[0].toUpperCase() + word.slice(1) : word))
+      .join(" ")
+  );
 }
 
 function norm(value: string): string {
@@ -46,7 +48,10 @@ export function addAliases(current: readonly string[], raw: string): string[] {
   return out;
 }
 
-export function findGlossaryDuplicates(candidate: GlossaryIdentity, existing: readonly GlossaryIdentity[]): GlossaryDuplicateHit[] {
+export function findGlossaryDuplicates(
+  candidate: GlossaryIdentity,
+  existing: readonly GlossaryIdentity[],
+): GlossaryDuplicateHit[] {
   const mineAll: Array<{ field: GlossaryIdentityField; value: string }> = [
     { field: "key", value: candidate.key },
     { field: "ko", value: candidate.ko },
@@ -60,7 +65,10 @@ export function findGlossaryDuplicates(candidate: GlossaryIdentity, existing: re
       { field: "key", value: entry.key },
       { field: "ko", value: entry.ko },
       { field: "en", value: entry.en },
-      ...(entry.aliases ?? []).map((value): { field: GlossaryIdentityField; value: string } => ({ field: "alias", value })),
+      ...(entry.aliases ?? []).map((value): { field: GlossaryIdentityField; value: string } => ({
+        field: "alias",
+        value,
+      })),
     ];
     for (const m of mine) {
       const match = theirs.find((t) => norm(t.value) === norm(m.value));

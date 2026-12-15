@@ -46,10 +46,18 @@ export async function POST(request: Request) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Synergy-analysis creation requires the analyst role or higher." });
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "Synergy-analysis creation requires the analyst role or higher.",
+  });
   if (denied) return denied;
 
-  let body: { targetType?: "affiliate" | "group"; memberId?: string; groupId?: string; opportunityId?: string; source_ref?: string };
+  let body: {
+    targetType?: "affiliate" | "group";
+    memberId?: string;
+    groupId?: string;
+    opportunityId?: string;
+    source_ref?: string;
+  };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -58,35 +66,54 @@ export async function POST(request: Request) {
 
   const targetType = body.targetType;
   if (targetType !== "affiliate" && targetType !== "group") {
-    return badRequest("target_required", "targetType must be one of: affiliate | group (ADR-0090 — standalone company registration removed).");
+    return badRequest(
+      "target_required",
+      "targetType must be one of: affiliate | group (ADR-0090 — standalone company registration removed).",
+    );
   }
   const memberId = targetType === "affiliate" ? body.memberId?.trim() || null : null;
   const groupId = targetType === "group" ? body.groupId?.trim() || null : null;
-  if (targetType === "affiliate" && !memberId) return badRequest("member_required", "An affiliate-targeted analysis requires memberId.");
-  if (targetType === "group" && !groupId) return badRequest("group_required", "A group-targeted analysis requires groupId.");
+  if (targetType === "affiliate" && !memberId)
+    return badRequest("member_required", "An affiliate-targeted analysis requires memberId.");
+  if (targetType === "group" && !groupId)
+    return badRequest("group_required", "A group-targeted analysis requires groupId.");
 
   const db = getDb();
   const now = new Date().toISOString();
 
   // 대상 프로파일 존재 검증 — 시너지 파이프라인은 그룹/계열사 분석의 최신 프로파일을 재사용한다 (ADR-0090).
   if (targetType === "affiliate") {
-    const member = db.query("SELECT company_name FROM company_group_member WHERE id = ?").get(memberId) as { company_name: string } | undefined;
+    const member = db.query("SELECT company_name FROM company_group_member WHERE id = ?").get(memberId) as
+      | { company_name: string }
+      | undefined;
     if (!member) return badRequest("member_not_found", "Affiliate not found.");
     const hasProfile = db.query("SELECT 1 FROM company_profile_version WHERE member_id = ? LIMIT 1").get(memberId);
-    if (!hasProfile) return badRequest("profile_required", `No profile for "${member.company_name}" — run the analysis in the group/affiliate analysis screen first.`);
+    if (!hasProfile)
+      return badRequest(
+        "profile_required",
+        `No profile for "${member.company_name}" — run the analysis in the group/affiliate analysis screen first.`,
+      );
   } else {
     const group = db.query("SELECT name FROM company_group WHERE id = ?").get(groupId) as { name: string } | undefined;
     if (!group) return badRequest("group_not_found", "Group not found.");
-    const withProfile = db.query(
-      `SELECT COUNT(*) c FROM company_group_member m
+    const withProfile = db
+      .query(
+        `SELECT COUNT(*) c FROM company_group_member m
        WHERE m.group_id = ? AND EXISTS (SELECT 1 FROM company_profile_version v WHERE v.member_id = m.id)`,
-    ).get(groupId) as { c: number };
-    if (withProfile.c === 0) return badRequest("profile_required", `No affiliate with a profile in group "${group.name}" — run the group/affiliate analysis first.`);
+      )
+      .get(groupId) as { c: number };
+    if (withProfile.c === 0)
+      return badRequest(
+        "profile_required",
+        `No affiliate with a profile in group "${group.name}" — run the group/affiliate analysis first.`,
+      );
   }
 
   const opportunityId = body.opportunityId?.trim() || null;
   if (opportunityId) {
-    const opp = db.query("SELECT id, name FROM opportunity WHERE id = ?").get(opportunityId) as { name: string } | undefined;
+    const opp = db.query("SELECT id, name FROM opportunity WHERE id = ?").get(opportunityId) as
+      | { name: string }
+      | undefined;
     if (!opp) return badRequest("opportunity_not_found", "The opportunity to link was not found.");
   }
 

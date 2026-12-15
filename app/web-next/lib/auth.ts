@@ -77,7 +77,12 @@ function readCookie(request: Request, name: string): string | undefined {
 // propose-only token cannot reach any other mutating route.
 function restScopesFor(request: Request, granted: readonly string[]): TokenScope[] {
   const scopes = (["read", "write"] as const).filter((s) => granted.includes(s));
-  if (granted.includes("propose") && request.method === "POST" && new URL(request.url).pathname === "/api/proposals" && !scopes.includes("write")) {
+  if (
+    granted.includes("propose") &&
+    request.method === "POST" &&
+    new URL(request.url).pathname === "/api/proposals" &&
+    !scopes.includes("write")
+  ) {
     scopes.push("write");
   }
   return scopes;
@@ -138,11 +143,25 @@ export function authenticate(request: Request): AuthResult {
   }
 
   if (!auth) {
-    return { ok: false, response: unauthorized("unauthorized", "Authentication required (session cookie or Bearer token).") };
+    return {
+      ok: false,
+      response: unauthorized("unauthorized", "Authentication required (session cookie or Bearer token)."),
+    };
   }
 
-  if (auth.via === "bearer" && request.method !== "GET" && request.method !== "HEAD" && !auth.scopes.includes("write")) {
-    return { ok: false, response: forbidden("insufficient_scope", "This token is read-scoped; the requested mutation needs the 'write' scope.") };
+  if (
+    auth.via === "bearer" &&
+    request.method !== "GET" &&
+    request.method !== "HEAD" &&
+    !auth.scopes.includes("write")
+  ) {
+    return {
+      ok: false,
+      response: forbidden(
+        "insufficient_scope",
+        "This token is read-scoped; the requested mutation needs the 'write' scope.",
+      ),
+    };
   }
 
   if (auth.via === "cookie" && request.method !== "GET" && request.method !== "HEAD") {
@@ -169,7 +188,10 @@ export function authenticate(request: Request): AuthResult {
 
   const path = new URL(request.url).pathname;
   if (auth.mustChangePassword && !MUST_CHANGE_ALLOWLIST.has(path)) {
-    return { ok: false, response: forbidden("must_change_password", "Password change is required before any other action.") };
+    return {
+      ok: false,
+      response: forbidden("must_change_password", "Password change is required before any other action."),
+    };
   }
 
   return { ok: true, auth };
@@ -193,7 +215,8 @@ export function callPathOf(auth: AuthContext): "ui" | "api" | "mcp" {
  * the caller is a human in the web app.
  */
 export function humanOnlyDenied(auth: AuthContext, message: string): Response | null {
-  if (auth.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(auth.userId)) return forbidden("human_only", message);
+  if (auth.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(auth.userId))
+    return forbidden("human_only", message);
   return null;
 }
 

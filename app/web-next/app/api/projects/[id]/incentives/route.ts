@@ -12,21 +12,26 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
-  const rows = getDb()
-    .query("SELECT * FROM incentive WHERE project_id = ? ORDER BY rowid DESC")
-    .all(id);
+  const rows = getDb().query("SELECT * FROM incentive WHERE project_id = ? ORDER BY rowid DESC").all(id);
   return ok({ incentives: rows }, 200, { count: rows.length });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Registering incentives requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Registering incentives requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
-    direction?: string; type?: string; grantor?: string | null; program_name?: string;
-    npv_value?: number | null; clawback_rule?: string | null; region_code?: string | null; evidence_ref?: string | null;
+    direction?: string;
+    type?: string;
+    grantor?: string | null;
+    program_name?: string;
+    npv_value?: number | null;
+    clawback_rule?: string | null;
+    region_code?: string | null;
+    evidence_ref?: string | null;
   } | null;
   if (!body?.program_name?.trim()) return badRequest("program_required", "program_name is required.");
   const direction = body.direction === "granted" ? "granted" : "prospective";
@@ -37,8 +42,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   getDb().run(
     `INSERT INTO incentive (id, project_id, direction, type, grantor, program_name, npv_value, clawback_rule, evidence_ref, status)
      VALUES (?,?,?,?,?,?,?,?,?, 'prospective')`,
-    [rid, id, direction, body.type?.trim() || "region_subsidy", body.grantor?.trim() || null,
-     body.program_name.trim(), body.npv_value ?? null, body.clawback_rule?.trim() || null, body.evidence_ref?.trim() || null],
+    [
+      rid,
+      id,
+      direction,
+      body.type?.trim() || "region_subsidy",
+      body.grantor?.trim() || null,
+      body.program_name.trim(),
+      body.npv_value ?? null,
+      body.clawback_rule?.trim() || null,
+      body.evidence_ref?.trim() || null,
+    ],
   );
   appendAudit(getDb(), { actor: auth.auth.userId, action: "incentive.create", target: `${id}:${rid}`, now });
   return ok({ id: rid }, 201);
@@ -49,11 +63,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Deleting incentives requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Deleting incentives requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const iid = new URL(request.url).searchParams.get("id") ?? "";
-  const row = getDb().query("SELECT id FROM incentive WHERE id = ? AND project_id = ?").get(iid, id) as { id: string } | undefined;
+  const row = getDb().query("SELECT id FROM incentive WHERE id = ? AND project_id = ?").get(iid, id) as
+    | { id: string }
+    | undefined;
   if (!row) return notFound();
   const now = new Date().toISOString();
   getDb().run("DELETE FROM incentive WHERE id = ?", [iid]);
@@ -66,17 +83,27 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Updating incentives requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Updating incentives requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as { id?: unknown; direction?: unknown } | null;
   const iid = typeof body?.id === "string" ? body.id : "";
-  const direction = body?.direction === "granted" ? "granted" : body?.direction === "prospective" ? "prospective" : null;
-  if (!iid || !direction) return badRequest("invalid_request", "id and direction (prospective | granted) are required.");
-  const row = getDb().query("SELECT id FROM incentive WHERE id = ? AND project_id = ?").get(iid, id) as { id: string } | undefined;
+  const direction =
+    body?.direction === "granted" ? "granted" : body?.direction === "prospective" ? "prospective" : null;
+  if (!iid || !direction)
+    return badRequest("invalid_request", "id and direction (prospective | granted) are required.");
+  const row = getDb().query("SELECT id FROM incentive WHERE id = ? AND project_id = ?").get(iid, id) as
+    | { id: string }
+    | undefined;
   if (!row) return notFound();
   const now = new Date().toISOString();
   getDb().run("UPDATE incentive SET direction = ? WHERE id = ?", [direction, iid]);
-  appendAudit(getDb(), { actor: auth.auth.userId, action: "incentive.direction_changed", target: `${id}:${iid}:${direction}`, now });
+  appendAudit(getDb(), {
+    actor: auth.auth.userId,
+    action: "incentive.direction_changed",
+    target: `${id}:${iid}:${direction}`,
+    now,
+  });
   return ok({ id: iid, direction }, 200);
 }

@@ -13,6 +13,11 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ t
   const db = getDb();
   const res = db.run("DELETE FROM retention_policy WHERE table_key = ?", [tableKey]);
   if (res.changes === 0) return notFound();
-  appendAudit(db, { actor: auth.auth.userId, action: "retention_policy_delete", target: tableKey, now: new Date().toISOString() });
+  appendAudit(db, {
+    actor: auth.auth.userId,
+    action: "retention_policy_delete",
+    target: tableKey,
+    now: new Date().toISOString(),
+  });
   return ok({ ok: true, table_key: tableKey });
 }

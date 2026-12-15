@@ -21,8 +21,6 @@ export async function GET(request: Request) {
   const v = validateRetentionPolicy(table, column);
   if (!v.ok) return badRequest(v.code, v.message);
   const cutoff = retentionCutoff(months);
-  const row = getDb()
-    .query(`SELECT COUNT(*) AS n FROM ${table} WHERE ${column} < ?`)
-    .get(cutoff) as { n: number };
+  const row = getDb().query(`SELECT COUNT(*) AS n FROM ${table} WHERE ${column} < ?`).get(cutoff) as { n: number };
   return ok({ table, column, months, cutoff, affected_count: row.n });
 }

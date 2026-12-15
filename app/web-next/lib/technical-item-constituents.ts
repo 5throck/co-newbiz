@@ -34,15 +34,23 @@ export const TECHNICAL_ITEM_CONSTITUENTS: Record<TechnicalItemKey, readonly stri
 /** Evidence prerequisites shared by every technical item (shown under T6 S9 실사 반영 현황). */
 export const TECHNICAL_EVIDENCE_BASE: readonly string[] = ["tdd-01", "tdd-02"];
 
-export interface DdItemStatusView { label: string; cls: string; icon: string }
+export interface DdItemStatusView {
+  label: string;
+  cls: string;
+  icon: string;
+}
 
 /** S9 checklist state → chip. `null`/unknown = not judged yet. */
 export function ddItemStatusView(status: string | null | undefined): DdItemStatusView {
   switch (status) {
-    case "pass": return { label: "충족", cls: "status-green", icon: "✓" };
-    case "fail": return { label: "미충족", cls: "status-red", icon: "▲" };
-    case "na": return { label: "해당 없음", cls: "status-not-started", icon: "·" };
-    default: return { label: "판정 대기", cls: "status-amber", icon: "?" };
+    case "pass":
+      return { label: "충족", cls: "status-green", icon: "✓" };
+    case "fail":
+      return { label: "미충족", cls: "status-red", icon: "▲" };
+    case "na":
+      return { label: "해당 없음", cls: "status-not-started", icon: "·" };
+    default:
+      return { label: "판정 대기", cls: "status-amber", icon: "?" };
   }
 }
 
@@ -58,20 +66,46 @@ export interface DdItemLookup {
 }
 
 /** Flatten a `/dd` response (domains → items) into an id-keyed lookup. */
-export function indexDdItems(domains: Array<{ title: string; items: Array<{ id: string; text: string; state: { status: string } | null; scope?: { judgeable?: boolean } | null }> }>): Map<string, DdItemLookup> {
+export function indexDdItems(
+  domains: Array<{
+    title: string;
+    items: Array<{
+      id: string;
+      text: string;
+      state: { status: string } | null;
+      scope?: { judgeable?: boolean } | null;
+    }>;
+  }>,
+): Map<string, DdItemLookup> {
   const out = new Map<string, DdItemLookup>();
-  for (const d of domains) for (const it of d.items) out.set(it.id, { id: it.id, text: it.text, status: it.state?.status ?? null, domainTitle: d.title, judgeable: it.scope?.judgeable ?? true });
+  for (const d of domains)
+    for (const it of d.items)
+      out.set(it.id, {
+        id: it.id,
+        text: it.text,
+        status: it.state?.status ?? null,
+        domainTitle: d.title,
+        judgeable: it.scope?.judgeable ?? true,
+      });
   return out;
 }
 
 /** Constituent rows for one lens item — missing ids are kept (the checklist may not carry them for this track). */
-export function constituentsOf(key: TechnicalItemKey, index: Map<string, DdItemLookup>): Array<DdItemLookup | { id: string; missing: true }> {
+export function constituentsOf(
+  key: TechnicalItemKey,
+  index: Map<string, DdItemLookup>,
+): Array<DdItemLookup | { id: string; missing: true }> {
   return TECHNICAL_ITEM_CONSTITUENTS[key].map((id) => index.get(id) ?? { id, missing: true as const });
 }
 
 /** Roll-up of the constituent S9 checklist states — the DEFAULT verdict basis (2026-10-20 round 5). */
 export type ConstituentRollupStatus = "pass" | "fail" | "pending" | "na";
-export interface ConstituentRollup { status: ConstituentRollupStatus; judged: number; total: number; failed: number }
+export interface ConstituentRollup {
+  status: ConstituentRollupStatus;
+  judged: number;
+  total: number;
+  failed: number;
+}
 
 export function rollupConstituentStatuses(statuses: ReadonlyArray<string | null | undefined>): ConstituentRollup {
   const total = statuses.length;
@@ -84,4 +118,9 @@ export function rollupConstituentStatuses(statuses: ReadonlyArray<string | null 
   return { status: passes > 0 ? "pass" : "na", judged, total, failed };
 }
 
-export const ROLLUP_LABEL: Record<ConstituentRollupStatus, string> = { pass: "충족", fail: "미충족", pending: "판정 대기", na: "해당 없음" };
+export const ROLLUP_LABEL: Record<ConstituentRollupStatus, string> = {
+  pass: "충족",
+  fail: "미충족",
+  pending: "판정 대기",
+  na: "해당 없음",
+};

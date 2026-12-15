@@ -35,6 +35,9 @@ export function countLegacyUnassignedModels(cases: readonly LegacyCaseProbe[], t
  * Stored historical rows are neither deleted nor archived here (a person decides);
  * the adopted model always stays visible so the adoption audit trail resolves.
  */
-export function hideHistoricalForGreenfield<T extends { variant: string; adopted?: boolean }>(cases: readonly T[], greenfield: boolean): T[] {
+export function hideHistoricalForGreenfield<T extends { variant: string; adopted?: boolean }>(
+  cases: readonly T[],
+  greenfield: boolean,
+): T[] {
   return greenfield ? cases.filter((c) => c.variant !== "historical" || c.adopted === true) : [...cases];
 }
