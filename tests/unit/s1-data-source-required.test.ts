@@ -21,6 +21,8 @@ import {
   externalGroundingOfCandidate,
   isDataSourceRequiredMessage,
   REQUIRED_MATERIAL_FIELDS,
+  SOURCE_ELIGIBILITY_BLOCKING_CODES,
+  sourceEligibilityBlockingCode,
 } from "../../app/web-next/lib/s1-grounding.ts";
 import { selectPrimarySource, type PrimarySourceCandidate } from "../../app/web-next/lib/market-pinning.ts";
 import {
@@ -111,7 +113,7 @@ const NOW = "2026-12-15T00:00:00.000Z";
 const WEB_SOURCE = {
   title: "검증 웹 출처",
   url: "https://example.com/verified",
-  snippet: "검증 발췌",
+  snippet: "검증 발췌 — 2026년 100B",
 };
 
 beforeAll(() => {
@@ -550,6 +552,62 @@ describe("data_source_required message, checklist and data_state", () => {
     expect(retained.latest_grounded_version_no).toBe(3);
     expect(retained.invalidated_versions).toBe(2);
   });
+
+  test("sourceEligibilityBlockingCode detects the four no-eligible-source codes in status or error_message", () => {
+    expect([...SOURCE_ELIGIBILITY_BLOCKING_CODES]).toEqual([
+      "data_source_required",
+      "primary_source_unavailable",
+      "global_source_unavailable",
+      "domestic_source_unavailable",
+    ]);
+    expect(sourceEligibilityBlockingCode("data_source_required", null)).toBe("data_source_required");
+    expect(sourceEligibilityBlockingCode("primary_source_unavailable", null)).toBe("primary_source_unavailable");
+    expect(
+      sourceEligibilityBlockingCode("failed", "자격을 갖춘 primary 출처가 0건입니다(primary_source_unavailable) — …"),
+    ).toBe("primary_source_unavailable");
+    expect(sourceEligibilityBlockingCode("failed", "… (global_source_unavailable) — …")).toBe(
+      "global_source_unavailable",
+    );
+    expect(sourceEligibilityBlockingCode("failed", "… (domestic_source_unavailable) — …")).toBe(
+      "domestic_source_unavailable",
+    );
+    expect(sourceEligibilityBlockingCode("failed", "… (data_source_required) — …")).toBe("data_source_required");
+    expect(sourceEligibilityBlockingCode("completed", dataSourceRequiredErrorMessage("global"))).toBe(
+      "data_source_required",
+    );
+    expect(sourceEligibilityBlockingCode("failed", "LLM timeout")).toBeNull();
+    expect(sourceEligibilityBlockingCode("completed", null)).toBeNull();
+    expect(sourceEligibilityBlockingCode("in_progress", undefined)).toBeNull();
+  });
+
+  test("buildAnalysisDataState marks failed rows with a blocking code as required with that code", () => {
+    for (const code of [
+      "primary_source_unavailable",
+      "global_source_unavailable",
+      "domestic_source_unavailable",
+    ] as const) {
+      const state = buildAnalysisDataState({
+        status: "failed",
+        errorMessage: `bootstrap failed (${code}) — no eligible source`,
+        hasGroundedVersions: false,
+        latestGroundedVersionNo: null,
+        invalidatedVersions: 0,
+      });
+      expect(state.required).toBe(true);
+      expect(state.code).toBe(code);
+      expect(state.has_grounded_versions).toBe(false);
+      expect(state.latest_grounded_version_no).toBeNull();
+      expect(state.invalidated_versions).toBeUndefined();
+    }
+    const unrelated = buildAnalysisDataState({
+      status: "failed",
+      errorMessage: "LLM timeout",
+      hasGroundedVersions: false,
+      latestGroundedVersionNo: null,
+    });
+    expect(unrelated.required).toBe(false);
+    expect(unrelated.code).toBeNull();
+  });
 });
 
 // ── D-13 region prior / equal-share grounding ────────────────────────────────
@@ -725,6 +783,20 @@ describe("runSizingPipeline — data_source_required gate and D-5 reset", () => 
     expect(detail.reason).toBe("no_external_source");
     expect(detail.requiredMaterials).toEqual([...REQUIRED_MATERIAL_FIELDS]);
     expect(detail.candidates[0].reason).toBe("llm_prior_ineligible");
+    // D-10/D-17 additive search diagnostics on data_source_required failure.
+    expect(detail.search).toBeDefined();
+    expect(detail.search.analysis_id).toBe(aid);
+    expect(typeof detail.search.search_run_id).toBe("string");
+    expect(detail.search.stage).toBe("anchor");
+    expect(detail.search.geography).toBe("global");
+    expect(detail.search.locale).toEqual({ gl: "us", hl: "en", locale_fallback: false });
+    expect(typeof detail.search.started_at).toBe("string");
+    expect(typeof detail.search.finished_at).toBe("string");
+    expect(Array.isArray(detail.search.rounds)).toBe(true);
+    expect(detail.search.rounds[0].queries.length).toBe(3);
+    expect(Array.isArray(detail.search.candidates)).toBe(true);
+    expect(typeof detail.search.totals.queries).toBe("number");
+    expect(Array.isArray(detail.search.failure_causes)).toBe(true);
     const row = analysisRow(aid);
     expect(row.status).toBe("data_source_required");
     expect(row.current_step).toBe(0);

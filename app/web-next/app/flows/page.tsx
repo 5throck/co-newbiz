@@ -5,7 +5,7 @@
 // 읽기 전용 콘솔: 블루프린트 탭(J1) + 런 레저 탭(J2). 쓰기 축인 드라이런(§6.6, J3)은
 // 별도 여정이라 /flows/dry-run* 전용 라우트로 간다(§2.1 — 탭에 넣으면 3-depth 위반).
 // 탭은 ?tab= 쿼리 동기(ui-spec §1 3단계 내비 한도, Tabs 프리미티브 재사용).
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -29,30 +29,33 @@ export function FlowsView() {
   const [forbidden, setForbidden] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
+  // retryTick is the request generation; a stale response (previous generation or unmount) is ignored.
+  const generationRef = useRef(-1);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: retryTick is the intentional retry trigger and t only feeds the error text; adding the translator would refetch on translator identity churn
   useEffect(() => {
-    let alive = true;
+    const generation = retryTick;
+    generationRef.current = generation;
     setStatus("loading");
     setForbidden(false);
     setErrorText(null);
     api
       .get<FlowsBlueprint>("/api/flows")
       .then((r) => {
-        if (!alive) return;
+        if (generationRef.current !== generation) return;
         setBlueprint(r.data);
         setStatus("ok");
       })
       .catch((err: unknown) => {
-        if (!alive) return;
+        if (generationRef.current !== generation) return;
         if (err instanceof ApiError && err.status === 403) setForbidden(true);
         else setErrorText(err instanceof Error ? err.message : t("loadFailed"));
         setStatus("error");
       });
     return () => {
-      alive = false;
+      if (generationRef.current === generation) generationRef.current = -1;
     };
-  }, [retryTick]);
+  }, [retryTick, t]);
 
   function selectTab(key: string) {
     const sp = new URLSearchParams(searchParams.toString());
@@ -96,7 +99,9 @@ export function FlowsView() {
               오류 시에도 런 레저는 자체 조회로 동작 가능해야 하므로 blueprint 실패를
               탭별로 격리하지 않고, blueprint null이면 런 레저의 에이전트 드롭다운만 비운다. */}
           {status === "ok" && tab === "blueprint" && blueprint && <BlueprintView blueprint={blueprint} />}
-          {status === "ok" && tab === "ledger" && <LedgerView agents={blueprint?.agents ?? []} />}
+          {status === "ok" && tab === "ledger" && (
+            <LedgerView agents={blueprint?.agents ?? []} blueprint={blueprint ?? null} />
+          )}
         </>
       )}
 

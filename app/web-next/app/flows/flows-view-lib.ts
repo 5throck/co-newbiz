@@ -116,10 +116,78 @@ export interface LlmCallRow {
   created_at: string;
   /** Row 3 유도값 — purpose가 카탈로그 목적 문자열과 정확히 일치. */
   catalogMatched: boolean;
+  /** D-18 additive attribution — purpose → PM_CATALOG (null when unmapped). */
+  stageId?: string | null;
+  activityId?: string | null;
+  /** D-18 additive detail — parsed llm_call_log.detail_json (metadata only). */
+  detail?: Record<string, unknown> | null;
+  /** Human-readable sub-label inside detail (purposeDetail / prompt_detail). */
+  purposeDetail?: string | null;
   /** Row 5 — includeDryRun=1 로 조회할 때만 채워지는 드라이런 플래그(0171).
    *  dry_run_group_id = 드라이런 세션 id(세션 상세 딥링크 키). */
   is_dry_run?: number;
   dry_run_group_id?: string | null;
+}
+export interface UsageByActivityEntry {
+  calls: number;
+  errors: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number | null;
+}
+export interface ByPurposeEntry {
+  calls: number;
+  errors: number;
+  catalogMatched: boolean;
+}
+/** D-18 additive searchRuns summary (scrubbed data_source_required diagnostics). */
+export interface SearchRunSummary {
+  search_run_id: string;
+  analysis_id: string;
+  industry_id?: string | null;
+  industry_name: string | null;
+  geography: string;
+  failed_at: string;
+  totals: {
+    queries: number;
+    candidates: number;
+    fetches: number;
+    groundedItems: number;
+    llmExpansionCalls: number;
+    durationMs: number;
+  };
+  failure_causes: string[];
+  origins: string[];
+  candidate_count: number;
+  skipped_count: number;
+  has_lineage: boolean;
+  rounds?: Array<{
+    round: number;
+    groundedCount: number;
+    queries: Array<{
+      query: string;
+      origin: string;
+      family?: string;
+      resultCount: number;
+      providers: Array<{ name: string; status: string; http?: number; circuitOpen?: boolean; resultCount?: number }>;
+    }>;
+    skipped: Array<{ url?: string; reason: string; detail?: string }>;
+  }>;
+  candidates?: Array<{
+    title: string;
+    url: string;
+    publisher?: string;
+    credibilityTier?: number;
+    category?: string;
+    status: string;
+    reason?: string;
+    lineage?: Record<string, unknown>;
+  }>;
+}
+/** D-18 additive Ledger filter options surfaced for the activity/purpose selects. */
+export interface FlowFilterCatalog {
+  activityList: Array<{ id: string; stageId: string; activityId: string }>;
+  purposeList: Array<{ purpose: string; stageId: string | null; activityId: string | null }>;
 }
 export interface RunsSummary {
   window: string;
@@ -138,6 +206,10 @@ export interface RunsSummary {
    *  UI 소비처는 없으며, Row 3 API 계약 유지를 위해 타이핑만 남는다). */
   errorsByStage: Record<string, number>;
   unmappedErrors: number;
+  /** D-18 additive — activityId → usage counters; unmapped purposes use "unmapped". */
+  usageByActivity?: Record<string, UsageByActivityEntry>;
+  /** D-18 additive — purpose → call/error counters plus catalogMatched. */
+  byPurpose?: Record<string, ByPurposeEntry>;
   /** Server per-day buckets for the whole window (zero-filled, ascending; day = YYYY-MM-DD). */
   daily: Array<{ day: string; ok: number; failed: number; costUsd: number }>;
 }
@@ -146,13 +218,29 @@ export interface RunsPayload {
   processRuns: ProcessRunRow[];
   llmCalls: LlmCallRow[];
   summary: RunsSummary;
+  searchRuns?: SearchRunSummary[];
 }
 export interface RunsMeta {
   limit?: number;
   includeDryRun?: boolean;
   includeDryRunNote?: string;
-  counts?: { processRuns: number; llmCalls: number };
+  counts?: { processRuns: number; llmCalls: number; searchRuns?: number };
   nextBefore?: { processRuns: string | null; llmCalls: string | null };
+}
+
+/** Detail metadata helpers (D-18 additive llmCall.detail) — pure, testable. */
+export function llmDetailString(row: Pick<LlmCallRow, "detail">, key: string): string | null {
+  const v = row.detail?.[key];
+  return typeof v === "string" && v.length > 0 ? v : null;
+}
+
+export function llmDetailNumber(row: Pick<LlmCallRow, "detail">, key: string): number | null {
+  const v = row.detail?.[key];
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
+export function llmSearchRunId(row: Pick<LlmCallRow, "detail">): string | null {
+  return llmDetailString(row, "search_run_id");
 }
 
 // ── 단계명 ───────────────────────────────────────────────────────────────

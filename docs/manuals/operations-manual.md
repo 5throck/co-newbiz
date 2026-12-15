@@ -62,6 +62,8 @@ The committee pre-review engine is chosen per new session (ADR-0204). The turn-b
 
 In-app collection and the scheduled collectors read their keys (`DART_API_KEY`, `KRX_API_KEY`, `ECOS_API_KEY`, `LAW_API_OC`, `KOSIS_API_KEY`, `DATA_GO_KR_API_KEY`) from the repo-root `.env` at server start; restart the server after a change. A missing key makes the in-app collection answer `503 <source>_api_key_missing` and makes the scheduled job skip with `credential_missing`. A set key can still fail when the source has not approved the account or dataset. The per-source application steps, approval notes, and the data.go.kr dataset registry are in the [admin manual](admin-manual.md) section 6.
 
+S1 search additionally uses a trusted source-domain registry managed in the admin console at `/admin/source-domains` (not an environment key). Migration `0223` creates the `s1_source_domain` table and seeds 101 entries; admin edits take effect on the next search without a server restart, and the registry is a hint only, never an exclusion filter. See the [admin manual](admin-manual.md) section 6.4.
+
 ### 3.3 GPU acceleration for the Monte Carlo engine (`CO_NEWBIZ_SIM_GPU`)
 
 The S8 Monte Carlo engine (`python/sim_engine`) always works on CPU (numpy). A GPU is optional and is only worth it for large simulations: the engine uses it only when `iterations x cases` reaches **200,000** (`GPU_WORK_THRESHOLD`); below that, transfer overhead makes CPU faster even on a GPU host. So a GPU pays off only when `bc.iterations` is raised well above the default.
@@ -100,6 +102,22 @@ Check these once a day on `/admin/schedule` (the sre fetch-failure triage in the
    ```bash
    sqlite3 db/data/co-newbiz.sqlite "SELECT job_key, started_at, status, substr(COALESCE(error,''),1,120) FROM job_run WHERE env IS NOT NULL AND status <> 'success' ORDER BY started_at DESC LIMIT 20;"
    ```
+
+### 3.5 Demo data cleanup
+
+`scripts/co-newbiz/cleanup-demo-data.ts` (v1.0.0) removes the S1–S12 demo chain (`demo-s1-s12-*`) from a live database. Run it from the repository root:
+
+```bash
+bun scripts/co-newbiz/cleanup-demo-data.ts [--db-path <path>] [--apply] [--backup-dir <dir>] [--json]
+```
+
+- **Dry run by default.** Without `--apply` the CLI opens the database read-only and prints the per-table plan. `--apply` executes tombstone, deletes and the audit insert in **one transaction**.
+- **Backup first.** Take a backup before applying (normal backup timing is in `docs/runbooks/backup-restore.md` §2). `--backup-dir <dir>` makes the script run a `sqlite3 .backup` snapshot into that directory before applying; without it the CLI prints a reminder to confirm a backup exists. `--db-path <path>` targets a database other than the default.
+- **Safety refusals.** The script refuses to run unless the target database contains the exact `demo-s1-s12-*` identifiers it expects.
+- **What it changes.** It tombstones `md_project` `demo-s1-s12-project` (sets `deleted_at`, `deleted_by`, `delete_reason` and detaches the opportunity/company links) and deletes mutable demo rows (opportunity, industry, analysis/version, company and derived rows). The live run on 2026-12-15 deleted 502 rows across 50 tables. Append-only tables (`audit_log`, `gate_decision`, `gate_decision_snapshot`, `gate_brief_record`, `gate_decision_s1_reference`, `condition_precedent`, `s5_plan_pin`) and the rows they reference are preserved.
+- **Verification and idempotency.** Before commit the script verifies `PRAGMA foreign_key_check` is empty and rolls back on any violation; it writes one `demo_cleanup` audit row. A second run finds nothing to change and exits as a no-op without another audit row.
+- **Live cleanup record.** The live cleanup was executed on 2026-12-15 with the sqlite backup `db/backups/co-newbiz.sqlite.2026-12-15T10-07-27-977Z.bak`. The `[시연] 발전소 OT 보안` industry was intentionally kept. For recovery from the backup, follow the backup and restore runbook (`docs/runbooks/backup-restore.md`).
+- **Seed CLI guard.** Since v1.17.3 the CLI of `scripts/co-newbiz/seed-s1-s12-demo.ts` refuses to seed the default live database unless `--db-path <path>` or `--allow-live` is passed; the library functions are unchanged.
 
 ## 4. Access Control (Operator-Facing)
 

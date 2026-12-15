@@ -5,5 +5,6 @@
   "status": "implemented",
   "source": "manual",
   "created": "2026-09-13",
-  "last_updated": "2026-09-13"
+  "last_updated": "2026-12-15",
+  "review_notes": "2026-12-15 revision: 3-tier industry deletion policy (unused S1 delete, unpromoted S2 cascade, promoted/confirmed 409 industry_in_use); ADR-0224; tests/unit/industry-delete-cascade.test.ts"
 }

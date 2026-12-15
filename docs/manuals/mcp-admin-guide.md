@@ -30,6 +30,8 @@ The personal API token policy, the release of the `@co-newbiz/co-newbiz-mcp` pac
 | Audit | Each tool call becomes a REST call and an `audit_log` entry, read-only calls included |
 | Rate limit | Per-token limits, independent of web-session limits; write tools get a tighter budget |
 
+Admin-console functions — including user management, database and schedule administration, rule authoring, master-data correction and the S1 source-domain registry (`/admin/source-domains`) — are **never exposed through MCP**. Admins cannot issue tokens, and any existing admin token is rejected with 403 `role_forbidden` on business routes.
+
 ## 2. Package Release
 
 Release owners publish the package by tag. Follow `docs/runbooks/deployment.md` for the surrounding release checks.

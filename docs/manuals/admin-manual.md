@@ -121,6 +121,32 @@ The history shows the status `Skipped` but not the reason. Read the reason from 
 sqlite3 db/data/co-newbiz.sqlite "SELECT started_at, status, \"trigger\", detail_json FROM job_run WHERE job_key = 'collect.kofia' ORDER BY started_at DESC LIMIT 5;"
 ```
 
+### 6.4 S1 source-domain registry
+
+The admin-only page `/admin/source-domains` (menu `Source domains`, title `S1 source domains`) manages the trusted source-domain registry that S1 search uses. It is a separate admin page, not a section of another console page. Migration `0223` creates the `s1_source_domain` table and seeds 101 entries; the behavior in this section applies once that migration is applied.
+
+**What the registry is and is not.** The registry is loaded by the S1 pipeline and search-assist as a **hint only** — query targeting, a ranking bonus and the last-resort Playwright fallback. It is **never an exclusion filter**: results from unregistered domains remain valid candidates. Inactive rows are ignored. Admin edits take effect on the next search (the process cache is invalidated). When the table is missing or completely empty the shipped JSON registry is the fallback; when all rows have been deactivated the active registry is empty — the seed is not resurrected. The shipped registry includes major official financial-disclosure and company-registry sites in the `financial_disclosure` category.
+
+**The list.** The registry table shows `ID`, site names (Korean and English), domains, category, markets, priority, status, source type and last-updated. Filters are a search box (domain or site name), category, market (`All markets` / `Domestic` / `Global`) and status (`All` / `Active` / `Inactive`). The source type reads `Seed`, `Admin` or `Learned`.
+
+**Add and edit.** Press `Add domain` to open the form, or `Edit` on a row. Fields:
+
+- `ID` — optional on create (the server generates one when blank); not editable on edit.
+- `Site name (Korean)` and `Site name (English)` — both required.
+- `Site URL` — optional; must be an `http://` or `https://` address.
+- `Domains` — one or more hostnames, comma- or newline-separated. Each is normalized to a lowercase hostname and validated; a domain must be unique across **active and inactive** rows.
+- `Category` — one of eight keys: `government_official`, `financial_disclosure`, `research_institute`, `broker_research`, `industry_association`, `market_research`, `trade_press`, `generic_web`.
+- `Markets` — one or more of `domestic` and `global`.
+- `Priority` — `1` (high), `2` (normal), or `3` (low).
+- `Active` — boolean.
+- `Notes` — optional free text.
+
+There is **no hard delete**. To retire an entry, press `Deactivate`, which sets `active=false`; the row stays in the table and can be reactivated.
+
+**Observed candidates.** The `Candidates` panel lists hostnames seen in `market_external_reference.source_url` that are not yet in the registry (`www.` stripped; IP addresses, generic and malformed hosts excluded), grouped by domain with a sample URL, source label, observation count and last-seen time. Pressing `Add to registry` prefills the add form for human review — **nothing is added automatically**; an administrator must review the values and press `Register`.
+
+**API and audit.** All routes are admin-only and are **never exposed through MCP**: `GET /api/admin/source-domains` and `POST /api/admin/source-domains` (list/filter and create), `PATCH /api/admin/source-domains/{id}` (partial update, including `{"active": false}`), and `GET /api/admin/source-domains/candidates`. Creating an entry writes audit action `s1_source_domain.create`; an update writes `s1_source_domain.update` with the changed field names only (never row contents). What the registry does for search is described in the business manual section 8.7.
+
 ## 7. Connected Apps Administration (OAuth clients)
 
 - `연결된 앱 관리` / "Connected apps (admin)" (`/admin/connected-apps`) lists every registered OAuth client — stopped ones included. Columns: app name, `client_id`, verified chip (`검증된 앱` / `미검증 앱`), connected-user count, status (`운영 중` / `중단`), and the stopped-at time. Search matches app name or `client_id`; the status filter narrows the list. No clients registered yet shows `아직 등록된 앱이 없습니다.`.

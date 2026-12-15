@@ -65,8 +65,9 @@ Codex uses TOML, so translate the entry into a `[mcp_servers.co-newbiz]` table w
 
 - **Tools inherit your role** (ADR-0146). The server only relays your token to the REST API, so a tool can do what you can do and nothing more. Write tools and `propose_*` tools need an analyst token.
 - **`propose_*` tools only draft proposals.** A proposal returns a confirm link (`/proposals/{id}/confirm`). A human opens it in their own web session, reviews it and confirms. The decision of record is always the human's. Proposals expire after 72 hours.
+- **`update_market_industry` (write tool)** updates an industry's `name_ko`, `ksic_code` or `pinned` flag through a partial `PATCH /api/market-overview/industry/{industryId}`; it needs an analyst token with `read-write` scope. Send only the fields to change — a KSIC-only update is `{"industryId":"<id>","body":{"ksic_code":"28121"}}` (omit `name_ko`). Omitting `ksic_code` keeps the current code; `null` or an empty string clears it; `pinned` is a boolean. An invalid KSIC format answers 400 `invalid_ksic_code` (a malformed body answers 400 `invalid_request`), and a code already in use answers 409 `code_in_use`. The call is audited as an MCP tool call.
 - **MNPI-flagged projects are excluded by default** from tool responses.
-- **Admin functions are never exposed**: user management, database administration, batch and schedule management, regulation and procedure authoring, master-data correction.
+- **Admin functions are never exposed**: user management, database administration, batch and schedule management, regulation and procedure authoring, master-data correction, and the S1 source-domain registry (`/admin/source-domains`).
 - Each tool call becomes a REST call and an `audit_log` entry, read-only calls included.
 
 AI output from these tools is decision support. It is not investment advice or a legal opinion.

@@ -48,8 +48,22 @@ import { test, expect, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  approxTextWidth, classifiedByChip, countAxisMax, fmtDateTime, fmtInt, fmtPct, fmtSeconds, fmtUsd,
-  runStatusChip, stageDisplayName, totalTokens, truncateToWidth, windowTokenKey,
+  approxTextWidth,
+  classifiedByChip,
+  countAxisMax,
+  fmtDateTime,
+  fmtInt,
+  fmtPct,
+  fmtSeconds,
+  fmtUsd,
+  llmDetailNumber,
+  llmDetailString,
+  llmSearchRunId,
+  runStatusChip,
+  stageDisplayName,
+  totalTokens,
+  truncateToWidth,
+  windowTokenKey,
   type LlmCallRow,
 } from "../../app/web-next/app/flows/flows-view-lib.ts";
 import { SPEC_STAGES } from "../../app/web-next/lib/spec-activities.generated.ts";
@@ -59,20 +73,47 @@ const FLOWS_DIR = join(import.meta.dirname, "../../app/web-next/app/flows");
 // in the component source and the ko master catalog value (the original Korean).
 const koCatalog = await import("../../app/web-next/locales/ko.json");
 const koOf = (key: string): string =>
-  key.split(".").reduce<unknown>((acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined), koCatalog) as string;
+  key
+    .split(".")
+    .reduce<unknown>(
+      (acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined),
+      koCatalog,
+    ) as string;
 // 1.8.0 (FU-B) — en deep-merge catalog: the stageNames width pin reads the en
 // values too, so the longest-name arithmetic is asserted in BOTH locales.
 const enCatalog = await import("../../app/web-next/locales/en.json");
 const enOf = (key: string): string =>
-  key.split(".").reduce<unknown>((acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined), enCatalog) as string;
+  key
+    .split(".")
+    .reduce<unknown>(
+      (acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined),
+      enCatalog,
+    ) as string;
 const SCROLL_LABEL = "데이터 표 (가로 스크롤)";
 
 const llmRow = (over: Partial<LlmCallRow> = {}): LlmCallRow => ({
-  id: "c1", agent_key: "pm", purpose: "S2 기회 발굴 — 산업 근거 기반 기회 후보 도출", context_type: null, context_id: null,
-  source: "llm", provider: "openai", model: "gpt-test", ok: 1, error: null, latency_ms: 1200,
-  input_tokens: 100, output_tokens: 50, cache_read_tokens: 10, cache_write_tokens: 5,
-  cost_usd: 0.005, usage_estimated: 0, function_name: null, prompt_hash: "abc", created_at: "2026-10-24T09:00:00Z",
-  catalogMatched: true, ...over,
+  id: "c1",
+  agent_key: "pm",
+  purpose: "S2 기회 발굴 — 산업 근거 기반 기회 후보 도출",
+  context_type: null,
+  context_id: null,
+  source: "llm",
+  provider: "openai",
+  model: "gpt-test",
+  ok: 1,
+  error: null,
+  latency_ms: 1200,
+  input_tokens: 100,
+  output_tokens: 50,
+  cache_read_tokens: 10,
+  cache_write_tokens: 5,
+  cost_usd: 0.005,
+  usage_estimated: 0,
+  function_name: null,
+  prompt_hash: "abc",
+  created_at: "2026-10-24T09:00:00Z",
+  catalogMatched: true,
+  ...over,
 });
 
 describe("flows-view-lib — 포맷터", () => {
@@ -111,11 +152,23 @@ describe("flows-view-lib — 포맷터", () => {
 
 describe("flows-view-lib — 칩 매핑 (A5: 색 단독 금지, 아이콘+텍스트; i18n 키 방출)", () => {
   test("런 상태는 ✓/✕ 아이콘+텍스트 병기 — catalog 키 방출, 미지 값은 원문 폴백", () => {
-    expect(runStatusChip("failed")).toEqual({ key: "pages.flows.chips.runFailed", label: "", cls: "status-chip status-rejected" });
+    expect(runStatusChip("failed")).toEqual({
+      key: "pages.flows.chips.runFailed",
+      label: "",
+      cls: "status-chip status-rejected",
+    });
     expect(koOf("pages.flows.chips.runFailed")).toBe("✕ 실패");
-    expect(runStatusChip("succeeded")).toEqual({ key: "pages.flows.chips.runSuccess", label: "", cls: "status-chip status-approved" });
+    expect(runStatusChip("succeeded")).toEqual({
+      key: "pages.flows.chips.runSuccess",
+      label: "",
+      cls: "status-chip status-approved",
+    });
     expect(koOf("pages.flows.chips.runSuccess")).toBe("✓ 성공");
-    expect(runStatusChip("unknown-state")).toEqual({ key: null, label: "unknown-state", cls: "status-chip status-not-started" });
+    expect(runStatusChip("unknown-state")).toEqual({
+      key: null,
+      label: "unknown-state",
+      cls: "status-chip status-not-started",
+    });
   });
   test("근거 칩은 Row 3가 노출하는 catalogMatched+source로만 유도된다", () => {
     expect(classifiedByChip(llmRow({ source: "synthesis" })).key).toBe("pages.flows.chips.deterministic");
@@ -189,16 +242,25 @@ describe("flows 화면 소스 — a11y·IA 정적 규약 (화면 설계 §9)", (
   const flowsLayout = readFileSync(join(FLOWS_DIR, "layout.tsx"), "utf8");
 
   test("A3 — 모든 표가 table-scroll region + sr-only caption + th scope=col 규약을 따른다", () => {
-    for (const [name, src] of [["page", page], ["blueprint", blueprint], ["ledger", ledger], ["expansion", expansion]] as const) {
+    for (const [name, src] of [
+      ["page", page],
+      ["blueprint", blueprint],
+      ["ledger", ledger],
+      ["expansion", expansion],
+    ] as const) {
       const scrolls = src.split("table-scroll").length - 1;
       // 각 table-scroll 지역이 role/aria-label/tabIndex를 갖는지(간접: 파일 내 최소 등장 수).
       if (scrolls > 0) {
         expect(src, `${name} table-scroll role`).toContain('role="region"');
         // i18n: the scroll-region label resolves through a catalog key (ko value pinned).
-        const scrollKey = name === "ledger" ? "pages.flows.ledger.tableScrollRegion"
-          : name === "blueprint" ? "pages.flows.blueprint.tableScrollRegion"
-          : name === "expansion" ? "pages.flows.runExpansion.tableScrollRegion"
-          : "pages.flows.flowsAdmin.tableScrollRegion";
+        const scrollKey =
+          name === "ledger"
+            ? "pages.flows.ledger.tableScrollRegion"
+            : name === "blueprint"
+              ? "pages.flows.blueprint.tableScrollRegion"
+              : name === "expansion"
+                ? "pages.flows.runExpansion.tableScrollRegion"
+                : "pages.flows.flowsAdmin.tableScrollRegion";
         expect(koOf(scrollKey)).toBe(SCROLL_LABEL);
         expect(src, `${name} table-scroll aria-label key`).toMatch(/aria-label=\{t\("/);
         expect(src, `${name} table-scroll tabIndex`).toContain("tabIndex={0}");
@@ -216,16 +278,16 @@ describe("flows 화면 소스 — a11y·IA 정적 규약 (화면 설계 §9)", (
   });
 
   test("A8 — 탭은 Tabs 프리미티브를 재사용한다(자작 탭바 금지, ADR-0121)", () => {
-    expect(page).toContain("from \"../../components/ui.tsx\"");
+    expect(page).toContain('from "../../components/ui.tsx"');
     expect(page).toContain("<Tabs");
   });
 
   test("§10 — 403(admin)은 재시도 없이 설계된 경계 문구로 표시된다", () => {
     expect(koOf("pages.flows.flowsAdmin.adminForbidden")).toContain("설계된 접근 경계");
     expect(koOf("pages.flows.flowsAdmin.adminForbidden")).not.toMatch(/ADR-\d+/);
-    expect(page).toContain('t(ADMIN_FORBIDDEN_KEY)');
+    expect(page).toContain("t(ADMIN_FORBIDDEN_KEY)");
     expect(page).toContain("onRetry={() => setRetryTick");
-    expect(ledger).toContain('t(ADMIN_FORBIDDEN_KEY)');
+    expect(ledger).toContain("t(ADMIN_FORBIDDEN_KEY)");
     expect(koOf("pages.flows.ledger.adminForbidden")).toContain("업무 콘텐츠에서 분리");
     expect(koOf("pages.flows.ledger.adminForbidden")).not.toMatch(/ADR-\d+/);
   });
@@ -368,7 +430,20 @@ describe("단계 흐름 그래프 — flow-graph.tsx (design 2026-10-25-agent-as
     expect(graph).toContain("markerEnd"); // 화살표 엣지
     expect(graph).toContain("var(--border)"); // CSS 변수 색(다크 모드 안전)
     // spec onComplete 체인 전체(분기 2본 포함)가 엣지 주석으로 존재한다.
-    for (const edge of ["S1→S2", "S2→S3", "S3→S4", "S4→S5", "S4→S6", "S6→S7", "S5→S8", "S7→S8", "S8→S9", "S9→S10", "S10→S11", "S11→S12"]) {
+    for (const edge of [
+      "S1→S2",
+      "S2→S3",
+      "S3→S4",
+      "S4→S5",
+      "S4→S6",
+      "S6→S7",
+      "S5→S8",
+      "S7→S8",
+      "S8→S9",
+      "S9→S10",
+      "S10→S11",
+      "S11→S12",
+    ]) {
       expect(graph).toContain(edge);
     }
   });
@@ -445,7 +520,12 @@ describe("단계 흐름 그래프 — flow-graph.tsx (design 2026-10-25-agent-as
     expect(graph).toMatch(/tg\.has\(k\) \? tg\(k\) : marker\.note/);
     // 단일 소유 — 활동 표 마커 칩도 같은 헬퍼를 쓴다(EN 화면 한국어 note 차단).
     expect(blueprint).toContain("markerNote(marker, tg)");
-    for (const noteKey of ["s2_business_model_sketch", "s4_deal_shape_evaluation", "s9_capability_dd", "s11_investment_structuring"]) {
+    for (const noteKey of [
+      "s2_business_model_sketch",
+      "s4_deal_shape_evaluation",
+      "s9_capability_dd",
+      "s11_investment_structuring",
+    ]) {
       expect(koOf(`pages.flows.graph.markers.notes.${noteKey}`).length).toBeGreaterThan(0);
     }
     // 하드코딩 옵션 카탈로그화.
@@ -476,7 +556,7 @@ describe("단계 흐름 그래프 — flow-graph.tsx (design 2026-10-25-agent-as
     expect(blueprint).toContain('searchParams.get("stage")');
     expect(blueprint).toMatch(/if \(stageId\) sp\.set\("stage", stageId\);/);
     expect(blueprint).toMatch(/else sp\.delete\("stage"\);/);
-    expect(blueprint).toContain('router.replace(`/flows?${sp.toString()}`, { scroll: false })');
+    expect(blueprint).toContain("router.replace(`/flows?${sp.toString()}`, { scroll: false })");
     // 미지 stage 값 방어 — 서빙 단계 id만 복원한다.
     expect(blueprint).toMatch(/blueprint\.stages\.some\(\(s\) => s\.id === v\)/);
   });
@@ -504,10 +584,16 @@ describe("단계 흐름 그래프 — flow-graph.tsx (design 2026-10-25-agent-as
     return Number(m[1]);
   };
   const G = {
-    NODE_W: numConst("NODE_W"), NODE_H: numConst("NODE_H"), COL_GAP: numConst("COL_GAP"),
-    R1_Y: numConst("R1_Y"), GF_Y: numConst("GF_Y"), BF_Y: numConst("BF_Y"),
-    MERGE_Y: numConst("MERGE_Y"), R3_Y: numConst("R3_Y"),
-    VIEW_W: numConst("VIEW_W"), VIEW_H: numConst("VIEW_H"),
+    NODE_W: numConst("NODE_W"),
+    NODE_H: numConst("NODE_H"),
+    COL_GAP: numConst("COL_GAP"),
+    R1_Y: numConst("R1_Y"),
+    GF_Y: numConst("GF_Y"),
+    BF_Y: numConst("BF_Y"),
+    MERGE_Y: numConst("MERGE_Y"),
+    R3_Y: numConst("R3_Y"),
+    VIEW_W: numConst("VIEW_W"),
+    VIEW_H: numConst("VIEW_H"),
   };
   const ROWS: Record<string, number> = { R1_Y: G.R1_Y, GF_Y: G.GF_Y, BF_Y: G.BF_Y, MERGE_Y: G.MERGE_Y, R3_Y: G.R3_Y };
   const rowY: Record<string, { x: number; y: number }> = {};
@@ -516,11 +602,28 @@ describe("단계 흐름 그래프 — flow-graph.tsx (design 2026-10-25-agent-as
   }
 
   test("기하 머신체크 — 3줄 감기 배정: 행별 단계·줄당 ≤5노드·인접 카드 비충돌·노드 상호 비중첩·행 간 거터", () => {
-    expect(Object.keys(rowY).sort()).toEqual(["S1","S10","S11","S12","S2","S3","S4","S5","S6","S7","S8","S9"]);
+    expect(Object.keys(rowY).sort()).toEqual([
+      "S1",
+      "S10",
+      "S11",
+      "S12",
+      "S2",
+      "S3",
+      "S4",
+      "S5",
+      "S6",
+      "S7",
+      "S8",
+      "S9",
+    ]);
     // 행별 배정 — 첫째 줄 공통 S1–S4, 분기 밴드(GF 라인 S5 / BF 라인 S6→S7 / 합류 S8),
     // 셋째 줄 공통 S9–S12. 줄당 노드는 5개 이하(2026-10-25 보고: 12노드 1줄은 카드가
     // 너무 작았다 — 노드 크기 보존이 3줄 감기의 목적).
-    const rowsOf = (y: number) => Object.entries(rowY).filter(([, p]) => p.y === y).map(([id]) => id).sort();
+    const rowsOf = (y: number) =>
+      Object.entries(rowY)
+        .filter(([, p]) => p.y === y)
+        .map(([id]) => id)
+        .sort();
     expect(rowsOf(G.R1_Y)).toEqual(["S1", "S2", "S3", "S4"]);
     expect(rowsOf(G.GF_Y)).toEqual(["S5"]);
     expect(rowsOf(G.BF_Y)).toEqual(["S6", "S7"]);
@@ -531,7 +634,10 @@ describe("단계 흐름 그래프 — flow-graph.tsx (design 2026-10-25-agent-as
     // 같은 행(같은 y) 카드들의 x 피치가 카드 폭+간격을 확보한다 — 인접 카드 텍스트
     // 충돌의 원천 차단(2026-10-23 보고 회귀 핀).
     for (const y of Object.values(ROWS)) {
-      const xs = Object.values(rowY).filter((p) => p.y === y).map((p) => p.x).sort((a, b) => a - b);
+      const xs = Object.values(rowY)
+        .filter((p) => p.y === y)
+        .map((p) => p.x)
+        .sort((a, b) => a - b);
       for (let i = 1; i < xs.length; i++) {
         expect(xs[i]! - xs[i - 1]!, `row y=${y} 인접 카드 피치`).toBeGreaterThanOrEqual(G.NODE_W + G.COL_GAP);
       }
@@ -567,17 +673,30 @@ describe("단계 흐름 그래프 — flow-graph.tsx (design 2026-10-25-agent-as
       edges.push({ d: m[1]!, from: m[2]!, to: m[3]! });
     }
     // spec onComplete 체인 전체(분기 S4→S5/S4→S6, 합류 S5→S8/S7→S8 포함).
-    expect(edges.map((e) => `${e.from}→${e.to}`).sort()).toEqual([
-      "S10→S11", "S11→S12", "S1→S2", "S2→S3", "S3→S4", "S4→S5", "S4→S6",
-      "S5→S8", "S6→S7", "S7→S8", "S8→S9", "S9→S10",
-    ].sort());
+    expect(edges.map((e) => `${e.from}→${e.to}`).sort()).toEqual(
+      [
+        "S10→S11",
+        "S11→S12",
+        "S1→S2",
+        "S2→S3",
+        "S3→S4",
+        "S4→S5",
+        "S4→S6",
+        "S5→S8",
+        "S6→S7",
+        "S7→S8",
+        "S8→S9",
+        "S9→S10",
+      ].sort(),
+    );
     // d 문자열(축약 M/H/V — "M 252,48 H 280"처럼 명령과 인자가 공백으로 나뉜다)을
     // 점열로 바꾼다 — 모든 세그먼트는 축(수평/수직) 정렬.
     const parsePath = (d: string): Array<{ x: number; y: number }> => {
       const pts: Array<{ x: number; y: number }> = [];
       let cur = { x: 0, y: 0 };
       for (const m of d.matchAll(/([MHV])\s*([-\d.,]*)/g)) {
-        const cmd = m[1]!, arg = m[2] ?? "";
+        const cmd = m[1]!,
+          arg = m[2] ?? "";
         if (cmd === "M") {
           const [x, y] = arg.split(",");
           cur = { x: Number(x), y: Number(y) };
@@ -601,11 +720,17 @@ describe("단계 흐름 그래프 — flow-graph.tsx (design 2026-10-25-agent-as
       return dx <= tol && dy <= tol && (dx > 0 || dy > 0);
     };
     const segCrossesRect = (
-      a: { x: number; y: number }, b: { x: number; y: number },
-      rx: number, ry: number, rw: number, rh: number,
+      a: { x: number; y: number },
+      b: { x: number; y: number },
+      rx: number,
+      ry: number,
+      rw: number,
+      rh: number,
     ): boolean => {
-      const x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x);
-      const y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
+      const x1 = Math.min(a.x, b.x),
+        x2 = Math.max(a.x, b.x);
+      const y1 = Math.min(a.y, b.y),
+        y2 = Math.max(a.y, b.y);
       return x1 < rx + rw && rx < x2 && y1 < ry + rh && ry < y2;
     };
     for (const e of edges) {
@@ -622,7 +747,8 @@ describe("단계 흐름 그래프 — flow-graph.tsx (design 2026-10-25-agent-as
       // 엣지 세그먼트는 어떤 카드 내부도 관통하지 않는다(교차 0 배치 — 3줄 감기의
       // 가독성 근거). 카드 변과의 접촉은 앵커 tol을 감안해 1px 안쪽으로 준 사각형으로 잰다.
       for (let i = 1; i < pts.length; i++) {
-        const a = pts[i - 1]!, b = pts[i]!;
+        const a = pts[i - 1]!,
+          b = pts[i]!;
         for (const id of Object.keys(rowY)) {
           const n = rowY[id]!;
           const crosses = segCrossesRect(a, b, n.x + 1, n.y + 1, G.NODE_W - 2, G.NODE_H - 2);
@@ -710,5 +836,99 @@ describe("단계 흐름 그래프 — flow-graph.tsx (design 2026-10-25-agent-as
     expect(graph.match(/mt-1 flex flex-wrap items-center gap-x-3 gap-y-1/g)?.length).toBe(3);
     expect(graph).toContain('</code>{" "}');
     expect(graph).toContain('tg("markers.noteLine"');
+  });
+});
+
+describe("flows-view-lib — D-18 LLM attribution detail helpers", () => {
+  test("detail metadata readers return strings/numbers/null safely", () => {
+    const row = llmRow({
+      detail: {
+        search_run_id: "01JSEARCH",
+        stage: "S1",
+        step: "anchor",
+        round: 2,
+        role: "excerpt_extract",
+        purposeDetail: "S1 step 2 — 웹 발췌 시장규모 추정 추출",
+      },
+    });
+    expect(llmSearchRunId(row)).toBe("01JSEARCH");
+    expect(llmDetailString(row, "role")).toBe("excerpt_extract");
+    expect(llmDetailString(row, "missing")).toBeNull();
+    expect(llmDetailNumber(row, "round")).toBe(2);
+    expect(llmDetailNumber(row, "missing")).toBeNull();
+    expect(llmSearchRunId(llmRow({ detail: null }))).toBeNull();
+    expect(llmDetailNumber(llmRow({ detail: { round: Number.NaN } }), "round")).toBeNull();
+  });
+});
+
+describe("Ledger D-18 UI contract — activity/purpose filters, search_run_id grouping, search runs", () => {
+  const ledger = readFileSync(join(FLOWS_DIR, "ledger-view.tsx"), "utf8");
+  const page = readFileSync(join(FLOWS_DIR, "page.tsx"), "utf8");
+  const lib = readFileSync(join(FLOWS_DIR, "flows-view-lib.ts"), "utf8");
+
+  test("activity/purpose selects combine with existing filters and sync to the URL", () => {
+    expect(ledger).toContain('tr("pages.flows.activityFilterLabel")');
+    expect(ledger).toContain('tr("pages.flows.purposeFilterLabel")');
+    expect(ledger).toContain('tr("pages.flows.allActivities")');
+    expect(ledger).toContain('tr("pages.flows.allPurposes")');
+    expect(ledger).toContain('tr("pages.flows.activityDataSourceAcquisition")');
+    expect(ledger).toContain('if (f.activityId) p.set("activityId", f.activityId)');
+    expect(ledger).toContain('if (f.purpose) p.set("purpose", f.purpose)');
+    expect(ledger).toContain('sp.set("activity", next.activityId)');
+    expect(ledger).toContain('sp.set("purpose", next.purpose)');
+    expect(ledger).toContain('sp.set("group", "1")');
+    expect(ledger).toContain('activityId: sp.get("activity") ?? ""');
+    expect(ledger).toContain('purpose: sp.get("purpose") ?? ""');
+    expect(page).toContain("blueprint={blueprint ?? null}");
+    expect(ledger).toContain("blueprint?.stages");
+    expect(ledger).toContain("blueprint?.prompts");
+  });
+
+  test("LLM calls show catalogMatched chip, stage/activity/detail labels and group by search_run_id", () => {
+    expect(ledger).toContain('data-testid="catalog-matched-chip"');
+    expect(ledger).toContain('tr("pages.flows.catalogMatched")');
+    expect(ledger).toContain('tr("pages.flows.unmappedPurpose")');
+    expect(ledger).toContain("row.stageId");
+    expect(ledger).toContain("row.activityId");
+    expect(ledger).toContain("row.purposeDetail");
+    expect(ledger).toContain('llmDetailString(row, "role")');
+    expect(ledger).toContain('llmDetailString(row, "step")');
+    expect(ledger).toContain('llmDetailNumber(row, "round")');
+    expect(ledger).toContain("llmSearchRunId(row)");
+    expect(ledger).toContain('tr("pages.flows.groupBySearchRun")');
+    expect(ledger).toContain('data-testid="search-run-group-summary"');
+    expect(ledger).toContain('tr("pages.flows.searchRunQueries")');
+    expect(ledger).toContain('tr("pages.flows.ledger.groupSummaryRoles")');
+    expect(ledger).toContain('tr("pages.flows.ledger.groupSummaryTokens")');
+    expect(ledger).toContain('tr("pages.flows.ledger.groupSummaryCost")');
+    expect(ledger).toContain('tr("pages.flows.ledger.groupSummaryErrors")');
+    expect(ledger).toContain("totalTokens(row)");
+  });
+
+  test("search runs section renders server-filtered summaries with expandable shared diagnostics", () => {
+    expect(ledger).toContain('tr("pages.flows.searchRunsTitle")');
+    expect(ledger).toContain('tr("pages.flows.searchRunsEmpty")');
+    expect(ledger).toContain("r.data.searchRuns");
+    expect(ledger).toContain('tr("pages.flows.searchRunCandidates")');
+    expect(ledger).toContain('tr("pages.flows.searchRunGrounded")');
+    expect(ledger).toContain('tr("pages.flows.searchRunProviders")');
+    expect(ledger).toContain('tr("pages.flows.searchRunLineage")');
+    expect(ledger).toContain('tr("pages.flows.searchRunCost")');
+    expect(ledger).toContain("SearchDiagnosticsPanel");
+    expect(ledger).toContain('data-testid="search-run-diagnostics"');
+    expect(ledger).toContain("<details");
+    expect(ledger).toContain("<summary");
+    expect(ledger).toContain("overflowWrap");
+    expect(ledger).not.toContain('data-testid="search-diagnostics-panel"');
+  });
+
+  test("additive types survive in flows-view-lib (searchRuns + LLM attribution fields)", () => {
+    expect(lib).toContain("SearchRunSummary");
+    expect(lib).toContain("catalogMatched: boolean;");
+    expect(lib).toContain("activityId?: string | null;");
+    expect(lib).toContain("purposeDetail?: string | null;");
+    expect(lib).toContain("usageByActivity?:");
+    expect(lib).toContain("byPurpose?:");
+    expect(lib).toContain("llmSearchRunId");
   });
 });

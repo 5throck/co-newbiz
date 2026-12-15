@@ -8,6 +8,12 @@ import { type SizingMatrix, segmentsOf, regionTotal, global2026 } from "../../..
 // (lib/format.ts PCT_DECIMALS, 2026-12-14) — the allocation table, the donut and the
 // mix axis are the same numbers a reader compares across tabs, so they never diverge.
 import { formatPct, pctPoints } from "../../../lib/format.ts";
+import { consolidateRegionAdjustments } from "../../../lib/region-adjustment-display.ts";
+import {
+  isSyntheticExternalReferenceSource,
+  visibleAnchorSources,
+  visibleExternalReferenceMatch,
+} from "../../../lib/anchor-source-evidence.ts";
 import { SEGMENT_COLORS, fmtBillions } from "./marketFormat.ts";
 
 // Growth·전망 차트(CagrGroupedBar·ProjectionChart·ScenarioBandChart)는
@@ -75,8 +81,11 @@ export function AnchorChart({ matrix }: { matrix: SizingMatrix }) {
   const ct = useChartTheme();
   // 외부 참조 규모 일치 배지 (amendment 2026-11-12) — 파이프라인이 참조 규모를
   // 앵커 인용으로 기록한 경우(±20% 일치) 출처와 함께 표시한다.
-  const match = matrix.anchor.externalReferenceMatch;
-  const matchLabel = match && matrix.anchor.sources.find((s) => s.methodology?.startsWith("external_reference"))?.label;
+  // 읽기 시점 중복 제거(2026-12-15): 같은 URL 문서를 가리키는 synthetic
+  // external_reference 항목과 배지는 숨긴다(저장 페이로드는 변경하지 않는다).
+  const sources = visibleAnchorSources(matrix.anchor.sources);
+  const match = visibleExternalReferenceMatch(matrix.anchor.externalReferenceMatch, matrix.anchor.sources);
+  const matchLabel = match && sources.find((s) => isSyntheticExternalReferenceSource(s))?.label;
   const option = {
     grid: { left: 170, right: 60, top: 16, bottom: 32 },
     xAxis: {
@@ -88,13 +97,13 @@ export function AnchorChart({ matrix }: { matrix: SizingMatrix }) {
     },
     yAxis: {
       type: "category" as const,
-      data: matrix.anchor.sources.map((s) => s.label),
+      data: sources.map((s) => s.label),
       axisLabel: { color: ct.muted, width: 150, overflow: "truncate" as const },
     },
     series: [
       {
         type: "bar" as const,
-        data: matrix.anchor.sources.map((s) => {
+        data: sources.map((s) => {
           // 개정 2026-12-14 §2 — 모델 기억은 앵커 수치를 받치지 않으므로 제외
           // 항목과 같은 흐린 표시로 그린다(막대가 근거처럼 보이지 않게).
           const notCounted = s.status === "excluded" || s.evidenceClass === "recollection";
@@ -237,6 +246,10 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
           : null;
   // 권역 편차(%p) — signed percentage points, same precision as every other percentage here.
   const fmtPp = (v: number): string => pctPoints(v, { unit: "percent", signed: true });
+  // 주요 조정 열: 행마다 반복되는 공통 조항은 표 하단 비고(tfoot) 한 곳으로 모으고,
+  // 각 행에는 그 권역 고유 조항만 남긴다(design 2026-12-15-s1-region-adjustment-notes-display).
+  const adjustmentDisplay = consolidateRegionAdjustments(matrix.regions);
+  const noteColSpan = segs.length + 3 + (hasPriorColumn ? 2 : 0);
   return (
     <>
       {matrix.marketGeography === "domestic" && (
@@ -292,7 +305,7 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
             </tr>
           </thead>
           <tbody>
-            {matrix.regions.map((r) => (
+            {matrix.regions.map((r, rowIndex) => (
               <tr key={r.code}>
                 <td className="font-semibold">
                   {r.label}
@@ -332,7 +345,9 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
                   </td>
                 ))}
                 <td className="tabular-nums">{regionTotal(matrix, r.code, 0).toFixed(3)}</td>
-                <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{r.adjustment}</td>
+                <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] [overflow-wrap:anywhere]">
+                  {adjustmentDisplay.rows[rowIndex]?.specific || "—"}
+                </td>
               </tr>
             ))}
             <tr className="row-selected">
@@ -359,6 +374,19 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
               <td />
             </tr>
           </tbody>
+          {adjustmentDisplay.sharedNotes && (
+            <tfoot>
+              <tr data-testid="region-adjustment-shared-notes">
+                <th scope="row">{t("regionNotes")}</th>
+                <td
+                  colSpan={noteColSpan}
+                  className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] [overflow-wrap:anywhere]"
+                >
+                  {adjustmentDisplay.sharedNotes}
+                </td>
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
     </>

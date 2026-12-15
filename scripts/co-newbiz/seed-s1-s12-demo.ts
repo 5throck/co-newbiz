@@ -1,4 +1,4 @@
-// @version 1.17.2
+// @version 1.17.3
 // Idempotent S1→S12 demo chain seeds — BROWNFIELD (seedS1ToS12Demo) and
 // GREENFIELD (seedGreenfieldS1ToS12Demo), one full lifecycle per track.
 //
@@ -20,9 +20,13 @@
 // v1.17.2 (design 2026-12-12-comp-parity-cost-direction-design): the two demo comp_benchmark rows carry per-side headcounts
 // (acquirer_headcount + target_headcount, migration 0207), and their gap_pct signs are corrected to compMedianGapPct's convention
 // (positive = the acquirer pays more) — the rows had stored the inverted sign since the demo chain was written.
+// v1.17.3: CLI main() requires an explicit --db-path <path> or --allow-live flag before seeding the default live DB, so a bare
+// `bun run seed:s1-s12-demo` cannot accidentally reseed live operational data. Library functions are unchanged (tests/demo.ts
+// pass a temp dbPath).
 //
 // Usage:
-//   bun scripts/co-newbiz/seed-s1-s12-demo.ts [--db-path <path>]
+//   bun scripts/co-newbiz/seed-s1-s12-demo.ts --db-path <path>
+//   bun scripts/co-newbiz/seed-s1-s12-demo.ts --allow-live   # explicitly seed the default live DB
 import { getDb } from "../../db/client.ts";
 import { writeTargetScope } from "../../db/repositories/entry-market.repository.ts";
 import type { SizingMatrix } from "../../app/web-next/lib/market-sizing.ts";
@@ -2005,7 +2009,15 @@ function seedGreenfieldGateContract(db: ReturnType<typeof getDb>): void {
 }
 
 if (import.meta.main) {
-  const dbPath = argValue(process.argv.slice(2), "--db-path");
+  const argv = process.argv.slice(2);
+  const dbPath = argValue(argv, "--db-path");
+  const allowLive = argv.includes("--allow-live");
+  if (!dbPath && !allowLive) {
+    console.error(
+      "Refusing to seed the default live database. Pass --db-path <path> (e.g. a temp/test DB) or --allow-live to seed db/data/co-newbiz.sqlite explicitly.",
+    );
+    process.exit(1);
+  }
   const bf = seedS1ToS12Demo(dbPath);
   console.log(`S1-S12 demo seed ready: opportunity=${bf.opportunityId}, project=${bf.projectId}`);
   const gf = await seedGreenfieldS1ToS12Demo(dbPath);

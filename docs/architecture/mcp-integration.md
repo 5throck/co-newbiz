@@ -2,9 +2,7 @@
 
 **Owner**: backend-engineer
 **Design of record**: design v1.0 §4-11 (task 4.4), ADR-0011
-**Status**: `mcp/co-newbiz/` is implemented and running (Stage 5 Waves 5.7A/5.7B + engine-1/2), following the `Projects/co-architect/mcp/` pattern (`@modelcontextprotocol/sdk` + stdio, `index.ts` + `tools/*.ts` + `shared/{logger,errors,rate-limiter,retry,types}.ts`). **48 of the catalog tools below are live**: Wave 5.7A shipped the 11 behind the Wave 5.6A REST surface; Wave 5.7B wired every tool whose backing endpoint is a plain membership-filtered table read (`tools/analysis.ts`: `search_series`, `get_observations`, `list_data_changes`, `get_assumptions`, `set_assumption`✱; `tools/deal-review.ts`: `list_dd_findings`, `get_rbd_source_profile`, `add_dd_finding`✱, `get_antitrust_assessment`, `get_incentive_exposure`, `get_liability_exposure`, `compare_sites`, `list_partner_candidates`, `list_regulatory_requirements`, `get_permit_path`, `get_value_chain_linkage`); the engine-1 run-versioning wave added `compare_runs` (`tools/analysis.ts`) over the new runs REST surface — the variable-level bridge, with NPV-level decomposition explicitly deferred until a valuation engine exists; the engine-2 simulations wave added `run_simulation`✱ (`tools/analysis.ts`) over `POST /api/simulations` — the Monte Carlo engine spawn lives REST-side (`db/lib/simulation.ts`: scenario composed from the run's `sim.*` inputs + the project's contingent liabilities, args-array spawn, quantile summary persisted), so this relay stays a thin write wrapper. The ADR-0063 Class C wave added eight (`tools/pmi.ts`): `list_key_talent` / `add_key_talent`✱ / `list_synergy_certifications` / `add_synergy_certification`✱ / `list_deal_shape_evaluations` / `add_deal_shape_evaluation`✱ / `list_incentive_deadlines` / `add_incentive_deadline`✱ over the `app/server/pmi.ts` surfaces — money fields are INTEGER KRW millions (ADR-0061). Still deferred, because their engines run through the CLI (`newbiz.ts`) and need an async job/analysis surface rather than a synchronous REST handler: `get_financial_analysis`, `get_peer_benchmark`, `get_projection`, `get_proxy_chain`, `calibrate_chain`✱, `get_customer_risk`, `get_compensation_gap`, `run_model`✱, `generate_report`✱, `export_report` (see `docs/co-newbiz.context.md`'s remaining-gaps note).
- The ADR-0066 Phase C wave added two (	ools/structure.ts): 
-un_structure_simulation✱ / get_structure_simulation_results over the structure-simulation REST surface.
+**Status**: `mcp/co-newbiz/` is implemented and running on both transports. One shared registry (`mcp/co-newbiz/registry.ts` — `BASE_TOOLS` from `tools/*.ts`, `STAGE_TOOLS` from `tools/stage-tools.ts`, `DECISION_TOOLS` from `tools/decision-tools.ts`) advertises **111 tools** over stdio (`index.ts`, also shipped as the npm package) and over the OAuth remote transport at `/api/mcp` (ADR-0154): 42 `read`, 62 `write`, 7 `propose`. The coverage gate `bun scripts/co-newbiz/mcp-coverage.ts` reports 0 errors across **61 flow.spec activities** and **38 required artifacts**, with 72 human-only exclusions. §3 lists the current surface by group rather than tool-by-tool, because per-tool inventories go stale; `mcp/co-newbiz/registry.ts` is the authoritative list.
 
 ## 1. Non-Negotiable Design Rule
 
@@ -18,64 +16,25 @@ Bearer API token (same token type as CLI access), scope-limited, hashed at rest.
 
 ## 3. Tool Catalog
 
-### Read-Only
+The registry is the catalog: `mcp/co-newbiz/registry.ts` composes three arrays and every tool declares its scope, kind, exactly one REST method+path, and its flow.spec activity/artifact tags. At this revision (2026-12-15) it holds **111 tools** — 42 `read`, 62 `write`, 7 `propose`. The grouping below is what each file contributes; the individual names live in the code, not here.
 
-| Tool | Purpose |
-|---|---|
-| `list_projects` | Membership-filtered project list |
-| `get_project_status` | Status summary, current RAG grade |
-| `get_rag_assessment` | Full six-dimension breakdown + rationale |
-| `list_notifications` | Caller's pending/recent notifications |
-| `lookup_term` | Glossary lookup — backs UI tooltip and this same call |
-| `get_procedure` | Merged procedure result (`proc:resolve` equivalent) |
-| `search_series` / `get_observations` | Market/industry data queries |
-| `list_data_changes` | `data_change_log` scan |
-| `get_financial_analysis` / `get_peer_benchmark` / `get_projection` | Financial pipeline outputs |
-| `get_assumptions` | Assumption registry read |
-| `get_proxy_chain` | Chain detail with reliability grade |
-| `compare_runs` | Version-diff bridge |
-| `get_value_chain_linkage` | Six-axis value-chain data (separate table from proxy chain — ADR-0025) |
-| `get_antitrust_assessment` | HHI, remedy type, discharge status |
-| `get_customer_risk` | Change-of-control clause findings |
-| `get_incentive_exposure` | Acquisition/clawback unified view |
-| `get_compensation_gap` | Aggregate-only comp benchmark (never individual rows) |
-| `get_liability_exposure` | Contingent liability / covenant test summary |
-| `get_approval_chain` | Entity/Group IC status |
-| `get_compliance_status` | Gate-blocking status |
-| `list_waivers` | Active/expired waiver list |
-| `search_interpretations` | Interpretation registry search |
-| `compare_sites` | Site-candidate comparison table |
-| `list_partner_candidates` | Partner screening results |
-| `list_regulatory_requirements` / `get_permit_path` | Permit DAG queries |
-| `list_dd_findings` | DD finding list, including `category='rbd'` fields |
-| `get_rbd_source_profile` | R&BD-specific: `rbd_source`, TRL grade, commercialization-path decision, originator-relationship shape (new — added alongside the R&BD checklist extension) |
+| Group | File(s) | What it covers |
+|---|---|---|
+| Base tools | `registry.ts` `BASE_TOOLS` (handlers in `tools/{analysis,glossary,governance,monitoring,pipeline,process,committee,ic-package,portfolio-scorecard,dd-checklist}.ts`) | Governance reads (`search_interpretations`, `get_procedure`, `lookup_term`), monitoring (`list_notifications`, `get_pipeline_status`), S1 market reads (`list_market_analyses`, `get_market_analysis`, `search_series`, `get_observations`, `list_data_changes`, `get_value_chain_graph`), opportunity and gate reads (`list_opportunities`, `get_opportunity`, `get_process_evaluation`, `get_gate_decisions`, `get_project_gate_decisions`, route/business-case/charter reads), committee sessions, the project IC package, the portfolio scorecard, the DD workspace, and the our-company profile reads |
+| S1–S12 stage tools | `tools/stage-tools.ts` | Market analysis (candidate creation, link records, `rerun_market_analysis`, `seed_market_analysis`, `generate_market_sizing_draft`, and `update_market_industry`), opportunity factors and candidate universe records, synergy and capability-register records, route drafts and recommendations, greenfield and brownfield screening/candidate drafting, business case and business-model sketch, DD records and waiver requests, deal-structure and deal-shape records, charter amendments, establishment records, PMI planning drafts, site/permit/incentive records, and the monitoring brief. Each declares the activities it serves (`stageActivities`) and, where the spec requires an artifact, the `stage:S#:N` tag |
+| Proposals | `tools/decision-tools.ts` | `propose_gate_decision`, `propose_route_decision`, `propose_case_adoption`, `propose_target_selection`, `propose_transition_decision`, `propose_approval` (subjects `charter_baseline`, `dd_checklist_judgment`, `four_axis_completion`, `dd_target_open`), `propose_establishment_mode`; plus `get_proposal_status` and `list_my_proposals` |
+| Review | `tools/decision-tools.ts` | `request_review` (AI 1st), `request_ai_second_review`, `get_review_buckets` |
 
-### Write (✱ — scoped, audited)
+Cross-cutting conventions:
 
-| Tool | Purpose |
-|---|---|
-| `manage_watch` ✱ | Create/update a monitoring subscription |
-| `set_assumption` ✱ | Write an assumption — `kind='assumed'` requires non-empty `rationale`, rejected server-side otherwise |
-| `calibrate_chain` ✱ | Trigger proxy-chain recalibration |
-| `run_model` ✱ | Execute a valuation model run |
-| `run_simulation` ✱ | Execute a Monte Carlo run (seeded) |
-| `add_dd_finding` ✱ | Add a DD finding with `value_impact` |
-| `generate_report` ✱ | Trigger deliverable generation — subject to the staleness gate |
-| `export_report` | Export a generated report to docx/pdf/hwpx |
+- **One tool, one REST route.** A tool relays a single REST method+path through the `RestPort`; all permission checks, audits and MNPI exclusions happen at the REST layer (§1).
+- **Write tools need an `analyst` token.** `admin` accounts cannot issue write-scoped tokens and receive 403 `role_forbidden` on business routes (§2).
+- **`propose_*` tools never decide.** Each writes one `decision_proposal` row and returns `confirm_url` (`/proposals/{id}/confirm`); a human confirms in their own web session, which then runs the existing decision route, so the decider of record is the person. Proposals expire after 72 hours.
+- **Prompts and resources.** `prompts/list` / `prompts/get` advertise the twelve stage guides (`stage-guides.generated.ts`, regenerated from `process/flow.spec.yaml`), and `flowspec://` / `glossary://` resources serve the read-only stage slice and the glossary through the same REST paths as the tools. Both are scope-checked like tools.
+- **Human-only routes are refused at the port.** The routes listed in `scripts/co-newbiz/mcp-coverage.exclusions.yaml` (gate confirm/reject, project closure, PMI kickoff, and the other human-only actions) are refused by the in-process port and are never wrapped by a tool.
+- **Recent additions.** `update_market_industry` (ADR-0226) wraps `PATCH /api/market-overview/industry/{industryId}` and sends only the fields to change (`name_ko` / `ksic_code` / `pinned`).
 
-### S1-S12 stage tools, proposals, and review (Wave M M-2, ADR-0154)
-
-The shared registry (`mcp/co-newbiz/registry.ts`) now advertises one tool set on both transports. Each tool is tagged with a scope (`read`, `write`, or `propose`) and a kind (`read`, `write`, `generate`, `review`, `propose`), wraps exactly one REST route through the `RestPort`, and lists the flow.spec activities (`stageActivities`) and required artifacts (`stageArtifacts`, `stage:S#:N`) it serves. `bun scripts/co-newbiz/mcp-coverage.ts` (run by the variant audit hook) fails when an activity or artifact has no tool.
-
-| Group | Tools |
-|---|---|
-| Stage writes and generation | `tools/stage-tools.ts` (market analysis, opportunity, synergy, capability, route draft, greenfield, candidates, screening, business case, DD records, deal structure, charter, establishment, PMI planning drafts, monitoring brief) |
-| Proposals (scope `propose`) | `propose_gate_decision`, `propose_route_decision`, `propose_case_adoption`, `propose_target_selection`, `propose_transition_decision`, `propose_approval` (subjects `charter_baseline`, `dd_checklist_judgment`, `four_axis_completion`, `dd_target_open`); `get_proposal_status`, `list_my_proposals` |
-| Review | `request_review` (AI 1st), `request_ai_second_review`, `get_review_buckets` |
-
-A `propose_*` tool writes one `decision_proposal` row and returns `confirm_url` (`/proposals/{id}/confirm`). A human opens that page in their own web session, reviews the payload, review buckets, and RAG grade (optionally editing), and confirms; that session then runs the existing decision route, so the decider of record is the human. Proposals expire after 72 hours. When the client supports MCP elicitation the server also asks it to show the link; the reply is ignored and never decides anything. Closure and PMI kickoff have no tool at all, and the human-only routes listed in `scripts/co-newbiz/mcp-coverage.exclusions.yaml` are refused by the in-process port.
-
-**Explicitly never MCP-exposed**: user management, database administration, batch/schedule management, regulation/procedure authoring, master-data correction — all admin-console-only (design §4-11).
+**Explicitly never MCP-exposed**: user management, database administration, batch/schedule management, regulation/procedure authoring, master-data correction, and the S1 source-domain registry (`/api/admin/source-domains*`, ADR-0225) — all admin-console-only (design §4-11, ADR-0154).
 
 ## 4. Client Registration
 
@@ -100,15 +59,21 @@ Either way, the client entry and env contract are identical. Client entry: `{"co
 
 `shared/rate-limiter.ts` applies per-token limits independent of web-session limits (write-scoped tools get a tighter budget than read tools). `shared/retry.ts` wraps outbound REST calls with backoff; a persistent 403 (membership/MNPI denial) is never retried — it is a terminal response, not a transient failure.
 
-## 6. OpenAPI as SSOT
+## 6. What Actually Gates the MCP Surface
 
-Per design §4-11, the same `openapi.yaml` that documents `docs/architecture/api-spec.md`'s REST surface is the source MCP tool definitions are generated or validated against — a tool exposed here without a matching REST endpoint (or vice versa) is a Stage 5 CI failure, not a silent drift. `docs/architecture/openapi.yaml` (OpenAPI 3.1) documents the as-built REST surface, and `tests/unit/openapi.test.ts` makes the REST half of that equality executable: it asserts set equality between the spec and the `app/server/*.ts` route declarations in both directions.
+The OpenAPI document is the REST side's contract, not a generator for the tool definitions. Three executable gates hold the surface together, and each checks a different thing:
+
+1. **`tests/unit/openapi.test.ts` — REST spec equality.** It asserts set equality between `docs/architecture/openapi.yaml` (OpenAPI 3.1, the as-built REST surface) and the route declarations in both directions, so an implemented route missing from the spec (or a documented route that is not built) fails. This gate knows nothing about MCP tools.
+2. **`bun scripts/co-newbiz/mcp-coverage.ts` (run by the variant audit hook) — coverage and the human-only boundary.** It loads `process/flow.spec.yaml` plus the shared registry and fails when an S1–S12 activity has no tool listing it in `stageActivities`, when a required artifact (`stage:S#:N`) is uncovered, when a tool references an activity/artifact the spec does not define, when a tool's `scope` disagrees with its `kind` or a `propose_*` tool declares a route other than `POST /api/proposals`, and when any human-only exclusion in `scripts/co-newbiz/mcp-coverage.exclusions.yaml` gains a tool or is not refused by the in-process port.
+3. **`tests/unit/mcp-stage-tools.test.ts` and `tests/unit/mcp-oauth.test.ts` — route resolvability.** For every registry tool they assert that each declared REST route resolves in the in-process route table (`app/web-next/lib/mcp/in-process-port.ts`'s `matchRoute`) and that the route module exports the declared method, so a tool cannot name a path/method that no handler answers. The same suites pin the `HUMAN_ONLY_ROUTES` refusals and the rule that no tool name or route matches close/kickoff/confirm/reject.
+
+Together: the spec gates REST, the coverage script gates activities/artifacts and the human-only boundary, and the two test suites gate route resolvability. A new tool is therefore expected to add its registry entry, its route-table entry (if the pattern is new), and — when it serves a new activity or artifact — a coverage-exclusion decision rather than a silent gap.
 
 ## 7. Verification (Design §12 Forward Reference)
 
 - Tool call → REST call → `audit_log` entry, for every tool, including read-only ones.
-- A scoped token without write permission attempting a ✱ tool → rejected, logged.
-- `mnpi_flag=true` project → absent from `list_projects`/`search_*` results for a token without the explicit MNPI grant.
+- A scoped token without write permission attempting a write tool → rejected, logged.
+- `mnpi_flag=true` project → absent from membership-filtered reads (`list_opportunities`, `get_opportunity`, `search_*`) for a token without the explicit MNPI grant.
 - At least one real call succeeds from each of Claude Desktop, Antigravity, and Codex CLI before this integration is considered complete.
 
 ## 8. Related

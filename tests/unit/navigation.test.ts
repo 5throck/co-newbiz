@@ -150,6 +150,7 @@ describe("navigation SSOT (ADR-0105)", () => {
       "/admin/users",
       "/admin/audit",
       "/admin/data-sources",
+      "/admin/source-domains",
       "/admin/schedule",
       "/admin/database",
       "/admin/notifications",

@@ -35,18 +35,26 @@ for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(T
 
 const realLlm = await import("../../app/web-next/lib/llm.ts");
 const realLlmSnapshot = { ...realLlm };
+let llmDisarmed = false;
 const prompts: string[] = [];
 const EXTRACTION_MARKER = "웹 발췌 정량 추출";
 const WEB_EXCERPT_SOURCE = {
   title: "검증 웹 출처",
   url: "https://example.com/verified-src",
-  snippet: "시장 규모 및 구성 검증 발췌",
+  snippet: "시장 규모 및 구성 검증 발췌 — 2026년 100B CAGR 8.0%",
 };
 
 mock.module("../../app/web-next/lib/llm.ts", () => ({
   ...realLlmSnapshot,
-  isLlmConfigured: () => true,
-  completeOrFallback: (messages: unknown, _fallback: unknown, opts?: { maxTokens?: number }) => {
+  isLlmConfigured: () => (llmDisarmed ? realLlmSnapshot.isLlmConfigured() : true),
+  completeOrFallback: (messages: unknown, fallback: unknown, opts?: { maxTokens?: number }) => {
+    if (llmDisarmed) {
+      return realLlmSnapshot.completeOrFallback(
+        messages as Parameters<typeof realLlmSnapshot.completeOrFallback>[0],
+        fallback as Parameters<typeof realLlmSnapshot.completeOrFallback>[1],
+        opts as Parameters<typeof realLlmSnapshot.completeOrFallback>[2],
+      );
+    }
     const text = JSON.stringify(messages);
     prompts.push(text);
     if (opts?.maxTokens === 400) {
@@ -160,6 +168,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  llmDisarmed = true;
   wr.setWebProvidersForTests(null);
   wr.setWebResearchOverrideForTests(null);
   resetDb();

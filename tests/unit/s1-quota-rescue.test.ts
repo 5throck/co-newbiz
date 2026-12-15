@@ -411,10 +411,10 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     expect(withUrl.length).toBeGreaterThanOrEqual(1);
     expect(withUrl.some((s) => s.sourceUrl === SOURCES[0].url)).toBe(true);
 
-    // R7 cost bound — 3+2(step 3 region-alloc batch)+2+3 tracked queries: the 2
-    // consensus queries are skipped because the step 5-B forecast already
-    // supplies the consensus source
-    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(10);
+    // R7 cost bound — deterministic templates: anchor 3 + allocation 3 + growth 3 +
+    // primary forecast 3 = 12 tracked queries (the 2 consensus queries are skipped
+    // because the step 5-B forecast already supplies the consensus source).
+    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(12);
   });
 
   test("AC-2 — fully-blocked base chain + playwright override: headless rescue is scoped to the pinned primary source only", async () => {
@@ -460,8 +460,8 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
       ),
     ).toBe(true);
     // R7 cost bound — headless reuses the same queries (incl. the step 3 batch);
-    // no separate consensus search exists anymore.
-    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(10);
+    // deterministic templates: anchor 3 + allocation 3 + growth 3 + forecast 3 = 12.
+    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(12);
   });
 
   test("AC-3 — fully-blocked + playwright disabled + no external source: D-1 blocks with data_source_required and stores no version", async () => {

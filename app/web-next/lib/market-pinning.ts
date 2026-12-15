@@ -84,6 +84,12 @@ export const TAU_COUNTRY_TOTAL = 0.005;
 
 export const PUBLICATION_TIERS: Record<string, number> = {
   company_filing: 0,
+  // D-4/D-5 additive source_type mapping — new keys only; every pre-existing
+  // source_type keeps its exact publication tier.
+  government_official: 0,
+  research_institute: 1,
+  academic: 1,
+  broker_research: 2,
   trade_association: 1,
   commissioned_research: 2,
   trade_press: 3,
@@ -92,6 +98,29 @@ export const PUBLICATION_TIERS: Record<string, number> = {
 };
 
 export type PublicationTier = 0 | 1 | 2 | 3 | 4 | 5;
+
+/** Deterministic source_type mapping for trusted-domain registry categories (D-5 additive). */
+export const SOURCE_TYPE_FOR_CATEGORY: Record<string, string> = {
+  government_official: "government_official",
+  financial_disclosure: "company_filing",
+  research_institute: "research_institute",
+  broker_research: "broker_research",
+  industry_association: "trade_association",
+  market_research: "commissioned_research",
+  trade_press: "trade_press",
+  generic_web: "generic_web",
+};
+
+export function sourceTypeForCategory(category: string | null | undefined): string | undefined {
+  const key = typeof category === "string" ? category.trim() : "";
+  return key && key in SOURCE_TYPE_FOR_CATEGORY ? SOURCE_TYPE_FOR_CATEGORY[key] : undefined;
+}
+
+/** Publication tier for a source_type string (null when unknown — caller applies the default). */
+export function publicationTierForSourceType(sourceType: string | null | undefined): number | null {
+  const t = typeof sourceType === "string" ? sourceType.trim().toLowerCase() : "";
+  return t && t in PUBLICATION_TIERS ? PUBLICATION_TIERS[t] : null;
+}
 export type ConsensusTier = 0 | 1 | 2;
 
 // ── Market geography judgement (D-21, F-3) ───────────────────────────────────

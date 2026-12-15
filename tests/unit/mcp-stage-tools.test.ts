@@ -53,7 +53,7 @@ describe("coverage gate", () => {
     // 2026-10-19-brownfield-capability-dd, excluded in mcp-coverage.exclusions.yaml).
     // Artifacts 34: v2.9.0 added the S2 required artifact 진입시장 산정
     // (stage:S2:2, read via get_entry_market_derivation).
-    expect(report.activities).toBe(60); // ADR-0185: +9 (7 S9 DD validators, 2 S4); ADR-0187 P0: +3 (S3 synergy-red-team, capability-register-greenfield/-brownfield); P2: +1 (S4 regulatory-screening, human-only exclusion)
+    expect(report.activities).toBe(61); // v2.23.0: +1 (S1 data-source-acquisition); ADR-0185: +9 (7 S9 DD validators, 2 S4); ADR-0187 P0: +3 (S3 synergy-red-team, capability-register-greenfield/-brownfield); P2: +1 (S4 regulatory-screening, human-only exclusion)
     expect(report.artifacts).toBe(38); // deal-shape-to-S7: +1 (stage:S7:4 deal-shape evaluation, covered by get/record_deal_shape_evaluation); was 37: ADR-0187 P2: +1 (stage:S4:5 legal-regulatory screen); P3: +2 (stage:S5:3/4 feasibility and site-selection checklists) - all via propose_gate_decision
   });
 
@@ -203,6 +203,35 @@ describe("thin wrappers", () => {
     expect(calls).toEqual([
       { method: "PUT", path: "/api/brownfield/o%201/targets/t1/eval-state/c1", body: { status: "met" } },
       { method: "GET", path: "/api/market-overview/analyses?limit=5&q=a+b", body: undefined },
+    ]);
+  });
+
+  test("update_market_industry forwards a partial PATCH body and requires write scope", async () => {
+    const { port, calls } = recorder();
+    const tool = REGISTRY.find((t) => t.name === "update_market_industry");
+    expect(tool?.routes).toEqual(["PATCH /api/market-overview/industry/{industryId}"]);
+    expect(tool?.scope).toBe("write");
+    expect(tool?.kind).toBe("write");
+    expect(matchRoute("/api/market-overview/industry/ind-1")).not.toBeNull();
+
+    await expect(
+      callTool("stdio", { port, scopes: ["read"] }, "update_market_industry", {
+        industryId: "ind-1",
+        body: { ksic_code: "28121" },
+      }),
+    ).rejects.toBeInstanceOf(MCPScopeError);
+    expect(calls).toHaveLength(0);
+
+    await callTool("stdio", { port, scopes: ["write"] }, "update_market_industry", {
+      industryId: "ind 1",
+      body: { ksic_code: "28121" },
+    });
+    expect(calls).toEqual([
+      {
+        method: "PATCH",
+        path: "/api/market-overview/industry/ind%201",
+        body: { ksic_code: "28121" },
+      },
     ]);
   });
 

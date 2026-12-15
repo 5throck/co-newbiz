@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../../lib/auth-client.tsx";
 import { canWriteBusiness } from "../../../lib/project-write-access.ts";
 import { api } from "../../../lib/api.ts";
-import { regionTotal, type SizingMatrix } from "../../../lib/market-sizing.ts";
+import { regionTotal, type MarketGeography, type SizingMatrix } from "../../../lib/market-sizing.ts";
 import type { IndustryDetail, ChainProposal } from "./types.ts";
 import { currentProposalDetail as selectCurrentProposalDetail } from "./proposal-context.ts";
 import { useTranslations } from "next-intl";
@@ -16,6 +16,7 @@ export function useSizingReport({
   stepSummaries,
   analysisId,
   versionNo,
+  analysisMarketGeography,
   onAddLinked,
   onRequestRerun,
 }: {
@@ -24,6 +25,8 @@ export function useSizingReport({
   stepSummaries: Array<{ step: number; summary: string; source: string; pendingInputs: string[] }> | null;
   analysisId: string | null;
   versionNo: number | null;
+  /** 레거시 버전(매트릭스에 marketGeography 없음)의 지리 폴백 — 4-B·5-B 표시 정규화용. */
+  analysisMarketGeography?: MarketGeography | null;
   onAddLinked?: () => void;
   onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string }) => void;
 }) {
@@ -231,6 +234,7 @@ export function useSizingReport({
     detail,
     analysisId,
     versionNo,
+    analysisMarketGeography: analysisMarketGeography ?? null,
     setRerunError,
     rerunError,
     stepSummaries,

@@ -173,3 +173,18 @@ export interface GeographyTags {
 
 `bun test`(렌더·스키마 스위트 + 신규 2파일), `tsc --noEmit`(web), `typecheck-baseline`,
 `biome check`, `lint:i18n`, `validate:language`, `audit.ts`, `audit.ts --spec-check`.
+
+## 구현 후속 (2026-12-15) — 읽기 시점 전역(global) 4-B·5-B 표시 정규화
+
+> 위 결정 1~4는 그대로다. 이 절은 **표시 계층에서만** 추가된 후속을 기록한다. 저장된 버전 페이로드는 바뀌지 않는다 — 백필도, 마이그레이션도, 파서 변경도 없다.
+
+- **왜 표시 계층인가.** 전역(global) 분석인데 4-B(수요 파이프라인)·5-B(규제 환경) 표에 국내(한국) 전용 행이 섞여 나오고, 지리 표식이 없는 레거시 행은 평면 표로 남아 "국내 → 해외(권역별) → 미분류" 목차가 깨졌다. 파서를 고치면 이미 저장된 버전의 페이로드 의미가 달라지므로(ADR-0005 불변 버전), 화면이 읽기 직전에 만드는 **복사본**만 정규화한다.
+- **구현 위치.** 순수 모듈 `app/web-next/lib/s1-section-geography-display.ts` + 키워드 사전 `s1-section-geography-keywords.json`. 공개 함수는 `normalizeSectionGeography(entries, { section, marketGeography })`이고 `section`은 `"demandPipeline"`(4-B) 또는 `"regulatoryComparison"`(5-B)다. 입력 배열·객체는 변이하지 않는다.
+- **정규화는 전역 모드에서만.** `resolveSectionMarketGeography`가 매트릭스의 지리 축을 먼저 보고 없으면(레거시 버전) 분석의 지리 축을 쓴다. `global`일 때만 다음을 적용하고, `domestic`·미기록(알 수 없음)은 입력을 그대로 돌려준다(기존 동작).
+  - **4-B**: `scope:"domestic"` 행과 한국 전용 관할권/한국 전용 텍스트 행을 제외한다. 단 `scope:"global"`이면서 `koreaRole`이 있는 **글로벌 프로그램 행은 남긴다**(한국이 참여/시행 주체인 전 세계 프로그램).
+  - **5-B**: `scope:"domestic"` 행과 관할권이 한국만인 행을 제외한다(한국 + 다른 관할권이 함께 있으면 다관할권 행으로 남긴다).
+  - **레거시 미표식 행**: 보수적인 결정적 키워드/ISO 매핑으로 **표시용** `scope:"overseas"` + `region`을 붙인다. 여러 권역이 동시에 걸리거나 매핑이 없으면 추측하지 않고 **미분류**로 둔다(결정 3 그대로).
+- **그룹 강제.** 전역 맥락에서 항목이 남아 있으면 `forceGrouped`가 참이고, 전부 미분류여도 레거시 평면 표로 되돌아가지 않고 "미분류" 그룹만 그린다. 제외·추론 건수는 `excludedCount`/`inferredCount`로 돌려준다.
+- **배선.** `GeographyTables.tsx`(그룹 렌더), `SizingAnalysisTabs.tsx`, `useSizingReport.ts`, `SizingReport.tsx`, `MarketReport.tsx`가 이 모듈을 거치고, 저장 페이로드는 그대로 유지된다.
+- **테스트.** `tests/unit/sizing-geography.test.ts`, `tests/unit/sizing-geography-render.test.ts`(40건 통과) — 전역/국내/미기록 모드, 4-B `scope:"global"`+`koreaRole` 보존, 5-B 다관할권 보존, 레거시 추론, 다권역·미매칭 미분류, 전부 미분류 시 그룹 강제, 입력 불변.
+- **이번 후속에 포함되지 않은 것.** 파이프라인 프롬프트·파서의 전역 필터링은 **구현하지 않았다**. 새로 생성되는 버전도 저장 페이로드에는 4-B·5-B 국내 행이 남을 수 있고, 전역 표시는 읽기 시점 정규화가 담당한다. 파이프라인 쪽 필터링을 넣으려면 별도 설계·승인이 필요하다(이 절은 그 변경을 주장하지 않는다).

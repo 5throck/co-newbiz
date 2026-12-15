@@ -4,7 +4,7 @@
 // prompts and flowspec:// resources (ADR-0154, Wave M M-3).
 import type { StageGuideSpec } from "./stage-guides.ts";
 
-export const GUIDE_SPEC_VERSION = "2.22.1";
+export const GUIDE_SPEC_VERSION = "2.23.0";
 export const GUIDE_STAGES: StageGuideSpec[] = [
   {
     "id": "S1",
@@ -36,6 +36,14 @@ export const GUIDE_STAGES: StageGuideSpec[] = [
       },
       {
         "id": "value-chain-analysis",
+        "agent": "market-intelligence-agent",
+        "procedure": [
+          "greenfield-screening",
+          "brownfield-screening"
+        ]
+      },
+      {
+        "id": "data-source-acquisition",
         "agent": "market-intelligence-agent",
         "procedure": [
           "greenfield-screening",

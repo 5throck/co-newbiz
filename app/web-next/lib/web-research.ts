@@ -20,6 +20,14 @@ export interface WebSource {
 
 import { loadRootEnvPipelineKeys } from "./llm.ts";
 import { hasPlaywrightOverrideForTests, playwrightSearchDetailed } from "./playwright-search.ts";
+import { DOMESTIC_LOCALE, type SearchLocaleProfile } from "./s1-search-locale.ts";
+export type { SearchLocaleProfile } from "./s1-search-locale.ts";
+import {
+  isSearchCacheEnabled,
+  resetSearchCacheForTests,
+  searchCacheKey,
+  searchResultCache,
+} from "./s1-search-cache.ts";
 
 // 테스트 시임 — 실제 검색 키가 설정된 환경에서도 회귀 테스트를 단일하게
 // (네트워크 호출 없이) 만든다. dd-checklist-tailor의 executor factory와 같은
@@ -66,6 +74,8 @@ export interface ProviderDiag {
   http?: number;
   /** True when the provider was skipped because its circuit breaker is open (a recent quota/blocked failure). */
   circuitOpen?: boolean;
+  /** Number of results returned by this provider in this call (populated on run diagnostics). */
+  resultCount?: number;
 }
 
 const PROVIDER_LABEL: Record<ProviderName, string> = {
@@ -85,6 +95,7 @@ export function resetWebResearchStateForTests(): void {
   circuits.clear();
   nowFn = () => Date.now();
   providerOverride = null;
+  resetSearchCacheForTests();
 }
 export function setWebResearchClockForTests(fn: (() => number) | null): void {
   nowFn = fn ?? (() => Date.now());
@@ -159,18 +170,36 @@ export function mergeProviderDiags(into: ProviderDiag[], more: ProviderDiag[]): 
   return into;
 }
 
-interface ProviderOutcome {
+export interface ProviderOutcome {
   sources: WebSource[];
   status: ProviderStatus;
   http?: number;
 }
+/** Per-call provider options (S1 search additions; all optional so existing providers keep working). */
+export interface SearchProviderCallOptions {
+  domainHints?: string[];
+  tavilyAdvanced?: boolean;
+  /** Remaining per-call timeout in ms derived from the research deadline (providers cap their fetch timeout). */
+  timeoutMs?: number;
+}
+
 export interface SearchProvider {
   name: ProviderName;
   /** "no_key" / "disabled" when it cannot run at all, otherwise null. */
   unavailable(): "no_key" | "disabled" | null;
-  search(query: string, maxResults: number): Promise<ProviderOutcome>;
+  search(
+    query: string,
+    maxResults: number,
+    locale?: SearchLocaleProfile,
+    callOpts?: SearchProviderCallOptions,
+  ): Promise<ProviderOutcome>;
   /** Optional batch form: one browser session for several queries (Playwright). Used instead of per-query search(). */
-  searchMany?(queries: string[], maxResults: number): Promise<ProviderOutcome>;
+  searchMany?(
+    queries: string[],
+    maxResults: number,
+    locale?: SearchLocaleProfile,
+    callOpts?: SearchProviderCallOptions,
+  ): Promise<ProviderOutcome>;
 }
 
 const failFor = (status: number): ProviderStatus =>
@@ -182,8 +211,14 @@ const tavilyProvider: SearchProvider = {
     loadRootEnvPipelineKeys();
     return process.env.TAVILY_API_KEY?.trim() ? null : "no_key";
   },
-  async search(query, maxResults) {
-    const r = await tavilySearchDetailed(query, { maxResults });
+  async search(query, maxResults, _locale, callOpts) {
+    const advanced = callOpts?.tavilyAdvanced === true;
+    const r = await tavilySearchDetailed(query, {
+      maxResults: advanced ? 8 : maxResults,
+      tavilyAdvanced: advanced,
+      domainHints: callOpts?.domainHints,
+      timeoutMs: callOpts?.timeoutMs,
+    });
     return {
       sources: r.sources,
       status: r.quotaExceeded ? "quota_exceeded" : r.sources.length ? "ok" : r.httpStatus ? "http_error" : "empty",
@@ -198,14 +233,16 @@ const braveProvider: SearchProvider = {
     loadRootEnvPipelineKeys();
     return process.env.BRAVE_SEARCH_API_KEY?.trim() ? null : "no_key";
   },
-  async search(query, maxResults) {
+  async search(query, maxResults, locale, callOpts) {
+    const loc = locale ?? DOMESTIC_LOCALE;
     const key = process.env.BRAVE_SEARCH_API_KEY?.trim() ?? "";
+    const timeoutMs = Math.max(1, Math.min(15_000, callOpts?.timeoutMs ?? 15_000));
     try {
       const res = await fetch(
-        `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${maxResults}`,
+        `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${maxResults}&country=${encodeURIComponent(loc.gl.toUpperCase())}&search_lang=${encodeURIComponent(loc.hl)}`,
         {
           headers: { Accept: "application/json", "X-Subscription-Token": key },
-          signal: AbortSignal.timeout(15_000),
+          signal: AbortSignal.timeout(timeoutMs),
         },
       );
       if (!res.ok) return { sources: [], status: failFor(res.status), http: res.status };
@@ -229,14 +266,16 @@ const serperProvider: SearchProvider = {
     loadRootEnvPipelineKeys();
     return process.env.SERPER_API_KEY?.trim() ? null : "no_key";
   },
-  async search(query, maxResults) {
+  async search(query, maxResults, locale, callOpts) {
+    const loc = locale ?? DOMESTIC_LOCALE;
     const key = process.env.SERPER_API_KEY?.trim() ?? "";
+    const timeoutMs = Math.max(1, Math.min(15_000, callOpts?.timeoutMs ?? 15_000));
     try {
       const res = await fetch("https://google.serper.dev/search", {
         method: "POST",
         headers: { "content-type": "application/json", "X-API-KEY": key },
-        body: JSON.stringify({ q: query, num: maxResults, gl: "kr", hl: "ko" }),
-        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({ q: query, num: maxResults, gl: loc.gl, hl: loc.hl }),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) return { sources: [], status: failFor(res.status), http: res.status };
       const json = (await res.json()) as { organic?: Array<{ title?: string; link?: string; snippet?: string }> };
@@ -254,7 +293,8 @@ const serperProvider: SearchProvider = {
 const ddgProvider: SearchProvider = {
   name: "ddg",
   unavailable: () => (isDdgEnabled() ? null : "disabled"),
-  search: (query, maxResults) => ddgSearchDetailed(query, { maxResults }),
+  search: (query, maxResults, locale, callOpts) =>
+    ddgSearchDetailed(query, { maxResults, locale, timeoutMs: callOpts?.timeoutMs }),
 };
 
 /** Playwright opt-out: WEB_SEARCH_PLAYWRIGHT_ENABLED=false|0|off. Default on, except under test unless the override is set. */
@@ -267,17 +307,17 @@ export function isPlaywrightProviderEnabled(): boolean {
 
 // Headless Chrome is heavy: never run two browsers at once (the holding check calls the chain per row).
 let playwrightQueue: Promise<unknown> = Promise.resolve();
-function playwrightSearchMany(queries: string[], maxResults: number) {
-  const run = playwrightQueue.then(() => playwrightSearchDetailed(queries, maxResults));
-  playwrightQueue = run.catch(() => undefined);
-  return run;
-}
 
 const playwrightProvider: SearchProvider = {
   name: "playwright",
   unavailable: () => (isPlaywrightProviderEnabled() ? null : "disabled"),
-  search: (query, maxResults) => playwrightSearchMany([query], maxResults),
-  searchMany: playwrightSearchMany,
+  search: (query, maxResults, locale, callOpts) =>
+    playwrightProvider.searchMany!([query], maxResults, locale, callOpts),
+  searchMany(queries, maxResults, locale) {
+    const run = playwrightQueue.then(() => playwrightSearchDetailed(queries, maxResults, locale));
+    playwrightQueue = run.catch(() => undefined);
+    return run;
+  },
 };
 
 /** Chain order: Tavily → Brave → Serper → DuckDuckGo, then (opt-in per call) Playwright headless. */
@@ -294,22 +334,37 @@ interface TavilyDetailedResult {
   httpStatus?: number;
 }
 
-async function tavilySearchDetailed(query: string, opts: { maxResults?: number } = {}): Promise<TavilyDetailedResult> {
+export interface TavilySearchOptions {
+  maxResults?: number;
+  /** S1 round option: advanced depth + max_results 8 + optional include_domains (<=8). Default basic/5. */
+  tavilyAdvanced?: boolean;
+  domainHints?: string[];
+  /** Per-call timeout override (ms), capped by the caller's deadline. */
+  timeoutMs?: number;
+}
+
+async function tavilySearchDetailed(query: string, opts: TavilySearchOptions = {}): Promise<TavilyDetailedResult> {
   loadRootEnvPipelineKeys();
   const key = process.env.TAVILY_API_KEY?.trim();
   if (!key) return { sources: [], quotaExceeded: false };
+  const advanced = opts.tavilyAdvanced === true;
+  const body: Record<string, unknown> = {
+    api_key: key,
+    query,
+    search_depth: advanced ? "advanced" : "basic",
+    max_results: advanced ? 8 : (opts.maxResults ?? 5),
+    include_answer: false,
+  };
+  if (advanced && opts.domainHints && opts.domainHints.length > 0) {
+    const domains = [...new Set(opts.domainHints.map((d) => d.trim().toLowerCase()).filter(Boolean))].slice(0, 8);
+    if (domains.length > 0) body.include_domains = domains;
+  }
   try {
     const res = await fetch("https://api.tavily.com/search", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        api_key: key,
-        query,
-        search_depth: "basic",
-        max_results: opts.maxResults ?? 5,
-        include_answer: false,
-      }),
-      signal: AbortSignal.timeout(20_000),
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(Math.max(1, Math.min(20_000, opts.timeoutMs ?? 20_000))),
     });
     if (!res.ok) {
       console.error(`tavily search HTTP ${res.status} for query: ${query.slice(0, 80)}`);
@@ -326,7 +381,7 @@ async function tavilySearchDetailed(query: string, opts: { maxResults?: number }
   }
 }
 
-export async function tavilySearch(query: string, opts: { maxResults?: number } = {}): Promise<WebSource[]> {
+export async function tavilySearch(query: string, opts: TavilySearchOptions = {}): Promise<WebSource[]> {
   return (await tavilySearchDetailed(query, opts)).sources;
 }
 
@@ -410,14 +465,19 @@ export function parseDdgLiteResults(html: string, limit = 10): WebSource[] {
 const DDG_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
-async function ddgSearchDetailed(query: string, opts: { maxResults?: number } = {}): Promise<ProviderOutcome> {
+async function ddgSearchDetailed(
+  query: string,
+  opts: { maxResults?: number; locale?: SearchLocaleProfile; timeoutMs?: number } = {},
+): Promise<ProviderOutcome> {
   const max = opts.maxResults ?? 5;
+  const acceptLanguage = opts.locale?.acceptLanguage ?? DOMESTIC_LOCALE.acceptLanguage;
+  const timeoutMs = Math.max(1, Math.min(15_000, opts.timeoutMs ?? 15_000));
   let blocked = false;
   let http: number | undefined;
   try {
     const res = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, {
-      headers: { "User-Agent": DDG_UA, "Accept-Language": "ko,en;q=0.8" },
-      signal: AbortSignal.timeout(15_000),
+      headers: { "User-Agent": DDG_UA, "Accept-Language": acceptLanguage },
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok && res.status !== 202) {
       console.error(`ddg search HTTP ${res.status} for query: ${query.slice(0, 80)}`);
@@ -439,11 +499,11 @@ async function ddgSearchDetailed(query: string, opts: { maxResults?: number } = 
       method: "POST",
       headers: {
         "User-Agent": DDG_UA,
-        "Accept-Language": "ko,en;q=0.8",
+        "Accept-Language": acceptLanguage,
         "content-type": "application/x-www-form-urlencoded",
       },
       body: `q=${encodeURIComponent(query)}`,
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const html = res.ok || res.status === 202 ? await res.text() : "";
     const found = html ? parseDdgLiteResults(html, max) : [];
@@ -457,44 +517,151 @@ async function ddgSearchDetailed(query: string, opts: { maxResults?: number } = 
   }
 }
 
-interface ResearchSourcesDetailed {
+export interface QueryProviderDiag extends ProviderDiag {
+  resultCount?: number;
+}
+
+export interface QueryDiag {
+  query: string;
+  origin?: string;
+  providers: QueryProviderDiag[];
+  /** Overall status of this query across the providers attempted for it. */
+  status: ProviderStatus;
+  resultCount: number;
+}
+
+export interface RegistryFallbackOptions {
+  /** Registered domains (priority order) to target when the regular chain yields nothing. */
+  domains: string[];
+  /** Base query terms appended after `site:{domain}`. */
+  baseQuery: string;
+  /** Max domain-targeted queries sent to Playwright (default 2, hard cap 3). */
+  maxQueries?: number;
+  /** Origin label recorded in queryDiags for fallback queries (default "registry_fallback"). */
+  origin?: string;
+}
+
+export interface RegistryFallbackDiag {
+  attempted: boolean;
+  skippedReason?: string;
+  domains: string[];
+  queries: string[];
+  status?: ProviderStatus;
+  resultCount?: number;
+}
+
+export interface ResearchSourcesDetailed {
   sources: WebSource[];
   quotaExceeded: boolean;
   /** Per-provider outcome of this call (chain order). */
   providers: ProviderDiag[];
+  /** Per-query provider diagnostics (additive — D-1/D-10). */
+  queryDiags: QueryDiag[];
+  /** Registry-targeted Playwright fallback outcome (present only when requested). */
+  registryFallback?: RegistryFallbackDiag;
 }
+
+interface QueryOutcomeRecord {
+  /** Index in the original queries array. */
+  index: number;
+  status: ProviderStatus;
+  resultCount: number;
+  http?: number;
+}
+
+interface RunProviderOptions {
+  maxQueries?: number;
+  locale?: SearchLocaleProfile;
+  callOpts?: SearchProviderCallOptions;
+  perQueryResults?: number;
+  /** Hard deadline for this provider run (caller deadline or default per-provider cap). */
+  deadlineAt?: number;
+  providerTimeoutMs?: number;
+}
+
+const DEFAULT_PROVIDER_RUN_TIMEOUT_MS = 25_000;
 
 /** Run every query through one provider; the first quota/blocked answer stops the remaining queries. */
 async function runProvider(
   p: SearchProvider,
   queries: string[],
-  maxQueries?: number,
-): Promise<{ sources: WebSource[]; diag: ProviderDiag }> {
+  opts: RunProviderOptions = {},
+): Promise<{ sources: WebSource[]; diag: ProviderDiag; queryOutcomes: QueryOutcomeRecord[] }> {
   const sources: WebSource[] = [];
   let worst = "empty" as ProviderStatus;
   let http: number | undefined;
   let anyOk = false;
-  const note = (o: ProviderOutcome) => {
+  const queryOutcomes: QueryOutcomeRecord[] = [];
+  const providerTimeoutMs =
+    opts.providerTimeoutMs !== undefined && opts.providerTimeoutMs > 0
+      ? opts.providerTimeoutMs
+      : DEFAULT_PROVIDER_RUN_TIMEOUT_MS;
+  const runDeadlineAt =
+    opts.deadlineAt !== undefined
+      ? Math.min(opts.deadlineAt, nowFn() + providerTimeoutMs)
+      : nowFn() + providerTimeoutMs;
+  const callOptsFor = (): SearchProviderCallOptions => ({
+    ...opts.callOpts,
+    timeoutMs: Math.max(1, runDeadlineAt - nowFn()),
+  });
+  const note = (o: ProviderOutcome, indices: number[], perQueryCount: number) => {
     for (const s of o.sources) sources.push(s);
     if (o.status === "ok") anyOk = true;
     else if (STATUS_RANK[o.status] > STATUS_RANK[worst]) {
       worst = o.status;
       http = o.http;
     }
+    for (const index of indices) {
+      queryOutcomes.push({
+        index,
+        status: o.status,
+        resultCount: o.status === "ok" ? perQueryCount : 0,
+        ...(o.http !== undefined ? { http: o.http } : {}),
+      });
+    }
   };
   if (p.searchMany) {
-    note(await p.searchMany(queries.slice(0, maxQueries ?? queries.length), 8));
+    const slice = queries.slice(0, opts.maxQueries ?? queries.length);
+    const o = await p.searchMany(slice, opts.perQueryResults ?? 8, opts.locale, callOptsFor());
+    const perQueryCount = slice.length === 1 ? o.sources.length : 0;
+    note(
+      o,
+      slice.map((_, i) => i),
+      perQueryCount,
+    );
   } else {
-    for (const q of queries) {
-      const o = await p.search(q, 4);
-      note(o);
+    const limit = opts.perQueryResults ?? 4;
+    const localeForCache = opts.locale ?? DOMESTIC_LOCALE;
+    const cacheEnabled = isSearchCacheEnabled();
+    for (let i = 0; i < queries.length; i++) {
+      if (nowFn() >= runDeadlineAt) break;
+      const cacheKey = cacheEnabled ? searchCacheKey(queries[i], localeForCache.gl, localeForCache.hl, p.name) : null;
+      if (cacheKey) {
+        const cached = searchResultCache.get(cacheKey) as { sources: WebSource[] } | undefined;
+        if (cached && Array.isArray(cached.sources) && cached.sources.length > 0) {
+          const sources = cached.sources.slice(0, limit);
+          note({ sources, status: "ok" }, [i], sources.length);
+          continue;
+        }
+      }
+      const o = await p.search(queries[i], limit, opts.locale, callOptsFor());
+      // Success-only caching (D-3): failures, empty results and block/quota answers are never cached.
+      if (cacheKey && o.status === "ok" && o.sources.length > 0) {
+        searchResultCache.set(cacheKey, { sources: o.sources.map((s) => ({ ...s })) });
+      }
+      note(o, [i], o.sources.length);
       if (o.status === "quota_exceeded" || o.status === "blocked") break;
     }
   }
-  const hardFail = worst === "quota_exceeded" || worst === "blocked" || worst === "unavailable";
-  if (hardFail) openCircuit(p.name, worst, http);
   const status: ProviderStatus = anyOk ? "ok" : worst;
-  return { sources, diag: { name: p.name, status, ...(http !== undefined ? { http } : {}) } };
+  const hardFail =
+    status === "quota_exceeded" || status === "blocked" || status === "http_error" || status === "unavailable";
+  if (hardFail) openCircuit(p.name, status, http);
+  return {
+    sources,
+    diag: { name: p.name, status, ...(http !== undefined ? { http } : {}), resultCount: sources.length },
+    queryOutcomes,
+  };
 }
 
 /** 여러 쿼리를 제공자 체인(Tavily → Brave → Serper → DuckDuckGo)으로 실행하고 결과를 URL 기준
@@ -508,19 +675,127 @@ export interface ResearchOptions {
   deadlineAt?: number;
   /** Cap on queries sent to Playwright per call (a browser session is slow). Default 1. */
   playwrightQueries?: number;
+  /** Search locale profile (D-1). Omitted = domestic kr/ko (pre-D-1 behavior). */
+  locale?: SearchLocaleProfile;
+  /** Registry domain hints for provider targeting (Tavily include_domains when advanced, max 8). */
+  domainHints?: string[];
+  /** Enable Tavily advanced options (search_depth advanced + max_results 8) for this call/round. Default false. */
+  tavilyAdvanced?: boolean;
+  /** Override per-query result count (defaults preserve existing 4 for search / 8 for batch). */
+  maxResultsPerQuery?: number;
+  /** Optional per-query origin labels (aligned array or keyed by query string) for queryDiags. */
+  queryOrigins?: string[] | Record<string, string>;
+  /** Per-provider run timeout cap in ms (default 25s; caller deadlineAt always wins when earlier). */
+  providerTimeoutMs?: number;
+  /**
+   * Bounded registry-targeted Playwright fallback: only runs after the regular
+   * provider chain returned zero results, when Playwright is enabled and the
+   * caller deadline still allows a browser session. Never runs when results exist.
+   */
+  registryFallback?: RegistryFallbackOptions;
 }
 const PLAYWRIGHT_MIN_REMAINING_MS = 8_000;
+
+function normalizeFallbackDomain(domain: string): string {
+  const d = (domain ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/.*$/, "")
+    .replace(/^www\./, "");
+  return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(d) ? d : "";
+}
+
+function buildRegistryFallbackQueries(
+  fallback: RegistryFallbackOptions,
+  maxQueries: number,
+): {
+  domains: string[];
+  queries: string[];
+} {
+  const max = Math.max(1, Math.min(3, Number.isFinite(maxQueries) ? Math.floor(maxQueries) : 2));
+  const base = (fallback.baseQuery ?? "").replace(/\s+/g, " ").trim();
+  const domains: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of fallback.domains ?? []) {
+    const d = normalizeFallbackDomain(raw);
+    if (!d || seen.has(d)) continue;
+    seen.add(d);
+    domains.push(d);
+    if (domains.length >= max) break;
+  }
+  const queries = base ? domains.map((d) => `site:${d} ${base}`) : [];
+  return { domains, queries };
+}
+
+function originForQuery(query: string, index: number, origins: ResearchOptions["queryOrigins"]): string | undefined {
+  if (!origins) return undefined;
+  if (Array.isArray(origins)) return origins[index];
+  return origins[query];
+}
 
 export async function researchSourcesDetailed(
   queries: string[],
   limit = 10,
   opts: ResearchOptions = {},
 ): Promise<ResearchSourcesDetailed> {
-  if (testOverride) return { sources: testOverride.sources.slice(0, limit), quotaExceeded: false, providers: [] };
+  const queryDiags: QueryDiag[] = queries.map((q, i) => {
+    const origin = originForQuery(q, i, opts.queryOrigins);
+    return {
+      query: q,
+      ...(origin ? { origin } : {}),
+      providers: [],
+      status: "empty",
+      resultCount: 0,
+    };
+  });
+  if (testOverride) {
+    const overrideSources = testOverride.sources.slice(0, limit);
+    const status: ProviderStatus = overrideSources.length > 0 ? "ok" : "empty";
+    return {
+      sources: overrideSources,
+      quotaExceeded: false,
+      providers: [],
+      queryDiags: queryDiags.map((d) => ({
+        ...d,
+        status,
+        resultCount: overrideSources.length,
+      })),
+      ...(opts.registryFallback
+        ? {
+            registryFallback: {
+              attempted: false,
+              skippedReason: "test_override",
+              domains: [],
+              queries: [],
+            } satisfies RegistryFallbackDiag,
+          }
+        : {}),
+    };
+  }
+  const locale = opts.locale ?? DOMESTIC_LOCALE;
   const seen = new Set<string>();
   const merged: WebSource[] = [];
   const providers: ProviderDiag[] = [];
   let quotaExceeded = false;
+  const registryFallbackDiag: RegistryFallbackDiag | null = opts.registryFallback
+    ? { attempted: false, domains: [], queries: [] }
+    : null;
+  const applyQueryOutcomes = (providerName: ProviderName, outcomes: QueryOutcomeRecord[]): void => {
+    for (const o of outcomes) {
+      const diag = queryDiags[o.index];
+      if (!diag) continue;
+      diag.providers.push({
+        name: providerName,
+        status: o.status,
+        ...(o.http !== undefined ? { http: o.http } : {}),
+        resultCount: o.resultCount,
+      });
+      diag.resultCount += o.resultCount;
+      if (o.status === "ok") diag.status = "ok";
+      else if (diag.status !== "ok" && STATUS_RANK[o.status] > STATUS_RANK[diag.status]) diag.status = o.status;
+    }
+  };
   for (const p of providerChain(opts.playwright === true)) {
     const off = p.unavailable();
     if (off) {
@@ -542,15 +817,26 @@ export async function researchSourcesDetailed(
       // Last resort: only when nothing was found and there is time left for a browser session.
       if (merged.length > 0) continue;
       if (opts.deadlineAt !== undefined && opts.deadlineAt - nowFn() < PLAYWRIGHT_MIN_REMAINING_MS) continue;
-    } else if (merged.length > 0 && !quotaExceeded) {
+    } else if (merged.length > 0) {
+      // Any provider already produced results (even if an earlier one was quota-exceeded):
+      // stop calling remaining providers. The quota-rescue path only continues while merged is empty.
       continue;
     }
+    if (opts.deadlineAt !== undefined && opts.deadlineAt <= nowFn()) break;
     if (p.name === "ddg")
       console.info(
         `[web-research] ddg fallback engaged — ${queries.length} query(ies), quotaExceeded=${quotaExceeded}`,
       );
-    const r = await runProvider(p, queries, p.name === "playwright" ? (opts.playwrightQueries ?? 1) : undefined);
+    const r = await runProvider(p, queries, {
+      maxQueries: p.name === "playwright" ? (opts.playwrightQueries ?? 1) : undefined,
+      locale,
+      callOpts: { domainHints: opts.domainHints, tavilyAdvanced: opts.tavilyAdvanced },
+      perQueryResults: opts.maxResultsPerQuery,
+      deadlineAt: opts.deadlineAt,
+      providerTimeoutMs: opts.providerTimeoutMs,
+    });
     providers.push(r.diag);
+    applyQueryOutcomes(p.name, r.queryOutcomes);
     if (r.diag.status === "quota_exceeded") quotaExceeded = true;
     for (const s of r.sources) {
       if (seen.has(s.url) || merged.length >= limit) continue;
@@ -558,10 +844,91 @@ export async function researchSourcesDetailed(
       merged.push(s);
     }
   }
-  return { sources: merged, quotaExceeded, providers };
+
+  // Boundary: bounded registry-targeted Playwright fallback. Runs only when the
+  // regular chain yielded zero results, Playwright is enabled, its circuit is
+  // closed, and the caller deadline still leaves room for a browser session.
+  if (registryFallbackDiag && opts.registryFallback) {
+    const rf = opts.registryFallback;
+    const { domains, queries: fallbackQueries } = buildRegistryFallbackQueries(rf, rf.maxQueries ?? 2);
+    registryFallbackDiag.domains = domains;
+    const base = (rf.baseQuery ?? "").replace(/\s+/g, " ").trim();
+    if (merged.length > 0) {
+      registryFallbackDiag.skippedReason = "results_present";
+    } else if (!base) {
+      registryFallbackDiag.skippedReason = "no_base_query";
+    } else if (fallbackQueries.length === 0) {
+      registryFallbackDiag.skippedReason = "no_domains";
+    } else {
+      const pw = providerOverride?.find((p) => p.name === "playwright") ?? playwrightProvider;
+      const off = pw.unavailable();
+      if (off) {
+        registryFallbackDiag.skippedReason = off === "disabled" ? "playwright_disabled" : "playwright_unavailable";
+      } else if (isProviderCircuitOpen("playwright")) {
+        const c = circuits.get("playwright");
+        registryFallbackDiag.skippedReason = "playwright_circuit_open";
+        providers.push({
+          name: "playwright",
+          status: c?.status ?? "unavailable",
+          ...(c?.http !== undefined ? { http: c.http } : {}),
+          circuitOpen: true,
+          resultCount: 0,
+        });
+      } else if (opts.deadlineAt !== undefined && opts.deadlineAt - nowFn() < PLAYWRIGHT_MIN_REMAINING_MS) {
+        registryFallbackDiag.skippedReason = "deadline_exceeded";
+      } else {
+        registryFallbackDiag.attempted = true;
+        registryFallbackDiag.queries = fallbackQueries;
+        const r = await runProvider(pw, fallbackQueries, {
+          maxQueries: fallbackQueries.length,
+          locale,
+          perQueryResults: opts.maxResultsPerQuery,
+          deadlineAt: opts.deadlineAt,
+        });
+        // If Playwright was already in the regular chain (opt-in or test override),
+        // replace its earlier outcome with the fallback outcome instead of duplicating.
+        const existingPwIdx = providers.findIndex((p) => p.name === "playwright");
+        if (existingPwIdx >= 0) providers[existingPwIdx] = r.diag;
+        else providers.push(r.diag);
+        registryFallbackDiag.status = r.diag.status;
+        registryFallbackDiag.resultCount = r.sources.length;
+        for (const o of r.queryOutcomes) {
+          const q = fallbackQueries[o.index];
+          if (!q) continue;
+          queryDiags.push({
+            query: q,
+            origin: rf.origin ?? "registry_fallback",
+            providers: [
+              {
+                name: "playwright",
+                status: o.status,
+                ...(o.http !== undefined ? { http: o.http } : {}),
+                resultCount: o.resultCount,
+              },
+            ],
+            status: o.status,
+            resultCount: o.resultCount,
+          });
+        }
+        if (r.diag.status === "quota_exceeded") quotaExceeded = true;
+        for (const s of r.sources) {
+          if (seen.has(s.url) || merged.length >= limit) continue;
+          seen.add(s.url);
+          merged.push(s);
+        }
+      }
+    }
+  }
+  return {
+    sources: merged,
+    quotaExceeded,
+    providers,
+    queryDiags,
+    ...(registryFallbackDiag ? { registryFallback: registryFallbackDiag } : {}),
+  };
 }
 
 /** Run several queries and merge results (deduped by URL), max `limit` items. */
-export async function researchSources(queries: string[], limit = 10): Promise<WebSource[]> {
-  return (await researchSourcesDetailed(queries, limit)).sources;
+export async function researchSources(queries: string[], limit = 10, opts: ResearchOptions = {}): Promise<WebSource[]> {
+  return (await researchSourcesDetailed(queries, limit, opts)).sources;
 }

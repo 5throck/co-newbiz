@@ -4,6 +4,8 @@
 // 요약 카드(A5-1) + 고정 필터(B1-1) + 인라인 계층 확장(B3-1/A1-1 변형) +
 // EChart 타임라인(A2-1, 데이터 테이블 대체 필수) + 커서 페이지네이션
 // (admin audit-log limit+before 패턴). 필터 상태는 URL 쿼리에 동기된다(§11 감사 화면 요건).
+// D-18 additive: activity/purpose filters, LLM attribution labels, search_run_id
+// grouping and the data-source search runs section (shared SearchDiagnosticsPanel).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -12,6 +14,7 @@ import { useTranslations } from "next-intl";
 import { SectionToolbar } from "../../components/layout.tsx";
 import { ColGroup, FilterChip, PageState } from "../../components/ui.tsx";
 import { EChart } from "../../components/EChart.tsx";
+import { SearchDiagnosticsPanel, type SearchDiagnosticsData } from "../../components/stages/market/SearchDiagnosticsPanel.tsx";
 import { useChartTheme } from "../../lib/echarts-theme.ts";
 import { api, ApiError } from "../../lib/api.ts";
 import { RunExpansionRows } from "./run-expansion.tsx";
@@ -24,18 +27,24 @@ import {
   fmtPct,
   fmtSeconds,
   fmtUsd,
+  llmDetailNumber,
+  llmDetailString,
+  llmSearchRunId,
   type BlueprintAgent,
+  type FlowsBlueprint,
   type LlmCallRow,
   type ProcessRunRow,
   type RunsMeta,
   type RunsPayload,
   type RunsSummary,
+  type SearchRunSummary,
   totalTokens,
   windowTokenKey,
 } from "./flows-view-lib.ts";
 
 const RUNS_COL_PCT = [14, 27, 20, 12, 13, 14] as const;
 const LLM_COL_PCT = [13, 13, 20, 12, 10, 9, 9, 8, 6] as const;
+const LLM_COLS = LLM_COL_PCT.length;
 const CHART_TABLE_COL_PCT = [25, 25, 25, 25] as const;
 
 const RUNS_COLS = 6;
@@ -49,6 +58,9 @@ interface Filters {
   entityId: string;
   ok: "all" | "1" | "0";
   source: "" | "llm" | "synthesis";
+  activityId: string;
+  purpose: string;
+  groupBySearchRun: boolean;
   excludeDryRun: boolean;
 }
 
@@ -64,6 +76,9 @@ function readFilters(sp: URLSearchParams): Filters {
     entityId: sp.get("eid") ?? "",
     ok: ok === "1" || ok === "0" ? ok : "all",
     source: src === "llm" || src === "synthesis" ? src : "",
+    activityId: sp.get("activity") ?? "",
+    purpose: sp.get("purpose") ?? "",
+    groupBySearchRun: sp.get("group") === "1",
     excludeDryRun: sp.get("dry") !== "0", // 기본 ON(§5.1) — "dry=0"일 때만 해제
   };
 }
@@ -80,12 +95,32 @@ function buildParams(f: Filters, before: string | null): string {
   }
   if (f.ok !== "all") p.set("ok", f.ok);
   if (f.source) p.set("source", f.source);
+  if (f.activityId) p.set("activityId", f.activityId);
+  if (f.purpose) p.set("purpose", f.purpose);
   if (!f.excludeDryRun) p.set("includeDryRun", "1"); // Row 5까지 no-op — meta.includeDryRunNote로 명시됨
   if (before) p.set("before", before);
   return p.toString();
 }
 
-export function LedgerView({ agents }: { agents: BlueprintAgent[] }) {
+function searchRunDiagnostics(run: SearchRunSummary): SearchDiagnosticsData {
+  return {
+    failed_at: run.failed_at,
+    geography: run.geography,
+    search_run_id: run.search_run_id,
+    rounds: run.rounds ?? [],
+    candidates: (run.candidates ?? []) as unknown as SearchDiagnosticsData["candidates"],
+    totals: run.totals,
+    failure_causes: run.failure_causes,
+  };
+}
+
+export function LedgerView({
+  agents,
+  blueprint = null,
+}: {
+  agents: BlueprintAgent[];
+  blueprint?: FlowsBlueprint | null;
+}) {
   const t = useTranslations("pages.flows.ledger");
   const tc = useTranslations("common");
   const tr = useTranslations();
@@ -102,6 +137,7 @@ export function LedgerView({ agents }: { agents: BlueprintAgent[] }) {
 
   const [runs, setRuns] = useState<ProcessRunRow[] | null>(null);
   const [llmRows, setLlmRows] = useState<LlmCallRow[] | null>(null);
+  const [searchRuns, setSearchRuns] = useState<SearchRunSummary[] | null>(null);
   const [summary, setSummary] = useState<RunsSummary | null>(null);
   const [nextBefore, setNextBefore] = useState<{ processRuns: string | null; llmCalls: string | null }>({ processRuns: null, llmCalls: null });
   const [busyRuns, setBusyRuns] = useState(false);
@@ -120,6 +156,9 @@ export function LedgerView({ agents }: { agents: BlueprintAgent[] }) {
         if (next.entityId) sp.set("eid", next.entityId); else sp.delete("eid");
         if (next.ok !== "all") sp.set("ok", next.ok); else sp.delete("ok");
         if (next.source) sp.set("src", next.source); else sp.delete("src");
+        if (next.activityId) sp.set("activity", next.activityId); else sp.delete("activity");
+        if (next.purpose) sp.set("purpose", next.purpose); else sp.delete("purpose");
+        if (next.groupBySearchRun) sp.set("group", "1"); else sp.delete("group");
         if (!next.excludeDryRun) sp.set("dry", "0"); else sp.delete("dry");
         router.replace(`/flows?${sp.toString()}`, { scroll: false });
         return next;
@@ -142,6 +181,7 @@ export function LedgerView({ agents }: { agents: BlueprintAgent[] }) {
         if (!alive) return;
         setRuns(r.data.processRuns ?? []);
         setLlmRows(r.data.llmCalls ?? []);
+        setSearchRuns(r.data.searchRuns ?? []);
         setSummary(r.data.summary ?? null);
         setLlmConfigured(r.data.llmConfigured);
         const meta = r.meta as RunsMeta;
@@ -191,6 +231,52 @@ export function LedgerView({ agents }: { agents: BlueprintAgent[] }) {
     [filters, nextBefore],
   );
 
+  // D-18 filter select options from the generated blueprint projection.
+  const activityOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const s of blueprint?.stages ?? []) {
+      for (const a of s.activities) {
+        const id = `${s.id}.${a.id}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        out.push(id);
+      }
+    }
+    return out;
+  }, [blueprint]);
+  const purposeOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const p of blueprint?.prompts ?? []) {
+      if (!p.purpose || seen.has(p.purpose)) continue;
+      seen.add(p.purpose);
+      out.push(p.purpose);
+    }
+    return out;
+  }, [blueprint]);
+
+  const searchRunById = useMemo(
+    () => new Map((searchRuns ?? []).map((r) => [r.search_run_id, r])),
+    [searchRuns],
+  );
+
+  const llmGroups = useMemo(() => {
+    if (!filters.groupBySearchRun) return null;
+    const groups = new Map<string, { searchRunId: string | null; rows: LlmCallRow[] }>();
+    for (const row of llmRows ?? []) {
+      const rid = llmSearchRunId(row);
+      const key = rid ?? "__ungrouped__";
+      let g = groups.get(key);
+      if (!g) {
+        g = { searchRunId: rid, rows: [] };
+        groups.set(key, g);
+      }
+      g.rows.push(row);
+    }
+    return [...groups.values()];
+  }, [llmRows, filters.groupBySearchRun]);
+
   // 차트는 표 페이지네이션과 무관하게 API가 창 전체를 영일(零日) 채움해 돌려주는 summary.daily를 쓴다.
   const buckets = useMemo(
     () => (summary?.daily ?? []).map((b) => ({ ...b, day: b.day.slice(5) })),
@@ -208,6 +294,65 @@ export function LedgerView({ agents }: { agents: BlueprintAgent[] }) {
   const errorRate = summary?.errorRate ?? null;
   // 기준 창 표기는 현지화된 라벨("최근 7일")로 풀어 쓴다 — 원문 토큰("7d") 노출 금지(2026-10-23 사용자 보고).
   const windowKey = windowTokenKey(summary?.window);
+
+  const renderLlmRow = (row: LlmCallRow) => {
+    const cls = classifiedByChip(row);
+    const okChip = row.ok === 1
+      ? { label: t("chipSuccess"), cls: "status-chip status-approved" }
+      : { label: t("chipFailed"), cls: "status-chip status-rejected" };
+    const dryRunGroup = dryRunGroupOf(row);
+    const role = llmDetailString(row, "role");
+    const step = llmDetailString(row, "step");
+    const round = llmDetailNumber(row, "round");
+    const runId = llmSearchRunId(row);
+    const metaBits = [role, step, round !== null ? `r${round}` : null].filter(Boolean).join(" · ");
+    return (
+      <tr key={row.id}>
+        <td className="tabular-nums">{fmtDateTime(row.created_at)}</td>
+        <td>{row.agent_key ? <code className="dd-item-id">{row.agent_key}</code> : "—"}</td>
+        <td className="text-[length:var(--fs-caption)]" style={{ overflowWrap: "anywhere" }}>
+          <span className="block">{row.purpose ?? "—"}</span>
+          {row.purposeDetail && (
+            <span className="block text-[color:var(--muted-fg)]">{row.purposeDetail}</span>
+          )}
+          {(row.stageId || row.activityId) && (
+            <span className="block text-[color:var(--muted-fg)]">
+              {[row.stageId, row.activityId].filter(Boolean).join(" · ")}
+            </span>
+          )}
+          {metaBits && <span className="block text-[color:var(--muted-fg)]">{metaBits}</span>}
+          {runId && !filters.groupBySearchRun && (
+            <code className="dd-item-id">{runId}</code>
+          )}
+          <span
+            className={`status-chip ${row.catalogMatched ? "status-green" : "status-amber"}`}
+            data-testid="catalog-matched-chip"
+          >
+            {row.catalogMatched ? tr("pages.flows.catalogMatched") : tr("pages.flows.unmappedPurpose")}
+          </span>
+        </td>
+        <td className="text-[length:var(--fs-caption)]">{row.model ?? "—"}</td>
+        <td>
+          <span className={cls.cls}>{tr(cls.key)}</span>
+          {/* 드라이런 행(Row 5) — amber 칩 + 세션 딥링크(벤치 B1-2 그룹핑 변형).
+              기본 필터(드라이런 제외=ON)에서는 이 행 자체가 숨겨진다. */}
+          {dryRunGroup && (
+            <>
+              {" "}
+              <span className="status-chip status-amber">{t("dryRunChip")}</span>{" "}
+              <Link href={`/flows/dry-run/${encodeURIComponent(dryRunGroup)}`} className="text-[length:var(--fs-caption)] text-[color:var(--accent)] underline">
+                {t("sessionLink")}
+              </Link>
+            </>
+          )}
+        </td>
+        <td><span className={okChip.cls}>{okChip.label}</span></td>
+        <td className="col-num tabular-nums">{fmtSeconds(row.latency_ms)}</td>
+        <td className="col-num tabular-nums text-[length:var(--fs-caption)]">{fmtInt(row.input_tokens)}/{fmtInt(row.output_tokens)}</td>
+        <td className="col-num tabular-nums">{fmtUsd(row.cost_usd)}</td>
+      </tr>
+    );
+  };
 
   return (
     <>
@@ -293,7 +438,19 @@ export function LedgerView({ agents }: { agents: BlueprintAgent[] }) {
 
       {/* 필터 바 (§5.1 고정 세트). */}
       <section aria-label={t("runsSection")} className="market-section">
-        <SectionToolbar title={t("processRunsTitle")} count={runs?.length} filters={<FilterBar filters={filters} agents={agents} onChange={applyFilters} />} />
+        <SectionToolbar
+          title={t("processRunsTitle")}
+          count={runs?.length}
+          filters={
+            <FilterBar
+              filters={filters}
+              agents={agents}
+              activities={activityOptions}
+              purposes={purposeOptions}
+              onChange={applyFilters}
+            />
+          }
+        />
         {dryRunNote && !filters.excludeDryRun && (
           <p className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("dryRunNotePrefix", { p1: dryRunNote })}</p>
         )}
@@ -355,10 +512,87 @@ export function LedgerView({ agents }: { agents: BlueprintAgent[] }) {
         )}
       </section>
 
+      {/* D-18 검색 실행 섹션 — data_source_required 진단 요약(서버 가시성 필터·스크럽 완료). */}
+      <section aria-label={tr("pages.flows.searchRunsTitle")} className="market-section">
+        <SectionToolbar title={tr("pages.flows.searchRunsTitle")} count={searchRuns?.length} />
+        {searchRuns !== null && searchRuns.length === 0 ? (
+          <PageState state="empty" emptyText={tr("pages.flows.searchRunsEmpty")} />
+        ) : (
+          <ul className="flex flex-col gap-2 m-0 p-0" style={{ listStyle: "none" }}>
+            {(searchRuns ?? []).map((run) => {
+              const linked = (llmRows ?? []).filter((row) => llmSearchRunId(row) === run.search_run_id);
+              const runTokens = linked.reduce((acc, row) => acc + totalTokens(row), 0);
+              const priced = linked.filter((row) => typeof row.cost_usd === "number");
+              const runCost = priced.length > 0 ? priced.reduce((acc, row) => acc + (row.cost_usd ?? 0), 0) : null;
+              const runErrors = linked.filter((row) => row.ok !== 1).length;
+              return (
+                <li key={run.search_run_id} className="sizing-grade-card" data-testid={`search-run-${run.search_run_id}`}>
+                  <details>
+                    <summary
+                      className="cursor-pointer text-[length:var(--fs-caption)]"
+                      style={{ overflowWrap: "anywhere" }}
+                    >
+                      <strong>{run.industry_name ?? run.analysis_id}</strong> · {run.geography} · {fmtDateTime(run.failed_at)}{" "}
+                      <code className="dd-item-id">{run.search_run_id}</code>
+                    </summary>
+                    <div className="mt-2 flex flex-col gap-2 text-[length:var(--fs-caption)]" style={{ overflowWrap: "anywhere" }}>
+                      <ul className="sizing-note-list m-0">
+                        <li>
+                          {tr("pages.flows.searchRunQueries")}: {fmtInt(run.totals.queries)}
+                        </li>
+                        <li>
+                          {tr("pages.flows.searchRunCandidates")}: {fmtInt(run.totals.candidates)}
+                          {" · "}
+                          {tr("pages.flows.searchRunFetches")}: {fmtInt(run.totals.fetches)}
+                        </li>
+                        <li>
+                          {tr("pages.flows.searchRunGrounded")}: {fmtInt(run.totals.groundedItems)}
+                        </li>
+                        <li>
+                          {tr("pages.flows.searchRunProviders")}:{" "}
+                          {[...run.failure_causes, ...run.origins].length > 0
+                            ? [...run.failure_causes, ...run.origins].join(" · ")
+                            : "—"}
+                        </li>
+                        <li>
+                          {tr("pages.flows.searchRunLineage")}:{" "}
+                          {run.has_lineage
+                            ? tr("pages.flows.searchRunLineagePresent")
+                            : tr("pages.flows.searchRunLineageNone")}
+                        </li>
+                        <li>
+                          {tr("pages.flows.searchRunCost")}: {linked.length > 0
+                            ? `${fmtInt(runTokens)} · ${fmtUsd(runCost)} · ${tr("pages.flows.ledger.groupSummaryErrors")} ${fmtInt(runErrors)}`
+                            : "—"}
+                        </li>
+                      </ul>
+                      <div data-testid="search-run-diagnostics">
+                        <SearchDiagnosticsPanel diagnostics={searchRunDiagnostics(run)} />
+                      </div>
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
       {/* LLM 호출 평면 표 — 호출 단위 경제성(A5-5). 런 확장과의 정확한 연결 열이
           Row 3 계약에 없어 별도 섹션으로 둔다(구현 편차 #5). */}
       <section aria-label={t("llmSection")} className="market-section">
-        <SectionToolbar title={t("llmCallsTitle")} count={llmRows?.length} />
+        <SectionToolbar
+          title={t("llmCallsTitle")}
+          count={llmRows?.length}
+          filters={
+            <FilterChip
+              selected={filters.groupBySearchRun}
+              onClick={() => applyFilters({ groupBySearchRun: !filters.groupBySearchRun })}
+            >
+              {tr("pages.flows.groupBySearchRun")}
+            </FilterChip>
+          }
+        />
         {llmRows !== null && llmRows.length === 0 ? (
           !llmConfigured ? (
             <PageState state="empty" emptyText={t("emptyLlmNoLlm")} />
@@ -386,39 +620,52 @@ export function LedgerView({ agents }: { agents: BlueprintAgent[] }) {
                 </tr>
               </thead>
               <tbody>
-                {(llmRows ?? []).map((row) => {
-                  const cls = classifiedByChip(row);
-                  const okChip = row.ok === 1
-                    ? { label: t("chipSuccess"), cls: "status-chip status-approved" }
-                    : { label: t("chipFailed"), cls: "status-chip status-rejected" };
-                  const dryRunGroup = dryRunGroupOf(row);
-                  return (
-                    <tr key={row.id}>
-                      <td className="tabular-nums">{fmtDateTime(row.created_at)}</td>
-                      <td>{row.agent_key ? <code className="dd-item-id">{row.agent_key}</code> : "—"}</td>
-                      <td className="cell-truncate text-[length:var(--fs-caption)]">{row.purpose ?? "—"}</td>
-                      <td className="text-[length:var(--fs-caption)]">{row.model ?? "—"}</td>
-                      <td>
-                        <span className={cls.cls}>{tr(cls.key)}</span>
-                        {/* 드라이런 행(Row 5) — amber 칩 + 세션 딥링크(벤치 B1-2 그룹핑 변형).
-                            기본 필터(드라이런 제외=ON)에서는 이 행 자체가 숨겨진다. */}
-                        {dryRunGroup && (
-                          <>
-                            {" "}
-                            <span className="status-chip status-amber">{t("dryRunChip")}</span>{" "}
-                            <Link href={`/flows/dry-run/${encodeURIComponent(dryRunGroup)}`} className="text-[length:var(--fs-caption)] text-[color:var(--accent)] underline">
-                              {t("sessionLink")}
-                            </Link>
-                          </>
-                        )}
-                      </td>
-                      <td><span className={okChip.cls}>{okChip.label}</span></td>
-                      <td className="col-num tabular-nums">{fmtSeconds(row.latency_ms)}</td>
-                      <td className="col-num tabular-nums text-[length:var(--fs-caption)]">{fmtInt(row.input_tokens)}/{fmtInt(row.output_tokens)}</td>
-                      <td className="col-num tabular-nums">{fmtUsd(row.cost_usd)}</td>
-                    </tr>
-                  );
-                })}
+                {llmGroups
+                  ? llmGroups.map((group) => {
+                      const roleCounts = new Map<string, number>();
+                      for (const row of group.rows) {
+                        const role = llmDetailString(row, "role") ?? row.purpose ?? "—";
+                        roleCounts.set(role, (roleCounts.get(role) ?? 0) + 1);
+                      }
+                      const roles = [...roleCounts.entries()].map(([r, n]) => `${r}×${n}`).join(", ");
+                      const tokens = group.rows.reduce((acc, row) => acc + totalTokens(row), 0);
+                      const priced = group.rows.filter((row) => typeof row.cost_usd === "number");
+                      const cost = priced.length > 0 ? priced.reduce((acc, row) => acc + (row.cost_usd ?? 0), 0) : null;
+                      const errors = group.rows.filter((row) => row.ok !== 1).length;
+                      const queries = group.searchRunId
+                        ? searchRunById.get(group.searchRunId)?.totals.queries
+                        : undefined;
+                      return (
+                        <FragmentRow key={group.searchRunId ?? "__ungrouped__"}>
+                          <tr className="row-selected" data-testid="search-run-group-summary">
+                            <td colSpan={LLM_COLS} className="text-[length:var(--fs-caption)]" style={{ overflowWrap: "anywhere" }}>
+                              <strong>
+                                {group.searchRunId ? (
+                                  <code className="dd-item-id">{group.searchRunId}</code>
+                                ) : (
+                                  t("ungroupedCalls")
+                                )}
+                              </strong>
+                              {" · "}
+                              {tr("pages.flows.ledger.groupSummaryCalls")}: {fmtInt(group.rows.length)}
+                              {" · "}
+                              {tr("pages.flows.searchRunQueries")}:{" "}
+                              {typeof queries === "number" ? fmtInt(queries) : "—"}
+                              {" · "}
+                              {tr("pages.flows.ledger.groupSummaryRoles")}: {roles || "—"}
+                              {" · "}
+                              {tr("pages.flows.ledger.groupSummaryTokens")}: {fmtInt(tokens)}
+                              {" · "}
+                              {tr("pages.flows.ledger.groupSummaryCost")}: {fmtUsd(cost)}
+                              {" · "}
+                              {tr("pages.flows.ledger.groupSummaryErrors")}: {fmtInt(errors)}
+                            </td>
+                          </tr>
+                          {group.rows.map((row) => renderLlmRow(row))}
+                        </FragmentRow>
+                      );
+                    })
+                  : (llmRows ?? []).map((row) => renderLlmRow(row))}
               </tbody>
             </table>
           </div>
@@ -455,14 +702,19 @@ function SummaryCard({ label, value, sub, alert, alertText }: { label: string; v
 function FilterBar({
   filters,
   agents,
+  activities,
+  purposes,
   onChange,
 }: {
   filters: Filters;
   agents: BlueprintAgent[];
+  activities: string[];
+  purposes: string[];
   onChange: (patch: Partial<Filters>) => void;
 }) {
   const t = useTranslations("pages.flows.ledger");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   return (
     <span className="flex flex-wrap items-center gap-2">
       <label className="text-[length:var(--fs-caption)]">
@@ -471,6 +723,36 @@ function FilterBar({
           <option value="">{tc("all")}</option>
           {agents.map((a) => (
             <option key={a.key} value={a.key}>{a.key}</option>
+          ))}
+        </select>
+      </label>
+      <label className="text-[length:var(--fs-caption)]">
+        <span className="block mb-0.5">{tr("pages.flows.activityFilterLabel")}</span>
+        <select
+          className="sizing-new-input sizing-new-input-sm"
+          value={filters.activityId}
+          aria-label={tr("pages.flows.activityFilterLabel")}
+          onChange={(e) => onChange({ activityId: e.target.value })}
+        >
+          <option value="">{tr("pages.flows.allActivities")}</option>
+          {activities.map((id) => (
+            <option key={id} value={id}>
+              {id === "S1.data-source-acquisition" ? tr("pages.flows.activityDataSourceAcquisition") : id}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="text-[length:var(--fs-caption)]">
+        <span className="block mb-0.5">{tr("pages.flows.purposeFilterLabel")}</span>
+        <select
+          className="sizing-new-input sizing-new-input-sm"
+          value={filters.purpose}
+          aria-label={tr("pages.flows.purposeFilterLabel")}
+          onChange={(e) => onChange({ purpose: e.target.value })}
+        >
+          <option value="">{tr("pages.flows.allPurposes")}</option>
+          {purposes.map((p) => (
+            <option key={p} value={p}>{p}</option>
           ))}
         </select>
       </label>

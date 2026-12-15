@@ -27,7 +27,13 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { StoredCagrValue } from "./StoredCagrValue.tsx";
 import { PreCorrectionNotice, hasCorrections } from "./PreCorrectionNotice.tsx";
-import { GeographyBadge, PinningSummaryCard, GrowthGapSplit, WaiverPanel } from "./PinningViews.tsx";
+import {
+  GeographyBadge,
+  PinningSummaryCard,
+  GrowthGapSplit,
+  ForecastConsistencyWarning,
+  WaiverPanel,
+} from "./PinningViews.tsx";
 
 export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingGrowthTabs");
@@ -179,6 +185,7 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
               {t("onlyBothAreExtrapolatedFrom")}
             </p>
             <ConsistencyChart matrix={matrix} />
+            <ForecastConsistencyWarning warnings={matrix.consistency.warnings} />
             <p className="sizing-note-list mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
               {matrix.consistency.tolerance}
             </p>

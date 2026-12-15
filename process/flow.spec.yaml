@@ -21,7 +21,13 @@
 meta:
   id: co-newbiz-main-flow
   name: 신규사업 검토 메인 플로우
-  version: "2.22.1"
+  version: "2.23.0"
+  # v2.23.0 - design 2026-12-15-s1-search-source-acquisition-design D-15: S1 gains the
+  #   data-source-acquisition activity (market-intelligence-agent; skills market-data-pipeline,
+  #   research-analysis, systematic-market-sizing; procedure greenfield-screening,
+  #   brownfield-screening) and an additive output line for the external data-source
+  #   search/acquisition record. Descriptive only: not in requiredArtifacts or blockers;
+  #   no gate, blocker key, track or required-artifact change.
   # v2.22.1 - owner decision 2026-12-14 (architecture pass proposed an `outputs` entry or a new
   #   activity; PM ruled outputs-only): S1 outputs gain the person's correction history
   #   (anchor · weights · mix · CAGR · band — appended as a new version, the original unchanged)
@@ -503,6 +509,11 @@ stages:
       - 가치사슬 구조
       - 사람 보정 이력 (앵커·가중치·믹스·CAGR·밴드 — 새 버전으로 덧붙이고 원본 버전은 바꾸지 않는다)
       - 연계 산업 전파 알림 (반영 필요 / 참고 — 사람의 재분석, 또는 사유를 남긴 무시로 정리된다)
+      - 외부 데이터 출처 검색·확보 기록 (검색 질의·제공자 상태·후보 URL·인용 검증·원출처 계보 진단 — data-source-acquisition 액티비티 산출, data_source_required 실패 상세/검색 진단에 기록)
+        # v2.23.0 (design 2026-12-15-s1-search-source-acquisition-design D-15): non-blocking
+        # diagnostic output owned by data-source-acquisition; the existing H-P0 /
+        # data_source_required gate still owns the decision, and this line is not a
+        # requiredArtifact or blocker key.
         # v2.22.1 (owner decision 2026-12-14, outputs-only option): S1 already produces both.
         # The correction record rides the sizing version payload's own `corrections` list — no
         # separate store — and every save appends a new version while the original stays
@@ -526,6 +537,10 @@ stages:
       - id: value-chain-analysis
         agent: market-intelligence-agent
         skills: [value-chain-linkage-analysis, value-chain-stage-financials]
+        procedure: [greenfield-screening, brownfield-screening]
+      - id: data-source-acquisition
+        agent: market-intelligence-agent
+        skills: [market-data-pipeline, research-analysis, systematic-market-sizing]
         procedure: [greenfield-screening, brownfield-screening]
     requiredArtifacts:
       - 시장 규모·성장 추정

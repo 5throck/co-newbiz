@@ -182,6 +182,7 @@ export const ADMIN_NAV: Array<{ href: string; label: string }> = [
   { href: "/admin/users", label: "nav.admin.users" },
   { href: "/admin/audit", label: "nav.admin.audit" },
   { href: "/admin/data-sources", label: "nav.admin.dataSources" },
+  { href: "/admin/source-domains", label: "nav.admin.sourceDomains" },
   { href: "/admin/schedule", label: "nav.admin.schedule" },
   { href: "/admin/database", label: "nav.admin.database" },
   { href: "/admin/notifications", label: "nav.admin.notifications" },

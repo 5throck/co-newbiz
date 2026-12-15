@@ -14,7 +14,7 @@ import { PropagationBatchPanel } from "./PropagationBatchPanel.tsx";
 import { CorrectionHistory } from "./CorrectionHistory.tsx";
 import { GeographyBadge } from "./PinningViews.tsx";
 import { DataSourceRequiredNotice } from "./DataSourceRequiredNotice.tsx";
-import { isDataSourceRequiredMessage } from "../../../lib/s1-grounding.ts";
+import { sourceEligibilityBlockingCode } from "../../../lib/s1-grounding.ts";
 import type { IndustryDetail, AnalysisDetail, VersionInfo } from "./types.ts";
 import { useTranslations } from "next-intl";
 
@@ -34,7 +34,7 @@ export function MarketReport({
   /** Overview-derived revision token: re-fetches the analysis after a rerun starts/finishes. */
   analysisRefreshKey?: string;
   onAddLinked?: () => void;
-  onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string }) => void;
+  onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string; extraQueries?: string[] }) => void;
 }) {
   const t = useTranslations("stages.s1.marketReport");
   const tc = useTranslations("common");
@@ -63,10 +63,11 @@ export function MarketReport({
 
   const currentAnalysis = analysis?.id === analysisId ? analysis : null;
   // D-10 data_state contract with backward-compatible fallback for older servers:
-  // required when status=data_source_required or error_message carries the code token.
+  // required when status or error_message carries a source-eligibility blocking
+  // code (data_source_required / primary|global|domestic_source_unavailable).
   const dataState = currentAnalysis?.data_state ?? null;
   const dataRequiredFallback = currentAnalysis
-    ? currentAnalysis.status === "data_source_required" || isDataSourceRequiredMessage(currentAnalysis.error_message)
+    ? sourceEligibilityBlockingCode(currentAnalysis.status, currentAnalysis.error_message) !== null
     : false;
   const dataRequired = dataState?.required ?? dataRequiredFallback;
   const hasGroundedVersions = dataState?.has_grounded_versions ?? (currentAnalysis?.versions.length ?? 0) > 0;
@@ -142,8 +143,14 @@ export function MarketReport({
           latestGroundedVersionNo={null}
           geography={currentAnalysis.market_geography ?? null}
           mode="empty"
-          onRerun={onRequestRerun ? () => onRequestRerun(analysisId) : undefined}
+          onRerun={
+            onRequestRerun
+              ? (opts) =>
+                  onRequestRerun(analysisId, opts?.extraQueries ? { extraQueries: opts.extraQueries } : undefined)
+              : undefined
+          }
           canCurate={canCurate}
+          searchDiagnostics={currentAnalysis.search_diagnostics ?? null}
         />
       )}
       {currentAnalysis && analysisId && dataSourceRetained && (
@@ -155,8 +162,14 @@ export function MarketReport({
           latestGroundedVersionNo={latestGroundedVersionNo}
           geography={currentAnalysis.market_geography ?? null}
           mode="retained"
-          onRerun={onRequestRerun ? () => onRequestRerun(analysisId) : undefined}
+          onRerun={
+            onRequestRerun
+              ? (opts) =>
+                  onRequestRerun(analysisId, opts?.extraQueries ? { extraQueries: opts.extraQueries } : undefined)
+              : undefined
+          }
           canCurate={canCurate}
+          searchDiagnostics={currentAnalysis.search_diagnostics ?? null}
         />
       )}
       {analysis && !dataSourceEmpty && !matrix && !matrixIncomplete && (
@@ -232,6 +245,7 @@ export function MarketReport({
             matrix={matrix}
             stepSummaries={stepSummaries}
             analysisId={analysisId}
+            analysisMarketGeography={currentAnalysis?.market_geography ?? null}
             onAddLinked={onAddLinked}
             onRequestRerun={onRequestRerun}
           />
@@ -247,7 +261,7 @@ function IncompleteMatrixNotice({
   onRequestRerun,
 }: {
   analysisId: string | null;
-  onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string }) => void;
+  onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string; extraQueries?: string[] }) => void;
 }) {
   const t = useTranslations("stages.s1.marketReport");
   const tc = useTranslations("common");

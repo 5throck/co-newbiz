@@ -90,6 +90,32 @@ For project identity and standards start at
   [ADR-0213](adr/0213-amend-adr-0027-comp-parity-full-population-cost.md) (comp-parity harmonization
   cost over the full population) and [ADR-0214](adr/0214-value-chain-propagation-not-silent-rewrite.md)
   (value-chain propagation raises an item, a person starts the update)
+- **S1 external source search and acquisition** — design **implemented (2026-12-15)**; ADR-0223 **Accepted (2026-12-15, implemented 2026-12-15)**; spec **implemented** —
+  [`designs/2026-12-15-s1-search-source-acquisition-design.md`](designs/2026-12-15-s1-search-source-acquisition-design.md)
+  (locale-routed multi-round search, SSRF/robots-safe page/PDF extraction with quote and numeric verification,
+  citation snowballing, assisted acquisition without auto-save, `/flows` search observability),
+  [`adr/0223-s1-external-source-search-and-citation-verification.md`](adr/0223-s1-external-source-search-and-citation-verification.md)
+- **S1 source-domain registry is admin-managed** — ADR-0225 **Accepted (2026-12-15, implemented 2026-12-15)**; expansion of ADR-0223 D-4 —
+  [`adr/0225-s1-source-domain-registry-admin.md`](adr/0225-s1-source-domain-registry-admin.md) and
+  [`designs/2026-12-15-s1-search-source-acquisition-design.md` §11.5](designs/2026-12-15-s1-search-source-acquisition-design.md)
+  (migration `0223_s1_source_domains.sql`: table `s1_source_domain`, 101 seeds, 8 categories incl. `financial_disclosure`;
+  admin-only `GET|POST/PATCH` routes plus candidate suggestions; **no delete** — soft deactivation; runtime reads active
+  rows with a JSON fallback; registry stays a hint, never a filter; admin routes never MCP-exposed. **The migration is not
+  applied to the live database in this wave**)
+- **S1 industry deletion policy** — design **revision and implementation 2026-12-15**; ADR-0224 **Accepted (2026-12-15)** —
+  [`adr/0224-s1-industry-deletion-policy.md`](adr/0224-s1-industry-deletion-policy.md) and
+  [`designs/2026-09-14-s1-industry-delete-cascade-design.md`](designs/2026-09-14-s1-industry-delete-cascade-design.md)
+  (unused S1 industry deletes; unpromoted S2 work cascades with audit; promoted/confirmed usage blocks with `409 industry_in_use`)
+- **Industry KSIC/pin partial update and the MCP tool** — design **implemented (2026-12-15)**; ADR-0226 **Accepted (2026-12-15, implemented 2026-12-15)** —
+  [`designs/2026-12-15-mcp-industry-ksic-update-design.md`](designs/2026-12-15-mcp-industry-ksic-update-design.md) and
+  [`adr/0226-s1-industry-ksic-partial-update-and-mcp-tool.md`](adr/0226-s1-industry-ksic-partial-update-and-mcp-tool.md)
+  (send only the fields to change; omitted `ksic_code` preserves, `null`/empty clears; new `update_market_industry` tool; no schema change)
+- **Region adjustment notes and the global 4-B/5-B display follow-up** — designs **implemented (2026-12-15)** —
+  [`designs/2026-12-15-s1-region-adjustment-notes-display-design.md`](designs/2026-12-15-s1-region-adjustment-notes-display-design.md)
+  (repeated key-adjustment clauses collapse into one shared notes row) and the
+  [2026-12-14 geographic-splits design](designs/2026-12-14-s1-geographic-splits-design.md) implementation follow-up
+  of 2026-12-15
+  (read-time 4-B/5-B global grouping; stored payloads unchanged, pipeline parser filtering not included)
 
 ## Top-Level Files (code dependencies — do not move)
 

@@ -20,9 +20,9 @@ Every backup produces two files: `<name>.sqlite.<timestamp>.bak` and `<name>.sql
 
 ## 2. Backup — When
 
-- **Immediately before any migration** (ADR-0014) — not "recently," immediately.
+- **Immediately before any migration** (ADR-0014) — not "recently," immediately. This includes migration `0223` (`s1_source_domain`).
 - **Daily** (`docs/governance/ops-cadence.md`'s cadence table, Stage 5 automation row).
-- Before any operation with meaningful blast radius on the live data.
+- Before any operation with meaningful blast radius on the live data — including manual data cleanup such as the S1–S12 demo-chain cleanup (operations manual section 3.5). The cleanup script can take its own `sqlite3 .backup` snapshot with `--backup-dir`. The live cleanup on 2026-12-15 used `db/backups/co-newbiz.sqlite.2026-12-15T10-07-27-977Z.bak`.
 
 ## 3. Rollback (Migration) Procedure
 

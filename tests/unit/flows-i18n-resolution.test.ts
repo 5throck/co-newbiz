@@ -184,8 +184,8 @@ function extractCalls(): CallSite[] {
     for (const v of TRANSLATOR_VARS) {
       if (!(v in varMap)) continue;
       const re = new RegExp(`(?<![\\w$.])${v}\\(`, "g");
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(src))) {
+      let m: RegExpExecArray | null = re.exec(src);
+      while (m) {
         const open = m.index + m[0].length - 1; // index of "("
         const arg1 = firstArg(src, open);
         const lit = /^"([^"]+)"$/.exec(arg1);
@@ -194,6 +194,7 @@ function extractCalls(): CallSite[] {
             ? { file, ns: varMap[v]!, key: lit[1]!, params: paramNames(src, open), dynamic: null }
             : { file, ns: varMap[v]!, key: null, params: [], dynamic: arg1.replace(/\s+/g, " ") },
         );
+        m = re.exec(src);
       }
     }
   }
@@ -260,7 +261,10 @@ describe("flows i18n resolution — every consumed key resolves in ko AND en (no
   test("call-site extraction found keys in every view file (harness sanity)", () => {
     expect(Object.keys(FILES).length).toBe(9);
     for (const file of Object.keys(FILES)) {
-      expect(CALLS.some((c) => c.file === file && c.key !== null), `${file} literal keys`).toBe(true);
+      expect(
+        CALLS.some((c) => c.file === file && c.key !== null),
+        `${file} literal keys`,
+      ).toBe(true);
     }
     // The graph block is the 2026-10-23 raw-key regression surface — pin a floor.
     // 15 literal keys at introduction: 11 in flow-graph.tsx (svgTitle, svgDesc,
@@ -331,6 +335,35 @@ describe("flows i18n resolution — every consumed key resolves in ko AND en (no
     for (const e of emitterKeys) expectResolvesBoth(e.key);
     for (const k of windowKeys) expectResolvesBoth(k);
     expectResolvesBoth(DRY_RUN_DISCLOSURE_KEY);
+  });
+
+  test("D-18 Ledger keys (pages.flows.* + ledger group labels) resolve in both catalogs", () => {
+    for (const k of [
+      "pages.flows.activityFilterLabel",
+      "pages.flows.purposeFilterLabel",
+      "pages.flows.allActivities",
+      "pages.flows.allPurposes",
+      "pages.flows.searchRunsTitle",
+      "pages.flows.searchRunsEmpty",
+      "pages.flows.searchRunQueries",
+      "pages.flows.searchRunProviders",
+      "pages.flows.searchRunCandidates",
+      "pages.flows.searchRunGrounded",
+      "pages.flows.searchRunLineage",
+      "pages.flows.searchRunCost",
+      "pages.flows.activityDataSourceAcquisition",
+      "pages.flows.groupBySearchRun",
+      "pages.flows.catalogMatched",
+      "pages.flows.unmappedPurpose",
+      "pages.flows.ledger.ungroupedCalls",
+      "pages.flows.ledger.groupSummaryCalls",
+      "pages.flows.ledger.groupSummaryRoles",
+      "pages.flows.ledger.groupSummaryTokens",
+      "pages.flows.ledger.groupSummaryCost",
+      "pages.flows.ledger.groupSummaryErrors",
+    ]) {
+      expectResolvesBoth(k);
+    }
   });
 
   test("parametrized emitters (expiry chips, cost estimates) keep their placeholders", () => {

@@ -63,7 +63,7 @@ const SPECS: readonly RouteToolSpec[] = [
     kind: "read",
     method: "GET",
     path: "/api/market-overview/analyses/{analysisId}",
-    activities: ["market-research", "competitive-intelligence", "value-chain-analysis"],
+    activities: ["market-research", "competitive-intelligence", "value-chain-analysis", "data-source-acquisition"],
     artifacts: ["stage:S1:1", "stage:S1:2", "stage:S1:3"],
     description:
       "One market-sizing analysis — size and growth, competitive structure, value-chain structure, data-confidence grade.",
@@ -75,7 +75,7 @@ const SPECS: readonly RouteToolSpec[] = [
     path: "/api/market-overview/analyses",
     body: "required",
     bodyHint: BODY,
-    activities: ["market-research", "competitive-intelligence", "value-chain-analysis"],
+    activities: ["market-research", "competitive-intelligence", "value-chain-analysis", "data-source-acquisition"],
     artifacts: ["stage:S1:1", "stage:S1:2", "stage:S1:3"],
     description:
       "Start an industry market-sizing analysis (the systematic-market-sizing pipeline runs asynchronously). Output is a draft for human review.",
@@ -86,7 +86,7 @@ const SPECS: readonly RouteToolSpec[] = [
     method: "POST",
     path: "/api/market-overview/analyses/{analysisId}/rerun",
     body: "optional",
-    activities: ["market-research"],
+    activities: ["market-research", "data-source-acquisition"],
     description: "Re-run an existing market-sizing analysis; the prior version is kept.",
   },
   {
@@ -98,6 +98,18 @@ const SPECS: readonly RouteToolSpec[] = [
     bodyHint: "An agent-researched SizingMatrix; the route validates its shape.",
     activities: ["market-research"],
     description: "Land an agent-researched sizing matrix as a new analysis version.",
+  },
+  {
+    name: "update_market_industry",
+    kind: "write",
+    method: "PATCH",
+    path: "/api/market-overview/industry/{industryId}",
+    body: "required",
+    bodyHint:
+      '{"name_ko":"...","ksic_code":"28121"|null,"pinned":true|false} — send only the fields to change; ksic_code can be set alone',
+    activities: ["market-research"],
+    description:
+      "Update an industry's name, KSIC code, or S1 list pinning (partial update; send only the fields to change). KSIC code format validation (400 invalid_ksic_code) and duplicate code rejection (409 code_in_use) come from the route; the call is audited as an MCP tool call.",
   },
   {
     name: "get_value_chain_graph",

@@ -33,7 +33,7 @@ const EXTRACTION_MARKER = "웹 발췌 정량 추출";
 const WEB_EXCERPT_SOURCE = {
   title: "검증 웹 출처",
   url: "https://example.com/verified-src",
-  snippet: "시장 규모 및 구성 검증 발췌",
+  snippet: "시장 규모 및 구성 검증 발췌 — 2026년 12B",
 };
 const llmStub: {
   armed: boolean;

@@ -1,7 +1,8 @@
 "use client";
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
-import { VALIDATION_STATUS_META, REGISTRY, STEPS } from "../../../lib/market-sizing.ts";
+import { VALIDATION_STATUS_META, type MarketGeography, REGISTRY, STEPS } from "../../../lib/market-sizing.ts";
+import { normalizeSectionGeography, resolveSectionMarketGeography } from "../../../lib/s1-section-geography-display.ts";
 import { PipelineGeographyTables, RegulationGeographyTables } from "./GeographyTables.tsx";
 import { StepSection } from "./MarketReport.tsx";
 import { RegistryStatus } from "./RegistryStatus.tsx";
@@ -9,10 +10,23 @@ import type { SizingReportState } from "./useSizingReport.ts";
 import { SectionScopeBadge } from "./PinningViews.tsx";
 import { useTranslations } from "next-intl";
 
+function sectionMarketGeography(ctx: SizingReportState): MarketGeography | null {
+  const extra = ctx as SizingReportState & { marketGeography?: MarketGeography | null };
+  return resolveSectionMarketGeography(
+    ctx.matrix.marketGeography,
+    extra.analysisMarketGeography ?? extra.marketGeography ?? null,
+  );
+}
+
 export function SizingPipelineTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingAnalysisTabs");
   const { tab, matrix } = ctx;
+  const marketGeography = sectionMarketGeography(ctx);
   const rows = matrix.demandPipeline ? [...matrix.demandPipeline].sort((a, b) => a.tier - b.tier) : [];
+  const displayRows = normalizeSectionGeography(rows, {
+    section: "demandPipeline",
+    marketGeography,
+  }).entries;
   return (
     <>
       {tab === "pipeline" && (
@@ -31,9 +45,10 @@ export function SizingPipelineTab({ ctx }: { ctx: SizingReportState }) {
             <strong> Tier 4</strong>
             {t("mouInitialReviewTheLower")}
           </p>
-          {rows.length > 0 ? (
+          {rows.length > 0 && displayRows.length > 0 ? (
             // 4-B는 국내 → 해외(권역별) → 미분류로 읽힌다 (design 2026-12-14-s1-geographic-splits).
-            <PipelineGeographyTables entries={rows} />
+            // 전역 분석에서는 한국 전용 행을 숨기고, 지리 표식 없는 레거시 행에 표시용 권역 태그를 붙인다.
+            <PipelineGeographyTables entries={rows} marketGeography={marketGeography} />
           ) : (
             <p className="text-[color:var(--muted-fg)] italic text-[length:var(--fs-body)]">
               {t("noDemandPipelineDataEvidence")}
@@ -48,6 +63,12 @@ export function SizingPipelineTab({ ctx }: { ctx: SizingReportState }) {
 export function SizingRegulationTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingAnalysisTabs");
   const { tab, matrix } = ctx;
+  const marketGeography = sectionMarketGeography(ctx);
+  const regulatoryRows = matrix.regulatoryComparison ?? [];
+  const displayRows = normalizeSectionGeography(regulatoryRows, {
+    section: "regulatoryComparison",
+    marketGeography,
+  }).entries;
   return (
     <>
       {tab === "regulation" && (
@@ -65,9 +86,10 @@ export function SizingRegulationTab({ ctx }: { ctx: SizingReportState }) {
             {t("comparesRegulatoryAndPermitStatus")} <strong>{t("directPrimarySourceCheck")}</strong>{" "}
             {t("isShownUnverifiedIndirectEstimate")}
           </p>
-          {matrix.regulatoryComparison && matrix.regulatoryComparison.length > 0 ? (
+          {regulatoryRows.length > 0 && displayRows.length > 0 ? (
             // 5-B도 같은 축으로 읽힌다 — 국내 → 해외(권역별) → 미분류 (design 2026-12-14-s1-geographic-splits).
-            <RegulationGeographyTables entries={matrix.regulatoryComparison} />
+            // 전역 분석에서는 한국 전용 행을 숨기고, 레거시 관할권 라벨에 표시용 권역 태그를 붙인다.
+            <RegulationGeographyTables entries={matrix.regulatoryComparison ?? []} marketGeography={marketGeography} />
           ) : (
             <p className="text-[color:var(--muted-fg)] italic text-[length:var(--fs-body)]">
               {t("noRegulationComparisonDataRegulatory")}

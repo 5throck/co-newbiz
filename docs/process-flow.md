@@ -135,6 +135,7 @@ S1 시장분석 → S2 기회 발굴 → S3 시너지·전략적 적합성 → S
 - market-research · agent: `market-intelligence-agent` · skills: `market-data-pipeline`, `proxy-industry-chain`, `systematic-market-sizing`, `forward-industry-research` · procedure: `greenfield-screening`, `brownfield-screening`
 - competitive-intelligence · agent: `market-intelligence-agent` · skills: `competitive-intelligence` · procedure: `greenfield-screening`, `brownfield-screening`
 - value-chain-analysis · agent: `market-intelligence-agent` · skills: `value-chain-linkage-analysis`, `value-chain-stage-financials` · procedure: `greenfield-screening`, `brownfield-screening`
+- data-source-acquisition · agent: `market-intelligence-agent` · skills: `market-data-pipeline`, `research-analysis`, `systematic-market-sizing` · procedure: `greenfield-screening`, `brownfield-screening`
 
 **필수 산출물**
 - 시장 규모·성장 추정

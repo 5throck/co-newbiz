@@ -42,10 +42,25 @@ let scenario:
   | "national_uniform"
   | "ref_conflict" = "domestic_segmented";
 const prompts: string[] = [];
+const agentCalls: Array<{
+  key: string;
+  purpose: string;
+  contextType?: string;
+  contextId?: string;
+  detail?: Record<string, unknown>;
+}> = [];
 const EXTRACTION_MARKER = "웹 발췌 정량 추출";
 const WEB_EXCERPT_SOURCES = [
-  { title: "검증 웹 출처 1", url: "https://example.com/alpha-market-report", snippet: "시장 규모 및 구성 검증 발췌 1" },
-  { title: "검증 웹 출처 2", url: "https://example.com/beta-market-report", snippet: "시장 규모 및 구성 검증 발췌 2" },
+  {
+    title: "검증 웹 출처 1",
+    url: "https://example.com/alpha-market-report",
+    snippet: "시장 규모 및 구성 검증 발췌 1: 2026년 100B 50B 2030년 150B CAGR 8.0% 6.0% 11.0%",
+  },
+  {
+    title: "검증 웹 출처 2",
+    url: "https://example.com/beta-market-report",
+    snippet: "시장 규모 및 구성 검증 발췌 2: 2026년 105B CAGR 8.0%",
+  },
 ];
 
 function sourcesForScenario(scn: typeof scenario): Array<Record<string, unknown>> {
@@ -129,9 +144,14 @@ function sourcesForScenario(scn: typeof scenario): Array<Record<string, unknown>
 mock.module("../../app/web-next/lib/llm.ts", () => ({
   ...realLlmSnapshot,
   isLlmConfigured: () => true,
-  completeOrFallback: (messages: unknown, _fallback: unknown, opts?: { maxTokens?: number }) => {
+  completeOrFallback: (
+    messages: unknown,
+    _fallback: unknown,
+    opts?: { maxTokens?: number; agent?: (typeof agentCalls)[number] },
+  ) => {
     const text = JSON.stringify(messages);
     prompts.push(text);
+    if (opts?.agent) agentCalls.push(opts.agent);
     if (opts?.maxTokens === 400) {
       return Promise.resolve({ source: "llm" as const, text: "스텁 요약" });
     }
@@ -146,11 +166,11 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
                 url: WEB_EXCERPT_SOURCES[0].url,
                 source_label: "SIA 2026",
                 target_year: 2030,
-                size_b: 100 * 1.08 ** 4,
+                size_b: 150,
                 year: 2026,
                 base_year: 2026,
                 base_size_b: 100,
-                cagr: 0.08,
+                cagr: 0.11,
               },
             ],
           }),
@@ -214,8 +234,8 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
             available: true,
             sourceLabel: "SIA 2026",
             targetYear: 2030,
-            marketSize: 100 * 1.08 ** 4,
-            cagr: 0.08,
+            marketSize: 150,
+            cagr: 0.11,
             note: "x",
           }),
         });
@@ -290,8 +310,25 @@ const matrixOf = (aid: string) => JSON.parse(versionsOf(aid)[0].payload).matrix;
 describe("pipeline single-source pinning (stubbed LLM)", () => {
   test("domestic segmented: KR single axis, external segment shares/CAGRs, KR country row, sourcePinning", async () => {
     scenario = "domestic_segmented";
+    agentCalls.length = 0;
     const aid = newAnalysis("domestic");
     await expect(pipeline.runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    // D-16/D-17: stable catalog purposes + analysis/search_run_id detail metadata.
+    const ask = agentCalls.find((c) => c.purpose === "S1 시장규모 산정 — 근거 기반 도출");
+    expect(ask).toBeDefined();
+    expect(ask!.contextType).toBe("market_sizing_analysis");
+    expect(ask!.contextId).toBe(aid);
+    expect(ask!.detail?.analysis_id).toBe(aid);
+    expect(typeof ask!.detail?.search_run_id).toBe("string");
+    expect(ask!.detail?.stage).toBe("S1");
+    expect(agentCalls.every((c) => !c.purpose.startsWith("S1 파이프라인 —"))).toBe(true);
+    const extraction = agentCalls.find((c) => c.purpose === "S1 데이터 출처 검색 — 웹 발췌 시장규모 추출");
+    expect(extraction).toBeDefined();
+    expect(extraction!.detail).toMatchObject({ role: "excerpt_extract", step: "anchor", analysis_id: aid });
+    const summary = agentCalls.find((c) => c.purpose === "S1 시장규모 단계 요약");
+    expect(summary).toBeDefined();
+    expect(summary!.detail).toMatchObject({ role: "summarize", step: "structure", analysis_id: aid });
+    expect(summary!.detail?.title).toBe("시장 구조 정의");
     const m = matrixOf(aid);
     expect(m.marketGeography).toBe("domestic");
     expect(m.domesticGrowthMode).toBe("segmented");

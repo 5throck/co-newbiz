@@ -1,7 +1,7 @@
 "use client";
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
-import type { SizingMatrix } from "../../../lib/market-sizing.ts";
+import type { MarketGeography, SizingMatrix } from "../../../lib/market-sizing.ts";
 import { useSizingReport } from "./useSizingReport.ts";
 import { SizingOverviewTab, SizingCompetitiveTab, SizingSizeTab, SizingAllocationTab } from "./SizingMarketTabs.tsx";
 import { SizingStructureTab } from "./SizingStructureTab.tsx";
@@ -16,6 +16,7 @@ export function SizingReport(props0: {
   stepSummaries: Array<{ step: number; summary: string; source: string; pendingInputs: string[] }> | null;
   analysisId: string | null;
   versionNo: number | null;
+  analysisMarketGeography?: MarketGeography | null;
   onAddLinked?: () => void;
   onRequestRerun?: (analysisId: string, opts?: { propagationItemId?: string }) => void;
 }) {
