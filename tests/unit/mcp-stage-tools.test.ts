@@ -245,7 +245,8 @@ describe("thin wrappers", () => {
     // The description must attribute the record to the calling user and point at the next step;
     // the body hint (body property description) must name the route's real fields.
     const bodyHint = String(
-      (tool?.inputSchema as { properties?: Record<string, { description?: string }> }).properties?.body?.description,
+      (tool?.inputSchema as { properties?: Record<string, { description?: string }> } | undefined)?.properties?.body
+        ?.description,
     );
     expect(tool?.description).toContain("calling user");
     expect(tool?.description).toContain("rerun_market_analysis");

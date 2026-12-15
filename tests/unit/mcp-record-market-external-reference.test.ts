@@ -140,7 +140,9 @@ describe("record_market_external_reference over the in-process port", () => {
       market_geography: "global",
     });
     const audit = db
-      .query("SELECT actor_user_id, target FROM audit_log WHERE action = 'market_external_reference.set' AND target LIKE ?")
+      .query(
+        "SELECT actor_user_id, target FROM audit_log WHERE action = 'market_external_reference.set' AND target LIKE ?",
+      )
       .all(`${INDUSTRY}@%`) as Array<{ actor_user_id: string; target: string }>;
     // ADR-0165 addendum: audit_log has no detail column, so the call path rides in the target.
     expect(audit).toEqual([{ actor_user_id: "ana", target: `${INDUSTRY}@mcp` }]);
@@ -261,9 +263,9 @@ describe("retirement stays human-only", () => {
   test("no registry tool wraps the retirement route", async () => {
     const { REGISTRY } = await import("../../mcp/co-newbiz/registry.ts");
     for (const t of REGISTRY) {
-      expect(t.routes.some((r) => r.startsWith("DELETE /api/market-overview/industry/{industryId}/external-reference"))).toBe(
-        false,
-      );
+      expect(
+        t.routes.some((r) => r.startsWith("DELETE /api/market-overview/industry/{industryId}/external-reference")),
+      ).toBe(false);
     }
   });
 });
