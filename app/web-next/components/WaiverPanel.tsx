@@ -225,6 +225,7 @@ export function WaiverPanel({
 
   const basePath = `/api/projects/${encodeURIComponent(projectId)}/waivers`;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on basePath/targetId; t only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(() => {
     api
       .get<{ waivers: WaiverRow[]; governanceDocs: GovernanceDocRef[] }>(

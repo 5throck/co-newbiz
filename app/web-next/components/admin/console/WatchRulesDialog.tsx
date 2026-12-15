@@ -56,6 +56,7 @@ export function WatchRulesDialog({
       })
       .catch((err) => setLoadError(err instanceof Error ? err.message : t("ruleLoadFailed")));
   }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload is a plain helper recreated per render; watch.id is the intentional refetch trigger for a different watch
   useEffect(() => {
     reload(); /* eslint-disable-line react-hooks/exhaustive-deps */
   }, [watch.id]);

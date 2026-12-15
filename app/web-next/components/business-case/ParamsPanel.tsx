@@ -676,6 +676,7 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on projectId; t only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(async () => {
     try {
       const params = await api.get<{

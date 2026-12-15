@@ -123,6 +123,7 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on projectId; t only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(() => {
     api
       .get<View>(`/api/projects/${encodeURIComponent(projectId)}/ic-review-steps`)

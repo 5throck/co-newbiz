@@ -143,6 +143,7 @@ export function useChartTheme() {
       window.removeEventListener("load", onLoad);
     };
   }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: repaint is the re-resolution trigger after stylesheet load; it is intentionally not read inside the memo factory
   return useMemo(
     () => ({ ...chartTokens(isDark), theme: getChartTheme(isDark), defaults: getChartDefaults(isDark) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- repaint forces re-resolution after stylesheet load

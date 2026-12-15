@@ -24,6 +24,7 @@ export function SystemModeSection() {
   const [notice, setNotice] = useState<string | null>(null);
   const { confirm, confirmDialog } = useConfirm();
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is a stable callback; t only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(() => {
     api
       .get<SystemModeResponse>("/api/admin/system-mode")

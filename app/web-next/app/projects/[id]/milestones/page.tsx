@@ -106,6 +106,7 @@ function MilestonesView() {
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on id; t only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(() => {
     api
       .get<{ milestones: MilestoneView[]; summary: typeof summary }>(

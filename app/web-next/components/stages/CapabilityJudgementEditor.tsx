@@ -124,6 +124,7 @@ export function CapabilityJudgementEditor({
     [setGapRows],
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey is the intentional refetch trigger; t only feeds the error text — adding the translator would refetch on translator identity churn
   useEffect(() => {
     let alive = true;
     api

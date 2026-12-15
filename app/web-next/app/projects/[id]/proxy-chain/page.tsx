@@ -204,6 +204,7 @@ export default function ProxyChainPage() {
     evidence_ref: "",
   });
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on projectId; t only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(() => {
     api
       .get<{ bindings: BindingRow[] }>(`/api/projects/${encodeURIComponent(projectId)}/industries`)
@@ -235,6 +236,7 @@ export default function ProxyChainPage() {
   }, [showHistory, loadHistory]);
 
   // Focus management: the manage panel heading on open, the opener (or the successor row's button) on close.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: view and manage are intentional re-focus triggers; the effect reads only the DOM and focusId
   useEffect(() => {
     if (!focusId) return;
     const el = document.getElementById(focusId);

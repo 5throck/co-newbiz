@@ -45,6 +45,7 @@ export function CapabilityAttainabilityPanel({
     at: string;
   }> | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: t only feeds the error text — adding the translator would refetch on translator identity churn
   useEffect(() => {
     let alive = true;
     api
@@ -83,7 +84,7 @@ export function CapabilityAttainabilityPanel({
     return () => {
       alive = false;
     };
-  }, [base]);
+  }, [base, projectId]);
 
   if (error && !view)
     return (

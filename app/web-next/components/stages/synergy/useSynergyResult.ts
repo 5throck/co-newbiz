@@ -310,6 +310,7 @@ export function useSynergyResult({ analysis, tab, onTab, onBack, onRerun, onRefr
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: advanceToRouteDecision is keyed on the opportunity/advancing guard/router; t only feeds the error text
   const advanceToRouteDecision = useCallback(async () => {
     if (!opportunityId || advancing) return;
     setAdvancing(true);

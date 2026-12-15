@@ -88,6 +88,7 @@ function BacktestView() {
   const [busy, setBusy] = useState<string | null>(null);
   const [decisionText, setDecisionText] = useState<Record<string, string>>({});
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is a stable callback; tc only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(() => {
     api
       .get<{ rows: Row[]; org: Org }>(`/api/portfolio/backtest`)

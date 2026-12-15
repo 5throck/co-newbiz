@@ -70,6 +70,7 @@ export function useSynergyList({
     [scope],
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh is keyed on listUrl/dealScoped/scope/opportunityId; loadTargets is a callback defined below and tc only feeds the error text
   const refresh = useCallback(() => {
     loadTargets(); // 대상(그룹/계열사 프로파일) 목록 갱신 — ADR-0090
     // Project deal without a source opportunity: nothing can be linked, skip the fetch.
@@ -92,6 +93,7 @@ export function useSynergyList({
   }, [refresh]);
 
   // URL(?company=) 기반 선택 — 상단 바 뒤로 가기와 연동
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tc only feeds the error fallback; selection is keyed on selectedId/analyses
   useEffect(() => {
     if (!selectedId) {
       // 뒤로 가기(목록 복귀) — 선택 상태를 해제한다
@@ -142,6 +144,7 @@ export function useSynergyList({
     return () => clearInterval(t);
   }, [selectedId, selected?.status]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshDetail only calls api and stable setters; tc only feeds the error text
   const refreshDetail = useCallback((analysisId: string) => {
     return api
       .get<SynergyAnalysis>(`/api/synergy/analyses/${encodeURIComponent(analysisId)}`)
@@ -149,6 +152,7 @@ export function useSynergyList({
       .catch((e) => setError(e instanceof Error ? e.message : tc("errors.loadFailed")));
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: openDetail is keyed on urlSync/router; tc only feeds the error text
   const openDetail = useCallback(
     (a: SynergyAnalysis) => {
       if (urlSync) router.replace(`/synergy?company=${encodeURIComponent(a.id)}`);
@@ -176,6 +180,7 @@ export function useSynergyList({
     if (pick) setLocalSelectedId(pick.id);
   }, [embedded, analysisId, opportunityId, analyses]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loadTargets is a stable one-off list fetch; t only feeds the group/affiliate labels
   const loadTargets = useCallback(() => {
     api
       .get<{ groups: Array<{ id: string; name: string; member_count: number }> }>("/api/our-company/groups")

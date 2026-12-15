@@ -29,6 +29,7 @@ function TimelineView() {
   const [stages, setStages] = useState<StageRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: id-keyed load; tc only feeds the error text — adding the translator would refetch on translator identity churn
   useEffect(() => {
     api
       .get<{ stages: StageRow[] }>(`/api/projects/${encodeURIComponent(id)}/timeline`)

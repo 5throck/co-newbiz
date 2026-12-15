@@ -60,6 +60,7 @@ export function EstablishmentModePanel({
     }
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload is a plain helper recreated per render; projectId is the intentional reset trigger for a different project
   useEffect(() => {
     void reload();
   }, [projectId]);

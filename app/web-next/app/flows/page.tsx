@@ -30,6 +30,7 @@ export function FlowsView() {
   const [errorText, setErrorText] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retryTick is the intentional retry trigger and t only feeds the error text; adding the translator would refetch on translator identity churn
   useEffect(() => {
     let alive = true;
     setStatus("loading");

@@ -16,6 +16,7 @@ export type DealOpportunityState =
 export function useDealOpportunityId(routeId: string): DealOpportunityState {
   const t = useTranslations("components.dealOpportunityId.hook");
   const [state, setState] = useState<DealOpportunityState>({ status: "loading" });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: routeId is the fetch key; t only feeds the error text — adding the translator would refetch on translator identity churn
   useEffect(() => {
     let alive = true;
     setState({ status: "loading" });

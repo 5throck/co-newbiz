@@ -33,6 +33,7 @@ export function useOurCompetitors(prev: ReturnType<typeof useOurCompanyBase>) {
   } = prev;
 
   // ── 경쟁사 레지스트리 액션 (ADR-0142) ──────────────────────────────
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loadCompetitors only calls stable useState setters destructured from useOurCompanyBase
   const loadCompetitors = useCallback((memberId: string) => {
     api
       .get<{ competitors: CompetitorRowView[] }>(`/api/our-company/members/${encodeURIComponent(memberId)}/competitors`)
@@ -46,6 +47,7 @@ export function useOurCompetitors(prev: ReturnType<typeof useOurCompanyBase>) {
       .catch(() => setCompetitorProposals([]));
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: setDismissedProposals/setExcludingCompetitor/setEditingCompetitor are stable useState identities destructured from useOurCompanyBase
   useEffect(() => {
     if (!openMember) return;
     setDismissedProposals([]);

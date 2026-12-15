@@ -65,6 +65,7 @@ function InterviewsView() {
   const [busy, setBusy] = useState(false);
   const [pushBusy, setPushBusy] = useState<string | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on id; tc only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(() => {
     api
       .get<{ interviews: Row[]; triangulation: Triangulation }>(`/api/projects/${encodeURIComponent(id)}/interviews`)

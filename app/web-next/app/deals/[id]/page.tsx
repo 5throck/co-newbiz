@@ -156,6 +156,7 @@ function DealOverview() {
   const [holdDates, setHoldDates] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tr only resolves the error fallback text; adding the translator would recreate loadOpp on translator identity churn
   const loadOpp = useCallback((opportunityId: string | null, alive: () => boolean) => {
     if (!opportunityId) {
       setOpp({ status: "ok", data: { status: null, attractiveness_score: null, synergy_score: null } });
@@ -172,6 +173,7 @@ function DealOverview() {
       });
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tr only resolves the error fallback text; loadAll is keyed on the deal id and intentionally stable
   const loadAll = useCallback(
     (alive: () => boolean) => {
       setError(null);
@@ -249,6 +251,7 @@ function DealOverview() {
 
   const oppData: OverviewOpportunity =
     opp.status === "ok" ? opp.data : { status: null, attractiveness_score: null, synergy_score: null };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: oppData is derived from opp (listed); the inline fallback object is recreated every render, so listing oppData would defeat memoization
   const ov = useMemo<Overview | null>(() => {
     if (!proc) return null;
     const holds: OverviewHold[] = Object.entries(proc.gateStatus ?? {})
@@ -285,6 +288,7 @@ function DealOverview() {
   const knownName = proc?.project?.project_name?.trim() || (opp.status === "ok" ? opp.data.name?.trim() : "") || null;
   const nameReady = !!proc && (!!proc.project?.project_name?.trim() || opp.status !== "loading");
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tr only resolves the eyebrow label; adding the translator would re-run the title update on translator identity churn
   useEffect(() => {
     document.title = documentTitle(knownName, tr("eyebrow"));
   }, [knownName]);

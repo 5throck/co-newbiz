@@ -260,15 +260,18 @@ export function GoalsPanel({
     return m;
   }, [data]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loadHistory is keyed on base; t only feeds the error text — adding the translator would recreate the callback on translator identity churn
   const loadHistory = useCallback(() => {
     api
       .get<GoalsData>(`${base}?history=1`)
       .then((r) => setHistory(r.data.goals))
       .catch((e) => setError(e instanceof Error ? e.message : t("failedToLoadTheHistory"))); // INTERIM-WORDING
   }, [base]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: data is an intentional refresh trigger for the history panel after goal mutations
   useEffect(() => {
     if (showHistory) loadHistory();
   }, [showHistory, loadHistory, data]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on editor?.mode so editing other fields does not re-jump focus; editor is read only as a null guard
   useEffect(() => {
     if (!editor) return;
     editorRef.current?.scrollIntoView?.({ block: "nearest" });

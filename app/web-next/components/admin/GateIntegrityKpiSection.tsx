@@ -550,6 +550,7 @@ export function GateIntegrityKpiSection() {
     },
     [t],
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: initial period load only — q is the initial form state and load is a translator-dependent callback; later loads come from the form
   useEffect(() => {
     load(q); /* initial period only; later loads come from the form */ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

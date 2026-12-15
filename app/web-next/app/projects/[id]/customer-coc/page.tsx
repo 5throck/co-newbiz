@@ -48,6 +48,7 @@ function CocView() {
   });
   const [busy, setBusy] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on id; tc only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(() => {
     api
       .get<{ contracts: Row[] }>(`/api/projects/${encodeURIComponent(id)}/customer-coc`)

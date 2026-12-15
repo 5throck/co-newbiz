@@ -40,6 +40,7 @@ export function CapabilityDdTab({ projectId }: { projectId: string }) {
   // draft state per row id: coverage + note (the saved verdict shows once stored)
   const [drafts, setDrafts] = useState<Record<string, { coverage: CapabilityDdCoverage | ""; note: string }>>({});
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on projectId; t only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(async () => {
     try {
       const r = await api.get<{ rows: Row[]; pending: number }>(
