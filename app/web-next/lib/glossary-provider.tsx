@@ -177,6 +177,7 @@ export const GlossaryText = memo(function GlossaryText({ text }: { text: string 
         typeof segment === "string" ? (
           segment
         ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: segments are positional slices of one immutable source text; adjacent terms may repeat
           <GlossaryTerm key={i} term={segment.term.key}>
             {segment.matched}
           </GlossaryTerm>

@@ -90,6 +90,7 @@ export function TargetAiProfileTab({ ctx, t }: { ctx: TargetDetailViewState; t: 
                       <h4>{tr("strengthsHeading")}</h4>
                       <ul className="report-bullet-list">
                         {companyProfile.profile.strengths.map((x, i) => (
+                          // biome-ignore lint/suspicious/noArrayIndexKey: read-only AI profile SWOT list (free-text bullets may repeat; never reordered or edited)
                           <li key={i}>
                             {renderWithCitations(
                               x,
@@ -104,6 +105,7 @@ export function TargetAiProfileTab({ ctx, t }: { ctx: TargetDetailViewState; t: 
                       <h4>{tr("weaknessesHeading")}</h4>
                       <ul className="report-bullet-list">
                         {companyProfile.profile.weaknesses.map((x, i) => (
+                          // biome-ignore lint/suspicious/noArrayIndexKey: read-only AI profile SWOT list (free-text bullets may repeat; never reordered or edited)
                           <li key={i}>
                             {renderWithCitations(
                               x,
@@ -120,6 +122,7 @@ export function TargetAiProfileTab({ ctx, t }: { ctx: TargetDetailViewState; t: 
                           <h4>{tr("opportunitiesHeading")}</h4>
                           <ul className="report-bullet-list">
                             {companyProfile.profile.swot.opportunities.map((x, i) => (
+                              // biome-ignore lint/suspicious/noArrayIndexKey: read-only AI profile SWOT list (free-text bullets may repeat; never reordered or edited)
                               <li key={i}>
                                 {renderWithCitations(
                                   x,
@@ -134,6 +137,7 @@ export function TargetAiProfileTab({ ctx, t }: { ctx: TargetDetailViewState; t: 
                           <h4>{tr("threatsHeading")}</h4>
                           <ul className="report-bullet-list">
                             {companyProfile.profile.swot.threats.map((x, i) => (
+                              // biome-ignore lint/suspicious/noArrayIndexKey: read-only AI profile SWOT list (free-text bullets may repeat; never reordered or edited)
                               <li key={i}>
                                 {renderWithCitations(
                                   x,

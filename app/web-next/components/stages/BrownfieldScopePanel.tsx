@@ -213,7 +213,9 @@ function BrownfieldOptInDialog({
     }
   }
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx (Esc/Tab handled by useModalFocus)
     <div className="modal-backdrop" role="presentation" onKeyDown={onKeyDown} onClick={onClose}>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled on the backdrop */}
       <div
         ref={panelRef}
         className="modal-panel"

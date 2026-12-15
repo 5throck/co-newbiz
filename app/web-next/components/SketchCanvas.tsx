@@ -43,7 +43,14 @@ function Block({ blockKey, items }: { blockKey: SketchBlockKey; items: SketchIte
     <div className={`bms-blk bms-blk-${blockKey}`}>
       <h3>{SKETCH_BLOCK_LABELS[blockKey]}</h3>
       <ul>
-        {items.length === 0 ? <li className="bms-empty">—</li> : items.map((it, i) => <Item key={i} item={it} />)}
+        {items.length === 0 ? (
+          <li className="bms-empty">—</li>
+        ) : (
+          items.map((it, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: read-only sketch report content (free-text items may repeat; never reordered or edited)
+            <Item key={i} item={it} />
+          ))
+        )}
       </ul>
     </div>
   );
@@ -71,6 +78,7 @@ export function ScenarioPremises({ sketch, actions }: { sketch: Record<string, u
       </h2>
       <div className="bms-aux">
         {scenarios.map((sc, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: read-only scenario list from the sketch report (never reordered or edited)
           <div key={i} className="bms-card">
             <div className="bms-card-name">{sc.name}</div>
             <p>{sc.assumption}</p>
@@ -131,6 +139,7 @@ export function SketchCanvas({ sketch }: { sketch: Record<string, unknown> }) {
             <div className="bms-entry">
               <span className="bms-entry-lbl">시장 진입</span>
               {v2.marketEntry!.map((s, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: read-only market-entry steps from the sketch report (never reordered or edited)
                 <span key={i} className="bms-entry-step">
                   {s}
                 </span>
@@ -171,6 +180,7 @@ export function SketchCanvas({ sketch }: { sketch: Record<string, unknown> }) {
           <h4>핵심 리스크</h4>
           <ul>
             {v2!.keyRisks!.map((r, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: read-only risk list from the sketch report (free-text items may repeat; never reordered or edited)
               <li key={i}>{r}</li>
             ))}
           </ul>

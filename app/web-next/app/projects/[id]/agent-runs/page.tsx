@@ -86,8 +86,8 @@ function AgentRunsView() {
                 </tr>
               </thead>
               <tbody>
-                {data.runs.map((r, i) => (
-                  <tr key={`${r.run_id}-${i}`}>
+                {data.runs.map((r) => (
+                  <tr key={`${r.run_id}-${r.activity_id ?? ""}-${r.started_at}`}>
                     <td className="text-[length:var(--fs-caption)] tabular-nums">
                       {r.started_at.slice(0, 16).replace("T", " ")}
                     </td>

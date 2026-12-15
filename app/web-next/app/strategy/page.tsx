@@ -116,8 +116,8 @@ export default function StrategyPage() {
               <h3 className="font-bold text-lg">{t(pillar.title)}</h3>
             </div>
             <ul className="space-y-2">
-              {pillar.points.map((p, j) => (
-                <li key={j} className="flex gap-2 text-sm leading-relaxed">
+              {pillar.points.map((p) => (
+                <li key={p} className="flex gap-2 text-sm leading-relaxed">
                   <span className="text-[color:var(--primary)] mt-1">▸</span>
                   <span>{t(p)}</span>
                 </li>

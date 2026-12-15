@@ -229,8 +229,8 @@ export function ProjectArchivesView() {
                   <div className="text-[length:var(--fs-caption)] mt-2">
                     <p className="mb-1">{t("freezeTitle")}</p>
                     <ul className="list-disc pl-5">
-                      {(detail[d.id].market_freeze ?? []).map((f, i) => (
-                        <li key={i}>
+                      {(detail[d.id].market_freeze ?? []).map((f) => (
+                        <li key={`${f.industryId}-${f.analysisId ?? ""}-${f.versionNo ?? ""}`}>
                           {t("freezeLine", {
                             industry: f.industryId,
                             analysis: f.analysisId ?? t("noAnalysis"),

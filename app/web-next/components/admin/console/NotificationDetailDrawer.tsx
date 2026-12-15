@@ -151,15 +151,16 @@ export function NotificationDetailDrawer({ id, onClose }: { id: string; onClose:
               <summary className="cursor-pointer text-[length:var(--fs-body)] font-semibold">
                 {t("payloadSummary")}
               </summary>
-              <pre
-                className="mt-1 mb-0 overflow-auto rounded p-2 text-[length:var(--fs-caption)]"
-                style={{ maxHeight: "18rem", background: "var(--muted-bg)" }}
-                // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable payload region must be keyboard-focusable
-                tabIndex={0}
-                aria-label={t("payloadHeading")}
-              >
-                <code>{payloadText}</code>
-              </pre>
+              <section aria-label={t("payloadHeading")}>
+                <pre
+                  className="mt-1 mb-0 overflow-auto rounded p-2 text-[length:var(--fs-caption)]"
+                  style={{ maxHeight: "18rem", background: "var(--muted-bg)" }}
+                  // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable payload region must be keyboard-focusable
+                  tabIndex={0}
+                >
+                  <code>{payloadText}</code>
+                </pre>
+              </section>
             </details>
             <h3 className="mt-4 mb-1 text-[length:var(--fs-body)] font-semibold">{t("deliveryHeading")}</h3>
             {detail.deliveries.length === 0 ? (

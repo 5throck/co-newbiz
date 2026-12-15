@@ -8,6 +8,7 @@
 // the client path.
 import { useState } from "react";
 import { api } from "../../../lib/api.ts";
+import { useModalFocus } from "../../../lib/use-modal-focus.ts";
 import type { LinkableIndustry } from "./types.ts";
 import { useTranslations } from "next-intl";
 
@@ -32,11 +33,22 @@ export function LinkToDealModal({
   const [rationale, setRationale] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const close = () => {
+    setRationale("");
+    setBusy(false);
+    setError(null);
+    onClose();
+  };
+  const open = state.open && !!state.industry;
+  const { panelRef, onKeyDown } = useModalFocus(close, open);
   if (!state.open || !state.industry) return null;
   if (!projectId) {
     return (
-      <div className="modal-backdrop" onClick={onClose}>
+      // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx (Esc/Tab handled by useModalFocus)
+      <div className="modal-backdrop" role="presentation" onKeyDown={onKeyDown} onClick={close}>
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled on the backdrop */}
         <div
+          ref={panelRef}
           className="modal-panel"
           role="dialog"
           aria-modal="true"
@@ -56,12 +68,6 @@ export function LinkToDealModal({
       </div>
     );
   }
-  const close = () => {
-    setRationale("");
-    setBusy(false);
-    setError(null);
-    onClose();
-  };
   const submit = async () => {
     if (!state.industry || busy) return;
     if (!rationale.trim()) {
@@ -83,8 +89,11 @@ export function LinkToDealModal({
     onLinked(state.industry.name_ko);
   };
   return (
-    <div className="modal-backdrop" onClick={close}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx (Esc/Tab handled by useModalFocus)
+    <div className="modal-backdrop" role="presentation" onKeyDown={onKeyDown} onClick={close}>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled on the backdrop */}
       <div
+        ref={panelRef}
         className="modal-panel"
         role="dialog"
         aria-modal="true"

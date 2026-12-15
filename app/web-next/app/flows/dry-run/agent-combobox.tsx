@@ -101,6 +101,7 @@ export function AgentCombobox({
   const activeId = open && flat[active] ? flat[active].id : undefined;
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: focus-out guard on the combobox container; the input is the interactive control
     <div
       className="agent-combobox"
       onBlur={(e) => {
@@ -139,6 +140,8 @@ export function AgentCombobox({
       {open && (
         <div id={listId} role="listbox" aria-label={t("agentPickerLabel")} className="agent-combobox-list">
           {query.trim() === "" && (
+            // biome-ignore lint/a11y/useKeyWithClickEvents: ARIA 1.2 combobox active-descendant pattern — keyboard selection is handled on the input
+            // biome-ignore lint/a11y/useFocusableInteractive: options are intentionally not focusable; focus stays on the combobox input
             <div
               id={flat[0].id}
               role="option"
@@ -159,6 +162,8 @@ export function AgentCombobox({
               {g.agents.map((a) => {
                 const idx = flat.findIndex((f) => f.value === a.key);
                 return (
+                  // biome-ignore lint/a11y/useKeyWithClickEvents: ARIA 1.2 combobox active-descendant pattern — keyboard selection is handled on the input
+                  // biome-ignore lint/a11y/useFocusableInteractive: options are intentionally not focusable; focus stays on the combobox input
                   <div
                     key={a.key}
                     id={flat[idx]?.id}

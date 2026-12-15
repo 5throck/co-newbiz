@@ -57,8 +57,8 @@ export function LearningCorpusPanel({ track, limit = 5 }: { track?: string | nul
         {corpus.by_track.map((t) => `${TRACK_LABEL[t.track ?? ""] ?? t.track ?? "미분류"} ${t.kills}`).join(" · ")})
       </summary>
       <ul className="sizing-note-list mt-1">
-        {corpus.rows.map((r, i) => (
-          <li key={`${r.project_id ?? "anon"}-${r.review_cycle}-${i}`}>
+        {corpus.rows.map((r) => (
+          <li key={`${r.project_id ?? "anon"}-${r.review_cycle}-${r.decided_at}`}>
             <strong>{r.name ?? "(프로젝트 비공개)"}</strong>
             <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">
               {TRACK_LABEL[r.track ?? ""] ?? r.track ?? ""} · {r.review_cycle} · {r.decided_at.slice(0, 10)}

@@ -116,7 +116,9 @@ export function CapabilityHeldDialog({
   const title = t("p1HeldEvidence", { p1: capability });
   const caption = legacyHoldersCaption(legacyHolders, tr);
   return createPortal(
+    // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx (Esc/Tab handled by useModalFocus)
     <div className="modal-backdrop" onClick={onClose} role="presentation" onKeyDown={onKeyDown}>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled on the backdrop */}
       <div
         ref={panelRef}
         className="modal-panel"
@@ -150,7 +152,6 @@ export function CapabilityHeldDialog({
               className="sizing-new-input w-full"
               rows={8}
               maxLength={EVIDENCE_MAX}
-              autoFocus
               value={text}
               onChange={(e) => setText(e.target.value)}
             />

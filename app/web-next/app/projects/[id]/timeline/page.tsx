@@ -129,7 +129,7 @@ function TimelineView() {
           style={{ marginTop: 8, marginBottom: 0 }}
         >
           {t("footnoteLead")}
-          <a href="#" className="text-[color:var(--accent)] underline">
+          <a href={`/projects/${encodeURIComponent(id)}/risk-heatmap`} className="text-[color:var(--accent)] underline">
             {t("footnoteLink")}
           </a>
           {t("footnoteTail")}
