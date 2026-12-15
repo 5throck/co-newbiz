@@ -2,6 +2,7 @@
 
 **Generated**: deterministic (from the committed tree; provenance in git history)
 **Generated**: 2026-12-15T05:02:47.372Z
+**Generated**: 2026-12-15T05:24:53.508Z
 **Manifest Version**: 1.0
 **Location**: docs/VERSION_MANIFEST.md
 
