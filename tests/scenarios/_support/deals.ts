@@ -125,6 +125,14 @@ export async function seedGreenfieldDeal(
             tam_krw_m: 80000,
             cagr: 0.11,
             competitive: { concentration: "moderate", key_players: ["A사", "B사"] },
+            // DEC-20261215-06: S1 counts as completed only when the stored version is
+            // externally grounded (recorded reference or pool source with a URL).
+            primarySource: {
+              label: "E2E fixture source",
+              url: "https://example.com/e2e-fixture-source",
+              origin: "pool",
+              raw: { sizeB: 80, year: 2026, sourceType: "generic_web" },
+            },
           },
         }),
         actor,
