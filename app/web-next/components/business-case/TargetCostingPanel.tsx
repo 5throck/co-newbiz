@@ -92,7 +92,7 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {
     } catch (e) {
       setError(e instanceof Error ? e.message : t("failedToLoadTheTarget"));
     }
-  }, [projectId]);
+  }, [projectId, t]);
 
   useEffect(() => {
     load();

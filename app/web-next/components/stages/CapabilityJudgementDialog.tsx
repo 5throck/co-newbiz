@@ -196,7 +196,9 @@ export function CapabilityJudgementDialog({
       row.necessity ? (
         NECESSITY_LABEL[row.necessity]
       ) : (
-        <span key="necessity-unset" className="text-[color:var(--muted-fg)]">{NECESSITY_UNSET_LABEL}</span>
+        <span key="necessity-unset" className="text-[color:var(--muted-fg)]">
+          {NECESSITY_UNSET_LABEL}
+        </span>
       ),
     ],
     [tc("requiredLevel"), levelText(row.required_level)],
@@ -210,7 +212,15 @@ export function CapabilityJudgementDialog({
     [tc("heldEvidence"), levelText(row.held_evidence)],
   ];
   return createPortal(
-    <div className="modal-backdrop" onClick={onClose} role="presentation" onKeyDown={onKeyDown}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: modal backdrop closes on outside click; keyboard Escape is handled by onKeyDown
+    <div
+      className="modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      role="presentation"
+      onKeyDown={onKeyDown}
+    >
       <div
         ref={panelRef}
         className="modal-panel"
@@ -218,7 +228,6 @@ export function CapabilityJudgementDialog({
         aria-modal="true"
         aria-label={title}
         style={{ maxWidth: "44rem", width: "100%", overflowY: "auto" }}
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-head">
           <h2 style={{ fontSize: "0.95rem" }}>{title}</h2>
@@ -589,8 +598,8 @@ export function CapabilityJudgementDialog({
               <div className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1">
                 {t("existingDocumentation")}
                 <ul className="m-0 pl-4">
-                  {row.evidence.map((x, i) => (
-                    <li key={i}>{x}</li>
+                  {row.evidence.map((x) => (
+                    <li key={x}>{x}</li>
                   ))}
                 </ul>
               </div>

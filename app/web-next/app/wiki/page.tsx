@@ -60,7 +60,7 @@ export function WikiIndexView() {
       .get<WikiPageData>("/api/wiki/Home")
       .then((r) => setHome(r.data))
       .catch(() => setHome(null)); // Home 미존재는 인덱스 목록만으로도 화면이 성립한다
-  }, []);
+  }, [tc]);
 
   return (
     <main>

@@ -119,7 +119,7 @@ export function WikiPageView() {
         if (err instanceof ApiError && err.status === 404) setMissing(true);
         else setError(err instanceof Error ? err.message : tc("errors.loadFailed"));
       });
-  }, [slug]);
+  }, [slug, tc]);
 
   return (
     <main>
