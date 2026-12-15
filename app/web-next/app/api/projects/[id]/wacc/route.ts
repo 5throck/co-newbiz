@@ -46,7 +46,7 @@ async function analysisScope(
   const targetId = new URL(request.url).searchParams.get("target_id") ?? undefined;
   if (!targetId) return {};
   const target = listProjectAnalysisTargets(db, projectId).find((t) => t.targetId === targetId);
-  if (!target || !target.companyId) {
+  if (!target?.companyId) {
     throw new Error(`target_id '${targetId}' is not a shortlisted target with a resolvable company.`);
   }
   return { subjectCompanyId: target.companyId, targetId };
@@ -267,11 +267,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     target_id?: unknown;
   } | null;
   const wacc = parseRate(body?.wacc);
-  const hasTarget = typeof body?.target_id === "string" && body.target_id.trim() !== "";
+  const targetIdValue = typeof body?.target_id === "string" ? body.target_id.trim() : "";
+  const hasTarget = targetIdValue !== "";
   let scope: WaccScope = {};
   if (hasTarget) {
-    const target = listProjectAnalysisTargets(getDb(), id).find((t) => t.targetId === String(body!.target_id).trim());
-    if (!target || !target.companyId) {
+    const target = listProjectAnalysisTargets(getDb(), id).find((t) => t.targetId === targetIdValue);
+    if (!target?.companyId) {
       return badRequest("invalid_request", "target_id must be a shortlisted target (a company that can be analyzed).");
     }
     scope = { subjectCompanyId: target.companyId };

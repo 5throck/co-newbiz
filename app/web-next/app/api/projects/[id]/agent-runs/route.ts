@@ -1,8 +1,6 @@
 import { getDb } from "../../../../../../../db/client.ts";
-import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
-import { ulid } from "../../../../../../../db/lib/ulid.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
-import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { llmUsageRollup } from "../../../../../lib/llm-rollup.ts";
 

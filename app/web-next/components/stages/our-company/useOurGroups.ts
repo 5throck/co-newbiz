@@ -145,7 +145,8 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
           `/api/our-company/members/${openMember}/profile`,
         );
         if (r.data.status === "completed" && r.data.profile) {
-          setProfiles((prev) => ({ ...prev, [openMember]: r.data.profile! }));
+          const profile = r.data.profile;
+          setProfiles((prev) => ({ ...prev, [openMember]: profile }));
           loadGroup(selectedGroup.group.id);
         } else if (r.data.status === "failed") {
           // 파이프라인이 죽으면 version이 생기지 않는다 — 실패를 보고하지 않으면 "분석 중..."에 영구 머문다.
@@ -363,16 +364,17 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
     try {
       await start();
     } catch (err) {
+      let finalErr: unknown = err;
       if (err instanceof ApiError && err.code === "invalid_response") {
         try {
           await new Promise((resolve) => setTimeout(resolve, 800));
           await start();
           return;
         } catch (retryErr) {
-          err = retryErr;
+          finalErr = retryErr;
         }
       }
-      setError(err instanceof Error ? err.message : tc("analysisStartFailed"));
+      setError(finalErr instanceof Error ? finalErr.message : tc("analysisStartFailed"));
       // 시작 실패 시 loading 상태를 지우지 않으면 버튼이 "분석 중..."에 영구 머문다.
       setProfiles((prev) => {
         const n = { ...prev };
@@ -390,8 +392,9 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
         versions?: Array<{ version_no: number; source_ref: string | null; created_by: string; created_at: string }>;
         status: string;
       }>(`/api/our-company/members/${memberId}/profile`);
-      if (r.data.versions) setProfileVersions((prev) => ({ ...prev, [memberId]: r.data.versions! }));
-      if (r.data.profile) setProfiles((prev) => ({ ...prev, [memberId]: r.data.profile! }));
+      const { versions, profile } = r.data;
+      if (versions) setProfileVersions((prev) => ({ ...prev, [memberId]: versions }));
+      if (profile) setProfiles((prev) => ({ ...prev, [memberId]: profile }));
       else
         setProfiles((prev) => {
           const n = { ...prev };
@@ -414,8 +417,9 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
         profile: Profile | null;
         versions?: Array<{ version_no: number; source_ref: string | null; created_by: string; created_at: string }>;
       }>(`/api/our-company/members/${memberId}/profile`);
-      if (r.data.profile) setProfiles((prev) => ({ ...prev, [memberId]: r.data.profile! }));
-      if (r.data.versions) setProfileVersions((prev) => ({ ...prev, [memberId]: r.data.versions! }));
+      const { profile, versions } = r.data;
+      if (profile) setProfiles((prev) => ({ ...prev, [memberId]: profile }));
+      if (versions) setProfileVersions((prev) => ({ ...prev, [memberId]: versions }));
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : t("failedToUpdateTheProfile"));
@@ -445,7 +449,7 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
     setS1Requests((prev) => ({ ...prev, [industry]: { status: "creating" } }));
     setError(null);
     try {
-      const r = await api.post<{ analysis_id: string; reused: boolean }>("/api/market-overview/analyses", {
+      await api.post<{ analysis_id: string; reused: boolean }>("/api/market-overview/analyses", {
         name_ko: industry,
       });
       const industryId = await api

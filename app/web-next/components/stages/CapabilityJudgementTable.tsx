@@ -5,7 +5,7 @@
 // 판정 요약 (one sentence from the S5 judgement) | 확정 | 작업. Filter tabs (처리할 것 / 전체) sit above.
 // On S5 the 판정 button opens CapabilityJudgementDialog, which writes to the page draft state; S8 has no
 // dialog, only an "S5에서 판정" link. AI output is never a decision: confirming is a separate human act.
-import { TranslatorFn } from "../../i18n/config.ts";
+import type { TranslatorFn } from "../../i18n/config.ts";
 import { useState } from "react";
 import { ColGroup } from "../ui.tsx";
 import { ClampedText } from "./ClampedText.tsx";
@@ -365,7 +365,6 @@ export function CapabilityJudgementTable({
                         const s9Tip = v
                           ? t("evidenceP1P2P3Judgement", { p1: v.note || "—", p2: v.by, p3: v.at.slice(0, 10) })
                           : "";
-                        const s5s7Empty = !sentence && !r.confirmed_at && !r.stale && !r.grade;
                         return (
                           <>
                             {v && cov && (

@@ -1,7 +1,6 @@
 "use client";
 
 // Split from components/stages/SynergyStage.tsx (Wave U-3 decomposition); behavior unchanged.
-import { useChartTheme } from "../../../lib/echarts-theme.ts";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../../lib/auth-client.tsx";
 import { canWriteBusiness } from "../../../lib/project-write-access.ts";
@@ -25,7 +24,6 @@ export function useSynergyResult({ analysis, tab, onTab, onBack, onRerun, onRefr
   const latest = analysis.versions?.[0] ?? null;
   const p = latest?.payload ?? null;
   const inProgress = analysis.status === "in_progress";
-  const ct = useChartTheme(); // 리포트 차트 테마 — 훅은 컴포넌트 최상위에서 1회
   const analysisDate = latest?.created_at?.slice(0, 10) ?? analysis.created_at.slice(0, 10);
   const router = useRouter();
   const { me } = useAuth();

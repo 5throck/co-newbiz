@@ -43,7 +43,6 @@ const KILL_DECISION = "kill_with_learning_captured";
 // grandfathering predicate (decided_at < 2026-10-02 keeps the old
 // rationale-only contract) lives in the S12 completion predicate
 // (PROJECT_STAGE_COMPLETION.S12) for pre-migration ledger rows.
-const ADR_0151_MIGRATION_DATE = "2026-10-02";
 // ADR-0150 criteria 3-5 — each transition's dedicated record column. The
 // route requires it non-empty at write time (per-decision CHECK-style
 // enforcement; migration-level CHECKs are not expressible in SQLite),

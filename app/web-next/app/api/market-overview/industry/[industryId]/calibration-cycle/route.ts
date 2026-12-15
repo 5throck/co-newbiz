@@ -2,7 +2,7 @@
 // 작업 제출까지를 하나의 진입점으로 (design §5 3단계, 경계 #2: 수용은 사람,
 // 계층은 실행만). 워커(job-worker)가 작업을 소화한다.
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
-import { badRequest, fail, notFound, ok } from "../../../../../../lib/envelope.ts";
+import { fail, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { submitJob } from "../../../../../../lib/execution-jobs.ts";
 import { decideCalibrationDriver } from "../../../../../../lib/market-calibration.ts";

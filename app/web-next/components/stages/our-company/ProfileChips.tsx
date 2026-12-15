@@ -39,14 +39,16 @@ export function DegradedChip({
 export function ProfileChips({ profile }: { profile: Profile | "loading" | undefined }) {
   const tc = useTranslations("common");
   if (!profile || profile === "loading") return null;
+  const webResearchCount = profile.dataSources?.webResearchCount ?? 0;
+  const degraded = profile.degraded;
   return (
     <span className="flex items-center gap-1">
       {profile.dataSources?.dart && (
         <span className="status-chip status-green">DART {profile.dataSources.dartYear ?? ""}</span>
       )}
-      {(profile.dataSources?.webResearchCount ?? 0) > 0 && (
+      {webResearchCount > 0 && (
         <span className="status-chip status-in-progress">
-          {tc("externalResearch")} {profile.dataSources!.webResearchCount}
+          {tc("externalResearch")} {webResearchCount}
           {tc("countUnit")}
         </span>
       )}
@@ -54,8 +56,8 @@ export function ProfileChips({ profile }: { profile: Profile | "loading" | undef
         <span className="status-chip status-in-progress">{tc("headlessSearchChip")}</span>
       )}
       {hasAnalystEvidence(profile) && <AnalystEvidenceChip />}
-      {showDegradedChip(profile) && (
-        <DegradedChip degraded={profile.degraded!} dartGrounded={profile.dataSources?.dart === true} />
+      {degraded && showDegradedChip(profile) && (
+        <DegradedChip degraded={degraded} dartGrounded={profile.dataSources?.dart === true} />
       )}
     </span>
   );

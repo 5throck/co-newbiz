@@ -43,7 +43,8 @@ export function InboxList({
     e.preventDefault();
     const next = rows[Math.min(rows.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)))];
     next.focus();
-    onSelect(next.dataset.itemId!);
+    const itemId = next.dataset.itemId;
+    if (itemId) onSelect(itemId);
   }
 
   return (

@@ -43,7 +43,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (regenerate) {
     const scopePre = scopeOrResponse(id, body?.target_id);
     if ("response" in scopePre) return scopePre.response;
-    const del = getDb().run(
+    getDb().run(
       scopePre.targetId === null
         ? "DELETE FROM project_checklist_item_custom WHERE project_id = ? AND status = 'proposed' AND target_id IS NULL"
         : "DELETE FROM project_checklist_item_custom WHERE project_id = ? AND status = 'proposed' AND target_id = ?",

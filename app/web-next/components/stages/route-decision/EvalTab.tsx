@@ -70,10 +70,10 @@ export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selec
                         <span className="status-chip status-not-started">{t("holdingRate")} <strong className="ml-1">{formatPct(advisory.capabilityGap.coveragePct, { unit: "percent" })}</strong></span>
                       )}
                     </div>
-                    {(advisory.capabilityGap.largeGapRows?.length ?? 0) > 0 && (
+                    {advisory.capabilityGap.largeGapRows && advisory.capabilityGap.largeGapRows.length > 0 && (
                       <p className="text-[length:var(--fs-caption)] mb-0">
                         <span className="status-chip status-red"><span aria-hidden="true">▲</span> {t("largeGapCaution")}</span>{" "}
-                        {advisory.capabilityGap.largeGapRows!.map((r) => r.capability).join(", ")}
+                        {advisory.capabilityGap.largeGapRows.map((r) => r.capability).join(", ")}
                         <span className="text-[color:var(--muted-fg)]"> {t("partialOrNoHoldingAmong")}</span>
                       </p>
                     )}

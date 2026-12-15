@@ -27,11 +27,13 @@ export async function POST(request: Request) {
     retention_months?: number;
     action?: string;
   } | null;
+  const retentionMonths = body?.retention_months;
   if (
     !body?.table_key?.trim() ||
     !body?.basis?.trim() ||
-    !Number.isInteger(body?.retention_months) ||
-    body.retention_months! < 0
+    typeof retentionMonths !== "number" ||
+    !Number.isInteger(retentionMonths) ||
+    retentionMonths < 0
   ) {
     return badRequest("invalid_request", "table_key, basis and a non-negative integer retention_months are required.");
   }
@@ -48,7 +50,7 @@ export async function POST(request: Request) {
        basis = excluded.basis,
        retention_months = excluded.retention_months,
        action = excluded.action`,
-    [body.table_key.trim(), body.basis.trim(), body.retention_months!, action],
+    [body.table_key.trim(), body.basis.trim(), retentionMonths, action],
   );
   appendAudit(db, {
     actor: auth.auth.userId,

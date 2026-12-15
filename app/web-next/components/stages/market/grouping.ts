@@ -3,7 +3,6 @@
 // No "use client", no framework imports — data in, data out.
 import type { IndustryRow, IndustryLink } from "./types.ts";
 import { KO_DATA, isDownstreamRelation } from "../../../lib/ko-data-values.ts";
-import { useTranslations } from "next-intl";
 
 export interface IndustryGroup {
   ind: IndustryRow;

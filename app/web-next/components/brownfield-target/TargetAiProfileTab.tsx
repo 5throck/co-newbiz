@@ -12,6 +12,7 @@ export function TargetAiProfileTab({ ctx, t }: { ctx: TargetDetailViewState; t: 
   const tr = useTranslations("components.brownfieldTarget.aiProfileTab");
   const tc = useTranslations("common");
   const { profileTab, companyId, companyProfile, setProfileTab } = ctx;
+  const webResearchCount = companyProfile?.profile?.dataSources?.webResearchCount ?? 0;
   return (
     <>
       {profileTab === "aiprofile" && (
@@ -46,9 +47,9 @@ export function TargetAiProfileTab({ ctx, t }: { ctx: TargetDetailViewState; t: 
                     DART {companyProfile.profile.dataSources.dartYear ?? ""}
                   </span>
                 )}
-                {(companyProfile.profile?.dataSources?.webResearchCount ?? 0) > 0 && (
+                {webResearchCount > 0 && (
                   <span className="status-chip status-in-progress">
-                    {tr("externalResearchCount", { p1: companyProfile.profile!.dataSources.webResearchCount })}
+                    {tr("externalResearchCount", { p1: webResearchCount })}
                   </span>
                 )}
                 {companyProfile.profile?.dataSources?.webResearchPlaywright && (

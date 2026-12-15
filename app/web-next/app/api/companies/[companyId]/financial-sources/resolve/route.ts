@@ -15,7 +15,6 @@ import { resolveCompanyIdentifier, normalizeCik } from "../../../../../../lib/ov
 import {
   applyResolutionDecision,
   listResolutionAttempts,
-  lookupSourceByCode,
 } from "../../../../../../../../db/repositories/overseas-financial.repository.ts";
 import {
   getCompanyHintsRow,

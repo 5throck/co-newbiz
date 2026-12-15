@@ -121,9 +121,11 @@ export function ProfileSummaryPanel({ ctx }: { ctx: OurCompanyStageState }) {
           if (withProfiles.length < 2) return null;
           const pairs: Array<{ a: string; b: string; shared: string[]; score: number }> = [];
           for (let i = 0; i < withProfiles.length; i++) {
+            const pa = withProfiles[i].profile;
+            if (!pa) continue;
             for (let j = i + 1; j < withProfiles.length; j++) {
-              const pa = withProfiles[i].profile!;
-              const pb = withProfiles[j].profile!;
+              const pb = withProfiles[j].profile;
+              if (!pb) continue;
               const ea = new Set(pa.industryExposure ?? []);
               const eb = new Set(pb.industryExposure ?? []);
               const shared = [...ea].filter((x) => eb.has(x));

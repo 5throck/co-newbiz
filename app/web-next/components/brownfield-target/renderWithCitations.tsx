@@ -1,7 +1,7 @@
 "use client";
 
 // Split from app/brownfield/targets/[targetId]/page.tsx (Wave U-3 decomposition); behavior unchanged.
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 // ── 외부 검색 근거의 [n] 인용 마커를 출처 링크로 바꿔 렌더링한다 ──
 // 프로파일 파이프라인(Step 3·4)이 웹 리서치 근거에 붙이는 출처 번호(예:

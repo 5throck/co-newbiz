@@ -148,8 +148,12 @@ export default function CompanyFinancialsPage() {
   const years = view?.analysis.years ?? [];
   const byAccountYear = new Map<string, Map<string, number>>();
   for (const r of view?.financials ?? []) {
-    if (!byAccountYear.has(r.account_name)) byAccountYear.set(r.account_name, new Map());
-    byAccountYear.get(r.account_name)!.set(String(r.fiscal_year), r.value);
+    let yearMap = byAccountYear.get(r.account_name);
+    if (!yearMap) {
+      yearMap = new Map();
+      byAccountYear.set(r.account_name, yearMap);
+    }
+    yearMap.set(String(r.fiscal_year), r.value);
   }
   const accounts = ACCOUNT_ORDER.filter((a) => byAccountYear.has(a));
 

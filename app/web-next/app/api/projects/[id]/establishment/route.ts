@@ -118,7 +118,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (body?.mode != null && !(ESTABLISHMENT_MODES as readonly string[]).includes(body.mode)) {
     return badRequest("invalid_request", `mode must be one of: ${ESTABLISHMENT_MODES.join(" | ")} (ADR-0167).`);
   }
-  const hasAssignee = !!body && Object.prototype.hasOwnProperty.call(body, "assignee_user_id");
+  const hasAssignee = !!body && Object.hasOwn(body, "assignee_user_id");
   if (hasAssignee && body?.assignee_user_id != null && typeof body.assignee_user_id !== "string") {
     return badRequest("invalid_request", "assignee_user_id must be a string or null.");
   }

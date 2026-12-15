@@ -61,10 +61,6 @@ const NA_REASON_KEY: Record<string, string> = {
   no_live_binding: "naReasonNoBinding",
   industry_unresolved: "naReasonUnresolved",
 };
-const NA_REASON_FALLBACK_KEY: Record<string, string> = {
-  no_pinned_industry: "naReasonNoPinned",
-  no_live_binding: "naReasonNoBinding",
-};
 const TIER_LABEL_KEY: Record<OverlapGroup["tier"], string> = { exact: "tierExact", name_prefix: "tierNamePrefix" };
 const TIER_CLASS: Record<OverlapGroup["tier"], string> = {
   exact: "status-chip status-unknown",

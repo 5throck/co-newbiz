@@ -3,7 +3,7 @@
 // the previous active target-less greenfield_cost models are ARCHIVED (never deleted) in the
 // same transaction. Existing cases are not recalculated; bc.investment_basis is never changed.
 // Analyst+, deny-by-default visibility, Green Field only; agent principals are rejected (boundary #2).
-import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
+import { authenticate, requireBusinessActor, type AuthContext } from "../../../../../../lib/auth.ts";
 import { currentPrincipal } from "../../../../../../lib/mcp/principal-context.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { fail, forbidden, notFound, ok } from "../../../../../../lib/envelope.ts";
@@ -14,7 +14,10 @@ import {
   S5ReimportError,
 } from "../../../../../../../../db/repositories/s5-cost-import.ts";
 
-async function guard(request: Request, params: Promise<{ id: string }>) {
+async function guard(
+  request: Request,
+  params: Promise<{ id: string }>,
+): Promise<{ response: Response } | { ctx: AuthContext; id: string }> {
   const auth = authenticate(request);
   if (!auth.ok) return { response: auth.response };
   const ctx = auth.auth;
@@ -51,7 +54,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const g = await guard(request, params);
   if ("response" in g) return g.response;
   try {
-    const result = applyS5Reimport(getDb(), g.id, g.ctx!.userId);
+    const result = applyS5Reimport(getDb(), g.id, g.ctx.userId);
     return ok(result, 200, { imported: result.imported, archived: result.archived_model_ids.length });
   } catch (e) {
     return errorResponse(e);

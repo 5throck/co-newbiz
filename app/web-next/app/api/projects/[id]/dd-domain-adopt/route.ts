@@ -7,7 +7,7 @@
 import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
-import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { ddDomainAdoption, writeDdDomainAdoption } from "../../../../../lib/dd-checklist-tailor.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 

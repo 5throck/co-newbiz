@@ -7,7 +7,6 @@ import { appendAudit, requireInsiderIfMnpi } from "../../../../../../../../../db
 import {
   closeCondition,
   ConditionError,
-  getCondition,
   type ConditionRow,
 } from "../../../../../../../../../db/repositories/condition-precedent.repository.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../../lib/auth.ts";

@@ -1,6 +1,6 @@
 // Split from components/stages/BrownfieldStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import { SCREENING_VERDICT_KO, normalizeVerdict } from "../../../lib/brownfield-precheck.ts";
-import { TranslatorFn } from "../../../i18n/config.ts";
+import type { TranslatorFn } from "../../../i18n/config.ts";
 import type { TargetRow, ChecklistItem, PrecheckDraftItem } from "./types.ts";
 
 // 사전 검토(대상 사전 검토 체크리스트) 판정 척도 — 5단 세분화(2026-09-16). 정의·

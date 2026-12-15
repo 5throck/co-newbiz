@@ -20,7 +20,6 @@ import {
   ACQUISITION_EV_REVENUE_BAND,
   resolveConfirmedEvBand,
   validateEvBandInput,
-  EvBandValidationError,
 } from "../../../../../../../lib/business-case-generator.ts";
 import { caseInputsForTarget, listShortlistSubjects } from "../../../../../../../lib/business-case-generator.ts";
 

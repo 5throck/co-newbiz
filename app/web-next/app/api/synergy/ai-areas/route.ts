@@ -36,9 +36,8 @@ export async function POST(request: Request) {
   const subjectBlock = subject ? subjectMarketPromptBlock(subject) : "(진입시장 미확정 — S2 산정 대기 중)";
   const brief =
     typeof body?.market_brief === "string" && body.market_brief.trim() ? body.market_brief.trim().slice(0, 2000) : null;
-  const exclude = Array.isArray(body?.exclude)
-    ? (body!.exclude as unknown[]).filter((a): a is string => typeof a === "string")
-    : [];
+  const rawExclude = body?.exclude;
+  const exclude = Array.isArray(rawExclude) ? rawExclude.filter((a): a is string => typeof a === "string") : [];
 
   if (!isLlmConfigured()) {
     return ok({

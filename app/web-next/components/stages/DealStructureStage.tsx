@@ -6,7 +6,7 @@
 // 탭 상태는 독립 페이지에서 URL ?tab= 동기, embedded(deals 탭) 모드에서는 내부 상태로
 // 유지한다 — router로 프로젝트 페이지를 건드리지 않는다.
 
-import { TranslatorFn, resolveLabels } from "../../i18n/config.ts";
+import { type TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KO_DATA } from "../../lib/ko-data-values.ts";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -19,7 +19,7 @@ import { StageFrame } from "../StageFrame.tsx";
 import { PrimaryAction, useToast } from "../ui.tsx";
 import { TabNav } from "../TabNav.tsx";
 import { KO_GF_FUNDING_SOURCE_PRESETS, KO_GF_FUNDING_USE_PRESETS } from "../../lib/ko-data-values.ts";
-import { GF_JV_STAKE_KEY, GF_VEHICLE_KEY, GF_HEADING_KEY, RECORD_KEY as RECORD_KEY_MAP } from "../../lib/label-keys.ts";
+import { GF_JV_STAKE_KEY, GF_VEHICLE_KEY, RECORD_KEY as RECORD_KEY_MAP } from "../../lib/label-keys.ts";
 import {
   balanceView,
   buildHypothesisPayload,
@@ -147,7 +147,7 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlSync = !embedded;
-  const [localTab, setLocalTab] = useState("scenarios");
+  const [, setLocalTab] = useState("scenarios");
   const tabParam = urlSync ? searchParams.get("tab") : null;
   const tab = tabParam === "reco" || tabParam === "financing" || tabParam === "capex" ? tabParam : "hypotheses";
   const setTab = (key: string) => {

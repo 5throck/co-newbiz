@@ -24,7 +24,7 @@ import {
   MARKET_ATTRACTIVENESS_CURVE,
   SYNERGY_FACTOR_WEIGHTS,
 } from "../../../lib/scoring-weights.ts";
-import { TranslatorFn } from "../../../i18n/config.ts";
+import type { TranslatorFn } from "../../../i18n/config.ts";
 import { formatPct } from "../../../lib/format.ts";
 import { useTranslations } from "next-intl";
 

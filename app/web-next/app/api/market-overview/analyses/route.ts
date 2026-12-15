@@ -6,7 +6,7 @@ import { ulid } from "../../../../../../db/lib/ulid.ts";
 import { appendAudit } from "../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../lib/auth.ts";
 import { badRequest, fail, ok } from "../../../../lib/envelope.ts";
-import { runSizingPipeline, releaseQueueNext, resolveQueueRoot } from "../../../../lib/market-sizing-pipeline.ts";
+import { runSizingPipeline, resolveQueueRoot } from "../../../../lib/market-sizing-pipeline.ts";
 import { parseKsicInput } from "../../../../lib/ksic.ts";
 import { stripCitationMarkers } from "../../../../lib/value-chain-proposals.ts";
 import { parseMarketGeographyInput } from "../../../../lib/market-geography.ts";

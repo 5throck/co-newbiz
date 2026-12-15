@@ -12,7 +12,7 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { computeTrackAdvisory, type TrackAdvisory } from "../../../../../lib/track-advisory.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
-import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { notSelectedResponse } from "../../../../../lib/selected-guard.ts";
 import { completeOrFallback, isLlmConfigured } from "../../../../../lib/llm.ts";
 import { route } from "../../../../../lib/route.ts";

@@ -16,7 +16,7 @@
 //   - <DealEntryMarketStrip routeId>: the deals stage shell — resolves the
 //     deal's source opportunity first (a promoted project id resolves through
 //     useDealOpportunityId, the same resolver the S3 body uses).
-import { TranslatorFn, resolveLabels } from "../i18n/config.ts";
+import { type TranslatorFn, resolveLabels } from "../i18n/config.ts";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -71,7 +71,7 @@ function anchorUnitOf(unitBasis: string | null | undefined): { currency: string;
 // ADR-0181: record-level verdict vocabulary (compareAnchorScope) — ok /
 // mismatch / unknown. The former exact/partial/none map belonged to the
 // superseded per-step grading.
-const SCOPE_CHIP = (tr: TranslatorFn): Record<string, { label: string; cls: string }> => ({
+const SCOPE_CHIP = (): Record<string, { label: string; cls: string }> => ({
   ok: { label: "components.entryMarketContext.strip.scopeMatch", cls: "status-chip status-info" },
   mismatch: { label: "components.entryMarketContext.strip.scopeMismatch", cls: "status-chip status-warn" },
   unknown: { label: "components.entryMarketContext.strip.scopeUnverified", cls: "status-chip status-not-started" },
@@ -126,7 +126,7 @@ export function EntryMarketContextStrip({ opportunityId }: { opportunityId: stri
   if (!flow) return null; // loading
 
   const unit = unitLabel(flow?.scope_unit_basis ?? null, t, tr);
-  const scopeChip = flow?.scope_flag ? (SCOPE_CHIP(tr)[flow.scope_flag.status] ?? SCOPE_CHIP(tr).unknown) : null;
+  const scopeChip = flow?.scope_flag ? (SCOPE_CHIP()[flow.scope_flag.status] ?? SCOPE_CHIP().unknown) : null;
   const derived = flow?.computed?.entry_market_krw_m;
   const anchor = flow?.computed?.anchor_value_krw_m ?? flow?.reference?.anchor_value_krw_m ?? null;
   // ADR-0181 slice 3 + amendment — 개산 (KRW conversion at the reference rate
@@ -163,16 +163,16 @@ export function EntryMarketContextStrip({ opportunityId }: { opportunityId: stri
               })
             : ""}
         </span>
-      ) : krwValue != null ? (
+      ) : krwValue != null && fxRow && derived != null ? (
         <>
           <strong>
             {fmt(krwValue)} {tc("krwMillionPerYear")}
           </strong>
           {t("estimateP1P2PerCurrency", {
             p1: anchorCcy ?? "",
-            p2: fmt(fxRow!.rate),
+            p2: fmt(fxRow.rate),
             p3: scale > 1 ? ` ×${fmt(scale)}` : "",
-            p4: fmt(derived!),
+            p4: fmt(derived),
             p5: unit ? ` ${unit}` : "",
             p6: fmt(flow?.computed?.factor_product ?? 1),
             p7: flow?.derivation.steps.length,

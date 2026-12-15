@@ -11,7 +11,7 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { resolveTrack } from "../../../../../lib/project-track.ts";
-import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { badRequest, fail, notFound, ok } from "../../../../../lib/envelope.ts";
 import { parseGapRegister } from "../../../../../lib/capability-gap.ts";
 import {
   mergeCapabilityDdVerdicts,

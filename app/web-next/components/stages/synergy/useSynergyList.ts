@@ -33,8 +33,6 @@ export function useSynergyList({
   const [selected, setSelected] = useState<SynergyAnalysis | null>(null);
   const [detail, setDetail] = useState<SynergyAnalysis | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [companyName, setCompanyName] = useState("");
-  const [corpCode, setCorpCode] = useState("");
   // 새 분석 폼 — 대상(그룹/계열사 레지스트리) + 기회 연결 (ADR-0090)
   const [showNewForm, setShowNewForm] = useState(false);
   const [targets, setTargets] = useState<
@@ -52,8 +50,8 @@ export function useSynergyList({
   const dealScoped = !!embedded && (!!opportunityId || !!noSourceOpportunity);
   const [scope, setScope] = useState<"deal" | "all">("deal");
   const listUrl =
-    dealScoped && scope === "deal"
-      ? `/api/synergy/analyses?opportunityId=${encodeURIComponent(opportunityId!)}`
+    dealScoped && scope === "deal" && opportunityId
+      ? `/api/synergy/analyses?opportunityId=${encodeURIComponent(opportunityId)}`
       : "/api/synergy/analyses";
 
   const urlSync = !analysisId && !embedded;

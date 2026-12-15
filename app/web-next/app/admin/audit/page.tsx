@@ -3,7 +3,5 @@
 import { AdminConsole } from "../../../components/admin/AdminConsole.tsx";
 
 export default function AdminAuditLogPage() {
-  {
-    return <AdminConsole section="audit" />;
-  }
+  return <AdminConsole section="audit" />;
 }

@@ -231,8 +231,8 @@ export function countAxisMax(maxStacked: number): number {
   if (m === 0) return 1;
   // 목표 틱 간격(≈ m/5) 이상의 최소 사다리 값 — 정수 하한 1(호출 수는 셈).
   const pow = 10 ** Math.floor(Math.log10(m / 5));
-  const ladder = [1, 2, 5, 10].map((k) => k * pow);
-  let step = Math.max(1, ladder.find((s) => s >= m / 5) ?? ladder[3]!);
+  const ladder = [1 * pow, 2 * pow, 5 * pow, 10 * pow] as const;
+  let step = Math.max(1, ladder.find((s) => s >= m / 5) ?? ladder[3]);
   let n = Math.ceil((m * 1.15) / step) * step;
   if (n > m * 1.5) {
     // 사다리 갭(예: 5→10배)에서 올림 폭이 커져 여유가 과해지면 한 단계 가는

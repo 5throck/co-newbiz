@@ -1,5 +1,4 @@
 import { type TranslatorFn, resolveLabels } from "../../../i18n/config.ts";
-import { useTranslations } from "next-intl";
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 //
 // Percentages on this surface never use an inline toFixed: they go through

@@ -18,12 +18,7 @@ import {
   type GapResolution,
 } from "../../lib/capability-gap.ts";
 import type { AttainabilityRowView } from "../../lib/capability-attainability.ts";
-import {
-  CATEGORY_LABEL,
-  capabilityDefaultStartYear,
-  capabilityEndYearOf,
-  suggestCategory,
-} from "../../lib/capability-cost-lines.ts";
+import { CATEGORY_LABEL, capabilityDefaultStartYear, capabilityEndYearOf } from "../../lib/capability-cost-lines.ts";
 import { staleChipText } from "../../lib/capability-judgement-view.ts";
 import { legacyHoldersCaption } from "./CapabilityHeldDialog.tsx";
 import type { AiWiring, JudgementDraft } from "./CapabilityJudgementTable.tsx";
@@ -49,7 +44,6 @@ export const RATIONALE_MAX = 600; // mirrors the server cap in lib/capability-at
 const PREVIEW_LEN = 60;
 const levelText = (v: string) => (v.trim() === "" ? <span className="text-[color:var(--muted-fg)]">—</span> : v);
 
-const AI_CHIP_TEXT_KEY = "common.aiDraft";
 function AiChip({ field, fields }: { field: JudgementField; fields: JudgementField[] }) {
   const tc = useTranslations("common");
   if (!fields.includes(field)) return null;
@@ -214,7 +208,6 @@ export function CapabilityJudgementDialog({
   return createPortal(
     // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx (Esc/Tab handled by useModalFocus)
     <div className="modal-backdrop" onClick={onClose} role="presentation" onKeyDown={onKeyDown}>
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops propagation to the backdrop; keyboard handled on the backdrop */}
       <div
         ref={panelRef}
         className="modal-panel"

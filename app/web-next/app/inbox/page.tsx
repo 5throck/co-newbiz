@@ -198,12 +198,12 @@ export default function InboxPage() {
                   <strong>{ti("aiDraftLabel")}</strong> {ti("aiDraftNote")} {selected.aiDraft}
                 </p>
               )}
-              {showReview ? (
+              {showReview && selected.entityType && selected.dealId && selected.gate ? (
                 // The reviewer sees the three counts beside the single primary link, buckets expanded below.
                 <ReviewBuckets
-                  entityType={selected.entityType!}
-                  entityId={selected.dealId!}
-                  gates={[selected.gate!]}
+                  entityType={selected.entityType}
+                  entityId={selected.dealId}
+                  gates={[selected.gate]}
                   variant="expanded"
                   headerSlot={primaryLink}
                 />

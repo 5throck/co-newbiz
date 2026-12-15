@@ -64,7 +64,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ co
   } catch (err) {
     return fail(400, "INVALID_ISO_CODE", err instanceof Error ? err.message : "Update failed.");
   }
-  const afterRow = getCompanyHintsRow(db, companyId)!;
+  const afterRow = getCompanyHintsRow(db, companyId);
+  if (!afterRow) return fail(404, "NOT_FOUND", "Company not found.");
   const after = hintsFromRow(afterRow);
   appendAudit(db, {
     actor: auth.auth.userId,

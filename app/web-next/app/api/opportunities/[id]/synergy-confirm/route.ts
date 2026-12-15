@@ -5,7 +5,7 @@
 import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
-import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 
 const now = () => new Date().toISOString();
 
@@ -93,7 +93,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     [score, rationale ?? null, at, auth.auth.userId, id],
   );
   appendAudit(db, { actor: auth.auth.userId, action: "synergy_score.confirm", target: `${id}:${score}`, now: at });
-  return ok(state(getRow(db, id)!), 200);
+  const confirmed = getRow(db, id);
+  if (!confirmed) return notFound();
+  return ok(state(confirmed), 200);
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -116,5 +118,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     id,
   ]);
   appendAudit(db, { actor: auth.auth.userId, action: "synergy_score.retract", target: id, now: at });
-  return ok(state(getRow(db, id)!), 200);
+  const retracted = getRow(db, id);
+  if (!retracted) return notFound();
+  return ok(state(retracted), 200);
 }

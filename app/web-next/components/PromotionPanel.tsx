@@ -157,7 +157,7 @@ export function PromotionPanel({
     proc !== null && finalStageId !== null ? proc.stages.find((s) => s.id === finalStageId) : undefined;
   // 준비 여부는 서버 평가의 캐리어 스코프 마커 한 곳에서 판정한다 — 트랙 최종
   // 단계 완료 + 미승격을 로컬에서 다시 유추하지 않는다 (단계 상태 이중 해석 방지).
-  const ready = proc !== null && proc.carrierScopeFinished;
+  const ready = proc?.carrierScopeFinished;
   // 헤딩의 핸드오프 단계는 트랙에서 파생한다 (greenfield S5 → S8, brownfield S7 → S8).
   const handoff = promotionHandoffLabel(proc?.track ?? null);
   const baseHeading = headingName ? `${headingName} — 프로젝트로 추진` : "🚀 프로젝트로 추진";

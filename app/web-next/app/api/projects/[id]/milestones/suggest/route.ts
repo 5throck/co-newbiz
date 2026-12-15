@@ -8,7 +8,7 @@
 import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
-import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
+import { notFound, ok } from "../../../../../../lib/envelope.ts";
 import { MILESTONE_CATEGORIES, listMilestones, type MilestoneCategory } from "../../../../../../lib/milestones.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { completeOrFallback } from "../../../../../../lib/llm.ts";

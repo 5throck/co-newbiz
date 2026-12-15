@@ -8,7 +8,7 @@
 import { getDb } from "../../../../../../../../db/client.ts";
 import { startPipeline, advancePipeline, PipelineError } from "../../../../../../../../app/web-next/lib/pipeline.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
-import { badRequest, forbidden, notFound, ok } from "../../../../../../lib/envelope.ts";
+import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);

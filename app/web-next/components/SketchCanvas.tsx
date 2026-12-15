@@ -23,10 +23,6 @@ const ERRC_LABEL: Record<ErrcAction, string> = {
   create: "창조",
 };
 
-function Badge({ action }: { action: ErrcAction }) {
-  return <span className={`bms-mk bms-mk-${action}`}>{ERRC_LABEL[action]}</span>;
-}
-
 function Item({ item }: { item: SketchItem }) {
   if (!item.action) return <li>{item.text}</li>;
   return (
@@ -135,10 +131,10 @@ export function SketchCanvas({ sketch }: { sketch: Record<string, unknown> }) {
             </div>
           </div>
 
-          {(v2.marketEntry?.length ?? 0) > 0 && (
+          {v2.marketEntry && v2.marketEntry.length > 0 && (
             <div className="bms-entry">
               <span className="bms-entry-lbl">시장 진입</span>
-              {v2.marketEntry!.map((s, i) => (
+              {v2.marketEntry.map((s, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: read-only market-entry steps from the sketch report (never reordered or edited)
                 <span key={i} className="bms-entry-step">
                   {s}
@@ -175,11 +171,11 @@ export function SketchCanvas({ sketch }: { sketch: Record<string, unknown> }) {
         </ul>
       )}
 
-      {(v2?.keyRisks?.length ?? 0) > 0 && (
+      {v2?.keyRisks && v2.keyRisks.length > 0 && (
         <div className="bms-risks">
           <h4>핵심 리스크</h4>
           <ul>
-            {v2!.keyRisks!.map((r, i) => (
+            {v2.keyRisks.map((r, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: read-only risk list from the sketch report (free-text items may repeat; never reordered or edited)
               <li key={i}>{r}</li>
             ))}
