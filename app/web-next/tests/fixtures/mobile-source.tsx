@@ -1,9 +1,10 @@
-import React from "react";
 import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { SourceTooltip } from "../../components/SourceTooltip.tsx";
 
-createRoot(document.getElementById("root")!).render(
+const rootElement = document.getElementById("root");
+if (!rootElement) throw new Error("root element not found");
+createRoot(rootElement).render(
   <NextIntlClientProvider locale="ko" messages={{}}>
     <table>
       <tbody>

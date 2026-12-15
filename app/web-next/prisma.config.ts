@@ -3,7 +3,6 @@
 // was removed in Prisma 7; see the migration note this file's header
 // links to in schema.prisma).
 import { defineConfig } from "prisma/config";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { parseEnvValue } from "../../scripts/lib/env-value.ts";
 
 // Unified single-env layout (design 2026-11-13-env-single-source, amendment
@@ -30,9 +29,14 @@ if (!process.env.DATABASE_URL) {
   loadEnvFile(new URL("../../.env", import.meta.url));
 }
 
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) {
+  throw new Error("DATABASE_URL is not set — define it in the repo-root .env or the spawn environment.");
+}
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   datasource: {
-    url: process.env.DATABASE_URL!,
+    url: databaseUrl,
   },
 });

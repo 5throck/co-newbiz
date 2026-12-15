@@ -22,7 +22,7 @@ console.log(
   `프로브(삼성전자 직접 검색): ${meta.results.length > 0 ? `성공 — ${meta.results.map((r) => `${r.corp_name}/${r.corp_code}`).join(", ")}` : `실패(${meta.error ?? "무응답"})`}`,
 );
 
-const { readFileSync, existsSync, statSync } = await import("node:fs");
+const { readFileSync, existsSync } = await import("node:fs");
 const candidates = [
   join(ROOT, "db", "data", "dart-corpcode-cache.json"),
   join(process.cwd(), "db", "data", "dart-corpcode-cache.json"),
