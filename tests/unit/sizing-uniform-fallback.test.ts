@@ -29,6 +29,12 @@ const realCompleteOrFallback = realLlmSnapshot.completeOrFallback;
 const STEP3_MARK = "권역별 가중치와 세그먼트 믹스를 추정하세요";
 // Mutable stub — `step3Queue` answers successive step-3 calls in order (the retry
 // path needs a second reply), everything else reads `json`.
+const EXTRACTION_MARKER = "웹 발췌 정량 추출";
+const WEB_EXCERPT_SOURCE = {
+  title: "검증 웹 출처",
+  url: "https://example.com/verified-src",
+  snippet: "시장 규모 및 구성 검증 발췌",
+};
 const llmStub: {
   armed: boolean;
   json: Record<string, unknown>;
@@ -51,6 +57,33 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
     llmStub.prompts.push(text);
     if (llmStub.notJsonMarkers?.some((m) => text.includes(m))) {
       return Promise.resolve({ source: "llm" as const, text: "스텁 원문 — JSON 아님" });
+    }
+    if (text.includes(EXTRACTION_MARKER)) {
+      const sources = Array.isArray(llmStub.json.sources)
+        ? (llmStub.json.sources as Array<Record<string, unknown>>)
+        : [];
+      if (sources.length === 0) {
+        return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ items: [] }) });
+      }
+      const s = sources[0] ?? {};
+      return Promise.resolve({
+        source: "llm" as const,
+        text: JSON.stringify({
+          items: [
+            {
+              excerpt_index: 0,
+              url: WEB_EXCERPT_SOURCE.url,
+              source_label: typeof s.label === "string" ? s.label : "검증 웹 출처",
+              size_b: typeof s.estimate === "number" ? s.estimate : 12,
+              year: typeof s.year === "number" ? s.year : 2026,
+              ...(typeof s.cagr === "number" ? { cagr: s.cagr } : {}),
+              source_type: typeof s.source_type === "string" ? s.source_type : "trade_association",
+              market_geography: "global",
+              market_geography_evidence: "global market size",
+            },
+          ],
+        }),
+      });
     }
     if (text.includes(STEP3_MARK) && llmStub.step3Queue.length) {
       return Promise.resolve({ source: "llm" as const, text: JSON.stringify(llmStub.step3Queue.shift()) });
@@ -167,7 +200,7 @@ describe("runSizingPipeline — 사용 불가한 권역 배분은 멈춘다 (Ame
     llmStub.step3Queue.length = 0;
     llmStub.notJsonMarkers = undefined;
     llmStub.json = healthyCompletion();
-    setWebResearchOverrideForTests({ configured: false, sources: [] });
+    setWebResearchOverrideForTests({ configured: true, sources: [WEB_EXCERPT_SOURCE] });
   });
   afterAll(() => {
     llmStub.armed = false;
@@ -495,11 +528,22 @@ describe("GET /api/market-overview/analyses/[id] — uniformFallback 필드", ()
 
   test("실제 균등 페이로드는 버전에 서명이 실리고, 정상 비대칭 버전은 null이다", async () => {
     const aid = seedAnalysis("균등 서명 읽기 산업");
+    const groundingAnchor = {
+      sources: [
+        {
+          label: "검증 웹 출처",
+          estimate: 12,
+          sourceUrl: "https://example.com/verified-src",
+          evidenceClass: "verified",
+        },
+      ],
+      total: 12,
+    };
     insertVersion(aid, 1, {
       ...REAL_UNIFORM,
       baseline2026: {},
       cagrBase: {},
-      anchor: { sources: [], total: 12 },
+      anchor: groundingAnchor,
     });
     const asymmetric = {
       segments: REAL_UNIFORM.segments,
@@ -515,7 +559,7 @@ describe("GET /api/market-overview/analyses/[id] — uniformFallback 필드", ()
       })),
       baseline2026: {},
       cagrBase: {},
-      anchor: { sources: [], total: 12 },
+      anchor: groundingAnchor,
     };
     insertVersion(aid, 2, asymmetric);
     const res = await call(`/api/market-overview/analyses/${aid}`);
@@ -544,6 +588,7 @@ describe("GET /api/market-overview/analyses/[id] — uniformFallback 필드", ()
     const res = await call(`/api/market-overview/analyses/${aid}`);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { versions: Array<{ uniformFallback: unknown }> } };
-    expect(body.data.versions[0].uniformFallback).toBeNull();
+    // D-9 read guard hides unparseable/ungrounded payloads; the read must not 500.
+    expect(body.data.versions).toEqual([]);
   });
 });

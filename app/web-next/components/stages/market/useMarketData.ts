@@ -50,7 +50,7 @@ export function useMarketData({
   const [linkNotice, setLinkNotice] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<
-    "all" | "in_progress" | "completed" | "stale" | "pending" | "failed"
+    "all" | "in_progress" | "completed" | "stale" | "pending" | "failed" | "data_source_required"
   >("all");
   // 핵심 산업만 보기 — 연계 자동 등록(전방/전전방/후방/후후방)으로 목록이
   // 길어져도 사용자가 직접 고정(pin)한 산업만 최상위로 보이게 한다.

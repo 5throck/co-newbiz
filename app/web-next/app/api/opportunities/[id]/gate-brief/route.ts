@@ -16,13 +16,24 @@ import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope
 import { completeOrFallback, isLlmConfigured } from "../../../../../lib/llm.ts";
 import { route } from "../../../../../lib/route.ts";
 import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
-import { KILL_MANIFEST_ENTRY, briefKillEvaluation, killContextBlock, persistBriefRecord } from "../../../../../lib/gate-brief-integrity.ts";
+import {
+  KILL_MANIFEST_ENTRY,
+  briefKillEvaluation,
+  killContextBlock,
+  persistBriefRecord,
+} from "../../../../../lib/gate-brief-integrity.ts";
+import { resolveS1Reference, s1ReferenceSummary } from "../../../../../lib/s1-reference.ts";
 
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  { const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Gate-brief generation requires the analyst role or higher." }); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(ctx, "write", {
+      viewerMessage: "Gate-brief generation requires the analyst role or higher.",
+    });
+    if (denied) return denied;
+  }
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as { gate?: string } | null;
   const gate = body?.gate?.trim() ?? "";
@@ -34,10 +45,14 @@ export const POST = route(async (request: Request, { params }: { params: Promise
 
   // ADR-0186 D3: kill-criteria outcomes are evaluated (and, for a project gate, persisted) before the brief is composed.
   const killEval = briefKillEvaluation(db, { entityType: "opportunity", entityId: id, gate, actor: ctx.userId });
-  const manifest = killEval ? [...gateManifest("opportunity", gate)!, KILL_MANIFEST_ENTRY] : gateManifest("opportunity", gate)!;
+  const manifest = killEval
+    ? [...gateManifest("opportunity", gate)!, KILL_MANIFEST_ENTRY]
+    : gateManifest("opportunity", gate)!;
   const context = buildGateContext(db, "opportunity", id, gate) + (killEval ? killContextBlock(killEval.kill) : "");
+  // Design 2026-12-15 D-4: record the S1 reference the brief actually read.
+  const s1Reference = s1ReferenceSummary(resolveS1Reference(db, id, { purpose: "industry_market" }));
 
-  let brief;
+  let brief: ReturnType<typeof normalizeGateBrief>;
   let source: "llm" | "synthesis" = "synthesis";
   let provider: string | null = null;
   let note: string;
@@ -60,7 +75,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       const end = res.text.lastIndexOf("}");
       let raw: unknown = null;
       if (start !== -1 && end > start) {
-        try { raw = JSON.parse(res.text.slice(start, end + 1)) as unknown; } catch { raw = null; }
+        try {
+          raw = JSON.parse(res.text.slice(start, end + 1)) as unknown;
+        } catch {
+          raw = null;
+        }
       }
       if (raw) {
         brief = normalizeGateBrief(raw);
@@ -81,7 +100,35 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   }
 
   // ADR-0186 D9: the recommendation is stored beside the later human decision (brief_id travels with the decision).
-  const briefId = persistBriefRecord(db, { entityType: "opportunity", entityId: id, gate, actor: ctx.userId, brief, source, provider, evalRunId: killEval?.evalRunId ?? null });
-  appendAudit(db, { actor: ctx.userId, action: "gate_brief.generate", target: `${id}:${gate}:${source}`, now: new Date().toISOString() });
-  return ok({ source, provider, note, manifest, gate, brief, brief_id: briefId, kill: killEval?.kill ?? null }, 200);
+  const briefId = persistBriefRecord(db, {
+    entityType: "opportunity",
+    entityId: id,
+    gate,
+    actor: ctx.userId,
+    brief,
+    source,
+    provider,
+    evalRunId: killEval?.evalRunId ?? null,
+    s1Reference,
+  });
+  appendAudit(db, {
+    actor: ctx.userId,
+    action: "gate_brief.generate",
+    target: `${id}:${gate}:${source}`,
+    now: new Date().toISOString(),
+  });
+  return ok(
+    {
+      source,
+      provider,
+      note,
+      manifest,
+      gate,
+      brief,
+      brief_id: briefId,
+      kill: killEval?.kill ?? null,
+      s1_reference: s1Reference,
+    },
+    200,
+  );
 });

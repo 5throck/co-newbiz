@@ -48,6 +48,22 @@ function seedIndustry(industryId: string, name: string) {
   ]);
 }
 
+const GROUNDED_PRIMARY_SOURCE = {
+  label: "Verified web source",
+  url: "https://example.com/verified",
+  origin: "pool",
+  raw: { sizeB: 1, year: 2026, sourceType: "generic_web" },
+  toAnchor2026: { anchorTotal: 1, method: "same_year", factor: 1 },
+  rankKeys: {
+    recordedReference: 1,
+    consensusTier: 0,
+    periodDistance: 0,
+    definitionFit: "unassessable_small_pool",
+    publicationTier: 4,
+    identityOrder: 0,
+  },
+};
+
 function seedAnalysis(id: string, industryId: string, status: string, completedAt: string | null) {
   db.run(
     "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, completed_at) VALUES (?,?,?,?,?,?)",
@@ -56,7 +72,14 @@ function seedAnalysis(id: string, industryId: string, status: string, completedA
   if (completedAt) {
     db.run(
       "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
-      [`ver-${id}`, id, 1, json({}), ANALYST, completedAt],
+      [
+        `ver-${id}`,
+        id,
+        1,
+        json({ matrix: { anchor: { total: 1, sources: [] }, primarySource: GROUNDED_PRIMARY_SOURCE } }),
+        ANALYST,
+        completedAt,
+      ],
     );
   }
 }
@@ -136,7 +159,7 @@ describe("insights calibration.accepted_drivers (design 2026-11-13-s2-driver-lin
     );
     db.run(
       "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
-      [`ver-${id}`, id, 1, json({ matrix: { calibration } }), ANALYST, NOW],
+      [`ver-${id}`, id, 1, json({ matrix: { calibration, primarySource: GROUNDED_PRIMARY_SOURCE } }), ANALYST, NOW],
     );
   }
   function seedDriverRow(

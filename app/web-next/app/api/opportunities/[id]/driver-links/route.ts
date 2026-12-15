@@ -97,7 +97,7 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
       `SELECT c.id, c.industry_id, c.driver, c.direction, c.impact_pct, c.rationale,
               c.status, c.decided_by, c.decided_at, v.version_no
        FROM industry_driver_calibration c
-       LEFT JOIN market_sizing_version v ON v.id = c.version_id
+       LEFT JOIN market_sizing_version v ON v.id = c.version_id AND v.invalidated_at IS NULL
        WHERE c.id = ?`,
     )
     .get(input.driver_row_id) as

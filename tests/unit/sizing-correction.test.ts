@@ -91,6 +91,12 @@ const call = (path: string, method: string, body?: unknown, as: "analyst" | "vie
 const baseMatrix = (): Record<string, unknown> => ({
   industryLabel: "correction-base",
   provenance: "llm-estimate",
+  primarySource: {
+    label: "Verified web source",
+    url: "https://example.com/verified",
+    origin: "pool",
+    raw: { sizeB: 4, year: 2026, sourceType: "generic_web" },
+  },
   segments: [
     { code: "seg_a", label: "세그먼트A" },
     { code: "seg_b", label: "세그먼트B" },

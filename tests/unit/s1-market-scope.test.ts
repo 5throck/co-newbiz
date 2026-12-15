@@ -34,7 +34,10 @@ import { deriveReferenceView, type ExternalReferenceRow } from "../../app/web-ne
 
 const cand = (over: Partial<PrimarySourceCandidate> = {}): PrimarySourceCandidate => ({
   label: "src",
+  url: "https://example.com/src",
   origin: "pool",
+  capturedFrom: "web_research",
+  evidenceClass: "verified",
   sizeB: 100,
   year: 2026,
   marketGeographyDeclared: "global",

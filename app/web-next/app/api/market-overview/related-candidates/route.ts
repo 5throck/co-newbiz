@@ -10,9 +10,14 @@ import { completeOrFallback } from "../../../../lib/llm.ts";
 import { isWebResearchConfigured, researchSources } from "../../../../lib/web-research.ts";
 import { sanitizeRelatedProposals } from "../../../../lib/value-chain-proposals.ts";
 import { promptAgent, systemMessage } from "../../../../lib/prompts.ts";
+import { latestCompletedS1 } from "../../../../lib/s1-reference.ts";
 
 interface Candidate {
-  name_ko: string; industry_id: string | null; relation: string; note: string | null; source: "link" | "analysis" | "proxy";
+  name_ko: string;
+  industry_id: string | null;
+  relation: string;
+  note: string | null;
+  source: "link" | "analysis" | "proxy";
   // ADR-0129 — source:"link" 후보에 한해 채워진다. proxy_link.source(사람이
   // 등록했는지/승인했는지)와 proxy_link.status(활성/은퇴)를 UI가 구분할 수
   // 있게 한다. 기존 discriminator(candidate.source: link/analysis/proxy)와
@@ -20,7 +25,12 @@ interface Candidate {
   linkSource?: string;
   linkStatus?: string;
 }
-const norm = (s: string) => s.replace(/（[^）]*）/g, "").replace(/\([^)]*\)/g, "").replace(/\s+/g, "").replace(/산업$/, "");
+const norm = (s: string) =>
+  s
+    .replace(/（[^）]*）/g, "")
+    .replace(/\([^)]*\)/g, "")
+    .replace(/\s+/g, "")
+    .replace(/산업$/, "");
 
 function loadStoredCandidates(industry: { id: string; name_ko: string } | null): Candidate[] {
   if (!industry) return [];
@@ -42,7 +52,11 @@ function loadStoredCandidates(industry: { id: string; name_ko: string } | null):
        WHERE (pl.from_industry_id = ? OR pl.to_industry_id = ?) AND pl.status = 'active' AND pl.relation IS NOT NULL`,
     )
     .all(industry.id, industry.id, industry.id) as Array<{
-    name_ko: string; evidence_ref: string; relation: string; link_source: string; link_status: string;
+    name_ko: string;
+    evidence_ref: string;
+    relation: string;
+    link_source: string;
+    link_status: string;
   }>;
   for (const l of links) {
     const key = norm(l.name_ko);
@@ -50,7 +64,8 @@ function loadStoredCandidates(industry: { id: string; name_ko: string } | null):
     seen.add(key);
     candidates.push({
       name_ko: l.name_ko,
-      industry_id: (db.query("SELECT id FROM md_industry WHERE name_ko = ?").get(l.name_ko) as { id: string } | null)?.id ?? null,
+      industry_id:
+        (db.query("SELECT id FROM md_industry WHERE name_ko = ?").get(l.name_ko) as { id: string } | null)?.id ?? null,
       relation: l.relation,
       note: l.evidence_ref,
       source: "link",
@@ -60,18 +75,13 @@ function loadStoredCandidates(industry: { id: string; name_ko: string } | null):
   }
 
   // (2) 최신 S1 분석의 산업 사슬 방향 (Step 1 LLM 산출)
-  const latest = db
-    .query(
-      `SELECT v.payload FROM market_sizing_version v
-       JOIN market_sizing_analysis a ON a.id = v.analysis_id
-       WHERE a.industry_id = ? AND a.status = 'completed'
-       ORDER BY v.version_no DESC LIMIT 1`,
-    )
-    .get(industry.id) as { payload: string } | null;
-  if (latest) {
+  const latestPayload = latestCompletedS1(db, industry.id)?.payload ?? null;
+  if (latestPayload) {
     try {
-      const parsed = JSON.parse(latest.payload) as {
-        matrix?: { chainDirection?: { relatedIndustries?: Array<{ relation?: string; name?: string; note?: string }> } };
+      const parsed = JSON.parse(latestPayload) as {
+        matrix?: {
+          chainDirection?: { relatedIndustries?: Array<{ relation?: string; name?: string; note?: string }> };
+        };
       };
       for (const r of parsed.matrix?.chainDirection?.relatedIndustries ?? []) {
         const n = (r.name ?? "").trim();
@@ -87,7 +97,9 @@ function loadStoredCandidates(industry: { id: string; name_ko: string } | null):
           source: "analysis",
         });
       }
-    } catch { /* payload 파싱 실패 — 링크 후보만 반환 */ }
+    } catch {
+      /* payload 파싱 실패 — 링크 후보만 반환 */
+    }
   }
   return candidates;
 }
@@ -102,11 +114,13 @@ export async function GET(request: Request) {
 
   const industryId = url.searchParams.get("industry_id");
   const name = url.searchParams.get("name")?.trim();
-  const industry = (industryId
-    ? db.query("SELECT id, name_ko FROM md_industry WHERE id = ?").get(industryId)
-    : name
-      ? db.query("SELECT id, name_ko FROM md_industry WHERE name_ko = ?").get(name)
-      : null) as { id: string; name_ko: string } | null;
+  const industry = (
+    industryId
+      ? db.query("SELECT id, name_ko FROM md_industry WHERE id = ?").get(industryId)
+      : name
+        ? db.query("SELECT id, name_ko FROM md_industry WHERE name_ko = ?").get(name)
+        : null
+  ) as { id: string; name_ko: string } | null;
 
   const candidates = loadStoredCandidates(industry);
   return ok({ industry, candidates }, 200, { count: candidates.length });
@@ -118,13 +132,18 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "First-hop value-chain industry analysis requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "First-hop value-chain industry analysis requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const body = (await request.json().catch(() => null)) as { name?: string } | null;
   const target = body?.name?.trim();
   if (!target) return badRequest("name_required", "Industry name (name) is required.");
   const db = getDb();
-  const industry = db.query("SELECT id, name_ko FROM md_industry WHERE name_ko = ?").get(target) as { id: string; name_ko: string } | null;
+  const industry = db.query("SELECT id, name_ko FROM md_industry WHERE name_ko = ?").get(target) as {
+    id: string;
+    name_ko: string;
+  } | null;
   const stored = loadStoredCandidates(industry);
 
   // 사용자 결정 — 글로벌·증권 리포트를 1차 근거로 검색해 프롬프트에 주입한다
@@ -132,12 +151,17 @@ export async function POST(request: Request) {
   let research: Array<{ title: string; snippet: string }> = [];
   if (isWebResearchConfigured()) {
     try {
-      const sources = await researchSources([
-        `${target} 가치사슬 상류 하류 공급망 분석`,
-        `${target} market value chain upstream suppliers downstream customers report`,
-      ], 6);
+      const sources = await researchSources(
+        [
+          `${target} 가치사슬 상류 하류 공급망 분석`,
+          `${target} market value chain upstream suppliers downstream customers report`,
+        ],
+        6,
+      );
       research = sources.slice(0, 6).map((s) => ({ title: s.title, snippet: s.snippet.slice(0, 400) }));
-    } catch { /* 검색 실패 — LLM 선험으로 진행 */ }
+    } catch {
+      /* 검색 실패 — LLM 선험으로 진행 */
+    }
   }
 
   // 방법론 패널(2026-09-13) — 판정 관점을 프롬프트에 명시한다: 분석 대상은
@@ -146,12 +170,18 @@ export async function POST(request: Request) {
   // 유형(운용/제조/유통 등)이 있으면 그 관점을 따른다. 대체재·보완재(예: 유압식
   // 브레이커에 대한 전기식 브레이커)는 사슬 후보가 아니라 relation:"대체"로
   // 별도 표기한다 — 6축 연관성 분석의 대체 위협 영역(ADR-0025 경계).
-  const actorSuffix = /운용|운영/.test(target) ? "장비·설비 운용" : /제조|제작/.test(target) ? "제조" : /유통|임대|렌탈/.test(target) ? "유통·임대" : null;
+  const actorSuffix = /운용|운영/.test(target)
+    ? "장비·설비 운용"
+    : /제조|제작/.test(target)
+      ? "제조"
+      : /유통|임대|렌탈/.test(target)
+        ? "유통·임대"
+        : null;
   const perspectiveRule =
-    "판정 규칙(사업자 관점): 대상 산업에서 사업을 운영하는 사업자가 조달하기 위해 지불하는 산업(원자재·부품·장비·부착 작업기·정비 서비스 등)은 relation=\"후방\", " +
-    "사업자의 산출물·서비스에 대해 지불하는 수요처는 relation=\"전방\", 그 각각의 2홉 상·하류는 후후방·전전방이다. " +
+    '판정 규칙(사업자 관점): 대상 산업에서 사업을 운영하는 사업자가 조달하기 위해 지불하는 산업(원자재·부품·장비·부착 작업기·정비 서비스 등)은 relation="후방", ' +
+    '사업자의 산출물·서비스에 대해 지불하는 수요처는 relation="전방", 그 각각의 2홉 상·하류는 후후방·전전방이다. ' +
     (actorSuffix ? `이 대상은 '${actorSuffix}' 관점의 산업이다 — 반드시 그 관점에서 판정한다. ` : "") +
-    "대체재·보완재(같은 수요를 대체하거나 함께 쓰이는 별도 장비·기술)는 relation=\"대체\"로 표기하고 사슬 후보에서 제외한다. " +
+    '대체재·보완재(같은 수요를 대체하거나 함께 쓰이는 별도 장비·기술)는 relation="대체"로 표기하고 사슬 후보에서 제외한다. ' +
     "note에는 누가 무엇을 조달/공급하는지 거래 방향이 드러나게 한 문장 적고, 근거 없는 판단은 '검증 필요' 주석을 남긴다. ";
 
   const res = await completeOrFallback(
@@ -174,10 +204,26 @@ export async function POST(request: Request) {
     () =>
       JSON.stringify({
         relatedIndustries: [
-          { relation: "후방", name: `${target} 원자재·소재 공급 산업`, note: "결정론 템플릿(검증 필요) — 상류 소재 공급 관계 가정" },
-          { relation: "후방", name: `${target} 핵심 부품·장비 공급 산업`, note: "결정론 템플릿(검증 필요) — 부품·장비 조달 관계 가정" },
-          { relation: "전방", name: `${target} 유통·설치 서비스 산업`, note: "결정론 템플릿(검증 필요) — 유통·시공 채널 가정" },
-          { relation: "전방", name: `${target} 최종 수요처 산업`, note: "결정론 템플릿(검증 필요) — 최종 수요 산업 가정" },
+          {
+            relation: "후방",
+            name: `${target} 원자재·소재 공급 산업`,
+            note: "결정론 템플릿(검증 필요) — 상류 소재 공급 관계 가정",
+          },
+          {
+            relation: "후방",
+            name: `${target} 핵심 부품·장비 공급 산업`,
+            note: "결정론 템플릿(검증 필요) — 부품·장비 조달 관계 가정",
+          },
+          {
+            relation: "전방",
+            name: `${target} 유통·설치 서비스 산업`,
+            note: "결정론 템플릿(검증 필요) — 유통·시공 채널 가정",
+          },
+          {
+            relation: "전방",
+            name: `${target} 최종 수요처 산업`,
+            note: "결정론 템플릿(검증 필요) — 최종 수요 산업 가정",
+          },
         ],
       }),
     { temperature: 0.2, maxTokens: 2200, agent: promptAgent("market.related_candidates") },
@@ -198,7 +244,9 @@ export async function POST(request: Request) {
         try {
           const o = JSON.parse(om[0]) as { relation?: string; name?: string; note?: string };
           if (o.name) proposals.push(o);
-        } catch { /* 부분 객체 폐기 */ }
+        } catch {
+          /* 부분 객체 폐기 */
+        }
       }
     }
   }

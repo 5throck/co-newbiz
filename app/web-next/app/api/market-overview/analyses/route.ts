@@ -10,6 +10,8 @@ import { runSizingPipeline, releaseQueueNext, resolveQueueRoot } from "../../../
 import { parseKsicInput } from "../../../../lib/ksic.ts";
 import { stripCitationMarkers } from "../../../../lib/value-chain-proposals.ts";
 import { parseMarketGeographyInput } from "../../../../lib/market-geography.ts";
+import { buildAnalysisDataState } from "../../../../lib/s1-grounding.ts";
+import { inspectAnalysisQuarantine } from "../../../../lib/s1-quarantine.ts";
 
 const LINKED_RELATIONS = ["전방", "전전방", "후방", "후후방"];
 
@@ -19,17 +21,37 @@ export async function GET(request: Request) {
   const denied = requireBusinessActor(auth.auth, "read");
   if (denied) return denied;
   const db = getDb();
-  const analyses = db
+  const rows = db
     .query(
       `SELECT a.id, a.status, a.current_step, a.created_at, a.completed_at,
               a.after_analysis_id, a.linked_relation, a.started_at, a.error_message,
               a.market_geography, a.market_geography_declared_at,
-              i.id AS industry_id, i.name_ko, i.ksic_code,
-              (SELECT MAX(version_no) FROM market_sizing_version v WHERE v.analysis_id = a.id) AS latest_version
+              i.id AS industry_id, i.name_ko, i.ksic_code
        FROM market_sizing_analysis a JOIN md_industry i ON i.id = a.industry_id
        ORDER BY a.created_at DESC`,
     )
-    .all();
+    .all() as Array<{
+    id: string;
+    status: string;
+    error_message: string | null;
+  }>;
+  const analyses = rows.map((row) => {
+    const inv = inspectAnalysisQuarantine(db, row.id);
+    const latestGrounded = inv?.latestGroundedVersionNo ?? null;
+    const hasGrounded = inv ? inv.grounded.length > 0 : false;
+    return {
+      ...row,
+      // D-9: latest_version counts active externally grounded versions only.
+      latest_version: latestGrounded,
+      data_state: buildAnalysisDataState({
+        status: row.status,
+        errorMessage: row.error_message,
+        hasGroundedVersions: hasGrounded,
+        latestGroundedVersionNo: latestGrounded,
+        invalidatedVersions: inv?.invalidatedCount ?? 0,
+      }),
+    };
+  });
   return ok({ analyses }, 200, { count: analyses.length });
 }
 
@@ -158,11 +180,16 @@ export async function POST(request: Request) {
     if (!queueRoot) return badRequest("anchor_cycle", "The preceding-analysis link is cyclic or too deep.");
     if (anchor.industry_id === industry.id || queueRoot.rootIndustryId === industry.id)
       return badRequest("anchor_self", "The preceding analysis targets the same industry.");
-    if (anchor.status === "failed" || queueRoot.rootStatus === "failed")
+    if (
+      anchor.status === "failed" ||
+      queueRoot.rootStatus === "failed" ||
+      anchor.status === "data_source_required" ||
+      queueRoot.rootStatus === "data_source_required"
+    )
       return fail(
         409,
         "anchor_not_ready",
-        "The preceding analysis failed — complete a re-analysis before adding linked industries.",
+        "The preceding analysis is not ready — complete a re-analysis with an external source before adding linked industries.",
       );
   }
 

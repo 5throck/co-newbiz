@@ -16,6 +16,7 @@ import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope
 import { notSelectedResponse } from "../../../../../lib/selected-guard.ts";
 import { route } from "../../../../../lib/route.ts";
 import { recordHumanFinalForStageArtifacts } from "../../../../../lib/review/human-final.ts";
+import { resolveS1Reference, s1ReferenceSummary } from "../../../../../lib/s1-reference.ts";
 
 const TRACKS = ["greenfield", "brownfield"] as const;
 const GF_SUB = ["existing_business_rbd", "intra_venture"] as const;
@@ -85,7 +86,10 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   if (!opp) return notFound();
   const decisions = listRouteDecisionsWithScores(id);
   const draft = getDraftRouteDecision(id);
-  return ok({ opportunity: opp, decisions, draft }, 200, { count: decisions.length });
+  const s1Ref = resolveS1Reference(db, id, { purpose: "industry_market" });
+  return ok({ opportunity: opp, decisions, draft, s1_reference: s1ReferenceSummary(s1Ref) }, 200, {
+    count: decisions.length,
+  });
 });
 
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
@@ -196,11 +200,16 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     | { id: string }
     | undefined;
   const decisionId = draft?.id ?? ulid();
+  // Design D-4: the FINAL decision snapshots the resolved S1 baseline; a draft
+  // does not record a baseline and is never overwritten when finalized elsewhere.
+  const s1Ref = resolveS1Reference(db, id, { purpose: "industry_market" });
+  const s1VersionId = s1Ref.version_id ?? null;
 
   if (draft) {
     db.run(
       `UPDATE route_decision SET track=?, sub_track=?, rationale=?, alternatives_considered=?, decided_by=?, decided_at=?,
-                                  intent=?, override_flagged=0, staging_recommended=?, total_score=?, gate_evaluation_id=?, status='final', updated_at=?
+                                  intent=?, override_flagged=0, staging_recommended=?, total_score=?, gate_evaluation_id=?, status='final', updated_at=?,
+                                  s1_sizing_version_id=?
        WHERE id=?`,
       [
         track,
@@ -214,6 +223,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         total,
         gateEvaluationId,
         now,
+        s1VersionId,
         decisionId,
       ],
     );
@@ -221,8 +231,8 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   } else {
     db.run(
       `INSERT INTO route_decision (id, opportunity_id, track, sub_track, rationale, alternatives_considered, decided_by, decided_at,
-                                   intent, override_flagged, staging_recommended, total_score, gate_evaluation_id, status)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'final')`,
+                                   intent, override_flagged, staging_recommended, total_score, gate_evaluation_id, status, s1_sizing_version_id)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'final',?)`,
       [
         decisionId,
         id,
@@ -237,6 +247,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         stagingRecommended,
         total,
         gateEvaluationId,
+        s1VersionId,
       ],
     );
   }
@@ -265,6 +276,8 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       intent: intentValue,
       total_score: total,
       staging_recommended: stagingRecommended,
+      s1_sizing_version_id: s1VersionId,
+      s1_reference: s1ReferenceSummary(s1Ref),
     },
     201,
   );

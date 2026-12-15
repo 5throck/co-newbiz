@@ -94,6 +94,12 @@ function matrixPayload(segments: Axis): unknown {
     methodology: "systematic-market-sizing v1.3.0",
     matrix: {
       provenance: "llm-estimate",
+      primarySource: {
+        label: "Verified web source",
+        url: "https://example.com/verified",
+        origin: "pool",
+        raw: { sizeB: 4, year: 2026, sourceType: "generic_web" },
+      },
       segments,
       anchor: { total: 4, sources: [] },
       regions: [

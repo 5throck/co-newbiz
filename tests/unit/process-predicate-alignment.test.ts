@@ -40,6 +40,12 @@ function payloadWithCompetitive(withCompetitive: boolean): string {
     methodology: "systematic-market-sizing v1.1.0",
     matrix: {
       anchor: { total: 100 },
+      primarySource: {
+        label: "Verified web source",
+        url: "https://example.com/verified",
+        origin: "pool",
+        raw: { sizeB: 10, year: 2026, sourceType: "generic_web" },
+      },
       consistency: { bottomUpCagr: 9.4, topDownCagr: 0, tolerance: 3 },
       ...(withCompetitive ? { competitive: { structure: "상위 3사 집중도 60%", players: [{ name: "A" }] } } : {}),
     },
@@ -49,10 +55,13 @@ function payloadWithCompetitive(withCompetitive: boolean): string {
 function seedIndustryWithAnalysis(withCompetitive: boolean): string {
   const industryId = `ind-${Math.random().toString(36).slice(2, 10)}`;
   const name = `정합테스트 산업 ${++industrySeq}`;
-  db.run(
-    "INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)",
-    [industryId, `00000${++industrySeq}`, name, "alignment-test", NOW],
-  );
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    industryId,
+    `00000${++industrySeq}`,
+    name,
+    "alignment-test",
+    NOW,
+  ]);
   const analysisId = `msa-${industryId}`;
   db.run(
     "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, completed_at) VALUES (?,?,?,?,?,?)",
@@ -65,12 +74,28 @@ function seedIndustryWithAnalysis(withCompetitive: boolean): string {
   return name;
 }
 
-function seedOpportunity(marketScope: string, fields: { attractiveness?: number; synergy?: number; rationale?: string; status?: string }): string {
+function seedOpportunity(
+  marketScope: string,
+  fields: { attractiveness?: number; synergy?: number; rationale?: string; status?: string },
+): string {
   const id = `opp-${Math.random().toString(36).slice(2, 10)}`;
   db.run(
     `INSERT INTO opportunity (id, name, market_scope, market_size_krw_m, growth_rate, value_chain_node, attractiveness_score, synergy_score, rationale, status, created_by, created_at)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [id, `opp-${id.slice(-6)}`, marketScope, 500000, 9.4, "셀 제조", fields.attractiveness ?? null, fields.synergy ?? null, fields.rationale ?? null, fields.status ?? "identified", U1, NOW],
+    [
+      id,
+      `opp-${id.slice(-6)}`,
+      marketScope,
+      500000,
+      9.4,
+      "셀 제조",
+      fields.attractiveness ?? null,
+      fields.synergy ?? null,
+      fields.rationale ?? null,
+      fields.status ?? "identified",
+      U1,
+      NOW,
+    ],
   );
   return id;
 }
@@ -108,7 +133,12 @@ describe("S1 competitive structure hard gate (v2.4.1)", () => {
 
 describe("S4 alternatives considered completion check (v2.4.1)", () => {
   function seedGreenfieldThroughS3(withCompetitiveIndustry: string): string {
-    return seedOpportunity(withCompetitiveIndustry, { attractiveness: 74, synergy: 69, rationale: "적합성 판단 근거", status: "selected" });
+    return seedOpportunity(withCompetitiveIndustry, {
+      attractiveness: 74,
+      synergy: 69,
+      rationale: "적합성 판단 근거",
+      status: "selected",
+    });
   }
 
   test("route_decision without alternatives keeps S4 incomplete", () => {
@@ -132,9 +162,18 @@ describe("S4 alternatives considered completion check (v2.4.1)", () => {
     // The real flow UPDATEs the current decision in place (route-decision POST:
     // UPDATE when a decision exists) — a second is_current row would violate
     // idx_route_decision_current (0101).
-    db.run("UPDATE route_decision SET alternatives_considered = ? WHERE id = ?", ["M&A 대안 검토 후 제외", `rd-${oppId}-b`]);
+    db.run("UPDATE route_decision SET alternatives_considered = ? WHERE id = ?", [
+      "M&A 대안 검토 후 제외",
+      `rd-${oppId}-b`,
+    ]);
     // 5criteria scores are also completion-mandatory for both tracks (ADR-0104).
-    const criteria = ["control_need", "capability_criticality", "market_uncertainty", "integration_capacity", "speed_to_capability"];
+    const criteria = [
+      "control_need",
+      "capability_criticality",
+      "market_uncertainty",
+      "integration_capacity",
+      "speed_to_capability",
+    ];
     for (const [i, criterion] of criteria.entries()) {
       db.run(
         "INSERT INTO route_decision_score (id, decision_id, intent, criterion, score, evidence_note, created_at) VALUES (?,?,?,?,?,?,?)",

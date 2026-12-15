@@ -115,6 +115,14 @@ const INVENTORY: Record<string, { disposition: Disposition; note: string }> = {
     note: "rationale duplicate rule over OTHER gates' recorded text",
   },
   "app/web-next/lib/greenfield-subtrack.ts": { disposition: "n/a", note: "dd gate pin" },
+  "app/web-next/lib/sizing-auto-link.ts": {
+    disposition: "n/a",
+    note: "structural freeze trigger: existence check of a gate_decision row only (design 2026-12-15 D-3), never reads a verdict",
+  },
+  "app/web-next/app/api/opportunities/[id]/s1-reference/route.ts": {
+    disposition: "n/a",
+    note: "S1 baseline reference read model: joins gate_decision_s1_reference to gate_decision by entity to list affected artifacts, never reads an effective verdict",
+  },
   "db/repositories/condition-precedent.repository.ts": {
     disposition: "n/a",
     note: "J1: the recorder of the condition's source decision cannot clear it (identity lookup)",

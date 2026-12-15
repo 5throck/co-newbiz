@@ -13,6 +13,7 @@
 // anchor.
 
 import { REGION_TAXONOMY_VERSION } from "./region-taxonomy.ts";
+import { externalGroundingOfCandidate } from "./s1-grounding.ts";
 
 export const HOME_MARKET_ISO = "KR";
 export type MarketGeography = "domestic" | "global";
@@ -281,6 +282,8 @@ export interface PrimaryRankKeys {
 }
 
 export type PrimarySkipReason =
+  | "llm_prior_ineligible"
+  | "ungrounded_source"
   | "no_size"
   | "no_year"
   | "reverse_projection_impossible"
@@ -344,6 +347,8 @@ export interface SourceSelectionResult {
   skipped: PrimarySourceSkipped[];
   poolSize: number;
   poolEmpty: boolean;
+  /** Candidates that passed H-P0 external grounding (before other H-P filters). */
+  externalCandidateCount: number;
   definitionMedian: number | null;
   peerPoolSize: number;
   definitionFitMethod: string;
@@ -459,10 +464,13 @@ export function selectPrimarySource(input: SelectPrimarySourceInput): SourceSele
     const nominal = c.nominal ?? true;
     return basis === "revenue" && metric === "size" && currency === "USD" && nominal === true;
   };
+  const externalCandidateCount = candidates.filter((c) => externalGroundingOfCandidate(c).grounded).length;
   const peerSizes: number[] = [];
   for (const c of candidates) {
     if (c.dedupLoser === true) continue;
-    if (c.evidenceClass === "recollection") continue;
+    // D-1 H-P0 — recollection and LLM-prior/ungrounded candidates never
+    // influence the peer median or rank anywhere.
+    if (!externalGroundingOfCandidate(c).grounded) continue;
     if (c.inPool === false) continue;
     if (c.retired === true) continue;
     const g = geoOf(c);
@@ -491,6 +499,18 @@ export function selectPrimarySource(input: SelectPrimarySourceInput): SourceSele
     if (c.retired === true) return skip("retired");
     if (c.inPool === false) return skip("outside_pool");
     if (c.dedupLoser === true) return skip("dedup_loser");
+    // H-P0 — external grounding (D-1): only verified web/research or a valid
+    // human-recorded reference may become an anchor; LLM prior/recollection is
+    // never eligible.
+    const grounding = externalGroundingOfCandidate(c);
+    if (!grounding.grounded) {
+      return skip(
+        grounding.reason as PrimarySkipReason,
+        grounding.reason === "llm_prior_ineligible"
+          ? "LLM prior/recollection — not externally grounded"
+          : "no verified external source URL/evidence",
+      );
+    }
     // H-P1 — finite positive size + confirmed year.
     if (!isFiniteNum(c.sizeB) || c.sizeB <= 0) return skip("no_size");
     if (!isFiniteNum(c.year)) return skip("no_year");
@@ -657,6 +677,7 @@ export function selectPrimarySource(input: SelectPrimarySourceInput): SourceSele
     skipped,
     poolSize: candidates.length,
     poolEmpty,
+    externalCandidateCount,
     definitionMedian,
     peerPoolSize,
     definitionFitMethod: DEFINITION_FIT_METHOD,

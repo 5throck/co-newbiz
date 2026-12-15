@@ -146,13 +146,18 @@ export interface BriefRecord {
   eval_run_id: string | null;
   generated_by: string;
   generated_at: string;
+  /** Design 2026-12-15 D-4: the S1 reference the brief actually read. */
+  s1_reference_json?: string | null;
 }
 
-export function insertBriefRecord(db: Database, input: Omit<BriefRecord, "id"> & { id?: string }): string {
+export function insertBriefRecord(
+  db: Database,
+  input: Omit<BriefRecord, "id"> & { id?: string; s1_reference_json?: string | null },
+): string {
   const id = input.id ?? ulid();
   db.run(
-    `INSERT INTO gate_brief_record (id, entity_type, entity_id, gate, recommended, confidence, source, rationale_draft_hash, llm_call_ref, eval_run_id, generated_by, generated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO gate_brief_record (id, entity_type, entity_id, gate, recommended, confidence, source, rationale_draft_hash, llm_call_ref, eval_run_id, generated_by, generated_at, s1_reference_json)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       id,
       input.entity_type,
@@ -166,6 +171,7 @@ export function insertBriefRecord(db: Database, input: Omit<BriefRecord, "id"> &
       input.eval_run_id,
       input.generated_by,
       input.generated_at,
+      input.s1_reference_json ?? null,
     ],
   );
   return id;

@@ -7,6 +7,7 @@ import type { Database } from "bun:sqlite";
 import { gapCautions, parseGapRegister, summarizeGap } from "./capability-gap.ts";
 import { formatPct } from "./format.ts";
 import { buildSubjectMarketContext } from "./entry-market-context.ts";
+import { resolveS1Reference } from "./s1-reference.ts";
 
 export interface AdvisorySignal {
   key: string;
@@ -36,32 +37,13 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
   // signal (1b) so a second S1 query is never needed.
   let s1HasAnalysis = false;
   let s1HasCompetitive = false;
-  // ADR-0180 slice 6: resolve the S1 analysis through the opportunity's
-  // industry FK (migration 0126 — the industry IS the real FK), falling back
-  // to the legacy market_scope string join only when the FK is unset. The
-  // name join silently missed every opportunity whose market_scope text
-  // drifted from the industry name, starving the S4 advisory of its S1 input.
+  // Design 2026-12-15 D-1/D-2: the S4 advisory reads the opportunity's
+  // canonical S1 pin through the shared resolver (no industry-latest query).
+  const ref = resolveS1Reference(db, opportunityId, { purpose: "industry_market" });
   const market =
-    (db
-      .query(
-        `SELECT i.name_ko, m.payload FROM market_sizing_analysis a
-       JOIN md_industry i ON i.id = a.industry_id
-       JOIN market_sizing_version m ON m.analysis_id = a.id
-       WHERE a.status = 'completed' AND m.version_no = (SELECT MAX(version_no) FROM market_sizing_version x WHERE x.analysis_id = a.id)
-         AND a.industry_id = (SELECT industry_id FROM opportunity WHERE id = ?)
-       LIMIT 1`,
-      )
-      .get(opportunityId) as { name_ko: string; payload: string } | undefined) ??
-    (db
-      .query(
-        `SELECT i.name_ko, m.payload FROM market_sizing_analysis a
-         JOIN md_industry i ON i.id = a.industry_id
-         JOIN market_sizing_version m ON m.analysis_id = a.id
-         WHERE a.status = 'completed' AND m.version_no = (SELECT MAX(version_no) FROM market_sizing_version x WHERE x.analysis_id = a.id)
-           AND i.name_ko = (SELECT market_scope FROM opportunity WHERE id = ? AND industry_id IS NULL)
-         LIMIT 1`,
-      )
-      .get(opportunityId) as { name_ko: string; payload: string } | undefined);
+    ref.version_id && ref.payload
+      ? { name_ko: ref.industry_name ?? ref.industry_id ?? "", payload: ref.payload }
+      : undefined;
   if (market) {
     s1HasAnalysis = true;
     try {

@@ -13,6 +13,7 @@ import { getDb } from "../../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../../lib/auth.ts";
 import { notFound, ok } from "../../../../../../lib/envelope.ts";
 import { extractSizingVersionScope } from "../../../../../../lib/anchor-scope.ts";
+import { classifyStoredVersionGrounding } from "../../../../../../lib/s1-grounding.ts";
 
 export interface SizingVersionOption {
   id: string;
@@ -42,7 +43,8 @@ export function listCompletedSizingVersions(
         " mv.data_confidence_grade AS confidence_grade, mv.payload AS payload, a.completed_at AS completed_at" +
         " FROM market_sizing_version mv JOIN market_sizing_analysis a ON a.id = mv.analysis_id" +
         " JOIN md_industry i ON i.id = a.industry_id" +
-        " WHERE a.industry_id = ? AND a.status = 'completed'" +
+        " WHERE a.industry_id = ? AND a.status = 'completed' AND mv.invalidated_at IS NULL" +
+        " AND COALESCE(json_extract(mv.payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'" +
         " ORDER BY mv.created_at DESC, mv.version_no DESC",
     )
     .all(opp.industry_id) as Array<{
@@ -53,14 +55,16 @@ export function listCompletedSizingVersions(
     payload: string;
     completed_at: string | null;
   }>;
-  return rows.map((r) => ({
-    id: r.id,
-    version_no: r.version_no,
-    industry_name: r.industry_name,
-    scope: extractSizingVersionScope(r.payload),
-    confidence_grade: r.confidence_grade,
-    completed_at: r.completed_at,
-  }));
+  return rows
+    .filter((r) => classifyStoredVersionGrounding(r.payload).grounded)
+    .map((r) => ({
+      id: r.id,
+      version_no: r.version_no,
+      industry_name: r.industry_name,
+      scope: extractSizingVersionScope(r.payload),
+      confidence_grade: r.confidence_grade,
+      completed_at: r.completed_at,
+    }));
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {

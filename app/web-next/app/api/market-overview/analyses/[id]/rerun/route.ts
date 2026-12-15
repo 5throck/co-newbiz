@@ -221,8 +221,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         [now, id],
       );
     } else {
+      // D-11 — data_source_required (and other non-completed states) start a
+      // fresh run with the needs-data error_message cleared.
       db.run(
-        "UPDATE market_sizing_analysis SET status = 'in_progress', current_step = 0, completed_at = NULL, started_at = ? WHERE id = ?",
+        "UPDATE market_sizing_analysis SET status = 'in_progress', current_step = 0, completed_at = NULL, started_at = ?, error_message = NULL WHERE id = ?",
         [now, id],
       );
     }

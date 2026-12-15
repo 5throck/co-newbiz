@@ -98,9 +98,20 @@ function seedPinnedOpportunity(payload: unknown): { oppId: string; analysisId: s
     [aid, indId, "completed", "test", NOW, NOW],
   );
   const vid = ulid();
+  const obj = payload as { matrix?: Record<string, unknown> };
+  if (obj && typeof obj === "object" && obj.matrix && typeof obj.matrix === "object") {
+    if (!("primarySource" in obj.matrix)) {
+      obj.matrix.primarySource = {
+        label: "Verified web source",
+        url: "https://example.com/verified",
+        origin: "pool",
+        raw: { sizeB: 4, year: 2026, sourceType: "generic_web" },
+      };
+    }
+  }
   db.run(
     "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, changelog, created_by, created_at) VALUES (?,?,?,?,?,?,?)",
-    [vid, aid, 1, JSON.stringify(payload), "v1", "test", NOW],
+    [vid, aid, 1, JSON.stringify(obj), "v1", "test", NOW],
   );
   const oppId = ulid();
   db.run(
@@ -117,6 +128,12 @@ function matrixPayload(segments: Array<{ code: string; label: string }>): unknow
     methodology: "systematic-market-sizing v1.3.0",
     matrix: {
       provenance: "llm-estimate",
+      primarySource: {
+        label: "Verified web source",
+        url: "https://example.com/verified",
+        origin: "pool",
+        raw: { sizeB: 4, year: 2026, sourceType: "generic_web" },
+      },
       segments,
       anchor: { total: 4, sources: [] },
       regions: [

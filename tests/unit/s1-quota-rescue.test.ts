@@ -115,6 +115,7 @@ const db = getDb(TEST_DB_PATH);
 const wr = await import("../../app/web-next/lib/web-research.ts");
 const ps = await import("../../app/web-next/lib/playwright-search.ts");
 const pipeline = await import("../../app/web-next/lib/market-sizing-pipeline.ts");
+const { appendExternalReference } = await import("../../app/web-next/lib/market-calibration.ts");
 const { ulid } = await import("../../db/lib/ulid.ts");
 
 const NOW = new Date().toISOString();
@@ -422,20 +423,35 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     wr.setWebProvidersForTests([quotaTavily(), blockedDdg()]);
     ps.setPlaywrightSearchOverrideForTests(HEADLESS_SOURCES);
     const { aid, industryId } = insertAnalysis("헤드리스 구조 스텁 산업");
+    // D-1: a grounded primary is required — a recorded user reference supplies it.
+    appendExternalReference(db, {
+      industry_id: industryId,
+      source_label: "스텁 소스",
+      target_year: 2026,
+      external_cagr_pct: 0,
+      external_size_b: null,
+      market_geography: "global",
+      base_year: 2026,
+      base_size_b: 12,
+      captured_from: "user",
+      created_by: "test",
+    });
     await expect(pipeline.runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const matrix = matrixOf(aid);
     // Single-source rule (design 2026-12-14 §3 / D-P2): the headless excerpt is a
     // different source from the pinned primary ("스텁 소스"), so it cannot supply
-    // the step-5 consensus or a step-5-B forecast.
+    // the step-5 consensus or a step-5-B forecast; D-2 removed the LLM forecast fallback.
     expect(matrix.consistency.topDownCagr).toBe(0);
     expect(matrix.consistency.source).toBeUndefined();
     expect(matrix.externalForecast).toBeUndefined();
     // The headless search ran only for the deadline-scoped primary forecast call.
     expect(extractionPrompts().length).toBeGreaterThanOrEqual(1);
-    expect(llmStub.prompts.join("\n")).toContain("발표한 미래 전망치를 알고 있는가");
+    expect(llmStub.prompts.join("\n")).not.toContain("발표한 미래 전망치를 알고 있는가");
     expect(llmStub.prompts.join("\n")).not.toContain("공개된 시장 성장률 컨센서스");
     const rows = referenceRows(industryId);
-    expect(rows).toHaveLength(0);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].captured_from).toBe("user");
+    expect(rows.filter((r) => r.captured_from === "web_research")).toHaveLength(0);
     // the base chain is dead and steps 2/4 got no deadline — no browser sources may
     // leak into the anchor or the growth-context tiers
     expect(
@@ -448,27 +464,30 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     expect(pipeline.getQuantSearchQueryCountForTests()).toBe(10);
   });
 
-  test("AC-3 regression — fully-blocked + playwright disabled: the original R7 degradation, byte for byte", async () => {
+  test("AC-3 — fully-blocked + playwright disabled + no external source: D-1 blocks with data_source_required and stores no version", async () => {
     llmStub.json = stubCompletion();
     wr.setWebProvidersForTests([quotaTavily(), blockedDdg()]);
     // would rescue if the flag were on — proving the opt-out is what keeps it off
     ps.setPlaywrightSearchOverrideForTests(HEADLESS_SOURCES);
     process.env.WEB_SEARCH_PLAYWRIGHT_ENABLED = "false";
     const { aid, industryId } = insertAnalysis("열화 유지 스텁 산업");
-    await expect(pipeline.runSizingPipeline(db, aid)).resolves.toBeUndefined();
-    const matrix = matrixOf(aid);
+    await expect(pipeline.runSizingPipeline(db, aid)).rejects.toThrow(/data_source_required/);
+    const versions = db.query("SELECT COUNT(*) AS n FROM market_sizing_version WHERE analysis_id = ?").get(aid) as {
+      n: number;
+    };
+    expect(versions.n).toBe(0);
     // no excerpts anywhere → zero extraction calls (발췌 날조 금지)
     expect(extractionPrompts()).toHaveLength(0);
-    // Single-source pinning: the old LLM consensus ladder is gone; only the
-    // primary's own forward-statement fallback query remains (and yields nothing).
     const prompts = llmStub.prompts.join("\n");
     expect(prompts).not.toContain("공개된 시장 성장률 컨센서스");
-    expect(prompts).toContain("발표한 미래 전망치를 알고 있는가");
-    expect(matrix.consistency.topDownCagr).toBe(0);
-    expect(matrix.consistency.source).toBeUndefined();
+    expect(prompts).not.toContain("발표한 미래 전망치를 알고 있는가");
     expect(referenceRows(industryId)).toHaveLength(0);
-    // R7 cost bound — anchor 3 + allocation 2 + growth 2 + primary forecast 3 = 10
-    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(10);
+    const failure = db.query("SELECT code FROM market_sizing_run_failure WHERE analysis_id = ?").get(aid) as {
+      code: string;
+    };
+    expect(failure.code).toBe("data_source_required");
+    // the run stops at step 2 before allocation/growth/forecast queries.
+    expect(pipeline.getQuantSearchQueryCountForTests()).toBe(3);
   });
 });
 

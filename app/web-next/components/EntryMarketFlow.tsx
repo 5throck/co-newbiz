@@ -36,6 +36,7 @@ import type { TargetScope } from "../lib/target-scope.ts";
 import { TargetScopeEditor, type LinkedSizingReference } from "./TargetScopeEditor.tsx";
 import { SegmentRemapDialog } from "./SegmentRemapDialog.tsx";
 import { EntryMarketDerivationPanel, type EntryMarketDerivationData } from "./EntryMarketDerivationPanel.tsx";
+import { S1ReferenceBanner, type S1ReferenceData } from "./S1ReferenceBanner.tsx";
 
 interface FlowStatusResponse {
   link: { analysis_id: string; version_id: string } | null;
@@ -120,6 +121,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
   const [scope, setScope] = useState<TargetScope | null>(null);
   const [scopeLoaded, setScopeLoaded] = useState(false);
   const [flow, setFlow] = useState<FlowStatusResponse | null>(null);
+  const [s1Reference, setS1Reference] = useState<S1ReferenceData | null>(null);
   const [versionOptions, setVersionOptions] = useState<SizingVersionOption[]>([]);
   const [versionOptionsLoaded, setVersionOptionsLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -160,6 +162,15 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
     }
   }, [opportunityId]);
 
+  const loadS1Reference = useCallback(async () => {
+    try {
+      const r = await api.get<S1ReferenceData>(`/api/opportunities/${encodeURIComponent(opportunityId)}/s1-reference`);
+      setS1Reference(r.data);
+    } catch {
+      setS1Reference(null); // additive read: the link card keeps working without the banner
+    }
+  }, [opportunityId]);
+
   const loadVersions = useCallback(async () => {
     try {
       const r = await api.get<{ versions: SizingVersionOption[] }>(
@@ -177,11 +188,12 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
     void loadScope();
     void loadFlow();
     void loadVersions();
-  }, [loadScope, loadFlow, loadVersions]);
+    void loadS1Reference();
+  }, [loadScope, loadFlow, loadVersions, loadS1Reference]);
 
   const refetchAll = useCallback(async () => {
-    await Promise.all([loadScope(), loadFlow()]);
-  }, [loadScope, loadFlow]);
+    await Promise.all([loadScope(), loadFlow(), loadS1Reference()]);
+  }, [loadScope, loadFlow, loadS1Reference]);
 
   async function doPin(versionId: string) {
     setBusy(true);
@@ -328,6 +340,10 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
         3단계 흐름입니다.
       </p>
 
+      {/* S1 baseline status (design 2026-12-15-s2-s1-version-linkage-design D-5/D-11):
+          Phase 1 read-only chip/stale banner/impact diff. */}
+      <S1ReferenceBanner data={s1Reference} className="mb-2" />
+
       {/* Persistent card-header status strip (design §5.1/§5.5) - the single
           place the anchor-in-force appears; visible in every tab. */}
       <div
@@ -360,7 +376,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
             <span className={chipClass(flowState.chips.step1.tone)} data-testid="entry-flow-step-link">
               {flowState.chips.step1.label}
             </span>
-            {newerHintOnStep1 && (
+            {newerHintOnStep1 && !s1Reference && (
               <span
                 className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
                 data-testid="entry-flow-newer-hint"

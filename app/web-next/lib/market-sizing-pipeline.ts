@@ -61,6 +61,14 @@ import {
   recordPropagationFailure,
 } from "./sizing-propagation.ts";
 import {
+  classifyStoredVersionGrounding,
+  DATA_SOURCE_REQUIRED_CODE,
+  dataSourceRequiredErrorMessage,
+  externalGroundingOfCandidate,
+  REQUIRED_MATERIAL_FIELDS,
+} from "./s1-grounding.ts";
+import { applyRuntimeDataSourceRequiredReset } from "./s1-quarantine.ts";
+import {
   detectUniformFallback,
   GENERIC_SEGMENTS,
   checkMatrixConsistency,
@@ -452,6 +460,17 @@ export class SizingAllocationUnusable extends Error {
   constructor(message: string) {
     super(message);
     this.name = "SizingAllocationUnusable";
+  }
+}
+
+/** D-3 — zero externally grounded primary candidates: request data, bump no version. */
+export class DataSourceRequiredFailure extends Error {
+  constructor(
+    readonly geography: MarketGeography,
+    message: string,
+  ) {
+    super(message);
+    this.name = "DataSourceRequiredFailure";
   }
 }
 
@@ -1361,6 +1380,19 @@ function evaluateRegionCandidate(candidate: PrimarySourceCandidate):
   | { ok: false; reason: string; detail?: string } {
   const raw = candidate.regionSplit;
   if (!raw || typeof raw !== "object") return { ok: false, reason: "no_split" };
+  // D-13 H-P0 — LLM prior / recollection / ungrounded candidate never becomes a
+  // region split source.
+  const grounding = externalGroundingOfCandidate(candidate);
+  if (!grounding.grounded) {
+    return {
+      ok: false,
+      reason: grounding.reason ?? "ungrounded_source",
+      detail:
+        grounding.reason === "llm_prior_ineligible"
+          ? "LLM 선험/recollection — 외부 근거 없음"
+          : "검증된 외부 출처 URL/증거 없음",
+    };
+  }
   const basis = String(candidate.regionSplitBasis ?? "")
     .trim()
     .toLowerCase();
@@ -1472,12 +1504,15 @@ function buildRegionPriorPayload(input: {
   poolCandidates: ReadonlyArray<PrimarySourceCandidate>;
   asOf: string;
 }): RegionPrior {
+  const groundedAdmissible = input.poolCandidates.filter(
+    (c) => c.regionSplit !== undefined && c.regionSplit !== null && externalGroundingOfCandidate(c).grounded,
+  ).length;
   const base = {
     skipped: [] as RegionPrior["skipped"],
     pool: {
       evidenceSources: input.poolCandidates.length,
       withSplit: input.poolCandidates.filter((c) => c.regionSplit !== undefined && c.regionSplit !== null).length,
-      admissible: input.regionSel.found ? 1 : 0,
+      admissible: groundedAdmissible,
     },
     thresholds: legacyRegionPriorThresholds(),
     asOf: input.asOf,
@@ -1520,6 +1555,16 @@ function buildRegionPriorPayload(input: {
         definitionGapPct: 0,
         publicationTier: 0,
         identityOrder: 0,
+      },
+      // D-13 — stored external-grounding proof re-checked deterministically by
+      // hasGroundedEqualShare (no self-asserted boolean).
+      sourceGrounding: {
+        ...(c.origin !== undefined ? { origin: c.origin } : {}),
+        ...(c.capturedFrom !== undefined ? { capturedFrom: c.capturedFrom } : {}),
+        ...(c.sourceType !== undefined ? { sourceType: c.sourceType } : {}),
+        ...(c.evidenceClass !== undefined ? { evidenceClass: c.evidenceClass } : {}),
+        ...(c.web !== undefined ? { web: c.web } : {}),
+        url: c.url ?? null,
       },
       checks: {
         sumOk: true,
@@ -1608,15 +1653,16 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
   // ADR-0126/0128 — 재분석 일관성: 직전 완료 버전의 산업 사슬 방향을 앵커로
   // 주입한다(옵션 2). LLM 샘플링 변동은 그대로 두되(temperature 0 미고정),
   // 이전 산출을 프롬프트에 함께 주어 버전 간 도출 결과가 무리 없이 이어지게 한다.
-  const prev = db
+  const prevRows = db
     .query(
       `SELECT v.version_no, v.payload FROM market_sizing_version v
        JOIN market_sizing_analysis a ON a.id = v.analysis_id
        WHERE a.industry_id = (SELECT industry_id FROM market_sizing_analysis WHERE id = ?)
-         AND a.status = 'completed'
-       ORDER BY v.version_no DESC LIMIT 1`,
+         AND a.status = 'completed' AND v.invalidated_at IS NULL
+       ORDER BY v.version_no DESC LIMIT 25`,
     )
-    .get(analysisId) as { version_no: number; payload: string } | null;
+    .all(analysisId) as Array<{ version_no: number; payload: string }>;
+  const prev = prevRows.find((r) => classifyStoredVersionGrounding(r.payload).grounded) ?? null;
   let previousChain: Array<{ relation: string; name: string; note?: string }> = [];
   let previousGapPct: number | null = null;
   let previousOurCagrPct: number | null = null;
@@ -1718,7 +1764,31 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
   /** 실패 기록의 단일 경로 — 보호 모드면 status를 건드리지 않는다(결함 3-c 수정). */
   const recordFailure = (err: unknown): void => {
     const message = (err instanceof Error ? err.message : String(err)).slice(0, 2000);
-    if (startedProtectedRerun) {
+    if (err instanceof DataSourceRequiredFailure) {
+      // D-5 — quarantine ungrounded versions, keep the latest grounded version
+      // with the needs-data notice when any remains, otherwise reset the
+      // analysis to data_source_required (never a generic 'failed' row).
+      let applied = false;
+      try {
+        applied =
+          applyRuntimeDataSourceRequiredReset(db, {
+            analysisId: analysis.id,
+            invalidatedBy: "market-sizing-pipeline",
+            now: new Date().toISOString(),
+            startedProtectedRerun,
+          }) !== null;
+      } catch (resetErr) {
+        console.error("market-sizing pipeline: data_source_required reset failed:", resetErr);
+      }
+      if (!applied) {
+        db.run(
+          `UPDATE market_sizing_analysis
+           SET status = 'data_source_required', current_step = 0, completed_at = NULL, rerun_in_progress = 0, error_message = ?
+           WHERE id = ?`,
+          [message, analysis.id],
+        );
+      }
+    } else if (startedProtectedRerun) {
       db.run("UPDATE market_sizing_analysis SET rerun_in_progress = 0, error_message = ? WHERE id = ?", [
         message,
         analysis.id,
@@ -1798,10 +1868,6 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
   const retiredSources = retiredExternalSources(db, analysis.industry_id);
   const notRetired = (label?: string | null, url?: string | null): boolean =>
     !isRetiredSource(retiredSources, { label, url });
-  const retiredPromptNote =
-    retiredSources.length > 0
-      ? ` 다음 출처는 사람이 폐기했으므로 제시하지 마세요: ${retiredSources.map((r) => r.label).join(", ")}.`
-      : "";
   const acceptedDrivers = acceptedCalibrationDrivers(db, analysis.industry_id);
   // amendment 2026-11-13a — 미수렴 상태에서 재분석이 도는 경우 파이프라인이
   // 결정론 스윕을 직접 실행해 그 결과를 다음 제약에 주입한다("몬테카를로로
@@ -2181,14 +2247,15 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     // 후보를 사람에게 보여주는 용도로만 남기고, 정량 앵커 산출에는 쓰지 않는다.
     const demandRefs: Array<{ name: string; total: number | null; cagr: number | null; shrinking: number }> = [];
     for (const c of curatedForwardDemand) {
-      const pv = db
+      const pvRows = db
         .query(
           `SELECT v.payload FROM market_sizing_version v
          JOIN market_sizing_analysis a ON a.id = v.analysis_id
-         WHERE a.industry_id = ? AND a.status = 'completed'
-         ORDER BY v.version_no DESC LIMIT 1`,
+         WHERE a.industry_id = ? AND a.status = 'completed' AND v.invalidated_at IS NULL
+         ORDER BY v.version_no DESC LIMIT 25`,
         )
-        .get(c.related_industry_id) as { payload: string } | null;
+        .all(c.related_industry_id) as Array<{ payload: string }>;
+      const pv = pvRows.find((r) => classifyStoredVersionGrounding(r.payload).grounded) ?? null;
       if (!pv) continue;
       try {
         const mx = (
@@ -2479,6 +2546,9 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         cagr: cagrFraction,
         sourceType: null,
         web: ref.captured_from !== "llm_prior",
+        // A pipeline-saved web_research reference with a URL is externally
+        // grounded web evidence; llm_prior references stay ineligible (H-P0).
+        ...(ref.captured_from === "web_research" ? { evidenceClass: "verified" as const } : {}),
         poolIndex: anchorSources.length,
         basis: "revenue",
         sizeMetric: "size",
@@ -2528,21 +2598,59 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       });
     }
     if (!selection.selected) {
+      const externalCount = selection.externalCandidateCount;
+      if (externalCount === 0) {
+        // D-3/D-4 — no externally grounded candidate at all (empty pool, LLM
+        // prior only, recollection only, unverified pool only): request
+        // materials, fail before version assembly, bump no version number.
+        const detail = {
+          geography: marketGeography,
+          industryId: analysis.industry_id,
+          industryName: industry,
+          externalCandidateCount: 0,
+          poolSize: selection.poolSize,
+          reason: "no_external_source",
+          candidates: selection.skipped.map((s) => ({
+            label: s.label,
+            ...(s.url ? { url: s.url } : {}),
+            ...(s.referenceId ? { referenceId: s.referenceId } : {}),
+            reason: s.reason,
+            ...(s.detail ? { detail: s.detail } : {}),
+          })),
+          requiredMaterials: [...REQUIRED_MATERIAL_FIELDS],
+        };
+        recordFailureRow(DATA_SOURCE_REQUIRED_CODE, detail);
+        throw new DataSourceRequiredFailure(
+          marketGeography,
+          dataSourceRequiredErrorMessage(marketGeography).slice(0, 2000),
+        );
+      }
       const scopeFail = new Set(["scope_mismatch", "geography_ambiguous", "not_stated_domestic"]);
-      const allScopeFails = selection.skipped.length > 0 && selection.skipped.every((s) => scopeFail.has(s.reason));
-      const code = selection.poolEmpty
-        ? "primary_source_unavailable"
-        : marketGeography === "domestic" && allScopeFails
+      // D-3 — only H-P0-passing candidates take part in the scope-fail tally
+      // (llm_prior_ineligible / ungrounded_source / pre-H-P0 dedup losers are
+      // not external candidate failures).
+      const groundedKeys = new Set(
+        allCandidates
+          .filter((c) => externalGroundingOfCandidate(c).grounded)
+          .map((c) => `${c.label}|${c.url ?? ""}|${c.referenceId ?? ""}`),
+      );
+      const externalSkips = selection.skipped.filter((s) =>
+        groundedKeys.has(`${s.label}|${s.url ?? ""}|${s.referenceId ?? ""}`),
+      );
+      const allScopeFails = externalSkips.length > 0 && externalSkips.every((s) => scopeFail.has(s.reason));
+      const code =
+        marketGeography === "domestic" && allScopeFails
           ? "domestic_source_unavailable"
           : marketGeography === "global" && allScopeFails
             ? "global_source_unavailable"
             : "primary_source_unavailable";
       recordFailureRow(code, {
         geography: marketGeography,
-        reason: selection.poolEmpty ? "empty_pool" : "all_ineligible",
+        reason: "all_ineligible",
         poolSize: selection.poolSize,
         peerPoolSize: selection.peerPoolSize,
         definitionMedian: selection.definitionMedian,
+        externalCandidateCount: externalCount,
         candidates: selection.skipped,
         userReferenceConflict: selection.userReferenceConflict,
       });
@@ -3328,8 +3436,12 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       typeof selectedPrimary.raw.cagr === "number" && Number.isFinite(selectedPrimary.raw.cagr)
         ? selectedPrimary.raw.cagr
         : null;
-    const primaryOrigin: "user" | "web_research" | "llm_prior" =
-      selectedPrimary.capturedFrom ?? (selectedPrimary.origin === "recorded_reference" ? "user" : "llm_prior");
+    const primaryOrigin: "user" | "web_research" =
+      selectedPrimary.capturedFrom === "user" || selectedPrimary.capturedFrom === "web_research"
+        ? selectedPrimary.capturedFrom
+        : selectedPrimary.origin === "recorded_reference"
+          ? "user"
+          : "web_research";
     // Primary future statement candidates: from the selected source/reference first.
     const futureByYear = new Map<number, number>();
     for (const f of primaryFutureSizes) {
@@ -3341,7 +3453,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     let externalCagrFrac: number | null = statedCP;
     let externalForecastSourceUrl: string | undefined = selectedPrimary.url ?? undefined;
     let externalNote: string | null = null;
-    let futureStatementOrigin: "recorded_reference" | "source" | "web_research" | "llm_prior" | null = null;
+    let futureStatementOrigin: "recorded_reference" | "source" | "web_research" | null = null;
     const futureCountryFigures: Array<Record<string, unknown>> = [];
     if (futureByYear.size > 0) {
       const preferred =
@@ -3412,41 +3524,9 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
           });
         }
       }
-      if (!sourceLabel) {
-        // LLM prior fallback is allowed ONLY for the primary source itself.
-        const efJson = await askJsonTracked(
-          industry,
-          `primary 출처 "${selectedPrimary.label}"이(가) ${marketGeography === "domestic" ? "한국(KR)" : "세계"} 시장에 대해 발표한 미래 전망치를 알고 있는가? JSON: {"available":true,"sourceLabel":"${selectedPrimary.label}","targetYear":2030,"marketSize":3.5,"cagr":0.07,"note":"전제"}. 다른 출처의 전망이면 {"available":false}만. 알려진 공개 전망이 없으면 {"available":false}만.${retiredPromptNote}`,
-        );
-        const returnedLabel = str(efJson?.sourceLabel);
-        const matches =
-          efJson?.available === true && returnedLabel.trim() !== "" && matchesPrimaryIdentity(returnedLabel);
-        if (matches && notRetired(returnedLabel)) {
-          sourceLabel = selectedPrimary.label;
-          targetYear = Math.round(num(efJson?.targetYear, 0));
-          externalSize = num(efJson?.marketSize, 0);
-          externalCagrFrac =
-            typeof efJson?.cagr === "number" && efJson.cagr > 0 && efJson.cagr < 1 ? efJson.cagr : statedCP;
-          externalNote = str(efJson?.note, "LLM이 제시한 primary 전망 — 출처 확인 필요");
-          if (targetYear > 2026 && (externalSize > 0 || externalCagrFrac)) {
-            futureByYear.set(targetYear, externalSize);
-            futureStatementOrigin = "llm_prior";
-            citationRef = appendExternalReference(db, {
-              industry_id: analysis.industry_id,
-              source_label: sourceLabel,
-              source_url: selectedPrimary.url ?? null,
-              target_year: targetYear,
-              external_cagr_pct: externalCagrFrac ? Math.round(externalCagrFrac * 1000) / 10 : 0,
-              external_size_b: externalSize > 0 ? externalSize : null,
-              market_geography: marketGeography,
-              base_year: selectedPrimary.raw.year,
-              base_size_b: selectedPrimary.raw.sizeB,
-              captured_from: "llm_prior",
-              created_by: "market-sizing-pipeline",
-            });
-          }
-        }
-      }
+      // D-2 — no LLM-prior forecast fallback: when the primary source published
+      // no forward statement, externalForecast stays undefined and the step-5
+      // pendingInputs only asks for the primary source forecast.
     }
     // Preferred gate year: active reference targetYear if that year is present,
     // otherwise the largest published future year (R-3(c)).
@@ -3481,7 +3561,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         topDownFrac !== null
           ? `탑다운 컨센서스는 primary 출처(${selectedPrimary.label})의 ${statedCP === null ? "두 점 함의 CAGR" : "발표 CAGR"} — 같은 출처 단일 입력. 내부 정합성 확인으로만 사용(독립 검증 아님).`
           : "탑다운 컨센서스 미입력 — primary가 CAGR·두 점 정보를 제공하지 않았습니다(다른 출처로 채우지 않음).",
-      pendingInputs: topDownFrac !== null ? ["primary 출처 성장률 원문 확인"] : ["primary 출처 CAGR·전망 보완"],
+      pendingInputs: topDownFrac !== null ? ["primary 출처 성장률 원문 확인"] : ["primary 출처 전망 보완"],
       ...(topDownFrac !== null
         ? {
             source: {
@@ -4466,7 +4546,7 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       let previousPayload: unknown = null;
       const previousVersion = db
         .query(
-          "SELECT payload FROM market_sizing_version WHERE analysis_id = ? AND version_no < ? ORDER BY version_no DESC LIMIT 1",
+          "SELECT payload FROM market_sizing_version WHERE analysis_id = ? AND version_no < ? AND invalidated_at IS NULL ORDER BY version_no DESC LIMIT 1",
         )
         .get(analysis.id, nextVersionNo) as { payload: string } | null;
       if (previousVersion) {

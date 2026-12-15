@@ -22,6 +22,7 @@ import { s11ConditionBlockers } from "./gate-conditions.ts";
 import { blocker, blockerKeyForLabel } from "./process-blocker-keys.ts";
 import { s10M1Checks, s10M1Grandfathered } from "./s10-checks.ts";
 import { checklistStageBlockers } from "./checklist-gate-consumers.ts";
+import { latestCompletedS1 } from "./s1-reference.ts";
 
 export type StageId = "S1" | "S2" | "S3" | "S4" | "S5" | "S6" | "S7" | "S8" | "S9" | "S10" | "S11" | "S12";
 export type GateId = "screening" | "pre_fs" | "target_screening" | "fs" | "dd" | "entity_ic" | "group_ic";
@@ -567,11 +568,8 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
     // Wave F-6: the industry is the opportunity's real FK (migration 0126), not
     // a market_scope = name_ko string join.
     const industry = opp.industry_id ? { id: opp.industry_id } : undefined;
-    const hasMatrix =
-      !!industry &&
-      !!getDb()
-        .query("SELECT id FROM market_sizing_analysis WHERE industry_id = ? AND status = 'completed' LIMIT 1")
-        .get(industry.id);
+    const latestS1 = industry ? latestCompletedS1(getDb(), industry.id) : null;
+    const hasMatrix = !!latestS1;
     const hasChain =
       !!industry &&
       !!getDb()
@@ -599,19 +597,13 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
     // 전환기는 종료했다(2026-09-18 스펙-엔진 정합): 미기록이면 완료를 막고
     // requiredArtifacts 누락으로 요구한다. 재분석으로 보강한다.
     if (hasMatrix && industry) {
-      const latest = getDb()
-        .query(
-          `SELECT v.payload FROM market_sizing_version v
-           JOIN market_sizing_analysis a ON a.id = v.analysis_id
-           WHERE a.industry_id = ? AND a.status = 'completed'
-           ORDER BY v.version_no DESC LIMIT 1`,
-        )
-        .get(industry.id) as { payload: string } | undefined;
       const hasCompetitive =
-        !!latest &&
+        !!latestS1 &&
         (() => {
           try {
-            return Boolean((JSON.parse(latest.payload) as { matrix?: { competitive?: unknown } }).matrix?.competitive);
+            return Boolean(
+              (JSON.parse(latestS1.payload) as { matrix?: { competitive?: unknown } }).matrix?.competitive,
+            );
           } catch {
             return false;
           }
@@ -625,16 +617,7 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
     // (Wave F-6; the grade is persisted per sizing version by migration 0125).
     // Grandfathered opportunities keep the legacy predicate.
     if (!opportunityGrandfathered(opp)) {
-      const graded = industry
-        ? (getDb()
-            .query(
-              `SELECT v.data_confidence_grade AS g FROM market_sizing_version v
-               JOIN market_sizing_analysis a ON a.id = v.analysis_id
-               WHERE a.industry_id = ? AND a.status = 'completed'
-               ORDER BY v.version_no DESC LIMIT 1`,
-            )
-            .get(industry.id) as { g: string | null } | undefined)
-        : undefined;
+      const graded = latestS1 ? { g: latestS1.data_confidence_grade } : undefined;
       if (!graded?.g) {
         blockers.push(
           "S1 데이터 신뢰도 등급(A|B|C|U)이 기록되지 않았습니다 — 산업 시장분석(재분석)으로 프록시 hop 수와 출처에서 산출해야 합니다",

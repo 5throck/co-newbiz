@@ -45,6 +45,8 @@ const cand = (over: Partial<PrimarySourceCandidate> = {}): PrimarySourceCandidat
   currency: "USD",
   nominal: true,
   web: true,
+  capturedFrom: "web_research",
+  evidenceClass: "verified",
   poolIndex: 0,
   ...over,
 });
@@ -159,6 +161,7 @@ describe("selectPrimarySource — nearest one, never an average", () => {
     });
     const blocked = selectPrimarySource({ marketGeography: "global", candidates: [pool, badRef] });
     expect(blocked.selected).toBeNull();
+    expect(blocked.externalCandidateCount).toBe(2);
     expect(blocked.userReferenceConflict?.code).toBe("reference_scope_mismatch");
     expect(blocked.userReferenceConflict?.referenceId).toBe("ref-2");
     // waiver exit lets the selector proceed

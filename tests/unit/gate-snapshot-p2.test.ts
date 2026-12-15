@@ -174,7 +174,13 @@ describe("migrations 0173 / 0174", () => {
     const apply = (f: string) => {
       for (const st of splitSqlStatements(readFileSync(join(dir, f), "utf-8"))) mem.run(st);
     };
-    for (const f of files) if (!names.includes(f)) apply(f); // includes 0176 and 0177
+    // Apply the pre-0173 schema plus the two later files (0176/0177) —
+    // migrations after 0173 legitimately depend on 0173's tables (0219 adds a
+    // column to gate_brief_record), so they are not part of this late-arrival scenario.
+    for (const f of files) {
+      if (names.includes(f)) continue;
+      if (f < "0173" || f.startsWith("0176_") || f.startsWith("0177_")) apply(f);
+    }
     expect(files.indexOf("0176_human_role_grant.sql")).toBeGreaterThan(-1);
     mem.run(
       "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES ('g1','opportunity','o1','screening','go','r','u',?)",

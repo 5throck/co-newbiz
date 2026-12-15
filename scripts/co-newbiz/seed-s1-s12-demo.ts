@@ -204,6 +204,22 @@ const DEMO_MATRIX: SizingMatrix = {
   industryLabel: "S1-S12 데모 산업 (데모 데이터)",
   provenance: "llm-estimate",
   synthesized: true,
+  primarySource: {
+    label: "데모 앵커 (실제 출처 아님)",
+    url: "https://example.com/demo-source",
+    origin: "pool",
+    raw: { sizeB: 0.9, year: 2026, sourceType: "generic_web" },
+    toAnchor2026: { anchorTotal: 0.9, method: "same_year", factor: 1 },
+    rankKeys: {
+      recordedReference: 1,
+      consensusTier: 0,
+      periodDistance: 0,
+      definitionFit: "unassessable_small_pool",
+      publicationTier: 4,
+      identityOrder: 0,
+    },
+    definitionFitMethod: "demo_seed",
+  },
   anchor: {
     sources: [
       {
@@ -1135,6 +1151,22 @@ const GF_MATRIX: SizingMatrix = {
   industryLabel: "S1-S12 데모 신설 산업 (데모 데이터)",
   provenance: "llm-estimate",
   synthesized: true,
+  primarySource: {
+    label: "데모 앵커 (실제 출처 아님)",
+    url: "https://example.com/demo-source",
+    origin: "pool",
+    raw: { sizeB: 0.8, year: 2026, sourceType: "generic_web" },
+    toAnchor2026: { anchorTotal: 0.8, method: "same_year", factor: 1 },
+    rankKeys: {
+      recordedReference: 1,
+      consensusTier: 0,
+      periodDistance: 0,
+      definitionFit: "unassessable_small_pool",
+      publicationTier: 4,
+      identityOrder: 0,
+    },
+    definitionFitMethod: "demo_seed",
+  },
   anchor: {
     sources: [
       {

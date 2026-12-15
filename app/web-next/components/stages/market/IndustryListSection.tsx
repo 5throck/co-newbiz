@@ -64,6 +64,7 @@ export function IndustryListSection({ ctx }: { ctx: MarketAnalysisStageState }) 
                 ["stale", t("updateRecommended")],
                 ["pending", t("pending")],
                 ["failed", t("failed")],
+                ["data_source_required", t("dataSourceRequired")],
               ] as const
             ).map(([key, label]) => (
               <button

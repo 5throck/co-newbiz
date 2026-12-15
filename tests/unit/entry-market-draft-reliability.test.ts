@@ -32,7 +32,7 @@ const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 const { ulid } = await import("../../db/lib/ulid.ts");
 
 // -- fake the LLM (no live call in tests; pattern: recorded fixtures) -----------
-const realLlm = { ...await import("../../app/web-next/lib/llm.ts") }; // snapshot BEFORE mock.module mutates the module in place
+const realLlm = { ...(await import("../../app/web-next/lib/llm.ts")) }; // snapshot BEFORE mock.module mutates the module in place
 const llmCalls: Array<{ userContent: string }> = [];
 let replies: string[] = [];
 mock.module("../../app/web-next/lib/llm.ts", () => ({
@@ -44,7 +44,14 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
     const text = replies.shift() ?? "";
     return {
       text,
-      usage: { inputTokens: 10, outputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, model: "mock-model", provider: "mock" },
+      usage: {
+        inputTokens: 10,
+        outputTokens: 10,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        model: "mock-model",
+        provider: "mock",
+      },
       finishReason: "stop",
     };
   },
@@ -57,19 +64,58 @@ const NOW = new Date().toISOString();
 const ANALYST = "draft-analyst";
 let cookie = "";
 const json = JSON.stringify;
-const PAYLOAD = json({ anchor: { sources: [], total: 800 }, scope: { regions: ["we", "ee"], segments: [], unit_basis: "usd_m_year" } });
+const PAYLOAD = json({
+  anchor: { sources: [], total: 800 },
+  scope: { regions: ["we", "ee"], segments: [], unit_basis: "usd_m_year" },
+});
 
 async function login(userId: string, pw: string) {
   const res = await nextRequest("/api/auth/login", { method: "POST", body: json({ userId, password: pw }) });
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
 
+const GROUNDED_PRIMARY = {
+  label: "Verified web source",
+  url: "https://example.com/verified",
+  origin: "pool",
+  raw: { sizeB: 800, year: 2026, sourceType: "generic_web" },
+  toAnchor2026: { anchorTotal: 800, method: "same_year", factor: 1 },
+  rankKeys: {
+    recordedReference: 1,
+    consensusTier: 0,
+    periodDistance: 0,
+    definitionFit: "unassessable_small_pool",
+    publicationTier: 4,
+    identityOrder: 0,
+  },
+};
+/** D-9 read guard: ensure fixture payloads are matrix-rooted with a verified primarySource. */
+function groundedPayload(raw: string): string {
+  const obj = JSON.parse(raw) as Record<string, unknown>;
+  let matrix = obj.matrix as Record<string, unknown> | undefined;
+  if (!matrix || typeof matrix !== "object" || Array.isArray(matrix)) {
+    matrix = { ...obj };
+    obj.matrix = matrix;
+  }
+  if (!("primarySource" in matrix)) matrix.primarySource = GROUNDED_PRIMARY;
+  return JSON.stringify(obj);
+}
+
 function seedSizing(industryId: string, payload: string) {
-  db.run("INSERT OR IGNORE INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [industryId, industryId, "t", "Test Industry", NOW]);
-  db.run("INSERT OR IGNORE INTO market_sizing_analysis (id, industry_id, status, created_by, created_at) VALUES (?,?,?,?,?)", ["ana-" + industryId, industryId, "completed", ANALYST, NOW]);
+  db.run("INSERT OR IGNORE INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    industryId,
+    industryId,
+    "t",
+    "Test Industry",
+    NOW,
+  ]);
+  db.run(
+    "INSERT OR IGNORE INTO market_sizing_analysis (id, industry_id, status, created_by, created_at) VALUES (?,?,?,?,?)",
+    ["ana-" + industryId, industryId, "completed", ANALYST, NOW],
+  );
   db.run(
     "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at, data_confidence_grade) VALUES (?,?,?,?,?,?,?)",
-    ["ver-" + industryId, "ana-" + industryId, 1, payload, ANALYST, NOW, "C"],
+    ["ver-" + industryId, "ana-" + industryId, 1, groundedPayload(payload), ANALYST, NOW, "C"],
   );
   return "ver-" + industryId;
 }
@@ -91,8 +137,22 @@ const putLink = (id: string, body: unknown, headers: Record<string, string> = { 
 function goodStepsJson(): string {
   return json({
     steps: [
-      { base: "s1_anchor", factor: 0.5, source: "region share", as_of: "2026-06", region_tags: ["we"], segment_tags: [] },
-      { base: "step:0", factor: 0.4, source: "segment share", as_of: "2026-06", region_tags: [], segment_tags: ["seg"] },
+      {
+        base: "s1_anchor",
+        factor: 0.5,
+        source: "region share",
+        as_of: "2026-06",
+        region_tags: ["we"],
+        segment_tags: [],
+      },
+      {
+        base: "step:0",
+        factor: 0.4,
+        source: "segment share",
+        as_of: "2026-06",
+        region_tags: [],
+        segment_tags: ["seg"],
+      },
     ],
   });
 }
@@ -180,7 +240,7 @@ describe("extractJsonObject is tolerant of prose and fences", () => {
   });
   test("prose BETWEEN two brace groups no longer fails wholesale (first object wins)", () => {
     const other = { unrelated: true };
-    expect(extractJsonObject("{" + asText.slice(1) + "\nsome prose {\"unrelated\": true}")).toEqual(obj);
+    expect(extractJsonObject("{" + asText.slice(1) + '\nsome prose {"unrelated": true}')).toEqual(obj);
   });
   test("trailing text after the object does not break the balanced attempt", () => {
     expect(extractJsonObject(asText + " trailing }{ junk")).toEqual(obj);
@@ -197,7 +257,7 @@ describe("draft endpoint repair retry", () => {
     const versionId = seedSizing("ind-draft-retry", PAYLOAD);
     await putLink(opp, { version_id: versionId });
     // a template-imitating reply: string factor inside a fenced block
-    const bad = "```json\n{\"steps\":[{\"base\":\"s1_anchor\",\"factor\":\"0.5\",\"source\":\"s\",\"as_of\":\"2026-06\"}]}\n```";
+    const bad = '```json\n{"steps":[{"base":"s1_anchor","factor":"0.5","source":"s","as_of":"2026-06"}]}\n```';
     replies = [bad, goodStepsJson()];
     llmCalls.length = 0;
     const res = await postDraft(opp);
@@ -214,7 +274,9 @@ describe("draft endpoint repair retry", () => {
     expect(llmCalls[1].userContent).toContain("factor");
     expect(llmCalls[1].userContent).toContain("0.5");
     // writes nothing
-    const row = db.query("SELECT entry_market_derivation_json AS der FROM opportunity WHERE id = ?").get(opp) as { der: string | null };
+    const row = db.query("SELECT entry_market_derivation_json AS der FROM opportunity WHERE id = ?").get(opp) as {
+      der: string | null;
+    };
     expect(row.der).toBeNull();
   });
 
@@ -247,7 +309,9 @@ describe("draft endpoint repair retry", () => {
     expect(body.data.note).toContain("factor");
     // exactly one repair retry, never more
     expect(llmCalls.length).toBe(2);
-    const row = db.query("SELECT entry_market_derivation_json AS der FROM opportunity WHERE id = ?").get(opp) as { der: string | null };
+    const row = db.query("SELECT entry_market_derivation_json AS der FROM opportunity WHERE id = ?").get(opp) as {
+      der: string | null;
+    };
     expect(row.der).toBeNull();
   });
 

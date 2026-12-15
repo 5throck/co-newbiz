@@ -17,6 +17,7 @@ import { systemMessage, promptAgent, type PromptKey } from "./prompts.ts";
 import { readLiveCapabilityCoverage } from "./capability-gap.ts";
 import { computeSynergyScore, toCagrFraction } from "./synergy-score.ts";
 import { recordSynergyRecommendation, type SynergyPayload } from "./synergy-pipeline.ts";
+import { resolveS1Reference } from "./s1-reference.ts";
 
 async function askJson(promptKey: PromptKey, user: string, maxTokens = 800): Promise<Record<string, unknown> | null> {
   const res = await completeOrFallback([systemMessage(promptKey), { role: "user", content: user }], () => "NOT_JSON", {
@@ -86,17 +87,13 @@ export async function rescoreLatestVersion(db: Database, analysisId: string, use
     market_scope: string | null;
   };
 
-  // ── S1 completed markets — the same read the pipeline scores from ──
-  const completedMarkets = db
-    .query(
-      `SELECT i.name_ko, v.payload FROM market_sizing_analysis a
-       JOIN md_industry i ON i.id = a.industry_id
-       JOIN market_sizing_version v ON v.analysis_id = a.id
-       WHERE a.status = 'completed'
-         AND v.version_no = (SELECT MAX(version_no) FROM market_sizing_version x WHERE x.analysis_id = a.id)
-       ORDER BY a.completed_at DESC LIMIT 6`,
-    )
-    .all() as Array<{ name_ko: string; payload: string }>;
+  // ── S1 completed markets — the opportunity's canonical pin via the shared
+  // resolver (design 2026-12-15 D-1/D-2; no per-analysis MAX query) ──
+  const s1Ref = resolveS1Reference(db, row.opportunity_id, { purpose: "industry_market" });
+  const completedMarkets: Array<{ name_ko: string; payload: string }> =
+    s1Ref.version_id && s1Ref.payload
+      ? [{ name_ko: s1Ref.industry_name ?? s1Ref.industry_id ?? "", payload: s1Ref.payload }]
+      : [];
   const markets = completedMarkets.map((m) => {
     let cagrPct: number | null = null;
     let relatedIndustries: string[] = [];

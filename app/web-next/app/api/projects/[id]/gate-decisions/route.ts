@@ -24,6 +24,7 @@ import {
   checkExtrasReferences,
   integrityActive,
   parseDecisionExtras,
+  parseS1StaleAckReason,
   recordGateDecisionRow,
 } from "../../../../../lib/gate-decision-contract.ts";
 import { primeSnapshotCache } from "../../../../../lib/gate-snapshot.ts";
@@ -177,6 +178,8 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     kill_override_id?: string;
     // ADR-0186 D4 - condition precedents of an IC GO (a human act; never part of a proposal).
     conditions?: unknown;
+    // Design 2026-12-15 D-7 — optional stale acknowledgement (Phase 2 guard).
+    s1_stale_acknowledgement?: { reason?: string };
   } | null;
   if (!body?.gate || !GATES.has(body.gate)) {
     return badRequest("invalid_request", `gate must be one of ${[...GATES].join("|")}.`);
@@ -352,6 +355,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     judgementConfirmationsJson: judgementConfirmations.length > 0 ? JSON.stringify(judgementConfirmations) : null,
     extras,
     conditions: parsedConditions.items,
+    s1StaleAckReason: parseS1StaleAckReason(body as unknown as Record<string, unknown>),
     now: nowTs,
   });
   if (!recorded.ok) {

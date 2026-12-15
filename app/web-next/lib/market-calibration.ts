@@ -18,6 +18,7 @@ import {
 } from "./market-pinning.ts";
 import { parseMarketGeographyInput } from "./market-geography.ts";
 import { formatPct, pctPoints } from "./format.ts";
+import { classifyStoredVersionGrounding } from "./s1-grounding.ts";
 
 /** 수렴 목표선 — 상수 본체는 클라이언트에서도 쓰는
  * market-reference-staleness.ts에 있다(design
@@ -717,14 +718,16 @@ export interface EffectiveCagr {
 }
 
 export function resolveEffectiveCagr(db: Db, industryId: string): EffectiveCagr | null {
-  const version = db
+  const versions = db
     .query(
       `SELECT v.payload FROM market_sizing_version v
        JOIN market_sizing_analysis a ON a.id = v.analysis_id
-       WHERE a.industry_id = ? AND a.status = 'completed'
-       ORDER BY v.version_no DESC LIMIT 1`,
+       WHERE a.industry_id = ? AND a.status = 'completed' AND v.invalidated_at IS NULL
+         AND COALESCE(json_extract(v.payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'
+       ORDER BY v.version_no DESC LIMIT 25`,
     )
-    .get(industryId) as { payload: string } | undefined;
+    .all(industryId) as Array<{ payload: string }>;
+  const version = versions.find((v) => classifyStoredVersionGrounding(v.payload).grounded);
   if (!version) return null;
   let bottomUp: number | null = null;
   try {

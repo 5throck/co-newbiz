@@ -178,7 +178,7 @@ const pinnedMatrix = (over: Record<string, unknown> = {}): Record<string, any> =
   marketGeography: "global",
   primarySource: {
     label: "SIA 2026",
-    url: null,
+    url: "https://example.com/sia-2026",
     origin: "pool",
     raw: { sizeB: 2.2, year: 2026, cagr: 0.08 },
     toAnchor2026: { anchorTotal: 2.2, method: "same_year", factor: 1 },

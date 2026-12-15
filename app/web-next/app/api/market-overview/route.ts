@@ -7,6 +7,8 @@ import { authenticate, requireBusinessActor } from "../../../lib/auth.ts";
 import { ok } from "../../../lib/envelope.ts";
 import { LIVE_LINK_PREDICATE } from "../../../../../db/lib/value-chain-link-live.ts";
 import { CHAIN_RELATION } from "../../../lib/sizing-propagation.ts";
+import { buildAnalysisDataState, classifyStoredVersionGrounding } from "../../../lib/s1-grounding.ts";
+import { inspectAnalysisQuarantine } from "../../../lib/s1-quarantine.ts";
 
 /** `summary_json`에서 칩 도구 설명에 필요한 두 쌍만 꺼낸다 — 못 읽는 쪽은 null. */
 function readSummaryPairs(json: string): {
@@ -52,15 +54,24 @@ export async function GET(request: Request) {
 
   // 완료된 분석의 최신 매트릭스 셀 수(권역 × 세그먼트) — 연결 드라이버 파생 카운트용.
   // 세그먼트는 ADR-0077 이후 산업별 동적 개수이므로 상수가 아니라 payload에서 센다.
-  const latestPayloads = db
+  const candidatePayloads = db
     .query(
       `SELECT a.industry_id, v.payload
        FROM market_sizing_analysis a
        JOIN market_sizing_version v ON v.analysis_id = a.id
-       WHERE a.status = 'completed'
-         AND v.version_no = (SELECT MAX(version_no) FROM market_sizing_version WHERE analysis_id = a.id)`,
+       WHERE a.status = 'completed' AND v.invalidated_at IS NULL
+         AND COALESCE(json_extract(v.payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'
+       ORDER BY a.industry_id, v.version_no DESC, v.created_at DESC`,
     )
     .all() as Array<{ industry_id: string; payload: string }>;
+  const latestPayloads: Array<{ industry_id: string; payload: string }> = [];
+  const seenIndustry = new Set<string>();
+  for (const p of candidatePayloads) {
+    if (seenIndustry.has(p.industry_id)) continue;
+    if (!classifyStoredVersionGrounding(p.payload).grounded) continue;
+    seenIndustry.add(p.industry_id);
+    latestPayloads.push(p);
+  }
   const cellCount = new Map<string, number>();
   // ADR-0131 후속 — 리포트 화면에만 있던 "합성 폴백 경고"를 목록 화면에도
   // 노출한다. LLM 미구성/장애로 일부 또는 전체 단계가 결정론 합성으로
@@ -131,10 +142,9 @@ export async function GET(request: Request) {
     .all() as Array<{ industry_id: string; industry_name: string; driver_count: number }>;
 
   // Per-industry latest sizing analysis — status drives the "분석 중" UI state.
-  const analyses = db
+  const analysisRows = db
     .query(
-      `SELECT a.id, a.industry_id, a.status, a.current_step, a.created_at, a.completed_at, a.error_message, a.after_analysis_id, a.linked_relation, a.rerun_in_progress,
-              (SELECT MAX(v.version_no) FROM market_sizing_version v WHERE v.analysis_id = a.id) AS latest_version
+      `SELECT a.id, a.industry_id, a.status, a.current_step, a.created_at, a.completed_at, a.error_message, a.after_analysis_id, a.linked_relation, a.rerun_in_progress
        FROM market_sizing_analysis a
        JOIN (SELECT industry_id, MAX(created_at) AS max_created FROM market_sizing_analysis GROUP BY industry_id) m
          ON m.industry_id = a.industry_id AND m.max_created = a.created_at`,
@@ -144,7 +154,6 @@ export async function GET(request: Request) {
     industry_id: string;
     status: string;
     current_step: number;
-    latest_version: number | null;
     created_at: string;
     completed_at: string | null;
     error_message: string | null;
@@ -152,6 +161,21 @@ export async function GET(request: Request) {
     linked_relation: string | null;
     rerun_in_progress: number;
   }>;
+  const analyses = analysisRows.map((row) => {
+    const inv = inspectAnalysisQuarantine(db, row.id);
+    const latestGrounded = inv?.latestGroundedVersionNo ?? null;
+    return {
+      ...row,
+      latest_version: latestGrounded,
+      data_state: buildAnalysisDataState({
+        status: row.status,
+        errorMessage: row.error_message,
+        hasGroundedVersions: inv ? inv.grounded.length > 0 : false,
+        latestGroundedVersionNo: latestGrounded,
+        invalidatedVersions: inv?.invalidatedCount ?? 0,
+      }),
+    };
+  });
 
   // 가치사슬 전파 (design §6.3, 결정 5 조각 1 ②) — 목록 칩이 읽는 집계.
   // `needs_action`(원점이 이 산업의 고객 방향 = 재분석 권고)과 `reference`

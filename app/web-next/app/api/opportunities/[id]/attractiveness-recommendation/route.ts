@@ -10,6 +10,7 @@ import { completeOrFallback, isLlmConfigured } from "../../../../../lib/llm.ts";
 import { route } from "../../../../../lib/route.ts";
 import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
 import { cagrPromptValue } from "../../../../../lib/sizing-cagr-display.ts";
+import { resolveS1Reference } from "../../../../../lib/s1-reference.ts";
 
 interface RecoPayload {
   suggested_score: number | null;
@@ -68,22 +69,15 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   } | null;
   if (!opp) return notFound();
 
-  // 매니페스트 (flow.spec S2 inputs): S1 시장 규모·성장 + 가치사슬 + 자기 요인
+  // 매니페스트 (flow.spec S2 inputs): S1 시장 규모·성장 + 가치사슬 + 자기 요인.
+  // Design 2026-12-15 D-2: S2 draft reads the opportunity pin first and labels
+  // an unpinned industry latest as derived_latest (exploration only).
   let s1 = "S1 시장분석: 없음";
-  const ind = opp.market_scope
-    ? (db.query("SELECT id FROM md_industry WHERE name_ko = ? LIMIT 1").get(opp.market_scope) as
-        | { id: string }
-        | undefined)
-    : undefined;
-  const version = ind
-    ? (db
-        .query(
-          `SELECT v.payload FROM market_sizing_version v
-         JOIN market_sizing_analysis a ON a.id = v.analysis_id
-         WHERE a.industry_id = ? AND a.status = 'completed' ORDER BY v.version_no DESC LIMIT 1`,
-        )
-        .get(ind.id) as { payload: string } | undefined)
-    : undefined;
+  const ref = resolveS1Reference(db, id, { purpose: "industry_market", allowDerivedLatest: true });
+  const version =
+    ref.version_id && ref.payload
+      ? { payload: ref.payload, version_no: ref.version_no, derived: ref.derived }
+      : undefined;
   if (version) {
     try {
       const m =
@@ -102,6 +96,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
           }
         ).matrix ?? {};
       s1 = [
+        `S1 \uAE30\uC900: v${version.version_no ?? "?"}${version.derived ? " (\uCD5C\uC2E0 \uBC84\uC804 \uCC38\uACE0(\uBBF8\uACE0\uC815))" : ""}`,
         `기준 규모: ${m.anchor?.total ? `$${m.anchor.total.toFixed(2)}B` : "미상"}`,
         `CAGR: ${cagrPromptValue(m.consistency)}`,
         m.competitive?.structure ? `경쟁 구조: ${m.competitive.structure}` : "",

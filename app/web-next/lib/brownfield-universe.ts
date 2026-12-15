@@ -2,23 +2,20 @@
 // sizing-version resolution chain (pinned → industry FK → name fallback →
 // honest unset) and the draft-route payload builders. Pure module: imports
 // nothing heavier than the bun:sqlite Database handle type, so the draft
-// route and the unit tests exercise the exact same code. gate-brief's
-// private resolveS1MarketRow keeps its committee call sites — consolidation
-// onto this resolver is a recorded follow-up (design §11.3), not this batch.
+// route and the unit tests exercise the exact same code.
 //
-// Resolution order (design §4.1, extending gate-brief's ADR-0180-slice-6
-// order with the pin first):
-//   1. pinned — opportunity.sizing_version_id, only when its analysis is
-//      completed (a pin pointing at a non-completed analysis falls through;
-//      stated in the manifest, never silently ignored).
-//   2. industry_fk — latest completed version for opportunity.industry_id.
-//   3. name_fallback — market_scope name join that self-excludes rows whose
-//      industry has a set FK, so a drifted same-name industry can never
-//      shadow the FK result (the verified $38.66B-vs-$39.88B bug).
-//   4. unset — honest labels per gate-brief §9.4; no anchor is quoted.
+// Resolution is delegated to the shared S1 resolver (lib/s1-reference.ts,
+// design D-1) and mapped back to this module's S1Resolution labels:
+//   - pinned       ← opportunity pin (or artifact/entry-market mirror pass)
+//   - industry_fk  ← derived_latest (industry latest fallback; the universe
+//                    draft's historical "pinned → industry FK → name fallback"
+//                    order is preserved)
+//   - name_fallback ← market_scope name join (industry_id NULL only)
+//   - unset        ← honest unset; no anchor is quoted.
 import type { Database } from "bun:sqlite";
 import rules from "./universe-direction-rules.json";
 import { formatPct } from "./format.ts";
+import { resolveS1Reference } from "./s1-reference.ts";
 import type { CiteField, EvidenceItem, EvidenceKind, Grade } from "./universe-direction.ts";
 
 /** The market_sizing_version columns the S6 draft reads: version identity,
@@ -49,70 +46,31 @@ export interface UniverseS1Resolution {
   pinDiscarded: boolean;
 }
 
-const VERSION_COLUMNS =
-  "v.id, v.version_no, v.payload, v.data_confidence_grade, v.chain_hops, v.confidence_basis, a.industry_id AS industry_id";
-
+/** Wrapper over the shared S1 resolver (design D-1). The legacy
+ *  resolveUniverseS1 chain (pinned → industry FK latest → name fallback →
+ *  honest unset) is preserved with its own S1Resolution label vocabulary. */
 export function resolveUniverseS1(db: Database, opportunityId: string): UniverseS1Resolution {
-  // 1. Pinned — the person-confirmed link (sizing-link route / sizing-auto-link).
-  //    A pin pointing at a non-completed analysis falls through to step 2.
-  const pinned = db
-    .query(
-      `SELECT ${VERSION_COLUMNS}
-       FROM market_sizing_version v
-       JOIN market_sizing_analysis a ON a.id = v.analysis_id
-       WHERE v.id = (SELECT sizing_version_id FROM opportunity WHERE id = ?)
-         AND a.status = 'completed'
-       LIMIT 1`,
-    )
-    .get(opportunityId) as UniverseSizingVersionRow | undefined;
-  if (pinned) return { row: pinned, resolution: "pinned", pinDiscarded: false };
-  // Detect the exact stale-pin condition: a pin id is set, it joins to a live
-  // version + analysis, but that analysis is not completed. (A NULL pin or a
-  // pin with no version row is "absent", not "discarded" — the join returns
-  // no row for both, so this stays honest without extra queries.)
-  const pinStatus = db
-    .query(
-      `SELECT a.status AS status
-       FROM opportunity o
-       JOIN market_sizing_version v ON v.id = o.sizing_version_id
-       JOIN market_sizing_analysis a ON a.id = v.analysis_id
-       WHERE o.id = ?
-       LIMIT 1`,
-    )
-    .get(opportunityId) as { status: string } | null;
-  // bun:sqlite yields null (not undefined) when the join misses — a NULL pin
-  // or a pin whose version row is gone is "absent", never "discarded".
-  const pinDiscarded = pinStatus !== null && pinStatus.status !== "completed";
-  // 2. Industry FK — latest completed version for opportunity.industry_id.
-  //    The FK subquery is NULL for an unset industry_id, so this degrades to
-  //    no rows instead of a wrong match.
-  const fkFirst = db
-    .query(
-      `SELECT ${VERSION_COLUMNS}
-       FROM market_sizing_analysis a
-       JOIN market_sizing_version v ON v.analysis_id = a.id
-       WHERE a.status = 'completed'
-         AND a.industry_id = (SELECT industry_id FROM opportunity WHERE id = ?)
-       ORDER BY v.version_no DESC LIMIT 1`,
-    )
-    .get(opportunityId) as UniverseSizingVersionRow | undefined;
-  if (fkFirst) return { row: fkFirst, resolution: "industry_fk", pinDiscarded };
-  // 3. Name fallback — market_scope name join with FK self-exclusion: the
-  //    `industry_id IS NULL` subquery keeps a drifted same-name industry from
-  //    winning while the FK is set.
-  const nameFallback = db
-    .query(
-      `SELECT ${VERSION_COLUMNS}
-       FROM market_sizing_analysis a
-       JOIN md_industry i ON i.id = a.industry_id
-       JOIN market_sizing_version v ON v.analysis_id = a.id
-       WHERE a.status = 'completed'
-         AND i.name_ko = (SELECT market_scope FROM opportunity WHERE id = ? AND industry_id IS NULL)
-       ORDER BY v.version_no DESC LIMIT 1`,
-    )
-    .get(opportunityId) as UniverseSizingVersionRow | undefined;
-  if (nameFallback) return { row: nameFallback, resolution: "name_fallback", pinDiscarded };
-  return { row: null, resolution: "unset", pinDiscarded };
+  const ref = resolveS1Reference(db, opportunityId, {
+    purpose: "industry_market",
+    allowDerivedLatest: true,
+  });
+  if (!ref.version_id) return { row: null, resolution: "unset", pinDiscarded: ref.pin_discarded };
+  const row: UniverseSizingVersionRow = {
+    id: ref.version_id,
+    version_no: ref.version_no ?? 0,
+    payload: ref.payload ?? "",
+    data_confidence_grade: ref.data_confidence_grade ?? null,
+    chain_hops: ref.chain_hops ?? null,
+    confidence_basis: ref.confidence_basis ?? null,
+    industry_id: ref.industry_id ?? "",
+  };
+  const resolution: S1Resolution =
+    ref.resolution === "name_fallback"
+      ? "name_fallback"
+      : ref.resolution === "derived_latest"
+        ? "industry_fk"
+        : "pinned";
+  return { row, resolution, pinDiscarded: ref.pin_discarded };
 }
 
 /** Korean label for a resolution — the `<resolution 라벨>` slot of the S1

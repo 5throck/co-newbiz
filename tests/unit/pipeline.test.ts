@@ -194,7 +194,17 @@ beforeAll(async () => {
       sizingVersionId,
       analysisId,
       1,
-      JSON.stringify({ matrix: { competitive: { concentration: "moderate", key_players: ["A"] } } }),
+      JSON.stringify({
+        matrix: {
+          competitive: { concentration: "moderate", key_players: ["A"] },
+          primarySource: {
+            label: "Verified web source",
+            url: "https://example.com/verified",
+            origin: "pool",
+            raw: { sizeB: 10, year: 2026, sourceType: "generic_web" },
+          },
+        },
+      }),
       "test",
       NOW,
       "B",

@@ -38,6 +38,7 @@ import { ddCompletionSummary } from "./dd-checklist-tailor.ts";
 import { gateRecommendation } from "./opportunity-screening.ts";
 import { computeTrackAdvisory, type TrackAdvisory } from "./track-advisory.ts";
 import { buildSubjectMarketContext } from "./entry-market-context.ts";
+import { resolveS1Reference, type S1Reference } from "./s1-reference.ts";
 
 export const OPPORTUNITY_GATE_BRIEFS = ["screening", "pre_fs", "target_screening"] as const;
 export const PROJECT_GATE_BRIEFS = ["fs", "dd", "entity_ic", "group_ic"] as const;
@@ -175,48 +176,38 @@ interface SizingVersionRow {
   data_confidence_grade: string | null;
   chain_hops: number | null;
   confidence_basis: string | null;
+  resolution?: S1Reference["resolution"];
+  derived?: boolean;
 }
 
-/**
- * ADR-0180 slice 6 resolution order for the opportunity's S1 analysis
- * (design §9.4, F4): the industry FK FIRST, the market_scope name-join only
- * when the FK is unset. The name join silently missed every opportunity
- * whose market_scope text drifted from the industry name (the reason
- * track-advisory.ts moved to this order); ONE shared resolver here means the
- * manifest S1 block, the §8.2 provenance line, and the track-advisory
- * section all reference the SAME market_sizing_version. The two-query shape
- * mirrors track-advisory.ts exactly: the FK subquery is NULL for an unset
- * industry_id, and the fallback's own `industry_id IS NULL` subquery
- * self-excludes rows with a set FK, so a drifted name never shadows the FK
- * result.
- */
+const S1_RESOLUTION_LABEL_KO: Record<S1Reference["resolution"], string> = {
+  artifact_pin: "\uC0B0\uCD9C\uBB3C \uAE30\uC900\uC120",
+  opportunity_pin: "\uACE0\uC815 \uBC84\uC804",
+  entry_market_mirror: "\uACE0\uC815 \uBC84\uC804(\uC9C4\uC785\uC2DC\uC7A5 \uBBF8\uB7EC)",
+  derived_latest: "\uCD5C\uC2E0 \uBC84\uC804 \uCC38\uACE0(\uBBF8\uACE0\uC815)",
+  name_fallback: "\uBA85\uCE6D \uB300\uCCB4",
+  unset: "\uBBF8\uC124\uC815",
+};
+
+/** Resolve the opportunity's S1 baseline through the single shared resolver
+ *  (design D-1): the canonical opportunity pin is the only baseline for gate
+ *  briefs; latest-completed is never read implicitly here. */
 function resolveS1MarketRow(db: Database, opportunityId: string): SizingVersionRow | null {
-  const fkFirst = db
-    .query(
-      `SELECT v.id, v.version_no, v.payload, v.data_confidence_grade, v.chain_hops, v.confidence_basis
-       FROM market_sizing_analysis a
-       JOIN market_sizing_version v ON v.analysis_id = a.id
-       WHERE a.status = 'completed'
-         AND a.industry_id = (SELECT industry_id FROM opportunity WHERE id = ?)
-       ORDER BY v.version_no DESC LIMIT 1`,
-    )
-    .get(opportunityId) as SizingVersionRow | undefined;
-  if (fkFirst) return fkFirst;
-  const nameFallback = db
-    .query(
-      `SELECT v.id, v.version_no, v.payload, v.data_confidence_grade, v.chain_hops, v.confidence_basis
-       FROM market_sizing_analysis a
-       JOIN md_industry i ON i.id = a.industry_id
-       JOIN market_sizing_version v ON v.analysis_id = a.id
-       WHERE a.status = 'completed'
-         AND i.name_ko = (SELECT market_scope FROM opportunity WHERE id = ? AND industry_id IS NULL)
-       ORDER BY v.version_no DESC LIMIT 1`,
-    )
-    .get(opportunityId) as SizingVersionRow | undefined;
-  return nameFallback ?? null;
+  const ref = resolveS1Reference(db, opportunityId, { purpose: "industry_market" });
+  if (!ref.version_id) return null;
+  return {
+    id: ref.version_id,
+    version_no: ref.version_no ?? 0,
+    payload: ref.payload ?? "",
+    data_confidence_grade: ref.data_confidence_grade ?? null,
+    chain_hops: ref.chain_hops ?? null,
+    confidence_basis: ref.confidence_basis ?? null,
+    resolution: ref.resolution,
+    derived: ref.derived,
+  };
 }
 
-// S1 artifact — latest completed sizing for the opportunity's market.
+// S1 artifact — the opportunity's canonical baseline resolution.
 function s1Summary(db: Database, opportunityId: string): string {
   const version = resolveS1MarketRow(db, opportunityId);
   if (!version) {
@@ -243,8 +234,11 @@ function s1Summary(db: Database, opportunityId: string): string {
           };
         }
       ).matrix ?? {};
+    const resolution = version.resolution ?? "opportunity_pin";
+    const versionLabel = `S1 \uAE30\uC900: v${version.version_no} (${S1_RESOLUTION_LABEL_KO[resolution]})`;
     return (
       [
+        versionLabel,
         `기준 규모: ${m.anchor?.total ? `$${m.anchor.total.toFixed(2)}B` : "미상"}`,
         `CAGR: ${m.consistency?.bottomUpCagr != null ? formatPct(m.consistency.bottomUpCagr, { unit: "percent" }) : "미상"}`,
         s1CompetitiveLine(m.competitive),
@@ -619,12 +613,18 @@ export function buildGateContext(db: Database, entityType: GateBriefEntity, enti
     return base;
   }
   // project gates
-  const project = db.query("SELECT id, project_name FROM md_project WHERE id = ?").get(entityId) as {
+  const project = db
+    .query("SELECT id, project_name, source_opportunity_id FROM md_project WHERE id = ?")
+    .get(entityId) as {
     id: string;
     project_name: string;
+    source_opportunity_id?: string | null;
   } | null;
   if (!project) return "프로젝트를 찾을 수 없습니다.";
-  const base = `프로젝트: ${project.project_name}`;
+  const projectS1 = project.source_opportunity_id
+    ? `\n[S1 \uC2DC\uC7A5\uBD84\uC11D \uAE30\uC900\uC120]\n${s1Summary(db, project.source_opportunity_id)}`
+    : "";
+  const base = `프로젝트: ${project.project_name}${projectS1}`;
   if (gate === "fs") {
     return [
       base,
@@ -807,8 +807,9 @@ function preFsProvenanceLines(db: Database, opp: OppRow): string[] {
     const grade = v.data_confidence_grade ?? "미기록";
     const hops = v.chain_hops != null ? ` · 근거 사슬 홉 ${v.chain_hops}` : "";
     const basis = v.confidence_basis ? ` · 근거: ${v.confidence_basis.slice(0, 80)}` : "";
+    const derivedLabel = v.derived ? " \u00B7 \uCD5C\uC2E0 \uBC84\uC804 \uCC38\uACE0(\uBBF8\uACE0\uC815)" : "";
     lines.push(
-      `- S1 시장 규모·성장·경쟁 구조: market_sizing_version v${v.version_no} · id ${v.id} · 데이터 신뢰도 등급 ${grade}${hops}${basis}`,
+      `- S1 시장 규모·성장·경쟁 구조: market_sizing_version v${v.version_no}${derivedLabel} · id ${v.id} · 데이터 신뢰도 등급 ${grade}${hops}${basis}`,
     );
   } else {
     lines.push(`- S1 시장 규모·성장·경쟁 구조: ${S1_MARKET_UNSET_LABEL}`);

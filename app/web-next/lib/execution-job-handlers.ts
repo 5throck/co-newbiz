@@ -128,7 +128,7 @@ registerExecutionJobHandler("market-sizing.rerun", {
             [now, analysisId],
           )
         : db.run(
-            "UPDATE market_sizing_analysis SET status = 'in_progress', current_step = 0, completed_at = NULL, started_at = ? WHERE id = ? AND status = 'failed' AND rerun_in_progress = 0",
+            "UPDATE market_sizing_analysis SET status = 'in_progress', current_step = 0, completed_at = NULL, started_at = ?, error_message = NULL WHERE id = ? AND status IN ('failed', 'data_source_required') AND rerun_in_progress = 0",
             [now, analysisId],
           );
     if (lock.changes !== 1) return result("already_running");

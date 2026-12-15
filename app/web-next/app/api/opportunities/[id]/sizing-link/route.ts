@@ -14,7 +14,13 @@ import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { extractSizingVersionScope } from "../../../../../lib/anchor-scope.ts";
 import { readSizingAnchorTotal } from "../../../../../lib/sizing-payload.ts";
-import { latestCompletedVersionNo, lazyAutoLinkOnRead, sizingLinkProvenance } from "../../../../../lib/sizing-auto-link.ts";
+import {
+  lazyAutoLinkOnRead,
+  sizingLinkProvenance,
+  syncEntryMarketMirror,
+} from "../../../../../lib/sizing-auto-link.ts";
+import { latestCompletedS1, s1Staleness } from "../../../../../lib/s1-reference.ts";
+import { classifyStoredVersionGrounding } from "../../../../../lib/s1-grounding.ts";
 
 export interface SizingLinkReference {
   analysis_id: string;
@@ -45,13 +51,19 @@ export function readSizingLink(db: ReturnType<typeof getDb>, opportunityId: stri
     .query("SELECT sizing_analysis_id AS analysisId, sizing_version_id AS versionId FROM opportunity WHERE id = ?")
     .get(opportunityId) as { analysisId: string | null; versionId: string | null } | undefined;
   if (!fresh) return undefined;
-  const link = fresh.analysisId && fresh.versionId ? { analysis_id: fresh.analysisId, version_id: fresh.versionId } : null;
+  const link =
+    fresh.analysisId && fresh.versionId ? { analysis_id: fresh.analysisId, version_id: fresh.versionId } : null;
   let reference: SizingLinkReference | null = null;
   if (link) {
     const v = db
-      .query("SELECT version_no, payload, data_confidence_grade AS grade FROM market_sizing_version WHERE id = ? AND analysis_id = ?")
-      .get(link.version_id, link.analysis_id) as { version_no: number; payload: string; grade: string | null } | undefined;
-    if (v) {
+      .query(
+        `SELECT version_no, payload, data_confidence_grade AS grade, invalidated_at
+         FROM market_sizing_version WHERE id = ? AND analysis_id = ?`,
+      )
+      .get(link.version_id, link.analysis_id) as
+      | { version_no: number; payload: string; grade: string | null; invalidated_at: string | null }
+      | undefined;
+    if (v && v.invalidated_at == null && classifyStoredVersionGrounding(v.payload).grounded) {
       // Tolerant payload read (untrusted JSON) via the shared shape-compatible
       // reader (ADR-0180 slice 1): an unparsable payload yields a null anchor
       // value, never a read failure — the scope extraction itself is the
@@ -68,20 +80,33 @@ export function readSizingLink(db: ReturnType<typeof getDb>, opportunityId: stri
       };
     }
   }
-  return { link, reference, link_provenance: sizingLinkProvenance(db, opportunityId), newer_version_available: newerVersionAvailable(db, opportunityId) };
+  const staleDetail = s1Staleness(db, opportunityId, link?.version_id ?? null, null);
+  return {
+    link,
+    reference,
+    link_provenance: sizingLinkProvenance(db, opportunityId),
+    newer_version_available: newerVersionAvailable(db, opportunityId, link?.version_id ?? null),
+    stale_detail: staleDetail,
+    impact_diff: staleDetail.impact_diff,
+  };
 }
 
-/** Display-side freshness hint (auto-link addition): TRUE when the
- *  opportunity's industry has a completed version NEWER than the linked one
- *  — surfaced as '더 최신 S1 버전 있음' on a frozen (manual) link; auto links
- *  follow on the next completion, so the hint is false right after a refresh
- *  run. Tolerant: no industry/analysis → false. */
-function newerVersionAvailable(db: ReturnType<typeof getDb>, opportunityId: string): boolean {
-  const latest = latestCompletedVersionNo(db, opportunityId);
-  const current = db
-    .query("SELECT mv.version_no AS v FROM opportunity o LEFT JOIN market_sizing_version mv ON mv.id = o.sizing_version_id WHERE o.id = ?")
-    .get(opportunityId) as { v: number | null } | undefined;
-  return latest != null && current?.v != null && current.v < latest;
+/** Display-side freshness hint: TRUE when the opportunity's industry has a
+ *  completed version different from the linked version (shared
+ *  latestCompletedS1 definition, created_at DESC / version_no DESC).
+ *  Tolerant: no industry/analysis → false. */
+function newerVersionAvailable(
+  db: ReturnType<typeof getDb>,
+  opportunityId: string,
+  currentVersionId: string | null,
+): boolean {
+  if (!currentVersionId) return false;
+  const industry = db.query("SELECT industry_id AS id FROM opportunity WHERE id = ?").get(opportunityId) as
+    | { id: string | null }
+    | undefined;
+  if (!industry?.id) return false;
+  const latest = latestCompletedS1(db, industry.id);
+  return latest != null && latest.version_id !== currentVersionId;
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -98,21 +123,36 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  const denied = humanOnlyDenied(ctx, "S1 시장규모 분석 연결은 사람만 입력할 수 있습니다 (boundary #2) — 에이전트는 읽기만 가능합니다.");
+  const denied = humanOnlyDenied(
+    ctx,
+    "S1 시장규모 분석 연결은 사람만 입력할 수 있습니다 (boundary #2) — 에이전트는 읽기만 가능합니다.",
+  );
   if (denied) return denied;
-  { const d = requireBusinessActor(ctx, "write", { viewerMessage: "Sizing-link inputs require the analyst role or higher." }); if (d) return d; }
+  {
+    const d = requireBusinessActor(ctx, "write", {
+      viewerMessage: "Sizing-link inputs require the analyst role or higher.",
+    });
+    if (d) return d;
+  }
   const { id } = await params;
   const db = getDb();
   const row = db.query("SELECT id FROM opportunity WHERE id = ?").get(id);
   if (!row) return notFound();
   const body = (await request.json().catch(() => null)) as unknown;
-  if (typeof body !== "object" || body === null) return badRequest("invalid_request", "Not a sizing-link change request.");
+  if (typeof body !== "object" || body === null)
+    return badRequest("invalid_request", "Not a sizing-link change request.");
   const b = body as Record<string, unknown>;
   if (b.analysis_id === null && b.version_id === null) {
     const at = new Date().toISOString();
     db.transaction(() => {
       db.run("UPDATE opportunity SET sizing_analysis_id = NULL, sizing_version_id = NULL WHERE id = ?", [id]);
-      appendAudit(db, { actor: ctx.userId, action: "opportunity_sizing_link.write", target: `${id}#sizing-link@${callPathOf(ctx)}`, now: at });
+      syncEntryMarketMirror(db, id, null);
+      appendAudit(db, {
+        actor: ctx.userId,
+        action: "opportunity_sizing_link.write",
+        target: `${id}#sizing-link@${callPathOf(ctx)}`,
+        now: at,
+      });
     })();
     return ok({ link: null, reference: null }, 200);
   }
@@ -133,8 +173,19 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (!analysis) return badRequest("invalid_request", "No such sizing analysis exists.");
   const at = new Date().toISOString();
   db.transaction(() => {
-    db.run("UPDATE opportunity SET sizing_analysis_id = ?, sizing_version_id = ? WHERE id = ?", [resolvedAnalysisId, versionId, id]);
-    appendAudit(db, { actor: ctx.userId, action: "opportunity_sizing_link.write", target: `${id}#sizing-link@${callPathOf(ctx)}`, now: at });
+    db.run("UPDATE opportunity SET sizing_analysis_id = ?, sizing_version_id = ? WHERE id = ?", [
+      resolvedAnalysisId,
+      versionId,
+      id,
+    ]);
+    // Design D-3: canonical pin and entry_market mirror move in one transaction.
+    syncEntryMarketMirror(db, id, versionId);
+    appendAudit(db, {
+      actor: ctx.userId,
+      action: "opportunity_sizing_link.write",
+      target: `${id}#sizing-link@${callPathOf(ctx)}`,
+      now: at,
+    });
   })();
   return ok(readSizingLink(db, id), 200);
 }

@@ -37,6 +37,11 @@ const realLlm = await import("../../app/web-next/lib/llm.ts");
 const realLlmSnapshot = { ...realLlm };
 const prompts: string[] = [];
 const EXTRACTION_MARKER = "웹 발췌 정량 추출";
+const WEB_EXCERPT_SOURCE = {
+  title: "검증 웹 출처",
+  url: "https://example.com/verified-src",
+  snippet: "시장 규모 및 구성 검증 발췌",
+};
 
 mock.module("../../app/web-next/lib/llm.ts", () => ({
   ...realLlmSnapshot,
@@ -48,7 +53,27 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
       return Promise.resolve({ source: "llm" as const, text: "스텁 요약" });
     }
     if (text.includes(EXTRACTION_MARKER)) {
-      return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ items: [] }) });
+      return Promise.resolve({
+        source: "llm" as const,
+        text: JSON.stringify({
+          items: [
+            {
+              excerpt_index: 0,
+              url: WEB_EXCERPT_SOURCE.url,
+              source_label: "SIA 2026",
+              size_b: 100,
+              year: 2026,
+              cagr: 0.08,
+              source_type: "trade_association",
+              market_geography_evidence: "global market size",
+              segment_split: [
+                { label: "Construction", share_pct: 50, cagr: 0.08 },
+                { label: "Mining", share_pct: 50, cagr: 0.08 },
+              ],
+            },
+          ],
+        }),
+      });
     }
     if (text.includes("가치사슬에서 어디에 위치")) {
       return Promise.resolve({
@@ -121,6 +146,7 @@ const { createWaiver } = await import("../../app/web-next/lib/market-waiver.ts")
 const { LEGACY_REFERENCE_FAILURE_CODE } = await import("../../app/web-next/lib/market-pinning.ts");
 const wr = await import("../../app/web-next/lib/web-research.ts");
 wr.setWebProvidersForTests([]);
+wr.setWebResearchOverrideForTests({ configured: true, sources: [WEB_EXCERPT_SOURCE] });
 
 const NOW = new Date().toISOString();
 
@@ -135,6 +161,7 @@ beforeAll(() => {
 
 afterAll(() => {
   wr.setWebProvidersForTests(null);
+  wr.setWebResearchOverrideForTests(null);
   resetDb();
   for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
   for (const [k, v] of ENV_ORIGINALS) {

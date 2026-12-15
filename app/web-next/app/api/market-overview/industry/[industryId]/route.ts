@@ -8,6 +8,8 @@ import { fail, notFound, ok, badRequest } from "../../../../../lib/envelope.ts";
 import { matchChainCandidates, relationForIndustry } from "../../../../../lib/value-chain-proposals.ts";
 import { parseKsicInput } from "../../../../../lib/ksic.ts";
 import { weightedMeanCagrOfCells } from "../../../../../lib/market-sizing.ts";
+import { classifyStoredVersionGrounding } from "../../../../../lib/s1-grounding.ts";
+import { latestCompletedS1 } from "../../../../../lib/s1-reference.ts";
 
 /** 시장분석 매트릭스 가운데 이 라우트가 읽는 부분 — 저장 payload는 신뢰할 수 없는 JSON이다. */
 type SizingMatrixShape = {
@@ -118,17 +120,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
         .query("SELECT id, name_ko FROM md_industry WHERE id = ?")
         .get(d.related_industry_id) as { id: string; name_ko: string } | null;
       if (!relatedIndustry) continue;
-      const relatedLatest = db
-        .query(
-          `SELECT v.payload FROM market_sizing_version v
-           JOIN market_sizing_analysis a ON a.id = v.analysis_id
-           WHERE a.industry_id = ? AND a.status = 'completed'
-           ORDER BY v.version_no DESC LIMIT 1`,
-        )
-        .get(relatedIndustry.id) as { payload: string } | null;
-      if (!relatedLatest) continue;
+      const relatedLatestPayload = latestCompletedS1(db, relatedIndustry.id)?.payload ?? null;
+      if (!relatedLatestPayload) continue;
       try {
-        const matrix = (JSON.parse(relatedLatest.payload) as { matrix?: SizingMatrixShape }).matrix;
+        const matrix = (JSON.parse(relatedLatestPayload) as { matrix?: SizingMatrixShape }).matrix;
         driverSensitivities.push({
           driver_id: `demand-${relatedIndustry.id}`,
           driver_label: `수요산업: ${relatedIndustry.name_ko}`,
@@ -145,17 +140,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
 
     // 2) 큐레이션된 수요산업이 없으면 기존 자기 매트릭스 세그먼트×CAGR 파생으로 폴백.
     if (driverSensitivities.length === 0) {
-      const latest = db
-        .query(
-          `SELECT v.payload FROM market_sizing_version v
-           JOIN market_sizing_analysis a ON a.id = v.analysis_id
-           WHERE a.industry_id = ? AND a.status = 'completed'
-           ORDER BY v.version_no DESC LIMIT 1`,
-        )
-        .get(industryId) as { payload: string } | null;
-      if (latest) {
+      const latestPayload = latestCompletedS1(db, industryId)?.payload ?? null;
+      if (latestPayload) {
         try {
-          const matrix = (JSON.parse(latest.payload) as { matrix?: SizingMatrixShape }).matrix;
+          const matrix = (JSON.parse(latestPayload) as { matrix?: SizingMatrixShape }).matrix;
           // 세그먼트 단위로 집계해 표시한다 — 권역별 조합은 3단계(권역·세그먼트 배분)의 역할이고,
           // 1단계 축 정의에서는 산업의 세그먼트 구조만 보면 충분하다. 세그먼트 선택만 하고
           // 가중 평균은 헬퍼가 계산한다(정의는 파이프라인과 동일). 그 세그먼트에 가중할 셀이
@@ -318,9 +306,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
     if (!/^[1-9]\d*$/.test(versionNo)) return badRequest("invalid_request", "Invalid versionNo.");
     const row = db
       .query(`SELECT v.payload FROM market_sizing_version v JOIN market_sizing_analysis a ON a.id = v.analysis_id
-      WHERE a.id = ? AND a.industry_id = ? AND a.status = 'completed' AND v.version_no = ?`)
+      WHERE a.id = ? AND a.industry_id = ? AND a.status = 'completed' AND v.version_no = ?
+        AND v.invalidated_at IS NULL
+        AND COALESCE(json_extract(v.payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'`)
       .get(analysisId, industryId, Number(versionNo)) as { payload: string } | null;
-    if (!row) return badRequest("invalid_request", "Analysis version does not belong to this industry.");
+    if (!row || !classifyStoredVersionGrounding(row.payload).grounded)
+      return badRequest("invalid_request", "Analysis version does not belong to this industry.");
     try {
       const data = JSON.parse(row.payload);
       const value = data.matrix?.chainDirection?.relatedIndustries ?? data.chainDirection?.relatedIndustries;
@@ -382,19 +373,25 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
             assumptions: sizingAssumptions,
           }
         : null,
-      versions: db
-        .query(
-          `SELECT v.version_no, v.changelog, v.created_by, v.created_at
-           FROM market_sizing_version v
-           JOIN market_sizing_analysis a ON a.id = v.analysis_id
-           WHERE a.industry_id = ? ORDER BY v.version_no DESC`,
-        )
-        .all(industryId) as Array<{
-        version_no: number;
-        changelog: string | null;
-        created_by: string;
-        created_at: string;
-      }>,
+      versions: (
+        db
+          .query(
+            `SELECT v.version_no, v.changelog, v.created_by, v.created_at, v.payload
+             FROM market_sizing_version v
+             JOIN market_sizing_analysis a ON a.id = v.analysis_id
+             WHERE a.industry_id = ? AND v.invalidated_at IS NULL
+             ORDER BY v.version_no DESC`,
+          )
+          .all(industryId) as Array<{
+          version_no: number;
+          changelog: string | null;
+          created_by: string;
+          created_at: string;
+          payload: string;
+        }>
+      )
+        .filter((v) => classifyStoredVersionGrounding(v.payload).grounded)
+        .map(({ payload: _payload, ...rest }) => rest),
     },
     200,
     {

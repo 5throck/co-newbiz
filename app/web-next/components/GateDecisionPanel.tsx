@@ -29,6 +29,7 @@ import {
   type ConditionDraft,
 } from "../lib/gate-integrity-view.ts";
 import { WaccStatusBadge, type WaccStatusLike } from "./WaccStatusBadge.tsx";
+import { S1ReferenceBanner, type S1ReferenceData } from "./S1ReferenceBanner.tsx";
 import type { S8Staleness } from "../lib/business-case.ts";
 import { STALE_TARGET_GO_GATES, staleTargetBlocksGo } from "../lib/s8-stale-target-view.ts";
 import { GateAckBlock, GateSnapshotSummary, useGateSnapshot } from "./GateSnapshotAck.tsx";
@@ -362,11 +363,14 @@ export function GateDecisionPanel({
   hideBrief = false,
   rationalePrefill = null,
   carrierStage,
+  s1Reference,
 }: {
   opportunityId: string;
   gates: GateMetaId[];
   killHint?: string | null;
   entityType?: "opportunity" | "project";
+  /** Optional pre-fetched S1 reference (parent owns the read) — omit to let the panel fetch it. */
+  s1Reference?: S1ReferenceData | null;
   /** Default true. Stage screens that already show the 3-stage review above pass false: one review block per gate. */
   showReview?: boolean;
   /** Where to go after a GO is recorded (link in the "recorded" summary). An href starting with "#" focuses that gate panel. */
@@ -508,6 +512,36 @@ export function GateDecisionPanel({
   const entityBase = `/api/${entityType === "project" ? "projects" : "opportunities"}/${encodeURIComponent(opportunityId)}`;
   const briefPath = `/api/${entityType === "project" ? "projects" : "opportunities"}/${encodeURIComponent(opportunityId)}/gate-brief`;
 
+  const [s1RefData, setS1RefData] = useState<S1ReferenceData | null>(null);
+  // Design 2026-12-15 D-5/D-11: Phase 1 read-only S1 baseline status in the gate panel.
+  // Opportunity gates read /s1-reference directly; project gates resolve the source
+  // opportunity through the project business-case read first. A parent-supplied value wins.
+  useEffect(() => {
+    if (s1Reference !== undefined) return;
+    let alive = true;
+    const load = async () => {
+      try {
+        let oppId = opportunityId;
+        if (entityType === "project") {
+          const proj = await api.get<{ source_opportunity_id?: string | null }>(`${entityBase}/business-case`);
+          oppId = proj.data.source_opportunity_id ?? "";
+          if (!oppId) {
+            if (alive) setS1RefData(null);
+            return;
+          }
+        }
+        const r = await api.get<S1ReferenceData>(`/api/opportunities/${encodeURIComponent(oppId)}/s1-reference`);
+        if (alive) setS1RefData(r.data);
+      } catch {
+        if (alive) setS1RefData(null);
+      }
+    };
+    void load();
+    return () => {
+      alive = false;
+    };
+  }, [entityType, opportunityId, entityBase, s1Reference]);
+  const effectiveS1Ref = s1Reference !== undefined ? s1Reference : s1RefData;
   const snap = useGateSnapshot(entityBase, form.gate, briefData?.brief_id ?? null, canRecord);
   const snapshot = snap.env?.snapshot ?? null;
   const aiRec = snapshot?.ai?.recommended ?? null;
@@ -924,6 +958,7 @@ export function GateDecisionPanel({
       <p className="mb-2 text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
         {t("regardlessOfTheAgentRecommendation")}
       </p>
+      <S1ReferenceBanner data={effectiveS1Ref} className="mb-2" />
       {killHint && (
         <p className="sizing-note-list mb-2 text-[length:var(--fs-caption)] text-[color:var(--red-fg)]" role="note">
           ⛔ {killHint}
@@ -1486,7 +1521,9 @@ export function GateDecisionPanel({
                               {snapshotCell(h)}
                             </td>
                             <td className="text-[length:var(--fs-caption)]">{h.decided_by}</td>
-                            <td className="text-[length:var(--fs-caption)] tabular-nums">{h.decided_at.slice(0, 10)}</td>
+                            <td className="text-[length:var(--fs-caption)] tabular-nums">
+                              {h.decided_at.slice(0, 10)}
+                            </td>
                           </tr>
                         ))}
                       </tbody>

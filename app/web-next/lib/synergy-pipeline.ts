@@ -18,6 +18,7 @@ import { isWebResearchConfigured, researchSources, type WebSource } from "./web-
 import { fetchFinancials, findCorpCode, isDartConfigured, type DartFinancials } from "./dart-client.ts";
 import { systemMessage, promptAgent, type PromptKey } from "./prompts.ts";
 import { cagrPromptValue } from "./sizing-cagr-display.ts";
+import { latestCompletedS1, resolveS1Reference } from "./s1-reference.ts";
 
 export interface SynergyStepSummary {
   step: number;
@@ -403,16 +404,30 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
 
   // ── Step 4: S1/S2 연계 — 시너지 영역 도출 ──
   advance(4);
-  const completedMarkets = db
-    .query(
-      `SELECT i.name_ko, v.payload FROM market_sizing_analysis a
-       JOIN md_industry i ON i.id = a.industry_id
-       JOIN market_sizing_version v ON v.analysis_id = a.id
-       WHERE a.status = 'completed'
-         AND v.version_no = (SELECT MAX(version_no) FROM market_sizing_version x WHERE x.analysis_id = a.id)
-       ORDER BY a.completed_at DESC LIMIT 6`,
-    )
-    .all() as Array<{ name_ko: string; payload: string }>;
+  // Design 2026-12-15 D-1/D-2: an opportunity-linked synergy analysis reads
+  // the canonical opportunity S1 pin through the shared resolver (never an
+  // industry latest query, never derived_latest). Analyses without an
+  // opportunity keep the latest-completed definition per industry.
+  let completedMarkets: Array<{ name_ko: string; payload: string }> = [];
+  if (row.opportunity_id) {
+    const ref = resolveS1Reference(db, row.opportunity_id, { purpose: "industry_market" });
+    if (ref.version_id && ref.payload) {
+      completedMarkets = [{ name_ko: ref.industry_name ?? ref.industry_id ?? "", payload: ref.payload }];
+    }
+  } else {
+    const industries = db
+      .query(
+        `SELECT a.industry_id AS industry_id FROM market_sizing_analysis a
+         WHERE a.status = 'completed' GROUP BY a.industry_id
+         ORDER BY MAX(a.completed_at) DESC LIMIT 6`,
+      )
+      .all() as Array<{ industry_id: string }>;
+    for (const ind of industries) {
+      const latest = latestCompletedS1(db, ind.industry_id);
+      if (latest?.payload)
+        completedMarkets.push({ name_ko: latest.industry_name ?? ind.industry_id, payload: latest.payload });
+    }
+  }
   type EfShape = { cagr?: number; gapPct?: number; newDrivers?: string[]; targetYear?: number } | null;
   const marketSummaries = completedMarkets.map((m) => {
     let cagrPct: number | null = null;
@@ -453,7 +468,7 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
         (m) =>
           `${m.industry}: CAGR ${m.cagrLabel}${m.gapPct !== null ? `, 외부 전망 대비 격차 ${formatPct(m.gapPct, { unit: "percent", signed: true })}` : ""}${m.newDrivers.length ? `, 신규 드라이버: ${m.newDrivers.join("/")}` : ""}`,
       )
-      .join("\n") || "(완료된 시장분석 없음)";
+      .join("\n") || "(S1 미연결 — 기회 S1 고정 없음/미완료 또는 완료된 시장분석 없음)";
   // ADR-0090 — 연결 기회 컨텍스트
   type OppRow = { id: string; name: string; market_scope: string | null; rationale: string | null };
   let oppRow: OppRow | null = null;

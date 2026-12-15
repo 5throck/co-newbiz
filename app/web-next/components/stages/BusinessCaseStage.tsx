@@ -36,6 +36,7 @@ import { stageArtifactTabs } from "../../lib/review/stage-artifact-labels.ts";
 import { StageTabs } from "../StageTabs.tsx";
 import { S8LensStrip } from "./S8LensStrip.tsx";
 import { StaleTargetBanner } from "./StaleTargetBanner.tsx";
+import { S1ReferenceBanner, type S1ReferenceData } from "../S1ReferenceBanner.tsx";
 import type { S8Staleness } from "../../lib/business-case.ts";
 import { S8PartHeader } from "./S8PartHeader.tsx";
 import { TechnicalLensPanel } from "./TechnicalLensPanel.tsx";
@@ -311,6 +312,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
   const readOnlyAdmin = isReadOnlyAdmin(me?.role);
   const { confirm, confirmDialog } = useConfirm();
   const [data, setData] = useState<CasesResponse | null>(null);
+  const [s1RefData, setS1RefData] = useState<S1ReferenceData | null>(null);
   const [goalsData, setGoalsData] = useState<GoalsData | null>(null);
   // Adoption without goals needs an explicit acknowledgement (409 goals_ack_required).
   const [ackFor, setAckFor] = useState<string | null>(null);
@@ -639,6 +641,26 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
   }, [targets, targetFilter, data?.target_selection?.targetId]);
   const evBand = data?.evRevenueBand;
   const sourceOppId = data?.source_opportunity_id ?? null; // ADR-0178: S5 investment-tab deep link (Green Field only)
+  // Design 2026-12-15 D-5/D-11: S8 reads the source opportunity's canonical S1
+  // reference (read-only Phase 1 banner + derivation-stale notice).
+  useEffect(() => {
+    if (!sourceOppId) {
+      setS1RefData(null);
+      return;
+    }
+    let alive = true;
+    api
+      .get<S1ReferenceData>(`/api/opportunities/${encodeURIComponent(sourceOppId)}/s1-reference`)
+      .then((r) => {
+        if (alive) setS1RefData(r.data);
+      })
+      .catch(() => {
+        if (alive) setS1RefData(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [sourceOppId]);
   const refBand = evBand?.reference ?? ACQ_BAND;
   const selectedTargetName = targets.find((t) => t.targetId === data?.target_selection?.targetId)?.companyName ?? null;
 
@@ -708,6 +730,8 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
           )}
           <span className="ml-2 status-chip status-not-started">{t("engineRecommendationIsNotAdoption")}</span>
         </p>
+
+        <S1ReferenceBanner data={s1RefData} className="mb-3" />
 
         {readOnlyAdmin && (
           <p role="status" className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-3">
@@ -2146,6 +2170,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
               entityType="project"
               showReview={false}
               hideBrief
+              s1Reference={s1RefData}
               rationalePrefill={rationalePrefill}
               nextStage={{ label: t("s9DueDiligenceAndVerification"), href: `/projects/${projectId}/dd` }}
             />

@@ -110,6 +110,16 @@ export function MarketAnalysisStage(props0: {
     const row = overview?.industries.find((i) => i.id === selectedIndustry);
     const analysisId = row?.analysis?.id ?? null;
     const analysisDate = row?.analysis ? (row.analysis.completed_at ?? row.analysis.created_at).slice(0, 10) : null;
+    // Re-fetch the detail when the overview state of this analysis changes (e.g. rerun
+    // started from the notice clears error_message / flips status to in_progress).
+    const analysisRefreshKey = row?.analysis
+      ? [
+          row.analysis.status,
+          row.analysis.current_step,
+          row.analysis.rerun_in_progress ?? 0,
+          row.analysis.latest_version ?? "",
+        ].join("|")
+      : "";
     const isLinkedInDeal = dealId ? (linkLoading ? true : (linkedIds?.has(detail.industry.id) ?? true)) : true;
     const inDealContext = !!dealId && isLinkedInDeal;
     // biome-ignore lint/style/noNonNullAssertion: inDealContext guards this branch — dealId is a string here
@@ -162,6 +172,7 @@ export function MarketAnalysisStage(props0: {
           detail={detail}
           analysisId={analysisId}
           analysisDate={analysisDate}
+          analysisRefreshKey={analysisRefreshKey}
           onAddLinked={analysisId ? () => void openLinkModal(detail.industry.name_ko, analysisId) : undefined}
           onRequestRerun={(rid, opts) =>
             void openLinkModal(detail.industry.name_ko, rid, { propagationItemId: opts?.propagationItemId })

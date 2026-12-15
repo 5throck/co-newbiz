@@ -100,6 +100,21 @@ afterAll(async () => {
 const SIZING_PAYLOAD = JSON.stringify({
   matrix: {
     anchor: { total: 12.5 },
+    primarySource: {
+      label: "Verified web source",
+      url: "https://example.com/verified",
+      origin: "pool",
+      raw: { sizeB: 12.5, year: 2026, sourceType: "generic_web" },
+      toAnchor2026: { anchorTotal: 12.5, method: "same_year", factor: 1 },
+      rankKeys: {
+        recordedReference: 1,
+        consensusTier: 0,
+        periodDistance: 0,
+        definitionFit: "unassessable_small_pool",
+        publicationTier: 4,
+        identityOrder: 0,
+      },
+    },
     consistency: { bottomUpCagr: 18.2 },
     competitive: { structure: "분산", players: [{ tier: "leader", name: "A" }] },
     qualitative: { opportunityFactors: ["규제 완화"], riskFactors: ["환율 변동"] },
@@ -143,6 +158,14 @@ function seedArtifacts(oppId: string, opts: { grade?: string | null } = {}): voi
       "test: proxy chain recorded",
     ],
   );
+  // Design 2026-12-15: S2~S8 consumers read the canonical opportunity pin;
+  // the fixture pins the opportunity to the S1 version it just seeded.
+  db.run("UPDATE opportunity SET industry_id = ?, sizing_analysis_id = ?, sizing_version_id = ? WHERE id = ?", [
+    INDUSTRY_ID,
+    analysisId,
+    versionId,
+    oppId,
+  ]);
 }
 
 async function createOpportunity(name = "Brief test opportunity"): Promise<string> {

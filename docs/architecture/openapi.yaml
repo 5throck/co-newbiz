@@ -4836,6 +4836,26 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/opportunities/{id}/s1-reference:
+    get:
+      operationId: getOpportunityS1Reference
+      summary: "S1 baseline reference read model (design 2026-12-15-s2-s1-version-linkage-design D-5): {opportunity_pin, entry_market_mirror, consistent, latest, stale, derivation_stale, impact_diff, affected, legacy}. Compute-on-read; the canonical opportunity pin is the single S1 baseline and entry_market.sizing_version_id is its synchronized mirror. Read role."
+      tags:
+        - Reference
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/OK'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/opportunities/{id}/sizing-link/versions:
     get:
       operationId: listOpportunitySizingLinkVersions

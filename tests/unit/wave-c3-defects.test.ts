@@ -293,6 +293,21 @@ describe("D-6 S1 competitive structure input", () => {
     const seedMatrix = {
       industryLabel: "c3-comp-ind",
       provenance: "llm-estimate",
+      primarySource: {
+        label: "시드 소스",
+        url: "https://example.com/seed-source",
+        origin: "pool",
+        raw: { sizeB: 4, year: 2026, sourceType: "generic_web" },
+        toAnchor2026: { anchorTotal: 4, method: "same_year", factor: 1 },
+        rankKeys: {
+          recordedReference: 1,
+          consensusTier: 0,
+          periodDistance: 0,
+          definitionFit: "unassessable_small_pool",
+          publicationTier: 4,
+          identityOrder: 0,
+        },
+      },
       segments: [
         { code: "seg_a", label: "세그먼트A" },
         { code: "seg_b", label: "세그먼트B" },

@@ -48,6 +48,15 @@ import { validateRationale } from "./rationale-check.ts";
 import { certificationFailure } from "./gate-certification.ts";
 import { groupIcConditionFailure } from "./gate-conditions.ts";
 import { resolveS8Staleness, type S8Staleness } from "./business-case.ts";
+import {
+  checkEntryMarketDerivationStaleness,
+  compareS1Versions,
+  latestCompletedS1,
+  resolveProjectS1Reference,
+  resolveS1Reference,
+  type S1Resolution,
+} from "./s1-reference.ts";
+import { readSizingEffectiveScope, readSizingDeclaredScope, readSizingMarketGeography } from "./sizing-payload.ts";
 
 export interface ProvidedAck {
   key: string;
@@ -652,7 +661,230 @@ export interface DecisionRecordInput {
   extras: DecisionExtras | null;
   /** ADR-0186 D4: conditions of an IC GO (parsed and validated by the route). */
   conditions?: readonly NewCondition[];
+  /** Design 2026-12-15 D-7: optional stale acknowledgement reason (Phase 1 records it; Phase 2 enforces). */
+  s1StaleAckReason?: string | null;
   now: string;
+}
+
+/** Design 2026-12-15 D-7 — extract the optional Phase-2 acknowledgement reason
+ *  from the request body ({ s1_stale_acknowledgement: { reason } }). Phase 1
+ *  records it when present without blocking; Phase 2 enforces its presence. */
+export function parseS1StaleAckReason(body: Record<string, unknown>): string | null {
+  const raw = body.s1_stale_acknowledgement;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const reason = (raw as Record<string, unknown>).reason;
+  if (typeof reason !== "string") return null;
+  const trimmed = reason.trim();
+  return trimmed.length > 0 ? trimmed.slice(0, MAX_REASON) : null;
+}
+
+interface S1ReferenceRowInsert {
+  decision_id: string;
+  s1_sizing_version_id: string | null;
+  resolution: S1Resolution;
+  artifact_pins_json: string | null;
+  latest_sizing_version_id: string | null;
+  stale: 0 | 1;
+  stale_acknowledged: 0 | 1;
+  stale_ack_reason: string | null;
+  recorded_by: string;
+  recorded_at: string;
+}
+
+/** Build and insert the per-decision S1 reference row (design D-4/D-7).
+ *  Phase 1 records only; a stale baseline without an acknowledgement cannot
+ *  be stored as stale because migration 0219 enforces stale => acknowledged. */
+function insertDecisionS1Reference(
+  db: Database,
+  input: Pick<DecisionRecordInput, "entityType" | "entityId" | "actor" | "now" | "s1StaleAckReason"> & {
+    decisionId: string;
+  },
+): void {
+  const artifactPins: Record<string, unknown> = {};
+  let s1VersionId: string | null = null;
+  let resolution: S1Resolution = "unset";
+  let latestVersionId: string | null = null;
+  let staleActual = false;
+
+  if (input.entityType === "opportunity") {
+    const ref = resolveS1Reference(db, input.entityId, { purpose: "industry_market" });
+    s1VersionId = ref.version_id;
+    resolution = ref.resolution;
+    artifactPins["opportunity_pin"] = {
+      version_id: ref.version_id,
+      analysis_id: ref.analysis_id,
+      version_no: ref.version_no,
+      resolution: ref.resolution,
+    };
+    // Record the baselines of the artifacts the gate manifests read (when present).
+    const routePins = db
+      .query(
+        "SELECT id, track, s1_sizing_version_id FROM route_decision WHERE opportunity_id = ? AND status = 'final' ORDER BY decided_at DESC, id DESC LIMIT 5",
+      )
+      .all(input.entityId) as Array<{ id: string; track: string | null; s1_sizing_version_id: string | null }>;
+    if (routePins.length > 0)
+      artifactPins["route_decisions"] = routePins.map((r) => ({
+        id: r.id,
+        track: r.track,
+        s1_sizing_version_id: r.s1_sizing_version_id,
+      }));
+    const targetPins = db
+      .query(
+        "SELECT id, company_name, s1_sizing_version_id FROM brownfield_target WHERE opportunity_id = ? ORDER BY created_at DESC, id DESC LIMIT 12",
+      )
+      .all(input.entityId) as Array<{ id: string; company_name: string; s1_sizing_version_id: string | null }>;
+    if (targetPins.length > 0)
+      artifactPins["brownfield_targets"] = targetPins.map((t) => ({
+        id: t.id,
+        company_name: t.company_name,
+        s1_sizing_version_id: t.s1_sizing_version_id,
+      }));
+    const sketch = db
+      .query(
+        "SELECT id, version_no, s1_sizing_version_id FROM opportunity_sketch_version WHERE opportunity_id = ? ORDER BY version_no DESC LIMIT 1",
+      )
+      .get(input.entityId) as { id: string; version_no: number; s1_sizing_version_id: string | null } | undefined;
+    if (sketch) artifactPins["sketch_version"] = sketch;
+    const latest = ref.industry_id ? latestCompletedS1(db, ref.industry_id) : null;
+    latestVersionId = latest?.version_id ?? null;
+    if (ref.version_id && latest && latest.version_id !== ref.version_id && ref.payload && latest.payload) {
+      const diff = compareS1Versions(ref.payload, latest.payload, {
+        old: {
+          version_id: ref.version_id,
+          analysis_id: ref.analysis_id,
+          version_no: ref.version_no,
+          data_confidence_grade: ref.data_confidence_grade ?? null,
+          chain_hops: ref.chain_hops ?? null,
+          market_geography: readSizingMarketGeography(ref.payload),
+          unit_basis:
+            readSizingEffectiveScope(ref.payload)?.unit_basis ??
+            readSizingDeclaredScope(ref.payload)?.unit_basis ??
+            null,
+        },
+        new: {
+          version_id: latest.version_id,
+          analysis_id: latest.analysis_id,
+          version_no: latest.version_no,
+          data_confidence_grade: latest.data_confidence_grade,
+          chain_hops: latest.chain_hops,
+          market_geography: readSizingMarketGeography(latest.payload),
+          unit_basis:
+            readSizingEffectiveScope(latest.payload)?.unit_basis ??
+            readSizingDeclaredScope(latest.payload)?.unit_basis ??
+            null,
+        },
+      });
+      staleActual = diff.material;
+    }
+  } else {
+    const projectRef = resolveProjectS1Reference(db, input.entityId, { purpose: "industry_market" });
+    const ref = projectRef.reference;
+    const adopted = projectRef.adopted_business_case;
+    s1VersionId = ref.version_id ?? adopted?.s1_sizing_version_id ?? null;
+    resolution = ref.version_id ? ref.resolution : "unset";
+    artifactPins["source_opportunity_id"] = projectRef.source_opportunity_id;
+    artifactPins["opportunity_pin"] = {
+      version_id: ref.version_id,
+      analysis_id: ref.analysis_id,
+      version_no: ref.version_no,
+      resolution: ref.resolution,
+    };
+    if (adopted) {
+      artifactPins["adopted_business_case"] = {
+        model_id: adopted.model_id,
+        s1_sizing_version_id: adopted.s1_sizing_version_id,
+        entry_market_derivation_hash: adopted.entry_market_derivation_hash,
+        entry_market_derivation_json: adopted.entry_market_derivation_json,
+      };
+    }
+    const latest = ref.industry_id ? latestCompletedS1(db, ref.industry_id) : null;
+    latestVersionId = latest?.version_id ?? null;
+    if (ref.version_id && latest && latest.version_id !== ref.version_id && ref.payload && latest.payload) {
+      const diff = compareS1Versions(ref.payload, latest.payload, {
+        old: {
+          version_id: ref.version_id,
+          analysis_id: ref.analysis_id,
+          version_no: ref.version_no,
+          data_confidence_grade: ref.data_confidence_grade ?? null,
+          chain_hops: ref.chain_hops ?? null,
+          market_geography: readSizingMarketGeography(ref.payload),
+          unit_basis:
+            readSizingEffectiveScope(ref.payload)?.unit_basis ??
+            readSizingDeclaredScope(ref.payload)?.unit_basis ??
+            null,
+        },
+        new: {
+          version_id: latest.version_id,
+          analysis_id: latest.analysis_id,
+          version_no: latest.version_no,
+          data_confidence_grade: latest.data_confidence_grade,
+          chain_hops: latest.chain_hops,
+          market_geography: readSizingMarketGeography(latest.payload),
+          unit_basis:
+            readSizingEffectiveScope(latest.payload)?.unit_basis ??
+            readSizingDeclaredScope(latest.payload)?.unit_basis ??
+            null,
+        },
+      });
+      staleActual = diff.material;
+    }
+    if (adopted && projectRef.source_opportunity_id) {
+      if (adopted.s1_sizing_version_id && ref.version_id && adopted.s1_sizing_version_id !== ref.version_id) {
+        staleActual = true;
+      }
+      let storedRef: Record<string, unknown> | null = null;
+      if (adopted.entry_market_derivation_json) {
+        try {
+          storedRef = JSON.parse(adopted.entry_market_derivation_json) as Record<string, unknown>;
+        } catch {
+          storedRef = null;
+        }
+      }
+      if (storedRef) {
+        const reasons = checkEntryMarketDerivationStaleness(db, projectRef.source_opportunity_id, {
+          hash: adopted.entry_market_derivation_hash,
+          ...storedRef,
+        });
+        if (reasons.length > 0) staleActual = true;
+      } else if (adopted.entry_market_derivation_hash) {
+        staleActual = true;
+      }
+    }
+  }
+
+  const ackReason = input.s1StaleAckReason?.trim() || null;
+  const staleAcknowledged: 0 | 1 = staleActual && ackReason ? 1 : 0;
+  const row: S1ReferenceRowInsert = {
+    decision_id: input.decisionId,
+    s1_sizing_version_id: s1VersionId,
+    resolution,
+    artifact_pins_json: JSON.stringify(artifactPins),
+    latest_sizing_version_id: latestVersionId,
+    // Phase 1 records stale only when the Phase-2 acknowledgement is present
+    // (migration CHECK: stale = 0 OR stale_acknowledged = 1).
+    stale: staleActual && staleAcknowledged === 1 ? 1 : 0,
+    stale_acknowledged: staleAcknowledged,
+    stale_ack_reason: staleAcknowledged === 1 ? ackReason : null,
+    recorded_by: input.actor,
+    recorded_at: input.now,
+  };
+  db.run(
+    `INSERT INTO gate_decision_s1_reference
+       (decision_id, s1_sizing_version_id, resolution, artifact_pins_json, latest_sizing_version_id, stale, stale_acknowledged, stale_ack_reason, recorded_by, recorded_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    [
+      row.decision_id,
+      row.s1_sizing_version_id,
+      row.resolution,
+      row.artifact_pins_json,
+      row.latest_sizing_version_id,
+      row.stale,
+      row.stale_acknowledged,
+      row.stale_ack_reason,
+      row.recorded_by,
+      row.recorded_at,
+    ],
+  );
 }
 
 export type DecisionRecordResult =
@@ -703,6 +935,21 @@ export function recordGateDecisionRow(db: Database, input: DecisionRecordInput):
       target: `${input.entityId}:${input.gate}:${input.decision}`,
       now: input.now,
     });
+    // Design 2026-12-15 D-4/D-7: one S1 reference row per decision, same
+    // transaction. Tolerate pre-0219 scratch schemas used by older tests.
+    const hasRefTable = db
+      .query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'gate_decision_s1_reference'")
+      .get();
+    if (hasRefTable) {
+      insertDecisionS1Reference(db, {
+        decisionId: id,
+        entityType: input.entityType,
+        entityId: input.entityId,
+        actor: input.actor,
+        now: input.now,
+        s1StaleAckReason: input.s1StaleAckReason ?? null,
+      });
+    }
   };
   /** ADR-0186 D4: conditions of an IC GO, created in the same transaction as the decision. */
   const writeConditions = (items: readonly NewCondition[]): string[] => {
