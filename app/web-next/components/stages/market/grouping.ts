@@ -5,8 +5,17 @@ import type { IndustryRow, IndustryLink } from "./types.ts";
 import { KO_DATA, isDownstreamRelation } from "../../../lib/ko-data-values.ts";
 import { useTranslations } from "next-intl";
 
-export interface IndustryGroup { ind: IndustryRow; children: Array<{ ind: IndustryRow; relation: string }> }
-export interface FlatIndustryRow { ind: IndustryRow; relation: string | null; childCount: number; expanded: boolean; onToggle: (() => void) | null }
+export interface IndustryGroup {
+  ind: IndustryRow;
+  children: Array<{ ind: IndustryRow; relation: string }>;
+}
+export interface FlatIndustryRow {
+  ind: IndustryRow;
+  relation: string | null;
+  childCount: number;
+  expanded: boolean;
+  onToggle: (() => void) | null;
+}
 
 export const RELATION_ORDER: Record<string, number> = {
   [KO_DATA.relationDown2]: 0,
@@ -71,9 +80,16 @@ export function flattenGroups(
   for (const g of groups) {
     const hasChildren = g.children.length > 0;
     const expanded = hasChildren && expandedGroups.has(g.ind.id);
-    rows.push({ ind: g.ind, relation: null, childCount: g.children.length, expanded, onToggle: hasChildren ? () => toggleGroup(g.ind.id) : null });
+    rows.push({
+      ind: g.ind,
+      relation: null,
+      childCount: g.children.length,
+      expanded,
+      onToggle: hasChildren ? () => toggleGroup(g.ind.id) : null,
+    });
     if (expanded) {
-      for (const child of g.children) rows.push({ ind: child.ind, relation: child.relation, childCount: 0, expanded: false, onToggle: null });
+      for (const child of g.children)
+        rows.push({ ind: child.ind, relation: child.relation, childCount: 0, expanded: false, onToggle: null });
     }
   }
   return rows;
@@ -102,7 +118,10 @@ export function filterPinned(groups: IndustryGroup[]): IndustryGroup[] {
   const promoted = new Set<string>();
   const out: IndustryGroup[] = [];
   for (const g of groups) {
-    if (g.ind.pinned) { out.push(g); continue; }
+    if (g.ind.pinned) {
+      out.push(g);
+      continue;
+    }
     for (const c of g.children) {
       if (c.ind.pinned && !promoted.has(c.ind.id)) {
         promoted.add(c.ind.id);

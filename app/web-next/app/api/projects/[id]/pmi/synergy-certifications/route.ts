@@ -14,7 +14,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const { id } = await params;
-if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
+  if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const rows = getDb()
     .query(
       `SELECT id, run_rate_bp, sustained_quarters, certified_by, baseline_locked_at, signed_at, created_at
@@ -28,12 +28,15 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "Confirming a synergy requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden("role_required", "Confirming a synergy requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   if (!pmiApplicability(getDb(), id).applies) return forbidden("not_applicable_track", PMI_NOT_APPLICABLE_MESSAGE);
   const body = (await request.json().catch(() => null)) as {
-    run_rate_bp?: number; sustained_quarters?: number; baseline_locked_at?: string;
+    run_rate_bp?: number;
+    sustained_quarters?: number;
+    baseline_locked_at?: string;
   } | null;
   const runRateBp = Number(body?.run_rate_bp);
   const quarters = Number(body?.sustained_quarters);

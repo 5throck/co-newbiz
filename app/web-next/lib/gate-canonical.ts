@@ -11,7 +11,13 @@
 import { createHash } from "node:crypto";
 
 /** Property names that never enter the hash: they change without the decision-relevant state changing. */
-export const VOLATILE_KEYS: ReadonlySet<string> = new Set(["computed_at", "eval_run_id", "assessment_id", "brief_id", "generated_at"]);
+export const VOLATILE_KEYS: ReadonlySet<string> = new Set([
+  "computed_at",
+  "eval_run_id",
+  "assessment_id",
+  "brief_id",
+  "generated_at",
+]);
 
 /** Expand a JS exponent string ("1e-7", "1.5e+21") to plain decimal digits. */
 function expandExponent(text: string): string {
@@ -38,11 +44,15 @@ export function canonicalNumber(n: number): string {
 export function canonicalJson(value: unknown, omit: ReadonlySet<string> = new Set()): string {
   if (value === null) return "null";
   switch (typeof value) {
-    case "boolean": return value ? "true" : "false";
-    case "number": return canonicalNumber(value);
-    case "string": return JSON.stringify(value);
+    case "boolean":
+      return value ? "true" : "false";
+    case "number":
+      return canonicalNumber(value);
+    case "string":
+      return JSON.stringify(value);
     case "object": {
-      if (Array.isArray(value)) return `[${value.map((v) => (v === undefined ? "null" : canonicalJson(v, omit))).join(",")}]`;
+      if (Array.isArray(value))
+        return `[${value.map((v) => (v === undefined ? "null" : canonicalJson(v, omit))).join(",")}]`;
       const entries = Object.entries(value as Record<string, unknown>)
         .filter(([k, v]) => v !== undefined && !omit.has(k))
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));

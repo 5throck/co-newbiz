@@ -15,7 +15,11 @@ export interface CrudEnv {
 
 export function handleCreate(env: CrudEnv) {
   if (env.ctx.role === "viewer") return forbidden("role_required", "Viewer role cannot create records.");
-  const res = insertEntity(env.spec, { actor: env.ctx.userId, projectId: env.project.id, projectNo: env.project.project_no }, env.body);
+  const res = insertEntity(
+    env.spec,
+    { actor: env.ctx.userId, projectId: env.project.id, projectNo: env.project.project_no },
+    env.body,
+  );
   if ("error" in res) return badRequest("invalid_request", res.error);
   return ok(res, 201);
 }
@@ -23,7 +27,12 @@ export function handleCreate(env: CrudEnv) {
 export function handleUpdate(env: CrudEnv) {
   if (env.ctx.role === "viewer") return forbidden("role_required", "Viewer role cannot update records.");
   if (!env.rowId) return badRequest("invalid_request", "rowId is required.");
-  const res = updateEntity(env.spec, { actor: env.ctx.userId, projectId: env.project.id, projectNo: env.project.project_no }, env.rowId, env.body);
+  const res = updateEntity(
+    env.spec,
+    { actor: env.ctx.userId, projectId: env.project.id, projectNo: env.project.project_no },
+    env.rowId,
+    env.body,
+  );
   if ("error" in res) {
     if (res.error === "not_found") return notFound();
     return badRequest("invalid_request", res.error);
@@ -34,7 +43,11 @@ export function handleUpdate(env: CrudEnv) {
 export function handleDelete(env: CrudEnv) {
   if (env.ctx.role === "viewer") return forbidden("role_required", "Viewer role cannot delete records.");
   if (!env.rowId) return badRequest("invalid_request", "rowId is required.");
-  const res = deleteEntity(env.spec, { actor: env.ctx.userId, projectId: env.project.id, projectNo: env.project.project_no }, env.rowId);
+  const res = deleteEntity(
+    env.spec,
+    { actor: env.ctx.userId, projectId: env.project.id, projectNo: env.project.project_no },
+    env.rowId,
+  );
   if ("error" in res) {
     if (res.error === "not_found") return notFound();
     return badRequest("invalid_request", res.error);

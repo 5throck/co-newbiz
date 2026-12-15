@@ -35,7 +35,15 @@ export function computeBias(deviations: number[]): BacktestBias {
   const over = xs.filter((d) => d < 0).length;
   const under = xs.filter((d) => d > 0).length;
   if (n < MIN_SAMPLE) {
-    return { n, mean_signed_deviation_pct: null, median_signed_deviation_pct: null, over_forecast_count: over, under_forecast_count: under, direction: "insufficient_evidence", suggested_grade: null };
+    return {
+      n,
+      mean_signed_deviation_pct: null,
+      median_signed_deviation_pct: null,
+      over_forecast_count: over,
+      under_forecast_count: under,
+      direction: "insufficient_evidence",
+      suggested_grade: null,
+    };
   }
   const mean = Math.round((xs.reduce((a, b) => a + b, 0) / n) * 10) / 10;
   const sorted = [...xs].sort((a, b) => a - b);
@@ -45,5 +53,13 @@ export function computeBias(deviations: number[]): BacktestBias {
   if (mean <= -BIAS_THRESHOLD_PP) direction = "over_forecast";
   else if (mean >= BIAS_THRESHOLD_PP) direction = "under_forecast";
   const suggested_grade = direction === "over_forecast" ? (mean <= -SEVERE_BIAS_PP ? "C" : "B") : null;
-  return { n, mean_signed_deviation_pct: mean, median_signed_deviation_pct: median, over_forecast_count: over, under_forecast_count: under, direction, suggested_grade };
+  return {
+    n,
+    mean_signed_deviation_pct: mean,
+    median_signed_deviation_pct: median,
+    over_forecast_count: over,
+    under_forecast_count: under,
+    direction,
+    suggested_grade,
+  };
 }

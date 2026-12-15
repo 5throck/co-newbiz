@@ -8,7 +8,8 @@ import { forbidden, ok } from "../../../../lib/envelope.ts";
 export async function GET(request: Request) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "User lookup requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "User lookup requires the analyst role or higher.");
   const q = new URL(request.url).searchParams.get("q")?.trim().slice(0, 100) ?? "";
   const db = getDb();
   const rows = q
@@ -20,7 +21,9 @@ export async function GET(request: Request) {
         )
         .all(`%${q}%`, `%${q}%`)
     : db
-        .query("SELECT user_id, display_name, role FROM app_user WHERE status = 'active' ORDER BY display_name, user_id LIMIT 50")
+        .query(
+          "SELECT user_id, display_name, role FROM app_user WHERE status = 'active' ORDER BY display_name, user_id LIMIT 50",
+        )
         .all();
   return ok({ users: rows }, 200, { count: (rows as unknown[]).length });
 }

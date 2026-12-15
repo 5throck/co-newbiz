@@ -29,14 +29,25 @@ const LIMITS = {
 } as const;
 
 export class EditError extends Error {
-  constructor(public readonly code: string, message: string, public readonly status = 400) { super(message); }
+  constructor(
+    public readonly code: string,
+    message: string,
+    public readonly status = 400,
+  ) {
+    super(message);
+  }
 }
 
 const HTML_RE = /<\/?[a-z!][^>]*>/i;
 function cleanText(v: unknown, field: string, max: number, required = false): string {
-  if (v === undefined || v === null) { if (required) throw new EditError("invalid_field", `${field} is required.`); return ""; }
+  if (v === undefined || v === null) {
+    if (required) throw new EditError("invalid_field", `${field} is required.`);
+    return "";
+  }
   if (typeof v !== "string") throw new EditError("invalid_field", `${field} must be a string.`);
-  const t = stripControlChars(v).replace(/[ \t]+/g, " ").trim();
+  const t = stripControlChars(v)
+    .replace(/[ \t]+/g, " ")
+    .trim();
   if (required && !t) throw new EditError("invalid_field", `${field} is required.`);
   if (t.length > max) throw new EditError("field_too_long", `${field} must be at most ${max} characters.`);
   if (HTML_RE.test(t)) throw new EditError("html_not_allowed", `${field} must not contain HTML.`);
@@ -52,15 +63,35 @@ function requireLatest(db: Db, subject: Subject): CompanyProfilePayload {
 }
 
 /** Stores a copy of the payload as the next version and audits the human action. Returns the new version number. */
-function saveVersion(db: Db, subject: Subject, userId: string, profile: CompanyProfilePayload, sourceRef: "analyst_edit" | "analyst_source", auditAction: string): number {
+function saveVersion(
+  db: Db,
+  subject: Subject,
+  userId: string,
+  profile: CompanyProfilePayload,
+  sourceRef: "analyst_edit" | "analyst_source",
+  auditAction: string,
+): number {
   const col = columnOf(subject);
   const now = new Date().toISOString();
   let versionNo = 0;
   db.transaction(() => {
-    versionNo = ((db.query(`SELECT MAX(version_no) m FROM company_profile_version WHERE ${col} = ?`).get(subject.id) as { m: number | null }).m ?? 0) + 1;
+    versionNo =
+      ((
+        db.query(`SELECT MAX(version_no) m FROM company_profile_version WHERE ${col} = ?`).get(subject.id) as {
+          m: number | null;
+        }
+      ).m ?? 0) + 1;
     db.run(
       `INSERT INTO company_profile_version (id, ${col}, version_no, payload, source_ref, created_by, created_at) VALUES (?,?,?,?,?,?,?)`,
-      [ulid(), subject.id, versionNo, JSON.stringify({ methodology: "company-profile v3", schemaVersion: 3, profile }), sourceRef, userId, now],
+      [
+        ulid(),
+        subject.id,
+        versionNo,
+        JSON.stringify({ methodology: "company-profile v3", schemaVersion: 3, profile }),
+        sourceRef,
+        userId,
+        now,
+      ],
     );
     // The audit entry names the action and target only — never the reason, excerpt or note text.
     appendAudit(db, { actor: userId, action: auditAction, target: `${subject.kind}:${subject.id}:v${versionNo}`, now });
@@ -82,7 +113,13 @@ function syncSourceViews(p: CompanyProfilePayload): void {
     ...active.map((x) => ({
       title: x.title || x.url || "분석가 입력 출처",
       url: x.url,
-      snippet: x.manual ? "분석가가 직접 입력한 출처" : x.status === "ok" ? "분석가 제공 출처" : x.status === "thin" ? "분석가 제공 출처(본문 부족 — 주소만 기록)" : `분석가 제공 출처(수집 실패: ${x.reason ?? ""})`,
+      snippet: x.manual
+        ? "분석가가 직접 입력한 출처"
+        : x.status === "ok"
+          ? "분석가 제공 출처"
+          : x.status === "thin"
+            ? "분석가 제공 출처(본문 부족 — 주소만 기록)"
+            : `분석가 제공 출처(수집 실패: ${x.reason ?? ""})`,
       provided: true as const,
     })),
     ...others,
@@ -91,7 +128,11 @@ function syncSourceViews(p: CompanyProfilePayload): void {
 
 const labelOf = (x: UserSourceRecord) => x.url || x.title || x.id || "";
 
-export interface ManualSourceInput { url?: unknown; title?: unknown; excerpt?: unknown }
+export interface ManualSourceInput {
+  url?: unknown;
+  title?: unknown;
+  excerpt?: unknown;
+}
 
 function parseManual(input: ManualSourceInput): { url: string; title: string; excerpt: string } {
   const url = cleanText(input.url, "주소", 2000);
@@ -102,14 +143,29 @@ function parseManual(input: ManualSourceInput): { url: string; title: string; ex
 }
 
 /** Manual source: no profile text change; the next regeneration uses it as [Un] evidence. */
-export function addManualSource(db: Db, subject: Subject, userId: string, input: ManualSourceInput): { versionNo: number; source: UserSourceRecord } {
+export function addManualSource(
+  db: Db,
+  subject: Subject,
+  userId: string,
+  input: ManualSourceInput,
+): { versionNo: number; source: UserSourceRecord } {
   const { url, title, excerpt } = parseManual(input);
   const profile = clone(requireLatest(db, subject));
   const list = profile.dataSources.userSources ?? [];
-  if (list.filter((x) => !x.removed).length >= 8) throw new EditError("too_many_sources", "At most 8 analyst-supplied sources are allowed.");
+  if (list.filter((x) => !x.removed).length >= 8)
+    throw new EditError("too_many_sources", "At most 8 analyst-supplied sources are allowed.");
   const source: UserSourceRecord = {
-    url, title, fetched: true, charCount: excerpt.length, status: "ok",
-    provided: true, manual: true, id: ulid(), addedBy: userId, addedAt: new Date().toISOString(), excerpt,
+    url,
+    title,
+    fetched: true,
+    charCount: excerpt.length,
+    status: "ok",
+    provided: true,
+    manual: true,
+    id: ulid(),
+    addedBy: userId,
+    addedAt: new Date().toISOString(),
+    excerpt,
   };
   profile.dataSources.userSources = [...list, source];
   syncSourceViews(profile);
@@ -120,11 +176,18 @@ function findManual(profile: CompanyProfilePayload, sourceId: string): UserSourc
   const entry = (profile.dataSources.userSources ?? []).find((x) => x.id === sourceId && !x.removed);
   if (!entry) throw new EditError("source_not_found", "Source not found.", 404);
   // Pipeline-collected (fetched or searched) sources are never editable or removable by hand.
-  if (!entry.manual) throw new EditError("source_not_editable", "Only directly-entered sources can be edited or deleted.", 403);
+  if (!entry.manual)
+    throw new EditError("source_not_editable", "Only directly-entered sources can be edited or deleted.", 403);
   return entry;
 }
 
-export function updateManualSource(db: Db, subject: Subject, userId: string, sourceId: string, input: ManualSourceInput): { versionNo: number } {
+export function updateManualSource(
+  db: Db,
+  subject: Subject,
+  userId: string,
+  sourceId: string,
+  input: ManualSourceInput,
+): { versionNo: number } {
   const { url, title, excerpt } = parseManual(input);
   const profile = clone(requireLatest(db, subject));
   const entry = findManual(profile, sourceId);
@@ -141,8 +204,13 @@ export function removeManualSource(db: Db, subject: Subject, userId: string, sou
   const label = labelOf(entry);
   profile.verificationLedger = (profile.verificationLedger ?? []).map((l) =>
     label && l.evidence.includes(label) && l.status === "confirmed"
-      ? { ...l, status: "needs_judgement" as const, evidence: `출처 제거됨 — 재확인 필요 (이전 근거: ${l.evidence.slice(0, 120)})` }
-      : l);
+      ? {
+          ...l,
+          status: "needs_judgement" as const,
+          evidence: `출처 제거됨 — 재확인 필요 (이전 근거: ${l.evidence.slice(0, 120)})`,
+        }
+      : l,
+  );
   syncSourceViews(profile);
   return { versionNo: saveVersion(db, subject, userId, profile, "analyst_source", "profile.source.remove") };
 }
@@ -158,7 +226,11 @@ export interface FieldOverrideInput {
 }
 const LIST_FIELDS = ["industryExposure", "strengths", "weaknesses"] as const;
 type ListField = (typeof LIST_FIELDS)[number];
-const LEDGER_PREFIX: Record<ListField, string> = { industryExposure: "산업 노출", strengths: "강점", weaknesses: "약점" };
+const LEDGER_PREFIX: Record<ListField, string> = {
+  industryExposure: "산업 노출",
+  strengths: "강점",
+  weaknesses: "약점",
+};
 
 function cleanList(v: unknown, field: ListField): string[] {
   if (!Array.isArray(v)) throw new EditError("invalid_field", `${field} must be an array of strings.`);
@@ -171,13 +243,15 @@ function cleanList(v: unknown, field: ListField): string[] {
 /** Resolves a cited provided-source reference ("U2"/"N") to a ledger evidence label; throws when it does not exist. */
 function citedLabel(profile: CompanyProfilePayload, cite: unknown): string | null {
   if (cite === undefined || cite === null || cite === "") return null;
-  if (typeof cite !== "string" || !/^(U\d+|N)$/.test(cite)) throw new EditError("invalid_cite", "citeSource must be a U-number or N format.");
+  if (typeof cite !== "string" || !/^(U\d+|N)$/.test(cite))
+    throw new EditError("invalid_cite", "citeSource must be a U-number or N format.");
   if (cite === "N") {
     if (!profile.dataSources.analystNote) throw new EditError("invalid_cite", "No analyst note exists.");
     return "분석가 소개 메모";
   }
   const src = (profile.dataSources.userSources ?? [])[Number(cite.slice(1)) - 1];
-  if (!src || src.removed || src.status !== "ok") throw new EditError("invalid_cite", `${cite} is not an analyst-supplied source usable as evidence.`);
+  if (!src || src.removed || src.status !== "ok")
+    throw new EditError("invalid_cite", `${cite} is not an analyst-supplied source usable as evidence.`);
   return labelOf(src);
 }
 
@@ -187,14 +261,24 @@ function citedLabel(profile: CompanyProfilePayload, cite: unknown): string | nul
  * position becomes "estimate" (a shift caused by insertion/deletion is honestly re-grounded too).
  * Old payloads without itemBasis render unchanged. The edit is already flagged by analystEdited.
  */
-function resetItemBasis(profile: CompanyProfilePayload, field: "strengths" | "weaknesses", prev: string[], next: string[]): void {
+function resetItemBasis(
+  profile: CompanyProfilePayload,
+  field: "strengths" | "weaknesses",
+  prev: string[],
+  next: string[],
+): void {
   const basis = profile.itemBasis;
   const cur = basis?.[field];
   if (!basis || !cur) return;
   basis[field] = next.map((x, i) => (prev[i] === x ? (cur[i] ?? "estimate") : "estimate"));
 }
 
-export function applyFieldOverrides(db: Db, subject: Subject, userId: string, input: FieldOverrideInput): { versionNo: number; fields: string[] } {
+export function applyFieldOverrides(
+  db: Db,
+  subject: Subject,
+  userId: string,
+  input: FieldOverrideInput,
+): { versionNo: number; fields: string[] } {
   const reason = cleanText(input.reason, "사유", MAX_REASON_CHARS, true);
   const profile = clone(requireLatest(db, subject));
   const label = citedLabel(profile, input.citeSource);
@@ -217,7 +301,7 @@ export function applyFieldOverrides(db: Db, subject: Subject, userId: string, in
     const key = (x: string) => `${prefix}: ${x.slice(0, 60)}`;
     const prevKeys = new Set(prev.map(key));
     const keptLedger = new Map(ledger.filter((l) => prevKeys.has(l.item)).map((l) => [l.item, l]));
-    ledger = ledger.filter((l) => !(l.item.startsWith(`${prefix}: `)));
+    ledger = ledger.filter((l) => !l.item.startsWith(`${prefix}: `));
     for (const x of next) {
       const k = key(x);
       if (prev.includes(x) && keptLedger.has(k)) ledger.push(keptLedger.get(k)!);
@@ -240,7 +324,8 @@ export function applyFieldOverrides(db: Db, subject: Subject, userId: string, in
   }
   if (changed.length === 0) throw new EditError("no_changes", "Nothing changed.");
 
-  if (changed.includes("industryExposure")) profile.industryLinkage = deriveIndustryLinkage(db, profile.industryExposure);
+  if (changed.includes("industryExposure"))
+    profile.industryLinkage = deriveIndustryLinkage(db, profile.industryExposure);
   profile.analystEdited = edited;
   profile.verificationLedger = ledger;
   profile.analystEditLog = [
@@ -248,8 +333,22 @@ export function applyFieldOverrides(db: Db, subject: Subject, userId: string, in
     { fields: changed, reason, source: label ?? undefined, editedBy: userId, editedAt: new Date().toISOString() },
   ];
   // The no-search-evidence flag clears only when analyst-provided evidence exists; an LLM-failure fallback stays.
-  if (isNoResearchDegraded(profile.degraded) && hasUsableAnalystEvidence(profile) && activeUserSources(profile).length + (profile.dataSources.analystNote ? 1 : 0) > 0) {
+  if (
+    isNoResearchDegraded(profile.degraded) &&
+    hasUsableAnalystEvidence(profile) &&
+    activeUserSources(profile).length + (profile.dataSources.analystNote ? 1 : 0) > 0
+  ) {
     profile.degraded = null;
   }
-  return { versionNo: saveVersion(db, subject, userId, profile, "analyst_edit", `profile.override fields=${changed.join("+")}`), fields: changed };
+  return {
+    versionNo: saveVersion(
+      db,
+      subject,
+      userId,
+      profile,
+      "analyst_edit",
+      `profile.override fields=${changed.join("+")}`,
+    ),
+    fields: changed,
+  };
 }

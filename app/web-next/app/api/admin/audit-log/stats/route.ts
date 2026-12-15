@@ -11,21 +11,27 @@ export async function GET(request: Request) {
   if (denied) return denied;
   const db = getDb();
 
-  const daily = db.query(
-    `SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS count
+  const daily = db
+    .query(
+      `SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS count
      FROM audit_log WHERE created_at >= date('now', '-29 days')
      GROUP BY day ORDER BY day`,
-  ).all() as Array<{ day: string; count: number }>;
+    )
+    .all() as Array<{ day: string; count: number }>;
 
-  const byAction = db.query(
-    `SELECT action, COUNT(*) AS count FROM audit_log
+  const byAction = db
+    .query(
+      `SELECT action, COUNT(*) AS count FROM audit_log
      GROUP BY action ORDER BY count DESC LIMIT 10`,
-  ).all() as Array<{ action: string; count: number }>;
+    )
+    .all() as Array<{ action: string; count: number }>;
 
-  const byActor = db.query(
-    `SELECT actor_user_id AS actor, COUNT(*) AS count FROM audit_log
+  const byActor = db
+    .query(
+      `SELECT actor_user_id AS actor, COUNT(*) AS count FROM audit_log
      GROUP BY actor ORDER BY count DESC LIMIT 10`,
-  ).all() as Array<{ actor: string; count: number }>;
+    )
+    .all() as Array<{ actor: string; count: number }>;
 
   const total = (db.query("SELECT COUNT(*) AS c FROM audit_log").get() as { c: number }).c;
 

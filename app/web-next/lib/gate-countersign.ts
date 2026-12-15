@@ -18,7 +18,14 @@
 import type { Database } from "bun:sqlite";
 import { appendAudit } from "../../../db/lib/access-control.ts";
 import { ensureApprovalChain, recordDecision, type ApprovalDecision } from "../../../db/lib/approval-chain.ts";
-import { CHECKER_ROLE, countersignState, isIcGate, latestProjectDecision, type CountersignState, type IcGate } from "../../../db/lib/gate-effective.ts";
+import {
+  CHECKER_ROLE,
+  countersignState,
+  isIcGate,
+  latestProjectDecision,
+  type CountersignState,
+  type IcGate,
+} from "../../../db/lib/gate-effective.ts";
 import { hasHumanRole } from "../../../db/lib/human-roles.ts";
 import { insertConditions, type NewCondition } from "../../../db/repositories/condition-precedent.repository.ts";
 import type { IntegrityFailure } from "./gate-integrity.ts";
@@ -40,7 +47,12 @@ export type CountersignResult =
   | { ok: true; gate: IcGate; decision: ApprovalDecision; state: CountersignState; conditionIds: string[] }
   | { ok: false; failure: IntegrityFailure };
 
-const refuse = (status: IntegrityFailure["status"], code: string, message: string, details?: Record<string, unknown>): CountersignResult => ({ ok: false, failure: { status, code, message, details } });
+const refuse = (
+  status: IntegrityFailure["status"],
+  code: string,
+  message: string,
+  details?: Record<string, unknown>,
+): CountersignResult => ({ ok: false, failure: { status, code, message, details } });
 
 /** Did this user ever hold the role (any revoked row)? Distinguishes grant_revoked from human_role_required. */
 function everHeld(db: Database, userId: string, role: string): boolean {
@@ -56,41 +68,91 @@ export function countersignDecision(db: Database, input: CountersignInput): Coun
     .transaction((): CountersignResult => {
       const d = db
         .query("SELECT id, gate, decision, decided_by, entity_type, entity_id FROM gate_decision WHERE id = ?")
-        .get(input.decisionId) as { id: string; gate: string; decision: string; decided_by: string; entity_type: string; entity_id: string } | null;
-      if (!d || d.entity_type !== "project" || d.entity_id !== input.projectId) return refuse(404, "not_found", "Not found.");
+        .get(input.decisionId) as {
+        id: string;
+        gate: string;
+        decision: string;
+        decided_by: string;
+        entity_type: string;
+        entity_id: string;
+      } | null;
+      if (!d || d.entity_type !== "project" || d.entity_id !== input.projectId)
+        return refuse(404, "not_found", "Not found.");
       if (!isIcGate(d.gate) || d.decision !== "go") {
-        return refuse(409, "countersign_not_applicable", "Only an entity_ic or group_ic GO is countersigned; HOLD and KILL are effective immediately.");
+        return refuse(
+          409,
+          "countersign_not_applicable",
+          "Only an entity_ic or group_ic GO is countersigned; HOLD and KILL are effective immediately.",
+        );
       }
       const gate: IcGate = d.gate;
       const latest = latestProjectDecision(db, input.projectId, gate);
       if (!latest || latest.id !== d.id) {
-        return refuse(409, "decision_superseded", "This decision is stale or has been superseded by a later decision on the same gate; countersign the latest one.");
+        return refuse(
+          409,
+          "decision_superseded",
+          "This decision is stale or has been superseded by a later decision on the same gate; countersign the latest one.",
+        );
       }
-      const state = countersignState(db, input.projectId, { id: d.id, gate: d.gate, decision: d.decision, decided_by: d.decided_by });
+      const state = countersignState(db, input.projectId, {
+        id: d.id,
+        gate: d.gate,
+        decision: d.decision,
+        decided_by: d.decided_by,
+      });
       if (state === "legacy") {
-        return refuse(409, "countersign_not_applicable", "This GO was recorded before the maker/checker contract (at or before the persisted legacy cutoff); it is effective as recorded and needs no countersign.");
+        return refuse(
+          409,
+          "countersign_not_applicable",
+          "This GO was recorded before the maker/checker contract (at or before the persisted legacy cutoff); it is effective as recorded and needs no countersign.",
+        );
       }
       if (state === "countersigned" || state === "countersign_rejected") {
-        return refuse(409, "already_countersigned", "This decision already carries a countersign decision; the maker records a new decision if the outcome should change.");
+        return refuse(
+          409,
+          "already_countersigned",
+          "This decision already carries a countersign decision; the maker records a new decision if the outcome should change.",
+        );
       }
 
       // Maker / checker: the recorder cannot approve their own decision.
       if (d.decided_by === input.checkerId) {
-        return refuse(403, "checker_must_differ", "The reviewer who countersigns an investment committee decision must differ from the person who recorded it.");
+        return refuse(
+          403,
+          "checker_must_differ",
+          "The reviewer who countersigns an investment committee decision must differ from the person who recorded it.",
+        );
       }
       // The grant is re-read here, inside the transaction (no cached role).
       const role = CHECKER_ROLE[gate];
       if (!hasHumanRole(db, input.checkerId, [role])) {
         return everHeld(db, input.checkerId, role)
-          ? refuse(409, "grant_revoked", `The ${role} grant needed to countersign was revoked; the countersign is invalid.`)
-          : refuse(403, "human_role_required", `Countersigning the ${gate} decision requires an active ${role} human-role grant; an administrator issues grants.`);
+          ? refuse(
+              409,
+              "grant_revoked",
+              `The ${role} grant needed to countersign was revoked; the countersign is invalid.`,
+            )
+          : refuse(
+              403,
+              "human_role_required",
+              `Countersigning the ${gate} decision requires an active ${role} human-role grant; an administrator issues grants.`,
+            );
       }
       const check = validateRationale(input.reason, "ack");
       if (!check.ok) {
-        return refuse(422, "rationale_insufficient", `The countersign reason does not meet the minimum substance profile (${check.reason}).`, { field: "reason", reason: check.reason, profile: "ack" });
+        return refuse(
+          422,
+          "rationale_insufficient",
+          `The countersign reason does not meet the minimum substance profile (${check.reason}).`,
+          { field: "reason", reason: check.reason, profile: "ack" },
+        );
       }
       if (input.decision === "conditional" && input.conditions.length === 0) {
-        return refuse(422, "conditions_required", "A conditional countersign names at least one condition precedent (conditions[]) so it can be tracked and cleared.");
+        return refuse(
+          422,
+          "conditions_required",
+          "A conditional countersign names at least one condition precedent (conditions[]) so it can be tracked and cleared.",
+        );
       }
       if (input.decision !== "conditional" && input.conditions.length > 0) {
         return refuse(400, "invalid_request", "conditions[] apply to a conditional countersign only.");
@@ -109,13 +171,38 @@ export function countersignDecision(db: Database, input: CountersignInput): Coun
         now: input.now,
       });
       // The chain row of this gate carries the maker too (recorded_by is updated for the decision it now belongs to).
-      db.run("UPDATE approval_chain SET recorded_by = ? WHERE project_id = ? AND gate = ?", [d.decided_by, input.projectId, gate]);
+      db.run("UPDATE approval_chain SET recorded_by = ? WHERE project_id = ? AND gate = ?", [
+        d.decided_by,
+        input.projectId,
+        gate,
+      ]);
       const conditionIds = insertConditions(db, {
-        projectId: input.projectId, decisionId: d.id, gate, items: input.conditions.map((c) => ({ ...c, origin: "countersign" as const })), createdBy: input.checkerId, now: input.now,
+        projectId: input.projectId,
+        decisionId: d.id,
+        gate,
+        items: input.conditions.map((c) => ({ ...c, origin: "countersign" as const })),
+        createdBy: input.checkerId,
+        now: input.now,
       });
-      appendAudit(db, { actor: input.checkerId, action: "gate_decision.countersign", target: `${input.projectId}:${gate}:${d.id}:${input.decision}`, now: input.now });
-      for (const cid of conditionIds) appendAudit(db, { actor: input.checkerId, action: "condition.create", target: `${input.projectId}:${gate}:${cid}`, now: input.now });
-      const next = countersignState(db, input.projectId, { id: d.id, gate: d.gate, decision: d.decision, decided_by: d.decided_by });
+      appendAudit(db, {
+        actor: input.checkerId,
+        action: "gate_decision.countersign",
+        target: `${input.projectId}:${gate}:${d.id}:${input.decision}`,
+        now: input.now,
+      });
+      for (const cid of conditionIds)
+        appendAudit(db, {
+          actor: input.checkerId,
+          action: "condition.create",
+          target: `${input.projectId}:${gate}:${cid}`,
+          now: input.now,
+        });
+      const next = countersignState(db, input.projectId, {
+        id: d.id,
+        gate: d.gate,
+        decision: d.decision,
+        decided_by: d.decided_by,
+      });
       return { ok: true, gate, decision: input.decision, state: next, conditionIds };
     })
     .immediate();

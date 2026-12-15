@@ -10,15 +10,20 @@ const read = (rel: string): string => readFileSync(join(WEB, rel), "utf8");
 describe("UI sends what the decision routes require (ADR-0151 / ADR-0152)", () => {
   test("GateDecisionPanel collects and sends learning_capture for KILL", () => {
     const src = read("components/GateDecisionPanel.tsx");
-    expect(src).toContain("learning_capture: form.decision === \"kill\"");
+    expect(src).toContain('learning_capture: form.decision === "kill"');
     expect(src).toContain("killNeedsLearning");
   });
 
   test("PortfolioStage collects the dedicated record column of every non-kill transition", () => {
     const src = read("components/stages/PortfolioStage.tsx");
     for (const key of ["tranche_condition", "core_handoff", "divest_plan"]) expect(src).toContain(key);
-    for (const decision of ["next_tranche_released", "held_evidence_incomplete", "graduate_to_core", "reduce_or_divest"]) {
-      expect(src).toMatch(new RegExp(`${decision}: \\{ key:`));
+    for (const decision of [
+      "next_tranche_released",
+      "held_evidence_incomplete",
+      "graduate_to_core",
+      "reduce_or_divest",
+    ]) {
+      expect(src).toMatch(new RegExp(`${decision}: \\{\\s*key:`));
     }
   });
 });

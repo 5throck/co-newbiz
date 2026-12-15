@@ -41,7 +41,9 @@ export async function GET(request: Request, { params }: Ctx) {
 export async function POST(request: Request, { params }: Ctx) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Registering business targets requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Registering business targets requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as {
@@ -58,7 +60,10 @@ export async function POST(request: Request, { params }: Ctx) {
   if (targetValue == null) return badRequest("invalid_value", "target_value must be a number >= 0.");
   const metricKey = body?.metric_key?.trim() ?? "";
   if (!PRESET_KEYS.has(metricKey) && metricKey !== CUSTOM_METRIC_KEY) {
-    return badRequest("invalid_metric", `metric_key must be one of: ${[...PRESET_KEYS, CUSTOM_METRIC_KEY].join(" | ")}.`);
+    return badRequest(
+      "invalid_metric",
+      `metric_key must be one of: ${[...PRESET_KEYS, CUSTOM_METRIC_KEY].join(" | ")}.`,
+    );
   }
   // Preset metrics carry their canonical label; only custom rows name themselves.
   const label = metricKey === CUSTOM_METRIC_KEY ? body?.label?.trim() || "" : null;
@@ -88,16 +93,24 @@ export async function POST(request: Request, { params }: Ctx) {
 export async function PUT(request: Request, { params }: Ctx) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Editing business targets requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Editing business targets requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id: groupId } = await params;
-  const body = (await request.json().catch(() => null)) as { id?: string; direction?: string; target_value?: number | string } | null;
+  const body = (await request.json().catch(() => null)) as {
+    id?: string;
+    direction?: string;
+    target_value?: number | string;
+  } | null;
   if (!groupExists(groupId)) return notFound();
   if (!body?.id?.trim()) return badRequest("invalid_request", "id is required.");
   const direction = body.direction !== undefined ? parseDirection(body.direction) : undefined;
-  if (body.direction !== undefined && !direction) return badRequest("invalid_direction", "direction must be one of: gte | lte.");
+  if (body.direction !== undefined && !direction)
+    return badRequest("invalid_direction", "direction must be one of: gte | lte.");
   const targetValue = body.target_value !== undefined ? parseTargetValue(body.target_value) : undefined;
-  if (body.target_value !== undefined && targetValue == null) return badRequest("invalid_value", "target_value must be a number >= 0.");
+  if (body.target_value !== undefined && targetValue == null)
+    return badRequest("invalid_value", "target_value must be a number >= 0.");
   const result = updateBusinessTarget({
     id: body.id.trim(),
     groupId,
@@ -119,7 +132,9 @@ export async function PUT(request: Request, { params }: Ctx) {
 export async function DELETE(request: Request, { params }: Ctx) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Deleting business targets requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Deleting business targets requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id: groupId } = await params;
   const body = (await request.json().catch(() => null)) as { id?: string; reason?: string } | null;

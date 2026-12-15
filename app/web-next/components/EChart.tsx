@@ -29,12 +29,7 @@ export function EChart({
   const label = ariaLabel ?? (typeof titleText === "string" ? titleText : undefined);
   return (
     <div role="img" aria-label={label ?? "차트"} style={{ height, width: "100%" }}>
-      <ReactECharts
-        option={{ ...ct.defaults, ...option }}
-        style={{ height, width: "100%" }}
-        notMerge
-        lazyUpdate
-      />
+      <ReactECharts option={{ ...ct.defaults, ...option }} style={{ height, width: "100%" }} notMerge lazyUpdate />
     </div>
   );
 }

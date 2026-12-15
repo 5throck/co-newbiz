@@ -18,12 +18,23 @@ import { BusinessTargetsPanel } from "./BusinessTargetsPanel.tsx";
 import { ProfileSection } from "./ProfileSection.tsx";
 import { useTranslations } from "next-intl";
 
-export function OurCompanyStage(props0: { memberId?: string; embedded?: boolean }) {const t = useTranslations("components.ourCompany.ourCompanyStage");
+export function OurCompanyStage(props0: { memberId?: string; embedded?: boolean }) {
+  const t = useTranslations("components.ourCompany.ourCompanyStage");
   const h0 = useOurCompanyBase(props0);
   const h1 = useOurCompetitors({ ...h0 });
   const h2 = useOurGroups({ ...h0, ...h1 });
   const ctx = { ...h0, ...h1, ...h2 };
-  const { confirmDialog, error, openMember, canAct, selectedGroup, profiles, analyzeMember, setShowGroupForm, setShowMemberForm } = ctx;
+  const {
+    confirmDialog,
+    error,
+    openMember,
+    canAct,
+    selectedGroup,
+    profiles,
+    analyzeMember,
+    setShowGroupForm,
+    setShowMemberForm,
+  } = ctx;
   return (
     <div className="our-company-stage">
       {confirmDialog}
@@ -42,28 +53,30 @@ export function OurCompanyStage(props0: { memberId?: string; embedded?: boolean 
         <PrimaryAction label={t("addAffiliate2")} onClick={() => setShowMemberForm(true)} />
       )}
 
-      {error && <p role="alert" className="text-[color:var(--red-fg)]">{error}</p>}
+      {error && (
+        <p role="alert" className="text-[color:var(--red-fg)]">
+          {error}
+        </p>
+      )}
 
       {!openMember && (
-      <>
-      {/* ── 그룹 선택 ── */}
-      <GroupSelectPanel ctx={ctx} />
+        <>
+          {/* ── 그룹 선택 ── */}
+          <GroupSelectPanel ctx={ctx} />
 
-      {/* ── 그룹 상세: 계열사 테이블 ── */}
-      <MembersPanel ctx={ctx} />
+          {/* ── 그룹 상세: 계열사 테이블 ── */}
+          <MembersPanel ctx={ctx} />
 
-      {/* ── 그룹·계열사 사업목표 기준 (ADR-0114 / ADR-0191) ── */}
-      <BusinessTargetsPanel ctx={ctx} />
+          {/* ── 그룹·계열사 사업목표 기준 (ADR-0114 / ADR-0191) ── */}
+          <BusinessTargetsPanel ctx={ctx} />
 
-      {/* ── 계열사 간 시너지 매트릭스 (산업 노출 겹침 기반) ── */}
-      <ProfileSummaryPanel ctx={ctx} />
-
-      </>
+          {/* ── 계열사 간 시너지 매트릭스 (산업 노출 겹침 기반) ── */}
+          <ProfileSummaryPanel ctx={ctx} />
+        </>
       )}
 
       {/* ── 계열사 리포트 (상세 전용 뷰 — 시너지 정합성과 동일 흐름) ── */}
       <ProfileSection ctx={ctx} />
-
     </div>
   );
 }

@@ -28,6 +28,8 @@ export function RunExpansionRows({ run, colCount }: { run: ProcessRunRow; colCou
           {run.activities.length === 0 ? (
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("noActivities")}</p>
           ) : (
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+            // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
             <div className="table-scroll" role="region" aria-label={t("tableScrollRegion")} tabIndex={0}>
               <table className="data-table table-fixed-pct tmin-40 mt-1" aria-label={t("tableAria", { p1: run.id })}>
                 <caption className="sr-only">{t("tableCaption", { p1: run.id })}</caption>
@@ -43,10 +45,11 @@ export function RunExpansionRows({ run, colCount }: { run: ProcessRunRow; colCou
                 </thead>
                 <tbody>
                   {run.activities.map((a) => {
-                    const aDur = a.started_at && a.finished_at ? new Date(a.finished_at).getTime() - new Date(a.started_at).getTime() : null;
-                    return (
-                      <ActivityRows key={a.id} activity={a} agentRuns={a.agentRuns} aDur={aDur} />
-                    );
+                    const aDur =
+                      a.started_at && a.finished_at
+                        ? new Date(a.finished_at).getTime() - new Date(a.started_at).getTime()
+                        : null;
+                    return <ActivityRows key={a.id} activity={a} agentRuns={a.agentRuns} aDur={aDur} />;
                   })}
                 </tbody>
               </table>
@@ -77,7 +80,9 @@ function ActivityRows({
           <code className="dd-item-id">{activity.activity_id}</code>
         </td>
         <td>—</td>
-        <td><span className={aChip.cls}>{aChip.key ? tr(aChip.key) : aChip.label}</span></td>
+        <td>
+          <span className={aChip.cls}>{aChip.key ? tr(aChip.key) : aChip.label}</span>
+        </td>
         <td className="tabular-nums">{fmtDateTime(activity.started_at)}</td>
         <td className="col-num tabular-nums">{fmtSeconds(aDur)}</td>
       </tr>
@@ -86,7 +91,10 @@ function ActivityRows({
   return (
     <>
       {agentRuns.map((ar, i) => {
-        const arDur = ar.started_at && ar.finished_at ? new Date(ar.finished_at).getTime() - new Date(ar.started_at).getTime() : null;
+        const arDur =
+          ar.started_at && ar.finished_at
+            ? new Date(ar.finished_at).getTime() - new Date(ar.started_at).getTime()
+            : null;
         const arChip = runStatusChip(ar.status);
         return (
           <tr key={ar.id}>
@@ -100,8 +108,12 @@ function ActivityRows({
                 </>
               )}
             </td>
-            <td><code className="dd-item-id">{ar.agent_key}</code></td>
-            <td><span className={arChip.cls}>{arChip.key ? tr(arChip.key) : arChip.label}</span></td>
+            <td>
+              <code className="dd-item-id">{ar.agent_key}</code>
+            </td>
+            <td>
+              <span className={arChip.cls}>{arChip.key ? tr(arChip.key) : arChip.label}</span>
+            </td>
             <td className="tabular-nums">{fmtDateTime(ar.started_at)}</td>
             <td className="col-num tabular-nums">{fmtSeconds(arDur)}</td>
           </tr>

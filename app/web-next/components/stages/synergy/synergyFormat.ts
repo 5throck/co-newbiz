@@ -10,7 +10,10 @@ export function analysisGroupKey(a: SynergyAnalysis): string {
   return `${a.target_type ?? "legacy"}:${a.member_id ?? a.group_id ?? a.company_id ?? a.company_name}`;
 }
 /** 분석 대상 표기 — 신규(레지스트리)는 계열사/그룹명, legacy는 md_company 회사명. 라벨은 카탈로그 키로 돌려 렌더 시 TranslatorFn으로 푼다. */
-export function targetLabel(a: Pick<SynergyAnalysis, "target_type" | "member_name" | "group_name" | "company_name">, tr: TranslatorFn): string {
+export function targetLabel(
+  a: Pick<SynergyAnalysis, "target_type" | "member_name" | "group_name" | "company_name">,
+  tr: TranslatorFn,
+): string {
   if (a.target_type === "affiliate") return a.member_name ?? a.company_name;
   if (a.target_type === "group") return a.group_name ?? tr("stages.s3.synergyFormat.wholeGroup");
   return a.company_name;

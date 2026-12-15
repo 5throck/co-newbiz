@@ -13,9 +13,11 @@ export async function GET(request: Request) {
   const adminCheck = requireAdmin(auth.auth);
   if (adminCheck) return adminCheck;
   const db = getDb();
-  const row = db.query("SELECT value, updated_by, updated_at FROM system_setting WHERE key = 'system_mode'").get() as
-    | { value: string; updated_by: string | null; updated_at: string }
-    | null;
+  const row = db.query("SELECT value, updated_by, updated_at FROM system_setting WHERE key = 'system_mode'").get() as {
+    value: string;
+    updated_by: string | null;
+    updated_at: string;
+  } | null;
   return ok({ mode: getSystemMode(db), updated_by: row?.updated_by ?? null, updated_at: row?.updated_at ?? null });
 }
 

@@ -25,7 +25,13 @@ export interface AdoptionReco {
 
 const CAP = "text-[length:var(--fs-caption)]";
 
-export function AiJudgementSupport({ projectId, gate = "fs", cases, canAct, onApplyRationale }: {
+export function AiJudgementSupport({
+  projectId,
+  gate = "fs",
+  cases,
+  canAct,
+  onApplyRationale,
+}: {
   projectId: string;
   gate?: string;
   cases: Array<{ id: string; name: string }>;
@@ -41,7 +47,12 @@ export function AiJudgementSupport({ projectId, gate = "fs", cases, canAct, onAp
   const [briefLoading, setBriefLoading] = useState(false);
   const [briefError, setBriefError] = useState<string | null>(null);
 
-  useEffect(() => { setReco(null); setRecoError(null); setBrief(null); setBriefError(null); }, [projectId]);
+  useEffect(() => {
+    setReco(null);
+    setRecoError(null);
+    setBrief(null);
+    setBriefError(null);
+  }, [projectId]);
 
   const busy = recoLoading || briefLoading;
   const generated = !!reco || !!brief || !!recoError || !!briefError;
@@ -49,22 +60,28 @@ export function AiJudgementSupport({ projectId, gate = "fs", cases, canAct, onAp
 
   const id = encodeURIComponent(projectId);
   async function generateReco() {
-    setRecoLoading(true); setRecoError(null);
+    setRecoLoading(true);
+    setRecoError(null);
     try {
       const r = await api.post<AdoptionReco>(`/api/projects/${id}/business-case/adoption-recommendation`, {});
       setReco(r.data);
     } catch (err) {
       setRecoError(err instanceof Error ? err.message : "권고 생성 실패");
-    } finally { setRecoLoading(false); }
+    } finally {
+      setRecoLoading(false);
+    }
   }
   async function generateBrief() {
-    setBriefLoading(true); setBriefError(null);
+    setBriefLoading(true);
+    setBriefError(null);
     try {
       const r = await api.post<GateBriefData>(`/api/projects/${id}/gate-brief`, { gate });
       setBrief(r.data);
     } catch (err) {
       setBriefError(err instanceof Error ? err.message : "브리프 생성 실패");
-    } finally { setBriefLoading(false); }
+    } finally {
+      setBriefLoading(false);
+    }
   }
   // Adoption recommendation first, then the gate brief (the two are independent; one failing never hides the other).
   async function generateAll() {
@@ -88,10 +105,20 @@ export function AiJudgementSupport({ projectId, gate = "fs", cases, canAct, onAp
       {canAct && (
         <div className="border border-[color:var(--border)] rounded-lg px-3 py-2 mb-2" aria-label="채택할 케이스">
           <h4 className="font-semibold text-[length:var(--fs-body)] mt-0 mb-1">채택할 케이스</h4>
-          {recoError && <p role="alert" className={`${CAP} text-[color:var(--red-fg)] mb-1`}>{recoError}</p>}
-          {recoLoading && <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>케이스 수치와 킬 크라이테리아를 근거로 초안을 작성하는 중...</p>}
+          {recoError && (
+            <p role="alert" className={`${CAP} text-[color:var(--red-fg)] mb-1`}>
+              {recoError}
+            </p>
+          )}
+          {recoLoading && (
+            <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>
+              케이스 수치와 킬 크라이테리아를 근거로 초안을 작성하는 중...
+            </p>
+          )}
           {!reco && !recoLoading && !recoError && (
-            <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>권고 케이스와 근거, "무엇이 바뀌면 뒤집히는가" 초안을 작성합니다. ★ 권고안(결정론)과는 별개 제안입니다.</p>
+            <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>
+              권고 케이스와 근거, "무엇이 바뀌면 뒤집히는가" 초안을 작성합니다. ★ 권고안(결정론)과는 별개 제안입니다.
+            </p>
           )}
           {reco && (
             <>
@@ -100,16 +127,32 @@ export function AiJudgementSupport({ projectId, gate = "fs", cases, canAct, onAp
                   {reco.source === "llm" ? `LLM 제안${reco.provider ? ` · ${reco.provider}` : ""}` : "결정론 폴백"}
                 </span>
                 {reco.recommendation.recommended_model_id && (
-                  <span className="status-chip status-green">권고: {cases.find((c) => c.id === reco.recommendation.recommended_model_id)?.name ?? reco.recommendation.recommended_model_id}</span>
+                  <span className="status-chip status-green">
+                    권고:{" "}
+                    {cases.find((c) => c.id === reco.recommendation.recommended_model_id)?.name ??
+                      reco.recommendation.recommended_model_id}
+                  </span>
                 )}
               </p>
               {reco.note && <p className={`${CAP} text-[color:var(--muted-fg)] mb-1`}>{reco.note}</p>}
-              {reco.recommendation.rationale_draft && <p className={`${CAP} mb-1`}><span className="font-semibold">채택 근거 초안:</span> {reco.recommendation.rationale_draft}</p>}
-              {reco.recommendation.what_would_change && <p className={`${CAP} mb-1`}><span className="font-semibold">권고가 뒤집히는 조건:</span> {reco.recommendation.what_would_change}</p>}
-              {reco.recommendation.cautions.length > 0 && (
-                <p className={`${CAP} text-[color:var(--amber-fg, var(--accent))] mb-1`}>⚠ {reco.recommendation.cautions.join(" / ")}</p>
+              {reco.recommendation.rationale_draft && (
+                <p className={`${CAP} mb-1`}>
+                  <span className="font-semibold">채택 근거 초안:</span> {reco.recommendation.rationale_draft}
+                </p>
               )}
-              <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>이 제안이 본 산출물: {reco.manifest.join(" · ")}</p>
+              {reco.recommendation.what_would_change && (
+                <p className={`${CAP} mb-1`}>
+                  <span className="font-semibold">권고가 뒤집히는 조건:</span> {reco.recommendation.what_would_change}
+                </p>
+              )}
+              {reco.recommendation.cautions.length > 0 && (
+                <p className={`${CAP} text-[color:var(--amber-fg, var(--accent))] mb-1`}>
+                  ⚠ {reco.recommendation.cautions.join(" / ")}
+                </p>
+              )}
+              <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>
+                이 제안이 본 산출물: {reco.manifest.join(" · ")}
+              </p>
             </>
           )}
         </div>
@@ -118,12 +161,22 @@ export function AiJudgementSupport({ projectId, gate = "fs", cases, canAct, onAp
       {canBrief && (
         <div className="border border-[color:var(--border)] rounded-lg px-3 py-2" aria-label="게이트 판단">
           <h4 className="font-semibold text-[length:var(--fs-body)] mt-0 mb-1">게이트 판단</h4>
-          {briefError && <p role="alert" className={`${CAP} text-[color:var(--red-fg)] mb-1`}>{briefError}</p>}
-          {briefLoading && <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>진행 산출물을 근거로 브리프를 작성하는 중...</p>}
-          {!brief && !briefLoading && !briefError && (
-            <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>AI가 진행 산출물을 근거로 권고와 근거 초안을 작성해 줍니다 — 기록은 사람의 몫입니다.</p>
+          {briefError && (
+            <p role="alert" className={`${CAP} text-[color:var(--red-fg)] mb-1`}>
+              {briefError}
+            </p>
           )}
-          {brief && <GateBriefBody briefData={brief} currentGate={gate} onApply={onApplyRationale} projectId={projectId} />}
+          {briefLoading && (
+            <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>진행 산출물을 근거로 브리프를 작성하는 중...</p>
+          )}
+          {!brief && !briefLoading && !briefError && (
+            <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>
+              AI가 진행 산출물을 근거로 권고와 근거 초안을 작성해 줍니다 — 기록은 사람의 몫입니다.
+            </p>
+          )}
+          {brief && (
+            <GateBriefBody briefData={brief} currentGate={gate} onApply={onApplyRationale} projectId={projectId} />
+          )}
         </div>
       )}
     </section>

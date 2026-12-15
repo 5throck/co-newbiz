@@ -68,9 +68,7 @@ export function BenchmarksView() {
   return (
     <main>
       <h1>{t("heading")}</h1>
-      <p className="mt-[0.15rem] mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
-        {t("intro")}
-      </p>
+      <p className="mt-[0.15rem] mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">{t("intro")}</p>
       <div className="benchmark-filters">
         <input
           type="search"
@@ -99,7 +97,9 @@ export function BenchmarksView() {
         <p className="text-[color:var(--muted-fg)] italic">{t("empty")}</p>
       ) : (
         <>
-          <p className="mb-2 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">{t("totalCount", { count: cases.length })}</p>
+          <p className="mb-2 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
+            {t("totalCount", { count: cases.length })}
+          </p>
           <ul className="benchmark-grid">
             {cases.map((c) => {
               let metrics: Record<string, unknown> | null = null;
@@ -116,28 +116,36 @@ export function BenchmarksView() {
                     onClick={() => setDetailCase(c)}
                     aria-label={t("cardAria", { title: c.title })}
                   >
-                  <div className="benchmark-card-head">
-                    <strong>{c.title}</strong>
-                    <span className="status-chip status-in-progress">{TYPE_KEY[c.deal_type] ? t(TYPE_KEY[c.deal_type]) : c.deal_type}</span>
-                  </div>
-                  <p className="mt-[0.15rem] mb-1 text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
-                    {[c.industry, c.region, c.deal_year ? t("yearValue", { n: c.deal_year }) : null].filter(Boolean).join(" · ") || "—"}
-                    {c.deal_size_krw_m !== null && c.deal_size_krw_m !== undefined && (
-                      <> · {t("sizeNote", { n: nf(c.deal_size_krw_m, locale) })}</>
+                    <div className="benchmark-card-head">
+                      <strong>{c.title}</strong>
+                      <span className="status-chip status-in-progress">
+                        {TYPE_KEY[c.deal_type] ? t(TYPE_KEY[c.deal_type]) : c.deal_type}
+                      </span>
+                    </div>
+                    <p className="mt-[0.15rem] mb-1 text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
+                      {[c.industry, c.region, c.deal_year ? t("yearValue", { n: c.deal_year }) : null]
+                        .filter(Boolean)
+                        .join(" · ") || "—"}
+                      {c.deal_size_krw_m !== null && c.deal_size_krw_m !== undefined && (
+                        <> · {t("sizeNote", { n: nf(c.deal_size_krw_m, locale) })}</>
+                      )}
+                    </p>
+                    <p className="benchmark-summary">{c.summary_ko}</p>
+                    {metrics && (
+                      <ul className="benchmark-metrics">
+                        {Object.entries(metrics).map(([k, v]) => (
+                          <li key={k}>
+                            <code>{k}</code>: {String(v)}
+                          </li>
+                        ))}
+                      </ul>
                     )}
-                  </p>
-                  <p className="benchmark-summary">{c.summary_ko}</p>
-                  {metrics && (
-                    <ul className="benchmark-metrics">
-                      {Object.entries(metrics).map(([k, v]) => (
-                        <li key={k}>
-                          <code>{k}</code>: {String(v)}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {c.source_ref && <p className="mt-1 text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{t("sourceLine", { source: c.source_ref })}</p>}
-                  <span className="benchmark-more">{t("moreLink")}</span>
+                    {c.source_ref && (
+                      <p className="mt-1 text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
+                        {t("sourceLine", { source: c.source_ref })}
+                      </p>
+                    )}
+                    <span className="benchmark-more">{t("moreLink")}</span>
                   </button>
                 </li>
               );
@@ -146,7 +154,14 @@ export function BenchmarksView() {
         </>
       )}
       {detailCase && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t("modalAria", { title: detailCase.title })} onClick={closeModal} onKeyDown={onKeyDown}>
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("modalAria", { title: detailCase.title })}
+          onClick={closeModal}
+          onKeyDown={onKeyDown}
+        >
           <div ref={panelRef} className="modal-panel" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <h2>{detailCase.title}</h2>
@@ -155,8 +170,16 @@ export function BenchmarksView() {
               </button>
             </div>
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-              {[detailCase.industry, detailCase.region, detailCase.deal_year ? t("yearValue", { n: detailCase.deal_year }) : null].filter(Boolean).join(" · ") || "—"}
-              {detailCase.deal_size_krw_m != null && <> · {t("sizeNote", { n: nf(detailCase.deal_size_krw_m, locale) })}</>}
+              {[
+                detailCase.industry,
+                detailCase.region,
+                detailCase.deal_year ? t("yearValue", { n: detailCase.deal_year }) : null,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "—"}
+              {detailCase.deal_size_krw_m != null && (
+                <> · {t("sizeNote", { n: nf(detailCase.deal_size_krw_m, locale) })}</>
+              )}
               {" · "}
               {TYPE_KEY[detailCase.deal_type] ? t(TYPE_KEY[detailCase.deal_type]) : detailCase.deal_type}
             </p>
@@ -186,7 +209,11 @@ export function BenchmarksView() {
                 </div>
               ) : null;
             })()}
-            {detailCase.source_ref && <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{t("sourceLine", { source: detailCase.source_ref })}</p>}
+            {detailCase.source_ref && (
+              <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
+                {t("sourceLine", { source: detailCase.source_ref })}
+              </p>
+            )}
           </div>
         </div>
       )}

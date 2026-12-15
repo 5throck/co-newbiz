@@ -16,102 +16,224 @@ import { capabilityRegisterLead } from "../../../../../../lib/capability-registe
 import { SEARCH_ROW_CAP, type DraftMark } from "../../../../../../lib/capability-gap-necessity-draft.ts";
 import type { LlmCall } from "../../../../../../lib/llm-json.ts";
 import { runHoldingCheck } from "../../../../../../lib/capability-holding-run.ts";
-import { disclosureEvidenceLines, groupScopeNote, loadDisclosureItems, opportunityContextLines, profileEvidence, selectGroupExtraMembers } from "../../../../../../lib/capability-holding-context.ts";
+import {
+  disclosureEvidenceLines,
+  groupScopeNote,
+  loadDisclosureItems,
+  opportunityContextLines,
+  profileEvidence,
+  selectGroupExtraMembers,
+} from "../../../../../../lib/capability-holding-context.ts";
 import { SEARCH_KEY_ACTION } from "../../../../../../lib/web-research.ts";
-import { gatherHoldingSources, needsHoldingCheck, type HoldingCounts } from "../../../../../../lib/capability-holding-check.ts";
+import {
+  gatherHoldingSources,
+  needsHoldingCheck,
+  type HoldingCounts,
+} from "../../../../../../lib/capability-holding-check.ts";
 
-interface MemberLite { id: string; company_name: string; group_id: string; dart_corp_code?: string | null }
+interface MemberLite {
+  id: string;
+  company_name: string;
+  group_id: string;
+  dart_corp_code?: string | null;
+}
 
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
-    const auth = authenticate(request);
-    if (!auth.ok) return auth.response;
-    { const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Holding judgement confirmation (AI) requires the analyst role or higher." }); if (denied) return denied; }
-    const { id } = await params;
-    const db = getDb();
-    const opp = db
-      .query("SELECT id, name, market_scope, capability_gap_json FROM opportunity WHERE id = ?")
-      .get(id) as { id: string; name: string; market_scope: string | null; capability_gap_json: string | null } | undefined;
-    if (!opp) return notFound();
+  const auth = authenticate(request);
+  if (!auth.ok) return auth.response;
+  {
+    const denied = requireBusinessActor(auth.auth, "write", {
+      viewerMessage: "Holding judgement confirmation (AI) requires the analyst role or higher.",
+    });
+    if (denied) return denied;
+  }
+  const { id } = await params;
+  const db = getDb();
+  const opp = db.query("SELECT id, name, market_scope, capability_gap_json FROM opportunity WHERE id = ?").get(id) as
+    | { id: string; name: string; market_scope: string | null; capability_gap_json: string | null }
+    | undefined;
+  if (!opp) return notFound();
 
-    let body: { rows?: unknown; webSearch?: unknown; includeGroupMembers?: unknown } = {};
-    try { body = ((await request.json()) as typeof body | null) ?? {}; } catch { /* empty body */ }
-    let current: CapabilityGapRow[] = Array.isArray(body.rows) ? normalizeGapRows(body.rows) : [];
-    if (current.length === 0) {
-      try { current = normalizeGapRows(((JSON.parse(opp.capability_gap_json ?? "{}") as { rows?: unknown }).rows ?? []) as unknown); } catch { /* malformed */ }
-    }
-    if (current.length === 0) return badRequest("no_rows", "No capability-level rows — add rows first or seed from the S2 sketch.");
-    const targets = current.filter(needsHoldingCheck).slice(0, 30);
-    if (targets.length === 0) {
-      return ok({ rows: current, drafts: {}, source: "synthesis", note: "확인할 행이 없습니다 — 모든 행에 보유 판정·보유 수준·근거가 이미 있습니다.", counts: { proposed: 0, insufficient: 0, profile: 0, web: 0 } }, 200);
-    }
-
-    // 그룹/계열사 범위 — 이 기회의 최신 시너지 분석 대상을 우선, 없으면 레지스트리 전체.
-    const allMembers = db.query("SELECT id, company_name, group_id, dart_corp_code FROM company_group_member").all() as MemberLite[];
-    const syn = db
-      .query("SELECT target_type, member_id, group_id FROM synergy_analysis WHERE opportunity_id = ? ORDER BY created_at DESC LIMIT 1")
-      .get(id) as { target_type: string; member_id: string | null; group_id: string | null } | undefined;
-    let scoped = allMembers;
-    let scopeNote = "";
-    if (syn?.target_type === "affiliate" && syn.member_id) scoped = allMembers.filter((m) => m.id === syn.member_id);
-    else if (syn?.target_type === "group" && syn.group_id) scoped = allMembers.filter((m) => m.group_id === syn.group_id);
-    else scopeNote = "이 기회에 연결된 그룹·계열사 시너지 분석이 없어 등록된 모든 회사의 프로필을 근거 후보로 썼습니다.";
-    const { loadLatestProfile } = await import("../../../../../../lib/company-profile-pipeline.ts");
-    const profileLines: string[] = [];
-    const profileNames: string[] = [];
-    const verifiedProfileNames: string[] = [];
-    const unverifiedProfileNames: string[] = [];
-    const disclosureLines: string[] = [];
-    const disclosureNames: string[] = [];
-    const addMember = (m: MemberLite): boolean => {
-      const prof = loadLatestProfile(db, { kind: "member", id: m.id });
-      if (!prof) return false;
-      profileNames.push(m.company_name);
-      const ev = profileEvidence(m.company_name, prof);
-      const lines = ev.lines;
-      if (ev.citable) verifiedProfileNames.push(m.company_name);
-      if (!ev.researched && lines.length > 0) unverifiedProfileNames.push(m.company_name);
-      profileLines.push(...(lines.length > 0 ? lines : [`- ${m.company_name} · 프로필 본문 기록 없음`]));
-      const disclosure = disclosureEvidenceLines(m.company_name, loadDisclosureItems(db, m.dart_corp_code ?? prof.dartCorpCode ?? null, prof));
-      if (disclosure.length > 0) { disclosureNames.push(m.company_name); disclosureLines.push(...disclosure); }
-      return true;
-    };
-    for (const m of scoped.slice(0, 10)) addMember(m);
-    // Optional: the other members of the same group (default off). The judgement stays the scoped company's/group's;
-    // evidence from these companies is labelled with their name (profileEvidenceLines) and the note names them.
-    const includeGroup = body.includeGroupMembers === true;
-    const extraCandidates = includeGroup ? selectGroupExtraMembers(allMembers, scoped) : [];
-    const extraNames: string[] = [];
-    for (const m of extraCandidates) if (addMember(m)) extraNames.push(m.company_name);
-    const groupScope = includeGroup ? { requested: true, extraNames, note: groupScopeNote(extraNames, extraCandidates.length) } : undefined;
-    // The opportunity's own S2/S3 context (background only, never evidence of holding).
-    let synergyAreasText = "";
+  let body: { rows?: unknown; webSearch?: unknown; includeGroupMembers?: unknown } = {};
+  try {
+    body = ((await request.json()) as typeof body | null) ?? {};
+  } catch {
+    /* empty body */
+  }
+  let current: CapabilityGapRow[] = Array.isArray(body.rows) ? normalizeGapRows(body.rows) : [];
+  if (current.length === 0) {
     try {
-      const synVersion = db
-        .query(`SELECT v.payload FROM synergy_version v JOIN synergy_analysis sa ON sa.id = v.analysis_id WHERE sa.opportunity_id = ? AND sa.status = 'completed' ORDER BY v.version_no DESC LIMIT 1`)
-        .get(id) as { payload: string } | undefined;
-      if (synVersion) {
-        const p = JSON.parse(synVersion.payload) as { marketLinkage?: { synergyAreas?: Array<{ area?: string; opportunity?: string; risk?: string }> } };
-        synergyAreasText = (p.marketLinkage?.synergyAreas ?? []).filter((a) => a.area).slice(0, 8).map((a) => `${a.area} — 기회: ${a.opportunity ?? "—"} · 위험: ${a.risk ?? "—"}`).join("\n");
-      }
-    } catch { /* malformed synergy payload — context only */ }
-    const contextLines = opportunityContextLines(opp.market_scope, synergyAreasText);
-
-    const profileScope = profileNames.length > 0 ? `사용한 프로필 ${profileNames.length}곳(${profileNames.slice(0, 3).join(", ")}${profileNames.length > 3 ? " 외" : ""})` : `프로필이 있는 회사 0곳(등록 회사 ${scoped.length}곳 중)`;
-    const search = await gatherHoldingSources(targets, profileNames.length > 0 ? profileNames : scoped.map((m) => m.company_name), opp.market_scope, body.webSearch !== false);
-    if (profileLines.length === 0 && disclosureLines.length === 0 && search.sources.length === 0) {
-      return badRequest("no_evidence", `No evidence available — ${profileScope}, with no disclosure/financial data or external search results. Build a profile via the group/affiliate analysis (our-company), configure a web search key (TAVILY_API_KEY, BRAVE_SEARCH_API_KEY, SERPER_API_KEY or WEB_SEARCH_DDG_ENABLED), or install Chrome (CHROME_PATH).` + (search.failureNote ? ` ${search.failureNote}` : ` Next step: ${SEARCH_KEY_ACTION}`));
+      current = normalizeGapRows(
+        ((JSON.parse(opp.capability_gap_json ?? "{}") as { rows?: unknown }).rows ?? []) as unknown,
+      );
+    } catch {
+      /* malformed */
     }
+  }
+  if (current.length === 0)
+    return badRequest("no_rows", "No capability-level rows — add rows first or seed from the S2 sketch.");
+  const targets = current.filter(needsHoldingCheck).slice(0, 30);
+  if (targets.length === 0) {
+    return ok(
+      {
+        rows: current,
+        drafts: {},
+        source: "synthesis",
+        note: "확인할 행이 없습니다 — 모든 행에 보유 판정·보유 수준·근거가 이미 있습니다.",
+        counts: { proposed: 0, insufficient: 0, profile: 0, web: 0 },
+      },
+      200,
+    );
+  }
 
-    const call: LlmCall = async (messages, maxTokens) => {
-      try {
-        const r = await completeDetailed(messages, { maxTokens, agent: promptAgent("s3.capability_gap_draft", { key: capabilityRegisterLead(db, id) }) });
-        return { ok: true, text: r.text, finishReason: r.finishReason };
-      } catch (err) {
-        return { ok: false, text: "", reason: err instanceof Error ? err.message.slice(0, 80) : "call_failed" };
-      }
-    };
-    const { rows, drafts, source, note, counts, unevaluatedReasons } = isLlmConfigured()
-      ? await runHoldingCheck({ system: systemMessage("s3.capability_gap_draft"), oppName: opp.name, marketScope: opp.market_scope, current, targets, profileLines, profileNames, verifiedProfileNames, unverifiedProfileNames, disclosureLines, disclosureNames, contextLines, search, profileScope, scopeNote, groupScope, webEnabled: body.webSearch !== false, call })
-      : { rows: current, drafts: {} as Record<string, DraftMark>, source: "synthesis" as const, unevaluatedReasons: {} as Record<string, string>, counts: { proposed: 0, insufficient: 0, profile: 0, disclosure: 0, web: 0 } as HoldingCounts, note: "LLM 미구성 — 결정론 폴백은 보유 판정·보유 수준을 만들지 않습니다. 사람이 프로필을 확인해 판정하세요." };
-    return ok({ rows, drafts, source, note, counts, unevaluatedReasons, search: { queries: search.queries, sources: search.sources.length, failureNote: search.failureNote, rowCap: SEARCH_ROW_CAP, providers: search.providers ?? [], rowsNotSearched: search.rowsNotSearched ?? 0 } }, 200);
+  // 그룹/계열사 범위 — 이 기회의 최신 시너지 분석 대상을 우선, 없으면 레지스트리 전체.
+  const allMembers = db
+    .query("SELECT id, company_name, group_id, dart_corp_code FROM company_group_member")
+    .all() as MemberLite[];
+  const syn = db
+    .query(
+      "SELECT target_type, member_id, group_id FROM synergy_analysis WHERE opportunity_id = ? ORDER BY created_at DESC LIMIT 1",
+    )
+    .get(id) as { target_type: string; member_id: string | null; group_id: string | null } | undefined;
+  let scoped = allMembers;
+  let scopeNote = "";
+  if (syn?.target_type === "affiliate" && syn.member_id) scoped = allMembers.filter((m) => m.id === syn.member_id);
+  else if (syn?.target_type === "group" && syn.group_id) scoped = allMembers.filter((m) => m.group_id === syn.group_id);
+  else scopeNote = "이 기회에 연결된 그룹·계열사 시너지 분석이 없어 등록된 모든 회사의 프로필을 근거 후보로 썼습니다.";
+  const { loadLatestProfile } = await import("../../../../../../lib/company-profile-pipeline.ts");
+  const profileLines: string[] = [];
+  const profileNames: string[] = [];
+  const verifiedProfileNames: string[] = [];
+  const unverifiedProfileNames: string[] = [];
+  const disclosureLines: string[] = [];
+  const disclosureNames: string[] = [];
+  const addMember = (m: MemberLite): boolean => {
+    const prof = loadLatestProfile(db, { kind: "member", id: m.id });
+    if (!prof) return false;
+    profileNames.push(m.company_name);
+    const ev = profileEvidence(m.company_name, prof);
+    const lines = ev.lines;
+    if (ev.citable) verifiedProfileNames.push(m.company_name);
+    if (!ev.researched && lines.length > 0) unverifiedProfileNames.push(m.company_name);
+    profileLines.push(...(lines.length > 0 ? lines : [`- ${m.company_name} · 프로필 본문 기록 없음`]));
+    const disclosure = disclosureEvidenceLines(
+      m.company_name,
+      loadDisclosureItems(db, m.dart_corp_code ?? prof.dartCorpCode ?? null, prof),
+    );
+    if (disclosure.length > 0) {
+      disclosureNames.push(m.company_name);
+      disclosureLines.push(...disclosure);
+    }
+    return true;
+  };
+  for (const m of scoped.slice(0, 10)) addMember(m);
+  // Optional: the other members of the same group (default off). The judgement stays the scoped company's/group's;
+  // evidence from these companies is labelled with their name (profileEvidenceLines) and the note names them.
+  const includeGroup = body.includeGroupMembers === true;
+  const extraCandidates = includeGroup ? selectGroupExtraMembers(allMembers, scoped) : [];
+  const extraNames: string[] = [];
+  for (const m of extraCandidates) if (addMember(m)) extraNames.push(m.company_name);
+  const groupScope = includeGroup
+    ? { requested: true, extraNames, note: groupScopeNote(extraNames, extraCandidates.length) }
+    : undefined;
+  // The opportunity's own S2/S3 context (background only, never evidence of holding).
+  let synergyAreasText = "";
+  try {
+    const synVersion = db
+      .query(
+        `SELECT v.payload FROM synergy_version v JOIN synergy_analysis sa ON sa.id = v.analysis_id WHERE sa.opportunity_id = ? AND sa.status = 'completed' ORDER BY v.version_no DESC LIMIT 1`,
+      )
+      .get(id) as { payload: string } | undefined;
+    if (synVersion) {
+      const p = JSON.parse(synVersion.payload) as {
+        marketLinkage?: { synergyAreas?: Array<{ area?: string; opportunity?: string; risk?: string }> };
+      };
+      synergyAreasText = (p.marketLinkage?.synergyAreas ?? [])
+        .filter((a) => a.area)
+        .slice(0, 8)
+        .map((a) => `${a.area} — 기회: ${a.opportunity ?? "—"} · 위험: ${a.risk ?? "—"}`)
+        .join("\n");
+    }
+  } catch {
+    /* malformed synergy payload — context only */
+  }
+  const contextLines = opportunityContextLines(opp.market_scope, synergyAreasText);
+
+  const profileScope =
+    profileNames.length > 0
+      ? `사용한 프로필 ${profileNames.length}곳(${profileNames.slice(0, 3).join(", ")}${profileNames.length > 3 ? " 외" : ""})`
+      : `프로필이 있는 회사 0곳(등록 회사 ${scoped.length}곳 중)`;
+  const search = await gatherHoldingSources(
+    targets,
+    profileNames.length > 0 ? profileNames : scoped.map((m) => m.company_name),
+    opp.market_scope,
+    body.webSearch !== false,
+  );
+  if (profileLines.length === 0 && disclosureLines.length === 0 && search.sources.length === 0) {
+    return badRequest(
+      "no_evidence",
+      `No evidence available — ${profileScope}, with no disclosure/financial data or external search results. Build a profile via the group/affiliate analysis (our-company), configure a web search key (TAVILY_API_KEY, BRAVE_SEARCH_API_KEY, SERPER_API_KEY or WEB_SEARCH_DDG_ENABLED), or install Chrome (CHROME_PATH).` +
+        (search.failureNote ? ` ${search.failureNote}` : ` Next step: ${SEARCH_KEY_ACTION}`),
+    );
+  }
+
+  const call: LlmCall = async (messages, maxTokens) => {
+    try {
+      const r = await completeDetailed(messages, {
+        maxTokens,
+        agent: promptAgent("s3.capability_gap_draft", { key: capabilityRegisterLead(db, id) }),
+      });
+      return { ok: true, text: r.text, finishReason: r.finishReason };
+    } catch (err) {
+      return { ok: false, text: "", reason: err instanceof Error ? err.message.slice(0, 80) : "call_failed" };
+    }
+  };
+  const { rows, drafts, source, note, counts, unevaluatedReasons } = isLlmConfigured()
+    ? await runHoldingCheck({
+        system: systemMessage("s3.capability_gap_draft"),
+        oppName: opp.name,
+        marketScope: opp.market_scope,
+        current,
+        targets,
+        profileLines,
+        profileNames,
+        verifiedProfileNames,
+        unverifiedProfileNames,
+        disclosureLines,
+        disclosureNames,
+        contextLines,
+        search,
+        profileScope,
+        scopeNote,
+        groupScope,
+        webEnabled: body.webSearch !== false,
+        call,
+      })
+    : {
+        rows: current,
+        drafts: {} as Record<string, DraftMark>,
+        source: "synthesis" as const,
+        unevaluatedReasons: {} as Record<string, string>,
+        counts: { proposed: 0, insufficient: 0, profile: 0, disclosure: 0, web: 0 } as HoldingCounts,
+        note: "LLM 미구성 — 결정론 폴백은 보유 판정·보유 수준을 만들지 않습니다. 사람이 프로필을 확인해 판정하세요.",
+      };
+  return ok(
+    {
+      rows,
+      drafts,
+      source,
+      note,
+      counts,
+      unevaluatedReasons,
+      search: {
+        queries: search.queries,
+        sources: search.sources.length,
+        failureNote: search.failureNote,
+        rowCap: SEARCH_ROW_CAP,
+        providers: search.providers ?? [],
+        rowsNotSearched: search.rowsNotSearched ?? 0,
+      },
+    },
+    200,
+  );
 });

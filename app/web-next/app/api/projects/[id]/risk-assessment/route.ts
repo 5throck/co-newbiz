@@ -33,15 +33,44 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
 export const PUT = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "Recording risk judgements requires the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Recording risk judgements requires the analyst role or higher.",
+  });
   if (denied) return denied;
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
-  const body = (await request.json().catch(() => null)) as { key?: unknown; likelihood?: unknown; impact?: unknown; mitigation?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as {
+    key?: unknown;
+    likelihood?: unknown;
+    impact?: unknown;
+    mitigation?: unknown;
+  } | null;
   try {
-    const v = validateRiskAssessmentInput({ key: body?.key, likelihood: body?.likelihood, impact: body?.impact, mitigation: body?.mitigation });
-    const rec = recordRiskAssessment(getDb(), { projectId: id, key: v.key, likelihood: v.likelihood, impact: v.impact, mitigation: v.mitigation, by: auth.auth.userId });
-    return ok({ id: rec.id, key: v.key, likelihood: v.likelihood, impact: v.impact, mitigation: v.mitigation, recorded_at: rec.at }, 201);
+    const v = validateRiskAssessmentInput({
+      key: body?.key,
+      likelihood: body?.likelihood,
+      impact: body?.impact,
+      mitigation: body?.mitigation,
+    });
+    const rec = recordRiskAssessment(getDb(), {
+      projectId: id,
+      key: v.key,
+      likelihood: v.likelihood,
+      impact: v.impact,
+      mitigation: v.mitigation,
+      by: auth.auth.userId,
+    });
+    return ok(
+      {
+        id: rec.id,
+        key: v.key,
+        likelihood: v.likelihood,
+        impact: v.impact,
+        mitigation: v.mitigation,
+        recorded_at: rec.at,
+      },
+      201,
+    );
   } catch (err) {
     if (err instanceof RiskAssessmentValidationError) return badRequest("invalid_request", err.message);
     console.error("risk-assessment PUT failed", err);

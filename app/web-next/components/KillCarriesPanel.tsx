@@ -37,12 +37,20 @@ export function KillCarriesPanel({ carries }: { carries: KillCarriesView | null 
     return (
       <li key={c.key} data-closure={cv.id}>
         <span className="font-semibold">{kc.titleOfKey(c.key, c.title)}</span>{" "}
-        <span className={`status-chip ${cv.tone === "amber" ? "status-amber" : cv.tone === "green" ? "status-green" : "status-not-started"}`}>
+        <span
+          className={`status-chip ${cv.tone === "amber" ? "status-amber" : cv.tone === "green" ? "status-green" : "status-not-started"}`}
+        >
           <span aria-hidden="true">{cv.icon}</span> {ts(`closure.${cv.id}` as never)}
         </span>
-        {c.action && <span className="text-[color:var(--muted-fg)]"> · {ts("actionLabel", { action: kc.action(c.action) })}</span>}
+        {c.action && (
+          <span className="text-[color:var(--muted-fg)]"> · {ts("actionLabel", { action: kc.action(c.action) })}</span>
+        )}
         <span className="block text-[color:var(--muted-fg)]">
-          {cv.id === "open_monitoring" ? ts("carryMonitoring") : isNamedGate(c.reevaluate_at) ? ts("carryReevaluated", { stage: c.evaluable_from, gate: gate(c.reevaluate_at) }) : ""}
+          {cv.id === "open_monitoring"
+            ? ts("carryMonitoring")
+            : isNamedGate(c.reevaluate_at)
+              ? ts("carryReevaluated", { stage: c.evaluable_from, gate: gate(c.reevaluate_at) })
+              : ""}
         </span>
       </li>
     );

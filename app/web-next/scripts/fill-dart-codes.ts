@@ -9,12 +9,24 @@ const ROOT = join(import.meta.dir, "..", "..", "..");
 const db = new Database(join(ROOT, "db", "data", "co-newbiz.sqlite"));
 db.run("PRAGMA foreign_keys = ON");
 
-interface Target { table: "company_group_member" | "md_company"; id: string; name: string }
+interface Target {
+  table: "company_group_member" | "md_company";
+  id: string;
+  name: string;
+}
 
-const members = (db.query("SELECT id, company_name FROM company_group_member WHERE dart_corp_code IS NULL").all() as Array<{ id: string; company_name: string }>)
-  .map((r): Target => ({ table: "company_group_member", id: r.id, name: r.company_name }));
-const companies = (db.query("SELECT id, name_ko FROM md_company WHERE dart_corp_code IS NULL").all() as Array<{ id: string; name_ko: string }>)
-  .map((r): Target => ({ table: "md_company", id: r.id, name: r.name_ko }));
+const members = (
+  db.query("SELECT id, company_name FROM company_group_member WHERE dart_corp_code IS NULL").all() as Array<{
+    id: string;
+    company_name: string;
+  }>
+).map((r): Target => ({ table: "company_group_member", id: r.id, name: r.company_name }));
+const companies = (
+  db.query("SELECT id, name_ko FROM md_company WHERE dart_corp_code IS NULL").all() as Array<{
+    id: string;
+    name_ko: string;
+  }>
+).map((r): Target => ({ table: "md_company", id: r.id, name: r.name_ko }));
 const targets = [...members, ...companies];
 
 console.log(`DART 코드 누락 대상 ${targets.length}건 (DART 구성: ${isDartConfigured()})`);
@@ -34,7 +46,9 @@ for (const t of targets) {
 
 console.log("\n--- 결과");
 for (const t of [...members, ...companies]) {
-  const row = db.query(`SELECT dart_corp_code FROM ${t.table} WHERE id = ?`).get(t.id) as { dart_corp_code: string | null };
+  const row = db.query(`SELECT dart_corp_code FROM ${t.table} WHERE id = ?`).get(t.id) as {
+    dart_corp_code: string | null;
+  };
   console.log(`${t.name}: ${row.dart_corp_code ?? "미확보"}`);
 }
 db.close();

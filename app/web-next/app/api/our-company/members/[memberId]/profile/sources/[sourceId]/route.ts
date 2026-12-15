@@ -4,10 +4,20 @@ import { removeManualSource, updateManualSource } from "../../../../../../../../
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ memberId: string; sourceId: string }> }) {
   const { memberId, sourceId } = await params;
-  return handleMemberProfileEdit(request, memberId, (db, userId, body) => updateManualSource(db, { kind: "member", id: memberId }, userId, sourceId, body));
+  return handleMemberProfileEdit(request, memberId, (db, userId, body) =>
+    updateManualSource(db, { kind: "member", id: memberId }, userId, sourceId, body),
+  );
 }
 
-export async function DELETE(request: Request, { params }: { params: Promise<{ memberId: string; sourceId: string }> }) {
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ memberId: string; sourceId: string }> },
+) {
   const { memberId, sourceId } = await params;
-  return handleMemberProfileEdit(request, memberId, (db, userId) => removeManualSource(db, { kind: "member", id: memberId }, userId, sourceId), { hasBody: false });
+  return handleMemberProfileEdit(
+    request,
+    memberId,
+    (db, userId) => removeManualSource(db, { kind: "member", id: memberId }, userId, sourceId),
+    { hasBody: false },
+  );
 }

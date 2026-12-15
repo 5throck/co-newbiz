@@ -38,7 +38,12 @@ export const DEFAULT_COOLDOWN_HOURS = 24;
 /** The watch_rule CHECK's own 7-value set — see module docstring for why it is not the notification set. */
 export const RULE_TRIGGER_TYPES = WATCH_RULE_TRIGGER_TYPES;
 /** Notification-CHECK values that the watch_rule CHECK rejects (reported verbatim in validation errors). */
-const NOTIFICATION_ONLY_TRIGGERS = ["pipeline_paused", "establishment_step_reopened", "establishment_step_assigned", "test"];
+const NOTIFICATION_ONLY_TRIGGERS = [
+  "pipeline_paused",
+  "establishment_step_reopened",
+  "establishment_step_assigned",
+  "test",
+];
 
 export type FieldErrors = Record<string, string>;
 
@@ -133,7 +138,7 @@ export function validateWatchRuleFields(
     } else {
       threshold = null; // NULL where the trigger has no threshold (0007 column comment)
     }
-  } else if (typeof mergedThreshold === "number" && (!Number.isFinite(mergedThreshold))) {
+  } else if (typeof mergedThreshold === "number" && !Number.isFinite(mergedThreshold)) {
     fields.threshold = "threshold must be a finite number.";
   }
 
@@ -162,9 +167,11 @@ export function validateWatchRuleFields(
       const allowed = configuredRuleChannels(db);
       if (!(allowed as Set<string>).has(v)) {
         const unconfigured =
-          v === "email" ? "the email channel is not configured (NOTIFY_SMTP_HOST / NOTIFY_SMTP_FROM missing)" :
-          v === "webhook" ? "no enabled webhook target exists (notify_webhook_target)" :
-          `channel must be one of: ${[...allowed].join(", ")}`;
+          v === "email"
+            ? "the email channel is not configured (NOTIFY_SMTP_HOST / NOTIFY_SMTP_FROM missing)"
+            : v === "webhook"
+              ? "no enabled webhook target exists (notify_webhook_target)"
+              : `channel must be one of: ${[...allowed].join(", ")}`;
         fields.channel = `channel '${v}' is not available: ${unconfigured}.`;
       } else {
         channel = v as Channel;
@@ -191,6 +198,13 @@ export function validateWatchRuleFields(
   if (Object.keys(fields).length > 0) return { ok: false, fields };
   return {
     ok: true,
-    value: { trigger_type: triggerType ?? (opts.current?.trigger_type as TriggerType), threshold, cooldown_hours: cooldownHours, channel, enabled, adr_ref: adrRef },
+    value: {
+      trigger_type: triggerType ?? (opts.current?.trigger_type as TriggerType),
+      threshold,
+      cooldown_hours: cooldownHours,
+      channel,
+      enabled,
+      adr_ref: adrRef,
+    },
   };
 }

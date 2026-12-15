@@ -156,9 +156,9 @@ type RawStepRow = Omit<EstablishmentStepRow, "keyed_by" | "last_recorded_by" | "
 
 export function userDisplayName(userId: string | null): string | null {
   if (!userId) return null;
-  const row = getDb().query("SELECT display_name FROM app_user WHERE user_id = ?").get(userId) as
-    | { display_name: string | null }
-    | null;
+  const row = getDb().query("SELECT display_name FROM app_user WHERE user_id = ?").get(userId) as {
+    display_name: string | null;
+  } | null;
   return row?.display_name?.trim() || null;
 }
 
@@ -229,9 +229,11 @@ function compareStepRows(
   a: { status: string; assignee_user_id: string | null; id: string },
   b: { status: string; assignee_user_id: string | null; id: string },
 ): number {
-  return (STATUS_RANK[a.status] ?? 3) - (STATUS_RANK[b.status] ?? 3)
-    || Number(!!b.assignee_user_id) - Number(!!a.assignee_user_id)
-    || a.id.localeCompare(b.id);
+  return (
+    (STATUS_RANK[a.status] ?? 3) - (STATUS_RANK[b.status] ?? 3) ||
+    Number(!!b.assignee_user_id) - Number(!!a.assignee_user_id) ||
+    a.id.localeCompare(b.id)
+  );
 }
 
 export interface EstablishmentMember {
@@ -312,7 +314,9 @@ export function reopenedAfterGate(projectId: string): ReopenedAfterGate {
   const none: ReopenedAfterGate = { reopened_after_gate: false, reopened_after_gate_detail: null };
   const db = getDb();
   // ADR-0186 D6: only a decision really in force counts (an IC GO awaiting its countersign does not).
-  const goTimes = effectiveGoTimes(db, projectId, ["dd", "entity_ic", "group_ic"]).map((t) => tsMs(t)).filter(Number.isFinite);
+  const goTimes = effectiveGoTimes(db, projectId, ["dd", "entity_ic", "group_ic"])
+    .map((t) => tsMs(t))
+    .filter(Number.isFinite);
   if (goTimes.length === 0) return none;
   const lastGo = Math.max(...goTimes);
   const reopens = db
@@ -376,7 +380,16 @@ export type EstablishmentError =
   | "condition_open";
 
 export type UpsertResult =
-  | { ok: true; id: string; step_no: number; status: EstablishmentStatus; title: string; step_done: boolean; updated_at: string; assignee_user_id: string | null }
+  | {
+      ok: true;
+      id: string;
+      step_no: number;
+      status: EstablishmentStatus;
+      title: string;
+      step_done: boolean;
+      updated_at: string;
+      assignee_user_id: string | null;
+    }
   | { ok: false; error: EstablishmentError; dependent_steps?: number[] };
 
 export interface UpsertInput {
@@ -405,13 +418,21 @@ interface LocatedRow {
 
 /** Origin of the project must be internal/joint (ADR-0047) and, when the caller states one, match it. */
 function originApplies(projectId: string, stated?: string | null): boolean {
-  const row = getDb().query("SELECT origin FROM md_project WHERE id = ?").get(projectId) as { origin: string | null } | null;
+  const row = getDb().query("SELECT origin FROM md_project WHERE id = ?").get(projectId) as {
+    origin: string | null;
+  } | null;
   const o = row?.origin ?? null;
   if (!o || !ESTABLISHMENT_ORIGINS.includes(o as EstablishmentOrigin)) return false;
   return stated == null || stated === o;
 }
 
-function locateRow(db: Database, project: ProjectKeyRow, mode: EstablishmentMode, stepNo: number, itemKey: string | null): LocatedRow | undefined {
+function locateRow(
+  db: Database,
+  project: ProjectKeyRow,
+  mode: EstablishmentMode,
+  stepNo: number,
+  itemKey: string | null,
+): LocatedRow | undefined {
   // itemKey given: exact checklist_item match. itemKey null (assign / plain status
   // change): ANY row of the step, whatever its checklist_item, so a row created by
   // the seeding flow (checklist_item set) is never shadowed by a duplicate.
@@ -474,8 +495,24 @@ function insertEvent(db: Database, e: EventInput): string {
        (id, step_id, project_id, step_no, kind, from_status, to_status, from_assignee, to_assignee,
         reason, evidence_url, actor_user_id, audit_id, via, created_at, mode)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [id, e.stepId, e.projectId, e.stepNo, e.kind, e.fromStatus ?? null, e.toStatus ?? null,
-      e.fromAssignee ?? null, e.toAssignee ?? null, e.reason ?? null, e.evidenceUrl ?? null, e.actor, e.auditId, e.via, e.now, e.mode],
+    [
+      id,
+      e.stepId,
+      e.projectId,
+      e.stepNo,
+      e.kind,
+      e.fromStatus ?? null,
+      e.toStatus ?? null,
+      e.fromAssignee ?? null,
+      e.toAssignee ?? null,
+      e.reason ?? null,
+      e.evidenceUrl ?? null,
+      e.actor,
+      e.auditId,
+      e.via,
+      e.now,
+      e.mode,
+    ],
   );
   return id;
 }
@@ -491,20 +528,23 @@ const NOTIFY_PAYLOAD_REASON_MAX = 300;
  * transaction). One row per recipient; the actor is never notified; the
  * (user_id, dedupe_key) unique index makes a repeat a no-op.
  */
-function notifyEstablishment(db: Database, n: {
-  kind: "reopened" | "assigned";
-  mode: EstablishmentMode;
-  projectId: string;
-  stepNos: number[];
-  eventId: string;
-  actor: string;
-  /** Users to notify in addition to the leads (reopen: the reopened rows' assignees; assign: the new assignee). */
-  extraRecipients: Array<string | null>;
-  includeLeads: boolean;
-  reason?: string;
-  via: CallPath;
-  now: string;
-}): number {
+function notifyEstablishment(
+  db: Database,
+  n: {
+    kind: "reopened" | "assigned";
+    mode: EstablishmentMode;
+    projectId: string;
+    stepNos: number[];
+    eventId: string;
+    actor: string;
+    /** Users to notify in addition to the leads (reopen: the reopened rows' assignees; assign: the new assignee). */
+    extraRecipients: Array<string | null>;
+    includeLeads: boolean;
+    reason?: string;
+    via: CallPath;
+    now: string;
+  },
+): number {
   const recipients = new Set<string>();
   if (n.includeLeads) {
     const leads = db
@@ -519,9 +559,10 @@ function notifyEstablishment(db: Database, n: {
   const actorName = userDisplayName(n.actor) ?? n.actor;
   const stepsText = n.stepNos.map((no) => `${no}단계(${stepTitles(n.mode)[no] ?? ""})`).join(", ");
   const reason = n.reason?.trim();
-  const message = n.kind === "reopened"
-    ? `설립 실행 ${stepsText}가 ${actorName}님에 의해 재개되었습니다${reason ? ` — ${reason.length > NOTIFY_MESSAGE_REASON_MAX ? `${reason.slice(0, NOTIFY_MESSAGE_REASON_MAX)}…` : reason}` : ""}`
-    : `설립 실행 ${stepsText}의 담당자로 지정되었습니다 (지정: ${actorName})`;
+  const message =
+    n.kind === "reopened"
+      ? `설립 실행 ${stepsText}가 ${actorName}님에 의해 재개되었습니다${reason ? ` — ${reason.length > NOTIFY_MESSAGE_REASON_MAX ? `${reason.slice(0, NOTIFY_MESSAGE_REASON_MAX)}…` : reason}` : ""}`
+      : `설립 실행 ${stepsText}의 담당자로 지정되었습니다 (지정: ${actorName})`;
   const payload = JSON.stringify({
     message,
     event_id: n.eventId,
@@ -560,14 +601,56 @@ function isHttpUrl(value: string): boolean {
 
 /** Write the assignee on an existing row + `assign` event + audit (caller owns the transaction). */
 function applyAssign(
-  db: Database, projectId: string, mode: EstablishmentMode, stepId: string, stepNo: number,
-  from: string | null, to: string | null, actor: string, via: CallPath, now: string,
+  db: Database,
+  projectId: string,
+  mode: EstablishmentMode,
+  stepId: string,
+  stepNo: number,
+  from: string | null,
+  to: string | null,
+  actor: string,
+  via: CallPath,
+  now: string,
 ): void {
-  db.run("UPDATE entity_establishment_step SET assignee_user_id = ?, assigned_by = ?, assigned_at = ? WHERE id = ?", [to, actor, now, stepId]);
-  const auditId = appendAudit(db, { actor, action: "entity_establishment.assign", target: auditTarget(projectId, stepNo, via), now });
-  const eventId = insertEvent(db, { mode, stepId, projectId, stepNo, kind: "assign", fromAssignee: from, toAssignee: to, actor, auditId, via, now });
+  db.run("UPDATE entity_establishment_step SET assignee_user_id = ?, assigned_by = ?, assigned_at = ? WHERE id = ?", [
+    to,
+    actor,
+    now,
+    stepId,
+  ]);
+  const auditId = appendAudit(db, {
+    actor,
+    action: "entity_establishment.assign",
+    target: auditTarget(projectId, stepNo, via),
+    now,
+  });
+  const eventId = insertEvent(db, {
+    mode,
+    stepId,
+    projectId,
+    stepNo,
+    kind: "assign",
+    fromAssignee: from,
+    toAssignee: to,
+    actor,
+    auditId,
+    via,
+    now,
+  });
   // ADR-0165 addendum: the new assignee hears about it (clearing notifies nobody).
-  if (to) notifyEstablishment(db, { kind: "assigned", mode, projectId, stepNos: [stepNo], eventId, actor, extraRecipients: [to], includeLeads: false, via, now });
+  if (to)
+    notifyEstablishment(db, {
+      kind: "assigned",
+      mode,
+      projectId,
+      stepNos: [stepNo],
+      eventId,
+      actor,
+      extraRecipients: [to],
+      includeLeads: false,
+      via,
+      now,
+    });
 }
 
 /**
@@ -577,14 +660,20 @@ function applyAssign(
  * (reopen_required); step 5 `done` needs steps 1–4 done. Row update, event
  * and audit entries share one transaction.
  */
-export function changeEstablishmentStatus(projectId: string, input: UpsertInput, actor: string, via: CallPath = "unknown"): UpsertResult {
+export function changeEstablishmentStatus(
+  projectId: string,
+  input: UpsertInput,
+  actor: string,
+  via: CallPath = "unknown",
+): UpsertResult {
   const db = getDb();
   const project = projectKeyRow(projectId);
   if (!project || !originApplies(projectId, input.origin)) return { ok: false, error: "not_applicable" };
   const mode = activeModeOf(project);
   if (!mode) return { ok: false, error: "mode_not_chosen" };
   if (input.mode && input.mode !== mode) return { ok: false, error: "mode_mismatch" };
-  if (input.status === "pending" || !ESTABLISHMENT_STATUSES.includes(input.status)) return { ok: false, error: "invalid_status" };
+  if (input.status === "pending" || !ESTABLISHMENT_STATUSES.includes(input.status))
+    return { ok: false, error: "invalid_status" };
 
   const itemKey = input.checklist_item?.trim() || null;
   const evidenceUrl = input.evidence_url?.trim() || null;
@@ -603,7 +692,12 @@ export function changeEstablishmentStatus(projectId: string, input: UpsertInput,
     return { ok: false, error: "sequence_violation" };
   }
   // ADR-0186 D4 (family `validators` = enforce): the closure step cannot complete while an establishment / closing condition precedent is open.
-  if (input.step_no === 5 && input.status === "done" && conditionsEnforced() && s11OpenConditions(db, projectId).length > 0) {
+  if (
+    input.step_no === 5 &&
+    input.status === "done" &&
+    conditionsEnforced() &&
+    s11OpenConditions(db, projectId).length > 0
+  ) {
     return { ok: false, error: "condition_open" };
   }
   if (!existing && !project.source_opportunity_id) return { ok: false, error: "no_origin_opportunity" };
@@ -630,25 +724,74 @@ export function changeEstablishmentStatus(projectId: string, input: UpsertInput,
         `INSERT INTO entity_establishment_step
            (id, opportunity_id, project_id, step_no, status, origin, checklist_item, evidence_url, note, owner, updated_at, mode)
          VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [rowId, project.source_opportunity_id, projectId, input.step_no, input.status, input.origin, itemKey, evidenceUrl, note, actor, now, mode],
+        [
+          rowId,
+          project.source_opportunity_id,
+          projectId,
+          input.step_no,
+          input.status,
+          input.origin,
+          itemKey,
+          evidenceUrl,
+          note,
+          actor,
+          now,
+          mode,
+        ],
       );
     }
-    const auditId = appendAudit(db, { actor, action: "entity_establishment.update", target: auditTarget(projectId, input.step_no, via), now });
+    const auditId = appendAudit(db, {
+      actor,
+      action: "entity_establishment.update",
+      target: auditTarget(projectId, input.step_no, via),
+      now,
+    });
     insertEvent(db, {
-      mode, stepId: rowId, projectId, stepNo: input.step_no, kind: "status_change",
-      fromStatus, toStatus: input.status, evidenceUrl, actor, auditId, via, now,
+      mode,
+      stepId: rowId,
+      projectId,
+      stepNo: input.step_no,
+      kind: "status_change",
+      fromStatus,
+      toStatus: input.status,
+      evidenceUrl,
+      actor,
+      auditId,
+      via,
+      now,
     });
     if (input.status === "done") {
-      appendAudit(db, { actor, action: "entity_establishment.complete", target: auditTarget(projectId, input.step_no, via), now });
+      appendAudit(db, {
+        actor,
+        action: "entity_establishment.complete",
+        target: auditTarget(projectId, input.step_no, via),
+        now,
+      });
     }
     let assignee = fromAssignee;
     if (input.assignee_user_id !== undefined && (input.assignee_user_id ?? null) !== fromAssignee) {
-      applyAssign(db, projectId, mode, rowId, input.step_no, fromAssignee, input.assignee_user_id ?? null, actor, via, now);
+      applyAssign(
+        db,
+        projectId,
+        mode,
+        rowId,
+        input.step_no,
+        fromAssignee,
+        input.assignee_user_id ?? null,
+        actor,
+        via,
+        now,
+      );
       assignee = input.assignee_user_id ?? null;
     }
     return {
-      ok: true, id: rowId, step_no: input.step_no, status: input.status,
-      title: stepTitles(mode)[input.step_no], step_done: input.status === "done", updated_at: now,
+      ok: true,
+      id: rowId,
+      step_no: input.step_no,
+      status: input.status,
+      title: stepTitles(mode)[input.step_no],
+      step_done: input.status === "done",
+      updated_at: now,
       assignee_user_id: assignee,
     };
   })();
@@ -660,7 +803,12 @@ export type AssignResult =
 
 /** Set/change/clear the step's responsible person. Allowed on a `done` step; creates a `pending` row when none exists. */
 export function assignEstablishmentStep(
-  projectId: string, stepNo: number, assignee: string | null, actor: string, statedOrigin?: string | null, via: CallPath = "unknown",
+  projectId: string,
+  stepNo: number,
+  assignee: string | null,
+  actor: string,
+  statedOrigin?: string | null,
+  via: CallPath = "unknown",
 ): AssignResult {
   const db = getDb();
   const project = projectKeyRow(projectId);
@@ -675,7 +823,14 @@ export function assignEstablishmentStep(
     if (existing) {
       adopt(db, existing, projectId);
       if ((existing.assignee_user_id ?? null) === assignee) {
-        return { ok: true, id: existing.id, step_no: stepNo, assignee_user_id: assignee, changed: false, updated_at: now };
+        return {
+          ok: true,
+          id: existing.id,
+          step_no: stepNo,
+          assignee_user_id: assignee,
+          changed: false,
+          updated_at: now,
+        };
       }
       applyAssign(db, projectId, mode, existing.id, stepNo, existing.assignee_user_id, assignee, actor, via, now);
       return { ok: true, id: existing.id, step_no: stepNo, assignee_user_id: assignee, changed: true, updated_at: now };
@@ -688,7 +843,8 @@ export function assignEstablishmentStep(
        VALUES (?,?,?,?,'pending',?,NULL,NULL,NULL,?,?,?)`,
       [rowId, project.source_opportunity_id, projectId, stepNo, origin, actor, now, mode],
     );
-    if (assignee === null) return { ok: true, id: rowId, step_no: stepNo, assignee_user_id: null, changed: false, updated_at: now };
+    if (assignee === null)
+      return { ok: true, id: rowId, step_no: stepNo, assignee_user_id: null, changed: false, updated_at: now };
     applyAssign(db, projectId, mode, rowId, stepNo, null, assignee, actor, via, now);
     return { ok: true, id: rowId, step_no: stepNo, assignee_user_id: assignee, changed: true, updated_at: now };
   })();
@@ -696,7 +852,11 @@ export function assignEstablishmentStep(
 
 export type ReopenResult =
   | { ok: true; reopened: Array<{ id: string; step_no: number; cascade: boolean }>; updated_at: string }
-  | { ok: false; error: "not_applicable" | "invalid_reason" | "not_done" | "dependent_step_done" | "mode_not_chosen"; dependent_steps?: number[] };
+  | {
+      ok: false;
+      error: "not_applicable" | "invalid_reason" | "not_done" | "dependent_step_done" | "mode_not_chosen";
+      dependent_steps?: number[];
+    };
 
 function doneRowsForStep(db: Database, project: ProjectKeyRow, mode: EstablishmentMode, stepNo: number): LocatedRow[] {
   const rows = db
@@ -705,7 +865,9 @@ function doneRowsForStep(db: Database, project: ProjectKeyRow, mode: Establishme
        WHERE status = 'done' AND mode = ? AND step_no = ? AND (project_id = ? OR (project_id IS NULL AND opportunity_id = ?))
        ORDER BY id`,
     )
-    .all(mode, stepNo, project.id, project.source_opportunity_id ?? "") as Array<Omit<LocatedRow, "legacy"> & { project_id: string | null }>;
+    .all(mode, stepNo, project.id, project.source_opportunity_id ?? "") as Array<
+    Omit<LocatedRow, "legacy"> & { project_id: string | null }
+  >;
   return rows.map(({ project_id, ...r }) => ({ ...r, legacy: project_id === null }));
 }
 
@@ -717,7 +879,11 @@ function doneRowsForStep(db: Database, project: ProjectKeyRow, mode: Establishme
  * decisions are never touched.
  */
 export function reopenEstablishmentStep(
-  projectId: string, stepNo: number, reason: string, actor: string, opts: { cascadeStep5?: boolean; via?: CallPath } = {},
+  projectId: string,
+  stepNo: number,
+  reason: string,
+  actor: string,
+  opts: { cascadeStep5?: boolean; via?: CallPath } = {},
 ): ReopenResult {
   const db = getDb();
   const project = projectKeyRow(projectId);
@@ -729,7 +895,8 @@ export function reopenEstablishmentStep(
   const target = doneRowsForStep(db, project, mode, stepNo);
   if (target.length === 0) return { ok: false, error: "not_done" };
   const dependents = stepNo < 5 ? doneRowsForStep(db, project, mode, 5) : [];
-  if (dependents.length > 0 && !opts.cascadeStep5) return { ok: false, error: "dependent_step_done", dependent_steps: [5] };
+  if (dependents.length > 0 && !opts.cascadeStep5)
+    return { ok: false, error: "dependent_step_done", dependent_steps: [5] };
 
   const now = new Date().toISOString();
   const via: CallPath = opts.via ?? "unknown";
@@ -740,13 +907,28 @@ export function reopenEstablishmentStep(
     const reopenOne = (row: LocatedRow, no: number, cascade: boolean) => {
       adopt(db, row, projectId);
       const auditId = appendAudit(db, {
-        actor, action: cascade ? "entity_establishment.reopen_cascade" : "entity_establishment.reopen",
-        target: auditTarget(projectId, no, via), now,
+        actor,
+        action: cascade ? "entity_establishment.reopen_cascade" : "entity_establishment.reopen",
+        target: auditTarget(projectId, no, via),
+        now,
       });
-      eventIds.push(insertEvent(db, {
-        mode, stepId: row.id, projectId, stepNo: no, kind: "reopen", fromStatus: "done", toStatus: "in_progress",
-        reason: why, evidenceUrl: row.evidence_url, actor, auditId, via, now,
-      }));
+      eventIds.push(
+        insertEvent(db, {
+          mode,
+          stepId: row.id,
+          projectId,
+          stepNo: no,
+          kind: "reopen",
+          fromStatus: "done",
+          toStatus: "in_progress",
+          reason: why,
+          evidenceUrl: row.evidence_url,
+          actor,
+          auditId,
+          via,
+          now,
+        }),
+      );
       assignees.push(row.assignee_user_id);
       db.run(
         "UPDATE entity_establishment_step SET status = 'in_progress', evidence_url = NULL, owner = ?, updated_at = ? WHERE id = ?",
@@ -759,8 +941,17 @@ export function reopenEstablishmentStep(
     // ADR-0165 addendum: ONE notification per recipient per reopen action (a
     // cascade is a single act), keyed by the first event so a repeat is a no-op.
     notifyEstablishment(db, {
-      kind: "reopened", mode, projectId, stepNos: [...new Set(reopened.map((r) => r.step_no))], eventId: eventIds[0],
-      actor, extraRecipients: assignees, includeLeads: true, reason: why, via, now,
+      kind: "reopened",
+      mode,
+      projectId,
+      stepNos: [...new Set(reopened.map((r) => r.step_no))],
+      eventId: eventIds[0],
+      actor,
+      extraRecipients: assignees,
+      includeLeads: true,
+      reason: why,
+      via,
+      now,
     });
     return { ok: true, reopened, updated_at: now };
   })();
@@ -830,7 +1021,9 @@ function allowedModes(p: ProjectKeyRow): EstablishmentMode[] {
 /** Validate a mode (and optionally its non-binding use as a hint) against the project's origin/track. */
 export function modeAllowedFor(origin: string | null, track: string | null, mode: string): mode is EstablishmentMode {
   if (!(ESTABLISHMENT_MODES as readonly string[]).includes(mode)) return false;
-  return allowedModes({ id: "", source_opportunity_id: null, origin, track, establishment_mode: null }).includes(mode as EstablishmentMode);
+  return allowedModes({ id: "", source_opportunity_id: null, origin, track, establishment_mode: null }).includes(
+    mode as EstablishmentMode,
+  );
 }
 
 function stepsStarted(db: Database, projectId: string, mode: EstablishmentMode | null): boolean {
@@ -844,7 +1037,9 @@ function stepsStarted(db: Database, projectId: string, mode: EstablishmentMode |
 function modeChangedAfterGate(projectId: string): boolean {
   const db = getDb();
   // ADR-0186 D6: only a decision really in force counts (an IC GO awaiting its countersign does not).
-  const goTimes = effectiveGoTimes(db, projectId, ["dd", "entity_ic", "group_ic"]).map((t) => tsMs(t)).filter(Number.isFinite);
+  const goTimes = effectiveGoTimes(db, projectId, ["dd", "entity_ic", "group_ic"])
+    .map((t) => tsMs(t))
+    .filter(Number.isFinite);
   if (goTimes.length === 0) return false;
   const lastGo = Math.max(...goTimes);
   const changes = db
@@ -857,16 +1052,22 @@ export function getEstablishmentModeState(projectId: string): EstablishmentModeS
   const p = projectKeyRow(projectId);
   if (!p) return null;
   const db = getDb();
-  const sug = db.query("SELECT establishment_mode_suggested AS s FROM md_project WHERE id = ?").get(projectId) as { s: string | null } | null;
-  const history = (db
-    .query(
-      `SELECT e.id, e.kind, e.from_mode, e.to_mode, e.reason, e.actor_user_id, u.display_name AS actor_name, e.via, e.created_at
+  const sug = db.query("SELECT establishment_mode_suggested AS s FROM md_project WHERE id = ?").get(projectId) as {
+    s: string | null;
+  } | null;
+  const history = (
+    db
+      .query(
+        `SELECT e.id, e.kind, e.from_mode, e.to_mode, e.reason, e.actor_user_id, u.display_name AS actor_name, e.via, e.created_at
        FROM establishment_mode_event e LEFT JOIN app_user u ON u.user_id = e.actor_user_id
        WHERE e.project_id = ? ORDER BY e.created_at DESC, e.id DESC LIMIT 20`,
-    )
-    .all(projectId) as EstablishmentModeEventRow[]).map((r) => ({ ...r, actor_name: r.actor_name?.trim() || r.actor_user_id }));
+      )
+      .all(projectId) as EstablishmentModeEventRow[]
+  ).map((r) => ({ ...r, actor_name: r.actor_name?.trim() || r.actor_user_id }));
   const active = activeModeOf(p);
-  const stored = (ESTABLISHMENT_MODES as readonly string[]).includes(p.establishment_mode ?? "") ? (p.establishment_mode as EstablishmentMode) : null;
+  const stored = (ESTABLISHMENT_MODES as readonly string[]).includes(p.establishment_mode ?? "")
+    ? (p.establishment_mode as EstablishmentMode)
+    : null;
   return {
     mode: stored,
     active_mode: active,
@@ -881,7 +1082,14 @@ export function getEstablishmentModeState(projectId: string): EstablishmentModeS
 }
 
 export type SetModeResult =
-  | { ok: true; mode: EstablishmentMode; previous_mode: EstablishmentMode | null; changed: boolean; kind: "set" | "change" | null; updated_at: string }
+  | {
+      ok: true;
+      mode: EstablishmentMode;
+      previous_mode: EstablishmentMode | null;
+      changed: boolean;
+      kind: "set" | "change" | null;
+      updated_at: string;
+    }
   | { ok: false; error: EstablishmentModeError };
 
 /**
@@ -896,11 +1104,16 @@ export type SetModeResult =
  * Row update, audit entry and mode event share one transaction.
  */
 export function setEstablishmentMode(
-  projectId: string, mode: string, reason: string | null | undefined, actor: string, via: CallPath = "unknown",
+  projectId: string,
+  mode: string,
+  reason: string | null | undefined,
+  actor: string,
+  via: CallPath = "unknown",
 ): SetModeResult {
   const db = getDb();
   const project = projectKeyRow(projectId);
-  if (!project || (project.origin !== "internal" && project.origin !== "joint")) return { ok: false, error: "not_applicable" };
+  if (!project || (project.origin !== "internal" && project.origin !== "joint"))
+    return { ok: false, error: "not_applicable" };
   if (!(ESTABLISHMENT_MODES as readonly string[]).includes(mode)) return { ok: false, error: "invalid_mode" };
   if (!modeAllowedFor(project.origin, project.track, mode)) return { ok: false, error: "mode_not_allowed" };
   const next = mode as EstablishmentMode;
@@ -908,7 +1121,8 @@ export function setEstablishmentMode(
     ? (project.establishment_mode as EstablishmentMode)
     : null;
   const now = new Date().toISOString();
-  if (previous === next) return { ok: true, mode: next, previous_mode: previous, changed: false, kind: null, updated_at: now };
+  if (previous === next)
+    return { ok: true, mode: next, previous_mode: previous, changed: false, kind: null, updated_at: now };
   const why = reason?.trim() ?? "";
   if (previous !== null) {
     if (why.length === 0) return { ok: false, error: "reason_required" };
@@ -920,8 +1134,10 @@ export function setEstablishmentMode(
   return db.transaction((): SetModeResult => {
     db.run("UPDATE md_project SET establishment_mode = ? WHERE id = ?", [next, projectId]);
     const auditId = appendAudit(db, {
-      actor, action: kind === "set" ? "establishment_mode.set" : "establishment_mode.change",
-      target: `${projectId}#mode@${via}`, now,
+      actor,
+      action: kind === "set" ? "establishment_mode.set" : "establishment_mode.change",
+      target: `${projectId}#mode@${via}`,
+      now,
     });
     db.run(
       `INSERT INTO establishment_mode_event (id, project_id, kind, from_mode, to_mode, reason, actor_user_id, audit_id, via, created_at)

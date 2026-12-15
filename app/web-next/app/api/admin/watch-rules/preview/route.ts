@@ -33,7 +33,10 @@ export async function POST(request: Request) {
     return badRequest("invalid_request", "request body must be a JSON object.");
   }
   if (typeof body.watch_id !== "string" || body.watch_id.trim() === "") {
-    return badRequest("invalid_request", "watch_id is required — a rule draft is previewed under the watch it would belong to.");
+    return badRequest(
+      "invalid_request",
+      "watch_id is required — a rule draft is previewed under the watch it would belong to.",
+    );
   }
   const db = getDb();
   const watch = db.query("SELECT id, project_id, user_id FROM watch WHERE id = ?").get(body.watch_id.trim()) as
@@ -53,13 +56,17 @@ export async function POST(request: Request) {
   const v = check.value;
   const nowIso = new Date().toISOString();
 
-  const preview = previewWatchRule(db, {
-    projectId: watch.project_id,
-    triggerType: v.trigger_type,
-    threshold: v.threshold,
-    cooldownHours: v.cooldown_hours,
-    channel: v.channel,
-  }, nowIso);
+  const preview = previewWatchRule(
+    db,
+    {
+      projectId: watch.project_id,
+      triggerType: v.trigger_type,
+      threshold: v.threshold,
+      cooldownHours: v.cooldown_hours,
+      channel: v.channel,
+    },
+    nowIso,
+  );
 
   // Simulate the notification row the producer would write for this rule firing, then
   // resolve recipients the same way the deliver worker would (policy ∩ bound ∩ opt-outs).

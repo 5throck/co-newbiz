@@ -20,7 +20,8 @@ export function route<Ctx>(handler: (request: Request, ctx: Ctx) => Promise<Resp
     } catch (err) {
       console.error("[api] unhandled route error:", err);
       const message = err instanceof Error ? err.message : "Internal server error.";
-      if (SCHEMA_DRIFT.test(message)) return fail(503, "migration_pending", `${MIGRATION_PENDING_MESSAGE} (${message})`);
+      if (SCHEMA_DRIFT.test(message))
+        return fail(503, "migration_pending", `${MIGRATION_PENDING_MESSAGE} (${message})`);
       return fail(500, "internal_error", message);
     }
   };

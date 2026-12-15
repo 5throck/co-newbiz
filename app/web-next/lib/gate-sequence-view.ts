@@ -15,13 +15,19 @@ export const IC_STEP_LABEL: Record<IcGate, string> = {
 
 export type GateState = "pending" | "go" | "hold" | "kill";
 
-export function gateState(latest: ReadonlyArray<{ gate: string; decision: string | null }> | null | undefined, gate: string): GateState {
+export function gateState(
+  latest: ReadonlyArray<{ gate: string; decision: string | null }> | null | undefined,
+  gate: string,
+): GateState {
   const d = latest?.find((g) => g.gate === gate)?.decision;
   return d === "go" || d === "hold" || d === "kill" ? d : "pending";
 }
 
 /** Gate whose turn it is: the first gate (in order) that has no GO. All GO -> the last one. */
-export function currentTurn(gates: readonly string[], latest: ReadonlyArray<{ gate: string; decision: string | null }> | null | undefined): string {
+export function currentTurn(
+  gates: readonly string[],
+  latest: ReadonlyArray<{ gate: string; decision: string | null }> | null | undefined,
+): string {
   return gates.find((g) => gateState(latest, g) !== "go") ?? gates[gates.length - 1];
 }
 
@@ -33,7 +39,11 @@ export function currentTurn(gates: readonly string[], latest: ReadonlyArray<{ ga
  * group_ic criterion ("법인 투자심의위원회 승인이 선행되었다") must not live only in
  * the UI lock.
  */
-export function gateSequenceBlocker(gates: readonly string[], gate: string, latest: ReadonlyArray<{ gate: string; decision: string | null }> | null | undefined): string | null {
+export function gateSequenceBlocker(
+  gates: readonly string[],
+  gate: string,
+  latest: ReadonlyArray<{ gate: string; decision: string | null }> | null | undefined,
+): string | null {
   const idx = gates.indexOf(gate);
   if (idx <= 0) return null;
   return gates.slice(0, idx).find((g) => gateState(latest, g) !== "go") ?? null;
@@ -44,7 +54,15 @@ export function gateSequenceBlocker(gates: readonly string[], gate: string, late
 export type LadderTrack = "greenfield" | "brownfield";
 
 export const GREENFIELD_LADDER = ["screening", "pre_fs", "fs", "dd", "entity_ic", "group_ic"] as const;
-export const BROWNFIELD_LADDER = ["screening", "pre_fs", "target_screening", "fs", "dd", "entity_ic", "group_ic"] as const;
+export const BROWNFIELD_LADDER = [
+  "screening",
+  "pre_fs",
+  "target_screening",
+  "fs",
+  "dd",
+  "entity_ic",
+  "group_ic",
+] as const;
 
 /**
  * The ordered gate ladder of a track. Greenfield: screening -> pre_fs -> fs ->

@@ -26,7 +26,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(ctx.userId)) {
-    return forbidden("human_only", "Only a human can record an S12 scorecard cycle (boundary #2) — agents may only draft.");
+    return forbidden(
+      "human_only",
+      "Only a human can record an S12 scorecard cycle (boundary #2) — agents may only draft.",
+    );
   }
   if (ctx.role === "viewer") return forbidden("role_required", "Requires the analyst role or higher.");
   const { id } = await params;
@@ -42,10 +45,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     r = recordGreenfieldScorecardFromRequest({ projectId: id, body, actor: ctx.userId });
   } catch (e) {
     const msg = (e as Error).message;
-    if (/membership|member|insider/i.test(msg) && !msg.startsWith("venture_scorecard_rejected")) return forbidden("forbidden", msg);
+    if (/membership|member|insider/i.test(msg) && !msg.startsWith("venture_scorecard_rejected"))
+      return forbidden("forbidden", msg);
     return badRequest("invalid_request", msg);
   }
-  if (r.ok) return ok({ review_cycle: r.review_cycle, venture_class: r.venture_class, row_ids: r.row_ids, measures: r.measures }, 201);
+  if (r.ok)
+    return ok(
+      { review_cycle: r.review_cycle, venture_class: r.venture_class, row_ids: r.row_ids, measures: r.measures },
+      201,
+    );
   if (r.code === "invalid_request") return badRequest("invalid_request", r.message);
   if (r.code === "agent_forbidden") return forbidden("human_only", r.message);
   return fail(409, r.code, r.message);

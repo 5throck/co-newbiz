@@ -28,23 +28,48 @@ const FLOWS_DIR = join(import.meta.dirname, "../../app/web-next/app/flows");
 // in the component source and the ko master catalog value (the original Korean).
 const koCatalog = await import("../../app/web-next/locales/ko.json");
 const koOf = (key: string): string =>
-  key.split(".").reduce<unknown>((acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined), koCatalog) as string;
+  key
+    .split(".")
+    .reduce<unknown>(
+      (acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined),
+      koCatalog,
+    ) as string;
 
-const ledger = (over: Partial<DryRunLedger> = {}): DryRunLedger => ({ runs: 2, llmCalls: 2, costUsd: 0.02, lastRunAt: "2026-10-24T09:00:00Z", ...over });
+const ledger = (over: Partial<DryRunLedger> = {}): DryRunLedger => ({
+  runs: 2,
+  llmCalls: 2,
+  costUsd: 0.02,
+  lastRunAt: "2026-10-24T09:00:00Z",
+  ...over,
+});
 
 describe("dry-run-view-lib — 세션 상태·등급·출처 칩 (A5: 색 단독 금지; i18n 키 방출)", () => {
   test("세션 상태는 편집 중/완료로 렌더한다(§6.1 상태 칩 어휘) — catalog 키 방출", () => {
-    expect(sessionStatusChip("active")).toEqual({ key: "pages.flows.chips.sessionEditing", label: "", cls: "status-chip status-in-progress" });
+    expect(sessionStatusChip("active")).toEqual({
+      key: "pages.flows.chips.sessionEditing",
+      label: "",
+      cls: "status-chip status-in-progress",
+    });
     expect(koOf("pages.flows.chips.sessionEditing")).toBe("편집 중");
-    expect(sessionStatusChip("closed")).toEqual({ key: "pages.flows.chips.sessionDone", label: "", cls: "status-chip status-approved" });
+    expect(sessionStatusChip("closed")).toEqual({
+      key: "pages.flows.chips.sessionDone",
+      label: "",
+      cls: "status-chip status-approved",
+    });
     expect(koOf("pages.flows.chips.sessionDone")).toBe("완료");
     expect(sessionStatusChip("expired").cls).toContain("status-chip");
     expect(sessionStatusChip("expired")).toMatchObject({ key: null, label: "expired" });
   });
   test("등급 필은 선호 방향에서 유도된다(벤치 A3-2 — 개선/악화/동률/미판정, 색+텍스트)", () => {
-    expect(gradeFromPreference("override")).toEqual({ key: "pages.flows.chips.gradeImproved", cls: "status-chip status-approved" });
+    expect(gradeFromPreference("override")).toEqual({
+      key: "pages.flows.chips.gradeImproved",
+      cls: "status-chip status-approved",
+    });
     expect(koOf("pages.flows.chips.gradeImproved")).toBe("개선");
-    expect(gradeFromPreference("base")).toEqual({ key: "pages.flows.chips.gradeRegressed", cls: "status-chip status-rejected" });
+    expect(gradeFromPreference("base")).toEqual({
+      key: "pages.flows.chips.gradeRegressed",
+      cls: "status-chip status-rejected",
+    });
     expect(koOf("pages.flows.chips.gradeRegressed")).toBe("악화");
     expect(gradeFromPreference("tie").key).toBe("pages.flows.chips.gradeTie");
     expect(koOf("pages.flows.chips.gradeTie")).toBe("동률");
@@ -123,7 +148,8 @@ describe("dry-run-view-lib — diff 요약과 드라이런 행 판별", () => {
     expect(lineDiffSummary("a\nb\nb", "a\nb")).toEqual({ added: 0, removed: 1 });
   });
   test("dryRunGroupOf는 is_dry_run=1 + 그룹 id가 있을 때만 세션 키를 돌려준다", () => {
-    const row = (over: Partial<LlmCallRow> = {}) => ({ is_dry_run: 1, dry_run_group_id: "dr_1", ...over }) as LlmCallRow;
+    const row = (over: Partial<LlmCallRow> = {}) =>
+      ({ is_dry_run: 1, dry_run_group_id: "dr_1", ...over }) as LlmCallRow;
     expect(dryRunGroupOf(row())).toBe("dr_1");
     expect(dryRunGroupOf(row({ is_dry_run: 0 }))).toBeNull();
     expect(dryRunGroupOf(row({ dry_run_group_id: null }))).toBeNull();
@@ -140,8 +166,11 @@ describe("드라이런 화면 소스 — a11y·상호작용·경계 규약 (화�
   const flowsPage = readFileSync(join(FLOWS_DIR, "page.tsx"), "utf8");
 
   test("A3 — 모든 표가 table-scroll region + sr-only caption + th scope=col 규약을 따른다", () => {
-    for (const [name, src] of [["session", sessionPage], ["list", listPage]] as const) {
-      if ((src.split("table-scroll").length - 1) > 0) {
+    for (const [name, src] of [
+      ["session", sessionPage],
+      ["list", listPage],
+    ] as const) {
+      if (src.split("table-scroll").length - 1 > 0) {
         expect(src, `${name} table-scroll role`).toContain('role="region"');
         // i18n: the aria label resolves through pages.* catalog keys — key call site + ko value.
         const scrollKey = name === "session" ? "tableScrollRegion" : "sessionsTableScroll";
@@ -161,7 +190,7 @@ describe("드라이런 화면 소스 — a11y·상호작용·경계 규약 (화�
     expect(sessionPage).toContain("estimateFromLedger");
     expect(sessionPage).toContain("DRY_RUN_DISCLOSURE");
     // 상호작용 순서 보초 — askRun이 confirm을 부르고, doRun은 dirty면 세션 생성(POST)→이동, 아니면 execute만. PATCH 없음.
-    const confirmIdx = sessionPage.indexOf('confirm(\n      t("executeConfirmTitle")');
+    const confirmIdx = sessionPage.search(/confirm\(\s*t\("executeConfirmTitle"\)/);
     const createIdx = sessionPage.indexOf('api.post<{ session: { id: string } }>("/api/flows/dry-run/sessions"');
     const pushIdx = sessionPage.indexOf("router.push(");
     expect(confirmIdx).toBeGreaterThan(-1);
@@ -177,7 +206,9 @@ describe("드라이런 화면 소스 — a11y·상호작용·경계 규약 (화�
     expect(sessionPage).toContain('t("blockedNoLlm")');
     expect(koOf("pages.flows.dryRunSession.blockedNoLlm")).toContain("LLM이 구성되지 않아 시험 실행을 할 수 없습니다");
     expect(sessionPage).toContain('t("blockedNoOverride")');
-    expect(koOf("pages.flows.dryRunSession.blockedNoOverride")).toContain("기본(base)과 같은 내용은 실행할 수 없습니다"); // F9 도메인 용어 괄호 표기
+    expect(koOf("pages.flows.dryRunSession.blockedNoOverride")).toContain(
+      "기본(base)과 같은 내용은 실행할 수 없습니다",
+    ); // F9 도메인 용어 괄호 표기
   });
 
   test("§6.1 — 오버라이드 편집기는 로스터 한정 select + SSOT 비반영 상시 문구를 가진다", () => {
@@ -270,12 +301,12 @@ describe("드라이런 화면 소스 — a11y·상호작용·경계 규약 (화�
   test("가독성 개편 — diff 색 칩(녹색 추가/적색 삭제, 수치는 텍스트 병기)과 dirty 칩", () => {
     // diff +N/−M — 색이 단독 채널이 아니다: 추가=녹색 칩, 삭제=적색 칩, 칩 문구에 수치 포함.
     expect(sessionPage).toContain('"status-chip status-approved">{t("diffAdded"');
-    expect(sessionPage).toContain('"status-chip status-rejected">{t("diffRemoved"');
+    expect(sessionPage).toMatch(/status-chip status-rejected">\s*\{t\("diffRemoved"/);
     expect(koOf("pages.flows.dryRunSession.diffAdded")).toBe("+{p1}줄 추가");
     expect(koOf("pages.flows.dryRunSession.diffRemoved")).toBe("−{p1}줄 삭제");
     expect(koOf("pages.flows.dryRunSession.diffSame")).toBe("원본과 동일");
     // dirty 상태는 편집기 툴바(섹션 제목 옆)에 amber 칩으로 표시된다.
-    expect(sessionPage).toContain('{t("dirtyChip")}</span>'); // 색 단독이 아니라 "저장 안 된 편집" 텍스트 라벨
+    expect(sessionPage).toMatch(/\{t\("dirtyChip"\)\}\s*<\/span>/); // 색 단독이 아니라 "저장 안 된 편집" 텍스트 라벨
     expect(sessionPage).toContain("status-chip status-amber");
     expect(koOf("pages.flows.dryRunSession.dirtyChip")).toBe("저장 안 된 편집");
   });
@@ -313,7 +344,9 @@ describe("드라이런 화면 소스 — a11y·상호작용·경계 규약 (화�
     expect(listPage).toContain('t("mySessions")');
     expect(koOf("pages.flows.dryRunSession.mySessions")).toBe("내 세션");
     expect(listPage).toContain('t("emptySessions")');
-    expect(koOf("pages.flows.dryRunSession.emptySessions")).toBe("시험 실행 세션이 없습니다. 설계도에서 활동을 골라 시작하세요.");
+    expect(koOf("pages.flows.dryRunSession.emptySessions")).toBe(
+      "시험 실행 세션이 없습니다. 설계도에서 활동을 골라 시작하세요.",
+    );
     expect(koOf("pages.flows.dryRunSession.colExpiry")).toBe("만료");
     expect(listPage).toContain("purgedExpired");
     // 2026-10-26 개편 — 상태 칩(실제 상태값), 짧은 ID+복사, 작성자 열, 검색.

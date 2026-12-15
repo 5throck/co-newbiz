@@ -17,7 +17,9 @@ interface RuleRow extends WatchRuleValues {
 
 function loadRule(db: ReturnType<typeof getDb>, id: string): RuleRow | undefined {
   return db
-    .query("SELECT id, watch_id, trigger_type, threshold, cooldown_hours, channel, enabled, adr_ref FROM watch_rule WHERE id = ?")
+    .query(
+      "SELECT id, watch_id, trigger_type, threshold, cooldown_hours, channel, enabled, adr_ref FROM watch_rule WHERE id = ?",
+    )
     .get(id) as RuleRow | undefined;
 }
 
@@ -43,8 +45,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   );
   const changes: string[] = [];
   if (current.trigger_type !== v.trigger_type) changes.push(`trigger ${current.trigger_type}→${v.trigger_type}`);
-  if (current.threshold !== v.threshold) changes.push(`threshold ${current.threshold}→${v.threshold === null ? "null" : v.threshold}`);
-  if (current.cooldown_hours !== v.cooldown_hours) changes.push(`cooldown ${current.cooldown_hours}→${v.cooldown_hours}`);
+  if (current.threshold !== v.threshold)
+    changes.push(`threshold ${current.threshold}→${v.threshold === null ? "null" : v.threshold}`);
+  if (current.cooldown_hours !== v.cooldown_hours)
+    changes.push(`cooldown ${current.cooldown_hours}→${v.cooldown_hours}`);
   if (current.channel !== v.channel) changes.push(`channel ${current.channel}→${v.channel}`);
   if (current.enabled !== v.enabled) changes.push(`enabled ${current.enabled}→${v.enabled}`);
   if (current.adr_ref !== v.adr_ref) changes.push(`adr_ref ${current.adr_ref}→${v.adr_ref ?? "null"}`);

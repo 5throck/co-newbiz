@@ -23,7 +23,7 @@ import {
 
 /** Default materiality threshold — a gap beyond +10% of allowable cost is
  *  a downside-scenario input, not a footnote (REQ-W2-3). */
-export const GAP_THRESHOLD = 0.10;
+export const GAP_THRESHOLD = 0.1;
 
 /** The adopted web-search proposal, preserved verbatim for the fs gate
  *  (design 2026-09-18-target-costing-price-anchor §4). source_url is
@@ -80,7 +80,8 @@ export function computeTargetCostGap(input: TargetCostInput): TargetCostGap {
   // gap_ratio is NOT NULL (migration 0115) and undefined when allowable cost is 0,
   // so a zero price is rejected here rather than failing at the INSERT.
   if (marketPrice <= 0) throw new TargetCostValidationError("market_price must be > 0.");
-  if (targetMargin < 0 || targetMargin >= 1) throw new TargetCostValidationError("target_margin must be in the [0, 1) range.");
+  if (targetMargin < 0 || targetMargin >= 1)
+    throw new TargetCostValidationError("target_margin must be in the [0, 1) range.");
   if (estimatedUnitCost < 0) throw new TargetCostValidationError("estimated_unit_cost must be >= 0.");
 
   const allowableCost = marketPrice * (1 - targetMargin);
@@ -186,7 +187,9 @@ function mapTargetCostRow(row: TargetCostDbRow): TargetCostRow {
     levers: row.levers_json ? (JSON.parse(row.levers_json) as string[]) : [],
     source: row.source as "user" | "peer_benchmark",
     rationale: row.rationale,
-    priceEvidence: row.price_evidence_json ? validateEvidence(JSON.parse(row.price_evidence_json) as PriceEvidence) : null,
+    priceEvidence: row.price_evidence_json
+      ? validateEvidence(JSON.parse(row.price_evidence_json) as PriceEvidence)
+      : null,
     created_by: row.created_by,
     created_at: row.created_at,
   };
@@ -195,13 +198,19 @@ function mapTargetCostRow(row: TargetCostDbRow): TargetCostRow {
 /** The latest recorded analysis for a project (drives the S8 card). */
 export function latestTargetCostAnalysis(db: ReturnType<typeof getDb>, projectId: string): TargetCostRow | null {
   const row = db
-    .query(`SELECT ${TARGET_COST_COLUMNS} FROM target_costing_analysis WHERE project_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`)
+    .query(
+      `SELECT ${TARGET_COST_COLUMNS} FROM target_costing_analysis WHERE project_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`,
+    )
     .get(projectId) as TargetCostDbRow | undefined;
   return row ? mapTargetCostRow(row) : null;
 }
 
 /** One recorded analysis by id (idempotent replay re-reads the stored row). */
-export function targetCostAnalysisById(db: ReturnType<typeof getDb>, projectId: string, id: string): TargetCostRow | null {
+export function targetCostAnalysisById(
+  db: ReturnType<typeof getDb>,
+  projectId: string,
+  id: string,
+): TargetCostRow | null {
   const row = db
     .query(`SELECT ${TARGET_COST_COLUMNS} FROM target_costing_analysis WHERE project_id = ? AND id = ?`)
     .get(projectId, id) as TargetCostDbRow | undefined;
@@ -246,28 +255,41 @@ export function recordTargetCostAnalysisIdempotent(
 ): RecordTargetCostResult {
   const operation = "target_costing.record" as const;
   const requestHash = idempotencyKey ? hashRequest(projectId, targetCostHashInput(input)) : "";
-  return db.transaction((): RecordTargetCostResult => {
-    purgeExpired(db, now);
-    if (idempotencyKey) {
-      const hit = lookupIdempotency(db, { actor: userId, operation, key: idempotencyKey, requestHash });
-      if (hit.kind === "replay") {
-        const stored = targetCostAnalysisById(db, projectId, hit.resourceId);
-        if (!stored) throw new IdempotencyResourceGoneError(operation);
-        return { row: stored, replayed: true };
+  return db
+    .transaction((): RecordTargetCostResult => {
+      purgeExpired(db, now);
+      if (idempotencyKey) {
+        const hit = lookupIdempotency(db, { actor: userId, operation, key: idempotencyKey, requestHash });
+        if (hit.kind === "replay") {
+          const stored = targetCostAnalysisById(db, projectId, hit.resourceId);
+          if (!stored) throw new IdempotencyResourceGoneError(operation);
+          return { row: stored, replayed: true };
+        }
       }
-    }
-    const row = recordTargetCostAnalysis(db, projectId, input, userId, now);
-    if (idempotencyKey) {
-      storeIdempotency(db, { actor: userId, operation, key: idempotencyKey, projectId, requestHash, resourceId: row.id, now });
-    }
-    return { row, replayed: false };
-  }).immediate();
+      const row = recordTargetCostAnalysis(db, projectId, input, userId, now);
+      if (idempotencyKey) {
+        storeIdempotency(db, {
+          actor: userId,
+          operation,
+          key: idempotencyKey,
+          projectId,
+          requestHash,
+          resourceId: row.id,
+          now,
+        });
+      }
+      return { row, replayed: false };
+    })
+    .immediate();
 }
 
 /** Downside wiring (REQ-W2-3): when the latest analysis breaches the
  *  threshold, the downside scenario's opex driver is uplifted by the gap
  *  ratio (capped at 2x) and the fact is reported for the snapshot warnings. */
-export function resolveDownsideOpexUplift(db: ReturnType<typeof getDb>, projectId: string): { uplift: number; gapRatio: number } | null {
+export function resolveDownsideOpexUplift(
+  db: ReturnType<typeof getDb>,
+  projectId: string,
+): { uplift: number; gapRatio: number } | null {
   const latest = latestTargetCostAnalysis(db, projectId);
   if (!latest || !latest.thresholdExceeded) return null;
   const uplift = Math.min(1 + Math.max(latest.gapRatio, 0), 2);

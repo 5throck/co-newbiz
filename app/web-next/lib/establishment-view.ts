@@ -23,7 +23,11 @@ export interface StepRowView {
   updated_at: string;
 }
 
-export interface MemberView { user_id: string; name: string; project_role: string }
+export interface MemberView {
+  user_id: string;
+  name: string;
+  project_role: string;
+}
 
 export interface EventView {
   id: string;
@@ -56,7 +60,10 @@ export function establishmentApplies(origin: string | null | undefined): boolean
 }
 
 const ORIGIN_LABEL: Record<string, string> = {
-  internal: "내부 추진", joint: "합작", acquisition: "인수", equity_investment: "지분 투자",
+  internal: "내부 추진",
+  joint: "합작",
+  acquisition: "인수",
+  equity_investment: "지분 투자",
 };
 
 export function originLabel(origin: string | null | undefined): string {
@@ -73,7 +80,9 @@ export const ESTABLISHMENT_CAPTION =
 
 /** Status select default: the current status, or 진행 중 when pending / unknown. */
 export function defaultFormStatus(current: string | undefined): ChangeableStatus {
-  return (CHANGEABLE_STATUSES as readonly string[]).includes(current ?? "") ? (current as ChangeableStatus) : "in_progress";
+  return (CHANGEABLE_STATUSES as readonly string[]).includes(current ?? "")
+    ? (current as ChangeableStatus)
+    : "in_progress";
 }
 
 export function evidenceRequired(status: string): boolean {
@@ -90,7 +99,11 @@ export function validateStatusForm(f: { status: string; evidence_url: string; no
 }
 
 /** Request body of PUT /establishment (origin is the project's, never a free choice). */
-export function buildStatusBody(stepNo: number, f: { status: string; evidence_url: string; note: string }, origin: string) {
+export function buildStatusBody(
+  stepNo: number,
+  f: { status: string; evidence_url: string; note: string },
+  origin: string,
+) {
   return {
     step_no: stepNo,
     status: f.status,
@@ -122,7 +135,9 @@ export function establishmentErrorText(code: string | undefined, fallback: strin
 export const CASCADE_CONFIRM_TITLE = "완료확인(5단계)도 함께 재개됩니다. 계속할까요?";
 
 /** The assignee cell: name, or 미지정; a revoked member keeps the name with a text marker. */
-export function assigneeView(row: Pick<StepRowView, "assignee_user_id" | "assignee_name" | "assignee_active"> | undefined): { name: string; inactive: boolean } {
+export function assigneeView(
+  row: Pick<StepRowView, "assignee_user_id" | "assignee_name" | "assignee_active"> | undefined,
+): { name: string; inactive: boolean } {
   if (!row?.assignee_user_id) return { name: "미지정", inactive: false };
   return { name: row.assignee_name?.trim() || row.assignee_user_id, inactive: row.assignee_active === false };
 }
@@ -152,13 +167,20 @@ export function viaSuffix(via: string | undefined): string {
 }
 
 export function eventSummary(e: EventView): string {
-  const base = e.kind === "reopen" ? "완료 취소(재개)"
-    : e.kind === "assign" ? "담당자 지정"
-    : `상태 변경${e.to_status ? ` → ${STATUS_LABEL[e.to_status] ?? e.to_status}` : ""}`;
+  const base =
+    e.kind === "reopen"
+      ? "완료 취소(재개)"
+      : e.kind === "assign"
+        ? "담당자 지정"
+        : `상태 변경${e.to_status ? ` → ${STATUS_LABEL[e.to_status] ?? e.to_status}` : ""}`;
   return `${base}${viaSuffix(e.via)}`;
 }
 
-export interface ReopenWarning { steps: number[]; count: number; since: string }
+export interface ReopenWarning {
+  steps: number[];
+  count: number;
+  since: string;
+}
 
 /** Server-derived post-approval reopen flag (ADR-0165 addendum): GET /establishment and the IC package carry it. */
 export interface ReopenedAfterGateSrc {

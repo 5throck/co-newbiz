@@ -31,7 +31,9 @@ export async function GET(request: Request) {
   if (!q) return ok({ configured: true, results: [] }, 200);
 
   // 1차 — DART 직접 검색
-  const meta = isDartConfigured() ? await searchCorpCodesWithMeta(q, 8) : { results: [] as never[], error: "DART_API_KEY 미구성" };
+  const meta = isDartConfigured()
+    ? await searchCorpCodesWithMeta(q, 8)
+    : { results: [] as never[], error: "DART_API_KEY 미구성" };
 
   // 로컬 마스터 — DART bulk 목록이 차단돼도 md_company에 등록된 회사는 결과에 포함
   const db = getDb();

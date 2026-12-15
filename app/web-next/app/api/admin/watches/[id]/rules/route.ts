@@ -12,7 +12,10 @@ import { authenticate, requireAdmin } from "../../../../../../lib/auth.ts";
 import { badRequest, fail, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { validateWatchRuleFields } from "../../../../../../lib/admin/watch-rules.ts";
 
-function loadWatch(db: ReturnType<typeof getDb>, id: string): { id: string; project_id: string; user_id: string } | undefined {
+function loadWatch(
+  db: ReturnType<typeof getDb>,
+  id: string,
+): { id: string; project_id: string; user_id: string } | undefined {
   return db.query("SELECT id, project_id, user_id FROM watch WHERE id = ?").get(id) as
     | { id: string; project_id: string; user_id: string }
     | undefined;

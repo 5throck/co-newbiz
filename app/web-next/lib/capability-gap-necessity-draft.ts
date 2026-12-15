@@ -5,7 +5,14 @@
  * human value is never overwritten, nothing is written to the DB, and every filled field carries a
  * short `basis` so the reviewer can see why. Kept apart from capability-gap.ts on purpose (pure helpers).
  */
-import { NARRATIVE_CAP, NECESSITY_NOTE_CAP, normalizeHeldDraft, type CapabilityGapRow, type GapHeldStatus, type GapNecessity } from "./capability-gap.ts";
+import {
+  NARRATIVE_CAP,
+  NECESSITY_NOTE_CAP,
+  normalizeHeldDraft,
+  type CapabilityGapRow,
+  type GapHeldStatus,
+  type GapNecessity,
+} from "./capability-gap.ts";
 
 export const DRAFT_BASIS_CAP = 300;
 export type NecessityDraftField = "necessity" | "necessityScopeNote" | "requiredLevel" | "heldStatus" | "currentLevel";
@@ -33,7 +40,10 @@ export function draftItemId(raw: unknown): string {
 
 /** Korean / spaced / cased labels -> necessity key; "" when unknown. */
 export function parseNecessityValue(v: unknown): GapNecessity {
-  const t = String(v ?? "").trim().toLowerCase().replace(/[\s_\-]+/g, "");
+  const t = String(v ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_\-]+/g, "");
   if (!t) return "";
   if (["essential", "필수", "필수역량", "필수적"].includes(t)) return "essential";
   if (["partialessential", "partial", "부분필수", "부분적필수", "일부필수"].includes(t)) return "partial_essential";
@@ -51,22 +61,45 @@ export function normalizeNecessityDraft(raw: unknown): NecessityDraft | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
   const basisField = pick(r, "basis", "근거");
-  const basisObj = (basisField && typeof basisField === "object" && !Array.isArray(basisField) ? basisField : {}) as Record<string, unknown>;
+  const basisObj = (
+    basisField && typeof basisField === "object" && !Array.isArray(basisField) ? basisField : {}
+  ) as Record<string, unknown>;
   const basisStr = typeof basisField === "string" ? text(basisField, DRAFT_BASIS_CAP) : "";
   let necessity: GapNecessity = parseNecessityValue(pick(r, "necessity", "필요도"));
-  let scope = necessity === "partial_essential" ? text(pick(r, "necessityScopeNote", "necessity_scope_note", "scopeNote", "필수범위", "필수 범위"), NECESSITY_NOTE_CAP) : "";
-  const necBasis = text(pick(basisObj, "necessity", "필요도") ?? pick(r, "necessityBasis", "necessity_basis"), DRAFT_BASIS_CAP) || basisStr;
+  let scope =
+    necessity === "partial_essential"
+      ? text(
+          pick(r, "necessityScopeNote", "necessity_scope_note", "scopeNote", "필수범위", "필수 범위"),
+          NECESSITY_NOTE_CAP,
+        )
+      : "";
+  const necBasis =
+    text(pick(basisObj, "necessity", "필요도") ?? pick(r, "necessityBasis", "necessity_basis"), DRAFT_BASIS_CAP) ||
+    basisStr;
   if (necessity && !necBasis) necessity = "";
   if (necessity === "partial_essential" && !scope) necessity = "";
   if (necessity !== "partial_essential") scope = "";
   let requiredLevel = text(pick(r, "requiredLevel", "required_level", "필요 수준", "필요수준"), NARRATIVE_CAP);
-  const levelBasis = text(pick(basisObj, "requiredLevel", "required_level", "필요 수준", "필요수준") ?? pick(r, "requiredLevelBasis", "required_level_basis"), DRAFT_BASIS_CAP) || basisStr;
+  const levelBasis =
+    text(
+      pick(basisObj, "requiredLevel", "required_level", "필요 수준", "필요수준") ??
+        pick(r, "requiredLevelBasis", "required_level_basis"),
+      DRAFT_BASIS_CAP,
+    ) || basisStr;
   if (requiredLevel && !levelBasis) requiredLevel = "";
   if (!necessity && !requiredLevel) return null;
-  return { necessity, necessityScopeNote: scope, requiredLevel, basis: { necessity: necessity ? necBasis : "", requiredLevel: requiredLevel ? levelBasis : "" } };
+  return {
+    necessity,
+    necessityScopeNote: scope,
+    requiredLevel,
+    basis: { necessity: necessity ? necBasis : "", requiredLevel: requiredLevel ? levelBasis : "" },
+  };
 }
 
-export interface DraftSource { title: string; url: string }
+export interface DraftSource {
+  title: string;
+  url: string;
+}
 export interface DraftMark {
   fields: NecessityDraftField[];
   basis: { necessity?: string; requiredLevel?: string; held?: string; currentLevel?: string };
@@ -75,7 +108,10 @@ export interface DraftMark {
 }
 
 /** Fill-empty-only: a non-empty necessity / requiredLevel on the row is never replaced. */
-export function applyNecessityDraft(row: CapabilityGapRow, draft: NecessityDraft | null): { row: CapabilityGapRow; mark: DraftMark | null } {
+export function applyNecessityDraft(
+  row: CapabilityGapRow,
+  draft: NecessityDraft | null,
+): { row: CapabilityGapRow; mark: DraftMark | null } {
   if (!draft) return { row, mark: null };
   const next = { ...row };
   const fields: NecessityDraftField[] = [];
@@ -97,15 +133,27 @@ export function applyNecessityDraft(row: CapabilityGapRow, draft: NecessityDraft
 
 // ── Missing 필요도 / 필요 수준 detection (ADR-0172 amendment 2026-10-14 (2)) ──
 
-export interface MissingCounts { necessity: number; requiredLevel: number; total: number; rows: number }
+export interface MissingCounts {
+  necessity: number;
+  requiredLevel: number;
+  total: number;
+  rows: number;
+}
 
 /** Which requirement cells of a row are empty: unset 필요도 and an empty 필요 수준 (on every row) are missing. */
-export function missingRequirementCells(row: Pick<CapabilityGapRow, "necessity" | "requiredLevel">): { necessity: boolean; requiredLevel: boolean } {
+export function missingRequirementCells(row: Pick<CapabilityGapRow, "necessity" | "requiredLevel">): {
+  necessity: boolean;
+  requiredLevel: boolean;
+} {
   return { necessity: !row.necessity, requiredLevel: !String(row.requiredLevel ?? "").trim() };
 }
 
-export function countMissingRequirement(rows: Array<Pick<CapabilityGapRow, "necessity" | "requiredLevel">>): MissingCounts {
-  let necessity = 0, requiredLevel = 0, withMissing = 0;
+export function countMissingRequirement(
+  rows: Array<Pick<CapabilityGapRow, "necessity" | "requiredLevel">>,
+): MissingCounts {
+  let necessity = 0,
+    requiredLevel = 0,
+    withMissing = 0;
   for (const r of rows) {
     const m = missingRequirementCells(r);
     if (m.necessity) necessity++;
@@ -138,7 +186,10 @@ export function mergeDraftResponse(local: CapabilityGapRow[], response: Capabili
     const s = byId.get(l.id);
     if (!s) return l;
     const out = { ...l };
-    if (!l.necessity && s.necessity) { out.necessity = s.necessity; out.necessityScopeNote = s.necessityScopeNote; }
+    if (!l.necessity && s.necessity) {
+      out.necessity = s.necessity;
+      out.necessityScopeNote = s.necessityScopeNote;
+    }
     if (!l.requiredLevel.trim()) out.requiredLevel = s.requiredLevel;
     if (!l.currentLevel.trim()) out.currentLevel = s.currentLevel;
     const unjudged = l.held.status === "unevaluated" && !l.held.evidence.trim();
@@ -153,7 +204,9 @@ export function mergeDraftResponse(local: CapabilityGapRow[], response: Capabili
   const added: CapabilityGapRow[] = [];
   for (const r of response) {
     if (seen.has(r.id) || names.has(norm(r.capability))) continue;
-    seen.add(r.id); names.add(norm(r.capability)); added.push(r);
+    seen.add(r.id);
+    names.add(norm(r.capability));
+    added.push(r);
   }
   return [...merged, ...added];
 }
@@ -174,7 +227,11 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
  * version); a differing one carries unsaved edits or AI drafts (kept). Rows added locally (not in base) are kept;
  * rows deleted locally (in base, absent locally) stay deleted; rows that are new on the server are appended.
  */
-export function mergeServerRows(local: CapabilityGapRow[], base: CapabilityGapRow[], server: CapabilityGapRow[]): CapabilityGapRow[] {
+export function mergeServerRows(
+  local: CapabilityGapRow[],
+  base: CapabilityGapRow[],
+  server: CapabilityGapRow[],
+): CapabilityGapRow[] {
   if (local.length === 0 && base.length === 0) return server;
   const baseById = new Map(base.map((r) => [r.id, r]));
   const serverById = new Map(server.map((r) => [r.id, r]));
@@ -183,8 +240,14 @@ export function mergeServerRows(local: CapabilityGapRow[], base: CapabilityGapRo
   for (const l of local) {
     const b = baseById.get(l.id);
     const sv = serverById.get(l.id);
-    if (!b) { out.push(l); continue; } // added locally (manual or AI), not saved yet
-    if (same(l, b)) { if (sv) out.push(sv); continue; } // untouched: follow the server (dropped if deleted there)
+    if (!b) {
+      out.push(l);
+      continue;
+    } // added locally (manual or AI), not saved yet
+    if (same(l, b)) {
+      if (sv) out.push(sv);
+      continue;
+    } // untouched: follow the server (dropped if deleted there)
     out.push(l); // unsaved edits / AI drafts win
   }
   for (const sv of server) if (!localIds.has(sv.id) && !baseById.has(sv.id)) out.push(sv);
@@ -206,12 +269,19 @@ export function pruneDrafts(drafts: Record<string, DraftMark>, rows: CapabilityG
  * Discard unsaved AI drafts: marked cells go back to the stored (base) values, rows the AI added are removed.
  * Marks exist only while a cell is untouched since the AI filled it, so a person's edits are never reverted.
  */
-export function discardAiDrafts(rows: CapabilityGapRow[], drafts: Record<string, DraftMark>, base: CapabilityGapRow[]): CapabilityGapRow[] {
+export function discardAiDrafts(
+  rows: CapabilityGapRow[],
+  drafts: Record<string, DraftMark>,
+  base: CapabilityGapRow[],
+): CapabilityGapRow[] {
   const baseById = new Map(base.map((r) => [r.id, r]));
   const out: CapabilityGapRow[] = [];
   for (const r of rows) {
     const m = drafts[r.id];
-    if (!m) { out.push(r); continue; }
+    if (!m) {
+      out.push(r);
+      continue;
+    }
     const b = baseById.get(r.id);
     if (!b) continue; // proposed row that was never saved
     const next = { ...r, held: { ...r.held } };
@@ -229,7 +299,11 @@ export function discardAiDrafts(rows: CapabilityGapRow[], drafts: Record<string,
 
 // ── Held status / current level draft with citations (amendment 2026-10-14, external search) ──
 
-export interface WebSnippet { title: string; url: string; snippet: string }
+export interface WebSnippet {
+  title: string;
+  url: string;
+  snippet: string;
+}
 export const SEARCH_ROW_CAP = 12;
 export const SEARCH_QUERIES_PER_ROW = 2;
 const SNIPPET_CAP = 300;
@@ -241,11 +315,18 @@ const SNIPPET_CAP = 300;
 export function sanitizeWebSources(raw: unknown, max = 40): WebSnippet[] {
   if (!Array.isArray(raw)) return [];
   const clean = (v: unknown, cap: number) =>
-    String(v ?? "").replace(/<[^>]*>/g, " ").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, cap);
+    String(v ?? "")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/[\u0000-\u001f\u007f]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, cap);
   const out: WebSnippet[] = [];
   const seen = new Set<string>();
   for (const r of raw as Array<Record<string, unknown>>) {
-    const url = String(r?.url ?? "").trim().slice(0, 300);
+    const url = String(r?.url ?? "")
+      .trim()
+      .slice(0, 300);
     if (!/^https?:\/\/[^\s<>"]+$/i.test(url) || seen.has(url)) continue;
     seen.add(url);
     out.push({ title: clean(r.title, 120) || url, url, snippet: clean(r.snippet, SNIPPET_CAP) });
@@ -259,11 +340,15 @@ const SUFFIX_RE = /(역량|체계|능력|관리|운영|구축|수준|보유|확�
 
 /** Short search keyword from a capability name: parentheticals and trailing 역량/체계/능력/관리/운영/구축-style suffixes dropped, capped at ~24 chars. */
 export function distillCapabilityKeyword(capability: string): string {
-  let k = capability.replace(/[(（\[][^)）\]]*[)）\]]/g, " ").replace(/\s+/g, " ").trim();
+  let k = capability
+    .replace(/[(（\[][^)）\]]*[)）\]]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   for (let n = 0; n < 4; n++) {
     const next = k.replace(SUFFIX_RE, "").trim();
     // A suffix glued to a very short stem ("품질관리") is part of the term itself, not a generic suffix.
-    if (next === k || !next || (next.length < 3 && !/\s(역량|체계|능력|관리|운영|구축|수준|보유|확보)\s*$/.test(k))) break;
+    if (next === k || !next || (next.length < 3 && !/\s(역량|체계|능력|관리|운영|구축|수준|보유|확보)\s*$/.test(k)))
+      break;
     k = next;
   }
   if (!k) k = capability.trim();
@@ -318,14 +403,20 @@ export interface CitedHeld {
 
 export type HeldDropReason = "no_item" | "unevaluated" | "no_basis" | "no_citation" | "unverified_profile";
 export const HELD_DROP_LABEL: Record<HeldDropReason, string> = {
-  no_item: "LLM이 이 행에 답하지 않음", unevaluated: "LLM이 미판정으로 답함", no_basis: "판단 이유(basis) 없음", no_citation: "인용할 프로필·출처 없음",
+  no_item: "LLM이 이 행에 답하지 않음",
+  unevaluated: "LLM이 미판정으로 답함",
+  no_basis: "판단 이유(basis) 없음",
+  no_citation: "인용할 프로필·출처 없음",
   unverified_profile: "프로필 근거가 미검증(LLM 추정)",
 };
 
 /** Source numbers an LLM may write as 1, "1", "[1]" or "출처 1" — anything with a clean integer is accepted. */
 function sourceNumber(v: unknown): number {
   if (typeof v === "number") return Math.floor(v);
-  if (typeof v === "string") { const m = v.match(/\d+/); return m ? parseInt(m[0], 10) : -1; }
+  if (typeof v === "string") {
+    const m = v.match(/\d+/);
+    return m ? parseInt(m[0], 10) : -1;
+  }
   return -1;
 }
 
@@ -336,36 +427,64 @@ function sourceNumber(v: unknown): number {
  * Anything unsupported is dropped (the row stays 미판정) with a specific reason, so the caller can say why.
  * No holders are proposed (ADR-0172 amendment 2026-10-14 (2)); evidence gets the citations appended.
  */
-export function judgeCitedHeldDraft(raw: unknown, ctx: CitedHeldCtx): { cited: CitedHeld | null; reason: HeldDropReason | null } {
+export function judgeCitedHeldDraft(
+  raw: unknown,
+  ctx: CitedHeldCtx,
+): { cited: CitedHeld | null; reason: HeldDropReason | null } {
   const drop = (reason: HeldDropReason) => ({ cited: null, reason });
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return drop("no_item");
   const r = raw as Record<string, unknown>;
   const heldRaw = (r.held && typeof r.held === "object" ? r.held : {}) as Record<string, unknown>;
-  const d = normalizeHeldDraft({ ...heldRaw, currentLevel: heldRaw.currentLevel ?? r.currentLevel, evidence: heldRaw.evidence ?? r.evidence, status: heldRaw.status ?? r.status });
+  const d = normalizeHeldDraft({
+    ...heldRaw,
+    currentLevel: heldRaw.currentLevel ?? r.currentLevel,
+    evidence: heldRaw.evidence ?? r.evidence,
+    status: heldRaw.status ?? r.status,
+  });
   if (!d || d.status === "unevaluated") return drop("unevaluated");
   const basisField = r.basis;
-  const basisRaw = (basisField && typeof basisField === "object" && !Array.isArray(basisField) ? basisField : {}) as Record<string, unknown>;
-  const basisHeld = text(basisRaw.held ?? (typeof basisField === "string" ? basisField : undefined) ?? heldRaw.basis, DRAFT_BASIS_CAP);
+  const basisRaw = (
+    basisField && typeof basisField === "object" && !Array.isArray(basisField) ? basisField : {}
+  ) as Record<string, unknown>;
+  const basisHeld = text(
+    basisRaw.held ?? (typeof basisField === "string" ? basisField : undefined) ?? heldRaw.basis,
+    DRAFT_BASIS_CAP,
+  );
   if (!basisHeld) return drop("no_basis");
   const srcRaw = Array.isArray(r.sources) ? r.sources : Array.isArray(heldRaw.sources) ? heldRaw.sources : [];
-  const idx = [...new Set((srcRaw as unknown[]).map(sourceNumber).filter((v) => ctx.allowedSources.includes(v) && v >= 1 && v <= ctx.sources.length))].slice(0, 2);
+  const idx = [
+    ...new Set(
+      (srcRaw as unknown[])
+        .map(sourceNumber)
+        .filter((v) => ctx.allowedSources.includes(v) && v >= 1 && v <= ctx.sources.length),
+    ),
+  ].slice(0, 2);
   const heldSource = String(basisRaw.heldSource ?? r.heldSource ?? "").toLowerCase();
   const mentioned = `${basisHeld} ${d.evidence}`.toLowerCase();
   const mentions = (names: string[]) => names.some((n) => n.trim() && mentioned.includes(n.trim().toLowerCase()));
   const verifiedNames = ctx.verifiedProfileNames ?? ctx.profileNames;
   const claimedByKey = heldSource.includes("profile") || heldSource.includes("both");
-  const profileClaimed = ctx.profileNames.length > 0 && (claimedByKey || (heldSource === "" && mentions(ctx.profileNames)));
+  const profileClaimed =
+    ctx.profileNames.length > 0 && (claimedByKey || (heldSource === "" && mentions(ctx.profileNames)));
   // An unverified profile claim (LLM guess generated without research) is not a holding basis.
-  const profileOk = verifiedNames.length > 0 && ctx.profileNames.length > 0 && (claimedByKey || (heldSource === "" && mentions(verifiedNames)));
+  const profileOk =
+    verifiedNames.length > 0 &&
+    ctx.profileNames.length > 0 &&
+    (claimedByKey || (heldSource === "" && mentions(verifiedNames)));
   const disclosureNames = ctx.disclosureNames ?? [];
   const dartOk = disclosureNames.length > 0 && heldSource.includes("dart");
   if (idx.length === 0 && !profileOk && !dartOk) return drop(profileClaimed ? "unverified_profile" : "no_citation");
   const web = idx.map((i) => ({ title: ctx.sources[i - 1].title, url: ctx.sources[i - 1].url }));
-  const origins: CitedHeld["origins"] = [...(profileOk ? ["profile" as const] : []), ...(dartOk ? ["dart" as const] : []), ...(web.length > 0 ? ["web" as const] : [])];
+  const origins: CitedHeld["origins"] = [
+    ...(profileOk ? ["profile" as const] : []),
+    ...(dartOk ? ["dart" as const] : []),
+    ...(web.length > 0 ? ["web" as const] : []),
+  ];
   const cite = `출처: ${[...(profileOk ? ["그룹/계열사 프로필"] : []), ...(dartOk ? ["공시·재무"] : []), ...web.map((w) => w.url)].join(", ")}`;
   let evidence = d.evidence;
   // `leading` needs comparative evidence text; a bare citation is not enough.
-  if (d.status === "leading" && !evidence) return { cited: toCited(d, "average", "", cite, basisHeld, basisRaw, web, origins), reason: null };
+  if (d.status === "leading" && !evidence)
+    return { cited: toCited(d, "average", "", cite, basisHeld, basisRaw, web, origins), reason: null };
   evidence = `${evidence.slice(0, Math.max(0, 400 - cite.length - 2))}${evidence ? " " : ""}${cite}`.slice(0, 400);
   return { cited: toCited(d, d.status, evidence, cite, basisHeld, basisRaw, web, origins), reason: null };
 }
@@ -374,17 +493,33 @@ export function normalizeCitedHeldDraft(raw: unknown, ctx: CitedHeldCtx): CitedH
   return judgeCitedHeldDraft(raw, ctx).cited;
 }
 
-function toCited(d: { currentLevel: string }, status: GapHeldStatus, evidence: string, cite: string, basisHeld: string, basisRaw: Record<string, unknown>, web: DraftSource[], origins: CitedHeld["origins"]): CitedHeld {
+function toCited(
+  d: { currentLevel: string },
+  status: GapHeldStatus,
+  evidence: string,
+  cite: string,
+  basisHeld: string,
+  basisRaw: Record<string, unknown>,
+  web: DraftSource[],
+  origins: CitedHeld["origins"],
+): CitedHeld {
   const ev = evidence || cite.slice(0, 400);
   return {
-    status, evidence: ev, currentLevel: d.currentLevel.slice(0, NARRATIVE_CAP),
+    status,
+    evidence: ev,
+    currentLevel: d.currentLevel.slice(0, NARRATIVE_CAP),
     basis: { held: basisHeld, currentLevel: text(basisRaw.currentLevel, DRAFT_BASIS_CAP) || basisHeld },
-    web, origins,
+    web,
+    origins,
   };
 }
 
 /** Fill-empty-only for 보유 판정 (+evidence) and 보유 수준; merges into an existing mark. */
-export function applyHeldDraft(row: CapabilityGapRow, cited: CitedHeld | null, prior: DraftMark | null): { row: CapabilityGapRow; mark: DraftMark | null } {
+export function applyHeldDraft(
+  row: CapabilityGapRow,
+  cited: CitedHeld | null,
+  prior: DraftMark | null,
+): { row: CapabilityGapRow; mark: DraftMark | null } {
   if (!cited) return { row, mark: prior };
   const next = { ...row, held: { ...row.held } };
   const fields: NecessityDraftField[] = [...(prior?.fields ?? [])];

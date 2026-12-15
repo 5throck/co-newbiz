@@ -23,7 +23,9 @@ export const GET = route(async (request: Request) => {
   if (denied) return denied;
   const url = new URL(request.url);
   const now = new Date();
-  const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - ((now.getUTCDay() + 6) % 7) * 86_400_000);
+  const monday = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - ((now.getUTCDay() + 6) % 7) * 86_400_000,
+  );
   const rawFrom = url.searchParams.get("from");
   const rawTo = url.searchParams.get("to");
   const from = rawFrom ? iso(rawFrom) : monday.toISOString();
@@ -31,10 +33,12 @@ export const GET = route(async (request: Request) => {
   if (!from || !to) return badRequest("invalid_request", "from and to must be ISO dates or instants.");
   if (from >= to) return badRequest("invalid_request", "from must be earlier than to.");
   const gate = url.searchParams.get("gate")?.trim() || null;
-  if (gate && !(KPI_GATES as readonly string[]).includes(gate)) return badRequest("invalid_request", `gate must be one of: ${KPI_GATES.join(" | ")}.`);
+  if (gate && !(KPI_GATES as readonly string[]).includes(gate))
+    return badRequest("invalid_request", `gate must be one of: ${KPI_GATES.join(" | ")}.`);
   const mw = url.searchParams.get("min_writes");
   const minWrites = mw === null ? undefined : Number(mw);
-  if (minWrites !== undefined && (!Number.isInteger(minWrites) || minWrites < 0)) return badRequest("invalid_request", "min_writes must be a non-negative integer.");
+  if (minWrites !== undefined && (!Number.isInteger(minWrites) || minWrites < 0))
+    return badRequest("invalid_request", "min_writes must be a non-negative integer.");
   const data = buildGateIntegrityKpis(getDb(), { from, to, gate, minWrites, now: now.toISOString() });
   return ok(data, 200, { count: data.kpis.length });
 });

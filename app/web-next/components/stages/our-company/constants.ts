@@ -18,7 +18,10 @@ export const PROFILE_TABS = [
 export const CROSSCHECK_STATUS_META: Record<CompetitiveCrossCheck["status"], { label: string; chip: string }> = {
   cross_checked: { label: "components.ourCompany.constants.filingOriginalComparisonComplete", chip: "status-green" },
   dart_unavailable: { label: "components.ourCompany.constants.filingComparisonUnavailable", chip: "status-amber" },
-  research_only: { label: "components.ourCompany.constants.researchComparisonOnlyUnlisted", chip: "status-in-progress" },
+  research_only: {
+    label: "components.ourCompany.constants.researchComparisonOnlyUnlisted",
+    chip: "status-in-progress",
+  },
 };
 export const CROSSCHECK_VERDICT_META: Record<CrossCheckVerdict, { label: string; chip: string }> = {
   confirmed: { label: "common.confirm", chip: "status-green" },

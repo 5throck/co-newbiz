@@ -33,7 +33,12 @@ export function recordHumanFinalReview(snapshot: GateArtifact | null, userId: st
  * an existing human record/approval POST (adopt, checklist judgment, charter
  * confirm, route decision, transition decision). Never called from AI paths.
  */
-export function recordHumanFinalForStageArtifacts(stageId: string, entityId: string, userId: string, result: string): void {
+export function recordHumanFinalForStageArtifacts(
+  stageId: string,
+  entityId: string,
+  userId: string,
+  result: string,
+): void {
   let snapshots: StageArtifact[];
   try {
     snapshots = buildStageArtifactsForStage(stageId as StageArtifact["stageId"], entityId);

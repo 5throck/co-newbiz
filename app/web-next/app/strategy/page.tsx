@@ -1,16 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import {
-  Layers,
-  Scale,
-  TrendingUp,
-  Code2,
-  Building2,
-  Lightbulb,
-  DollarSign,
-  ShieldCheck,
-} from "lucide-react";
+import { Layers, Scale, TrendingUp, Code2, Building2, Lightbulb, DollarSign, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ColGroup } from "../../components/ui.tsx";
 
@@ -107,9 +98,7 @@ export default function StrategyPage() {
         transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
       >
         <h1 className="text-3xl font-black mb-2">{t("h1")}</h1>
-        <p className="text-[color:var(--muted-fg)] mb-8 max-w-3xl">
-          {t("intro")}
-        </p>
+        <p className="text-[color:var(--muted-fg)] mb-8 max-w-3xl">{t("intro")}</p>
       </motion.div>
 
       {/* Strategy Pillars */}
@@ -149,6 +138,8 @@ export default function StrategyPage() {
           <Building2 size={20} className="text-[color:var(--primary)]" />
           {t("modulesHeading")}
         </h2>
+        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
+        {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
         <div className="table-scroll" role="region" aria-label={t("tableScrollAria")} tabIndex={0}>
           <table className="w-full border-collapse table-fixed-pct tmin-56">
             <ColGroup widths={MODULES_COL_PCT} />
@@ -165,9 +156,7 @@ export default function StrategyPage() {
             <tbody>
               {MODULES.map((m) => (
                 <tr key={m.name} className="text-sm align-top">
-                  <td className="p-3 border-b border-[color:var(--border-subtle)] font-semibold">
-                    {t(m.name)}
-                  </td>
+                  <td className="p-3 border-b border-[color:var(--border-subtle)] font-semibold">{t(m.name)}</td>
                   <td className="p-3 border-b border-[color:var(--border-subtle)] text-[color:var(--muted-fg)] cell-clamp-3">
                     {t(m.desc)}
                   </td>
@@ -211,9 +200,5 @@ function MarketBadge({ level }: { level: string }) {
     "Low-Medium": "bg-[color:var(--muted-bg)] text-[color:var(--muted-fg)] border border-[color:var(--border)]",
     Low: "bg-[color:var(--muted-bg)] text-[color:var(--muted-fg)] border border-[color:var(--border)]",
   };
-  return (
-    <span className={`px-2 py-1 rounded-full text-xs font-bold ${map[level] ?? ""}`}>
-      {level}
-    </span>
-  );
+  return <span className={`px-2 py-1 rounded-full text-xs font-bold ${map[level] ?? ""}`}>{level}</span>;
 }

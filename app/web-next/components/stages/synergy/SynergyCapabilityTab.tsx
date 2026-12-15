@@ -105,6 +105,8 @@ export function SynergyCapabilityTab({ ctx, p }: { ctx: SynergyResultState; p: S
                       {t("noRequiredCapabilityRowsDerives")}
                     </p>
                   ) : (
+                    // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+                    // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
                     <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
                       {/* 쓰기 권한이 없으면 셀렉트를 비활성화한다 — 기록값은 그대로 보이고(표시 유지,
                           편집만 차단), 보유 근거는 `보기` 버튼으로 연다. */}

@@ -11,23 +11,35 @@
 import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate, callPathOf, humanOnlyDenied, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
-import { buildAttainabilityView, readRegister, saveAttainability } from "../../../../../lib/capability-attainability.ts";
+import {
+  buildAttainabilityView,
+  readRegister,
+  saveAttainability,
+} from "../../../../../lib/capability-attainability.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  { const denied = requireBusinessActor(auth.auth, "read"); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(auth.auth, "read");
+    if (denied) return denied;
+  }
   const { id } = await params;
   const reg = readRegister(getDb(), id);
   if (!reg) return notFound();
-  return ok(buildAttainabilityView(id, reg.rows, reg.json === null ? null : reg.updatedAt ?? "", reg.removed), 200);
+  return ok(buildAttainabilityView(id, reg.rows, reg.json === null ? null : (reg.updatedAt ?? ""), reg.removed), 200);
 }
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  { const denied = requireBusinessActor(ctx, "write", { viewerMessage: "Capability-attainability saves require the analyst role or higher." }); if (denied) return denied; }
+  {
+    const denied = requireBusinessActor(ctx, "write", {
+      viewerMessage: "Capability-attainability saves require the analyst role or higher.",
+    });
+    if (denied) return denied;
+  }
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as { rows?: unknown } | null;
   if (!body) return badRequest("invalid_request", "Invalid request body.");
@@ -35,8 +47,15 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (!readRegister(db, id)) return notFound();
   const at = new Date().toISOString();
   // Read-merge-write in one transaction: only judgement-owned fields are merged onto the live register.
-  const res = saveAttainability(db, id, body.rows, { userId: ctx.userId, human: humanOnlyDenied(ctx, "") === null }, { action: "capability_attainability.save", target: `${id}#capability@${callPathOf(ctx)}:surface=S5`, at });
+  const res = saveAttainability(
+    db,
+    id,
+    body.rows,
+    { userId: ctx.userId, human: humanOnlyDenied(ctx, "") === null },
+    { action: "capability_attainability.save", target: `${id}#capability@${callPathOf(ctx)}:surface=S5`, at },
+  );
   if (!res.ok) return badRequest(res.error.code, res.error.message);
-  if (res.changedIds.length === 0) return ok({ ...buildAttainabilityView(id, res.rows, res.updatedAt, res.removed), changed: 0 }, 200);
+  if (res.changedIds.length === 0)
+    return ok({ ...buildAttainabilityView(id, res.rows, res.updatedAt, res.removed), changed: 0 }, 200);
   return ok({ ...buildAttainabilityView(id, res.rows, at, res.removed), changed: res.changedIds.length }, 200);
 }

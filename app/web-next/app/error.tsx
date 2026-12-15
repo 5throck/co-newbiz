@@ -10,7 +10,11 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
     console.error(error);
   }, [error]);
   return (
-    <StatusPage title={t("unexpected.title")} onRetry={reset} detail={error.digest ? t("unexpected.digest", { digest: error.digest }) : undefined}>
+    <StatusPage
+      title={t("unexpected.title")}
+      onRetry={reset}
+      detail={error.digest ? t("unexpected.digest", { digest: error.digest }) : undefined}
+    >
       {t("unexpected.body")}
     </StatusPage>
   );

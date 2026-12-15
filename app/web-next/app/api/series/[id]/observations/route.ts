@@ -17,10 +17,10 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
        FROM fact_market_observation f
        WHERE f.series_id = ? AND (? IS NULL OR f.period_id = ?)
        ${
-        allRevisions
-          ? ""
-          : "AND f.revision_no = (SELECT MAX(f2.revision_no) FROM fact_market_observation f2 WHERE f2.series_id = f.series_id AND f2.period_id = f.period_id)"
-      }
+         allRevisions
+           ? ""
+           : "AND f.revision_no = (SELECT MAX(f2.revision_no) FROM fact_market_observation f2 WHERE f2.series_id = f.series_id AND f2.period_id = f.period_id)"
+       }
        ORDER BY f.period_id DESC, f.revision_no DESC`,
     )
     .all(seriesId, periodId, periodId) as { source_id: string }[];

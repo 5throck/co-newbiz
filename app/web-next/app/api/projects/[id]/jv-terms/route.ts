@@ -13,7 +13,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const { id } = await params;
-if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
+  if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();
   const terms = db
     .query(
@@ -31,7 +31,12 @@ function jsonOrNull(v: unknown): string | null {
   if (v === undefined || v === null || (typeof v === "string" && v.trim() === "")) return null;
   if (typeof v === "object") return JSON.stringify(v);
   if (typeof v === "string") {
-    try { JSON.parse(v); return v; } catch { return JSON.stringify(v); }
+    try {
+      JSON.parse(v);
+      return v;
+    } catch {
+      return JSON.stringify(v);
+    }
   }
   return JSON.stringify(v);
 }
@@ -40,20 +45,26 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "Registering JV terms requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden("role_required", "Registering JV terms requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
-    partner_id?: string; equity_split?: string | null; governance?: unknown; veto_matters?: string | null;
-    contribution?: unknown; exit_clause?: string | null; deadlock_mechanism?: string | null;
+    partner_id?: string;
+    equity_split?: string | null;
+    governance?: unknown;
+    veto_matters?: string | null;
+    contribution?: unknown;
+    exit_clause?: string | null;
+    deadlock_mechanism?: string | null;
     non_compete_scope?: string | null;
   } | null;
   const partnerId = body?.partner_id?.trim();
   if (!partnerId) return badRequest("invalid_request", "partner_id (partner) is required.");
   const db = getDb();
-  const partner = db
-    .query("SELECT id FROM partner_candidate WHERE id = ? AND project_id = ?")
-    .get(partnerId, id) as { id: string } | undefined;
+  const partner = db.query("SELECT id FROM partner_candidate WHERE id = ? AND project_id = ?").get(partnerId, id) as
+    | { id: string }
+    | undefined;
   if (!partner) return badRequest("invalid_request", "Not a partner candidate registered on this review/case.");
   const dup = db.query("SELECT id FROM jv_term WHERE project_id = ? AND partner_id = ?").get(id, partnerId);
   if (dup) return badRequest("duplicate_jv_term", "JV terms for this partner are already registered.");
@@ -65,7 +76,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         contribution_json, exit_clause, deadlock_mechanism, non_compete_scope)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
-      rowId, id, partnerId,
+      rowId,
+      id,
+      partnerId,
       body?.equity_split?.trim() || null,
       jsonOrNull(body?.governance),
       body?.veto_matters?.trim() || null,

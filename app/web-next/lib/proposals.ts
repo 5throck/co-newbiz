@@ -19,7 +19,13 @@ import { visibleProject } from "./project-visibility.ts";
 
 const OPPORTUNITY_GATES = ["screening", "pre_fs", "target_screening"] as const;
 const PROJECT_GATES = ["fs", "dd", "entity_ic", "group_ic"] as const;
-const CRITERIA = ["control_need", "capability_criticality", "market_uncertainty", "integration_capacity", "speed_to_capability"] as const;
+const CRITERIA = [
+  "control_need",
+  "capability_criticality",
+  "market_uncertainty",
+  "integration_capacity",
+  "speed_to_capability",
+] as const;
 
 const text = z.string().trim().min(1);
 const optText = z.string().trim().optional();
@@ -44,7 +50,11 @@ const gatePayload = z
       ctx.addIssue({ code: "custom", path: ["missing_artifacts"], message: "HOLD requires missing_artifacts." });
     }
     if (v.decision === "kill" && !v.learning_capture) {
-      ctx.addIssue({ code: "custom", path: ["learning_capture"], message: "KILL requires learning_capture (ADR-0152)." });
+      ctx.addIssue({
+        code: "custom",
+        path: ["learning_capture"],
+        message: "KILL requires learning_capture (ADR-0152).",
+      });
     }
   });
 
@@ -56,7 +66,9 @@ const routePayload = z
     alternatives_considered: optText,
     intent: z.enum(["integration", "capability_access"]),
     scores: z
-      .array(z.object({ criterion: z.enum(CRITERIA), score: z.number().int().min(1).max(3), evidence_note: text }).strict())
+      .array(
+        z.object({ criterion: z.enum(CRITERIA), score: z.number().int().min(1).max(3), evidence_note: text }).strict(),
+      )
       .length(CRITERIA.length),
     gate_evaluation_id: optText,
   })
@@ -79,7 +91,11 @@ const transitionPayload = z
   .strict()
   .superRefine((v, ctx) => {
     if (v.decision === "kill_with_learning_captured" && !v.learning_capture) {
-      ctx.addIssue({ code: "custom", path: ["learning_capture"], message: "kill_with_learning_captured requires learning_capture." });
+      ctx.addIssue({
+        code: "custom",
+        path: ["learning_capture"],
+        message: "kill_with_learning_captured requires learning_capture.",
+      });
     }
   });
 
@@ -112,7 +128,13 @@ const approvalPayload = z.discriminatedUnion("subject", [
   z.object({ subject: z.literal("dd_target_open"), target_id: text, rationale: text }).strict(),
   // ADR-0167: an agent PROPOSES the Green Field establishment mode; the person who
   // confirms runs PUT /establishment-mode in their own session (human-only route).
-  z.object({ subject: z.literal("establishment_mode"), mode: z.enum(["new_entity", "business_unit"]), reason: optText }).strict(),
+  z
+    .object({
+      subject: z.literal("establishment_mode"),
+      mode: z.enum(["new_entity", "business_unit"]),
+      reason: optText,
+    })
+    .strict(),
 ]);
 
 const SCHEMAS: Record<ProposalKind, z.ZodType<Record<string, unknown>>> = {
@@ -129,9 +151,17 @@ const SCHEMAS: Record<ProposalKind, z.ZodType<Record<string, unknown>>> = {
  * human's edit of one) can never carry these: the snapshot hash and the acknowledgements are supplied
  * at the confirm step, against a fresh snapshot, so an agent cannot pre-acknowledge on a person's behalf.
  */
-export const HUMAN_ONLY_GATE_FIELDS = ["snapshot_hash", "acknowledgements", "kill_override_id", "divergence_reason", "conditions"] as const;
+export const HUMAN_ONLY_GATE_FIELDS = [
+  "snapshot_hash",
+  "acknowledgements",
+  "kill_override_id",
+  "divergence_reason",
+  "conditions",
+] as const;
 
-export type PayloadValidation = { ok: true; payload: Record<string, unknown> } | { ok: false; message: string; code?: string };
+export type PayloadValidation =
+  | { ok: true; payload: Record<string, unknown> }
+  | { ok: false; message: string; code?: string };
 
 export function validatePayload(kind: ProposalKind, payload: unknown): PayloadValidation {
   if (kind === "gate_decision" && payload && typeof payload === "object") {
@@ -146,14 +176,17 @@ export function validatePayload(kind: ProposalKind, payload: unknown): PayloadVa
   }
   const parsed = SCHEMAS[kind].safeParse(payload ?? {});
   if (parsed.success) return { ok: true, payload: parsed.data };
-  const message = parsed.error.issues.map((i) => `${i.path.map(String).join(".") || "payload"}: ${i.message}`).join("; ");
+  const message = parsed.error.issues
+    .map((i) => `${i.path.map(String).join(".") || "payload"}: ${i.message}`)
+    .join("; ");
   return { ok: false, message };
 }
 
 /** The carrier a proposal addresses. A gate fixes it (S1-S7 gates ride the opportunity, S8+ the project). */
 export function entityTypeFor(kind: ProposalKind, payload: Record<string, unknown>): ProposalEntityType {
   if (kind === "route_decision") return "opportunity";
-  if (kind === "gate_decision") return (OPPORTUNITY_GATES as readonly string[]).includes(String(payload.gate)) ? "opportunity" : "project";
+  if (kind === "gate_decision")
+    return (OPPORTUNITY_GATES as readonly string[]).includes(String(payload.gate)) ? "opportunity" : "project";
   return "project";
 }
 
@@ -167,7 +200,11 @@ export function stageFor(kind: ProposalKind, payload: Record<string, unknown>): 
     case "transition_decision":
       return "S12";
     case "approval":
-      return payload.subject === "dd_checklist_judgment" || payload.subject === "dd_target_open" ? "S9" : payload.subject === "four_axis_completion" || payload.subject === "establishment_mode" ? "S10" : "S11";
+      return payload.subject === "dd_checklist_judgment" || payload.subject === "dd_target_open"
+        ? "S9"
+        : payload.subject === "four_axis_completion" || payload.subject === "establishment_mode"
+          ? "S10"
+          : "S11";
     case "gate_decision": {
       const gate = String(payload.gate);
       if (gate === "screening") return "S3";
@@ -188,21 +225,51 @@ export interface ProposalTarget {
 }
 
 /** The existing decision route a confirmed proposal runs through. */
-export function targetFor(kind: ProposalKind, entityType: ProposalEntityType, entityId: string, payload: Record<string, unknown>): ProposalTarget {
+export function targetFor(
+  kind: ProposalKind,
+  entityType: ProposalEntityType,
+  entityId: string,
+  payload: Record<string, unknown>,
+): ProposalTarget {
   const id = encodeURIComponent(entityId);
   switch (kind) {
     case "gate_decision":
       return entityType === "opportunity"
-        ? { pattern: "opportunity-gate", method: "POST", path: `/api/opportunities/${id}/gate-decisions`, body: payload }
+        ? {
+            pattern: "opportunity-gate",
+            method: "POST",
+            path: `/api/opportunities/${id}/gate-decisions`,
+            body: payload,
+          }
         : { pattern: "project-gate", method: "POST", path: `/api/projects/${id}/gate-decisions`, body: payload };
     case "route_decision":
-      return { pattern: "route-decision", method: "POST", path: `/api/opportunities/${id}/route-decision`, body: payload };
+      return {
+        pattern: "route-decision",
+        method: "POST",
+        path: `/api/opportunities/${id}/route-decision`,
+        body: payload,
+      };
     case "case_adoption":
-      return { pattern: "case-adoption", method: "POST", path: `/api/projects/${id}/business-case/adopt`, body: payload };
+      return {
+        pattern: "case-adoption",
+        method: "POST",
+        path: `/api/projects/${id}/business-case/adopt`,
+        body: payload,
+      };
     case "target_selection":
-      return { pattern: "target-selection", method: "POST", path: `/api/projects/${id}/target-selection`, body: payload };
+      return {
+        pattern: "target-selection",
+        method: "POST",
+        path: `/api/projects/${id}/target-selection`,
+        body: payload,
+      };
     case "transition_decision":
-      return { pattern: "transition-decision", method: "POST", path: `/api/projects/${id}/transition-decision`, body: payload };
+      return {
+        pattern: "transition-decision",
+        method: "POST",
+        path: `/api/projects/${id}/transition-decision`,
+        body: payload,
+      };
     case "approval": {
       const { subject, ...rest } = payload;
       if (subject === "dd_checklist_judgment") {
@@ -212,10 +279,20 @@ export function targetFor(kind: ProposalKind, entityType: ProposalEntityType, en
         return { pattern: "dd-target-open", method: "POST", path: `/api/projects/${id}/dd/targets`, body: rest };
       }
       if (subject === "establishment_mode") {
-        return { pattern: "establishment-mode", method: "PUT", path: `/api/projects/${id}/establishment-mode`, body: rest };
+        return {
+          pattern: "establishment-mode",
+          method: "PUT",
+          path: `/api/projects/${id}/establishment-mode`,
+          body: rest,
+        };
       }
       if (subject === "four_axis_completion") {
-        return { pattern: "deal-structure", method: "POST", path: `/api/projects/${id}/deal-structure`, body: { action: "complete_four_axis", ...rest } };
+        return {
+          pattern: "deal-structure",
+          method: "POST",
+          path: `/api/projects/${id}/deal-structure`,
+          body: { action: "complete_four_axis", ...rest },
+        };
       }
       return { pattern: "charter-confirm", method: "POST", path: `/api/projects/${id}/charter/confirm`, body: {} };
     }
@@ -254,7 +331,11 @@ const LOADERS: Record<string, () => Promise<DecisionModule>> = {
  * it directly. A bearer token can never reach here (the confirm route rejects
  * non-cookie authentication before calling this).
  */
-export async function executeTarget(confirmRequest: Request, target: ProposalTarget, entityId: string): Promise<Response> {
+export async function executeTarget(
+  confirmRequest: Request,
+  target: ProposalTarget,
+  entityId: string,
+): Promise<Response> {
   const mod = await LOADERS[target.pattern]();
   const handler = mod[target.method];
   if (!handler) throw new Error(`Decision route '${target.pattern}' has no ${target.method} handler.`);

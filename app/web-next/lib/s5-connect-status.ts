@@ -3,7 +3,10 @@
 // It folds the S5 investment-simulation run state (what exists at S5) together with the S8
 // consumption status (what the latest S8 case used) into one person-readable state.
 import type { Database } from "bun:sqlite";
-import { getLatestConfirmedInvestmentSimulationRun, getLatestInvestmentSimulationRun } from "../../../db/repositories/investment-simulation-run.repository.ts";
+import {
+  getLatestConfirmedInvestmentSimulationRun,
+  getLatestInvestmentSimulationRun,
+} from "../../../db/repositories/investment-simulation-run.repository.ts";
 import { s5SimStatusForProject, type S5SimStaleReason } from "./investment-simulation-s8.ts";
 import { getCurrentS5PlanPin, s5SourceReverted } from "./s5-plan-pin-s8.ts";
 
@@ -39,7 +42,9 @@ const NEXT: Record<S5ConnectSimState, string | null> = {
 };
 
 export function s5ConnectViewForProject(db: Database, projectId: string): S5ConnectView {
-  const proj = db.query("SELECT source_opportunity_id FROM md_project WHERE id = ?").get(projectId) as { source_opportunity_id: string | null } | null;
+  const proj = db.query("SELECT source_opportunity_id FROM md_project WHERE id = ?").get(projectId) as {
+    source_opportunity_id: string | null;
+  } | null;
   const opp = proj?.source_opportunity_id ?? null;
   let latest = null as ReturnType<typeof getLatestInvestmentSimulationRun>;
   let confirmed = null as ReturnType<typeof getLatestConfirmedInvestmentSimulationRun>;
@@ -47,7 +52,9 @@ export function s5ConnectViewForProject(db: Database, projectId: string): S5Conn
     try {
       latest = getLatestInvestmentSimulationRun(opp, db);
       confirmed = getLatestConfirmedInvestmentSimulationRun(opp, db);
-    } catch { /* migration 0144/0146 pending: behave as no run */ }
+    } catch {
+      /* migration 0144/0146 pending: behave as no run */
+    }
   }
   const status = s5SimStatusForProject(db, projectId);
   let state: S5ConnectSimState;
@@ -72,7 +79,9 @@ export function s5ConnectViewForProject(db: Database, projectId: string): S5Conn
 
 function safeRun(db: Database, opp: string, runId: string) {
   try {
-    const row = db.query("SELECT id, draw_count, confirmed_at FROM investment_simulation_run WHERE opportunity_id = ? AND id = ?").get(opp, runId) as { id: string; draw_count: number; confirmed_at: string | null } | null;
+    const row = db
+      .query("SELECT id, draw_count, confirmed_at FROM investment_simulation_run WHERE opportunity_id = ? AND id = ?")
+      .get(opp, runId) as { id: string; draw_count: number; confirmed_at: string | null } | null;
     return row;
   } catch {
     return null;

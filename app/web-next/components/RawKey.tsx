@@ -14,7 +14,9 @@ export function RawKey({ parts }: { parts: LabelResult | LabelResult[] }) {
       <summary>개발자 상세</summary>
       <span>
         {list.map((p) => (
-          <code key={p.raw} lang="en">{p.raw}</code>
+          <code key={p.raw} lang="en">
+            {p.raw}
+          </code>
         ))}
       </span>
     </details>

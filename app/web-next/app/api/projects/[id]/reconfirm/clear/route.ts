@@ -35,13 +35,20 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (limited) return limited;
   const body = (await request.json().catch(() => null)) as { reason?: string } | null;
   const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
-  if (!reason) return badRequest("invalid_request", "reason is required - a clearance without its reasoning is not recordable.");
+  if (!reason)
+    return badRequest("invalid_request", "reason is required - a clearance without its reasoning is not recordable.");
   try {
-    const out = clearRequirement(db, { projectId: id, by: ctx.userId, reason: reason.slice(0, 2000), now: new Date().toISOString() });
+    const out = clearRequirement(db, {
+      projectId: id,
+      by: ctx.userId,
+      reason: reason.slice(0, 2000),
+      now: new Date().toISOString(),
+    });
     return ok({ id: out.id, project_id: id, cleared_by: ctx.userId }, 201);
   } catch (e) {
     if (e instanceof ReconfirmError) {
-      if (e.failure.status >= 403) recordRefusal(db, { actor: ctx.userId, scope: "reconfirm.clear", target: id }, e.failure.code);
+      if (e.failure.status >= 403)
+        recordRefusal(db, { actor: ctx.userId, scope: "reconfirm.clear", target: id }, e.failure.code);
       return fail(e.failure.status, e.failure.code, e.failure.message, e.failure.details);
     }
     throw e;

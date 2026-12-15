@@ -36,7 +36,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       agentIds: AGENT_IDS,
     });
     const db = getDb();
-    const closed = db.query("SELECT * FROM md_project WHERE id = ?").get(id) as { project_no?: string | null; project_name?: string | null; track?: string | null; status?: string };
+    const closed = db.query("SELECT * FROM md_project WHERE id = ?").get(id) as {
+      project_no?: string | null;
+      project_name?: string | null;
+      track?: string | null;
+      status?: string;
+    };
     recordDealArchive(db, {
       kind: "archived",
       entityType: "project",
@@ -67,7 +72,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const body = (await request.json().catch(() => null)) as { status?: string; closure_reason?: string } | null;
   if (body?.status !== "archived") {
-    return fail(409, "typed_closure_required", "Project closure must go through POST /close with closureType (ADR-0152). PATCH is archive-only.");
+    return fail(
+      409,
+      "typed_closure_required",
+      "Project closure must go through POST /close with closureType (ADR-0152). PATCH is archive-only.",
+    );
   }
   const status = "archived" as const;
   const closureReason = body?.closure_reason?.trim() ?? "";
@@ -97,6 +106,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (err.code === "precondition_failed") return fail(409, err.code, err.message);
       return badRequest(err.code, err.message);
     }
-    return badRequest("project_close_failed", err instanceof Error ? err.message : "Failed to close/archive the project.");
+    return badRequest(
+      "project_close_failed",
+      err instanceof Error ? err.message : "Failed to close/archive the project.",
+    );
   }
 }

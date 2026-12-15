@@ -43,13 +43,16 @@ export function parseDuckDuckGoHtml(html: string, limit: number): WebSource[] {
   const decode = (s: string) =>
     s
       .replace(/<[^>]+>/g, "")
-      .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&nbsp;/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#x27;|&#39;/g, "'")
+      .replace(/&nbsp;/g, " ")
       .replace(/\s+/g, " ")
       .trim();
   const titles: Array<{ url: string; title: string }> = [];
-  let m: RegExpExecArray | null;
-  while ((m = linkRe.exec(html)) !== null) {
+  for (let m = linkRe.exec(html); m !== null; m = linkRe.exec(html)) {
     let url = m[1];
     // DDG는 리다이렉트 래퍼(/l/?uddg=<encoded>)를 쓴다 — 실제 URL을 복원한다.
     const uddg = url.match(/[?&]uddg=([^&]+)/);
@@ -58,7 +61,7 @@ export function parseDuckDuckGoHtml(html: string, limit: number): WebSource[] {
     titles.push({ url, title: decode(m[2]) });
   }
   const snippets: string[] = [];
-  while ((m = snippetRe.exec(html)) !== null) snippets.push(decode(m[1]));
+  for (let m = snippetRe.exec(html); m !== null; m = snippetRe.exec(html)) snippets.push(decode(m[1]));
   for (let i = 0; i < titles.length && out.length < limit; i++) {
     out.push({
       title: titles[i].title || titles[i].url,
@@ -78,7 +81,10 @@ export async function playwrightSearch(queries: string[], limit = 10): Promise<W
 
 /** Same search with an outcome status for the web-research provider chain:
  * unavailable = no Chrome / playwright-core / launch failure, blocked = DDG bot-challenge page, empty = no results. */
-export async function playwrightSearchDetailed(queries: string[], limit = 10): Promise<{ sources: WebSource[]; status: PlaywrightStatus }> {
+export async function playwrightSearchDetailed(
+  queries: string[],
+  limit = 10,
+): Promise<{ sources: WebSource[]; status: PlaywrightStatus }> {
   if (testOverride) return { sources: testOverride.slice(0, limit), status: testOverride.length > 0 ? "ok" : "empty" };
   const chromeBinary = findChromeBinary();
   if (!chromeBinary || queries.length === 0) return { sources: [], status: "unavailable" };
@@ -105,14 +111,18 @@ export async function playwrightSearchDetailed(queries: string[], limit = 10): P
       args: ["--no-sandbox", "--disable-dev-shm-usage"],
     });
     const context = await browser.newContext({
-      userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+      userAgent:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
       locale: "ko-KR",
     });
     const page = await context.newPage();
     for (const q of queries) {
       if (merged.length >= limit) break;
       try {
-        await page.goto(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, { timeout: 20_000, waitUntil: "domcontentloaded" });
+        await page.goto(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, {
+          timeout: 20_000,
+          waitUntil: "domcontentloaded",
+        });
         const html = await page.content();
         if (!/result__a/.test(html) && /anomaly|challenge|captcha|unusual traffic/i.test(html)) challenged = true;
         for (const s of parseDuckDuckGoHtml(html, limit)) {
@@ -123,7 +133,10 @@ export async function playwrightSearchDetailed(queries: string[], limit = 10): P
         }
       } catch (err) {
         // 쿼리 1건 실패는 나머지 쿼리를 막지 않는다.
-        console.error(`playwright-search failed for query "${q.slice(0, 60)}":`, err instanceof Error ? err.message : err);
+        console.error(
+          `playwright-search failed for query "${q.slice(0, 60)}":`,
+          err instanceof Error ? err.message : err,
+        );
       }
     }
     await context.close();

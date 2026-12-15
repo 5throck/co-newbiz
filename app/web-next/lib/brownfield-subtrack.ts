@@ -19,9 +19,23 @@ import { getDb } from "../../../db/client.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
 import { appendAudit } from "../../../db/lib/access-control.ts";
 import { SUB_TRACK_NONE } from "../../../db/lib/applies-when.ts";
-import { DD_WORKSPACE_CHECKLISTS, SUB_TRACK_DD_CHECKLISTS, scopedSubTrackDdChecklists, getBrownfieldWorkspaceOverlay, getChecklistItems, type ChecklistItemDef } from "./library.ts";
+import {
+  DD_WORKSPACE_CHECKLISTS,
+  SUB_TRACK_DD_CHECKLISTS,
+  scopedSubTrackDdChecklists,
+  getBrownfieldWorkspaceOverlay,
+  getChecklistItems,
+  type ChecklistItemDef,
+} from "./library.ts";
 import { BF_WORKSPACE_SCOPE_DATE, WAVE_F_PREDICATE_DATE } from "./wave-f-date.ts";
-import { currentRoute, hasValidDdGateDecision, previousScopeEntries, type PreviousScopeEntry, type ReplacementPointer, type WorkspaceItemScope } from "./greenfield-subtrack.ts";
+import {
+  currentRoute,
+  hasValidDdGateDecision,
+  previousScopeEntries,
+  type PreviousScopeEntry,
+  type ReplacementPointer,
+  type WorkspaceItemScope,
+} from "./greenfield-subtrack.ts";
 
 export const BROWNFIELD_SUB_TRACKS = [
   "m_and_a",
@@ -64,7 +78,12 @@ interface BfExtra {
   attached_to: string[];
   approved: boolean;
   /** Per sub-track: excluded item id -> { section, reason }. */
-  excluded: Partial<Record<BrownfieldSubTrack, Map<string, { section: string | null; na_reason: string | null; owner_exception: boolean }>>>;
+  excluded: Partial<
+    Record<
+      BrownfieldSubTrack,
+      Map<string, { section: string | null; na_reason: string | null; owner_exception: boolean }>
+    >
+  >;
   /** Per sub-track: item id -> R reading (ADR-0162 addendum 2026-10-13). */
   readings: Partial<Record<BrownfieldSubTrack, Map<string, string>>>;
 }
@@ -77,8 +96,10 @@ export interface BrownfieldOverlay {
 
 const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v : undefined);
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
-const isApproved = (a: Record<string, unknown>) => a.status === "approved" && !!str(a.approved_by) && !!str(a.approved_at);
+const obj = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+const isApproved = (a: Record<string, unknown>) =>
+  a.status === "approved" && !!str(a.approved_by) && !!str(a.approved_at);
 
 /** Normalise the raw projection; null when absent or unusable (fail-closed to A everywhere). */
 export function parseBrownfieldOverlay(raw: unknown): BrownfieldOverlay | null {
@@ -129,7 +150,13 @@ export function parseBrownfieldOverlay(raw: unknown): BrownfieldOverlay | null {
       const m = new Map<string, { section: string | null; na_reason: string | null; owner_exception: boolean }>();
       for (const g of arr(obj(obj(b.sub_tracks)[key]).excluded)) {
         const go = obj(g);
-        for (const itemId of arr(go.ids)) if (typeof itemId === "string") m.set(itemId, { section: str(go.section) ?? null, na_reason: str(go.na_reason) ?? null, owner_exception: hasOwnerException(go.owner_exception) });
+        for (const itemId of arr(go.ids))
+          if (typeof itemId === "string")
+            m.set(itemId, {
+              section: str(go.section) ?? null,
+              na_reason: str(go.na_reason) ?? null,
+              owner_exception: hasOwnerException(go.owner_exception),
+            });
       }
       excluded[key] = m;
     }
@@ -165,7 +192,9 @@ export function hasBrownfieldScopeOptIn(projectId: string, db: Database = getDb(
 
 /** Earliest policy pin or creation, ignoring the opt-in pin itself (an opt-in never re-dates a project). */
 function earliestPinOrCreation(projectId: string, db: Database): string | null {
-  const proj = db.query("SELECT created_at FROM md_project WHERE id = ?").get(projectId) as { created_at: string | null } | undefined;
+  const proj = db.query("SELECT created_at FROM md_project WHERE id = ?").get(projectId) as
+    | { created_at: string | null }
+    | undefined;
   if (!proj) return null;
   const pin = db
     .query("SELECT MIN(pinned_at) AS at FROM project_policy_pin WHERE project_id = ? AND policy_doc_id != ?")
@@ -204,7 +233,9 @@ export function brownfieldAttachedExtras(projectId: string, subTrack: string | n
   ) {
     return scopedSubTrackDdChecklists(subTrack);
   }
-  const proj = db.query("SELECT created_at FROM md_project WHERE id = ?").get(projectId) as { created_at: string | null } | undefined;
+  const proj = db.query("SELECT created_at FROM md_project WHERE id = ?").get(projectId) as
+    | { created_at: string | null }
+    | undefined;
   if (!proj) return [];
   const pin = db
     .query("SELECT MIN(pinned_at) AS at FROM project_policy_pin WHERE project_id = ? AND policy_doc_id != ?")
@@ -240,7 +271,9 @@ type StateLite = { status: string; assessed_by: string | null; assessed_at: stri
 function stateMap(projectId: string, db: Database): Map<string, StateLite> {
   const m = new Map<string, StateLite>();
   for (const r of db
-    .query("SELECT checklist_id, item_id, status, assessed_by, assessed_at, waiver_id FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL")
+    .query(
+      "SELECT checklist_id, item_id, status, assessed_by, assessed_at, waiver_id FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL",
+    )
     .all(projectId) as Array<StateLite & { checklist_id: string; item_id: string }>) {
     m.set(`${r.checklist_id}:${r.item_id}`, r);
   }
@@ -249,12 +282,29 @@ function stateMap(projectId: string, db: Database): Map<string, StateLite> {
 
 function hasOwnerException(v: unknown): boolean {
   const o = v && typeof v === "object" ? (v as Record<string, unknown>) : null;
-  return !!o && typeof o.decision === "string" && o.decision.length > 0 && o.approved_by === "user" && typeof o.approved_at === "string" && o.approved_at.length > 0;
+  return (
+    !!o &&
+    typeof o.decision === "string" &&
+    o.decision.length > 0 &&
+    o.approved_by === "user" &&
+    typeof o.approved_at === "string" &&
+    o.approved_at.length > 0
+  );
 }
 
 const asIs = (checklistId: string, itemId: string, fallback: WorkspaceItemScope["fallback"]): WorkspaceItemScope => ({
-  checklist_id: checklistId, item_id: itemId, overlay_code: null, code: "A", judgeable: true, reading: null, reason: null, note: null,
-  replaced_by: [], fallback, rule: "fail_closed", steps: [],
+  checklist_id: checklistId,
+  item_id: itemId,
+  overlay_code: null,
+  code: "A",
+  judgeable: true,
+  reading: null,
+  reason: null,
+  note: null,
+  replaced_by: [],
+  fallback,
+  rule: "fail_closed",
+  steps: [],
 });
 
 function resolveWorkspaceItem(
@@ -271,10 +321,18 @@ function resolveWorkspaceItem(
   if (!row.approved) return asIs(checklistId, itemId, "unapproved");
   // Binding items (fin-09) are never N or X (validator rule); a file saying otherwise applies as-is.
   const def = getChecklistItems(checklistId)?.find((i) => i.id === itemId);
-  if (def?.mandatory && !def.waiver_eligible && (cell.code === "N" || cell.code === "X")) return asIs(checklistId, itemId, "missing_from_overlay");
+  if (def?.mandatory && !def.waiver_eligible && (cell.code === "N" || cell.code === "X"))
+    return asIs(checklistId, itemId, "missing_from_overlay");
   const common = {
-    checklist_id: checklistId, item_id: itemId, overlay_code: cell.code, reading: cell.reading ?? null, note: cell.note ?? null,
-    replaced_by: [] as ReplacementPointer[], fallback: null, rule: "overlay" as const, steps: [] as number[],
+    checklist_id: checklistId,
+    item_id: itemId,
+    overlay_code: cell.code,
+    reading: cell.reading ?? null,
+    note: cell.note ?? null,
+    replaced_by: [] as ReplacementPointer[],
+    fallback: null,
+    rule: "overlay" as const,
+    steps: [] as number[],
   };
   if (cell.code === "A" || cell.code === "R") return { ...common, code: cell.code, judgeable: true, reason: null };
   if (cell.code === "N") return { ...common, code: "N", judgeable: false, reason: cell.na_reason ?? null };
@@ -283,20 +341,39 @@ function resolveWorkspaceItem(
   const pointers: ReplacementPointer[] = cell.replaced_by.map((p) => {
     const st = states.get(`${p.checklist}:${p.item}`);
     return {
-      checklist_id: p.checklist, item_id: p.item, stage: p.stage, in_s9: s9Set.has(p.checklist),
-      status: st?.status ?? null, judged: st?.status === "pass" || st?.status === "fail", assessed_by: st?.assessed_by ?? null, assessed_at: st?.assessed_at ?? null,
+      checklist_id: p.checklist,
+      item_id: p.item,
+      stage: p.stage,
+      in_s9: s9Set.has(p.checklist),
+      status: st?.status ?? null,
+      judged: st?.status === "pass" || st?.status === "fail",
+      assessed_by: st?.assessed_by ?? null,
+      assessed_at: st?.assessed_at ?? null,
     };
   });
   const internalMissing = cell.replaced_by.some((p) => p.stage.startsWith("S9") && !s9Set.has(p.checklist));
   // Only a pass/fail judgement on every target (in-S9 or earlier-stage) holds the X.
   const anyUndecided = pointers.some((p) => !p.judged);
   if (pointers.length === 0 || internalMissing || anyUndecided) {
-    return { ...common, code: "A", judgeable: true, reason: null, replaced_by: pointers, fallback: "replacement_not_judged" };
+    return {
+      ...common,
+      code: "A",
+      judgeable: true,
+      reason: null,
+      replaced_by: pointers,
+      fallback: "replacement_not_judged",
+    };
   }
   return { ...common, code: "X", judgeable: false, reason: cell.note ?? null, replaced_by: pointers };
 }
 
-function resolveExtraItem(ov: BrownfieldOverlay, key: BrownfieldScopeKey, checklistId: string, itemId: string, items: ChecklistItemDef[]): WorkspaceItemScope {
+function resolveExtraItem(
+  ov: BrownfieldOverlay,
+  key: BrownfieldScopeKey,
+  checklistId: string,
+  itemId: string,
+  items: ChecklistItemDef[],
+): WorkspaceItemScope {
   const ex = ov.extras.get(checklistId);
   if (!ex) return asIs(checklistId, itemId, "missing_from_overlay");
   if (!ex.approved) return asIs(checklistId, itemId, "unapproved");
@@ -309,13 +386,49 @@ function resolveExtraItem(ov: BrownfieldOverlay, key: BrownfieldScopeKey, checkl
     // R reading on an extra item (never on a binding item, whatever the file says).
     const reading = binding ? undefined : ex.readings[key]?.get(itemId);
     if (!hit && reading) {
-      return { checklist_id: checklistId, item_id: itemId, overlay_code: "R", code: "R", judgeable: true, reading, reason: null, note: null, replaced_by: [], fallback: null, rule: "overlay", steps: [] };
+      return {
+        checklist_id: checklistId,
+        item_id: itemId,
+        overlay_code: "R",
+        code: "R",
+        judgeable: true,
+        reading,
+        reason: null,
+        note: null,
+        replaced_by: [],
+        fallback: null,
+        rule: "overlay",
+        steps: [],
+      };
     }
-    return { checklist_id: checklistId, item_id: itemId, overlay_code: "A", code: "A", judgeable: true, reading: null, reason: null, note: null, replaced_by: [], fallback: null, rule: "overlay", steps: [] };
+    return {
+      checklist_id: checklistId,
+      item_id: itemId,
+      overlay_code: "A",
+      code: "A",
+      judgeable: true,
+      reading: null,
+      reason: null,
+      note: null,
+      replaced_by: [],
+      fallback: null,
+      rule: "overlay",
+      steps: [],
+    };
   }
   return {
-    checklist_id: checklistId, item_id: itemId, overlay_code: "N", code: "N", judgeable: false, reading: null, reason: hit.na_reason,
-    note: hit.section ? `section:${hit.section}` : null, replaced_by: [], fallback: null, rule: "overlay", steps: [],
+    checklist_id: checklistId,
+    item_id: itemId,
+    overlay_code: "N",
+    code: "N",
+    judgeable: false,
+    reading: null,
+    reason: hit.na_reason,
+    note: hit.section ? `section:${hit.section}` : null,
+    replaced_by: [],
+    fallback: null,
+    rule: "overlay",
+    steps: [],
   };
 }
 
@@ -331,18 +444,35 @@ export interface BrownfieldScopeContext {
   opted_in: boolean;
 }
 
-function buildContext(projectId: string, key: BrownfieldScopeKey, ov: BrownfieldOverlay, optedIn: boolean, db: Database, assumeOptIn = false): BrownfieldScopeContext {
+function buildContext(
+  projectId: string,
+  key: BrownfieldScopeKey,
+  ov: BrownfieldOverlay,
+  optedIn: boolean,
+  db: Database,
+  assumeOptIn = false,
+): BrownfieldScopeContext {
   const states = stateMap(projectId, db);
   // Preview of a not-yet-recorded opt-in: the opt-in attaches the sub-track extras.
   const extras = assumeOptIn ? scopedSubTrackDdChecklists(key) : brownfieldAttachedExtras(projectId, key, db);
   const s9Set = new Set([...WORKSPACE_IDS, ...extras]);
   const items = new Map<string, WorkspaceItemScope>();
-  for (const c of WORKSPACE_IDS) for (const i of getChecklistItems(c) ?? []) items.set(`${c}:${i.id}`, resolveWorkspaceItem(ov, key, c, i.id, s9Set, states));
+  for (const c of WORKSPACE_IDS)
+    for (const i of getChecklistItems(c) ?? [])
+      items.set(`${c}:${i.id}`, resolveWorkspaceItem(ov, key, c, i.id, s9Set, states));
   for (const c of extras) {
     const defs = getChecklistItems(c) ?? [];
     for (const i of defs) items.set(`${c}:${i.id}`, resolveExtraItem(ov, key, c, i.id, defs));
   }
-  return { sub_track: key, key, overlay_version: ov.version, extra_checklists: [...extras], items, states, opted_in: optedIn };
+  return {
+    sub_track: key,
+    key,
+    overlay_version: ov.version,
+    extra_checklists: [...extras],
+    items,
+    states,
+    opted_in: optedIn,
+  };
 }
 
 /** Scope for an in-scope brownfield project (non-baseline sub-track, past the cut-off or opted in); else null. */
@@ -364,11 +494,18 @@ export function hypotheticalBrownfieldScope(projectId: string, db: Database = ge
 
 /** Judgeable items of one attached extra checklist under the scope (section-scoped). */
 export function brownfieldExtraItems(ctx: BrownfieldScopeContext, checklistId: string): ChecklistItemDef[] {
-  return (getChecklistItems(checklistId) ?? []).filter((i) => ctx.items.get(`${checklistId}:${i.id}`)?.judgeable !== false);
+  return (getChecklistItems(checklistId) ?? []).filter(
+    (i) => ctx.items.get(`${checklistId}:${i.id}`)?.judgeable !== false,
+  );
 }
 
 /** Scope of one item, or null when the brownfield scope does not apply to the project/checklist. */
-export function brownfieldItemScope(projectId: string, checklistId: string, itemId: string, db: Database = getDb()): WorkspaceItemScope | null {
+export function brownfieldItemScope(
+  projectId: string,
+  checklistId: string,
+  itemId: string,
+  db: Database = getDb(),
+): WorkspaceItemScope | null {
   return brownfieldScopeContext(projectId, db)?.items.get(`${checklistId}:${itemId}`) ?? null;
 }
 
@@ -402,8 +539,19 @@ export interface BrownfieldScopeCounts {
  * extra attached and every X replacement in place (the design's Y). m_and_a is
  * computed as all A with unscoped extras (baseline).
  */
-export function brownfieldScopeCounts(subTrack: BrownfieldSubTrack, ov: BrownfieldOverlay | null = brownfieldOverlay()): BrownfieldScopeCounts {
-  const out: BrownfieldScopeCounts = { A: 0, R: 0, X: 0, N: 0, workspace_judgeable: 0, extras_judgeable: 0, total_judgeable: 0 };
+export function brownfieldScopeCounts(
+  subTrack: BrownfieldSubTrack,
+  ov: BrownfieldOverlay | null = brownfieldOverlay(),
+): BrownfieldScopeCounts {
+  const out: BrownfieldScopeCounts = {
+    A: 0,
+    R: 0,
+    X: 0,
+    N: 0,
+    workspace_judgeable: 0,
+    extras_judgeable: 0,
+    total_judgeable: 0,
+  };
   for (const c of WORKSPACE_IDS) {
     for (const i of getChecklistItems(c) ?? []) {
       const row = ov?.rows.get(c)?.get(i.id);
@@ -412,10 +560,15 @@ export function brownfieldScopeCounts(subTrack: BrownfieldSubTrack, ov: Brownfie
     }
   }
   out.workspace_judgeable = out.A + out.R;
-  for (const c of subTrack === BF_BASELINE_SUB_TRACK ? SUB_TRACK_DD_CHECKLISTS[subTrack] ?? [] : scopedSubTrackDdChecklists(subTrack)) {
+  for (const c of subTrack === BF_BASELINE_SUB_TRACK
+    ? (SUB_TRACK_DD_CHECKLISTS[subTrack] ?? [])
+    : scopedSubTrackDdChecklists(subTrack)) {
     const defs = getChecklistItems(c) ?? [];
     for (const i of defs) {
-      if (subTrack === BF_BASELINE_SUB_TRACK || !ov) { out.extras_judgeable += 1; continue; }
+      if (subTrack === BF_BASELINE_SUB_TRACK || !ov) {
+        out.extras_judgeable += 1;
+        continue;
+      }
       if (resolveExtraItem(ov, subTrack as BrownfieldScopeKey, c, i.id, defs).judgeable) out.extras_judgeable += 1;
     }
   }
@@ -425,8 +578,15 @@ export function brownfieldScopeCounts(subTrack: BrownfieldSubTrack, ov: Brownfie
 
 // ── Human-only opt-in (route enforces cookie + CSRF + human principal) ─────
 
-export type BrownfieldScopeErrorCode = "invalid_request" | "not_brownfield" | "no_scope_change" | "already_opted_in" | "overlay_unavailable";
-export type BrownfieldScopeResult<T> = ({ ok: true } & T) | { ok: false; code: BrownfieldScopeErrorCode; message: string };
+export type BrownfieldScopeErrorCode =
+  | "invalid_request"
+  | "not_brownfield"
+  | "no_scope_change"
+  | "already_opted_in"
+  | "overlay_unavailable";
+export type BrownfieldScopeResult<T> =
+  | ({ ok: true } & T)
+  | { ok: false; code: BrownfieldScopeErrorCode; message: string };
 const err = (code: BrownfieldScopeErrorCode, message: string) => ({ ok: false as const, code, message });
 
 /**
@@ -444,33 +604,38 @@ export function optInBrownfieldWorkspaceScope(
   const info = brownfieldRouteInfo(input.projectId, db);
   if (!info) return err("not_brownfield", "작업 범위 전환은 brownfield 경로 프로젝트에만 적용합니다.");
   if (!info.scope_key) {
-    return err("no_scope_change", "이 세부 유형(인수합병 기준 열 또는 세부 유형 없음)은 작업 범위가 바뀌지 않습니다 — 전환할 것이 없습니다.");
+    return err(
+      "no_scope_change",
+      "이 세부 유형(인수합병 기준 열 또는 세부 유형 없음)은 작업 범위가 바뀌지 않습니다 — 전환할 것이 없습니다.",
+    );
   }
   if (info.by_date || info.opted_in) return err("already_opted_in", "이미 새 작업 범위가 적용된 프로젝트입니다.");
   const now = input.now ?? new Date().toISOString();
   const id = ulid();
   // The already_opted_in re-check and the pin writes share one IMMEDIATE transaction.
-  const raced = db.transaction(() => {
-    if (brownfieldRouteInfo(input.projectId, db)?.opted_in) return true;
-    const live = db
-      .query("SELECT id FROM project_policy_pin WHERE project_id = ? AND policy_doc_id = ? AND superseded_by IS NULL")
-      .get(input.projectId, BF_WS_POLICY_DOC_ID) as { id: string } | undefined;
-    db.run(
-      "INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by, superseded_by) VALUES (?,?,?,?,?,?,?)",
-      [id, input.projectId, BF_WS_POLICY_DOC_ID, ov.version, now, input.actor, live?.id ?? null],
-    );
-    if (live) {
-      db.run("UPDATE project_policy_pin SET superseded_by = ? WHERE id = ?", [id, live.id]);
-      db.run("UPDATE project_policy_pin SET superseded_by = NULL WHERE id = ?", [id]);
-    }
-    appendAudit(db, {
-      actor: input.actor,
-      action: "policy_pin_migrated",
-      target: `${input.projectId}:${BF_WS_POLICY_DOC_ID}:${ov.version} migration_note=${note.slice(0, 500)}`,
-      now,
-    });
-    return false;
-  }).immediate();
+  const raced = db
+    .transaction(() => {
+      if (brownfieldRouteInfo(input.projectId, db)?.opted_in) return true;
+      const live = db
+        .query("SELECT id FROM project_policy_pin WHERE project_id = ? AND policy_doc_id = ? AND superseded_by IS NULL")
+        .get(input.projectId, BF_WS_POLICY_DOC_ID) as { id: string } | undefined;
+      db.run(
+        "INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by, superseded_by) VALUES (?,?,?,?,?,?,?)",
+        [id, input.projectId, BF_WS_POLICY_DOC_ID, ov.version, now, input.actor, live?.id ?? null],
+      );
+      if (live) {
+        db.run("UPDATE project_policy_pin SET superseded_by = ? WHERE id = ?", [id, live.id]);
+        db.run("UPDATE project_policy_pin SET superseded_by = NULL WHERE id = ?", [id]);
+      }
+      appendAudit(db, {
+        actor: input.actor,
+        action: "policy_pin_migrated",
+        target: `${input.projectId}:${BF_WS_POLICY_DOC_ID}:${ov.version} migration_note=${note.slice(0, 500)}`,
+        now,
+      });
+      return false;
+    })
+    .immediate();
   if (raced) return err("already_opted_in", "이미 새 작업 범위가 적용된 프로젝트입니다.");
   return { ok: true, pin_id: id };
 }
@@ -506,7 +671,13 @@ export function inFlightBrownfieldCounts(db: Database = getDb()): InFlightBrownf
         ORDER BY m.created_at, m.id`,
     )
     .all() as { id: string; project_no: string | null; sub_track: string | null }[];
-  const out: InFlightBrownfieldCounts = { total: rows.length, by_sub_track: {}, grandfathered: 0, opted_in: 0, projects: [] };
+  const out: InFlightBrownfieldCounts = {
+    total: rows.length,
+    by_sub_track: {},
+    grandfathered: 0,
+    opted_in: 0,
+    projects: [],
+  };
   for (const r of rows) {
     const key = r.sub_track ?? SUB_TRACK_NONE;
     out.by_sub_track[key] = (out.by_sub_track[key] ?? 0) + 1;
@@ -516,10 +687,19 @@ export function inFlightBrownfieldCounts(db: Database = getDb()): InFlightBrownf
     if (optedIn) out.opted_in += 1;
     const hyp = hypotheticalBrownfieldScope(r.id, db);
     const moved = hyp ? brownfieldPreviousScope(hyp) : [];
-    const s9 = (db.query("SELECT COUNT(*) AS c FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL").get(r.id) as { c: number }).c;
+    const s9 = (
+      db
+        .query("SELECT COUNT(*) AS c FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL")
+        .get(r.id) as { c: number }
+    ).c;
     out.projects.push({
-      project_no: r.project_no, sub_track: key, grandfathered: !byDate, opted_in: optedIn, s9_rows: s9,
-      would_move: moved.length, fails_stay_unmet: moved.filter((m) => m.stays_unmet).length,
+      project_no: r.project_no,
+      sub_track: key,
+      grandfathered: !byDate,
+      opted_in: optedIn,
+      s9_rows: s9,
+      would_move: moved.length,
+      fails_stay_unmet: moved.filter((m) => m.stays_unmet).length,
     });
   }
   return out;

@@ -5,7 +5,12 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
-import { GAP_THRESHOLD, TargetCostValidationError, latestTargetCostAnalysis, recordTargetCostAnalysisIdempotent } from "../../../../../lib/target-costing.ts";
+import {
+  GAP_THRESHOLD,
+  TargetCostValidationError,
+  latestTargetCostAnalysis,
+  recordTargetCostAnalysisIdempotent,
+} from "../../../../../lib/target-costing.ts";
 import { idempotencyErrorResponse, readIdempotencyKey } from "../../../../../lib/idempotency-http.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -18,7 +23,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     {
       latest,
       threshold: GAP_THRESHOLD,
-      wiring: latest?.thresholdExceeded ? { downside_opex_uplift_applies: true } : { downside_opex_uplift_applies: false },
+      wiring: latest?.thresholdExceeded
+        ? { downside_opex_uplift_applies: true }
+        : { downside_opex_uplift_applies: false },
     },
     200,
   );
@@ -27,7 +34,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Target-costing analysis requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Target-costing analysis requires the analyst role or higher.");
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   // Idempotency-Key (optional, ADR-0209): read only after auth/CSRF/role/membership above.
@@ -51,12 +59,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   };
 
   try {
-    const levers = Array.isArray(body?.levers) ? (body?.levers as unknown[]).filter((l): l is string => typeof l === "string" && l.trim() !== "") : undefined;
+    const levers = Array.isArray(body?.levers)
+      ? (body?.levers as unknown[]).filter((l): l is string => typeof l === "string" && l.trim() !== "")
+      : undefined;
     const source = body?.source === "peer_benchmark" ? "peer_benchmark" : "user";
     const rawEvidence = body?.price_evidence;
-    const priceEvidence = rawEvidence && typeof rawEvidence === "object"
-      ? (rawEvidence as Record<string, unknown>)
-      : null;
+    const priceEvidence =
+      rawEvidence && typeof rawEvidence === "object" ? (rawEvidence as Record<string, unknown>) : null;
     if (priceEvidence) {
       // The column preserves the citation — an object without one is rejected
       // rather than silently downgraded to manual entry.

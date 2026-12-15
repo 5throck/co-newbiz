@@ -119,7 +119,10 @@ export function estimateDryRunCost(agentKey: string, purpose: string): DryRunCos
     agentKey,
     purpose,
     maxTokens: DRY_RUN_MAX_TOKENS,
-    note: "측정된 비용 기록이 없습니다(첫 실행) — 토큰 상한 " + DRY_RUN_MAX_TOKENS + " 기준 보수적 추정만 가능합니다. 실행 전 확인하세요.",
+    note:
+      "측정된 비용 기록이 없습니다(첫 실행) — 토큰 상한 " +
+      DRY_RUN_MAX_TOKENS +
+      " 기준 보수적 추정만 가능합니다. 실행 전 확인하세요.",
   };
 }
 
@@ -142,7 +145,11 @@ export interface CreateDryRunSessionInput {
 
 export type CreateDryRunSessionResult =
   | { ok: true; session: DryRunSessionRow; estimate: DryRunCostEstimate }
-  | { ok: false; code: "unknown_prompt" | "dynamic_prompt" | "unknown_agent" | "empty_override_system"; reason: string };
+  | {
+      ok: false;
+      code: "unknown_prompt" | "dynamic_prompt" | "unknown_agent" | "empty_override_system";
+      reason: string;
+    };
 
 /** 세션 생성 — 검증만 하고 실행하지 않는다(§6.2: 실행은 별도 확인 단계).
  * 오버라이드 없는(편집 전) 세션 생성도 허용한다 — 편집기 시작점. */
@@ -151,12 +158,20 @@ export function createDryRunSession(input: CreateDryRunSessionInput): CreateDryR
   if (!check.ok) return check;
   if (input.overrideAgentKey) {
     if (!AGENT_KEYS.has(input.overrideAgentKey)) {
-      return { ok: false, code: "unknown_agent", reason: `에이전트 키 '${input.overrideAgentKey}'가 agents/ 로스터에 없습니다.` };
+      return {
+        ok: false,
+        code: "unknown_agent",
+        reason: `에이전트 키 '${input.overrideAgentKey}'가 agents/ 로스터에 없습니다.`,
+      };
     }
   }
   const overrideSystem = input.overrideSystem?.trim() || null;
   if (input.overrideSystem !== undefined && input.overrideSystem !== null && input.overrideSystem.trim() === "") {
-    return { ok: false, code: "empty_override_system", reason: "override_system 은 비어 있을 수 없습니다 — 프롬프트 축을 취소하려면 필드를 생략하세요." };
+    return {
+      ok: false,
+      code: "empty_override_system",
+      reason: "override_system 은 비어 있을 수 없습니다 — 프롬프트 축을 취소하려면 필드를 생략하세요.",
+    };
   }
   const db = getDb();
   const id = `dr_${ulid()}`;
@@ -166,8 +181,18 @@ export function createDryRunSession(input: CreateDryRunSessionInput): CreateDryR
     `INSERT INTO dry_run_session (id, status, prompt_key, activity_id, base_agent_key, override_agent_key, override_system,
                                   created_by, created_at, expires_at)
      VALUES (?,?,?,?,?,?,?,?,?,?)`,
-    [id, "active", input.promptKey, check.entry.activityId, check.agentKey, input.overrideAgentKey ?? null, overrideSystem,
-      input.createdBy, now, expires],
+    [
+      id,
+      "active",
+      input.promptKey,
+      check.entry.activityId,
+      check.agentKey,
+      input.overrideAgentKey ?? null,
+      overrideSystem,
+      input.createdBy,
+      now,
+      expires,
+    ],
   );
   return { ok: true, session: sessionRow(id)!, estimate: estimateDryRunCost(check.agentKey, check.entry.purpose) };
 }
@@ -207,11 +232,18 @@ function buildRunSnapshots(s: DryRunSessionRow): DryRunRunSnapshot[] {
       `SELECT created_at, source, cost_usd, agent_key, prompt_hash FROM llm_call_log
        WHERE dry_run_group_id = ? ORDER BY created_at ASC, id ASC`,
     )
-    .all(s.id) as { created_at: string; source: string; cost_usd: number | null; agent_key: string; prompt_hash: string | null }[];
+    .all(s.id) as {
+    created_at: string;
+    source: string;
+    cost_usd: number | null;
+    agent_key: string;
+    prompt_hash: string | null;
+  }[];
   const baseHash = dryRunPromptHash(PROMPTS[s.prompt_key as PromptKey]?.system ?? "");
   const curHash = dryRunPromptHash(s.override_system ?? PROMPTS[s.prompt_key as PromptKey]?.system ?? "");
   const curAgent = s.override_agent_key ?? s.base_agent_key;
-  const isBase = (r: { agent_key: string; prompt_hash: string | null }) => r.agent_key === s.base_agent_key && r.prompt_hash === baseHash;
+  const isBase = (r: { agent_key: string; prompt_hash: string | null }) =>
+    r.agent_key === s.base_agent_key && r.prompt_hash === baseHash;
   type Row = (typeof rows)[number];
   const runs: { base: Row | null; override: Row | null; at: string }[] = [];
   let prevBase = false;
@@ -219,7 +251,8 @@ function buildRunSnapshots(s: DryRunSessionRow): DryRunRunSnapshot[] {
     const b = isBase(r);
     if (b && !prevBase) runs.push({ base: null, override: null, at: r.created_at });
     const run = runs[runs.length - 1] ?? (runs.push({ base: null, override: null, at: r.created_at }), runs[0]);
-    if (b) run.base = r; else run.override = r;
+    if (b) run.base = r;
+    else run.override = r;
     prevBase = b;
   }
   return runs.map((r, i) => {
@@ -278,9 +311,7 @@ export function listDryRunSessions(opts: { createdBy?: string | null; limit?: nu
   const where = opts.createdBy ? "WHERE s.created_by = ?" : "";
   const params: (string | number)[] = opts.createdBy ? [opts.createdBy, limit] : [limit];
   const rows = getDb()
-    .query(
-      `SELECT s.* FROM dry_run_session s ${where} ORDER BY s.created_at DESC, s.id DESC LIMIT ?`,
-    )
+    .query(`SELECT s.* FROM dry_run_session s ${where} ORDER BY s.created_at DESC, s.id DESC LIMIT ?`)
     .all(...params) as DryRunSessionRow[];
   return rows.map((s) => getDryRunSessionDetail(s.id)!).filter(Boolean);
 }
@@ -316,7 +347,9 @@ function latestGroupCall(groupId: string): { id: string; cost_usd: number | null
 }
 
 function sessionCost(groupId: string): number | null {
-  const r = getDb().query("SELECT SUM(cost_usd) AS c FROM llm_call_log WHERE dry_run_group_id = ?").get(groupId) as { c: number | null };
+  const r = getDb().query("SELECT SUM(cost_usd) AS c FROM llm_call_log WHERE dry_run_group_id = ?").get(groupId) as {
+    c: number | null;
+  };
   return r.c;
 }
 
@@ -329,7 +362,10 @@ function sessionCost(groupId: string): number | null {
  * 세션의 *_output 열은 "최근 실행" 뷰이고 전체 이력은 dry_run_group_id로
  * llm_call_log에서 조회한다.
  */
-export async function executeDryRun(sessionId: string, opts: { user?: string | null } = {}): Promise<ExecuteDryRunResult> {
+export async function executeDryRun(
+  sessionId: string,
+  opts: { user?: string | null } = {},
+): Promise<ExecuteDryRunResult> {
   const s = sessionRow(sessionId);
   if (!s) return { ok: false, code: "not_found", reason: "드라이런 세션을 찾을 수 없습니다." };
   if (s.expires_at < nowIso()) {
@@ -337,7 +373,11 @@ export async function executeDryRun(sessionId: string, opts: { user?: string | n
     return { ok: false, code: "expired", reason: "세션 TTL이 만료되어 삭제되었습니다 — 새 세션을 만드세요." };
   }
   if (!s.override_system && !s.override_agent_key) {
-    return { ok: false, code: "no_override", reason: "오버라이드가 없는 실행은 base와 동일합니다 — 프롬프트 또는 에이전트 축을 오버라이드한 뒤 실행하세요." };
+    return {
+      ok: false,
+      code: "no_override",
+      reason: "오버라이드가 없는 실행은 base와 동일합니다 — 프롬프트 또는 에이전트 축을 오버라이드한 뒤 실행하세요.",
+    };
   }
   const check = dryRunnablePromptCheck(s.prompt_key);
   if (!check.ok) return { ok: false, code: "unknown_prompt", reason: check.reason };
@@ -352,9 +392,16 @@ export async function executeDryRun(sessionId: string, opts: { user?: string | n
 
   // base 다리 — 오버라이드 없음, 장부 플래그만.
   const baseRes = await completeOrFallback(
-    [{ role: "system", content: baseSystem }, { role: "user", content: userText }],
+    [
+      { role: "system", content: baseSystem },
+      { role: "user", content: userText },
+    ],
     fallbackText,
-    { agent: { key: check.agentKey, purpose: entry.purpose, promptHash: dryRunPromptHash(baseSystem) }, maxTokens: DRY_RUN_MAX_TOKENS, dryRun: { groupId } },
+    {
+      agent: { key: check.agentKey, purpose: entry.purpose, promptHash: dryRunPromptHash(baseSystem) },
+      maxTokens: DRY_RUN_MAX_TOKENS,
+      dryRun: { groupId },
+    },
   );
   const baseCall = latestGroupCall(groupId);
 
@@ -363,9 +410,20 @@ export async function executeDryRun(sessionId: string, opts: { user?: string | n
   const overrideDry: DryRunContext = { groupId, promptOverride: overrideSystem };
   if (s.override_agent_key) overrideDry.agentOverride = s.override_agent_key;
   const overrideRes = await completeOrFallback(
-    [{ role: "system", content: baseSystem }, { role: "user", content: userText }],
+    [
+      { role: "system", content: baseSystem },
+      { role: "user", content: userText },
+    ],
     fallbackText,
-    { agent: { key: s.override_agent_key ?? check.agentKey, purpose: entry.purpose, promptHash: dryRunPromptHash(overrideSystem) }, maxTokens: DRY_RUN_MAX_TOKENS, dryRun: overrideDry },
+    {
+      agent: {
+        key: s.override_agent_key ?? check.agentKey,
+        purpose: entry.purpose,
+        promptHash: dryRunPromptHash(overrideSystem),
+      },
+      maxTokens: DRY_RUN_MAX_TOKENS,
+      dryRun: overrideDry,
+    },
   );
   const overrideCall = latestGroupCall(groupId);
 
@@ -374,17 +432,41 @@ export async function executeDryRun(sessionId: string, opts: { user?: string | n
     `UPDATE dry_run_session SET base_output = ?, override_output = ?, base_output_source = ?, override_output_source = ?,
             base_run_call_id = ?, override_run_call_id = ?, cost_usd = ?, status = 'closed', finished_at = ?
      WHERE id = ?`,
-    [baseRes.text, overrideRes.text, baseRes.source, overrideRes.source,
-      baseCall?.id ?? null, overrideCall?.id ?? null, sessionCost(groupId), now, sessionId],
+    [
+      baseRes.text,
+      overrideRes.text,
+      baseRes.source,
+      overrideRes.source,
+      baseCall?.id ?? null,
+      overrideCall?.id ?? null,
+      sessionCost(groupId),
+      now,
+      sessionId,
+    ],
   );
   const callCost = (id: string | null) =>
-    id ? ((getDb().query("SELECT cost_usd FROM llm_call_log WHERE id = ?").get(id) as { cost_usd: number | null } | null)?.cost_usd ?? null) : null;
+    id
+      ? ((getDb().query("SELECT cost_usd FROM llm_call_log WHERE id = ?").get(id) as { cost_usd: number | null } | null)
+          ?.cost_usd ?? null)
+      : null;
   return {
     ok: true,
     result: {
       session: getDryRunSessionDetail(sessionId)!,
-      base: { text: baseRes.text, source: baseRes.source, provider: baseRes.provider, callId: baseCall?.id ?? null, costUsd: callCost(baseCall?.id ?? null) },
-      override: { text: overrideRes.text, source: overrideRes.source, provider: overrideRes.provider, callId: overrideCall?.id ?? null, costUsd: callCost(overrideCall?.id ?? null) },
+      base: {
+        text: baseRes.text,
+        source: baseRes.source,
+        provider: baseRes.provider,
+        callId: baseCall?.id ?? null,
+        costUsd: callCost(baseCall?.id ?? null),
+      },
+      override: {
+        text: overrideRes.text,
+        source: overrideRes.source,
+        provider: overrideRes.provider,
+        callId: overrideCall?.id ?? null,
+        costUsd: callCost(overrideCall?.id ?? null),
+      },
     },
   };
 }
@@ -409,7 +491,9 @@ export function recordPreference(sessionId: string, preference: string, note?: s
     return { ok: false, code: "not_executed", reason: "드라이런 실행 전에는 선호를 기록할 수 없습니다." };
   }
   getDb().run("UPDATE dry_run_session SET preference = ?, preference_note = ? WHERE id = ?", [
-    preference, note?.trim() || null, sessionId,
+    preference,
+    note?.trim() || null,
+    sessionId,
   ]);
   return { ok: true, session: sessionRow(sessionId)! };
 }
@@ -470,10 +554,13 @@ function diffSummary(base: string, override: string): DryRunExportPackage["diff"
   return { addedLines: added, removedLines: removed, changed: added + removed > 0 };
 }
 
-export function buildExportPackage(sessionId: string): { ok: true; pkg: DryRunExportPackage } | { ok: false; code: "not_found" | "not_executed"; reason: string } {
+export function buildExportPackage(
+  sessionId: string,
+): { ok: true; pkg: DryRunExportPackage } | { ok: false; code: "not_found" | "not_executed"; reason: string } {
   const d = getDryRunSessionDetail(sessionId);
   if (!d) return { ok: false, code: "not_found", reason: "드라이런 세션을 찾을 수 없습니다." };
-  if (d.base_output === null) return { ok: false, code: "not_executed", reason: "실행 이력이 없는 세션은 내보낼 수 없습니다." };
+  if (d.base_output === null)
+    return { ok: false, code: "not_executed", reason: "실행 이력이 없는 세션은 내보낼 수 없습니다." };
   const entry = (PM_CATALOG as Record<string, PmCatalogEntry | undefined>)[d.prompt_key];
   const effective = d.override_system ?? d.base_system;
   return {
@@ -632,7 +719,10 @@ export async function suggestDryRunImprovement(
     type: z.enum(["prompt_improvement", "agent_reassignment"]),
     improvedSystem: z.string().optional(),
     rationale: z.string().min(1),
-    candidateAgents: z.array(z.object({ key: z.string(), rationale: z.string() })).max(3).optional(),
+    candidateAgents: z
+      .array(z.object({ key: z.string(), rationale: z.string() }))
+      .max(3)
+      .optional(),
   });
   const suggestSystem = PROMPTS["pm.flow_suggest"].system;
   const payload = {
@@ -654,7 +744,9 @@ export async function suggestDryRunImprovement(
     temperature: 0,
   });
   if (r.source !== "llm") {
-    return unavailable(`제안 생성 불가 — LLM 미구성 또는 응답 검증 실패(${(r as { reason?: string }).reason ?? "unknown"}). 결정론 폴백으로 가짜 제안을 만들지 않습니다.`);
+    return unavailable(
+      `제안 생성 불가 — LLM 미구성 또는 응답 검증 실패(${(r as { reason?: string }).reason ?? "unknown"}). 결정론 폴백으로 가짜 제안을 만들지 않습니다.`,
+    );
   }
   // 재배정 후보는 로스터에 존재하는 키만 남긴다(관문과 동일 어휘).
   const candidates = (r.value.candidateAgents ?? []).filter((c) => AGENT_KEYS.has(c.key));

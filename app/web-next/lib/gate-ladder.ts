@@ -15,12 +15,26 @@
 import { getDb } from "../../../db/client.ts";
 import { latestGateDecisions, latestRouteDecision } from "./process-flow.ts";
 import { resolveTrack } from "./project-track.ts";
-import { gateSequenceBlocker, ladderFor, lastOpportunityGate, projectLadderSegment, gateState, type LadderTrack } from "./gate-sequence-view.ts";
+import {
+  gateSequenceBlocker,
+  ladderFor,
+  lastOpportunityGate,
+  projectLadderSegment,
+  gateState,
+  type LadderTrack,
+} from "./gate-sequence-view.ts";
 
 const OPPORTUNITY_GATES = new Set(["screening", "pre_fs", "target_screening"]);
 
-function latestList(entityType: "opportunity" | "project", id: string, strict?: boolean): Array<{ gate: string; decision: string | null }> {
-  return [...latestGateDecisions(entityType, id, { strict })].map(([gate, v]) => ({ gate, decision: v.decision as string | null }));
+function latestList(
+  entityType: "opportunity" | "project",
+  id: string,
+  strict?: boolean,
+): Array<{ gate: string; decision: string | null }> {
+  return [...latestGateDecisions(entityType, id, { strict })].map(([gate, v]) => ({
+    gate,
+    decision: v.decision as string | null,
+  }));
 }
 
 export interface LadderBlock {
@@ -31,7 +45,12 @@ export interface LadderBlock {
 }
 
 /** The missing predecessor GO for a GO at `gate`, or null when the gate is open. */
-export function ladderBlock(entityType: "opportunity" | "project", entityId: string, gate: string, opts: { strict?: boolean } = {}): LadderBlock | null {
+export function ladderBlock(
+  entityType: "opportunity" | "project",
+  entityId: string,
+  gate: string,
+  opts: { strict?: boolean } = {},
+): LadderBlock | null {
   if (entityType === "opportunity") {
     const track = (latestRouteDecision(entityId)?.track ?? null) as LadderTrack | null;
     const ladder = ladderFor(track).filter((g) => OPPORTUNITY_GATES.has(g));
@@ -43,10 +62,15 @@ export function ladderBlock(entityType: "opportunity" | "project", entityId: str
   const own = gateSequenceBlocker(projectLadderSegment(track), gate, latestList("project", entityId, opts.strict));
   if (own) return { blocker: own, blockerCarrier: "project" };
   if (gate === "fs") {
-    const src = (db.query("SELECT source_opportunity_id FROM md_project WHERE id = ?").get(entityId) as { source_opportunity_id: string | null } | null)?.source_opportunity_id;
+    const src = (
+      db.query("SELECT source_opportunity_id FROM md_project WHERE id = ?").get(entityId) as {
+        source_opportunity_id: string | null;
+      } | null
+    )?.source_opportunity_id;
     if (src) {
       const last = lastOpportunityGate(track);
-      if (gateState(latestList("opportunity", src), last) !== "go") return { blocker: last, blockerCarrier: "opportunity" };
+      if (gateState(latestList("opportunity", src), last) !== "go")
+        return { blocker: last, blockerCarrier: "opportunity" };
     }
   }
   return null;

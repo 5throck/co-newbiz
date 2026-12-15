@@ -62,9 +62,7 @@ export function FlowsView() {
   return (
     <main>
       <h1>{t("h1")}</h1>
-      <p className="mt-[0.15rem] mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
-        {t("intro")}
-      </p>
+      <p className="mt-[0.15rem] mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">{t("intro")}</p>
 
       {forbidden ? (
         // §10 상태 매트릭스 — 403(admin)은 재시도 버튼 없이 설계된 경계임을 명시한다.
@@ -82,7 +80,10 @@ export function FlowsView() {
               label={t("tabsLabel")}
             />
             {/* 드라이런 세션 목록 진입(§2.2) — NON_MENU 라우트, 두 탭 옆 텍스트 링크. */}
-            <Link href="/flows/dry-run" className="text-[length:var(--fs-caption)] text-[color:var(--accent)] underline">
+            <Link
+              href="/flows/dry-run"
+              className="text-[length:var(--fs-caption)] text-[color:var(--accent)] underline"
+            >
               {t("dryRunSessionsLink")}
             </Link>
           </div>

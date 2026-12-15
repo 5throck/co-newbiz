@@ -20,11 +20,7 @@ const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v)
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Parse provider-reported usage from a response (or stream event) body. Null when absent. */
-export function parseUsage(
-  provider: string,
-  model: string,
-  json: Record<string, unknown>,
-): LlmUsage | null {
+export function parseUsage(provider: string, model: string, json: Record<string, unknown>): LlmUsage | null {
   if (provider === "gemini") {
     const u = json.usageMetadata;
     if (!isObj(u)) return null;
@@ -150,10 +146,16 @@ function loadPricing(): Record<string, ModelPrice> {
 export function costUsd(usage: LlmUsage): number | null {
   const price = loadPricing()[usage.model];
   const needsCache = usage.cacheReadTokens > 0 || usage.cacheWriteTokens > 0;
-  if (!price || (usage.cacheReadTokens > 0 && price.cache_read === undefined) || (usage.cacheWriteTokens > 0 && price.cache_write === undefined)) {
+  if (
+    !price ||
+    (usage.cacheReadTokens > 0 && price.cache_read === undefined) ||
+    (usage.cacheWriteTokens > 0 && price.cache_write === undefined)
+  ) {
     if (!warnedModels.has(usage.model)) {
       warnedModels.add(usage.model);
-      console.warn(`llm cost: no ${needsCache ? "complete " : ""}price for model "${usage.model}" in config/llm-pricing.yaml; cost recorded as null`);
+      console.warn(
+        `llm cost: no ${needsCache ? "complete " : ""}price for model "${usage.model}" in config/llm-pricing.yaml; cost recorded as null`,
+      );
     }
     return null;
   }

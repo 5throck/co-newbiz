@@ -55,9 +55,16 @@ export function listClaimAcks(db: Db, entityType: AckEntityType, entityId: strin
        WHERE entity_type = ? AND entity_id = ? AND gate = ?
        ORDER BY acked_at ASC, id ASC`,
     )
-    .all(entityType, entityId, gate) as Array<{ claim: string; acked: number; note: string | null; acked_by: string; acked_at: string }>;
+    .all(entityType, entityId, gate) as Array<{
+    claim: string;
+    acked: number;
+    note: string | null;
+    acked_by: string;
+    acked_at: string;
+  }>;
   const latest = new Map<string, ClaimAck>();
-  for (const r of rows) latest.set(r.claim, { claim: r.claim, acked: r.acked === 1, note: r.note, by: r.acked_by, at: r.acked_at });
+  for (const r of rows)
+    latest.set(r.claim, { claim: r.claim, acked: r.acked === 1, note: r.note, by: r.acked_by, at: r.acked_at });
   return [...latest.values()];
 }
 
@@ -70,7 +77,17 @@ export function recordClaimAck(db: Db, input: RecordClaimAckInput): ClaimAck {
     db.run(
       `INSERT INTO review_claim_ack (id, entity_type, entity_id, gate, claim, acked, note, acked_by, acked_at)
        VALUES (?,?,?,?,?,?,?,?,?)`,
-      [id, input.entityType, input.entityId, input.gate, claim, input.acked ? 1 : 0, input.note?.trim() || null, input.by, at],
+      [
+        id,
+        input.entityType,
+        input.entityId,
+        input.gate,
+        claim,
+        input.acked ? 1 : 0,
+        input.note?.trim() || null,
+        input.by,
+        at,
+      ],
     );
     appendAudit(db, {
       actor: input.by,

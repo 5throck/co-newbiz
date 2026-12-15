@@ -23,18 +23,54 @@ export function markdownToHtml(md: string): string {
   const lines = escapeHtml(md ?? "").split(/\r?\n/);
   const out: string[] = [];
   let list: "ul" | "ol" | null = null;
-  const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  const closeList = () => {
+    if (list) {
+      out.push(`</${list}>`);
+      list = null;
+    }
+  };
   for (const raw of lines) {
     const line = raw.trimEnd();
     const heading = /^(#{1,6})\s+(.*)$/.exec(line);
     const ul = /^[-*]\s+(.*)$/.exec(line);
     const ol = /^\d+[.)]\s+(.*)$/.exec(line);
-    if (/^(---+|\*\*\*+)$/.test(line)) { closeList(); out.push("<hr>"); continue; }
-    if (heading) { closeList(); out.push(`<h${heading[1].length}>${inline(heading[2])}</h${heading[1].length}>`); continue; }
-    if (ul) { if (list !== "ul") { closeList(); out.push("<ul>"); list = "ul"; } out.push(`<li>${inline(ul[1])}</li>`); continue; }
-    if (ol) { if (list !== "ol") { closeList(); out.push("<ol>"); list = "ol"; } out.push(`<li>${inline(ol[1])}</li>`); continue; }
-    if (line.startsWith("&gt; ")) { closeList(); out.push(`<blockquote>${inline(line.slice(5))}</blockquote>`); continue; }
-    if (line.trim() === "") { closeList(); continue; }
+    if (/^(---+|\*\*\*+)$/.test(line)) {
+      closeList();
+      out.push("<hr>");
+      continue;
+    }
+    if (heading) {
+      closeList();
+      out.push(`<h${heading[1].length}>${inline(heading[2])}</h${heading[1].length}>`);
+      continue;
+    }
+    if (ul) {
+      if (list !== "ul") {
+        closeList();
+        out.push("<ul>");
+        list = "ul";
+      }
+      out.push(`<li>${inline(ul[1])}</li>`);
+      continue;
+    }
+    if (ol) {
+      if (list !== "ol") {
+        closeList();
+        out.push("<ol>");
+        list = "ol";
+      }
+      out.push(`<li>${inline(ol[1])}</li>`);
+      continue;
+    }
+    if (line.startsWith("&gt; ")) {
+      closeList();
+      out.push(`<blockquote>${inline(line.slice(5))}</blockquote>`);
+      continue;
+    }
+    if (line.trim() === "") {
+      closeList();
+      continue;
+    }
     closeList();
     out.push(`<p>${inline(line)}</p>`);
   }

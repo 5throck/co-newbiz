@@ -69,7 +69,12 @@ export interface FlowEntry {
   artifacts: string[];
 }
 
-export type NextActionType = "record_artifact" | "request_gate_decision" | "advance_stage" | "resolve_hold" | "await_countersign";
+export type NextActionType =
+  | "record_artifact"
+  | "request_gate_decision"
+  | "advance_stage"
+  | "resolve_hold"
+  | "await_countersign";
 export type NextActionReason =
   | { type: "artifact_missing"; stageId: string; stageName: string; done: number; total: number }
   | { type: "gate_pending"; gate: string; gateLabel: string; stageId: string }
@@ -88,7 +93,12 @@ export interface NextAction {
 }
 
 export interface DealOverview {
-  identity: { name: string; statusLabel: string | null; stage: { id: string; name: string } | null; terminated: boolean };
+  identity: {
+    name: string;
+    statusLabel: string | null;
+    stage: { id: string; name: string } | null;
+    terminated: boolean;
+  };
   currentStage: { id: string; name: string; objective: string } | null;
   /** Input/Output strip around the current stage (null side = none). */
   flow: { previous: FlowEntry | null; current: string | null; next: FlowEntry | null };
@@ -119,8 +129,7 @@ export const OPPORTUNITY_STATUS_LABEL: Record<string, string> = {
   dropped: "제외", // INTERIM-WORDING
 };
 
-const stageName = (id: string | null | undefined): string | null =>
-  STAGE_META.find((s) => s.id === id)?.name ?? null;
+const stageName = (id: string | null | undefined): string | null => STAGE_META.find((s) => s.id === id)?.name ?? null;
 
 /** Stage the deal sits at: process stage first, else the status convention (identified=S2 ...). */
 function resolveStage(opp: OverviewOpportunity, proc: OverviewProcess): string | null {
@@ -128,17 +137,25 @@ function resolveStage(opp: OverviewOpportunity, proc: OverviewProcess): string |
   // Engine reports every applicable stage complete: the deal sits at its last stage. The status
   // convention is only a fallback for a process that carries no stage list (it read "S4" for a
   // finished project, journey review H3).
-  const finished = !proc.terminated && !!proc.stages?.length && proc.stages.every((s) => s.status === "complete" || s.status === "skipped");
+  const finished =
+    !proc.terminated &&
+    !!proc.stages?.length &&
+    proc.stages.every((s) => s.status === "complete" || s.status === "skipped");
   if (finished) {
     const last = [...proc.stages!].reverse().find((s) => s.status === "complete");
     if (last) return last.id;
   }
-  return opp.status ? OPPORTUNITY_STATUS_STAGE[opp.status] ?? null : null;
+  return opp.status ? (OPPORTUNITY_STATUS_STAGE[opp.status] ?? null) : null;
 }
 
 /** Engine-reported journey complete (no current stage, nothing left). */
 function journeyFinished(proc: OverviewProcess): boolean {
-  return !proc.terminated && !proc.currentStage && !!proc.stages?.length && proc.stages.every((s) => s.status === "complete" || s.status === "skipped");
+  return (
+    !proc.terminated &&
+    !proc.currentStage &&
+    !!proc.stages?.length &&
+    proc.stages.every((s) => s.status === "complete" || s.status === "skipped")
+  );
 }
 
 /** An artifact is not done while a blocker names it (either text contains the other). */
@@ -157,7 +174,10 @@ function flowEntry(proc: OverviewProcess, id: string | null | undefined): FlowEn
   return { id, name, artifacts: artifacts.map(localizeRequirement) };
 }
 
-function heldAge(decidedAt: string | null | undefined, now: number): { heldSince: string | null; ageDays: number | null } {
+function heldAge(
+  decidedAt: string | null | undefined,
+  now: number,
+): { heldSince: string | null; ageDays: number | null } {
   if (!decidedAt || Number.isNaN(Date.parse(decidedAt))) return { heldSince: null, ageDays: null };
   return { heldSince: decidedAt, ageDays: ageInDays(decidedAt, now) };
 }
@@ -188,9 +208,13 @@ export function buildDealOverview(
   // Track-aware gate links (T-20261022-002): a brownfield pre_fs decision lives
   // on the S4 committee tab, greenfield on S5; unknown track keeps the S5 default.
   const carrier = proc.carrier ?? { type: "opportunity" as const, id: dealId };
-  const gateHref = (gate: string) => gateHoldHref({ entityType: carrier.type, entityId: carrier.id, gate, track: proc.track });
+  const gateHref = (gate: string) =>
+    gateHoldHref({ entityType: carrier.type, entityId: carrier.id, gate, track: proc.track });
 
-  const base = proc.requiredArtifacts.map((a) => ({ label: localizeRequirement(a), done: isArtifactDone(a, proc.blockers) }));
+  const base = proc.requiredArtifacts.map((a) => ({
+    label: localizeRequirement(a),
+    done: isArtifactDone(a, proc.blockers),
+  }));
   const firstOpen = base.findIndex((c) => !c.done);
   const completion: CompletionItem[] = base.map((c, i) => ({ ...c, isNext: i === firstOpen }));
   const completionCounts = { done: base.filter((c) => c.done).length, total: base.length };
@@ -206,7 +230,9 @@ export function buildDealOverview(
   }));
 
   const nextGateId = findNextGate(stageId, proc.track, gateStatus);
-  const nextGate = nextGateId ? { gate: nextGateId, gateLabel: GATE_LABEL_KEY[nextGateId] ?? nextGateId, href: gateHref(nextGateId) } : null;
+  const nextGate = nextGateId
+    ? { gate: nextGateId, gateLabel: GATE_LABEL_KEY[nextGateId] ?? nextGateId, href: gateHref(nextGateId) }
+    : null;
 
   let nextAction: NextAction | null = null;
   let statusText: string | null = null;
@@ -218,7 +244,19 @@ export function buildDealOverview(
     const hold = holdRows[0];
     const stageGate = meta.gateIds.find((g) => gateStatus[g] !== "go");
     if (hold) {
-      nextAction = { type: "resolve_hold", subject: hold.gateLabel, reason: { type: "hold", gate: hold.gate, gateLabel: hold.gateLabel, heldSince: hold.heldSince, ageDays: hold.ageDays }, href: hold.href, buttonTarget: hold.gateLabel };
+      nextAction = {
+        type: "resolve_hold",
+        subject: hold.gateLabel,
+        reason: {
+          type: "hold",
+          gate: hold.gate,
+          gateLabel: hold.gateLabel,
+          heldSince: hold.heldSince,
+          ageDays: hold.ageDays,
+        },
+        href: hold.href,
+        buttonTarget: hold.gateLabel,
+      };
     } else if (proc.carrierScopeFinished) {
       // Review 2026-10-22 (journey F2): the S1–S7 scope is done — the next action
       // is PROMOTION, not the S8 artifact checklist or the fs gate (both belong to
@@ -228,28 +266,78 @@ export function buildDealOverview(
       // firstOpen because the engine reports S8's own artifacts as missing for a
       // finished but un-promoted carrier.
       const handoffStage = proc.track === "brownfield" ? "S7" : "S5";
-      nextAction = { type: "advance_stage", subject: "프로젝트로 추진", reason: { type: "stage_complete", stageId, stageName: meta.name }, href: dealStageHref(dealId, handoffStage), buttonTarget: "프로젝트로 추진 (승격)" };
+      nextAction = {
+        type: "advance_stage",
+        subject: "프로젝트로 추진",
+        reason: { type: "stage_complete", stageId, stageName: meta.name },
+        href: dealStageHref(dealId, handoffStage),
+        buttonTarget: "프로젝트로 추진 (승격)",
+      };
     } else if (firstOpen >= 0) {
-      nextAction = { type: "record_artifact", subject: base[firstOpen]!.label, reason: { type: "artifact_missing", stageId, stageName: meta.name, done: completionCounts.done, total: completionCounts.total }, href: stageHref, buttonTarget: `${meta.id} ${meta.name}` };
+      nextAction = {
+        type: "record_artifact",
+        subject: base[firstOpen]!.label,
+        reason: {
+          type: "artifact_missing",
+          stageId,
+          stageName: meta.name,
+          done: completionCounts.done,
+          total: completionCounts.total,
+        },
+        href: stageHref,
+        buttonTarget: `${meta.id} ${meta.name}`,
+      };
     } else if (stageGate) {
       const label = GATE_LABEL_KEY[stageGate] ?? stageGate;
-      if (proc.awaitingCountersign?.includes(stageGate)) nextAction = { type: "await_countersign", subject: label, reason: { type: "awaiting_countersign", gate: stageGate, gateLabel: label, stageId }, href: gateHref(stageGate), buttonTarget: label };
-      else nextAction = { type: "request_gate_decision", subject: label, reason: { type: "gate_pending", gate: stageGate, gateLabel: label, stageId }, href: gateHref(stageGate), buttonTarget: label };
+      if (proc.awaitingCountersign?.includes(stageGate))
+        nextAction = {
+          type: "await_countersign",
+          subject: label,
+          reason: { type: "awaiting_countersign", gate: stageGate, gateLabel: label, stageId },
+          href: gateHref(stageGate),
+          buttonTarget: label,
+        };
+      else
+        nextAction = {
+          type: "request_gate_decision",
+          subject: label,
+          reason: { type: "gate_pending", gate: stageGate, gateLabel: label, stageId },
+          href: gateHref(stageGate),
+          buttonTarget: label,
+        };
     } else {
       const target = flowEntry(proc, nextId);
-      nextAction = { type: "advance_stage", subject: target?.name ?? meta.name, reason: { type: "stage_complete", stageId, stageName: meta.name }, href: target ? dealStageHref(dealId, target.id) : stageHref, buttonTarget: target ? `${target.id} ${target.name}` : `${meta.id} ${meta.name}` };
+      nextAction = {
+        type: "advance_stage",
+        subject: target?.name ?? meta.name,
+        reason: { type: "stage_complete", stageId, stageName: meta.name },
+        href: target ? dealStageHref(dealId, target.id) : stageHref,
+        buttonTarget: target ? `${target.id} ${target.name}` : `${meta.id} ${meta.name}`,
+      };
     }
   }
 
   // Facts. A value recorded in a later stage than the current one is "pending", not "missing".
   const seq = meta?.sequence ?? 0;
-  const pendingBefore = (from: StageMetaId): StageMetaId | undefined => (seq > 0 && seq < STAGE_META.find((s) => s.id === from)!.sequence ? from : undefined);
-  const scoreFact = (key: "attractiveness" | "synergy", v: number | null, recordedAt: StageMetaId, note: string | null): KeyFact => {
+  const pendingBefore = (from: StageMetaId): StageMetaId | undefined =>
+    seq > 0 && seq < STAGE_META.find((s) => s.id === from)!.sequence ? from : undefined;
+  const scoreFact = (
+    key: "attractiveness" | "synergy",
+    v: number | null,
+    recordedAt: StageMetaId,
+    note: string | null,
+  ): KeyFact => {
     const shown = displayOrNotRecorded(v);
     if (!shown.empty) return { key, value: shown, note, state: "value" };
     const from = pendingBefore(recordedAt);
     return from
-      ? { key, value: { text: FACT_PENDING_NOTE, empty: true }, note: null, state: "pending", applicableFromStage: from }
+      ? {
+          key,
+          value: { text: FACT_PENDING_NOTE, empty: true },
+          note: null,
+          state: "pending",
+          applicableFromStage: from,
+        }
       : { key, value: shown, note: null, state: "missing", href: dealStageHref(dealId, recordedAt) };
   };
   const synergyConfirmed = !!opp.synergy_score_confirmed_at;
@@ -258,28 +346,59 @@ export function buildDealOverview(
   const trackFromStage = pendingBefore("S4");
   const facts: KeyFact[] = [
     scoreFact("attractiveness", opp.attractiveness_score, "S2", null),
-    scoreFact("synergy", opp.synergy_score, "S3", opp.synergy_score != null && !synergyConfirmed ? SYNERGY_UNCONFIRMED_NOTE : null),
+    scoreFact(
+      "synergy",
+      opp.synergy_score,
+      "S3",
+      opp.synergy_score != null && !synergyConfirmed ? SYNERGY_UNCONFIRMED_NOTE : null,
+    ),
     !trackShown.empty
       ? { key: "track", value: trackShown, note: null, state: "value" }
       : trackFromStage
-        ? { key: "track", value: { text: FACT_PENDING_NOTE, empty: true }, note: null, state: "pending", applicableFromStage: trackFromStage }
+        ? {
+            key: "track",
+            value: { text: FACT_PENDING_NOTE, empty: true },
+            note: null,
+            state: "pending",
+            applicableFromStage: trackFromStage,
+          }
         : { key: "track", value: trackShown, note: null, state: "missing", href: dealStageHref(dealId, "S4") },
   ];
   if (nextGate) {
     const decided = gateStatus[nextGate.gate];
-    facts.push(decided
-      ? { key: "gate", value: { text: `${nextGate.gateLabel} · ${DECISION_LABEL_KEY[decided] ?? decided}`, empty: false }, note: null, state: "value", href: nextGate.href }
-      : { key: "gate", value: { text: nextGate.gateLabel, empty: false }, note: FACT_NONE_NOTE, state: "none", href: nextGate.href });
+    facts.push(
+      decided
+        ? {
+            key: "gate",
+            value: { text: `${nextGate.gateLabel} · ${DECISION_LABEL_KEY[decided] ?? decided}`, empty: false },
+            note: null,
+            state: "value",
+            href: nextGate.href,
+          }
+        : {
+            key: "gate",
+            value: { text: nextGate.gateLabel, empty: false },
+            note: FACT_NONE_NOTE,
+            state: "none",
+            href: nextGate.href,
+          },
+    );
   }
   if (proc.projectId && proc.projectId !== dealId) {
-    facts.push({ key: "project", value: { text: proc.projectName ?? PROJECT_FACT_FALLBACK, empty: false }, note: null, state: "value", href: `/deals/${encodeURIComponent(proc.projectId)}` });
+    facts.push({
+      key: "project",
+      value: { text: proc.projectName ?? PROJECT_FACT_FALLBACK, empty: false },
+      note: null,
+      state: "value",
+      href: `/deals/${encodeURIComponent(proc.projectId)}`,
+    });
   }
 
   const name = proc.projectName?.trim() || opp.name?.trim() || "";
   return {
     identity: {
       name: name || displayOrNotRecorded(null).text,
-      statusLabel: opp.status ? OPPORTUNITY_STATUS_LABEL[opp.status] ?? null : null,
+      statusLabel: opp.status ? (OPPORTUNITY_STATUS_LABEL[opp.status] ?? null) : null,
       stage: meta ? { id: meta.id, name: meta.name } : null,
       terminated: !!proc.terminated,
     },

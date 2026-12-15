@@ -6,7 +6,17 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 
-export function StatusPage({ title, children, onRetry, detail }: { title: string; children: ReactNode; onRetry?: () => void; detail?: string }) {
+export function StatusPage({
+  title,
+  children,
+  onRetry,
+  detail,
+}: {
+  title: string;
+  children: ReactNode;
+  onRetry?: () => void;
+  detail?: string;
+}) {
   const tc = useTranslations("common");
   const sp = useTranslations("components.statusPage");
   const router = useRouter();
@@ -16,10 +26,16 @@ export function StatusPage({ title, children, onRetry, detail }: { title: string
       <p className="status-page-text">{children}</p>
       <div className="page-header-actions">
         {onRetry && (
-          <button type="button" className="btn-primary" onClick={onRetry}>{tc("retry")}</button>
+          <button type="button" className="btn-primary" onClick={onRetry}>
+            {tc("retry")}
+          </button>
         )}
-        <Link href="/deals" className={onRetry ? "btn-ghost" : "btn-primary"}>{tc("goToDealBoard")}</Link>
-        <button type="button" className="btn-ghost" onClick={() => router.back()}>{tc("backToPrevious")}</button>
+        <Link href="/deals" className={onRetry ? "btn-ghost" : "btn-primary"}>
+          {tc("goToDealBoard")}
+        </Link>
+        <button type="button" className="btn-ghost" onClick={() => router.back()}>
+          {tc("backToPrevious")}
+        </button>
       </div>
       {detail && (
         <details className="status-page-detail">

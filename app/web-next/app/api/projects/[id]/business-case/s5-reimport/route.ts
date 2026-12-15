@@ -8,14 +8,21 @@ import { currentPrincipal } from "../../../../../../lib/mcp/principal-context.ts
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { fail, forbidden, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
-import { applyS5Reimport, previewS5Reimport, S5ReimportError } from "../../../../../../../../db/repositories/s5-cost-import.ts";
+import {
+  applyS5Reimport,
+  previewS5Reimport,
+  S5ReimportError,
+} from "../../../../../../../../db/repositories/s5-cost-import.ts";
 
 async function guard(request: Request, params: Promise<{ id: string }>) {
   const auth = authenticate(request);
   if (!auth.ok) return { response: auth.response };
   const ctx = auth.auth;
-  if (currentPrincipal()) return { response: forbidden("human_only", "Only a human can re-import the S5 investment plan (boundary #2).") };
-  const denied = requireBusinessActor(ctx, "write", { viewerMessage: "S5 investment-plan re-import requires the analyst role or higher." });
+  if (currentPrincipal())
+    return { response: forbidden("human_only", "Only a human can re-import the S5 investment plan (boundary #2).") };
+  const denied = requireBusinessActor(ctx, "write", {
+    viewerMessage: "S5 investment-plan re-import requires the analyst role or higher.",
+  });
   if (denied) return { response: denied };
   const { id } = await params;
   if (!visibleProject(ctx, id)) return { response: notFound() };

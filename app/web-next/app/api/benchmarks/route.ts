@@ -17,11 +17,26 @@ export async function GET(request: Request) {
 
   const clauses: string[] = [];
   const args: unknown[] = [];
-  if (dealType) { clauses.push("deal_type = ?"); args.push(dealType); }
-  if (industry) { clauses.push("industry LIKE ?"); args.push(`%${industry}%`); }
-  if (region) { clauses.push("region LIKE ?"); args.push(`%${region}%`); }
-  if (year) { clauses.push("deal_year = ?"); args.push(Number(year)); }
-  if (q) { clauses.push("(title LIKE ? OR summary_ko LIKE ?)"); args.push(`%${q}%`, `%${q}%`); }
+  if (dealType) {
+    clauses.push("deal_type = ?");
+    args.push(dealType);
+  }
+  if (industry) {
+    clauses.push("industry LIKE ?");
+    args.push(`%${industry}%`);
+  }
+  if (region) {
+    clauses.push("region LIKE ?");
+    args.push(`%${region}%`);
+  }
+  if (year) {
+    clauses.push("deal_year = ?");
+    args.push(Number(year));
+  }
+  if (q) {
+    clauses.push("(title LIKE ? OR summary_ko LIKE ?)");
+    args.push(`%${q}%`, `%${q}%`);
+  }
 
   const rows = getDb()
     .query(

@@ -3,11 +3,16 @@
 import { S8_PART_VIEW, type S8Part } from "../../lib/business-goals-view.ts";
 import { useTranslations } from "next-intl";
 
-export function S8PartHeader({ part }: { part: S8Part }) {const t = useTranslations("stages.s8.partHeader");
+export function S8PartHeader({ part }: { part: S8Part }) {
+  const t = useTranslations("stages.s8.partHeader");
   const v = S8_PART_VIEW[part];
   return (
     <header className="mb-3" aria-label={t("p1Area", { p1: v.title })}>
-      <div className="section-toolbar"><span className="section-title"><h2>{v.title}</h2></span></div>
+      <div className="section-toolbar">
+        <span className="section-title">
+          <h2>{v.title}</h2>
+        </span>
+      </div>
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{v.purpose}</p>
     </header>
   );

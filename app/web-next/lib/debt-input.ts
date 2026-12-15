@@ -15,8 +15,14 @@ export const debtCreateSchema = z.object({
   principal: z.number().int("principal must be an integer (KRW millions)").positive(),
   rate_type: z.enum(["fixed", "floating"]).optional(),
   rate: z.number().gt(0, "rate is a percent and must be > 0").lte(100, "rate is a percent and must be <= 100"),
-  maturity: optText(40).refine((v) => !v || parseTenorYears(v, "1900-01-01T00:00:00Z") !== null, "maturity must be a tenor (5년, 5y) or a date (YYYY-MM)"),
-  amortization: optText(60).refine((v) => !v || parseAmortization(v) !== null, "amortization must be annuity | equal_principal | bullet (or a Korean synonym)"),
+  maturity: optText(40).refine(
+    (v) => !v || parseTenorYears(v, "1900-01-01T00:00:00Z") !== null,
+    "maturity must be a tenor (5년, 5y) or a date (YYYY-MM)",
+  ),
+  amortization: optText(60).refine(
+    (v) => !v || parseAmortization(v) !== null,
+    "amortization must be annuity | equal_principal | bullet (or a Korean synonym)",
+  ),
   covenant_json: optText(DEBT_COVENANT_JSON_MAX),
   security: optText(200),
   seniority: optText(100),

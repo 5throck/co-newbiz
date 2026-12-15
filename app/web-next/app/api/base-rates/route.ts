@@ -22,8 +22,10 @@ export async function GET(request: Request) {
     const classes = listReferenceClasses(db);
     return ok({ reference_classes: classes }, 200, { count: classes.length });
   }
-  if (!key.trim() || key.length > 200) return badRequest("invalid_request", "reference_class_key must be 1-200 characters.");
-  if (metric !== null && (!metric.trim() || metric.length > 200)) return badRequest("invalid_request", "metric must be 1-200 characters.");
+  if (!key.trim() || key.length > 200)
+    return badRequest("invalid_request", "reference_class_key must be 1-200 characters.");
+  if (metric !== null && (!metric.trim() || metric.length > 200))
+    return badRequest("invalid_request", "metric must be 1-200 characters.");
   const result = lookupBaseRates(db, key, metric);
   return ok(result, 200, { count: result.status === "available" ? result.rows.length : 0 });
 }

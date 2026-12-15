@@ -24,9 +24,14 @@ export async function POST(request: Request) {
   if (ctx.role !== "admin") {
     return forbidden("admin_required", "Interpretations are recorded by the governance administrator.");
   }
-  const body = (await request.json().catch(() => null)) as
-    | { governance_doc_id?: string; clause_ref?: string; question?: string; answer?: string; supersedes?: string; published?: boolean }
-    | null;
+  const body = (await request.json().catch(() => null)) as {
+    governance_doc_id?: string;
+    clause_ref?: string;
+    question?: string;
+    answer?: string;
+    supersedes?: string;
+    published?: boolean;
+  } | null;
   if (!body?.governance_doc_id || !body?.clause_ref?.trim() || !body?.question?.trim() || !body?.answer?.trim()) {
     return badRequest("invalid_request", "governance_doc_id, clause_ref, question and answer are required.");
   }
@@ -42,7 +47,12 @@ export async function POST(request: Request) {
       supersedes: body.supersedes ?? null,
       published: body.published ?? true,
     });
-    appendAudit(getDb(), { actor: ctx.userId, action: "interpretation_record", target: id, now: new Date().toISOString() });
+    appendAudit(getDb(), {
+      actor: ctx.userId,
+      action: "interpretation_record",
+      target: id,
+      now: new Date().toISOString(),
+    });
     return ok({ id }, 201);
   } catch (err) {
     return fail(409, "interpretation_conflict", err instanceof Error ? err.message : "Interpretation rejected.");

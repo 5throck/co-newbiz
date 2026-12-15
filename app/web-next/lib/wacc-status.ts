@@ -30,6 +30,9 @@ export function waccStatusView(projectId: string, db: Database = getDb()): WaccS
     missing: c.missing,
     subject: c.subject,
     scope: c.scope.kind,
-    warnings: c.wacc_value !== null && c.hurdle_value !== null && c.wacc_value >= c.hurdle_value ? ["wacc_not_below_hurdle"] : [],
+    warnings:
+      c.wacc_value !== null && c.hurdle_value !== null && c.wacc_value >= c.hurdle_value
+        ? ["wacc_not_below_hurdle"]
+        : [],
   };
 }

@@ -220,7 +220,7 @@ describe("§13.5 detail drawer (modal-panel precedent, not a drawer element)", (
 
   test("payload is a read-only collapsible JSON viewer (pre + code, never an input)", () => {
     expect(DRAWER).toMatch(/<details className="mt-3">/);
-    expect(DRAWER).toMatch(/<pre className="[^"]*overflow-auto/);
+    expect(DRAWER).toMatch(/<pre\s+className="[^"]*overflow-auto/);
     expect(DRAWER).toMatch(/JSON\.stringify\(detail\.payload, null, 2\)/);
     expect(DRAWER).not.toMatch(/<textarea|contentEditable/);
     expect(koOf("admin.ops.payloadSummary")).toContain("JSON");
@@ -251,14 +251,14 @@ describe("§13.7 test send dialog", () => {
   test("channel select covers in_app/email/webhook; target is a user select or a webhook channel key", () => {
     expect(TEST_DIALOG).toMatch(/const TEST_CHANNELS = \["in_app", "email", "webhook"\]/);
     expect(TEST_DIALOG).toMatch(/channel === "webhook" \? \(/);
-    expect(TEST_DIALOG).toMatch(/api\.get<AdminUser\[\]>\("\/api\/admin\/users"\)/);
+    expect(TEST_DIALOG).toMatch(/api\s*\.get<AdminUser\[\]>\("\/api\/admin\/users"\)/);
     expect(TEST_DIALOG).toMatch(/u\.status === "active"/);
     expect(TEST_DIALOG).toMatch(/t\("testTargetWebhookHint"\)/);
   });
 
   test("posts {channel, target} and renders the notification id + next-tick note on success", () => {
     expect(TEST_DIALOG).toMatch(
-      /api\.post<\{ notification_id: string; channel: string; target_masked: string \}>\("\/api\/admin\/notifications\/test"/,
+      /api\s*\.post<\{ notification_id: string; channel: string; target_masked: string \}>\s*\(\s*"\/api\/admin\/notifications\/test"/,
     );
     expect(TEST_DIALOG).toMatch(/t\("testSuccessId"\)/);
     expect(TEST_DIALOG).toMatch(/\{queued\.notification_id\}/);

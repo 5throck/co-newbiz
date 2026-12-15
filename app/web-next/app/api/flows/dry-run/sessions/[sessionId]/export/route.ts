@@ -13,7 +13,9 @@ import { route } from "../../../../../../../lib/route.ts";
 export const POST = route(async (request: Request, ctx: { params: Promise<{ sessionId: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const guard = requireBusinessActor(auth.auth, "write", { viewerMessage: "Proposal-package export requires the analyst role or higher." });
+  const guard = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "Proposal-package export requires the analyst role or higher.",
+  });
   if (guard) return guard;
 
   const { sessionId } = await ctx.params;
@@ -23,7 +25,12 @@ export const POST = route(async (request: Request, ctx: { params: Promise<{ sess
     return unprocessable(r.code, r.reason);
   }
   const markdown = renderExportMarkdown(r.pkg);
-  appendAudit(getDb(), { actor: auth.auth.userId, action: "dry_run.session.export", target: sessionId, now: new Date().toISOString() });
+  appendAudit(getDb(), {
+    actor: auth.auth.userId,
+    action: "dry_run.session.export",
+    target: sessionId,
+    now: new Date().toISOString(),
+  });
   return ok(
     {
       filename: `dry-run-proposal-${sessionId}.md`,

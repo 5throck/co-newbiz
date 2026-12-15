@@ -26,13 +26,20 @@ interface CalibrateItem {
 function runOne(item: CalibrateItem): Promise<{ ok: boolean; output: string }> {
   return new Promise((resolvePromise) => {
     const args = [
-      "scripts/co-newbiz/newbiz.ts", "calibrate",
-      "--from-industry", item.from_industry_id,
-      "--to-industry", item.to_industry_id,
-      "--from-series", item.from_series_id,
-      "--to-series", item.to_series_id,
-      "--from", item.period_from,
-      "--to", item.period_to,
+      "scripts/co-newbiz/newbiz.ts",
+      "calibrate",
+      "--from-industry",
+      item.from_industry_id,
+      "--to-industry",
+      item.to_industry_id,
+      "--from-series",
+      item.from_series_id,
+      "--to-series",
+      item.to_series_id,
+      "--from",
+      item.period_from,
+      "--to",
+      item.period_to,
     ];
     if (item.evidence_ref) args.push("--evidence-ref", item.evidence_ref);
     const proc = spawn("bun", args, {
@@ -51,7 +58,8 @@ function runOne(item: CalibrateItem): Promise<{ ok: boolean; output: string }> {
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Statistical calibration requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return forbidden("role_required", "Statistical calibration requires the analyst role or higher.");
   const { id } = await params;
   const project = visibleProject(auth.auth, id);
   if (!project) return notFound();
@@ -76,7 +84,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     : [...new Map(boundPairs.concat(linkPairs).map((p) => [`${p.from}->${p.to}`, p])).values()];
 
   if (pairs.length === 0) {
-    return badRequest("no_pairs", "No industry pairs to calibrate — register industry bindings or value-chain links first.");
+    return badRequest(
+      "no_pairs",
+      "No industry pairs to calibrate — register industry bindings or value-chain links first.",
+    );
   }
   if (!body?.items?.length) {
     return badRequest(
@@ -87,8 +98,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const results: Array<{ pair: string; ok: boolean; output: string }> = [];
   for (const item of body.items) {
-    if (!item.from_industry_id || !item.to_industry_id || !item.from_series_id || !item.to_series_id || !item.period_from || !item.period_to) {
-      return badRequest("invalid_item", "Each item in items must include from_industry_id, to_industry_id, from_series_id, to_series_id, period_from, and period_to.");
+    if (
+      !item.from_industry_id ||
+      !item.to_industry_id ||
+      !item.from_series_id ||
+      !item.to_series_id ||
+      !item.period_from ||
+      !item.period_to
+    ) {
+      return badRequest(
+        "invalid_item",
+        "Each item in items must include from_industry_id, to_industry_id, from_series_id, to_series_id, period_from, and period_to.",
+      );
     }
     const r = await runOne(item);
     results.push({ pair: `${item.from_industry_id}→${item.to_industry_id}`, ok: r.ok, output: r.output });

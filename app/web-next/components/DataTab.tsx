@@ -63,7 +63,9 @@ export function DataTab() {
       return;
     }
     api
-      .get<ObservationRow[]>(`/api/series/${encodeURIComponent(selected)}/observations${allRevisions ? "?all_revisions=1" : ""}`)
+      .get<ObservationRow[]>(
+        `/api/series/${encodeURIComponent(selected)}/observations${allRevisions ? "?all_revisions=1" : ""}`,
+      )
       .then((res) => setObservations(res.data))
       .catch(() => setObservations([]));
   }, [selected, allRevisions]);
@@ -115,49 +117,56 @@ export function DataTab() {
         ) : series.length === 0 ? (
           <p className="text-[color:var(--muted-fg)] italic">데이터 없음 — 검색어와 일치하는 시계열이 없습니다.</p>
         ) : (
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+          // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
           <div className="table-scroll mt-2 mb-6" role="region" aria-label="데이터 표 (가로 스크롤)" tabIndex={0}>
-          <table className="data-table table-fixed-pct tmin-48">
-            <ColGroup widths={SERIES_COL_PCT} />
-            <caption className="sr-only">시계열 목록</caption>
-            <thead>
-              <tr>
-                <th scope="col">시계열 ID</th>
-                <th scope="col">단위</th>
-                <th scope="col">출처</th>
-                <th scope="col">관측치 수</th>
-                <th scope="col">기간</th>
-                <th scope="col">수집 현황</th>
-              </tr>
-            </thead>
-            <tbody>
-              {series.map((s) => (
-                <tr key={s.series_id} className={selected === s.series_id ? "row-selected" : undefined}>
-                  <td className="cell-truncate">
-                    <button type="button" className="border-0 bg-transparent p-0 text-[color:var(--accent)] underline cursor-pointer" onClick={() => setSelected(s.series_id)}>
-                      {s.series_id}
-                    </button>
-                  </td>
-                  <td>{s.unit_id}</td>
-                  <td>{s.source_id}</td>
-                  <td>{s.observation_count}</td>
-                  <td>
-                    {s.min_period_id} ~ {s.max_period_id}
-                  </td>
-                  <td>
-                    {s.stale ? (
-                      <span className="status-chip status-amber">
-                        <span aria-hidden="true">■</span> 갱신 지연 ({s.days_since_fetch === null ? "수집 이력 없음" : `${s.days_since_fetch}일 경과`})
-                      </span>
-                    ) : (
-                      <span className="status-chip status-green">
-                        <span aria-hidden="true">●</span> 수집 {s.days_since_fetch}일 전
-                      </span>
-                    )}
-                  </td>
+            <table className="data-table table-fixed-pct tmin-48">
+              <ColGroup widths={SERIES_COL_PCT} />
+              <caption className="sr-only">시계열 목록</caption>
+              <thead>
+                <tr>
+                  <th scope="col">시계열 ID</th>
+                  <th scope="col">단위</th>
+                  <th scope="col">출처</th>
+                  <th scope="col">관측치 수</th>
+                  <th scope="col">기간</th>
+                  <th scope="col">수집 현황</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {series.map((s) => (
+                  <tr key={s.series_id} className={selected === s.series_id ? "row-selected" : undefined}>
+                    <td className="cell-truncate">
+                      <button
+                        type="button"
+                        className="border-0 bg-transparent p-0 text-[color:var(--accent)] underline cursor-pointer"
+                        onClick={() => setSelected(s.series_id)}
+                      >
+                        {s.series_id}
+                      </button>
+                    </td>
+                    <td>{s.unit_id}</td>
+                    <td>{s.source_id}</td>
+                    <td>{s.observation_count}</td>
+                    <td>
+                      {s.min_period_id} ~ {s.max_period_id}
+                    </td>
+                    <td>
+                      {s.stale ? (
+                        <span className="status-chip status-amber">
+                          <span aria-hidden="true">■</span> 갱신 지연 (
+                          {s.days_since_fetch === null ? "수집 이력 없음" : `${s.days_since_fetch}일 경과`})
+                        </span>
+                      ) : (
+                        <span className="status-chip status-green">
+                          <span aria-hidden="true">●</span> 수집 {s.days_since_fetch}일 전
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </section>
@@ -168,11 +177,7 @@ export function DataTab() {
             {selected} 관측치{allRevisions ? " (전체 수정본)" : " (최신 수정본)"}
           </h2>
           <label className="mb-2 inline-flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={allRevisions}
-              onChange={(e) => setAllRevisions(e.target.checked)}
-            />
+            <input type="checkbox" checked={allRevisions} onChange={(e) => setAllRevisions(e.target.checked)} />
             전체 수정본 표시 (all_revisions=1)
           </label>
           {observations === null ? (
@@ -199,7 +204,9 @@ export function DataTab() {
                     <tr key={`${o.period_id}-${o.revision_no}`}>
                       <td>{o.period_id}</td>
                       <td>
-                        <SourceTooltip provenance={{ source: o.source_id, as_of: o.fetched_at }}>{o.value}</SourceTooltip>
+                        <SourceTooltip provenance={{ source: o.source_id, as_of: o.fetched_at }}>
+                          {o.value}
+                        </SourceTooltip>
                       </td>
                       <td>{o.unit_id}</td>
                       <td>{o.source_id}</td>

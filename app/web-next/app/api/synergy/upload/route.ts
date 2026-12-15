@@ -18,13 +18,16 @@ const EXTRACTOR = join(process.cwd(), "..", "..", "python", "extract_upload_text
 export async function POST(request: Request) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  const denied = requireBusinessActor(auth.auth, "write", { viewerMessage: "File uploads require the analyst role or higher." });
+  const denied = requireBusinessActor(auth.auth, "write", {
+    viewerMessage: "File uploads require the analyst role or higher.",
+  });
   if (denied) return denied;
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return badRequest("invalid_request", "file (multipart) is required.");
-  if (file.size === 0 || file.size > MAX_SIZE) return badRequest("invalid_request", "File must be larger than 0 bytes and at most 20MB.");
+  if (file.size === 0 || file.size > MAX_SIZE)
+    return badRequest("invalid_request", "File must be larger than 0 bytes and at most 20MB.");
 
   const safeName = file.name.replace(/[^\w.\-가-힣 ]/g, "_").slice(0, 120);
   const stored = `${ulid()}-${safeName}`;
@@ -37,7 +40,11 @@ export async function POST(request: Request) {
   let extractError: string | null = null;
   try {
     if (existsSync(EXTRACTOR)) {
-      const out = execFileSync("python", [EXTRACTOR, savedPath], { encoding: "utf-8", timeout: 30_000, maxBuffer: 10 * 1024 * 1024 });
+      const out = execFileSync("python", [EXTRACTOR, savedPath], {
+        encoding: "utf-8",
+        timeout: 30_000,
+        maxBuffer: 10 * 1024 * 1024,
+      });
       if (out && out.trim().length > 0) {
         writeFileSync(`${savedPath}.txt`, out, "utf-8");
         extracted = true;
@@ -51,7 +58,12 @@ export async function POST(request: Request) {
     extractError = `텍스트 추출 실패: ${err instanceof Error ? err.message : String(err)}`;
   }
 
-  appendAudit(getDb(), { actor: auth.auth.userId, action: "synergy_upload.create", target: stored, now: new Date().toISOString() });
+  appendAudit(getDb(), {
+    actor: auth.auth.userId,
+    action: "synergy_upload.create",
+    target: stored,
+    now: new Date().toISOString(),
+  });
   return ok(
     { stored_as: stored, original_name: file.name, size: file.size, extracted, extract_error: extractError },
     201,

@@ -29,7 +29,11 @@ import { PORTFOLIO_TRANSITIONS } from "../../../../../lib/process-flow.ts";
 import { currentReviewCycle, isValidReviewCycle } from "../../../../../lib/portfolio.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
-import { captureReviewSnapshot, recordHumanFinalForStageArtifacts, recordHumanFinalReview } from "../../../../../lib/review/human-final.ts";
+import {
+  captureReviewSnapshot,
+  recordHumanFinalForStageArtifacts,
+  recordHumanFinalReview,
+} from "../../../../../lib/review/human-final.ts";
 
 /** The decider of record is ALWAYS the human role (design boundary #2). */
 const DECIDED_BY = "venture-portfolio-ic";
@@ -55,28 +59,42 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "Recording portfolio transition decisions requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return forbidden("role_required", "Recording portfolio transition decisions requires the analyst role or higher.");
   const { id } = await params;
   const project = visibleProject(ctx, id);
   if (!project) return notFound();
 
   const body = (await request.json().catch(() => null)) as {
-    decision?: string; rationale?: string; learning_capture?: string;
-    review_cycle?: string; run_id?: string;
+    decision?: string;
+    rationale?: string;
+    learning_capture?: string;
+    review_cycle?: string;
+    run_id?: string;
   } | null;
 
   // 5-vocabulary — the TypeScript mirror of the 0071 CHECK.
   const decision = body?.decision;
   if (!decision || !PORTFOLIO_TRANSITIONS.includes(decision as (typeof PORTFOLIO_TRANSITIONS)[number])) {
-    return badRequest("invalid_request", `decision must be one of: ${PORTFOLIO_TRANSITIONS.join(" | ")} (the S12 five-term vocabulary, flow.spec v2.0.0).`);
+    return badRequest(
+      "invalid_request",
+      `decision must be one of: ${PORTFOLIO_TRANSITIONS.join(" | ")} (the S12 five-term vocabulary, flow.spec v2.0.0).`,
+    );
   }
   // A kill is a governed decision, not a silent starve — rationale AND, for
   // kills, the learning capture are both mandatory.
   const rationale = (body?.rationale ?? "").trim();
-  if (!rationale) return badRequest("invalid_request", "rationale is required — a transition decision cannot be recorded without a basis.");
+  if (!rationale)
+    return badRequest(
+      "invalid_request",
+      "rationale is required — a transition decision cannot be recorded without a basis.",
+    );
   const learningCapture = (body?.learning_capture ?? "").trim();
   if (decision === KILL_DECISION && !learningCapture) {
-    return badRequest("invalid_request", "A kill_with_learning_captured decision requires learning_capture — lessons must be recovered into the playbook (ADR-0101 §2).");
+    return badRequest(
+      "invalid_request",
+      "A kill_with_learning_captured decision requires learning_capture — lessons must be recovered into the playbook (ADR-0101 §2).",
+    );
   }
   // ADR-0151 — criteria 3-5 decisions require their dedicated record column
   // (applies from the 2026-10-02 migration date; pre-migration ledger rows
@@ -108,15 +126,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // alongside the pinned decided_by human role (ADR-0101 §1).
   let runId = (body?.run_id ?? "").trim();
   if (runId) {
-    const run = db.query("SELECT id, project_id FROM run WHERE id = ?").get(runId) as { id: string; project_id: string } | undefined;
+    const run = db.query("SELECT id, project_id FROM run WHERE id = ?").get(runId) as
+      | { id: string; project_id: string }
+      | undefined;
     if (!run) return badRequest("invalid_request", "The given run_id does not exist.");
     if (run.project_id !== id) return badRequest("invalid_request", "The given run_id is not a run of this project.");
   } else {
     runId = ulid();
-    db.run(
-      "INSERT INTO run (id, project_id, label, input_hash, created_by, created_at) VALUES (?,?,?,?,?,?)",
-      [runId, id, "venture-portfolio-ic 전환 결정 기록", "recorder", ctx.userId, now],
-    );
+    db.run("INSERT INTO run (id, project_id, label, input_hash, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+      runId,
+      id,
+      "venture-portfolio-ic 전환 결정 기록",
+      "recorder",
+      ctx.userId,
+      now,
+    ]);
   }
 
   const rowId = ulid();
@@ -127,11 +151,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       `INSERT INTO venture_transition_decision
          (id, run_id, project_id, review_cycle, decision, decided_by, decided_at, rationale, learning_capture, tranche_condition, core_handoff, divest_plan, created_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [rowId, runId, id, cycle, decision, DECIDED_BY, now, rationale, learningCapture || null,
+      [
+        rowId,
+        runId,
+        id,
+        cycle,
+        decision,
+        DECIDED_BY,
+        now,
+        rationale,
+        learningCapture || null,
         recordColumn === "tranche_condition" ? recordValue : null,
         recordColumn === "core_handoff" ? recordValue : null,
         recordColumn === "divest_plan" ? recordValue : null,
-        now],
+        now,
+      ],
     );
     logDataAccess(db, {
       userId: ctx.userId,

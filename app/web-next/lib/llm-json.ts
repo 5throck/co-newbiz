@@ -68,7 +68,8 @@ function salvageArray(text: string, open: number): { items: JsonItem[]; invalid:
       if (end === -1) return { items, invalid, closed: false }; // cut off inside this object
       try {
         const v = JSON.parse(text.slice(i, end + 1));
-        if (v && typeof v === "object" && !Array.isArray(v)) items.push(v as JsonItem); else invalid++;
+        if (v && typeof v === "object" && !Array.isArray(v)) items.push(v as JsonItem);
+        else invalid++;
       } catch {
         // A malformed item can swallow the items after it in the brace match; resume at the next element start
         // (an "{" right after "," or "[") so the following valid items are still recovered.
@@ -94,7 +95,11 @@ function salvageArray(text: string, open: number): { items: JsonItem[]; invalid:
  */
 export function extractJsonArrays(raw: string, keys: string[]): ExtractedArrays {
   const text = stripFences(String(raw ?? "")).trim();
-  const out: ExtractedArrays = { arrays: Object.fromEntries(keys.map((k) => [k, [] as JsonItem[]])), category: "ok", invalidItems: 0 };
+  const out: ExtractedArrays = {
+    arrays: Object.fromEntries(keys.map((k) => [k, [] as JsonItem[]])),
+    category: "ok",
+    invalidItems: 0,
+  };
   if (!text) return { ...out, category: "empty" };
 
   // 1) A fully parseable JSON value somewhere in the text (prose before it is skipped).
@@ -103,7 +108,10 @@ export function extractJsonArrays(raw: string, keys: string[]): ExtractedArrays 
     if (idx < 0) break;
     const start = from + idx;
     const end = matchingClose(text, start);
-    if (end === -1) { from = start + 1; continue; } // unbalanced (truncated): look inside for balanced candidates
+    if (end === -1) {
+      from = start + 1;
+      continue;
+    } // unbalanced (truncated): look inside for balanced candidates
     let found = false;
     try {
       const v = JSON.parse(text.slice(start, end + 1)) as unknown;
@@ -117,10 +125,15 @@ export function extractJsonArrays(raw: string, keys: string[]): ExtractedArrays 
       } else if (v && typeof v === "object") {
         for (const k of keys) {
           const arr = (v as Record<string, unknown>)[k];
-          if (Array.isArray(arr)) { found = true; out.invalidItems += collectItems(arr, out.arrays[k]); }
+          if (Array.isArray(arr)) {
+            found = true;
+            out.invalidItems += collectItems(arr, out.arrays[k]);
+          }
         }
       }
-    } catch { /* not JSON: skip this span */ }
+    } catch {
+      /* not JSON: skip this span */
+    }
     if (found) {
       const total = keys.reduce((n, k) => n + out.arrays[k].length, 0);
       return { ...out, category: total === 0 && out.invalidItems === 0 ? "empty" : "ok" };
@@ -169,7 +182,11 @@ export type LlmCall = (messages: LlmMessage[], maxTokens: number) => Promise<Llm
 
 export type FailureCategory = "truncated" | "invalid_json" | "empty" | "call_failed" | "timeout";
 export const FAILURE_LABEL: Record<FailureCategory, string> = {
-  truncated: "응답 잘림", invalid_json: "형식 오류", empty: "빈 응답", call_failed: "호출 실패", timeout: "시간 초과",
+  truncated: "응답 잘림",
+  invalid_json: "형식 오류",
+  empty: "빈 응답",
+  call_failed: "호출 실패",
+  timeout: "시간 초과",
 };
 
 export interface BatchResult<R> {
@@ -204,7 +221,9 @@ export const STRICT_JSON_REMINDER =
 
 /** Redacted one-line diagnostic: length, finish reason, first 200 characters with whitespace collapsed. */
 export function redactedDiagnostic(label: string, category: string, res: LlmCallResult): string {
-  const head = String(res.text ?? "").replace(/\s+/g, " ").slice(0, 200);
+  const head = String(res.text ?? "")
+    .replace(/\s+/g, " ")
+    .slice(0, 200);
   return `[${label}] ${category} len=${(res.text ?? "").length} finish=${res.finishReason ?? "n/a"} head=${JSON.stringify(head)}`;
 }
 
@@ -221,7 +240,10 @@ export async function runJsonBatches<R>(opts: RunBatchesOptions<R>): Promise<Bat
   const emptyArrays = () => Object.fromEntries(opts.arrayKeys.map((k) => [k, [] as JsonItem[]]));
   const key0 = opts.arrayKeys[0];
 
-  const attempt = async (rows: R[], retry: boolean): Promise<{ arrays: Record<string, JsonItem[]>; failure: FailureCategory | null }> => {
+  const attempt = async (
+    rows: R[],
+    retry: boolean,
+  ): Promise<{ arrays: Record<string, JsonItem[]>; failure: FailureCategory | null }> => {
     const res = await opts.call(opts.buildMessages(rows, retry), opts.maxTokens);
     if (!res.ok) {
       log(redactedDiagnostic(opts.label, res.reason ?? "call_failed", res));
@@ -243,7 +265,10 @@ export async function runJsonBatches<R>(opts: RunBatchesOptions<R>): Promise<Bat
 
   const runOne = async (bi: number) => {
     const rows = opts.batches[bi];
-    if (now() > deadline) { results[bi] = { index: bi, rows, arrays: emptyArrays(), failure: "timeout", attempts: 0 }; return; }
+    if (now() > deadline) {
+      results[bi] = { index: bi, rows, arrays: emptyArrays(), failure: "timeout", attempts: 0 };
+      return;
+    }
     const first = await attempt(rows, false);
     const arrays = first.arrays;
     let failure = first.failure;
@@ -265,13 +290,25 @@ export async function runJsonBatches<R>(opts: RunBatchesOptions<R>): Promise<Bat
 
   const conc = Math.max(1, opts.concurrency ?? 2);
   let next = 0;
-  await Promise.all(Array.from({ length: Math.min(conc, opts.batches.length) }, async () => {
-    for (;;) {
-      const bi = next++;
-      if (bi >= opts.batches.length) return;
-      try { await runOne(bi); } catch { results[bi] = { index: bi, rows: opts.batches[bi], arrays: emptyArrays(), failure: "call_failed", attempts: 1 }; }
-    }
-  }));
+  await Promise.all(
+    Array.from({ length: Math.min(conc, opts.batches.length) }, async () => {
+      for (;;) {
+        const bi = next++;
+        if (bi >= opts.batches.length) return;
+        try {
+          await runOne(bi);
+        } catch {
+          results[bi] = {
+            index: bi,
+            rows: opts.batches[bi],
+            arrays: emptyArrays(),
+            failure: "call_failed",
+            attempts: 1,
+          };
+        }
+      }
+    }),
+  );
   return results;
 }
 

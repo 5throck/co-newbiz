@@ -4527,7 +4527,7 @@ form.grid { grid-template-columns: minmax(0, 1fr); }
 .row-menu-item { width: 100%; background: none; border: 0; text-align: left; cursor: pointer; font-family: inherit; }
 .row-menu-item:disabled { opacity: 0.45; cursor: not-allowed; }
 .row-menu-item-danger { color: var(--red-fg); }
-.row-menu-sep { height: 1px; margin: var(--space-1, 0.25rem) 0; background: var(--border); }
+.row-menu-sep { height: 1px; margin: var(--space-1, 0.25rem) 0; background: var(--border); border: 0; }
 .row-menu-trigger { min-width: 2rem; justify-content: center; }
 @media (max-width: 640px) { /* design-token-exempt: breakpoint (custom properties invalid in query conditions) */
   .group-card { width: 100%; }
