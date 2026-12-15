@@ -538,12 +538,13 @@ function ragSummary(db: Database, projectId: string): string {
   const view = readRagView(db, projectId);
   const rows = Object.entries(view.dimensions);
   if (rows.length === 0) return "RAG 제안: 없음 (미산정)";
-  const lines = rows.map(
-    ([dim, r]) => `- ${dim}: ${r!.grade}${r!.rationale ? ` — ${r!.rationale.slice(0, 120)}` : ""}`,
+  const lines = rows.flatMap(([dim, r]) =>
+    r ? [`- ${dim}: ${r.grade}${r.rationale ? ` — ${r.rationale.slice(0, 120)}` : ""}`] : [],
   );
+  const overall = view.overall;
   lines.push(
-    view.status === "graded"
-      ? `- 종합: ${view.overall!.grade}`
+    view.status === "graded" && overall
+      ? `- 종합: ${overall.grade}`
       : `- 종합: 미산정 — 미평가 차원 ${view.missing_dimensions.join(", ")} (색상 없음)`,
   );
   return `${lines.join("\n")} (AI 제안 — 승인 아님)`;

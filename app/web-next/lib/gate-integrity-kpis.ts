@@ -216,7 +216,6 @@ export function buildGateIntegrityKpis(
       });
     }
   };
-  let rep: ReturnType<typeof buildShadowReport> | null = null;
   const g12ByFamily: Record<string, { cleanDays: number; decisions: number; wouldBlocks14d: number }> = {};
 
   section("G1", "GO/HOLD/KILL mix", false, [], [NEED.snapshot, NEED.aiColumn], () => {
@@ -334,7 +333,14 @@ export function buildGateIntegrityKpis(
         }
         k[a.kind ?? "other"] = (k[a.kind ?? "other"] ?? 0) + 1;
         total += 1;
-        if (a.reason) (reasonUse.get(a.reason) ?? reasonUse.set(a.reason, new Set()).get(a.reason)!).add(r.id);
+        if (a.reason) {
+          let used = reasonUse.get(a.reason);
+          if (!used) {
+            used = new Set();
+            reasonUse.set(a.reason, used);
+          }
+          used.add(r.id);
+        }
       }
     }
     const reused = [...reasonUse.values()].filter((s) => s.size > 5).length;
@@ -421,7 +427,7 @@ export function buildGateIntegrityKpis(
     },
   );
   section("G6", "would_block counts (shadow)", true, [...GATE_INTEGRITY_FAMILIES], [], () => {
-    rep = buildShadowReport(db as never, { from: o.from, to: o.to, now });
+    const report = buildShadowReport(db as never, { from: o.from, to: o.to, now });
     const weekOf = (day: string) => {
       const t = Date.parse(`${day}T00:00:00Z`);
       const dow = (new Date(t).getUTCDay() + 6) % 7;
@@ -429,7 +435,7 @@ export function buildGateIntegrityKpis(
     };
     const byFam: Record<string, Record<string, Record<string, number>>> = {};
     let total = 0;
-    for (const r of rep!.rows) {
+    for (const r of report.rows) {
       if (r.kind !== "would_block") continue;
       const w = weekOf(r.day);
       let fam = byFam[r.family];
@@ -587,7 +593,7 @@ export function buildGateIntegrityKpis(
     const expired = ws.filter((w) => (w.status === "active" || w.status === "expired") && w.expires_at <= now);
     const horizon = new Date(Date.parse(now) + 14 * DAY).toISOString();
     const expiring = active.filter((w) => w.expires_at <= horizon).length;
-    const ages = active.map((w) => (Date.parse(now) - Date.parse(w.approved_at!)) / DAY);
+    const ages = active.flatMap((w) => (w.approved_at ? [(Date.parse(now) - Date.parse(w.approved_at)) / DAY] : []));
     const over90 = ages.filter((a) => a > 90).length;
     const conc: Record<string, number> = {};
     for (const w of ws) conc[w.clause_ref] = (conc[w.clause_ref] ?? 0) + 1;
@@ -639,9 +645,9 @@ export function buildGateIntegrityKpis(
       )?.applied_at ?? now;
     const legacy = unconf.filter((r) => r.assessed_at < mig).length;
     const over14 = unconf.filter((r) => Date.parse(now) - Date.parse(r.assessed_at) > 14 * DAY).length;
-    const lat = mand
-      .filter((r) => r.na_confirmed_at)
-      .map((r) => (Date.parse(r.na_confirmed_at!) - Date.parse(r.assessed_at)) / DAY);
+    const lat = mand.flatMap((r) =>
+      r.na_confirmed_at ? [(Date.parse(r.na_confirmed_at) - Date.parse(r.assessed_at)) / DAY] : [],
+    );
     add({
       id: "G10",
       name: "na confirmation latency and backlog",

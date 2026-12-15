@@ -160,7 +160,7 @@ export function s3SnapshotOf(row: CapabilityGapRow): S3Snapshot {
  */
 export function isStale(row: CapabilityGapRow): boolean {
   const a = row.attainability;
-  if (!a || !a.basisHash) return false;
+  if (!a?.basisHash) return false;
   return !basisMatches(a.basisHash, row);
 }
 
@@ -271,7 +271,7 @@ export function applyRegisterLinkage(
   const trimmed: string[] = [];
   const out = rows.map((r) => {
     const a = r.attainability;
-    if (!a || !a.basisHash) return r;
+    if (!a?.basisHash) return r;
     if (basisMatches(a.basisHash, r)) {
       // Lazy v1 -> v2 re-stamp: the row is unchanged, so only the stamp format moves.
       const restamped = a.basisHash.startsWith("v1:")

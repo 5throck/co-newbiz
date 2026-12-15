@@ -21,6 +21,7 @@ import { appendAudit } from "../../../db/lib/access-control.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
 import {
   HISTORY_CAP,
+  emptyAttainability,
   normalizeAttainability,
   type CapabilityAttainability,
   type CapabilityGapRow,
@@ -37,7 +38,7 @@ import {
   type AttainabilityRowView,
   type AttainabilitySummary,
 } from "./capability-attainability.ts";
-import { basisMatches, capabilityRowHash, s3SnapshotOf, sha256Hex } from "./capability-linkage.ts";
+import { basisMatches, s3SnapshotOf, sha256Hex } from "./capability-linkage.ts";
 import { detectCriteriaReconcile, type EvalCriterion, type ReconcilePlan } from "./brownfield-eval-criteria.ts";
 
 export const BF_SURFACE = "S7";
@@ -88,10 +89,10 @@ export function parseStored(json: string): StoredJudgement {
     const raw = JSON.parse(json) as { resolution?: unknown; attainability?: unknown };
     return {
       resolution: RESOLUTIONS.includes(raw.resolution as GapResolution) ? (raw.resolution as GapResolution) : null,
-      attainability: normalizeAttainability(raw.attainability) ?? normalizeAttainability({})!,
+      attainability: normalizeAttainability(raw.attainability) ?? emptyAttainability(),
     };
   } catch {
-    return { resolution: null, attainability: normalizeAttainability({})! };
+    return { resolution: null, attainability: emptyAttainability() };
   }
 }
 
@@ -322,7 +323,8 @@ export function buildTargetView(db: Database, target: TargetScope): TargetJudgem
   const rows: TargetJudgementRowView[] = pseudo.map((p) => {
     const s = ctx.stored.get(p.id);
     const j = s ? parseStored(s.judgement_json) : null;
-    const s3Row = ctx.s3Rows.find((r) => r.id === p.id)!;
+    const s3Row = ctx.s3Rows.find((r) => r.id === p.id);
+    if (!s3Row) throw new Error(`pseudo row ${p.id} has no S3 source row`);
     const reasons = staleReasons(s3Row, j, s?.eval_basis_hash ?? null, ctx.evalHashByRow.get(p.id) ?? "");
     const v = rowView(p);
     const crit = ctx.criterionByRow.get(p.id) ?? null;
@@ -435,7 +437,8 @@ export function saveTargetJudgements(
     const res = applyAttainabilityPatches(pseudoRows(ctx), split.patches, actor);
     if (!res.ok) return { ok: false as const, error: res.error };
     for (const id of res.changedIds) {
-      const row = res.rows.find((r) => r.id === id)!;
+      const row = res.rows.find((r) => r.id === id);
+      if (!row) throw new Error(`changed capability row ${id} missing from patch result`);
       const crit = ctx.criterionByRow.get(id) ?? null;
       const currentEval = ctx.evalHashByRow.get(id) ?? evalStateHash(null);
       const seenEval = split.evalTokens.get(id);
@@ -447,7 +450,7 @@ export function saveTargetJudgements(
         if (existing) db.run("DELETE FROM brownfield_target_capability_judgement WHERE id = ?", [existing.id]);
         continue;
       }
-      const body = serialize({ resolution, attainability: attainability ?? normalizeAttainability({})! });
+      const body = serialize({ resolution, attainability: attainability ?? emptyAttainability() });
       if (existing) {
         db.run(
           "UPDATE brownfield_target_capability_judgement SET judgement_json = ?, eval_basis_hash = ?, criterion_id = ?, updated_by = ?, updated_at = ? WHERE id = ?",
@@ -487,7 +490,8 @@ export function confirmTargetJudgements(
     const res = confirmAttainability(pseudoRows(ctx), rowIds, userId, audit.at);
     if (!res.ok) return { ok: false as const, error: res.error };
     for (const id of res.confirmedIds) {
-      const row = res.rows.find((r) => r.id === id)!;
+      const row = res.rows.find((r) => r.id === id);
+      if (!row) throw new Error(`confirmed capability row ${id} missing from confirm result`);
       const existing = ctx.stored.get(id);
       if (!existing || !row.attainability) continue;
       const body = serialize({ resolution: row.resolution ?? null, attainability: row.attainability });
@@ -536,7 +540,7 @@ export function copyLegacyJudgementsToTarget(
       }
       out.push({ rowId: r.id, capability: r.capability, outcome: "copied" });
       if (!opts.apply) continue;
-      const a = normalizeAttainability(r.attainability ?? {})!;
+      const a = normalizeAttainability(r.attainability ?? {}) ?? emptyAttainability();
       const body = serialize({
         resolution: r.resolution ?? null,
         attainability: { ...a, confirmedBy: null, confirmedAt: null },

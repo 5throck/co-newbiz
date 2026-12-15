@@ -570,7 +570,8 @@ export function reconcileCriteria(
     const rowById = new Map(rows.map((r) => [r.id, r]));
     const plan = detectCriteriaReconcile(opportunityId, db);
     for (const m of plan.missing) {
-      const r = rowById.get(m.rowId)!;
+      const r = rowById.get(m.rowId);
+      if (!r) throw new Error(`reconcile plan row ${m.rowId} missing from parsed register`);
       insertCriterion(db, {
         opportunity_id: opportunityId,
         category: "technical",

@@ -136,6 +136,13 @@ function sessionRow(id: string): DryRunSessionRow | null {
   return (getDb().query("SELECT * FROM dry_run_session WHERE id = ?").get(id) ?? null) as DryRunSessionRow | null;
 }
 
+/** Read back a session row written earlier in the request; a missing row is an invariant failure. */
+function requireSessionRow(id: string): DryRunSessionRow {
+  const row = sessionRow(id);
+  if (!row) throw new Error(`dry-run session ${id} missing`);
+  return row;
+}
+
 export interface CreateDryRunSessionInput {
   promptKey: string;
   overrideSystem?: string | null;
@@ -194,7 +201,11 @@ export function createDryRunSession(input: CreateDryRunSessionInput): CreateDryR
       expires,
     ],
   );
-  return { ok: true, session: sessionRow(id)!, estimate: estimateDryRunCost(check.agentKey, check.entry.purpose) };
+  return {
+    ok: true,
+    session: requireSessionRow(id),
+    estimate: estimateDryRunCost(check.agentKey, check.entry.purpose),
+  };
 }
 
 /** TTL 소거(§6.8) — expires_at 이 지난 세션 행 삭제. 런 장부(llm_call_log)의
@@ -250,7 +261,11 @@ function buildRunSnapshots(s: DryRunSessionRow): DryRunRunSnapshot[] {
   for (const r of rows) {
     const b = isBase(r);
     if (b && !prevBase) runs.push({ base: null, override: null, at: r.created_at });
-    const run = runs[runs.length - 1] ?? (runs.push({ base: null, override: null, at: r.created_at }), runs[0]);
+    let run = runs[runs.length - 1];
+    if (!run) {
+      run = { base: null, override: null, at: r.created_at };
+      runs.push(run);
+    }
     if (b) run.base = r;
     else run.override = r;
     prevBase = b;
@@ -285,6 +300,12 @@ export interface DryRunSessionDetail extends DryRunSessionRow {
   ledger: { runs: number; llmCalls: number; costUsd: number | null; lastRunAt: string | null };
 }
 
+function requireSessionRowDetail(id: string): DryRunSessionDetail {
+  const detail = getDryRunSessionDetail(id);
+  if (!detail) throw new Error(`dry-run session ${id} has no detail`);
+  return detail;
+}
+
 export function getDryRunSessionDetail(id: string): DryRunSessionDetail | null {
   const s = sessionRow(id);
   if (!s) return null;
@@ -313,7 +334,10 @@ export function listDryRunSessions(opts: { createdBy?: string | null; limit?: nu
   const rows = getDb()
     .query(`SELECT s.* FROM dry_run_session s ${where} ORDER BY s.created_at DESC, s.id DESC LIMIT ?`)
     .all(...params) as DryRunSessionRow[];
-  return rows.map((s) => getDryRunSessionDetail(s.id)!).filter(Boolean);
+  return rows.flatMap((s) => {
+    const detail = getDryRunSessionDetail(s.id);
+    return detail ? [detail] : [];
+  });
 }
 
 // ── 실행(§6.6 (2)) ───────────────────────────────────────────────────────────
@@ -452,7 +476,7 @@ export async function executeDryRun(
   return {
     ok: true,
     result: {
-      session: getDryRunSessionDetail(sessionId)!,
+      session: requireSessionRowDetail(sessionId),
       base: {
         text: baseRes.text,
         source: baseRes.source,
@@ -495,7 +519,7 @@ export function recordPreference(sessionId: string, preference: string, note?: s
     note?.trim() || null,
     sessionId,
   ]);
-  return { ok: true, session: sessionRow(sessionId)! };
+  return { ok: true, session: requireSessionRow(sessionId) };
 }
 
 // ── 제안 패키지(§6.6 (4)) ────────────────────────────────────────────────────

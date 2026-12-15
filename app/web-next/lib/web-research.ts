@@ -212,9 +212,9 @@ const braveProvider: SearchProvider = {
       const json = (await res.json()) as {
         web?: { results?: Array<{ title?: string; url?: string; description?: string }> };
       };
-      const sources = (json.web?.results ?? [])
-        .filter((r) => r.url)
-        .map((r) => ({ title: r.title ?? r.url!, url: r.url!, snippet: (r.description ?? "").slice(0, 400) }));
+      const sources = (json.web?.results ?? []).flatMap((r) =>
+        r.url ? [{ title: r.title ?? r.url, url: r.url, snippet: (r.description ?? "").slice(0, 400) }] : [],
+      );
       return { sources, status: sources.length ? "ok" : "empty" };
     } catch (err) {
       console.error("brave search failed:", err instanceof Error ? err.message : err);
@@ -240,9 +240,9 @@ const serperProvider: SearchProvider = {
       });
       if (!res.ok) return { sources: [], status: failFor(res.status), http: res.status };
       const json = (await res.json()) as { organic?: Array<{ title?: string; link?: string; snippet?: string }> };
-      const sources = (json.organic ?? [])
-        .filter((r) => r.link)
-        .map((r) => ({ title: r.title ?? r.link!, url: r.link!, snippet: (r.snippet ?? "").slice(0, 400) }));
+      const sources = (json.organic ?? []).flatMap((r) =>
+        r.link ? [{ title: r.title ?? r.link, url: r.link, snippet: (r.snippet ?? "").slice(0, 400) }] : [],
+      );
       return { sources, status: sources.length ? "ok" : "empty" };
     } catch (err) {
       console.error("serper search failed:", err instanceof Error ? err.message : err);
@@ -267,15 +267,17 @@ export function isPlaywrightProviderEnabled(): boolean {
 
 // Headless Chrome is heavy: never run two browsers at once (the holding check calls the chain per row).
 let playwrightQueue: Promise<unknown> = Promise.resolve();
+function playwrightSearchMany(queries: string[], maxResults: number) {
+  const run = playwrightQueue.then(() => playwrightSearchDetailed(queries, maxResults));
+  playwrightQueue = run.catch(() => undefined);
+  return run;
+}
+
 const playwrightProvider: SearchProvider = {
   name: "playwright",
   unavailable: () => (isPlaywrightProviderEnabled() ? null : "disabled"),
-  search: (query, maxResults) => playwrightProvider.searchMany!([query], maxResults),
-  searchMany(queries, maxResults) {
-    const run = playwrightQueue.then(() => playwrightSearchDetailed(queries, maxResults));
-    playwrightQueue = run.catch(() => undefined);
-    return run;
-  },
+  search: (query, maxResults) => playwrightSearchMany([query], maxResults),
+  searchMany: playwrightSearchMany,
 };
 
 /** Chain order: Tavily → Brave → Serper → DuckDuckGo, then (opt-in per call) Playwright headless. */
@@ -314,9 +316,9 @@ async function tavilySearchDetailed(query: string, opts: { maxResults?: number }
       return { sources: [], quotaExceeded: res.status === 432, httpStatus: res.status };
     }
     const json = (await res.json()) as { results?: Array<{ title?: string; url?: string; content?: string }> };
-    const sources = (json.results ?? [])
-      .filter((r) => r.url)
-      .map((r) => ({ title: r.title ?? r.url!, url: r.url!, snippet: (r.content ?? "").slice(0, 400) }));
+    const sources = (json.results ?? []).flatMap((r) =>
+      r.url ? [{ title: r.title ?? r.url, url: r.url, snippet: (r.content ?? "").slice(0, 400) }] : [],
+    );
     return { sources, quotaExceeded: false };
   } catch (err) {
     console.error("tavily search failed:", err instanceof Error ? err.message : err);
@@ -525,8 +527,8 @@ export async function researchSourcesDetailed(
       providers.push({ name: p.name, status: off });
       continue;
     }
-    if (isProviderCircuitOpen(p.name)) {
-      const c = circuits.get(p.name)!;
+    const c = circuits.get(p.name);
+    if (c && isProviderCircuitOpen(p.name)) {
       providers.push({
         name: p.name,
         status: c.status,

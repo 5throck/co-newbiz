@@ -231,8 +231,7 @@ export function simulateInvestment(input: SimulationInput): SimulationResults {
     yCap = years(),
     yMan = years(),
     yStaff = years();
-  const cTotal: number[] = [],
-    cCap: number[] = [],
+  const cCap: number[] = [],
     cMan: number[] = [],
     cStaff: number[] = [],
     cPre: number[] = [];

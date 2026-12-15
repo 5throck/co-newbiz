@@ -61,11 +61,11 @@ function constituentRollupsOf(
     // judgement and the S9 tab does not render it — rolling it up as pending would hang
     // the lens item forever (2026-10-22 live-use report: greenfield T3 on hdd-03, N in
     // the overlay). Same doctrine sentence as below the import: out of scope = absent.
-    const present = TECHNICAL_ITEM_CONSTITUENTS[k].filter((id) => {
+    const statuses = TECHNICAL_ITEM_CONSTITUENTS[k].flatMap((id) => {
       const it = index.get(id);
-      return it !== undefined && it.judgeable !== false;
+      return it !== undefined && it.judgeable !== false ? [it.status] : [];
     });
-    out[k] = rollupConstituentStatuses(present.map((id) => index.get(id)!.status));
+    out[k] = rollupConstituentStatuses(statuses);
   }
   return out;
 }

@@ -302,7 +302,7 @@ interface TargetCtx {
 /** Start-time classification (design section 10.8): a candidate without a company-master or DART link is skipped at once. */
 export function classifyStartTarget(db: Database, oppId: string, targetId: string): "ok" | "not_dart" | "no_company" {
   const t = loadTarget(db, oppId, targetId);
-  if (!t || !t.company_id || !t.company_name_ko) return "no_company";
+  if (!t?.company_id || !t.company_name_ko) return "no_company";
   return t.corp_code ? "ok" : "not_dart";
 }
 

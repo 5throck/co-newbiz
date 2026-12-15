@@ -17,7 +17,7 @@ import {
   revokeKillOverride,
 } from "../../../db/repositories/kill-override.repository.ts";
 import { authenticate, requireBusinessActor } from "./auth.ts";
-import { badRequest, fail, forbidden, notFound, ok } from "./envelope.ts";
+import { fail, forbidden, notFound, ok } from "./envelope.ts";
 import {
   grantFailure,
   humanSessionDenied,

@@ -180,7 +180,7 @@ interface Rule {
    * loop pauses instead of burning the iteration cap.
    */
   signature?(ctx: RuleCtx): string;
-  run?(ctx: RuleCtx): Promise<RuleOutcome | void>;
+  run?(ctx: RuleCtx): Promise<RuleOutcome | undefined>;
 }
 
 /** A promotion inside the loop re-points the run to a NEW project segment. */
@@ -357,6 +357,7 @@ const PROJECT_RULES: Rule[] = [
     signature: ({ entity }) => `${count("SELECT COUNT(*) c FROM business_case_model WHERE project_id = ?", entity.id)}`,
     run: async ({ entity, actor }) => {
       await generateBusinessCases(entity.id, { actor, source: "system" });
+      return undefined;
     },
   },
   {
@@ -373,6 +374,7 @@ const PROJECT_RULES: Rule[] = [
       `${count("SELECT COUNT(*) c FROM project_checklist_item_custom WHERE project_id = ? AND target_id IS NULL", entity.id)}`,
     run: async ({ entity, actor }) => {
       await tailorDdChecklist(entity.id, { actor, source: "system" });
+      return undefined;
     },
   },
   {

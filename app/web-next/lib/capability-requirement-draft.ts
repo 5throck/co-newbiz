@@ -112,6 +112,7 @@ export function buildNewRowsMessages(
       role: "user",
       content:
         `아래 근거 블록(시너지 영역·S2 스케치·S1 요인)을 채우는 데 필요한데 아래 기존 목록에 없는 역량을 newRows로 제안하세요(최대 ${MAX_NEW_ROWS}개, requiredNote에 근거 블록의 영역명·항목을 인용, 기존 역량 중복 금지). 각 새 행에 source(${(ctx.sourceKinds ?? ["synergy_area"]).join("|")} 중 근거가 된 블록)를 적습니다. 각 새 행은 necessity와 requiredLevel을 반드시 함께 채웁니다(근거가 뒷받침하지 않는 칸만 비움). ${NECESSITY_PROMPT} ${JSON_ONLY}\n` +
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: single-quoted literal example of the output JSON placeholder, not a template
         'JSON: {"newRows":[{"capability":"역량명","source":"${(ctx.sourceKinds ?? ["synergy_area"])[0]}","requiredNote":"시너지 영역 X에서 도출 — 사유","necessity":"essential|partial_essential|optional","necessityScopeNote":"","requiredLevel":"필요 수준","basis":{"necessity":"왜","requiredLevel":"왜"}}]}\n\n' +
         `기회명: ${ctx.oppName} / 시장: ${ctx.marketScope ?? "미정"}\n\n${sourcesBlock(ctx)}\n\n[기존 필요 역량]\n${names}` +
         (retry ? STRICT_JSON_REMINDER : ""),

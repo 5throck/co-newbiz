@@ -103,7 +103,6 @@ export function scrubStaffingText(v: unknown, cap: number): string {
   );
 }
 
-const isFiniteNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const intOrNull = (v: unknown): number | null => {
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? Math.round(n) : null;

@@ -148,7 +148,7 @@ export function disclosureEvidenceLines(
   maxItems = 24,
   locale: Locale | string = "ko",
 ): string[] {
-  const rows = items.filter((i) => i && i.name && Number.isFinite(i.value));
+  const rows = items.filter((i) => i?.name && Number.isFinite(i.value));
   if (rows.length === 0) return [];
   const byYear = new Map<string, DisclosureItem[]>();
   for (const r of rows) {

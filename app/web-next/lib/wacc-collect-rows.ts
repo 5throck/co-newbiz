@@ -92,7 +92,7 @@ export function creditRowStatus(credit: ReferenceSuggestion | undefined): Credit
     };
   }
   if (credit.rating && credit.rating_source === "synthetic") {
-    const syn = credit.synthetic && credit.synthetic.available ? credit.synthetic : null;
+    const syn = credit.synthetic?.available ? credit.synthetic : null;
     return {
       kind: "synthetic",
       rating: credit.rating,

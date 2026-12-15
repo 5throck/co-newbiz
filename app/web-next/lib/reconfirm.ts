@@ -75,7 +75,7 @@ function icCountersignSatisfied(db: Database, projectId: string): boolean {
   let countersigned = 0;
   for (const gate of ["entity_ic", "group_ic"]) {
     const d = latestProjectDecision(db, projectId, gate);
-    if (!d || d.decision !== "go") continue;
+    if (d?.decision !== "go") continue;
     if (countersignState(db, projectId, d) !== "countersigned") return false;
     countersigned += 1;
   }

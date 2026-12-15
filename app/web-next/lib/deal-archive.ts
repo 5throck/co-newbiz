@@ -6,6 +6,7 @@
 // shared assets that keep evolving, so the manifest pins the exact version —
 // market_sizing_version is append-only, and the pinned version id keeps the
 // as-of view reachable forever.
+import type { Database } from "bun:sqlite";
 import { ulid } from "../../../db/lib/ulid.ts";
 import { classifyStoredVersionGrounding } from "./s1-grounding.ts";
 
@@ -15,7 +16,7 @@ export interface DealManifest {
   mnpiFlag: number;
 }
 
-export function buildDealManifest(db: /* bun:sqlite Database */ any, projectId: string): DealManifest {
+export function buildDealManifest(db: Database, projectId: string): DealManifest {
   const members = db.query("SELECT user_id FROM project_member WHERE project_id = ?").all(projectId) as Array<{
     user_id: string;
   }>;
@@ -55,7 +56,7 @@ export function buildDealManifest(db: /* bun:sqlite Database */ any, projectId: 
 }
 
 export function recordDealArchive(
-  db: any,
+  db: Database,
   args: {
     kind: "archived" | "deleted";
     entityType: "project" | "opportunity";

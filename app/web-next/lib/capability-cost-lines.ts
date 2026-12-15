@@ -895,7 +895,8 @@ export function deriveCapabilityCostLines(rows: CostSourceRow[], stored: unknown
         : sug.category);
     const defaultStartYear = capabilityDefaultStartYear(r.months_to_attain);
     const startYear = isValidYearValue(e?.startYear) ? e.startYear : defaultStartYear;
-    const subCategory = validSubCategory(category, e?.subCategory) ? (e!.subCategory as SubCategoryKey) : null;
+    const rawSubCategory = e?.subCategory;
+    const subCategory = validSubCategory(category, rawSubCategory) ? rawSubCategory : null;
     lines.push({
       subCategory,
       suggestedSubCategory: suggestSubCategory(r.resolution, category),
@@ -917,9 +918,7 @@ export function deriveCapabilityCostLines(rows: CostSourceRow[], stored: unknown
       defaultStartYear,
       startYear,
       /** End year display: stored override, else start + ceil(months/12) − 1. 연간 주기에서는 이 창구까지 균분된다. */
-      endYear: isValidYearValue(e?.endYear)
-        ? (e!.endYear as number)
-        : capabilityEndYearOf(startYear, r.months_to_attain),
+      endYear: isValidYearValue(e?.endYear) ? e.endYear : capabilityEndYearOf(startYear, r.months_to_attain),
       // 주기 관리 주체 = 판정 (2026-10-18 decider ask) — 판정에 주기가 있으면 그 값을
       // 따르고, 없으면 저장 entry(기존 표에서 바꾼 값) → 일시불 순으로 폴백.
       period: r.period ?? e?.period ?? "lumpsum",

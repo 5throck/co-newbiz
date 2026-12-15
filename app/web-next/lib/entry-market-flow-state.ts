@@ -224,7 +224,8 @@ export function deriveFlowState(input: FlowStateInput): FlowState {
         ? "LINKED_SCOPED"
         : "LINKED_UNSCOPED";
   const stale = input.linkProvenance === "manual" && input.newerVersionAvailable;
-  const derived = state === "DERIVED" && input.computed != null;
+  const computed = input.computed;
+  const derived = state === "DERIVED" && computed != null;
   const anchorInForce: AnchorInForce = derived
     ? "derived"
     : (input.legacyAnchor?.market_size_krw_m ?? null) != null
@@ -240,11 +241,12 @@ export function deriveFlowState(input: FlowStateInput): FlowState {
     stateChipLabel:
       state === "UNLINKED" ? STATE_CHIP_UNLINKED : derived ? STATE_CHIP_DERIVED : STATE_CHIP_LEGACY_ANCHOR,
     stateChipTone: state === "UNLINKED" ? "muted" : "info",
-    anchorLine: derived
-      ? derivedValueLine(input.computed!.entry_market_krw_m, input.computed!.factor_product, input.unitBasis)
-      : anchorInForce === "legacy_opportunity"
-        ? anchorLegacyLine(input.legacyAnchor)
-        : ANCHOR_DEFAULT_LINE,
+    anchorLine:
+      derived && computed
+        ? derivedValueLine(computed.entry_market_krw_m, computed.factor_product, input.unitBasis)
+        : anchorInForce === "legacy_opportunity"
+          ? anchorLegacyLine(input.legacyAnchor)
+          : ANCHOR_DEFAULT_LINE,
     s1Line: input.s1 && linked ? s1Line(input.s1.version_no, input.s1.confidence_grade) : null,
   };
   return {

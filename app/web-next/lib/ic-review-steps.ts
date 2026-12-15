@@ -220,6 +220,18 @@ export interface IcReviewStepsView {
 
 export class IcReviewStepError extends Error {}
 
+function requireEntityIcStepDef(id: string): StepDef {
+  const def = ENTITY_IC_STEPS.find((d) => d.id === id);
+  if (!def) throw new Error(`ENTITY_IC_STEPS has no step ${id}`);
+  return def;
+}
+
+function requireStepView(steps: StepView[], id: string): StepView {
+  const step = steps.find((s) => s.id === id);
+  if (!step) throw new Error(`IC step view ${id} missing`);
+  return step;
+}
+
 /** Procedures whose kill criteria an IC must see answered for this project (project-stage procedures only). */
 export function applicableKillProcedures(db: Db, projectId: string): string[] {
   const p = db.query("SELECT track, origin FROM md_project WHERE id = ?").get(projectId) as
@@ -356,11 +368,11 @@ export function icReviewStepsView(db: Db, projectId: string): IcReviewStepsView 
   });
 
   const gaps: string[] = [];
-  const s2 = entity.find((s) => s.id === "2")!;
+  const s2 = requireStepView(entity, "2");
   if (s2.status === "pending") gaps.push("투자심사 절차 Kill Criteria 체크 미기록 (step 2)");
   else if (s2.status === "incomplete") gaps.push(`Kill Criteria 미판정 ${unanswered}건 (step 2)`);
   else if (s2.status === "fail") gaps.push(`Kill Criteria 미충족 ${failed}건 (step 2)`);
-  if (entity.find((s) => s.id === "3")!.status === "pending") gaps.push("IC 메모 스냅샷 미기록 (step 3)");
+  if (requireStepView(entity, "3").status === "pending") gaps.push("IC 메모 스냅샷 미기록 (step 3)");
   if (!financingPass) {
     gaps.push(
       totals.balanced
@@ -557,7 +569,7 @@ export function buildIcMemo(
 /** Build the IC memo from the ledgers of record and record it as step 3 with a content hash. */
 export function snapshotIcMemo(db: Db, projectId: string, by: string, note?: string | null): StepRecordRow {
   const { memo, snapshot_hash } = buildIcMemo(db, projectId, note);
-  const def = ENTITY_IC_STEPS.find((d) => d.id === "3")!;
+  const def = requireEntityIcStepDef("3");
   return insertRecord(db, { projectId, procedure: "entity-ic-review", stepId: "3", by }, def, "recorded", {
     ...memo,
     snapshot_hash,
@@ -577,7 +589,7 @@ export function attachDecisionDeck(
 ): { row: StepRecordRow; pack: string; pack_hash: string } {
   const pack = buildBriefingPack(db, { type: "project", id: projectId });
   const pack_hash = createHash("sha256").update(pack).digest("hex").slice(0, 16);
-  const def = ENTITY_IC_STEPS.find((d) => d.id === "4.6")!;
+  const def = requireEntityIcStepDef("4.6");
   const row = insertRecord(
     db,
     { projectId, procedure: "entity-ic-review", stepId: "4.6", by, evidenceRef: `briefing-pack:${pack_hash}` },
@@ -593,8 +605,8 @@ export function insightFallback(
   view: IcReviewStepsView,
   memo: Record<string, unknown>,
 ): { synthesis: string; tensions: string[]; open_questions: string[]; recommendation_note: string } {
-  const s2 = view.entity.find((s) => s.id === "2")!;
-  const s4 = view.entity.find((s) => s.id === "4")!;
+  const s2 = requireStepView(view.entity, "2");
+  const s4 = requireStepView(view.entity, "4");
   const heat = memo.risk_heatmap as { counts?: { high: number; mid: number; low: number } } | undefined;
   return {
     synthesis: `결정론 폴백 — Kill Criteria ${view.kill_criteria.length}건 중 미판정 ${Number(s2.detail.unanswered ?? view.kill_criteria.length)}건·미충족 ${Number(s2.detail.failed ?? 0)}건, 자금확정성 ${s4.status === "pass" ? "충족" : "미충족"}, 리스크 높음 ${heat?.counts?.high ?? 0}건이 기록되어 있습니다. 차원 간 통합 해석은 LLM 구성 후 생성하거나 사람이 직접 작성하세요.`,

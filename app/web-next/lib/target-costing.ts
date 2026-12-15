@@ -11,7 +11,7 @@
 // opex driver at generation time (REQ-W2-3) — see
 // business-case-generator.ts's resolveTargetCostWiring.
 
-import { getDb } from "../../../db/client.ts";
+import type { getDb } from "../../../db/client.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
 import {
   IdempotencyResourceGoneError,
@@ -291,7 +291,7 @@ export function resolveDownsideOpexUplift(
   projectId: string,
 ): { uplift: number; gapRatio: number } | null {
   const latest = latestTargetCostAnalysis(db, projectId);
-  if (!latest || !latest.thresholdExceeded) return null;
+  if (!latest?.thresholdExceeded) return null;
   const uplift = Math.min(1 + Math.max(latest.gapRatio, 0), 2);
   return { uplift, gapRatio: latest.gapRatio === Number.POSITIVE_INFINITY ? 0 : latest.gapRatio };
 }

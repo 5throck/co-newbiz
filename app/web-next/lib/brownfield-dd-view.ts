@@ -54,7 +54,7 @@ export interface BfScopeBlock {
 
 /** The block only when the scoped view is active for a non-baseline sub-track; null otherwise (m_and_a, null, grandfathered, greenfield). */
 export function bfScopeBlock(block: BfScopeBlock | null | undefined): BfScopeBlock | null {
-  if (!block || !block.workspace_scope?.active) return null;
+  if (!block?.workspace_scope?.active) return null;
   if (!(BF_SCOPED_SUB_TRACKS as readonly string[]).includes(block.sub_track)) return null;
   return block;
 }

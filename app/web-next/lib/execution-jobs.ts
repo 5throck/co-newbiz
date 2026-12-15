@@ -5,7 +5,7 @@
 // SQLite 단일 writer 제약: claim은 BEGIN IMMEDIATE 트랜잭션의 원자적
 // UPDATE로 직렬화하고(busy_timeout은 db/client.ts가 전역 설정), 그 외 쓰기는
 // 짧은 단일 문장이다.
-import { getDb } from "../../../db/client.ts";
+import type { getDb } from "../../../db/client.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
 
 /** 계층 전반에서 쓰는 DB 연결 타입 — 핸들러 컨텍스트에도 전달된다. */

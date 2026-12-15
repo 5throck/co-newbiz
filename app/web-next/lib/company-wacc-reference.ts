@@ -83,7 +83,10 @@ export function toCompanyWaccReferencePayload(
       note: null,
     });
   }
-  const entries = KEY_ORDER.map((k) => mapped.get(k)!);
+  const entries = KEY_ORDER.flatMap((k) => {
+    const e = mapped.get(k);
+    return e ? [e] : [];
+  });
   return {
     subject: opts.subject,
     entries,

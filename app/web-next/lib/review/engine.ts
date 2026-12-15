@@ -48,7 +48,7 @@ export function resolveArtifact(ctx: Pick<ReviewRunContext, "gate" | "artifact" 
 }
 
 export function runAiFirst(ctx: ReviewRunContext, artifactIn?: ReviewArtifact): Ai1stResult {
-  const artifact: ReviewArtifact = artifactIn ?? ctx.artifact ?? buildGateArtifact(ctx.gate!, ctx.entityId);
+  const artifact: ReviewArtifact = artifactIn ?? resolveArtifact(ctx);
   const db = ctx.db ?? getDb();
   const hit = findReview(
     "ai_1st",

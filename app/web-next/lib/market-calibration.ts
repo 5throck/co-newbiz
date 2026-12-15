@@ -550,7 +550,9 @@ export function appendExternalReference(
       now,
     });
   }
-  return resolveExternalReference(db, input.industry_id)!;
+  const resolved = resolveExternalReference(db, input.industry_id);
+  if (!resolved) throw new Error(`market external reference missing after append (${input.industry_id})`);
+  return resolved;
 }
 
 /** 수용된 보정 드라이버 — 사람이 수용(status='accepted')한 행. 사람이 제외를

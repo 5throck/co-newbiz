@@ -280,7 +280,7 @@ export function finalYearLineAmount(
   if (line.start_year > horizonYears) return 0;
   if (line.end_year != null && line.end_year < horizonYears) return 0;
   const exponent = Math.max(0, horizonYears - line.start_year);
-  return line.annual_amount_krw_m * Math.pow(1 + line.growth_rate, exponent);
+  return line.annual_amount_krw_m * (1 + line.growth_rate) ** exponent;
 }
 
 /** Operating margin uses labor+opex as operating costs; capex is investment and

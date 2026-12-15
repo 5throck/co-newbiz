@@ -69,7 +69,11 @@ export function normalizeEntryProposal(raw: unknown): EntryStrategyProposal | nu
     modes.map((m) => m.mode),
     mainAsked,
   );
-  const finalModes = norm.modes.map((mode) => ({ ...modes.find((m) => m.mode === mode)!, main: mode === norm.main }));
+  const finalModes = norm.modes.map((mode) => {
+    const found = modes.find((m) => m.mode === mode);
+    if (!found) throw new Error(`normalized mode '${mode}' is missing from the proposal`);
+    return { ...found, main: mode === norm.main };
+  });
   const b = pick(r, "basis", "근거출처");
   const bo = (b && typeof b === "object" && !Array.isArray(b) ? b : {}) as Record<string, unknown>;
   const bs = typeof b === "string" ? text(b, ENTRY_BASIS_CAP) : "";

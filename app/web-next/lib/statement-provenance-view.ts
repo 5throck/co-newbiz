@@ -88,7 +88,7 @@ function scaleLabel(scale: number): string {
   return `x${scale}`;
 }
 
-export function unitDisplay(currency: string, unitCode: string, unitScale: number): string {
+export function unitDisplay(currency: string, _unitCode: string, unitScale: number): string {
   const s = scaleLabel(unitScale);
   return s ? `${currency} ${s}` : currency;
 }

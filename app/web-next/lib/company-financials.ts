@@ -132,11 +132,16 @@ export function deriveFinancialAnalysis(dart: DartFinancials): FinancialAnalysis
     const prev = years[years.indexOf(y) - 1];
     const r = rev.get(y);
     const row: FinancialRatioRow = { year: y };
-    row.revenueGrowth = r !== undefined && prev && rev.get(prev) ? r4(r / rev.get(prev)! - 1) : null;
-    row.operatingMargin = r !== undefined && op.get(y) !== undefined ? r4(op.get(y)! / r) : null;
-    row.netMargin = r !== undefined && ni.get(y) !== undefined ? r4(ni.get(y)! / r) : null;
-    row.debtRatio = eq.get(y) !== undefined && debt.get(y) !== undefined ? r4(debt.get(y)! / eq.get(y)!) : null;
-    row.roe = eq.get(y) !== undefined && ni.get(y) !== undefined ? r4(ni.get(y)! / eq.get(y)!) : null;
+    const revPrev = prev ? rev.get(prev) : undefined;
+    const opY = op.get(y);
+    const niY = ni.get(y);
+    const eqY = eq.get(y);
+    const debtY = debt.get(y);
+    row.revenueGrowth = r !== undefined && revPrev ? r4(r / revPrev - 1) : null;
+    row.operatingMargin = r !== undefined && opY !== undefined ? r4(opY / r) : null;
+    row.netMargin = r !== undefined && niY !== undefined ? r4(niY / r) : null;
+    row.debtRatio = eqY !== undefined && debtY !== undefined ? r4(debtY / eqY) : null;
+    row.roe = eqY !== undefined && niY !== undefined ? r4(niY / eqY) : null;
     out.ratios.push(row);
   }
   if (dart.fsDiv === "BFS") out.notes.push("연결재무제표 미제출 — 개별(BFS) 기준");
@@ -327,11 +332,16 @@ export function deriveStatementFinancialAnalysis(
     const prev = years[years.indexOf(y) - 1];
     const r = rev.get(y);
     const row: FinancialRatioRow = { year: y };
-    row.revenueGrowth = r !== undefined && prev && rev.get(prev) ? r4(r / rev.get(prev)! - 1) : null;
-    row.operatingMargin = r !== undefined && op.get(y) !== undefined ? r4(op.get(y)! / r) : null;
-    row.netMargin = r !== undefined && ni.get(y) !== undefined ? r4(ni.get(y)! / r) : null;
-    row.debtRatio = eq.get(y) !== undefined && debt.get(y) !== undefined ? r4(debt.get(y)! / eq.get(y)!) : null;
-    row.roe = eq.get(y) !== undefined && ni.get(y) !== undefined ? r4(ni.get(y)! / eq.get(y)!) : null;
+    const revPrev = prev ? rev.get(prev) : undefined;
+    const opY = op.get(y);
+    const niY = ni.get(y);
+    const eqY = eq.get(y);
+    const debtY = debt.get(y);
+    row.revenueGrowth = r !== undefined && revPrev ? r4(r / revPrev - 1) : null;
+    row.operatingMargin = r !== undefined && opY !== undefined ? r4(opY / r) : null;
+    row.netMargin = r !== undefined && niY !== undefined ? r4(niY / r) : null;
+    row.debtRatio = eqY !== undefined && debtY !== undefined ? r4(debtY / eqY) : null;
+    row.roe = eqY !== undefined && niY !== undefined ? r4(niY / eqY) : null;
     out.ratios.push(row);
   }
   if (out.missingAccounts.length > 0) {

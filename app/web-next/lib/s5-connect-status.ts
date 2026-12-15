@@ -71,7 +71,7 @@ export function s5ConnectViewForProject(db: Database, projectId: string): S5Conn
     const pin = getCurrentS5PlanPin(db, projectId);
     if (pin) {
       const pinnedRun = pin.s5_sim_run_id ? safeRun(db, opp, pin.s5_sim_run_id) : null;
-      run = pinnedRun && pinnedRun.confirmed_at ? { id: pinnedRun.id, drawCount: pinnedRun.draw_count } : null;
+      run = pinnedRun?.confirmed_at ? { id: pinnedRun.id, drawCount: pinnedRun.draw_count } : null;
     }
   }
   return { sim: { state, staleReason: status.reason, label: LABEL[state], nextStep: NEXT[state] }, run };

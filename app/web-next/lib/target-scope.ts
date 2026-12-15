@@ -147,7 +147,7 @@ export interface CrossCheckedScope {
 
 export interface ValidatedTargetScopeInput extends CrossCheckedScope {
   segments: string[];
-  unit_basis: any;
+  unit_basis: TargetScopeUnitBasis;
 }
 
 export interface ResolvedTargetScope {
@@ -211,13 +211,6 @@ function validateSegmentsNormalized(raw: unknown): string[] {
     if (s.length > 100) throw new TargetScopeValidationError("Each segment must be at most 100 characters.");
   }
   return segments;
-}
-
-function validateSegmentsStrict(raw: unknown): string[] {
-  if (!Array.isArray(raw) || !raw.every((s) => typeof s === "string" && s.trim().length > 0 && s.length <= 100)) {
-    throw new TargetScopeValidationError("segments must be an array of non-empty strings of at most 100 characters.");
-  }
-  return [...new Set((raw as string[]).map((s) => s.trim()))];
 }
 
 function validateUnitBasis(raw: unknown, requireUnitBasis: boolean): TargetScopeUnitBasis {

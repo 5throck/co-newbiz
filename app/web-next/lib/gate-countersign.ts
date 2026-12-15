@@ -76,7 +76,7 @@ export function countersignDecision(db: Database, input: CountersignInput): Coun
         entity_type: string;
         entity_id: string;
       } | null;
-      if (!d || d.entity_type !== "project" || d.entity_id !== input.projectId)
+      if (d?.entity_type !== "project" || d.entity_id !== input.projectId)
         return refuse(404, "not_found", "Not found.");
       if (!isIcGate(d.gate) || d.decision !== "go") {
         return refuse(

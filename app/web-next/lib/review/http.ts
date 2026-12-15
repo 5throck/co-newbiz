@@ -104,7 +104,8 @@ function authorize(
 }
 
 function buildStageArtifactFromKey(key: string, entityId: string) {
-  const parsed = parseStageArtifactKey(key)!;
+  const parsed = parseStageArtifactKey(key);
+  if (!parsed) throw new Error(`invalid stage artifact key '${key}'`);
   return buildStageArtifact(parsed.stageId, parsed.index, entityId);
 }
 

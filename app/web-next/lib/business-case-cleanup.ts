@@ -27,7 +27,7 @@ function isShortlistScopedProject(db: Database, projectId: string): boolean {
   const p = db.query("SELECT track, source_opportunity_id FROM md_project WHERE id = ?").get(projectId) as
     | { track: string | null; source_opportunity_id: string | null }
     | undefined;
-  if (!p || p.track !== "brownfield" || !p.source_opportunity_id) return false;
+  if (p?.track !== "brownfield" || !p.source_opportunity_id) return false;
   const n = db
     .query("SELECT COUNT(*) AS n FROM brownfield_target WHERE opportunity_id = ? AND status = 'shortlisted'")
     .get(p.source_opportunity_id) as { n: number };

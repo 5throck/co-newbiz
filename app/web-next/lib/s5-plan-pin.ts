@@ -15,7 +15,6 @@ import {
   type ManualCostLine,
 } from "./capability-cost-lines.ts";
 import { staffingSummaryVector, type StaffingPlanEntry } from "./staffing-plan.ts";
-import { readFx } from "../../../db/repositories/entry-market.repository.ts";
 import { investmentInputPayload } from "./investment-simulation.ts";
 import type { InvestmentVectorsInput, VectorManualLine } from "./investment-vectors.ts";
 
@@ -70,8 +69,7 @@ export function parsePinSnapshot(json: string | null | undefined): InvestmentVec
     return null;
   }
   if (
-    !s ||
-    s.v !== 1 ||
+    s?.v !== 1 ||
     !Array.isArray(s.manual) ||
     !Array.isArray(s.capLines) ||
     typeof s.horizon !== "number" ||

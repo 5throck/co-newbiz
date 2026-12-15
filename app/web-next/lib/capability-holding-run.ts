@@ -143,26 +143,30 @@ export async function runHoldingCheck(opts: {
     });
     if (!cited) {
       counts.insufficient++;
-      if (reason) counts.reasons![reason] = (counts.reasons![reason] ?? 0) + 1;
+      if (reason) {
+        if (!counts.reasons) counts.reasons = {};
+        counts.reasons[reason] = (counts.reasons[reason] ?? 0) + 1;
+      }
       // The LLM's own words when it gave a reason; otherwise the structural drop reason.
       const text =
         (reason === "unevaluated" ? normalizeUnevaluatedReason(byId.get(t.id)) : "") ||
         (reason === "unevaluated" ? "LLM이 사유 없이 미판정으로 답함" : reason ? HELD_DROP_LABEL[reason] : "");
       if (text) {
         unevaluatedReasons[t.id] = text;
-        counts.reasonTexts![text] = (counts.reasonTexts![text] ?? 0) + 1;
+        if (!counts.reasonTexts) counts.reasonTexts = {};
+        counts.reasonTexts[text] = (counts.reasonTexts[text] ?? 0) + 1;
       }
       continue;
     }
     const idx = rows.findIndex((r) => r.id === t.id);
     const ap = applyHeldDraft(rows[idx], cited, null);
     if (!ap.mark) {
-      counts.kept!++;
+      counts.kept = (counts.kept ?? 0) + 1;
       continue;
     } // a person already filled these cells; nothing to apply
     counts.proposed++;
     if (cited.origins.includes("profile")) counts.profile++;
-    if (cited.origins.includes("dart")) counts.disclosure!++;
+    if (cited.origins.includes("dart")) counts.disclosure = (counts.disclosure ?? 0) + 1;
     counts.web += cited.web.length;
     rows[idx] = ap.row;
     drafts[t.id] = ap.mark;
@@ -174,7 +178,8 @@ export async function runHoldingCheck(opts: {
   if (counts.proposed === 0 && (counts.kept ?? 0) === 0 && counts.insufficient > 0 && hintNames.length > 0) {
     note += ` ${allUnevaluatedHint(hintNames, Boolean(opts.groupScope?.extraNames.length))}`;
   }
-  if ((opts.unverifiedProfileNames ?? []).length > 0) note += ` ${unverifiedProfileNote(opts.unverifiedProfileNames!)}`;
+  const unverifiedProfileNames = opts.unverifiedProfileNames ?? [];
+  if (unverifiedProfileNames.length > 0) note += ` ${unverifiedProfileNote(unverifiedProfileNames)}`;
   if (opts.groupScope?.requested) note += ` ${opts.groupScope.note}`;
   if (failures.length > 0) {
     const lost = failures.reduce((n, b) => n + b.rows.filter((r) => !byId.has(r.id)).length, 0);

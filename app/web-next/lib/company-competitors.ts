@@ -5,7 +5,7 @@
 // 이후 payload 재생성·이름 변경과 무관하게 보존한다. 브라운필드 후보발굴
 // 제안-수용 계약(target-proposals)을 준용: 중복 검사는 제외 행을 제외하고,
 // 제안 목록은 stateless(최신 payload에서 조립).
-import { getDb } from "../../../db/client.ts";
+import type { getDb } from "../../../db/client.ts";
 import { appendAudit } from "../../../db/lib/access-control.ts";
 import { loadLatestProfile, type ProfileSubject } from "./company-profile-pipeline.ts";
 import type { ClaimVerdict } from "./company-profile-crosscheck.ts";

@@ -10,8 +10,6 @@
  * 유실할 수 없고, persistGapRegister의 무효화 연쇄도 발생하지 않는다(판정은
  * S8 판정의 근거가 아니라 실사의 발견이므로).
  */
-import { appendAudit } from "../../../db/lib/access-control.ts";
-
 export const CAPABILITY_DD_COVERAGES = ["resolved", "partial", "unresolved"] as const;
 export type CapabilityDdCoverage = (typeof CAPABILITY_DD_COVERAGES)[number];
 

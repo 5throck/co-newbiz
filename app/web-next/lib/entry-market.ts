@@ -12,7 +12,6 @@
 // never a gate block or grade cap. Validation is strict: an invalid chain is
 // a 400 with a reason, never silently dropped.
 
-import type { Database } from "bun:sqlite";
 import { readSizingAnchorTotal } from "./sizing-payload.ts";
 import { parseTargetScopeJson, type TargetScope, type TargetScopeValidationContext } from "./target-scope.ts";
 
