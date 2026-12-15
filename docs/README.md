@@ -64,6 +64,19 @@ For project identity and standards start at
   [`adr/0218-overseas-financial-sourcing.md`](adr/0218-overseas-financial-sourcing.md),
   [`decisions/DEC-20261215-01.md`](decisions/DEC-20261215-01.md),
   [`planning/co-newbiz-implementation-history.md`](planning/co-newbiz-implementation-history.md)
+- **S1 data-source gate, reference horizon, intake/rerun geography and S2–S8 S1 baseline** — designs **implemented (2026-12-15)** (S2 design **Phase 1 implemented; Phase 2–3 pending**); ADRs 0219–0222 **Accepted (2026-12-15)** —
+  [`designs/2026-12-15-s1-data-source-required-gate-design.md`](designs/2026-12-15-s1-data-source-required-gate-design.md),
+  [`designs/2026-12-15-s1-reference-horizon-legacy-retirement-design.md`](designs/2026-12-15-s1-reference-horizon-legacy-retirement-design.md),
+  [`designs/2026-12-15-s1-new-analysis-geography-value-chain-design.md`](designs/2026-12-15-s1-new-analysis-geography-value-chain-design.md),
+  [`designs/2026-12-15-s1-region-total-label-and-rerun-geography-design.md`](designs/2026-12-15-s1-region-total-label-and-rerun-geography-design.md),
+  [`designs/2026-12-15-s2-s1-version-linkage-design.md`](designs/2026-12-15-s2-s1-version-linkage-design.md),
+  [`adr/0219-s1-data-source-required-gate.md`](adr/0219-s1-data-source-required-gate.md),
+  [`adr/0220-s2-s8-s1-reference-baseline.md`](adr/0220-s2-s8-s1-reference-baseline.md),
+  [`adr/0221-s1-source-horizon-and-legacy-reference-retirement.md`](adr/0221-s1-source-horizon-and-legacy-reference-retirement.md),
+  [`adr/0222-s1-analysis-intake-and-rerun-geography-flow.md`](adr/0222-s1-analysis-intake-and-rerun-geography-flow.md),
+  [`decisions/DEC-20261215-02.md`](decisions/DEC-20261215-02.md), [`decisions/DEC-20261215-03.md`](decisions/DEC-20261215-03.md),
+  [`decisions/DEC-20261215-04.md`](decisions/DEC-20261215-04.md), [`decisions/DEC-20261215-05.md`](decisions/DEC-20261215-05.md),
+  [`decisions/DEC-20261215-06.md`](decisions/DEC-20261215-06.md)
 - **Sizing methodology** — designs of record for
   [CAGR leg segmentation](designs/2026-12-13-cagr-leg-segmentation-design.md),
   [size-weighted forward-demand growth](designs/2026-12-13-forward-demand-growth-weighted-mean-design.md)

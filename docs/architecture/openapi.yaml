@@ -3809,17 +3809,45 @@ paths:
   /api/market-overview/analyses:
     post:
       operationId: createMarketAnalysis
-      summary: Create a new industry market-sizing analysis (analyst+).
+      summary: "Create a new industry market-sizing analysis (analyst+). Requires market_geography: domestic|global (400 market_geography_required / invalid_market_geography); optional after_analysis_id + linked_relation (one of the four whitelisted chain-relation tokens accepted by the API) queues a linked-industry analysis behind a primary analysis through the serial queue (a pending anchor is flattened to the queue root, 202 deferred:true; a failed or data_source_required anchor/root returns 409 anchor_not_ready). Reusing an active analysis requires the same market_geography (200 reused:true); a different or NULL stored geography returns 409 active_analysis_geography_mismatch. 201 returns {analysis_id, reused:false, market_geography}."
       tags:
         - Analysis
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name_ko, market_geography]
+              properties:
+                name_ko:
+                  type: string
+                ksic_code:
+                  type: string
+                market_geography:
+                  type: string
+                  enum: [domestic, global]
+                after_analysis_id:
+                  type: string
+                linked_relation:
+                  type: string
+                  description: One of the four whitelisted chain-relation tokens accepted by the API (see lib/link-analysis-queue.ts).
       responses:
         '200':
           $ref: '#/components/responses/Ok'
+        '201':
+          $ref: '#/components/responses/Created'
+        '202':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
     get:
       operationId: listMarketAnalyses
-      summary: List market-sizing analyses.
+      summary: "List market-sizing analyses. Each row carries data_state ({required, code, has_grounded_versions, latest_grounded_version_no, required_materials, invalidated_versions?}) and latest_version counts active externally grounded versions only (data_source_required chip / retained-latest-grounded notice)."
       tags:
         - Analysis
       responses:
@@ -3831,9 +3859,15 @@ paths:
   /api/market-overview/analyses/{id}:
     get:
       operationId: getMarketAnalysis
-      summary: Market-sizing analysis detail with version history.
+      summary: "Market-sizing analysis detail with active grounded version history and data_state. Invalidated (quarantined) and ungrounded versions are excluded; when status=data_source_required the report renders the empty needs-data notice, and a completed analysis with the data_source_required error_message prefix renders the retained notice above the latest grounded version."
       tags:
         - Analysis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
         '200':
           $ref: '#/components/responses/Ok'
@@ -3907,8 +3941,20 @@ paths:
         be open; it transitions `open → rerun_started` in the same transaction as the analysis status
         change (audited as `market_sizing_propagation.rerun_started`). An analysis that is already
         running or queued returns 200 with `meta.alreadyRunning`/`meta.alreadyQueued` and still
-        transitions the item, so the eventual save closes it. Omitting the body leaves today's
-        behaviour unchanged.
+        transitions the item, so the eventual save closes it. Geography paths: omit geography fields
+        to inherit the stored value; for a legacy analysis (`market_geography IS NULL`) send
+        `{ market_geography: "domestic" | "global" }` to persist an explicit declaration with
+        `market_geography_declared_at/by` and audit `market_sizing_analysis.scope_declared_explicit`;
+        to change a stored non-null value send `{ market_geography_change, confirm_scope_change: true,
+        reason }`, which audits `market_sizing_analysis.scope_changed` (missing confirmation or
+        reason → 400 `scope_change_requires_confirmation`; both/array → 400
+        `invalid_market_geography`). A legacy incomplete active external reference pre-blocks with
+        409 `reference_legacy_incomplete` (details: reference_id, reference_label, missing_fields,
+        geography) unless a matching reference_conflict waiver exists. An active analysis with a
+        different/NULL stored geography returns 409 `active_analysis_geography_mismatch`. A
+        `data_source_required` analysis starts a fresh run (`in_progress`). Response data carries
+        `market_geography` (the effective geography for linked-industry queue payloads) and
+        `status`.
       tags:
         - Analysis
       parameters:
@@ -3923,11 +3969,25 @@ paths:
           application/json:
             schema:
               type: object
-              description: Optional. The propagation notice this re-analysis reflects.
+              description: Optional. The propagation notice and/or market-geography action this re-analysis reflects.
               properties:
                 propagation_item_id:
                   type: string
                   description: The notice to mark `rerun_started` (must belong to this analysis and be open).
+                market_geography:
+                  type: string
+                  enum: [domestic, global]
+                  description: Explicit declaration for a legacy analysis with stored market_geography NULL.
+                market_geography_change:
+                  type: string
+                  enum: [domestic, global]
+                  description: New geography for a stored-scope change (requires confirm_scope_change and reason).
+                confirm_scope_change:
+                  type: boolean
+                  description: Must be true when market_geography_change is supplied.
+                reason:
+                  type: string
+                  description: Non-empty reason recorded for a scope change.
       responses:
         '200':
           $ref: '#/components/responses/Ok'
@@ -3942,7 +4002,10 @@ paths:
             Unknown analysis, or a `propagation_item_id` that does not exist or belongs to another
             analysis (404-not-403 — the two cases are deliberately indistinguishable).
         '409':
-          description: The propagation item is already done or dismissed (`propagation_item_closed`).
+          description: >-
+            `propagation_item_closed` (item already done/dismissed), `reference_legacy_incomplete`
+            (legacy incomplete active external reference), or `active_analysis_geography_mismatch`
+            (active analysis exists with a different/NULL market_geography).
 
   /api/market-overview/propagation/{itemId}:
     patch:
@@ -4804,7 +4867,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     put:
       operationId: putOpportunitySizingLink
-      summary: "HUMAN-ONLY (boundary #2; in HUMAN_ONLY_ROUTES, agent principals get 403 human_only). A person (analyst+) pins or clears the S1 market-sizing link: {version_id} pins (the analysis id derives from the version row; an explicit analysis_id must match it) or {analysis_id: null, version_id: null} clears. Strict validation - a nonexistent version or a version outside the named analysis is 400 invalid_request, never silently dropped. Audit opportunity_sizing_link.write."
+      summary: "HUMAN-ONLY (boundary #2; in HUMAN_ONLY_ROUTES, agent principals get 403 human_only). A person (analyst+) pins or clears the S1 market-sizing link: {version_id} pins (the analysis id derives from the version row; an explicit analysis_id must match it) or {analysis_id: null, version_id: null} clears. Strict validation - a nonexistent version or a version outside the named analysis is 400 invalid_request, never silently dropped. Audit opportunity_sizing_link.write. S1 baseline Phase 1 (ADR-0220): PUT moves the canonical opportunity pin and the entry_market mirror in one transaction; GET adds stale_detail, impact_diff and link_provenance (auto|manual|frozen_structural|none). Auto-follow is structurally frozen once any of seven downstream artefacts exists."
       tags:
         - Reference
       parameters:
@@ -4839,7 +4902,7 @@ paths:
   /api/opportunities/{id}/s1-reference:
     get:
       operationId: getOpportunityS1Reference
-      summary: "S1 baseline reference read model (design 2026-12-15-s2-s1-version-linkage-design D-5): {opportunity_pin, entry_market_mirror, consistent, latest, stale, derivation_stale, impact_diff, affected, legacy}. Compute-on-read; the canonical opportunity pin is the single S1 baseline and entry_market.sizing_version_id is its synchronized mirror. Read role."
+      summary: "S1 baseline reference read model (design 2026-12-15-s2-s1-version-linkage-design D-5, Phase 1): {opportunity_pin, entry_market_mirror, consistent, latest, stale, derivation_stale, derivation_stale_reasons, impact_diff, affected, legacy}. Compute-on-read; the canonical opportunity pin is the single S1 baseline and entry_market.sizing_version_id is its synchronized mirror + derivation snapshot. opportunity_pin carries {version_id, analysis_id, version_no, resolution (artifact_pin|opportunity_pin|entry_market_mirror|derived_latest|name_fallback|unset), derived, pin_discarded, pin_discarded_reason (version_invalidated|ungrounded_source|not_completed|version_missing), inconsistent}; impact_diff summarizes anchor_total_usd_b, cagr_pct, market_geography, confidence_grade, chain_hops, unit_basis, segment_axis, version metadata and material/changed_fields; affected[] lists opportunity, entry_market, route_decision, brownfield_target, opportunity_sketch_version, business_case_model and gate_decision artefacts with baseline, stale, derivation_stale, material, legacy and archived flags. Legacy rows without a recorded baseline return legacy=true and no fabricated stale determination. Read role."
       tags:
         - Reference
       parameters:
@@ -5122,7 +5185,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
     post:
       operationId: recordOpportunityGateDecision
-      summary: "Record a gate decision — HOLD requires missing_artifacts. Analyst+; audited. GO is refused with 409 gate_prerequisites_incomplete until the gate's stage prerequisites are complete (HOLD/KILL always allowed). ADR-0186 (families ladder / rationale, off|shadow|enforce; GO only, HOLD and KILL are never blocked) - under enforce a GO whose preceding ladder gate has no effective GO is 409 ladder_prerequisite_missing (error.details.blocker), and a GO rationale that fails the script-aware substance profile is 422 rationale_insufficient (error.details.field and reason, one of too_short | too_few_words | placeholder | repetitive | jamo_only | duplicate_of_other_gate). ADR-0186 P2 contract (families snapshot_ack / kill_binding / divergence, off|shadow|enforce; GO only, HOLD and KILL are never blocked and always store a snapshot) - the server recomputes the gate snapshot inside the write transaction (never trusts the client). The GO body carries snapshot_hash (from GET gate-snapshot), acknowledgements [{key, reason, kind?, covers?}] (keys = snapshot.required_acks; one reason may cover several kill_unassessed items of the same procedure via covers), optional brief_id and divergence_reason (a GO against a different AI recommendation needs one), optional kill_override_id. Under enforce - a triggered halt kill criterion without an active Group IC override is 409 kill_binding_unoverridden (error.details.keys, self_issued); a changed or missing hash is 409 snapshot_stale (error.details.reason, snapshot_hash and the fresh snapshot); missing or unknown acknowledgement keys are 422 ack_required (error.details.missing, unknown, invalid); a weak reason is 422 rationale_insufficient; a missing divergence_reason is 422 divergence_reason_required. Decision, snapshot, evaluation run and ledger commit in one transaction. 201 data adds snapshot_hash and acknowledgements (count); the GET history marks decisions without a snapshot as legacy:true. ADR-0186 P3 (family validators, owner decision O-3): a brownfield pre_fs GO is 409 certification_unconfirmed (error.details.certifications) while a load-bearing certification of a project promoted from this opportunity has no confirmed change-of-control transferability (basis verified, a yes/no position, an evidence reference and confirmed_at); binding and non-waivable. HOLD and KILL are never blocked. ADR-0193: under family kill_binding a GO is also 409 kill_carry_overdue (a carried criterion cannot be classified as reached at its re-evaluation gate), 409 kill_carry_unassessed (a carried halt criterion is still unassessed at its re-evaluation gate; no acknowledgement path) 409 kill_enforce_unsafe (kill_binding=enforce while a carried criterion has no data source at its scope; HOLD/KILL never blocked) or 409 kill_lineage_missing (a project fs GO whose md_project.source_opportunity_id is empty; error.details.repair names the fix) - none has a Group IC override; under family snapshot_ack an acknowledgement for a not_reached or open-monitoring key is 400 ack_not_reached."
+      summary: "Record a gate decision — HOLD requires missing_artifacts. Analyst+; audited. GO is refused with 409 gate_prerequisites_incomplete until the gate's stage prerequisites are complete (HOLD/KILL always allowed). ADR-0186 (families ladder / rationale, off|shadow|enforce; GO only, HOLD and KILL are never blocked) - under enforce a GO whose preceding ladder gate has no effective GO is 409 ladder_prerequisite_missing (error.details.blocker), and a GO rationale that fails the script-aware substance profile is 422 rationale_insufficient (error.details.field and reason, one of too_short | too_few_words | placeholder | repetitive | jamo_only | duplicate_of_other_gate). ADR-0186 P2 contract (families snapshot_ack / kill_binding / divergence, off|shadow|enforce; GO only, HOLD and KILL are never blocked and always store a snapshot) - the server recomputes the gate snapshot inside the write transaction (never trusts the client). The GO body carries snapshot_hash (from GET gate-snapshot), acknowledgements [{key, reason, kind?, covers?}] (keys = snapshot.required_acks; one reason may cover several kill_unassessed items of the same procedure via covers), optional brief_id and divergence_reason (a GO against a different AI recommendation needs one), optional kill_override_id. Under enforce - a triggered halt kill criterion without an active Group IC override is 409 kill_binding_unoverridden (error.details.keys, self_issued); a changed or missing hash is 409 snapshot_stale (error.details.reason, snapshot_hash and the fresh snapshot); missing or unknown acknowledgement keys are 422 ack_required (error.details.missing, unknown, invalid); a weak reason is 422 rationale_insufficient; a missing divergence_reason is 422 divergence_reason_required. Decision, snapshot, evaluation run and ledger commit in one transaction. 201 data adds snapshot_hash and acknowledgements (count); the GET history marks decisions without a snapshot as legacy:true. ADR-0186 P3 (family validators, owner decision O-3): a brownfield pre_fs GO is 409 certification_unconfirmed (error.details.certifications) while a load-bearing certification of a project promoted from this opportunity has no confirmed change-of-control transferability (basis verified, a yes/no position, an evidence reference and confirmed_at); binding and non-waivable. HOLD and KILL are never blocked. ADR-0193: under family kill_binding a GO is also 409 kill_carry_overdue (a carried criterion cannot be classified as reached at its re-evaluation gate), 409 kill_carry_unassessed (a carried halt criterion is still unassessed at its re-evaluation gate; no acknowledgement path) 409 kill_enforce_unsafe (kill_binding=enforce while a carried criterion has no data source at its scope; HOLD/KILL never blocked) or 409 kill_lineage_missing (a project fs GO whose md_project.source_opportunity_id is empty; error.details.repair names the fix) - none has a Group IC override; under family snapshot_ack an acknowledgement for a not_reached or open-monitoring key is 400 ack_not_reached. S1 baseline Phase 1 (ADR-0220): the body may carry optional s1_stale_acknowledgement: {reason}; the decision transaction writes a gate_decision_s1_reference row with the resolved S1 baseline, artifact pins and stale acknowledgement. Phase 1 records only — 409 s1_stale_ack_required enforcement is Phase 2 and not active yet."
       tags:
         - Reference
       parameters:
@@ -6715,34 +6778,68 @@ paths:
   /api/market-overview/industry/{industryId}/external-reference:
     delete:
       operationId: supersedeMarketExternalReference
-      summary: Supersede (retire, record-preserving) a recorded external reference by id in the body. Analyst+. Completed analyses keep their baseline; the next re-analysis resumes the fallback ladder. Idempotent on an already-superseded row.
+      summary: "Supersede (retire, record-preserving) a recorded external reference by id in the body (400 id_required, 404 unknown). Analyst+. Sets superseded_at only, audits market_external_reference.supersede on first call, idempotent on repeat. This is the only retirement path for a legacy incomplete reference (UI explicit one-click 'retire then rerun'); completed analyses keep their baseline."
       tags:
         - Analysis
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id:
+                  type: string
       responses:
         '200':
           $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
     get:
       operationId: getMarketExternalReference
-      summary: Newest recorded external growth reference for the industry (ADR-0142 calibration loop).
+      summary: "Active and newest recorded external growth reference for the industry (ADR-0142 calibration loop), optional ?market_geography=domestic|global filter. ExternalReferenceView carries market_geography ('unspecified' for legacy NULL, never domestic), base_year, base_size_b, primaryEligible, reason, legacy_incomplete and missing_fields (base_year|base_size_b|market_geography); a legacy incomplete reference has primaryEligible=false and reason=reference_legacy_incomplete."
       tags:
         - Analysis
+      parameters:
+        - name: industryId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: market_geography
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [domestic, global]
       responses:
         '200':
           $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
     put:
       operationId: setMarketExternalReference
-      summary: Record/refresh the external growth reference with a mandatory source label. Analyst+.
+      summary: "Record/refresh the external growth reference with a mandatory source label and market_geography (400 source_required / market_geography_required / invalid_market_geography). Accepts target_year > 2026, external_size_b, external_cagr_pct, optional base_year (1900-2026, <= target_year; 400 invalid_base_year) and base_size_b (400 invalid_base_size); requires size or CAGR basis (400 size_or_cagr_required); own-coherence check returns 422 reference_incoherent with gapPpPerYear/tolerancePp; 201 {reference}. Analyst+."
       tags:
         - Analysis
       responses:
         '200':
           $ref: '#/components/responses/Ok'
+        '201':
+          $ref: '#/components/responses/Created'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
 
   /api/market-overview/industry/{industryId}/country-data:
     get:
@@ -7808,7 +7905,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     post:
       operationId: generateProjectBusinessCases
-      summary: "Start the S8 agent chain (base/upside/downside) in the background (analyst+). Asynchronous: answers 202 {runId, status: running, started_at} immediately — the chain runs detached from the request on the process_run/activity_run model, so a page refresh, a closed tab or a tunnel timeout cannot interrupt it; poll GET .../generate (latest run) or GET .../generate/{runId}. 409 already_running with error.details.runId when a run for this project is in progress (also for regenerate: true). 200 {runId, alreadyRun: true} when a non-failed run already exists and regenerate is not set (a failed run never blocks a retry). Body {regenerate?: boolean} starts a NEW run. A failure inside the run (activity error, no shortlisted target) lands on the run (status failed + error + failed_activity), not on the HTTP status. Proposals only — no adoption marker, no gate decision."
+      summary: "Start the S8 agent chain (base/upside/downside) in the background (analyst+). Asynchronous: answers 202 {runId, status: running, started_at} immediately — the chain runs detached from the request on the process_run/activity_run model, so a page refresh, a closed tab or a tunnel timeout cannot interrupt it; poll GET .../generate (latest run) or GET .../generate/{runId}. 409 already_running with error.details.runId when a run for this project is in progress (also for regenerate: true). 200 {runId, alreadyRun: true} when a non-failed run already exists and regenerate is not set (a failed run never blocks a retry). Body {regenerate?: boolean} starts a NEW run. A failure inside the run (activity error, no shortlisted target) lands on the run (status failed + error + failed_activity), not on the HTTP status. Proposals only — no adoption marker, no gate decision. S1 reference baseline (Phase 1, design 2026-12-15-s2-s1-version-linkage-design): generated business_case_model rows snapshot s1_sizing_version_id + entry_market_derivation_hash/json; the generator raises typed EntryMarketDerivationStaleError (code entry_market_derivation_stale) when the source opportunity entry-market derivation is stale against the canonical pin (HTTP refusal mapping and explicit re-derivation/rebase loop are Phase 2 and not active yet)."
       tags:
         - Analysis
       parameters:
@@ -10024,7 +10121,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     post:
       operationId: recordProjectGateDecision
-      summary: "Record a human gate decision for the project; HOLD requires missing_artifacts (analyst+). ADR-0186 (families ladder / rationale, off|shadow|enforce; GO only, HOLD and KILL are never blocked) - under enforce a GO whose preceding ladder gate has no effective GO is 409 ladder_prerequisite_missing (error.details.blocker), and a GO rationale that fails the script-aware substance profile is 422 rationale_insufficient (error.details.field and reason, one of too_short | too_few_words | placeholder | repetitive | jamo_only | duplicate_of_other_gate). ADR-0186 P2 contract (families snapshot_ack / kill_binding / divergence, off|shadow|enforce; GO only, HOLD and KILL are never blocked and always store a snapshot) - the server recomputes the gate snapshot inside the write transaction (never trusts the client). The GO body carries snapshot_hash (from GET gate-snapshot), acknowledgements [{key, reason, kind?, covers?}] (keys = snapshot.required_acks; one reason may cover several kill_unassessed items of the same procedure via covers), optional brief_id and divergence_reason (a GO against a different AI recommendation needs one), optional kill_override_id. Under enforce - a triggered halt kill criterion without an active Group IC override is 409 kill_binding_unoverridden (error.details.keys, self_issued); a changed or missing hash is 409 snapshot_stale (error.details.reason, snapshot_hash and the fresh snapshot); missing or unknown acknowledgement keys are 422 ack_required (error.details.missing, unknown, invalid); a weak reason is 422 rationale_insufficient; a missing divergence_reason is 422 divergence_reason_required. Decision, snapshot, evaluation run and ledger commit in one transaction. 201 data adds snapshot_hash and acknowledgements (count); the GET history marks decisions without a snapshot as legacy:true. ADR-0186 P3: an entity_ic / group_ic GO may carry conditions[] {text, clear_by group_ic|establishment|closing, owner_role?} (human act, never a proposal field; stored as condition_precedent in the same transaction; group_ic GO accepts establishment|closing only; an acknowledged mark_conditional kill result also creates one). Family validators - a brownfield dd / entity_ic / group_ic GO with an applicable core validator missing is 409 validators_incomplete (error.details.missing; bf-01 is derived from the validator completeness engine, no waiver path), and a group_ic GO with an open group_ic condition is 409 condition_open. ADR-0186 P4 family wacc - the fs GO is 409 wacc_unconfirmed (error.details {subject, missing[] of wacc_subject|wacc|hurdle_irr}; neb-policy 2.2, bf-02, no waiver path) until the WACC application subject is set and the WACC and hurdle IRR are kind=user (one scope picked once: the selected target's own session when it has a row of either key, else the project session; the latest row of any kind governs, no fallback; a per-target session needs subject = target, bf-13). The WACC route rejects rates outside 0 < r < 1 with 400 rate_out_of_range; at dd / entity_ic / group_ic only a regression (a non-user rate exists) blocks. Under enforce S8 also reads incomplete until the rate is confirmed. Family maker_checker - a recorded IC GO is effective only after a different reviewer countersigns it (POST .../gate-decisions/{decisionId}/countersign); a GO whose predecessor IC GO is un-countersigned is 409 gate_prerequisites_incomplete with error.details.awaiting_countersign. 201 data adds conditions[ids] and awaiting_countersign. ADR-0193: under family kill_binding a GO is also 409 kill_carry_overdue (a carried criterion cannot be classified as reached at its re-evaluation gate), 409 kill_carry_unassessed (a carried halt criterion is still unassessed at its re-evaluation gate; no acknowledgement path) or 409 kill_lineage_missing (a project fs GO whose md_project.source_opportunity_id is empty; error.details.repair names the fix) - none has a Group IC override; under family snapshot_ack an acknowledgement for a not_reached or open-monitoring key is 400 ack_not_reached."
+      summary: "Record a human gate decision for the project; HOLD requires missing_artifacts (analyst+). ADR-0186 (families ladder / rationale, off|shadow|enforce; GO only, HOLD and KILL are never blocked) - under enforce a GO whose preceding ladder gate has no effective GO is 409 ladder_prerequisite_missing (error.details.blocker), and a GO rationale that fails the script-aware substance profile is 422 rationale_insufficient (error.details.field and reason, one of too_short | too_few_words | placeholder | repetitive | jamo_only | duplicate_of_other_gate). ADR-0186 P2 contract (families snapshot_ack / kill_binding / divergence, off|shadow|enforce; GO only, HOLD and KILL are never blocked and always store a snapshot) - the server recomputes the gate snapshot inside the write transaction (never trusts the client). The GO body carries snapshot_hash (from GET gate-snapshot), acknowledgements [{key, reason, kind?, covers?}] (keys = snapshot.required_acks; one reason may cover several kill_unassessed items of the same procedure via covers), optional brief_id and divergence_reason (a GO against a different AI recommendation needs one), optional kill_override_id. Under enforce - a triggered halt kill criterion without an active Group IC override is 409 kill_binding_unoverridden (error.details.keys, self_issued); a changed or missing hash is 409 snapshot_stale (error.details.reason, snapshot_hash and the fresh snapshot); missing or unknown acknowledgement keys are 422 ack_required (error.details.missing, unknown, invalid); a weak reason is 422 rationale_insufficient; a missing divergence_reason is 422 divergence_reason_required. Decision, snapshot, evaluation run and ledger commit in one transaction. 201 data adds snapshot_hash and acknowledgements (count); the GET history marks decisions without a snapshot as legacy:true. ADR-0186 P3: an entity_ic / group_ic GO may carry conditions[] {text, clear_by group_ic|establishment|closing, owner_role?} (human act, never a proposal field; stored as condition_precedent in the same transaction; group_ic GO accepts establishment|closing only; an acknowledged mark_conditional kill result also creates one). Family validators - a brownfield dd / entity_ic / group_ic GO with an applicable core validator missing is 409 validators_incomplete (error.details.missing; bf-01 is derived from the validator completeness engine, no waiver path), and a group_ic GO with an open group_ic condition is 409 condition_open. ADR-0186 P4 family wacc - the fs GO is 409 wacc_unconfirmed (error.details {subject, missing[] of wacc_subject|wacc|hurdle_irr}; neb-policy 2.2, bf-02, no waiver path) until the WACC application subject is set and the WACC and hurdle IRR are kind=user (one scope picked once: the selected target's own session when it has a row of either key, else the project session; the latest row of any kind governs, no fallback; a per-target session needs subject = target, bf-13). The WACC route rejects rates outside 0 < r < 1 with 400 rate_out_of_range; at dd / entity_ic / group_ic only a regression (a non-user rate exists) blocks. Under enforce S8 also reads incomplete until the rate is confirmed. Family maker_checker - a recorded IC GO is effective only after a different reviewer countersigns it (POST .../gate-decisions/{decisionId}/countersign); a GO whose predecessor IC GO is un-countersigned is 409 gate_prerequisites_incomplete with error.details.awaiting_countersign. 201 data adds conditions[ids] and awaiting_countersign. ADR-0193: under family kill_binding a GO is also 409 kill_carry_overdue (a carried criterion cannot be classified as reached at its re-evaluation gate), 409 kill_carry_unassessed (a carried halt criterion is still unassessed at its re-evaluation gate; no acknowledgement path) or 409 kill_lineage_missing (a project fs GO whose md_project.source_opportunity_id is empty; error.details.repair names the fix) - none has a Group IC override; under family snapshot_ack an acknowledgement for a not_reached or open-monitoring key is 400 ack_not_reached. S1 baseline Phase 1 (ADR-0220): the body may carry optional s1_stale_acknowledgement: {reason}; the decision transaction writes a gate_decision_s1_reference row with the resolved S1 baseline, artifact pins and stale acknowledgement. Phase 1 records only — 409 s1_stale_ack_required enforcement is Phase 2 and not active yet."
       tags:
         - Reference
       parameters:
