@@ -1,9 +1,8 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, memo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type GlossaryTermSummary } from "./api.ts";
 import { useAuth } from "./auth-client.tsx";
-import { GlossaryTerm } from "../components/GlossaryTerm.tsx";
 
 // In-context glossary auto-linking — ui-spec §1 FR-SYS-04's missing half.
 // Registered terms occurring in body text are wrapped in the existing
@@ -160,29 +159,3 @@ export function GlossaryProvider({ children }: { children: ReactNode }) {
 export function useGlossaryTerms(): GlossaryIndex {
   return useContext(GlossaryContext);
 }
-
-/**
- * The withGlossary(text) renderer: renders free text with every registered
- * term auto-wrapped in the existing GlossaryTerm tooltip. Memoized per text
- * (React.memo + the module-level segment cache), so applying it across a
- * table of descriptions stays cheap. Use for prose fields only — never for
- * keys, numbers, or labels.
- */
-export const GlossaryText = memo(function GlossaryText({ text }: { text: string }) {
-  const index = useGlossaryTerms();
-  const segments = useMemo(() => segmentByGlossary(text, index), [text, index]);
-  return (
-    <>
-      {segments.map((segment, i) =>
-        typeof segment === "string" ? (
-          segment
-        ) : (
-          // biome-ignore lint/suspicious/noArrayIndexKey: segments are positional slices of one immutable source text; adjacent terms may repeat
-          <GlossaryTerm key={i} term={segment.term.key}>
-            {segment.matched}
-          </GlossaryTerm>
-        ),
-      )}
-    </>
-  );
-});

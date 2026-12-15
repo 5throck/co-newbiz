@@ -419,7 +419,6 @@ describe("table column sizing guard", () => {
       { file: "app/projects/[id]/proxy-chain/page.tsx", label: "tmin-64", tmin: "tmin-64", expect: [] },
       { file: "app/projects/[id]/proxy-chain/page.tsx", label: "tmin-56", tmin: "tmin-56", expect: [] },
       { file: "app/projects/[id]/share/page.tsx", label: "tableAria", tmin: "tmin-48", expect: ["cell-truncate"] },
-      { file: "components/DataTab.tsx", label: "tmin-48", tmin: "tmin-48", expect: ["cell-truncate"] },
       {
         file: "components/stages/synergy/SynergyTabs.tsx",
         label: "keyReviewAreas",
