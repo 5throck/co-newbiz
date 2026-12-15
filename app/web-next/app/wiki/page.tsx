@@ -40,6 +40,7 @@ function WikiMarkdown({ text, stripTitle = false }: { text: string; stripTitle?:
   const html = renderWikiMarkdown(rewritten, {
     fullSizeLabel: (alt) => (alt ? t("openFullSize", { alt }) : t("openFullSizeNoAlt")),
   });
+  // biome-ignore lint/security/noDangerouslySetInnerHtml: content comes from the static generated projection of committed wiki docs (no user input, no write path)
   return <div className="library-doc-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 

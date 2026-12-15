@@ -163,7 +163,9 @@ export function SynergyListSection({ ctx }: { ctx: SynergyStageState }) {
                 }
                 const flat: Array<{ a: SynergyAnalysis; companyCell: SynergyAnalysis | null }> = [];
                 for (const list of groups.values()) {
-                  list.forEach((a, i) => flat.push({ a, companyCell: i === 0 ? a : null }));
+                  for (const [i, a] of list.entries()) {
+                    flat.push({ a, companyCell: i === 0 ? a : null });
+                  }
                 }
                 return flat.map(({ a, companyCell }) => {
                   const inProgress = a.status === "in_progress";

@@ -61,6 +61,7 @@ interface DocContent {
 function MarkdownView({ text }: { text: string }) {
   const stripped = text.startsWith("---\n") ? text.slice(text.indexOf("\n---", 4) + 4).replace(/^\n+/, "") : text;
   const html = marked.parse(stripped, { async: false });
+  // biome-ignore lint/security/noDangerouslySetInnerHtml: content comes from the static generated projection of committed docs (no user input, no write path)
   return <div className="library-doc-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 

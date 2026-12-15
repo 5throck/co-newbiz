@@ -317,7 +317,7 @@ export function sanitizeWebSources(raw: unknown, max = 40): WebSnippet[] {
   const clean = (v: unknown, cap: number) =>
     String(v ?? "")
       .replace(/<[^>]*>/g, " ")
-      .replace(/[\u0000-\u001f\u007f]/g, " ")
+      .replace(/[\p{Cc}]/gu, " ")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, cap);
