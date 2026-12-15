@@ -905,7 +905,8 @@ export interface ConsistencyWarning {
     | "regulatory_global_note_out_of_scope"
     | "horizon_mismatch"
     | "forecast_incoherent"
-    | "forecast_source_mismatch";
+    | "forecast_source_mismatch"
+    | "cagr_single_year_period";
   detail: string;
   section?: string;
   row?: string;
