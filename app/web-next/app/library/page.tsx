@@ -61,6 +61,7 @@ interface DocContent {
 function MarkdownView({ text }: { text: string }) {
   const stripped = text.startsWith("---\n") ? text.slice(text.indexOf("\n---", 4) + 4).replace(/^\n+/, "") : text;
   const html = marked.parse(stripped, { async: false });
+  // biome-ignore lint/security/noDangerouslySetInnerHtml: content comes from the static generated projection of committed docs (no user input, no write path)
   return <div className="library-doc-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -92,7 +93,7 @@ function DocViewer({
       .get<DocContent>(`/api/library/${selectedId}`)
       .then((r) => setDetail(r.data))
       .catch((err) => setError(err instanceof Error ? err.message : tc("errors.loadFailed")));
-  }, [selectedId]);
+  }, [selectedId, tc]);
 
   // 페어 문서 전환 — frontmatter의 `counterpart:` 파일을 같은 카테고리 목록에서 찾는다.
   const counterpartDoc = useMemo(() => {
@@ -204,7 +205,7 @@ export function LibraryView() {
       .get<DocSummary[]>("/api/library")
       .then((r) => setDocs(r.data))
       .catch((err) => setError(err instanceof Error ? err.message : tc("errors.loadFailed")));
-  }, []);
+  }, [tc]);
 
   // 딥링크 문서가 현재 카테고리 탭에 안 보이면 해당 문서의 탭으로 옮겨 준다.
   useEffect(() => {

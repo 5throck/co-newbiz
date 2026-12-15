@@ -59,8 +59,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   };
 
   try {
-    const levers = Array.isArray(body?.levers)
-      ? (body?.levers as unknown[]).filter((l): l is string => typeof l === "string" && l.trim() !== "")
+    const rawLevers = body?.levers;
+    const levers = Array.isArray(rawLevers)
+      ? rawLevers.filter((l): l is string => typeof l === "string" && l.trim() !== "")
       : undefined;
     const source = body?.source === "peer_benchmark" ? "peer_benchmark" : "user";
     const rawEvidence = body?.price_evidence;
