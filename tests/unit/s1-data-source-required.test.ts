@@ -33,6 +33,13 @@ import { detectUniformFallback } from "../../app/web-next/lib/market-sizing.ts";
 
 const realLlm = await import("../../app/web-next/lib/llm.ts");
 const realLlmSnapshot = { ...realLlm };
+// Snapshot originals by value before mock.module — the stub is ARMED only
+// while this file's tests run (beforeEach arms, afterAll disarms): bun test
+// runs sibling files in one process, so an always-on patch would leak the
+// stub into offline suites (e.g. wave-c3/sizing-propagation expecting no LLM).
+const realIsLlmConfigured = realLlmSnapshot.isLlmConfigured;
+const realCompleteOrFallback = realLlmSnapshot.completeOrFallback;
+const llmStub = { armed: false };
 const EXTRACTION_MARKER = "웹 발췌 정량 추출";
 const prompts: string[] = [];
 let extractionItems: Array<Record<string, unknown>> = [];
@@ -73,8 +80,15 @@ function healthyCompletion(): Record<string, unknown> {
 
 mock.module("../../app/web-next/lib/llm.ts", () => ({
   ...realLlmSnapshot,
-  isLlmConfigured: () => true,
-  completeOrFallback: (messages: unknown, _fallback: unknown, opts?: { maxTokens?: number }) => {
+  isLlmConfigured: () => (llmStub.armed ? true : realIsLlmConfigured()),
+  completeOrFallback: (messages: unknown, fallback: unknown, opts?: { maxTokens?: number }) => {
+    if (!llmStub.armed) {
+      return realCompleteOrFallback(
+        messages as Parameters<typeof realCompleteOrFallback>[0],
+        fallback as Parameters<typeof realCompleteOrFallback>[1],
+        opts as Parameters<typeof realCompleteOrFallback>[2],
+      );
+    }
     const text = JSON.stringify(messages);
     prompts.push(text);
     if (opts?.maxTokens === 400) return Promise.resolve({ source: "llm" as const, text: "스텁 요약" });
@@ -107,12 +121,14 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  llmStub.armed = false;
   setWebResearchOverrideForTests(null);
   resetDb();
   for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 });
 
 beforeEach(() => {
+  llmStub.armed = true;
   prompts.length = 0;
   extractionItems = [];
   setWebResearchOverrideForTests({ configured: false, sources: [] });
