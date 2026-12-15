@@ -124,6 +124,8 @@ beforeAll(() => {
 
 afterAll(() => {
   llmStub.armed = false;
+  mock.restore();
+  mock.module("../../app/web-next/lib/llm.ts", () => realLlmSnapshot);
   setWebResearchOverrideForTests(null);
   resetDb();
   for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

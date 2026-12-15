@@ -1112,3 +1112,10 @@ describe("demo seed", () => {
     expect(missing).not.toContain("경쟁 구조");
   });
 });
+
+afterAll(() => {
+  llmStub.armed = false;
+  mock.restore();
+  mock.module("../../app/web-next/lib/llm.ts", () => realLlmSnapshot);
+  resetDb();
+});

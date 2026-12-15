@@ -592,3 +592,11 @@ describe("GET /api/market-overview/analyses/[id] — uniformFallback 필드", ()
     expect(body.data.versions).toEqual([]);
   });
 });
+
+afterAll(() => {
+  llmStub.armed = false;
+  mock.restore();
+  mock.module("../../app/web-next/lib/llm.ts", () => realLlmSnapshot);
+  resetDb();
+  for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
+});

@@ -177,6 +177,8 @@ const VARIANT_URL_SOURCES = [
 ];
 
 afterAll(async () => {
+  mock.restore();
+  mock.module("../../app/web-next/lib/llm.ts", () => realLlmSnapshot);
   resetDb();
   setWebResearchOverrideForTests(null);
   for (let attempt = 0; attempt < 5; attempt++) {

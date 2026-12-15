@@ -271,6 +271,8 @@ afterEach(() => {
 afterAll(() => {
   globalThis.Date.now = realNow;
   llmStub.armed = false;
+  mock.restore();
+  mock.module("../../app/web-next/lib/llm.ts", () => realLlmSnapshot);
   resetDb();
   for (const [k, v] of ENV_ORIGINALS) {
     if (v === undefined) delete process.env[k];

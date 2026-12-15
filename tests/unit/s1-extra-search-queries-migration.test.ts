@@ -301,6 +301,8 @@ afterEach(() => {
 });
 
 afterAll(() => {
+  mock.restore();
+  mock.module("../../app/web-next/lib/llm.ts", () => realLlmSnapshot);
   wr.setWebProvidersForTests(null);
   resetDb();
   for (const [k, v] of ENV_ORIGINALS) {

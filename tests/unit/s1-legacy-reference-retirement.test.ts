@@ -169,6 +169,8 @@ beforeAll(() => {
 
 afterAll(() => {
   llmDisarmed = true;
+  mock.restore();
+  mock.module("../../app/web-next/lib/llm.ts", () => realLlmSnapshot);
   wr.setWebProvidersForTests(null);
   wr.setWebResearchOverrideForTests(null);
   resetDb();

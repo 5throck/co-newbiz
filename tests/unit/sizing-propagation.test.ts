@@ -127,6 +127,8 @@ beforeAll(async () => {
 
 afterAll(() => {
   llmStub.armed = false;
+  mock.restore();
+  mock.module("../../app/web-next/lib/llm.ts", () => realLlmSnapshot);
   setWebResearchOverrideForTests(null);
   for (const [k, v] of LLM_ENV_ORIGINALS) {
     if (v === undefined) delete process.env[k];

@@ -151,6 +151,8 @@ const HEADLESS_SOURCES: wrT.WebSource[] = [
 ];
 
 afterAll(async () => {
+  mock.restore();
+  mock.module("../../app/web-next/lib/llm.ts", () => realLlmSnapshot);
   pipeline.resetQuantSearchQueryCountForTests();
   wr.setWebResearchOverrideForTests(null);
   wr.setWebProvidersForTests(null);
