@@ -24,7 +24,6 @@
  */
 import { isEmailConfigured } from "../../../../db/lib/notify/email.ts";
 import {
-  THRESHOLD_BEARING_TRIGGERS,
   WATCH_RULE_TRIGGER_TYPES,
   isThresholdBearing,
   type Channel,
@@ -62,7 +61,7 @@ export interface WatchRuleValues {
  * row exists. The URL itself is NEVER read here (design section 13.8 — it lives
  * in env only).
  */
-export function configuredRuleChannels(db: { query: Function }): Set<Channel> {
+export function configuredRuleChannels(db: { query: (sql: string) => { get: () => unknown } }): Set<Channel> {
   const allowed = new Set<Channel>(["in_app", "all"]);
   if (isEmailConfigured()) allowed.add("email");
   const webhookRow = db.query("SELECT channel_key FROM notify_webhook_target WHERE enabled = 1 LIMIT 1").get();
@@ -80,7 +79,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
  * resulting threshold value). Returns every failing field, not just the first.
  */
 export function validateWatchRuleFields(
-  db: { query: Function },
+  db: { query: (sql: string) => { get: () => unknown } },
   body: unknown,
   opts: { partial: boolean; current?: Partial<WatchRuleValues> },
 ): { ok: true; value: WatchRuleValues } | { ok: false; fields: FieldErrors } {

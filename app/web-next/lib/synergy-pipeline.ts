@@ -202,18 +202,20 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
     const { loadLatestProfile } = await import("./company-profile-pipeline.ts");
     advance(1);
     if (row.target_type === "affiliate") {
-      const member = db.query("SELECT company_name FROM company_group_member WHERE id = ?").get(row.member_id) as
+      const memberId = row.member_id;
+      const member = db.query("SELECT company_name FROM company_group_member WHERE id = ?").get(memberId) as
         | { company_name: string }
         | undefined;
       company = member?.company_name ?? row.name_ko;
-      const prof = row.member_id ? loadLatestProfile(db, { kind: "member", id: row.member_id }) : null;
-      if (!prof) throw new Error("계열사 프로파일이 없습니다 — 그룹/계열사 분석 화면에서 먼저 분석하세요.");
+      const prof = memberId ? loadLatestProfile(db, { kind: "member", id: memberId }) : null;
+      if (!prof || !memberId)
+        throw new Error("계열사 프로파일이 없습니다 — 그룹/계열사 분석 화면에서 먼저 분석하세요.");
       profileRef = {
         kind: "affiliate",
-        id: row.member_id!,
+        id: memberId,
         label: company,
         profileVersion: (
-          db.query("SELECT MAX(version_no) m FROM company_profile_version WHERE member_id = ?").get(row.member_id!) as {
+          db.query("SELECT MAX(version_no) m FROM company_profile_version WHERE member_id = ?").get(memberId) as {
             m: number | null;
           }
         ).m,
@@ -243,13 +245,12 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
             error: prof.dartFinancials?.error ?? "프로파일에 재무 데이터 없음",
           };
     } else {
-      const grp = db.query("SELECT name FROM company_group WHERE id = ?").get(row.group_id) as
-        | { name: string }
-        | undefined;
+      const groupId = row.group_id;
+      const grp = db.query("SELECT name FROM company_group WHERE id = ?").get(groupId) as { name: string } | undefined;
       company = `그룹 전체 (${grp?.name ?? "그룹"})`;
       const members = db
         .query("SELECT id, company_name FROM company_group_member WHERE group_id = ?")
-        .all(row.group_id) as Array<{ id: string; company_name: string }>;
+        .all(groupId) as Array<{ id: string; company_name: string }>;
       const strengths = new Set<string>();
       const exposures = new Set<string>();
       let best: ReturnType<typeof loadLatestProfile> = null;
@@ -260,8 +261,9 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
         for (const x of prof.industryExposure ?? []) exposures.add(x);
         if (!best || (prof.dartFinancials?.items?.length ?? 0) > (best.dartFinancials?.items?.length ?? 0)) best = prof;
       }
-      if (!best) throw new Error("그룹 소속 계열사의 프로파일이 없습니다 — 그룹/계열사 분석을 먼저 실행하세요.");
-      profileRef = { kind: "group", id: row.group_id!, label: grp?.name ?? "그룹", profileVersion: null };
+      if (!best || !groupId)
+        throw new Error("그룹 소속 계열사의 프로파일이 없습니다 — 그룹/계열사 분석을 먼저 실행하세요.");
+      profileRef = { kind: "group", id: groupId, label: grp?.name ?? "그룹", profileVersion: null };
       financialStrengths = [...strengths].slice(0, 5);
       financialWeaknesses = best.weaknesses;
       businessAssessment = `그룹 롤업 — ${members.length}개 계열사 프로파일 통합 (공통 강점 ${strengths.size}건, 산업 노출 ${exposures.size}개). 대표 재무: ${best.companyName}.`;
@@ -492,7 +494,8 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
     `역할 구분 — 인수 주체: ${acquirer ?? (row.target_type ? `자사 (${company})` : "미지정")}, 검증 대상: ${company}\n대상 기업 재무/사업 평가: ${businessAssessment}\n대상 기업 강점: ${financialStrengths.join(" / ")}\n\nS1·S2 완료 시장 분석(Long List):\n${marketsContext}${oppContext}\n\nJSON: {"synergyAreas":[{"area":"시너지 영역명","synergyType":"매출 시너지|원가 절감|기술·역량|유통·채널 등","rationale":"대상 기업의 역량·자산이 인수 주체와 연결되어 시너지가 나는 근거 2~3문장","opportunity":"구체 기회","risk":"리스크","sources":["관련 출처 번호/명"]}]} — 3~6개 영역. 인수 주체의 역량과 대상 기업 강점, 시장 격차·드라이버를 연결해 Long List를 Short List로 좁히세요.`,
     3000,
   );
-  const synergyAreas = (Array.isArray(synJson?.synergyAreas) ? synJson!.synergyAreas : []).slice(0, 6).map((a) => ({
+  const synergyAreasRaw = synJson?.synergyAreas;
+  const synergyAreas = (Array.isArray(synergyAreasRaw) ? synergyAreasRaw : []).slice(0, 6).map((a) => ({
     area: str(a.area, "—"),
     synergyType: str(a.synergyType, "—"),
     rationale: str(a.rationale, "—"),
@@ -518,9 +521,10 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
     "s3.synergy_ic",
     `시너지 영역 후보: ${JSON.stringify(synergyAreas.map((a, i) => ({ no: i + 1, area: a.area, opportunity: a.opportunity, risk: a.risk })))}${oppRow ? `\n\n연결 기회: ${oppRow.name} (${oppRow.market_scope ?? "—"})` : ""}\n\nJSON: {"shortList":[{"rank":1,"area":"영역명","verdict":"Short List|보류","reason":"한두 문장"}]} — 전체 순위 매기고 상위 2~3개를 Short List로.`,
   );
+  const shortListRaw = slJson?.shortList;
   const shortList = (
-    Array.isArray(slJson?.shortList)
-      ? slJson!.shortList
+    Array.isArray(shortListRaw)
+      ? shortListRaw
       : synergyAreas.map((a, i) => ({ rank: i + 1, area: a.area, verdict: "보류", reason: "자동 선별 미생성" }))
   )
     .slice(0, 6)
@@ -642,7 +646,8 @@ export async function runSynergyPipeline(db: Database, analysisId: string): Prom
       "s3.synergy_ic",
       `시너지 영역: ${JSON.stringify(areaInputs)}\n대상: ${company}, 연결 기회: ${oppRow.name}\n강점: ${financialStrengths.join(" / ") || "없음"}\n\nJSON: {"rows":[{"capability":"필요 역량명","requiredNote":"시너지 영역 X에서 도출 — 사유"}]} — 위 영역을 실제로 채우는 데 필요한 역량만 제안하고(최대 6개), 이미 같은 역량이면 중복 제안하지 않는다. requiredNote에는 출처 영역명을 인용한다.`,
     );
-    const rawRows = Array.isArray(capJson?.rows) ? capJson!.rows : [];
+    const capRows = capJson?.rows;
+    const rawRows = Array.isArray(capRows) ? capRows : [];
     derivedGapRows = rawRows
       .map((r) => ({
         capability: String(r?.capability ?? "")

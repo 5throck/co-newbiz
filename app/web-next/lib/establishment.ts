@@ -1072,7 +1072,8 @@ export function getEstablishmentModeState(projectId: string): EstablishmentModeS
     mode: stored,
     active_mode: active,
     mode_label: active ? ESTABLISHMENT_MODE_LABELS[active] : null,
-    suggested: (ESTABLISHMENT_MODES as readonly string[]).includes(sug?.s ?? "") ? (sug!.s as EstablishmentMode) : null,
+    suggested:
+      sug?.s && (ESTABLISHMENT_MODES as readonly string[]).includes(sug.s) ? (sug.s as EstablishmentMode) : null,
     allowed_modes: allowedModes(p),
     applicable: p.origin === "internal" || p.origin === "joint",
     steps_started: stepsStarted(db, projectId, active),

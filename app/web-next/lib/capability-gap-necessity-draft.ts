@@ -43,7 +43,7 @@ export function parseNecessityValue(v: unknown): GapNecessity {
   const t = String(v ?? "")
     .trim()
     .toLowerCase()
-    .replace(/[\s_\-]+/g, "");
+    .replace(/[\s_-]+/g, "");
   if (!t) return "";
   if (["essential", "필수", "필수역량", "필수적"].includes(t)) return "essential";
   if (["partialessential", "partial", "부분필수", "부분적필수", "일부필수"].includes(t)) return "partial_essential";
@@ -341,7 +341,7 @@ const SUFFIX_RE = /(역량|체계|능력|관리|운영|구축|수준|보유|확�
 /** Short search keyword from a capability name: parentheticals and trailing 역량/체계/능력/관리/운영/구축-style suffixes dropped, capped at ~24 chars. */
 export function distillCapabilityKeyword(capability: string): string {
   let k = capability
-    .replace(/[(（\[][^)）\]]*[)）\]]/g, " ")
+    .replace(/[(（[][^)）\]]*[)）\]]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
   for (let n = 0; n < 4; n++) {
@@ -371,7 +371,7 @@ export function buildHeldQueries(capability: string, companyNames: string[], mar
   if (companyNames[0]) q.push(`${companyNames[0].trim()} ${kw}`);
   const scope = marketScope?.replace(/\s+/g, " ").trim().slice(0, 20);
   q.push(scope ? `${kw} ${scope} 업계 주요 기업` : `${kw} 업계 주요 기업`);
-  const latin = [...new Set(capability.match(/[A-Za-z][A-Za-z0-9+\-]{1,}/g) ?? [])].slice(0, 4);
+  const latin = [...new Set(capability.match(/[A-Za-z][A-Za-z0-9+-]{1,}/g) ?? [])].slice(0, 4);
   if (latin.length > 0) q.push(`${latin.join(" ")} industry leading companies`);
   return q.slice(0, latin.length > 0 ? 3 : SEARCH_QUERIES_PER_ROW);
 }

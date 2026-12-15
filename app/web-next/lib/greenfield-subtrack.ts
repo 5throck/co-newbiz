@@ -258,7 +258,7 @@ function siteScope(projectId: string, cls: GreenfieldSelection["sub_track_class"
 /** Greenfield S9 selection for one project; null for brownfield / no route. */
 export function greenfieldSelection(projectId: string, db: Database = getDb()): GreenfieldSelection | null {
   const route = currentRoute(projectId, db);
-  if (!route || route.track !== "greenfield") return null;
+  if (route?.track !== "greenfield") return null;
   const warnings: string[] = [];
   const cls: GreenfieldSelection["sub_track_class"] =
     route.sub_track === null ? "none" : isGreenfieldSubTrack(route.sub_track) ? route.sub_track : "unknown";
@@ -365,7 +365,7 @@ export function confirmSiteRequired(
   const rationale = typeof input.rationale === "string" ? input.rationale.trim() : "";
   if (!rationale) return err("invalid_request", "부지 필요 여부 확인에는 rationale이 필요합니다.");
   const route = currentRoute(input.projectId, db);
-  if (!route || route.track !== "greenfield")
+  if (route?.track !== "greenfield")
     return err("not_greenfield", "부지 필요 여부는 greenfield 경로 프로젝트에만 기록합니다.");
   // Plain greenfield (no sub-track): site_required defaults to true and has no UI control; only true may be confirmed.
   if ((route.sub_track === null || route.sub_track === "none") && input.value === false) {
@@ -408,7 +408,7 @@ export function optInSubTrackSelection(
   if (note.length > MAX_MIGRATION_NOTE_LEN)
     return err("invalid_request", `migration_note는 ${MAX_MIGRATION_NOTE_LEN}자 이하여야 합니다.`);
   const route = currentRoute(input.projectId, db);
-  if (!route || route.track !== "greenfield")
+  if (route?.track !== "greenfield")
     return err("not_greenfield", "세부 트랙 선택 전환은 greenfield 경로 프로젝트에만 적용합니다.");
   if (hasSubTrackOptIn(input.projectId, db))
     return err("already_opted_in", "이미 세부 트랙 선택으로 전환된 프로젝트입니다.");
@@ -632,6 +632,7 @@ function earliestPinOrCreation(projectId: string, db: Database): string | null {
     .get(projectId, GF_WS_POLICY_DOC_ID, GF_DD_POLICY_DOC_ID, GF_DD_SUBTRACK_VERSION) as { at: string | null };
   const created = proj.created_at ?? "";
   if (pin.at === null) return created;
+  // biome-ignore lint/complexity/useMathMinMax: ISO-8601 timestamps compare lexicographically; Math.min would coerce them to NaN
   return pin.at < created ? pin.at : created;
 }
 

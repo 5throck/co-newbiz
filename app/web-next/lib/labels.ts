@@ -30,7 +30,7 @@ export const EMPTY_LABEL = "—";
 export function resolveLabel(map: Readonly<Record<string, string>>, key: string | null | undefined): LabelResult {
   const raw = (key ?? "").trim();
   if (!raw) return { label: EMPTY_LABEL, raw: "", isFallback: true };
-  const hit = Object.prototype.hasOwnProperty.call(map, raw) ? map[raw] : undefined;
+  const hit = Object.hasOwn(map, raw) ? map[raw] : undefined;
   return hit ? { label: hit, raw, isFallback: false } : { label: UNCLASSIFIED_LABEL, raw, isFallback: true };
 }
 

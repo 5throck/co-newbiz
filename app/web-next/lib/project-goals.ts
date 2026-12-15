@@ -130,7 +130,9 @@ export function createProjectGoal(input: CreateGoalInput): GoalResult<{ goal: Pr
     if (/UNIQUE constraint failed/i.test((e as Error).message)) return exists;
     throw e;
   }
-  return { ok: true, goal: getGoal(input.projectId, id)! };
+  const goal = getGoal(input.projectId, id);
+  if (!goal) throw new Error(`project goal ${id} missing after write`);
+  return { ok: true, goal };
 }
 
 export interface SupersedeGoalInput {
@@ -186,7 +188,9 @@ export function supersedeProjectGoal(
     );
     appendAudit(db, { actor: input.actor, action: "project_goal.supersede", target: `${input.projectId}:${id}`, now });
   })();
-  return { ok: true, goal: getGoal(input.projectId, id)!, superseded_id: prev.id };
+  const goal = getGoal(input.projectId, id);
+  if (!goal) throw new Error(`project goal ${id} missing after supersede`);
+  return { ok: true, goal, superseded_id: prev.id };
 }
 
 export interface RetireGoalInput {

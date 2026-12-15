@@ -168,7 +168,9 @@ function factorsBlock(input: RequirementSourceInput): SourceBlock | null {
 /** Blocks in priority order (synergy areas, S2 sketch, S1 factors); only sources that actually have content. */
 export function buildRequirementSources(input: RequirementSourceInput): SourceBlock[] {
   const out: SourceBlock[] = [];
-  const areas = (input.synergyAreas ?? []).filter((a) => a.area?.trim());
+  const areas = (input.synergyAreas ?? []).filter((a): a is SynergyAreaInput & { area: string } =>
+    Boolean(a.area?.trim()),
+  );
   if (areas.length > 0) {
     out.push({
       kind: "synergy_area",
@@ -179,7 +181,7 @@ export function buildRequirementSources(input: RequirementSourceInput): SourceBl
             `${i + 1}. ${a.area}${a.shortlist ? " (선별)" : ""} — 기회: ${a.opportunity ?? "—"} · 위험: ${a.risk ?? "—"}`,
         )
         .join("\n"),
-      names: areas.map((a) => a.area!.trim()),
+      names: areas.map((a) => a.area.trim()),
     });
   }
   const sk = sketchBlock(input.sketchJson);

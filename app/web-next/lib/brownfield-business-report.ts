@@ -18,7 +18,6 @@ import {
   getBusinessReportExtract,
   insertBusinessReportExtract,
   type BusinessReportExtractRow,
-  type BusinessReportSection,
   type BusinessReportSectionKey,
   type BusinessReportSections,
 } from "../../../db/repositories/dart-evidence-cache.repository.ts";
@@ -355,7 +354,7 @@ function rejectCitation(reason: string, c: RawCitation, sink?: string[]): void {
 function parseBusinessReportRef(ref: string): { rcept: string; key: string } | null {
   const m = ref
     .normalize("NFKC")
-    .replace(/^[\s#\[\]]+|[\s\]]+$/g, "")
+    .replace(/^[\s#[\]]+|[\s\]]+$/g, "")
     .match(/^(\d{8,16})\s*:\s*([a-z_]+)$/i);
   return m ? { rcept: m[1] as string, key: (m[2] as string).toLowerCase() } : null;
 }

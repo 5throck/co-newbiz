@@ -51,7 +51,6 @@ export async function deriveAndSaveFactors(
   const prior = db.query("SELECT factors_json, factors_source FROM opportunity WHERE id = ?").get(opp.id) as
     | { factors_json: string | null; factors_source: string | null }
     | undefined;
-  const hadGoodPrior = prior?.factors_source === "llm" && !!prior.factors_json;
   const llmConfiguredAtStart = isLlmConfigured();
   let context = `기회명: ${opp.name}\n가치사슬 노드: ${opp.value_chain_node ?? "미정"}\n근거: ${opp.rationale ?? "없음"}`;
   // Design 2026-12-15 D-2: S2 factors draft reads the opportunity pin first
@@ -128,10 +127,10 @@ export async function deriveAndSaveFactors(
     };
   }
   const source = res.source === "llm" ? "llm" : "synthesis";
-  if (hadGoodPrior && llmConfiguredAtStart && source !== "llm") {
+  if (prior?.factors_source === "llm" && prior.factors_json && llmConfiguredAtStart && source !== "llm") {
     return {
-      factors: readFactors(prior!),
-      source: prior!.factors_source!,
+      factors: readFactors(prior),
+      source: prior.factors_source,
       failed: true,
       error: "LLM 호출 실패 — 이전에 도출된 요인을 유지합니다. 잠시 후 다시 시도하세요.",
     };

@@ -105,7 +105,7 @@ export function blocker(key: BlockerKey): string {
 
 /** Stage id ("S3") a key belongs to. */
 export function blockerStage(key: BlockerKey): string {
-  return key.split(".")[0]!.toUpperCase();
+  return key.split(".")[0].toUpperCase();
 }
 
 /**

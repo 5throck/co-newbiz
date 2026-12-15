@@ -71,9 +71,7 @@ import { applyRuntimeDataSourceRequiredReset } from "./s1-quarantine.ts";
 import {
   detectUniformFallback,
   GENERIC_SEGMENTS,
-  checkMatrixConsistency,
   checkMatrixConsistencyDetailed,
-  checkMatrixPinningGates,
   checkPrimarySourceCoherence,
   checkSectionScope,
   checkSegmentAxis,
@@ -94,8 +92,6 @@ import {
   buildReasonReaskNote,
   buildRegionPriorPromptBlock,
   composeRegionNote,
-  PRIOR_REGION_CODES,
-  REGION_PRIOR_ANCHOR_YEAR,
   REGION_PRIOR_CONFLICT_PP,
   REGION_PRIOR_DEFINITION_GAP_PCT,
   REGION_PRIOR_PERIOD_YEARS,
@@ -105,7 +101,6 @@ import {
   regionPriorLimitation,
   regionPriorSummaryLine,
   type RegionPrior,
-  type RegionPriorCandidate,
 } from "./region-prior.ts";
 // design 2026-12-14-segment-axis-source-first (DEC-20261214-07) — the segment axis
 // comes from the source when a source states one; otherwise it is a research
@@ -126,7 +121,6 @@ import {
 } from "./segment-axis.ts";
 import {
   LEGACY_REGION_CODES,
-  REGION_LABELS_KO,
   REGION_TAXONOMY_VERSION,
   getRegionTaxonomyEntry,
   normalizeRegionLabel,
@@ -139,9 +133,7 @@ import {
 } from "./segment-taxonomy.ts";
 import {
   checkReferenceCoherence,
-  geographyMatches,
   isLegacyIncompleteReference,
-  judgeCandidateGeography,
   LEGACY_REFERENCE_FAILURE_CODE,
   legacyIncompleteReferenceFields,
   selectPrimarySource,
@@ -403,10 +395,6 @@ export const PIPELINE_STEPS = [
 
 // Legacy six-region default axis — codes/labels derived from the region
 // taxonomy registry (F-8: no local label literal table).
-const REGIONS: ReadonlyArray<{ code: string; label: string }> = LEGACY_REGION_CODES.map((code) => ({
-  code,
-  label: getRegionTaxonomyEntry(code)?.labels.ko ?? code,
-}));
 const LEGACY_SIX_CODES: readonly string[] = [...LEGACY_REGION_CODES];
 
 export interface StepSummary {
@@ -1317,7 +1305,7 @@ function parsePrimarySegmentShares(candidate: PrimarySourceCandidate): {
   taxonomyVersion: string;
 } | null {
   const split = candidate.segmentSplit;
-  if (!split || !split.shares) return null;
+  if (!split?.shares) return null;
   const taxonomyVersion = split.taxonomyVersion ?? SEGMENT_TAXONOMY_VERSION;
   if (!parseSegmentTaxonomyVersion(taxonomyVersion)) return null;
   const rawKeys = Object.keys(split.shares);
@@ -2169,7 +2157,8 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       `이 시장의 경쟁 구조를 분석하세요. JSON: {"structure":"시장 구조 요약(독점/과점/독점·경쟁 정도와 집중도 정성 코멘트) 한두 문장","players":[{"name":"기업명","tier":"leader|challenger|niche","note":"포지션·점유율 추정 한 문장","scope":"${marketGeography}","scopeEvidence":"근거","koreaPresence":true,"koreaEvidenceType":"legal_entity|facility|contract|revenue_share|none|unknown","koreaEvidenceRef":"근거 출처","koreaRoleInGlobal":"세계 프로그램에서의 한국 역할(있으면)","nonKoreaEvidence":false,"attributes":[{"label":"속성명","value":"값"}]}]}. players는 ${marketGeography === "domestic" ? "한국 시장 주요 기업 3~6개" : "세계 주요 기업 3~6개"}. ${scopePromptBlock} attributes는 이 산업의 특성을 가장 잘 보여주는 비교 속성 1~3개로, 라벨을 산업에 맞게 직접 정의하세요(예: 원자로는 "기술 유형"/"용량(MWe)"/"인허가 상태", 로봇은 "상용화 단계"/"주력 형태", 소재는 "제품 등급"/"공정"). 모든 player가 같은 라벨 집합을 공유하도록 하고, 값은 짧게.`,
     );
     const KOREA_EVIDENCE_TYPES = ["legal_entity", "facility", "contract", "revenue_share", "none", "unknown"] as const;
-    const compPlayers = (Array.isArray(compJson?.players) ? (compJson!.players as Array<Record<string, unknown>>) : [])
+    const compPlayersRaw = compJson?.players;
+    const compPlayers = (Array.isArray(compPlayersRaw) ? (compPlayersRaw as Array<Record<string, unknown>>) : [])
       .slice(0, 6)
       .map((x) => {
         const evRaw = str(x.koreaEvidenceType).toLowerCase();
@@ -2770,7 +2759,6 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     let segmentSourcePayload: SourcePinningPayload["segmentSource"] = null;
     let degradation: { code: string; detail: string } | undefined;
     const preSaveWarnings: ConsistencyWarning[] = [];
-    let reconciledAutos: ReturnType<typeof reconcileDerivedCells> | null = null;
     const rejectedOverrides: string[] = [];
     let step3Summary = "";
     let step4Summary = "";
@@ -3282,8 +3270,9 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
         cagrBase[r.code] = cells.cagrBase[r.code];
         r.valueOrigin = cells.cagrFallbackRegions.includes(r.code) ? "fallback" : "llm";
       }
-      if (Array.isArray(cagrJson?.overrides)) {
-        for (const o of cagrJson!.overrides as Array<Record<string, unknown>>) {
+      const cagrOverrides = cagrJson?.overrides;
+      if (Array.isArray(cagrOverrides)) {
+        for (const o of cagrOverrides as Array<Record<string, unknown>>) {
           const key = `${str(o.region)}|${str(o.segment)}`;
           const down = o.down;
           const up = o.up;
@@ -3300,7 +3289,6 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
     }
     // Final anchor reconciliation (same two-pass helper as before) + consistency gate.
     const reconciled = reconcileDerivedCells(baseline2026, anchorTotal);
-    reconciledAutos = reconciled;
     const regionShareCells = reconciled.preResidualBaseline ?? baseline2026;
     const consistencyDetailed = checkMatrixConsistencyDetailed({
       regions,
@@ -3900,7 +3888,6 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       declaredShareSplit,
     });
     let captureIgnoreReconcile = false;
-    let pendingCountryWaiver: ReturnType<typeof findWaiverFor> = null;
     if (captureReconcile.status === "fail") {
       const cw = findWaiverFor("country_reconciliation", [selectedPrimary.label, captureBatchId]);
       if (!cw) {
@@ -3916,7 +3903,6 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
           `국가 합계 정합 실패(COUNTRY_RECONCILIATION) — ${captureReconcile.violations.map((v) => v.detail).join("; ")}. 버전과 국가 행을 저장하지 않습니다.`,
         );
       }
-      pendingCountryWaiver = cw;
       captureIgnoreReconcile = true;
       appliedWaivers.push({ ...uniformWaiverOf(cw), scope: "country_reconciliation" });
     }
@@ -4102,8 +4088,9 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
           })
         : [];
     const regulatoryComparison = dedupeRegulatoryComparison(mappedRegulatoryComparison ?? []);
-    const regulatoryGlobalNotes: SizingMatrix["regulatoryGlobalNotes"] = Array.isArray(regJson?.globalNotes)
-      ? (regJson!.globalNotes as Array<Record<string, unknown>>)
+    const regGlobalNotes = regJson?.globalNotes;
+    const regulatoryGlobalNotes: SizingMatrix["regulatoryGlobalNotes"] = Array.isArray(regGlobalNotes)
+      ? (regGlobalNotes as Array<Record<string, unknown>>)
           .filter((n) => n && typeof n === "object")
           .map((n) => ({
             regulator: str(n.regulator, "—"),
@@ -4612,15 +4599,4 @@ export async function runSizingPipeline(db: Database, analysisId: string): Promi
       // sizing run. The display hint still flags any staleness on read.
     }
   }
-}
-
-function r2(v: number): number {
-  return Math.round(v * 100) / 100;
-}
-
-/** 중앙값 — 모델 추정(기억)의 중심값과 검증 출처의 이상치 기준에 같은 규칙을 쓴다. */
-function medianOf(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)];
 }

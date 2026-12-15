@@ -107,6 +107,13 @@ function getLive(projectId: string, id: unknown, db: Database): CapexTrancheRow 
   return row ? withPending(row, db) : null;
 }
 
+/** Read back a tranche written in the same transaction; a missing row is an invariant failure. */
+function requireLive(projectId: string, id: string, db: Database): CapexTrancheRow {
+  const tranche = getLive(projectId, id, db);
+  if (!tranche) throw new Error(`capex tranche ${id} missing after write`);
+  return tranche;
+}
+
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 function parseAmount(v: unknown): number | null {
@@ -188,7 +195,7 @@ export function createCapexTranche(
     if (/UNIQUE constraint failed/i.test((e as Error).message)) return exists();
     throw e;
   }
-  return { ok: true, tranche: getLive(input.projectId, id, db)! };
+  return { ok: true, tranche: requireLive(input.projectId, id, db) };
 }
 
 export function updateCapexTranche(
@@ -243,7 +250,7 @@ export function updateCapexTranche(
     })
     .immediate();
   if (blocked) return fail("release_pending", "A tranche with a pending release request cannot be modified.");
-  return { ok: true, tranche: getLive(input.projectId, row.id, db)! };
+  return { ok: true, tranche: requireLive(input.projectId, row.id, db) };
 }
 
 export function setCapexTrancheStatus(
@@ -278,7 +285,7 @@ export function setCapexTrancheStatus(
           now,
         }),
       )();
-      return { ok: true, tranche: getLive(input.projectId, row.id, db)!, release_pending: true };
+      return { ok: true, tranche: requireLive(input.projectId, row.id, db), release_pending: true };
     }
     if (input.actor === pending.requested_by) return { ok: true, tranche: row, release_pending: true };
     if (input.actor === row.created_by) {
@@ -311,7 +318,7 @@ export function setCapexTrancheStatus(
         now,
       });
     })();
-    return { ok: true, tranche: getLive(input.projectId, row.id, db)!, release_pending: false };
+    return { ok: true, tranche: requireLive(input.projectId, row.id, db), release_pending: false };
   }
   db.transaction(() => {
     db.run(
@@ -320,7 +327,7 @@ export function setCapexTrancheStatus(
     );
     appendAudit(db, { actor: input.actor, action: `capex_tranche.${next}`, target, now });
   })();
-  return { ok: true, tranche: getLive(input.projectId, row.id, db)!, release_pending: false };
+  return { ok: true, tranche: requireLive(input.projectId, row.id, db), release_pending: false };
 }
 
 export function retireCapexTranche(

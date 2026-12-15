@@ -6,7 +6,7 @@
 // 절대 반환하지 않으며, 실검색을 쓸 수 없을 때는 LLM 자체 지식 제안(미검증
 // 라벨)으로 대체한다. 저장은 없다 — 사람이 [수용]을 눌러야
 // company_competitor 행이 생긴다(경계 #2).
-import { getDb } from "../../../db/client.ts";
+import type { getDb } from "../../../db/client.ts";
 
 type Db = ReturnType<typeof getDb>;
 import { appendAudit } from "../../../db/lib/access-control.ts";
@@ -75,7 +75,8 @@ export function normalizeWebSuggestions(
 ): CompetitorWebSuggestion[] {
   if (llmRes.source !== "llm") return [];
   const parsed = parseJson(llmRes.text);
-  const raw = Array.isArray(parsed?.candidates) ? (parsed!.candidates as Array<Record<string, unknown>>) : [];
+  const candidates = parsed?.candidates;
+  const raw = Array.isArray(candidates) ? (candidates as Array<Record<string, unknown>>) : [];
   const out: CompetitorWebSuggestion[] = [];
   const seen = [...existingNames];
   for (const c of raw) {
@@ -121,7 +122,8 @@ function knowledgeFallbackText(companyName: string, existingNames: string[]): st
 function knowledgeNormalize(llmRes: LlmOrFallback, existingNames: string[]): CompetitorWebSuggestion[] {
   if (llmRes.source !== "llm") return [];
   const parsed = parseJson(llmRes.text);
-  const raw = Array.isArray(parsed?.candidates) ? (parsed!.candidates as Array<Record<string, unknown>>) : [];
+  const candidates = parsed?.candidates;
+  const raw = Array.isArray(candidates) ? (candidates as Array<Record<string, unknown>>) : [];
   const out: CompetitorWebSuggestion[] = [];
   const seen = [...existingNames];
   for (const c of raw) {
@@ -155,7 +157,6 @@ export async function webSearchCompetitorProposals(
   const queries = [`${companyName} 주요 경쟁사 경쟁 구도`, `${companyName} main competitors`];
   let sources: WebSource[] = [];
   let searchNote: string | null = null;
-  let environmentFailure = false;
   if (isWebResearchConfigured()) {
     const detailed = await researchSourcesDetailed(queries, 8);
     sources = detailed.sources;
@@ -165,8 +166,6 @@ export async function webSearchCompetitorProposals(
         sources = headless;
         searchNote =
           "웹 검색 쿼터가 초과되어 Playwright headless 검색으로 근거를 확보했습니다 — 출처 URL을 반드시 확인하세요.";
-      } else {
-        environmentFailure = true;
       }
     }
   } else {
@@ -174,8 +173,6 @@ export async function webSearchCompetitorProposals(
     if (sources.length > 0) {
       searchNote =
         "웹 검색 API가 설정되지 않아 Playwright headless 검색으로 근거를 확보했습니다 — 출처 URL을 반드시 확인하세요.";
-    } else {
-      environmentFailure = true;
     }
   }
 

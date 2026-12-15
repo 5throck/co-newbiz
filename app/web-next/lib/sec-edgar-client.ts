@@ -154,10 +154,10 @@ export function resolveSecUserAgent(
   configKey: string = SEC_DEFAULT_UA_CONFIG_KEY,
 ): UaConfigResult {
   const raw = env[configKey];
-  if (!isValidSecUserAgent(raw)) {
+  if (typeof raw !== "string" || !isValidSecUserAgent(raw)) {
     return { ok: false, configKey, reason: "UA config missing/invalid" };
   }
-  return { ok: true, userAgent: raw!.trim(), configKey };
+  return { ok: true, userAgent: raw.trim(), configKey };
 }
 
 /** Removes UA-like contact strings from arbitrary text before logging/error surfaces. */
@@ -327,11 +327,11 @@ export class SecEdgarClient {
     let ua = opts.userAgent;
     if (!ua) {
       const resolved = resolveSecUserAgent(opts.env ?? process.env, opts.uaConfigKey ?? SEC_DEFAULT_UA_CONFIG_KEY);
-      if (!resolved.ok) {
+      if (!resolved.ok || !resolved.userAgent) {
         // Detail names only the config key, never the missing/invalid value.
         throw new SecEdgarError("FETCH_FAILED", `UA config missing/invalid (${resolved.configKey})`);
       }
-      ua = resolved.userAgent!;
+      ua = resolved.userAgent;
     } else if (!isValidSecUserAgent(ua)) {
       throw new SecEdgarError(
         "FETCH_FAILED",

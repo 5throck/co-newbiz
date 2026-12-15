@@ -141,8 +141,9 @@ function resolveStage(opp: OverviewOpportunity, proc: OverviewProcess): string |
     !proc.terminated &&
     !!proc.stages?.length &&
     proc.stages.every((s) => s.status === "complete" || s.status === "skipped");
-  if (finished) {
-    const last = [...proc.stages!].reverse().find((s) => s.status === "complete");
+  const stages = proc.stages;
+  if (finished && stages) {
+    const last = [...stages].reverse().find((s) => s.status === "complete");
     if (last) return last.id;
   }
   return opp.status ? (OPPORTUNITY_STATUS_STAGE[opp.status] ?? null) : null;
@@ -202,7 +203,7 @@ export function buildDealOverview(
 ): DealOverview {
   const stageId = resolveStage(opp, proc);
   const meta = STAGE_META.find((s) => s.id === stageId) ?? null;
-  const prevId = meta && meta.sequence > 1 ? STAGE_META[meta.sequence - 2]!.id : null;
+  const prevId = meta && meta.sequence > 1 ? (STAGE_META[meta.sequence - 2]?.id ?? null) : null;
   const nextId: string | null = proc.nextStage ?? (meta && meta.onComplete !== "terminal" ? meta.onComplete : null);
   const gateStatus = proc.gateStatus ?? {};
   // Track-aware gate links (T-20261022-002): a brownfield pre_fs decision lives
@@ -276,7 +277,7 @@ export function buildDealOverview(
     } else if (firstOpen >= 0) {
       nextAction = {
         type: "record_artifact",
-        subject: base[firstOpen]!.label,
+        subject: base[firstOpen].label,
         reason: {
           type: "artifact_missing",
           stageId,
@@ -320,7 +321,7 @@ export function buildDealOverview(
   // Facts. A value recorded in a later stage than the current one is "pending", not "missing".
   const seq = meta?.sequence ?? 0;
   const pendingBefore = (from: StageMetaId): StageMetaId | undefined =>
-    seq > 0 && seq < STAGE_META.find((s) => s.id === from)!.sequence ? from : undefined;
+    seq > 0 && seq < (STAGE_META.find((s) => s.id === from)?.sequence ?? 0) ? from : undefined;
   const scoreFact = (
     key: "attractiveness" | "synergy",
     v: number | null,

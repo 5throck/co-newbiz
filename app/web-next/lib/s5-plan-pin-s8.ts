@@ -14,12 +14,14 @@ import type { S5SimConsumption } from "./investment-simulation-s8.ts";
 import type { effectiveAssumptions } from "./investment-vectors.ts";
 import { parsePinSnapshot, s5PinFragmentOfNote, s5PlanHashOf } from "./s5-plan-pin.ts";
 import type { InvestmentVectorsInput } from "./investment-vectors.ts";
-import type { Database } from "bun:sqlite";
+import type { Database, SQLQueryBindings } from "bun:sqlite";
 
 /** Structural subset of bun:sqlite Database (resolveBusinessCaseParams takes the loose form). */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type LooseDb = {
-  query: (sql: string) => { get: (...args: any[]) => unknown; all: (...args: any[]) => unknown[] };
+  query: (sql: string) => {
+    get: (...args: SQLQueryBindings[]) => unknown;
+    all: (...args: SQLQueryBindings[]) => unknown[];
+  };
 };
 
 export interface S5PlanPinRow {
@@ -122,7 +124,7 @@ export function resolvePinnedS5SimConsumption(
   if (!pin.s5_sim_run_id) return null;
   try {
     const run = getInvestmentSimulationRun(pin.opportunity_id, pin.s5_sim_run_id, db);
-    if (!run || !run.confirmed_at) return null;
+    if (!run?.confirmed_at) return null;
     const eff = run.assumptions as ReturnType<typeof effectiveAssumptions>;
     const factors = drawInvestmentFactors(run.seed, run.draw_count, eff);
     return {

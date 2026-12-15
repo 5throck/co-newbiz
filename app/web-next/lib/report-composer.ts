@@ -9,7 +9,7 @@ import type { Database } from "bun:sqlite";
 import { formatInteger, formatPct } from "./format.ts";
 import { findAdoptedCase, listBusinessCases, type BusinessCaseView, type StaleReason } from "./business-case.ts";
 import { ddCompletionSummary } from "./dd-checklist-tailor.ts";
-import { evaluateProcess, latestGateDecisions, type GateId } from "./process-flow.ts";
+import { latestGateDecisions, type GateId } from "./process-flow.ts";
 import { buildBriefingPack } from "./briefing-pack.ts";
 import { getHypotheses } from "../../../db/repositories/deal-structure-hypothesis.repository.ts";
 import { financingTotals } from "../../../db/repositories/financing-plan.repository.ts";

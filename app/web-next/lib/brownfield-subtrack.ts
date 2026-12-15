@@ -201,6 +201,7 @@ function earliestPinOrCreation(projectId: string, db: Database): string | null {
     .get(projectId, BF_WS_POLICY_DOC_ID) as { at: string | null };
   const created = proj.created_at ?? "";
   if (pin.at === null) return created;
+  // biome-ignore lint/complexity/useMathMinMax: ISO-8601 timestamps compare lexicographically; Math.min would coerce them to NaN
   return pin.at < created ? pin.at : created;
 }
 
@@ -254,7 +255,7 @@ export interface BrownfieldRouteInfo {
 
 export function brownfieldRouteInfo(projectId: string, db: Database = getDb()): BrownfieldRouteInfo | null {
   const route = currentRoute(projectId, db);
-  if (!route || route.track !== "brownfield") return null;
+  if (route?.track !== "brownfield") return null;
   const st = route.sub_track;
   return {
     sub_track: st,

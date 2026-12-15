@@ -131,7 +131,7 @@ const GF_SITE_ITEM_SCOPE: Record<string, readonly string[]> = {
  * extra checklists keep whole-checklist scope. Without an item id the checklist-level answer is returned.
  */
 export function needsNaReason(scope: GfScope | null | undefined, checklistId: string, itemId?: string): boolean {
-  if (!scope || !scope.na_reason_checklists.includes(checklistId)) return false;
+  if (!scope?.na_reason_checklists.includes(checklistId)) return false;
   const siteItems = GF_SITE_ITEM_SCOPE[checklistId];
   if (siteItems && !scope.extra_checklists.includes(checklistId))
     return itemId === undefined || siteItems.includes(itemId);
@@ -396,7 +396,7 @@ export function notCountedNotice(d: Pick<WsDomainLike, "counted" | "counted_reas
 /** Where the single "Judged X / Y" line lives: the scope panel for RBD / IV with an active workspace scope, otherwise the stage header. */
 export function countLocation(scope: GfScope | null | undefined): "panel" | "header" {
   const named = scope?.sub_track_class === "existing_business_rbd" || scope?.sub_track_class === "intra_venture";
-  return named && !!workspaceView(scope) ? "panel" : "header";
+  return named && workspaceView(scope) ? "panel" : "header";
 }
 
 export interface JudgedLine {
@@ -564,7 +564,7 @@ export interface PeoplePlanView {
 export function peoplePlanView(scope: GfScope | null | undefined, domains: WsDomainLike[]): PeoplePlanView | null {
   if (!scope || !showSubTrackPanel(scope)) return null;
   const idx = domains.findIndex((d) => d.domain === "hr");
-  const hr = idx >= 0 ? domains[idx]! : null;
+  const hr = idx >= 0 ? (domains[idx] ?? null) : null;
   const ws = workspaceView(scope);
   const c = hr ? tabCounts(hr) : { judged: 0, judgeable: 0 };
   const steps: PeopleStepView[] = [];

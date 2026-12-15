@@ -182,7 +182,7 @@ export function adoptedCaseCapex(projectId: string, db: Database = getDb()): Ado
     }
     const lastYear = Math.min(l.end_year ?? horizon, horizon);
     for (let y = Math.max(1, l.start_year); y <= lastYear; y++)
-      total += l.annual_amount_krw_m * Math.pow(1 + l.growth_rate, y - l.start_year);
+      total += l.annual_amount_krw_m * (1 + l.growth_rate) ** (y - l.start_year);
   }
   return { modelId, total: capex.length > 0 && !unitIssue ? exact(total) : null, lines: capex.length, unitIssue };
 }
@@ -508,7 +508,7 @@ function toRecord(row: BaselineRow | null): BaselineRecord | null {
   try {
     const meta = JSON.parse(row.meta_json) as { entries?: BaselineEntries; confirmation?: BaselineConfirmation | null };
     const parsed = parseBaselineEntries(meta.entries ?? {});
-    const c = meta.confirmation && meta.confirmation.rationale?.trim() ? meta.confirmation : null;
+    const c = meta.confirmation?.rationale?.trim() ? meta.confirmation : null;
     return {
       id: row.id,
       recorded_by: row.started_by,
@@ -648,7 +648,9 @@ export function recordBaselineEntries(
       now,
     });
   }).immediate();
-  return { ok: true, record: latestExecutionBaseline(input.projectId, db)! };
+  const record = latestExecutionBaseline(input.projectId, db);
+  if (!record) throw new Error(`execution baseline missing after entries_recorded (${input.projectId})`);
+  return { ok: true, record };
 }
 
 /** Required sections for a confirmation (R3): KPI targets and hiring plan always; permit or certification milestones unless step 2 does not apply (intra_venture). */
@@ -769,14 +771,16 @@ export function confirmExecutionBaseline(
         target: `${input.projectId}:${id}|${detail}`,
         now,
       });
+      const record = toRecord({
+        id,
+        started_by: input.actor,
+        finished_at: now,
+        meta_json: JSON.stringify({ entries, confirmation }),
+      });
+      if (!record) throw new Error(`execution baseline record ${id} could not be decoded after confirmation`);
       return {
         ok: true,
-        record: toRecord({
-          id,
-          started_by: input.actor,
-          finished_at: now,
-          meta_json: JSON.stringify({ entries, confirmation }),
-        })!,
+        record,
         open_findings: rec.findings,
       };
     })
@@ -894,8 +898,9 @@ export function executionBaselineS11Check(
   const latest = latestExecutionBaseline(projectId, db);
   const confirmed = latestConfirmedBaseline(projectId, db);
   if (confirmed) {
-    const tranchesSame =
-      confirmed.confirmation!.tranche_hash === trancheSnapshotHash(trancheReconciliation(projectId, db));
+    const confirmation = confirmed.confirmation;
+    if (!confirmation) throw new Error(`confirmed execution baseline ${confirmed.id} has no confirmation payload`);
+    const tranchesSame = confirmation.tranche_hash === trancheSnapshotHash(trancheReconciliation(projectId, db));
     if (latest?.id === confirmed.id && tranchesSame)
       return { requirement: "satisfied", blocks: false, blocker: null, warning: null };
     // R4: once S11 is complete with a confirmed baseline, newer entries / tranche drift never re-block it.
@@ -1174,7 +1179,7 @@ export function effectiveVentureClass(projectId: string, db: Database = getDb())
   if (!latest) return { default: def, effective: def, overridden: false, override: null };
   const overridden = def !== null && latest.venture_class !== def;
   let override: VentureClassOverride | null = null;
-  if (overridden) {
+  if (overridden && def !== null) {
     const a = db
       .query(
         "SELECT actor_user_id, target, created_at FROM audit_log WHERE action = ? AND target LIKE ? ORDER BY created_at DESC, id DESC LIMIT 1",
@@ -1193,7 +1198,7 @@ export function effectiveVentureClass(projectId: string, db: Database = getDb())
       }
       override = {
         review_cycle: latest.review_cycle,
-        before: detail.before ?? def!,
+        before: detail.before ?? def,
         after: Array.isArray(detail.after)
           ? (detail.after[0] ?? latest.venture_class)
           : (detail.after ?? latest.venture_class),
@@ -1290,7 +1295,8 @@ export function recordGreenfieldScorecardFromRequest(
       "not_applicable_track",
       "이 기록은 greenfield 프로젝트에만 적용됩니다 (brownfield는 integration-monitoring / partnership-monitoring).",
     );
-  const def = defaultVentureClass(route.track, route.sub_track)!;
+  const def = defaultVentureClass(route.track, route.sub_track);
+  if (!def) throw new Error(`greenfield route has no default venture class (${route.track}/${route.sub_track})`);
   const b = (input.body && typeof input.body === "object" ? input.body : {}) as Record<string, unknown>;
   const cycle = typeof b.review_cycle === "string" ? b.review_cycle.trim() : "";
   const now = input.now ?? new Date().toISOString();

@@ -512,7 +512,7 @@ export function creditAgencyLinks(e: ReferenceSuggestion): Array<{ agency: strin
  * without a DART code has neither - the collection would only answer 400.
  */
 export function creditCollectVisible(e: ReferenceSuggestion | undefined): boolean {
-  if (!e || e.key !== "credit_spread") return false;
+  if (e?.key !== "credit_spread") return false;
   return (
     e.collect_hint === true ||
     ((e.rating_source === "disclosed" || e.rating_source === "bureau") && e.rating_stale === true)
@@ -614,7 +614,7 @@ export function syntheticCreditView(e: ReferenceSuggestion): SyntheticCreditView
  * financials predate the extended collector: a financial re-sync would fill them. The backend says so with `resync_hint`.
  */
 export function financialResyncNeeded(e: ReferenceSuggestion | undefined): boolean {
-  if (!e || e.key !== "credit_spread") return false;
+  if (e?.key !== "credit_spread") return false;
   const s = e.synthetic;
   return !!s && s.available === false && s.resync_hint === true;
 }
@@ -755,7 +755,7 @@ export interface BondEvidenceRowView {
 }
 
 export function bondEvidenceRows(p: BondEvidencePayload | null): BondEvidenceRowView[] {
-  if (!p || p.evidence.status !== "ok") return [];
+  if (p?.evidence.status !== "ok") return [];
   return p.evidence.bonds.map((b) => ({
     key: b.isin,
     name: b.name,

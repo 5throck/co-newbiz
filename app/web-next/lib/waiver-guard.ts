@@ -4,7 +4,7 @@
 // failure blocks (applyFamily); the dedicated approve route always enforces.
 import type { Database } from "bun:sqlite";
 import { hasHumanRole, isGrantableRole } from "../../../db/lib/human-roles.ts";
-import { type IntegrityFailure } from "./gate-integrity.ts";
+import type { IntegrityFailure } from "./gate-integrity.ts";
 import { getChecklistItems } from "./library.ts";
 
 /** Maximum waiver term, owner decision 2 (2026-10-27). */

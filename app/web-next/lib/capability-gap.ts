@@ -407,6 +407,13 @@ export function normalizeAttainability(raw: unknown): CapabilityAttainability | 
   };
 }
 
+/** Default (empty) attainability object. `{}` is always a valid input, so normalizeAttainability never rejects it. */
+export function emptyAttainability(): CapabilityAttainability {
+  const a = normalizeAttainability({});
+  if (!a) throw new Error("empty attainability must normalize");
+  return a;
+}
+
 function normalizeMilestoneCandidate(raw: unknown): MilestoneCandidate | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const m = raw as Record<string, unknown>;

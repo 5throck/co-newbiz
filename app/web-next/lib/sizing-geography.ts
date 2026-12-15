@@ -14,13 +14,7 @@
 //  3. 지리 표식이 하나도 없으면 분해하지 않는다 — 규칙 이전에 저장된 버전은
 //     `hasGeography: false`로 돌아가고 화면은 오늘과 같은 평면 표를 그린다.
 
-import {
-  GEOGRAPHY_SCOPES,
-  type DemandPipelineEntry,
-  type GeographyScope,
-  type GeographyTags,
-  type RegulatoryComparisonEntry,
-} from "./market-sizing.ts";
+import type { DemandPipelineEntry, GeographyScope, GeographyTags, RegulatoryComparisonEntry } from "./market-sizing.ts";
 import { PRIOR_REGION_CODES, type PriorRegionCode } from "./region-prior.ts";
 
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);

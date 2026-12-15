@@ -179,8 +179,7 @@ export function selectTarget(
     .get(targetId, project.source_opportunity_id ?? "") as
     | { id: string; company_name: string; dart_corp_code: string | null; status: string }
     | undefined;
-  if (!target || target.status !== "shortlisted")
-    throw new Error(`target '${targetId}' is not on this project's Short List`);
+  if (target?.status !== "shortlisted") throw new Error(`target '${targetId}' is not on this project's Short List`);
   if (!rationale?.trim()) throw new Error("rationale is mandatory for a target selection record (ADR-0053)");
   if (rationale.length > 4000) throw new Error("선정 근거는 4,000자 이내여야 합니다.");
   const now = new Date().toISOString();
@@ -565,7 +564,7 @@ export function adoptBusinessCase(
     const sel = db
       .query("SELECT status FROM brownfield_target WHERE id = ? AND opportunity_id = ?")
       .get(model.target_id, project.source_opportunity_id ?? "") as { status: string } | undefined;
-    if (!sel || sel.status !== "shortlisted") {
+    if (sel?.status !== "shortlisted") {
       throw new Error("선정된 대상이 Short List에서 제외되었습니다 — 대상을 재선정하세요 (ADR-0143)");
     }
   }

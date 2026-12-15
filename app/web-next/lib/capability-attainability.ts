@@ -6,7 +6,7 @@ import { appendAudit } from "../../../db/lib/access-control.ts";
 import {
   ATTAINABILITY_GRADE_LABEL,
   carryOverAttainability,
-  normalizeAttainability,
+  emptyAttainability,
   parseGapRegister,
   NARRATIVE_CAP,
   parseRemovedCapabilities,
@@ -302,7 +302,7 @@ export function applyAttainabilityPatches(
       }
       next.resolution = raw.resolution ? (raw.resolution as GapResolution) : null;
     }
-    const prevA: CapabilityAttainability = base.attainability ?? normalizeAttainability({})!;
+    const prevA: CapabilityAttainability = base.attainability ?? emptyAttainability();
     const a: CapabilityAttainability = { ...prevA };
     if ("expectedLevel" in raw) {
       if (raw.expectedLevel !== null && typeof raw.expectedLevel !== "string")

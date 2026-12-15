@@ -2,7 +2,7 @@
 // standard error envelope so every DD route answers an unopened / invalid
 // target the same way (409 dd_target_not_open, 400 otherwise).
 import { fail } from "./envelope.ts";
-import { DdTargetError, resolveDdScope } from "./dd-target.ts";
+import { type DdTargetError, resolveDdScope } from "./dd-target.ts";
 
 export function ddTargetErrorResponse(err: DdTargetError): Response {
   return fail(err.status, err.code, err.message);

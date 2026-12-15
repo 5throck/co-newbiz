@@ -26,7 +26,6 @@ import {
   type SizingMatrix,
   bandFor,
   checkBandOverride,
-  checkMatrixConsistency,
   checkMatrixConsistencyDetailed,
   checkMatrixPinningGates,
   checkSectionScope,

@@ -61,7 +61,7 @@ export function deriveUncertaintyScope(
   const held: UncertaintyDriver[] = [];
   for (const key of ["revenue_growth", "fx_index"] as const) {
     const d = drivers[key];
-    if (d && d.dist && d.dist !== "constant") varied.push(key);
+    if (d?.dist && d.dist !== "constant") varied.push(key);
     else if (d) held.push(key);
   }
   for (const key of CONSTANT_DRIVER_KEYS) {

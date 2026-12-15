@@ -211,7 +211,10 @@ export function resolveOverseasCompanyRevenue(
     return { ...base, reason: "revenue series unavailable", reasonCode: "PARTIAL_COVERAGE" };
   }
   const latest = points.reduce((a, b) => (a.year > b.year ? a : b));
-  const currency = analysis.currency!;
+  const currency = analysis.currency;
+  if (!currency) {
+    return { ...base, reason: "currency unavailable", reasonCode: "PARTIAL_COVERAGE" };
+  }
   if (currency === "KRW") {
     return {
       ...base,
@@ -1262,7 +1265,7 @@ export async function recordBusinessCaseParams(
   // resolves the ADR-0181 person-set reference rate (or the labelled USD
   // default); it is a dated spot rate, so it is recorded as transaction_date.
   try {
-    const project = (db as any)
+    const project = (db as unknown as { query: (sql: string) => { get: (...args: unknown[]) => unknown } })
       .query("SELECT source_opportunity_id FROM md_project WHERE id = ?")
       .get(opts.projectId) as { source_opportunity_id: string | null } | undefined;
     const oppId = project?.source_opportunity_id ?? null;
@@ -1973,7 +1976,7 @@ export function caseInputsBaseForProject(projectId: string): Omit<CaseInputs, "g
   const s1Ref = sourceOpportunityId
     ? resolveS1Reference(getDb(), sourceOpportunityId, { purpose: "subject_market" })
     : null;
-  const s1RefSummary = s1Ref && s1Ref.version_id ? s1ReferenceSummary(s1Ref) : null;
+  const s1RefSummary = s1Ref?.version_id ? s1ReferenceSummary(s1Ref) : null;
   const derivationSnapshot = sourceOpportunityId
     ? currentEntryMarketDerivationSnapshot(getDb(), sourceOpportunityId)
     : null;

@@ -131,7 +131,7 @@ export function matchChainCandidates(
           ? "ambiguous"
           : !r.match
             ? "unmatched"
-            : frequency.get(r.match.id)! > 1
+            : (frequency.get(r.match.id) ?? 0) > 1
               ? "duplicate"
               : linkedRelations.has(r.match.id) && linkedRelations.get(r.match.id) !== r.relation
                 ? "conflict"

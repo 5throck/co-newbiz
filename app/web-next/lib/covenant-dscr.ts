@@ -342,9 +342,10 @@ function adoptedCfads(db: Database, projectId: string): Cfads | { missing: strin
   let stale = false;
   let legacy = false;
   if (snap.flows) {
-    years = snap.flows.years.map((y) => ({
+    const flows = snap.flows;
+    years = flows.years.map((y) => ({
       year: y.year,
-      cfads: y.year === snap.flows!.horizon ? y.fcf - snap.flows!.exit_value : y.fcf,
+      cfads: y.year === flows.horizon ? y.fcf - flows.exit_value : y.fcf,
     }));
     try {
       const live = liveYears(db, projectId, model, scenario);

@@ -451,7 +451,7 @@ export async function executeOverseasFetch(input: OverseasFetchRunnerInput): Pro
   if (!source) return failedResult(null, `md_source row missing for ${sourceCode}`);
   try {
     const ua = resolveSecUserAgent(process.env);
-    if (!ua.ok) {
+    if (!ua.ok || !ua.userAgent) {
       const detail = `UA config missing/invalid (${ua.configKey})`;
       const attemptId = recordFetchAttempt(input.db, {
         companyId: input.companyId,
@@ -476,7 +476,7 @@ export async function executeOverseasFetch(input: OverseasFetchRunnerInput): Pro
       return failedResult(attemptId, detail);
     }
     const client = new SecEdgarClient({
-      userAgent: ua.userAgent!,
+      userAgent: ua.userAgent,
       cache: createDbCacheStore(input.db),
       env: process.env,
     });

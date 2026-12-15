@@ -271,7 +271,7 @@ export function staleRowCount(rows: CapabilityGapRow[]): number {
 
 function storedStatus(it: TechnicalLensItem | undefined): { status: LensStatus; judged: boolean } {
   // Only a human-confirmed status counts as a judgement.
-  if (!it || !it.status || !it.confirmedAt) return { status: "undetermined", judged: false };
+  if (!it?.status || !it.confirmedAt) return { status: "undetermined", judged: false };
   return { status: it.status, judged: true };
 }
 

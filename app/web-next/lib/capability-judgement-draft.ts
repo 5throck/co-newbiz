@@ -81,7 +81,7 @@ function parseResolution(v: unknown): GapResolution | null {
   const t = String(v ?? "")
     .trim()
     .toLowerCase()
-    .replace(/[\s_\-]+/g, "");
+    .replace(/[\s_-]+/g, "");
   if ((RESOLUTIONS as string[]).includes(t)) return t as GapResolution;
   for (const k of RESOLUTIONS) if (RESOLUTION_LABEL[k].replace(/\s/g, "") === t) return k;
   return null;
@@ -108,7 +108,7 @@ function parseCategory(v: unknown): JudgementCategory | null {
   const t = String(v ?? "")
     .trim()
     .toLowerCase()
-    .replace(/[\s_\-]+/g, "");
+    .replace(/[\s_-]+/g, "");
   return CATEGORY_BY_LABEL[t] ?? null;
 }
 

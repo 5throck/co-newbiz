@@ -125,7 +125,7 @@ export function localizeNotPerformedReason(text: string): string {
     return "작성 에이전트의 도메인을 확인하지 못해 검토자를 정하지 못했습니다.";
   m = /^no cross-domain reviewer: authors span (.*) and the default reviewer domain (\S+) is among them$/.exec(text);
   if (m) {
-    const names = m[1]!
+    const names = m[1]
       .split(/,\s*/)
       .map((d) => reviewDomainLabel(d) ?? d)
       .join(", ");
@@ -136,7 +136,7 @@ export function localizeNotPerformedReason(text: string): string {
       text,
     );
   if (m) {
-    const names = m[1]!
+    const names = m[1]
       .split(/,\s*/)
       .map((d) => reviewDomainLabel(d) ?? d)
       .join(", ");
@@ -145,14 +145,14 @@ export function localizeNotPerformedReason(text: string): string {
   m = /^(.*); default cross-domain lead (\S+) reviewed\.(.*)$/.exec(text);
   if (m) {
     const spec = /^ Specialist (\S+) is same-domain \(first stage only\)\.$/.exec(m[3] ?? "")?.[1];
-    const why = /^no matrix entry for artifact type '(.*)' x author domain '(.*)'$/.exec(m[1]!);
+    const why = /^no matrix entry for artifact type '(.*)' x author domain '(.*)'$/.exec(m[1]);
     const why2 = /^matrix reviewer '(.*)' is not cross-domain for authors in (.*) \(counts as first stage only\)$/.exec(
-      m[1]!,
+      m[1],
     );
     const cause = why
       ? `산출물 유형 '${why[1]}'과 작성 도메인 '${reviewDomainLabel(why[2]) ?? why[2]}' 조합이 매트릭스에 없어`
       : why2
-        ? `매트릭스 검토자 '${why2[1]}'가 작성 도메인(${why2[2]!
+        ? `매트릭스 검토자 '${why2[1]}'가 작성 도메인(${why2[2]
             .split(/,\s*/)
             .map((d) => reviewDomainLabel(d) ?? d)
             .join(", ")})과 같아 교차 검토가 되지 않아(1차 검토로만 인정)`
@@ -236,7 +236,7 @@ export function localizeItem(it: ItemLike): LocalizedItem {
       head.trim() === "Completion predicate not satisfied."
         ? "완료 조건이 충족되지 않았습니다"
         : stripDot(tidyReasonText(withGateNames(head.trim())));
-    const missing = miss ? cleanList(miss[1]!.split(";")) : [];
+    const missing = miss ? cleanList(miss[1].split(";")) : [];
     return {
       claim: `${m[1]} ${m[2]} 단계가 아직 완료되지 않았습니다`,
       reason: `${blockers || "완료 조건이 충족되지 않았습니다"}.${missing.length > 0 ? ` 누락된 산출물: ${missing.join("; ")}.` : ""}`,
@@ -262,7 +262,7 @@ export function localizeItem(it: ItemLike): LocalizedItem {
   m = /^The (\S+) gate verdict \(go \/ hold \/ kill\)$/.exec(claim);
   if (m) {
     return {
-      claim: `${gateDisplayName(m[1]!)} 게이트 판정 (진행 / 보류 / 중단)`,
+      claim: `${gateDisplayName(m[1])} 게이트 판정 (진행 / 보류 / 중단)`,
       reason: "게이트 승인과 투자 결정은 사람의 몫입니다. 이 검토는 근거와 빈틈만 보여줍니다.",
       localized: true,
     };

@@ -275,8 +275,8 @@ export function checklistGateState(db: Database, opportunityId: string, docId: s
     gate: def.gate,
     recorded: record !== null,
     pass: ev.pass,
-    blockedItems: ev.rows.filter((r) => r.result === "blocked").map((r) => r.ruleKey.split(":")[1]!),
-    reasonRequiredItems: ev.rows.filter((r) => r.result === "reason_required").map((r) => r.ruleKey.split(":")[1]!),
+    blockedItems: ev.rows.filter((r) => r.result === "blocked").map((r) => r.ruleKey.split(":")[1]),
+    reasonRequiredItems: ev.rows.filter((r) => r.result === "reason_required").map((r) => r.ruleKey.split(":")[1]),
   };
 }
 

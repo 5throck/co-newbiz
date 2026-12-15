@@ -136,7 +136,9 @@ export const STAGE_META: StageMeta[] = [
 ];
 
 export function getStageMeta(id: StageMetaId): StageMeta {
-  return STAGE_META.find((s) => s.id === id)!;
+  const meta = STAGE_META.find((s) => s.id === id);
+  if (!meta) throw new Error(`unknown stage id: ${id}`);
+  return meta;
 }
 
 /** Canonical stage heading shared by the StageFrame h1 and the stepper vocabulary: `S10 투자구조 설계`.
@@ -144,7 +146,7 @@ export function getStageMeta(id: StageMetaId): StageMeta {
     stages when the path does not single one out. */
 export function stageLabelOf(ids: StageMetaId[], current?: StageMetaId | null): string {
   const one = (id: StageMetaId) => `${id} ${getStageMeta(id).name}`;
-  if (ids.length === 1) return one(ids[0]!);
+  if (ids.length === 1) return one(ids[0]);
   if (current && ids.includes(current)) return one(current);
   return ids.map(one).join(" · ");
 }

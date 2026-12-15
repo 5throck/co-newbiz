@@ -8,7 +8,7 @@
  * rewrite profile text; field overrides mark the edited items "confirmed" in the verificationLedger.
  */
 import { appendAudit } from "../../../db/lib/access-control.ts";
-import { getDb } from "../../../db/client.ts";
+import type { getDb } from "../../../db/client.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
 import { deriveIndustryLinkage, loadLatestProfile, type CompanyProfilePayload } from "./company-profile-pipeline.ts";
 import { activeUserSources, hasUsableAnalystEvidence } from "./profile-analyst-sources.ts";
@@ -304,7 +304,8 @@ export function applyFieldOverrides(
     ledger = ledger.filter((l) => !l.item.startsWith(`${prefix}: `));
     for (const x of next) {
       const k = key(x);
-      if (prev.includes(x) && keptLedger.has(k)) ledger.push(keptLedger.get(k)!);
+      const kept = prev.includes(x) ? keptLedger.get(k) : undefined;
+      if (kept) ledger.push(kept);
       else ledger.push({ item: k, status: "confirmed", evidence });
     }
     edited[field] = [...edited[field].filter((x) => next.includes(x)), ...next.filter((x) => !prev.includes(x))];
