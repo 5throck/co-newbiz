@@ -6,8 +6,6 @@ import type { SizingMatrix } from "../../../lib/market-sizing.ts";
 type ProcessedModel = NonNullable<SizingMatrix["sourcedRegionalModel"]>;
 type GeographicObservation = NonNullable<ProcessedModel["geographic_observations"]>[number];
 
-const SUMMARY_ROW_LIMIT = 12;
-
 function modeledRegionTotals(matrix: SizingMatrix, code: string, forecastYear: number) {
   const cells = matrix.baseline2026[code];
   if (!cells) return null;
@@ -24,9 +22,12 @@ function modeledRegionTotals(matrix: SizingMatrix, code: string, forecastYear: n
 export function GeographicEvidenceTable({
   matrix,
   observations,
+  showSource = true,
 }: {
   matrix: SizingMatrix;
   observations: GeographicObservation[];
+  /** When false, the source link stays in the parent source block instead of repeating on every row. */
+  showSource?: boolean;
 }) {
   const t = useTranslations("stages.s1.sizingMarketTabs");
   const tc = useTranslations("common");
@@ -82,7 +83,7 @@ export function GeographicEvidenceTable({
                         {t("geographicConflictGroup", { group: conflictGroups.get(observation.conflict_group) ?? 0 })}
                       </span>
                     )}
-                    {source && (
+                    {showSource && source && (
                       <a href={source.url} target="_blank" rel="noreferrer" className="underline">
                         {source.label}
                       </a>
@@ -156,45 +157,5 @@ export function GeographicEvidenceTable({
         </table>
       </div>
     </>
-  );
-}
-
-export function SizingGeographicEvidence({
-  matrix,
-  mode = "summary",
-  onViewAll,
-}: {
-  matrix: SizingMatrix;
-  mode?: "summary" | "full";
-  onViewAll?: () => void;
-}) {
-  const t = useTranslations("stages.s1.sizingMarketTabs");
-  const model = matrix.sourcedRegionalModel;
-  const observations = model?.geographic_observations;
-  if (!model || !observations?.length) return null;
-  const essential = observations.filter(
-    (observation) =>
-      Boolean(observation.model_region_code) ||
-      Boolean(observation.conflict_group) ||
-      observation.basis === "calculated",
-  );
-  const shown =
-    mode === "full" ? observations : (essential.length ? essential : observations).slice(0, SUMMARY_ROW_LIMIT);
-  return (
-    <div className="mt-3" data-testid="geographic-observations">
-      <h4 className="font-medium">{t("geographicSourceEvidence")}</h4>
-      <p className="my-2">{t("geographicSourceEvidenceScope")}</p>
-      <GeographicEvidenceTable matrix={matrix} observations={shown} />
-      {mode === "summary" && shown.length < observations.length && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-          <span>{t("geographicSummaryCount", { shown: shown.length, total: observations.length })}</span>
-          {onViewAll && (
-            <button type="button" className="btn-ghost btn-sm" onClick={onViewAll}>
-              {t("viewAllExternalData")}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
   );
 }

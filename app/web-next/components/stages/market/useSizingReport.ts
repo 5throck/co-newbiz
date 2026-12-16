@@ -201,13 +201,13 @@ export function useSizingReport({
     ["competitive", tc("competitiveStructure")],
     ["size", t("marketSize")],
     ["allocation", t("regionAndSegment")],
-    ["external", t("externalData")],
     ["growth", t("growth")],
     ["pipeline", t("demandPipeline")],
     ["qualitative", t("qualitativeAnalysis")],
     ["regulation", t("regulatoryEnvironment")],
     ["risk", t("confidenceAndRisk")],
     ["validate", t("verificationAndLimits")],
+    ["external", t("externalData")],
   ] as const;
   return {
     TABS,

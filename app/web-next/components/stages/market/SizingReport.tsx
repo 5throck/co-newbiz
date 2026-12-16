@@ -54,8 +54,6 @@ export function SizingReport(props0: {
 
           <SizingAllocationTab ctx={ctx} />
 
-          <SizingExternalDataTab ctx={ctx} />
-
           <SizingGrowthTab ctx={ctx} />
 
           <SizingQualitativeTab ctx={ctx} />
@@ -67,6 +65,8 @@ export function SizingReport(props0: {
           <SizingRiskTab ctx={ctx} />
 
           <SizingValidateTab ctx={ctx} />
+
+          <SizingExternalDataTab ctx={ctx} />
         </>
       )}
     </div>
