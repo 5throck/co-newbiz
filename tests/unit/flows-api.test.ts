@@ -480,6 +480,11 @@ describe("GET /api/flows/runs — run ledger", () => {
     const off = await req(`/api/flows/runs`, { headers: { cookie: analystCookie } }).then((r: Response) => r.json());
     expect(off.meta.includeDryRun).toBe(false);
     expect(off.meta.includeDryRunNote).toBeTypeOf("string");
+    expect(off.meta.includeDryRunNote).toContain("includeDryRun=1");
+    const offEn = await req(`/api/flows/runs`, {
+      headers: { cookie: analystCookie, "accept-language": "en-US,en;q=0.9" },
+    }).then((r: Response) => r.json());
+    expect(offEn.meta.includeDryRunNote).toContain("excluded by default");
   });
 });
 

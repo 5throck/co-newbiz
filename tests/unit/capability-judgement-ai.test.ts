@@ -23,7 +23,7 @@ const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 const { ulid } = await import("../../db/lib/ulid.ts");
 const cg = await import("../../app/web-next/lib/capability-gap.ts");
 const jd = await import("../../app/web-next/lib/capability-judgement-draft.ts");
-const { systemMessage } = await import("../../app/web-next/lib/prompts.ts");
+const { renderPrompt } = await import("../../app/web-next/lib/prompts.ts");
 
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 const row = (id: string, over: Record<string, unknown> = {}) =>
@@ -245,7 +245,7 @@ describe("orchestration with a fake LLM", () => {
   const ids = (msgs: any[]) => [...String(msgs[1].content).matchAll(/- id: (\S+)/g)].map((m) => m[1]);
   const run = (call: any) =>
     jd.runJudgementDraft({
-      system: systemMessage("s5.capability_judgement_draft"),
+      system: renderPrompt("s5.capability_judgement_draft", { outputLocale: "ko" }).messages[0],
       oppName: "기회",
       marketScope: "시장",
       targets,
@@ -331,7 +331,7 @@ describe("orchestration with a fake LLM", () => {
       }),
     ];
     const res = await jd.runJudgementDraft({
-      system: systemMessage("s5.capability_judgement_draft"),
+      system: renderPrompt("s5.capability_judgement_draft", { outputLocale: "ko" }).messages[0],
       oppName: "o",
       marketScope: null,
       targets: t,
@@ -367,7 +367,7 @@ describe("orchestration with a fake LLM", () => {
     expect(jd.strategyText({ entry_strategy: "Build", alternatives_considered: "Partner" })).toContain("Build");
   });
   test("registered prompt never asks for confirmation", () => {
-    const sys = systemMessage("s5.capability_judgement_draft").content;
+    const sys = renderPrompt("s5.capability_judgement_draft", { outputLocale: "ko" }).messages[0].content;
     expect(sys).toContain("confirmation");
     expect(sys).toContain("proposal only");
     expect(sys).toContain("Never fabricate");

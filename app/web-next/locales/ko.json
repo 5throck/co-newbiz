@@ -12595,7 +12595,52 @@
       },
       "band_override": {
         "default_reason": "LLM 제안 wider band"
-      }
+      },
+      "search_assist": {
+        "prefill_note": "자동 저장되지 않았습니다 — 원문 인용으로 확인된 값만 채웠습니다. 저장 전 사람이 확인하세요."
+      },
+      "error": {
+        "step": {
+          "label": "{stepNo}단계({title})",
+          "unparseable": "LLM 호출 실패 — {stepLabel}: 응답을 JSON으로 해석하지 못했습니다. 이번 실행의 결과는 저장되지 않았습니다. 재분석으로 다시 시도하세요.",
+          "provider_error": "LLM 호출 실패 — {stepLabel}: {reason}. 이번 실행의 결과는 저장되지 않았습니다. 재분석으로 다시 시도하세요.",
+          "not_configured": "LLM 미설정 — {stepLabel}에 LLM이 필요합니다. CO_NEWBIZ_LLM_PROVIDER·API_KEY·MODEL을 설정한 뒤 재분석하세요.",
+          "misconfigured": "LLM 설정 불완전 — {reason}. ({stepLabel})",
+          "ksic_note": " KSIC 코드가 미지정이라 KSIC 자동 분류도 LLM을 필요로 합니다."
+        },
+        "allocation": {
+          "first": "LLM 응답을 권역 배분으로 사용할 수 없습니다 — {stepLabel}: {reasonLabel}. 권역 가중치·믹스를 균등값으로 채우지 않고 분석을 완료하지 못했습니다. 이번 실행의 결과는 저장되지 않았습니다. 재분석으로 다시 시도하세요.",
+          "retried": "LLM 응답을 권역 배분으로 사용할 수 없습니다 — {stepLabel}: {reasonLabel}. 1회 재시도한 응답도 같은 이유로 사용할 수 없어 권역 가중치·믹스를 균등값으로 채우지 않고 분석을 완료하지 못했습니다. 이번 실행의 결과는 저장되지 않았습니다. 재분석으로 다시 시도하세요.",
+          "reason": {
+            "no_regions": "권역 배열이 없거나 비어 있음",
+            "region_absent": "{region} 권역 누락",
+            "weight_invalid": "{region} 가중치 없음·무효",
+            "mix_invalid_segment": "{region} 믹스의 {segment} 없음·무효",
+            "mix_invalid_region": "{region} 믹스 누락",
+            "mix_zero_sum": "{region} 믹스 합계 0(분포 아님)"
+          }
+        },
+        "assert_weights_zero": "기준선 구조가 모두 0 가중치로 해석되어 분석을 완료하지 못했습니다 — 재분석으로 재시도하세요",
+        "reference": {
+          "legacy_incomplete": "출처 고정 차단({code}) — 사람이 기록한 활성 외부 참조({label})에 기준 연도·기준 규모·시장 범위가 없어 재분석할 수 없습니다(누락: {missing}). 기준값을 추정해 채우지 않으며, 레거시 참조를 폐기한 뒤 재분석하세요.",
+          "conflict": "출처 고정 차단({code}) — 사람이 기록한 활성 외부 참조({label})가 이 분석의 primary로 부적합합니다: {detail}. 참조를 보완·폐기하거나 귀속된 waiver를 기록하세요."
+        },
+        "queue": {
+          "legacy_long_run": "선행 분석 장기 실행으로 취소 — 선행 산업 재분석 완료 후 다시 선택하세요.",
+          "prereq_failed": "선행 분석 실패로 시작 취소 — 선행 산업 재분석 완료 후 다시 선택하세요."
+        },
+        "exclusion": {
+          "quality_warning": "참조 품질 주의: 기준 참조는 파이프라인이 입수한 것입니다({capturedFrom}) — 사람이 기록한 참조가 아니므로 제외 결정 전 참조 자체를 먼저 재검토하세요."
+        }
+      },
+      "step_title_1": "축·프록시 구조 정의",
+      "step_title_2": "기준 시장규모 산정 (다중 소스 교차)",
+      "step_title_3": "권역·세그먼트 배분",
+      "step_title_4": "셀별 CAGR·시나리오 밴드",
+      "step_title_5": "성장률 정합성 확인",
+      "step_title_6": "기업 공시 교차검증",
+      "step_title_7": "분석 한계 목록",
+      "step_title_8": "가정 레지스트리 등록"
     },
     "agent_chain": {
       "step": {
@@ -13520,6 +13565,24 @@
             }
           }
         }
+      }
+    },
+    "agent_query": {
+      "fallback": "LLM이 구성되지 않았습니다 — 결정론 폴백 상태입니다. 질의에 해당하는 데이터는 화면의 각 단계 산출물(브리프·추천·요인)에서 확인할 수 있으며, 에이전트 LLM 모드(CO_NEWBIZ_LLM_* 설정) 활성화 후 다시 질의하면 에이전트 응답이 생성됩니다."
+    },
+    "flows": {
+      "dry_run": {
+        "cost_note": {
+          "measured": "직전 동일 에이전트·목적 호출의 실측 비용 기준(1회 호출 상한 추정) — 실제 비용은 모델·입력 길이에 따라 달라질 수 있습니다.",
+          "unknown": "측정된 비용 기록이 없습니다(첫 실행) — 토큰 상한 {maxTokens} 기준 보수적 추정만 가능합니다. 실행 전 확인하세요."
+        },
+        "fallback": "[결정론 폴백 — 드라이런] LLM이 구성되지 않았거나 호출에 실패했습니다. 이 텍스트는 템플릿 출력이며 모델 산출물이 아닙니다.",
+        "export": {
+          "output_locale_label": "출력 로케일"
+        }
+      },
+      "runs": {
+        "include_dry_run_note": "드라이런 런(is_dry_run=1)은 기본 제외입니다 — includeDryRun=1 로 포함하세요."
       }
     }
   }

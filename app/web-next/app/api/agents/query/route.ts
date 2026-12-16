@@ -9,6 +9,9 @@ import { routeTask } from "../../../../lib/pm-router.ts";
 import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
 import { runOpportunityEvaluationChain, chainAsk } from "../../../../lib/agent-chains.ts";
 import { completeOrFallback } from "../../../../lib/llm.ts";
+import { renderPrompt } from "../../../../lib/prompts.ts";
+import { prose } from "../../../../lib/localization/prose.ts";
+import { translateProseRef } from "../../../../lib/localization/server-prose.ts";
 import { AGENT_REGISTRY } from "../../../../lib/agent-registry.generated.ts";
 
 interface OppLite {
@@ -47,7 +50,7 @@ export async function POST(request: Request) {
     industryName: body?.industryName,
   };
 
-  const decision = await routeTask(query, routeCtx);
+  const decision = await routeTask(query, routeCtx, outputLocale);
   const db = getDb();
 
   // ── 체인 모드: 기회 종합 평가 ──
@@ -107,11 +110,6 @@ export async function POST(request: Request) {
 
   // ── 단일 에이전트 모드 ──
   const entry = AGENT_REGISTRY.find((a) => a.key === decision.agentKey);
-  const system =
-    (entry ? `당신은 ${entry.name}(${entry.key})입니다. 역할: ${entry.role}\n` : "") +
-    "당신은 신규사업 검토 플랫폼의 전문 에이전트입니다. 제공된 근거와 데이터 안에서만 답하고, 근거 밖의 사실은 만들지 마세요. " +
-    "결론은 제안이며 최종 판단은 사람이 한다는 점을 답변에 반영하세요. 질의와 같은 언어로 답합니다.";
-
   const contextLines = [
     routeCtx.opportunityId
       ? (() => {
@@ -121,28 +119,35 @@ export async function POST(request: Request) {
             )
             .get(routeCtx.opportunityId) as (OppLite & { status: string }) | undefined;
           return opp
-            ? `연결 기회: ${opp.name} (상태 ${opp.status}, 매력도 ${opp.attractiveness_score ?? "—"}, 시너지 ${opp.synergy_score ?? "—"})\n근거: ${opp.rationale ?? "없음"}`
+            ? `Opportunity: ${opp.name} (status ${opp.status}, attractiveness ${opp.attractiveness_score ?? "—"}, synergy ${opp.synergy_score ?? "—"})\nRationale: ${opp.rationale ?? "none"}`
             : null;
         })()
       : null,
-    routeCtx.industryName ? `연결 산업: ${routeCtx.industryName}` : null,
+    routeCtx.industryName ? `Industry: ${routeCtx.industryName}` : null,
   ]
     .filter(Boolean)
     .join("\n");
 
+  const rendered = renderPrompt("pm.agent_query", {
+    outputLocale,
+    agentKey: decision.agentKey ?? "pm",
+    params: {
+      hasAgent: Boolean(entry),
+      agentName: entry?.name ?? "",
+      agentKey: entry?.key ?? "",
+      agentRole: entry?.role ?? "",
+      hasContext: contextLines.length > 0,
+      contextLines,
+      query,
+    },
+  });
   const res = await completeOrFallback(
-    [
-      { role: "system", content: system },
-      { role: "user", content: contextLines ? `${contextLines}\n\n질의: ${query}` : query },
-    ],
-    () =>
-      "LLM이 구성되지 않았습니다 — 결정론 폴백 상태입니다. 질의에 해당하는 데이터는 화면의 각 단계 산출물(브리프·추천·요인)에서 확인할 수 있으며, " +
-      "에이전트 LLM 모드(CO_NEWBIZ_LLM_* 설정) 활성화 후 다시 질의하면 에이전트 응답이 생성됩니다.",
+    rendered.messages,
+    () => translateProseRef(prose("payload.agent_query.fallback"), outputLocale),
     {
       maxTokens: 1400,
       agent: {
-        key: decision.agentKey ?? "pm",
-        purpose: decision.task,
+        ...rendered.agent,
         contextType: routeCtx.opportunityId
           ? "opportunity"
           : routeCtx.projectId

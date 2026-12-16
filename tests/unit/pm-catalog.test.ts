@@ -88,6 +88,8 @@ describe("pm catalog (ADR-0183 D1)", () => {
       "committee.turn",
       "committee.turn.prompt",
       "committee.turn.vote",
+      "pm.agent_query",
+      "review.ai_second",
       "s8.business_case_prose",
     ]);
     expect([...DYNAMIC_AGENT_PROMPTS].sort()).toEqual(nullAgentKeys);

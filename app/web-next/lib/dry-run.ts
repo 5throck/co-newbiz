@@ -35,6 +35,8 @@ import {
   renderSystemPrompt,
 } from "./prompts.ts";
 import { defaultLocale, isLocale, localeEntries, type Locale } from "../i18n/config.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
 import { containsHangul, promptMachineBarViolations } from "./prompt-machine-bar.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -177,7 +179,7 @@ export interface DryRunCostEstimate {
 
 /** 실행 전 비용 추정(§6.2 확인 대화상자용) — 최근 동일 agent_key+purpose 성공
  * llm 호출의 실측 비용, 없으면 "unknown, confirm to proceed"(토큰 상한 안내). */
-export function estimateDryRunCost(agentKey: string, purpose: string): DryRunCostEstimate {
+export function estimateDryRunCost(agentKey: string, purpose: string, locale?: string | null): DryRunCostEstimate {
   const row = getDb()
     .query(
       `SELECT cost_usd, created_at FROM llm_call_log
@@ -193,7 +195,7 @@ export function estimateDryRunCost(agentKey: string, purpose: string): DryRunCos
       agentKey,
       purpose,
       maxTokens: DRY_RUN_MAX_TOKENS,
-      note: "직전 동일 에이전트·목적 호출의 실측 비용 기준(1회 호출 상한 추정) — 실제 비용은 모델·입력 길이에 따라 달라질 수 있습니다.",
+      note: translateProseRef(prose("payload.flows.dry_run.cost_note.measured"), locale ?? defaultLocale),
     };
   }
   return {
@@ -203,10 +205,10 @@ export function estimateDryRunCost(agentKey: string, purpose: string): DryRunCos
     agentKey,
     purpose,
     maxTokens: DRY_RUN_MAX_TOKENS,
-    note:
-      "측정된 비용 기록이 없습니다(첫 실행) — 토큰 상한 " +
-      DRY_RUN_MAX_TOKENS +
-      " 기준 보수적 추정만 가능합니다. 실행 전 확인하세요.",
+    note: translateProseRef(
+      prose("payload.flows.dry_run.cost_note.unknown", { maxTokens: DRY_RUN_MAX_TOKENS }),
+      locale ?? defaultLocale,
+    ),
   };
 }
 
@@ -275,7 +277,7 @@ export function createDryRunSession(input: CreateDryRunSessionInput): CreateDryR
     return {
       ok: false,
       code: "empty_override_system",
-      reason: "override_system 은 비어 있을 수 없습니다 — 프롬프트 축을 취소하려면 필드를 생략하세요.",
+      reason: "override_system cannot be empty — omit the field to clear the prompt axis.",
     };
   }
   const overrideTemplate = input.overrideTemplate?.trim() || null;
@@ -351,7 +353,7 @@ export function createDryRunSession(input: CreateDryRunSessionInput): CreateDryR
   return {
     ok: true,
     session: requireSessionRowDetail(id),
-    estimate: estimateDryRunCost(check.agentKey, check.entry.purpose),
+    estimate: estimateDryRunCost(check.agentKey, check.entry.purpose, outputLocale),
   };
 }
 
@@ -649,7 +651,7 @@ interface DryRunLegInput {
   params?: Record<string, string | number | boolean> | null;
   sampleUser?: string | null;
   override?: { system?: string | null; template?: string | null; agentKey?: string | null };
-  fallback: () => string;
+  fallback: (locale: Locale) => string;
 }
 
 async function runDryRunLeg(args: DryRunLegInput): Promise<DryRunLegResult> {
@@ -671,7 +673,7 @@ async function runDryRunLeg(args: DryRunLegInput): Promise<DryRunLegResult> {
     { role: "system" as const, content: baseSystem },
     { role: "user" as const, content: baseUser },
   ];
-  const res = await completeOrFallback(messages, args.fallback, {
+  const res = await completeOrFallback(messages, () => args.fallback(args.locale), {
     agent: {
       key: effectiveAgentKey,
       purpose: args.purpose,
@@ -719,7 +721,11 @@ export async function executeDryRun(sessionId: string, opts: ExecuteDryRunOption
   if (!s) return { ok: false, code: "not_found", reason: "드라이런 세션을 찾을 수 없습니다." };
   if (s.expires_at < nowIso()) {
     purgeExpiredDryRunSessions();
-    return { ok: false, code: "expired", reason: "세션 TTL이 만료되어 삭제되었습니다 — 새 세션을 만드세요." };
+    return {
+      ok: false,
+      code: "expired",
+      reason: "The session TTL expired and the session was removed — start a new session.",
+    };
   }
   const check = dryRunnablePromptCheck(s.prompt_key);
   if (!check.ok) return { ok: false, code: "unknown_prompt", reason: check.reason };
@@ -753,13 +759,12 @@ export async function executeDryRun(sessionId: string, opts: ExecuteDryRunOption
     return {
       ok: false,
       code: "no_override",
-      reason: "오버라이드가 없는 실행은 base와 동일합니다 — 프롬프트 또는 에이전트 축을 오버라이드한 뒤 실행하세요.",
+      reason: "A run without an override equals base — override the prompt or agent axis first.",
     };
   }
 
   const entry = check.entry;
-  const fallbackText = () =>
-    `[결정론 폴백 — 드라이런] LLM이 구성되지 않았거나 호출에 실패했습니다. 이 텍스트는 템플릿 출력이며 모델 산출물이 아닙니다.`;
+  const fallbackText = (locale: Locale) => translateProseRef(prose("payload.flows.dry_run.fallback"), locale);
   const groupId = sessionId; // dry_run_group_id = 세션 id — 세션 비용·이력 조인 키(0171)
   const common = {
     groupId,
@@ -838,7 +843,7 @@ export function recordPreference(sessionId: string, preference: string, note?: s
     return { ok: false, code: "invalid_preference", reason: "preference 는 base, override, tie 중 하나여야 합니다." };
   }
   if (note !== undefined && note !== null && note.length > 500) {
-    return { ok: false, code: "invalid_note", reason: "비고는 500자 이내 한 줄로 남기세요." };
+    return { ok: false, code: "invalid_note", reason: "Keep the note to one line of at most 500 characters." };
   }
   if (s.base_output === null) {
     return { ok: false, code: "not_executed", reason: "드라이런 실행 전에는 선호를 기록할 수 없습니다." };
@@ -976,7 +981,7 @@ export function buildExportPackage(
 }
 
 /** 제안 패키지를 markdown 문서로 렌더 — Design Gate PR 본문의 재료다. */
-export function renderExportMarkdown(pkg: DryRunExportPackage): string {
+export function renderExportMarkdown(pkg: DryRunExportPackage, locale: string = defaultLocale): string {
   const lines: string[] = [
     "# 드라이런 제안 패키지 (proposal-only)",
     "",
@@ -991,7 +996,7 @@ export function renderExportMarkdown(pkg: DryRunExportPackage): string {
     `| base 에이전트 | \`${pkg.baseAgentKey}\` |`,
     `| override 에이전트 | ${pkg.overrideAgentKey ? `\`${pkg.overrideAgentKey}\`` : "(미변경)"} |`,
     `| 카탈로그 버전 | ${pkg.catalogVersion} (spec ${pkg.specVersion}) |`,
-    `| Output locale | ${pkg.outputLocale}${pkg.compareLocale ? ` vs ${pkg.compareLocale} (compare)` : ""} |`,
+    `| ${translateProseRef(prose("payload.flows.dry_run.export.output_locale_label"), locale)} | ${pkg.outputLocale}${pkg.compareLocale ? ` vs ${pkg.compareLocale} (compare)` : ""} |`,
     `| diff | +${pkg.diff.addedLines} / -${pkg.diff.removedLines} 줄 |`,
     `| 선호 | ${pkg.preference ?? "(미판정)"}${pkg.preferenceNote ? ` — ${pkg.preferenceNote}` : ""} |`,
     `| 세션 비용 | ${pkg.evidence.costUsd === null ? "미측정" : `$${pkg.evidence.costUsd.toFixed(6)}`} (${pkg.evidence.ledgerLlmCalls} llm / ${pkg.evidence.ledgerRuns} runs) |`,

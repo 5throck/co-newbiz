@@ -16,7 +16,7 @@ const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const FILE = "app/web-next/lib/fixture.ts";
 
 /** Pinned baseline total at lint introduction (design §5.5: only shrinks). */
-const PINNED_BASELINE_TOTAL = 45;
+const PINNED_BASELINE_TOTAL = 0;
 
 describe("prompt-literal lint — live tree", () => {
   test("is green against the committed baseline and allowlist", () => {
@@ -29,6 +29,7 @@ describe("prompt-literal lint — live tree", () => {
     const baseline = loadBaseline();
     const total = Object.values(baseline).reduce((a, b) => a + b, 0);
     expect(total).toBe(PINNED_BASELINE_TOTAL);
+    expect(Object.keys(baseline)).toEqual([]);
     for (const file of Object.keys(baseline)) expect(existsSync(join(PROJECT_ROOT, file))).toBe(true);
     expect(loadAllowlist()).toEqual([]);
   });

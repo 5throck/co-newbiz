@@ -8,7 +8,8 @@
 import { completeOrFallback, type ClassifiedBy } from "./llm.ts";
 import { AGENT_REGISTRY, AGENT_KEYS } from "./agent-registry.generated.ts";
 import { PM_CATALOG, type PmCatalogEntry } from "./pm-catalog.generated.ts";
-import { promptSystem, promptAgent, type PromptKey } from "./prompts.ts";
+import { renderPrompt, type PromptKey } from "./prompts.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
 
 export interface PmDecision {
   mode: "single" | "chain";
@@ -136,33 +137,29 @@ function classifyByRules(query: string, ctx: RouteContext): PmDecision {
   };
 }
 
-export async function routeTask(query: string, ctx: RouteContext): Promise<PmDecision> {
+export async function routeTask(
+  query: string,
+  ctx: RouteContext,
+  outputLocale: Locale = defaultLocale,
+): Promise<PmDecision> {
   const roster = CATALOG_ROSTER.map((key) => {
     const entry = AGENT_REGISTRY.find((a) => a.key === key);
     return `${key}: ${entry?.role.slice(0, 80) ?? ""}`;
   }).join("\n");
 
-  const res = await completeOrFallback(
-    [
-      { role: "system" as const, content: promptSystem("pm.query_classify") + roster },
-      {
-        role: "user" as const,
-        content:
-          `사용자 질의: ${query}\n\n` +
-          `JSON으로 판정하세요: {"mode":"single|chain","agentKey":"위 목록의 키 또는 chain 모드면 생략","chain":"opportunity_evaluation|","task":"작업 설명 한 문장"}\n` +
-          `규칙: 기회 종합 평가·다면 분석 요청이면 chain=opportunity_evaluation. 하나의 관점이면 single.`,
-      },
-    ],
-    () => JSON.stringify({ mode: "fallback" }),
-    {
-      temperature: 0,
-      maxTokens: 400,
-      agent: promptAgent("pm.query_classify", {
-        contextType: ctx.opportunityId ? "opportunity" : ctx.projectId ? "project" : undefined,
-        contextId: ctx.opportunityId ?? ctx.projectId,
-      }),
+  const rendered = renderPrompt("pm.query_classify.route", {
+    outputLocale,
+    params: { query, roster },
+  });
+  const res = await completeOrFallback(rendered.messages, () => JSON.stringify({ mode: "fallback" }), {
+    temperature: 0,
+    maxTokens: 400,
+    agent: {
+      ...rendered.agent,
+      contextType: ctx.opportunityId ? "opportunity" : ctx.projectId ? "project" : undefined,
+      contextId: ctx.opportunityId ?? ctx.projectId,
     },
-  );
+  });
 
   const decision = classifyByRules(query, ctx);
   // LLM이 성공하고 유효한 판정을 내렸으면 그것을 따른다 — 실패·모호 시 규칙 판정.
