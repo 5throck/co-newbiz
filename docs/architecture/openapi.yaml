@@ -132,6 +132,38 @@ paths:
           $ref: '#/components/responses/Ok'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/me/preferences:
+    put:
+      operationId: updateMyPreferences
+      summary: Update the authenticated caller's stored output-locale preference (app_user.preferred_locale).
+      description: >-
+        Self-service preference write (ADR-0230, design 2026-12-16-llm-output-locale §4.1). Body is
+        {"preferredLocale": "<locale code>" | null} (the alias {"locale": ...} is accepted). The value
+        must be a supported locale in the i18n registry (400 invalid_locale otherwise); null clears
+        the preference. Audited as user.preferences_update. Session and write-scoped bearer callers
+        both allowed.
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                preferredLocale:
+                  type: [string, "null"]
+                  description: A supported locale code from app/web-next/i18n/locales.json, or null to clear.
+                locale:
+                  type: [string, "null"]
+                  description: Alias of preferredLocale (accepted when preferredLocale is absent).
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/auth/logout:
     post:
       operationId: logout
@@ -4010,6 +4042,9 @@ paths:
       summary: "Create a new industry market-sizing analysis (analyst+). Requires market_geography: domestic|global (400 market_geography_required / invalid_market_geography); optional after_analysis_id + linked_relation (one of the four whitelisted chain-relation tokens accepted by the API) queues a linked-industry analysis behind a primary analysis through the serial queue (a pending anchor is flattened to the queue root, 202 deferred:true; a failed or data_source_required anchor/root returns 409 anchor_not_ready). Reusing an active analysis requires the same market_geography (200 reused:true); a different or NULL stored geography returns 409 active_analysis_geography_mismatch. 201 returns {analysis_id, reused:false, market_geography}."
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       requestBody:
         required: true
         content:
@@ -4034,6 +4069,9 @@ paths:
                 linked_relation:
                   type: string
                   description: One of the four whitelisted chain-relation tokens accepted by the API (see lib/link-analysis-queue.ts).
+                locale:
+                  type: string
+                  description: Optional explicit output locale captured into market_sizing_analysis.output_locale (ADR-0230 §4.2).
       responses:
         '200':
           $ref: '#/components/responses/Ok'
@@ -4236,6 +4274,8 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       requestBody:
         required: false
         content:
@@ -4268,6 +4308,9 @@ paths:
                     type: string
                     maxLength: 120
                   description: 'Optional user keywords for the next run (ADR-0223 Phase 3; migration 0221). Control/zero-width characters are stripped, duplicates removed; `[]` clears a stored list; invalid shape → 400 `invalid_extra_queries`. Raw keywords are never logged; audit records count + short hash only.'
+                locale:
+                  type: string
+                  description: Optional explicit output locale; updates market_sizing_analysis.output_locale on rerun (ADR-0230 §4.2).
       responses:
         '200':
           $ref: '#/components/responses/Ok'
@@ -4351,6 +4394,9 @@ paths:
         ids are appended to that job's payload.
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       requestBody:
         required: true
         content:
@@ -6351,6 +6397,9 @@ paths:
       summary: Convene a committee session (analyst+). agent_team runs the full deliberation and lands a gate_evaluation PROPOSAL — never a decision.
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           $ref: '#/components/responses/Ok'
@@ -7305,6 +7354,9 @@ paths:
       summary: Accept pending driver proposals (optional) and submit market-sizing rerun jobs to the parallel execution layer. Analyst+.
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           $ref: '#/components/responses/Ok'
@@ -12704,6 +12756,27 @@ components:
       scheme: bearer
       description: API token issued via POST /api/tokens — stored hashed, scope-limited (read-scoped tokens are rejected on any non-GET before a handler runs).
   parameters:
+    LocaleQuery:
+      name: locale
+      in: query
+      required: false
+      description: >-
+        Optional explicit output locale (a supported BCP 47 code from the locale registry; unknown values
+        are ignored). Precedence on every API request (ADR-0230 §4.1): explicit locale in the body or
+        query -> NEXT_LOCALE cookie -> authenticated user's stored app_user.preferred_locale ->
+        Accept-Language -> registry default (ko). MCP tools forward their optional locale argument as
+        Accept-Language.
+      schema:
+        type: string
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: >-
+        Standard HTTP language negotiation (q-values honored). Uses the same precedence chain as
+        LocaleQuery after the explicit, cookie and stored-profile steps.
+      schema:
+        type: string
     ProjectId:
       name: id
       in: path

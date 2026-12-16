@@ -3,6 +3,7 @@
 // 계층은 실행만). 워커(job-worker)가 작업을 소화한다.
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { fail, notFound, ok } from "../../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { submitJob } from "../../../../../../lib/execution-jobs.ts";
 import { decideCalibrationDriver } from "../../../../../../lib/market-calibration.ts";
@@ -15,6 +16,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ind
   });
   if (denied) return denied;
   const { industryId } = await params;
+  const outputLocale = await resolveRequestLocale(request, auth.auth);
   const body = (await request.json().catch(() => null)) as { acceptProposals?: boolean } | null;
   const db = getDb();
   if (!db.query("SELECT id FROM md_industry WHERE id = ?").get(industryId)) return notFound();
@@ -53,6 +55,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ind
       resourceClass: "llm",
       createdBy: auth.auth.userId,
       timeoutSec: 1800,
+      outputLocale,
     }),
   );
   return ok({ acceptedProposals: accepted, jobs: jobs.map((j) => ({ id: j.id, status: j.status })) }, 200);

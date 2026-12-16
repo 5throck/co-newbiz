@@ -21,6 +21,7 @@
 import { getDb } from "../../../../../../db/client.ts";
 import { authenticate, requireBusinessActor } from "../../../../lib/auth.ts";
 import { badRequest, fail, notFound, ok } from "../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
 import { llmBreakerState } from "../../../../lib/llm-breaker.ts";
 import {
   PropagationBatchError,
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
     viewerMessage: "Submitting a batch reflection requires the analyst role or higher.",
   });
   if (denied) return denied;
+  const outputLocale = await resolveRequestLocale(request, ctx);
 
   const body = (await request.json().catch(() => null)) as { item_ids?: unknown } | null;
   const raw = body?.item_ids;
@@ -84,6 +86,7 @@ export async function POST(request: Request) {
       itemIds,
       actor: ctx.userId,
       now: new Date().toISOString(),
+      outputLocale,
     });
     return ok(
       {

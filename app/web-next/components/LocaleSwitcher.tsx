@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown } from "lucide-react";
 import { LOCALE_COOKIE, activeLocaleEntries, getLocaleEntry, type Locale } from "../i18n/config.ts";
+import { api } from "../lib/api.ts";
 
 // Locale switcher — disclosure dropdown (house pattern: crud.tsx RowMenu /
 // StageTabs More menu; form amendment 2026-10-24, user-directed). The trigger
@@ -77,6 +78,9 @@ export function LocaleSwitcher() {
     const secure = location.protocol === "https:" ? "; secure" : "";
     // biome-ignore lint/suspicious/noDocumentCookie: the locale preference cookie is intentionally client-set (the D3 negotiation seam); httpOnly is not applicable to a value the client writes
     document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax${secure}`;
+    // Persist the choice for non-browser callers (ADR-0230 §4.1): best-effort —
+    // an unauthenticated or offline request never blocks the UI switch.
+    void api.put("/api/me/preferences", { preferredLocale: next }).catch(() => {});
     router.refresh();
   }
 

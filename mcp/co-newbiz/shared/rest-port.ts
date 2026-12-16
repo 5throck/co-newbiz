@@ -1,4 +1,4 @@
-// @version 1.1.0
+// @version 1.2.0
 /**
  * RestPort — the transport-neutral seam between MCP tool handlers and the
  * co-newbiz REST API (ADR-0154 §1, design 2026-10-08-wave-m-mcp-parity §3.1).
@@ -11,13 +11,42 @@
  * Tool handlers only ever see this interface, so no business validation can
  * live in a tool (ADR-0011): permission checks, audit, and MNPI exclusion
  * stay at the REST layer.
+ *
+ * v1.2.0 (ADR-0230, design 2026-12-16-llm-output-locale §4.1): optional
+ * per-request options carry the caller's `locale` tool argument. Both ports
+ * forward it as the `Accept-Language` header (and never as a new route).
  */
 import type { Envelope } from "./rest-client.ts";
 
+export const LOCALE_ARG_DESCRIPTION =
+  "Optional BCP-47 output locale (for example en). Forwarded as Accept-Language; omitting it lets the caller's stored profile preference decide.";
+
+export interface RestRequestOptions {
+  /** Optional output locale forwarded as Accept-Language. */
+  locale?: string;
+}
+
 export interface RestPort {
-  get<T = unknown>(path: string): Promise<Envelope<T>>;
-  post<T = unknown>(path: string, body?: unknown): Promise<Envelope<T>>;
-  put<T = unknown>(path: string, body?: unknown): Promise<Envelope<T>>;
-  patch<T = unknown>(path: string, body?: unknown): Promise<Envelope<T>>;
-  delete<T = unknown>(path: string): Promise<Envelope<T>>;
+  get<T = unknown>(path: string, opts?: RestRequestOptions): Promise<Envelope<T>>;
+  post<T = unknown>(path: string, body?: unknown, opts?: RestRequestOptions): Promise<Envelope<T>>;
+  put<T = unknown>(path: string, body?: unknown, opts?: RestRequestOptions): Promise<Envelope<T>>;
+  patch<T = unknown>(path: string, body?: unknown, opts?: RestRequestOptions): Promise<Envelope<T>>;
+  delete<T = unknown>(path: string, opts?: RestRequestOptions): Promise<Envelope<T>>;
+}
+
+/** Wraps a port so every call carries the locale tool argument unless the
+ * tool already supplied an explicit one. Used by callTool so both route tools
+ * and hand-written tools honour the shared `locale` argument uniformly. */
+export function withLocale(port: RestPort, locale: string): RestPort {
+  const merge = (opts?: RestRequestOptions): RestRequestOptions => ({
+    ...(opts ?? {}),
+    locale: opts?.locale ?? locale,
+  });
+  return {
+    get: (path, opts) => port.get(path, merge(opts)),
+    post: (path, body, opts) => port.post(path, body, merge(opts)),
+    put: (path, body, opts) => port.put(path, body, merge(opts)),
+    patch: (path, body, opts) => port.patch(path, body, merge(opts)),
+    delete: (path, opts) => port.delete(path, merge(opts)),
+  };
 }

@@ -6,6 +6,7 @@
 // record (design boundary #2).
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
@@ -58,6 +59,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     if (denied) return denied;
   }
+  const outputLocale = await resolveRequestLocale(request, ctx);
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as {
     committeeKey?: string;
@@ -100,6 +102,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         briefMd: body.briefMd?.trim() || undefined,
         actor: ctx.userId,
         source: "web",
+        outputLocale,
       },
     );
     appendAudit(db, {

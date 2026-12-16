@@ -32,6 +32,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import type { ToolDefinition } from "./shared/types.ts";
+import { LOCALE_ARG_DESCRIPTION, withLocale } from "./shared/rest-port.ts";
 import { MCPValidationError } from "./shared/errors.ts";
 import {
   MCPScopeError,
@@ -370,7 +371,16 @@ export function toolsFor(_transport: McpTransportKind): RegistryTool[] {
 }
 
 export function toToolDefinition(t: RegistryTool): ToolDefinition {
-  return { name: t.name, description: t.description, inputSchema: t.inputSchema };
+  // ADR-0230 §4.1: every tool advertises the shared optional `locale`
+  // argument; callTool injects it as Accept-Language on the RestPort.
+  const inputSchema = {
+    ...t.inputSchema,
+    properties: {
+      ...t.inputSchema.properties,
+      locale: t.inputSchema.properties.locale ?? { type: "string", description: LOCALE_ARG_DESCRIPTION },
+    },
+  };
+  return { name: t.name, description: t.description, inputSchema };
 }
 
 /** Look up and run a tool with per-tool scope enforcement (when scopes are known). */
@@ -385,7 +395,11 @@ export async function callTool(
   if (ctx.scopes && !ctx.scopes.includes(tool.scope)) {
     throw new MCPScopeError(`Tool '${name}' needs the '${tool.scope}' scope; this token does not carry it.`);
   }
-  return tool.run(ctx, args);
+  const rawLocale =
+    args && typeof args === "object" && !Array.isArray(args) ? (args as Record<string, unknown>).locale : undefined;
+  const locale = typeof rawLocale === "string" && rawLocale.trim() ? rawLocale.trim() : undefined;
+  const effectiveCtx = locale ? { ...ctx, port: withLocale(ctx.port, locale) } : ctx;
+  return tool.run(effectiveCtx, args);
 }
 
 /** SHA-256 of the canonical JSON arguments — audit stores this, never the arguments (ADR-0154 audit rule). */

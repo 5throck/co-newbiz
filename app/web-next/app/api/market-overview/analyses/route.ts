@@ -5,6 +5,7 @@ import { getDb } from "../../../../../../db/client.ts";
 import { ulid } from "../../../../../../db/lib/ulid.ts";
 import { appendAudit } from "../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../lib/auth.ts";
+import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
 import { badRequest, fail, ok } from "../../../../lib/envelope.ts";
 import { runSizingPipeline, resolveQueueRoot } from "../../../../lib/market-sizing-pipeline.ts";
 import { parseKsicInput } from "../../../../lib/ksic.ts";
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
     viewerMessage: "New industry-analysis creation requires the analyst role or higher.",
   });
   if (denied) return denied;
+  const outputLocale = await resolveRequestLocale(request, ctx);
 
   let body: {
     name_ko?: string;
@@ -304,8 +306,8 @@ export async function POST(request: Request) {
   if (ksicErr) return ksicErr;
   const analysisId = ulid();
   db.run(
-    `INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, after_analysis_id, linked_relation, market_geography)
-     VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, after_analysis_id, linked_relation, market_geography, output_locale)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     [
       analysisId,
       industry.id,
@@ -317,6 +319,7 @@ export async function POST(request: Request) {
       rootId,
       linkedRelation,
       geography.value,
+      outputLocale,
     ],
   );
   appendAudit(db, {
