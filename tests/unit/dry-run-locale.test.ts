@@ -433,6 +433,62 @@ describe("user_template variant selection and templateOverride", () => {
     }
   });
 
+  test("a real S1 user_template entry is dry-runnable as a variant of its parent (sample params auto-filled)", async () => {
+    const variantKey = "s1.sizing_ask_json.value_chain_position";
+    expect(Object.keys(TEMPLATES)).toContain(variantKey);
+    const created = createDryRunSession({
+      promptKey: variantKey,
+      overrideTemplate: "OVERRIDE S1 TEMPLATE",
+      outputLocale: "en",
+      createdBy: "alice",
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(created.session.base_template).toContain("{{relationVocabulary}}");
+    expect(created.session.purpose).toBe(PROMPTS["s1.sizing_ask_json"].purpose);
+    configure("openai");
+    mockReplies([openaiText("BASE"), openaiText("OVERRIDE")]);
+    const r = await executeDryRun(created.session.id);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(messagesOf(0)[0].content).toContain("Write every narrative value in English.");
+    expect(messagesOf(0)[1].content).toContain("Analyze where this industry sits in the value chain");
+    expect(messagesOf(0)[1].content).not.toContain("{{");
+    expect(messagesOf(1)[1].content).toBe("OVERRIDE S1 TEMPLATE");
+    const rows = db
+      .query("SELECT detail_json FROM llm_call_log WHERE dry_run_group_id = ? ORDER BY created_at, id")
+      .all(created.session.id) as Array<{ detail_json: string | null }>;
+    const baseDetail = JSON.parse(rows[0].detail_json ?? "{}") as Record<string, unknown>;
+    expect(baseDetail.template).toBe(variantKey);
+    expect(baseDetail.outputLocale).toBe("en");
+  });
+
+  test("real S1 user_template locale compare: same English instruction, ko/en directives and ledger tags", async () => {
+    const created = createDryRunSession({
+      promptKey: "s1.search_excerpt_extract.anchor_full_text",
+      compareLocales: ["ko", "en"],
+      createdBy: "alice",
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    configure("openai");
+    mockReplies([openaiText("KO-OUT"), openaiText("EN-OUT")]);
+    const r = await executeDryRun(created.session.id);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(messagesOf(0)[0].content).toContain("Write every narrative value in Korean.");
+    expect(messagesOf(1)[0].content).toContain("Write every narrative value in English.");
+    expect(messagesOf(0)[1].content).toBe(messagesOf(1)[1].content);
+    expect(messagesOf(0)[1].content).toContain("Web excerpt quantitative extraction — R2 protocol");
+    expect(messagesOf(0)[1].content).not.toContain("{{");
+    const rows = db
+      .query("SELECT detail_json FROM llm_call_log WHERE dry_run_group_id = ? ORDER BY created_at, id")
+      .all(created.session.id) as Array<{ detail_json: string | null }>;
+    const details = rows.map((row) => JSON.parse(row.detail_json ?? "{}") as Record<string, unknown>);
+    expect(details.map((d) => d.outputLocale)).toEqual(["ko", "en"]);
+    expect(details.every((d) => d.template === "s1.search_excerpt_extract.anchor_full_text")).toBe(true);
+  });
+
   test("templateOverride alone satisfies the override requirement; empty template override is rejected", async () => {
     const empty = createDryRunSession({ promptKey: "s2.discover", overrideTemplate: "   ", createdBy: "alice" });
     expect(empty.ok).toBe(false);

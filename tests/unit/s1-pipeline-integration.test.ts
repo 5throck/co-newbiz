@@ -49,7 +49,7 @@ const agentCalls: Array<{
   contextId?: string;
   detail?: Record<string, unknown>;
 }> = [];
-const EXTRACTION_MARKER = "웹 발췌 정량 추출";
+const EXTRACTION_MARKER = "Web excerpt quantitative extraction";
 const WEB_EXCERPT_SOURCES = [
   {
     title: "검증 웹 출처 1",
@@ -156,7 +156,10 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
       return Promise.resolve({ source: "llm" as const, text: "스텁 요약" });
     }
     if (text.includes(EXTRACTION_MARKER)) {
-      if (text.includes("primary 출처") && (scenario === "fp_fail" || scenario === "fdiff_degraded")) {
+      if (
+        text.includes("published by the primary source") &&
+        (scenario === "fp_fail" || scenario === "fdiff_degraded")
+      ) {
         return Promise.resolve({
           source: "llm" as const,
           text: JSON.stringify({
@@ -189,7 +192,7 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
       }));
       return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ items }) });
     }
-    if (text.includes("가치사슬에서 어디에 위치")) {
+    if (text.includes("Analyze where this industry sits in the value chain")) {
       return Promise.resolve({
         source: "llm" as const,
         text: JSON.stringify({
@@ -203,19 +206,19 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
         }),
       });
     }
-    if (text.includes("경쟁 구조를 분석하세요")) {
+    if (text.includes("Analyze the competitive structure of this market")) {
       return Promise.resolve({
         source: "llm" as const,
         text: JSON.stringify({ structure: "경쟁적", players: [] }),
       });
     }
-    if (text.includes("추정치를 3개 소스 관점에서 제시")) {
+    if (text.includes("Provide estimates from 3 source perspectives")) {
       return Promise.resolve({
         source: "llm" as const,
         text: JSON.stringify({ sources: sourcesForScenario(scenario) }),
       });
     }
-    if (text.includes("권역별 가중치와 세그먼트 믹스를 추정하세요")) {
+    if (text.includes("Estimate the weight of each region and the segment mix")) {
       const codes = ["china", "apac_ex_china", "north_america", "europe", "mea", "latam_row"];
       const segs = text.includes("construction") ? ["construction", "mining"] : ["national_total"];
       const regions = codes.map((code, i) => ({
@@ -226,7 +229,7 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
       }));
       return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ regions }) });
     }
-    if (text.includes("발표한 미래 전망치를 알고 있는가")) {
+    if (text.includes("publicly reported future market forecast")) {
       if (scenario === "fp_fail" || scenario === "fdiff_degraded") {
         return Promise.resolve({
           source: "llm" as const,
@@ -283,11 +286,15 @@ afterAll(() => {
   }
 });
 
-function newAnalysis(geography: "domestic" | "global" | null): string {
+function newAnalysis(
+  geography: "domestic" | "global" | null,
+  outputLocale?: string,
+  indId: string = industryId,
+): string {
   const aid = ulid();
   db.run(
-    "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, market_geography) VALUES (?,?,?,?,?,?)",
-    [aid, industryId, "in_progress", "test", NOW, geography],
+    "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, market_geography, output_locale) VALUES (?,?,?,?,?,?,?)",
+    [aid, indId, "in_progress", "test", NOW, geography, outputLocale ?? null],
   );
   return aid;
 }
@@ -485,5 +492,27 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
     expect(m.sourcePinning.waived).toBe(true);
     // clean up active reference so later tests (none after) unaffected
     db.run("UPDATE market_external_reference SET superseded_at = ? WHERE industry_id = ?", [NOW, industryId]);
+  });
+
+  test("analysis output_locale en renders English directives and records detail.outputLocale on every S1 call", async () => {
+    scenario = "domestic_segmented";
+    agentCalls.length = 0;
+    prompts.length = 0;
+    const enIndustryId = ulid();
+    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+      enIndustryId,
+      "99804",
+      "S1 로케일 테스트 산업",
+      "s1 locale test",
+      NOW,
+    ]);
+    const aid = newAnalysis("domestic", "en", enIndustryId);
+    await expect(pipeline.runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    expect(prompts.length).toBeGreaterThan(0);
+    const joined = prompts.join("\n");
+    expect(joined).toContain("Write every narrative value in English.");
+    expect(joined).not.toContain("Write every narrative value in Korean.");
+    expect(agentCalls.length).toBeGreaterThan(0);
+    for (const call of agentCalls) expect(call.detail?.outputLocale).toBe("en");
   });
 });

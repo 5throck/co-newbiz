@@ -43,8 +43,8 @@ const realLlmSnapshot = { ...realLlm };
 const realCompleteOrFallback = realLlmSnapshot.completeOrFallback;
 const realIsLlmConfigured = realLlmSnapshot.isLlmConfigured;
 
-const EXTRACTION_MARKER = "웹 발췌 정량 추출";
-const REFERENCE_MARKER = "인용 레퍼런스 추출";
+const EXTRACTION_MARKER = "Web excerpt quantitative extraction";
+const REFERENCE_MARKER = "Citation reference extraction";
 
 interface CapturedCall {
   agent: { key: string; purpose: string; detail?: Record<string, unknown> };
@@ -937,8 +937,8 @@ describe("S1 step 5-B forecast coherence gate", () => {
     expect(warning?.detail).toContain("52.70%");
     expect(warning?.detail).toContain("5.20%");
     // No gapAnalysis / calibration-driver LLM call and no auto-saved reference.
-    expect(llmStub.calls.some((c) => c.text.includes("우리 추정(과거 성장률 연장"))).toBe(false);
-    expect(llmStub.calls.some((c) => c.text.includes("주요 드라이버 2~5개를 수치로 귀인"))).toBe(false);
+    expect(llmStub.calls.some((c) => c.text.includes("Our estimate (extrapolated from historical growth"))).toBe(false);
+    expect(llmStub.calls.some((c) => c.text.includes("Attribute the growth-rate gap"))).toBe(false);
     const refs = db
       .query(
         "SELECT COUNT(*) AS n FROM market_external_reference WHERE industry_id = ? AND created_by = 'market-sizing-pipeline'",

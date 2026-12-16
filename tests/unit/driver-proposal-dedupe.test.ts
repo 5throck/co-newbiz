@@ -313,12 +313,11 @@ describe("static contract — pipeline wiring (normSrc pins)", () => {
     has(
       "const acceptedNames = acceptedDrivers .map((d) => d.driver) .filter((n) => n.trim().length > 0) .slice(0, ACCEPTED_DRIVERS_PROMPT_CAP);",
     );
-    has('이미 수용된 드라이버: ${acceptedNames.join(" / ")}');
-    has("이름만 다른 유사 표현(의역)을 다시 제안하지 마세요. 목록에 없는 새로운 메커니즘만 제안하세요.");
-    // 금지 블록은 귀인(attrJson) 프롬프트 말미에만 삽입된다 — 격차 분석(gapJson)
-    // 프롬프트는 건드리지 않는다(표시 전용 newDrivers).
-    has("rationale은 이번 분석의 리서치 근거나 상식에 근거해 1-2문장.${doNotRepropose}`");
-    expect(pipelineRaw.split("${doNotRepropose}").length - 1).toBe(1);
+    // Accepted-driver names reach the attribution user_template as data; the
+    // no-reproposal wording lives in the registry template (English-only P1).
+    has('hasAcceptedDrivers: acceptedNames.length > 0, acceptedDriverNames: acceptedNames.join(" / ")');
+    has('"s1.sizing_ask_json.driver_attribution"');
+    expect(pipelineRaw).not.toContain("doNotRepropose");
   });
 
   test("D-B — the hard filter is wired before insert with an honest drop counter", () => {

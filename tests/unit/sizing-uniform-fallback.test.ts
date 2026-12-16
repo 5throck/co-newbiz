@@ -26,10 +26,10 @@ const realLlm = await import("../../app/web-next/lib/llm.ts");
 const realLlmSnapshot = { ...realLlm };
 const realIsLlmConfigured = realLlmSnapshot.isLlmConfigured;
 const realCompleteOrFallback = realLlmSnapshot.completeOrFallback;
-const STEP3_MARK = "권역별 가중치와 세그먼트 믹스를 추정하세요";
+const STEP3_MARK = "Estimate the weight of each region and the segment mix";
 // Mutable stub — `step3Queue` answers successive step-3 calls in order (the retry
 // path needs a second reply), everything else reads `json`.
-const EXTRACTION_MARKER = "웹 발췌 정량 추출";
+const EXTRACTION_MARKER = "Web excerpt quantitative extraction";
 const WEB_EXCERPT_SOURCE = {
   title: "검증 웹 출처",
   url: "https://example.com/verified-src",

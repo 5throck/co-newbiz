@@ -657,7 +657,9 @@ function buildRequest(cfg: ProviderConfig, spec: CallSpec) {
             tools: [
               {
                 name: structured.name,
-                description: `Return the ${structured.name} result.`,
+                description: renderFragment("_shared.structured_tool_description", {
+                  params: { schemaName: structured.name },
+                }),
                 input_schema: structured.jsonSchema,
               },
             ],

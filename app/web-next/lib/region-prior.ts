@@ -29,6 +29,7 @@
 // owns the calls and the storage; this module owns the arithmetic and the rules.
 
 import { formatPct, pctPoints } from "./format.ts";
+import { renderFragment } from "./prompts.ts";
 import { externalGroundingOfCandidate, type CandidateGroundingInput } from "./s1-grounding.ts";
 
 // ── Thresholds — ONE place, each with the design section that fixes it ────────
@@ -83,7 +84,7 @@ export const REGION_PRIOR_REASON_STOPLIST: ReadonlyArray<string> = [
 const DIRECTION_MARKERS = ["상향", "하향", "축소", "확대", "증가", "감소", "낮", "높", "over", "under"];
 
 // ── Axes ─────────────────────────────────────────────────────────────────────
-import { LEGACY_REGION_CODES, REGION_LABELS_KO } from "./region-taxonomy.ts";
+import { LEGACY_REGION_CODES, REGION_LABELS_EN, REGION_LABELS_KO } from "./region-taxonomy.ts";
 
 /** The six region codes (legacy default axis, in display order). Derived from
  *  region-taxonomy — labels come from the registry, never a local table (F-8). */
@@ -749,9 +750,45 @@ export function applyRegionPrior(input: {
 // ── Prompt text (design §5.1–§5.2) ───────────────────────────────────────────
 
 const fmtShare = (share: Record<string, number>, codes: readonly string[] = PRIOR_REGION_CODES): string =>
-  codes
-    .map((code) => `${PRIOR_REGION_LABELS_KO[code] ?? code} ${formatPct(share[code], { unit: "percent" })}`)
-    .join(" · ");
+  codes.map((code) => `${REGION_LABELS_EN[code] ?? code} ${formatPct(share[code], { unit: "percent" })}`).join(" · ");
+
+/** Data/flags for the region-prior prompt fragment (English instruction lives
+ * in prompt registry `_shared.s1_region_prior_block`). */
+export function buildRegionPriorPromptParams(
+  prior: RegionPrior,
+  codes?: readonly string[],
+): Record<string, string | number | boolean> {
+  const axis = codes && codes.length > 0 ? codes : PRIOR_REGION_CODES;
+  const base = {
+    regionPriorNotApplicable: prior.state === "not_applicable",
+    regionPriorNone: prior.state === "none" || !prior.selected,
+    regionPriorSelected: prior.state !== "not_applicable" && prior.state !== "none" && !!prior.selected,
+    regionPriorConflict: prior.state === "conflict" && !!prior.conflictWith?.length,
+    priorSourceLabel: "",
+    priorSourceYear: REGION_PRIOR_ANCHOR_YEAR,
+    priorAnchorSizeB: "",
+    priorShareLine: "",
+    priorAxisTotal: 0,
+    priorPerRegionThresholdPp: pctPoints(REGION_PRIOR_PER_REGION_PP, { unit: "percent" }),
+    conflictSourceLabel: "",
+    conflictSourceYear: REGION_PRIOR_ANCHOR_YEAR,
+    conflictShareLine: "",
+  };
+  if (prior.state === "not_applicable" || prior.state === "none" || !prior.selected) return base;
+  const s = prior.selected;
+  base.priorSourceLabel = s.label;
+  base.priorSourceYear = s.year ?? REGION_PRIOR_ANCHOR_YEAR;
+  base.priorAnchorSizeB = s.estimate.toFixed(2);
+  base.priorShareLine = fmtShare(s.share, axis);
+  base.priorAxisTotal = round3v(axis.reduce((a, c) => a + (s.share[c] ?? 0), 0));
+  if (prior.state === "conflict" && prior.conflictWith?.length) {
+    const c = prior.conflictWith[0];
+    base.conflictSourceLabel = c.label;
+    base.conflictSourceYear = s.year ?? REGION_PRIOR_ANCHOR_YEAR;
+    base.conflictShareLine = fmtShare(c.share);
+  }
+  return base;
+}
 
 /**
  * The step-3 constraint block. The prior is a CONSTRAINT, so it is placed before
@@ -761,52 +798,43 @@ const fmtShare = (share: Record<string, number>, codes: readonly string[] = PRIO
  * cross-checked (§5.2).
  */
 export function buildRegionPriorPromptBlock(prior: RegionPrior, codes?: readonly string[]): string {
-  const axis = codes && codes.length > 0 ? codes : PRIOR_REGION_CODES;
-  if (prior.state === "not_applicable") {
-    return `\n\n[권역 prior 미적용] 국내(KR) 단일 권역 축 — 권역 분할·prior를 사용하지 않습니다.`;
-  }
-  if (prior.state === "none" || !prior.selected) {
-    return `\n\n[권역 prior 없음] 이 실행의 시장규모 출처 중 권역 분해를 제시했고 자격 조건(기준·범위·시점)을 통과한 출처가 없습니다. prior를 만들어 말하지 마세요 — 당신의 권역 비중은 외부 벤치마크와 대조되지 않은 추정이며, 화면에도 그렇게 표시됩니다.`;
-  }
-  const s = prior.selected;
-  const year = s.year ?? REGION_PRIOR_ANCHOR_YEAR;
-  let block =
-    `\n\n[권역 점유율 외부 prior — 앵커에 가장 가까운 출처 1건]` +
-    `\n출처: ${s.label} (${year}) · 기준: 매출 · step 2 시장규모 앵커($${s.estimate.toFixed(2)}B)에 가장 가까운 출처입니다.` +
-    `\n- ${fmtShare(s.share, axis)}  (합계 ${round3v(axis.reduce((a, c) => a + (s.share[c] ?? 0), 0))})` +
-    `\n\n규칙:` +
-    `\n1) 각 권역의 weight는 이 출처의 값을 채택하거나, 채택하지 않을 경우 adjustment에 이유·방향·크기(%p)를 쓰세요. 이유 없는 이탈은 저장되지 않습니다.` +
-    `\n2) 이 값은 한 출처의 값입니다. 다른 출처·발췌·당신의 기억과 섞어 평균하지 마세요. 여러 출처의 권역 비중을 평균해 새 prior를 만들지 마세요.` +
-    `\n3) 아래 숫자에 없는 권역 값을 만들지 마세요. prior가 제시되지 않은 실행에서 prior를 발명하지 마세요 — "prior 없음"이 사실입니다.` +
-    `\n4) 이 prior를 발췌에서 다시 읽지 마세요. 발췌에서 가중치·믹스 값을 배정하는 것은 계속 금지입니다(가짜 정밀도 방지).` +
-    `\n5) 특정 권역이 prior 대비 ${pctPoints(REGION_PRIOR_PER_REGION_PP, { unit: "percent" })}를 넘게 벗어나면 그 근거가 필요합니다. 근거가 없으면 prior를 그대로 쓰세요 — 근거 없는 숫자보다 인용이 정직합니다.` +
-    `\n6) 화면에는 이 출처 이름, 당신의 추정, 차이가 함께 표시됩니다. prior를 채택한 값은 "인용"으로, 조정한 값만 "모델 추정"으로 보입니다.`;
-  if (prior.state === "conflict" && prior.conflictWith?.length) {
-    const c = prior.conflictWith[0];
-    block +=
-      `\n\n[같은 계층의 두 번째 출처 — 불일치] ${c.label} (${s.year ?? REGION_PRIOR_ANCHOR_YEAR}) · ${fmtShare(c.share)}` +
-      `\n두 출처가 어긋납니다. 평균하지 말고 하나를 선택하고, 어느 쪽을 따랐는지 adjustment에 밝히세요.`;
-  }
-  return block;
+  return renderFragment("_shared.s1_region_prior_block", {
+    params: buildRegionPriorPromptParams(prior, codes),
+  });
+}
+
+export interface RegionPriorReaskParams {
+  hasReask: boolean;
+  params: Record<string, string | number | boolean>;
+}
+
+/** Data/flags for the re-ask fragment `_shared.s1_region_prior_reask`. */
+export function buildReasonReaskParams(
+  regions: ReadonlyArray<string>,
+  totalVariationPp?: number,
+): RegionPriorReaskParams {
+  const hasMissingRegionReason = regions.length > 0;
+  const hasTotalVariationReask = totalVariationPp !== undefined && totalVariationPp > REGION_PRIOR_TOTAL_VARIATION_PP;
+  const labels = regions.map((c) => REGION_LABELS_EN[c] ?? c).join(", ");
+  return {
+    hasReask: hasMissingRegionReason || hasTotalVariationReask,
+    params: {
+      hasMissingRegionReason,
+      reaskPerRegionThresholdPp: pctPoints(REGION_PRIOR_PER_REGION_PP, { unit: "percent" }),
+      missingRegionLabels: labels,
+      hasTotalVariationReask,
+      reaskTotalVariationPp: hasTotalVariationReask ? pctPoints(totalVariationPp as number, { unit: "percent" }) : "",
+      reaskTotalVariationThresholdPp: pctPoints(REGION_PRIOR_TOTAL_VARIATION_PP, { unit: "percent" }),
+    },
+  };
 }
 
 /** The re-ask fragment (design §5.4): the region list whose reason was missing,
  *  and/or the total-variation breach (D11). Empty only when neither applies. */
 export function buildReasonReaskNote(regions: ReadonlyArray<string>, totalVariationPp?: number): string {
-  const parts: string[] = [];
-  if (regions.length > 0) {
-    const labels = regions.map((c) => PRIOR_REGION_LABELS_KO[c as PriorRegionCode] ?? c).join(", ");
-    parts.push(
-      `다음 권역이 prior 대비 ${pctPoints(REGION_PRIOR_PER_REGION_PP, { unit: "percent" })}를 넘게 벗어났는데 근거가 없습니다: ${labels}. 각 권역의 adjustment에 이유·방향·크기(%p)를 쓰거나, prior 값을 그대로 채택하세요.`,
-    );
-  }
-  if (totalVariationPp !== undefined && totalVariationPp > REGION_PRIOR_TOTAL_VARIATION_PP) {
-    parts.push(
-      `권역 prior 대비 총 변동이 ${pctPoints(totalVariationPp, { unit: "percent" })}로 임계(${pctPoints(REGION_PRIOR_TOTAL_VARIATION_PP, { unit: "percent" })})를 넘습니다 — 이 배분이 조정이 아니라 다른 구조라면, 가장 크게 움직인 권역의 adjustment에 그 구조적 이유를 한 문장으로 쓰세요.`,
-    );
-  }
-  if (parts.length === 0) return "";
-  return `\n\n[근거 재요청] ${parts.join(" ")}`;
+  const { hasReask, params } = buildReasonReaskParams(regions, totalVariationPp);
+  if (!hasReask) return "";
+  return renderFragment("_shared.s1_region_prior_reask", { params });
 }
 
 /**

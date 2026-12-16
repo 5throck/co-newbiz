@@ -18,7 +18,7 @@ import {
   DUAL_ASSIGNMENTS,
   SPECIALIST_TRACK_AFFINITY,
 } from "../../app/web-next/lib/pm-catalog.generated.ts";
-import { PROMPTS } from "../../app/web-next/lib/prompts.generated.ts";
+import { PROMPTS, TEMPLATES } from "../../app/web-next/lib/prompts.generated.ts";
 import { AGENT_REGISTRY } from "../../app/web-next/lib/agent-registry.generated.ts";
 import { SPEC_STAGES } from "../../app/web-next/lib/spec-activities.generated.ts";
 
@@ -43,12 +43,20 @@ describe("pm catalog (ADR-0183 D1)", () => {
     expect(proc.exitCode).toBe(0);
   });
 
-  test("catalog covers every prompt key and mirrors the prompt registry metadata", () => {
-    expect(Object.keys(PM_CATALOG).sort()).toEqual(Object.keys(PROMPTS).sort());
+  test("catalog covers every prompt and user_template key and mirrors the prompt registry metadata", () => {
+    expect(Object.keys(PM_CATALOG).sort()).toEqual([...Object.keys(PROMPTS), ...Object.keys(TEMPLATES)].sort());
     for (const [key, entry] of Object.entries(PM_CATALOG)) {
       expect(entry.promptKey as string).toBe(key);
-      expect(entry.agentKey).toBe(PROMPTS[key as keyof typeof PROMPTS].agent);
-      expect(entry.purpose).toBe(PROMPTS[key as keyof typeof PROMPTS].purpose);
+      const prompt = (PROMPTS as Record<string, { agent: string | null; purpose: string }>)[key];
+      if (prompt) {
+        expect(entry.agentKey).toBe(prompt.agent);
+        expect(entry.purpose).toBe(prompt.purpose);
+      } else {
+        const template = (TEMPLATES as Record<string, { parent: string }>)[key];
+        const parent = (PROMPTS as Record<string, { agent: string | null; purpose: string }>)[template.parent];
+        expect(entry.agentKey).toBe(parent.agent);
+        expect(entry.purpose).toBe(parent.purpose);
+      }
     }
   });
 

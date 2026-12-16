@@ -72,7 +72,7 @@ const realLlm = await import("../../app/web-next/lib/llm.ts");
 const realLlmSnapshot = { ...realLlm };
 const realIsLlmConfigured = realLlmSnapshot.isLlmConfigured;
 const realCompleteOrFallback = realLlmSnapshot.completeOrFallback;
-const EXTRACTION_MARKER = "웹 발췌 정량 추출";
+const EXTRACTION_MARKER = "Web excerpt quantitative extraction";
 const llmStub: {
   armed: boolean;
   json: Record<string, unknown>;
@@ -493,7 +493,7 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     expect(matrix.externalForecast).toBeUndefined();
     // The headless search ran only for the deadline-scoped primary forecast call.
     expect(extractionPrompts().length).toBeGreaterThanOrEqual(1);
-    expect(llmStub.prompts.join("\n")).not.toContain("발표한 미래 전망치를 알고 있는가");
+    expect(llmStub.prompts.join("\n")).not.toContain("publicly reported future market forecast");
     expect(llmStub.prompts.join("\n")).not.toContain("공개된 시장 성장률 컨센서스");
     const rows = referenceRows(industryId);
     expect(rows).toHaveLength(1);
@@ -527,7 +527,7 @@ describe("runSizingPipeline — quota-rescue end-to-end", () => {
     expect(extractionPrompts()).toHaveLength(0);
     const prompts = llmStub.prompts.join("\n");
     expect(prompts).not.toContain("공개된 시장 성장률 컨센서스");
-    expect(prompts).not.toContain("발표한 미래 전망치를 알고 있는가");
+    expect(prompts).not.toContain("publicly reported future market forecast");
     expect(referenceRows(industryId)).toHaveLength(0);
     const failure = db.query("SELECT code FROM market_sizing_run_failure WHERE analysis_id = ?").get(aid) as {
       code: string;

@@ -5,7 +5,8 @@
 // resolves to null so callers keep the current name_en (no crash, no invented value).
 import type { Database } from "bun:sqlite";
 import { completeOrFallback } from "./llm.ts";
-import { promptAgent, systemMessage } from "./prompts.ts";
+import { renderPrompt } from "./prompts.ts";
+import { defaultLocale } from "../i18n/config.ts";
 import { hasHangul, sanitizeSuggestedNameEn, stripDisplayTags } from "./industry-name-en.ts";
 
 /** Translates a (tag-stripped) Korean industry name; returns a validated name or null. */
@@ -36,17 +37,15 @@ function parseNameEn(text: string): string | null {
 
 /** Default translator: one LLM call through the run ledger. Never throws on provider trouble. */
 export const llmIndustryNameEnTranslator: IndustryNameEnTranslator = async (nameKo) => {
-  const call = completeOrFallback(
-    [
-      systemMessage("s1.industry_name_translate"),
-      {
-        role: "user",
-        content: `Korean industry name: ${nameKo}\nJSON: {"name_en":"<English industry term>"}`,
-      },
-    ],
-    () => "",
-    { temperature: 0.1, maxTokens: 120, agent: promptAgent("s1.industry_name_translate") },
-  );
+  const rendered = renderPrompt("s1.industry_name_translate", {
+    params: { nameKo },
+    outputLocale: defaultLocale,
+  });
+  const call = completeOrFallback(rendered.messages, () => "", {
+    temperature: 0.1,
+    maxTokens: 120,
+    agent: rendered.agent,
+  });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), SUGGEST_TIMEOUT_MS);

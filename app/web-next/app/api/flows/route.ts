@@ -32,7 +32,7 @@ export const GET = route(async (request: Request) => {
 
   // 프롬프트 키 → 활동 그룹핑: 활동 단위 드릴다운(화면 설계 §4.1)이
   // 활동당 소속 프롬프트 목록을 요구한다.
-  const promptsByActivity = new Map<string, PromptKey[]>();
+  const promptsByActivity = new Map<string, Array<PromptKey | TemplateKey>>();
   for (const entry of Object.values(PM_CATALOG)) {
     if (!entry.activityId || !entry.stageId) continue;
     const key = `${entry.stageId}:${entry.activityId}`;

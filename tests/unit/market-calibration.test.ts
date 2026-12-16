@@ -155,7 +155,7 @@ describe("constraint builder + decision flow", () => {
     expect(text).toContain("12.50%");
     expect(text).toContain("32.90%");
     expect(text).toContain("AI 데이터센터 수요");
-    expect(text).toContain("잔여 격차");
+    expect(text).toContain("residual gap");
   });
 
   test("nothing to inject yields an empty constraint string", () => {
@@ -221,17 +221,17 @@ describe("constraint builder — Monte Carlo sweep injection (amendment 2026-11-
 
   test("AC-11 — unconverged + sweep view injects the soft-constraint block with goal line, gap quantiles, top contributors, guidance", () => {
     const text = buildCalibrationConstraints({ ...baseInput, sweepView });
-    expect(text).toContain("몬테카를로 스윕");
-    expect(text).toContain("12.30%가 15.00%선 이내 수렴 가능");
-    expect(text).toContain("격차 P50 34.20% / P90 88.70%");
-    expect(text).toContain("상위 기여 드라이버: AI 데이터센터 수요 기여 P50 ±12.30%p");
-    expect(text).toContain("셀별 CAGR 산출에 우선 반영");
+    expect(text).toContain("Latest Monte Carlo sweep");
+    expect(text).toContain("12.30% of the accepted-driver combination can converge within the 15.00% line");
+    expect(text).toContain("gap P50 34.20% / P90 88.70%");
+    expect(text).toContain("Top contributing drivers: AI 데이터센터 수요 contribution P50 ±12.30%p");
+    expect(text).toContain("Prioritize this combination's upper-bound contribution when estimating cell CAGR");
   });
 
   test("AC-12 — no sweep view (converged or no drivers) → no sweep block at all", () => {
     const text = buildCalibrationConstraints(baseInput);
-    expect(text).not.toContain("몬테카를로");
-    expect(text).not.toContain("상위 기여 드라이버");
+    expect(text).not.toContain("Monte Carlo");
+    expect(text).not.toContain("Top contributing drivers");
   });
 
   test("AC-13 — identical inputs produce an identical constraint string (determinism)", () => {
@@ -242,8 +242,8 @@ describe("constraint builder — Monte Carlo sweep injection (amendment 2026-11-
 
   test("an empty topDrivers list still injects the ratio/quantile lines without the contributor line", () => {
     const text = buildCalibrationConstraints({ ...baseInput, sweepView: { ...sweepView, topDrivers: [] } });
-    expect(text).toContain("몬테카를로 스윕");
-    expect(text).not.toContain("상위 기여 드라이버");
+    expect(text).toContain("Latest Monte Carlo sweep");
+    expect(text).not.toContain("Top contributing drivers");
   });
 });
 

@@ -412,10 +412,10 @@ describe("buildExpansionPrompt", () => {
       feedback: { missingFields: ["size_b"], zeroGrounded: true, skipReasons: ["scope_mismatch"] },
     });
     expect(prompt).toContain(
-      "숫자·금액·비율·수치는 절대 쓰지 마라. 연도도 쓰지 마라(파이프라인이 추가한다). 검색 키워드/구문만 생성하라.",
+      "Do not use digits, amounts, percentages, or numbers. Do not use years either (the pipeline adds them). Generate search keywords and phrases only.",
     );
     expect(prompt).toContain('{"queries":["..."]}');
-    expect(prompt).toContain("최대 4개");
+    expect(prompt).toContain("at most 4 queries");
     expect(prompt).toContain("English search phrases only");
     expect(prompt).toContain("hydrogen fuel cell");
     expect(prompt).toContain("size_b");
@@ -424,8 +424,8 @@ describe("buildExpansionPrompt", () => {
 
   test("domestic prompt requests Korean queries", () => {
     const prompt = buildExpansionPrompt({ ctx: domesticCtx, step: "anchor", round: 2 });
-    expect(prompt).toContain("한국어 검색어만");
-    expect(prompt).toContain("국내(domestic)");
+    expect(prompt).toContain("Korean search queries only.");
+    expect(prompt).toContain("[Market] domestic");
   });
 });
 
@@ -622,8 +622,8 @@ describe("display tags never reach a query (design 2026-12-15-industry-name-en-a
   test("the LLM expansion prompt carries the cleaned industry name and aliases", () => {
     const prompt = buildExpansionPrompt({ ctx: tagged, step: "anchor", round: 2 });
     expect(prompt).not.toMatch(/시연|\bdemo\b/i);
-    expect(prompt).toContain("[산업명] Operational technology (OT) security");
-    expect(prompt).toContain("[동의어] 산업제어 보안, ICS security");
+    expect(prompt).toContain("[Industry name] Operational technology (OT) security");
+    expect(prompt).toContain("[Aliases] 산업제어 보안, ICS security");
   });
 
   test("a qualifier that is part of a real name survives (parentheses are stripped only for tag words)", () => {

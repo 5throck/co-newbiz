@@ -6,7 +6,6 @@
   "app/web-next/app/api/flows/runs/route.ts": 2,
   "app/web-next/app/api/greenfield/[oppId]/entry-strategy-draft/route.ts": 1,
   "app/web-next/app/api/greenfield/[oppId]/recommendation/route.ts": 13,
-  "app/web-next/app/api/market-overview/related-candidates/route.ts": 10,
   "app/web-next/app/api/opportunities/[id]/attractiveness-recommendation/route.ts": 8,
   "app/web-next/app/api/opportunities/[id]/capability-attainability/ai-draft/route.ts": 2,
   "app/web-next/app/api/opportunities/[id]/capability-gap/holding-check/route.ts": 1,
@@ -42,15 +41,13 @@
   "app/web-next/lib/dart-client.ts": 3,
   "app/web-next/lib/dry-run.ts": 7,
   "app/web-next/lib/entry-strategy-draft.ts": 5,
-  "app/web-next/lib/industry-name-en-suggest.ts": 3,
   "app/web-next/lib/llm-executors.ts": 14,
-  "app/web-next/lib/llm.ts": 1,
-  "app/web-next/lib/market-sizing-pipeline.ts": 118,
+  "app/web-next/lib/market-sizing-pipeline.ts": 11,
   "app/web-next/lib/opportunity-factors.ts": 4,
   "app/web-next/lib/pm-router.ts": 6,
   "app/web-next/lib/price-evidence.ts": 9,
   "app/web-next/lib/review/ai-second.ts": 12,
-  "app/web-next/lib/s1-search-assist.ts": 9,
-  "app/web-next/lib/synergy-pipeline.ts": 22,
-  "app/web-next/lib/synergy-rescore.ts": 3
+  "app/web-next/lib/s1-search-assist.ts": 1,
+  "app/web-next/lib/synergy-pipeline.ts": 17,
+  "app/web-next/lib/synergy-rescore.ts": 2
 }
