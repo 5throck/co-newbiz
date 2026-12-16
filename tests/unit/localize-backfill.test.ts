@@ -374,7 +374,8 @@ describe("localize-backfill real batch", () => {
     expect(payload.targetLocale).toBe("en");
     expect(payload.fields).toHaveLength(sourceCount);
     expect(payload.tokenCap).toBeGreaterThan(0);
-    expect(payload.batchId).toBe(report.batch_id);
+    expect(report.batch_id).not.toBeNull();
+    expect(payload.batchId).toBe(String(report.batch_id));
 
     // Active queued job is reused; no duplicate job and no second audit.
     const reused = runLocalizeBackfill(db, {
