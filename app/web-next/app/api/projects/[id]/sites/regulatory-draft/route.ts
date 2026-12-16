@@ -11,7 +11,10 @@ import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.t
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { completeOrFallback } from "../../../../../../lib/llm.ts";
-import { promptAgent, systemMessage } from "../../../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { resolveOutputLocale, stageText } from "../../../../../../lib/stage-prose.ts";
+import type { Locale } from "../../../../../../i18n/config.ts";
 import { route } from "../../../../../../lib/route.ts";
 
 interface SiteRow {
@@ -67,15 +70,33 @@ function normalize(raw: Record<string, unknown>): RegulatoryDraft {
   };
 }
 
-function fallback(site: SiteRow): RegulatoryDraft {
+function fallback(site: SiteRow, outputLocale: Locale): RegulatoryDraft {
   return {
-    synthesis: `결정론 폴백 — "${site.name}" 부지의 법규 사전검토 축만 나열합니다(주소: ${site.address ?? "미기록"}). 건축법(건축허가·개발행위허가), 산업집적활성화법(입지 지정), 환경(배출시설 신고·환경영향), 소방·재해성능, 상하수도·전기·도로 인프라 계약, 해당 지자체 조례(세금 감면·고용 의무)를 k-law 원문 확인과 함께 검토하세요. LLM 구성 후 구체적 초안이 생성됩니다.`,
+    synthesis: stageText(outputLocale, "s10", "site_regulatory.fallback.synthesis", {
+      site: site.name,
+      address: site.address ?? stageText(outputLocale, "s10", "site_regulatory.not_recorded"),
+    }),
     items: [
-      { area: "건축", issue: "건축허가·개발행위허가 대상 여부", check: "k-law 건축법 원문 + 지자체 확인 필요" },
-      { area: "환경", issue: "배출시설 신고·환경영향 검토 대상 여부", check: "환경부 고시·지자체 확인 필요" },
-      { area: "인허가 절차", issue: "소요 기간·순서(통합허가 인증제 대상 여부)", check: "지자체 민원실 확인 필요" },
+      {
+        area: stageText(outputLocale, "s10", "site_regulatory.fallback.item.building.area"),
+        issue: stageText(outputLocale, "s10", "site_regulatory.fallback.item.building.issue"),
+        check: stageText(outputLocale, "s10", "site_regulatory.fallback.item.building.check"),
+      },
+      {
+        area: stageText(outputLocale, "s10", "site_regulatory.fallback.item.environment.area"),
+        issue: stageText(outputLocale, "s10", "site_regulatory.fallback.item.environment.issue"),
+        check: stageText(outputLocale, "s10", "site_regulatory.fallback.item.environment.check"),
+      },
+      {
+        area: stageText(outputLocale, "s10", "site_regulatory.fallback.item.permit.area"),
+        issue: stageText(outputLocale, "s10", "site_regulatory.fallback.item.permit.issue"),
+        check: stageText(outputLocale, "s10", "site_regulatory.fallback.item.permit.check"),
+      },
     ],
-    cautions: ["LLM 미구성 — 결정론 폴백입니다.", "법령 조항은 반드시 k-law 원문으로 확인하세요."],
+    cautions: [
+      stageText(outputLocale, "s10", "site_regulatory.fallback.caution.unconfigured"),
+      stageText(outputLocale, "s10", "site_regulatory.fallback.caution.verify_statute"),
+    ],
   };
 }
 
@@ -88,6 +109,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (denied) return denied;
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db: getDb() }));
   const body = (await request.json().catch(() => null)) as { site_id?: unknown } | null;
   const siteId = typeof body?.site_id === "string" ? body.site_id : "";
   if (!siteId) return badRequest("invalid_request", "site_id is required.");
@@ -98,31 +120,26 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     .get(siteId, id) as SiteRow | undefined;
   if (!site) return notFound();
 
+  const notRecorded = stageText(outputLocale, "s10", "site_regulatory.not_recorded");
   const context = [
-    `부지명: ${site.name}`,
-    `주소: ${site.address ?? "미기록"}`,
-    `지역 코드: ${site.region_code ?? "미기록"}`,
-    site.infra_notes ? `인프라 확인 메모(상하수도·전기·도로·물류): ${site.infra_notes}` : null,
-    site.labor_notes ? `인력 확인 메모(주변 학교·인력pool): ${site.labor_notes}` : null,
-    site.note ? `비고: ${site.note}` : null,
+    `Site name: ${site.name}`,
+    `Address: ${site.address ?? notRecorded}`,
+    `Region code: ${site.region_code ?? notRecorded}`,
+    site.infra_notes ? `Infrastructure notes (water, power, roads, logistics): ${site.infra_notes}` : null,
+    site.labor_notes ? `Labor notes (nearby schools, talent pool): ${site.labor_notes}` : null,
+    site.note ? `Notes: ${site.note}` : null,
   ]
     .filter(Boolean)
     .join("\n");
 
-  const res = await completeOrFallback(
-    [
-      systemMessage("s10.site_regulatory_draft"),
-      {
-        role: "user" as const,
-        content:
-          "아래 부지 정보를 근거로 건축법·인허가 등 검토가 필요한 법규 사안 목록 초안을 작성하세요.\n" +
-          'JSON: {"synthesis":"검토 관점 요약 2~4문장","items":[{"area":"건축|환경|용도지역|인허가 절차|기타","issue":"검토 사안","check":"사람이 확인할 방법"}],"cautions":["주의 사항"]}\n\n' +
-          context,
-      },
-    ],
-    () => JSON.stringify(fallback(site)),
-    { maxTokens: 1800, agent: promptAgent("s10.site_regulatory_draft") },
-  );
+  const rendered = renderPrompt("s10.site_regulatory_draft", {
+    outputLocale,
+    params: { context },
+  });
+  const res = await completeOrFallback(rendered.messages, () => JSON.stringify(fallback(site, outputLocale)), {
+    maxTokens: 1800,
+    agent: rendered.agent,
+  });
   let draft: RegulatoryDraft;
   let note: string;
   if (res.source === "llm") {
@@ -136,13 +153,13 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         raw = null;
       }
     }
-    draft = raw ? normalize(raw) : fallback(site);
+    draft = raw ? normalize(raw) : fallback(site, outputLocale);
     note = raw
-      ? "LLM 초안 — k-law 원문 확인 후 사람이 확정합니다 (경계 #2)."
-      : "LLM 응답 파싱 실패 — 결정론 폴백으로 대체했습니다.";
+      ? stageText(outputLocale, "s10", "site_regulatory.note.llm")
+      : stageText(outputLocale, "s10", "site_regulatory.note.parse_failed");
   } else {
-    draft = fallback(site);
-    note = "LLM 미구성 — 결정론 폴백(축 나열만). CO_NEWBIZ_LLM_* 구성 후 재생성하세요.";
+    draft = fallback(site, outputLocale);
+    note = stageText(outputLocale, "s10", "site_regulatory.note.unconfigured");
   }
   appendAudit(getDb(), {
     actor: auth.auth.userId,

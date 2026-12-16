@@ -10,7 +10,9 @@ import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { route } from "../../../../../../lib/route.ts";
 import { composeProjectReport } from "../../../../../../lib/report-composer.ts";
 import { completeOrFallback } from "../../../../../../lib/llm.ts";
-import { promptAgent, systemMessage } from "../../../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { resolveOutputLocale, stageText } from "../../../../../../lib/stage-prose.ts";
 
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
@@ -20,24 +22,22 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const { id } = await params;
   const project = visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true });
   if (!project) return notFound();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db: getDb() }));
   const composed = composeProjectReport(getDb(), id, project.project_no, project.project_name ?? project.project_no);
   // AI 자동화 — 경영 요약 초안을 LLM으로 작성해 본문 맨 앞에 삽입해 "반환"한다.
   // 저장은 사람이 스냅샷 저장으로 실행하며, LLM 실패·미구성 시 결정론 요약(§1)만 남는다.
   let contentMd = composed.markdown;
   let aiSummary: string | null = null;
-  let aiNote = "경영 요약: LLM 미구성 — 결정론 요약(§1)을 사용하세요.";
+  let aiNote = stageText(outputLocale, "s11", "report_narration.note.unconfigured");
   try {
-    const res = await completeOrFallback(
-      [
-        systemMessage("s11.report_narration"),
-        {
-          role: "user" as const,
-          content: `검토 팩트:\n${composed.markdown.slice(0, 6000)}\n\nJSON: {"summary":"경영진용 요약 3~5문장"}`,
-        },
-      ],
-      () => "",
-      { maxTokens: 900, agent: promptAgent("s11.report_narration") },
-    );
+    const rendered = renderPrompt("s11.report_narration", {
+      outputLocale,
+      params: { facts: composed.markdown.slice(0, 6000) },
+    });
+    const res = await completeOrFallback(rendered.messages, () => "", {
+      maxTokens: 900,
+      agent: rendered.agent,
+    });
     if (res.source === "llm") {
       const start = res.text.indexOf("{");
       const end = res.text.lastIndexOf("}");
@@ -46,8 +46,8 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         const summary = String(raw.summary ?? "").trim();
         if (summary) {
           aiSummary = summary;
-          contentMd = `## 0. 경영 요약 (AI 초안 — 검토 필수)\n\n${summary}\n\n${contentMd}`;
-          aiNote = "경영 요약 초안을 삽입했습니다 — 검토·수정 후 저장하세요 (경계 #2).";
+          contentMd = `${stageText(outputLocale, "s11", "report_narration.summary_heading")}\n\n${summary}\n\n${contentMd}`;
+          aiNote = stageText(outputLocale, "s11", "report_narration.note.llm");
         }
       }
     }

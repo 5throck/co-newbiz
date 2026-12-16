@@ -53,7 +53,7 @@ export const CATALOG_VERSION = "1.1.0";
 export const SPEC_VERSION = "2.23.0";
 /** SSOT 원문 해시(앞 16자) — 드리프트 원인 규명용. */
 export const CATALOG_SOURCES = {
-  "promptsJson": "844e57aa5e051bd2",
+  "promptsJson": "cc34a4c9b0d8d5f5",
   "flowSpecYaml": "a75ae3a0fab05f86",
   "agentRoster": "ca52ae0fb7e729ce"
 };
@@ -411,6 +411,28 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
   },
   "s9.dd_tailor": {
     "promptKey": "s9.dd_tailor",
+    "agentKey": "technical-dd-agent",
+    "activityId": "technical-dd",
+    "stageId": "S9",
+    "purpose": "S9 산업 맞춤 DD 체크리스트 항목 제안",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s9.dd_tailor.draft": {
+    "promptKey": "s9.dd_tailor.draft",
+    "agentKey": "technical-dd-agent",
+    "activityId": "technical-dd",
+    "stageId": "S9",
+    "purpose": "S9 산업 맞춤 DD 체크리스트 항목 제안",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s9.dd_tailor.repair": {
+    "promptKey": "s9.dd_tailor.repair",
     "agentKey": "technical-dd-agent",
     "activityId": "technical-dd",
     "stageId": "S9",

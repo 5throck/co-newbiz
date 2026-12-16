@@ -16,6 +16,8 @@ import {
 } from "../../../../../../lib/dd-checklist-tailor.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { scopeOrResponse } from "../../../../../../lib/dd-target-http.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { resolveOutputLocale } from "../../../../../../lib/stage-prose.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 
 // Idempotency contract: if a non-failed tailoring run for this project's S9
@@ -94,8 +96,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (proposed) return ok({ runId: null, alreadyRun: true, domains, target_id: scope.targetId }, 200);
   }
 
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, ctx, { db: getDb() }));
   try {
-    const result = await tailorDdChecklist(id, { actor: ctx.userId, domains, source: "web", targetId: scope.targetId });
+    const result = await tailorDdChecklist(id, {
+      actor: ctx.userId,
+      domains,
+      source: "web",
+      targetId: scope.targetId,
+      outputLocale,
+    });
     if (result.status === "failed") {
       return badRequest("tailor_failed", `Some activities failed — check the status of run ${result.processRunId}.`);
     }

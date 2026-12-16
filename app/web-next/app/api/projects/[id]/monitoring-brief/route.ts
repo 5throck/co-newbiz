@@ -11,7 +11,10 @@ import { authenticate } from "../../../../../lib/auth.ts";
 import { forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { completeOrFallback, isLlmConfigured } from "../../../../../lib/llm.ts";
 import { route } from "../../../../../lib/route.ts";
-import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { resolveOutputLocale, stageText } from "../../../../../lib/stage-prose.ts";
+import type { Locale } from "../../../../../i18n/config.ts";
 import { buildRiskHeatmap, heatmapSnapshot } from "../../../../../lib/risk-heatmap.ts";
 
 const TRANSITIONS = [
@@ -71,6 +74,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const { id } = await params;
   if (!visibleProject(ctx, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, ctx, { db }));
 
   // 매니페스트 (flow.spec S12 inputs + 자기 단계 기록)
   const project = db.query("SELECT project_name, track, current_stage_gate FROM md_project WHERE id = ?").get(id) as
@@ -121,23 +125,23 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     : undefined;
 
   const manifest = [
-    "포트폴리오 스코어카드",
-    "시너지 인증",
-    "핵심인재 상태",
-    "전환 이력",
-    "IC 승인 결정",
-    "리스크 히트맵 스냅샷",
+    stageText(outputLocale, "s12", "monitoring.manifest.scorecard"),
+    stageText(outputLocale, "s12", "monitoring.manifest.synergy_cert"),
+    stageText(outputLocale, "s12", "monitoring.manifest.key_talent"),
+    stageText(outputLocale, "s12", "monitoring.manifest.transition_history"),
+    stageText(outputLocale, "s12", "monitoring.manifest.ic_decision"),
+    stageText(outputLocale, "s12", "monitoring.manifest.risk_heatmap"),
   ];
   // ADR-0122 #2 — the heatmap snapshot rides the quarterly briefing too (same server builder as S9/IC).
   const heatmap = heatmapSnapshot(buildRiskHeatmap(db, id), 5);
   const context = [
-    `프로젝트: ${project?.project_name ?? id} (트랙 ${project?.track ?? "?"}, 단계 ${project?.current_stage_gate ?? "?"})`,
-    `\n[IC 승인 결정]\n${icGate ? `${icGate.decision.toUpperCase()} — ${icGate.rationale.slice(0, 200)}` : "미기록"}`,
-    `\n[스코어카드]\n${scorecard.length > 0 ? scorecard.map((s) => `- ${s.section}/${s.measure_key}: 목표 ${s.target_value ?? "?"} / 실적 ${s.actual_value ?? "?"} (${s.status ?? "?"})`).join("\n") : "없음"}`,
-    `\n[시너지 인증]\n${certs.length > 0 ? certs.map((c) => `- run-rate ${c.run_rate_bp ?? "?"}bp / ${c.sustained_quarters ?? "?"}분기 지속 (${c.signed_at?.slice(0, 10) ?? "?"})`).join("\n") : "없음"}`,
-    `\n[핵심인재]\n${talent.length > 0 ? talent.map((t) => `- ${t.role_ref}: ${t.status}${t.exit_date ? ` (퇴사 ${t.exit_date.slice(0, 10)})` : ""}`).join("\n") : "없음"}`,
-    `\n[전환 이력]\n${transitions.length > 0 ? transitions.map((t) => `- ${t.decision}: ${t.rationale.slice(0, 160)}`).join("\n") : "없음"}`,
-    `\n[리스크 히트맵 ${heatmap.snapshot_hash}]\n${heatmap.total > 0 ? `높음 ${heatmap.counts.high} / 중간 ${heatmap.counts.mid} / 낮음 ${heatmap.counts.low}\n${heatmap.top.map((t) => `- [${t.severity}] ${t.label}${t.mitigation ? ` — 완화: ${t.mitigation.slice(0, 80)}` : ""}`).join("\n")}` : "플로팅된 리스크 없음"}`,
+    `Project: ${project?.project_name ?? id} (track ${project?.track ?? "?"}, stage ${project?.current_stage_gate ?? "?"})`,
+    `\n[IC approval decision]\n${icGate ? `${icGate.decision.toUpperCase()} — ${icGate.rationale.slice(0, 200)}` : "Not recorded"}`,
+    `\n[Scorecard]\n${scorecard.length > 0 ? scorecard.map((s) => `- ${s.section}/${s.measure_key}: target ${s.target_value ?? "?"} / actual ${s.actual_value ?? "?"} (${s.status ?? "?"})`).join("\n") : "None"}`,
+    `\n[Synergy certifications]\n${certs.length > 0 ? certs.map((c) => `- run-rate ${c.run_rate_bp ?? "?"}bp / sustained ${c.sustained_quarters ?? "?"} quarters (${c.signed_at?.slice(0, 10) ?? "?"})`).join("\n") : "None"}`,
+    `\n[Key talent]\n${talent.length > 0 ? talent.map((t) => `- ${t.role_ref}: ${t.status}${t.exit_date ? ` (exit ${t.exit_date.slice(0, 10)})` : ""}`).join("\n") : "None"}`,
+    `\n[Transition history]\n${transitions.length > 0 ? transitions.map((t) => `- ${t.decision}: ${t.rationale.slice(0, 160)}`).join("\n") : "None"}`,
+    `\n[Risk heatmap ${heatmap.snapshot_hash}]\n${heatmap.total > 0 ? `high ${heatmap.counts.high} / mid ${heatmap.counts.mid} / low ${heatmap.counts.low}\n${heatmap.top.map((t) => `- [${t.severity}] ${t.label}${t.mitigation ? ` — mitigation: ${t.mitigation.slice(0, 80)}` : ""}`).join("\n")}` : "No risk plotted"}`,
   ].join("\n");
 
   let payload: BriefPayload;
@@ -145,19 +149,14 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   let provider: string | null = null;
   let note: string;
   if (isLlmConfigured()) {
-    const res = await completeOrFallback(
-      [
-        systemMessage("s12.monitoring_brief"),
-        {
-          role: "user" as const,
-          content:
-            "이 투자의 사후관리 모니터링 브리프를 작성하세요. transition_suggestion은 5-vocab 중 하나이거나 null입니다.\n" +
-            `JSON: {"assessment_draft":"투자 상태 평가 초안 3~5문장(스코어카드·인증·인재 인용)","risk_flags":["..."],"transition_suggestion":null|"next_tranche_released|held_evidence_incomplete|graduate_to_core|reduce_or_divest|kill_with_learning_captured","rationale_draft":"전환 제안 근거","learning_capture_draft":"학습 정리 초안","key_evidence":["..."],"cautions":["..."]}\n\n${context}`,
-        },
-      ],
-      () => "",
-      { maxTokens: 2000, agent: promptAgent("s12.monitoring_brief") },
-    );
+    const rendered = renderPrompt("s12.monitoring_brief", {
+      outputLocale,
+      params: { context, transitionVocabulary: TRANSITIONS.join(" | ") },
+    });
+    const res = await completeOrFallback(rendered.messages, () => "", {
+      maxTokens: 2000,
+      agent: rendered.agent,
+    });
     if (res.source === "llm") {
       const start = res.text.indexOf("{");
       const end = res.text.lastIndexOf("}");
@@ -173,18 +172,18 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         payload = normalize(raw as Record<string, unknown>);
         source = "llm";
         provider = res.provider;
-        note = "LLM 초안 — 반영해 수정한 뒤 사람이 전환 결정을 기록합니다 (경계 #2).";
+        note = stageText(outputLocale, "s12", "monitoring.note.llm");
       } else {
-        payload = synthesisFallback(scorecard, certs, talent);
-        note = "LLM 응답 파싱 실패 — 결정론 폴백으로 대체했습니다.";
+        payload = synthesisFallback(scorecard, certs, talent, outputLocale);
+        note = stageText(outputLocale, "s12", "monitoring.note.parse_failed");
       }
     } else {
-      payload = synthesisFallback(scorecard, certs, talent);
-      note = "LLM 호출 실패 — 결정론 폴백으로 대체했습니다.";
+      payload = synthesisFallback(scorecard, certs, talent, outputLocale);
+      note = stageText(outputLocale, "s12", "monitoring.note.llm_failed");
     }
   } else {
-    payload = synthesisFallback(scorecard, certs, talent);
-    note = "LLM 미구성 — 결정론 폴백(전환 제안 없음). CO_NEWBIZ_LLM_* 구성 후 재생성하세요.";
+    payload = synthesisFallback(scorecard, certs, talent, outputLocale);
+    note = stageText(outputLocale, "s12", "monitoring.note.unconfigured");
   }
 
   appendAudit(db, {
@@ -199,14 +198,20 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   );
 });
 
-function synthesisFallback(scorecard: unknown[], certs: unknown[], talent: unknown[]): BriefPayload {
+function synthesisFallback(
+  scorecard: unknown[],
+  certs: unknown[],
+  talent: unknown[],
+  outputLocale: Locale,
+): BriefPayload {
+  const counts = { scorecard: scorecard.length, certs: certs.length, talent: talent.length };
   return {
-    assessment_draft: `결정론 폴백 — 스코어카드 ${scorecard.length}건, 시너지 인증 ${certs.length}건, 핵심인재 ${talent.length}건이 기록되어 있습니다. 상태 평가·전환 제안 초안은 LLM 구성 후 생성하거나 사람이 직접 작성하세요.`,
+    assessment_draft: stageText(outputLocale, "s12", "monitoring.fallback.assessment", counts),
     risk_flags: [],
     transition_suggestion: null,
-    rationale_draft: "결정론 폴백 — 전환 제안은 데이터만으로 산출할 수 없어 null입니다 (사람이 판단하세요).",
+    rationale_draft: stageText(outputLocale, "s12", "monitoring.fallback.rationale"),
     learning_capture_draft: "",
-    key_evidence: [`스코어카드 ${scorecard.length}건 / 인증 ${certs.length}건 / 인재 ${talent.length}건`],
-    cautions: ["LLM 미구성 또는 실패 — 전환 제안 초안은 포함되지 않았습니다."],
+    key_evidence: [stageText(outputLocale, "s12", "monitoring.fallback.key_evidence", counts)],
+    cautions: [stageText(outputLocale, "s12", "monitoring.fallback.caution")],
   };
 }

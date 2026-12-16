@@ -59,6 +59,7 @@ import { ColGroup, useToast } from "../ui.tsx";
 import { useConfirm } from "../crud.tsx";
 import { canWriteProject } from "../../lib/project-write-access.ts";
 import { ReviewBadgeChip } from "../ReviewBadge.tsx";
+import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 import { DRAFT_AI_MARKER, reviewBadge, type ReviewStatus } from "../../lib/checklist-review-status.ts";
 import TargetSelector, { type AnalysisTarget } from "../TargetSelector.tsx";
 import { useTranslations } from "next-intl";
@@ -115,6 +116,13 @@ interface CustomItem {
   approved_at: string | null;
   created_at: string;
   state: ItemState | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 interface FindingRow {
   id: string;
@@ -1246,7 +1254,10 @@ export function DdStage({ projectId }: { projectId: string }) {
                                 <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] tabular-nums mr-1">
                                   {resolveLabelTokens(DD_DOMAIN_KEY[c.domain] ?? c.domain, tr)}-custom
                                 </span>
-                                {c.item_label}
+                                <span data-i18n-exempt={c.proposed_by_user ? "user-data" : undefined}>
+                                  {c.item_label}
+                                </span>
+                                <LocalizedContentStatus localization={c._localization} />
                                 <span
                                   className="status-chip status-not-started ml-1"
                                   title={t("itemsApprovedFromProposals")}
@@ -1389,15 +1400,19 @@ export function DdStage({ projectId }: { projectId: string }) {
                       .filter((c) => c.status === "proposed")
                       .map((c) => (
                         <li key={c.id}>
-                          {c.item_label}
+                          <span data-i18n-exempt={c.proposed_by_user ? "user-data" : undefined}>{c.item_label}</span>
                           <span
                             className="ml-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
                             title={proposerLabel(c, tr)}
                           >
                             ({resolveLabelTokens(DD_DOMAIN_KEY[c.domain] ?? c.domain, tr)} · {proposerLabel(c, tr)})
                           </span>
+                          <LocalizedContentStatus localization={c._localization} />
                           {c.rationale && (
-                            <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                            <span
+                              className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+                              data-i18n-exempt={c.proposed_by_user ? "user-data" : undefined}
+                            >
                               {tc("evidenceColon")} {c.rationale}
                             </span>
                           )}

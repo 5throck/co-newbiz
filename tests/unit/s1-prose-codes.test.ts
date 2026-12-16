@@ -316,7 +316,7 @@ describe("server-side rendering and stored column encoding", () => {
     expect(text).toContain("[[estimate_needs_verification]]");
     expect(text).toContain("[[insufficient_evidence]]");
     expect(prompts.prompts.find((p) => p.key === "s1.sizing_ask_json")?.system).toContain("[[needs_verification]]");
-    expect(prompts.transitionalAllowlist.map((e) => e.key)).toEqual(["s9.dd_tailor"]);
+    expect(prompts.transitionalAllowlist).toEqual([]);
   });
 
   test("deterministic prose fields moved to catalogs do not contain Hangul in English catalog values", () => {

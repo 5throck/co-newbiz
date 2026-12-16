@@ -5,6 +5,8 @@
 // (boundary #2). Nothing is persisted; every generation is audit-logged by the
 // routes that call into this module.
 import type { Database } from "bun:sqlite";
+import { stageText } from "./stage-prose.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
 import { translateStoredColumn } from "./localization/server-prose.ts";
 import { getDb } from "../../../db/client.ts";
 import { formatPct } from "./format.ts";
@@ -694,6 +696,7 @@ export function synthesisGateBrief(
   entityId: string,
   gate: string,
   manifest: string[],
+  outputLocale: Locale = defaultLocale,
 ): GateBrief {
   const evidence: string[] = [];
   let recommendation: GateBrief["recommendation"] = null;
@@ -730,12 +733,15 @@ export function synthesisGateBrief(
   return {
     recommendation,
     confidence,
-    rationale_draft:
-      `결정론 폴백 — 매니페스트 ${manifest.length}건 중 판돈 가능한 근거 ${found}건. ` +
-      `권고는 ${recommendation ? "스펙 공개 기준으로만 산출했습니다" : "데이터만으로 산출할 수 없어 null입니다 (사람이 판단하세요)"}. ` +
-      `LLM 구성 후 '브리프 생성'으로 제안을 받을 수 있습니다.`,
+    rationale_draft: stageText(outputLocale, "s11", "gate_brief.fallback.rationale", {
+      manifest: manifest.length,
+      found,
+      verdictNote: recommendation
+        ? stageText(outputLocale, "s11", "gate_brief.fallback.verdict_derived")
+        : stageText(outputLocale, "s11", "gate_brief.fallback.verdict_null"),
+    }),
     key_evidence: evidence.slice(0, 8),
-    cautions: ["LLM 미구성 또는 실패 — 결정론 폴백이며 권고는 스펙 공개 기준으로만 산출됩니다."],
+    cautions: [stageText(outputLocale, "s11", "gate_brief.fallback.caution")],
   };
 }
 

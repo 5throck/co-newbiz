@@ -12,7 +12,9 @@ import { notFound, ok } from "../../../../../../lib/envelope.ts";
 import { MILESTONE_CATEGORIES, listMilestones, type MilestoneCategory } from "../../../../../../lib/milestones.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { completeOrFallback } from "../../../../../../lib/llm.ts";
-import { promptAgent, systemMessage } from "../../../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { resolveOutputLocale, stageText } from "../../../../../../lib/stage-prose.ts";
 import { findAdoptedCase, listBusinessCases } from "../../../../../../lib/business-case.ts";
 import { route } from "../../../../../../lib/route.ts";
 import { staleTargetDenied } from "../../../../../../lib/s8-stale-target.ts";
@@ -27,6 +29,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db }));
   const project = db.query("SELECT project_no, project_name, track FROM md_project WHERE id = ?").get(id) as
     | { project_no: string; project_name: string | null; track: string | null }
     | undefined;
@@ -40,43 +43,51 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     .filter((m) => m.status !== "done")
     .map((m) => m.title);
   const track = project.track ?? "unknown";
-  const context = [
-    `트랙: ${track}${track === "greenfield" ? " (연구개발 기반 사업화 — 기술 검증·인허가·사업화 관점)" : track === "brownfield" ? " (M&A 실사·거래 종결 관점 — 실사 종결·종결 조건·승인 관점)" : ""}`,
-    "범위: 브라운필드 통합(PMI) 마일스톤은 이 추천의 범위 밖입니다 — S12 integration-monitoring(pmi-agent) 소관이므로 제안하지 마세요.",
-    `사업 케이스: ${adopted ? `${adopted.name} (시나리오 ${adopted.scenario ?? "?"})` : "미채택"}`,
-    `기존 등록 마일스톤: ${existing.length > 0 ? existing.join(" · ") : "없음"}`,
-  ].join("\n");
-
-  const res = await completeOrFallback(
-    [
-      systemMessage("s12.milestone_suggest"),
-      {
-        role: "user" as const,
-        content:
-          "아래 정보를 근거로 마일스톤 4~7건을 추천하세요.\n" +
-          'JSON: {"suggestions":[{"title":"실행 가능한 마일스톤 제목","category":"permit|certification|capex|contract|custom","due_in_days":180,"reason":"추천 사유 한 문장"}]}\n\n' +
-          context,
-      },
-    ],
-    () =>
-      JSON.stringify({
-        suggestions:
-          track === "greenfield"
-            ? [
-                // biome-ignore format: keep on one line — i18n-lint counts Korean lines
-                { title: "기술 검증(TRL) 목표 달성", category: "custom", due_in_days: 180, reason: "연구개발 기반 사업화의 선행 검증점" },
-                // biome-ignore format: keep on one line — i18n-lint counts Korean lines
-                { title: "주요 인허가 착수 완료", category: "permit", due_in_days: 270, reason: "사업화 리드타임의 병목" },
-                // biome-ignore format: keep on one line — i18n-lint counts Korean lines
-                { title: "초기 판매/파일럿 고객 확보", category: "contract", due_in_days: 365, reason: "사업화 신호 확인" },
-              ]
-            : [
-                // biome-ignore format: keep on one line — i18n-lint counts Korean lines
-                { title: "실사(DD) 종결 조건 충족", category: "custom", due_in_days: 120, reason: "M&A 실행 선행 조건" },
-              ],
-      }),
-    { maxTokens: 1200, agent: promptAgent("s12.milestone_suggest") },
-  );
+  const greenfield = track === "greenfield";
+  const brownfield = track === "brownfield";
+  const otherTrack = !greenfield && !brownfield;
+  const caseBlock = adopted ? `${adopted.name} (scenario ${adopted.scenario ?? "?"})` : "not adopted";
+  const existingBlock = existing.length > 0 ? existing.join(" · ") : "none";
+  const fallbackSuggestions = () =>
+    JSON.stringify({
+      suggestions: greenfield
+        ? [
+            {
+              title: stageText(outputLocale, "s12", "milestone.fallback.greenfield.0.title"),
+              category: "custom",
+              due_in_days: 180,
+              reason: stageText(outputLocale, "s12", "milestone.fallback.greenfield.0.reason"),
+            },
+            {
+              title: stageText(outputLocale, "s12", "milestone.fallback.greenfield.1.title"),
+              category: "permit",
+              due_in_days: 270,
+              reason: stageText(outputLocale, "s12", "milestone.fallback.greenfield.1.reason"),
+            },
+            {
+              title: stageText(outputLocale, "s12", "milestone.fallback.greenfield.2.title"),
+              category: "contract",
+              due_in_days: 365,
+              reason: stageText(outputLocale, "s12", "milestone.fallback.greenfield.2.reason"),
+            },
+          ]
+        : [
+            {
+              title: stageText(outputLocale, "s12", "milestone.fallback.brownfield.0.title"),
+              category: "custom",
+              due_in_days: 120,
+              reason: stageText(outputLocale, "s12", "milestone.fallback.brownfield.0.reason"),
+            },
+          ],
+    });
+  const rendered = renderPrompt("s12.milestone_suggest", {
+    outputLocale,
+    params: { greenfield, brownfield, otherTrack, track, caseBlock, existingBlock },
+  });
+  const res = await completeOrFallback(rendered.messages, fallbackSuggestions, {
+    maxTokens: 1200,
+    agent: rendered.agent,
+  });
 
   let suggestions: Array<{
     title: string;
@@ -86,7 +97,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     reason: string;
   }> = [];
   const source: "llm" | "synthesis" = res.source;
-  let note = "LLM 추천 — 추가 버튼으로 등록하면 감사 로그가 남습니다 (경계 #2).";
+  let note = stageText(outputLocale, "s12", "milestone.note.llm");
   const today = Date.now();
   const build = (raw: Array<Record<string, unknown>>) =>
     (Array.isArray(raw) ? raw : [])
@@ -122,7 +133,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   }
   if (suggestions.length === 0) {
     suggestions = build((JSON.parse(res.text) as { suggestions?: Array<Record<string, unknown>> }).suggestions ?? []);
-    note = "LLM 응답 파싱 실패 — 결정론 폴백 추천입니다.";
+    note = stageText(outputLocale, "s12", "milestone.note.parse_failed");
   }
   appendAudit(db, {
     actor: auth.auth.userId,
