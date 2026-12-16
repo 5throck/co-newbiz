@@ -18,6 +18,10 @@ export interface EnqueueLocalizationArgs {
   /** Submitter's resolved locale captured on the job payload (PR 4 convention). */
   outputLocale?: Locale;
   config?: LocaleConfig;
+  /** Optional per-job token cap carried on the job payload (backfill batches). */
+  tokenCap?: number;
+  /** Optional batch id (script-driven localize-backfill batches). */
+  batchId?: string;
 }
 
 export interface EnqueueLocalizationResult {
@@ -92,6 +96,9 @@ export function enqueueLocalizationJob(db: Database, args: EnqueueLocalizationAr
   if (!config.isLocale(args.targetLocale)) {
     throw new Error(`localize_artifact: unsupported targetLocale '${args.targetLocale}'.`);
   }
+  if (args.tokenCap !== undefined && (!Number.isInteger(args.tokenCap) || args.tokenCap <= 0)) {
+    throw new Error("localize_artifact: tokenCap must be a positive integer when provided.");
+  }
   const existing = findActiveLocalizationJob(db, args.entityType, args.entityId, args.targetLocale);
   if (existing) return { job: existing, reused: true };
   const fields = args.fields && args.fields.length > 0 ? [...new Set(args.fields)] : undefined;
@@ -102,6 +109,8 @@ export function enqueueLocalizationJob(db: Database, args: EnqueueLocalizationAr
       entityId: args.entityId,
       targetLocale: args.targetLocale,
       ...(fields ? { fields } : {}),
+      ...(args.tokenCap !== undefined ? { tokenCap: args.tokenCap } : {}),
+      ...(args.batchId ? { batchId: args.batchId } : {}),
     },
     resourceClass: "llm",
     createdBy: args.createdBy,

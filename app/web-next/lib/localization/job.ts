@@ -42,6 +42,10 @@ export interface LocalizeArtifactPayload {
   entity_id?: string;
   target_locale?: string;
   outputLocale?: string;
+  /** Optional per-run token cap override carried by backfill batch jobs. */
+  tokenCap?: number;
+  /** Optional batch id carried by backfill batch jobs (diagnostics only). */
+  batchId?: string;
 }
 
 export interface LocalizeLlmResult {
@@ -125,6 +129,7 @@ interface ParsedPayload {
   entityId: string;
   targetLocale: Locale;
   fields: string[] | null;
+  tokenCap: number | null;
 }
 
 function parsePayload(payload: unknown, config: LocaleConfig): ParsedPayload {
@@ -153,7 +158,19 @@ function parsePayload(payload: unknown, config: LocaleConfig): ParsedPayload {
     }
     fields = [...new Set(record.fields as string[])];
   }
-  return { entityType, entityId, targetLocale: targetRaw, fields };
+  let tokenCap: number | null = null;
+  if (record.tokenCap !== undefined && record.tokenCap !== null) {
+    if (
+      typeof record.tokenCap !== "number" ||
+      !Number.isFinite(record.tokenCap) ||
+      !Number.isInteger(record.tokenCap) ||
+      record.tokenCap <= 0
+    ) {
+      throw new NonRetryableJobError("localize_artifact: payload.tokenCap must be a positive integer when provided.");
+    }
+    tokenCap = record.tokenCap;
+  }
+  return { entityType, entityId, targetLocale: targetRaw, fields, tokenCap };
 }
 
 function ensureLocaleRow(db: Database, code: string, nowIso: string): void {
@@ -179,7 +196,7 @@ export async function runLocalizeArtifact(
   deps: LocalizeDeps = {},
 ): Promise<LocalizeArtifactResult> {
   const config = deps.config ?? defaultLocaleConfig;
-  const { entityType, entityId, targetLocale, fields } = parsePayload(payload, config);
+  const { entityType, entityId, targetLocale, fields, tokenCap } = parsePayload(payload, config);
   const db = ctx.db;
   const rows = loadCurrentLocalizedRows(db, entityType, entityId);
   const sourceLocale = resolveEntitySourceLocale(rows, config);
@@ -243,7 +260,7 @@ export async function runLocalizeArtifact(
   // Per-run token cap: select a deterministic prefix of pending fields that fits
   // the estimated prompt + reply budget. Remaining fields stay deferred and are
   // picked up by a later run (the fresh source_hash skip makes this resumable).
-  const cap = deps.runTokenCap ?? localizationRunTokenCap();
+  const cap = deps.runTokenCap ?? tokenCap ?? localizationRunTokenCap();
   const selected: Array<{ source: LocalizedContentRow; existing: LocalizedContentRow | undefined }> = [];
   const selectedMap: Record<string, string> = {};
   let rendered = null as ReturnType<typeof renderPrompt> | null;
