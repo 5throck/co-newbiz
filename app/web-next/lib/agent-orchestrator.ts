@@ -64,7 +64,11 @@ export interface PositionResponse {
   /** Agenda issue id such as "I2", when the response concerns one. */
   issue?: string;
 }
-export type CallAgent = (agentKey: string, prompt: string) => Promise<AgentCallResult>;
+export type CallAgent = (
+  agentKey: string,
+  prompt: string,
+  opts?: { outputLocale?: import("../i18n/config.ts").Locale },
+) => Promise<AgentCallResult>;
 
 export interface RunOpts {
   actor: string;
@@ -73,6 +77,8 @@ export interface RunOpts {
   stage?: string;
   /** process_run.spec_version; defaults to the flow.spec meta version. */
   specVersion?: string;
+  /** Session output locale captured at run creation (the convener's locale, ADR-0230). */
+  outputLocale?: import("../i18n/config.ts").Locale;
 }
 
 // nowIso / insertProcessRun / finishProcessRun are the shared process_run

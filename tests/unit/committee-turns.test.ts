@@ -1617,9 +1617,9 @@ describe("challenge-favoring speaker selection and the amend limit", () => {
       seats: ["legal-counsel", "risk-officer"],
       challenge: true,
     });
-    expect(prompt).toContain("덧붙이는 발언은 하지 않습니다");
-    expect(prompt).toContain("안건당 위원마다 한 번만");
-    expect(prompt).toContain("약점");
+    expect(prompt).toContain("Do not append your domain's conditions");
+    expect(prompt).toContain("once per issue per seat");
+    expect(prompt).toContain("tests its weak points");
     expect(prompt).not.toContain("risk-officer");
   });
 });

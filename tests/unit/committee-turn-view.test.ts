@@ -638,7 +638,7 @@ describe("transcript rendering", () => {
     expect(html).toContain('data-testid="committee-issue-participants"');
     // seat key -> catalog label; payload label wins; ONE line, names comma-separated, reason as title
     expect(html).toContain(
-      '참석 위원 2명: <span title="거부권 보유">위험 점검 위원</span>, <span>자금 위원 (표시명)</span>',
+      '참석 위원 2명: <span title="거부권 보유" data-i18n-exempt="user-data">위험 점검 위원</span>, <span data-i18n-exempt="user-data">자금 위원 (표시명)</span>',
     );
     // one 선정 이유 note, only for seats with a stated reason — no per-seat list
     expect(html).toContain("선정 이유");

@@ -8,7 +8,7 @@
 //                                  the transcript read from GET .../committee-sessions/{id};
 //   * anything else (v1 draft, round engine) → the legacy MinutesDialog.
 // While loading / on failure the window itself says so. Same window as CommitteePanel's "회의록 보기".
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import type { MinutesJsonPayload } from "../lib/committee-minutes-view.ts";
 import { participantsByIssue, type TurnView } from "../lib/committee-progress-view.ts";
@@ -53,20 +53,24 @@ export function CommitteeMinutesRecord({
   onClose: () => void;
 }) {
   const tr = useTranslations();
+  const locale = useLocale();
+  const [reloadTick, setReloadTick] = useState(0);
   const [state, setState] = useState<RecordState>({ phase: "loading" });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadTick increments to refetch after regenerate
   useEffect(() => {
     let alive = true;
     setState({ phase: "loading" });
     const root = sessionsApiBase ?? `/api/opportunities/${encodeURIComponent(opportunityId ?? "")}/committee-sessions`;
     const base = `${root}/${encodeURIComponent(sessionId)}`;
+    const q = `locale=${encodeURIComponent(locale)}`;
     (async () => {
       try {
-        const payload = await getData<MinutesJsonPayload>(`${base}/minutes?format=json`);
+        const payload = await getData<MinutesJsonPayload>(`${base}/minutes?format=json&${q}`);
         if (payload.minutesVersion !== 2) {
           if (alive) setState({ phase: "legacy" });
           return;
         }
-        const transcript = await getData<RecordTranscript>(base);
+        const transcript = await getData<RecordTranscript>(`${base}?${q}`);
         if (alive) setState({ phase: "v2", payload, transcript });
       } catch {
         if (alive) setState({ phase: "error" });
@@ -75,7 +79,7 @@ export function CommitteeMinutesRecord({
     return () => {
       alive = false;
     };
-  }, [opportunityId, sessionId, sessionsApiBase]);
+  }, [opportunityId, sessionId, sessionsApiBase, locale, reloadTick]);
 
   if (state.phase === "legacy") {
     return (
@@ -97,6 +101,12 @@ export function CommitteeMinutesRecord({
       participants={participantsByIssue(record?.agenda)}
       minutes={state.phase === "v2" ? state.payload : null}
       minutesState={state.phase === "v2" ? "loaded" : state.phase === "error" ? "error" : "loading"}
+      minutesRegenerateUrl={
+        state.phase === "v2"
+          ? `${sessionsApiBase ?? `/api/opportunities/${encodeURIComponent(opportunityId ?? "")}/committee-sessions`}/${encodeURIComponent(sessionId)}/minutes`
+          : undefined
+      }
+      onMinutesRegenerated={() => setReloadTick((n) => n + 1)}
       onClose={onClose}
     />
   );

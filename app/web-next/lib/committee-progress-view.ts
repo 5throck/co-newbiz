@@ -247,7 +247,8 @@ export const MAX_TURN_PAGES_PER_TICK = 20;
  */
 export function buildTurnPollUrl(base: string, sessionId: string, afterSeq: number | null): string {
   if (afterSeq === null) return base;
-  return `${base}?sessionId=${encodeURIComponent(sessionId)}&afterSeq=${afterSeq}`;
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}sessionId=${encodeURIComponent(sessionId)}&afterSeq=${afterSeq}`;
 }
 
 /** What a transcript row is, for styling and layout: chair mechanics stand apart from member speech. */

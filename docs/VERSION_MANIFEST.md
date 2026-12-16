@@ -211,7 +211,7 @@
 | backfill-external-cagr-null.ts | 1.0.0 | scripts/co-newbiz/backfill-external-cagr-null.ts | bun:sqlite, fs, path |
 | backfill-hyd-brk-report.ts | 1.1.0 | scripts/co-newbiz/backfill-hyd-brk-report.ts | N/A |
 | backfill-industry-name-en.ts | 1.0.0 | scripts/co-newbiz/backfill-industry-name-en.ts | bun:sqlite, fs, path |
-| backfill-localized-source.ts | 1.0.0 | scripts/co-newbiz/backfill-localized-source.ts | bun:sqlite, fs, path |
+| backfill-localized-source.ts | 1.1.0 | scripts/co-newbiz/backfill-localized-source.ts | bun:sqlite, fs, path |
 | backup.ts | 1.0.1 | scripts/co-newbiz/backup.ts | fs, path |
 | battery.ts | 1.2.0 | scripts/battery.ts | crypto, fs, path |
 | beta-series-core.ts | 1.0.0 | scripts/co-newbiz/beta-series-core.ts | fs, path, url |

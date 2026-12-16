@@ -34,28 +34,40 @@ import {
   type MinutesV2LlmOutput,
 } from "./committee-minutes-schema.ts";
 import {
-  CHAIR_DISPLAY_NAME,
+  chairDisplayName,
   liveRecords,
   notParticipatingSeats,
   resolveSeatName,
   seatDisplayName,
+  seatDisplayNameFor,
+  turnUtterance,
   type SeatNamer,
   type TurnRecord,
 } from "./committee-turns.ts";
+import { renderPrompt } from "./prompts.ts";
+import { committeeText } from "./committee-text.ts";
+import { catalogText } from "./localization/prose.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
 
 /** Stored as minutes_draft.prompt_version of a turn-engine meeting (`committee.minutes_turns` prompt). */
 export const MINUTES_V2_PROMPT_VERSION = "committee.minutes@3";
 
-/** The header line, rendered by code — never by the model. */
-export const MINUTES_V2_HEADER = "AI 위원회 회의 기록 — 사람이 모인 회의가 아니며, 결정은 사람이 합니다.";
+/** The header line in the ko master locale (legacy export); use headerText(locale). */
+export const MINUTES_V2_HEADER = catalogText("ko", "payload.committee.minutes_v2.header");
 
-const OUTCOME_LABELS: Record<string, string> = { agreed: "합의", narrowed: "일부 합의", unresolved: "미합의(보류)" };
-const REASON_LABELS: Record<string, string> = {
-  budget: "발언·시간 한도에 도달해 합의 없이 닫음",
-  consensus_failed: "합의안을 정리하지 못해 닫음",
-  not_closed: "닫히지 않음",
-};
-const VOTE_LABELS: Record<string, string> = { accept: "동의", reserve: "유보", no_response: "응답 없음" };
+function outcomeText(locale: Locale | string, outcome: string): string {
+  return committeeText(locale, `minutes_v2.outcome.${outcome}`);
+}
+
+function reasonText(locale: Locale | string, reason: string): string {
+  const known = ["budget", "consensus_failed", "not_closed"].includes(reason);
+  return known ? committeeText(locale, `minutes_v2.reason.${reason}`) : reason;
+}
+
+function voteText(locale: Locale | string, vote: string): string {
+  const known = ["accept", "reserve", "no_response"].includes(vote);
+  return known ? committeeText(locale, `minutes_v2.vote.${vote}`) : vote;
+}
 
 /** Max excerpt turns per issue (the model is asked for 2 to 5). */
 export const MAX_EXCERPT_PER_ISSUE = 6;
@@ -65,9 +77,13 @@ const SPEECH_MOVES = new Set(["propose", "ask", "answer", "rebut", "concede", "a
 export const collapse = (s: string): string => s.replace(/\s+/g, " ").trim();
 
 /** Who is speaking, by display name — never an agent key. */
-export function speakerLabel(r: Pick<TurnRecord, "role" | "speaker">, name: SeatNamer = seatDisplayName): string {
-  if (r.role === "chair") return CHAIR_DISPLAY_NAME;
-  if (r.role === "human") return `${name(r.speaker)} (사람)`;
+export function speakerLabel(
+  r: Pick<TurnRecord, "role" | "speaker">,
+  name: SeatNamer = seatDisplayName,
+  locale: Locale = defaultLocale,
+): string {
+  if (r.role === "chair") return chairDisplayName(locale);
+  if (r.role === "human") return committeeText(locale, "minutes_v2.human_suffix", { name: name(r.speaker) });
   return name(r.speaker);
 }
 
@@ -140,6 +156,8 @@ export interface MinutesV2Input {
   attempts?: ReadonlyArray<{ attempt: number; started_at?: string; ended_at?: string }>;
   heldAt?: string;
   name?: SeatNamer;
+  /** Session output locale (Q4); deterministic labels render in it. */
+  outputLocale?: Locale;
 }
 
 export interface IssueFacts {
@@ -158,7 +176,8 @@ const bySeq = (a: TurnRecord, b: TurnRecord): number => a.seq - b.seq;
 
 /** Per-issue facts, read from the live rows only (partial turns of a stopped sitting are excluded). */
 export function collectIssueFacts(input: MinutesV2Input): IssueFacts[] {
-  const name = input.name ?? seatDisplayName;
+  const locale = input.outputLocale ?? defaultLocale;
+  const name = input.name ?? seatDisplayNameFor(locale);
   const live = liveRecords([...input.records].sort(bySeq), input.currentAttempt);
   return input.agenda.map((issue, idx): IssueFacts => {
     const index = idx + 1;
@@ -188,7 +207,7 @@ export function collectIssueFacts(input: MinutesV2Input): IssueFacts[] {
       }
       for (const r of last.values()) {
         const vote = r.vote ?? "no_response";
-        const reason = vote === "no_response" ? undefined : collapse(r.utterance);
+        const reason = vote === "no_response" ? undefined : collapse(turnUtterance(r, locale));
         votes.push({ seat: r.speaker, name: name(r.speaker), vote, ...(reason ? { reason } : {}) });
       }
     }
@@ -230,7 +249,7 @@ export function collectIssueFacts(input: MinutesV2Input): IssueFacts[] {
         consensus: consensus
           ? {
               turn_id: consensus.id,
-              proposal: collapse(consensus.utterance) || consensus.utterance,
+              proposal: collapse(turnUtterance(consensus, locale)) || turnUtterance(consensus, locale),
               rests_on_turns: (consensus.restsOn ?? []).filter((id) => rows.some((r) => r.id === id)),
             }
           : null,
@@ -246,36 +265,54 @@ export function collectIssueFacts(input: MinutesV2Input): IssueFacts[] {
 
 // ── Model material and selection ───────────────────────────────────────────
 
-/** The numbered transcript the chair model selects from (display names only). */
+/** The transcript data block (English labels, display names by locale) for the minutes_turns prompt. */
+export function buildMinutesV2Transcript(
+  facts: readonly IssueFacts[],
+  name: SeatNamer = seatDisplayName,
+  outputLocale: Locale = defaultLocale,
+): string {
+  const out: string[] = [];
+  for (const f of facts) {
+    out.push("", `### ${f.issue.id}: ${f.issue.title}`);
+    const names = f.base.participants.map((p) => p.name);
+    if (names.length > 0) out.push(`Participants: ${names.join(", ")}`);
+    if (f.speech.length === 0) out.push("(no statements)");
+    for (const r of f.speech) {
+      const to = r.addressedTo ? ` → ${name(r.addressedTo)}` : "";
+      out.push(
+        `#${r.seq} ${speakerLabel(r, name, outputLocale)} [${r.move}${to}]: ${collapse(turnUtterance(r, outputLocale))}`,
+      );
+    }
+    if (f.base.consensus) out.push(`Chair consensus proposal: ${f.base.consensus.proposal}`);
+    const t = f.base.tally;
+    out.push(
+      `Outcome: ${outcomeText(outputLocale, f.base.outcome)} (accept ${t.accept}, reserve ${t.reserve}, no response ${t.abstain}, not participating ${t.not_participating})`,
+    );
+    for (const v of f.base.votes)
+      if (v.vote === "reserve" && v.reason) out.push(`Reservation reason — ${v.name}: ${v.reason}`);
+  }
+  return out.join("\n").trim();
+}
+
+/**
+ * The numbered transcript the chair model selects from (rendered user prompt
+ * of committee.minutes_turns.prompt unless `transcriptOnly` is set).
+ */
 export function buildMinutesV2Material(
   topic: string,
   facts: readonly IssueFacts[],
   name: SeatNamer = seatDisplayName,
+  outputLocale: Locale = defaultLocale,
+  opts: { transcriptOnly?: boolean } = {},
 ): string {
-  const out: string[] = [
-    "## 심의 안건",
-    topic,
-    "",
-    "## 안건별 발언 기록",
-    "각 발언 앞의 #번호가 발언 번호입니다. excerpt에는 같은 안건의 번호만 쓸 수 있습니다.",
-  ];
-  for (const f of facts) {
-    out.push("", `### ${f.issue.id}: ${f.issue.title}`);
-    const names = f.base.participants.map((p) => p.name);
-    if (names.length > 0) out.push(`참여 위원: ${names.join(", ")}`);
-    if (f.speech.length === 0) out.push("(발언 없음)");
-    for (const r of f.speech) {
-      const to = r.addressedTo ? ` → ${name(r.addressedTo)}` : "";
-      out.push(`#${r.seq} ${speakerLabel(r, name)} [${r.move}${to}]: ${collapse(r.utterance)}`);
-    }
-    if (f.base.consensus) out.push(`합의안(의장): ${f.base.consensus.proposal}`);
-    const t = f.base.tally;
-    out.push(
-      `결과: ${OUTCOME_LABELS[f.base.outcome]} (동의 ${t.accept}, 유보 ${t.reserve}, 응답 없음 ${t.abstain}, 불참 ${t.not_participating})`,
-    );
-    for (const v of f.base.votes) if (v.vote === "reserve" && v.reason) out.push(`유보 사유 — ${v.name}: ${v.reason}`);
-  }
-  return out.join("\n");
+  const transcript = buildMinutesV2Transcript(facts, name, outputLocale);
+  if (opts.transcriptOnly) return transcript;
+  const rendered = renderPrompt("committee.minutes_turns.prompt", {
+    outputLocale,
+    agentKey: "process-governance-manager",
+    params: { topic, transcript },
+  });
+  return rendered.messages.find((m) => m.role === "user")?.content ?? transcript;
 }
 
 export interface ResolvedSelection {
@@ -297,12 +334,13 @@ function toExcerpt(
   r: TurnRecord,
   q: { quote: string; full: boolean; repaired: boolean },
   name: SeatNamer,
+  locale: Locale = defaultLocale,
 ): MinutesV2Excerpt {
   return {
     turn_id: r.id,
     seq: r.seq,
     speaker_seat: r.speaker,
-    speaker_name: speakerLabel(r, name),
+    speaker_name: speakerLabel(r, name, locale),
     role: r.role,
     move: r.move,
     ...(r.addressedTo ? { addressed_name: name(r.addressedTo) } : {}),
@@ -320,9 +358,10 @@ function toExcerpt(
 export function resolveMinutesV2Selection(
   out: MinutesV2LlmOutput,
   facts: readonly IssueFacts[],
-  input: Pick<MinutesV2Input, "seats" | "name">,
+  input: Pick<MinutesV2Input, "seats" | "name"> & { outputLocale?: Locale },
 ): ResolvedSelection {
-  const name = input.name ?? seatDisplayName;
+  const locale = input.outputLocale ?? defaultLocale;
+  const name = input.name ?? seatDisplayNameFor(locale);
   const excerpts = new Map<string, MinutesV2Excerpt[]>();
   const notes: string[] = [];
   let rejected = 0;
@@ -345,12 +384,12 @@ export function resolveMinutesV2Selection(
         continue;
       }
       if (picked.some((p) => p.turn_id === turn.id)) continue;
-      const q = verbatimQuote(turn.utterance, pick.quote);
+      const q = verbatimQuote(turnUtterance(turn, locale), pick.quote);
       if (q.repaired) {
         repaired += 1;
         notes.push(`${f.issue.id}: quote of turn ${turn.seq} was not verbatim — the whole utterance is shown`);
       }
-      picked.push(toExcerpt(turn, q, name));
+      picked.push(toExcerpt(turn, q, name, locale));
     }
     picked.sort((a, b) => a.seq - b.seq);
     if (picked.length > 0) excerpts.set(f.issue.id, picked.slice(0, MAX_EXCERPT_PER_ISSUE));
@@ -403,7 +442,11 @@ function answerTo(ask: TurnRecord, pool: readonly TurnRecord[]): TurnRecord | un
  * pair: the opening proposal and the last speech turn. The consensus proposal and the close row are
  * NOT part of it (they are rendered as the consensus and the vote). Quotes are verbatim.
  */
-export function fallbackExcerpt(f: IssueFacts, name: SeatNamer = seatDisplayName): MinutesV2Excerpt[] {
+export function fallbackExcerpt(
+  f: IssueFacts,
+  name: SeatNamer = seatDisplayName,
+  locale: Locale = defaultLocale,
+): MinutesV2Excerpt[] {
   const pool = f.consensus ? f.speech.filter((r) => r.seq < (f.consensus as TurnRecord).seq) : f.speech;
   const pairs: Array<[TurnRecord, TurnRecord]> = [];
   for (const r of pool) {
@@ -431,24 +474,36 @@ export function fallbackExcerpt(f: IssueFacts, name: SeatNamer = seatDisplayName
   return picked
     .filter((r) => !seen.has(r.id) && seen.add(r.id))
     .sort(bySeq)
-    .map((r) => toExcerpt(r, verbatimQuote(r.utterance, fallbackQuote(r.utterance)), name));
+    .map((r) => {
+      const text = turnUtterance(r, locale);
+      return toExcerpt(r, verbatimQuote(text, fallbackQuote(text)), name, locale);
+    });
 }
 
 function deterministicOpenItems(
   facts: readonly IssueFacts[],
   covered: ReadonlySet<string>,
+  locale: Locale = defaultLocale,
 ): CommitteeMinutesV2Json["open_items"] {
   const items: CommitteeMinutesV2Json["open_items"] = [];
   for (const f of facts) {
     if (f.base.outcome === "agreed" || covered.has(f.issue.id)) continue;
     const reserved = f.base.votes.filter((v) => v.vote === "reserve");
     items.push({
-      text: `${f.issue.title} — ${OUTCOME_LABELS[f.base.outcome]}${f.base.outcome_reason ? ` (${REASON_LABELS[f.base.outcome_reason] ?? f.base.outcome_reason})` : ""}`,
+      text: committeeText(locale, "minutes_v2.open_item_outcome", {
+        title: f.issue.title,
+        outcome: outcomeText(locale, f.base.outcome),
+        reason: f.base.outcome_reason ? ` (${reasonText(locale, f.base.outcome_reason)})` : "",
+      }),
       issue_id: f.base.issue_id,
     });
     for (const v of reserved) {
       items.push({
-        text: `${f.issue.title} — 유보(${v.name})${v.reason ? `: ${v.reason}` : ""}`,
+        text: committeeText(locale, "minutes_v2.open_item_reserve", {
+          title: f.issue.title,
+          name: v.name,
+          reason: v.reason ? `: ${v.reason}` : "",
+        }),
         issue_id: f.base.issue_id,
       });
     }
@@ -497,7 +552,8 @@ export function assembleMinutesV2(
   facts: readonly IssueFacts[],
   selection: ResolvedSelection | null,
 ): CommitteeMinutesV2Json {
-  const name = input.name ?? seatDisplayName;
+  const locale = input.outputLocale ?? defaultLocale;
+  const name = input.name ?? seatDisplayNameFor(locale);
   const records = [...input.records].sort(bySeq);
   const live = liveRecords(records, input.currentAttempt);
   const fallbackIds: string[] = [];
@@ -505,10 +561,10 @@ export function assembleMinutesV2(
     const picked = selection?.excerpts.get(f.issue.id);
     if (picked && picked.length > 0) return { ...f.base, excerpt: picked, excerpt_source: "llm" };
     fallbackIds.push(f.issue.id);
-    return { ...f.base, excerpt: fallbackExcerpt(f, name), excerpt_source: "fallback" };
+    return { ...f.base, excerpt: fallbackExcerpt(f, name, locale), excerpt_source: "fallback" };
   });
   const covered = new Set((selection?.openItems ?? []).flatMap((o) => (o.issue_id ? [o.issue_id] : [])));
-  const openItems = [...(selection?.openItems ?? []), ...deterministicOpenItems(facts, covered)].slice(0, 20);
+  const openItems = [...(selection?.openItems ?? []), ...deterministicOpenItems(facts, covered, locale)].slice(0, 20);
   const humans = new Map<string, string>();
   for (const r of live) if (r.role === "human" && r.humanUserId) humans.set(r.humanUserId, r.speaker);
   const source = !selection
@@ -551,7 +607,7 @@ export function assembleMinutesV2(
         .join("; ")}`,
     );
   }
-  const problems = verifyMinutesV2(parsed.data, records, input.currentAttempt);
+  const problems = verifyMinutesV2(parsed.data, records, input.currentAttempt, locale);
   if (problems.length > 0) throw new Error(`minutes v2 failed its reference check: ${problems.slice(0, 5).join("; ")}`);
   return parsed.data;
 }
@@ -565,6 +621,7 @@ export function verifyMinutesV2(
   json: CommitteeMinutesV2Json,
   records: readonly TurnRecord[],
   currentAttempt: number,
+  locale: Locale = defaultLocale,
 ): string[] {
   const live = new Map(liveRecords([...records].sort(bySeq), currentAttempt).map((r) => [r.id, r] as const));
   const problems: string[] = [];
@@ -577,7 +634,7 @@ export function verifyMinutesV2(
         problems.push(`${issue.issue_id}: excerpt turn ${e.turn_id} belongs to another issue`);
       else if (r.seq !== e.seq)
         problems.push(`${issue.issue_id}: excerpt turn ${e.turn_id} has seq ${r.seq}, not ${e.seq}`);
-      else if (!isVerbatim(r.utterance, e.quote))
+      else if (!isVerbatim(turnUtterance(r, locale), e.quote))
         problems.push(`${issue.issue_id}: quote of turn ${e.turn_id} is not verbatim`);
     }
     if (issue.consensus) {
@@ -622,10 +679,10 @@ export interface MinutesAppendix {
   abandoned: Array<{ attempt: number; turns: AppendixTurn[] }>;
 }
 
-function appendixTurn(r: TurnRecord, name: SeatNamer): AppendixTurn {
-  const speakerName = speakerLabel(r, name);
+function appendixTurn(r: TurnRecord, name: SeatNamer, locale: Locale): AppendixTurn {
+  const speakerName = speakerLabel(r, name, locale);
   const addressedName = r.addressedTo ? name(r.addressedTo) : null;
-  const utterance = collapse(r.utterance);
+  const utterance = collapse(turnUtterance(r, locale));
   return {
     turnId: r.id,
     seq: r.seq,
@@ -649,14 +706,15 @@ export function buildMinutesAppendix(
   records: readonly TurnRecord[],
   currentAttempt: number,
   name: SeatNamer = seatDisplayName,
+  locale: Locale = defaultLocale,
 ): MinutesAppendix {
   const sorted = [...records].sort(bySeq);
   const live = new Set(liveRecords(sorted, currentAttempt).map((r) => r.id));
-  const transcript = sorted.filter((r) => live.has(r.id)).map((r) => appendixTurn(r, name));
+  const transcript = sorted.filter((r) => live.has(r.id)).map((r) => appendixTurn(r, name, locale));
   const byAttempt = new Map<number, AppendixTurn[]>();
   for (const r of sorted) {
     if (live.has(r.id)) continue;
-    byAttempt.set(r.attempt, [...(byAttempt.get(r.attempt) ?? []), appendixTurn(r, name)]);
+    byAttempt.set(r.attempt, [...(byAttempt.get(r.attempt) ?? []), appendixTurn(r, name, locale)]);
   }
   return {
     transcript,
@@ -673,63 +731,99 @@ export function formatKst(iso: string): string {
 }
 
 /** Header block: the code-rendered notice and, when restarted, the sittings line. */
-export function minutesV2HeaderLines(json: CommitteeMinutesV2Json): string[] {
-  const lines = [`> ${MINUTES_V2_HEADER}`];
+export function minutesV2HeaderLines(json: CommitteeMinutesV2Json, locale: Locale = defaultLocale): string[] {
+  const lines = [`> ${committeeText(locale, "minutes_v2.header")}`];
   const n = json.overview.sittings.length;
-  if (n > 1) lines.push("", `> 이 회의는 ${n}번에 나눠 진행되었습니다.`);
+  if (n > 1) lines.push("", `> ${committeeText(locale, "minutes_v2.sittings", { count: n })}`);
   return lines;
 }
 
-export function minutesV2AttendeeLines(json: CommitteeMinutesV2Json): string[] {
+export function minutesV2AttendeeLines(json: CommitteeMinutesV2Json, locale: Locale = defaultLocale): string[] {
   const ov = json.overview;
   const absent = new Set(ov.not_participating.map((s) => s.seat));
-  const lines = ["## 참석 위원", ""];
-  lines.push(`- 의장(기록자): ${CHAIR_DISPLAY_NAME}`);
-  // One line per group, comma-separated (never a line per seat); the absent seats get their own line.
+  const lines = [committeeText(locale, "minutes_v2.attendees_heading"), ""];
+  lines.push(committeeText(locale, "minutes_v2.chair_recorder", { chair: chairDisplayName(locale) }));
   const attending = ov.seats.filter((s) => !absent.has(s.seat));
   const sitOut = ov.seats.filter((s) => absent.has(s.seat));
-  if (attending.length > 0) lines.push(`- 참석 위원 ${attending.length}명: ${attending.map((s) => s.name).join(", ")}`);
+  if (attending.length > 0)
+    lines.push(
+      committeeText(locale, "minutes_v2.attending_line", {
+        count: attending.length,
+        names: attending.map((s) => s.name).join(", "),
+      }),
+    );
   if (sitOut.length > 0)
     lines.push(
-      `- 불참 ${sitOut.length}명: ${sitOut.map((s) => s.name).join(", ")} (어느 안건에도 참여하지 않음, 동의로 세지 않음)`,
+      committeeText(locale, "minutes_v2.sit_out_line", {
+        count: sitOut.length,
+        names: sitOut.map((s) => s.name).join(", "),
+      }),
     );
-  for (const h of ov.human_participants) lines.push(`- 사람 참석: ${h.user_id} (${h.seat})`);
+  for (const h of ov.human_participants)
+    lines.push(committeeText(locale, "minutes_v2.human_participant_line", { userId: h.user_id, seat: h.seat }));
   if (ov.sittings.length > 1) {
-    lines.push("", "진행 회차:");
+    lines.push("", committeeText(locale, "minutes_v2.sittings_label"));
     for (const s of ov.sittings) {
-      lines.push(
-        `- ${s.attempt}차${s.started_at ? ` (${formatKst(s.started_at)}${s.ended_at ? ` ~ ${formatKst(s.ended_at)}` : ""})` : ""}${s.closed_issue_ids.length > 0 ? ` — 마친 안건: ${s.closed_issue_ids.join(", ")}` : ""}`,
-      );
+      const time = s.started_at
+        ? committeeText(locale, "minutes_v2.sitting_time", {
+            start: formatKst(s.started_at),
+            end: s.ended_at ? ` ~ ${formatKst(s.ended_at)}` : "",
+          })
+        : "";
+      const closed =
+        s.closed_issue_ids.length > 0
+          ? committeeText(locale, "minutes_v2.sitting_closed", { ids: s.closed_issue_ids.join(", ") })
+          : "";
+      lines.push(`- ${committeeText(locale, "minutes_v2.sitting_ordinal", { attempt: s.attempt })}${time}${closed}`);
     }
   }
   lines.push("");
   return lines;
 }
 
-function tallyLine(issue: MinutesV2Issue): string {
+function tallyLine(issue: MinutesV2Issue, locale: Locale = defaultLocale): string {
   const t = issue.tally;
-  const why = issue.outcome_reason ? ` · ${REASON_LABELS[issue.outcome_reason] ?? issue.outcome_reason}` : "";
-  return `- 표결: 동의 ${t.accept} · 유보 ${t.reserve} · 응답 없음 ${t.abstain} · 불참 ${t.not_participating} → 결과 **${OUTCOME_LABELS[issue.outcome]}**${why}`;
+  const why = issue.outcome_reason
+    ? committeeText(locale, "minutes_v2.tally_why", { reason: reasonText(locale, issue.outcome_reason) })
+    : "";
+  return committeeText(locale, "minutes_v2.tally_line", {
+    accept: t.accept,
+    reserve: t.reserve,
+    abstain: t.abstain,
+    notParticipating: t.not_participating,
+    outcome: outcomeText(locale, issue.outcome),
+    why,
+  });
 }
 
-export function minutesV2IssueLines(json: CommitteeMinutesV2Json): string[] {
-  const lines: string[] = ["## 안건별 논의", ""];
+export function minutesV2IssueLines(json: CommitteeMinutesV2Json, locale: Locale = defaultLocale): string[] {
+  const lines: string[] = [committeeText(locale, "minutes_v2.issues_heading"), ""];
   for (const issue of json.issues) {
     lines.push(`### ${issue.issue_id}: ${issue.title}`, "");
     if (issue.participants.length > 0) {
-      lines.push(`- 참석 위원 ${issue.participants.length}명: ${issue.participants.map((p) => p.name).join(", ")}`);
-      const reasons = issue.participants.filter((p) => p.reason);
-      if (reasons.length > 0) lines.push(`- 선정 이유: ${reasons.map((p) => `${p.name} — ${p.reason}`).join("; ")}`);
-    }
-    if (issue.guests.length > 0) lines.push(`- 발언권을 받은 위원: ${issue.guests.map((g) => g.name).join(", ")}`);
-    if (issue.sat_out.length > 0)
-      lines.push(`- 불참: ${issue.sat_out.map((s) => s.name).join(", ")} (동의로 세지 않음)`);
-    lines.push("", "**핵심 발언** (의장이 고른 교환, 원문 인용)", "");
-    if (issue.excerpt_source === "fallback") {
       lines.push(
-        "> 의장 선택을 받지 못해, 오간 질문과 답변 가운데 규칙에 따라 골랐습니다. 전체 발언은 부록 A를 보세요.",
-        "",
+        committeeText(locale, "minutes_v2.participants_line", {
+          count: issue.participants.length,
+          names: issue.participants.map((p) => p.name).join(", "),
+        }),
       );
+      const reasons = issue.participants.filter((p) => p.reason);
+      if (reasons.length > 0)
+        lines.push(
+          committeeText(locale, "minutes_v2.reasons_line", {
+            reasons: reasons.map((p) => `${p.name} — ${p.reason}`).join("; "),
+          }),
+        );
+    }
+    if (issue.guests.length > 0)
+      lines.push(committeeText(locale, "minutes_v2.guest_line", { names: issue.guests.map((g) => g.name).join(", ") }));
+    if (issue.sat_out.length > 0)
+      lines.push(
+        committeeText(locale, "minutes_v2.sat_out_line", { names: issue.sat_out.map((s) => s.name).join(", ") }),
+      );
+    lines.push("", committeeText(locale, "minutes_v2.key_quotes_heading"), "");
+    if (issue.excerpt_source === "fallback") {
+      lines.push(committeeText(locale, "minutes_v2.fallback_excerpt_note"), "");
     }
     for (const e of issue.excerpt) {
       const to = e.addressed_name ? ` → ${e.addressed_name}` : "";
@@ -737,13 +831,25 @@ export function minutesV2IssueLines(json: CommitteeMinutesV2Json): string[] {
     }
     lines.push("");
     if (issue.consensus) {
-      lines.push("**합의안** (의장 제안)", "", `> ${issue.consensus.proposal}`, "");
+      lines.push(committeeText(locale, "minutes_v2.consensus_heading"), "", `> ${issue.consensus.proposal}`, "");
     }
-    lines.push(tallyLine(issue));
+    lines.push(tallyLine(issue, locale));
     for (const v of issue.votes) {
       const rec = issue.seat_recommendations.find((r) => r.seat === v.seat);
+      const recText = rec
+        ? committeeText(locale, "minutes_v2.vote_rec_part", {
+            recommendation: rec.recommendation,
+            veto: rec.veto_dissent ? committeeText(locale, "minutes_v2.vote_veto_part") : "",
+          })
+        : "";
+      const reason = v.reason ? ` — ${v.reason}` : "";
       lines.push(
-        `  - ${v.name}: ${VOTE_LABELS[v.vote]}${rec ? ` (권고 ${rec.recommendation}${rec.veto_dissent ? ", 거부권 수준 이의" : ""})` : ""}${v.reason ? ` — ${v.reason}` : ""}`,
+        committeeText(locale, "minutes_v2.vote_line", {
+          name: v.name,
+          vote: voteText(locale, v.vote),
+          rec: recText,
+          reason,
+        }),
       );
     }
     lines.push("");
@@ -751,11 +857,17 @@ export function minutesV2IssueLines(json: CommitteeMinutesV2Json): string[] {
   return lines;
 }
 
-export function minutesV2OpenItemLines(json: CommitteeMinutesV2Json): string[] {
-  const lines = ["## 미해결 항목", ""];
-  if (json.open_items.length === 0) lines.push("- 기록 없음");
+export function minutesV2OpenItemLines(json: CommitteeMinutesV2Json, locale: Locale = defaultLocale): string[] {
+  const lines = [committeeText(locale, "minutes_v2.open_items_heading"), ""];
+  if (json.open_items.length === 0) lines.push(committeeText(locale, "minutes_v2.no_record"));
   for (const o of json.open_items) {
-    lines.push(`- ${o.text}${o.owner_name ? ` (담당: ${o.owner_name})` : ""}${o.issue_id ? ` [${o.issue_id}]` : ""}`);
+    lines.push(
+      committeeText(locale, "minutes_v2.open_item_line", {
+        text: o.text,
+        owner: o.owner_name ? committeeText(locale, "minutes_v2.owner_part", { name: o.owner_name }) : "",
+        issue: o.issue_id ? ` [${o.issue_id}]` : "",
+      }),
+    );
   }
   lines.push("");
   return lines;
@@ -764,16 +876,17 @@ export function minutesV2OpenItemLines(json: CommitteeMinutesV2Json): string[] {
 export function minutesAppendixLines(
   appendix: MinutesAppendix,
   letters: { transcript: string; abandoned: string },
+  locale: Locale = defaultLocale,
 ): string[] {
-  const lines = [`## 부록 ${letters.transcript} — 전체 발언 기록`, ""];
-  if (appendix.transcript.length === 0) lines.push("- 기록 없음");
+  const lines = [committeeText(locale, "minutes_v2.appendix_transcript", { letter: letters.transcript }), ""];
+  if (appendix.transcript.length === 0) lines.push(committeeText(locale, "minutes_v2.no_record"));
   for (const t of appendix.transcript) lines.push(`- <a id="turn-${t.turnId}"></a>${t.line}`);
   lines.push("");
   if (appendix.abandoned.length > 0) {
-    lines.push(`## 부록 ${letters.abandoned} — 중단된 시도`, "");
-    lines.push("회의가 중간에 멈춰 다시 열리면서 이어지지 않은 발언입니다. 기록은 지우지 않고 따로 둡니다.", "");
+    lines.push(committeeText(locale, "minutes_v2.appendix_abandoned", { letter: letters.abandoned }), "");
+    lines.push(committeeText(locale, "minutes_v2.abandoned_note"), "");
     for (const group of appendix.abandoned) {
-      lines.push(`### ${group.attempt}차 시도`, "");
+      lines.push(committeeText(locale, "minutes_v2.abandoned_sitting", { attempt: group.attempt }), "");
       for (const t of group.turns) lines.push(`- ${t.line}`);
       lines.push("");
     }

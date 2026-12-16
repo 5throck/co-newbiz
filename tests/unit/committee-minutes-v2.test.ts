@@ -742,11 +742,11 @@ describe("deterministic fallback", () => {
     } finally {
       console.warn = warn;
     }
-    expect(material).toContain("## 안건별 발언 기록");
+    expect(material).toContain("## Transcript by issue");
     expect(material).toContain(`#3 ${name(LC)} [rebut → ${name(FA)}]: ${U3}`);
     expect(material).not.toContain("ABANDONED-PARTIAL"); // abandoned turns are never offered to the model
     expect(material).not.toContain(`legal-counsel`); // display names only, never an agent key
-    expect(material).toContain("합의안(의장): 차입 60% 이내로");
+    expect(material).toContain("Chair consensus proposal: 차입 60% 이내로");
   });
 });
 
@@ -1048,7 +1048,7 @@ describe("no repeated 'a human decides' disclaimers in utterances", () => {
       proposal: "p",
       seats: SYN_SEATS,
     });
-    expect(vote).toContain("이 점을 이유 문장에 되풀이하지 않습니다");
+    expect(vote).toContain("do not repeat this point in your reason sentence");
     expect(PROMPTS["committee.turn"].system).toContain("Do not repeat the notice that a human decides");
     expect(PROMPTS["committee.consensus"].system).toContain("Do not add a notice that a human decides");
     expect(PROMPTS["committee.minutes_turns"].system).toContain("Do not repeat the notice that a human decides");

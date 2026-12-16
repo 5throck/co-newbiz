@@ -156,6 +156,9 @@ export interface MeetingWindowProps {
   minutes?: MinutesJsonPayload | null;
   /** Record mode: the minutes fetch state ("loading" | "error" | "loaded"); null = no fetch attempted. */
   minutesState?: "loading" | "error" | "loaded" | null;
+  /** Record mode: POST endpoint for regenerating legacy/minutes drafts (optional). */
+  minutesRegenerateUrl?: string;
+  onMinutesRegenerated?: () => void;
   onClose: () => void;
   /** Pins the clock (tests). */
   nowMs?: number;
@@ -177,6 +180,8 @@ export function MeetingWindowDialog({
   focusInput = false,
   minutes = null,
   minutesState = null,
+  minutesRegenerateUrl,
+  onMinutesRegenerated,
   onClose,
   nowMs,
 }: MeetingWindowProps) {
@@ -318,7 +323,17 @@ export function MeetingWindowDialog({
                     {tr(`${T}.window.minutesLoadFailed`)}
                   </p>
                 )}
-                {minutesJson && <CommitteeMinutesV2View minutes={minutesJson} dissents={dissents} />}
+                {minutesJson && (
+                  <CommitteeMinutesV2View
+                    minutes={minutesJson}
+                    dissents={dissents}
+                    localization={minutes?._localization}
+                    legacyMinutes={minutes?.legacyMinutes}
+                    confirmed={Boolean(minutes?.minutesConfirmed)}
+                    regenerateUrl={minutesRegenerateUrl}
+                    onRegenerated={onMinutesRegenerated}
+                  />
+                )}
               </FollowScroller>
             </div>
           ) : (

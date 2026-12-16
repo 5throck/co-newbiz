@@ -76,11 +76,18 @@ describe("pm catalog (ADR-0183 D1)", () => {
     // ADR-0204 adds the turn engine's committee.turn / committee.consensus.
     expect(nullAgentKeys).toEqual([
       "committee.agenda",
+      "committee.agenda.prompt",
       "committee.consensus",
+      "committee.consensus.prompt",
       "committee.minutes",
+      "committee.minutes.prompt",
       "committee.minutes_turns",
+      "committee.minutes_turns.prompt",
       "committee.position",
+      "committee.position.prompt",
       "committee.turn",
+      "committee.turn.prompt",
+      "committee.turn.vote",
       "s8.business_case_prose",
     ]);
     expect([...DYNAMIC_AGENT_PROMPTS].sort()).toEqual(nullAgentKeys);

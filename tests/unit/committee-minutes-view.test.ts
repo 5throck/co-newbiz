@@ -213,7 +213,7 @@ describe("minutes v2 body render", () => {
     const html = render(minutes());
     expect(html).toContain("입지 선정");
     // attendees on ONE line with the count; the reason is a title + one collapsed 선정 이유 note, not a line per seat
-    expect(html).toContain('참석 위원 1명: <span title="지명됨">리스크 심의관</span>');
+    expect(html).toContain('참석 위원 1명: <span title="지명됨" data-i18n-exempt="user-data">리스크 심의관</span>');
     expect(html).toContain("선정 이유");
     expect(html).toContain("리스크 심의관 — 지명됨");
     expect(html).not.toContain("리스크 심의관 (지명됨)");
@@ -238,7 +238,7 @@ describe("minutes v2 body render", () => {
     ];
     const html = render(m);
     expect(html).toContain(
-      '참석 위원 3명: <span title="신뢰도 점검">위험 점검 위원</span>, <span>법률 위원</span>, <span title="시장 연결">산업 위원</span>',
+      '참석 위원 3명: <span title="신뢰도 점검" data-i18n-exempt="user-data">위험 점검 위원</span>, <span data-i18n-exempt="user-data">법률 위원</span>, <span title="시장 연결" data-i18n-exempt="user-data">산업 위원</span>',
     );
     expect(count(html, "<details")).toBe(1);
     expect(html).toContain("위험 점검 위원 — 신뢰도 점검; 산업 위원 — 시장 연결");

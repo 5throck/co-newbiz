@@ -28,8 +28,12 @@
 // injected CallTurn seam; there is NO silent fallback — a call error or three
 // consecutive unusable turns stop the run (TurnEngineError → failed_at).
 import { z } from "zod";
-import ko from "../locales/ko.json";
 import { COMMITTEE_SEAT_LABEL_KEY } from "./label-keys.ts";
+import { renderFragment, renderPrompt, type RenderPromptResult } from "./prompts.ts";
+import { committeeText, committeeProse, seatDisplayNameIn } from "./committee-text.ts";
+import { catalogText, encodeProseRef, parseStoredProseRef, type ProseRef } from "./localization/prose.ts";
+import { translateProseValue } from "./localization/server-prose.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
 import { getDb } from "../../../db/client.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
 import {
@@ -205,8 +209,10 @@ export interface TurnRecord {
   reason?: string;
   forSeat?: string;
   error?: string;
-  /** The utterance without the position-meta tail. */
+  /** The utterance without the position-meta tail (refs resolved in default locale). */
   utterance: string;
+  /** Stored deterministic prose reference when the utterance was written as code + params. */
+  utteranceRef?: ProseRef;
   memberType: "agent" | "human";
   agentKey: string | null;
   humanUserId: string | null;
@@ -236,6 +242,8 @@ export function parseTurnRow(row: {
   const parsed = turnMetaSchema.safeParse(raw);
   if (!parsed.success) return null;
   const t = parsed.data;
+  const rawUtterance = row.position_md.replace(POSITION_META_RE, "").trim();
+  const utteranceRef = parseStoredProseRef(rawUtterance) ?? undefined;
   return {
     id: row.id,
     seq: t.seq,
@@ -260,7 +268,8 @@ export function parseTurnRow(row: {
     ...(t.reason ? { reason: t.reason } : {}),
     ...(t.for_seat ? { forSeat: t.for_seat } : {}),
     ...(t.error ? { error: t.error } : {}),
-    utterance: row.position_md.replace(POSITION_META_RE, "").trim(),
+    utterance: utteranceRef ? translateProseValue(utteranceRef, defaultLocale) : rawUtterance,
+    ...(utteranceRef ? { utteranceRef } : {}),
     memberType: row.member_type === "human" ? "human" : "agent",
     agentKey: row.agent_key,
     humanUserId: row.human_user_id,
@@ -316,6 +325,8 @@ export interface NewTurn {
   issueId?: string;
   attempt: number;
   utterance: string;
+  /** Deterministic prose written as code + params instead of a locale-specific string. */
+  utteranceRef?: ProseRef;
   /** Required when role = "human" (app_user.user_id). */
   humanUserId?: string;
   addressedTo?: string;
@@ -399,6 +410,7 @@ export function insertTurnRow(db: SqlDb, runId: string, t: NewTurn): { id: strin
   };
   const id = ulid();
   const isHuman = t.role === "human";
+  const body = t.utteranceRef ? encodeProseRef(t.utteranceRef) : sanitizeUtterance(t.utterance);
   db.run(
     `INSERT INTO agent_position (id, process_run_id, member_type, agent_key, human_user_id, position_md, confidence, round, created_at)
      VALUES (?,?,?,?,?,?,?,?,?)`,
@@ -408,7 +420,7 @@ export function insertTurnRow(db: SqlDb, runId: string, t: NewTurn): { id: strin
       isHuman ? "human" : "agent",
       isHuman ? null : t.speaker,
       isHuman ? (t.humanUserId as string) : null,
-      `${sanitizeUtterance(t.utterance)}\n<!--position-meta:${JSON.stringify(meta)}-->`,
+      `${body}\n<!--position-meta:${JSON.stringify(meta)}-->`,
       null, // confidence column stays NULL for turns (the tail carries it)
       t.issueIndex,
       nowIso(),
@@ -465,56 +477,68 @@ export function discussionTurnCount(live: TurnRecord[]): number {
 
 // ── Seat display names ─────────────────────────────────────────────────────
 
-/** Display name of the chair in transcripts and prompts. */
-export const CHAIR_DISPLAY_NAME = "의장";
+/** Display name of the chair in transcripts and prompts (ko master-locale text). */
+export const CHAIR_DISPLAY_NAME = catalogText("ko", "common.committee.turns.chair");
+
+/** Display name of the chair in a session locale. */
+export function chairDisplayName(locale: string | null | undefined = defaultLocale): string {
+  return catalogText(locale ?? defaultLocale, "common.committee.turns.chair");
+}
 
 export type SeatNamer = (key: string) => string;
 
 /**
- * Korean display name of a seat (locales/ko.json common.committee.seat.* via
- * COMMITTEE_SEAT_LABEL_KEY). Unknown keys keep the raw key — it is a registry
- * key, never a person. Prompts and utterances address colleagues by this name
- * only; agent keys are machine identifiers.
+ * Display name of a seat in the default (ko) locale, from
+ * common.committee.seat.* via COMMITTEE_SEAT_LABEL_KEY. Unknown keys keep the
+ * raw key — it is a registry key, never a person.
  */
 export const seatDisplayName: SeatNamer = (key) => {
   const labelKey = COMMITTEE_SEAT_LABEL_KEY[key];
   if (!labelKey) return key;
-  let node: unknown = ko;
-  for (const part of labelKey.split(".")) {
-    if (node && typeof node === "object") node = (node as Record<string, unknown>)[part];
-    else return key;
-  }
-  return typeof node === "string" && node.length > 0 ? node : key;
+  const text = catalogText("ko", labelKey);
+  return text.length > 0 && text !== labelKey ? text : key;
 };
+
+/** Seat namer bound to one output locale. */
+export function seatDisplayNameFor(locale: string | null | undefined): SeatNamer {
+  return (key) => {
+    const labelKey = COMMITTEE_SEAT_LABEL_KEY[key];
+    if (!labelKey) return key;
+    return seatDisplayNameIn(locale ?? defaultLocale, key, labelKey);
+  };
+}
 
 const escapeRe = (x: string): string => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * Replace leaked agent keys in an utterance with the seat's display name:
- * `legal-counsel님` → `법률 위원님`, a bare `legal-counsel` → `법률 위원`. The
- * model is told to use display names; this is the guarantee. Only keys that
- * have a distinct display name are touched.
+ * Replace leaked agent keys in an utterance with the seat's display name.
+ * The honorific suffix is stripped too (data parsing, class E).
  */
 export function scrubSeatKeys(text: string, keys: readonly string[], name: SeatNamer = seatDisplayName): string {
   let out = text;
   const ordered = [...new Set(keys)].sort((x, y) => y.length - x.length);
+  const honorific = "\uB2D8";
   for (const key of ordered) {
     const label = key === "process-governance-manager" ? CHAIR_DISPLAY_NAME : name(key);
     if (!label || label === key) continue;
-    const re = new RegExp(`(?<![A-Za-z0-9_-])${escapeRe(key)}(님)?(?![A-Za-z0-9_-])`, "gi");
-    out = out.replace(re, (_m, honorific: string | undefined) => `${label}${honorific ?? ""}`);
+    const re = new RegExp(`(?<![A-Za-z0-9_-])${escapeRe(key)}(${honorific})?(?![A-Za-z0-9_-])`, "gi");
+    out = out.replace(re, (_m, suffix: string | undefined) => `${label}${suffix ?? ""}`);
   }
   return out;
 }
 
-/** Resolve a seat the model wrote — a key, a display name, either with a trailing 님 — to its key. */
+/** Resolve a seat the model wrote — a key, a display name, either with a trailing honorific — to its key. */
 export function resolveSeatName(
   raw: string | null | undefined,
   seats: readonly string[],
   name: SeatNamer = seatDisplayName,
 ): string | undefined {
   if (!raw) return undefined;
-  const norm = (x: string): string => x.replace(/님$/, "").replace(/\s+/g, "").toLowerCase();
+  const norm = (x: string): string =>
+    x
+      .replace(/\uB2D8$/, "")
+      .replace(/\s+/g, "")
+      .toLowerCase();
   const want = norm(raw.trim());
   if (!want) return undefined;
   return seats.find((s) => norm(s) === want || norm(name(s)) === want);
@@ -535,8 +559,9 @@ export const MIN_PARTICIPANTS = 3;
 export const MAX_PARTICIPANTS = 5;
 /** At most this many non-participants get the floor per issue. */
 export const MAX_FLOOR_GRANTS = 2;
-export const MANDATORY_REASON = "거부권·필수 검토 권한을 가진 위원 — 모든 안건에 참여";
-export const NAMED_REASON = "쟁점을 제기한 위원";
+export const mandatoryReason = (locale: Locale = defaultLocale): string =>
+  committeeText(locale, "turns.mandatory_reason");
+export const namedReason = (locale: Locale = defaultLocale): string => committeeText(locale, "turns.named_reason");
 
 const sortByRegistry = (items: AgendaParticipant[], seats: readonly string[]): AgendaParticipant[] =>
   [...items].sort((x, y) => seats.indexOf(x.seat) - seats.indexOf(y.seat));
@@ -554,6 +579,7 @@ export function normalizeParticipants(
   seats: readonly string[],
   mandatory: readonly string[],
   name: SeatNamer = seatDisplayName,
+  locale: Locale = defaultLocale,
 ): AgendaParticipant[] | null {
   if (!Array.isArray(raw)) return null;
   const out: AgendaParticipant[] = [];
@@ -564,12 +590,14 @@ export function normalizeParticipants(
     if (!key || out.some((p) => p.seat === key)) continue;
     out.push({
       seat: key,
-      reason: (typeof reason === "string" ? reason : "").replace(/\s+/g, " ").trim().slice(0, 200) || "관련 전문 영역",
+      reason:
+        (typeof reason === "string" ? reason : "").replace(/\s+/g, " ").trim().slice(0, 200) ||
+        committeeText(locale, "turns.default_reason"),
     });
   }
   if (out.length < Math.min(MIN_PARTICIPANTS, seats.length)) return null;
   for (const m of mandatory) {
-    if (seats.includes(m) && !out.some((p) => p.seat === m)) out.push({ seat: m, reason: MANDATORY_REASON });
+    if (seats.includes(m) && !out.some((p) => p.seat === m)) out.push({ seat: m, reason: mandatoryReason(locale) });
   }
   while (out.length > MAX_PARTICIPANTS) {
     let drop = -1;
@@ -601,23 +629,24 @@ export function fallbackParticipants(
   mandatory: readonly string[],
   info: ReadonlyMap<string, SeatInfo> = new Map(),
   name: SeatNamer = seatDisplayName,
+  locale: Locale = defaultLocale,
 ): AgendaParticipant[] {
   const must = seats.filter((s) => mandatory.includes(s));
   if (seats.length <= MAX_PARTICIPANTS) {
     return seats.map((s) => ({
       seat: s,
-      reason: must.includes(s) ? MANDATORY_REASON : "전체 위원이 참여하는 소규모 위원회",
+      reason: must.includes(s) ? mandatoryReason(locale) : committeeText(locale, "turns.small_committee_reason"),
     }));
   }
   const chosen = new Map<string, string>();
-  for (const s of must) chosen.set(s, MANDATORY_REASON);
+  for (const s of must) chosen.set(s, mandatoryReason(locale));
   for (const s of issue.raisedBy ?? []) {
     const key = resolveSeatName(s, seats, name);
-    if (key && !chosen.has(key) && chosen.size < MAX_PARTICIPANTS) chosen.set(key, NAMED_REASON);
+    if (key && !chosen.has(key) && chosen.size < MAX_PARTICIPANTS) chosen.set(key, namedReason(locale));
   }
   const tokens = issue.title
     .toLowerCase()
-    .split(/[^0-9a-z가-힣]+/)
+    .split(/[^0-9a-z\uAC00-\uD7A3]+/)
     .filter((t) => t.length >= 2);
   const scored = seats
     .filter((s) => !chosen.has(s))
@@ -631,7 +660,7 @@ export function fallbackParticipants(
   const target = Math.max(MIN_PARTICIPANTS, Math.min(4, seats.length));
   for (const { s, score } of scored) {
     if (chosen.size >= target) break;
-    chosen.set(s, score > 0 ? "쟁점과 맞닿은 전문 영역" : "논의의 폭을 위해 배정");
+    chosen.set(s, committeeText(locale, score > 0 ? "turns.overlap_reason" : "turns.spread_reason"));
   }
   return sortByRegistry(
     [...chosen].map(([seat, reason]) => ({ seat, reason })),
@@ -658,11 +687,12 @@ export function ensureAgendaParticipants(
   info: ReadonlyMap<string, SeatInfo> = new Map(),
   name: SeatNamer = seatDisplayName,
   quiet = false,
+  locale: Locale = defaultLocale,
 ): ParticipantsResult {
   const fallbackIssueIds: string[] = [];
   const notes: string[] = [];
   const out = agenda.map((issue, idx) => {
-    const given = normalizeParticipants(issue.participants, seats, mandatory, name);
+    const given = normalizeParticipants(issue.participants, seats, mandatory, name, locale);
     if (given) return { ...issue, participants: given };
     fallbackIssueIds.push(issue.id);
     notes.push(
@@ -670,7 +700,7 @@ export function ensureAgendaParticipants(
         ? `${issue.id}: no participants from the chair — deterministic selection`
         : `${issue.id}: chair participants invalid — deterministic selection`,
     );
-    return { ...issue, participants: fallbackParticipants(issue, idx + 1, seats, mandatory, info, name) };
+    return { ...issue, participants: fallbackParticipants(issue, idx + 1, seats, mandatory, info, name, locale) };
   });
   if (notes.length > 0 && !quiet) console.warn(`[committee-turns] participants fallback: ${notes.join("; ")}`);
   return { agenda: out, fallbackIssueIds, notes };
@@ -845,17 +875,8 @@ export function mentionedSeats(
 
 // ── Prompts ────────────────────────────────────────────────────────────────
 
-const MOVE_HINT: Record<string, string> = {
-  propose: "propose — 제안: 새 주장이나 안을 내놓는다",
-  ask: "ask — 질문: 특정 위원에게 직접 묻는다 (addressed_to 필수)",
-  answer: "answer — 답변: 받은 질문에 답한다",
-  rebut: "rebut — 반박: 앞선 발언을 이유를 들어 반박한다 (addressed_to에 그 위원)",
-  concede: "concede — 수긍: 앞선 발언에 동의하거나 양보한다",
-  amend: "amend — 수정: 현재 안의 구체적 결함 하나를 고쳐 다시 내놓는다 (안건당 위원마다 한 번만)",
-  pass: "pass — 넘김: 더할 말이 없다",
-  accept: "accept — 동의: 합의안에 찬성한다",
-  reserve: "reserve — 유보: 합의안에 동의하지 못한다 (이유를 한 줄로)",
-};
+/** The shared "no repeated disclaimers" rule, rendered from the registry fragment. */
+export const NO_DISCLAIMER_RULE = renderFragment("committee.shared.no_disclaimer_rule");
 
 export interface IssueTitle {
   index: number;
@@ -863,21 +884,42 @@ export interface IssueTitle {
   title: string;
 }
 
-function labelOf(t: TurnRecord, name: SeatNamer): string {
-  return t.role === "chair" ? CHAIR_DISPLAY_NAME : t.role === "human" ? `${t.speaker}(사람)` : name(t.speaker);
+export function outcomeLabel(locale: Locale | string | null | undefined, outcome: IssueOutcome): string {
+  return committeeText(locale, `minutes_v2.outcome.${outcome}`);
 }
 
-function renderTurnLine(t: TurnRecord, name: SeatNamer): string {
+/** Back-compat master-locale map (existing callers/tests); new code uses outcomeLabel(locale, outcome). */
+export const OUTCOME_LABEL: Record<IssueOutcome, string> = {
+  agreed: catalogText("ko", "payload.committee.minutes_v2.outcome.agreed"),
+  narrowed: catalogText("ko", "payload.committee.minutes_v2.outcome.narrowed"),
+  unresolved: catalogText("ko", "payload.committee.minutes_v2.outcome.unresolved"),
+};
+
+function labelOf(t: TurnRecord, name: SeatNamer, locale: Locale = defaultLocale): string {
+  if (t.role === "chair") return chairDisplayName(locale);
+  if (t.role === "human") return committeeText(locale, "minutes_v2.human_suffix", { name: name(t.speaker) });
+  return name(t.speaker);
+}
+
+function renderTurnLine(t: TurnRecord, name: SeatNamer, locale: Locale = defaultLocale): string {
   const to = t.addressedTo ? ` → ${name(t.addressedTo)}` : "";
-  return `#${t.seq} ${labelOf(t, name)} [${t.move}${to}]: ${t.utterance.replace(/\s+/g, " ")}`;
+  return `#${t.seq} ${labelOf(t, name, locale)} [${t.move}${to}]: ${turnUtterance(t, locale).replace(/\s+/g, " ")}`;
+}
+
+/** The utterance of a turn in a requested locale (deterministic rows are code + params). */
+export function turnUtterance(
+  t: Pick<TurnRecord, "utterance" | "utteranceRef">,
+  locale: string | null | undefined = defaultLocale,
+): string {
+  return t.utteranceRef ? translateProseValue(t.utteranceRef, locale ?? defaultLocale) : t.utterance;
 }
 
 /**
- * The transcript a speaker sees (design §4.5): the CURRENT issue verbatim (live
- * rows only — partial turns of a stopped sitting are excluded), earlier issues
- * compacted to their outcome plus the consensus text, capped at ~8k tokens by
- * dropping the oldest earlier issues first. The current issue is always whole.
- * Speakers appear by display name, never by agent key.
+ * The transcript a speaker sees: the CURRENT issue verbatim (live rows only),
+ * earlier issues compacted to their outcome plus the consensus text, capped at
+ * ~8k tokens by dropping the oldest earlier issues first. The current issue is
+ * always whole. Structural labels are English (prompt data); display names
+ * follow the session locale.
  */
 export function buildTurnTranscript(opts: {
   agenda: readonly AgendaIssue[];
@@ -885,11 +927,13 @@ export function buildTurnTranscript(opts: {
   live: readonly TurnRecord[];
   tokenCap?: number;
   name?: SeatNamer;
+  outputLocale?: Locale;
 }): string {
   const cap = opts.tokenCap ?? 8000;
-  const name = opts.name ?? seatDisplayName;
+  const locale = opts.outputLocale ?? defaultLocale;
+  const name = opts.name ?? seatDisplayNameFor(locale);
   const here = opts.live.filter((r) => r.issueIndex === opts.issueIndex && r.move !== "resume");
-  const current = here.map((r) => renderTurnLine(r, name));
+  const current = here.map((r) => renderTurnLine(r, name, locale));
   const earlier: string[] = [];
   for (let j = 1; j < opts.issueIndex; j++) {
     const rows = opts.live.filter((r) => r.issueIndex === j);
@@ -897,53 +941,44 @@ export function buildTurnTranscript(opts: {
     if (!close) continue;
     const cons = rows.find((r) => r.role === "chair" && r.move === "propose_consensus" && !r.error);
     earlier.push(
-      `- 안건 ${j} (${opts.agenda[j - 1]?.title ?? ""}): ${OUTCOME_LABEL[close.outcome ?? "unresolved"]}${cons ? ` — 합의안: ${cons.utterance.replace(/\s+/g, " ")}` : ""}`,
+      `- Issue ${j} (${opts.agenda[j - 1]?.title ?? ""}): ${outcomeLabel(locale, close.outcome ?? "unresolved")}${cons ? ` — consensus: ${turnUtterance(cons, locale).replace(/\s+/g, " ")}` : ""}`,
     );
   }
   let kept = earlier;
   const total = () => estimateTokens([...kept, ...current].join("\n"));
   while (kept.length > 0 && total() > cap) kept = kept.slice(1);
   const parts: string[] = [];
-  if (kept.length > 0) parts.push("### 앞선 안건 결과", ...kept, "");
+  if (kept.length > 0) parts.push("### Earlier issue outcomes", ...kept, "");
   parts.push(
-    `### 안건 ${opts.issueIndex} 지금까지의 발언 (전문)`,
-    ...(current.length > 0 ? current : ["(아직 발언 없음)"]),
+    `### Issue ${opts.issueIndex} statements so far (full text)`,
+    ...(current.length > 0 ? current : ["(no statements yet)"]),
   );
   return parts.join("\n");
 }
 
-export const OUTCOME_LABEL: Record<IssueOutcome, string> = {
-  agreed: "합의됨",
-  narrowed: "일부 합의 (유보 의견 있음)",
-  unresolved: "미해결",
-};
-
 function agendaLines(agenda: readonly AgendaIssue[], current: number): string[] {
-  return agenda.map((a, i) => `- ${i + 1}. ${a.title}${i + 1 === current ? "  ← 지금 논의 중" : ""}`);
+  return agenda.map((a, i) => `- ${i + 1}. ${a.title}${i + 1 === current ? "  <- current issue" : ""}`);
 }
 
-/** The roster block: who takes part in this issue (display names + the chair's reason), who sits it out. */
+/** The roster block: who takes part in this issue (display names + reason), who sits it out. */
 function rosterLines(opts: {
   participants: readonly AgendaParticipant[];
   guests: readonly string[];
   name: SeatNamer;
 }): string[] {
   const lines = [
-    "참여 위원 (이 안건에서 발언하고 표결하는 위원):",
+    "Participating seats (speak and vote on this issue):",
     ...opts.participants.map((p) => `- ${opts.name(p.seat)}: ${p.reason}`),
   ];
-  if (opts.guests.length > 0) lines.push(`발언권을 받은 위원: ${opts.guests.map(opts.name).join(", ")}`);
+  if (opts.guests.length > 0) lines.push(`Seats granted the floor: ${opts.guests.map(opts.name).join(", ")}`);
   return lines;
 }
 
-const NAMING_RULE =
-  "다른 위원을 부를 때는 위 명단의 표시명만 씁니다 (예: '법률 위원'). 영문 키나 '키님' 형태의 코드 이름은 쓰지 않습니다.";
+function userContent(rendered: RenderPromptResult): string {
+  return rendered.messages.find((m) => m.role === "user")?.content ?? "";
+}
 
-/** The system states "the decision is made by a person" once, in the minutes header — never per utterance. */
-export const NO_DISCLAIMER_RULE =
-  "'최종 결정은 사람이 합니다' 같은 고지 문구를 발언에 되풀이하지 않습니다 (회의록 머리에 한 번 적힙니다). 발언은 논점 그 자체에 씁니다.";
-
-export function buildTurnPrompt(opts: {
+export interface TurnPromptOpts {
   seat: string;
   topic: string;
   agenda: readonly AgendaIssue[];
@@ -951,95 +986,93 @@ export function buildTurnPrompt(opts: {
   live: readonly TurnRecord[];
   allowed: readonly TurnMove[];
   answering?: TurnRecord;
-  /** The issue's participants (display names are resolved here); defaults to `seats` without reasons. */
   participants?: readonly AgendaParticipant[];
-  /** Participants (keys); kept for callers that have no reasons. */
   seats: readonly string[];
   guests?: readonly string[];
   challenge?: boolean;
   guest?: boolean;
   name?: SeatNamer;
-}): string {
-  const name = opts.name ?? seatDisplayName;
-  const participants = opts.participants ?? opts.seats.map((seat) => ({ seat, reason: "" }));
-  const lines = [
-    `당신은 '${name(opts.seat)}' 입니다. 지금은 AI 위원회 회의 중이며, 이번 차례에 행동 하나만 합니다.`,
-    "",
-    "## 검토/안건",
-    opts.topic,
-    "",
-    "## 의장이 정한 안건",
-    ...agendaLines(opts.agenda, opts.issueIndex),
-    "",
-    "## 회의 진행 기록",
-    buildTurnTranscript({ agenda: opts.agenda, issueIndex: opts.issueIndex, live: opts.live, name }),
-    "",
-    "## 이번 차례",
-    ...rosterLines({ participants, guests: opts.guests ?? [], name }),
-    NAMING_RULE,
-    "가능한 행동:",
-    ...opts.allowed.map((m) => `- ${MOVE_HINT[m] ?? m}`),
-    "",
-    "## 발언 방식",
-    "- 안건의 쟁점에 대해 내 전문 영역의 판단을 말하되, 앞선 발언을 시험하는 쪽을 우선합니다: 숨은 전제, 빠진 근거, 반대 사례가 보이면 질문(ask)하거나 반박(rebut)하세요.",
-    "- '저희 영역에서도 ~를 조건으로 추가해야 합니다' 식으로 내 영역의 조건을 목록에 덧붙이는 발언은 하지 않습니다. 수정(amend)은 현재 안의 구체적 결함 하나를 고칠 때만 씁니다.",
-    `- ${NO_DISCLAIMER_RULE}`,
-  ];
-  if (opts.challenge) {
-    lines.push(
-      "- 방금 제안이 나왔습니다. 이번 차례는 그 제안의 약점을 확인하는 차례입니다. 약점이 보이면 질문이나 반박으로 짚고, 정말 없을 때만 수긍하세요.",
-    );
-  }
-  if (opts.guest) {
-    lines.push(
-      "- 당신은 의장에게 발언권을 받은 위원입니다. 이 안건에서 이번 한 번만 발언하며, 호명된 사안에 집중하세요.",
-    );
-  }
-  if (opts.answering) {
-    lines.push(
-      "",
-      `${labelOf(opts.answering, name)}이 #${opts.answering.seq}에서 당신에게 물었습니다. 먼저 그 질문에 답하세요.`,
-    );
-  }
-  lines.push(
-    "",
-    "## 응답 형식",
-    'JSON 객체 하나만: {"move":"...","addressed_to":"위원 표시명 또는 생략","responds_to_turn":"발언 번호 또는 생략","utterance":"40~120자 분량의 발언 한 가지 논점","stance":"for|against|conditional|unsure"}',
-  );
-  return lines.join("\n");
+  outputLocale?: Locale;
 }
 
-export function buildConsensusPrompt(opts: {
+export function renderTurnPrompt(opts: TurnPromptOpts): RenderPromptResult {
+  const locale = opts.outputLocale ?? defaultLocale;
+  const name = opts.name ?? seatDisplayNameFor(locale);
+  const participants = opts.participants ?? opts.seats.map((seat) => ({ seat, reason: "" }));
+  const can = new Set<string>(opts.allowed);
+  return renderPrompt("committee.turn.prompt", {
+    outputLocale: locale,
+    agentKey: opts.seat,
+    params: {
+      seatName: name(opts.seat),
+      topic: opts.topic,
+      agenda: agendaLines(opts.agenda, opts.issueIndex).join("\n"),
+      transcript: buildTurnTranscript({
+        agenda: opts.agenda,
+        issueIndex: opts.issueIndex,
+        live: opts.live,
+        name,
+        outputLocale: locale,
+      }),
+      roster: rosterLines({ participants, guests: opts.guests ?? [], name }).join("\n"),
+      canPropose: can.has("propose"),
+      canAsk: can.has("ask"),
+      canAnswer: can.has("answer"),
+      canRebut: can.has("rebut"),
+      canConcede: can.has("concede"),
+      canAmend: can.has("amend"),
+      canPass: can.has("pass"),
+      canAccept: can.has("accept"),
+      canReserve: can.has("reserve"),
+      challenge: opts.challenge === true,
+      guest: opts.guest === true,
+      hasAnswering: opts.answering !== undefined,
+      answeringLabel: opts.answering ? labelOf(opts.answering, name, locale) : "",
+      answeringSeq: opts.answering?.seq ?? 0,
+    },
+  });
+}
+
+export function buildTurnPrompt(opts: TurnPromptOpts): string {
+  return userContent(renderTurnPrompt(opts));
+}
+
+export interface ConsensusPromptOpts {
   chair: string;
   topic: string;
   agenda: readonly AgendaIssue[];
   issueIndex: number;
   live: readonly TurnRecord[];
   name?: SeatNamer;
-}): string {
-  const name = opts.name ?? seatDisplayName;
-  return [
-    `당신은 ${CHAIR_DISPLAY_NAME}입니다. 지금 안건의 토의가 끝났습니다. 표결에 부칠 합의안 하나를 정리하세요.`,
-    "",
-    "## 검토/안건",
-    opts.topic,
-    "",
-    "## 의장이 정한 안건",
-    ...agendaLines(opts.agenda, opts.issueIndex),
-    "",
-    "## 회의 진행 기록",
-    buildTurnTranscript({ agenda: opts.agenda, issueIndex: opts.issueIndex, live: opts.live, name }),
-    "",
-    "## 정리 방식",
-    "발언한 위원은 표시명으로만 부릅니다 (영문 키나 '키님' 형태는 쓰지 않습니다). 발언하지 않은 위원의 동의를 가정하지 않습니다.",
-    NO_DISCLAIMER_RULE,
-    "",
-    "## 응답 형식",
-    'JSON 객체 하나만: {"proposal":"합의안 2~4문장","rests_on_turns":[발언 번호, ...]}',
-  ].join("\n");
+  outputLocale?: Locale;
 }
 
-export function buildVotePrompt(opts: {
+export function renderConsensusPrompt(opts: ConsensusPromptOpts): RenderPromptResult {
+  const locale = opts.outputLocale ?? defaultLocale;
+  const name = opts.name ?? seatDisplayNameFor(locale);
+  return renderPrompt("committee.consensus.prompt", {
+    outputLocale: locale,
+    agentKey: opts.chair,
+    params: {
+      chairName: chairDisplayName(locale),
+      topic: opts.topic,
+      agenda: agendaLines(opts.agenda, opts.issueIndex).join("\n"),
+      transcript: buildTurnTranscript({
+        agenda: opts.agenda,
+        issueIndex: opts.issueIndex,
+        live: opts.live,
+        name,
+        outputLocale: locale,
+      }),
+    },
+  });
+}
+
+export function buildConsensusPrompt(opts: ConsensusPromptOpts): string {
+  return userContent(renderConsensusPrompt(opts));
+}
+
+export interface VotePromptOpts {
   seat: string;
   topic: string;
   agenda: readonly AgendaIssue[];
@@ -1050,35 +1083,35 @@ export function buildVotePrompt(opts: {
   seats: readonly string[];
   guests?: readonly string[];
   name?: SeatNamer;
-}): string {
-  const name = opts.name ?? seatDisplayName;
+  outputLocale?: Locale;
+}
+
+export function renderVotePrompt(opts: VotePromptOpts): RenderPromptResult {
+  const locale = opts.outputLocale ?? defaultLocale;
+  const name = opts.name ?? seatDisplayNameFor(locale);
   const participants = opts.participants ?? opts.seats.map((seat) => ({ seat, reason: "" }));
-  return [
-    `당신은 '${name(opts.seat)}' 입니다. 의장이 이 안건의 합의안을 표결에 부쳤습니다.`,
-    "",
-    "## 검토/안건",
-    opts.topic,
-    "",
-    "## 의장이 정한 안건",
-    ...agendaLines(opts.agenda, opts.issueIndex),
-    "",
-    "## 회의 진행 기록",
-    buildTurnTranscript({ agenda: opts.agenda, issueIndex: opts.issueIndex, live: opts.live, name }),
-    "",
-    "## 합의안",
-    opts.proposal,
-    "",
-    "## 이번 차례",
-    ...rosterLines({ participants, guests: opts.guests ?? [], name }),
-    NAMING_RULE,
-    "가능한 행동 (하나만):",
-    `- ${MOVE_HINT.accept}`,
-    `- ${MOVE_HINT.reserve}`,
-    "최종 입장도 함께 밝히세요: recommendation(go|hold|kill), confidence(0-100), 정식 거부권 수준의 반대일 때만 veto_dissent:true. 이 값은 제안일 뿐이며 사람이 결정합니다 — 이 점을 이유 문장에 되풀이하지 않습니다.",
-    "",
-    "## 응답 형식",
-    'JSON 객체 하나만: {"move":"accept|reserve","utterance":"이유 한 줄","recommendation":"go|hold|kill","confidence":0-100,"veto_dissent":true|false}',
-  ].join("\n");
+  return renderPrompt("committee.turn.vote", {
+    outputLocale: locale,
+    agentKey: opts.seat,
+    params: {
+      seatName: name(opts.seat),
+      topic: opts.topic,
+      agenda: agendaLines(opts.agenda, opts.issueIndex).join("\n"),
+      transcript: buildTurnTranscript({
+        agenda: opts.agenda,
+        issueIndex: opts.issueIndex,
+        live: opts.live,
+        name,
+        outputLocale: locale,
+      }),
+      roster: rosterLines({ participants, guests: opts.guests ?? [], name }).join("\n"),
+      proposal: opts.proposal,
+    },
+  });
+}
+
+export function buildVotePrompt(opts: VotePromptOpts): string {
+  return userContent(renderVotePrompt(opts));
 }
 
 // ── LLM seam ───────────────────────────────────────────────────────────────
@@ -1088,6 +1121,10 @@ export interface TurnRequest {
   agentKey: string;
   /** The full user message (system prompt is chosen by the caller from `kind`). */
   prompt: string;
+  /** Rendered registry prompt (system + user) with outputLocale metadata; used by makeLlmTurnCaller. */
+  rendered?: RenderPromptResult;
+  /** Session output locale captured at convene time (Q4). */
+  outputLocale?: Locale;
   allowedMoves: readonly TurnMove[];
   issueIndex: number;
   issueId: string;
@@ -1114,29 +1151,35 @@ export function deterministicTurnCaller(): CallTurn {
     if (req.kind === "consensus") {
       const ref = req.prompt.match(/#(\d+)/)?.[1];
       return JSON.stringify({
-        proposal: "토의에서 나온 전제를 확인하는 조건으로 진행하는 안을 제안합니다. 이견은 유보 의견으로 남깁니다.",
+        proposal: encodeProseRef(committeeProse("turns.deterministic.consensus_proposal")),
         rests_on_turns: ref ? [Number(ref)] : [],
       });
     }
     if (req.kind === "vote") {
       return JSON.stringify({
         move: red ? "reserve" : "accept",
-        utterance: red ? "하락 시나리오 검증이 충분하지 않아 유보합니다." : "합의안에 동의합니다.",
+        utterance: encodeProseRef(
+          committeeProse(red ? "turns.deterministic.vote_reserve" : "turns.deterministic.vote_accept"),
+        ),
         recommendation: red ? "kill" : "go",
         confidence: red ? 80 : 70,
         veto_dissent: red,
       });
     }
     if (req.allowedMoves.length === 1 && req.allowedMoves[0] === "answer") {
-      return JSON.stringify({ move: "answer", utterance: `${req.agentKey} 위원의 답변입니다.`, stance: "conditional" });
+      return JSON.stringify({
+        move: "answer",
+        utterance: encodeProseRef(committeeProse("turns.deterministic.answer")),
+        stance: "conditional",
+      });
     }
     const move =
       req.seatTurnNo === 0 ? (req.allowedMoves.includes("propose") ? "propose" : req.allowedMoves[0]) : "concede";
     return JSON.stringify({
       move: req.allowedMoves.includes(move as SeatMove) ? move : req.allowedMoves[0],
-      utterance: red
-        ? "낙관 편향을 의심하며 하락 시나리오를 먼저 확인해야 합니다."
-        : "제시된 전제 안에서는 진행이 타당합니다.",
+      utterance: encodeProseRef(
+        committeeProse(red ? "turns.deterministic.propose_red" : "turns.deterministic.propose_other"),
+      ),
       stance: red ? "against" : "for",
     });
   };
@@ -1297,9 +1340,12 @@ export function recordPassOnBehalf(
     issueId?: string;
     forSeat: string;
     reason: "human_timeout" | "human_wait_cap";
+    outputLocale?: Locale;
   },
   db?: SqlDb,
 ): { id: string; seq: number } {
+  const locale = input.outputLocale ?? defaultLocale;
+  const seat = seatDisplayNameFor(locale)(input.forSeat);
   const turn: NewTurn = {
     role: "chair",
     speaker: input.chair,
@@ -1307,10 +1353,11 @@ export function recordPassOnBehalf(
     issueIndex: input.issueIndex,
     ...(input.issueId ? { issueId: input.issueId } : {}),
     attempt: input.attempt,
-    utterance:
-      input.reason === "human_timeout"
-        ? `응답 없음 (시간 초과) — 의장이 ${input.forSeat} 순서를 넘깁니다.`
-        : `사람 위원 대기 한도를 넘어 ${input.forSeat} 순서를 넘깁니다.`,
+    utterance: "",
+    utteranceRef: committeeProse(
+      input.reason === "human_timeout" ? "turns.pass_on_behalf_timeout" : "turns.pass_on_behalf_cap",
+      { seat },
+    ),
     reason: input.reason,
     forSeat: input.forSeat,
   };
@@ -1356,6 +1403,8 @@ export interface RunTurnMeetingOpts extends RunOpts {
   clock?: () => number;
   /** Progress + durable state after every phase / issue / speaker change. A throwing hook never fails the run. */
   onProgress?: (progress: MeetingProgress, state: TurnState) => void;
+  /** Session output locale (the convener's locale, Q4). */
+  outputLocale?: Locale;
   /** Chair minutes pass after the proposal row (never fails the run). */
   chairMinutesPass?: (ctx: {
     processRunId: string;
@@ -1384,6 +1433,8 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
   if (seats.length === 0) throw new TurnEngineError("no_seats", "a turn meeting needs at least one speaking seat");
   if (agenda.length === 0) throw new TurnEngineError("no_agenda", "a turn meeting needs at least one agenda issue");
   const attempt = opts.attempt ?? 1;
+  const outputLocale = opts.outputLocale ?? defaultLocale;
+  const displayName = seatDisplayNameFor(outputLocale);
   const clock = opts.clock ?? Date.now;
   const t0 = clock();
   const elapsedBase = opts.turnState?.agent_elapsed_ms ?? 0;
@@ -1395,11 +1446,19 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
   // Every issue carries participants: the chair's (validated) or the deterministic selection. A stored
   // agenda without them (resume, human edit, direct call) is completed here; the session layer logs
   // and records the fallback in meta before this point.
-  const resolvedAgenda = ensureAgendaParticipants(agenda, seats, mandatory, infoMap, seatDisplayName, true).agenda;
+  const resolvedAgenda = ensureAgendaParticipants(
+    agenda,
+    seats,
+    mandatory,
+    infoMap,
+    displayName,
+    true,
+    outputLocale,
+  ).agenda;
   const participantsOf = (i: number): AgendaParticipant[] => resolvedAgenda[i - 1]?.participants ?? [];
   const rosterOf = (i: number): string[] => participantsOf(i).map((p) => p.seat);
   const keysToScrub = [...new Set([...seats, opts.chair, ...Object.keys(COMMITTEE_SEAT_LABEL_KEY)])];
-  const scrub = (text: string): string => scrubSeatKeys(text, keysToScrub);
+  const scrub = (text: string): string => scrubSeatKeys(text, keysToScrub, displayName);
   let failStreak = 0;
   let budgetHit = false;
 
@@ -1509,7 +1568,8 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
         issueIndex: i,
         issueId: agenda[i - 1]?.id,
         attempt,
-        utterance: `(자동 요청) ${seatDisplayName(seat)} — 앞선 발언에서 호명되어 이 안건의 발언권을 요청합니다.`,
+        utterance: "",
+        utteranceRef: committeeProse("turns.request_floor", { seat: displayName(seat) }),
         reason: "mentioned",
       });
       const turnsNow = seatTurns.length + grants;
@@ -1517,19 +1577,20 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
       const decline =
         grants >= MAX_FLOOR_GRANTS ? "floor_limit" : turnsNow + 1 >= issueCap || !budgetLeft ? "turn_cap" : null;
       if (decline) {
-        chairTurn(i, "decline_floor", `${seatDisplayName(seat)}의 발언권 요청을 받아들이지 않습니다 (한도).`, {
+        chairTurn(i, "decline_floor", "", {
+          utteranceRef: committeeProse("turns.decline_floor", { seat: displayName(seat) }),
           addressedTo: seat,
           respondsToTurn: req.id,
           reason: decline,
         });
       } else {
         grants += 1;
-        chairTurn(
-          i,
-          "grant_floor",
-          `${seatDisplayName(seat)}에게 발언권을 줍니다 — 이 안건에서 한 번 발언하고 표결합니다.`,
-          { addressedTo: seat, respondsToTurn: req.id, reason: "floor_granted" },
-        );
+        chairTurn(i, "grant_floor", "", {
+          utteranceRef: committeeProse("turns.grant_floor", { seat: displayName(seat) }),
+          addressedTo: seat,
+          respondsToTurn: req.id,
+          reason: "floor_granted",
+        });
       }
     }
   }
@@ -1552,30 +1613,40 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
       progress("discussion", { issueIndex: i, speakerSeat: next.seat });
       const seatTurnNo = issueTurns.filter((t) => t.speaker === next.seat && t.move !== "request_floor").length;
       const addressable = [...roster, ...guests.filter((g) => !roster.includes(g))];
+      const renderedTurn = renderTurnPrompt({
+        seat: next.seat,
+        topic: opts.topic,
+        agenda: resolvedAgenda,
+        issueIndex: i,
+        live: lv,
+        allowed: next.allowed,
+        answering: next.answering,
+        participants,
+        seats: roster,
+        guests,
+        challenge: next.challenge,
+        guest: next.guest,
+        name: displayName,
+        outputLocale,
+      });
       const req: TurnRequest = {
         kind: "turn",
         agentKey: next.seat,
-        prompt: buildTurnPrompt({
-          seat: next.seat,
-          topic: opts.topic,
-          agenda: resolvedAgenda,
-          issueIndex: i,
-          live: lv,
-          allowed: next.allowed,
-          answering: next.answering,
-          participants,
-          seats: roster,
-          guests,
-          challenge: next.challenge,
-          guest: next.guest,
-        }),
+        prompt: userContent(renderedTurn),
+        rendered: renderedTurn,
+        outputLocale,
         allowedMoves: next.allowed,
         issueIndex: i,
         issueId: issue.id,
         seatTurnNo,
       };
       const res = await callParsed(req, (raw) => {
-        const p = parseTurnOutput(raw, { allowed: next.allowed, seats: addressable, speaker: next.seat });
+        const p = parseTurnOutput(raw, {
+          allowed: next.allowed,
+          seats: addressable,
+          speaker: next.seat,
+          name: displayName,
+        });
         return p.ok ? { ok: true, value: p.turn } : p;
       });
       if (!res.ok) {
@@ -1587,7 +1658,8 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
           issueIndex: i,
           issueId: issue.id,
           attempt,
-          utterance: "(이번 차례의 발언을 받지 못했습니다)",
+          utterance: "",
+          utteranceRef: committeeProse("turns.seat_output_unusable"),
           error: res.error,
         });
         noteFailure();
@@ -1619,14 +1691,14 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
 
   /** Close an issue without a vote because a budget ended the meeting. */
   const closeForBudget = (i: number, started: boolean): void => {
-    chairTurn(
-      i,
-      "close",
-      started
-        ? `안건 ${i}: 발언·시간 한도에 도달해 합의 없이 닫습니다 (${OUTCOME_LABEL.unresolved}).`
-        : `안건 ${i}: 한도에 도달해 논의하지 못했습니다 (${OUTCOME_LABEL.unresolved}).`,
-      { outcome: "unresolved", reason: "budget" },
-    );
+    chairTurn(i, "close", "", {
+      utteranceRef: committeeProse(started ? "turns.close_budget_started" : "turns.close_budget_skipped", {
+        index: i,
+        outcome: outcomeLabel(outputLocale, "unresolved"),
+      }),
+      outcome: "unresolved",
+      reason: "budget",
+    });
   };
 
   async function consensusAndVotes(i: number): Promise<void> {
@@ -1641,17 +1713,22 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
     const guests = grantedOf(here).filter((g) => !roster.includes(g));
     const voters = [...roster, ...guests];
     const nonParticipants = seats.filter((s) => !voters.includes(s));
+    const renderedConsensus = renderConsensusPrompt({
+      chair: opts.chair,
+      topic: opts.topic,
+      agenda: resolvedAgenda,
+      issueIndex: i,
+      live: lv,
+      name: displayName,
+      outputLocale,
+    });
     const cres = await callParsed(
       {
         kind: "consensus",
         agentKey: opts.chair,
-        prompt: buildConsensusPrompt({
-          chair: opts.chair,
-          topic: opts.topic,
-          agenda: resolvedAgenda,
-          issueIndex: i,
-          live: lv,
-        }),
+        prompt: userContent(renderedConsensus),
+        rendered: renderedConsensus,
+        outputLocale,
         allowedMoves: ["propose_consensus"],
         issueIndex: i,
         issueId: issue.id,
@@ -1663,9 +1740,16 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
       },
     );
     if (!cres.ok) {
-      chairTurn(i, "propose_consensus", "(합의안을 정리하지 못했습니다)", { error: cres.error });
+      chairTurn(i, "propose_consensus", "", {
+        utteranceRef: committeeProse("turns.propose_consensus_failed"),
+        error: cres.error,
+      });
       noteFailure();
-      chairTurn(i, "close", `안건 ${i}: 합의안이 없어 닫습니다 (${OUTCOME_LABEL.unresolved}).`, {
+      chairTurn(i, "close", "", {
+        utteranceRef: committeeProse("turns.close_consensus_failed", {
+          index: i,
+          outcome: outcomeLabel(outputLocale, "unresolved"),
+        }),
         outcome: "unresolved",
         reason: "consensus_failed",
         nonParticipants,
@@ -1682,28 +1766,33 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
     const votes = { accept: 0, reserve: 0, abstain: 0 };
     for (const seat of voters) {
       progress("consensus", { issueIndex: i, speakerSeat: seat });
+      const renderedVote = renderVotePrompt({
+        seat,
+        topic: opts.topic,
+        agenda: resolvedAgenda,
+        issueIndex: i,
+        live: live(),
+        proposal,
+        participants,
+        seats: roster,
+        guests,
+        name: displayName,
+        outputLocale,
+      });
       const vres = await callParsed(
         {
           kind: "vote",
           agentKey: seat,
-          prompt: buildVotePrompt({
-            seat,
-            topic: opts.topic,
-            agenda: resolvedAgenda,
-            issueIndex: i,
-            live: live(),
-            proposal,
-            participants,
-            seats: roster,
-            guests,
-          }),
+          prompt: userContent(renderedVote),
+          rendered: renderedVote,
+          outputLocale,
           allowedMoves: VOTE_MOVES,
           issueIndex: i,
           issueId: issue.id,
           seatTurnNo: 0,
         },
         (raw) => {
-          const p = parseTurnOutput(raw, { allowed: VOTE_MOVES, seats: voters, speaker: seat });
+          const p = parseTurnOutput(raw, { allowed: VOTE_MOVES, seats: voters, speaker: seat, name: displayName });
           return p.ok ? { ok: true, value: p.turn } : p;
         },
       );
@@ -1716,7 +1805,8 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
           issueIndex: i,
           issueId: issue.id,
           attempt,
-          utterance: "(표결 응답을 받지 못했습니다)",
+          utterance: "",
+          utteranceRef: committeeProse("turns.vote_output_unusable"),
           error: vres.error,
         });
         noteFailure();
@@ -1742,12 +1832,24 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
       });
     }
     const outcome = classifyConsensus(votes, voters.length);
-    chairTurn(
-      i,
-      "close",
-      `안건 ${i} 마침 — ${OUTCOME_LABEL[outcome]} (동의 ${votes.accept}, 유보 ${votes.reserve}${votes.abstain > 0 ? `, 응답 없음 ${votes.abstain}` : ""}${nonParticipants.length > 0 ? `, 불참 ${nonParticipants.length}` : ""}).`,
-      { outcome, votes: { ...votes, not_participating: nonParticipants.length }, nonParticipants },
-    );
+    const extras = [
+      votes.abstain > 0 ? committeeText(outputLocale, "turns.close_abstain_part", { count: votes.abstain }) : "",
+      nonParticipants.length > 0
+        ? committeeText(outputLocale, "turns.close_absent_part", { count: nonParticipants.length })
+        : "",
+    ].join("");
+    chairTurn(i, "close", "", {
+      utteranceRef: committeeProse("turns.close", {
+        index: i,
+        outcome: outcomeLabel(outputLocale, outcome),
+        accept: votes.accept,
+        reserve: votes.reserve,
+        extras,
+      }),
+      outcome,
+      votes: { ...votes, not_participating: nonParticipants.length },
+      nonParticipants,
+    });
   }
 
   try {
@@ -1756,14 +1858,13 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
       const all = load();
       const firstOpen = agenda.findIndex((_, idx) => !isIssueClosed(all, idx + 1)) + 1; // 0 = every issue closed
       const from = opts.resumedFromIssueIndex ?? (firstOpen > 0 ? firstOpen : agenda.length);
-      chairTurn(
-        from,
-        "resume",
-        firstOpen === 0 && opts.resumedFromIssueIndex === undefined
-          ? `회의 재개 — ${attempt}차 시도, 마무리 단계부터`
-          : `회의 재개 — ${attempt}차 시도, 안건 ${from}부터`,
-        { reason: "resume" },
-      );
+      chairTurn(from, "resume", "", {
+        utteranceRef:
+          firstOpen === 0 && opts.resumedFromIssueIndex === undefined
+            ? committeeProse("turns.resume_all", { attempt })
+            : committeeProse("turns.resume_issue", { attempt, issue: from }),
+        reason: "resume",
+      });
     }
 
     for (let i = 1; i <= agenda.length; i++) {
@@ -1777,7 +1878,10 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
       const issue = agenda[i - 1];
       if (!rows.some((r) => r.role === "chair" && r.move === "open")) {
         progress("discussion", { issueIndex: i });
-        chairTurn(i, "open", `안건 ${i}/${agenda.length} — ${issue.title}`, { participants: rosterOf(i) });
+        chairTurn(i, "open", "", {
+          utteranceRef: committeeProse("turns.open", { index: i, count: agenda.length, title: issue.title }),
+          participants: rosterOf(i),
+        });
         rows = live().filter((r) => r.issueIndex === i);
       }
       const call = rows.find((r) => r.role === "chair" && r.move === "call");
@@ -1798,14 +1902,15 @@ export async function runTurnMeeting(entity: EntityRef, opts: RunTurnMeetingOpts
               issueId: issue.id,
               forSeat: seat,
               reason: "human_wait_cap",
+              outputLocale,
             });
           } else {
-            const called = chairTurn(
-              i,
-              "call",
-              `사람 위원 발언 요청 — ${Math.round(budgets.humanWaitPerTurnMs / 60_000)}분 안에 응답이 없으면 넘어갑니다.`,
-              { addressedTo: seat },
-            );
+            const called = chairTurn(i, "call", "", {
+              utteranceRef: committeeProse("turns.call_human", {
+                minutes: Math.round(budgets.humanWaitPerTurnMs / 60_000),
+              }),
+              addressedTo: seat,
+            });
             const nowMs = clock();
             const awaiting: MeetingAwaiting = {
               seat,
@@ -1948,6 +2053,19 @@ export function finalStances(live: readonly TurnRecord[]): SynthesisPositionInpu
   return [...latest.values()];
 }
 
+/** Render a stored turn position text at read time: deterministic turns store
+ * a JSON-encoded ProseRef (code + params) before the position-meta tail, so
+ * the prefix is translated in the requested locale while the verbatim text of
+ * model/human turns passes through unchanged. */
+export function renderStoredTurnText(positionMd: string, locale: Locale = defaultLocale): string {
+  const tailIdx = positionMd.indexOf("<!--position-meta:");
+  const body = (tailIdx >= 0 ? positionMd.slice(0, tailIdx) : positionMd).trim();
+  const ref = parseStoredProseRef(body);
+  if (!ref) return positionMd;
+  const rendered = translateProseValue(ref, locale);
+  return tailIdx >= 0 ? `${rendered}\n${positionMd.slice(tailIdx)}` : rendered;
+}
+
 // ── Read model (API) ───────────────────────────────────────────────────────
 
 /** One turn as the list / GET endpoints expose it (design §4.7; the frontend contract). */
@@ -1990,14 +2108,16 @@ export interface TurnView {
   forSeat: string | null;
   /** Set on a pass stored because the seat's output was unusable twice. */
   error: string | null;
-  /** The utterance, position-meta tail stripped. */
+  /** The utterance, position-meta tail stripped (rendered in the requested locale). */
   utteranceMd: string;
+  /** Deterministic prose code when the utterance was written as code + params. */
+  utteranceRef?: ProseRef | null;
   /** A turn of a stopped sitting whose issue was re-run: kept, but not part of the live transcript. */
   abandoned: boolean;
   createdAt: string;
 }
 
-export function toTurnView(r: TurnRecord, abandoned: boolean): TurnView {
+export function toTurnView(r: TurnRecord, abandoned: boolean, locale: Locale = defaultLocale): TurnView {
   return {
     turnId: r.id,
     seq: r.seq,
@@ -2024,14 +2144,19 @@ export function toTurnView(r: TurnRecord, abandoned: boolean): TurnView {
     reason: r.reason ?? null,
     forSeat: r.forSeat ?? null,
     error: r.error ?? null,
-    utteranceMd: r.utterance,
+    utteranceMd: turnUtterance(r, locale),
+    ...(r.utteranceRef ? { utteranceRef: r.utteranceRef } : {}),
     abandoned,
     createdAt: r.createdAt,
   };
 }
 
 /** Views of all turns in seq order, abandoned ones flagged relative to `currentAttempt`. */
-export function turnViews(records: readonly TurnRecord[], currentAttempt: number): TurnView[] {
+export function turnViews(
+  records: readonly TurnRecord[],
+  currentAttempt: number,
+  locale: Locale = defaultLocale,
+): TurnView[] {
   const closed = closedKeys(records as TurnRecord[]);
-  return records.map((r) => toTurnView(r, isAbandoned(r, currentAttempt, closed)));
+  return records.map((r) => toTurnView(r, isAbandoned(r, currentAttempt, closed), locale));
 }

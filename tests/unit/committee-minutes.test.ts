@@ -570,8 +570,10 @@ describe("minutes pass topic + degraded count (design §8.4/§8.6, amendment 202
     const { runChairMinutes } = await import("../../app/web-next/lib/committee-chair.ts");
     const topic = "route_decision 심의 (진행 pre_fs)";
     const out = await runChairMinutes({ topic, agenda: AGENDA, rows: ROWS, seats: SEATS });
-    expect(lastMaterial.startsWith(`## 심의 안건\n${topic}\n\n## 안건 쟁점 (의장 제안)`)).toBe(true);
-    expect(lastMaterial.indexOf("## 심의 안건")).toBeLessThan(lastMaterial.indexOf("## 안건 쟁점"));
+    expect(lastMaterial.startsWith(`## Review topic\n${topic}\n\n## Agenda issues (chair proposal)`)).toBe(true);
+    expect(lastMaterial.indexOf("## Review topic")).toBeLessThan(
+      lastMaterial.indexOf("## Agenda issues (chair proposal)"),
+    );
     expect(out.fallback).toBe(false);
     expect(out.model).toBe("test-model");
     expect(out.promptVersion).toBe("committee.minutes@2");
