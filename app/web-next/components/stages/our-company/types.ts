@@ -118,6 +118,16 @@ export interface Profile {
   ragCapRecommendation?: { grade: "green" | "amber" | "red"; rationale: string };
   stepSummaries?: Array<{ step: number; title: string; summary: string; source: string }>;
   schemaVersion?: number;
+  /** Read-path locale overlay metadata (ADR-0230 §7.5). */
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
+  /** Legacy pre-localized-write artifact notice (design §8). */
+  _legacyProse?: { legacy?: boolean; fields?: string[]; language?: string | null } | null;
 }
 export interface GroupDetail {
   group: { id: string; name: string; created_at: string };

@@ -11,7 +11,9 @@ import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { completeDetailed, isLlmConfigured } from "../../../../../../lib/llm.ts";
 import { route } from "../../../../../../lib/route.ts";
 import { normalizeGapRows, type CapabilityGapRow } from "../../../../../../lib/capability-gap.ts";
-import { promptAgent, systemMessage } from "../../../../../../lib/prompts.ts";
+import { promptAgent, renderPrompt } from "../../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { stageText } from "../../../../../../lib/stage-prose.ts";
 import { capabilityRegisterLead } from "../../../../../../lib/capability-register-lead.ts";
 import { SEARCH_ROW_CAP, type DraftMark } from "../../../../../../lib/capability-gap-necessity-draft.ts";
 import type { LlmCall } from "../../../../../../lib/llm-json.ts";
@@ -49,6 +51,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   }
   const { id } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, auth.auth, { db });
   const opp = db.query("SELECT id, name, market_scope, capability_gap_json FROM opportunity WHERE id = ?").get(id) as
     | { id: string; name: string; market_scope: string | null; capability_gap_json: string | null }
     | undefined;
@@ -79,7 +82,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         rows: current,
         drafts: {},
         source: "synthesis",
-        note: "확인할 행이 없습니다 — 모든 행에 보유 판정·보유 수준·근거가 이미 있습니다.",
+        note: stageText(outputLocale, "s3", "holding.note.no_rows_to_check"),
         counts: { proposed: 0, insufficient: 0, profile: 0, web: 0 },
       },
       200,
@@ -99,7 +102,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   let scopeNote = "";
   if (syn?.target_type === "affiliate" && syn.member_id) scoped = allMembers.filter((m) => m.id === syn.member_id);
   else if (syn?.target_type === "group" && syn.group_id) scoped = allMembers.filter((m) => m.group_id === syn.group_id);
-  else scopeNote = "이 기회에 연결된 그룹·계열사 시너지 분석이 없어 등록된 모든 회사의 프로필을 근거 후보로 썼습니다.";
+  else scopeNote = stageText(outputLocale, "s3", "holding.scope_note.no_synergy");
   const { loadLatestProfile } = await import("../../../../../../lib/company-profile-pipeline.ts");
   const profileLines: string[] = [];
   const profileNames: string[] = [];
@@ -115,7 +118,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     const lines = ev.lines;
     if (ev.citable) verifiedProfileNames.push(m.company_name);
     if (!ev.researched && lines.length > 0) unverifiedProfileNames.push(m.company_name);
-    profileLines.push(...(lines.length > 0 ? lines : [`- ${m.company_name} · 프로필 본문 기록 없음`]));
+    profileLines.push(
+      ...(lines.length > 0
+        ? lines
+        : [stageText(outputLocale, "s3", "holding.profile_line.no_body", { company: m.company_name })]),
+    );
     const disclosure = disclosureEvidenceLines(
       m.company_name,
       loadDisclosureItems(db, m.dart_corp_code ?? prof.dartCorpCode ?? null, prof),
@@ -134,7 +141,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const extraNames: string[] = [];
   for (const m of extraCandidates) if (addMember(m)) extraNames.push(m.company_name);
   const groupScope = includeGroup
-    ? { requested: true, extraNames, note: groupScopeNote(extraNames, extraCandidates.length) }
+    ? { requested: true, extraNames, note: groupScopeNote(extraNames, extraCandidates.length, outputLocale) }
     : undefined;
   // The opportunity's own S2/S3 context (background only, never evidence of holding).
   let synergyAreasText = "";
@@ -151,7 +158,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       synergyAreasText = (p.marketLinkage?.synergyAreas ?? [])
         .filter((a) => a.area)
         .slice(0, 8)
-        .map((a) => `${a.area} — 기회: ${a.opportunity ?? "—"} · 위험: ${a.risk ?? "—"}`)
+        .map((a) => `${a.area} — opportunity: ${a.opportunity ?? "—"} · risk: ${a.risk ?? "—"}`)
         .join("\n");
     }
   } catch {
@@ -159,10 +166,17 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   }
   const contextLines = opportunityContextLines(opp.market_scope, synergyAreasText);
 
+  const moreProfiles =
+    profileNames.length > 3
+      ? stageText(outputLocale, "s3", "holding.profile_more", { count: profileNames.length - 3 })
+      : "";
   const profileScope =
     profileNames.length > 0
-      ? `사용한 프로필 ${profileNames.length}곳(${profileNames.slice(0, 3).join(", ")}${profileNames.length > 3 ? " 외" : ""})`
-      : `프로필이 있는 회사 0곳(등록 회사 ${scoped.length}곳 중)`;
+      ? stageText(outputLocale, "s3", "holding.profile_scope.used", {
+          count: profileNames.length,
+          names: `${profileNames.slice(0, 3).join(", ")}${moreProfiles}`,
+        })
+      : stageText(outputLocale, "s3", "holding.profile_scope.none", { total: scoped.length });
   const search = await gatherHoldingSources(
     targets,
     profileNames.length > 0 ? profileNames : scoped.map((m) => m.company_name),
@@ -181,16 +195,25 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     try {
       const r = await completeDetailed(messages, {
         maxTokens,
-        agent: promptAgent("s3.capability_gap_draft", { key: capabilityRegisterLead(db, id) }),
+        agent: promptAgent("s3.capability_holding_check", {
+          key: capabilityRegisterLead(db, id),
+          detail: { outputLocale },
+        }),
       });
       return { ok: true, text: r.text, finishReason: r.finishReason };
     } catch (err) {
       return { ok: false, text: "", reason: err instanceof Error ? err.message.slice(0, 80) : "call_failed" };
     }
   };
+  const holdingAgentKey = capabilityRegisterLead(db, id);
+  const holdingRendered = renderPrompt("s3.capability_holding_check", {
+    outputLocale,
+    agentKey: holdingAgentKey,
+  });
   const { rows, drafts, source, note, counts, unevaluatedReasons } = isLlmConfigured()
     ? await runHoldingCheck({
-        system: systemMessage("s3.capability_gap_draft"),
+        outputLocale,
+        system: holdingRendered.messages[0],
         oppName: opp.name,
         marketScope: opp.market_scope,
         current,
@@ -215,7 +238,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         source: "synthesis" as const,
         unevaluatedReasons: {} as Record<string, string>,
         counts: { proposed: 0, insufficient: 0, profile: 0, disclosure: 0, web: 0 } as HoldingCounts,
-        note: "LLM 미구성 — 결정론 폴백은 보유 판정·보유 수준을 만들지 않습니다. 사람이 프로필을 확인해 판정하세요.",
+        note: stageText(outputLocale, "s3", "holding.note.unconfigured"),
       };
   return ok(
     {

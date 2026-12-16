@@ -386,16 +386,16 @@ describe("locale compare mode (default ko vs en)", () => {
 // ── template override + user_template variant ────────────────────────────────
 describe("user_template variant selection and templateOverride", () => {
   test("selects a user_template as a variant of its parent and overrides its template text", async () => {
-    const variantKey = "s2.discover.test_variant";
+    const variantKey = "s3.synergy_ic.test_variant";
     const variantTemplate = "Variant template: {{topic}}";
     const templates = TEMPLATES as unknown as Record<string, unknown>;
     const catalog = PM_CATALOG as unknown as Record<string, Record<string, unknown>>;
-    const parentCatalog = catalog["s2.discover"];
+    const parentCatalog = catalog["s3.synergy_ic"];
     const baseEntry = (parentCatalog ?? {}) as Record<string, unknown>;
     templates[variantKey] = {
       key: variantKey,
       kind: "user_template",
-      parent: "s2.discover",
+      parent: "s3.synergy_ic",
       template: variantTemplate,
       params: [{ name: "topic", type: "string", required: true }],
     };
@@ -410,7 +410,7 @@ describe("user_template variant selection and templateOverride", () => {
       expect(created.ok).toBe(true);
       if (!created.ok) return;
       expect(created.session.base_template).toBe(variantTemplate);
-      expect(created.session.purpose).toBe(PROMPTS["s2.discover"].purpose);
+      expect(created.session.purpose).toBe(PROMPTS["s3.synergy_ic"].purpose);
       configure("openai");
       mockReplies([openaiText("BASE"), openaiText("OVERRIDE")]);
       const r = await executeDryRun(created.session.id, { user: "CUSTOM INPUT" });

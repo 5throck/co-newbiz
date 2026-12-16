@@ -157,7 +157,7 @@ describe("A. requirement proposal evidence base (routes, no LLM)", () => {
     });
     expect(blocks[0].kind).toBe("s2_sketch");
     expect(blocks[0].names).toEqual(["시험 설비", "조립"]);
-    expect(blocks[0].text).toContain("핵심 자원: 시험 설비");
+    expect(blocks[0].text).toContain("Key resources: 시험 설비");
   });
   test("requiredNote wording: shared label first, never duplicated", () => {
     expect(rq.sourcedRequiredNote("s2_sketch", "스택 필요")).toBe("S2 스케치에서 도출 — 스택 필요");
@@ -230,8 +230,8 @@ describe("A. requirement proposal with a fake LLM", () => {
     expect(out.rows[0].requiredNote).toBe("S2 스케치에서 도출 — 스케치 항목");
     expect(out.rows[1].requiredNote).toBe("S1 요인에서 도출 — 요인 인증");
     expect(out.rows[0].necessity).toBe("essential");
-    expect(prompts[0]).toContain("[S2 비즈니스 모델 스케치]");
-    expect(prompts[0]).toContain("[S1 요인·기회 정보]");
+    expect(prompts[0]).toContain("[S2 business model sketch]");
+    expect(prompts[0]).toContain("[S1 factors and opportunity information]");
     expect(prompts[0]).toContain("s2_sketch|s1_factors");
     expect(out.answered).toBe(true);
   });
@@ -468,7 +468,7 @@ describe("B2. 미판정 reasons", () => {
     expect(none.note).not.toContain("다른 계열사 프로필을 포함하거나");
     expect(none.note).toContain("그룹 내 다른 계열사 근거 포함: B사");
   });
-  test("prompt asks for basis.reason (<=120 chars, Korean) on unevaluated rows", () => {
+  test("prompt asks for basis.reason (<=120 chars) on unevaluated rows", () => {
     const p = hc.buildHoldingPrompt({
       oppName: "o",
       marketScope: null,
@@ -477,7 +477,7 @@ describe("B2. 미판정 reasons", () => {
       search,
     });
     expect(p).toContain("basis.reason");
-    expect(p).toContain("120자");
+    expect(p).toContain("within 120 characters");
     expect(p).toContain('"reason"');
   });
   test("UI: reason on the 보유 판정 cell as title + aria-describedby + visible text, transient state only", () => {
@@ -536,12 +536,12 @@ describe("B3. optional same-group scope", () => {
       search: s,
       extraCompanyNames: ["나", "다"],
     });
-    expect(p).toContain("[참고 범위]");
+    expect(p).toContain("[Reference scope]");
     expect(p).toContain("나, 다");
-    expect(p).toContain("evidence 본문에 회사명을 반드시 적고");
+    expect(p).toContain("name the company in the evidence text");
     expect(
       hc.buildHoldingPrompt({ oppName: "o", marketScope: null, rows: [row], profileLines: [], search: s }),
-    ).not.toContain("[참고 범위]");
+    ).not.toContain("[Reference scope]");
   });
   test("route reads includeGroupMembers === true only (default off)", () => {
     const src = readFileSync(
@@ -583,12 +583,16 @@ describe("B4. profile verification state", () => {
     const ev = hx.profileEvidence("A사", profile());
     expect(ev.researched).toBe(false);
     expect(ev.citable).toBe(false);
-    expect(ev.lines[0]).toContain("외부 검색 근거 없이 생성되어 미검증");
-    expect(ev.lines.find((l: string) => l.includes("강점"))).toContain("[미검증 — LLM 추정]");
-    expect(ev.lines.find((l: string) => l.includes("사업 평가"))).toContain("[미검증 — 검색 근거 없이 생성]");
-    expect(ev.lines.find((l: string) => l.includes("분석 단계 DART"))).toContain("[검증됨 — 공시·결정론]");
+    expect(ev.lines[0]).toContain("without external search evidence and is unverified");
+    expect(ev.lines.find((l: string) => l.includes("Strengths"))).toContain("[unverified — LLM estimate]");
+    expect(ev.lines.find((l: string) => l.includes("Business assessment"))).toContain(
+      "[unverified — generated without search evidence]",
+    );
+    expect(ev.lines.find((l: string) => l.includes("Analysis step DART"))).toContain(
+      "[verified — disclosure/deterministic]",
+    );
   });
-  test("a confirmed ledger item is [검증됨] and citable; research-backed fields without a ledger entry are citable", () => {
+  test("a confirmed ledger item is [verified] and citable; research-backed fields without a ledger entry are citable", () => {
     const ev = hx.profileEvidence(
       "A사",
       profile({
@@ -596,15 +600,15 @@ describe("B4. profile verification state", () => {
         verificationLedger: [{ item: "강점: 검증된 강점", status: "confirmed", evidence: "공시" }],
       }),
     );
-    expect(ev.lines.find((l: string) => l.includes("강점"))).toContain("[검증됨]");
+    expect(ev.lines.find((l: string) => l.includes("Strengths"))).toContain("[verified]");
     expect(ev.citable).toBe(true);
     const researched = hx.profileEvidence(
       "A사",
       profile({ dataSources: { dart: true, dartYear: "2025", webResearchCount: 3 } }),
     );
     expect(researched.researched).toBe(true);
-    expect(researched.lines.find((l: string) => l.includes("사업 평가"))).toContain("[검색 근거 기반");
-    expect(researched.lines.find((l: string) => l.includes("강점"))).toContain("[미검증 — LLM 추정]"); // ledger still wins
+    expect(researched.lines.find((l: string) => l.includes("Business assessment"))).toContain("[backed by research");
+    expect(researched.lines.find((l: string) => l.includes("Strengths"))).toContain("[unverified — LLM estimate]"); // ledger still wins
     expect(researched.citable).toBe(true);
     expect(researched.lines.some((l: string) => l.includes("안내:"))).toBe(false);
   });
@@ -650,7 +654,7 @@ describe("B4. profile verification state", () => {
       marketScope: null,
       current: rows,
       targets: rows,
-      profileLines: ["- A사 · 강점 [미검증 — LLM 추정]: x"],
+      profileLines: ["- A사 · 강점 [unverified — LLM estimate]: x"],
       profileNames: ["A사"],
       verifiedProfileNames: [],
       unverifiedProfileNames: ["A사"],
@@ -668,7 +672,7 @@ describe("B4. profile verification state", () => {
     );
     expect(out.note).not.toContain("역량 관련 정보가 없습니다");
   });
-  test("prompt tells the LLM not to cite [미검증] profile lines", () => {
+  test("prompt tells the LLM not to cite [unverified] profile lines", () => {
     const row = cg.normalizeGapRows([{ id: "r1", capability: "역량" }])[0];
     const p = hc.buildHoldingPrompt({
       oppName: "o",
@@ -677,7 +681,7 @@ describe("B4. profile verification state", () => {
       profileLines: [],
       search: { sources: [], perRow: {}, queries: 0, failureNote: null, skippedRows: 0 },
     });
-    expect(p).toContain("[미검증…] 표시가 붙은 줄은 LLM 추정");
+    expect(p).toContain("Profile lines marked [unverified...] are LLM estimates");
   });
 });
 

@@ -4,6 +4,7 @@ import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { parseProfileEvidenceBody } from "../../../../../lib/profile-evidence-input.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { resolveCompanySubject, startCompanyProfilePipeline } from "../../../../../lib/company-profile-pipeline.ts";
 import { insertTargetEvidence, targetIdsForCompany } from "../../../../../lib/brownfield-targets.ts";
@@ -18,6 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ com
   if (denied) return denied;
   const { companyId } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, ctx, { db });
   const company = db.query("SELECT id, name_ko FROM md_company WHERE id = ?").get(companyId) as {
     id: string;
     name_ko: string;
@@ -36,6 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ com
   startCompanyProfilePipeline(db, resolveCompanySubject(db, companyId), ctx.userId, {
     sourceUrls: evidence.sourceUrls,
     companyNote: evidence.companyNote,
+    outputLocale,
   });
   // 재분석 시점 근거 — 이 회사에 연결된 brownfield 후보 전체의 타임라인에
   // 적립한다(사용자 결정, 2026-09-16: 등록·재분석 시 정보를 구조적으로 보존).

@@ -10,10 +10,11 @@ import { ColGroup } from "../../ui.tsx";
 import { SynergyScoreEvidence } from "./SynergyScoreEvidence.tsx";
 import { shortlistColPct } from "./constants.ts";
 import { useTranslations } from "next-intl";
+import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
 
 /** ADR-0182 — 프로파일 요약은 탭이 아니라 관계도 아래 상시 컨텍스트.
  *  상세 재무·강/약점은 /our-company 담당(ADR-0094)이므로 요약+딥링크만 남긴다. */
-export function SynergyProfileContext({ p }: { p: SynergyPayload }) {const t = useTranslations("stages.s3.synergyTabs"); const tc = useTranslations("common");
+export function SynergyProfileContext({ p }: { p: SynergyPayload }) {const t = useTranslations("stages.s3.synergyTabs"); const tc = useTranslations("common"); const trRoot = useTranslations();
   return (
     <div className="sizing-grade-card mb-3">
       <div className="flex flex-wrap items-center gap-2 mb-1">
@@ -31,7 +32,7 @@ export function SynergyProfileContext({ p }: { p: SynergyPayload }) {const t = u
         )}
       </div>
       {p.businessAssessment && (
-        <p className="mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ whiteSpace: "pre-line" }}>{p.businessAssessment}</p>
+        <p className="mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ whiteSpace: "pre-line" }}>{renderProseValue(p.businessAssessment, proseT(trRoot))}</p>
       )}
     </div>
   );
@@ -221,7 +222,7 @@ export function SynergyScoreEvaluationTab({ ctx, p }: { ctx: SynergyResultState;
   );
 }
 
-export function SynergyShortlistTab({ ctx, p }: { ctx: SynergyResultState; p: SynergyPayload }) {const t = useTranslations("stages.s3.synergyTabs"); const tc = useTranslations("common");
+export function SynergyShortlistTab({ ctx, p }: { ctx: SynergyResultState; p: SynergyPayload }) {const t = useTranslations("stages.s3.synergyTabs"); const tc = useTranslations("common"); const trRoot = useTranslations();
   const { tab, canCurate, editingArea, editForm, setEditForm, editSaving, setEditingArea, saveShortlistItem, editError, showShortlistForm, setShowShortlistForm, shortlistForm, setShortlistForm, opportunityId } = ctx;
   return (
     <>{tab === "shortlist" && (
@@ -256,7 +257,7 @@ export function SynergyShortlistTab({ ctx, p }: { ctx: SynergyResultState; p: Sy
                         ) : (
                           <>
                             <td><span className={`status-chip ${s.verdict.includes("Short") ? "status-green" : "status-not-started"}`}>{s.verdict.includes("Short") ? tc("shortlist") : s.verdict}</span></td>
-                            <td className="text-[length:var(--fs-body)] cell-truncate" title={s.reason}>{s.reason}</td>
+                            <td className="text-[length:var(--fs-body)] cell-truncate" title={renderProseValue(s.reason, proseT(trRoot))}>{renderProseValue(s.reason, proseT(trRoot))}</td>
                           </>
                         )}
                         <td>

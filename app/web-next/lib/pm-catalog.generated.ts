@@ -53,7 +53,7 @@ export const CATALOG_VERSION = "1.1.0";
 export const SPEC_VERSION = "2.23.0";
 /** SSOT 원문 해시(앞 16자) — 드리프트 원인 규명용. */
 export const CATALOG_SOURCES = {
-  "promptsJson": "c0e67fd498d4384b",
+  "promptsJson": "4908dfe08afd7097",
   "flowSpecYaml": "a75ae3a0fab05f86",
   "agentRoster": "ca52ae0fb7e729ce"
 };
@@ -215,6 +215,17 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
   },
   "s3.synergy_synergy": {
     "promptKey": "s3.synergy_synergy",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "synergy-analysis",
+    "stageId": "S3",
+    "purpose": "시너지 산출 — 정량·정성 시너지 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.synergy_synergy.base": {
+    "promptKey": "s3.synergy_synergy.base",
     "agentKey": "market-intelligence-agent",
     "activityId": "synergy-analysis",
     "stageId": "S3",
@@ -442,6 +453,158 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
     "activityId": "our-company-profile",
     "stageId": "S3",
     "purpose": "S3 경쟁사 웹검색 재제안 (ADR-0142 후속)",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s2.entry_market_draft.draft": {
+    "promptKey": "s2.entry_market_draft.draft",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "entry-market-sizing",
+    "stageId": "S2",
+    "purpose": "S2 진입 시장 도출 사슬 AI 배수 추천 초안 (제안 전용, 저장은 사람)",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s2.entry_market_draft.repair": {
+    "promptKey": "s2.entry_market_draft.repair",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "entry-market-sizing",
+    "stageId": "S2",
+    "purpose": "S2 진입 시장 도출 사슬 AI 배수 추천 초안 (제안 전용, 저장은 사람)",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.capability_gap_draft.missing_batch": {
+    "promptKey": "s3.capability_gap_draft.missing_batch",
+    "agentKey": "greenfield-agent",
+    "activityId": "capability-register-greenfield",
+    "stageId": "S3",
+    "purpose": "S3 필요 역량 수준 필요도·필요 수준·보유 판정 초안",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.capability_gap_draft.new_rows": {
+    "promptKey": "s3.capability_gap_draft.new_rows",
+    "agentKey": "greenfield-agent",
+    "activityId": "capability-register-greenfield",
+    "stageId": "S3",
+    "purpose": "S3 필요 역량 수준 필요도·필요 수준·보유 판정 초안",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.synergy_ic.shortlist": {
+    "promptKey": "s3.synergy_ic.shortlist",
+    "agentKey": "risk-officer",
+    "activityId": "synergy-red-team",
+    "stageId": "S3",
+    "purpose": "시너지 종합 — IC 관점 검토",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.synergy_ic.score_adjustment": {
+    "promptKey": "s3.synergy_ic.score_adjustment",
+    "agentKey": "risk-officer",
+    "activityId": "synergy-red-team",
+    "stageId": "S3",
+    "purpose": "시너지 종합 — IC 관점 검토",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.synergy_ic.capability_derivation": {
+    "promptKey": "s3.synergy_ic.capability_derivation",
+    "agentKey": "risk-officer",
+    "activityId": "synergy-red-team",
+    "stageId": "S3",
+    "purpose": "시너지 종합 — IC 관점 검토",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.synergy_synergy.ai_areas": {
+    "promptKey": "s3.synergy_synergy.ai_areas",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "synergy-analysis",
+    "stageId": "S3",
+    "purpose": "시너지 산출 — 정량·정성 시너지 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s5.capability_judgement_draft.template": {
+    "promptKey": "s5.capability_judgement_draft.template",
+    "agentKey": "greenfield-agent",
+    "activityId": "capability-assessment",
+    "stageId": "S5",
+    "purpose": "S5 필요 역량 달성 가능성 판정 입력 제안 (해소 방식·기대 수준·비용·기간·달성 가능성·분류·근거)",
+    "trackScope": [
+      "greenfield"
+    ]
+  },
+  "s5.entry_strategy_draft.template": {
+    "promptKey": "s5.entry_strategy_draft.template",
+    "agentKey": "greenfield-agent",
+    "activityId": "entry-strategy",
+    "stageId": "S5",
+    "purpose": "S5 진출전략 제안 (진출 방식 선택·선택 근거·검토한 대안)",
+    "trackScope": [
+      "greenfield"
+    ]
+  },
+  "company_profile.competitor_web_search.live": {
+    "promptKey": "company_profile.competitor_web_search.live",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "our-company-profile",
+    "stageId": "S3",
+    "purpose": "S3 경쟁사 웹검색 재제안 (ADR-0142 후속)",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "company_profile.competitor_web_search.knowledge": {
+    "promptKey": "company_profile.competitor_web_search.knowledge",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "our-company-profile",
+    "stageId": "S3",
+    "purpose": "S3 경쟁사 웹검색 재제안 (ADR-0142 후속)",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.synergy_fa_summary": {
+    "promptKey": "s3.synergy_fa_summary",
+    "agentKey": "financial-analyst",
+    "activityId": "synergy-analysis",
+    "stageId": "S3",
+    "purpose": "시너지 재무·사업 분석 요약",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.capability_holding_check": {
+    "promptKey": "s3.capability_holding_check",
+    "agentKey": "greenfield-agent",
+    "activityId": "capability-register-greenfield",
+    "stageId": "S3",
+    "purpose": "S3 보유 판정 확인 — 근거 인용 기반 보유 판정·보유 수준 초안",
     "trackScope": [
       "greenfield",
       "brownfield"
@@ -885,6 +1048,11 @@ export const DUAL_ASSIGNMENTS: DualAssignment[] = [
     "promptKey": "s3.synergy_fa",
     "activity": "S3.synergy-analysis",
     "rationale": "Sanctioned dual assignment (owner decision D6' 2026-10-28, amends ADR-0187 D6; DEC-20261028-03): financial-analyst supports the market-intelligence-agent-led synergy-analysis activity by quantifying each synergy line against the assumption register (greenfield-screening step 1.55, brownfield-screening step 2.55); the activity lead is unchanged."
+  },
+  {
+    "promptKey": "s3.synergy_fa_summary",
+    "activity": "S3.synergy-analysis",
+    "rationale": "Same sanctioned dual assignment as s3.synergy_fa (owner decision D6' 2026-10-28; DEC-20261028-03): the financial-analyst summarizes its own financial/business analysis for the synergy step summary while the market-intelligence-agent remains the activity lead."
   },
   {
     "promptKey": "s11.integrated_insight",

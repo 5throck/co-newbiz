@@ -13,17 +13,29 @@
 import type { Database } from "bun:sqlite";
 import { ulid } from "../../../db/lib/ulid.ts";
 import { completeOrFallback, isLlmConfigured } from "./llm.ts";
-import { systemMessage, promptAgent, type PromptKey } from "./prompts.ts";
+import { renderPrompt, type PromptKey, type TemplateKey } from "./prompts.ts";
 import { readLiveCapabilityCoverage } from "./capability-gap.ts";
+import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
+import { stageProse, stageText } from "./stage-prose.ts";
+import { encodeProseRef } from "./localization/prose.ts";
+import { translateProseValue } from "./localization/server-prose.ts";
+import { insertLocalizedSourceRows } from "./localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "./localization/enqueue.ts";
 import { computeSynergyScore, toCagrFraction } from "./synergy-score.ts";
 import { recordSynergyRecommendation, type SynergyPayload } from "./synergy-pipeline.ts";
 import { resolveS1Reference } from "./s1-reference.ts";
 
-async function askJson(promptKey: PromptKey, user: string, maxTokens = 800): Promise<Record<string, unknown> | null> {
-  const res = await completeOrFallback([systemMessage(promptKey), { role: "user", content: user }], () => "NOT_JSON", {
+async function askJson(
+  promptKey: PromptKey | TemplateKey,
+  params: Record<string, string | number | boolean>,
+  outputLocale: Locale,
+  maxTokens = 800,
+): Promise<Record<string, unknown> | null> {
+  const rendered = renderPrompt(promptKey, { outputLocale, params });
+  const res = await completeOrFallback(rendered.messages, () => "NOT_JSON", {
     temperature: 0.2,
     maxTokens,
-    agent: promptAgent(promptKey),
+    agent: rendered.agent,
   });
   if (res.source !== "llm") return null;
   const text = res.text.replace(/```json|```/g, "");
@@ -47,7 +59,13 @@ export interface RescoreResult {
   factorKeys: string[];
 }
 
-export async function rescoreLatestVersion(db: Database, analysisId: string, userId: string): Promise<RescoreResult> {
+export async function rescoreLatestVersion(
+  db: Database,
+  analysisId: string,
+  userId: string,
+  opts: { outputLocale?: string | null } = {},
+): Promise<RescoreResult> {
+  const outputLocale: Locale = isLocale(opts.outputLocale) ? opts.outputLocale : defaultLocale;
   const row = db
     .query(
       `SELECT sa.id, sa.opportunity_id, sa.member_id, sa.group_id, sa.target_type,
@@ -135,7 +153,7 @@ export async function rescoreLatestVersion(db: Database, analysisId: string, use
     if (prof) {
       profile = {
         industryExposure: prof.industryExposure ?? [],
-        strengths: p.financialStrengths ?? [],
+        strengths: (p.financialStrengths ?? []).map((x) => translateProseValue(x, outputLocale)),
         ratios: prof.financialAnalysis?.ratios ?? [],
       };
     }
@@ -157,7 +175,7 @@ export async function rescoreLatestVersion(db: Database, analysisId: string, use
     if (best) {
       profile = {
         industryExposure: [...exposures],
-        strengths: p.financialStrengths ?? [],
+        strengths: (p.financialStrengths ?? []).map((x) => translateProseValue(x, outputLocale)),
         ratios: best.financialAnalysis?.ratios ?? [],
       };
     }
@@ -181,27 +199,37 @@ export async function rescoreLatestVersion(db: Database, analysisId: string, use
   });
   let score = rule.score;
   let method: "rule-based" | "hybrid" = "rule-based";
-  const considered = rule.factors.filter((f) => f.value !== null).map((f) => f.label);
-  let rationale: string | null =
+  const considered = rule.factors.filter((f) => f.value !== null).map((f) => f.key);
+  let rationale: import("./localization/prose.ts").ProseValue | null =
     rule.score !== null
-      ? `규칙 기반 종합 판단 — 반영 요소: ${considered.join(", ") || "—"}.${rule.missing.length ? ` 미반영: ${rule.missing.join("; ")}.` : ""} (현재 5팩터 체계로 재계산)`
+      ? stageProse("s3", "synergy.rescore.rationale", {
+          factors: considered.join(", ") || "—",
+          missingPart:
+            rule.missing.length > 0
+              ? stageText(outputLocale, "s3", "synergy.rationale.missing_part", { missing: rule.missing.join("; ") })
+              : "",
+        })
       : null;
   let adjustmentDelta = 0;
   let adjustmentReason = "";
   if (oppRow && isLlmConfigured() && rule.score !== null) {
     const areas = (p.marketLinkage?.synergyAreas ?? []).map((a) => a.area).join(", ");
-    const adj = await askJson(
-      "s3.synergy_ic",
-      `규칙 기반 시너지 점수: ${rule.score} (인자: ${JSON.stringify(rule.factors)})\n대상: ${company}, 연결 기회: ${oppRow.name}\n강점: ${(p.financialStrengths ?? []).join(" / ")}\n시너지 영역: ${areas || "없음"}\n\nJSON: {"adjustment": <-10..10 정수>, "reason": "<보정 사유 1~2문장, 정성 근거 명시>"} — 데이터가 부족하면 adjustment 0.`,
-    );
+    const storedStrengths = (p.financialStrengths ?? []).map((x) => (typeof x === "string" ? x : x.code));
+    const context = [
+      `- Rule-based synergy score: ${rule.score} (factors: ${JSON.stringify(rule.factors)})`,
+      `- Target: ${company}, linked opportunity: ${oppRow.name}`,
+      `- Strengths: ${storedStrengths.join(" / ")}`,
+      `- Synergy areas: ${areas || "none"}`,
+    ].join("\n");
+    const adj = await askJson("s3.synergy_ic.score_adjustment", { context }, outputLocale);
     if (adj) {
       const delta = typeof adj.adjustment === "number" ? Math.max(-10, Math.min(10, Math.round(adj.adjustment))) : 0;
       if (delta !== 0) {
         score = Math.max(0, Math.min(100, (rule.score as number) + delta));
         method = "hybrid";
-        rationale = String(adj.reason ?? rationale);
-      } else if (adj.reason) {
-        rationale = String(adj.reason);
+        if (typeof adj.reason === "string" && adj.reason.trim()) rationale = adj.reason;
+      } else if (typeof adj.reason === "string" && adj.reason.trim()) {
+        rationale = adj.reason;
       }
       adjustmentDelta = delta;
       adjustmentReason = String(adj.reason ?? "");
@@ -217,6 +245,7 @@ export async function rescoreLatestVersion(db: Database, analysisId: string, use
       adjustmentDelta !== 0 || adjustmentReason ? { delta: adjustmentDelta, reason: adjustmentReason } : null,
     capabilityCoverage,
     capabilityCoverageNote,
+    meta: { outputLocale },
   };
   const versionNo =
     ((
@@ -224,21 +253,52 @@ export async function rescoreLatestVersion(db: Database, analysisId: string, use
         m: number | null;
       }
     ).m ?? 0) + 1;
-  db.run(
-    `INSERT INTO synergy_version (id, analysis_id, version_no, payload, changelog, created_by, created_at)
-     VALUES (?,?,?,?,?,?,?)`,
-    [
-      ulid(),
-      analysisId,
-      versionNo,
-      JSON.stringify(newPayload),
-      `현재 5팩터 체계로 재계산 (구 저장분 전환) — 규칙 ${rule.score ?? "불가"}${adjustmentDelta !== 0 ? ` · LLM 보정 ${adjustmentDelta > 0 ? "+" : ""}${adjustmentDelta}` : ""}`,
-      userId,
-      new Date().toISOString(),
-    ],
-  );
-  if (score !== null && score !== undefined) {
-    recordSynergyRecommendation(db, oppRow.id, Math.max(0, Math.min(100, Math.round(score))), rationale);
+  const versionId = ulid();
+  const createdAt = new Date().toISOString();
+  const changelogRef = stageProse("s3", "synergy.rescore.changelog", {
+    score: rule.score ?? stageText(outputLocale, "s3", "synergy.score.unavailable"),
+    adjustmentPart:
+      adjustmentDelta !== 0
+        ? stageText(outputLocale, "s3", "synergy.rescore.adjustment_part", {
+            delta: `${adjustmentDelta > 0 ? "+" : ""}${adjustmentDelta}`,
+          })
+        : "",
+  });
+  db.transaction(() => {
+    db.run(
+      `INSERT INTO synergy_version (id, analysis_id, version_no, payload, changelog, created_by, created_at)
+       VALUES (?,?,?,?,?,?,?)`,
+      [versionId, analysisId, versionNo, JSON.stringify(newPayload), encodeProseRef(changelogRef), userId, createdAt],
+    );
+    insertLocalizedSourceRows(db, {
+      entityType: "synergy_version",
+      entityId: versionId,
+      payload: newPayload,
+      locale: outputLocale,
+      createdBy: userId,
+      createdAt,
+    });
+    if (score !== null && score !== undefined) {
+      recordSynergyRecommendation(
+        db,
+        oppRow.id,
+        Math.max(0, Math.min(100, Math.round(score))),
+        rationale ? translateProseValue(rationale, outputLocale) : null,
+      );
+    }
+  })();
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "synergy_version",
+      entityId: versionId,
+      sourceLocale: outputLocale,
+      createdBy: userId,
+    });
+  } catch (err) {
+    console.warn(
+      `[synergy-rescore] eager localization enqueue failed for ${versionId}:`,
+      err instanceof Error ? err.message : String(err),
+    );
   }
   return {
     versionNo,

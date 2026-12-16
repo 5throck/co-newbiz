@@ -206,11 +206,11 @@ describe("case 3: pipeline structural assertions", () => {
     expect(s).toContain("const PROFILE_SEARCH_DEADLINE_MS = 30_000");
     expect(s).toContain("const PROFILE_PLAYWRIGHT_QUERIES = 2");
     expect(s).toContain("webResearchPlaywright: true");
-    expect(s).toContain("Playwright headless 검색으로 근거를 확보했습니다");
+    expect(s).toContain("company_profile.note.playwright_fallback");
   });
   test("step 3 receives the deterministic DART block and the basis normalization is exported", () => {
     const s = psrc();
-    expect(s).toContain("DART 공시 재무(검증된 원데이터");
+    expect(s).toContain("DART financial disclosure (verified raw data");
     expect(s).toContain("normalizeSwotItems");
     expect(s).toContain("basisLedgerEntry");
     expect(s).toContain("재무 기반 — ");
@@ -361,10 +361,12 @@ describe("case 5: DART found + search fully blocked -> split wording, itemBasis,
       expect(p.dataSources.webResearchPlaywright).toBeUndefined();
 
       // D-C: the step-3 prompt actually carried the deterministic block
-      const userPrompt = seen.messages.find((m) => m.role === "user")!.content;
-      expect(userPrompt).toContain("DART 공시 재무(검증된 원데이터 — 이 블록의 수치는 인용 가능)");
-      expect(userPrompt).toContain("매출액(억원): 2021 800, 2022 900, 2023 1000, 2024 900, 2025 1100");
-      expect(userPrompt).toContain("영업이익률");
+      const userPrompt = seen.messages.find((m) => m.role === "user")?.content;
+      expect(userPrompt).toContain(
+        "DART financial disclosure (verified raw data — numbers in this block may be cited)",
+      );
+      expect(userPrompt).toContain("revenue(100M KRW): 2021 800, 2022 900, 2023 1000, 2024 900, 2025 1100");
+      expect(userPrompt).toContain("operating margin");
 
       // AC-5: basis tags normalized index-aligned; text arrays unchanged
       expect(p.itemBasis).toEqual({
@@ -376,14 +378,14 @@ describe("case 5: DART found + search fully blocked -> split wording, itemBasis,
       expect(p.strengths).toEqual(["매출 성장세 지속", "근거 없는 강점"]);
       // note: bun's toMatchObject mutates the received object when an asymmetric matcher is
       // involved — assert status and evidence separately instead.
-      const sLedger = p.verificationLedger!.find((l) => l.item.startsWith("강점: 매출 성장세"));
+      const sLedger = p.verificationLedger?.find((l) => l.item.startsWith("강점: 매출 성장세"));
       expect(sLedger?.status).toBe("needs_judgement");
       expect(sLedger?.evidence).toContain("재무 기반");
       expect(sLedger?.evidence).toContain("DART 재무에서 도출(LLM 추론)");
-      expect(p.verificationLedger!.find((l) => l.item.startsWith("강점: 근거 없는"))!.evidence).toBe(
+      expect(p.verificationLedger?.find((l) => l.item.startsWith("강점: 근거 없는"))?.evidence).toBe(
         "LLM 추정 — 분석가 확인 필요",
       );
-      expect(p.verificationLedger!.find((l) => l.item.startsWith("약점: 부채"))!.evidence).toContain("재무 기반");
+      expect(p.verificationLedger?.find((l) => l.item.startsWith("약점: 부채"))?.evidence).toContain("재무 기반");
 
       // chip label variants per dataSources.dart
       expect(pd.degradedChip(p.degraded!, true).label).toContain("재무는 공시 기반");
@@ -420,7 +422,7 @@ describe("case 5: DART found + search fully blocked -> split wording, itemBasis,
         threats: ["estimate"],
       });
       // the would-be-financial item keeps the PLAIN estimate wording — never a financial-grounding claim
-      expect(p.verificationLedger!.find((l) => l.item.startsWith("강점: 매출 성장세"))?.evidence).toBe(
+      expect(p.verificationLedger?.find((l) => l.item.startsWith("강점: 매출 성장세"))?.evidence).toBe(
         "LLM 추정 — 분석가 확인 필요",
       );
       expect(JSON.stringify(p.verificationLedger)).not.toContain("재무 기반");
@@ -443,7 +445,7 @@ describe("case 6: analyst edit resets the edited indexes' basis to estimate", ()
       });
       const before = profile(mid);
       expect(before.degraded).toStartWith("외부 검색 근거 없음");
-      expect(before.itemBasis!.strengths).toEqual(["financial", "estimate"]);
+      expect(before.itemBasis?.strengths).toEqual(["financial", "estimate"]);
 
       const res = edit.applyFieldOverrides(db, { kind: "member", id: mid }, "alice", {
         strengths: ["매출 성장세 지속", "분석가가 수정한 강점"],
@@ -452,9 +454,9 @@ describe("case 6: analyst edit resets the edited indexes' basis to estimate", ()
       expect(res.fields).toEqual(["strengths"]);
       const p = profile(mid);
       expect(p.strengths).toEqual(["매출 성장세 지속", "분석가가 수정한 강점"]);
-      expect(p.itemBasis!.strengths).toEqual(["financial", "estimate"]); // index 0 unchanged keeps its tag; the rewritten index 1 was already estimate
+      expect(p.itemBasis?.strengths).toEqual(["financial", "estimate"]); // index 0 unchanged keeps its tag; the rewritten index 1 was already estimate
       expect(p.weaknesses).toEqual(before.weaknesses);
-      expect(p.itemBasis!.weaknesses).toEqual(["financial"]);
+      expect(p.itemBasis?.weaknesses).toEqual(["financial"]);
 
       // a financial-grounded edited index resets: replace index 0 too
       const res2 = edit.applyFieldOverrides(db, { kind: "member", id: mid }, "alice", {
@@ -463,7 +465,7 @@ describe("case 6: analyst edit resets the edited indexes' basis to estimate", ()
       });
       expect(res2.fields).toEqual(["strengths"]);
       const p2 = profile(mid);
-      expect(p2.itemBasis!.strengths).toEqual(["estimate"]);
+      expect(p2.itemBasis?.strengths).toEqual(["estimate"]);
       // degraded stays (no analyst evidence added)
       expect(p2.degraded).toStartWith("외부 검색 근거 없음");
     } finally {

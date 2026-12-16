@@ -7,10 +7,7 @@
  */
 import type { LlmMessage } from "./llm.ts";
 import {
-  HELD_STATUS_LABEL,
   NARRATIVE_CAP,
-  NECESSITY_LABEL,
-  RESOLUTION_EXPECTED_LEVEL_HINT,
   RESOLUTION_LABEL,
   type AttainabilityGrade,
   type CapabilityGapRow,
@@ -34,14 +31,10 @@ export {
   type PageJudgementDraft,
 } from "./capability-judgement-ai-merge.ts";
 import { entryStrategyText } from "./greenfield-entry-strategy.ts";
-import {
-  chunk,
-  FAILURE_LABEL,
-  runJsonBatches,
-  STRICT_JSON_REMINDER,
-  type FailureCategory,
-  type LlmCall,
-} from "./llm-json.ts";
+import { chunk, FAILURE_LABEL, runJsonBatches, type FailureCategory, type LlmCall } from "./llm-json.ts";
+import { renderPrompt } from "./prompts.ts";
+import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
+import { stageText } from "./stage-prose.ts";
 
 export const JUDGEMENT_BATCH_ROWS = 4;
 export const RATIONALE_CAP = 600;
@@ -334,27 +327,48 @@ const clip = (v: unknown, cap: number): string =>
     .trim()
     .slice(0, cap);
 
+const RESOLUTION_LABEL_EN: Record<GapResolution, string> = {
+  build: "in-house build",
+  partner: "partnership",
+  hire: "talent hire",
+  invest: "equity investment",
+};
+const NECESSITY_LABEL_EN: Record<Exclude<CapabilityGapRow["necessity"], "">, string> = {
+  essential: "essential",
+  partial_essential: "partial essential",
+  optional: "optional",
+};
+const HELD_STATUS_LABEL_EN: Record<CapabilityGapRow["held"]["status"], string> = {
+  leading: "industry leading",
+  average: "industry average",
+  partial: "partially held",
+  none: "not held",
+  unevaluated: "unevaluated",
+};
+
 function rowBlock(r: CapabilityGapRow): string {
   const a = r.attainability;
   const existing = [
-    r.resolution ? `해소 방식=${RESOLUTION_LABEL[r.resolution]}` : "",
-    a?.expectedLevel ? `기대 수준="${clip(a.expectedLevel, 200)}"` : "",
-    a?.closingCostKrwM != null ? `비용=${a.closingCostKrwM}백만원` : "",
-    a?.monthsToAttain != null ? `기간=${a.monthsToAttain}개월` : "",
-    a?.grade ? `달성 가능성=${a.grade}` : "",
-    a?.category ? `분류=${a.category}` : "",
-    a?.rationale ? `근거="${clip(a.rationale, 200)}"` : "",
+    r.resolution ? `resolution=${RESOLUTION_LABEL_EN[r.resolution]}` : "",
+    a?.expectedLevel ? `expected level="${clip(a.expectedLevel, 200)}"` : "",
+    a?.closingCostKrwM != null ? `cost=${a.closingCostKrwM}M KRW` : "",
+    a?.monthsToAttain != null ? `duration=${a.monthsToAttain} months` : "",
+    a?.grade ? `attainability=${a.grade}` : "",
+    a?.category ? `category=${a.category}` : "",
+    a?.rationale ? `rationale="${clip(a.rationale, 200)}"` : "",
   ]
     .filter(Boolean)
     .join(", ");
-  const stale = isStale(r) ? " [S3가 바뀌어 재판정 필요 — 이전 값은 참고용]" : "";
+  const stale = isStale(r)
+    ? " [stale after S3 changed — re-judgement needed; previous value is for reference only]"
+    : "";
   return [
     `- id: ${r.id}${stale}`,
-    `  역량: ${clip(r.capability, 120)}${r.requiredNote ? ` (요구 메모: ${clip(r.requiredNote, 200)})` : ""}`,
-    `  필요도: ${r.necessity ? NECESSITY_LABEL[r.necessity] : "미정"}${r.necessityScopeNote ? ` (범위: ${clip(r.necessityScopeNote, 120)})` : ""}`,
-    `  필요 수준: ${clip(r.requiredLevel, 400) || "(미입력)"}`,
-    `  보유 판정: ${HELD_STATUS_LABEL[r.held.status]} / 보유 수준: ${clip(r.currentLevel, 400) || "(미입력)"} / 보유 근거: ${clip(r.held.evidence, 300) || "(미입력)"}`,
-    `  이미 입력된 값(건드리지 말 것): ${existing || "없음"}`,
+    `  capability: ${clip(r.capability, 120)}${r.requiredNote ? ` (requirement note: ${clip(r.requiredNote, 200)})` : ""}`,
+    `  necessity: ${r.necessity ? NECESSITY_LABEL_EN[r.necessity] : "unset"}${r.necessityScopeNote ? ` (scope: ${clip(r.necessityScopeNote, 120)})` : ""}`,
+    `  required level: ${clip(r.requiredLevel, 400) || "(not entered)"}`,
+    `  holding judgement: ${HELD_STATUS_LABEL_EN[r.held.status]} / held level: ${clip(r.currentLevel, 400) || "(not entered)"} / holding evidence: ${clip(r.held.evidence, 300) || "(not entered)"}`,
+    `  values already entered (do not touch): ${existing || "none"}`,
   ].join("\n");
 }
 
@@ -368,44 +382,30 @@ export interface JudgementPromptInput {
   rows: CapabilityGapRow[];
 }
 
-export function buildJudgementPrompt(i: JudgementPromptInput): string {
-  const hints = RESOLUTIONS.map(
-    (k) => `- ${k}(${RESOLUTION_LABEL[k]}): 기대 수준 작성 안내 — ${RESOLUTION_EXPECTED_LEVEL_HINT[k]}`,
-  ).join("\n");
+export function buildJudgementPrompt(i: JudgementPromptInput, outputLocale: string | null = defaultLocale): string {
+  const loc: Locale = isLocale(outputLocale) ? outputLocale : defaultLocale;
   const ctx = [
-    `기회: ${clip(i.oppName, 120)}`,
-    i.marketScope?.trim() ? `시장 범위: ${clip(i.marketScope, 200)}` : "",
+    `Opportunity: ${clip(i.oppName, 120)}`,
+    i.marketScope?.trim() ? `Market scope: ${clip(i.marketScope, 200)}` : "",
     i.entryStrategy?.trim()
-      ? `S5 진출 전략(Build/Partner/Hire/Invest 선호 포함, 저장된 경우): ${clip(i.entryStrategy, 400)}`
-      : "S5 진출 전략: 저장된 내용 없음",
+      ? `S5 entry strategy (including Build/Partner/Hire/Invest preference when stored): ${clip(i.entryStrategy, 400)}`
+      : "S5 entry strategy: nothing stored",
     ...(i.contextLines ?? []),
   ]
     .filter(Boolean)
     .join("\n");
-  return [
-    "아래 필요 역량 행마다 S5 판정 입력을 제안하세요. 보유 판정·보유 수준에서 필요도·필요 수준으로 가는 공백을 메우는 경로입니다. 제안일 뿐이며 확정·승인은 하지 않습니다.",
-    "[기회 맥락]\n" + ctx,
-    i.profileLines?.length
-      ? "[그룹·계열사 프로필 근거 — [미검증] 표시 줄은 맥락일 뿐 사실로 인용하지 않음]\n" + i.profileLines.join("\n")
-      : "[그룹·계열사 프로필 근거] 없음",
-    i.disclosureLines?.length ? "[공시·재무 근거]\n" + i.disclosureLines.join("\n") : "",
-    "[기대 수준 작성 안내]\n" + hints,
-    "[행]\n" + i.rows.map(rowBlock).join("\n"),
-    [
-      "규칙:",
-      "- 이미 입력된 값이 있는 칸은 제안하지 마세요(null).",
-      "- resolution은 build|partner|hire|invest 중 하나, basis.resolution에 한 줄 사유.",
-      "- expectedLevel: 해소 뒤 도달하는 구체적 상태(필요 수준과 같은 문체, 400자 이내), basis.expectedLevel에 근거. 필요 수준과 비교해 충족 여부를 한 문장으로 밝히세요.",
-      "- costKrwM(백만원)·monthsToAttain(개월): 입력이 뒷받침하는 합리적 규모일 때만 추정치. basis.cost·basis.months에 근거, basis.estimate에 가정을 적습니다. 아니면 null. 숫자를 지어내지 마세요.",
-      "- grade: high|medium|low 또는 null, basis.grade에 사유. high·low는 rationale 필수.",
-      "- category: labor|opex|capex 또는 null, basis.category에 한 줄 사유. 해소 방식이 정해진 행은 그에 맞는 분류(자체 구축=설비투자, 채용=인건비, 파트너십=운영비, 투자=설비투자)를 제안하고, 근거가 없으면 null.",
-      "- rationale(600자 이내): S3 항목·프로필·공시 사실을 인용하고 핵심 가정을 한 문장으로 밝힙니다. 개인정보는 쓰지 않습니다.",
-      "- 근거가 없는 칸은 null로 두고 unfilled에 {필드: 사유}를 적습니다.",
-      '출력(JSON만): {"rows":[{"id":"…","resolution":null,"expectedLevel":"","costKrwM":null,"monthsToAttain":null,"grade":null,"rationale":"","category":null,"basis":{"resolution":"","expectedLevel":"","cost":"","months":"","grade":"","category":"","estimate":""},"confidence":"low|medium|high","unfilled":{}}]}',
-    ].join("\n"),
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  const hasDisclosure = (i.disclosureLines ?? []).length > 0;
+  const rendered = renderPrompt("s5.capability_judgement_draft.template", {
+    outputLocale: loc,
+    params: {
+      context: ctx,
+      profileBlock: i.profileLines?.length ? i.profileLines.join("\n") : "(none)",
+      hasDisclosure,
+      disclosureBlock: hasDisclosure ? (i.disclosureLines ?? []).join("\n") : "",
+      rowsBlock: i.rows.map(rowBlock).join("\n"),
+    },
+  });
+  return rendered.messages[1]?.content ?? "";
 }
 
 // ── orchestration ───────────────────────────────────────────────────────────
@@ -426,7 +426,7 @@ export interface JudgementRunResult {
   note: string;
 }
 
-const NO_WEB_NOTE = "외부 웹 검색은 쓰지 않았습니다(저장된 자료와 LLM만 사용).";
+const NO_WEB_NOTE_KEY = "judgement.note.no_web";
 const FIELD_KEYS: JudgementField[] = [
   "resolution",
   "expectedLevel",
@@ -481,20 +481,29 @@ export function judgementNote(
   topReasons: string[],
   failureLabels: string[],
   extra: string[],
+  outputLocale: string | null = defaultLocale,
 ): string {
+  const loc: Locale = isLocale(outputLocale) ? outputLocale : defaultLocale;
+  const keptPart = c.kept > 0 ? stageText(loc, "s5", "judgement.note.kept", { count: c.kept }) : "";
+  const reasonsPart =
+    topReasons.length > 0 ? stageText(loc, "s5", "judgement.note.reasons", { reasons: topReasons.join(" / ") }) : "";
   const parts = [
-    `${c.proposed}개 행 제안${c.kept > 0 ? `(이미 입력된 ${c.kept}칸은 유지)` : ""}, ${c.fieldsUnfilled}개 칸은 근거 부족으로 비움${topReasons.length > 0 ? ` — 사유 ${topReasons.join(" / ")}` : ""}.`,
+    stageText(loc, "s5", "judgement.note.summary", {
+      proposed: c.proposed,
+      kept: keptPart,
+      unfilled: c.fieldsUnfilled,
+      reasons: reasonsPart,
+    }),
   ];
   if (c.failedRows > 0)
-    parts.push(
-      `${c.failedRows}개 행은 응답 오류로 제안하지 못했습니다(사유: ${failureLabels.join("·")}); 다시 시도하세요.`,
-    );
-  parts.push(NO_WEB_NOTE, ...extra, "제안은 저장 전 초안이며 확정은 사람이 합니다.");
+    parts.push(stageText(loc, "s5", "judgement.note.failed", { count: c.failedRows, labels: failureLabels.join("·") }));
+  parts.push(stageText(loc, "s5", NO_WEB_NOTE_KEY), ...extra, stageText(loc, "s5", "judgement.note.footer"));
   return parts.join(" ");
 }
 
 export async function runJudgementDraft(opts: {
-  system: LlmMessage;
+  system?: LlmMessage;
+  outputLocale?: string | null;
   oppName: string;
   marketScope: string | null;
   entryStrategy?: string | null;
@@ -508,6 +517,7 @@ export async function runJudgementDraft(opts: {
   log?: (line: string) => void;
 }): Promise<JudgementRunResult> {
   const { targets } = opts;
+  const outputLocale: Locale = isLocale(opts.outputLocale) ? opts.outputLocale : defaultLocale;
   const counts: JudgementRunCounts = {
     rows: targets.length,
     proposed: 0,
@@ -523,22 +533,39 @@ export async function runJudgementDraft(opts: {
     batches: chunk(targets, JUDGEMENT_BATCH_ROWS),
     arrayKeys: ["rows"],
     label: "capability-attainability/ai-draft",
-    buildMessages: (batch, retry) => [
-      opts.system,
-      {
-        role: "user" as const,
-        content:
-          buildJudgementPrompt({
-            oppName: opts.oppName,
-            marketScope: opts.marketScope,
-            entryStrategy: opts.entryStrategy,
-            contextLines: opts.contextLines,
-            profileLines: opts.profileLines,
-            disclosureLines: opts.disclosureLines,
-            rows: batch,
-          }) + (retry ? STRICT_JSON_REMINDER : ""),
-      },
-    ],
+    buildMessages: (batch, retry) => {
+      const input = {
+        oppName: opts.oppName,
+        marketScope: opts.marketScope,
+        entryStrategy: opts.entryStrategy,
+        contextLines: opts.contextLines,
+        profileLines: opts.profileLines,
+        disclosureLines: opts.disclosureLines,
+        rows: batch,
+      };
+      const hasDisclosure = (opts.disclosureLines ?? []).length > 0;
+      const rendered = renderPrompt("s5.capability_judgement_draft.template", {
+        outputLocale,
+        params: {
+          context: [
+            `Opportunity: ${clip(input.oppName, 120)}`,
+            input.marketScope?.trim() ? `Market scope: ${clip(input.marketScope, 200)}` : "",
+            input.entryStrategy?.trim()
+              ? `S5 entry strategy (including Build/Partner/Hire/Invest preference when stored): ${clip(input.entryStrategy, 400)}`
+              : "S5 entry strategy: nothing stored",
+            ...(input.contextLines ?? []),
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          profileBlock: input.profileLines?.length ? input.profileLines.join("\n") : "(none)",
+          hasDisclosure,
+          disclosureBlock: hasDisclosure ? (input.disclosureLines ?? []).join("\n") : "",
+          rowsBlock: input.rows.map(rowBlock).join("\n"),
+          retry,
+        },
+      });
+      return opts.system ? [opts.system, rendered.messages[1] as LlmMessage] : rendered.messages;
+    },
     itemRowId: (it) => String(it.id ?? it.rowId ?? it.row_id ?? "").trim(),
     rowId: (r) => r.id,
     maxTokens: 3200,
@@ -563,7 +590,7 @@ export async function runJudgementDraft(opts: {
       unfilled,
       counts,
       source: "synthesis",
-      note: `LLM 응답을 쓸 수 없어 제안하지 못했습니다(사유: ${labels.join("·")}). ${NO_WEB_NOTE} 다시 시도하세요.`,
+      note: stageText(outputLocale, "s5", "judgement.note.no_answer", { labels: labels.join("·") }),
     };
   }
   const reasonCount = new Map<string, number>();
@@ -571,7 +598,7 @@ export async function runJudgementDraft(opts: {
     const raw = byId.get(t.id);
     if (!raw) {
       counts.failedRows++;
-      unfilled[t.id] = "LLM 응답에 이 행이 없음";
+      unfilled[t.id] = stageText(outputLocale, "s5", "judgement.note.missing_row");
       continue;
     }
     const norm = normalizeJudgementProposal(raw);
@@ -596,7 +623,7 @@ export async function runJudgementDraft(opts: {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
     .map(([w, n]) => `${w}(${n}칸)`);
-  return { drafts, unfilled, counts, source: "llm", note: judgementNote(counts, top, labels, []) };
+  return { drafts, unfilled, counts, source: "llm", note: judgementNote(counts, top, labels, [], outputLocale) };
 }
 
 /** Compact S5 strategy text for the prompt: entry strategy + rationale as stored (may be empty). */
@@ -605,8 +632,8 @@ export function strategyText(
 ): string {
   if (!row) return "";
   return [
-    row.entry_strategy ? `진출 전략: ${clip(entryStrategyText(row.entry_strategy), 300)}` : "",
-    row.alternatives_considered ? `검토 대안: ${clip(row.alternatives_considered, 200)}` : "",
+    row.entry_strategy ? `Entry strategy: ${clip(entryStrategyText(row.entry_strategy), 300)}` : "",
+    row.alternatives_considered ? `Alternatives considered: ${clip(row.alternatives_considered, 200)}` : "",
   ]
     .filter(Boolean)
     .join(" / ");
