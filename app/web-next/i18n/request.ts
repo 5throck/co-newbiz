@@ -1,6 +1,7 @@
 import { getRequestConfig } from "next-intl/server";
 import { cookies, headers } from "next/headers";
-import { LOCALE_COOKIE, defaultLocale, isLocale, locales, masterLocale, type Locale } from "./config.ts";
+import { LOCALE_COOKIE, masterLocale } from "./config.ts";
+import { negotiateLocale } from "./negotiate.ts";
 
 type Messages = Record<string, unknown>;
 
@@ -22,41 +23,12 @@ function deepMerge(master: Messages, override: Messages): Messages {
   return out;
 }
 
-/** D3 negotiation step 2: Accept-Language with q-values, matched against the
- * active locale set (exact tag first, then language subtag). */
-function negotiateAcceptLanguage(header: string): Locale | null {
-  const entries = header
-    .split(",")
-    .map((part) => {
-      const [tag, ...params] = part.trim().split(";");
-      let q = 1;
-      for (const p of params) {
-        const m = p.trim().match(/^q=([^\s]+)$/);
-        if (m) q = Number.parseFloat(m[1]);
-      }
-      return { tag: tag.trim(), q: Number.isFinite(q) ? q : 1 };
-    })
-    .filter((e) => e.tag.length > 0 && e.q > 0)
-    .sort((a, b) => b.q - a.q);
-  for (const { tag } of entries) {
-    const exact = locales.find((l) => l.toLowerCase() === tag.toLowerCase());
-    if (exact) return exact;
-    const base = (tag.split("-")[0] ?? tag).toLowerCase();
-    const byBase = locales.find((l) => l.toLowerCase() === base);
-    if (byBase) return byBase;
-  }
-  return null;
-}
-
 export default getRequestConfig(async () => {
   // D3: cookie → Accept-Language → defaultLocale. No [locale] route segment;
-  // every URL is unchanged.
+  // every URL is unchanged. Negotiation itself is pure (i18n/negotiate.ts).
   const cookieValue = (await cookies()).get(LOCALE_COOKIE)?.value;
   const headerValue = (await headers()).get("accept-language");
-  const locale: Locale =
-    (isLocale(cookieValue) ? cookieValue : undefined) ??
-    (headerValue ? negotiateAcceptLanguage(headerValue) : undefined) ??
-    defaultLocale;
+  const locale = negotiateLocale({ cookie: cookieValue, acceptLanguage: headerValue });
 
   const masterMessages = (await import(`../locales/${masterLocale}.json`)).default as Messages;
   const activeMessages =

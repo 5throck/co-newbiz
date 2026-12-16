@@ -1,0 +1,29 @@
+{
+  "$comment": "Locale registry SSOT (ADR-0230). Adding a locale = one entry here + locales/<code>.json. No code change.",
+  "defaultLocale": "ko",
+  "masterLocale": "ko",
+  "locales": [
+    {
+      "code": "ko",
+      "status": "active",
+      "intlTag": "ko-KR",
+      "direction": "ltr",
+      "endonym": "한국어",
+      "englishName": "Korean",
+      "llmLanguageName": "Korean",
+      "fallback": [],
+      "eagerLocalization": true
+    },
+    {
+      "code": "en",
+      "status": "active",
+      "intlTag": "en-US",
+      "direction": "ltr",
+      "endonym": "English",
+      "englishName": "English",
+      "llmLanguageName": "English",
+      "fallback": ["ko"],
+      "eagerLocalization": true
+    }
+  ]
+}
