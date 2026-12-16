@@ -3,9 +3,10 @@ name: target-costing-analysis
 scope: co-newbiz
 owner: quant-methodologist
 lifecycle:
-  phase: draft
-status: experimental
-version: "1.1.0"
+  phase: production
+status: active
+version: "1.1.1"
+last_reviewed: 2026-12-16
 description: >
   Implements step 6.96 of `greenfield-fs` and the matching step of `brownfield-fs`: allowable-cost derivation from a market-price candidate and the resulting cost gap for the business case. Does not extract web-search price evidence beyond the candidates handed in.
   Use when: "target costing", "allowable cost", "cost gap", "target cost".
@@ -34,4 +35,3 @@ The owning procedure is authoritative for what happens and when; this skill carr
 
 - Output is a proposal; only a person records a decision, gate verdict or waiver.
 - State explicitly what could not be verified; silence is never read as approval.
-- Status stays `experimental` until the skill-existence bar (distinct trigger, owner, non-trivial artifact) is demonstrated.
