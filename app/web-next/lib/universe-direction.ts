@@ -7,6 +7,7 @@
 // worst-grade chip. A failing field is emptied, never rewritten into new
 // claims (D4). The market support line is composed here from catalog items
 // only (D3) — no LLM wording, no thresholds, no outlook labels.
+import { hasMarker } from "./markers.ts";
 import {
   CAPABILITY_PATTERN,
   DERIVATION_PATTERNS,
@@ -16,7 +17,6 @@ import {
   roundTo,
   SOURCE_LEAK_PATTERNS,
   tokenizeNumbers,
-  UNVERIFIED_MARKER,
 } from "./brownfield-universe.ts";
 
 export type Grade = "A" | "B" | "B-" | "C" | "C-" | "D" | "U";
@@ -237,7 +237,7 @@ function passes(text: string, refs: string[], label: string, rules: TextRules, c
 }
 
 const unverifiedOf = (text: string, refs: string[]): boolean =>
-  text !== "" && (refs.length === 0 || text.includes(UNVERIFIED_MARKER));
+  text !== "" && (refs.length === 0 || hasMarker(text, "needs_verification"));
 
 const EMPTY_FIELD: DirField = { text: "", refs: [], unverified: false };
 

@@ -2699,7 +2699,7 @@
       "source": "architect",
       "created": "2026-12-16",
       "last_updated": "2026-12-16",
-      "review_notes": "PR 1 (#1225) locale registry SSOT and PR 2 (#1227) localized_content schema merged; PR 3 prompt registry v3 (kind/params/localePolicy, template renderer, renderPrompt, shared fragments, all 50 # Language sections → directive include, generator bar v3 with transitional allowlist), prompt-literal lint (baseline 563 findings/54 files; allowlist empty) and locale-debt-census landed; PR 4 request/enqueue locale plumbing landed: resolveRequestLocale precedence, PUT /api/me/preferences + LocaleSwitcher best-effort persistence, MCP locale argument forwarded as the explicit locale query parameter (with Accept-Language kept for compatibility) on the shared REST/in-process ports so an explicit MCP locale outranks the stored profile, S1 market_sizing_analysis.output_locale capture (create/queued/rerun/job handler), execution_job.payload_json.outputLocale capture and scheduled-run fallback, committee meta_json.outputLocale capture; PR 5 Flow Console dry-run locale/template overrides + ko/en compare mode and pm.flow_suggest English improvedSystem machine-bar validation + viewer-locale rationale landed (migration 0226 adds dry_run_session output_locale/override_template/compare_locale; shared prompt-machine-bar; Hangul override warning + server export block; dry-run ledger detail.outputLocale; proposals/runs stay ephemeral — no localized_content rows); PR 6 S1 write-path prompts landed: all S1 instruction prose moved into the English prompt registry (19 user_template entries under s1.sizing_ask_json / s1.search_excerpt_extract, prompt-level userTemplates for summarize/ksic/industry_name_translate/search_query_expand/search_reference_verify/market.related_candidates, 8 shared fragments (7 S1 + structured_tool_description)); S1 LLM calls resolve the analysis output_locale and record detail.outputLocale; transitional Hangul allowlist entries for s1.sizing_ask_json/s1.sizing_summarize/market.related_candidates removed; prompt-literal baseline 562→427; PR 7+ remaining"
+      "review_notes": "PR 9 landed: S1 end-to-end acceptance (design §8, §11.4, §11.5) — S1 result components render ProseRef codes through next-intl and consume the ?locale= narrative overlay (anchor evidence label ref, competitive attributes, growth consensus/external notes/new drivers, qualitative sources, validation status labels + step titles from catalogs, rendered pendingInputs, kill-criteria prose, stored relation enum codes, VersionBar changelog decoding); data-i18n-exempt=\"user-data\" marks industry names, source titles/labels, verbatim snippets, company names, project/jurisdiction proper nouns and correction reasons; legacy pre-change payloads detected by lib/localization/legacy-prose.ts, GET adds legacyProse {legacy, fields, language}, LegacyProseNotice shows Korean badge + Re-run in English (existing rerun flow creates vN+1, never rewrites), fixed constants recognized as codes; renderPrompt/renderFragment/renderSystemPrompt optional config seam for injected ja preview locale (\"Japanese\"); lib/localization/coverage.ts checkLocaleCoverage + scripts/co-newbiz/locale-coverage.ts read-only report; tests new: s1-render-locale-en, s1-legacy-prose-render, locale-coverage, e2e-visual/s1-locale-acceptance; extended i18n-parity (ja renderPrompt), sizing-geography-render, s1-localized-api-render (legacyProse), s1-pipeline-integration (rerun locale en write-path); no migration. PR 10+ remaining: live-database S1 backfill (ko source rows) and en localize-backfill. PR 10 landed: S1 backfill scripts (design §7.7, §9.4, §12 row 10) — new scripts/co-newbiz/backfill-localized-source.ts (dry-run default; explicit --db-path/--backup-dir --apply takes a backup via backup.ts + reversible manifest; extracts localizedFields + legacyProseFields deduplicated by JSON Pointer for every manifest entity type, skips existing current ko rows and entities with non-ko source rows, inserts localized_content source rows is_source=1 locale='ko' provenance='generated' status='fresh' with sha256 source_hash/content_hash, prompt_key from promptKeyForField, created_by='backfill:llm-output-locale', one transaction and one audit localized_content.source_backfill; idempotent second apply 0 inserts; --rollback <manifest> deletes recorded backfill rows with one audit localized_content.source_backfill_rollback; precondition fails clearly without migration 0225 or md_locale ko) and scripts/co-newbiz/localize-backfill.ts (dry-run by flag validates target locale against i18n/locales.json and entity against manifest, reports pending entity/field/character counts plus i18n.localize_fields token/cost estimate via estimateTokens/costUsd and config/llm-pricing.yaml with null cost when unpriced; performs no writes/jobs/LLM calls; real run syncs md_locale via sync-locales.ts and enqueues resumable localize_artifact execution_job rows with payload fields/tokenCap/batchId within --token-cap (default 120k), skips fresh matching source_hash rows and human_edited rows, reuses active jobs, one audit localized_content.localize_backfill per enqueuing batch; unknown/retired locales refused before writes; help documents the Flow Console dry-run sample prerequisite). lib/localization/job.ts accepts optional payload.tokenCap (positive integer, NonRetryableJobError otherwise) as per-run cap override; lib/localization/enqueue.ts passes tokenCap/batchId. Tests new: backfill-localized-source (dry-run/apply/idempotency/rollback/legacy prose extraction/hashes/skips/preconditions/CLI guards, temp SQLite only), localize-backfill (dry-run counts+cost no writes, apply enqueue/sync/reuse/audit, fake-executor fresh/human_edited protection, token-cap resume, validator failure no-write, invalid locale/entity, CLI). Docs: SCRIPTS.md rows, docs/VERSION_MANIFEST.md, CHANGELOG, spec review notes. Live-database S1 backfill apply and en localize-backfill execution remain deferred to the dba procedure. Follow-up PR #1233: MCP explicit locale argument is forwarded as the explicit locale query parameter (Accept-Language kept for compatibility) so an explicit MCP locale outranks the stored profile; omitted locale follows the stored profile."
     },
     {
       "id": "2026-12-16-promote-experimental-skills-design",
@@ -2720,6 +2720,35 @@
       "created": "2026-12-15",
       "last_updated": "2026-12-15",
       "review_notes": "Backend-engineer implementation; guard + tests green"
+    },
+    {
+      "id": "2026-12-16-s1-publisher-series-evidence-design",
+      "title": "s1 publisher series evidence design",
+      "file": "docs/designs/2026-12-16-s1-publisher-series-evidence-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-16",
+      "last_updated": "2026-12-16",
+      "review_notes": "TC8139 pilot implemented: version-scoped evidence runs, digest-bound drafts, human-only review, approved publication, and geographic evidence report; PR #1232. Follow-up: External data moved to the last report tab and grouped one block per source (observations nested); the Allocation tab no longer renders a separate geographic evidence section. PR #1232."
+    },
+    {
+      "id": "2026-12-16-s1-sourced-regional-model-design",
+      "title": "s1 sourced regional model design",
+      "file": "docs/designs/2026-12-16-s1-sourced-regional-model-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-16",
+      "last_updated": "2026-12-16",
+      "review_notes": "2026-12-16 amendment implemented: world SSOT reconciliation, observation comparability/conversion, fixed cross-cell evidence, masked bidirectional margin-preserving RAS/IPF, value-level provenance and reconciliation in API/MCP/UI, explicit failure policies, additive schema fields; existing stored versions unchanged. PR #1232."
+    },
+    {
+      "id": "2026-12-16-s1-supporting-market-sources-design",
+      "title": "s1 supporting market sources design",
+      "file": "docs/designs/2026-12-16-s1-supporting-market-sources-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-16",
+      "last_updated": "2026-12-16"
     },
     {
       "id": "design-checklist",

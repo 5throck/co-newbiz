@@ -53,7 +53,7 @@ export const CATALOG_VERSION = "1.1.0";
 export const SPEC_VERSION = "2.23.0";
 /** SSOT 원문 해시(앞 16자) — 드리프트 원인 규명용. */
 export const CATALOG_SOURCES = {
-  "promptsJson": "465117093610ad72",
+  "promptsJson": "cfe4d8800510af4f",
   "flowSpecYaml": "a75ae3a0fab05f86",
   "agentRoster": "ca52ae0fb7e729ce"
 };
@@ -777,6 +777,14 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
       "greenfield",
       "brownfield"
     ]
+  },
+  "i18n.localize_fields": {
+    "promptKey": "i18n.localize_fields",
+    "agentKey": "i18n-specialist",
+    "activityId": null,
+    "stageId": null,
+    "purpose": "저장된 서술 필드의 기계 번역 제안",
+    "trackScope": []
   }
 };
 

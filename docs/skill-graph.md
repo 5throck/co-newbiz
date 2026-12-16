@@ -68,7 +68,7 @@
 | `root/legal-due-diligence` | L3 | 1.1.1 | root/legal-counsel, root/process-governance-manager | root/phase 4, root/phase 5 | root/antitrust-screening (follows), root/certification-transferability (composes_with), root/investment-vehicle-structuring (composes_with), root/jv-structuring (composes_with), root/k-law (follows), root/management-incentive-review (composes_with), root/org-readiness-assessment (composes_with), root/stage-gate-governance (composes_with), root/technical-due-diligence (composes_with) | — | — |
 | `root/legal-risk-register` | L3 | 1.1.1 | root/process-governance-manager, root/risk-officer | — | — | — | — |
 | `root/management-incentive-review` | L3 | 1.1.0 | root/hr-integration-agent | root/phase 4 | root/compensation-harmonization-analysis (composes_with), root/customer-attrition-risk (follows), root/org-readiness-assessment (composes_with), root/stage-gate-governance (composes_with), root/technical-due-diligence (composes_with) | — | — |
-| `root/market-data-pipeline` | L3 | 1.1.1 | root/market-intelligence-agent, root/process-governance-manager | — | — | — | — |
+| `root/market-data-pipeline` | L3 | 1.1.4 | root/market-intelligence-agent, root/process-governance-manager | — | — | — | — |
 | `root/meeting-facilitation` | L3 | 1.6.0 | — | — | — | — | — |
 | `root/monte-carlo-simulation` | L3 | 1.1.0 | root/quant-methodologist, root/risk-officer, root/valuation-agent | root/phase 3 | root/investment-vehicle-structuring (follows), root/peer-benchmarking (composes_with), root/proxy-industry-chain (composes_with), root/quality-of-earnings (composes_with), root/scenario-planning (composes_with), root/scenario-planning (follows), root/site-infrastructure-assessment (composes_with), root/stage-gate-governance (composes_with), root/unit-conversion-calibration (composes_with) | — | — |
 | `root/org-readiness-assessment` | L3 | 1.1.0 | root/greenfield-agent, root/hr-integration-agent, root/process-governance-manager | root/phase 4, root/phase 5 | root/compensation-harmonization-analysis (composes_with), root/compliance-monitoring (follows), root/stage-gate-governance (composes_with), root/stage-gate-governance (follows), root/technical-due-diligence (composes_with) | — | — |
@@ -102,7 +102,7 @@
 | `root/standup-synthesizer` | L3 | 1.1.0 | — | — | — | — | — |
 | `root/strategic-fit-screening` | L3 | 1.2.0 | root/brownfield-agent, root/process-governance-manager | root/phase 1 | root/antitrust-screening (follows), root/insight-synthesis (composes_with), root/project-review (composes_with), root/rag-scoring-framework (composes_with), root/stage-gate-governance (composes_with), root/two-tier-approval-chain (composes_with), root/value-chain-linkage-analysis (follows) | — | — |
 | `root/sync` | L3 | 1.13.2 | root/automation-engineer | — | — | — | — |
-| `root/systematic-market-sizing` | L3 | 1.7.0 | root/market-intelligence-agent, root/quant-methodologist | root/phase 2, root/phase 3 | root/evidence-ledger (enables), root/proxy-industry-chain (follows), root/scenario-planning (composes_with) | — | — |
+| `root/systematic-market-sizing` | L3 | 1.8.2 | root/market-intelligence-agent, root/quant-methodologist | root/phase 2, root/phase 3 | root/evidence-ledger (enables), root/proxy-industry-chain (follows), root/scenario-planning (composes_with) | — | — |
 | `root/talent-pipeline-planning` | L3 | 1.1.0 | root/greenfield-agent, root/hr-integration-agent | root/phase 4 | root/community-partnership-planning (follows), root/greenfield-feasibility (composes_with), root/regional-incentive-sourcing (composes_with), root/site-infrastructure-assessment (composes_with) | — | — |
 | `root/target-costing-analysis` | L3 | 1.1.1 | root/process-governance-manager, root/quant-methodologist | — | — | — | — |
 | `root/team-builder` | L3 | 1.2.0 | — | — | — | — | — |
@@ -390,6 +390,9 @@ Catalog table above — not skill references and not yet resolved as graph edges
 | `adr:0228` | adr | — | — | — |
 | `adr:0229` | adr | — | — | — |
 | `adr:0230` | adr | — | — | — |
+| `adr:0231` | adr | — | — | — |
+| `adr:0232` | adr | — | — | — |
+| `adr:0233` | adr | — | — | — |
 | `dec:DEC-20260908-01` | decision | `root/project-review` | — | — |
 | `dec:DEC-20260908-02` | decision | `root/waiver-management` | — | — |
 | `dec:DEC-20260909-01` | decision | — | — | — |
@@ -698,7 +701,7 @@ None — every capability has a single content hash.
 
 | Type | Count | Nodes |
 |------|-------|-------|
-| adr | 218 | (expected until docs `references` edges are mined) |
+| adr | 221 | (expected until docs `references` edges are mined) |
 | decision | 4 | (expected until docs `references` edges are mined) |
 | skill | 7 | root/api-documentation, root/explain-me, root/finishing-a-development-branch, root/platform-command-lifecycle-manager, root/platform-skill-lifecycle-manager, root/source-command-commit-push-pr, root/standup-synthesizer |
 

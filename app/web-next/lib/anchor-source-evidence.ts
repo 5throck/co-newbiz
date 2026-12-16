@@ -19,6 +19,8 @@
  * reader surface speak from the same strings and the same normalisation.
  */
 
+import { legacyKoText, prose, type ProseRef, type ProseValue } from "./localization/prose.ts";
+
 /** Evidence class of one anchor candidate (additive on `AnchorSource`). */
 export type AnchorEvidenceClass = "verified" | "recollection";
 
@@ -28,11 +30,11 @@ export const MIN_TRIANGULATED_VERIFIED_SOURCES = 3;
 
 /** The mandatory render string for a recollection entry (design amendment
  * 2026-12-14 §2). The model's memory is displayed, never counted. */
-export const RECOLLECTION_RENDER = "모델 기억 — 근거 미확인";
+export const RECOLLECTION_RENDER = legacyKoText("payload.s1.source_note.recollection.render");
 
 /** The old (<3) two-source-only wording, kept for payloads stored before the
  * `distinctVerified` field existed (legacy fallback only — never written anew). */
-export const LEGACY_SINGLE_SOURCE_LABEL = "실질 단일 소스 — 교차 아님";
+export const LEGACY_SINGLE_SOURCE_LABEL = legacyKoText("payload.s1.anchor_evidence.one");
 
 /**
  * Normalised URL identity — the ONLY identity the anchor counts by.
@@ -65,9 +67,9 @@ export function sourceIdentity(url?: string | null): string | null {
  * not evidence (design amendment §2).
  */
 export function recollectionNote(hasUrl: boolean): string {
-  return hasUrl
-    ? `${RECOLLECTION_RENDER} (제시된 URL은 파이프라인이 가져온 적 없음 — 인용이 아니라 주장)`
-    : `${RECOLLECTION_RENDER} — 검증된 인용 없음`;
+  return legacyKoText(
+    hasUrl ? "payload.s1.source_note.recollection.with_url" : "payload.s1.source_note.recollection.no_quote",
+  );
 }
 
 /**
@@ -75,11 +77,16 @@ export function recollectionNote(hasUrl: boolean): string {
  * read the count, never the number of rows: 3+ = triangulated, 2 = short of a
  * cross-check, 1 = not a cross-check, 0 = no external source at all.
  */
+export function anchorEvidenceRef(distinctVerified: number): ProseRef {
+  if (!Number.isFinite(distinctVerified) || distinctVerified <= 0) return prose("payload.s1.anchor_evidence.zero");
+  if (distinctVerified === 1) return prose("payload.s1.anchor_evidence.one");
+  if (distinctVerified === 2) return prose("payload.s1.anchor_evidence.two");
+  return prose("payload.s1.anchor_evidence.many", { count: Math.floor(distinctVerified) });
+}
+
 export function anchorEvidenceLabel(distinctVerified: number): string {
-  if (!Number.isFinite(distinctVerified) || distinctVerified <= 0) return "외부 소스 없음 — 모델 추정";
-  if (distinctVerified === 1) return "실질 단일 소스 — 교차 아님";
-  if (distinctVerified === 2) return "실질 2개 소스 — 교차 확인 부족";
-  return `검증 소스 ${Math.floor(distinctVerified)}개 — 교차 확인`;
+  const ref = anchorEvidenceRef(distinctVerified);
+  return legacyKoText(ref.code, ref.params);
 }
 
 /** Minimal shape the counter reads — a subset of `AnchorSource`. */
@@ -139,15 +146,21 @@ export function anchorPromptBlock(
 export interface AnchorSourceDisplayLike {
   label?: string;
   sourceUrl?: string | null;
-  methodology?: string | null;
+  methodology?: ProseValue | null;
 }
 
 /**
  * True when an anchor source row is the synthetic `external_reference` entry
  * the pipeline adds for a matching recorded reference (methodology prefix).
  */
-export function isSyntheticExternalReferenceSource(source: { methodology?: string | null }): boolean {
-  return typeof source.methodology === "string" && source.methodology.startsWith("external_reference");
+export function isSyntheticExternalReferenceSource(source: { methodology?: ProseValue | null }): boolean {
+  if (typeof source.methodology === "string") return source.methodology.startsWith("external_reference");
+  return (
+    typeof source.methodology === "object" &&
+    source.methodology !== null &&
+    (source.methodology.code === "payload.s1.source_note.external_reference_methodology" ||
+      source.methodology.code.startsWith("payload.s1.source_note.external_reference"))
+  );
 }
 
 /**
@@ -202,6 +215,24 @@ export function visibleExternalReferenceMatch<T extends { sourceUrl?: string | n
  * two-source-only wording when they were already non-triangulated, and nothing
  * otherwise (design amendment §5).
  */
+export function storedAnchorEvidenceRef(
+  anchor:
+    | {
+        distinctVerified?: unknown;
+        sources?: ReadonlyArray<AnchorEvidenceCandidate> | null;
+      }
+    | null
+    | undefined,
+): ProseRef | null {
+  const stored = anchor?.distinctVerified;
+  if (typeof stored === "number" && Number.isFinite(stored) && stored >= 0) {
+    return anchorEvidenceRef(stored);
+  }
+  if (!anchor || !Array.isArray(anchor.sources)) return null;
+  const consensus = anchor.sources.filter((s) => s.status !== "excluded").length;
+  return consensus < 2 ? prose("payload.s1.anchor_evidence.one") : null;
+}
+
 export function storedAnchorEvidenceLabel(
   anchor:
     | {
@@ -211,11 +242,6 @@ export function storedAnchorEvidenceLabel(
     | null
     | undefined,
 ): string | null {
-  const stored = anchor?.distinctVerified;
-  if (typeof stored === "number" && Number.isFinite(stored) && stored >= 0) {
-    return anchorEvidenceLabel(stored);
-  }
-  if (!anchor || !Array.isArray(anchor.sources)) return null;
-  const consensus = anchor.sources.filter((s) => s.status !== "excluded").length;
-  return consensus < 2 ? LEGACY_SINGLE_SOURCE_LABEL : null;
+  const ref = storedAnchorEvidenceRef(anchor);
+  return ref ? legacyKoText(ref.code, ref.params) : null;
 }

@@ -94,6 +94,15 @@ export const ROUTE_TABLE: readonly RouteEntry[] = [
     load: () => import("../../app/api/market-overview/analyses/[id]/rerun/route.ts"),
   },
   {
+    pattern: "/api/market-overview/analyses/:id/search-assist/publisher-series",
+    load: () => import("../../app/api/market-overview/analyses/[id]/search-assist/publisher-series/route.ts"),
+  },
+  {
+    pattern: "/api/market-overview/analyses/:id/search-assist/publisher-series/:runId/review",
+    load: () =>
+      import("../../app/api/market-overview/analyses/[id]/search-assist/publisher-series/[runId]/review/route.ts"),
+  },
+  {
     pattern: "/api/market-overview/analyses/:id/seed",
     load: () => import("../../app/api/market-overview/analyses/[id]/seed/route.ts"),
   },
@@ -104,6 +113,10 @@ export const ROUTE_TABLE: readonly RouteEntry[] = [
   {
     pattern: "/api/market-overview/industry/:industryId/external-reference",
     load: () => import("../../app/api/market-overview/industry/[industryId]/external-reference/route.ts"),
+  },
+  {
+    pattern: "/api/market-overview/industry/:industryId/supporting-sources",
+    load: () => import("../../app/api/market-overview/industry/[industryId]/supporting-sources/route.ts"),
   },
   {
     pattern: "/api/market-overview/industry/:industryId/chain-links",
@@ -377,6 +390,7 @@ export const HUMAN_ONLY_ROUTES: readonly HumanOnlyRule[] = [
   { method: "POST", pattern: "/api/opportunities/:id/synergy-confirm" },
   { method: "DELETE", pattern: "/api/opportunities/:id/synergy-confirm" },
   // ADR-0227: retiring a recorded external reference changes the basis of the next analysis; a person's act (the web UI click).
+  { method: "PATCH", pattern: "/api/market-overview/analyses/:id/search-assist/publisher-series/:runId/review" },
   { method: "DELETE", pattern: "/api/market-overview/industry/:industryId/external-reference" },
   { method: "POST", pattern: "/api/brownfield/:oppId/targets/:targetId/rerank" },
   // ADR-0200: Short List promotion and accepting rule verdicts as human verdicts are person's acts (the confirm route A6 is gone).

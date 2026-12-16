@@ -31,6 +31,7 @@ import {
 } from "./GrowthBannerViews.tsx";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
 import { StoredCagrValue } from "./StoredCagrValue.tsx";
 import { PreCorrectionNotice, hasCorrections } from "./PreCorrectionNotice.tsx";
 import {
@@ -45,6 +46,7 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingGrowthTabs");
   const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
+  const tp = useTranslations();
   const { tab, matrix, canCurate, analysisId, setRerunError, rerunError, detail, onRequestRerun } = ctx;
   // C1 — CalibrationPanel과 같은 외부 참조 엔드포인트를 live GET한다(행 원문이므로
   // created_at 포함). GET 페이로드는 additive { reference, latest }(design
@@ -300,7 +302,7 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                         <td className="font-semibold">{t("externalOutlook")}</td>
                         <td className="tabular-nums">${matrix.externalForecast.marketSize.toFixed(2)}B</td>
                         <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                          {matrix.externalForecast.sourceLabel}
+                          <span data-i18n-exempt="user-data">{matrix.externalForecast.sourceLabel}</span>
                           {matrix.externalForecast.cagr ? ` · CAGR ${formatPct(matrix.externalForecast.cagr)}` : ""}
                         </td>
                       </tr>
@@ -326,20 +328,22 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                     자리에서 밝히고, 저장 문자열에는 보정 경로가 이미 사실을 덧붙였다. */}
                 {hasCorrections(matrix) && <PreCorrectionNotice variant="narrative" />}
                 <p className="mt-2 mb-0 text-[length:var(--fs-body)] whitespace-pre-line">
-                  {matrix.externalForecast.gapAnalysis}
+                  {matrix.externalForecast.gapAnalysis
+                    ? renderProseValue(matrix.externalForecast.gapAnalysis, proseT(tp))
+                    : ""}
                 </p>
                 {matrix.externalForecast.newDrivers && matrix.externalForecast.newDrivers.length > 0 && (
                   <p className="mt-2 mb-0 text-[length:var(--fs-caption)]">
                     <strong>{t("newOrStrengthenedDriversVs")}</strong>{" "}
                     {matrix.externalForecast.newDrivers.map((d) => (
-                      <span key={d} className="status-chip status-in-progress mr-1">
-                        {d}
+                      <span key={renderProseValue(d, proseT(tp))} className="status-chip status-in-progress mr-1">
+                        {renderProseValue(d, proseT(tp))}
                       </span>
                     ))}
                   </p>
                 )}
                 <p className="mt-2 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                  {matrix.externalForecast.note}
+                  {renderProseValue(matrix.externalForecast.note, proseT(tp))}
                 </p>
               </div>
             ) : (
@@ -362,6 +366,7 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
 
 export function SizingQualitativeTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingGrowthTabs");
+  const tp = useTranslations();
   const { tab, matrix } = ctx;
   return (
     <>
@@ -383,7 +388,7 @@ export function SizingQualitativeTab({ ctx }: { ctx: SizingReportState }) {
               <ul className="sizing-note-list">
                 {matrix.qualitative.opportunityFactors.map((f, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: factor strings have no id and the list is static per report render
-                  <li key={`${f}-${i}`}>{f}</li>
+                  <li key={i}>{renderProseValue(f, proseT(tp))}</li>
                 ))}
               </ul>
             </div>
@@ -392,7 +397,7 @@ export function SizingQualitativeTab({ ctx }: { ctx: SizingReportState }) {
               <ul className="sizing-note-list">
                 {matrix.qualitative.riskFactors.map((f, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: factor strings have no id and the list is static per report render
-                  <li key={`${f}-${i}`}>{f}</li>
+                  <li key={i}>{renderProseValue(f, proseT(tp))}</li>
                 ))}
               </ul>
             </div>
@@ -404,14 +409,14 @@ export function SizingQualitativeTab({ ctx }: { ctx: SizingReportState }) {
               {hasCorrections(matrix) && <PreCorrectionNotice variant="narrative" />}
               <div className="flex flex-wrap gap-1 mb-2">
                 {matrix.externalForecast.newDrivers.map((d) => (
-                  <span key={d} className="status-chip status-in-progress">
-                    {d}
+                  <span key={renderProseValue(d, proseT(tp))} className="status-chip status-in-progress">
+                    {renderProseValue(d, proseT(tp))}
                   </span>
                 ))}
               </div>
               {matrix.externalForecast.gapAnalysis && (
                 <p className="mb-0 text-[length:var(--fs-body)] whitespace-pre-line">
-                  {matrix.externalForecast.gapAnalysis}
+                  {renderProseValue(matrix.externalForecast.gapAnalysis, proseT(tp))}
                 </p>
               )}
             </div>
@@ -427,10 +432,21 @@ export function SizingQualitativeTab({ ctx }: { ctx: SizingReportState }) {
                 {matrix.qualitative.sources.map((s, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: source urls may repeat across excerpts and the list is static per report render
                   <li key={`${s.url}-${i}`}>
-                    <a href={s.url} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">
+                    <a
+                      href={s.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[color:var(--accent)] underline"
+                      data-i18n-exempt="user-data"
+                    >
                       {s.title}
                     </a>
-                    {s.snippet && <span className="text-[color:var(--muted-fg)]"> — {s.snippet}</span>}
+                    {s.snippet && (
+                      <span className="text-[color:var(--muted-fg)]" data-i18n-exempt="user-data">
+                        {" "}
+                        — {s.snippet}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

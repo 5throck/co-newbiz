@@ -599,7 +599,7 @@ function readLinkedDraftContext(db: ReturnType<typeof getDb>, opportunityId: str
 export function draftOutputInstruction(): string {
   return [
     "JSON만 출력합니다 (설명·코드펜스 금지). 출력 예시 (유효한 JSON):",
-    '{"steps":[{"base":"s1_anchor","factor":0.35,"source":"앵커 지역 범위 중 사업 대상 지역 비중 추정 (검증 필요)","as_of":"2026-06","region_tags":["we"],"segment_tags":[]},{"base":"step:0","factor":0.4,"source":"대상 세그먼트 시장 비율 추정 (검증 필요)","as_of":"2026-06","region_tags":[],"segment_tags":["seg"]}]}',
+    '{"steps":[{"base":"s1_anchor","factor":0.35,"source":"앵커 지역 범위 중 사업 대상 지역 비중 추정 ([[needs_verification]])","as_of":"2026-06","region_tags":["we"],"segment_tags":[]},{"base":"step:0","factor":0.4,"source":"대상 세그먼트 시장 비율 추정 ([[needs_verification]])","as_of":"2026-06","region_tags":[],"segment_tags":["seg"]}]}',
     '규칙: factor는 JSON 숫자 리터럴(예: 0.35)이며 문자열이 아닙니다. 모든 단계에 비어있지 않은 source와 as_of를 넣고, 첫 단계 base는 "s1_anchor", 두 번째 단계부터는 직전 단계를 가리키는 "step:0", "step:1", ... (0부터 시작), 단계는 최대 6개입니다.',
   ].join("\n");
 }

@@ -16,6 +16,10 @@ import {
 import { readPropagationItems } from "../../../../../lib/sizing-propagation.ts";
 import { latestPropagationBatchForAnalysis } from "../../../../../lib/sizing-propagation-batch.ts";
 import { buildAnalysisDataState, classifyStoredVersionGrounding } from "../../../../../lib/s1-grounding.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { localizeProseDeep, translateStoredColumn } from "../../../../../lib/localization/server-prose.ts";
+import { overlayLocalized } from "../../../../../lib/localization/read.ts";
+import { detectLegacyProse } from "../../../../../lib/localization/legacy-prose.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -24,6 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (denied) return denied;
   const { id } = await params;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
 
   const analysis = db
     .query(
@@ -51,13 +56,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const versionRows = db
     .query(
-      `SELECT version_no, payload, changelog, created_by, created_at, data_confidence_grade, confidence_basis
+      `SELECT id, version_no, payload, changelog, created_by, created_at, data_confidence_grade, confidence_basis
        FROM market_sizing_version
        WHERE analysis_id = ? AND invalidated_at IS NULL
          AND COALESCE(json_extract(payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'
        ORDER BY version_no DESC`,
     )
     .all(id) as Array<{
+    id: string;
     version_no: number;
     payload: string;
     changelog: string | null;
@@ -80,7 +86,30 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     } catch {
       payload = null;
     }
-    return { ...v, payload, legacyWarnings: legacyWarningsOf(payload), uniformFallback: uniformFallbackOf(payload) };
+    // Legacy prose verdict (design §8): pre-change versions store prose only
+    // (no meta.outputLocale / ProseRef codes). Fixed legacy constants are
+    // recognized as codes; remaining Korean prose is flagged for the UI badge
+    // and re-run action. Computed on the stored payload, before rendering.
+    const legacyProse = detectLegacyProse("market_sizing_version", payload, {
+      extraTexts: [v.changelog, v.confidence_basis],
+    });
+    // Narrative overlay (ADR-0230 §7.5): manifest fields come from the current
+    // localized_content rows in the resolved viewer locale, with locale
+    // fallback metadata in payload._localization. Overlay BEFORE rendering
+    // ProseRef codes so narrative params inside ProseRef objects localize too.
+    // Read-only: no row, job or audit is written by this GET.
+    const overlaid = overlayLocalized(payload, "market_sizing_version", v.id, locale);
+    return {
+      ...v,
+      // Deterministic ProseRef codes render server-side in the resolved viewer
+      // locale so MCP/API consumers never receive raw code objects (ADR-0230 §8).
+      payload: localizeProseDeep(overlaid, locale),
+      changelog: translateStoredColumn(v.changelog, locale),
+      confidence_basis: translateStoredColumn(v.confidence_basis, locale),
+      legacyProse,
+      legacyWarnings: localizeProseDeep(legacyWarningsOf(payload), locale),
+      uniformFallback: uniformFallbackOf(payload),
+    };
   });
   const latestGroundedVersionNo = versionsWithParsed.length > 0 ? versionsWithParsed[0].version_no : null;
   const dataState = buildAnalysisDataState({

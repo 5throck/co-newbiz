@@ -1,6 +1,7 @@
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import type { SizingMatrix, UniformFallbackFinding } from "../../../lib/market-sizing.ts";
 import type { SearchDiagnosticsView, SearchDiagnosticsCandidate } from "../../../lib/s1-search-diagnostics.ts";
+import type { ProseValue } from "../../../lib/localization/prose.ts";
 
 /** POST /api/market-overview/analyses/[id]/search-assist response (design §5.3, no DB write). */
 export interface SearchAssistReferencePrefill {
@@ -211,11 +212,28 @@ export interface AssumptionRow {
   as_of: string;
   ttl_days: number | null;
 }
+export interface LegacyProseView {
+  legacy: boolean;
+  fields: string[];
+  language: string | null;
+}
+
 export interface VersionInfo {
+  id?: string;
   version_no: number;
   changelog: string | null;
   created_by: string;
   created_at: string;
+  legacyProse?: LegacyProseView | null;
+}
+
+/** ADR-0230 §7.5 read-overlay metadata attached to a localized payload. */
+export interface LocalizationMetaView {
+  requested: string;
+  served: Record<string, string>;
+  fallbacks: string[];
+  stale: string[];
+  provenance?: Record<string, string>;
 }
 export interface ChainLink {
   id: string;
@@ -278,16 +296,27 @@ export interface AnalysisDetail {
   /** D-9/D-10 additive search diagnostics view (latest data_source_required failure); null when none. */
   search_diagnostics?: SearchDiagnosticsView | null;
   versions: Array<{
+    id?: string;
     version_no: number;
     payload: {
       matrix?: SizingMatrix;
-      stepSummaries?: Array<{ step: number; summary: string; source: string; pendingInputs: string[] }>;
+      stepSummaries?: Array<{
+        step: number;
+        summary: string;
+        source: string;
+        summaryCodes?: ProseValue[];
+        pendingInputs: ProseValue[];
+      }>;
+      _localization?: LocalizationMetaView;
     } | null;
     changelog: string | null;
     created_by: string;
     created_at: string;
     data_confidence_grade?: string | null;
     confidence_basis?: string | null;
+    /** Legacy prose verdict (design §8): pre-change versions keep stored Korean prose
+     *  with a Korean badge and a re-run action instead of rewriting the version. */
+    legacyProse?: LegacyProseView | null;
     /** 균등 폴백 산출물 표시 (Amendment 2026-12-14 §11) — 서버가 읽기 시점에 계산한
      *  서명. 있으면 이 버전의 권역 구조는 모델 추정이 아니다(배너가 말한다). */
     uniformFallback?: UniformFallbackFinding | null;

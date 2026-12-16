@@ -104,7 +104,7 @@ export function CorrectionHistory({ versions }: { versions: CorrectionHistoryVer
                 </span>
               </p>
               <p className="mb-1 text-[length:var(--fs-caption)]">
-                <strong>{t("reason")}</strong> {r.reason}
+                <strong>{t("reason")}</strong> <span data-i18n-exempt="user-data">{r.reason}</span>
               </p>
               <ul className="sizing-note-list text-[length:var(--fs-caption)]">
                 {r.changes.map((c, i) => (

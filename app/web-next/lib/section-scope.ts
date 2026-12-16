@@ -10,6 +10,7 @@
 // LLM-adjudicated.
 
 import { normalizeCountryLabel } from "./country-taxonomy.ts";
+import { prose, type ProseValue } from "./localization/prose.ts";
 import type { ConsistencyViolation, ConsistencyWarning } from "./market-sizing.ts";
 
 export type SectionScope = "domestic" | "global";
@@ -35,7 +36,7 @@ interface MatrixLike {
   competitive?: {
     scope?: string;
     scopeEvidence?: string;
-    structure?: string;
+    structure?: ProseValue;
     players?: Array<{
       name: string;
       koreaPresence?: boolean;
@@ -139,7 +140,7 @@ export function dedupeRegulatoryComparison<
     item?: string;
     confirmedDirectly?: boolean;
     sourceUrl?: string;
-    status?: string;
+    status?: ProseValue;
   },
 >(rows: readonly T[]): T[] {
   const out: T[] = [];
@@ -220,7 +221,7 @@ export function checkSectionScope(matrix: MatrixLike): SectionScopeResult {
       ...(row ? { segment: row } : {}),
     });
   };
-  const pushWarning = (code: ConsistencyWarning["code"], detail: string, section?: string, row?: string) => {
+  const pushWarning = (code: ConsistencyWarning["code"], detail: ProseValue, section?: string, row?: string) => {
     warnings.push({ code, detail, ...(section ? { section } : {}), ...(row ? { row } : {}) });
   };
 
@@ -231,7 +232,10 @@ export function checkSectionScope(matrix: MatrixLike): SectionScopeResult {
     if (declared !== geo) {
       pushWarning(
         "scope_unrecorded_competitive",
-        `competitive scope ${declared ?? "unrecorded"} ≠ market geography ${geo}`,
+        prose("payload.s1.warning.scope_unrecorded_competitive", {
+          declared: declared ?? "unrecorded",
+          geography: geo,
+        }),
         "competitive",
       );
     } else {
@@ -245,7 +249,11 @@ export function checkSectionScope(matrix: MatrixLike): SectionScopeResult {
           if (!strong) {
             pushWarning(
               "korea_presence_unverified",
-              `${name}: Korean presence not evidenced (koreaEvidenceType=${type ?? "unknown"}, koreaPresence=${String(presence)})`,
+              prose("payload.s1.warning.korea_presence_unverified", {
+                name,
+                type: type ?? "unknown",
+                presence: String(presence),
+              }),
               "competitive",
               name,
             );
@@ -262,7 +270,7 @@ export function checkSectionScope(matrix: MatrixLike): SectionScopeResult {
             if (looksKoreanOnly) {
               pushWarning(
                 "global_competitor_unverified",
-                `${name}: Korean-only player shown as a global competitor without non-Korea evidence or koreaRoleInGlobal`,
+                prose("payload.s1.warning.global_competitor_unverified", { name }),
                 "competitive",
                 name,
               );
@@ -364,7 +372,7 @@ export function checkSectionScope(matrix: MatrixLike): SectionScopeResult {
     if (geo === "domestic") {
       pushWarning(
         "regulatory_global_note_out_of_scope",
-        `${notes.length} regulatoryGlobalNotes entr${notes.length === 1 ? "y is" : "ies are"} global-only and out of scope for a domestic matrix`,
+        prose("payload.s1.warning.regulatory_global_note_out_of_scope", { count: notes.length }),
         "regulatoryComparison",
       );
     }

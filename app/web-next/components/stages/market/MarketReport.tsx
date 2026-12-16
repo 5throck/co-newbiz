@@ -1,11 +1,15 @@
 "use client";
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { api } from "../../../lib/api.ts";
 import { useAuth } from "../../../lib/auth-client.tsx";
 import { canWriteBusiness } from "../../../lib/project-write-access.ts";
 import { isCompleteSizingMatrix, type SizingMatrix } from "../../../lib/market-sizing.ts";
+import { LocaleFallbackBadge } from "../../LocaleFallbackBadge.tsx";
+import { LegacyProseNotice } from "./LegacyProseNotice.tsx";
+import { detectLegacyProse } from "../../../lib/localization/legacy-prose.ts";
+import { parseStoredProseRef, proseT, renderProseValue } from "../../../lib/localization/prose.ts";
 import { StepSensitivityChart } from "./SizingCharts.tsx";
 import { SizingReport } from "./SizingReport.tsx";
 import { UniformFallbackNotice } from "./UniformFallbackNotice.tsx";
@@ -19,6 +23,8 @@ import type { IndustryDetail, AnalysisDetail, VersionInfo } from "./types.ts";
 import { useTranslations } from "next-intl";
 
 /* ── 산업 리포트: 버전 페이로드의 매트릭스를 렌더링한다 (ADR-0112 — 모든 분석 동일 경로) ── */
+
+import { PublisherSeriesReview } from "./PublisherSeriesReview.tsx";
 
 export function MarketReport({
   detail,
@@ -42,6 +48,10 @@ export function MarketReport({
   const canCurate = canWriteBusiness(me?.role);
   const [analysis, setAnalysis] = useState<AnalysisDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // On-demand localization (design §7.5): when a field is missing for the
+  // requested locale, call POST /api/localization/requests ONCE per
+  // version+locale; the GET itself stays side-effect free.
+  const localizationRequestedRef = useRef<string | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: analysisRefreshKey intentionally refetches the same analysisId when the overview state changes (rerun start/finish)
   useEffect(() => {
@@ -86,15 +96,51 @@ export function MarketReport({
   const latestVersion = currentAnalysis?.versions[0] ?? null;
   const latestConfidenceGrade = latestVersion?.data_confidence_grade ?? null;
   const latestConfidenceBasis = latestVersion?.confidence_basis ?? null;
+  const localization = latestVersion?.payload?._localization ?? null;
+  const localizationVersionId = latestVersion?.id ?? null;
+  const legacyProse =
+    latestVersion?.legacyProse ??
+    detectLegacyProse("market_sizing_version", latestVersion?.payload, {
+      extraTexts: [latestVersion?.changelog, latestVersion?.confidence_basis],
+    });
+  const versionHistory = currentAnalysis?.versions?.length ? currentAnalysis.versions : detail.versions;
+  const localizationRequestedLocale = localization?.requested ?? null;
+  const localizationFallbacks = localization?.fallbacks ?? [];
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the fallback path list is derived from the same payload metadata; keying on latestVersion id + requested locale makes this one-shot per version+locale.
+  useEffect(() => {
+    if (!canCurate || !localizationVersionId || !localizationRequestedLocale) return;
+    if (localizationFallbacks.length === 0) return;
+    const key = `${localizationVersionId}|${localizationRequestedLocale}`;
+    if (localizationRequestedRef.current === key) return;
+    localizationRequestedRef.current = key;
+    void api
+      .post("/api/localization/requests", {
+        entity_type: "market_sizing_version",
+        entity_id: localizationVersionId,
+        locale: localizationRequestedLocale,
+        fields: localizationFallbacks,
+      })
+      .catch(() => {
+        /* best-effort: the fallback badge stays visible */
+      });
+  }, [canCurate, localizationVersionId, localizationRequestedLocale, localizationFallbacks]);
+  const localizationMachineTranslated =
+    localization?.provenance !== undefined &&
+    Object.values(localization.provenance).some((value) => value === "machine_translated");
+  const localizationServedLocale =
+    localization && localizationFallbacks.length > 0
+      ? (localization.served[localizationFallbacks[0] ?? ""] ?? null)
+      : null;
   // provenance는 데이터가 스스로 말한다: 수동 연구 시드(frozen-research)인지 파이프라인 산출인지.
   const manualResearch = matrix?.provenance === "frozen-research";
-  const llmUsed = stepSummaries?.every((s) => s.source === "llm") ?? false;
+  const hasStepSummaries = Boolean(stepSummaries?.length);
+  const llmUsed = hasStepSummaries && (stepSummaries?.every((s) => s.source === "llm") ?? false);
 
   return (
-    <>
+    <div data-testid="s1-result-container" style={{ display: "contents" }}>
       <div className="sizing-report-header">
         <h1>
-          {detail.industry.name_ko} {t("marketAnalysisReport")}
+          <span data-i18n-exempt="user-data">{detail.industry.name_ko}</span> {t("marketAnalysisReport")}
           {detail.industry.ksic_code && <code className="dd-item-id ml-2">{detail.industry.ksic_code}</code>}
         </h1>
         <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
@@ -108,10 +154,18 @@ export function MarketReport({
           )}
         </p>
       </div>
-      <VersionBar versions={detail.versions} />
+      <VersionBar versions={versionHistory} />
       {/* 변경 이력 (design §5.4·§5.7 조각 2) — 읽기 전용. 페이로드의 `corrections`를
           그대로 그린다(새 저장소 없음). 보정이 없는 분석에서는 아무것도 그리지 않는다. */}
       <CorrectionHistory versions={currentAnalysis?.versions ?? []} />
+      {currentAnalysis && analysisId && (
+        <PublisherSeriesReview
+          key={analysisId}
+          analysisId={analysisId}
+          canReview={canCurate}
+          reviewedRunId={matrix?.publisherEvidenceReview?.run_id}
+        />
+      )}
       {/* 가치사슬 전파 (design §6.3 ②) — 원점 산업의 변경·앞뒤 값·관계·깊이와 두
           사람 행동(반영/사유 있는 무시). 매트릭스가 없어도 알림은 보여야 하므로
           매트릭스 분기 위에 둔다. */}
@@ -200,7 +254,7 @@ export function MarketReport({
               (0, 1 등)일 수 있다. 기존의 일반 "추정치" 안내와 별개로, 이 버전이
               실제로 그런 상태인지 명시적으로 경고한다(2026-09-13 휴머노이드
               로봇 리포트 사고 — 경고 없이 $1B/-10000%가 실제 값처럼 보였음). */}
-          {stepSummaries && !llmUsed && (
+          {stepSummaries && hasStepSummaries && !llmUsed && (
             <p
               className="market-section text-[length:var(--fs-caption)] text-[color:var(--red-fg)] font-semibold"
               role="alert"
@@ -219,7 +273,7 @@ export function MarketReport({
               className="market-section sizing-note-list text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]"
               role="note"
             >
-              {t("thisMatrixIsAnEstimate")}
+              {t(matrix.sourcedRegionalModel ? "sourcedRegionalModelEstimate" : "thisMatrixIsAnEstimate")}
               {llmUsed && <> {t("usesTheFullAiSummary")}</>}
             </p>
           )}
@@ -238,6 +292,23 @@ export function MarketReport({
               {latestConfidenceBasis && <> · {latestConfidenceBasis}</>}
             </p>
           )}
+          {localization && (
+            <div className="market-section flex flex-wrap items-center gap-2" data-testid="s1-localization-status">
+              <LocaleFallbackBadge
+                isFallback={localizationFallbacks.length > 0}
+                requestedLocale={localization.requested}
+                servedLocale={localizationServedLocale}
+                status={localization.stale.length > 0 ? "stale" : "fresh"}
+                provenance={localizationMachineTranslated ? "machine_translated" : "generated"}
+              />
+            </div>
+          )}
+          <LegacyProseNotice
+            analysisId={analysisId}
+            legacyProse={legacyProse}
+            onRequestRerun={onRequestRerun}
+            canRerun={canCurate}
+          />
           <SizingReport
             key={`${analysisId}-${currentAnalysis?.versions[0]?.version_no}`}
             versionNo={currentAnalysis?.versions[0]?.version_no ?? null}
@@ -251,7 +322,7 @@ export function MarketReport({
           />
         </>
       )}
-    </>
+    </div>
   );
 }
 
@@ -291,6 +362,7 @@ function IncompleteMatrixNotice({
 export function VersionBar({ versions }: { versions: VersionInfo[] }) {
   const t = useTranslations("stages.s1.marketReport");
   const tc = useTranslations("common");
+  const tp = useTranslations();
   if (!versions || versions.length === 0) return null;
   return (
     <details className="market-section">
@@ -317,7 +389,9 @@ export function VersionBar({ versions }: { versions: VersionInfo[] }) {
             {versions.map((v) => (
               <tr key={v.version_no}>
                 <td className="font-semibold tabular-nums">v{v.version_no}</td>
-                <td className="text-[length:var(--fs-caption)]">{v.changelog ?? "—"}</td>
+                <td className="text-[length:var(--fs-caption)]">
+                  {renderProseValue(parseStoredProseRef(v.changelog) ?? v.changelog ?? "—", proseT(tp))}
+                </td>
                 <td className="text-[length:var(--fs-caption)]">{v.created_by}</td>
                 <td className="text-[length:var(--fs-caption)] tabular-nums">{v.created_at.slice(0, 10)}</td>
               </tr>

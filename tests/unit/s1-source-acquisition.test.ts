@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "b
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { SourceFetchResult } from "../../app/web-next/lib/source-fetch.ts";
+import { proseKo, proseListKo, summaryKo, pendingKo } from "./helpers/prose-render.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
 const TEST_DB_PATH = join(ROOT, "db/data/test-s1-source-acquisition.sqlite");
@@ -931,11 +932,11 @@ describe("S1 step 5-B forecast coherence gate", () => {
     const warning = warnings.find((w) => w.code === "forecast_incoherent");
     expect(warning).toBeDefined();
     expect(warning?.section).toBe("consistency");
-    expect(warning?.detail).toContain("Research and Markets");
-    expect(warning?.detail).toContain("2030");
-    expect(warning?.detail).toContain("141.75");
-    expect(warning?.detail).toContain("52.70%");
-    expect(warning?.detail).toContain("5.20%");
+    expect(proseKo(warning?.detail)).toContain("Research and Markets");
+    expect(proseKo(warning?.detail)).toContain("2030");
+    expect(proseKo(warning?.detail)).toContain("141.75");
+    expect(proseKo(warning?.detail)).toContain("52.70%");
+    expect(proseKo(warning?.detail)).toContain("5.20%");
     // No gapAnalysis / calibration-driver LLM call and no auto-saved reference.
     expect(llmStub.calls.some((c) => c.text.includes("Our estimate (extrapolated from historical growth"))).toBe(false);
     expect(llmStub.calls.some((c) => c.text.includes("Attribute the growth-rate gap"))).toBe(false);
@@ -963,7 +964,9 @@ describe("S1 step 5-B forecast coherence gate", () => {
     expect(m.externalForecast).toBeUndefined();
     expect(m.calibration).toBeUndefined();
     const warnings = (m.consistency.warnings ?? []) as Array<{ code: string; detail: string }>;
-    expect(warnings.some((w) => w.code === "forecast_incoherent" && w.detail.includes("implied CAGR"))).toBe(true);
+    expect(warnings.some((w) => w.code === "forecast_incoherent" && proseKo(w.detail).includes("implied CAGR"))).toBe(
+      true,
+    );
   });
 
   test("same publisher's different report (Research and Markets 5851154 vs primary 5939120) is rejected by strict URL identity; primary report forecast accepted", async () => {
@@ -1033,9 +1036,9 @@ describe("S1 step 5-B forecast coherence gate", () => {
     const warnings = (m.consistency.warnings ?? []) as Array<{ code: string; detail: string }>;
     const mismatch = warnings.find((w) => w.code === "forecast_source_mismatch");
     expect(mismatch).toBeDefined();
-    expect(mismatch?.detail).toContain("different_report");
-    expect(mismatch?.detail).toContain("5939120");
-    expect(mismatch?.detail).toContain("traffic-signal-controller");
+    expect(proseKo(mismatch?.detail)).toContain("different_report");
+    expect(proseKo(mismatch?.detail)).toContain("5939120");
+    expect(proseKo(mismatch?.detail)).toContain("traffic-signal-controller");
     expect(warnings.some((w) => w.code === "forecast_incoherent")).toBe(false);
     // The step 5-B search query carries report-specific identifier (report ID) not just publisher label.
     expect(llmStub.calls.some((c) => c.text.includes("5939120"))).toBe(true);

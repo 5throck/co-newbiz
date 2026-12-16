@@ -16,7 +16,6 @@ import {
   type TemplateKey,
 } from "../../app/web-next/lib/prompts.generated.ts";
 import { renderPrompt, SEARCH_MARKET_LANGUAGE_NAME } from "../../app/web-next/lib/prompts.ts";
-import { KO_DATA } from "../../app/web-next/lib/ko-data-values.ts";
 
 const HANGUL_RE = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/;
 
@@ -105,7 +104,7 @@ describe("S1 templates, hashing, fencing and allowlist", () => {
     }
   });
 
-  test("data interpolation is fenced for long/multiline params and the marker literal comes from data", () => {
+  test("data interpolation is fenced for long/multiline params and prompts pin the marker token", () => {
     const longContext = "x".repeat(200);
     const rendered = renderPrompt("s1.sizing_summarize", {
       outputLocale: "ko",
@@ -114,11 +113,10 @@ describe("S1 templates, hashing, fencing and allowlist", () => {
     expect(rendered.messages[1].content).toContain('<data name="context">');
     expect(rendered.messages[1].content).toContain(longContext);
 
-    const withMarker = renderPrompt("s1.sizing_ask_json", {
-      outputLocale: "en",
-      params: { unverifiedMarker: KO_DATA.needsVerification },
-    });
-    expect(withMarker.messages[0].content).toContain(`"${KO_DATA.needsVerification}"`);
+    const withMarker = renderPrompt("s1.sizing_ask_json", { outputLocale: "en" });
+    expect(withMarker.messages[0].content).toContain('"[[needs_verification]]"');
+    expect(withMarker.messages[0].content).not.toContain("unverifiedMarker");
+    expect(withMarker.messages[0].content).not.toContain("검증 필요");
   });
 
   test("migrated S1 prompt entries are no longer on the transitional Hangul allowlist", () => {

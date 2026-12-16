@@ -4,16 +4,24 @@
 import type { MarketGeography, SizingMatrix } from "../../../lib/market-sizing.ts";
 import { useSizingReport } from "./useSizingReport.ts";
 import { SizingOverviewTab, SizingCompetitiveTab, SizingSizeTab, SizingAllocationTab } from "./SizingMarketTabs.tsx";
+import { SizingExternalDataTab } from "./SizingExternalDataTab.tsx";
 import { SizingStructureTab } from "./SizingStructureTab.tsx";
 import { SizingGrowthTab, SizingQualitativeTab } from "./SizingGrowthTabs.tsx";
 import { SizingPipelineTab, SizingRegulationTab, SizingRiskTab, SizingValidateTab } from "./SizingAnalysisTabs.tsx";
 import type { IndustryDetail } from "./types.ts";
 import { useTranslations } from "next-intl";
+import type { ProseValue } from "../../../lib/localization/prose.ts";
 
 export function SizingReport(props0: {
   detail: IndustryDetail;
   matrix: SizingMatrix;
-  stepSummaries: Array<{ step: number; summary: string; source: string; pendingInputs: string[] }> | null;
+  stepSummaries: Array<{
+    step: number;
+    summary: string;
+    source: string;
+    summaryCodes?: ProseValue[];
+    pendingInputs: ProseValue[];
+  }> | null;
   analysisId: string | null;
   versionNo: number | null;
   analysisMarketGeography?: MarketGeography | null;
@@ -64,6 +72,8 @@ export function SizingReport(props0: {
           <SizingRiskTab ctx={ctx} />
 
           <SizingValidateTab ctx={ctx} />
+
+          <SizingExternalDataTab ctx={ctx} />
         </>
       )}
     </div>

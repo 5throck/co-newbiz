@@ -2260,6 +2260,7 @@ model market_sizing_analysis {
   market_sizing_version                market_sizing_version[]
   market_sizing_waiver                 market_sizing_waiver[]
   opportunity                          opportunity[]
+  s1_publisher_evidence_run            s1_publisher_evidence_run[]
   segment_axis_remap                   segment_axis_remap[]
 
   @@index([after_analysis_id, status], map: "idx_msa_queue")
@@ -2365,6 +2366,7 @@ model market_sizing_version {
   industry_driver_calibration                                                                           industry_driver_calibration[]
   market_country_label_unresolved                                                                       market_country_label_unresolved[]
   market_sizing_analysis                                                                                market_sizing_analysis            @relation(fields: [analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_supporting_source                                                                              market_supporting_source[]
   opportunity                                                                                           opportunity[]
   opportunity_sketch_version                                                                            opportunity_sketch_version[]
   route_decision                                                                                        route_decision[]
@@ -2392,6 +2394,21 @@ model market_sizing_waiver {
 
   @@index([analysis_id, created_at(sort: Desc)], map: "idx_msw_analysis")
   @@index([industry_id, scope, subject_key, created_at(sort: Desc)], map: "idx_msw_industry_scope")
+}
+
+model market_supporting_source {
+  id                    String                 @id
+  industry_id           String
+  analysis_version_id   String?
+  payload               String
+  fingerprint           String
+  created_by            String
+  created_at            String
+  market_sizing_version market_sizing_version? @relation(fields: [analysis_version_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  md_industry           md_industry            @relation(fields: [industry_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([industry_id, fingerprint], map: "sqlite_autoindex_market_supporting_source_2")
+  @@index([industry_id, created_at, id], map: "idx_market_supporting_source_industry_created")
 }
 
 model md_account {
@@ -2504,6 +2521,7 @@ model md_industry {
   market_sizing_propagation_batch_item                                              market_sizing_propagation_batch_item[]
   market_sizing_run_failure                                                         market_sizing_run_failure[]
   market_sizing_waiver                                                              market_sizing_waiver[]
+  market_supporting_source                                                          market_supporting_source[]
   opportunity                                                                       opportunity[]
   pipeline_run                                                                      pipeline_run[]                         @ignore
   project_industry                                                                  project_industry[]
@@ -3691,6 +3709,38 @@ model run_input {
   run            run    @relation(fields: [run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([run_id, assumption_key])
+}
+
+model s1_publisher_evidence_draft {
+  id                        String                    @id
+  run_id                    String
+  model_digest              String
+  model                     String
+  preview                   String
+  created_by                String
+  created_at                String
+  decision                  String?
+  decision_by               String?
+  decision_at               String?
+  decision_reason           String?
+  s1_publisher_evidence_run s1_publisher_evidence_run @relation(fields: [run_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([run_id, model_digest], map: "sqlite_autoindex_s1_publisher_evidence_draft_2")
+}
+
+model s1_publisher_evidence_run {
+  id                          String                        @id
+  analysis_id                 String
+  base_version_no             Int
+  evidence_digest             String
+  payload                     String
+  created_by                  String
+  created_at                  String
+  s1_publisher_evidence_draft s1_publisher_evidence_draft[]
+  market_sizing_analysis      market_sizing_analysis        @relation(fields: [analysis_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([analysis_id, base_version_no, evidence_digest], map: "sqlite_autoindex_s1_publisher_evidence_run_2")
+  @@index([analysis_id, created_at(sort: Desc), id(sort: Desc)], map: "idx_s1_publisher_evidence_run_analysis")
 }
 
 model s1_source_domain {

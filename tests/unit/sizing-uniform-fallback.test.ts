@@ -16,6 +16,7 @@
  */
 import { test, expect, describe, afterAll, beforeAll, beforeEach, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
+import { proseKo, proseListKo, summaryKo, pendingKo } from "./helpers/prose-render.ts";
 
 const TEST_DB_PATH = "db/data/test-sizing-uniform-fallback.sqlite";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
@@ -277,7 +278,7 @@ describe("runSizingPipeline — 사용 불가한 권역 배분은 멈춘다 (Ame
     expect(step3Calls()).toBe(2);
     const stored = payloadOf(aid);
     expect(stored.matrix.regions.map((r) => r.weight)).toEqual([30, 20, 18, 14, 10, 8]);
-    const s3 = stored.stepSummaries.find((s) => s.step === 3)?.summary ?? "";
+    const s3 = summaryKo(stored.stepSummaries.find((s) => s.step === 3));
     // 재시도 사실과 첫 응답의 사유가 저장 요약에 남는다(조용한 회복 금지).
     expect(s3).toContain("권역 배분 응답 1회 재시도(첫 응답 사용 불가: 권역 배열이 없거나 비어 있음) 후 재산출");
     expect(row(aid).status).toBe("completed");
@@ -287,7 +288,7 @@ describe("runSizingPipeline — 사용 불가한 권역 배분은 멈춘다 (Ame
     const aid = insertAnalysis("재시도 없음 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     expect(step3Calls()).toBe(1);
-    expect(payloadOf(aid).stepSummaries.find((s) => s.step === 3)?.summary).not.toContain("재시도");
+    expect(summaryKo(payloadOf(aid).stepSummaries.find((s) => s.step === 3))).not.toContain("재시도");
   });
 
   test("재시도도 사용 불가하면 — 실행 정지, 버전 없음, 실패 기록이 단계·사유·재시도를 말한다", async () => {
@@ -347,7 +348,7 @@ describe("runSizingPipeline — 사용 불가한 권역 배분은 멈춘다 (Ame
     const stored = payloadOf(aid);
     const china = stored.matrix.regions.find((r) => r.code === "china");
     expect(china?.weight).toBe(0);
-    expect(china?.adjustment).toContain("명시적 0% — 모델이 이 권역을 다루지 않는다고 응답");
+    expect(proseKo(china?.adjustment)).toContain("명시적 0% — 모델이 이 권역을 다루지 않는다고 응답");
     const matrix = JSON.parse(
       (db.query("SELECT payload FROM market_sizing_version WHERE analysis_id = ?").get(aid) as { payload: string })
         .payload,
@@ -355,7 +356,7 @@ describe("runSizingPipeline — 사용 불가한 권역 배분은 멈춘다 (Ame
     expect(Object.values(matrix.matrix.baseline2026.china).reduce((a, b) => a + b, 0)).toBe(0);
     // 다른 권역은 정상 배분된다(전체 정지는 아니다).
     expect(stored.matrix.regions.find((r) => r.code === "mea")?.weight).toBe(13);
-    expect(stored.stepSummaries.find((s) => s.step === 3)?.summary).toContain("명시적 0% 가중치 권역 1개(china)");
+    expect(summaryKo(stored.stepSummaries.find((s) => s.step === 3))).toContain("명시적 0% 가중치 권역 1개(china)");
   });
 
   test("모든 가중치가 명시적 0이면 기존 방어가 그대로 멈춘다(DEC-20261104-06 item A)", async () => {

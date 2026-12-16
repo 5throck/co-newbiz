@@ -4099,7 +4099,7 @@ paths:
   /api/market-overview/analyses/{id}:
     get:
       operationId: getMarketAnalysis
-      summary: "Market-sizing analysis detail with active grounded version history and data_state, plus additive `search_diagnostics` (scrubbed latest `data_source_required` failure `detail_json.search`, or null; fields failed_at, search_run_id, analysis_id, stage, started_at, finished_at, geography, locale, rounds, candidates, totals, failure_causes). Invalidated (quarantined) and ungrounded versions are excluded; when status=data_source_required the report renders the empty needs-data notice, and a completed analysis with the data_source_required error_message prefix renders the retained notice above the latest grounded version."
+      summary: "Market-sizing analysis detail with active grounded version history and data_state, plus additive `search_diagnostics` (scrubbed latest `data_source_required` failure `detail_json.search`, or null; fields failed_at, search_run_id, analysis_id, stage, started_at, finished_at, geography, locale, rounds, candidates, totals, failure_causes). Invalidated (quarantined) and ungrounded versions are excluded; when status=data_source_required the report renders the empty needs-data notice, and a completed analysis with the data_source_required error_message prefix renders the retained notice above the latest grounded version. ADR-0230 PR 7: stored version payloads keep deterministic prose as `{code, params}` refs and narrative fields in `localized_content`; this GET renders ProseRef codes server-side in the resolved viewer/user locale (resolveRequestLocale: explicit `locale` query -> cookie -> profile -> Accept-Language -> default), decodes JSON-encoded changelog/confidence_basis refs, and never returns raw code objects (MCP output therefore renders in the caller's locale too). ADR-0230 PR 8: each version also carries its `id`, overlays manifest narrative fields from current `localized_content` rows with the requested -> registry fallback -> defaultLocale -> source-locale chain, and attaches `payload._localization {requested, served, fallbacks, stale, provenance}`; the GET stays side-effect free (no job/audit/row writes; on-demand localization is POST /api/localization/requests). ADR-0230 PR 9: each version also carries additive `legacyProse {legacy, fields, language}` for pre-change payloads (no `meta.outputLocale`): fixed legacy constants are recognized as codes and rendered in the viewer locale, other stored Korean prose is flagged for the UI Korean badge + re-run action (the existing rerun creates vN+1; stored versions are never rewritten)."
       tags:
         - Analysis
       parameters:
@@ -4108,6 +4108,8 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           $ref: '#/components/responses/Ok'
@@ -4154,6 +4156,177 @@ paths:
       responses:
         "200":
           description: A bounded adjustment proposal or an honest note.
+  /api/market-overview/analyses/{id}/search-assist/publisher-series:
+    get:
+      operationId: listMarketPublisherEvidence
+      summary: List evidence snapshots or retrieve an individual run and its drafts.
+      tags: [Analysis]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: run_id
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Success.
+        "403":
+          description: Insufficient permission.
+        "404":
+          description: Analysis, industry, or evidence was not found.
+    post:
+      operationId: inspectMarketPublisherSeries
+      summary: Discover and persist version-scoped evidence from a public publisher report URL.
+      tags: [Analysis]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, format: uri }
+      responses:
+        "200":
+          description: Success.
+        "403":
+          description: Insufficient permission.
+        "404":
+          description: Analysis, industry, or evidence was not found.
+        "400":
+          description: Invalid input.
+
+  /api/market-overview/analyses/{id}/search-assist/publisher-series/{runId}/review:
+    post:
+      operationId: draftMarketPublisherModel
+      summary: Save a validated model preview for review.
+      tags: [Analysis]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: runId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sourced_regional_model]
+              properties:
+                sourced_regional_model:
+                  type: object
+                  description: >-
+                    Evidence-based regional model. The adopted world anchor is the SSOT for world base/forecast totals.
+                    Comparable linked geographic observations supply regional margins (non-2026 values are converted when
+                    a CAGR or endpoint-pair rate exists) and may fix region×segment cross cells. Masked RAS/IPF estimates
+                    only unconfirmed cross cells while preserving world, regional and segment base/forecast margins and
+                    growth rates. Returns a draft preview including reconciliation and value-level provenance.
+      responses:
+        "200":
+          description: Success.
+        "403":
+          description: Insufficient permission.
+        "404":
+          description: Analysis, industry, or evidence was not found.
+        "400":
+          description: Invalid input.
+        "409":
+          description: The evidence or draft no longer matches the current analysis version.
+    patch:
+      operationId: decideMarketPublisherModel
+      summary: Record a human approval or rejection of the exact draft.
+      tags: [Analysis]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: runId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [draft_id, model_digest, decision, reason]
+              properties:
+                draft_id: { type: string }
+                model_digest: { type: string }
+                decision: { type: string, enum: [approved, rejected] }
+                reason: { type: string }
+                acknowledge_evidence_limits: { type: boolean }
+      responses:
+        "200":
+          description: Success.
+        "403":
+          description: Insufficient permission.
+        "404":
+          description: Analysis, industry, or evidence was not found.
+        "400":
+          description: Invalid input.
+        "409":
+          description: The evidence or draft no longer matches the current analysis version.
+
+  /api/market-overview/industry/{industryId}/supporting-sources:
+    get:
+      operationId: listMarketSupportingSources
+      summary: List supporting market sources.
+      tags: [Analysis]
+      parameters:
+        - name: industryId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Success.
+        "403":
+          description: Insufficient permission.
+        "404":
+          description: Analysis, industry, or evidence was not found.
+    post:
+      operationId: recordMarketSupportingSource
+      summary: Register supporting evidence independently of the active reference.
+      tags: [Analysis]
+      parameters:
+        - name: industryId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Success.
+        "403":
+          description: Insufficient permission.
+        "404":
+          description: Analysis, industry, or evidence was not found.
+        "400":
+          description: Invalid input.
+        "201":
+          description: Supporting source created.
+
   /api/market-overview/analyses/{id}/search-assist:
     post:
       operationId: searchAssistMarketAnalysis
@@ -12743,6 +12916,47 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /api/localization/requests:
+    post:
+      operationId: requestLocalization
+      summary: 'On-demand localization request (ADR-0230 / design 2026-12-16-llm-output-locale §7.5, §9.2-§9.3, §12 row 8). Enqueues (or reuses) one `localize_artifact` execution job for an entity and target locale; never translates synchronously. Body `{entity_type|entityType, entity_id|entityId, locale, fields?: string[]}` (locale defaults to resolveRequestLocale; fields are JSON Pointer paths limited to source field paths). 202 `{entityType, entityId, locale, jobId, status:"queued"|"running", reused, pendingFields}`; 200 `{..., status:"up_to_date", jobId:null}` when every requested field is already fresh with a matching source_hash. Idempotent: one active queued/running job per entity+target locale is reused. Per-user rate limit 10 requests / 60 s (429 `rate_limited`, `retry_after_seconds`); audit `localization.request` on a new job. Errors 400 `invalid_entity_type` / `invalid_locale` / `invalid_fields` / `invalid_request` / `invalid_json`, 403 `role_required` (viewer), 404 `not_found`, 409 `localization_source_missing`.'
+      tags:
+        - Analysis
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                entity_type:
+                  type: string
+                entity_id:
+                  type: string
+                locale:
+                  type: string
+                fields:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '202':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
 components:
   securitySchemes:

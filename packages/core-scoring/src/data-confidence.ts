@@ -21,6 +21,9 @@ export interface DataConfidence {
   grade: ConfidenceGrade;
   chainHops: number;
   basis: string;
+  /** Deterministic prose code+params for localized rendering (ADR-0230 §8). */
+  basisCode: string;
+  basisParams: Record<string, string | number | boolean>;
 }
 
 /** Hop-band logic — identical cut lines to migration 0125's backfill SQL. */
@@ -68,10 +71,17 @@ export function gradeDataConfidence(input: ConfidenceInput): DataConfidence {
   // instead of describing a hop that does not exist.
   if (input.chainHops === 0 && cap !== "A") {
     const grade = worseGrade("U", cap);
+    const basisParams = {
+      provenance: prov,
+      grade,
+      synthesized: synth,
+    };
     return {
       grade,
       chainHops: 0,
       basis: `${NO_CHAIN_RECORDED}: no proxy chain recorded for the industry; provenance ${prov} is not direct data -> grade ${grade} (unknown caps at Amber, never Green)${synth}`,
+      basisCode: "payload.s1.confidence_basis.no_chain",
+      basisParams,
     };
   }
   const hopGrade = gradeFromHops(stat, input.minR2);
@@ -82,9 +92,26 @@ export function gradeDataConfidence(input: ConfidenceInput): DataConfidence {
       : stat === 0
         ? `${input.chainHops} engineering hop(s), no statistical hop`
         : `${input.chainHops} hop(s), ${stat} statistical, min r2 ${input.minR2 ?? "n/a"}`;
+  const basisCode =
+    input.chainHops === 0
+      ? "payload.s1.confidence_basis.direct_data"
+      : stat === 0
+        ? "payload.s1.confidence_basis.engineering_only"
+        : "payload.s1.confidence_basis.statistical";
+  const basisParams: Record<string, string | number | boolean> = {
+    chainHops: input.chainHops,
+    statisticalHops: stat,
+    minR2: input.minR2 ?? "n/a",
+    hopGrade,
+    provenance: prov,
+    cap,
+    synthesized: synth,
+  };
   return {
     grade,
     chainHops: input.chainHops,
     basis: `proxy-chain ${hopText} -> hop grade ${hopGrade}; provenance ${prov} -> cap ${cap}${synth}`,
+    basisCode,
+    basisParams,
   };
 }
