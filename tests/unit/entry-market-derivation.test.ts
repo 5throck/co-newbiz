@@ -864,6 +864,43 @@ describe("entry-market fx (ADR-0181 slice 3)", () => {
     expect(inputs.marketSizeKrwM).toBeCloseTo(100 * 0.5 * 1350, 6);
   });
 
+  test("fx-only PUT updates the rate without clearing the stored derivation chain", async () => {
+    const opp = makeOpp();
+    const { versionId } = seedSizing("ind-fx-keep-chain", USD_NESTED);
+    const link = await putLink(opp, { version_id: versionId });
+    expect(link.status).toBe(200);
+    const chain = [GOOD_STEP, { ...GOOD_STEP, base: "step:0", factor: 0.4, source: "segment share", as_of: "2026-06" }];
+    const seeded = await putEm(opp, {
+      steps: chain,
+      fx: [{ currency: "USD", rate: 1331.5, volatility: 0.1 }],
+    });
+    expect(seeded.status).toBe(200);
+    const before = (await (await getEm(opp)).json()) as {
+      data: { derivation: { steps: unknown[] }; computed: { entry_market_krw_m: number } };
+    };
+    expect(before.data.derivation.steps).toEqual(chain);
+    expect(before.data.computed.entry_market_krw_m).toBeCloseTo(100 * 0.5 * 0.4, 6);
+
+    const fxOnly = await putEm(opp, { fx: [{ currency: "USD", rate: 1340, volatility: 0.1 }] });
+    expect(fxOnly.status).toBe(200);
+    const after = (await (await getEm(opp)).json()) as {
+      data: {
+        derivation: { steps: unknown[] };
+        computed: { entry_market_krw_m: number };
+        fx: Array<{ currency: string; rate: number; volatility: number | null }>;
+      };
+    };
+    expect(after.data.derivation.steps).toEqual(chain);
+    expect(after.data.computed.entry_market_krw_m).toBeCloseTo(100 * 0.5 * 0.4, 6);
+    expect(after.data.fx).toMatchObject([{ currency: "USD", rate: 1340, volatility: 0.1 }]);
+
+    // Explicit null remains the only meta/FX-inclusive way to clear the chain.
+    const cleared = await putEm(opp, { steps: null });
+    expect(cleared.status).toBe(200);
+    const clearedBody = (await (await getEm(opp)).json()) as { data: { derivation: unknown } };
+    expect(clearedBody.data.derivation).toBeNull();
+  });
+
   test("out-of-bounds fx rates are rejected at the audited PUT; an unset non-USD rate NEVER converts", async () => {
     const opp = makeOpp();
     const { analysisId, versionId } = seedSizing("ind-fx-c2", USD_NESTED);

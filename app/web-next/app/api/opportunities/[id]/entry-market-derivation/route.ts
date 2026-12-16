@@ -446,8 +446,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   // ── Apply (single audited transaction per concern; all human-only) ──
   const at = now;
   db.transaction(() => {
-    if (steps === null) clearChain(db, id);
-    else if (steps) writeChain(db, id, steps, ctx.userId, at);
+    // Only a request that actually carries `steps` may replace or clear the chain.
+    // A meta/FX-only PUT omits `steps` and must leave the stored multipliers intact.
+    if (touchesChain) {
+      if (steps === null) clearChain(db, id);
+      else if (steps) writeChain(db, id, steps, ctx.userId, at);
+    }
     if (Object.keys(meta).length > 0) writeEntryMarketMeta(db, id, meta, ctx.userId, at);
     if (fxRows) writeFx(db, id, fxRows, ctx.userId, at);
     appendAudit(db, {
