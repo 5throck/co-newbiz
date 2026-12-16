@@ -6357,6 +6357,8 @@ paths:
         - $ref: '#/components/parameters/CommitteeAfterSeq'
         - $ref: '#/components/parameters/CommitteeKeyFilter'
         - $ref: '#/components/parameters/CommitteeGateFilter'
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           description: Ok envelope whose data is {sessions} (CommitteeSessionListItem[]) and meta.count. Turn-engine sessions add engine, awaiting, turns and hasMoreTurns (ADR-0204 phase 2).
@@ -6400,6 +6402,8 @@ paths:
         - Analysis
       parameters:
         - $ref: '#/components/parameters/CommitteeAfterSeq'
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           description: Ok envelope whose data is a CommitteeSessionTranscript. Turn-engine sessions add engine, awaiting, turns and hasMoreTurns (ADR-0204 phase 2).
@@ -6510,9 +6514,11 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          description: Markdown minutes
+          description: Markdown minutes (rendered in the resolved output locale; ?format=json returns the structured payload with localized narrative overlay and _localization metadata)
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -6543,6 +6549,8 @@ paths:
         - $ref: '#/components/parameters/CommitteeAfterSeq'
         - $ref: '#/components/parameters/CommitteeKeyFilter'
         - $ref: '#/components/parameters/CommitteeGateFilter'
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           description: Ok envelope whose data is {sessions} (CommitteeSessionListItem[]) and meta.count. Turn-engine sessions add engine, awaiting, turns and hasMoreTurns (ADR-0204 phase 2).
@@ -6589,6 +6597,8 @@ paths:
         - Analysis
       parameters:
         - $ref: '#/components/parameters/CommitteeAfterSeq'
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           description: Ok envelope whose data is a CommitteeSessionTranscript. Turn-engine sessions add engine, awaiting, turns and hasMoreTurns (ADR-0204 phase 2).
@@ -9200,9 +9210,11 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          description: Markdown minutes
+          description: Markdown minutes (rendered in the resolved output locale; ?format=json returns the structured payload with localized narrative overlay and _localization metadata)
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -13410,7 +13422,7 @@ components:
           description: Turn engine - more turns exist after the last returned seq; page again with afterSeq.
     CommitteeSessionTranscript:
       type: object
-      description: Full committee-session transcript (ADR-0204 phase 2 adds engine, awaiting, turns, hasMoreTurns).
+      description: Full committee-session transcript (ADR-0204 phase 2 adds engine, awaiting, turns, hasMoreTurns; ADR-0230 adds _localization, legacyMinutes, legacyProse).
       required: [sessionId, status, meta, agenda, agendaMeta, minutesDraft, progress, engine, awaiting, turns, hasMoreTurns, committee, rounds, evaluation]
       properties:
         sessionId: { type: string }
@@ -13487,6 +13499,16 @@ components:
             dissentJson: { type: [string, 'null'] }
             evaluatedBy: { type: string }
             createdAt: { type: string, format: date-time }
+        _localization:
+          type: object
+          description: ADR-0230 read-path overlay metadata (requested locale, served locale per JSON Pointer, fallback paths, stale paths, provenance).
+          additionalProperties: true
+        legacyMinutes:
+          type: boolean
+          description: True when the stored minutes predate the localized write path (served as stored with a Korean/fallback badge; never rewritten).
+        legacyProse:
+          type: [object, 'null']
+          description: Legacy Korean narrative detected in stored minutes ({legacy, fields, language}).
     CommitteeEngine:
       type: string
       enum: [turns, rounds]
@@ -13499,6 +13521,9 @@ components:
         committee_key: { type: string }
         decision_mode: { type: string }
         gate: { type: string }
+        outputLocale:
+          type: string
+          description: Convener's resolved output locale captured at session creation (ADR-0230); absent on sessions created before the field existed.
         engine:
           $ref: '#/components/schemas/CommitteeEngine'
         attempts:

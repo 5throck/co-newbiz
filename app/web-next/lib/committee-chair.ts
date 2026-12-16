@@ -39,6 +39,9 @@ import {
   type ResolvedSelection,
 } from "./committee-minutes-v2.ts";
 import { getProviderConfig } from "./llm.ts";
+import { renderPrompt } from "./prompts.ts";
+import { committeeText } from "./committee-text.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
 import {
   committeeMinutesSchema,
   minutesV2LlmOutputSchema,
@@ -145,23 +148,13 @@ const CRITERIA_KEYS = [
   "speed_to_capability",
 ] as const;
 
-// Design §8.9: Korean display labels for the five criteria. Titles are
-// display content — the Korean label ONLY; the machine key stays in code and
-// tests via CRITERIA_KEYS, never in the rendered title.
-const CRITERIA_LABELS: Record<(typeof CRITERIA_KEYS)[number], string> = {
-  control_need: "통제 필요도",
-  capability_criticality: "역량 결정성",
-  market_uncertainty: "시장 불확실성",
-  integration_capacity: "통합 역량",
-  speed_to_capability: "역량확보 속도",
-};
-
 /**
  * Deterministic agenda fallback: one issue per criterion whose score spread
  * across round-1 seats is 2 or more, plus "Overall recommendation" when the
- * stated recommendations are split. At most 5 issues, ids I1..I5.
+ * stated recommendations are split. At most 5 issues, ids I1..I5. Titles come
+ * from payload.committee.agenda.* in the session output locale.
  */
-export function computeAgendaFallback(rows: ChairPositionRow[]): AgendaIssue[] {
+export function computeAgendaFallback(rows: ChairPositionRow[], outputLocale: Locale = defaultLocale): AgendaIssue[] {
   const latest = new Map<string, ChairPositionRow>();
   // Turn-engine rows (ADR-0204) are not round positions: `round` there is the issue ordinal and
   // there is no scorecard, so they never feed the round-1 criteria fallback.
@@ -179,7 +172,10 @@ export function computeAgendaFallback(rows: ChairPositionRow[]): AgendaIssue[] {
     if (spread < 2) continue;
     issues.push({
       id: `I${issues.length + 1}`,
-      title: `기준 쟁점: ${CRITERIA_LABELS[criterion]} (의견 산포 ${spread})`,
+      title: committeeText(outputLocale, "agenda.criteria_issue", {
+        label: committeeText(outputLocale, `criteria.${criterion}`),
+        spread,
+      }),
       raisedBy: votes
         .filter((x) => x.v <= min + 1)
         .map((x) => x.seat)
@@ -192,7 +188,7 @@ export function computeAgendaFallback(rows: ChairPositionRow[]): AgendaIssue[] {
   if (recs.size > 1 && issues.length < 5) {
     issues.push({
       id: `I${issues.length + 1}`,
-      title: `전체 권고 분분 (${[...recs].sort().join("/")})`,
+      title: committeeText(outputLocale, "agenda.recommendation_split", { recs: [...recs].sort().join("/") }),
       contested: true,
     });
   }
@@ -253,22 +249,29 @@ export async function runChairAgenda(opts: {
   opening?: boolean;
   /** Turn engine: the committee's seats (registry order). With a roster the pass also names participants per issue. */
   roster?: readonly SeatInfo[];
+  /** Session output locale (the convener's locale, Q4); defaults to defaultLocale. */
+  outputLocale?: Locale;
 }): Promise<AgendaPassResult> {
   const createdAt = new Date().toISOString();
+  const outputLocale = opts.outputLocale ?? defaultLocale;
   const model = llmModel();
   let source: "llm" | "fallback" = "fallback";
   let agenda: AgendaIssue[] | null = null;
   if (model) {
     try {
-      const call = makeLlmChairAgenda();
+      const call = makeLlmChairAgenda(outputLocale);
       const material = opts.rows
         .map((r) => `### ${r.seat} (round ${r.round}, position ${r.id})\n${r.positionMd}`)
         .join("\n\n");
-      const text = await call(
-        opts.opening
-          ? `검토/안건:\n${opts.topic}\n\n## 회의 시작 전\n\n아직 발언한 위원이 없습니다. 위 검토/안건과 판정 근거만으로, 위원회가 토의할 쟁점 2~5개를 제안하세요.${rosterSection(opts.roster)}`
-          : `검토/안건:\n${opts.topic}\n\n## 라운드 1 입장 원문\n\n${material}`,
-      );
+      const roster = rosterSection(opts.roster);
+      const text = await call({
+        topic: opts.topic,
+        material,
+        opening: opts.opening === true,
+        withPositions: opts.opening !== true,
+        hasRoster: roster !== "",
+        roster,
+      });
       agenda = parseAgendaIssues(extractJson(text), (opts.roster?.length ?? 0) > 0);
       if (agenda && (opts.roster?.length ?? 0) > 0) {
         // The chair names participants in its own words; scrub leaked agent keys out of the reasons.
@@ -285,8 +288,8 @@ export async function runChairAgenda(opts: {
       agenda = null; // budget/rate-limit/outage → deterministic fallback
     }
   }
-  agenda ??= computeAgendaFallback(opts.rows);
-  const participantsMeta = withParticipants(agenda, source, opts.roster);
+  agenda ??= computeAgendaFallback(opts.rows, outputLocale);
+  const participantsMeta = withParticipants(agenda, source, opts.roster, outputLocale);
   agenda = participantsMeta?.agenda ?? agenda;
   return {
     agenda,
@@ -305,19 +308,12 @@ export async function runChairAgenda(opts: {
   };
 }
 
-/** The seat roster block of the opening-agenda message: keys for the machine output, names and roles for judgement. */
+/** The seat roster data block of the opening-agenda message (English labels; instructions live in the registry template). */
 function rosterSection(roster: readonly SeatInfo[] | undefined): string {
   if (!roster || roster.length === 0) return "";
-  return [
-    "",
-    "",
-    "## 위원 명단 (이슈별 참여 위원 선정용)",
-    "각 쟁점마다 participants에 이 쟁점을 실제로 따져야 할 위원 3~5명을 {seat, reason}으로 적으세요. seat는 아래 키를 그대로 쓰고, reason은 그 위원이 필요한 이유 한 줄입니다 (reason에는 영문 키를 쓰지 말고 표시명을 쓰세요).",
-    "필수 표시가 있는 위원(거부권·필수 검토 권한)은 모든 쟁점에 반드시 포함하세요. 모든 위원을 매번 넣지 마세요 — 쟁점과 직접 관련된 위원만 고르세요.",
-    ...roster.map(
-      (r) => `- ${r.key} | ${r.name}${r.role ? ` | ${r.role}` : ""}${r.mandatory ? " | 필수(거부권)" : ""}`,
-    ),
-  ].join("\n");
+  return roster
+    .map((r) => `- ${r.key} | ${r.name}${r.role ? ` | ${r.role}` : ""}${r.mandatory ? " | mandatory (veto)" : ""}`)
+    .join("\n");
 }
 
 /**
@@ -329,13 +325,14 @@ function withParticipants(
   agenda: AgendaIssue[],
   agendaSource: "llm" | "fallback",
   roster: readonly SeatInfo[] | undefined,
+  outputLocale: Locale = defaultLocale,
 ): { agenda: AgendaIssue[]; meta: NonNullable<AgendaPassResult["participantsMeta"]> } | undefined {
   if (!roster || roster.length === 0) return undefined;
   const seats = roster.map((r) => r.key);
   const mandatory = roster.filter((r) => r.mandatory).map((r) => r.key);
   const info = new Map(roster.map((r) => [r.key, r] as const));
   const name = (key: string): string => info.get(key)?.name ?? key;
-  const res = ensureAgendaParticipants(agenda, seats, mandatory, info, name);
+  const res = ensureAgendaParticipants(agenda, seats, mandatory, info, name, false, outputLocale);
   const all = res.fallbackIssueIds.length;
   const source = agendaSource === "fallback" || all === agenda.length ? "fallback" : all > 0 ? "mixed" : "llm";
   return {
@@ -351,16 +348,20 @@ function withParticipants(
  * the provenance (source / model / prompt version) is stored like the round
  * engine's agenda.
  */
-export async function runChairOpeningAgenda(topic: string, roster?: readonly SeatInfo[]): Promise<AgendaPassResult> {
-  const pass = await runChairAgenda({ topic, rows: [], opening: true, roster });
+export async function runChairOpeningAgenda(
+  topic: string,
+  roster?: readonly SeatInfo[],
+  outputLocale: Locale = defaultLocale,
+): Promise<AgendaPassResult> {
+  const pass = await runChairAgenda({ topic, rows: [], opening: true, roster, outputLocale });
   if (pass.agenda.length > 0) return pass;
   const headline =
     topic
       .split("\n")
       .map((l) => l.trim())
-      .find((l) => l.length > 0) ?? "검토/안건";
+      .find((l) => l.length > 0) ?? committeeText(outputLocale, "agenda.default_topic");
   const single = [{ id: "I1", title: headline.slice(0, 200) }];
-  const wp = withParticipants(single, "fallback", roster);
+  const wp = withParticipants(single, "fallback", roster, outputLocale);
   return { ...pass, agenda: wp?.agenda ?? single, ...(wp ? { participantsMeta: wp.meta } : {}) };
 }
 
@@ -377,9 +378,17 @@ function issuesOf(row: ChairPositionRow): string[] {
  * Agreements and action items stay empty; `ask` acts surface as open
  * questions owned by the addressed seat.
  */
-export function computeMinutesFallback(agenda: AgendaIssue[], rows: ChairPositionRow[]): CommitteeMinutesJson {
+export function computeMinutesFallback(
+  agenda: AgendaIssue[],
+  rows: ChairPositionRow[],
+  outputLocale: Locale = defaultLocale,
+): CommitteeMinutesJson {
   const effective =
-    agenda.length > 0 ? agenda : [...new Set(rows.flatMap(issuesOf))].sort().map((id) => ({ id, title: `쟁점 ${id}` }));
+    agenda.length > 0
+      ? agenda
+      : [...new Set(rows.flatMap(issuesOf))]
+          .sort()
+          .map((id) => ({ id, title: committeeText(outputLocale, "agenda.issue_fallback", { id }) }));
   const byIssue = new Map<string, CommitteeMinutesJson["discussion"][number]>();
   for (const issue of effective) {
     byIssue.set(issue.id, { issue_id: issue.id, exchanges: [], resolution: "unresolved" });
@@ -397,7 +406,11 @@ export function computeMinutesFallback(agenda: AgendaIssue[], rows: ChairPositio
         summary: `${row.seat} → ${resp.seat}: ${resp.act}`,
         position_ref: row.id,
       });
-      if (resp.act === "ask") openQuestions.push({ text: `${row.seat} → ${resp.seat} 질문`, owner_seat: resp.seat });
+      if (resp.act === "ask")
+        openQuestions.push({
+          text: committeeText(outputLocale, "agenda.open_question", { from: row.seat, to: resp.seat }),
+          owner_seat: resp.seat,
+        });
     }
   }
   for (const d of byIssue.values()) {
@@ -433,27 +446,20 @@ export async function runChairMinutes(opts: {
   agenda: AgendaIssue[];
   rows: ChairPositionRow[];
   seats: readonly string[];
+  outputLocale?: Locale;
 }): Promise<MinutesPassResult & { json: CommitteeMinutesJson }> {
   const createdAt = new Date().toISOString();
+  const outputLocale = opts.outputLocale ?? defaultLocale;
   const model = llmModel();
   let json: CommitteeMinutesJson | null = null;
   let fallback = true;
   let degraded = 0;
   if (model) {
     try {
-      const call = makeLlmChairMinutes();
-      const material = [
-        // Design §8.4: the topic leads the material — the chair minutes pass
-        // must know what meeting it is minuting (the topic includes the brief
-        // via sessionTopic).
-        "## 심의 안건",
-        opts.topic,
-        "",
-        "## 안건 쟁점 (의장 제안)",
-        ...opts.agenda.map((i) => `- ${i.id}: ${i.title}`),
-        "",
-        "## 발언 기록 (position_ref는 반드시 아래의 position id여야 한다)",
-        ...opts.rows.map((r) => {
+      const call = makeLlmChairMinutes(outputLocale);
+      const agendaBlock = opts.agenda.map((i) => `- ${i.id}: ${i.title}`).join("\n");
+      const positions = opts.rows
+        .map((r) => {
           const m = parseMeta(r);
           const tail = {
             ...(m.recommendation ? { recommendation: m.recommendation } : {}),
@@ -463,9 +469,9 @@ export async function runChairMinutes(opts: {
           };
           const body = r.positionMd.replace(/<!--position-meta:[\s\S]*?-->/g, "").trim();
           return `### ${r.seat} (round ${r.round}, position_ref=${r.id}, meta=${JSON.stringify(tail)})\n${body}`;
-        }),
-      ].join("\n");
-      const text = await call(material);
+        })
+        .join("\n");
+      const text = await call({ topic: opts.topic, agenda: agendaBlock, positions });
       const parsedDraft = extractJson(text);
       const resolved = resolveMinutesDraft(parsedDraft, {
         knownSeats: [...new Set(opts.seats)],
@@ -502,7 +508,7 @@ export async function runChairMinutes(opts: {
       json = null;
     }
   }
-  json ??= computeMinutesFallback(opts.agenda, opts.rows);
+  json ??= computeMinutesFallback(opts.agenda, opts.rows, outputLocale);
   return {
     json,
     fallback,
@@ -519,6 +525,7 @@ export async function runChairMinutes(opts: {
       opts.topic,
       MINUTES_PROMPT_VERSION,
       model ?? null,
+      outputLocale,
     ]),
     createdAt,
     degradedResolutions: fallback ? 0 : degraded,
@@ -533,13 +540,19 @@ export async function runChairMinutes(opts: {
  * topic, MINUTES_PROMPT_VERSION, model] — the same formula runChairMinutes
  * hashes with (design §8.4).
  */
-export function minutesInputHashFor(topic: string, agenda: AgendaIssue[], rows: ChairPositionRow[]): string {
+export function minutesInputHashFor(
+  topic: string,
+  agenda: AgendaIssue[],
+  rows: ChairPositionRow[],
+  outputLocale: Locale = defaultLocale,
+): string {
   return chairInputHash([
     rows.map((r) => [r.id, r.positionMd]),
     agenda,
     topic,
     MINUTES_PROMPT_VERSION,
     llmModel() ?? null,
+    outputLocale,
   ]);
 }
 
@@ -572,8 +585,11 @@ export async function runChairMinutesV2(opts: {
   call?: (material: string) => Promise<string>;
   /** Explicit deterministic run (CLI --deterministic): never reach the chair LLM even when one is configured. */
   deterministic?: boolean;
+  /** Session output locale (the convener's locale, Q4); defaults to defaultLocale. */
+  outputLocale?: Locale;
 }): Promise<MinutesPassResult> {
   const createdAt = new Date().toISOString();
+  const outputLocale = opts.outputLocale ?? defaultLocale;
   const configured = opts.deterministic ? undefined : llmModel();
   const model = configured ?? (opts.call ? "injected" : undefined);
   const input: MinutesV2Input = {
@@ -585,13 +601,28 @@ export async function runChairMinutesV2(opts: {
     attempts: opts.attempts,
     heldAt: opts.heldAt,
     name: opts.name,
+    outputLocale,
   };
   const facts = collectIssueFacts(input);
   let selection: ResolvedSelection | null = null;
-  const call = opts.call ?? (configured ? makeLlmChairMinutesV2() : undefined);
-  if (call) {
+  if (opts.call || configured) {
     try {
-      const text = await call(buildMinutesV2Material(opts.topic, facts, opts.name));
+      const params = {
+        topic: opts.topic,
+        transcript: buildMinutesV2Material(opts.topic, facts, opts.name, outputLocale, { transcriptOnly: true }),
+      };
+      let text: string;
+      if (opts.call) {
+        const rendered = renderPrompt("committee.minutes_turns.prompt", {
+          outputLocale,
+          agentKey: "process-governance-manager",
+          params,
+        });
+        const material = rendered.messages.find((m) => m.role === "user")?.content ?? "";
+        text = await opts.call(material);
+      } else {
+        text = await makeLlmChairMinutesV2(outputLocale)(params);
+      }
       const parsedDraft = extractJson(text);
       const check = minutesV2LlmOutputSchema.safeParse(parsedDraft);
       if (check.success) {
@@ -625,7 +656,7 @@ export async function runChairMinutesV2(opts: {
     fallback,
     ...(fallback || !model ? {} : { model }),
     promptVersion: MINUTES_V2_PROMPT_VERSION,
-    inputHash: minutesV2InputHash(opts.topic, opts.agenda, opts.records, opts.currentAttempt, model),
+    inputHash: minutesV2InputHash(opts.topic, opts.agenda, opts.records, opts.currentAttempt, model, outputLocale),
     createdAt,
     // v2 resolutions are read from the close rows by code: nothing is silently filled.
     degradedResolutions: 0,
@@ -638,6 +669,7 @@ function minutesV2InputHash(
   records: readonly TurnRecord[],
   currentAttempt: number,
   model: string | undefined,
+  outputLocale: Locale = defaultLocale,
 ): string {
   return chairInputHash([
     liveFingerprint(records, currentAttempt),
@@ -645,6 +677,7 @@ function minutesV2InputHash(
     topic,
     MINUTES_V2_PROMPT_VERSION,
     model ?? null,
+    outputLocale,
   ]);
 }
 
@@ -654,6 +687,7 @@ export function minutesV2InputHashFor(
   agenda: readonly AgendaIssue[],
   records: readonly TurnRecord[],
   currentAttempt: number,
+  outputLocale: Locale = defaultLocale,
 ): string {
-  return minutesV2InputHash(topic, agenda, records, currentAttempt, llmModel());
+  return minutesV2InputHash(topic, agenda, records, currentAttempt, llmModel(), outputLocale);
 }

@@ -53,7 +53,7 @@ export const CATALOG_VERSION = "1.1.0";
 export const SPEC_VERSION = "2.23.0";
 /** SSOT 원문 해시(앞 16자) — 드리프트 원인 규명용. */
 export const CATALOG_SOURCES = {
-  "promptsJson": "28415e33fc1a8238",
+  "promptsJson": "c0e67fd498d4384b",
   "flowSpecYaml": "a75ae3a0fab05f86",
   "agentRoster": "ca52ae0fb7e729ce"
 };
@@ -569,6 +569,62 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
     "purpose": "Chair minutes pass for a turn-based meeting - selects key exchanges and open items from the stored transcript, proposal only (ADR-0204)",
     "trackScope": []
   },
+  "committee.position.prompt": {
+    "promptKey": "committee.position.prompt",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "위원회 심의 포지션 초안 — 제안 전용",
+    "trackScope": []
+  },
+  "committee.agenda.prompt": {
+    "promptKey": "committee.agenda.prompt",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Chair agenda pass draft - 2-5 discussion issues, proposal only (ADR-0196)",
+    "trackScope": []
+  },
+  "committee.minutes.prompt": {
+    "promptKey": "committee.minutes.prompt",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Chair minutes pass draft - structured minutes JSON, proposal only (ADR-0196)",
+    "trackScope": []
+  },
+  "committee.minutes_turns.prompt": {
+    "promptKey": "committee.minutes_turns.prompt",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Chair minutes pass for a turn-based meeting - selects key exchanges and open items from the stored transcript, proposal only (ADR-0204)",
+    "trackScope": []
+  },
+  "committee.turn.prompt": {
+    "promptKey": "committee.turn.prompt",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Committee meeting turn - one short move of one seat in a live dialogue, proposal only (ADR-0204)",
+    "trackScope": []
+  },
+  "committee.turn.vote": {
+    "promptKey": "committee.turn.vote",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Committee meeting turn - one short move of one seat in a live dialogue, proposal only (ADR-0204)",
+    "trackScope": []
+  },
+  "committee.consensus.prompt": {
+    "promptKey": "committee.consensus.prompt",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Committee meeting consensus proposal - the chair puts one issue to a vote, proposal only (ADR-0204)",
+    "trackScope": []
+  },
   "s1.sizing_ask_json.value_chain_position": {
     "promptKey": "s1.sizing_ask_json.value_chain_position",
     "agentKey": "market-intelligence-agent",
@@ -821,7 +877,7 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
 };
 
 /** agent=null 동적 항목 — 실행 시점 활동 맥락(호출자가 선언한 agent 메타)으로 귀속된다. */
-export const DYNAMIC_AGENT_PROMPTS: PromptCatalogKey[] = ["s8.business_case_prose","committee.position","committee.agenda","committee.minutes","committee.turn","committee.consensus","committee.minutes_turns"];
+export const DYNAMIC_AGENT_PROMPTS: PromptCatalogKey[] = ["s8.business_case_prose","committee.position","committee.agenda","committee.minutes","committee.turn","committee.consensus","committee.minutes_turns","committee.position.prompt","committee.agenda.prompt","committee.minutes.prompt","committee.minutes_turns.prompt","committee.turn.prompt","committee.turn.vote","committee.consensus.prompt"];
 
 /** 문서화된 이중 배정 — 유일한 "보조 관점" 예외 (근거 필수, 신규는 게이트 판정 요구). */
 export const DUAL_ASSIGNMENTS: DualAssignment[] = [

@@ -277,7 +277,7 @@ export function CommitteePanel({
           awaiting?: MeetingAwaiting | null;
         }>;
       }>(
-        `/api/opportunities/${encodeURIComponent(opportunityId)}/committee-sessions?committeeKey=${encodeURIComponent(committeeKey)}`,
+        `/api/opportunities/${encodeURIComponent(opportunityId)}/committee-sessions?committeeKey=${encodeURIComponent(committeeKey)}&locale=${encodeURIComponent(locale)}`,
       )
       .then((r) => {
         setSessions(r.data.sessions);
@@ -287,18 +287,18 @@ export function CommitteePanel({
         setSessions([]);
         return [];
       });
-  }, [opportunityId, committeeKey]);
+  }, [opportunityId, committeeKey, locale]);
 
   const loadTranscript = useCallback(
     (sessionId: string) => {
       api
         .get<SessionTranscript>(
-          `/api/opportunities/${encodeURIComponent(opportunityId)}/committee-sessions/${encodeURIComponent(sessionId)}`,
+          `/api/opportunities/${encodeURIComponent(opportunityId)}/committee-sessions/${encodeURIComponent(sessionId)}?locale=${encodeURIComponent(locale)}`,
         )
         .then((r) => setTranscript(r.data))
         .catch((e) => setError(e instanceof Error ? e.message : "세션 불러오기 실패"));
     },
-    [opportunityId],
+    [opportunityId, locale],
   );
 
   // Load the history; if a session is still convening (reload / navigation
@@ -344,7 +344,7 @@ export function CommitteePanel({
   // GET .../minutes?format=json (envelope-unwrapped).
   async function fetchMinutesPayload(sessionId: string): Promise<MinutesJsonPayload> {
     const res = await fetch(
-      `/api/opportunities/${encodeURIComponent(opportunityId)}/committee-sessions/${encodeURIComponent(sessionId)}/minutes?format=json`,
+      `/api/opportunities/${encodeURIComponent(opportunityId)}/committee-sessions/${encodeURIComponent(sessionId)}/minutes?format=json&locale=${encodeURIComponent(locale)}`,
     );
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body = (await res.json()) as { data?: MinutesJsonPayload } | MinutesJsonPayload;
@@ -415,7 +415,7 @@ export function CommitteePanel({
     let heldTurns: TurnView[] = [];
     let seenAttempt: number | null = null;
     let advancedSeq: number | null = null; // the human floor already driven past its deadline
-    const listUrl = `/api/opportunities/${encodeURIComponent(opportunityId)}/committee-sessions`;
+    const listUrl = `/api/opportunities/${encodeURIComponent(opportunityId)}/committee-sessions?locale=${encodeURIComponent(locale)}`;
     const fetchSession = async (afterSeq: number | null): Promise<PollSession | undefined> => {
       const list = await api.get<{ sessions: PollSession[] }>(buildTurnPollUrl(listUrl, sessionId, afterSeq));
       return list.data.sessions.find((x) => x.sessionId === sessionId);
@@ -813,6 +813,12 @@ export function CommitteePanel({
           ...windowRecord,
           minutes: minutesRecord.payload,
           minutesState: minutesRecord.state,
+          minutesRegenerateUrl: minutesRecord.payload
+            ? `/api/opportunities/${encodeURIComponent(opportunityId)}/committee-sessions/${encodeURIComponent(minutesRecord.payload.sessionId)}/minutes`
+            : undefined,
+          onMinutesRegenerated: () => {
+            if (minutesRecord.payload?.sessionId) void openMinutesRecord(minutesRecord.payload.sessionId);
+          },
         }
       : null;
   const closeMeetingWindow = () => setMeetingWindow(null);

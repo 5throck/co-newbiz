@@ -19,7 +19,9 @@ import { createPortal } from "react-dom";
 import { type MinutesJsonPayload, minutesJsonOf } from "../lib/committee-minutes-view.ts";
 import { useModalFocus } from "../lib/use-modal-focus.ts";
 import { CommitteeMinutesV2View } from "./CommitteeMinutesV2View.tsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { CommitteeLocaleStatus } from "./CommitteeLocaleStatus.tsx";
+import type { LocalizationMeta } from "../lib/committee-minutes-view.ts";
 
 interface AgendaIssue {
   id: string;
@@ -74,6 +76,9 @@ export interface CommitteeMinutesPayload {
    * LLM draft (minutes_draft.degraded_resolutions). Null/absent for fallback
    * drafts and pre-amendment sessions — the chip renders only when > 0. */
   degradedResolutions?: number | null;
+  _localization?: LocalizationMeta | null;
+  legacyMinutes?: boolean;
+  legacyProse?: { legacy?: boolean; fields?: string[]; language?: string | null } | null;
 }
 
 // dissent_json is stored as a raw JSON string in gate_evaluation; accept both
@@ -108,7 +113,15 @@ function resolutionLabel(resolution: string, t: (key: string) => string): string
 // badge): an unresolved issue is never a dead end — the badge links there.
 const OPEN_QUESTIONS_ANCHOR = "committee-minutes-open-questions";
 
-export function CommitteeMinutesView({ payload }: { payload: CommitteeMinutesPayload }) {
+export function CommitteeMinutesView({
+  payload,
+  regenerateUrl,
+  onRegenerated,
+}: {
+  payload: CommitteeMinutesPayload;
+  regenerateUrl?: string;
+  onRegenerated?: () => void;
+}) {
   const t = useTranslations("common.committeeMinutes");
   const draft = payload.minutesDraft;
   const dissents = parseDissent(payload.dissentJson);
@@ -123,6 +136,13 @@ export function CommitteeMinutesView({ payload }: { payload: CommitteeMinutesPay
 
   return (
     <section aria-label={t("title")}>
+      <CommitteeLocaleStatus
+        localization={payload._localization}
+        legacyMinutes={payload.legacyMinutes}
+        confirmed={Boolean(payload.minutesConfirmed)}
+        regenerateUrl={regenerateUrl}
+        onRegenerated={onRegenerated}
+      />
       {/* State chips — always text + chip class, never color-only. */}
       <p className="flex flex-wrap items-center gap-1 mb-2">
         <span className="status-chip status-not-started">{payload.status}</span>
@@ -153,7 +173,7 @@ export function CommitteeMinutesView({ payload }: { payload: CommitteeMinutesPay
         <ul className="mb-2 pl-4">
           {payload.agenda.map((issue) => (
             <li key={issue.id} className="text-[length:var(--fs-caption)] mb-1">
-              {issue.id}: {issue.title}
+              {issue.id}: <span data-i18n-exempt="user-data">{issue.title}</span>
               {issue.contested && (
                 <span className="status-chip status-amber ml-1">
                   <span aria-hidden="true">◐</span> {t("contested")}
@@ -186,7 +206,10 @@ export function CommitteeMinutesView({ payload }: { payload: CommitteeMinutesPay
                   key={`${e.seat}:${String(e.position_ref ?? e.summary)}`}
                   className="text-[length:var(--fs-caption)] mb-1 m-0"
                 >
-                  <span className="tabular-nums">{e.seat}</span> ({e.act}): {e.summary}
+                  <span className="tabular-nums" data-i18n-exempt="user-data">
+                    {e.seat}
+                  </span>{" "}
+                  ({e.act}): <span data-i18n-exempt="user-data">{e.summary}</span>
                   {e.position_ref != null && <span className="text-[color:var(--muted-fg)]"> → #{e.position_ref}</span>}
                 </p>
               ))}
@@ -214,7 +237,7 @@ export function CommitteeMinutesView({ payload }: { payload: CommitteeMinutesPay
         <ul className="mb-2 pl-4">
           {draft.json.agreements.map((a) => (
             <li key={`${a.text}|${(a.seats ?? []).join(",")}`} className="text-[length:var(--fs-caption)] mb-1">
-              {a.text}
+              <span data-i18n-exempt="user-data">{a.text}</span>
               {a.seats && a.seats.length > 0 && (
                 <span className="text-[color:var(--muted-fg)]"> ({a.seats.join(", ")})</span>
               )}
@@ -236,6 +259,7 @@ export function CommitteeMinutesView({ payload }: { payload: CommitteeMinutesPay
               key={d.member_key}
               className="whitespace-pre-wrap text-[length:var(--fs-caption)] mb-2 pl-2 border-l-2 m-0"
               style={{ borderColor: "var(--red-fg)" }}
+              data-i18n-exempt="user-data"
             >
               &quot;{d.position_md}&quot; — {d.member_key}
             </p>
@@ -256,9 +280,12 @@ export function CommitteeMinutesView({ payload }: { payload: CommitteeMinutesPay
               key={`${q.text}|${q.owner_seat ?? q.owner_role ?? ""}`}
               className="text-[length:var(--fs-caption)] mb-1"
             >
-              {q.text}
+              <span data-i18n-exempt="user-data">{q.text}</span>
               {(q.owner_seat || q.owner_role) && (
-                <span className="text-[color:var(--muted-fg)]"> — {q.owner_seat ?? q.owner_role}</span>
+                <span className="text-[color:var(--muted-fg)]" data-i18n-exempt="user-data">
+                  {" "}
+                  — {q.owner_seat ?? q.owner_role}
+                </span>
               )}
             </li>
           ))}
@@ -274,9 +301,12 @@ export function CommitteeMinutesView({ payload }: { payload: CommitteeMinutesPay
               key={`${a.text}|${a.owner_seat ?? a.owner_role ?? ""}`}
               className="text-[length:var(--fs-caption)] mb-1"
             >
-              {a.text}
+              <span data-i18n-exempt="user-data">{a.text}</span>
               {(a.owner_seat || a.owner_role) && (
-                <span className="text-[color:var(--muted-fg)]"> — {a.owner_seat ?? a.owner_role}</span>
+                <span className="text-[color:var(--muted-fg)]" data-i18n-exempt="user-data">
+                  {" "}
+                  — {a.owner_seat ?? a.owner_role}
+                </span>
               )}
             </li>
           ))}
@@ -317,10 +347,29 @@ export function CommitteeMinutesView({ payload }: { payload: CommitteeMinutesPay
 }
 
 /** The v2 minutes body (dialogue excerpts, votes, dissent verbatim) for a payload that reached the legacy dialog. */
-function MinutesV2Body({ payload }: { payload: CommitteeMinutesPayload }) {
+function MinutesV2Body({
+  payload,
+  regenerateUrl,
+  onRegenerated,
+}: {
+  payload: CommitteeMinutesPayload;
+  regenerateUrl?: string;
+  onRegenerated?: () => void;
+}) {
   const v2 = minutesJsonOf(payload as unknown as MinutesJsonPayload);
-  if (!v2) return <CommitteeMinutesView payload={payload} />;
-  return <CommitteeMinutesV2View minutes={v2} dissents={parseDissent(payload.dissentJson)} />;
+  if (!v2)
+    return <CommitteeMinutesView payload={payload} regenerateUrl={regenerateUrl} onRegenerated={onRegenerated} />;
+  return (
+    <CommitteeMinutesV2View
+      minutes={v2}
+      dissents={parseDissent(payload.dissentJson)}
+      localization={payload._localization}
+      legacyMinutes={payload.legacyMinutes}
+      confirmed={Boolean(payload.minutesConfirmed)}
+      regenerateUrl={regenerateUrl}
+      onRegenerated={onRegenerated}
+    />
+  );
 }
 
 /** Shared modal wrapper — fetches ?format=json on open, keeps the raw
@@ -341,13 +390,17 @@ export function MinutesDialog({
   onClose: () => void;
 }) {
   const t = useTranslations("common.committeeMinutes");
+  const locale = useLocale();
   const { panelRef, onKeyDown } = useModalFocus(onClose);
   const sessionsRoot = sessionsApiBase ?? `/api/opportunities/${encodeURIComponent(opportunityId)}/committee-sessions`;
   const [payload, setPayload] = useState<CommitteeMinutesPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadTick increments to refetch after regenerate
   useEffect(() => {
     let alive = true;
-    fetch(`${sessionsRoot}/${encodeURIComponent(sessionId)}/minutes?format=json`)
+    // ?locale= carries the viewer locale explicitly (ADR-0230 §4.1, §7.5).
+    fetch(`${sessionsRoot}/${encodeURIComponent(sessionId)}/minutes?format=json&locale=${encodeURIComponent(locale)}`)
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         // The minutes route answers in the standard { data, meta, error } envelope (ADR-0069);
@@ -364,7 +417,7 @@ export function MinutesDialog({
     return () => {
       alive = false;
     };
-  }, [sessionsRoot, sessionId]);
+  }, [sessionsRoot, sessionId, locale, reloadTick]);
   const base = `${sessionsRoot}/${encodeURIComponent(sessionId)}/minutes`;
   return createPortal(
     // biome-ignore lint/a11y/noStaticElementInteractions: shared modal-backdrop pattern (CommitteePanel modal, useModalFocus handles Escape via onKeyDown)
@@ -384,7 +437,12 @@ export function MinutesDialog({
             {committeeLabel} — {t("title")}
           </h2>
           <span className="actions-row">
-            <a className="btn-ghost btn-sm" href={base} target="_blank" rel="noreferrer">
+            <a
+              className="btn-ghost btn-sm"
+              href={`${base}?locale=${encodeURIComponent(locale)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
               {t("downloadMd")}
             </a>
             <button type="button" className="btn-ghost btn-sm" onClick={onClose} aria-label={t("close")}>
@@ -406,9 +464,13 @@ export function MinutesDialog({
           {/* A v2 (turn-meeting) record never renders through the v1 view: the dialogue body is the record. */}
           {payload &&
             (payload.minutesVersion === 2 ? (
-              <MinutesV2Body payload={payload} />
+              <MinutesV2Body payload={payload} regenerateUrl={base} onRegenerated={() => setReloadTick((n) => n + 1)} />
             ) : (
-              <CommitteeMinutesView payload={payload} />
+              <CommitteeMinutesView
+                payload={payload}
+                regenerateUrl={base}
+                onRegenerated={() => setReloadTick((n) => n + 1)}
+              />
             ))}
         </div>
       </div>

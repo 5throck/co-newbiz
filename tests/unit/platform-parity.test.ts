@@ -101,6 +101,13 @@ describe("platform parity: pm-catalog.generated.ts vs the roster (ADR-0183 D3)",
           "committee.minutes_turns",
           "committee.turn",
           "committee.consensus",
+          "committee.position.prompt",
+          "committee.agenda.prompt",
+          "committee.minutes.prompt",
+          "committee.minutes_turns.prompt",
+          "committee.turn.prompt",
+          "committee.turn.vote",
+          "committee.consensus.prompt",
           "s8.business_case_prose",
         ]).toContain(promptKey);
       }

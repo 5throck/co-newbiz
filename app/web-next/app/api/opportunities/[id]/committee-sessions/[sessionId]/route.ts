@@ -8,6 +8,9 @@ import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.t
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { getCommitteeSession } from "../../../../../../lib/committee-session.ts";
 import { route } from "../../../../../../lib/route.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { localizeCommitteeTranscript } from "../../../../../../lib/committee-scorecard.ts";
+import { getDb } from "../../../../../../../../db/client.ts";
 
 export const GET = route(
   async (request: Request, { params }: { params: Promise<{ id: string; sessionId: string }> }) => {
@@ -28,8 +31,13 @@ export const GET = route(
     if (afterRaw !== null && !/^\d+$/.test(afterRaw)) {
       return badRequest("invalid_request", "afterSeq must be a non-negative integer.");
     }
-    const transcript = getCommitteeSession(sessionId, { afterSeq: afterRaw === null ? undefined : Number(afterRaw) });
+    const db = getDb();
+    const locale = await resolveRequestLocale(request, auth.auth, { db });
+    const transcript = getCommitteeSession(sessionId, {
+      afterSeq: afterRaw === null ? undefined : Number(afterRaw),
+      locale,
+    });
     if (!transcript) return notFound();
-    return ok(transcript, 200);
+    return ok(localizeCommitteeTranscript(db, transcript, locale), 200);
   },
 );

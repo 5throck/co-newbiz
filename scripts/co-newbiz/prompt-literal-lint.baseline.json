@@ -32,8 +32,6 @@
   "app/web-next/lib/capability-holding-run.ts": 2,
   "app/web-next/lib/capability-judgement-draft.ts": 7,
   "app/web-next/lib/capability-requirement-draft.ts": 26,
-  "app/web-next/lib/committee-chair.ts": 3,
-  "app/web-next/lib/committee-llm.ts": 5,
   "app/web-next/lib/company-profile-crosscheck.ts": 17,
   "app/web-next/lib/company-profile-pipeline.ts": 26,
   "app/web-next/lib/competitor-web-proposals.ts": 13,

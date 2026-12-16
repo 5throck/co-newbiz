@@ -16,8 +16,31 @@
 // never a fabricated verdict).
 import { complete } from "./llm.ts";
 import type { AgentCallResult, PositionAct, PositionResponse, Recommendation } from "./agent-orchestrator.ts";
-import { systemMessage, promptAgent } from "./prompts.ts";
+import { renderPrompt, type PromptKey, type RenderPromptResult, type TemplateKey } from "./prompts.ts";
 import type { CallTurn } from "./committee-turns.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
+import { committeeText } from "./committee-text.ts";
+
+export type CommitteePromptParams = Record<string, string | number | boolean>;
+
+/** Render one committee registry prompt with outputLocale and complete it.
+ * Every committee LLM call goes through renderPrompt so detail.outputLocale
+ * (and detail.template for user_template variants) lands in the run ledger. */
+function committeeComplete(
+  key: PromptKey | TemplateKey,
+  outputLocale: Locale,
+  agentKey: string,
+  params: CommitteePromptParams,
+  opts: { temperature: number; maxTokens: number; signal?: AbortSignal },
+): Promise<string> {
+  const rendered = renderPrompt(key, { outputLocale, agentKey, params });
+  return complete(rendered.messages, {
+    temperature: opts.temperature,
+    maxTokens: opts.maxTokens,
+    agent: rendered.agent,
+    ...(opts.signal ? { signal: opts.signal } : {}),
+  });
+}
 
 // Lazy up to the closing comment (not the first `}`): the tail carries nested
 // JSON (criteria_scores, responds_to) — a `[^}]*` body never matched those.
@@ -131,14 +154,15 @@ export function parsePositionMeta(text: string, opts: { knownSeats?: readonly st
  * Throws on any LLM error (including budget/rate limit) — the caller falls
  * back; the run never fails because of a chair pass.
  */
-export function makeLlmChairAgenda(): (material: string) => Promise<string> {
-  return async (material) =>
-    complete([systemMessage("committee.agenda"), { role: "user", content: material }], {
+export function makeLlmChairAgenda(
+  outputLocale: Locale = defaultLocale,
+): (params: CommitteePromptParams) => Promise<string> {
+  return async (params) =>
+    committeeComplete("committee.agenda.prompt", outputLocale, "process-governance-manager", params, {
       temperature: 0.2,
       // 600 fit 2-5 bare issue titles; the turn engine's opening agenda also carries 3-5 participants
       // with a one-line reason per issue (ADR-0204), which needs room or the JSON is cut mid-object.
       maxTokens: 2000,
-      agent: promptAgent("committee.agenda", { key: "process-governance-manager" }),
     });
 }
 
@@ -159,15 +183,16 @@ export const CHAIR_MINUTES_TIMEOUT_MS = 300_000;
  * prompt, temperature 0.2, 6000 output tokens. Same raw-text contract as
  * makeLlmChairAgenda.
  */
-export function makeLlmChairMinutes(): (material: string) => Promise<string> {
-  return async (material) =>
-    complete([systemMessage("committee.minutes"), { role: "user", content: material }], {
+export function makeLlmChairMinutes(
+  outputLocale: Locale = defaultLocale,
+): (params: CommitteePromptParams) => Promise<string> {
+  return async (params) =>
+    committeeComplete("committee.minutes.prompt", outputLocale, "process-governance-manager", params, {
       temperature: 0.2,
-      // A full-roster session (12 seats x 2 rounds, Korean summaries) needs
-      // room for every exchange; 2500 truncated mid-JSON, the parse returned
-      // null, and the minutes silently degraded to the empty skeleton.
+      // A full-roster session (12 seats x 2 rounds) needs room for every
+      // exchange; 2500 truncated mid-JSON, the parse returned null, and the
+      // minutes silently degraded to the empty skeleton.
       maxTokens: 6000,
-      agent: promptAgent("committee.minutes", { key: "process-governance-manager" }),
       // The default transport timeout is sized for small completions and cut
       // off large minutes drafts mid-JSON; CHAIR_MINUTES_TIMEOUT_MS gives the
       // pass its own budget (see the constant's rationale above).
@@ -181,24 +206,29 @@ export function makeLlmChairMinutes(): (material: string) => Promise<string> {
  * (and verbatim fragments) and lists open items, so the output is small; the
  * same raw-text contract and timeout budget as makeLlmChairMinutes.
  */
-export function makeLlmChairMinutesV2(): (material: string) => Promise<string> {
-  return async (material) =>
-    complete([systemMessage("committee.minutes_turns"), { role: "user", content: material }], {
+export function makeLlmChairMinutesV2(
+  outputLocale: Locale = defaultLocale,
+): (params: CommitteePromptParams) => Promise<string> {
+  return async (params) =>
+    committeeComplete("committee.minutes_turns.prompt", outputLocale, "process-governance-manager", params, {
       temperature: 0.2,
       maxTokens: 3000,
-      agent: promptAgent("committee.minutes_turns", { key: "process-governance-manager" }),
       signal: AbortSignal.timeout(CHAIR_MINUTES_TIMEOUT_MS),
     });
 }
 
-export function makeLlmCommitteeAgent(): (agentKey: string, prompt: string) => Promise<AgentCallResult> {
-  return async (agentKey, prompt) => {
-    const user = `당신은 ${agentKey} 입니다.\n\n${prompt}`;
+export function makeLlmCommitteeAgent(
+  defaultOutputLocale: Locale = defaultLocale,
+): (agentKey: string, prompt: string, opts?: { outputLocale?: Locale }) => Promise<AgentCallResult> {
+  return async (agentKey, prompt, opts) => {
+    const outputLocale = opts?.outputLocale ?? defaultOutputLocale;
+    const rendered = renderPrompt("committee.position", { outputLocale, agentKey });
+    const messages = [...rendered.messages, { role: "user" as const, content: prompt }];
     try {
-      const text = await complete([systemMessage("committee.position"), { role: "user", content: user }], {
+      const text = await complete(messages, {
         temperature: 0.4,
         maxTokens: 900,
-        agent: promptAgent("committee.position", { key: agentKey }),
+        agent: rendered.agent,
       });
       const parsed = parsePositionMeta(text);
       if (parsed) {
@@ -237,7 +267,7 @@ export function makeLlmCommitteeAgent(): (agentKey: string, prompt: string) => P
       // degraded position so the round record shows the failure happened.
       const msg = err instanceof Error ? err.message : String(err);
       return {
-        positionMd: `### [degraded] ${agentKey}\n\nLLM 호출 실패로 이번 라운드 위치를 생성하지 못했다 (${msg}). 판정 미제출.`,
+        positionMd: committeeText(outputLocale, "position.degraded", { agentKey, message: msg }),
       };
     }
   };
@@ -254,11 +284,18 @@ export function makeLlmCommitteeAgent(): (agentKey: string, prompt: string) => P
  */
 export function makeLlmTurnCaller(): CallTurn {
   return async (req) => {
-    const key = req.kind === "consensus" ? "committee.consensus" : "committee.turn";
-    return complete([systemMessage(key), { role: "user", content: req.prompt }], {
+    const outputLocale = req.outputLocale ?? defaultLocale;
+    const key: PromptKey | TemplateKey =
+      req.kind === "consensus" ? "committee.consensus" : req.kind === "vote" ? "committee.turn.vote" : "committee.turn";
+    const rendered: RenderPromptResult = req.rendered ?? renderPrompt(key, { outputLocale, agentKey: req.agentKey });
+    const messages =
+      req.rendered && req.rendered.messages.some((m) => m.role === "user")
+        ? rendered.messages
+        : [...rendered.messages, { role: "user" as const, content: req.prompt }];
+    return complete(messages, {
       temperature: req.kind === "consensus" ? 0.2 : 0.4,
       maxTokens: req.kind === "consensus" ? 1200 : 800,
-      agent: promptAgent(key, { key: req.agentKey }),
+      agent: rendered.agent,
     });
   };
 }

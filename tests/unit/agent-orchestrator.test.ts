@@ -309,10 +309,10 @@ describe("runDeliberationRounds", () => {
     }
     for (const key of MEMBERS.map((m) => m.agentKey)) {
       const prompts = calls.filter((c) => c.agentKey === key).map((c) => c.prompt);
-      expect(prompts[0]).not.toContain("## 응답 규칙"); // round 1 untouched
-      expect(prompts[0]).not.toContain("## 안건 쟁점");
+      expect(prompts[0]).not.toContain("## Response rules"); // round 1 untouched
+      expect(prompts[0]).not.toContain("## Agenda issues");
       expect(prompts[1]).toContain((positions.get(key) ?? [])[0] ?? ""); // own prior position now present
-      expect(prompts[1]).toContain("## 응답 규칙");
+      expect(prompts[1]).toContain("## Response rules");
       expect(prompts[1]).toContain("- I1: 수요 전제");
       for (const other of MEMBERS.map((m) => m.agentKey)) {
         if (other !== key) expect(prompts[1]).toContain((positions.get(other) ?? [])[0] ?? "");

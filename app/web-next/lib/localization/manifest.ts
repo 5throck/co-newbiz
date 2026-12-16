@@ -20,6 +20,11 @@ export interface EntityManifest {
   readonly narrativeFields: readonly string[];
   /** Deterministic prose paths found in legacy (pre-PR-7) payloads. */
   readonly legacyProseFields: readonly string[];
+  /** Where the artifact is stored. Version-table entities (`market_sizing_version`)
+   * back the localization backfill script; `inline` entities live inside
+   * another row (committee minutes in process_run.meta_json) and are written by
+   * their own write path. Default: version_table. */
+  readonly storage?: "version_table" | "inline";
 }
 
 export interface LocalizedField {
@@ -90,8 +95,45 @@ const MARKET_SIZING_VERSION_MANIFEST: EntityManifest = {
   ],
 };
 
+/**
+ * Committee minutes (ADR-0230 / design 2026-12-16-llm-output-locale §12 row
+ * 12). The stored artifact is process_run.meta_json (agenda + minutes_draft),
+ * projected at write/read time to `{ meta: { outputLocale }, agenda,
+ * minutesDraft }`. Only model-written narrative is listed — deterministic
+ * labels are ProseRef codes / catalog lookups, verbatim quotes, vote reasons,
+ * consensus proposals, seat names, ids and enums are never manifest fields.
+ */
+const COMMITTEE_MINUTES_MANIFEST: EntityManifest = {
+  storage: "inline",
+  narrativeFields: [
+    "/agenda/*/title",
+    "/minutesDraft/json/discussion/*/exchanges/*/summary",
+    "/minutesDraft/json/discussion/*/resolution_note",
+    "/minutesDraft/json/agreements/*/text",
+    "/minutesDraft/json/open_questions/*/text",
+    "/minutesDraft/json/open_questions/*/owner_role",
+    "/minutesDraft/json/action_items/*/text",
+    "/minutesDraft/json/action_items/*/owner_role",
+    "/minutesDraft/json/issues/*/title",
+    "/minutesDraft/json/open_items/*/text",
+  ],
+  legacyProseFields: [
+    "/agenda/*/title",
+    "/minutesDraft/json/discussion/*/exchanges/*/summary",
+    "/minutesDraft/json/discussion/*/resolution_note",
+    "/minutesDraft/json/agreements/*/text",
+    "/minutesDraft/json/open_questions/*/text",
+    "/minutesDraft/json/open_questions/*/owner_role",
+    "/minutesDraft/json/action_items/*/text",
+    "/minutesDraft/json/action_items/*/owner_role",
+    "/minutesDraft/json/issues/*/title",
+    "/minutesDraft/json/open_items/*/text",
+  ],
+};
+
 export const LOCALIZATION_MANIFEST: Readonly<Record<string, EntityManifest>> = {
   market_sizing_version: MARKET_SIZING_VERSION_MANIFEST,
+  committee_minutes: COMMITTEE_MINUTES_MANIFEST,
 };
 
 /** Alias for consumers that read the manifest as a map. */
@@ -191,6 +233,11 @@ export function legacyProseFields(entityType: string, payload: unknown): LegacyP
 /** Registry prompt key that produced a manifest field, where one prompt is
  * unambiguously responsible (written as `localized_content.prompt_key`). */
 export function promptKeyForField(entityType: string, fieldPath: string): string | null {
+  if (entityType === "committee_minutes") {
+    if (/^\/agenda\//.test(fieldPath)) return "committee.agenda";
+    if (/^\/minutesDraft\/json\/(issues|open_items)\//.test(fieldPath)) return "committee.minutes_turns";
+    return "committee.minutes";
+  }
   if (entityType !== "market_sizing_version") return null;
   if (/^\/stepSummaries\/\d+\/summary$/.test(fieldPath)) return "s1.sizing_summarize";
   if (/^\/matrix\/crossValidation\//.test(fieldPath) || /^\/matrix\/verificationLedger\//.test(fieldPath)) {

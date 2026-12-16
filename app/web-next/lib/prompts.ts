@@ -48,9 +48,17 @@ const TEMPLATE_RECORD = TEMPLATES as unknown as Record<string, UserTemplateEntry
 export interface RenderPromptOptions {
   params?: Record<string, string | number | boolean>;
   outputLocale: Locale;
+  /** Runtime agent override for prompts whose registry agent is null
+   * (the committee prompts choose the seat at call time). */
+  agentKey?: string;
   /** Optional test seam: inject a locale registry (design §11.4 third-locale test). */
   config?: LocaleConfig;
 }
+
+/** Sentinel agent key returned by renderPrompt for a dynamic-agent prompt
+ * rendered without an explicit agentKey (dry render only; call sites that
+ * write the run ledger always pass agentKey). */
+export const DYNAMIC_AGENT_KEY = "dynamic";
 
 export interface RenderPromptResult {
   messages: LlmMessage[];
@@ -234,7 +242,10 @@ export function renderPrompt(key: PromptKey | TemplateKey, opts: RenderPromptOpt
   }
   const detail: Record<string, unknown> = { outputLocale: opts.outputLocale };
   if (source.entryKind === "user_template") detail.template = source.key;
-  const agent = promptAgent(key, { detail });
+  const staticAgent = opts.agentKey ?? source.prompt.agent ?? undefined;
+  const agent: AgentCallMeta = staticAgent
+    ? promptAgent(key, { key: staticAgent, detail })
+    : { key: DYNAMIC_AGENT_KEY, purpose: source.prompt.purpose, detail };
   return {
     messages,
     agent,

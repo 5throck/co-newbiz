@@ -25,7 +25,11 @@ import {
   minutesV2OpenItemLines,
   type MinutesAppendix,
 } from "./committee-minutes-v2.ts";
-import { loadTurnRecords } from "./committee-turns.ts";
+import { loadTurnRecords, renderStoredTurnText, seatDisplayNameFor } from "./committee-turns.ts";
+import { committeeText } from "./committee-text.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
+import { loadCurrentLocalizedRows, overlayLocalized, type LocalizationMetadata } from "./localization/read.ts";
+import { detectLegacyProse, type LegacyProseFinding } from "./localization/legacy-prose.ts";
 
 export const CRITERIA = [
   "control_need",
@@ -121,16 +125,11 @@ function stripTail(positionMd: string): string {
   return positionMd.replace(/<!--position-meta:[\s\S]*?-->/g, "").trim();
 }
 
-// Design §8.7 (supplement G): the minutes payload enum stays English (prompt
-// language rules) — this server-rendered markdown prints the Korean display
-// label, produced inline like every other Korean string in this file
-// (ADR-0090 W1b display content; no client i18n path for server markdown).
-const RESOLUTION_LABELS: Record<string, string> = { agreed: "합의", narrowed: "일부 합의", unresolved: "미합의(보류)" };
-
-/** Korean display label for a minutes resolution enum value; unknown values
- * fall back to the raw string — never blank (§8.7). */
-export function committeeResolutionLabel(resolution: string): string {
-  return RESOLUTION_LABELS[resolution] ?? resolution;
+/** Display label for a minutes resolution enum value in the requested locale;
+ * unknown values fall back to the raw string — never blank. */
+export function committeeResolutionLabel(resolution: string, locale: Locale = defaultLocale): string {
+  const known = ["agreed", "narrowed", "unresolved"].includes(resolution);
+  return known ? committeeText(locale, `minutes.resolution.${resolution}`) : resolution;
 }
 
 interface StoredMeta {
@@ -151,44 +150,130 @@ function currentAttemptOf(t: CommitteeTranscript, records: ReadonlyArray<{ attem
   return Math.max(1, ...(t.meta.attempts ?? []).map((a) => a.attempt), ...records.map((r) => r.attempt));
 }
 
-function minutesAppendixOf(t: CommitteeTranscript): MinutesAppendix {
+function minutesAppendixOf(t: CommitteeTranscript, locale: Locale = defaultLocale): MinutesAppendix {
   const records = loadTurnRecords(t.sessionId);
-  return buildMinutesAppendix(records, currentAttemptOf(t, records));
+  return buildMinutesAppendix(records, currentAttemptOf(t, records), seatDisplayNameFor(locale), locale);
 }
 
 /** Preserved dissent — VERBATIM from dissent_json (ADR-0096 §6), identical for v1 and v2 minutes. */
-function dissentLines(t: CommitteeTranscript): string[] {
+function dissentLines(t: CommitteeTranscript, locale: Locale = defaultLocale): string[] {
   const lines: string[] = [];
-  lines.push("## 보존된 이의 (dissent)");
+  lines.push(committeeText(locale, "minutes.dissent_heading"));
   lines.push("");
   if (t.evaluation?.dissentJson) {
     try {
       const dissents = JSON.parse(t.evaluation.dissentJson) as Array<{ member_key: string; position_md: string }>;
-      for (const d of dissents) lines.push(`### ${d.member_key}`, "", d.position_md, "");
+      for (const d of dissents) {
+        lines.push(`### ${d.member_key}`, "", renderStoredTurnText(d.position_md, locale), "");
+      }
     } catch {
       lines.push(`- ${t.evaluation.dissentJson}`);
     }
   } else {
-    lines.push("- 이의 기록 없음");
+    lines.push(committeeText(locale, "minutes.dissent_none"));
   }
   return lines;
 }
 
 /** Proposed recommendation — from gate_evaluation, labelled a proposal (v1 and v2). */
-function recommendationLines(t: CommitteeTranscript, scorecard: CommitteeScorecard): string[] {
+function recommendationLines(
+  t: CommitteeTranscript,
+  scorecard: CommitteeScorecard,
+  locale: Locale = defaultLocale,
+): string[] {
   const lines: string[] = [];
   if (t.evaluation) {
-    lines.push("## 제안 권고 (proposal, not a decision)");
+    lines.push(committeeText(locale, "minutes.recommendation_heading"));
     lines.push("");
     lines.push(
-      `- 권고: **${t.evaluation.recommendation}** · 진행: ${t.evaluation.gate} · 평가자: ${t.evaluation.evaluatedBy}`,
+      committeeText(locale, "minutes.recommendation_line", {
+        rec: t.evaluation.recommendation,
+        gate: t.evaluation.gate,
+        by: t.evaluation.evaluatedBy,
+      }),
     );
     lines.push(
-      `- 권고 분포: ${JSON.stringify(scorecard.aggregate.recommendations)} · veto ${scorecard.aggregate.vetoes}건`,
+      committeeText(locale, "minutes.recommendation_dist", {
+        dist: JSON.stringify(scorecard.aggregate.recommendations),
+        vetoes: scorecard.aggregate.vetoes,
+      }),
     );
     lines.push("");
   }
   return lines;
+}
+
+/** Render a stored dissent_json payload in one locale (read-time; the stored
+ * gate_evaluation row is never rewritten). Deterministic turn codes become
+ * their catalog text; verbatim model/human positions are unchanged. */
+export function localizeDissentJson(raw: string | null, locale: Locale = defaultLocale): string | null {
+  if (raw === null) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return raw;
+    const mapped = parsed.map((d) => {
+      if (d && typeof d === "object" && typeof (d as { position_md?: unknown }).position_md === "string") {
+        return {
+          ...(d as Record<string, unknown>),
+          position_md: renderStoredTurnText((d as { position_md: string }).position_md, locale),
+        };
+      }
+      return d;
+    });
+    return JSON.stringify(mapped);
+  } catch {
+    return raw;
+  }
+}
+
+export interface CommitteeMinutesOverlayInfo {
+  agenda: CommitteeTranscript["agenda"];
+  minutesDraft: MinutesDraft | null;
+  localization: LocalizationMetadata;
+  /** True when stored minutes predate the localized write path (no
+   * localized_content source rows) — rendered as stored with a Korean badge,
+   * never rewritten in place. */
+  legacyMinutes: boolean;
+  legacyProse: LegacyProseFinding;
+  sourceLocale: Locale;
+}
+
+/** Overlay committee minutes narrative fields in the requested locale.
+ * Read-only: the stored process_run.meta_json is never rewritten. */
+export function overlayCommitteeMinutes(
+  db: Database,
+  sessionId: string,
+  source: { agenda: CommitteeTranscript["agenda"]; minutesDraft: MinutesDraft | null; outputLocale?: Locale | null },
+  locale: Locale,
+): CommitteeMinutesOverlayInfo {
+  const payload = {
+    meta: { outputLocale: source.outputLocale ?? undefined },
+    agenda: source.agenda,
+    minutesDraft: source.minutesDraft,
+  };
+  const rows = loadCurrentLocalizedRows(db, "committee_minutes", sessionId);
+  const hasSourceRows = rows.some((r) => r.is_source === 1);
+  const legacyMinutes = source.minutesDraft !== null && !hasSourceRows;
+  // Legacy minutes were produced by Korean-pinned prompts before this PR, so
+  // their factual source language is ko; new writes have source rows whose
+  // locale is the session outputLocale.
+  const sourceLocaleHint: Locale = hasSourceRows
+    ? (source.outputLocale ?? defaultLocale)
+    : legacyMinutes
+      ? "ko"
+      : (source.outputLocale ?? defaultLocale);
+  const overlaid = overlayLocalized(payload, "committee_minutes", sessionId, locale, { db, sourceLocaleHint });
+  const legacyProse: LegacyProseFinding = legacyMinutes
+    ? detectLegacyProse("committee_minutes", { agenda: source.agenda, minutesDraft: source.minutesDraft })
+    : { legacy: false, fields: [], language: null };
+  return {
+    agenda: (overlaid.agenda ?? null) as CommitteeTranscript["agenda"],
+    minutesDraft: (overlaid.minutesDraft ?? null) as MinutesDraft | null,
+    localization: overlaid._localization as LocalizationMetadata,
+    legacyMinutes,
+    legacyProse,
+    sourceLocale: sourceLocaleHint,
+  };
 }
 
 /**
@@ -198,41 +283,86 @@ function recommendationLines(t: CommitteeTranscript, scorecard: CommitteeScoreca
  * (ADR-0196 decision 5); the recommendation and dissent come from
  * gate_evaluation, never from the minutes draft.
  */
-export function buildCommitteeMinutesJson(db: Database, sessionId: string) {
-  const t = getCommitteeSession(sessionId);
-  if (!t) return null;
+export function buildCommitteeMinutesJson(db: Database, sessionId: string, locale: Locale = defaultLocale) {
+  const stored = getCommitteeSession(sessionId);
+  if (!stored) return null;
+  const overlay = overlayCommitteeMinutes(
+    db,
+    sessionId,
+    { agenda: stored.agenda, minutesDraft: stored.minutesDraft, outputLocale: stored.meta.outputLocale ?? null },
+    locale,
+  );
+  const t: CommitteeTranscript = { ...stored, agenda: overlay.agenda, minutesDraft: overlay.minutesDraft };
   const meta = storedMeta(db, sessionId);
-  return {
+  const base = {
     sessionId: t.sessionId,
     status: t.status,
     committeeKey: t.meta.committee_key ?? null,
     gate: t.meta.gate ?? null,
     decisionMode: t.meta.decision_mode ?? null,
     track: t.meta.track ?? null,
+    outputLocale: t.meta.outputLocale ?? null,
     agenda: t.agenda,
     agendaMeta: t.agendaMeta,
     minutesDraft: t.minutesDraft,
-    // The UI branches on this: 2 = turn-meeting minutes (dialogue excerpt + appendix), 1 = round-engine
-    // minutes (or a turn session whose stored draft predates v2), null = no draft stored.
     minutesVersion: t.minutesDraft ? (isMinutesV2(t.minutesDraft.json) ? 2 : 1) : null,
     engine: t.engine,
-    // Appendix A (every non-abandoned turn, seq order) and B (abandoned attempts) — rebuilt from the
-    // stored turns on every read, never model text. null for round-engine sessions.
-    appendix: t.engine === "turns" ? minutesAppendixOf(t) : null,
+    appendix: t.engine === "turns" ? minutesAppendixOf(t, locale) : null,
     minutesConfirmed: meta.minutes_confirmed_by
       ? { by: meta.minutes_confirmed_by, at: meta.minutes_confirmed_at ?? "" }
       : null,
     recommendation: t.evaluation?.recommendation ?? null,
-    dissentJson: t.evaluation?.dissentJson ?? null,
-    // Design §8.6 (supplement F/G): the silently-filled resolution count from
-    // minutes_draft.degraded_resolutions — null when absent (a fallback draft
-    // or a pre-amendment session), so the UI chip renders only for a real
-    // degraded LLM draft. Payload only; chip rendering lands in the UI row.
+    dissentJson: localizeDissentJson(t.evaluation?.dissentJson ?? null, locale),
     degradedResolutions:
       t.minutesDraft && !t.minutesDraft.fallback && typeof t.minutesDraft.degraded_resolutions === "number"
         ? t.minutesDraft.degraded_resolutions
         : null,
     scorecard: buildCommitteeScorecard(t),
+    _localization: overlay.localization,
+    legacyMinutes: overlay.legacyMinutes,
+    legacyProse: overlay.legacyProse,
+  };
+  return base;
+}
+
+/** Localize a transcript GET payload: agenda titles and minutes draft
+ * narrative are overlaid from localized_content in the requested locale, and
+ * the fallback/badge metadata is attached as `_localization`. The stored
+ * process_run row is never written. */
+export function localizeCommitteeTranscript<T extends CommitteeTranscript>(
+  db: Database,
+  transcript: T,
+  locale: Locale,
+): T & {
+  _localization: LocalizationMetadata;
+  legacyMinutes: boolean;
+  legacyProse: LegacyProseFinding;
+} {
+  const overlay = overlayCommitteeMinutes(
+    db,
+    transcript.sessionId,
+    {
+      agenda: transcript.agenda,
+      minutesDraft: transcript.minutesDraft,
+      outputLocale: transcript.meta.outputLocale ?? null,
+    },
+    locale,
+  );
+  return {
+    ...transcript,
+    agenda: overlay.agenda,
+    minutesDraft: overlay.minutesDraft,
+    ...(transcript.evaluation
+      ? {
+          evaluation: {
+            ...transcript.evaluation,
+            dissentJson: localizeDissentJson(transcript.evaluation.dissentJson, locale),
+          },
+        }
+      : {}),
+    _localization: overlay.localization,
+    legacyMinutes: overlay.legacyMinutes,
+    legacyProse: overlay.legacyProse,
   };
 }
 
@@ -243,32 +373,48 @@ export function buildCommitteeMinutesJson(db: Database, sessionId: string) {
  * questions / action items, proposed recommendation (labelled a proposal,
  * never a decision), appendix (scorecard + full verbatim positions with
  * pos-<id> anchors), footer with the AI-drafted label and confirm line.
- * Pre-structured sessions render with an explicit "not available" note and
- * keep the full appendix (design §5 — no backfill).
+ * Deterministic labels render in the requested locale from payload.committee.*.
  */
-export function buildCommitteeMinutes(db: Database, sessionId: string): string | null {
-  const t = getCommitteeSession(sessionId);
-  if (!t) return null;
+export function buildCommitteeMinutes(db: Database, sessionId: string, locale: Locale = defaultLocale): string | null {
+  const stored = getCommitteeSession(sessionId);
+  if (!stored) return null;
+  const overlay = overlayCommitteeMinutes(
+    db,
+    sessionId,
+    { agenda: stored.agenda, minutesDraft: stored.minutesDraft, outputLocale: stored.meta.outputLocale ?? null },
+    locale,
+  );
+  const t: CommitteeTranscript = { ...stored, agenda: overlay.agenda, minutesDraft: overlay.minutesDraft };
   const scorecard = buildCommitteeScorecard(t);
   const meta = storedMeta(db, sessionId);
   const draft = t.minutesDraft;
-  // Turn-engine minutes (v2): dialogue excerpt in the body, full transcript in the appendix.
-  if (draft && isMinutesV2(draft.json)) return buildMinutesV2Markdown(t, draft, draft.json, meta, scorecard);
+  if (draft && isMinutesV2(draft.json)) return buildMinutesV2Markdown(t, draft, draft.json, meta, scorecard, locale);
   const v1: CommitteeMinutesJson | null = draft && !isMinutesV2(draft.json) ? draft.json : null;
   const lines: string[] = [];
+  const T = (suffix: string, params: Record<string, string | number | boolean> = {}): string =>
+    committeeText(locale, `minutes.${suffix}`, params);
 
-  // 1. Header + disclaimer.
-  lines.push(`# 위원회 회의록 — ${t.sessionId}`);
+  lines.push(T("title", { sessionId: t.sessionId }));
   lines.push("");
-  lines.push(`- 진행: ${t.meta.gate ?? "—"} · 모드: ${t.meta.decision_mode ?? "—"} · 상태: ${t.status}`);
-  if (t.meta.track) lines.push(`- 트랙: ${t.meta.track}`);
+  lines.push(
+    T("meta_rounds", {
+      gate: t.meta.gate ?? "—",
+      mode: t.meta.decision_mode ?? "—",
+      status: t.status,
+    }),
+  );
+  if (t.meta.track) lines.push(T("track", { track: t.meta.track }));
   if (t.committee)
-    lines.push(`- 위원회: ${t.committee.chair ? `chair ${t.committee.chair}, ` : ""}라운드 ${t.committee.rounds}`);
+    lines.push(
+      T("committee_rounds", {
+        chairPart: t.committee.chair ? T("chair_part", { chair: t.committee.chair }) : "",
+        rounds: t.committee.rounds,
+      }),
+    );
   lines.push("");
-  lines.push("> Decision support. The gate decision is recorded only by a human in gate_decision.");
+  lines.push(T("decision_support"));
   lines.push("");
 
-  // 2. Attendees and seats.
   const seats = new Map<string, { memberType: string; chair: boolean }>();
   for (const round of t.rounds) {
     for (const p of round.positions) {
@@ -276,107 +422,116 @@ export function buildCommitteeMinutes(db: Database, sessionId: string): string |
       if (!seats.has(seat)) seats.set(seat, { memberType: p.memberType, chair: t.committee?.chair === seat });
     }
   }
-  lines.push("## 참석 좌석");
+  lines.push(T("seats_heading"));
   lines.push("");
   for (const [seat, info] of seats) {
-    const tags = [info.memberType, info.chair ? "의장(기록자)" : null].filter(Boolean).join(", ");
+    const tags = [info.memberType, info.chair ? T("chair_recorder_tag") : null].filter(Boolean).join(", ");
     lines.push(`- ${seat} (${tags})`);
   }
   lines.push("");
 
-  // 3. Agenda (chair proposal).
-  lines.push("## 안건 쟁점 (의장 제안)");
+  lines.push(T("agenda_heading"));
   lines.push("");
   if (t.agenda && t.agenda.length > 0) {
     for (const issue of t.agenda) {
       const tags = [
-        issue.contested ? "쟁점 분분" : null,
-        issue.raisedBy?.length ? `제기: ${issue.raisedBy.join(", ")}` : null,
+        issue.contested ? T("contested") : null,
+        issue.raisedBy?.length ? T("raised_by", { seats: issue.raisedBy.join(", ") }) : null,
       ].filter(Boolean);
       lines.push(`- ${issue.id}: ${issue.title}${tags.length ? ` (${tags.join("; ")})` : ""}`);
     }
   } else {
-    lines.push("- (안건 쟁점 없음 — 라운드 1 단축 심의 또는 구조화 이전 세션)");
+    lines.push(T("agenda_none"));
   }
-  if (t.agendaMeta) lines.push(`- 생성: ${t.agendaMeta.source}${t.agendaMeta.model ? ` (${t.agendaMeta.model})` : ""}`);
+  if (t.agendaMeta)
+    lines.push(
+      T("agenda_generated", {
+        source: t.agendaMeta.source,
+        model: t.agendaMeta.model ? ` (${t.agendaMeta.model})` : "",
+      }),
+    );
   lines.push("");
 
-  // 4. Discussion by issue (AI-drafted, ref-checked at generation time).
-  lines.push("## 쟁점별 논의");
+  lines.push(T("discussion_heading"));
   lines.push("");
   if (v1) {
     for (const d of v1.discussion) {
       const title = t.agenda?.find((a) => a.id === d.issue_id)?.title ?? d.issue_id;
       lines.push(`### ${d.issue_id}: ${title}`);
       lines.push("");
-      if (d.exchanges.length === 0) lines.push("- (교환 기록 없음)");
+      if (d.exchanges.length === 0) lines.push(T("no_exchanges"));
       for (const e of d.exchanges) {
         lines.push(`- **${e.seat}** (${e.act}): ${e.summary} → #pos-${e.position_ref}`);
       }
       lines.push(
-        `- 결론: **${committeeResolutionLabel(d.resolution)}**${d.resolution_note ? ` — ${d.resolution_note}` : ""}`,
+        T("resolution_line", {
+          resolution: committeeResolutionLabel(d.resolution, locale),
+          note: d.resolution_note ? ` — ${d.resolution_note}` : "",
+        }),
       );
       lines.push("");
     }
   } else {
-    lines.push("- 사용 불가 (사전 구조화 회의록 이전 세션 — session predates structured minutes). 전문은 부록 참조.");
+    lines.push(T("discussion_unavailable"));
     lines.push("");
   }
 
-  // 5. Points of agreement.
-  lines.push("## 합의 사항");
+  lines.push(T("agreements_heading"));
   lines.push("");
   if (v1 && v1.agreements.length > 0) {
     for (const a of v1.agreements) lines.push(`- ${a.text} (${a.seats.join(", ")})`);
   } else {
-    lines.push("- 기록 없음");
+    lines.push(T("none_recorded"));
   }
   lines.push("");
 
-  // 6. Preserved dissent — VERBATIM from dissent_json (ADR-0096 §6).
-  lines.push(...dissentLines(t));
+  lines.push(...dissentLines(t, locale));
 
-  // 7. Stance changes across rounds (deterministic, from the tails).
-  lines.push("## 라운드 간 입장 변화");
+  lines.push(T("stance_heading"));
   lines.push("");
   const changed: string[] = [];
   for (const round of t.rounds) {
     for (const p of round.positions) {
       const m = parsePositionMeta(p.positionMd) as { stance_changed?: boolean };
-      if (m.stance_changed) changed.push(`- ${p.agentKey ?? p.humanUserId} (라운드 ${round.round}): changed`);
+      if (m.stance_changed)
+        changed.push(
+          T("stance_changed_line", { seat: p.agentKey ?? p.humanUserId ?? p.positionId, round: round.round }),
+        );
     }
   }
-  lines.push(...(changed.length > 0 ? changed : ["- 기록된 입장 변화 없음"]));
+  lines.push(...(changed.length > 0 ? changed : [T("stance_none")]));
   lines.push("");
 
-  // 8. Open questions and action items.
-  lines.push("## 미해결 질문 및 실행 항목");
+  lines.push(T("open_heading"));
   lines.push("");
   if (v1 && (v1.open_questions.length > 0 || v1.action_items.length > 0)) {
     for (const q of v1.open_questions) {
-      lines.push(
-        `- 질문: ${q.text}${q.owner_seat ? ` (담당 seat: ${q.owner_seat})` : q.owner_role ? ` (담당 역할: ${q.owner_role})` : ""}${q.due_hint ? ` [기한 힌트: ${q.due_hint}]` : ""}`,
-      );
+      const owner = q.owner_seat
+        ? T("owner_seat_part", { seat: q.owner_seat })
+        : q.owner_role
+          ? T("owner_role_part", { role: q.owner_role })
+          : "";
+      const due = q.due_hint ? T("due_part", { hint: q.due_hint }) : "";
+      lines.push(T("question_line", { text: q.text, owner, due }));
     }
     for (const a of v1.action_items) {
-      lines.push(
-        `- 실행: ${a.text}${a.owner_seat ? ` (담당 seat: ${a.owner_seat})` : a.owner_role ? ` (담당 역할: ${a.owner_role})` : ""}`,
-      );
+      const owner = a.owner_seat
+        ? T("owner_seat_part", { seat: a.owner_seat })
+        : a.owner_role
+          ? T("owner_role_part", { role: a.owner_role })
+          : "";
+      lines.push(T("action_line", { text: a.text, owner }));
     }
   } else {
-    lines.push("- 기록 없음");
+    lines.push(T("none_recorded"));
   }
   lines.push("");
 
-  // 9. Proposed recommendation — from gate_evaluation, labelled a proposal.
-  lines.push(...recommendationLines(t, scorecard));
+  lines.push(...recommendationLines(t, scorecard, locale));
 
-  // 10. Appendix: seat scorecard + full verbatim positions with anchors.
-  lines.push("## 부록 A — 좌석별 스코어카드");
+  lines.push(T("appendix_a_heading"));
   lines.push("");
-  lines.push(
-    `| 좌석 | 유형 | 라운드 | 권고 | confidence | veto | ${CRITERIA.map((c) => c.split("_")[0]).join(" | ")} |`,
-  );
+  lines.push(T("scorecard_table_header", { criteria: CRITERIA.map((c) => c.split("_")[0]).join(" | ") }));
   lines.push(`|${Array.from({ length: 6 + CRITERIA.length }, () => "---").join("|")}|`);
   for (const r of scorecard.rows) {
     const scores = CRITERIA.map((c) => r.criteriaScores[c] ?? "—").join(" | ");
@@ -387,13 +542,17 @@ export function buildCommitteeMinutes(db: Database, sessionId: string): string |
   lines.push("");
   for (const c of CRITERIA) {
     const agg = scorecard.aggregate.byCriterion[c];
-    lines.push(`- ${c}: ${agg ? `중앙값 ${agg.median} (산포 ${agg.spread}, 표 ${agg.votes})` : "표 없음"}`);
+    lines.push(
+      agg
+        ? T("scorecard_agg_line", { criterion: c, median: agg.median, spread: agg.spread, votes: agg.votes })
+        : `- ${c}: ${T("scorecard_no_votes")}`,
+    );
   }
   lines.push("");
-  lines.push("## 부록 B — 입장 원문 (전문)");
+  lines.push(T("appendix_b_heading"));
   lines.push("");
   for (const round of t.rounds) {
-    lines.push(`### 라운드 ${round.round}`);
+    lines.push(T("round_heading", { round: round.round }));
     lines.push("");
     for (const p of round.positions) {
       lines.push(`<a id="pos-${p.positionId}"></a>`);
@@ -406,63 +565,85 @@ export function buildCommitteeMinutes(db: Database, sessionId: string): string |
     }
   }
 
-  // A turn-engine session whose stored draft is v1 (or missing) still carries its full dialogue:
-  // the stored turns are appended verbatim, so the record never shows only the chair's summary.
   if (t.engine === "turns")
-    lines.push(...minutesAppendixLines(minutesAppendixOf(t), { transcript: "C", abandoned: "D" }));
+    lines.push(...minutesAppendixLines(minutesAppendixOf(t, locale), { transcript: "C", abandoned: "D" }, locale));
 
-  // 11. Footer: AI-drafted label + confirmation line.
   lines.push("---");
   if (draft) {
     lines.push(
-      `AI-drafted (chair minutes pass${draft.model ? `, ${draft.model}` : ""}${draft.fallback ? ", fallback" : ""}), verify against appendix.`,
+      T("ai_drafted", {
+        model: draft.model ? `, ${draft.model}` : "",
+        fallback: draft.fallback ? ", fallback" : "",
+      }),
     );
   }
   lines.push(
-    `회의록 확정: ${meta.minutes_confirmed_by ? `${meta.minutes_confirmed_by} (${meta.minutes_confirmed_at})` : "미확정"}`,
+    T("confirmed_line", {
+      value: meta.minutes_confirmed_by
+        ? `${meta.minutes_confirmed_by} (${meta.minutes_confirmed_at})`
+        : T("not_confirmed"),
+    }),
   );
   return lines.join("\n");
 }
 
-/**
- * Markdown of turn-meeting minutes (v2, ADR-0204 phase 3): code-rendered header (and the sittings
- * line when the meeting was restarted), attendees, per-issue body with the chair-selected verbatim
- * excerpt / consensus / vote tally / per-seat recommendation, preserved dissent (verbatim), open
- * items, the proposed recommendation, appendix A (the full transcript) and appendix B (abandoned
- * attempts, only when there are any).
- */
 function buildMinutesV2Markdown(
   t: CommitteeTranscript,
   draft: MinutesDraft,
   json: CommitteeMinutesV2Json,
   meta: StoredMeta,
   scorecard: CommitteeScorecard,
+  locale: Locale,
 ): string {
   const lines: string[] = [];
-  lines.push(`# 위원회 회의록 — ${t.sessionId}`);
+  const T = (suffix: string, params: Record<string, string | number | boolean> = {}): string =>
+    committeeText(locale, `minutes.${suffix}`, params);
+  lines.push(T("title", { sessionId: t.sessionId }));
   lines.push("");
-  lines.push(...minutesV2HeaderLines(json));
+  lines.push(...minutesV2HeaderLines(json, locale));
   lines.push("");
-  lines.push("> Decision support. The gate decision is recorded only by a human in gate_decision.");
+  lines.push(T("decision_support"));
   lines.push("");
-  lines.push(`- 진행: ${t.meta.gate ?? "—"} · 모드: ${t.meta.decision_mode ?? "—"} · 상태: ${t.status}`);
-  if (t.meta.track) lines.push(`- 트랙: ${t.meta.track}`);
-  lines.push(`- 위원회: ${t.committee?.chair ? `chair ${t.committee.chair}, ` : ""}안건 ${json.issues.length}건`);
-  lines.push(`- 일시: ${formatKst(json.overview.held_at)}`);
+  lines.push(
+    T("meta_rounds", {
+      gate: t.meta.gate ?? "—",
+      mode: t.meta.decision_mode ?? "—",
+      status: t.status,
+    }),
+  );
+  if (t.meta.track) lines.push(T("track", { track: t.meta.track }));
+  lines.push(
+    T("committee_issues", {
+      chairPart: t.committee?.chair ? T("chair_part", { chair: t.committee.chair }) : "",
+      count: json.issues.length,
+    }),
+  );
+  lines.push(T("held_at", { at: formatKst(json.overview.held_at) }));
   lines.push("");
-  lines.push(...minutesV2AttendeeLines(json));
-  lines.push(...minutesV2IssueLines(json));
-  lines.push(...dissentLines(t));
+  lines.push(...minutesV2AttendeeLines(json, locale));
+  lines.push(...minutesV2IssueLines(json, locale));
+  lines.push(...dissentLines(t, locale));
   lines.push("");
-  lines.push(...minutesV2OpenItemLines(json));
-  lines.push(...recommendationLines(t, scorecard));
-  lines.push(...minutesAppendixLines(minutesAppendixOf(t), { transcript: "A", abandoned: "B" }));
+  lines.push(...minutesV2OpenItemLines(json, locale));
+  lines.push(...recommendationLines(t, scorecard, locale));
+  lines.push(...minutesAppendixLines(minutesAppendixOf(t, locale), { transcript: "A", abandoned: "B" }, locale));
   lines.push("---");
   lines.push(
-    `AI-drafted (chair minutes pass${draft.model ? `, ${draft.model}` : ""}${draft.fallback ? ", fallback" : ""}${json.provenance.fallback_issue_ids.length > 0 && !draft.fallback ? `, 일부 안건 자동 대체: ${json.provenance.fallback_issue_ids.join(", ")}` : ""}), verify against appendix A.`,
+    T("ai_drafted", {
+      model: draft.model ? `, ${draft.model}` : "",
+      fallback: draft.fallback
+        ? ", fallback"
+        : json.provenance.fallback_issue_ids.length > 0 && !draft.fallback
+          ? T("fallback_issues", { ids: json.provenance.fallback_issue_ids.join(", ") })
+          : "",
+    }),
   );
   lines.push(
-    `회의록 확정: ${meta.minutes_confirmed_by ? `${meta.minutes_confirmed_by} (${meta.minutes_confirmed_at})` : "미확정"}`,
+    T("confirmed_line", {
+      value: meta.minutes_confirmed_by
+        ? `${meta.minutes_confirmed_by} (${meta.minutes_confirmed_at})`
+        : T("not_confirmed"),
+    }),
   );
   return lines.join("\n");
 }
@@ -472,7 +653,6 @@ export function confirmCommitteeMinutes(db: Database, sessionId: string, confirm
   const row = db.query("SELECT meta_json, stage FROM process_run WHERE id = ?").get(sessionId) as
     | { meta_json: string | null; stage: string }
     | undefined;
-  // Only a committee-stage run is a session (never e.g. s11_execution_baseline).
   if (!row || !isCommitteeRun(row.stage, row.meta_json)) throw new Error(`committee session ${sessionId} not found`);
   const meta = row.meta_json ? (JSON.parse(row.meta_json) as Record<string, unknown>) : {};
   if (meta.minutes_confirmed_by) throw new Error("minutes already confirmed — the record is append-only");

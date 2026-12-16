@@ -52,6 +52,23 @@ export interface MinutesJsonPayload {
   recommendation: string | null;
   dissentJson: string | Array<{ member_key: string; position_md: string }> | null;
   degradedResolutions?: number | null;
+  /** Source locale captured on the session (process_run.meta_json.outputLocale). */
+  outputLocale?: string | null;
+  /** Read-path overlay metadata (ADR-0230 §7.5): requested/served locales,
+   * fallback paths, stale paths and per-path provenance. */
+  _localization?: LocalizationMeta | null;
+  /** True when stored minutes predate the localized write path. */
+  legacyMinutes?: boolean;
+  legacyProse?: { legacy?: boolean; fields?: string[]; language?: string | null } | null;
+}
+
+/** Client-safe mirror of lib/localization/read.ts::LocalizationMetadata. */
+export interface LocalizationMeta {
+  requested: string;
+  served: Record<string, string>;
+  fallbacks: string[];
+  stale: string[];
+  provenance: Record<string, string>;
 }
 
 /** Structural guard for a v2 minutes JSON (the backend zod schema is not imported client-side). */
