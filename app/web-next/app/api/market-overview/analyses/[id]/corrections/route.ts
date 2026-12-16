@@ -20,6 +20,7 @@ import { fail, ok } from "../../../../../../lib/envelope.ts";
 import { recordRunFailureSafe } from "../../../../../../lib/market-failure.ts";
 import { encodeProseRef, prose } from "../../../../../../lib/localization/prose.ts";
 import { insertLocalizedSourceRows } from "../../../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../../lib/localization/enqueue.ts";
 import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 
 function failureCodeOf(violations: Array<{ code: string }>): string {
@@ -172,6 +173,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
     return true;
   })();
+
+  if (written) {
+    try {
+      enqueueEagerLocalizationJobs(db, {
+        entityType: "market_sizing_version",
+        entityId: versionId,
+        sourceLocale: locale,
+        createdBy: spec.by,
+      });
+    } catch {
+      /* Honest degradation: on-demand localization remains available. */
+    }
+  }
 
   if (!written) {
     // 다른 쓰기가 먼저 이 버전 번호를 가져갔다 — prepare의 409와 같은 모양으로 돌려준다

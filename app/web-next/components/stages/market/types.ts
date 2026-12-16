@@ -213,10 +213,20 @@ export interface AssumptionRow {
   ttl_days: number | null;
 }
 export interface VersionInfo {
+  id?: string;
   version_no: number;
   changelog: string | null;
   created_by: string;
   created_at: string;
+}
+
+/** ADR-0230 §7.5 read-overlay metadata attached to a localized payload. */
+export interface LocalizationMetaView {
+  requested: string;
+  served: Record<string, string>;
+  fallbacks: string[];
+  stale: string[];
+  provenance?: Record<string, string>;
 }
 export interface ChainLink {
   id: string;
@@ -279,6 +289,7 @@ export interface AnalysisDetail {
   /** D-9/D-10 additive search diagnostics view (latest data_source_required failure); null when none. */
   search_diagnostics?: SearchDiagnosticsView | null;
   versions: Array<{
+    id?: string;
     version_no: number;
     payload: {
       matrix?: SizingMatrix;
@@ -289,6 +300,7 @@ export interface AnalysisDetail {
         summaryCodes?: ProseValue[];
         pendingInputs: ProseValue[];
       }>;
+      _localization?: LocalizationMetaView;
     } | null;
     changelog: string | null;
     created_by: string;

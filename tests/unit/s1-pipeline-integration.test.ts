@@ -559,5 +559,20 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
       expect(row.id.length).toBeGreaterThan(10);
     }
     expect(localized.find((r) => r.field_path === "/stepSummaries/0/summary")?.prompt_key).toBe("s1.sizing_summarize");
+
+    // PR 8 eager localization: the en source version enqueues one job for ko.
+    const jobs = db
+      .query(
+        "SELECT kind, resource_class, payload_json FROM execution_job WHERE kind = 'localize_artifact' AND json_extract(payload_json, '$.entityId') = ?",
+      )
+      .all(version.id) as Array<{ kind: string; resource_class: string; payload_json: string }>;
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]!.resource_class).toBe("llm");
+    expect(JSON.parse(jobs[0]!.payload_json)).toMatchObject({
+      entityType: "market_sizing_version",
+      entityId: version.id,
+      targetLocale: "ko",
+      outputLocale: "en",
+    });
   });
 });

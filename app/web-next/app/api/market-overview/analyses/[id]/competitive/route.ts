@@ -15,6 +15,7 @@ import type { CompetitiveStructure, SizingMatrix } from "../../../../../../lib/m
 import { classifyStoredVersionGrounding } from "../../../../../../lib/s1-grounding.ts";
 import { encodeProseRef, prose } from "../../../../../../lib/localization/prose.ts";
 import { insertLocalizedSourceRows } from "../../../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../../lib/localization/enqueue.ts";
 import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 import { scheduledOutputLocale } from "../../../../../../lib/output-locale.ts";
 
@@ -131,6 +132,16 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       createdAt: now,
     });
   })();
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "market_sizing_version",
+      entityId: versionId,
+      sourceLocale: locale,
+      createdBy: ctx.userId,
+    });
+  } catch {
+    /* Honest degradation: on-demand localization remains available. */
+  }
   appendAudit(db, {
     actor: ctx.userId,
     action: "market_sizing_analysis.competitive_input",

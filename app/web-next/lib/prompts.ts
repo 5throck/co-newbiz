@@ -116,6 +116,15 @@ function resolveLanguageName(policy: LocalePolicy, outputLocale: Locale): string
   if (policy === "search_market") return SEARCH_MARKET_LANGUAGE_NAME;
   if (policy.startsWith("fixed:")) {
     const code = policy.slice("fixed:".length);
+    // `fixed:$outputLocale` is a runtime target locale (translation prompts):
+    // the output language is fixed to the caller's outputLocale parameter
+    // rather than the viewer's request locale. The hash stays registry-source
+    // stable across target locales because the policy string is unchanged.
+    if (code === "$outputLocale") {
+      const dynamic = getLocaleEntry(outputLocale);
+      if (!dynamic) throw new Error(`unknown output locale '${outputLocale}'`);
+      return dynamic.llmLanguageName;
+    }
     const entry = getLocaleEntry(code);
     if (!entry) throw new Error(`localePolicy fixed:${code} references an unknown locale '${code}'`);
     return entry.llmLanguageName;

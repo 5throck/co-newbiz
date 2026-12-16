@@ -1884,6 +1884,12 @@
       "en": "English",
       "ko": "한국어"
     },
+    "localeFallback": {
+      "regionLabel": "Translation status",
+      "fallback": "Shown in {served} — {requested} not available yet",
+      "machineTranslated": "Machine-translated",
+      "stale": "Out of date — source changed"
+    },
     "logout": "Sign out",
     "low": "Low",
     "manage": "Manage",
@@ -4019,6 +4025,9 @@
       "entry_market_derivation_stale": "The entry-market derivation has not been reconfirmed since the S1 baseline changed. Reconfirm the entry-market derivation before creating a new business case.",
       "invalid_locale": "Unsupported locale.",
       "invalid_locale_pair": "Invalid locale pair — choose two distinct supported locales.",
+      "invalid_entity_type": "Unsupported entity type for localization.",
+      "invalid_fields": "fields must match a source field path of this entity.",
+      "localization_source_missing": "No source localized_content rows exist for this entity — source rows are required first.",
       "empty_override_template": "The template override cannot be empty.",
       "hangul_override_blocked": "A Hangul override cannot be applied to the repository — remove the Hangul from the override."
     },

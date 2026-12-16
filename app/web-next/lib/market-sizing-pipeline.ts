@@ -289,6 +289,7 @@ import { scheduledOutputLocale } from "./output-locale.ts";
 import { refreshAutoSizingLinks } from "./sizing-auto-link.ts";
 import { encodeProseRef, legacyKoText, prose, type ProseRef, type ProseValue } from "./localization/prose.ts";
 import { insertLocalizedSourceRows } from "./localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "./localization/enqueue.ts";
 
 // D-A — 프롬프트 힌트에 실어 보낼 수용 드라이버명 상한(design
 // 2026-11-14-driver-proposal-dedupe-overshoot §4) — brownfield-proposal-ignore의
@@ -7265,6 +7266,18 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         });
       }
     })();
+    // Eager localization (ADR-0230 §9.2 Q1): after the version transaction
+    // commits, enqueue one localize_artifact job per other active eager locale.
+    try {
+      enqueueEagerLocalizationJobs(db, {
+        entityType: "market_sizing_version",
+        entityId: newVersionId,
+        sourceLocale: outputLocale,
+        createdBy: versionCreatedBy,
+      });
+    } catch {
+      // Honest degradation: the on-demand request path retries localization.
+    }
     // ADR-0179 amendment slice B (auto-link addition): a newly completed
     // version lets the industry's opportunities auto-follow — unlinked
     // opportunities get linked and still-auto links move to the newer version;
