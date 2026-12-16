@@ -1,6 +1,6 @@
 ---
 title: Publisher-series acquisition and evidence review for S1
-status: proposed
+status: implemented
 date: 2026-12-16
 ---
 
@@ -62,6 +62,14 @@ When a global sector breakdown is unavailable, show the gap or a separately labe
 
 Test report-edition mismatch, aliases and revisions, geographic overlap, currencies and reporting years, original versus implied growth, inaccessible previews, conflicting scope, orphan quotes, malformed extraction, and retries. Include REST and MCP permissions, origin/run audit, Korean and English reporting, and a no-write comparison against historical v20. Use offline fixtures for repeatable extraction checks.
 
+## Implemented TC8139 workflow
+
+The S1 report's Publisher Evidence panel can scan the TC8139 world URL or one of its official geographic pages. The adapter seeds the pilot with the public world and geographic pages used to construct v20 and follows eligible publisher links under the same report path. It preserves public overview excerpts and table rows with a source link, extracted-content digest and locator. It reports page and time budget exhaustion, fetch failures and unmatched editions. A possible conflict involving a table with unconfirmed units is marked separately from a same-unit comparison. The pilot does not treat a page with narrative evidence as proof that all its detailed industry tables are available.
+
+Authenticated browser and MCP calls can record and retrieve immutable evidence runs. An identical run at the same base version reuses the stored snapshot. Drafts hold the strict S1 sourced regional model, a validated regional preview and a model digest. The reviewer can approve or reject the exact digest from a human browser session, with rationale. Approval requires acknowledging scope overlap, conflicts, gaps and model assumptions. An approved model is eligible for a separate publish action; changing its input or the current base version requires a new review. The linked snapshot and decision can be reopened from the published analysis.
+
+The TC8139 adapter is a bounded pilot. Broader provider discovery, automated cross-publisher scope reconciliation, and automatic extraction of all table formats are follow-on work. Country-set comparison rejects duplicate countries in declared region membership and cannot infer unlisted or ambiguous memberships. The reviewer remains responsible for the proxy and its source mapping.
+
 ## Open questions for design review
 
-Confirm who can accept a fallback in the application and who can approve publication of a new version. Confirm evidence snapshot retention, pilot limits and target scope coverage. Review the storage design and migration only after the read-only pilot demonstrates the required evidence coverage.
+The pilot uses analyst browser approval and analyst publication. Review the long-term snapshot retention policy, further publisher coverage and provider budgets before enabling additional adapters.

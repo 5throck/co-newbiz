@@ -39,6 +39,7 @@ export function useSizingReport({
     | "competitive"
     | "size"
     | "allocation"
+    | "external"
     | "growth"
     | "pipeline"
     | "qualitative"
@@ -200,6 +201,7 @@ export function useSizingReport({
     ["competitive", tc("competitiveStructure")],
     ["size", t("marketSize")],
     ["allocation", t("regionAndSegment")],
+    ["external", t("externalData")],
     ["growth", t("growth")],
     ["pipeline", t("demandPipeline")],
     ["qualitative", t("qualitativeAnalysis")],

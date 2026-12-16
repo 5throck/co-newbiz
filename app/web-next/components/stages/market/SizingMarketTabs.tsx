@@ -350,6 +350,15 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {
   // external_reference 행은 표시하지 않는다(저장 페이로드는 변경하지 않는다).
   const sources = visibleAnchorSources(matrix.anchor.sources);
   const decisions = matrix.anchor.sourceDecisions;
+  const adoptedDecisions = decisions?.filter((source) => source.disposition === "adopted") ?? [];
+  const decisionCounts = (decisions ?? []).reduce(
+    (counts, source) => {
+      counts[source.disposition] += 1;
+      return counts;
+    },
+    { adopted: 0, comparison: 0, excluded: 0 },
+  );
+  const openExternalData = typeof ctx.setTab === "function" ? () => ctx.setTab("external") : undefined;
   return (
     <>
       {tab === "size" && (
@@ -360,7 +369,12 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {
         >
           <p className="mb-2 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
             {decisions?.length
-              ? t("anchorSourceDecisionsIntro", { count: decisions.length })
+              ? t("anchorSourceDecisionsSummary", {
+                  count: decisions.length,
+                  adopted: decisionCounts.adopted,
+                  comparison: decisionCounts.comparison,
+                  excluded: decisionCounts.excluded,
+                })
               : t("twoOrThreeIndependentEstimates")}
           </p>
           {evidenceLabel && (
@@ -369,7 +383,19 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {
             </p>
           )}
           {decisions?.length ? (
-            <SizingSourceDecisions matrix={matrix} />
+            <>
+              <SizingSourceDecisions matrix={matrix} decisions={adoptedDecisions} />
+              {decisions.length > adoptedDecisions.length && (
+                <p className="mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                  {t("anchorSourceDecisionsEssential", { count: decisions.length })}{" "}
+                  {openExternalData && (
+                    <button type="button" className="btn-ghost btn-sm" onClick={openExternalData}>
+                      {t("viewAllExternalData")}
+                    </button>
+                  )}
+                </p>
+              )}
+            </>
           ) : (
             <>
               <AnchorChart matrix={matrix} />
@@ -443,7 +469,10 @@ export function SizingAllocationTab({ ctx }: { ctx: SizingReportState }) {
             </div>
           </div>
           <RegionTable matrix={matrix} />
-          <SizingGeographicEvidence matrix={matrix} />
+          <SizingGeographicEvidence
+            matrix={matrix}
+            onViewAll={typeof ctx.setTab === "function" ? () => ctx.setTab("external") : undefined}
+          />
           <SizingRegionalModelInputs matrix={matrix} />
           {/* 사람 보정 (design 2026-12-12-s1-consistency §5) — 입력만 바꾸고 전부
               재계산한다. 분석가 이상에게만 열린다(useSizingCorrection의 ready). */}

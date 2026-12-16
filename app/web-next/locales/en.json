@@ -4746,6 +4746,25 @@
         "regionalModelFixed": "Fixed baseline",
         "regionalModelRelative": "Relative allocation",
         "anchorSourceDecisionsIntro": "{count} sources reviewed for this version. Only the adopted source sets the world baseline.",
+        "anchorSourceDecisionsSummary": "{count} reviewed sources: {adopted} adopted, {comparison} comparison or modeling input, {excluded} excluded. Only the adopted source sets the world baseline.",
+        "anchorSourceDecisionsEssential": "Showing the adopted anchor only among {count} reviewed sources.",
+        "viewAllExternalData": "View all external data",
+        "geographicSummaryCount": "Showing {shown} key observations of {total}. See all external data for the complete list.",
+        "externalDataTitle": "External data",
+        "externalDataIntro": "All external sources and geographic observations referenced by this S1 version, kept as saved evidence. Use the filters to review sources by role or observations by basis and conflicts.",
+        "externalDataEmpty": "This version has no separately recorded external data list.",
+        "externalDataFilter": {
+          "all": "All",
+          "adopted": "Adopted",
+          "comparison": "Comparison or modeling input",
+          "excluded": "Excluded"
+        },
+        "geographicFilter": {
+          "all": "All",
+          "conflict": "Conflicts",
+          "reported": "Published estimates",
+          "calculated": "Calculated values"
+        },
         "baseMarketSizingWithSources": "Market size data sources",
         "anchorEvidenceRole": "Source role",
         "anchorEvidenceScopeAndReason": "Market scope and decision reason",
@@ -4932,6 +4951,7 @@
         "failedToRegisterTheLink": "Failed to register the link",
         "failedToRegisterTheLink2": "Failed to register the link.",
         "failedToSetTheRelation": "Failed to set the relation.",
+        "externalData": "External data",
         "growth": "Growth",
         "marketSize": "Market size",
         "marketStructure": "Market structure",

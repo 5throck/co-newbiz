@@ -3,11 +3,11 @@ import { useTranslations } from "next-intl";
 import type { SizingMatrix } from "../../../lib/market-sizing.ts";
 import { AnchorChart } from "./SizingCharts.tsx";
 
-export function SizingSourceDecisions({ matrix }: { matrix: SizingMatrix }) {
+type SourceDecision = NonNullable<SizingMatrix["anchor"]["sourceDecisions"]>[number];
+
+export function SourceDecisionTable({ decisions }: { decisions: SourceDecision[] }) {
   const t = useTranslations("stages.s1.sizingMarketTabs");
   const tc = useTranslations("common");
-  const decisions = matrix.anchor.sourceDecisions;
-  if (!decisions?.length) return null;
   return (
     <>
       {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
@@ -51,8 +51,30 @@ export function SizingSourceDecisions({ matrix }: { matrix: SizingMatrix }) {
           </tbody>
         </table>
       </div>
-      <h4 className="mt-4 font-medium">{t("adoptedAnchorChart")}</h4>
-      <AnchorChart matrix={matrix} />
+    </>
+  );
+}
+
+export function SizingSourceDecisions({
+  matrix,
+  decisions = matrix.anchor.sourceDecisions,
+  showChart = true,
+}: {
+  matrix: SizingMatrix;
+  decisions?: SourceDecision[];
+  showChart?: boolean;
+}) {
+  const t = useTranslations("stages.s1.sizingMarketTabs");
+  if (!decisions?.length) return null;
+  return (
+    <>
+      <SourceDecisionTable decisions={decisions} />
+      {showChart && (
+        <>
+          <h4 className="mt-4 font-medium">{t("adoptedAnchorChart")}</h4>
+          <AnchorChart matrix={matrix} />
+        </>
+      )}
     </>
   );
 }

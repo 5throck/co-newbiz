@@ -287,7 +287,7 @@ describe("SizingSizeTab — 저장된 v12형 페이로드 렌더", () => {
   });
 });
 
-test("SizingSizeTab shows every reviewed source in one table before the adopted anchor", () => {
+test("SizingSizeTab shows only the adopted anchor and links the full source list to External data", () => {
   const sourceDecisions = [
     { key: "anchor", label: "Active publication", disposition: "adopted", estimate_usd_b: 19.9, estimate_year: 2026 },
     { key: "candidate", label: "Regional comparison", disposition: "comparison" },
@@ -305,22 +305,26 @@ test("SizingSizeTab shows every reviewed source in one table before the adopted 
       sourceDecisions,
     },
   };
+  let selectedTab = "";
   const html = renderToStaticMarkup(
     createElement(
       NextIntlClientProvider,
       { locale: "ko", messages: ko, now: new Date(), timeZone: "Asia/Seoul" },
-      createElement(SizingSizeTab, { ctx: { tab: "size", matrix } }),
+      createElement(SizingSizeTab, {
+        ctx: { tab: "size", matrix, setTab: (next: string) => (selectedTab = next) },
+      }),
     ),
   );
   expect(html).toContain("시장 규모 데이터 소스");
-  expect(html).toContain("검토한 출처 3건");
+  expect(html).toContain("검토한 출처 3건 중 채택 1건, 비교 또는 모형 입력 1건, 제외 1건입니다");
   expect(html).toContain("채택한 기준 출처");
-  expect(html).toContain("비교 또는 모형 입력");
-  expect(html).toContain("제외");
-  expect(html).toContain("Scope decision");
-  expect(html).toContain("Regional comparison");
-  expect(html).toContain("Narrow report");
-  expect(html.indexOf("Narrow report")).toBeLessThan(html.indexOf("채택한 세계 시장 기준값"));
+  expect(html).toContain("Active publication");
+  expect(html).toContain("채택한 세계 시장 기준값");
+  expect(html).toContain("검토한 출처 3건 중 채택한 기준 출처만 표시합니다");
+  expect(html).toContain("외부 데이터 전체 보기");
+  expect(html).not.toContain("Regional comparison");
+  expect(html).not.toContain("Narrow report");
+  expect(selectedTab).toBe("");
 });
 
 test("S1 geography evidence distinguishes publisher estimates, source conflicts, and model values", async () => {
@@ -358,16 +362,29 @@ test("S1 geography evidence distinguishes publisher estimates, source conflicts,
           model_region_code: "china",
           note: "Paired source values.",
         },
+        {
+          ...observation,
+          id: "japan_extra",
+          geography: "Japan",
+          conflict_group: undefined,
+          note: "Supporting context only.",
+        },
       ],
     },
     baseline2026: { china: { generation: 2 } },
     cagrBase: { china: { generation: 0.1 } },
   };
+  let requestedAll = false;
   const html = renderToStaticMarkup(
     createElement(
       NextIntlClientProvider,
       { locale: "ko", messages: ko, now: new Date(), timeZone: "Asia/Seoul" },
-      createElement(SizingGeographicEvidence, { matrix }),
+      createElement(SizingGeographicEvidence, {
+        matrix,
+        onViewAll: () => {
+          requestedAll = true;
+        },
+      }),
     ),
   );
   expect(html).toContain("Canada overview");
@@ -380,4 +397,107 @@ test("S1 geography evidence distinguishes publisher estimates, source conflicts,
   expect(html).toContain("종점에서 계산한 CAGR(2026~2031년)");
   expect(html).toContain("공표 자료에서 계산");
   expect(html).toContain("모델 CAGR(2026~2031년) 10.00%");
+  expect(html).not.toContain("Japan");
+  expect(html).toContain("주요 근거 4건 중 3건을 표시합니다");
+  expect(html).toContain("외부 데이터 전체 보기");
+  expect(requestedAll).toBe(false);
+});
+
+test("SizingExternalDataTab shows and filters the full source and geographic evidence lists", async () => {
+  const { SizingExternalDataTab } = (await import(`${WEB}/components/stages/market/SizingExternalDataTab.tsx`)) as {
+    SizingExternalDataTab: unknown;
+  };
+  const observation = {
+    id: "canada_overview",
+    source_key: "canada",
+    geography: "Canada",
+    market_scope: "Canada overview",
+    basis: "reported",
+    base_year: 2026,
+    base_usd_b: 1.5324,
+    forecast_year: 2031,
+    forecast_usd_b: 3.1521,
+    reported_cagr: 0.155,
+    cagr_period_start: 2026,
+    cagr_period_end: 2031,
+    conflict_group: "canada_totals",
+  };
+  const matrix = {
+    anchor: {
+      total: 19.9,
+      sources: [],
+      sourceDecisions: [
+        {
+          key: "anchor",
+          label: "Active publication",
+          url: "https://example.com/anchor",
+          disposition: "adopted",
+          estimate_usd_b: 19.9,
+          estimate_year: 2026,
+          scope: "Reported scope",
+          reason: "Adopted reason",
+        },
+        {
+          key: "candidate",
+          label: "Regional comparison",
+          url: "https://example.com/candidate",
+          disposition: "comparison",
+          scope: "Reported scope",
+          reason: "Comparison reason",
+        },
+        {
+          key: "rejected",
+          label: "Narrow report",
+          url: "https://example.com/rejected",
+          disposition: "excluded",
+          scope: "Narrow scope",
+          reason: "Excluded reason",
+        },
+      ],
+    },
+    sourcedRegionalModel: {
+      normalization_year: 2031,
+      sources: [{ key: "canada", label: "Publisher Canada page", url: "https://example.com/canada" }],
+      geographic_observations: [
+        observation,
+        { ...observation, id: "canada_vertical", market_scope: "Canada vertical table", base_usd_b: 2.1824 },
+        {
+          ...observation,
+          id: "china_comparison",
+          geography: "China",
+          basis: "calculated",
+          conflict_group: undefined,
+          model_region_code: "china",
+          note: "Paired source values.",
+        },
+        {
+          ...observation,
+          id: "japan_extra",
+          geography: "Japan",
+          conflict_group: undefined,
+          note: "Supporting context only.",
+        },
+      ],
+    },
+    baseline2026: { china: { generation: 2 } },
+    cagrBase: { china: { generation: 0.1 } },
+  };
+  const html = renderToStaticMarkup(
+    createElement(
+      NextIntlClientProvider,
+      { locale: "ko", messages: ko, now: new Date(), timeZone: "Asia/Seoul" },
+      createElement(SizingExternalDataTab, { ctx: { tab: "external", matrix } }),
+    ),
+  );
+  expect(html).toContain("외부 데이터");
+  expect(html).toContain("Active publication");
+  expect(html).toContain("Regional comparison");
+  expect(html).toContain("Narrow report");
+  expect(html).toContain("(3/3)");
+  expect(html).toContain("Canada overview");
+  expect(html).toContain("Japan");
+  expect(html).toContain("(4/4)");
+  expect(html).toContain("상충 수치");
+  expect(html).toContain("공표 추정치");
+  expect(html).toContain("계산값");
 });

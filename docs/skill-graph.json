@@ -3572,8 +3572,8 @@
       "name": "market-data-pipeline",
       "scope": "root",
       "capability": "market-data-pipeline",
-      "content_hash": "fdd6ea6d4ec8d469",
-      "version": "1.1.3",
+      "content_hash": "f5773c17ef293615",
+      "version": "1.1.4",
       "mirrors": [
         "skills/market-data-pipeline/SKILL.md",
         ".claude/skills/market-data-pipeline/SKILL.md",
@@ -4188,8 +4188,8 @@
       "name": "systematic-market-sizing",
       "scope": "root",
       "capability": "systematic-market-sizing",
-      "content_hash": "1524225137efe0a0",
-      "version": "1.8.1",
+      "content_hash": "c5826063755b9142",
+      "version": "1.8.2",
       "mirrors": [
         "skills/systematic-market-sizing/SKILL.md",
         ".claude/skills/systematic-market-sizing/SKILL.md",

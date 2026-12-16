@@ -12,7 +12,7 @@ S1 should find comparable public tables within a publisher's report edition, sho
 
 Local work provides separate supporting-source registration, an optional sourced regional sizing model, a versioned source ledger and a Geographic Evidence section. The working tree contains unit tests for the model and supporting-source integration. The local development database holds OT security v20, with a USD 27.39 billion 2026 baseline, USD 58.94 billion 2031 projection, and 16.6% stated CAGR. The ledger records 23 observations. Eight nonoverlapping locations account for a 66.86% coverage proxy. Treat the historical versions and active reference as preservation checks. The co-work demo brief is an untracked companion artifact in a separate repository.
 
-Phase 1 read-only publisher search is under implementation and independent review. The local `main` snapshot was 15 commits behind the fetched `origin/main` when this plan was written. Recheck those refs before integration. The production-like service on port 7749 remains outside the work.
+Status (2026-12-16): the bounded TC8139 pilot is implemented and reconciled onto branch `pr/20261216-s1-publisher-series` based on the fetched `origin/main` (PR #1232). Local migrations were renumbered to `0227`/`0228` after upstream `0225`/`0226`. Automated checks, the unit suite, and local development-web verification (127.0.0.1:7748, S1 `OT 보안` v20 preserved) passed; discovery added a version-scoped evidence run at base v20 without changing existing versions or the active reference. No production deployment was performed. Broader provider adapters and long-term evidence retention policy remain follow-on work. The production-like service on port 7749 remains outside the work.
 
 ## Milestones and owners
 
@@ -29,7 +29,7 @@ Phase 1 read-only publisher search is under implementation and independent revie
 1. Run the focused model, source, route and evidence tests, then type checks and the applicable repo, skill-mirror and design/spec gates. Add fixtures for edition mismatch, overlapping geographies, conflicting values, missing pages, limits, dedupe, revisions and transport permissions. Record commands and results for review.
 2. Verify the v20 report and history on port 7748. Check the source ledger, observed and calculated values, coverage labels, and Korean and English text. Treat an SSR response as a render check. Use an authenticated browser to verify interactions and the read-only discovery flow before marking browser verification complete. Check that discovery leaves versions, the database records under review and the active reference intact.
 3. Preserve the local working tree before integration. Isolate the change set against current upstream and reconcile conflicting migrations, ADR identifiers and their links, and spec registry entries. Retest the reconciled branch. Keep the local v20 data and the separate co-work brief out of the co-newbiz change set.
-4. Obtain independent review and PM acceptance of the evidence and scope. With owner authorization, hand the reviewed change set to the automation engineer for the normal `/sync` and PR workflow. This plan records no authorization to commit, push, merge or deploy.
+4. Independent review and owner acceptance were completed for the bounded pilot. The owner authorized the normal `/sync` and PR workflow; the reconciled change set was committed and PR #1232 was opened without production deployment. Merging and any later deployment remain separate owner-approved actions.
 
 ## References
 

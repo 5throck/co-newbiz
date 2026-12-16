@@ -17,7 +17,7 @@ description: >
   Use when: "market sizing", "TAM/SAM/SOM", "market matrix", "region×segment
   demand estimate", "market cross-validation against filings", "scenario
   bands for market size".
-version: 1.8.1
+version: 1.8.2
 last_reviewed: 2026-12-16
 status: active
 owner: market-intelligence-agent
@@ -61,6 +61,8 @@ Before applying a proxy, audit the publisher's world, region and country landing
 For the OT security v20 acceptance example, keep the Canadian CAGR conflict visible rather than silently selecting a rate. Check that the APAC-ex-China calculation uses comparable APAC and China terms from the same series and does not double-count China. Record the eight nonoverlapping locations and their 66.86% coverage proxy alongside the 23 observations.
 
 The service validates input structure and arithmetic. The analyst checks report scope, observation comparability and provenance before registration. Regional models and considered-source ledgers are stored with the version. Preserve earlier versions and the active calibration reference.
+
+The S1 web report also exposes the bounded publisher evidence workflow through the `Publisher Evidence` panel and the shared REST/MCP tools (`inspect_market_publisher_series`, `get_market_publisher_evidence`, `draft_market_publisher_model`). Discovery persists a version-scoped evidence run with public excerpts, table locators, limits and conflict candidates. A model draft is digest-bound and must be approved or rejected by a person with a rationale and an acknowledgement of missing evidence, conflicts and assumptions; changing the model or base version invalidates approval. Supporting sources are recorded separately from the active reference through `record_market_supporting_source` and `list_market_supporting_sources`. The `Market Size` tab summarizes the adopted anchor and source role counts, and the `Allocation` tab shows the key rows of `Geographic Evidence` with published, calculated, conflict-grouped and modeled values distinguished. The full source ledger and geographic observations live in the report's `External data` / `외부 데이터` tab with role, basis and conflict filters; use it when auditing rather than expanding the main sizing tabs.
 
 ## Context
 

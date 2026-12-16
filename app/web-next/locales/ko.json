@@ -4746,6 +4746,25 @@
         "regionalModelFixed": "기준 금액 고정",
         "regionalModelRelative": "비례 배분",
         "anchorSourceDecisionsIntro": "이 버전에서 검토한 출처 {count}건입니다. 세계 시장 기준값은 채택 출처에서 가져왔습니다.",
+        "anchorSourceDecisionsSummary": "검토한 출처 {count}건 중 채택 {adopted}건, 비교 또는 모형 입력 {comparison}건, 제외 {excluded}건입니다. 세계 시장 기준값은 채택 출처에서 가져왔습니다.",
+        "anchorSourceDecisionsEssential": "검토한 출처 {count}건 중 채택한 기준 출처만 표시합니다.",
+        "viewAllExternalData": "외부 데이터 전체 보기",
+        "geographicSummaryCount": "주요 근거 {total}건 중 {shown}건을 표시합니다. 전체 목록은 외부 데이터 탭에서 확인하세요.",
+        "externalDataTitle": "외부 데이터",
+        "externalDataIntro": "이 S1 버전이 참조한 외부 출처와 권역·국가별 관측값을 저장된 근거 그대로 모아 보여줍니다. 필터로 출처 역할별 또는 관측값 유형·상충 여부별로 확인하세요.",
+        "externalDataEmpty": "이 버전에는 별도로 기록된 외부 데이터 목록이 없습니다.",
+        "externalDataFilter": {
+          "all": "전체",
+          "adopted": "채택",
+          "comparison": "비교 또는 모형 입력",
+          "excluded": "제외"
+        },
+        "geographicFilter": {
+          "all": "전체",
+          "conflict": "상충 수치",
+          "reported": "공표 추정치",
+          "calculated": "계산값"
+        },
         "baseMarketSizingWithSources": "시장 규모 데이터 소스",
         "anchorEvidenceRole": "출처 역할",
         "anchorEvidenceScopeAndReason": "시장 범위와 판단 근거",
@@ -4932,6 +4951,7 @@
         "failedToRegisterTheLink": "링크 등록 실패",
         "failedToRegisterTheLink2": "링크 등록에 실패했습니다.",
         "failedToSetTheRelation": "relation 지정에 실패했습니다.",
+        "externalData": "외부 데이터",
         "growth": "성장성",
         "marketSize": "시장 규모",
         "marketStructure": "시장 구조",

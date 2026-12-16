@@ -3,6 +3,11 @@ import { useFormatter, useTranslations } from "next-intl";
 import { formatPct } from "../../../lib/format.ts";
 import type { SizingMatrix } from "../../../lib/market-sizing.ts";
 
+type ProcessedModel = NonNullable<SizingMatrix["sourcedRegionalModel"]>;
+type GeographicObservation = NonNullable<ProcessedModel["geographic_observations"]>[number];
+
+const SUMMARY_ROW_LIMIT = 12;
+
 function modeledRegionTotals(matrix: SizingMatrix, code: string, forecastYear: number) {
   const cells = matrix.baseline2026[code];
   if (!cells) return null;
@@ -16,25 +21,27 @@ function modeledRegionTotals(matrix: SizingMatrix, code: string, forecastYear: n
   return { base, forecast, cagr: (forecast / base) ** (1 / (forecastYear - 2026)) - 1 };
 }
 
-export function SizingGeographicEvidence({ matrix }: { matrix: SizingMatrix }) {
+export function GeographicEvidenceTable({
+  matrix,
+  observations,
+}: {
+  matrix: SizingMatrix;
+  observations: GeographicObservation[];
+}) {
   const t = useTranslations("stages.s1.sizingMarketTabs");
   const tc = useTranslations("common");
   const format = useFormatter();
   const usdBillions = (value: number) => `$${format.number(value, { maximumFractionDigits: 6 })}B`;
   const model = matrix.sourcedRegionalModel;
-  const observations = model?.geographic_observations;
-  if (!model || !observations?.length) return null;
-
+  if (!model || observations.length === 0) return null;
   const modelForecastYear = model.normalization_year ?? 2030;
   const sourceByKey = new Map(model.sources.map((source) => [source.key, source]));
   const conflictGroups = new Map<string, number>();
-  for (const { conflict_group: group } of observations) {
+  for (const { conflict_group: group } of model.geographic_observations ?? []) {
     if (group && !conflictGroups.has(group)) conflictGroups.set(group, conflictGroups.size + 1);
   }
   return (
-    <div className="mt-3" data-testid="geographic-observations">
-      <h4 className="font-medium">{t("geographicSourceEvidence")}</h4>
-      <p className="my-2">{t("geographicSourceEvidenceScope")}</p>
+    <>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
       {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
       <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
@@ -148,6 +155,46 @@ export function SizingGeographicEvidence({ matrix }: { matrix: SizingMatrix }) {
           </tbody>
         </table>
       </div>
+    </>
+  );
+}
+
+export function SizingGeographicEvidence({
+  matrix,
+  mode = "summary",
+  onViewAll,
+}: {
+  matrix: SizingMatrix;
+  mode?: "summary" | "full";
+  onViewAll?: () => void;
+}) {
+  const t = useTranslations("stages.s1.sizingMarketTabs");
+  const model = matrix.sourcedRegionalModel;
+  const observations = model?.geographic_observations;
+  if (!model || !observations?.length) return null;
+  const essential = observations.filter(
+    (observation) =>
+      Boolean(observation.model_region_code) ||
+      Boolean(observation.conflict_group) ||
+      observation.basis === "calculated",
+  );
+  const shown =
+    mode === "full" ? observations : (essential.length ? essential : observations).slice(0, SUMMARY_ROW_LIMIT);
+  return (
+    <div className="mt-3" data-testid="geographic-observations">
+      <h4 className="font-medium">{t("geographicSourceEvidence")}</h4>
+      <p className="my-2">{t("geographicSourceEvidenceScope")}</p>
+      <GeographicEvidenceTable matrix={matrix} observations={shown} />
+      {mode === "summary" && shown.length < observations.length && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+          <span>{t("geographicSummaryCount", { shown: shown.length, total: observations.length })}</span>
+          {onViewAll && (
+            <button type="button" className="btn-ghost btn-sm" onClick={onViewAll}>
+              {t("viewAllExternalData")}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
