@@ -13,6 +13,7 @@ import { renderPrompt } from "../../../../lib/prompts.ts";
 import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
 import { KO_DATA } from "../../../../lib/ko-data-values.ts";
 import { latestCompletedS1 } from "../../../../lib/s1-reference.ts";
+import { resolveOutputLocale, stageText } from "../../../../lib/stage-prose.ts";
 
 // Substitute/complement relation marker accepted by sanitizeRelatedProposals (escaped data value).
 const RELATION_SUBSTITUTE = "\uB300\uCCB4";
@@ -206,6 +207,9 @@ export async function POST(request: Request) {
     outputLocale,
   });
 
+  const outLocale = resolveOutputLocale(outputLocale);
+  const fallbackText = (suffix: string, params: Record<string, string | number | boolean> = {}): string =>
+    stageText(outLocale, "s1", `related_candidates.${suffix}`, params);
   const res = await completeOrFallback(
     rendered.messages,
     () =>
@@ -213,23 +217,23 @@ export async function POST(request: Request) {
         relatedIndustries: [
           {
             relation: "후방",
-            name: `${target} 원자재·소재 공급 산업`,
-            note: "결정론 템플릿([[needs_verification]]) — 상류 소재 공급 관계 가정",
+            name: fallbackText("name_backward_material", { target }),
+            note: fallbackText("note_backward_material"),
           },
           {
             relation: "후방",
-            name: `${target} 핵심 부품·장비 공급 산업`,
-            note: "결정론 템플릿([[needs_verification]]) — 부품·장비 조달 관계 가정",
+            name: fallbackText("name_backward_parts", { target }),
+            note: fallbackText("note_backward_parts"),
           },
           {
             relation: "전방",
-            name: `${target} 유통·설치 서비스 산업`,
-            note: "결정론 템플릿([[needs_verification]]) — 유통·시공 채널 가정",
+            name: fallbackText("name_forward_distribution", { target }),
+            note: fallbackText("note_forward_distribution"),
           },
           {
             relation: "전방",
-            name: `${target} 최종 수요처 산업`,
-            note: "결정론 템플릿([[needs_verification]]) — 최종 수요 산업 가정",
+            name: fallbackText("name_forward_demand", { target }),
+            note: fallbackText("note_forward_demand"),
           },
         ],
       }),
@@ -274,7 +278,7 @@ export async function POST(request: Request) {
       name_ko: n,
       industry_id: master?.id ?? null,
       relation: r.relation,
-      note: (r.note ?? "") + (res.source === "llm" ? "" : " — 결정론 폴백"),
+      note: (r.note ?? "") + (res.source === "llm" ? "" : fallbackText("fallback_suffix")),
       source: "proxy",
     });
   }

@@ -10,12 +10,15 @@ import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { route } from "../../../../../lib/route.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { buildRiskHeatmap } from "../../../../../lib/risk-heatmap.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
 
 export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
-  const heatmap = buildRiskHeatmap(getDb(), id);
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db: getDb() }));
+  const heatmap = buildRiskHeatmap(getDb(), id, outputLocale);
   return ok(heatmap, 200, { count: heatmap.items.length });
 });

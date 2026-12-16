@@ -96,7 +96,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   let investLine: string | null = null;
   if (investUncertaintyApplies(db, id)) {
     try {
-      investLine = investUncertaintyBriefText(buildInvestUncertainty(db, id));
+      investLine = investUncertaintyBriefText(buildInvestUncertainty(db, id, outputLocale), outputLocale);
     } catch {
       investLine = stageText(outputLocale, "s8", "adoption.manifest.investment_summary_failed");
     }

@@ -6,6 +6,9 @@
 // 정성 판정 계층(적합성 판정)은 사용자 판단으로 중복 제거 대상이 되었다.
 // screening 진행 권고는 이제 매력도·시너지 두 값만으로 계산한다.
 import { getDb } from "../../../db/client.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
 
 export interface ScreeningState {
   synergy_score: number | null;
@@ -24,10 +27,13 @@ export function loadScreeningState(id: string): ScreeningState | null {
 
 /** screening 진행 권고 — 매력도·시너지 두 값을 조합.
  *  gate-brief.ts의 결정론 폴백도 동일 기준을 재사용한다 (ADR-0118). */
-export function gateRecommendation(row: {
-  attractiveness_score: number | null;
-  synergy_score: number | null;
-}): ScreeningState["gate"] {
+export function gateRecommendation(
+  row: {
+    attractiveness_score: number | null;
+    synergy_score: number | null;
+  },
+  locale?: string | null,
+): ScreeningState["gate"] {
   if (row.synergy_score === null || row.attractiveness_score === null) return null;
   const attractiveness = row.attractiveness_score;
   const synergy = row.synergy_score;
@@ -35,7 +41,10 @@ export function gateRecommendation(row: {
     synergy >= 60 && attractiveness >= 60 ? "Go" : synergy < 40 || attractiveness < 60 ? "Kill" : "Hold";
   return {
     recommendation,
-    rationale: `시장 매력도 ${attractiveness}점 + 시너지 ${synergy}점 → screening 진행 권고 ${recommendation} (합의 기준: 매력도 ≥ 60 AND 시너지 ≥ 60 → Go, 매력도 < 60 OR 시너지 < 40 → Kill, 그 외 Hold)`,
+    rationale: translateProseRef(
+      prose("payload.s4.screening.rationale", { attractiveness, synergy, recommendation }),
+      isLocale(locale) ? locale : defaultLocale,
+    ),
   };
 }
 

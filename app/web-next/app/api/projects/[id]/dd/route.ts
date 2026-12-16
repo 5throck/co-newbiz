@@ -56,7 +56,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       .query("SELECT claim, interviewee, evidence_ref FROM dd_interview WHERE project_id = ?")
       .all(id) as InterviewSourceRow[];
     const tri = summarizeTriangulation(interviews);
-    const heat = buildRiskHeatmap(db, id);
+    const heat = buildRiskHeatmap(db, id, locale);
     tool_counts = {
       contracts: { total: coc.total, plotted: coc.plotted },
       compensation: compensation,

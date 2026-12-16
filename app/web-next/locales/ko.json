@@ -12640,7 +12640,23 @@
       "step_title_5": "성장률 정합성 확인",
       "step_title_6": "기업 공시 교차검증",
       "step_title_7": "분석 한계 목록",
-      "step_title_8": "가정 레지스트리 등록"
+      "step_title_8": "가정 레지스트리 등록",
+      "related_candidates": {
+        "name_backward_material": "{target} 원자재·소재 공급 산업",
+        "note_backward_material": "결정론 템플릿([[needs_verification]]) — 상류 소재 공급 관계 가정",
+        "name_backward_parts": "{target} 핵심 부품·장비 공급 산업",
+        "note_backward_parts": "결정론 템플릿([[needs_verification]]) — 부품·장비 조달 관계 가정",
+        "name_forward_distribution": "{target} 유통·설치 서비스 산업",
+        "note_forward_distribution": "결정론 템플릿([[needs_verification]]) — 유통·시공 채널 가정",
+        "name_forward_demand": "{target} 최종 수요처 산업",
+        "note_forward_demand": "결정론 템플릿([[needs_verification]]) — 최종 수요 산업 가정",
+        "fallback_suffix": " — 결정론 폴백"
+      },
+      "rerun": {
+        "stale_recovered": "이전 분석 실행이 진행 중단 상태로 남아 재분석 대기 상태로 복구했습니다. 재분석을 시작하세요.",
+        "legacy_reference_incomplete": "레거시 외부 참조({label})에 기준 연도·기준 규모·시장 범위가 없어 재분석할 수 없습니다. 레거시 참조를 폐기한 뒤 재분석하세요.",
+        "cancel_pending": "루트 재분석으로 대기 취소 — 재분석 완료 후 다시 선택하세요."
+      }
     },
     "agent_chain": {
       "step": {
@@ -12886,6 +12902,16 @@
           "failed": "AI 추천 생성 실패 — {error} (패널은 정상 동작합니다; 초안 없음)",
           "llm": "AI 배수 추천 초안 — 모든 단계의 배율과 출처를 검증·보완한 뒤 저장하세요 (저장은 사람의 행위).",
           "unconfigured": "LLM이 구성되지 않아 추천을 생성하지 못했습니다 — 패널은 정상 동작합니다."
+        },
+        "confidence_note": "각 배율 단계는 데이터 신뢰도를 하향합니다 — 사슬은 가장 약한 단계보다 높게 평가될 수 없습니다. 출처 없는 인자는 저장되지 않으며, 지역 인자의 출처는 2022년 이후 지역 정의 차이(M49 기준 러시아는 동유럽)를 명시해야 합니다.",
+        "region_caveat": "출처기관마다 지역 정의가 다릅니다 (2022년 이후 '유럽'에 러시아 포함 여부 등; UN M49는 러시아를 동유럽으로 분류) — 지역 인자의 출처는 자신의 지역 정의를 명시해야 합니다.",
+        "scope_note": "참고 정보이며 승인 조건이 아닙니다 — 세그먼트는 비교하지 않고 지역으로만 판정하며(OPEN-1 자문), 미해결 상태는 데이터 신뢰도 하향 근거로 기록됩니다.",
+        "scope": {
+          "unknown_unset": "대상 범위 미설정 — 사슬 도달 범위 비교 불가",
+          "unknown_no_reach": "마지막 단계에 범위 태그 미기재 — 도달 범위 미확인",
+          "exact": "대상 범위({target})가 사슬 도달 범위({reached})에 포함됨",
+          "partial": "대상 범위({target})와 사슬 도달 범위({reached})가 부분적으로 겹침",
+          "none": "대상 범위({target})와 사슬 도달 범위({reached})가 겹치지 않음"
         }
       },
       "factors": {
@@ -13200,6 +13226,43 @@
           "parse_failed": "LLM 응답을 파싱하지 못해 결정론 폴백으로 대체했습니다 — 재생성하거나 사람이 직접 작성하세요.",
           "unconfigured": "LLM 미구성 — 이 제안은 결정론 신호 기반이며 5기준 채점 초안은 포함하지 않습니다."
         }
+      },
+      "screening": {
+        "rationale": "시장 매력도 {attractiveness}점 + 시너지 {synergy}점 → screening 진행 권고 {recommendation} (합의 기준: 매력도 ≥ 60 AND 시너지 ≥ 60 → Go, 매력도 < 60 OR 시너지 < 40 → Kill, 그 외 Hold)"
+      },
+      "advisory": {
+        "cagr_basis_entry": "진입시장 성장률 (S2 확정)",
+        "cagr_basis_s1_last_leg": "S1 전체시장 최근 구간 ({period}년 변이점, 단일 CAGR 아님)",
+        "cagr_basis_s1": "S1 전체시장 CAGR",
+        "label_market_growth": "시장 성장률 {rate} ({basis})",
+        "note_high_growth": "고성장 초기 시장 — 신규 진입(내부 벤처)도 수요 성장에 편승 가능",
+        "note_mature": "성숙 시장 — 점유율 확보가 관건이라 기존 포지션 인수·결합이 유리",
+        "label_competitive_concentrated": "경쟁 구조 집중 (플레이어 {players}건)",
+        "note_competitive_concentrated": "집중 시장 — 신규 구축보다 기존 포지션 결합이 진입의 현실적 경로",
+        "label_competitive_fragmented": "경쟁 구조 분산",
+        "note_competitive_fragmented": "분산 경쟁 시장 — 시장 구조만으로는 트랙을 기울이지 않는다",
+        "label_competitive_recorded": "경쟁 구조 기록됨",
+        "note_competitive_recorded": "집중·분산 신호가 명시적이지 않음 — S1 경쟁 구조 요약을 확인하세요",
+        "label_no_s1": "S1 시장분석 부재",
+        "note_no_s1": "완료된 시장분석 없음 — 트랙 판단 근거가 약함",
+        "label_synergy_confirmed": "시너지 확정 {score}",
+        "label_synergy_unconfirmed": "시너지 권고(미확정) {score}",
+        "note_synergy_unconfirmed": "사람 확정 전 권고값 — S3 시너지 화면에서 확정하면 트랙 판단 근거로 인정됩니다",
+        "note_synergy_strong": "사람이 확정한 결합 시너지가 구조화돼 있어 대상 결합 경로의 근거가 됨",
+        "note_synergy_weak": "확정된 결합 시너지가 약해 자체 역량 진출과 충돌하지 않음",
+        "capability_basis": "그룹/계열사 프로필 기준 — 내부(자사 단독) 역량 평가는 추후 보강",
+        "label_capability_coverage": "역량 보유율 {rate} (평정 {evaluated}/{total})",
+        "note_capability_high": "요구 역량 대부분을 그룹/계열사가 보유 — 자체 진출 여지 ({basis})",
+        "note_capability_low": "필요 역량 상당수가 미보유 — 보유자와의 결합이 유리 ({basis})",
+        "note_capability_mid": "중간 보유율 — 시장·경쟁·시너지 신호와 함께 판단하세요 ({basis})",
+        "label_capability_unevaluated": "필요 역량 수준 {total}건 미판정",
+        "note_capability_unevaluated": "행은 있으나 보유 판정이 없습니다 — S3 시너지 화면 연계 시너지 탭에서 판정하세요",
+        "note_large_gaps": " · 큰 격차 주의(필수 역량): {names}{more}",
+        "more": " 외",
+        "label_capability_missing": "필요 역량 수준 미작성",
+        "note_capability_missing": "필요 역량 대비 보유 역량 수준 분석이 없습니다 — S3 시너지 화면 연계 시너지 탭에서 작성하면 근거가 추가됩니다",
+        "rereview_no_competitive": "S1 경쟁 구조가 미기록입니다 — 경쟁 근거 없이 권고가 제한됩니다 (재분석으로 보강 권장)",
+        "rereview_no_s5": "greenfield 권고이나 역량 평가(S5)가 없습니다 — 진출전략을 먼저 확정하세요"
       }
     },
     "s5": {
@@ -13214,7 +13277,17 @@
           "no_response": "응답 없음",
           "proposed": "진출전략을 제안했습니다 — 비어 있는 칸만 채우며 저장·결정은 사람이 합니다. 외부 웹 검색은 쓰지 않았습니다(저장된 자료와 LLM만 사용).",
           "unconfigured": "LLM 미구성 — 결정론 폴백은 진출전략 제안을 만들지 않습니다. 사람이 직접 선택하세요. 외부 웹 검색은 쓰지 않습니다."
-        }
+        },
+        "mode_build": "직접 구축",
+        "mode_partner": "전략 제휴",
+        "mode_hire": "인력 영입",
+        "mode_invest": "지분 투자",
+        "main_suffix": "(주)",
+        "text_with_rationale": "진출방식: {modes} — 근거: {rationale}",
+        "text_no_rationale": "진출방식: {modes}",
+        "no_name": "(이름 없음)",
+        "not_in_strategy": "진출전략에 없는 방식: {shown}",
+        "more": " 외 {count}건"
       },
       "greenfield_recommendation": {
         "fallback": {
@@ -13286,6 +13359,10 @@
           "playwright_unconfigured": "웹 검색 API가 설정되지 않아 Playwright headless 검색으로 근거를 확보했습니다 — 출처 URL을 반드시 확인하세요."
         },
         "unverified_prefix": "[미검증 — LLM 자체 지식, 실시간 검색 근거 없음] "
+      },
+      "known_target": {
+        "default_note": "사용자가 대상을 직접 지정하여 검토를 시작",
+        "universe_definition": "알려진 대상 {name} 기반 검토"
       }
     },
     "s7": {
@@ -13347,6 +13424,62 @@
           "llm_unconfigured": "LLM이 구성되지 않아 검색 결과에서 가격을 추출하지 못했습니다 — 검색 결과를 확인해 수동 입력하세요.",
           "no_verified_candidates": "근거가 확인된 가격 후보가 없습니다(확인 안 됨). 검색 {count}건을 검토했으나 통화·단위·출처가 명시된 가격을 찾지 못했습니다 — 수동 입력 또는 재검색하세요."
         }
+      },
+      "lens": {
+        "brief_line": "기술적 타당성: {status} (판정 {judged}/{total}{items}{stale}) — 참고 정보이며 승인 조건이 아닙니다",
+        "brief_items": ", 주의 항목 {items}",
+        "brief_stale": ", 재판정 필요 {count}건",
+        "status_met": "충족",
+        "status_caution": "주의",
+        "status_undetermined": "미판정",
+        "goal_unset": "목표 미설정",
+        "goal_no_case": "목표 {count}개 — 채택 케이스 없음",
+        "goal_progress": "목표 {count}개 중 달성 {met}개",
+        "caption": "판단 보조 — 최종 판단과 게이트 승인은 사람이 합니다",
+        "technical_warning": "기술적 타당성 주의 — 재무 수치는 필요 역량·기술 확보를 전제로 합니다",
+        "help": "충족: 모든 항목을 사람이 판정했고 문제가 없음. 주의: 확인이 필요한 항목이 있음. 미판정: 사람이 판정하지 않은 항목이 있음. 등급 상한이나 게이트 차단에는 쓰이지 않습니다.",
+        "financial_no_case": "채택된 사업성 케이스가 없습니다.",
+        "financial_no_base_sim": "기본 시나리오 시뮬레이션이 없습니다.",
+        "financial_irr_below_hurdle": "기본 시나리오 IRR이 목표 수익률에 못 미칩니다.",
+        "financial_missed_goals": "미달 사업 목표 {count}건",
+        "financial_downside_negative": "하방 시나리오 NPV(p50)가 0 미만입니다."
+      },
+      "invest_uncertainty": {
+        "none_line": "투자 불확실성: 확정된 S5 투자 시뮬레이션이 없습니다 - 참고 정보이며 차단하지 않습니다",
+        "disclaimer": "시뮬레이션 산출물(제안) - 게이트·등급·채택에 영향 없음",
+        "total": "총 투자비 p50 {p50} / p95 {p95} 백만원",
+        "exceed": "예산 상한 {envelope} 백만원 초과 확률 {probability}",
+        "top_sensitivities": "주요 민감도 {items}",
+        "npv_stale": "NPV 분포 투자 불확실성 반영: 재평가 필요",
+        "npv_included": "NPV 분포에 투자 불확실성 반영",
+        "npv_excluded": "NPV 분포에 투자 불확실성 미반영",
+        "run_suffix": " (S5 확정 실행 {hash}, 확정 {confirmedBy} @ {confirmedAt}) - {disclaimer}",
+        "tornado_salary": "급여",
+        "tornado_salary_increase": "급여 인상률",
+        "tornado_on_cost": "가산율",
+        "tornado_ramp": "투입 시점",
+        "tornado_capability": "역량 비용",
+        "tornado_manual_lines": "일반 항목",
+        "tornado_fx": "환율 (미적용)",
+        "npv_label_none": "투자 불확실성 미반영 (S5 시뮬레이션 없음)",
+        "npv_label_in_effect": "S5 투자 시뮬레이션 반영",
+        "npv_label_stale": "재평가 필요"
+      },
+      "share_guard": {
+        "unsourced_label": "근거 없는 기본 점유율",
+        "unsourced_with_rate": "{label} ({rate})",
+        "ratio_label": "매출 대비 투자비 과소 가능 — 시장 앵커 점검 필요",
+        "ratio_diagnostic": "1차년도 매출이 계획 투자비의 20배를 넘습니다 — 시장 앵커(범위·점유율)와 투자 계획(과소 계상 여부)을 점검하세요. 참고 정보이며 승인 조건이 아닙니다."
+      },
+      "anchor_scope": {
+        "label_mismatch": "시장 범위 불일치",
+        "label_unknown": "시장 범위 미확인",
+        "confidence_note": "참고 정보이며 승인 조건이 아닙니다 — 미해결 상태는 데이터 신뢰도 하향 근거로 기록되어 사람의 RAG 판단에 반영됩니다.",
+        "reason_target_unset": "기회의 대상 범위 미설정 — 앵커 범위 비교 불가 (레거시, 범위 지정 필요)",
+        "reason_anchor_missing": "앵커 근거 범위 미기재 — 범위 지정 시장규모 미연결 (근거 범위 미기재)",
+        "reason_worldwide_mismatch": "앵커는 전체(worldwide) 범위, 대상은 지역 범위 — 지역 파생 근거 없이는 포괄이 적합을 의미하지 않음",
+        "reason_subset": "대상 범위가 앵커 선언 범위에 포함됨",
+        "reason_regions_mismatch": "앵커 범위({anchor})와 대상 범위({target}) 불일치"
       }
     },
     "s9": {
@@ -13513,6 +13646,39 @@
           "verdict_null": "데이터만으로 산출할 수 없어 null입니다 (사람이 판단하세요)",
           "caution": "LLM 미구성 또는 실패 — 결정론 폴백이며 권고는 스펙 공개 기준으로만 산출됩니다."
         }
+      },
+      "ic_review": {
+        "step_title": {
+          "entity_1": "종합 등급 제안 (AI — 결정 아님)",
+          "entity_2": "Kill Criteria 명시적 pass/fail",
+          "entity_3": "IC 메모 스냅샷",
+          "entity_4": "자금확정성 선결조건 (사실 확인)",
+          "entity_5": "법인 투자심의위원회 결정 (사람)",
+          "group_1": "법인 투자심의위원회 승인 선결",
+          "group_2": "포트폴리오 중복 노출 검토",
+          "group_3": "계열사 간 거래 검토 (공정거래법 47조)",
+          "group_4": "그룹 안건 우선순위",
+          "group_5": "그룹 투자심의위원회 결정 (사람)",
+          "entity_4_5": "통합 인사이트 리뷰",
+          "entity_4_6": "의사결정 덱",
+          "group_4_5": "의사결정 덱"
+        },
+        "gap": {
+          "kill_pending": "투자심사 절차 Kill Criteria 체크 미기록 (step 2)",
+          "kill_incomplete": "Kill Criteria 미판정 {unanswered}건 (step 2)",
+          "kill_fail": "Kill Criteria 미충족 {failed}건 (step 2)",
+          "memo_pending": "IC 메모 스냅샷 미기록 (step 3)",
+          "certainty_unevidenced": "자금확정성 선결 미충족 — 증빙 없는 조달 {lines}건 ({amount} 백만 KRW) (step 4)",
+          "certainty_unbalanced": "자금확정성 선결 미충족 — sources & uses 미균형 (step 4)"
+        }
+      },
+      "ic_gaps": {
+        "bc_stale": "채택된 Business Case의 대상이 Short List에서 제외됨 (S8)",
+        "bc_missing": "채택된 Business Case 없음 (S8)",
+        "rag_missing": "종합 등급 미산정",
+        "establishment_mode_missing": "설립 방식 미선택 (신규 법인 설립 / 신규 사업부 추진)",
+        "establishment_business_unit": "사업부 신설 실행 {done}/{total} — 대기 {pending}단계",
+        "establishment_new_company": "설립 실행 {done}/{total} — 대기 {pending}단계"
       }
     },
     "s12": {
@@ -13583,6 +13749,360 @@
       },
       "runs": {
         "include_dry_run_note": "드라이런 런(is_dry_run=1)은 기본 제외입니다 — includeDryRun=1 로 포함하세요."
+      }
+    },
+    "risk_heatmap": {
+      "prefix_risk": "리스크",
+      "prefix_dd": "DD",
+      "label_dd": "{prefix} — {desc}",
+      "label_customer_concentration": "고객 집중 — {counterparty}{pct}",
+      "label_customer_concentration_pct": " ({pct})",
+      "label_clawback": "클로백 — {program}",
+      "program_placeholder": "프로그램",
+      "label_covenant": "커버넌트 — {key}{breached}{pct}",
+      "covenant_breached": " (위반)",
+      "covenant_headroom": " (여력 {pct})",
+      "source_dd_label": "DD 발견사항·등록 리스크",
+      "source_dd_hint": "조사내역(dd_finding)이 없습니다 — 실사 워크스페이스에서 발견사항을 기록하거나 아래에서 리스크 항목을 등록하세요.",
+      "source_coc_label": "고객·공급 계약 CoC",
+      "source_coc_hint_none": "계약 CoC 스캔 기록이 없습니다 — 고객 CoC 화면에서 상위 고객·공급사 계약을 등록하세요.",
+      "source_coc_hint_unplotted": "집중도 30% 이상 또는 추정 이탈 손실이 있는 계약이 없어 플로팅되지 않았습니다.",
+      "source_inc_label": "인센티브 클로백",
+      "source_inc_hint_none": "인센티브 기록이 없습니다 — 해당 없으면 비워 두어도 됩니다.",
+      "source_inc_hint_unplotted": "클로백 조건이 적힌 인센티브가 없어 플로팅되지 않았습니다.",
+      "source_cov_label": "커버넌트 여력",
+      "source_cov_hint_none": "차입 기록이 없습니다 — 차입이 있으면 부채 탭에서 커버넌트 조건과 함께 등록하세요.",
+      "source_cov_hint_insufficient": "커버넌트 여력을 계산할 수 없습니다 — 부채 탭에서 상환 조건(만기·상환방식·금리)을 등록하고 S8에서 케이스를 채택하세요."
+    },
+    "briefing_pack": {
+      "heading": "# 파이프라인 브리핑 팩 — {type}:{id}",
+      "track": "- 트랙: {track}{sub}",
+      "track_unset": "미결정",
+      "current_stage": "- 현재 단계: {current} ({label}) · 다음: {next}{terminated}",
+      "terminated": " · KILL 종료",
+      "progress": "- 진행: {statuses}",
+      "blockers_heading": "## 차단 요건",
+      "stages_heading": "## 단계별 상태",
+      "advisory_heading": "## 트랙 어드바이저",
+      "advisory_recommendation": "- 권고: {track} (greenfield {gf} : brownfield {bf})",
+      "rereview": "- 재검토: {trigger}",
+      "footer": "이 팩은 파이프라인이 자동 생성한 요약입니다. 판정과 승인은 사람의 몫입니다."
+    },
+    "stage_names": {
+      "S1": "시장분석",
+      "S2": "기회 발굴",
+      "S3": "시너지·전략적 적합성",
+      "S4": "진출방식 결정",
+      "S5": "자체 진출",
+      "S6": "대상 후보 발굴",
+      "S7": "대상 선정",
+      "S8": "사업성 분석",
+      "S9": "실사·검증",
+      "S10": "투자구조 설계",
+      "S11": "투자심사·실행",
+      "S12": "사후 관리"
+    },
+    "report": {
+      "title": "투자 검토 보고서 — {projectName}",
+      "meta": "프로젝트: {projectNo} · 작성 기준일: {date} · 이 문서는 초안이며 판정과 승인은 사람의 몫입니다.",
+      "sections": {
+        "summary": "Executive Summary",
+        "business_case": "사업 케이스 상세",
+        "dd": "DD 요약",
+        "rag": "RAG 제안",
+        "structure": "투자구조",
+        "history": "진행 이력",
+        "risk": "리스크 히트맵",
+        "funds": "자금 확정성·커버넌트",
+        "permits": "인허가·인증 현황",
+        "milestones": "마일스톤",
+        "steps": "투자심사 절차 상태"
+      },
+      "adopted_case": "- 채택된 사업 케이스: **{name}**{archived} ({variant} · 채택자 {adoptedBy}{adoptedAt})",
+      "archived": " [보관됨]",
+      "adopted_at": ", {date}",
+      "variant_market": "시장 기반",
+      "variant_historical": "과거 기반",
+      "npv_line": "- NPV p05 {p05} / p50 {p50} / p95 {p95} 백만 KRW · IRR {irr}",
+      "perspective_compare": "- 관점 비교: {variant} p50 {siblingP50} — 채택 관점 대비 {diff} ({pct})",
+      "perspective_single_market": "- 관점 비교: 시장 기반 단일 관점 (대상 회사 미연결 — 과거 기반 비교 없음)",
+      "perspective_no_historical": "- 관점 비교: 과거 기반 변형 없음 (대상 회사 연결 + DART 동기화 필요)",
+      "adoption_stale": "- 채택된 사업 케이스의 대상이 Short List에서 제외되었거나 선택된 대상과 달라 수치를 표시하지 않습니다 — 대상을 다시 선택하고 분석안을 다시 채택해야 합니다.",
+      "no_adopted_case": "- 채택된 사업 케이스가 없습니다 — 법인 투자심의위원회 심사 전 S8 채택이 필요합니다.",
+      "heading_dd": "## 3. 실사(DD) 완료 요약",
+      "heading_rag": "## 4. RAG 제안 (AI 제안 — 승인 아님)",
+      "heading_structure": "## 5. 투자구조 요약",
+      "heading_history": "## 6. 의사결정 이력",
+      "heading_snapshot": "## 7. 파이프라인 스냅샷",
+      "heading_risk": "## 8. 리스크 히트맵 요약",
+      "heading_funds": "## 9. 자금 확정성 및 커버넌트 여력",
+      "heading_permits": "## 10. 인허가·인증 현황",
+      "heading_milestones": "## 11. 마일스톤 요약",
+      "heading_steps": "## 12. 투자심사 절차 단계",
+      "heading_business_case": "## 2. 사업 케이스 상세",
+      "line_amount": "- {category} · {name}: {amount} 백만 KRW (y{startYear}{growth})",
+      "growth": ", 성장 {pct}",
+      "note_line": "> 산출 근거: seed={seed} · iterations={iterations} · WACC {wacc} ({waccSource}{waccScope}) · 성장 {growth} ({growthSource}) · σ {sigma} ({sigmaSource})",
+      "target_scope_suffix": " · 대상별 세션",
+      "detail_stale": "(채택된 케이스의 대상이 제외되어 상세를 표시하지 않음)",
+      "detail_none": "(채택된 케이스 없음)",
+      "dd_status": "- 완료 판정: {status} · 필수 항목 해소 현황은 실사 탭 참조",
+      "complete": "완료",
+      "incomplete": "미완료",
+      "no_rag": "- RAG 평가 없음",
+      "asset_stock": "- 자산/주식: {asset} · 지분유형: {stake} · 법적 형태: {vehicle}",
+      "no_hypothesis": "- 등록된 투자구조 가설 없음",
+      "financing_line": "- 자금조달: 조달 {sources} / 운용 {uses} 백만 KRW (균형 {balanced})",
+      "balanced_ok": "OK",
+      "balanced_mismatch": "불일치",
+      "no_structure_data": "- 투자구조 데이터 없음",
+      "no_decisions": "- 기록된 의사결정 없음",
+      "no_risks": "- 플로팅된 리스크 없음 (DD·계약 CoC·클로백·커버넌트 기록 없음)",
+      "risk_count": "- 항목 {total}건 — 높음 {high} · 중간 {mid} · 낮음 {low} (스냅샷 {hash})",
+      "risk_item": "  - [{severity}] {label} ({likelihood}×{impact}{assessed}{mitigation})",
+      "assessed_suffix": ", 사람 판정",
+      "mitigation_suffix": " — 완화: {mitigation}",
+      "risk_failed": "- 리스크 히트맵 산출 실패",
+      "certainty_line": "- 조달 {sourceLines}건 중 증빙 {evidencedLines}건 · 미증빙 {unevidencedLines}건 ({unevidencedAmount} 백만 KRW)",
+      "covenant_line": "- 커버넌트 {key}: {status}{headroom}",
+      "covenant_headroom": " (최소 여력 {pct})",
+      "covenant_no_debt": "- 커버넌트 여력: 차입 없음",
+      "covenant_unavailable": "- 커버넌트 여력: 계산 불가 (근거 부족) — {message}",
+      "no_funds_data": "- 자금 데이터 없음",
+      "no_permits_certs": "- 등록된 인허가·인증 없음",
+      "permit_line": "- [허가] {name} — {status}",
+      "cert_line": "- [인증] {name} — {status}",
+      "no_permit_data": "- 인허가·인증 데이터 없음",
+      "no_milestones": "- 등록된 마일스톤 없음",
+      "milestone_summary": "- 전체 {total}건 — 지연 {overdue} · 임박 {dueSoon} · 완료 {done}",
+      "no_milestone_data": "- 마일스톤 데이터 없음",
+      "steps_failed": "- 절차 단계 산출 실패"
+    },
+    "gate_brief": {
+      "manifest": {
+        "invest_entry": "S8 투자 불확실성(S5 시뮬레이션 산출물, 참고)",
+        "screening_0": "S1 시장 규모·성장 추정",
+        "screening_1": "S1 경쟁 구조",
+        "screening_2": "S2 기회 퍼널(매력도·요인)",
+        "screening_3": "S3 적합성·시너지 초안",
+        "screening_4": "S3 필요 역량 수준 요약",
+        "screening_5": "결정론 스크리닝 권고",
+        "pre_fs_0": "S1 시장 규모·성장 추정",
+        "pre_fs_1": "S1 경쟁 구조",
+        "pre_fs_2": "S3 적합성·시너지 초안",
+        "pre_fs_3": "S3 필요 역량 수준 요약",
+        "pre_fs_4": "S4 트랙 결정·라우트",
+        "pre_fs_5": "S5 역량 격차·진출전략 또는 BF 쇼트리스트",
+        "target_screening_0": "S4 트랙 결정·라우트",
+        "target_screening_1": "S6 Target Universe·Long List",
+        "target_screening_2": "S7 대상 선정 판정",
+        "fs_0": "S4 트랙 결정",
+        "fs_1": "S8 채택 Business Case·밸류에이션 요약",
+        "fs_2": "S8 기술적 타당성 요약(참고)",
+        "dd_0": "S8 채택 BC 요약",
+        "dd_1": "체크리스트 판정 집계",
+        "dd_2": "DD 발견사항(dd_finding)",
+        "dd_3": "waiver 연결",
+        "entity_ic_0": "채택 BC 요약",
+        "entity_ic_1": "DD 완료 요약",
+        "entity_ic_2": "RAG 제안(승인 아님)",
+        "entity_ic_3": "검토/안건구조 가설(S10)",
+        "entity_ic_4": "선행 의사결정(fs·dd)",
+        "group_ic_0": "채택 BC 요약",
+        "group_ic_1": "DD 완료 요약",
+        "group_ic_2": "RAG 제안(승인 아님)",
+        "group_ic_3": "검토/안건구조 가설(S10)",
+        "group_ic_4": "선행 의사결정(entity_ic·dd)"
+      },
+      "s1": {
+        "competitive_none": "경쟁 구조: 미기록 (재분석으로 집중도·주요 플레이어 보강 권장)",
+        "competitive_line": "경쟁 구조: {structure}{leaders}",
+        "competitive_leaders": " (리더 {leaders}/{players})",
+        "gap_none": "S3 필요 역량 수준: 미작성 (S3 시너지 화면 연계 시너지 탭에서 필요 역량과 보유 판정을 기록하세요)",
+        "gap_line": "필요 역량 {total}건 — 업계 리딩 {leading}·업계 평균 {average}·부분 보유 {partial}·미보유 {none}·미판정 {unevaluated}{coverage}",
+        "gap_coverage": " (보유율 {pct})",
+        "gap_unmet": "미보유: {names}",
+        "gap_basis": "근거: 그룹/계열사 프로필 기준 — 내부(자사 단독) 역량 평가는 후속 보강",
+        "unset_scope": "S1 시장분석: 없음 (market_scope 미지정)",
+        "unset": "S1 시장분석: 없음",
+        "version": "S1 기준: v{versionNo} ({resolution})",
+        "size": "기준 규모: {size}",
+        "unset_value": "미상",
+        "cagr": "CAGR: {cagr}",
+        "opportunity_factors": "기회 요인: {factors}",
+        "risk_factors": "위험 요인: {factors}",
+        "no_summary": "S1 시장분석: 요약 없음",
+        "parse_failed": "S1 시장분석: payload 파싱 실패",
+        "s2_none": "S2 요인: 없음",
+        "s2_parse_failed": "S2 요인: 파싱 실패",
+        "resolution": {
+          "artifact_pin": "산출물 기준선",
+          "opportunity_pin": "고정 버전",
+          "entry_market_mirror": "고정 버전(진입시장 미러)",
+          "derived_latest": "최신 버전 참고(미고정)",
+          "name_fallback": "명칭 대체",
+          "unset": "미설정"
+        }
+      },
+      "s3": {
+        "attractiveness": "매력도: {score}",
+        "unset": "미평가",
+        "synergy": "시너지 점수: {score}{status}",
+        "synergy_confirmed": " (사람 확정)",
+        "synergy_unconfirmed": " (권고·사람 미확정)"
+      },
+      "s4": {
+        "none": "S4 트랙 결정: 없음",
+        "recorded": "S4 트랙 결정: 기록됨",
+        "track": "트랙: {track}{subTrack}{intent}",
+        "sub_track": " / 라우트: {subTrack}",
+        "intent": " / 의도: {intent}",
+        "total": "5기준 합산: {score}/3.0",
+        "rationale": "결정 근거: {rationale}",
+        "staging": "스테이징 권고: {staging}"
+      },
+      "capability": {
+        "expected": "기대 수준 {level}",
+        "stale": "재판정 필요",
+        "attainability": "달성 가능성 {grade}{confirmed}",
+        "confirmed": "(확정)",
+        "unconfirmed": "(확정 전)",
+        "unjudged": "달성 가능성 미판정",
+        "months": "{months}개월",
+        "line": "{capability}(필요도 {necessity}, 보유 판정 {held}; {judgement})",
+        "necessity": {
+          "essential": "필수",
+          "partial_essential": "부분 필수",
+          "optional": "선택",
+          "unset": "미정"
+        },
+        "held": {
+          "leading": "업계 리딩",
+          "average": "업계 평균",
+          "partial": "부분 보유",
+          "none": "미보유",
+          "unevaluated": "미판정"
+        },
+        "resolution": {
+          "build": "직접 구축",
+          "partner": "전략 제휴",
+          "hire": "영입",
+          "invest": "지분 투자",
+          "unset": "해소 방식 미정"
+        },
+        "grade": {
+          "high": "높음",
+          "medium": "중간",
+          "low": "낮음"
+        }
+      },
+      "s5": {
+        "gaps": "역량 격차 {total}건: {items}",
+        "check": "필요 역량 점검(S5): 확정 {confirmed} · 확정 전 {awaiting} · 재판정 필요 {stale} · 미판정 {unjudged}건 — 참고 정보이며 승인 조건이 아닙니다",
+        "none": "S5 역량 평가: 없음",
+        "large_gaps": "큰 격차 주의: {names}",
+        "entry_strategy": "진출전략: {text}",
+        "rationale": "평가 근거: {text}",
+        "no_summary": "S5 역량 평가: 요약 없음"
+      },
+      "s6": {
+        "target_line": "- {name}: {status}{excluded}",
+        "excluded": " (제외: {reason})",
+        "count": "Long/Short List {count}건",
+        "none": "S6/S7 대상: 없음"
+      },
+      "s8": {
+        "none": "S8 Business Case: 없음",
+        "scope_line": "시장 범위: {label} — {reason} (참고 정보이며 승인 조건이 아닙니다)",
+        "share_line": "시장점유율: {label} ({rate}) — 사람이 근거를 남긴 값이 아닙니다 (참고 정보이며 승인 조건이 아닙니다)",
+        "ratio_line": "{label} (매출/투자 {ratio}배 > {threshold}배) — {diagnostic}",
+        "case_line": "- {name} ({kind}{scenario}{variant}){adopted}{recommended}{guard}",
+        "adopted_tag": " [채택]",
+        "recommended_tag": " [결정론 RECOMMENDED]",
+        "adopted": "채택: {value}",
+        "adopted_value": "{by} @ {date}",
+        "none_value": "없음",
+        "summary_failed": "S8 Business Case: 요약 실패 ({reason})",
+        "invest_failed": "투자 불확실성: 요약 실패 - 참고 정보이며 승인 조건이 아닙니다",
+        "technical_failed": "기술적 타당성: 요약 실패 — 참고 정보이며 승인 조건이 아닙니다"
+      },
+      "s9": {
+        "checklist": "체크리스트: 전체 {total}건, 미판정 {pending}건, 필수 미충족 {mandatoryUnmet}건",
+        "waiver": "waiver {count}건",
+        "finding": "- [{category}] {description}{valueImpact}",
+        "value_impact": " (가치영향: {value})",
+        "no_data": "S9 DD: 데이터 없음",
+        "failed": "S9 DD: 요약 실패 ({reason})"
+      },
+      "s10": {
+        "none": "S10 검토/안건구조 가설: 없음",
+        "row": "- {vehicle} / 지분 {stake} / 수단 {instrument}{fourAxis}{rationale}",
+        "four_axis": " [4축 완료]",
+        "rationale_suffix": " — {rationale}"
+      },
+      "rag": {
+        "none": "RAG 제안: 없음 (미산정)",
+        "overall": "- 종합: {grade}",
+        "overall_missing": "- 종합: 미산정 — 미평가 차원 {dimensions} (색상 없음)",
+        "suffix": " (AI 제안 — 승인 아님)"
+      },
+      "prior": {
+        "none": "선행 진행({gates}): 미기록",
+        "row": "- {gate}: {decision}{awaiting}{rationale}",
+        "awaiting": " (awaiting countersign - not yet in force)",
+        "rationale_suffix": " — {rationale}"
+      },
+      "context": {
+        "opp_not_found": "기회를 찾을 수 없습니다.",
+        "opp_base": "기회명: {name}\n시장: {market}\n가치사슬: {valueChain}\n발굴 근거: {rationale}",
+        "unset": "미정",
+        "none": "없음",
+        "section_s1": "\n[S1 시장 규모·성장]\n",
+        "section_s3_gap": "\n[S3 필요 역량 수준 요약]\n",
+        "section_s2": "\n[S2 기회 퍼널]\n",
+        "section_s3": "\n[S3 적합성·시너지 초안]\n",
+        "section_s4": "\n[S4 트랙 결정·라우트]\n",
+        "section_bf_status": "\n[S5/BF 쇼트리스트 상태]\n",
+        "section_s5": "\n[S5 역량 평가]\n",
+        "section_s6": "\n[S6/S7 대상 목록·스크리닝]\n",
+        "project_not_found": "프로젝트를 찾을 수 없습니다.",
+        "project_base": "프로젝트: {name}{s1}",
+        "project_s1_section": "\n[S1 시장분석 기준선]\n",
+        "section_s8": "\n[S8 Business Case]\n",
+        "section_technical": "\n[S8 기술적 타당성(참고)]\n",
+        "section_invest": "\n[S8 투자 불확실성(S5 시뮬레이션 산출물, 참고)]\n",
+        "section_s8_adopted": "\n[S8 채택 BC 요약]\n",
+        "section_s9_dd": "\n[S9 DD]\n",
+        "section_s9_done": "\n[S9 DD 완료]\n",
+        "section_rag": "\n[RAG 제안]\n",
+        "section_s10": "\n[S10 검토/안건구조 가설]\n",
+        "section_prior": "\n[선행 진행]\n"
+      },
+      "pre_fs": {
+        "scope_line": "재무 정량 근거는 S5/S8에서 산출 — 본 심의는 라우트·범위 판단 근거임",
+        "s1_market_unset": "시장 근거 미산출",
+        "entry_market_unset": "진입시장 미확정",
+        "grade_unrecorded": "미기록",
+        "hops": " · 근거 사슬 홉 {hops}",
+        "basis": " · 근거: {basis}",
+        "derived": " · 최신 버전 참고(미고정)",
+        "s1_line": "- S1 시장 규모·성장·경쟁 구조: market_sizing_version v{versionNo}{derived} · id {id} · 데이터 신뢰도 등급 {grade}{hops}{basis}",
+        "s1_unset_line": "- S1 시장 규모·성장·경쟁 구조: {label}",
+        "entry_line": "- 진입시장 성장률 (S2 확정): {pct}/년",
+        "entry_unset_line": "- 진입시장 성장률: {label} (S2 확정 진입시장 없음)",
+        "s3_line": "- S3 적합성·시너지 점수: proposal (AI 초안 — 사람 확정 여부는 위 점수 행 표기) · 등급 데이터 없음 (등급 산정 컬럼이 없어 표기하지 않음)",
+        "advisory_signal": "- {label} · {leans} · weight {weight} — {note}",
+        "base_rates": "- 베이스레이트 (과거 라우트 결정): {items}",
+        "base_rate_item": "{track} {decisions}건 (entity_ic GO {go}건{killed})",
+        "killed": " , 학습 후 kill {count}건",
+        "base_rates_none": "- 베이스레이트 (과거 라우트 결정): 기록 없음",
+        "rereview": "- 재검토 트리거: {triggers}",
+        "rereview_none": "- 재검토 트리거: 없음",
+        "track_recommendation": "- 결정론 트랙 권고: {track} (proposal, not a decision — 권고일 뿐이며 결정은 사람의 route_decision)",
+        "brief_scope": "[범위] {scope}",
+        "brief_manifest": "## 판정 근거 매니페스트 (pre_fs)",
+        "brief_provenance": "## 산출 근거 버전·등급",
+        "brief_advisory": "## 트랙 어드바이저 판단 근거 (양방향 근거 — 권고는 결정이 아님)"
       }
     }
   }

@@ -49,6 +49,8 @@ import {
 } from "../../../../../../../db/repositories/financing-plan.repository.ts";
 import { countersignState } from "../../../../../../../db/lib/gate-effective.ts";
 import { listConditions } from "../../../../../../../db/repositories/condition-precedent.repository.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
 
 const IC_GATES: GateId[] = ["entity_ic", "group_ic"];
 const TOP_FINDINGS = 10;
@@ -60,6 +62,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   const project = visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true });
   if (!project) return notFound();
   const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db }));
 
   // Business case — the human ADOPTED case only feeds the committees; when
   // nothing is adopted yet the package says so rather than substituting a case.
@@ -239,12 +242,12 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
       // ADR-0122 #2 — the S9 risk heatmap snapshot auto-attaches to the IC
       // package: same server builder as the heatmap page, hash-stamped so the
       // committee can tell which snapshot it read. Informational, never gates.
-      risk_heatmap: heatmapSnapshot(buildRiskHeatmap(db, id)),
+      risk_heatmap: heatmapSnapshot(buildRiskHeatmap(db, id, outputLocale)),
       // 2026-10-21 — entity-ic-review / group-investment-review step status
       // (lib/ic-review-steps). procedure_gaps are the step items that also ride
       // go_gaps (decider 2026-10-21: the GO gap-rationale contract covers them).
       ic_steps: (() => {
-        const v = icReviewStepsView(db, id);
+        const v = icReviewStepsView(db, id, outputLocale);
         return {
           entity: v.entity.map((s) => ({ id: s.id, output_type: s.output_type, status: s.status })),
           group: v.group.map((s) => ({ id: s.id, output_type: s.output_type, status: s.status })),
@@ -298,7 +301,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
         ),
         conditions_open: listConditions(id, { status: "open", db }).length,
         // What an IC GO would be missing right now - the screen warns and asks for a rationale (R2-B item 3).
-        go_gaps: icGoGapItems(id),
+        go_gaps: icGoGapItems(id, undefined, outputLocale),
       },
       deal_structure: (() => {
         // S10 투자구조 설계 산출물 (flow.spec v2.2.0) — 최신 가설의 4축 검토

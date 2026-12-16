@@ -50,7 +50,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
 
   // ADR-0186 D3: kill-criteria outcomes are evaluated (and, for a project gate, persisted) before the brief is composed.
   const killEval = briefKillEvaluation(db, { entityType: "project", entityId: id, gate, actor: ctx.userId });
-  const baseManifest = projectGateManifest(db, id, gate);
+  const baseManifest = projectGateManifest(db, id, gate, outputLocale);
   if (!baseManifest) return badRequest("invalid_request", `unknown project gate: ${gate}.`);
   const manifest = killEval ? [...baseManifest, KILL_MANIFEST_ENTRY] : baseManifest;
   // Gate-package assembly refreshes the RAG proposal first (Wave F-5) so the
@@ -63,7 +63,8 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       console.error(`gate-brief: rag recompute failed for ${id}: ${(err as Error).message}`);
     }
   }
-  const context = buildGateContext(db, "project", id, gate) + (killEval ? killContextBlock(killEval.kill) : "");
+  const context =
+    buildGateContext(db, "project", id, gate, outputLocale) + (killEval ? killContextBlock(killEval.kill) : "");
   // Design 2026-12-15 D-2/D-4: project gate brief reads the source opportunity
   // pin (plus the adopted BC snapshot as artifact context) and records it.
   const projectRef = resolveProjectS1Reference(db, id, { purpose: "industry_market" });

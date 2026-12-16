@@ -133,7 +133,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     stageText(outputLocale, "s12", "monitoring.manifest.risk_heatmap"),
   ];
   // ADR-0122 #2 — the heatmap snapshot rides the quarterly briefing too (same server builder as S9/IC).
-  const heatmap = heatmapSnapshot(buildRiskHeatmap(db, id), 5);
+  const heatmap = heatmapSnapshot(buildRiskHeatmap(db, id, outputLocale), 5);
   const context = [
     `Project: ${project?.project_name ?? id} (track ${project?.track ?? "?"}, stage ${project?.current_stage_gate ?? "?"})`,
     `\n[IC approval decision]\n${icGate ? `${icGate.decision.toUpperCase()} — ${icGate.rationale.slice(0, 200)}` : "Not recorded"}`,

@@ -23,7 +23,13 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const project = visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true });
   if (!project) return notFound();
   const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db: getDb() }));
-  const composed = composeProjectReport(getDb(), id, project.project_no, project.project_name ?? project.project_no);
+  const composed = composeProjectReport(
+    getDb(),
+    id,
+    project.project_no,
+    project.project_name ?? project.project_no,
+    outputLocale,
+  );
   // AI 자동화 — 경영 요약 초안을 LLM으로 작성해 본문 맨 앞에 삽입해 "반환"한다.
   // 저장은 사람이 스냅샷 저장으로 실행하며, LLM 실패·미구성 시 결정론 요약(§1)만 남는다.
   let contentMd = composed.markdown;

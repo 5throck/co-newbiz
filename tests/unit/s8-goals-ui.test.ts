@@ -448,7 +448,7 @@ describe("S8 greenfield single-perspective wording", () => {
     expect(method).toContain("{!greenfield && marketCase && historicalCase");
   });
   test("report composer does not ask for DART sync when no target company is linked", () => {
-    expect(read("lib/report-composer.ts")).toContain("시장 기반 단일 관점");
+    expect(read("lib/report-composer.ts")).toContain('t("perspective_single_market")');
   });
 });
 

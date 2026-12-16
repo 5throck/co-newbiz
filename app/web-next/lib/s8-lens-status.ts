@@ -3,6 +3,9 @@
 // Decision support only: nothing here caps a grade, edits a number or blocks a
 // gate; the final judgement and every gate approval stay with people.
 import { LENS_STATUS_LABEL, type LensStatus } from "./technical-lens.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
 
 export { LENS_STATUS_LABEL };
 export type { LensStatus };
@@ -46,7 +49,7 @@ export interface FinancialLensSummary {
 }
 
 /** 미판정 without an adopted case or base simulation; 주의 on a hurdle miss, a missed goal or downside NPV p50 < 0; else 충족. */
-export function financialLensStatus(i: FinancialLensInput): FinancialLensSummary {
+export function financialLensStatus(i: FinancialLensInput, locale?: string | null): FinancialLensSummary {
   const base = {
     baseIrr: i.baseIrr,
     hurdleIrr: i.hurdleIrr,
@@ -54,13 +57,14 @@ export function financialLensStatus(i: FinancialLensInput): FinancialLensSummary
     missedGoals: i.missedGoals,
     goalCount: i.goalCount,
   };
-  if (!i.hasAdoptedCase) return { status: "undetermined", reasons: ["채택된 사업성 케이스가 없습니다."], ...base };
-  if (i.baseIrr === null) return { status: "undetermined", reasons: ["기본 시나리오 시뮬레이션이 없습니다."], ...base };
+  if (!i.hasAdoptedCase) return { status: "undetermined", reasons: [lensText(locale, "financial_no_case")], ...base };
+  if (i.baseIrr === null)
+    return { status: "undetermined", reasons: [lensText(locale, "financial_no_base_sim")], ...base };
   const reasons: string[] = [];
-  if (i.hurdleIrr !== null && i.baseIrr < i.hurdleIrr) reasons.push("기본 시나리오 IRR이 목표 수익률에 못 미칩니다.");
-  if (i.missedGoals > 0) reasons.push(`미달 사업 목표 ${i.missedGoals}건`);
+  if (i.hurdleIrr !== null && i.baseIrr < i.hurdleIrr) reasons.push(lensText(locale, "financial_irr_below_hurdle"));
+  if (i.missedGoals > 0) reasons.push(lensText(locale, "financial_missed_goals", { count: i.missedGoals }));
   if (i.downsideNpvP50 !== null && i.downsideNpvP50 < FINANCIAL_LENS_THRESHOLDS.downsideNpvP50MinKrwM)
-    reasons.push("하방 시나리오 NPV(p50)가 0 미만입니다.");
+    reasons.push(lensText(locale, "financial_downside_negative"));
   return { status: reasons.length > 0 ? "caution" : "met", reasons, ...base };
 }
 
@@ -70,8 +74,8 @@ export interface LensCardView {
   label: string;
   cls: string;
 }
-export function lensCard(status: LensStatus): LensCardView {
-  return { status, ...LENS_VIEW[status] };
+export function lensCard(status: LensStatus, locale?: string | null): LensCardView {
+  return { status, ...LENS_VIEW[status], label: lensText(locale, `status_${status}`) };
 }
 
 export interface GoalsStatusInput {
@@ -80,10 +84,19 @@ export interface GoalsStatusInput {
   hasCase: boolean;
 }
 /** Short goals line for the strip ("목표 N개 중 달성 M개"). Reference only. */
-export function goalsStatusText(g: GoalsStatusInput): string {
-  if (g.goalCount === 0) return "목표 미설정";
-  if (!g.hasCase) return `목표 ${g.goalCount}개 — 채택 케이스 없음`;
-  return `목표 ${g.goalCount}개 중 달성 ${g.met}개`;
+function lensText(
+  locale: string | null | undefined,
+  suffix: string,
+  params: Record<string, string | number | boolean> = {},
+): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  return translateProseRef(prose(`payload.s8.lens.${suffix}`, params), loc);
+}
+
+export function goalsStatusText(g: GoalsStatusInput, locale?: string | null): string {
+  if (g.goalCount === 0) return lensText(locale, "goal_unset");
+  if (!g.hasCase) return lensText(locale, "goal_no_case", { count: g.goalCount });
+  return lensText(locale, "goal_progress", { count: g.goalCount, met: g.met });
 }
 
 export interface S8LensStripView {
@@ -115,11 +128,12 @@ export function buildLensStripView(
   },
   financial: { status: LensStatus; reasons: string[] },
   goals: GoalsStatusInput = { goalCount: 0, met: 0, hasCase: false },
+  locale?: string | null,
 ): S8LensStripView {
   return {
-    goalsText: goalsStatusText(goals),
+    goalsText: goalsStatusText(goals, locale),
     technical: {
-      ...lensCard(technical.status),
+      ...lensCard(technical.status, locale),
       judged: technical.judged,
       total: technical.total,
       cautionCount: technical.cautionCount,
@@ -127,22 +141,31 @@ export function buildLensStripView(
       mismatchCount: technical.mismatchCount ?? 0,
       staleCount: technical.staleCount ?? 0,
     },
-    financial: { ...lensCard(financial.status), reasons: financial.reasons },
-    warning: technical.cautionCount > 0 ? TECHNICAL_CAUTION_WARNING : null,
-    caption: LENS_STRIP_CAPTION,
-    help: LENS_STRIP_HELP,
+    financial: { ...lensCard(financial.status, locale), reasons: financial.reasons },
+    warning: technical.cautionCount > 0 ? lensText(locale, "technical_warning") : null,
+    caption: lensText(locale, "caption"),
+    help: lensText(locale, "help"),
   };
 }
 
 /** One informational gate-brief line (fs gate); never a block. */
-export function technicalLensBriefLine(t: {
-  status: LensStatus;
-  judged: number;
-  total: number;
-  cautionItems: string[];
-  staleCount?: number;
-}): string {
-  const items = t.cautionItems.length > 0 ? `, 주의 항목 ${t.cautionItems.join("·")}` : "";
-  const stale = (t.staleCount ?? 0) > 0 ? `, 재판정 필요 ${t.staleCount}건` : "";
-  return `기술적 타당성: ${LENS_STATUS_LABEL[t.status]} (판정 ${t.judged}/${t.total}${items}${stale}) — 참고 정보이며 승인 조건이 아닙니다`;
+export function technicalLensBriefLine(
+  t: {
+    status: LensStatus;
+    judged: number;
+    total: number;
+    cautionItems: string[];
+    staleCount?: number;
+  },
+  locale?: string | null,
+): string {
+  const items = t.cautionItems.length > 0 ? lensText(locale, "brief_items", { items: t.cautionItems.join("·") }) : "";
+  const stale = (t.staleCount ?? 0) > 0 ? lensText(locale, "brief_stale", { count: t.staleCount ?? 0 }) : "";
+  return lensText(locale, "brief_line", {
+    status: lensText(locale, `status_${t.status}`),
+    judged: t.judged,
+    total: t.total,
+    items,
+    stale,
+  });
 }

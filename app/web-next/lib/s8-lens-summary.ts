@@ -113,7 +113,7 @@ function p50(c: BusinessCaseView | undefined): { npv: number | null; irr: number
   return s ? { npv: s.npv_krw_m, irr: s.irr } : { npv: null, irr: null };
 }
 
-export function buildS8LensSummary(db: Database, projectId: string): S8LensSummary {
+export function buildS8LensSummary(db: Database, projectId: string, locale?: string | null): S8LensSummary {
   const proj = db.query("SELECT track FROM md_project WHERE id = ?").get(projectId) as { track: string | null } | null;
   const brownfield = proj?.track === "brownfield";
   const oppId = sourceOpportunityOf(db, projectId);
@@ -178,23 +178,29 @@ export function buildS8LensSummary(db: Database, projectId: string): S8LensSumma
       }
     }
     Object.assign(goals, { goal_count: goalCount, met, missed, hasCase: !!adopted });
-    financial = financialLensStatus({
-      hasAdoptedCase: !!adopted,
-      baseIrr: p50(baseCase).irr,
-      hurdleIrr: typeof hurdle === "number" ? hurdle : null,
-      downsideNpvP50: p50(downside).npv,
-      missedGoals: missed,
-      goalCount,
-    });
+    financial = financialLensStatus(
+      {
+        hasAdoptedCase: !!adopted,
+        baseIrr: p50(baseCase).irr,
+        hurdleIrr: typeof hurdle === "number" ? hurdle : null,
+        downsideNpvP50: p50(downside).npv,
+        missedGoals: missed,
+        goalCount,
+      },
+      locale,
+    );
   } catch {
-    financial = financialLensStatus({
-      hasAdoptedCase: false,
-      baseIrr: null,
-      hurdleIrr: null,
-      downsideNpvP50: null,
-      missedGoals: 0,
-      goalCount: 0,
-    });
+    financial = financialLensStatus(
+      {
+        hasAdoptedCase: false,
+        baseIrr: null,
+        hurdleIrr: null,
+        downsideNpvP50: null,
+        missedGoals: 0,
+        goalCount: 0,
+      },
+      locale,
+    );
   }
 
   return {
@@ -206,11 +212,16 @@ export function buildS8LensSummary(db: Database, projectId: string): S8LensSumma
     technical,
     financial,
     goals: { goal_count: goals.goal_count, met: goals.met, missed: goals.missed },
-    strip: buildLensStripView(technical, financial, {
-      goalCount: goals.goal_count,
-      met: goals.met,
-      hasCase: goals.hasCase,
-    }),
-    invest_uncertainty: brownfield ? null : buildInvestUncertainty(db, projectId),
+    strip: buildLensStripView(
+      technical,
+      financial,
+      {
+        goalCount: goals.goal_count,
+        met: goals.met,
+        hasCase: goals.hasCase,
+      },
+      locale,
+    ),
+    invest_uncertainty: brownfield ? null : buildInvestUncertainty(db, projectId, locale),
   };
 }

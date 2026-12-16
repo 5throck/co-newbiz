@@ -11,6 +11,9 @@
 // confidence-lowering evidence for the human RAG judgement (the note says so).
 
 import type { TargetScope } from "./target-scope.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
 import { readSizingDeclaredScope, readSizingEffectiveScope } from "./sizing-payload.ts";
 import { classifyStoredVersionGrounding } from "./s1-grounding.ts";
 import { readTargetScope } from "../../../db/repositories/entry-market.repository.ts";
@@ -25,6 +28,11 @@ export const ANCHOR_SCOPE_FLAG_LABEL: Record<Exclude<AnchorScopeStatus, "ok">, s
 
 export const ANCHOR_SCOPE_CONFIDENCE_NOTE =
   "참고 정보이며 승인 조건이 아닙니다 — 미해결 상태는 데이터 신뢰도 하향 근거로 기록되어 사람의 RAG 판단에 반영됩니다 (ADR-0179, 불변 경계 #4).";
+
+/** Localized confidence note (catalog payload.s8.anchor_scope.confidence_note). */
+export function anchorScopeConfidenceNote(locale?: string | null): string {
+  return anchorText(locale, "confidence_note");
+}
 
 export interface AnchorScopeVerdict {
   status: AnchorScopeStatus;
@@ -43,28 +51,41 @@ export interface ScopeLike {
  *  subset of the anchor's declared regions. A `worldwide` anchor against a
  *  regional target is `mismatch` — a documented derivation factor would make
  *  it `ok`, and none can exist until a scoped sizing is linked (OPEN-3). */
-export function compareAnchorScope(anchorScope: ScopeLike | null, targetScope: ScopeLike | null): AnchorScopeVerdict {
+function anchorText(
+  locale: string | null | undefined,
+  suffix: string,
+  params: Record<string, string | number | boolean> = {},
+): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  return translateProseRef(prose(`payload.s8.anchor_scope.${suffix}`, params), loc);
+}
+
+export function compareAnchorScope(
+  anchorScope: ScopeLike | null,
+  targetScope: ScopeLike | null,
+  locale?: string | null,
+): AnchorScopeVerdict {
   if (!targetScope) {
-    return { status: "unknown", reason: "기회의 대상 범위 미설정 — 앵커 범위 비교 불가 (레거시, 범위 지정 필요)" };
+    return { status: "unknown", reason: anchorText(locale, "reason_target_unset") };
   }
   if (!anchorScope) {
-    return { status: "unknown", reason: "앵커 근거 범위 미기재 — 범위 지정 시장규모 미연결 (근거 범위 미기재)" };
+    return { status: "unknown", reason: anchorText(locale, "reason_anchor_missing") };
   }
   const anchorRegions = new Set(anchorScope.regions);
   const targetRegions = targetScope.regions;
   if (anchorRegions.has("worldwide") && !targetRegions.includes("worldwide")) {
-    return {
-      status: "mismatch",
-      reason: "앵커는 전체(worldwide) 범위, 대상은 지역 범위 — 지역 파생 근거 없이는 포괄이 적합을 의미하지 않음",
-    };
+    return { status: "mismatch", reason: anchorText(locale, "reason_worldwide_mismatch") };
   }
   const subset = targetRegions.every((r) => anchorRegions.has(r));
   if (subset) {
-    return { status: "ok", reason: "대상 범위가 앵커 선언 범위에 포함됨" };
+    return { status: "ok", reason: anchorText(locale, "reason_subset") };
   }
   return {
     status: "mismatch",
-    reason: `앵커 범위(${anchorScope.regions.join(", ")})와 대상 범위(${targetRegions.join(", ")}) 불일치`,
+    reason: anchorText(locale, "reason_regions_mismatch", {
+      anchor: anchorScope.regions.join(", "),
+      target: targetRegions.join(", "),
+    }),
   };
 }
 
@@ -134,7 +155,11 @@ export interface AnchorScopeFlag {
  *  until a person sets the target scope AND a scoped anchor lands; it stays
  *  visible as confidence-lowering evidence, never a block. Returns null when
  *  the project has no source opportunity at all. */
-export function resolveAnchorScopeFlag(db: Database, projectId: string): AnchorScopeFlag | null {
+export function resolveAnchorScopeFlag(
+  db: Database,
+  projectId: string,
+  locale?: string | null,
+): AnchorScopeFlag | null {
   const row = db
     .query(
       "SELECT o.id AS opp_id FROM md_project p LEFT JOIN opportunity o ON o.id = p.source_opportunity_id WHERE p.id = ?",
@@ -150,12 +175,12 @@ export function resolveAnchorScopeFlag(db: Database, projectId: string): AnchorS
   // `unknown`; linked, the pinned version's declared scope decides
   // ok / mismatch. Bit-identical when unlinked.
   const anchorScope = resolveLinkedAnchorScope(db, row.opp_id);
-  const v = compareAnchorScope(anchorScope, targetScope);
+  const v = compareAnchorScope(anchorScope, targetScope, locale);
   return {
     status: v.status,
-    label: v.status === "ok" ? null : ANCHOR_SCOPE_FLAG_LABEL[v.status],
+    label: v.status === "ok" ? null : anchorText(locale, `label_${v.status}`),
     reason: v.reason,
     has_target_scope: targetScope != null,
-    confidence_note: ANCHOR_SCOPE_CONFIDENCE_NOTE,
+    confidence_note: anchorScopeConfidenceNote(locale),
   };
 }

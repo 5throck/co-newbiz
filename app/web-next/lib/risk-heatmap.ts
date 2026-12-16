@@ -11,6 +11,9 @@
  * invented when a ledger is empty.
  */
 import { formatPct } from "./format.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
 import { createHash } from "node:crypto";
 import type { getDb } from "../../../db/client.ts";
 import { covenantHeadroom, type CovenantHeadroomRow } from "./covenant-headroom.ts";
@@ -110,7 +113,10 @@ export function snapshotHash(items: HeatmapItem[]): string {
   return createHash("sha256").update(JSON.stringify(canonical)).digest("hex").slice(0, 16);
 }
 
-export function buildRiskHeatmap(db: Db, projectId: string): RiskHeatmap {
+export function buildRiskHeatmap(db: Db, projectId: string, locale?: string | null): RiskHeatmap {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  const t = (suffix: string, params: Record<string, string | number | boolean> = {}): string =>
+    translateProseRef(prose(`payload.risk_heatmap.${suffix}`, params), loc);
   const assessments = latestRiskAssessments(db, projectId);
   const items: HeatmapItem[] = [];
 
@@ -123,14 +129,14 @@ export function buildRiskHeatmap(db: Db, projectId: string): RiskHeatmap {
   for (const f of findings) {
     const negative = f.value_impact != null && f.value_impact < 0;
     const key = `dd:${f.id}`;
-    const prefix = f.category === RISK_REGISTER_CATEGORY ? "리스크" : "DD";
+    const prefix = f.category === RISK_REGISTER_CATEGORY ? t("prefix_risk") : t("prefix_dd");
     items.push(
       applyAssessment(
         {
           key,
           source: "dd",
           category: f.category,
-          label: `${prefix} — ${f.description.slice(0, 24)}`,
+          label: t("label_dd", { prefix, desc: f.description.slice(0, 24) }),
           auto: { likelihood: 2, impact: negative ? 3 : 2 },
         },
         assessments[key],
@@ -155,7 +161,13 @@ export function buildRiskHeatmap(db: Db, projectId: string): RiskHeatmap {
     if (!flagged && !c.est_exit_loss) continue;
     cocPlotted += 1;
     const key = `coc:${c.id}`;
-    const label = `고객 집중 — ${c.counterparty}${c.concentration_pct != null ? ` (${formatPct(c.concentration_pct, { unit: "percent" })})` : ""}`;
+    const label = t("label_customer_concentration", {
+      counterparty: c.counterparty,
+      pct:
+        c.concentration_pct != null
+          ? t("label_customer_concentration_pct", { pct: formatPct(c.concentration_pct, { unit: "percent" }) })
+          : "",
+    });
     items.push(
       applyAssessment(
         { key, source: "coc", label, auto: { likelihood: 2, impact: flagged ? 3 : 2 } },
@@ -174,7 +186,12 @@ export function buildRiskHeatmap(db: Db, projectId: string): RiskHeatmap {
     const key = `inc:${i.id}`;
     items.push(
       applyAssessment(
-        { key, source: "inc", label: `클로백 — ${i.program_name ?? "프로그램"}`, auto: { likelihood: 2, impact: 2 } },
+        {
+          key,
+          source: "inc",
+          label: t("label_clawback", { program: i.program_name ?? t("program_placeholder") }),
+          auto: { likelihood: 2, impact: 2 },
+        },
         assessments[key],
       ),
     );
@@ -183,8 +200,12 @@ export function buildRiskHeatmap(db: Db, projectId: string): RiskHeatmap {
   const headroom = covenantHeadroom(db, projectId);
   for (const cov of headroom.covenants) {
     const key = `cov:${cov.covenant_key}`;
-    const pct = cov.min_headroom_pct != null ? ` (여력 ${formatPct(cov.min_headroom_pct)})` : "";
-    const label = `커버넌트 — ${cov.covenant_key}${cov.status === "breached" ? " (위반)" : pct}`;
+    const pct = cov.min_headroom_pct != null ? t("covenant_headroom", { pct: formatPct(cov.min_headroom_pct) }) : "";
+    const label = t("label_covenant", {
+      key: cov.covenant_key,
+      breached: cov.status === "breached" ? t("covenant_breached") : "",
+      pct: cov.status === "breached" ? "" : pct,
+    });
     items.push(applyAssessment({ key, source: "cov", label, auto: covenantDefaults(cov) }, assessments[key]));
   }
   const debtCount = (
@@ -194,53 +215,41 @@ export function buildRiskHeatmap(db: Db, projectId: string): RiskHeatmap {
   const sources_status: HeatmapSourceStatus[] = [
     {
       source: "dd",
-      label: "DD 발견사항·등록 리스크",
+      label: t("source_dd_label"),
       recorded: findings.length,
       plotted: findings.length,
       href: "/dd",
-      hint:
-        findings.length === 0
-          ? "조사내역(dd_finding)이 없습니다 — 실사 워크스페이스에서 발견사항을 기록하거나 아래에서 리스크 항목을 등록하세요."
-          : null,
+      hint: findings.length === 0 ? t("source_dd_hint") : null,
     },
     {
       source: "coc",
-      label: "고객·공급 계약 CoC",
+      label: t("source_coc_label"),
       recorded: contracts.length,
       plotted: cocPlotted,
       href: "/customer-coc",
       hint:
-        contracts.length === 0
-          ? "계약 CoC 스캔 기록이 없습니다 — 고객 CoC 화면에서 상위 고객·공급사 계약을 등록하세요."
-          : cocPlotted === 0
-            ? "집중도 30% 이상 또는 추정 이탈 손실이 있는 계약이 없어 플로팅되지 않았습니다."
-            : null,
+        contracts.length === 0 ? t("source_coc_hint_none") : cocPlotted === 0 ? t("source_coc_hint_unplotted") : null,
     },
     {
       source: "inc",
-      label: "인센티브 클로백",
+      label: t("source_inc_label"),
       recorded: incentives.length,
       plotted: incPlotted,
       href: "/incentives",
       hint:
-        incentives.length === 0
-          ? "인센티브 기록이 없습니다 — 해당 없으면 비워 두어도 됩니다."
-          : incPlotted === 0
-            ? "클로백 조건이 적힌 인센티브가 없어 플로팅되지 않았습니다."
-            : null,
+        incentives.length === 0 ? t("source_inc_hint_none") : incPlotted === 0 ? t("source_inc_hint_unplotted") : null,
     },
     {
       source: "cov",
-      label: "커버넌트 여력",
+      label: t("source_cov_label"),
       recorded: debtCount,
       plotted: headroom.covenants.length,
       href: "/debt",
       hint:
         debtCount === 0
-          ? "차입 기록이 없습니다 — 차입이 있으면 부채 탭에서 커버넌트 조건과 함께 등록하세요."
+          ? t("source_cov_hint_none")
           : headroom.status === "insufficient_evidence"
-            ? (headroom.message ??
-              "커버넌트 여력을 계산할 수 없습니다 — 부채 탭에서 상환 조건(만기·상환방식·금리)을 등록하고 S8에서 케이스를 채택하세요.")
+            ? (headroom.message ?? t("source_cov_hint_insufficient"))
             : null,
     },
   ];

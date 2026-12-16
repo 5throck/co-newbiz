@@ -35,11 +35,11 @@ import { anchorPromptBlock, storedAnchorEvidenceLabel } from "../../../../../../
 import {
   compareReachedScope,
   computeEntryMarketChain,
+  entryMarketScopeNote,
+  regionDefinitionCaveat,
   confidenceLoweringCount,
-  ENTRY_MARKET_SCOPE_NOTE,
   normalizeEntryMarketDerivationInput,
   reachedScopeOf,
-  REGION_DEFINITION_CAVEAT,
   type EntryMarketStep,
 } from "../../../../../../lib/entry-market.ts";
 import { extractSizingVersionScope } from "../../../../../../lib/anchor-scope.ts";
@@ -315,15 +315,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             computed: computeEntryMarketChain(linked.anchorValue, draftSteps),
             confidence_lowering_count: confidenceLoweringCount(draftSteps),
             scope_flag: {
-              ...compareReachedScope(reachedScopeOf(draftSteps), draftState.comparisonScope),
-              note: ENTRY_MARKET_SCOPE_NOTE,
+              ...compareReachedScope(reachedScopeOf(draftSteps), draftState.comparisonScope, outputLocale),
+              note: entryMarketScopeNote(outputLocale),
             },
             growth_proposal: growthProposal,
           }
         : null,
       source,
       note,
-      region_caveat: REGION_DEFINITION_CAVEAT,
+      region_caveat: regionDefinitionCaveat(outputLocale),
       market_geography: marketGeography ?? null,
       scope_notice: marketGeography == null ? "legacy_default_global" : null,
       resolved_regions: resolvedScope.effectiveRegions,

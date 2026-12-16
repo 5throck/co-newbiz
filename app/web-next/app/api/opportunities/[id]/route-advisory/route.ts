@@ -18,6 +18,8 @@ import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { route } from "../../../../../lib/route.ts";
 import { resolveS1Reference } from "../../../../../lib/s1-reference.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
 
 export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
@@ -32,7 +34,8 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
     | { id: string; market_scope: string | null; capability_gap_json: string | null }
     | undefined;
   if (!opp) return notFound();
-  const advisory = computeTrackAdvisory(db, id);
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db }));
+  const advisory = computeTrackAdvisory(db, id, outputLocale);
 
   // S1 근거 — 기회 정본 pin(S1 참조 해석기, design 2026-12-15 D-1/D-2).
   // 최신 직접 조회는 하지 않는다.

@@ -8,6 +8,9 @@ import { sourceOpportunityOf } from "./capability-attainability.ts";
 import { s5SimStatusForProject, type S5SimStaleReason, type S5SimState } from "./investment-simulation-s8.ts";
 import type { SimulationResults, TornadoKey } from "./investment-simulation.ts";
 import { formatInteger, formatPct, type Locale } from "./format.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
 
 export const INVEST_UNCERTAINTY_LABEL = "시뮬레이션 산출물(제안) - 게이트·등급·채택에 영향 없음";
 export const INVEST_UNCERTAINTY_NONE_LINE =
@@ -49,7 +52,26 @@ export interface InvestUncertaintyView {
 }
 
 /** Block data for the S8 evaluation summary. Never throws: a failure degrades to "no run". */
-export function buildInvestUncertainty(db: Database, projectId: string): InvestUncertaintyView {
+function investText(
+  locale: string | null | undefined,
+  suffix: string,
+  params: Record<string, string | number | boolean> = {},
+): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  return translateProseRef(prose(`payload.s8.invest_uncertainty.${suffix}`, params), loc);
+}
+
+const TORNADO_KEYS: Record<TornadoKey, string> = {
+  salary: "tornado_salary",
+  salaryIncrease: "tornado_salary_increase",
+  onCost: "tornado_on_cost",
+  ramp: "tornado_ramp",
+  capability: "tornado_capability",
+  manualLines: "tornado_manual_lines",
+  fx: "tornado_fx",
+};
+
+export function buildInvestUncertainty(db: Database, projectId: string, locale?: string | null): InvestUncertaintyView {
   const empty = (
     state?: ReturnType<typeof s5SimStatusForProject>,
     opportunityId: string | null = null,
@@ -67,11 +89,11 @@ export function buildInvestUncertainty(db: Database, projectId: string): InvestU
       label: state?.label ?? "",
       includes: false,
     },
-    disclaimer: INVEST_UNCERTAINTY_LABEL,
-    infoLine: INVEST_UNCERTAINTY_NONE_LINE,
+    disclaimer: investText(locale, "disclaimer"),
+    infoLine: investText(locale, "none_line"),
   });
   try {
-    const status = s5SimStatusForProject(db, projectId);
+    const status = s5SimStatusForProject(db, projectId, locale);
     const opp = sourceOpportunityOf(db, projectId);
     const run = opp ? getLatestConfirmedInvestmentSimulationRun(opp, db) : null;
     if (!run) return empty(status, opp);
@@ -91,7 +113,12 @@ export function buildInvestUncertainty(db: Database, projectId: string): InvestU
       topSensitivities: (r.tornado ?? [])
         .filter((t) => t.active)
         .slice(0, 3)
-        .map((t) => ({ key: t.key, label: INVEST_TORNADO_LABEL[t.key], share: t.share, swingKrwM: t.swingKrwM })),
+        .map((t) => ({
+          key: t.key,
+          label: investText(locale, TORNADO_KEYS[t.key]),
+          share: t.share,
+          swingKrwM: t.swingKrwM,
+        })),
       npv: {
         state: status.state,
         stale: status.stale,
@@ -99,7 +126,7 @@ export function buildInvestUncertainty(db: Database, projectId: string): InvestU
         label: status.label,
         includes: status.state === "in_effect",
       },
-      disclaimer: INVEST_UNCERTAINTY_LABEL,
+      disclaimer: investText(locale, "disclaimer"),
       infoLine: null,
     };
   } catch {
@@ -109,22 +136,31 @@ export function buildInvestUncertainty(db: Database, projectId: string): InvestU
 
 const fmt = (n: number, locale: Locale | string = "ko"): string => formatInteger(Math.round(n), locale);
 
-/** Compact brief text for the fs gate brief and the AI judgement support; labeled simulation output. */
 export function investUncertaintyBriefText(v: InvestUncertaintyView, locale: Locale | string = "ko"): string {
-  if (!v.hasRun || !v.run || !v.total) return INVEST_UNCERTAINTY_NONE_LINE;
+  if (!v.hasRun || !v.run || !v.total) return investText(locale, "none_line");
   const parts = [
-    `총 투자비 p50 ${fmt(v.total.p50, locale)} / p95 ${fmt(v.total.p95, locale)} 백만원`,
+    investText(locale, "total", { p50: fmt(v.total.p50, locale), p95: fmt(v.total.p95, locale) }),
     v.exceed
-      ? `예산 상한 ${fmt(v.exceed.envelopeKrwM, locale)} 백만원 초과 확률 ${formatPct(v.exceed.probability)}`
+      ? investText(locale, "exceed", {
+          envelope: fmt(v.exceed.envelopeKrwM, locale),
+          probability: formatPct(v.exceed.probability),
+        })
       : "",
     v.topSensitivities.length > 0
-      ? `주요 민감도 ${v.topSensitivities.map((t) => `${t.label} ${formatPct(t.share)}`).join(", ")}`
+      ? investText(locale, "top_sensitivities", {
+          items: v.topSensitivities.map((t) => `${t.label} ${formatPct(t.share)}`).join(", "),
+        })
       : "",
     v.npv.state === "stale"
-      ? "NPV 분포 투자 불확실성 반영: 재평가 필요"
+      ? investText(locale, "npv_stale")
       : v.npv.includes
-        ? "NPV 분포에 투자 불확실성 반영"
-        : "NPV 분포에 투자 불확실성 미반영",
+        ? investText(locale, "npv_included")
+        : investText(locale, "npv_excluded"),
   ].filter(Boolean);
-  return `${parts.join(" · ")} (S5 확정 실행 ${v.run.hash.slice(0, 12)}, 확정 ${v.run.confirmedBy ?? "-"} @ ${(v.run.confirmedAt ?? "").slice(0, 10)}) - ${INVEST_UNCERTAINTY_LABEL}`;
+  return `${parts.join(" · ")}${investText(locale, "run_suffix", {
+    hash: v.run.hash.slice(0, 12),
+    confirmedBy: v.run.confirmedBy ?? "-",
+    confirmedAt: (v.run.confirmedAt ?? "").slice(0, 10),
+    disclaimer: investText(locale, "disclaimer"),
+  })}`;
 }
