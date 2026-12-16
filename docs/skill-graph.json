@@ -1153,6 +1153,21 @@
       "layer": "L3"
     },
     {
+      "id": "adr:0231",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
+      "id": "adr:0232",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
+      "id": "adr:0233",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
       "id": "agent:root/antitrust-agent",
       "type": "agent",
       "layer": "L3",
@@ -3557,8 +3572,8 @@
       "name": "market-data-pipeline",
       "scope": "root",
       "capability": "market-data-pipeline",
-      "content_hash": "118cee30a5853f02",
-      "version": "1.1.1",
+      "content_hash": "f5773c17ef293615",
+      "version": "1.1.4",
       "mirrors": [
         "skills/market-data-pipeline/SKILL.md",
         ".claude/skills/market-data-pipeline/SKILL.md",
@@ -4173,8 +4188,8 @@
       "name": "systematic-market-sizing",
       "scope": "root",
       "capability": "systematic-market-sizing",
-      "content_hash": "7e2748a762ed5539",
-      "version": "1.7.0",
+      "content_hash": "c5826063755b9142",
+      "version": "1.8.2",
       "mirrors": [
         "skills/systematic-market-sizing/SKILL.md",
         ".claude/skills/systematic-market-sizing/SKILL.md",
@@ -14045,6 +14060,12 @@
     },
     {
       "type": "references",
+      "from": "skill:root/market-data-pipeline",
+      "to": "skill:root/systematic-market-sizing",
+      "source": "prose"
+    },
+    {
+      "type": "references",
       "from": "skill:root/meeting-facilitation",
       "to": "skill:root/project-review",
       "source": "prose"
@@ -16370,6 +16391,12 @@
         "field": "relates_to",
         "index": 2
       }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/systematic-market-sizing",
+      "to": "skill:root/market-data-pipeline",
+      "source": "prose"
     },
     {
       "type": "follows",

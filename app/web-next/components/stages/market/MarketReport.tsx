@@ -24,6 +24,8 @@ import { useTranslations } from "next-intl";
 
 /* ── 산업 리포트: 버전 페이로드의 매트릭스를 렌더링한다 (ADR-0112 — 모든 분석 동일 경로) ── */
 
+import { PublisherSeriesReview } from "./PublisherSeriesReview.tsx";
+
 export function MarketReport({
   detail,
   analysisId,
@@ -131,7 +133,8 @@ export function MarketReport({
       : null;
   // provenance는 데이터가 스스로 말한다: 수동 연구 시드(frozen-research)인지 파이프라인 산출인지.
   const manualResearch = matrix?.provenance === "frozen-research";
-  const llmUsed = stepSummaries?.every((s) => s.source === "llm") ?? false;
+  const hasStepSummaries = Boolean(stepSummaries?.length);
+  const llmUsed = hasStepSummaries && (stepSummaries?.every((s) => s.source === "llm") ?? false);
 
   return (
     <div data-testid="s1-result-container" style={{ display: "contents" }}>
@@ -155,6 +158,14 @@ export function MarketReport({
       {/* 변경 이력 (design §5.4·§5.7 조각 2) — 읽기 전용. 페이로드의 `corrections`를
           그대로 그린다(새 저장소 없음). 보정이 없는 분석에서는 아무것도 그리지 않는다. */}
       <CorrectionHistory versions={currentAnalysis?.versions ?? []} />
+      {currentAnalysis && analysisId && (
+        <PublisherSeriesReview
+          key={analysisId}
+          analysisId={analysisId}
+          canReview={canCurate}
+          reviewedRunId={matrix?.publisherEvidenceReview?.run_id}
+        />
+      )}
       {/* 가치사슬 전파 (design §6.3 ②) — 원점 산업의 변경·앞뒤 값·관계·깊이와 두
           사람 행동(반영/사유 있는 무시). 매트릭스가 없어도 알림은 보여야 하므로
           매트릭스 분기 위에 둔다. */}
@@ -243,7 +254,7 @@ export function MarketReport({
               (0, 1 등)일 수 있다. 기존의 일반 "추정치" 안내와 별개로, 이 버전이
               실제로 그런 상태인지 명시적으로 경고한다(2026-09-13 휴머노이드
               로봇 리포트 사고 — 경고 없이 $1B/-10000%가 실제 값처럼 보였음). */}
-          {stepSummaries && !llmUsed && (
+          {stepSummaries && hasStepSummaries && !llmUsed && (
             <p
               className="market-section text-[length:var(--fs-caption)] text-[color:var(--red-fg)] font-semibold"
               role="alert"
@@ -262,7 +273,7 @@ export function MarketReport({
               className="market-section sizing-note-list text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]"
               role="note"
             >
-              {t("thisMatrixIsAnEstimate")}
+              {t(matrix.sourcedRegionalModel ? "sourcedRegionalModelEstimate" : "thisMatrixIsAnEstimate")}
               {llmUsed && <> {t("usesTheFullAiSummary")}</>}
             </p>
           )}
