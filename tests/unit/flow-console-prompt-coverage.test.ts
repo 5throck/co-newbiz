@@ -1,0 +1,201 @@
+// @version 1.0.0
+/**
+ * Flow Console prompt coverage (design 2026-12-16-flow-console-prompt-coverage):
+ * "every prompt used in the system must be visible in the Flow Console".
+ *
+ *  - FAILS when a key in prompts.json is absent from the console's blueprint data (an activity
+ *    row or a promptGroup) — the only allowed gaps are prompt SOURCES that are not registry
+ *    prompts yet (documented allowlist with reasons; each entry is pinned so migrating the
+ *    source forces the allowlist entry out);
+ *  - purposes are the ledger attribution key, so they must stay unique per group;
+ *  - the PromptGroups component renders in ko and en: every prompt row, agent/tier or dynamic
+ *    chip, dry-run action or exclusion reason, usage, ledger deep link, text viewer.
+ */
+import { describe, expect, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PM_CATALOG } from "../../app/web-next/lib/pm-catalog.generated.ts";
+import { SPEC_STAGES } from "../../app/web-next/lib/spec-activities.generated.ts";
+import { buildPromptGroups, groupByPurpose, promptGroupOf } from "../../app/web-next/lib/flow-prompt-groups.ts";
+
+const ROOT = join(import.meta.dirname, "../..");
+const WEB = "../../app/web-next";
+
+const registryKeys = (
+  JSON.parse(readFileSync(join(ROOT, "app/web-next/prompts/prompts.json"), "utf8")) as {
+    prompts: Array<{ key: string }>;
+  }
+).prompts.map((p) => p.key);
+
+/** Prompt sources that call an LLM but are NOT registry prompts yet, so the console cannot show
+ *  them. A separate migration moves them into prompts.json; until then they are documented here
+ *  (and the test below pins that they still bypass the registry). */
+const KNOWN_UNREGISTERED_PROMPT_SOURCES: Array<{ file: string; reason: string }> = [
+  {
+    file: "app/web-next/lib/agent-chains.ts",
+    reason: "4 inline chain steps pass their own system strings to completeOrFallback; no registry entry yet",
+  },
+  {
+    file: "app/web-next/lib/review/ai-second.ts",
+    reason: "AI-2nd reviewer builds its system prompt inline (locale-switched); no registry entry yet",
+  },
+];
+
+/** Keys the blueprint payload would place on an activity row (mirrors GET /api/flows). */
+function activityPromptKeys(): Set<string> {
+  const known = new Set(SPEC_STAGES.flatMap((s) => (s.activities ?? []).map((a) => `${s.id}:${a.id}`)));
+  const out = new Set<string>();
+  for (const e of Object.values(PM_CATALOG)) {
+    if (e.stageId && e.activityId && known.has(`${e.stageId}:${e.activityId}`)) out.add(e.promptKey);
+  }
+  return out;
+}
+
+describe("console prompt coverage — every registry prompt is visible", () => {
+  test("every key in prompts.json is on an activity row or in a promptGroup (exactly once)", () => {
+    const onActivity = activityPromptKeys();
+    const inGroup = new Map<string, string>();
+    for (const g of buildPromptGroups()) for (const p of g.prompts) inGroup.set(p.key, g.id);
+    const missing = registryKeys.filter((k) => !onActivity.has(k) && !inGroup.has(k));
+    expect(missing).toEqual([]);
+    const both = registryKeys.filter((k) => onActivity.has(k) && inGroup.has(k));
+    expect(both).toEqual([]);
+  });
+
+  test("an activity-mapped prompt must point at a real flow.spec activity (else the blueprint drops it)", () => {
+    const onActivity = activityPromptKeys();
+    for (const e of Object.values(PM_CATALOG)) {
+      if (e.stageId && e.activityId) expect(onActivity.has(e.promptKey)).toBe(true);
+    }
+  });
+
+  test("groups: committee.* -> committee, other no-activity prompts -> platform, nothing else", () => {
+    for (const e of Object.values(PM_CATALOG)) {
+      const g = promptGroupOf(e);
+      if (e.activityId && e.stageId) expect(g).toBe("activity");
+      else expect(g).toBe(e.promptKey.startsWith("committee.") ? "committee" : "platform");
+    }
+    const groups = buildPromptGroups();
+    expect(groups.map((g) => g.id)).toEqual(["platform", "committee"]);
+    expect(groups[1]!.prompts.every((p) => p.key.startsWith("committee."))).toBe(true);
+  });
+
+  test("known unregistered prompt sources are documented, exist, and still bypass the registry", () => {
+    for (const { file, reason } of KNOWN_UNREGISTERED_PROMPT_SOURCES) {
+      expect(reason.length).toBeGreaterThan(10);
+      expect(existsSync(join(ROOT, file))).toBe(true);
+      const src = readFileSync(join(ROOT, file), "utf8");
+      // Once the source reads the registry it is no longer an exception — drop it from the allowlist.
+      expect(/systemMessage\(|promptAgent\(|PROMPTS\[|prompts\.generated/.test(src)).toBe(false);
+    }
+  });
+
+  test("ledger attribution: purposes are unique per group (a shared purpose never spans groups)", () => {
+    const owners = new Map<string, Set<string>>();
+    for (const e of Object.values(PM_CATALOG)) {
+      owners.set(e.purpose, (owners.get(e.purpose) ?? new Set()).add(promptGroupOf(e)));
+    }
+    const byPurpose = groupByPurpose();
+    for (const [purpose, groups] of owners) {
+      if (groups.size === 1) expect(byPurpose.get(purpose)).toBe([...groups][0] as never);
+      else expect(byPurpose.has(purpose)).toBe(false);
+    }
+  });
+});
+
+describe("PromptGroups render (ko + en)", () => {
+  const { renderToStaticMarkup } = require(`${WEB}/node_modules/react-dom/server.js`) as {
+    renderToStaticMarkup: (el: unknown) => string;
+  };
+  const { createElement } = require(`${WEB}/node_modules/react/index.js`) as {
+    createElement: (type: unknown, props: unknown, ...c: unknown[]) => unknown;
+  };
+  const { NextIntlClientProvider } = require(`${WEB}/node_modules/next-intl`) as { NextIntlClientProvider: unknown };
+  const ko = require(`${WEB}/locales/ko.json`) as Record<string, any>;
+  const en = require(`${WEB}/locales/en.json`) as Record<string, any>;
+  const { PromptGroups, ledgerHrefForPurpose } = require(`${WEB}/app/flows/prompt-groups.tsx`) as {
+    PromptGroups: unknown;
+    ledgerHrefForPurpose: (purpose: string) => string;
+  };
+
+  const groups = buildPromptGroups();
+  const systemByKey = new Map<string, string | null>(
+    groups.flatMap((g) => g.prompts.map((p) => [p.key, `SYSTEM TEXT ${p.key}`] as const)),
+  );
+  const platformPurpose = PM_CATALOG["pm.query_classify" as keyof typeof PM_CATALOG].purpose;
+
+  function render(locale: "ko" | "en", over: Record<string, unknown> = {}) {
+    return renderToStaticMarkup(
+      createElement(
+        NextIntlClientProvider,
+        { locale, messages: locale === "ko" ? ko : en, timeZone: "Asia/Seoul" },
+        createElement(PromptGroups, {
+          groups,
+          systemByKey,
+          usageByPurpose: {
+            [platformPurpose]: {
+              calls: 1234,
+              errors: 1,
+              catalogMatched: true,
+              group: "platform",
+              lastAt: "2026-12-10T03:04:05Z",
+            },
+          },
+          creatingPromptKey: null,
+          onDryRun: () => {},
+          ...over,
+        }),
+      ),
+    );
+  }
+
+  for (const locale of ["ko", "en"] as const) {
+    const cat = (locale === "ko" ? ko : en).pages.flows.promptGroups as Record<string, any>;
+    test(`${locale}: both groups, every prompt row, text viewer, ledger deep link, dry-run vs reason`, () => {
+      const html = render(locale);
+      expect(html).toContain(cat.platformTitle);
+      expect(html).toContain(cat.committeeTitle);
+      expect(html).not.toContain("pages.flows.promptGroups"); // no raw message ids
+      for (const g of groups) {
+        for (const p of g.prompts) {
+          expect(html).toContain(`data-prompt-key="${p.key}"`);
+          expect(html).toContain(`SYSTEM TEXT ${p.key}`);
+          if (p.purpose) expect(html).toContain(`href="${ledgerHrefForPurpose(p.purpose).replace(/&/g, "&amp;")}"`);
+        }
+      }
+      // static agent -> start button + tier chip; dynamic agent -> exclusion reason, no button.
+      expect(html).toContain(cat.dryRunExcluded.dynamic_agent);
+      expect(html).toContain((locale === "ko" ? ko : en).pages.flows.blueprint.dryRunStart);
+      expect(html).toContain(cat.tier.medium);
+      expect(html).toContain(cat.sharedPurpose);
+      // usage from the ledger: count + date; others show 0 (ledger read) — never a guess.
+      expect(html).toContain("1,234");
+      expect(html).toContain(cat.ledgerLink);
+    });
+  }
+
+  test("ledger link is the ledger tab filtered by exact purpose", () => {
+    expect(ledgerHrefForPurpose("a b — c")).toBe("/flows?tab=ledger&purpose=a+b+%E2%80%94+c");
+  });
+
+  test("usage unavailable -> dash, not zero; creating state disables dry-run buttons", () => {
+    const html = render("en", { usageByPurpose: null, creatingPromptKey: "pm.query_classify" });
+    expect(html).not.toContain(">0</td>");
+    expect(html).toContain("Creating...");
+    expect(html).toContain("disabled");
+  });
+
+  test("ko and en catalogs carry the same promptGroups keys", () => {
+    const flat = (o: Record<string, any>, p = ""): string[] =>
+      Object.entries(o).flatMap(([k, v]) => (v && typeof v === "object" ? flat(v, `${p}${k}.`) : [`${p}${k}`]));
+    expect(flat(ko.pages.flows.promptGroups).sort()).toEqual(flat(en.pages.flows.promptGroups).sort());
+  });
+
+  test("blueprint view renders the groups and the ledger offers the group buckets", () => {
+    const bp = readFileSync(join(ROOT, "app/web-next/app/flows/blueprint-view.tsx"), "utf8");
+    expect(bp).toContain("<PromptGroups");
+    expect(bp).toContain("blueprint.promptGroups");
+    const ledger = readFileSync(join(ROOT, "app/web-next/app/flows/ledger-view.tsx"), "utf8");
+    expect(ledger).toContain("group:${g.id}");
+  });
+});

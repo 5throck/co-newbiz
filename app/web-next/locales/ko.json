@@ -9525,6 +9525,35 @@
         "footnotePrefix": "각주:",
         "outputsTitle": "단계 산출물"
       },
+      "promptGroups": {
+        "platformTitle": "단계 공통 · 플랫폼 프롬프트",
+        "platformHint": "flow.spec 활동에 속하지 않는 레지스트리 프롬프트 — 게이트 브리프, PM 라우터, 부지 초안",
+        "committeeTitle": "위원회 프롬프트",
+        "committeeHint": "회의 프롬프트(안건·발언·입장·합의·회의록) — 좌석 에이전트는 호출 시점에 정해진다",
+        "platformOption": "플랫폼 프롬프트(단계 없음)",
+        "committeeOption": "위원회 프롬프트(단계 없음)",
+        "tableAria": "{group} — 프롬프트 목록",
+        "tableCaption": "{group}: 프롬프트별 에이전트·비용 등급·드라이런 가능 여부·최근 30일 장부 사용량·장부 링크",
+        "colPrompt": "프롬프트",
+        "colAgent": "에이전트 · 등급",
+        "colDryRun": "드라이런",
+        "colCalls": "호출(30일)",
+        "colLastUsed": "마지막 사용",
+        "colLedger": "장부",
+        "tier": {
+          "high": "상위 등급",
+          "medium": "중간 등급",
+          "low": "하위 등급"
+        },
+        "dryRunExcluded": {
+          "dynamic_agent": "대상 아님 — 동적 에이전트"
+        },
+        "sharedPurpose": "공유 목적",
+        "sharedPurposeTitle": "다른 프롬프트가 같은 목적 문자열을 기록하므로 장부 건수는 두 프롬프트를 함께 센다",
+        "ledgerLink": "장부에서 보기",
+        "ledgerLinkAria": "프롬프트 {key}로 거른 장부 열기",
+        "usageNote": "호출 수와 마지막 사용은 최근 30일 장부 기준입니다(드라이런 제외). 줄표는 장부를 읽지 못했다는 뜻입니다."
+      },
       "stageNames": {
         "S1": "시장분석",
         "S2": "기회 발굴",

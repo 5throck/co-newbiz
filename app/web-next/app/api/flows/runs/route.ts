@@ -22,6 +22,12 @@ import { llmUsageAggregate } from "../../../../lib/llm-rollup.ts";
 import { llmDailyBuckets } from "../../../../lib/llm-daily.ts";
 import { route } from "../../../../lib/route.ts";
 import { PM_CATALOG } from "../../../../lib/pm-catalog.generated.ts";
+import {
+  groupByPurpose,
+  promptGroupOf,
+  promptGroupOfPurpose,
+  promptGroupUsageKey,
+} from "../../../../lib/flow-prompt-groups.ts";
 
 // D-18 additive catalog lookups (purpose -> stage/activity). Built once per request.
 const CATALOG_ENTRIES = Object.values(PM_CATALOG);
@@ -39,6 +45,9 @@ const catalogPurposesForActivity = (activity: string): string[] => {
 };
 const catalogPurposesForStage = (stage: string): string[] => [
   ...new Set(CATALOG_ENTRIES.filter((e) => e.stageId === stage).map((e) => e.purpose)),
+];
+const catalogPurposesForGroup = (group: string): string[] => [
+  ...new Set(CATALOG_ENTRIES.filter((e) => promptGroupOf(e) === group).map((e) => e.purpose)),
 ];
 const isSearchAcquisitionActivity = (activity: string): boolean =>
   activity === "S1.data-source-acquisition" || activity === "data-source-acquisition";
@@ -173,7 +182,13 @@ function parseFilters(url: URL, callerId: string) {
   // D-18 additive filters: activityId (stage.activity), purpose (exact), stageId.
   // llm rows match through the purpose -> PM_CATALOG mapping; process runs match
   // activity_run/r.stage directly. Bindings stay parameterized.
-  if (activityId) {
+  if (activityId?.startsWith("group:")) {
+    // Prompt-group bucket (design 2026-12-16): no process run owns these prompts; llm rows
+    // match through the group's catalog purposes only.
+    runConds.push("1 = 0");
+    pushLlmPurposeIn(catalogPurposesForGroup(activityId.slice("group:".length)));
+    searchRunsAllowed = false;
+  } else if (activityId) {
     const dot = activityId.indexOf(".");
     const stagePart = dot > 0 ? activityId.slice(0, dot) : null;
     const actPart = dot > 0 ? activityId.slice(dot + 1) : activityId;
@@ -499,6 +514,9 @@ export const GET = route(async (request: Request) => {
       entry.stageId && entry.activityId ? `${entry.stageId}.${entry.activityId}` : null,
     );
   }
+  // Design 2026-12-16: catalog prompts with no activity (platform / committee) are attributed
+  // to their prompt group instead of falling into the "unmapped" bucket.
+  const purposeToGroup = groupByPurpose();
   const llmRows = db
     .query(
       `SELECT l.id, l.agent_key, l.purpose, l.context_type, l.context_id, l.source, l.provider, l.model,
@@ -519,6 +537,7 @@ export const GET = route(async (request: Request) => {
       catalogMatched: catalogPurposes.has(purposeKey),
       stageId: purposeToStage.get(purposeKey) ?? null,
       activityId: purposeToActivity.get(purposeKey) ?? null,
+      promptGroup: promptGroupOfPurpose(purposeToGroup, purposeKey),
       detail,
       purposeDetail: purposeDetailOf(detail),
     };
@@ -541,10 +560,13 @@ export const GET = route(async (request: Request) => {
     )
     .all(...summaryParams) as Array<{ purpose: string; errors: number }>;
   const errorsByStage = new Map<string, number>();
+  const errorsByGroup = new Map<string, number>();
   let unmappedErrors = 0;
   for (const row of errorRows) {
     const stageId = purposeToStage.get(row.purpose) ?? null;
+    const groupId = promptGroupOfPurpose(purposeToGroup, row.purpose);
     if (stageId) errorsByStage.set(stageId, (errorsByStage.get(stageId) ?? 0) + row.errors);
+    else if (groupId) errorsByGroup.set(groupId, (errorsByGroup.get(groupId) ?? 0) + row.errors);
     else unmappedErrors += row.errors;
   }
   // D-18 additive usageByActivity / byPurpose over the same filtered period window.
@@ -554,7 +576,8 @@ export const GET = route(async (request: Request) => {
               COALESCE(SUM(CASE WHEN l.source = 'llm' AND l.ok = 0 THEN 1 ELSE 0 END), 0) AS errors,
               COALESCE(SUM(l.input_tokens), 0) AS inputTokens,
               COALESCE(SUM(l.output_tokens), 0) AS outputTokens,
-              COALESCE(SUM(l.cost_usd), 0) AS costUsd
+              COALESCE(SUM(l.cost_usd), 0) AS costUsd,
+              MAX(l.created_at) AS lastAt
        FROM llm_call_log l WHERE ${summaryWhere} GROUP BY l.purpose`,
     )
     .all(...summaryParams) as Array<{
@@ -564,12 +587,16 @@ export const GET = route(async (request: Request) => {
     inputTokens: number;
     outputTokens: number;
     costUsd: number;
+    lastAt: string | null;
   }>;
   const usageByActivity: Record<
     string,
     { calls: number; errors: number; inputTokens: number; outputTokens: number; costUsd: number | null }
   > = {};
-  const byPurpose: Record<string, { calls: number; errors: number; catalogMatched: boolean }> = {};
+  const byPurpose: Record<
+    string,
+    { calls: number; errors: number; catalogMatched: boolean; group: string | null; lastAt: string | null }
+  > = {};
   for (const row of purposeUsageRows) {
     const purposeKey = row.purpose ?? "";
     const calls = Number(row.calls);
@@ -581,8 +608,11 @@ export const GET = route(async (request: Request) => {
       calls,
       errors,
       catalogMatched: catalogPurposes.has(purposeKey),
+      group: promptGroupOfPurpose(purposeToGroup, purposeKey),
+      lastAt: row.lastAt ?? null,
     };
-    const activityKey = purposeToActivity.get(purposeKey) ?? "unmapped";
+    const groupId = promptGroupOfPurpose(purposeToGroup, purposeKey);
+    const activityKey = purposeToActivity.get(purposeKey) ?? (groupId ? promptGroupUsageKey(groupId) : "unmapped");
     const current = usageByActivity[activityKey];
     if (current) {
       current.calls += calls;
@@ -642,6 +672,7 @@ export const GET = route(async (request: Request) => {
         estimatedCalls: agg.estimated_calls,
         errorsByStage: Object.fromEntries([...errorsByStage.entries()].sort()),
         unmappedErrors,
+        errorsByGroup: Object.fromEntries([...errorsByGroup.entries()].sort()),
         usageByActivity,
         byPurpose,
         // Per-day buckets over the whole window (zero-filled, ascending, server-local days);

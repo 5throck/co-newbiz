@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * @version 1.1.0
+ * @version 1.2.0
  */
 // generate-agent-registry.ts — agents/*.md 로스터를 런타임 레지스트리로 투영한다
 // (ADR-0128 2단계). 기존 generated 패턴(spec-activities, library)과 동일한 규율:
@@ -17,6 +17,8 @@ interface Entry {
   name: string;
   role: string;
   domain: string | null;
+  /** Cost tier from the agent frontmatter (high | medium | low); null when undeclared. */
+  tier: string | null;
 }
 
 function parseFrontmatter(text: string): Record<string, string> {
@@ -43,6 +45,7 @@ for (const f of files) {
     name: fm.formal_name ?? fm.name,
     role: fm.role ?? "",
     domain: fm.domain ?? null,
+    tier: fm.tier ?? null,
   });
 }
 
@@ -51,7 +54,7 @@ const banner = `// GENERATED from agents/*.md — do not edit by hand; edit the 
 // ADR-0128 — 런타임 에이전트 레지스트리 (PM 라우터가 작업 수행 에이전트를
 // 고르고, 시스템 프롬프트에 역할을 주입할 때 사용한다).
 `;
-const body = `export interface AgentRegistryEntry { key: string; name: string; role: string; domain: string | null }
+const body = `export interface AgentRegistryEntry { key: string; name: string; role: string; domain: string | null; tier: string | null }
 
 export const AGENT_REGISTRY: AgentRegistryEntry[] = ${JSON.stringify(entries, null, 2)};
 

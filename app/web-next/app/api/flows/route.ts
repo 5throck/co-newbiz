@@ -21,6 +21,7 @@ import {
 import { PROMPTS, type PromptKey } from "../../../lib/prompts.generated.ts";
 import { SPEC_STAGES, SPEC_VERSION } from "../../../lib/spec-activities.generated.ts";
 import { AGENT_REGISTRY } from "../../../lib/agent-registry.generated.ts";
+import { buildPromptGroups, promptGroupOf } from "../../../lib/flow-prompt-groups.ts";
 
 export const GET = route(async (request: Request) => {
   const auth = authenticate(request);
@@ -92,6 +93,8 @@ export const GET = route(async (request: Request) => {
       agentKey: entry.agentKey,
       activityId: entry.activityId,
       stageId: entry.stageId,
+      // Prompt coverage (design 2026-12-16): "activity" | "platform" | "committee".
+      group: promptGroupOf(entry),
       purpose: entry.purpose,
       trackScope: entry.trackScope,
       system: PROMPTS[entry.promptKey]?.system ?? null,
@@ -114,6 +117,8 @@ export const GET = route(async (request: Request) => {
       stages,
       specialistMarkers,
       prompts,
+      // Prompts with no flow.spec activity, grouped for the blueprint (design 2026-12-16).
+      promptGroups: buildPromptGroups(),
       agents,
     },
     200,

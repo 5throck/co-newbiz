@@ -280,7 +280,7 @@
 | gate-integrity-shadow-report.ts | 1.0.0 | scripts/co-newbiz/jobs/gate-integrity-shadow-report.ts | fs, path |
 | gen-pk-notnull-rebuild.ts | 1.0.0 | scripts/co-newbiz/gen-pk-notnull-rebuild.ts | bun:sqlite |
 | gen-pr-body.ts | 1.2.1 | scripts/gen-pr-body.ts | bun, fs |
-| generate-agent-registry.ts | 1.1.0 | scripts/co-newbiz/generate-agent-registry.ts | fs, path |
+| generate-agent-registry.ts | 1.2.0 | scripts/co-newbiz/generate-agent-registry.ts | fs, path |
 | generate-committee-registry.ts | 1.0.0 | scripts/co-newbiz/generate-committee-registry.ts | fs, js-yaml |
 | generate-glossary-data.ts | 1.1.0 | scripts/co-newbiz/generate-glossary-data.ts | fs, js-yaml, path |
 | generate-ide-rules.ts | 1.0.1 | scripts/generate-ide-rules.ts | fs, path |
