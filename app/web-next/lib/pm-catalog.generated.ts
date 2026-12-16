@@ -53,7 +53,7 @@ export const CATALOG_VERSION = "1.1.0";
 export const SPEC_VERSION = "2.23.0";
 /** SSOT 원문 해시(앞 16자) — 드리프트 원인 규명용. */
 export const CATALOG_SOURCES = {
-  "promptsJson": "cfe4d8800510af4f",
+  "promptsJson": "28415e33fc1a8238",
   "flowSpecYaml": "a75ae3a0fab05f86",
   "agentRoster": "ca52ae0fb7e729ce"
 };
@@ -784,6 +784,38 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
     "activityId": null,
     "stageId": null,
     "purpose": "저장된 서술 필드의 기계 번역 제안",
+    "trackScope": []
+  },
+  "agent_chain.opportunity_factors": {
+    "promptKey": "agent_chain.opportunity_factors",
+    "agentKey": "market-intelligence-agent",
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Opportunity evaluation chain — derive opportunity and risk factors",
+    "trackScope": []
+  },
+  "agent_chain.attractiveness_view": {
+    "promptKey": "agent_chain.attractiveness_view",
+    "agentKey": "risk-officer",
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Opportunity evaluation chain — attractiveness view from base rates and optimism bias",
+    "trackScope": []
+  },
+  "agent_chain.fit_view": {
+    "promptKey": "agent_chain.fit_view",
+    "agentKey": "process-governance-manager",
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Opportunity evaluation chain — strategic fit view from knock-out criteria",
+    "trackScope": []
+  },
+  "agent_chain.synthesis": {
+    "promptKey": "agent_chain.synthesis",
+    "agentKey": "pm",
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Opportunity evaluation chain — PM synthesis proposal",
     "trackScope": []
   }
 };

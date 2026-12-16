@@ -119,7 +119,6 @@
   "app/web-next/components/TargetCheckPanel.tsx": 28,
   "app/web-next/components/TargetSelector.tsx": 3,
   "app/web-next/components/layout.tsx": 1,
-  "app/web-next/lib/agent-chains.ts": 31,
   "app/web-next/lib/anchor-scope.ts": 8,
   "app/web-next/lib/anchor-source-evidence.ts": 3,
   "app/web-next/lib/auth-client.tsx": 4,

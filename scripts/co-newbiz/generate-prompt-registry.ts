@@ -1,8 +1,12 @@
 #!/usr/bin/env bun
 /**
- * @version 3.2.0
+ * @version 3.3.0
  *
  * Changelog:
+ *   3.3.0 (2026-12-16, ADR-0230 / design 2026-12-16-llm-output-locale §5, §12
+ *     row 11) — adds the 4 agent-chain prompts (`agent_chain.*`) to the
+ *     JSON-output machine-bar set (ONE-JSON + no-code-fence statement in
+ *     # Output contract). No other validation behavior changes.
  *   3.2.0 (2026-12-16, ADR-0230 / design 2026-12-16-llm-output-locale §9.3,
  *     §12 row 8) — localePolicy `fixed:$outputLocale` (a runtime target locale
  *     for translation prompts such as i18n.localize_fields); i18n.localize_fields
@@ -182,6 +186,10 @@ const JSON_OUTPUT = new Set<string>([
   "committee.consensus",
   "committee.minutes_turns",
   "i18n.localize_fields",
+  "agent_chain.opportunity_factors",
+  "agent_chain.attractiveness_view",
+  "agent_chain.fit_view",
+  "agent_chain.synthesis",
 ]);
 
 const LOCALE_POLICY_FIXED_RE = /^fixed:(\$outputLocale|[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*)$/;
