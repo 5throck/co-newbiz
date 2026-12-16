@@ -4,13 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown } from "lucide-react";
-import { LOCALE_COOKIE, locales, type Locale } from "../i18n/config.ts";
+import { LOCALE_COOKIE, activeLocaleEntries, getLocaleEntry, type Locale } from "../i18n/config.ts";
 
 // Locale switcher — disclosure dropdown (house pattern: crud.tsx RowMenu /
 // StageTabs More menu; form amendment 2026-10-24, user-directed). The trigger
 // pill shows the ACTIVE locale's endonym plus a caret; the popup lists every
-// locale in `i18n/config.ts` `locales` order as endonyms (common.locale.*,
-// same value in every catalog file) with single-select semantics: the active
+// `active` entry from `i18n/locales.json` (registry order) by its endonym
+// (ADR-0230 §3) with single-select semantics: the active
 // entry is role="menuitemradio" + aria-checked under a role="menu" popup.
 // Scales to the 16-locale baseline without growing the topbar row. Selection
 // writes the NEXT_LOCALE cookie (the D3 negotiation seam; no route
@@ -21,6 +21,7 @@ export function LocaleSwitcher() {
   const locale = useLocale();
   const router = useRouter();
   const t = useTranslations("common");
+  const currentEndonym = getLocaleEntry(locale)?.endonym ?? locale;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -85,7 +86,7 @@ export function LocaleSwitcher() {
         ref={triggerRef}
         type="button"
         className="theme-toggle-compact"
-        aria-label={`${t(`locale.${locale}`)}, ${t("languageSwitcher")}`}
+        aria-label={`${currentEndonym}, ${t("languageSwitcher")}`}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => {
@@ -98,7 +99,7 @@ export function LocaleSwitcher() {
           }
         }}
       >
-        {t(`locale.${locale}`)}
+        {currentEndonym}
         <ChevronDown size={12} aria-hidden="true" focusable="false" />
       </button>
       {open && (
@@ -109,19 +110,19 @@ export function LocaleSwitcher() {
           className="stage-tab-menu"
           onKeyDown={onMenuKeyDown}
         >
-          {locales.map((l) => (
+          {activeLocaleEntries.map((entry) => (
             <button
-              key={l}
+              key={entry.code}
               type="button"
               role="menuitemradio"
-              aria-checked={l === locale}
+              aria-checked={entry.code === locale}
               className="stage-tab-menu-item row-menu-item"
               onClick={() => {
                 close(true);
-                select(l);
+                select(entry.code);
               }}
             >
-              {t(`locale.${l}`)}
+              {entry.endonym}
             </button>
           ))}
         </div>

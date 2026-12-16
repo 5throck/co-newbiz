@@ -5,16 +5,20 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { locales as registryLocales } from "../../app/web-next/i18n/config.ts";
 
 const ROOT = join(import.meta.dirname, "../../app/web-next");
-const ko = JSON.parse(readFileSync(join(ROOT, "locales/ko.json"), "utf8"));
-const en = JSON.parse(readFileSync(join(ROOT, "locales/en.json"), "utf8"));
+/** Every resolvable registry catalog (ADR-0230 §3.2) — adding a locale needs no edit here. */
+const catalogs = registryLocales.map(
+  (locale) => [locale, JSON.parse(readFileSync(join(ROOT, `locales/${locale}.json`), "utf8"))] as const,
+);
 
 const walk = (dir: string, out: string[] = []): string[] => {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) { if (name !== "node_modules") walk(p, out); }
-    else if (/\.tsx?$/.test(name) && !/\.(test|generated)\.tsx?$/.test(name)) out.push(p);
+    if (statSync(p).isDirectory()) {
+      if (name !== "node_modules") walk(p, out);
+    } else if (/\.tsx?$/.test(name) && !/\.(test|generated)\.tsx?$/.test(name)) out.push(p);
   }
   return out;
 };
@@ -43,7 +47,7 @@ export function scanNamespaceKeys(): { doubled: string[]; unresolved: string[] }
       for (const m of src.matchAll(call)) {
         const key = m[1];
         const line = src.slice(0, m.index).split("\n").length;
-        const ok = nss.some((ns) => resolves(ko, ns ? `${ns}.${key}` : key) && resolves(en, ns ? `${ns}.${key}` : key));
+        const ok = nss.some((ns) => catalogs.every(([, catalog]) => resolves(catalog, ns ? `${ns}.${key}` : key)));
         if (ok) continue;
         if (nss.some((ns) => ns && key.startsWith(`${ns}.`))) doubled.push(`${rel}:${line} ${v}("${key}")`);
         else unresolved.push(`${rel}:${line} ${v}("${key}") in ns ${JSON.stringify(nss)}`);
@@ -51,7 +55,8 @@ export function scanNamespaceKeys(): { doubled: string[]; unresolved: string[] }
     }
     // translators passed as parameters are scoped to "common" by every caller
     for (const m of src.matchAll(/(?<![\w.])(tc|tCommon)\(\s*"common\.([\w.]+)"/g)) {
-      if (binds.get(m[1])?.includes("common")) doubled.push(`${rel}:${src.slice(0, m.index).split("\n").length} ${m[1]}("common.${m[2]}")`);
+      if (binds.get(m[1])?.includes("common"))
+        doubled.push(`${rel}:${src.slice(0, m.index).split("\n").length} ${m[1]}("common.${m[2]}")`);
     }
   }
   return { doubled, unresolved };
@@ -62,7 +67,7 @@ describe("i18n namespace-scoped keys", () => {
   test("no translator is called with its own namespace prefix", () => {
     expect(r.doubled).toEqual([]);
   });
-  test("every statically bound key resolves in ko and en", () => {
+  test("every statically bound key resolves in every registry catalog", () => {
     expect(r.unresolved).toEqual([]);
   });
 });
