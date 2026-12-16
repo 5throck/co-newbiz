@@ -4,8 +4,8 @@
     "generator": "scripts/co-newbiz/graph.ts",
     "generator_version": "0.5.0",
     "design_doc": "docs/designs/2026-08-24-multi-element-skill-graph-pilot-design.md",
-    "node_count": 802,
-    "edge_count": 1233
+    "node_count": 920,
+    "edge_count": 1248
   },
   "nodes": [
     {
@@ -984,9 +984,189 @@
       "label": "ADR-0195: Deal-shape evaluation moves to the end of S7 (brownfield-only kill criterion #9)"
     },
     {
+      "id": "adr:0196",
+      "type": "adr",
+      "label": "ADR-0196: Committee deliberation as a meeting: responsive rounds, chair agenda, structured minutes"
+    },
+    {
+      "id": "adr:0197",
+      "type": "adr",
+      "label": "ADR-0197: Client-request intake record as a first-class `deal_intake` table"
+    },
+    {
+      "id": "adr:0198",
+      "type": "adr",
+      "label": "ADR-0198: S2 driver-links payload column (`opportunity.driver_links_json`)"
+    },
+    {
+      "id": "adr:0199",
+      "type": "adr",
+      "label": "ADR-0199: S6 bulk AI evaluation with immutable draft versions, confirm-from-version attribution, and incremental DART collection"
+    },
+    {
+      "id": "adr:0200",
+      "type": "adr",
+      "label": "ADR-0200: S6 direct AI verdicts with recorded origin, and bulk evaluation as a queue of per-candidate items"
+    },
+    {
+      "id": "adr:0201",
+      "type": "adr",
+      "label": "ADR-0201: S7 deal-shape evaluation asks overall viability first, and records \"no shape is viable\" as one overall verdict"
+    },
+    {
+      "id": "adr:0202",
+      "type": "adr",
+      "label": "ADR-0202: Unreviewed AI-draft verdicts block the S6-consuming gates"
+    },
+    {
+      "id": "adr:0203",
+      "type": "adr",
+      "label": "ADR-0203: Amend ADR-0154 — DCR registers a public client whatever auth method is requested"
+    },
+    {
+      "id": "adr:0204",
+      "type": "adr",
+      "label": "ADR-0204: Committee pre-review as a turn-based meeting with live progress"
+    },
+    {
+      "id": "adr:0205",
+      "type": "adr",
+      "label": "ADR-0205: Brownfield S6 completion requires a human-recorded Pre-FS GO"
+    },
+    {
+      "id": "adr:0206",
+      "type": "adr",
+      "label": "ADR-0206: S8 excluded targets — source filtering and a stale-target GO block"
+    },
+    {
+      "id": "adr:0207",
+      "type": "adr",
+      "label": "ADR-0207: WACC ERP — cited published reference may be suggested; confirmation stays kind=user"
+    },
+    {
+      "id": "adr:0208",
+      "type": "adr",
+      "label": "ADR-0208: WACC credit spread follows the subject's credit rating — evidence-first rating ladder, Korean grade yields, server-derived audit"
+    },
+    {
+      "id": "adr:0209",
+      "type": "adr",
+      "label": "ADR-0209: Server-side duplicate protection for judged value-chain links and target-costing records"
+    },
+    {
+      "id": "adr:0210",
+      "type": "adr",
+      "label": "ADR-0210: Supersede path for judged value-chain links"
+    },
+    {
+      "id": "adr:0211",
+      "type": "adr",
+      "label": "ADR-0211: `schema.prisma` is a generated, read-only projection of the migrations"
+    },
+    {
+      "id": "adr:0212",
+      "type": "adr",
+      "label": "ADR-0212: S1 market-sizing consistency — one source, stop on model-call failure, check before save, correction with full recomputation"
+    },
+    {
+      "id": "adr:0213",
+      "type": "adr",
+      "label": "ADR-0213: Amend ADR-0027 — the harmonization cost covers the full population, with a headcount per side"
+    },
+    {
+      "id": "adr:0214",
+      "type": "adr",
+      "label": "ADR-0214: Value-chain propagation — a correction raises an item, a person starts the update"
+    },
+    {
+      "id": "adr:0215",
+      "type": "adr",
+      "label": "ADR-0215: The region split is grounded on the anchor's own evidence, or it is declared ungrounded"
+    },
+    {
+      "id": "adr:0216",
+      "type": "adr",
+      "label": "ADR-0216: A CAGR is never taken across a proven direction change"
+    },
+    {
+      "id": "adr:0217",
+      "type": "adr",
+      "label": "ADR-0217: S1 single-source pinning — one nearest source sets the anchor, the region axis, the segments, the growth rates and the external forecast; country values are preserved for reuse; one market geography per run"
+    },
+    {
+      "id": "adr:0218",
+      "type": "adr",
+      "label": "ADR-0218: Overseas company financial-statement sourcing — official filings only, search locates the entity and the filing, provenance on every number"
+    },
+    {
+      "id": "adr:0219",
+      "type": "adr",
+      "label": "ADR-0219: S1 external data-source required gate — a market analysis without external grounding requests data, stores no version, and quarantines existing ungrounded versions"
+    },
+    {
+      "id": "adr:0220",
+      "type": "adr",
+      "label": "ADR-0220: S2–S8 single canonical S1 reference baseline — one opportunity pin, synchronized entry-market mirror, derivation snapshots and compute-on-read staleness"
+    },
+    {
+      "id": "adr:0221",
+      "type": "adr",
+      "label": "ADR-0221: S1 source period horizon (+5 forward / −4 backward) and retirement of legacy incomplete external references — no backfill, explicit supersede and rerun"
+    },
+    {
+      "id": "adr:0222",
+      "type": "adr",
+      "label": "ADR-0222: S1 analysis intake and rerun geography flow — geography-first new-analysis form, value-chain candidate queueing, reason-gated scope change, total labels and SECTION_SCOPE parser fix"
+    },
+    {
+      "id": "adr:0223",
+      "type": "adr",
+      "label": "ADR-0223: S1 external source search, extraction, citation verification and observability — locale-routed multi-round search, quote-verified source extraction, citation snowballing, assisted acquisition and `/flows` visibility"
+    },
+    {
+      "id": "adr:0224",
+      "type": "adr",
+      "label": "ADR-0224: S1 industry deletion policy — three-tier handling of unused S1 data, unpromoted S2 derivatives and promoted/confirmed usage"
+    },
+    {
+      "id": "adr:0225",
+      "type": "adr",
+      "label": "ADR-0225: S1 trusted source-domain registry becomes admin-managed (DB-backed, soft-deactivate, candidate suggestions) — expanding ADR-0223 D-4"
+    },
+    {
+      "id": "adr:0226",
+      "type": "adr",
+      "label": "ADR-0226: Industry metadata partial update (`name_ko` / `ksic_code` / `pinned`) and the MCP `update_market_industry` tool"
+    },
+    {
+      "id": "adr:0227",
+      "type": "adr",
+      "label": "ADR-0227: MCP `record_market_external_reference` — registering a user-supplied market data source for an industry"
+    },
+    {
+      "id": "adr:0228",
+      "type": "adr",
+      "label": "ADR-0228: S1 external reference CAGR — NULL for \"not stated\", implied CAGR flagged as computed, two-decimal precision, compact consensus block"
+    },
+    {
+      "id": "adr:0229",
+      "type": "adr",
+      "label": "ADR-0229: Automatic English industry name — `name_en` accepted on PATCH, LLM suggestion on create/rename, no provenance column"
+    },
+    {
+      "id": "adr:0230",
+      "type": "adr",
+      "label": "ADR-0230: Locale-extensible analysis outputs — English-only prompt registry, request output locale, per-locale stored narrative, code-based deterministic text"
+    },
+    {
       "id": "agent:antitrust-agent",
       "type": "agent",
       "label": "antitrust-agent"
+    },
+    {
+      "id": "agent:automation-engineer",
+      "type": "agent",
+      "label": "automation-engineer"
     },
     {
       "id": "agent:backend-engineer",
@@ -1020,6 +1200,11 @@
       "label": "compliance-officer"
     },
     {
+      "id": "agent:contract-gate-engineer",
+      "type": "agent",
+      "label": "contract-gate-engineer"
+    },
+    {
       "id": "agent:customer-retention-agent",
       "type": "agent",
       "label": "customer-retention-agent"
@@ -1038,6 +1223,11 @@
       "id": "agent:design-system-agent",
       "type": "agent",
       "label": "design-system-agent"
+    },
+    {
+      "id": "agent:design-system-lead",
+      "type": "agent",
+      "label": "design-system-lead"
     },
     {
       "id": "agent:docs-writer",
@@ -1161,6 +1351,11 @@
       "id": "agent:process-governance-manager",
       "type": "agent",
       "label": "process-governance-manager"
+    },
+    {
+      "id": "agent:public-data-analyst",
+      "type": "agent",
+      "label": "public-data-analyst"
     },
     {
       "id": "agent:quant-methodologist",
@@ -1435,6 +1630,11 @@
       "label": "group_agenda_ranking"
     },
     {
+      "id": "artifact:group_ic_committee_deliberation",
+      "type": "artifact",
+      "label": "group_ic_committee_deliberation"
+    },
+    {
       "id": "artifact:group_ic_decision",
       "type": "artifact",
       "label": "group_ic_decision"
@@ -1463,6 +1663,11 @@
       "id": "artifact:hundred_day_review",
       "type": "artifact",
       "label": "hundred_day_review"
+    },
+    {
+      "id": "artifact:ic_committee_deliberation",
+      "type": "artifact",
+      "label": "ic_committee_deliberation"
     },
     {
       "id": "artifact:ic_memo",
@@ -1770,6 +1975,11 @@
       "label": "Decision Pack — Residual Threshold Decisions (ADR-0052 (a)–(d), calibration corpus, antitrust premise)"
     },
     {
+      "id": "dec:2026-11-13-proposal-ignore-suppression-design",
+      "type": "decision",
+      "label": "Suppress repeatedly-ignored brownfield target proposals"
+    },
+    {
       "id": "dec:DEC-20260908-01",
       "type": "decision",
       "label": "dec:DEC-20260908-01"
@@ -2035,6 +2245,11 @@
       "label": "dec:DEC-20261028-03"
     },
     {
+      "id": "dec:DEC-20261028-06",
+      "type": "decision",
+      "label": "dec:DEC-20261028-06"
+    },
+    {
       "id": "dec:DEC-20261031-01",
       "type": "decision",
       "label": "dec:DEC-20261031-01"
@@ -2078,6 +2293,366 @@
       "id": "dec:DEC-20261104-07",
       "type": "decision",
       "label": "dec:DEC-20261104-07"
+    },
+    {
+      "id": "dec:DEC-20261110-01",
+      "type": "decision",
+      "label": "dec:DEC-20261110-01"
+    },
+    {
+      "id": "dec:DEC-20261111-01",
+      "type": "decision",
+      "label": "dec:DEC-20261111-01"
+    },
+    {
+      "id": "dec:DEC-20261111-02",
+      "type": "decision",
+      "label": "dec:DEC-20261111-02"
+    },
+    {
+      "id": "dec:DEC-20261111-03",
+      "type": "decision",
+      "label": "dec:DEC-20261111-03"
+    },
+    {
+      "id": "dec:DEC-20261111-04",
+      "type": "decision",
+      "label": "dec:DEC-20261111-04"
+    },
+    {
+      "id": "dec:DEC-20261111-05",
+      "type": "decision",
+      "label": "dec:DEC-20261111-05"
+    },
+    {
+      "id": "dec:DEC-20261111-06",
+      "type": "decision",
+      "label": "dec:DEC-20261111-06"
+    },
+    {
+      "id": "dec:DEC-20261113-01",
+      "type": "decision",
+      "label": "dec:DEC-20261113-01"
+    },
+    {
+      "id": "dec:DEC-20261113-02",
+      "type": "decision",
+      "label": "dec:DEC-20261113-02"
+    },
+    {
+      "id": "dec:DEC-20261113-03",
+      "type": "decision",
+      "label": "dec:DEC-20261113-03"
+    },
+    {
+      "id": "dec:DEC-20261113-04",
+      "type": "decision",
+      "label": "dec:DEC-20261113-04"
+    },
+    {
+      "id": "dec:DEC-20261113-05",
+      "type": "decision",
+      "label": "dec:DEC-20261113-05"
+    },
+    {
+      "id": "dec:DEC-20261113-06",
+      "type": "decision",
+      "label": "dec:DEC-20261113-06"
+    },
+    {
+      "id": "dec:DEC-20261114-01",
+      "type": "decision",
+      "label": "dec:DEC-20261114-01"
+    },
+    {
+      "id": "dec:DEC-20261114-02",
+      "type": "decision",
+      "label": "dec:DEC-20261114-02"
+    },
+    {
+      "id": "dec:DEC-20261119-01",
+      "type": "decision",
+      "label": "dec:DEC-20261119-01"
+    },
+    {
+      "id": "dec:DEC-20261121-01",
+      "type": "decision",
+      "label": "dec:DEC-20261121-01"
+    },
+    {
+      "id": "dec:DEC-20261122-01",
+      "type": "decision",
+      "label": "dec:DEC-20261122-01"
+    },
+    {
+      "id": "dec:DEC-20261122-02",
+      "type": "decision",
+      "label": "dec:DEC-20261122-02"
+    },
+    {
+      "id": "dec:DEC-20261123-01",
+      "type": "decision",
+      "label": "dec:DEC-20261123-01"
+    },
+    {
+      "id": "dec:DEC-20261123-02",
+      "type": "decision",
+      "label": "dec:DEC-20261123-02"
+    },
+    {
+      "id": "dec:DEC-20261124-01",
+      "type": "decision",
+      "label": "dec:DEC-20261124-01"
+    },
+    {
+      "id": "dec:DEC-20261124-02",
+      "type": "decision",
+      "label": "dec:DEC-20261124-02"
+    },
+    {
+      "id": "dec:DEC-20261128-01",
+      "type": "decision",
+      "label": "dec:DEC-20261128-01"
+    },
+    {
+      "id": "dec:DEC-20261128-02",
+      "type": "decision",
+      "label": "dec:DEC-20261128-02"
+    },
+    {
+      "id": "dec:DEC-20261201-01",
+      "type": "decision",
+      "label": "dec:DEC-20261201-01"
+    },
+    {
+      "id": "dec:DEC-20261210-01",
+      "type": "decision",
+      "label": "dec:DEC-20261210-01"
+    },
+    {
+      "id": "dec:DEC-20261210-02",
+      "type": "decision",
+      "label": "dec:DEC-20261210-02"
+    },
+    {
+      "id": "dec:DEC-20261210-03",
+      "type": "decision",
+      "label": "dec:DEC-20261210-03"
+    },
+    {
+      "id": "dec:DEC-20261211-01",
+      "type": "decision",
+      "label": "dec:DEC-20261211-01"
+    },
+    {
+      "id": "dec:DEC-20261211-02",
+      "type": "decision",
+      "label": "dec:DEC-20261211-02"
+    },
+    {
+      "id": "dec:DEC-20261211-03",
+      "type": "decision",
+      "label": "dec:DEC-20261211-03"
+    },
+    {
+      "id": "dec:DEC-20261211-04",
+      "type": "decision",
+      "label": "dec:DEC-20261211-04"
+    },
+    {
+      "id": "dec:DEC-20261211-05",
+      "type": "decision",
+      "label": "dec:DEC-20261211-05"
+    },
+    {
+      "id": "dec:DEC-20261211-06",
+      "type": "decision",
+      "label": "dec:DEC-20261211-06"
+    },
+    {
+      "id": "dec:DEC-20261211-07",
+      "type": "decision",
+      "label": "dec:DEC-20261211-07"
+    },
+    {
+      "id": "dec:DEC-20261211-08",
+      "type": "decision",
+      "label": "dec:DEC-20261211-08"
+    },
+    {
+      "id": "dec:DEC-20261211-09",
+      "type": "decision",
+      "label": "dec:DEC-20261211-09"
+    },
+    {
+      "id": "dec:DEC-20261211-10",
+      "type": "decision",
+      "label": "dec:DEC-20261211-10"
+    },
+    {
+      "id": "dec:DEC-20261211-11",
+      "type": "decision",
+      "label": "dec:DEC-20261211-11"
+    },
+    {
+      "id": "dec:DEC-20261211-12",
+      "type": "decision",
+      "label": "dec:DEC-20261211-12"
+    },
+    {
+      "id": "dec:DEC-20261212-01",
+      "type": "decision",
+      "label": "dec:DEC-20261212-01"
+    },
+    {
+      "id": "dec:DEC-20261212-02",
+      "type": "decision",
+      "label": "dec:DEC-20261212-02"
+    },
+    {
+      "id": "dec:DEC-20261212-03",
+      "type": "decision",
+      "label": "dec:DEC-20261212-03"
+    },
+    {
+      "id": "dec:DEC-20261212-04",
+      "type": "decision",
+      "label": "dec:DEC-20261212-04"
+    },
+    {
+      "id": "dec:DEC-20261212-05",
+      "type": "decision",
+      "label": "dec:DEC-20261212-05"
+    },
+    {
+      "id": "dec:DEC-20261212-06",
+      "type": "decision",
+      "label": "dec:DEC-20261212-06"
+    },
+    {
+      "id": "dec:DEC-20261212-07",
+      "type": "decision",
+      "label": "dec:DEC-20261212-07"
+    },
+    {
+      "id": "dec:DEC-20261212-08",
+      "type": "decision",
+      "label": "dec:DEC-20261212-08"
+    },
+    {
+      "id": "dec:DEC-20261212-09",
+      "type": "decision",
+      "label": "dec:DEC-20261212-09"
+    },
+    {
+      "id": "dec:DEC-20261212-10",
+      "type": "decision",
+      "label": "dec:DEC-20261212-10"
+    },
+    {
+      "id": "dec:DEC-20261212-11",
+      "type": "decision",
+      "label": "dec:DEC-20261212-11"
+    },
+    {
+      "id": "dec:DEC-20261213-01",
+      "type": "decision",
+      "label": "dec:DEC-20261213-01"
+    },
+    {
+      "id": "dec:DEC-20261213-03",
+      "type": "decision",
+      "label": "dec:DEC-20261213-03"
+    },
+    {
+      "id": "dec:DEC-20261213-04",
+      "type": "decision",
+      "label": "dec:DEC-20261213-04"
+    },
+    {
+      "id": "dec:DEC-20261214-01",
+      "type": "decision",
+      "label": "dec:DEC-20261214-01"
+    },
+    {
+      "id": "dec:DEC-20261214-02",
+      "type": "decision",
+      "label": "dec:DEC-20261214-02"
+    },
+    {
+      "id": "dec:DEC-20261214-03",
+      "type": "decision",
+      "label": "dec:DEC-20261214-03"
+    },
+    {
+      "id": "dec:DEC-20261214-04",
+      "type": "decision",
+      "label": "dec:DEC-20261214-04"
+    },
+    {
+      "id": "dec:DEC-20261214-05",
+      "type": "decision",
+      "label": "dec:DEC-20261214-05"
+    },
+    {
+      "id": "dec:DEC-20261214-06",
+      "type": "decision",
+      "label": "dec:DEC-20261214-06"
+    },
+    {
+      "id": "dec:DEC-20261214-07",
+      "type": "decision",
+      "label": "dec:DEC-20261214-07"
+    },
+    {
+      "id": "dec:DEC-20261214-08",
+      "type": "decision",
+      "label": "dec:DEC-20261214-08"
+    },
+    {
+      "id": "dec:DEC-20261214-09",
+      "type": "decision",
+      "label": "dec:DEC-20261214-09"
+    },
+    {
+      "id": "dec:DEC-20261215-01",
+      "type": "decision",
+      "label": "dec:DEC-20261215-01"
+    },
+    {
+      "id": "dec:DEC-20261215-02",
+      "type": "decision",
+      "label": "dec:DEC-20261215-02"
+    },
+    {
+      "id": "dec:DEC-20261215-03",
+      "type": "decision",
+      "label": "dec:DEC-20261215-03"
+    },
+    {
+      "id": "dec:DEC-20261215-04",
+      "type": "decision",
+      "label": "dec:DEC-20261215-04"
+    },
+    {
+      "id": "dec:DEC-20261215-05",
+      "type": "decision",
+      "label": "dec:DEC-20261215-05"
+    },
+    {
+      "id": "dec:DEC-20261215-06",
+      "type": "decision",
+      "label": "dec:DEC-20261215-06"
+    },
+    {
+      "id": "dec:DEC-20261215-07",
+      "type": "decision",
+      "label": "dec:DEC-20261215-07"
+    },
+    {
+      "id": "dec:DEC-20261215-08",
+      "type": "decision",
+      "label": "dec:DEC-20261215-08"
     },
     {
       "id": "dec:market-thresholds",
@@ -2280,7 +2855,7 @@
     {
       "id": "rule:brownfield-fs-comparative__no_target_meets_base_scenario_hurdle",
       "type": "rule",
-      "label": "No shortlisted target's base-case IRR reaches the user-confirmed hurdle",
+      "label": "No 최종 후보 목록 (final candidate list) target's base-case IRR reaches the user-confirmed hurdle",
       "action": "escalate_to_risk_officer",
       "enabled": true,
       "policy_id": "DEC-20261027-01",
@@ -2393,7 +2968,7 @@
     {
       "id": "rule:brownfield-target-screening__shortlist_quality_below_threshold",
       "type": "rule",
-      "label": "Short List quality below threshold — no candidate clears the rated-scorecard bar (t-06..t-09)",
+      "label": "최종 후보 목록 (final candidate list) quality below threshold — no candidate clears the rated-scorecard bar (t-06..t-09)",
       "action": "back_to_target_identification",
       "enabled": false,
       "premise_locked": false,
@@ -2654,7 +3229,7 @@
       "id": "skill:accessibility-audit",
       "type": "skill",
       "label": "accessibility-audit",
-      "version": "1.1.0",
+      "version": "1.1.2",
       "status": "active"
     },
     {
@@ -2710,7 +3285,7 @@
       "id": "skill:ci-triage",
       "type": "skill",
       "label": "ci-triage",
-      "version": "0.2.0",
+      "version": "0.2.2",
       "status": "active"
     },
     {
@@ -2731,14 +3306,14 @@
       "id": "skill:company-intelligence",
       "type": "skill",
       "label": "company-intelligence",
-      "version": "1.1.0",
-      "status": "experimental"
+      "version": "1.1.1",
+      "status": "active"
     },
     {
       "id": "skill:compensation-harmonization-analysis",
       "type": "skill",
       "label": "compensation-harmonization-analysis",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "active"
     },
     {
@@ -2773,8 +3348,8 @@
       "id": "skill:deal-execution-playbook",
       "type": "skill",
       "label": "deal-execution-playbook",
-      "version": "1.2.0",
-      "status": "experimental"
+      "version": "1.2.1",
+      "status": "active"
     },
     {
       "id": "skill:debt-and-contingent-liability-simulation",
@@ -2787,21 +3362,21 @@
       "id": "skill:decision-record",
       "type": "skill",
       "label": "decision-record",
-      "version": "1.1.2",
+      "version": "1.2.0",
       "status": "active"
     },
     {
       "id": "skill:delegate-to-hub",
       "type": "skill",
       "label": "delegate-to-hub",
-      "version": "1.0.1",
+      "version": "1.2.0",
       "status": "active"
     },
     {
       "id": "skill:design-foundation",
       "type": "skill",
       "label": "design-foundation",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "active"
     },
     {
@@ -2815,7 +3390,7 @@
       "id": "skill:evidence-ledger",
       "type": "skill",
       "label": "evidence-ledger",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "status": "active"
     },
     {
@@ -2829,7 +3404,7 @@
       "id": "skill:explain-me",
       "type": "skill",
       "label": "explain-me",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "experimental"
     },
     {
@@ -2850,15 +3425,15 @@
       "id": "skill:finishing-a-development-branch",
       "type": "skill",
       "label": "finishing-a-development-branch",
-      "version": "1.0.1",
+      "version": "1.1.1",
       "status": "active"
     },
     {
       "id": "skill:forward-industry-research",
       "type": "skill",
       "label": "forward-industry-research",
-      "version": "1.1.0",
-      "status": "experimental"
+      "version": "1.1.1",
+      "status": "active"
     },
     {
       "id": "skill:gateguard",
@@ -2878,8 +3453,8 @@
       "id": "skill:group-level-review",
       "type": "skill",
       "label": "group-level-review",
-      "version": "1.1.0",
-      "status": "experimental"
+      "version": "1.1.1",
+      "status": "active"
     },
     {
       "id": "skill:growth-projection-modeling",
@@ -2892,7 +3467,7 @@
       "id": "skill:handbook",
       "type": "skill",
       "label": "handbook",
-      "version": "0.6.0",
+      "version": "0.8.0",
       "status": "active"
     },
     {
@@ -2910,31 +3485,38 @@
       "status": "active"
     },
     {
+      "id": "skill:humanize-polish",
+      "type": "skill",
+      "label": "humanize-polish",
+      "version": "1.1.0",
+      "status": "active"
+    },
+    {
       "id": "skill:i18n-audit",
       "type": "skill",
       "label": "i18n-audit",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "status": "active"
     },
     {
       "id": "skill:i18n-formatting",
       "type": "skill",
       "label": "i18n-formatting",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active"
     },
     {
       "id": "skill:i18n-layout",
       "type": "skill",
       "label": "i18n-layout",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "active"
     },
     {
       "id": "skill:i18n-locale-config",
       "type": "skill",
       "label": "i18n-locale-config",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active"
     },
     {
@@ -2990,28 +3572,28 @@
       "id": "skill:k-dart",
       "type": "skill",
       "label": "k-dart",
-      "version": "2.1.2",
+      "version": "2.1.3",
       "status": "active"
     },
     {
       "id": "skill:k-ecos",
       "type": "skill",
       "label": "k-ecos",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "active"
     },
     {
       "id": "skill:k-kosis",
       "type": "skill",
       "label": "k-kosis",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "status": "active"
     },
     {
       "id": "skill:k-krx",
       "type": "skill",
       "label": "k-krx",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "status": "active"
     },
     {
@@ -3025,7 +3607,7 @@
       "id": "skill:k-opendata",
       "type": "skill",
       "label": "k-opendata",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "status": "active"
     },
     {
@@ -3039,8 +3621,8 @@
       "id": "skill:legal-risk-register",
       "type": "skill",
       "label": "legal-risk-register",
-      "version": "1.1.0",
-      "status": "experimental"
+      "version": "1.1.1",
+      "status": "active"
     },
     {
       "id": "skill:management-incentive-review",
@@ -3053,14 +3635,14 @@
       "id": "skill:market-data-pipeline",
       "type": "skill",
       "label": "market-data-pipeline",
-      "version": "1.1.0",
-      "status": "experimental"
+      "version": "1.1.1",
+      "status": "active"
     },
     {
       "id": "skill:meeting-facilitation",
       "type": "skill",
       "label": "meeting-facilitation",
-      "version": "1.4.4",
+      "version": "1.6.0",
       "status": "active"
     },
     {
@@ -3116,14 +3698,14 @@
       "id": "skill:platform-command-lifecycle-manager",
       "type": "skill",
       "label": "platform-command-lifecycle-manager",
-      "version": "1.0.3",
+      "version": "1.1.1",
       "status": "active"
     },
     {
       "id": "skill:platform-skill-lifecycle-manager",
       "type": "skill",
       "label": "platform-skill-lifecycle-manager",
-      "version": "1.0.2",
+      "version": "1.1.1",
       "status": "active"
     },
     {
@@ -3137,8 +3719,8 @@
       "id": "skill:policy-and-procedure-governance",
       "type": "skill",
       "label": "policy-and-procedure-governance",
-      "version": "1.1.0",
-      "status": "experimental"
+      "version": "1.1.1",
+      "status": "active"
     },
     {
       "id": "skill:portfolio-fit-assessment",
@@ -3151,7 +3733,7 @@
       "id": "skill:project-review",
       "type": "skill",
       "label": "project-review",
-      "version": "1.3.2",
+      "version": "1.3.5",
       "status": "active"
     },
     {
@@ -3186,8 +3768,8 @@
       "id": "skill:regulatory-screening",
       "type": "skill",
       "label": "regulatory-screening",
-      "version": "1.1.1",
-      "status": "experimental"
+      "version": "1.1.2",
+      "status": "active"
     },
     {
       "id": "skill:research-analysis",
@@ -3200,8 +3782,8 @@
       "id": "skill:sample-driven-report-writing",
       "type": "skill",
       "label": "sample-driven-report-writing",
-      "version": "1.1.0",
-      "status": "experimental"
+      "version": "1.1.1",
+      "status": "active"
     },
     {
       "id": "skill:scenario-planning",
@@ -3214,7 +3796,7 @@
       "id": "skill:script-lifecycle-manager",
       "type": "skill",
       "label": "script-lifecycle-manager",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "status": "active"
     },
     {
@@ -3249,7 +3831,7 @@
       "id": "skill:skill-lifecycle-manager",
       "type": "skill",
       "label": "skill-lifecycle-manager",
-      "version": "1.5.0",
+      "version": "1.5.2",
       "status": "active"
     },
     {
@@ -3277,21 +3859,21 @@
       "id": "skill:strategic-fit-screening",
       "type": "skill",
       "label": "strategic-fit-screening",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "status": "active"
     },
     {
       "id": "skill:sync",
       "type": "skill",
       "label": "sync",
-      "version": "1.9.0",
+      "version": "1.13.2",
       "status": "active"
     },
     {
       "id": "skill:systematic-market-sizing",
       "type": "skill",
       "label": "systematic-market-sizing",
-      "version": "1.5.0",
+      "version": "1.7.0",
       "status": "active"
     },
     {
@@ -3305,8 +3887,8 @@
       "id": "skill:target-costing-analysis",
       "type": "skill",
       "label": "target-costing-analysis",
-      "version": "1.1.0",
-      "status": "experimental"
+      "version": "1.1.1",
+      "status": "active"
     },
     {
       "id": "skill:team-builder",
@@ -3368,8 +3950,8 @@
       "id": "skill:value-chain-driver-identification",
       "type": "skill",
       "label": "value-chain-driver-identification",
-      "version": "1.1.0",
-      "status": "experimental"
+      "version": "1.1.1",
+      "status": "active"
     },
     {
       "id": "skill:value-chain-linkage-analysis",
@@ -3382,14 +3964,14 @@
       "id": "skill:value-chain-stage-financials",
       "type": "skill",
       "label": "value-chain-stage-financials",
-      "version": "1.1.0",
-      "status": "experimental"
+      "version": "1.1.1",
+      "status": "active"
     },
     {
       "id": "skill:wacc-input-session",
       "type": "skill",
       "label": "wacc-input-session",
-      "version": "1.3.2",
+      "version": "1.3.3",
       "status": "active"
     },
     {
@@ -3403,7 +3985,7 @@
       "id": "skill:zod-contract-gate",
       "type": "skill",
       "label": "zod-contract-gate",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "status": "active"
     },
     {
@@ -4027,6 +4609,12 @@
       "gate": "Entity IC"
     },
     {
+      "id": "proc:entity-ic-review#4.5.5",
+      "type": "step",
+      "label": "entity-ic-review step 4.5.5",
+      "gate": "Entity IC"
+    },
+    {
       "id": "proc:entity-ic-review#4.6",
       "type": "step",
       "label": "entity-ic-review step 4.6",
@@ -4405,6 +4993,12 @@
       "gate": "Group IC"
     },
     {
+      "id": "proc:group-investment-review#4.4",
+      "type": "step",
+      "label": "group-investment-review step 4.4",
+      "gate": "Group IC"
+    },
+    {
       "id": "proc:group-investment-review#4.5",
       "type": "step",
       "label": "group-investment-review step 4.5",
@@ -4640,6 +5234,12 @@
     }
   ],
   "edges": [
+    {
+      "type": "activates_reverses",
+      "from": "adr:0018",
+      "to": "rule:greenfield-fs__growth_projection_outside_top_decile_without_risk_officer_signoff",
+      "source_ref": "docs/adr/0018-growth-projection-anchoring.md"
+    },
     {
       "type": "activates_reverses",
       "from": "adr:0060",
@@ -4927,6 +5527,30 @@
       "from": "adr:0167",
       "to": "adr:0100",
       "source_ref": "docs/adr/0167-greenfield-establishment-mode.md"
+    },
+    {
+      "type": "amends",
+      "from": "adr:0206",
+      "to": "adr:0143",
+      "source_ref": "docs/adr/0206-s8-stale-target-go-block.md"
+    },
+    {
+      "type": "amends",
+      "from": "adr:0206",
+      "to": "adr:0186",
+      "source_ref": "docs/adr/0206-s8-stale-target-go-block.md"
+    },
+    {
+      "type": "amends",
+      "from": "adr:0207",
+      "to": "adr:0115",
+      "source_ref": "docs/adr/0207-wacc-erp-published-reference.md"
+    },
+    {
+      "type": "amends",
+      "from": "adr:0208",
+      "to": "adr:0115",
+      "source_ref": "docs/adr/0208-wacc-credit-rating-spread.md"
     },
     {
       "type": "anchored_by",
@@ -6604,6 +7228,18 @@
     },
     {
       "type": "member_of",
+      "from": "skill:meeting-facilitation",
+      "to": "proc:entity-ic-review",
+      "source_ref": "skills/meeting-facilitation/SKILL.md"
+    },
+    {
+      "type": "member_of",
+      "from": "skill:meeting-facilitation",
+      "to": "proc:group-investment-review",
+      "source_ref": "skills/meeting-facilitation/SKILL.md"
+    },
+    {
+      "type": "member_of",
       "from": "skill:monte-carlo-simulation",
       "to": "proc:brownfield-fs",
       "source_ref": "skills/monte-carlo-simulation/SKILL.md"
@@ -6727,24 +7363,6 @@
       "from": "skill:portfolio-fit-assessment",
       "to": "proc:portfolio-venture-monitoring",
       "source_ref": "skills/portfolio-fit-assessment/SKILL.md"
-    },
-    {
-      "type": "member_of",
-      "from": "skill:project-review",
-      "to": "proc:deal-shape-chain",
-      "source_ref": "skills/project-review/SKILL.md"
-    },
-    {
-      "type": "member_of",
-      "from": "skill:project-review",
-      "to": "proc:jv-lifecycle-governance",
-      "source_ref": "skills/project-review/SKILL.md"
-    },
-    {
-      "type": "member_of",
-      "from": "skill:project-review",
-      "to": "proc:portfolio-venture-monitoring",
-      "source_ref": "skills/project-review/SKILL.md"
     },
     {
       "type": "member_of",
@@ -7126,9 +7744,9 @@
     },
     {
       "type": "owns",
-      "from": "agent:backend-engineer",
-      "to": "skill:zod-contract-gate",
-      "source_ref": "skills/zod-contract-gate/SKILL.md"
+      "from": "agent:automation-engineer",
+      "to": "skill:sync",
+      "source_ref": "skills/sync/SKILL.md"
     },
     {
       "type": "owns",
@@ -7174,13 +7792,19 @@
     },
     {
       "type": "owns",
+      "from": "agent:contract-gate-engineer",
+      "to": "skill:zod-contract-gate",
+      "source_ref": "skills/zod-contract-gate/SKILL.md"
+    },
+    {
+      "type": "owns",
       "from": "agent:customer-retention-agent",
       "to": "skill:customer-attrition-risk",
       "source_ref": "skills/customer-attrition-risk/SKILL.md"
     },
     {
       "type": "owns",
-      "from": "agent:design-system-agent",
+      "from": "agent:design-system-lead",
       "to": "skill:design-foundation",
       "source_ref": "skills/design-foundation/SKILL.md"
     },
@@ -7189,6 +7813,12 @@
       "from": "agent:docs-writer",
       "to": "skill:executive-presentation",
       "source_ref": "skills/executive-presentation/SKILL.md"
+    },
+    {
+      "type": "owns",
+      "from": "agent:docs-writer",
+      "to": "skill:humanize-polish",
+      "source_ref": "skills/humanize-polish/SKILL.md"
     },
     {
       "type": "owns",
@@ -7207,30 +7837,6 @@
       "from": "agent:financial-analyst",
       "to": "skill:historical-financial-analysis",
       "source_ref": "skills/historical-financial-analysis/SKILL.md"
-    },
-    {
-      "type": "owns",
-      "from": "agent:financial-analyst",
-      "to": "skill:k-dart",
-      "source_ref": "skills/k-dart/SKILL.md"
-    },
-    {
-      "type": "owns",
-      "from": "agent:financial-analyst",
-      "to": "skill:k-ecos",
-      "source_ref": "skills/k-ecos/SKILL.md"
-    },
-    {
-      "type": "owns",
-      "from": "agent:financial-analyst",
-      "to": "skill:k-kosis",
-      "source_ref": "skills/k-kosis/SKILL.md"
-    },
-    {
-      "type": "owns",
-      "from": "agent:financial-analyst",
-      "to": "skill:k-krx",
-      "source_ref": "skills/k-krx/SKILL.md"
     },
     {
       "type": "owns",
@@ -7315,6 +7921,30 @@
       "from": "agent:hr-integration-agent",
       "to": "skill:talent-pipeline-planning",
       "source_ref": "skills/talent-pipeline-planning/SKILL.md"
+    },
+    {
+      "type": "owns",
+      "from": "agent:i18n-specialist",
+      "to": "skill:i18n-audit",
+      "source_ref": "skills/i18n-audit/SKILL.md"
+    },
+    {
+      "type": "owns",
+      "from": "agent:i18n-specialist",
+      "to": "skill:i18n-formatting",
+      "source_ref": "skills/i18n-formatting/SKILL.md"
+    },
+    {
+      "type": "owns",
+      "from": "agent:i18n-specialist",
+      "to": "skill:i18n-layout",
+      "source_ref": "skills/i18n-layout/SKILL.md"
+    },
+    {
+      "type": "owns",
+      "from": "agent:i18n-specialist",
+      "to": "skill:i18n-locale-config",
+      "source_ref": "skills/i18n-locale-config/SKILL.md"
     },
     {
       "type": "owns",
@@ -7499,30 +8129,6 @@
     {
       "type": "owns",
       "from": "agent:pm",
-      "to": "skill:i18n-audit",
-      "source_ref": "skills/i18n-audit/SKILL.md"
-    },
-    {
-      "type": "owns",
-      "from": "agent:pm",
-      "to": "skill:i18n-formatting",
-      "source_ref": "skills/i18n-formatting/SKILL.md"
-    },
-    {
-      "type": "owns",
-      "from": "agent:pm",
-      "to": "skill:i18n-layout",
-      "source_ref": "skills/i18n-layout/SKILL.md"
-    },
-    {
-      "type": "owns",
-      "from": "agent:pm",
-      "to": "skill:i18n-locale-config",
-      "source_ref": "skills/i18n-locale-config/SKILL.md"
-    },
-    {
-      "type": "owns",
-      "from": "agent:pm",
       "to": "skill:meeting-facilitation",
       "source_ref": "skills/meeting-facilitation/SKILL.md"
     },
@@ -7585,12 +8191,6 @@
       "from": "agent:pm",
       "to": "skill:standup-synthesizer",
       "source_ref": "skills/standup-synthesizer/SKILL.md"
-    },
-    {
-      "type": "owns",
-      "from": "agent:pm",
-      "to": "skill:sync",
-      "source_ref": "skills/sync/SKILL.md"
     },
     {
       "type": "owns",
@@ -7672,7 +8272,31 @@
     },
     {
       "type": "owns",
-      "from": "agent:quant-methodologist",
+      "from": "agent:public-data-analyst",
+      "to": "skill:k-dart",
+      "source_ref": "skills/k-dart/SKILL.md"
+    },
+    {
+      "type": "owns",
+      "from": "agent:public-data-analyst",
+      "to": "skill:k-ecos",
+      "source_ref": "skills/k-ecos/SKILL.md"
+    },
+    {
+      "type": "owns",
+      "from": "agent:public-data-analyst",
+      "to": "skill:k-kosis",
+      "source_ref": "skills/k-kosis/SKILL.md"
+    },
+    {
+      "type": "owns",
+      "from": "agent:public-data-analyst",
+      "to": "skill:k-krx",
+      "source_ref": "skills/k-krx/SKILL.md"
+    },
+    {
+      "type": "owns",
+      "from": "agent:public-data-analyst",
       "to": "skill:k-opendata",
       "source_ref": "skills/k-opendata/SKILL.md"
     },
@@ -8332,6 +8956,12 @@
     },
     {
       "type": "produces",
+      "from": "proc:entity-ic-review#4.5.5",
+      "to": "artifact:ic_committee_deliberation",
+      "source_ref": "procedures/_shared/entity-ic-review/schema.yaml#steps[4.5.5]"
+    },
+    {
+      "type": "produces",
       "from": "proc:entity-ic-review#4.6",
       "to": "artifact:entity_ic_decision_deck",
       "source_ref": "procedures/_shared/entity-ic-review/schema.yaml#steps[4.6]"
@@ -8707,6 +9337,12 @@
       "from": "proc:group-investment-review#4",
       "to": "artifact:group_agenda_ranking",
       "source_ref": "procedures/_shared/group-investment-review/schema.yaml#steps[4]"
+    },
+    {
+      "type": "produces",
+      "from": "proc:group-investment-review#4.4",
+      "to": "artifact:group_ic_committee_deliberation",
+      "source_ref": "procedures/_shared/group-investment-review/schema.yaml#steps[4.4]"
     },
     {
       "type": "produces",
@@ -9430,6 +10066,12 @@
     },
     {
       "type": "step_by_agent",
+      "from": "proc:entity-ic-review#4.5.5",
+      "to": "agent:process-governance-manager",
+      "source_ref": "procedures/_shared/entity-ic-review/schema.yaml#steps[4.5.5]"
+    },
+    {
+      "type": "step_by_agent",
       "from": "proc:entity-ic-review#4.6",
       "to": "agent:docs-writer",
       "source_ref": "procedures/_shared/entity-ic-review/schema.yaml#steps[4.6]"
@@ -9805,6 +10447,12 @@
       "from": "proc:group-investment-review#4",
       "to": "agent:group-review-agent",
       "source_ref": "procedures/_shared/group-investment-review/schema.yaml#steps[4]"
+    },
+    {
+      "type": "step_by_agent",
+      "from": "proc:group-investment-review#4.4",
+      "to": "agent:process-governance-manager",
+      "source_ref": "procedures/_shared/group-investment-review/schema.yaml#steps[4.4]"
     },
     {
       "type": "step_by_agent",
@@ -10486,6 +11134,12 @@
     },
     {
       "type": "step_of",
+      "from": "proc:entity-ic-review#4.5.5",
+      "to": "proc:entity-ic-review",
+      "source_ref": "procedures/_shared/entity-ic-review/schema.yaml"
+    },
+    {
+      "type": "step_of",
       "from": "proc:entity-ic-review#4.6",
       "to": "proc:entity-ic-review",
       "source_ref": "procedures/_shared/entity-ic-review/schema.yaml"
@@ -10859,6 +11513,12 @@
     {
       "type": "step_of",
       "from": "proc:group-investment-review#4",
+      "to": "proc:group-investment-review",
+      "source_ref": "procedures/_shared/group-investment-review/schema.yaml"
+    },
+    {
+      "type": "step_of",
+      "from": "proc:group-investment-review#4.4",
       "to": "proc:group-investment-review",
       "source_ref": "procedures/_shared/group-investment-review/schema.yaml"
     },
@@ -11542,6 +12202,12 @@
     },
     {
       "type": "step_uses_skill",
+      "from": "proc:entity-ic-review#4.5.5",
+      "to": "skill:meeting-facilitation",
+      "source_ref": "procedures/_shared/entity-ic-review/schema.yaml#steps[4.5.5]"
+    },
+    {
+      "type": "step_uses_skill",
       "from": "proc:entity-ic-review#4.6",
       "to": "skill:executive-presentation",
       "source_ref": "procedures/_shared/entity-ic-review/schema.yaml#steps[4.6]"
@@ -11920,6 +12586,12 @@
     },
     {
       "type": "step_uses_skill",
+      "from": "proc:group-investment-review#4.4",
+      "to": "skill:meeting-facilitation",
+      "source_ref": "procedures/_shared/group-investment-review/schema.yaml#steps[4.4]"
+    },
+    {
+      "type": "step_uses_skill",
       "from": "proc:group-investment-review#4.5",
       "to": "skill:executive-presentation",
       "source_ref": "procedures/_shared/group-investment-review/schema.yaml#steps[4.5]"
@@ -12037,6 +12709,18 @@
       "from": "adr:0140",
       "to": "adr:0139",
       "source_ref": "docs/adr/0140-brownfield-financial-eval-auto-draft.md"
+    },
+    {
+      "type": "supersedes",
+      "from": "dec:DEC-20261212-05",
+      "to": "dec:DEC-20261212-01",
+      "source_ref": "docs/decisions/DEC-20261212-05.md"
+    },
+    {
+      "type": "supersedes",
+      "from": "dec:DEC-20261212-07",
+      "to": "dec:DEC-20261212-04",
+      "source_ref": "docs/decisions/DEC-20261212-07.md"
     }
   ]
 }
