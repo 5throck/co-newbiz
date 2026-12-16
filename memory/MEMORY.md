@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-17](2026-12-17.md) | fix(s2): render attractiveness draft marker tokens as chips |
 | [2026-12-16](2026-12-16.md) | fix(s1): align columns in region tables (demand pipeline, regulatory comparison, region allocation) |
 | [2026-12-15](2026-12-15.md) | docs(design): S1 single-source pinning (ADR-0217) and overseas financial sourcing (ADR-0218) — design approved — implementation pending; spec planned (approved, awaiting execution); ADR Accepted (implementation pending) |
 | [2026-12-14](2026-12-14.md) | fix(cagr): clear the CI lint errors and restore the merge-dropped memory blocks |
