@@ -34,10 +34,6 @@ const fragmentEntries = registryEntries.filter((p) => p.kind === "fragment");
  *  (and the test below pins that they still bypass the registry). */
 const KNOWN_UNREGISTERED_PROMPT_SOURCES: Array<{ file: string; reason: string }> = [
   {
-    file: "app/web-next/lib/agent-chains.ts",
-    reason: "4 inline chain steps pass their own system strings to completeOrFallback; no registry entry yet",
-  },
-  {
     file: "app/web-next/lib/review/ai-second.ts",
     reason: "AI-2nd reviewer builds its system prompt inline (locale-switched); no registry entry yet",
   },
