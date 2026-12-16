@@ -17,7 +17,8 @@ import type { GateArtifact } from "../../app/web-next/lib/review/gate-artifacts.
 import { runOpportunityEvaluationChain } from "../../app/web-next/lib/agent-chains.ts";
 import { parsePositionMeta } from "../../app/web-next/lib/committee-llm.ts";
 import { parseDrafts } from "../../app/web-next/lib/llm-executors.ts";
-import { promptSystem, systemMessage } from "../../app/web-next/lib/prompts.ts";
+import { computeTemplateHash, promptSystem, systemMessage } from "../../app/web-next/lib/prompts.ts";
+import { PROMPTS } from "../../app/web-next/lib/prompts.generated.ts";
 import {
   completeDetailed,
   completeStructured,
@@ -128,11 +129,28 @@ export function promptHashes(): Record<string, string> {
     committee: sha256(promptSystem("committee.position")),
     "dd-tailor": sha256(promptSystem("s9.dd_tailor")),
     "business-case": sha256(promptSystem("s8.business_case_prose")),
-    "stage-reco": sha256(STAGE_RECO_PROMPT_SALT),
+    "stage-reco": stageRecoPromptHash(),
   };
 }
-// agent-chains builds its system prompts inline; the hash covers the chain's step schemas used for scoring.
-const STAGE_RECO_PROMPT_SALT = "agent-chains.runOpportunityEvaluationChain/v1";
+// agent-chains renders these four registry prompts; the hash covers their
+// registry source (system + userTemplate + included fragments).
+const STAGE_RECO_PROMPT_KEYS = [
+  "agent_chain.opportunity_factors",
+  "agent_chain.attractiveness_view",
+  "agent_chain.fit_view",
+  "agent_chain.synthesis",
+] as const;
+
+function stageRecoPromptHash(): string {
+  const parts = STAGE_RECO_PROMPT_KEYS.map((key) =>
+    computeTemplateHash({
+      system: PROMPTS[key].system,
+      template: PROMPTS[key].userTemplate ?? null,
+      localePolicy: PROMPTS[key].localePolicy,
+    }),
+  );
+  return sha256(parts.join("|"));
+}
 
 const words = (key: string): string[] =>
   key

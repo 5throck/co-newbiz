@@ -1,7 +1,18 @@
-// agent-chains (ADR-0128 3단계) — 복합 작업을 순차 에이전트 체인으로 실행.
-// 각 단계는 기존 lib 함수를 재사용하고 agent 런 장부에 기록된다. 산출물은
-// 모두 제안이며, 기록·결정은 여전히 인간 게이트 UI(경계 #2)를 통한다.
-import { completeOrFallback, type AgentCallMeta } from "./llm.ts";
+// agent-chains (ADR-0128 step 3) — run compound work as a sequential agent chain.
+// Each step reuses an existing lib function and is recorded in the agent run
+// ledger. Every output is a proposal; recording and deciding still goes through
+// the human gate UI (boundary #2).
+//
+// ADR-0230 / design 2026-12-16-llm-output-locale §5, §8, §12 row 11:
+// - step instruction prose lives in the English prompt registry
+//   (`agent_chain.*` entries); this module only passes data and flags.
+// - deterministic fallbacks and step labels are rendered per resolved output
+//   locale from the `payload.agent_chain.*` catalogs.
+import { completeOrFallback, type AgentCallMeta, type LlmMessage } from "./llm.ts";
+import { renderPrompt, type PromptKey } from "./prompts.ts";
+import { prose, type ProseParams } from "./localization/prose.ts";
+import { translateProseValue } from "./localization/server-prose.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
 
 export interface ChainStepResult {
   step: number;
@@ -25,7 +36,12 @@ type Ask = (
   maxTokens?: number,
 ) => Promise<{ text: string; source: "llm" | "synthesis" }>;
 
-/** 완결된 기회 컨텍스트 (호출자가 로드해서 주입한다 — 체인은 순수하다). */
+export interface RunOpportunityEvaluationChainOptions {
+  /** Resolved output locale of the requesting user (design §4.1, §4.2). */
+  outputLocale?: Locale;
+}
+
+/** Completed opportunity context (loaded by the caller — the chain is pure). */
 export interface OpportunityChainInput {
   opportunityId: string;
   name: string;
@@ -35,24 +51,81 @@ export interface OpportunityChainInput {
   factors: { opportunity: string[]; risk: string[] };
 }
 
-/** opportunity_evaluation 체인: 요인 → 매력도 → 적합성 → PM 종합. */
-export async function runOpportunityEvaluationChain(input: OpportunityChainInput, ask: Ask): Promise<ChainResult> {
-  const steps: ChainStepResult[] = [];
-  const ctxLine = `기회: ${input.name} (시장: ${input.marketScope ?? "미정"})\n근거: ${input.rationale ?? "없음"}`;
+const CHAIN_PROMPTS = {
+  factors: "agent_chain.opportunity_factors",
+  attractiveness: "agent_chain.attractiveness_view",
+  fit: "agent_chain.fit_view",
+  synthesis: "agent_chain.synthesis",
+} as const satisfies Record<string, PromptKey>;
 
-  // 1) market-intelligence-agent — 요인 분석 (요인이 비어 있으면 도출)
+function chainText(locale: Locale, code: string, params: ProseParams = {}): string {
+  return translateProseValue(prose(code, params), locale);
+}
+
+function renderChainPrompt(
+  key: PromptKey,
+  params: Record<string, string | number | boolean>,
+  input: OpportunityChainInput,
+  outputLocale: Locale,
+): { agent: AgentCallMeta; system: string; user: string } {
+  const rendered = renderPrompt(key, { params, outputLocale });
+  const system = rendered.messages.find((message) => message.role === "system")?.content ?? "";
+  const user = rendered.messages.find((message) => message.role === "user")?.content ?? "";
+  return {
+    agent: {
+      ...rendered.agent,
+      contextType: "opportunity",
+      contextId: input.opportunityId,
+    },
+    system,
+    user,
+  };
+}
+
+function contextParams(input: OpportunityChainInput): Record<string, string | boolean> {
+  const marketScope = input.marketScope?.trim() ?? "";
+  const rationale = input.rationale?.trim() ?? "";
+  return {
+    opportunityName: input.name,
+    hasMarketScope: marketScope !== "",
+    noMarketScope: marketScope === "",
+    marketScope,
+    hasRationale: rationale !== "",
+    noRationale: rationale === "",
+    rationale,
+  };
+}
+
+function factorParams(factors: OpportunityChainInput["factors"]): Record<string, string | boolean> {
+  return {
+    hasOpportunityFactors: factors.opportunity.length > 0,
+    noOpportunityFactors: factors.opportunity.length === 0,
+    opportunityFactors: factors.opportunity.join(" / "),
+    hasRiskFactors: factors.risk.length > 0,
+    noRiskFactors: factors.risk.length === 0,
+    riskFactors: factors.risk.join(" / "),
+  };
+}
+
+/** opportunity_evaluation chain: factors → attractiveness → fit → PM synthesis. */
+export async function runOpportunityEvaluationChain(
+  input: OpportunityChainInput,
+  ask: Ask,
+  options: RunOpportunityEvaluationChainOptions = {},
+): Promise<ChainResult> {
+  const outputLocale = options.outputLocale ?? defaultLocale;
+  const steps: ChainStepResult[] = [];
+  const ctx = contextParams(input);
+
+  // 1) market-intelligence-agent — factor analysis (derive when factors are empty)
   let factors = input.factors;
   if (factors.opportunity.length === 0 && factors.risk.length === 0) {
-    const insufficient = "[[insufficient_evidence]] — 분석가 확인 필요";
+    const prompt = renderChainPrompt(CHAIN_PROMPTS.factors, ctx, input, outputLocale);
+    const insufficient = chainText(outputLocale, "payload.agent_chain.fallback.insufficient_evidence");
     const res = await ask(
-      {
-        key: "market-intelligence-agent",
-        purpose: "체인 1단계 — 기회/위험 요인 도출",
-        contextType: "opportunity",
-        contextId: input.opportunityId,
-      },
-      "당신은 시장 인텔리전스 분석가입니다. 근거 안에서만 기회·위험 요인을 도출하세요. JSON만 반환합니다.",
-      `JSON: {"opportunity":["..."],"risk":["..."]} — 각 2~4개.\n\n${ctxLine}`,
+      prompt.agent,
+      prompt.system,
+      prompt.user,
       () => JSON.stringify({ opportunity: [insufficient], risk: [insufficient] }),
       1200,
     );
@@ -65,122 +138,139 @@ export async function runOpportunityEvaluationChain(input: OpportunityChainInput
         factors = { opportunity: parsed.opportunity.map(String), risk: parsed.risk.map(String) };
       }
     } catch {
-      /* 요인 도출 실패 — 기존 값 유지 */
+      /* factor derivation failed — keep the existing values */
     }
     steps.push({
       step: 1,
       agentKey: "market-intelligence-agent",
-      purpose: "기회/위험 요인",
-      summary: `기회 ${factors.opportunity.length}건 · 위험 ${factors.risk.length}건`,
+      purpose: chainText(outputLocale, "payload.agent_chain.step.purpose_factors"),
+      summary: chainText(outputLocale, "payload.agent_chain.step.summary_factors", {
+        opportunity: factors.opportunity.length,
+        risk: factors.risk.length,
+      }),
       source: res.source,
     });
   } else {
     steps.push({
       step: 1,
       agentKey: "market-intelligence-agent",
-      purpose: "기회/위험 요인",
-      summary: `기존 기록 사용 — 기회 ${factors.opportunity.length}건 · 위험 ${factors.risk.length}건`,
+      purpose: chainText(outputLocale, "payload.agent_chain.step.purpose_factors"),
+      summary: chainText(outputLocale, "payload.agent_chain.step.summary_factors_existing", {
+        opportunity: factors.opportunity.length,
+        risk: factors.risk.length,
+      }),
       source: "synthesis",
     });
-    steps[0].step = 1;
   }
-  const factorsLine = `기회 요인: ${factors.opportunity.join(" / ") || "없음"}\n위험 요인: ${factors.risk.join(" / ") || "없음"}`;
+  const factorsData = factorParams(factors);
 
-  // 2) risk-officer — 매력도 관점
+  // 2) risk-officer — attractiveness perspective
+  const scoreText =
+    typeof input.attractivenessScore === "number" && Number.isFinite(input.attractivenessScore)
+      ? String(input.attractivenessScore)
+      : "";
+  const attractionRendered = renderChainPrompt(
+    CHAIN_PROMPTS.attractiveness,
+    { ...ctx, ...factorsData, hasScore: scoreText !== "", noScore: scoreText === "", attractivenessScore: scoreText },
+    input,
+    outputLocale,
+  );
   const attr = await ask(
-    {
-      key: "risk-officer",
-      purpose: "체인 2단계 — 매력도 관점 분석",
-      contextType: "opportunity",
-      contextId: input.opportunityId,
-    },
-    "당신은 리스크 오피서입니다. 기저율·낙관 편향 관점에서 이 기회의 시장 매력도를 평가하세요. JSON만 반환합니다.",
-    `JSON: {"view":"매력도 관점 평가 2~3문장","caution":"핵심 유의점 한 문장"}\n\n${ctxLine}\n${factorsLine}\n기록된 매력도 점수: ${input.attractivenessScore ?? "미평가"}`,
+    attractionRendered.agent,
+    attractionRendered.system,
+    attractionRendered.user,
     () =>
       JSON.stringify({
-        view: "결정론 폴백 — 매력도 관점 분석 미생성. 분석가 확정 필요.",
-        caution: "점수 미평가 상태면 평가를 먼저 권장합니다.",
+        view: chainText(outputLocale, "payload.agent_chain.fallback.attractiveness_view"),
+        caution: chainText(outputLocale, "payload.agent_chain.fallback.attractiveness_caution"),
       }),
     800,
   );
   steps.push({
     step: 2,
     agentKey: "risk-officer",
-    purpose: "매력도 관점",
-    summary: extractShort(attr.text, attr.source),
+    purpose: chainText(outputLocale, "payload.agent_chain.step.purpose_attractiveness"),
+    summary: extractShort(attr.text, attr.source, outputLocale),
     source: attr.source,
   });
 
-  // 3) process-governance-manager — 적합성 관점
+  // 3) process-governance-manager — strategic fit perspective
+  const fitPrompt = renderChainPrompt(CHAIN_PROMPTS.fit, { ...ctx, ...factorsData }, input, outputLocale);
   const fit = await ask(
-    {
-      key: "process-governance-manager",
-      purpose: "체인 3단계 — 전략적 적합성 관점",
-      contextType: "opportunity",
-      contextId: input.opportunityId,
-    },
-    "당신은 프로세스 거버넌스 매니저입니다. knock-out 관점(시장 축소·상품화, 규제, 자사 역량 괴리)에서 적합성을 평가하세요. JSON만 반환합니다.",
-    `JSON: {"view":"적합성 관점 평가 2~3문장","verdict":"Go|Hold|Kill 제안","reason":"한 문장"}\n\n${ctxLine}\n${factorsLine}`,
+    fitPrompt.agent,
+    fitPrompt.system,
+    fitPrompt.user,
     () =>
       JSON.stringify({
-        view: "결정론 폴백 — 적합성 분석 미생성.",
+        view: chainText(outputLocale, "payload.agent_chain.fallback.fit_view"),
         verdict: "Hold",
-        reason: "자동 판단 [[insufficient_evidence]] — 분석가 판정 필요.",
+        reason: chainText(outputLocale, "payload.agent_chain.fallback.fit_reason"),
       }),
     800,
   );
   steps.push({
     step: 3,
     agentKey: "process-governance-manager",
-    purpose: "적합성 관점",
-    summary: extractShort(fit.text, fit.source),
+    purpose: chainText(outputLocale, "payload.agent_chain.step.purpose_fit"),
+    summary: extractShort(fit.text, fit.source, outputLocale),
     source: fit.source,
   });
 
-  // 4) pm — 종합 (제안일 뿐, 결정 아님)
+  // 4) pm — synthesis (a proposal only, never a decision)
+  const synthPrompt = renderChainPrompt(
+    CHAIN_PROMPTS.synthesis,
+    { ...ctx, ...factorsData, attractivenessView: attr.text, fitView: fit.text },
+    input,
+    outputLocale,
+  );
   const synth = await ask(
-    { key: "pm", purpose: "체인 4단계 — 종합 제안 작성", contextType: "opportunity", contextId: input.opportunityId },
-    "당신은 PM 에이전트입니다. 여러 에이전트의 관점을 충돌까지 포함해 종합합니다. 결정은 사람이 한다는 점을 명심하고, 제안으로만 서술하세요. JSON만 반환합니다.",
-    `JSON: {"answer":"사용자에게 보여줄 종합 제안 (마크다운 허용, 5~8문장)","conflicts":"에이전트 간 입장 차이 요약 또는 '없음'"}\n\n` +
-      `질의 컨텍스트:\n${ctxLine}\n${factorsLine}\n` +
-      `매력도 관점: ${attr.text}\n적합성 관점: ${fit.text}`,
+    synthPrompt.agent,
+    synthPrompt.system,
+    synthPrompt.user,
     () =>
-      JSON.stringify({ answer: "결정론 폴백 — 각 관점 분석을 확인한 뒤 분석가가 종합하세요.", conflicts: "폴백 상태" }),
+      JSON.stringify({
+        answer: chainText(outputLocale, "payload.agent_chain.fallback.synthesis_answer"),
+        conflicts: chainText(outputLocale, "payload.agent_chain.fallback.synthesis_conflicts"),
+      }),
     900,
   );
-  steps.push({ step: 4, agentKey: "pm", purpose: "종합", summary: "에이전트 관점 종합", source: synth.source });
+  steps.push({
+    step: 4,
+    agentKey: "pm",
+    purpose: chainText(outputLocale, "payload.agent_chain.step.purpose_synthesis"),
+    summary: chainText(outputLocale, "payload.agent_chain.step.summary_synthesis"),
+    source: synth.source,
+  });
 
-  let answer = "체인 종합 생성 실패 — 각 단계 결과를 확인하세요.";
+  let answer = chainText(outputLocale, "payload.agent_chain.fallback.synthesis_parse_failed");
   try {
     const parsed = JSON.parse(synth.text.slice(synth.text.indexOf("{"), synth.text.lastIndexOf("}") + 1)) as {
       answer?: string;
     };
     if (parsed.answer) answer = parsed.answer;
   } catch {
-    /* 기본 문구 유지 */
+    /* keep the fallback wording */
   }
   return { chain: "opportunity_evaluation", steps, answer };
 }
 
-function extractShort(text: string, source: "llm" | "synthesis"): string {
+function extractShort(text: string, source: "llm" | "synthesis", outputLocale: Locale): string {
   try {
     const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { view?: string };
     if (parsed.view) return parsed.view;
   } catch {
-    /* 원문 반환 */
+    /* return the original text */
   }
-  return text.slice(0, 200) + (source === "llm" ? "" : " (폴백)");
+  const suffix = source === "llm" ? "" : chainText(outputLocale, "payload.agent_chain.step.fallback_suffix");
+  return text.slice(0, 200) + suffix;
 }
 
-/** ask 헬퍼 — llm.ts의 completeOrFallback에 agent 메타를 입혀주는 얇은 래퍼. */
+/** `ask` helper — wraps completeOrFallback with the agent metadata. */
 export const chainAsk: Ask = async (agent, system, user, fallback, maxTokens) => {
-  const res = await completeOrFallback(
-    [
-      { role: "system", content: system },
-      { role: "user", content: user },
-    ],
-    fallback,
-    { maxTokens, agent },
-  );
+  const messages: LlmMessage[] = [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
+  const res = await completeOrFallback(messages, fallback, { maxTokens, agent });
   return { text: res.text, source: res.source };
 };

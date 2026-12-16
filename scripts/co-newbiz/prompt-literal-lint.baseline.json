@@ -27,7 +27,6 @@
   "app/web-next/app/api/projects/[id]/sites/regulatory-draft/route.ts": 8,
   "app/web-next/app/api/synergy/ai-areas/route.ts": 8,
   "app/web-next/app/api/synergy/ai-score-adjustment/route.ts": 11,
-  "app/web-next/lib/agent-chains.ts": 11,
   "app/web-next/lib/brownfield-eval-bulk.ts": 1,
   "app/web-next/lib/brownfield-technical-draft.ts": 8,
   "app/web-next/lib/capability-holding-run.ts": 2,

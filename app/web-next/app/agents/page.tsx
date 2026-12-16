@@ -6,6 +6,7 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { api } from "../../lib/api.ts";
+import { renderMarkers } from "../../lib/markers.ts";
 import { SectionToolbar } from "../../components/layout.tsx";
 import { ColGroup } from "../../components/ui.tsx";
 
@@ -39,6 +40,7 @@ interface QueryResult {
 }
 
 export function AgentsView() {
+  const tr = useTranslations();
   const t = useTranslations("pages.agents");
   const tc = useTranslations("common");
   const [query, setQuery] = useState("");
@@ -173,7 +175,7 @@ export function AgentsView() {
                         <td className="tabular-nums">{s.step}</td>
                         <td>{s.agentKey}</td>
                         <td>{s.purpose}</td>
-                        <td className="cell-truncate text-[length:var(--fs-caption)]">{s.summary}</td>
+                        <td className="cell-truncate text-[length:var(--fs-caption)]">{renderMarkers(s.summary, tr)}</td>
                         <td>{s.source === "llm" ? t("srcLlm") : t("srcDeterministic")}</td>
                       </tr>
                     ))}
@@ -182,7 +184,7 @@ export function AgentsView() {
               </div>
             )}
             <p className="text-[length:var(--fs-body)] mb-0" style={{ whiteSpace: "pre-line" }}>
-              {result.answer}
+              {renderMarkers(result.answer, tr)}
             </p>
           </div>
         )}

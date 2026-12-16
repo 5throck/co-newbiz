@@ -6,6 +6,7 @@ import { appendAudit } from "../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../lib/auth.ts";
 import { badRequest, ok } from "../../../../lib/envelope.ts";
 import { routeTask } from "../../../../lib/pm-router.ts";
+import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
 import { runOpportunityEvaluationChain, chainAsk } from "../../../../lib/agent-chains.ts";
 import { completeOrFallback } from "../../../../lib/llm.ts";
 import { AGENT_REGISTRY } from "../../../../lib/agent-registry.generated.ts";
@@ -28,6 +29,9 @@ export async function POST(request: Request) {
   });
   if (denied) return denied;
 
+  // Resolve the output locale before the request body is consumed (the resolver
+  // reads a cloned body to honor an explicit `locale` value).
+  const outputLocale = await resolveRequestLocale(request, { userId: ctxUser.userId });
   const body = (await request.json().catch(() => null)) as {
     query?: string;
     opportunityId?: string;
@@ -81,6 +85,7 @@ export async function POST(request: Request) {
         factors,
       },
       chainAsk,
+      { outputLocale },
     );
     appendAudit(db, {
       actor: ctxUser.userId,

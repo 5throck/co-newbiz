@@ -12590,6 +12590,28 @@
       "band_override": {
         "default_reason": "LLM-proposed wider band"
       }
+    },
+    "agent_chain": {
+      "step": {
+        "purpose_factors": "Opportunity and risk factors",
+        "purpose_attractiveness": "Attractiveness view",
+        "purpose_fit": "Fit view",
+        "purpose_synthesis": "Synthesis",
+        "summary_factors": "{opportunity, plural, one {# opportunity} other {# opportunities}} · {risk, plural, one {# risk} other {# risks}}",
+        "summary_factors_existing": "Using recorded factors — {opportunity, plural, one {# opportunity} other {# opportunities}} · {risk, plural, one {# risk} other {# risks}}",
+        "summary_synthesis": "Agent perspective synthesis",
+        "fallback_suffix": " (fallback)"
+      },
+      "fallback": {
+        "insufficient_evidence": "[[insufficient_evidence]] — analyst confirmation required",
+        "attractiveness_view": "Deterministic fallback — attractiveness view not generated. Analyst confirmation required.",
+        "attractiveness_caution": "When no score is recorded yet, assess the score first.",
+        "fit_view": "Deterministic fallback — fit analysis not generated.",
+        "fit_reason": "Automated judgement [[insufficient_evidence]] — analyst judgement required.",
+        "synthesis_answer": "Deterministic fallback — review each perspective and have an analyst synthesize them.",
+        "synthesis_conflicts": "Fallback state",
+        "synthesis_parse_failed": "Chain synthesis failed — check each step result."
+      }
     }
   }
 }
