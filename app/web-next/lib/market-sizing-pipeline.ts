@@ -3508,8 +3508,6 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       "size_b/year/cagr은 발췌에 실제로 나타난 값만. cagr은 연평균 성장률(소수, 예: 4.6% → 0.046). " +
       "If the source states a 2026 value, extract that 2026 value as size_b with year=2026 (do not substitute a value from another year). " +
       "If the source states a CAGR (compound annual growth rate), always record it in cagr as well; a value whose base year is not 2026 is projected to 2026 using this cagr only. " +
-      "Prefer the forecast-period CAGR (multi-year, e.g. 2026-2030 or 2026-2035) over any other rate, and a target-year size when the report states both. " +
-      "Never record a one-year growth (e.g. 'from $44.32 billion in 2025 to $53.45 billion in 2026 at a CAGR of 20.6%') as cagr; if the quote's CAGR period is not stated, leave cagr out. " +
       "region_split은 발췌가 권역 점유율을 제시한 경우에만; 원문 라벨은 반드시 그대로 쓰고 region_split_map에 해석을 기록하세요. " +
       "segment_split은 발췌가 세그먼트 점유율과 세그먼트 CAGR을 함께 제시한 경우에만 적으세요. " +
       "segment_taxonomy는 발췌가 이 시장을 세그먼트로 나눠 제시한 경우에만 적으세요. 세그먼트 이름은 발췌 원문 그대로(의역·요약·번역 없이) 발췌에 나온 순서대로 옮기고, 이름을 바꾸거나 합치거나 새로 만들지 마세요. " +
@@ -5801,7 +5799,6 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
               `primary 출처(${selectedPrimary.label})가 발표한 전망만 추출하세요. 다른 출처의 전망이면 출력하지 마세요. ` +
               `같은 발행처의 다른 리포트가 아니라 primary 출처와 동일한 리포트(허용 URL/ID: ${allowedReportRef})의 전망만 추출하세요 — 다른 URL·리포트 ID의 수치는 절대 출력하지 마세요. ` +
               "source_label은 발췌의 실제 출처명, target_year는 전망 연도(>2026), size_b는 그 해 시장규모($B), cagr은 출처가 발표한 CAGR(소수)입니다. " +
-              "Prefer the forecast-period CAGR (multi-year, e.g. 2026-2030) together with the target-year size the report states; never report a one-year growth as cagr, and if the CAGR period is not stated, leave cagr out. " +
               `추출한 전망은 primary 출처 자신의 기준 앵커(기준연도 ${selectedPrimary.raw.year}, 기준 규모 $${selectedPrimary.raw.sizeB}B` +
               `${statedCP !== null ? `, 발표 CAGR ${(statedCP * 100).toFixed(1)}%` : ""})와 일치해야 합니다. ` +
               "size_b·target_year·cagr이 서로 모순되거나(암시 CAGR 불일치) 발표 CAGR과 크게 어긋나는 항목은 출력하지 마세요. " +

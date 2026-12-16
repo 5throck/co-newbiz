@@ -9,7 +9,7 @@ related: docs/adr/0228-s1-external-cagr-null-and-precision.md, docs/designs/2026
 
 # S1 CAGR period guard
 
-- **Scope**: pipeline library only (one new pure module, one validation hook, two prompt sentences, one warning code). No schema change, no API change, no UI change, no new route.
+- **Scope**: pipeline library only (one new pure module, one validation hook, three registry prompt sentences, one warning code). No schema change, no API change, no UI change, no new route.
 - **Design Gate / ADR**: no ADR is required. The ADR triggers (DB schema, auth, MCP tool scope) are not touched, and ADR-0228 semantics (`stated` / `implied` / `none`) are reused unchanged. The new warning code extends the existing `ConsistencyWarning` union additively inside the already-versioned payload `consistency.warnings`.
 
 ## 1. Problem (drone analysis, version 16, verified on the dev DB)
@@ -24,11 +24,11 @@ The web anchor extraction took the quote "It will grow from $44.32 billion in 20
 | D-2 | Item-year fallback | When the text names no period and the item carries both `year` (base) and `target_year` exactly one year apart (forecast extraction), the CAGR is dropped with `source: "item_years"`. Text evidence always wins over the fallback. |
 | D-3 | Drop the CAGR, keep the size | The item stays accepted with its size; `values.cagr` is omitted and `ExcerptGroundedItem.cagrPeriodDrop` records `{code, droppedCagrPct, fromYear, toYear, source}`. The hook runs after `cagrAsFraction`, so percent-notation values (20.6) are normalised first and guarded identically. |
 | D-4 | Typed warning, no stated claim | The pipeline emits `ConsistencyWarning { code: "cagr_single_year_period", section: "consistency" }` for a dropped CAGR on the selected primary (anchor) and for dropped forecast items. With no stated CAGR the existing step-5 rule yields `topDownFrac = twoPointImplied` (basis `implied`) when a future size exists, otherwise `not_entered` (basis none), so the consensus never claims `stated` for a one-year rate (ADR-0228 semantics). |
-| D-5 | Prompt alignment | The anchor and primary-forecast extraction instructions now ask for the forecast-period (multi-year) CAGR together with a target-year size, forbid reporting a one-year growth as `cagr`, and say to leave `cagr` out when its period is not stated. English literals only (the i18n baseline for `market-sizing-pipeline.ts` does not rise). The deterministic guard is the enforcement; the prompt only reduces how often it fires. |
+| D-5 | Prompt alignment | The CAGR-period rules (prefer the multi-year forecast-period CAGR and a target-year size; never report a one-year growth as `cagr`; leave `cagr` out when its period is not stated) live in the prompt registry, not in code: the `# Task` section of `s1.search_excerpt_extract` in `app/web-next/prompts/prompts.json` (regenerated into `prompts.generated.ts` / `pm-catalog.generated.ts`). Both the anchor and the primary-forecast extraction calls use that registered system prompt (`extractFromExcerpts`, `promptKey: "s1.search_excerpt_extract"`), so the single entry covers them and no inline instruction text was added to `market-sizing-pipeline.ts` (no prompt text in code). The deterministic guard is the enforcement; the prompt only reduces how often it fires. |
 
 ## 3. Limits
 
-- A one-year rate whose quote shows no year range stays `unknown` and is accepted; the guard cannot prove it. The prompt sentence is the only defence there.
+- A one-year rate whose quote shows no year range stays `unknown` and is accepted; the guard cannot prove it. The registered prompt rules are the only defence there.
 - The warning renders through the generic code fallback in the warning chips; a localised label is a follow-up UI catalog entry (not done here, to keep this change out of the UI).
 - Existing stored versions are immutable (ADR-0005): the drone version 16 keeps its 20.6% until the analysis is rerun.
 
