@@ -20,6 +20,7 @@
 // table-fixed-pct를 쓰고, 긴 문장은 잘리지 않고 줄바꿈한다. 열·셀의 내용은 그대로다.
 
 import { useTranslations } from "next-intl";
+import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
 import type { ReactNode } from "react";
 import type { DemandPipelineEntry, RegulatoryComparisonEntry } from "../../../lib/market-sizing.ts";
 import type { MarketGeography } from "../../../lib/market-pinning.ts";
@@ -136,6 +137,7 @@ export function PipelineGeographyTables({
 }) {
   const t = useTranslations("stages.s1.sizingAnalysisTabs");
   const tc = useTranslations("common");
+  const tp = useTranslations();
   const table = (rows: readonly DemandPipelineEntry[], ariaLabel: string) => (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
     // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
@@ -171,7 +173,7 @@ export function PipelineGeographyTables({
                   </span>
                 ) : null}
               </td>
-              <td className="text-[length:var(--fs-caption)]">{p.status}</td>
+              <td className="text-[length:var(--fs-caption)]">{renderProseValue(p.status, proseT(tp))}</td>
               <td className="tabular-nums">{p.codTarget ?? "—"}</td>
               <td className="text-[length:var(--fs-caption)]">
                 {p.sourceUrl ? (
@@ -214,6 +216,7 @@ export function RegulationGeographyTables({
 }) {
   const t = useTranslations("stages.s1.sizingAnalysisTabs");
   const tc = useTranslations("common");
+  const tp = useTranslations();
   const table = (rows: readonly RegulatoryComparisonEntry[], ariaLabel: string) => (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
     // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
@@ -236,7 +239,9 @@ export function RegulationGeographyTables({
             <tr key={`${r.jurisdiction}-${r.item}-${i}`}>
               <td className="font-semibold">{r.jurisdiction}</td>
               <td className="whitespace-normal">{r.item}</td>
-              <td className="whitespace-normal text-[length:var(--fs-caption)]">{r.status}</td>
+              <td className="whitespace-normal text-[length:var(--fs-caption)]">
+                {renderProseValue(r.status, proseT(tp))}
+              </td>
               <td>
                 <span className={`status-chip ${r.confirmedDirectly ? "status-green" : "status-not-started"}`}>
                   {r.confirmedDirectly ? t("directCheck") : t("indirectOrEstimated")}

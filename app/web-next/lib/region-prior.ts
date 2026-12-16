@@ -29,6 +29,7 @@
 // owns the calls and the storage; this module owns the arithmetic and the rules.
 
 import { formatPct, pctPoints } from "./format.ts";
+import { legacyKoText, prose, type ProseRef } from "./localization/prose.ts";
 import { renderFragment } from "./prompts.ts";
 import { externalGroundingOfCandidate, type CandidateGroundingInput } from "./s1-grounding.ts";
 
@@ -837,23 +838,30 @@ export function buildReasonReaskNote(regions: ReadonlyArray<string>, totalVariat
   return renderFragment("_shared.s1_region_prior_reask", { params });
 }
 
-/**
- * The step-3 summary sentence (§6.4). The prior's state is a mechanical fact of
- * the run, so it is appended to the stored summary rather than left to the model's
- * rewrite.
- */
-export function regionPriorSummaryLine(prior: RegionPrior, deviation?: RegionPriorDeviation): string {
-  if (prior.state === "not_applicable") {
-    return " 권역 prior 미적용 — 국내(KR) 단일 권역";
-  }
+/** Code+params refs for the step-3 prior summary sentence (§6.4). The prior's
+ * state is a mechanical fact of the run, so it is appended as code refs rather
+ * than left to the model's rewrite. */
+export function regionPriorSummaryRefs(prior: RegionPrior, deviation?: RegionPriorDeviation): ProseRef[] {
+  if (prior.state === "not_applicable") return [prose("payload.s1.step3.prior.not_applicable")];
   if (prior.state === "none") {
-    return ` 권역 prior 없음 — 자격 통과 출처 0건(분해 제시 ${prior.pool.withSplit}/${prior.pool.evidenceSources}건)`;
+    return [
+      prose("payload.s1.step3.prior.none", {
+        withSplit: prior.pool.withSplit,
+        evidenceSources: prior.pool.evidenceSources,
+      }),
+    ];
   }
   const s = prior.selected as RegionPriorSelected;
   const year = s.year ?? REGION_PRIOR_ANCHOR_YEAR;
   if (prior.state === "conflict") {
     const c = prior.conflictWith?.[0];
-    return ` 권역 prior 불일치 — ${s.label}/${c?.label ?? "다른 출처"} 권역 ${pctPoints(c?.maxGapPp ?? REGION_PRIOR_CONFLICT_PP, { unit: "percent" })} 차이, ${s.label} 채택(사람 판정 대기)`;
+    return [
+      prose("payload.s1.step3.prior.conflict", {
+        label: s.label,
+        otherLabel: c?.label ?? "다른 출처",
+        gap: pctPoints(c?.maxGapPp ?? REGION_PRIOR_CONFLICT_PP, { unit: "percent" }),
+      }),
+    ];
   }
   const d = deviation ?? {
     totalVariationPp: 0,
@@ -862,21 +870,43 @@ export function regionPriorSummaryLine(prior: RegionPrior, deviation?: RegionPri
     overallReason: null,
     totalVariationUnexplained: false,
   };
-  return ` 권역 prior: ${s.label} (${year}) 1건 · 최대 편차 ${pctPoints(d.maxPp, { unit: "percent" })} · 총 변동 ${pctPoints(d.totalVariationPp, { unit: "percent" })} · 조정 권역 ${d.regionsOverThreshold.length}개`;
+  return [
+    prose("payload.s1.step3.prior.selected", {
+      label: s.label,
+      year,
+      maxDeviation: pctPoints(d.maxPp, { unit: "percent" }),
+      totalVariation: pctPoints(d.totalVariationPp, { unit: "percent" }),
+      adjustedCount: d.regionsOverThreshold.length,
+    }),
+  ];
 }
 
-/** The machine limitation sentence appended to step 7 (§6.4). `null` when the
- *  prior is a clean selection (nothing to warn about). */
-export function regionPriorLimitation(prior: RegionPrior): string | null {
+/** Legacy string form of the step-3 prior summary sentence (old callers/tests):
+ * renders the code refs in the ko master catalog. */
+export function regionPriorSummaryLine(prior: RegionPrior, deviation?: RegionPriorDeviation): string {
+  return regionPriorSummaryRefs(prior, deviation)
+    .map((ref) => legacyKoText(ref.code, ref.params))
+    .join("");
+}
+
+/** Code+params ref for the machine limitation sentence appended to step 7
+ * (§6.4). Null when the prior is a clean selection (nothing to warn about). */
+export function regionPriorLimitationRef(prior: RegionPrior): ProseRef | null {
   if (prior.state === "not_applicable") return null;
-  if (prior.state === "none") {
-    return "권역 배분은 외부 벤치마크와 대조되지 않았다 — 앵커 출처 중 권역 분해를 제공하고 자격을 통과한 출처가 없다";
-  }
+  if (prior.state === "none") return prose("payload.s1.limitations.region_prior_none");
   if (prior.state === "conflict") {
     const gap = prior.conflictWith?.[0]?.maxGapPp ?? REGION_PRIOR_CONFLICT_PP;
-    return `권역 prior가 출처 간 ${pctPoints(gap, { unit: "percent" })} 어긋난다 — 한 출처를 채택했고 사람 판정이 필요하다`;
+    return prose("payload.s1.limitations.region_prior_conflict", {
+      gap: pctPoints(gap, { unit: "percent" }),
+    });
   }
   return null;
+}
+
+/** Legacy string form (old callers/tests). */
+export function regionPriorLimitation(prior: RegionPrior): string | null {
+  const ref = regionPriorLimitationRef(prior);
+  return ref ? legacyKoText(ref.code, ref.params) : null;
 }
 
 // ── The region note ('주요 조정') — the sentence must LEAD with the basis ─────
@@ -973,6 +1003,46 @@ export function composeRegionNote(input: RegionNoteInput): string {
     ` · 앵커 $${input.anchorTotal.toFixed(2)}B × 가중치×믹스로 기준선 셀 구성(소수 3자리 반올림)` +
     ` — ${input.modelSentence} — 검증 전`
   );
+}
+
+export type RegionOriginKind = "none" | "explicit_zero" | "source_direct" | "web_excerpt" | "no_excerpt";
+export type RegionModelSentenceKind = "llm" | "sources_direct" | "allocation_fallback";
+
+export interface RegionNoteRefInput extends RegionNoteInput {
+  originKind?: RegionOriginKind;
+  originLabel?: string;
+  modelSentenceKind?: RegionModelSentenceKind;
+}
+
+/** Code+params reference for the region note (ADR-0230 §8). New writes store
+ * this instead of a localized string; legacy callers keep composeRegionNote(). */
+export function composeRegionNoteRef(input: RegionNoteRefInput): ProseRef {
+  const src = priorSourceName(input.prior);
+  const p = input.priorWeight;
+  const d = input.weightDeviationPp;
+  const hasPrior = isFiniteNum(p) && isFiniteNum(d);
+  const originKind: RegionOriginKind =
+    input.basis === "prior" || input.basis === "legacy_uniform" ? "none" : (input.originKind ?? "none");
+  const conflict = input.prior?.state === "conflict";
+  const conflictLabels = input.prior?.conflictWith?.map((c) => c.label).join("/") || "";
+  const sentenceKind = input.modelSentenceKind ?? "llm";
+  return prose("payload.s1.region_note.composed", {
+    weight: formatPct(input.weight, { unit: "percent" }),
+    basis: input.basis === "legacy_uniform" ? "legacy_uniform" : input.basis,
+    priorSource: src ?? "",
+    hasSource: String(Boolean(src)),
+    priorWeight: hasPrior ? formatPct(p, { unit: "percent" }) : "",
+    hasDeviation: String(hasPrior),
+    deviation: hasPrior || input.basis === "model" || input.basis === "model_unexplained" ? signedPp(d ?? 0) : "",
+    evenShare: formatPct(input.evenSharePct, { unit: "percent" }),
+    origin: originKind,
+    originLabel: input.originLabel ?? "",
+    conflict: conflict ? "conflict" : "none",
+    conflictLabels,
+    anchorTotal: input.anchorTotal.toFixed(2),
+    modelSentenceKind: sentenceKind,
+    modelSentence: sentenceKind === "llm" ? input.modelSentence : "",
+  });
 }
 
 /**

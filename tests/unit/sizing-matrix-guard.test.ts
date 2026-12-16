@@ -4,6 +4,7 @@
  *  the helper unit tests plus the §6 T1/T2 pipeline-level runs, driven by a
  *  stubbed LLM seam (mocked llm module — degenerate completion, no network). */
 import { test, expect, describe, afterAll, beforeEach, mock } from "bun:test";
+import { proseKo, proseListKo, summaryKo, pendingKo } from "./helpers/prose-render.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 // type-only fixture annotation (below) — import type is erased at runtime
 import type { TopDownConsensusSource } from "../../app/web-next/lib/market-sizing-pipeline.ts";
@@ -345,9 +346,9 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
     // Single-source pinning: the primary source's own stated CAGR is the only input.
     // ADR-0228 D-5: the persisted note is the short caveat (source/CAGR basis live in
     // consistency.source and the reference chip) and carries a stable toleranceKind.
-    expect(matrix.consistency.tolerance).toBe("같은 출처 단일 입력 · 내부 정합성 확인용(독립 검증 아님)");
+    expect(proseKo(matrix.consistency.tolerance)).toBe("같은 출처 단일 입력 · 내부 정합성 확인용(독립 검증 아님)");
     expect((matrix.consistency as { toleranceKind?: string }).toleranceKind).toBe("same_source");
-    expect(matrix.consistency.tolerance).not.toContain("스텁 리서치 기관 전망");
+    expect(proseKo(matrix.consistency.tolerance)).not.toContain("스텁 리서치 기관 전망");
     // The tracked LLM prior queries are not burned: step-5 consensus AND the
     // step 5-B forecast ask (both reuse the same recorded reference) are skipped.
     const prompts = llmStub.prompts.join("\n");
@@ -373,7 +374,7 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
     // D-2: the step 5-B LLM-prior forecast fallback is removed — never asked.
     expect(prompts).not.toContain("publicly reported future market forecast");
     expect(matrix.consistency.topDownCagr).toBe(0);
-    expect(matrix.consistency.tolerance).toBe(
+    expect(proseKo(matrix.consistency.tolerance)).toBe(
       "탑다운 컨센서스 미입력 — primary가 CAGR·두 점 정보를 제공하지 않았습니다(다른 출처로 채우지 않음).",
     );
   });

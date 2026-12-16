@@ -6,6 +6,7 @@
  */
 import { test, expect, beforeAll, afterAll, describe, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
+import { proseKo, proseListKo, summaryKo, pendingKo } from "./helpers/prose-render.ts";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
@@ -375,7 +376,7 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
     expect(m.cagrBase.KR.national_total).toBeCloseTo(0.06, 6);
     expect(m.regions[0].mix).toEqual({ national_total: 100 });
     expect(m.sourcePinning.segmentAxis.source).toBe("national_uniform");
-    expect(m.consistency.tolerance).toContain("non_independent");
+    expect(proseKo(m.consistency.tolerance)).toContain("non_independent");
   });
 
   test("domestic with only a global source → blocked domestic_source_unavailable, failure row, no version", async () => {
@@ -514,5 +515,49 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
     expect(joined).not.toContain("Write every narrative value in Korean.");
     expect(agentCalls.length).toBeGreaterThan(0);
     for (const call of agentCalls) expect(call.detail?.outputLocale).toBe("en");
+
+    // PR 7 write path: payload meta.outputLocale, deterministic prose codes,
+    // changelog/confidence_basis encoded refs, and localized_content source rows
+    // in the same transaction as the immutable version.
+    const version = db
+      .query(
+        "SELECT id, payload, changelog, confidence_basis FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1",
+      )
+      .get(aid) as { id: string; payload: string; changelog: string; confidence_basis: string };
+    const parsed = JSON.parse(version.payload) as {
+      meta?: { outputLocale?: string; changelog?: any };
+      matrix: any;
+      stepSummaries: any[];
+    };
+    expect(parsed.meta?.outputLocale).toBe("en");
+    expect(parsed.meta?.changelog).toMatchObject({ code: "payload.s1.changelog.first", params: {} });
+    expect(parsed.matrix.consistency.tolerance).toMatchObject({ code: expect.stringMatching(/^payload\.s1\./) });
+    expect(parsed.stepSummaries[0].pendingInputs[0]).toMatchObject({ code: "payload.s1.pending.hops" });
+    expect(JSON.parse(version.changelog)).toMatchObject({ code: "payload.s1.changelog.first" });
+    expect(JSON.parse(version.confidence_basis)).toMatchObject({
+      code: expect.stringMatching(/^payload\.s1\.confidence_basis\./),
+    });
+    const localized = db
+      .query(
+        "SELECT id, entity_type, entity_id, field_path, locale, content, is_source, provenance, status, source_hash, content_hash, prompt_key, llm_call_id, created_by, created_at FROM localized_content WHERE entity_type = 'market_sizing_version' AND entity_id = ? ORDER BY field_path",
+      )
+      .all(version.id) as Array<Record<string, any>>;
+    expect(localized.length).toBeGreaterThan(0);
+    expect(localized.some((r) => r.field_path === "/stepSummaries/0/summary")).toBe(true);
+    expect(localized.some((r) => r.field_path.includes("consistency/tolerance"))).toBe(false);
+    for (const row of localized) {
+      expect(row.entity_type).toBe("market_sizing_version");
+      expect(row.entity_id).toBe(version.id);
+      expect(row.locale).toBe("en");
+      expect(row.is_source).toBe(1);
+      expect(row.provenance).toBe("generated");
+      expect(row.status).toBe("fresh");
+      expect(row.source_hash).toBe(row.content_hash);
+      expect(row.source_hash).toMatch(/^[0-9a-f]{64}$/);
+      expect(row.created_by).toBe("market-sizing-pipeline");
+      expect(row.created_at).toBeTruthy();
+      expect(row.id.length).toBeGreaterThan(10);
+    }
+    expect(localized.find((r) => r.field_path === "/stepSummaries/0/summary")?.prompt_key).toBe("s1.sizing_summarize");
   });
 });

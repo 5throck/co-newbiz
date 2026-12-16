@@ -1,6 +1,5 @@
 {
   "procedures/_validate.ts|TS2322": 2,
-  "scripts/co-newbiz/backfill-hyd-brk-report.ts|TS2304": 1,
   "scripts/co-newbiz/dart-collect.ts|TS2304": 2,
   "scripts/co-newbiz/fin-pipeline.ts|TS2345": 1,
   "scripts/co-newbiz/graph-map.ts|TS2322": 1,

@@ -53,7 +53,7 @@ export const CATALOG_VERSION = "1.1.0";
 export const SPEC_VERSION = "2.23.0";
 /** SSOT 원문 해시(앞 16자) — 드리프트 원인 규명용. */
 export const CATALOG_SOURCES = {
-  "promptsJson": "465117093610ad72",
+  "promptsJson": "db0e803a9ca343c4",
   "flowSpecYaml": "a75ae3a0fab05f86",
   "agentRoster": "ca52ae0fb7e729ce"
 };

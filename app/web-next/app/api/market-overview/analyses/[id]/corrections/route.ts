@@ -18,6 +18,9 @@ import { prepareCorrection } from "../../../../../../lib/sizing-correction-reque
 import { buildPropagationSummary, createPropagationItems } from "../../../../../../lib/sizing-propagation.ts";
 import { fail, ok } from "../../../../../../lib/envelope.ts";
 import { recordRunFailureSafe } from "../../../../../../lib/market-failure.ts";
+import { encodeProseRef, prose } from "../../../../../../lib/localization/prose.ts";
+import { insertLocalizedSourceRows } from "../../../../../../lib/localization/source-writes.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 
 function failureCodeOf(violations: Array<{ code: string }>): string {
   for (const code of [
@@ -91,8 +94,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const now = spec.at;
   const versionId = ulid();
-  const analysis = db.query("SELECT industry_id FROM market_sizing_analysis WHERE id = ?").get(analysisId) as {
+  const analysis = db
+    .query("SELECT industry_id, output_locale FROM market_sizing_analysis WHERE id = ?")
+    .get(analysisId) as {
     industry_id: string;
+    output_locale?: string | null;
   } | null;
   // 데이터 신뢰도 등급은 새 버전 행이 함께 진다(파이프라인·seed와 같은 규칙) —
   // 보정은 셀·CAGR을 다시 계산했을 뿐 산출 기원(provenance·합성 여부)을 바꾸지 않는다.
@@ -108,6 +114,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 흡수기로 쓴다 — INSERT가 0행을 바꾸면 다른 보정·재분석이 먼저 그 버전을 가져간
   // 것이므로 409 base_version_stale로 접는다(500으로 새면 안 된다). 감사는 그
   // 판정 **뒤에만** 쓴다.
+  const locale = await resolveRequestLocale(request, { userId: spec.by }, { db });
+  const confidenceBasisRef = prose(confidence.basisCode, confidence.basisParams);
   const written = db.transaction((): boolean => {
     const res = db.run(
       `INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, changelog, created_by, created_at, data_confidence_grade, chain_hops, confidence_basis)
@@ -123,10 +131,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         now,
         confidence.grade,
         confidence.chainHops,
-        confidence.basis,
+        encodeProseRef(confidenceBasisRef),
       ],
     );
     if (res.changes === 0) return false;
+    insertLocalizedSourceRows(db, {
+      entityType: "market_sizing_version",
+      entityId: versionId,
+      payload: outcome.payload,
+      locale,
+      createdBy: spec.by,
+      createdAt: now,
+    });
     appendAudit(db, {
       actor: spec.by,
       action: "market_sizing_analysis.correct",

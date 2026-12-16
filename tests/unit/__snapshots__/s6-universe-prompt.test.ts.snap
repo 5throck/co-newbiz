@@ -21,7 +21,7 @@ Length limits in characters: headline 90, each scope sentence 120, value_chain 1
 {{> _shared.language_directive}}
 JSON keys stay in English.
 Write conclusions, not process: never end a sentence with a derivation phrase such as "set it as the basis", "derived by reflecting it", or "excluded and processed".
-Mark an unverifiable field with the Korean marker "검증 필요".
+Mark an unverifiable field with the marker token "[[needs_verification]]".
 
 # Proposal-only disclaimer
 This output is a proposal. A person reviews, edits, and records the direction. Do not present it as a decision or a record. Do not write a disclaimer sentence inside the values."

@@ -9,6 +9,7 @@ import { RegistryStatus } from "./RegistryStatus.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
 import { SectionScopeBadge } from "./PinningViews.tsx";
 import { useTranslations } from "next-intl";
+import { proseT, renderProseValue, renderSummaryValue } from "../../../lib/localization/prose.ts";
 
 function sectionMarketGeography(ctx: SizingReportState): MarketGeography | null {
   const extra = ctx as SizingReportState & { marketGeography?: MarketGeography | null };
@@ -104,6 +105,7 @@ export function SizingRegulationTab({ ctx }: { ctx: SizingReportState }) {
 export function SizingRiskTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingAnalysisTabs");
   const tc = useTranslations("common");
+  const tp = useTranslations();
   const { tab, matrix } = ctx;
   return (
     <>
@@ -123,7 +125,9 @@ export function SizingRiskTab({ ctx }: { ctx: SizingReportState }) {
               >
                 {t("upperBound")} {matrix.ragCapRecommendation.grade.toUpperCase()}
               </span>
-              <p className="mt-2 mb-0 text-[length:var(--fs-body)]">{matrix.ragCapRecommendation.rationale}</p>
+              <p className="mt-2 mb-0 text-[length:var(--fs-body)]">
+                {renderProseValue(matrix.ragCapRecommendation.rationale, proseT(tp))}
+              </p>
             </div>
           )}
           {matrix.killCriteriaProposals && matrix.killCriteriaProposals.length > 0 && (
@@ -181,7 +185,7 @@ export function SizingRiskTab({ ctx }: { ctx: SizingReportState }) {
                     {matrix.verificationLedger.map((v, i) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: the same text can repeat (project / jurisdiction / claim), so a non-index key would collide; the list is render-only and never reordered in place
                       <tr key={i}>
-                        <td className="font-semibold">{v.claim}</td>
+                        <td className="font-semibold">{renderProseValue(v.claim, proseT(tp))}</td>
                         <td className="sizing-verdict-cell">
                           <span
                             className={`status-chip ${v.status === "confirmed" ? "status-green" : v.status === "could_not_verify" ? "status-red" : "status-amber"}`}
@@ -194,7 +198,7 @@ export function SizingRiskTab({ ctx }: { ctx: SizingReportState }) {
                           </span>
                         </td>
                         <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                          {v.note ?? "—"}
+                          {v.note ? renderProseValue(v.note, proseT(tp)) : "—"}
                         </td>
                       </tr>
                     ))}
@@ -217,6 +221,7 @@ export function SizingRiskTab({ ctx }: { ctx: SizingReportState }) {
 export function SizingValidateTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingAnalysisTabs");
   const tc = useTranslations("common");
+  const tp = useTranslations();
   const { tab, matrix, detail, stepSummaries } = ctx;
   return (
     <>
@@ -242,15 +247,16 @@ export function SizingValidateTab({ ctx }: { ctx: SizingReportState }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {matrix.crossValidation.map((v) => {
+                  {matrix.crossValidation.map((v, i) => {
                     const meta = VALIDATION_STATUS_META[v.status] ?? VALIDATION_STATUS_META.directional;
                     return (
-                      <tr key={v.claim}>
-                        <td className="font-semibold">{v.claim}</td>
+                      // biome-ignore lint/suspicious/noArrayIndexKey: claim text can repeat; list is static per render
+                      <tr key={i}>
+                        <td className="font-semibold">{renderProseValue(v.claim, proseT(tp))}</td>
                         <td className="sizing-verdict-cell">
                           <span className={`status-chip ${meta.chip}`}>{meta.label}</span>
                         </td>
-                        <td className="text-[length:var(--fs-caption)]">{v.evidence}</td>
+                        <td className="text-[length:var(--fs-caption)]">{renderProseValue(v.evidence, proseT(tp))}</td>
                       </tr>
                     );
                   })}
@@ -266,7 +272,7 @@ export function SizingValidateTab({ ctx }: { ctx: SizingReportState }) {
             <ol className="sizing-limitations">
               {matrix.limitations.map((l, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: the same text can repeat (project / jurisdiction / claim), so a non-index key would collide; the list is render-only and never reordered in place
-                <li key={i}>{l}</li>
+                <li key={i}>{renderProseValue(l, proseT(tp))}</li>
               ))}
             </ol>
             {matrix.sectionConfidence && matrix.sectionConfidence.length > 0 && (
@@ -290,7 +296,7 @@ export function SizingValidateTab({ ctx }: { ctx: SizingReportState }) {
                       {matrix.sectionConfidence.map((s, i) => (
                         // biome-ignore lint/suspicious/noArrayIndexKey: the same text can repeat (project / jurisdiction / claim), so a non-index key would collide; the list is render-only and never reordered in place
                         <tr key={i}>
-                          <td className="font-semibold">{s.section}</td>
+                          <td className="font-semibold">{renderProseValue(s.section, proseT(tp))}</td>
                           <td>
                             <span
                               className={`status-chip ${s.grade === "A" || s.grade === "B" ? "status-green" : s.grade === "B-" || s.grade === "C" ? "status-amber" : "status-red"}`}
@@ -299,7 +305,7 @@ export function SizingValidateTab({ ctx }: { ctx: SizingReportState }) {
                             </span>
                           </td>
                           <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                            {s.note ?? "—"}
+                            {s.note ? renderProseValue(s.note, proseT(tp)) : "—"}
                           </td>
                         </tr>
                       ))}
@@ -339,7 +345,7 @@ export function SizingValidateTab({ ctx }: { ctx: SizingReportState }) {
                       {s.source === "llm" ? t("llmSummary") : t("deterministicSummary")}
                     </span>
                     <br />
-                    {s.summary}
+                    {renderSummaryValue(s, proseT(tp))}
                   </li>
                 ))}
               </ol>

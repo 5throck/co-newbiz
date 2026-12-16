@@ -43,6 +43,7 @@ export async function runOpportunityEvaluationChain(input: OpportunityChainInput
   // 1) market-intelligence-agent — 요인 분석 (요인이 비어 있으면 도출)
   let factors = input.factors;
   if (factors.opportunity.length === 0 && factors.risk.length === 0) {
+    const insufficient = "[[insufficient_evidence]] — 분석가 확인 필요";
     const res = await ask(
       {
         key: "market-intelligence-agent",
@@ -52,7 +53,7 @@ export async function runOpportunityEvaluationChain(input: OpportunityChainInput
       },
       "당신은 시장 인텔리전스 분석가입니다. 근거 안에서만 기회·위험 요인을 도출하세요. JSON만 반환합니다.",
       `JSON: {"opportunity":["..."],"risk":["..."]} — 각 2~4개.\n\n${ctxLine}`,
-      () => JSON.stringify({ opportunity: ["근거 부족 — 분석가 확인 필요"], risk: ["근거 부족 — 분석가 확인 필요"] }),
+      () => JSON.stringify({ opportunity: [insufficient], risk: [insufficient] }),
       1200,
     );
     try {
@@ -124,7 +125,7 @@ export async function runOpportunityEvaluationChain(input: OpportunityChainInput
       JSON.stringify({
         view: "결정론 폴백 — 적합성 분석 미생성.",
         verdict: "Hold",
-        reason: "자동 판단 근거 부족 — 분석가 판정 필요.",
+        reason: "자동 판단 [[insufficient_evidence]] — 분석가 판정 필요.",
       }),
     800,
   );

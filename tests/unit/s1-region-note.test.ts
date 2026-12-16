@@ -235,8 +235,9 @@ describe("region note — rendering surface", () => {
     expect(keyAdjustments(en)).toBe("Key adjustments");
     expect(ko.stages.s1.sizingCharts.regionNotes).toBe("비고");
     expect(en.stages.s1.sizingCharts.regionNotes).toBe("Notes");
-    // No catalog value carries the note — it is stored prose, not a translated label.
-    expect(JSON.stringify(ko)).not.toContain("기계 산출");
+    // The region-note surface itself is still a stored string (new S1 summary codes
+    // live under payload.s1.*; this label check only pins the label keys).
+    expect(JSON.stringify(ko.stages.s1.sizingCharts)).not.toContain("기계 산출");
     expect(JSON.stringify(en)).not.toContain("기계 산출");
   });
 });

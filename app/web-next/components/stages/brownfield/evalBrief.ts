@@ -1,5 +1,5 @@
 // Split from components/stages/BrownfieldStage.tsx (Wave U-3 decomposition); behavior unchanged.
-import { SCREENING_VERDICT_KO, normalizeVerdict } from "../../../lib/brownfield-precheck.ts";
+import { SCREENING_VERDICT_LABEL_KEYS, normalizeVerdict } from "../../../lib/brownfield-precheck.ts";
 import type { TranslatorFn } from "../../../i18n/config.ts";
 import type { TargetRow, ChecklistItem, PrecheckDraftItem } from "./types.ts";
 
@@ -47,7 +47,9 @@ export function buildEvalBriefMd(
         if (!saved[itemId] || saved[itemId] === "pending") hasProposed = true;
       }
     }
-    const verdicts = ids.map((id) => SCREENING_VERDICT_KO[normalizeVerdict(states[id])]);
+    const verdicts = ids.map((id) =>
+      tr(`stages.s67.shortlistSection.${SCREENING_VERDICT_LABEL_KEYS[normalizeVerdict(states[id])]}`),
+    );
     const assessed = ids.filter((id) => normalizeVerdict(states[id]) !== "pending").length;
     // ADR-0200 §6: the committee must never read an AI-filled score as a human one.
     const unreviewed = t.eval_summary?.unreviewed_total ?? 0;

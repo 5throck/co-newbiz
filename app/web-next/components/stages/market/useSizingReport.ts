@@ -9,6 +9,7 @@ import { regionTotal, type MarketGeography, type SizingMatrix } from "../../../l
 import type { IndustryDetail, ChainProposal } from "./types.ts";
 import { currentProposalDetail as selectCurrentProposalDetail } from "./proposal-context.ts";
 import { useTranslations } from "next-intl";
+import type { ProseValue } from "../../../lib/localization/prose.ts";
 
 export function useSizingReport({
   detail,
@@ -22,7 +23,13 @@ export function useSizingReport({
 }: {
   detail: IndustryDetail;
   matrix: SizingMatrix;
-  stepSummaries: Array<{ step: number; summary: string; source: string; pendingInputs: string[] }> | null;
+  stepSummaries: Array<{
+    step: number;
+    summary: string;
+    source: string;
+    summaryCodes?: ProseValue[];
+    pendingInputs: ProseValue[];
+  }> | null;
   analysisId: string | null;
   versionNo: number | null;
   /** 레거시 버전(매트릭스에 marketGeography 없음)의 지리 폴백 — 4-B·5-B 표시 정규화용. */

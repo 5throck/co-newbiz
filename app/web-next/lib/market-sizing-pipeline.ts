@@ -190,7 +190,7 @@ import {
   applyRegionPrior,
   buildReasonReaskParams,
   buildRegionPriorPromptParams,
-  composeRegionNote,
+  composeRegionNoteRef,
   REGION_PRIOR_CONFLICT_PP,
   REGION_PRIOR_DEFINITION_GAP_PCT,
   REGION_PRIOR_PERIOD_YEARS,
@@ -198,7 +198,9 @@ import {
   REGION_PRIOR_SUM_TOLERANCE_PP,
   REGION_PRIOR_TOTAL_VARIATION_PP,
   regionPriorLimitation,
+  regionPriorLimitationRef,
   regionPriorSummaryLine,
+  regionPriorSummaryRefs,
   type RegionPrior,
 } from "./region-prior.ts";
 // design 2026-12-14-segment-axis-source-first (DEC-20261214-07) — the segment axis
@@ -207,7 +209,7 @@ import {
 import {
   parseSegmentTaxonomy,
   resolveSegmentAxis,
-  segmentAxisSummaryLine,
+  segmentAxisSummaryRef,
   SEGMENT_TAXONOMY_MIN,
   selectSourceSegmentAxis,
   sourceSegmentAxis,
@@ -281,10 +283,12 @@ import {
   readRegionAllocation,
 } from "./sizing-allocation.ts";
 import { KSIC_ALIASES, searchKsic } from "./ksic.ts";
-import { promptAgent, promptParams, renderPrompt, type PromptKey, type TemplateKey } from "./prompts.ts";
+import { promptAgent, renderPrompt, type PromptKey, type TemplateKey } from "./prompts.ts";
 import { KO_DATA } from "./ko-data-values.ts";
 import { scheduledOutputLocale } from "./output-locale.ts";
 import { refreshAutoSizingLinks } from "./sizing-auto-link.ts";
+import { encodeProseRef, legacyKoText, prose, type ProseRef, type ProseValue } from "./localization/prose.ts";
+import { insertLocalizedSourceRows } from "./localization/source-writes.ts";
 
 // D-A — 프롬프트 힌트에 실어 보낼 수용 드라이버명 상한(design
 // 2026-11-14-driver-proposal-dedupe-overshoot §4) — brownfield-proposal-ignore의
@@ -505,9 +509,13 @@ const LEGACY_SIX_CODES: readonly string[] = [...LEGACY_REGION_CODES];
 
 export interface StepSummary {
   step: number;
+  /** LLM narrative summary (empty when the fallback code in summaryCodes stands alone). */
   summary: string;
   source: "llm" | "synthesis";
-  pendingInputs: string[];
+  /** Deterministic code-built notes appended to the LLM summary (ProseRefs). */
+  summaryCodes?: ProseRef[];
+  /** New writes store ProseRefs; legacy stored versions may hold strings. */
+  pendingInputs: ProseValue[];
 }
 
 // 결정 2(design 2026-12-12-s1-consistency) — 추적 JSON 호출의 실패는 그 자리에서
@@ -548,22 +556,13 @@ export interface S1PromptSpec {
   params: Record<string, S1PromptParamValue>;
 }
 
-/** Inject the legacy Korean unverified marker literal as data when the registry entry declares it. */
-function withUnverifiedMarker(
-  key: PromptKey | TemplateKey,
-  params: Record<string, S1PromptParamValue>,
-): Record<string, S1PromptParamValue> {
-  const needsMarker = promptParams(key).some((decl) => decl.name === "unverifiedMarker");
-  return needsMarker ? { ...params, unverifiedMarker: KO_DATA.needsVerification } : params;
-}
-
 function renderS1Prompt(
   key: PromptKey | TemplateKey,
   params: Record<string, S1PromptParamValue>,
   outputLocale: string,
 ) {
   return renderPrompt(key, {
-    params: withUnverifiedMarker(key, params),
+    params,
     outputLocale,
   });
 }
@@ -913,7 +912,7 @@ async function summarize(
   title: string,
   context: string,
   meta: { analysisId?: string; searchRunId?: string; outputLocale?: string } = {},
-): Promise<{ summary: string; source: "llm" | "synthesis" }> {
+): Promise<{ summary: string; source: "llm" | "synthesis"; summaryCodes?: ProseRef[] }> {
   // D-16 — catalog purpose stays; step/title move into detail.
   const outputLocale = scheduledOutputLocale(meta.outputLocale);
   const rendered = renderS1Prompt("s1.sizing_summarize", { industry, step, title, context }, outputLocale);
@@ -926,12 +925,25 @@ async function summarize(
     outputLocale,
     extra: { title },
   });
-  const res = await completeOrFallback(
-    rendered.messages,
-    () => `${industry} — ${title}: 방법론 절차에 따라 작성되었습니다.`,
-    { maxTokens: 400, agent },
-  );
-  return { summary: res.text, source: res.source };
+  const res = await completeOrFallback(rendered.messages, () => "", { maxTokens: 400, agent });
+  if (res.source !== "llm") {
+    return {
+      summary: "",
+      source: "synthesis",
+      summaryCodes: [prose("payload.s1.summary.fallback", { industry, title })],
+    };
+  }
+  return { summary: res.text, source: "llm" };
+}
+
+/** Append a deterministic code note to a summary record (keeping `summary`
+ * purely narrative for localized_content). */
+function addSummaryCode(
+  record: { summary: string; summaryCodes?: ProseRef[] },
+  ref: ProseRef | null | undefined,
+): void {
+  if (!ref) return;
+  record.summaryCodes = [...(record.summaryCodes ?? []), ref];
 }
 
 const num = (v: unknown, fallback: number): number => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
@@ -1056,10 +1068,15 @@ export interface TopDownConsensusSource {
 // Short, source-free caveats persisted as consistency.tolerance (ADR-0228 D-5):
 // the source label, origin and CAGR basis live in consistency.source and the
 // reference chip, so the note keeps only what those lack.
+const TOLERANCE_CAVEAT_CODE = {
+  same_source: "payload.s1.tolerance.same_source",
+  unverified_extract: "payload.s1.tolerance.unverified_extract",
+  llm_prior: "payload.s1.tolerance.llm_prior",
+} as const;
 const TOLERANCE_CAVEAT = {
-  same_source: "같은 출처 단일 입력 · 내부 정합성 확인용(독립 검증 아님)",
-  unverified_extract: "웹 발췌 값 · 원문 확인 전 · 내부 정합성 확인용(독립 검증 아님)",
-  llm_prior: "LLM 지식 기반 추정 · 원문 확인 전 · 내부 정합성 확인용(독립 검증 아님)",
+  same_source: legacyKoText(TOLERANCE_CAVEAT_CODE.same_source),
+  unverified_extract: legacyKoText(TOLERANCE_CAVEAT_CODE.unverified_extract),
+  llm_prior: legacyKoText(TOLERANCE_CAVEAT_CODE.llm_prior),
 } as const;
 
 export interface TopDownConsensus {
@@ -1067,9 +1084,13 @@ export interface TopDownConsensus {
   /** Basis of topDownCagr when it came from a recorded reference (implied = derived from sizes). */
   cagrBasis?: "stated" | "implied";
   summaryLabel: string; // step-5 summary의 컨센서스 표기
-  toleranceNote: string; // consistency.tolerance 노트
+  toleranceNote: string; // consistency.tolerance 노트 (legacy helper string)
+  /** New-write code+params payload for consistency.tolerance (ADR-0230 §8). */
+  toleranceRef: ProseRef;
   toleranceKind: "same_source" | "unverified_extract" | "llm_prior" | "not_entered";
   pendingInputs: string[];
+  /** New-write code+params pendingInputs (ProseRefs). */
+  pendingInputRefs: ProseRef[];
   /** R9 (v1.3.0) — 컨센서스 기원 표기 (선택): 기록 참조=user, 웹 검색 추출=
    *  web_research, LLM 선험=llm_prior. 값이 없으면(미입력) 생략. */
   source?: { label: string; url?: string; origin: "user" | "web_research" | "llm_prior" };
@@ -1109,8 +1130,10 @@ export function resolveTopDownConsensus(input: {
       topDownCagr,
       summaryLabel: `${formatPct(topDownCagr, { unit: "percent" })} (${fc.sourceLabel}, ${basis})`,
       toleranceNote: TOLERANCE_CAVEAT.same_source,
+      toleranceRef: prose(TOLERANCE_CAVEAT_CODE.same_source),
       toleranceKind: "same_source",
-      pendingInputs: ["외부 전망 원문·시장 정의 일치 여부 확인"],
+      pendingInputs: [legacyKoText("payload.s1.pending.consensus.external_forecast_definition")],
+      pendingInputRefs: [prose("payload.s1.pending.consensus.external_forecast_definition")],
       source: { label: fc.sourceLabel, ...(fc.sourceUrl ? { url: fc.sourceUrl } : {}), origin: fc.origin },
     };
   }
@@ -1126,8 +1149,10 @@ export function resolveTopDownConsensus(input: {
       ...(refCagr && refCagr.basis !== "none" ? { cagrBasis: refCagr.basis } : {}),
       summaryLabel: `${formatPct(topDownCagr, { unit: "percent" })} (기록된 외부 참조)`,
       toleranceNote: TOLERANCE_CAVEAT[refKind],
+      toleranceRef: prose(TOLERANCE_CAVEAT_CODE[refKind]),
       toleranceKind: refKind,
-      pendingInputs: ["컨센서스 원문 출처 주기적 재확인"],
+      pendingInputs: [legacyKoText("payload.s1.pending.consensus.reference_recheck")],
+      pendingInputRefs: [prose("payload.s1.pending.consensus.reference_recheck")],
       source: {
         label: ref.source_label,
         ...(ref.source_url ? { url: ref.source_url } : {}),
@@ -1144,8 +1169,10 @@ export function resolveTopDownConsensus(input: {
       topDownCagr,
       summaryLabel: `${formatPct(topDownCagr, { unit: "percent" })} (웹 검색 추출)`,
       toleranceNote: TOLERANCE_CAVEAT.unverified_extract,
+      toleranceRef: prose(TOLERANCE_CAVEAT_CODE.unverified_extract),
       toleranceKind: "unverified_extract",
-      pendingInputs: ["컨센서스 원문 출처 확인 (웹 검색 발췌 기반)"],
+      pendingInputs: [legacyKoText("payload.s1.pending.consensus.web_extract_source")],
+      pendingInputRefs: [prose("payload.s1.pending.consensus.web_extract_source")],
       source: { label: web.sourceLabel, url: web.sourceUrl, origin: "web_research" },
     };
   }
@@ -1154,16 +1181,21 @@ export function resolveTopDownConsensus(input: {
     typeof input.llmCagrFrac === "number" && input.llmCagrFrac > 0 && input.llmCagrFrac < 1
       ? roundCagrPct(input.llmCagrFrac * 100)
       : 0;
+  const toleranceRef =
+    topDownCagr > 0 ? prose(TOLERANCE_CAVEAT_CODE.llm_prior) : prose("payload.s1.tolerance.not_entered_reference");
+  const pendingRef =
+    topDownCagr > 0
+      ? prose("payload.s1.pending.consensus.cagr_source")
+      : prose("payload.s1.pending.consensus.record_reference");
   return {
     topDownCagr,
     summaryLabel: topDownCagr > 0 ? formatPct(topDownCagr, { unit: "percent" }) : "미입수",
     toleranceKind: topDownCagr > 0 ? "llm_prior" : "not_entered",
     toleranceNote:
-      topDownCagr > 0
-        ? TOLERANCE_CAVEAT.llm_prior
-        : "탑다운 컨센서스 미입력 — 보정 루프에서 외부 참조를 기록하면 재분석 때 컨센서스로 사용됩니다. 내부 정합성 확인으로만 사용(독립 검증 아님).",
-    pendingInputs:
-      topDownCagr > 0 ? ["컨센서스 CAGR의 원문 출처 확인"] : ["보정 루프에서 외부 참조로 탑다운 컨센서스 CAGR 기록"],
+      topDownCagr > 0 ? TOLERANCE_CAVEAT.llm_prior : legacyKoText("payload.s1.tolerance.not_entered_reference"),
+    toleranceRef,
+    pendingInputs: [legacyKoText(pendingRef.code)],
+    pendingInputRefs: [pendingRef],
     ...(topDownCagr > 0 ? { source: { label: input.llmSourceLabel || "LLM 선험", origin: "llm_prior" as const } } : {}),
   };
 }
@@ -1469,7 +1501,12 @@ export interface ExcerptGroundedItem {
 function cagrSinglePeriodWarning(drop: CagrPeriodDrop, label: string): ConsistencyWarning {
   return {
     code: "cagr_single_year_period",
-    detail: `${label}: CAGR ${drop.droppedCagrPct}% covers only ${drop.fromYear}-${drop.toYear} (one year); not used as a stated multi-year CAGR`,
+    detail: prose("payload.s1.warning.cagr_single_year_period", {
+      label,
+      droppedCagrPct: drop.droppedCagrPct,
+      fromYear: drop.fromYear,
+      toYear: drop.toYear,
+    }),
     section: "consistency",
   };
 }
@@ -3319,7 +3356,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       position: (["upstream", "midstream", "downstream"].includes(str(dirJson?.position))
         ? str(dirJson?.position)
         : "midstream") as "upstream" | "midstream" | "downstream",
-      note: str(dirJson?.note, "가치사슬 위치 미확정 — 분석가 확정 필요"),
+      note: str(dirJson?.note) || prose("payload.s1.chain_direction.note_fallback"),
       // biome-ignore lint/style/noNonNullAssertion: pre-existing JSON-read assertion; the guarding optional chain is the enforcement, and narrowing all nine is outside this change's scope
       relatedIndustries: (Array.isArray(dirJson?.relatedIndustries) ? dirJson!.relatedIndustries : [])
         .slice(0, 6)
@@ -3406,7 +3443,9 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
             | "leader"
             | "challenger"
             | "niche",
-          note: `${str(x.note, "")} — LLM 추정, 공시 대조 전`,
+          note: str(x.note, "")
+            ? prose("payload.s1.competitive.player_note", { note: str(x.note, "") })
+            : prose("payload.s1.competitive.player_note_suffix"),
           attributes: (Array.isArray(x.attributes) ? (x.attributes as Array<Record<string, unknown>>) : [])
             .map((a) => ({ label: str(a.label), value: str(a.value) }))
             .filter((a) => a.label && a.value)
@@ -3421,7 +3460,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       });
     const competitive: SizingMatrix["competitive"] | undefined = compJson
       ? {
-          structure: str(compJson.structure, "경쟁 구조 요약 미생성 — 수동 작성 필요"),
+          structure: str(compJson.structure) || prose("payload.s1.competitive.structure_fallback"),
           players: compPlayers,
           scope: marketGeography,
           scopeEvidence: `pipeline:${marketGeography}`,
@@ -3445,8 +3484,8 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       step: 1,
       ...s1,
       pendingInputs: [
-        ...(ksicUnresolved ? ["KSIC 코드 확정 필요 (시장분석 산업 편집에서 설정)"] : []),
-        "가치사슬 연계의 통계 hop 수 확정 (체인 등급 산정)",
+        ...(ksicUnresolved ? [prose("payload.s1.pending.ksic_unresolved")] : []),
+        prose("payload.s1.pending.hops"),
       ],
     });
 
@@ -4611,10 +4650,15 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         methodology: str(s.methodology) || undefined,
         sourceUrl: str(s.sourceUrl) || undefined,
         asOf: new Date().toISOString().slice(0, 10),
-        note: [str(s.note, ""), recollectionNote(Boolean(str(s.sourceUrl)))]
-          .filter((part) => part !== "")
-          .join(" — ")
-          .concat(" — LLM 추정, 검증 전"),
+        note: [
+          ...(str(s.note, "") ? [str(s.note, "")] : []),
+          prose(
+            str(s.sourceUrl)
+              ? "payload.s1.source_note.recollection.with_url"
+              : "payload.s1.source_note.recollection.no_quote",
+          ),
+          prose("payload.s1.source_note.llm_suffix"),
+        ],
         evidenceClass: "recollection" as const,
         // The prompt contract asks for the target market's 2026 size; a missing
         // year in a stub/LLM reply therefore means 2026 (the base year).
@@ -4665,10 +4709,12 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         label: it.label,
         estimate: it.values.size_b,
         status: "consensus" as const,
-        methodology: `웹 검색 발췌 추출 (기준 ${Math.round(it.values.year)}년)`,
+        methodology: prose("payload.s1.source_note.web_extract_methodology", {
+          year: String(Math.round(it.values.year)),
+        }),
         sourceUrl: docUrl,
         asOf: new Date().toISOString().slice(0, 10),
-        note: "웹 검색 발췌에서 추출한 시장규모 추정치 — 원문 확인 전",
+        note: [prose("payload.s1.source_note.web_extract_note")],
         // 증거 등급 (개정 2026-12-14 §2) — 발췌 검증(URL 정확 일치)을 통과한 항목만
         // 이 풀에 들어온다. 파이프라인이 인용을 실제로 가져온 유일한 항목군이다.
         evidenceClass: "verified" as const,
@@ -4717,7 +4763,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     // 센다(`countDistinctVerified`): 같은 URL이 라벨만 달리해 세 번 와도 1개다.
     const llmEntryCount = anchorSources.length - anchorWebEntries.length;
     const dedupKept: Array<{ label: string; url: string | null; web: boolean }> = [];
-    const dedupLosers = new Map<AnchorSource, string>(); // 패배 항목 → 덧붙일 통합 문구
+    const dedupLosers = new Map<AnchorSource, ProseRef>(); // 패배 항목 → 덧붙일 통합 문구
     const dedupOnce = (s: AnchorSource, isWeb: boolean): void => {
       const identity = { label: s.label, url: s.sourceUrl ?? null };
       const kept = dedupKept.find((k) => isRetiredSource([k], identity));
@@ -4727,8 +4773,8 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         dedupLosers.set(
           s,
           !isWeb && kept.web
-            ? " — 동일 소스 중복 — 웹 접지 항목으로 통합"
-            : ` — 동일 소스 중복 — ${kept.label}과(와) 통합`,
+            ? prose("payload.s1.source_note.dedup_to_web")
+            : prose("payload.s1.source_note.dedup_to_kept", { label: kept.label }),
         );
         return;
       }
@@ -4739,10 +4785,20 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     for (const s of anchorSources.slice(0, llmEntryCount)) dedupOnce(s, false);
     for (const [s, mergeNote] of dedupLosers) {
       s.status = "excluded";
-      s.note += mergeNote;
+      s.note = [...s.note, mergeNote];
     }
     const distinctVerified = countDistinctVerified(anchorSources);
     const evidenceLabel = anchorEvidenceLabel(distinctVerified);
+    const evidenceLabelRef = prose(
+      distinctVerified <= 0
+        ? "payload.s1.anchor_evidence.zero"
+        : distinctVerified === 1
+          ? "payload.s1.anchor_evidence.one"
+          : distinctVerified === 2
+            ? "payload.s1.anchor_evidence.two"
+            : "payload.s1.anchor_evidence.many",
+      distinctVerified >= 3 ? { count: Math.floor(distinctVerified) } : {},
+    );
 
     // Single-source pinning (D-P1, §3): build the candidate pool = every step-2
     // source (before dedup/outlier filtering) + the active recorded reference.
@@ -4992,11 +5048,11 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       const cand = sourceCandidates[i];
       if (cand === selectedPrimary.candidate) {
         src.status = "consensus";
-        src.note += " — 단일 출처 고정 primary";
+        src.note = [...src.note, prose("payload.s1.source_note.pinned_primary_suffix")];
       } else {
         const reason = skipByLabel.get(src.label) ?? "outranked";
         src.status = "excluded";
-        src.note += ` — 단일 출처 고정 탈락(${reason})`;
+        src.note = [...src.note, prose("payload.s1.source_note.pinned_skipped_suffix", { reason })];
       }
     }
     const orderedCandidates: PrimarySourceCandidate[] = [];
@@ -5049,20 +5105,32 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     segmentAxis = resolvedAxis.axis;
     // 축의 출처를 step 1 기록에 남긴다 — 1단계 잠정값을 지우지 않고 확정 사실을 덧붙인다.
     const s1Record = stepSummaries.find((s) => s.step === 1);
-    if (s1Record) s1Record.summary += segmentAxisSummaryLine(segmentAxis);
+    if (s1Record) addSummaryCode(s1Record, segmentAxisSummaryRef(segmentAxis));
     const s2 = await summarizeTracked(
       industry,
       2,
       "기준 시장규모 산정",
       `단일 출처 primary ${selectedPrimary.label} — 2026 앵커 $${anchorTotal.toFixed(2)}B (${selectedPrimary.toAnchor2026.method}${selectedPrimary.toAnchor2026.backCast ? ", back-cast" : ""}). 후보 ${selection.poolSize}개 중 자격 ${selection.ranked.length}개. LLM 추정 — 검증 전.`,
     );
-    s2.summary += ` 단일 출처 고정: ${selectedPrimary.label} (원문 ${selectedPrimary.raw.sizeB}$B @${selectedPrimary.raw.year}${selectedPrimary.raw.cagr != null ? `, CAGR ${(selectedPrimary.raw.cagr * 100).toFixed(1)}%` : ""}) → 2026 앵커 $${anchorTotal.toFixed(2)}B.`;
-    if (selection.poolSize < 2) s2.summary += " 실질 단일 소스 — 교차 아님";
-    s2.summary += ` ${evidenceLabel}`;
+    addSummaryCode(
+      s2,
+      prose("payload.s1.step2.pinned_suffix", {
+        label: selectedPrimary.label,
+        originalSize: String(selectedPrimary.raw.sizeB),
+        rawYear: String(selectedPrimary.raw.year),
+        cagr: selectedPrimary.raw.cagr != null ? `, CAGR ${(selectedPrimary.raw.cagr * 100).toFixed(1)}%` : "",
+        anchorTotal: anchorTotal.toFixed(2),
+      }),
+    );
+    if (selection.poolSize < 2) addSummaryCode(s2, prose("payload.s1.step2.single_source_suffix"));
+    addSummaryCode(s2, evidenceLabelRef);
     stepSummaries.push({
       step: 2,
       ...s2,
-      pendingInputs: ["primary 출처 원문 정의·범위 확인", "탈락 후보 검토(출처 보완 시 재분석)"],
+      pendingInputs: [
+        prose("payload.s1.pending.step2.source_definition"),
+        prose("payload.s1.pending.step2.dropped_candidates"),
+      ],
     });
 
     // ── Step 3: region weights + segment splits (single-source pinned) ──
@@ -5077,11 +5145,12 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     let regionAxisPayload: SourcePinningPayload["regionAxis"] | undefined;
     let segmentAxisPayload: SourcePinningPayload["segmentAxis"] | undefined;
     let segmentSourcePayload: SourcePinningPayload["segmentSource"] = null;
-    let degradation: { code: string; detail: string } | undefined;
+    let degradation: { code: string; detail: ProseValue } | undefined;
     const preSaveWarnings: ConsistencyWarning[] = [];
     const rejectedOverrides: string[] = [];
-    let step3Summary = "";
+    let step3SummaryCodes: ProseRef[] = [];
     let step4Summary = "";
+    let step4SummaryRef: ProseRef | null = null;
     const useExternalSegments = segmentSelection.found;
     const segMixPctFromF = () => {
       const out: Record<string, number> = {};
@@ -5165,7 +5234,10 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
             taxonomy: "segment_taxonomy",
             taxonomyVersion: SEGMENT_TAXONOMY_VERSION,
           };
-          degradation = { code: "no_split_anywhere", detail: "국내 외부 세그먼트 출처·전국 CAGR 없음 — 성장 미입력" };
+          degradation = {
+            code: "no_split_anywhere",
+            detail: prose("payload.s1.degradation.no_split_anywhere.domestic"),
+          };
         }
       }
       domesticGrowthMode = mode;
@@ -5180,26 +5252,37 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           label: getRegionTaxonomyEntry("KR")?.labels.ko ?? "한국",
           weight: 100,
           mix: mixNorm,
-          adjustment: `단일 출처 고정: 한국(KR) 단일 권역 — ${segmentSelection.found ? `세그먼트 분배 ${segmentSelection.label}` : `전국 성장 ${mode}`} (LLM 제안 아님)`,
+          adjustment: segmentSelection.found
+            ? prose("payload.s1.region_note.domestic.segmented", { label: segmentSelection.label ?? "" })
+            : prose("payload.s1.region_note.domestic.single_region", { mode }),
         },
       ];
-      step3Summary = `국내 단일 권역(KR, weight 100) × ${segs.length}세그먼트 — ${mode}. ${segmentSelection.found ? `출처 ${segmentSelection.label} 분배 직접 채택` : "권역 분할 없음"}`;
+      step3SummaryCodes = [
+        segmentSelection.found
+          ? prose("payload.s1.step3.domestic.with_source", {
+              segmentCount: segs.length,
+              mode,
+              label: segmentSelection.label ?? "",
+            })
+          : prose("payload.s1.step3.domestic.no_source", { segmentCount: segs.length, mode }),
+      ];
     } else if (useExternalSegments && regionSelection.found) {
       // ── Global deterministic: adopted region source R + segment source F ──
       segs = segmentSelection.segments;
       const labels = (code: string) => getRegionTaxonomyEntry(code)?.labels.ko ?? code;
       const mixPct = segMixPctFromF();
+      const externalAdjustmentSentence = legacyKoText("payload.s1.region_note.model_sentence.sources_direct");
       regions = regionSelection.codes.map((code) => ({
         code,
         label: labels(code),
         weight: round3((regionSelection.weightByCode[code] ?? 0) * 100),
         mix: { ...mixPct },
-        adjustment: `출처 분배 직접 채택 — 권역 ${regionSelection.label}, 세그먼트 ${segmentSelection.label} (LLM 제안 아님)`,
+        adjustment: externalAdjustmentSentence,
         valueOrigin: "llm",
       }));
       // Record prior deviation mechanically (adopted split is quoted, not estimated).
       const application = applyRegionPrior({
-        regions: regions.map((r) => ({ code: r.code, weight: r.weight, adjustment: r.adjustment })),
+        regions: regions.map((r) => ({ code: r.code, weight: r.weight, adjustment: externalAdjustmentSentence })),
         prior: regionPrior,
       });
       const byCode = new Map(application.regions.map((a) => [a.code, a]));
@@ -5210,17 +5293,19 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           if (a.weightDeviationPp !== undefined) r.weightDeviationPp = a.weightDeviationPp;
           r.weightBasis = a.weightBasis;
         }
-        const weightOrigin = `출처 ${regionSelection.label} 분배 직접 채택`;
-        r.adjustment = composeRegionNote({
+        r.adjustment = composeRegionNoteRef({
           weight: r.weight,
           basis: a?.weightBasis ?? "ungrounded",
           priorWeight: a?.priorWeight,
           weightDeviationPp: a?.weightDeviationPp,
           prior: regionPrior,
-          weightOrigin,
+          originKind: "source_direct",
+          originLabel: regionSelection.label ?? "",
           evenSharePct: Math.round(100 / regionSelection.codes.length),
           anchorTotal,
-          modelSentence: "출처 분배 직접 채택(LLM 제안 아님)",
+          modelSentenceKind: "sources_direct",
+          modelSentence: "",
+          weightOrigin: "",
         });
       }
       regionPrior.deviation = application.deviation;
@@ -5249,7 +5334,16 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         taxonomyVersion: segmentSelection.taxonomyVersion,
         map: segmentSelection.labelMap,
       };
-      step3Summary = `권역 축 ${regionSelection.codes.length}개(${regionSelection.taxonomy}, ${regionSelection.source} — ${regionSelection.label}) × ${segs.length}세그먼트(${segmentSelection.label}) 분배 직접 채택 — LLM 가중치 제안 미사용`;
+      step3SummaryCodes = [
+        prose("payload.s1.step3.external.summary", {
+          regionCount: regionSelection.codes.length,
+          taxonomy: regionSelection.taxonomy,
+          source: regionSelection.source,
+          label: regionSelection.label ?? "",
+          segmentCount: segs.length,
+          segmentLabel: segmentSelection.label ?? "",
+        }),
+      ];
     } else {
       // ── Explicit degradation: no segment source (and maybe no region split) ──
       // Region weights use the adopted region source R directly when one exists;
@@ -5267,7 +5361,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         .join("\n");
       const regionPriorParams = buildRegionPriorPromptParams(regionPrior, axisCodes);
       const reaskDefaults = buildReasonReaskParams([]).params;
-      const allocationFallbackNote = "근거 미제공 — LLM 추정 가중치, 인접 공시 프록시 검증 필요";
+      const allocationFallbackNote = legacyKoText("payload.s1.region_note.model_sentence.allocation_fallback");
       const baseAllocationParams = {
         regionCodes: axisCodes.join("|"),
         regionCount: axisCodes.length,
@@ -5353,24 +5447,29 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
             r.weightBasis = a.weightBasis;
             if (overSet.has(r.code)) r.weightAdjustmentReason = modelAdjustment[r.code];
           }
-          const weightOrigin =
+          const originKind =
             r.weight === 0
-              ? "명시적 0% — 모델이 이 권역을 다루지 않는다고 응답"
+              ? "explicit_zero"
               : regionSelection.found
-                ? `출처 ${regionSelection.label} 분배 직접 채택`
+                ? "source_direct"
                 : allocExcerpts.length
-                  ? "웹 발췌 맥락 기반 LLM 추정"
-                  : "발췌 없음 — 맥락 없이 LLM 추정";
-          r.adjustment = composeRegionNote({
+                  ? "web_excerpt"
+                  : "no_excerpt";
+          const rawSentence = modelAdjustment[r.code] ?? "";
+          const isFallbackSentence = rawSentence === allocationFallbackNote;
+          r.adjustment = composeRegionNoteRef({
             weight: r.weight,
             basis: a?.weightBasis ?? "ungrounded",
             priorWeight: a?.priorWeight,
             weightDeviationPp: a?.weightDeviationPp,
             prior: regionPrior,
-            weightOrigin,
+            originKind,
+            originLabel: regionSelection.label ?? "",
             evenSharePct,
             anchorTotal,
-            modelSentence: modelAdjustment[r.code],
+            modelSentenceKind: isFallbackSentence ? "allocation_fallback" : "llm",
+            modelSentence: isFallbackSentence ? "" : rawSentence,
+            weightOrigin: "",
           });
         }
         return { regions: built, structure, application, rawWeightSum };
@@ -5453,8 +5552,8 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         degradation = {
           code: regionSelection.found ? "no_segment_source" : "no_region_split",
           detail: regionSelection.found
-            ? "세그먼트 CAGR 출처 없음 — 세그먼트 믹스는 외부 분배 채택, 셀 CAGR은 step 4 열화 기록"
-            : "권역 분해 출처 없음 — 레거시 6권역 가중치 LLM 제안(명시적 열화)",
+            ? prose("payload.s1.degradation.no_segment_source.with_region")
+            : prose("payload.s1.degradation.no_region_split"),
         };
       } else if (regionSelection.found) {
         segmentAxisPayload = {
@@ -5465,7 +5564,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         };
         degradation = {
           code: "no_segment_source",
-          detail: "세그먼트 CAGR 출처 없음 — 세그먼트 믹스·CAGR은 step 3/4 LLM 열화 기록",
+          detail: prose("payload.s1.degradation.no_segment_source"),
         };
       } else {
         segmentAxisPayload = {
@@ -5476,29 +5575,46 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         };
         degradation = {
           code: "no_split_anywhere",
-          detail: "권역·세그먼트 분해 출처 없음 — 레거시 6권역·LLM 세그먼트 CAGR 명시적 열화",
+          detail: prose("payload.s1.degradation.no_split_anywhere"),
         };
       }
       const rawWeightSum = materialized.rawWeightSum;
-      step3Summary =
-        `기계 산출: 가중치 합계 ${formatPct(rawWeightSum, { unit: "percent" })}` +
-        (rawWeightSum !== 100
-          ? ` · ${round3(rawWeightSum)}≠100 — ${(100 / rawWeightSum).toFixed(3)} 배율로 정규화 후 셀 구성`
-          : "") +
-        (firstUnusable
-          ? ` — 권역 배분 응답 1회 재시도(첫 응답 사용 불가: ${allocationReasonLabel(firstUnusable)}) 후 재산출`
-          : "") +
-        (allocation.zeroWeightRegions.length
-          ? ` — 명시적 0% 가중치 권역 ${allocation.zeroWeightRegions.length}개(${allocation.zeroWeightRegions.join(", ")})`
-          : "") +
-        " · 가중치×믹스로 기준선 셀 구성(step 4 별도 기준선 제안 없음)" +
-        regionPriorSummaryLine(regionPrior, materialized.application.deviation) +
-        (reasonReaskOutcome === "improved"
-          ? " — 근거 누락으로 권역 배분 1회 재질의(재응답 반영)"
+      step3SummaryCodes = [
+        prose("payload.s1.step3.machine.weight_sum", {
+          pct: formatPct(rawWeightSum, { unit: "percent" }),
+        }),
+        ...(rawWeightSum !== 100
+          ? [
+              prose("payload.s1.step3.machine.normalized", {
+                raw: String(round3(rawWeightSum)),
+                factor: (100 / rawWeightSum).toFixed(3),
+              }),
+            ]
+          : []),
+        ...(firstUnusable
+          ? [
+              prose("payload.s1.step3.retry_note", {
+                reason: allocationReasonLabel(firstUnusable),
+              }),
+            ]
+          : []),
+        ...(allocation.zeroWeightRegions.length
+          ? [
+              prose("payload.s1.step3.zero_weight_regions", {
+                count: allocation.zeroWeightRegions.length,
+                regions: allocation.zeroWeightRegions.join(", "),
+              }),
+            ]
+          : []),
+        prose("payload.s1.step3.baseline_cells"),
+        ...regionPriorSummaryRefs(regionPrior, materialized.application.deviation),
+        ...(reasonReaskOutcome === "improved"
+          ? [prose("payload.s1.step3.reask_improved")]
           : reasonReaskOutcome === "unusable_reply"
-            ? " — 근거 누락 재질의 1회 결과 사용 불가 — 첫 배분 유지"
-            : "") +
-        (!allocExcerpts.length ? " 권역 배분 근거 발췌 없음 — 맥락 없이 추정됨" : "");
+            ? [prose("payload.s1.step3.reask_unusable")]
+            : []),
+        ...(!allocExcerpts.length ? [prose("payload.s1.step3.no_excerpts")] : []),
+      ];
     }
     const s3 = await summarizeTracked(
       industry,
@@ -5506,14 +5622,14 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       "권역·세그먼트 배분",
       `${regions.length}개 권역 × ${segs.length}개 세그먼트(${segs.map((x) => x.label).join("/")}) 셀 배분.`,
     );
-    s3.summary += ` ${step3Summary}`;
+    for (const ref of step3SummaryCodes) addSummaryCode(s3, ref);
     stepSummaries.push({
       step: 3,
       ...s3,
       pendingInputs: [
-        "인접 공시시장 프록시로 가중치 검증",
-        "세그먼트 믹스 보정 근거 기록",
-        ...(regionPrior.state === "conflict" ? ["권역 prior 불일치 — 사람 판정"] : []),
+        prose("payload.s1.pending.step3.weight_validation"),
+        prose("payload.s1.pending.step3.mix_basis"),
+        ...(regionPrior.state === "conflict" ? [prose("payload.s1.pending.step3.region_prior_conflict")] : []),
       ],
     });
 
@@ -5547,7 +5663,11 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         if (!r.valueOrigin) r.valueOrigin = "llm";
       }
       cagrSourceStatus = sourced;
-      step4Summary = `${regions.length * segs.length}개 셀 CAGR 확정 — 외부 세그먼트 출처 ${segmentSelection.label} 직접값(LLM 제안 미사용). 밴드 오버라이드 0개.`;
+      step4SummaryRef = prose("payload.s1.step4.external.summary", {
+        cellCount: regions.length * segs.length,
+        label: segmentSelection.label ?? "",
+      });
+      step4Summary = legacyKoText(step4SummaryRef.code, step4SummaryRef.params);
     } else if (marketGeography === "domestic") {
       const cagrInput: Record<string, Record<string, number>> = {};
       const uniform = domesticGrowthMode === "national_uniform" ? (selectedPrimary.raw.cagr ?? 0) : 0;
@@ -5565,10 +5685,14 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         cagrBase[r.code] = cells.cagrBase[r.code];
         r.valueOrigin = "llm";
       }
-      step4Summary =
+      step4SummaryRef =
         domesticGrowthMode === "national_uniform"
-          ? `${regions.length * segs.length}개 셀 CAGR 확정 — 국내 단순화(national_uniform): 전 세그먼트에 전국 CAGR ${(uniform * 100).toFixed(1)}% 균일 적용(유도 기록).`
-          : `국내 성장 모드 none — 성장 미입력(외부 세그먼트 출처·전국 CAGR 없음, LLM 선험 금지).`;
+          ? prose("payload.s1.step4.domestic.uniform", {
+              cellCount: regions.length * segs.length,
+              cagr: (uniform * 100).toFixed(1),
+            })
+          : prose("payload.s1.step4.domestic.none");
+      step4Summary = legacyKoText(step4SummaryRef.code, step4SummaryRef.params);
     } else {
       // Legacy degradation path: no segment source → step-4 LLM CAGRs records
       // `segmentCagrOrigin = "llm_ungrounded"` explicitly.
@@ -5622,13 +5746,21 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           if (typeof down !== "number" || typeof up !== "number") continue;
           const base = cagrBase[str(o.region)]?.[str(o.segment)];
           if (typeof base === "number" && isBandInRange(down, up, base)) {
-            bandOverrides[key] = { down, up, reason: str(o.reason, "LLM 제안 wider band") };
+            bandOverrides[key] = {
+              down,
+              up,
+              reason: str(o.reason) || prose("payload.s1.band_override.default_reason"),
+            };
           } else {
             rejectedOverrides.push(`${key}: down ${down}, up ${up}`);
           }
         }
       }
-      step4Summary = `${regions.length * segs.length}개 셀 CAGR 확정 — 세그먼트 출처 없음(step 4 LLM 열화, segmentCagrOrigin=llm_ungrounded). 밴드 오버라이드 ${Object.keys(bandOverrides).length}개.`;
+      step4SummaryRef = prose("payload.s1.step4.degraded", {
+        cellCount: regions.length * segs.length,
+        overrideCount: Object.keys(bandOverrides).length,
+      });
+      step4Summary = legacyKoText(step4SummaryRef.code, step4SummaryRef.params);
     }
     // Final anchor reconciliation (same two-pass helper as before) + consistency gate.
     const reconciled = reconcileDerivedCells(baseline2026, anchorTotal);
@@ -5677,9 +5809,10 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       .filter((r) => r.valueOrigin === "fallback" && !groupedCodes.has(r.code))
       .map((r) => r.code);
     const flaggedCodes = [...degenerateGroups.flat(), ...fallbackOnly];
-    const degeneracyNote =
-      degenerateGroups.map((g) => ` 권역 ${g.length}개 동일 값(퇴화): ${g.join(", ")} — 검증 필요`).join("") +
-      (fallbackOnly.length ? ` 폴백 값 권역: ${fallbackOnly.join(", ")} — 검증 필요` : "");
+    const degeneracyRefs: ProseRef[] = [
+      ...degenerateGroups.map((g) => prose("payload.s1.degeneracy.group", { count: g.length, regions: g.join(", ") })),
+      ...(fallbackOnly.length ? [prose("payload.s1.degeneracy.fallback", { regions: fallbackOnly.join(", ") })] : []),
+    ];
     const s4 = await summarizeTracked(
       industry,
       4,
@@ -5687,28 +5820,46 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       `${regions.length * segs.length}개 셀 CAGR 확정, 기준선은 step 3 가중치×믹스 유도(앵커 ${anchorTotal.toFixed(2)}B 기준). ${step4Summary}`,
     );
     if (reconciled.k !== null) {
-      s4.summary +=
-        ` 기계 산출: 가중치·믹스 유도 기준선 — 라운딩 재정합 k ${reconciled.k.toFixed(3)}` +
-        (reconciled.residualUnits
-          ? ` · 라운딩 잔여 ${reconciled.residualUnits}격자(0.001B) 격자 단위 분배(동률 묶음 우선)`
-          : "") +
-        (reconciled.exact
-          ? ` → 저장 합계 ${reconciled.storedTotal.toFixed(3)}B = 앵커 $${anchorTotal.toFixed(2)}B(0.001B 격자 기준)`
-          : ` → 저장 합계 ${reconciled.storedTotal.toFixed(3)}B ≠ 앵커 $${anchorTotal.toFixed(2)}B(0.001B 격자 정합 불가)`);
+      addSummaryCode(s4, prose("payload.s1.step4.reconcile.head", { k: reconciled.k.toFixed(3) }));
+      if (reconciled.residualUnits) {
+        addSummaryCode(s4, prose("payload.s1.step4.reconcile.residual", { residualUnits: reconciled.residualUnits }));
+      }
+      addSummaryCode(
+        s4,
+        reconciled.exact
+          ? prose("payload.s1.step4.reconcile.exact", {
+              storedTotal: reconciled.storedTotal.toFixed(3),
+              anchorTotal: anchorTotal.toFixed(2),
+            })
+          : prose("payload.s1.step4.reconcile.inexact", {
+              storedTotal: reconciled.storedTotal.toFixed(3),
+              anchorTotal: anchorTotal.toFixed(2),
+            }),
+      );
     }
-    s4.summary += ` ${step4Summary}`;
-    if (degeneracyNote) s4.summary += degeneracyNote;
+    if (step4SummaryRef) addSummaryCode(s4, step4SummaryRef);
+    for (const ref of degeneracyRefs) addSummaryCode(s4, ref);
     if (rejectedOverrides.length) {
-      s4.summary += ` 밴드 오버라이드 ${rejectedOverrides.length}건 범위 위반으로 미저장(${rejectedOverrides.join("; ")})`;
+      addSummaryCode(
+        s4,
+        prose("payload.s1.step4.rejected_overrides", {
+          count: rejectedOverrides.length,
+          items: rejectedOverrides.join("; "),
+        }),
+      );
     }
     stepSummaries.push({
       step: 4,
       ...s4,
       pendingInputs: [
-        "셀별 CAGR 근거(소스) 입력",
-        ...(rejectedOverrides.length ? [`밴드 오버라이드 재제안 필요(${rejectedOverrides.length}건)`] : []),
-        ...(degradation ? [`열화 기록 확인(${degradation.code})`] : []),
-        ...(flaggedCodes.length ? [`퇴화·폴백 권역 실제 수치 입력(${flaggedCodes.join(", ")})`] : []),
+        prose("payload.s1.pending.step4.cagr_basis"),
+        ...(rejectedOverrides.length
+          ? [prose("payload.s1.pending.step4.band_override_reask", { count: rejectedOverrides.length })]
+          : []),
+        ...(degradation ? [prose("payload.s1.pending.step4.degradation_check", { code: degradation.code })] : []),
+        ...(flaggedCodes.length
+          ? [prose("payload.s1.pending.step4.degenerate_fallback_values", { regions: flaggedCodes.join(", ") })]
+          : []),
       ],
     });
 
@@ -5782,7 +5933,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     let externalSize = 0;
     let externalCagrFrac: number | null = statedCP;
     let externalForecastSourceUrl: string | undefined = selectedPrimary.url ?? undefined;
-    let externalNote: string | null = null;
+    let externalNote: ProseValue | null = null;
     let futureStatementOrigin: "recorded_reference" | "source" | "web_research" | null = null;
     const futureCountryFigures: Array<Record<string, unknown>> = [];
     if (futureByYear.size > 0) {
@@ -5796,8 +5947,8 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       futureStatementOrigin = selectedPrimary.origin === "recorded_reference" ? "recorded_reference" : "source";
       externalNote =
         futureStatementOrigin === "recorded_reference"
-          ? "primary로 채택된 기록 참조의 전망 — 같은 출처"
-          : `primary 출처(${selectedPrimary.label})가 발표한 전망 — 같은 출처`;
+          ? prose("payload.s1.external_forecast.note.recorded_reference")
+          : prose("payload.s1.external_forecast.note.primary_source", { label: selectedPrimary.label });
     } else {
       // Search/extract ONLY for the primary source's own forward statement.
       // Use report-specific identifiers (report title / report ID) instead of a
@@ -5860,7 +6011,12 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           if (!identity.ok) {
             preSaveWarnings.push({
               code: "forecast_source_mismatch",
-              detail: `${identity.reason ?? "not_primary_source"} — ${identity.detail ?? "extracted forecast is not from the primary report"} (extracted label=${candidateFc.label}, url=${candidateFc.url})`,
+              detail: prose("payload.s1.warning.forecast_source_mismatch", {
+                reason: identity.reason ?? "not_primary_source",
+                detail: identity.detail ?? "extracted forecast is not from the primary report",
+                label: candidateFc.label,
+                url: candidateFc.url,
+              }),
               section: "consistency",
             });
             continue;
@@ -5881,7 +6037,9 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           if (!assessment.coherent) {
             preSaveWarnings.push({
               code: "forecast_incoherent",
-              detail: assessment.detail ?? `forecast incoherent with primary source (${selectedPrimary.label})`,
+              detail: assessment.detail
+                ? prose("payload.s1.warning.forecast_incoherent", { detail: assessment.detail })
+                : prose("payload.s1.warning.fallback_forecast_incoherent", { label: selectedPrimary.label }),
               section: "consistency",
             });
             continue;
@@ -5895,7 +6053,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           externalSize = fc.values.size_b;
           externalCagrFrac = typeof fc.values.cagr === "number" ? fc.values.cagr : statedCP;
           externalForecastSourceUrl = fc.url || selectedPrimary.url || undefined;
-          externalNote = "primary 출처 웹 발췌 전망 — 같은 출처, 원문 확인 전";
+          externalNote = prose("payload.s1.external_forecast.note.web_extract");
           futureByYear.set(targetYear, externalSize);
           futureStatementOrigin = "web_research";
           if (fc.countryFigures) futureCountryFigures.push(...fc.countryFigures);
@@ -5947,6 +6105,14 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     }
     const topDownFrac = statedCP !== null ? statedCP : twoPointImplied;
     const topDownCagr = topDownFrac !== null ? roundCagrPct(topDownFrac * 100) : 0;
+    const tdPendingRef =
+      topDownFrac !== null
+        ? prose("payload.s1.pending.step5.primary_cagr_source")
+        : prose("payload.s1.pending.step5.primary_forecast");
+    const tdToleranceRef =
+      topDownFrac !== null
+        ? prose(TOLERANCE_CAVEAT_CODE.same_source)
+        : prose("payload.s1.tolerance.not_entered_primary");
     const td: TopDownConsensus = {
       topDownCagr,
       ...(topDownFrac !== null ? { cagrBasis: statedCP !== null ? ("stated" as const) : ("implied" as const) } : {}),
@@ -5956,10 +6122,10 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           ? `${topDownCagr.toFixed(2)}% (${selectedPrimary.label}${statedCP === null ? ", 두 점 함의 CAGR" : ""})`
           : "미입력",
       toleranceNote:
-        topDownFrac !== null
-          ? TOLERANCE_CAVEAT.same_source
-          : "탑다운 컨센서스 미입력 — primary가 CAGR·두 점 정보를 제공하지 않았습니다(다른 출처로 채우지 않음).",
-      pendingInputs: topDownFrac !== null ? ["primary 출처 성장률 원문 확인"] : ["primary 출처 전망 보완"],
+        topDownFrac !== null ? TOLERANCE_CAVEAT.same_source : legacyKoText("payload.s1.tolerance.not_entered_primary"),
+      toleranceRef: tdToleranceRef,
+      pendingInputs: [legacyKoText(tdPendingRef.code)],
+      pendingInputRefs: [tdPendingRef],
       ...(topDownFrac !== null
         ? {
             source: {
@@ -5980,7 +6146,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     // biome-ignore format: keep the sentence on one line — i18n-lint counts Korean lines
     const bottomUpLine = `바텀업 롤업 CAGR ${Number.isFinite(bottomUpCagr) ? formatPct(bottomUpCagr) : "미측정"}${bottomUpCagrFields.bottomUpCagrBasis === "last_leg" && storedLegs ? ` (구간 반전 — ${cagrLegsText(storedLegs)}, 최근 구간 값만 표시)` : ""} vs 탑다운 컨센서스 ${td.summaryLabel} — 내부 정합성 확인으로만 사용.`;
     const s5 = await summarizeTracked(industry, 5, "성장률 정합성 확인", bottomUpLine);
-    stepSummaries.push({ step: 5, ...s5, pendingInputs: td.pendingInputs });
+    stepSummaries.push({ step: 5, ...s5, pendingInputs: td.pendingInputRefs });
     const pendingDriverProposals: Array<{
       driver: string;
       direction: "upside" | "downside";
@@ -6021,7 +6187,10 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       if (horizonMismatch) {
         preSaveWarnings.push({
           code: "horizon_mismatch",
-          detail: `primary horizon ${primaryHorizonYears}y ≠ bottom-up period ${ourHorizonYears}y — no cagrGapPct`,
+          detail: prose("payload.s1.warning.horizon_mismatch", {
+            primaryHorizonYears,
+            ourHorizonYears,
+          }),
           section: "consistency",
         });
       }
@@ -6077,10 +6246,13 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           label: citationRef.source_label,
           estimate: externalSize,
           status: "consensus",
-          methodology: `external_reference — 기록 참조 ${citationRef.target_year}년 규모 (격차 ${formatPct(sizeGapPct, { unit: "percent", signed: true })})`,
+          methodology: prose("payload.s1.source_note.external_reference_methodology", {
+            year: citationRef.target_year,
+            gap: formatPct(sizeGapPct, { unit: "percent", signed: true }),
+          }),
           sourceUrl: citationRef.source_url ?? undefined,
           asOf: citationRef.created_at.slice(0, 10),
-          note: `기록된 외부 참조와 규모 일치 — external_reference 기원 (웹 발췌 아님, 원문 확인 전)`,
+          note: [prose("payload.s1.source_note.external_reference_note")],
         });
       }
       const triggered =
@@ -6105,14 +6277,16 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         marketSize: externalSize,
         cagr: externalCagrFrac ?? undefined,
         sourceUrl: externalForecastSourceUrl,
-        note: externalNote ?? "외부 전망 — 출처 확인 필요",
+        note: externalNote ?? prose("payload.s1.external_forecast.note.fallback"),
         ourMarketSize: Math.round(ourSize * 100) / 100,
         gapPct,
         cagrGapPct: cagrGap ?? undefined,
         cagrBasis,
         ...(horizonMismatch ? { gapStatus: "horizon_mismatch" as const } : {}),
         gapAnalysis:
-          typeof gapJson?.gapAnalysis === "string" ? gapJson.gapAnalysis : "격차 요인 분석 미생성 — 수동 작성 필요",
+          typeof gapJson?.gapAnalysis === "string"
+            ? gapJson.gapAnalysis
+            : prose("payload.s1.external_forecast.gap_analysis_fallback"),
         newDrivers: newDrivers.length ? newDrivers : undefined,
       };
       calibration = {
@@ -6233,7 +6407,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     });
     const coherencePayload = coherenceGate.coherence;
     let pinningState: "pinned" | "degraded" = "pinned";
-    let pinningDegradation: { code: string; detail: string } | undefined = degradation;
+    let pinningDegradation: { code: string; detail: ProseValue } | undefined = degradation;
     if (coherenceGate.status === "fail") {
       if (compositionOrigin === "primary") {
         const cw = findWaiverFor("source_coherence", primaryWaiverSubjects);
@@ -6254,13 +6428,13 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         pinningState = "degraded";
         pinningDegradation = {
           code: "source_coherence_waived",
-          detail: "사람 waiver 기록으로 진행 — 합성 CAGR과 primary c_P 불일치(통과로 표기하지 않음)",
+          detail: prose("payload.s1.degradation.source_coherence_waived"),
         };
       } else {
         pinningState = "degraded";
         pinningDegradation = {
           code: "segment_source_divergence",
-          detail: "세그먼트 출처 성장률과 primary 전망/성장률이 어긋남",
+          detail: prose("payload.s1.degradation.segment_source_divergence"),
         };
       }
     } else if (degradation) {
@@ -6369,7 +6543,11 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         ? `primary 출처 전망(${externalForecast.sourceLabel}${externalForecast.cagrBasis ? ", CAGR 기준" : `, ${externalForecast.targetYear}년 ${externalForecast.marketSize.toFixed(2)}B`}) — 격차 ${externalForecast.cagrGapPct != null ? formatPct(externalForecast.cagrGapPct, { unit: "percent", signed: true }) : formatPct(externalForecast.gapPct, { unit: "percent", signed: true })}${calibration?.triggered ? ` — 미수렴(목표선 ${formatPct(CONVERGENCE_GOAL_PCT, { unit: "percent" })} 미달)` : ""}`
         : "primary 출처의 미래 전망이 없어 외부 전망 비교를 생략합니다(다른 출처로 채우지 않음).",
     );
-    stepSummaries.push({ step: 5, ...s5b, pendingInputs: externalForecast ? ["primary 출처 전망 원문 확인"] : [] });
+    stepSummaries.push({
+      step: 5,
+      ...s5b,
+      pendingInputs: externalForecast ? [prose("payload.s1.pending.step5b.primary_forecast_source")] : [],
+    });
 
     if (pendingDriverProposals.length > 0) {
       // D-B — 중복 제외 건수를 정직히 요약에 기록한다(design
@@ -6385,7 +6563,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       stepSummaries.push({
         step: 5,
         ...s5c,
-        pendingInputs: ["드라이버 제안 검토·수용 — 수용 시 다음 재분석에 제약으로 반영"],
+        pendingInputs: [prose("payload.s1.pending.step5c.driver_review")],
       });
     }
 
@@ -6397,7 +6575,13 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     const crossValidation = (
       rawClaims.length
         ? rawClaims
-        : [{ claim: "주요 상장사 공시 대조", status: "impossible", evidence: "검증 후보 미생성 — 수동 작성 필요" }]
+        : [
+            {
+              claim: prose("payload.s1.cross_validation.fallback_claim"),
+              status: "impossible",
+              evidence: prose("payload.s1.cross_validation.fallback_evidence"),
+            },
+          ]
     ).map((c) => ({
       claim: str(c.claim, "—"),
       status: (["confirmed", "directional", "impossible"].includes(str(c.status)) ? str(c.status) : "directional") as
@@ -6412,7 +6596,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       "기업 공시 교차검증",
       `검증 후보 ${crossValidation.length}개 도출 — 전부 실제 공시 대조 전 상태.`,
     );
-    stepSummaries.push({ step: 6, ...s6, pendingInputs: ["각 주장을 실제 연차·중간보고서 원문으로 대조"] });
+    stepSummaries.push({ step: 6, ...s6, pendingInputs: [prose("payload.s1.pending.step6.filing_check")] });
 
     // ── Step 6-B: 정성 분석 — 글로벌 기관·증권사·통계 리서치 기반 기회/위험 요인 ──
     // 웹 리서치(TAVILY)로 산업 보고서·증권사 리포트·통계·기사를 입수해 출처와
@@ -6429,14 +6613,14 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       hasCuratedDemand: curatedDemandIndustries.length > 0,
       curatedDemandLines: curatedDemandPlainLines,
     });
-    const listOf = (v: unknown, fallback: string[]): string[] => {
+    const listOf = (v: unknown, fallback: ProseValue[]): ProseValue[] => {
       const arr = Array.isArray(v) ? v : [];
       const items = arr.filter((x): x is string => typeof x === "string" && x.trim().length > 0).slice(0, 5);
       return items.length ? items : fallback;
     };
     const qualitative: SizingMatrix["qualitative"] = {
-      opportunityFactors: listOf(qualJson?.opportunityFactors, ["시장 성장 기반 기회 요인 — 정성 분석 보완 필요"]),
-      riskFactors: listOf(qualJson?.riskFactors, ["정성 위험 분석 보완 필요"]),
+      opportunityFactors: listOf(qualJson?.opportunityFactors, [prose("payload.s1.qualitative.opportunity_fallback")]),
+      riskFactors: listOf(qualJson?.riskFactors, [prose("payload.s1.qualitative.risk_fallback")]),
       sources: research.map((s) => ({ title: s.title, url: s.url, snippet: s.snippet.slice(0, 200) })),
     };
 
@@ -6473,7 +6657,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
             return {
               tier: ([1, 2, 3, 4].includes(Number(p.tier)) ? Number(p.tier) : 4) as 1 | 2 | 3 | 4,
               project: str(p.project, "—"),
-              status: str(p.status, "상태 미확인 — 검증 전"),
+              status: str(p.status) || prose("payload.s1.demand_pipeline.status_fallback"),
               codTarget: str(p.codTarget) || undefined,
               sourceUrl: str(p.sourceUrl) || undefined,
               relatedDemandIndustry: str(p.relatedDemandIndustry) || undefined,
@@ -6522,7 +6706,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
                     : str(r.jurisdiction, "—"),
               jurisdictions,
               item: str(r.item, "—"),
-              status: str(r.status, "현황 미확인 — 검증 전"),
+              status: str(r.status) || prose("payload.s1.regulatory_comparison.status_fallback"),
               confirmedDirectly: r.confirmedDirectly === true,
               sourceUrl: str(r.sourceUrl) || undefined,
               asOf: new Date().toISOString().slice(0, 10),
@@ -6557,13 +6741,13 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     const limitations = (Array.isArray(limJson?.limitations) ? limJson!.limitations : [])
       .filter((l): l is string => typeof l === "string" && l.trim().length > 0)
       .slice(0, 6);
-    const finalLimitations = limitations.length
-      ? limitations
-      : ["기준 시장규모 미확정(2단계 수동 입력 대기)", "배분과 CAGR은 LLM 추정 — 소스 대조 전"];
+    const finalLimitations: ProseValue[] = limitations.length
+      ? [...limitations]
+      : [prose("payload.s1.limitations.anchor_unset"), prose("payload.s1.limitations.llm_estimate")];
     // 기계 한계 문장 부착 (design 2026-12-14-region-share-benchmark-prior §6.4) —
     // prior가 없거나 불일치면 그 사실은 LLM 문장 목록에 맡길 수 없다(모델은 자기
     // 근거의 부재를 말하지 않는다). 깨끗한 선택이면 경고할 것이 없다.
-    const priorLimitation = regionPriorLimitation(regionPrior);
+    const priorLimitation = regionPriorLimitationRef(regionPrior);
     if (priorLimitation) finalLimitations.push(priorLimitation);
     const s7 = await summarizeTracked(industry, 7, "분석 한계 목록", `${finalLimitations.length}개 한계 등록.`);
     stepSummaries.push({ step: 7, ...s7, pendingInputs: [] });
@@ -6603,54 +6787,78 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     const sectionConfidence: SizingMatrix["sectionConfidence"] = [
       distinctVerified > 0
         ? {
-            section: "기준 시장규모 (앵커)",
+            section: prose("payload.s1.section.anchor"),
             grade: "B-",
-            note: `${evidenceLabel} — 웹 검색 ${distinctVerified}건 기반, 원문 확인 전`,
+            note: prose("payload.s1.section_note.anchor.verified", {
+              verifiedCount: Math.floor(distinctVerified),
+              count: distinctVerified,
+            }),
           }
-        : { section: "기준 시장규모 (앵커)", grade: "C", note: `${evidenceLabel} — 벤더 리포트 원문 대조 전` },
-      // 권역·세그먼트 배분 등급 (design 2026-12-14-region-share-benchmark-prior
-      // §6.4 / D16): prior를 한 출처에서 채택했고 불일치가 없으면 한 계단 상승
-      // (`C-` → `B-`), 그 밖(conflict·none)은 `C-` 유지. 근거가 붙은 층과 안 붙은
-      // 층이 같은 등급이면 등급이 아무것도 말하지 않는다. 웹 스니펫은 미검증이므로
-      // B-가 상한이다(A 불가).
+        : {
+            section: prose("payload.s1.section.anchor"),
+            grade: "C",
+            note: prose("payload.s1.section_note.anchor.unverified", {
+              verifiedCount: 0,
+              count: 0,
+            }),
+          },
       regionPrior.state === "selected"
         ? {
-            section: "권역·세그먼트 배분",
+            section: prose("payload.s1.section.allocation"),
             grade: "B-",
-            note: `웹 검색 ${regionPrior.pool.admissible}건 권역 분해 기반(${regionPrior.selected?.label ?? "출처"}) — 원문 확인 전`,
+            note: prose("payload.s1.section_note.allocation.prior", {
+              count: regionPrior.pool.admissible,
+              label: regionPrior.selected?.label ?? legacyKoText("payload.s1.section_note.allocation.unverified"),
+            }),
           }
-        : { section: "권역·세그먼트 배분", grade: "C-", note: "LLM 추정 배분 — 공시 프록시 검증 전" },
-
+        : {
+            section: prose("payload.s1.section.allocation"),
+            grade: "C-",
+            note: prose("payload.s1.section_note.allocation.unverified"),
+          },
       growthExcerpts.length > 0
-        ? { section: "셀별 CAGR", grade: "C", note: `웹 검색 ${growthExcerpts.length}건 기반 — 원문 확인 전` }
-        : { section: "셀별 CAGR", grade: "C-", note: "LLM 추정 — 소스 근거 입력 전" },
-      { section: "경쟁 구조", grade: "C", note: "LLM 추정 — 공시 대조 전" },
+        ? {
+            section: prose("payload.s1.section.cagr"),
+            grade: "C",
+            note: prose("payload.s1.section_note.cagr.verified", { count: growthExcerpts.length }),
+          }
+        : {
+            section: prose("payload.s1.section.cagr"),
+            grade: "C-",
+            note: prose("payload.s1.section_note.cagr.unverified"),
+          },
       {
-        section: "정성 분석",
+        section: prose("payload.s1.section.competitive"),
+        grade: "C",
+        note: prose("payload.s1.section_note.competitive.unverified"),
+      },
+      {
+        section: prose("payload.s1.section.qualitative"),
         grade: research.length ? "B-" : "D",
         note: research.length
-          ? `웹 리서치 ${research.length}건 기반 — 원문 확인 전`
-          : "리서치 미구성 — LLM 지식만 사용",
+          ? prose("payload.s1.section_note.qualitative.research", { count: research.length })
+          : prose("payload.s1.section_note.research_none"),
       },
       {
-        section: "수요 파이프라인",
+        section: prose("payload.s1.section.demand_pipeline"),
         grade: pipelineResearch.length ? "B-" : "D",
         note: pipelineResearch.length
-          ? `웹 리서치 ${pipelineResearch.length}건 기반 — 프로젝트 공시 확인 전`
-          : "리서치 미구성 — LLM 지식만 사용",
+          ? prose("payload.s1.section_note.demand_pipeline.research", { count: pipelineResearch.length })
+          : prose("payload.s1.section_note.research_none"),
       },
       {
-        section: "규제 환경",
+        section: prose("payload.s1.section.regulatory"),
         grade: regResearch.length ? "B-" : "D",
-        note: regResearch.length ? "간접 소스 기반 — 법령 원문 직접 확인 전" : "리서치 미구성 — LLM 지식만 사용",
+        note: regResearch.length
+          ? prose("payload.s1.section_note.regulatory.research")
+          : prose("payload.s1.section_note.research_none"),
       },
     ];
     // RAG 상한 권고: provenance가 llm-estimate인 매트릭스는 신뢰도 등급이 전체를
     // 캡핑한다는 원칙(디자인 경계 4번)에 따라 amber를 넘지 못한다.
     const ragCapRecommendation: SizingMatrix["ragCapRecommendation"] = {
       grade: "amber",
-      rationale:
-        "LLM 추정 파이프라인 산출 — 앵커 삼각검증(2단계)과 공시 교차검증(6단계)을 거쳐 동결하기 전까지 상한 Amber. 데이터 신뢰도가 전체 등급을 캡핑합니다.",
+      rationale: prose("payload.s1.rag_cap.rationale"),
     };
 
     // ── Step 8: registry (status only — registration happens after freezing) ──
@@ -6714,12 +6922,12 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       countryCapture: plannedCaptureSummary,
       asOf: asOfPinning,
     };
-    const consistencyToleranceText =
+    const consistencyToleranceRef =
       marketGeography === "domestic"
         ? domesticGrowthMode === "national_uniform"
-          ? "국내 단순화 — 전국 CAGR 기준 (non_independent: 같은 출처의 전국 CAGR에서 유도 — 수렴 배지 아님)"
-          : "국내 단순화 — 전국 CAGR 기준"
-        : td.toleranceNote;
+          ? prose("payload.s1.tolerance.domestic_non_independent")
+          : prose("payload.s1.tolerance.domestic_plain")
+        : td.toleranceRef;
     const matrix: SizingMatrix = {
       industryLabel: industry,
       provenance: "llm-estimate",
@@ -6753,7 +6961,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       chainGrade: {
         grade: "C",
         statisticalHops: 0,
-        note: "LLM 추정 매트릭스 — 통계 hop 미확정으로 잠정 C. 분석가가 가치사슬 연계를 확정하면 재평가합니다.",
+        note: prose("payload.s1.chain_grade.note"),
       },
       chainDirection,
       competitive,
@@ -6764,7 +6972,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         bottomUpCagr: toCagrPct(bottomUpCagr),
         ...bottomUpCagrFields,
         topDownCagr,
-        tolerance: consistencyToleranceText,
+        tolerance: consistencyToleranceRef,
         // Domestic simplification keeps its own free-text note, so no kind.
         ...(marketGeography === "domestic" ? {} : { toleranceKind: td.toleranceKind }),
         ...(td.cagrBasis ? { topDownCagrBasis: td.cagrBasis } : {}),
@@ -6904,27 +7112,33 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       segments: (matrix.segments ?? []).map((s) => s.code),
       unit_basis: analysis.unit_basis ?? "usd_b_year", // ADR-0181 follow-up: S1 analysis-time declaration; NULL = the $B convention
     };
-    const payload = JSON.stringify({
-      methodology: "systematic-market-sizing v1.3.0",
-      matrix: { ...matrix, scope: declaredScope },
-      stepSummaries,
-      scope: declaredScope,
-    });
     const nextVersionNo =
       ((
         db.query("SELECT MAX(version_no) m FROM market_sizing_version WHERE analysis_id = ?").get(analysis.id) as {
           m: number | null;
         }
       ).m ?? 0) + 1;
-    const changelog =
+    const changelogRef =
       nextVersionNo === 1
-        ? "최초 분석 (8단계 LLM 파이프라인 — 추정치, 분석가 확정 전)"
-        : `v${nextVersionNo} — LLM 정량 매트릭스 재생성 (8단계 전체)`;
+        ? prose("payload.s1.changelog.first")
+        : prose("payload.s1.changelog.rerun", { versionNo: nextVersionNo });
+    const payloadObject = {
+      methodology: "systematic-market-sizing v1.3.0",
+      matrix: { ...matrix, scope: declaredScope },
+      stepSummaries,
+      scope: declaredScope,
+      meta: { outputLocale, changelog: changelogRef },
+    };
+    const payload = JSON.stringify(payloadObject);
+    const changelog = encodeProseRef(changelogRef);
     const newVersionId = plannedVersionId;
     // Wave F-5 (migration 0125): the version carries its data-confidence grade
     // (proxy hop count x data source) so RAG data_confidence and the S1
     // completion predicate have a stored input.
     const confidence = deriveDataConfidence(db, analysis.industry_id, matrix.provenance, { synthesized });
+    const confidenceBasisRef = prose(confidence.basisCode, confidence.basisParams);
+    const versionCreatedBy = "market-sizing-pipeline";
+    const versionCreatedAt = now();
     db.transaction(() => {
       db.run(
         `INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, changelog, created_by, created_at, data_confidence_grade, chain_hops, confidence_basis)
@@ -6935,13 +7149,24 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           nextVersionNo,
           payload,
           changelog,
-          "market-sizing-pipeline",
-          now(),
+          versionCreatedBy,
+          versionCreatedAt,
           confidence.grade,
           confidence.chainHops,
-          confidence.basis,
+          encodeProseRef(confidenceBasisRef),
         ],
       );
+      // Localized narrative source rows (ADR-0230 §7.3/§7.6): same transaction
+      // as the immutable version row; deterministic prose stays as ProseRef codes
+      // in the payload and is never copied here.
+      insertLocalizedSourceRows(db, {
+        entityType: "market_sizing_version",
+        entityId: newVersionId,
+        payload: payloadObject,
+        locale: outputLocale,
+        createdBy: versionCreatedBy,
+        createdAt: versionCreatedAt,
+      });
       db.run(
         `UPDATE market_sizing_analysis SET status = 'completed', current_step = 8, completed_at = ?, rerun_in_progress = 0, error_message = NULL WHERE id = ?`,
         [now(), analysis.id],

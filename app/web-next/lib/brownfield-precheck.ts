@@ -8,22 +8,15 @@
 export const SCREENING_VERDICT_KEYS = ["confirmed", "probable", "partial", "unfulfilled", "insufficient"] as const;
 export type ScreeningVerdict = (typeof SCREENING_VERDICT_KEYS)[number] | "pending";
 
-export const SCREENING_VERDICT_KO: Record<string, string> = {
-  confirmed: "충족 (근거 명확)",
-  probable: "충족 (추정)",
-  partial: "부분 충족",
-  unfulfilled: "미충족",
-  insufficient: "근거 부족",
-  pending: "미판정",
-};
-/** Catalog keys (stages.s67.shortlistSection.*) for UI rendering; SCREENING_VERDICT_KO stays the
- *  record/prompt vocabulary for server briefs and the legacy precheck tab, not UI chrome. */
+/** Catalog keys (stages.s67.shortlistSection.*) for verdict labels — enum→label
+ *  maps live in the locale catalogs (design §6.4 class D), never as code literals. */
 export const SCREENING_VERDICT_LABEL_KEYS: Record<string, string> = {
   confirmed: "verdictConfirmed",
   probable: "verdictProbable",
   partial: "verdictPartial",
   unfulfilled: "verdictUnfulfilled",
   insufficient: "verdictInsufficient",
+  pending: "verdictPending",
 };
 
 /** 구버전 척도(pass/fail/na/waived/pending)를 새 척도로 정규화한다 — 기존에

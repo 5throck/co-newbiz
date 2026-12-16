@@ -50,10 +50,10 @@ function normalize(raw: Record<string, unknown>): RecoPayload {
         .trim()
         .slice(0, 200) || null,
     four_axis: {
-      tax_structure_note: note("tax_structure_note") || "검증 필요",
-      liability_isolation_note: note("liability_isolation_note") || "검증 필요",
-      financing_leverage_note: note("financing_leverage_note") || "검증 필요",
-      exit_structure_note: note("exit_structure_note") || "검증 필요",
+      tax_structure_note: note("tax_structure_note") || "[[needs_verification]]",
+      liability_isolation_note: note("liability_isolation_note") || "[[needs_verification]]",
+      financing_leverage_note: note("financing_leverage_note") || "[[needs_verification]]",
+      exit_structure_note: note("exit_structure_note") || "[[needs_verification]]",
     },
     rationale_draft: String(raw.rationale_draft ?? "")
       .trim()
@@ -200,10 +200,10 @@ function synthesisFallback(hasAdoption: boolean): RecoPayload {
     stake_type: null,
     instrument_mix: null,
     four_axis: {
-      tax_structure_note: "검증 필요 — 결정론 폴백은 4축 노트를 생성하지 않습니다.",
-      liability_isolation_note: "검증 필요",
-      financing_leverage_note: "검증 필요",
-      exit_structure_note: "검증 필요",
+      tax_structure_note: "[[needs_verification]] — 결정론 폴백은 4축 노트를 생성하지 않습니다.",
+      liability_isolation_note: "[[needs_verification]]",
+      financing_leverage_note: "[[needs_verification]]",
+      exit_structure_note: "[[needs_verification]]",
     },
     rationale_draft: hasAdoption
       ? "결정론 폴백 — 채택 BC가 존재합니다. 구조 권고는 LLM 구성 후 생성하거나 사람이 직접 작성하세요."

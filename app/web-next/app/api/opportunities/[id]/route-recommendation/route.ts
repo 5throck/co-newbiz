@@ -100,7 +100,7 @@ function normalizeReco(raw: Record<string, unknown>, advisory: TrackAdvisory): R
         evidence_note:
           String(item?.evidence_note ?? "")
             .trim()
-            .slice(0, 500) || "검증 필요",
+            .slice(0, 500) || "[[needs_verification]]",
       });
     }
   }
