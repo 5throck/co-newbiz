@@ -2683,6 +2683,16 @@
       "last_updated": "2026-12-15"
     },
     {
+      "id": "2026-12-16-llm-output-locale",
+      "title": "llm output locale design",
+      "file": "docs/designs/2026-12-16-llm-output-locale-design.md",
+      "status": "approved",
+      "source": "architect",
+      "created": "2026-12-16",
+      "last_updated": "2026-12-16",
+      "review_notes": "ADR-0230 accepted 2026-12-16; design only (not yet implemented)"
+    },
+    {
       "id": "2026-12-16-s1-cagr-period-guard",
       "title": "s1 cagr period guard design",
       "file": "docs/designs/2026-12-16-s1-cagr-period-guard-design.md",
