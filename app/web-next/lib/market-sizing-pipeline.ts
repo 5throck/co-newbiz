@@ -874,11 +874,14 @@ async function askJson(
       ...(meta.counts ? { counts: meta.counts } : {}),
     },
   });
-  const res = await completeOrFallback(rendered.messages, () => "NOT_JSON", {
-    temperature: 0.2,
-    maxTokens: 3200,
-    agent,
-  }, // 표 형태의 넓은 JSON(권역×세그먼트·외부근거 인용) 잘림 방지
+  const res = await completeOrFallback(
+    rendered.messages,
+    () => "NOT_JSON",
+    {
+      temperature: 0.2,
+      maxTokens: 3200,
+      agent,
+    }, // 표 형태의 넓은 JSON(권역×세그먼트·외부근거 인용) 잘림 방지
   );
   if (res.source !== "llm") {
     // 합성 폴백 — 설정이 살아 있으면 제공사 호출이 실패한 것이고(provider_error),
@@ -913,11 +916,7 @@ async function summarize(
 ): Promise<{ summary: string; source: "llm" | "synthesis" }> {
   // D-16 — catalog purpose stays; step/title move into detail.
   const outputLocale = scheduledOutputLocale(meta.outputLocale);
-  const rendered = renderS1Prompt(
-    "s1.sizing_summarize",
-    { industry, step, title, context },
-    outputLocale,
-  );
+  const rendered = renderS1Prompt("s1.sizing_summarize", { industry, step, title, context }, outputLocale);
   const agent = s1AgentMeta("s1.sizing_summarize", {
     analysisId: meta.analysisId,
     searchRunId: meta.searchRunId,
@@ -3177,18 +3176,14 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     purpose?: string,
     meta: Partial<AskCallMeta> = {},
   ): Promise<Record<string, unknown>> => {
-    const { json, failure } = await askJson(
-      { key, params: { industry: industryArg, ...params } },
-      purpose,
-      {
-        role: meta.role ?? "sizing_ask_json",
-        step: meta.step ?? stepKeyForStepNo(currentStepNo),
-        round: meta.round,
-        analysisId: analysis.id,
-        searchRunId,
-        outputLocale,
-      },
-    );
+    const { json, failure } = await askJson({ key, params: { industry: industryArg, ...params } }, purpose, {
+      role: meta.role ?? "sizing_ask_json",
+      step: meta.step ?? stepKeyForStepNo(currentStepNo),
+      round: meta.round,
+      analysisId: analysis.id,
+      searchRunId,
+      outputLocale,
+    });
     if (json === null) {
       throw new SizingStepCallFailure(
         failure?.kind ?? "unparseable",
@@ -3297,21 +3292,15 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     // 이 세그먼트화가 무엇에 근거했는지 밝힌다 — 출처가 말한 구분인 척하지 않는다.
     const hasCuratedSegments = curatedForwardDemand.length >= 2;
     const curatedDemandChainLines = curatedDemandIndustries
-      .map(
-        (c) =>
-          `- [${c.relation}] ${c.related_industry_name}${c.hop_distance ? ` (hop ${c.hop_distance})` : ""}`,
-      )
+      .map((c) => `- [${c.relation}] ${c.related_industry_name}${c.hop_distance ? ` (hop ${c.hop_distance})` : ""}`)
       .join("\n");
     const dirJson = await askJsonTracked(
       industry,
       "s1.sizing_ask_json.value_chain_position",
       {
-        relationVocabulary: [
-          KO_DATA.relationDown,
-          KO_DATA.relationDown2,
-          KO_DATA.relationUp,
-          KO_DATA.relationUp2,
-        ].join("|"),
+        relationVocabulary: [KO_DATA.relationDown, KO_DATA.relationDown2, KO_DATA.relationUp, KO_DATA.relationUp2].join(
+          "|",
+        ),
         hasCuratedSegments,
         noCuratedSegments: !hasCuratedSegments,
         hasPreviousChain: previousChain.length > 0,
@@ -5295,11 +5284,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         hasReask: false,
         ...reaskDefaults,
       };
-      const allocJson = await askJsonTracked(
-        industry,
-        "s1.sizing_ask_json.base_allocation",
-        baseAllocationParams,
-      );
+      const allocJson = await askJsonTracked(industry, "s1.sizing_ask_json.base_allocation", baseAllocationParams);
       const readAllocation = (json: Record<string, unknown>): AllocationResult =>
         readRegionAllocation(
           json,
@@ -6104,8 +6089,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         ourCagrPct: formatPct(ourCagrPct, { unit: "percent" }),
         sourceLabel,
         hasExternalCagr: externalCagrPct != null,
-        externalCagrPct:
-          externalCagrPct != null ? formatPct(externalCagrPct, { unit: "percent" }) : "",
+        externalCagrPct: externalCagrPct != null ? formatPct(externalCagrPct, { unit: "percent" }) : "",
         noExternalCagr: externalCagrPct == null,
         hasGapPct: gapPct != null,
         gapPctText: gapPct != null ? formatPct(gapPct, { unit: "percent", signed: true }) : "",

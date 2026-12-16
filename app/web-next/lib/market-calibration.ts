@@ -778,9 +778,7 @@ export function buildCalibrationConstraintParams(input: {
     hasTopDrivers,
     sweepTopDriversText:
       s && hasTopDrivers
-        ? s.topDrivers
-            .map((d) => `${d.driver} contribution P50 ±${pctPoints(d.p50, { unit: "percent" })}`)
-            .join(", ")
+        ? s.topDrivers.map((d) => `${d.driver} contribution P50 ±${pctPoints(d.p50, { unit: "percent" })}`).join(", ")
         : "",
   };
   return {

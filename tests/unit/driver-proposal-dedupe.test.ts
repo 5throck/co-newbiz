@@ -315,9 +315,7 @@ describe("static contract — pipeline wiring (normSrc pins)", () => {
     );
     // Accepted-driver names reach the attribution user_template as data; the
     // no-reproposal wording lives in the registry template (English-only P1).
-    has(
-      "hasAcceptedDrivers: acceptedNames.length > 0, acceptedDriverNames: acceptedNames.join(\" / \")",
-    );
+    has('hasAcceptedDrivers: acceptedNames.length > 0, acceptedDriverNames: acceptedNames.join(" / ")');
     has('"s1.sizing_ask_json.driver_attribution"');
     expect(pipelineRaw).not.toContain("doNotRepropose");
   });

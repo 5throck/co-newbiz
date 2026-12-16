@@ -15,10 +15,7 @@ import {
   type PromptKey,
   type TemplateKey,
 } from "../../app/web-next/lib/prompts.generated.ts";
-import {
-  renderPrompt,
-  SEARCH_MARKET_LANGUAGE_NAME,
-} from "../../app/web-next/lib/prompts.ts";
+import { renderPrompt, SEARCH_MARKET_LANGUAGE_NAME } from "../../app/web-next/lib/prompts.ts";
 import { KO_DATA } from "../../app/web-next/lib/ko-data-values.ts";
 
 const HANGUL_RE = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/;
@@ -62,9 +59,7 @@ describe("S1 prompt registry entries render English instructions per localePolic
       expect(en.messages[1] ?? ko.messages[0]).toBeDefined();
       expect(ko.messages[0].content).toContain("Write every narrative value in Korean.");
       expect(en.messages[0].content).toContain("Write every narrative value in English.");
-      expect(en.messages[0].content.replace("English", "LANG")).toBe(
-        ko.messages[0].content.replace("Korean", "LANG"),
-      );
+      expect(en.messages[0].content.replace("English", "LANG")).toBe(ko.messages[0].content.replace("Korean", "LANG"));
     }
   });
 

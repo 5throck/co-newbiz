@@ -1332,7 +1332,9 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(prompt).toContain("[Calibration constraints — v2 loop]");
     expect(prompt).toContain("External reference growth rate: 8.70%");
     // 프롬프트 계약 — adjustment는 실제 근거(수요처 지리·보정 드라이버·발췌 [n])를 요구한다.
-    expect(prompt).toContain("which demand-side (forward) industry's geography, which correction driver, or which excerpt [n] it relies on");
+    expect(prompt).toContain(
+      "which demand-side (forward) industry's geography, which correction driver, or which excerpt [n] it relies on",
+    );
     expect(prompt).toContain("violates the contract");
   });
 

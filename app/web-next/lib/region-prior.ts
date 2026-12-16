@@ -750,13 +750,14 @@ export function applyRegionPrior(input: {
 // ── Prompt text (design §5.1–§5.2) ───────────────────────────────────────────
 
 const fmtShare = (share: Record<string, number>, codes: readonly string[] = PRIOR_REGION_CODES): string =>
-  codes
-    .map((code) => `${REGION_LABELS_EN[code] ?? code} ${formatPct(share[code], { unit: "percent" })}`)
-    .join(" · ");
+  codes.map((code) => `${REGION_LABELS_EN[code] ?? code} ${formatPct(share[code], { unit: "percent" })}`).join(" · ");
 
 /** Data/flags for the region-prior prompt fragment (English instruction lives
  * in prompt registry `_shared.s1_region_prior_block`). */
-export function buildRegionPriorPromptParams(prior: RegionPrior, codes?: readonly string[]): Record<string, string | number | boolean> {
+export function buildRegionPriorPromptParams(
+  prior: RegionPrior,
+  codes?: readonly string[],
+): Record<string, string | number | boolean> {
   const axis = codes && codes.length > 0 ? codes : PRIOR_REGION_CODES;
   const base = {
     regionPriorNotApplicable: prior.state === "not_applicable",
@@ -813,8 +814,7 @@ export function buildReasonReaskParams(
   totalVariationPp?: number,
 ): RegionPriorReaskParams {
   const hasMissingRegionReason = regions.length > 0;
-  const hasTotalVariationReask =
-    totalVariationPp !== undefined && totalVariationPp > REGION_PRIOR_TOTAL_VARIATION_PP;
+  const hasTotalVariationReask = totalVariationPp !== undefined && totalVariationPp > REGION_PRIOR_TOTAL_VARIATION_PP;
   const labels = regions.map((c) => REGION_LABELS_EN[c] ?? c).join(", ");
   return {
     hasReask: hasMissingRegionReason || hasTotalVariationReask,
@@ -823,10 +823,7 @@ export function buildReasonReaskParams(
       reaskPerRegionThresholdPp: pctPoints(REGION_PRIOR_PER_REGION_PP, { unit: "percent" }),
       missingRegionLabels: labels,
       hasTotalVariationReask,
-      reaskTotalVariationPp:
-        hasTotalVariationReask
-          ? pctPoints(totalVariationPp as number, { unit: "percent" })
-          : "",
+      reaskTotalVariationPp: hasTotalVariationReask ? pctPoints(totalVariationPp as number, { unit: "percent" }) : "",
       reaskTotalVariationThresholdPp: pctPoints(REGION_PRIOR_TOTAL_VARIATION_PP, { unit: "percent" }),
     },
   };

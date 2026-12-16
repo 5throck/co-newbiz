@@ -156,7 +156,10 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
       return Promise.resolve({ source: "llm" as const, text: "스텁 요약" });
     }
     if (text.includes(EXTRACTION_MARKER)) {
-      if (text.includes("published by the primary source") && (scenario === "fp_fail" || scenario === "fdiff_degraded")) {
+      if (
+        text.includes("published by the primary source") &&
+        (scenario === "fp_fail" || scenario === "fdiff_degraded")
+      ) {
         return Promise.resolve({
           source: "llm" as const,
           text: JSON.stringify({
@@ -283,7 +286,11 @@ afterAll(() => {
   }
 });
 
-function newAnalysis(geography: "domestic" | "global" | null, outputLocale?: string, indId: string = industryId): string {
+function newAnalysis(
+  geography: "domestic" | "global" | null,
+  outputLocale?: string,
+  indId: string = industryId,
+): string {
   const aid = ulid();
   db.run(
     "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, market_geography, output_locale) VALUES (?,?,?,?,?,?,?)",
