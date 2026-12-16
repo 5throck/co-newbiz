@@ -175,7 +175,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     `\n[S4 track decision]\n${s4 ? `Track: ${s4.track}${s4.sub_track ? ` / Route: ${s4.sub_track}` : ""}` : "none"}`,
     `\n[S1 market definition]\n${s1}`,
     `\n[S3 required capabilities and resolutions]\n${s3}`,
-    `\n[S5 entry strategy]\n${entryStrategyText(assessment?.entry_strategy) || "not written yet"}`,
+    `\n[S5 entry strategy]\n${entryStrategyText(assessment?.entry_strategy, outputLocale) || "not written yet"}`,
   ].join("\n");
 
   let payload: RecoPayload;

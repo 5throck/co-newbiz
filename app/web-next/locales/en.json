@@ -12640,7 +12640,23 @@
       "step_title_5": "Growth-rate Consistency Check (Bottom-up vs Top-down)",
       "step_title_6": "Cross-validation Against Company Filings",
       "step_title_7": "Known-limitations List",
-      "step_title_8": "Assumption-registry Registration"
+      "step_title_8": "Assumption-registry Registration",
+      "related_candidates": {
+        "name_backward_material": "{target} raw-material supplier industry",
+        "note_backward_material": "Deterministic template ([[needs_verification]]) — assumes an upstream material-supply relationship",
+        "name_backward_parts": "{target} key parts and equipment supplier industry",
+        "note_backward_parts": "Deterministic template ([[needs_verification]]) — assumes a parts and equipment procurement relationship",
+        "name_forward_distribution": "{target} distribution and installation service industry",
+        "note_forward_distribution": "Deterministic template ([[needs_verification]]) — assumes a distribution and construction channel",
+        "name_forward_demand": "{target} final-demand industry",
+        "note_forward_demand": "Deterministic template ([[needs_verification]]) — assumes a final-demand industry",
+        "fallback_suffix": " — deterministic fallback"
+      },
+      "rerun": {
+        "stale_recovered": "The previous analysis run was left interrupted and has been recovered to the ready-for-rerun state. Start the rerun.",
+        "legacy_reference_incomplete": "Cannot rerun: the legacy external reference ({label}) has no base year, base size or market scope. Discard the legacy reference and rerun.",
+        "cancel_pending": "Cancelled pending work for the root rerun — select again after the rerun completes."
+      }
     },
     "agent_chain": {
       "step": {
@@ -12886,6 +12902,16 @@
           "failed": "AI recommendation failed — {error} (the panel still works; no draft)",
           "llm": "AI multiple recommendation draft — verify and refine every step's factor and source before saving (saving is a person's act).",
           "unconfigured": "LLM not configured — no recommendation generated; the panel still works."
+        },
+        "confidence_note": "Each multiplier step lowers data confidence — the chain can never be graded above its weakest step. Factors without a source are not stored, and a regional factor's source must state its regional definition (since 2022 definitions differ; UN M49 classifies Russia as Eastern Europe).",
+        "region_caveat": "Regional definitions differ by source institution (for example whether 'Europe' includes Russia after 2022; UN M49 classifies Russia as Eastern Europe) — a regional factor's source must state its own regional definition.",
+        "scope_note": "Reference information, not an approval condition — segments are never compared and regions alone decide (OPEN-1 advisory); an unresolved state is recorded as confidence-lowering evidence.",
+        "scope": {
+          "unknown_unset": "Target scope not set — the chain reach cannot be compared",
+          "unknown_no_reach": "No scope tags on the last step — reach unknown",
+          "exact": "Target scope ({target}) is contained in the chain reach ({reached})",
+          "partial": "Target scope ({target}) partially overlaps the chain reach ({reached})",
+          "none": "Target scope ({target}) does not overlap the chain reach ({reached})"
         }
       },
       "factors": {
@@ -13200,6 +13226,43 @@
           "parse_failed": "Could not parse the LLM response, so the deterministic fallback was used — regenerate or have a person write it directly.",
           "unconfigured": "LLM not configured — this proposal is based on deterministic signals and includes no five-criteria score draft."
         }
+      },
+      "screening": {
+        "rationale": "Market attractiveness {attractiveness} + synergy {synergy} → proceed to screening recommendation {recommendation} (consensus: attractiveness ≥ 60 AND synergy ≥ 60 → Go, attractiveness < 60 OR synergy < 40 → Kill, otherwise Hold)"
+      },
+      "advisory": {
+        "cagr_basis_entry": "Entry-market growth rate (S2 confirmed value)",
+        "cagr_basis_s1_last_leg": "S1 total market recent segment ({period}-year break, not a single CAGR)",
+        "cagr_basis_s1": "S1 total market CAGR",
+        "label_market_growth": "Market growth rate {rate} ({basis})",
+        "note_high_growth": "High-growth early market — a new entry (internal venture) can ride demand growth",
+        "note_mature": "Mature market — share matters, so acquiring or combining with an existing position is favorable",
+        "label_competitive_concentrated": "Concentrated competitive structure ({players} player(s))",
+        "note_competitive_concentrated": "Concentrated market — combining with an existing position is more realistic than building new",
+        "label_competitive_fragmented": "Fragmented competitive structure",
+        "note_competitive_fragmented": "Fragmented market — market structure alone does not tilt the track",
+        "label_competitive_recorded": "Competitive structure recorded",
+        "note_competitive_recorded": "Concentration or fragmentation signal is not explicit — check the S1 competitive summary",
+        "label_no_s1": "No S1 market analysis",
+        "note_no_s1": "No completed market analysis — the track evidence is weak",
+        "label_synergy_confirmed": "Synergy confirmed status {score}",
+        "label_synergy_unconfirmed": "Synergy recommended (unconfirmed) {score}",
+        "note_synergy_unconfirmed": "Recommendation before human confirmation — confirm it on the S3 synergy screen to count as track evidence",
+        "note_synergy_strong": "A human-confirmed combination synergy is recorded, supporting a target-combination route",
+        "note_synergy_weak": "Confirmed combination synergy is weak, so it does not conflict with a build route",
+        "capability_basis": "Group/affiliate profile basis — internal standalone capability assessment is a later supplement",
+        "label_capability_coverage": "Capability coverage {rate} (evaluated {evaluated}/{total})",
+        "note_capability_high": "The group/affiliates hold most required capabilities — room for a build entry ({basis})",
+        "note_capability_low": "Many required capabilities are not held — combining with a holder is favorable ({basis})",
+        "note_capability_mid": "Middle coverage — judge together with market, competition and synergy signals ({basis})",
+        "label_capability_unevaluated": "Required-capability level: {total} item(s) unevaluated",
+        "note_capability_unevaluated": "Rows exist but held judgments are missing — record them on the S3 synergy tab",
+        "note_large_gaps": " · large-gap caution (essential capability): {names}{more}",
+        "more": " and more",
+        "label_capability_missing": "Required-capability level not written",
+        "note_capability_missing": "No held-capability analysis versus required capabilities — fill it on the S3 synergy tab to add evidence",
+        "rereview_no_competitive": "S1 competitive structure is not recorded — recommendations are limited without competitive evidence (re-analysis recommended)",
+        "rereview_no_s5": "Greenfield is recommended but no capability assessment (S5) exists — confirm the entry strategy first"
       }
     },
     "s5": {
@@ -13214,7 +13277,17 @@
           "no_response": "no response",
           "proposed": "Proposed the entry strategy — only empty fields are filled, and a person saves and decides. No external web search was used (stored data and the LLM only).",
           "unconfigured": "LLM not configured — the deterministic fallback creates no entry-strategy proposal. A person should choose directly. No external web search is used."
-        }
+        },
+        "mode_build": "Direct build",
+        "mode_partner": "Strategic partnership",
+        "mode_hire": "Talent hire",
+        "mode_invest": "Equity investment",
+        "main_suffix": " (primary)",
+        "text_with_rationale": "Entry strategy: {modes} — rationale: {rationale}",
+        "text_no_rationale": "Entry strategy: {modes}",
+        "no_name": "(unnamed)",
+        "not_in_strategy": "Modes not in the entry strategy: {shown}",
+        "more": " and {count} more"
       },
       "greenfield_recommendation": {
         "fallback": {
@@ -13286,6 +13359,10 @@
           "playwright_unconfigured": "The web search API is not configured, so evidence came from Playwright headless search — verify the source URLs."
         },
         "unverified_prefix": "[unverified — model knowledge only, no live search evidence] "
+      },
+      "known_target": {
+        "default_note": "The user named the target directly and started the review",
+        "universe_definition": "Review starting from the known target {name}"
       }
     },
     "s7": {
@@ -13347,6 +13424,62 @@
           "llm_unconfigured": "LLM is not configured, so prices could not be extracted from the search results — review the results and enter the price manually.",
           "no_verified_candidates": "No price candidate with verified evidence was found (not confirmed). Reviewed {count} search results but found no price stating currency, unit, and source — enter it manually or search again."
         }
+      },
+      "lens": {
+        "brief_line": "Technical feasibility: {status} (judged {judged}/{total}{items}{stale}) — reference information, not an approval condition",
+        "brief_items": ", caution items {items}",
+        "brief_stale": ", {count} Capability Judgement Stale",
+        "status_met": "Met",
+        "status_caution": "Caution",
+        "status_undetermined": "Undetermined",
+        "goal_unset": "No goals set",
+        "goal_no_case": "Goals {count} — no adopted case",
+        "goal_progress": "{met} of {count} goals met",
+        "caption": "Decision support — final judgement and gate approval stay with people",
+        "technical_warning": "Technical feasibility caution — financial figures assume the required capability and technology are secured",
+        "help": "Met: a person judged every item and there is no issue. Caution: an item needs checking. Undetermined: an item has not been judged. It never caps a grade or blocks a gate.",
+        "financial_no_case": "No business case is adopted.",
+        "financial_no_base_sim": "No base-scenario simulation exists.",
+        "financial_irr_below_hurdle": "The base-scenario IRR falls short of the hurdle rate.",
+        "financial_missed_goals": "{count} business goal(s) missed",
+        "financial_downside_negative": "The downside-scenario NPV (p50) is below zero."
+      },
+      "invest_uncertainty": {
+        "none_line": "Investment uncertainty: no confirmed S5 investment simulation - reference information, not a blocker",
+        "disclaimer": "Simulation output (proposal) - does not affect gates, grades or adoption",
+        "total": "Total investment p50 {p50} / p95 {p95} million KRW",
+        "exceed": "Budget ceiling {envelope} million KRW exceeded with probability {probability}",
+        "top_sensitivities": "Top sensitivities {items}",
+        "npv_stale": "NPV distribution includes investment uncertainty: re-evaluation needed",
+        "npv_included": "NPV distribution includes investment uncertainty",
+        "npv_excluded": "NPV distribution does not include investment uncertainty",
+        "run_suffix": " (S5 confirmed run {hash}, confirmed by {confirmedBy} @ {confirmedAt}) - {disclaimer}",
+        "tornado_salary": "Salary",
+        "tornado_salary_increase": "Salary increase rate",
+        "tornado_on_cost": "On-cost rate",
+        "tornado_ramp": "Ramp timing",
+        "tornado_capability": "Capability cost",
+        "tornado_manual_lines": "Manual items",
+        "tornado_fx": "FX rate (not applied)",
+        "npv_label_none": "Investment uncertainty not reflected (no S5 simulation)",
+        "npv_label_in_effect": "S5 investment simulation reflected",
+        "npv_label_stale": "Re-evaluation needed"
+      },
+      "share_guard": {
+        "unsourced_label": "Unsourced default market share",
+        "unsourced_with_rate": "{label} ({rate})",
+        "ratio_label": "Investment cost may be understated versus revenue — check the market anchor",
+        "ratio_diagnostic": "Year-1 revenue exceeds 20× plan investment — check the market anchor (scope, share) and the investment plan (possible understatement). Reference information, not an approval condition."
+      },
+      "anchor_scope": {
+        "label_mismatch": "Market scope mismatch",
+        "label_unknown": "Market scope unverified",
+        "confidence_note": "Reference information, not an approval condition — an unresolved state is recorded as confidence-lowering evidence for the human RAG judgement.",
+        "reason_target_unset": "Opportunity target scope not set — anchor scope comparison unavailable (legacy; scope required)",
+        "reason_anchor_missing": "Anchor evidence scope not recorded — no scoped market size linked (evidence scope unrecorded)",
+        "reason_worldwide_mismatch": "Anchor is worldwide scope while the target is regional — coverage does not mean compatibility without a regional derivation basis",
+        "reason_subset": "Target scope is included in the anchor's declared scope",
+        "reason_regions_mismatch": "Anchor scope ({anchor}) and target scope ({target}) do not match"
       }
     },
     "s9": {
@@ -13513,6 +13646,39 @@
           "verdict_null": "cannot be derived from data alone and is null (a person decides)",
           "caution": "LLM not configured or failed — deterministic fallback; the recommendation is derived only from the published spec criteria."
         }
+      },
+      "ic_review": {
+        "step_title": {
+          "entity_1": "Overall grade proposal (AI — not a decision)",
+          "entity_2": "Explicit Kill Criteria pass/fail",
+          "entity_3": "IC memo snapshot",
+          "entity_4": "Financing-certainty precondition (fact check)",
+          "entity_5": "Entity IC decision (human)",
+          "group_1": "Entity IC approval precondition",
+          "group_2": "Portfolio overlap review",
+          "group_3": "Related-party transaction review (FTC Act Art. 47)",
+          "group_4": "Group agenda priority",
+          "group_5": "Group IC decision (human)",
+          "entity_4_5": "Integrated insight review",
+          "entity_4_6": "Decision deck",
+          "group_4_5": "Decision deck"
+        },
+        "gap": {
+          "kill_pending": "IC procedure Kill Criteria check not recorded (step 2)",
+          "kill_incomplete": "Kill Criteria unanswered: {unanswered} (step 2)",
+          "kill_fail": "Kill Criteria unmet: {failed} (step 2)",
+          "memo_pending": "IC memo snapshot not recorded (step 3)",
+          "certainty_unevidenced": "Financing-certainty precondition unmet — {lines} funding line(s) without evidence ({amount} million KRW) (step 4)",
+          "certainty_unbalanced": "Financing-certainty precondition unmet — sources & uses are not balanced (step 4)"
+        }
+      },
+      "ic_gaps": {
+        "bc_stale": "The adopted business case target left the Short List (S8)",
+        "bc_missing": "No adopted business case (S8)",
+        "rag_missing": "Overall grade not assessed",
+        "establishment_mode_missing": "Establishment mode not selected (new legal entity formation / new business unit)",
+        "establishment_business_unit": "Business-unit launch {done}/{total} — {pending} step(s) pending",
+        "establishment_new_company": "Company establishment {done}/{total} — {pending} step(s) pending"
       }
     },
     "s12": {
@@ -13583,6 +13749,360 @@
       },
       "runs": {
         "include_dry_run_note": "Dry runs (is_dry_run=1) are excluded by default — pass includeDryRun=1 to include them."
+      }
+    },
+    "risk_heatmap": {
+      "prefix_risk": "Risk",
+      "prefix_dd": "DD",
+      "label_dd": "{prefix} — {desc}",
+      "label_customer_concentration": "Customer concentration — {counterparty}{pct}",
+      "label_customer_concentration_pct": " ({pct})",
+      "label_clawback": "Clawback — {program}",
+      "program_placeholder": "Program",
+      "label_covenant": "Covenant — {key}{breached}{pct}",
+      "covenant_breached": " (breached)",
+      "covenant_headroom": " (headroom {pct})",
+      "source_dd_label": "DD findings & registered risks",
+      "source_dd_hint": "No due-diligence findings yet — record findings in the DD workspace or register risk items below.",
+      "source_coc_label": "Customer & supplier contract CoC",
+      "source_coc_hint_none": "No contract CoC scan records yet — register top customer and supplier contracts on the customer CoC screen.",
+      "source_coc_hint_unplotted": "No contract has concentration of 30% or more or an estimated exit loss, so nothing is plotted.",
+      "source_inc_label": "Incentive clawback",
+      "source_inc_hint_none": "No incentive records yet — you may leave this empty if not applicable.",
+      "source_inc_hint_unplotted": "No incentive has a clawback condition, so nothing is plotted.",
+      "source_cov_label": "Covenant headroom",
+      "source_cov_hint_none": "No debt records yet — if you have debt, register it with covenant terms on the Debt tab.",
+      "source_cov_hint_insufficient": "Covenant headroom cannot be computed — register repayment terms (maturity, repayment method, rate) on the Debt tab and adopt a case in S8."
+    },
+    "briefing_pack": {
+      "heading": "# Pipeline briefing pack — {type}:{id}",
+      "track": "- Track: {track}{sub}",
+      "track_unset": "undetermined",
+      "current_stage": "- Current stage: {current} ({label}) · Next: {next}{terminated}",
+      "terminated": " · KILL terminated",
+      "progress": "- Progress: {statuses}",
+      "blockers_heading": "## Blockers",
+      "stages_heading": "## Stage status",
+      "advisory_heading": "## Track advisor",
+      "advisory_recommendation": "- Recommendation: {track} (greenfield {gf} : brownfield {bf})",
+      "rereview": "- Re-review: {trigger}",
+      "footer": "This pack was generated automatically by the pipeline. Decisions and approvals belong to people."
+    },
+    "stage_names": {
+      "S1": "Market analysis",
+      "S2": "Opportunity discovery",
+      "S3": "Synergy & strategic fit",
+      "S4": "Entry mode decision",
+      "S5": "Build entry",
+      "S6": "Target discovery",
+      "S7": "Target selection",
+      "S8": "Business case analysis",
+      "S9": "Due diligence & validation",
+      "S10": "Investment structure design",
+      "S11": "Investment review & execution",
+      "S12": "Post-investment management"
+    },
+    "report": {
+      "title": "Investment Review Report — {projectName}",
+      "meta": "Project: {projectNo} · Report date: {date} · This document is a draft; decisions and approvals belong to people.",
+      "sections": {
+        "summary": "Executive Summary",
+        "business_case": "Business case details",
+        "dd": "DD summary",
+        "rag": "RAG proposal",
+        "structure": "Investment structure",
+        "history": "Progress history",
+        "risk": "Risk heatmap",
+        "funds": "Funding certainty & covenant headroom",
+        "permits": "Permits & certifications",
+        "milestones": "Milestones",
+        "steps": "Investment-review procedure status"
+      },
+      "adopted_case": "- Adopted business case: **{name}**{archived} ({variant} · adopted by {adoptedBy}{adoptedAt})",
+      "archived": " [archived]",
+      "adopted_at": ", {date}",
+      "variant_market": "Market-forward",
+      "variant_historical": "Historical",
+      "npv_line": "- NPV p05 {p05} / p50 {p50} / p95 {p95} million KRW · IRR {irr}",
+      "perspective_compare": "- Perspective comparison: {variant} p50 {siblingP50} — versus adopted perspective {diff} ({pct})",
+      "perspective_single_market": "- Perspective comparison: market-forward perspective only (no target company — no historical comparison)",
+      "perspective_no_historical": "- Perspective comparison: no historical variant (target company linked + DART sync required)",
+      "adoption_stale": "- The adopted business case's target was removed from the Short List or differs from the selected target, so figures are not shown — reselect the target and re-adopt an analysis case.",
+      "no_adopted_case": "- No adopted business case — S8 adoption is required before the Entity IC review.",
+      "heading_dd": "## 3. Due diligence (DD) completion summary",
+      "heading_rag": "## 4. RAG proposal (AI proposal — not an approval)",
+      "heading_structure": "## 5. Investment structure summary",
+      "heading_history": "## 6. Decision history",
+      "heading_snapshot": "## 7. Pipeline snapshot",
+      "heading_risk": "## 8. Risk heatmap summary",
+      "heading_funds": "## 9. Funding certainty and covenant headroom",
+      "heading_permits": "## 10. Permits and certifications",
+      "heading_milestones": "## 11. Milestone summary",
+      "heading_steps": "## 12. Investment-review procedure steps",
+      "heading_business_case": "## 2. Business case details",
+      "line_amount": "- {category} · {name}: {amount} million KRW (y{startYear}{growth})",
+      "growth": ", growth {pct}",
+      "note_line": "> Basis: seed={seed} · iterations={iterations} · WACC {wacc} ({waccSource}{waccScope}) · growth {growth} ({growthSource}) · σ {sigma} ({sigmaSource})",
+      "target_scope_suffix": " · per-target session",
+      "detail_stale": "(the adopted case's target was excluded, so details are not shown)",
+      "detail_none": "(no adopted case)",
+      "dd_status": "- Completion: {status} · see the DD tab for mandatory-item resolution status",
+      "complete": "Complete",
+      "incomplete": "Incomplete",
+      "no_rag": "- No RAG assessment",
+      "asset_stock": "- Asset/equity: {asset} · stake type: {stake} · legal form: {vehicle}",
+      "no_hypothesis": "- No investment-structure hypothesis registered",
+      "financing_line": "- Financing: sources {sources} / uses {uses} million KRW (balance {balanced})",
+      "balanced_ok": "OK",
+      "balanced_mismatch": "unbalanced",
+      "no_structure_data": "- No investment-structure data",
+      "no_decisions": "- No recorded decisions",
+      "no_risks": "- No plotted risks (no DD, contract CoC, clawback or covenant records)",
+      "risk_count": "- {total} item(s) — high {high} · medium {mid} · low {low} (snapshot {hash})",
+      "risk_item": "  - [{severity}] {label} ({likelihood}×{impact}{assessed}{mitigation})",
+      "assessed_suffix": ", human-assessed",
+      "mitigation_suffix": " — mitigation: {mitigation}",
+      "risk_failed": "- Risk heatmap computation failed",
+      "certainty_line": "- {evidencedLines} of {sourceLines} funding lines evidenced · {unevidencedLines} unevidenced ({unevidencedAmount} million KRW)",
+      "covenant_line": "- Covenant {key}: {status}{headroom}",
+      "covenant_headroom": " (minimum headroom {pct})",
+      "covenant_no_debt": "- Covenant headroom: no debt",
+      "covenant_unavailable": "- Covenant headroom: not computable (insufficient evidence) — {message}",
+      "no_funds_data": "- No funding data",
+      "no_permits_certs": "- No permits or certifications registered",
+      "permit_line": "- [Permit] {name} — {status}",
+      "cert_line": "- [Certification] {name} — {status}",
+      "no_permit_data": "- No permit or certification data",
+      "no_milestones": "- No milestones registered",
+      "milestone_summary": "- Total {total} — overdue {overdue} · due soon {dueSoon} · done {done}",
+      "no_milestone_data": "- No milestone data",
+      "steps_failed": "- Procedure step computation failed"
+    },
+    "gate_brief": {
+      "manifest": {
+        "invest_entry": "S8 investment uncertainty (S5 simulation output, reference)",
+        "screening_0": "S1 market size and growth estimate",
+        "screening_1": "S1 competitive structure",
+        "screening_2": "S2 opportunity funnel (attractiveness, factors)",
+        "screening_3": "S3 fit and synergy draft",
+        "screening_4": "S3 required-capability level summary",
+        "screening_5": "Deterministic screening recommendation",
+        "pre_fs_0": "S1 market size and growth estimate",
+        "pre_fs_1": "S1 competitive structure",
+        "pre_fs_2": "S3 fit and synergy draft",
+        "pre_fs_3": "S3 required-capability level summary",
+        "pre_fs_4": "S4 track decision and route",
+        "pre_fs_5": "S5 capability gaps and entry strategy, or BF shortlist",
+        "target_screening_0": "S4 track decision and route",
+        "target_screening_1": "S6 Target Universe and Long List",
+        "target_screening_2": "S7 target selection verdict",
+        "fs_0": "S4 track decision",
+        "fs_1": "S8 adopted Business Case and valuation summary",
+        "fs_2": "S8 technical feasibility summary (reference)",
+        "dd_0": "S8 adopted BC summary",
+        "dd_1": "Checklist verdict summary",
+        "dd_2": "DD findings (dd_finding)",
+        "dd_3": "Waiver linkage",
+        "entity_ic_0": "Adopted BC summary",
+        "entity_ic_1": "DD completion summary",
+        "entity_ic_2": "RAG proposal (not an approval)",
+        "entity_ic_3": "Review and agenda-structure hypothesis (S10)",
+        "entity_ic_4": "Prior decisions (fs, dd)",
+        "group_ic_0": "Adopted BC summary",
+        "group_ic_1": "DD completion summary",
+        "group_ic_2": "RAG proposal (not an approval)",
+        "group_ic_3": "Review and agenda-structure hypothesis (S10)",
+        "group_ic_4": "Prior decisions (entity_ic, dd)"
+      },
+      "s1": {
+        "competitive_none": "Competitive structure: not recorded (re-run analysis to add concentration and key players)",
+        "competitive_line": "Competitive structure: {structure}{leaders}",
+        "competitive_leaders": " (leaders {leaders}/{players})",
+        "gap_none": "S3 required-capability level: not written (record required capabilities and held judgments on the S3 synergy tab)",
+        "gap_line": "Required capabilities: {total} — industry leading {leading} · industry average {average} · partial {partial} · none {none} · unevaluated {unevaluated}{coverage}",
+        "gap_coverage": " (coverage {pct})",
+        "gap_unmet": "Not held: {names}",
+        "gap_basis": "Basis: group/affiliate profiles — internal standalone capability assessment is a later supplement",
+        "unset_scope": "S1 market analysis: none (market_scope not set)",
+        "unset": "S1 market analysis: none",
+        "version": "S1 baseline: v{versionNo} ({resolution})",
+        "size": "Baseline size: {size}",
+        "unset_value": "unknown",
+        "cagr": "CAGR: {cagr}",
+        "opportunity_factors": "Opportunity factors: {factors}",
+        "risk_factors": "Risk factors: {factors}",
+        "no_summary": "S1 market analysis: no summary",
+        "parse_failed": "S1 market analysis: payload parse failed",
+        "s2_none": "S2 factors: none",
+        "s2_parse_failed": "S2 factors: parse failed",
+        "resolution": {
+          "artifact_pin": "artifact baseline",
+          "opportunity_pin": "pinned version",
+          "entry_market_mirror": "pinned version (entry-market mirror)",
+          "derived_latest": "latest version reference (unpinned)",
+          "name_fallback": "name fallback",
+          "unset": "unset"
+        }
+      },
+      "s3": {
+        "attractiveness": "Attractiveness: {score}",
+        "unset": "not assessed",
+        "synergy": "Synergy score: {score}{status}",
+        "synergy_confirmed": " (human-confirmed status)",
+        "synergy_unconfirmed": " (recommended, not human-confirmed)"
+      },
+      "s4": {
+        "none": "S4 track decision: none",
+        "recorded": "S4 track decision: recorded",
+        "track": "Track: {track}{subTrack}{intent}",
+        "sub_track": " / route: {subTrack}",
+        "intent": " / intent: {intent}",
+        "total": "Five-criteria total: {score}/3.0",
+        "rationale": "Decision rationale: {rationale}",
+        "staging": "Staging recommendation: {staging}"
+      },
+      "capability": {
+        "expected": "expected level {level}",
+        "stale": "Capability Judgement Stale",
+        "attainability": "attainability {grade}{confirmed}",
+        "confirmed": " (confirmed status)",
+        "unconfirmed": " (unconfirmed status)",
+        "unjudged": "attainability unjudged",
+        "months": "{months} months",
+        "line": "{capability} (necessity {necessity}, held {held}; {judgement})",
+        "necessity": {
+          "essential": "essential",
+          "partial_essential": "partially essential",
+          "optional": "optional",
+          "unset": "unset"
+        },
+        "held": {
+          "leading": "industry leading",
+          "average": "industry average",
+          "partial": "partial",
+          "none": "none",
+          "unevaluated": "unevaluated"
+        },
+        "resolution": {
+          "build": "direct build",
+          "partner": "strategic partnership",
+          "hire": "hire",
+          "invest": "equity investment",
+          "unset": "resolution unset"
+        },
+        "grade": {
+          "high": "high",
+          "medium": "medium",
+          "low": "low"
+        }
+      },
+      "s5": {
+        "gaps": "Capability gaps: {total} — {items}",
+        "check": "Required-capability check (S5): confirmed status {confirmed} · awaiting confirmation {awaiting} · Capability Judgement Stale {stale} · unjudged {unjudged}",
+        "none": "S5 capability assessment: none",
+        "large_gaps": "Large-gap caution: {names}",
+        "entry_strategy": "Entry strategy: {text}",
+        "rationale": "Assessment rationale: {text}",
+        "no_summary": "S5 capability assessment: no summary"
+      },
+      "s6": {
+        "target_line": "- {name}: {status}{excluded}",
+        "excluded": " (excluded: {reason})",
+        "count": "Long/Short List: {count}",
+        "none": "S6/S7 targets: none"
+      },
+      "s8": {
+        "none": "S8 Business Case: none",
+        "scope_line": "Market scope: {label} — {reason} (reference information, not an approval condition)",
+        "share_line": "Market share: {label} ({rate}) — not a value with human-recorded evidence (reference information, not an approval condition)",
+        "ratio_line": "{label} (revenue/investment {ratio}x > {threshold}x) — {diagnostic}",
+        "case_line": "- {name} ({kind}{scenario}{variant}){adopted}{recommended}{guard}",
+        "adopted_tag": " [adopted]",
+        "recommended_tag": " [deterministic RECOMMENDED]",
+        "adopted": "Adopted: {value}",
+        "adopted_value": "{by} @ {date}",
+        "none_value": "none",
+        "summary_failed": "S8 Business Case: summary failed ({reason})",
+        "invest_failed": "Investment uncertainty: summary failed - reference information, not an approval condition",
+        "technical_failed": "Technical feasibility: summary failed — reference information, not an approval condition"
+      },
+      "s9": {
+        "checklist": "Checklist: total {total}, unjudged {pending}, mandatory unmet {mandatoryUnmet}",
+        "waiver": "waiver {count}",
+        "finding": "- [{category}] {description}{valueImpact}",
+        "value_impact": " (value impact: {value})",
+        "no_data": "S9 DD: no data",
+        "failed": "S9 DD: summary failed ({reason})"
+      },
+      "s10": {
+        "none": "S10 review/agenda-structure hypothesis: none",
+        "row": "- {vehicle} / stake {stake} / instrument {instrument}{fourAxis}{rationale}",
+        "four_axis": " [4-axis complete]",
+        "rationale_suffix": " — {rationale}"
+      },
+      "rag": {
+        "none": "RAG proposal: none (not assessed)",
+        "overall": "- Overall: {grade}",
+        "overall_missing": "- Overall: not assessed — missing dimensions {dimensions} (no color)",
+        "suffix": " (AI proposal — not an approval)"
+      },
+      "prior": {
+        "none": "Prior progress ({gates}): not recorded",
+        "row": "- {gate}: {decision}{awaiting}{rationale}",
+        "awaiting": " (awaiting countersign - not yet in force)",
+        "rationale_suffix": " — {rationale}"
+      },
+      "context": {
+        "opp_not_found": "Opportunity not found.",
+        "opp_base": "Opportunity: {name}\nMarket: {market}\nValue chain: {valueChain}\nDiscovery rationale: {rationale}",
+        "unset": "unset",
+        "none": "none",
+        "section_s1": "\n[S1 market size and growth]\n",
+        "section_s3_gap": "\n[S3 required-capability level summary]\n",
+        "section_s2": "\n[S2 opportunity funnel]\n",
+        "section_s3": "\n[S3 fit and synergy draft]\n",
+        "section_s4": "\n[S4 track decision and route]\n",
+        "section_bf_status": "\n[S5/BF shortlist status]\n",
+        "section_s5": "\n[S5 capability assessment]\n",
+        "section_s6": "\n[S6/S7 target list and screening]\n",
+        "project_not_found": "Project not found.",
+        "project_base": "Project: {name}{s1}",
+        "project_s1_section": "\n[S1 market-analysis baseline]\n",
+        "section_s8": "\n[S8 Business Case]\n",
+        "section_technical": "\n[S8 technical feasibility (reference)]\n",
+        "section_invest": "\n[S8 investment uncertainty (S5 simulation output, reference)]\n",
+        "section_s8_adopted": "\n[S8 adopted BC summary]\n",
+        "section_s9_dd": "\n[S9 DD]\n",
+        "section_s9_done": "\n[S9 DD completed]\n",
+        "section_rag": "\n[RAG proposal]\n",
+        "section_s10": "\n[S10 review/agenda-structure hypothesis]\n",
+        "section_prior": "\n[Prior progress]\n"
+      },
+      "pre_fs": {
+        "scope_line": "Quantitative financial evidence is produced at S5/S8 — this review grounds route and scope judgment",
+        "s1_market_unset": "Market evidence not produced",
+        "entry_market_unset": "Entry market not confirmed",
+        "grade_unrecorded": "not recorded",
+        "hops": " · evidence-chain hops {hops}",
+        "basis": " · basis: {basis}",
+        "derived": " · latest version reference (unpinned)",
+        "s1_line": "- S1 market size, growth and competitive structure: market_sizing_version v{versionNo}{derived} · id {id} · data confidence grade {grade}{hops}{basis}",
+        "s1_unset_line": "- S1 market size, growth and competitive structure: {label}",
+        "entry_line": "- Entry-market growth rate (S2 confirmed value): {pct}/year",
+        "entry_unset_line": "- Entry-market growth rate: {label} (no S2 confirmed entry market)",
+        "s3_line": "- S3 fit and synergy score: proposal (AI draft — human confirmation is shown on the score row above) · no grade data (no grade column, so omitted)",
+        "advisory_signal": "- {label} · {leans} · weight {weight} — {note}",
+        "base_rates": "- Base rates (past route decisions): {items}",
+        "base_rate_item": "{track} {decisions} case(s) (entity_ic GO {go}{killed})",
+        "killed": ", {count} kill(s) with learning",
+        "base_rates_none": "- Base rates (past route decisions): no records",
+        "rereview": "- Re-review triggers: {triggers}",
+        "rereview_none": "- Re-review triggers: none",
+        "track_recommendation": "- Deterministic track recommendation: {track} (proposal, not a decision — recommendation only; decision belongs to a human route_decision)",
+        "brief_scope": "[Scope] {scope}",
+        "brief_manifest": "## Decision-evidence manifest (pre_fs)",
+        "brief_provenance": "## Evidence versions and grades",
+        "brief_advisory": "## Track-advisor judgment evidence (both directions — recommendation is not a decision)"
       }
     }
   }

@@ -22,6 +22,8 @@ import { s5ConnectViewForProject } from "../../../../../../lib/s5-connect-status
 import { resolveAnchorScopeFlag } from "../../../../../../lib/anchor-scope.ts";
 import { pinnedPlanCapexTotal } from "../../../../../../lib/s5-plan-capex.ts";
 import { currentPrincipal } from "../../../../../../lib/mcp/principal-context.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { resolveOutputLocale } from "../../../../../../lib/stage-prose.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -29,11 +31,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const resolved = resolveBusinessCaseParams(getDb(), id);
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db: getDb() }));
   // ADR-0176 slice 3: S5 investment-simulation consumption / staleness of the latest s5_plan case.
   // Informational only - never blocks generation, a gate or a grade.
   let s5Sim = null;
   try {
-    s5Sim = s5SimStatusForProject(getDb(), id);
+    s5Sim = s5SimStatusForProject(getDb(), id, outputLocale);
   } catch {
     /* migration pending: omit */
   }
@@ -65,7 +68,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // display field; never blocks generation, a gate or a grade.
   let anchorScope = null;
   try {
-    anchorScope = resolveAnchorScopeFlag(getDb(), id);
+    anchorScope = resolveAnchorScopeFlag(getDb(), id, outputLocale);
   } catch {
     /* omit on read failure */
   }

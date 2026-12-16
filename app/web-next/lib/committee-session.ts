@@ -936,7 +936,11 @@ export function createCommitteeSession(entity: EntityRef, opts: ConveneOpts): Cr
     try {
       // May itself return undefined (no artifacts) — then no brief, convening
       // proceeds with the plain one-liner topic (no fabrication, §8.2).
-      briefMd = buildPreFsCommitteeBrief(getDb(), entity.entityId);
+      briefMd = buildPreFsCommitteeBrief(
+        getDb(),
+        entity.entityId,
+        isLocale(opts.outputLocale) ? opts.outputLocale : defaultLocale,
+      );
     } catch (err) {
       // A brief-builder failure never blocks convening — log and proceed
       // without a brief (the brief is a declared-input grounding, not a gate

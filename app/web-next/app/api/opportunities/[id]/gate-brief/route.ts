@@ -48,10 +48,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
 
   // ADR-0186 D3: kill-criteria outcomes are evaluated (and, for a project gate, persisted) before the brief is composed.
   const killEval = briefKillEvaluation(db, { entityType: "opportunity", entityId: id, gate, actor: ctx.userId });
-  const baseManifest = gateManifest("opportunity", gate);
+  const baseManifest = gateManifest("opportunity", gate, outputLocale);
   if (!baseManifest) return badRequest("invalid_request", `unknown opportunity gate: ${gate}.`);
   const manifest = killEval ? [...baseManifest, KILL_MANIFEST_ENTRY] : baseManifest;
-  const context = buildGateContext(db, "opportunity", id, gate) + (killEval ? killContextBlock(killEval.kill) : "");
+  const context =
+    buildGateContext(db, "opportunity", id, gate, outputLocale) + (killEval ? killContextBlock(killEval.kill) : "");
   // Design 2026-12-15 D-4: record the S1 reference the brief actually read.
   const s1Reference = s1ReferenceSummary(resolveS1Reference(db, id, { purpose: "industry_market" }));
 
@@ -85,15 +86,15 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         provider = res.provider;
         note = stageText(outputLocale, "s4", "gate_brief.note.llm");
       } else {
-        brief = synthesisGateBrief(db, "opportunity", id, gate, manifest);
+        brief = synthesisGateBrief(db, "opportunity", id, gate, manifest, outputLocale);
         note = stageText(outputLocale, "s4", "gate_brief.note.parse_failed");
       }
     } else {
-      brief = synthesisGateBrief(db, "opportunity", id, gate, manifest);
+      brief = synthesisGateBrief(db, "opportunity", id, gate, manifest, outputLocale);
       note = stageText(outputLocale, "s4", "gate_brief.note.llm_failed");
     }
   } else {
-    brief = synthesisGateBrief(db, "opportunity", id, gate, manifest);
+    brief = synthesisGateBrief(db, "opportunity", id, gate, manifest, outputLocale);
     note = stageText(outputLocale, "s4", "gate_brief.note.unconfigured");
   }
 

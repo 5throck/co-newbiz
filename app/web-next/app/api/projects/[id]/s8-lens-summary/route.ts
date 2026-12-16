@@ -8,6 +8,8 @@ import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { waccStatusView } from "../../../../../lib/wacc-status.ts";
 import { buildS8LensSummary } from "../../../../../lib/s8-lens-summary.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -18,5 +20,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
-  return ok({ ...buildS8LensSummary(getDb(), id), wacc_status: waccStatusView(id) }, 200);
+  const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db }));
+  return ok({ ...buildS8LensSummary(db, id, outputLocale), wacc_status: waccStatusView(id) }, 200);
 }

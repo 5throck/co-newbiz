@@ -20,7 +20,9 @@
  */
 import { createHash } from "node:crypto";
 import { stageText } from "./stage-prose.ts";
-import { defaultLocale, type Locale } from "../i18n/config.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
+import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,47 +95,62 @@ export interface StepDef {
   human?: boolean;
 }
 
+function icReviewText(
+  locale: string | null | undefined,
+  suffix: string,
+  params: Record<string, string | number | boolean> = {},
+): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  return translateProseRef(prose(`payload.s11.ic_review.${suffix}`, params), loc);
+}
+
 export const ENTITY_IC_STEPS: StepDef[] = [
   {
     id: "1",
     output_type: "rag_assessment_proposed",
-    title: "종합 등급 제안 (AI — 결정 아님)",
+    title: icReviewText(defaultLocale, "step_title.entity_1"),
     agent: "risk-officer",
     source: "derived",
   },
   {
     id: "2",
     output_type: "kill_criteria_check",
-    title: "Kill Criteria 명시적 pass/fail",
+    title: icReviewText(defaultLocale, "step_title.entity_2"),
     agent: "process-governance-manager",
     source: "ledger",
   },
   {
     id: "3",
     output_type: "ic_memo",
-    title: "IC 메모 스냅샷",
+    title: icReviewText(defaultLocale, "step_title.entity_3"),
     agent: "brownfield-agent / greenfield-agent",
     source: "ledger",
   },
   {
     id: "4",
     output_type: "financing_readiness_check",
-    title: "자금확정성 선결조건 (사실 확인)",
+    title: icReviewText(defaultLocale, "step_title.entity_4"),
     agent: "valuation-agent",
     source: "derived+ledger",
   },
   {
     id: "4.5",
     output_type: "integrated_insight_review",
-    title: "통합 인사이트 리뷰",
+    title: icReviewText(defaultLocale, "step_title.entity_4_5"),
     agent: "process-governance-manager",
     source: "ledger",
   },
-  { id: "4.6", output_type: "entity_ic_decision_deck", title: "의사결정 덱", agent: "docs-writer", source: "ledger" },
+  {
+    id: "4.6",
+    output_type: "entity_ic_decision_deck",
+    title: icReviewText(defaultLocale, "step_title.entity_4_6"),
+    agent: "docs-writer",
+    source: "ledger",
+  },
   {
     id: "5",
     output_type: "entity_ic_decision",
-    title: "법인 투자심의위원회 결정 (사람)",
+    title: icReviewText(defaultLocale, "step_title.entity_5"),
     agent: "entity-ic-reviewer",
     source: "derived",
     human: true,
@@ -144,36 +161,42 @@ export const GROUP_IC_STEPS: StepDef[] = [
   {
     id: "1",
     output_type: "entity_ic_precondition_check",
-    title: "법인 투자심의위원회 승인 선결",
+    title: icReviewText(defaultLocale, "step_title.group_1"),
     agent: "process-governance-manager",
     source: "derived",
   },
   {
     id: "2",
     output_type: "portfolio_overlap_finding",
-    title: "포트폴리오 중복 노출 검토",
+    title: icReviewText(defaultLocale, "step_title.group_2"),
     agent: "group-review-agent",
     source: "ledger",
   },
   {
     id: "3",
     output_type: "related_party_transaction_finding",
-    title: "계열사 간 거래 검토 (공정거래법 47조)",
+    title: icReviewText(defaultLocale, "step_title.group_3"),
     agent: "group-review-agent",
     source: "ledger",
   },
   {
     id: "4",
     output_type: "group_agenda_ranking",
-    title: "그룹 안건 우선순위",
+    title: icReviewText(defaultLocale, "step_title.group_4"),
     agent: "group-review-agent",
     source: "ledger",
   },
-  { id: "4.5", output_type: "group_ic_decision_deck", title: "의사결정 덱", agent: "docs-writer", source: "ledger" },
+  {
+    id: "4.5",
+    output_type: "group_ic_decision_deck",
+    title: icReviewText(defaultLocale, "step_title.group_4_5"),
+    agent: "docs-writer",
+    source: "ledger",
+  },
   {
     id: "5",
     output_type: "group_ic_decision",
-    title: "그룹 투자심의위원회 결정 (사람)",
+    title: icReviewText(defaultLocale, "step_title.group_5"),
     agent: "process-governance-manager",
     source: "derived",
     human: true,
@@ -300,7 +323,11 @@ export function killCriteriaView(db: Db, projectId: string, step2: StepRecordRow
   return out;
 }
 
-export function icReviewStepsView(db: Db, projectId: string): IcReviewStepsView {
+function localizeStepDef(def: StepDef, scope: "entity" | "group", locale?: string | null): StepDef {
+  return { ...def, title: icReviewText(locale, `step_title.${scope}_${def.id.replace(".", "_")}`) };
+}
+
+export function icReviewStepsView(db: Db, projectId: string, locale?: string | null): IcReviewStepsView {
   const gates = latestGateDecisions("project", projectId);
   const rag = readRagView(db, projectId);
   const certainty = financingCertainty(projectId, db);
@@ -313,7 +340,8 @@ export function icReviewStepsView(db: Db, projectId: string): IcReviewStepsView 
   const unanswered = criteria.filter((c) => c.verdict === null).length;
   const failed = criteria.filter((c) => c.verdict === "fail").length;
 
-  const entity: StepView[] = ENTITY_IC_STEPS.map((def) => {
+  const entity: StepView[] = ENTITY_IC_STEPS.map((rawDef) => {
+    const def = localizeStepDef(rawDef, "entity", locale);
     const latest = def.source === "derived" ? null : latestRecord(db, projectId, "entity-ic-review", def.id);
     let status: StepStatus = latest ? "recorded" : "pending";
     const detail: Record<string, unknown> = {};
@@ -353,7 +381,8 @@ export function icReviewStepsView(db: Db, projectId: string): IcReviewStepsView 
     return { ...def, status, latest, detail };
   });
 
-  const group: StepView[] = GROUP_IC_STEPS.map((def) => {
+  const group: StepView[] = GROUP_IC_STEPS.map((rawDef) => {
+    const def = localizeStepDef(rawDef, "group", locale);
     const latest = def.source === "derived" ? null : latestRecord(db, projectId, "group-investment-review", def.id);
     let status: StepStatus = latest ? "recorded" : "pending";
     const detail: Record<string, unknown> = {};
@@ -371,24 +400,27 @@ export function icReviewStepsView(db: Db, projectId: string): IcReviewStepsView 
 
   const gaps: string[] = [];
   const s2 = requireStepView(entity, "2");
-  if (s2.status === "pending") gaps.push("투자심사 절차 Kill Criteria 체크 미기록 (step 2)");
-  else if (s2.status === "incomplete") gaps.push(`Kill Criteria 미판정 ${unanswered}건 (step 2)`);
-  else if (s2.status === "fail") gaps.push(`Kill Criteria 미충족 ${failed}건 (step 2)`);
-  if (requireStepView(entity, "3").status === "pending") gaps.push("IC 메모 스냅샷 미기록 (step 3)");
+  if (s2.status === "pending") gaps.push(icReviewText(locale, "gap.kill_pending"));
+  else if (s2.status === "incomplete") gaps.push(icReviewText(locale, "gap.kill_incomplete", { unanswered }));
+  else if (s2.status === "fail") gaps.push(icReviewText(locale, "gap.kill_fail", { failed }));
+  if (requireStepView(entity, "3").status === "pending") gaps.push(icReviewText(locale, "gap.memo_pending"));
   if (!financingPass) {
     gaps.push(
       totals.balanced
-        ? `자금확정성 선결 미충족 — 증빙 없는 조달 ${certainty.unevidenced_lines}건 (${certainty.unevidenced_amount_krw_m} 백만 KRW) (step 4)`
-        : "자금확정성 선결 미충족 — sources & uses 미균형 (step 4)",
+        ? icReviewText(locale, "gap.certainty_unevidenced", {
+            lines: certainty.unevidenced_lines,
+            amount: certainty.unevidenced_amount_krw_m,
+          })
+        : icReviewText(locale, "gap.certainty_unbalanced"),
     );
   }
   return { entity, group, kill_criteria: criteria, financing, gaps };
 }
 
 /** The IC-GO gap labels this module contributes (read by ic-gap-override). */
-export function icStepGapItems(db: Db, projectId: string): string[] {
+export function icStepGapItems(db: Db, projectId: string, locale?: string | null): string[] {
   try {
-    return icReviewStepsView(db, projectId).gaps;
+    return icReviewStepsView(db, projectId, locale).gaps;
   } catch {
     return [];
   }

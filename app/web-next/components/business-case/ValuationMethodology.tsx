@@ -10,14 +10,14 @@
 import type { TranslatorFn } from "../../i18n/config.ts";
 import { fmtNpvEok } from "@/lib/npv-format";
 import { irrGuardBand, IRR_GUARD_DIAGNOSTIC_KEY, IRR_GUARD_LABEL_KEYS } from "@/lib/irr-guard";
-import { ANCHOR_SCOPE_CONFIDENCE_NOTE, type AnchorScopeFlag } from "@/lib/anchor-scope";
+import type { AnchorScopeFlag } from "@/lib/anchor-scope";
 import { captureSourceLabel, isShareUnsourced } from "@/lib/share-guard";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api.ts";
 import { KRW_MILLIONS_UNIT, formatPct } from "../../lib/format.ts";
 import { noteNumber, parseSimNote } from "../../lib/sim-note.ts";
 import { s5ParamLinkage, type S5ParamKey } from "../../lib/s5-linkage-labels.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 interface MethodCase {
   id: string;
@@ -78,6 +78,7 @@ export function ValuationMethodology({
   const t = useTranslations("stages.s8.valuationMethodology");
   const tr = useTranslations();
   const tc = useTranslations("common");
+  const locale = useLocale();
   const [params, setParams] = useState<ResolvedParams | null>(null);
   const [s5Run, setS5Run] = useState<{ drawCount: number } | null>(null);
   const [anchorScope, setAnchorScope] = useState<AnchorScopeFlag | null>(null);
@@ -184,7 +185,7 @@ export function ValuationMethodology({
                       <span
                         className="status-chip status-amber"
                         data-testid="methodology-anchor-scope-flag"
-                        title={`${anchorScope.reason} — ${ANCHOR_SCOPE_CONFIDENCE_NOTE}`}
+                        title={`${anchorScope.reason} — ${anchorScope.confidence_note}`}
                       >
                         {anchorScope.label}
                       </span>{" "}
@@ -199,10 +200,10 @@ export function ValuationMethodology({
                         className="status-chip status-amber"
                         data-testid="methodology-share-unsourced-flag"
                         title={t("p1NotAMarketShare", {
-                          p1: captureSourceLabel(params.captureSource, params.captureRate),
+                          p1: captureSourceLabel(params.captureSource, params.captureRate, locale),
                         })}
                       >
-                        {captureSourceLabel(params.captureSource, params.captureRate)}
+                        {captureSourceLabel(params.captureSource, params.captureRate, locale)}
                       </span>
                     </div>
                   )}

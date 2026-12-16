@@ -27,14 +27,15 @@ import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import {
   computeEntryMarketChain,
   confidenceLoweringCount,
-  ENTRY_MARKET_CONFIDENCE_NOTE,
+  entryMarketConfidenceNote,
+  entryMarketScopeNote,
   ENTRY_MARKET_MAX_STEPS,
-  ENTRY_MARKET_SCOPE_NOTE,
   normalizeEntryMarketDerivationInput,
-  REGION_DEFINITION_CAVEAT,
+  regionDefinitionCaveat,
   type EntryMarketDerivation,
 } from "../../../../../lib/entry-market.ts";
-import { compareAnchorScope, ANCHOR_SCOPE_CONFIDENCE_NOTE } from "../../../../../lib/anchor-scope.ts";
+import { compareAnchorScope, anchorScopeConfidenceNote } from "../../../../../lib/anchor-scope.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { checkSegmentReferences } from "../../../../../lib/market-sizing.ts";
 import {
   readSizingEffectiveScope,
@@ -113,6 +114,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!auth.ok) return auth.response;
   const { id } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, auth.auth, { db });
   const row = db.query("SELECT market_size_krw_m, growth_rate FROM opportunity WHERE id = ?").get(id) as
     | { market_size_krw_m: number | null; growth_rate: number | null }
     | undefined;
@@ -170,11 +172,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     // legacy undeclared version still produces a meaningful verdict.
     const anchorPayload = pinnedPayload(db, linked.link.version_id);
     const anchorScope = extractSizingVersionScope(anchorPayload) ?? readSizingEffectiveScope(anchorPayload);
-    const verdict = compareAnchorScope(anchorScope, scope);
+    const verdict = compareAnchorScope(anchorScope, scope, outputLocale);
     scopeFlag = {
       status: verdict.status,
       reason: verdict.reason,
-      note: `${ENTRY_MARKET_SCOPE_NOTE} ${ANCHOR_SCOPE_CONFIDENCE_NOTE}`,
+      note: `${entryMarketScopeNote(outputLocale)} ${anchorScopeConfidenceNote(outputLocale)}`,
     };
   }
   // Read-only S1 trends for the selected regions (S1 frozen — payload read).
@@ -254,9 +256,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       scope_flag: scopeFlag,
       confidence: {
         lowering_count: derivation ? confidenceLoweringCount(derivation.steps) : 0,
-        note: ENTRY_MARKET_CONFIDENCE_NOTE,
+        note: entryMarketConfidenceNote(outputLocale),
       },
-      region_caveat: REGION_DEFINITION_CAVEAT,
+      region_caveat: regionDefinitionCaveat(outputLocale),
       max_steps: ENTRY_MARKET_MAX_STEPS,
       scope_set: additive.scope_set,
       scope_unit_basis: additive.scope_unit_basis,

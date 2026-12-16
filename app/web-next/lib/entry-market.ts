@@ -14,6 +14,9 @@
 
 import { readSizingAnchorTotal } from "./sizing-payload.ts";
 import { parseTargetScopeJson, type TargetScope, type TargetScopeValidationContext } from "./target-scope.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
 
 /** Sane maximum chain length (design §12.3 slice B). */
 export const ENTRY_MARKET_MAX_STEPS = 6;
@@ -300,12 +303,22 @@ export interface EntryMarketScopeVerdict {
  *  person-set target scope. Regions decide: exact = target regions a subset
  *  of the reached regions; partial = overlapping but not covering; none =
  *  disjoint. Never a gate block — confidence-lowering evidence only. */
+function entryMarketText(
+  locale: string | null | undefined,
+  suffix: string,
+  params: Record<string, string | number | boolean> = {},
+): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  return translateProseRef(prose(`payload.s2.entry_market.${suffix}`, params), loc);
+}
+
 export function compareReachedScope(
   reached: { regions: readonly string[]; countries?: readonly string[] } | null,
   targetScope: TargetScope | null,
+  locale?: string | null,
 ): EntryMarketScopeVerdict {
-  if (!targetScope) return { status: "unknown", reason: "대상 범위 미설정 — 사슬 도달 범위 비교 불가" };
-  if (!reached) return { status: "unknown", reason: "마지막 단계에 범위 태그 미기재 — 도달 범위 미확인" };
+  if (!targetScope) return { status: "unknown", reason: entryMarketText(locale, "scope.unknown_unset") };
+  if (!reached) return { status: "unknown", reason: entryMarketText(locale, "scope.unknown_no_reach") };
   const reachedSet = new Set(reached.regions);
   const target = targetScope.regions;
   const targetCountries = targetScope.countries ?? [];
@@ -319,18 +332,27 @@ export function compareReachedScope(
   if (regionsExact && countriesExact) {
     return {
       status: "exact",
-      reason: `대상 범위(${[...target, ...targetCountries].join(", ")})가 사슬 도달 범위(${[...reached.regions, ...reachedCountries].join(", ")})에 포함됨`,
+      reason: entryMarketText(locale, "scope.exact", {
+        target: [...target, ...targetCountries].join(", "),
+        reached: [...reached.regions, ...reachedCountries].join(", "),
+      }),
     };
   }
   if (regionsPartial || countriesPartial) {
     return {
       status: "partial",
-      reason: `대상 범위(${[...target, ...targetCountries].join(", ")})와 사슬 도달 범위(${[...reached.regions, ...reachedCountries].join(", ")})가 부분적으로 겹침`,
+      reason: entryMarketText(locale, "scope.partial", {
+        target: [...target, ...targetCountries].join(", "),
+        reached: [...reached.regions, ...reachedCountries].join(", "),
+      }),
     };
   }
   return {
     status: "none",
-    reason: `대상 범위(${[...target, ...targetCountries].join(", ")})와 사슬 도달 범위(${[...reached.regions, ...reachedCountries].join(", ")})가 겹치지 않음`,
+    reason: entryMarketText(locale, "scope.none", {
+      target: [...target, ...targetCountries].join(", "),
+      reached: [...reached.regions, ...reachedCountries].join(", "),
+    }),
   };
 }
 
@@ -345,6 +367,16 @@ export const REGION_DEFINITION_CAVEAT =
 /** Advisory scope comparison note (OPEN-1): segments are never compared. */
 export const ENTRY_MARKET_SCOPE_NOTE =
   "참고 정보이며 승인 조건이 아닙니다 — 세그먼트는 비교하지 않고 지역으로만 판정하며(OPEN-1 자문), 미해결 상태는 데이터 신뢰도 하향 근거로 기록됩니다 (불변 경계 #4).";
+
+export function entryMarketConfidenceNote(locale?: string | null): string {
+  return entryMarketText(locale, "confidence_note");
+}
+export function regionDefinitionCaveat(locale?: string | null): string {
+  return entryMarketText(locale, "region_caveat");
+}
+export function entryMarketScopeNote(locale?: string | null): string {
+  return entryMarketText(locale, "scope_note");
+}
 
 export function confidenceLoweringCount(steps: readonly EntryMarketStep[]): number {
   return steps.length;

@@ -67,7 +67,8 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
-  return ok(icReviewStepsView(getDb(), id), 200);
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db: getDb() }));
+  return ok(icReviewStepsView(getDb(), id, outputLocale), 200);
 });
 
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
@@ -94,7 +95,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     if (body?.action === "draft_insight_review") {
       // Step 4.5 — an LLM DRAFT over the memo context (insight-synthesis); never
       // persisted here: the person reads it and records 4.5 with their own note.
-      const view = icReviewStepsView(db, id);
+      const view = icReviewStepsView(db, id, outputLocale);
       const { memo } = buildIcMemo(db, id);
       const context = JSON.stringify(memo, null, 1).slice(0, 8000);
       const fallback = () => JSON.stringify(insightFallback(view, memo, outputLocale));

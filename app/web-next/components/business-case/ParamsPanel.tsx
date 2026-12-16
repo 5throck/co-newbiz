@@ -15,10 +15,10 @@ import { ColGroup, ParamTable } from "../ui.tsx";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { canWriteProject } from "../../lib/project-write-access.ts";
 import { s5ParamLinkage, type S5ParamKey } from "../../lib/s5-linkage-labels.ts";
-import { ANCHOR_SCOPE_CONFIDENCE_NOTE, type AnchorScopeFlag } from "../../lib/anchor-scope.ts";
+import type { AnchorScopeFlag } from "../../lib/anchor-scope.ts";
 import { captureSourceLabel, isShareUnsourced, shareUnsourcedLabel } from "../../lib/share-guard.ts";
 import { formatPct } from "../../lib/format.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 // Mirrors EV_BAND_OPTIMISM_FLAG_FACTOR / EV_BAND_MAX_SANE / EV_BAND_SPREAD_FLAG_RATIO / ACQUISITION_EV_REVENUE_BAND in
 // lib/business-case-generator.ts (DB-bound module, not bundleable here); drift is caught by
@@ -238,6 +238,7 @@ function CurrentParamsTable({
   const tr = useTranslations();
   const t = useTranslations("stages.s8.paramsPanel");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const gf = track === "greenfield";
   const pct1 = (v: number) => formatPct(v, { suffix: "" });
   const s5Source =
@@ -320,7 +321,7 @@ function CurrentParamsTable({
           source: (
             <SourceChip
               source={resolved.captureSource}
-              label={captureSourceLabel(resolved.captureSource, resolved.captureRate)}
+              label={captureSourceLabel(resolved.captureSource, resolved.captureRate, locale)}
             />
           ),
           s5Key: "capture",
@@ -330,15 +331,15 @@ function CurrentParamsTable({
                 <span
                   data-testid="params-share-unsourced-flag"
                   className="status-chip status-amber"
-                  title={t("p1NotAMarketShare", { p1: shareUnsourcedLabel(resolved.captureRate) })}
+                  title={t("p1NotAMarketShare", { p1: shareUnsourcedLabel(resolved.captureRate, locale) })}
                 >
-                  {shareUnsourcedLabel(resolved.captureRate)}
+                  {shareUnsourcedLabel(resolved.captureRate, locale)}
                 </span>
               )}{" "}
               {anchorScope && anchorScope.status !== "ok" && (
                 <span
                   data-testid="params-anchor-scope-flag"
-                  title={`${anchorScope.reason} — ${ANCHOR_SCOPE_CONFIDENCE_NOTE}`}
+                  title={`${anchorScope.reason} — ${anchorScope.confidence_note}`}
                 >
                   <span className="status-chip status-amber">{anchorScope.label}</span>{" "}
                   <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">

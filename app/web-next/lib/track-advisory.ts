@@ -8,6 +8,9 @@ import { gapCautions, parseGapRegister, summarizeGap } from "./capability-gap.ts
 import { formatPct } from "./format.ts";
 import { buildSubjectMarketContext } from "./entry-market-context.ts";
 import { resolveS1Reference } from "./s1-reference.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
 
 export interface AdvisorySignal {
   key: string;
@@ -27,7 +30,10 @@ export interface TrackAdvisory {
   reReviewTriggers: string[];
 }
 
-export function computeTrackAdvisory(db: Database, opportunityId: string): TrackAdvisory {
+export function computeTrackAdvisory(db: Database, opportunityId: string, locale?: string | null): TrackAdvisory {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  const t = (suffix: string, params: Record<string, string | number | boolean> = {}): string =>
+    translateProseRef(prose(`payload.s4.advisory.${suffix}`, params), loc);
   const signals: AdvisorySignal[] = [];
 
   // 1) Market signal — S1 CAGR. High growth + high uncertainty favors asset-
@@ -71,17 +77,20 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
       // A reversed stored composite is one leg of a broken path — the label names the break
       // so the printed "시장 성장률 14.4%" can never read as the whole-period rate (§3.4.2).
       // biome-ignore format: keep the basis label on one line — i18n-lint counts Korean lines
-      const cagrBasis = entryGrowthPercent != null ? "진입시장 성장률 (S2 확정)" : m.consistency?.bottomUpCagrBasis === "last_leg" ? `S1 전체시장 최근 구간 (${m.consistency.bottomUpCagrBreakPeriod ?? "?"}년 변이점, 단일 CAGR 아님)` : "S1 전체시장 CAGR";
+      const cagrBasis =
+        entryGrowthPercent != null
+          ? t("cagr_basis_entry")
+          : m.consistency?.bottomUpCagrBasis === "last_leg"
+            ? t("cagr_basis_s1_last_leg", { period: m.consistency.bottomUpCagrBreakPeriod ?? "?" })
+            : t("cagr_basis_s1");
       if (cagr !== null) {
         const high = cagr >= 15;
         signals.push({
           key: "market_growth",
-          label: `시장 성장률 ${formatPct(cagr, { unit: "percent" })} (${cagrBasis})`,
+          label: t("label_market_growth", { rate: formatPct(cagr, { unit: "percent" }), basis: cagrBasis }),
           leans: high ? "greenfield" : "brownfield",
           weight: high ? 3 : 2,
-          note: high
-            ? "고성장 초기 시장 — 신규 진입(내부 벤처)도 수요 성장에 편승 가능"
-            : "성숙 시장 — 점유율 확보가 관건이라 기존 포지션 인수·결합이 유리",
+          note: high ? t("note_high_growth") : t("note_mature"),
         });
       }
       // 1b) Competitive structure (v2.4.0) — concentrated markets favor
@@ -103,26 +112,26 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
         if (concentrated) {
           signals.push({
             key: "competitive_structure",
-            label: `경쟁 구조 집중 (플레이어 ${players.length}건)`,
+            label: t("label_competitive_concentrated", { players: players.length }),
             leans: "brownfield",
             weight: 2,
-            note: "집중 시장 — 신규 구축보다 기존 포지션 결합이 진입의 현실적 경로",
+            note: t("note_competitive_concentrated"),
           });
         } else if (fragmented) {
           signals.push({
             key: "competitive_structure",
-            label: "경쟁 구조 분산",
+            label: t("label_competitive_fragmented"),
             leans: "neutral",
             weight: 1,
-            note: "분산 경쟁 시장 — 시장 구조만으로는 트랙을 기울이지 않는다",
+            note: t("note_competitive_fragmented"),
           });
         } else {
           signals.push({
             key: "competitive_structure",
-            label: "경쟁 구조 기록됨",
+            label: t("label_competitive_recorded"),
             leans: "neutral",
             weight: 1,
-            note: "집중·분산 신호가 명시적이지 않음 — S1 경쟁 구조 요약을 확인하세요",
+            note: t("note_competitive_recorded"),
           });
         }
       }
@@ -132,10 +141,10 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
   } else {
     signals.push({
       key: "market_growth",
-      label: "S1 시장분석 부재",
+      label: t("label_no_s1"),
       leans: "neutral",
       weight: 1,
-      note: "완료된 시장분석 없음 — 트랙 판단 근거가 약함",
+      note: t("note_no_s1"),
     });
   }
 
@@ -160,14 +169,12 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
     const strong = opp.synergy_score >= 60;
     signals.push({
       key: "synergy",
-      label: `${confirmed ? "시너지 확정" : "시너지 권고(미확정)"} ${opp.synergy_score}`,
+      label: confirmed
+        ? t("label_synergy_confirmed", { score: opp.synergy_score })
+        : t("label_synergy_unconfirmed", { score: opp.synergy_score }),
       leans: confirmed && strong ? "brownfield" : "neutral",
       weight: confirmed ? 2 : 1,
-      note: !confirmed
-        ? "사람 확정 전 권고값 — S3 시너지 화면에서 확정하면 트랙 판단 근거로 인정됩니다"
-        : strong
-          ? "사람이 확정한 결합 시너지가 구조화돼 있어 대상 결합 경로의 근거가 됨"
-          : "확정된 결합 시너지가 약해 자체 역량 진출과 충돌하지 않음",
+      note: !confirmed ? t("note_synergy_unconfirmed") : strong ? t("note_synergy_strong") : t("note_synergy_weak"),
     });
   }
 
@@ -180,40 +187,52 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
     const gapReg = parseGapRegister(opp.capability_gap_json);
     if (gapReg.rows.length > 0) {
       const s = summarizeGap(gapReg.rows);
-      const basis = "그룹/계열사 프로필 기준 — 내부(자사 단독) 역량 평가는 추후 보강";
+      const basis = t("capability_basis");
       if (s.coveragePct !== null) {
         if (s.coveragePct >= 70) {
           signals.push({
             key: "capability_coverage",
-            label: `역량 보유율 ${formatPct(s.coveragePct, { unit: "percent" })} (평정 ${s.evaluated}/${s.total})`,
+            label: t("label_capability_coverage", {
+              rate: formatPct(s.coveragePct, { unit: "percent" }),
+              evaluated: s.evaluated,
+              total: s.total,
+            }),
             leans: "greenfield",
             weight: 2,
-            note: `요구 역량 대부분을 그룹/계열사가 보유 — 자체 진출 여지 (${basis})`,
+            note: t("note_capability_high", { basis }),
           });
         } else if (s.coveragePct <= 40) {
           signals.push({
             key: "capability_coverage",
-            label: `역량 보유율 ${formatPct(s.coveragePct, { unit: "percent" })} (평정 ${s.evaluated}/${s.total})`,
+            label: t("label_capability_coverage", {
+              rate: formatPct(s.coveragePct, { unit: "percent" }),
+              evaluated: s.evaluated,
+              total: s.total,
+            }),
             leans: "brownfield",
             weight: 2,
-            note: `필요 역량 상당수가 미보유 — 보유자와의 결합이 유리 (${basis})`,
+            note: t("note_capability_low", { basis }),
           });
         } else {
           signals.push({
             key: "capability_coverage",
-            label: `역량 보유율 ${formatPct(s.coveragePct, { unit: "percent" })} (평정 ${s.evaluated}/${s.total})`,
+            label: t("label_capability_coverage", {
+              rate: formatPct(s.coveragePct, { unit: "percent" }),
+              evaluated: s.evaluated,
+              total: s.total,
+            }),
             leans: "neutral",
             weight: 1,
-            note: `중간 보유율 — 시장·경쟁·시너지 신호와 함께 판단하세요 (${basis})`,
+            note: t("note_capability_mid", { basis }),
           });
         }
       } else {
         signals.push({
           key: "capability_coverage",
-          label: `필요 역량 수준 ${s.total}건 미판정`,
+          label: t("label_capability_unevaluated", { total: s.total }),
           leans: "neutral",
           weight: 1,
-          note: "행은 있으나 보유 판정이 없습니다 — S3 시너지 화면 연계 시너지 탭에서 판정하세요",
+          note: t("note_capability_unevaluated"),
         });
       }
       // ADR-0172 §6: caution only — a 필수 capability that is 부분 보유/미보유 is named, the vote is unchanged.
@@ -222,15 +241,18 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
         .map((r) => r.capability);
       if (largeGaps.length > 0) {
         const last = signals[signals.length - 1];
-        last.note += ` · 큰 격차 주의(필수 역량): ${largeGaps.slice(0, 3).join(", ")}${largeGaps.length > 3 ? " 외" : ""}`;
+        last.note += t("note_large_gaps", {
+          names: largeGaps.slice(0, 3).join(", "),
+          more: largeGaps.length > 3 ? t("more") : "",
+        });
       }
     } else {
       signals.push({
         key: "capability_coverage",
-        label: "필요 역량 수준 미작성",
+        label: t("label_capability_missing"),
         leans: "neutral",
         weight: 1,
-        note: "필요 역량 대비 보유 역량 수준 분석이 없습니다 — S3 시너지 화면 연계 시너지 탭에서 작성하면 근거가 추가됩니다",
+        note: t("note_capability_missing"),
       });
     }
   }
@@ -276,14 +298,13 @@ export function computeTrackAdvisory(db: Database, opportunityId: string): Track
   // Re-review triggers (B3).
   const reReviewTriggers: string[] = [];
   if (s1HasAnalysis && !s1HasCompetitive) {
-    reReviewTriggers.push("S1 경쟁 구조가 미기록입니다 — 경쟁 근거 없이 권고가 제한됩니다 (재분석으로 보강 권장)");
+    reReviewTriggers.push(t("rereview_no_competitive"));
   }
   if (recommendedTrack === "greenfield") {
     const gfOk = db
       .query("SELECT COUNT(*) c FROM greenfield_assessment WHERE opportunity_id = ?")
       .get(opportunityId) as unknown as { c: number };
-    if (gfOk.c === 0)
-      reReviewTriggers.push("greenfield 권고이나 역량 평가(S5)가 없습니다 — 진출전략을 먼저 확정하세요");
+    if (gfOk.c === 0) reReviewTriggers.push(t("rereview_no_s5"));
   }
 
   return { recommendedTrack, greenfieldScore, brownfieldScore, signals, baseRates, reReviewTriggers };

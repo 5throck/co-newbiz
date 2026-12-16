@@ -185,7 +185,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const selectionDenied = notSelectedResponse(db, id);
   if (selectionDenied) return selectionDenied;
 
-  const advisory = computeTrackAdvisory(db, id);
+  const advisory = computeTrackAdvisory(db, id, outputLocale);
 
   // S1 근거 — 기회 정본 pin(S1 참조 해석기, design 2026-12-15 D-1/D-2).
   // 결정 소비자이므로 derived_latest 는 허용하지 않는다.

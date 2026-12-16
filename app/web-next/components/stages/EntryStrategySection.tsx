@@ -7,7 +7,7 @@
 // this component owns only the AI marks/notes. Read-only for users without canAct (the parent fieldset is disabled).
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../../lib/api.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   ENTRY_AI_FIELD_LABEL_KEYS,
   ENTRY_ALTERNATIVES_CAP,
@@ -67,6 +67,7 @@ export function EntryStrategySection({
 }) {
   const t = useTranslations("stages.s5.entryStrategy");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const uid = useId();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -87,7 +88,7 @@ export function EntryStrategySection({
   }, [resetKey]);
 
   const clearMark = (f: EntryAiField) => setMarks((m) => m.filter((x) => x !== f));
-  const mismatches = strategyMismatches(value.modes, rows);
+  const mismatches = strategyMismatches(value.modes, rows, locale);
   const main = value.modes.main;
 
   function pickMode(mode: EntryMode) {
@@ -346,7 +347,7 @@ export function EntryStrategySection({
       {mismatches.length > 0 && (
         <p className="mb-1" data-testid="entry-mismatch">
           <span className="status-chip status-not-started" role="status">
-            <span aria-hidden="true">⚠</span> {cautionText(mismatches)}
+            <span aria-hidden="true">⚠</span> {cautionText(mismatches, 3, locale)}
           </span>
         </p>
       )}
