@@ -1,4 +1,4 @@
-// @version 1.2.0
+// @version 1.3.0
 /**
  * RestPort — the transport-neutral seam between MCP tool handlers and the
  * co-newbiz REST API (ADR-0154 §1, design 2026-10-08-wave-m-mcp-parity §3.1).
@@ -12,17 +12,19 @@
  * live in a tool (ADR-0011): permission checks, audit, and MNPI exclusion
  * stay at the REST layer.
  *
- * v1.2.0 (ADR-0230, design 2026-12-16-llm-output-locale §4.1): optional
+ * v1.3.0 (ADR-0230, design 2026-12-16-llm-output-locale §4.1): optional
  * per-request options carry the caller's `locale` tool argument. Both ports
- * forward it as the `Accept-Language` header (and never as a new route).
+ * send it as the route's explicit `locale` query parameter (and keep the
+ * Accept-Language header for compatibility), so an explicit MCP locale
+ * outranks the caller's stored profile preference; no new route exists.
  */
 import type { Envelope } from "./rest-client.ts";
 
 export const LOCALE_ARG_DESCRIPTION =
-  "Optional BCP-47 output locale (for example en). Forwarded as Accept-Language; omitting it lets the caller's stored profile preference decide.";
+  "Optional BCP-47 output locale (for example en). When supplied, overrides the caller's stored profile preference for this request; omitting it lets the stored profile preference decide.";
 
 export interface RestRequestOptions {
-  /** Optional output locale forwarded as Accept-Language. */
+  /** Optional explicit output locale (query parameter; profile is used when absent). */
   locale?: string;
 }
 

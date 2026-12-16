@@ -144,7 +144,7 @@ Search languages (`lib/s1-search-locale.ts`, `lib/s1-query-expansion.ts`, `lib/s
 4. `Accept-Language`;
 5. `defaultLocale`.
 
-MCP: the shared REST client forwards an optional `locale` tool argument as `Accept-Language` (no new tool, no new route; ADR-0011/0154 unchanged). Without it, the token's user profile (step 3) decides, so a user who works in English gets English from MCP-triggered runs.
+MCP: both the shared REST client (stdio) and the in-process HTTP/OAuth port forward an optional `locale` tool argument as the explicit `locale` query parameter (step 1; the `Accept-Language` header is kept for compatibility), so an explicit MCP locale outranks the stored profile without changing browser negotiation priority (no new tool, no new route; ADR-0011/0154 unchanged). Without it, the token's user profile (step 3) decides, so a user who works in Korean gets Korean from MCP-triggered runs and an explicit `locale: en` stores English.
 
 ### 4.2 Background and detached work
 
@@ -518,7 +518,7 @@ Sizes: S < 300 changed lines, M 300–1,000, L > 1,000. Every PR carries its own
 |---|---|---|
 | UI ↔ API | Locale travels by cookie today; API reads it through `resolveRequestLocale`, never through next-intl internals | `i18n/request.ts:52-58` |
 | API ↔ jobs | Locale captured at enqueue, persisted on the run row or job payload | `rerun/route.ts:376`; `execution-jobs.ts:63-91` |
-| API ↔ MCP | `Accept-Language` pass-through + profile preference; no new tool or route | `rest-client.ts:56`; ADR-0011/0154 |
+| API ↔ MCP | explicit `locale` query pass-through (plus `Accept-Language` compatibility header) + profile preference when omitted; no new tool or route | `rest-client.ts:56`; `in-process-port.ts`; ADR-0011/0154 |
 | DB ↔ versioning | Side table; payload immutable | ADR-0005 |
 | LLM ↔ run ledger | `detail.outputLocale`, `templateHash` over registry source | `lib/llm.ts:814-828`; ADR-0155 |
 | Money convention | untouched — no money column in this change | ADR-0061 |
