@@ -271,6 +271,7 @@ import {
   storedCagrFields,
   toCagrPct,
 } from "./market-sizing-derivation.ts";
+import { type CagrPeriodDrop, guardCagrPeriod } from "./cagr-period-guard.ts";
 import { cagrLegsText } from "./sizing-cagr-display.ts";
 import { readGeographyTags } from "./sizing-geography.ts";
 import {
@@ -1388,6 +1389,9 @@ export interface ExcerptGroundedItem {
   label: string; // 출처명(발췌 제목 폴백)
   url: string; // 해당 발췌의 URL(검증 일치)
   values: Record<string, number>;
+  /** Set when a single-year growth rate was dropped from `values.cagr`
+   *  (design 2026-12-16-s1-cagr-period-guard); the size value is kept. */
+  cagrPeriodDrop?: CagrPeriodDrop;
   /** 구조화 필드 (선택) — design 2026-12-14-region-share-benchmark-prior §4.1
    *  D2. 앵커 추출 호출 **1회**의 스키마가 더 읽는 지리 필드다(새 검색 질의·
    *  새 LLM 호출 없음). 숫자 검증(`numericFields`)과 달리 이 필드는 형태만
@@ -1432,6 +1436,15 @@ export interface ExcerptGroundedItem {
   originalUnit?: string;
   reportUrl?: string;
   lineage?: SourceLineage;
+}
+
+/** Typed consistency warning for a dropped single-year CAGR (English literals only). */
+function cagrSinglePeriodWarning(drop: CagrPeriodDrop, label: string): ConsistencyWarning {
+  return {
+    code: "cagr_single_year_period",
+    detail: `${label}: CAGR ${drop.droppedCagrPct}% covers only ${drop.fromYear}-${drop.toYear} (one year); not used as a stated multi-year CAGR`,
+    section: "consistency",
+  };
 }
 
 export interface ExcerptItemRejection {
@@ -1679,6 +1692,7 @@ export function validateExcerptItemsDetailed(
     let originalUnit: string | undefined;
     let fxRate: number | undefined;
     let fxDate: string | undefined;
+    let cagrPeriodDrop: CagrPeriodDrop | undefined;
     const hasUnitFields =
       rec.unit !== undefined ||
       rec.currency !== undefined ||
@@ -1744,7 +1758,27 @@ export function validateExcerptItemsDetailed(
       const raw = rec[f];
       const v = f === "cagr" ? cagrAsFraction(raw) : raw;
       const b = bounds[f];
-      if (typeof v === "number" && Number.isFinite(v) && b && v >= b.min && v <= b.max) values[f] = v;
+      if (typeof v === "number" && Number.isFinite(v) && b && v >= b.min && v <= b.max) {
+        if (f === "cagr") {
+          // A one-year growth rate is not the source's multi-year CAGR: drop the
+          // CAGR (never the size) and report it as a typed warning.
+          const rawSnippet = (src as { snippet?: unknown }).snippet;
+          const groundingText = [quote, requireQuote || typeof rawSnippet !== "string" ? undefined : rawSnippet]
+            .filter((t): t is string => typeof t === "string" && t.length > 0)
+            .join("\n");
+          const drop = guardCagrPeriod({
+            cagrFrac: v,
+            text: groundingText,
+            baseYear: typeof rec.year === "number" ? rec.year : undefined,
+            targetYear: typeof values.target_year === "number" ? values.target_year : undefined,
+          });
+          if (drop) {
+            cagrPeriodDrop = drop;
+            continue;
+          }
+        }
+        values[f] = v;
+      }
     }
     const grounded: ExcerptGroundedItem = {
       excerptIndex: idx as number,
@@ -1756,6 +1790,7 @@ export function validateExcerptItemsDetailed(
       grounded.extractionSource = extractionSourceForItem(options, src.url, idx as number, quote, fullTextMapValue);
     }
     if (quote) grounded.quote = quote;
+    if (cagrPeriodDrop) grounded.cagrPeriodDrop = cagrPeriodDrop;
     if (originalValue !== undefined) grounded.originalValue = originalValue;
     if (originalUnit) grounded.originalUnit = originalUnit;
     if (fxRate !== undefined) grounded.fxRate = fxRate;
@@ -5685,6 +5720,15 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       typeof selectedPrimary.raw.cagr === "number" && Number.isFinite(selectedPrimary.raw.cagr)
         ? selectedPrimary.raw.cagr
         : null;
+    // A one-year growth rate the guard dropped from the selected primary stays
+    // visible as a typed warning; the primary keeps its size and states no CAGR.
+    if (statedCP === null) {
+      for (const it of anchorAllWebItems) {
+        if (!it.cagrPeriodDrop || !selectedPrimary.url || it.url !== selectedPrimary.url) continue;
+        preSaveWarnings.push(cagrSinglePeriodWarning(it.cagrPeriodDrop, it.label));
+        break;
+      }
+    }
     const primaryOrigin: "user" | "web_research" =
       selectedPrimary.capturedFrom === "user" || selectedPrimary.capturedFrom === "web_research"
         ? selectedPrimary.capturedFrom
@@ -5762,6 +5806,9 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
               "발췌가 이 primary 출처의 국가별 미래 규모/성장률을 제시하면 country_figures에 원문 라벨(country_label) 그대로 적으세요.",
           })
         ).filter((it) => it.values.target_year > 2026 && notRetired(it.label, it.url));
+        for (const it of forecastItems) {
+          if (it.cagrPeriodDrop) preSaveWarnings.push(cagrSinglePeriodWarning(it.cagrPeriodDrop, it.label));
+        }
         // Deterministic source-identity gate (strict URL/report-ID identity) then
         // forecast coherence gate: only the same report's coherent forecast may be
         // accepted. Rejected items are recorded as typed warnings; scanning
