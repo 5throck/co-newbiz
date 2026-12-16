@@ -6,5 +6,5 @@
   "source": "architect",
   "created": "2026-12-16",
   "last_updated": "2026-12-16",
-  "review_notes": "ADR-0230 accepted 2026-12-16; design only (not yet implemented)"
+  "review_notes": "PR 1 (#1225) locale registry SSOT and PR 2 (#1227) localized_content schema merged; PR 3 prompt registry v3 (kind/params/localePolicy, template renderer, renderPrompt, shared fragments, all 50 # Language sections → directive include, generator bar v3 with transitional allowlist), prompt-literal lint (baseline 563 findings/54 files; allowlist empty) and locale-debt-census landed; PR 4+ remaining"
 }

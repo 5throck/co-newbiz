@@ -828,9 +828,11 @@ describe("prompt coverage — promptGroups + ledger group attribution", () => {
     for (const g of groups) for (const p of g.prompts) inGroup.set(p.key, g.id);
     const registry = (
       JSON.parse(await Bun.file(join(PROJECT_ROOT, "app/web-next/prompts/prompts.json")).text()) as {
-        prompts: Array<{ key: string }>;
+        prompts: Array<{ key: string; kind?: string }>;
       }
-    ).prompts.map((p) => p.key);
+    ).prompts
+      .filter((p) => (p.kind ?? "prompt") !== "fragment")
+      .map((p) => p.key);
     for (const key of registry) {
       expect(onActivity.has(key) || inGroup.has(key)).toBe(true);
       expect(onActivity.has(key) && inGroup.has(key)).toBe(false); // exactly one home

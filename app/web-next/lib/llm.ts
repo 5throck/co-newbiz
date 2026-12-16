@@ -22,6 +22,7 @@ import { costUsd, estimatedUsage, parseUsage, type LlmUsage } from "./llm-usage.
 import { emitGenAiSpan } from "./llm-otel.ts";
 import { AGENT_KEYS } from "./agent-registry.generated.ts";
 import { loadRootEnvPipelineKeys } from "./root-env.ts";
+import { renderFragment } from "./prompts.ts";
 
 export type { LlmUsage } from "./llm-usage.ts";
 
@@ -428,7 +429,9 @@ export async function completeStructured<T>(
         ...messages,
         {
           role: "user",
-          content: `Respond with ONE JSON value and nothing else. It must conform to this JSON Schema (${opts.schemaName}):\n${JSON.stringify(jsonSchema)}`,
+          content: renderFragment("_shared.structured_json_instruction", {
+            params: { schemaName: opts.schemaName, jsonSchema: JSON.stringify(jsonSchema) },
+          }),
         },
       ];
   const base = {
@@ -471,7 +474,9 @@ export async function completeStructured<T>(
         ...withInstruction,
         {
           role: "user",
-          content: `Your previous reply failed validation (${describeIssues(last)}). Reply again with ONLY the corrected JSON value for ${opts.schemaName}.`,
+          content: renderFragment("_shared.structured_repair", {
+            params: { issues: describeIssues(last), schemaName: opts.schemaName },
+          }),
         },
       ];
     }

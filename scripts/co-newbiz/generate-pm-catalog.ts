@@ -1,12 +1,18 @@
 #!/usr/bin/env bun
 /**
- * @version 1.4.1
+ * @version 1.5.0
  */
 // generate-pm-catalog.ts — 3 SSOT 조인(prompts.json × flow.spec.yaml × agents/*.md)을
 // 런타임 PM 활동 카탈로그(app/web-next/lib/pm-catalog.generated.ts)로 투영한다
 // (ADR-0183 D1, design 2026-09-15-runtime-pm-agent-orchestration §6.2).
 // generate-spec-activities.ts와 동일한 규율: 결정론 출력 + --check 드리프트 게이트,
 // 생성 시점 참조 무결성 검증(프롬프트 에이전트·활동 에이전트·활동 매핑 모두 로스터/스펙에 존재).
+//
+// v1.5.0 (2026-12-16, ADR-0230 / prompt registry v3): prompts.json entries carry
+// `kind` (prompt | user_template | fragment). Fragments are not catalog entries
+// (they have no agent; they are covered through their includers). A user_template
+// inherits agent/activity/purpose from its parent prompt and gets its own catalog
+// row (dry-runnable as a variant of the parent). PromptCatalogKey covers both.
 //
 // v1.4.1 (deal-shape-to-S7, owner decision 2026-11-08, flow.spec 2.20.0): the
 // S4.deal-shape-evaluation affinity entry is removed - the activity moved to S7,
@@ -44,10 +50,20 @@ const PROMPTS_PATH = join(ROOT, "app", "web-next", "prompts", "prompts.json");
 const SPEC_PATH = join(ROOT, "process", "flow.spec.yaml");
 const AGENTS_DIR = join(ROOT, "agents");
 const OUT = join(ROOT, "app", "web-next", "lib", "pm-catalog.generated.ts");
-const CATALOG_VERSION = "1.0.0";
+const CATALOG_VERSION = "1.1.0";
 
 interface PromptDoc {
-  prompts: Array<{ key: string; agent: string | null; purpose: string; system: string; activity?: string }>;
+  prompts: Array<{
+    key: string;
+    kind?: "prompt" | "user_template" | "fragment";
+    agent?: string | null;
+    purpose?: string;
+    system?: string;
+    activity?: string;
+    parent?: string;
+    template?: string;
+    text?: string;
+  }>;
 }
 interface SpecActivity {
   id: string;
@@ -103,8 +119,38 @@ for (const stage of spec.stages) {
 }
 
 // ── 참조 무결성 검증 (die on violation) ─────────────────────────────────────
+const promptOnly = promptsDoc.prompts.filter((p) => (p.kind ?? "prompt") === "prompt");
+const promptByKey = new Map(promptOnly.map((p) => [p.key, p] as const));
+const catalogEntries: Array<{
+  key: string;
+  agent: string | null;
+  purpose: string;
+  activity?: string;
+}> = [];
 const dynamic: string[] = [];
 for (const p of promptsDoc.prompts) {
+  const kind = p.kind ?? "prompt";
+  if (kind === "fragment") continue;
+  if (kind === "user_template") {
+    if (!p.parent || !promptByKey.has(p.parent)) {
+      die(`user_template '${p.key}'의 parent '${p.parent ?? ""}'가 prompts.json의 prompt 항목이 아닙니다.`);
+    }
+    if (!p.template || p.template.trim().length === 0) {
+      die(`user_template '${p.key}'의 template이 비어 있습니다.`);
+    }
+    const parent = promptByKey.get(p.parent as string)!;
+    catalogEntries.push({
+      key: p.key,
+      agent: parent.agent ?? null,
+      purpose: parent.purpose ?? "",
+      activity: parent.activity,
+    });
+    continue;
+  }
+  if (!p.purpose || !p.system) die(`프롬프트 '${p.key}' 항목이 불완전합니다(purpose/system 누락).`);
+  catalogEntries.push({ key: p.key, agent: p.agent ?? null, purpose: p.purpose, activity: p.activity });
+}
+for (const p of catalogEntries) {
   if (p.agent === null) dynamic.push(p.key);
   else if (!roster.has(p.agent)) die(`프롬프트 '${p.key}'의 agent '${p.agent}'가 agents/ 로스터에 없습니다.`);
   if (p.activity !== undefined) {
@@ -300,14 +346,18 @@ export function validateSpecialistTrackAffinity(
 
 // ── 정합 강제 (D2 · DEC-20261025-02) — 위반 시 hard fail ─────────────────────
 for (const violation of [
-  ...validateDualAssignments(promptsDoc.prompts, activityIndex, DUAL_ASSIGNMENTS),
+  ...validateDualAssignments(
+    promptOnly as Array<{ key: string; agent: string | null; activity?: string }>,
+    activityIndex,
+    DUAL_ASSIGNMENTS,
+  ),
   ...validateSpecialistTrackAffinity(SPECIALIST_TRACK_AFFINITY, activityIndex),
 ]) {
   die(violation);
 }
 
-// ── 카탈로그 조인 (결정론 — prompts.json 순서 유지) ──────────────────────────
-const entries = promptsDoc.prompts.map((p) => {
+// ── 카탈로그 조인 (결정론 — prompts.json 순서 유지, fragment 제외) ─────────────
+const entries = catalogEntries.map((p) => {
   const hit = p.activity ? activityIndex.get(p.activity) : undefined;
   return {
     promptKey: p.key,
@@ -331,11 +381,13 @@ const banner = `// GENERATED from prompts/prompts.json × process/flow.spec.yaml
 // 허용된다(제너레이터 die 검증). DEC-20261025-02 §11.3: SPECIALIST_TRACK_AFFINITY는
 // 표시·인지 전용 큐레이션 배열이다(적용 범위·술어·라우팅 키 없음 — ADR-0161).
 `;
-const body = `import type { PromptKey } from "./prompts.generated.ts";
+const body = `import type { PromptKey, TemplateKey } from "./prompts.generated.ts";
+
+export type PromptCatalogKey = PromptKey | TemplateKey;
 
 export interface PmCatalogEntry {
-  /** prompts.json 프롬프트 키 (PromptKey와 1:1). */
-  promptKey: PromptKey;
+  /** prompts.json 프롬프트 키 (prompt 또는 user_template 키). */
+  promptKey: PromptCatalogKey;
   /** 프롬프트 소유 에이전트 키. null = 동적 항목 — 호출 시점 에이전트 선언으로 귀속된다. */
   agentKey: string | null;
   /** 매핑된 flow.spec 활동 id (예: "target-screening"). 자연 매핑이 없으면 null. */
@@ -382,14 +434,14 @@ export const CATALOG_SOURCES = ${JSON.stringify(
   2,
 ).replace(/"/g, '"')};
 
-export const PM_CATALOG: Record<PromptKey, PmCatalogEntry> = ${JSON.stringify(
+export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = ${JSON.stringify(
   Object.fromEntries(entries.map((e) => [e.promptKey, e])),
   null,
   2,
 )};
 
 /** agent=null 동적 항목 — 실행 시점 활동 맥락(호출자가 선언한 agent 메타)으로 귀속된다. */
-export const DYNAMIC_AGENT_PROMPTS: PromptKey[] = ${JSON.stringify(dynamic)};
+export const DYNAMIC_AGENT_PROMPTS: PromptCatalogKey[] = ${JSON.stringify(dynamic)};
 
 /** 문서화된 이중 배정 — 유일한 "보조 관점" 예외 (근거 필수, 신규는 게이트 판정 요구). */
 export const DUAL_ASSIGNMENTS: DualAssignment[] = ${JSON.stringify(DUAL_ASSIGNMENTS, null, 2)};

@@ -9,11 +9,13 @@
 // D2/DEC-20261025-01: 프롬프트 agent ≠ 활동 agent는 DUAL_ASSIGNMENTS 예외로만
 // 허용된다(제너레이터 die 검증). DEC-20261025-02 §11.3: SPECIALIST_TRACK_AFFINITY는
 // 표시·인지 전용 큐레이션 배열이다(적용 범위·술어·라우팅 키 없음 — ADR-0161).
-import type { PromptKey } from "./prompts.generated.ts";
+import type { PromptKey, TemplateKey } from "./prompts.generated.ts";
+
+export type PromptCatalogKey = PromptKey | TemplateKey;
 
 export interface PmCatalogEntry {
-  /** prompts.json 프롬프트 키 (PromptKey와 1:1). */
-  promptKey: PromptKey;
+  /** prompts.json 프롬프트 키 (prompt 또는 user_template 키). */
+  promptKey: PromptCatalogKey;
   /** 프롬프트 소유 에이전트 키. null = 동적 항목 — 호출 시점 에이전트 선언으로 귀속된다. */
   agentKey: string | null;
   /** 매핑된 flow.spec 활동 id (예: "target-screening"). 자연 매핑이 없으면 null. */
@@ -47,16 +49,16 @@ export interface SpecialistTrackAffinity {
   decision: string;
 }
 
-export const CATALOG_VERSION = "1.0.0";
+export const CATALOG_VERSION = "1.1.0";
 export const SPEC_VERSION = "2.23.0";
 /** SSOT 원문 해시(앞 16자) — 드리프트 원인 규명용. */
 export const CATALOG_SOURCES = {
-  "promptsJson": "41de0105dedefea3",
+  "promptsJson": "90c0ee114cc4619a",
   "flowSpecYaml": "a75ae3a0fab05f86",
   "agentRoster": "ca52ae0fb7e729ce"
 };
 
-export const PM_CATALOG: Record<PromptKey, PmCatalogEntry> = {
+export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
   "s2.discover": {
     "promptKey": "s2.discover",
     "agentKey": "market-intelligence-agent",
@@ -570,7 +572,7 @@ export const PM_CATALOG: Record<PromptKey, PmCatalogEntry> = {
 };
 
 /** agent=null 동적 항목 — 실행 시점 활동 맥락(호출자가 선언한 agent 메타)으로 귀속된다. */
-export const DYNAMIC_AGENT_PROMPTS: PromptKey[] = ["s8.business_case_prose","committee.position","committee.agenda","committee.minutes","committee.turn","committee.consensus","committee.minutes_turns"];
+export const DYNAMIC_AGENT_PROMPTS: PromptCatalogKey[] = ["s8.business_case_prose","committee.position","committee.agenda","committee.minutes","committee.turn","committee.consensus","committee.minutes_turns"];
 
 /** 문서화된 이중 배정 — 유일한 "보조 관점" 예외 (근거 필수, 신규는 게이트 판정 요구). */
 export const DUAL_ASSIGNMENTS: DualAssignment[] = [

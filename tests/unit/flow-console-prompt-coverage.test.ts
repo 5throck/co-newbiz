@@ -21,11 +21,13 @@ import { buildPromptGroups, groupByPurpose, promptGroupOf } from "../../app/web-
 const ROOT = join(import.meta.dirname, "../..");
 const WEB = "../../app/web-next";
 
-const registryKeys = (
+const registryEntries = (
   JSON.parse(readFileSync(join(ROOT, "app/web-next/prompts/prompts.json"), "utf8")) as {
-    prompts: Array<{ key: string }>;
+    prompts: Array<{ key: string; kind?: string; system?: string; template?: string; text?: string }>;
   }
-).prompts.map((p) => p.key);
+).prompts;
+const registryKeys = registryEntries.filter((p) => (p.kind ?? "prompt") !== "fragment").map((p) => p.key);
+const fragmentEntries = registryEntries.filter((p) => p.kind === "fragment");
 
 /** Prompt sources that call an LLM but are NOT registry prompts yet, so the console cannot show
  *  them. A separate migration moves them into prompts.json; until then they are documented here
@@ -60,6 +62,41 @@ describe("console prompt coverage — every registry prompt is visible", () => {
     expect(missing).toEqual([]);
     const both = registryKeys.filter((k) => onActivity.has(k) && inGroup.has(k));
     expect(both).toEqual([]);
+  });
+
+  test("fragments have no console row of their own and are covered through their includers", () => {
+    // A fragment is covered either by a registry template include ({{> key}}) or
+    // by a runtime renderFragment("key") call. Fragments defined ahead of their
+    // first prompt migration are explicit, reasoned entries here.
+    const UNINCLUDED_FRAGMENTS = new Set([
+      "_shared.untrusted_source_notice", // inlined into prompt evidence-boundary sections in the PR 6+ prompt migration
+    ]);
+    const texts = registryEntries
+      .filter((p) => (p.kind ?? "prompt") !== "fragment")
+      .flatMap((p) => [p.system ?? "", p.template ?? ""]);
+    const includeOf = (text: string): string[] =>
+      [...text.matchAll(/\{\{>\s*([A-Za-z0-9_][A-Za-z0-9_.-]*)\s*\}\}/g)].map((m) => m[1]);
+    const reachable = new Set<string>();
+    let frontier = texts.flatMap(includeOf);
+    while (frontier.length > 0) {
+      const next: string[] = [];
+      for (const key of frontier) {
+        if (reachable.has(key)) continue;
+        reachable.add(key);
+        const fragment = fragmentEntries.find((f) => f.key === key);
+        if (fragment) next.push(...includeOf(fragment.text ?? ""));
+      }
+      frontier = next;
+    }
+    const codeUsage = ["app/web-next/lib/llm.ts", "app/web-next/lib/llm-json.ts", "app/web-next/lib/dry-run.ts"]
+      .map((f) => readFileSync(join(ROOT, f), "utf8"))
+      .join("\n");
+    for (const f of fragmentEntries) {
+      const usedInCode = new RegExp(
+        `renderFragment\\(\\s*["']${f.key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']`,
+      ).test(codeUsage);
+      expect(reachable.has(f.key) || usedInCode || UNINCLUDED_FRAGMENTS.has(f.key)).toBe(true);
+    }
   });
 
   test("an activity-mapped prompt must point at a real flow.spec activity (else the blueprint drops it)", () => {

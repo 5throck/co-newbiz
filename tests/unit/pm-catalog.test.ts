@@ -259,8 +259,8 @@ describe("pm catalog generator hard-fail (D2 / specialist affinity die validatio
     buildFixture();
     overwrite(
       join(FIXTURE, "app", "web-next", "prompts", "prompts.json"),
-      `"key": "s4.route_recommendation",\n      "agent": "pm"`,
-      `"key": "s4.route_recommendation",\n      "agent": "legal-counsel"`,
+      `"key": "s4.route_recommendation",\n      "kind": "prompt",\n      "agent": "pm"`,
+      `"key": "s4.route_recommendation",\n      "kind": "prompt",\n      "agent": "legal-counsel"`,
     );
     const { code, stderr } = runGenerator();
     expect(code).toBe(1);
