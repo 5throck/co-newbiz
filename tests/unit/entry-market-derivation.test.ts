@@ -869,10 +869,7 @@ describe("entry-market fx (ADR-0181 slice 3)", () => {
     const { versionId } = seedSizing("ind-fx-keep-chain", USD_NESTED);
     const link = await putLink(opp, { version_id: versionId });
     expect(link.status).toBe(200);
-    const chain = [
-      GOOD_STEP,
-      { ...GOOD_STEP, base: "step:0", factor: 0.4, source: "segment share", as_of: "2026-06" },
-    ];
+    const chain = [GOOD_STEP, { ...GOOD_STEP, base: "step:0", factor: 0.4, source: "segment share", as_of: "2026-06" }];
     const seeded = await putEm(opp, {
       steps: chain,
       fx: [{ currency: "USD", rate: 1331.5, volatility: 0.1 }],
