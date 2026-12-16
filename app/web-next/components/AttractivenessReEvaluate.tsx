@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { api } from "../lib/api.ts";
+import { type MarkerTranslator, renderMarkers } from "../lib/markers.ts";
 import { type AttractivenessStatus, canReEvaluateAttractiveness } from "../lib/attractiveness-reevaluate.ts";
 
 interface AttractivenessReco {
@@ -25,6 +26,59 @@ interface AttractivenessReco {
 }
 
 const DEFAULT_INPUT_ID = "opp-score-input";
+
+/** The AI draft strings carry stable marker tokens (for example
+ *  `[[needs_verification]]`); render them as readable chips through the shared
+ *  marker helper instead of exposing the raw token on screen. */
+export function AttractivenessProposalPreview({
+  recommendation: reco,
+  markerT,
+  labels,
+}: {
+  recommendation: AttractivenessReco["recommendation"];
+  markerT: MarkerTranslator;
+  labels: {
+    proposal: string;
+    noDraft: string;
+    keyEvidence: string;
+    cautions: string;
+    notice: string;
+  };
+}) {
+  const evidence = reco.key_evidence ?? [];
+  const cautions = reco.cautions ?? [];
+  return (
+    <div className="min-w-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+      <p className="m-0">
+        <span className="status-chip status-amber mr-1">{labels.proposal}</span>
+        <span className="[overflow-wrap:anywhere]">
+          {renderMarkers(reco.rationale_draft || labels.noDraft, markerT)}
+        </span>
+      </p>
+      {evidence.length > 0 && (
+        <div className="mt-1">
+          <span className="font-semibold">{labels.keyEvidence}</span>
+          <ul className="m-0 pl-4 list-disc [overflow-wrap:anywhere]">
+            {evidence.map((e) => (
+              <li key={e}>{renderMarkers(e, markerT)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {cautions.length > 0 && (
+        <div className="mt-1">
+          <span className="font-semibold">{labels.cautions}</span>
+          <ul className="m-0 pl-4 list-disc [overflow-wrap:anywhere]">
+            {cautions.map((c) => (
+              <li key={c}>{renderMarkers(c, markerT)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="m-0 mt-1">{labels.notice}</p>
+    </div>
+  );
+}
 
 /** 편집기 영역 id — 토글의 aria-controls 대상. 점수 입력 id에서 파생한다. */
 export function attractivenessEditorId(inputId: string = DEFAULT_INPUT_ID): string {
@@ -88,6 +142,7 @@ export function AttractivenessEditor({
 }) {
   const t = useTranslations("pages.opportunityDetail");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   const [draft, setDraft] = useState("");
   const [reco, setReco] = useState<AttractivenessReco["recommendation"] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -147,8 +202,6 @@ export function AttractivenessEditor({
   }
 
   const label = opportunityName ? `${t("attractiveness")} — ${opportunityName}` : t("attractiveness");
-  const evidence = reco?.key_evidence ?? [];
-  const cautions = reco?.cautions ?? [];
 
   return (
     <div id={attractivenessEditorId(inputId)} aria-busy={busy} className="flex flex-col gap-2 min-w-0">
@@ -189,33 +242,17 @@ export function AttractivenessEditor({
         </span>
       </div>
       {reco && (
-        <div className="min-w-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-          <p className="m-0">
-            <span className="status-chip status-amber mr-1">{tc("proposal")}</span>
-            <span className="[overflow-wrap:anywhere]">{reco.rationale_draft || t("noDraft")}</span>
-          </p>
-          {evidence.length > 0 && (
-            <div className="mt-1">
-              <span className="font-semibold">{t("keyEvidenceLabel")}</span>
-              <ul className="m-0 pl-4 list-disc [overflow-wrap:anywhere]">
-                {evidence.map((e) => (
-                  <li key={e}>{e}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {cautions.length > 0 && (
-            <div className="mt-1">
-              <span className="font-semibold">{t("cautionsLabel")}</span>
-              <ul className="m-0 pl-4 list-disc [overflow-wrap:anywhere]">
-                {cautions.map((c) => (
-                  <li key={c}>{c}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <p className="m-0 mt-1">{t("aiProposalNotice")}</p>
-        </div>
+        <AttractivenessProposalPreview
+          recommendation={reco}
+          markerT={tr}
+          labels={{
+            proposal: tc("proposal"),
+            noDraft: t("noDraft"),
+            keyEvidence: t("keyEvidenceLabel"),
+            cautions: t("cautionsLabel"),
+            notice: t("aiProposalNotice"),
+          }}
+        />
       )}
       {error && (
         <span role="alert" className="block text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">
