@@ -7,6 +7,9 @@ import { useAuth } from "../../../lib/auth-client.tsx";
 import { canWriteBusiness } from "../../../lib/project-write-access.ts";
 import { isCompleteSizingMatrix, type SizingMatrix } from "../../../lib/market-sizing.ts";
 import { LocaleFallbackBadge } from "../../LocaleFallbackBadge.tsx";
+import { LegacyProseNotice } from "./LegacyProseNotice.tsx";
+import { detectLegacyProse } from "../../../lib/localization/legacy-prose.ts";
+import { parseStoredProseRef, proseT, renderProseValue } from "../../../lib/localization/prose.ts";
 import { StepSensitivityChart } from "./SizingCharts.tsx";
 import { SizingReport } from "./SizingReport.tsx";
 import { UniformFallbackNotice } from "./UniformFallbackNotice.tsx";
@@ -93,6 +96,12 @@ export function MarketReport({
   const latestConfidenceBasis = latestVersion?.confidence_basis ?? null;
   const localization = latestVersion?.payload?._localization ?? null;
   const localizationVersionId = latestVersion?.id ?? null;
+  const legacyProse =
+    latestVersion?.legacyProse ??
+    detectLegacyProse("market_sizing_version", latestVersion?.payload, {
+      extraTexts: [latestVersion?.changelog, latestVersion?.confidence_basis],
+    });
+  const versionHistory = currentAnalysis?.versions?.length ? currentAnalysis.versions : detail.versions;
   const localizationRequestedLocale = localization?.requested ?? null;
   const localizationFallbacks = localization?.fallbacks ?? [];
   // biome-ignore lint/correctness/useExhaustiveDependencies: the fallback path list is derived from the same payload metadata; keying on latestVersion id + requested locale makes this one-shot per version+locale.
@@ -125,10 +134,10 @@ export function MarketReport({
   const llmUsed = stepSummaries?.every((s) => s.source === "llm") ?? false;
 
   return (
-    <>
+    <div data-testid="s1-result-container" style={{ display: "contents" }}>
       <div className="sizing-report-header">
         <h1>
-          {detail.industry.name_ko} {t("marketAnalysisReport")}
+          <span data-i18n-exempt="user-data">{detail.industry.name_ko}</span> {t("marketAnalysisReport")}
           {detail.industry.ksic_code && <code className="dd-item-id ml-2">{detail.industry.ksic_code}</code>}
         </h1>
         <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
@@ -142,7 +151,7 @@ export function MarketReport({
           )}
         </p>
       </div>
-      <VersionBar versions={detail.versions} />
+      <VersionBar versions={versionHistory} />
       {/* 변경 이력 (design §5.4·§5.7 조각 2) — 읽기 전용. 페이로드의 `corrections`를
           그대로 그린다(새 저장소 없음). 보정이 없는 분석에서는 아무것도 그리지 않는다. */}
       <CorrectionHistory versions={currentAnalysis?.versions ?? []} />
@@ -283,6 +292,12 @@ export function MarketReport({
               />
             </div>
           )}
+          <LegacyProseNotice
+            analysisId={analysisId}
+            legacyProse={legacyProse}
+            onRequestRerun={onRequestRerun}
+            canRerun={canCurate}
+          />
           <SizingReport
             key={`${analysisId}-${currentAnalysis?.versions[0]?.version_no}`}
             versionNo={currentAnalysis?.versions[0]?.version_no ?? null}
@@ -296,7 +311,7 @@ export function MarketReport({
           />
         </>
       )}
-    </>
+    </div>
   );
 }
 
@@ -336,6 +351,7 @@ function IncompleteMatrixNotice({
 export function VersionBar({ versions }: { versions: VersionInfo[] }) {
   const t = useTranslations("stages.s1.marketReport");
   const tc = useTranslations("common");
+  const tp = useTranslations();
   if (!versions || versions.length === 0) return null;
   return (
     <details className="market-section">
@@ -362,7 +378,9 @@ export function VersionBar({ versions }: { versions: VersionInfo[] }) {
             {versions.map((v) => (
               <tr key={v.version_no}>
                 <td className="font-semibold tabular-nums">v{v.version_no}</td>
-                <td className="text-[length:var(--fs-caption)]">{v.changelog ?? "—"}</td>
+                <td className="text-[length:var(--fs-caption)]">
+                  {renderProseValue(parseStoredProseRef(v.changelog) ?? v.changelog ?? "—", proseT(tp))}
+                </td>
                 <td className="text-[length:var(--fs-caption)]">{v.created_by}</td>
                 <td className="text-[length:var(--fs-caption)] tabular-nums">{v.created_at.slice(0, 10)}</td>
               </tr>

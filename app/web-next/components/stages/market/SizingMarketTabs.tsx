@@ -2,7 +2,7 @@
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import { segmentsOf } from "../../../lib/market-sizing.ts";
-import { storedAnchorEvidenceLabel, visibleAnchorSources } from "../../../lib/anchor-source-evidence.ts";
+import { storedAnchorEvidenceRef, visibleAnchorSources } from "../../../lib/anchor-source-evidence.ts";
 import { StepSection } from "./MarketReport.tsx";
 import { competitiveColPct } from "./constants.ts";
 import { ColGroup } from "../../ui.tsx";
@@ -208,8 +208,10 @@ export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {
                       if (!attrLabels.includes(a.label)) attrLabels.push(a.label);
                     }
                   }
-                  const attrOf = (pl: (typeof players)[number], label: string) =>
-                    pl.attributes?.find((a) => a.label === label)?.value ?? "—";
+                  const attrOf = (pl: (typeof players)[number], label: string) => {
+                    const raw = pl.attributes?.find((a) => a.label === label)?.value;
+                    return raw === undefined ? "—" : renderProseValue(raw, proseT(tp));
+                  };
                   return (
                     // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
                     <div
@@ -269,7 +271,9 @@ export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {
                         <tbody>
                           {players.map((pl) => (
                             <tr key={pl.name}>
-                              <td className="col-label font-semibold">{pl.name}</td>
+                              <td className="col-label font-semibold" data-i18n-exempt="user-data">
+                                {pl.name}
+                              </td>
                               <td className="col-type">
                                 <span
                                   className={`status-chip ${pl.tier === "leader" ? "status-green" : pl.tier === "challenger" ? "status-amber" : "status-not-started"}`}
@@ -347,7 +351,8 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {
   // 3소스 규칙 (design 2026-12-11-anchor-source-dedup 개정 2026-12-14 §3) —
   // 저장된 distinctVerified로만 말한다. 필드가 없는 옛 페이로드는 옛 문구로
   // 폴백하고(삼각검증을 주장하지 않는다) 크래시하지 않는다.
-  const evidenceLabel = storedAnchorEvidenceLabel(matrix.anchor);
+  const evidenceRef = storedAnchorEvidenceRef(matrix.anchor);
+  const evidenceLabel = evidenceRef ? renderProseValue(evidenceRef, proseT(tp)) : null;
   // Chart와 같은 읽기 시점 필터 — 같은 URL 문서를 가리키는 synthetic
   // external_reference 행은 표시하지 않는다(저장 페이로드는 변경하지 않는다).
   const sources = visibleAnchorSources(matrix.anchor.sources);
@@ -371,7 +376,7 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {
                 key={`${s.label}-${i}`}
                 className={s.status === "excluded" ? "text-[color:var(--muted-fg)] line-through" : ""}
               >
-                <strong>{s.label}</strong> — ${s.estimate.toFixed(2)}B
+                <strong data-i18n-exempt="user-data">{s.label}</strong> — ${s.estimate.toFixed(2)}B
                 {s.sourceUrl && (
                   <>
                     {" "}

@@ -28,11 +28,17 @@ export function SegmentAxisBasis({ axis }: { axis?: SegmentAxis }) {
       <span data-testid="segment-axis-basis">
         {t("segmentBasisSourceLabel")}{" "}
         {s.url ? (
-          <a href={s.url} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">
+          <a
+            href={s.url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-[color:var(--accent)] underline"
+            data-i18n-exempt="user-data"
+          >
             {s.label}
           </a>
         ) : (
-          s.label
+          <span data-i18n-exempt="user-data">{s.label}</span>
         )}
         <span> ({detail})</span>
       </span>
@@ -49,11 +55,17 @@ export function SegmentAxisBasis({ axis }: { axis?: SegmentAxis }) {
               <span key={`${s.kind}:${s.label}`}>
                 {i > 0 ? ", " : ""}
                 {s.url ? (
-                  <a href={s.url} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">
+                  <a
+                    href={s.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[color:var(--accent)] underline"
+                    data-i18n-exempt="user-data"
+                  >
                     {s.label}
                   </a>
                 ) : (
-                  s.label
+                  <span data-i18n-exempt="user-data">{s.label}</span>
                 )}
                 {s.kind === "curated_industry" ? ` ${t("segmentBasisCuratedTag")}` : ""}
               </span>

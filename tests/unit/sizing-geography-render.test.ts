@@ -210,7 +210,7 @@ describe("전역(global) 분석 — 레거시 행도 지역별로 묶고 한국 
     expect(headingTexts(html, "h5")).toEqual(["중국 (1)", "아시아(중국 제외) (1)", "북미 (1)", "유럽 (1)"]);
     expect(html).not.toContain('data-testid="geography-domestic"');
     expect(html).not.toContain('<td class="font-semibold">한국</td>');
-    expect(html).toContain('<td class="font-semibold">미국</td>');
+    expect(html).toContain('<td class="font-semibold" data-i18n-exempt="user-data">미국</td>');
   });
 
   test("5-B — 한국+다른 관할권 행은 남기고, 한국 전용만 모두 지워지면 빈 상태 문구", () => {

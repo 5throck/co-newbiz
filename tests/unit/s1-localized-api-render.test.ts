@@ -194,6 +194,35 @@ describe("GET analysis detail — deterministic prose rendered server-side", () 
     expect(koBody.data.versions[0].changelog).toContain("최초 분석");
   });
 
+  test("legacy pre-change payload reports legacyProse, recognizes fixed constants and keeps stored Korean prose", async () => {
+    const { analysisId } = seed();
+    const row = db.query("SELECT id, payload FROM market_sizing_version WHERE analysis_id = ?").get(analysisId) as {
+      id: string;
+      payload: string;
+    };
+    const parsed = JSON.parse(row.payload) as any;
+    delete parsed.meta;
+    parsed.matrix.consistency.tolerance = "같은 출처 단일 입력 · 내부 정합성 확인용(독립 검증 아님)";
+    parsed.matrix.limitations = ["예전 형식의 한계 설명"];
+    parsed.stepSummaries[0].summary = "예전 형식의 요약";
+    db.run("UPDATE market_sizing_version SET payload = ? WHERE id = ?", [JSON.stringify(parsed), row.id]);
+    const res = await nextRequest(`/api/market-overview/analyses/${analysisId}?locale=en`, {
+      headers: { cookie },
+    });
+    const body = (await res.json()) as { data: { versions: Array<any> } };
+    const v = body.data.versions[0];
+    expect(v.legacyProse).toMatchObject({ legacy: true, language: "ko" });
+    expect(v.legacyProse.fields).toContain("/matrix/limitations/0");
+    expect(v.legacyProse.fields).toContain("/stepSummaries/0/summary");
+    // Recognized fixed constant is a code, not legacy prose; rendered in en.
+    expect(v.legacyProse.fields).not.toContain("/matrix/consistency/tolerance");
+    expect(v.payload.matrix.consistency.tolerance).toBe(
+      "Single same-source input · internal consistency check only (not independent verification)",
+    );
+    // Other legacy prose stays stored (rendered as stored by the UI).
+    expect(v.payload.matrix.limitations[0]).toBe("예전 형식의 한계 설명");
+  });
+
   test("legacy fixed constants in stored prose are recognized and rendered in the viewer locale", async () => {
     const { analysisId } = seed();
     const row = db.query("SELECT id, payload FROM market_sizing_version WHERE analysis_id = ?").get(analysisId) as {

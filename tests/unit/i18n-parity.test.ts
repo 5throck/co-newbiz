@@ -17,6 +17,7 @@ import {
   locales,
   masterLocale,
 } from "../../app/web-next/i18n/config.ts";
+import { renderFragment, renderPrompt, renderSystemPrompt } from "../../app/web-next/lib/prompts.ts";
 
 type Catalog = Record<string, unknown>;
 
@@ -134,5 +135,21 @@ describe("third-locale config seam (design §11.4)", () => {
     const issues = catalogParityIssues(injected, failing);
     expect(issues.length).toBeGreaterThan(0);
     expect(issues.some((issue) => issue.startsWith("ja key tree"))).toBe(true);
+  });
+
+  test("renderPrompt uses Japanese for an injected ja preview locale with no code change", () => {
+    const rendered = renderPrompt("s11.report_narration", { outputLocale: "ja", config: injected });
+    expect(rendered.messages[0].content).toContain("Write every narrative value in Japanese.");
+    expect(rendered.messages[0].content).not.toContain("Write every narrative value in Korean.");
+    expect(rendered.agent.detail?.outputLocale).toBe("ja");
+    // The injected config is a test seam only — the production registry does not know ja.
+    expect(() => renderPrompt("s11.report_narration", { outputLocale: "ja" })).toThrow(/invalid outputLocale 'ja'/);
+    expect(renderSystemPrompt("s2.discover", "ja", injected)).toContain("Write every narrative value in Japanese.");
+    expect(renderFragment("_shared.language_directive", { outputLocale: "ja", config: injected })).toStartWith(
+      "Write every narrative value in Japanese.",
+    );
+    // fixed:<code> still pins its own language regardless of the injected locale.
+    const fixed = renderPrompt("s1.industry_name_translate", { outputLocale: "ja", config: injected });
+    expect(fixed.messages[0].content).toContain("Write every narrative value in English.");
   });
 });

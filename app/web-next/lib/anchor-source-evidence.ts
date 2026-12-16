@@ -19,7 +19,7 @@
  * reader surface speak from the same strings and the same normalisation.
  */
 
-import { legacyKoText, type ProseValue } from "./localization/prose.ts";
+import { legacyKoText, prose, type ProseRef, type ProseValue } from "./localization/prose.ts";
 
 /** Evidence class of one anchor candidate (additive on `AnchorSource`). */
 export type AnchorEvidenceClass = "verified" | "recollection";
@@ -77,12 +77,16 @@ export function recollectionNote(hasUrl: boolean): string {
  * read the count, never the number of rows: 3+ = triangulated, 2 = short of a
  * cross-check, 1 = not a cross-check, 0 = no external source at all.
  */
+export function anchorEvidenceRef(distinctVerified: number): ProseRef {
+  if (!Number.isFinite(distinctVerified) || distinctVerified <= 0) return prose("payload.s1.anchor_evidence.zero");
+  if (distinctVerified === 1) return prose("payload.s1.anchor_evidence.one");
+  if (distinctVerified === 2) return prose("payload.s1.anchor_evidence.two");
+  return prose("payload.s1.anchor_evidence.many", { count: Math.floor(distinctVerified) });
+}
+
 export function anchorEvidenceLabel(distinctVerified: number): string {
-  if (!Number.isFinite(distinctVerified) || distinctVerified <= 0)
-    return legacyKoText("payload.s1.anchor_evidence.zero");
-  if (distinctVerified === 1) return legacyKoText("payload.s1.anchor_evidence.one");
-  if (distinctVerified === 2) return legacyKoText("payload.s1.anchor_evidence.two");
-  return legacyKoText("payload.s1.anchor_evidence.many", { count: Math.floor(distinctVerified) });
+  const ref = anchorEvidenceRef(distinctVerified);
+  return legacyKoText(ref.code, ref.params);
 }
 
 /** Minimal shape the counter reads — a subset of `AnchorSource`. */
@@ -211,6 +215,24 @@ export function visibleExternalReferenceMatch<T extends { sourceUrl?: string | n
  * two-source-only wording when they were already non-triangulated, and nothing
  * otherwise (design amendment §5).
  */
+export function storedAnchorEvidenceRef(
+  anchor:
+    | {
+        distinctVerified?: unknown;
+        sources?: ReadonlyArray<AnchorEvidenceCandidate> | null;
+      }
+    | null
+    | undefined,
+): ProseRef | null {
+  const stored = anchor?.distinctVerified;
+  if (typeof stored === "number" && Number.isFinite(stored) && stored >= 0) {
+    return anchorEvidenceRef(stored);
+  }
+  if (!anchor || !Array.isArray(anchor.sources)) return null;
+  const consensus = anchor.sources.filter((s) => s.status !== "excluded").length;
+  return consensus < 2 ? prose("payload.s1.anchor_evidence.one") : null;
+}
+
 export function storedAnchorEvidenceLabel(
   anchor:
     | {
@@ -220,11 +242,6 @@ export function storedAnchorEvidenceLabel(
     | null
     | undefined,
 ): string | null {
-  const stored = anchor?.distinctVerified;
-  if (typeof stored === "number" && Number.isFinite(stored) && stored >= 0) {
-    return anchorEvidenceLabel(stored);
-  }
-  if (!anchor || !Array.isArray(anchor.sources)) return null;
-  const consensus = anchor.sources.filter((s) => s.status !== "excluded").length;
-  return consensus < 2 ? LEGACY_SINGLE_SOURCE_LABEL : null;
+  const ref = storedAnchorEvidenceRef(anchor);
+  return ref ? legacyKoText(ref.code, ref.params) : null;
 }
