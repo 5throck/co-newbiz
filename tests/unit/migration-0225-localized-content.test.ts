@@ -320,21 +320,21 @@ describe("migration 0225 immutability trigger", () => {
     const db = migratedDb();
     seedLocales(db);
     insertLocalized(db);
-    const attempted: Array<[string, string, string | number | null]> = [
-      ["id", "01LOCAL0000000000000000009", null],
-      ["entity_type", "opportunity", null],
-      ["entity_id", "v2", null],
-      ["field_path", "/other", null],
-      ["locale", "en", null],
-      ["content", "changed", null],
-      ["is_source", 0, null],
-      ["provenance", "human_edited", null],
-      ["source_hash", "sha-new", null],
-      ["content_hash", "sha-new", null],
-      ["prompt_key", "s1.foo", null],
-      ["llm_call_id", "call-1", null],
-      ["created_by", "user:other", null],
-      ["created_at", "2026-12-17T00:00:00.000Z", null],
+    const attempted: Array<[string, string | number]> = [
+      ["id", "01LOCAL0000000000000000009"],
+      ["entity_type", "opportunity"],
+      ["entity_id", "v2"],
+      ["field_path", "/other"],
+      ["locale", "en"],
+      ["content", "changed"],
+      ["is_source", 0],
+      ["provenance", "human_edited"],
+      ["source_hash", "sha-new"],
+      ["content_hash", "sha-new"],
+      ["prompt_key", "s1.foo"],
+      ["llm_call_id", "call-1"],
+      ["created_by", "user:other"],
+      ["created_at", "2026-12-17T00:00:00.000Z"],
     ];
     for (const [column, value] of attempted) {
       expect(() =>
