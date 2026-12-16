@@ -233,9 +233,9 @@ describe("consumers use the parsed text", () => {
   });
   test("recommendation, gate brief and charter read through entryStrategyText", () => {
     expect(read("app/web-next/app/api/greenfield/[oppId]/recommendation/route.ts")).toContain(
-      "entryStrategyText(assessment?.entry_strategy)",
+      "entryStrategyText(assessment?.entry_strategy, outputLocale)",
     );
-    expect(read("app/web-next/lib/gate-brief.ts")).toContain("entryStrategyText(row.entry_strategy)");
+    expect(read("app/web-next/lib/gate-brief.ts")).toContain("entryStrategyText(row.entry_strategy, locale)");
     expect(read("app/web-next/lib/project-charter.ts")).toContain("entryStrategyText(gf?.entry_strategy)");
   });
 });
@@ -396,7 +396,7 @@ describe("registration and UI structure", () => {
       'tc("discardAiDraft")',
       't("theResolutionMethodJudgementsBelow")',
       't("aiEvidence")',
-      "cautionText(mismatches)",
+      "cautionText(mismatches, 3, locale)",
       "/entry-strategy-draft",
       'aria-hidden="true">✦',
     ])
