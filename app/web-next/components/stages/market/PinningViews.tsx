@@ -190,7 +190,7 @@ export function PinningSummaryCard({ matrix, now }: { matrix: SizingMatrix; now?
       </div>
       {primary && (
         <p className="mb-1 text-[length:var(--fs-caption)]" data-testid="primary-source-block">
-          <strong>{primary.label}</strong>
+          <strong data-i18n-exempt="user-data">{primary.label}</strong>
           {primary.url ? (
             <>
               {" "}
@@ -274,7 +274,7 @@ export function PinningSummaryCard({ matrix, now }: { matrix: SizingMatrix; now?
       )}
       {pinning?.segmentSource?.label && (
         <p className="mb-1 text-[length:var(--fs-caption)]" data-testid="segment-source-line">
-          {ts("pinning.segmentSource")}: <strong>{pinning.segmentSource.label}</strong>
+          {ts("pinning.segmentSource")}: <strong data-i18n-exempt="user-data">{pinning.segmentSource.label}</strong>
           {pinning.segmentAxis?.source === "fallback" || pinning.segmentSource.label !== primary?.label ? (
             <span className="ml-1">{ts("pinning.segmentFallbackUsed")}</span>
           ) : null}
@@ -283,7 +283,15 @@ export function PinningSummaryCard({ matrix, now }: { matrix: SizingMatrix; now?
       {regionAxis && (
         <p className="mb-1 text-[length:var(--fs-caption)]" data-testid="region-axis-line">
           {ts("pinning.regionAxis")}: {axisSourceLabel}
-          {regionAxis.sourceLabel ? ` (${regionAxis.sourceLabel})` : ""}
+          {regionAxis.sourceLabel ? (
+            <>
+              {" ("}
+              <span data-i18n-exempt="user-data">{regionAxis.sourceLabel}</span>
+              {")"}
+            </>
+          ) : (
+            ""
+          )}
         </p>
       )}
     </div>

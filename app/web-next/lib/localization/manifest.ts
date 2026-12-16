@@ -74,6 +74,7 @@ const MARKET_SIZING_VERSION_MANIFEST: EntityManifest = {
     "/matrix/qualitative/riskFactors/*",
     "/matrix/regions/*/adjustment",
     "/matrix/anchor/sources/*/note",
+    "/matrix/anchor/sources/*/note/*",
     "/matrix/anchor/sources/*/methodology",
     "/matrix/sourcePinning/degradation/detail",
     "/stepSummaries/*/pendingInputs/*",

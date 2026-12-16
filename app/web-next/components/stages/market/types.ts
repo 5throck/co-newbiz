@@ -212,12 +212,19 @@ export interface AssumptionRow {
   as_of: string;
   ttl_days: number | null;
 }
+export interface LegacyProseView {
+  legacy: boolean;
+  fields: string[];
+  language: string | null;
+}
+
 export interface VersionInfo {
   id?: string;
   version_no: number;
   changelog: string | null;
   created_by: string;
   created_at: string;
+  legacyProse?: LegacyProseView | null;
 }
 
 /** ADR-0230 §7.5 read-overlay metadata attached to a localized payload. */
@@ -307,6 +314,9 @@ export interface AnalysisDetail {
     created_at: string;
     data_confidence_grade?: string | null;
     confidence_basis?: string | null;
+    /** Legacy prose verdict (design §8): pre-change versions keep stored Korean prose
+     *  with a Korean badge and a re-run action instead of rewriting the version. */
+    legacyProse?: LegacyProseView | null;
     /** 균등 폴백 산출물 표시 (Amendment 2026-12-14 §11) — 서버가 읽기 시점에 계산한
      *  서명. 있으면 이 버전의 권역 구조는 모델 추정이 아니다(배너가 말한다). */
     uniformFallback?: UniformFallbackFinding | null;

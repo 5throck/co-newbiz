@@ -575,4 +575,114 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
       outputLocale: "en",
     });
   });
+
+  test("S1 rerun requested with locale en stores output_locale=en, en source rows, code fields and one ko localize job", async () => {
+    scenario = "domestic_segmented";
+    agentCalls.length = 0;
+    prompts.length = 0;
+    const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
+    const { nextRequest } = await import("./helpers/next-route-dispatch.ts");
+    const userId = `s1-rerun-locale-${ulid().slice(0, 8)}`;
+    const password = `pw-s1-rerun-locale-123`;
+    await createUser(db, { userId, role: "analyst", password, createdBy: "test", now: NOW });
+    approveUser(db, { userId, approvedBy: "test", now: NOW });
+    db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = ?", [userId]);
+    const login = await nextRequest("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ userId, password }),
+    });
+    const cookie = (login.headers.getSetCookie()[0] ?? "").split(";")[0];
+
+    const enIndustryId = ulid();
+    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+      enIndustryId,
+      "99805",
+      "S1 재실행 로케일 산업",
+      "s1 rerun locale industry",
+      NOW,
+    ]);
+    const aid = ulid();
+    db.run(
+      `INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, completed_at, market_geography, output_locale)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      [aid, enIndustryId, "failed", 0, "v1", userId, NOW, null, "domestic", "ko"],
+    );
+
+    const rerun = await nextRequest(`/api/market-overview/analyses/${aid}/rerun`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json", "accept-language": "ko" },
+      body: JSON.stringify({ locale: "en" }),
+    });
+    expect(rerun.status).toBe(200);
+
+    // The route runs the pipeline detached; wait for the new immutable version.
+    let version: { id: string; payload: string; changelog: string; confidence_basis: string } | null = null;
+    for (let i = 0; i < 100; i++) {
+      version = db
+        .query(
+          "SELECT id, payload, changelog, confidence_basis FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1",
+        )
+        .get(aid) as typeof version;
+      if (version) break;
+      await Bun.sleep(25);
+    }
+    expect(version).not.toBeNull();
+
+    const analysis = db.query("SELECT output_locale, status FROM market_sizing_analysis WHERE id = ?").get(aid) as {
+      output_locale: string;
+      status: string;
+    };
+    expect(analysis.output_locale).toBe("en");
+    expect(analysis.status).toBe("completed");
+
+    const parsed = JSON.parse(version!.payload) as {
+      meta?: { outputLocale?: string };
+      matrix: { consistency: { tolerance: unknown } };
+      stepSummaries: Array<{ summary: string; summaryCodes?: unknown[]; pendingInputs: unknown[] }>;
+    };
+    expect(parsed.meta?.outputLocale).toBe("en");
+    expect(parsed.matrix.consistency.tolerance).toMatchObject({
+      code: expect.stringMatching(/^payload\.s1\.tolerance\./),
+    });
+    expect(parsed.stepSummaries[0]!.pendingInputs[0]).toMatchObject({
+      code: expect.stringMatching(/^payload\.s1\./),
+    });
+    // Narrative summary is English (the mock returns English directives; the
+    // stored narrative itself is free text, deterministic clauses are codes).
+    expect(parsed.stepSummaries[0]!.summaryCodes).toBeDefined();
+
+    const sourceRows = db
+      .query(
+        "SELECT field_path, locale, is_source, provenance, status FROM localized_content WHERE entity_type = 'market_sizing_version' AND entity_id = ?",
+      )
+      .all(version!.id) as Array<{
+      field_path: string;
+      locale: string;
+      is_source: number;
+      provenance: string;
+      status: string;
+    }>;
+    expect(sourceRows.length).toBeGreaterThan(0);
+    for (const row of sourceRows) {
+      expect(row.locale).toBe("en");
+      expect(row.is_source).toBe(1);
+      expect(row.provenance).toBe("generated");
+      expect(row.status).toBe("fresh");
+    }
+    expect(sourceRows.some((r) => r.field_path === "/stepSummaries/0/summary")).toBe(true);
+    expect(sourceRows.some((r) => r.field_path.includes("consistency/tolerance"))).toBe(false);
+
+    const jobs = db
+      .query(
+        "SELECT payload_json FROM execution_job WHERE kind = 'localize_artifact' AND json_extract(payload_json, '$.entityId') = ?",
+      )
+      .all(version!.id) as Array<{ payload_json: string }>;
+    expect(jobs).toHaveLength(1);
+    expect(JSON.parse(jobs[0]!.payload_json)).toMatchObject({
+      entityType: "market_sizing_version",
+      entityId: version!.id,
+      targetLocale: "ko",
+      outputLocale: "en",
+    });
+  });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
-import { VALIDATION_STATUS_META, type MarketGeography, REGISTRY, STEPS } from "../../../lib/market-sizing.ts";
+import { VALIDATION_STATUS_META, type MarketGeography, REGISTRY } from "../../../lib/market-sizing.ts";
 import { normalizeSectionGeography, resolveSectionMarketGeography } from "../../../lib/s1-section-geography-display.ts";
 import { PipelineGeographyTables, RegulationGeographyTables } from "./GeographyTables.tsx";
 import { StepSection } from "./MarketReport.tsx";
@@ -9,7 +9,24 @@ import { RegistryStatus } from "./RegistryStatus.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
 import { SectionScopeBadge } from "./PinningViews.tsx";
 import { useTranslations } from "next-intl";
-import { proseT, renderProseValue, renderSummaryValue } from "../../../lib/localization/prose.ts";
+import { proseT, renderProseList, renderProseValue, renderSummaryValue } from "../../../lib/localization/prose.ts";
+
+const VALIDATION_STATUS_LABEL_KEYS: Record<string, string> = {
+  confirmed: "validationStatus.confirmed",
+  directional: "validationStatus.directional",
+  impossible: "validationStatus.impossible",
+};
+
+const STEP_TITLE_KEYS = [
+  "stepTitles.step1",
+  "stepTitles.step2",
+  "stepTitles.step3",
+  "stepTitles.step4",
+  "stepTitles.step5",
+  "stepTitles.step6",
+  "stepTitles.step7",
+  "stepTitles.step8",
+] as const;
 
 function sectionMarketGeography(ctx: SizingReportState): MarketGeography | null {
   const extra = ctx as SizingReportState & { marketGeography?: MarketGeography | null };
@@ -147,13 +164,13 @@ export function SizingRiskTab({ ctx }: { ctx: SizingReportState }) {
                       >
                         {k.severity === "high" ? t("critical") : k.severity === "medium" ? t("normal") : tc("low")}
                       </span>
-                      <strong className="text-[length:var(--fs-body)]">{k.name}</strong>
+                      <strong className="text-[length:var(--fs-body)]">{renderProseValue(k.name, proseT(tp))}</strong>
                     </div>
                     <p className="mt-1 mb-0 text-[length:var(--fs-caption)]">
-                      <strong>{t("basis")}</strong> {k.thresholdText}
+                      <strong>{t("basis")}</strong> {renderProseValue(k.thresholdText, proseT(tp))}
                     </p>
                     <p className="mt-1 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                      {k.rationale}
+                      {renderProseValue(k.rationale, proseT(tp))}
                     </p>
                   </div>
                 ))}
@@ -254,7 +271,11 @@ export function SizingValidateTab({ ctx }: { ctx: SizingReportState }) {
                       <tr key={i}>
                         <td className="font-semibold">{renderProseValue(v.claim, proseT(tp))}</td>
                         <td className="sizing-verdict-cell">
-                          <span className={`status-chip ${meta.chip}`}>{meta.label}</span>
+                          <span className={`status-chip ${meta.chip}`}>
+                            {VALIDATION_STATUS_LABEL_KEYS[v.status]
+                              ? t(VALIDATION_STATUS_LABEL_KEYS[v.status] as never)
+                              : v.status}
+                          </span>
                         </td>
                         <td className="text-[length:var(--fs-caption)]">{renderProseValue(v.evidence, proseT(tp))}</td>
                       </tr>
@@ -339,13 +360,18 @@ export function SizingValidateTab({ ctx }: { ctx: SizingReportState }) {
                   // biome-ignore lint/suspicious/noArrayIndexKey: the same text can repeat (project / jurisdiction / claim), so a non-index key would collide; the list is render-only and never reordered in place
                   <li key={`${s.step}-${i}`}>
                     <strong>
-                      {s.step}. {STEPS[s.step - 1]?.title ?? s.step}
+                      {s.step}. {STEP_TITLE_KEYS[s.step - 1] ? t(STEP_TITLE_KEYS[s.step - 1] as never) : String(s.step)}
                     </strong>{" "}
                     <span className={`status-chip ${s.source === "llm" ? "status-in-progress" : "status-not-started"}`}>
                       {s.source === "llm" ? t("llmSummary") : t("deterministicSummary")}
                     </span>
                     <br />
                     {renderSummaryValue(s, proseT(tp))}
+                    {s.pendingInputs && s.pendingInputs.length > 0 && (
+                      <span className="block mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                        <strong>{t("pendingInputsLabel")}</strong> {renderProseList(s.pendingInputs, proseT(tp), " · ")}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ol>

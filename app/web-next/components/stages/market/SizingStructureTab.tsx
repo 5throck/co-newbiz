@@ -5,7 +5,7 @@ import { segmentsOf } from "../../../lib/market-sizing.ts";
 import { ColGroup } from "../../ui.tsx";
 import { chainLinkColPct } from "./constants.ts";
 import { StepSection } from "./MarketReport.tsx";
-import { POSITION_LABELS } from "./marketFormat.ts";
+import { POSITION_LABELS, chainRelationLabel } from "./marketFormat.ts";
 import { SegmentAxisBasis } from "./SegmentAxisBasis.tsx";
 import { StepSensitivityChart } from "./SizingCharts.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
@@ -127,8 +127,8 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
                   {matrix.chainDirection.relatedIndustries.map((r, i) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: source candidates can have identical names and relations.
                     <tr key={i}>
-                      <td className="font-semibold">{r.relation}</td>
-                      <td>{r.name}</td>
+                      <td className="font-semibold">{chainRelationLabel(r.relation, tr)}</td>
+                      <td data-i18n-exempt="user-data">{r.name}</td>
                       <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                         {r.note ? renderProseValue(r.note, proseT(tr)) : "—"}
                       </td>
@@ -182,9 +182,13 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
                       {view.chain.links.map((l) => (
                         <tr key={l.id}>
                           <td className="font-semibold">
-                            {l.relation ?? (l.direction === "upstream" ? tc("upstreamSupply") : tc("downstreamDemand"))}
+                            {l.relation
+                              ? chainRelationLabel(l.relation, tr)
+                              : l.direction === "upstream"
+                                ? tc("upstreamSupply")
+                                : tc("downstreamDemand")}
                           </td>
-                          <td>{l.name_ko}</td>
+                          <td data-i18n-exempt="user-data">{l.name_ko}</td>
                           <td>
                             {l.hop_type === "engineering"
                               ? "engineering"
@@ -233,8 +237,13 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
                 <div className="flex flex-wrap gap-2">
                   {view.proposals.map((p) => (
                     <span key={p.key} className="control-chip">
-                      <span className="font-semibold">{p.relation}</span> · {p.name}{" "}
-                      {p.name !== p.name_ko && <>→ {p.name_ko}</>}
+                      <span className="font-semibold">{chainRelationLabel(p.relation, tr)}</span> ·{" "}
+                      <span data-i18n-exempt="user-data">{p.name}</span>{" "}
+                      {p.name !== p.name_ko && (
+                        <>
+                          → <span data-i18n-exempt="user-data">{p.name_ko}</span>
+                        </>
+                      )}
                       <button
                         type="button"
                         className="btn-ghost btn-sm ml-1"
@@ -256,9 +265,13 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
             {view.unmatchedProposals && view.unmatchedProposals.length > 0 && (
               <p className="mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                 {t("candidateReviewNeeded")}{" "}
-                {view.unmatchedProposals
-                  .map((u) => `${u.relation} ${u.name} (${t(`candidateReason.${u.reason}`)})`)
-                  .join(", ")}
+                {view.unmatchedProposals.map((u, i) => (
+                  <span key={`${u.relation}-${u.name}-${u.reason}`}>
+                    {i > 0 ? ", " : ""}
+                    {chainRelationLabel(u.relation, tr)} <span data-i18n-exempt="user-data">{u.name}</span> (
+                    {t(`candidateReason.${u.reason}`)})
+                  </span>
+                ))}
               </p>
             )}
             {/* ADR-0126 — 제안이 없어도 사람이 직접 연계를 등록할 수 있다 (같은 승인 행위). */}
@@ -279,7 +292,7 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
                       >
                         <option value="">{tc("selectEllipsis")}</option>
                         {(view.linkableIndustries ?? []).map((i) => (
-                          <option key={i.id} value={i.id}>
+                          <option key={i.id} value={i.id} data-i18n-exempt="user-data">
                             {i.name_ko}
                           </option>
                         ))}
@@ -329,7 +342,7 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
                 <span className="status-chip status-green mr-1">
                   {t("chainGrade2")} {view.chain.grade.reliability_grade}
                 </span>
-                {view.chain.grade.grade_rationale}
+                <span>{view.chain.grade.grade_rationale}</span>
               </p>
             )}
 
@@ -346,7 +359,7 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
                       <span className="font-semibold">
                         {l.direction === "upstream" ? tc("upstreamSupply") : tc("downstreamDemand")}
                       </span>{" "}
-                      · {l.name_ko}
+                      · <span data-i18n-exempt="user-data">{l.name_ko}</span>
                       <select
                         value={legacyRelation[l.id] ?? tc("downstream")}
                         onChange={(e) => setLegacyRelation({ ...legacyRelation, [l.id]: e.target.value })}
