@@ -98,7 +98,7 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `sync` | 1.13.2 | active | automation-engineer | 2026-12-14 | — | Full project sync pipeline — lifecycle, audit, publish, commit, push, PR. Reassigned from lifecycle-manager — same orphan cause as security-scan |
 | `systematic-market-sizing` | 1.7.0 | active | market-intelligence-agent | 2026-12-13 | — | 1.7.0 — the correction write path (inputs only, server re-derivation, gate before save, change record quoting stored values, legacy re-entry), value-chain propagation (an item for a person at depth 1–2, never a silent rewrite of a neighbour), CAGR legs (trend first, an accepted break only on all four conditions, per-leg years reported, composition invariant), and the size-weighted forward-demand growth mean (designs 2026-12-12-s1-consistency §5/§6.3, 2026-12-13-cagr-leg-segmentation, 2026-12-13-forward-demand-growth-weighted-mean) |
 | `talent-pipeline-planning` | 1.1.0 | active | hr-integration-agent | 2026-08-23 | — | Wave 5.8C — Green Field local labor-market supply assessment |
-| `target-costing-analysis` | 1.1.0 | experimental | quant-methodologist | — | — | Added by fleet resync reconcile backfill (2026-09-22) |
+| `target-costing-analysis` | 1.1.1 | active | quant-methodologist | 2026-12-16 | — | Added by fleet resync reconcile backfill (2026-09-22); promoted active 2026-12-16 — skill-existence bar met |
 | `team-builder` | 1.2.0 | active | pm | 2026-10-26 | — | — |
 | `technical-due-diligence` | 1.1.0 | active | technical-dd-agent | 2026-08-23 | — | Wave 5.8H — checklist tdd-01-08, independently-verified capex plan |
 | `token-usage-lint` | 1.1.0 | active | pm | 2026-09-06 | - | - |
@@ -112,19 +112,19 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `waiver-management` | 1.1.2 | experimental | compliance-officer | — | — | Wave 5.8B — ADR-0036 mandatory-expiry waiver lifecycle; deliberately experimental — dispatched per ADR-0036 (compliance-officer core), not an unfinished promotion |
 | `zod-contract-gate` | 1.0.3 | active | contract-gate-engineer | 2026-11-12 | — | Defines Zod runtime schema validation patterns and contract safety rules |
 | `assumption-audit` | 1.2.0 | experimental | risk-officer | — | — | Wave 5.8I — user/assumed/derived kind-tag correctness audit; deliberately experimental — dispatched at S3 synergy-red-team per owner decision D6' (2026-10-28, amends ADR-0187 D6), not an unfinished promotion |
-| `company-intelligence` | 1.1.0 | experimental | market-intelligence-agent | 2026-08-20 | — | Wave 5.8A reuse layer, adapted from Projects/co-consult |
-| `deal-execution-playbook` | 1.2.0 | experimental | brownfield-agent | 2026-11-08 | — | Wave 5.8I — navigates `docs/governance/process-map.md`/`docs/governance/raci.md`'s real per-gate RACI, never restates |
-| `forward-industry-research` | 1.1.0 | experimental | market-intelligence-agent | 2026-08-29 | — | ADR-0066 gap closure — forward/upstream industry qualitative research narrative feeding the driver registry |
-| `group-level-review` | 1.1.0 | experimental | group-review-agent | 2026-08-20 | — | Wave 5.8C (design §9.3 group review + glossary + GF/BF gate groups) — orchestrates `group-investment-review`'s 5-step Group IC sequence |
+| `company-intelligence` | 1.1.1 | active | market-intelligence-agent | 2026-12-16 | — | Wave 5.8A reuse layer, adapted from Projects/co-consult; promoted active 2026-12-16 — skill-existence bar met |
+| `deal-execution-playbook` | 1.2.1 | active | brownfield-agent | 2026-12-16 | — | Wave 5.8I — navigates `docs/governance/process-map.md`/`docs/governance/raci.md`'s real per-gate RACI, never restates; promoted active 2026-12-16 — skill-existence bar met |
+| `forward-industry-research` | 1.1.1 | active | market-intelligence-agent | 2026-12-16 | — | ADR-0066 gap closure — forward/upstream industry qualitative research narrative feeding the driver registry; promoted active 2026-12-16 — skill-existence bar met |
+| `group-level-review` | 1.1.1 | active | group-review-agent | 2026-12-16 | — | Wave 5.8C (design §9.3 group review + glossary + GF/BF gate groups) — orchestrates `group-investment-review`'s 5-step Group IC sequence; promoted active 2026-12-16 — skill-existence bar met |
 | `handbook-sync-audit` | 1.0.5 | active | pm | 2026-08-29 | — | — |
 | `k-law` | 1.0.3 | active | legal-counsel | 2026-09-21 | — | Korean Ministry of Government Legislation  OpenAPI — statutes, precedents, ordinances; KR-scoped — deploys only to --country KR projects (registry: `country_scoped_assets`) |
-| `legal-risk-register` | 1.1.0 | experimental | risk-officer | 2026-08-20 | — | Wave 5.8H — consolidated per-project legal-risk view |
-| `market-data-pipeline` | 1.1.0 | experimental | market-intelligence-agent | 2026-08-20 | — | Wave A1 — ADR-0004 cache-first/revision-preserving policy implemented via source-adapter framework; `fetch` and `md:sync` CLI live with fail-closed credentials, KOSIS unit quarantine, and natural-key catalog upserts |
-| `policy-and-procedure-governance` | 1.1.0 | experimental | process-governance-manager | 2026-08-23 | — | Wave 5.8B — Policy/Procedure authoring, entity addenda and shared/entity/region procedure model |
-| `regulatory-screening` | 1.1.1 | experimental | legal-counsel | 2026-10-28 | — | Wave 5.8H (design §9.3 legal/certification/DD group) — Screening-gate region/foreign-investment/sanctions checks |
-| `sample-driven-report-writing` | 1.1.0 | experimental | process-governance-manager | 2026-08-20 | — | Wave 5.8A reuse layer, adapted from Projects/co-consult |
-| `value-chain-driver-identification` | 1.1.0 | experimental | quant-methodologist | 2026-08-29 | — | ADR-0066 gap closure — per-stage driver sensitivity derivation via correlation/lead-lag |
-| `value-chain-stage-financials` | 1.1.0 | experimental | financial-analyst | 2026-08-29 | — | ADR-0066 gap closure — per-chain-node 5-year KPI rollup pipeline into `fact_industry` |
+| `legal-risk-register` | 1.1.1 | active | risk-officer | 2026-12-16 | — | Wave 5.8H — consolidated per-project legal-risk view; promoted active 2026-12-16 — skill-existence bar met |
+| `market-data-pipeline` | 1.1.1 | active | market-intelligence-agent | 2026-12-16 | — | Wave A1 — ADR-0004 cache-first/revision-preserving policy implemented via source-adapter framework; `fetch` and `md:sync` CLI live with fail-closed credentials, KOSIS unit quarantine, and natural-key catalog upserts; promoted active 2026-12-16 — skill-existence bar met |
+| `policy-and-procedure-governance` | 1.1.1 | active | process-governance-manager | 2026-12-16 | — | Wave 5.8B — Policy/Procedure authoring, entity addenda and shared/entity/region procedure model; promoted active 2026-12-16 — skill-existence bar met |
+| `regulatory-screening` | 1.1.2 | active | legal-counsel | 2026-12-16 | — | Wave 5.8H (design §9.3 legal/certification/DD group) — Screening-gate region/foreign-investment/sanctions checks; promoted active 2026-12-16 — skill-existence bar met |
+| `sample-driven-report-writing` | 1.1.1 | active | process-governance-manager | 2026-12-16 | — | Wave 5.8A reuse layer, adapted from Projects/co-consult; promoted active 2026-12-16 — skill-existence bar met |
+| `value-chain-driver-identification` | 1.1.1 | active | quant-methodologist | 2026-12-16 | — | ADR-0066 gap closure — per-stage driver sensitivity derivation via correlation/lead-lag; promoted active 2026-12-16 — skill-existence bar met |
+| `value-chain-stage-financials` | 1.1.1 | active | financial-analyst | 2026-12-16 | — | ADR-0066 gap closure — per-chain-node 5-year KPI rollup pipeline into `fact_industry`; promoted active 2026-12-16 — skill-existence bar met |
 
 ### Variant-Exclusive Skills
 

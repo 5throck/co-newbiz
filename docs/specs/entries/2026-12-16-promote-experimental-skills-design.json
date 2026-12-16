@@ -1,0 +1,10 @@
+{
+  "id": "2026-12-16-promote-experimental-skills-design",
+  "title": "promote experimental skills design",
+  "file": "docs/designs/2026-12-16-promote-experimental-skills-design.md",
+  "status": "implemented",
+  "source": "manual",
+  "created": "2026-12-16",
+  "last_updated": "2026-12-16",
+  "review_notes": "PM-approved skill promotion recommendation; verified with validate-skills, skill-lifecycle-audit, verify-skill-graph, audit"
+}

@@ -3,9 +3,10 @@ name: deal-execution-playbook
 scope: co-newbiz
 owner: brownfield-agent
 lifecycle:
-  phase: draft
-status: experimental
-version: "1.2.0"
+  phase: production
+status: active
+version: "1.2.1"
+last_reviewed: 2026-12-16
 description: >
   Implements the route-strategy (S4) and deal-shape-evaluation (S7) activities: turning the selected route and deal shape into an execution sequence of counterparties, approvals and dependencies. Does not structure a JV (jv-structuring) or source partners (partner-sourcing-strategy).
   Use when: "deal execution", "closing steps", "execution playbook", "deal shape evaluation".
@@ -33,4 +34,3 @@ deal execution outline listing steps, owners and dependencies, as a proposal for
 
 - Output is a proposal; only a person records a decision, gate verdict or waiver.
 - State explicitly what could not be verified; silence is never read as approval.
-- Status stays `experimental` until the skill-existence bar (distinct trigger, owner, non-trivial artifact) is demonstrated.
