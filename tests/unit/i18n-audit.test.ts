@@ -29,12 +29,14 @@ import * as yaml from "js-yaml";
 // (tests/scenarios/_support/browser.ts resolves axe-core the same way).
 import { IntlMessageFormat } from "../../app/web-next/node_modules/intl-messageformat";
 import { locales, masterLocale } from "../../app/web-next/i18n/config.ts";
-import en from "../../app/web-next/locales/en.json";
-import ko from "../../app/web-next/locales/ko.json";
 
 type Catalog = Record<string, unknown>;
 
 const REPO_ROOT = join(import.meta.dirname, "../..");
+
+/** Master catalog, loaded from the registry's masterLocale — adding a locale
+ * needs no edit here (ADR-0230 §3.2). */
+const master = ((await import(`../../app/web-next/locales/${masterLocale}.json`)) as { default: Catalog }).default;
 
 /** Flat dot-path → string-value leaves of a nested catalog. */
 function leaves(obj: Catalog, prefix = ""): Array<[string, string]> {
@@ -160,8 +162,8 @@ interface GlossaryDrift {
 }
 
 function computeGlossaryDrift(): GlossaryDrift[] {
-  const koLeaves = leaves(ko);
-  const enByKey = new Map(leaves(en));
+  const koLeaves = leaves(master);
+  const enByKey = new Map(leaves(catalogs.get("en") ?? master));
   const drift: GlossaryDrift[] = [];
   for (const term of loadGlossaryTerms()) {
     const matcher = koTermMatcher(term.ko);
@@ -194,9 +196,9 @@ const catalogs = new Map<string, Catalog>(
 );
 
 describe("i18n audit (skills/i18n-audit, project-runnable form)", () => {
-  test("step 1+2 — every declared locale's key tree exactly mirrors the ko master", () => {
+  test("step 1+2 — every declared locale's key tree exactly mirrors the master", () => {
     expect(locales.length).toBeGreaterThanOrEqual(2);
-    const masterKeys = leaves(ko)
+    const masterKeys = leaves(master)
       .map(([k]) => k)
       .sort();
     for (const [locale, catalog] of catalogs) {
@@ -209,9 +211,9 @@ describe("i18n audit (skills/i18n-audit, project-runnable form)", () => {
     }
   });
 
-  test("ICU param parity — every locale's {param} set per key equals ko's", () => {
-    const koParams = new Map(leaves(ko).map(([k, v]) => [k, icuParams(v)]));
-    for (const [key, params] of [...koParams.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+  test("ICU param parity — every locale's {param} set per key equals the master's", () => {
+    const masterParams = new Map(leaves(master).map(([k, v]) => [k, icuParams(v)]));
+    for (const [key, params] of [...masterParams.entries()].sort(([a], [b]) => a.localeCompare(b))) {
       const expected = [...params].sort().join(",");
       for (const [locale, catalog] of catalogs) {
         const actual = icuParams(dotValue(catalog, key) as string)
@@ -224,7 +226,7 @@ describe("i18n audit (skills/i18n-audit, project-runnable form)", () => {
 
   test("ICU validity — every value in every catalog parses with intl-messageformat", () => {
     const unparseable: string[] = [];
-    for (const [locale, catalog] of [[masterLocale, ko] as const, ...catalogs]) {
+    for (const [locale, catalog] of [[masterLocale, master] as const, ...catalogs]) {
       for (const [key, value] of leaves(catalog)) {
         try {
           new IntlMessageFormat(value, locale);
@@ -237,15 +239,19 @@ describe("i18n audit (skills/i18n-audit, project-runnable form)", () => {
   });
 
   test("quote discipline — no value wraps a param in single quotes ('{p}'), the literal-brace form", () => {
-    const broken = [...leaves(ko), ...[...catalogs.values()].flatMap((catalog) => leaves(catalog))].filter(([, v]) =>
-      BROKEN_QUOTED_PARAM.test(v),
+    const broken = [...leaves(master), ...[...catalogs.values()].flatMap((catalog) => leaves(catalog))].filter(
+      ([, v]) => BROKEN_QUOTED_PARAM.test(v),
     );
     expect(broken.map(([k]) => k)).toEqual([]);
   });
 
-  test("en values contain no Hangul outside the endonym allowlist", () => {
-    const leaked = leaves(en).filter(([key, value]) => HANGUL.test(value) && !EN_HANGUL_ALLOWLIST.has(key));
-    expect(leaked.map(([k]) => k)).toEqual([]);
+  test("non-master values contain no Hangul outside the endonym allowlist", () => {
+    const leaked = [...catalogs].flatMap(([locale, catalog]) =>
+      leaves(catalog)
+        .filter(([key, value]) => HANGUL.test(value) && !EN_HANGUL_ALLOWLIST.has(key))
+        .map(([key]) => `${locale}.${key}`),
+    );
+    expect(leaked).toEqual([]);
   });
 
   test(`glossary adherence — drift count ${GLOSSARY_DRIFT_BASELINE} is a ceiling that only ratchets down`, () => {
