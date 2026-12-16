@@ -18,6 +18,7 @@ import {
 } from "./market-pinning.ts";
 import { parseMarketGeographyInput } from "./market-geography.ts";
 import { formatPct, pctPoints } from "./format.ts";
+import { renderFragment } from "./prompts.ts";
 import { classifyStoredVersionGrounding } from "./s1-grounding.ts";
 
 /** 수렴 목표선 — 상수 본체는 클라이언트에서도 쓰는
@@ -734,6 +735,64 @@ export interface CalibrationSweepInject {
  *  모일 때만 문장을 돌려준다(빈 문자열 = 주입할 것 없음). sweepView가 있으면
  *  (amendment 2026-11-13a) 몬테카를로 스윕 블록을 덧붙인다 — 프롬프트 수준의
  *  소프트 제약이며 매트릭스 셀을 결정론적으로 수정하지 않는다(경계 #2). */
+export interface CalibrationConstraintParams {
+  hasCalibration: boolean;
+  params: Record<string, string | number | boolean>;
+}
+
+/** Data/flags for the calibration-constraint fragment (English instruction
+ * live in prompt registry `_shared.s1_calibration_constraints`). */
+export function buildCalibrationConstraintParams(input: {
+  industry: string;
+  externalCagrPct: number | null;
+  previousGapPct: number | null;
+  acceptedDrivers: Array<{ driver: string; direction: string; impact_pct: number; rationale: string }>;
+  sweepView?: CalibrationSweepInject | null;
+}): CalibrationConstraintParams {
+  const hasExternalCagr = input.externalCagrPct !== null && input.externalCagrPct > 0;
+  const hasPreviousGap = input.previousGapPct !== null;
+  const hasAcceptedDrivers = input.acceptedDrivers.length > 0;
+  const s = input.sweepView ?? null;
+  const hasSweep = s !== null;
+  const hasTopDrivers = !!(s && s.topDrivers.length > 0);
+  const params: Record<string, string | number | boolean> = {
+    hasExternalCagr,
+    externalCagrText: hasExternalCagr ? formatPct(input.externalCagrPct as number, { unit: "percent" }) : "",
+    hasPreviousGap,
+    previousGapText: hasPreviousGap ? formatPct(input.previousGapPct as number, { unit: "percent" }) : "",
+    hasAcceptedDrivers,
+    acceptedDriversText: hasAcceptedDrivers
+      ? input.acceptedDrivers
+          .map(
+            (d) =>
+              `${d.driver} (${d.direction === "upside" ? "upside" : "downside"} factor, CAGR ±${pctPoints(d.impact_pct, { unit: "percent" })})`,
+          )
+          .join(", ")
+      : "",
+    hasSweep,
+    sweepSampleCount: s ? s.sampleCount : 0,
+    sweepFeasibleRatio: s ? formatPct(s.feasibleRatio) : "",
+    sweepGoalPct: s ? formatPct(s.goalPct, { unit: "percent" }) : "",
+    sweepP50GapPct: s ? formatPct(s.p50GapPct, { unit: "percent" }) : "",
+    sweepP90GapPct: s ? formatPct(s.p90GapPct, { unit: "percent" }) : "",
+    hasTopDrivers,
+    sweepTopDriversText:
+      s && hasTopDrivers
+        ? s.topDrivers
+            .map((d) => `${d.driver} contribution P50 ±${pctPoints(d.p50, { unit: "percent" })}`)
+            .join(", ")
+        : "",
+  };
+  return {
+    hasCalibration: hasExternalCagr || hasPreviousGap || hasAcceptedDrivers || hasSweep,
+    params,
+  };
+}
+
+/** 재분석 프롬프트 제약 문자열 — 외부 참조·이전 격차·수용된 보정 드라이버가
+ *  모일 때만 문장을 돌려준다(빈 문자열 = 주입할 것 없음). sweepView가 있으면
+ *  (amendment 2026-11-13a) 몬테카를로 스윕 블록을 덧붙인다 — 프롬프트 수준의
+ *  소프트 제약이며 매트릭스 셀을 결정론적으로 수정하지 않는다(경계 #2). */
 export function buildCalibrationConstraints(input: {
   industry: string;
   externalCagrPct: number | null;
@@ -741,43 +800,9 @@ export function buildCalibrationConstraints(input: {
   acceptedDrivers: Array<{ driver: string; direction: string; impact_pct: number; rationale: string }>;
   sweepView?: CalibrationSweepInject | null;
 }): string {
-  const parts: string[] = [];
-  if (input.externalCagrPct !== null && input.externalCagrPct > 0) {
-    parts.push(
-      `외부 참조 성장률: 연평균 ${formatPct(input.externalCagrPct, { unit: "percent" })} (사람이 출처를 확인한 참조치)`,
-    );
-  }
-  if (input.previousGapPct !== null) {
-    parts.push(`이전 버전의 외부 참조 대비 격차: ${formatPct(input.previousGapPct, { unit: "percent" })}`);
-  }
-  if (input.acceptedDrivers.length > 0) {
-    const drivers = input.acceptedDrivers
-      .map(
-        (d) =>
-          `${d.driver}(${d.direction === "upside" ? "상승" : "하강"} 요인, CAGR ±${pctPoints(d.impact_pct, { unit: "percent" })})`,
-      )
-      .join(", ");
-    parts.push(`사람이 수용한 보정 드라이버: ${drivers}`);
-  }
-  if (input.sweepView) {
-    const s = input.sweepView;
-    parts.push(
-      `최신 몬테카를로 스윕 (seed 고정, ${s.sampleCount}표본): 수용 드라이버 조합의 ${formatPct(s.feasibleRatio)}가 ${formatPct(s.goalPct, { unit: "percent" })}선 이내 수렴 가능 — 격차 P50 ${formatPct(s.p50GapPct, { unit: "percent" })} / P90 ${formatPct(s.p90GapPct, { unit: "percent" })}`,
-    );
-    if (s.topDrivers.length > 0) {
-      parts.push(
-        `상위 기여 드라이버: ${s.topDrivers.map((d) => `${d.driver} 기여 P50 ±${pctPoints(d.p50, { unit: "percent" })}`).join(", ")}`,
-      );
-    }
-    parts.push("이 조합의 상한 기여를 셀별 CAGR 산출에 우선 반영하고, 잔여 격차의 근거를 제시하세요");
-  }
-  if (parts.length === 0) return "";
-  return [
-    "",
-    "[보정 제약 — v2 루프]",
-    ...parts.map((p) => `- ${p}`),
-    "- 위 제약을 반영해 추정하고, 참조치와 여전히 격차가 난다면 그 잔여 격차의 근거를 함께 제시하세요.",
-  ].join("\n");
+  const { hasCalibration, params } = buildCalibrationConstraintParams(input);
+  if (!hasCalibration) return "";
+  return renderFragment("_shared.s1_calibration_constraints", { params });
 }
 
 /** 제안 수용/기각 — 사람의 결정을 기록한다. decided_by는 항상 사용자다.

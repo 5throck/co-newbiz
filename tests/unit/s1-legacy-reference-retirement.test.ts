@@ -37,7 +37,7 @@ const realLlm = await import("../../app/web-next/lib/llm.ts");
 const realLlmSnapshot = { ...realLlm };
 let llmDisarmed = false;
 const prompts: string[] = [];
-const EXTRACTION_MARKER = "웹 발췌 정량 추출";
+const EXTRACTION_MARKER = "Web excerpt quantitative extraction";
 const WEB_EXCERPT_SOURCE = {
   title: "검증 웹 출처",
   url: "https://example.com/verified-src",
@@ -83,7 +83,7 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
         }),
       });
     }
-    if (text.includes("가치사슬에서 어디에 위치")) {
+    if (text.includes("Analyze where this industry sits in the value chain")) {
       return Promise.resolve({
         source: "llm" as const,
         text: JSON.stringify({
@@ -97,13 +97,13 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
         }),
       });
     }
-    if (text.includes("경쟁 구조를 분석하세요")) {
+    if (text.includes("Analyze the competitive structure of this market")) {
       return Promise.resolve({
         source: "llm" as const,
         text: JSON.stringify({ structure: "경쟁적", players: [] }),
       });
     }
-    if (text.includes("추정치를 3개 소스 관점에서 제시")) {
+    if (text.includes("Provide estimates from 3 source perspectives")) {
       return Promise.resolve({
         source: "llm" as const,
         text: JSON.stringify({
@@ -125,7 +125,7 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
         }),
       });
     }
-    if (text.includes("권역별 가중치와 세그먼트 믹스를 추정하세요")) {
+    if (text.includes("Estimate the weight of each region and the segment mix")) {
       const codes = ["china", "apac_ex_china", "north_america", "europe", "mea", "latam_row"];
       const segs = text.includes("construction") ? ["construction", "mining"] : ["national_total"];
       const regions = codes.map((code, i) => ({
@@ -136,7 +136,7 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
       }));
       return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ regions }) });
     }
-    if (text.includes("발표한 미래 전망치를 알고 있는가")) {
+    if (text.includes("publicly reported future market forecast")) {
       return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ available: false }) });
     }
     return Promise.resolve({ source: "llm" as const, text: JSON.stringify({}) });

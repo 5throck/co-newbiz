@@ -147,5 +147,26 @@ describe("renderFragment", () => {
     expect(repair).toBe(
       "Your previous reply failed validation (score: expected number). Reply again with ONLY the corrected JSON value for verdict.",
     );
+    expect(renderFragment("_shared.structured_tool_description", { params: { schemaName: "verdict" } })).toBe(
+      "Return the verdict result.",
+    );
+  });
+
+  test("user_template renders parent system + variant template and records detail.template/outputLocale", () => {
+    const ko = renderPrompt("s1.sizing_ask_json.value_chain_position", { outputLocale: "ko" });
+    const en = renderPrompt("s1.sizing_ask_json.value_chain_position", { outputLocale: "en" });
+    expect(ko.messages).toHaveLength(2);
+    expect(ko.messages[0].role).toBe("system");
+    expect(ko.messages[1].role).toBe("user");
+    expect(ko.messages[1].content).toContain("Analyze where this industry sits in the value chain");
+    expect(en.messages[1].content).toBe(ko.messages[1].content);
+    expect(ko.messages[0].content).toContain("Write every narrative value in Korean.");
+    expect(en.messages[0].content).toContain("Write every narrative value in English.");
+    expect(ko.templateHash).toBe(en.templateHash);
+    expect(ko.agent.detail).toMatchObject({
+      template: "s1.sizing_ask_json.value_chain_position",
+      outputLocale: "ko",
+    });
+    expect(en.agent.detail?.outputLocale).toBe("en");
   });
 });

@@ -54,7 +54,7 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
       )(messages, fallback, opts);
     }
     const text = JSON.stringify(messages);
-    if (text.includes("웹 발췌 정량 추출")) {
+    if (text.includes("Web excerpt quantitative extraction")) {
       const sources = Array.isArray(llmStub.json.sources)
         ? (llmStub.json.sources as Array<Record<string, unknown>>)
         : [];

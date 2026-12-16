@@ -53,7 +53,7 @@ export const CATALOG_VERSION = "1.1.0";
 export const SPEC_VERSION = "2.23.0";
 /** SSOT 원문 해시(앞 16자) — 드리프트 원인 규명용. */
 export const CATALOG_SOURCES = {
-  "promptsJson": "f93341a6ebbfd03f",
+  "promptsJson": "465117093610ad72",
   "flowSpecYaml": "a75ae3a0fab05f86",
   "agentRoster": "ca52ae0fb7e729ce"
 };
@@ -568,6 +568,215 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
     "stageId": null,
     "purpose": "Chair minutes pass for a turn-based meeting - selects key exchanges and open items from the stored transcript, proposal only (ADR-0204)",
     "trackScope": []
+  },
+  "s1.sizing_ask_json.value_chain_position": {
+    "promptKey": "s1.sizing_ask_json.value_chain_position",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "market-research",
+    "stageId": "S1",
+    "purpose": "S1 시장규모 산정 — 근거 기반 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.sizing_ask_json.competitive_structure": {
+    "promptKey": "s1.sizing_ask_json.competitive_structure",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "market-research",
+    "stageId": "S1",
+    "purpose": "S1 시장규모 산정 — 근거 기반 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.sizing_ask_json.anchor_sources": {
+    "promptKey": "s1.sizing_ask_json.anchor_sources",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "market-research",
+    "stageId": "S1",
+    "purpose": "S1 시장규모 산정 — 근거 기반 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.sizing_ask_json.base_allocation": {
+    "promptKey": "s1.sizing_ask_json.base_allocation",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "market-research",
+    "stageId": "S1",
+    "purpose": "S1 시장규모 산정 — 근거 기반 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.sizing_ask_json.cell_cagr": {
+    "promptKey": "s1.sizing_ask_json.cell_cagr",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "market-research",
+    "stageId": "S1",
+    "purpose": "S1 시장규모 산정 — 근거 기반 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.sizing_ask_json.gap_analysis": {
+    "promptKey": "s1.sizing_ask_json.gap_analysis",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "market-research",
+    "stageId": "S1",
+    "purpose": "S1 시장규모 산정 — 근거 기반 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.sizing_ask_json.driver_attribution": {
+    "promptKey": "s1.sizing_ask_json.driver_attribution",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "market-research",
+    "stageId": "S1",
+    "purpose": "S1 시장규모 산정 — 근거 기반 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.sizing_ask_json.cross_validation": {
+    "promptKey": "s1.sizing_ask_json.cross_validation",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "market-research",
+    "stageId": "S1",
+    "purpose": "S1 시장규모 산정 — 근거 기반 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.sizing_ask_json.qualitative_analysis": {
+    "promptKey": "s1.sizing_ask_json.qualitative_analysis",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "market-research",
+    "stageId": "S1",
+    "purpose": "S1 시장규모 산정 — 근거 기반 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.sizing_ask_json.demand_pipeline": {
+    "promptKey": "s1.sizing_ask_json.demand_pipeline",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "market-research",
+    "stageId": "S1",
+    "purpose": "S1 시장규모 산정 — 근거 기반 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.sizing_ask_json.regulatory_comparison": {
+    "promptKey": "s1.sizing_ask_json.regulatory_comparison",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "market-research",
+    "stageId": "S1",
+    "purpose": "S1 시장규모 산정 — 근거 기반 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.sizing_ask_json.limitations": {
+    "promptKey": "s1.sizing_ask_json.limitations",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "market-research",
+    "stageId": "S1",
+    "purpose": "S1 시장규모 산정 — 근거 기반 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.sizing_ask_json.kill_criteria": {
+    "promptKey": "s1.sizing_ask_json.kill_criteria",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "market-research",
+    "stageId": "S1",
+    "purpose": "S1 시장규모 산정 — 근거 기반 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.search_excerpt_extract.snippet": {
+    "promptKey": "s1.search_excerpt_extract.snippet",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "data-source-acquisition",
+    "stageId": "S1",
+    "purpose": "S1 데이터 출처 검색 — 웹 발췌 시장규모 추출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.search_excerpt_extract.full_text": {
+    "promptKey": "s1.search_excerpt_extract.full_text",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "data-source-acquisition",
+    "stageId": "S1",
+    "purpose": "S1 데이터 출처 검색 — 웹 발췌 시장규모 추출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.search_excerpt_extract.anchor_snippet": {
+    "promptKey": "s1.search_excerpt_extract.anchor_snippet",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "data-source-acquisition",
+    "stageId": "S1",
+    "purpose": "S1 데이터 출처 검색 — 웹 발췌 시장규모 추출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.search_excerpt_extract.anchor_full_text": {
+    "promptKey": "s1.search_excerpt_extract.anchor_full_text",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "data-source-acquisition",
+    "stageId": "S1",
+    "purpose": "S1 데이터 출처 검색 — 웹 발췌 시장규모 추출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.search_excerpt_extract.forecast_snippet": {
+    "promptKey": "s1.search_excerpt_extract.forecast_snippet",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "data-source-acquisition",
+    "stageId": "S1",
+    "purpose": "S1 데이터 출처 검색 — 웹 발췌 시장규모 추출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s1.search_excerpt_extract.search_assist": {
+    "promptKey": "s1.search_excerpt_extract.search_assist",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "data-source-acquisition",
+    "stageId": "S1",
+    "purpose": "S1 데이터 출처 검색 — 웹 발췌 시장규모 추출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
   }
 };
 

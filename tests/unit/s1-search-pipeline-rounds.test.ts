@@ -46,8 +46,8 @@ const realLlm = await import("../../app/web-next/lib/llm.ts");
 const realLlmSnapshot = { ...realLlm };
 const realIsLlmConfigured = realLlmSnapshot.isLlmConfigured;
 const realCompleteOrFallback = realLlmSnapshot.completeOrFallback;
-const EXTRACTION_MARKER = "웹 발췌 정량 추출";
-const EXPANSION_MARKER = "검색어 확장 보조";
+const EXTRACTION_MARKER = "Web excerpt quantitative extraction";
+const EXPANSION_MARKER = "search-query expansion assistant";
 
 interface CapturedAgentCall {
   agent: {

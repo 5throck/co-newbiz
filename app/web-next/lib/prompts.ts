@@ -23,6 +23,7 @@ import { defaultLocale, getLocaleEntry, isLocale, type Locale } from "../i18n/co
 import {
   buildParamValues,
   collectFragmentSources,
+  collectTemplateUsage,
   expandTemplate,
   parseTemplate,
   renderTemplateNodes,
@@ -170,10 +171,15 @@ function renderSystemText(
 ): string {
   const languageName = resolveLanguageName(source.localePolicy, outputLocale);
   const builtins: Record<string, string> = builtinsOverride ?? (languageName !== undefined ? { languageName } : {});
+  // System-only rendering validates only caller params the system template actually uses
+  // (userTemplate params belong to the prompt as a whole and must not read as "unused").
+  const systemUsage = collectTemplateUsage(expandTemplate(parseTemplate(source.prompt.system), FRAGMENT_RECORD, source.key).nodes);
   const rendered = renderTemplates({
     label: source.key,
     templates: [source.prompt.system],
-    params: source.params.filter((p) => (p.source ?? "caller") === "caller") as TemplateParamDecl[],
+    params: source.params.filter(
+      (p) => (p.source ?? "caller") === "caller" && systemUsage.params.has(p.name),
+    ) as TemplateParamDecl[],
     callerParams: params,
     builtins,
   });

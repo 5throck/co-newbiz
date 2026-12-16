@@ -309,6 +309,12 @@ describe("GET /api/flows — blueprint (generated projections only)", () => {
     expect(acquisition).toBeDefined();
     expect(acquisition!.prompts.map((p) => p.key).sort()).toEqual([
       "s1.search_excerpt_extract",
+      "s1.search_excerpt_extract.anchor_full_text",
+      "s1.search_excerpt_extract.anchor_snippet",
+      "s1.search_excerpt_extract.forecast_snippet",
+      "s1.search_excerpt_extract.full_text",
+      "s1.search_excerpt_extract.search_assist",
+      "s1.search_excerpt_extract.snippet",
       "s1.search_query_expand",
       "s1.search_reference_verify",
     ]);

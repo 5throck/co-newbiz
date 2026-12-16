@@ -9,8 +9,13 @@ import { badRequest, ok } from "../../../../lib/envelope.ts";
 import { completeOrFallback } from "../../../../lib/llm.ts";
 import { isWebResearchConfigured, researchSources } from "../../../../lib/web-research.ts";
 import { sanitizeRelatedProposals } from "../../../../lib/value-chain-proposals.ts";
-import { promptAgent, systemMessage } from "../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
+import { KO_DATA } from "../../../../lib/ko-data-values.ts";
 import { latestCompletedS1 } from "../../../../lib/s1-reference.ts";
+
+// Substitute/complement relation marker accepted by sanitizeRelatedProposals (escaped data value).
+const RELATION_SUBSTITUTE = "\uB300\uCCB4";
 
 interface Candidate {
   name_ko: string;
@@ -177,30 +182,33 @@ export async function POST(request: Request) {
       : /유통|임대|렌탈/.test(target)
         ? "유통·임대"
         : null;
-  const perspectiveRule =
-    '판정 규칙(사업자 관점): 대상 산업에서 사업을 운영하는 사업자가 조달하기 위해 지불하는 산업(원자재·부품·장비·부착 작업기·정비 서비스 등)은 relation="후방", ' +
-    '사업자의 산출물·서비스에 대해 지불하는 수요처는 relation="전방", 그 각각의 2홉 상·하류는 후후방·전전방이다. ' +
-    (actorSuffix ? `이 대상은 '${actorSuffix}' 관점의 산업이다 — 반드시 그 관점에서 판정한다. ` : "") +
-    '대체재·보완재(같은 수요를 대체하거나 함께 쓰이는 별도 장비·기술)는 relation="대체"로 표기하고 사슬 후보에서 제외한다. ' +
-    "note에는 누가 무엇을 조달/공급하는지 거래 방향이 드러나게 한 문장 적고, 근거 없는 판단은 '검증 필요' 주석을 남긴다. ";
+  const outputLocale = await resolveRequestLocale(request, auth.auth);
+  const rendered = renderPrompt("market.related_candidates", {
+    params: {
+      industry: target,
+      relationVocabulary: [
+        KO_DATA.relationUp,
+        KO_DATA.relationDown,
+        KO_DATA.relationUp2,
+        KO_DATA.relationDown2,
+        RELATION_SUBSTITUTE,
+      ].join("|"),
+      relationBackward: KO_DATA.relationUp,
+      relationForward: KO_DATA.relationDown,
+      relationBackward2: KO_DATA.relationUp2,
+      relationForward2: KO_DATA.relationDown2,
+      relationSubstitute: RELATION_SUBSTITUTE,
+      hasActorPerspective: actorSuffix !== null,
+      actorPerspective: actorSuffix ?? "",
+      unverifiedMarker: KO_DATA.needsVerification,
+      hasResearch: research.length > 0,
+      researchLines: research.map((r, i) => `${i + 1}. ${r.title}: ${r.snippet}`).join("\n"),
+    },
+    outputLocale,
+  });
 
   const res = await completeOrFallback(
-    [
-      systemMessage("market.related_candidates"),
-      {
-        role: "user" as const,
-        content:
-          `산업 "${target}"의 가치사슬 인접 산업을 3~6개 제안하세요. ` +
-          `JSON: {"relatedIndustries":[{"relation":"후방|전방|후후방|전전방|대체","name":"산업명(한국어, 산업으로 등록 가능한 명사형, 대상 산업 자신 제외)","note":"거래 방향이 드러나는 연관성 한 문장"}]} ` +
-          perspectiveRule +
-          `\n\n산업명: ${target}` +
-          // 사용자 결정 — 외부 리서치(글로벌·증권 리포트)를 1차 근거로 주입
-          (research.length > 0
-            ? `\n\n[외부 리서치 근거 — 글로벌·증권 리포트 요약] 아래 근거에 나타난 산업 관계를 우선 참고하세요. note에 출처 제목을 인용하세요:\n` +
-              research.map((r, i) => `${i + 1}. ${r.title}: ${r.snippet}`).join("\n")
-            : ""),
-      },
-    ],
+    rendered.messages,
     () =>
       JSON.stringify({
         relatedIndustries: [
@@ -226,7 +234,7 @@ export async function POST(request: Request) {
           },
         ],
       }),
-    { temperature: 0.2, maxTokens: 2200, agent: promptAgent("market.related_candidates") },
+    { temperature: 0.2, maxTokens: 2200, agent: rendered.agent },
   );
   let proposals: Array<{ relation?: string; name?: string; note?: string }> = [];
   const text = res.text.replace(/```json|```/g, "");

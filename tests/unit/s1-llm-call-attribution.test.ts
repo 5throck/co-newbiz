@@ -220,9 +220,9 @@ describe("D-16/D-17 detail_json sanitizer", () => {
     const source = readFileSync(join(PROJECT_ROOT, "app/web-next/lib/market-sizing-pipeline.ts"), "utf8");
     expect(source).not.toContain("purpose: `S1 파이프라인 —");
     expect(source).not.toContain("purpose: `S1 시장규모 단계 요약 —");
-    expect(source).toContain('meta.promptKey ?? "s1.sizing_ask_json"');
-    expect(source).toContain('systemMessage("s1.search_query_expand")');
-    expect(source).toContain('meta?.promptKey ?? "s1.search_excerpt_extract"');
+    expect(source).toContain('"s1.sizing_ask_json.value_chain_position"');
+    expect(source).toContain('renderS1Prompt("s1.search_query_expand"');
+    expect(source).toContain("s1.search_excerpt_extract.anchor_full_text");
     expect(source).toContain("s1AgentMeta");
     expect(source).toContain("purposeDetail");
   });
