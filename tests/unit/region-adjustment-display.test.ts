@@ -166,7 +166,8 @@ describe("SizingCharts region table — shared 비고 row wiring", () => {
   );
 
   test("renders row-specific text via the helper and a semantic tfoot 비고 row", () => {
-    expect(source).toContain("consolidateRegionAdjustments(matrix.regions)");
+    expect(source).toContain("consolidateRegionAdjustments(");
+    expect(source).toContain("renderProseValue(r.adjustment, proseT(tp))");
     expect(source).toContain('adjustmentDisplay.rows[rowIndex]?.specific || "—"');
     expect(source).not.toContain("{r.adjustment}");
     expect(source).toContain("<tfoot>");

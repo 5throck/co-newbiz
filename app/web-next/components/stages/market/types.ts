@@ -1,6 +1,7 @@
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import type { SizingMatrix, UniformFallbackFinding } from "../../../lib/market-sizing.ts";
 import type { SearchDiagnosticsView, SearchDiagnosticsCandidate } from "../../../lib/s1-search-diagnostics.ts";
+import type { ProseValue } from "../../../lib/localization/prose.ts";
 
 /** POST /api/market-overview/analyses/[id]/search-assist response (design §5.3, no DB write). */
 export interface SearchAssistReferencePrefill {
@@ -281,7 +282,13 @@ export interface AnalysisDetail {
     version_no: number;
     payload: {
       matrix?: SizingMatrix;
-      stepSummaries?: Array<{ step: number; summary: string; source: string; pendingInputs: string[] }>;
+      stepSummaries?: Array<{
+        step: number;
+        summary: string;
+        source: string;
+        summaryCodes?: ProseValue[];
+        pendingInputs: ProseValue[];
+      }>;
     } | null;
     changelog: string | null;
     created_by: string;

@@ -63,7 +63,7 @@ function normalize(raw: Record<string, unknown>): RecoPayload {
         note:
           String(item?.note ?? "")
             .trim()
-            .slice(0, 300) || "검증 필요 — 금액은 사람이 산정",
+            .slice(0, 300) || "[[needs_verification]] — 금액은 사람이 산정",
         // A sub-category that does not fit the category is dropped, never re-parented.
         ...(validSubCategory(cat, sub) ? { sub_category: sub } : {}),
       });

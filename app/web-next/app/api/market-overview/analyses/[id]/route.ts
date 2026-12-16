@@ -16,6 +16,8 @@ import {
 import { readPropagationItems } from "../../../../../lib/sizing-propagation.ts";
 import { latestPropagationBatchForAnalysis } from "../../../../../lib/sizing-propagation-batch.ts";
 import { buildAnalysisDataState, classifyStoredVersionGrounding } from "../../../../../lib/s1-grounding.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { localizeProseDeep, translateStoredColumn } from "../../../../../lib/localization/server-prose.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -24,6 +26,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (denied) return denied;
   const { id } = await params;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
 
   const analysis = db
     .query(
@@ -80,7 +83,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     } catch {
       payload = null;
     }
-    return { ...v, payload, legacyWarnings: legacyWarningsOf(payload), uniformFallback: uniformFallbackOf(payload) };
+    return {
+      ...v,
+      // Deterministic ProseRef codes render server-side in the resolved viewer
+      // locale so MCP/API consumers never receive raw code objects (ADR-0230 §8).
+      payload: localizeProseDeep(payload, locale),
+      changelog: translateStoredColumn(v.changelog, locale),
+      confidence_basis: translateStoredColumn(v.confidence_basis, locale),
+      legacyWarnings: localizeProseDeep(legacyWarningsOf(payload), locale),
+      uniformFallback: uniformFallbackOf(payload),
+    };
   });
   const latestGroundedVersionNo = versionsWithParsed.length > 0 ? versionsWithParsed[0].version_no : null;
   const dataState = buildAnalysisDataState({

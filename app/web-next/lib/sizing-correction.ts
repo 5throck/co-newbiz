@@ -33,6 +33,7 @@ import {
   markDegenerateRegions,
   segmentsOf,
 } from "./market-sizing.ts";
+import { legacyKoText, type ProseValue } from "./localization/prose.ts";
 import {
   CAGR_FALLBACK,
   type DerivedMatrix,
@@ -54,7 +55,8 @@ export interface CorrectionStepSummary {
   step: number;
   summary: string;
   source: string;
-  pendingInputs: string[];
+  summaryCodes?: ProseValue[];
+  pendingInputs: ProseValue[];
 }
 
 /** 분석 스코프 자체 선언(ADR-0179/ADR-0181) — 버전 페이로드에 매트릭스와 함께 실린다. */
@@ -418,7 +420,7 @@ function applyBands(
 ):
   | { ok: true; overrides: SizingMatrix["bandOverrides"]; edited: Set<string> }
   | { ok: false; violations: ReturnType<typeof checkBandOverride> } {
-  const overrides: Record<string, CagrBand & { reason?: string }> = {};
+  const overrides: Record<string, CagrBand & { reason?: ProseValue }> = {};
   for (const [key, band] of Object.entries(base.bandOverrides ?? {})) {
     if (band && isFiniteNumber(band.down) && isFiniteNumber(band.up)) overrides[key] = { ...band };
   }
@@ -582,8 +584,9 @@ function buildChangeRecord(
 
 /** §5.6 — 보정된 권역의 근거 열에 기계 노트를 덧붙인다. 문장이 보정 전 숫자를
  *  설명한 채 남으면 "텍스트와 숫자가 어긋나는" 결함이 한 층 위에서 재현된다. */
-function appendRegionNote(adjustment: string, parts: string[], date: string, reason: string): string {
-  return `${adjustment} 사람 보정: ${parts.join(", ")} (${date}) — ${reason}`;
+function appendRegionNote(adjustment: ProseValue, parts: string[], date: string, reason: string): string {
+  const base = typeof adjustment === "string" ? adjustment : legacyKoText(adjustment.code, adjustment.params);
+  return `${base} 사람 보정: ${parts.join(", ")} (${date}) — ${reason}`;
 }
 
 const regionTotals = (
@@ -707,7 +710,10 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
   // (파이프라인은 전망이 있을 때만 인용을 만들므로 정상 페이로드에는 도달하지 않는다).
   if (externalReferenceMatch && base.externalForecast) {
     const deviation = sizeGapPct ?? Math.round((externalReferenceMatch.sizeB / ourSize - 1) * 1000) / 10;
-    const citedIndex = anchorSources.findIndex((s) => (s.methodology ?? "").startsWith("external_reference —"));
+    const citedIndex = anchorSources.findIndex((s) => {
+      if (typeof s.methodology === "string") return s.methodology.startsWith("external_reference —");
+      return s.methodology?.code === "payload.s1.source_note.external_reference_methodology";
+    });
     if (Math.abs(deviation) <= ANCHOR_CITATION_TOLERANCE_PCT) {
       externalReferenceMatch = { ...externalReferenceMatch, deviationPct: deviation };
       if (citedIndex >= 0) {

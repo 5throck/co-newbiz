@@ -11,8 +11,6 @@ export const KO_DATA = {
   relationDown: "전방",
   relationUp: "후방",
   relationUp2: "후후방",
-  /** four-axis note sentinel meaning "needs verification" (S10 payloads) */
-  needsVerification: "검증 필요",
   /** lib/staffing-plan.ts flag text (labor cost not accrued) */
   staffingFlagSalaryMissing: "급여 미입력 — 인건비 미계상",
   /** lib/staffing-plan.ts flag prefix (uplift rates) */

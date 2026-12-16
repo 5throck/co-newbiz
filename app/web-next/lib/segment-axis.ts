@@ -13,6 +13,8 @@
 // 일관성 결함이다. 필드 부재(규칙 이전 버전)는 `근거 미기록`이고, 이 모듈은
 // 레거시 버전에 소급 라벨을 붙이는 함수를 제공하지 않는다(호환 = 가산만).
 
+import { legacyKoText, prose, type ProseRef } from "./localization/prose.ts";
+
 /** Where a version's segment axis came from. */
 export type SegmentBasisKind = "source" | "research" | "generic";
 
@@ -292,19 +294,34 @@ export function dedupeResearchSources(sources: ReadonlyArray<SegmentAxisResearch
   return out;
 }
 
-/** The one line the version summary carries so the axis basis is not only in
- *  the reader's UI. Empty for a legacy matrix (no basis recorded). */
-export function segmentAxisSummaryLine(axis?: SegmentAxis | null): string {
-  if (!axis) return "";
+/** Code+params reference for the one summary line the version carries so the
+ *  axis basis is not only in the reader's UI. Null for a legacy matrix (no
+ *  basis recorded). */
+export function segmentAxisSummaryRef(axis?: SegmentAxis | null): ProseRef | null {
+  if (!axis) return null;
   if (axis.basis === "source" && axis.source) {
     const year = axis.source.year ? ` (${axis.source.year})` : "";
-    return ` 세그먼트 축: 출처 준용 — ${axis.source.label}${year} 발췌 ${axis.source.excerptIndex}`;
+    return prose("payload.s1.segment_axis.source", {
+      label: axis.source.label,
+      year,
+      excerptIndex: axis.source.excerptIndex,
+    });
   }
   if (axis.basis === "research") {
     const names = (axis.researchSources ?? []).map((s) => s.label).join(", ");
     return names
-      ? ` 세그먼트 축: 리서치 기반 — 출처 ${(axis.researchSources ?? []).length}건(${names})`
-      : " 세그먼트 축: 리서치 기반 — 명명 출처 없음(모델 산업 지식)";
+      ? prose("payload.s1.segment_axis.research", {
+          count: (axis.researchSources ?? []).length,
+          names,
+        })
+      : prose("payload.s1.segment_axis.research_no_source");
   }
-  return " 세그먼트 축: 범용 기본값 — 근거 없음";
+  return prose("payload.s1.segment_axis.generic");
+}
+
+/** Legacy string helper (old callers/tests): Korean master text of the code. */
+export function segmentAxisSummaryLine(axis?: SegmentAxis | null): string {
+  const ref = segmentAxisSummaryRef(axis);
+  if (!ref) return "";
+  return legacyKoText(ref.code, ref.params);
 }

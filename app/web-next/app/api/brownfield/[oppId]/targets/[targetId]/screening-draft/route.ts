@@ -16,6 +16,8 @@ import { authenticate, requireBusinessActor } from "../../../../../../../lib/aut
 import { notFound, ok } from "../../../../../../../lib/envelope.ts";
 import { notSelectedResponse } from "../../../../../../../lib/selected-guard.ts";
 import { completeOrFallback, type LlmOrFallback } from "../../../../../../../lib/llm.ts";
+import { SCREENING_VERDICT_LABEL_KEYS } from "../../../../../../../lib/brownfield-precheck.ts";
+import { legacyKoText } from "../../../../../../../lib/localization/prose.ts";
 import { isWebResearchConfigured, researchSources, type WebSource } from "../../../../../../../lib/web-research.ts";
 import { screeningItems, insertTargetEvidence } from "../../../../../../../lib/brownfield-targets.ts";
 import { targetEvalStates } from "../../../../../../../lib/brownfield-eval-criteria.ts";
@@ -38,13 +40,12 @@ interface ItemDraft {
 
 // 판정 척도(사용자 결정, 2026-09-16) — 5단 세분화. 해당없음/예외는 폐기하고
 // "근거 부족"을 정식 판정으로 넣어 전 항목 제안 커버리지를 확보한다.
-const VERDICT_LABEL: Record<ItemDraft["verdict"], string> = {
-  confirmed: "충족 (근거 명확)",
-  probable: "충족 (추정)",
-  partial: "부분 충족",
-  unfulfilled: "미충족",
-  insufficient: "근거 부족",
-};
+const VERDICT_LABEL = Object.fromEntries(
+  (["confirmed", "probable", "partial", "unfulfilled", "insufficient"] as const).map((v) => [
+    v,
+    legacyKoText(`stages.s67.shortlistSection.${SCREENING_VERDICT_LABEL_KEYS[v]}`),
+  ]),
+) as Record<ItemDraft["verdict"], string>;
 
 function parseJson(text: string): Record<string, unknown> | null {
   const start = text.indexOf("{");

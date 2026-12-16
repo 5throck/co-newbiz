@@ -4099,7 +4099,7 @@ paths:
   /api/market-overview/analyses/{id}:
     get:
       operationId: getMarketAnalysis
-      summary: "Market-sizing analysis detail with active grounded version history and data_state, plus additive `search_diagnostics` (scrubbed latest `data_source_required` failure `detail_json.search`, or null; fields failed_at, search_run_id, analysis_id, stage, started_at, finished_at, geography, locale, rounds, candidates, totals, failure_causes). Invalidated (quarantined) and ungrounded versions are excluded; when status=data_source_required the report renders the empty needs-data notice, and a completed analysis with the data_source_required error_message prefix renders the retained notice above the latest grounded version."
+      summary: "Market-sizing analysis detail with active grounded version history and data_state, plus additive `search_diagnostics` (scrubbed latest `data_source_required` failure `detail_json.search`, or null; fields failed_at, search_run_id, analysis_id, stage, started_at, finished_at, geography, locale, rounds, candidates, totals, failure_causes). Invalidated (quarantined) and ungrounded versions are excluded; when status=data_source_required the report renders the empty needs-data notice, and a completed analysis with the data_source_required error_message prefix renders the retained notice above the latest grounded version. ADR-0230 PR 7: stored version payloads keep deterministic prose as `{code, params}` refs and narrative fields in `localized_content`; this GET renders ProseRef codes server-side in the resolved viewer/user locale (resolveRequestLocale: explicit `locale` query -> cookie -> profile -> Accept-Language -> default), decodes JSON-encoded changelog/confidence_basis refs, and never returns raw code objects (MCP output therefore renders in the caller's locale too)."
       tags:
         - Analysis
       parameters:
@@ -4108,6 +4108,8 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           $ref: '#/components/responses/Ok'

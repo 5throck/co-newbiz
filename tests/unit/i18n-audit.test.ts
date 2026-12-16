@@ -53,14 +53,31 @@ function dotValue(obj: Catalog, key: string): unknown {
   return key.split(".").reduce<unknown>((acc, k) => (acc as Catalog | undefined)?.[k], obj);
 }
 
-/** ICU argument names used by a message. Braces inside single-quoted literals
- * cannot hide parameters under the enforced quote discipline (the `'{…}'`
- * form fails the quote-discipline test), so flat extraction is exact here. */
+/** ICU argument names used by a message, read from the formatjs AST so that
+ * select/plural branch literals (`{cited ...}`) are not mistaken for arguments.
+ * Braces inside single-quoted literals are already literal AST text. */
 function icuParams(value: string): string[] {
   const names: string[] = [];
-  for (const match of value.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)/g)) {
-    if (match[1]) names.push(match[1]);
-  }
+  const walk = (nodes: Array<{ type?: number; value?: unknown; options?: Record<string, { value?: unknown[] }> }>) => {
+    for (const node of nodes) {
+      if (typeof node.value === "string" && typeof node.type === "number" && node.type >= 1 && node.type <= 6) {
+        names.push(node.value);
+      }
+      if (node.options) {
+        for (const option of Object.values(node.options)) {
+          if (Array.isArray(option?.value))
+            walk(
+              option.value as Array<{
+                type?: number;
+                value?: unknown;
+                options?: Record<string, { value?: unknown[] }>;
+              }>,
+            );
+        }
+      }
+    }
+  };
+  walk(new IntlMessageFormat(value, masterLocale).getAst() as Parameters<typeof walk>[0]);
   return names;
 }
 

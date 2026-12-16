@@ -1,3 +1,4 @@
+import type { ProseValue } from "./localization/prose.ts";
 // S1 single-source pinning — pure selection, anchor, coherence gate and
 // composition arithmetic (design 2026-12-14-s1-single-source-pinning,
 // revised 2026-12-15; DEC-20261214-09; ADR-0217).
@@ -1071,9 +1072,9 @@ interface MatrixLikeForPinning {
     waived?: boolean;
     coherence?: PrimarySourceCoherencePayload;
     countryCapture?: { status?: string; reconciliation?: string } | null;
-    degradation?: { code: string; detail: string };
+    degradation?: { code: string; detail: ProseValue };
   } | null;
-  consistency?: { warnings?: Array<{ code: string; detail: string; section?: string; row?: string }> };
+  consistency?: { warnings?: Array<{ code: string; detail: ProseValue; section?: string; row?: string }> };
 }
 
 /**

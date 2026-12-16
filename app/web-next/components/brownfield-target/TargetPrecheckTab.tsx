@@ -6,7 +6,7 @@ import {
   precheckRecommendation,
   KNOCKOUT_IDS,
   screeningVerdictChipClass,
-  SCREENING_VERDICT_KO,
+  SCREENING_VERDICT_LABEL_KEYS,
   normalizeVerdict,
 } from "../../lib/brownfield-precheck.ts";
 import type { TargetDetailViewState } from "./useTargetActions.ts";
@@ -28,6 +28,7 @@ export function TargetPrecheckTab({
   evidence: EvidenceRow[];
 }) {
   const t = useTranslations("components.brownfieldTarget.precheckTab");
+  const tv = useTranslations("stages.s67.shortlistSection");
   const { profileTab } = ctx;
   return (
     <>
@@ -81,7 +82,7 @@ export function TargetPrecheckTab({
                     {ev?.kind === "secured" && <span className="status-chip status-amber">{t("evidenceSecured")}</span>}
                     {ev?.kind === "web" && <span className="status-chip">{t("evidenceWeb")}</span>}
                     <span className={`status-chip ${screeningVerdictChipClass(v)}`}>
-                      {SCREENING_VERDICT_KO[normalizeVerdict(v)]}
+                      {tv(SCREENING_VERDICT_LABEL_KEYS[normalizeVerdict(v)] as never)}
                     </span>
                   </li>
                 );

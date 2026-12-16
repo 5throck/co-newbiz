@@ -5,6 +5,7 @@
 // (boundary #2). Nothing is persisted; every generation is audit-logged by the
 // routes that call into this module.
 import type { Database } from "bun:sqlite";
+import { translateStoredColumn } from "./localization/server-prose.ts";
 import { getDb } from "../../../db/client.ts";
 import { formatPct } from "./format.ts";
 import { readRagView } from "../../../db/lib/rag-service.ts";
@@ -807,7 +808,8 @@ function preFsProvenanceLines(db: Database, opp: OppRow): string[] {
   if (v) {
     const grade = v.data_confidence_grade ?? "미기록";
     const hops = v.chain_hops != null ? ` · 근거 사슬 홉 ${v.chain_hops}` : "";
-    const basis = v.confidence_basis ? ` · 근거: ${v.confidence_basis.slice(0, 80)}` : "";
+    const basisText = translateStoredColumn(v.confidence_basis);
+    const basis = basisText ? ` · 근거: ${basisText.slice(0, 80)}` : "";
     const derivedLabel = v.derived ? " \u00B7 \uCD5C\uC2E0 \uBC84\uC804 \uCC38\uACE0(\uBBF8\uACE0\uC815)" : "";
     lines.push(
       `- S1 시장 규모·성장·경쟁 구조: market_sizing_version v${v.version_no}${derivedLabel} · id ${v.id} · 데이터 신뢰도 등급 ${grade}${hops}${basis}`,
