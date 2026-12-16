@@ -5,7 +5,7 @@
 // 프러젝션 렌더, 런타임 LLM 없음. 과거의 단계 요약 그리드(그래프와 정보 중복,
 // "최근 7일 오류" 경량 호출 추가 비용)는 2026-10-23 사용자 보고로 제거되었다 —
 // 그래프가 개관을 대신하고 활동 표가 키보드 경로를 유지한다.
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { SectionToolbar } from "../../components/layout.tsx";
@@ -16,11 +16,13 @@ import {
   fmtInt,
   type BlueprintAgent,
   type BlueprintStage,
+  type ByPurposeEntry,
   type FlowsBlueprint,
   type SpecialistMarker,
 } from "./flows-view-lib.ts";
 import { FlowGraph, markerKey, markerNote, stageDisplay } from "./flow-graph.tsx";
 import { StageOutputs } from "./stage-outputs.tsx";
+import { PromptGroups, PromptSystemDrillDown } from "./prompt-groups.tsx";
 
 // 표 열 비율(2026-10-11-table-column-sizing-system 선례) — 활동 표.
 const ACTIVITY_COL_PCT = [21, 7, 16, 34, 12, 10] as const;
@@ -57,6 +59,23 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
   const [recentRuns, setRecentRuns] = useState<Record<string, Array<Record<string, unknown>>>>({});
   const [creatingPromptKey, setCreatingPromptKey] = useState<string | null>(null);
   const { toast } = useToast();
+  /** 30-day ledger usage per purpose for the prompt groups (design 2026-12-16). null = loading or
+   *  unavailable (the ledger is membership-gated) — the group tables then show "—", never a guess. */
+  const [usageByPurpose, setUsageByPurpose] = useState<Record<string, ByPurposeEntry> | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get<{ summary: { byPurpose?: Record<string, ByPurposeEntry> } }>("/api/flows/runs?window=30d&limit=1")
+      .then((r) => {
+        if (!cancelled) setUsageByPurpose(r.data.summary?.byPurpose ?? {});
+      })
+      .catch(() => {
+        if (!cancelled) setUsageByPurpose(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   /** F12 — 단계 선택의 유일한 쓰기 경로: 상태 갱신 + URL 파라미터 동기(그래프
    *  노드·그래프 아래 칩(F11)·표 헤더 칩이 모두 이 핸들러로 귀결한다). */
@@ -157,6 +176,11 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
    *  (서버 422 dynamic_prompt — 버튼을 아예 비활성으로 만들어 알려준다). */
   function startDryRun(activity: BlueprintStage["activities"][number]) {
     const promptKey = activity.prompts.find((p) => p.agentKey !== null)?.key;
+    if (promptKey) startDryRunForPrompt(promptKey);
+  }
+
+  /** Shared by the activity table and the prompt groups (design 2026-12-16). */
+  function startDryRunForPrompt(promptKey: string) {
     if (!promptKey || creatingPromptKey) return;
     setCreatingPromptKey(promptKey);
     api
@@ -476,32 +500,19 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
         </p>
       </section>
 
+      {/* Prompts without a flow.spec activity (design 2026-12-16) — platform and committee groups,
+          so every registry prompt is visible in the console. */}
+      <PromptGroups
+        groups={blueprint.promptGroups ?? []}
+        systemByKey={systemByKey}
+        usageByPurpose={usageByPurpose}
+        creatingPromptKey={creatingPromptKey}
+        onDryRun={startDryRunForPrompt}
+      />
+
       {/* 단계 산출물 (§4.4, 2026-12-14) — 활동 표 뒤에 단계별 산출물을 압축 목록으로.
           스펙 투영 데이터 그대로이며 읽기 전용이다(버튼·내비게이션·디스패치 없음). */}
       <StageOutputs stages={visibleStages} />
     </>
-  );
-}
-
-/** 프롬프트 본문(시스템 프롬프트) 드릴다운 — /api/flows 응답의 prompts 섹션 본문을
- *  부모가 전달한다(블루프린트 전체가 이미 메모리에 있으므로 추가 호출 없음). */
-function PromptSystemDrillDown({ system }: { system: string | null }) {
-  const t = useTranslations("pages.flows.blueprint");
-  return (
-    <details className="mt-1">
-      <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">
-        {t("viewSystemBody")}
-      </summary>
-      {system === null ? (
-        <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{t("noSystemBody")}</p>
-      ) : (
-        <pre
-          className="mt-1 text-[length:var(--fs-caption)]"
-          style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "18rem", overflowY: "auto" }}
-        >
-          {system}
-        </pre>
-      )}
-    </details>
   );
 }

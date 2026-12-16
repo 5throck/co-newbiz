@@ -9525,6 +9525,35 @@
         "footnotePrefix": "Note:",
         "outputsTitle": "Stage outputs"
       },
+      "promptGroups": {
+        "platformTitle": "Cross-stage / platform prompts",
+        "platformHint": "Registry prompts with no flow.spec activity — gate briefs, the PM router and site drafts",
+        "committeeTitle": "Committee prompts",
+        "committeeHint": "Meeting prompts (agenda, turns, positions, consensus, minutes) — the seat agent is chosen at call time",
+        "platformOption": "Platform prompts (no stage)",
+        "committeeOption": "Committee prompts (no stage)",
+        "tableAria": "{group} — prompt list",
+        "tableCaption": "{group}: prompts with agent, cost tier, dry-run eligibility, 30-day ledger usage and ledger link",
+        "colPrompt": "Prompt",
+        "colAgent": "Agent · tier",
+        "colDryRun": "Dry run",
+        "colCalls": "Calls (30d)",
+        "colLastUsed": "Last used",
+        "colLedger": "Ledger",
+        "tier": {
+          "high": "High tier",
+          "medium": "Medium tier",
+          "low": "Low tier"
+        },
+        "dryRunExcluded": {
+          "dynamic_agent": "Not eligible — dynamic agent"
+        },
+        "sharedPurpose": "Shared purpose",
+        "sharedPurposeTitle": "Another prompt logs the same purpose, so ledger counts cover both prompts",
+        "ledgerLink": "Open in ledger",
+        "ledgerLinkAria": "Open the ledger filtered by prompt {key}",
+        "usageNote": "Calls and last use come from the ledger for the last 30 days (dry runs excluded). A dash means the ledger could not be read."
+      },
       "stageNames": {
         "S1": "Market analysis",
         "S2": "Opportunity discovery",

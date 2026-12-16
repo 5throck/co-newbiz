@@ -43,9 +43,25 @@ export interface BlueprintPromptFull {
   agentKey: string | null;
   activityId: string | null;
   stageId: string | null;
+  /** Prompt coverage (design 2026-12-16): "activity" when mapped to a flow.spec activity. */
+  group: "activity" | PromptGroupId;
   purpose: string | null;
   trackScope: string[];
   system: string | null;
+}
+/** Prompt-group id (design 2026-12-16-flow-console-prompt-coverage): prompts with no flow.spec activity. */
+export type PromptGroupId = "platform" | "committee";
+export interface PromptGroupEntry {
+  key: string;
+  agentKey: string | null;
+  agentTier: string | null;
+  purpose: string | null;
+  purposeShared: boolean;
+  dryRun: { eligible: boolean; reason: "dynamic_agent" | null };
+}
+export interface PromptGroupPayload {
+  id: PromptGroupId;
+  prompts: PromptGroupEntry[];
 }
 export interface BlueprintAgent {
   key: string;
@@ -62,6 +78,8 @@ export interface FlowsBlueprint {
   /** 전문가 마커(§11.4) — SVG 흐름 그래프와 활동 표가 소비한다(표시 전용). */
   specialistMarkers: SpecialistMarker[];
   prompts: BlueprintPromptFull[];
+  /** Prompts without a flow.spec activity (platform / committee), design 2026-12-16. */
+  promptGroups: PromptGroupPayload[];
   agents: BlueprintAgent[];
 }
 
@@ -119,6 +137,8 @@ export interface LlmCallRow {
   /** D-18 additive attribution — purpose → PM_CATALOG (null when unmapped). */
   stageId?: string | null;
   activityId?: string | null;
+  /** Design 2026-12-16 — prompt group when the purpose belongs to a no-activity prompt. */
+  promptGroup?: PromptGroupId | null;
   /** D-18 additive detail — parsed llm_call_log.detail_json (metadata only). */
   detail?: Record<string, unknown> | null;
   /** Human-readable sub-label inside detail (purposeDetail / prompt_detail). */
@@ -139,6 +159,10 @@ export interface ByPurposeEntry {
   calls: number;
   errors: number;
   catalogMatched: boolean;
+  /** Design 2026-12-16 — prompt group of the purpose (null when activity-mapped or unknown). */
+  group?: PromptGroupId | null;
+  /** Latest llm_call_log.created_at for the purpose inside the window. */
+  lastAt?: string | null;
 }
 /** D-18 additive searchRuns summary (scrubbed data_source_required diagnostics). */
 export interface SearchRunSummary {
@@ -206,7 +230,9 @@ export interface RunsSummary {
    *  UI 소비처는 없으며, Row 3 API 계약 유지를 위해 타이핑만 남는다). */
   errorsByStage: Record<string, number>;
   unmappedErrors: number;
-  /** D-18 additive — activityId → usage counters; unmapped purposes use "unmapped". */
+  /** Design 2026-12-16 — recent errors of prompt-group purposes (kept out of unmappedErrors). */
+  errorsByGroup?: Record<string, number>;
+  /** D-18 additive — activityId → usage counters; prompt-group purposes use "group:platform" / "group:committee"; other unmapped purposes use "unmapped". */
   usageByActivity?: Record<string, UsageByActivityEntry>;
   /** D-18 additive — purpose → call/error counters plus catalogMatched. */
   byPurpose?: Record<string, ByPurposeEntry>;

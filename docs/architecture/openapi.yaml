@@ -3763,7 +3763,7 @@ paths:
   /api/flows:
     get:
       operationId: getFlowsBlueprint
-      summary: S1-S12 flow console blueprint from the generated projections (stages with outputs/requiredArtifacts/activities, agents, prompts, roster) — no runtime SSOT reads (ADR-0183 D4). requireBusinessActor read gate — admin gets role_forbidden (ADR-0146).
+      summary: S1-S12 flow console blueprint from the generated projections (stages with outputs/requiredArtifacts/activities, agents, prompts, roster) — no runtime SSOT reads (ADR-0183 D4). Additive (design 2026-12-16) - `prompts[].group` and `promptGroups` (platform / committee prompts with agent, tier, dry-run eligibility). requireBusinessActor read gate — admin gets role_forbidden (ADR-0146).
       tags:
         - Agents
       responses:
@@ -3777,7 +3777,7 @@ paths:
   /api/flows/runs:
     get:
       operationId: listFlowRuns
-      summary: Global run ledger — process_run→activity_run→agent_run expansion, llm_call_log rows (with catalog attribution, stage/activity/detail) and a windowed usage summary plus scrubbed search-run summaries (ADR-0183 D4, ADR-0223 D-18). Cursor pagination (limit+before); project-entity rows are membership-scoped, opportunity rows are open to business actors; searchRuns applies the same visibility. requireBusinessActor read gate (ADR-0146).
+      summary: Global run ledger — process_run→activity_run→agent_run expansion, llm_call_log rows (with catalog attribution, stage/activity/detail) and a windowed usage summary plus scrubbed search-run summaries (ADR-0183 D4, ADR-0223 D-18). Cursor pagination. Additive (design 2026-12-16) - `summary.errorsByGroup`, `summary.usageByActivity` group buckets (`group:platform`, `group:committee`), `summary.byPurpose[].group`/`lastAt`, `llmCalls[].promptGroup`; `activityId=group:<id>` filter (limit+before); project-entity rows are membership-scoped, opportunity rows are open to business actors; searchRuns applies the same visibility. requireBusinessActor read gate (ADR-0146).
       tags:
         - Agents
       parameters:

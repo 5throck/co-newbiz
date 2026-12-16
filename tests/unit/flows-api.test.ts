@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.1.0
 /**
  * GET /api/flows + GET /api/flows/runs — 플로우 콘솔 API (design
  * 2026-09-15-runtime-pm-agent-orchestration §6.5 / screen design 2026-10-24).
@@ -553,6 +553,8 @@ describe("D-18 ledger filters, attribution, summary and searchRuns", () => {
         calls: 1,
         errors: 0,
         catalogMatched: true,
+        group: null,
+        lastAt: expect.any(String),
       });
 
       const byPurpose = await req(`/api/flows/runs?purpose=${encodeURIComponent(purpose)}&window=30d`, {
@@ -798,5 +800,120 @@ describe("D-18 ledger filters, attribution, summary and searchRuns", () => {
     } finally {
       cleanup();
     }
+  });
+});
+
+// 1.1.0 — prompt coverage (design 2026-12-16-flow-console-prompt-coverage): registry prompts with
+// no flow.spec activity surface as promptGroups in the blueprint and as group buckets in the ledger.
+describe("prompt coverage — promptGroups + ledger group attribution", () => {
+  test("GET /api/flows: every registry prompt is on an activity or in a promptGroup, with agent/tier/dry-run", async () => {
+    const body = await req("/api/flows", { headers: { cookie: analystCookie } }).then((r: Response) => r.json());
+    const onActivity = new Set<string>();
+    for (const stage of body.data.stages as Array<{ activities: Array<{ prompts: Array<{ key: string }> }> }>) {
+      for (const a of stage.activities) for (const p of a.prompts) onActivity.add(p.key);
+    }
+    const groups = body.data.promptGroups as Array<{
+      id: string;
+      prompts: Array<{
+        key: string;
+        agentKey: string | null;
+        agentTier: string | null;
+        purpose: string;
+        purposeShared: boolean;
+        dryRun: { eligible: boolean; reason: string | null };
+      }>;
+    }>;
+    expect(groups.map((g) => g.id)).toEqual(["platform", "committee"]);
+    const inGroup = new Map<string, string>();
+    for (const g of groups) for (const p of g.prompts) inGroup.set(p.key, g.id);
+    const registry = (
+      JSON.parse(await Bun.file(join(PROJECT_ROOT, "app/web-next/prompts/prompts.json")).text()) as {
+        prompts: Array<{ key: string }>;
+      }
+    ).prompts.map((p) => p.key);
+    for (const key of registry) {
+      expect(onActivity.has(key) || inGroup.has(key)).toBe(true);
+      expect(onActivity.has(key) && inGroup.has(key)).toBe(false); // exactly one home
+    }
+    // platform group: the previously unmapped non-committee prompts; committee group: committee.*.
+    for (const key of [
+      "opportunity.gate_brief",
+      "project.gate_brief",
+      "pm.query_classify",
+      "pm.flow_suggest",
+      "s10.site_regulatory_draft",
+    ]) {
+      expect(inGroup.get(key)).toBe("platform");
+    }
+    for (const [key, id] of inGroup) expect(key.startsWith("committee.")).toBe(id === "committee");
+    // every committee prompt is dynamic -> excluded from dry runs with a reason; static ones are eligible with a tier.
+    for (const g of groups) {
+      for (const p of g.prompts) {
+        if (p.agentKey === null) {
+          expect(p.dryRun).toEqual({ eligible: false, reason: "dynamic_agent" });
+          expect(p.agentTier).toBeNull();
+        } else {
+          expect(p.dryRun).toEqual({ eligible: true, reason: null });
+          expect(["high", "medium", "low"]).toContain(p.agentTier as string);
+        }
+      }
+    }
+    // the two gate briefs share one purpose string -> flagged so ledger counts are not misread.
+    const gate = groups.find((g) => g.id === "platform")!.prompts.filter((p) => p.key.endsWith(".gate_brief"));
+    expect(gate.length).toBe(2);
+    expect(gate.every((p) => p.purposeShared)).toBe(true);
+    // the flat prompts list carries the group and the system body (text viewer works for these entries).
+    const flat = body.data.prompts as Array<{ key: string; group: string; system: string | null }>;
+    expect(flat.find((p) => p.key === "committee.agenda")).toMatchObject({ group: "committee" });
+    expect(flat.find((p) => p.key === "committee.agenda")!.system).toBeTypeOf("string");
+    expect(flat.find((p) => p.key === "s2.discover")!.group).toBe("activity");
+  });
+
+  test("ledger: no-activity prompt purposes land in group buckets, not 'unmapped'", async () => {
+    const { PM_CATALOG } = await import("../../app/web-next/lib/pm-catalog.generated.ts");
+    const platformPurpose = PM_CATALOG["pm.query_classify" as keyof typeof PM_CATALOG].purpose;
+    const committeePurpose = PM_CATALOG["committee.agenda" as keyof typeof PM_CATALOG].purpose;
+    const at = new Date(Date.now() - 1 * DAY_MS).toISOString();
+    const later = new Date(Date.now() - 1000).toISOString();
+    seedCall({ agentKey: "pm", purpose: platformPurpose, createdAt: at });
+    seedCall({ agentKey: "pm", purpose: platformPurpose, createdAt: later, ok: 0, error: "boom" });
+    seedCall({ agentKey: "process-governance-manager", purpose: committeePurpose, createdAt: at });
+    seedCall({ agentKey: "pm", purpose: "completely unknown purpose", createdAt: at, ok: 0, error: "x" });
+
+    const res = await req("/api/flows/runs?window=30d&limit=200", { headers: { cookie: analystCookie } });
+    const { summary, llmCalls } = (await res.json()).data as {
+      summary: Record<string, any>;
+      llmCalls: Array<{
+        purpose: string;
+        promptGroup: string | null;
+        catalogMatched: boolean;
+        activityId: string | null;
+      }>;
+    };
+    expect(summary.usageByActivity["group:platform"].calls).toBe(2);
+    expect(summary.usageByActivity["group:committee"].calls).toBe(1);
+    expect(summary.usageByActivity.unmapped.calls).toBe(2); // fixture's synthesis call + the unknown purpose; never a group purpose
+    expect(summary.byPurpose[platformPurpose]).toMatchObject({
+      calls: 2,
+      errors: 1,
+      group: "platform",
+      catalogMatched: true,
+    });
+    expect(summary.byPurpose[platformPurpose].lastAt).toBe(later);
+    expect(summary.byPurpose["completely unknown purpose"].group).toBeNull();
+    expect(summary.errorsByGroup).toEqual({ platform: 1 });
+    expect(summary.unmappedErrors).toBe(1); // the unknown-purpose failure, not the platform one
+    const row = llmCalls.find((c) => c.purpose === committeePurpose)!;
+    expect(row).toMatchObject({ promptGroup: "committee", catalogMatched: true, activityId: null });
+    expect(llmCalls.find((c) => c.purpose === "completely unknown purpose")!.promptGroup).toBeNull();
+
+    // the ledger filter accepts the group bucket and returns only that group's calls.
+    const filtered = await req("/api/flows/runs?window=30d&limit=200&activityId=group:committee", {
+      headers: { cookie: analystCookie },
+    });
+    const f = (await filtered.json()).data as { llmCalls: Array<{ purpose: string }>; processRuns: unknown[] };
+    expect(f.llmCalls.length).toBe(1);
+    expect(f.llmCalls[0]!.purpose).toBe(committeePurpose);
+    expect(f.processRuns).toEqual([]);
   });
 });

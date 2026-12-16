@@ -243,6 +243,8 @@ export function LedgerView({
         out.push(id);
       }
     }
+    // Prompt groups (design 2026-12-16) — platform / committee prompts have no activity.
+    for (const g of blueprint?.promptGroups ?? []) out.push(`group:${g.id}`);
     return out;
   }, [blueprint]);
   const purposeOptions = useMemo(() => {
@@ -318,6 +320,13 @@ export function LedgerView({
           {(row.stageId || row.activityId) && (
             <span className="block text-[color:var(--muted-fg)]">
               {[row.stageId, row.activityId].filter(Boolean).join(" · ")}
+            </span>
+          )}
+          {row.promptGroup && (
+            <span className="block text-[color:var(--muted-fg)]" data-testid="prompt-group-label">
+              {row.promptGroup === "committee"
+                ? tr("pages.flows.promptGroups.committeeOption")
+                : tr("pages.flows.promptGroups.platformOption")}
             </span>
           )}
           {metaBits && <span className="block text-[color:var(--muted-fg)]">{metaBits}</span>}
@@ -737,7 +746,13 @@ function FilterBar({
           <option value="">{tr("pages.flows.allActivities")}</option>
           {activities.map((id) => (
             <option key={id} value={id}>
-              {id === "S1.data-source-acquisition" ? tr("pages.flows.activityDataSourceAcquisition") : id}
+              {id === "S1.data-source-acquisition"
+                ? tr("pages.flows.activityDataSourceAcquisition")
+                : id === "group:platform"
+                  ? tr("pages.flows.promptGroups.platformOption")
+                  : id === "group:committee"
+                    ? tr("pages.flows.promptGroups.committeeOption")
+                    : id}
             </option>
           ))}
         </select>
