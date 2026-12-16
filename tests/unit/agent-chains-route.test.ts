@@ -8,7 +8,12 @@ const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-agent-chains-route.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
-const LLM_ENV_KEYS = ["CO_NEWBIZ_LLM_PROVIDER", "CO_NEWBIZ_LLM_BASE_URL", "CO_NEWBIZ_LLM_API_KEY", "CO_NEWBIZ_LLM_MODEL"];
+const LLM_ENV_KEYS = [
+  "CO_NEWBIZ_LLM_PROVIDER",
+  "CO_NEWBIZ_LLM_BASE_URL",
+  "CO_NEWBIZ_LLM_API_KEY",
+  "CO_NEWBIZ_LLM_MODEL",
+];
 const savedEnv = LLM_ENV_KEYS.map((key) => [key, process.env[key]] as const);
 for (const key of LLM_ENV_KEYS) delete process.env[key];
 for (const suffix of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + suffix)) rmSync(TEST_DB_PATH + suffix);
@@ -33,7 +38,13 @@ async function login(userId: string, password: string): Promise<string> {
 
 beforeAll(async () => {
   process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
-  await createUser(db, { userId: "chain-analyst", role: "analyst", password: "pw-chain-123456", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "chain-analyst",
+    role: "analyst",
+    password: "pw-chain-123456",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "chain-analyst", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   cookie = await login("chain-analyst", "pw-chain-123456");
@@ -101,13 +112,12 @@ describe("POST /api/agents/query chain locale", () => {
       "Fit view",
       "Synthesis",
     ]);
-    expect(data?.answer).toBe(
-      "Deterministic fallback — review each perspective and have an analyst synthesize them.",
-    );
+    expect(data?.answer).toBe("Deterministic fallback — review each perspective and have an analyst synthesize them.");
     expect(JSON.stringify(data)).not.toMatch(/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/);
-    const audits = db
-      .query("SELECT action, target FROM audit_log WHERE action = 'agent_chain_run'")
-      .all() as Array<{ action: string; target: string }>;
+    const audits = db.query("SELECT action, target FROM audit_log WHERE action = 'agent_chain_run'").all() as Array<{
+      action: string;
+      target: string;
+    }>;
     expect(audits.some((a) => a.target === `opportunity_evaluation:${opportunityId}`)).toBe(true);
     const logged = db.query("SELECT detail_json FROM llm_call_log").all() as Array<{ detail_json: string | null }>;
     const chainRows = logged.filter((r) => (r.detail_json ?? "").includes('"outputLocale":"en"'));

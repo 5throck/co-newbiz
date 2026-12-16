@@ -157,12 +157,12 @@ describe("deterministic agent-chain catalogs", () => {
     const en = translateProseValue(prose("payload.agent_chain.fallback.insufficient_evidence"), "en");
     expect(en).toBe("[[insufficient_evidence]] — analyst confirmation required");
     expect(hasMarker(en, "insufficient_evidence")).toBe(true);
-    expect(translateProseValue(prose("payload.agent_chain.step.summary_factors", { opportunity: 2, risk: 1 }), "en")).toBe(
-      "2 opportunities · 1 risk",
-    );
-    expect(translateProseValue(prose("payload.agent_chain.step.summary_factors", { opportunity: 2, risk: 1 }), "ko")).toBe(
-      "기회 2건 · 위험 1건",
-    );
+    expect(
+      translateProseValue(prose("payload.agent_chain.step.summary_factors", { opportunity: 2, risk: 1 }), "en"),
+    ).toBe("2 opportunities · 1 risk");
+    expect(
+      translateProseValue(prose("payload.agent_chain.step.summary_factors", { opportunity: 2, risk: 1 }), "ko"),
+    ).toBe("기회 2건 · 위험 1건");
   });
 });
 

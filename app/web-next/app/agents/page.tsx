@@ -175,7 +175,9 @@ export function AgentsView() {
                         <td className="tabular-nums">{s.step}</td>
                         <td>{s.agentKey}</td>
                         <td>{s.purpose}</td>
-                        <td className="cell-truncate text-[length:var(--fs-caption)]">{renderMarkers(s.summary, tr)}</td>
+                        <td className="cell-truncate text-[length:var(--fs-caption)]">
+                          {renderMarkers(s.summary, tr)}
+                        </td>
                         <td>{s.source === "llm" ? t("srcLlm") : t("srcDeterministic")}</td>
                       </tr>
                     ))}
