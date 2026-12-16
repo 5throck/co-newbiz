@@ -11,7 +11,9 @@
 // hosts without search keys or LLM configuration.
 
 import { completeOrFallback, isLlmConfigured, type LlmMessage } from "./llm.ts";
-import { systemMessage } from "./prompts.ts";
+import { renderPrompt } from "./prompts.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
+import { resolveOutputLocale, stageText } from "./stage-prose.ts";
 import { isWebResearchConfigured, researchSourcesDetailed, type WebSource } from "./web-research.ts";
 
 export interface PriceProposal {
@@ -95,7 +97,7 @@ function parseProposals(text: string): PriceProposal[] {
 }
 
 function evidenceBlock(sources: WebSource[]): string {
-  return sources.map((s, i) => `[${i + 1}] ${s.title}\nURL: ${s.url}\n본문: ${s.snippet.slice(0, 600)}`).join("\n\n");
+  return sources.map((s, i) => `[${i + 1}] ${s.title}\nURL: ${s.url}\n${s.snippet.slice(0, 600)}`).join("\n\n");
 }
 
 /** Draft price proposals from web-search evidence. PROPOSALS ONLY — the
@@ -104,7 +106,9 @@ function evidenceBlock(sources: WebSource[]): string {
 export async function draftPriceEvidence(opts: {
   subject: string;
   company?: string | null;
+  outputLocale?: string | null;
 }): Promise<PriceDraftResult> {
+  const outputLocale: Locale = resolveOutputLocale(opts.outputLocale);
   const subject = opts.company?.trim() ? `${opts.company.trim()} ${opts.subject.trim()}`.trim() : opts.subject.trim();
   const queries = priceQueries(subject);
 
@@ -112,7 +116,7 @@ export async function draftPriceEvidence(opts: {
     return {
       proposals: [],
       queries,
-      note: "웹검색이 구성되지 않았습니다(TAVILY_API_KEY 없음, DDG 비활성) — 가격을 수동으로 입력하세요.",
+      note: stageText(outputLocale, "s8", "price_evidence.note.no_web_search"),
       source: "fallback",
     };
   }
@@ -122,7 +126,7 @@ export async function draftPriceEvidence(opts: {
     return {
       proposals: [],
       queries,
-      note: "검색 결과가 0건입니다 — 근거 없는 가격은 생성하지 않습니다. 수동 입력 또는 다른 표현으로 재검색하세요.",
+      note: stageText(outputLocale, "s8", "price_evidence.note.no_results"),
       source: "fallback",
     };
   }
@@ -131,29 +135,19 @@ export async function draftPriceEvidence(opts: {
     return {
       proposals: [],
       queries,
-      note: "LLM이 구성되지 않아 검색 결과에서 가격을 추출하지 못했습니다 — 검색 결과를 확인해 수동 입력하세요.",
+      note: stageText(outputLocale, "s8", "price_evidence.note.llm_unconfigured"),
       source: "fallback",
     };
   }
 
-  const messages: LlmMessage[] = [
-    systemMessage("s8.price_evidence"),
-    {
-      role: "user" as const,
-      content: [
-        `대상: ${subject}`,
-        "",
-        "웹 검색 결과:",
-        evidenceBlock(sources),
-        "",
-        '위 근거만 사용해 시장가격 후보를 JSON으로 반환하세요: {"proposals":[{"unit_price":숫자,"currency":"KRW","unit":"EA","source_url":"https://...","source_name":"출처명","quote":"근거 인용문","confidence":"high|medium|low"}]}. 규칙: 통화와 단위가 명시된 가격만 후보로 인정하고, 출처 URL이 없는 후보는 제외하며, 근거가 없으면 {"proposals":[]}를 반환합니다.',
-      ].join("\n"),
-    },
-  ];
+  const rendered = renderPrompt("s8.price_evidence", {
+    outputLocale,
+    params: { subject, evidenceBlock: evidenceBlock(sources) },
+  });
 
-  const llmRes = await completeOrFallback(messages, () => "", {
+  const llmRes = await completeOrFallback(rendered.messages, () => "", {
     maxTokens: 1200,
-    agent: { key: "quant-methodologist", purpose: "S8 타겟코스팅 가격 증거 추출 (web evidence → price proposals)" },
+    agent: rendered.agent,
   });
 
   const proposals = llmRes.source === "llm" ? parseProposals(llmRes.text) : [];
@@ -161,7 +155,9 @@ export async function draftPriceEvidence(opts: {
     return {
       proposals: [],
       queries,
-      note: `근거가 확인된 가격 후보가 없습니다(확인 안 됨). 검색 ${sources.length}건을 검토했으나 통화·단위·출처가 명시된 가격을 찾지 못했습니다 — 수동 입력 또는 재검색하세요.`,
+      note: stageText(outputLocale, "s8", "price_evidence.note.no_verified_candidates", {
+        count: sources.length,
+      }),
       source: llmRes.source === "llm" ? "llm" : "fallback",
     };
   }

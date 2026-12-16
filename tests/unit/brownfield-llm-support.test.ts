@@ -229,7 +229,9 @@ describe("D2 — dart_corp_name 통과·프롬프트 계약·enrichSuggestions",
       [],
       [{ title: "t", url: "https://example.com/a", snippet: "s" }],
     );
-    expect(prompt).toContain('"dart_corp_name":"DART 공시에 등록된 정확한 법인명(확실할 때만, 모르면 생략)"');
+    expect(prompt).toContain(
+      '"dart_corp_name":"exact legal name in DART disclosure (only when certain, omit otherwise)"',
+    );
     expect(prompt).not.toContain("dart_corp_code");
   });
 
@@ -424,7 +426,7 @@ describe("프롬프트 무시 이력 블록 — 재제안 금지 힌트(어드�
       "../../app/web-next/app/api/brownfield/[oppId]/target-proposals/web-search/route.ts"
     );
     const prompt = buildPrompt({ name: "기회", market_scope: null }, {}, [], [], sources, ["(주)한양"]);
-    expect(prompt).toContain("이전 제안에서 무시된 후보(재제안 금지):");
+    expect(prompt).toContain("Candidates ignored in previous proposals (do not re-propose):");
     expect(prompt).toContain("- (주)한양");
   });
 
@@ -433,7 +435,7 @@ describe("프롬프트 무시 이력 블록 — 재제안 금지 힌트(어드�
       "../../app/web-next/app/api/brownfield/[oppId]/target-proposals/web-search/route.ts"
     );
     const prompt = buildPrompt({ name: "기회", market_scope: null }, {}, [], [], sources);
-    expect(prompt).not.toContain("재제안 금지");
+    expect(prompt).not.toContain("do not re-propose");
   });
 
   test("buildKnowledgePrompt도 같은 블록 계약을 공유한다", async () => {
@@ -441,9 +443,9 @@ describe("프롬프트 무시 이력 블록 — 재제안 금지 힌트(어드�
       "../../app/web-next/app/api/brownfield/[oppId]/target-proposals/web-search/route.ts"
     );
     const withHint = buildKnowledgePrompt({ name: "기회", market_scope: null }, {}, [], [], ["주식회사 한양"]);
-    expect(withHint).toContain("이전 제안에서 무시된 후보(재제안 금지):");
+    expect(withHint).toContain("Candidates ignored in previous proposals (do not re-propose):");
     expect(withHint).toContain("- 주식회사 한양");
     const without = buildKnowledgePrompt({ name: "기회", market_scope: null }, {}, [], []);
-    expect(without).not.toContain("재제안 금지");
+    expect(without).not.toContain("do not re-propose");
   });
 });

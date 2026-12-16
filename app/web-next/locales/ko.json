@@ -13211,6 +13211,98 @@
           "unconfigured": "LLM 미구성 — 결정론 폴백은 판정 제안을 만들지 않습니다. 사람이 직접 판정하세요. 외부 웹 검색은 쓰지 않습니다."
         }
       }
+    },
+    "s6": {
+      "universe": {
+        "manifest": {
+          "s3_capabilities": "S3 필요 역량 (역량 갭 레지스터)",
+          "long_list": "Long List 현황"
+        },
+        "note": {
+          "no_grounding": "제안에 필요한 S1 시장분석·S3 필요 역량 산출물이 아직 없습니다 — 먼저 S1 분석을 완료하거나 S3 역량 갭을 작성하세요.",
+          "llm_failed": "LLM 호출 실패 — 결정론 폴백으로는 근거 없는 기준을 만들지 않습니다.",
+          "parse_failed": "LLM 응답을 해석하지 못했습니다 — 다시 생성해 보세요."
+        }
+      },
+      "web_search": {
+        "fallback": {
+          "rationale": "기업 마스터(md_company) 산업명 매칭 — 결정론 제안"
+        },
+        "reason": {
+          "quota_exceeded": "웹 검색 쿼터가 초과되었습니다",
+          "unconfigured": "실시간 웹 검색이 설정되지 않았습니다"
+        },
+        "note": {
+          "synthesis_failed": "{reason} — LLM 호출도 실패해 기업 마스터 기반 결정론 제안으로 대체합니다.",
+          "knowledge_unverified": "{reason} — 실시간 검색 근거 없이 LLM 자체 지식으로 제안했습니다. 사실 여부를 반드시 별도로 검증한 뒤 등록하세요.",
+          "no_results": "웹 검색에서 근거를 찾지 못했습니다 — 기업 마스터 기반 결정론 제안으로 대체합니다.",
+          "llm_failed_fallback": "LLM 호출 실패 — 결정론 폴백으로 대체했습니다.",
+          "playwright_quota": "웹 검색 쿼터가 초과되어 Playwright headless 검색으로 근거를 확보했습니다 — 출처 URL을 반드시 확인하세요.",
+          "playwright_unconfigured": "웹 검색 API가 설정되지 않아 Playwright headless 검색으로 근거를 확보했습니다 — 출처 URL을 반드시 확인하세요."
+        },
+        "unverified_prefix": "[미검증 — LLM 자체 지식, 실시간 검색 근거 없음] "
+      }
+    },
+    "s7": {
+      "screening": {
+        "note": {
+          "all_judged": "모든 항목이 이미 판정되어 있습니다 — 사람이 저장한 판정을 유지합니다.",
+          "no_grounding": "기확보 정보와 웹 검색에서 판정 가능한 근거를 찾지 못했습니다 — 판정은 사람이 직접하세요.",
+          "no_drafts": "근거가 판정을 뒷받침하지 못해 초안을 만들 항목이 없습니다 — 판정은 사람이 직접하세요.",
+          "summary": "{total}개 미판정 항목 중 {proposed}개에 제안을 만들었습니다 (기확보 {secured} + 웹검색 {web}). 확인·수정 뒤 \"판정 저장\"으로 확정하세요.",
+          "summary_unproposed": "{total}개 미판정 항목 중 {proposed}개에 제안을 만들었습니다 (기확보 {secured} + 웹검색 {web}) — 나머지 {unproposed}건은 근거 부족으로 제안 없음, 사람이 직접 판정하세요. 확인·수정 뒤 \"판정 저장\"으로 확정하세요."
+        },
+        "evidence": {
+          "title": "위원회 추천 검토 — 판정 제안 {proposed}/{total}건",
+          "collected": "수집: {items}"
+        },
+        "verdict": {
+          "confirmed": "충족",
+          "probable": "충족(추정)",
+          "partial": "부분 충족",
+          "unfulfilled": "미충족",
+          "insufficient": "근거 부족"
+        }
+      }
+    },
+    "s8": {
+      "adoption": {
+        "manifest": {
+          "cases": "Business Case 6종(variant·시나리오·NPV/IRR)",
+          "kill_criteria": "킬크라이어리아 상태",
+          "adoption_status": "채택 현황",
+          "investment_uncertainty": "투자 불확실성(S5 시뮬레이션 산출물, 참고)",
+          "investment_summary_failed": "투자 불확실성: 요약 실패"
+        },
+        "note": {
+          "llm_proposal": "LLM 제안 — 검토한 뒤 사람이 채택합니다.",
+          "parse_failed": "LLM 응답 파싱 실패 — 결정론 RECOMMENDED를 그대로 권고했습니다.",
+          "llm_failed": "LLM 호출 실패 — 결정론 RECOMMENDED를 그대로 권고했습니다.",
+          "llm_unconfigured": "LLM 미구성 — 결정론 RECOMMENDED(market_forward 진행 1차 기준)를 권고합니다."
+        },
+        "fallback": {
+          "rationale_with_case": "결정론 폴백 — market_forward 진행 1차 기준 RECOMMENDED 케이스({case})를 권고합니다. 채택 판단은 사람이 수치를 직접 검토해 수행하세요.",
+          "rationale_no_case": "결정론 폴백 — RECOMMENDED 케이스가 없습니다 (수치 부족 또는 미생성).",
+          "already_adopted": "이미 채택됨: {modelId} (채택자 {adoptedBy})",
+          "not_adopted": "미채택",
+          "caution": "LLM 미구성 또는 실패 — '무엇이 바뀌면 뒤집히는가' 초안은 포함되지 않았습니다."
+        }
+      },
+      "ev_band": {
+        "note": {
+          "unconfigured": "LLM이 구성되지 않아 추천을 생성하지 못했습니다 — 밴드 확정은 정상 동작합니다.",
+          "draft": "AI 밴드 추천 초안 — 근거를 검증·보완한 뒤 밴드 확정하세요 (확정은 사람의 행위입니다).",
+          "failure": "AI 추천 생성 실패 — {reason} (밴드 확정은 정상 동작합니다; 초안 없음)"
+        }
+      },
+      "price_evidence": {
+        "note": {
+          "no_web_search": "웹검색이 구성되지 않았습니다(TAVILY_API_KEY 없음, DDG 비활성) — 가격을 수동으로 입력하세요.",
+          "no_results": "검색 결과가 0건입니다 — 근거 없는 가격은 생성하지 않습니다. 수동 입력 또는 다른 표현으로 재검색하세요.",
+          "llm_unconfigured": "LLM이 구성되지 않아 검색 결과에서 가격을 추출하지 못했습니다 — 검색 결과를 확인해 수동 입력하세요.",
+          "no_verified_candidates": "근거가 확인된 가격 후보가 없습니다(확인 안 됨). 검색 {count}건을 검토했으나 통화·단위·출처가 명시된 가격을 찾지 못했습니다 — 수동 입력 또는 재검색하세요."
+        }
+      }
     }
   }
 }

@@ -6197,9 +6197,11 @@ paths:
   /api/opportunities/{id}/deal-shapes:
     get:
       operationId: getOpportunityDealShapes
-      summary: Opportunity-scope deal-shape evaluation, overall viability first (ADR-0194, ADR-0195, ADR-0201; hosted at S7 target screening, brownfield only) - {verdict (unassessed|not_viable|viable), overall (the live overall not-viable row or null), live (viable shape rows only), history (both row kinds, newest first), live_token, unselected_shapes (unevaluated_shapes is a one-release alias), viable_count (feeds kill criterion #9; null when nothing is recorded, 0 for an overall not-viable row), vocabulary}.
+      summary: Opportunity-scope deal-shape evaluation, overall viability first (ADR-0194, ADR-0195, ADR-0201; hosted at S7 target screening, brownfield only) - {verdict (unassessed|not_viable|viable), overall (the live overall not-viable row or null), live (viable shape rows only), history (both row kinds, newest first), live_token, unselected_shapes (unevaluated_shapes is a one-release alias), viable_count (feeds kill criterion #9; null when nothing is recorded, 0 for an overall not-viable row), vocabulary}. ADR-0230 PR 14: accepts ?locale= (standard precedence) and overlays each row's rationale from localized_content (requested -> fallback -> source) with additive _localization metadata; reads never write.
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
       responses:
         '200':
           $ref: '#/components/responses/Ok'
@@ -7253,9 +7255,11 @@ paths:
   /api/brownfield/{oppId}/targets:
     get:
       operationId: listBrownfieldTargets
-      summary: "Long List + checklist definition + screening summaries. Each target carries eval_summary (ADR-0200 A8: per category the score, scored/total weight, judged_by_source {human, auto_rule, ai_draft} weights and unreviewed count, plus combined, complete and unreviewed_total) and eval_draft = version history and run state only ({financial?, technical?: {version_no, checked_at, stale, evidence_grade}, run_item?}); there is no provisional score because AI results are applied directly as item verdicts."
+      summary: "Long List + checklist definition + screening summaries. Each target carries eval_summary (ADR-0200 A8: per category the score, scored/total weight, judged_by_source {human, auto_rule, ai_draft} weights and unreviewed count, plus combined, complete and unreviewed_total) and eval_draft = version history and run state only ({financial?, technical?: {version_no, checked_at, stale, evidence_grade}, run_item?}); there is no provisional score because AI results are applied directly as item verdicts. ADR-0230 PR 14: accepts ?locale= (standard precedence), overlays universe definition/criteria/scope/financial_criteria from localized_content with additive universe._localization metadata and returns legacyProse {legacy, fields, language} for pre-change payloads; reads never write."
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
       responses:
         '200':
           $ref: '#/components/responses/Ok'

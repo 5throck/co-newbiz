@@ -23,7 +23,8 @@ import {
   type BusinessCaseStepExecutor,
 } from "./business-case-generator.ts";
 import type { DdTailorExecutor, TailorItemDraft } from "./dd-checklist-tailor.ts";
-import { systemMessage, promptAgent } from "./prompts.ts";
+import { systemMessage, promptAgent, renderPrompt } from "./prompts.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
 
 function llmUnavailable(): Error {
   return new Error("LLM provider is not configured (CO_NEWBIZ_LLM_PROVIDER/API_KEY/MODEL).");
@@ -39,28 +40,32 @@ const BC_AGENT_KEY: Record<BusinessCaseStep, string> = {
 };
 
 const BC_STEP_ROLE: Record<BusinessCaseStep, string> = {
-  growth_projection: "재무 분석가(financial-analyst)",
-  valuation_model: "밸류에이션 전문가(valuation-agent)",
-  distributional_valuation: "정량 방법론 전문가(quant-methodologist)",
-  scenario_risk_assessment: "정량 방법론 전문가(quant-methodologist)",
+  growth_projection: "financial analyst (financial-analyst)",
+  valuation_model: "valuation specialist (valuation-agent)",
+  distributional_valuation: "quantitative methodology specialist (quant-methodologist)",
+  scenario_risk_assessment: "quantitative methodology specialist (quant-methodologist)",
 };
 
-export function makeLlmBusinessCaseExecutor(): BusinessCaseStepExecutor {
+export function makeLlmBusinessCaseExecutor(outputLocale: Locale = defaultLocale): BusinessCaseStepExecutor {
   const base = bcDefaultExecutor();
   return async (step, ctx) => {
     const deterministic = await base(step, ctx); // persistence + computed numbers
     if (!isLlmConfigured()) throw llmUnavailable();
     try {
-      const prose = await complete(
-        [
-          systemMessage("s8.business_case_prose"),
-          {
-            role: "user",
-            content: `단계/역할: ${BC_STEP_ROLE[step]}\n시나리오: ${ctx.scenario}\n\n[확정 수치 블록]\n${deterministic}`,
-          },
-        ],
-        { temperature: 0.4, maxTokens: 800, agent: promptAgent("s8.business_case_prose", { key: BC_AGENT_KEY[step] }) },
-      );
+      const rendered = renderPrompt("s8.business_case_prose", {
+        outputLocale,
+        agentKey: BC_AGENT_KEY[step],
+        params: {
+          stepRole: BC_STEP_ROLE[step],
+          scenario: ctx.scenario,
+          deterministicBlock: deterministic,
+        },
+      });
+      const prose = await complete(rendered.messages, {
+        temperature: 0.4,
+        maxTokens: 800,
+        agent: rendered.agent,
+      });
       return prose.trim() || deterministic;
     } catch {
       // LLM 실패 시에도 사업성 분석은 결정론적 산출물로 완결된다 — 체인이 죽지 않는다.

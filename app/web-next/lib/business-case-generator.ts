@@ -914,25 +914,27 @@ export function validateEvBandInput(input: {
 }): { min: number; max: number; default?: number; rationale: string; source: string } {
   const { min, max } = input;
   const bad = (m: string) => new EvBandValidationError(m);
-  if (typeof min !== "number" || !Number.isFinite(min) || min <= 0) throw bad("min은 0보다 큰 유한한 숫자여야 합니다.");
-  if (typeof max !== "number" || !Number.isFinite(max)) throw bad("max는 유한한 숫자여야 합니다.");
-  if (min >= max) throw bad("min은 max보다 작아야 합니다.");
-  if (max > EV_BAND_MAX_SANE) throw bad(`max는 ${EV_BAND_MAX_SANE}x 이하여야 합니다 (입력 오류로 간주).`);
+  if (typeof min !== "number" || !Number.isFinite(min) || min <= 0)
+    throw bad("min must be a finite number greater than 0.");
+  if (typeof max !== "number" || !Number.isFinite(max)) throw bad("max must be a finite number.");
+  if (min >= max) throw bad("min must be less than max.");
+  if (max > EV_BAND_MAX_SANE) throw bad(`max must be at most ${EV_BAND_MAX_SANE}x (treated as an input error).`);
   // 기본 배수 (선택): absent/blank = none; present must sit inside its own band —
   // a default outside the confirmed range would contradict the band itself.
   let def: number | undefined;
   if (input.default !== undefined && input.default !== null && input.default !== "") {
     if (typeof input.default !== "number" || !Number.isFinite(input.default) || input.default <= 0)
-      throw bad("default는 0보다 큰 유한한 숫자여야 합니다.");
-    if (input.default < min || input.default > max) throw bad("default는 확정 밴드 [min, max] 안에 있어야 합니다.");
+      throw bad("default must be a finite number greater than 0.");
+    if (input.default < min || input.default > max) throw bad("default must sit inside the confirmed band [min, max].");
     def = input.default;
   }
   const rationale = typeof input.rationale === "string" ? input.rationale.trim() : "";
-  if (rationale.length < 10) throw bad("rationale은 10자 이상이어야 합니다.");
-  if (rationale.length > EV_BAND_RATIONALE_MAX) throw bad(`rationale은 ${EV_BAND_RATIONALE_MAX}자 이하여야 합니다.`);
+  if (rationale.length < 10) throw bad("rationale must be at least 10 characters.");
+  if (rationale.length > EV_BAND_RATIONALE_MAX)
+    throw bad(`rationale must be at most ${EV_BAND_RATIONALE_MAX} characters.`);
   const source = typeof input.source === "string" ? input.source.trim() : "";
-  if (source.length < 3) throw bad("source는 3자 이상이어야 합니다.");
-  if (source.length > EV_BAND_SOURCE_MAX) throw bad(`source는 ${EV_BAND_SOURCE_MAX}자 이하여야 합니다.`);
+  if (source.length < 3) throw bad("source must be at least 3 characters.");
+  if (source.length > EV_BAND_SOURCE_MAX) throw bad(`source must be at most ${EV_BAND_SOURCE_MAX} characters.`);
   return { min, max, ...(def !== undefined ? { default: def } : {}), rationale, source };
 }
 

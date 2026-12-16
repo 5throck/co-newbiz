@@ -53,7 +53,7 @@ export const CATALOG_VERSION = "1.1.0";
 export const SPEC_VERSION = "2.23.0";
 /** SSOT 원문 해시(앞 16자) — 드리프트 원인 규명용. */
 export const CATALOG_SOURCES = {
-  "promptsJson": "4908dfe08afd7097",
+  "promptsJson": "844e57aa5e051bd2",
   "flowSpecYaml": "a75ae3a0fab05f86",
   "agentRoster": "ca52ae0fb7e729ce"
 };
@@ -1036,6 +1036,78 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
     "stageId": null,
     "purpose": "Opportunity evaluation chain — PM synthesis proposal",
     "trackScope": []
+  },
+  "s6.target_proposal_web_search.web": {
+    "promptKey": "s6.target_proposal_web_search.web",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "target-longlist",
+    "stageId": "S6",
+    "purpose": "S6 대상 후보 웹검색 제안 — 실검색 근거 기반 후보 도출",
+    "trackScope": [
+      "brownfield"
+    ]
+  },
+  "s6.target_proposal_web_search.knowledge": {
+    "promptKey": "s6.target_proposal_web_search.knowledge",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "target-longlist",
+    "stageId": "S6",
+    "purpose": "S6 대상 후보 웹검색 제안 — 실검색 근거 기반 후보 도출",
+    "trackScope": [
+      "brownfield"
+    ]
+  },
+  "s7.screening_draft.screening": {
+    "promptKey": "s7.screening_draft.screening",
+    "agentKey": "brownfield-agent",
+    "activityId": "target-screening",
+    "stageId": "S7",
+    "purpose": "S7 사전 검토 판정 제안 — 기확보 정보(재무·프로파일·공시)와 웹검색 근거 기반 5단 판정",
+    "trackScope": [
+      "brownfield"
+    ]
+  },
+  "s7.screening_draft.technical": {
+    "promptKey": "s7.screening_draft.technical",
+    "agentKey": "brownfield-agent",
+    "activityId": "target-screening",
+    "stageId": "S7",
+    "purpose": "S7 사전 검토 판정 제안 — 기확보 정보(재무·프로파일·공시)와 웹검색 근거 기반 5단 판정",
+    "trackScope": [
+      "brownfield"
+    ]
+  },
+  "s7.screening_draft.technical_report": {
+    "promptKey": "s7.screening_draft.technical_report",
+    "agentKey": "brownfield-agent",
+    "activityId": "target-screening",
+    "stageId": "S7",
+    "purpose": "S7 사전 검토 판정 제안 — 기확보 정보(재무·프로파일·공시)와 웹검색 근거 기반 5단 판정",
+    "trackScope": [
+      "brownfield"
+    ]
+  },
+  "s8.ev_band_recommend.draft": {
+    "promptKey": "s8.ev_band_recommend.draft",
+    "agentKey": "valuation-agent",
+    "activityId": "valuation",
+    "stageId": "S8",
+    "purpose": "S8 브라운필드 — EV/매출 밴드 AI 추천 초안 (제안 전용, 확정은 사람)",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s8.ev_band_recommend.repair": {
+    "promptKey": "s8.ev_band_recommend.repair",
+    "agentKey": "valuation-agent",
+    "activityId": "valuation",
+    "stageId": "S8",
+    "purpose": "S8 브라운필드 — EV/매출 밴드 AI 추천 초안 (제안 전용, 확정은 사람)",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
   }
 };
 

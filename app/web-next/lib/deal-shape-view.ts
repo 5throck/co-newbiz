@@ -15,6 +15,14 @@ export interface DealShapeRow {
   evaluated_by: string;
   evaluated_at: string;
   superseded_by: string | null;
+  /** Present on GET responses: locale overlay metadata for the rationale. */
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 
 export type DealShapeVerdict = "unassessed" | "not_viable" | "viable";

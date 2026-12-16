@@ -8,7 +8,7 @@ import { defaultLocale, getLocaleEntry, isLocale, type Locale } from "../i18n/co
 import { prose, type ProseParams, type ProseRef } from "./localization/prose.ts";
 import { translateProseValue } from "./localization/server-prose.ts";
 
-export type StageNamespace = "s2" | "s3" | "s4" | "s5";
+export type StageNamespace = "s2" | "s3" | "s4" | "s5" | "s6" | "s7" | "s8";
 
 /** Catalog key under `payload.<stage>.*`. */
 export function stageCode(stage: StageNamespace, suffix: string): string {
