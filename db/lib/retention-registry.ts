@@ -207,6 +207,9 @@ export const RETENTION_EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   password_history: "credential reuse protection",
   app_user: "accounts; deactivate instead of pruning",
   retention_policy: "the policy table itself",
+  market_supporting_source: "supporting market evidence follows its industry or analysis version",
+  s1_publisher_evidence_run: "publisher evidence follows its S1 analysis",
+  s1_publisher_evidence_draft: "recorded evidence decisions follow their evidence run",
   // ADR-0230 / design 2026-12-16-llm-output-locale §7.2: per-locale narrative rows
   // are keyed polymorphically (entity_type, entity_id) with no parent FK, and follow
   // their parent entity's retention/lifecycle rather than a standalone age policy.

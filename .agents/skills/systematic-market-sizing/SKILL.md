@@ -17,8 +17,8 @@ description: >
   Use when: "market sizing", "TAM/SAM/SOM", "market matrix", "region×segment
   demand estimate", "market cross-validation against filings", "scenario
   bands for market size".
-version: 1.7.0
-last_reviewed: 2026-12-13
+version: 1.8.1
+last_reviewed: 2026-12-16
 status: active
 owner: market-intelligence-agent
 prerequisites:
@@ -44,6 +44,23 @@ relates_to:
   - skill: evidence-ledger
     type: enables
 ---
+
+## Source-based regional sizing in the S1 web service
+
+Use the optional `sourced_regional_model` body of `seed_market_analysis` when a single publication supplies the global revenue anchor, sector shares and sector forecasts, and separately scoped reports provide regional evidence. The service stores a new version and applies the standard matrix validation. The S1 Market Size tab shows the source decisions for that version. The Allocation tab shows the modeled regional inputs and their source terms.
+
+1. Record every source considered, including sources with no compatible market estimate. Select one adopted world anchor. Mark other sources comparison or excluded and record the original market definition, year and decision reason. Link any corresponding supporting source.
+2. Enter the adopted source's shares as percentages and its CAGR values as fractions. Keep grouped categories intact unless a comparable source provides a defensible split.
+3. Use like-for-like, same-year source values to calculate fixed region estimates and forecast endpoints. Enter signed source terms in USD billions with their observation years. For example, subtract China from Asia Pacific using the same publisher's definitions. Treat the derived region as provisional and record unresolved geography differences.
+4. Allocate the world remainder after fixed amounts in proportion to sourced regional base amounts. Record an explicit residual category and its signed calculation. Omit the model if the residual cannot be supported.
+5. Enter same-year regional sector shares as optional priors when a comparable source is available. Label reported or calculated inputs and record the calculation. Use the global mix as a proxy for missing inputs. Balance the initial regional cells so they sum to the source-based regional totals and the published global sector totals.
+6. Use source endpoints for relative regional growth. Normalize each sector's regional endpoints to its global forecast, then derive the cell CAGR. Treat the results as modeled regional estimates. Check that regional baseline amounts sum to the adopted global anchor and that every sector's terminal total is preserved.
+
+Before applying a proxy, audit the publisher's world, region and country landing pages and vertical tables using the `market-data-pipeline` checklist. Use qualifying published observations from the same report family before modeled allocations. Track report and source locators, missing leaves, hierarchy, overlaps, CAGR conflicts, and the count and share of nonoverlapping qualifying locations. Treat estimates from other publishers as comparisons. Label modeled amounts and distinguish evidence coverage from modeled allocation.
+
+For the OT security v20 acceptance example, keep the Canadian CAGR conflict visible rather than silently selecting a rate. Check that the APAC-ex-China calculation uses comparable APAC and China terms from the same series and does not double-count China. Record the eight nonoverlapping locations and their 66.86% coverage proxy alongside the 23 observations.
+
+The service validates input structure and arithmetic. The analyst checks report scope, observation comparability and provenance before registration. Regional models and considered-source ledgers are stored with the version. Preserve earlier versions and the active calibration reference.
 
 ## Context
 

@@ -370,3 +370,11 @@ Cross-cutting contracts added in this wave:
 - `docs/architecture/ui-spec.md` — the frontend consuming this API
 - `docs/security/security-model.md` — the threat model this access-control design defends against
 
+
+## S1 publisher-series evidence
+
+- `GET /api/market-overview/industry/{industryId}/supporting-sources` lists evidence. `POST` registers a supporting source without replacing the active external calibration reference.
+- `POST /api/market-overview/analyses/{id}/search-assist/publisher-series` inspects a publisher series and saves a version-scoped evidence snapshot. `GET` lists snapshots or reads an individual snapshot by `run_id`.
+- `POST /api/market-overview/analyses/{id}/search-assist/publisher-series/{runId}/review` records a model draft. `PATCH` records the human review decision. Automated discovery leaves existing market analysis versions unchanged.
+
+The [publisher-series design](../designs/2026-12-16-s1-publisher-series-evidence-design.md) describes coverage, publisher constraints, and the approval boundary.

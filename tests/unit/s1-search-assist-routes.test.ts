@@ -443,3 +443,242 @@ describe("POST /analyses/[id]/rerun extra_queries", () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe("TC8139 publisher series pilot", () => {
+  const origin = "https://www.marketsandmarkets.com";
+  const root = `${origin}/Market-Reports/operational-technology-ot-security-market-18524133.html`;
+  const geography = `${origin}/Market-Reports/geography/operational-technology-ot-security-market`;
+  const publicOverview =
+    "Canada OT Security Market was valued at USD 1532.4 million in 2026. Forecast horizon: 2026–2031.";
+  const canadaTable =
+    "Segment | 2026 | 2027 | 2028 | 2029 | 2030 | 2031\nTotal | 2182.4 | 2521.0 | 2938.4 | 3426.0 | 3986.9 | 4658.0";
+
+  test("reads publisher-linked country evidence and keeps competing native figures without analysis writes", async () => {
+    const analysisId = newAnalysis("global");
+    const path = `/api/market-overview/analyses/${analysisId}/search-assist/publisher-series`;
+    const savedAnalysis = db.query("SELECT * FROM market_sizing_analysis WHERE id = ?").get(analysisId);
+    const versionCount = countRows("SELECT COUNT(*) AS n FROM market_sizing_version");
+    const refsCount = countRows("SELECT COUNT(*) AS n FROM market_external_reference");
+    const fetched: string[] = [];
+    setSearchAssistDepsForTests({
+      fetch: async (url, options) => {
+        expect(options?.respectRobots).toBe(true);
+        fetched.push(url);
+        const source = {
+          ...okFetch(url, "Operational technology security market forecast horizon: 2026–2031."),
+          title: "Operational Technology (OT) Security Market Report",
+        };
+        const slug = new URL(url).pathname.split("/").at(-1)?.toLowerCase();
+        if (url === root) {
+          return {
+            ...source,
+            text: "World Operational Technology (OT) Security Market 2026–2031. USD 27.39 billion in 2026.",
+            links: [
+              { href: `${geography}/Thailand`, text: "Thailand" },
+              { href: `${geography}/thailand`, text: "Thailand alias" },
+              {
+                href: `${origin}/Market-Reports/middle-east-ot-security-market-9688084.html`,
+                text: "Different edition",
+              },
+              {
+                href: "https://other.example/Market-Reports/operational-technology-ot-security-market-18524133.html",
+                text: "External",
+              },
+            ],
+          };
+        }
+        if (slug === "canada") return { ...source, text: publicOverview, tablesText: canadaTable };
+        if (slug === "india") return { ...source, finalUrl: `${geography}/China` };
+        if (slug === "france")
+          return { ...source, text: "Forecast horizon: 2025–2030. Related releases 2026 and 2031." };
+        if (slug === "south-africa")
+          return { ...source, status: "failed" as const, reason: "robots_disallowed" as const };
+        if (slug === "thailand")
+          return { ...source, text: "Thailand OT Security Market 2026–2031. USD 438 million in 2026." };
+        return source;
+      },
+    });
+    expect((await post(path, { url: root }, viewerCookie)).status).toBe(403);
+    expect((await post(path, { url: `${origin}/Market-Reports/unrelated.html` })).status).toBe(422);
+    const res = await post(path, { url: root });
+    expect(res.status).toBe(200);
+    const data = (await jsonOf(res)).data;
+    expect(data.reference_prefill).toEqual({});
+    expect(data.publisher_series.status).toBe("partial");
+    expect(
+      data.publisher_series.pages.find((page: { url: string }) => page.url === `${geography}/Canada`),
+    ).toMatchObject({
+      status: "evidence_found",
+      overview_excerpts: [expect.stringContaining("1532.4")],
+      tables: [expect.objectContaining({ rows: [expect.stringContaining("2182.4")] })],
+    });
+    expect(data.publisher_series.pages.find((page: { url: string }) => page.url === `${geography}/India`)?.status).toBe(
+      "edition_unconfirmed",
+    );
+    expect(
+      data.publisher_series.pages.find((page: { url: string }) => page.url === `${geography}/France`)?.status,
+    ).toBe("edition_unconfirmed");
+    expect(
+      data.publisher_series.pages.find((page: { url: string }) => page.url === `${geography}/South-Africa`)?.status,
+    ).toBe("unavailable");
+    expect(fetched.filter((url) => url.toLowerCase().endsWith("/thailand"))).toHaveLength(1);
+    expect(fetched.every((url) => url === root || url.startsWith(`${geography}/`))).toBe(true);
+    expect(db.query("SELECT * FROM market_sizing_analysis WHERE id = ?").get(analysisId)).toEqual(savedAnalysis);
+    expect(countRows("SELECT COUNT(*) AS n FROM market_sizing_version")).toBe(versionCount);
+    expect(countRows("SELECT COUNT(*) AS n FROM market_external_reference")).toBe(refsCount);
+    expect(assistAudits(analysisId)).toHaveLength(1);
+    expect(assistAudits(analysisId)[0].target).not.toContain(root);
+  });
+});
+
+test("publisher evidence draft requires human approval of the exact model and preserves active reference and older version", async () => {
+  const analysisId = newAnalysis("global");
+  const id = ulid();
+  const root =
+    "https://www.marketsandmarkets.com/Market-Reports/operational-technology-ot-security-market-18524133.html";
+  const endpoint = `/api/market-overview/analyses/${analysisId}/search-assist/publisher-series`;
+  const seed = `/api/market-overview/analyses/${analysisId}/seed`;
+  const basePayload = JSON.stringify({
+    matrix: {
+      industryLabel: "OT security",
+      provenance: "llm-estimate",
+      marketGeography: "global",
+      regions: [{ code: "worldwide", label: "World", weight: 100, mix: { generation: 55, other: 45 } }],
+      segments: [
+        { code: "generation", label: "Generation" },
+        { code: "other", label: "Other" },
+      ],
+      anchor: { total: 10, sources: [] },
+      baseline2026: { worldwide: { generation: 5.5, other: 4.5 } },
+      cagrBase: { worldwide: { generation: 0.1, other: 0.1 } },
+      chainGrade: { grade: "A", statisticalHops: 0, hops: [] },
+      chainDirection: { position: "mid", relatedIndustries: [] },
+      qualitative: { opportunityFactors: [], riskFactors: [] },
+      consistency: { bottomUpCagr: 10, topDownCagr: 10, tolerance: "Test fixture" },
+      limitations: [],
+      crossValidation: [],
+    },
+  });
+  db.run(
+    "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
+    [id, analysisId, 20, basePayload, "s1asst", NOW],
+  );
+  const { appendExternalReference, resolveExternalReference } = await import(
+    "../../app/web-next/lib/market-calibration.ts"
+  );
+  const { industry_id } = db.query("SELECT industry_id FROM market_sizing_analysis WHERE id = ?").get(analysisId) as {
+    industry_id: string;
+  };
+  const active = appendExternalReference(db, {
+    industry_id,
+    source_label: "Existing active reference",
+    target_year: 2031,
+    external_cagr_pct: 10,
+    captured_from: "user",
+    created_by: "s1asst",
+    market_geography: "global",
+  });
+
+  setSearchAssistDepsForTests({
+    fetch: async (url) => ({
+      ...okFetch(url, "World OT security market was valued at USD 10 billion in 2026, forecast horizon 2026–2031."),
+      title: "Operational Technology (OT) Security Market",
+    }),
+  });
+  const first = await jsonOf(await post(endpoint, { url: root }));
+  const second = await jsonOf(await post(endpoint, { url: root }));
+  const runId = first.data.run.id;
+  expect(second.data.run.id).toBe(runId);
+  const review = `${endpoint}/${runId}/review`;
+  const latest = await jsonOf(await nextRequest(`${endpoint}?run_id=${runId}`, { headers: { cookie: analystCookie } }));
+  expect(latest.data.run.base_version_no).toBe(20);
+  expect(latest.data.drafts).toEqual([]);
+  const model = {
+    base_version_no: 20,
+    publisher_evidence_run_id: runId,
+    anchor_source_key: "world",
+    global_cagr: 0.1,
+    sources: [
+      {
+        key: "world",
+        label: "Publisher",
+        url: root,
+        disposition: "adopted",
+        scope: "Global OT security",
+        reason: "Source verified",
+        estimate_usd_b: 10,
+        estimate_year: 2026,
+      },
+    ],
+    segments: [
+      { code: "generation", label: "Generation", share_pct: 55, forecast_cagr: 0.1 },
+      { code: "other", label: "Other", share_pct: 45, forecast_cagr: 0.1 },
+    ],
+    regions: [
+      {
+        code: "north",
+        label: "North",
+        allocation: "fixed",
+        scope_countries: ["US", "CA"],
+        base_terms: [{ source_key: "world", year: 2026, usd_b: 4, operation: "add" }],
+        forecast_terms: [{ source_key: "world", year: 2031, usd_b: 5, operation: "add" }],
+        forecast_year: 2031,
+        rationale: "Published North subtotal",
+      },
+      {
+        code: "rest",
+        label: "Unallocated",
+        allocation: "relative",
+        residual: true,
+        base_terms: [{ source_key: "world", year: 2026, usd_b: 6, operation: "add" }],
+        forecast_terms: [{ source_key: "world", year: 2031, usd_b: 7, operation: "add" }],
+        forecast_year: 2031,
+        rationale: "Source complement",
+      },
+    ],
+  };
+  expect((await jsonOf(await post(seed, { sourced_regional_model: model }))).error?.code).toBe(
+    "publisher_evidence_review_required",
+  );
+
+  const draft = await jsonOf(await post(review, { sourced_regional_model: model }));
+  expect(draft.error).toBeNull();
+  expect(draft.data.draft.preview.baseline_usd_b).toBe(10);
+  expect(draft.data.draft.decision).toBeNull();
+  const draftRetry = await jsonOf(await post(review, { sourced_regional_model: model }));
+  expect(draftRetry.data.draft.id).toBe(draft.data.draft.id);
+
+  const decision = {
+    draft_id: draft.data.draft.id,
+    model_digest: draft.data.draft.model_digest,
+    decision: "approved",
+    reason: "Reviewed the linked evidence and regional scope limitations.",
+    acknowledge_evidence_limits: true,
+  };
+  const patch = (value: object) =>
+    nextRequest(review, {
+      method: "PATCH",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify(value),
+    });
+  const { isHumanOnly } = await import("../../app/web-next/lib/mcp/in-process-port.ts");
+  expect(isHumanOnly("PATCH", review, {})).toBe(true);
+  expect((await jsonOf(await patch({ ...decision, model_digest: "0".repeat(64) }))).error?.code).toBe(
+    "review_digest_mismatch",
+  );
+  expect((await jsonOf(await patch(decision))).data.draft.decision).toBe("approved");
+
+  const changed = { ...model, global_cagr: 0.12 };
+  expect((await jsonOf(await post(seed, { sourced_regional_model: changed }))).error?.code).toBe(
+    "publisher_evidence_review_required",
+  );
+  const published = await jsonOf(await post(seed, { sourced_regional_model: model }));
+  expect(published.data.version_no).toBe(21);
+  expect((await jsonOf(await post(seed, { sourced_regional_model: model }))).error?.code).toBe("stale_base_version");
+  expect(db.query("SELECT payload FROM market_sizing_version WHERE id = ?").get(id)).toEqual({ payload: basePayload });
+  const saved = db.query("SELECT payload FROM market_sizing_version WHERE id = ?").get(published.data.version_id) as {
+    payload: string;
+  };
+  expect(JSON.parse(saved.payload).matrix.publisherEvidenceReview.run_id).toBe(runId);
+  expect(resolveExternalReference(db, industry_id)).toEqual(active);
+});

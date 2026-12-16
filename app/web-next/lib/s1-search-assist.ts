@@ -33,6 +33,11 @@ import {
   type ExtractionSource,
 } from "./source-extract.ts";
 import { canonicalUrlKey, domainHintsForMarket, S1_SEARCH_BUDGET } from "./s1-query-expansion.ts";
+import {
+  inspectPublisherSeries,
+  supportsPublisherSeriesUrl,
+  type PublisherSeriesEvidence,
+} from "./s1-publisher-series.ts";
 import { localeForMarket, type MarketGeography, type SearchLocaleProfile } from "./s1-search-locale.ts";
 import type { SourceLineage } from "./s1-search-diagnostics.ts";
 import { domainsForMarket, domainsFromUrls, type SourceDomainCategory } from "./s1-source-domains.ts";
@@ -107,9 +112,13 @@ export interface SearchAssistResult {
   reference_prefill: ReferencePrefill;
   quotes: SearchAssistQuote[];
   warnings: string[];
+  publisher_series?: PublisherSeriesEvidence;
 }
 
-export type SearchAssistRequest = { mode: "url"; url: string } | { mode: "keywords"; keywords: string[] };
+export type SearchAssistRequest =
+  | { mode: "url"; url: string }
+  | { mode: "publisher_series"; url: string }
+  | { mode: "keywords"; keywords: string[] };
 
 // ── Validation helpers (shared with rerun extra_queries) ─────────────────────
 
@@ -193,10 +202,18 @@ export function validateSearchAssistBody(body: unknown): SearchAssistBodyValidat
     return { ok: false, status: 400, code: "invalid_request", message: "A JSON request body is required." };
   }
   const rec = body as Record<string, unknown>;
-  if (rec.mode === "url") {
+  if (rec.mode === "url" || rec.mode === "publisher_series") {
     const checked = validateSearchAssistUrl(rec.url);
     if (!checked.ok) return checked;
-    return { ok: true, request: { mode: "url", url: checked.url } };
+    if (rec.mode === "publisher_series" && !supportsPublisherSeriesUrl(checked.url)) {
+      return {
+        ok: false,
+        status: 422,
+        code: "unsupported_publisher_series",
+        message: "This pilot accepts the public MarketsandMarkets TC8139 report and its geography pages.",
+      };
+    }
+    return { ok: true, request: { mode: rec.mode, url: checked.url } };
   }
   if (rec.mode === "keywords") {
     const checked = validateSearchKeywords(rec.keywords, { allowEmpty: false, code: "invalid_keywords" });
@@ -207,7 +224,7 @@ export function validateSearchAssistBody(body: unknown): SearchAssistBodyValidat
     ok: false,
     status: 400,
     code: "invalid_request",
-    message: 'mode must be "url" or "keywords".',
+    message: 'mode must be "url", "keywords" or "publisher_series".',
   };
 }
 
@@ -257,13 +274,13 @@ export function summarizeQueriesForAudit(queries: string[]): { count: number; ha
 }
 
 export function summarizeSearchAssistForAudit(request: SearchAssistRequest): {
-  mode: "url" | "keywords";
+  mode: SearchAssistRequest["mode"];
   count: number;
   hash: string;
 } {
-  if (request.mode === "url") {
+  if (request.mode !== "keywords") {
     const hash = createHash("sha256").update(request.url).digest("hex").slice(0, 12);
-    return { mode: "url", count: 1, hash };
+    return { mode: request.mode, count: 1, hash };
   }
   const summary = summarizeQueriesForAudit(request.keywords);
   return { mode: "keywords", count: summary.count, hash: summary.hash };
@@ -1209,6 +1226,16 @@ export async function runSearchAssist(
   const deps = testDepsOverride ?? {};
   const warnings: string[] = [];
   try {
+    if (request.mode === "publisher_series") {
+      const publisher_series = await inspectPublisherSeries(request.url, {
+        fetch: (url, remainingMs) => fetchUrlSafe(url, deps, true, remainingMs),
+        now: deps.now,
+      });
+      return {
+        status: 200,
+        data: { publisher_series, candidates: [], reference_prefill: {}, quotes: [], warnings: [] },
+      };
+    }
     const data =
       request.mode === "url"
         ? await runUrlMode(request.url, ctx, deps, warnings)

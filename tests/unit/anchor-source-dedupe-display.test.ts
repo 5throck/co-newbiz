@@ -286,3 +286,98 @@ describe("SizingSizeTab — 저장된 v12형 페이로드 렌더", () => {
     expect(html).toContain("외부 참조 일치");
   });
 });
+
+test("SizingSizeTab shows every reviewed source in one table before the adopted anchor", () => {
+  const sourceDecisions = [
+    { key: "anchor", label: "Active publication", disposition: "adopted", estimate_usd_b: 19.9, estimate_year: 2026 },
+    { key: "candidate", label: "Regional comparison", disposition: "comparison" },
+    { key: "rejected", label: "Narrow report", disposition: "excluded" },
+  ].map((source) => ({
+    ...source,
+    url: `https://example.com/${source.key}`,
+    scope: "Reported scope",
+    reason: "Scope decision",
+  }));
+  const matrix = {
+    anchor: {
+      sources: [{ label: "Active publication", estimate: 19.9, status: "consensus", note: "Adopted" }],
+      total: 19.9,
+      sourceDecisions,
+    },
+  };
+  const html = renderToStaticMarkup(
+    createElement(
+      NextIntlClientProvider,
+      { locale: "ko", messages: ko, now: new Date(), timeZone: "Asia/Seoul" },
+      createElement(SizingSizeTab, { ctx: { tab: "size", matrix } }),
+    ),
+  );
+  expect(html).toContain("시장 규모 데이터 소스");
+  expect(html).toContain("검토한 출처 3건");
+  expect(html).toContain("채택한 기준 출처");
+  expect(html).toContain("비교 또는 모형 입력");
+  expect(html).toContain("제외");
+  expect(html).toContain("Scope decision");
+  expect(html).toContain("Regional comparison");
+  expect(html).toContain("Narrow report");
+  expect(html.indexOf("Narrow report")).toBeLessThan(html.indexOf("채택한 세계 시장 기준값"));
+});
+
+test("S1 geography evidence distinguishes publisher estimates, source conflicts, and model values", async () => {
+  const { SizingGeographicEvidence } = (await import(
+    `${WEB}/components/stages/market/SizingGeographicEvidence.tsx`
+  )) as { SizingGeographicEvidence: unknown };
+  const observation = {
+    id: "canada_overview",
+    source_key: "canada",
+    geography: "Canada",
+    market_scope: "Canada overview",
+    basis: "reported",
+    base_year: 2026,
+    base_usd_b: 1.5324,
+    forecast_year: 2031,
+    forecast_usd_b: 3.1521,
+    reported_cagr: 0.155,
+    cagr_period_start: 2026,
+    cagr_period_end: 2031,
+    conflict_group: "canada_totals",
+  };
+  const matrix = {
+    sourcedRegionalModel: {
+      normalization_year: 2031,
+      sources: [{ key: "canada", label: "Publisher Canada page", url: "https://example.com/canada" }],
+      geographic_observations: [
+        observation,
+        { ...observation, id: "canada_vertical", market_scope: "Canada vertical table", base_usd_b: 2.1824 },
+        {
+          ...observation,
+          id: "china_comparison",
+          geography: "China",
+          basis: "calculated",
+          conflict_group: undefined,
+          model_region_code: "china",
+          note: "Paired source values.",
+        },
+      ],
+    },
+    baseline2026: { china: { generation: 2 } },
+    cagrBase: { china: { generation: 0.1 } },
+  };
+  const html = renderToStaticMarkup(
+    createElement(
+      NextIntlClientProvider,
+      { locale: "ko", messages: ko, now: new Date(), timeZone: "Asia/Seoul" },
+      createElement(SizingGeographicEvidence, { matrix }),
+    ),
+  );
+  expect(html).toContain("Canada overview");
+  expect(html).toContain("Canada vertical table");
+  expect(html).toContain("$1.5324B");
+  expect(html).toContain("$2.1824B");
+  expect(html.match(/상충 수치 묶음 1/g)?.length).toBe(2);
+  expect(html).toContain('href="https://example.com/canada"');
+  expect(html).toContain("공표 CAGR(2026~2031년) 15.50%");
+  expect(html).toContain("종점에서 계산한 CAGR(2026~2031년)");
+  expect(html).toContain("공표 자료에서 계산");
+  expect(html).toContain("모델 CAGR(2026~2031년) 10.00%");
+});

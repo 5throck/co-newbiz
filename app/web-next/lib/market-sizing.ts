@@ -11,6 +11,8 @@ import { hasGroundedEqualShare, type PriorRegionCode, type RegionPrior } from ".
 import type { MarketGeography } from "./market-pinning.ts";
 import type { KoreaEvidenceType, SectionScope } from "./section-scope.ts";
 import { formatPct, pctPoints } from "./format.ts";
+import type { MarketSourceDecision, SourcedRegionalModel } from "./market-sourced-regional-model.ts";
+import type { CorrectionScope } from "./sizing-correction.ts";
 import type { SegmentAxis } from "./segment-axis.ts";
 import type { SourceLineage } from "./s1-citation-extract.ts";
 
@@ -658,6 +660,7 @@ export interface SizingMatrix {
   anchor: {
     sources: AnchorSource[];
     total: number;
+    sourceDecisions?: MarketSourceDecision[];
     /** 서로 다른 **검증된** 출처 수 (선택, 추가형) — design 2026-12-11-
      *  anchor-source-dedup 개정 2026-12-14 §3 / DEC-20261214-08. URL 정체성
      *  기준의 고유 개수이며, 모델 기억(evidenceClass: recollection)은 세지
@@ -674,6 +677,16 @@ export interface SizingMatrix {
     regionPrior?: RegionPrior;
   };
 
+  sourcedRegionalModel?: SourcedRegionalModel;
+  publisherEvidenceReview?: {
+    run_id: string;
+    evidence_digest: string;
+    draft_id: string;
+    model_digest: string;
+    decision_by: string;
+    decision_at: string;
+  };
+  scope?: CorrectionScope;
   regions: MatrixRegion[];
   baseline2026: Record<string, Record<string, number>>; // $B
   cagrBase: Record<string, Record<string, number>>; // fraction
