@@ -39,9 +39,21 @@ beforeAll(async () => {
   process.env.CO_NEWBIZ_LLM_API_KEY = "";
   process.env.CO_NEWBIZ_LLM_BASE_URL = "";
   process.env.CO_NEWBIZ_LLM_MODEL = "";
-  await createUser(db, { userId: "reco2-a", role: "analyst", password: "pw-reco2-a-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "reco2-a",
+    role: "analyst",
+    password: "pw-reco2-a-12345",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "reco2-a", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "reco2-view", role: "viewer", password: "pw-reco2-view-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "reco2-view",
+    role: "viewer",
+    password: "pw-reco2-view-12345",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "reco2-view", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   cookie = await loginCookie("reco2-a", "pw-reco2-a-12345");
@@ -55,8 +67,10 @@ beforeAll(async () => {
   projectId = ulid();
   db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [projectId, "NP-RECO-T", NOW]);
   // 프로젝트 표면은 멤버십 게이팅(FR-SEC-03) — analyst를 멤버로 등록
-  db.run("INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
-    [projectId, "reco2-a", "member", "test", NOW, "stage llm reco test"]);
+  db.run(
+    "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
+    [projectId, "reco2-a", "member", "test", NOW, "stage llm reco test"],
+  );
 });
 
 afterAll(() => {
@@ -66,22 +80,37 @@ afterAll(() => {
 
 describe("POST /api/opportunities/[id]/gate-brief", () => {
   test("401 without a session", async () => {
-    const res = await nextRequest(`/api/opportunities/${oppId}/gate-brief`, { method: "POST", body: JSON.stringify({ gate: "screening" }) });
+    const res = await nextRequest(`/api/opportunities/${oppId}/gate-brief`, {
+      method: "POST",
+      body: JSON.stringify({ gate: "screening" }),
+    });
     expect(res.status).toBe(401);
   });
 
   test("403 for the viewer role", async () => {
-    const res = await nextRequest(`/api/opportunities/${oppId}/gate-brief`, { method: "POST", body: JSON.stringify({ gate: "screening" }), headers: { cookie: viewerCookie } });
+    const res = await nextRequest(`/api/opportunities/${oppId}/gate-brief`, {
+      method: "POST",
+      body: JSON.stringify({ gate: "screening" }),
+      headers: { cookie: viewerCookie },
+    });
     expect(res.status).toBe(403);
   });
 
   test("400 for a non-opportunity gate", async () => {
-    const res = await nextRequest(`/api/opportunities/${oppId}/gate-brief`, { method: "POST", body: JSON.stringify({ gate: "fs" }), headers: { cookie } });
+    const res = await nextRequest(`/api/opportunities/${oppId}/gate-brief`, {
+      method: "POST",
+      body: JSON.stringify({ gate: "fs" }),
+      headers: { cookie },
+    });
     expect(res.status).toBe(400);
   });
 
   test("synthesis fallback — screening recommendation derives from the published criteria", async () => {
-    const res = await nextRequest(`/api/opportunities/${oppId}/gate-brief`, { method: "POST", body: JSON.stringify({ gate: "screening" }), headers: { cookie } });
+    const res = await nextRequest(`/api/opportunities/${oppId}/gate-brief`, {
+      method: "POST",
+      body: JSON.stringify({ gate: "screening" }),
+      headers: { cookie },
+    });
     expect(res.status).toBe(200);
     const { data } = await res.json();
     expect(data.source).toBe("synthesis");
@@ -93,12 +122,20 @@ describe("POST /api/opportunities/[id]/gate-brief", () => {
 
 describe("POST /api/projects/[id]/gate-brief", () => {
   test("400 for a non-project gate", async () => {
-    const res = await nextRequest(`/api/projects/${projectId}/gate-brief`, { method: "POST", body: JSON.stringify({ gate: "screening" }), headers: { cookie } });
+    const res = await nextRequest(`/api/projects/${projectId}/gate-brief`, {
+      method: "POST",
+      body: JSON.stringify({ gate: "screening" }),
+      headers: { cookie },
+    });
     expect(res.status).toBe(400);
   });
 
   test("synthesis fallback — project gates never fabricate a verdict", async () => {
-    const res = await nextRequest(`/api/projects/${projectId}/gate-brief`, { method: "POST", body: JSON.stringify({ gate: "entity_ic" }), headers: { cookie } });
+    const res = await nextRequest(`/api/projects/${projectId}/gate-brief`, {
+      method: "POST",
+      body: JSON.stringify({ gate: "entity_ic" }),
+      headers: { cookie },
+    });
     expect(res.status).toBe(200);
     const { data } = await res.json();
     expect(data.source).toBe("synthesis");
@@ -109,7 +146,11 @@ describe("POST /api/projects/[id]/gate-brief", () => {
 
 describe("POST /api/greenfield/[oppId]/recommendation", () => {
   test("synthesis fallback — no fabricated investment items", async () => {
-    const res = await nextRequest(`/api/greenfield/${oppId}/recommendation`, { method: "POST", body: JSON.stringify({}), headers: { cookie } });
+    const res = await nextRequest(`/api/greenfield/${oppId}/recommendation`, {
+      method: "POST",
+      body: JSON.stringify({}),
+      headers: { cookie },
+    });
     expect(res.status).toBe(200);
     const { data } = await res.json();
     expect(data.source).toBe("synthesis");
@@ -120,19 +161,27 @@ describe("POST /api/greenfield/[oppId]/recommendation", () => {
 
 describe("POST /api/projects/[id]/deal-structure-recommendation", () => {
   test("synthesis fallback — vehicle null, honest cautions", async () => {
-    const res = await nextRequest(`/api/projects/${projectId}/deal-structure-recommendation`, { method: "POST", body: JSON.stringify({}), headers: { cookie } });
+    const res = await nextRequest(`/api/projects/${projectId}/deal-structure-recommendation`, {
+      method: "POST",
+      body: JSON.stringify({}),
+      headers: { cookie },
+    });
     expect(res.status).toBe(200);
     const { data } = await res.json();
     expect(data.source).toBe("synthesis");
     expect(data.recommendation.vehicle).toBeNull();
-    expect(data.recommendation.four_axis.tax_structure_note).toContain("검증 필요");
+    expect(data.recommendation.four_axis.tax_structure_note).toContain("[[needs_verification]]");
     expect(data.manifest).toContain("S8 채택 BC 요약");
   });
 });
 
 describe("POST /api/projects/[id]/monitoring-brief", () => {
   test("synthesis fallback — transition suggestion null", async () => {
-    const res = await nextRequest(`/api/projects/${projectId}/monitoring-brief`, { method: "POST", body: JSON.stringify({}), headers: { cookie } });
+    const res = await nextRequest(`/api/projects/${projectId}/monitoring-brief`, {
+      method: "POST",
+      body: JSON.stringify({}),
+      headers: { cookie },
+    });
     expect(res.status).toBe(200);
     const { data } = await res.json();
     expect(data.source).toBe("synthesis");
@@ -143,15 +192,25 @@ describe("POST /api/projects/[id]/monitoring-brief", () => {
 
 describe("POST /api/projects/[id]/business-case/adoption-recommendation", () => {
   test("404 without cases", async () => {
-    const res = await nextRequest(`/api/projects/${projectId}/business-case/adoption-recommendation`, { method: "POST", body: JSON.stringify({}), headers: { cookie } });
+    const res = await nextRequest(`/api/projects/${projectId}/business-case/adoption-recommendation`, {
+      method: "POST",
+      body: JSON.stringify({}),
+      headers: { cookie },
+    });
     expect(res.status).toBe(404);
   });
 
   test("synthesis fallback echoes the deterministic RECOMMENDED (or none)", async () => {
     const modelId = ulid();
-    db.run("INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at, variant) VALUES (?,?,?,?,?,?,?,?)",
-      [modelId, projectId, "valuation", "기본 시나리오", 5, "t", NOW, "market_forward"]);
-    const res = await nextRequest(`/api/projects/${projectId}/business-case/adoption-recommendation`, { method: "POST", body: JSON.stringify({}), headers: { cookie } });
+    db.run(
+      "INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at, variant) VALUES (?,?,?,?,?,?,?,?)",
+      [modelId, projectId, "valuation", "기본 시나리오", 5, "t", NOW, "market_forward"],
+    );
+    const res = await nextRequest(`/api/projects/${projectId}/business-case/adoption-recommendation`, {
+      method: "POST",
+      body: JSON.stringify({}),
+      headers: { cookie },
+    });
     expect(res.status).toBe(200);
     const { data } = await res.json();
     expect(data.source).toBe("synthesis");
@@ -161,7 +220,11 @@ describe("POST /api/projects/[id]/business-case/adoption-recommendation", () => 
 
 describe("POST /api/opportunities/[id]/attractiveness-recommendation", () => {
   test("synthesis fallback — no fabricated score", async () => {
-    const res = await nextRequest(`/api/opportunities/${oppId}/attractiveness-recommendation`, { method: "POST", body: JSON.stringify({}), headers: { cookie } });
+    const res = await nextRequest(`/api/opportunities/${oppId}/attractiveness-recommendation`, {
+      method: "POST",
+      body: JSON.stringify({}),
+      headers: { cookie },
+    });
     expect(res.status).toBe(200);
     const { data } = await res.json();
     expect(data.source).toBe("synthesis");
@@ -171,7 +234,9 @@ describe("POST /api/opportunities/[id]/attractiveness-recommendation", () => {
 
   test("generations land in the audit trail with their source", () => {
     const row = db
-      .query("SELECT target FROM audit_log WHERE action = 'attractiveness_recommendation.generate' ORDER BY rowid DESC LIMIT 1")
+      .query(
+        "SELECT target FROM audit_log WHERE action = 'attractiveness_recommendation.generate' ORDER BY rowid DESC LIMIT 1",
+      )
       .get() as { target: string } | undefined;
     expect(row?.target).toBe(`${oppId}:synthesis`);
   });

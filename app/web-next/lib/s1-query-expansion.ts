@@ -3,6 +3,8 @@
 // Pure module: no IO, no DB, no LLM imports. Domain registry data is injected structurally so the
 // Phase 2 registry module (WP3) can pass its SourceDomainRegistry without a circular dependency.
 import { stripDisplayTags } from "./industry-name-en.ts";
+import { renderPrompt } from "./prompts.ts";
+import { defaultLocale } from "../i18n/config.ts";
 import {
   localeForMarket,
   normalizeCountryIso,
@@ -635,40 +637,41 @@ export function validateExpandedQueries(raw: unknown, limit = 4, existingQueries
   return out;
 }
 
-/** Prompt for the single LLM query-expansion call (round >= 2). Query strings only; no numbers/years. */
-export function buildExpansionPrompt(input: QueryExpansionInput): string {
+/** Data/flags for the query-expansion user template (`s1.search_query_expand`). */
+export function buildExpansionPromptParams(input: QueryExpansionInput): Record<string, string | number | boolean> {
   const { ctx } = input;
   const locale = localeForMarket(ctx);
   const n = chooseIndustryTerm(ctx, locale.queryLanguage);
   const aliases = (ctx.aliases ?? []).map(clean).filter(Boolean).slice(0, 6);
   const y = baseYearOf(ctx);
   const fb = input.feedback;
-  const lines: string[] = [
-    "당신은 산업 리서치 검색어 확장 보조입니다. 검색 엔진에 입력할 검색어/구문만 생성합니다.",
-    "숫자·금액·비율·수치는 절대 쓰지 마라. 연도도 쓰지 마라(파이프라인이 추가한다). 검색 키워드/구문만 생성하라.",
-    '출력은 반드시 JSON 하나만: {"queries":["..."]} 형식이며 최대 4개입니다.',
-    "",
-    `[시장] ${ctx.marketGeography === "global" ? "해외(global)" : "국내(domestic)"}`,
-    `[국가] ${ctx.countryIso ?? (ctx.marketGeography === "domestic" ? "KR" : "US")}`,
-    `[단계] ${input.step} / [라운드] ${input.round}`,
-    `[산업명] ${n}`,
-    ...(aliases.length ? [`[동의어] ${aliases.join(", ")}`] : []),
-    ...(ctx.ksicCode ? [`[KSIC] ${ctx.ksicCode}`] : []),
-    `[기준연도(파이프라인 전용, 출력에 쓰지 말 것)] ${y}`,
-    `[질의 언어] ${locale.queryLanguage === "ko" ? "한국어 검색어만" : "English search phrases only — no Korean characters"}`,
-  ];
-  if (fb) {
-    lines.push(
-      `[1차 결과 요약] 검증 통과 ${fb.zeroGrounded ? "없음" : "있음"}; 누락 필드: ${
-        fb.missingFields.length ? fb.missingFields.join(", ") : "없음"
-      }; 스킵 사유: ${fb.skipReasons.length ? fb.skipReasons.join(", ") : "없음"}`,
-    );
-  }
-  lines.push(
-    "",
-    "규칙: 숫자 토큰(연도 포함)을 쓰지 마십시오. 기관명·도메인을 지어내지 마십시오. 리서치 리포트·보고서·통계를 찾는 구체적 검색어를 생성하십시오.",
-  );
-  return lines.join("\n");
+  return {
+    marketGeography: ctx.marketGeography,
+    countryCode: ctx.countryIso ?? (ctx.marketGeography === "domestic" ? "KR" : "US"),
+    step: input.step,
+    round: input.round,
+    industry: n,
+    hasAliases: aliases.length > 0,
+    aliases: aliases.join(", "),
+    hasKsic: typeof ctx.ksicCode === "string" && ctx.ksicCode.trim() !== "",
+    ksicCode: ctx.ksicCode ?? "",
+    baseYear: y,
+    queryLanguageKo: locale.queryLanguage === "ko",
+    queryLanguageEn: locale.queryLanguage === "en",
+    hasFeedback: fb !== undefined,
+    groundedSummary: fb ? (fb.zeroGrounded ? "none" : "yes") : "",
+    missingFields: fb ? (fb.missingFields.length ? fb.missingFields.join(", ") : "none") : "",
+    skipReasons: fb ? (fb.skipReasons.length ? fb.skipReasons.join(", ") : "none") : "",
+  };
+}
+
+/** Prompt for the single LLM query-expansion call (round >= 2). Query strings only; no numbers/years. */
+export function buildExpansionPrompt(input: QueryExpansionInput, outputLocale: string = defaultLocale): string {
+  const rendered = renderPrompt("s1.search_query_expand", {
+    params: buildExpansionPromptParams(input),
+    outputLocale,
+  });
+  return rendered.messages.find((m) => m.role === "user")?.content ?? "";
 }
 
 const TRACKING_PARAMS = new Set(["gclid", "fbclid", "ref", "igshid", "yclid", "msclkid", "mc_cid", "mc_eid", "_gl"]);

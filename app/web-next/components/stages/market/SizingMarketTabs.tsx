@@ -15,6 +15,7 @@ import type { SizingReportState } from "./useSizingReport.ts";
 import { useState, useEffect } from "react";
 import { formatUsdBOrNa, isSyntheticSizing, SYNTHETIC_BADGE_TEXT } from "../../../lib/synthetic-value.ts";
 import { useTranslations } from "next-intl";
+import { proseT, renderProseList, renderProseValue } from "../../../lib/localization/prose.ts";
 import { StoredCagrValue } from "./StoredCagrValue.tsx";
 import { SectionScopeBadge } from "./PinningViews.tsx";
 
@@ -168,6 +169,7 @@ export function SizingOverviewTab({ ctx }: { ctx: SizingReportState }) {
 export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingMarketTabs");
   const tc = useTranslations("common");
+  const tp = useTranslations();
   const { tab, matrix, canCurate, analysisId } = ctx;
   // design 2026-10-11 Amendment 2026-12-11 — notes cells use the cell-reason-toggle
   // reveal (LonglistTable convention: one expanded cell at a time, keyed by player name).
@@ -192,7 +194,9 @@ export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {
               <h4 className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-4 mb-1">
                 {tc("competitiveStructure")}
               </h4>
-              <p className="mb-1 text-[length:var(--fs-body)]">{matrix.competitive.structure}</p>
+              <p className="mb-1 text-[length:var(--fs-body)]">
+                {renderProseValue(matrix.competitive.structure, proseT(tp))}
+              </p>
               {matrix.competitive.players.length > 0 &&
                 (() => {
                   const players = matrix.competitive.players;
@@ -307,7 +311,7 @@ export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {
                                     aria-expanded={expandedNoteKey === pl.name}
                                     onClick={() => setExpandedNoteKey(expandedNoteKey === pl.name ? null : pl.name)}
                                   >
-                                    {pl.note}
+                                    {renderProseValue(pl.note, proseT(tp))}
                                   </button>
                                 ) : (
                                   "—"
@@ -340,6 +344,7 @@ export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {
 export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingMarketTabs");
   const tc = useTranslations("common");
+  const tp = useTranslations();
   const { tab, matrix } = ctx;
   // 3소스 규칙 (design 2026-12-11-anchor-source-dedup 개정 2026-12-14 §3) —
   // 저장된 distinctVerified로만 말한다. 필드가 없는 옛 페이로드는 옛 문구로
@@ -428,10 +433,12 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {
                     )}
                     {s.methodology && (
                       <span className="block pl-4 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                        {t("measurementMethodology")} {s.methodology}
+                        {t("measurementMethodology")} {renderProseValue(s.methodology ?? "", proseT(tp))}
                       </span>
                     )}
-                    <span className="block pl-4 text-[length:var(--fs-caption)]">{s.note}</span>
+                    <span className="block pl-4 text-[length:var(--fs-caption)]">
+                      {renderProseList(s.note, proseT(tp), " — ")}
+                    </span>
                   </li>
                 ))}
               </ul>

@@ -1884,6 +1884,12 @@
       "en": "English",
       "ko": "한국어"
     },
+    "localeFallback": {
+      "regionLabel": "Translation status",
+      "fallback": "Shown in {served} — {requested} not available yet",
+      "machineTranslated": "Machine-translated",
+      "stale": "Out of date — source changed"
+    },
     "logout": "Sign out",
     "low": "Low",
     "manage": "Manage",
@@ -2213,6 +2219,11 @@
       "blockedHint": "Complete the remaining requirements of this stage to move on.",
       "checking": "Checking this stage's completion requirements.",
       "missingUnknown": "The remaining requirements could not be determined. Check this stage's deliverables."
+    },
+    "markers": {
+      "needs_verification": "Needs verification",
+      "estimate_needs_verification": "Estimate — needs verification",
+      "insufficient_evidence": "Insufficient evidence"
     }
   },
   "components": {
@@ -4022,6 +4033,9 @@
       "entry_market_derivation_stale": "The entry-market derivation has not been reconfirmed since the S1 baseline changed. Reconfirm the entry-market derivation before creating a new business case.",
       "invalid_locale": "Unsupported locale.",
       "invalid_locale_pair": "Invalid locale pair — choose two distinct supported locales.",
+      "invalid_entity_type": "Unsupported entity type for localization.",
+      "invalid_fields": "fields must match a source field path of this entity.",
+      "localization_source_missing": "No source localized_content rows exist for this entity — source rows are required first.",
       "empty_override_template": "The template override cannot be empty.",
       "hangul_override_blocked": "A Hangul override cannot be applied to the repository — remove the Hangul from the override."
     },
@@ -7274,7 +7288,8 @@
         "verdictProbable": "Met (presumed)",
         "verdictUnfulfilled": "Not met",
         "whenDoneTheUnjudgedCells": "(when done, the unjudged cells in this table fill in and the committee is convened automatically; this can take tens of seconds)",
-        "zeroCandidatesPassedTheScreening": "Zero candidates passed the knock-out screening — review whether the kill criteria (no viable entry target) apply."
+        "zeroCandidatesPassedTheScreening": "Zero candidates passed the knock-out screening — review whether the kill criteria (no viable entry target) apply.",
+        "verdictPending": "Not yet judged"
       },
       "directionCard": {
         "title": "Evaluation target direction",
@@ -12290,6 +12305,272 @@
       "scope_changed": "Scope changed",
       "mirror_mismatch": "Entry-market mirror mismatch",
       "pin_missing": "Opportunity S1 pin missing"
+    }
+  },
+  "payload": {
+    "s1": {
+      "summary": {
+        "fallback": "{industry} — {title}: written according to the methodology procedure."
+      },
+      "segment_axis": {
+        "source": " Segment axis: source-adopted — {label}{year} excerpt {excerptIndex}",
+        "research": " Segment axis: research-based — {count} source(s) ({names})",
+        "research_no_source": " Segment axis: research-based — no named source (model industry knowledge)",
+        "generic": " Segment axis: generic default — no basis recorded"
+      },
+      "step2": {
+        "pinned_suffix": " Single-source pin: {label} (source {originalSize}$B @{rawYear}{cagr}) → 2026 anchor ${anchorTotal}B.",
+        "single_source_suffix": " Effectively single source — not a cross-check"
+      },
+      "tolerance": {
+        "same_source": "Single same-source input · internal consistency check only (not independent verification)",
+        "unverified_extract": "Web-excerpt value · not yet checked against the original · internal consistency check only (not independent verification)",
+        "llm_prior": "LLM-knowledge estimate · not yet checked against the original · internal consistency check only (not independent verification)",
+        "not_entered_reference": "Top-down consensus not entered — record an external reference in the calibration loop and it becomes the consensus on rerun. Internal consistency check only (not independent verification).",
+        "not_entered_primary": "Top-down consensus not entered — the primary source provided neither a CAGR nor two-point data (not filled from another source).",
+        "domestic_plain": "Domestic simplification — national CAGR basis",
+        "domestic_non_independent": "Domestic simplification — national CAGR basis (non_independent: derived from the same source's national CAGR — not a convergence badge)"
+      },
+      "external_forecast": {
+        "note": {
+          "recorded_reference": "Forecast from the recorded reference adopted as primary — same source",
+          "primary_source": "Forecast published by the primary source ({label}) — same source",
+          "web_extract": "Primary-source web-excerpt forecast — same source, not yet checked against the original",
+          "fallback": "External forecast — source check required"
+        },
+        "gap_analysis_fallback": "Gap-factor analysis not generated — manual input required"
+      },
+      "degeneracy": {
+        "group": " {count} regions share identical values (degenerate): {regions} — [[needs_verification]]",
+        "fallback": " Fallback-value regions: {regions} — [[needs_verification]]"
+      },
+      "pending": {
+        "ksic_unresolved": "KSIC code confirmation required (set it in the market-analysis industry editor)",
+        "hops": "Confirm the statistical hop count of value-chain links (chain grade calculation)",
+        "step2": {
+          "source_definition": "Confirm the primary source's original definition and scope",
+          "dropped_candidates": "Review dropped candidates (rerun after supplementing sources)"
+        },
+        "step3": {
+          "weight_validation": "Validate weights against adjacent public-disclosure market proxies",
+          "mix_basis": "Record the basis for segment-mix adjustments",
+          "region_prior_conflict": "Region-prior conflict — human judgement required"
+        },
+        "step4": {
+          "cagr_basis": "Enter a source basis for each cell CAGR",
+          "band_override_reask": "Band override re-proposal required ({count} item(s))",
+          "degradation_check": "Review the degradation record ({code})",
+          "degenerate_fallback_values": "Enter actual values for degenerate/fallback regions ({regions})"
+        },
+        "consensus": {
+          "external_forecast_definition": "Check whether the external forecast's original text matches the market definition",
+          "reference_recheck": "Periodically re-check the consensus original source",
+          "web_extract_source": "Confirm the consensus original source (web-search excerpt basis)",
+          "cagr_source": "Confirm the original source of the consensus CAGR",
+          "record_reference": "Record a top-down consensus CAGR as an external reference in the calibration loop"
+        },
+        "step5": {
+          "primary_cagr_source": "Confirm the primary source's growth-rate original text",
+          "primary_forecast": "Supplement the primary source's forecast"
+        },
+        "step5b": {
+          "primary_forecast_source": "Confirm the primary source's forecast original text"
+        },
+        "step5c": {
+          "driver_review": "Review and accept driver proposals — accepted drivers constrain the next rerun"
+        },
+        "step6": {
+          "filing_check": "Check each claim against the actual annual and interim report original text"
+        }
+      },
+      "limitations": {
+        "anchor_unset": "Base market size not confirmed (waiting for manual step-2 input)",
+        "llm_estimate": "Allocation and CAGR are LLM estimates — not yet checked against sources",
+        "region_prior_none": "The region allocation was not checked against an external benchmark — no anchor source provided a region split that passed eligibility",
+        "region_prior_conflict": "Region priors disagree by {gap} between sources — one source was adopted and human judgement is required"
+      },
+      "changelog": {
+        "first": "Initial analysis (8-step LLM pipeline — estimates, before analyst confirmation)",
+        "rerun": "v{versionNo} — LLM quantitative matrix regenerated (all 8 steps)",
+        "seed": "v{versionNo} — S1 agent-research matrix seed registered",
+        "competitive": "v{versionNo} — competitive structure entered manually (concentration summary and key players)"
+      },
+      "confidence_basis": {
+        "no_chain": "no_chain_recorded: no proxy chain recorded for the industry; provenance {provenance} is not direct data -> grade {grade} (unknown caps at Amber, never Green){synthesized}",
+        "direct_data": "proxy-chain no proxy chain (direct data) -> hop grade {hopGrade}; provenance {provenance} -> cap {cap}{synthesized}",
+        "engineering_only": "proxy-chain {chainHops} engineering hop(s), no statistical hop -> hop grade {hopGrade}; provenance {provenance} -> cap {cap}{synthesized}",
+        "statistical": "proxy-chain {chainHops} hop(s), {statisticalHops} statistical, min r2 {minR2} -> hop grade {hopGrade}; provenance {provenance} -> cap {cap}{synthesized}",
+        "synthesized_suffix": " (deterministic synthesis, not a real estimate)"
+      },
+      "warning": {
+        "cagr_single_year_period": "{label}: CAGR {droppedCagrPct}% covers only {fromYear}-{toYear} (one year); not used as a stated multi-year CAGR",
+        "forecast_source_mismatch": "{reason} — {detail} (extracted label={label}, url={url})",
+        "forecast_incoherent": "{detail}",
+        "horizon_mismatch": "primary horizon {primaryHorizonYears}y ≠ bottom-up period {ourHorizonYears}y — no cagrGapPct",
+        "fallback_forecast_incoherent": "forecast incoherent with primary source ({label})",
+        "cagr_range_sourced": "{region}/{segment}: sourced external CAGR {value} outside [0, 0.25]",
+        "scope_unrecorded_competitive": "competitive scope {declared} ≠ market geography {geography}",
+        "korea_presence_unverified": "{name}: Korean presence not evidenced (koreaEvidenceType={type}, koreaPresence={presence})",
+        "global_competitor_unverified": "{name}: Korean-only player shown as a global competitor without non-Korea evidence or koreaRoleInGlobal",
+        "regulatory_global_note_out_of_scope": "{count, plural, one {# regulatoryGlobalNotes entry is global-only and out of scope for a domestic matrix} other {# regulatoryGlobalNotes entries are global-only and out of scope for a domestic matrix}}"
+      },
+      "source_note": {
+        "recollection": {
+          "default_label": "Source perspective #{index} (estimate, before verification)",
+          "with_url": "Model recollection — basis unverified (the supplied URL was never fetched by the pipeline — a claim, not a citation)",
+          "no_quote": "Model recollection — basis unverified — no verified citation",
+          "render": "Model recollection — basis unverified"
+        },
+        "llm_suffix": "LLM estimate, before verification",
+        "web_extract_methodology": "Web-search excerpt extraction (base year {year})",
+        "web_extract_note": "Market-size estimate extracted from a web-search excerpt — not yet checked against the original",
+        "dedup_to_web": "Duplicate of the same source — merged into the web-grounded entry",
+        "dedup_to_kept": "Duplicate of the same source — merged with {label}",
+        "pinned_primary_suffix": "Pinned single-source primary",
+        "pinned_skipped_suffix": "Dropped by single-source pinning ({reason})",
+        "external_reference_methodology": "external_reference — recorded reference size for {year} (gap {gap})",
+        "external_reference_note": "Matches the recorded external reference in size — external_reference origin (not a web excerpt, not yet checked against the original)"
+      },
+      "anchor_evidence": {
+        "zero": "No external source — model estimate",
+        "one": "Effectively single source — not a cross-check",
+        "two": "Effectively two sources — cross-check insufficient",
+        "many": "{count} verified sources — cross-checked"
+      },
+      "section": {
+        "anchor": "Base market size (anchor)",
+        "allocation": "Region and segment allocation",
+        "cagr": "Cell CAGR",
+        "competitive": "Competitive structure",
+        "qualitative": "Qualitative analysis",
+        "demand_pipeline": "Demand pipeline",
+        "regulatory": "Regulatory environment"
+      },
+      "section_note": {
+        "anchor": {
+          "verified": "{verifiedCount, plural, =0 {No external source — model estimate} =1 {Effectively single source — not a cross-check} =2 {Effectively two sources — cross-check insufficient} other {# verified sources — cross-checked}} — based on {count} web search result(s), not yet checked against the original",
+          "unverified": "{verifiedCount, plural, =0 {No external source — model estimate} =1 {Effectively single source — not a cross-check} =2 {Effectively two sources — cross-check insufficient} other {# verified sources — cross-checked}} — vendor-report original not yet checked"
+        },
+        "allocation": {
+          "prior": "Based on a region split from {count} web search result(s) ({label}) — not yet checked against the original",
+          "unverified": "LLM-estimated allocation — public-disclosure proxy not yet verified"
+        },
+        "cagr": {
+          "verified": "Based on {count} web search result(s) — not yet checked against the original",
+          "unverified": "LLM estimate — no source basis entered yet"
+        },
+        "competitive": {
+          "unverified": "LLM estimate — not yet checked against filings"
+        },
+        "qualitative": {
+          "research": "Based on {count} web research result(s) — not yet checked against the original"
+        },
+        "demand_pipeline": {
+          "research": "Based on {count} web research result(s) — project disclosures not yet checked"
+        },
+        "regulatory": {
+          "research": "Based on indirect sources — statute original not yet checked directly"
+        },
+        "research_none": "Research not configured — LLM knowledge only"
+      },
+      "chain_grade": {
+        "note": "LLM-estimated matrix — provisional C because statistical hops are unconfirmed. Re-evaluated when an analyst confirms the value-chain links."
+      },
+      "rag_cap": {
+        "rationale": "LLM-estimate pipeline output — capped at Amber until anchor triangulation (step 2) and filing cross-validation (step 6) are complete and frozen. Data confidence caps the overall grade."
+      },
+      "competitive": {
+        "structure_fallback": "Competitive structure summary not generated — manual input required",
+        "player_note_suffix": "LLM estimate, before filing cross-check",
+        "player_note": "{note} — LLM estimate, before filing cross-check"
+      },
+      "chain_direction": {
+        "note_fallback": "Value-chain position unconfirmed — analyst confirmation required",
+        "registered_demand_note": "Already-registered demand industry"
+      },
+      "qualitative": {
+        "opportunity_fallback": "Market-growth opportunity factor — qualitative analysis needs completion",
+        "risk_fallback": "Qualitative risk analysis needs completion"
+      },
+      "cross_validation": {
+        "fallback_claim": "Cross-check against major listed-company filings",
+        "fallback_evidence": "Verification candidate not generated — manual input required"
+      },
+      "kill_criteria": {
+        "placeholder": "—"
+      },
+      "step3": {
+        "domestic": {
+          "with_source": "Domestic single region (KR, weight 100) × {segmentCount} segment(s) — {mode}. Source {label} split adopted directly",
+          "no_source": "Domestic single region (KR, weight 100) × {segmentCount} segment(s) — {mode}. No region split"
+        },
+        "external": {
+          "summary": "Region axis {regionCount} ({taxonomy}, {source} — {label}) × {segmentCount} segment(s) ({segmentLabel}) split adopted directly — LLM weight proposals unused"
+        },
+        "machine": {
+          "weight_sum": "Machine output: weight sum {pct}",
+          "normalized": " · {raw}≠100 — normalized by factor {factor}, then cells built"
+        },
+        "retry_note": " — region allocation response retried once (first response unusable: {reason}) then recomputed",
+        "zero_weight_regions": " — {count} region(s) with explicit 0% weight ({regions})",
+        "baseline_cells": " · Baseline cells built from weight × mix (no separate step-4 baseline proposal)",
+        "reask_improved": " — Region allocation re-asked once for a missing reason (second response applied)",
+        "reask_unusable": " — Re-ask for a missing reason returned an unusable reply — first allocation kept",
+        "no_excerpts": " No excerpts for the region allocation — estimated without context",
+        "prior": {
+          "not_applicable": " Region prior not applied — single domestic region (KR)",
+          "none": " No region prior — zero eligible sources (splits offered {withSplit}/{evidenceSources})",
+          "conflict": " Region-prior conflict — {label}/{otherLabel} differ by {gap}, {label} adopted (awaiting human judgement)",
+          "selected": " Region prior: {label} ({year}) 1 item · max deviation {maxDeviation} · total variation {totalVariation} · adjusted regions {adjustedCount}"
+        }
+      },
+      "step4": {
+        "external": {
+          "summary": "{cellCount} cell CAGRs confirmed — external segment source {label} values used directly (LLM proposals unused). Band overrides 0."
+        },
+        "domestic": {
+          "uniform": "{cellCount} cell CAGRs confirmed — domestic simplification (national_uniform): national CAGR {cagr}% applied uniformly to all segments (derivation recorded).",
+          "none": "Domestic growth mode none — growth not entered (no external segment source or national CAGR; LLM priors forbidden)."
+        },
+        "degraded": "{cellCount} cell CAGRs confirmed — no segment source (step-4 LLM degradation, segmentCagrOrigin=llm_ungrounded). Band overrides {overrideCount}.",
+        "reconcile": {
+          "head": " Machine output: weight-and-mix derived baseline — rounding reconciliation k {k}",
+          "residual": " · rounding residual {residualUnits} grid cells (0.001B) distributed on the grid (ties grouped first)",
+          "exact": " → stored total {storedTotal}B = anchor ${anchorTotal}B (0.001B grid basis)",
+          "inexact": " → stored total {storedTotal}B ≠ anchor ${anchorTotal}B (cannot reconcile on the 0.001B grid)"
+        },
+        "rejected_overrides": " {count} band override(s) not stored for being out of range ({items})"
+      },
+      "degradation": {
+        "no_split_anywhere": "No region or segment split source — explicit degradation to legacy 6 regions and LLM segment CAGRs",
+        "no_segment_source": "No segment CAGR source — segment mix and CAGRs recorded as step-3/4 LLM degradation",
+        "no_region_split": "No region-split source — legacy 6-region weights from LLM proposal (explicit degradation)",
+        "source_coherence_waived": "Proceeding under a human waiver — composed CAGR disagrees with primary c_P (not marked as passed)",
+        "segment_source_divergence": "Segment-source growth rate disagrees with the primary forecast/growth rate"
+      },
+      "region_note": {
+        "compose": {
+          "model_adjustment": "{modelSentence}"
+        },
+        "composed": "Machine output: weight {weight} — {basis, select, prior {cited region split {priorWeight} from anchor evidence{hasSource, select, true { {priorSource}} other {}}{hasDeviation, select, true { (deviation {deviation})} other { — no deviation recorded}}} model {against anchor evidence{hasSource, select, true { {priorSource}} other {}} region split {priorWeight}, deviation {deviation} (model adjustment)} model_unexplained {against anchor evidence{hasSource, select, true { {priorSource}} other {}} region split {priorWeight}, deviation {deviation} — no reason given} ungrounded {no region split in anchor evidence, no external benchmark — model estimate} other {even split {evenShare} fallback artifact — not an adjustment (legacy version filled missing regions uniformly)}}{origin, select, none {} explicit_zero { · explicit 0% — model says it does not cover this region} source_direct { · source {originLabel} split adopted directly} web_excerpt { · LLM estimate from web-excerpt context} other { · no excerpts — LLM estimate without context}}{conflict, select, none {} other { · multiple-source conflict — disagrees with {conflictLabels}, adopted {hasSource, select, true {{priorSource}} other {the above source}} · awaiting human judgement}} · anchor ${anchorTotal}B × weight×mix baseline cells (rounded to 3 decimals) — {modelSentenceKind, select, llm {{modelSentence}} sources_direct {source split adopted directly (not an LLM proposal)} other {reason not provided — LLM-estimated weights, validate against adjacent public-disclosure proxies}} — before verification",
+        "domestic": {
+          "segmented": "Single-source pin: domestic single region (KR) — segment split {label} (not an LLM proposal)",
+          "single_region": "Single-source pin: domestic single region (KR) — national growth {mode} (not an LLM proposal)"
+        },
+        "model_sentence": {
+          "allocation_fallback": "reason not provided — LLM-estimated weights, validate against adjacent public-disclosure proxies",
+          "sources_direct": "source split adopted directly (not an LLM proposal)"
+        }
+      },
+      "demand_pipeline": {
+        "status_fallback": "Status unconfirmed — before verification"
+      },
+      "regulatory_comparison": {
+        "status_fallback": "Status unconfirmed — before verification"
+      },
+      "band_override": {
+        "default_reason": "LLM-proposed wider band"
+      }
     }
   }
 }

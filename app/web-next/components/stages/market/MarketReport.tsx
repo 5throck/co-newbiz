@@ -1,11 +1,12 @@
 "use client";
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { api } from "../../../lib/api.ts";
 import { useAuth } from "../../../lib/auth-client.tsx";
 import { canWriteBusiness } from "../../../lib/project-write-access.ts";
 import { isCompleteSizingMatrix, type SizingMatrix } from "../../../lib/market-sizing.ts";
+import { LocaleFallbackBadge } from "../../LocaleFallbackBadge.tsx";
 import { StepSensitivityChart } from "./SizingCharts.tsx";
 import { SizingReport } from "./SizingReport.tsx";
 import { UniformFallbackNotice } from "./UniformFallbackNotice.tsx";
@@ -44,6 +45,10 @@ export function MarketReport({
   const canCurate = canWriteBusiness(me?.role);
   const [analysis, setAnalysis] = useState<AnalysisDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // On-demand localization (design §7.5): when a field is missing for the
+  // requested locale, call POST /api/localization/requests ONCE per
+  // version+locale; the GET itself stays side-effect free.
+  const localizationRequestedRef = useRef<string | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: analysisRefreshKey intentionally refetches the same analysisId when the overview state changes (rerun start/finish)
   useEffect(() => {
@@ -88,6 +93,35 @@ export function MarketReport({
   const latestVersion = currentAnalysis?.versions[0] ?? null;
   const latestConfidenceGrade = latestVersion?.data_confidence_grade ?? null;
   const latestConfidenceBasis = latestVersion?.confidence_basis ?? null;
+  const localization = latestVersion?.payload?._localization ?? null;
+  const localizationVersionId = latestVersion?.id ?? null;
+  const localizationRequestedLocale = localization?.requested ?? null;
+  const localizationFallbacks = localization?.fallbacks ?? [];
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the fallback path list is derived from the same payload metadata; keying on latestVersion id + requested locale makes this one-shot per version+locale.
+  useEffect(() => {
+    if (!canCurate || !localizationVersionId || !localizationRequestedLocale) return;
+    if (localizationFallbacks.length === 0) return;
+    const key = `${localizationVersionId}|${localizationRequestedLocale}`;
+    if (localizationRequestedRef.current === key) return;
+    localizationRequestedRef.current = key;
+    void api
+      .post("/api/localization/requests", {
+        entity_type: "market_sizing_version",
+        entity_id: localizationVersionId,
+        locale: localizationRequestedLocale,
+        fields: localizationFallbacks,
+      })
+      .catch(() => {
+        /* best-effort: the fallback badge stays visible */
+      });
+  }, [canCurate, localizationVersionId, localizationRequestedLocale, localizationFallbacks]);
+  const localizationMachineTranslated =
+    localization?.provenance !== undefined &&
+    Object.values(localization.provenance).some((value) => value === "machine_translated");
+  const localizationServedLocale =
+    localization && localizationFallbacks.length > 0
+      ? (localization.served[localizationFallbacks[0] ?? ""] ?? null)
+      : null;
   // provenance는 데이터가 스스로 말한다: 수동 연구 시드(frozen-research)인지 파이프라인 산출인지.
   const manualResearch = matrix?.provenance === "frozen-research";
   const hasStepSummaries = Boolean(stepSummaries?.length);
@@ -248,6 +282,17 @@ export function MarketReport({
               {t("savedGradeTheRagCap")}
               {latestConfidenceBasis && <> · {latestConfidenceBasis}</>}
             </p>
+          )}
+          {localization && (
+            <div className="market-section flex flex-wrap items-center gap-2" data-testid="s1-localization-status">
+              <LocaleFallbackBadge
+                isFallback={localizationFallbacks.length > 0}
+                requestedLocale={localization.requested}
+                servedLocale={localizationServedLocale}
+                status={localization.stale.length > 0 ? "stale" : "fresh"}
+                provenance={localizationMachineTranslated ? "machine_translated" : "generated"}
+              />
+            </div>
           )}
           <SizingReport
             key={`${analysisId}-${currentAnalysis?.versions[0]?.version_no}`}

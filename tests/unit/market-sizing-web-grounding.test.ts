@@ -16,6 +16,7 @@
  */
 import { test, expect, describe, afterAll, beforeEach, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
+import { proseKo, proseListKo, summaryKo, pendingKo } from "./helpers/prose-render.ts";
 // type-only fixture annotation (below) — import type is erased at runtime
 import type { TopDownConsensusSource } from "../../app/web-next/lib/market-sizing-pipeline.ts";
 // 순수 스키마·헬퍼 (llm.ts 의존 없음 — 정적 임포트 안전): 권역 퇴화 감지 설계의
@@ -31,6 +32,7 @@ import {
 } from "../../app/web-next/lib/market-sizing.ts";
 import { storedAnchorEvidenceLabel } from "../../app/web-next/lib/anchor-source-evidence.ts";
 
+const combinedSummary = (s: any): string => summaryKo(s);
 const TEST_DB_PATH = "db/data/test-sizing-web-grounding.sqlite";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
@@ -47,7 +49,7 @@ const realLlm = await import("../../app/web-next/lib/llm.ts");
 const realLlmSnapshot = { ...realLlm };
 const realIsLlmConfigured = realLlmSnapshot.isLlmConfigured;
 const realCompleteOrFallback = realLlmSnapshot.completeOrFallback;
-const EXTRACTION_MARKER = "웹 발췌 정량 추출";
+const EXTRACTION_MARKER = "Web excerpt quantitative extraction";
 const llmStub: {
   armed: boolean;
   json: Record<string, unknown>;
@@ -390,8 +392,8 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
   // 이제 step 3 스텁으로 만든다. 정합 스케일·3자리 라운딩 후에도 시그니처가 서로
   // 붙지 않을 만큼 충분히 떨어뜨린 가중치·믹스(합계 100).
   const ANCHOR = 12;
-  const STEP3_PROMPT_MARK = "권역별 가중치와 세그먼트 믹스를 추정하세요";
-  const STEP4_PROMPT_MARK = "권역×세그먼트별 2026 기준선의 2026→2030 CAGR";
+  const STEP3_PROMPT_MARK = "Estimate the weight of each region and the segment mix";
+  const STEP4_PROMPT_MARK = "Estimate the 2026→2030 CAGR";
   const cleanWeights: Record<string, number> = {
     china: 30,
     apac_ex_china: 20,
@@ -549,7 +551,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       origin: "web_research",
     });
     // ADR-0228 D-5 — short caveat + kind; the label stays in consistency.source.
-    expect(matrix.consistency.tolerance).toBe("같은 출처 단일 입력 · 내부 정합성 확인용(독립 검증 아님)");
+    expect(proseKo(matrix.consistency.tolerance)).toBe("같은 출처 단일 입력 · 내부 정합성 확인용(독립 검증 아님)");
     expect((matrix.consistency as { toleranceKind?: string }).toleranceKind).toBe("same_source");
     // The removed LLM-prior consensus query never fires.
     expect(llmStub.prompts.join("\n")).not.toContain("공개된 시장 성장률 컨센서스");
@@ -569,7 +571,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const prompts = llmStub.prompts.join("\n");
     expect(prompts).not.toContain("공개된 시장 성장률 컨센서스");
     // D-2: the step 5-B LLM-prior forecast fallback is removed.
-    expect(prompts).not.toContain("발표한 미래 전망치를 알고 있는가");
+    expect(prompts).not.toContain("publicly reported future market forecast");
     expect(versionCountOf(aid)).toBe(0);
     const failure = db.query("SELECT code FROM market_sizing_run_failure WHERE analysis_id = ?").get(aid) as {
       code: string;
@@ -642,9 +644,9 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(matrix.externalForecast.sourceUrl).toBe(SOURCES[0].url);
     expect(matrix.externalForecast.targetYear).toBe(2030);
     expect(matrix.externalForecast.marketSize).toBeCloseTo(42.5, 5);
-    expect(matrix.externalForecast.note).toContain("primary 출처 웹 발췌 전망");
+    expect(proseKo(matrix.externalForecast.note)).toContain("primary 출처 웹 발췌 전망");
     // 웹 추출이 성공했으므로 LLM 선험 전망 질의는 발사되지 않는다.
-    expect(llmStub.prompts.join("\n")).not.toContain("발표한 미래 전망치를 알고 있는가");
+    expect(llmStub.prompts.join("\n")).not.toContain("publicly reported future market forecast");
   });
 
   test("앵커 인용 — 같은 문서(같은 URL)의 5-B 웹 전망은 synthetic external_reference 소스·match 배지를 만들지 않는다", async () => {
@@ -713,7 +715,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       methodology?: string;
       sourceUrl?: string;
     }>;
-    expect(sources.some((s) => s.methodology?.startsWith("external_reference"))).toBe(false);
+    expect(sources.some((s) => proseKo(s.methodology ?? "").startsWith("external_reference"))).toBe(false);
     expect(sources.some((s) => s.status === "consensus" && s.estimate === 594.97)).toBe(false);
     expect(sources.filter((s) => s.sourceUrl === url && s.status === "consensus")).toHaveLength(1);
     expect(matrix.anchor.externalReferenceMatch).toBeUndefined();
@@ -727,8 +729,8 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     // 재실행(기존 web_research 참조가 primary와 같은 문서로 로드되어도) 합성 행·배지 없음.
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const rerun = matrixOf(aid);
-    const rerunSources = rerun.anchor.sources as Array<{ methodology?: string; sourceUrl?: string; status: string }>;
-    expect(rerunSources.some((s) => s.methodology?.startsWith("external_reference"))).toBe(false);
+    const rerunSources = rerun.anchor.sources as Array<{ methodology?: any; sourceUrl?: string; status: string }>;
+    expect(rerunSources.some((s) => proseKo(s.methodology ?? "").startsWith("external_reference"))).toBe(false);
     expect(rerun.anchor.externalReferenceMatch).toBeUndefined();
     expect(rerun.externalForecast?.targetYear).toBe(2035);
     expect(rerun.externalForecast?.marketSize).toBeCloseTo(594.97, 2);
@@ -755,26 +757,26 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const { aid } = insertAnalysis("앵커 접지 등급 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const matrix = matrixOf(aid);
-    const withUrl = (matrix.anchor.sources as Array<{ sourceUrl?: string; label: string; note: string }>).filter(
+    const withUrl = (matrix.anchor.sources as Array<{ sourceUrl?: string; label: string; note: any }>).filter(
       (s) => s.sourceUrl,
     );
     expect(withUrl).toHaveLength(1);
     expect(withUrl[0].sourceUrl).toBe(SOURCES[0].url);
     expect(withUrl[0].label).toBe("글로벌 리서치 전망 리포트");
-    expect(withUrl[0].note).toContain("원문 확인 전");
+    expect(proseListKo(withUrl[0].note, " — ")).toContain("원문 확인 전");
     const anchor = (matrix.sectionConfidence ?? []).find(
-      (s: { section: string }) => s.section === "기준 시장규모 (앵커)",
+      (s: { section: string }) => proseKo(s.section) === "기준 시장규모 (앵커)",
     );
     // 개정 2026-12-14 §3 — 상승 근거는 행 수가 아니라 서로 다른 검증 출처 수다.
     expect(anchor.grade).toBe("B-");
-    expect(anchor.note).toBe("실질 단일 소스 — 교차 아님 — 웹 검색 1건 기반, 원문 확인 전");
+    expect(proseKo(anchor.note)).toBe("실질 단일 소스 — 교차 아님 — 웹 검색 1건 기반, 원문 확인 전");
     // R6 — 성장 전망 발췌(2건)가 맥락으로 주입된 단계: 셀별 CAGR은 C-→C 한 계단.
-    const cagr = (matrix.sectionConfidence ?? []).find((s: { section: string }) => s.section === "셀별 CAGR");
+    const cagr = (matrix.sectionConfidence ?? []).find((s: { section: any }) => proseKo(s.section) === "셀별 CAGR");
     expect(cagr.grade).toBe("C");
-    expect(cagr.note).toBe("웹 검색 2건 기반 — 원문 확인 전");
+    expect(proseKo(cagr.note)).toBe("웹 검색 2건 기반 — 원문 확인 전");
     // R6 — 셀 값은 여전히 LLM+보정 제약 산출(셀 값에 provenance 없음), 발췌는 맥락 블록으로만 존재.
-    expect(llmStub.prompts.join("\n")).toContain("[산업 성장 전망 발췌 — 참고 맥락 전용]");
-    expect(llmStub.prompts.join("\n")).toContain("셀별 CAGR 값을 이 발췌에서 그대로 배정하지 말 것");
+    expect(llmStub.prompts.join("\n")).toContain("[Industry growth outlook excerpts — reference context only]");
+    expect(llmStub.prompts.join("\n")).toContain("Do not assign per-cell CAGR values directly from these excerpts");
   });
 
   test("R7 비용 상한 — 정량 단계 검색 질의는 런당 최대 ~12회(단계별 2~3개)", async () => {
@@ -864,10 +866,10 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(match.deviationPct).toBeCloseTo(matrix.externalForecast.gapPct, 5);
     expect(Math.abs(match.deviationPct)).toBeLessThanOrEqual(20);
     expect(match.sourceUrl).toBe("https://example.com/recorded");
-    const synthetic = (matrix.anchor.sources as Array<{ methodology?: string; label: string; estimate: number }>).at(
+    const synthetic = (matrix.anchor.sources as Array<{ methodology?: any; label: string; estimate: number }>).at(
       -1,
-    ) as { methodology?: string; label: string; estimate: number };
-    expect(synthetic.methodology?.startsWith("external_reference")).toBe(true);
+    ) as { methodology?: any; label: string; estimate: number };
+    expect(proseKo(synthetic.methodology ?? "").startsWith("external_reference")).toBe(true);
     expect(synthetic.label).toBe("기록 전망 보고서");
     expect(synthetic.estimate).toBeCloseTo(14.0, 5);
     // Single-source anchor: back-cast from the reference's own 2030 size at 5.8%.
@@ -898,8 +900,8 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const matrix = matrixOf(aid);
     expect(matrix.anchor.externalReferenceMatch).toBeUndefined();
     expect(
-      (matrix.anchor.sources as Array<{ methodology?: string }>).some((s) =>
-        s.methodology?.startsWith("external_reference"),
+      (matrix.anchor.sources as Array<{ methodology?: any }>).some((s) =>
+        proseKo(s.methodology ?? "").startsWith("external_reference"),
       ),
     ).toBe(false);
     expect(matrix.externalForecast.gapPct).toBeGreaterThan(20);
@@ -969,7 +971,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(sources[0].label).toBe("글로벌 리서치 전망 리포트"); // LLM 쌍둥이 — 제자리에서 탈락
     expect(sources[0].sourceUrl).toBeUndefined();
     expect(sources[0].status).toBe("excluded");
-    expect(sources[0].note).toContain("동일 소스 중복 — 웹 접지 항목으로 통합");
+    expect(proseListKo(sources[0].note, " — ")).toContain("동일 소스 중복 — 웹 접지 항목으로 통합");
     expect(sources[1].label).toBe("다른 기관 전망"); // 별개 출처 — 후보에 남지만 단일 선택에서 탈락
     expect(sources[1].status).toBe("excluded");
     expect(sources[2].sourceUrl).toBe(SOURCES[0].url); // 웹 접지 항목 — primary
@@ -978,13 +980,13 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(payload.matrix.anchor.total).toBeCloseTo(12.8, 5);
     expect(payload.matrix.anchor.distinctVerified).toBe(1);
     expect(payload.matrix.primarySource.label).toBe("글로벌 리서치 전망 리포트");
-    expect(payload.stepSummaries.find((s) => s.step === 2)?.summary).toContain(
+    expect(combinedSummary(payload.stepSummaries.find((s) => s.step === 2))).toContain(
       "단일 출처 고정: 글로벌 리서치 전망 리포트",
     );
-    expect(payload.stepSummaries.find((s) => s.step === 2)?.summary).toContain("실질 단일 소스 — 교차 아님");
+    expect(combinedSummary(payload.stepSummaries.find((s) => s.step === 2))).toContain("실질 단일 소스 — 교차 아님");
     // 선험 항목은 페이로드에 남되 근거 등급이 recollection이다.
     expect(sources[1].evidenceClass).toBe("recollection");
-    expect(sources[1].note).toContain("모델 기억 — 근거 미확인");
+    expect(proseListKo(sources[1].note, " — ")).toContain("모델 기억 — 근거 미확인");
   });
 
   test("앵커 소스 중복 통합 — normUrl 동등한 두 웹 항목은 하나로 통합된다", async () => {
@@ -1017,11 +1019,11 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(sources[0].sourceUrl).toBe(VARIANT_URL_SOURCES[0].url);
     expect(sources[1].label).toBe("베타 웹 출처"); // normUrl 동등 — 통합 탈락
     expect(sources[1].status).toBe("excluded");
-    expect(sources[1].note).toContain("동일 소스 중복 — 알파 웹 출처과(와) 통합");
+    expect(proseListKo(sources[1].note, " — ")).toContain("동일 소스 중복 — 알파 웹 출처과(와) 통합");
     // Single-source pinning: the surviving web item is the one primary.
     expect(payload.matrix.anchor.total).toBeCloseTo(12.8, 5);
     expect(payload.matrix.primarySource.label).toBe("알파 웹 출처");
-    expect(payload.stepSummaries.find((s) => s.step === 2)?.summary).toContain("단일 출처 고정: 알파 웹 출처");
+    expect(combinedSummary(payload.stepSummaries.find((s) => s.step === 2))).toContain("단일 출처 고정: 알파 웹 출처");
   });
 
   test("앵커 소스 중복 통합 — 재발간판은 fuzzyLabel로 통합되고 별개 출처는 후보로 남는다", async () => {
@@ -1061,7 +1063,9 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(web?.label).toBe("검증 웹 출처");
     const republish = sources.find((s) => s.label === "Acme 배터리 Outlook 2031");
     expect(republish?.status).toBe("excluded");
-    expect(republish?.note).toContain("동일 소스 중복 — Acme 배터리 시장 전망 2030 (2025 ed.)과(와) 통합");
+    expect(proseListKo(republish?.note, " — ")).toContain(
+      "동일 소스 중복 — Acme 배터리 시장 전망 2030 (2025 ed.)과(와) 통합",
+    );
     const bosch = sources.find((s) => s.label === "Bosch 파워셀 연구");
     expect(bosch?.status).toBe("excluded");
     // Single-source pinning: the grounded web source is the anchor (no average);
@@ -1090,7 +1094,9 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(singleSources.find((s) => s.status === "consensus")?.sourceUrl).toBe(SOURCES[0].url);
     expect(single.matrix.anchor.total).toBeCloseTo(12.0, 5); // 승자 추정치만 반영
     expect(single.matrix.primarySource.label).toBe("유일 출처 리포트");
-    expect(single.stepSummaries.find((s) => s.step === 2)?.summary).toContain("단일 출처 고정: 유일 출처 리포트");
+    expect(combinedSummary(single.stepSummaries.find((s) => s.step === 2))).toContain(
+      "단일 출처 고정: 유일 출처 리포트",
+    );
 
     // 대조 — 서로 다른 두 출처가 있으면 최상위 하나만 primary, 다른 하나는 excluded.
     llmStub.json = {
@@ -1114,7 +1120,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     // design 2026-12-11-anchor-source-dedup 개정 2026-12-14 §3 / DEC-20261214-08.
     // 라벨의 근거는 **서로 다른 검증 출처 수**다.
     const step2Label = (payload: { stepSummaries: Array<Record<string, unknown>> }): string =>
-      String(payload.stepSummaries.find((s) => s.step === 2)?.summary ?? "");
+      String(combinedSummary(payload.stepSummaries.find((s) => s.step === 2)) ?? "");
 
     // 1개 — 웹 발췌 추출 1건만 검증 통과.
     llmStub.json = { ...stubCompletion(), sources: [] };
@@ -1173,7 +1179,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const tri = payloadOf(aid);
     expect(tri.matrix.anchor.distinctVerified).toBe(3);
     expect([12.8, 12.6, 13.4].some((v) => Math.abs(tri.matrix.anchor.total - v) < 0.005)).toBe(true);
-    expect(tri.stepSummaries.find((s) => s.step === 2)?.summary).toContain("검증 소스 3개 — 교차 확인");
+    expect(combinedSummary(tri.stepSummaries.find((s) => s.step === 2))).toContain("검증 소스 3개 — 교차 확인");
   });
 
   test("앵커 3소스 규칙 — 같은 URL이 세 라벨(tracking·slash·fragment 변형)로 와도 정체성은 1개다", async () => {
@@ -1199,10 +1205,10 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(payload.matrix.anchor.distinctVerified).toBe(1);
     // 승자(먼저 온 웹 항목)의 추정치만 수치에 남는다 — 12.6·13.4는 표가 아니다.
     expect(payload.matrix.anchor.total).toBeCloseTo(12.8, 5);
-    expect(payload.stepSummaries.find((s) => s.step === 2)?.summary).toContain("실질 단일 소스 — 교차 아님");
+    expect(combinedSummary(payload.stepSummaries.find((s) => s.step === 2))).toContain("실질 단일 소스 — 교차 아님");
     // 저장된 필드가 UI가 인쇄하는 라벨과 정확히 같다(같은 함수를 쓴다).
     const printed = storedAnchorEvidenceLabel({ distinctVerified: payload.matrix.anchor.distinctVerified });
-    expect(payload.stepSummaries.find((s) => s.step === 2)?.summary).toContain(String(printed));
+    expect(combinedSummary(payload.stepSummaries.find((s) => s.step === 2))).toContain(String(printed));
     // 두 패배 항목은 제자리에서 통합 문구와 함께 excluded로 남는다.
     const sources = payload.matrix.anchor.sources as Array<{ status: string; note: string; evidenceClass?: string }>;
     expect(sources.filter((s) => s.status === "excluded")).toHaveLength(2);
@@ -1234,7 +1240,9 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     // Single-source pinning: the anchor is one verified source's value, never the memories' 40/45.
     expect([10, 11].some((v) => Math.abs(payload.matrix.anchor.total - v) < 0.005)).toBe(true);
     expect(payload.matrix.anchor.distinctVerified).toBe(2);
-    expect(payload.stepSummaries.find((s) => s.step === 2)?.summary).toContain("실질 2개 소스 — 교차 확인 부족");
+    expect(combinedSummary(payload.stepSummaries.find((s) => s.step === 2))).toContain(
+      "실질 2개 소스 — 교차 확인 부족",
+    );
     // Only the selected primary stays consensus; the other verified candidate is excluded by single-source pinning.
     const sources = payload.matrix.anchor.sources as Array<{ label: string; status: string; note: string }>;
     expect(sources.filter((s) => s.status === "consensus")).toHaveLength(1);
@@ -1243,7 +1251,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     for (const remember of ["기억한 리서치 A", "기억한 리서치 B"]) {
       const row = sources.find((s) => s.label === remember);
       expect(row).toBeDefined();
-      expect(row?.note).toContain("모델 기억 — 근거 미확인");
+      expect(proseListKo(row?.note, " — ")).toContain("모델 기억 — 근거 미확인");
     }
   });
 
@@ -1319,21 +1327,23 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       created_by: "test",
     });
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
-    const step3 = llmStub.prompts.filter((p) => p.includes("권역별 가중치와 세그먼트 믹스를 추정하세요"));
+    const step3 = llmStub.prompts.filter((p) => p.includes("Estimate the weight of each region and the segment mix"));
     expect(step3).toHaveLength(1);
     const prompt = step3[0];
     // R6 — 권역 배분 발췌는 맥락 블록으로만: 참고 맥락 전용 라벨 + 값 배정 금지 문구 + 발췌 렌더링.
-    expect(prompt).toContain("[권역 배분 발췌 — 참고 맥락 전용]");
-    expect(prompt).toContain("가중치·믹스 값을 이 발췌에서 그대로 배정하지 말 것");
+    expect(prompt).toContain("[Regional allocation excerpts — reference context only]");
+    expect(prompt).toContain("Do not assign weight or mix values directly from these excerpts");
     expect(prompt).toContain(`[1] ${SOURCES[0].title} (${SOURCES[0].url})`);
     // amendment 결정 1 — step 4가 이미 받던 재료(demandLine·calibrationConstraints)를 동일하게 받는다.
-    expect(prompt).toContain("[수요 측 근거");
+    expect(prompt).toContain("[Demand-side evidence");
     expect(prompt).toContain("수요처 스텁 산업");
-    expect(prompt).toContain("[보정 제약 — v2 루프]");
-    expect(prompt).toContain("외부 참조 성장률: 연평균 8.70%");
+    expect(prompt).toContain("[Calibration constraints — v2 loop]");
+    expect(prompt).toContain("External reference growth rate: 8.70%");
     // 프롬프트 계약 — adjustment는 실제 근거(수요처 지리·보정 드라이버·발췌 [n])를 요구한다.
-    expect(prompt).toContain("어느 수요처(전방) 산업의 지리, 어느 보정 드라이버, 또는 어느 발췌 [n]에 기댔지");
-    expect(prompt).toContain("계약 위반");
+    expect(prompt).toContain(
+      "which demand-side (forward) industry's geography, which correction driver, or which excerpt [n] it relies on",
+    );
+    expect(prompt).toContain("violates the contract");
   });
 
   test("step 3 열화 — 검색이 공백이면 권역 배분 발췌 블록이 생략되고 기존 맥락 없는 프롬프트로 간다", async () => {
@@ -1342,11 +1352,11 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const { aid, industryId } = insertAnalysis("권역 배분 열화 스텁 산업");
     insertGroundedReference(industryId);
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
-    const step3 = llmStub.prompts.filter((p) => p.includes("권역별 가중치와 세그먼트 믹스를 추정하세요"));
+    const step3 = llmStub.prompts.filter((p) => p.includes("Estimate the weight of each region and the segment mix"));
     expect(step3).toHaveLength(1);
     const prompt = step3[0];
-    expect(prompt).not.toContain("[권역 배분 발췌 — 참고 맥락 전용]");
-    expect(prompt).not.toContain("가중치·믹스 값을 이 발췌에서 그대로 배정하지 말 것");
+    expect(prompt).not.toContain("[Regional allocation excerpts — reference context only]");
+    expect(prompt).not.toContain("Do not assign weight or mix values directly from these excerpts");
   });
 
   test("step 3 솔직한 폴백 — 저장 adjustment는 기계 산출문으로 시작하고 LLM 원문 또는 근거 미제공 마커 + 검증 전 접미가 뒤따른다", async () => {
@@ -1363,26 +1373,26 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     // §5.6 Amendment 2026-12-14b — 기계 절이 먼저("어떻게"), 그다음 가중치가 실제로
     // 어디서 왔는지(이 실행은 권역 prior가 없어 ungrounded), LLM 근거 또는 근거 미제공
     // 마커와 검증 전 접미가 뒤따른다("왜"). 균등 분배는 더 이상 비교 기준이 아니다.
-    const china = regions.find((r) => r.code === "china")?.adjustment ?? "";
+    const china = proseKo(regions.find((r) => r.code === "china")?.adjustment);
     expect(china).toMatch(
       /^기계 산출: 가중치 [\d.]+% — 앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정 · 발췌 없음 — 맥락 없이 LLM 추정 · 앵커 \$12\.00B × 가중치×믹스로 기준선 셀 구성\(소수 3자리 반올림\) — 스텁 배분 — 검증 전$/,
     );
     expect(china).not.toContain("균등 분배");
     for (const r of regions.filter((x) => x.code !== "china")) {
-      expect(r.adjustment.endsWith(" — 근거 미제공 — LLM 추정 가중치, 인접 공시 프록시 검증 필요 — 검증 전")).toBe(
-        true,
-      );
-      expect(r.adjustment.startsWith("기계 산출: ")).toBe(true);
+      expect(
+        proseKo(r.adjustment).endsWith(" — 근거 미제공 — LLM 추정 가중치, 인접 공시 프록시 검증 필요 — 검증 전"),
+      ).toBe(true);
+      expect(proseKo(r.adjustment).startsWith("기계 산출: ")).toBe(true);
       // Amendment 2026-12-14 §11 — 균등 prior 폴백 문구는 더 이상 존재하지 않는다:
       // 가중치는 응답에서 온 정규화 값이고, 기원 절은 그 사실만 말한다.
-      expect(r.adjustment).not.toContain("폴백");
+      expect(proseKo(r.adjustment)).not.toContain("폴백");
     }
     // 노트의 가중치는 정규화 뒤 값이다 — 합계 100이므로 정규화 없이 원문 그대로.
-    expect(regions.find((r) => r.code === "europe")?.adjustment).toContain(
+    expect(proseKo(regions.find((r) => r.code === "europe")?.adjustment)).toContain(
       "기계 산출: 가중치 14.00% — 앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정 · 발췌 없음 — 맥락 없이 LLM 추정",
     );
     // 근거처럼 읽히는 구 자리표시자("LLM 추정 배분")는 adjustment 필드에 더 이상 없다.
-    expect(regions.every((r) => !r.adjustment.includes("LLM 추정 배분"))).toBe(true);
+    expect(regions.every((r) => !proseKo(r.adjustment).includes("LLM 추정 배분"))).toBe(true);
   });
 
   // ── 권역 퇴화 감지 (design 2026-12-11-region-degeneracy-detection) ──
@@ -1417,9 +1427,9 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(regions.every((r) => r.degenerateWith === undefined)).toBe(true);
     // 폴백 권역은 퇴화와 무관하게 요약·pendingInputs에 이름으로 남는다.
     const s4 = payloadOf(aid).stepSummaries.find((s) => s.step === 4);
-    expect(s4?.summary).toContain("폴백 값 권역: mea — 검증 필요");
-    expect(s4?.summary).not.toContain("동일 값(퇴화)");
-    expect(s4?.pendingInputs).toContain("퇴화·폴백 권역 실제 수치 입력(mea)");
+    expect(combinedSummary(s4)).toContain("폴백 값 권역: mea — [[needs_verification]]");
+    expect(combinedSummary(s4)).not.toContain("동일 값(퇴화)");
+    expect(pendingKo(s4)).toContain("퇴화·폴백 권역 실제 수치 입력(mea)");
   });
 
   test("퇴화 감지 2 — LLM이 같은 가중치·믹스·CAGR 행을 제시한 권역 3개는 서로의 코드로 그룹핑되고 상이 권역은 무영향이다", async () => {
@@ -1485,9 +1495,9 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const clean = payloadOf(aid);
     const cleanS4 = clean.stepSummaries.find((s) => s.step === 4);
-    expect(cleanS4?.summary).not.toContain("동일 값(퇴화)");
-    expect(cleanS4?.summary).not.toContain("폴백 값 권역");
-    expect(cleanS4?.pendingInputs.some((p: string) => p.includes("실제 수치 입력"))).toBe(false);
+    expect(combinedSummary(cleanS4)).not.toContain("동일 값(퇴화)");
+    expect(combinedSummary(cleanS4)).not.toContain("폴백 값 권역");
+    expect(pendingKo(cleanS4).some((p: string) => p.includes("실제 수치 입력"))).toBe(false);
     const cleanRegionsStored = clean.matrix.regions as StoredRegion[];
     expect(cleanRegionsStored.every((r) => r.valueOrigin === "llm" && r.degenerateWith === undefined)).toBe(true);
 
@@ -1501,8 +1511,10 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const { aid: aid2 } = insertAnalysis("퇴화 마커 스텁 산업");
     await expect(runSizingPipeline(db, aid2)).resolves.toBeUndefined();
     const s4 = payloadOf(aid2).stepSummaries.find((s) => s.step === 4);
-    expect(s4?.summary).toContain(" 권역 3개 동일 값(퇴화): apac_ex_china, mea, latam_row — 검증 필요");
-    expect(s4?.pendingInputs).toContain("퇴화·폴백 권역 실제 수치 입력(apac_ex_china, mea, latam_row)");
+    expect(combinedSummary(s4)).toContain(
+      "권역 3개 동일 값(퇴화): apac_ex_china, mea, latam_row — [[needs_verification]]",
+    );
+    expect(pendingKo(s4)).toContain("퇴화·폴백 권역 실제 수치 입력(apac_ex_china, mea, latam_row)");
   });
 
   test("퇴화 감지 3b (결정 2로 뒤집힘, design §3.5) — step 3 성공 + step 4 실패(unparseable): 그 단계에서 실패 종료, 버전 없음", async () => {
@@ -1544,7 +1556,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(regions.find((r) => r.code === "mea")?.valueOrigin).toBe("fallback");
     expect(regions.find((r) => r.code === "apac_ex_china")?.valueOrigin).toBe("llm");
     const s4 = payloadOf(aid).stepSummaries.find((s) => s.step === 4);
-    expect(s4?.summary).toContain("폴백 값 권역: china, mea — 검증 필요");
+    expect(combinedSummary(s4)).toContain("폴백 값 권역: china, mea — [[needs_verification]]");
   });
 
   test("결함 수정(§4.7) — 범위 밖 밴드 오버라이드는 거부(고정 아님)되고 기본 밴드가 쓰인다; 거부 사실이 요약·pendingInputs에 남는다", async () => {
@@ -1565,10 +1577,10 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(bandFor(matrix as any, "china", "seg_a")).toEqual({ down: 0.015, base: 0.03, up: 0.0465 });
     expect(bandFor(matrix as any, "north_america", "seg_b")).toEqual({ down: 0.03, base: 0.076, up: 0.09 });
     const s4 = stepSummaries.find((s) => s.step === 4);
-    expect(s4?.summary).toContain(
+    expect(combinedSummary(s4)).toContain(
       "밴드 오버라이드 2건 범위 위반으로 미저장(china|seg_a: down -0.02, up 0.31; apac_ex_china|seg_a: down 0.05, up 0.06)",
     );
-    expect(s4?.pendingInputs).toContain("밴드 오버라이드 재제안 필요(2건)");
+    expect(pendingKo(s4)).toContain("밴드 오버라이드 재제안 필요(2건)");
   });
 
   test("결정 2 예외(§3.2) — 웹 발췌 추출 호출만 실패해도 외부 참조가 있으면 접지 없이 정직하게 완료한다", async () => {
@@ -1585,7 +1597,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(matrix.externalForecast?.sourceUrl ?? null).toBe(null);
     // 접지 없이 진행한 사실은 요약에 남는다: 앵커는 모델 기억(검증 출처 0개)이고,
     // 개정 2026-12-14 §3의 라벨이 "다중 소스" 대신 그 사실을 말한다.
-    expect(stepSummaries.find((s) => s.step === 2)?.summary).toContain("외부 소스 없음 — 모델 추정");
+    expect(combinedSummary(stepSummaries.find((s) => s.step === 2))).toContain("외부 소스 없음 — 모델 추정");
     expect(matrix.anchor.distinctVerified).toBe(0);
   });
 
@@ -1666,7 +1678,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     // k = 앵커 / 라운딩 전 합계 — 저장 요약의 값과 재현된다.
     const expectedK = ANCHOR / preKTotal;
     const s4 = payloadOf(aid).stepSummaries.find((s) => s.step === 4);
-    expect(s4?.summary).toContain(
+    expect(combinedSummary(s4)).toContain(
       `라운딩 재정합 k ${expectedK.toFixed(3)} · 라운딩 잔여 1격자(0.001B) 격자 단위 분배(동률 묶음 우선) → 저장 합계 12.000B = 앵커 $12.00B(0.001B 격자 기준)`,
     );
     expect(Math.abs(expectedK - 1)).toBeLessThan(0.001);
@@ -1710,14 +1722,16 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       expect(p102.matrix.baseline2026[code].seg_a).toBeCloseTo((ANCHOR * (w102[code] / 102)) / 2, 3);
     }
     const s3_102 = p102.stepSummaries.find((s) => s.step === 3);
-    expect(s3_102?.summary).toContain(
+    expect(combinedSummary(s3_102)).toContain(
       " 기계 산출: 가중치 합계 102.00% · 102≠100 — 0.980 배율로 정규화 후 셀 구성 · 가중치×믹스로 기준선 셀 구성(step 4 별도 기준선 제안 없음)",
     );
     // Σ = 87 — 다른 배율.
     const w87 = { china: 23, apac_ex_china: 16, north_america: 13, europe: 10, mea: 8, latam_row: 17 };
     const p87 = await run(w87, "가중치 합계 87 스텁 산업");
     const s3_87 = p87.stepSummaries.find((s) => s.step === 3);
-    expect(s3_87?.summary).toContain(" 기계 산출: 가중치 합계 87.00% · 87≠100 — 1.149 배율로 정규화 후 셀 구성");
+    expect(combinedSummary(s3_87)).toContain(
+      " 기계 산출: 가중치 합계 87.00% · 87≠100 — 1.149 배율로 정규화 후 셀 구성",
+    );
     expect((p87.matrix.regions as StoredRegion[]).find((r) => r.code === "china")?.weight).toBeCloseTo(
       (23 / 87) * 100,
       3,
@@ -1725,15 +1739,15 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     // Σ = 100 — 6개 권역 전원 응답. 정규화 절 없음, 가중치는 원문 그대로.
     const p100 = await run(cleanWeights, "가중치 합계 100 스텁 산업");
     const s3_100 = p100.stepSummaries.find((s) => s.step === 3);
-    expect(s3_100?.summary).toContain(
+    expect(combinedSummary(s3_100)).toContain(
       " 기계 산출: 가중치 합계 100.00% · 가중치×믹스로 기준선 셀 구성(step 4 별도 기준선 제안 없음)",
     );
-    expect(s3_100?.summary).not.toContain("정규화");
+    expect(combinedSummary(s3_100)).not.toContain("정규화");
     // 균등 prior 폴백 문구는 어떤 실행에서도 나오지 않는다.
     for (const p of [p102, p87, p100]) {
       const s3 = p.stepSummaries.find((s) => s.step === 3);
-      expect(s3?.summary).not.toContain("균등");
-      expect(s3?.summary).not.toContain("폴백");
+      expect(combinedSummary(s3)).not.toContain("균등");
+      expect(combinedSummary(s3)).not.toContain("폴백");
     }
   });
 
@@ -1801,8 +1815,8 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(control.find((r) => r.code === "latam_row")?.degenerateWith).toBeUndefined();
     // 기준선은 같아도 퇴화로 묶이지는 않는다 — 요약에 이름이 없다.
     const s4 = payloadOf(aid2).stepSummaries.find((s) => s.step === 4);
-    expect(s4?.summary).not.toContain("폴백 값 권역");
-    expect(s4?.summary).not.toContain("동일 값(퇴화)");
+    expect(combinedSummary(s4)).not.toContain("폴백 값 권역");
+    expect(combinedSummary(s4)).not.toContain("동일 값(퇴화)");
   });
 
   test("정합 5 (결정 2로 뒤집힘, design §3.5) — 이중 실패(step 3·4 모두 unparseable): 3단계에서 멈춘다, 버전 없음", async () => {
@@ -1827,16 +1841,16 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const s3 = stepSummaries.find((s) => s.step === 3);
     const s4 = stepSummaries.find((s) => s.step === 4);
     // 덧붙임 — LLM이 쓴 요약 문자열 뒤에 붙는다(재작성에 뭉개지지 않는다).
-    expect(s3?.summary.startsWith("스텁 단계 요약 — 테스트 고정문 기계 산출:")).toBe(true);
-    expect(s4?.summary.startsWith("스텁 단계 요약 — 테스트 고정문 기계 산출:")).toBe(true);
-    expect(s3?.summary).toContain("가중치×믹스로 기준선 셀 구성(step 4 별도 기준선 제안 없음)");
-    expect(s4?.summary).toMatch(
+    expect(combinedSummary(s3).startsWith("스텁 단계 요약 — 테스트 고정문 기계 산출:")).toBe(true);
+    expect(combinedSummary(s4).startsWith("스텁 단계 요약 — 테스트 고정문 기계 산출:")).toBe(true);
+    expect(combinedSummary(s3)).toContain("가중치×믹스로 기준선 셀 구성(step 4 별도 기준선 제안 없음)");
+    expect(combinedSummary(s4)).toMatch(
       / 기계 산출: 가중치·믹스 유도 기준선 — 라운딩 재정합 k 1\.000 → 저장 합계 12\.000B = 앵커 \$12\.00B\(0\.001B 격자 기준\)/,
     );
     // 사라진 1차 배율·LLM 제안 합계 — 문자열 어디에도 없다.
-    expect(s4?.summary).not.toContain("1차 배율");
-    expect(s4?.summary).not.toContain("scale");
-    expect(s4?.summary).not.toContain("rawTotal");
+    expect(combinedSummary(s4)).not.toContain("1차 배율");
+    expect(combinedSummary(s4)).not.toContain("scale");
+    expect(combinedSummary(s4)).not.toContain("rawTotal");
     // step 4 호출은 CAGR·오버라이드만 요청한다.
     const step4Prompt = llmStub.prompts.find((p) => p.includes(STEP4_PROMPT_MARK));
     expect(step4Prompt).toBeDefined();
@@ -1851,13 +1865,15 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const { aid, industryId } = insertAnalysis("배분 발췌 공백 스텁 산업");
     insertGroundedReference(industryId);
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
-    expect(payloadOf(aid).stepSummaries.find((s) => s.step === 3)?.summary).toContain(
-      " 권역 배분 근거 발췌 없음 — 맥락 없이 추정됨",
+    expect(combinedSummary(payloadOf(aid).stepSummaries.find((s) => s.step === 3))).toContain(
+      "권역 배분 근거 발췌 없음 — 맥락 없이 추정됨",
     );
     setWebResearchOverrideForTests({ configured: true, sources: SOURCES });
     const { aid: aid2 } = insertAnalysis("배분 발췌 성공 스텁 산업");
     await expect(runSizingPipeline(db, aid2)).resolves.toBeUndefined();
-    expect(payloadOf(aid2).stepSummaries.find((s) => s.step === 3)?.summary).not.toContain("권역 배분 근거 발췌 없음");
+    expect(combinedSummary(payloadOf(aid2).stepSummaries.find((s) => s.step === 3))).not.toContain(
+      "권역 배분 근거 발췌 없음",
+    );
   });
 
   test("정합 7 — 레거시: 가중치와 무관한 기준선의 저장 매트릭스도 가드를 통과하고 보조 함수가 그대로 돈다", async () => {
@@ -1993,10 +2009,10 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     expect(Math.round(total * 1000)).toBe(300);
     expect(total).not.toBeCloseTo(AWKWARD_SMALL.kOnlyTotal, 5);
     const s4 = stepSummaries.find((s) => s.step === 4);
-    expect(s4?.summary).toContain(
+    expect(combinedSummary(s4)).toContain(
       " · 라운딩 잔여 1격자(0.001B) 격자 단위 분배(동률 묶음 우선) → 저장 합계 0.300B = 앵커 $0.30B(0.001B 격자 기준)",
     );
-    expect(s4?.summary).not.toContain("≠ 앵커");
+    expect(combinedSummary(s4)).not.toContain("≠ 앵커");
     // 셀은 음수가 아니고 전부 격자 위(소수 3자리)다.
     for (const row of Object.values(matrix.baseline2026 as Record<string, Record<string, number>>)) {
       for (const v of Object.values(row)) {
@@ -2011,7 +2027,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const total = cellsTotal(matrix.baseline2026);
     expect(Math.round(total * 1000)).toBe(480370);
     expect(total).not.toBeCloseTo(AWKWARD_LARGE.kOnlyTotal, 4);
-    expect(stepSummaries.find((s) => s.step === 4)?.summary).toContain(
+    expect(combinedSummary(stepSummaries.find((s) => s.step === 4))).toContain(
       " → 저장 합계 480.370B = 앵커 $480.37B(0.001B 격자 기준)",
     );
   });
@@ -2107,7 +2123,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       expect(r.degenerateWith, r.code).toHaveLength(5);
       expect(r.weightBasis, r.code).toBe("prior");
     }
-    const s4 = stepSummaries.find((s) => s.step === 4)?.summary ?? "";
+    const s4 = combinedSummary(stepSummaries.find((s) => s.step === 4));
     expect(s4).toContain("권역 6개 동일 값(퇴화): ");
     expect(s4).toContain(" → 저장 합계 44.110B = 앵커 $44.11B(0.001B 격자 기준)");
   });
@@ -2239,21 +2255,21 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     );
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const prompts = llmStub.prompts;
-    for (const mark of [STEP3_PROMPT_MARK, STEP4_PROMPT_MARK, "3개 소스 관점에서"]) {
+    for (const mark of [STEP3_PROMPT_MARK, STEP4_PROMPT_MARK, "Provide estimates from 3 source perspectives"]) {
       const prompt = promptOf(prompts, mark);
-      expect(prompt).toContain("[수요 측 근거");
+      expect(prompt).toContain("[Demand-side evidence");
       expect(prompt).toContain("가중 평균 수요처 산업");
-      expect(prompt).toContain("시장규모 $11.00B");
-      expect(prompt).toContain("성장률 3.91%");
+      expect(prompt).toContain("market size $11.00B");
+      expect(prompt).toContain("growth rate 3.91%");
       // 방법 표기 — 무엇으로 가중했고 부호 필터가 없다는 사실을 블록 머리가 밝힌다.
-      expect(prompt).toContain("가중한 평균입니다");
+      expect(prompt).toContain("weighted by each industry's 2026 region x segment cell size");
       expect(prompt).toContain("baseline2026");
-      expect(prompt).toContain("부호와 무관하게 가중치가 있는 CAGR 셀을 모두 셉니다");
+      expect(prompt).toContain("every weighted CAGR cell is counted regardless of sign");
       // 축소 세그먼트를 포함한 사실 — 혼합 부호 평균을 성장률로 오독하지 않게 한다.
-      expect(prompt).toContain("0% 이하(축소) 세그먼트가 있어 그 무게만큼 평균이 낮아집니다");
+      expect(prompt).toContain("Included CAGR cells contain at least one segment at or below 0% (shrinking)");
       // 무가중 평균(양수만 8.7% / 전셀 5.5%)이 남은 경로가 없다.
-      expect(prompt).not.toContain("성장률 8.70%");
-      expect(prompt).not.toContain("성장률 5.50%");
+      expect(prompt).not.toContain("growth rate 8.70%");
+      expect(prompt).not.toContain("growth rate 5.50%");
     }
   });
 
@@ -2267,12 +2283,12 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     );
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const prompt = promptOf(llmStub.prompts, STEP4_PROMPT_MARK);
-    expect(prompt).toContain("[수요 측 근거");
-    expect(prompt).toContain("시장규모 $5.50B");
-    expect(prompt).toContain("성장률 미측정(가중할 2026년 셀 없음)");
+    expect(prompt).toContain("[Demand-side evidence");
+    expect(prompt).toContain("market size $5.50B");
+    expect(prompt).toContain("growth rate not measured (no 2026 cells to weight)");
     // 가중치가 없으므로 단순 평균으로 되돌아가지도, 축소 문장을 붙이지도 않는다.
-    expect(prompt).not.toContain("성장률 7.00%");
-    expect(prompt).not.toContain("0% 이하(축소) 세그먼트");
+    expect(prompt).not.toContain("growth rate 7.00%");
+    expect(prompt).not.toContain("at or below 0% (shrinking)");
   });
 
   test("권역별 기계 산출 노트 — 정규화 가중치·가중치 획득 경로(발췌 있음/없음/폴백)·셀 구성 사실, 뒤에 검증 전 접미", async () => {
@@ -2282,11 +2298,11 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     const { aid } = insertAnalysis("기계 산출 노트 발췌 있음 스텁 산업");
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const withExcerpts = payloadOf(aid).matrix.regions as StoredRegion[];
-    const china = withExcerpts.find((r) => r.code === "china")?.adjustment ?? "";
+    const china = proseKo(withExcerpts.find((r) => r.code === "china")?.adjustment);
     expect(china).toMatch(
       /^기계 산출: 가중치 30.00% — 앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정 · 웹 발췌 맥락 기반 LLM 추정 · 앵커 \$[\d.]+B × 가중치×믹스로 기준선 셀 구성\(소수 3자리 반올림\) — 스텁 배분 — 검증 전$/,
     );
-    expect(withExcerpts.find((r) => r.code === "latam_row")?.adjustment).toContain(
+    expect(proseKo(withExcerpts.find((r) => r.code === "latam_row")?.adjustment)).toContain(
       "외부 벤치마크 없음 — 모델 추정 · 웹 발췌 맥락 기반",
     );
     // 어긋난 계약(Σ = 102)에서 노트의 가중치는 정규화 뒤 값이다(원문 29 가 아니라 28.431).
@@ -2304,16 +2320,16 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     insertGroundedReference(industryId2);
     await expect(runSizingPipeline(db, aid2)).resolves.toBeUndefined();
     const noExcerpts = payloadOf(aid2).matrix.regions as StoredRegion[];
-    expect(noExcerpts.find((r) => r.code === "china")?.adjustment).toContain(
+    expect(proseKo(noExcerpts.find((r) => r.code === "china")?.adjustment)).toContain(
       "기계 산출: 가중치 28.43% — 앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정 · 발췌 없음 — 맥락 없이 LLM 추정",
     );
     // 모든 노트는 기계 산출문으로 시작하고 검증 전 접미로 끝난다 — 셀 점유율과의 정합은
     // 주장하지 않는다("반올림"까지만).
     for (const r of [...withExcerpts, ...noExcerpts]) {
-      expect(r.adjustment.startsWith("기계 산출: ")).toBe(true);
-      expect(r.adjustment.endsWith(" — 검증 전")).toBe(true);
-      expect(r.adjustment).not.toContain("정합");
-      expect(r.adjustment).not.toContain("정확히");
+      expect(proseKo(r.adjustment).startsWith("기계 산출: ")).toBe(true);
+      expect(proseKo(r.adjustment).endsWith(" — 검증 전")).toBe(true);
+      expect(proseKo(r.adjustment)).not.toContain("정합");
+      expect(proseKo(r.adjustment)).not.toContain("정확히");
     }
   });
 
@@ -2386,10 +2402,10 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     // 1. 프롬프트 — 출처명·연도·분해·금지 문장이 실린다.
     const step3Prompts = llmStub.prompts.filter((p) => p.includes(STEP3_PROMPT_MARK));
     expect(step3Prompts).toHaveLength(1); // 이탈이 없으므로 재질의 없음
-    expect(step3Prompts[0]).toContain("권역 점유율 외부 prior");
+    expect(step3Prompts[0]).toContain("[External region-share prior");
     expect(step3Prompts[0]).toContain("권역 분해 공표 협회 (2026)");
-    expect(step3Prompts[0]).toContain("중국 30.00%");
-    expect(step3Prompts[0]).toContain("평균하지 마세요");
+    expect(step3Prompts[0]).toContain("China 30.00%");
+    expect(step3Prompts[0]).toContain("Do not average it with other sources");
     // 2. 저장 — 하강 기록 + 출처 단위 증거가 버전 스냅샷과 함께 간다.
     const prior = matrix.anchor.regionPrior;
     expect(prior.state).toBe("selected");
@@ -2409,11 +2425,13 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     }
     expect(prior.deviation.totalVariationPp).toBe(0);
     // 4. 요약·등급 — 근거가 붙은 층만 한 계단 오른다(§6.4/D16).
-    const s3 = stepSummaries.find((s) => s.step === 3)?.summary ?? "";
+    const s3 = combinedSummary(stepSummaries.find((s) => s.step === 3));
     expect(s3).toContain("권역 prior: 권역 분해 공표 협회 (2026) 1건");
-    const grade = (matrix.sectionConfidence ?? []).find((s: { section: string }) => s.section === "권역·세그먼트 배분");
+    const grade = (matrix.sectionConfidence ?? []).find(
+      (s: { section: any }) => proseKo(s.section) === "권역·세그먼트 배분",
+    );
     expect(grade.grade).toBe("B-");
-    expect(grade.note).toContain("권역 분해 공표 협회");
+    expect(proseKo(grade.note)).toContain("권역 분해 공표 협회");
   });
 
   test("prior가 없으면 state:\"none\" + ungrounded 라벨 + 'prior 없음' 문장이 저장된다 (§3.7/§5.2/T15)", async () => {
@@ -2425,8 +2443,8 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const { matrix, stepSummaries } = payloadOf(aid);
     const step3Prompt = llmStub.prompts.filter((p) => p.includes(STEP3_PROMPT_MARK))[0];
-    expect(step3Prompt).toContain("[권역 prior 없음]");
-    expect(step3Prompt).toContain("prior를 만들어 말하지 마세요");
+    expect(step3Prompt).toContain("[No region prior]");
+    expect(step3Prompt).toContain("Do not invent a prior");
     const prior = matrix.anchor.regionPrior;
     expect(prior.state).toBe("none");
     expect(prior.reason).toBe("no_qualifying_source");
@@ -2438,9 +2456,11 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       expect(r.weightBasis).toBe("ungrounded");
       expect(r.priorWeight).toBeUndefined();
     }
-    expect(stepSummaries.find((s) => s.step === 3)?.summary).toContain("권역 prior 없음 — 자격 통과 출처 0건");
-    expect(matrix.limitations.some((l: string) => l.includes("외부 벤치마크와 대조되지 않았다"))).toBe(true);
-    const grade = (matrix.sectionConfidence ?? []).find((s: { section: string }) => s.section === "권역·세그먼트 배분");
+    expect(combinedSummary(stepSummaries.find((s) => s.step === 3))).toContain("권역 prior 없음 — 자격 통과 출처 0건");
+    expect(matrix.limitations.some((l: any) => proseKo(l).includes("외부 벤치마크와 대조되지 않았다"))).toBe(true);
+    const grade = (matrix.sectionConfidence ?? []).find(
+      (s: { section: any }) => proseKo(s.section) === "권역·세그먼트 배분",
+    );
     expect(grade.grade).toBe("C-");
   });
 
@@ -2506,7 +2526,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
       shareBasis: "revenue",
     });
     // 3. 1단계 기록이 무엇을 근거로 삼았는지 말한다(조용한 대체 없음).
-    const s1 = stepSummaries.find((s) => s.step === 1)?.summary ?? "";
+    const s1 = combinedSummary(stepSummaries.find((s) => s.step === 1));
     expect(s1).toContain("세그먼트 축: 출처 준용 — 세그먼트 구분 공표 협회 (2026) 발췌 0");
   });
 
@@ -2532,7 +2552,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
         kind: "web_research",
       })),
     );
-    expect(stepSummaries.find((s) => s.step === 1)?.summary).toContain("세그먼트 축: 리서치 기반 — 출처 2건");
+    expect(combinedSummary(stepSummaries.find((s) => s.step === 1))).toContain("세그먼트 축: 리서치 기반 — 출처 2건");
   });
 
   test("1단계 도출도 2개 미만이면 범용 기본값 — basis:generic, 근거 없음을 그대로 기록한다 (§3.3)", async () => {
@@ -2574,7 +2594,7 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     // R-6: one prompt carries the adopted split as narrative/constraint; the LLM
     // numeric weights are ignored and there is no divergence re-ask.
     expect(step3Prompts).toHaveLength(1);
-    expect(step3Prompts[0]).toContain("권역 점유율 외부 prior");
+    expect(step3Prompts[0]).toContain("[External region-share prior");
     for (const r of matrix.regions as StoredRegion[]) {
       expect(r.weight).toBe(split[r.code as keyof typeof split]);
       expect(r.weightBasis).toBe("prior");
@@ -2583,8 +2603,8 @@ describe("runSizingPipeline — 웹 접지 단계별 흐름", () => {
     }
     expect(matrix.anchor.regionPrior.deviation.totalVariationPp).toBe(0);
     const s3 = stepSummaries.find((s) => s.step === 3);
-    expect(s3?.summary).toContain("권역 prior: 권역 분해 공표 협회 (2026) 1건");
-    expect(s3?.pendingInputs).not.toContain("권역 prior 이탈 근거 보완");
+    expect(combinedSummary(s3)).toContain("권역 prior: 권역 분해 공표 협회 (2026) 1건");
+    expect(pendingKo(s3)).not.toContain("권역 prior 이탈 근거 보완");
   });
 
   test("근거 없는 균등 표(전 권역 동일 가중치·동일 믹스)는 저장을 거부한다 (§7 D15/V6)", async () => {

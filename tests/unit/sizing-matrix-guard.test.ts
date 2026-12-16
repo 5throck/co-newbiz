@@ -4,6 +4,7 @@
  *  the helper unit tests plus the §6 T1/T2 pipeline-level runs, driven by a
  *  stubbed LLM seam (mocked llm module — degenerate completion, no network). */
 import { test, expect, describe, afterAll, beforeEach, mock } from "bun:test";
+import { proseKo, proseListKo, summaryKo, pendingKo } from "./helpers/prose-render.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 // type-only fixture annotation (below) — import type is erased at runtime
 import type { TopDownConsensusSource } from "../../app/web-next/lib/market-sizing-pipeline.ts";
@@ -56,7 +57,7 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
     if (llmStub.notJsonMarkers?.some((m) => text.includes(m))) {
       return Promise.resolve({ source: "llm" as const, text: "스텁 원문 — JSON 아님" });
     }
-    if (text.includes("웹 발췌 정량 추출")) {
+    if (text.includes("Web excerpt quantitative extraction")) {
       const sources = Array.isArray(llmStub.json.sources)
         ? (llmStub.json.sources as Array<Record<string, unknown>>)
         : [];
@@ -152,9 +153,7 @@ describe("assertUsableWeights — zero-weight fail-closed guard (item A)", () =>
     const src = readFileSync("app/web-next/lib/market-sizing-pipeline.ts", "utf8");
     expect(src).toContain("assertUsableWeights(rawWeightSum)");
     const read = src.indexOf("let allocation = readAllocation(allocJson)");
-    const retry = src.indexOf(
-      "if (!allocation.ok) allocation = readAllocation(await askJsonTracked(industry, allocationInstruction))",
-    );
+    const retry = src.indexOf("if (!allocation.ok)", read);
     const stop = src.indexOf("throw new SizingAllocationUnusable(");
     const call = src.indexOf("assertUsableWeights(rawWeightSum)");
     const step4 = src.indexOf("Step 4: per-cell");
@@ -276,7 +275,7 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
 
   test("결정 2 (design §3.5 flip) — step 3 fails outright (unparseable): the run stops at step 3, nothing is stored", async () => {
     llmStub.json = stubCompletion(0); // would throw if parsed — it never is
-    llmStub.notJsonMarkers = ["권역별 가중치와 세그먼트 믹스를 추정하세요"];
+    llmStub.notJsonMarkers = ["Estimate the weight of each region and the segment mix"];
     const aid = insertAnalysis("스텝3 실패 정지 스텁 산업");
     await expect(runSizingPipeline(db(), aid)).rejects.toThrow("3단계");
     const row = analysisRow(aid);
@@ -347,9 +346,9 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
     // Single-source pinning: the primary source's own stated CAGR is the only input.
     // ADR-0228 D-5: the persisted note is the short caveat (source/CAGR basis live in
     // consistency.source and the reference chip) and carries a stable toleranceKind.
-    expect(matrix.consistency.tolerance).toBe("같은 출처 단일 입력 · 내부 정합성 확인용(독립 검증 아님)");
+    expect(proseKo(matrix.consistency.tolerance)).toBe("같은 출처 단일 입력 · 내부 정합성 확인용(독립 검증 아님)");
     expect((matrix.consistency as { toleranceKind?: string }).toleranceKind).toBe("same_source");
-    expect(matrix.consistency.tolerance).not.toContain("스텁 리서치 기관 전망");
+    expect(proseKo(matrix.consistency.tolerance)).not.toContain("스텁 리서치 기관 전망");
     // The tracked LLM prior queries are not burned: step-5 consensus AND the
     // step 5-B forecast ask (both reuse the same recorded reference) are skipped.
     const prompts = llmStub.prompts.join("\n");
@@ -373,9 +372,9 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
     const prompts = llmStub.prompts.join("\n");
     expect(prompts).not.toContain("공개된 시장 성장률 컨센서스");
     // D-2: the step 5-B LLM-prior forecast fallback is removed — never asked.
-    expect(prompts).not.toContain("발표한 미래 전망치를 알고 있는가");
+    expect(prompts).not.toContain("publicly reported future market forecast");
     expect(matrix.consistency.topDownCagr).toBe(0);
-    expect(matrix.consistency.tolerance).toBe(
+    expect(proseKo(matrix.consistency.tolerance)).toBe(
       "탑다운 컨센서스 미입력 — primary가 CAGR·두 점 정보를 제공하지 않았습니다(다른 출처로 채우지 않음).",
     );
   });
@@ -387,8 +386,8 @@ describe("runSizingPipeline — zero-baseline fail-closed (§6 T1/T2)", () => {
 describe("runSizingPipeline — 결정 2: 보호 모드 실패·미설정 시작 관문·감사 행", () => {
   const NOW = "2026-12-12T00:00:00Z";
   const REGION_CODES = ["china", "apac_ex_china", "north_america", "europe", "mea", "latam_row"];
-  const STEP3_MARK = "권역별 가중치와 세그먼트 믹스를 추정하세요";
-  const STEP4_MARK = "권역×세그먼트별 2026 기준선의 2026→2030 CAGR";
+  const STEP3_MARK = "Estimate the weight of each region and the segment mix";
+  const STEP4_MARK = "Estimate the 2026→2030 CAGR";
   beforeEach(() => {
     llmStub.armed = true;
     llmStub.prompts.length = 0;
@@ -872,8 +871,8 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
     expect(sweep.feasible_ratio).toBeGreaterThanOrEqual(0);
     // The step-2/4 prompt constraints carried the injected block.
     const prompts = llmStub.prompts.join("\n");
-    expect(prompts).toContain("몬테카를로 스윕");
-    expect(prompts).toContain("셀별 CAGR 산출에 우선 반영");
+    expect(prompts).toContain("Latest Monte Carlo sweep");
+    expect(prompts).toContain("Prioritize this combination's upper-bound contribution when estimating cell CAGR");
     // The new payload records the fresh CAGR gap (our 5.0 vs external 10 → 50%).
     const stored = db()
       .query("SELECT payload FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1")
@@ -908,7 +907,7 @@ describe("runSizingPipeline — MC sweep injection + exclusion proposal (amendme
       }
     ).c;
     expect(sweepCount).toBe(0);
-    expect(llmStub.prompts.join("\n")).not.toContain("몬테카를로 스윕");
+    expect(llmStub.prompts.join("\n")).not.toContain("Latest Monte Carlo sweep");
   });
 
   test("AC-exclusion — gap worsening beyond the noise band inserts ONE exclusion proposal (top leave-one-out candidate, reference-quality warning, never auto-excludes)", async () => {

@@ -8,7 +8,7 @@
 
 import { type TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { KO_DATA } from "../../lib/ko-data-values.ts";
+import { isMarkerOnly } from "../../lib/markers.ts";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ReviewBuckets } from "../ReviewBuckets.tsx";
 import { stageArtifactTabs } from "../../lib/review/stage-artifact-labels.ts";
@@ -296,22 +296,18 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
       // Greenfield: M&A-only suggestions (stake, instrument mix) are never copied into the form.
       stake_type: isGf ? h.stake_type : (r.stake_type ?? h.stake_type),
       instrument_mix: isGf ? h.instrument_mix : (r.instrument_mix ?? h.instrument_mix),
-      tax_structure_note:
-        r.four_axis.tax_structure_note !== KO_DATA.needsVerification
-          ? r.four_axis.tax_structure_note
-          : h.tax_structure_note,
-      liability_isolation_note:
-        r.four_axis.liability_isolation_note !== KO_DATA.needsVerification
-          ? r.four_axis.liability_isolation_note
-          : h.liability_isolation_note,
-      financing_leverage_note:
-        r.four_axis.financing_leverage_note !== KO_DATA.needsVerification
-          ? r.four_axis.financing_leverage_note
-          : h.financing_leverage_note,
-      exit_structure_note:
-        r.four_axis.exit_structure_note !== KO_DATA.needsVerification
-          ? r.four_axis.exit_structure_note
-          : h.exit_structure_note,
+      tax_structure_note: !isMarkerOnly(r.four_axis.tax_structure_note, "needs_verification")
+        ? r.four_axis.tax_structure_note
+        : h.tax_structure_note,
+      liability_isolation_note: !isMarkerOnly(r.four_axis.liability_isolation_note, "needs_verification")
+        ? r.four_axis.liability_isolation_note
+        : h.liability_isolation_note,
+      financing_leverage_note: !isMarkerOnly(r.four_axis.financing_leverage_note, "needs_verification")
+        ? r.four_axis.financing_leverage_note
+        : h.financing_leverage_note,
+      exit_structure_note: !isMarkerOnly(r.four_axis.exit_structure_note, "needs_verification")
+        ? r.four_axis.exit_structure_note
+        : h.exit_structure_note,
       rationale: r.rationale_draft || h.rationale,
     }));
   }

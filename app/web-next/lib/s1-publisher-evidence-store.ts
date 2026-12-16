@@ -5,6 +5,7 @@ import { appendAudit } from "../../../db/lib/access-control.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
 import type { SourcedRegionalModel, SourcedRegionalReconciliation } from "./market-sourced-regional-model.ts";
 import type { PublisherSeriesEvidence } from "./s1-publisher-series.ts";
+import type { ProseValue } from "./localization/prose.ts";
 
 interface RunRow {
   id: string;
@@ -37,7 +38,7 @@ export type DraftPreview = {
   projected_usd_b: number;
   regions: { code: string; label: string; baseline_usd_b: number; projected_usd_b: number }[];
   reconciliation?: SourcedRegionalReconciliation | null;
-  limitations: string[];
+  limitations: ProseValue[];
 };
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");

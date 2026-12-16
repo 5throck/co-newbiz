@@ -284,6 +284,8 @@ export interface CompleteDetailed {
   usage: LlmUsage;
   /** Provider finish/stop reason when reported; "length" / "max_tokens" means the output was cut off. */
   finishReason?: string;
+  /** llm_call_log.id of the ledger row written for this call (null when logging failed). */
+  callId?: string | null;
 }
 
 /** Like complete() but also returns usage (provider-reported, or flagged estimate). */
@@ -313,7 +315,7 @@ export async function completeDetailed(
       reply.usage ?? estimatedUsage(cfg.provider, model, messages.map((m) => m.content).join("\n"), reply.text);
     // 직접 호출 지점도 ADR-0128 런 장부에 남는다 — completeOrFallback 경로의 기록과 중복되지 않도록
     // 성공/실패 로그는 이곳(complete)에서만 담당한다.
-    logAgentCall(
+    const callId = logAgentCall(
       opts.agent,
       { source: "llm", provider: cfg.provider, model },
       true,
@@ -322,7 +324,7 @@ export async function completeDetailed(
       usage,
       opts.dryRun,
     );
-    return { text: reply.text, usage, finishReason: reply.finishReason };
+    return { text: reply.text, usage, finishReason: reply.finishReason, callId };
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     logAgentCall(
@@ -657,7 +659,9 @@ function buildRequest(cfg: ProviderConfig, spec: CallSpec) {
             tools: [
               {
                 name: structured.name,
-                description: `Return the ${structured.name} result.`,
+                description: renderFragment("_shared.structured_tool_description", {
+                  params: { schemaName: structured.name },
+                }),
                 input_schema: structured.jsonSchema,
               },
             ],
@@ -992,7 +996,7 @@ function logAgentCall(
   latencyMs: number,
   usage: LlmUsage | null = null,
   dryRun?: DryRunContext,
-): void {
+): string | null {
   const projectId = agent.projectId ?? (agent.contextType === "project" ? agent.contextId : undefined);
   if (outcome.source === "llm") {
     const end = Date.now();
@@ -1023,8 +1027,9 @@ function logAgentCall(
         ? { ...(agent.detail ?? {}), outputLocale: agent.detail?.outputLocale ?? dryRun.outputLocale }
         : agent.detail;
     const detailJson = serializeCallDetail(detail);
+    const callId = ulid();
     const baseParams = [
-      ulid(),
+      callId,
       agent.key,
       agent.purpose,
       agent.contextType ?? null,
@@ -1073,9 +1078,11 @@ function logAgentCall(
         throw insertErr;
       }
     }
+    return callId;
   } catch (err) {
     // 런 장부 기록 실패는 본 기능을 막지 않는다 — 관찰 가능성 손실만 남긴다.
     console.error("llm_call_log write failed:", err instanceof Error ? err.message : err);
+    return null;
   }
 }
 

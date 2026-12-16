@@ -167,6 +167,7 @@ describe("prompt registry v3 machine bar", () => {
       /invalid or missing localePolicy/,
     );
     expect(() => validate([fixturePrompt({ localePolicy: "fixed:en" })])).not.toThrow();
+    expect(() => validate([fixturePrompt({ localePolicy: "fixed:$outputLocale" })])).not.toThrow();
     expect(() => validate([fixturePrompt({ localePolicy: "search_market" })])).not.toThrow();
     expect(() =>
       validate([

@@ -1,8 +1,12 @@
 #!/usr/bin/env bun
 /**
- * @version 3.1.0
+ * @version 3.2.0
  *
  * Changelog:
+ *   3.2.0 (2026-12-16, ADR-0230 / design 2026-12-16-llm-output-locale §9.3,
+ *     §12 row 8) — localePolicy `fixed:$outputLocale` (a runtime target locale
+ *     for translation prompts such as i18n.localize_fields); i18n.localize_fields
+ *     joins the JSON-output bar set. Existing fixed:<code> validation unchanged.
  *   3.1.0 (2026-12-16, ADR-0230 / design 2026-12-16-llm-output-locale §10) —
  *     the 5-section skeleton, closed-heading and Hangul machine-bar checks move
  *     to the shared app/web-next/lib/prompt-machine-bar.ts module so the Flow
@@ -177,9 +181,10 @@ const JSON_OUTPUT = new Set<string>([
   "committee.turn",
   "committee.consensus",
   "committee.minutes_turns",
+  "i18n.localize_fields",
 ]);
 
-const LOCALE_POLICY_FIXED_RE = /^fixed:[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*$/;
+const LOCALE_POLICY_FIXED_RE = /^fixed:(\$outputLocale|[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*)$/;
 const LANGUAGE_DIRECTIVE_INCLUDE = "{{> _shared.language_directive}}";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 

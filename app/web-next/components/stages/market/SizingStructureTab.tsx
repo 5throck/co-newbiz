@@ -10,6 +10,7 @@ import { SegmentAxisBasis } from "./SegmentAxisBasis.tsx";
 import { StepSensitivityChart } from "./SizingCharts.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
 import { useTranslations } from "next-intl";
+import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
 
 export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
   const tr = useTranslations();
@@ -96,7 +97,7 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
                   {t("chainGrade")} {matrix.chainGrade.grade}
                 </span>
                 <p className="mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                  {matrix.chainGrade.note}
+                  {renderProseValue(matrix.chainGrade.note, proseT(tr))}
                 </p>
                 <p className="mt-1 text-[length:var(--fs-caption)]">
                   {t("statisticalHops")} {matrix.chainGrade.statisticalHops}
@@ -128,14 +129,16 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
                     <tr key={i}>
                       <td className="font-semibold">{r.relation}</td>
                       <td>{r.name}</td>
-                      <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{r.note ?? "—"}</td>
+                      <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                        {r.note ? renderProseValue(r.note, proseT(tr)) : "—"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <p className="sizing-note-list mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-              {matrix.chainDirection.note}
+              {renderProseValue(matrix.chainDirection.note, proseT(tr))}
             </p>
 
             {/* 가치사슬 연계 — 링크 + 승인 대기 제안 + 등급 (S1 산출물, ADR-0126) */}

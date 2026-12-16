@@ -23,6 +23,7 @@ import { defaultLocale, getLocaleEntry, isLocale, type Locale } from "../i18n/co
 import {
   buildParamValues,
   collectFragmentSources,
+  collectTemplateUsage,
   expandTemplate,
   parseTemplate,
   renderTemplateNodes,
@@ -115,6 +116,15 @@ function resolveLanguageName(policy: LocalePolicy, outputLocale: Locale): string
   if (policy === "search_market") return SEARCH_MARKET_LANGUAGE_NAME;
   if (policy.startsWith("fixed:")) {
     const code = policy.slice("fixed:".length);
+    // `fixed:$outputLocale` is a runtime target locale (translation prompts):
+    // the output language is fixed to the caller's outputLocale parameter
+    // rather than the viewer's request locale. The hash stays registry-source
+    // stable across target locales because the policy string is unchanged.
+    if (code === "$outputLocale") {
+      const dynamic = getLocaleEntry(outputLocale);
+      if (!dynamic) throw new Error(`unknown output locale '${outputLocale}'`);
+      return dynamic.llmLanguageName;
+    }
     const entry = getLocaleEntry(code);
     if (!entry) throw new Error(`localePolicy fixed:${code} references an unknown locale '${code}'`);
     return entry.llmLanguageName;
@@ -170,10 +180,17 @@ function renderSystemText(
 ): string {
   const languageName = resolveLanguageName(source.localePolicy, outputLocale);
   const builtins: Record<string, string> = builtinsOverride ?? (languageName !== undefined ? { languageName } : {});
+  // System-only rendering validates only caller params the system template actually uses
+  // (userTemplate params belong to the prompt as a whole and must not read as "unused").
+  const systemUsage = collectTemplateUsage(
+    expandTemplate(parseTemplate(source.prompt.system), FRAGMENT_RECORD, source.key).nodes,
+  );
   const rendered = renderTemplates({
     label: source.key,
     templates: [source.prompt.system],
-    params: source.params.filter((p) => (p.source ?? "caller") === "caller") as TemplateParamDecl[],
+    params: source.params.filter(
+      (p) => (p.source ?? "caller") === "caller" && systemUsage.params.has(p.name),
+    ) as TemplateParamDecl[],
     callerParams: params,
     builtins,
   });

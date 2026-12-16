@@ -1352,7 +1352,7 @@ export function buildSourcedRegionalMatrix(
             year: 2026,
             sourceUrl: anchor.url,
             status: "consensus",
-            note: anchor.reason,
+            note: [anchor.reason],
           },
         ],
         sourceDecisions: sources,

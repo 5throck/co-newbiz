@@ -1,6 +1,7 @@
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import type { SizingMatrix, UniformFallbackFinding } from "../../../lib/market-sizing.ts";
 import type { SearchDiagnosticsView, SearchDiagnosticsCandidate } from "../../../lib/s1-search-diagnostics.ts";
+import type { ProseValue } from "../../../lib/localization/prose.ts";
 
 /** POST /api/market-overview/analyses/[id]/search-assist response (design §5.3, no DB write). */
 export interface SearchAssistReferencePrefill {
@@ -212,10 +213,20 @@ export interface AssumptionRow {
   ttl_days: number | null;
 }
 export interface VersionInfo {
+  id?: string;
   version_no: number;
   changelog: string | null;
   created_by: string;
   created_at: string;
+}
+
+/** ADR-0230 §7.5 read-overlay metadata attached to a localized payload. */
+export interface LocalizationMetaView {
+  requested: string;
+  served: Record<string, string>;
+  fallbacks: string[];
+  stale: string[];
+  provenance?: Record<string, string>;
 }
 export interface ChainLink {
   id: string;
@@ -278,10 +289,18 @@ export interface AnalysisDetail {
   /** D-9/D-10 additive search diagnostics view (latest data_source_required failure); null when none. */
   search_diagnostics?: SearchDiagnosticsView | null;
   versions: Array<{
+    id?: string;
     version_no: number;
     payload: {
       matrix?: SizingMatrix;
-      stepSummaries?: Array<{ step: number; summary: string; source: string; pendingInputs: string[] }>;
+      stepSummaries?: Array<{
+        step: number;
+        summary: string;
+        source: string;
+        summaryCodes?: ProseValue[];
+        pendingInputs: ProseValue[];
+      }>;
+      _localization?: LocalizationMetaView;
     } | null;
     changelog: string | null;
     created_by: string;

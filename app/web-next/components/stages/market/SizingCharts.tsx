@@ -9,6 +9,7 @@ import { type SizingMatrix, segmentsOf, regionTotal, global2026 } from "../../..
 // mix axis are the same numbers a reader compares across tabs, so they never diverge.
 import { formatPct, pctPoints } from "../../../lib/format.ts";
 import { consolidateRegionAdjustments } from "../../../lib/region-adjustment-display.ts";
+import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
 import {
   isSyntheticExternalReferenceSource,
   visibleAnchorSources,
@@ -224,6 +225,7 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
   const t = useTranslations("stages.s1.sizingCharts");
   const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
+  const tp = useTranslations();
   const segs = segmentsOf(matrix);
   // 권역 prior (design 2026-12-14-region-share-benchmark-prior §6). 필드 **부재**는
   // 규칙 이전 버전이므로 prior 열·라벨을 아예 렌더하지 않는다(D13/R8) — 부재를
@@ -250,7 +252,9 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
   const fmtPp = (v: number): string => pctPoints(v, { unit: "percent", signed: true });
   // 주요 조정 열: 행마다 반복되는 공통 조항은 표 하단 비고(tfoot) 한 곳으로 모으고,
   // 각 행에는 그 권역 고유 조항만 남긴다(design 2026-12-15-s1-region-adjustment-notes-display).
-  const adjustmentDisplay = consolidateRegionAdjustments(matrix.regions);
+  const adjustmentDisplay = consolidateRegionAdjustments(
+    matrix.regions.map((r) => ({ ...r, adjustment: renderProseValue(r.adjustment, proseT(tp)) })),
+  );
   const noteColSpan = segs.length + 3 + (hasPriorColumn ? 2 : 0);
   return (
     <>

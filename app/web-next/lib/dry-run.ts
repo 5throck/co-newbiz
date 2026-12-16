@@ -630,7 +630,6 @@ function buildDryRunParams(
   for (const decl of decls) {
     if ((decl.source ?? "caller") !== "caller") continue;
     if (Object.hasOwn(out, decl.name)) continue;
-    if ((decl.required ?? true) === false) continue;
     if (decl.type === "number") out[decl.name] = 1;
     else if (decl.type === "boolean") out[decl.name] = false;
     else if (sampleText && !sampleUsed) {

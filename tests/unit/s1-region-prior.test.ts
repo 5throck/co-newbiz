@@ -339,17 +339,17 @@ describe("prompt and reader wording", () => {
   test("선택된 prior는 출처명·연도·분해·금지 6문장으로 프롬프트에 실린다(T14)", () => {
     const prior = selectOf([candidate()]);
     const block = buildRegionPriorPromptBlock(prior);
-    expect(block).toContain("권역 점유율 외부 prior");
+    expect(block).toContain("[External region-share prior");
     expect(block).toContain("SIA 2026 (2026)");
-    expect(block).toContain("중국 24.00%");
-    expect(block).toContain("북미 31.00%");
-    expect(block).toContain("합계 100");
-    expect(block).toContain("평균하지 마세요");
-    expect(block).toContain("prior를 발명하지 마세요");
-    expect(block).toContain("10.00%p를 넘게 벗어나면 그 근거가 필요합니다");
-    expect(block).toContain("인용");
+    expect(block).toContain("China 24.00%");
+    expect(block).toContain("North America 31.00%");
+    expect(block).toContain("sum 100");
+    expect(block).toContain("Do not average it with other sources");
+    expect(block).toContain("do not invent a prior");
+    expect(block).toContain("deviates from the prior by more than 10.00%p, that deviation needs a reason");
+    expect(block).toContain("citation");
     // 발췌 배정 금지는 그대로 남는다(가짜 정밀도 방지).
-    expect(block).toContain("발췌에서 가중치·믹스 값을 배정하는 것은 계속 금지");
+    expect(block).toContain("Assigning weight or mix values from excerpts remains forbidden");
   });
 
   test("conflict는 두 번째 출처의 분해와 '평균하지 말 것' 문장을 병기한다", () => {
@@ -360,18 +360,18 @@ describe("prompt and reader wording", () => {
     ]);
     expect(prior.state).toBe("conflict");
     const block = buildRegionPriorPromptBlock(prior);
-    expect(block).toContain("두 번째 출처");
+    expect(block).toContain("Second source at the same tier");
     expect(block).toContain("B (2026)");
-    expect(block).toContain("평균하지 말고 하나를 선택");
+    expect(block).toContain("Do not average them; choose one");
   });
 
   test("prior가 없으면 블록을 생략하지 않고 'prior 없음'을 문장으로 말한다(T15)", () => {
     const prior = selectOf([candidate({ regionSplit: null })]);
     expect(prior.state).toBe("none");
     const block = buildRegionPriorPromptBlock(prior);
-    expect(block).toContain("[권역 prior 없음]");
-    expect(block).toContain("prior를 만들어 말하지 마세요");
-    expect(block).toContain("화면에도 그렇게 표시됩니다");
+    expect(block).toContain("[No region prior]");
+    expect(block).toContain("Do not invent a prior");
+    expect(block).toContain("the screen states this");
   });
 
   test("ko/en 로케일에 prior 열·라벨·인용 문구·none 문구가 모두 있다(T18/§6.2)", () => {
@@ -432,9 +432,9 @@ describe("applyRegionPrior — the pipeline computes the deviation, the model ne
     expect(app.deviation.totalVariationPp).toBe(6.5);
     expect(app.deviation.totalVariationUnexplained).toBe(false);
     const note = buildReasonReaskNote(app.missingJustification);
-    expect(note).toContain("[근거 재요청]");
-    expect(note).toContain("북미");
-    expect(note).toContain("10.00%p를 넘게");
+    expect(note).toContain("[Reason re-request]");
+    expect(note).toContain("North America");
+    expect(note).toContain("more than 10.00%p");
   });
 
   test("근거 하한은 길이·정지목록·크기/방향 3규칙이다(§5.4)", () => {

@@ -107,6 +107,9 @@ call_sites:
   - file: app/web-next/lib/s1-search-assist.ts
     sites: 1
     exempt: "Evidence or web-research pipeline (S1 search-assist excerpt extraction — quote-verified, never persists unverified values); the golden set has no expectation type for it."
+  - file: app/web-next/lib/localization/job.ts
+    sites: 1
+    exempt: "Localization translation job (ADR-0230 §9.3): prose translation is validated deterministically (key set, numbers, marker tokens, URLs, citation tags, contract tokens, added-text and script plausibility) with one retry and writes no row on failure; tests/unit/localization-job.test.ts covers validation/retry/idempotency and no-write behavior; the golden set has no expectation type for translation wording."
   - file: app/web-next/lib/opportunity-factors.ts
     sites: 1
     json_parse_migration: "Deferred: no suite covers it (exempt); migrating without a suite would be unmeasured."

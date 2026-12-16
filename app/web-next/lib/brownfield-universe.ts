@@ -13,6 +13,7 @@
 //   - name_fallback ← market_scope name join (industry_id NULL only)
 //   - unset        ← honest unset; no anchor is quoted.
 import type { Database } from "bun:sqlite";
+import { translateStoredColumn } from "./localization/server-prose.ts";
 import rules from "./universe-direction-rules.json";
 import { formatPct } from "./format.ts";
 import { resolveS1Reference } from "./s1-reference.ts";
@@ -136,7 +137,7 @@ export function s1ManifestLine(res: UniverseS1Resolution): string | null {
     `${label} v${row.version_no}`,
     `신뢰도 ${grade}`,
     anchor != null ? `기준 규모 $${anchor.toFixed(2)}B` : "",
-    row.confidence_basis ? `근거: ${row.confidence_basis.slice(0, 80)}` : "",
+    row.confidence_basis ? `근거: ${(translateStoredColumn(row.confidence_basis) ?? "").slice(0, 80)}` : "",
   ].filter(Boolean);
   return `S1 시장분석 (${parts.join(" · ")})`;
 }

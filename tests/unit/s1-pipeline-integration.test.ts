@@ -6,6 +6,7 @@
  */
 import { test, expect, beforeAll, afterAll, describe, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
+import { proseKo, proseListKo, summaryKo, pendingKo } from "./helpers/prose-render.ts";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
@@ -49,7 +50,7 @@ const agentCalls: Array<{
   contextId?: string;
   detail?: Record<string, unknown>;
 }> = [];
-const EXTRACTION_MARKER = "웹 발췌 정량 추출";
+const EXTRACTION_MARKER = "Web excerpt quantitative extraction";
 const WEB_EXCERPT_SOURCES = [
   {
     title: "검증 웹 출처 1",
@@ -156,7 +157,10 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
       return Promise.resolve({ source: "llm" as const, text: "스텁 요약" });
     }
     if (text.includes(EXTRACTION_MARKER)) {
-      if (text.includes("primary 출처") && (scenario === "fp_fail" || scenario === "fdiff_degraded")) {
+      if (
+        text.includes("published by the primary source") &&
+        (scenario === "fp_fail" || scenario === "fdiff_degraded")
+      ) {
         return Promise.resolve({
           source: "llm" as const,
           text: JSON.stringify({
@@ -189,7 +193,7 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
       }));
       return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ items }) });
     }
-    if (text.includes("가치사슬에서 어디에 위치")) {
+    if (text.includes("Analyze where this industry sits in the value chain")) {
       return Promise.resolve({
         source: "llm" as const,
         text: JSON.stringify({
@@ -203,19 +207,19 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
         }),
       });
     }
-    if (text.includes("경쟁 구조를 분석하세요")) {
+    if (text.includes("Analyze the competitive structure of this market")) {
       return Promise.resolve({
         source: "llm" as const,
         text: JSON.stringify({ structure: "경쟁적", players: [] }),
       });
     }
-    if (text.includes("추정치를 3개 소스 관점에서 제시")) {
+    if (text.includes("Provide estimates from 3 source perspectives")) {
       return Promise.resolve({
         source: "llm" as const,
         text: JSON.stringify({ sources: sourcesForScenario(scenario) }),
       });
     }
-    if (text.includes("권역별 가중치와 세그먼트 믹스를 추정하세요")) {
+    if (text.includes("Estimate the weight of each region and the segment mix")) {
       const codes = ["china", "apac_ex_china", "north_america", "europe", "mea", "latam_row"];
       const segs = text.includes("construction") ? ["construction", "mining"] : ["national_total"];
       const regions = codes.map((code, i) => ({
@@ -226,7 +230,7 @@ mock.module("../../app/web-next/lib/llm.ts", () => ({
       }));
       return Promise.resolve({ source: "llm" as const, text: JSON.stringify({ regions }) });
     }
-    if (text.includes("발표한 미래 전망치를 알고 있는가")) {
+    if (text.includes("publicly reported future market forecast")) {
       if (scenario === "fp_fail" || scenario === "fdiff_degraded") {
         return Promise.resolve({
           source: "llm" as const,
@@ -283,11 +287,15 @@ afterAll(() => {
   }
 });
 
-function newAnalysis(geography: "domestic" | "global" | null): string {
+function newAnalysis(
+  geography: "domestic" | "global" | null,
+  outputLocale?: string,
+  indId: string = industryId,
+): string {
   const aid = ulid();
   db.run(
-    "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, market_geography) VALUES (?,?,?,?,?,?)",
-    [aid, industryId, "in_progress", "test", NOW, geography],
+    "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, market_geography, output_locale) VALUES (?,?,?,?,?,?,?)",
+    [aid, indId, "in_progress", "test", NOW, geography, outputLocale ?? null],
   );
   return aid;
 }
@@ -368,7 +376,7 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
     expect(m.cagrBase.KR.national_total).toBeCloseTo(0.06, 6);
     expect(m.regions[0].mix).toEqual({ national_total: 100 });
     expect(m.sourcePinning.segmentAxis.source).toBe("national_uniform");
-    expect(m.consistency.tolerance).toContain("non_independent");
+    expect(proseKo(m.consistency.tolerance)).toContain("non_independent");
   });
 
   test("domestic with only a global source → blocked domestic_source_unavailable, failure row, no version", async () => {
@@ -485,5 +493,86 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
     expect(m.sourcePinning.waived).toBe(true);
     // clean up active reference so later tests (none after) unaffected
     db.run("UPDATE market_external_reference SET superseded_at = ? WHERE industry_id = ?", [NOW, industryId]);
+  });
+
+  test("analysis output_locale en renders English directives and records detail.outputLocale on every S1 call", async () => {
+    scenario = "domestic_segmented";
+    agentCalls.length = 0;
+    prompts.length = 0;
+    const enIndustryId = ulid();
+    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+      enIndustryId,
+      "99804",
+      "S1 로케일 테스트 산업",
+      "s1 locale test",
+      NOW,
+    ]);
+    const aid = newAnalysis("domestic", "en", enIndustryId);
+    await expect(pipeline.runSizingPipeline(db, aid)).resolves.toBeUndefined();
+    expect(prompts.length).toBeGreaterThan(0);
+    const joined = prompts.join("\n");
+    expect(joined).toContain("Write every narrative value in English.");
+    expect(joined).not.toContain("Write every narrative value in Korean.");
+    expect(agentCalls.length).toBeGreaterThan(0);
+    for (const call of agentCalls) expect(call.detail?.outputLocale).toBe("en");
+
+    // PR 7 write path: payload meta.outputLocale, deterministic prose codes,
+    // changelog/confidence_basis encoded refs, and localized_content source rows
+    // in the same transaction as the immutable version.
+    const version = db
+      .query(
+        "SELECT id, payload, changelog, confidence_basis FROM market_sizing_version WHERE analysis_id = ? ORDER BY version_no DESC LIMIT 1",
+      )
+      .get(aid) as { id: string; payload: string; changelog: string; confidence_basis: string };
+    const parsed = JSON.parse(version.payload) as {
+      meta?: { outputLocale?: string; changelog?: any };
+      matrix: any;
+      stepSummaries: any[];
+    };
+    expect(parsed.meta?.outputLocale).toBe("en");
+    expect(parsed.meta?.changelog).toMatchObject({ code: "payload.s1.changelog.first", params: {} });
+    expect(parsed.matrix.consistency.tolerance).toMatchObject({ code: expect.stringMatching(/^payload\.s1\./) });
+    expect(parsed.stepSummaries[0].pendingInputs[0]).toMatchObject({ code: "payload.s1.pending.hops" });
+    expect(JSON.parse(version.changelog)).toMatchObject({ code: "payload.s1.changelog.first" });
+    expect(JSON.parse(version.confidence_basis)).toMatchObject({
+      code: expect.stringMatching(/^payload\.s1\.confidence_basis\./),
+    });
+    const localized = db
+      .query(
+        "SELECT id, entity_type, entity_id, field_path, locale, content, is_source, provenance, status, source_hash, content_hash, prompt_key, llm_call_id, created_by, created_at FROM localized_content WHERE entity_type = 'market_sizing_version' AND entity_id = ? ORDER BY field_path",
+      )
+      .all(version.id) as Array<Record<string, any>>;
+    expect(localized.length).toBeGreaterThan(0);
+    expect(localized.some((r) => r.field_path === "/stepSummaries/0/summary")).toBe(true);
+    expect(localized.some((r) => r.field_path.includes("consistency/tolerance"))).toBe(false);
+    for (const row of localized) {
+      expect(row.entity_type).toBe("market_sizing_version");
+      expect(row.entity_id).toBe(version.id);
+      expect(row.locale).toBe("en");
+      expect(row.is_source).toBe(1);
+      expect(row.provenance).toBe("generated");
+      expect(row.status).toBe("fresh");
+      expect(row.source_hash).toBe(row.content_hash);
+      expect(row.source_hash).toMatch(/^[0-9a-f]{64}$/);
+      expect(row.created_by).toBe("market-sizing-pipeline");
+      expect(row.created_at).toBeTruthy();
+      expect(row.id.length).toBeGreaterThan(10);
+    }
+    expect(localized.find((r) => r.field_path === "/stepSummaries/0/summary")?.prompt_key).toBe("s1.sizing_summarize");
+
+    // PR 8 eager localization: the en source version enqueues one job for ko.
+    const jobs = db
+      .query(
+        "SELECT kind, resource_class, payload_json FROM execution_job WHERE kind = 'localize_artifact' AND json_extract(payload_json, '$.entityId') = ?",
+      )
+      .all(version.id) as Array<{ kind: string; resource_class: string; payload_json: string }>;
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]!.resource_class).toBe("llm");
+    expect(JSON.parse(jobs[0]!.payload_json)).toMatchObject({
+      entityType: "market_sizing_version",
+      entityId: version.id,
+      targetLocale: "ko",
+      outputLocale: "en",
+    });
   });
 });

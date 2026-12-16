@@ -14,6 +14,7 @@ const SSOT = JSON.parse(readFileSync(join(import.meta.dir, "../../app/web-next/p
     agent?: string | null;
     purpose?: string;
     system?: string;
+    userTemplate?: string;
     text?: string;
     localePolicy?: string;
     params?: unknown[];
@@ -36,6 +37,7 @@ describe("prompt registry", () => {
         agent: p.agent ?? null,
         purpose: p.purpose,
         system: p.system,
+        ...(p.userTemplate !== undefined ? { userTemplate: p.userTemplate } : {}),
         localePolicy: p.localePolicy,
         params: p.params ?? [],
       });

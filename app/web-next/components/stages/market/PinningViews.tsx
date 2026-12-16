@@ -11,6 +11,7 @@ import type {
   ConsistencyWarning,
 } from "../../../lib/market-sizing.ts";
 import { useTranslations } from "next-intl";
+import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
 
 const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
 const num = (v: number): string => (Number.isFinite(v) ? String(Math.round(v * 100) / 100) : "—");
@@ -50,7 +51,11 @@ export function GeographyBadge({
   );
 }
 
-export function degradationLabel(pinning: SourcePinningPayload, ts: (k: string) => string): string | null {
+export function degradationLabel(
+  pinning: SourcePinningPayload,
+  ts: (k: string) => string,
+  tp?: unknown,
+): string | null {
   const code = pinning.degradation?.code;
   if (!code) return null;
   if (code === "segment_source_divergence" || code === "segmentSourceDivergence") {
@@ -58,7 +63,7 @@ export function degradationLabel(pinning: SourcePinningPayload, ts: (k: string) 
   }
   if (code === "no_split_anywhere" || code === "noSplitAnywhere") return ts("pinning.degradation.noSplitAnywhere");
   if (code === "no_segment_source" || code === "noSegmentSource") return ts("pinning.degradation.noSegmentSource");
-  return pinning.degradation?.detail ?? code;
+  return pinning.degradation?.detail ? renderProseValue(pinning.degradation.detail, proseT(tp ?? ts)) : code;
 }
 
 export function PinningStatusBadge({
@@ -69,6 +74,7 @@ export function PinningStatusBadge({
   now?: number;
 }) {
   const ts = useTranslations("market.sizing");
+  const tp = useTranslations();
   if (!pinning) return null;
   const state = pinning.state;
   const label =
@@ -87,7 +93,7 @@ export function PinningStatusBadge({
         : state === "failed"
           ? "status-red"
           : "status-not-started";
-  const degradation = degradationLabel(pinning, ts);
+  const degradation = degradationLabel(pinning, ts, tp);
   const waiver = pinning.waiver;
   const expired = Boolean(waiver?.expiresAt && Date.parse(waiver.expiresAt) < (now ?? Date.now()));
   return (
@@ -334,6 +340,7 @@ export function GrowthGapSplit({ matrix }: { matrix: SizingMatrix }) {
  *  forecast gap rather than a fabricated/zero gap. */
 export function ForecastConsistencyWarning({ warnings }: { warnings?: readonly ConsistencyWarning[] }) {
   const ts = useTranslations("market.sizing");
+  const tp = useTranslations();
   const relevant = (warnings ?? []).filter(
     (w) => w.code === "forecast_incoherent" || w.code === "forecast_source_mismatch",
   );
@@ -351,7 +358,7 @@ export function ForecastConsistencyWarning({ warnings }: { warnings?: readonly C
           key={`${w.code}-${i}`}
           className="m-0 text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]"
           data-testid={`forecast-warning-${w.code}`}
-          title={w.detail}
+          title={renderProseValue(w.detail, proseT(tp))}
         >
           <span className="status-chip status-amber mr-1">{ts("sectionScope.warningLabel")}</span>
           <strong>
@@ -367,7 +374,7 @@ export function ForecastConsistencyWarning({ warnings }: { warnings?: readonly C
               <summary className="cursor-pointer text-[color:var(--accent)]">
                 {ts("growth.forecastWarningDetails")}
               </summary>
-              <span className="block text-[color:var(--muted-fg)]">{w.detail}</span>
+              <span className="block text-[color:var(--muted-fg)]">{renderProseValue(w.detail, proseT(tp))}</span>
             </details>
           )}
         </p>
@@ -386,6 +393,7 @@ export function SectionScopeBadge({
   warnings?: readonly ConsistencyWarning[];
 }) {
   const ts = useTranslations("market.sizing");
+  const tp = useTranslations();
   const relevant = (warnings ?? []).filter((w) => w.section === section || !w.section);
   const normalizedScope = scope === "overseas" ? "global" : scope;
   const label =
@@ -420,7 +428,7 @@ export function SectionScopeBadge({
           // biome-ignore lint/suspicious/noArrayIndexKey: warning list is static per render
           key={`${w.code}-${i}`}
           className="status-chip status-amber"
-          title={w.detail}
+          title={renderProseValue(w.detail, proseT(tp))}
           data-testid={`section-scope-warning-${w.code}`}
         >
           {ts("sectionScope.warningLabel")}: {codeLabel(w.code)}

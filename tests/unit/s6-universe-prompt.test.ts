@@ -72,17 +72,14 @@ describe("s6.universe_criteria_draft@3 — evaluation target direction (design 2
     }
   });
 
-  test("machine bar: Hangul only inside the # Language section", () => {
+  test("machine bar: Hangul-free prompt pins the marker token in # Language", () => {
     const languageAt = s6.system.indexOf("# Language");
     const disclaimerAt = s6.system.indexOf("# Proposal-only disclaimer");
     expect(languageAt).toBeGreaterThan(-1);
     expect(disclaimerAt).toBeGreaterThan(languageAt);
-    expect(s6.system.slice(0, languageAt)).not.toMatch(HANGUL_RE);
-    expect(s6.system.slice(disclaimerAt)).not.toMatch(HANGUL_RE);
-    // The unverified marker itself is pinned ONLY in # Language and referenced
-    // by indirection elsewhere (design §3.2 compliance note b).
-    expect(s6.system.slice(0, languageAt)).not.toContain("검증 필요");
-    expect(s6.system.slice(languageAt, disclaimerAt)).toContain("검증 필요");
+    expect(s6.system).not.toMatch(HANGUL_RE);
+    expect(s6.system.slice(0, languageAt)).not.toContain("[[needs_verification]]");
+    expect(s6.system.slice(languageAt, disclaimerAt)).toContain("[[needs_verification]]");
   });
 
   test("machine bar: ONE-JSON and no-code-fence stated in # Output contract", () => {

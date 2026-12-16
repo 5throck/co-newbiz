@@ -14,7 +14,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PM_CATALOG } from "../../app/web-next/lib/pm-catalog.generated.ts";
+import { PM_CATALOG, type PmCatalogEntry } from "../../app/web-next/lib/pm-catalog.generated.ts";
 import { SPEC_STAGES } from "../../app/web-next/lib/spec-activities.generated.ts";
 import { buildPromptGroups, groupByPurpose, promptGroupOf } from "../../app/web-next/lib/flow-prompt-groups.ts";
 
@@ -62,6 +62,21 @@ describe("console prompt coverage — every registry prompt is visible", () => {
     expect(missing).toEqual([]);
     const both = registryKeys.filter((k) => onActivity.has(k) && inGroup.has(k));
     expect(both).toEqual([]);
+  });
+
+  test("user_template entries inherit parent agent/activity/purpose and map into the catalog", () => {
+    const templates = registryEntries.filter((p) => p.kind === "user_template");
+    expect(templates.length).toBeGreaterThan(0);
+    for (const t of templates) {
+      const entry = (PM_CATALOG as Record<string, PmCatalogEntry>)[t.key];
+      const parent = (PM_CATALOG as Record<string, PmCatalogEntry>)[(t as { parent?: string }).parent ?? ""];
+      expect(entry).toBeDefined();
+      expect(parent).toBeDefined();
+      expect(entry!.agentKey).toBe(parent!.agentKey);
+      expect(entry!.purpose).toBe(parent!.purpose);
+      expect(entry!.stageId).toBe(parent!.stageId);
+      expect(entry!.activityId).toBe(parent!.activityId);
+    }
   });
 
   test("fragments have no console row of their own and are covered through their includers", () => {

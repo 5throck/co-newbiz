@@ -42,7 +42,7 @@ const realLlmSnapshot = { ...realLlm };
 const realIsLlmConfigured = realLlmSnapshot.isLlmConfigured;
 const realCompleteOrFallback = realLlmSnapshot.completeOrFallback;
 const llmStub = { armed: false };
-const EXTRACTION_MARKER = "웹 발췌 정량 추출";
+const EXTRACTION_MARKER = "Web excerpt quantitative extraction";
 const prompts: string[] = [];
 let extractionItems: Array<Record<string, unknown>> = [];
 const REGION_CODES = ["china", "apac_ex_china", "north_america", "europe", "mea", "latam_row"];
@@ -916,7 +916,7 @@ describe("runSizingPipeline — data_source_required gate and D-5 reset", () => 
     seedRecordedReference(industryId, 12);
     await expect(runSizingPipeline(db, aid)).resolves.toBeUndefined();
     const allPrompts = prompts.join("\n");
-    expect(allPrompts).not.toContain("발표한 미래 전망치를 알고 있는가");
+    expect(allPrompts).not.toContain("publicly reported future market forecast");
     const matrix = JSON.parse(versionsOf(aid)[0].payload).matrix;
     expect(matrix.externalForecast).toBeUndefined();
     const llmRefs = db

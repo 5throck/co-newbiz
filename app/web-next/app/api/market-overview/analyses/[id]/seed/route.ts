@@ -36,6 +36,10 @@ import {
   latestPublisherBaseVersion,
 } from "../../../../../../lib/s1-publisher-evidence-store.ts";
 import { recordRunFailureSafe } from "../../../../../../lib/market-failure.ts";
+import { encodeProseRef, prose } from "../../../../../../lib/localization/prose.ts";
+import { insertLocalizedSourceRows } from "../../../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../../lib/localization/enqueue.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 
 function failureCodeOf(violations: Array<{ code: string }>): string {
   for (const code of [
@@ -131,7 +135,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const db = getDb();
   const analysis = db
-    .query("SELECT id, industry_id, market_geography FROM market_sizing_analysis WHERE id = ?")
+    .query("SELECT id, industry_id, market_geography, output_locale FROM market_sizing_analysis WHERE id = ?")
     .get(id) as {
     id: string;
     industry_id: string;
@@ -373,18 +377,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       matrix.chainDirection.relatedIndustries.push({
         relation: c.relation,
         name: c.related_industry_name,
-        note: "이미 등록된 수요 산업",
+        note: prose("payload.s1.chain_direction.registered_demand_note"),
       });
       existingNames.add(c.related_industry_name);
     }
   }
 
   const now = new Date().toISOString();
-  const payload = JSON.stringify({
+  const payloadObject = {
     methodology: matrix.sourcedRegionalModel ? "s1-sourced-regional-model v1" : "s1-agent-research v1",
     matrix,
-    stepSummaries: [],
-  });
+    stepSummaries: [] as unknown[],
+  };
+  const payload = JSON.stringify(payloadObject);
   const nextVersionNo =
     ((
       db.query("SELECT MAX(version_no) m FROM market_sizing_version WHERE analysis_id = ?").get(id) as {
@@ -392,12 +397,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
     ).m ?? 0) + 1;
   const versionId = ulid();
+  const locale = await resolveRequestLocale(request, ctx, { db });
 
   const confidence = deriveDataConfidence(
     db,
     analysis.industry_id,
     (matrix as { provenance?: string }).provenance ?? null,
   );
+  const changelogRef = prose("payload.s1.changelog.seed", { versionNo: nextVersionNo });
+  const confidenceBasisRef = prose(confidence.basisCode, confidence.basisParams);
   const saved = db
     .transaction(() => {
       if (
@@ -414,19 +422,37 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           id,
           nextVersionNo,
           payload,
-          `v${nextVersionNo} — S1 에이전트 리서치 매트릭스 시드 등록`,
+          encodeProseRef(changelogRef),
           ctx.userId,
           now,
           confidence.grade,
           confidence.chainHops,
-          confidence.basis,
+          encodeProseRef(confidenceBasisRef),
         ],
       );
+      insertLocalizedSourceRows(db, {
+        entityType: "market_sizing_version",
+        entityId: versionId,
+        payload: payloadObject,
+        locale,
+        createdBy: ctx.userId,
+        createdAt: now,
+      });
       db.run("UPDATE market_sizing_analysis SET status = 'completed', completed_at = ? WHERE id = ?", [now, id]);
       return true;
     })
     .immediate();
   if (!saved) return fail(409, "stale_base_version", "The analysis version changed before publishing.");
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "market_sizing_version",
+      entityId: versionId,
+      sourceLocale: locale,
+      createdBy: ctx.userId,
+    });
+  } catch {
+    /* Honest degradation: on-demand localization remains available. */
+  }
 
   appendAudit(db, { actor: ctx.userId, action: "market_sizing_analysis.seed", target: `${id}:v${nextVersionNo}`, now });
 

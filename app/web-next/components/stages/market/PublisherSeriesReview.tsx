@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { api } from "../../../lib/api.ts";
+import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
 import type { PublisherSeriesEvidence } from "../../../lib/s1-publisher-series.ts";
 import type {
   getPublisherEvidenceRun,
@@ -26,6 +27,7 @@ export function PublisherSeriesReview({
 }) {
   const t = useTranslations("stages.s1.publisherSeries");
   const tp = useTranslations("stages.s1.sizingMarketTabs");
+  const tRoot = useTranslations();
   const [url, setUrl] = useState("");
   const [run, setRun] = useState<EvidenceRun | null>(null);
   const [runs, setRuns] = useState<RunList>([]);
@@ -280,7 +282,9 @@ export function PublisherSeriesReview({
                       </li>
                     ))}
                     {draft.preview.limitations.map((limit) => (
-                      <li key={limit}>{limit}</li>
+                      <li key={typeof limit === "string" ? limit : `${limit.code}:${JSON.stringify(limit.params)}`}>
+                        {renderProseValue(limit, proseT(tRoot))}
+                      </li>
                     ))}
                   </ul>
                   <pre className="overflow-auto">{JSON.stringify(draft.model, null, 2)}</pre>

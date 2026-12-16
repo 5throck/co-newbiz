@@ -13,6 +13,11 @@ import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.t
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import type { CompetitiveStructure, SizingMatrix } from "../../../../../../lib/market-sizing.ts";
 import { classifyStoredVersionGrounding } from "../../../../../../lib/s1-grounding.ts";
+import { encodeProseRef, prose } from "../../../../../../lib/localization/prose.ts";
+import { insertLocalizedSourceRows } from "../../../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../../lib/localization/enqueue.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { scheduledOutputLocale } from "../../../../../../lib/output-locale.ts";
 
 const TIERS = new Set(["leader", "challenger", "niche"]);
 
@@ -57,10 +62,13 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   }
 
   const db = getDb();
-  const analysis = db.query("SELECT id, industry_id, status FROM market_sizing_analysis WHERE id = ?").get(id) as {
+  const analysis = db
+    .query("SELECT id, industry_id, status, output_locale FROM market_sizing_analysis WHERE id = ?")
+    .get(id) as {
     id: string;
     industry_id: string;
     status: string;
+    output_locale?: string | null;
   } | null;
   if (!analysis) return notFound();
   const latestRows = db
@@ -94,6 +102,10 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const confidence = deriveDataConfidence(db, analysis.industry_id, matrix.provenance, {
     synthesized: matrix.synthesized === true,
   });
+  const locale = scheduledOutputLocale(analysis.output_locale ?? (await resolveRequestLocale(request, ctx, { db })));
+  const payloadObject = { ...parsed, matrix };
+  const changelogRef = prose("payload.s1.changelog.competitive", { versionNo: nextVersionNo });
+  const confidenceBasisRef = prose(confidence.basisCode, confidence.basisParams);
   db.transaction(() => {
     db.run(
       `INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, changelog, created_by, created_at, data_confidence_grade, chain_hops, confidence_basis)
@@ -102,16 +114,34 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         versionId,
         id,
         nextVersionNo,
-        JSON.stringify({ ...parsed, matrix }),
-        `v${nextVersionNo} — 경쟁 구조 수동 입력(집중도 요약·주요 플레이어)`,
+        JSON.stringify(payloadObject),
+        encodeProseRef(changelogRef),
         ctx.userId,
         now,
         confidence.grade,
         confidence.chainHops,
-        confidence.basis,
+        encodeProseRef(confidenceBasisRef),
       ],
     );
+    insertLocalizedSourceRows(db, {
+      entityType: "market_sizing_version",
+      entityId: versionId,
+      payload: payloadObject,
+      locale,
+      createdBy: ctx.userId,
+      createdAt: now,
+    });
   })();
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "market_sizing_version",
+      entityId: versionId,
+      sourceLocale: locale,
+      createdBy: ctx.userId,
+    });
+  } catch {
+    /* Honest degradation: on-demand localization remains available. */
+  }
   appendAudit(db, {
     actor: ctx.userId,
     action: "market_sizing_analysis.competitive_input",

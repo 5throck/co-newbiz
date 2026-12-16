@@ -10,6 +10,7 @@ import { join } from "node:path";
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 const ROOT = join(import.meta.dirname, "../..");
 const J = await import("../../app/web-next/lib/llm-json.ts");
+const { renderFragment } = await import("../../app/web-next/lib/prompts.ts");
 const D = await import("../../app/web-next/lib/capability-gap-necessity-draft.ts");
 const R = await import("../../app/web-next/lib/capability-requirement-draft.ts");
 const cg = await import("../../app/web-next/lib/capability-gap.ts");
@@ -184,6 +185,7 @@ describe("runRequirementDraft with a fake LLM", () => {
     expect(prompts[0]).not.toContain("[RETRY-REQUEST]");
     expect(prompts[1]).toContain("[RETRY-REQUEST]");
     expect(prompts[1]).toContain(J.STRICT_JSON_REMINDER);
+    expect(J.STRICT_JSON_REMINDER).toBe(`\n\n${renderFragment("_shared.json_retry_reminder")}`);
     expect(prompts[1]).toContain("[r3]");
     expect(prompts[1]).not.toContain("[r1]"); // only the unanswered rows are retried
     expect(out.failures).toEqual([]);

@@ -17,6 +17,7 @@ import type {
   SourcedRegionalReconciliation,
 } from "./market-sourced-regional-model.ts";
 import type { CorrectionScope } from "./sizing-correction.ts";
+import { prose, type ProseValue } from "./localization/prose.ts";
 import type { SegmentAxis } from "./segment-axis.ts";
 import type { SourceLineage } from "./s1-citation-extract.ts";
 
@@ -45,9 +46,10 @@ export interface AnchorSource {
   label: string;
   estimate: number;
   status: "consensus" | "excluded";
-  note: string;
+  /** New writes store ProseRef parts + optional LLM model note string; legacy rows hold a string. */
+  note: ProseValue[];
   /** 추정 방법론 (선택) — 톱다운/바텀업/프록시 등, 있으면 앵커 신뢰도 판단에 사용 */
-  methodology?: string;
+  methodology?: ProseValue;
   /** 소스 원문 URL (선택) */
   sourceUrl?: string;
   /** 소스 기준 시점 (선택, ISO 날짜) */
@@ -149,7 +151,7 @@ export interface DemandPipelineEntry extends GeographyTags {
   /** 1(확정) ~ 4(초기 검토) 등 신뢰도 티어 */
   tier: 1 | 2 | 3 | 4;
   project: string;
-  status: string;
+  status: ProseValue;
   /** 상업운전(가동) 목표 시점 (선택) */
   codTarget?: string;
   sourceUrl?: string;
@@ -178,7 +180,7 @@ export interface RegulatoryClassification {
 export interface RegulatoryComparisonEntry extends GeographyTags {
   jurisdiction: string;
   item: string;
-  status: string;
+  status: ProseValue;
   /** 1차 소스로 직접 확인했는지 여부 — false면 추정/간접 확인 */
   confirmedDirectly: boolean;
   sourceUrl?: string;
@@ -204,9 +206,9 @@ export interface RegulatoryGlobalNote {
 
 /** 섹션별 신뢰도 등급 (선택) — 리포트 섹션 단위로 근거 품질을 표기한다. */
 export interface SectionConfidenceEntry {
-  section: string;
+  section: ProseValue;
   grade: "A" | "B" | "B-" | "C" | "C-" | "D";
-  note?: string;
+  note?: ProseValue;
 }
 
 /** Kill criteria 제안 — 분석가가 검토할 조기 중단/보류 기준 후보 (선택). */
@@ -219,16 +221,16 @@ export interface KillCriteriaProposal {
 
 /** 검증 원장 항목 — 개별 주장에 대한 확인/미확인/판단필요 상태 (선택). */
 export interface VerificationEntry {
-  claim: string;
+  claim: ProseValue;
   status: "confirmed" | "could_not_verify" | "needs_judgement";
-  note?: string;
+  note?: ProseValue;
 }
 export interface MatrixRegion {
   code: string;
   label: string;
   weight: number; // regional weight, %
   mix: Record<string, number>; // segment mix, % (keyed by matrix segment code)
-  adjustment: string;
+  adjustment: ProseValue;
   /** 이 권역의 셀 하나라도 폴백(균일 기준선·0.05 CAGR)으로 채워졌는지 (선택) —
    *  design 2026-12-11-region-degeneracy-detection. "llm"은 모든 셀이 LLM 응답에서
    *  왔을 때만(보수적 판정 — 부분 추정 권역이 온전히 추정된 것처럼 보이지 않게 한다).
@@ -254,14 +256,14 @@ export interface MatrixRegion {
   weightAdjustmentReason?: string;
 }
 export interface CrossValidationClaim {
-  claim: string;
+  claim: ProseValue;
   status: "confirmed" | "directional" | "impossible";
-  evidence: string;
+  evidence: ProseValue;
 }
 export interface ChainGrade {
   grade: string;
   statisticalHops: number;
-  note: string;
+  note: ProseValue;
 }
 
 /**
@@ -272,9 +274,9 @@ export interface ChainGrade {
  */
 export interface ChainDirection {
   position: "upstream" | "midstream" | "downstream";
-  note: string;
+  note: ProseValue;
   /** 분석 대상 인접 산업 (relation은 산업 위치에 따라 전방계 또는 후방계) */
-  relatedIndustries: Array<{ relation: string; name: string; note?: string }>;
+  relatedIndustries: Array<{ relation: string; name: string; note?: ProseValue }>;
 }
 /**
  * 경쟁 구조 (S1 competitive-intelligence activity 산출) — 시장 집중도와
@@ -282,11 +284,11 @@ export interface ChainDirection {
  */
 export interface CompetitiveStructure {
   /** 시장 구조 요약 (독점/과점/독과점/경쟁 정도, 집중도 정성 코멘트) */
-  structure: string;
+  structure: ProseValue;
   players: Array<{
     name: string;
     tier: "leader" | "challenger" | "niche";
-    note: string;
+    note: ProseValue;
     /** 기술 유형 (선택, 예: PWR/BWR/SMR 등 산업별 기술 분류) */
     techType?: string;
     /** 설비용량 MWe (선택) */
@@ -314,9 +316,9 @@ export interface CompetitiveStructure {
 
 export interface QualitativeFactors {
   /** 정성 분석 — 기회 요인 (수요 촉발, 규제, 기술 전환 등) */
-  opportunityFactors: string[];
+  opportunityFactors: ProseValue[];
   /** 정성 분석 — 위험 요인 (공급 제약, 대체재, 가격 변동성, 지정학 등) */
-  riskFactors: string[];
+  riskFactors: ProseValue[];
   /** 입수 출처 (글로벌 기관·증권사·통계·뉴스) — 출처 명기 필수 */
   sources?: Array<{ title: string; url: string; snippet?: string }>;
 }
@@ -332,13 +334,13 @@ export interface ExternalForecastGap {
   targetYear: number;
   marketSize: number; // $B, external estimate at targetYear
   cagr?: number; // external implied/stated CAGR (fraction)
-  note: string;
+  note: ProseValue;
   /** Our base-scenario projection at targetYear, $B (computed, not asked). */
   ourMarketSize?: number;
   /** (external / ours - 1) × 100 at targetYear. */
   gapPct?: number;
   /** LLM analysis: which drivers explain the gap (incl. new drivers). */
-  gapAnalysis?: string;
+  gapAnalysis?: ProseValue;
   newDrivers?: string[];
   /** ADR — 보정 루프: CAGR 기준 상대 격차(%)와 크기 기준 격차의 구분.
    *  cagrBasis=true면 gapPct가 아닌 cagrGapPct가 격차의 본 뜻이다. */
@@ -632,7 +634,7 @@ export interface SourcePinningPayload {
     expiresAt?: string;
   } | null;
   waived?: boolean;
-  degradation?: { code: string; detail: string };
+  degradation?: { code: string; detail: ProseValue };
   countryCapture?: {
     status: "captured" | "not_applicable" | "failed";
     capturedRows: number;
@@ -697,7 +699,7 @@ export interface SizingMatrix {
   baseline2026: Record<string, Record<string, number>>; // $B
   cagrBase: Record<string, Record<string, number>>; // fraction
   /** Documented wider-band overrides, key = "region|segment" (down/up CAGR fractions). */
-  bandOverrides?: Record<string, { down: number; up: number; reason?: string }>;
+  bandOverrides?: Record<string, { down: number; up: number; reason?: ProseValue }>;
   chainGrade: ChainGrade;
   chainDirection: ChainDirection;
   qualitative: QualitativeFactors;
@@ -717,7 +719,7 @@ export interface SizingMatrix {
      *  Additive: absent on matrices stored before this rule. */
     bottomUpCagrLegs?: SizingCagrLeg[];
     topDownCagr: number;
-    tolerance: string;
+    tolerance: ProseValue;
     /** Which standard caveat `tolerance` stands for (ADR-0228 D-5). Present on
      *  versions stored from 2026-12-15; the UI renders the catalog caveat for it
      *  and shows the legacy `tolerance` text as-is when it is absent. */
@@ -731,7 +733,7 @@ export interface SizingMatrix {
   };
   externalForecast?: ExternalForecastGap;
   crossValidation: CrossValidationClaim[];
-  limitations: string[];
+  limitations: ProseValue[];
   /** 경쟁 구조 — 1단계에서 산업별로 도출 (구형 매트릭스에는 없음) */
   competitive?: CompetitiveStructure;
   /** 최종수요 세그먼트 정의 — 산업별로 달라질 수 있다. 없으면 기본 SEGMENTS(琦설/광산/기타) 사용. */
@@ -761,7 +763,7 @@ export interface SizingMatrix {
   /** 검증 원장 — 주장별 확인 상태 (선택). */
   verificationLedger?: VerificationEntry[];
   /** RAG 상한 권고 (선택) — 데이터 신뢰도가 캡핑하는 등급과 근거. */
-  ragCapRecommendation?: { grade: "green" | "amber" | "red"; rationale: string };
+  ragCapRecommendation?: { grade: "green" | "amber" | "red"; rationale: ProseValue };
   /** 성장율 격차 보정 루프 상태 (선택, v1.2.0) — 트리거·버전 간 격차 추이. */
   calibration?: {
     triggered: boolean;
@@ -799,6 +801,16 @@ const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object
  * a legacy/partial matrix (e.g. `{ tam_krw_m, cagr }`) renders a warning
  * instead of crashing the report.
  */
+function isProseRefShape(v: unknown): boolean {
+  return (
+    typeof v === "object" &&
+    v !== null &&
+    !Array.isArray(v) &&
+    typeof (v as { code?: unknown }).code === "string" &&
+    Object.keys(v).every((k) => k === "code" || k === "params")
+  );
+}
+
 export function isCompleteSizingMatrix(matrix: unknown): matrix is SizingMatrix {
   if (!isRec(matrix)) return false;
   const m = matrix;
@@ -823,7 +835,11 @@ export function isCompleteSizingMatrix(matrix: unknown): matrix is SizingMatrix 
   if (!Array.isArray(m.crossValidation) || !Array.isArray(m.limitations)) return false;
   if (
     m.competitive !== undefined &&
-    !(isRec(m.competitive) && typeof m.competitive.structure === "string" && Array.isArray(m.competitive.players))
+    !(
+      isRec(m.competitive) &&
+      (typeof m.competitive.structure === "string" || isProseRefShape(m.competitive.structure)) &&
+      Array.isArray(m.competitive.players)
+    )
   )
     return false;
   return true;
@@ -926,7 +942,7 @@ export interface ConsistencyWarning {
     | "forecast_incoherent"
     | "forecast_source_mismatch"
     | "cagr_single_year_period";
-  detail: string;
+  detail: ProseValue;
   section?: string;
   row?: string;
 }
@@ -1197,7 +1213,11 @@ export function checkMatrixConsistencyDetailed(m: ConsistencyMatrixInput): {
         if (isSourcedExternalCagrCell(m, r.code, seg)) {
           warnings.push({
             code: "cagr_range_sourced",
-            detail: `${r.code}/${seg}: sourced external CAGR ${fmt(v)} outside [0, 0.25]`,
+            detail: prose("payload.s1.warning.cagr_range_sourced", {
+              region: r.code,
+              segment: seg,
+              value: fmt(v),
+            }),
             row: `${r.code}/${seg}`,
           });
         } else {
