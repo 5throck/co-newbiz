@@ -25,7 +25,8 @@ import { getDb } from "../../../db/client.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
 import { AGENT_KEYS } from "./agent-registry.generated.ts";
 import { CATALOG_VERSION, SPEC_VERSION, PM_CATALOG, type PmCatalogEntry } from "./pm-catalog.generated.ts";
-import { PROMPTS, type PromptKey } from "./prompts.generated.ts";
+import type { PromptKey, TemplateKey } from "./prompts.generated.ts";
+import { promptPurpose, renderFragment, renderSystemPrompt } from "./prompts.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { completeOrFallback, completeStructured, type DryRunContext, type LlmSource } from "./llm.ts";
@@ -250,8 +251,9 @@ function buildRunSnapshots(s: DryRunSessionRow): DryRunRunSnapshot[] {
     agent_key: string;
     prompt_hash: string | null;
   }[];
-  const baseHash = dryRunPromptHash(PROMPTS[s.prompt_key as PromptKey]?.system ?? "");
-  const curHash = dryRunPromptHash(s.override_system ?? PROMPTS[s.prompt_key as PromptKey]?.system ?? "");
+  const baseSystemText = renderSystemPrompt(s.prompt_key as PromptKey | TemplateKey);
+  const baseHash = dryRunPromptHash(baseSystemText);
+  const curHash = dryRunPromptHash(s.override_system ?? baseSystemText);
   const curAgent = s.override_agent_key ?? s.base_agent_key;
   const isBase = (r: { agent_key: string; prompt_hash: string | null }) =>
     r.agent_key === s.base_agent_key && r.prompt_hash === baseHash;
@@ -321,8 +323,20 @@ export function getDryRunSessionDetail(id: string): DryRunSessionDetail | null {
     ...s,
     runCount: runs.length,
     runs,
-    purpose: PROMPTS[s.prompt_key as PromptKey]?.purpose ?? s.prompt_key,
-    base_system: PROMPTS[s.prompt_key as PromptKey]?.system ?? "",
+    purpose: (() => {
+      try {
+        return promptPurpose(s.prompt_key as PromptKey | TemplateKey);
+      } catch {
+        return s.prompt_key;
+      }
+    })(),
+    base_system: (() => {
+      try {
+        return renderSystemPrompt(s.prompt_key as PromptKey | TemplateKey);
+      } catch {
+        return "";
+      }
+    })(),
     ledger: { runs: ledger.runs, llmCalls: ledger.llm_calls, costUsd: ledger.cost_usd, lastRunAt: ledger.last_run_at },
   };
 }
@@ -407,9 +421,10 @@ export async function executeDryRun(
   if (!check.ok) return { ok: false, code: "unknown_prompt", reason: check.reason };
 
   const entry = check.entry;
-  const baseSystem = PROMPTS[s.prompt_key as PromptKey].system;
+  const baseSystem = renderSystemPrompt(s.prompt_key as PromptKey | TemplateKey);
   const overrideSystem = s.override_system ?? baseSystem;
-  const userText = opts.user?.trim() || `드라이런 샘플 입력 — 활동 목적: ${entry.purpose}`;
+  const userText =
+    opts.user?.trim() || renderFragment("pm.dry_run_sample_input", { params: { purpose: entry.purpose } });
   const fallbackText = () =>
     `[결정론 폴백 — 드라이런] LLM이 구성되지 않았거나 호출에 실패했습니다. 이 텍스트는 템플릿 출력이며 모델 산출물이 아닙니다.`;
   const groupId = sessionId; // dry_run_group_id = 세션 id — 세션 비용·이력 조인 키(0171)
@@ -748,11 +763,11 @@ export async function suggestDryRunImprovement(
       .max(3)
       .optional(),
   });
-  const suggestSystem = PROMPTS["pm.flow_suggest"].system;
+  const suggestSystem = renderSystemPrompt("pm.flow_suggest");
   const payload = {
     promptKey,
     purpose: entry.purpose,
-    currentSystem: PROMPTS[promptKey as PromptKey].system,
+    currentSystem: renderSystemPrompt(promptKey as PromptKey | TemplateKey),
     recentFailures: failures,
     note: evidence?.note ?? null,
   };

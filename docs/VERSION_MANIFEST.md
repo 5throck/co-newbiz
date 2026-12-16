@@ -10,7 +10,7 @@
 
 - **Agents**: 45
 - **Skills**: 109
-- **Scripts**: 238 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Scripts**: 240 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 7
 
 ---
@@ -284,9 +284,9 @@
 | generate-committee-registry.ts | 1.0.0 | scripts/co-newbiz/generate-committee-registry.ts | fs, js-yaml |
 | generate-glossary-data.ts | 1.1.0 | scripts/co-newbiz/generate-glossary-data.ts | fs, js-yaml, path |
 | generate-ide-rules.ts | 1.0.1 | scripts/generate-ide-rules.ts | fs, path |
-| generate-pm-catalog.ts | 1.4.1 | scripts/co-newbiz/generate-pm-catalog.ts | crypto, fs, js-yaml, path |
+| generate-pm-catalog.ts | 1.5.0 | scripts/co-newbiz/generate-pm-catalog.ts | crypto, fs, js-yaml, path |
 | generate-process-flow.ts | 1.5.1 | scripts/co-newbiz/generate-process-flow.ts | fs, js-yaml |
-| generate-prompt-registry.ts | 2.2.0 | scripts/co-newbiz/generate-prompt-registry.ts | fs, path |
+| generate-prompt-registry.ts | 3.0.0 | scripts/co-newbiz/generate-prompt-registry.ts | fs, path |
 | generate-raci.ts | 1.2.1 | scripts/generate-raci.ts | fs, js-yaml, path |
 | generate-review-matrix.ts | 1.0.0 | scripts/co-newbiz/generate-review-matrix.ts | fs, js-yaml |
 | generate-skill-graph.ts | 2.3.2 | scripts/generate-skill-graph.ts | child_process, fs, path, url |
@@ -321,6 +321,7 @@
 | lint-server-boundary.ts | 1.1.0 | scripts/co-newbiz/lint-server-boundary.ts | fs, path |
 | llm-suites.ts | 1.0.0 | scripts/eval/llm-suites.ts | crypto, zod |
 | loader.ts | 1.0.0 | scripts/eval/loader.ts | fs, js-yaml, path, zod |
+| locale-debt-census.ts | 1.0.0 | scripts/co-newbiz/locale-debt-census.ts | fs, path |
 | locale-jargon-lint.ts | 1.0.0 | scripts/co-newbiz/locale-jargon-lint.ts | fs, path |
 | locale-union-lint.ts | 1.0.0 | scripts/co-newbiz/locale-union-lint.ts | fs, path |
 | manual-capture.ts | 1.2.1 | scripts/co-newbiz/manual-capture.ts | fs, module, path |
@@ -343,6 +344,7 @@
 | proc-resolve.ts | 1.2.1 | scripts/co-newbiz/proc-resolve.ts | fs, js-yaml, path |
 | process-ssot-check.ts | 4.2.0 | scripts/co-newbiz/process-ssot-check.ts | fs, js-yaml, path, url |
 | prod-port-probe.ts | 1.0.0 | scripts/co-newbiz/prod-port-probe.ts | fs, os, path |
+| prompt-literal-lint.ts | 1.0.0 | scripts/co-newbiz/prompt-literal-lint.ts | fs, path |
 | qa-gate.ts | 1.3.0 | scripts/qa-gate.ts | bun, crypto |
 | rag.ts | 1.3.0 | scripts/co-newbiz/rag.ts | bun:sqlite, crypto, fs, path |
 | readme-lifecycle-audit.ts | 1.1.1 | scripts/readme-lifecycle-audit.ts | fs, path, process |

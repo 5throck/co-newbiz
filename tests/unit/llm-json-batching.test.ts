@@ -135,8 +135,9 @@ describe("runRequirementDraft with a fake LLM", () => {
     };
     const out = await R.runRequirementDraft({ system: SYSTEM, ctx: CTX, current: rows, call });
     expect(prompts).toHaveLength(2);
-    expect(prompts[0]).not.toContain("[재요청]");
-    expect(prompts[1]).toContain("[재요청]");
+    expect(prompts[0]).not.toContain("[RETRY-REQUEST]");
+    expect(prompts[1]).toContain("[RETRY-REQUEST]");
+    expect(prompts[1]).toContain(J.STRICT_JSON_REMINDER);
     expect(prompts[1]).toContain("[r3]");
     expect(prompts[1]).not.toContain("[r1]"); // only the unanswered rows are retried
     expect(out.failures).toEqual([]);

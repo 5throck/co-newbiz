@@ -1,18 +1,261 @@
 // 프롬프트 레지스트리 접근 헬퍼 — 호출 지점은 키로만 프롬프트·에이전트 메타를 참조한다.
 // SSOT: prompts/prompts.json (→ prompts.generated.ts, 재생성 스크립트로만 갱신).
-import { PROMPTS, type PromptKey } from "./prompts.generated.ts";
+// v3 (ADR-0230 / design 2026-12-16-llm-output-locale §5): renderPrompt() renders
+// the registry system/template with the language directive filled for the
+// entry's localePolicy; systemMessage()/promptSystem() are thin migration
+// wrappers over the default locale.
+import { createHash } from "node:crypto";
+import {
+  FRAGMENTS,
+  PROMPTS,
+  TEMPLATES,
+  type FragmentEntry,
+  type FragmentKey,
+  type LocalePolicy,
+  type PromptEntry,
+  type PromptKey,
+  type PromptParamDecl,
+  type TemplateKey,
+  type UserTemplateEntry,
+} from "./prompts.generated.ts";
 import type { AgentCallMeta, LlmMessage } from "./llm.ts";
+import { defaultLocale, getLocaleEntry, isLocale, type Locale } from "../i18n/config.ts";
+import {
+  buildParamValues,
+  collectFragmentSources,
+  expandTemplate,
+  parseTemplate,
+  renderTemplateNodes,
+  validateTemplateEntry,
+  type PromptParamDecl as TemplateParamDecl,
+  type TemplateFragmentLike,
+  type TemplateParamValue,
+} from "./prompt-template.ts";
 
-export type { PromptKey };
+export type { FragmentKey, LocalePolicy, PromptKey, PromptParamDecl, TemplateKey };
+export type { PromptEntry, UserTemplateEntry, FragmentEntry };
 
-/** 키에 해당하는 시스템 프롬프트 원문. */
+/** Language name used by localePolicy `search_market`: output follows the search
+ * market language requested in the user message, not the user's output locale. */
+export const SEARCH_MARKET_LANGUAGE_NAME =
+  "the search market language requested in the user message (defaulting to Korean)";
+
+const FRAGMENT_RECORD = FRAGMENTS as unknown as Record<string, TemplateFragmentLike>;
+const PROMPT_RECORD = PROMPTS as unknown as Record<string, PromptEntry | undefined>;
+const TEMPLATE_RECORD = TEMPLATES as unknown as Record<string, UserTemplateEntry | undefined>;
+
+export interface RenderPromptOptions {
+  params?: Record<string, string | number | boolean>;
+  outputLocale: Locale;
+}
+
+export interface RenderPromptResult {
+  messages: LlmMessage[];
+  agent: AgentCallMeta;
+  /** Stable hash of the registry source (system + template + included fragments), not rendered text. */
+  templateHash: string;
+}
+
+export interface RenderFragmentOptions {
+  params?: Record<string, string | number | boolean>;
+  /** Required only when the fragment declares a locale-sourced param. */
+  outputLocale?: Locale;
+}
+
+interface ResolvedPromptSource {
+  key: string;
+  entryKind: "prompt" | "user_template";
+  prompt: PromptEntry;
+  templateKey: string | null;
+  template: string | null;
+  params: PromptParamDecl[];
+  localePolicy: LocalePolicy;
+}
+
+function resolvePromptSource(key: PromptKey | TemplateKey): ResolvedPromptSource {
+  const direct = PROMPT_RECORD[key as string];
+  if (direct) {
+    return {
+      key: direct.key,
+      entryKind: "prompt",
+      prompt: direct,
+      templateKey: null,
+      template: direct.userTemplate ?? null,
+      params: direct.params ?? [],
+      localePolicy: direct.localePolicy ?? "request",
+    };
+  }
+  const template = TEMPLATE_RECORD[key as string];
+  if (template) {
+    const parent = PROMPT_RECORD[template.parent];
+    if (!parent) throw new Error(`prompt template '${template.key}' has unknown parent '${template.parent}'`);
+    return {
+      key: template.key,
+      entryKind: "user_template",
+      prompt: parent,
+      templateKey: template.key,
+      template: template.template,
+      params: [...(parent.params ?? []), ...(template.params ?? [])],
+      localePolicy: template.localePolicy ?? parent.localePolicy ?? "request",
+    };
+  }
+  throw new Error(`prompt '${String(key)}' is not in the registry`);
+}
+
+function assertOutputLocale(outputLocale: unknown): asserts outputLocale is Locale {
+  if (!isLocale(outputLocale)) {
+    throw new Error(
+      `invalid outputLocale '${String(outputLocale)}' — expected an active or preview locale code from the locale registry`,
+    );
+  }
+}
+
+function resolveLanguageName(policy: LocalePolicy, outputLocale: Locale): string | undefined {
+  if (policy === "none") return undefined;
+  if (policy === "search_market") return SEARCH_MARKET_LANGUAGE_NAME;
+  if (policy.startsWith("fixed:")) {
+    const code = policy.slice("fixed:".length);
+    const entry = getLocaleEntry(code);
+    if (!entry) throw new Error(`localePolicy fixed:${code} references an unknown locale '${code}'`);
+    return entry.llmLanguageName;
+  }
+  const entry = getLocaleEntry(outputLocale);
+  if (!entry) throw new Error(`unknown output locale '${outputLocale}'`);
+  return entry.llmLanguageName;
+}
+
+function renderTemplates(args: {
+  label: string;
+  templates: string[];
+  params: PromptParamDecl[];
+  callerParams?: Record<string, unknown>;
+  builtins?: Record<string, string>;
+}): string[] {
+  const validation = validateTemplateEntry({
+    label: args.label,
+    templates: args.templates,
+    params: args.params as TemplateParamDecl[],
+    fragments: FRAGMENT_RECORD,
+  });
+  const values: Map<string, TemplateParamValue> = buildParamValues({
+    label: args.label,
+    declarations: validation.declarations,
+    callerParams: args.callerParams,
+    builtins: args.builtins,
+  });
+  return args.templates.map((template) => {
+    const parsed = parseTemplate(template);
+    const expanded = expandTemplate(parsed, FRAGMENT_RECORD, args.label);
+    return renderTemplateNodes(expanded.nodes, values, args.label);
+  });
+}
+
+/** Locale-stable hash of the registry source (system + template + included fragments). */
+export function computeTemplateHash(source: {
+  system: string;
+  template?: string | null;
+  localePolicy?: LocalePolicy;
+}): string {
+  const parts: string[] = [source.localePolicy ?? "request", source.system, source.template ?? ""];
+  parts.push(...collectFragmentSources(source.system, FRAGMENT_RECORD));
+  if (source.template) parts.push(...collectFragmentSources(source.template, FRAGMENT_RECORD));
+  return createHash("sha256").update(parts.join("\u0000")).digest("hex").slice(0, 16);
+}
+
+function renderSystemText(
+  source: ResolvedPromptSource,
+  outputLocale: Locale,
+  params?: Record<string, unknown>,
+  builtinsOverride?: Record<string, string>,
+): string {
+  const languageName = resolveLanguageName(source.localePolicy, outputLocale);
+  const builtins: Record<string, string> = builtinsOverride ?? (languageName !== undefined ? { languageName } : {});
+  const rendered = renderTemplates({
+    label: source.key,
+    templates: [source.prompt.system],
+    params: source.params.filter((p) => (p.source ?? "caller") === "caller") as TemplateParamDecl[],
+    callerParams: params,
+    builtins,
+  });
+  return rendered[0];
+}
+
+/** Render a registry prompt (or user_template) into messages + run-ledger metadata. */
+export function renderPrompt(key: PromptKey | TemplateKey, opts: RenderPromptOptions): RenderPromptResult {
+  if (!opts || typeof opts !== "object") {
+    throw new Error("renderPrompt: options with outputLocale are required");
+  }
+  assertOutputLocale(opts.outputLocale);
+  const source = resolvePromptSource(key);
+  const languageName = resolveLanguageName(source.localePolicy, opts.outputLocale);
+  const builtins: Record<string, string> = languageName !== undefined ? { languageName } : {};
+  const templates: string[] = [source.prompt.system];
+  if (source.template !== null) templates.push(source.template);
+  const rendered = renderTemplates({
+    label: source.key,
+    templates,
+    params: source.params as TemplateParamDecl[],
+    callerParams: opts.params,
+    builtins,
+  });
+  const messages: LlmMessage[] = [{ role: "system", content: rendered[0] }];
+  if (source.template !== null) {
+    messages.push({ role: "user", content: rendered[1] });
+  }
+  const detail: Record<string, unknown> = { outputLocale: opts.outputLocale };
+  if (source.entryKind === "user_template") detail.template = source.key;
+  const agent = promptAgent(key, { detail });
+  return {
+    messages,
+    agent,
+    templateHash: computeTemplateHash({
+      system: source.prompt.system,
+      template: source.template,
+      localePolicy: source.localePolicy,
+    }),
+  };
+}
+
+/** Render a registry fragment directly (e.g. the dry-run sample input or the JSON retry reminder). */
+export function renderFragment(key: FragmentKey, opts: RenderFragmentOptions = {}): string {
+  const fragment = (FRAGMENTS as unknown as Record<string, FragmentEntry | undefined>)[key as string];
+  if (!fragment) throw new Error(`fragment '${String(key)}' is not in the registry`);
+  const outputLocale = opts.outputLocale ?? defaultLocale;
+  assertOutputLocale(outputLocale);
+  const hasLocaleParam = (fragment.params ?? []).some((p) => (p.source ?? "caller") === "locale");
+  const builtins: Record<string, string> = hasLocaleParam
+    ? { languageName: getLocaleEntry(outputLocale)?.llmLanguageName ?? outputLocale }
+    : {};
+  const rendered = renderTemplates({
+    label: key,
+    templates: [fragment.text],
+    params: fragment.params as TemplateParamDecl[],
+    callerParams: opts.params,
+    builtins,
+  });
+  return rendered[0];
+}
+
+/** Render the system text of a prompt or user_template for an output locale. */
+export function renderSystemPrompt(key: PromptKey | TemplateKey, outputLocale: Locale = defaultLocale): string {
+  assertOutputLocale(outputLocale);
+  const source = resolvePromptSource(key);
+  return renderSystemText(source, outputLocale);
+}
+
+/** 카탈로그 purpose for a prompt or user_template (user_template inherits parent). */
+export function promptPurpose(key: PromptKey | TemplateKey): string {
+  return resolvePromptSource(key).prompt.purpose;
+}
+
+/** 키에 해당하는 시스템 프롬프트 원문 (default locale로 지시문을 채운 렌더 결과). */
 export function promptSystem(key: PromptKey): string {
-  return PROMPTS[key].system;
+  return renderSystemPrompt(key, defaultLocale);
 }
 
 /** 키에 해당하는 시스템 메시지(완전한 LlmMessage). */
 export function systemMessage(key: PromptKey): LlmMessage {
-  return { role: "system", content: PROMPTS[key].system };
+  return { role: "system", content: promptSystem(key) };
 }
 
 /**
@@ -26,10 +269,15 @@ export function systemMessage(key: PromptKey): LlmMessage {
  * 자체는 막지 않지만, 카탈로그 귀속이 필요한 호출은 오버라이드 없이 detail을 쓴다.
  * contextType/contextId/detail과 ADR-0155 프로젝트 메타는 그대로 전달한다.
  */
-export function promptAgent(key: PromptKey, overrides: Partial<AgentCallMeta> = {}): AgentCallMeta {
-  const entry = PROMPTS[key];
+export function promptAgent(key: PromptKey | TemplateKey, overrides: Partial<AgentCallMeta> = {}): AgentCallMeta {
+  const source = resolvePromptSource(key);
+  const entry = source.prompt;
   const agentKey = overrides.key ?? entry.agent;
-  if (!agentKey) throw new Error(`prompt '${key}' has no static agent — pass overrides.key`);
+  if (!agentKey) throw new Error(`prompt '${String(key)}' has no static agent — pass overrides.key`);
+  const detail =
+    source.entryKind === "user_template"
+      ? { template: source.templateKey ?? String(key), ...(overrides.detail ?? {}) }
+      : overrides.detail;
   return {
     key: agentKey,
     purpose: overrides.purpose ?? entry.purpose,
@@ -38,6 +286,6 @@ export function promptAgent(key: PromptKey, overrides: Partial<AgentCallMeta> = 
     ...(overrides.projectId !== undefined ? { projectId: overrides.projectId } : {}),
     ...(overrides.functionName !== undefined ? { functionName: overrides.functionName } : {}),
     ...(overrides.promptHash !== undefined ? { promptHash: overrides.promptHash } : {}),
-    ...(overrides.detail !== undefined ? { detail: overrides.detail } : {}),
+    ...(detail !== undefined ? { detail } : {}),
   };
 }

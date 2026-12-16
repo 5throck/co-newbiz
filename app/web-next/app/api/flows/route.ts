@@ -18,7 +18,8 @@ import {
   PM_CATALOG,
   SPECIALIST_TRACK_AFFINITY,
 } from "../../../lib/pm-catalog.generated.ts";
-import { PROMPTS, type PromptKey } from "../../../lib/prompts.generated.ts";
+import type { PromptKey, TemplateKey } from "../../../lib/prompts.generated.ts";
+import { renderSystemPrompt } from "../../../lib/prompts.ts";
 import { SPEC_STAGES, SPEC_VERSION } from "../../../lib/spec-activities.generated.ts";
 import { AGENT_REGISTRY } from "../../../lib/agent-registry.generated.ts";
 import { buildPromptGroups, promptGroupOf } from "../../../lib/flow-prompt-groups.ts";
@@ -97,7 +98,13 @@ export const GET = route(async (request: Request) => {
       group: promptGroupOf(entry),
       purpose: entry.purpose,
       trackScope: entry.trackScope,
-      system: PROMPTS[entry.promptKey]?.system ?? null,
+      system: (() => {
+        try {
+          return renderSystemPrompt(entry.promptKey as PromptKey | TemplateKey);
+        } catch {
+          return null;
+        }
+      })(),
     }))
     .sort((a, b) => a.key.localeCompare(b.key));
 

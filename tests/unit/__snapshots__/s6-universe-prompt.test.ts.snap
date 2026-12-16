@@ -18,7 +18,10 @@ Return ONE JSON object and nothing else. No prose. No code fences.
 Length limits in characters: headline 90, each scope sentence 120, value_chain 100, type 60, why 80, basis 140. At most 3 prioritise items, 3 exclude items, and 4 refs per field. refs hold catalog ids such as "E2". An id that is unknown or not citeable in that field is dropped by the server. Use exactly those field names.
 
 # Language
-Respond in Korean regardless of the instruction language, unless the caller explicitly asks otherwise. JSON keys stay in English. JSON string values are written in Korean. Mark an unverifiable field with the Korean marker "검증 필요". Write conclusions, not process: never end a sentence with a derivation phrase such as "근거로 설정했다", "반영하여 도출했다", or "제외하여 처리했다".
+{{> _shared.language_directive}}
+JSON keys stay in English.
+Write conclusions, not process: never end a sentence with a derivation phrase such as "set it as the basis", "derived by reflecting it", or "excluded and processed".
+Mark an unverifiable field with the Korean marker "검증 필요".
 
 # Proposal-only disclaimer
 This output is a proposal. A person reviews, edits, and records the direction. Do not present it as a decision or a record. Do not write a disclaimer sentence inside the values."

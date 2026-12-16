@@ -10,6 +10,7 @@
  * once with a stricter "JSON only" reminder, and report the failure category honestly (never the raw response).
  */
 import type { LlmMessage } from "./llm.ts";
+import { renderFragment } from "./prompts.ts";
 
 export type ParseCategory = "ok" | "empty" | "invalid_json" | "truncated";
 export type JsonItem = Record<string, unknown>;
@@ -216,8 +217,7 @@ export interface RunBatchesOptions<R> {
   log?: (line: string) => void;
 }
 
-export const STRICT_JSON_REMINDER =
-  "\n\n[재요청] 직전 응답을 JSON으로 읽지 못했습니다. 설명·머리말·코드펜스 없이 JSON 객체 하나만 출력하세요. 각 행은 간결하게(근거 문장은 100자 이내), 위에 나열된 id의 행만 포함합니다.";
+export const STRICT_JSON_REMINDER = `\n\n${renderFragment("_shared.json_retry_reminder")}`;
 
 /** Redacted one-line diagnostic: length, finish reason, first 200 characters with whitespace collapsed. */
 export function redactedDiagnostic(label: string, category: string, res: LlmCallResult): string {

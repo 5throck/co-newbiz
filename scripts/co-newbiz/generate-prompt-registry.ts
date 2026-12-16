@@ -1,8 +1,21 @@
 #!/usr/bin/env bun
 /**
- * @version 2.2.0
+ * @version 3.0.0
  *
  * Changelog:
+ *   3.0.0 (2026-12-16, ADR-0230 / design 2026-12-16-llm-output-locale §5) —
+ *     prompt registry v3: entry kinds (prompt / user_template / fragment),
+ *     params declarations, localePolicy (request | fixed:<code> |
+ *     search_market | none), a tiny template language ({{name}},
+ *     {{> fragment.key}}, {{#flag}}...{{/flag}}), template validation
+ *     (undeclared/unused params, unknown fragment, cycle, boolean-only
+ *     conditionals), the no-Hangul machine bar with a transitional
+ *     {key, reason, expires} allowlist (expired fails), and every prompt's
+ *     # Language section required to be the _shared.language_directive include
+ *     (or the no-narrative note for localePolicy none). Projection gains
+ *     TEMPLATES/FRAGMENTS records and the PromptKey/TemplateKey/FragmentKey
+ *     unions; 5-section skeleton, closed headings, ONE-JSON and Explanation-
+ *     style checks are unchanged.
  *   2.2.0 (2026-11-23, review F-19 / DEC-20261123-01) — adds --check (audit-gate
  *     mode: exit 1 when the projection would change) and wires the generator into
  *     the audit-variant PROJECTION_GENERATORS family. Until now the deep-equality
@@ -28,27 +41,58 @@
 // Usage: bun scripts/co-newbiz/generate-prompt-registry.ts [--check]
 //   --check : exit 1 if the projection would change (audit-gate mode).
 //
-// D3 machine bar (design 2026-10-25-agent-assignment-prompt-standard-design
-// §13.2 + §A-1–§A-3; §5.1's 6-section skeleton is superseded by §13) — hard
-// failures before projection:
+// Machine bar v3 (design 2026-12-16-llm-output-locale §5.4 + §6.1-§6.2):
 //   (a) the 5-section skeleton markers, in order (# Proposal-only disclaimer
 //       omittable only for the GATE_UNLINKED set),
 //   (e) closed heading vocabulary — a line matching /^#\s+\S/ whose heading
 //       text is not one of the 5 markers dies as "undeclared section marker"
 //       (no # Role, no persona headings).
-//   (b) Hangul only inside the # Language and # Output contract sections,
+//   (f) template language + params validation (undeclared/unused params,
+//       unknown fragment, cycle, boolean-only conditionals),
+//   (g) kind / parent / localePolicy validation; user_template parent must be a
+//       prompt entry,
+//   (h) no Hangul anywhere in system/userTemplate/template/fragment text; a
+//       transitional allowlist {key, reason, expires} lets a legacy entry keep
+//       Hangul until its migration PR and fails once expired,
+//   (i) every prompt's # Language section is exactly the
+//       {{> _shared.language_directive}} include plus optional English extras
+//       (or a no-narrative note for localePolicy none),
 //   (c) JSON-output prompts state ONE-JSON + no-code-fence in # Output contract,
 //   (d) PROSE_OUTPUT (A-3 Tier A) members carry an "Explanation style" clause.
 // Advisory (never blocking, ADR-0079/0098 enforcement model): a >25-word
 // sentence heuristic prints warns to stderr and exits 0.
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  type PromptParamDecl,
+  type TemplateFragmentLike,
+  validateTemplateEntry,
+} from "../../app/web-next/lib/prompt-template.ts";
+
+export type { PromptParamDecl };
+
+export type PromptKind = "prompt" | "user_template" | "fragment";
+export type LocalePolicy = "request" | "search_market" | "none" | `fixed:${string}`;
+
+export interface TransitionalAllowlistEntry {
+  key: string;
+  reason: string;
+  expires: string;
+}
 
 export interface PromptEntry {
   key: string;
-  agent: string | null;
-  purpose: string;
-  system: string;
+  kind?: PromptKind;
+  agent?: string | null;
+  purpose?: string;
+  system?: string;
+  userTemplate?: string;
+  activity?: string;
+  parent?: string;
+  template?: string;
+  text?: string;
+  localePolicy?: string;
+  params?: PromptParamDecl[];
 }
 
 const SRC = join(import.meta.dir, "..", "..", "app", "web-next", "prompts", "prompts.json");
@@ -141,6 +185,28 @@ const JSON_OUTPUT = new Set<string>([
 ]);
 
 const HANGUL_RE = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/;
+const LOCALE_POLICY_FIXED_RE = /^fixed:[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*$/;
+const LANGUAGE_DIRECTIVE_INCLUDE = "{{> _shared.language_directive}}";
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export interface ValidatePromptOptions {
+  transitionalAllowlist?: TransitionalAllowlistEntry[];
+  now?: Date;
+}
+
+export interface LoadedPromptDoc {
+  prompts: PromptEntry[];
+  transitionalAllowlist?: TransitionalAllowlistEntry[];
+}
+
+function loadDoc(): LoadedPromptDoc {
+  return JSON.parse(readFileSync(SRC, "utf-8")) as LoadedPromptDoc;
+}
+
+export function loadTransitionalAllowlist(): TransitionalAllowlistEntry[] {
+  if (!existsSync(SRC)) return [];
+  return loadDoc().transitionalAllowlist ?? [];
+}
 
 interface SectionSlice {
   marker: string;
@@ -182,28 +248,192 @@ export function collectSentenceWarnings(key: string, system: string): string[] {
   return warnings;
 }
 
+function isValidLocalePolicy(policy: unknown): policy is LocalePolicy {
+  if (policy === "request" || policy === "search_market" || policy === "none") return true;
+  return typeof policy === "string" && LOCALE_POLICY_FIXED_RE.test(policy);
+}
+
+function parseExpiry(expires: string, key: string): number {
+  if (!DATE_RE.test(expires)) {
+    throw new Error(
+      `prompt-registry: transitional allowlist entry '${key}' has malformed expires '${expires}' (expected YYYY-MM-DD).`,
+    );
+  }
+  const endOfDayUtc = Date.parse(`${expires}T23:59:59.999Z`);
+  if (Number.isNaN(endOfDayUtc)) {
+    throw new Error(`prompt-registry: transitional allowlist entry '${key}' has invalid expires '${expires}'.`);
+  }
+  return endOfDayUtc;
+}
+
+function validateAllowlist(
+  allowlist: TransitionalAllowlistEntry[],
+  prompts: PromptEntry[],
+  now: Date,
+): Map<string, TransitionalAllowlistEntry> {
+  const keys = new Set(prompts.map((p) => p.key));
+  const seen = new Set<string>();
+  const allowed = new Map<string, TransitionalAllowlistEntry>();
+  for (const entry of allowlist) {
+    if (!entry || typeof entry.key !== "string" || entry.key.trim() === "") {
+      throw new Error("prompt-registry: transitional allowlist entry is missing key.");
+    }
+    if (seen.has(entry.key)) {
+      throw new Error(`prompt-registry: duplicate transitional allowlist entry '${entry.key}'.`);
+    }
+    seen.add(entry.key);
+    if (!keys.has(entry.key)) {
+      throw new Error(`prompt-registry: transitional allowlist references unknown entry '${entry.key}'.`);
+    }
+    if (typeof entry.reason !== "string" || entry.reason.trim().length < 10) {
+      throw new Error(`prompt-registry: transitional allowlist entry '${entry.key}' needs a reason (>= 10 chars).`);
+    }
+    if (typeof entry.expires !== "string") {
+      throw new Error(`prompt-registry: transitional allowlist entry '${entry.key}' needs an expires date.`);
+    }
+    const expiry = parseExpiry(entry.expires, entry.key);
+    if (now.getTime() > expiry) {
+      throw new Error(
+        `prompt-registry: transitional allowlist entry '${entry.key}' expired on ${entry.expires} — finish the migration and remove the entry.`,
+      );
+    }
+    allowed.set(entry.key, entry);
+  }
+  return allowed;
+}
+
+function assertNoHangul(
+  key: string,
+  texts: Array<{ field: string; text: string }>,
+  allowed: Map<string, TransitionalAllowlistEntry>,
+): void {
+  if (allowed.has(key)) return;
+  for (const { field, text } of texts) {
+    const hit = text.match(HANGUL_RE);
+    if (hit) {
+      const at = text.indexOf(hit[0]);
+      throw new Error(
+        `prompt-registry: '${key}' ${field} contains Hangul (no Hangul anywhere in the prompt registry; only a transitional allowlist entry with a reason and expiry may keep legacy Hangul): "...${text.slice(Math.max(0, at - 30), at + 30)}...".`,
+      );
+    }
+  }
+}
+
 /**
- * D3 machine bar + structural integrity checks over one SSOT document.
- * v2.2.0: throws (never process.exit) so the unit pin can import this without
- * the CLI's process-wide exit semantics; the CLI catch maps the throw back to
- * the same "prompt-registry: ..." stderr line and exit 1.
+ * D3 machine bar v3 + structural integrity checks over one SSOT document.
+ * Throws (never process.exit) so the unit pin can import this without the
+ * CLI's process-wide exit semantics; the CLI catch maps the throw back to the
+ * same "prompt-registry: ..." stderr line and exit 1.
  * Returns the advisory sentence warnings (never blocking).
  */
-export function validatePromptEntries(prompts: PromptEntry[]): string[] {
+export function validatePromptEntries(prompts: PromptEntry[], opts: ValidatePromptOptions = {}): string[] {
   const keys = prompts.map((p) => p.key);
   if (new Set(keys).size !== keys.length) {
     throw new Error(
       `prompt-registry: duplicate prompt keys: ${keys.filter((k, i) => keys.indexOf(k) !== i).join(", ")}`,
     );
   }
+  const allowlist = opts.transitionalAllowlist ?? loadTransitionalAllowlist();
+  const now = opts.now ?? new Date();
+  const allowed = validateAllowlist(allowlist, prompts, now);
+
+  const byKey = new Map<string, PromptEntry>();
+  for (const p of prompts) byKey.set(p.key, p);
+
+  const fragments: Record<string, TemplateFragmentLike> = {};
   for (const p of prompts) {
-    if (!p.key || !p.purpose || !p.system) {
-      throw new Error(`prompt-registry: incomplete prompt entry: ${p.key}`);
+    if (!p.key || typeof p.key !== "string") {
+      throw new Error(`prompt-registry: incomplete prompt entry: ${String(p.key)}`);
+    }
+    if (!p.kind || !["prompt", "user_template", "fragment"].includes(p.kind)) {
+      throw new Error(
+        `prompt-registry: '${p.key}' has invalid or missing kind '${String(p.kind)}' (expected prompt | user_template | fragment).`,
+      );
+    }
+    if (p.kind === "fragment") {
+      if (typeof p.text !== "string" || p.text.length === 0) {
+        throw new Error(`prompt-registry: fragment '${p.key}' needs a non-empty text.`);
+      }
+      fragments[p.key] = { key: p.key, text: p.text, params: p.params ?? [] };
     }
   }
 
   const sentenceWarnings: string[] = [];
+  const promptKeys = new Set(prompts.filter((p) => p.kind === "prompt").map((p) => p.key));
+
+  // Fragments: standalone validation first so unknown/cycle errors are clear.
   for (const p of prompts) {
+    if (p.kind !== "fragment") continue;
+    try {
+      validateTemplateEntry({
+        label: p.key,
+        templates: [p.text as string],
+        params: p.params ?? [],
+        fragments,
+      });
+    } catch (e) {
+      throw new Error(`prompt-registry: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    assertNoHangul(p.key, [{ field: "text", text: p.text as string }], allowed);
+  }
+
+  for (const p of prompts) {
+    if (p.kind === "fragment") continue;
+
+    if (p.kind === "user_template") {
+      if (typeof p.parent !== "string" || p.parent.trim() === "") {
+        throw new Error(`prompt-registry: user_template '${p.key}' needs a parent prompt key.`);
+      }
+      if (!promptKeys.has(p.parent)) {
+        throw new Error(
+          `prompt-registry: user_template '${p.key}' parent '${p.parent}' is not a prompt entry (user_template parents must be prompt entries).`,
+        );
+      }
+      if (typeof p.template !== "string" || p.template.length === 0) {
+        throw new Error(`prompt-registry: user_template '${p.key}' needs a non-empty template.`);
+      }
+      const parent = byKey.get(p.parent) as PromptEntry;
+      if (p.localePolicy !== undefined) {
+        if (!isValidLocalePolicy(p.localePolicy)) {
+          throw new Error(`prompt-registry: user_template '${p.key}' has invalid localePolicy '${p.localePolicy}'.`);
+        }
+        if (p.localePolicy !== parent.localePolicy) {
+          throw new Error(
+            `prompt-registry: user_template '${p.key}' localePolicy '${p.localePolicy}' differs from parent '${p.parent}' (${parent.localePolicy}).`,
+          );
+        }
+      }
+      const combinedParams = [...(parent.params ?? []), ...(p.params ?? [])];
+      try {
+        validateTemplateEntry({
+          label: p.key,
+          templates: [parent.system as string, p.template],
+          params: combinedParams,
+          fragments,
+        });
+      } catch (e) {
+        throw new Error(`prompt-registry: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      assertNoHangul(
+        p.key,
+        [
+          { field: "system (parent)", text: parent.system as string },
+          { field: "template", text: p.template },
+        ],
+        allowed,
+      );
+      continue;
+    }
+
+    // kind === "prompt"
+    if (!p.purpose || !p.system) {
+      throw new Error(`prompt-registry: incomplete prompt entry: ${p.key}`);
+    }
+    if (!isValidLocalePolicy(p.localePolicy)) {
+      throw new Error(
+        `prompt-registry: '${p.key}' has invalid or missing localePolicy '${String(p.localePolicy)}' (expected request | fixed:<code> | search_market | none).`,
+      );
+    }
     const system = p.system;
 
     // (a) required markers, present exactly once and in skeleton order.
@@ -245,19 +475,57 @@ export function validatePromptEntries(prompts: PromptEntry[]): string[] {
       }
     }
 
-    // (b) Hangul allowed only in # Language and # Output contract.
     const slices = sliceSections(system);
-    for (const s of slices) {
-      if (s.marker === "# Language" || s.marker === "# Output contract") continue;
-      const hit = s.body.match(HANGUL_RE);
-      if (hit) {
-        const at = s.body.indexOf(hit[0]);
+    const bodyOf = (marker: string): string => slices.find((s) => s.marker === marker)?.body ?? "";
+
+    // (i) # Language section mechanics.
+    const languageBody = bodyOf("# Language");
+    const includeCount = languageBody.split(LANGUAGE_DIRECTIVE_INCLUDE).length - 1;
+    if (p.localePolicy === "none") {
+      if (includeCount > 0) {
         throw new Error(
-          `prompt-registry: '${p.key}' has Hangul outside # Language / # Output contract (section '${s.marker}'): "...${s.body.slice(Math.max(0, at - 30), at + 30)}...".`,
+          `prompt-registry: '${p.key}' has localePolicy none but its # Language section includes the language directive.`,
+        );
+      }
+      if (!/no narrative output/i.test(languageBody)) {
+        throw new Error(
+          `prompt-registry: '${p.key}' has localePolicy none but its # Language section lacks the no-narrative note.`,
+        );
+      }
+    } else {
+      if (includeCount !== 1) {
+        throw new Error(
+          `prompt-registry: '${p.key}' # Language section must include ${LANGUAGE_DIRECTIVE_INCLUDE} exactly once (found ${includeCount}).`,
+        );
+      }
+      if (!languageBody.trimStart().startsWith(LANGUAGE_DIRECTIVE_INCLUDE)) {
+        throw new Error(
+          `prompt-registry: '${p.key}' # Language section must start with ${LANGUAGE_DIRECTIVE_INCLUDE}.`,
         );
       }
     }
-    const bodyOf = (marker: string): string => slices.find((s) => s.marker === marker)?.body ?? "";
+
+    // (h) no Hangul anywhere except an allowlisted transitional legacy entry.
+    assertNoHangul(
+      p.key,
+      [
+        { field: "system", text: system },
+        ...(p.userTemplate !== undefined ? [{ field: "userTemplate", text: p.userTemplate }] : []),
+      ],
+      allowed,
+    );
+
+    // (f)+(g) template language + params validation.
+    try {
+      validateTemplateEntry({
+        label: p.key,
+        templates: [system, ...(p.userTemplate !== undefined ? [p.userTemplate] : [])],
+        params: p.params ?? [],
+        fragments,
+      });
+    } catch (e) {
+      throw new Error(`prompt-registry: ${e instanceof Error ? e.message : String(e)}`);
+    }
 
     // (c) JSON-output prompts pin ONE-JSON + no-code-fence in # Output contract.
     if (JSON_OUTPUT.has(p.key)) {
@@ -292,37 +560,115 @@ function tsStr(s: string): string {
   return JSON.stringify(s);
 }
 
+function paramDeclsSource(params: PromptParamDecl[] | undefined): string {
+  return JSON.stringify(params ?? []);
+}
+
 /** Build the projection text from validated entries (exported for the unit
  * pin). Byte-stable: entry order is the SSOT array order, strings are
  * JSON-escaped, LF line endings, trailing newline. */
 export function buildPromptRegistrySource(prompts: PromptEntry[]): string {
-  const keys = prompts.map((p) => p.key);
+  const promptEntries = prompts.filter((p) => (p.kind ?? "prompt") === "prompt");
+  const templateEntries = prompts.filter((p) => p.kind === "user_template");
+  const fragmentEntries = prompts.filter((p) => p.kind === "fragment");
+  const keys = promptEntries.map((p) => p.key);
+  const templateKeys = templateEntries.map((p) => p.key);
+  const fragmentKeys = fragmentEntries.map((p) => p.key);
   const lines: string[] = [
     "// GENERATED from prompts/prompts.json — do not edit by hand; edit the JSON and",
     "// regenerate via: bun scripts/co-newbiz/generate-prompt-registry.ts",
-    "// 프롬프트 레지스트리 — 시스템 프롬프트·소유 에이전트·장부 purpose의 단일 SSOT 투영.",
+    "// 프롬프트 레지스트리 v3 — 시스템 프롬프트·템플릿·조각·소유 에이전트·장부 purpose의 단일 SSOT 투영.",
+    "",
+    'export type PromptKind = "prompt" | "user_template" | "fragment";',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: generated template-literal type text
+    'export type LocalePolicy = "request" | "search_market" | "none" | `fixed:${string}`;',
+    "export interface PromptParamDecl {",
+    "  name: string;",
+    '  type: "string" | "number" | "boolean";',
+    '  source?: "caller" | "locale";',
+    "  required?: boolean;",
+    "  description?: string;",
+    "}",
     "",
     "export interface PromptEntry {",
     "  key: string;",
+    '  kind: "prompt";',
     "  /** null이면 호출 시점에 에이전트 키를 지정해야 한다(promptAgent 오버라이드). */",
     "  agent: string | null;",
     "  purpose: string;",
     "  system: string;",
+    "  userTemplate?: string;",
+    "  localePolicy: LocalePolicy;",
+    "  params: PromptParamDecl[];",
     "}",
     "",
-    `export type PromptKey = ${keys.map((k) => JSON.stringify(k)).join(" | ")};`,
+    "export interface UserTemplateEntry {",
+    "  key: string;",
+    '  kind: "user_template";',
+    "  parent: string;",
+    "  template: string;",
+    "  localePolicy?: LocalePolicy;",
+    "  params: PromptParamDecl[];",
+    "}",
+    "",
+    "export interface FragmentEntry {",
+    "  key: string;",
+    '  kind: "fragment";',
+    "  text: string;",
+    "  params: PromptParamDecl[];",
+    "}",
+    "",
+    `export type PromptKey = ${keys.length > 0 ? keys.map((k) => JSON.stringify(k)).join(" | ") : "never"};`,
+    `export type TemplateKey = ${templateKeys.length > 0 ? templateKeys.map((k) => JSON.stringify(k)).join(" | ") : "never"};`,
+    `export type FragmentKey = ${fragmentKeys.length > 0 ? fragmentKeys.map((k) => JSON.stringify(k)).join(" | ") : "never"};`,
     "",
     "export const PROMPTS: Record<PromptKey, PromptEntry> = {",
   ];
-  for (const p of prompts) {
+  for (const p of promptEntries) {
     lines.push(`  ${JSON.stringify(p.key)}: {`);
     lines.push(`    key: ${tsStr(p.key)},`);
-    lines.push(`    agent: ${p.agent === null ? "null" : tsStr(p.agent)},`);
-    lines.push(`    purpose: ${tsStr(p.purpose)},`);
-    lines.push(`    system: ${tsStr(p.system)},`);
+    lines.push(`    kind: "prompt",`);
+    lines.push(`    agent: ${p.agent === null || p.agent === undefined ? "null" : tsStr(p.agent)},`);
+    lines.push(`    purpose: ${tsStr(p.purpose ?? "")},`);
+    lines.push(`    system: ${tsStr(p.system ?? "")},`);
+    if (p.userTemplate !== undefined) lines.push(`    userTemplate: ${tsStr(p.userTemplate)},`);
+    lines.push(`    localePolicy: ${tsStr(p.localePolicy ?? "request")},`);
+    lines.push(`    params: ${paramDeclsSource(p.params)},`);
     lines.push("  },");
   }
   lines.push("};");
+  lines.push("");
+  if (templateEntries.length === 0) {
+    lines.push("export const TEMPLATES: Record<TemplateKey, UserTemplateEntry> = {};");
+  } else {
+    lines.push("export const TEMPLATES: Record<TemplateKey, UserTemplateEntry> = {");
+    for (const p of templateEntries) {
+      lines.push(`  ${JSON.stringify(p.key)}: {`);
+      lines.push(`    key: ${tsStr(p.key)},`);
+      lines.push(`    kind: "user_template",`);
+      lines.push(`    parent: ${tsStr(p.parent ?? "")},`);
+      lines.push(`    template: ${tsStr(p.template ?? "")},`);
+      if (p.localePolicy !== undefined) lines.push(`    localePolicy: ${tsStr(p.localePolicy)},`);
+      lines.push(`    params: ${paramDeclsSource(p.params)},`);
+      lines.push("  },");
+    }
+    lines.push("};");
+  }
+  lines.push("");
+  if (fragmentEntries.length === 0) {
+    lines.push("export const FRAGMENTS: Record<FragmentKey, FragmentEntry> = {};");
+  } else {
+    lines.push("export const FRAGMENTS: Record<FragmentKey, FragmentEntry> = {");
+    for (const p of fragmentEntries) {
+      lines.push(`  ${JSON.stringify(p.key)}: {`);
+      lines.push(`    key: ${tsStr(p.key)},`);
+      lines.push(`    kind: "fragment",`);
+      lines.push(`    text: ${tsStr(p.text ?? "")},`);
+      lines.push(`    params: ${paramDeclsSource(p.params)},`);
+      lines.push("  },");
+    }
+    lines.push("};");
+  }
   lines.push("");
   return lines.join("\n");
 }
@@ -336,11 +682,13 @@ function normalizeForCheck(text: string): string {
 }
 
 if (import.meta.main) {
-  const doc = JSON.parse(readFileSync(SRC, "utf-8")) as { prompts: PromptEntry[] };
+  const doc = loadDoc();
   const prompts = doc.prompts;
   let sentenceWarnings: string[] = [];
   try {
-    sentenceWarnings = validatePromptEntries(prompts);
+    sentenceWarnings = validatePromptEntries(prompts, {
+      transitionalAllowlist: doc.transitionalAllowlist ?? [],
+    });
   } catch (e) {
     console.error(e instanceof Error ? e.message : String(e));
     process.exit(1);
@@ -361,7 +709,14 @@ if (import.meta.main) {
     console.log("prompts.generated.ts is up to date.");
   } else {
     writeFileSync(OUT, generated);
-    console.log(`prompt registry: ${prompts.length} entries -> ${OUT}`);
+    const counts = {
+      prompts: prompts.filter((p) => p.kind === "prompt").length,
+      templates: prompts.filter((p) => p.kind === "user_template").length,
+      fragments: prompts.filter((p) => p.kind === "fragment").length,
+    };
+    console.log(
+      `prompt registry: ${prompts.length} entries (${counts.prompts} prompts, ${counts.templates} templates, ${counts.fragments} fragments) -> ${OUT}`,
+    );
   }
 
   // Advisory channel — never blocks (exit 0). Aids the AI-1st controlled-language
