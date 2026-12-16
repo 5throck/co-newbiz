@@ -12,7 +12,7 @@
 // know returns a typed not_found envelope; tests/unit/mcp-oauth.test.ts
 // asserts every registry tool resolves.
 
-import type { RestPort } from "../../../../mcp/co-newbiz/shared/rest-port.ts";
+import type { RestPort, RestRequestOptions } from "../../../../mcp/co-newbiz/shared/rest-port.ts";
 import type { Envelope } from "../../../../mcp/co-newbiz/shared/rest-client.ts";
 import { runAsPrincipal, type DelegatedPrincipal } from "./principal-context.ts";
 
@@ -470,26 +470,27 @@ function envelopeError<T>(code: string, message: string): Envelope<T> {
 export class InProcessRestPort implements RestPort {
   constructor(private readonly principal: DelegatedPrincipal) {}
 
-  get<T = unknown>(path: string): Promise<Envelope<T>> {
-    return this.call<T>("GET", path);
+  get<T = unknown>(path: string, opts?: RestRequestOptions): Promise<Envelope<T>> {
+    return this.call<T>("GET", path, undefined, opts);
   }
-  post<T = unknown>(path: string, body?: unknown): Promise<Envelope<T>> {
-    return this.call<T>("POST", path, body);
+  post<T = unknown>(path: string, body?: unknown, opts?: RestRequestOptions): Promise<Envelope<T>> {
+    return this.call<T>("POST", path, body, opts);
   }
-  put<T = unknown>(path: string, body?: unknown): Promise<Envelope<T>> {
-    return this.call<T>("PUT", path, body);
+  put<T = unknown>(path: string, body?: unknown, opts?: RestRequestOptions): Promise<Envelope<T>> {
+    return this.call<T>("PUT", path, body, opts);
   }
-  patch<T = unknown>(path: string, body?: unknown): Promise<Envelope<T>> {
-    return this.call<T>("PATCH", path, body);
+  patch<T = unknown>(path: string, body?: unknown, opts?: RestRequestOptions): Promise<Envelope<T>> {
+    return this.call<T>("PATCH", path, body, opts);
   }
-  delete<T = unknown>(path: string): Promise<Envelope<T>> {
-    return this.call<T>("DELETE", path);
+  delete<T = unknown>(path: string, opts?: RestRequestOptions): Promise<Envelope<T>> {
+    return this.call<T>("DELETE", path, undefined, opts);
   }
 
   private async call<T>(
     method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
     path: string,
     body?: unknown,
+    opts?: RestRequestOptions,
   ): Promise<Envelope<T>> {
     const url = new URL(path, "http://in-process.invalid");
     if (isHumanOnly(method, url.pathname, body)) {
@@ -505,7 +506,12 @@ export class InProcessRestPort implements RestPort {
     if (!handler) return envelopeError<T>("method_not_allowed", `${method} is not supported on ${url.pathname}.`);
     const request = new Request(url, {
       method,
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        // ADR-0230 §4.1: the MCP locale argument reaches the route handler
+        // as Accept-Language, exactly like the stdio REST client's header.
+        ...(opts?.locale ? { "Accept-Language": opts.locale } : {}),
+      },
       body: body === undefined || method === "GET" ? undefined : JSON.stringify(body),
     });
     return runAsPrincipal(this.principal, async () => {

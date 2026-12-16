@@ -13,7 +13,8 @@
 
 import { z } from "zod";
 import { MCPValidationError } from "../shared/errors.ts";
-import { defineTool, requiredString, type RegistryTool, type ToolKind } from "../define.ts";
+import { defineTool, optString, requiredString, type RegistryTool, type ToolKind } from "../define.ts";
+import { LOCALE_ARG_DESCRIPTION } from "../shared/rest-port.ts";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -58,6 +59,8 @@ export function routeTool(spec: RouteToolSpec): RegistryTool {
     shape.query = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional();
     properties.query = { type: "object", description: "Optional query-string filters." };
   }
+  properties.locale = { type: "string", description: LOCALE_ARG_DESCRIPTION };
+  shape.locale = optString;
   const required = [...ids, ...(spec.body === "required" ? ["body"] : [])];
   const args = z.object(shape);
   const scope = spec.kind === "read" ? "read" : spec.kind === "propose" ? "propose" : "write";
@@ -77,26 +80,34 @@ export function routeTool(spec: RouteToolSpec): RegistryTool {
     handler: async (ctx, input: Record<string, unknown>) => {
       const path = spec.path.replace(PLACEHOLDER, (_m, key: string) => encodeURIComponent(String(input[key])));
       const body = input.body as Record<string, unknown> | undefined;
-      if (block && body && typeof body[block.field] === "string" && block.values.includes(body[block.field] as string)) {
+      if (
+        block &&
+        body &&
+        typeof body[block.field] === "string" &&
+        block.values.includes(body[block.field] as string)
+      ) {
         throw new MCPValidationError(
           `body.${block.field}='${String(body[block.field])}' is a human-only action and is not available over MCP; a person performs it in the web app.`,
         );
       }
       const query = input.query as Record<string, string | number | boolean> | undefined;
-      const qs = query && Object.keys(query).length > 0
-        ? `?${new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)])).toString()}`
-        : "";
+      const qs =
+        query && Object.keys(query).length > 0
+          ? `?${new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)])).toString()}`
+          : "";
+      const locale = typeof input.locale === "string" && input.locale.trim() ? input.locale.trim() : undefined;
+      const opts = locale ? { locale } : undefined;
       switch (spec.method) {
         case "GET":
-          return ctx.port.get(`${path}${qs}`);
+          return ctx.port.get(`${path}${qs}`, opts);
         case "DELETE":
-          return ctx.port.delete(path);
+          return ctx.port.delete(path, opts);
         case "POST":
-          return ctx.port.post(path, body);
+          return ctx.port.post(path, body, opts);
         case "PUT":
-          return ctx.port.put(path, body);
+          return ctx.port.put(path, body, opts);
         case "PATCH":
-          return ctx.port.patch(path, body);
+          return ctx.port.patch(path, body, opts);
       }
     },
   });

@@ -1,4 +1,4 @@
-// @version 1.2.0
+// @version 1.3.0
 /**
  * REST client — the ONLY way this server touches co-newbiz data
  * (ADR-0011, FR-SYS-01, mcp-integration.md §1). No file in mcp/co-newbiz/**
@@ -15,7 +15,7 @@
 import { RateLimiter } from "./rate-limiter.ts";
 import { MCPConfigError, MCPNetworkError } from "./errors.ts";
 import { createLogger } from "./logger.ts";
-import type { RestPort } from "./rest-port.ts";
+import type { RestPort, RestRequestOptions } from "./rest-port.ts";
 
 const log = createLogger("co-newbiz-mcp");
 
@@ -43,7 +43,12 @@ function baseUrl(): string {
 const readLimiter = new RateLimiter(60, 60_000);
 const writeLimiter = new RateLimiter(10, 60_000);
 
-async function call<T>(path: string, init: RequestInit, limiter: RateLimiter): Promise<Envelope<T>> {
+async function call<T>(
+  path: string,
+  init: RequestInit,
+  limiter: RateLimiter,
+  opts?: RestRequestOptions,
+): Promise<Envelope<T>> {
   await limiter.acquireToken();
   const isWrite = (init.method ?? "GET") !== "GET";
   const maxAttempts = isWrite ? 1 : 3;
@@ -53,7 +58,14 @@ async function call<T>(path: string, init: RequestInit, limiter: RateLimiter): P
     try {
       const res = await fetch(`${baseUrl()}${path}`, {
         ...init,
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${requireToken()}`, ...(init.headers ?? {}) },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${requireToken()}`,
+          // ADR-0230 §4.1: the optional MCP `locale` argument travels as
+          // Accept-Language (no new tool or route); absent when not supplied.
+          ...(opts?.locale ? { "Accept-Language": opts.locale } : {}),
+          ...(init.headers ?? {}),
+        },
       });
       const body = (await res.json()) as Envelope<T>;
       if (!res.ok && res.status >= 500 && attempt < maxAttempts - 1) {
@@ -68,19 +80,23 @@ async function call<T>(path: string, init: RequestInit, limiter: RateLimiter): P
       lastErr = err;
       if (attempt < maxAttempts - 1) {
         await new Promise((r) => setTimeout(r, 2 ** attempt * 300));
-        continue;
       }
     }
   }
-  throw new MCPNetworkError(`Request to ${path} failed after retries: ${lastErr instanceof Error ? lastErr.message : String(lastErr)}`);
+  throw new MCPNetworkError(
+    `Request to ${path} failed after retries: ${lastErr instanceof Error ? lastErr.message : String(lastErr)}`,
+  );
 }
 
 export const rest = {
-  get: <T>(path: string) => call<T>(path, { method: "GET" }, readLimiter),
-  post: <T>(path: string, body?: unknown) => call<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }, writeLimiter),
-  put: <T>(path: string, body?: unknown) => call<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined }, writeLimiter),
-  patch: <T>(path: string, body?: unknown) => call<T>(path, { method: "PATCH", body: body ? JSON.stringify(body) : undefined }, writeLimiter),
-  delete: <T>(path: string) => call<T>(path, { method: "DELETE" }, writeLimiter),
+  get: <T>(path: string, opts?: RestRequestOptions) => call<T>(path, { method: "GET" }, readLimiter, opts),
+  post: <T>(path: string, body?: unknown, opts?: RestRequestOptions) =>
+    call<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }, writeLimiter, opts),
+  put: <T>(path: string, body?: unknown, opts?: RestRequestOptions) =>
+    call<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined }, writeLimiter, opts),
+  patch: <T>(path: string, body?: unknown, opts?: RestRequestOptions) =>
+    call<T>(path, { method: "PATCH", body: body ? JSON.stringify(body) : undefined }, writeLimiter, opts),
+  delete: <T>(path: string, opts?: RestRequestOptions) => call<T>(path, { method: "DELETE" }, writeLimiter, opts),
 };
 
 /** The stdio RestPort (ADR-0154 §1): HTTP + bearer personal token. */

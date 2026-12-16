@@ -4,6 +4,7 @@
 import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 import { badRequest, fail, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { runSizingPipeline, cancelPendingDependents } from "../../../../../../lib/market-sizing-pipeline.ts";
 import { markPropagationRerunStarted } from "../../../../../../lib/sizing-propagation.ts";
@@ -41,6 +42,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     viewerMessage: "Re-analysis requires the analyst role or higher.",
   });
   if (denied) return denied;
+  const outputLocale = await resolveRequestLocale(request, ctx);
   const { id } = await params;
   const db = getDb();
 
@@ -353,6 +355,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         now,
       });
     }
+    // Locale is request state, not version state: the rerun captures the
+    // requester's resolved locale so the detached pipeline never guesses.
+    db.run("UPDATE market_sizing_analysis SET output_locale = ? WHERE id = ?", [outputLocale, id]);
     if (extraQueries !== null) {
       db.run("UPDATE market_sizing_analysis SET extra_search_queries = ? WHERE id = ?", [
         extraQueries.length > 0 ? JSON.stringify(extraQueries) : null,

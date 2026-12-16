@@ -22,6 +22,7 @@
 // The chair synthesis always goes through buildSynthesis() (ADR-0096 §6):
 // veto-dissent positions are copied VERBATIM into gate_evaluation.dissent_json.
 import { getDb } from "../../../db/client.ts";
+import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
 import {
   buildSynthesis,
@@ -107,6 +108,9 @@ export interface CommitteeDef {
 export interface SessionMeta {
   committee_key: string;
   decision_mode: DecisionMode;
+  /** Convener's resolved output locale captured at session creation (ADR-0230
+   * §4.2, Q4). Absent on sessions created before this field existed. */
+  outputLocale?: Locale;
   gate: string;
   target_ref?: string;
   /** Track the session was convened under — resolves conditional seats (8). */
@@ -736,6 +740,8 @@ export interface ConveneOpts {
   /** Explicit meeting engine (CLI --engine); beats CO_NEWBIZ_COMMITTEE_ENGINE. */
   engine?: CommitteeEngine;
   source?: string;
+  /** Convener's resolved output locale (ADR-0230 §4.2); defaults to defaultLocale. */
+  outputLocale?: Locale;
 }
 export interface ConveneResult {
   sessionId: string;
@@ -861,9 +867,11 @@ export function createCommitteeSession(entity: EntityRef, opts: ConveneOpts): Cr
     throw new CommitteeError("invalid_engine", err instanceof Error ? err.message : String(err));
   }
   if (opts.decisionMode === "human_only") engine = "rounds";
+  const outputLocale = isLocale(opts.outputLocale) ? opts.outputLocale : defaultLocale;
   const meta: SessionMeta = {
     committee_key: opts.committeeKey,
     decision_mode: opts.decisionMode,
+    outputLocale,
     engine,
     gate,
     ...(opts.targetRef ? { target_ref: opts.targetRef } : {}),
@@ -933,6 +941,7 @@ export async function runCommitteeSession(
     actor: typeof run.started_by === "string" ? run.started_by : "system",
     callAgent: opts.callAgent,
     source: typeof run.source === "string" ? run.source : "web",
+    outputLocale: meta.outputLocale,
   };
   // Orphan detection: this process now holds the run; the heartbeat keeps a
   // slow LLM call from looking like a lost runner to another reader/process.

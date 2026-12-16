@@ -6,6 +6,7 @@
 import type { Db, ExecutionJobRow, ResourceClass } from "./execution-jobs.ts";
 import { NonRetryableJobError } from "./execution-jobs.ts";
 import { isLlmRateLimitReason, llmBreakerState } from "./llm-breaker.ts";
+import { normalizeOutputLocale, scheduledOutputLocale } from "./output-locale.ts";
 
 export interface ExecutionJobContext {
   db: Db;
@@ -41,6 +42,8 @@ export interface MarketSizingRerunPayload {
   /** 제출 시점의 최신 버전 번호 — 재시도 멱등성 판정의 기준값(§6.6 6). */
   expectedLatestVersionNo?: number | null;
   batchId?: string;
+  /** Submitter's locale captured at enqueue time (JSON round-trip string). */
+  outputLocale?: string;
 }
 
 /** 핸들러가 남기는 결과 — 스킵도 성공(작업 큐가 재시도하지 않는다). */
@@ -82,13 +85,15 @@ registerExecutionJobHandler("market-sizing.rerun", {
   resourceClass: "llm",
   timeoutSec: 1800,
   async run(payload, { db }) {
-    const { analysisId, expectedLatestVersionNo, propagationItemIds, batchId } = (payload ??
+    const { analysisId, expectedLatestVersionNo, propagationItemIds, batchId, outputLocale } = (payload ??
       {}) as MarketSizingRerunPayload;
     if (!analysisId || typeof analysisId !== "string") throw new Error("payload.analysisId가 필요합니다.");
 
     const analysis = db
-      .query("SELECT id, status, rerun_in_progress FROM market_sizing_analysis WHERE id = ?")
-      .get(analysisId) as { id: string; status: string; rerun_in_progress: number } | undefined;
+      .query("SELECT id, status, rerun_in_progress, output_locale FROM market_sizing_analysis WHERE id = ?")
+      .get(analysisId) as
+      | { id: string; status: string; rerun_in_progress: number; output_locale: string | null }
+      | undefined;
     if (!analysis) throw new Error(`market_sizing_analysis ${analysisId} 을(를) 찾을 수 없습니다.`);
 
     const result = (skipped?: MarketSizingRerunResult["skipped"]): MarketSizingRerunResult => ({
@@ -120,16 +125,19 @@ registerExecutionJobHandler("market-sizing.rerun", {
     }
 
     // (4) 조건부 잠금 — 읽기와 쓰기 사이에 다른 작업이 잡았으면 changes가 0이다.
+    // Locale은 enqueue 시점에 payload에 캡처되어 있고, 없으면(스케줄/레거시 작업)
+    // 이전 분석의 source locale → defaultLocale 순으로 떨어진다 (ADR-0230 §4.2).
+    const requestedLocale = normalizeOutputLocale(outputLocale) ?? scheduledOutputLocale(analysis.output_locale);
     const now = new Date().toISOString();
     const lock =
       analysis.status === "completed"
         ? db.run(
-            "UPDATE market_sizing_analysis SET rerun_in_progress = 1, error_message = NULL, current_step = 0, started_at = ? WHERE id = ? AND status = 'completed' AND rerun_in_progress = 0",
-            [now, analysisId],
+            "UPDATE market_sizing_analysis SET rerun_in_progress = 1, error_message = NULL, current_step = 0, started_at = ?, output_locale = ? WHERE id = ? AND status = 'completed' AND rerun_in_progress = 0",
+            [now, requestedLocale, analysisId],
           )
         : db.run(
-            "UPDATE market_sizing_analysis SET status = 'in_progress', current_step = 0, completed_at = NULL, started_at = ?, error_message = NULL WHERE id = ? AND status IN ('failed', 'data_source_required') AND rerun_in_progress = 0",
-            [now, analysisId],
+            "UPDATE market_sizing_analysis SET status = 'in_progress', current_step = 0, completed_at = NULL, started_at = ?, error_message = NULL, output_locale = ? WHERE id = ? AND status IN ('failed', 'data_source_required') AND rerun_in_progress = 0",
+            [now, requestedLocale, analysisId],
           );
     if (lock.changes !== 1) return result("already_running");
 

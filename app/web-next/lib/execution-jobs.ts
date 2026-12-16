@@ -7,6 +7,7 @@
 // 짧은 단일 문장이다.
 import type { getDb } from "../../../db/client.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
+import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
 
 /** 계층 전반에서 쓰는 DB 연결 타입 — 핸들러 컨텍스트에도 전달된다. */
 export type Db = ReturnType<typeof getDb>;
@@ -69,17 +70,34 @@ export function submitJob(
     createdBy: string;
     maxRetry?: number;
     timeoutSec?: number;
+    /** Submitter's resolved output locale, captured at enqueue time (ADR-0230
+     * §4.2). Persisted as payload_json.outputLocale; defaults to defaultLocale
+     * for callers with no locale (scheduled runs, legacy callers). */
+    outputLocale?: Locale;
   },
 ): ExecutionJobRow {
   const id = ulid();
   const now = new Date().toISOString();
+  const outputLocale = input.outputLocale ?? defaultLocale;
+  if (!isLocale(outputLocale)) {
+    throw new Error(
+      `invalid outputLocale '${String(outputLocale)}' — expected an active or preview locale code from the locale registry`,
+    );
+  }
+  const basePayload =
+    input.payload && typeof input.payload === "object" && !Array.isArray(input.payload)
+      ? (input.payload as Record<string, unknown>)
+      : input.payload === undefined || input.payload === null
+        ? {}
+        : { value: input.payload };
+  const payload = { ...basePayload, outputLocale };
   db.run(
     `INSERT INTO execution_job (id, kind, payload_json, resource_class, status, max_retry, timeout_sec, created_by, created_at)
      VALUES (?,?,?,?, 'queued', ?, ?, ?, ?)`,
     [
       id,
       input.kind,
-      JSON.stringify(input.payload ?? {}),
+      JSON.stringify(payload),
       input.resourceClass,
       input.maxRetry ?? DEFAULT_JOB_MAX_RETRY,
       input.timeoutSec ?? 600,

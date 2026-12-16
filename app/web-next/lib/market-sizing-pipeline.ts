@@ -282,6 +282,7 @@ import {
 } from "./sizing-allocation.ts";
 import { KSIC_ALIASES, searchKsic } from "./ksic.ts";
 import { systemMessage, promptAgent } from "./prompts.ts";
+import { scheduledOutputLocale } from "./output-locale.ts";
 import { refreshAutoSizingLinks } from "./sizing-auto-link.ts";
 
 // D-A — 프롬프트 힌트에 실어 보낼 수용 드라이버명 상한(design
@@ -554,6 +555,8 @@ export interface AskCallMeta {
   extractionSource?: string;
   /** Small numeric counters only (excerpts / extracted items / references). */
   counts?: Record<string, number>;
+  /** Resolved output locale of the analysis run (captured at request time). */
+  outputLocale?: string;
 }
 
 /** Injectable source-acquisition dependencies (D-4/D-6/D-8) — tests replace network/LLM. */
@@ -749,6 +752,7 @@ function s1AgentMeta(
     role: string;
     purposeDetail?: string;
     round?: number;
+    outputLocale?: string;
     extra?: Record<string, unknown>;
   },
 ) {
@@ -760,6 +764,7 @@ function s1AgentMeta(
     ...(args.round !== undefined ? { round: args.round } : {}),
     ...(args.analysisId ? { analysis_id: args.analysisId } : {}),
     ...(args.searchRunId ? { search_run_id: args.searchRunId } : {}),
+    ...(args.outputLocale ? { outputLocale: args.outputLocale } : {}),
     ...(args.extra ?? {}),
   };
   return promptAgent(promptKey, {
@@ -838,6 +843,7 @@ async function askJson(
     role: meta.role ?? "sizing_ask_json",
     purposeDetail: purpose,
     round: meta.round,
+    outputLocale: meta.outputLocale,
     extra: {
       ...(meta.extractionSource ? { extractionSource: meta.extractionSource } : {}),
       ...(meta.counts ? { counts: meta.counts } : {}),
@@ -881,7 +887,7 @@ async function summarize(
   step: number,
   title: string,
   context: string,
-  meta: { analysisId?: string; searchRunId?: string } = {},
+  meta: { analysisId?: string; searchRunId?: string; outputLocale?: string } = {},
 ): Promise<{ summary: string; source: "llm" | "synthesis" }> {
   // D-16 — catalog purpose stays; step/title move into detail.
   const agent = s1AgentMeta("s1.sizing_summarize", {
@@ -890,6 +896,7 @@ async function summarize(
     step: stepKeyForStepNo(step),
     role: "summarize",
     purposeDetail: `S1 시장규모 단계 요약 — ${title}`,
+    outputLocale: meta.outputLocale,
     extra: { title },
   });
   const res = await completeOrFallback(
@@ -918,6 +925,7 @@ export async function classifyIndustryKsic(
   db: Database,
   industryId: string,
   industryName: string,
+  outputLocale?: string,
 ): Promise<string | null> {
   const candidates = searchKsic("", 999);
   if (candidates.length === 0) return null;
@@ -931,7 +939,11 @@ export async function classifyIndustryKsic(
       },
     ],
     () => "NOT_JSON",
-    { temperature: 0.2, maxTokens: 300, agent: promptAgent("s1.ksic_classify") },
+    {
+      temperature: 0.2,
+      maxTokens: 300,
+      agent: promptAgent("s1.ksic_classify", outputLocale ? { detail: { outputLocale } } : {}),
+    },
   );
   let code = "";
   if (res.source === "llm") {
@@ -2802,7 +2814,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
   const row = db
     .query(
       `SELECT a.id, a.industry_id, a.after_analysis_id, a.unit_basis, a.market_geography, a.country_iso,
-              i.name_ko, i.name_en, i.ksic_code
+              a.output_locale, i.name_ko, i.name_en, i.ksic_code
        FROM market_sizing_analysis a JOIN md_industry i ON i.id = a.industry_id
        WHERE a.id = ?`,
     )
@@ -2813,6 +2825,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     unit_basis: string | null;
     market_geography: string | null;
     country_iso: string | null;
+    output_locale: string | null;
     name_ko: string;
     name_en: string | null;
     ksic_code: string | null;
@@ -2820,6 +2833,9 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
   if (!row) throw new Error(`analysis ${analysisId} not found`);
   const analysis = row; // non-null alias — narrowing does not reach the nested step functions
   const industry = analysis.name_ko;
+  // Requester locale captured at creation/rerun; legacy or scheduled rows fall
+  // back to the previous source locale / registry default (ADR-0230 §4.2).
+  const outputLocale = scheduledOutputLocale(analysis.output_locale);
   // Market geography axis (§7.1, D-17/D-18): legacy NULL is read as global and
   // declared ONCE on the analysis row + audit scope_declared (never a version rewrite).
   const resolvedGeography = resolveAnalysisGeography(db, analysis.id, { actor: "market-sizing-pipeline" });
@@ -3143,6 +3159,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       round: meta.round,
       analysisId: analysis.id,
       searchRunId,
+      outputLocale,
     });
     if (json === null) {
       throw new SizingStepCallFailure(
@@ -3168,6 +3185,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       searchRunId: meta?.searchRunId ?? searchRunId,
       extractionSource: meta?.extractionSource,
       counts: meta?.counts,
+      outputLocale: meta?.outputLocale ?? outputLocale,
     });
     return json;
   };
@@ -3214,7 +3232,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     // 분류해 채운다. 기존 코드가 있으면 건드리지 않는다.
     let ksicUnresolved = false;
     if (!analysis.ksic_code) {
-      const applied = await classifyIndustryKsic(db, analysis.industry_id, industry);
+      const applied = await classifyIndustryKsic(db, analysis.industry_id, industry, outputLocale);
       if (applied) {
         analysis.ksic_code = applied;
         searchCtx.ksicCode = applied;
@@ -3222,7 +3240,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       } else ksicUnresolved = true;
     }
     const summarizeTracked = (industryArg: string, step: number, title: string, context: string) =>
-      summarize(industryArg, step, title, context, { analysisId: analysis.id, searchRunId });
+      summarize(industryArg, step, title, context, { analysisId: analysis.id, searchRunId, outputLocale });
     // D-2/D-3 — deterministic round-1 templates for non-anchor stages, bounded by
     // the shared per-run query budget (maxQueriesPerRun).
     const boundedStageQueries = (step: QueryStep, extraQueries: string[] = [], limit?: number): string[] => {
@@ -3656,6 +3674,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
                   role: "query_expand",
                   round: 2,
                   purposeDetail: "S1 데이터 출처 검색 — 질의 확장",
+                  outputLocale,
                 }),
               },
             );
@@ -4210,6 +4229,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
                 analysisId: analysis.id,
                 searchRunId,
                 counts: { references: detRefs.length, depth: doc.depth },
+                outputLocale,
               });
               if (json) {
                 llmRefs = verifyLlmReferences(json, {

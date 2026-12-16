@@ -39,6 +39,7 @@ import type { Database } from "bun:sqlite";
 import { ulid } from "../../../db/lib/ulid.ts";
 import { appendAudit } from "../../../db/lib/access-control.ts";
 import { DEFAULT_JOB_MAX_RETRY, type ExecutionJobRow, submitJob } from "./execution-jobs.ts";
+import type { Locale } from "../i18n/config.ts";
 import { isCustomerDirection, markPropagationRerunStarted } from "./sizing-propagation.ts";
 
 /** 사람이 한 번에 띄울 수 있는 산업 수 — 연계 산업 대기 큐의 기존 선택 상한(5). */
@@ -215,6 +216,7 @@ interface JobPayload {
   propagationItemIds?: string[];
   expectedLatestVersionNo?: number | null;
   batchId?: string;
+  outputLocale?: string;
 }
 
 /**
@@ -227,7 +229,14 @@ interface JobPayload {
  */
 export function submitPropagationBatch(
   db: Database,
-  input: { itemIds: readonly string[]; actor: string; now: string; batchId?: string },
+  input: {
+    itemIds: readonly string[];
+    actor: string;
+    now: string;
+    batchId?: string;
+    /** Submitter's resolved output locale captured at enqueue time (ADR-0230 §4.2). */
+    outputLocale?: Locale;
+  },
 ): { batchId: string; rows: Array<{ analysisId: string; industryId: string; jobId: string; reusedJob: boolean }> } {
   return db.transaction(() => {
     const plan = planPropagationBatch(db, input.itemIds);
@@ -253,6 +262,7 @@ export function submitPropagationBatch(
             propagationItemIds: merged,
             expectedLatestVersionNo: payload.expectedLatestVersionNo ?? row.expectedLatestVersionNo,
             batchId: payload.batchId ?? batchId,
+            ...(payload.outputLocale ? {} : input.outputLocale ? { outputLocale: input.outputLocale } : {}),
           }),
           input.now,
           active.id,
@@ -271,6 +281,7 @@ export function submitPropagationBatch(
           resourceClass: "llm",
           createdBy: input.actor,
           timeoutSec: 1800,
+          ...(input.outputLocale ? { outputLocale: input.outputLocale } : {}),
         });
         jobId = job.id;
       }
