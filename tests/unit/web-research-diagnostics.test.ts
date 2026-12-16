@@ -282,15 +282,23 @@ describe("evidence context", () => {
   } as any;
   test("profile lines carry every textual field with names, capped; disclosure lines carry account values", () => {
     const lines = ctx.profileEvidenceLines("A사", profile);
-    for (const label of ["사업 평가", "강점", "약점", "산업 노출", "SWOT 기회", "경쟁 포지셔닝", "주요 경쟁사"])
+    for (const label of [
+      "Business assessment",
+      "Strengths",
+      "Weaknesses",
+      "Industry exposure",
+      "SWOT opportunities",
+      "Competitive positioning",
+      "Main competitors",
+    ])
       expect(lines.join("\n")).toContain(`A사 · ${label}`);
     expect(lines.join("\n").length).toBeLessThan(2800);
     const d = ctx.disclosureEvidenceLines(
       "A사",
       ctx.loadDisclosureItems({ query: () => ({ all: () => [], get: () => undefined }) } as any, null, profile),
     );
-    expect(d[0]).toContain("공시 2025");
-    expect(d[0]).toContain("매출액 12,345억원");
+    expect(d[0]).toContain("Disclosure 2025");
+    expect(d[0]).toContain("12,345 hundred-million KRW");
     expect(ctx.profileEvidenceLines("A사", null)).toEqual([]);
   });
   test("opportunity context is labelled as background in the prompt, never as holding evidence", () => {
@@ -303,10 +311,12 @@ describe("evidence context", () => {
       contextLines: ctx.opportunityContextLines("산업", "정밀 가공 — 기회: x · 위험: y"),
       search: { sources: [], perRow: {}, queries: 0, failureNote: "외부 검색 불가", skippedRows: 0 },
     });
-    expect(prompt).toContain("[공시·재무 근거]");
-    expect(prompt).toContain("보유 근거가 아닙니다");
+    expect(prompt).toContain("[Disclosure and financial evidence]");
+    expect(prompt).toContain("not holding evidence");
     expect(prompt).toContain("profile|dart|web|both");
-    expect(prompt.indexOf("보유 근거가 아닙니다")).toBeGreaterThan(prompt.indexOf("[공시·재무 근거]"));
+    expect(prompt.indexOf("not holding evidence")).toBeGreaterThan(
+      prompt.indexOf("[Disclosure and financial evidence]"),
+    );
   });
 });
 

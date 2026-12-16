@@ -19,6 +19,8 @@ import { targetLabel, STEP_TITLES_KEYS, TABS } from "./synergyFormat.ts";
 import type { SynergyAnalysis } from "./types.ts";
 import type { TabKey } from "./synergyFormat.ts";
 import { useTranslations } from "next-intl";
+import { LocalizedContentStatus } from "../../LocalizedContentStatus.tsx";
+import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
 
 export function SynergyResult(props0: {
   analysis: SynergyAnalysis;
@@ -139,6 +141,11 @@ export function SynergyResult(props0: {
         />
       )}
 
+      <LocalizedContentStatus
+        localization={p?._localization ?? null}
+        legacyProse={latest?.legacyProse ?? null}
+        onRerun={props0.onRerun}
+      />
       {inProgress && (
         <p className="text-[length:var(--fs-body)]" role="status">
           {tc("analyzingOpen")}
@@ -245,9 +252,9 @@ export function SynergyResult(props0: {
                   {p.stepSummaries.map((s) => (
                     // step 번호는 한 단계에 여러 노트가 있을 수 있어 단독 키가 아니다
                     // (step 3 요약이 최대 3건 — 표시 전용 복합키, 파이프라인 재번호 없음)
-                    <li key={`${s.step}-${s.title}`}>
+                    <li key={`${s.step}-${String(s.title)}`}>
                       <strong>
-                        {s.step}. {s.title}
+                        {s.step}. {renderProseValue(s.title, proseT(tr))}
                       </strong>{" "}
                       <span
                         className={`status-chip ${s.source === "llm" ? "status-in-progress" : "status-not-started"}`}
@@ -255,7 +262,7 @@ export function SynergyResult(props0: {
                         {s.source === "llm" ? "AI" : t("system")}
                       </span>
                       <br />
-                      {s.summary}
+                      {renderProseValue(s.summary, proseT(tr))}
                     </li>
                   ))}
                 </ol>

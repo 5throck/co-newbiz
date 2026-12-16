@@ -7,7 +7,7 @@
  * injected LLM call so unit tests run against a fake.
  */
 import type { LlmMessage } from "./llm.ts";
-import { HELD_STATUS_LABEL, NECESSITY_LABEL, type CapabilityGapRow } from "./capability-gap.ts";
+import type { CapabilityGapRow } from "./capability-gap.ts";
 import { scrubPii } from "./capability-judgement-draft.ts";
 import {
   ENTRY_ALTERNATIVES_CAP,
@@ -18,11 +18,13 @@ import {
   type EntryMode,
   type EntryStrategyProposal,
 } from "./greenfield-entry-strategy.ts";
-import { FAILURE_LABEL, runJsonBatches, STRICT_JSON_REMINDER, type FailureCategory, type LlmCall } from "./llm-json.ts";
+import { FAILURE_LABEL, runJsonBatches, type FailureCategory, type LlmCall } from "./llm-json.ts";
+import { renderPrompt } from "./prompts.ts";
+import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
+import { stageText } from "./stage-prose.ts";
 
 export const ENTRY_BASIS_CAP = 300;
 export const ENTRY_REASON_CAP = 200;
-const NO_WEB_NOTE = "외부 웹 검색은 쓰지 않았습니다(저장된 자료와 LLM만 사용).";
 
 const pick = (r: Record<string, unknown>, ...names: string[]): unknown => {
   for (const n of names) if (r[n] !== undefined && r[n] !== null && r[n] !== "") return r[n];
@@ -36,6 +38,24 @@ const clip = (v: unknown, cap: number): string =>
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, cap);
+
+function promptNecessityLabel(v: NonNullable<CapabilityGapRow["necessity"]>): string {
+  return v === "partial_essential" ? "partial essential" : v;
+}
+function promptHeldLabel(v: CapabilityGapRow["held"]["status"]): string {
+  switch (v) {
+    case "leading":
+      return "industry leading";
+    case "average":
+      return "industry average";
+    case "partial":
+      return "partially held";
+    case "none":
+      return "not held";
+    default:
+      return "unevaluated";
+  }
+}
 
 function parseMode(v: unknown): EntryMode | null {
   const t = String(v ?? "")
@@ -115,7 +135,7 @@ export function capabilityEvidenceLines(rows: readonly CapabilityGapRow[], cap =
   const sorted = [...rows].sort((a, b) => Number(gap(b)) - Number(gap(a)));
   return sorted.slice(0, cap).map((r) => {
     const a = r.attainability;
-    return `- ${gap(r) ? "[핵심 격차] " : ""}${clip(r.capability, 100)} · 필요도 ${r.necessity ? NECESSITY_LABEL[r.necessity] : "미정"} · 필요 수준 ${clip(r.requiredLevel, 160) || "(미입력)"} · 보유 판정 ${HELD_STATUS_LABEL[r.held.status]} · 보유 수준 ${clip(r.currentLevel, 160) || "(미입력)"}${a?.expectedLevel ? ` · 기대 수준 ${clip(a.expectedLevel, 120)}` : ""}`;
+    return `- ${gap(r) ? "[core gap] " : ""}${clip(r.capability, 100)} · necessity ${r.necessity ? promptNecessityLabel(r.necessity) : "unset"} · required level ${clip(r.requiredLevel, 160) || "(not entered)"} · holding judgement ${promptHeldLabel(r.held.status)} · held level ${clip(r.currentLevel, 160) || "(not entered)"}${a?.expectedLevel ? ` · expected level ${clip(a.expectedLevel, 120)}` : ""}`;
   });
 }
 
@@ -134,9 +154,9 @@ export function routeDecisionLines(
       | undefined;
     if (!d) return [];
     return [
-      `S4 진출 경로 결정: ${d.track}${d.sub_track ? ` / ${d.sub_track}` : ""}`,
-      d.rationale ? `S4 결정 근거: ${clip(d.rationale, 400)}` : "",
-      d.alternatives_considered ? `S4 검토 대안: ${clip(d.alternatives_considered, 300)}` : "",
+      `S4 route decision: ${d.track}${d.sub_track ? ` / ${d.sub_track}` : ""}`,
+      d.rationale ? `S4 decision rationale: ${clip(d.rationale, 400)}` : "",
+      d.alternatives_considered ? `S4 alternatives considered: ${clip(d.alternatives_considered, 300)}` : "",
     ].filter(Boolean);
   } catch {
     return [];
@@ -156,37 +176,32 @@ export interface EntryPromptInput {
   disclosureLines?: string[];
 }
 
-export function buildEntryPrompt(i: EntryPromptInput): string {
+export function buildEntryPrompt(i: EntryPromptInput, outputLocale: string | null = defaultLocale): string {
+  const loc: Locale = isLocale(outputLocale) ? outputLocale : defaultLocale;
   const ctx = [
-    `기회: ${clip(i.oppName, 120)}`,
-    i.marketScope?.trim() ? `시장 범위: ${clip(i.marketScope, 200)}` : "",
-    i.valueChainNode?.trim() ? `밸류체인 위치: ${clip(i.valueChainNode, 120)}` : "",
+    `Opportunity: ${clip(i.oppName, 120)}`,
+    i.marketScope?.trim() ? `Market scope: ${clip(i.marketScope, 200)}` : "",
+    i.valueChainNode?.trim() ? `Value-chain position: ${clip(i.valueChainNode, 120)}` : "",
     ...(i.contextLines ?? []),
   ]
     .filter(Boolean)
     .join("\n");
-  return [
-    "S5 진출전략(직접 구축 build / 전략 제휴 partner / 인력 영입 hire / 지분 투자 invest, 복수 선택 가능·주된 방식 1개)을 제안하세요. 제안일 뿐이며 결정·승인은 하지 않습니다.",
-    "[기회 맥락]\n" + ctx,
-    "[S3 필요 역량 레지스터 — [핵심 격차]는 필수 역량 중 부분 보유·미보유·미판정]\n" +
-      (i.capabilityLines.length ? i.capabilityLines.join("\n") : "(없음)"),
-    i.routeLines?.length ? "[S4 결정 기록]\n" + i.routeLines.join("\n") : "[S4 결정 기록] 저장된 내용 없음",
-    i.profileLines?.length
-      ? "[그룹·계열사 프로필 근거 — [미검증] 표시 줄은 맥락일 뿐 사실로 인용하지 않음]\n" + i.profileLines.join("\n")
-      : "[그룹·계열사 프로필 근거] 없음",
-    i.disclosureLines?.length ? "[공시·재무 근거]\n" + i.disclosureLines.join("\n") : "",
-    [
-      "규칙:",
-      "- modes: build|partner|hire|invest 중 근거가 뒷받침하는 것만(invest는 공급·제휴·기술 기업의 소수·전략 지분 취득이며 사업 전체 인수·M&A 관점으로는 제안하지 않음), 각각 reason 한 줄. 정확히 하나만 main=true.",
-      "- rationale(600자 이내): 선택한 방식이 S3 격차를 어떻게 해소하는지 격차·사실을 인용하고 핵심 가정을 한 문장으로 밝힙니다.",
-      "- alternatives(600자 이내): 검토했으나 선택하지 않은 방식과 사유.",
-      "- basis: {modes, rationale, alternatives, assumption} 각 한 줄 근거(어떤 자료에서 왔는지).",
-      "- cautions: 근거 부족·상충 등 주의 사항(없으면 빈 배열). 근거가 없으면 modes를 비우세요. 사실을 지어내지 마세요. 개인정보는 쓰지 않습니다.",
-      '출력(JSON만): {"proposals":[{"id":"entry","modes":[{"mode":"partner","main":true,"reason":""}],"rationale":"","alternatives":"","basis":{"modes":"","rationale":"","alternatives":"","assumption":""},"cautions":[],"confidence":"low|medium|high"}]}',
-    ].join("\n"),
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  const hasRoute = (i.routeLines ?? []).length > 0;
+  const hasDisclosure = (i.disclosureLines ?? []).length > 0;
+  const rendered = renderPrompt("s5.entry_strategy_draft.template", {
+    outputLocale: loc,
+    params: {
+      context: ctx,
+      capabilityLines: i.capabilityLines.length ? i.capabilityLines.join("\n") : "(none)",
+      hasRoute,
+      noRoute: !hasRoute,
+      routeLines: hasRoute ? (i.routeLines ?? []).join("\n") : "",
+      profileBlock: i.profileLines?.length ? i.profileLines.join("\n") : "(none)",
+      hasDisclosure,
+      disclosureBlock: hasDisclosure ? (i.disclosureLines ?? []).join("\n") : "",
+    },
+  });
+  return rendered.messages[1]?.content ?? "";
 }
 
 export interface EntryRunResult {
@@ -197,22 +212,47 @@ export interface EntryRunResult {
 
 export async function runEntryStrategyDraft(
   opts: EntryPromptInput & {
-    system: LlmMessage;
+    system?: LlmMessage;
+    outputLocale?: string | null;
     call: LlmCall;
     deadlineMs?: number;
     now?: () => number;
     log?: (line: string) => void;
   },
 ): Promise<EntryRunResult> {
+  const outputLocale: Locale = isLocale(opts.outputLocale) ? opts.outputLocale : defaultLocale;
   const results = await runJsonBatches({
     call: opts.call,
     batches: [[{ id: "entry" }]],
     arrayKeys: ["proposals"],
     label: "greenfield/entry-strategy-draft",
-    buildMessages: (_rows, retry) => [
-      opts.system,
-      { role: "user" as const, content: buildEntryPrompt(opts) + (retry ? STRICT_JSON_REMINDER : "") },
-    ],
+    buildMessages: (_rows, retry) => {
+      const ctx = [
+        `Opportunity: ${clip(opts.oppName, 120)}`,
+        opts.marketScope?.trim() ? `Market scope: ${clip(opts.marketScope, 200)}` : "",
+        opts.valueChainNode?.trim() ? `Value-chain position: ${clip(opts.valueChainNode, 120)}` : "",
+        ...(opts.contextLines ?? []),
+      ]
+        .filter(Boolean)
+        .join("\n");
+      const hasRoute = (opts.routeLines ?? []).length > 0;
+      const hasDisclosure = (opts.disclosureLines ?? []).length > 0;
+      const rendered = renderPrompt("s5.entry_strategy_draft.template", {
+        outputLocale,
+        params: {
+          context: ctx,
+          capabilityLines: opts.capabilityLines.length ? opts.capabilityLines.join("\n") : "(none)",
+          hasRoute,
+          noRoute: !hasRoute,
+          routeLines: hasRoute ? (opts.routeLines ?? []).join("\n") : "",
+          profileBlock: opts.profileLines?.length ? opts.profileLines.join("\n") : "(none)",
+          hasDisclosure,
+          disclosureBlock: hasDisclosure ? (opts.disclosureLines ?? []).join("\n") : "",
+          retry,
+        },
+      });
+      return opts.system ? [opts.system, rendered.messages[1] as LlmMessage] : rendered.messages;
+    },
     itemRowId: () => "entry",
     rowId: (r) => r.id,
     maxTokens: 2400,
@@ -224,11 +264,13 @@ export async function runEntryStrategyDraft(
   const b = results[0];
   const item = b?.arrays.proposals[0];
   if (!item) {
-    const label = b?.failure ? FAILURE_LABEL[b.failure as FailureCategory] : "응답 없음";
+    const label = b?.failure
+      ? FAILURE_LABEL[b.failure as FailureCategory]
+      : stageText(outputLocale, "s5", "entry_strategy.note.no_response");
     return {
       proposal: null,
       source: "synthesis",
-      note: `LLM 응답을 쓸 수 없어 제안하지 못했습니다(사유: ${label}). ${NO_WEB_NOTE} 다시 시도하세요.`,
+      note: stageText(outputLocale, "s5", "entry_strategy.note.no_answer", { label }),
     };
   }
   const proposal = normalizeEntryProposal(item);
@@ -236,11 +278,11 @@ export async function runEntryStrategyDraft(
     return {
       proposal: null,
       source: "llm",
-      note: `근거가 부족해 제안하지 않았습니다. ${NO_WEB_NOTE} 사람이 직접 선택하세요.`,
+      note: stageText(outputLocale, "s5", "entry_strategy.note.insufficient"),
     };
   return {
     proposal,
     source: "llm",
-    note: `진출전략을 제안했습니다 — 비어 있는 칸만 채우며 저장·결정은 사람이 합니다. ${NO_WEB_NOTE}`,
+    note: stageText(outputLocale, "s5", "entry_strategy.note.proposed"),
   };
 }

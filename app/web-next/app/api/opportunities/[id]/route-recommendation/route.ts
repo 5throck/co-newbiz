@@ -17,7 +17,9 @@ import { notSelectedResponse } from "../../../../../lib/selected-guard.ts";
 import { completeOrFallback, isLlmConfigured } from "../../../../../lib/llm.ts";
 import { route } from "../../../../../lib/route.ts";
 import { formatPct } from "../../../../../lib/format.ts";
-import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { stageText } from "../../../../../lib/stage-prose.ts";
 import { cagrPromptValue } from "../../../../../lib/sizing-cagr-display.ts";
 import { resolveS1Reference } from "../../../../../lib/s1-reference.ts";
 
@@ -124,7 +126,7 @@ function normalizeReco(raw: Record<string, unknown>, advisory: TrackAdvisory): R
 }
 
 /** No-LLM (or unparseable-LLM) path — advisory echo, no fabricated scores. */
-function synthesisReco(advisory: TrackAdvisory, oppName: string, why: string): RecoDraft {
+function synthesisReco(advisory: TrackAdvisory, oppName: string, why: string, outputLocale: string): RecoDraft {
   const track =
     advisory.recommendedTrack !== "neutral"
       ? advisory.recommendedTrack
@@ -137,9 +139,12 @@ function synthesisReco(advisory: TrackAdvisory, oppName: string, why: string): R
     intent: null,
     confidence: "low",
     scores: null,
-    rationale_draft:
-      `결정론 폴백 — 결정론 어드바이저는 ${track}을 가리킵니다 (Greenfield ${advisory.greenfieldScore} : Brownfield ${advisory.brownfieldScore}). ` +
-      `${oppName}에 대한 5기준 채점과 근거 서술은 LLM 구성 후 'LLM 추천 생성'으로 받거나 사람이 직접 작성해야 합니다.`,
+    rationale_draft: stageText(outputLocale, "s4", "route_recommendation.fallback.rationale", {
+      track,
+      greenfield: advisory.greenfieldScore,
+      brownfield: advisory.brownfieldScore,
+      name: oppName,
+    }),
     alternatives_draft: null,
     key_evidence: advisory.signals.map((s) => `${s.label}: ${s.note}`),
     cautions: [...advisory.reReviewTriggers, why],
@@ -158,6 +163,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   }
   const { id } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, ctx, { db });
   const opp = db
     .query(
       "SELECT id, name, market_scope, value_chain_node, rationale, attractiveness_score, synergy_score, market_size_krw_m, growth_rate FROM opportunity WHERE id = ?",
@@ -183,7 +189,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
 
   // S1 근거 — 기회 정본 pin(S1 참조 해석기, design 2026-12-15 D-1/D-2).
   // 결정 소비자이므로 derived_latest 는 허용하지 않는다.
-  let s1 = "S1 시장분석: 없음";
+  let s1 = "S1 market analysis: none";
   const ref = resolveS1Reference(db, id, { purpose: "industry_market" });
   const version = ref.version_id && ref.payload ? { payload: ref.payload, version_no: ref.version_no } : undefined;
   if (version) {
@@ -205,12 +211,14 @@ export const POST = route(async (request: Request, { params }: { params: Promise
           }
         ).matrix ?? {};
       s1 = [
-        `S1 \uAE30\uC900: v${version.version_no ?? "?"}`,
-        `기준 시장규모: ${m.anchor?.total ? `$${m.anchor.total.toFixed(2)}B` : "미상"}`,
+        `S1 baseline: v${version.version_no ?? "?"}`,
+        `Reference market size: ${m.anchor?.total ? `$${m.anchor.total.toFixed(2)}B` : "unknown"}`,
         `CAGR: ${cagrPromptValue(m.consistency)}`,
-        m.competitive?.structure ? `경쟁 구조: ${m.competitive.structure}` : "",
-        m.qualitative?.opportunityFactors?.length ? `기회 요인: ${m.qualitative.opportunityFactors.join(" / ")}` : "",
-        m.qualitative?.riskFactors?.length ? `위험 요인: ${m.qualitative.riskFactors.join(" / ")}` : "",
+        m.competitive?.structure ? `Competitive structure: ${m.competitive.structure}` : "",
+        m.qualitative?.opportunityFactors?.length
+          ? `Opportunity factors: ${m.qualitative.opportunityFactors.join(" / ")}`
+          : "",
+        m.qualitative?.riskFactors?.length ? `Risk factors: ${m.qualitative.riskFactors.join(" / ")}` : "",
       ]
         .filter(Boolean)
         .join("\n");
@@ -220,7 +228,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   }
 
   // S3 근거 — 이 기회에 연결된 최신 완료 시너지 분석 (synergy_version payload).
-  let s3 = "S3 시너지·적합성 평가: 없음";
+  let s3 = "S3 synergy and fit assessment: none";
   const synVersion = db
     .query(
       `SELECT v.payload FROM synergy_version v
@@ -237,10 +245,10 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         shortList?: Array<{ area?: string; verdict?: string; reason?: string }>;
       };
       s3 = [
-        `시너지 권고 점수: ${typeof p.synergyScore === "number" ? p.synergyScore : "미상"}`,
-        p.synergyRationale ? `시너지 근거: ${p.synergyRationale}` : "",
+        `Synergy recommended score: ${typeof p.synergyScore === "number" ? p.synergyScore : "unknown"}`,
+        p.synergyRationale ? `Synergy rationale: ${p.synergyRationale}` : "",
         p.shortList?.length
-          ? `우선 시너지 영역: ${p.shortList.map((s) => `${s.area ?? "?"}(${s.verdict ?? "?"})`).join(", ")}`
+          ? `Priority synergy areas: ${p.shortList.map((s) => `${s.area ?? "?"}(${s.verdict ?? "?"})`).join(", ")}`
           : "",
       ]
         .filter(Boolean)
@@ -251,44 +259,35 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   }
 
   const context = [
-    `기회명: ${opp.name}`,
-    `시장: ${opp.market_scope ?? "미정"}${opp.market_size_krw_m ? ` (규모 ${opp.market_size_krw_m} 백만원)` : ""}${opp.growth_rate !== null && opp.growth_rate !== undefined ? ` · 성장률 ${formatPct(opp.growth_rate)}` : ""}`,
-    `가치사슬 노드: ${opp.value_chain_node ?? "미정"}`,
-    `발굴 근거: ${opp.rationale ?? "없음"}`,
-    `매력도: ${opp.attractiveness_score ?? "미평가"} · 시너지 점수(기회 행): ${opp.synergy_score ?? "미평가"}`,
+    `Opportunity: ${opp.name}`,
+    `Market: ${opp.market_scope ?? "unset"}${opp.market_size_krw_m ? ` (size ${opp.market_size_krw_m} million KRW)` : ""}${opp.growth_rate !== null && opp.growth_rate !== undefined ? ` · growth ${formatPct(opp.growth_rate)}` : ""}`,
+    `Value-chain node: ${opp.value_chain_node ?? "unset"}`,
+    `Discovery rationale: ${opp.rationale ?? "none"}`,
+    `Attractiveness: ${opp.attractiveness_score ?? "unrated"} · Synergy score (opportunity row): ${opp.synergy_score ?? "unrated"}`,
     ``,
-    `[S1 시장분석]\n${s1}`,
+    `[S1 market analysis]\n${s1}`,
     ``,
-    `[S3 시너지·적합성]\n${s3}`,
+    `[S3 synergy and fit]\n${s3}`,
     ``,
-    `[결정론 트랙 어드바이저 (ADR-0104) — 참고 신호]`,
-    ...advisory.signals.map((s) => `- ${s.label} (${s.leans}, 가중치 ${s.weight}): ${s.note}`),
-    advisory.reReviewTriggers.length > 0 ? `재검토 트리거: ${advisory.reReviewTriggers.join(" / ")}` : "",
+    `[Deterministic track advisor (ADR-0104) — reference signals]`,
+    ...advisory.signals.map((s) => `- ${s.label} (${s.leans}, weight ${s.weight}): ${s.note}`),
+    advisory.reReviewTriggers.length > 0 ? `Review triggers: ${advisory.reReviewTriggers.join(" / ")}` : "",
   ]
     .filter(Boolean)
     .join("\n");
-
-  const messages = [
-    systemMessage("s4.route_recommendation"),
-    {
-      role: "user" as const,
-      content:
-        "아래 기회의 S4 진출방식 결정 초안을 작성하세요.\n" +
-        "채점은 통제 필요도(control_need)·역량 결정성(capability_criticality)·시장 불확실성(market_uncertainty)·통합 역량(integration_capacity)·역량확보 속도(speed_to_capability) 각 1~3점이며, " +
-        "각 점수의 근거를 S1·S3 산출물 인용으로 한 문장씩 씁니다. 5기준 모두 채점하세요.\n" +
-        "rationale_draft은 결정 근거 서술 초안(3~5문장), alternatives_draft은 검토한 대안과 사유입니다.\n" +
-        `JSON: {"track":"greenfield|brownfield","sub_track":null|"existing_business_rbd|intra_venture|m_and_a|jv|strategic_investment|minority_investment|partnership|rbd|corporate_venture","intent":null|"integration|capability_access","confidence":"high|medium|low","scores":[{"criterion":"...","score":1,"evidence_note":"..."}],"rationale_draft":"...","alternatives_draft":"...","key_evidence":["..."],"cautions":["..."]}\n\n${context}`,
-    },
-  ];
 
   let draft: RecoDraft;
   let source: "llm" | "synthesis" = "synthesis";
   let provider: string | null = null;
   let note: string;
   if (isLlmConfigured()) {
-    const res = await completeOrFallback(messages, () => "", {
+    const rendered = renderPrompt("s4.route_recommendation", {
+      outputLocale,
+      params: { context },
+    });
+    const res = await completeOrFallback(rendered.messages, () => "", {
       maxTokens: 2200,
-      agent: promptAgent("s4.route_recommendation"),
+      agent: rendered.agent,
     });
     if (res.source === "llm") {
       const start = res.text.indexOf("{");
@@ -305,30 +304,33 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         draft = normalizeReco(raw, advisory);
         source = "llm";
         provider = res.provider;
-        note = "LLM 제안 — 결정 폼에 반영해 검토·수정한 뒤 사람이 결정을 기록합니다 (경계 #2).";
+        note = stageText(outputLocale, "s4", "route_recommendation.note.llm");
       } else {
         draft = synthesisReco(
           advisory,
           opp.name,
-          "LLM 응답을 파싱하지 못해 결정론 폴백으로 대체했습니다 — 재생성하거나 사람이 직접 작성하세요.",
+          stageText(outputLocale, "s4", "route_recommendation.why.parse_failed"),
+          outputLocale,
         );
-        note = "LLM 응답 파싱 실패 — 결정론 폴백으로 대체했습니다.";
+        note = stageText(outputLocale, "s4", "route_recommendation.note.parse_failed");
       }
     } else {
       draft = synthesisReco(
         advisory,
         opp.name,
-        "LLM 호출이 실패해 결정론 폴백으로 대체했습니다 — 제공자 상태를 확인하세요.",
+        stageText(outputLocale, "s4", "route_recommendation.why.llm_failed"),
+        outputLocale,
       );
-      note = "LLM 호출 실패 — 결정론 폴백으로 대체했습니다.";
+      note = stageText(outputLocale, "s4", "route_recommendation.note.llm_failed");
     }
   } else {
     draft = synthesisReco(
       advisory,
       opp.name,
-      "LLM 미구성 — 이 제안은 결정론 신호 기반이며 5기준 채점 초안은 포함하지 않습니다.",
+      stageText(outputLocale, "s4", "route_recommendation.why.unconfigured"),
+      outputLocale,
     );
-    note = "LLM 미구성 — 결정론 폴백(채점 초안 없음). CO_NEWBIZ_LLM_* 구성 후 재생성하세요.";
+    note = stageText(outputLocale, "s4", "route_recommendation.note.unconfigured");
   }
 
   appendAudit(db, {

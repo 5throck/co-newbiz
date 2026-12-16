@@ -142,8 +142,8 @@ describe("AI normalizer", () => {
     })!;
     expect(n.modes.map((m) => m.mode)).toEqual(["build", "partner"]);
     expect(n.modes.filter((m) => m.main)).toHaveLength(1);
-    expect(n.modes.find((m) => m.main)!.mode).toBe("partner");
-    expect(n.modes.find((m) => m.mode === "partner")!.reason).not.toContain("010");
+    expect(n.modes.find((m) => m.main)?.mode).toBe("partner");
+    expect(n.modes.find((m) => m.mode === "partner")?.reason).not.toContain("010");
     expect(n.rationale.length).toBe(600);
     expect(n.alternatives.length).toBe(600);
     expect(n.cautions).toEqual(["주의"]);
@@ -152,7 +152,7 @@ describe("AI normalizer", () => {
   test("nothing usable -> null; label and Korean mode names accepted", () => {
     expect(ed.normalizeEntryProposal(null)).toBeNull();
     expect(ed.normalizeEntryProposal({ modes: [] })).toBeNull();
-    expect(ed.normalizeEntryProposal({ modes: [{ mode: "전략 제휴", main: true, reason: "r" }] })!.modes[0].mode).toBe(
+    expect(ed.normalizeEntryProposal({ modes: [{ mode: "전략 제휴", main: true, reason: "r" }] })?.modes[0].mode).toBe(
       "partner",
     );
   });
@@ -162,7 +162,7 @@ describe("AI normalizer", () => {
       { id: "b", capability: "격차", necessity: "essential", requiredLevel: "y", held: { status: "none" } },
     ]);
     const lines = ed.capabilityEvidenceLines(rows as any);
-    expect(lines[0]).toContain("[핵심 격차] 격차");
+    expect(lines[0]).toContain("[core gap] 격차");
     expect(ed.routeDecisionLines(db as any, "nope")).toEqual([]);
   });
 });
@@ -198,8 +198,8 @@ describe("orchestrator with a fake LLM", () => {
       },
     });
     expect(res.source).toBe("llm");
-    expect(res.proposal!.modes[0]).toMatchObject({ mode: "build", main: true });
-    for (const k of ["핵심 격차", "S4", "정확히 하나만", "지어내지 마세요", "개인정보"])
+    expect(res.proposal?.modes[0]).toMatchObject({ mode: "build", main: true });
+    for (const k of ["[core gap]", "S4", "Exactly one mode", "Never fabricate", "personal data"])
       expect(prompt + base.system.content).toContain(k);
     expect(res.note).toContain("외부 웹 검색은 쓰지 않았습니다");
   });

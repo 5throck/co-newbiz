@@ -25,14 +25,9 @@ import {
   type HoldingCounts,
   type HoldingSearchResult,
 } from "./capability-holding-check.ts";
-import {
-  chunk,
-  FAILURE_LABEL,
-  runJsonBatches,
-  STRICT_JSON_REMINDER,
-  type FailureCategory,
-  type LlmCall,
-} from "./llm-json.ts";
+import { chunk, FAILURE_LABEL, runJsonBatches, type FailureCategory, type LlmCall } from "./llm-json.ts";
+import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
+import { stageText } from "./stage-prose.ts";
 
 export const HOLDING_BATCH_ROWS = 6;
 
@@ -47,7 +42,8 @@ export interface HoldingRunResult {
 }
 
 export async function runHoldingCheck(opts: {
-  system: LlmMessage;
+  system?: LlmMessage;
+  outputLocale?: string | null;
   oppName: string;
   marketScope: string | null;
   current: CapabilityGapRow[];
@@ -73,6 +69,7 @@ export async function runHoldingCheck(opts: {
   log?: (line: string) => void;
 }): Promise<HoldingRunResult> {
   const { targets, search, profileNames } = opts;
+  const outputLocale: Locale = isLocale(opts.outputLocale) ? opts.outputLocale : defaultLocale;
   const counts: HoldingCounts = {
     proposed: 0,
     insufficient: 0,
@@ -91,23 +88,21 @@ export async function runHoldingCheck(opts: {
     batches: chunk(targets, HOLDING_BATCH_ROWS),
     arrayKeys: ["rows"],
     label: "capability-gap/holding-check",
-    buildMessages: (batch, retry) => [
-      opts.system,
-      {
-        role: "user" as const,
-        content:
-          buildHoldingPrompt({
-            oppName: opts.oppName,
-            marketScope: opts.marketScope,
-            rows: batch,
-            profileLines: opts.profileLines,
-            disclosureLines: opts.disclosureLines,
-            contextLines: opts.contextLines,
-            extraCompanyNames: opts.groupScope?.extraNames,
-            search,
-          }) + (retry ? STRICT_JSON_REMINDER : ""),
-      },
-    ],
+    buildMessages: (batch, retry) => {
+      const content = buildHoldingPrompt({
+        oppName: opts.oppName,
+        marketScope: opts.marketScope,
+        rows: batch,
+        profileLines: opts.profileLines,
+        disclosureLines: opts.disclosureLines,
+        contextLines: opts.contextLines,
+        extraCompanyNames: opts.groupScope?.extraNames,
+        search,
+        retry,
+        outputLocale,
+      });
+      return opts.system ? [opts.system, { role: "user" as const, content }] : [{ role: "user" as const, content }];
+    },
     itemRowId: draftItemId,
     rowId: (r) => r.id,
     maxTokens: 2800,
@@ -130,7 +125,7 @@ export async function runHoldingCheck(opts: {
       counts,
       unevaluatedReasons,
       source: "synthesis",
-      note: `LLM 응답을 쓸 수 없어 행은 변경되지 않았습니다(사유: ${labels()}). 다시 시도하세요.`,
+      note: stageText(outputLocale, "s3", "holding.note.no_answer", { labels: labels() }),
     };
   }
   for (const t of targets) {
@@ -150,7 +145,11 @@ export async function runHoldingCheck(opts: {
       // The LLM's own words when it gave a reason; otherwise the structural drop reason.
       const text =
         (reason === "unevaluated" ? normalizeUnevaluatedReason(byId.get(t.id)) : "") ||
-        (reason === "unevaluated" ? "LLM이 사유 없이 미판정으로 답함" : reason ? HELD_DROP_LABEL[reason] : "");
+        (reason === "unevaluated"
+          ? stageText(outputLocale, "s3", "holding.reason.no_llm_reason")
+          : reason
+            ? HELD_DROP_LABEL[reason]
+            : "");
       if (text) {
         unevaluatedReasons[t.id] = text;
         if (!counts.reasonTexts) counts.reasonTexts = {};
@@ -173,17 +172,17 @@ export async function runHoldingCheck(opts: {
   }
   let note =
     `${opts.profileScope}. ${opts.scopeNote ? `${opts.scopeNote} ` : ""}` +
-    holdingNote({ counts, search, webEnabled: opts.webEnabled, targeted: targets.length });
+    holdingNote({ counts, search, webEnabled: opts.webEnabled, targeted: targets.length }, outputLocale);
   const hintNames = opts.verifiedProfileNames ?? profileNames;
   if (counts.proposed === 0 && (counts.kept ?? 0) === 0 && counts.insufficient > 0 && hintNames.length > 0) {
-    note += ` ${allUnevaluatedHint(hintNames, Boolean(opts.groupScope?.extraNames.length))}`;
+    note += ` ${allUnevaluatedHint(hintNames, Boolean(opts.groupScope?.extraNames.length), outputLocale)}`;
   }
   const unverifiedProfileNames = opts.unverifiedProfileNames ?? [];
-  if (unverifiedProfileNames.length > 0) note += ` ${unverifiedProfileNote(unverifiedProfileNames)}`;
+  if (unverifiedProfileNames.length > 0) note += ` ${unverifiedProfileNote(unverifiedProfileNames, outputLocale)}`;
   if (opts.groupScope?.requested) note += ` ${opts.groupScope.note}`;
   if (failures.length > 0) {
     const lost = failures.reduce((n, b) => n + b.rows.filter((r) => !byId.has(r.id)).length, 0);
-    note += ` — ${lost}개 행은 응답 오류로 확인하지 못했습니다(사유: ${labels()}); 다시 시도하세요.`;
+    note += stageText(outputLocale, "s3", "holding.note.failed_rows", { lost, labels: labels() });
   }
   return { rows, drafts, counts, unevaluatedReasons, source: "llm", note };
 }

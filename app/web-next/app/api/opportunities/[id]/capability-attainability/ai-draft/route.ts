@@ -10,7 +10,9 @@ import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.t
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { completeDetailed, isLlmConfigured } from "../../../../../../lib/llm.ts";
 import { route } from "../../../../../../lib/route.ts";
-import { promptAgent, systemMessage } from "../../../../../../lib/prompts.ts";
+import { promptAgent } from "../../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { stageText } from "../../../../../../lib/stage-prose.ts";
 import type { LlmCall } from "../../../../../../lib/llm-json.ts";
 import { readRegister } from "../../../../../../lib/capability-attainability.ts";
 import { opportunityContextLines } from "../../../../../../lib/capability-holding-context.ts";
@@ -33,6 +35,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   }
   const { id } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, auth.auth, { db });
   const opp = db.query("SELECT id, name, market_scope FROM opportunity WHERE id = ?").get(id) as
     | { id: string; name: string; market_scope: string | null }
     | undefined;
@@ -61,7 +64,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       {
         ...empty,
         source: "synthesis",
-        note: "제안할 행이 없습니다 — 모든 행에 해소 방식·기대 수준·달성 가능성이 있고 S3 변경도 없습니다.",
+        note: stageText(outputLocale, "s5", "judgement.note.no_targets"),
       },
       200,
     );
@@ -71,7 +74,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         ...empty,
         counts: { ...empty.counts, rows: targets.length },
         source: "synthesis",
-        note: "LLM 미구성 — 결정론 폴백은 판정 제안을 만들지 않습니다. 사람이 직접 판정하세요. 외부 웹 검색은 쓰지 않습니다.",
+        note: stageText(outputLocale, "s5", "judgement.note.unconfigured"),
       },
       200,
     );
@@ -89,7 +92,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     try {
       const r = await completeDetailed(messages, {
         maxTokens,
-        agent: promptAgent("s5.capability_judgement_draft", { contextType: "opportunity", contextId: id }),
+        agent: promptAgent("s5.capability_judgement_draft", {
+          contextType: "opportunity",
+          contextId: id,
+          detail: { outputLocale },
+        }),
       });
       return { ok: true, text: r.text, finishReason: r.finishReason };
     } catch (err) {
@@ -97,7 +104,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     }
   };
   const res = await runJudgementDraft({
-    system: systemMessage("s5.capability_judgement_draft"),
+    outputLocale,
     oppName: opp.name,
     marketScope: opp.market_scope,
     entryStrategy: strategyText(assessment),
@@ -108,13 +115,20 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     call,
     deadlineMs: 90_000,
   });
+  const more =
+    evidence.companyNames.length > 3
+      ? stageText(outputLocale, "s5", "judgement.extra.profile_more", { count: evidence.companyNames.length - 3 })
+      : "";
   const extra = [
-    capped > 0 ? `한 번에 ${JUDGEMENT_ROW_CAP}개 행까지 제안합니다 — ${capped}개 행은 다음 호출에서 처리하세요.` : "",
+    capped > 0 ? stageText(outputLocale, "s5", "judgement.extra.capped", { cap: JUDGEMENT_ROW_CAP, capped }) : "",
     body.includeEvidence === false
-      ? "회사 프로필·공시 근거는 쓰지 않았습니다."
+      ? stageText(outputLocale, "s5", "judgement.extra.no_evidence")
       : evidence.companyNames.length === 0
-        ? "사용할 수 있는 회사 프로필이 없어 S3 정의와 기회 맥락만 근거로 썼습니다."
-        : `사용한 프로필 ${evidence.companyNames.length}곳(${evidence.companyNames.slice(0, 3).join(", ")}${evidence.companyNames.length > 3 ? " 외" : ""}).`,
+        ? stageText(outputLocale, "s5", "judgement.extra.no_profile")
+        : stageText(outputLocale, "s5", "judgement.extra.used_profiles", {
+            count: evidence.companyNames.length,
+            names: `${evidence.companyNames.slice(0, 3).join(", ")}${more}`,
+          }),
   ]
     .filter(Boolean)
     .join(" ");

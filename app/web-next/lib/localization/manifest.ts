@@ -131,9 +131,109 @@ const COMMITTEE_MINUTES_MANIFEST: EntityManifest = {
   ],
 };
 
+/** S2 opportunity factors stored inline on the opportunity row (`factors_json`,
+ * mutable). Only factor narrative text is listed; source kinds/ids stay as is. */
+const OPPORTUNITY_FACTORS_MANIFEST: EntityManifest = {
+  storage: "inline",
+  narrativeFields: ["/opportunity/*", "/risk/*"],
+  legacyProseFields: ["/opportunity/*", "/risk/*"],
+};
+
+/** S2 business-model sketch version (ADR-0230 / design §12 row 13).
+ * Model narrative and item text may be machine-translated; ERRC action codes,
+ * schema numbers and ids are never manifest fields. Deterministic fallback
+ * prose is a ProseRef object and is skipped by the string-leaf walk. */
+const OPPORTUNITY_SKETCH_VERSION_MANIFEST: EntityManifest = {
+  narrativeFields: [
+    "/canvas/*/*/text",
+    "/canvas/*/*/why",
+    "/errc/*/*/item",
+    "/errc/*/*/why",
+    "/marketEntry/*",
+    "/keyRisks/*",
+    "/scenarios/*/name",
+    "/scenarios/*/assumption",
+  ],
+  legacyProseFields: [
+    "/canvas/*/*/text",
+    "/canvas/*/*/why",
+    "/marketEntry/*",
+    "/keyRisks/*",
+    "/scenarios/*/name",
+    "/scenarios/*/assumption",
+  ],
+};
+
+/** S3 synergy consistency version (design §12 row 13). Only narrative fields
+ * are listed; scores, factor codes, verdict vocabularies, source URLs and
+ * citation numbers stay as stored. Deterministic step summaries and fallback
+ * strings are stored as ProseRef objects and skipped by the string-leaf walk;
+ * legacy stored prose is listed for the backfill and badge path. */
+const SYNERGY_VERSION_MANIFEST: EntityManifest = {
+  narrativeFields: [
+    "/financialStrengths/*",
+    "/financialWeaknesses/*",
+    "/businessAssessment",
+    "/marketLinkage/synergyAreas/*/area",
+    "/marketLinkage/synergyAreas/*/rationale",
+    "/marketLinkage/synergyAreas/*/opportunity",
+    "/marketLinkage/synergyAreas/*/risk",
+    "/shortList/*/reason",
+    "/stepSummaries/*/summary",
+    "/synergyRationale",
+    "/capabilityCoverageNote",
+    "/scoreAdjustment/reason",
+  ],
+  legacyProseFields: [
+    "/financialStrengths/*",
+    "/financialWeaknesses/*",
+    "/businessAssessment",
+    "/marketLinkage/synergyAreas/*/area",
+    "/marketLinkage/synergyAreas/*/rationale",
+    "/marketLinkage/synergyAreas/*/opportunity",
+    "/marketLinkage/synergyAreas/*/risk",
+    "/shortList/*/reason",
+    "/stepSummaries/*/title",
+    "/stepSummaries/*/summary",
+    "/synergyRationale",
+    "/capabilityCoverageNote",
+    "/scoreAdjustment/reason",
+  ],
+};
+
+/** S3 group/affiliate company profile version (design §12 row 13). Model
+ * narrative fields only; financial figures, ratios, tags and ids stay intact. */
+const COMPANY_PROFILE_VERSION_MANIFEST: EntityManifest = {
+  narrativeFields: [
+    "/strengths/*",
+    "/weaknesses/*",
+    "/businessAssessment",
+    "/swot/opportunities/*",
+    "/swot/threats/*",
+    "/competitive/competitors/*/note",
+    "/competitive/positioning",
+  ],
+  legacyProseFields: [
+    "/strengths/*",
+    "/weaknesses/*",
+    "/businessAssessment",
+    "/swot/opportunities/*",
+    "/swot/threats/*",
+    "/competitive/competitors/*/note",
+    "/competitive/positioning",
+    "/stepSummaries/*/summary",
+    "/ragCapRecommendation/rationale",
+    "/sectionConfidence/*/note",
+  ],
+};
+
 export const LOCALIZATION_MANIFEST: Readonly<Record<string, EntityManifest>> = {
   market_sizing_version: MARKET_SIZING_VERSION_MANIFEST,
   committee_minutes: COMMITTEE_MINUTES_MANIFEST,
+  opportunity_factors: OPPORTUNITY_FACTORS_MANIFEST,
+  opportunity_sketch_version: OPPORTUNITY_SKETCH_VERSION_MANIFEST,
+  synergy_version: SYNERGY_VERSION_MANIFEST,
+  company_profile_version: COMPANY_PROFILE_VERSION_MANIFEST,
 };
 
 /** Alias for consumers that read the manifest as a map. */
@@ -233,6 +333,19 @@ export function legacyProseFields(entityType: string, payload: unknown): LegacyP
 /** Registry prompt key that produced a manifest field, where one prompt is
  * unambiguously responsible (written as `localized_content.prompt_key`). */
 export function promptKeyForField(entityType: string, fieldPath: string): string | null {
+  if (entityType === "opportunity_factors") return "s2.opportunity_factors";
+  if (entityType === "opportunity_sketch_version") return "opportunity.sketch";
+  if (entityType === "synergy_version") {
+    if (/^\/(financialStrengths|financialWeaknesses|businessAssessment)/.test(fieldPath)) return "s3.synergy_fa";
+    if (/^\/marketLinkage\/synergyAreas\//.test(fieldPath)) return "s3.synergy_synergy";
+    if (/^\/shortList\//.test(fieldPath)) return "s3.synergy_ic.shortlist";
+    if (/^\/stepSummaries\//.test(fieldPath)) return "s3.synergy_fa";
+    return null;
+  }
+  if (entityType === "company_profile_version") {
+    if (/^\/competitive\//.test(fieldPath)) return "company_profile.competitive";
+    return "company_profile.qualitative";
+  }
   if (entityType === "committee_minutes") {
     if (/^\/agenda\//.test(fieldPath)) return "committee.agenda";
     if (/^\/minutesDraft\/json\/(issues|open_items)\//.test(fieldPath)) return "committee.minutes_turns";

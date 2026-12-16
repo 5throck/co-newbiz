@@ -15,7 +15,9 @@ import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 import { completeOrFallback, isLlmConfigured } from "../../../../../lib/llm.ts";
 import { route } from "../../../../../lib/route.ts";
-import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { stageText } from "../../../../../lib/stage-prose.ts";
 import {
   KILL_MANIFEST_ENTRY,
   briefKillEvaluation,
@@ -35,6 +37,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     if (denied) return denied;
   }
   const { id } = await params;
+  const outputLocale = await resolveRequestLocale(request, ctx, { db: getDb() });
   const body = (await request.json().catch(() => null)) as { gate?: string } | null;
   const gate = body?.gate?.trim() ?? "";
   if (!(OPPORTUNITY_GATE_BRIEFS as readonly string[]).includes(gate)) {
@@ -57,19 +60,14 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   let provider: string | null = null;
   let note: string;
   if (isLlmConfigured()) {
-    const res = await completeOrFallback(
-      [
-        systemMessage("opportunity.gate_brief"),
-        {
-          role: "user" as const,
-          content:
-            `아래 산출물을 근거로 ${gate} 진행 브리프를 작성하세요.\n` +
-            `JSON: {"recommendation":"go|hold|kill","confidence":"high|medium|low","rationale_draft":"근거 초안 2~4문장(산출물 인용)","key_evidence":["..."],"cautions":["..."]}\n\n${context}`,
-        },
-      ],
-      () => "",
-      { maxTokens: 1600, agent: promptAgent("project.gate_brief") },
-    );
+    const rendered = renderPrompt("opportunity.gate_brief", {
+      outputLocale,
+      params: { gate, context },
+    });
+    const res = await completeOrFallback(rendered.messages, () => "", {
+      maxTokens: 1600,
+      agent: rendered.agent,
+    });
     if (res.source === "llm") {
       const start = res.text.indexOf("{");
       const end = res.text.lastIndexOf("}");
@@ -85,18 +83,18 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         brief = normalizeGateBrief(raw);
         source = "llm";
         provider = res.provider;
-        note = "LLM 제안 — 근거에 반영해 검토한 뒤 사람이 진행을 기록합니다 (경계 #2).";
+        note = stageText(outputLocale, "s4", "gate_brief.note.llm");
       } else {
         brief = synthesisGateBrief(db, "opportunity", id, gate, manifest);
-        note = "LLM 응답 파싱 실패 — 결정론 폴백으로 대체했습니다.";
+        note = stageText(outputLocale, "s4", "gate_brief.note.parse_failed");
       }
     } else {
       brief = synthesisGateBrief(db, "opportunity", id, gate, manifest);
-      note = "LLM 호출 실패 — 결정론 폴백으로 대체했습니다.";
+      note = stageText(outputLocale, "s4", "gate_brief.note.llm_failed");
     }
   } else {
     brief = synthesisGateBrief(db, "opportunity", id, gate, manifest);
-    note = "LLM 미구성 — 결정론 폴백(권고는 스펙 공개 기준으로만 산출). CO_NEWBIZ_LLM_* 구성 후 재생성하세요.";
+    note = stageText(outputLocale, "s4", "gate_brief.note.unconfigured");
   }
 
   // ADR-0186 D9: the recommendation is stored beside the later human decision (brief_id travels with the decision).

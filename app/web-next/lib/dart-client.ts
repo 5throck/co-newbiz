@@ -116,7 +116,7 @@ interface DartFetchOptions {
 export async function dartFetch(url: string, opts: DartFetchOptions = {}): Promise<Response> {
   const today = new Date().toISOString().slice(0, 10);
   if (today !== dayStamp) { dayStamp = today; callCount = 0; }
-  if (callCount >= DAILY_BUDGET) throw new Error(`DART 일 호출 예산 초과 (${DAILY_BUDGET}건) — 내일 재시도하세요.`);
+  if (callCount >= DAILY_BUDGET) throw new Error(`DART daily call budget exceeded (${DAILY_BUDGET} calls) — retry tomorrow.`);
 
   for (let attempt = 0; attempt < 3; attempt++) {
     await acquireSlot();
@@ -353,15 +353,15 @@ async function loadCorpRows(opts: { forceRefresh?: boolean } = {}): Promise<Corp
     } else {
       const rows = parseCorpXml(Buffer.from(await res.arrayBuffer()));
       if (rows.length > 0) { writeCache(rows); corpRowsCache = rows; return { rows, stale: false, error: null, results: [] }; }
-      downloadError = "DART 응답이 HTML 페이지입니다 — 접속이 일시적으로 제한되었을 수 있습니다.";
+      downloadError = "DART returned an HTML page — access may be temporarily throttled.";
     }
   } catch (err) {
     downloadError = err instanceof Error ? err.message : String(err);
   } finally {
     try { rmSync(tmp, { recursive: true, force: true }); } catch { /* best effort */ }
   }
-  if (cache) { corpRowsCache = cache.rows; return { rows: cache.rows, stale: true, error: `${downloadError} — 기존 캐시로 검색합니다.`, results: [] }; }
-  return { rows: [], stale: false, error: `${downloadError} — 잠시 후 재시도하거나 비상장 입력 모드를 사용하세요.`, results: [] };
+  if (cache) { corpRowsCache = cache.rows; return { rows: cache.rows, stale: true, error: `${downloadError} — searching from the cached list.`, results: [] }; }
+  return { rows: [], stale: false, error: `${downloadError} — retry shortly or use unlisted-company input mode.`, results: [] };
 }
 
 export async function findCorpCode(companyName: string): Promise<string | null> {
@@ -655,7 +655,7 @@ export async function fetchFinancials(
     out.fsDivLabel = out.fsDiv === "CFS" ? "연결재무제표" : out.fsDiv === "BFS" ? "개별재무제표" : "연결·개별 혼합 (연도별 기준 상이)";
   }
   if (integrityNotes.length > 0) { out.integrity = "warning"; out.integrityNotes = integrityNotes; } else { out.integrity = anyFound ? "ok" : null; }
-  if (!anyFound) out.error = lastError ?? "DART 조회 실패 — corp_code를 확인하세요";
+  if (!anyFound) out.error = lastError ?? "DART lookup failed — check the corp_code";
   return out;
 }
 

@@ -516,9 +516,16 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          $ref: '#/components/responses/Ok'
+          description: >-
+            Ok envelope whose data is the latest localized company profile (overlaid narrative), version history, status, legacyProse and optional _localization metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -5142,9 +5149,16 @@ paths:
           description: Only analyses linked to this opportunity. Unknown id returns an empty list.
           schema:
             type: string
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          $ref: '#/components/responses/Ok'
+          description: >-
+            Ok envelope whose data lists synergy analyses; each version carries localized payload, translated changelog, legacyProse and optional _localization metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -5154,9 +5168,17 @@ paths:
       summary: Synergy analysis detail with version history.
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          $ref: '#/components/responses/Ok'
+          description: >-
+            Ok envelope whose data is the analysis with versions; each version payload is overlaid in the resolved output locale with _localization metadata and legacyProse when it predates the localized write path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
     delete:
@@ -6696,9 +6718,17 @@ paths:
       summary: Opportunity/risk factors for an opportunity.
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          $ref: '#/components/responses/Ok'
+          description: >-
+            Ok envelope whose data carries localized opportunity/risk factors, source, legacyProse and _localization metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
     post:
@@ -6738,9 +6768,17 @@ paths:
       summary: Current business-model review + version history (?version=N for one) (ADR-0127).
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          $ref: '#/components/responses/Ok'
+          description: >-
+            Ok envelope whose data is the localized business-model sketch (or requested version), versions, legacyProse and _localization metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
     post:
@@ -6957,9 +6995,17 @@ paths:
       summary: Member profile + version history.
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          $ref: '#/components/responses/Ok'
+          description: >-
+            Ok envelope whose data is the latest localized member profile (overlaid narrative), version history, status, legacyProse and optional _localization metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/our-company/members/{memberId}/profile/sources:

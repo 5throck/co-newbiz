@@ -16,6 +16,7 @@ import { PageHeader, SectionToolbar } from "../../../components/layout.tsx";
 import { DealBreadcrumb } from "../../../components/DealBreadcrumb.tsx";
 import { StageHandoff, StageRail } from "../../../components/StageFrame.tsx";
 import { ScenarioPremises, SketchCanvas } from "../../../components/SketchCanvas.tsx";
+import { LocalizedContentStatus } from "../../../components/LocalizedContentStatus.tsx";
 import { ClosureModal } from "../../../components/ClosureModal.tsx";
 import { PromotionPanel } from "../../../components/PromotionPanel.tsx";
 import { KnownTargetGuide } from "../../../components/KnownTargetGuide.tsx";
@@ -65,6 +66,13 @@ interface Sketch {
   requiredCapabilities?: string[];
   keyRisks?: string[];
   scenarios?: Array<{ name?: string; assumption?: string }>;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
 }
 interface SketchVersion {
   version_no: number;
@@ -76,6 +84,7 @@ interface SketchView {
   source: string | null;
   created_at: string | null;
   versions: SketchVersion[];
+  legacyProse?: { legacy?: boolean; fields?: string[]; language?: string | null } | null;
 }
 
 // 퍼널 상태 라벨 — 카탈로그 키로 해석 (ko 마스터: 발굴/평가/선별/제외)
@@ -284,6 +293,7 @@ export function OpportunityDetail() {
         source: res.data.source,
         created_at: res.data.created_at,
         versions: [],
+        legacyProse: res.data.legacyProse ?? null,
       });
       if (res.data.failed) setError(res.data.error ?? t("aiFailKeepSketch"));
       // 버전 목록 재조회 — 새 버전이 이력에 반영되도록
@@ -712,6 +722,13 @@ export function OpportunityDetail() {
                     p2: sketchView.created_at?.slice(0, 10) ?? "",
                   })}
               </p>
+              {viewingVersion === null && (
+                <LocalizedContentStatus
+                  localization={sketchView.sketch._localization ?? null}
+                  legacyProse={sketchView.legacyProse ?? null}
+                  onRerun={canAct ? () => void createSketch(true) : undefined}
+                />
+              )}
               <SketchCanvas
                 sketch={
                   (viewingVersion !== null ? versionSketch : sketchView.sketch) as unknown as Record<string, unknown>

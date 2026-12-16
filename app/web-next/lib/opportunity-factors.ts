@@ -3,34 +3,80 @@
 // 매력도 평가가 요인 근거 위에서 이루어지도록 하는 것이 목적이다.
 import { getDb } from "../../../db/client.ts";
 import { completeOrFallback, isLlmConfigured } from "../lib/llm.ts";
-import { promptAgent, systemMessage } from "./prompts.ts";
+import { renderPrompt } from "./prompts.ts";
+import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
+import { stageProse, stageText } from "./stage-prose.ts";
+import { replaceLocalizedSourceRows } from "./localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "./localization/enqueue.ts";
+import type { ProseValue } from "./localization/prose.ts";
 import { resolveS1Reference } from "./s1-reference.ts";
 
 export interface OppFactors {
-  opportunity: string[];
-  risk: string[];
+  opportunity: ProseValue[];
+  risk: ProseValue[];
+}
+
+function proseOrStringArray(raw: unknown): ProseValue[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (x): x is ProseValue =>
+      typeof x === "string" ||
+      (typeof x === "object" && x !== null && typeof (x as { code?: unknown }).code === "string"),
+  );
 }
 
 export function readFactors(row: { factors_json: string | null }): OppFactors {
   if (!row.factors_json) return { opportunity: [], risk: [] };
   try {
-    const parsed = JSON.parse(row.factors_json) as Partial<OppFactors>;
+    const parsed = JSON.parse(row.factors_json) as Partial<Record<keyof OppFactors, unknown>>;
     return {
-      opportunity: Array.isArray(parsed.opportunity) ? parsed.opportunity : [],
-      risk: Array.isArray(parsed.risk) ? parsed.risk : [],
+      opportunity: proseOrStringArray(parsed.opportunity),
+      risk: proseOrStringArray(parsed.risk),
     };
   } catch {
     return { opportunity: [], risk: [] };
   }
 }
 
-export function saveFactors(db: ReturnType<typeof getDb>, id: string, factors: OppFactors, source: string): void {
-  db.run("UPDATE opportunity SET factors_json = ?, factors_source = ?, factors_at = ? WHERE id = ?", [
-    JSON.stringify(factors),
-    source,
-    new Date().toISOString(),
-    id,
-  ]);
+export function saveFactors(
+  db: ReturnType<typeof getDb>,
+  id: string,
+  factors: OppFactors,
+  source: string,
+  opts: { outputLocale?: string | null; actor?: string } = {},
+): void {
+  const outputLocale: Locale = isLocale(opts.outputLocale) ? opts.outputLocale : defaultLocale;
+  const actor = opts.actor ?? "opportunity-factors";
+  const ts = new Date().toISOString();
+  db.transaction(() => {
+    db.run("UPDATE opportunity SET factors_json = ?, factors_source = ?, factors_at = ? WHERE id = ?", [
+      JSON.stringify(factors),
+      source,
+      ts,
+      id,
+    ]);
+    replaceLocalizedSourceRows(db, {
+      entityType: "opportunity_factors",
+      entityId: id,
+      payload: factors,
+      locale: outputLocale,
+      createdBy: actor,
+      createdAt: ts,
+    });
+  })();
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "opportunity_factors",
+      entityId: id,
+      sourceLocale: outputLocale,
+      createdBy: actor,
+    });
+  } catch (err) {
+    console.warn(
+      `[opportunity-factors] eager localization enqueue failed for ${id}:`,
+      err instanceof Error ? err.message : String(err),
+    );
+  }
 }
 
 interface OppRow {
@@ -47,12 +93,14 @@ interface OppRow {
 export async function deriveAndSaveFactors(
   db: ReturnType<typeof getDb>,
   opp: OppRow,
+  opts: { outputLocale?: string | null; actor?: string } = {},
 ): Promise<{ factors: OppFactors; source: string; failed?: boolean; error?: string }> {
+  const outputLocale: Locale = isLocale(opts.outputLocale) ? opts.outputLocale : defaultLocale;
   const prior = db.query("SELECT factors_json, factors_source FROM opportunity WHERE id = ?").get(opp.id) as
     | { factors_json: string | null; factors_source: string | null }
     | undefined;
   const llmConfiguredAtStart = isLlmConfigured();
-  let context = `기회명: ${opp.name}\n가치사슬 노드: ${opp.value_chain_node ?? "미정"}\n근거: ${opp.rationale ?? "없음"}`;
+  let context = `Opportunity: ${opp.name}\nValue-chain node: ${opp.value_chain_node ?? "unset"}\nRationale: ${opp.rationale ?? "none"}`;
   // Design 2026-12-15 D-2: S2 factors draft reads the opportunity pin first
   // and may label the industry latest as derived_latest only when unpinned.
   const ref = resolveS1Reference(db, opp.id, { purpose: "industry_market", allowDerivedLatest: true });
@@ -71,36 +119,34 @@ export async function deriveAndSaveFactors(
         }
       ).matrix ?? {};
     context += [
-      m.anchor?.total ? `\n기준 시장규모(2026 글로벌): $${m.anchor.total.toFixed(2)}B` : "",
+      m.anchor?.total ? `\nReference market size (2026 global): $${m.anchor.total.toFixed(2)}B` : "",
       m.chainDirection?.relatedIndustries?.length
-        ? `\n인접 산업: ${m.chainDirection.relatedIndustries.map((r) => r.name).join(", ")}`
+        ? `\nAdjacent industries: ${m.chainDirection.relatedIndustries.map((r) => r.name).join(", ")}`
         : "",
-      m.competitive?.structure ? `\n경쟁 구조: ${m.competitive.structure}` : "",
+      m.competitive?.structure ? `\nCompetitive structure: ${m.competitive.structure}` : "",
       m.qualitative?.opportunityFactors?.length
-        ? `\n산업 기회 요인: ${m.qualitative.opportunityFactors.join(" / ")}`
+        ? `\nIndustry opportunity factors: ${m.qualitative.opportunityFactors.join(" / ")}`
         : "",
-      m.qualitative?.riskFactors?.length ? `\n산업 위험 요인: ${m.qualitative.riskFactors.join(" / ")}` : "",
-      m.externalForecast?.gapAnalysis ? `\n격차 분석: ${m.externalForecast.gapAnalysis}` : "",
+      m.qualitative?.riskFactors?.length ? `\nIndustry risk factors: ${m.qualitative.riskFactors.join(" / ")}` : "",
+      m.externalForecast?.gapAnalysis ? `\nGap analysis: ${m.externalForecast.gapAnalysis}` : "",
       m.externalForecast?.newDrivers?.length
-        ? `\n신규·강화 드라이버: ${m.externalForecast.newDrivers.join(" / ")}`
+        ? `\nNew or strengthened drivers: ${m.externalForecast.newDrivers.join(" / ")}`
         : "",
     ].join("");
   }
 
+  const rendered = renderPrompt("s2.opportunity_factors", {
+    outputLocale,
+    params: { context },
+  });
   const res = await completeOrFallback(
-    [
-      systemMessage("s2.opportunity_factors"),
-      {
-        role: "user" as const,
-        content: `이 기회에 투자 판단을 내리기 위해 볼 기회 요인과 위험 요인을 각 2~4개 도출하세요. JSON: {"opportunity":["기회 요인", ...],"risk":["위험 요인", ...]}. 각 항목은 한 문장.\n\n${context}`,
-      },
-    ],
+    rendered.messages,
     () =>
       JSON.stringify({
-        opportunity: ["시장분석 기회 요인 기반 — 자동 도출 실패, 수동 등록 필요"],
-        risk: ["자동 도출 실패 — LLM 구성 또는 수동 등록 필요"],
+        opportunity: [stageProse("s2", "factors.fallback.opportunity")],
+        risk: [stageProse("s2", "factors.fallback.risk")],
       }),
-    { maxTokens: 1200, agent: promptAgent("s2.opportunity_factors") },
+    { maxTokens: 1200, agent: rendered.agent },
   );
 
   const text = res.text;
@@ -122,8 +168,8 @@ export async function deriveAndSaveFactors(
   }
   if (factors.opportunity.length === 0 && factors.risk.length === 0) {
     factors = {
-      opportunity: ["자동 도출 실패 — 수동 등록 필요"],
-      risk: ["자동 도출 실패 — 수동 등록 필요"],
+      opportunity: [stageProse("s2", "factors.fallback.failed")],
+      risk: [stageProse("s2", "factors.fallback.failed")],
     };
   }
   const source = res.source === "llm" ? "llm" : "synthesis";
@@ -132,10 +178,10 @@ export async function deriveAndSaveFactors(
       factors: readFactors(prior),
       source: prior.factors_source,
       failed: true,
-      error: "LLM 호출 실패 — 이전에 도출된 요인을 유지합니다. 잠시 후 다시 시도하세요.",
+      error: stageText(outputLocale, "s2", "factors.error.llm_failed"),
     };
   }
-  saveFactors(db, opp.id, factors, source);
+  saveFactors(db, opp.id, factors, source, { outputLocale, actor: opts.actor });
   return { factors, source };
 }
 

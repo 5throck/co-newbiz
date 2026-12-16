@@ -12,7 +12,9 @@ import { badRequest, ok } from "../../../../lib/envelope.ts";
 import { completeOrFallback, type LlmOrFallback } from "../../../../lib/llm.ts";
 import { deriveAndSaveFactors } from "../../../../lib/opportunity-factors.ts";
 import { ulid } from "../../../../../../db/lib/ulid.ts";
-import { promptAgent, systemMessage } from "../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
+import { stageText } from "../../../../lib/stage-prose.ts";
 import { latestCompletedS1 } from "../../../../lib/s1-reference.ts";
 
 const now = () => new Date().toISOString();
@@ -38,6 +40,7 @@ export async function POST(request: Request) {
   const industry = body?.industry?.trim();
   if (!industry) return badRequest("invalid_request", "industry (industry name) is required.");
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, auth.auth, { db });
 
   const ind = db.query("SELECT id FROM md_industry WHERE name_ko = ? LIMIT 1").get(industry) as
     | { id: string }
@@ -80,17 +83,17 @@ export async function POST(request: Request) {
   const newDrivers = m.externalForecast?.newDrivers ?? [];
 
   const context = [
-    `산업: ${m.industryLabel ?? industry}`,
-    `S1 \uAE30\uC900: v${version.version_no} (\uCD5C\uC2E0 \uBC84\uC804 \uCC38\uACE0(\uBBF8\uACE0\uC815))`,
-    m.anchor?.total ? `기준 시장규모(2026, 글로벌): $${m.anchor.total.toFixed(2)}B` : "",
-    m.chainDirection?.position ? `가치사슬 위치: ${m.chainDirection.position}` : "",
+    `Industry: ${m.industryLabel ?? industry}`,
+    `S1 baseline: v${version.version_no} (latest-version reference, unpinned)`,
+    m.anchor?.total ? `Reference market size (2026, global): $${m.anchor.total.toFixed(2)}B` : "",
+    m.chainDirection?.position ? `Value-chain position: ${m.chainDirection.position}` : "",
     m.chainDirection?.relatedIndustries?.length
-      ? `인접 산업: ${m.chainDirection.relatedIndustries.map((r) => r.name).join(", ")}`
+      ? `Adjacent industries: ${m.chainDirection.relatedIndustries.map((r) => r.name).join(", ")}`
       : "",
-    m.competitive?.structure ? `경쟁 구조: ${m.competitive.structure}` : "",
-    factors.length ? `기회 요인: ${factors.join(" / ")}` : "",
-    newDrivers.length ? `신규·강화 드라이버(외부 전망 격차 분석): ${newDrivers.join(" / ")}` : "",
-    m.externalForecast?.gapAnalysis ? `격차 분석: ${m.externalForecast.gapAnalysis}` : "",
+    m.competitive?.structure ? `Competitive structure: ${m.competitive.structure}` : "",
+    factors.length ? `Opportunity factors: ${factors.join(" / ")}` : "",
+    newDrivers.length ? `New or strengthened drivers (external-forecast gap analysis): ${newDrivers.join(" / ")}` : "",
+    m.externalForecast?.gapAnalysis ? `Gap analysis: ${m.externalForecast.gapAnalysis}` : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -103,18 +106,20 @@ export async function POST(request: Request) {
     )
     .all(industry) as Array<{ name: string; rationale: string | null }>;
 
-  const messages = [
-    systemMessage("s2.discover"),
-    {
-      role: "user" as const,
-      content: `아래 시장분석 근거에서 사업 기회 후보 2~3개를 도출하세요. JSON: {"opportunities":[{"name":"기회명 (한글, 간결)","value_chain_node":"가치사슬 위치 (예: 상류(원자재·부품)/중류(조립·가공)/하류(완제품·수요처) 또는 구체 노드)","rationale":"근거 요약 2~3문장 — 기회 요인·드라이버·인접 산업을 인용","attractiveness_score":0부터100 사이 정수}]}\n\n이미 발굴된 기회와 동일하거나 실질적으로 유사한 기회는 절대 제안하지 마세요. 모든 후보가 기존 기회와 중복이면 {"opportunities":[]}만 반환하세요.\n\n이미 발굴된 기회:\n${existing.length ? existing.map((e) => `- ${e.name}: ${e.rationale ?? ""}`).join("\n") : "(없음 — 최초 발굴)"}\n\n근거:\n${context}`,
+  const rendered = renderPrompt("s2.discover", {
+    outputLocale,
+    params: {
+      existing: existing.length
+        ? existing.map((e) => `- ${e.name}: ${e.rationale ?? ""}`).join("\n")
+        : "(none — first discovery)",
+      context,
     },
-  ];
+  });
 
   let proposals: DiscoverRow[];
-  const llmRes: LlmOrFallback = await completeOrFallback(messages, () => "", {
+  const llmRes: LlmOrFallback = await completeOrFallback(rendered.messages, () => "", {
     maxTokens: 1600,
-    agent: promptAgent("s2.discover"),
+    agent: rendered.agent,
   });
   if (llmRes.source === "llm") {
     const parsed = parseJson(llmRes.text);
@@ -138,16 +143,15 @@ export async function POST(request: Request) {
       )
       .slice(0, 3);
   } else {
-    // 결정론 폴백 — 기록된 기회 요인·신규 드라이버에서 직접 파생
     proposals = [...newDrivers, ...factors].slice(0, 3).map((f, i) => ({
       name: `${industry} — ${f.slice(0, 40)}`,
       value_chain_node:
         m.chainDirection?.position === "upstream"
-          ? "\uD6C4\uBC29(\uACF5\uAE09\uCC98)"
+          ? stageText(outputLocale, "s2", "discover.node.upstream")
           : m.chainDirection?.position === "downstream"
-            ? "\uD558\uB958(\uC644\uC81C\uD488\u00B7\uC218\uC694\uCC98)"
-            : "\uC911\uB958(\uC870\uB9BD\u00B7\uAC00\uACF5)",
-      rationale: `시장분석 기회 요인에서 파생: ${f} (결정론 합성 — 분석가 검증 필요)`,
+            ? stageText(outputLocale, "s2", "discover.node.downstream")
+            : stageText(outputLocale, "s2", "discover.node.midstream"),
+      rationale: stageText(outputLocale, "s2", "discover.fallback_rationale", { factor: f }),
       attractiveness_score: 60 - i * 5,
       source: "synthesis",
     }));
@@ -205,13 +209,17 @@ export async function POST(request: Request) {
   // 기회/위험 요인 자동 도출 — 사람이 요인을 찾지 않아도 평가 근거가 채워진다.
   for (const { id, o } of insertedRows) {
     try {
-      await deriveAndSaveFactors(db, {
-        id,
-        name: o.name,
-        market_scope: industry,
-        value_chain_node: o.value_chain_node,
-        rationale: o.rationale,
-      });
+      await deriveAndSaveFactors(
+        db,
+        {
+          id,
+          name: o.name,
+          market_scope: industry,
+          value_chain_node: o.value_chain_node,
+          rationale: o.rationale,
+        },
+        { outputLocale, actor: auth.auth.userId },
+      );
     } catch (err) {
       console.error("opportunity factor derivation failed:", err);
     }

@@ -5,7 +5,9 @@
 import { completeOrFallback } from "./llm.ts";
 import { isDartConfigured, searchDisclosures, selectBusinessReport, fetchDisclosureText } from "./dart-client.ts";
 import { isWebResearchConfigured, tavilySearch, type WebSource } from "./web-research.ts";
-import { promptAgent, systemMessage } from "./prompts.ts";
+import { renderPrompt } from "./prompts.ts";
+import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
+import { stageText } from "./stage-prose.ts";
 
 export type CrossCheckStatus = "cross_checked" | "dart_unavailable" | "research_only";
 export type ClaimVerdict = "confirmed" | "directional" | "contradicted" | "unverified";
@@ -144,7 +146,11 @@ export interface CrossCheckInput {
 }
 
 /** 대조 실행 — DART 원문 입수 실패·LLM 판정 실패 모두 결과에 사유를 남기고 throw하지 않는다. */
-export async function crossCheckCompetitive(input: CrossCheckInput): Promise<CompetitiveCrossCheck> {
+export async function crossCheckCompetitive(
+  input: CrossCheckInput,
+  outputLocale: string | null = defaultLocale,
+): Promise<CompetitiveCrossCheck> {
+  const loc: Locale = isLocale(outputLocale) ? outputLocale : defaultLocale;
   const checkedAt = new Date().toISOString();
   const claims = buildClaims(input.competitive);
 
@@ -173,7 +179,7 @@ export async function crossCheckCompetitive(input: CrossCheckInput): Promise<Com
     const list = await searchDisclosures(input.corpCode, "business", 20);
     const report = list.found ? selectBusinessReport(list.disclosures) : null;
     if (!report) {
-      dartError = list.error ?? "최근 12개월 내 사업보고서 없음";
+      dartError = list.error ?? stageText(loc, "s3", "crosscheck.dart_error.no_recent_report");
     } else {
       const doc = await fetchDisclosureText(report.rcept_no);
       if (doc.available && doc.text) {
@@ -188,18 +194,23 @@ export async function crossCheckCompetitive(input: CrossCheckInput): Promise<Com
           reportUrl: `https://dart.fss.or.kr/dsab007/main.do?option=corp&corp_code=${input.corpCode}`,
         };
       } else {
-        dartError = doc.error ?? "원문 텍스트 추출 실패";
+        dartError = doc.error ?? stageText(loc, "s3", "crosscheck.dart_error.extract_failed");
       }
     }
   }
 
   const notes: string[] = [];
-  if (dartStatus === "unavailable") notes.push(`DART 원문 입수 실패 — ${dartError ?? "사유 미명시"}`);
+  if (dartStatus === "unavailable")
+    notes.push(
+      stageText(loc, "s3", "crosscheck.note.dart_failed", {
+        error: dartError ?? stageText(loc, "s3", "crosscheck.dart_error.unspecified"),
+      }),
+    );
   if (dartStatus === "not_applicable")
     notes.push(
       input.corpCode
-        ? "DART_API_KEY 미구성 — 웹 리서치 대조만 수행"
-        : "비상장 또는 corp_code 미확보 — DART 원문 대조 불가, 웹 리서치 대조만 수행",
+        ? stageText(loc, "s3", "crosscheck.note.dart_unconfigured")
+        : stageText(loc, "s3", "crosscheck.note.dart_not_applicable"),
     );
 
   const result: CompetitiveCrossCheck = {
@@ -210,31 +221,27 @@ export async function crossCheckCompetitive(input: CrossCheckInput): Promise<Com
   };
 
   if (claims.length === 0) {
-    result.note = "대조할 경쟁 주장이 없습니다";
+    result.note = stageText(loc, "s3", "crosscheck.note.no_claims");
     return result;
   }
 
-  // LLM 주장별 판정 — 근거 발췌(공시 원문 + 타겟 리서치) 안에서만. 판정 실패 시 전부 unverified.
-  const verdictJson = await completeOrFallback(
-    [
-      systemMessage("company_profile.crosscheck"),
-      {
-        role: "user" as const,
-        content:
-          `다음은 ${input.company}에 대한 LLM 추정 경쟁 주장입니다. 각 주장을 근거 발췌와 대조해 판정하세요.\n` +
-          `판정 기준: confirmed=근거에 직접적 근거 있음 / directional=방향성만 일치 / contradicted=근거와 상충 / unverified=근거에서 확인 불가.\n` +
-          `판정 근거가 어느 출처에서 왔는지 밝히세요: dart(사업보고서 원문) / research(웹 리서치) / dart+research.\n` +
-          `JSON만 출력: {"verdicts":[{"index":0,"verdict":"confirmed","source":"dart","evidence":"판정 근거 발췌 1~2문장","url":"research 출처 URL(있을 때만)"}]}\n\n` +
-          `주장:\n${claims.map((c, i) => `${i}. ${c}`).join("\n")}\n\n` +
-          `DART 사업보고서 원문 발췌:\n${dartContext || "(입수 불가)"}\n\n` +
-          `경쟁사별 웹 리서치 발췌:\n${researchContext || "(없음)"}`,
-      },
-    ],
-    () => JSON.stringify({}),
-    { maxTokens: 1500, agent: promptAgent("company_profile.crosscheck") },
-  );
+  // LLM claim-by-claim verdict — only inside the evidence excerpts (disclosure text + targeted research).
+  const rendered = renderPrompt("company_profile.crosscheck", {
+    outputLocale: loc,
+    params: {
+      company: input.company,
+      claimsBlock: claims.map((c, i) => `${i}. ${c}`).join("\n"),
+      dartContext: dartContext || "(unavailable)",
+      researchContext: researchContext || "(none)",
+    },
+  });
+  const verdictJson = await completeOrFallback(rendered.messages, () => JSON.stringify({}), {
+    maxTokens: 1500,
+    agent: rendered.agent,
+  });
 
-  const fallbackNote = verdictJson.source === "synthesis" ? "LLM 미구성 — 자동 판정 없음, 분석가 확인 필요" : null;
+  const fallbackNote =
+    verdictJson.source === "synthesis" ? stageText(loc, "s3", "crosscheck.note.llm_unconfigured") : null;
   let parsed: {
     verdicts?: Array<{ index?: number; verdict?: string; source?: string; evidence?: string; url?: string }>;
   } = {};
@@ -244,7 +251,7 @@ export async function crossCheckCompetitive(input: CrossCheckInput): Promise<Com
     ) as typeof parsed;
     if (verdictJson.source === "synthesis") throw new Error("fallback");
   } catch {
-    notes.push(fallbackNote ?? "LLM 판정 생성 실패 — 주장별 자동 판정 없음, 분석가 확인 필요");
+    notes.push(fallbackNote ?? stageText(loc, "s3", "crosscheck.note.llm_failed"));
   }
 
   const srcOk = (s: string | undefined): s is CrossCheckSource =>
@@ -263,7 +270,7 @@ export async function crossCheckCompetitive(input: CrossCheckInput): Promise<Com
       evidence:
         typeof v?.evidence === "string" && v.evidence.trim()
           ? v.evidence.trim().slice(0, 300)
-          : "근거 발췌에서 확인 불가 — 분석가 확인 필요",
+          : stageText(loc, "s3", "crosscheck.claim.evidence_unavailable"),
       url: urlOk(v?.url),
     };
   });

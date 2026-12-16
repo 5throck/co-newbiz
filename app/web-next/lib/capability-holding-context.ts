@@ -8,6 +8,8 @@
 import { hasUsableAnalystEvidence } from "./profile-analyst-sources.ts";
 import type { CompanyProfilePayload } from "./company-profile-pipeline.ts";
 import { formatInteger, type Locale } from "./format.ts";
+import { defaultLocale } from "../i18n/config.ts";
+import { stageText } from "./stage-prose.ts";
 
 const FIELD_CAP = 320;
 const COMPANY_CAP = 2600;
@@ -45,9 +47,9 @@ export interface ProfileEvidence {
 }
 
 type LedgerEntry = { item: string; status: string };
-const VERIFIED = "[검증됨]";
-const BY_RESEARCH = "[검색 근거 기반 — 분석가 미확정]";
-const NO_RESEARCH = "[미검증 — 검색 근거 없이 생성]";
+const VERIFIED = "[verified]";
+const BY_RESEARCH = "[backed by research — not analyst-confirmed]";
+const NO_RESEARCH = "[unverified — generated without search evidence]";
 
 /**
  * Verification state of one qualitative profile field. A ledger entry (lib/company-profile-pipeline.ts verificationLedger)
@@ -60,7 +62,9 @@ function fieldState(ledger: LedgerEntry[], keys: string[], researched: boolean):
   if (hits.length > 0) {
     if (hits.every((h) => h.status === "confirmed")) return { label: VERIFIED, citable: true };
     return {
-      label: hits.some((h) => h.status === "needs_judgement") ? "[미검증 — LLM 추정]" : "[미검증 — 확인 불가]",
+      label: hits.some((h) => h.status === "needs_judgement")
+        ? "[unverified — LLM estimate]"
+        : "[unverified — could not verify]",
       citable: false,
     };
   }
@@ -83,15 +87,15 @@ export function profileEvidence(companyName: string, p: CompanyProfilePayload | 
           .map((x) => `${prefix}: ${x.slice(0, 60)}`)
       : [];
   const fields: Array<[string, string, string[]]> = [
-    ["사업 평가", clip(p.businessAssessment, 500), ["사업 평가"]],
-    ["강점", list(p.strengths, 6), itemKeys("강점", p.strengths, 6)],
-    ["약점", list(p.weaknesses, 5), itemKeys("약점", p.weaknesses, 5)],
-    ["산업 노출", list(p.industryExposure, 8), itemKeys("산업 노출", p.industryExposure, 8)],
-    ["SWOT 기회", list(p.swot?.opportunities, 4), []],
-    ["SWOT 위협", list(p.swot?.threats, 4), []],
-    ["경쟁 포지셔닝", clip(p.competitive?.positioning), ["경쟁 포지셔닝 서술"]],
+    ["Business assessment", clip(p.businessAssessment, 500), ["사업 평가"]],
+    ["Strengths", list(p.strengths, 6), itemKeys("강점", p.strengths, 6)],
+    ["Weaknesses", list(p.weaknesses, 5), itemKeys("약점", p.weaknesses, 5)],
+    ["Industry exposure", list(p.industryExposure, 8), itemKeys("산업 노출", p.industryExposure, 8)],
+    ["SWOT opportunities", list(p.swot?.opportunities, 4), []],
+    ["SWOT threats", list(p.swot?.threats, 4), []],
+    ["Competitive positioning", clip(p.competitive?.positioning), ["경쟁 포지셔닝 서술"]],
     [
-      "주요 경쟁사",
+      "Main competitors",
       list(p.competitive?.competitors, 6),
       (p.competitive?.competitors ?? []).slice(0, 6).map((c) => `경쟁사: ${c?.name}`),
     ],
@@ -112,14 +116,16 @@ export function profileEvidence(companyName: string, p: CompanyProfilePayload | 
     // Steps 1 (DART intake) and 6 (deterministic synthesis) are facts about stored data, not LLM claims.
     const deterministic = s.step === 1 || s.step === 6;
     push(
-      `분석 단계 ${s.title}`,
+      `Analysis step ${s.title}`,
       clip(s.summary, 240),
-      deterministic ? { label: "[검증됨 — 공시·결정론]", citable: false } : fieldState(ledger, [], researched),
+      deterministic
+        ? { label: "[verified — disclosure/deterministic]", citable: false }
+        : fieldState(ledger, [], researched),
     );
   }
   if (lines.length > 0 && !researched) {
     lines.unshift(
-      `- ${companyName} · 안내: 이 프로필의 정성 내용은 외부 검색 근거 없이 생성되어 미검증입니다(웹 리서치 0건) — [미검증] 줄은 보유 근거로 인용하지 않습니다.`,
+      `- ${companyName} · Note: this profile's qualitative text was generated without external search evidence and is unverified (0 web research) — [unverified] lines must not be cited as holding evidence.`,
     );
   }
   return { lines, citable, researched };
@@ -138,8 +144,8 @@ export interface DisclosureItem {
 
 const fmtKrw = (v: number, locale: Locale | string = "ko"): string =>
   Math.abs(v) >= 1e8
-    ? `${formatInteger(Math.round(v / 1e8), locale)}억원`
-    : `${formatInteger(Math.round(v), locale)}원`;
+    ? `${formatInteger(Math.round(v / 1e8), locale)} hundred-million KRW`
+    : `${formatInteger(Math.round(v), locale)} KRW`;
 
 /** "[공시·재무 근거]" lines: stored DART account values (latest years first, compact). */
 export function disclosureEvidenceLines(
@@ -152,7 +158,7 @@ export function disclosureEvidenceLines(
   if (rows.length === 0) return [];
   const byYear = new Map<string, DisclosureItem[]>();
   for (const r of rows) {
-    const y = r.year ?? "연도 미상";
+    const y = r.year ?? "year unknown";
     byYear.set(y, [...(byYear.get(y) ?? []), r]);
   }
   const years = [...byYear.keys()].sort().reverse().slice(0, 2);
@@ -162,7 +168,7 @@ export function disclosureEvidenceLines(
     const part = (byYear.get(y) ?? []).slice(0, left);
     left -= part.length;
     lines.push(
-      `- ${companyName} · 공시 ${y}: ${part.map((r) => `${clip(r.name, 30)} ${fmtKrw(r.value, locale)}`).join(", ")}`,
+      `- ${companyName} · Disclosure ${y}: ${part.map((r) => `${clip(r.name, 30)} ${fmtKrw(r.value, locale)}`).join(", ")}`,
     );
     if (left <= 0) break;
   }
@@ -172,13 +178,13 @@ export function disclosureEvidenceLines(
 /** The opportunity's own context — shown to the LLM as background, explicitly not as holding evidence. */
 export function opportunityContextLines(marketScope: string | null, synergyAreasText: string): string[] {
   const out: string[] = [];
-  if (marketScope?.trim()) out.push(`- 시장 범위(S1): ${clip(marketScope, 200)}`);
+  if (marketScope?.trim()) out.push(`- Market scope (S1): ${clip(marketScope, 200)}`);
   for (const l of synergyAreasText
     .split("\n")
     .map((x) => x.trim())
     .filter(Boolean)
     .slice(0, 8))
-    out.push(`- 시너지 영역(S2/S3): ${clip(l, 240)}`);
+    out.push(`- Synergy areas (S2/S3): ${clip(l, 240)}`);
   return out;
 }
 
@@ -232,11 +238,17 @@ export function selectGroupExtraMembers<M extends { id: string; company_name: st
 }
 
 /** The note that names which other group companies were used (empty `used` = the option found nothing to add). */
-export function groupScopeNote(used: string[], candidates: number): string {
+export function groupScopeNote(
+  used: string[],
+  candidates: number,
+  outputLocale: string | null = defaultLocale,
+): string {
   if (used.length === 0) {
-    return candidates === 0
-      ? "그룹 내 다른 계열사 근거 포함 요청 — 같은 그룹의 다른 계열사가 없어 추가된 근거가 없습니다."
-      : "그룹 내 다른 계열사 근거 포함 요청 — 다른 계열사에 프로필이 없어 추가된 근거가 없습니다.";
+    return stageText(
+      outputLocale,
+      "s3",
+      candidates === 0 ? "holding.group_scope.none_no_members" : "holding.group_scope.none_no_profile",
+    );
   }
-  return `그룹 내 다른 계열사 근거 포함: ${used.join(", ")} — 보유 판정은 선택한 회사·그룹 기준이며, 다른 계열사에서 나온 근거는 보유 근거에 회사명이 적혀 있으니 확인 후 수정하세요.`;
+  return stageText(outputLocale, "s3", "holding.group_scope.used", { names: used.join(", ") });
 }

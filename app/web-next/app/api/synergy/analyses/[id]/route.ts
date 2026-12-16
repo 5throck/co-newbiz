@@ -4,6 +4,11 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { badRequest, fail, notFound, ok } from "../../../../../lib/envelope.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { overlayLocalized } from "../../../../../lib/localization/read.ts";
+import { localizeProseDeep, translateStoredColumn } from "../../../../../lib/localization/server-prose.ts";
+import { detectLegacyProse } from "../../../../../lib/localization/legacy-prose.ts";
+import type { Locale } from "../../../../../i18n/config.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -12,6 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (denied) return denied;
   const { id } = await params;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
 
   const analysis = db
     .query(
@@ -45,10 +51,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const versions = db
     .query(
-      `SELECT version_no, payload, changelog, created_by, created_at
+      `SELECT id, version_no, payload, changelog, created_by, created_at
        FROM synergy_version WHERE analysis_id = ? ORDER BY version_no DESC`,
     )
     .all(id) as Array<{
+    id: string;
     version_no: number;
     payload: string;
     changelog: string | null;
@@ -56,11 +63,23 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     created_at: string;
   }>;
   const parsed = versions.map((v) => {
+    let raw: unknown = null;
     try {
-      return { ...v, payload: JSON.parse(v.payload) as unknown };
+      raw = JSON.parse(v.payload) as unknown;
     } catch {
-      return { ...v, payload: null };
+      raw = null;
     }
+    if (!raw || typeof raw !== "object") {
+      return { ...v, payload: null, changelog: translateStoredColumn(v.changelog, locale), legacyProse: null };
+    }
+    const legacyProse = detectLegacyProse("synergy_version", raw);
+    const overlaid = overlayLocalized(raw, "synergy_version", v.id, locale as Locale, { db });
+    return {
+      ...v,
+      payload: localizeProseDeep(overlaid, locale),
+      changelog: translateStoredColumn(v.changelog, locale),
+      legacyProse,
+    };
   });
 
   // ADR-0125 — 사람 큐레이션 레이어를 최신 버전에만 병합한다. payload 자체는

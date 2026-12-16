@@ -5,7 +5,12 @@
 import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { notFound, ok } from "../../../../../lib/envelope.ts";
-import { loadLatestProfile, getProfileJobStatus } from "../../../../../lib/company-profile-pipeline.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { overlayLocalized } from "../../../../../lib/localization/read.ts";
+import { localizeProseDeep } from "../../../../../lib/localization/server-prose.ts";
+import { detectLegacyProse } from "../../../../../lib/localization/legacy-prose.ts";
+import type { Locale } from "../../../../../lib/../i18n/config.ts";
+import { loadLatestProfileWithVersion, getProfileJobStatus } from "../../../../../lib/company-profile-pipeline.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ companyId: string }> }) {
   const auth = authenticate(request);
@@ -14,6 +19,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ comp
   if (denied) return denied;
   const { companyId } = await params;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   const company = db.query("SELECT id, name_ko, dart_corp_code FROM md_company WHERE id = ?").get(companyId) as {
     id: string;
     name_ko: string;
@@ -26,7 +32,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ comp
       "SELECT version_no, source_ref, created_by, created_at FROM company_profile_version WHERE company_id = ? ORDER BY version_no DESC",
     )
     .all(companyId) as Array<{ version_no: number; source_ref: string | null; created_by: string; created_at: string }>;
-  const profile = loadLatestProfile(db, { kind: "company", id: companyId });
+  const latest = loadLatestProfileWithVersion(db, { kind: "company", id: companyId });
+  let profile = latest?.profile ?? null;
+  let legacyProse: ReturnType<typeof detectLegacyProse> | null = null;
+  if (profile && latest) {
+    legacyProse = detectLegacyProse("company_profile_version", profile);
+    profile = localizeProseDeep(
+      overlayLocalized(profile, "company_profile_version", latest.versionId, locale as Locale, { db }),
+      locale,
+    ) as typeof profile;
+    (profile as { _legacyProse?: unknown })._legacyProse = legacyProse;
+  }
 
   // version 유무만으로는 "실행 중"과 "실패"를 구분할 수 없다 — in-process 작업 상태를 반영한다.
   // 계열사 화면(analyze가 등록 직후 자동 실행됨)과 달리, 브라운필드 후보는
@@ -47,6 +63,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ comp
       profile,
       versions,
       status,
+      legacyProse,
       ...(status === "failed" ? { error: job?.error } : {}),
     },
     200,

@@ -11,6 +11,7 @@ import { hasAnalystEvidence } from "./profile-evidence.ts";
 import type { OurCompanyStageState } from "./useOurGroups.ts";
 import type { Profile } from "./types.ts";
 import { useTranslations } from "next-intl";
+import { LocalizedContentStatus } from "../../LocalizedContentStatus.tsx";
 
 export function ProfileReport({ ctx, openMember }: { ctx: OurCompanyStageState; openMember: string }) {
   const tr = useTranslations();
@@ -48,6 +49,11 @@ export function ProfileReport({ ctx, openMember }: { ctx: OurCompanyStageState; 
                   <DegradedChip degraded={degraded} dartGrounded={profile.dataSources?.dart === true} showHint />
                 )}
               </div>
+              <LocalizedContentStatus
+                localization={profile._localization ?? null}
+                legacyProse={profile._legacyProse ?? null}
+                onRerun={ctx.canAct ? () => void ctx.analyzeMember(openMember) : undefined}
+              />
               <div className="library-tabs" role="tablist" aria-label={t("profileSections")}>
                 {PROFILE_TABS.map(([key, label]) => (
                   <button

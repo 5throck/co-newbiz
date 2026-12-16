@@ -13,6 +13,8 @@ import {
   type GapHeldStatus,
   type GapNecessity,
 } from "./capability-gap.ts";
+import { defaultLocale } from "../i18n/config.ts";
+import { stageText } from "./stage-prose.ts";
 
 export const DRAFT_BASIS_CAP = 300;
 export type NecessityDraftField = "necessity" | "necessityScopeNote" | "requiredLevel" | "heldStatus" | "currentLevel";
@@ -168,11 +170,23 @@ export function countMissingRequirement(
  * many remain missing (with the reason), so the answer is never a bare "no changes" while cells are empty.
  * `startMissing` counts every missing cell before the call, including both cells of each proposed new row.
  */
-export function missingReport(startMissing: number, after: MissingCounts, reason: string): string {
+export function missingReport(
+  startMissing: number,
+  after: MissingCounts,
+  reason: string,
+  outputLocale: string | null = defaultLocale,
+): string {
   const filled = Math.max(0, startMissing - after.total);
-  if (startMissing === 0 && after.total === 0) return "누락된 필요도·필요 수준이 없습니다.";
-  if (after.total === 0) return `누락 ${filled}건을 모두 채웠습니다(초안).`;
-  return `누락 ${startMissing}건 중 ${filled}건을 채웠고, ${after.total}건(필요도 ${after.necessity}·필요 수준 ${after.requiredLevel})은 ${reason} 비워 뒀습니다 — 해당 칸에 "누락" 표시가 남으니 직접 입력하세요.`;
+  if (startMissing === 0 && after.total === 0) return stageText(outputLocale, "s3", "requirement.missing.none");
+  if (after.total === 0) return stageText(outputLocale, "s3", "requirement.missing.all_filled", { filled });
+  return stageText(outputLocale, "s3", "requirement.missing.partial", {
+    start: startMissing,
+    filled,
+    total: after.total,
+    necessity: after.necessity,
+    requiredLevel: after.requiredLevel,
+    reason,
+  });
 }
 
 /**

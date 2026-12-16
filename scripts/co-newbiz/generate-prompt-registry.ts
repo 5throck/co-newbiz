@@ -1,8 +1,12 @@
 #!/usr/bin/env bun
 /**
- * @version 3.3.0
+ * @version 3.4.0
  *
  * Changelog:
+ *   3.4.0 (2026-12-17, ADR-0230 / design 2026-12-16-llm-output-locale §5, §12
+ *     row 13) — adds `s3.synergy_fa_summary` to the prose-output set and
+ *     `s3.capability_holding_check` to the JSON-output machine-bar set. No
+ *     other validation behavior changes.
  *   3.3.0 (2026-12-16, ADR-0230 / design 2026-12-16-llm-output-locale §5, §12
  *     row 11) — adds the 4 agent-chain prompts (`agent_chain.*`) to the
  *     JSON-output machine-bar set (ONE-JSON + no-code-fence statement in
@@ -84,7 +88,6 @@ import {
 import {
   GATE_UNLINKED,
   HANGUL_RE,
-  LAST_MARKER,
   SECTION_MARKERS,
   promptMachineBarViolations,
 } from "../../app/web-next/lib/prompt-machine-bar.ts";
@@ -132,6 +135,7 @@ const PROSE_OUTPUT = new Set<string>([
   "committee.position",
   "company_profile.qualitative",
   "company_profile.competitive",
+  "s3.synergy_fa_summary",
 ]);
 
 /** A-3 full exemption — the single router-internal key that is never rendered
@@ -166,6 +170,7 @@ const JSON_OUTPUT = new Set<string>([
   "s4.route_recommendation",
   "opportunity.sketch",
   "s5.greenfield_recommendation",
+  "s3.capability_holding_check",
   "s6.universe_criteria_draft",
   "s6.target_proposal_web_search",
   "s7.screening_draft",

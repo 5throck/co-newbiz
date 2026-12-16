@@ -148,6 +148,16 @@ export interface CompanyProfile {
     error?: string;
     fsDiv?: "CFS" | "BFS" | "mixed";
   };
+
+  /** Read-path locale overlay metadata (ADR-0230 §7.5). */
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
+  _legacyProse?: { legacy?: boolean; fields?: string[]; language?: string | null } | null;
 }
 export interface CompanyProfileResp {
   profile: CompanyProfile | null;
