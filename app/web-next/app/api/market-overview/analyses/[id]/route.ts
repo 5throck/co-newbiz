@@ -19,6 +19,7 @@ import { buildAnalysisDataState, classifyStoredVersionGrounding } from "../../..
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { localizeProseDeep, translateStoredColumn } from "../../../../../lib/localization/server-prose.ts";
 import { overlayLocalized } from "../../../../../lib/localization/read.ts";
+import { detectLegacyProse } from "../../../../../lib/localization/legacy-prose.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -85,6 +86,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     } catch {
       payload = null;
     }
+    // Legacy prose verdict (design §8): pre-change versions store prose only
+    // (no meta.outputLocale / ProseRef codes). Fixed legacy constants are
+    // recognized as codes; remaining Korean prose is flagged for the UI badge
+    // and re-run action. Computed on the stored payload, before rendering.
+    const legacyProse = detectLegacyProse("market_sizing_version", payload, {
+      extraTexts: [v.changelog, v.confidence_basis],
+    });
     // Narrative overlay (ADR-0230 §7.5): manifest fields come from the current
     // localized_content rows in the resolved viewer locale, with locale
     // fallback metadata in payload._localization. Overlay BEFORE rendering
@@ -98,6 +106,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       payload: localizeProseDeep(overlaid, locale),
       changelog: translateStoredColumn(v.changelog, locale),
       confidence_basis: translateStoredColumn(v.confidence_basis, locale),
+      legacyProse,
       legacyWarnings: localizeProseDeep(legacyWarningsOf(payload), locale),
       uniformFallback: uniformFallbackOf(payload),
     };

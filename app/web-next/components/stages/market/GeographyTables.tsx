@@ -165,7 +165,7 @@ export function PipelineGeographyTables({
                   Tier {p.tier}
                 </span>
               </td>
-              <td className="font-semibold">
+              <td className="font-semibold" data-i18n-exempt="user-data">
                 {p.project}
                 {p.relatedDemandIndustry ? (
                   <span className="block font-normal text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
@@ -237,8 +237,12 @@ export function RegulationGeographyTables({
           {rows.map((r, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the same text can repeat (project / jurisdiction / claim), so a non-index key would collide; the list is render-only and never reordered in place
             <tr key={`${r.jurisdiction}-${r.item}-${i}`}>
-              <td className="font-semibold">{r.jurisdiction}</td>
-              <td className="whitespace-normal">{r.item}</td>
+              <td className="font-semibold" data-i18n-exempt="user-data">
+                {r.jurisdiction}
+              </td>
+              <td className="whitespace-normal" data-i18n-exempt="user-data">
+                {r.item}
+              </td>
               <td className="whitespace-normal text-[length:var(--fs-caption)]">
                 {renderProseValue(r.status, proseT(tp))}
               </td>

@@ -77,11 +77,17 @@ export function ReferenceChip({
     >
       {t("topDownReferenceChipLead")}{" "}
       {sourceUrl ? (
-        <a href={sourceUrl} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">
+        <a
+          href={sourceUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="text-[color:var(--accent)] underline"
+          data-i18n-exempt="user-data"
+        >
           {sourceLabel}
         </a>
       ) : (
-        <span>{sourceLabel}</span>
+        <span data-i18n-exempt="user-data">{sourceLabel}</span>
       )}{" "}
       ·{" "}
       {t("topDownReferenceChipMeta", { origin, year: targetYear, cagr: cagrLabel(cagr), date: createdAt.slice(0, 10) })}

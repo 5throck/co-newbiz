@@ -4469,7 +4469,10 @@
         "version": "Version",
         "versionHistory": "Version history (",
         "versionsLatestV": " versions) — latest v",
-        "whatChanged": "What changed"
+        "whatChanged": "What changed",
+        "legacyProseLanguageBadge": "Korean",
+        "legacyProseNotice": "Legacy version — these fields are stored as Korean prose and are shown as stored.",
+        "legacyProseRerunInEnglish": "Re-run in English"
       },
       "registryStatus": {
         "daysEditsNewRow": "days · append-only (edits = new row)",
@@ -4562,7 +4565,23 @@
         "upperBound": "Upper bound",
         "verificationLedger": "Verification ledger (",
         "verificationLedger2": "Verification ledger",
-        "verificationStatusByClaim": "Verification status by claim"
+        "verificationStatusByClaim": "Verification status by claim",
+        "pendingInputsLabel": "Pending inputs:",
+        "stepTitles": {
+          "step1": "Define axes and proxy structure",
+          "step2": "Baseline Market Sizing (Multi-source Cross-estimation)",
+          "step3": "Region and Segment Allocation",
+          "step4": "Per-cell CAGRs and Scenario Bands",
+          "step5": "Growth-rate Consistency Check (Bottom-up vs Top-down)",
+          "step6": "Cross-validation Against Company Filings",
+          "step7": "Known-limitations List",
+          "step8": "Assumption-registry Registration"
+        },
+        "validationStatus": {
+          "confirmed": "Confirmed",
+          "directional": "Directionally consistent",
+          "impossible": "Cannot verify"
+        }
       },
       "sizingCharts": {
         "anchor": "(anchor $",

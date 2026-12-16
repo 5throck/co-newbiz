@@ -4469,7 +4469,10 @@
         "version": "버전",
         "versionHistory": "버전 이력 (",
         "versionsLatestV": "개 버전) — 최신 v",
-        "whatChanged": "변경 내용"
+        "whatChanged": "변경 내용",
+        "legacyProseLanguageBadge": "한국어",
+        "legacyProseNotice": "이전 버전 — 저장된 한국어 서술을 그대로 표시합니다.",
+        "legacyProseRerunInEnglish": "영어로 재분석"
       },
       "registryStatus": {
         "daysEditsNewRow": "일 · append-only (수정 = 새 row)",
@@ -4562,7 +4565,23 @@
         "upperBound": "상한",
         "verificationLedger": "검증 원장 (",
         "verificationLedger2": "검증 원장",
-        "verificationStatusByClaim": "주장별 검증 상태"
+        "verificationStatusByClaim": "주장별 검증 상태",
+        "pendingInputsLabel": "입력 필요:",
+        "stepTitles": {
+          "step1": "축·프록시 구조 정의",
+          "step2": "기준 시장규모 산정 (다중 소스 교차)",
+          "step3": "권역·세그먼트 배분",
+          "step4": "셀별 CAGR·시나리오 밴드",
+          "step5": "성장률 정합성 확인 (바텀업 vs 탑다운)",
+          "step6": "기업 공시 교차검증",
+          "step7": "분석 한계 목록",
+          "step8": "가정 레지스트리 등록"
+        },
+        "validationStatus": {
+          "confirmed": "확인",
+          "directional": "방향성 일치",
+          "impossible": "검증 불가"
+        }
       },
       "sizingCharts": {
         "anchor": "(앵커 $",

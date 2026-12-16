@@ -302,7 +302,7 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                         <td className="font-semibold">{t("externalOutlook")}</td>
                         <td className="tabular-nums">${matrix.externalForecast.marketSize.toFixed(2)}B</td>
                         <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                          {matrix.externalForecast.sourceLabel}
+                          <span data-i18n-exempt="user-data">{matrix.externalForecast.sourceLabel}</span>
                           {matrix.externalForecast.cagr ? ` · CAGR ${formatPct(matrix.externalForecast.cagr)}` : ""}
                         </td>
                       </tr>
@@ -336,8 +336,8 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                   <p className="mt-2 mb-0 text-[length:var(--fs-caption)]">
                     <strong>{t("newOrStrengthenedDriversVs")}</strong>{" "}
                     {matrix.externalForecast.newDrivers.map((d) => (
-                      <span key={d} className="status-chip status-in-progress mr-1">
-                        {d}
+                      <span key={renderProseValue(d, proseT(tp))} className="status-chip status-in-progress mr-1">
+                        {renderProseValue(d, proseT(tp))}
                       </span>
                     ))}
                   </p>
@@ -409,8 +409,8 @@ export function SizingQualitativeTab({ ctx }: { ctx: SizingReportState }) {
               {hasCorrections(matrix) && <PreCorrectionNotice variant="narrative" />}
               <div className="flex flex-wrap gap-1 mb-2">
                 {matrix.externalForecast.newDrivers.map((d) => (
-                  <span key={d} className="status-chip status-in-progress">
-                    {d}
+                  <span key={renderProseValue(d, proseT(tp))} className="status-chip status-in-progress">
+                    {renderProseValue(d, proseT(tp))}
                   </span>
                 ))}
               </div>
@@ -432,10 +432,21 @@ export function SizingQualitativeTab({ ctx }: { ctx: SizingReportState }) {
                 {matrix.qualitative.sources.map((s, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: source urls may repeat across excerpts and the list is static per report render
                   <li key={`${s.url}-${i}`}>
-                    <a href={s.url} target="_blank" rel="noreferrer" className="text-[color:var(--accent)] underline">
+                    <a
+                      href={s.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[color:var(--accent)] underline"
+                      data-i18n-exempt="user-data"
+                    >
                       {s.title}
                     </a>
-                    {s.snippet && <span className="text-[color:var(--muted-fg)]"> — {s.snippet}</span>}
+                    {s.snippet && (
+                      <span className="text-[color:var(--muted-fg)]" data-i18n-exempt="user-data">
+                        {" "}
+                        — {s.snippet}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

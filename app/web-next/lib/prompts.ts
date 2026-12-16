@@ -19,7 +19,7 @@ import {
   type UserTemplateEntry,
 } from "./prompts.generated.ts";
 import type { AgentCallMeta, LlmMessage } from "./llm.ts";
-import { defaultLocale, getLocaleEntry, isLocale, type Locale } from "../i18n/config.ts";
+import { defaultLocale, defaultLocaleConfig, type Locale, type LocaleConfig } from "../i18n/config.ts";
 import {
   buildParamValues,
   collectFragmentSources,
@@ -48,6 +48,8 @@ const TEMPLATE_RECORD = TEMPLATES as unknown as Record<string, UserTemplateEntry
 export interface RenderPromptOptions {
   params?: Record<string, string | number | boolean>;
   outputLocale: Locale;
+  /** Optional test seam: inject a locale registry (design §11.4 third-locale test). */
+  config?: LocaleConfig;
 }
 
 export interface RenderPromptResult {
@@ -61,6 +63,8 @@ export interface RenderFragmentOptions {
   params?: Record<string, string | number | boolean>;
   /** Required only when the fragment declares a locale-sourced param. */
   outputLocale?: Locale;
+  /** Optional test seam: inject a locale registry (design §11.4 third-locale test). */
+  config?: LocaleConfig;
 }
 
 interface ResolvedPromptSource {
@@ -103,15 +107,22 @@ function resolvePromptSource(key: PromptKey | TemplateKey): ResolvedPromptSource
   throw new Error(`prompt '${String(key)}' is not in the registry`);
 }
 
-function assertOutputLocale(outputLocale: unknown): asserts outputLocale is Locale {
-  if (!isLocale(outputLocale)) {
+function assertOutputLocale(
+  outputLocale: unknown,
+  config: LocaleConfig = defaultLocaleConfig,
+): asserts outputLocale is Locale {
+  if (!config.isLocale(outputLocale)) {
     throw new Error(
       `invalid outputLocale '${String(outputLocale)}' — expected an active or preview locale code from the locale registry`,
     );
   }
 }
 
-function resolveLanguageName(policy: LocalePolicy, outputLocale: Locale): string | undefined {
+function resolveLanguageName(
+  policy: LocalePolicy,
+  outputLocale: Locale,
+  config: LocaleConfig = defaultLocaleConfig,
+): string | undefined {
   if (policy === "none") return undefined;
   if (policy === "search_market") return SEARCH_MARKET_LANGUAGE_NAME;
   if (policy.startsWith("fixed:")) {
@@ -121,15 +132,15 @@ function resolveLanguageName(policy: LocalePolicy, outputLocale: Locale): string
     // rather than the viewer's request locale. The hash stays registry-source
     // stable across target locales because the policy string is unchanged.
     if (code === "$outputLocale") {
-      const dynamic = getLocaleEntry(outputLocale);
+      const dynamic = config.getLocaleEntry(outputLocale);
       if (!dynamic) throw new Error(`unknown output locale '${outputLocale}'`);
       return dynamic.llmLanguageName;
     }
-    const entry = getLocaleEntry(code);
+    const entry = config.getLocaleEntry(code);
     if (!entry) throw new Error(`localePolicy fixed:${code} references an unknown locale '${code}'`);
     return entry.llmLanguageName;
   }
-  const entry = getLocaleEntry(outputLocale);
+  const entry = config.getLocaleEntry(outputLocale);
   if (!entry) throw new Error(`unknown output locale '${outputLocale}'`);
   return entry.llmLanguageName;
 }
@@ -177,8 +188,9 @@ function renderSystemText(
   outputLocale: Locale,
   params?: Record<string, unknown>,
   builtinsOverride?: Record<string, string>,
+  config: LocaleConfig = defaultLocaleConfig,
 ): string {
-  const languageName = resolveLanguageName(source.localePolicy, outputLocale);
+  const languageName = resolveLanguageName(source.localePolicy, outputLocale, config);
   const builtins: Record<string, string> = builtinsOverride ?? (languageName !== undefined ? { languageName } : {});
   // System-only rendering validates only caller params the system template actually uses
   // (userTemplate params belong to the prompt as a whole and must not read as "unused").
@@ -202,9 +214,10 @@ export function renderPrompt(key: PromptKey | TemplateKey, opts: RenderPromptOpt
   if (!opts || typeof opts !== "object") {
     throw new Error("renderPrompt: options with outputLocale are required");
   }
-  assertOutputLocale(opts.outputLocale);
+  const config = opts.config ?? defaultLocaleConfig;
+  assertOutputLocale(opts.outputLocale, config);
   const source = resolvePromptSource(key);
-  const languageName = resolveLanguageName(source.localePolicy, opts.outputLocale);
+  const languageName = resolveLanguageName(source.localePolicy, opts.outputLocale, config);
   const builtins: Record<string, string> = languageName !== undefined ? { languageName } : {};
   const templates: string[] = [source.prompt.system];
   if (source.template !== null) templates.push(source.template);
@@ -237,11 +250,12 @@ export function renderPrompt(key: PromptKey | TemplateKey, opts: RenderPromptOpt
 export function renderFragment(key: FragmentKey, opts: RenderFragmentOptions = {}): string {
   const fragment = (FRAGMENTS as unknown as Record<string, FragmentEntry | undefined>)[key as string];
   if (!fragment) throw new Error(`fragment '${String(key)}' is not in the registry`);
-  const outputLocale = opts.outputLocale ?? defaultLocale;
-  assertOutputLocale(outputLocale);
+  const config = opts.config ?? defaultLocaleConfig;
+  const outputLocale = opts.outputLocale ?? config.defaultLocale;
+  assertOutputLocale(outputLocale, config);
   const hasLocaleParam = (fragment.params ?? []).some((p) => (p.source ?? "caller") === "locale");
   const builtins: Record<string, string> = hasLocaleParam
-    ? { languageName: getLocaleEntry(outputLocale)?.llmLanguageName ?? outputLocale }
+    ? { languageName: config.getLocaleEntry(outputLocale)?.llmLanguageName ?? outputLocale }
     : {};
   const rendered = renderTemplates({
     label: key,
@@ -254,10 +268,14 @@ export function renderFragment(key: FragmentKey, opts: RenderFragmentOptions = {
 }
 
 /** Render the system text of a prompt or user_template for an output locale. */
-export function renderSystemPrompt(key: PromptKey | TemplateKey, outputLocale: Locale = defaultLocale): string {
-  assertOutputLocale(outputLocale);
+export function renderSystemPrompt(
+  key: PromptKey | TemplateKey,
+  outputLocale: Locale = defaultLocale,
+  config: LocaleConfig = defaultLocaleConfig,
+): string {
+  assertOutputLocale(outputLocale, config);
   const source = resolvePromptSource(key);
-  return renderSystemText(source, outputLocale);
+  return renderSystemText(source, outputLocale, undefined, undefined, config);
 }
 
 /** 카탈로그 purpose for a prompt or user_template (user_template inherits parent). */
