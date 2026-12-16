@@ -436,6 +436,13 @@ export interface DryRunLegResult {
   provider: string;
   callId: string | null;
   costUsd: number | null;
+  locale?: string;
+}
+
+export interface DryRunCompareResult {
+  locales: [string, string];
+  callIds: [string | null, string | null];
+  results: [DryRunLegResult, DryRunLegResult];
 }
 
 export interface DryRunLedger {
@@ -454,6 +461,9 @@ export interface DryRunSessionDetail {
   base_agent_key: string;
   override_agent_key: string | null;
   override_system: string | null;
+  override_template: string | null;
+  output_locale: string;
+  compare_locale: string | null;
   preference: DryRunPreference | null;
   preference_note: string | null;
   base_output: string | null;
@@ -470,6 +480,9 @@ export interface DryRunSessionDetail {
   finished_at: string | null;
   purpose: string;
   base_system: string;
+  base_template: string | null;
+  overrideWarnings: Array<{ code: "hangul_override"; field: "system" | "template"; message: string }>;
+  applyBlocked: boolean;
   ledger: DryRunLedger;
   /** Number of executes so far (use this, not ledger.runs — the ledger counts two legs per run). */
   runCount: number;
@@ -484,19 +497,22 @@ export interface DryRunRunSnapshot {
   basePromptHash: string | null;
   baseSource: string | null;
   baseCostUsd: number | null;
+  baseOutputLocale?: string | null;
   overrideAgentKey: string | null;
   overridePromptHash: string | null;
   overrideSource: string | null;
   overrideCostUsd: number | null;
+  overrideOutputLocale?: string | null;
   costUsd: number | null;
   matchesCurrent: boolean;
 }
 
-/** POST .../execute 응답 — {session, base, override}. */
+/** POST .../execute 응답 — {session, base, override, compare?}. */
 export interface DryRunExecutePayload {
   session: DryRunSessionDetail;
   base: DryRunLegResult;
   override: DryRunLegResult;
+  compare?: DryRunCompareResult | null;
 }
 
 /** POST /api/flows/dry-run/suggest 응답 — 제안 전용(경계 #2). */
@@ -505,11 +521,14 @@ export interface DryRunSuggestion {
   available: boolean;
   reason: string | null;
   promptKey: string;
+  outputLocale?: string;
   proposal: {
     type: "prompt_improvement" | "agent_reassignment";
     improvedSystem: string | null;
     candidateAgents: Array<{ key: string; rationale: string }>;
     rationale: string;
+    applicable?: boolean;
+    violations?: string[];
   } | null;
   evidence: {
     recentFailures: number;

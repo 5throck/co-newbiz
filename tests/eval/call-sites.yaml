@@ -74,8 +74,8 @@ call_sites:
     sites: 1
     exempt: "Route-level LLM recommendations (milestone suggestions — returned, added only by the person); the golden set has no expectation type for it yet."
   - file: app/web-next/lib/dry-run.ts
-    sites: 3
-    exempt: "Dry-run lane (2026-09-15-runtime-pm-agent-orchestration §6.6): reusing the production completeOrFallback/completeStructured path IS the requirement — design forbids a parallel experiment path. tests/unit/dry-run.test.ts proves path reuse, ledger flags (is_dry_run/dry_run_group_id), business-table isolation and the PM gateway under overrides; the golden set has no expectation type for experiment traffic."
+    sites: 2
+    exempt: "Dry-run lane (2026-09-15-runtime-pm-agent-orchestration §6.6): reusing the production completeOrFallback/completeStructured path IS the requirement — design forbids a parallel experiment path (one completeOrFallback leg helper serves base/override/locale-compare, plus the pm.flow_suggest completeStructured call). tests/unit/dry-run.test.ts proves path reuse, ledger flags (is_dry_run/dry_run_group_id), business-table isolation and the PM gateway under overrides; the golden set has no expectation type for experiment traffic."
   - file: app/web-next/lib/agent-chains.ts
     sites: 1
     json_parse_migration: "Deferred: chain steps feed raw reply text to later steps; stage-reco scores schema validity of the current replies but has no LLM baseline yet."

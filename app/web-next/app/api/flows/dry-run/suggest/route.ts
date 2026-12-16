@@ -8,6 +8,8 @@
 import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
+import { isLocale } from "../../../../../i18n/config.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { suggestDryRunImprovement } from "../../../../../lib/dry-run.ts";
 import { badRequest, ok } from "../../../../../lib/envelope.ts";
 import { route } from "../../../../../lib/route.ts";
@@ -23,15 +25,26 @@ export const POST = route(async (request: Request) => {
   const body = (await request.json().catch(() => null)) as {
     promptKey?: string;
     evidence?: { recentFailures?: number; note?: string | null };
+    locale?: string | null;
+    outputLocale?: string | null;
   } | null;
   if (!body?.promptKey || typeof body.promptKey !== "string") {
     return badRequest("invalid_request", "promptKey is required.");
   }
+  const explicitLocale = body.locale ?? body.outputLocale ?? null;
+  if (explicitLocale !== null && typeof explicitLocale !== "string") {
+    return badRequest("invalid_locale", "locale must be a locale code.");
+  }
+  if (explicitLocale !== null && !isLocale(explicitLocale)) {
+    return badRequest("invalid_locale", `locale '${explicitLocale}' is not a supported active or preview locale.`);
+  }
+  const outputLocale =
+    explicitLocale !== null ? explicitLocale : await resolveRequestLocale(request, auth.auth, { explicit: null });
   const evidence =
     body.evidence && typeof body.evidence === "object"
       ? { recentFailures: body.evidence.recentFailures, note: body.evidence.note ?? null }
       : undefined;
-  const r = await suggestDryRunImprovement(body.promptKey, evidence);
+  const r = await suggestDryRunImprovement(body.promptKey, evidence, { outputLocale });
   if (!r.ok) return badRequest(r.code, r.reason);
   appendAudit(getDb(), {
     actor: auth.auth.userId,

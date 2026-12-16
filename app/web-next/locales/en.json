@@ -4011,7 +4011,11 @@
       "waiver_reason_required": "A non-empty waiver reason is required.",
       "PIN_ANCHOR_MISMATCH": "The anchor cannot change in keep-pinning mode (release the pin with a reason to change it).",
       "s1_stale_ack_required": "The S1 baseline differs from the latest completed version with material changes. Enter a reason to acknowledge it explicitly before recording the gate decision.",
-      "entry_market_derivation_stale": "The entry-market derivation has not been reconfirmed since the S1 baseline changed. Reconfirm the entry-market derivation before creating a new business case."
+      "entry_market_derivation_stale": "The entry-market derivation has not been reconfirmed since the S1 baseline changed. Reconfirm the entry-market derivation before creating a new business case.",
+      "invalid_locale": "Unsupported locale.",
+      "invalid_locale_pair": "Invalid locale pair — choose two distinct supported locales.",
+      "empty_override_template": "The template override cannot be empty.",
+      "hangul_override_blocked": "A Hangul override cannot be applied to the repository — remove the Hangul from the override."
     },
     "notFound": {
       "title": "Page not found",
@@ -9477,7 +9481,22 @@
         "colAgent": "Agent",
         "colPromptHash": "Prompt hash",
         "colSnapshot": "Current",
-        "currentMarker": "Same as current"
+        "currentMarker": "Same as current",
+        "templateLabel": "User template (override)",
+        "templateDiffNote": "Editing the template replaces this session's user message template for the run.",
+        "outputLocaleLabel": "Output locale",
+        "compareToggle": "Compare locales (run in two locales)",
+        "compareLocaleALabel": "Locale A",
+        "compareLocaleBLabel": "Locale B",
+        "compareHint": "Compare mode runs the same prompt and input in two locales and shows the outputs side by side.",
+        "compareSameLocale": "The two compare locales must differ.",
+        "compareInvalidLocale": "This locale is not supported.",
+        "compareLegTitle": "{p1} output",
+        "hangulOverrideWarning": "The override contains Hangul — dry runs are allowed, but exporting the proposal package (repository apply) is blocked.",
+        "hangulExportBlocked": "A Hangul override cannot be applied to the repository — remove the Hangul from the override.",
+        "proposalNotApplicableChip": "Not appliable",
+        "proposalViolationsHeading": "Machine-bar violations",
+        "proposalNotApplicableNote": "A proposal that fails the machine bar cannot be applied to the editor — fix the violations and request a new proposal."
       },
       "blueprint": {
         "sessionCreatedToast": "Dry-run session created — edit the override, then run after the cost check.",

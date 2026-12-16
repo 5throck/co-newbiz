@@ -9,7 +9,8 @@
 import { getDb } from "../../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../../lib/auth.ts";
-import { executeDryRun } from "../../../../../../../lib/dry-run.ts";
+import { isLocale } from "../../../../../../../i18n/config.ts";
+import { defaultCompareLocales, executeDryRun } from "../../../../../../../lib/dry-run.ts";
 import { badRequest, notFound, ok, unprocessable } from "../../../../../../../lib/envelope.ts";
 import { route } from "../../../../../../../lib/route.ts";
 
@@ -22,11 +23,44 @@ export const POST = route(async (request: Request, ctx: { params: Promise<{ sess
   if (guard) return guard;
 
   const { sessionId } = await ctx.params;
-  const body = (await request.json().catch(() => ({}))) as { user?: string | null } | null;
+  const body = (await request.json().catch(() => ({}))) as {
+    user?: string | null;
+    outputLocale?: string | null;
+    compareLocales?: unknown;
+    compare?: boolean;
+    params?: Record<string, unknown> | null;
+  } | null;
   if (body?.user !== undefined && body.user !== null && typeof body.user !== "string") {
     return badRequest("invalid_request", "user must be a string.");
   }
-  const r = await executeDryRun(sessionId, { user: body?.user ?? null });
+  if (body?.outputLocale !== undefined && body.outputLocale !== null) {
+    if (typeof body.outputLocale !== "string" || !isLocale(body.outputLocale)) {
+      return badRequest("invalid_locale", "outputLocale is not a supported active or preview locale.");
+    }
+  }
+  let params: Record<string, string | number | boolean> | null = null;
+  if (body?.params !== undefined && body.params !== null) {
+    if (typeof body.params !== "object" || Array.isArray(body.params)) {
+      return badRequest("invalid_request", "params must be an object.");
+    }
+    params = {};
+    for (const [k, v] of Object.entries(body.params)) {
+      if (typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") {
+        return badRequest("invalid_request", "params values must be strings, numbers or booleans.");
+      }
+      params[k] = v;
+    }
+  }
+  let compareLocales: unknown;
+  if (body?.compareLocales !== undefined) compareLocales = body.compareLocales;
+  else if (body?.compare === true) compareLocales = defaultCompareLocales();
+  else if (body?.compare === false) compareLocales = null;
+  const r = await executeDryRun(sessionId, {
+    user: body?.user ?? null,
+    params,
+    outputLocale: body?.outputLocale ?? null,
+    compareLocales,
+  });
   if (!r.ok) {
     if (r.code === "not_found") return notFound(r.reason);
     if (r.code === "expired") return unprocessable(r.code, r.reason);

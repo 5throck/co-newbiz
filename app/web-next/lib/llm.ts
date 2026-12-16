@@ -928,8 +928,32 @@ export interface DryRunContext {
   groupId: string;
   /** 카탈로그 시스템 프롬프트 대체문(없으면 원본 사용). */
   promptOverride?: string;
+  /** User-message template override (rendered base template used when absent). */
+  templateOverride?: string;
   /** 카탈로그 에이전트 키 대체(없으면 원본 사용). 반드시 agents/ 로스터 키. */
   agentOverride?: string;
+  /** Output locale of this leg — recorded as run-ledger detail.outputLocale (ADR-0230 §10). */
+  outputLocale?: string;
+}
+
+/** Apply dry-run system/user overrides to messages without mutating the input. */
+function applyDryRunMessageOverrides(messages: LlmMessage[], dry?: DryRunContext): LlmMessage[] {
+  if (!dry) return messages;
+  const hasSystem = typeof dry.promptOverride === "string";
+  const hasTemplate = typeof dry.templateOverride === "string";
+  if (!hasSystem && !hasTemplate) return messages;
+  let out = messages;
+  if (hasSystem) {
+    out = out.map((m) => (m.role === "system" ? { ...m, content: dry.promptOverride as string } : m));
+  }
+  if (hasTemplate) {
+    if (out.some((m) => m.role === "user")) {
+      out = out.map((m) => (m.role === "user" ? { ...m, content: dry.templateOverride as string } : m));
+    } else {
+      out = [...out, { role: "user", content: dry.templateOverride as string }];
+    }
+  }
+  return out;
 }
 
 /** PM 관문 위반 — 선언 없는 LLM 호출 또는 로스터에 없는 에이전트 키 (ADR-0183 D2). */
@@ -994,7 +1018,11 @@ function logAgentCall(
     const { getDb } = require("../../../db/client.ts") as typeof import("../../../db/client.ts");
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- node built-ins only
     const { ulid } = require("../../../db/lib/ulid.ts") as typeof import("../../../db/lib/ulid.ts");
-    const detailJson = serializeCallDetail(agent.detail);
+    const detail =
+      dryRun?.outputLocale !== undefined
+        ? { ...(agent.detail ?? {}), outputLocale: agent.detail?.outputLocale ?? dryRun.outputLocale }
+        : agent.detail;
+    const detailJson = serializeCallDetail(detail);
     const baseParams = [
       ulid(),
       agent.key,
@@ -1065,9 +1093,7 @@ export async function completeOrFallback(
   // agentOverride 교체분도 즉시 검증한다 — 관문 위반은 LLM 구성 여부와 무관하게
   // 폴백이 아니라 예외여야 한다(미기록이 아니라 불가능이 정답).
   requireAgentMeta(agent);
-  const effectiveMessages: LlmMessage[] = dry?.promptOverride
-    ? messages.map((m) => (m.role === "system" ? { ...m, content: dry.promptOverride as string } : m))
-    : messages;
+  const effectiveMessages = applyDryRunMessageOverrides(messages, dry);
   const cfg = getProviderConfig();
   if (!cfg) {
     logAgentCall(agent, SYNTH, true, null, 0, null, dry);
