@@ -1,4 +1,7 @@
-// @version 1.1.0
+// @version 1.2.0
+// 1.2.0 (2026-12-16, ADR-0230 / design 2026-12-16-llm-output-locale §7.2): localized_content is registered
+// in the excluded set — its rows follow their parent entity's retention (polymorphic entity_type/entity_id,
+// no standalone age policy and no own delete path), so the retention executor must not prune it on its own.
 // 1.1.0: dba-adjudication reconciliation (dba 2026-11-02 + owner adoption; PM follow-up before P7).
 // The eligible set now mirrors the executor's allow-list table-for-table (scripts/co-newbiz/jobs/
 // retention-registry alignment): job_run, execution_job, session and llm_call_log are eligible with
@@ -204,6 +207,11 @@ export const RETENTION_EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   password_history: "credential reuse protection",
   app_user: "accounts; deactivate instead of pruning",
   retention_policy: "the policy table itself",
+  // ADR-0230 / design 2026-12-16-llm-output-locale §7.2: per-locale narrative rows
+  // are keyed polymorphically (entity_type, entity_id) with no parent FK, and follow
+  // their parent entity's retention/lifecycle rather than a standalone age policy.
+  localized_content:
+    "follows its parent entity's retention (polymorphic entity_type/entity_id, migration 0225, ADR-0230); no standalone policy",
 };
 
 const BY_TABLE = new Map(RETENTION_ELIGIBLE_TABLES.map((t) => [t.table, t]));

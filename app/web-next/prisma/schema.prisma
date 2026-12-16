@@ -151,8 +151,10 @@ model app_user {
   approved_by                                                        String?
   approved_at                                                        String?
   email                                                              String?               @unique(map: "idx_app_user_email", where: raw("email IS NOT NULL"))
+  preferred_locale                                                   String?
   agent_position                                                     agent_position[]
   api_token                                                          api_token[]
+  md_locale                                                          md_locale?            @relation(fields: [preferred_locale], references: [code], onDelete: NoAction, onUpdate: NoAction)
   app_user_human_role                                                app_user_human_role[]
   decision_proposal_decision_proposal_confirmed_by_user_idToapp_user decision_proposal[]   @relation("decision_proposal_confirmed_by_user_idToapp_user")
   decision_proposal_decision_proposal_proposed_by_user_idToapp_user  decision_proposal[]   @relation("decision_proposal_proposed_by_user_idToapp_user")
@@ -2132,6 +2134,33 @@ model llm_call_log {
   @@ignore
 }
 
+model localized_content {
+  id                      String              @id
+  entity_type             String
+  entity_id               String
+  field_path              String
+  locale                  String
+  content                 String
+  is_source               Int
+  provenance              String
+  status                  String
+  source_hash             String
+  content_hash            String
+  prompt_key              String?
+  llm_call_id             String?
+  created_by              String
+  created_at              String
+  superseded_at           String?
+  superseded_by           String?
+  localized_content       localized_content?  @relation("localized_contentTolocalized_content", fields: [superseded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_localized_content localized_content[] @relation("localized_contentTolocalized_content")
+  md_locale               md_locale           @relation(fields: [locale], references: [code], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([entity_type, entity_id, field_path, locale], map: "ux_localized_current", where: raw("superseded_at IS NULL"))
+  @@index([status, locale], map: "ix_localized_status", where: raw("superseded_at IS NULL"))
+  @@index([entity_type, entity_id, locale], map: "ix_localized_entity", where: raw("superseded_at IS NULL"))
+}
+
 model management_package {
   id                      String     @id
   project_id              String
@@ -2215,8 +2244,10 @@ model market_sizing_analysis {
   market_geography_declared_at         String?
   market_geography_declared_by         String?
   extra_search_queries                 String?
+  output_locale                        String?
   fact_market_country_observation      fact_market_country_observation[]
   market_country_label_unresolved      market_country_label_unresolved[]
+  md_locale                            md_locale?                             @relation(fields: [output_locale], references: [code], onDelete: NoAction, onUpdate: NoAction)
   market_sizing_analysis               market_sizing_analysis?                @relation("market_sizing_analysisTomarket_sizing_analysis", fields: [after_analysis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   other_market_sizing_analysis         market_sizing_analysis[]               @relation("market_sizing_analysisTomarket_sizing_analysis")
   md_industry                          md_industry                            @relation(fields: [industry_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -2479,6 +2510,15 @@ model md_industry {
   structure_simulation_result                                                       structure_simulation_result[]
   value_chain_link_value_chain_link_to_industry_idTomd_industry                     value_chain_link[]                     @relation("value_chain_link_to_industry_idTomd_industry")
   value_chain_link_value_chain_link_from_industry_idTomd_industry                   value_chain_link[]                     @relation("value_chain_link_from_industry_idTomd_industry")
+}
+
+model md_locale {
+  code                   String                   @id
+  status                 String
+  synced_at              String
+  app_user               app_user[]
+  localized_content      localized_content[]
+  market_sizing_analysis market_sizing_analysis[]
 }
 
 model md_period {

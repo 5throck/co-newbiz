@@ -1,4 +1,8 @@
-// @version 1.0.0
+// @version 1.1.0
+// 1.1.0 (2026-12-16, ADR-0230 / design 2026-12-16-llm-output-locale §7.4): after the
+//   migration loop, runMigrations calls syncLocales(db) to mirror
+//   app/web-next/i18n/locales.json into md_locale (idempotent; missing locales are
+//   marked retired, never deleted). No change to applied/skipped result shape.
 /**
  * Migration runner — applies db/migrations/*.sql in filename order, tracked
  * in schema_migrations. Pure-SQL migrations only (ADR-0002 portability
@@ -31,6 +35,7 @@
 import { getDb, DB_DIR } from "./client.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, basename } from "node:path";
+import { syncLocales } from "../scripts/co-newbiz/sync-locales.ts";
 
 // bun:sqlite's Database.run() executes a multi-statement script through
 // sqlite3_exec, which does NOT surface an error raised by a non-final
@@ -56,7 +61,10 @@ export function splitSqlStatements(sql: string): string[] {
   const flush = () => {
     const trimmed = current.trim();
     // Drop chunks that carry no executable SQL (pure comment blocks).
-    const executable = trimmed.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    const executable = trimmed
+      .replace(/--[^\n]*/g, "")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .trim();
     if (executable.length > 0) statements.push(trimmed);
     current = "";
   };
@@ -95,7 +103,11 @@ export function splitSqlStatements(sql: string): string[] {
       while (i < sql.length) {
         current += sql[i];
         if (sql[i] === "'") {
-          if (sql[i + 1] === "'") { current += sql[i + 1]; i += 2; continue; }
+          if (sql[i + 1] === "'") {
+            current += sql[i + 1];
+            i += 2;
+            continue;
+          }
           i++;
           break;
         }
@@ -110,7 +122,11 @@ export function splitSqlStatements(sql: string): string[] {
       while (i < sql.length) {
         current += sql[i];
         if (sql[i] === closeCh) {
-          if (sql[i + 1] === closeCh && closeCh !== "]") { current += sql[i + 1]; i += 2; continue; }
+          if (sql[i + 1] === closeCh && closeCh !== "]") {
+            current += sql[i + 1];
+            i += 2;
+            continue;
+          }
           i++;
           break;
         }
@@ -122,12 +138,18 @@ export function splitSqlStatements(sql: string): string[] {
     // Words: track trigger BEGIN/END nesting.
     if (/[A-Za-z_]/.test(ch)) {
       const hit = wordAt(i);
-      if (!hit) { current += ch; i++; continue; }
+      if (!hit) {
+        current += ch;
+        i++;
+        continue;
+      }
       const { word, end } = hit;
       if (word === "TRIGGER") expectingTriggerBody = true;
       else if (word === "BEGIN") {
-        if (expectingTriggerBody) { triggerDepth = 1; expectingTriggerBody = false; }
-        else if (triggerDepth > 0) triggerDepth++;
+        if (expectingTriggerBody) {
+          triggerDepth = 1;
+          expectingTriggerBody = false;
+        } else if (triggerDepth > 0) triggerDepth++;
       } else if (word === "CASE" && triggerDepth > 0) triggerDepth++;
       else if (word === "END" && triggerDepth > 0) {
         triggerDepth--;
@@ -159,9 +181,7 @@ function runScript(db: ReturnType<typeof getDb>, sql: string): void {
 // fall back to DB_DIR (see db/client.ts) when bundled by Next/Turbopack,
 // where import.meta.dirname may not survive.
 const MIGRATIONS_DIR =
-  typeof import.meta.dirname === "string"
-    ? join(import.meta.dirname, "migrations")
-    : join(DB_DIR, "migrations");
+  typeof import.meta.dirname === "string" ? join(import.meta.dirname, "migrations") : join(DB_DIR, "migrations");
 
 function ensureMigrationsTable(db: ReturnType<typeof getDb>): void {
   db.run(`
@@ -184,7 +204,10 @@ export function getMigrationStatus(dbPath?: string): { applied: string[]; pendin
   ensureMigrationsTable(db);
 
   const already = new Set(
-    db.query("SELECT filename FROM schema_migrations").all().map((r: any) => r.filename)
+    db
+      .query("SELECT filename FROM schema_migrations")
+      .all()
+      .map((r: any) => r.filename),
   );
 
   const files = migrationFiles();
@@ -199,7 +222,10 @@ export function runMigrations(dbPath?: string): { applied: string[]; skipped: st
   ensureMigrationsTable(db);
 
   const already = new Set(
-    db.query("SELECT filename FROM schema_migrations").all().map((r: any) => r.filename)
+    db
+      .query("SELECT filename FROM schema_migrations")
+      .all()
+      .map((r: any) => r.filename),
   );
 
   const files = migrationFiles();
@@ -216,21 +242,32 @@ export function runMigrations(dbPath?: string): { applied: string[]; skipped: st
     const noTransaction = sql.startsWith("-- @notransaction");
     if (noTransaction) {
       runScript(db, sql);
-      db.run(
-        "INSERT INTO schema_migrations (id, filename, applied_at) VALUES (?, ?, ?)",
-        [basename(file), file, new Date().toISOString()]
-      );
+      db.run("INSERT INTO schema_migrations (id, filename, applied_at) VALUES (?, ?, ?)", [
+        basename(file),
+        file,
+        new Date().toISOString(),
+      ]);
     } else {
       db.transaction(() => {
         runScript(db, sql);
-        db.run(
-          "INSERT INTO schema_migrations (id, filename, applied_at) VALUES (?, ?, ?)",
-          [basename(file), file, new Date().toISOString()]
-        );
+        db.run("INSERT INTO schema_migrations (id, filename, applied_at) VALUES (?, ?, ?)", [
+          basename(file),
+          file,
+          new Date().toISOString(),
+        ]);
       })();
     }
     applied.push(file);
   }
+
+  // Mirror the locale registry SSOT into md_locale after the schema is current
+  // (ADR-0230, design 2026-12-16-llm-output-locale §7.4). Idempotent; missing
+  // locales are marked retired, never deleted. Partial-schema simulations may
+  // pre-mark 0225 applied without the table; skip instead of throwing there.
+  const hasMdLocale = Boolean(
+    db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'md_locale'").get(),
+  );
+  if (hasMdLocale) syncLocales(db);
 
   return { applied, skipped };
 }
