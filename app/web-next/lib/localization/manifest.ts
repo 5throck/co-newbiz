@@ -245,6 +245,16 @@ const OPPORTUNITY_DEAL_SHAPE_EVALUATION_MANIFEST: EntityManifest = {
   legacyProseFields: ["/rationale"],
 };
 
+/** S9 industry-tailored DD checklist custom items (`project_checklist_item_custom`,
+ * mutable rows). Only the model-written label and rationale are narrative;
+ * domain/status/source provenance stay as stored. Human-proposed items carry
+ * user data and get no generated source rows. */
+const PROJECT_CHECKLIST_ITEM_CUSTOM_MANIFEST: EntityManifest = {
+  storage: "inline",
+  narrativeFields: ["/item_label", "/rationale"],
+  legacyProseFields: ["/item_label", "/rationale"],
+};
+
 export const LOCALIZATION_MANIFEST: Readonly<Record<string, EntityManifest>> = {
   market_sizing_version: MARKET_SIZING_VERSION_MANIFEST,
   committee_minutes: COMMITTEE_MINUTES_MANIFEST,
@@ -254,6 +264,7 @@ export const LOCALIZATION_MANIFEST: Readonly<Record<string, EntityManifest>> = {
   company_profile_version: COMPANY_PROFILE_VERSION_MANIFEST,
   opportunity_target_universe: OPPORTUNITY_TARGET_UNIVERSE_MANIFEST,
   opportunity_deal_shape_evaluation: OPPORTUNITY_DEAL_SHAPE_EVALUATION_MANIFEST,
+  project_checklist_item_custom: PROJECT_CHECKLIST_ITEM_CUSTOM_MANIFEST,
 };
 
 /** Alias for consumers that read the manifest as a map. */
@@ -356,6 +367,7 @@ export function promptKeyForField(entityType: string, fieldPath: string): string
   if (entityType === "opportunity_factors") return "s2.opportunity_factors";
   if (entityType === "opportunity_target_universe") return "s6.universe_criteria_draft";
   if (entityType === "opportunity_deal_shape_evaluation") return null;
+  if (entityType === "project_checklist_item_custom") return "s9.dd_tailor";
   if (entityType === "opportunity_sketch_version") return "opportunity.sketch";
   if (entityType === "synergy_version") {
     if (/^\/(financialStrengths|financialWeaknesses|businessAssessment)/.test(fieldPath)) return "s3.synergy_fa";

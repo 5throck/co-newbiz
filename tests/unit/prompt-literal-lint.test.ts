@@ -16,7 +16,7 @@ const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const FILE = "app/web-next/lib/fixture.ts";
 
 /** Pinned baseline total at lint introduction (design §5.5: only shrinks). */
-const PINNED_BASELINE_TOTAL = 105;
+const PINNED_BASELINE_TOTAL = 45;
 
 describe("prompt-literal lint — live tree", () => {
   test("is green against the committed baseline and allowlist", () => {

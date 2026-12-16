@@ -27,7 +27,9 @@ import {
 } from "../../../../../lib/ic-review-steps.ts";
 import { completeOrFallback } from "../../../../../lib/llm.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
-import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { resolveOutputLocale, stageText } from "../../../../../lib/stage-prose.ts";
 
 interface InsightDraft {
   synthesis: string;
@@ -79,6 +81,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db }));
   try {
     if (body?.action === "snapshot_ic_memo") {
       const row = snapshotIcMemo(db, id, auth.auth.userId, typeof body.note === "string" ? body.note : null);
@@ -94,21 +97,12 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       const view = icReviewStepsView(db, id);
       const { memo } = buildIcMemo(db, id);
       const context = JSON.stringify(memo, null, 1).slice(0, 8000);
-      const fallback = () => JSON.stringify(insightFallback(view, memo));
-      const res = await completeOrFallback(
-        [
-          systemMessage("s11.integrated_insight"),
-          {
-            role: "user" as const,
-            content:
-              "아래 투자심의 자료 요약만을 근거로 통합 인사이트 리뷰 초안을 작성하세요.\n" +
-              'JSON: {"synthesis":"재무·기술·법무·리스크를 가로지르는 통합 해석 3~6문장","tensions":["차원 간 긴장·상충 지점"],"open_questions":["위원회가 확인해야 할 질문"],"recommendation_note":"권고 초안 1~3문장 (결정 아님)"}\n\n' +
-              context,
-          },
-        ],
-        fallback,
-        { maxTokens: 1800, agent: promptAgent("s11.integrated_insight") },
-      );
+      const fallback = () => JSON.stringify(insightFallback(view, memo, outputLocale));
+      const rendered = renderPrompt("s11.integrated_insight", { outputLocale, params: { context } });
+      const res = await completeOrFallback(rendered.messages, fallback, {
+        maxTokens: 1800,
+        agent: rendered.agent,
+      });
       let draft: InsightDraft;
       let note: string;
       if (res.source === "llm") {
@@ -122,13 +116,13 @@ export const POST = route(async (request: Request, { params }: { params: Promise
             raw = null;
           }
         }
-        draft = raw ? normalizeInsight(raw) : insightFallback(view, memo);
+        draft = raw ? normalizeInsight(raw) : insightFallback(view, memo, outputLocale);
         note = raw
-          ? "LLM 초안 — 검토 후 4.5 단계 메모로 사람이 기록합니다 (경계 #2)."
-          : "LLM 응답 파싱 실패 — 결정론 폴백으로 대체했습니다.";
+          ? stageText(outputLocale, "s11", "integrated_insight.note.llm")
+          : stageText(outputLocale, "s11", "integrated_insight.note.parse_failed");
       } else {
-        draft = insightFallback(view, memo);
-        note = "LLM 미구성 — 결정론 폴백(통합 해석 없음). CO_NEWBIZ_LLM_* 구성 후 재생성하세요.";
+        draft = insightFallback(view, memo, outputLocale);
+        note = stageText(outputLocale, "s11", "integrated_insight.note.unconfigured");
       }
       appendAudit(db, {
         actor: auth.auth.userId,

@@ -173,6 +173,20 @@ describe("POST /api/projects/[id]/deal-structure-recommendation", () => {
     expect(data.recommendation.four_axis.tax_structure_note).toContain("[[needs_verification]]");
     expect(data.manifest).toContain("S8 채택 BC 요약");
   });
+
+  test("request output locale en localizes the response prose (ADR-0230)", async () => {
+    const res = await nextRequest(`/api/projects/${projectId}/deal-structure-recommendation`, {
+      method: "POST",
+      body: JSON.stringify({}),
+      headers: { cookie, "accept-language": "en-US,en;q=0.9" },
+    });
+    expect(res.status).toBe(200);
+    const { data } = await res.json();
+    expect(data.manifest).toContain("S8 adopted Business Case summary");
+    expect(data.note).toContain("LLM not configured");
+    expect(data.recommendation.rationale_draft).toContain("Deterministic fallback");
+    expect(data.recommendation.four_axis.tax_structure_note).not.toMatch(/[\uAC00-\uD7A3]/);
+  });
 });
 
 describe("POST /api/projects/[id]/monitoring-brief", () => {
@@ -187,6 +201,22 @@ describe("POST /api/projects/[id]/monitoring-brief", () => {
     expect(data.source).toBe("synthesis");
     expect(data.brief.transition_suggestion).toBeNull();
     expect(data.brief.key_evidence.length).toBeGreaterThan(0);
+  });
+
+  test("request output locale en localizes manifest, note and deterministic fallback (ADR-0230)", async () => {
+    const res = await nextRequest(`/api/projects/${projectId}/monitoring-brief`, {
+      method: "POST",
+      body: JSON.stringify({}),
+      headers: { cookie, "accept-language": "en-US,en;q=0.9" },
+    });
+    expect(res.status).toBe(200);
+    const { data } = await res.json();
+    expect(data.manifest).toContain("Portfolio scorecard");
+    expect(data.note).toContain("LLM not configured");
+    expect(data.brief.assessment_draft).toContain("Deterministic fallback");
+    expect(data.brief.rationale_draft).toContain("Deterministic fallback");
+    expect(data.brief.key_evidence[0]).toContain("Scorecard");
+    expect(data.brief.assessment_draft).not.toMatch(/[\uAC00-\uD7A3]/);
   });
 });
 

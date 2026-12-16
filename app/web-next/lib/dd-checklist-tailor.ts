@@ -72,6 +72,11 @@ import {
 } from "./brownfield-subtrack.ts";
 import { DdTargetError, selectedTargetId, type DdTargetSummary } from "./dd-target.ts";
 import { isWebResearchConfigured, tavilySearch, type WebSource } from "./web-research.ts";
+import { stageText } from "./stage-prose.ts";
+import { insertLocalizedSourceRows } from "./localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "./localization/enqueue.ts";
+import { overlayLocalized, type LocalizationMetadata } from "./localization/read.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
 
 // ADR-0148 — DD workspace is 7 domains (financial/hr/market/financing added
 // alongside commercial/technical/legal).
@@ -160,82 +165,18 @@ export function industryLabelForProject(projectId: string): string {
   return scope?.market_scope ?? "the target's industry";
 }
 
-// ── Deterministic proposal templates (한국어 — 산업명 보간; 2026-10-19 decider:
-// 영어 템플릿 제안이 그대로 저장되어 한국어 번역 요구) ──
+// ── Deterministic proposal templates (ADR-0230 §8: catalog codes, not code prose) ──
+//
+// The five templates per domain live under `payload.s9.dd_tailor.<domain>.<n>.*`
+// in the ko/en catalogs (ICU `{industry}`). `renderTemplates` renders them in
+// the captured output locale so a new language needs only catalog files.
 
-const TEMPLATES: Record<DdTailorDomain, Array<{ label: string; rationale: string }>> = {
-  commercial: [
-    {
-      label: "상위 3개 고객 매출 집중도를 경영진 설명이 아닌 계약서 기준으로 검증 ({industry})",
-      rationale: "산업별 고객 집중도는 일반 항목이 놓치는 사각지대 — 지분을 계약서로 확인해야 합니다.",
-    },
-    {
-      label: "{industry} 가격 결정력과 비용 전가력을 직전 불황기 벤치마크로 검증",
-      rationale: "일반적인 가격력 질문은 산업 벤치마크 없이는 답할 수 없습니다.",
-    },
-    {
-      label: "{industry} 유통 구조를 매핑하고 유통사 수익성·리베이트·채널 재고를 확인",
-      rationale: "유통 의존 산업은 채널 재고에 수요 과대 계상이 숨습니다. 일반 항목은 이를 강제하지 않습니다.",
-    },
-    {
-      label: "{industry} 수요 순환성을 S8 사업 케이스의 프록시 체인 수요 추정치와 대조 검증",
-      rationale: "실사를 S8 수요 앵커에 연결해 시장 가정 오류가 발견사항으로 드러나게 합니다.",
-    },
-    {
-      label: "발표된 {industry} 경쟁사 증설과 대상 지분 점유 위협을 검토",
-      rationale: "용량 증설 발표는 재무제표에 반영되기 훨씬 전에 마진 압박을 예고합니다.",
-    },
-  ],
-  technical: [
-    {
-      label: "{industry} 공정 병목을 경영진 인터뷰가 아닌 현장 관찰로 검증",
-      rationale: "일반 항목 tdd-04는 병목 식별만 요구 — 이 산업에서는 식별 방법 자체가 중요합니다.",
-    },
-    {
-      label: "설비 연식과 유지보수 적체를 {industry} 재투자 관행과 대조 평가",
-      rationale: "유지보수 지연 리스크의 규모와 리드타임은 산업별로 다릅니다.",
-    },
-    {
-      label: "{industry} 특화 라인 인증·자격 현황과 갱신 상태를 확인",
-      rationale: "규제 산업에서 인증 만기는 곧 판매 정지 — certification-agent에 연계하고 중복 생성하지 않습니다.",
-    },
-    {
-      label: "부지 오염 이력과 운영 허가 조건을 포함한 {industry} EHS 부채를 검토",
-      rationale: "일반 항목 tdd-06은 포괄적 — 어떤 EHS 노출이 중요한지는 산업이 정의합니다.",
-    },
-    {
-      label: "자본 지출 계획을 {industry} 벤치마크 단위 원가와 설비 리드타임으로 검증",
-      rationale: "자본 지출의 현실성은 산업 단위 원가와만 대조 가능합니다.",
-    },
-  ],
-  legal: [
-    {
-      label: "{industry} 사업 인허가 전수 분류 — 지위 변동 시 자동 승계 / 동의 필요 / 재발급 필요",
-      rationale: "산업 인허가 이전 가능성이 가장 흔한 구조적 법률 리스크 — 일반 항목 ldd-15는 포괄적으로만 다룹니다.",
-    },
-    {
-      label: "{industry} 특화 규제 조사와 대상·실소유주의 제재 노출 확인",
-      rationale: "규제 산업은 일반 스캔이 놓치는 섹터 특화 조사 리스크를 가집니다.",
-    },
-    {
-      label: "영업비밀 보호 관행을 포함한 {industry} IP 권리관계와 담보 설정을 검토",
-      rationale: "보호 가능한 IP의 범위는 산업마다 크게 다릅니다.",
-    },
-    {
-      label: "{industry} 노동 구조 — 노조 단체협약 승계 조항과 핵심 인력 의존도 평가",
-      rationale: "노동 이전 법리와 단체협약 노출은 산업 구조의 영향을 받습니다.",
-    },
-    {
-      label: "상위 {industry} 고객·공급사 계약의 지위 변동·양도 금지 조항 스캔",
-      rationale: "이 산업에서 실제 중요한 거래처로 계약 검토를 우선순위화합니다.",
-    },
-  ],
-};
+const TEMPLATE_COUNT = 5;
 
-function renderTemplates(domain: DdTailorDomain, industry: string) {
-  return TEMPLATES[domain].map((t) => ({
-    itemLabel: t.label.replace("{industry}", industry),
-    rationale: t.rationale.replace("{industry}", industry),
+function renderTemplates(domain: DdTailorDomain, industry: string, outputLocale: Locale = defaultLocale) {
+  return Array.from({ length: TEMPLATE_COUNT }, (_, i) => ({
+    itemLabel: stageText(outputLocale, "s9", `dd_tailor.${domain}.${i}.label`, { industry }),
+    rationale: stageText(outputLocale, "s9", `dd_tailor.${domain}.${i}.rationale`, { industry }),
   }));
 }
 
@@ -256,7 +197,7 @@ export interface TailorItemDraft {
  */
 export type DdTailorExecutor = (
   domain: DdTailorDomain,
-  ctx: { projectId: string; industry: string },
+  ctx: { projectId: string; industry: string; outputLocale?: Locale },
 ) => Promise<TailorItemDraft[]>;
 
 type DdExecutorFactory = () => DdTailorExecutor;
@@ -287,28 +228,60 @@ function persistDrafts(
   agentKey: string,
   drafts: TailorItemDraft[],
   targetId: string | null,
+  opts: { actor: string; outputLocale: Locale },
 ): void {
   const db = getDb();
   const now = nowIso();
-  for (const d of drafts) {
-    if (!d.itemLabel?.trim()) continue; // never persist an empty proposal
-    db.run(
-      `INSERT INTO project_checklist_item_custom
-         (id, project_id, domain, item_label, rationale, source_url, source_reliability, proposed_by_agent, status, created_at, target_id)
-       VALUES (?,?,?,?,?,?,?,?, 'proposed', ?, ?)`,
-      [
-        ulid(),
-        projectId,
-        domain,
-        d.itemLabel.trim(),
-        d.rationale?.trim() ?? null,
-        d.sourceUrl ?? null,
-        d.sourceReliability ?? null,
-        agentKey,
-        now,
-        targetId,
-      ],
-    );
+  const createdIds: string[] = [];
+  db.transaction(() => {
+    for (const d of drafts) {
+      if (!d.itemLabel?.trim()) continue; // never persist an empty proposal
+      const id = ulid();
+      const itemLabel = d.itemLabel.trim();
+      const rationale = d.rationale?.trim() ?? null;
+      db.run(
+        `INSERT INTO project_checklist_item_custom
+           (id, project_id, domain, item_label, rationale, source_url, source_reliability, proposed_by_agent, status, created_at, target_id)
+         VALUES (?,?,?,?,?,?,?,?, 'proposed', ?, ?)`,
+        [
+          id,
+          projectId,
+          domain,
+          itemLabel,
+          rationale,
+          d.sourceUrl ?? null,
+          d.sourceReliability ?? null,
+          agentKey,
+          now,
+          targetId,
+        ],
+      );
+      // ADR-0230 §7.3/§7.6: narrative source rows in the SAME transaction as
+      // the custom-item insert, in the source (output) locale.
+      insertLocalizedSourceRows(db, {
+        entityType: "project_checklist_item_custom",
+        entityId: id,
+        payload: { item_label: itemLabel, rationale },
+        locale: opts.outputLocale,
+        createdBy: opts.actor,
+        createdAt: now,
+      });
+      createdIds.push(id);
+    }
+  })();
+  // Eager localization for other active eager locales (§9.2). Best effort — a
+  // failed enqueue must not fail the already committed artifact write.
+  for (const id of createdIds) {
+    try {
+      enqueueEagerLocalizationJobs(db, {
+        entityType: "project_checklist_item_custom",
+        entityId: id,
+        sourceLocale: opts.outputLocale,
+        createdBy: opts.actor,
+      });
+    } catch {
+      /* the committed item stays; a later read/request can re-enqueue */
+    }
   }
 }
 
@@ -350,7 +323,7 @@ function pickSource(sources: WebSource[], index: number): WebSource | null {
 
 export function makeTavilyDdTailorExecutor(search: typeof tavilySearch = tavilySearch): DdTailorExecutor {
   return async (domain, ctx) => {
-    const templates = renderTemplates(domain, ctx.industry);
+    const templates = renderTemplates(domain, ctx.industry, ctx.outputLocale ?? defaultLocale);
     const sources = await search(`${ctx.industry} ${domain} due diligence risks regulations market 2026`, {
       maxResults: 5,
     });
@@ -368,7 +341,7 @@ export function makeTavilyDdTailorExecutor(search: typeof tavilySearch = tavilyS
 /** Deterministic default — profile-derived drafts, source_url null, grade 'C'. */
 function defaultExecutor(): DdTailorExecutor {
   return async (domain, ctx) =>
-    renderTemplates(domain, ctx.industry).map((t) => ({
+    renderTemplates(domain, ctx.industry, ctx.outputLocale ?? defaultLocale).map((t) => ({
       ...t,
       sourceUrl: null,
       // Honesty constraint (ADR-0099 §6): unsourced and visibly lowest-confidence.
@@ -405,9 +378,12 @@ export async function tailorDdChecklist(
     domains?: DdTailorDomain[];
     source?: string /** ADR-0157: an opened comparison target; omitted = the selected/legacy scope. */;
     targetId?: string | null;
+    /** Requester output locale captured at request time (ADR-0230 §4.2; default ko). */
+    outputLocale?: Locale;
   },
 ): Promise<TailorResult> {
   const targetId = opts.targetId ?? null;
+  const outputLocale = opts.outputLocale ?? defaultLocale;
   const domains = opts.domains?.length ? opts.domains : [...DD_TAILOR_DOMAINS];
   const industry = industryLabelForProject(projectId);
   const executor = getDdTailorExecutor();
@@ -419,16 +395,19 @@ export async function tailorDdChecklist(
     return {
       activityId: `tailor:${domain}`,
       agentKey,
-      prompt: `Propose 5-10 industry-tailored DD checklist items for the ${domain} domain — industry: ${industry} (project ${projectId})`,
+      prompt: stageText(outputLocale, "s9", "dd_tailor.activity.prompt", { domain, industry, projectId }),
       execute: async () => {
-        const drafts = await executor(domain, { projectId, industry });
-        persistDrafts(projectId, domain, agentKey, drafts, targetId);
+        const drafts = await executor(domain, { projectId, industry, outputLocale });
+        persistDrafts(projectId, domain, agentKey, drafts, targetId, { actor: opts.actor, outputLocale });
         const unsourced = drafts.filter((d) => !d.sourceUrl).length;
         return [
-          `### [${domain}] ${agentKey} — 산업 맞춤 DD 체크리스트 제안`,
+          stageText(outputLocale, "s9", "dd_tailor.activity.title", { domain, agent: agentKey }),
           "",
-          `${drafts.length}건 제안 (proposed 상태, 상태 행 없음 — 승인 전까지 진행 불개입).`,
-          `Tavily/외부 출처 연결 ${drafts.length - unsourced}건, 출처 없는 제안 ${unsourced}건 — 출처 없는 제안은 그렇게 표시됩니다 (신뢰도 미기재/최저 등급).`,
+          stageText(outputLocale, "s9", "dd_tailor.activity.summary", { count: drafts.length }),
+          stageText(outputLocale, "s9", "dd_tailor.activity.provenance", {
+            linked: drafts.length - unsourced,
+            unsourced,
+          }),
         ].join("\n");
       },
     };
@@ -1550,6 +1529,8 @@ export interface CustomItemRow {
   /** True when the calling user proposed this item (they cannot review it). */
   is_proposer: boolean;
   state: DdItemState | null;
+  /** Locale overlay metadata when the read route requested a locale (ADR-0230 §7.5). */
+  _localization?: LocalizationMetadata;
 }
 
 export interface FindingRow {
@@ -1565,7 +1546,7 @@ export interface FindingRow {
 /** Assemble the whole S9 surface: standard items + live state, custom items with provenance, findings, completion. */
 export function listDdWorkspace(
   projectId: string,
-  opts: { targetId?: string | null; viewerId?: string | null } = {},
+  opts: { targetId?: string | null; viewerId?: string | null; locale?: Locale } = {},
 ): DdWorkspaceView {
   const db = getDb();
   const targetId = opts.targetId ?? null;
@@ -1623,12 +1604,27 @@ export function listDdWorkspace(
           } | null
         )?.display_name?.trim() || human
       : null;
-    const row: CustomItemRow = {
+    let row: CustomItemRow = {
       ...c,
       proposed_by_user: name,
       is_proposer: human !== null && !!opts.viewerId && opts.viewerId === human,
       state: states.get(`${customChecklistId(c.domain)}:${c.id}`) ?? null,
     };
+    if (opts.locale) {
+      const overlaid = overlayLocalized(
+        { item_label: c.item_label, rationale: c.rationale },
+        "project_checklist_item_custom",
+        c.id,
+        opts.locale,
+        { db },
+      );
+      row = {
+        ...row,
+        item_label: overlaid.item_label,
+        rationale: overlaid.rationale ?? null,
+        _localization: overlaid._localization,
+      };
+    }
     const list = customByDomain.get(c.domain) ?? [];
     list.push(row);
     customByDomain.set(c.domain, list);

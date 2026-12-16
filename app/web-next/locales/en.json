@@ -13303,6 +13303,224 @@
           "no_verified_candidates": "No price candidate with verified evidence was found (not confirmed). Reviewed {count} search results but found no price stating currency, unit, and source — enter it manually or search again."
         }
       }
+    },
+    "s9": {
+      "dd_tailor": {
+        "commercial": {
+          "0": {
+            "label": "Verify concentration of revenue in the top 3 customers against contracts, not management explanations ({industry})",
+            "rationale": "Industry-specific customer concentration is a blind spot general items miss — confirm the share against contracts."
+          },
+          "1": {
+            "label": "Test {industry} pricing power and cost pass-through against the last downturn benchmark",
+            "rationale": "A generic pricing-power question cannot be answered without an industry benchmark."
+          },
+          "2": {
+            "label": "Map the {industry} distribution structure and check distributor margins, rebates, and channel inventory",
+            "rationale": "Distribution-dependent industries hide demand overstatement in channel inventory; general items do not require this check."
+          },
+          "3": {
+            "label": "Test {industry} demand cyclicality against the proxy-chain demand estimate of the S8 business case",
+            "rationale": "Links due diligence to the S8 demand anchor so a wrong market assumption surfaces as a finding."
+          },
+          "4": {
+            "label": "Review announced {industry} competitor capacity additions and the threat to the target's share",
+            "rationale": "Capacity announcements signal margin pressure long before they appear in financial statements."
+          }
+        },
+        "technical": {
+          "0": {
+            "label": "Verify {industry} process bottlenecks through on-site observation, not management interviews",
+            "rationale": "Generic item tdd-04 only asks for bottleneck identification — in this industry the identification method itself matters."
+          },
+          "1": {
+            "label": "Assess equipment age and maintenance backlog against {industry} reinvestment practice",
+            "rationale": "The scale and lead time of maintenance-delay risk differ by industry."
+          },
+          "2": {
+            "label": "Confirm {industry} line-specific certifications, qualifications, and renewal status",
+            "rationale": "In regulated industries an expired certificate stops sales — link it with the certification review and avoid duplicates."
+          },
+          "3": {
+            "label": "Review {industry} EHS liabilities including site contamination history and operating permit conditions",
+            "rationale": "Generic item tdd-06 is broad — the industry defines which EHS exposures matter."
+          },
+          "4": {
+            "label": "Verify the capex plan against {industry} benchmark unit costs and equipment lead times",
+            "rationale": "Capex realism can only be tested against industry unit costs."
+          }
+        },
+        "legal": {
+          "0": {
+            "label": "Classify every {industry} business permit — automatic transfer / consent required / reissue required on change of status",
+            "rationale": "Permit transferability is the most common structural legal risk — generic item ldd-15 covers it only broadly."
+          },
+          "1": {
+            "label": "Check {industry}-specific regulatory investigations and sanction exposure of the target and beneficial owners",
+            "rationale": "Regulated industries carry sector-specific investigation risk that generic scans miss."
+          },
+          "2": {
+            "label": "Review {industry} IP rights and security interests, including trade-secret protection practices",
+            "rationale": "The scope of protectable IP differs widely by industry."
+          },
+          "3": {
+            "label": "Assess the {industry} labor structure — collective-agreement succession clauses and key-person dependence",
+            "rationale": "Labor-transfer doctrine and collective-agreement exposure depend on the industry structure."
+          },
+          "4": {
+            "label": "Scan top {industry} customer and supplier contracts for change-of-control and anti-assignment clauses",
+            "rationale": "Prioritizes contract review around the counterparties that actually matter in this industry."
+          }
+        },
+        "activity": {
+          "prompt": "Propose 5-10 industry-tailored DD checklist items for the {domain} domain — industry: {industry} (project {projectId})",
+          "title": "### [{domain}] {agent} — industry-tailored DD checklist proposal",
+          "summary": "{count} proposals (status proposed, no state rows — no effect on progress until approved).",
+          "provenance": "External source linked {linked}, unsourced proposals {unsourced} — unsourced proposals are marked as such (no reliability grade / lowest grade)."
+        }
+      }
+    },
+    "s10": {
+      "deal_structure": {
+        "manifest": {
+          "s8_adopted": "S8 adopted Business Case summary",
+          "s9_dd_findings": "S9 DD findings",
+          "wacc_hurdle": "WACC and hurdle",
+          "stage_state": "Current-stage hypothesis and financing status"
+        },
+        "note": {
+          "llm": "LLM proposal — apply to the form, edit, and a person saves it.",
+          "parse_failed": "Could not parse the LLM reply — replaced with the deterministic fallback.",
+          "llm_failed": "LLM call failed — replaced with the deterministic fallback.",
+          "unconfigured": "LLM not configured — deterministic fallback (no vehicle recommendation). Configure CO_NEWBIZ_LLM_* and regenerate."
+        },
+        "fallback": {
+          "four_axis_unavailable": "[[needs_verification]] — the deterministic fallback does not generate four-axis notes.",
+          "rationale_with_adoption": "Deterministic fallback — an adopted Business Case exists. Generate the structure recommendation with an LLM or let a person write it directly.",
+          "rationale_no_adoption": "Deterministic fallback — no adopted Business Case, so the structure recommendation lacks a basis. Complete S8 adoption first.",
+          "caution": "LLM not configured or failed — the vehicle and four-axis recommendations are not included."
+        }
+      },
+      "site_regulatory": {
+        "not_recorded": "Not recorded",
+        "note": {
+          "llm": "LLM draft — a person confirms it after checking the k-law original text.",
+          "parse_failed": "Could not parse the LLM reply — replaced with the deterministic fallback.",
+          "unconfigured": "LLM not configured — deterministic fallback (review axes only). Configure CO_NEWBIZ_LLM_* and regenerate."
+        },
+        "fallback": {
+          "synthesis": "Deterministic fallback — only the regulatory pre-review axes for the site \"{site}\" are listed (address: {address}). Review the Building Act (building and development permits), Industrial Cluster Activation Act (site designation), environmental rules (emission facility reporting and impact), fire and disaster safety, water/power/road infrastructure contracts, and local ordinances (tax abatement and hiring obligations) against the k-law original text. Configure an LLM to generate a concrete draft.",
+          "item": {
+            "building": {
+              "area": "Building",
+              "issue": "Whether a building permit or development permit is required",
+              "check": "Verify against the k-law Building Act original text and the local government"
+            },
+            "environment": {
+              "area": "Environment",
+              "issue": "Whether emission facility reporting or environmental impact review applies",
+              "check": "Verify against ministry notices and the local government"
+            },
+            "permit": {
+              "area": "Permit procedure",
+              "issue": "Duration and sequence (whether the integrated permit system applies)",
+              "check": "Confirm with the local government civil service desk"
+            }
+          },
+          "caution": {
+            "unconfigured": "LLM not configured — deterministic fallback.",
+            "verify_statute": "Always verify statute articles against the k-law original text."
+          }
+        }
+      }
+    },
+    "s11": {
+      "integrated_insight": {
+        "note": {
+          "llm": "LLM draft — a person records it as the step 4.5 memo after review.",
+          "parse_failed": "Could not parse the LLM reply — replaced with the deterministic fallback.",
+          "unconfigured": "LLM not configured — deterministic fallback (no integrated reading). Configure CO_NEWBIZ_LLM_* and regenerate."
+        },
+        "fallback": {
+          "synthesis": "Deterministic fallback — {unanswered} of {total} Kill Criteria unassessed, {failed} unmet, certainty of funds {certainty}, and {high} high risks are recorded. Generate the cross-dimension integrated reading with an LLM or have a person write it.",
+          "certainty_met": "met",
+          "certainty_unmet": "not met",
+          "recommendation_note": "Deterministic fallback — the recommendation draft cannot be derived from data alone and is empty (a person decides)."
+        }
+      },
+      "report_narration": {
+        "note": {
+          "llm": "Inserted the executive summary draft — review, edit, and save.",
+          "unconfigured": "Executive summary: LLM not configured — use the deterministic summary (§1)."
+        },
+        "summary_heading": "## 0. Executive summary (AI draft — review required)"
+      },
+      "gate_brief": {
+        "note": {
+          "llm": "LLM proposal — review it against the evidence, then a person records the progression.",
+          "parse_failed": "Could not parse the LLM reply — replaced with the deterministic fallback.",
+          "llm_failed": "LLM call failed — replaced with the deterministic fallback.",
+          "unconfigured": "LLM not configured — deterministic fallback (data summary only). Configure CO_NEWBIZ_LLM_* and regenerate."
+        },
+        "fallback": {
+          "rationale": "Deterministic fallback — {found} of {manifest} manifest items carry judgeable evidence. The recommendation {verdictNote}. Configure an LLM to receive a proposal via 'Generate brief'.",
+          "verdict_derived": "is derived only from the published spec criteria",
+          "verdict_null": "cannot be derived from data alone and is null (a person decides)",
+          "caution": "LLM not configured or failed — deterministic fallback; the recommendation is derived only from the published spec criteria."
+        }
+      }
+    },
+    "s12": {
+      "monitoring": {
+        "manifest": {
+          "scorecard": "Portfolio scorecard",
+          "synergy_cert": "Synergy certifications",
+          "key_talent": "Key-talent status",
+          "transition_history": "Transition history",
+          "ic_decision": "IC approval decision",
+          "risk_heatmap": "Risk heatmap snapshot"
+        },
+        "note": {
+          "llm": "LLM draft — apply and edit, then a person records the transition decision.",
+          "parse_failed": "Could not parse the LLM reply — replaced with the deterministic fallback.",
+          "llm_failed": "LLM call failed — replaced with the deterministic fallback.",
+          "unconfigured": "LLM not configured — deterministic fallback (no transition suggestion). Configure CO_NEWBIZ_LLM_* and regenerate."
+        },
+        "fallback": {
+          "assessment": "Deterministic fallback — {scorecard} scorecard entries, {certs} synergy certifications, and {talent} key-talent entries are recorded. Generate the status assessment and transition drafts with an LLM or have a person write them.",
+          "rationale": "Deterministic fallback — the transition suggestion cannot be derived from data alone and is null (a person decides).",
+          "key_evidence": "Scorecard {scorecard} / certifications {certs} / talent {talent}",
+          "caution": "LLM not configured or failed — the transition suggestion draft is not included."
+        }
+      },
+      "milestone": {
+        "note": {
+          "llm": "LLM recommendation — adding a suggestion with the button records an audit log.",
+          "parse_failed": "Could not parse the LLM reply — these are deterministic fallback recommendations."
+        },
+        "fallback": {
+          "greenfield": {
+            "0": {
+              "title": "Achieve the technology validation (TRL) target",
+              "reason": "Prerequisite validation point for R&D-based commercialization"
+            },
+            "1": {
+              "title": "Start the major permits",
+              "reason": "Bottleneck in the commercialization lead time"
+            },
+            "2": {
+              "title": "Secure initial sales or pilot customers",
+              "reason": "Signals commercialization readiness"
+            }
+          },
+          "brownfield": {
+            "0": {
+              "title": "Meet the due diligence (DD) closing conditions",
+              "reason": "Prerequisite for M&A execution"
+            }
+          }
+        }
+      }
     }
   }
 }

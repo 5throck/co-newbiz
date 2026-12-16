@@ -19,6 +19,8 @@
  * feeds the GO-gap warning + rationale override pattern), never a block.
  */
 import { createHash } from "node:crypto";
+import { stageText } from "./stage-prose.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -604,14 +606,24 @@ export function attachDecisionDeck(
 export function insightFallback(
   view: IcReviewStepsView,
   memo: Record<string, unknown>,
+  outputLocale: Locale = defaultLocale,
 ): { synthesis: string; tensions: string[]; open_questions: string[]; recommendation_note: string } {
   const s2 = requireStepView(view.entity, "2");
   const s4 = requireStepView(view.entity, "4");
   const heat = memo.risk_heatmap as { counts?: { high: number; mid: number; low: number } } | undefined;
   return {
-    synthesis: `결정론 폴백 — Kill Criteria ${view.kill_criteria.length}건 중 미판정 ${Number(s2.detail.unanswered ?? view.kill_criteria.length)}건·미충족 ${Number(s2.detail.failed ?? 0)}건, 자금확정성 ${s4.status === "pass" ? "충족" : "미충족"}, 리스크 높음 ${heat?.counts?.high ?? 0}건이 기록되어 있습니다. 차원 간 통합 해석은 LLM 구성 후 생성하거나 사람이 직접 작성하세요.`,
+    synthesis: stageText(outputLocale, "s11", "integrated_insight.fallback.synthesis", {
+      total: view.kill_criteria.length,
+      unanswered: Number(s2.detail.unanswered ?? view.kill_criteria.length),
+      failed: Number(s2.detail.failed ?? 0),
+      certainty:
+        s4.status === "pass"
+          ? stageText(outputLocale, "s11", "integrated_insight.fallback.certainty_met")
+          : stageText(outputLocale, "s11", "integrated_insight.fallback.certainty_unmet"),
+      high: heat?.counts?.high ?? 0,
+    }),
     tensions: [],
     open_questions: view.gaps,
-    recommendation_note: "결정론 폴백 — 권고 초안은 데이터만으로 산출할 수 없어 비어 있습니다 (사람이 판단하세요).",
+    recommendation_note: stageText(outputLocale, "s11", "integrated_insight.fallback.recommendation_note"),
   };
 }
