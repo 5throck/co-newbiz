@@ -24,6 +24,8 @@ export const POST = route(async (request: Request, ctx: { params: Promise<{ sess
     if (r.code === "not_found") return notFound(r.reason);
     return unprocessable(r.code, r.reason);
   }
+  // buildExportPackage already refuses Hangul overrides (hangul_override_blocked) —
+  // server-enforced apply-to-repository block, not UI-only.
   const markdown = renderExportMarkdown(r.pkg);
   appendAudit(getDb(), {
     actor: auth.auth.userId,

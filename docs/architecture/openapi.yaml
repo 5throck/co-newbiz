@@ -3905,7 +3905,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
     post:
       operationId: createDryRunSession
-      summary: Create a dry-run session for one catalog prompt (validates the prompt is cataloged with a static agent and the override agent key is on the roster; returns a cost estimate). Does NOT execute — execution is a separate confirmed step. Session-scoped overrides only; the SSOT (prompts.json / flow.spec.yaml / agents) is never written (design §6.6). requireBusinessActor write (analyst+).
+      summary: "Create a dry-run session for one catalog prompt (validates the prompt is cataloged with a static agent — prompt or user_template key — and the override agent key is on the roster; returns a cost estimate). Does NOT execute — execution is a separate confirmed step. Session-scoped overrides only; the SSOT (prompts.json / flow.spec.yaml / agents) is never written (design §6.6). ADR-0230 design §10 additive body fields: overrideTemplate (bounded to the user-template message), outputLocale or locale (validated active/preview locale from i18n/locales.json; default resolveRequestLocale — explicit → cookie → profile → Accept-Language → registry default), compareLocales [A,B] or compare:true (default ko vs en; two distinct supported locales) / compareLocale. Returns the detail shape with output_locale, compare_locale, base_template, overrideWarnings and applyBlocked. 400 invalid_locale / invalid_locale_pair; 422 empty_override_system / empty_override_template / dynamic_prompt. requireBusinessActor write (analyst+)."
       tags:
         - Agents
       responses:
@@ -3925,7 +3925,7 @@ paths:
   /api/flows/dry-run/sessions/{sessionId}:
     get:
       operationId: getDryRunSession
-      summary: Dry-run session detail — overrides, latest base/override outputs with source flags, preference, and ledger aggregates (runs/cost) for the session group.
+      summary: "Dry-run session detail — overrides, latest base/override outputs with source flags, preference, and ledger aggregates (runs/cost) for the session group. Additive (ADR-0230 design §10): output_locale, compare_locale (non-null = locale compare session), override_template, base_template (raw user-template source; user_template keys are selectable variants of their parent), overrideWarnings (hangul_override entries for system/template) and applyBlocked (true when an override contains Hangul); runs[] entries carry baseOutputLocale / overrideOutputLocale from detail.outputLocale."
       tags:
         - Agents
       parameters:
@@ -3947,7 +3947,7 @@ paths:
   /api/flows/dry-run/sessions/{sessionId}/execute:
     post:
       operationId: executeDryRunSession
-      summary: Run the dry-run — base and override calls BOTH go through the production completeOrFallback path with a dryRun context (no parallel implementation, design §6.6). Ledger rows are flagged is_dry_run=1 + dry_run_group_id=session id; results never touch business tables. LLM-unconfigured returns deterministic fallback text for both legs with source flags (not an error). requireBusinessActor write (analyst+).
+      summary: "Run the dry-run — base and override calls BOTH go through the production completeOrFallback path with a dryRun context (no parallel implementation, design §6.6). Ledger rows are flagged is_dry_run=1 + dry_run_group_id=session id and carry detail.outputLocale; results never touch business tables and dry-run never writes localized_content rows. Optional body {user, params, outputLocale, compareLocales: [A,B]|null, compare: boolean}: compareLocales runs the SAME effective prompt + input in two locales and returns {compare:{locales, callIds, results:[{locale, callId, text, source, provider, costUsd}]}} alongside base/override; null clears compare mode. LLM-unconfigured returns deterministic fallback text for both legs with source flags (not an error). 400 invalid_locale / invalid_locale_pair. requireBusinessActor write (analyst+)."
       tags:
         - Agents
       parameters:
@@ -3999,7 +3999,7 @@ paths:
   /api/flows/dry-run/sessions/{sessionId}/export:
     post:
       operationId: exportDryRunProposal
-      summary: Build the proposal-only export package (prompt key, base/override system text, diff summary, preference, dry-run evidence with outputs/cost, catalogVersion) as a markdown artifact. The ONLY permanent-landing vehicle — the package goes to a repository PR via the Design Gate; this API never writes the SSOT. requireBusinessActor write (analyst+).
+      summary: "Build the proposal-only export package (prompt key, base/override system text, user template, output locale, diff summary, preference, dry-run evidence with outputs/cost, catalogVersion) as a markdown artifact. The ONLY permanent-landing vehicle — the package goes to a repository PR via the Design Gate; this API never writes the SSOT. Server-enforced block (ADR-0230 design §10): a session whose console override (system or template) contains Hangul answers 422 hangul_override_blocked. requireBusinessActor write (analyst+)."
       tags:
         - Agents
       parameters:
@@ -4023,7 +4023,7 @@ paths:
   /api/flows/dry-run/suggest:
     post:
       operationId: suggestDryRunImprovement
-      summary: AI improvement proposal (D6, proposal-only) for one prompt — improved system draft or up to 3 roster agent-reassignment candidates with rationale. The suggestion call itself goes through the PM gateway and run ledger as the pm.flow_suggest catalog activity (no dry-run flag). LLM-unconfigured returns available=false with "`제안 생성 불가`" and the failure reason — never fake suggestions. requireBusinessActor write (analyst+).
+      summary: "AI improvement proposal (D6, proposal-only) for one prompt — improved system draft or up to 3 roster agent-reassignment candidates with rationale. The suggestion call itself goes through the PM gateway and run ledger as the pm.flow_suggest catalog activity (no dry-run flag). ADR-0230 design §10: the viewer locale (body locale/outputLocale or resolveRequestLocale) drives the rationale and candidateAgents[].rationale language and is recorded as detail.outputLocale; improvedSystem is always English and the server runs the prompt-registry machine bar (Hangul ban, 5-section skeleton, closed headings) over it, returning proposal.applicable plus proposal.violations — a failing proposal is shown with its violations and is not appliable. Proposals are not persisted (no localized_content rows). LLM-unconfigured returns available=false with \"`제안 생성 불가`\" and the failure reason — never fake suggestions. requireBusinessActor write (analyst+)."
       tags:
         - Agents
       responses:

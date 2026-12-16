@@ -102,6 +102,8 @@ export function SuggestionResult({
   const { suggestion } = state;
   const proposal = suggestion?.available ? suggestion.proposal : null;
   const improved = proposal?.type === "prompt_improvement" ? proposal.improvedSystem : null;
+  const applicable = proposal?.applicable !== false;
+  const violations = proposal?.violations ?? [];
   const rows = useMemo(() => (improved ? lineDiffRows(current, improved) : []), [current, improved]);
   const summary = useMemo(
     () => (improved ? lineDiffSummary(current, improved) : { added: 0, removed: 0 }),
@@ -128,11 +130,28 @@ export function SuggestionResult({
           <div className="sizing-grade-card">
             <div className="flex flex-wrap items-center gap-1 mb-2">
               <span className="status-chip status-in-progress">{t(PROPOSAL_TYPE_KEY[proposal.type])}</span>
+              {!applicable && <span className="status-chip status-rejected">{t("proposalNotApplicableChip")}</span>}
             </div>
             <div role="note" className="dry-run-rationale">
               <span className="font-semibold">{t("rationaleLabel")}</span>
               <p className="m-0 mt-0.5">{proposal.rationale}</p>
             </div>
+
+            {!applicable && violations.length > 0 && (
+              <div role="alert" className="mt-2 mb-1">
+                <p className="m-0 mb-1 text-[length:var(--fs-caption)] font-semibold">
+                  {t("proposalViolationsHeading")}
+                </p>
+                <ul className="ml-4 mb-0 list-disc text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">
+                  {violations.map((v) => (
+                    <li key={v}>{v}</li>
+                  ))}
+                </ul>
+                <p className="mt-1 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                  {t("proposalNotApplicableNote")}
+                </p>
+              </div>
+            )}
 
             {improved && (
               <>
@@ -166,9 +185,11 @@ export function SuggestionResult({
                   ))}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => onApplyPrompt(improved)}>
-                    {t("acceptOverrideCta")}
-                  </Button>
+                  {applicable && (
+                    <Button size="sm" onClick={() => onApplyPrompt(improved)}>
+                      {t("acceptOverrideCta")}
+                    </Button>
+                  )}
                   <Button size="sm" onClick={state.discard}>
                     {t("discardCta")}
                   </Button>

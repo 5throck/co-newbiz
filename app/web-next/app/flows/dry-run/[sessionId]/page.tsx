@@ -16,7 +16,18 @@ import { api, ApiError } from "../../../../lib/api.ts";
 import { ListBackButton } from "../../../../components/ListBackButton.tsx";
 import { CandidateChips, SuggestionResult, SuggestionTrigger, useSuggestion } from "../suggestion-panel.tsx";
 import { AgentCombobox } from "../agent-combobox.tsx";
-import { effectiveOverrideSystem, isDirty, primaryAction } from "../dry-run-ui-lib.ts";
+import { LocaleCompareControls } from "../locale-compare.tsx";
+import {
+  comparePairError,
+  comparePartnerFor,
+  defaultComparePair,
+  dryRunLocaleOptions,
+  effectiveOverrideSystem,
+  effectiveOverrideTemplate,
+  hasHangulOverride,
+  isDirty,
+  primaryAction,
+} from "../dry-run-ui-lib.ts";
 import {
   DRY_RUN_DISCLOSURE_KEY,
   expiryChip,
@@ -81,6 +92,11 @@ export function DryRunSessionView() {
   // Editor buffer (local, unsaved). Starts from the saved override, or from the base prompt text.
   const [bufferSystem, setBufferSystem] = useState("");
   const [bufferAgentKey, setBufferAgentKey] = useState("");
+  const [bufferTemplate, setBufferTemplate] = useState("");
+  // Output locale + optional two-locale compare pair (default ko vs en).
+  const [localeA, setLocaleA] = useState<string>(() => defaultComparePair()[0]);
+  const [localeB, setLocaleB] = useState<string>(() => defaultComparePair()[1]);
+  const [compareOn, setCompareOn] = useState(false);
   const [sampleUser, setSampleUser] = useState("");
   const [sampleOpen, setSampleOpen] = useState(false);
   const preview = (v: string) => {
@@ -100,6 +116,7 @@ export function DryRunSessionView() {
   function syncBuffer(s: DryRunSessionDetail) {
     setBufferSystem(s.override_system ?? s.base_system);
     setBufferAgentKey(s.override_agent_key ?? "");
+    setBufferTemplate(s.override_template ?? s.base_template ?? "");
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: session fetch is keyed on sessionId and retryTick; executeOn/syncBuffer are hoisted helpers recreated per render and t only feeds the error text
@@ -115,6 +132,10 @@ export function DryRunSessionView() {
         if (!alive) return;
         setSession(r.data);
         syncBuffer(r.data);
+        const primary = r.data.output_locale || defaultComparePair()[0];
+        setLocaleA(primary);
+        setCompareOn(r.data.compare_locale !== null);
+        setLocaleB(r.data.compare_locale ?? comparePartnerFor(primary));
         setPrefChoice(r.data.preference ?? "");
         setPrefNote(r.data.preference_note ?? "");
         setStatus("ok");
@@ -139,13 +160,28 @@ export function DryRunSessionView() {
 
   const roster: BlueprintAgent[] = blueprint?.agents ?? [];
   const llmConfigured = blueprint ? blueprint.llmConfigured : true;
+  const localeOptions = dryRunLocaleOptions();
 
   const runCount = session?.runCount ?? 0;
   const executed = session !== null && session.base_output !== null;
-  const buffer = { system: bufferSystem, agentKey: bufferAgentKey };
+  const showTemplateEditor = session !== null && (session.base_template !== null || session.override_template !== null);
+  const buffer = {
+    system: bufferSystem,
+    agentKey: bufferAgentKey,
+    template: showTemplateEditor ? bufferTemplate : undefined,
+  };
   const dirty = session !== null && isDirty(buffer, session);
   const bufferOverrideSystem = session ? effectiveOverrideSystem(bufferSystem, session.base_system) : null;
-  const bufferHasOverride = bufferOverrideSystem !== null || bufferAgentKey !== "";
+  const bufferOverrideTemplate = session ? effectiveOverrideTemplate(bufferTemplate, session.base_template) : null;
+  const bufferHasOverride = bufferOverrideSystem !== null || bufferAgentKey !== "" || bufferOverrideTemplate !== null;
+  const savedHangulWarning = (session?.overrideWarnings?.length ?? 0) > 0;
+  const bufferHangulWarning =
+    session !== null &&
+    ((bufferOverrideSystem !== null && hasHangulOverride(bufferSystem)) ||
+      (bufferOverrideTemplate !== null && hasHangulOverride(bufferTemplate)));
+  const showHangulWarning = savedHangulWarning || bufferHangulWarning;
+  const localePairIssue = compareOn ? comparePairError(localeA, localeB) : null;
+  const exportBlockedReason = savedHangulWarning ? t("hangulExportBlocked") : undefined;
   const latestRun: DryRunRunSnapshot | null = useMemo(
     () => (session && session.runs.length > 0 ? session.runs.reduce((a, b) => (b.index > a.index ? b : a)) : null),
     [session],
@@ -174,9 +210,14 @@ export function DryRunSessionView() {
     setBusyRun(true);
     setRunError(null);
     try {
+      const payload: { user?: string; outputLocale: string; compareLocales: [string, string] | null } = {
+        outputLocale: localeA,
+        compareLocales: compareOn ? [localeA, localeB] : null,
+      };
+      if (user.trim()) payload.user = user.trim();
       const r = await api.post<DryRunExecutePayload>(
         `/api/flows/dry-run/sessions/${encodeURIComponent(target.id)}/execute`,
-        user.trim() ? { user: user.trim() } : {},
+        payload,
       );
       setSession(r.data.session);
       syncBuffer(r.data.session);
@@ -195,10 +236,20 @@ export function DryRunSessionView() {
       await executeOn(session, sampleUser);
       return;
     }
-    const body: { promptKey: string; overrideSystem?: string; overrideAgentKey?: string } = {
+    const body: {
+      promptKey: string;
+      overrideSystem?: string;
+      overrideTemplate?: string;
+      overrideAgentKey?: string;
+      outputLocale: string;
+      compareLocales: [string, string] | null;
+    } = {
       promptKey: session.prompt_key,
+      outputLocale: localeA,
+      compareLocales: compareOn ? [localeA, localeB] : null,
     };
     if (bufferOverrideSystem !== null) body.overrideSystem = bufferOverrideSystem.trim();
+    if (bufferOverrideTemplate !== null) body.overrideTemplate = bufferOverrideTemplate.trim();
     if (bufferAgentKey) body.overrideAgentKey = bufferAgentKey;
     setBusyRun(true);
     setRunError(null);
@@ -302,6 +353,11 @@ export function DryRunSessionView() {
   const expiry = expiryChip(session.expires_at);
   const grade = gradeFromPreference(session.preference);
   const editing = session.status === "active";
+  const compareModeActive = session.compare_locale !== null;
+  const baseLegTitle = compareModeActive ? t("compareLegTitle", { p1: session.output_locale }) : t("legBaseTitle");
+  const overrideLegTitle = compareModeActive
+    ? t("compareLegTitle", { p1: session.compare_locale ?? "" })
+    : t("legOverrideTitle");
   const statusChip = (() => {
     const c = sessionStatusChip(session.status);
     return { cls: c.cls, text: c.key ? tr(c.key) : c.label };
@@ -311,17 +367,21 @@ export function DryRunSessionView() {
   const sessionExpired = session.status === "expired";
   const runBlockedReason = !llmConfigured
     ? t("blockedNoLlm")
-    : dirty
-      ? bufferHasOverride
-        ? undefined
-        : t("blockedNoOverride")
-      : sessionExpired
-        ? t("blockedExpired")
-        : session.status === "closed"
-          ? t("blockedClosed")
-          : !bufferHasOverride
-            ? t("blockedNoOverride")
-            : undefined;
+    : localePairIssue === "same"
+      ? t("compareSameLocale")
+      : localePairIssue === "invalid"
+        ? t("compareInvalidLocale")
+        : dirty
+          ? bufferHasOverride || compareOn
+            ? undefined
+            : t("blockedNoOverride")
+          : sessionExpired
+            ? t("blockedExpired")
+            : session.status === "closed"
+              ? t("blockedClosed")
+              : !bufferHasOverride && !compareOn
+                ? t("blockedNoOverride")
+                : undefined;
   const runDisabled = busyRun || runBlockedReason !== undefined;
   const runLabel = busyRun ? t("executing") : dirty ? t("runAsNewCta") : t("executeCta");
   const primary = primaryAction(runCount, dirty);
@@ -357,8 +417,8 @@ export function DryRunSessionView() {
             inline
             label={primary === "run" ? runLabel : busyExport ? t("exporting") : t("exportCta")}
             onClick={primary === "run" ? askRun : () => void exportPackage()}
-            disabled={primary === "run" ? runDisabled : busyExport}
-            disabledReason={primary === "run" ? runBlockedReason : undefined}
+            disabled={primary === "run" ? runDisabled : busyExport || exportBlockedReason !== undefined}
+            disabledReason={primary === "run" ? runBlockedReason : exportBlockedReason}
           />
         </span>
       </div>
@@ -367,6 +427,11 @@ export function DryRunSessionView() {
       <p role="note" className="dry-run-banner">
         {t("proposalOnlyBanner")}
       </p>
+      {showHangulWarning && (
+        <p role="alert" className="dry-run-banner">
+          {t("hangulOverrideWarning")}
+        </p>
+      )}
 
       {/* Session info — collapsed by default. */}
       <details className="dry-run-info market-section">
@@ -401,6 +466,12 @@ export function DryRunSessionView() {
           </MetaRow>
           <MetaRow label={t("promptWord")}>
             <code className="dd-item-id">{session.prompt_key}</code>
+          </MetaRow>
+          <MetaRow label={t("outputLocaleLabel")}>
+            <code className="dd-item-id">
+              {session.output_locale}
+              {session.compare_locale ? ` vs ${session.compare_locale}` : ""}
+            </code>
           </MetaRow>
           <MetaRow label={t("labelBaseAgent")}>
             <code className="dd-item-id">{session.base_agent_key}</code>
@@ -480,6 +551,27 @@ export function DryRunSessionView() {
               )}
               <span>{t("diffNote")}</span>
             </p>
+            {showTemplateEditor && (
+              <div className="mb-2">
+                <label className="text-[length:var(--fs-caption)] block mb-1">
+                  <span className="block mb-1">{t("templateLabel")}</span>
+                  <textarea
+                    className="sizing-new-input w-full"
+                    rows={5}
+                    style={{ display: "block", lineHeight: 1.5, fontSize: "var(--fs-body)" }}
+                    value={bufferTemplate}
+                    onChange={(e) => setBufferTemplate(e.target.value)}
+                    aria-describedby="dry-run-template-note"
+                  />
+                </label>
+                <p
+                  id="dry-run-template-note"
+                  className="mt-1 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+                >
+                  {t("templateDiffNote")}
+                </p>
+              </div>
+            )}
             <div className="mb-2">
               <SuggestionTrigger state={suggestion} />
             </div>
@@ -558,6 +650,18 @@ export function DryRunSessionView() {
             <span className="tabular-nums">{tr(estimate.noteKey, estimate.noteParams)}</span>
           </p>
         </div>
+        <LocaleCompareControls
+          compareOn={compareOn}
+          localeA={localeA}
+          localeB={localeB}
+          options={localeOptions}
+          onToggle={(on) => {
+            setCompareOn(on);
+            if (on && comparePairError(localeA, localeB) !== null) setLocaleB(comparePartnerFor(localeA));
+          }}
+          onChangeA={setLocaleA}
+          onChangeB={setLocaleB}
+        />
         <div className="mt-2 text-[length:var(--fs-caption)]">
           <div className="flex flex-wrap items-center gap-2">
             <span
@@ -635,13 +739,13 @@ export function DryRunSessionView() {
           <>
             <div className="dry-run-ab-grid">
               <div className="sizing-grade-card">
-                <div className="text-[length:var(--fs-caption)] font-semibold">{t("legBaseTitle")}</div>
+                <div className="text-[length:var(--fs-caption)] font-semibold">{baseLegTitle}</div>
                 <p className="mt-1 mb-0 text-[length:var(--fs-body)] text-[color:var(--muted-fg)]">
                   {t("legBaseEmpty")}
                 </p>
               </div>
               <div className="sizing-grade-card">
-                <div className="text-[length:var(--fs-caption)] font-semibold">{t("legOverrideTitle")}</div>
+                <div className="text-[length:var(--fs-caption)] font-semibold">{overrideLegTitle}</div>
                 <p className="mt-1 mb-0 text-[length:var(--fs-body)] text-[color:var(--muted-fg)]">
                   {t("legOverrideEmpty")}
                 </p>
@@ -652,7 +756,7 @@ export function DryRunSessionView() {
         ) : (
           <div className="dry-run-ab-grid">
             <LegCard
-              title={t("legBaseTitle")}
+              title={baseLegTitle}
               text={session.base_output ?? ""}
               source={session.base_output_source}
               costUsd={latestRun?.baseCostUsd ?? null}
@@ -666,7 +770,7 @@ export function DryRunSessionView() {
               }
             />
             <LegCard
-              title={t("legOverrideTitle")}
+              title={overrideLegTitle}
               text={session.override_output ?? ""}
               source={session.override_output_source}
               costUsd={latestRun?.overrideCostUsd ?? null}

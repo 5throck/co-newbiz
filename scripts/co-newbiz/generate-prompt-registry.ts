@@ -1,8 +1,13 @@
 #!/usr/bin/env bun
 /**
- * @version 3.0.0
+ * @version 3.1.0
  *
  * Changelog:
+ *   3.1.0 (2026-12-16, ADR-0230 / design 2026-12-16-llm-output-locale §10) —
+ *     the 5-section skeleton, closed-heading and Hangul machine-bar checks move
+ *     to the shared app/web-next/lib/prompt-machine-bar.ts module so the Flow
+ *     Console runs the exact same bar over a pm.flow_suggest improvedSystem; no
+ *     registry output or validation behavior changes.
  *   3.0.0 (2026-12-16, ADR-0230 / design 2026-12-16-llm-output-locale §5) —
  *     prompt registry v3: entry kinds (prompt / user_template / fragment),
  *     params declarations, localePolicy (request | fixed:<code> |
@@ -68,6 +73,13 @@ import {
   type TemplateFragmentLike,
   validateTemplateEntry,
 } from "../../app/web-next/lib/prompt-template.ts";
+import {
+  GATE_UNLINKED,
+  HANGUL_RE,
+  LAST_MARKER,
+  SECTION_MARKERS,
+  promptMachineBarViolations,
+} from "../../app/web-next/lib/prompt-machine-bar.ts";
 
 export type { PromptParamDecl };
 
@@ -100,25 +112,8 @@ const OUT = join(import.meta.dir, "..", "..", "app", "web-next", "lib", "prompts
 
 // ── D3 machine bar ───────────────────────────────────────────────────────────
 
-/** Skeleton section markers, in the exact mandated order (design §13.2 — the
- * 5-section skeleton; "# Role" is removed per DEC-20261025-05). */
-const SECTION_MARKERS = [
-  "# Evidence boundary",
-  "# Task",
-  "# Output contract",
-  "# Language",
-  "# Proposal-only disclaimer",
-] as const;
-const LAST_MARKER = SECTION_MARKERS[SECTION_MARKERS.length - 1];
-
-/** (e) Closed heading vocabulary — the ONLY legal /^#\s+\S/ heading lines.
- * Anything else (a reintroduced "# Role", a rogue "# Persona") dies as an
- * undeclared section marker (design addendum §13.6). */
-const HEADING_VOCAB: ReadonlySet<string> = new Set<string>(SECTION_MARKERS);
-
-/** Gate-unlinked prompts — the ONLY set that may omit the disclaimer
- * (design §5.1: internal classification with no gate linkage). */
-const GATE_UNLINKED = new Set<string>(["pm.query_classify", "s1.ksic_classify"]);
+// Skeleton markers, closed heading vocabulary and gate-unlinked set live in the
+// shared prompt-machine-bar module so the console runs the same bar (§10).
 
 /** A-3 Tier A — declared prose/narrative-output keys. Single source of the
  * enumeration (design Addendum §A-2): each member's # Output contract MUST
@@ -184,7 +179,6 @@ const JSON_OUTPUT = new Set<string>([
   "committee.minutes_turns",
 ]);
 
-const HANGUL_RE = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/;
 const LOCALE_POLICY_FIXED_RE = /^fixed:[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*$/;
 const LANGUAGE_DIRECTIVE_INCLUDE = "{{> _shared.language_directive}}";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -436,43 +430,12 @@ export function validatePromptEntries(prompts: PromptEntry[], opts: ValidateProm
     }
     const system = p.system;
 
-    // (a) required markers, present exactly once and in skeleton order.
-    for (const marker of SECTION_MARKERS) {
-      if (system.indexOf(marker) !== system.lastIndexOf(marker)) {
-        throw new Error(`prompt-registry: '${p.key}' has section marker '${marker}' more than once.`);
-      }
-    }
-    const missing = SECTION_MARKERS.filter((m) => !system.includes(m));
-    const requiredMissing = missing.filter((m) => !(m === LAST_MARKER && GATE_UNLINKED.has(p.key)));
-    if (requiredMissing.length > 0) {
-      throw new Error(
-        `prompt-registry: '${p.key}' is missing required section marker(s): ${requiredMissing.join(", ")}.`,
-      );
-    }
-    if (missing.includes(LAST_MARKER) && GATE_UNLINKED.has(p.key) === false) {
-      throw new Error(`prompt-registry: '${p.key}' omits '${LAST_MARKER}' but is not in the gate-unlinked set.`);
-    }
-    const positions = SECTION_MARKERS.filter((m) => system.includes(m)).map((m) => ({
-      marker: m,
-      at: system.indexOf(m),
-    }));
-    for (let i = 1; i < positions.length; i++) {
-      if (positions[i].at <= positions[i - 1].at) {
-        throw new Error(
-          `prompt-registry: '${p.key}' section markers are out of skeleton order at '${positions[i].marker}'.`,
-        );
-      }
-    }
-
-    // (e) closed heading vocabulary — the skeleton's heading set is closed.
-    for (const rawLine of system.split("\n")) {
-      if (!/^#\s+\S/.test(rawLine)) continue;
-      const heading = rawLine.trim();
-      if (!HEADING_VOCAB.has(heading)) {
-        throw new Error(
-          `prompt-registry: '${p.key}' has an undeclared section marker: "${heading}" (closed heading vocabulary — design addendum §13.6).`,
-        );
-      }
+    // (a)+(e) 5-section skeleton, order and closed heading vocabulary — shared bar.
+    const structural = promptMachineBarViolations(system, { gateUnlinked: GATE_UNLINKED.has(p.key) }).filter(
+      (v) => v.code !== "hangul",
+    );
+    if (structural.length > 0) {
+      throw new Error(`prompt-registry: '${p.key}' ${structural[0].message}`);
     }
 
     const slices = sliceSections(system);

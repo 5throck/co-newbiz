@@ -1294,6 +1294,9 @@ model dry_run_session {
   created_at             String
   expires_at             String
   finished_at            String?
+  output_locale          String  @default("ko")
+  override_template      String?
+  compare_locale         String?
 
   @@index([expires_at], map: "idx_dry_run_session_expires")
   @@index([created_by, created_at(sort: Desc)], map: "idx_dry_run_session_created_by")

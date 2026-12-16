@@ -9,7 +9,14 @@
 import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
-import { createDryRunSession, listDryRunSessions, purgeExpiredDryRunSessions } from "../../../../../lib/dry-run.ts";
+import { isLocale } from "../../../../../i18n/config.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import {
+  createDryRunSession,
+  defaultCompareLocales,
+  listDryRunSessions,
+  purgeExpiredDryRunSessions,
+} from "../../../../../lib/dry-run.ts";
 import { badRequest, ok, unprocessable } from "../../../../../lib/envelope.ts";
 import { route } from "../../../../../lib/route.ts";
 
@@ -36,19 +43,56 @@ export const POST = route(async (request: Request) => {
   const body = (await request.json().catch(() => null)) as {
     promptKey?: string;
     overrideSystem?: string | null;
+    overrideTemplate?: string | null;
     overrideAgentKey?: string | null;
+    outputLocale?: string | null;
+    locale?: string | null;
+    compareLocales?: unknown;
+    compare?: boolean;
+    compareLocale?: string | null;
   } | null;
   if (!body?.promptKey || typeof body.promptKey !== "string") {
     return badRequest("invalid_request", "promptKey is required.");
   }
+  for (const field of ["overrideSystem", "overrideTemplate", "overrideAgentKey", "compareLocale"] as const) {
+    if (body[field] !== undefined && body[field] !== null && typeof body[field] !== "string") {
+      return badRequest("invalid_request", `${field} must be a string.`);
+    }
+  }
+  const explicitLocale = body.outputLocale ?? body.locale ?? null;
+  if (explicitLocale !== null && typeof explicitLocale !== "string") {
+    return badRequest("invalid_locale", "outputLocale must be a locale code.");
+  }
+  if (explicitLocale !== null && !isLocale(explicitLocale)) {
+    return badRequest(
+      "invalid_locale",
+      `outputLocale '${explicitLocale}' is not a supported active or preview locale.`,
+    );
+  }
+  const viewerLocale =
+    explicitLocale !== null ? explicitLocale : await resolveRequestLocale(request, auth.auth, { explicit: null });
+  let compareLocales: unknown;
+  if (body.compareLocales !== undefined) compareLocales = body.compareLocales;
+  else if (body.compare === true) compareLocales = defaultCompareLocales();
+  else if (body.compare === false) compareLocales = null;
   const r = createDryRunSession({
     promptKey: body.promptKey,
     overrideSystem: typeof body.overrideSystem === "string" ? body.overrideSystem : null,
+    overrideTemplate: typeof body.overrideTemplate === "string" ? body.overrideTemplate : null,
     overrideAgentKey: typeof body.overrideAgentKey === "string" ? body.overrideAgentKey : null,
+    outputLocale: viewerLocale,
+    compareLocales,
+    compareLocale: typeof body.compareLocale === "string" ? body.compareLocale : null,
     createdBy: auth.auth.userId,
   });
   if (!r.ok) {
-    const status = r.code === "unknown_prompt" || r.code === "unknown_agent" ? 400 : 422;
+    const status =
+      r.code === "unknown_prompt" ||
+      r.code === "unknown_agent" ||
+      r.code === "invalid_locale" ||
+      r.code === "invalid_locale_pair"
+        ? 400
+        : 422;
     return (status === 400 ? badRequest : unprocessable)(r.code, r.reason);
   }
   appendAudit(getDb(), {

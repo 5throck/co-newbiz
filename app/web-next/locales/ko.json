@@ -4011,7 +4011,11 @@
       "waiver_reason_required": "비어 있지 않은 waiver 사유가 필요합니다.",
       "PIN_ANCHOR_MISMATCH": "고정 유지 모드에서는 앵커를 바꿀 수 없습니다 (고정을 해제하려면 사유와 함께 unpin 모드를 사용하세요).",
       "s1_stale_ack_required": "S1 기준선이 최신 완료 버전과 다르고 주요 수치가 변경되었습니다. 사유를 입력해 명시적으로 확인해야 게이트 판정을 기록할 수 있습니다.",
-      "entry_market_derivation_stale": "S1 기준선 변경 이후 진입시장 도출이 재확인되지 않았습니다. 진입시장 도출을 다시 확인하기 전에는 새 사업성 케이스를 만들 수 없습니다."
+      "entry_market_derivation_stale": "S1 기준선 변경 이후 진입시장 도출이 재확인되지 않았습니다. 진입시장 도출을 다시 확인하기 전에는 새 사업성 케이스를 만들 수 없습니다.",
+      "invalid_locale": "지원하지 않는 로케일입니다.",
+      "invalid_locale_pair": "비교할 두 로케일이 올바르지 않습니다 — 서로 다른 지원 로케일 두 개를 지정하세요.",
+      "empty_override_template": "템플릿 오버라이드는 비어 있을 수 없습니다.",
+      "hangul_override_blocked": "한글 오버라이드는 저장소에 반영할 수 없습니다 — 오버라이드에서 한글을 제거하세요."
     },
     "notFound": {
       "title": "페이지를 찾을 수 없습니다",
@@ -9477,7 +9481,22 @@
         "colAgent": "에이전트",
         "colPromptHash": "프롬프트 해시",
         "colSnapshot": "현재 저장본",
-        "currentMarker": "현재와 같음"
+        "currentMarker": "현재와 같음",
+        "templateLabel": "사용자 템플릿 (직접 지정)",
+        "templateDiffNote": "기본 템플릿과 다르게 편집하면 이 세션의 사용자 메시지 템플릿을 대체합니다.",
+        "outputLocaleLabel": "출력 로케일",
+        "compareToggle": "로케일 비교 (두 로케일 동시 실행)",
+        "compareLocaleALabel": "로케일 A",
+        "compareLocaleBLabel": "로케일 B",
+        "compareHint": "비교 모드는 같은 프롬프트와 입력을 두 로케일로 각각 실행해 나란히 보여 줍니다.",
+        "compareSameLocale": "비교할 두 로케일은 서로 달라야 합니다.",
+        "compareInvalidLocale": "지원하지 않는 로케일입니다.",
+        "compareLegTitle": "{p1} 출력",
+        "hangulOverrideWarning": "오버라이드에 한글이 포함되어 있습니다 — 시험 실행은 허용되지만 제안 패키지 내보내기(저장소 반영)는 차단됩니다.",
+        "hangulExportBlocked": "한글 오버라이드는 저장소에 반영할 수 없습니다 — 오버라이드에서 한글을 제거하세요.",
+        "proposalNotApplicableChip": "적용 불가",
+        "proposalViolationsHeading": "기계 기준 위반",
+        "proposalNotApplicableNote": "기계 기준을 통과하지 못한 제안은 편집기에 적용할 수 없습니다 — 위반 항목을 고친 뒤 다시 제안받으세요."
       },
       "blueprint": {
         "sessionCreatedToast": "시험 실행 세션이 생성되었습니다 — 직접 지정 편집 후 비용 확인을 거쳐 실행하세요.",
