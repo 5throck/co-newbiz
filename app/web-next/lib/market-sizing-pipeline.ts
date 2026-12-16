@@ -287,7 +287,15 @@ import { promptAgent, renderPrompt, type PromptKey, type TemplateKey } from "./p
 import { KO_DATA } from "./ko-data-values.ts";
 import { scheduledOutputLocale } from "./output-locale.ts";
 import { refreshAutoSizingLinks } from "./sizing-auto-link.ts";
-import { encodeProseRef, legacyKoText, prose, type ProseRef, type ProseValue } from "./localization/prose.ts";
+import {
+  encodeProseRef,
+  legacyKoText,
+  prose,
+  type ProseParams,
+  type ProseRef,
+  type ProseValue,
+} from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
 import { insertLocalizedSourceRows } from "./localization/source-writes.ts";
 import { enqueueEagerLocalizationJobs } from "./localization/enqueue.ts";
 
@@ -470,8 +478,7 @@ export function recoverQueuePass(
     });
     healed.push(row.id);
     if (row.after_analysis_id) releaseQueueNext(db, row.id);
-    else
-      cancelPendingDependents(db, row.id, "선행 분석 장기 실행으로 취소 — 선행 산업 재분석 완료 후 다시 선택하세요.");
+    else cancelPendingDependents(db, row.id, s1ErrorText("queue.legacy_long_run"));
   }
   const roots = db
     .query(
@@ -534,18 +541,27 @@ export class SizingStepCallFailure extends Error {
   }
 }
 
+function s1ErrorText(key: string, locale?: string, params?: ProseParams): string {
+  return translateProseRef(prose(`payload.s1.error.${key}`, params ?? {}), locale);
+}
+
+function localizedStepLabel(stepNo: number, locale?: string): string {
+  const title = translateProseRef(prose(`payload.s1.step_title_${stepNo}`), locale);
+  return s1ErrorText("step.label", locale, { stepNo, title });
+}
+
 /** 실패 기록 문형 (design §3.4·§3.6 표) — 단계 번호·단계명이 괄호로 실린다. */
-function stepCallFailureMessage(failure: LlmCallFailure, stepNo: number): string {
-  const stepLabel = `${stepNo}단계(${PIPELINE_STEPS.find((s) => s.no === stepNo)?.title ?? ""})`;
+function stepCallFailureMessage(failure: LlmCallFailure, stepNo: number, locale?: string): string {
+  const stepLabel = localizedStepLabel(stepNo, locale);
   switch (failure.kind) {
     case "unparseable":
-      return `LLM 호출 실패 — ${stepLabel}: 응답을 JSON으로 해석하지 못했습니다. 이번 실행의 결과는 저장되지 않았습니다. 재분석으로 다시 시도하세요.`;
+      return s1ErrorText("step.unparseable", locale, { stepLabel });
     case "provider_error":
-      return `LLM 호출 실패 — ${stepLabel}: ${failure.reason}. 이번 실행의 결과는 저장되지 않았습니다. 재분석으로 다시 시도하세요.`;
+      return s1ErrorText("step.provider_error", locale, { stepLabel, reason: failure.reason });
     case "not_configured":
-      return `LLM 미설정 — ${stepLabel}에 LLM이 필요합니다. CO_NEWBIZ_LLM_PROVIDER·API_KEY·MODEL을 설정한 뒤 재분석하세요.`;
+      return s1ErrorText("step.not_configured", locale, { stepLabel });
     case "misconfigured":
-      return `LLM 설정 불완전 — ${failure.reason}. (${stepLabel})`;
+      return s1ErrorText("step.misconfigured", locale, { reason: failure.reason, stepLabel });
   }
 }
 
@@ -827,29 +843,31 @@ export class DataSourceRequiredFailure extends Error {
 }
 
 /** 사용 불가 사유의 사람이 읽는 짧은 조각 — 재시도·요약 문구가 같은 말을 쓴다. */
-function allocationReasonLabel(reason: AllocationUnusable): string {
+function allocationReasonLabel(reason: AllocationUnusable, locale?: string): string {
   switch (reason.code) {
     case "no_regions":
-      return "권역 배열이 없거나 비어 있음";
+      return s1ErrorText("allocation.reason.no_regions", locale);
     case "region_absent":
-      return `${reason.region} 권역 누락`;
+      return s1ErrorText("allocation.reason.region_absent", locale, { region: reason.region ?? "" });
     case "weight_invalid":
-      return `${reason.region} 가중치 없음·무효`;
+      return s1ErrorText("allocation.reason.weight_invalid", locale, { region: reason.region ?? "" });
     case "mix_invalid":
-      return reason.segment ? `${reason.region} 믹스의 ${reason.segment} 없음·무효` : `${reason.region} 믹스 누락`;
+      return reason.segment
+        ? s1ErrorText("allocation.reason.mix_invalid_segment", locale, {
+            region: reason.region ?? "",
+            segment: reason.segment ?? "",
+          })
+        : s1ErrorText("allocation.reason.mix_invalid_region", locale, { region: reason.region ?? "" });
     case "mix_zero_sum":
-      return `${reason.region} 믹스 합계 0(분포 아님)`;
+      return s1ErrorText("allocation.reason.mix_zero_sum", locale, { region: reason.region ?? "" });
   }
 }
 
 /** 실패 기록 문형 — 단계 번호·단계명과 사용 불가 사유, 재시도 여부가 실린다. */
-function allocationUnusableMessage(reason: AllocationUnusable, retried: boolean): string {
-  const stepLabel = `3단계(${PIPELINE_STEPS[2].title})`;
-  return (
-    `LLM 응답을 권역 배분으로 사용할 수 없습니다 — ${stepLabel}: ${allocationReasonLabel(reason)}. ` +
-    (retried ? "1회 재시도한 응답도 같은 이유로 사용할 수 없어 " : "") +
-    "권역 가중치·믹스를 균등값으로 채우지 않고 분석을 완료하지 못했습니다. 이번 실행의 결과는 저장되지 않았습니다. 재분석으로 다시 시도하세요."
-  );
+function allocationUnusableMessage(reason: AllocationUnusable, retried: boolean, locale?: string): string {
+  const stepLabel = localizedStepLabel(3, locale);
+  const reasonLabel = allocationReasonLabel(reason, locale);
+  return s1ErrorText(retried ? "allocation.retried" : "allocation.first", locale, { stepLabel, reasonLabel });
 }
 
 /** Ask the LLM for a JSON object; a non-null `failure` carries the classified cause (결정 2). */
@@ -1031,9 +1049,9 @@ export async function classifyIndustryKsic(
 // 실행을 멈추므로, 여기 도달한 가중치는 전부 응답에서 온 유효한 값(≥ 0, 유한)이고
 // 합계만 0일 수 있다(전 권역 명시적 0 = "시장이 없다"는 응답). 그 경우가 남은
 // 유일한 구조 붕괴다.
-export function assertUsableWeights(rawWeightSum: number): void {
+export function assertUsableWeights(rawWeightSum: number, locale?: string): void {
   if (rawWeightSum > 0) return;
-  throw new Error("기준선 구조가 모두 0 가중치로 해석되어 분석을 완료하지 못했습니다 — 재분석으로 재시도하세요");
+  throw new Error(s1ErrorText("assert_weights_zero", locale));
 }
 
 // 기준선 셀의 최종 앵커 정합(두 패스)은 설계 §5.1 추출로
@@ -3077,7 +3095,11 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         detail: `legacy incomplete reference missing: ${missingFields.join(", ")}`,
       });
       const legacyError = new Error(
-        `출처 고정 차단(${LEGACY_REFERENCE_FAILURE_CODE}) — 사람이 기록한 활성 외부 참조(${ref.source_label})에 기준 연도·기준 규모·시장 범위가 없어 재분석할 수 없습니다(누락: ${missingFields.join(", ")}). 기준값을 추정해 채우지 않으며, 레거시 참조를 폐기한 뒤 재분석하세요.`,
+        s1ErrorText("reference.legacy_incomplete", outputLocale, {
+          code: LEGACY_REFERENCE_FAILURE_CODE,
+          label: ref.source_label,
+          missing: missingFields.join(", "),
+        }),
       );
       recordFailure(legacyError);
       throw legacyError;
@@ -3226,8 +3248,9 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       throw new SizingStepCallFailure(
         failure?.kind ?? "unparseable",
         stepCallFailureMessage(
-          failure ?? { kind: "unparseable", reason: "응답을 JSON으로 해석하지 못했습니다" },
+          failure ?? { kind: "unparseable", reason: "unparseable response" },
           currentStepNo,
+          outputLocale,
         ),
       );
     }
@@ -3262,12 +3285,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     // was already cancelled by the rerun route at start).
     if (!startedProtectedRerun) {
       if (analysis.after_analysis_id) releaseQueueNext(db, analysis.id);
-      else
-        cancelPendingDependents(
-          db,
-          analysis.id,
-          "선행 분석 실패로 시작 취소 — 선행 산업 재분석 완료 후 다시 선택하세요.",
-        );
+      else cancelPendingDependents(db, analysis.id, s1ErrorText("queue.prereq_failed", outputLocale));
     }
     throw err;
   }
@@ -3279,12 +3297,12 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     // 그 사실을 함께 적는다. 기존 완료 버전이 있으면(보호 모드) status는 그대로다.
     if (!llmConfiguredAtStart) {
       const cfgFailure = classifyLlmConfigFailure();
-      const stepLabel = `1단계(${PIPELINE_STEPS[0].title})`;
-      const ksicNote = analysis.ksic_code ? "" : " KSIC 코드가 미지정이라 KSIC 자동 분류도 LLM을 필요로 합니다.";
+      const stepLabel = localizedStepLabel(1, outputLocale);
+      const ksicNote = analysis.ksic_code ? "" : s1ErrorText("step.ksic_note", outputLocale);
       const message =
         cfgFailure.kind === "misconfigured"
-          ? `LLM 설정 불완전 — ${cfgFailure.reason}. (${stepLabel})`
-          : `LLM 미설정 — ${stepLabel}에 LLM이 필요합니다. CO_NEWBIZ_LLM_PROVIDER·API_KEY·MODEL을 설정한 뒤 재분석하세요.${ksicNote}`;
+          ? s1ErrorText("step.misconfigured", outputLocale, { reason: cfgFailure.reason, stepLabel })
+          : `${s1ErrorText("step.not_configured", outputLocale, { stepLabel })}${ksicNote}`;
       throw new SizingStepCallFailure(cfgFailure.kind, message);
     }
 
@@ -4925,7 +4943,11 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           candidates: selection.skipped,
         });
         throw new Error(
-          `출처 고정 차단(${conflict.code}) — 사람이 기록한 활성 외부 참조(${conflict.label})가 이 분석의 primary로 부적합합니다: ${conflict.detail}. 참조를 보완·폐기하거나 귀속된 waiver를 기록하세요.`,
+          s1ErrorText("reference.conflict", outputLocale, {
+            code: conflict.code,
+            label: conflict.label,
+            detail: conflict.detail,
+          }),
         );
       }
       appliedWaivers.push({ ...uniformWaiverOf(refWaiver), scope: "reference_conflict" });
@@ -5394,7 +5416,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           await askJsonTracked(industry, "s1.sizing_ask_json.base_allocation", baseAllocationParams),
         );
       if (!allocation.ok)
-        throw new SizingAllocationUnusable(allocationUnusableMessage(allocation, firstUnusable !== null));
+        throw new SizingAllocationUnusable(allocationUnusableMessage(allocation, firstUnusable !== null, outputLocale));
       // Adopted region source weights replace the LLM's numeric proposal (R-6).
       if (regionSelection.found) {
         for (const r of allocation.regions) r.weight = round3((regionSelection.weightByCode[r.code] ?? 0) * 100);
@@ -5425,7 +5447,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           };
         });
         const rawWeightSum = built.reduce((a, r) => a + r.weight, 0);
-        assertUsableWeights(rawWeightSum);
+        assertUsableWeights(rawWeightSum, outputLocale);
         const structure = deriveStructure(
           built,
           segs.map((s) => s.code),
@@ -7078,7 +7100,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           .join("\n");
         const qualityWarning =
           externalReference.captured_from !== "user"
-            ? `\n참조 품질 주의: 기준 참조는 파이프라인이 입수한 것입니다(${externalReference.captured_from}) — 사람이 기록한 참조가 아니므로 제외 결정 전 참조 자체를 먼저 재검토하세요.`
+            ? `\n${s1ErrorText("exclusion.quality_warning", outputLocale, { capturedFrom: externalReference.captured_from })}`
             : "";
         const rationaleHead =
           arm === "worsening"

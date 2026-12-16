@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 /**
  * llm-suites.ts — opt-in LLM eval suites (review-ai2, stage-reco, committee,
  * dd-tailor, business-case) for Wave B-2.
@@ -17,7 +17,8 @@ import type { GateArtifact } from "../../app/web-next/lib/review/gate-artifacts.
 import { runOpportunityEvaluationChain } from "../../app/web-next/lib/agent-chains.ts";
 import { parsePositionMeta } from "../../app/web-next/lib/committee-llm.ts";
 import { parseDrafts } from "../../app/web-next/lib/llm-executors.ts";
-import { computeTemplateHash, promptSystem, systemMessage } from "../../app/web-next/lib/prompts.ts";
+import { computeTemplateHash, renderPrompt } from "../../app/web-next/lib/prompts.ts";
+import { defaultLocale } from "../../app/web-next/i18n/config.ts";
 import { PROMPTS } from "../../app/web-next/lib/prompts.generated.ts";
 import {
   completeDetailed,
@@ -126,9 +127,11 @@ export function promptHashes(): Record<string, string> {
   const reviewer = buildAi2ndMessages(reviewArtifact("hash", {}), "pm", "functional", "technical")[0].content;
   return {
     "review-ai2": sha256(reviewer),
-    committee: sha256(promptSystem("committee.position")),
-    "dd-tailor": sha256(promptSystem("s9.dd_tailor")),
-    "business-case": sha256(promptSystem("s8.business_case_prose")),
+    committee: sha256(renderPrompt("committee.position", { outputLocale: defaultLocale }).messages[0].content),
+    "dd-tailor": sha256(renderPrompt("s9.dd_tailor", { outputLocale: defaultLocale }).messages[0].content),
+    "business-case": sha256(
+      renderPrompt("s8.business_case_prose", { outputLocale: defaultLocale }).messages[0].content,
+    ),
     "stage-reco": stageRecoPromptHash(),
   };
 }
@@ -359,7 +362,10 @@ export async function runCommitteeSuite(set: GoldenSet, llm: EvalLlm): Promise<S
     const agentKey = "risk-officer";
     const prompt = `Deal: ${caseName(lc)}\nFacts (public, pre-decision): ${JSON.stringify(factsOf(lc)).slice(0, 1500)}\nGive your position.`;
     const r = await llm.completeDetailed(
-      [systemMessage("committee.position"), { role: "user", content: `당신은 ${agentKey} 입니다.\n\n${prompt}` }],
+      [
+        renderPrompt("committee.position", { outputLocale: defaultLocale }).messages[0],
+        { role: "user", content: `당신은 ${agentKey} 입니다.\n\n${prompt}` },
+      ],
       {
         temperature: 0,
         maxTokens: 900,
@@ -410,7 +416,7 @@ export async function runDdTailorSuite(set: GoldenSet, llm: EvalLlm): Promise<Su
     n++;
     const r = await llm.completeDetailed(
       [
-        systemMessage("s9.dd_tailor"),
+        renderPrompt("s9.dd_tailor", { outputLocale: defaultLocale }).messages[0],
         {
           role: "user",
           content: `도메인: legal\n산업: ${String(factsOf(lc).relevant_market ?? caseName(lc))}\n프로젝트: ${lc.case.case_id}`,
@@ -465,7 +471,7 @@ export async function runBusinessCaseSuite(set: GoldenSet, llm: EvalLlm): Promis
       .join("\n");
     const r = await llm.completeDetailed(
       [
-        systemMessage("s8.business_case_prose"),
+        renderPrompt("s8.business_case_prose", { outputLocale: defaultLocale }).messages[0],
         { role: "user", content: `단계/역할: valuation-agent\n시나리오: base\n\n[확정 수치 블록]\n${block}` },
       ],
       {

@@ -12595,7 +12595,52 @@
       },
       "band_override": {
         "default_reason": "LLM-proposed wider band"
-      }
+      },
+      "search_assist": {
+        "prefill_note": "Not saved automatically — only values confirmed by a verbatim quote were filled in. A person checks before saving."
+      },
+      "error": {
+        "step": {
+          "label": "Step {stepNo} ({title})",
+          "unparseable": "LLM call failed — {stepLabel}: the response could not be parsed as JSON. The results of this run were not saved. Run the analysis again to retry.",
+          "provider_error": "LLM call failed — {stepLabel}: {reason}. The results of this run were not saved. Run the analysis again to retry.",
+          "not_configured": "LLM not configured — {stepLabel} requires an LLM. Set CO_NEWBIZ_LLM_PROVIDER, API_KEY and MODEL, then run the analysis again.",
+          "misconfigured": "LLM configuration is incomplete — {reason}. ({stepLabel})",
+          "ksic_note": " No KSIC code is set, so KSIC auto-classification also needs an LLM."
+        },
+        "allocation": {
+          "first": "The LLM response could not be used as the region allocation — {stepLabel}: {reasonLabel}. The analysis was not completed rather than filling region weights and mix with equal values. The results of this run were not saved. Run the analysis again to retry.",
+          "retried": "The LLM response could not be used as the region allocation — {stepLabel}: {reasonLabel}. The retried response failed for the same reason, so the analysis was not completed rather than filling region weights and mix with equal values. The results of this run were not saved. Run the analysis again to retry.",
+          "reason": {
+            "no_regions": "region array missing or empty",
+            "region_absent": "region {region} missing",
+            "weight_invalid": "region {region} weight missing or invalid",
+            "mix_invalid_segment": "region {region} mix segment {segment} missing or invalid",
+            "mix_invalid_region": "region {region} mix missing",
+            "mix_zero_sum": "region {region} mix sums to 0 (not a distribution)"
+          }
+        },
+        "assert_weights_zero": "The baseline structure resolved to zero weights across all regions, so the analysis could not be completed — run it again to retry.",
+        "reference": {
+          "legacy_incomplete": "Source pinning blocked ({code}) — the active external reference recorded by a person ({label}) lacks a base year, base size and market scope, so the analysis cannot be rerun (missing: {missing}). Missing values are not estimated; discard the legacy reference and run the analysis again.",
+          "conflict": "Source pinning blocked ({code}) — the active external reference recorded by a person ({label}) is not valid as the primary source of this analysis: {detail}. Update or discard the reference, or record an attributable waiver."
+        },
+        "queue": {
+          "legacy_long_run": "Cancelled because a prerequisite analysis ran long — select it again after the prerequisite industry analysis completes.",
+          "prereq_failed": "Cancelled at start because the prerequisite analysis failed — select it again after the prerequisite industry analysis completes."
+        },
+        "exclusion": {
+          "quality_warning": "Reference quality warning: the base reference was acquired by the pipeline ({capturedFrom}) — it was not recorded by a person, so review the reference itself before deciding on exclusion."
+        }
+      },
+      "step_title_1": "Axis and proxy structure",
+      "step_title_2": "Baseline Market Sizing (Multi-source Cross-estimation)",
+      "step_title_3": "Region and segment allocation",
+      "step_title_4": "Per-cell CAGRs and Scenario Bands",
+      "step_title_5": "Growth-rate Consistency Check (Bottom-up vs Top-down)",
+      "step_title_6": "Cross-validation Against Company Filings",
+      "step_title_7": "Known-limitations List",
+      "step_title_8": "Assumption-registry Registration"
     },
     "agent_chain": {
       "step": {
@@ -13520,6 +13565,24 @@
             }
           }
         }
+      }
+    },
+    "agent_query": {
+      "fallback": "The LLM is not configured — deterministic fallback state. Data relevant to the query is available in the stage outputs on screen (briefs, recommendations, factors). Ask again after enabling agent LLM mode (CO_NEWBIZ_LLM_* settings) to generate an agent answer."
+    },
+    "flows": {
+      "dry_run": {
+        "cost_note": {
+          "measured": "Based on the measured cost of the most recent call for the same agent and purpose (single-call upper-bound estimate) — the actual cost may vary with the model and input length.",
+          "unknown": "No measured cost record is available (first run) — only a conservative estimate at the token cap of {maxTokens} is possible. Confirm before running."
+        },
+        "fallback": "[Deterministic fallback — dry run] The LLM is not configured or the call failed. This text is a template output, not a model output.",
+        "export": {
+          "output_locale_label": "Output locale"
+        }
+      },
+      "runs": {
+        "include_dry_run_note": "Dry runs (is_dry_run=1) are excluded by default — pass includeDryRun=1 to include them."
       }
     }
   }

@@ -44,7 +44,7 @@ describe("committee registry v3 locale policy", () => {
       transitionalAllowlist?: Array<{ key: string }>;
       prompts: Array<Record<string, unknown>>;
     };
-    expect((raw.transitionalAllowlist ?? []).filter((e) => e.key.startsWith("committee."))).toEqual([]);
+    expect(raw.transitionalAllowlist).toBeUndefined();
     for (const key of COMMITTEE_PROMPTS) {
       const entry = PROMPTS[key];
       expect(entry.localePolicy).toBe("request");

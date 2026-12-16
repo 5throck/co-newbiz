@@ -1,8 +1,13 @@
 #!/usr/bin/env bun
 /**
- * @version 3.4.0
+ * @version 3.5.0
  *
  * Changelog:
+ *   3.5.0 (2026-12-17, ADR-0230 / design 2026-12-16-llm-output-locale §5.4,
+ *     §12 row 16) — removes the transitional Hangul allowlist mechanism: the
+ *     registry is now unconditionally English-only (no allowlist field,
+ *     loader, expiry parsing or bypass). Adds review.ai_second to the
+ *     JSON-output machine-bar set. No other validation behavior changes.
  *   3.4.0 (2026-12-17, ADR-0230 / design 2026-12-16-llm-output-locale §5, §12
  *     row 13) — adds `s3.synergy_fa_summary` to the prose-output set and
  *     `s3.capability_holding_check` to the JSON-output machine-bar set. No
@@ -68,9 +73,9 @@
 //       unknown fragment, cycle, boolean-only conditionals),
 //   (g) kind / parent / localePolicy validation; user_template parent must be a
 //       prompt entry,
-//   (h) no Hangul anywhere in system/userTemplate/template/fragment text; a
-//       transitional allowlist {key, reason, expires} lets a legacy entry keep
-//       Hangul until its migration PR and fails once expired,
+//   (h) no Hangul anywhere in system/userTemplate/template/fragment text
+//       (the transitional allowlist was removed in generator 3.5.0; there is
+//       no bypass),
 //   (i) every prompt's # Language section is exactly the
 //       {{> _shared.language_directive}} include plus optional English extras
 //       (or a no-narrative note for localePolicy none),
@@ -78,7 +83,7 @@
 //   (d) PROSE_OUTPUT (A-3 Tier A) members carry an "Explanation style" clause.
 // Advisory (never blocking, ADR-0079/0098 enforcement model): a >25-word
 // sentence heuristic prints warns to stderr and exits 0.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   type PromptParamDecl,
@@ -96,12 +101,6 @@ export type { PromptParamDecl };
 
 export type PromptKind = "prompt" | "user_template" | "fragment";
 export type LocalePolicy = "request" | "search_market" | "none" | `fixed:${string}`;
-
-export interface TransitionalAllowlistEntry {
-  key: string;
-  reason: string;
-  expires: string;
-}
 
 export interface PromptEntry {
   key: string;
@@ -195,29 +194,22 @@ const JSON_OUTPUT = new Set<string>([
   "agent_chain.attractiveness_view",
   "agent_chain.fit_view",
   "agent_chain.synthesis",
+  "review.ai_second",
 ]);
 
 const LOCALE_POLICY_FIXED_RE = /^fixed:(\$outputLocale|[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*)$/;
 const LANGUAGE_DIRECTIVE_INCLUDE = "{{> _shared.language_directive}}";
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface ValidatePromptOptions {
-  transitionalAllowlist?: TransitionalAllowlistEntry[];
   now?: Date;
 }
 
 export interface LoadedPromptDoc {
   prompts: PromptEntry[];
-  transitionalAllowlist?: TransitionalAllowlistEntry[];
 }
 
 function loadDoc(): LoadedPromptDoc {
   return JSON.parse(readFileSync(SRC, "utf-8")) as LoadedPromptDoc;
-}
-
-export function loadTransitionalAllowlist(): TransitionalAllowlistEntry[] {
-  if (!existsSync(SRC)) return [];
-  return loadDoc().transitionalAllowlist ?? [];
 }
 
 interface SectionSlice {
@@ -265,67 +257,13 @@ function isValidLocalePolicy(policy: unknown): policy is LocalePolicy {
   return typeof policy === "string" && LOCALE_POLICY_FIXED_RE.test(policy);
 }
 
-function parseExpiry(expires: string, key: string): number {
-  if (!DATE_RE.test(expires)) {
-    throw new Error(
-      `prompt-registry: transitional allowlist entry '${key}' has malformed expires '${expires}' (expected YYYY-MM-DD).`,
-    );
-  }
-  const endOfDayUtc = Date.parse(`${expires}T23:59:59.999Z`);
-  if (Number.isNaN(endOfDayUtc)) {
-    throw new Error(`prompt-registry: transitional allowlist entry '${key}' has invalid expires '${expires}'.`);
-  }
-  return endOfDayUtc;
-}
-
-function validateAllowlist(
-  allowlist: TransitionalAllowlistEntry[],
-  prompts: PromptEntry[],
-  now: Date,
-): Map<string, TransitionalAllowlistEntry> {
-  const keys = new Set(prompts.map((p) => p.key));
-  const seen = new Set<string>();
-  const allowed = new Map<string, TransitionalAllowlistEntry>();
-  for (const entry of allowlist) {
-    if (!entry || typeof entry.key !== "string" || entry.key.trim() === "") {
-      throw new Error("prompt-registry: transitional allowlist entry is missing key.");
-    }
-    if (seen.has(entry.key)) {
-      throw new Error(`prompt-registry: duplicate transitional allowlist entry '${entry.key}'.`);
-    }
-    seen.add(entry.key);
-    if (!keys.has(entry.key)) {
-      throw new Error(`prompt-registry: transitional allowlist references unknown entry '${entry.key}'.`);
-    }
-    if (typeof entry.reason !== "string" || entry.reason.trim().length < 10) {
-      throw new Error(`prompt-registry: transitional allowlist entry '${entry.key}' needs a reason (>= 10 chars).`);
-    }
-    if (typeof entry.expires !== "string") {
-      throw new Error(`prompt-registry: transitional allowlist entry '${entry.key}' needs an expires date.`);
-    }
-    const expiry = parseExpiry(entry.expires, entry.key);
-    if (now.getTime() > expiry) {
-      throw new Error(
-        `prompt-registry: transitional allowlist entry '${entry.key}' expired on ${entry.expires} — finish the migration and remove the entry.`,
-      );
-    }
-    allowed.set(entry.key, entry);
-  }
-  return allowed;
-}
-
-function assertNoHangul(
-  key: string,
-  texts: Array<{ field: string; text: string }>,
-  allowed: Map<string, TransitionalAllowlistEntry>,
-): void {
-  if (allowed.has(key)) return;
+function assertNoHangul(key: string, texts: Array<{ field: string; text: string }>): void {
   for (const { field, text } of texts) {
     const hit = text.match(HANGUL_RE);
     if (hit) {
       const at = text.indexOf(hit[0]);
       throw new Error(
-        `prompt-registry: '${key}' ${field} contains Hangul (no Hangul anywhere in the prompt registry; only a transitional allowlist entry with a reason and expiry may keep legacy Hangul): "...${text.slice(Math.max(0, at - 30), at + 30)}...".`,
+        `prompt-registry: '${key}' ${field} contains Hangul (no Hangul anywhere in the prompt registry): "...${text.slice(Math.max(0, at - 30), at + 30)}...".`,
       );
     }
   }
@@ -345,9 +283,7 @@ export function validatePromptEntries(prompts: PromptEntry[], opts: ValidateProm
       `prompt-registry: duplicate prompt keys: ${keys.filter((k, i) => keys.indexOf(k) !== i).join(", ")}`,
     );
   }
-  const allowlist = opts.transitionalAllowlist ?? loadTransitionalAllowlist();
-  const now = opts.now ?? new Date();
-  const allowed = validateAllowlist(allowlist, prompts, now);
+  void opts.now;
 
   const byKey = new Map<string, PromptEntry>();
   for (const p of prompts) byKey.set(p.key, p);
@@ -386,7 +322,7 @@ export function validatePromptEntries(prompts: PromptEntry[], opts: ValidateProm
     } catch (e) {
       throw new Error(`prompt-registry: ${e instanceof Error ? e.message : String(e)}`);
     }
-    assertNoHangul(p.key, [{ field: "text", text: p.text as string }], allowed);
+    assertNoHangul(p.key, [{ field: "text", text: p.text as string }]);
   }
 
   for (const p of prompts) {
@@ -426,14 +362,10 @@ export function validatePromptEntries(prompts: PromptEntry[], opts: ValidateProm
       } catch (e) {
         throw new Error(`prompt-registry: ${e instanceof Error ? e.message : String(e)}`);
       }
-      assertNoHangul(
-        p.key,
-        [
-          { field: "system (parent)", text: parent.system as string },
-          { field: "template", text: p.template },
-        ],
-        allowed,
-      );
+      assertNoHangul(p.key, [
+        { field: "system (parent)", text: parent.system as string },
+        { field: "template", text: p.template },
+      ]);
       continue;
     }
 
@@ -486,15 +418,11 @@ export function validatePromptEntries(prompts: PromptEntry[], opts: ValidateProm
       }
     }
 
-    // (h) no Hangul anywhere except an allowlisted transitional legacy entry.
-    assertNoHangul(
-      p.key,
-      [
-        { field: "system", text: system },
-        ...(p.userTemplate !== undefined ? [{ field: "userTemplate", text: p.userTemplate }] : []),
-      ],
-      allowed,
-    );
+    // (h) no Hangul anywhere in prompt text (no allowlist path).
+    assertNoHangul(p.key, [
+      { field: "system", text: system },
+      ...(p.userTemplate !== undefined ? [{ field: "userTemplate", text: p.userTemplate }] : []),
+    ]);
 
     // (f)+(g) template language + params validation.
     try {
@@ -667,9 +595,7 @@ if (import.meta.main) {
   const prompts = doc.prompts;
   let sentenceWarnings: string[] = [];
   try {
-    sentenceWarnings = validatePromptEntries(prompts, {
-      transitionalAllowlist: doc.transitionalAllowlist ?? [],
-    });
+    sentenceWarnings = validatePromptEntries(prompts);
   } catch (e) {
     console.error(e instanceof Error ? e.message : String(e));
     process.exit(1);

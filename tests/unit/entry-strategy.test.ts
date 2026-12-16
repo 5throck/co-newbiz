@@ -25,7 +25,7 @@ const es = await import("../../app/web-next/lib/greenfield-entry-strategy.ts");
 const ed = await import("../../app/web-next/lib/entry-strategy-draft.ts");
 const jd = await import("../../app/web-next/lib/capability-judgement-draft.ts");
 const cg = await import("../../app/web-next/lib/capability-gap.ts");
-const { systemMessage } = await import("../../app/web-next/lib/prompts.ts");
+const { renderPrompt } = await import("../../app/web-next/lib/prompts.ts");
 
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 const E = (modes: string[], main: string | null) => es.normalizeModes(modes, main);
@@ -169,7 +169,7 @@ describe("AI normalizer", () => {
 
 describe("orchestrator with a fake LLM", () => {
   const base = {
-    system: systemMessage("s5.entry_strategy_draft"),
+    system: renderPrompt("s5.entry_strategy_draft", { outputLocale: "ko" }).messages[0],
     oppName: "기회",
     marketScope: "시장",
     capabilityLines: ["- [핵심 격차] 금형"],
@@ -215,7 +215,7 @@ describe("orchestrator with a fake LLM", () => {
     expect(empty.note).toContain("근거가 부족");
   });
   test("registered prompt never asks for a decision", () => {
-    const sys = systemMessage("s5.entry_strategy_draft").content;
+    const sys = renderPrompt("s5.entry_strategy_draft", { outputLocale: "ko" }).messages[0].content;
     expect(sys).toContain("proposal");
     expect(sys).toContain("Do not fabricate");
   });

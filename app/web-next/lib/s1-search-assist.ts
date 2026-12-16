@@ -20,6 +20,8 @@ import { appendAudit } from "../../../db/lib/access-control.ts";
 import { completeOrFallback, isLlmConfigured, type LlmMessage } from "./llm.ts";
 import { promptAgent, renderPrompt } from "./prompts.ts";
 import { scheduledOutputLocale } from "./output-locale.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
 import type { Locale } from "../i18n/config.ts";
 import { isAllowedUrlShape } from "./safe-fetch-text.ts";
 import { fetchSource, wrapUntrustedSourceText, type SourceFetchDeps, type SourceFetchResult } from "./source-fetch.ts";
@@ -776,7 +778,7 @@ function buildReferencePrefill(accepted: AcceptedItem[], ctx: AnalysisContext): 
     source_url: best.url,
     market_geography: ctx.marketGeography,
     quote: best.quote.slice(0, SEARCH_ASSIST_QUOTE_MAX_CHARS),
-    notes: "자동 저장되지 않았습니다 — 원문 인용으로 확인된 값만 채웠습니다. 저장 전 사람이 확인하세요.",
+    notes: translateProseRef(prose("payload.s1.search_assist.prefill_note"), ctx.outputLocale),
   };
   let label = best.publisher ?? best.reportTitle ?? best.author;
   if (!label) {

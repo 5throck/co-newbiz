@@ -2,8 +2,8 @@
 // SSOT: prompts/prompts.json (→ prompts.generated.ts, 재생성 스크립트로만 갱신).
 // v3 (ADR-0230 / design 2026-12-16-llm-output-locale §5): renderPrompt() renders
 // the registry system/template with the language directive filled for the
-// entry's localePolicy; systemMessage()/promptSystem() are thin migration
-// wrappers over the default locale.
+// entry's localePolicy. The migration wrappers systemMessage()/promptSystem()
+// were removed in PR 16 (design §12 row 16).
 import { createHash } from "node:crypto";
 import {
   FRAGMENTS,
@@ -308,16 +308,6 @@ export function promptTemplateSource(key: PromptKey | TemplateKey): string | nul
 export function promptTemplateKey(key: PromptKey | TemplateKey): string | null {
   const source = resolvePromptSource(key);
   return source.entryKind === "user_template" ? source.key : null;
-}
-
-/** 키에 해당하는 시스템 프롬프트 원문 (default locale로 지시문을 채운 렌더 결과). */
-export function promptSystem(key: PromptKey): string {
-  return renderSystemPrompt(key, defaultLocale);
-}
-
-/** 키에 해당하는 시스템 메시지(완전한 LlmMessage). */
-export function systemMessage(key: PromptKey): LlmMessage {
-  return { role: "system", content: promptSystem(key) };
 }
 
 /**

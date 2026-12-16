@@ -23,7 +23,6 @@ import type { PromptEntry } from "../../scripts/co-newbiz/generate-prompt-regist
 
 const ssot = JSON.parse(readFileSync(SSOT_PATH, "utf8")) as {
   prompts: PromptEntry[];
-  transitionalAllowlist?: Array<{ key: string; reason: string; expires: string }>;
 };
 const normalize = (text: string): string => text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
 
@@ -47,9 +46,8 @@ describe("prompt-registry projection (F-19)", () => {
   test("the current SSOT passes the v3 machine bar and the advisory stays advisory", () => {
     // validatePromptEntries THROWS on a machine-bar violation (the CLI maps the
     // throw to stderr + exit 1) — the live SSOT must sail through.
-    expect(() =>
-      validatePromptEntries(ssot.prompts, { transitionalAllowlist: ssot.transitionalAllowlist ?? [] }),
-    ).not.toThrow();
+    expect(Object.hasOwn(ssot, "transitionalAllowlist")).toBe(false);
+    expect(() => validatePromptEntries(ssot.prompts)).not.toThrow();
     // The >25-word sentence heuristic is advisory: collected, never thrown.
     const warnings = ssot.prompts
       .filter((p) => p.kind === "prompt")
@@ -61,8 +59,6 @@ describe("prompt-registry projection (F-19)", () => {
     const broken = ssot.prompts.map((p) =>
       p.key === "pm.query_classify" ? { ...p, system: (p.system ?? "").replace("# Task", "") } : p,
     );
-    expect(() => validatePromptEntries(broken, { transitionalAllowlist: ssot.transitionalAllowlist ?? [] })).toThrow(
-      /missing required section marker/,
-    );
+    expect(() => validatePromptEntries(broken)).toThrow(/missing required section marker/);
   });
 });

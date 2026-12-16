@@ -53,7 +53,7 @@ export const CATALOG_VERSION = "1.1.0";
 export const SPEC_VERSION = "2.23.0";
 /** SSOT 원문 해시(앞 16자) — 드리프트 원인 규명용. */
 export const CATALOG_SOURCES = {
-  "promptsJson": "cc34a4c9b0d8d5f5",
+  "promptsJson": "50f901a4a4aa9433",
   "flowSpecYaml": "a75ae3a0fab05f86",
   "agentRoster": "ca52ae0fb7e729ce"
 };
@@ -1130,11 +1130,35 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
       "greenfield",
       "brownfield"
     ]
+  },
+  "pm.query_classify.route": {
+    "promptKey": "pm.query_classify.route",
+    "agentKey": "pm",
+    "activityId": null,
+    "stageId": null,
+    "purpose": "질의 분류 — 수행 에이전트 배정",
+    "trackScope": []
+  },
+  "pm.agent_query": {
+    "promptKey": "pm.agent_query",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "에이전트 질의 응답 — 단일 에이전트 근거 기반 답변",
+    "trackScope": []
+  },
+  "review.ai_second": {
+    "promptKey": "review.ai_second",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "AI 2nd 교차 도메인 리뷰 — 게이트 제안 산출물 검증",
+    "trackScope": []
   }
 };
 
 /** agent=null 동적 항목 — 실행 시점 활동 맥락(호출자가 선언한 agent 메타)으로 귀속된다. */
-export const DYNAMIC_AGENT_PROMPTS: PromptCatalogKey[] = ["s8.business_case_prose","committee.position","committee.agenda","committee.minutes","committee.turn","committee.consensus","committee.minutes_turns","committee.position.prompt","committee.agenda.prompt","committee.minutes.prompt","committee.minutes_turns.prompt","committee.turn.prompt","committee.turn.vote","committee.consensus.prompt"];
+export const DYNAMIC_AGENT_PROMPTS: PromptCatalogKey[] = ["s8.business_case_prose","committee.position","committee.agenda","committee.minutes","committee.turn","committee.consensus","committee.minutes_turns","committee.position.prompt","committee.agenda.prompt","committee.minutes.prompt","committee.minutes_turns.prompt","committee.turn.prompt","committee.turn.vote","committee.consensus.prompt","pm.agent_query","review.ai_second"];
 
 /** 문서화된 이중 배정 — 유일한 "보조 관점" 예외 (근거 필수, 신규는 게이트 판정 요구). */
 export const DUAL_ASSIGNMENTS: DualAssignment[] = [

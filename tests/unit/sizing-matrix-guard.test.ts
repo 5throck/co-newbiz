@@ -151,11 +151,11 @@ describe("assertUsableWeights — zero-weight fail-closed guard (item A)", () =>
 
   test("the guard is wired into Step 3 right after the weight table is built, before any version persist — and only for parsed step-3 completions", () => {
     const src = readFileSync("app/web-next/lib/market-sizing-pipeline.ts", "utf8");
-    expect(src).toContain("assertUsableWeights(rawWeightSum)");
+    expect(src).toContain("assertUsableWeights(rawWeightSum, outputLocale)");
     const read = src.indexOf("let allocation = readAllocation(allocJson)");
     const retry = src.indexOf("if (!allocation.ok)", read);
     const stop = src.indexOf("throw new SizingAllocationUnusable(");
-    const call = src.indexOf("assertUsableWeights(rawWeightSum)");
+    const call = src.indexOf("assertUsableWeights(rawWeightSum, outputLocale)");
     const step4 = src.indexOf("Step 4: per-cell");
     const persist = src.indexOf("INSERT INTO market_sizing_version");
     // Amendment 2026-12-14 §11 — 사용 불가한 배분은 읽기 → 1회 재시도 → 정지 순서로

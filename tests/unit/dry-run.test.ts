@@ -34,8 +34,15 @@ const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 const { ulid } = await import("../../db/lib/ulid.ts");
 
 const {
-  createDryRunSession, executeDryRun, recordPreference, buildExportPackage, renderExportMarkdown,
-  suggestDryRunImprovement, estimateDryRunCost, dryRunnablePromptCheck, purgeExpiredDryRunSessions,
+  createDryRunSession,
+  executeDryRun,
+  recordPreference,
+  buildExportPackage,
+  renderExportMarkdown,
+  suggestDryRunImprovement,
+  estimateDryRunCost,
+  dryRunnablePromptCheck,
+  purgeExpiredDryRunSessions,
 } = await import("../../app/web-next/lib/dry-run.ts");
 const { completeOrFallback, PmGateError } = await import("../../app/web-next/lib/llm.ts");
 
@@ -58,7 +65,13 @@ async function loginCookie(userId: string, password: string): Promise<string> {
 }
 
 // ── LLM 모의 (llm-structured.test.ts 패턴) ──────────────────────────────────
-const ENV_KEYS = ["CO_NEWBIZ_LLM_PROVIDER", "CO_NEWBIZ_LLM_BASE_URL", "CO_NEWBIZ_LLM_API_KEY", "CO_NEWBIZ_LLM_MODEL", "CO_NEWBIZ_LLM_CAPS"];
+const ENV_KEYS = [
+  "CO_NEWBIZ_LLM_PROVIDER",
+  "CO_NEWBIZ_LLM_BASE_URL",
+  "CO_NEWBIZ_LLM_API_KEY",
+  "CO_NEWBIZ_LLM_MODEL",
+  "CO_NEWBIZ_LLM_CAPS",
+];
 const saved: Record<string, string | undefined> = {};
 const realFetch = globalThis.fetch;
 let calls: Array<{ url: string; body: Record<string, unknown> }> = [];
@@ -87,14 +100,22 @@ const openaiText = (text: string, usage: Record<string, unknown> = { prompt_toke
 });
 
 function tableCounts(): Map<string, number> {
-  const tables = (db.query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as Array<{ name: string }>).map((t) => t.name);
+  const tables = (
+    db.query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as Array<{
+      name: string;
+    }>
+  ).map((t) => t.name);
   const out = new Map<string, number>();
   for (const t of tables) out.set(t, (db.query(`SELECT COUNT(*) AS c FROM "${t}"`).get() as { c: number }).c);
   return out;
 }
 
 beforeAll(async () => {
-  for (const [userId, role] of [["root", "admin"], ["alice", "analyst"], ["bob", "viewer"]] as const) {
+  for (const [userId, role] of [
+    ["root", "admin"],
+    ["alice", "analyst"],
+    ["bob", "viewer"],
+  ] as const) {
     await createUser(db, { userId, role, password: PASSWORDS[userId], createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
@@ -130,7 +151,10 @@ afterEach(() => {
 });
 
 async function errCode(res: Response): Promise<string | undefined> {
-  const body = (await res.clone().json().catch(() => null)) as { error?: { code?: string } } | null;
+  const body = (await res
+    .clone()
+    .json()
+    .catch(() => null)) as { error?: { code?: string } } | null;
   return body?.error?.code;
 }
 
@@ -140,17 +164,44 @@ describe("migrations 0171/0172 (§6.8 D7)", () => {
     const cols = (db.query("PRAGMA table_info(llm_call_log)").all() as Array<{ name: string }>).map((c) => c.name);
     expect(cols).toContain("is_dry_run");
     expect(cols).toContain("dry_run_group_id");
-    const idx = (db.query("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='llm_call_log'").all() as Array<{ name: string }>).map((i) => i.name);
+    const idx = (
+      db.query("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='llm_call_log'").all() as Array<{
+        name: string;
+      }>
+    ).map((i) => i.name);
     expect(idx).toContain("idx_llm_call_log_dry_run_group");
   });
   test("dry_run_session exists with the preference (3-state) and TTL columns", () => {
-    const cols = Object.fromEntries((db.query("PRAGMA table_info(dry_run_session)").all() as Array<{ name: string; dflt_value: unknown }>).map((c) => [c.name, true]));
-    for (const c of ["id", "status", "prompt_key", "activity_id", "base_agent_key", "override_agent_key", "override_system",
-      "preference", "preference_note", "base_output", "override_output", "base_run_call_id", "override_run_call_id",
-      "cost_usd", "created_by", "created_at", "expires_at", "finished_at"]) {
+    const cols = Object.fromEntries(
+      (db.query("PRAGMA table_info(dry_run_session)").all() as Array<{ name: string; dflt_value: unknown }>).map(
+        (c) => [c.name, true],
+      ),
+    );
+    for (const c of [
+      "id",
+      "status",
+      "prompt_key",
+      "activity_id",
+      "base_agent_key",
+      "override_agent_key",
+      "override_system",
+      "preference",
+      "preference_note",
+      "base_output",
+      "override_output",
+      "base_run_call_id",
+      "override_run_call_id",
+      "cost_usd",
+      "created_by",
+      "created_at",
+      "expires_at",
+      "finished_at",
+    ]) {
       expect(cols[c]).toBe(true);
     }
-    const check = db.query("SELECT sql FROM sqlite_master WHERE type='table' AND name='dry_run_session'").get() as { sql: string };
+    const check = db.query("SELECT sql FROM sqlite_master WHERE type='table' AND name='dry_run_session'").get() as {
+      sql: string;
+    };
     expect(check.sql).toContain("CHECK (preference IN ('base', 'override', 'tie')");
   });
 });
@@ -197,19 +248,40 @@ describe("override execution via the production completeOrFallback path", () => 
     configure("openai");
     mockReplies([openaiText("BASE-OUT"), openaiText("OVERRIDE-OUT")]);
     const base = await completeOrFallback(
-      [{ role: "system", content: "BASE-SYSTEM" }, { role: "user", content: "u" }],
-      () => "fb", { agent: { key: "pm", purpose: "p" }, dryRun: { groupId: "dr_grp1" } },
+      [
+        { role: "system", content: "BASE-SYSTEM" },
+        { role: "user", content: "u" },
+      ],
+      () => "fb",
+      { agent: { key: "pm", purpose: "p" }, dryRun: { groupId: "dr_grp1" } },
     );
     const override = await completeOrFallback(
-      [{ role: "system", content: "BASE-SYSTEM" }, { role: "user", content: "u" }],
-      () => "fb", { agent: { key: "pm", purpose: "p" }, dryRun: { groupId: "dr_grp1", promptOverride: "OVERRIDE-SYSTEM", agentOverride: "risk-officer" } },
+      [
+        { role: "system", content: "BASE-SYSTEM" },
+        { role: "user", content: "u" },
+      ],
+      () => "fb",
+      {
+        agent: { key: "pm", purpose: "p" },
+        dryRun: { groupId: "dr_grp1", promptOverride: "OVERRIDE-SYSTEM", agentOverride: "risk-officer" },
+      },
     );
     expect(base.text).toBe("BASE-OUT");
     expect(override.text).toBe("OVERRIDE-OUT");
     // 오버라이드 시스템 메시지가 실제 provider 요청 본문에 들어갔다(운영 경로 재사용).
-    expect((calls[1].body as { messages: Array<{ role: string; content: string }> }).messages[0]).toEqual({ role: "system", content: "OVERRIDE-SYSTEM" });
-    expect((calls[0].body as { messages: Array<{ role: string; content: string }> }).messages[0]).toEqual({ role: "system", content: "BASE-SYSTEM" });
-    const rows = db.query("SELECT agent_key, is_dry_run, dry_run_group_id FROM llm_call_log WHERE dry_run_group_id = 'dr_grp1' ORDER BY id").all() as Array<Record<string, unknown>>;
+    expect((calls[1].body as { messages: Array<{ role: string; content: string }> }).messages[0]).toEqual({
+      role: "system",
+      content: "OVERRIDE-SYSTEM",
+    });
+    expect((calls[0].body as { messages: Array<{ role: string; content: string }> }).messages[0]).toEqual({
+      role: "system",
+      content: "BASE-SYSTEM",
+    });
+    const rows = db
+      .query(
+        "SELECT agent_key, is_dry_run, dry_run_group_id FROM llm_call_log WHERE dry_run_group_id = 'dr_grp1' ORDER BY id",
+      )
+      .all() as Array<Record<string, unknown>>;
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ agent_key: "pm", is_dry_run: 1, dry_run_group_id: "dr_grp1" });
     expect(rows[1]).toMatchObject({ agent_key: "risk-officer", is_dry_run: 1, dry_run_group_id: "dr_grp1" });
@@ -218,15 +290,22 @@ describe("override execution via the production completeOrFallback path", () => 
     configure("openai");
     mockReplies([openaiText("PROD")]);
     await completeOrFallback([{ role: "user", content: "x" }], () => "fb", { agent: { key: "pm", purpose: "prod" } });
-    const row = db.query("SELECT is_dry_run, dry_run_group_id FROM llm_call_log WHERE purpose = 'prod' ORDER BY id DESC LIMIT 1").get() as Record<string, unknown>;
+    const row = db
+      .query("SELECT is_dry_run, dry_run_group_id FROM llm_call_log WHERE purpose = 'prod' ORDER BY id DESC LIMIT 1")
+      .get() as Record<string, unknown>;
     expect(row.is_dry_run).toBe(0);
     expect(row.dry_run_group_id).toBeNull();
   });
   test("dry-run synthesis fallback is flagged too (LLM-unconfigured, no error)", async () => {
     unconfigure();
-    const r = await completeOrFallback([{ role: "user", content: "x" }], () => "FB-TEXT", { agent: { key: "pm", purpose: "p" }, dryRun: { groupId: "dr_grp2" } });
+    const r = await completeOrFallback([{ role: "user", content: "x" }], () => "FB-TEXT", {
+      agent: { key: "pm", purpose: "p" },
+      dryRun: { groupId: "dr_grp2" },
+    });
     expect(r.source).toBe("synthesis");
-    const row = db.query("SELECT is_dry_run, dry_run_group_id, source FROM llm_call_log WHERE dry_run_group_id = 'dr_grp2'").get() as Record<string, unknown>;
+    const row = db
+      .query("SELECT is_dry_run, dry_run_group_id, source FROM llm_call_log WHERE dry_run_group_id = 'dr_grp2'")
+      .get() as Record<string, unknown>;
     expect(row.is_dry_run).toBe(1);
     expect(row.source).toBe("synthesis");
   });
@@ -248,7 +327,19 @@ describe("dry-run session lifecycle", () => {
     db.run(
       `INSERT INTO llm_call_log (id, agent_key, purpose, source, provider, model, ok, latency_ms, created_by, created_at, cost_usd)
        VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-      [ulid(), "market-intelligence-agent", "S2 기회 발굴 — 산업 근거 기반 기회 후보 도출", "llm", "openai", "gpt-x", 1, 100, "system", "2026-10-01T00:00:00.000Z", 0.0123],
+      [
+        ulid(),
+        "market-intelligence-agent",
+        "S2 기회 발굴 — 산업 근거 기반 기회 후보 도출",
+        "llm",
+        "openai",
+        "gpt-x",
+        1,
+        100,
+        "system",
+        "2026-10-01T00:00:00.000Z",
+        0.0123,
+      ],
     );
     const e = estimateDryRunCost("market-intelligence-agent", "S2 기회 발굴 — 산업 근거 기반 기회 후보 도출");
     expect(e.basis).toBe("measured");
@@ -258,10 +349,21 @@ describe("dry-run session lifecycle", () => {
     expect(e2.costUsd).toBeNull();
     expect(e2.maxTokens).toBeGreaterThan(0);
     expect(e2.note).toContain("확인");
+    expect(e2.note).toContain(String(e2.maxTokens));
+    expect(estimateDryRunCost("market-intelligence-agent", "no-such-purpose", "en").note).toContain(
+      "Confirm before running",
+    );
+    expect(
+      estimateDryRunCost("market-intelligence-agent", "S2 기회 발굴 — 산업 근거 기반 기회 후보 도출", "en").note,
+    ).toContain("measured cost");
   });
 
   test("create (no execution) -> execute touches ONLY dry_run_session + llm_call_log (business-table isolation)", async () => {
-    const created = createDryRunSession({ promptKey: "s2.discover", overrideSystem: "OVERRIDE-SYSTEM", createdBy: "alice" });
+    const created = createDryRunSession({
+      promptKey: "s2.discover",
+      overrideSystem: "OVERRIDE-SYSTEM",
+      createdBy: "alice",
+    });
     expect(created.ok).toBe(true);
     if (!created.ok) return;
     expect(created.session.status).toBe("active");
@@ -286,7 +388,11 @@ describe("dry-run session lifecycle", () => {
     }
     expect((after.get("dry_run_session") ?? 0) - (before.get("dry_run_session") ?? 0)).toBe(0); // UPDATE, not insert
     expect((after.get("llm_call_log") ?? 0) - (before.get("llm_call_log") ?? 0)).toBe(2);
-    const sess = db.query("SELECT base_output, override_output, base_output_source, cost_usd, status FROM dry_run_session WHERE id = ?").get(created.session.id) as Record<string, unknown>;
+    const sess = db
+      .query(
+        "SELECT base_output, override_output, base_output_source, cost_usd, status FROM dry_run_session WHERE id = ?",
+      )
+      .get(created.session.id) as Record<string, unknown>;
     expect(sess.base_output).toBe("B");
     expect(sess.override_output).toBe("O");
     expect(sess.base_output_source).toBe("llm");
@@ -308,7 +414,9 @@ describe("dry-run session lifecycle", () => {
     expect(r.result.override.source).toBe("synthesis");
     expect(r.result.base.text).toContain("폴백");
     expect(r.result.session.base_output_source).toBe("synthesis");
-    const rows = db.query("SELECT source, is_dry_run FROM llm_call_log WHERE dry_run_group_id = ?").all(s.session.id) as Array<Record<string, unknown>>;
+    const rows = db
+      .query("SELECT source, is_dry_run FROM llm_call_log WHERE dry_run_group_id = ?")
+      .all(s.session.id) as Array<Record<string, unknown>>;
     expect(rows).toHaveLength(2);
     for (const row of rows) expect(row.is_dry_run).toBe(1);
   });
@@ -332,7 +440,11 @@ describe("dry-run session lifecycle", () => {
   });
 
   test("export package shape + markdown", async () => {
-    const s = createDryRunSession({ promptKey: "s2.discover", overrideSystem: "OVERRIDE-SYS-LINE", createdBy: "alice" });
+    const s = createDryRunSession({
+      promptKey: "s2.discover",
+      overrideSystem: "OVERRIDE-SYS-LINE",
+      createdBy: "alice",
+    });
     if (!s.ok) throw new Error("unreachable");
     expect(buildExportPackage(s.session.id).ok).toBe(false); // 실행 전 내보내기 불가
     unconfigure();
@@ -341,7 +453,11 @@ describe("dry-run session lifecycle", () => {
     const r = buildExportPackage(s.session.id);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.pkg).toMatchObject({ promptKey: "s2.discover", baseAgentKey: "market-intelligence-agent", proposalOnly: true });
+    expect(r.pkg).toMatchObject({
+      promptKey: "s2.discover",
+      baseAgentKey: "market-intelligence-agent",
+      proposalOnly: true,
+    });
     expect(r.pkg.baseSystem.length).toBeGreaterThan(0);
     expect(r.pkg.effectiveOverrideSystem).toBe("OVERRIDE-SYS-LINE");
     expect(r.pkg.diff.changed).toBe(true);
@@ -352,6 +468,8 @@ describe("dry-run session lifecycle", () => {
     expect(md).toContain("제안 전용");
     expect(md).toContain("s2.discover");
     expect(md).toContain("OVERRIDE-SYS-LINE");
+    const mdEn = renderExportMarkdown(r.pkg, "en");
+    expect(mdEn).toContain("| Output locale | ko |");
   });
 
   test("TTL purge removes expired sessions on read (v1 cleanup mechanism)", async () => {
@@ -366,11 +484,22 @@ describe("dry-run session lifecycle", () => {
 // ── 라우트 + 인증 매트릭스 ───────────────────────────────────────────────────
 describe("dry-run routes and the auth matrix (ADR-0146)", () => {
   test("401 unauthenticated, 403 admin role_forbidden on write, 403 viewer role_required", async () => {
-    expect((await req("/api/flows/dry-run/sessions", { method: "POST", body: JSON.stringify({ promptKey: "s2.discover" }) })).status).toBe(401);
-    const admin = await req("/api/flows/dry-run/sessions", { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ promptKey: "s2.discover" }) });
+    expect(
+      (await req("/api/flows/dry-run/sessions", { method: "POST", body: JSON.stringify({ promptKey: "s2.discover" }) }))
+        .status,
+    ).toBe(401);
+    const admin = await req("/api/flows/dry-run/sessions", {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ promptKey: "s2.discover" }),
+    });
     expect(admin.status).toBe(403);
     expect(await errCode(admin)).toBe("role_forbidden");
-    const viewer = await req("/api/flows/dry-run/sessions", { method: "POST", headers: { cookie: viewerCookie }, body: JSON.stringify({ promptKey: "s2.discover" }) });
+    const viewer = await req("/api/flows/dry-run/sessions", {
+      method: "POST",
+      headers: { cookie: viewerCookie },
+      body: JSON.stringify({ promptKey: "s2.discover" }),
+    });
     expect(viewer.status).toBe(403);
     expect(await errCode(viewer)).toBe("role_required");
     // 읽기는 viewer도 가능(analyst+ = admin만 차단).
@@ -379,52 +508,108 @@ describe("dry-run routes and the auth matrix (ADR-0146)", () => {
   });
 
   test("POST create validates and returns the cost estimate without executing", async () => {
-    const bad = await req("/api/flows/dry-run/sessions", { method: "POST", headers: { cookie: analystCookie }, body: JSON.stringify({ promptKey: "s8.business_case_prose" }) });
+    const bad = await req("/api/flows/dry-run/sessions", {
+      method: "POST",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ promptKey: "s8.business_case_prose" }),
+    });
     expect(bad.status).toBe(422);
     expect(await errCode(bad)).toBe("dynamic_prompt");
-    const ghost = await req("/api/flows/dry-run/sessions", { method: "POST", headers: { cookie: analystCookie }, body: JSON.stringify({ promptKey: "s2.discover", overrideAgentKey: "ghost" }) });
+    const ghost = await req("/api/flows/dry-run/sessions", {
+      method: "POST",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ promptKey: "s2.discover", overrideAgentKey: "ghost" }),
+    });
     expect(ghost.status).toBe(400);
     expect(await errCode(ghost)).toBe("unknown_agent");
-    const okRes = await req("/api/flows/dry-run/sessions", { method: "POST", headers: { cookie: analystCookie }, body: JSON.stringify({ promptKey: "s2.discover", overrideSystem: "OVR" }) });
+    const okRes = await req("/api/flows/dry-run/sessions", {
+      method: "POST",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ promptKey: "s2.discover", overrideSystem: "OVR" }),
+    });
     expect(okRes.status).toBe(201);
-    const body = (await okRes.json()) as { data: { session: { id: string; status: string }; estimate: { basis: string; costUsd: number | null } } };
+    const body = (await okRes.json()) as {
+      data: { session: { id: string; status: string }; estimate: { basis: string; costUsd: number | null } };
+    };
     expect(body.data.session.status).toBe("active");
     // s2.discover 의 agent+purpose 는 앞선 테스트에서 실측 행을 심었으므로 measured 정책이 적용된다.
     expect(body.data.estimate.basis).toBe("measured");
     expect(body.data.estimate.costUsd).toBeGreaterThan(0);
     // 실행 전 상태로 남는다(생성은 실행하지 않는다).
-    expect((db.query("SELECT base_output FROM dry_run_session WHERE id = ?").get(body.data.session.id) as { base_output: string | null } | null)?.base_output).toBeNull();
+    expect(
+      (
+        db.query("SELECT base_output FROM dry_run_session WHERE id = ?").get(body.data.session.id) as {
+          base_output: string | null;
+        } | null
+      )?.base_output,
+    ).toBeNull();
     // audit 기록.
-    expect(db.query("SELECT id FROM audit_log WHERE action = 'dry_run.session.create' AND target = ?").get(body.data.session.id)).toBeTruthy();
+    expect(
+      db
+        .query("SELECT id FROM audit_log WHERE action = 'dry_run.session.create' AND target = ?")
+        .get(body.data.session.id),
+    ).toBeTruthy();
     return body.data.session.id as string;
   });
 
   test("execute route (LLM-unconfigured -> synthesis legs), preference route, export route", async () => {
-    const mk = await req("/api/flows/dry-run/sessions", { method: "POST", headers: { cookie: analystCookie }, body: JSON.stringify({ promptKey: "s2.discover", overrideSystem: "OVR-ROUTE" }) });
+    const mk = await req("/api/flows/dry-run/sessions", {
+      method: "POST",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ promptKey: "s2.discover", overrideSystem: "OVR-ROUTE" }),
+    });
     const { data: mkData } = (await mk.json()) as { data: { session: { id: string } } };
     const sessionId = mkData.session.id;
 
-    const viewerExec = await req(`/api/flows/dry-run/sessions/${sessionId}/execute`, { method: "POST", headers: { cookie: viewerCookie }, body: "{}" });
+    const viewerExec = await req(`/api/flows/dry-run/sessions/${sessionId}/execute`, {
+      method: "POST",
+      headers: { cookie: viewerCookie },
+      body: "{}",
+    });
     expect(viewerExec.status).toBe(403);
-    const noOverride = await req(`/api/flows/dry-run/sessions/${sessionId}/execute`, { method: "POST", headers: { cookie: viewerCookie }, body: "{}" });
+    const noOverride = await req(`/api/flows/dry-run/sessions/${sessionId}/execute`, {
+      method: "POST",
+      headers: { cookie: viewerCookie },
+      body: "{}",
+    });
     expect(noOverride.status).toBe(403); // viewer는 쓰기 자체가 차단
 
     unconfigure();
-    const exec = await req(`/api/flows/dry-run/sessions/${sessionId}/execute`, { method: "POST", headers: { cookie: analystCookie }, body: "{}" });
+    const exec = await req(`/api/flows/dry-run/sessions/${sessionId}/execute`, {
+      method: "POST",
+      headers: { cookie: analystCookie },
+      body: "{}",
+    });
     expect(exec.status).toBe(200);
-    const execBody = (await exec.json()) as { data: { base: { source: string; text: string }; override: { source: string } }; meta: { note: string } };
+    const execBody = (await exec.json()) as {
+      data: { base: { source: string; text: string }; override: { source: string } };
+      meta: { note: string };
+    };
     expect(execBody.data.base.source).toBe("synthesis");
     expect(execBody.data.override.source).toBe("synthesis");
     expect(execBody.meta.note).toContain("is_dry_run");
 
-    const pref = await req(`/api/flows/dry-run/sessions/${sessionId}/preference`, { method: "POST", headers: { cookie: analystCookie }, body: JSON.stringify({ preference: "base", note: "노트" }) });
+    const pref = await req(`/api/flows/dry-run/sessions/${sessionId}/preference`, {
+      method: "POST",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ preference: "base", note: "노트" }),
+    });
     expect(pref.status).toBe(200);
-    const badPref = await req(`/api/flows/dry-run/sessions/${sessionId}/preference`, { method: "POST", headers: { cookie: analystCookie }, body: JSON.stringify({ preference: "wrong" }) });
+    const badPref = await req(`/api/flows/dry-run/sessions/${sessionId}/preference`, {
+      method: "POST",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ preference: "wrong" }),
+    });
     expect(badPref.status).toBe(400);
 
-    const exp = await req(`/api/flows/dry-run/sessions/${sessionId}/export`, { method: "POST", headers: { cookie: analystCookie } });
+    const exp = await req(`/api/flows/dry-run/sessions/${sessionId}/export`, {
+      method: "POST",
+      headers: { cookie: analystCookie },
+    });
     expect(exp.status).toBe(200);
-    const expBody = (await exp.json()) as { data: { filename: string; contentType: string; markdown: string; pkg: { proposalOnly: boolean } } };
+    const expBody = (await exp.json()) as {
+      data: { filename: string; contentType: string; markdown: string; pkg: { proposalOnly: boolean } };
+    };
     expect(expBody.data.filename).toMatch(/^dry-run-proposal-dr_/);
     expect(expBody.data.contentType).toContain("text/markdown");
     expect(expBody.data.pkg.proposalOnly).toBe(true);
@@ -438,9 +623,15 @@ describe("dry-run routes and the auth matrix (ADR-0146)", () => {
 
   test("suggest route: proposal-only shape, roster filtering, LLM-unconfigured fallback", async () => {
     unconfigure();
-    const r1 = await req("/api/flows/dry-run/suggest", { method: "POST", headers: { cookie: analystCookie }, body: JSON.stringify({ promptKey: "s2.discover" }) });
+    const r1 = await req("/api/flows/dry-run/suggest", {
+      method: "POST",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ promptKey: "s2.discover" }),
+    });
     expect(r1.status).toBe(200);
-    const b1 = (await r1.json()) as { data: { proposalOnly: boolean; available: boolean; reason: string | null; proposal: unknown } };
+    const b1 = (await r1.json()) as {
+      data: { proposalOnly: boolean; available: boolean; reason: string | null; proposal: unknown };
+    };
     expect(b1.data.proposalOnly).toBe(true);
     expect(b1.data.available).toBe(false);
     expect(b1.data.reason).toContain("제안 생성 불가");
@@ -459,15 +650,27 @@ describe("dry-run routes and the auth matrix (ADR-0146)", () => {
       ],
     });
     mockReplies([openaiText(reply)]);
-    const r2 = await req("/api/flows/dry-run/suggest", { method: "POST", headers: { cookie: analystCookie }, body: JSON.stringify({ promptKey: "s2.discover", evidence: { note: "최근 실패" } }) });
+    const r2 = await req("/api/flows/dry-run/suggest", {
+      method: "POST",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ promptKey: "s2.discover", evidence: { note: "최근 실패" } }),
+    });
     expect(r2.status).toBe(200);
-    const b2 = (await r2.json()) as { data: { available: boolean; proposal: { type: string; candidateAgents: Array<{ key: string }>; rationale: string }; evidence: { note: string | null } } };
+    const b2 = (await r2.json()) as {
+      data: {
+        available: boolean;
+        proposal: { type: string; candidateAgents: Array<{ key: string }>; rationale: string };
+        evidence: { note: string | null };
+      };
+    };
     expect(b2.data.available).toBe(true);
     expect(b2.data.proposal.type).toBe("agent_reassignment");
     expect(b2.data.proposal.candidateAgents.map((c) => c.key)).toEqual(["risk-officer"]); // 로스터 외 키는 탈락
     expect(b2.data.evidence.note).toBe("최근 실패");
     // 제안 호출 자체가 카탈로그 활동(pm.flow_suggest)으로 장부를 통과한다(§6.7).
-    const ledger = db.query("SELECT agent_key, purpose, is_dry_run FROM llm_call_log WHERE is_dry_run = 0 ORDER BY id DESC LIMIT 1").get() as Record<string, unknown>;
+    const ledger = db
+      .query("SELECT agent_key, purpose, is_dry_run FROM llm_call_log WHERE is_dry_run = 0 ORDER BY id DESC LIMIT 1")
+      .get() as Record<string, unknown>;
     expect(ledger.agent_key).toBe("pm");
     expect(String(ledger.purpose)).toContain("개선 제안");
   });
@@ -476,7 +679,12 @@ describe("dry-run routes and the auth matrix (ADR-0146)", () => {
 // ── /api/flows/runs 드라이런 제외 ────────────────────────────────────────────
 describe("dry-run prompt_hash attribution", () => {
   test("both legs record prompt_hash/agent_key; runs[] exposes them", async () => {
-    const created = createDryRunSession({ promptKey: "s2.discover", overrideSystem: "SNAP-ONE", overrideAgentKey: "financial-analyst", createdBy: "alice" });
+    const created = createDryRunSession({
+      promptKey: "s2.discover",
+      overrideSystem: "SNAP-ONE",
+      overrideAgentKey: "financial-analyst",
+      createdBy: "alice",
+    });
     if (!created.ok) throw new Error("create failed");
     const id = created.session.id;
     configure("openai");
@@ -490,7 +698,9 @@ describe("dry-run prompt_hash attribution", () => {
     expect(a.overridePromptHash).toBe(dryRunPromptHash("SNAP-ONE"));
     expect(a.overrideAgentKey).toBe("financial-analyst");
     expect(a.basePromptHash).toBeTruthy();
-    const rows = db.query("SELECT agent_key, prompt_hash FROM llm_call_log WHERE dry_run_group_id = ? ORDER BY created_at, id").all(id) as { agent_key: string; prompt_hash: string | null }[];
+    const rows = db
+      .query("SELECT agent_key, prompt_hash FROM llm_call_log WHERE dry_run_group_id = ? ORDER BY created_at, id")
+      .all(id) as { agent_key: string; prompt_hash: string | null }[];
     expect(rows).toHaveLength(2);
     expect(rows.every((x) => x.prompt_hash)).toBe(true);
   });
@@ -501,7 +711,21 @@ describe("flows/runs dry-run exclusion (§6.6)", () => {
     db.run(
       `INSERT INTO llm_call_log (id, agent_key, purpose, source, provider, model, ok, latency_ms, created_by, created_at, cost_usd, is_dry_run, dry_run_group_id)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [ulid(), "pm", purpose, "llm", "openai", "gpt-x", 1, 10, "system", NOW, cost, dry ? 1 : 0, dry ? "dr_seed" : null],
+      [
+        ulid(),
+        "pm",
+        purpose,
+        "llm",
+        "openai",
+        "gpt-x",
+        1,
+        10,
+        "system",
+        NOW,
+        cost,
+        dry ? 1 : 0,
+        dry ? "dr_seed" : null,
+      ],
     );
   }
   test("default excludes dry-run rows from llmCalls AND summary; includeDryRun=1 includes them with the group id", async () => {
@@ -509,19 +733,33 @@ describe("flows/runs dry-run exclusion (§6.6)", () => {
     seedCall("dry-purpose", true, 0.02);
     // 다른 테스트가 남긴 행도 있고 요약은 7d 창이므로, 같은 창 조건의 DB 집계와 비교한다.
     const win = new Date(Date.now() - 7 * 86400_000).toISOString();
-    const prodCount = (db.query("SELECT COUNT(*) AS c FROM llm_call_log WHERE is_dry_run = 0 AND created_at >= ?").get(win) as { c: number }).c;
-    const dryCount = (db.query("SELECT COUNT(*) AS c FROM llm_call_log WHERE is_dry_run = 1 AND created_at >= ?").get(win) as { c: number }).c;
+    const prodCount = (
+      db.query("SELECT COUNT(*) AS c FROM llm_call_log WHERE is_dry_run = 0 AND created_at >= ?").get(win) as {
+        c: number;
+      }
+    ).c;
+    const dryCount = (
+      db.query("SELECT COUNT(*) AS c FROM llm_call_log WHERE is_dry_run = 1 AND created_at >= ?").get(win) as {
+        c: number;
+      }
+    ).c;
     expect(dryCount).toBeGreaterThan(0);
 
     const def = await req("/api/flows/runs", { headers: { cookie: analystCookie } });
-    const defBody = (await def.json()) as { data: { llmCalls: Array<Record<string, unknown>>; summary: { calls: number } }; meta: { includeDryRun: boolean; includeDryRunNote?: string } };
+    const defBody = (await def.json()) as {
+      data: { llmCalls: Array<Record<string, unknown>>; summary: { calls: number } };
+      meta: { includeDryRun: boolean; includeDryRunNote?: string };
+    };
     expect(defBody.data.llmCalls.some((c) => c.is_dry_run === 1)).toBe(false);
     expect(defBody.data.summary.calls).toBe(prodCount);
     expect(defBody.meta.includeDryRun).toBe(false);
     expect(defBody.meta.includeDryRunNote).toBeTypeOf("string");
 
     const incl = await req("/api/flows/runs?includeDryRun=1", { headers: { cookie: analystCookie } });
-    const inclBody = (await incl.json()) as { data: { llmCalls: Array<Record<string, unknown>>; summary: { calls: number } }; meta: { includeDryRunNote?: string } };
+    const inclBody = (await incl.json()) as {
+      data: { llmCalls: Array<Record<string, unknown>>; summary: { calls: number } };
+      meta: { includeDryRunNote?: string };
+    };
     const dryRows = inclBody.data.llmCalls.filter((c) => c.is_dry_run === 1);
     expect(dryRows.length).toBeGreaterThanOrEqual(1);
     expect(dryRows.every((c) => c.dry_run_group_id !== null)).toBe(true);
