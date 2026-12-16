@@ -32,6 +32,7 @@ import { releaseQueueNext } from "../../../../../../lib/market-sizing-pipeline.t
 import { recordRunFailureSafe } from "../../../../../../lib/market-failure.ts";
 import { encodeProseRef, prose } from "../../../../../../lib/localization/prose.ts";
 import { insertLocalizedSourceRows } from "../../../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../../lib/localization/enqueue.ts";
 import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 
 function failureCodeOf(violations: Array<{ code: string }>): string {
@@ -366,6 +367,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     db.run("UPDATE market_sizing_analysis SET status = 'completed', completed_at = ? WHERE id = ?", [now, id]);
   })();
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "market_sizing_version",
+      entityId: versionId,
+      sourceLocale: locale,
+      createdBy: ctx.userId,
+    });
+  } catch {
+    /* Honest degradation: on-demand localization remains available. */
+  }
 
   appendAudit(db, { actor: ctx.userId, action: "market_sizing_analysis.seed", target: `${id}:v${nextVersionNo}`, now });
 

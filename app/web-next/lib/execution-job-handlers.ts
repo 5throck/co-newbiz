@@ -7,6 +7,7 @@ import type { Db, ExecutionJobRow, ResourceClass } from "./execution-jobs.ts";
 import { NonRetryableJobError } from "./execution-jobs.ts";
 import { isLlmRateLimitReason, llmBreakerState } from "./llm-breaker.ts";
 import { normalizeOutputLocale, scheduledOutputLocale } from "./output-locale.ts";
+import { LOCALIZATION_JOB_KIND, runLocalizeArtifact } from "./localization/job.ts";
 
 export interface ExecutionJobContext {
   db: Db;
@@ -153,5 +154,16 @@ registerExecutionJobHandler("market-sizing.rerun", {
       throw err;
     }
     return result();
+  },
+});
+
+// ADR-0230 / design 2026-12-16-llm-output-locale §9.2-§9.3 — asynchronous
+// translation job filling the other eager locales (and on-demand requests)
+// from the entity's source localized_content rows.
+registerExecutionJobHandler(LOCALIZATION_JOB_KIND, {
+  resourceClass: "llm",
+  timeoutSec: 900,
+  async run(payload, { db, job }) {
+    return runLocalizeArtifact(payload, { db, job });
   },
 });

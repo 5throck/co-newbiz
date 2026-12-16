@@ -18,6 +18,7 @@ import { latestPropagationBatchForAnalysis } from "../../../../../lib/sizing-pro
 import { buildAnalysisDataState, classifyStoredVersionGrounding } from "../../../../../lib/s1-grounding.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { localizeProseDeep, translateStoredColumn } from "../../../../../lib/localization/server-prose.ts";
+import { overlayLocalized } from "../../../../../lib/localization/read.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -54,13 +55,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const versionRows = db
     .query(
-      `SELECT version_no, payload, changelog, created_by, created_at, data_confidence_grade, confidence_basis
+      `SELECT id, version_no, payload, changelog, created_by, created_at, data_confidence_grade, confidence_basis
        FROM market_sizing_version
        WHERE analysis_id = ? AND invalidated_at IS NULL
          AND COALESCE(json_extract(payload, '$.matrix.primarySource.raw.sourceType'), '') <> 'llm_prior'
        ORDER BY version_no DESC`,
     )
     .all(id) as Array<{
+    id: string;
     version_no: number;
     payload: string;
     changelog: string | null;
@@ -83,11 +85,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     } catch {
       payload = null;
     }
+    // Narrative overlay (ADR-0230 §7.5): manifest fields come from the current
+    // localized_content rows in the resolved viewer locale, with locale
+    // fallback metadata in payload._localization. Overlay BEFORE rendering
+    // ProseRef codes so narrative params inside ProseRef objects localize too.
+    // Read-only: no row, job or audit is written by this GET.
+    const overlaid = overlayLocalized(payload, "market_sizing_version", v.id, locale);
     return {
       ...v,
       // Deterministic ProseRef codes render server-side in the resolved viewer
       // locale so MCP/API consumers never receive raw code objects (ADR-0230 §8).
-      payload: localizeProseDeep(payload, locale),
+      payload: localizeProseDeep(overlaid, locale),
       changelog: translateStoredColumn(v.changelog, locale),
       confidence_basis: translateStoredColumn(v.confidence_basis, locale),
       legacyWarnings: localizeProseDeep(legacyWarningsOf(payload), locale),
