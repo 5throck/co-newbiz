@@ -15,7 +15,9 @@ import { s3CapabilityLines } from "../../../../../../lib/brownfield-universe.ts"
 import { dealShapeWriteGuard, DEAL_SHAPE_NOT_OPEN } from "../../../../../../lib/deal-shape-guard.ts";
 import { fail, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { completeOrFallback, type LlmOrFallback } from "../../../../../../lib/llm.ts";
-import { systemMessage } from "../../../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { resolveOutputLocale } from "../../../../../../lib/stage-prose.ts";
 import { route } from "../../../../../../lib/route.ts";
 
 export const DEAL_SHAPE_RECOMMEND_PROMPT_VERSION = "s7.deal_shape_recommend@2";
@@ -83,6 +85,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (denied) return denied;
   const { id } = await params;
   const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db }));
   const opp = db
     .query("SELECT id, name, capability_gap_json, target_universe_json FROM opportunity WHERE id = ?")
     .get(id) as
@@ -126,38 +129,29 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (capability.length > 0) manifest.push("S3 required capabilities");
   if (recorded.length > 0) manifest.push(`Recorded deal-shape verdicts: ${recorded.length}`);
 
-  const userContent = [
-    `Review item: ${opp.name}`,
-    "Shortlist:",
-    ...shortlist.map(
-      (t) => `- ${t.rank ?? "-"}. ${t.company_name}${t.universe_note ? ` — ${t.universe_note.slice(0, 160)}` : ""}`,
-    ),
-    opp.target_universe_json
-      ? `S6 target universe definition (reference): ${opp.target_universe_json.slice(0, 600)}`
-      : "",
-    capability.length > 0 ? `S3 required capabilities:\n${capability.join("\n")}` : "",
-    recorded.length > 0 ? `Deal-shape verdicts already recorded:\n${recorded.join("\n")}` : "",
-    "",
-    `Shape codes: ${DEAL_SHAPES.join(", ")}`,
-    "Decide overall viability first; list shapes only when viable. Return JSON only:",
-    '{"overall":{"viable":true,"intent":"integration|capability_access","rationale":"1-2 sentences citing the evidence; viable=null plus the missing data when it cannot be judged"},"shapes":[{"shape":"shape code","rationale":"1-2 sentences for this viable shape"}]}',
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  const llmRes: LlmOrFallback = await completeOrFallback(
-    [systemMessage("s7.deal_shape_recommend"), { role: "user" as const, content: userContent }],
-    () => "",
-    {
-      maxTokens: 1200,
-      agent: {
-        key: "brownfield-agent",
-        purpose: "S7 deal-shape evaluation: overall viability first, then viable shapes (proposal only)",
-        contextType: "opportunity",
-        contextId: id,
-      },
+  const rendered = renderPrompt("s7.deal_shape_recommend", {
+    outputLocale,
+    params: {
+      oppName: opp.name,
+      shortlistBlock: shortlist
+        .map(
+          (t) => `- ${t.rank ?? "-"}. ${t.company_name}${t.universe_note ? ` — ${t.universe_note.slice(0, 160)}` : ""}`,
+        )
+        .join("\n"),
+      hasUniverse: !!opp.target_universe_json,
+      universeDefinition: opp.target_universe_json ? opp.target_universe_json.slice(0, 600) : "",
+      hasCapability: capability.length > 0,
+      capabilityBlock: capability.join("\n"),
+      hasRecorded: recorded.length > 0,
+      recordedBlock: recorded.join("\n"),
+      shapeCodes: DEAL_SHAPES.join(", "),
     },
-  );
+  });
+
+  const llmRes: LlmOrFallback = await completeOrFallback(rendered.messages, () => "", {
+    maxTokens: 1200,
+    agent: rendered.agent,
+  });
 
   appendAudit(db, {
     actor: auth.auth.userId,

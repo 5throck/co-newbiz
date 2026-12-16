@@ -227,6 +227,24 @@ const COMPANY_PROFILE_VERSION_MANIFEST: EntityManifest = {
   ],
 };
 
+/** S6 Target Universe definition stored inline on the opportunity row
+ * (`target_universe_json`, mutable). Only the definition prose is narrative;
+ * direction/evidence records, bounds and keys stay as stored. */
+const OPPORTUNITY_TARGET_UNIVERSE_MANIFEST: EntityManifest = {
+  storage: "inline",
+  narrativeFields: ["/definition", "/criteria/*", "/scope", "/financial_criteria"],
+  legacyProseFields: ["/definition", "/criteria/*", "/scope", "/financial_criteria"],
+};
+
+/** S7 deal-shape evaluation rows (opportunity_deal_shape_evaluation, append-only
+ * superseded chain). Only the recorded rationale is narrative; shape/intent
+ * vocabularies, viability flags and evidence refs stay as stored. */
+const OPPORTUNITY_DEAL_SHAPE_EVALUATION_MANIFEST: EntityManifest = {
+  storage: "inline",
+  narrativeFields: ["/rationale"],
+  legacyProseFields: ["/rationale"],
+};
+
 export const LOCALIZATION_MANIFEST: Readonly<Record<string, EntityManifest>> = {
   market_sizing_version: MARKET_SIZING_VERSION_MANIFEST,
   committee_minutes: COMMITTEE_MINUTES_MANIFEST,
@@ -234,6 +252,8 @@ export const LOCALIZATION_MANIFEST: Readonly<Record<string, EntityManifest>> = {
   opportunity_sketch_version: OPPORTUNITY_SKETCH_VERSION_MANIFEST,
   synergy_version: SYNERGY_VERSION_MANIFEST,
   company_profile_version: COMPANY_PROFILE_VERSION_MANIFEST,
+  opportunity_target_universe: OPPORTUNITY_TARGET_UNIVERSE_MANIFEST,
+  opportunity_deal_shape_evaluation: OPPORTUNITY_DEAL_SHAPE_EVALUATION_MANIFEST,
 };
 
 /** Alias for consumers that read the manifest as a map. */
@@ -334,6 +354,8 @@ export function legacyProseFields(entityType: string, payload: unknown): LegacyP
  * unambiguously responsible (written as `localized_content.prompt_key`). */
 export function promptKeyForField(entityType: string, fieldPath: string): string | null {
   if (entityType === "opportunity_factors") return "s2.opportunity_factors";
+  if (entityType === "opportunity_target_universe") return "s6.universe_criteria_draft";
+  if (entityType === "opportunity_deal_shape_evaluation") return null;
   if (entityType === "opportunity_sketch_version") return "opportunity.sketch";
   if (entityType === "synergy_version") {
     if (/^\/(financialStrengths|financialWeaknesses|businessAssessment)/.test(fieldPath)) return "s3.synergy_fa";

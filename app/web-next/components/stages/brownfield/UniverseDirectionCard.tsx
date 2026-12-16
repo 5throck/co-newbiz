@@ -5,6 +5,7 @@
 import { useTranslations } from "next-intl";
 import type { OppDetail } from "./types.ts";
 import { UniverseDirectionView } from "./UniverseDirectionView.tsx";
+import { LocalizedContentStatus } from "../../LocalizedContentStatus.tsx";
 
 export function UniverseDirectionCard({ universe }: { universe: NonNullable<OppDetail["universe"]> }) {
   const t = useTranslations("stages.s67.directionCard");
@@ -22,6 +23,7 @@ export function UniverseDirectionCard({ universe }: { universe: NonNullable<OppD
   }
   return (
     <>
+      <LocalizedContentStatus localization={universe._localization} />
       {universe.scope && (
         <p className="mb-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
           {tu("coverageScope")} {universe.scope}

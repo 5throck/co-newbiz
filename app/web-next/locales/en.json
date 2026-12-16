@@ -13211,6 +13211,98 @@
           "unconfigured": "LLM not configured — the deterministic fallback creates no judgement proposals. A person should judge directly. No external web search is used."
         }
       }
+    },
+    "s6": {
+      "universe": {
+        "manifest": {
+          "s3_capabilities": "S3 required capabilities (capability gap register)",
+          "long_list": "Long list status"
+        },
+        "note": {
+          "no_grounding": "The S1 market analysis and S3 required-capability outputs needed for a proposal do not exist yet — complete the S1 analysis or record the S3 capability gap first.",
+          "llm_failed": "LLM call failed — the deterministic fallback does not invent criteria without evidence.",
+          "parse_failed": "Could not parse the LLM reply — try generating again."
+        }
+      },
+      "web_search": {
+        "fallback": {
+          "rationale": "Company master (md_company) industry-name match — deterministic proposal"
+        },
+        "reason": {
+          "quota_exceeded": "The web search quota is exceeded",
+          "unconfigured": "Live web search is not configured"
+        },
+        "note": {
+          "synthesis_failed": "{reason} — the LLM call also failed, so deterministic company-master proposals replace it.",
+          "knowledge_unverified": "{reason} — proposed from the model's own knowledge without live search evidence. Verify the facts separately before registering.",
+          "no_results": "No evidence was found in web search — falling back to deterministic company-master proposals.",
+          "llm_failed_fallback": "LLM call failed — falling back to the deterministic proposal.",
+          "playwright_quota": "The web search quota was exceeded, so evidence came from Playwright headless search — verify the source URLs.",
+          "playwright_unconfigured": "The web search API is not configured, so evidence came from Playwright headless search — verify the source URLs."
+        },
+        "unverified_prefix": "[unverified — model knowledge only, no live search evidence] "
+      }
+    },
+    "s7": {
+      "screening": {
+        "note": {
+          "all_judged": "Every item is already judged — the verdicts saved by a person are kept.",
+          "no_grounding": "No judgeable evidence was found in the secured information or web search — a person must judge directly.",
+          "no_drafts": "The evidence does not support any draft — a person must judge directly.",
+          "summary": "Created proposals for {proposed} of {total} unjudged items (secured {secured} + web search {web}). Review and edit, then confirm with \"Save verdicts\".",
+          "summary_unproposed": "Created proposals for {proposed} of {total} unjudged items (secured {secured} + web search {web}) — the remaining {unproposed} had no supporting evidence and need a person's judgement. Review and edit, then confirm with \"Save verdicts\"."
+        },
+        "evidence": {
+          "title": "Committee review — {proposed}/{total} verdict proposals",
+          "collected": "Collected: {items}"
+        },
+        "verdict": {
+          "confirmed": "Met",
+          "probable": "Met (inferred)",
+          "partial": "Partially met",
+          "unfulfilled": "Not met",
+          "insufficient": "Insufficient evidence"
+        }
+      }
+    },
+    "s8": {
+      "adoption": {
+        "manifest": {
+          "cases": "Business Cases (variants, scenarios, NPV/IRR)",
+          "kill_criteria": "Kill-criteria status",
+          "adoption_status": "Adoption status",
+          "investment_uncertainty": "Investment uncertainty (S5 simulation output, reference)",
+          "investment_summary_failed": "Investment uncertainty: summary failed"
+        },
+        "note": {
+          "llm_proposal": "LLM proposal — a person reviews it and adopts.",
+          "parse_failed": "LLM reply parsing failed — the deterministic RECOMMENDED case is echoed as-is.",
+          "llm_failed": "LLM call failed — the deterministic RECOMMENDED case is echoed as-is.",
+          "llm_unconfigured": "LLM not configured — recommending the deterministic RECOMMENDED case (market_forward first-pass criterion)."
+        },
+        "fallback": {
+          "rationale_with_case": "Deterministic fallback — recommending the RECOMMENDED case ({case}) under the market_forward first-pass criterion. A person reviews the figures before deciding adoption.",
+          "rationale_no_case": "Deterministic fallback — no RECOMMENDED case exists (insufficient figures or not generated).",
+          "already_adopted": "Already adopted: {modelId} (adopted by {adoptedBy})",
+          "not_adopted": "Not adopted",
+          "caution": "LLM not configured or failed — the \"what would change the recommendation\" draft is not included."
+        }
+      },
+      "ev_band": {
+        "note": {
+          "unconfigured": "LLM is not configured, so no recommendation was generated — band confirmation still works normally.",
+          "draft": "AI band recommendation draft — verify and refine the evidence before confirming the band (confirmation is a human act).",
+          "failure": "AI recommendation failed — {reason} (band confirmation still works normally; no draft)"
+        }
+      },
+      "price_evidence": {
+        "note": {
+          "no_web_search": "Web search is not configured (no TAVILY_API_KEY, DDG disabled) — enter the price manually.",
+          "no_results": "The search returned 0 results — no price is generated without evidence. Enter it manually or search with another phrasing.",
+          "llm_unconfigured": "LLM is not configured, so prices could not be extracted from the search results — review the results and enter the price manually.",
+          "no_verified_candidates": "No price candidate with verified evidence was found (not confirmed). Reviewed {count} search results but found no price stating currency, unit, and source — enter it manually or search again."
+        }
+      }
     }
   }
 }

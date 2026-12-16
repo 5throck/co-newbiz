@@ -9,11 +9,7 @@
 // 저장은 없다 — 사람이 "Long List에 등록"을 눌러야 brownfield_target 행이
 // 생긴다(기존 POST .../target-proposals 경로 재사용, discovery_source=
 // web_proposal로 기록).
-import {
-  directionHints,
-  directionPromptLines,
-  directionQueries,
-} from "../../../../../../lib/universe-direction-discovery.ts";
+import { directionHints, directionQueries } from "../../../../../../lib/universe-direction-discovery.ts";
 import type { StoredDirection } from "../../../../../../lib/universe-direction.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
@@ -30,7 +26,10 @@ import {
 import { playwrightSearch } from "../../../../../../lib/playwright-search.ts";
 import { companyKey, isSimilar } from "../../../../../../lib/name-similarity.ts";
 import { reliabilityForSource } from "../../../../../../lib/dd-checklist-tailor.ts";
-import { systemMessage } from "../../../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { resolveOutputLocale, stageText } from "../../../../../../lib/stage-prose.ts";
+import { defaultLocale, type Locale } from "../../../../../../i18n/config.ts";
 import { parseGapRegister } from "../../../../../../lib/capability-gap.ts";
 import {
   ignoredProposalRawNames,
@@ -104,6 +103,7 @@ function synthesisFallback(
   note: string,
   suppressed: Set<string> = new Set(),
   ignoreCounts: Map<string, number> = new Map(),
+  outputLocale: Locale = defaultLocale,
 ) {
   const existingKeys = new Set(existingNames.map(companyKey));
   const root = opp.market_scope ? opp.market_scope.replace(/ 제조| 업| 서비스| 산업| 시장/g, "").slice(0, 2) : null;
@@ -118,7 +118,7 @@ function synthesisFallback(
     rows.map((s) => ({
       company_name: s.name_ko,
       dart_corp_code: s.dart_corp_code,
-      rationale: "기업 마스터(md_company) 산업명 매칭 — 결정론 제안",
+      rationale: stageText(outputLocale, "s6", "web_search.fallback.rationale"),
       sources: [] as Suggestion["sources"],
       reliability: "C" as const,
     })),
@@ -145,43 +145,43 @@ async function llmKnowledgeFallback(
   requiredCapabilities: string[],
   existingNames: string[],
   oppId: string,
-  reason: string,
+  reasonCode: "quota_exceeded" | "unconfigured",
   suppressed: Set<string> = new Set(),
   ignoredNames: string[] = [],
   ignoreCounts: Map<string, number> = new Map(),
+  outputLocale: Locale = defaultLocale,
 ) {
-  const llmRes: LlmOrFallback = await completeOrFallback(
-    [
-      systemMessage("s6.target_proposal_web_search"),
-      {
-        role: "user" as const,
-        content: buildKnowledgePrompt(opp, universe, requiredCapabilities, existingNames, ignoredNames),
-      },
-    ],
-    () => "",
-    {
-      maxTokens: 1200,
-      agent: {
-        key: "market-intelligence-agent",
-        purpose: `S6 대상 후보 웹검색 제안 — ${reason}, LLM 자체 지식 폴백(미검증)`,
-        contextType: "opportunity",
-        contextId: oppId,
-      },
+  const rendered = renderPrompt("s6.target_proposal_web_search.knowledge", {
+    outputLocale,
+    params: {
+      ...basePromptParams(opp, universe, requiredCapabilities, existingNames, ignoredNames),
+      requiresCapability: requiredCapabilities.length > 0,
     },
-  );
+  });
+  const llmRes: LlmOrFallback = await completeOrFallback(rendered.messages, () => "", {
+    maxTokens: 1200,
+    agent: rendered.agent,
+  });
+  const reason = stageText(outputLocale, "s6", `web_search.reason.${reasonCode}`);
   if (llmRes.source !== "llm") {
     return synthesisFallback(
       db,
       actor,
       opp,
       existingNames,
-      `${reason} — LLM 호출도 실패해 기업 마스터 기반 결정론 제안으로 대체합니다.`,
+      stageText(outputLocale, "s6", "web_search.note.synthesis_failed", { reason }),
       suppressed,
       ignoreCounts,
+      outputLocale,
     );
   }
   const suggestions = withIgnoreCounts(
-    normalizeLlmKnowledgeSuggestions(llmRes, existingNames, suppressed),
+    normalizeLlmKnowledgeSuggestions(
+      llmRes,
+      existingNames,
+      suppressed,
+      stageText(outputLocale, "s6", "web_search.unverified_prefix"),
+    ),
     ignoreCounts,
   );
   appendAudit(db, {
@@ -194,7 +194,7 @@ async function llmKnowledgeFallback(
     {
       source: "llm_knowledge",
       provider: llmRes.provider,
-      note: `${reason} — 실시간 검색 근거 없이 LLM 자체 지식으로 제안했습니다. 사실 여부를 반드시 별도로 검증한 뒤 등록하세요.`,
+      note: stageText(outputLocale, "s6", "web_search.note.knowledge_unverified", { reason }),
       query_count: 0,
       suggestions,
     },
@@ -205,37 +205,55 @@ async function llmKnowledgeFallback(
 
 /** 테스트 가능성을 위해 export — 프롬프트 출력 계약(순수 함수). buildPrompt와
  * 같은 무시 이력 블록 계약(§3.4)을 공유한다. */
+export function basePromptParams(
+  opp: { name: string; market_scope: string | null },
+  universe: UniverseShape,
+  requiredCapabilities: string[],
+  existingNames: string[],
+  ignoredNames: string[] = [],
+): Record<string, string | number | boolean> {
+  const hints = directionHints(universe);
+  const hasDirection = !!(hints.valueChain || hints.priorities.length > 0 || hints.excludes.length > 0);
+  const line = (x: { type: string; why: string }) => `- ${x.type}${x.why ? ` (${x.why})` : ""}`;
+  return {
+    oppName: opp.name,
+    hasMarketScope: !!opp.market_scope,
+    marketScope: opp.market_scope ?? "",
+    hasDefinition: !!universe.definition,
+    definition: universe.definition ?? "",
+    hasCapabilities: requiredCapabilities.length > 0,
+    capabilities: requiredCapabilities.join(" · "),
+    hasCriteria: !!universe.criteria?.length,
+    criteria: (universe.criteria ?? []).join(" · "),
+    hasDirection,
+    hasValueChain: !!hints.valueChain,
+    valueChain: hints.valueChain,
+    hasPriority: hints.priorities.length > 0,
+    priorityLines: hints.priorities.map(line).join("\n"),
+    hasExclude: hints.excludes.length > 0,
+    excludeLines: hints.excludes.map(line).join("\n"),
+    existingNames: existingNames.length ? existingNames.map((n) => `- ${n}`).join("\n") : "(none)",
+    hasIgnored: ignoredNames.length > 0,
+    ignoredNames: ignoredNames.map((n) => `- ${n}`).join("\n"),
+  };
+}
+
 export function buildKnowledgePrompt(
   opp: { name: string; market_scope: string | null },
   universe: UniverseShape,
   requiredCapabilities: string[],
   existingNames: string[],
   ignoredNames: string[] = [],
+  outputLocale: Locale = defaultLocale,
 ): string {
-  const lines = [
-    `검토/안건(Brownfield로 결정된 기회): ${opp.name}`,
-    opp.market_scope ? `산업: ${opp.market_scope}` : "",
-    universe.definition ? `Target Universe 정의: ${universe.definition}` : "",
-    requiredCapabilities.length ? `필요 역량(S3, 미보유·부분 충족): ${requiredCapabilities.join(" · ")}` : "",
-    universe.criteria?.length ? `선정 기준: ${universe.criteria.join(" · ")}` : "",
-    ...directionPromptLines(directionHints(universe)),
-    "",
-    "이미 Long List에 등록된 후보(중복 제안 금지):",
-    existingNames.length ? existingNames.map((n) => `- ${n}`).join("\n") : "(없음)",
-    // design 2026-11-13 §3.4 — 무시 이력 힌트(어드바이저리). 규칙의 보증은
-    // 추출 후 하드 필터가 담당하므로, 이력이 없으면 블록 자체가 없다.
-    ignoredNames.length
-      ? `이전 제안에서 무시된 후보(재제안 금지):\n${ignoredNames.map((n) => `- ${n}`).join("\n")}`
-      : "",
-    "",
-    "실시간 웹 검색을 쓸 수 없습니다 — 당신의 사전 학습 지식만으로, 위 검토/안건·목표 시장" +
-      (requiredCapabilities.length ? "·필요 역량" : "") +
-      "에 부합한다고 확신하는 실제 존재하는 기업을 최대 3개까지만 제안하세요. 존재를 확신할 수 없는 기업명은 절대 지어내지 말고, " +
-      "확신이 없으면 후보를 줄여도 됩니다(0개도 가능). rationale에는 왜 적합하다고 판단했는지와 함께, 이 정보가 실시간 검색 근거 없이 " +
-      "학습 지식에만 기반한 것임을 명시하세요.",
-    'JSON만 반환: {"candidates":[{"company_name":"회사명(한글, 간결)","rationale":"판단 근거 + 미검증 명시"}]}',
-  ];
-  return lines.filter((l) => l !== "").join("\n");
+  const rendered = renderPrompt("s6.target_proposal_web_search.knowledge", {
+    outputLocale,
+    params: {
+      ...basePromptParams(opp, universe, requiredCapabilities, existingNames, ignoredNames),
+      requiresCapability: requiredCapabilities.length > 0,
+    },
+  });
+  return rendered.messages[1]?.content ?? "";
 }
 
 /** 테스트 가능성을 위해 export — llmKnowledgeFallback의 LLM 응답 정규화(순수 함수).
@@ -246,6 +264,7 @@ export function normalizeLlmKnowledgeSuggestions(
   llmRes: LlmOrFallback,
   existingNames: string[],
   suppressed: Set<string> = new Set(),
+  unverifiedPrefix: string = stageText(defaultLocale, "s6", "web_search.unverified_prefix"),
 ): Suggestion[] {
   if (llmRes.source !== "llm") return [];
   const parsed = parseJson(llmRes.text);
@@ -257,7 +276,7 @@ export function normalizeLlmKnowledgeSuggestions(
     const name = typeof c.company_name === "string" ? c.company_name.trim().slice(0, 120) : "";
     if (!name || suppressed.has(companyKey(name)) || isSimilar(name, seen)) continue;
     const rationaleRaw = typeof c.rationale === "string" ? c.rationale.trim().slice(0, 560) : "";
-    const rationale = `[미검증 — LLM 자체 지식, 실시간 검색 근거 없음] ${rationaleRaw}`.slice(0, 600);
+    const rationale = `${unverifiedPrefix}${rationaleRaw}`.slice(0, 600);
     out.push({ company_name: name, rationale, sources: [], reliability: "C" });
     seen.push(name);
     if (out.length >= 3) break;
@@ -274,6 +293,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
   if (denied) return denied;
   const { oppId } = await params;
   const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db }));
   const opp = db
     .query("SELECT id, name, market_scope, target_universe_json, capability_gap_json FROM opportunity WHERE id = ?")
     .get(oppId) as
@@ -326,8 +346,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
       const headless = await playwrightSearch(queries, 10);
       if (headless.length > 0) {
         sources = headless;
-        searchNote =
-          "웹 검색 쿼터가 초과되어 Playwright headless 검색으로 근거를 확보했습니다 — 출처 URL을 반드시 확인하세요.";
+        searchNote = stageText(outputLocale, "s6", "web_search.note.playwright_quota");
       } else {
         environmentFailure = true;
       }
@@ -336,8 +355,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
     // TAVILY_API_KEY 미설정 — Playwright headless 검색을 1차 수단으로 쓴다.
     sources = await playwrightSearch(queries, 10);
     if (sources.length > 0) {
-      searchNote =
-        "웹 검색 API가 설정되지 않아 Playwright headless 검색으로 근거를 확보했습니다 — 출처 URL을 반드시 확인하세요.";
+      searchNote = stageText(outputLocale, "s6", "web_search.note.playwright_unconfigured");
     } else {
       environmentFailure = true;
     }
@@ -354,10 +372,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
         requiredCapabilities,
         existingNames,
         oppId,
-        isWebResearchConfigured() ? "웹 검색 쿼터가 초과되었습니다" : "실시간 웹 검색이 설정되지 않았습니다",
+        isWebResearchConfigured() ? "quota_exceeded" : "unconfigured",
         suppressed,
         ignoredNames,
         ignoreCounts,
+        outputLocale,
       );
     }
     return synthesisFallback(
@@ -365,32 +384,26 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
       auth.auth.userId,
       opp,
       existingNames,
-      "웹 검색에서 근거를 찾지 못했습니다 — 기업 마스터 기반 결정론 제안으로 대체합니다.",
+      stageText(outputLocale, "s6", "web_search.note.no_results"),
       suppressed,
       ignoreCounts,
+      outputLocale,
     );
   }
 
   // 2) LLM이 검색 근거에 등장하는 회사만 제안하게 한다.
-  const llmRes: LlmOrFallback = await completeOrFallback(
-    [
-      systemMessage("s6.target_proposal_web_search"),
-      {
-        role: "user" as const,
-        content: buildPrompt(opp, universe, requiredCapabilities, existingNames, sources, ignoredNames),
-      },
-    ],
-    () => "",
-    {
-      maxTokens: 1600,
-      agent: {
-        key: "market-intelligence-agent",
-        purpose: "S6 대상 후보 웹검색 제안 — 실검색 근거 기반 후보 도출",
-        contextType: "opportunity",
-        contextId: oppId,
-      },
+  const renderedPrompt = renderPrompt("s6.target_proposal_web_search.web", {
+    outputLocale,
+    params: {
+      ...basePromptParams(opp, universe, requiredCapabilities, existingNames, ignoredNames),
+      requiresCapability: requiredCapabilities.length > 0,
+      sourceBlock: sources.map((s, i) => `[${i + 1}] ${s.title}\nURL: ${s.url}\n${s.snippet.slice(0, 300)}`).join("\n"),
     },
-  );
+  });
+  const llmRes: LlmOrFallback = await completeOrFallback(renderedPrompt.messages, () => "", {
+    maxTokens: 1600,
+    agent: renderedPrompt.agent,
+  });
 
   const suggestions = await enrichSuggestions(
     withIgnoreCounts(normalizeLlmSuggestions(llmRes, sources, existingNames, suppressed), ignoreCounts),
@@ -405,7 +418,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
     {
       source: llmRes.source,
       provider: llmRes.provider,
-      note: llmRes.source === "synthesis" ? "LLM 호출 실패 — 결정론 폴백으로 대체했습니다." : searchNote,
+      note:
+        llmRes.source === "synthesis"
+          ? stageText(outputLocale, "s6", "web_search.note.llm_failed_fallback")
+          : searchNote,
       query_count: queries.length,
       suggestions,
     },
@@ -445,31 +461,17 @@ export function buildPrompt(
   existingNames: string[],
   sources: WebSource[],
   ignoredNames: string[] = [],
+  outputLocale: Locale = defaultLocale,
 ): string {
-  const lines = [
-    `검토/안건(Brownfield로 결정된 기회): ${opp.name}`,
-    opp.market_scope ? `산업: ${opp.market_scope}` : "",
-    universe.definition ? `Target Universe 정의: ${universe.definition}` : "",
-    requiredCapabilities.length ? `필요 역량(S3, 미보유·부분 충족): ${requiredCapabilities.join(" · ")}` : "",
-    universe.criteria?.length ? `선정 기준: ${universe.criteria.join(" · ")}` : "",
-    ...directionPromptLines(directionHints(universe)),
-    "",
-    "이미 Long List에 등록된 후보(중복 제안 금지):",
-    existingNames.length ? existingNames.map((n) => `- ${n}`).join("\n") : "(없음)",
-    ignoredNames.length
-      ? `이전 제안에서 무시된 후보(재제안 금지):\n${ignoredNames.map((n) => `- ${n}`).join("\n")}`
-      : "",
-    "",
-    requiredCapabilities.length
-      ? "아래 번호 매기기된 검색 근거만 사용해, 위 검토/안건과 목표 시장에 해당하면서 특히 필요 역량(S3)을 실제로 보유했다고 확인되는 대상 후보 기업을 3~5개 제안하세요. 근거에 역량 보유 여부가 나타나지 않는 후보는 rationale에 그 한계를 명시하세요."
-      : "아래 번호 매기기된 검색 근거만 사용해, 이 산업·목표 시장에 해당하는 대상 후보 기업을 3~5개 제안하세요.",
-    // design 2026-11-11 §4.1 — dart_corp_name은 선택 필드(코드는 절대 요구하지
-    // 않는다 — 환각 위험; 이름만 결정론 캐시로 검증한다).
-    'JSON만 반환: {"candidates":[{"company_name":"회사명(한글, 간결)","dart_corp_name":"DART 공시에 등록된 정확한 법인명(확실할 때만, 모르면 생략)","rationale":"근거 요약 2~3문장 — 어떤 검색 근거에서 확인했는지 인용","source_indices":[근거 번호 배열]}]}',
-    "",
-    ...sources.map((s, i) => `[${i + 1}] ${s.title}\nURL: ${s.url}\n${s.snippet.slice(0, 300)}`),
-  ];
-  return lines.filter((l) => l !== "").join("\n");
+  const rendered = renderPrompt("s6.target_proposal_web_search.web", {
+    outputLocale,
+    params: {
+      ...basePromptParams(opp, universe, requiredCapabilities, existingNames, ignoredNames),
+      requiresCapability: requiredCapabilities.length > 0,
+      sourceBlock: sources.map((s, i) => `[${i + 1}] ${s.title}\nURL: ${s.url}\n${s.snippet.slice(0, 300)}`).join("\n"),
+    },
+  });
+  return rendered.messages[1]?.content ?? "";
 }
 
 /** 테스트 가능성을 위해 export — LLM 응답 화이트리스트 정규화(순수 함수).

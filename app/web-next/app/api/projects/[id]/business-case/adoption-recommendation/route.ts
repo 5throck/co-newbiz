@@ -12,7 +12,10 @@ import { completeOrFallback, isLlmConfigured } from "../../../../../../lib/llm.t
 import { investUncertaintyApplies } from "../../../../../../lib/investment-uncertainty-applies.ts";
 import { buildInvestUncertainty, investUncertaintyBriefText } from "../../../../../../lib/investment-uncertainty-s8.ts";
 import { route } from "../../../../../../lib/route.ts";
-import { promptAgent, systemMessage } from "../../../../../../lib/prompts.ts";
+import type { Locale } from "../../../../../../i18n/config.ts";
+import { renderPrompt } from "../../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { resolveOutputLocale, stageText } from "../../../../../../lib/stage-prose.ts";
 
 interface RecoPayload {
   recommended_model_id: string | null;
@@ -58,6 +61,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const { id } = await params;
   if (!visibleProject(ctx, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, ctx, { db }));
 
   // 매니페스트 (자기 단계): 6개 case + 킬크라이어리아 상태
   // Excluded-target cases (dropped from the Short List) never reach the LLM prompt,
@@ -79,10 +83,14 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     const npv = sims
       .map((s) => `${s.percentile ?? "?"}: ${s.npv_krw_m != null ? Math.round(s.npv_krw_m) : "?"}`)
       .join(", ");
-    return `- id=${c.id} ${c.name} (${c.kind}${c.scenario ? `, ${c.scenario}` : ""}${c.variant ? `, ${c.variant}` : ""})${c.recommended ? " [결정론 RECOMMENDED]" : ""}${c.adopted ? " [채택됨]" : ""}${npv ? ` NPV ${npv}` : ""}`;
+    return `- id=${c.id} ${c.name} (${c.kind}${c.scenario ? `, ${c.scenario}` : ""}${c.variant ? `, ${c.variant}` : ""})${c.recommended ? " [deterministic RECOMMENDED]" : ""}${c.adopted ? " [adopted]" : ""}${npv ? ` NPV ${npv}` : ""}`;
   });
-  // biome-ignore format: keep the manifest on one line — i18n-lint counts Korean lines
-  const fullManifest = ["Business Case 6종(variant·시나리오·NPV/IRR)", "킬크라이어리아 상태", "채택 현황", "투자 불확실성(S5 시뮬레이션 산출물, 참고)"];
+  const fullManifest = [
+    stageText(outputLocale, "s8", "adoption.manifest.cases"),
+    stageText(outputLocale, "s8", "adoption.manifest.kill_criteria"),
+    stageText(outputLocale, "s8", "adoption.manifest.adoption_status"),
+    stageText(outputLocale, "s8", "adoption.manifest.investment_uncertainty"),
+  ];
 
   const manifest = investUncertaintyApplies(db, id) ? fullManifest : fullManifest.slice(0, -1);
   let investLine: string | null = null;
@@ -90,7 +98,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     try {
       investLine = investUncertaintyBriefText(buildInvestUncertainty(db, id));
     } catch {
-      investLine = "투자 불확실성: 요약 실패";
+      investLine = stageText(outputLocale, "s8", "adoption.manifest.investment_summary_failed");
     }
   }
 
@@ -100,19 +108,23 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   let note: string;
   const recommendedCase = cases.find((c) => c.recommended);
   if (isLlmConfigured()) {
-    const res = await completeOrFallback(
-      [
-        systemMessage("s8.business_case_adoption"),
-        {
-          role: "user" as const,
-          content:
-            "어떤 case를 채택할지 권고하세요. recommended_model_id는 아래 나열된 case의 id 그대로여야 합니다.\n" +
-            `JSON: {"recommended_model_id":"case id","rationale_draft":"채택 근거 초안 3~5문장(수치 인용)","what_would_change":"무엇이 바뀌면 권고가 뒤집히는가","key_evidence":["..."],"cautions":["..."]}\n\n${[...caseLines, `\n[킬크라이어리아]\n${kills.length > 0 ? kills.map((k) => `- ${k.criterion_id}: ${k.action} → ${k.outcome}`).join("\n") : "없음"}`, ...(investLine === null ? [] : [`\n[투자 불확실성(S5 시뮬레이션 산출물, 참고)]\n${investLine}`]), `\n[채택 현황]\n${adoptionRow ? `${adoptionRow.modelId} (채택자 ${adoptionRow.adoptedBy})` : "미채택"}`].join("\n")}`,
-        },
-      ],
-      () => "",
-      { maxTokens: 1800, agent: promptAgent("s8.business_case_adoption") },
-    );
+    const killsBlock =
+      kills.length > 0 ? kills.map((k) => `- ${k.criterion_id}: ${k.action} → ${k.outcome}`).join("\n") : "None";
+    const adoptionBlock = adoptionRow ? `${adoptionRow.modelId} (adopted by ${adoptionRow.adoptedBy})` : "Not adopted";
+    const rendered = renderPrompt("s8.business_case_adoption", {
+      outputLocale,
+      params: {
+        caseBlock: caseLines.join("\n"),
+        killsBlock,
+        hasInvest: investLine !== null,
+        investBlock: investLine ?? "",
+        adoptionBlock,
+      },
+    });
+    const res = await completeOrFallback(rendered.messages, () => "", {
+      maxTokens: 1800,
+      agent: rendered.agent,
+    });
     if (res.source === "llm") {
       const start = res.text.indexOf("{");
       const end = res.text.lastIndexOf("}");
@@ -128,18 +140,18 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         payload = normalize(raw as Record<string, unknown>, new Set(cases.map((c) => c.id)));
         source = "llm";
         provider = res.provider;
-        note = "LLM 제안 — 검토한 뒤 사람이 채택합니다 (경계 #2).";
+        note = stageText(outputLocale, "s8", "adoption.note.llm_proposal");
       } else {
-        payload = echoRecommended(recommendedCase, adoptionRow);
-        note = "LLM 응답 파싱 실패 — 결정론 RECOMMENDED를 그대로 권고했습니다.";
+        payload = echoRecommended(recommendedCase, adoptionRow, outputLocale);
+        note = stageText(outputLocale, "s8", "adoption.note.parse_failed");
       }
     } else {
-      payload = echoRecommended(recommendedCase, adoptionRow);
-      note = "LLM 호출 실패 — 결정론 RECOMMENDED를 그대로 권고했습니다.";
+      payload = echoRecommended(recommendedCase, adoptionRow, outputLocale);
+      note = stageText(outputLocale, "s8", "adoption.note.llm_failed");
     }
   } else {
-    payload = echoRecommended(recommendedCase, adoptionRow);
-    note = "LLM 미구성 — 결정론 RECOMMENDED(market_forward 진행 1차 기준)를 권고합니다.";
+    payload = echoRecommended(recommendedCase, adoptionRow, outputLocale);
+    note = stageText(outputLocale, "s8", "adoption.note.llm_unconfigured");
   }
 
   appendAudit(db, {
@@ -154,14 +166,25 @@ export const POST = route(async (request: Request, { params }: { params: Promise
 function echoRecommended(
   recommendedCase: { id: string; name: string; scenario: string | null; variant: string } | undefined,
   adoptionRow: { modelId: string; adoptedBy: string } | null,
+  outputLocale: Locale,
 ): RecoPayload {
+  const caseLabel = recommendedCase
+    ? `${recommendedCase.name}${recommendedCase.scenario ? `, ${recommendedCase.scenario}` : ""}`
+    : "";
   return {
     recommended_model_id: recommendedCase?.id ?? null,
     rationale_draft: recommendedCase
-      ? `결정론 폴백 — market_forward 진행 1차 기준 RECOMMENDED 케이스(${recommendedCase.name}${recommendedCase.scenario ? `, ${recommendedCase.scenario}` : ""})를 권고합니다. 채택 판단은 사람이 수치를 직접 검토해 수행하세요.`
-      : "결정론 폴백 — RECOMMENDED 케이스가 없습니다 (수치 부족 또는 미생성).",
+      ? stageText(outputLocale, "s8", "adoption.fallback.rationale_with_case", { case: caseLabel })
+      : stageText(outputLocale, "s8", "adoption.fallback.rationale_no_case"),
     what_would_change: null,
-    key_evidence: [adoptionRow ? `이미 채택됨: ${adoptionRow.modelId} (채택자 ${adoptionRow.adoptedBy})` : "미채택"],
-    cautions: ["LLM 미구성 또는 실패 — '무엇이 바뀌면 뒤집히는가' 초안은 포함되지 않았습니다."],
+    key_evidence: [
+      adoptionRow
+        ? stageText(outputLocale, "s8", "adoption.fallback.already_adopted", {
+            modelId: adoptionRow.modelId,
+            adoptedBy: adoptionRow.adoptedBy,
+          })
+        : stageText(outputLocale, "s8", "adoption.fallback.not_adopted"),
+    ],
+    cautions: [stageText(outputLocale, "s8", "adoption.fallback.caution")],
   };
 }

@@ -8,6 +8,7 @@ import { authenticate } from "../../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { draftPriceEvidence } from "../../../../../../lib/price-evidence.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 
 /** Subject resolution — company name (md_project.company_id) first, then the
  *  source opportunity's name + market scope as the fallback subject. */
@@ -40,9 +41,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return badRequest("invalid_request", "subject must be a string.");
   }
   const custom = typeof body?.subject === "string" && body.subject.trim() ? body.subject.trim() : null;
-  const { subject, company } = resolveSubject(getDb(), id);
+  const db = getDb();
+  const { subject, company } = resolveSubject(db, id);
+  const outputLocale = await resolveRequestLocale(request, auth.auth, { db });
   try {
-    const draft = await draftPriceEvidence({ subject: custom ?? subject, company });
+    const draft = await draftPriceEvidence({ subject: custom ?? subject, company, outputLocale });
     return ok({ ...draft, subject: custom ?? subject }, 200);
   } catch (err) {
     return badRequest(

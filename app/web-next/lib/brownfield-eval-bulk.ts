@@ -84,7 +84,7 @@ import {
   disclosureEvidenceBlock,
   parseTechnicalDrafts,
   profileEvidenceBlock,
-  technicalDraftUserContent,
+  renderTechnicalDraftPrompt,
   webEvidenceBlock,
   type TechnicalCriterionInput,
 } from "./brownfield-technical-draft.ts";
@@ -103,8 +103,8 @@ import {
 import { loadLatestProfile } from "./company-profile-pipeline.ts";
 import { listConfirmedCompetitors } from "./company-competitors.ts";
 import { completeOrFallback, isLlmConfigured } from "./llm.ts";
-import { systemMessage } from "./prompts.ts";
 import { isWebResearchConfigured, researchSources, type WebSource } from "./web-research.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
 
 // ---------------------------------------------------------------------------------------------------------------
 // Constants and dependencies.
@@ -139,6 +139,8 @@ export interface BulkEvalDeps {
   complete: typeof completeOrFallback;
   isWebConfigured: () => boolean;
   webSearch: (query: string) => Promise<WebSource[]>;
+  /** Output locale passed to renderPrompt (captured requester locale; default ko). */
+  outputLocale?: Locale;
 }
 
 const defaultDeps: BulkEvalDeps = {
@@ -156,6 +158,7 @@ const defaultDeps: BulkEvalDeps = {
   complete: completeOrFallback,
   isWebConfigured: isWebResearchConfigured,
   webSearch: (q) => researchSources([q], 3),
+  outputLocale: defaultLocale,
 };
 
 let testDeps: Partial<BulkEvalDeps> | null = null;
@@ -803,30 +806,21 @@ async function technicalDraft(
       }
       const windows = selectPromptWindows(sections, criteria);
       const webCounts = new Map([...webByCriterion].map(([id, ws]) => [id, ws.length] as const));
-      const llmRes = await deps.complete(
-        [
-          systemMessage(TECHNICAL_PROMPT_KEY),
-          {
-            role: "user" as const,
-            content: technicalDraftUserContent(companyName, criteria, {
-              profile: profileText,
-              disclosures: disclosureEvidenceBlock(evidenceDisclosures),
-              web: webEvidenceBlock(webByCriterion, criteria),
-              businessReport: businessReportWindowsBlock(report?.rcept_no ?? null, windows, webCounts),
-            }),
-          },
-        ],
-        () => "",
+      const rendered = renderTechnicalDraftPrompt(
+        companyName,
+        criteria,
         {
-          maxTokens: 2400,
-          agent: {
-            key: "brownfield-agent",
-            purpose: "S6 일괄 기술 평가 판정 초안 — 공시·사업보고서·프로파일 근거 기반",
-            contextType: "opportunity",
-            contextId: c.oppId,
-          },
+          profile: profileText,
+          disclosures: disclosureEvidenceBlock(evidenceDisclosures),
+          web: webEvidenceBlock(webByCriterion, criteria),
+          businessReport: businessReportWindowsBlock(report?.rcept_no ?? null, windows, webCounts),
         },
+        deps.outputLocale ?? defaultLocale,
       );
+      const llmRes = await deps.complete(rendered.messages, () => "", {
+        maxTokens: 2400,
+        agent: rendered.agent,
+      });
       // ADR-0131: a genuine LLM failure never overwrites a good version — the step fails, no version is written.
       if (llmRes.source !== "llm") throw new Error("llm_failed");
       const parsed = parseTechnicalDrafts(llmRes, webByCriterion, criteria);

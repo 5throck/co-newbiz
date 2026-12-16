@@ -21,6 +21,13 @@ import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { dealShapeWriteGuard, DEAL_SHAPE_NOT_OPEN } from "../../../../../lib/deal-shape-guard.ts";
 import { fail, notFound, ok } from "../../../../../lib/envelope.ts";
 import { route } from "../../../../../lib/route.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
+import { overlayLocalized } from "../../../../../lib/localization/read.ts";
+import { localizeProseDeep } from "../../../../../lib/localization/server-prose.ts";
+import { insertLocalizedSourceRows } from "../../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../lib/localization/enqueue.ts";
+import type { Locale } from "../../../../../i18n/config.ts";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const tooLarge = () => fail(413, "payload_too_large", `The request body must be at most ${MAX_BODY_BYTES} bytes.`);
@@ -36,7 +43,16 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   const { id } = await params;
   const db = getDb();
   if (!db.query("SELECT id FROM opportunity WHERE id = ?").get(id)) return notFound();
-  const { live, overall, history, verdict, live_token } = listDealShapeEvaluations(db, id);
+  const locale = (await resolveRequestLocale(request, auth.auth, { db })) as Locale;
+  const overlaid = <T extends { id: string; rationale: string }>(row: T | null): T | null =>
+    row
+      ? localizeProseDeep(overlayLocalized(row, "opportunity_deal_shape_evaluation", row.id, locale, { db }), locale)
+      : null;
+  const raw = listDealShapeEvaluations(db, id);
+  const live = raw.live.map((r) => overlaid(r) ?? r);
+  const overall = overlaid(raw.overall);
+  const history = raw.history.map((r) => overlaid(r) ?? r);
+  const { verdict, live_token } = raw;
   const selected = new Set(live.map((r) => r.shape));
   const unselected = DEAL_SHAPES.filter((s) => !selected.has(s));
   return ok(
@@ -70,6 +86,8 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     if (denied) return denied;
   }
   const { id } = await params;
+  const db0 = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, ctx, { db: db0 }));
   // A verdict is at most 8 shapes x (2000 + 2000) chars; refuse anything bigger before parsing (Content-Length first, then the real text).
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return tooLarge();
   const text = await request.text().catch(() => "");
@@ -105,13 +123,24 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   try {
     // Any evaluated_by / evaluator field in the body is ignored: the verdict belongs to the calling session user.
     // The audit entry is written inside the repository transaction: if it throws, the write rolls back (no unaudited verdict).
-    const onWrite = (r: DealShapeWriteResult) =>
+    const onWrite = (r: DealShapeWriteResult) => {
+      for (const row of r.rows) {
+        insertLocalizedSourceRows(db, {
+          entityType: "opportunity_deal_shape_evaluation",
+          entityId: row.id,
+          payload: { rationale: row.rationale },
+          locale: outputLocale,
+          createdBy: ctx.userId,
+          createdAt: now,
+        });
+      }
       appendAudit(db, {
         actor: ctx.userId,
         action: body.viable ? "opportunity.deal_shape.record_viable_set" : "opportunity.deal_shape.record_not_viable",
         target: `${id}:${r.rows.map((x) => x.id).join(",")}:superseded=${r.superseded.join(",")}`,
         now,
       });
+    };
     const base = { opportunityId: id, liveToken: body.live_token, evaluatedBy: ctx.userId, now, onWrite };
     const result =
       body.viable === false
@@ -119,6 +148,21 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         : recordViableShapes(db, { ...base, intent: body.intent, shapes: body.shapes });
     if (!result.changed)
       return ok({ verdict: body.viable ? "viable" : "not_viable", rows: [], superseded: [], changed: false }, 200);
+    try {
+      for (const row of result.rows) {
+        enqueueEagerLocalizationJobs(db, {
+          entityType: "opportunity_deal_shape_evaluation",
+          entityId: row.id,
+          sourceLocale: outputLocale,
+          createdBy: ctx.userId,
+        });
+      }
+    } catch (err) {
+      console.warn(
+        `[deal-shapes] eager localization enqueue failed for ${id}:`,
+        err instanceof Error ? err.message : String(err),
+      );
+    }
     return ok(
       {
         verdict: body.viable ? "viable" : "not_viable",

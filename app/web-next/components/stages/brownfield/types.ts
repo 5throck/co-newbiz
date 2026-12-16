@@ -113,11 +113,19 @@ export interface FinancialsResp {
 }
 export interface OppDetail {
   opportunity: { id: string; name: string };
+  legacyProse?: { legacy: boolean; fields: string[]; language: "ko" | null } | null;
   universe?: {
     definition: string;
     criteria?: string[];
     scope?: string | null;
     financial_criteria?: string | null;
+    _localization?: {
+      requested?: string | null;
+      served?: Record<string, string>;
+      fallbacks?: string[];
+      stale?: string[];
+      provenance?: Record<string, string>;
+    };
     min_long_list?: number;
     // Direction review (design 2026-11-17 §5.4) — additive keys; legacy records omit them.
     direction_version?: 1;

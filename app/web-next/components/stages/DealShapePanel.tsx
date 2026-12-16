@@ -31,6 +31,7 @@ import {
 import { DealShapeForm } from "./DealShapeForm.tsx";
 import { DealShapeRecommendCard, EMPTY_RECO, type RecoState } from "./DealShapeRecommendCard.tsx";
 import { useDealShapeLabels } from "./useDealShapeLabels.ts";
+import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 
 type Chip = "viable" | "not_viable";
 function Verdict({ state }: { state: Chip }) {
@@ -211,6 +212,7 @@ export function DealShapePanelView(p: DealShapePanelViewProps) {
                         </>
                       )}
                     </div>
+                    <LocalizedContentStatus localization={r._localization} />
                     <p className="m-0 mt-1">
                       {r.rationale}
                       {r.evidence_ref && (
@@ -269,6 +271,7 @@ export function DealShapePanelView(p: DealShapePanelViewProps) {
                     )}{" "}
                     · {who(r)}
                     <span className="block text-[color:var(--muted-fg)]">
+                      <LocalizedContentStatus localization={r._localization} />
                       {r.rationale} <span>({t("superseded")})</span>
                     </span>
                   </li>
