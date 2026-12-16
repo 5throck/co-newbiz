@@ -1,7 +1,8 @@
 // MCP locale pass-through (ADR-0230 §4.1, design 2026-12-16-llm-output-locale
 // §4.1, §12 PR 4): the shared REST client forwards the optional `locale` tool
-// argument as Accept-Language (absent when not supplied), every advertised
-// tool schema includes the argument, and no new tool/route exists.
+// argument as an explicit request locale (query parameter; absent when not
+// supplied), every advertised tool schema includes the argument, and no new
+// tool/route exists.
 import { describe, expect, test } from "bun:test";
 import type { RestPort, RestRequestOptions } from "../../mcp/co-newbiz/shared/rest-port.ts";
 import type { Envelope } from "../../mcp/co-newbiz/shared/rest-client.ts";
@@ -72,20 +73,20 @@ describe("MCP locale argument forwarding", () => {
       const props = def.inputSchema.properties as Record<string, { type?: string; description?: string }>;
       expect(props.locale, tool.name).toBeDefined();
       expect(props.locale.type, tool.name).toBe("string");
-      expect(props.locale.description, tool.name).toContain("Accept-Language");
+      expect(props.locale.description, tool.name).toContain("profile");
       const required = def.inputSchema.required ?? [];
       expect(required, tool.name).not.toContain("locale");
     }
   });
 });
 
-describe("shared REST client Accept-Language header", () => {
-  test("sets Accept-Language when locale is given and omits it otherwise", async () => {
-    const seen: Array<string | null> = [];
+describe("shared REST client explicit locale request", () => {
+  test("sets the locale query parameter (and Accept-Language) when given and omits both otherwise", async () => {
+    const seen: Array<{ search: string; lang: string | null }> = [];
     const server = Bun.serve({
       port: 0,
       fetch(req) {
-        seen.push(req.headers.get("accept-language"));
+        seen.push({ search: new URL(req.url).search, lang: req.headers.get("accept-language") });
         return Response.json({ data: null, meta: {}, error: null });
       },
     });
@@ -94,10 +95,14 @@ describe("shared REST client Accept-Language header", () => {
     process.env.CO_NEWBIZ_API_TOKEN = "test-token";
     process.env.CO_NEWBIZ_API_BASE_URL = `http://localhost:${server.port}`;
     try {
-      await rest.get("/api/example", { locale: "en" });
-      await rest.get("/api/example");
+      await rest.get("/api/example?limit=5", { locale: "en" });
+      await rest.get("/api/example?limit=5");
       await rest.post("/api/example", { a: 1 }, { locale: "ko" });
-      expect(seen).toEqual(["en", null, "ko"]);
+      expect(seen).toEqual([
+        { search: "?limit=5&locale=en", lang: "en" },
+        { search: "?limit=5", lang: null },
+        { search: "?locale=ko", lang: "ko" },
+      ]);
     } finally {
       server.stop(true);
       if (prevToken === undefined) delete process.env.CO_NEWBIZ_API_TOKEN;

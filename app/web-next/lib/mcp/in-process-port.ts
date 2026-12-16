@@ -1,4 +1,4 @@
-// @version 1.3.0
+// @version 1.4.0
 // InProcessRestPort — ADR-0154 §1, design §3.1.
 //
 // Runs the existing Next.js route handlers directly (no network hop) as the
@@ -507,6 +507,7 @@ export class InProcessRestPort implements RestPort {
     opts?: RestRequestOptions,
   ): Promise<Envelope<T>> {
     const url = new URL(path, "http://in-process.invalid");
+    if (opts?.locale) url.searchParams.set("locale", opts.locale);
     if (isHumanOnly(method, url.pathname, body)) {
       return envelopeError<T>(
         "human_only",
@@ -522,8 +523,9 @@ export class InProcessRestPort implements RestPort {
       method,
       headers: {
         "Content-Type": "application/json",
-        // ADR-0230 §4.1: the MCP locale argument reaches the route handler
-        // as Accept-Language, exactly like the stdio REST client's header.
+        // ADR-0230 §4.1: the explicit MCP locale reaches the route handler as
+        // the query locale (outranking the stored profile), with the header
+        // kept for compatibility, exactly like the stdio REST client.
         ...(opts?.locale ? { "Accept-Language": opts.locale } : {}),
       },
       body: body === undefined || method === "GET" ? undefined : JSON.stringify(body),

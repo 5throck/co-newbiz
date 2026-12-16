@@ -372,7 +372,7 @@ export function toolsFor(_transport: McpTransportKind): RegistryTool[] {
 
 export function toToolDefinition(t: RegistryTool): ToolDefinition {
   // ADR-0230 §4.1: every tool advertises the shared optional `locale`
-  // argument; callTool injects it as Accept-Language on the RestPort.
+  // argument; callTool injects it as an explicit request locale on the RestPort.
   const inputSchema = {
     ...t.inputSchema,
     properties: {
