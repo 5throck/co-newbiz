@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 
 import { appendAudit } from "../../../db/lib/access-control.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
-import type { SourcedRegionalModel } from "./market-sourced-regional-model.ts";
+import type { SourcedRegionalModel, SourcedRegionalReconciliation } from "./market-sourced-regional-model.ts";
 import type { PublisherSeriesEvidence } from "./s1-publisher-series.ts";
 
 interface RunRow {
@@ -36,6 +36,7 @@ export type DraftPreview = {
   projection_year: number;
   projected_usd_b: number;
   regions: { code: string; label: string; baseline_usd_b: number; projected_usd_b: number }[];
+  reconciliation?: SourcedRegionalReconciliation | null;
   limitations: string[];
 };
 

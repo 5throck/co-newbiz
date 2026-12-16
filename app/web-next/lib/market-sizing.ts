@@ -11,7 +11,11 @@ import { hasGroundedEqualShare, type PriorRegionCode, type RegionPrior } from ".
 import type { MarketGeography } from "./market-pinning.ts";
 import type { KoreaEvidenceType, SectionScope } from "./section-scope.ts";
 import { formatPct, pctPoints } from "./format.ts";
-import type { MarketSourceDecision, SourcedRegionalModel } from "./market-sourced-regional-model.ts";
+import type {
+  MarketSourceDecision,
+  SourcedRegionalModel,
+  SourcedRegionalReconciliation,
+} from "./market-sourced-regional-model.ts";
 import type { CorrectionScope } from "./sizing-correction.ts";
 import type { SegmentAxis } from "./segment-axis.ts";
 import type { SourceLineage } from "./s1-citation-extract.ts";
@@ -678,6 +682,8 @@ export interface SizingMatrix {
   };
 
   sourcedRegionalModel?: SourcedRegionalModel;
+  /** Additive provenance and margin reconciliation emitted by the sourced-model builder. */
+  sourcedRegionalReconciliation?: SourcedRegionalReconciliation;
   publisherEvidenceReview?: {
     run_id: string;
     evidence_digest: string;

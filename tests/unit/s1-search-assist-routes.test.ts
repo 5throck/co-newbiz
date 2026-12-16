@@ -621,7 +621,7 @@ test("publisher evidence draft requires human approval of the exact model and pr
         allocation: "fixed",
         scope_countries: ["US", "CA"],
         base_terms: [{ source_key: "world", year: 2026, usd_b: 4, operation: "add" }],
-        forecast_terms: [{ source_key: "world", year: 2031, usd_b: 5, operation: "add" }],
+        forecast_terms: [{ source_key: "world", year: 2031, usd_b: 4 * 1.1 ** 5, operation: "add" }],
         forecast_year: 2031,
         rationale: "Published North subtotal",
       },
@@ -631,7 +631,7 @@ test("publisher evidence draft requires human approval of the exact model and pr
         allocation: "relative",
         residual: true,
         base_terms: [{ source_key: "world", year: 2026, usd_b: 6, operation: "add" }],
-        forecast_terms: [{ source_key: "world", year: 2031, usd_b: 7, operation: "add" }],
+        forecast_terms: [{ source_key: "world", year: 2031, usd_b: 6 * 1.1 ** 5, operation: "add" }],
         forecast_year: 2031,
         rationale: "Source complement",
       },
@@ -644,6 +644,9 @@ test("publisher evidence draft requires human approval of the exact model and pr
   const draft = await jsonOf(await post(review, { sourced_regional_model: model }));
   expect(draft.error).toBeNull();
   expect(draft.data.draft.preview.baseline_usd_b).toBe(10);
+  expect(draft.data.draft.preview.reconciliation.world.base_usd_b).toBe(10);
+  expect(draft.data.draft.preview.reconciliation.regions.matched).toBe(true);
+  expect(draft.data.draft.preview.reconciliation.segments.matched).toBe(true);
   expect(draft.data.draft.decision).toBeNull();
   const draftRetry = await jsonOf(await post(review, { sourced_regional_model: model }));
   expect(draftRetry.data.draft.id).toBe(draft.data.draft.id);
@@ -674,6 +677,8 @@ test("publisher evidence draft requires human approval of the exact model and pr
   );
   const published = await jsonOf(await post(seed, { sourced_regional_model: model }));
   expect(published.data.version_no).toBe(21);
+  expect(published.data.reconciliation.normalization_year).toBe(2030);
+  expect(published.data.reconciliation.world.forecast_usd_b).toBeCloseTo(10 * 1.1 ** 4, 8);
   expect((await jsonOf(await post(seed, { sourced_regional_model: model }))).error?.code).toBe("stale_base_version");
   expect(db.query("SELECT payload FROM market_sizing_version WHERE id = ?").get(id)).toEqual({ payload: basePayload });
   const saved = db.query("SELECT payload FROM market_sizing_version WHERE id = ?").get(published.data.version_id) as {

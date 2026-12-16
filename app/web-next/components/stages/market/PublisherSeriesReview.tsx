@@ -25,6 +25,7 @@ export function PublisherSeriesReview({
   reviewedRunId?: string;
 }) {
   const t = useTranslations("stages.s1.publisherSeries");
+  const tp = useTranslations("stages.s1.sizingMarketTabs");
   const [url, setUrl] = useState("");
   const [run, setRun] = useState<EvidenceRun | null>(null);
   const [runs, setRuns] = useState<RunList>([]);
@@ -243,6 +244,33 @@ export function PublisherSeriesReview({
                     target: draft.preview.projected_usd_b.toFixed(4),
                   })}
                 </p>
+                {draft.preview.reconciliation && (
+                  <div className="text-[length:var(--fs-caption)]" data-testid="publisher-reconciliation">
+                    <p>
+                      <strong>{t("reconciliationTitle")}</strong>{" "}
+                      {t("reconciliationSummary", {
+                        year: draft.preview.reconciliation.normalization_year,
+                        worldBase: draft.preview.reconciliation.world.base_usd_b.toFixed(2),
+                        worldForecast: draft.preview.reconciliation.world.forecast_usd_b.toFixed(2),
+                        regionForecast: draft.preview.reconciliation.regions.forecast_sum_usd_b.toFixed(2),
+                        segmentForecast: draft.preview.reconciliation.segments.forecast_sum_usd_b.toFixed(2),
+                      })}
+                    </p>
+                    {draft.preview.reconciliation.regions.entries.map((entry) => (
+                      <p key={entry.code}>
+                        {entry.label}: {tp(`provenanceKind.${entry.base_provenance.kind}`)} /{" "}
+                        {tp(`provenanceKind.${entry.growth_provenance.kind}`)}
+                      </p>
+                    ))}
+                    {draft.preview.reconciliation.adjustments.length > 0 && (
+                      <ul className="sizing-note-list">
+                        {draft.preview.reconciliation.adjustments.map((adjustment) => (
+                          <li key={`${adjustment.kind}-${adjustment.detail}`}>{adjustment.detail}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
                 <details>
                   <summary>{t("draftDetails")}</summary>
                   <ul>

@@ -108,6 +108,7 @@ export async function POST(request: Request, { params }: Context) {
     projection_year: projectionYear,
     projected_usd_b: regions.reduce((sum, region) => sum + region.projected_usd_b, 0),
     regions,
+    reconciliation: matrix.sourcedRegionalReconciliation ?? null,
     limitations: matrix.limitations,
   };
   return ok({ draft: recordPublisherEvidenceDraft(db, runId, model, preview, auth.auth.userId) });

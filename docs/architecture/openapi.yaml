@@ -4224,7 +4224,14 @@ paths:
               type: object
               required: [sourced_regional_model]
               properties:
-                sourced_regional_model: { type: object }
+                sourced_regional_model:
+                  type: object
+                  description: >-
+                    Evidence-based regional model. The adopted world anchor is the SSOT for world base/forecast totals.
+                    Comparable linked geographic observations supply regional margins (non-2026 values are converted when
+                    a CAGR or endpoint-pair rate exists) and may fix region×segment cross cells. Masked RAS/IPF estimates
+                    only unconfirmed cross cells while preserving world, regional and segment base/forecast margins and
+                    growth rates. Returns a draft preview including reconciliation and value-level provenance.
       responses:
         "200":
           description: Success.

@@ -433,8 +433,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 완료 훅 — 이 분석을 앵커로 대기 중인 연계 분석이 있으면 직렬 큐에서 시작.
   releaseQueueNext(db, id);
 
-  return ok({ analysis_id: id, version_no: nextVersionNo, version_id: versionId }, 201, {
-    seeded: true,
-    ...(warnings.length > 0 ? { warnings } : {}),
-  });
+  return ok(
+    {
+      analysis_id: id,
+      version_no: nextVersionNo,
+      version_id: versionId,
+      reconciliation: matrix.sourcedRegionalReconciliation ?? null,
+    },
+    201,
+    {
+      seeded: true,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    },
+  );
 }
