@@ -12979,7 +12979,8 @@ components:
         are ignored). Precedence on every API request (ADR-0230 §4.1): explicit locale in the body or
         query -> NEXT_LOCALE cookie -> authenticated user's stored app_user.preferred_locale ->
         Accept-Language -> registry default (ko). MCP tools forward their optional locale argument as
-        Accept-Language.
+        the explicit locale query parameter (with Accept-Language kept for compatibility), so an
+        explicit MCP locale outranks the stored profile; omitting it lets the profile decide.
       schema:
         type: string
     AcceptLanguage:

@@ -1,4 +1,4 @@
-// @version 1.3.0
+// @version 1.4.0
 /**
  * REST client — the ONLY way this server touches co-newbiz data
  * (ADR-0011, FR-SYS-01, mcp-integration.md §1). No file in mcp/co-newbiz/**
@@ -43,6 +43,12 @@ function baseUrl(): string {
 const readLimiter = new RateLimiter(60, 60_000);
 const writeLimiter = new RateLimiter(10, 60_000);
 
+function requestUrl(path: string, locale?: string): string {
+  const url = new URL(path, baseUrl());
+  if (locale) url.searchParams.set("locale", locale);
+  return url.toString();
+}
+
 async function call<T>(
   path: string,
   init: RequestInit,
@@ -56,13 +62,14 @@ async function call<T>(
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
-      const res = await fetch(`${baseUrl()}${path}`, {
+      const res = await fetch(requestUrl(path, opts?.locale), {
         ...init,
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${requireToken()}`,
-          // ADR-0230 §4.1: the optional MCP `locale` argument travels as
-          // Accept-Language (no new tool or route); absent when not supplied.
+          // ADR-0230 §4.1: an explicit MCP `locale` argument is an explicit
+          // request locale (query parameter) and outranks the stored profile.
+          // The header stays for compatibility with header-only consumers.
           ...(opts?.locale ? { "Accept-Language": opts.locale } : {}),
           ...(init.headers ?? {}),
         },
