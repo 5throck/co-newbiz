@@ -66,7 +66,7 @@ const SPECS: readonly RouteToolSpec[] = [
     activities: ["market-research", "competitive-intelligence", "value-chain-analysis", "data-source-acquisition"],
     artifacts: ["stage:S1:1", "stage:S1:2", "stage:S1:3"],
     description:
-      "One market-sizing analysis — size and growth, competitive structure, value-chain structure, data-confidence grade.",
+      "One market-sizing analysis — size and growth, competitive structure, value-chain structure, data-confidence grade. Sourced regional versions include matrix.sourcedRegionalReconciliation (world/region/segment totals and deltas, value-level provenance and recorded adjustments).",
   },
   {
     name: "generate_market_sizing_draft",
@@ -90,14 +90,46 @@ const SPECS: readonly RouteToolSpec[] = [
     description: "Re-run an existing market-sizing analysis; the prior version is kept.",
   },
   {
+    name: "inspect_market_publisher_series",
+    kind: "generate",
+    method: "POST",
+    path: "/api/market-overview/analyses/{analysisId}/search-assist/publisher-series",
+    body: "required",
+    bodyHint: '{"url":"Public MarketsandMarkets TC8139 report or geography URL"}',
+    activities: ["data-source-acquisition"],
+    description:
+      "Inspect the bounded TC8139 pilot scope and same-series publisher links. Returns public source excerpts, table rows and per-page coverage diagnostics for review.",
+  },
+  {
+    name: "get_market_publisher_evidence",
+    kind: "read",
+    method: "GET",
+    path: "/api/market-overview/analyses/{analysisId}/search-assist/publisher-series",
+    query: true,
+    activities: ["data-source-acquisition"],
+    description: "List saved publisher evidence runs; set query.run_id for an exact snapshot and its review drafts.",
+  },
+  {
+    name: "draft_market_publisher_model",
+    kind: "generate",
+    method: "POST",
+    path: "/api/market-overview/analyses/{analysisId}/search-assist/publisher-series/{runId}/review",
+    body: "required",
+    bodyHint:
+      '{"sourced_regional_model":{...}} using the same model shape as seed_market_analysis. Returns a digest-bound preview for human review, including reconciliation and provenance.',
+    activities: ["data-source-acquisition", "market-research"],
+    description: "Generate a publisher-evidence sizing preview for a human decision in the web app.",
+  },
+  {
     name: "seed_market_analysis",
     kind: "write",
     method: "POST",
     path: "/api/market-overview/analyses/{analysisId}/seed",
     body: "required",
-    bodyHint: "An agent-researched SizingMatrix; the route validates its shape.",
+    bodyHint:
+      'An agent-researched SizingMatrix, or {"sourced_regional_model":{"base_version_no":11,"publisher_evidence_run_id":"optional; approved browser review required","anchor_source_key":"key","global_cagr":0.135,"world_forecast_usd_b":"optional explicit world forecast at normalization_year","normalization_year":2031,"sources":[{"key":"key","label":"...","url":"https://...","disposition":"adopted|comparison|excluded","scope":"...","reason":"...","estimate_usd_b":19.9,"estimate_year":2026,"supporting_source_id":"optional"}],"segments":[{"code":"...","label":"...","share_pct":28,"forecast_cagr":0.13}],"regions":[{"code":"...","label":"...","allocation":"fixed|relative","residual":false,"scope_countries":["KR"],"base_terms":[{"source_key":"key","year":2026,"usd_b":1,"operation":"add|subtract"}],"forecast_terms":[{"source_key":"key","year":2031,"usd_b":2,"operation":"add|subtract"}],"forecast_year":2031,"mix_priors":[{"segment_code":"...","share_pct":33,"source_key":"key","year":2026,"basis":"reported|derived","rationale":"..."}],"forecast_mix_priors":[{"segment_code":"...","share_pct":40,"source_key":"key","year":2031,"basis":"reported|derived","rationale":"..."}],"rationale":"..."}]}}. Optional geographic_observations entries link each publisher geography and scope to source_key: {id,source_key,geography,market_scope,basis:"reported|calculated",currency?:"USD",market_definition?,segment_code?,base_year,base_usd_b,reported_base_share_pct?,forecast_year?,forecast_usd_b?,reported_cagr?,cagr_period_start?,cagr_period_end?,conflict_group?,model_region_code?,note?}. The adopted world anchor is the SSOT; a comparable linked observation supplies its regional margin (non-2026 values are converted when a CAGR or endpoint-pair rate exists) and adding segment_code fixes that region×segment cell. Only unconfirmed cross cells are RAS/IPF-estimated, preserving world, regional and segment base/forecast margins and growth rates. The response returns reconciliation and value-level provenance. Use exactly one adopted 2026 world anchor, document all considered sources and one explicit relative residual, and enter CAGR as a fraction; mismatches above tolerance fail with explicit validation errors.',
     activities: ["market-research"],
-    description: "Land an agent-researched sizing matrix as a new analysis version.",
+    description: "Land an agent-researched matrix or build a sourced regional model as a new analysis version.",
   },
   {
     name: "update_market_industry",
@@ -122,6 +154,27 @@ const SPECS: readonly RouteToolSpec[] = [
     activities: ["market-research", "data-source-acquisition"],
     description:
       'Register a user-supplied market data source (label, URL, figures) for an industry as an external reference. The record is a human-recorded reference attributed to the calling user (captured_from "user"), not an agent finding; it is appended as a new version that supersedes the industry\'s current active reference (earlier rows are kept, never deleted), and the write is audited (market_external_reference.set) under the calling user. Route validation answers 400 source_required / source_label_too_long (> 300 chars) / invalid_source_url (must start with http:// or https://) / source_url_too_long (> 2048 chars) / market_geography_required / invalid_market_geography / year_required / invalid_cagr / invalid_size / invalid_base_size / invalid_base_year / size_or_cagr_required, 422 reference_incoherent when base/target size and the stated CAGR disagree by more than 1.5pp/yr, and 404 for an unknown industry. Next step: call rerun_market_analysis so the recorded reference is used by the next analysis version. Retiring a reference is not exposed here.',
+  },
+  {
+    name: "list_market_supporting_sources",
+    kind: "read",
+    method: "GET",
+    path: "/api/market-overview/industry/{industryId}/supporting-sources",
+    activities: ["data-source-acquisition"],
+    description:
+      "List independently recorded supporting external sources, including their market scope and metric provenance.",
+  },
+  {
+    name: "record_market_supporting_source",
+    kind: "write",
+    method: "POST",
+    path: "/api/market-overview/industry/{industryId}/supporting-sources",
+    body: "required",
+    bodyHint:
+      '{"source_label":"Publisher and report","source_url":"https://...","reference_year":2025,"geography":"...","market_scope":"...","metrics":[{"label":"...","value":1,"unit":"USD billion","basis":"reported"}],"limitations":"optional","analysis_version_id":"optional version ID"}; calculated metrics require calculation text',
+    activities: ["data-source-acquisition"],
+    description:
+      "Record an audited supporting source independently of the active external reference and S1 versions. Retrying the same validated payload returns the existing source.",
   },
   {
     name: "get_value_chain_graph",

@@ -8,6 +8,8 @@ import { competitiveColPct } from "./constants.ts";
 import { ColGroup } from "../../ui.tsx";
 import { CompetitiveInputForm } from "./CompetitiveInputForm.tsx";
 import { AnchorChart, RegionWeightDonut, SegmentMixStack, RegionTable } from "./SizingCharts.tsx";
+import { SizingSourceDecisions } from "./SizingSourceDecisions.tsx";
+import { SizingRegionalModelInputs } from "./SizingRegionalModelInputs.tsx";
 import { SizingCorrectionPanel } from "./SizingCorrectionPanel.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
 import { useState, useEffect } from "react";
@@ -356,58 +358,97 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {
   // Chart와 같은 읽기 시점 필터 — 같은 URL 문서를 가리키는 synthetic
   // external_reference 행은 표시하지 않는다(저장 페이로드는 변경하지 않는다).
   const sources = visibleAnchorSources(matrix.anchor.sources);
+  const decisions = matrix.anchor.sourceDecisions;
+  const adoptedDecisions = decisions?.filter((source) => source.disposition === "adopted") ?? [];
+  const decisionCounts = (decisions ?? []).reduce(
+    (counts, source) => {
+      counts[source.disposition] += 1;
+      return counts;
+    },
+    { adopted: 0, comparison: 0, excluded: 0 },
+  );
+  const openExternalData = typeof ctx.setTab === "function" ? () => ctx.setTab("external") : undefined;
   return (
     <>
       {tab === "size" && (
-        <StepSection n={2} id="step-2" title={t("baseMarketSizingTriangulation")}>
+        <StepSection
+          n={2}
+          id="step-2"
+          title={t(decisions?.length ? "baseMarketSizingWithSources" : "baseMarketSizingTriangulation")}
+        >
           <p className="mb-2 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
-            {t("twoOrThreeIndependentEstimates")}
+            {decisions?.length
+              ? t("anchorSourceDecisionsSummary", {
+                  count: decisions.length,
+                  adopted: decisionCounts.adopted,
+                  comparison: decisionCounts.comparison,
+                  excluded: decisionCounts.excluded,
+                })
+              : t("twoOrThreeIndependentEstimates")}
           </p>
           {evidenceLabel && (
             <p data-testid="anchor-evidence-label" className="mb-2 font-medium text-[length:var(--fs-body)]">
               {evidenceLabel}
             </p>
           )}
-          <AnchorChart matrix={matrix} />
-          <ul className="sizing-note-list mt-2">
-            {sources.map((s, i) => (
-              <li
-                // biome-ignore lint/suspicious/noArrayIndexKey: dedup-loser rows can repeat a label; the list is static per render and never reordered
-                key={`${s.label}-${i}`}
-                className={s.status === "excluded" ? "text-[color:var(--muted-fg)] line-through" : ""}
-              >
-                <strong data-i18n-exempt="user-data">{s.label}</strong> — ${s.estimate.toFixed(2)}B
-                {s.sourceUrl && (
-                  <>
-                    {" "}
-                    ·{" "}
-                    <a
-                      href={s.sourceUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[color:var(--accent)] underline"
-                    >
-                      {tc("source")}
-                    </a>
-                  </>
-                )}
-                {s.asOf && (
-                  <>
-                    {" "}
-                    <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">({s.asOf})</span>
-                  </>
-                )}
-                {s.methodology && (
-                  <span className="block pl-4 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                    {t("measurementMethodology")} {renderProseValue(s.methodology ?? "", proseT(tp))}
-                  </span>
-                )}
-                <span className="block pl-4 text-[length:var(--fs-caption)]">
-                  {renderProseList(s.note, proseT(tp), " — ")}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {decisions?.length ? (
+            <>
+              <SizingSourceDecisions matrix={matrix} decisions={adoptedDecisions} />
+              {decisions.length > adoptedDecisions.length && (
+                <p className="mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                  {t("anchorSourceDecisionsEssential", { count: decisions.length })}{" "}
+                  {openExternalData && (
+                    <button type="button" className="btn-ghost btn-sm" onClick={openExternalData}>
+                      {t("viewAllExternalData")}
+                    </button>
+                  )}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <AnchorChart matrix={matrix} />
+              <ul className="sizing-note-list mt-2">
+                {sources.map((s, i) => (
+                  <li
+                    // biome-ignore lint/suspicious/noArrayIndexKey: dedup-loser rows can repeat a label; the list is static per render and never reordered
+                    key={`${s.label}-${i}`}
+                    className={s.status === "excluded" ? "text-[color:var(--muted-fg)] line-through" : ""}
+                  >
+                    <strong data-i18n-exempt="user-data">{s.label}</strong> — ${s.estimate.toFixed(2)}B
+                    {s.sourceUrl && (
+                      <>
+                        {" "}
+                        ·{" "}
+                        <a
+                          href={s.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[color:var(--accent)] underline"
+                        >
+                          {tc("source")}
+                        </a>
+                      </>
+                    )}
+                    {s.asOf && (
+                      <>
+                        {" "}
+                        <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">({s.asOf})</span>
+                      </>
+                    )}
+                    {s.methodology && (
+                      <span className="block pl-4 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                        {t("measurementMethodology")} {renderProseValue(s.methodology ?? "", proseT(tp))}
+                      </span>
+                    )}
+                    <span className="block pl-4 text-[length:var(--fs-caption)]">
+                      {renderProseList(s.note, proseT(tp), " — ")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </StepSection>
       )}
     </>
@@ -439,6 +480,7 @@ export function SizingAllocationTab({ ctx }: { ctx: SizingReportState }) {
             </div>
           </div>
           <RegionTable matrix={matrix} />
+          <SizingRegionalModelInputs matrix={matrix} />
           {/* 사람 보정 (design 2026-12-12-s1-consistency §5) — 입력만 바꾸고 전부
               재계산한다. 분석가 이상에게만 열린다(useSizingCorrection의 ready). */}
           <SizingCorrectionPanel ctx={ctx} />

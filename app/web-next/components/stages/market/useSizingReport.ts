@@ -46,6 +46,7 @@ export function useSizingReport({
     | "competitive"
     | "size"
     | "allocation"
+    | "external"
     | "growth"
     | "pipeline"
     | "qualitative"
@@ -213,6 +214,7 @@ export function useSizingReport({
     ["regulation", t("regulatoryEnvironment")],
     ["risk", t("confidenceAndRisk")],
     ["validate", t("verificationAndLimits")],
+    ["external", t("externalData")],
   ] as const;
   return {
     TABS,

@@ -4,6 +4,7 @@
 import type { MarketGeography, SizingMatrix } from "../../../lib/market-sizing.ts";
 import { useSizingReport } from "./useSizingReport.ts";
 import { SizingOverviewTab, SizingCompetitiveTab, SizingSizeTab, SizingAllocationTab } from "./SizingMarketTabs.tsx";
+import { SizingExternalDataTab } from "./SizingExternalDataTab.tsx";
 import { SizingStructureTab } from "./SizingStructureTab.tsx";
 import { SizingGrowthTab, SizingQualitativeTab } from "./SizingGrowthTabs.tsx";
 import { SizingPipelineTab, SizingRegulationTab, SizingRiskTab, SizingValidateTab } from "./SizingAnalysisTabs.tsx";
@@ -71,6 +72,8 @@ export function SizingReport(props0: {
           <SizingRiskTab ctx={ctx} />
 
           <SizingValidateTab ctx={ctx} />
+
+          <SizingExternalDataTab ctx={ctx} />
         </>
       )}
     </div>

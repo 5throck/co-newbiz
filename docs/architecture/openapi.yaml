@@ -4156,6 +4156,177 @@ paths:
       responses:
         "200":
           description: A bounded adjustment proposal or an honest note.
+  /api/market-overview/analyses/{id}/search-assist/publisher-series:
+    get:
+      operationId: listMarketPublisherEvidence
+      summary: List evidence snapshots or retrieve an individual run and its drafts.
+      tags: [Analysis]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: run_id
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Success.
+        "403":
+          description: Insufficient permission.
+        "404":
+          description: Analysis, industry, or evidence was not found.
+    post:
+      operationId: inspectMarketPublisherSeries
+      summary: Discover and persist version-scoped evidence from a public publisher report URL.
+      tags: [Analysis]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, format: uri }
+      responses:
+        "200":
+          description: Success.
+        "403":
+          description: Insufficient permission.
+        "404":
+          description: Analysis, industry, or evidence was not found.
+        "400":
+          description: Invalid input.
+
+  /api/market-overview/analyses/{id}/search-assist/publisher-series/{runId}/review:
+    post:
+      operationId: draftMarketPublisherModel
+      summary: Save a validated model preview for review.
+      tags: [Analysis]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: runId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sourced_regional_model]
+              properties:
+                sourced_regional_model:
+                  type: object
+                  description: >-
+                    Evidence-based regional model. The adopted world anchor is the SSOT for world base/forecast totals.
+                    Comparable linked geographic observations supply regional margins (non-2026 values are converted when
+                    a CAGR or endpoint-pair rate exists) and may fix region×segment cross cells. Masked RAS/IPF estimates
+                    only unconfirmed cross cells while preserving world, regional and segment base/forecast margins and
+                    growth rates. Returns a draft preview including reconciliation and value-level provenance.
+      responses:
+        "200":
+          description: Success.
+        "403":
+          description: Insufficient permission.
+        "404":
+          description: Analysis, industry, or evidence was not found.
+        "400":
+          description: Invalid input.
+        "409":
+          description: The evidence or draft no longer matches the current analysis version.
+    patch:
+      operationId: decideMarketPublisherModel
+      summary: Record a human approval or rejection of the exact draft.
+      tags: [Analysis]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: runId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [draft_id, model_digest, decision, reason]
+              properties:
+                draft_id: { type: string }
+                model_digest: { type: string }
+                decision: { type: string, enum: [approved, rejected] }
+                reason: { type: string }
+                acknowledge_evidence_limits: { type: boolean }
+      responses:
+        "200":
+          description: Success.
+        "403":
+          description: Insufficient permission.
+        "404":
+          description: Analysis, industry, or evidence was not found.
+        "400":
+          description: Invalid input.
+        "409":
+          description: The evidence or draft no longer matches the current analysis version.
+
+  /api/market-overview/industry/{industryId}/supporting-sources:
+    get:
+      operationId: listMarketSupportingSources
+      summary: List supporting market sources.
+      tags: [Analysis]
+      parameters:
+        - name: industryId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Success.
+        "403":
+          description: Insufficient permission.
+        "404":
+          description: Analysis, industry, or evidence was not found.
+    post:
+      operationId: recordMarketSupportingSource
+      summary: Register supporting evidence independently of the active reference.
+      tags: [Analysis]
+      parameters:
+        - name: industryId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Success.
+        "403":
+          description: Insufficient permission.
+        "404":
+          description: Analysis, industry, or evidence was not found.
+        "400":
+          description: Invalid input.
+        "201":
+          description: Supporting source created.
+
   /api/market-overview/analyses/{id}/search-assist:
     post:
       operationId: searchAssistMarketAnalysis

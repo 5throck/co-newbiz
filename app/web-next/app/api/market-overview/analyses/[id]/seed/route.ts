@@ -8,10 +8,8 @@
 // untouched — this route does not attempt to fully re-validate the whole
 // schema, only the fields the pipeline itself always produces).
 //
-// Note: this codebase does not depend on zod (see app/web-next/package.json
-// and the sibling app/api/opportunities/route.ts, which validates by hand) —
-// validation here follows that existing hand-rolled convention rather than
-// introducing a new dependency for one route.
+// The optional research model uses a strict input schema before the standard
+// seed validation and persistence path.
 import { getDb } from "../../../../../../../../db/client.ts";
 import { ulid } from "../../../../../../../../db/lib/ulid.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
@@ -29,6 +27,14 @@ import {
   type SizingMatrix,
 } from "../../../../../../lib/market-sizing.ts";
 import { releaseQueueNext } from "../../../../../../lib/market-sizing-pipeline.ts";
+import {
+  buildSourcedRegionalMatrix,
+  sourcedRegionalModelSchema,
+} from "../../../../../../lib/market-sourced-regional-model.ts";
+import {
+  findPublisherEvidenceApproval,
+  latestPublisherBaseVersion,
+} from "../../../../../../lib/s1-publisher-evidence-store.ts";
 import { recordRunFailureSafe } from "../../../../../../lib/market-failure.ts";
 import { encodeProseRef, prose } from "../../../../../../lib/localization/prose.ts";
 import { insertLocalizedSourceRows } from "../../../../../../lib/localization/source-writes.ts";
@@ -142,6 +148,62 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     body = await request.json();
   } catch {
     return badRequest("invalid_json", "Request body must be JSON.");
+  }
+
+  if (isRecord(body) && Object.hasOwn(body, "sourced_regional_model")) {
+    if (Object.keys(body).length !== 1 || analysis.market_geography !== "global") {
+      return badRequest("invalid_sourced_model", "Submit the sourced model alone on a global analysis.");
+    }
+    const parsed = sourcedRegionalModelSchema.safeParse(body.sourced_regional_model);
+    if (!parsed.success) {
+      return fail(400, "invalid_sourced_model", "Invalid sourced regional model.", {
+        issues: parsed.error.issues.map(({ path, message }) => ({ path, message })),
+      });
+    }
+    const input = parsed.data;
+    const approval = input.publisher_evidence_run_id ? findPublisherEvidenceApproval(db, id, input) : null;
+    if (input.publisher_evidence_run_id && !approval) {
+      return fail(
+        409,
+        "publisher_evidence_review_required",
+        "A person must approve this exact publisher model before it can be saved.",
+      );
+    }
+    if (approval && latestPublisherBaseVersion(db, id) !== input.base_version_no) {
+      return fail(409, "stale_base_version", "The publisher model is based on an older analysis version.");
+    }
+    const baseVersion = db
+      .query("SELECT payload FROM market_sizing_version WHERE analysis_id = ? AND version_no = ?")
+      .get(id, input.base_version_no) as { payload: string } | null;
+    if (!baseVersion) return notFound("Source analysis version not found.");
+    let base: unknown;
+    try {
+      base = (JSON.parse(baseVersion.payload) as { matrix?: unknown }).matrix;
+    } catch {
+      return badRequest("invalid_base_version", "Source analysis version is not a valid S1 payload.");
+    }
+    const prior = validateMatrix(base);
+    if (!prior.ok) return badRequest("invalid_base_version", prior.message);
+    for (const { supporting_source_id } of input.sources) {
+      if (
+        supporting_source_id &&
+        !db
+          .query("SELECT 1 FROM market_supporting_source WHERE industry_id = ? AND id = ?")
+          .get(analysis.industry_id, supporting_source_id)
+      ) {
+        return notFound("Supporting source not found for this industry.");
+      }
+    }
+    const result = buildSourcedRegionalMatrix(input, prior.matrix);
+    if ("error" in result) return badRequest("invalid_sourced_model", result.error);
+    body = approval ? { ...result.matrix, publisherEvidenceReview: approval } : result.matrix;
+  } else if (
+    isRecord(body) &&
+    (Object.hasOwn(body, "sourcedRegionalModel") ||
+      Object.hasOwn(body, "publisherEvidenceReview") ||
+      (isRecord(body.anchor) && Object.hasOwn(body.anchor, "sourceDecisions")))
+  ) {
+    return badRequest("invalid_sourced_model", "Submit source decisions through sourced_regional_model.");
   }
 
   const validated = validateMatrix(body);
@@ -322,7 +384,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const now = new Date().toISOString();
-  const payloadObject = { methodology: "s1-agent-research v1", matrix, stepSummaries: [] as unknown[] };
+  const payloadObject = {
+    methodology: matrix.sourcedRegionalModel ? "s1-sourced-regional-model v1" : "s1-agent-research v1",
+    matrix,
+    stepSummaries: [] as unknown[],
+  };
   const payload = JSON.stringify(payloadObject);
   const nextVersionNo =
     ((
@@ -340,33 +406,43 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   );
   const changelogRef = prose("payload.s1.changelog.seed", { versionNo: nextVersionNo });
   const confidenceBasisRef = prose(confidence.basisCode, confidence.basisParams);
-  db.transaction(() => {
-    db.run(
-      `INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, changelog, created_by, created_at, data_confidence_grade, chain_hops, confidence_basis)
+  const saved = db
+    .transaction(() => {
+      if (
+        matrix.publisherEvidenceReview &&
+        latestPublisherBaseVersion(db, id) !== matrix.sourcedRegionalModel?.base_version_no
+      ) {
+        return false;
+      }
+      db.run(
+        `INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, changelog, created_by, created_at, data_confidence_grade, chain_hops, confidence_basis)
        VALUES (?,?,?,?,?,?,?,?,?,?)`,
-      [
-        versionId,
-        id,
-        nextVersionNo,
-        payload,
-        encodeProseRef(changelogRef),
-        ctx.userId,
-        now,
-        confidence.grade,
-        confidence.chainHops,
-        encodeProseRef(confidenceBasisRef),
-      ],
-    );
-    insertLocalizedSourceRows(db, {
-      entityType: "market_sizing_version",
-      entityId: versionId,
-      payload: payloadObject,
-      locale,
-      createdBy: ctx.userId,
-      createdAt: now,
-    });
-    db.run("UPDATE market_sizing_analysis SET status = 'completed', completed_at = ? WHERE id = ?", [now, id]);
-  })();
+        [
+          versionId,
+          id,
+          nextVersionNo,
+          payload,
+          encodeProseRef(changelogRef),
+          ctx.userId,
+          now,
+          confidence.grade,
+          confidence.chainHops,
+          encodeProseRef(confidenceBasisRef),
+        ],
+      );
+      insertLocalizedSourceRows(db, {
+        entityType: "market_sizing_version",
+        entityId: versionId,
+        payload: payloadObject,
+        locale,
+        createdBy: ctx.userId,
+        createdAt: now,
+      });
+      db.run("UPDATE market_sizing_analysis SET status = 'completed', completed_at = ? WHERE id = ?", [now, id]);
+      return true;
+    })
+    .immediate();
+  if (!saved) return fail(409, "stale_base_version", "The analysis version changed before publishing.");
   try {
     enqueueEagerLocalizationJobs(db, {
       entityType: "market_sizing_version",
@@ -383,8 +459,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 완료 훅 — 이 분석을 앵커로 대기 중인 연계 분석이 있으면 직렬 큐에서 시작.
   releaseQueueNext(db, id);
 
-  return ok({ analysis_id: id, version_no: nextVersionNo, version_id: versionId }, 201, {
-    seeded: true,
-    ...(warnings.length > 0 ? { warnings } : {}),
-  });
+  return ok(
+    {
+      analysis_id: id,
+      version_no: nextVersionNo,
+      version_id: versionId,
+      reconciliation: matrix.sourcedRegionalReconciliation ?? null,
+    },
+    201,
+    {
+      seeded: true,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    },
+  );
 }
