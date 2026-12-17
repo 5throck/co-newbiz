@@ -167,7 +167,7 @@ describe("item 5 - ko catalog", () => {
       expect(`${l.claim} ${l.reason}`).not.toMatch(/lib\/|flow\.spec|Missing:|[A-Za-z]{4,} (is|was|are) /);
     }
     const inc = localizeItem(b.could_not_verify.find((i) => i.claim.includes("is incomplete"))!);
-    expect(inc.reason).toContain("Screening 진행 HOLD");
+    expect(inc.reason).toContain("스크리닝 진행 HOLD");
     expect(inc.reason).toContain("누락된 산출물: 대안");
   });
 

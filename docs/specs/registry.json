@@ -2771,6 +2771,16 @@
       "review_notes": "ADR-0230; locale batch E guard hardening implemented — i18n-parity guard (placeholders/rich tags/ICU shapes/Hangul/identical values + registry locales + allowlist), i18n-lint v1.3.0 widened roots + English UI literal heuristic + shrink-only update, i18n onError structured warning logger, pickLocalizedValue/SearchLanguage/cronstrueLocale registry dedup; tests i18n-parity, i18n-lint-coverage, i18n-missing-message-log, i18n-locale-registry."
     },
     {
+      "id": "2026-12-17-locale-f-catalog-quality-design",
+      "title": "locale f catalog quality design",
+      "file": "docs/designs/2026-12-17-locale-f-catalog-quality-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-17",
+      "last_updated": "2026-12-17",
+      "review_notes": "ADR-0230; locale batch F implemented — catalog (s) removal/ICU plural quality (115→0 (s), 208 plural keys), parity allowlist shrink (59→7 identical, icuShape 7→0), primaryCagr Korean fix, locale-union baseline 5/3→1/1, shifted positional pN rename to follow-up batch G (681 keys/908 occurrences); tests i18n-plural-quality + updated plural/render expectations."
+    },
+    {
       "id": "2026-12-17-locale-formatting-batch-c-design",
       "title": "locale formatting batch c design",
       "file": "docs/designs/2026-12-17-locale-formatting-batch-c-design.md",

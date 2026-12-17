@@ -3,6 +3,7 @@
  * states identical for bulk and single runs, 대기 취소, skipped / cancelled rows, the start notice and estimate, the
  * ko/en parity and the removal of the frontend concurrency gating. Static-render pattern of s6-ai-eval-render.test.ts. */
 import { describe, expect, test } from "bun:test";
+import { renderIcuMessage } from "./helpers/icu-render.ts";
 import { readFileSync } from "node:fs";
 
 // biome-ignore lint/suspicious/noExplicitAny: test reads untyped module namespaces and JSON catalogs
@@ -29,7 +30,7 @@ const tr =
   (locale: "ko" | "en" = "ko") =>
   (key: string, values: Record<string, string | number> = {}): string => {
     const node = key.split(".").reduce((o: Loose, k) => o?.[k], (locale === "ko" ? ko : en).stages.s67.aiEval);
-    return String(node).replace(/\{(\w+)\}/g, (_, n) => String(values[n]));
+    return renderIcuMessage(String(node), locale, values);
   };
 
 const item = (id: string, state: string, over: Record<string, unknown> = {}) => ({

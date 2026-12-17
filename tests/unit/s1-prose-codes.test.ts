@@ -85,7 +85,7 @@ describe("prose catalog rendering ko/en", () => {
     [
       prose("payload.s1.pending.step4.band_override_reask", { count: 2 }),
       "밴드 오버라이드 재제안 필요(2건)",
-      "Band override re-proposal required (2 item(s))",
+      "Band override re-proposal required (2 items)",
     ],
     [
       prose("payload.s1.pending.step4.degenerate_fallback_values", { regions: "mea" }),
@@ -144,7 +144,7 @@ describe("prose catalog rendering ko/en", () => {
     ],
     [
       prose("payload.s1.confidence_basis.no_chain", { provenance: "llm-estimate", grade: "U", synthesized: "" }),
-      "no_chain_recorded: no proxy chain recorded for the industry; provenance llm-estimate is not direct data -> grade U (unknown caps at Amber, never Green)",
+      "no_chain_recorded: 업종에 기록된 프록시 체인이 없음; 출처 llm-estimate — 직접 데이터 아님 -> 등급 U (unknown은 Amber 상한, Green 불가)",
       "no_chain_recorded: no proxy chain recorded for the industry; provenance llm-estimate is not direct data -> grade U (unknown caps at Amber, never Green)",
     ],
     [
@@ -154,24 +154,24 @@ describe("prose catalog rendering ko/en", () => {
         fromYear: 2025,
         toYear: 2026,
       }),
-      "L: CAGR 5% covers only 2025-2026 (one year); not used as a stated multi-year CAGR",
+      "L: CAGR 5%는 2025-2026 1년만 다룹니다(단일 연도); 다년 제시 CAGR로 사용하지 않았습니다",
       "L: CAGR 5% covers only 2025-2026 (one year); not used as a stated multi-year CAGR",
     ],
     [
       prose("payload.s1.warning.horizon_mismatch", { primaryHorizonYears: 5, ourHorizonYears: 4 }),
-      "primary horizon 5y ≠ bottom-up period 4y — no cagrGapPct",
+      "primary 전망 기간 5년 ≠ 상향식 기간 4년 — cagrGapPct 없음",
       "primary horizon 5y ≠ bottom-up period 4y — no cagrGapPct",
     ],
     [
       prose("payload.s1.warning.regulatory_global_note_out_of_scope", { count: 2 }),
-      "2 regulatoryGlobalNotes entries are global-only and out of scope for a domestic matrix",
+      "2개의 regulatoryGlobalNotes 항목은 해외 전용이라 국내 매트릭스 범위 밖입니다",
       "2 regulatoryGlobalNotes entries are global-only and out of scope for a domestic matrix",
     ],
     [prose("payload.s1.section.anchor"), "기준 시장규모 (앵커)", "Base market size (anchor)"],
     [
       prose("payload.s1.section_note.anchor.verified", { verifiedCount: 3, count: 3 }),
       "검증 소스 3개 — 교차 확인 — 웹 검색 3건 기반, 원문 확인 전",
-      "3 verified sources — cross-checked — based on 3 web search result(s), not yet checked against the original",
+      "3 verified sources — cross-checked — based on 3 web search results, not yet checked against the original",
     ],
     [
       prose("payload.s1.chain_grade.note"),

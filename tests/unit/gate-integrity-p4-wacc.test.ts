@@ -196,7 +196,7 @@ describe("S8 completion rule (family wacc = enforce)", () => {
     const blocked = s8(p);
     expect(blocked.status).not.toBe("complete");
     expect(blocked.blockers.join(" ")).toContain("not human-confirmed");
-    expect(blocked.missing).toContain("WACC and hurdle IRR confirmed by a person");
+    expect(blocked.missing).toContain("WACC와 허들 IRR의 사람 확인");
     session(p);
     expect(s8(p).status).toBe("complete");
   });

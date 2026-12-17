@@ -65,8 +65,8 @@ describe("i18n catalog gaps — pages.glossary", () => {
   });
 
   test("interpolation placeholders survive in both catalogs", () => {
-    expect(lookup(ko as Catalog, "pages.glossary.totalCount")).toContain("{count}");
-    expect(lookup(en as Catalog, "pages.glossary.totalCount")).toContain("{count}");
+    expect(lookup(ko as Catalog, "pages.glossary.totalCount")).toContain("{count, plural");
+    expect(lookup(en as Catalog, "pages.glossary.totalCount")).toContain("{count, plural");
     expect(lookup(ko as Catalog, "pages.glossary.detailAria")).toContain("{name}");
     expect(lookup(en as Catalog, "pages.glossary.detailAria")).toContain("{name}");
   });

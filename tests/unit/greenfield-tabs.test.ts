@@ -7,6 +7,7 @@
 import { test, expect, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 import { normSrc } from "./helpers/src-normalize.ts";
+import { renderIcuMessage } from "./helpers/icu-render.ts";
 import { join } from "node:path";
 import {
   aggregateDirty,
@@ -26,11 +27,8 @@ const tabs = (await import("../../app/web-next/locales/ko.json")).default as unk
   stages: { s5: { tabs: Record<string, string> } };
 };
 const TABS = tabs.stages.s5.tabs;
-const tf = (key: string, values: Record<string, string | number> = {}): string => {
-  let out: string = TABS[key] ?? "";
-  for (const [k, v] of Object.entries(values ?? {})) out = out.replaceAll(`{${k}}`, String(v));
-  return out;
-};
+const tf = (key: string, values: Record<string, string | number> = {}): string =>
+  renderIcuMessage(TABS[key] ?? "", "ko", values);
 
 const WEB = join(import.meta.dirname, "../../app/web-next");
 const stage = normSrc(readFileSync(join(WEB, "components/stages/GreenfieldStage.tsx"), "utf8"));

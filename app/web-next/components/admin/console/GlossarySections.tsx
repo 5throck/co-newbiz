@@ -6,7 +6,13 @@ import { useTranslations } from "next-intl";
 import type { AdminConsoleState } from "./useAdminActions.ts";
 import { ListSearch, Pager, matchesQuery, useAdminLabel, usePaged } from "./admin-ui.tsx";
 import { ColGroup } from "../../ui.tsx";
-import { addAliases, findGlossaryDuplicates, GLOSSARY_OWNER_KEYS, suggestKey } from "../../../lib/glossary-form.ts";
+import {
+  addAliases,
+  findGlossaryDuplicates,
+  GLOSSARY_OWNER_KEYS,
+  suggestKey,
+  type GlossaryIdentityField,
+} from "../../../lib/glossary-form.ts";
 
 const GLOSSARY_LIST_COL_PCT = [28, 26, 30, 16] as const;
 const GLOSSARY_LINT_COL_PCT = [28, 44, 12, 16] as const;
@@ -256,7 +262,7 @@ export function GlossaryFormPanel({ ctx }: { ctx: AdminConsoleState }) {
     }
   }
 
-  const fieldLabel = (field: "key" | "ko" | "en" | "alias") =>
+  const fieldLabel = (field: GlossaryIdentityField) =>
     ({ key: t("fieldKey"), ko: t("fieldKo"), en: t("fieldEn"), alias: t("fieldAlias") })[field];
 
   return (
