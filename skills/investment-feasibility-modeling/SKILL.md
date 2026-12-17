@@ -10,8 +10,8 @@ description: >
 
   Use when: "investment feasibility model", "NPV IRR calculation",
   "feasibility financial model".
-version: 1.3.0
-last_reviewed: 2026-10-28
+version: 1.4.0
+last_reviewed: 2026-12-17
 status: active
 owner: valuation-agent
 prerequisites:
@@ -88,6 +88,16 @@ skill's own discipline.
    growth projection that required risk-officer sign-off, a covenant-breach
    result from `debt-and-contingent-liability-simulation` — the model
    should not silently use a rosier assumption than what actually cleared review
+
+### S8 automation commands (read-only)
+
+These commands are decision support; they never record adoption or a gate verdict.
+
+- `bun scripts/co-newbiz/s8-compare.ts --project <id> --growth 0.094,0.128,0.179` — deterministic NPV/IRR/discounted payback by explicit growth, tax rows, working capital and S5 pin staleness.
+- Add `--sensitivity` for common-seed p05 decomposition (base vs growth dispersion fixed vs FX fixed), `--breakeven` for p05=0 thresholds (growth mean, growth dispersion, capture rate, S5 opex reduction, Y5 utilization), `--reconcile` to compare the latest persisted scenario rows with a current-input recomputation, and `--iterations N` to re-check the same seed at another sample size (for example 2,000 and 100,000).
+- `bun scripts/co-newbiz/wacc-tax-check.ts --project <id>` — checks WACC/hurdle confirmation, CAPM component re-derivation differences, Korean statutory tax-bracket agreement with the S8 model bands and the WACC tax-shield rate component.
+- `bun scripts/co-newbiz/staleness-report.ts --project <id>` — reports S2 entry-market chain hash/mirror consistency, S5 pin staleness and S8 persisted-scenario reconciliation.
+- `bun scripts/co-newbiz/execution-brief.ts --project <id>` — renders an explicitly-marked execution-brief draft from database facts; a person reviews and records any decision.
 
 ## Output Format
 

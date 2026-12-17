@@ -1647,7 +1647,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                   }}
                                   className="sizing-new-input sizing-new-input-sm invest-ctl"
                                 >
-                                  {(Object.keys(PERIOD_LABEL) as BcPeriod[]).map((p2) => (
+                                  {(Object.keys(PERIOD_LABEL(tr)) as BcPeriod[]).map((p2) => (
                                     <option key={p2} value={p2}>
                                       {PERIOD_LABEL(tr)[p2]}
                                     </option>
@@ -1867,7 +1867,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                 <option value="" disabled>
                                   {tc("select")}
                                 </option>
-                                {(Object.keys(CATEGORY_LABEL) as BcCategory[]).map((c) => (
+                                {(Object.keys(CATEGORY_LABEL(tr)) as BcCategory[]).map((c) => (
                                   <option key={c} value={c}>
                                     {CATEGORY_LABEL(tr)[c]}
                                   </option>
@@ -1983,7 +1983,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                 }}
                                 className="sizing-new-input sizing-new-input-sm invest-ctl"
                               >
-                                {(Object.keys(CURRENCY_LABEL) as BcCurrency[]).map((c) => (
+                                {(Object.keys(CURRENCY_LABEL(tr)) as BcCurrency[]).map((c) => (
                                   <option key={c} value={c}>
                                     {CURRENCY_LABEL(tr)[c]}
                                   </option>
@@ -2000,7 +2000,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                 <option value="" disabled>
                                   {tc("select")}
                                 </option>
-                                {(Object.keys(PERIOD_LABEL) as BcPeriod[]).map((p) => (
+                                {(Object.keys(PERIOD_LABEL(tr)) as BcPeriod[]).map((p) => (
                                   <option key={p} value={p}>
                                     {PERIOD_LABEL(tr)[p]}
                                   </option>

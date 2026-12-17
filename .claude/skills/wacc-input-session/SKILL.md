@@ -15,8 +15,8 @@ description: >
 
   Use when: "WACC input", "hurdle IRR confirmation", "CAPM components",
   "discount rate session", "beta estimation".
-version: 1.3.3
-last_reviewed: 2026-11-26
+version: 1.3.5
+last_reviewed: 2026-12-17
 status: active
 owner: valuation-agent
 prerequisites: none
@@ -106,6 +106,20 @@ bf-02 exists to catch — WACC and hurdle IRR must be `kind='user'`, not
    markdown matches the persisted rows — never hand-retype the numbers
 8. **Block the FS gate** if either figure is still `kind='assumed'` —
    `compliance-monitoring`'s gate check reads this directly
+
+### Korean corporate income tax and WACC reconciliation
+
+Read the effective-year versions of the [Corporate Income Tax Act, Article 55](https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1029620175) and [Local Tax Act, Article 103-20](https://www.law.go.kr/LSW/lsInfoP.do?efYd=20260424&lsiSeq=282559). Record taxpayer type, effective date, currency and units, national and local brackets, and any applicable local ordinance. Compare both sets of brackets with the project region profile. Use the proposed combined marginal rate for the debt tax shield after human confirmation. Calculate operating cash-flow taxes separately with the applicable progressive brackets and taxable income for each year.
+
+For a repeatable review, run the WACC derivation command and reconcile the applied rate with the approved components. For a business-case tax proxy, recalculate one positive year across a bracket threshold and one zero or negative year from the displayed inputs. Record the model's operating-profit proxy and its treatment of depreciation, losses and credits. Record any rounding difference and the source-backed reason. Keep all figures at full precision until display.
+
+Run the read-only consistency check before opening the FS gate:
+
+```bash
+bun scripts/co-newbiz/wacc-tax-check.ts --project <id>
+```
+
+It verifies WACC/hurdle confirmation state, compares the confirmed WACC with the CAPM components re-derivation, checks the S8 Korean tax bands against the effective statutory schedule, and checks the WACC tax-shield rate against the statutory combined bracket. It reports findings only; it never rewrites an assumption, so resolve a mismatch with a person and record the rationale.
 
 Brownfield multi-target note (ADR-0143): when a brownfield S8 compares
 shortlisted targets, confirm the WACC inputs per analysis subject — a target

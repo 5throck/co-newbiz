@@ -83,6 +83,9 @@ function SourceChip({ source, kind, label }: { source: string; kind?: SourceKind
 }
 
 interface ResolvedParams {
+  workingCapitalOutflowKrwM?: number[];
+  profitTaxMode?: 0 | 1 | 2;
+  customProfitTaxRates?: { nationalPct: number; localPct: number; rationale: string };
   captureRate: number;
   captureSource: string;
   rampUp: number[];
@@ -673,6 +676,7 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on projectId; t only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
+  const [workingCapital, setWorkingCapital] = useState("");
   const load = useCallback(async () => {
     try {
       const params = await api.get<{
@@ -702,6 +706,12 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
     load();
   }, [load]);
 
+  const currentProfitTaxMode = Number(form.profit_tax_mode ?? resolved?.profitTaxMode ?? 0);
+  const nationalProfitTaxPct =
+    form.corporate_profit_tax_pct ?? resolved?.customProfitTaxRates?.nationalPct?.toString() ?? "";
+  const localProfitTaxPct =
+    form.local_corporate_profit_tax_pct ?? resolved?.customProfitTaxRates?.localPct?.toString() ?? "";
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setMessage(null);
@@ -712,10 +722,38 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
     }
     const params: Record<string, unknown> = {};
     for (const [key, raw] of Object.entries(form)) {
+      if (key === "corporate_profit_tax_pct" || key === "local_corporate_profit_tax_pct") continue;
       if (raw.trim() !== "") params[key] = Number(raw);
     }
-    const rampValues = ramp.filter((v) => v.trim() !== "");
-    if (rampValues.length > 0) params.ramp_up = rampValues.map((v) => Number(v));
+    if (
+      currentProfitTaxMode === 2 &&
+      (form.profit_tax_mode === "2" ||
+        form.corporate_profit_tax_pct !== undefined ||
+        form.local_corporate_profit_tax_pct !== undefined)
+    ) {
+      const taxRates = [nationalProfitTaxPct, localProfitTaxPct];
+      if (
+        taxRates.some(
+          (value) => value.trim() === "" || !Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 100,
+        )
+      ) {
+        setError(t("profitTaxRatesInvalid"));
+        return;
+      }
+      params.profit_tax_mode = 2;
+      params.corporate_profit_tax_pct = Number(nationalProfitTaxPct);
+      params.local_corporate_profit_tax_pct = Number(localProfitTaxPct);
+    }
+    const rampValues = ramp.map((v) => (v.trim() === "" ? null : Number(v)));
+    if (rampValues.some((v) => v !== null)) params.ramp_up = rampValues;
+    if (workingCapital.trim() !== "") {
+      const values = workingCapital.split(",").map((v) => v.trim());
+      if (values.length > 50 || values.some((v) => v === "" || !Number.isFinite(Number(v)))) {
+        setError(t("workingCapitalInvalid"));
+        return;
+      }
+      params.working_capital_outflow_krw_m = values.map(Number);
+    }
     if (Object.keys(params).length === 0) {
       setError(t("enterAtLeastOneValue"));
       return;
@@ -727,6 +765,7 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
       );
       setMessage(t("savedP1KeysRunP2", { p1: res.data.written.length, p2: res.data.run_id }));
       setForm({});
+      setWorkingCapital("");
       setRamp(["", "", "", "", ""]);
       setRationale("");
       load();
@@ -910,6 +949,57 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
                 onChange={(e) => setForm({ ...form, growth_terminal: e.target.value })}
                 placeholder="0.03"
               />
+            </label>
+            <label className="grid gap-1 text-sm">
+              {t("profitTaxMode")}
+              <select
+                className="form-input"
+                value={String(currentProfitTaxMode)}
+                onChange={(e) => setForm({ ...form, profit_tax_mode: e.target.value })}
+              >
+                <option value="0">{t("profitTaxDisabled")}</option>
+                <option value="1">{t("profitTaxEnabled")}</option>
+                <option value="2">{t("profitTaxCustom")}</option>
+              </select>
+              <span>{t("profitTaxProxy")}</span>
+            </label>
+            {currentProfitTaxMode === 2 && (
+              <>
+                <label className="grid gap-1 text-sm">
+                  {t("corporateProfitTaxPct")}
+                  <input
+                    className="form-input"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="any"
+                    value={nationalProfitTaxPct}
+                    onChange={(e) => setForm({ ...form, corporate_profit_tax_pct: e.target.value })}
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  {t("localCorporateProfitTaxPct")}
+                  <input
+                    className="form-input"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="any"
+                    value={localProfitTaxPct}
+                    onChange={(e) => setForm({ ...form, local_corporate_profit_tax_pct: e.target.value })}
+                  />
+                </label>
+              </>
+            )}
+            <label className="grid gap-1 text-sm">
+              {t("workingCapitalOutflow")}
+              <input
+                className="form-input"
+                value={workingCapital}
+                onChange={(e) => setWorkingCapital(e.target.value)}
+                placeholder="0, 0, 0, 0, 0"
+              />
+              <span>{resolved?.workingCapitalOutflowKrwM?.join(", ") || "—"}</span>
             </label>
             <label className="grid gap-1 text-sm">
               {t("growthRateOverrideRatio")}

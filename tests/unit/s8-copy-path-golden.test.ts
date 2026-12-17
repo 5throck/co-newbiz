@@ -63,9 +63,15 @@ async function setBasis(projectId: string, basis: "ratio" | "s5_plan" | "s5_plan
 // not touch a single number below.
 await gen.recordBusinessCaseParams(db, { projectId: GF, params: { s5_source: 0 }, rationale: "golden: explicit copy path", actor: "u", now: NOW });
 
+// Freeze the historical utilization fixture as an input while the product default evolves.
+function historicalInputs(projectId: string) {
+  const inputs = gen.caseInputsForProject(projectId);
+  return { ...inputs, bcParams: { ...(inputs.bcParams ?? gen.resolveBusinessCaseParamsDefaults()), rampUp: [0.4, 0.7, 0.9, 1, 1] } };
+}
+
 const r4 = (n: number | null) => (n === null ? null : Math.round(n * 1e6) / 1e6);
 function simOf(projectId: string, scenario: "base" | "downside" = "base") {
-  const inputs = gen.caseInputsForProject(projectId);
+  const inputs = historicalInputs(projectId);
   // D7 (2026-10-28): the job-spec snapshot gained a top-level `uncertainty_scope` record. The frozen
   // EXECUTION contract (everything else, incl. every case driver and therefore every seed) stays
   // byte-identical; the added record is asserted present here and covered by investment-simulation-s8.test.ts.
@@ -578,7 +584,7 @@ describe("S8 copy path golden", () => {
     if (GOLDEN.noplan) expect(captured.noplan).toEqual(GOLDEN.noplan);
   });
   test("brown field acquisition case", () => {
-    const base = gen.caseInputsForProject(GF_NOPLAN);
+    const base = historicalInputs(GF_NOPLAN);
     const inputs = { ...base, revenueAnchor: { krwM: 60000, source: "golden anchor" }, acquisition: { evRevenue: 1.5, source: "golden" } } as never;
     const s = gen.runSeededSimulation(inputs, "base");
     captured.brownfield = { seed: s.seed, p05: r4(s.p05), p50: r4(s.p50), p95: r4(s.p95), mean: r4(s.mean), std: r4(s.std), flows: gen.deterministicCashflows(inputs, "base").map(r4) };

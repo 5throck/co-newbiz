@@ -23,6 +23,9 @@ interface YearRow {
   /** The labor part of opex (S5 staffing + labor lines); opex − labor = 운영비. */
   labor: number;
   capex: number;
+  workingCapitalOutflow?: number;
+  nationalProfitTax?: number;
+  localProfitTax?: number;
   fcf: number;
   discountedFcf: number;
   cumulativeDiscountedFcf: number;
@@ -337,6 +340,20 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
                       [tc("capexOperating"), (r: YearRow) => (r.year === 0 ? 0 : r.capex)],
                     ] as Array<[string, (r: YearRow) => number]>)
                   : ([[tc("capex"), (r: YearRow) => r.capex]] as Array<[string, (r: YearRow) => number]>)),
+                ...(table.rows.some((r) => r.workingCapitalOutflow)
+                  ? [
+                      [t("workingCapitalOutflow"), (r: YearRow) => r.workingCapitalOutflow ?? 0] as [
+                        string,
+                        (r: YearRow) => number,
+                      ],
+                    ]
+                  : []),
+                ...(table.rows.some((r) => r.nationalProfitTax !== undefined)
+                  ? ([
+                      [t("nationalProfitTax"), (r: YearRow) => r.nationalProfitTax ?? 0],
+                      [t("localProfitTax"), (r: YearRow) => r.localProfitTax ?? 0],
+                    ] as Array<[string, (r: YearRow) => number]>)
+                  : []),
                 [tc("netCashFlow"), (r: YearRow) => r.fcf],
                 [tc("cumulativeDiscountedCf"), (r: YearRow) => r.cumulativeDiscountedFcf],
               ] as Array<[string, (r: YearRow) => number]>

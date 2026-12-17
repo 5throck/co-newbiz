@@ -13,8 +13,8 @@ description: >
 
   Use when: "stage gate", "kill criteria", "gate sequence", "halt the
   project", "does this trigger a kill criterion".
-version: 1.4.3
-last_reviewed: 2026-10-27
+version: 1.5.0
+last_reviewed: 2026-12-17
 status: active
 owner: process-governance-manager
 prerequisites: none
@@ -122,6 +122,14 @@ cannot proceed without.
 6. **Record the gate decision** via `two-tier-approval-chain`'s
    `recordDecision()` for Entity IC gates, or `group-level-review` for the
    Group IC gate
+
+## Read-Only Automation Prechecks
+
+Before proposing a gate decision, run the read-only prechecks to surface blockers and stale upstream results:
+
+- `bun scripts/co-newbiz/gate-precheck.ts --project <id> --gate <gate>` (or `--opportunity <id> --gate screening|pre_fs|target_screening`) — summarizes the rolled-back gate snapshot: enforced hard blocks, human acknowledgements required, unassessed kill criteria, missing validators, open non-waivable items, WACC state and ladder blocker. Exit code 2 means an enforced blocker exists; the command never records a decision.
+- `bun scripts/co-newbiz/staleness-report.ts --project <id>` — reports S2 entry-market chain hash/mirror consistency, S5 pin staleness and S8 persisted-scenario reconciliation against current inputs.
+- `bun scripts/co-newbiz/execution-brief.ts --project <id>` — renders an explicitly-marked draft brief (gate history, discount-rate state, S5/S8 inputs and scenario table) for the reviewer to edit. It is a draft only; the gate verdict is recorded by a person through the normal decision path.
 
 ## Gate-Integrity Contract (ADR-0186, neb-policy 2.9)
 

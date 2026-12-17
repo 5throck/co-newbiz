@@ -147,6 +147,10 @@ const INVENTORY: Record<string, { disposition: Disposition; note: string }> = {
     note: "G1/G2/G5 count recorded decisions and snapshots (what was recorded, not its effectiveness); G7 reports pending countersigns separately",
   },
   // ── offline operator scripts ──
+  "scripts/co-newbiz/execution-brief.ts": {
+    disposition: "offline",
+    note: "read-only draft brief generator lists recorded gate history as-is; never reads an effective verdict or records a decision",
+  },
   "scripts/co-newbiz/gate-integrity-shadow-report.ts": {
     disposition: "offline",
     note: "read-only shadow review report (readiness counts)",

@@ -294,6 +294,84 @@ describe("bc.investment_basis persistence", () => {
     }
   });
 
+  test("a working capital schedule replaces the entire previous schedule", async () => {
+    await recordBusinessCaseParams(paramsDb, {
+      projectId: PARAMS_PROJECT_ID,
+      params: { working_capital_outflow_krw_m: [100, 200, -50] },
+      rationale: "Working capital and an explicit release",
+      actor: ACTOR,
+      now: "2026-12-16T10:00:00.000Z",
+    });
+    expect(resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).workingCapitalOutflowKrwM).toEqual([100, 200, -50]);
+    await recordBusinessCaseParams(paramsDb, {
+      projectId: PARAMS_PROJECT_ID,
+      params: { working_capital_outflow_krw_m: [50] },
+      rationale: "Replace working capital schedule",
+      actor: ACTOR,
+      now: "2026-12-17T10:00:00.000Z",
+    });
+    expect(resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).workingCapitalOutflowKrwM).toEqual([50]);
+  });
+
+  test("profit tax is a per-project opt-in that can be turned off", async () => {
+    expect(resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).profitTaxMode).toBe(0);
+    await recordBusinessCaseParams(paramsDb, {
+      projectId: PARAMS_PROJECT_ID,
+      params: { profit_tax_mode: 1 },
+      rationale: "Use 2026 ordinary domestic corporate tax",
+      actor: ACTOR,
+      now: "2026-12-16T10:00:00.000Z",
+    });
+    expect(resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).profitTaxMode).toBe(1);
+    await recordBusinessCaseParams(paramsDb, {
+      projectId: PARAMS_PROJECT_ID,
+      params: { profit_tax_mode: 0 },
+      rationale: "Return to pre-tax modeling",
+      actor: ACTOR,
+      now: "2026-12-17T10:00:00.000Z",
+    });
+    expect(resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).profitTaxMode).toBe(0);
+  });
+
+  test("updating only Y5 keeps the year index and preserves earlier explicit values", async () => {
+    expect(resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).rampUp).toEqual([0.4, 0.7, 0.75, 0.8, 0.85]);
+    await recordBusinessCaseParams(paramsDb, {
+      projectId: PARAMS_PROJECT_ID,
+      params: { ramp_up: [0.05, 0.2, 0.45, 0.75, 0.95] },
+      rationale: "Initial utilization curve",
+      actor: ACTOR,
+      now: "2026-12-16T10:00:00.000Z",
+    });
+    expect(resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).rampUp).toEqual([0.05, 0.2, 0.45, 0.75, 0.95]);
+    await recordBusinessCaseParams(paramsDb, {
+      projectId: PARAMS_PROJECT_ID,
+      params: { ramp_up: [null, null, null, null, 0.85] },
+      rationale: "Edit Y5 only",
+      actor: ACTOR,
+      now: "2026-12-17T10:00:00.000Z",
+    });
+    expect(resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).rampUp).toEqual([0.05, 0.2, 0.45, 0.75, 0.85]);
+  });
+
+  test("custom profit tax saves both independently specified rates and preserves zero", async () => {
+    const save = (params: Parameters<typeof recordBusinessCaseParams>[1]["params"]) =>
+      recordBusinessCaseParams(paramsDb, {
+        projectId: PARAMS_PROJECT_ID,
+        params,
+        rationale: "Documented non-Korean forecast rates",
+        actor: ACTOR,
+        now: "2026-12-18T10:00:00.000Z",
+      });
+    const prior = resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).profitTaxMode;
+    await expect(save({ profit_tax_mode: 2, corporate_profit_tax_pct: 18 })).rejects.toThrow();
+    await expect(save({ profit_tax_mode: 2, corporate_profit_tax_pct: 18, local_corporate_profit_tax_pct: 101 })).rejects.toThrow();
+    expect(resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).profitTaxMode).toBe(prior);
+    await save({ profit_tax_mode: 2, corporate_profit_tax_pct: 18, local_corporate_profit_tax_pct: 0 });
+    const resolved = resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID);
+    expect(resolved.profitTaxMode).toBe(2);
+    expect(resolved.customProfitTaxRates).toEqual({ nationalPct: 18, localPct: 0, rationale: "Documented non-Korean forecast rates" });
+  });
+
   test("s5PlanHorizonYears mirrors the latest greenfield_cost model horizon", () => {
     paramsDb.run(
       "INSERT INTO business_case_model (id, project_id, name, kind, horizon_years, created_by, created_at) VALUES (?,?,?,?,?,?,?)",
