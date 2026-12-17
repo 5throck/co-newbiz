@@ -110,11 +110,11 @@ function resetTables(): void {
 function insertUser(
   userId: string,
   role: "admin" | "analyst" | "viewer",
-  opts: { status?: string; email?: string | null } = {},
+  opts: { status?: string; email?: string | null; preferredLocale?: string | null } = {},
 ): void {
   db.run(
-    `INSERT INTO app_user (id, user_id, display_name, role, status, password_salt, password_hash, password_iterations, must_change_password, email, created_at)
-     VALUES (?, ?, ?, ?, ?, 'salt', 'hash', 1, 0, ?, '2026-10-01T00:00:00Z')`,
+    `INSERT INTO app_user (id, user_id, display_name, role, status, password_salt, password_hash, password_iterations, must_change_password, email, preferred_locale, created_at)
+     VALUES (?, ?, ?, ?, ?, 'salt', 'hash', 1, 0, ?, ?, '2026-10-01T00:00:00Z')`,
     [
       nextId("u"),
       userId,
@@ -122,6 +122,7 @@ function insertUser(
       role,
       opts.status ?? "active",
       opts.email === undefined ? `${userId}@example.com` : opts.email,
+      opts.preferredLocale ?? null,
     ],
   );
 }
@@ -488,6 +489,38 @@ describe("notify.deliver", () => {
     expect(kids[0].source_ref).toMatch(/^notification:n-/);
   });
 
+  test("immediate email follows app_user.preferred_locale (en English, missing preference default ko)", async () => {
+    insertUser("en-user", "analyst", { email: "en@example.com", preferredLocale: "en" });
+    insertUser("ko-default", "analyst", { email: "ko@example.com" });
+    insertProject("P1", "PRJ-0001");
+    insertNotification({
+      userId: "en-user",
+      projectId: "P1",
+      severity: "warning",
+      triggerType: "threshold_breach",
+      title: "Watch rule breached",
+    });
+    insertNotification({
+      userId: "ko-default",
+      projectId: "P1",
+      severity: "warning",
+      triggerType: "threshold_breach",
+      title: "Watch rule breached",
+    });
+    const email = makeFakeEmail();
+    await deliverOnce(db, { now: NOW, sendEmail: email.fn, sendWebhook: makeFakeWebhook().fn });
+    expect(email.calls).toHaveLength(2);
+    const enCall = email.calls.find((c) => c.to === "en@example.com")!;
+    expect(enCall.subject).toBe("[co-newbiz] Warning: Watch rule breached");
+    expect(enCall.text).toContain("Severity: Warning | Trigger: threshold_breach");
+    expect(enCall.html).toContain("Open in co-newbiz");
+    expect(enCall.text).not.toMatch(/[\uAC00-\uD7A3]/);
+    expect(enCall.html).not.toMatch(/[\uAC00-\uD7A3]/);
+    const koCall = email.calls.find((c) => c.to === "ko@example.com")!;
+    expect(koCall.subject).toBe("[co-newbiz] 주의: Watch rule breached");
+    expect(koCall.text).toContain("심각도: 주의 | 트리거: threshold_breach");
+  });
+
   test("D11 routing: an urgent batch_failure delivery row targets 'ops' (the scheduler channel), not the business channel", async () => {
     insertUser("admin1", "admin", { email: "admin1@example.com" }); // the D9 'admins' audience for urgent/batch rows
     insertWebhookTargets();
@@ -834,6 +867,65 @@ describe("notify.digest", () => {
     expect(detailOf(r).digests_sent).toBe(2);
     expect(detailOf(r).rows_sent).toBe(3);
     for (const row of deliveryRows()) expect(row.status).toBe("sent");
+  });
+
+  test("digest locale follows each recipient's preferred_locale (en English/no Hangul, missing/unknown ko)", async () => {
+    insertUser("en-digest", "analyst", { email: "en-digest@example.com", preferredLocale: "en" });
+    insertUser("ko-digest", "analyst", { email: "ko-digest@example.com", preferredLocale: "ko" });
+    insertUser("default-digest", "analyst", { email: "default-digest@example.com" });
+    insertProject("P1", "PRJ-0001");
+    insertNotification({
+      userId: "en-digest",
+      projectId: "P1",
+      severity: "warning",
+      triggerType: "threshold_breach",
+      bundle: "daily",
+      title: "Watch rule breached",
+    });
+    insertNotification({
+      userId: "en-digest",
+      projectId: "P1",
+      severity: "info",
+      triggerType: "staleness",
+      bundle: "daily",
+      title: "Data is stale",
+    });
+    insertNotification({
+      userId: "ko-digest",
+      projectId: "P1",
+      severity: "info",
+      triggerType: "staleness",
+      bundle: "daily",
+      title: "Data is stale",
+    });
+    insertNotification({
+      userId: "default-digest",
+      projectId: "P1",
+      severity: "warning",
+      triggerType: "threshold_breach",
+      bundle: "daily",
+      title: "Watch rule breached",
+    });
+    await deliverOnce(db, { now: NOW, sendEmail: makeFakeEmail().fn, sendWebhook: makeFakeWebhook().fn });
+    const email = makeFakeEmail();
+    await digestOnce(db, { now: new Date(NOW.getTime() + 60_000), sendEmail: email.fn });
+    expect(email.calls).toHaveLength(3);
+    const enCall = email.calls.find((c) => c.to === "en-digest@example.com")!;
+    expect(enCall.subject).toBe("[co-newbiz] Notification digest (2)");
+    expect(enCall.text).toContain("- [Warning] Watch rule breached | Trigger: threshold_breach | Project: PRJ-0001");
+    expect(enCall.text).toContain("- [Info] Data is stale | Trigger: staleness | Project: PRJ-0001");
+    expect(enCall.text).toContain("The full payload is visible in the app only.");
+    expect(enCall.html).toContain(">Open</a>");
+    expect(enCall.subject).not.toMatch(/[\uAC00-\uD7A3]/);
+    expect(enCall.text).not.toMatch(/[\uAC00-\uD7A3]/);
+    expect(enCall.html).not.toMatch(/[\uAC00-\uD7A3]/);
+    const koCall = email.calls.find((c) => c.to === "ko-digest@example.com")!;
+    expect(koCall.subject).toBe("[co-newbiz] 알림 요약 1건");
+    expect(koCall.text).toContain("- [알림] Data is stale | 트리거: staleness | 프로젝트: PRJ-0001");
+    expect(koCall.html).toContain(">열기</a>");
+    const defaultCall = email.calls.find((c) => c.to === "default-digest@example.com")!;
+    expect(defaultCall.subject).toBe("[co-newbiz] 알림 요약 1건");
+    expect(defaultCall.text).toContain("- [주의] Watch rule breached | 트리거: threshold_breach | 프로젝트: PRJ-0001");
   });
 
   test("daily rows without an address are skipped (no eternal pending), pending daily rows stay until digest", async () => {

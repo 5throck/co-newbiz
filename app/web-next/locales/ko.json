@@ -3738,7 +3738,8 @@
       "defaultAria": "차트"
     },
     "glossaryTerm": {
-      "unregistered": "등록되지 않은 용어입니다."
+      "unregistered": "등록되지 않은 용어입니다.",
+      "koreanOnlyNotice": "영어 정의는 아직 제공되지 않습니다. 한국어 정의를 표시합니다."
     },
     "listBackButton": {
       "defaultLabel": "목록으로"
@@ -14368,6 +14369,7 @@
       "detailAria": "{name} 상세 정보",
       "closeAria": "상세 패널 닫기",
       "secDefinition": "정의",
+        "koreanOnlyNotice": "영어 정의는 아직 제공되지 않습니다. 한국어 정의를 표시합니다.",
       "secWhy": "중요성",
       "secAliases": "별칭",
       "secRelated": "관련 용어",
@@ -17583,6 +17585,35 @@
     "s12_core_handoff": "핵심사업 인계 기록(core_handoff)",
     "s12_divest_plan": "매각/청산 계획(divest_plan)",
     "s12_learning_capture": "학습 포착 기록(kill_with_learning_captured)"
+  },
+  "notifications": {
+    "severity": {
+      "opportunity": "기회",
+      "warning": "주의",
+      "urgent": "긴급",
+      "info": "알림",
+      "ops": "운영"
+    },
+    "email": {
+      "subject": "[co-newbiz] {severity}: {title}",
+      "severityPrefix": "심각도",
+      "triggerPrefix": "트리거",
+      "projectPrefix": "프로젝트",
+      "linkLine": "바로가기: {link}",
+      "openHtml": "co-newbiz에서 열기",
+      "disclaimer": "본 알림에는 수치나 문서 내용이 포함되지 않습니다. 전체 내용은 앱에서만 확인할 수 있습니다.",
+      "disclaimerHtml": "수치·문서 내용은 포함되지 않습니다. 전체 내용은 앱에서만 확인할 수 있습니다."
+    },
+    "digest": {
+      "subject": "[co-newbiz] 알림 요약 {count}건",
+      "heading": "알림 요약 {count}건",
+      "intro": "오늘의 알림 요약입니다.",
+      "itemLine": "- [{severity}] {title} | 트리거: {triggerType}{project}",
+      "projectSuffix": " | 프로젝트: {projectCode}",
+      "open": "열기",
+      "disclaimer": "본 알림에는 수치나 문서 내용이 포함되지 않습니다. 전체 내용은 앱에서만 확인할 수 있습니다.",
+      "disclaimerHtml": "수치·문서 내용은 포함되지 않습니다. 전체 내용은 앱에서만 확인할 수 있습니다."
+    }
   },
   "promptPurposes": {
     "purpose_s2_discover": "S2 기회 발굴 — 산업 근거 기반 기회 후보 도출",

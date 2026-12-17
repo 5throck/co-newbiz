@@ -341,8 +341,8 @@
 | nav-utils.ts | 1.0.1 | scripts/handbook/nav-utils.ts | fs, path |
 | newbiz.ts | 1.26.0 | scripts/co-newbiz/newbiz.ts | path |
 | normalize-registry-provenance.ts | 1.2.2 | scripts/normalize-registry-provenance.ts | fs, path |
-| notify-deliver.ts | 1.1.1 | scripts/co-newbiz/jobs/notify-deliver.ts | N/A |
-| notify-digest.ts | 1.0.0 | scripts/co-newbiz/jobs/notify-digest.ts | N/A |
+| notify-deliver.ts | 1.2.0 | scripts/co-newbiz/jobs/notify-deliver.ts | N/A |
+| notify-digest.ts | 1.1.0 | scripts/co-newbiz/jobs/notify-digest.ts | N/A |
 | orca-dispatch.ts | 2.1.1 | scripts/orca-dispatch.ts | fs, os, path |
 | orphan-memberships.ts | 1.0.0 | scripts/co-newbiz/orphan-memberships.ts | N/A |
 | policy-sync.ts | 1.0.1 | scripts/co-newbiz/policy-sync.ts | fs, path |
