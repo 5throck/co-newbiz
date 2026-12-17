@@ -31,6 +31,7 @@ import { TargetScopeEditor, type LinkedSizingReference } from "./TargetScopeEdit
 import { SegmentRemapDialog } from "./SegmentRemapDialog.tsx";
 import { EntryMarketDerivationPanel } from "./EntryMarketDerivationPanel.tsx";
 import { S1ReferenceBanner, type S1ReferenceData } from "./S1ReferenceBanner.tsx";
+import { renderMarkers } from "../lib/markers.ts";
 
 interface FlowStatusResponse {
   link: { analysis_id: string; version_id: string } | null;
@@ -111,6 +112,7 @@ function chipClass(tone: "info" | "warn" | "muted"): string {
 
 export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: string; canAct: boolean }) {
   const tr = useTranslations("components.entryMarketFlow");
+  const trRoot = useTranslations();
   const locale = useLocale();
   // One source of truth - owned here, fed to every tab as props.
   const [linked, setLinked] = useState<LinkedSizingReference | null>(null);
@@ -490,12 +492,12 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
             )}
             {error && (
               <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-1">
-                {error}
+                {renderMarkers(error, trRoot)}
               </p>
             )}
             {notice && (
               <p role="status" className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)] mb-1">
-                {notice}
+                {renderMarkers(notice, trRoot)}
               </p>
             )}
           </div>

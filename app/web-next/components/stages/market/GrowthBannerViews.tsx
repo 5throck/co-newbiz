@@ -9,7 +9,8 @@ import { useTranslations } from "next-intl";
 // The catalog carries the "%" in these sentences; the numbers stay bare and on the
 // project percentage standard (lib/format.ts PCT_DECIMALS, 2026-12-14).
 import { formatPct } from "../../../lib/format.ts";
-import { proseT, renderProseValue, type ProseValue } from "../../../lib/localization/prose.ts";
+import { proseT, type ProseValue } from "../../../lib/localization/prose.ts";
+import { renderProseMarkers } from "../../../lib/localization/prose-ui.ts";
 
 // How a reference's CAGR is shown (ADR-0228 D-2): a stated value as-is, an
 // implied value (derived from base/target sizes at read time) tagged as
@@ -118,7 +119,7 @@ export function ConsensusCaveat({
           ? t("consensusCaveatLlmPrior")
           : kind === "not_entered"
             ? t("consensusCaveatNotEntered")
-            : renderProseValue(legacyNote, proseT(tp));
+            : renderProseMarkers(legacyNote, proseT(tp), tp);
   return (
     <p
       data-testid="consensus-caveat"

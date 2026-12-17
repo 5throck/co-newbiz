@@ -9,6 +9,7 @@ import {
   MARKER_TOKENS,
   markerValues,
   renderMarkers,
+  renderMarkersPlain,
 } from "../../app/web-next/lib/markers.ts";
 import ko from "../../app/web-next/locales/ko.json";
 import en from "../../app/web-next/locales/en.json";
@@ -63,7 +64,12 @@ describe("hasMarker / isMarkerOnly", () => {
 });
 
 describe("renderMarkers", () => {
-  const t = (key: string) => (key === "common.markers.needs_verification" ? "Needs verification" : key);
+  const labelByKey: Record<string, string> = {
+    "common.markers.needs_verification": "Needs verification",
+    "common.markers.estimate_needs_verification": "Estimate — needs verification",
+    "common.markers.insufficient_evidence": "Insufficient evidence",
+  };
+  const t = (key: string) => labelByKey[key] ?? key;
 
   test("renders a marker chip for a token and returns plain text unchanged", async () => {
     const html = await render(renderMarkers("A claim [[needs_verification]] here", t));
@@ -78,5 +84,17 @@ describe("renderMarkers", () => {
     const html = await render(renderMarkers("레거시 검증 필요 문장", t));
     expect(html).toContain('data-marker="needs_verification"');
     expect(html).toContain("Needs verification");
+  });
+
+  test("renderMarkersPlain returns localized labels as plain strings for attributes and keys", () => {
+    const plain = renderMarkersPlain(
+      "A [[needs_verification]] / [[estimate_needs_verification]] / [[insufficient_evidence]]",
+      t,
+    );
+    expect(plain).not.toContain("[[");
+    expect(plain).toContain(t("common.markers.needs_verification"));
+    expect(plain).toContain(t("common.markers.estimate_needs_verification"));
+    expect(plain).toContain(t("common.markers.insufficient_evidence"));
+    expect(renderMarkersPlain("plain sentence", t)).toBe("plain sentence");
   });
 });

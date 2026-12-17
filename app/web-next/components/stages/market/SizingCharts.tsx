@@ -10,6 +10,7 @@ import { type SizingMatrix, segmentsOf, regionTotal, global2026 } from "../../..
 import { formatPct, pctPoints } from "../../../lib/format.ts";
 import { consolidateRegionAdjustments } from "../../../lib/region-adjustment-display.ts";
 import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
+import { renderMarkers } from "../../../lib/markers.ts";
 import {
   isSyntheticExternalReferenceSource,
   visibleAnchorSources,
@@ -373,7 +374,7 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
                 ))}
                 <td className="col-num tabular-nums">{regionTotal(matrix, r.code, 0).toFixed(3)}</td>
                 <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] [overflow-wrap:anywhere]">
-                  {adjustmentDisplay.rows[rowIndex]?.specific || "—"}
+                  {renderMarkers(adjustmentDisplay.rows[rowIndex]?.specific || "—", tp)}
                 </td>
               </tr>
             ))}
@@ -409,7 +410,7 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
                   colSpan={noteColSpan}
                   className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] [overflow-wrap:anywhere]"
                 >
-                  {adjustmentDisplay.sharedNotes}
+                  {renderMarkers(adjustmentDisplay.sharedNotes, tp)}
                 </td>
               </tr>
             </tfoot>

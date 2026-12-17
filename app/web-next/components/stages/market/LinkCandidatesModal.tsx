@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 import type { MarketAnalysisStageState } from "./useMarketList.ts";
 import { useTranslations } from "next-intl";
 import { useModalFocus } from "../../../lib/use-modal-focus.ts";
+import { renderMarkers } from "../../../lib/markers.ts";
 import {
   MAX_QUEUE_SELECTIONS,
   canProceedFromRerunGeographyStep,
@@ -21,6 +22,7 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
   const t = useTranslations("stages.s1.linkCandidatesModal");
   const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   const {
     linkModal,
     setLinkModal,
@@ -327,7 +329,7 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                             )}
                             {c.note && (
                               <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                                {c.note}
+                                {renderMarkers(c.note, tr)}
                               </span>
                             )}
                           </span>
@@ -347,7 +349,7 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                           {sub.name_ko}
                           {sub.note && (
                             <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                              {sub.note}
+                              {renderMarkers(sub.note, tr)}
                             </span>
                           )}
                         </li>

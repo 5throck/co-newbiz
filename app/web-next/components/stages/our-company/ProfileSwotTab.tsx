@@ -5,9 +5,11 @@ import type { OurCompanyStageState } from "./useOurGroups.ts";
 import type { Profile } from "./types.ts";
 import { AnalystEditedChip, FinancialGroundedChip, isEditedItem } from "./ProfileEvidence.tsx";
 import { useTranslations } from "next-intl";
+import { renderMarkers } from "../../../lib/markers.ts";
 
 export function ProfileSwotTab({ ctx, profile }: { ctx: OurCompanyStageState; profile: Profile }) {
   const t = useTranslations("components.ourCompany.profileBasicTabs");
+  const trRoot = useTranslations();
   const { profileTab } = ctx;
   return (
     <>
@@ -28,7 +30,7 @@ export function ProfileSwotTab({ ctx, profile }: { ctx: OurCompanyStageState; pr
                 {(profile.strengths ?? []).map((x, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: bullet strings carry no id and the list is static per profile render
                   <li key={i}>
-                    {x}
+                    {renderMarkers(x, trRoot)}
                     {isEditedItem(profile, "strengths", x) && <AnalystEditedChip />}
                     <FinancialGroundedChip profile={profile} field="strengths" index={i} />
                   </li>
@@ -41,7 +43,7 @@ export function ProfileSwotTab({ ctx, profile }: { ctx: OurCompanyStageState; pr
                 {(profile.weaknesses ?? []).map((x, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: bullet strings carry no id and the list is static per profile render
                   <li key={i}>
-                    {x}
+                    {renderMarkers(x, trRoot)}
                     {isEditedItem(profile, "weaknesses", x) && <AnalystEditedChip />}
                     <FinancialGroundedChip profile={profile} field="weaknesses" index={i} />
                   </li>
@@ -56,7 +58,7 @@ export function ProfileSwotTab({ ctx, profile }: { ctx: OurCompanyStageState; pr
                     {(profile.swot.opportunities ?? []).map((x, i) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: bullet strings carry no id and the list is static per profile render
                       <li key={i}>
-                        {x}
+                        {renderMarkers(x, trRoot)}
                         <FinancialGroundedChip profile={profile} field="opportunities" index={i} />
                       </li>
                     ))}
@@ -68,7 +70,7 @@ export function ProfileSwotTab({ ctx, profile }: { ctx: OurCompanyStageState; pr
                     {(profile.swot.threats ?? []).map((x, i) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: bullet strings carry no id and the list is static per profile render
                       <li key={i}>
-                        {x}
+                        {renderMarkers(x, trRoot)}
                         <FinancialGroundedChip profile={profile} field="threats" index={i} />
                       </li>
                     ))}
@@ -78,7 +80,8 @@ export function ProfileSwotTab({ ctx, profile }: { ctx: OurCompanyStageState; pr
             )}
           </div>
           <p className="mt-3 mb-0 text-[length:var(--fs-body)]">
-            <strong>{t("overallEvaluation2")}</strong> {profile.businessAssessment || "—"}
+            <strong>{t("overallEvaluation2")}</strong>{" "}
+            {profile.businessAssessment ? renderMarkers(profile.businessAssessment, trRoot) : "—"}
           </p>
         </div>
       )}

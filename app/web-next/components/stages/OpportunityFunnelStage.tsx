@@ -29,6 +29,7 @@ import { canReEvaluateAttractiveness } from "../../lib/attractiveness-reevaluate
 import { isDegeneratePct, NOT_COMPUTABLE_TEXT, SYNTHETIC_BADGE_TEXT } from "../../lib/synthetic-value.ts";
 import type { TranslatorFn } from "../../i18n/config.ts";
 import { useTranslations } from "next-intl";
+import { renderMarkers } from "../../lib/markers.ts";
 
 /** Column shares (%) in header order: status, name, attractiveness, synergy, actions. */
 const FUNNEL_COL_PCT = [14, 34, 12, 16, 24] as const;
@@ -623,7 +624,7 @@ export function OpportunityFunnelStage({
                       ? selectedInsight.opportunity_factors
                       : [t("analysisNeedsReinforcement")]
                     ).map((f) => (
-                      <li key={f}>{f}</li>
+                      <li key={f}>{renderMarkers(f, tr)}</li>
                     ))}
                   </ul>
                 </div>
@@ -634,12 +635,12 @@ export function OpportunityFunnelStage({
                       ? selectedInsight.risk_factors
                       : [t("analysisNeedsReinforcement2")]
                     ).map((f) => (
-                      <li key={f}>{f}</li>
+                      <li key={f}>{renderMarkers(f, tr)}</li>
                     ))}
                   </ul>
                   {selectedInsight.external_forecast?.gap_analysis && (
                     <p className="mt-2 mb-0 text-[length:var(--fs-caption)] whitespace-pre-line">
-                      {selectedInsight.external_forecast.gap_analysis}
+                      {renderMarkers(selectedInsight.external_forecast.gap_analysis, tr)}
                     </p>
                   )}
                 </div>
@@ -665,7 +666,7 @@ export function OpportunityFunnelStage({
                         {d.driver}
                         <span className="status-chip ml-1">{tr("components.driverLinks.provenanceLabel")}</span>
                         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] whitespace-pre-line mb-0 mt-1">
-                          {d.rationale}
+                          {renderMarkers(d.rationale, tr)}
                         </p>
                       </li>
                     ))}

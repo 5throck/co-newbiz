@@ -24,6 +24,7 @@ import {
 import { computeEntryMarketChain } from "../lib/entry-market.ts";
 import { unitBasisLabel } from "../lib/target-scope.ts";
 import { useTranslations } from "next-intl";
+import { renderMarkers, renderMarkersPlain } from "../lib/markers.ts";
 
 export interface StepResult {
   base: string;
@@ -100,6 +101,7 @@ export function EntryMarketDerivationPanel({
   onOpenSegmentRemap?: (() => void) | null;
 }) {
   const t = useTranslations("components.entryMarketDerivationPanel");
+  const tr = useTranslations();
   const locale = useLocale();
   // Form rows - initialized from the parent-fed stored chain; reset whenever
   // the parent refetches (fresh data prop identity) or a draft lands.
@@ -252,12 +254,12 @@ export function EntryMarketDerivationPanel({
           className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2"
           data-testid="entry-market-not-linked"
         >
-          {disabledReason}
+          {renderMarkers(disabledReason, tr)}
         </p>
       )}
       {scopeWarning && !disabledReason && (
         <p className="text-[length:var(--fs-caption)] mb-2" data-testid="entry-flow-scope-warning">
-          <span className="status-chip status-warn">{t("scopeWarningChip")}</span> {scopeWarning}
+          <span className="status-chip status-warn">{t("scopeWarningChip")}</span> {renderMarkers(scopeWarning, tr)}
         </p>
       )}
       {data && (
@@ -437,7 +439,7 @@ export function EntryMarketDerivationPanel({
                 <input
                   className="sizing-new-input sizing-new-input-sm"
                   style={{ width: "100%" }}
-                  value={s.source}
+                  value={renderMarkersPlain(s.source, tr)}
                   disabled={busy}
                   onChange={(e) => updateStep(i, { source: e.target.value })}
                   data-testid={`entry-market-step-${i}-source`}
@@ -462,12 +464,12 @@ export function EntryMarketDerivationPanel({
       ))}
       {error && (
         <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-1">
-          {error}
+          {renderMarkers(error, tr)}
         </p>
       )}
       {notice && (
         <p role="status" className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)] mb-1">
-          {notice}
+          {renderMarkers(notice, tr)}
         </p>
       )}
       {preview && (
@@ -508,7 +510,7 @@ export function EntryMarketDerivationPanel({
               {Math.round(growthProposal.growth_rate * 1000) / 10}
               {t("growth.perYear")}
             </strong>{" "}
-            <span className="text-[color:var(--muted-fg)]">({growthProposal.basis})</span>{" "}
+            <span className="text-[color:var(--muted-fg)]">({renderMarkers(growthProposal.basis, tr)})</span>{" "}
             {canAct && (
               <button
                 type="button"
@@ -561,7 +563,7 @@ export function EntryMarketDerivationPanel({
                 ? t("scopeVerdict.mismatch")
                 : t("scopeVerdict.unknown")}
           </span>{" "}
-          {data.scope_flag.reason}
+          {renderMarkers(data.scope_flag.reason, tr)}
         </p>
       )}
       {data?.confidence && data.confidence.lowering_count > 0 && (
@@ -569,7 +571,7 @@ export function EntryMarketDerivationPanel({
           <span className="status-chip status-warn">
             {t("confidence.lowering", { count: data.confidence.lowering_count })}
           </span>{" "}
-          {data.confidence.note}
+          {renderMarkers(data.confidence.note, tr)}
         </p>
       )}
       {data?.region_caveat && (
@@ -577,7 +579,7 @@ export function EntryMarketDerivationPanel({
           className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1"
           data-testid="entry-market-caveat"
         >
-          {data.region_caveat}
+          {renderMarkers(data.region_caveat, tr)}
         </p>
       )}
     </section>

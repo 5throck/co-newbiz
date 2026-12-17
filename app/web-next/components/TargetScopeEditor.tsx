@@ -27,6 +27,7 @@ import { checkSegmentReferences } from "../lib/market-sizing.ts";
 import { useLocale, useTranslations } from "next-intl";
 import { pickLocalizedValue } from "../i18n/config.ts";
 import { formatNumber } from "../lib/format.ts";
+import { renderMarkers } from "../lib/markers.ts";
 
 /** Reference row of the LINKED S1 analysis/version. */
 export interface LinkedSizingReference {
@@ -141,6 +142,7 @@ export function TargetScopeEditor({
   const t = useTranslations("components.targetScope.editor");
   const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   const locale = useLocale();
   const [regions, setRegions] = useState<string[]>([]);
   const [countries, setCountries] = useState<string[]>([]);
@@ -280,7 +282,7 @@ export function TargetScopeEditor({
           className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2"
           data-testid="target-scope-disabled"
         >
-          {disabledReason}
+          {renderMarkers(disabledReason, tr)}
         </p>
       )}
       {scope && (
@@ -385,12 +387,12 @@ export function TargetScopeEditor({
       )}
       {error && (
         <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-1">
-          {error}
+          {renderMarkers(error, tr)}
         </p>
       )}
       {notice && (
         <p role="status" className="text-[color:var(--green-fg)] text-[length:var(--fs-caption)] mb-1">
-          {notice}
+          {renderMarkers(notice, tr)}
         </p>
       )}
       {canAct && (

@@ -7,7 +7,9 @@
 
 import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { proseT, renderProseValue } from "../lib/localization/prose.ts";
+import { proseT } from "../lib/localization/prose.ts";
+import { renderProseMarkers } from "../lib/localization/prose-ui.ts";
+import { renderMarkers, type MarkerTranslator } from "../lib/markers.ts";
 import {
   SKETCH_BLOCKS,
   sketchBlockLabel,
@@ -22,13 +24,15 @@ const ERRC_ACTIONS: ErrcAction[] = ["eliminate", "reduce", "raise", "create"];
 function Item({
   item,
   t,
+  markerT,
   errcLabel,
 }: {
   item: SketchItem;
   t: ReturnType<typeof proseT>;
+  markerT: MarkerTranslator;
   errcLabel: (action: ErrcAction) => string;
 }) {
-  const text = renderProseValue(item.text, t);
+  const text = renderProseMarkers(item.text, t, markerT);
   if (!item.action) return <li data-i18n-exempt="user-data">{text}</li>;
   return (
     <li className="bms-item-marked">
@@ -36,7 +40,7 @@ function Item({
       <span data-i18n-exempt="user-data">{text}</span>
       {item.why && (
         <div className="bms-why" data-i18n-exempt="user-data">
-          {renderProseValue(item.why, t)}
+          {renderProseMarkers(item.why, t, markerT)}
         </div>
       )}
     </li>
@@ -48,12 +52,14 @@ function Block({
   label,
   items,
   t,
+  markerT,
   errcLabel,
 }: {
   blockKey: SketchBlockKey;
   label: string;
   items: SketchItem[];
   t: ReturnType<typeof proseT>;
+  markerT: MarkerTranslator;
   errcLabel: (action: ErrcAction) => string;
 }) {
   return (
@@ -65,7 +71,7 @@ function Block({
         ) : (
           items.map((it, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: read-only sketch report content (free-text items may repeat; never reordered or edited)
-            <Item key={i} item={it} t={t} errcLabel={errcLabel} />
+            <Item key={i} item={it} t={t} markerT={markerT} errcLabel={errcLabel} />
           ))
         )}
       </ul>
@@ -101,9 +107,9 @@ export function ScenarioPremises({ sketch, actions }: { sketch: Record<string, u
           // biome-ignore lint/suspicious/noArrayIndexKey: read-only scenario list from the sketch report (never reordered or edited)
           <div key={i} className="bms-card">
             <div className="bms-card-name" data-i18n-exempt="user-data">
-              {renderProseValue(sc.name as never, tp)}
+              {renderProseMarkers(sc.name as never, tp, tRoot)}
             </div>
-            <p data-i18n-exempt="user-data">{renderProseValue(sc.assumption as never, tp)}</p>
+            <p data-i18n-exempt="user-data">{renderProseMarkers(sc.assumption as never, tp, tRoot)}</p>
           </div>
         ))}
       </div>
@@ -166,6 +172,7 @@ export function SketchCanvas({ sketch }: { sketch: Record<string, unknown> }) {
                   label={sketchBlockLabel(key, locale)}
                   items={v2.canvas?.[key] ?? []}
                   t={tp}
+                  markerT={tRoot}
                   errcLabel={errcLabel}
                 />
               ))}
@@ -178,7 +185,7 @@ export function SketchCanvas({ sketch }: { sketch: Record<string, unknown> }) {
               {v2.marketEntry.map((s, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: read-only market-entry steps from the sketch report (never reordered or edited)
                 <span key={i} className="bms-entry-step" data-i18n-exempt="user-data">
-                  {renderProseValue(s as never, tp)}
+                  {renderProseMarkers(s as never, tp, tRoot)}
                 </span>
               ))}
             </div>
@@ -201,7 +208,7 @@ export function SketchCanvas({ sketch }: { sketch: Record<string, unknown> }) {
         <ul className="bms-text">
           {textItems.map(([label, value]) => (
             <li key={label}>
-              <strong>{label}</strong> — {value ?? "—"}
+              <strong>{label}</strong> — {renderMarkers(value ?? "—", tRoot)}
             </li>
           ))}
         </ul>
@@ -214,7 +221,7 @@ export function SketchCanvas({ sketch }: { sketch: Record<string, unknown> }) {
             {v2.keyRisks.map((r, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: read-only risk list from the sketch report (free-text items may repeat; never reordered or edited)
               <li key={i} data-i18n-exempt="user-data">
-                {renderProseValue(r as never, tp)}
+                {renderProseMarkers(r as never, tp, tRoot)}
               </li>
             ))}
           </ul>

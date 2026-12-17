@@ -88,28 +88,58 @@ function markerMatcher(): { re: RegExp; codeOf: Map<string, MarkerCode> } {
 
 export type MarkerTranslator = (key: string) => string;
 
+type MarkerSegment = { type: "text"; value: string } | { type: "marker"; code: MarkerCode | undefined; raw: string };
+
+function markerLabel(code: MarkerCode | undefined, raw: string, t: MarkerTranslator): string {
+  let label = code ? t(`common.markers.${code}`) : raw;
+  // Tolerate a translator bound to the `common` namespace (markers.<code>).
+  if (code && label === `common.markers.${code}`) {
+    try {
+      const namespaced = t(`markers.${code}`);
+      if (namespaced && namespaced !== `markers.${code}`) label = namespaced;
+    } catch {
+      /* keep the full-key fallback */
+    }
+  }
+  return label;
+}
+
+function splitMarkerSegments(text: string): MarkerSegment[] {
+  const { re, codeOf } = markerMatcher();
+  const out: MarkerSegment[] = [];
+  let last = 0;
+  let match: RegExpExecArray | null = re.exec(text);
+  while (match !== null) {
+    if (match.index > last) out.push({ type: "text", value: text.slice(last, match.index) });
+    out.push({ type: "marker", code: codeOf.get(match[0]), raw: match[0] });
+    last = match.index + match[0].length;
+    match = re.exec(text);
+  }
+  if (last < text.length) out.push({ type: "text", value: text.slice(last) });
+  return out;
+}
+
+/** Plain-text sibling of `renderMarkers` for non-JSX attributes (`title`,
+ * `aria-label`), React keys, and ECharts options. Replaces every marker with
+ * its localized catalog label; returns the input unchanged when none match. */
+export function renderMarkersPlain(text: string, t: MarkerTranslator): string {
+  if (typeof text !== "string" || text === "" || !hasAnyMarker(text)) return text;
+  return splitMarkerSegments(text)
+    .map((segment) => (segment.type === "text" ? segment.value : markerLabel(segment.code, segment.raw, t)))
+    .join("");
+}
+
 /** UI helper: render marker tokens (and legacy catalog values) as marker chips,
  * keeping the surrounding text untouched. Returns the plain string when no
  * marker is present. */
 export function renderMarkers(text: string, t: MarkerTranslator): ReactNode {
   if (typeof text !== "string" || text === "" || !hasAnyMarker(text)) return text;
-  const { re, codeOf } = markerMatcher();
   const out: ReactNode[] = [];
-  let last = 0;
-  let match: RegExpExecArray | null = re.exec(text);
   let key = 0;
-  while (match !== null) {
-    if (match.index > last) out.push(text.slice(last, match.index));
-    const code = codeOf.get(match[0]);
-    let label = code ? t(`common.markers.${code}`) : match[0];
-    // Tolerate a translator bound to the `common` namespace (markers.<code>).
-    if (code && label === `common.markers.${code}`) {
-      try {
-        const namespaced = t(`markers.${code}`);
-        if (namespaced && namespaced !== `markers.${code}`) label = namespaced;
-      } catch {
-        /* keep the full-key fallback */
-      }
+  for (const segment of splitMarkerSegments(text)) {
+    if (segment.type === "text") {
+      out.push(segment.value);
+      continue;
     }
     out.push(
       createElement(
@@ -117,15 +147,12 @@ export function renderMarkers(text: string, t: MarkerTranslator): ReactNode {
         {
           key: `marker-${key++}`,
           className: "status-chip status-amber",
-          "data-marker": code ?? "unknown",
+          "data-marker": segment.code ?? "unknown",
         },
         createElement("span", { "aria-hidden": "true" }, "⚠ "),
-        label,
+        markerLabel(segment.code, segment.raw, t),
       ),
     );
-    last = match.index + match[0].length;
-    match = re.exec(text);
   }
-  if (last < text.length) out.push(text.slice(last));
   return createElement(Fragment, null, ...out);
 }

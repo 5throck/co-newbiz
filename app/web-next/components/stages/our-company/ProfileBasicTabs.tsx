@@ -9,10 +9,12 @@ import type { Profile } from "./types.ts";
 import { AnalystEditedChip, ProfileFieldEditor, ProfileProvidedSources, isEditedItem } from "./ProfileEvidence.tsx";
 import { formatPct } from "../../../lib/format.ts";
 import { useTranslations } from "next-intl";
+import { renderMarkers } from "../../../lib/markers.ts";
 
 export function ProfileOverviewTab({ ctx, profile }: { ctx: OurCompanyStageState; profile: Profile }) {
   const t = useTranslations("components.ourCompany.profileBasicTabs");
   const tc = useTranslations("common");
+  const trRoot = useTranslations();
   const { profileTab } = ctx;
   return (
     <>
@@ -26,7 +28,9 @@ export function ProfileOverviewTab({ ctx, profile }: { ctx: OurCompanyStageState
               >
                 {t("upperBound")} {profile.ragCapRecommendation.grade.toUpperCase()}
               </span>
-              <p className="mt-2 mb-0 text-[length:var(--fs-body)]">{profile.ragCapRecommendation.rationale}</p>
+              <p className="mt-2 mb-0 text-[length:var(--fs-body)]">
+                {renderMarkers(profile.ragCapRecommendation.rationale, trRoot)}
+              </p>
             </div>
           )}
           {/* typed guard instead of a non-null assertion — the editor renders only
@@ -42,13 +46,13 @@ export function ProfileOverviewTab({ ctx, profile }: { ctx: OurCompanyStageState
           <h3 className="sizing-step-title text-[length:var(--fs-body)]">
             {t("overallEvaluation")} {profile.analystEdited?.businessAssessment && <AnalystEditedChip />}
           </h3>
-          <p className="mb-3">{profile.businessAssessment || "—"}</p>
+          <p className="mb-3">{profile.businessAssessment ? renderMarkers(profile.businessAssessment, trRoot) : "—"}</p>
           <h3 className="sizing-step-title text-[length:var(--fs-body)]">{t("industryExposure")}</h3>
           {profile.industryExposure && profile.industryExposure.length > 0 ? (
             <div className="flex flex-wrap gap-1 mb-3">
               {profile.industryExposure.map((x) => (
                 <span key={x} className="status-chip status-in-progress">
-                  {x}
+                  {renderMarkers(x, trRoot)}
                   {isEditedItem(profile, "industryExposure", x) && <AnalystEditedChip />}
                 </span>
               ))}

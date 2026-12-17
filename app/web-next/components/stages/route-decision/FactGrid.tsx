@@ -5,10 +5,12 @@ import type { RouteDecisionStageState } from "./useRouteDecision.ts";
 import type { OpportunityRow } from "./types.ts";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { renderMarkers } from "../../../lib/markers.ts";
 
 export function FactGrid({ ctx, selected }: { ctx: RouteDecisionStageState; selected: OpportunityRow }) {
   const t = useTranslations("stages.s4.factGrid");
   const tc = useTranslations("common");
+  const trRoot = useTranslations();
   const {
     advisory,
     setTab,
@@ -94,14 +96,14 @@ export function FactGrid({ ctx, selected }: { ctx: RouteDecisionStageState; sele
               )}
               {advisory.reReviewTriggers.length > 0 && (
                 <p className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg)] mb-2">
-                  {t("check")} {advisory.reReviewTriggers.join(" / ")}
+                  {t("check")} {renderMarkers(advisory.reReviewTriggers.join(" / "), trRoot)}
                 </p>
               )}
               {supporting.length > 0 ? (
                 <ul className="sizing-note-list mb-2">
                   {supporting.map((s) => (
                     <li key={s.key}>
-                      {s.label} — {s.note}
+                      {s.label} — {renderMarkers(s.note, trRoot)}
                     </li>
                   ))}
                 </ul>
@@ -135,7 +137,7 @@ export function FactGrid({ ctx, selected }: { ctx: RouteDecisionStageState; sele
                 </h4>
                 {recoError && (
                   <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)] mb-2">
-                    {recoError}
+                    {renderMarkers(recoError, trRoot)}
                   </p>
                 )}
                 {canAct && selected.status !== "selected" && (
@@ -168,18 +170,20 @@ export function FactGrid({ ctx, selected }: { ctx: RouteDecisionStageState; sele
                 {reco && (
                   <>
                     {reco.note && (
-                      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{reco.note}</p>
+                      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
+                        {renderMarkers(reco.note, trRoot)}
+                      </p>
                     )}
                     {reco.recommendation.rationale_draft && (
                       <p className="text-[length:var(--fs-caption)] mb-2">
                         <span className="font-semibold">{t("evidenceDraft")}</span>{" "}
-                        {reco.recommendation.rationale_draft}
+                        {renderMarkers(reco.recommendation.rationale_draft, trRoot)}
                       </p>
                     )}
                     {reco.recommendation.alternatives_draft && (
                       <p className="text-[length:var(--fs-caption)] mb-2">
                         <span className="font-semibold">{t("alternativesReviewDraft")}</span>{" "}
-                        {reco.recommendation.alternatives_draft}
+                        {renderMarkers(reco.recommendation.alternatives_draft, trRoot)}
                       </p>
                     )}
                     {reco.recommendation.cautions.length > 0 && (
@@ -189,7 +193,7 @@ export function FactGrid({ ctx, selected }: { ctx: RouteDecisionStageState; sele
                         </p>
                         <ul className="sizing-note-list mb-0">
                           {reco.recommendation.cautions.map((c) => (
-                            <li key={c}>{c}</li>
+                            <li key={c}>{renderMarkers(c, trRoot)}</li>
                           ))}
                         </ul>
                       </>

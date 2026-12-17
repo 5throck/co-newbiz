@@ -2,9 +2,11 @@ import { useTranslations } from "next-intl";
 
 import { formatPct } from "../../../lib/format.ts";
 import { segmentsOf, type SizingMatrix } from "../../../lib/market-sizing.ts";
+import { renderMarkers } from "../../../lib/markers.ts";
 
 export function SizingRegionalModelInputs({ matrix }: { matrix: SizingMatrix }) {
   const t = useTranslations("stages.s1.sizingMarketTabs");
+  const tr = useTranslations();
   const regionalModel = matrix.sourcedRegionalModel;
   if (!regionalModel) return null;
   const segments = segmentsOf(matrix);
@@ -14,13 +16,15 @@ export function SizingRegionalModelInputs({ matrix }: { matrix: SizingMatrix }) 
     <details data-testid="sourced-regional-model" className="mt-2">
       <summary>{t("regionalModelInputs")}</summary>
       <p>{t(hasMixPriors ? "regionalMixPriorNormalization" : "regionalModelNormalization")}</p>
-      {regionalModel.segment_forecast_basis && <p className="mt-1">{regionalModel.segment_forecast_basis.rationale}</p>}
+      {regionalModel.segment_forecast_basis && (
+        <p className="mt-1">{renderMarkers(regionalModel.segment_forecast_basis.rationale, tr)}</p>
+      )}
       <ul className="sizing-note-list">
         {regionalModel.regions.map((region) => (
           <li key={region.code}>
             <strong>{region.label}</strong> (
             {t(region.allocation === "fixed" ? "regionalModelFixed" : "regionalModelRelative")})
-            <span className="block">{region.rationale}</span>
+            <span className="block">{renderMarkers(region.rationale, tr)}</span>
             {[region.base_terms, region.forecast_terms].map((terms) =>
               terms?.length ? (
                 <span className="block" key={`${terms[0].year}-${terms[0].source_key}-${terms[0].operation}`}>
@@ -51,7 +55,7 @@ export function SizingRegionalModelInputs({ matrix }: { matrix: SizingMatrix }) 
                         {balanced !== undefined && (
                           <> · {t("regionalMixBalancedShare", { share: formatPct(balanced, { unit: "percent" }) })}</>
                         )}
-                        <span className="block text-[color:var(--muted-fg)]">{prior.rationale}</span>
+                        <span className="block text-[color:var(--muted-fg)]">{renderMarkers(prior.rationale, tr)}</span>
                       </li>
                     );
                   })}
@@ -68,7 +72,7 @@ export function SizingRegionalModelInputs({ matrix }: { matrix: SizingMatrix }) 
                     <li key={prior.segment_code}>
                       {segment?.label ?? prior.segment_code} · {prior.year} ·
                       {formatPct(prior.share_pct, { unit: "percent" })} ({source?.label ?? prior.source_key})
-                      <span className="block text-[color:var(--muted-fg)]">{prior.rationale}</span>
+                      <span className="block text-[color:var(--muted-fg)]">{renderMarkers(prior.rationale, tr)}</span>
                     </li>
                   );
                 })}
@@ -131,7 +135,7 @@ export function SizingRegionalModelInputs({ matrix }: { matrix: SizingMatrix }) 
               </p>
               <ul className="sizing-note-list text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                 {reconciliation.adjustments.map((adjustment) => (
-                  <li key={`${adjustment.kind}-${adjustment.detail}`}>{adjustment.detail}</li>
+                  <li key={`${adjustment.kind}-${adjustment.detail}`}>{renderMarkers(adjustment.detail, tr)}</li>
                 ))}
               </ul>
             </>
