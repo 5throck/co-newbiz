@@ -4,6 +4,7 @@ status: implemented
 date: 2026-12-17
 owner: platform-lead
 lang: en
+adr: docs/adr/0234-mcp-contract-improvements.md
 ---
 
 # MCP contract improvements

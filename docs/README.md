@@ -32,7 +32,7 @@ For project identity and standards start at
 
 ## Highlights by Topic
 
-- **MCP contract improvements (2026-12-17)** — design **implemented (2026-12-17)** —
+- **MCP contract improvements (2026-12-17)** — design **implemented (2026-12-17)**; [ADR-0234](adr/0234-mcp-contract-improvements.md) **Accepted (2026-12-17)** —
   [`designs/2026-12-17-mcp-contract-improvements-design.md`](designs/2026-12-17-mcp-contract-improvements-design.md):
   typed `body` schemas for all 63 body-bearing tools, `structuredContent` + `isError` on REST/MCP errors, tool annotations,
   scope-aware `tools/list` and optional `CO_NEWBIZ_MCP_PROFILE`, plus `start_job`/`get_job`/`cancel_job` async jobs and six
