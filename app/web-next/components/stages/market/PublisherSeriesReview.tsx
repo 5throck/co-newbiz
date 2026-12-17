@@ -5,7 +5,9 @@ import { useState } from "react";
 
 import { api } from "../../../lib/api.ts";
 import { EvidenceReviewSummary } from "./EvidenceReviewSummary.tsx";
-import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
+import { proseT } from "../../../lib/localization/prose.ts";
+import { renderProseMarkers } from "../../../lib/localization/prose-ui.ts";
+import { renderMarkers } from "../../../lib/markers.ts";
 import type { EvidenceAcquisitionMetadata, EvidenceTier } from "../../../lib/s1-evidence-acquisition.ts";
 import type { EvidenceReviewView } from "../../../lib/s1-evidence-review-store.ts";
 import type { PublisherSeriesEvidence } from "../../../lib/s1-publisher-series.ts";
@@ -350,13 +352,13 @@ export function PublisherSeriesReview({
                     ))}
                     {draft.preview.limitations.map((limit) => (
                       <li key={typeof limit === "string" ? limit : `${limit.code}:${JSON.stringify(limit.params)}`}>
-                        {renderProseValue(limit, proseT(tRoot))}
+                        {renderProseMarkers(limit, proseT(tRoot), tRoot)}
                       </li>
                     ))}
                   </ul>
                   <pre className="overflow-auto">{JSON.stringify(draft.model, null, 2)}</pre>
                 </details>
-                {draft.decision_reason && <p>{draft.decision_reason}</p>}
+                {draft.decision_reason && <p>{renderMarkers(draft.decision_reason, tRoot)}</p>}
                 {canReview && !draft.decision && (
                   <div className="flex gap-2">
                     <button

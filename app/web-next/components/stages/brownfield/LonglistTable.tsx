@@ -285,7 +285,7 @@ export function LonglistTable({
                                 type="button"
                                 className="btn-ghost btn-sm"
                                 disabled={busy || orderIdx <= 0}
-                                aria-label={t("moveP1Up", { p1: tgt.company_name })}
+                                aria-label={t("moveP1Up", { company: tgt.company_name })}
                                 onClick={() => rerank(tgt.id, "up")}
                               >
                                 ↑
@@ -294,7 +294,7 @@ export function LonglistTable({
                                 type="button"
                                 className="btn-ghost btn-sm"
                                 disabled={busy || orderIdx < 0 || orderIdx >= shortlistOrder.length - 1}
-                                aria-label={t("moveP1Down", { p1: tgt.company_name })}
+                                aria-label={t("moveP1Down", { company: tgt.company_name })}
                                 onClick={() => rerank(tgt.id, "down")}
                               >
                                 ↓

@@ -55,9 +55,9 @@ describe("i18n paired-tag tripwire (FORMATTING_ERROR class pin)", () => {
       "utf8",
     );
     // the <strong> wrapper for the source-mismatch suffix lives at the call site …
-    expect(source).toMatch(/p4: r\.isOverride \? `<br\/><strong>\$\{t\("sourceMismatchWide"\)\}<\/strong>` : ""/);
+    expect(source).toMatch(/override: r\.isOverride \? `<br\/><strong>\$\{t\("sourceMismatchWide"\)\}<\/strong>` : ""/);
     // … and the line break the old catalog carried moved into the template too
     // (byte-identical rendered output, markup-free catalog).
-    expect(source).toMatch(/p1: `\$\{r\.label\}<br\/>`/);
+    expect(source).toMatch(/region: `\$\{r\.label\}<br\/>`/);
   });
 });

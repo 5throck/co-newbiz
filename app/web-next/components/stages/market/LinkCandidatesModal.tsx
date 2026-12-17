@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 import type { MarketAnalysisStageState } from "./useMarketList.ts";
 import { useTranslations } from "next-intl";
 import { useModalFocus } from "../../../lib/use-modal-focus.ts";
+import { renderMarkers } from "../../../lib/markers.ts";
 import {
   MAX_QUEUE_SELECTIONS,
   canProceedFromRerunGeographyStep,
@@ -21,6 +22,7 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
   const t = useTranslations("stages.s1.linkCandidatesModal");
   const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   const {
     linkModal,
     setLinkModal,
@@ -121,7 +123,7 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
               <span className="status-chip status-not-started mr-1">{t("geographyStepIndicator")}</span>
               {linkModal.storedGeography !== null
-                ? t("storedRerunGeographyNote", { p1: storedGeographyLabel })
+                ? t("storedRerunGeographyNote", { geography: storedGeographyLabel })
                 : t("legacyRerunGeographyNote")}
             </p>
             <label
@@ -160,7 +162,7 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                   data-testid="scope-change-warning"
                   className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]"
                 >
-                  {t("scopeChangeWarning", { p1: storedGeographyLabel, p2: confirmedGeographyLabel })}
+                  {t("scopeChangeWarning", { stored: storedGeographyLabel, next: confirmedGeographyLabel })}
                 </p>
                 <label
                   htmlFor="rerun-geography-reason"
@@ -255,7 +257,7 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
         ) : (
           <>
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
-              {t("confirmedGeography", { p1: confirmedGeographyLabel })}{" "}
+              {t("confirmedGeography", { geography: confirmedGeographyLabel })}{" "}
               <span className="status-chip status-not-started">{t("selectLinkedStepIndicator")}</span>
             </p>
             {isScopeChange && (
@@ -263,13 +265,13 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                 data-testid="scope-change-notice"
                 className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1"
               >
-                {t("scopeChangeNotice", { p1: confirmedGeographyLabel })}
+                {t("scopeChangeNotice", { geography: confirmedGeographyLabel })}
               </p>
             )}
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
               {linkModal.rerunAnalysisId
                 ? t("candidatesRelatedToTheIndustry")
-                : t("linkedIndustrySelectDescription", { p1: linkModal.primaryName })}
+                : t("linkedIndustrySelectDescription", { primary: linkModal.primaryName })}
             </p>
             {linkModal.loading ? (
               <p className="text-[length:var(--fs-body)]" role="status">
@@ -294,7 +296,7 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                             type="checkbox"
                             checked={c.locked || linkModal.selected.has(c.name_ko)}
                             disabled={!selectable}
-                            title={relationQueueable ? undefined : t("relationNotQueueable", { p1: c.relation })}
+                            title={relationQueueable ? undefined : t("relationNotQueueable", { relation: c.relation })}
                             onChange={() => toggleCandidate(c.name_ko, c.locked)}
                             className="mt-1"
                           />
@@ -327,7 +329,7 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                             )}
                             {c.note && (
                               <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                                {c.note}
+                                {renderMarkers(c.note, tr)}
                               </span>
                             )}
                           </span>
@@ -347,7 +349,7 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                           {sub.name_ko}
                           {sub.note && (
                             <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                              {sub.note}
+                              {renderMarkers(sub.note, tr)}
                             </span>
                           )}
                         </li>
@@ -410,10 +412,10 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                   ? tc("analysisStarting")
                   : linkModal.rerunAnalysisId
                     ? queueableCount > 0
-                      ? t("startP1LinkedIndustriesStart", { p1: queueableCount })
+                      ? t("startP1LinkedIndustriesStart", { count: queueableCount })
                       : t("start")
                     : queueableCount > 0
-                      ? t("startWithP1LinkedQueued", { p1: queueableCount })
+                      ? t("startWithP1LinkedQueued", { count: queueableCount })
                       : t("analyzeThisIndustryOnly")}
               </button>
             </>

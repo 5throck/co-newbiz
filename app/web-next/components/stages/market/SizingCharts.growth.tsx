@@ -149,11 +149,11 @@ export function ScenarioBandChart({ matrix }: { matrix: SizingMatrix }) {
         // line break rides on p1 so the catalog stays plain text and the
         // rendered output stays byte-identical to the pre-fix markup.
         return t("p1P2ToOptimisticP3", {
-          p1: `${r.label}<br/>`,
+          region: `${r.label}<br/>`,
           // The catalog owns the "%" — the numbers stay bare so the sentence reads once.
-          p2: formatPct(r.down, { suffix: "" }),
-          p3: formatPct(r.up, { suffix: "" }),
-          p4: r.isOverride ? `<br/><strong>${t("sourceMismatchWide")}</strong>` : "",
+          down: formatPct(r.down, { suffix: "" }),
+          up: formatPct(r.up, { suffix: "" }),
+          override: r.isOverride ? `<br/><strong>${t("sourceMismatchWide")}</strong>` : "",
         });
       },
     },

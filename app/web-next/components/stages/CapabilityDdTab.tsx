@@ -73,7 +73,7 @@ export function CapabilityDdTab({ projectId }: { projectId: string }) {
         coverage: d.coverage,
         note: d.note,
       });
-      setNotice(t("p1JudgementRecorded", { p1: row.capability }));
+      setNotice(t("p1JudgementRecorded", { capability: row.capability }));
       await load();
       setDrafts((cur) => {
         const n = { ...cur };
@@ -185,7 +185,7 @@ export function CapabilityDdTab({ projectId }: { projectId: string }) {
                       </>
                     ) : (
                       <select
-                        aria-label={t("p1Judgement", { p1: r.capability })}
+                        aria-label={t("p1Judgement", { capability: r.capability })}
                         className="sizing-new-input sizing-new-input-sm"
                         value={d?.coverage ?? ""}
                         onChange={(e) =>
@@ -217,7 +217,7 @@ export function CapabilityDdTab({ projectId }: { projectId: string }) {
                   </td>
                   <td data-label={t("evidenceNote")}>
                     <input
-                      aria-label={t("p1EvidenceNote", { p1: r.capability })}
+                      aria-label={t("p1EvidenceNote", { capability: r.capability })}
                       className="sizing-new-input sizing-new-input-sm w-full"
                       value={d?.note ?? r.verdict?.note ?? ""}
                       onChange={(e) =>

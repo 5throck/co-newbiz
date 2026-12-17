@@ -8,7 +8,7 @@
 
 import { type TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isMarkerOnly } from "../../lib/markers.ts";
+import { isMarkerOnly, markerValues, renderMarkers } from "../../lib/markers.ts";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ReviewBuckets } from "../ReviewBuckets.tsx";
 import { stageArtifactTabs } from "../../lib/review/stage-artifact-labels.ts";
@@ -136,6 +136,17 @@ const AXIS_LABEL = (tr: TranslatorFn): Record<string, string> =>
     financing_leverage_note: "stages.s10.stage.financialLeverage",
     exit_structure_note: "stages.s10.stage.exitStructure",
   });
+
+/** A four-axis note that is only the verification placeholder (raw token or
+ * its localized catalog label, with or without the deterministic fallback
+ * sentence) must not be copied into the hypothesis form. */
+function isPlaceholderNote(text: string): boolean {
+  if (isMarkerOnly(text, "needs_verification")) return true;
+  const trimmed = text.trim();
+  return markerValues("needs_verification").some(
+    (label) => trimmed === label || trimmed.startsWith(`${label} `) || trimmed.startsWith(`${label}—`),
+  );
+}
 
 export function DealStructureStage({ projectId, embedded }: { projectId: string; embedded?: boolean }) {
   const tr = useTranslations();
@@ -295,18 +306,18 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
       // Greenfield: M&A-only suggestions (stake, instrument mix) are never copied into the form.
       stake_type: isGf ? h.stake_type : (r.stake_type ?? h.stake_type),
       instrument_mix: isGf ? h.instrument_mix : (r.instrument_mix ?? h.instrument_mix),
-      tax_structure_note: !isMarkerOnly(r.four_axis.tax_structure_note, "needs_verification")
-        ? r.four_axis.tax_structure_note
-        : h.tax_structure_note,
-      liability_isolation_note: !isMarkerOnly(r.four_axis.liability_isolation_note, "needs_verification")
-        ? r.four_axis.liability_isolation_note
-        : h.liability_isolation_note,
-      financing_leverage_note: !isMarkerOnly(r.four_axis.financing_leverage_note, "needs_verification")
-        ? r.four_axis.financing_leverage_note
-        : h.financing_leverage_note,
-      exit_structure_note: !isMarkerOnly(r.four_axis.exit_structure_note, "needs_verification")
-        ? r.four_axis.exit_structure_note
-        : h.exit_structure_note,
+      tax_structure_note: isPlaceholderNote(r.four_axis.tax_structure_note)
+        ? h.tax_structure_note
+        : r.four_axis.tax_structure_note,
+      liability_isolation_note: isPlaceholderNote(r.four_axis.liability_isolation_note)
+        ? h.liability_isolation_note
+        : r.four_axis.liability_isolation_note,
+      financing_leverage_note: isPlaceholderNote(r.four_axis.financing_leverage_note)
+        ? h.financing_leverage_note
+        : r.four_axis.financing_leverage_note,
+      exit_structure_note: isPlaceholderNote(r.four_axis.exit_structure_note)
+        ? h.exit_structure_note
+        : r.four_axis.exit_structure_note,
       rationale: r.rationale_draft || h.rationale,
     }));
   }
@@ -328,7 +339,7 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
   function completeFourAxis(h: HypothesisRow) {
     const ref = (artifactRef[h.id] ?? "").trim();
     if (!ref) {
-      setError(t("theP1ArtifactReferenceIs", { p1: tr(RECORD_KEY_MAP.deal_structure_review) }));
+      setError(t("theP1ArtifactReferenceIs", { review: tr(RECORD_KEY_MAP.deal_structure_review) }));
       return;
     }
     confirm(
@@ -458,7 +469,7 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
             </p>
             {recoError && (
               <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)] mb-2">
-                {recoError}
+                {renderMarkers(recoError, tr)}
               </p>
             )}
             {!reco && !recoLoading && !recoError && (
@@ -484,7 +495,7 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                     className={`status-chip ${reco.source === "llm" ? "status-in-progress" : "status-not-started"}`}
                   >
                     {reco.source === "llm"
-                      ? t("aiRecommendationP1", { p1: reco.provider ? ` · ${reco.provider}` : "" })
+                      ? t("aiRecommendationP1", { provider: reco.provider ? ` · ${reco.provider}` : "" })
                       : tc("deterministicFallback")}
                   </span>
                   {reco.recommendation.vehicle && (
@@ -503,12 +514,14 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                   )}
                 </p>
                 {reco.note && (
-                  <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">{reco.note}</p>
+                  <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
+                    {renderMarkers(reco.note, tr)}
+                  </p>
                 )}
                 {reco.recommendation.rationale_draft && (
                   <p className="text-[length:var(--fs-caption)] mb-1">
                     <span className="font-semibold">{t("structureEvidenceDraft")}</span>{" "}
-                    {reco.recommendation.rationale_draft}
+                    {renderMarkers(reco.recommendation.rationale_draft, tr)}
                   </p>
                 )}
                 {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
@@ -529,7 +542,9 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                           <th scope="row" style={{ width: "8rem" }}>
                             {axisLabel(k)}
                           </th>
-                          <td className="text-[length:var(--fs-caption)]">{reco.recommendation.four_axis[k]}</td>
+                          <td className="text-[length:var(--fs-caption)]">
+                            {renderMarkers(reco.recommendation.four_axis[k], tr)}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -537,7 +552,7 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                 </div>
                 {reco.recommendation.cautions.length > 0 && (
                   <p className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg, var(--accent))] mb-1">
-                    ⚠ {reco.recommendation.cautions.join(" / ")}
+                    ⚠ {renderMarkers(reco.recommendation.cautions.join(" / "), tr)}
                   </p>
                 )}
                 <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
@@ -600,7 +615,9 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                     <span
                       className="status-chip status-green"
                       title={
-                        h.four_axis_artifact_ref ? t("evidenceArtifactP1", { p1: h.four_axis_artifact_ref }) : undefined
+                        h.four_axis_artifact_ref
+                          ? t("evidenceArtifactP1", { artifact: h.four_axis_artifact_ref })
+                          : undefined
                       }
                     >
                       {t("reviewComplete")}
@@ -664,7 +681,7 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                           className="sizing-new-input text-[length:var(--fs-caption)]"
                           style={{ minWidth: "18rem" }}
                           placeholder={t("p1ArtifactReferenceRequired", {
-                            p1: tr(RECORD_KEY_MAP.deal_structure_review),
+                            review: tr(RECORD_KEY_MAP.deal_structure_review),
                           })}
                           value={artifactRef[h.id] ?? ""}
                           onChange={(e) => setArtifactRef({ ...artifactRef, [h.id]: e.target.value })}

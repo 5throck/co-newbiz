@@ -206,7 +206,7 @@ export function StaffingPlanSection({
                       {years.map((y, yi) => (
                         <td key={y}>
                           <input
-                            aria-label={t("p1YP2Headcount", { p1: r.roleFamily || t("row"), p2: y })}
+                            aria-label={t("p1YP2Headcount", { role: r.roleFamily || t("row"), year: y })}
                             type="number"
                             min={0}
                             step={1}
@@ -297,7 +297,7 @@ export function StaffingPlanSection({
                           <button
                             type="button"
                             className="btn-ghost btn-sm"
-                            aria-label={t("deleteP1", { p1: r.roleFamily || t("row") })}
+                            aria-label={t("deleteP1", { item: r.roleFamily || t("row") })}
                             onClick={() => onChange({ ...plan, rows: plan.rows.filter((x) => x.id !== r.id) })}
                           >
                             ✕

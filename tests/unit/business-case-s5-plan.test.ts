@@ -184,7 +184,6 @@ describe("s5_plan cash flows", () => {
   });
 
   test("beyond the plan the capex is 0 — the plan replaces, never supplements (spec)", () => {
-    const bc = resolveBusinessCaseParamsDefaults();
     // Plan covers years 1..5. Widen the horizon to 7 to expose the uncovered years.
     const wide = inputsFor("s5_plan", true, { bcParams: { ...baseParams("s5_plan"), horizonYears: 7 } });
     // Ratio path with capexRatio forced to 0 == uncovered-year flows exactly.

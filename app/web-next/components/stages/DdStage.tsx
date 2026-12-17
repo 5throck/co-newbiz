@@ -318,7 +318,10 @@ export function DdStage({ projectId }: { projectId: string }) {
         { ...(scopeParam ? { target_id: scopeParam } : {}), ...(regenerate ? { regenerate: true } : {}) },
       );
       setNotice(
-        t("proposalP1DoneP2Proposal", { p1: regenerate ? tc("regenerate") : t("generate"), p2: r.data.proposedCount }),
+        t("proposalP1DoneP2Proposal", {
+          action: regenerate ? tc("regenerate") : t("generate"),
+          count: r.data.proposedCount,
+        }),
       );
       reload();
     } catch (e) {
@@ -634,9 +637,9 @@ export function DdStage({ projectId }: { projectId: string }) {
                           data.completion.mandatoryUnmet === 0
                         ? t("judgementCompleteZeroUnmetRequired")
                         : t("pendingP1UnjudgedP2Unmet", {
-                            p1: data.completion.pending,
-                            p2: data.completion.unassessed,
-                            p3: data.completion.mandatoryUnmet,
+                            pending: data.completion.pending,
+                            unjudged: data.completion.unassessed,
+                            unmet: data.completion.mandatoryUnmet,
                           })}
                   </span>
                   {headerCount && (
@@ -1116,7 +1119,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                   <table
                     className="data-table dd-table table-fixed-pct tmin-48"
                     aria-label={t("p1Checklist", {
-                      p1: resolveLabelTokens(tabLabel(data?.greenfield_scope, domain, locale), tr),
+                      domain: resolveLabelTokens(tabLabel(data?.greenfield_scope, domain, locale), tr),
                     })}
                   >
                     <caption className="sr-only">
@@ -1147,7 +1150,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                                 className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] tabular-nums mr-1"
                                 title={
                                   reviewBadge(item).status === "draft-AI"
-                                    ? t("reviewStatusP1", { p1: DRAFT_AI_MARKER })
+                                    ? t("reviewStatusP1", { marker: DRAFT_AI_MARKER })
                                     : undefined
                                 }
                               >
@@ -1173,7 +1176,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                               <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                                 {display.judged
                                   ? display.byline
-                                    ? t("judgementP1", { p1: display.byline })
+                                    ? t("judgementP1", { byline: display.byline })
                                     : t("judged")
                                   : t("notYetJudged")}
                               </span>
@@ -1197,7 +1200,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                                     className="btn-ghost btn-sm"
                                     disabled={busy}
                                     title={t("metJudgement")}
-                                    aria-label={t("markP1Met", { p1: ko.text })}
+                                    aria-label={t("markP1Met", { item: ko.text })}
                                     onClick={() => void judge(domain.checklistId, item.id, "pass")}
                                   >
                                     {t("met2")}
@@ -1207,7 +1210,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                                     className="btn-danger btn-sm"
                                     disabled={busy}
                                     title={t("judgementRequiredItemsCannotClose")}
-                                    aria-label={t("markP1NotMet", { p1: ko.text })}
+                                    aria-label={t("markP1NotMet", { item: ko.text })}
                                     onClick={() => void judge(domain.checklistId, item.id, "fail")}
                                   >
                                     {t("notMet3")}
@@ -1217,7 +1220,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                                     className="btn-ghost btn-sm"
                                     disabled={busy}
                                     title={t("judgement")}
-                                    aria-label={t("markP1NotApplicable", { p1: ko.text })}
+                                    aria-label={t("markP1NotApplicable", { item: ko.text })}
                                     onClick={() => requestNa(domain.checklistId, item.id, `${item.id} ${ko.text}`)}
                                   >
                                     {t("notApplicable2")}
@@ -1227,7 +1230,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                                       type="button"
                                       className="btn-ghost btn-sm"
                                       disabled={busy}
-                                      aria-label={t("p1WaiverRequestAndLink", { p1: ko.text })}
+                                      aria-label={t("p1WaiverRequestAndLink", { item: ko.text })}
                                       onClick={() =>
                                         openWaiverDialog(domain.checklistId, item.id, `${item.id} ${ko.text}`)
                                       }
@@ -1282,7 +1285,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                                 <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                                   {display.judged
                                     ? display.byline
-                                      ? t("judgementP12", { p1: display.byline })
+                                      ? t("judgementP12", { byline: display.byline })
                                       : t("judged2")
                                     : t("notYetJudged2")}
                                 </span>
@@ -1295,7 +1298,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                                       className="btn-ghost btn-sm"
                                       disabled={busy}
                                       title={t("metJudgement2")}
-                                      aria-label={t("markP1Met2", { p1: c.item_label })}
+                                      aria-label={t("markP1Met2", { item: c.item_label })}
                                       onClick={() => void judge(`custom:${c.domain}`, c.id, "pass")}
                                     >
                                       {t("met3")}
@@ -1305,7 +1308,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                                       className="btn-danger btn-sm"
                                       disabled={busy}
                                       title={t("judgementRequiredItemsCannotClose2")}
-                                      aria-label={t("markP1NotMet2", { p1: c.item_label })}
+                                      aria-label={t("markP1NotMet2", { item: c.item_label })}
                                       onClick={() => void judge(`custom:${c.domain}`, c.id, "fail")}
                                     >
                                       {t("notMet4")}
@@ -1315,7 +1318,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                                       className="btn-ghost btn-sm"
                                       disabled={busy}
                                       title={t("judgement2")}
-                                      aria-label={t("markP1NotApplicable2", { p1: c.item_label })}
+                                      aria-label={t("markP1NotApplicable2", { item: c.item_label })}
                                       onClick={() => requestNa(`custom:${c.domain}`, c.id, `${c.id} ${c.item_label}`)}
                                     >
                                       {t("notApplicable3")}
@@ -1696,7 +1699,7 @@ function proposerLabel(
   tr: TranslatorFn,
 ): string {
   if (c.proposed_by_agent) return c.proposed_by_agent;
-  if (c.proposed_by_user) return tr("stages.s9.stage.proposedP1", { p1: c.proposed_by_user }); // INTERIM-WORDING
+  if (c.proposed_by_user) return tr("stages.s9.stage.proposedP1", { user: c.proposed_by_user }); // INTERIM-WORDING
   return tr("stages.s9.stage.noProposerRecord"); // INTERIM-WORDING
 }
 const SELF_APPROVAL_HINT_KEY = "stages.s9.stage.theProposerCannotApproveIt"; // INTERIM-WORDING

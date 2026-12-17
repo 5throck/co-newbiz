@@ -211,7 +211,7 @@ export function SearchDiagnosticsPanel({
             {rounds.map((round) => (
               <li key={round.round}>
                 <p className="m-0 mb-0.5 font-semibold">
-                  {ta("roundLabel", { p1: round.round })} · {ta("groundedCount", { p1: round.groundedCount })}
+                  {ta("roundLabel", { round: round.round })} · {ta("groundedCount", { count: round.groundedCount })}
                 </p>
                 {round.queries.length > 0 && (
                   <>
@@ -224,7 +224,7 @@ export function SearchDiagnosticsPanel({
                           <span className="text-[color:var(--muted-fg)]">
                             {" "}
                             · {labelFor(originLabelKey(q.origin), q.origin || "—")} ·{" "}
-                            {ta("resultCount", { p1: q.resultCount })}
+                            {ta("resultCount", { count: q.resultCount })}
                           </span>
                           {q.providers.length > 0 && (
                             <ul className="m-0 mt-0.5 pl-3" aria-label={t("diagnosticsProviders")}>
@@ -237,7 +237,7 @@ export function SearchDiagnosticsPanel({
                                     {typeof p.http === "number" ? ` (HTTP ${p.http})` : ""}
                                     {p.circuitOpen ? ` · ${ta("circuitOpen")}` : ""}
                                     {typeof p.resultCount === "number"
-                                      ? ` · ${ta("resultCount", { p1: p.resultCount })}`
+                                      ? ` · ${ta("resultCount", { count: p.resultCount })}`
                                       : ""}
                                   </span>
                                 </li>
@@ -311,7 +311,9 @@ export function SearchDiagnosticsPanel({
                       {[
                         c.publisher,
                         c.category ? labelFor(categoryLabelKey(c.category), c.category) : null,
-                        typeof c.credibilityTier === "number" ? ta("credibilityTier", { p1: c.credibilityTier }) : null,
+                        typeof c.credibilityTier === "number"
+                          ? ta("credibilityTier", { tier: c.credibilityTier })
+                          : null,
                       ]
                         .filter(Boolean)
                         .join(" · ")}

@@ -2,12 +2,14 @@ import { useTranslations } from "next-intl";
 
 import type { SizingMatrix } from "../../../lib/market-sizing.ts";
 import { AnchorChart } from "./SizingCharts.tsx";
+import { renderMarkers } from "../../../lib/markers.ts";
 
 type SourceDecision = NonNullable<SizingMatrix["anchor"]["sourceDecisions"]>[number];
 
 export function SourceDecisionTable({ decisions }: { decisions: SourceDecision[] }) {
   const t = useTranslations("stages.s1.sizingMarketTabs");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   return (
     <>
       {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
@@ -43,8 +45,8 @@ export function SourceDecisionTable({ decisions }: { decisions: SourceDecision[]
                 </th>
                 <td className="p-2">{t(`anchorSourceDecision.${source.disposition}`)}</td>
                 <td className="p-2">
-                  <span className="block">{source.scope}</span>
-                  <span className="block text-[color:var(--muted-fg)]">{source.reason}</span>
+                  <span className="block">{renderMarkers(source.scope, tr)}</span>
+                  <span className="block text-[color:var(--muted-fg)]">{renderMarkers(source.reason, tr)}</span>
                 </td>
               </tr>
             ))}

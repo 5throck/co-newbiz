@@ -48,7 +48,7 @@ export function InvestmentSummaryCharts({ summary }: { summary: InvestmentSummar
     },
     yAxis: {
       type: "value" as const,
-      name: t("amountP1", { p1: tr(UNIT_KEY) }),
+      name: t("amountP1", { unit: tr(UNIT_KEY) }),
       axisLabel: { color: ct.muted, formatter: (v: number) => fmt(v) },
       nameTextStyle: { color: ct.muted },
       splitLine: { lineStyle: { color: ct.split } },
@@ -140,9 +140,9 @@ export function InvestmentSummaryCharts({ summary }: { summary: InvestmentSummar
       <EChart
         option={yearOption as never}
         ariaLabel={t("yearlyInvestmentCumulativeBarsReview", {
-          p1: d.years.length,
-          p2: fmt(d.totalKrwM),
-          p3: tr(UNIT_KEY),
+          years: d.years.length,
+          total: fmt(d.totalKrwM),
+          unit: tr(UNIT_KEY),
         })}
         height={300}
       />
@@ -150,7 +150,7 @@ export function InvestmentSummaryCharts({ summary }: { summary: InvestmentSummar
       <EChart
         option={compOption as never}
         ariaLabel={t("investmentCompositionByClassificationP1", {
-          p1: d.composition
+          composition: d.composition
             .map((c) => `${c.label} ${fmt(c.totalKrwM)} ${tr(UNIT_KEY)} ${formatPct(c.percent, { unit: "percent" })}`)
             .join(", "),
         })}

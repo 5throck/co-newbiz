@@ -395,10 +395,10 @@ describe("prompt and reader wording", () => {
     }
     expect(ko.regionPriorNoneHead).toContain("찾지 못했습니다");
     expect(en.regionPriorNoneHead).toContain("No source carried a usable regional split");
-    expect(ko.regionPriorCitationNotice).toContain("{p1}의 인용");
-    expect(en.regionPriorCitationNotice).toContain("quoted from {p1}");
+    expect(ko.regionPriorCitationNotice).toContain("{prior}의 인용");
+    expect(en.regionPriorCitationNotice).toContain("quoted from {prior}");
     expect(ko.regionPriorSelectedHead).toContain("앵커에 가장 가까운 출처");
-    expect(en.regionPriorColumn).toContain("{p1}");
+    expect(en.regionPriorColumn).toContain("{prior}");
   });
 });
 

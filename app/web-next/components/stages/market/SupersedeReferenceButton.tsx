@@ -14,7 +14,7 @@ export function SupersedeReferenceButton({
   busy,
   onSupersede,
 }: {
-  /** 폐기 대상 참조 id — 확인 본문({p1})에 그대로 실린다. */
+  /** 폐기 대상 참조 id — 확인 본문({id})에 그대로 실린다. */
   id: string;
   busy: boolean;
   onSupersede: () => void;
@@ -30,7 +30,7 @@ export function SupersedeReferenceButton({
         onClick={() =>
           // 파괴적 액션 — 명시적 확인(디자인 표준: useConfirm + ConfirmDialog).
           confirm(t("supersedeConfirm"), onSupersede, {
-            body: t("supersedeConfirmBody", { p1: id }),
+            body: t("supersedeConfirmBody", { id: id }),
             confirmLabel: t("supersede"),
             tone: "danger",
           })

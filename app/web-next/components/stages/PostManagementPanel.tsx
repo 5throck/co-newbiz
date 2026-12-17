@@ -399,12 +399,12 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
                 label: t("latestSynergyRunRate"),
                 value: integ.synergy.latest
                   ? t("p1P2QuartersSustained", {
-                      p1: bpToPercent(integ.synergy.latest.run_rate_bp),
-                      p2: integ.synergy.latest.sustained_quarters,
+                      rate: bpToPercent(integ.synergy.latest.run_rate_bp),
+                      quarters: integ.synergy.latest.sustained_quarters,
                     })
                   : "—",
                 source: integ.synergy.latest
-                  ? t("signedP1", { p1: integ.synergy.latest.signed_at.slice(0, 10) })
+                  ? t("signedP1", { date: integ.synergy.latest.signed_at.slice(0, 10) })
                   : undefined,
               },
               {
@@ -547,7 +547,7 @@ function ScorecardForm({
         `/api/projects/${encodeURIComponent(projectId)}/post-management/scorecard`,
         built.payload,
       );
-      setSuccess(t("recordedP2MeasurementSFor", { p1: r.data.review_cycle, p2: r.data.measures })); // INTERIM-WORDING
+      setSuccess(t("recordedP2MeasurementSFor", { cycle: r.data.review_cycle, count: r.data.measures })); // INTERIM-WORDING
       setRows([emptyMeasureDraft(nextUid())]);
       setCycle("");
       setNote("");
@@ -650,7 +650,7 @@ function ScorecardForm({
                 <tr key={r.uid}>
                   <td>
                     <select
-                      aria-label={t("metricKeyP1", { p1: i + 1 })}
+                      aria-label={t("metricKeyP1", { index: i + 1 })}
                       className="sizing-new-input w-full"
                       value={r.measure_key}
                       onChange={(e) => patch(r.uid, { measure_key: e.target.value })}
@@ -670,7 +670,7 @@ function ScorecardForm({
                     </select>
                     {r.measure_key === CUSTOM_GOAL_OPTION && (
                       <input
-                        aria-label={t("businessGoalKeyP1", { p1: i + 1 })}
+                        aria-label={t("businessGoalKeyP1", { index: i + 1 })}
                         className="sizing-new-input w-full mt-1"
                         placeholder="metric_key"
                         value={r.custom_goal}
@@ -682,7 +682,7 @@ function ScorecardForm({
                     <input
                       type="number"
                       step="any"
-                      aria-label={t("actualP1", { p1: i + 1 })}
+                      aria-label={t("actualP1", { index: i + 1 })}
                       className="sizing-new-input w-full"
                       value={r.value}
                       onChange={(e) => patch(r.uid, { value: e.target.value })}
@@ -692,7 +692,7 @@ function ScorecardForm({
                     <input
                       type="number"
                       step="any"
-                      aria-label={t("targetP1", { p1: i + 1 })}
+                      aria-label={t("targetP1", { index: i + 1 })}
                       className="sizing-new-input w-full"
                       value={r.target_value}
                       onChange={(e) => patch(r.uid, { target_value: e.target.value })}
@@ -700,7 +700,7 @@ function ScorecardForm({
                   </td>
                   <td>
                     <select
-                      aria-label={t("statusP1", { p1: i + 1 })}
+                      aria-label={t("statusP1", { index: i + 1 })}
                       className="sizing-new-input w-full"
                       value={r.status}
                       onChange={(e) => patch(r.uid, { status: e.target.value })}
@@ -714,7 +714,7 @@ function ScorecardForm({
                   </td>
                   <td>
                     <input
-                      aria-label={t("evidenceReferenceP1", { p1: i + 1 })}
+                      aria-label={t("evidenceReferenceP1", { index: i + 1 })}
                       title={evidenceRefHint(locale)}
                       placeholder="doc:… / src:… / https://…"
                       maxLength={SCORECARD_FORM_LIMITS.evidence_ref}
@@ -726,7 +726,7 @@ function ScorecardForm({
                   <td>
                     <input
                       type="date"
-                      aria-label={t("observationDateP1", { p1: i + 1 })}
+                      aria-label={t("observationDateP1", { index: i + 1 })}
                       className="sizing-new-input w-full"
                       value={r.observed_at}
                       onChange={(e) => patch(r.uid, { observed_at: e.target.value })}
@@ -737,7 +737,7 @@ function ScorecardForm({
                       type="button"
                       className="btn-ghost btn-sm"
                       disabled={rows.length <= 1 || busy}
-                      aria-label={t("deleteMetricP1", { p1: i + 1 })}
+                      aria-label={t("deleteMetricP1", { index: i + 1 })}
                       onClick={() => setRows((rs) => rs.filter((x) => x.uid !== r.uid))}
                     >
                       {tc("delete")}

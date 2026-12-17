@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { api } from "../lib/api.ts";
 import { useAuth } from "../lib/auth-client.tsx";
 import { canWriteProject } from "../lib/project-write-access.ts";
+import { renderMarkers } from "../lib/markers.ts";
 import { GateBriefBody, type GateBriefData } from "./GateDecisionPanel.tsx";
 
 export interface AdoptionReco {
@@ -25,6 +26,51 @@ export interface AdoptionReco {
 }
 
 const CAP = "text-[length:var(--fs-caption)]";
+
+/** Adoption recommendation body — display only. AI draft strings can carry marker
+ *  tokens (`[[needs_verification]]`, ...); renderMarkers turns them into localized
+ *  marker chips while the stored draft text stays untouched. */
+export function AdoptionRecoBody({ reco, cases }: { reco: AdoptionReco; cases: Array<{ id: string; name: string }> }) {
+  const tr = useTranslations("components.aiJudgementSupport");
+  const trRoot = useTranslations();
+  return (
+    <>
+      <p className="mb-1 flex flex-wrap items-center gap-1">
+        <span className={`status-chip ${reco.source === "llm" ? "status-in-progress" : "status-not-started"}`}>
+          {reco.source === "llm" ? `${tr("recoLlm")}${reco.provider ? ` · ${reco.provider}` : ""}` : tr("recoFallback")}
+        </span>
+        {reco.recommendation.recommended_model_id && (
+          <span className="status-chip status-green">
+            {tr("recoRecommended")}{" "}
+            {cases.find((c) => c.id === reco.recommendation.recommended_model_id)?.name ??
+              reco.recommendation.recommended_model_id}
+          </span>
+        )}
+      </p>
+      {reco.note && <p className={`${CAP} text-[color:var(--muted-fg)] mb-1`}>{renderMarkers(reco.note, trRoot)}</p>}
+      {reco.recommendation.rationale_draft && (
+        <p className={`${CAP} mb-1`}>
+          <span className="font-semibold">{tr("rationaleDraft")}</span>{" "}
+          {renderMarkers(reco.recommendation.rationale_draft, trRoot)}
+        </p>
+      )}
+      {reco.recommendation.what_would_change && (
+        <p className={`${CAP} mb-1`}>
+          <span className="font-semibold">{tr("whatWouldChange")}</span>{" "}
+          {renderMarkers(reco.recommendation.what_would_change, trRoot)}
+        </p>
+      )}
+      {reco.recommendation.cautions.length > 0 && (
+        <p className={`${CAP} text-[color:var(--amber-fg, var(--accent))] mb-1`}>
+          ⚠ {renderMarkers(reco.recommendation.cautions.join(" / "), trRoot)}
+        </p>
+      )}
+      <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>
+        {tr("manifest")} {reco.manifest.join(" · ")}
+      </p>
+    </>
+  );
+}
 
 export function AiJudgementSupport({
   projectId,
@@ -115,43 +161,7 @@ export function AiJudgementSupport({
           {!reco && !recoLoading && !recoError && (
             <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>{tr("recoIntro")}</p>
           )}
-          {reco && (
-            <>
-              <p className="mb-1 flex flex-wrap items-center gap-1">
-                <span className={`status-chip ${reco.source === "llm" ? "status-in-progress" : "status-not-started"}`}>
-                  {reco.source === "llm"
-                    ? `${tr("recoLlm")}${reco.provider ? ` · ${reco.provider}` : ""}`
-                    : tr("recoFallback")}
-                </span>
-                {reco.recommendation.recommended_model_id && (
-                  <span className="status-chip status-green">
-                    {tr("recoRecommended")}{" "}
-                    {cases.find((c) => c.id === reco.recommendation.recommended_model_id)?.name ??
-                      reco.recommendation.recommended_model_id}
-                  </span>
-                )}
-              </p>
-              {reco.note && <p className={`${CAP} text-[color:var(--muted-fg)] mb-1`}>{reco.note}</p>}
-              {reco.recommendation.rationale_draft && (
-                <p className={`${CAP} mb-1`}>
-                  <span className="font-semibold">{tr("rationaleDraft")}</span> {reco.recommendation.rationale_draft}
-                </p>
-              )}
-              {reco.recommendation.what_would_change && (
-                <p className={`${CAP} mb-1`}>
-                  <span className="font-semibold">{tr("whatWouldChange")}</span> {reco.recommendation.what_would_change}
-                </p>
-              )}
-              {reco.recommendation.cautions.length > 0 && (
-                <p className={`${CAP} text-[color:var(--amber-fg, var(--accent))] mb-1`}>
-                  ⚠ {reco.recommendation.cautions.join(" / ")}
-                </p>
-              )}
-              <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>
-                {tr("manifest")} {reco.manifest.join(" · ")}
-              </p>
-            </>
-          )}
+          {reco && <AdoptionRecoBody reco={reco} cases={cases} />}
         </section>
       )}
 

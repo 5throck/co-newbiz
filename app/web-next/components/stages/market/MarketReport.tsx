@@ -9,7 +9,9 @@ import { isCompleteSizingMatrix, type SizingMatrix } from "../../../lib/market-s
 import { LocaleFallbackBadge } from "../../LocaleFallbackBadge.tsx";
 import { LegacyProseNotice } from "./LegacyProseNotice.tsx";
 import { detectLegacyProse } from "../../../lib/localization/legacy-prose.ts";
-import { parseStoredProseRef, proseT, renderProseValue } from "../../../lib/localization/prose.ts";
+import { parseStoredProseRef, proseT } from "../../../lib/localization/prose.ts";
+import { renderProseMarkers } from "../../../lib/localization/prose-ui.ts";
+import { renderMarkers } from "../../../lib/markers.ts";
 import { StepSensitivityChart } from "./SizingCharts.tsx";
 import { SizingReport } from "./SizingReport.tsx";
 import { UniformFallbackNotice } from "./UniformFallbackNotice.tsx";
@@ -44,6 +46,7 @@ export function MarketReport({
 }) {
   const t = useTranslations("stages.s1.marketReport");
   const tc = useTranslations("common");
+  const tp = useTranslations();
   const { me } = useAuth();
   const canCurate = canWriteBusiness(me?.role);
   const [analysis, setAnalysis] = useState<AnalysisDetail | null>(null);
@@ -297,7 +300,7 @@ export function MarketReport({
                 {t("dataConfidenceGrade")} {latestConfidenceGrade}
               </strong>{" "}
               {t("savedGradeTheRagCap")}
-              {latestConfidenceBasis && <> · {latestConfidenceBasis}</>}
+              {latestConfidenceBasis && <> · {renderMarkers(latestConfidenceBasis, tp)}</>}
             </p>
           )}
           {localization && (
@@ -398,7 +401,7 @@ export function VersionBar({ versions }: { versions: VersionInfo[] }) {
               <tr key={v.version_no}>
                 <td className="font-semibold tabular-nums">v{v.version_no}</td>
                 <td className="text-[length:var(--fs-caption)]">
-                  {renderProseValue(parseStoredProseRef(v.changelog) ?? v.changelog ?? "—", proseT(tp))}
+                  {renderProseMarkers(parseStoredProseRef(v.changelog) ?? v.changelog ?? "—", proseT(tp), tp)}
                 </td>
                 <td className="text-[length:var(--fs-caption)]">{v.created_by}</td>
                 <td className="text-[length:var(--fs-caption)] tabular-nums">{v.created_at.slice(0, 10)}</td>
@@ -426,7 +429,7 @@ export function StepSection({
 }) {
   const t = useTranslations("stages.s1.marketReport");
   return (
-    <section id={id} aria-label={t("stepP1P2", { p1: n, p2: title })} className="market-section sizing-step">
+    <section id={id} aria-label={t("stepP1P2", { step: n, title: title })} className="market-section sizing-step">
       <h3 className="sizing-step-title text-[length:var(--fs-body)]">
         <span className="sizing-step-badge">{n}</span> {title}
       </h3>

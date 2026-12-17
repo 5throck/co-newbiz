@@ -11,6 +11,7 @@
 import { useTranslations } from "next-intl";
 import { useConfirm } from "../../crud.tsx";
 import { pctPoints } from "../../../lib/format.ts";
+import { renderMarkers } from "../../../lib/markers.ts";
 import type { CalibrationProposalRow } from "./types.ts";
 
 export function CalibrationProposals({
@@ -26,6 +27,7 @@ export function CalibrationProposals({
 }) {
   const t = useTranslations("stages.s1.calibrationPanel");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   const { confirm, confirmDialog } = useConfirm();
   return (
     <>
@@ -50,7 +52,7 @@ export function CalibrationProposals({
                   </span>
                 </div>
                 <p className="mb-1 mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] whitespace-pre-line">
-                  {d.rationale}
+                  {renderMarkers(d.rationale, tr)}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
@@ -63,7 +65,7 @@ export function CalibrationProposals({
                       disabled={busy}
                       onClick={() =>
                         confirm(t("exclusionConfirmTitle"), () => onDecide(d.id, "dismiss"), {
-                          body: t("exclusionConfirmBody", { p1: d.driver }),
+                          body: t("exclusionConfirmBody", { driver: d.driver }),
                           confirmLabel: t("confirmExclusion"),
                           tone: "danger",
                         })
@@ -85,7 +87,9 @@ export function CalibrationProposals({
                     CAGR ±{pctPoints(d.impact_pct, { unit: "percent" })}
                   </span>
                 </div>
-                <p className="mb-1 mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{d.rationale}</p>
+                <p className="mb-1 mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                  {renderMarkers(d.rationale, tr)}
+                </p>
                 <div className="flex gap-2">
                   {canCurate && (
                     <button

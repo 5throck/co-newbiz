@@ -90,7 +90,7 @@ export function SynergyResult(props0: {
         />
       )}
       <SectionToolbar
-        title={t("p1SynergyConsistencyAnalysis", { p1: targetLabel(analysis, tr) })}
+        title={t("p1SynergyConsistencyAnalysis", { target: targetLabel(analysis, tr) })}
         icon=""
         summary={
           <span className="flex items-center gap-1">
@@ -100,7 +100,7 @@ export function SynergyResult(props0: {
             {analysis.opportunity_name && (
               <span
                 className="status-chip status-in-progress"
-                title={t("linkedOpportunityP1", { p1: analysis.opportunity_name })}
+                title={t("linkedOpportunityP1", { opportunity: analysis.opportunity_name })}
               >
                 {t("opportunity")} {analysis.opportunity_name}
               </span>
@@ -115,7 +115,7 @@ export function SynergyResult(props0: {
                 <span
                   className="status-chip status-green"
                   title={t("humanConfirmedP1", {
-                    p1: synState.confirmedAt ? ` — ${synState.confirmedAt.slice(0, 10)}` : "",
+                    confirmedAt: synState.confirmedAt ? ` — ${synState.confirmedAt.slice(0, 10)}` : "",
                   })}
                 >
                   {t("synergyConfirmed")} {score}

@@ -67,6 +67,7 @@ import {
   MANUAL_LINE_RANGE,
 } from "../../lib/investment-vectors.ts";
 import { EntryStrategySection } from "./EntryStrategySection.tsx";
+import { renderMarkers } from "../../lib/markers.ts";
 import { SiteAnnouncementPanel } from "./SiteAnnouncementPanel.tsx";
 import {
   parseEntryStrategy,
@@ -842,7 +843,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
     // silently — block the save and keep the row in the form so the person can complete or delete it.
     const incomplete = manualRowsWithoutName(bcLines);
     if (incomplete.length > 0) {
-      setError(t("incompleteRowsNotSaved", { p1: incomplete.length }));
+      setError(t("incompleteRowsNotSaved", { count: incomplete.length }));
       return;
     }
     setBusy(true);
@@ -889,7 +890,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
       setEntryIsDirty(false);
       setEntryReset((n) => n + 1);
       await loadDetail(selected.opportunity.id, "strategy");
-      setEntryNote(t("savedP1", { p1: hhmm() }));
+      setEntryNote(t("savedP1", { at: hhmm() }));
       onSaved?.();
     } catch (err) {
       setEntryError(err instanceof Error ? err.message : t("failedToSaveTheEntry"));
@@ -930,7 +931,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
       if (err instanceof ApiError && err.code === "amount_mismatch") {
         setAttRows(null);
         await loadDetail(selected.opportunity.id, "cost");
-        setCostError(t("p1ReloadedFromTheLatest", { p1: err.message }));
+        setCostError(t("p1ReloadedFromTheLatest", { error: err.message }));
       } else {
         setCostError(err instanceof Error ? err.message : t("failedToReflectIntoInvestment"));
       }
@@ -968,13 +969,13 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
       });
       const savedCount = body.business_case_lines.length;
       await loadDetail(selected.opportunity.id, "cost");
-      setLinesNote(t("p1ItemSSavedTotal", { p1: savedCount, p2: formatKrwM(invTotals.grandKrwM, locale) }));
+      setLinesNote(t("p1ItemSSavedTotal", { count: savedCount, total: formatKrwM(invTotals.grandKrwM, locale) }));
       onSaved?.();
     } catch (err) {
       if (err instanceof ApiError && err.code === "amount_mismatch") {
         setAttRows(null);
         await loadDetail(selected.opportunity.id, "cost");
-        setLinesError(t("p1ReloadedFromTheLatest2", { p1: err.message }));
+        setLinesError(t("p1ReloadedFromTheLatest2", { error: err.message }));
       } else {
         setLinesError(err instanceof Error ? err.message : t("failedToSaveTheInvestment"));
       }
@@ -1091,7 +1092,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
 
       <section aria-label={t("greenfieldEntry")} className="market-section">
         <SectionToolbar
-          title={t("p1GreenfieldEntry", { p1: selected.opportunity.name })}
+          title={t("p1GreenfieldEntry", { opportunity: selected.opportunity.name })}
           icon=""
           summary={
             <span className="flex items-center gap-1">
@@ -1280,7 +1281,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                       key={c.key}
                       type="button"
                       className={`status-chip ${c.key === "confirm" && issueCounts.invest + issueCounts.staff > 0 ? "status-amber" : "status-not-started"}`}
-                      title={t("goToTheP1Tab", { p1: tabsT(c.tab) })}
+                      title={t("goToTheP1Tab", { tab: tabsT(c.tab) })}
                       data-testid={`invest-source-chip-${c.key}`}
                       onClick={() => setTab(c.tab)}
                     >
@@ -1314,7 +1315,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                     </p>
                     {recoError && (
                       <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)] mb-2">
-                        {recoError}
+                        {renderMarkers(recoError, tr)}
                       </p>
                     )}
                     {canAct && !reco && !recoLoading && (
@@ -1334,13 +1335,13 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                             className={`status-chip mr-1 ${reco.source === "llm" ? "status-in-progress" : "status-not-started"}`}
                           >
                             {reco.source === "llm"
-                              ? t("llmProposalP1", { p1: reco.provider ? ` · ${reco.provider}` : "" })
+                              ? t("llmProposalP1", { provider: reco.provider ? ` · ${reco.provider}` : "" })
                               : tc("deterministicFallback")}
                           </span>
                         </p>
                         {reco.note && (
                           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
-                            {reco.note}
+                            {renderMarkers(reco.note, tr)}
                           </p>
                         )}
                         {reco.recommendation.investment_items ? (
@@ -1354,9 +1355,9 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                     {" "}
                                     ({CATEGORY_LABEL(tr)[item.category]}
                                     {item.sub_category && validSubCategory(item.category, item.sub_category)
-                                      ? t("p1", { p1: subCategoryLabel(item.sub_category, locale) })
+                                      ? t("p1", { subCategory: subCategoryLabel(item.sub_category, locale) })
                                       : ""}
-                                    ) — {item.note}
+                                    ) — {renderMarkers(item.note, tr)}
                                   </span>
                                 </span>
                                 {canAct && (
@@ -1378,7 +1379,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                         )}
                         {reco.recommendation.cautions.length > 0 && (
                           <p className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg, var(--accent))] mb-2">
-                            {reco.recommendation.cautions.join(" / ")}
+                            {renderMarkers(reco.recommendation.cautions.join(" / "), tr)}
                           </p>
                         )}
                         {canAct && (
@@ -1534,7 +1535,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                               </td>
                               <td>
                                 <select
-                                  aria-label={t("p1Classification", { p1: row.name })}
+                                  aria-label={t("p1Classification", { item: row.name })}
                                   value={row.category}
                                   disabled={!canAct}
                                   onChange={(e) => {
@@ -1557,7 +1558,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                               <td>
                                 {/* ADR-0177: the judgement does not own a 세부 과목 yet, so the capability row's pick is editable here and stored on the entry. */}
                                 <select
-                                  aria-label={t("p12", { p1: row.name })}
+                                  aria-label={t("p12", { item: row.name })}
                                   value={row.subCategory ?? ""}
                                   disabled={!canAct}
                                   onChange={(e) => {
@@ -1634,7 +1635,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                               <td>
                                 {/* 2026-10-18 decider ask — the linked line's cadence is person-editable (일시불 총액 or 연간 반복). */}
                                 <select
-                                  aria-label={t("p1AmountBasisRecurringCycle", { p1: row.name })}
+                                  aria-label={t("p1AmountBasisRecurringCycle", { item: row.name })}
                                   value={row.period ?? "lumpsum"}
                                   disabled={!canAct}
                                   data-testid={`invest-cap-period-${row.capabilityKey}`}
@@ -1660,7 +1661,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                   <label className="invest-year-field">
                                     {t("start")}
                                     <input
-                                      aria-label={t("p1ExecutionYear", { p1: row.name })}
+                                      aria-label={t("p1ExecutionYear", { item: row.name })}
                                       type="number"
                                       min={1}
                                       max={horizon}
@@ -1687,7 +1688,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                   <label className="invest-year-field">
                                     {t("end")}
                                     <input
-                                      aria-label={t("p1EndYear", { p1: row.name })}
+                                      aria-label={t("p1EndYear", { item: row.name })}
                                       data-testid={`invest-cap-end-year-${row.capabilityKey}`}
                                       type="number"
                                       min={capStart}
@@ -1743,7 +1744,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                     <button
                                       type="button"
                                       className="btn-ghost btn-sm"
-                                      aria-label={t("p1Unreflect", { p1: row.name })}
+                                      aria-label={t("p1Unreflect", { item: row.name })}
                                       onClick={() =>
                                         setCapSel((p) => ({
                                           ...p,
@@ -1759,7 +1760,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                       type="button"
                                       className="btn-ghost btn-sm"
                                       data-testid={`invest-cap-rereflect-${row.capabilityKey}`}
-                                      aria-label={t("p1ReflectAgain", { p1: row.name })}
+                                      aria-label={t("p1ReflectAgain", { item: row.name })}
                                       onClick={() =>
                                         setCapSel((p) => {
                                           const cur = p[row.capabilityKey] ?? {};
@@ -1786,7 +1787,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                           fieldIssues.length === 0
                             ? null
                             : t("needsReviewP1", {
-                                p1: fieldIssues
+                                fields: fieldIssues
                                   .map(
                                     (iss) =>
                                       ({
@@ -1878,7 +1879,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                             <td>
                               {l.category === "revenue" || l.category === "gov_rnd" ? (
                                 <select
-                                  aria-label={t("p13", { p1: l.line || tc("items") })}
+                                  aria-label={t("p13", { item: l.line || tc("items") })}
                                   value=""
                                   disabled
                                   className="sizing-new-input sizing-new-input-sm invest-ctl"
@@ -1887,7 +1888,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                 </select>
                               ) : (
                                 <select
-                                  aria-label={t("p14", { p1: l.line || tc("items") })}
+                                  aria-label={t("p14", { item: l.line || tc("items") })}
                                   value={l.subCategory ?? ""}
                                   disabled={!canAct}
                                   data-testid={`invest-manual-sub-${i}`}
@@ -2014,7 +2015,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                   <label className="invest-year-field" data-testid={`invest-prelaunch-toggle-${i}`}>
                                     <input
                                       type="checkbox"
-                                      aria-label={t("p1Investment", { p1: l.line || tc("items") })}
+                                      aria-label={t("p1Investment", { item: l.line || tc("items") })}
                                       checked={l.startYear === 0}
                                       disabled={!canAct}
                                       onChange={(e) =>
@@ -2037,7 +2038,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                   <label className="invest-year-field">
                                     {t("start2")}
                                     <input
-                                      aria-label={t("p1StartYear", { p1: l.line || tc("items") })}
+                                      aria-label={t("p1StartYear", { item: l.line || tc("items") })}
                                       type="number"
                                       min={1}
                                       max={horizon}
@@ -2061,7 +2062,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                   <label className="invest-year-field">
                                     {t("end2")}
                                     <input
-                                      aria-label={t("p1EndYear2", { p1: l.line || tc("items") })}
+                                      aria-label={t("p1EndYear2", { item: l.line || tc("items") })}
                                       type="number"
                                       min={1}
                                       max={horizon}
@@ -2099,8 +2100,8 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                   <button
                                     type="button"
                                     className="btn-ghost btn-sm whitespace-nowrap"
-                                    aria-label={t("deleteP1", { p1: l.line || tc("items") })}
-                                    title={t("deleteP12", { p1: l.line || tc("items") })}
+                                    aria-label={t("deleteP1", { item: l.line || tc("items") })}
+                                    title={t("deleteP12", { item: l.line || tc("items") })}
                                     onClick={() => setBcLines((prev) => prev.filter((_, idx) => idx !== i))}
                                   >
                                     ✕
@@ -2314,7 +2315,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                 data-testid={`invest-summary-sub-${g.category}-${r.key ?? "none"}`}
                               >
                                 <th scope="row" className="invest-sub-row-label">
-                                  {r.key === null ? t("p15", { p1: r.label }) : r.label}
+                                  {r.key === null ? t("p15", { label: r.label }) : r.label}
                                   {r.s5PlanExcluded && (
                                     <span className="status-chip status-amber ml-1">{t("excludesNpvOnTheBasis")}</span>
                                   )}
@@ -2919,7 +2920,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
             </p>
             <PromotionPanel
               opportunityId={selected.opportunity.id}
-              heading={t("p1ProceedAsAProject", { p1: selected.opportunity.name })}
+              heading={t("p1ProceedAsAProject", { opportunity: selected.opportunity.name })}
             />
           </>,
         )}

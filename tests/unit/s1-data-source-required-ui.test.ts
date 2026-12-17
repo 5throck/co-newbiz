@@ -413,10 +413,10 @@ describe("i18n catalog — data_source_required keys (ko/en)", () => {
     expect(lookup(ko, "stages.s1.searchAssist.title")).toBe("출처 직접 찾기 · 보조 검색");
     expect(lookup(en, "stages.s1.searchAssist.title")).toBe("Find sources · assisted search");
     expect(lookup(ko, "stages.s1.dataSourceRequired.retainedBanner")).toBe(
-      "시장 분석 자료 필요 — 최신 유효 버전 v{p1} 유지",
+      "시장 분석 자료 필요 — 최신 유효 버전 v{version} 유지",
     );
     expect(lookup(en, "stages.s1.dataSourceRequired.retainedBanner")).toBe(
-      "Market analysis data required — latest valid v{p1} is kept",
+      "Market analysis data required — latest valid v{version} is kept",
     );
     expect(lookup(ko, "stages.s1.dataSourceRequired.noVersionBumped")).toBe("자료가 없어 새 버전을 만들지 않았습니다.");
     expect(lookup(ko, "errors.codes.data_source_required")).toBe(

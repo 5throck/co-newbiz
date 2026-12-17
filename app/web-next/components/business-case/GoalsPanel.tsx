@@ -86,9 +86,9 @@ export function SourceBadge({ source }: { source: GoalSource }) {
 export function shadowedText(shadowed: ResolvedGoal["shadowed"], unit: TargetUnit, t: TranslatorFn): string | null {
   if (shadowed.length === 0) return null;
   const parts = shadowed.map((s) =>
-    t("p1BasisP2", { p1: SOURCE_VIEW[s.source].label, p2: formatTargetValue(s.target_value, unit) }),
+    t("p1BasisP2", { source: SOURCE_VIEW[s.source].label, value: formatTargetValue(s.target_value, unit) }),
   );
-  return t("takesPrecedenceOverP1", { p1: parts.join(" · ") }); // INTERIM-WORDING
+  return t("takesPrecedenceOverP1", { shadowed: parts.join(" · ") }); // INTERIM-WORDING
 }
 
 // ── Prompt dialog (reason / acknowledgement) ─────────────────────────────
@@ -132,7 +132,7 @@ export function GoalPromptDialog({
     checkLabel && !checked
       ? t("youMustTickTheCheckbox")
       : textRequired && !text.trim()
-        ? t("enterP1ToProceed", { p1: textLabel })
+        ? t("enterP1ToProceed", { label: textLabel })
         : null; // INTERIM-WORDING
   return createPortal(
     // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx (Esc/Tab handled by useModalFocus)
@@ -479,7 +479,7 @@ export function GoalsPanel({
             {editor.mode === "create"
               ? t("addTarget3")
               : t("editTargetP1", {
-                  p1: editor.goal.label ?? presetOf(editor.goal.metric_key)?.label ?? editor.goal.metric_key,
+                  goal: editor.goal.label ?? presetOf(editor.goal.metric_key)?.label ?? editor.goal.metric_key,
                 })}
           </h3>
           {editor.mode === "supersede" && (
@@ -698,7 +698,7 @@ export function GoalsPanel({
                                   className="btn-ghost btn-sm"
                                   disabled={busy}
                                   onClick={() => startSupersede(g)}
-                                  aria-label={t("editP1", { p1: labelOf(r) })}
+                                  aria-label={t("editP1", { goal: labelOf(r) })}
                                 >
                                   {tc("edit")}
                                 </button>
@@ -707,7 +707,7 @@ export function GoalsPanel({
                                   className="btn-danger btn-sm"
                                   disabled={busy}
                                   onClick={() => setRetiring(g)}
-                                  aria-label={t("discardP1", { p1: labelOf(r) })}
+                                  aria-label={t("discardP1", { goal: labelOf(r) })}
                                 >
                                   {tc("discard")}
                                 </button>
@@ -719,7 +719,7 @@ export function GoalsPanel({
                                   className="btn-ghost btn-sm"
                                   disabled={busy}
                                   onClick={() => startCreate(r.metric_key, r.direction, r.target_value)}
-                                  aria-label={t("setAsProjectGoalP1", { p1: labelOf(r) })}
+                                  aria-label={t("setAsProjectGoalP1", { goal: labelOf(r) })}
                                 >
                                   {t("setAsTheProjectGoal")}
                                 </button>
@@ -802,7 +802,7 @@ export function GoalsPanel({
       {retiring && (
         <GoalPromptDialog
           title={t("discardTargetP1", {
-            p1: retiring.label ?? presetOf(retiring.metric_key)?.label ?? retiring.metric_key,
+            goal: retiring.label ?? presetOf(retiring.metric_key)?.label ?? retiring.metric_key,
           })}
           body={t("discardingKeepsItInHistory")}
           confirmLabel={tc("discard")}

@@ -315,8 +315,8 @@ describe("UI structure: one grid, shared columns, chips in-row, own save button"
     // 2026-10-22 표 감사 수선: 일반 "항목 삭제" 라벨은 행 특정 라벨로 대체되었다
     // (어느 행의 삭제인지 스크린리더가 알 수 있게) — 제네릭 라벨의 재유입을 막는다.
     expect(scope).not.toContain(normSrc('aria-label="항목 삭제"'));
-    expect(scope).toContain(normSrc('t("deleteP1", { p1: l.line || tc("items") })'));
-    expect(koOf("stages.s5.stage.deleteP1")).toBe("{p1} 삭제");
+    expect(scope).toContain(normSrc('t("deleteP1", { item: l.line || tc("items") })'));
+    expect(koOf("stages.s5.stage.deleteP1")).toBe("{item} 삭제");
     expect(koOf("common.items")).toBe("항목");
     // Delete button appears only in the manual branch.
     const capPart = scope.slice(
@@ -350,9 +350,11 @@ describe("save button wiring: lines-only payload, dirty tracking, success note",
     expect(s).toContain(normSrc("business_case_lines: [metaEntry(), ...body.business_case_lines.map"));
     expect(s).toContain(normSrc("amount_mismatch"));
     expect(s).toContain(
-      normSrc('setLinesNote(t("p1ItemSSavedTotal", { p1: savedCount, p2: formatKrwM(invTotals.grandKrwM, locale) }))'),
+      normSrc(
+        'setLinesNote(t("p1ItemSSavedTotal", { count: savedCount, total: formatKrwM(invTotals.grandKrwM, locale) }))',
+      ),
     );
-    expect(koOf("stages.s5.stage.p1ItemSSavedTotal")).toBe("{p1, plural, other {#건}} 저장 · 합계 {p2}");
+    expect(koOf("stages.s5.stage.p1ItemSSavedTotal")).toBe("{count, plural, other {#건}} 저장 · 합계 {total}");
     expect(s).toContain(normSrc("investDirty ||"));
   });
   test("dirty tracking: manual snapshot comparison plus reflectDirty feeds investDirty", () => {

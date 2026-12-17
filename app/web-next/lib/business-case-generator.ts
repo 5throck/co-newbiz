@@ -3018,10 +3018,7 @@ function variantLabel(variant: CaseVariant, locale?: string | null): string {
  * persistence contract stays here in the chain activities.
  */
 export type BusinessCaseStep =
-  | "growth_projection"
-  | "valuation_model"
-  | "distributional_valuation"
-  | "scenario_risk_assessment";
+  "growth_projection" | "valuation_model" | "distributional_valuation" | "scenario_risk_assessment";
 export type BusinessCaseStepExecutor = (step: BusinessCaseStep, ctx: StepContext) => Promise<string>;
 
 type ExecutorFactory = () => BusinessCaseStepExecutor;

@@ -18,6 +18,7 @@ import {
   createProseTranslator,
   localizeProseDeep,
   renderMarkerTokensPlain,
+  renderProseListServer,
   translateProseValue,
   translateStoredColumn,
 } from "../../app/web-next/lib/localization/server-prose.ts";
@@ -69,8 +70,8 @@ describe("prose catalog rendering ko/en", () => {
     ],
     [
       prose("payload.s1.degeneracy.group", { count: 3, regions: "china, mea, latam_row" }),
-      " 권역 3개 동일 값(퇴화): china, mea, latam_row — [[needs_verification]]",
-      " 3 regions share identical values (degenerate): china, mea, latam_row — [[needs_verification]]",
+      " 권역 3개 동일 값(퇴화): china, mea, latam_row — 검증 필요",
+      " 3 regions share identical values (degenerate): china, mea, latam_row — Needs verification",
     ],
     [
       prose("payload.s1.summary.fallback", { industry: "S1 산업", title: "시장 구조 정의" }),
@@ -299,6 +300,50 @@ describe("server-side rendering and stored column encoding", () => {
     expect(renderMarkerTokensPlain("[[estimate_needs_verification]] / [[insufficient_evidence]]", "en")).toContain(
       "Insufficient evidence",
     );
+  });
+
+  test("server prose helpers never leak raw marker tokens", () => {
+    const tokens = ["[[needs_verification]]", "[[estimate_needs_verification]]", "[[insufficient_evidence]]"];
+    const degenerate = prose("payload.s1.degeneracy.group", { count: 2, regions: "mea" });
+    const en = translateProseValue(degenerate, "en");
+    const ko = translateProseValue(degenerate, "ko");
+    expect(en).toContain("Needs verification");
+    expect(ko).toContain("검증 필요");
+    for (const token of tokens) {
+      expect(en).not.toContain(token);
+      expect(ko).not.toContain(token);
+    }
+
+    const narrative =
+      "추정 [[estimate_needs_verification]] · 근거 [[insufficient_evidence]] · 확인 [[needs_verification]]";
+    const enNarrative = translateProseValue(narrative, "en");
+    expect(enNarrative).toContain("Estimate — needs verification");
+    expect(enNarrative).toContain("Insufficient evidence");
+    expect(enNarrative).toContain("Needs verification");
+    for (const token of tokens) expect(enNarrative).not.toContain(token);
+
+    const column = translateStoredColumn("요약 — [[needs_verification]]", "en");
+    expect(column).toContain("Needs verification");
+    expect(column).not.toContain("[[needs_verification]]");
+
+    const payload = {
+      matrix: { degenerate },
+      narrative,
+      nested: { list: [prose("payload.s1.degeneracy.fallback", { regions: "mea" }), narrative] },
+    };
+    const snapshot = JSON.stringify(payload);
+    const localized = localizeProseDeep(payload, "en") as any;
+    expect(JSON.stringify(payload)).toBe(snapshot);
+    expect(JSON.stringify(localized)).not.toMatch(
+      /\[\[(?:needs_verification|estimate_needs_verification|insufficient_evidence)\]\]/,
+    );
+    expect(localized.matrix.degenerate).toContain("Needs verification");
+    expect(localized.narrative).toContain("Estimate — needs verification");
+
+    const list = renderProseListServer([degenerate, narrative], "en", " · ");
+    expect(list).not.toMatch(/\[\[(?:needs_verification|estimate_needs_verification|insufficient_evidence)\]\]/);
+    expect(list).toContain("Needs verification");
+    expect(list).toContain("Insufficient evidence");
   });
 
   test("prompt registry contains no legacy Korean marker literal and pins the tokens", () => {

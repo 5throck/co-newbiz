@@ -159,7 +159,7 @@ export function YearlyShareAreaChart({ matrix }: { matrix: SizingMatrix }) {
       <EChart option={option} ariaLabel={t("regionalShareTrendByYear")} height={300} />
       {degenerate.length > 0 && (
         <p className="mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-          {t("degenerateRegionsCaption", { p1: degenerate.map((r) => r.label).join(", ") })}
+          {t("degenerateRegionsCaption", { regions: degenerate.map((r) => r.label).join(", ") })}
         </p>
       )}
     </div>

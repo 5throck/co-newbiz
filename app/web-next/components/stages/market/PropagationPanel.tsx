@@ -397,7 +397,7 @@ export function PropagationPanel({
       stateDoneLabel={t("stateDone")}
       stateDismissedLabel={t("stateDismissed")}
       closedHeading={(count) => t("closedHeading", { count })}
-      originTrace={(originName) => t("originTrace", { p1: originName })}
+      originTrace={(originName) => t("originTrace", { origin: originName })}
       gapEstimate={t("gapEstimate")}
     />
   );

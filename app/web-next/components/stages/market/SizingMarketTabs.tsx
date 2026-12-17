@@ -16,7 +16,8 @@ import { useState, useEffect } from "react";
 import { formatUsdBOrNa, isSyntheticSizing, SYNTHETIC_BADGE_TEXT } from "../../../lib/synthetic-value.ts";
 import { formatInteger } from "../../../lib/format.ts";
 import { useLocale, useTranslations } from "next-intl";
-import { proseT, renderProseList, renderProseValue } from "../../../lib/localization/prose.ts";
+import { proseT } from "../../../lib/localization/prose.ts";
+import { renderProseListMarkers, renderProseMarkers } from "../../../lib/localization/prose-ui.ts";
 import { StoredCagrValue } from "./StoredCagrValue.tsx";
 import { SectionScopeBadge } from "./PinningViews.tsx";
 
@@ -197,7 +198,7 @@ export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {
                 {tc("competitiveStructure")}
               </h4>
               <p className="mb-1 text-[length:var(--fs-body)]">
-                {renderProseValue(matrix.competitive.structure, proseT(tp))}
+                {renderProseMarkers(matrix.competitive.structure, proseT(tp), tp)}
               </p>
               {matrix.competitive.players.length > 0 &&
                 (() => {
@@ -214,7 +215,7 @@ export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {
                   }
                   const attrOf = (pl: (typeof players)[number], label: string) => {
                     const raw = pl.attributes?.find((a) => a.label === label)?.value;
-                    return raw === undefined ? "—" : renderProseValue(raw, proseT(tp));
+                    return raw === undefined ? "—" : renderProseMarkers(raw, proseT(tp), tp);
                   };
                   return (
                     // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
@@ -317,7 +318,7 @@ export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {
                                     aria-expanded={expandedNoteKey === pl.name}
                                     onClick={() => setExpandedNoteKey(expandedNoteKey === pl.name ? null : pl.name)}
                                   >
-                                    {renderProseValue(pl.note, proseT(tp))}
+                                    {renderProseMarkers(pl.note, proseT(tp), tp)}
                                   </button>
                                 ) : (
                                   "—"
@@ -356,7 +357,7 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {
   // 저장된 distinctVerified로만 말한다. 필드가 없는 옛 페이로드는 옛 문구로
   // 폴백하고(삼각검증을 주장하지 않는다) 크래시하지 않는다.
   const evidenceRef = storedAnchorEvidenceRef(matrix.anchor);
-  const evidenceLabel = evidenceRef ? renderProseValue(evidenceRef, proseT(tp)) : null;
+  const evidenceLabel = evidenceRef ? renderProseMarkers(evidenceRef, proseT(tp), tp) : null;
   // Chart와 같은 읽기 시점 필터 — 같은 URL 문서를 가리키는 synthetic
   // external_reference 행은 표시하지 않는다(저장 페이로드는 변경하지 않는다).
   const sources = visibleAnchorSources(matrix.anchor.sources);
@@ -440,11 +441,11 @@ export function SizingSizeTab({ ctx }: { ctx: SizingReportState }) {
                     )}
                     {s.methodology && (
                       <span className="block pl-4 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                        {t("measurementMethodology")} {renderProseValue(s.methodology ?? "", proseT(tp))}
+                        {t("measurementMethodology")} {renderProseMarkers(s.methodology ?? "", proseT(tp), tp)}
                       </span>
                     )}
                     <span className="block pl-4 text-[length:var(--fs-caption)]">
-                      {renderProseList(s.note, proseT(tp), " — ")}
+                      {renderProseListMarkers(s.note, proseT(tp), tp, " — ")}
                     </span>
                   </li>
                 ))}

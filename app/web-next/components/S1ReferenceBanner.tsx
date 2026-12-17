@@ -11,12 +11,7 @@
 import { useTranslations } from "next-intl";
 
 export type S1ReferenceResolution =
-  | "artifact_pin"
-  | "opportunity_pin"
-  | "entry_market_mirror"
-  | "derived_latest"
-  | "name_fallback"
-  | "unset";
+  "artifact_pin" | "opportunity_pin" | "entry_market_mirror" | "derived_latest" | "name_fallback" | "unset";
 
 export interface S1ReferencePin {
   version_id: string | null;
@@ -185,14 +180,14 @@ export function S1ReferenceBanner({
 
   const baseChip = (
     <span className="status-chip status-info" data-testid="s1-reference-chip">
-      {t("baseLabel", { p1: pinNo ?? "-" })}
+      {t("baseLabel", { version: pinNo ?? "-" })}
     </span>
   );
   const derivedChip = pin?.derived ? (
     <span className="status-chip status-not-started" data-testid="s1-reference-derived">
       {pin.resolution === "derived_latest"
-        ? t("derivedLatestLabel", { p1: pinNo ?? "-" })
-        : t("nameFallbackLabel", { p1: pinNo ?? "-" })}
+        ? t("derivedLatestLabel", { version: pinNo ?? "-" })
+        : t("nameFallbackLabel", { version: pinNo ?? "-" })}
     </span>
   ) : null;
   const discardedNote = pin?.pin_discarded ? (
@@ -251,7 +246,7 @@ export function S1ReferenceBanner({
         </p>
         {pinNo != null && (
           <p className="m-0" data-testid="s1-reference-legacy-reference">
-            {t("legacyReferenceLabel", { p1: pinNo })}
+            {t("legacyReferenceLabel", { version: pinNo })}
           </p>
         )}
       </div>
@@ -347,7 +342,7 @@ export function S1ReferenceBanner({
             {affected.map((a) => (
               <li key={`${a.kind}:${a.id}`}>
                 {kindLabel(a.kind)} <span className="tabular-nums">{a.id}</span>
-                {a.s1_sizing_version_id ? ` · ${t("affectedVersionLabel", { p1: a.s1_sizing_version_id })}` : ""}
+                {a.s1_sizing_version_id ? ` · ${t("affectedVersionLabel", { version: a.s1_sizing_version_id })}` : ""}
                 {a.stale ? ` · ${t("affectedStale")}` : ""}
                 {a.legacy ? ` · ${t("affectedLegacy")}` : ""}
                 {a.derivation_stale ? ` · ${t("affectedDerivationStale")}` : ""}

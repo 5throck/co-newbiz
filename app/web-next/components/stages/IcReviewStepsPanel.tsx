@@ -105,8 +105,8 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
       const d = r.data.draft;
       const text = [
         d.synthesis,
-        ...d.tensions.map((x) => t("tensionP1", { p1: x })),
-        ...d.open_questions.map((q) => t("questionP1", { p1: q })),
+        ...d.tensions.map((x) => t("tensionP1", { tension: x })),
+        ...d.open_questions.map((q) => t("questionP1", { question: q })),
         d.recommendation_note,
       ]
         .filter(Boolean)
@@ -117,7 +117,7 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
       }));
       toast(r.data.source === "llm" ? t("integratedInsightDraftReceivedRecord") : t("llmNotConfiguredThisIs"));
     } catch (e) {
-      toast(e instanceof Error ? t("draftGenerationFailedP1", { p1: e.message }) : t("failedToGenerateTheDraft"));
+      toast(e instanceof Error ? t("draftGenerationFailedP1", { error: e.message }) : t("failedToGenerateTheDraft"));
     } finally {
       setBusy(null);
     }
@@ -146,14 +146,14 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
       toast(done);
       load();
     } catch (e) {
-      toast(e instanceof Error ? t("recordingFailedP1", { p1: e.message }) : t("failedToRecord"));
+      toast(e instanceof Error ? t("recordingFailedP1", { error: e.message }) : t("failedToRecord"));
     } finally {
       setBusy(null);
     }
   }
 
   const strip = (steps: StepView[], procedure: string) => (
-    <ul className="flex flex-wrap gap-1 mb-2" aria-label={t("p1Step", { p1: procedure })}>
+    <ul className="flex flex-wrap gap-1 mb-2" aria-label={t("p1Step", { procedure: procedure })}>
       {steps.map((s) => (
         <li key={`${procedure}-${s.id}`}>
           <span
@@ -184,7 +184,7 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
         {canAct && (
           <span className="flex flex-wrap gap-1 items-center mt-1">
             <input
-              aria-label={t("p1EvidenceReference", { p1: s.title })}
+              aria-label={t("p1EvidenceReference", { title: s.title })}
               className="sizing-new-input sizing-new-input-sm"
               style={{ minWidth: "12rem" }}
               placeholder={t("evidenceReferenceDocumentLink")}
@@ -192,7 +192,7 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
               onChange={(e) => setStepInput((cur) => ({ ...cur, [k]: { ...inp, evidence_ref: e.target.value } }))}
             />
             <textarea
-              aria-label={t("p1Memo", { p1: s.title })}
+              aria-label={t("p1Memo", { title: s.title })}
               className="sizing-new-input sizing-new-input-sm"
               style={{ minWidth: "18rem", flex: 1 }}
               rows={2}
@@ -214,7 +214,7 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
                     evidence_ref: inp.evidence_ref || null,
                     payload: { note: inp.note },
                   },
-                  t("recordedP1", { p1: s.title }),
+                  t("recordedP1", { title: s.title }),
                 )
               }
             >
@@ -315,7 +315,7 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
                   <td>
                     {canAct ? (
                       <select
-                        aria-label={t("p1Judgement", { p1: kc.title(c.criterion_id, c.title) })}
+                        aria-label={t("p1Judgement", { criterion: kc.title(c.criterion_id, c.title) })}
                         className="sizing-new-input sizing-new-input-sm"
                         value={verdicts[c.key] ?? ""}
                         onChange={(e) => setVerdicts((cur) => ({ ...cur, [c.key]: e.target.value as Verdict }))}

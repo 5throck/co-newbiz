@@ -316,7 +316,7 @@ export function reconciliationVerdict(rec: TrancheReconciliationView): Reconcili
   }
   return {
     cls: "status-amber",
-    chip: kt("stages.s11.executionBaseline.verdictDiffChip", { p1: fmtMoney(rec.difference) }),
+    chip: kt("stages.s11.executionBaseline.verdictDiffChip", { difference: fmtMoney(rec.difference) }),
     text: kt("stages.s11.executionBaseline.verdictDiffText"),
   };
 }
@@ -694,11 +694,11 @@ export function rowCells(
     // The "출처:" prefix is UI wording — composed catalog keys with the data as params.
     const link: EntryCell =
       gatesRef && src
-        ? kt("stages.s11.executionBaseline.rowLink", { p1: gatesRef, p2: src })
+        ? kt("stages.s11.executionBaseline.rowLink", { gates: gatesRef, source: src })
         : gatesRef
           ? gatesRef
           : src
-            ? kt("stages.s11.executionBaseline.rowSourceRef", { p1: src })
+            ? kt("stages.s11.executionBaseline.rowSourceRef", { source: src })
             : "—";
     return [dash(r.name), dash(r.issuer), dash(r.target_date), link];
   }
@@ -721,7 +721,7 @@ export function validateRationale(rawInput: string): I18nText | null {
   const t = rawInput.trim();
   if (!t) return kt("stages.s11.executionBaseline.errRationaleRequired");
   if (t.length > MAX_RATIONALE_LEN)
-    return kt("stages.s11.executionBaseline.errRationaleMaxLength", { p1: String(MAX_RATIONALE_LEN) });
+    return kt("stages.s11.executionBaseline.errRationaleMaxLength", { max: String(MAX_RATIONALE_LEN) });
   return null;
 }
 

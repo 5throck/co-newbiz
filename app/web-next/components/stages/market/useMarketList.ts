@@ -42,7 +42,7 @@ export function useMarketList(
   // 산업 삭제 — market-sizing 분석(버전 행 포함)과 함께 삭제한다.
   function deleteIndustry(ind: IndustryRow) {
     confirm(
-      t("deleteIndustryP1", { p1: ind.name_ko }),
+      t("deleteIndustryP1", { industry: ind.name_ko }),
       async () => {
         setError(null);
         try {

@@ -65,10 +65,10 @@ export function S8LensStrip({ projectId, onOpenSelection }: { projectId: string;
           </h3>
           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
             {tc("judgement")} {strip.technical.judged}/{strip.technical.total}
-            {strip.technical.cautionCount > 0 ? t("cautionP1", { p1: strip.technical.cautionCount }) : ""}
+            {strip.technical.cautionCount > 0 ? t("cautionP1", { count: strip.technical.cautionCount }) : ""}
             {strip.technical.worstItem ? ` · ${strip.technical.worstItem}` : ""}
-            {strip.technical.mismatchCount > 0 ? t("differsFromDdP1", { p1: strip.technical.mismatchCount }) : ""}
-            {strip.technical.staleCount > 0 ? t("neededP1", { p1: strip.technical.staleCount }) : ""}
+            {strip.technical.mismatchCount > 0 ? t("differsFromDdP1", { count: strip.technical.mismatchCount }) : ""}
+            {strip.technical.staleCount > 0 ? t("neededP1", { count: strip.technical.staleCount }) : ""}
           </p>
         </article>
         <article className="grid gap-1" aria-label={t("financialFeasibilitySummary")}>

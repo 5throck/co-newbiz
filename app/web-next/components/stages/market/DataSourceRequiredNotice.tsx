@@ -228,7 +228,7 @@ export function DataSourceRequiredNotice({
     >
       <div role="status" aria-live="polite">
         {mode === "retained" ? (
-          <h2 className="text-[length:var(--fs-body)] m-0 mb-1">{t("retainedBanner", { p1: retainedVersion })}</h2>
+          <h2 className="text-[length:var(--fs-body)] m-0 mb-1">{t("retainedBanner", { version: retainedVersion })}</h2>
         ) : (
           <h2 className="text-[length:var(--fs-body)] m-0 mb-1">{t("title")}</h2>
         )}
@@ -277,7 +277,7 @@ export function DataSourceRequiredNotice({
               data-testid="external-reference-active"
               className="mt-0 mb-1 text-[length:var(--fs-caption)] text-[color:var(--green-fg)]"
             >
-              {t("referenceActive", { p1: activeReference.source_label })}
+              {t("referenceActive", { source: activeReference.source_label })}
             </p>
           )}
           {prefillApplied && (

@@ -109,7 +109,7 @@ export function BaselineConfirmDialog({
           </div>
         )}
         <p className="sr-only" role="status" aria-live="polite">
-          {remaining > 0 ? t("p1ItemSStillNeed", { p1: remaining }) : t("confirmationEvidenceEnteredForEvery")}
+          {remaining > 0 ? t("p1ItemSStillNeed", { count: remaining }) : t("confirmationEvidenceEnteredForEvery")}
         </p>
         <div className="flex justify-end gap-2 mt-4">
           <button type="button" className="btn-ghost btn-sm" onClick={onCancel}>

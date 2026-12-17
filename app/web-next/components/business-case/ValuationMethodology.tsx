@@ -61,7 +61,7 @@ interface ResolvedParams {
 // Ramp-up curve steps stay ratios on purpose (a utilisation of 0.4 → 0.7).
 const pct1 = (v: number) => formatPct(v);
 const eok = (krwM: number, t: TranslatorFn, locale: string) =>
-  t("p1HundredMillionKrw", { p1: formatNumber(krwM / 100, locale, { maximumFractionDigits: 1 }) });
+  t("p1HundredMillionKrw", { value: formatNumber(krwM / 100, locale, { maximumFractionDigits: 1 }) });
 
 export function ValuationMethodology({
   projectId,
@@ -200,7 +200,7 @@ export function ValuationMethodology({
                         className="status-chip status-amber"
                         data-testid="methodology-share-unsourced-flag"
                         title={t("p1NotAMarketShare", {
-                          p1: captureSourceLabel(params.captureSource, params.captureRate, locale),
+                          share: captureSourceLabel(params.captureSource, params.captureRate, locale),
                         })}
                       >
                         {captureSourceLabel(params.captureSource, params.captureRate, locale)}
@@ -217,8 +217,8 @@ export function ValuationMethodology({
                 <td>{t("growthAssumption")}</td>
                 <td>{greenfield ? t("marketGrowthMarketSizeShare") : t("marketBasisMarketGrowthRate")}</td>
                 <td className="col-num mono-num">
-                  {gMf != null ? t("marketP1", { p1: pct1(gMf) }) : "—"}
-                  {greenfield ? "" : ` · ${gHist != null ? t("pastP1", { p1: pct1(gHist) }) : "—"}`}
+                  {gMf != null ? t("marketP1", { growth: pct1(gMf) }) : "—"}
+                  {greenfield ? "" : ` · ${gHist != null ? t("pastP1", { growth: pct1(gHist) }) : "—"}`}
                 </td>
               </tr>
               <tr>
@@ -240,19 +240,20 @@ export function ValuationMethodology({
                 <td className="col-num mono-num">
                   {pnlBasis ? (
                     t("s5PlannedPnlAppliedUtilizationOnRevenueOnlyP1P2P3", {
-                      p1: n.pnl_fallback ? t("ratioFallbackP1Yr", { p1: n.pnl_fallback }) : "",
-                      p2: preLaunchKrwM != null ? t("investmentP1", { p1: eok(preLaunchKrwM, t, locale) }) : "",
-                      p3: preLaunchKrwM === 0 ? t("preLaunchInvestmentNotSpecifiedParens") : "",
+                      fallback: n.pnl_fallback ? t("ratioFallbackP1Yr", { year: n.pnl_fallback }) : "",
+                      investment:
+                        preLaunchKrwM != null ? t("investmentP1", { investment: eok(preLaunchKrwM, t, locale) }) : "",
+                      note: preLaunchKrwM === 0 ? t("preLaunchInvestmentNotSpecifiedParens") : "",
                     })
                   ) : s5Basis ? (
                     t("s5InvestmentPlanScheduleApplied", {
-                      p1:
+                      note:
                         params?.investmentBasis === "s5_plan_full"
                           ? t("plannedValuesUsedForLabor")
                           : params?.investmentBasis === "s5_plan"
                             ? t("laborOperatingCostAsRatios")
                             : "",
-                    }) + (params ? t("utilizationP1", { p1: params.rampUp.map((v) => v.toFixed(1)).join("→") }) : "")
+                    }) + (params ? t("utilizationP1", { ramp: params.rampUp.map((v) => v.toFixed(1)).join("→") }) : "")
                   ) : (
                     <>
                       {tc("opex")} {params ? pct1(params.opexRatio) : "—"} {t("capex")}{" "}
@@ -284,18 +285,18 @@ export function ValuationMethodology({
                 </td>
                 <td className="col-num mono-num">
                   {acqEv !== null && revLine != null
-                    ? t("p1XP2", { p1: acqEv.toFixed(2), p2: fmtNpvEok(revLine.annual_amount_krw_m * acqEv) })
+                    ? t("p1XP2", { multiple: acqEv.toFixed(2), amount: fmtNpvEok(revLine.annual_amount_krw_m * acqEv) })
                     : pnlBasis
                       ? preLaunchKrwM != null
                         ? t("p1P2", {
-                            p1: eok(preLaunchKrwM, t, locale),
-                            p2: preLaunchKrwM === 0 ? t("investmentNotSpecified") : "",
+                            investment: eok(preLaunchKrwM, t, locale),
+                            note: preLaunchKrwM === 0 ? t("investmentNotSpecified") : "",
                           })
                         : t("investmentTotal")
                       : s5Basis
                         ? t("s5PlanDeployment")
                         : params
-                          ? t("p1OfRevenue", { p1: formatPct(params.initialInvestmentRatio, { suffix: "" }) })
+                          ? t("p1OfRevenue", { ratio: formatPct(params.initialInvestmentRatio, { suffix: "" }) })
                           : "—"}
                   {s5Tag("initial")}
                 </td>
@@ -309,7 +310,7 @@ export function ValuationMethodology({
                 </td>
                 <td className="col-num mono-num">
                   WACC {wacc != null ? pct1(wacc) : "—"} ({n.wacc_source ?? ""})
-                  {exitEv != null ? t("exitP1X", { p1: exitEv.toFixed(2) }) : ""}
+                  {exitEv != null ? t("exitP1X", { multiple: exitEv.toFixed(2) }) : ""}
                 </td>
               </tr>
               <tr>
@@ -326,9 +327,9 @@ export function ValuationMethodology({
                 <td className="col-num mono-num">
                   {n.xcheck === "fade-dcf"
                     ? t("p1YrP2NpvP3", {
-                        p1: n.xcheck_horizon,
-                        p2: xTerminal != null ? pct1(xTerminal) : "—",
-                        p3: xNpv != null ? fmtNpvEok(xNpv) : "—",
+                        year: n.xcheck_horizon,
+                        terminal: xTerminal != null ? pct1(xTerminal) : "—",
+                        npv: xNpv != null ? fmtNpvEok(xNpv) : "—",
                       })
                     : t("acquisitionPriceCaseOnly")}
                 </td>
@@ -390,10 +391,10 @@ export function ValuationMethodology({
           </p>
           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
             {t("marketBasisGrowthSourceComparison", {
-              p1: pct1(gMf),
-              p2: n.growth_source,
-              p3: pct1(gHist),
-              p4: hn.growth_source,
+              marketGrowth: pct1(gMf),
+              marketSource: n.growth_source,
+              pastGrowth: pct1(gHist),
+              pastSource: hn.growth_source,
             })}
           </p>
         </div>

@@ -264,7 +264,7 @@ export function ConfirmFeedback({
             <p className="m-0 text-[color:var(--green-fg)] text-[length:var(--fs-caption)]">✓ {fb.text}</p>
             {fb.warningsCount > 0 && (
               <p className="m-0 text-[color:var(--amber-fg)] text-[length:var(--fs-caption)]">
-                ⚠ {t("savedWithWarningsP1", { p1: fb.warningsCount })}
+                ⚠ {t("savedWithWarningsP1", { count: fb.warningsCount })}
               </p>
             )}
           </div>
@@ -383,7 +383,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
     ecos.phase === "done"
       ? t("collectEcosDone")
       : ecos.phase === "failed"
-        ? t("collectEcosFailed", { p1: ecos.run?.error ?? "" })
+        ? t("collectEcosFailed", { error: ecos.run?.error ?? "" })
         : ecos.startError !== null
           ? ecos.startError || t("collectEcosStartFailed")
           : null;
@@ -402,7 +402,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
       : kofiaCollect.phase === "done"
         ? t("collectKofiaDone")
         : kofiaCollect.phase === "failed"
-          ? t("collectKofiaFailed", { p1: kofiaCollect.run?.error ?? "" })
+          ? t("collectKofiaFailed", { error: kofiaCollect.run?.error ?? "" })
           : kofiaCollect.startError !== null
             ? kofiaCollect.startError || t("collectKofiaStartFailed")
             : null;
@@ -410,7 +410,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
     creditCollect.phase === "done"
       ? t("collectCreditDone")
       : creditCollect.phase === "failed"
-        ? t("collectCreditFailed", { p1: creditCollect.run?.error ?? "" })
+        ? t("collectCreditFailed", { error: creditCollect.run?.error ?? "" })
         : creditCollect.startError !== null
           ? creditCollect.startErrorCode === "no_subject_company"
             ? t("collectCreditNoSubject")
@@ -743,7 +743,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
     finSync?.ok === true
       ? t("collectFinancialsDone")
       : finSync?.ok === false
-        ? t("collectFinancialsFailed", { p1: finSync.error })
+        ? t("collectFinancialsFailed", { error: finSync.error })
         : null;
   /** Jump from a reason text to its collect row (moves focus so keyboard users land on it). */
   const goToCollectRow = (key: CollectRowKey) => (e: MouseEvent<HTMLAnchorElement>) => {
@@ -990,10 +990,10 @@ export function WaccPanel({ projectId }: { projectId: string }) {
         value: regResult.beta,
         kind: "derived",
         rationale: t("regressionP1P2DaysP3", {
-          p1: regResult.r2.toFixed(2),
-          p2: regResult.n,
-          p3: regResult.windowStart,
-          p4: regResult.windowEnd,
+          r2: regResult.r2.toFixed(2),
+          days: regResult.n,
+          start: regResult.windowStart,
+          end: regResult.windowEnd,
         }),
       });
       comps.push({ key: "wacc.beta_r2", value: regResult.r2, kind: "derived", rationale: t("regressionStats") });
@@ -1048,7 +1048,9 @@ export function WaccPanel({ projectId }: { projectId: string }) {
             value: median,
             kind: "derived",
             rationale: t("peerMedianP1", {
-              p1: usable.map((p) => `${p.name} β${p.beta}/D-E ${p.de}${p.source ? ` (${p.source})` : ""}`).join(", "),
+              peers: usable
+                .map((p) => `${p.name} β${p.beta}/D-E ${p.de}${p.source ? ` (${p.source})` : ""}`)
+                .join(", "),
             }),
           });
         } catch {
@@ -1178,7 +1180,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
         const key = capmGapLabelKey(g);
         return key ? t(key as Parameters<typeof t>[0]) : g;
       });
-      report("capm", "error", t("capmComponentsMissingP1", { p1: labels.join(", ") }));
+      report("capm", "error", t("capmComponentsMissingP1", { components: labels.join(", ") }));
       return;
     }
     setPending("capm");
@@ -1201,12 +1203,12 @@ export function WaccPanel({ projectId }: { projectId: string }) {
         });
         const mismatchNote =
           res.data.computed_mismatch && res.data.wacc_computed != null
-            ? t("capmValueP1ConfirmedValue", { p1: pct(res.data.wacc_computed), p2: pct(w) })
+            ? t("capmValueP1ConfirmedValue", { computed: pct(res.data.wacc_computed), confirmed: pct(w) })
             : "";
         report(
           "capm",
           "success",
-          t("savedRunP1P2", { p1: res.data.run_id, p2: mismatchNote }),
+          t("savedRunP1P2", { run: res.data.run_id, note: mismatchNote }),
           res.data.warnings?.length ?? 0,
         );
         setSaveWarnings(res.data.warnings ?? []);
@@ -1242,7 +1244,12 @@ export function WaccPanel({ projectId }: { projectId: string }) {
             target_id: selectedTarget ?? undefined,
           },
         );
-        report("direct", "success", t("savedRunP1P2", { p1: res.data.run_id, p2: "" }), res.data.warnings?.length ?? 0);
+        report(
+          "direct",
+          "success",
+          t("savedRunP1P2", { run: res.data.run_id, note: "" }),
+          res.data.warnings?.length ?? 0,
+        );
         setSaveWarnings(res.data.warnings ?? []);
         setSubject("");
         setSubjectRationale("");

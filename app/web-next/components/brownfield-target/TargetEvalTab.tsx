@@ -250,7 +250,7 @@ export function TargetEvalTab({
                               type="button"
                               className="btn-ghost btn-sm"
                               aria-pressed={!!pending[it.id]?.accept}
-                              aria-label={ta("acceptOneLabel", { p1: it.label })}
+                              aria-label={ta("acceptOneLabel", { item: it.label })}
                               disabled={evalBusy === it.id || savingCat !== null}
                               onClick={() => editPending(it.id, { accept: !pending[it.id]?.accept })}
                             >

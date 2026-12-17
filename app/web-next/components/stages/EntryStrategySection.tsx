@@ -8,6 +8,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../../lib/api.ts";
 import { useLocale, useTranslations } from "next-intl";
+import { renderMarkers } from "../../lib/markers.ts";
 import {
   ENTRY_AI_FIELD_LABEL_KEYS,
   ENTRY_ALTERNATIVES_CAP,
@@ -67,6 +68,7 @@ export function EntryStrategySection({
 }) {
   const t = useTranslations("stages.s5.entryStrategy");
   const tc = useTranslations("common");
+  const trRoot = useTranslations();
   const locale = useLocale();
   const uid = useId();
   const [busy, setBusy] = useState(false);
@@ -119,7 +121,7 @@ export function EntryStrategySection({
         setMarks((prev) => [...new Set([...prev, ...merged.marks])]);
         setInfo({ proposal });
       } else {
-        setNote(t("p1CellsWereKeptAnd", { p1: n }));
+        setNote(t("p1CellsWereKeptAnd", { count: n }));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t("entryStrategyProposalFailed"));
@@ -146,7 +148,7 @@ export function EntryStrategySection({
       <span
         className="status-chip status-not-started"
         data-testid={`entry-ai-chip-${f}`}
-        title={t("aiDraftUnsavedP1A", { p1: t(ENTRY_AI_FIELD_LABEL_KEYS[f]) })}
+        title={t("aiDraftUnsavedP1A", { field: t(ENTRY_AI_FIELD_LABEL_KEYS[f]) })}
       >
         <span aria-hidden="true">✦</span> {tc("aiDraft")}
       </span>
@@ -157,13 +159,15 @@ export function EntryStrategySection({
         className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1"
         data-testid={`entry-ai-basis-${f}`}
       >
-        {t("aiEvidence")} {text}
+        {t("aiEvidence")} {renderMarkers(text, trRoot)}
       </p>
     ) : null;
   const modeReasons =
     info && marks.includes("modes")
       ? info.proposal.modes
-          .map((m) => t("p1P2P3", { p1: t(ENTRY_MODE_LABEL_KEYS[m.mode]), p2: m.main ? t("wks") : "", p3: m.reason }))
+          .map((m) =>
+            t("p1P2P3", { mode: t(ENTRY_MODE_LABEL_KEYS[m.mode]), marker: m.main ? t("wks") : "", reason: m.reason }),
+          )
           .join(" / ")
       : undefined;
 
@@ -202,7 +206,7 @@ export function EntryStrategySection({
           role="status"
           data-testid="entry-ai-note"
         >
-          <p className="legacy-model-notice-text">{note}</p>
+          <p className="legacy-model-notice-text">{renderMarkers(note, trRoot)}</p>
           <button
             type="button"
             className="btn-ghost btn-sm"
@@ -308,7 +312,7 @@ export function EntryStrategySection({
         "rationale",
         [
           info?.proposal.basis.rationale,
-          info?.proposal.basis.assumption ? t("keyAssumptionP1", { p1: info.proposal.basis.assumption }) : "",
+          info?.proposal.basis.assumption ? t("keyAssumptionP1", { assumption: info.proposal.basis.assumption }) : "",
         ]
           .filter(Boolean)
           .join(" · "),
@@ -405,7 +409,7 @@ export function EntryStrategySection({
         >
           {info.proposal.cautions.map((c) => (
             <li key={c}>
-              <span aria-hidden="true">⚠</span> {t("aiCaution")} {c}
+              <span aria-hidden="true">⚠</span> {t("aiCaution")} {renderMarkers(c, trRoot)}
             </li>
           ))}
         </ul>

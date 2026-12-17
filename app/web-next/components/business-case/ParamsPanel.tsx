@@ -53,7 +53,7 @@ function validateBand(
   const def = defaultRaw.trim() === "" ? null : Number(defaultRaw);
   if (!Number.isFinite(min) || min <= 0) errs.min = t("theLowerBoundMustBe");
   if (!Number.isFinite(max)) errs.max = t("theUpperBoundMustBe");
-  else if (max > EV_BAND_MAX_SANE) errs.max = t("theUpperBoundMustBe2", { p1: EV_BAND_MAX_SANE });
+  else if (max > EV_BAND_MAX_SANE) errs.max = t("theUpperBoundMustBe2", { limit: EV_BAND_MAX_SANE });
   if (!errs.min && !errs.max && min >= max) errs.max = t("theLowerBoundMustBe2");
   if (def !== null) {
     if (!Number.isFinite(def) || def <= 0) errs.default = t("theDefaultMultipleMustBe");
@@ -250,17 +250,19 @@ function CurrentParamsTable({
   const s5Source =
     s5Pin?.path === "pinned" && s5Pin.pin
       ? t("linkedToS5DefaultFixedReferenceP1P2P3P4P5", {
-          p1: s5Pin.pin.id.slice(-8),
-          p2: s5Pin.pin.pinnedAt.slice(0, 10),
-          p3: s5Pin.pin.pinnedBy,
-          p4: s5Pin.pin.s5SimRunId ? t("simulationP1", { p1: s5Pin.pin.s5SimRunId.slice(-8) }) : "",
-          p5: s5Pin.state === "stale" ? t("reassessmentNeeded") : "",
+          reference: s5Pin.pin.id.slice(-8),
+          pinnedAt: s5Pin.pin.pinnedAt.slice(0, 10),
+          pinnedBy: s5Pin.pin.pinnedBy,
+          simulation: s5Pin.pin.s5SimRunId ? t("simulationP1", { run: s5Pin.pin.s5SimRunId.slice(-8) }) : "",
+          stale: s5Pin.state === "stale" ? t("reassessmentNeeded") : "",
         })
       : s5Pin?.reverted
         ? t("copyRevertedByAPersonP1", {
-            p1: s5Pin?.pin ? t("fixedReferenceP1ExistsBut", { p1: s5Pin.pin.id.slice(-8) }) : "",
+            note: s5Pin?.pin ? t("fixedReferenceP1ExistsBut", { reference: s5Pin.pin.id.slice(-8) }) : "",
           })
-        : t("copyP1", { p1: s5Pin?.pin ? t("fixedReferenceP1ExistsBefore", { p1: s5Pin.pin.id.slice(-8) }) : "" });
+        : t("copyP1", {
+            note: s5Pin?.pin ? t("fixedReferenceP1ExistsBefore", { reference: s5Pin.pin.id.slice(-8) }) : "",
+          });
   // Green Field collapses the two override rows into the rows they override (growth, volatility).
   const growthRow: ParamLine = gf
     ? resolved.growthOverride != null
@@ -337,7 +339,7 @@ function CurrentParamsTable({
                 <span
                   data-testid="params-share-unsourced-flag"
                   className="status-chip status-amber"
-                  title={t("p1NotAMarketShare", { p1: shareUnsourcedLabel(resolved.captureRate, locale) })}
+                  title={t("p1NotAMarketShare", { share: shareUnsourcedLabel(resolved.captureRate, locale) })}
                 >
                   {shareUnsourcedLabel(resolved.captureRate, locale)}
                 </span>
@@ -811,7 +813,7 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
         `/api/projects/${encodeURIComponent(projectId)}/business-case/params`,
         { params, rationale },
       );
-      setMessage(t("savedP1KeysRunP2", { p1: res.data.written.length, p2: res.data.run_id }));
+      setMessage(t("savedP1KeysRunP2", { keys: res.data.written.length, run: res.data.run_id }));
       setForm({});
       setWorkingCapital("");
       setContracts(null);
@@ -1177,7 +1179,7 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
                   // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length year-slot array (index is the year slot; inputs are position-addressed)
                   key={i}
                   className="form-input w-20"
-                  aria-label={t("utilizationYearP1", { p1: i + 1 })}
+                  aria-label={t("utilizationYearP1", { year: i + 1 })}
                   value={v}
                   onChange={(e) => setRamp(ramp.map((x, j) => (j === i ? e.target.value : x)))}
                   placeholder={`y${i + 1}`}
