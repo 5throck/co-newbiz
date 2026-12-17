@@ -20,7 +20,8 @@
 // table-fixed-pct를 쓰고, 긴 문장은 잘리지 않고 줄바꿈한다. 열·셀의 내용은 그대로다.
 
 import { useTranslations } from "next-intl";
-import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
+import { proseT } from "../../../lib/localization/prose.ts";
+import { renderProseMarkers } from "../../../lib/localization/prose-ui.ts";
 import type { ReactNode } from "react";
 import type { DemandPipelineEntry, RegulatoryComparisonEntry } from "../../../lib/market-sizing.ts";
 import type { MarketGeography } from "../../../lib/market-pinning.ts";
@@ -173,7 +174,7 @@ export function PipelineGeographyTables({
                   </span>
                 ) : null}
               </td>
-              <td className="text-[length:var(--fs-caption)]">{renderProseValue(p.status, proseT(tp))}</td>
+              <td className="text-[length:var(--fs-caption)]">{renderProseMarkers(p.status, proseT(tp), tp)}</td>
               <td className="tabular-nums">{p.codTarget ?? "—"}</td>
               <td className="text-[length:var(--fs-caption)]">
                 {p.sourceUrl ? (
@@ -244,7 +245,7 @@ export function RegulationGeographyTables({
                 {r.item}
               </td>
               <td className="whitespace-normal text-[length:var(--fs-caption)]">
-                {renderProseValue(r.status, proseT(tp))}
+                {renderProseMarkers(r.status, proseT(tp), tp)}
               </td>
               <td>
                 <span className={`status-chip ${r.confirmedDirectly ? "status-green" : "status-not-started"}`}>

@@ -173,7 +173,7 @@ describe("SizingCharts region table — shared 비고 row wiring", () => {
     expect(source).toContain("<tfoot>");
     expect(source).toContain('data-testid="region-adjustment-shared-notes"');
     expect(source).toContain('<th scope="row">{t("regionNotes")}</th>');
-    expect(source).toContain("{adjustmentDisplay.sharedNotes}");
+    expect(source).toContain("renderMarkers(adjustmentDisplay.sharedNotes, tp)");
     expect(source).toMatch(/adjustmentDisplay\.sharedNotes && \(\s*<tfoot>/);
   });
 

@@ -67,6 +67,7 @@ import {
   MANUAL_LINE_RANGE,
 } from "../../lib/investment-vectors.ts";
 import { EntryStrategySection } from "./EntryStrategySection.tsx";
+import { renderMarkers } from "../../lib/markers.ts";
 import { SiteAnnouncementPanel } from "./SiteAnnouncementPanel.tsx";
 import {
   parseEntryStrategy,
@@ -1314,7 +1315,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                     </p>
                     {recoError && (
                       <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)] mb-2">
-                        {recoError}
+                        {renderMarkers(recoError, tr)}
                       </p>
                     )}
                     {canAct && !reco && !recoLoading && (
@@ -1340,7 +1341,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                         </p>
                         {reco.note && (
                           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
-                            {reco.note}
+                            {renderMarkers(reco.note, tr)}
                           </p>
                         )}
                         {reco.recommendation.investment_items ? (
@@ -1356,7 +1357,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                     {item.sub_category && validSubCategory(item.category, item.sub_category)
                                       ? t("p1", { subCategory: subCategoryLabel(item.sub_category, locale) })
                                       : ""}
-                                    ) — {item.note}
+                                    ) — {renderMarkers(item.note, tr)}
                                   </span>
                                 </span>
                                 {canAct && (
@@ -1378,7 +1379,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                         )}
                         {reco.recommendation.cautions.length > 0 && (
                           <p className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg, var(--accent))] mb-2">
-                            {reco.recommendation.cautions.join(" / ")}
+                            {renderMarkers(reco.recommendation.cautions.join(" / "), tr)}
                           </p>
                         )}
                         {canAct && (

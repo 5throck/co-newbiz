@@ -65,27 +65,29 @@ export function createProseTranslator(locale?: string | null): ProseTranslator {
   return translator;
 }
 
-/** Render one ProseValue server-side in a locale. */
+/** Render one ProseValue server-side in a locale. Marker tokens in rendered
+ * catalog prose or narrative become their localized catalog label (plain text). */
 export function translateProseValue(value: ProseValue | null | undefined, locale?: string | null): string {
   if (value === null || value === undefined) return "";
-  return renderProseValue(value, createProseTranslator(locale));
+  return renderMarkerTokensPlain(renderProseValue(value, createProseTranslator(locale)), locale);
 }
 
 /** Render a ProseRef server-side. */
 export function translateProseRef(ref: ProseRef, locale?: string | null): string {
-  return createProseTranslator(locale)(ref.code, ref.params);
+  return renderMarkerTokensPlain(createProseTranslator(locale)(ref.code, ref.params), locale);
 }
 
 /** Recursively replace ProseRef objects (and fixed legacy constants held as
  * strings) in a response copy. The stored payload is never mutated. Used at
- * server output boundaries (MCP / API) so raw code objects never leak. */
+ * server output boundaries (MCP / API) so raw code objects never leak. Marker
+ * tokens in any rendered string become their localized catalog label. */
 export function localizeProseDeep<T>(value: T, locale?: string | null): T {
   const t = createProseTranslator(locale);
   const walk = (v: unknown): unknown => {
-    if (isProseRef(v)) return t(v.code, v.params);
+    if (isProseRef(v)) return renderMarkerTokensPlain(t(v.code, v.params), locale);
     if (typeof v === "string") {
       const legacy = recognizeLegacyProse(v);
-      return legacy ? t(legacy.code, legacy.params) : v;
+      return renderMarkerTokensPlain(legacy ? t(legacy.code, legacy.params) : v, locale);
     }
     if (Array.isArray(v)) return v.map(walk);
     if (isPlainObject(v)) {
@@ -103,8 +105,35 @@ export function localizeProseDeep<T>(value: T, locale?: string | null): T {
 export function translateStoredColumn(raw: string | null | undefined, locale?: string | null): string | null {
   if (raw === null || raw === undefined) return null;
   const ref = parseStoredProseRef(raw);
-  if (ref) return createProseTranslator(locale)(ref.code, ref.params);
-  return raw;
+  if (ref) return renderMarkerTokensPlain(createProseTranslator(locale)(ref.code, ref.params), locale);
+  return renderMarkerTokensPlain(raw, locale);
+}
+
+const MARKER_CODES = ["needs_verification", "estimate_needs_verification", "insufficient_evidence"] as const;
+
+function markerSpellings(): { re: RegExp; codeOf: Map<string, (typeof MARKER_CODES)[number]> } {
+  const codeOf = new Map<string, (typeof MARKER_CODES)[number]>();
+  for (const code of MARKER_CODES) {
+    codeOf.set(`[[${code}]]`, code);
+    for (const catalog of Object.values(CATALOGS)) {
+      const common = catalog.common;
+      const markers =
+        isPlainObject(common) && isPlainObject(common.markers)
+          ? (common.markers as Record<string, unknown>)
+          : undefined;
+      const label = markers?.[code];
+      if (typeof label === "string" && label.trim() !== "") codeOf.set(label, code);
+    }
+  }
+  const spellings = [...codeOf.keys()].sort((a, b) => b.length - a.length);
+  const escaped = spellings.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return { re: new RegExp(escaped.join("|"), "g"), codeOf };
+}
+
+let markerMatcherCache: { re: RegExp; codeOf: Map<string, (typeof MARKER_CODES)[number]> } | null = null;
+function cachedMarkerSpellings() {
+  if (!markerMatcherCache) markerMatcherCache = markerSpellings();
+  return markerMatcherCache;
 }
 
 /** Server-side pseudolocale-safe marker render: marker tokens / legacy marker
@@ -113,10 +142,12 @@ export function translateStoredColumn(raw: string | null | undefined, locale?: s
 export function renderMarkerTokensPlain(text: string, locale?: string | null): string {
   if (typeof text !== "string" || text === "") return text;
   const t = createProseTranslator(locale);
-  return text
-    .replace(/\[\[needs_verification\]\]/g, () => t("common.markers.needs_verification"))
-    .replace(/\[\[estimate_needs_verification\]\]/g, () => t("common.markers.estimate_needs_verification"))
-    .replace(/\[\[insufficient_evidence\]\]/g, () => t("common.markers.insufficient_evidence"));
+  const { re, codeOf } = cachedMarkerSpellings();
+  re.lastIndex = 0;
+  return text.replace(re, (match) => {
+    const code = codeOf.get(match);
+    return code ? t(`common.markers.${code}`) : match;
+  });
 }
 
 export function renderProseListServer(
@@ -125,6 +156,5 @@ export function renderProseListServer(
   separator = "",
 ): string {
   if (!Array.isArray(values)) return "";
-  const t = createProseTranslator(locale);
-  return values.map((v) => renderProseValue(v, t)).join(separator);
+  return values.map((v) => translateProseValue(v, locale)).join(separator);
 }

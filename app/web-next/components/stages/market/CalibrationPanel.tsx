@@ -10,6 +10,7 @@ import { api, ApiError } from "../../../lib/api.ts";
 // the gap-trend table and the reference chip included.
 import { formatPct } from "../../../lib/format.ts";
 import { useTranslations } from "next-intl";
+import { renderMarkersPlain } from "../../../lib/markers.ts";
 import { SupersedeReferenceButton } from "./SupersedeReferenceButton.tsx";
 import { useReferenceCagrLabel } from "./GrowthBannerViews.tsx";
 import { EscalationSection } from "./CalibrationEscalation.tsx";
@@ -40,6 +41,7 @@ export function CalibrationPanel({
   const t = useTranslations("stages.s1.calibrationPanel");
   const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   const cagrLabel = useReferenceCagrLabel();
   const { me } = useAuth();
   const canCurate = canWriteBusiness(me?.role);
@@ -394,7 +396,7 @@ export function CalibrationPanel({
                 impact: formatPct(d.impact_pct, { unit: "percent", suffix: "" }),
               })}
             >
-              {d.driver}
+              {renderMarkersPlain(d.driver, tr)}
             </span>
           ))}{" "}
           {t("reduceTheGapWithWith")}

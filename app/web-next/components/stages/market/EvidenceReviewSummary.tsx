@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 
 import type { EvidenceAcquisitionMetadata } from "../../../lib/s1-evidence-acquisition.ts";
 import type { EvidenceReviewView } from "../../../lib/s1-evidence-review-store.ts";
+import { renderMarkers } from "../../../lib/markers.ts";
 
 export function EvidenceReviewSummary({
   evidenceReview,
@@ -23,6 +24,7 @@ export function EvidenceReviewSummary({
   acceptedCandidates: Record<string, string>;
 }) {
   const t = useTranslations("stages.s1.publisherSeries");
+  const tr = useTranslations();
   const reasonText = (code: string) => (t.has(`reasons.${code}` as never) ? t(`reasons.${code}` as never) : code);
   const missingActionText = (code: string) => t(`missingActions.${code}` as never);
   const pendingReview = evidenceReview?.state === "pending";
@@ -128,7 +130,7 @@ export function EvidenceReviewSummary({
                 · {candidate.candidate.geography} · {candidate.candidate.reference_year} ·{" "}
                 {t(`evidence.candidateOrigin.${candidate.origin}` as never)}
                 <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                  {candidate.rationale}
+                  {renderMarkers(candidate.rationale, tr)}
                 </span>
                 {canReview && industryId && !acceptedCandidates[candidate.candidate_key] && (
                   <button

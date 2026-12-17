@@ -179,8 +179,14 @@ describe("GET /api/market-overview/analyses/:id — locale overlay (side-effect 
     const version = body.data.versions[0];
     expect(version.id).toBe(versionId);
     expect(version.payload.stepSummaries[0].summary).toBe(
-      "Market summary 12.5% [U1] [[needs_verification]] https://example.com/a",
+      "Market summary 12.5% [U1] Needs verification https://example.com/a",
     );
+    // The stored localized_content row keeps its raw token; only the API
+    // projection renders marker tokens as localized labels.
+    const stored = db
+      .query("SELECT content FROM localized_content WHERE entity_id = ? AND field_path = ? AND locale = 'en'")
+      .get(versionId, SUMMARY) as { content: string };
+    expect(stored.content).toContain("[[needs_verification]]");
     expect(version.payload.matrix.limitations[0]).toBe("한계 설명");
     const meta = version.payload._localization;
     expect(meta.requested).toBe("en");

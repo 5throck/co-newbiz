@@ -31,7 +31,8 @@ import {
 } from "./GrowthBannerViews.tsx";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
+import { proseT } from "../../../lib/localization/prose.ts";
+import { renderProseMarkers, renderProsePlain } from "../../../lib/localization/prose-ui.ts";
 import { StoredCagrValue } from "./StoredCagrValue.tsx";
 import { PreCorrectionNotice, hasCorrections } from "./PreCorrectionNotice.tsx";
 import {
@@ -329,21 +330,21 @@ export function SizingGrowthTab({ ctx }: { ctx: SizingReportState }) {
                 {hasCorrections(matrix) && <PreCorrectionNotice variant="narrative" />}
                 <p className="mt-2 mb-0 text-[length:var(--fs-body)] whitespace-pre-line">
                   {matrix.externalForecast.gapAnalysis
-                    ? renderProseValue(matrix.externalForecast.gapAnalysis, proseT(tp))
+                    ? renderProseMarkers(matrix.externalForecast.gapAnalysis, proseT(tp), tp)
                     : ""}
                 </p>
                 {matrix.externalForecast.newDrivers && matrix.externalForecast.newDrivers.length > 0 && (
                   <p className="mt-2 mb-0 text-[length:var(--fs-caption)]">
                     <strong>{t("newOrStrengthenedDriversVs")}</strong>{" "}
                     {matrix.externalForecast.newDrivers.map((d) => (
-                      <span key={renderProseValue(d, proseT(tp))} className="status-chip status-in-progress mr-1">
-                        {renderProseValue(d, proseT(tp))}
+                      <span key={renderProsePlain(d, proseT(tp), tp)} className="status-chip status-in-progress mr-1">
+                        {renderProseMarkers(d, proseT(tp), tp)}
                       </span>
                     ))}
                   </p>
                 )}
                 <p className="mt-2 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                  {renderProseValue(matrix.externalForecast.note, proseT(tp))}
+                  {renderProseMarkers(matrix.externalForecast.note, proseT(tp), tp)}
                 </p>
               </div>
             ) : (
@@ -388,7 +389,7 @@ export function SizingQualitativeTab({ ctx }: { ctx: SizingReportState }) {
               <ul className="sizing-note-list">
                 {matrix.qualitative.opportunityFactors.map((f, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: factor strings have no id and the list is static per report render
-                  <li key={i}>{renderProseValue(f, proseT(tp))}</li>
+                  <li key={i}>{renderProseMarkers(f, proseT(tp), tp)}</li>
                 ))}
               </ul>
             </div>
@@ -397,7 +398,7 @@ export function SizingQualitativeTab({ ctx }: { ctx: SizingReportState }) {
               <ul className="sizing-note-list">
                 {matrix.qualitative.riskFactors.map((f, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: factor strings have no id and the list is static per report render
-                  <li key={i}>{renderProseValue(f, proseT(tp))}</li>
+                  <li key={i}>{renderProseMarkers(f, proseT(tp), tp)}</li>
                 ))}
               </ul>
             </div>
@@ -409,14 +410,14 @@ export function SizingQualitativeTab({ ctx }: { ctx: SizingReportState }) {
               {hasCorrections(matrix) && <PreCorrectionNotice variant="narrative" />}
               <div className="flex flex-wrap gap-1 mb-2">
                 {matrix.externalForecast.newDrivers.map((d) => (
-                  <span key={renderProseValue(d, proseT(tp))} className="status-chip status-in-progress">
-                    {renderProseValue(d, proseT(tp))}
+                  <span key={renderProsePlain(d, proseT(tp), tp)} className="status-chip status-in-progress">
+                    {renderProseMarkers(d, proseT(tp), tp)}
                   </span>
                 ))}
               </div>
               {matrix.externalForecast.gapAnalysis && (
                 <p className="mb-0 text-[length:var(--fs-body)] whitespace-pre-line">
-                  {renderProseValue(matrix.externalForecast.gapAnalysis, proseT(tp))}
+                  {renderProseMarkers(matrix.externalForecast.gapAnalysis, proseT(tp), tp)}
                 </p>
               )}
             </div>

@@ -2,6 +2,7 @@ import { useFormatter, useTranslations } from "next-intl";
 
 import { formatPct } from "../../../lib/format.ts";
 import type { SizingMatrix } from "../../../lib/market-sizing.ts";
+import { renderMarkers } from "../../../lib/markers.ts";
 
 type ProcessedModel = NonNullable<SizingMatrix["sourcedRegionalModel"]>;
 type GeographicObservation = NonNullable<ProcessedModel["geographic_observations"]>[number];
@@ -31,6 +32,7 @@ export function GeographicEvidenceTable({
 }) {
   const t = useTranslations("stages.s1.sizingMarketTabs");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   const format = useFormatter();
   const usdBillions = (value: number) => `$${format.number(value, { maximumFractionDigits: 6 })}B`;
   const model = matrix.sourcedRegionalModel;
@@ -130,7 +132,7 @@ export function GeographicEvidenceTable({
                         })}
                       </span>
                     )}
-                    {observation.note && <span className="block">{observation.note}</span>}
+                    {observation.note && <span className="block">{renderMarkers(observation.note, tr)}</span>}
                   </td>
                   <td className="p-2">
                     {modeled ? (
