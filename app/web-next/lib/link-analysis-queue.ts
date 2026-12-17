@@ -70,6 +70,29 @@ export type RerunGeographyRequest =
   | { ok: false; reason: "geography_required" | "reason_required" }
   | { ok: true; mode: RerunGeographyMode; payload: Record<string, unknown> };
 
+export type RerunEvidenceMode = "standard" | "lightweight";
+export type RerunEvidenceModeRequest =
+  | { ok: false; reason: "reason_required" }
+  | { ok: true; mode: RerunEvidenceMode; payload: Record<string, unknown> };
+
+/**
+ * Default evidence acquisition mode for a rerun (ADR-0235): standard unless
+ * the caller explicitly opts into lightweight with a non-empty reason.
+ */
+export function resolveRerunEvidenceModeRequest(input: {
+  mode: RerunEvidenceMode;
+  reason: string;
+}): RerunEvidenceModeRequest {
+  if (input.mode === "standard") return { ok: true, mode: "standard", payload: {} };
+  const trimmed = input.reason.trim().slice(0, 500);
+  if (trimmed === "") return { ok: false, reason: "reason_required" };
+  return {
+    ok: true,
+    mode: "lightweight",
+    payload: { evidence_mode: "lightweight", evidence_mode_reason: trimmed },
+  };
+}
+
 /** 재분석 본문 지리 필드를 단일 규칙으로 만든다(D-7). */
 export function resolveRerunGeographyRequest(input: {
   chosen: "" | MarketGeographyValue;

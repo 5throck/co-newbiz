@@ -4,7 +4,10 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { api } from "../../../lib/api.ts";
+import { EvidenceReviewSummary } from "./EvidenceReviewSummary.tsx";
 import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
+import type { EvidenceAcquisitionMetadata, EvidenceTier } from "../../../lib/s1-evidence-acquisition.ts";
+import type { EvidenceReviewView } from "../../../lib/s1-evidence-review-store.ts";
 import type { PublisherSeriesEvidence } from "../../../lib/s1-publisher-series.ts";
 import type {
   getPublisherEvidenceRun,
@@ -18,12 +21,24 @@ type RunList = ReturnType<typeof listPublisherEvidenceRuns>;
 
 export function PublisherSeriesReview({
   analysisId,
+  industryId,
   canReview,
   reviewedRunId,
+  evidenceReview,
+  evidenceTier,
+  evidenceAcquisition,
+  onRequestRerun,
+  onPublished,
 }: {
   analysisId: string;
+  industryId?: string;
   canReview: boolean;
   reviewedRunId?: string;
+  evidenceReview?: EvidenceReviewView | null;
+  evidenceTier?: EvidenceTier;
+  evidenceAcquisition?: EvidenceAcquisitionMetadata | null;
+  onRequestRerun?: () => void;
+  onPublished?: () => void;
 }) {
   const t = useTranslations("stages.s1.publisherSeries");
   const tp = useTranslations("stages.s1.sizingMarketTabs");
@@ -38,7 +53,10 @@ export function PublisherSeriesReview({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [published, setPublished] = useState<number | null>(null);
+  const [acceptedCandidates, setAcceptedCandidates] = useState<Record<string, string>>({});
   const endpoint = `/api/market-overview/analyses/${encodeURIComponent(analysisId)}/search-assist/publisher-series`;
+  const tier: EvidenceTier = evidenceTier ?? evidenceAcquisition?.tier ?? "legacy_unknown";
+  const pendingReview = evidenceReview?.state === "pending";
 
   async function perform(action: () => Promise<void>) {
     if (busy) return;
@@ -121,12 +139,61 @@ export function PublisherSeriesReview({
         { sourced_regional_model: draft.model },
       );
       setPublished(result.data.version_no);
+      onPublished?.();
+    });
+  }
+
+  async function acceptCandidate(candidateIndex: number) {
+    const candidate = evidenceReview?.supporting_candidates?.[candidateIndex];
+    if (!candidate || !industryId) return;
+    await perform(async () => {
+      const result = await api.post<{ source: { id: string } }>(
+        `/api/market-overview/industry/${encodeURIComponent(industryId)}/supporting-sources`,
+        candidate.candidate,
+      );
+      setAcceptedCandidates((current) => ({
+        ...current,
+        [candidate.candidate_key]: result.data.source.id,
+      }));
     });
   }
 
   return (
-    <details className="market-section" data-testid="publisher-series-review">
+    <details className="market-section" data-testid="publisher-series-review" open={pendingReview || undefined}>
       <summary className="font-medium">{t("title")}</summary>
+      <div className="my-2 flex flex-wrap items-center gap-2" data-testid="evidence-tier-badge">
+        <span
+          className={`status-chip ${
+            tier === "standard" ? "status-green" : tier === "limited" ? "status-amber" : "status-not-started"
+          }`}
+        >
+          {t(`tier.${tier}`)}
+        </span>
+        {tier === "legacy_unknown" && (
+          <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+            {t("evidence.legacyNotice")}
+          </span>
+        )}
+        {tier === "limited" && (
+          <span className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]" role="status">
+            {t("evidence.limitedNotice")}
+          </span>
+        )}
+        {canReview && onRequestRerun && (tier === "legacy_unknown" || tier === "limited") && (
+          <button type="button" className="btn-ghost btn-sm" onClick={onRequestRerun}>
+            {t("evidence.standardRerun")}
+          </button>
+        )}
+      </div>
+      <EvidenceReviewSummary
+        evidenceReview={evidenceReview}
+        evidenceAcquisition={evidenceAcquisition}
+        canReview={canReview}
+        industryId={industryId}
+        busy={busy}
+        onAcceptCandidate={acceptCandidate}
+        acceptedCandidates={acceptedCandidates}
+      />
       <p className="my-2">{t("pilot")}</p>
       {canReview && (
         <form

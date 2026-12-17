@@ -112,7 +112,10 @@ const geographicObservation = z
   });
 
 export const sourcedRegionalModelSchema = z.strictObject({
-  base_version_no: z.number().int().positive(),
+  // 0 = first-version publication from a pending default-evidence review whose
+  // base matrix was captured by the pipeline (ADR-0235); the stored review row
+  // is the server-side source of that base matrix.
+  base_version_no: z.number().int().nonnegative(),
   publisher_evidence_run_id: z
     .string()
     .regex(/^[0-9A-HJKMNP-TV-Z]{26}$/)

@@ -971,8 +971,7 @@ import { unacknowledgedFusedSignatures } from "./helpers/memory-structure-fix.ts
 // erase at runtime). The runtime dependency stays the guarded dynamic import
 // below; this local union only types its result.
 type TryMirrorResult =
-  | { ok: true; plan: { copyCount: number; skipCount: number } }
-  | { ok: false; lockOccupied: boolean; reason: string };
+  { ok: true; plan: { copyCount: number; skipCount: number } } | { ok: false; lockOccupied: boolean; reason: string };
 import { classifyWorkspaceHygieneResidue, formatHygieneResidueReport } from "./lib/workspace-hygiene.ts";
 import { formatSpecCheckHint, parseAuditFailLines } from "./lib/audit-fail-hint.ts";
 import {
