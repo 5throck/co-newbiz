@@ -222,15 +222,15 @@ export function CapabilityJudgementEditor({
           res.note,
           m.applied === 0
             ? t("noCellsWereFilledNo")
-            : t("p1CellsAcrossP2Row", { p1: Object.keys(m.marks).length, p2: m.applied }),
-          unfilledText ? t("emptyCellsP1", { p1: unfilledText }) : "",
-          more > 0 ? t("p1MoreRowSExceed", { p1: more, p2: JUDGEMENT_ROW_CAP }) : "",
+            : t("p1CellsAcrossP2Row", { rows: Object.keys(m.marks).length, cells: m.applied }),
+          unfilledText ? t("emptyCellsP1", { cells: unfilledText }) : "",
+          more > 0 ? t("p1MoreRowSExceed", { rows: more, limit: JUDGEMENT_ROW_CAP }) : "",
         ]
           .filter(Boolean)
           .join(" "),
       );
     } catch (e) {
-      setAiNote(t("judgementProposalFailedP1Try", { p1: e instanceof Error ? e.message : t("causeUnknown") }));
+      setAiNote(t("judgementProposalFailedP1Try", { error: e instanceof Error ? e.message : t("causeUnknown") }));
     } finally {
       setAiBusy(false);
     }
@@ -370,7 +370,7 @@ export function CapabilityJudgementEditor({
               onClick={() => void confirm()}
             >
               {t("confirmJudgement")}
-              {awaiting > 0 ? t("p1ItemS", { p1: awaiting }) : ""}
+              {awaiting > 0 ? t("p1ItemS", { count: awaiting }) : ""}
             </button>
           </div>
         )}

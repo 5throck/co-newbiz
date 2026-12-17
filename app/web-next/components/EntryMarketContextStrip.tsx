@@ -53,7 +53,11 @@ function unitLabel(ub: string | null | undefined, t: TranslatorFn, tr: Translato
   const mapped = UNIT_LABEL(tr)[ub];
   if (mapped) return mapped;
   const m = ub.match(/^([a-z]{3})_([mb])_year$/);
-  if (m) return t("p1P2YrAnnualRevenue", { p1: m[2] === "b" ? t("billions") : t("millions"), p2: m[1].toUpperCase() });
+  if (m)
+    return t("p1P2YrAnnualRevenue", {
+      scale: m[2] === "b" ? t("billions") : t("millions"),
+      currency: m[1].toUpperCase(),
+    });
   return ub;
 }
 
@@ -142,7 +146,8 @@ export function EntryMarketContextStrip({ opportunityId }: { opportunityId: stri
   const krwValue = derived != null && needsFx && fxRow ? derived * fxRow.rate * scale : null;
   const fxMissing = derived != null && needsFx && !fxRow;
   const unitUndeclared = derived != null && flow?.scope_unit_basis == null;
-  const growthLabel = flow?.growth_rate != null ? t("p1Yr", { p1: Math.round(flow.growth_rate * 1000) / 10 }) : null;
+  const growthLabel =
+    flow?.growth_rate != null ? t("p1Yr", { growth: Math.round(flow.growth_rate * 1000) / 10 }) : null;
 
   return (
     <p
@@ -157,9 +162,9 @@ export function EntryMarketContextStrip({ opportunityId }: { opportunityId: stri
           {t("derivationChainNotSetDerive")}
           {anchor != null
             ? t("s1AnchorVP1P2", {
-                p1: flow?.reference?.version_no ?? "-",
-                p2: fmt(anchor),
-                p3: unit ? ` ${unit}` : "",
+                version: flow?.reference?.version_no ?? "-",
+                anchor: fmt(anchor),
+                unit: unit ? ` ${unit}` : "",
               })
             : ""}
         </span>
@@ -169,15 +174,15 @@ export function EntryMarketContextStrip({ opportunityId }: { opportunityId: stri
             {fmt(krwValue)} {tc("krwMillionPerYear")}
           </strong>
           {t("estimateP1P2PerCurrency", {
-            p1: anchorCcy ?? "",
-            p2: fmt(fxRow.rate),
-            p3: scale > 1 ? ` ×${fmt(scale)}` : "",
-            p4: fmt(derived),
-            p5: unit ? ` ${unit}` : "",
-            p6: fmt(flow?.computed?.factor_product ?? 1),
-            p7: flow?.derivation.steps.length,
+            currency: anchorCcy ?? "",
+            rate: fmt(fxRow.rate),
+            scale: scale > 1 ? ` ×${fmt(scale)}` : "",
+            sourceMarket: fmt(derived),
+            unit: unit ? ` ${unit}` : "",
+            factor: fmt(flow?.computed?.factor_product ?? 1),
+            steps: flow?.derivation.steps.length,
           })}
-          {growthLabel && t("growthP1", { p1: growthLabel })}
+          {growthLabel && t("growthP1", { growth: growthLabel })}
           {scopeChip && (
             <>
               {" "}
@@ -192,8 +197,8 @@ export function EntryMarketContextStrip({ opportunityId }: { opportunityId: stri
             {unit ? ` ${unit}` : t("anchorUnit")}
           </strong>
           {t("factorP1ChainP2Steps", {
-            p1: fmt(flow?.computed?.factor_product ?? 1),
-            p2: flow?.derivation.steps.length,
+            factor: fmt(flow?.computed?.factor_product ?? 1),
+            steps: flow?.derivation.steps.length,
           })}{" "}
           <span className="status-chip status-warn ml-1">{t("anchorUnitUndeclaredDeclaringThe")}</span>
           {scopeChip && (
@@ -210,11 +215,11 @@ export function EntryMarketContextStrip({ opportunityId }: { opportunityId: stri
             {unit ? ` ${unit}` : ""}
           </strong>
           {t("s1AnchorP1FactorP2", {
-            p1: fmt(flow?.computed?.anchor_value_krw_m ?? 0),
-            p2: fmt(flow?.computed?.factor_product ?? 1),
-            p3: flow?.derivation.steps.length,
+            anchor: fmt(flow?.computed?.anchor_value_krw_m ?? 0),
+            factor: fmt(flow?.computed?.factor_product ?? 1),
+            steps: flow?.derivation.steps.length,
           })}
-          {growthLabel && t("growthP12", { p1: growthLabel })}
+          {growthLabel && t("growthP12", { growth: growthLabel })}
           {fxMissing && (
             <>
               {" "}

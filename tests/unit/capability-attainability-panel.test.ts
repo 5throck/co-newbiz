@@ -127,7 +127,7 @@ describe("judgement dialog structure", () => {
     expect(dlg).toContain('role="dialog"');
     expect(dlg).toContain('aria-modal="true"');
     expect(dlg).toContain("useModalFocus(onClose)");
-    expect(dlg).toContain('const title = t("p1Judgement", { p1: row.capability })');
+    expect(dlg).toContain('const title = t("p1Judgement", { capability: row.capability })');
     expect(dlg).toContain("onClick={onClose}"); // backdrop
   });
   test("S3 block (read-only, tinted, lock) comes before the S5 block; fields in the specified order", () => {

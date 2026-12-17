@@ -39,9 +39,9 @@ export function TargetPrecheckTab({
               <h4 className="text-[length:var(--fs-body)] mb-0">{t("precheckHeading")}</h4>
               <span
                 className={`status-chip ${screening_summary.anyKnockOutFail ? "status-red" : screening_summary.assessed === 0 ? "status-not-started" : screening_summary.assessed < screening_summary.total || screening_summary.mandatoryOpen.length > 0 ? "status-amber" : "status-green"}`}
-                title={`${t("confirmedChipTitle", { p1: screening_summary.assessed, p2: screening_summary.total })}${screening_summary.mandatoryOpen.length ? t("mandatoryOpenSuffix", { p1: screening_summary.mandatoryOpen.join(", ") }) : ""}`}
+                title={`${t("confirmedChipTitle", { assessed: screening_summary.assessed, total: screening_summary.total })}${screening_summary.mandatoryOpen.length ? t("mandatoryOpenSuffix", { items: screening_summary.mandatoryOpen.join(", ") }) : ""}`}
               >
-                {t("confirmedChip", { p1: screening_summary.assessed, p2: screening_summary.total })}
+                {t("confirmedChip", { assessed: screening_summary.assessed, total: screening_summary.total })}
               </span>
             </div>
             {(() => {
@@ -75,7 +75,7 @@ export function TargetPrecheckTab({
                           rel="noreferrer"
                           className="block text-[length:var(--fs-caption)] text-[color:var(--accent)] underline truncate"
                         >
-                          {t("sourceLine", { p1: ev.source_url })}
+                          {t("sourceLine", { url: ev.source_url })}
                         </a>
                       )}
                     </span>

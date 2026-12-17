@@ -295,19 +295,19 @@ export function EntryMarketDerivationPanel({
         >
           {data.segment_references.last_valid_version_no != null
             ? t("segmentReferenceFromEarlier", {
-                p1:
+                version:
                   data.segment_references.pinned_version_no != null
                     ? `v${data.segment_references.pinned_version_no}`
                     : "—",
-                p2: data.segment_references.stale.join(", "),
-                p3: `v${data.segment_references.last_valid_version_no}`,
+                segments: data.segment_references.stale.join(", "),
+                lastValidVersion: `v${data.segment_references.last_valid_version_no}`,
               })
             : t("segmentReferenceStale", {
-                p1:
+                version:
                   data.segment_references.pinned_version_no != null
                     ? `v${data.segment_references.pinned_version_no}`
                     : "—",
-                p2: data.segment_references.stale.join(", "),
+                segments: data.segment_references.stale.join(", "),
               })}
         </p>
       )}
@@ -319,10 +319,10 @@ export function EntryMarketDerivationPanel({
           data-testid="entry-market-segment-remap-applied"
         >
           {t("segmentRemapAppliedP1P2P3P4", {
-            p1: `v${data.segment_references.last_remap.from_version_no}`,
-            p2: `v${data.segment_references.last_remap.to_version_no}`,
-            p3: data.segment_references.last_remap.applied_at.slice(0, 10),
-            p4: data.segment_references.last_remap.applied_by,
+            fromVersion: `v${data.segment_references.last_remap.from_version_no}`,
+            toVersion: `v${data.segment_references.last_remap.to_version_no}`,
+            appliedAt: data.segment_references.last_remap.applied_at.slice(0, 10),
+            appliedBy: data.segment_references.last_remap.applied_by,
           })}
         </p>
       )}

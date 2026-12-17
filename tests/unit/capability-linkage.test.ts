@@ -567,7 +567,7 @@ describe("보유 근거 cell: button only", () => {
     // i18n: legacyHoldersCaption resolves the catalog key through a translator — stub one that renders the ko wording.
     const tr = (key: string, values?: Record<string, string | number | Date>) =>
       key === "components.capabilityJudgement.heldDialog.existingHoldingEntitiesP1"
-        ? `기존 보유 주체: ${values?.p1}`
+        ? `기존 보유 주체: ${values?.entities}`
         : key;
     expect(evidencePreview("")).toBe("");
     expect(evidencePreview("x".repeat(70), 60)).toBe(`${"x".repeat(60)}…`);
@@ -609,7 +609,7 @@ describe("보유 근거 cell: button only", () => {
   test("dialog: single evidence textarea, no holders editor", () => {
     const dlg = readFileSync(join(PROJECT_ROOT, "app/web-next/components/stages/CapabilityHeldDialog.tsx"), "utf8");
     expect(dlg.match(/<textarea/g)?.length).toBe(1);
-    for (const k of ["EVIDENCE_MAX = 400", "rows={8}", 't("p1HeldEvidence", { p1: capability })', "readOnly ?"])
+    for (const k of ["EVIDENCE_MAX = 400", "rows={8}", 't("p1HeldEvidence", { capability })', "readOnly ?"])
       expect(dlg).toContain(k);
     expect(dlg).not.toContain("HOLDERS_MAX");
     expect(dlg).not.toContain("holderText");

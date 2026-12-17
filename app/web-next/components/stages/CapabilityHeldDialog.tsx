@@ -24,7 +24,7 @@ export function legacyHoldersCaption(holders: string[] | undefined, tr: Translat
   const h = (holders ?? []).map((x) => x.trim()).filter(Boolean);
   return h.length === 0
     ? ""
-    : tr("components.capabilityJudgement.heldDialog.existingHoldingEntitiesP1", { p1: h.join(", ") });
+    : tr("components.capabilityJudgement.heldDialog.existingHoldingEntitiesP1", { entities: h.join(", ") });
 }
 
 /**
@@ -63,9 +63,9 @@ export function HeldEvidenceButton({
         className={`btn-ghost btn-sm ${className}`}
         disabled={disabled}
         aria-label={t("p1HeldEvidenceP2P3", {
-          p1: capability,
-          p2: readOnly ? tc("view") : tc("input"),
-          p3: filled ? t("entered") : "",
+          capability,
+          action: readOnly ? tc("view") : tc("input"),
+          entered: filled ? t("entered") : "",
         })}
         title={filled ? evidencePreview(evidence, 60) : undefined}
         onClick={onOpen}
@@ -113,7 +113,7 @@ export function CapabilityHeldDialog({
   useEffect(() => setMounted(true), []);
   const { panelRef, onKeyDown } = useModalFocus(onClose);
   if (!mounted) return null;
-  const title = t("p1HeldEvidence", { p1: capability });
+  const title = t("p1HeldEvidence", { capability });
   const caption = legacyHoldersCaption(legacyHolders, tr);
   return createPortal(
     // biome-ignore lint/a11y/noStaticElementInteractions: modal-backdrop pattern shared with crud.tsx (Esc/Tab handled by useModalFocus)

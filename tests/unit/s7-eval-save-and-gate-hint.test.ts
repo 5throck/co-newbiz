@@ -66,8 +66,8 @@ describe("S7 surfaces", () => {
     );
     // i18n (design 2026-10-23-i18n-ui-adoption): the judged/total literal moved to
     // evalTab.judgedCountLabel — pin the key call site + the ko master value (module-level koCatalog below).
-    expect(src).toContain('t("judgedCountLabel", { p1: judgedCount, p2: countedTotal })');
-    expect(koOf("components.brownfieldTarget.evalTab.judgedCountLabel")).toBe("(판정 {p1}/{p2} 항목)");
+    expect(src).toContain('t("judgedCountLabel", { judged: judgedCount, total: countedTotal })');
+    expect(koOf("components.brownfieldTarget.evalTab.judgedCountLabel")).toBe("(판정 {judged}/{total} 항목)");
     const addRow = src.indexOf('t("addItemAria"');
     const bar = src.indexOf("data-testid={`eval-save-bar-$" + "{cat}`}");
     expect(addRow).toBeGreaterThan(0);

@@ -14,7 +14,7 @@ import { useTranslations } from "next-intl";
 function StaleCue() {
   const tr = useTranslations();
   return (
-    <span className="stale-cue" title={tr(COPY.staleHint, { p1: PROFILE_STALE_DAYS })}>
+    <span className="stale-cue" title={tr(COPY.staleHint, { days: PROFILE_STALE_DAYS })}>
       <ClockIcon />
       <span>{tr(COPY.stale)}</span>
     </span>
@@ -76,7 +76,7 @@ export function MembersPanel({ ctx }: { ctx: OurCompanyStageState }) {
       {!groupLoading && selectedGroup && meta && (
         <section aria-label={tc("affiliate")} className="market-section">
           <SectionToolbar
-            title={editGroupName ? undefined : t("p1Affiliates", { p1: selectedGroup.group.name })}
+            title={editGroupName ? undefined : t("p1Affiliates", { group: selectedGroup.group.name })}
             count={selectedGroup.members.length}
             actions={
               editGroupName ? (
@@ -145,7 +145,11 @@ export function MembersPanel({ ctx }: { ctx: OurCompanyStageState }) {
           <p className="group-meta">
             {meta.analyzed === 0
               ? tr(COPY.notAnalyzedYet)
-              : t("p2OfP1AffiliatesAnalyzed", { p1: meta.total, p2: meta.analyzed, p3: meta.lastDate ?? "—" })}
+              : t("p2OfP1AffiliatesAnalyzed", {
+                  total: meta.total,
+                  analyzed: meta.analyzed,
+                  lastDate: meta.lastDate ?? "—",
+                })}
             {meta.stale && <StaleCue />}
           </p>
           {canAct && showMemberForm && (
@@ -286,7 +290,7 @@ export function MembersPanel({ ctx }: { ctx: OurCompanyStageState }) {
                                 if (e.key === "Enter") void saveMemberEdit();
                                 if (e.key === "Escape") setEditMember(null);
                               }}
-                              aria-label={t("editP1CompanyName", { p1: m.company_name })}
+                              aria-label={t("editP1CompanyName", { company: m.company_name })}
                               className="sizing-new-input sizing-new-input-sm member-edit-input"
                               // biome-ignore lint/a11y/noAutofocus: the inline name editor opens on a person's edit action and should take focus
                               autoFocus
@@ -314,7 +318,7 @@ export function MembersPanel({ ctx }: { ctx: OurCompanyStageState }) {
                             </span>
                           ) : (
                             <select
-                              aria-label={t("changeP1Role", { p1: m.company_name })}
+                              aria-label={t("changeP1Role", { company: m.company_name })}
                               value={m.role}
                               disabled={savingRole === m.id || !canAct}
                               onChange={(e) => void updateMemberRole(m.id, e.target.value as "hq" | "affiliate")}
@@ -336,7 +340,7 @@ export function MembersPanel({ ctx }: { ctx: OurCompanyStageState }) {
                                 if (e.key === "Enter") void saveMemberEdit();
                                 if (e.key === "Escape") setEditMember(null);
                               }}
-                              aria-label={t("editP1DartId", { p1: m.company_name })}
+                              aria-label={t("editP1DartId", { company: m.company_name })}
                               placeholder={t("id")}
                               className="sizing-new-input sizing-new-input-sm member-edit-input"
                             />
@@ -447,7 +451,7 @@ export function MembersPanel({ ctx }: { ctx: OurCompanyStageState }) {
                                   fileInputs.current[m.id] = el;
                                 }}
                                 type="file"
-                                aria-label={t("uploadP1EvidenceFiles", { p1: m.company_name })}
+                                aria-label={t("uploadP1EvidenceFiles", { company: m.company_name })}
                                 className="hidden"
                                 disabled={uploadingMember === m.id}
                                 onChange={(e) => {

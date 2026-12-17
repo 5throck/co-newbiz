@@ -52,7 +52,7 @@ export function sourceStatusChip(
     };
   return {
     icon: "×",
-    text: tr("components.ourCompany.profileEvidence.failedP1", { p1: s.reason ?? tr("common.noReason") }),
+    text: tr("components.ourCompany.profileEvidence.failedP1", { reason: s.reason ?? tr("common.noReason") }),
     tone: "status-red",
   };
 }

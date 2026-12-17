@@ -640,7 +640,7 @@ describe("UI structure", () => {
       const ko: Record<string, string> = {
         "components.ourCompany.profileEvidence.collected": "수집됨",
         "components.ourCompany.profileEvidence.insufficientBodyRecordedBySource": "본문 부족(출처로만 기록)",
-        "components.ourCompany.profileEvidence.failedP1": `실패(${params?.p1})`,
+        "components.ourCompany.profileEvidence.failedP1": `실패(${params?.reason})`,
         "common.noReason": "사유 없음",
         "common.analystRevision": "분석가 수정",
         "components.ourCompany.profileEvidence.changeSource": "출처 변경",
