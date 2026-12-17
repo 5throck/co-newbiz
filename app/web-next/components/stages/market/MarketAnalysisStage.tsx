@@ -118,6 +118,7 @@ export function MarketAnalysisStage(props0: {
           row.analysis.current_step,
           row.analysis.rerun_in_progress ?? 0,
           row.analysis.latest_version ?? "",
+          row.analysis.evidence_review_state ?? "",
         ].join("|")
       : "";
     const isLinkedInDeal = dealId ? (linkLoading ? true : (linkedIds?.has(detail.industry.id) ?? true)) : true;

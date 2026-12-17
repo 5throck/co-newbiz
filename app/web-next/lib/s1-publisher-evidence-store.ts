@@ -4,6 +4,13 @@ import type { Database } from "bun:sqlite";
 import { appendAudit } from "../../../db/lib/access-control.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
 import type { SourcedRegionalModel, SourcedRegionalReconciliation } from "./market-sourced-regional-model.ts";
+import type {
+  EvidenceAcquisitionReviewInfo,
+  EvidenceCoverageSummary,
+  ForecastComparabilityRecord,
+  SupportingSourceCandidate,
+} from "./s1-evidence-acquisition.ts";
+import { applyEvidenceReviewDecisionTx } from "./s1-evidence-review-store.ts";
 import type { PublisherSeriesEvidence } from "./s1-publisher-series.ts";
 import type { ProseValue } from "./localization/prose.ts";
 
@@ -39,6 +46,11 @@ export type DraftPreview = {
   regions: { code: string; label: string; baseline_usd_b: number; projected_usd_b: number }[];
   reconciliation?: SourcedRegionalReconciliation | null;
   limitations: ProseValue[];
+  coverage_summary?: EvidenceCoverageSummary | null;
+  comparability?: ForecastComparabilityRecord | null;
+  supporting_candidates?: SupportingSourceCandidate[];
+  missing_actions?: string[];
+  reasons?: string[];
 };
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -57,6 +69,16 @@ export function getPublisherEvidenceRun(db: Database, analysisId: string, runId:
   const row = db
     .query<RunRow, [string, string]>("SELECT * FROM s1_publisher_evidence_run WHERE analysis_id = ? AND id = ?")
     .get(analysisId, runId);
+  return row ? viewRun(row) : null;
+}
+
+/** Latest stored publisher evidence run (full payload) for rerun reuse. */
+export function latestPublisherEvidenceRun(db: Database, analysisId: string) {
+  const row = db
+    .query<RunRow, [string]>(
+      "SELECT * FROM s1_publisher_evidence_run WHERE analysis_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+    )
+    .get(analysisId);
   return row ? viewRun(row) : null;
 }
 
@@ -186,10 +208,24 @@ export function decidePublisherEvidenceDraft(
         "UPDATE s1_publisher_evidence_draft SET decision = ?, decision_by = ?, decision_at = ?, decision_reason = ? WHERE id = ?",
         [input.decision, input.actor, now, input.reason, input.draftId],
       );
+      applyEvidenceReviewDecisionTx(db, {
+        analysisId: input.analysisId,
+        state: input.decision,
+        draftId: input.draftId,
+        modelDigest: row.model_digest,
+        reason: input.reason,
+        now,
+      });
       appendAudit(db, {
         actor: input.actor,
         action: "s1_publisher_evidence.review",
         target: `${input.draftId}:${input.decision}`,
+        now,
+      });
+      appendAudit(db, {
+        actor: input.actor,
+        action: "s1_evidence_acquisition.review_decision",
+        target: `${input.analysisId}:${input.draftId}:${input.decision}`,
         now,
       });
       return {
@@ -213,18 +249,36 @@ export function findPublisherEvidenceApproval(db: Database, analysisId: string, 
     .query<
       {
         run_id: string;
+        base_version_no: number;
         evidence_digest: string;
         draft_id: string;
         model_digest: string;
+        preview: string;
         decision_by: string;
         decision_at: string;
+        decision_reason: string;
       },
       [string, string, number, string]
     >(`
-    SELECT r.id AS run_id, r.evidence_digest, d.id AS draft_id,
-      d.model_digest, d.decision_by, d.decision_at
+    SELECT r.id AS run_id, r.base_version_no, r.evidence_digest, d.id AS draft_id,
+      d.model_digest, d.preview, d.decision_by, d.decision_at, d.decision_reason
     FROM s1_publisher_evidence_run r JOIN s1_publisher_evidence_draft d ON r.id = d.run_id
     WHERE r.analysis_id = ? AND r.id = ? AND r.base_version_no = ?
       AND d.model_digest = ? AND d.decision = 'approved'`)
     .get(analysisId, runId, input.base_version_no, digest);
+}
+
+export function publisherEvidenceReviewInfo(approval: {
+  base_version_no: number;
+  decision_by: string;
+  decision_at: string;
+  decision_reason: string | null;
+}): EvidenceAcquisitionReviewInfo {
+  return {
+    decision: "approved",
+    decided_by: approval.decision_by,
+    decided_at: approval.decision_at,
+    reason: approval.decision_reason ?? null,
+    base_version_no: approval.base_version_no,
+  };
 }

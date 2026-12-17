@@ -163,6 +163,33 @@ import {
 } from "./s1-grounding.ts";
 import { applyRuntimeDataSourceRequiredReset } from "./s1-quarantine.ts";
 import {
+  deriveSourcedModelFromEvidence,
+  buildEvidenceAcquisitionMetadata,
+  isDefaultEvidenceAcquisitionEnabled,
+  buildForecastComparability,
+  classifyEvidenceFailure,
+  coverageSummaryFromEvidence,
+  deriveEvidenceTier,
+  deriveSupportingSourceCandidates,
+  reasonsFromCoverage,
+  type EvidenceReasonCode,
+  type MissingActionCode,
+} from "./s1-evidence-acquisition.ts";
+import { inspectPublisherSeries, supportsPublisherSeriesUrlForGeography } from "./s1-publisher-series.ts";
+import {
+  latestPublisherBaseVersion,
+  latestPublisherEvidenceRun,
+  recordPublisherEvidenceDraft,
+  recordPublisherEvidenceRun,
+} from "./s1-publisher-evidence-store.ts";
+import { getEvidenceReviewRecord, hasPendingEvidenceReview, upsertEvidenceReview } from "./s1-evidence-review-store.ts";
+import { listMarketSupportingSources } from "./market-supporting-source.ts";
+import {
+  buildSourcedRegionalMatrix,
+  sourcedRegionalModelSchema,
+  type SourcedRegionalModel,
+} from "./market-sourced-regional-model.ts";
+import {
   detectUniformFallback,
   GENERIC_SEGMENTS,
   checkMatrixConsistencyDetailed,
@@ -2951,7 +2978,8 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
   const row = db
     .query(
       `SELECT a.id, a.industry_id, a.after_analysis_id, a.unit_basis, a.market_geography, a.country_iso,
-              a.output_locale, i.name_ko, i.name_en, i.ksic_code
+              a.output_locale, a.evidence_mode, a.evidence_mode_reason, a.evidence_review_state,
+              i.name_ko, i.name_en, i.ksic_code
        FROM market_sizing_analysis a JOIN md_industry i ON i.id = a.industry_id
        WHERE a.id = ?`,
     )
@@ -2963,6 +2991,9 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     market_geography: string | null;
     country_iso: string | null;
     output_locale: string | null;
+    evidence_mode: string | null;
+    evidence_mode_reason: string | null;
+    evidence_review_state: string | null;
     name_ko: string;
     name_en: string | null;
     ksic_code: string | null;
@@ -3107,6 +3138,23 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         target: analysis.id,
         now: new Date().toISOString(),
       });
+    }
+    const failureClass = classifyEvidenceFailure(err);
+    if (
+      failureClass.category.startsWith("provider_") ||
+      failureClass.category === "budget_exhausted" ||
+      failureClass.category === "extraction_parse_failure"
+    ) {
+      try {
+        appendAudit(db, {
+          actor: "market-sizing-pipeline",
+          action: `s1_evidence_acquisition.${failureClass.category}`,
+          target: `${analysis.id}:${failureClass.category}`,
+          now: new Date().toISOString(),
+        });
+      } catch {
+        /* audit failure must not mask the original failure */
+      }
     }
     // 결정 2 확장 (Amendment 2026-12-14 §11) — 사용 불가한 권역 배분으로 멈춘 실행도
     // 감사 행을 남긴다. 별도 행동명인 이유: 원인이 제공사·파싱이 아니라 응답 내용이고,
@@ -3336,10 +3384,15 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     return json;
   };
 
+  let pausedForEvidenceReview = false;
   try {
     await runSteps();
     // Completion hook — start this analysis's next queued dependent, if any.
-    releaseQueueNext(db, analysis.id);
+    // A pending human evidence review is not completion; publication releases
+    // the next queued dependent from the seed route.
+    if (!pausedForEvidenceReview && !hasPendingEvidenceReview(db, analysis.id)) {
+      releaseQueueNext(db, analysis.id);
+    }
   } catch (err) {
     recordFailure(err);
     // Serial-queue bookkeeping: a failed ROOT cancels its whole pending group;
@@ -7165,6 +7218,426 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         (w, i, arr) => arr.findIndex((x) => x.code === w.code && x.detail === w.detail) === i,
       );
       matrix.consistency = { ...matrix.consistency, warnings: merged };
+    }
+
+    // ── E0–E5 default evidence acquisition (design 2026-12-17, ADR-0235) ──
+    // Standard mode attempts same-edition publisher evidence after the primary
+    // anchor is pinned. Acquisition prepares evidence/candidates/model draft and
+    // pauses at human review; it never auto-approves or auto-publishes.
+    const evidenceMode: "standard" | "lightweight" =
+      analysis.evidence_mode === "lightweight" ? "lightweight" : "standard";
+    const evidenceModeReason = analysis.evidence_mode_reason ?? null;
+    const priorVersionRow = db
+      .query<{ version_no: number; payload: string }, [string]>(
+        `SELECT version_no, payload FROM market_sizing_version
+         WHERE analysis_id = ? AND invalidated_at IS NULL
+         ORDER BY version_no DESC LIMIT 1`,
+      )
+      .get(analysis.id);
+    let previousMatrixForEvidence: Partial<SizingMatrix> | null = null;
+    if (priorVersionRow) {
+      try {
+        const parsedPrevious = JSON.parse(priorVersionRow.payload) as { matrix?: Partial<SizingMatrix> };
+        previousMatrixForEvidence =
+          parsedPrevious.matrix && typeof parsedPrevious.matrix === "object" ? parsedPrevious.matrix : null;
+      } catch {
+        previousMatrixForEvidence = null;
+      }
+    }
+    const latestStoredRun = latestPublisherEvidenceRun(db, analysis.id);
+    const priorEvidenceAcquisition = previousMatrixForEvidence?.evidenceAcquisition ?? null;
+    const priorHasPublisherEvidence = Boolean(
+      previousMatrixForEvidence?.sourcedRegionalModel ||
+        previousMatrixForEvidence?.publisherEvidenceReview ||
+        priorEvidenceAcquisition?.publisher_evidence_run_id ||
+        latestStoredRun,
+    );
+    const evidenceTargetYear = targetYear && targetYear > 2026 ? Math.round(targetYear) : 2030;
+    const environmentEvidenceEnabled = isDefaultEvidenceAcquisitionEnabled();
+    // The rollout switch is an explicit rollback/disable override. The
+    // implemented default is standard evidence orchestration.
+    const effectiveEvidenceMode: "standard" | "lightweight" = !environmentEvidenceEnabled
+      ? "lightweight"
+      : evidenceMode;
+    const projectedInternalSizeB = projectedTotal(
+      baseline2026,
+      cagrBase,
+      regions.map((r) => r.code),
+      segs.map((s) => s.code),
+      Math.max(1, evidenceTargetYear - 2026),
+    );
+    const internalComparabilitySize =
+      typeof externalForecast?.ourMarketSize === "number" && externalForecast.ourMarketSize > 0
+        ? externalForecast.ourMarketSize
+        : Math.round(projectedInternalSizeB * 100) / 100;
+    const comparabilityRecord = buildForecastComparability({
+      internalGeography: marketGeography,
+      internalSizeUsd: internalComparabilitySize,
+      internalCagrPct: toCagrPct(bottomUpCagr),
+      internalBaseYear: 2026,
+      internalTargetYear: evidenceTargetYear,
+      internalUnit: "usd_b",
+      internalMarketScope: null,
+      external: externalReference
+        ? {
+            sourceLabel: externalReference.source_label,
+            sourceUrl: externalReference.source_url,
+            sizeUsd: externalReference.external_size_b,
+            cagrPct: externalReference.external_cagr_pct,
+            baseYear: externalReference.base_year,
+            targetYear: externalReference.target_year,
+            geography: externalReference.market_geography ?? null,
+            unit: "usd_b",
+            marketScope: (externalReference as { market_scope?: string | null }).market_scope ?? null,
+          }
+        : null,
+    });
+
+    if (effectiveEvidenceMode === "lightweight") {
+      const lightweightTier = deriveEvidenceTier({
+        mode: "lightweight",
+        hasPrimary: true,
+        hasPublisherRun: false,
+        publisherEvidenceFound: false,
+        hasSourcedModel: false,
+        supportingSourceCount: 0,
+        supportingCandidatesReviewed: false,
+        comparabilityRecorded: comparabilityRecord !== null,
+      });
+      const lightweightReasons = [
+        ...lightweightTier.reasons,
+        ...(evidenceModeReason ? [evidenceModeReason.slice(0, 120)] : []),
+      ];
+      matrix.evidenceAcquisition = buildEvidenceAcquisitionMetadata({
+        mode: "lightweight",
+        tier: "limited",
+        status: "limited",
+        comparability: comparabilityRecord,
+        limits: lightweightReasons,
+        reasons: lightweightReasons,
+      });
+    } else {
+      let geographyMismatch = false;
+      const usableUrl = (url: string | null | undefined): string | null => {
+        if (!url) return null;
+        const support = supportsPublisherSeriesUrlForGeography(url, marketGeography);
+        if (support.ok) return url;
+        if (support.reason === "geography_mismatch") geographyMismatch = true;
+        return null;
+      };
+      const priorRunUrl =
+        latestStoredRun?.evidence.pages.find((page) => page.level === "world")?.url ??
+        latestStoredRun?.evidence.pages[0]?.url ??
+        null;
+      const previousModelAdoptedUrl =
+        previousMatrixForEvidence?.sourcedRegionalModel?.sources?.find((source) => source.disposition === "adopted")
+          ?.url ?? null;
+      const candidateUrl =
+        usableUrl(priorRunUrl) ??
+        usableUrl(selectedPrimary.url) ??
+        usableUrl(previousModelAdoptedUrl) ??
+        usableUrl(externalReference?.source_url);
+
+      let evidence: Awaited<ReturnType<typeof inspectPublisherSeries>> | null = null;
+      let runForReview: ReturnType<typeof recordPublisherEvidenceRun> | null = null;
+      let draftModel: SourcedRegionalModel | null = null;
+      let draftId: string | null = null;
+      let draftDigest: string | null = null;
+      let draftPreview: Record<string, unknown> | null = null;
+      let supportingCandidates: ReturnType<typeof deriveSupportingSourceCandidates> = [];
+      const existingSupportingSources = listMarketSupportingSources(db, analysis.industry_id);
+      const existingSupportingIds = existingSupportingSources.map((source) => source.id).slice(0, 100);
+
+      if (candidateUrl) {
+        appendAudit(db, {
+          actor: "market-sizing-pipeline",
+          action: "s1_evidence_acquisition.start",
+          target: `${analysis.id}`,
+          now: now(),
+        });
+        try {
+          evidence = await inspectPublisherSeries(candidateUrl, {
+            fetch: async (url, remainingMs) =>
+              sourceDeps.fetch
+                ? sourceDeps.fetch(url, { respectRobots: true })
+                : fetchSource(url, {
+                    ...(sourceDeps.fetchDeps ?? {}),
+                    respectRobots: true,
+                    timeoutMs: Math.max(1, Math.min(remainingMs, sourceDeps.fetchDeps?.timeoutMs ?? 8_000)),
+                  }),
+            now: () => Date.now(),
+          });
+        } catch (acquisitionError) {
+          const failureClass = classifyEvidenceFailure(acquisitionError);
+          appendAudit(db, {
+            actor: "market-sizing-pipeline",
+            action: `s1_evidence_acquisition.${failureClass.category}`,
+            target: `${analysis.id}:${failureClass.category}`,
+            now: now(),
+          });
+          throw new Error(
+            `evidence_acquisition_failed:${failureClass.category}: ${
+              acquisitionError instanceof Error ? acquisitionError.message : String(acquisitionError)
+            }`,
+          );
+        }
+        const baseVersionNo = latestPublisherBaseVersion(db, analysis.id);
+        runForReview = recordPublisherEvidenceRun(db, analysis.id, baseVersionNo, evidence, "market-sizing-pipeline");
+        appendAudit(db, {
+          actor: "market-sizing-pipeline",
+          action: "s1_evidence_acquisition.publisher_run",
+          target: `${analysis.id}:${runForReview.id}:${runForReview.evidence_digest.slice(0, 12)}`,
+          now: now(),
+        });
+        const evidenceFound = evidence.pages.filter((page) => page.status === "evidence_found").length;
+        appendAudit(db, {
+          actor: "market-sizing-pipeline",
+          action:
+            evidence.status === "partial" || evidenceFound === 0
+              ? "s1_evidence_acquisition.partial"
+              : "s1_evidence_acquisition.complete",
+          target: `${analysis.id}:${runForReview.id}:pages=${evidence.pages.length}:found=${evidenceFound}`,
+          now: now(),
+        });
+        if (evidence.limits_hit.length > 0) {
+          appendAudit(db, {
+            actor: "market-sizing-pipeline",
+            action: "s1_evidence_acquisition.budget_exhausted",
+            target: `${analysis.id}:${runForReview.id}:${evidence.limits_hit.join(",")}`,
+            now: now(),
+          });
+        }
+        const coverageForCandidates = coverageSummaryFromEvidence(evidence);
+        supportingCandidates = deriveSupportingSourceCandidates({
+          evidence,
+          externalReference: externalReference
+            ? {
+                source_label: externalReference.source_label,
+                source_url: externalReference.source_url,
+                target_year: externalReference.target_year,
+                external_size_b: externalReference.external_size_b,
+                external_cagr_pct: externalReference.external_cagr_pct,
+                market_geography: externalReference.market_geography,
+              }
+            : null,
+          existingSources: existingSupportingSources,
+          primaryUrl: selectedPrimary.url ?? null,
+        });
+        const baseMatrixForModel =
+          baseVersionNo > 0 && previousMatrixForEvidence ? (previousMatrixForEvidence as SizingMatrix) : matrix;
+        const derived =
+          marketGeography === "global"
+            ? deriveSourcedModelFromEvidence({
+                baseVersionNo,
+                runId: runForReview.id,
+                evidence,
+                baseMatrix: baseMatrixForModel,
+                primary: {
+                  label: selectedPrimary.label,
+                  url: selectedPrimary.url ?? candidateUrl,
+                  cagr: statedCP,
+                  targetYear: evidenceTargetYear,
+                },
+              })
+            : { ok: false as const, reason: "unsupported_geography_scope" };
+        if (derived.ok && derived.model) {
+          draftModel = derived.model;
+        } else if (baseVersionNo > 0 && previousMatrixForEvidence?.sourcedRegionalModel) {
+          try {
+            const carried = sourcedRegionalModelSchema.safeParse({
+              ...previousMatrixForEvidence.sourcedRegionalModel,
+              base_version_no: baseVersionNo,
+              publisher_evidence_run_id: runForReview.id,
+            });
+            if (carried.success) draftModel = carried.data;
+          } catch {
+            /* carried draft is optional; human may stage the model explicitly */
+          }
+        }
+        if (draftModel) {
+          const builtDraft = buildSourcedRegionalMatrix(draftModel, baseMatrixForModel);
+          if ("error" in builtDraft) {
+            draftModel = null;
+          } else {
+            const draftMatrix = builtDraft.matrix;
+            const projectionYear = draftModel.normalization_year ?? 2030;
+            const draftRegions = draftMatrix.regions.map((region) => {
+              const cells = Object.entries(draftMatrix.baseline2026[region.code]);
+              return {
+                code: region.code,
+                label: region.label,
+                baseline_usd_b: cells.reduce((sum, [, size]) => sum + size, 0),
+                projected_usd_b: cells.reduce(
+                  (sum, [segment, size]) =>
+                    sum + size * (1 + draftMatrix.cagrBase[region.code][segment]) ** (projectionYear - 2026),
+                  0,
+                ),
+              };
+            });
+            const draftCoverage = coverageForCandidates;
+            const draftComparability = comparabilityRecord;
+            const draftReasons = [
+              ...reasonsFromCoverage(evidence),
+              ...deriveEvidenceTier({
+                mode: "standard",
+                hasPrimary: true,
+                hasPublisherRun: true,
+                publisherEvidenceFound: evidenceFound > 0,
+                hasSourcedModel: true,
+                supportingSourceCount: existingSupportingIds.length,
+                supportingCandidatesReviewed: supportingCandidates.length === 0 || existingSupportingIds.length > 0,
+                comparabilityRecorded: true,
+                budgetExhausted: evidence.limits_hit.length > 0,
+              }).reasons,
+            ];
+            const preview = {
+              industry: draftMatrix.industryLabel,
+              baseline_usd_b: draftMatrix.anchor.total,
+              projection_year: projectionYear,
+              projected_usd_b: draftRegions.reduce((sum, region) => sum + region.projected_usd_b, 0),
+              regions: draftRegions,
+              reconciliation: draftMatrix.sourcedRegionalReconciliation ?? null,
+              limitations: draftMatrix.limitations,
+              coverage_summary: draftCoverage,
+              comparability: draftComparability,
+              supporting_candidates: supportingCandidates,
+              missing_actions: draftCoverage.missing_actions,
+              reasons: [...new Set(draftReasons)],
+            };
+            const draft = recordPublisherEvidenceDraft(
+              db,
+              runForReview.id,
+              draftModel,
+              preview,
+              "market-sizing-pipeline",
+            );
+            draftId = draft.id;
+            draftDigest = draft.model_digest;
+            draftPreview = preview as unknown as Record<string, unknown>;
+          }
+        }
+      }
+
+      if (runForReview || priorHasPublisherEvidence) {
+        const evidenceValue = evidence ?? (geographyMismatch ? null : (latestStoredRun?.evidence ?? null));
+        const coverage = evidenceValue ? coverageSummaryFromEvidence(evidenceValue) : null;
+        const coverageReasons = evidenceValue ? reasonsFromCoverage(evidenceValue) : [];
+        const hasRun = Boolean(runForReview ?? (!geographyMismatch && latestStoredRun));
+        const publisherEvidenceFound = Boolean(evidenceValue?.pages.some((page) => page.status === "evidence_found"));
+        const tierCandidate = deriveEvidenceTier({
+          mode: "standard",
+          hasPrimary: true,
+          hasPublisherRun: hasRun,
+          publisherEvidenceFound,
+          hasSourcedModel: Boolean(draftModel),
+          supportingSourceCount: existingSupportingIds.length,
+          supportingCandidatesReviewed: supportingCandidates.length === 0 || existingSupportingIds.length > 0,
+          comparabilityRecorded: comparabilityRecord !== null,
+          budgetExhausted: Boolean(coverage?.limits_hit.length),
+          pageRestricted: Boolean(
+            coverage?.missing_actions.includes("refresh_publisher_evidence") &&
+              evidenceValue?.pages.some((page) => page.status === "unavailable"),
+          ),
+        });
+        const reasons: string[] = [...new Set<string>([...coverageReasons, ...tierCandidate.reasons])];
+        if (!candidateUrl && geographyMismatch) reasons.push("publisher_series_geography_mismatch");
+        if (!candidateUrl && !geographyMismatch) reasons.push("no_publisher_series");
+        const missingActions: MissingActionCode[] = [...(coverage?.missing_actions ?? [])];
+        if (!draftModel) missingActions.push("build_sourced_model");
+        if (existingSupportingIds.length === 0) {
+          missingActions.push("accept_or_review_supporting_source");
+        }
+        missingActions.push("complete_human_evidence_review");
+        const reviewPayloadBase = {
+          base_version_no: runForReview?.base_version_no ?? latestPublisherBaseVersion(db, analysis.id),
+          mode: effectiveEvidenceMode,
+          run_id: runForReview?.id ?? null,
+          evidence_digest: runForReview?.evidence_digest ?? null,
+          draft_id: draftId,
+          model_digest: draftDigest,
+          coverage_summary: coverage,
+          comparability: comparabilityRecord,
+          supporting_candidates: supportingCandidates,
+          supporting_source_ids: existingSupportingIds,
+          reasons,
+          limits: reasons,
+          budget_state: evidenceValue
+            ? {
+                page_budget: evidenceValue.page_budget,
+                pages_fetched: evidenceValue.pages.length,
+                limits_hit: evidenceValue.limits_hit,
+                adapter_id: evidenceValue.adapter_id ?? coverage?.adapter_id ?? null,
+              }
+            : null,
+          missing_actions: [...new Set(missingActions)],
+          ...(draftPreview ? { summary: { draft_preview: draftPreview } } : {}),
+          ...(runForReview && runForReview.base_version_no === 0
+            ? { base_matrix: JSON.parse(JSON.stringify(matrix)) as unknown }
+            : {}),
+          previous_version_no: priorVersionRow?.version_no ?? null,
+        };
+        upsertEvidenceReview(db, {
+          analysisId: analysis.id,
+          state: "pending",
+          mode: effectiveEvidenceMode,
+          baseVersionNo: reviewPayloadBase.base_version_no,
+          runId: runForReview?.id ?? null,
+          draftId,
+          modelDigest: draftDigest,
+          payload: reviewPayloadBase,
+          actor: "market-sizing-pipeline",
+          now: now(),
+        });
+        if (startedProtectedRerun) {
+          db.run(
+            "UPDATE market_sizing_analysis SET rerun_in_progress = 0, current_step = 8, error_message = NULL WHERE id = ?",
+            [analysis.id],
+          );
+        } else {
+          db.run(
+            `UPDATE market_sizing_analysis
+             SET status = 'evidence_review_required', current_step = 8, completed_at = NULL,
+                 rerun_in_progress = 0, error_message = NULL
+             WHERE id = ?`,
+            [analysis.id],
+          );
+        }
+        appendAudit(db, {
+          actor: "market-sizing-pipeline",
+          action: "s1_evidence_acquisition.pending_review",
+          target: `${analysis.id}:${runForReview?.id ?? "no_run"}:${(runForReview?.evidence_digest ?? "").slice(0, 12)}`,
+          now: now(),
+        });
+        pausedForEvidenceReview = true;
+        return;
+      }
+
+      // No publisher material was available and no prior evidence exists:
+      // save the grounded matrix with an explicit limited tier and missing
+      // actions instead of silently implying standard evidence coverage.
+      const limitedTier = deriveEvidenceTier({
+        mode: "standard",
+        hasPrimary: true,
+        hasPublisherRun: false,
+        publisherEvidenceFound: false,
+        hasSourcedModel: Boolean(previousMatrixForEvidence?.sourcedRegionalModel),
+        supportingSourceCount: existingSupportingIds.length,
+        supportingCandidatesReviewed: existingSupportingIds.length > 0,
+        comparabilityRecorded: comparabilityRecord !== null,
+      });
+      const limitedReasons: EvidenceReasonCode[] = [
+        ...limitedTier.reasons,
+        ...(geographyMismatch ? (["publisher_series_geography_mismatch"] as EvidenceReasonCode[]) : []),
+      ];
+      matrix.evidenceAcquisition = buildEvidenceAcquisitionMetadata({
+        mode: "standard",
+        tier: "limited",
+        status: "limited",
+        comparability: comparabilityRecord,
+        supportingSourceIds: existingSupportingIds,
+        limits: [...new Set(limitedReasons)],
+        reasons: [...new Set(limitedReasons)],
+      });
     }
 
     // ADR-0131 보호 모드 분기는 삭제됐다(design 2026-12-12-s1-consistency 결정 2,

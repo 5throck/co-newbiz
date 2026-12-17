@@ -20,6 +20,8 @@ import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { localizeProseDeep, translateStoredColumn } from "../../../../../lib/localization/server-prose.ts";
 import { overlayLocalized } from "../../../../../lib/localization/read.ts";
 import { detectLegacyProse } from "../../../../../lib/localization/legacy-prose.ts";
+import { readEvidenceAcquisitionFromPayload } from "../../../../../lib/s1-evidence-acquisition.ts";
+import { getEvidenceReview } from "../../../../../lib/s1-evidence-review-store.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -34,6 +36,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     .query(
       `SELECT a.id, a.status, a.current_step, a.methodology_version, a.created_by, a.created_at, a.completed_at,
               a.market_geography, a.error_message,
+              a.evidence_mode, a.evidence_mode_reason, a.evidence_review_state,
               i.id AS industry_id, i.name_ko, i.ksic_code
        FROM market_sizing_analysis a JOIN md_industry i ON i.id = a.industry_id
        WHERE a.id = ?`,
@@ -51,6 +54,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     industry_id: string;
     name_ko: string;
     ksic_code: string | null;
+    evidence_mode: string | null;
+    evidence_mode_reason: string | null;
+    evidence_review_state: string | null;
   } | null;
   if (!analysis) return notFound();
 
@@ -93,6 +99,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const legacyProse = detectLegacyProse("market_sizing_version", payload, {
       extraTexts: [v.changelog, v.confidence_basis],
     });
+    const evidenceAcquisition = readEvidenceAcquisitionFromPayload(payload);
     // Narrative overlay (ADR-0230 §7.5): manifest fields come from the current
     // localized_content rows in the resolved viewer locale, with locale
     // fallback metadata in payload._localization. Overlay BEFORE rendering
@@ -109,6 +116,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       legacyProse,
       legacyWarnings: localizeProseDeep(legacyWarningsOf(payload), locale),
       uniformFallback: uniformFallbackOf(payload),
+      // Server-derived evidence metadata. Older versions without the field read
+      // as legacy_unknown; the stored payload is never rewritten.
+      evidenceAcquisition,
     };
   });
   const latestGroundedVersionNo = versionsWithParsed.length > 0 ? versionsWithParsed[0].version_no : null;
@@ -123,6 +133,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // detail_json carries a `search` diagnostics payload. Scrubbed/whitelisted
   // fields only (URLs, titles, reasons, counters); no raw text or secrets.
   const searchDiagnostics = latestSearchDiagnostics(db, id, analysis.market_geography);
+  const evidenceReview = getEvidenceReview(db, id);
+  const awaitingEvidenceReview = evidenceReview?.state === "pending" || analysis.evidence_review_state === "pending";
+  const latestEvidenceAcquisition =
+    versionsWithParsed[0]?.evidenceAcquisition ?? readEvidenceAcquisitionFromPayload(null);
 
   return ok(
     {
@@ -130,6 +144,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       versions: versionsWithParsed,
       data_state: dataState,
       search_diagnostics: searchDiagnostics,
+      evidence_review: evidenceReview,
+      awaiting_evidence_review: awaitingEvidenceReview,
+      evidence_acquisition: latestEvidenceAcquisition,
       propagation: readPropagationItems(db, id),
       // 일괄 반영(§6.6) — 이 분석이 마지막으로 참여한 배치의 산업별 진행. 행 상태는
       // `execution_job.status`에서 읽는다(사본 없음). 패널은 새 폴링 기법을 만들지 않고

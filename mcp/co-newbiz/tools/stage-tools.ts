@@ -66,7 +66,7 @@ const SPECS: readonly RouteToolSpec[] = [
     activities: ["market-research", "competitive-intelligence", "value-chain-analysis", "data-source-acquisition"],
     artifacts: ["stage:S1:1", "stage:S1:2", "stage:S1:3"],
     description:
-      "One market-sizing analysis — size and growth, competitive structure, value-chain structure, data-confidence grade. Sourced regional versions include matrix.sourcedRegionalReconciliation (world/region/segment totals and deltas, value-level provenance and recorded adjustments).",
+      "One market-sizing analysis — size and growth, competitive structure, value-chain structure, data-confidence grade. Sourced regional versions include matrix.sourcedRegionalReconciliation (world/region/segment totals and deltas, value-level provenance and recorded adjustments). Each version carries server-derived evidenceAcquisition metadata (tier standard|limited|manual_curated; legacy versions read as legacy_unknown without rewriting); top-level evidence_review and awaiting_evidence_review expose pending human evidence review and missing actions.",
   },
   {
     name: "generate_market_sizing_draft",
@@ -78,7 +78,7 @@ const SPECS: readonly RouteToolSpec[] = [
     activities: ["market-research", "competitive-intelligence", "value-chain-analysis", "data-source-acquisition"],
     artifacts: ["stage:S1:1", "stage:S1:2", "stage:S1:3"],
     description:
-      "Start an industry market-sizing analysis (the systematic-market-sizing pipeline runs asynchronously). Output is a draft for human review.",
+      "Start an industry market-sizing analysis (the systematic-market-sizing pipeline runs asynchronously with the default standard evidence acquisition workflow). Output is a draft for human review; when publisher evidence is acquired the analysis pauses in evidence_review_required until a person approves the exact draft digest and publishes.",
   },
   {
     name: "rerun_market_analysis",
@@ -86,8 +86,11 @@ const SPECS: readonly RouteToolSpec[] = [
     method: "POST",
     path: "/api/market-overview/analyses/{analysisId}/rerun",
     body: "optional",
+    bodyHint:
+      '{"evidence_mode":"standard|lightweight (default standard; lightweight requires evidence_mode_reason)","evidence_mode_reason":"required for lightweight","extra_queries":["optional"]}. Standard refreshes/reuses prior publisher evidence and model and pauses at human evidence review; it never silently downgrades to legacy_default. Lightweight is an explicit limited opt-in.',
     activities: ["market-research", "data-source-acquisition"],
-    description: "Re-run an existing market-sizing analysis; the prior version is kept.",
+    description:
+      "Re-run an existing market-sizing analysis; the prior version is kept. Standard evidence mode refreshes/reuses prior publisher evidence and pauses at human review; lightweight requires a reason and is labelled limited. Provider quota/config failures preserve the prior version.",
   },
   {
     name: "inspect_market_publisher_series",
@@ -95,10 +98,11 @@ const SPECS: readonly RouteToolSpec[] = [
     method: "POST",
     path: "/api/market-overview/analyses/{analysisId}/search-assist/publisher-series",
     body: "required",
-    bodyHint: '{"url":"Public MarketsandMarkets TC8139 report or geography URL"}',
+    bodyHint:
+      '{"url":"Public same-edition publisher report URL (supported adapter family for the analysis geography)"}',
     activities: ["data-source-acquisition"],
     description:
-      "Inspect the bounded TC8139 pilot scope and same-series publisher links. Returns public source excerpts, table rows and per-page coverage diagnostics for review.",
+      "Inspect a supported bounded publisher adapter family (TC8139 pilot, a second global publisher adapter and a Korean domestic public-source adapter) and same-edition linked pages. The adapter must match the analysis market geography. Returns public source excerpts, table rows and per-page coverage diagnostics for review; evidence runs and supporting-source candidates never publish or write active references/supporting sources automatically.",
   },
   {
     name: "get_market_publisher_evidence",
@@ -107,7 +111,8 @@ const SPECS: readonly RouteToolSpec[] = [
     path: "/api/market-overview/analyses/{analysisId}/search-assist/publisher-series",
     query: true,
     activities: ["data-source-acquisition"],
-    description: "List saved publisher evidence runs; set query.run_id for an exact snapshot and its review drafts.",
+    description:
+      "List saved publisher evidence runs; set query.run_id for an exact snapshot, its review drafts and the pending/current evidence_review coverage, comparability and supporting-source candidates.",
   },
   {
     name: "draft_market_publisher_model",

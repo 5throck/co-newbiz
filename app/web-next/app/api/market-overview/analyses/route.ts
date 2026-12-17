@@ -34,6 +34,7 @@ export async function GET(request: Request) {
       `SELECT a.id, a.status, a.current_step, a.created_at, a.completed_at,
               a.after_analysis_id, a.linked_relation, a.started_at, a.error_message,
               a.market_geography, a.market_geography_declared_at,
+              a.evidence_mode, a.evidence_mode_reason, a.evidence_review_state,
               i.id AS industry_id, i.name_ko, i.ksic_code
        FROM market_sizing_analysis a JOIN md_industry i ON i.id = a.industry_id
        ORDER BY a.created_at DESC`,
@@ -264,7 +265,7 @@ export async function POST(request: Request) {
   };
   const existing = db
     .query(
-      "SELECT id, market_geography, status FROM market_sizing_analysis WHERE industry_id = ? AND status = 'in_progress'",
+      "SELECT id, market_geography, status FROM market_sizing_analysis WHERE industry_id = ? AND status IN ('in_progress', 'evidence_review_required')",
     )
     .get(industry.id) as { id: string; market_geography: string | null; status: string } | null;
   if (existing) return reuseOrMismatch(existing, { status: "in_progress" });
@@ -290,6 +291,7 @@ export async function POST(request: Request) {
     queueRoot !== null &&
     (queueRoot.rootStatus === "in_progress" ||
       queueRoot.rootStatus === "pending" ||
+      queueRoot.rootStatus === "evidence_review_required" ||
       (queueRoot.rootStatus === "completed" && queueRoot.rootRerunInProgress === 1));
   const groupBusy =
     queueRoot !== null &&
@@ -297,7 +299,7 @@ export async function POST(request: Request) {
       .query(
         `SELECT 1 AS busy FROM market_sizing_analysis
           WHERE after_analysis_id = ?
-            AND (status IN ('pending','in_progress') OR (status = 'completed' AND rerun_in_progress = 1))
+            AND (status IN ('pending','in_progress','evidence_review_required') OR (status = 'completed' AND rerun_in_progress = 1))
           LIMIT 1`,
       )
       .get(queueRoot.rootId) !== null;
@@ -306,8 +308,8 @@ export async function POST(request: Request) {
   if (ksicErr) return ksicErr;
   const analysisId = ulid();
   db.run(
-    `INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, after_analysis_id, linked_relation, market_geography, output_locale)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO market_sizing_analysis (id, industry_id, status, current_step, methodology_version, created_by, created_at, after_analysis_id, linked_relation, market_geography, output_locale, evidence_mode)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       analysisId,
       industry.id,
@@ -320,6 +322,7 @@ export async function POST(request: Request) {
       linkedRelation,
       geography.value,
       outputLocale,
+      "standard",
     ],
   );
   appendAudit(db, {

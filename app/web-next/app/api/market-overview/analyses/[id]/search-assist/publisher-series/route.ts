@@ -11,6 +11,7 @@ import {
   recordPublisherEvidenceRun,
 } from "../../../../../../../lib/s1-publisher-evidence-store.ts";
 import { runSearchAssist } from "../../../../../../../lib/s1-search-assist.ts";
+import { getEvidenceReview } from "../../../../../../../lib/s1-evidence-review-store.ts";
 
 const inputSchema = z.strictObject({ url: z.string().min(1).max(2000) });
 type Context = { params: Promise<{ id: string }> };
@@ -27,7 +28,12 @@ export async function GET(request: Request, { params }: Context) {
   if (runId === null) return ok({ runs: listPublisherEvidenceRuns(db, id) });
   const run = getPublisherEvidenceRun(db, id, runId);
   if (!run) return notFound("Publisher evidence run not found.");
-  return ok({ run, drafts: listPublisherEvidenceDrafts(db, run.id) });
+  const review = getEvidenceReview(db, id);
+  return ok({
+    run,
+    drafts: listPublisherEvidenceDrafts(db, run.id),
+    evidence_review: review && (review.run_id === run.id || review.run_id === null) ? review : null,
+  });
 }
 
 export async function POST(request: Request, { params }: Context) {

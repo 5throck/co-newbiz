@@ -32,12 +32,13 @@ For project identity and standards start at
 
 ## Highlights by Topic
 
-- **S1 default evidence acquisition (proposed 2026-12-17)** — proposed design and [ADR-0235](adr/0235-s1-default-evidence-acquisition.md) (implementation pending):
+- **S1 default evidence acquisition (implemented 2026-12-17)** — design and [ADR-0235](adr/0235-s1-default-evidence-acquisition.md):
   [`designs/2026-12-17-s1-default-evidence-acquisition-design.md`](designs/2026-12-17-s1-default-evidence-acquisition-design.md)
   makes the OT Security v20-grade evidence workflow the default for new S1 analyses and reruns (publisher-series acquisition,
   supporting-source candidates, external-forecast comparability, sourced regional model draft, consolidated human review),
   records evidence tiers (`standard`/`limited`/`manual_curated`/`legacy_unknown`), preserves prior evidence on rerun without silent
-  legacy-default downgrade, and adds generalized/domestic adapters, budgets, failure classification, audit, locale and fixture coverage.
+  legacy-default downgrade, and adds generalized/domestic adapters (TC8139 + second global publisher + Korean domestic path),
+  budgets, failure classification, audit, locale and offline fixture coverage (migration 0229; OT v20 and drone v17 remain immutable).
 
 - **S8 working capital, profit tax and review automation toolkit (2026-12-17)** — designs **implemented (2026-12-17)** —
   [`designs/2026-12-17-s8-working-capital-cash-flows-design.md`](designs/2026-12-17-s8-working-capital-cash-flows-design.md)

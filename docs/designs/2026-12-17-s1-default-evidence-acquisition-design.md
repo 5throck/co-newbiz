@@ -1,6 +1,6 @@
 ---
 title: "S1 default evidence acquisition — publisher-series, supporting sources and evidence-preserving rerun as the default for analysis and rerun"
-status: proposed
+status: implemented
 spec: 2026-12-17-s1-default-evidence-acquisition-design
 date: 2026-12-17
 last_updated: 2026-12-17
@@ -12,7 +12,7 @@ related: docs/adr/0235-s1-default-evidence-acquisition.md, docs/adr/0217-s1-sing
 
 # S1 default evidence acquisition
 
-- **Status**: proposed (2026-12-17). Direction requested by the user; this document is the design record and makes no application, migration or database change by itself. Implementation phases and open decisions are in §12–§13.
+- **Status**: implemented (2026-12-17). Direction requested by the user; this document is the design record. Implemented in the same change: migration 0229, the generalized publisher adapter registry, default standard evidence orchestration/review/publish, evidence-preserving rerun, evidence tiers/legacy reads, structured external-forecast comparability, staged supporting-source candidates, domestic/global adapter separation, failure classification/audit and offline fixtures. Open policy questions in §12 remain recorded for later governance review where not settled by code defaults.
 - **Problem**: S1's default new-analysis and rerun path can complete with a thin source set while an analyst-curated seeded analysis contains substantially richer external evidence. The difference is the workflow path, not a pipeline bug.
 
 ## 1. Evidence from the live database (2026-12-17)

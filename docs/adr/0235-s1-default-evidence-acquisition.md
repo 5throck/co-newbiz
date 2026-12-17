@@ -1,6 +1,6 @@
 # ADR-0235: Make evidence-based S1 analysis and rerun the default
 
-**Status**: Proposed — draft prepared 2026-12-17 in response to the owner's request to change the default S1 analysis/rerun workflow toward the OT Security v20 example; implementation pending and open decisions are in the design record §12
+**Status**: Accepted — implemented 2026-12-17 (migration 0229, pipeline/rerun/seed/review routes, publisher adapters, UI/locale and offline tests). Open policy questions remain recorded in the design record §12
 **Date**: 2026-12-17
 **Deciders**: Project owner (direction requested 2026-12-17); drafted by platform-lead with market-intelligence-agent; AI review alone cannot accept
 **Design of record**: `docs/designs/2026-12-17-s1-default-evidence-acquisition-design.md`
@@ -39,4 +39,4 @@ The existing building blocks — publisher-series evidence acquisition and revie
 
 ## Verification
 
-Implementation acceptance must cover the tests and canary fixtures listed in the design record §10–§14: default orchestration and pause-at-review, human digest-bound approval/rejection, tier derivation and legacy reads, publisher/supporting/forecast comparability fixtures, evidence-preserving rerun and protected failures, quota failure classification, queue/stale recovery around the review state, domestic/global separation, ko/en locale parity, audit redaction, and immutable OT/drone stored versions. No code or migration is included in this ADR draft.
+Implementation acceptance covers default orchestration and pause-at-review, human digest-bound approval/rejection, tier derivation and legacy reads, publisher/supporting/forecast comparability fixtures, evidence-preserving rerun and protected failures, quota failure classification, queue/stale recovery around the review state, domestic/global separation, ko/en locale parity, audit redaction, and immutable OT/drone stored versions. Implemented verification lives in `tests/unit/s1-default-evidence-acquisition.test.ts`, `tests/unit/s1-evidence-review-route.test.ts` and the existing S1 regression suites; no stored version is rewritten or backfilled.

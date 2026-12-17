@@ -5215,7 +5215,12 @@
       "tranche_exists": "같은 번호의 트랜치가 이미 있습니다 — 수정하거나 먼저 폐기하세요.",
       "release_pending": "집행 요청이 대기 중인 트랜치는 수정할 수 없습니다 — 먼저 유보(withheld)로 요청을 정리하세요.",
       "invalid_cost": "비용 또는 기간이 올바르지 않습니다.",
-      "stale_requires_rejudge": "S3 내용이 바뀐 행은 재판정(저장) 후에 확정할 수 있습니다."
+      "stale_requires_rejudge": "S3 내용이 바뀐 행은 재판정(저장) 후에 확정할 수 있습니다.",
+      "base_matrix_unavailable": "첫 버전 검토에 필요한 기준 매트릭스가 없습니다. 재분석하세요.",
+      "invalid_evidence_mode": "근거 확보 방식은 standard 또는 lightweight여야 합니다.",
+      "invalid_evidence_mode_reason": "간이 재분석 사유는 500자 이하여야 하며 제어 문자를 포함할 수 없습니다.",
+      "lightweight_reason_required": "간이 재분석에는 비어 있지 않은 사유가 필요합니다.",
+      "geography_mismatch": "이 발행사 어댑터는 분석의 시장 범위와 맞지 않습니다."
     },
     "notFound": {
       "title": "페이지를 찾을 수 없습니다",
@@ -5538,7 +5543,9 @@
         "propagationNeededTitle": "가치사슬로 연결된 산업이 보정·재분석되어 이 산업이 참고하는 근거가 바뀌었습니다. 원점 산업과 앞뒤 값은 리포트의 전파 패널에서 확인한 뒤 재분석으로 반영하세요.",
         "propagationNeededTitleNumbers": "{origin} 보정(깊이 {depth}) — 앵커 {anchorFrom} → {anchorTo}B, CAGR {cagrFrom} → {cagrTo}%",
         "propagationReference": "연계 산업 변경 — 참고",
-        "propagationReferenceTitle": "공급자 방향 연결입니다 — 이 산업의 수치로 흐르는 값이 없어 표시만 합니다."
+        "propagationReferenceTitle": "공급자 방향 연결입니다 — 이 산업의 수치로 흐르는 값이 없어 표시만 합니다.",
+        "evidenceReviewRequiredChip": "근거 검토 필요",
+        "evidenceReviewRequiredChipTitle": "수집한 근거가 사람의 검토를 기다리고 있습니다. 리포트에서 초안을 검토하세요."
       },
       "linkCandidatesModal": {
         "aiRecommendationHypothesisNotYet": "AI 1차 추천 — 검증 전 가설입니다.",
@@ -5578,7 +5585,17 @@
         "substituteThreatCandidates": "대체 위협 후보",
         "substituteThreatsReviewNeededLinkage": "대체 위협 (검토 필요) — 6축 연관성 분석 영역",
         "unregistered": "미등록 — 자동 등록",
-        "upTo5ItemsCan": " 대기 큐는 최대 5건까지 선택할 수 있습니다."
+        "upTo5ItemsCan": " 대기 큐는 최대 5건까지 선택할 수 있습니다.",
+        "evidenceMode": {
+          "legend": "근거 확보 방식",
+          "standard": "표준 근거 (기본)",
+          "standardHint": "이전 발행사 근거와 모형을 재사용·갱신하고 사람의 근거 검토를 거칩니다.",
+          "lightweight": "간이 재분석 (제한 근거로 표시)",
+          "lightweightHint": "발행사 근거 갱신을 생략합니다. 사유가 필요하며 새 버전은 제한 근거로 표시됩니다.",
+          "reasonLabel": "간이 재분석 사유",
+          "reasonPlaceholder": "왜 표준 근거 확보를 생략하는지 적으세요.",
+          "reasonRequired": "간이 재분석에는 사유가 필요합니다."
+        }
       },
       "linkToDealModal": {
         "eGDescribeInOne": "예: 이 S1 시장 분석의 수요가 어느 검토 안건과 어떻게 연결되는지 한 줄로 적어 주세요",
@@ -6160,7 +6177,8 @@
         "p1MoAgo": "{p1}개월 전",
         "p1YrAgo": "{p1}년 전",
         "scopeChangeReasonRequired": "시장 범위를 변경하려면 사유를 입력해야 합니다.",
-        "today": "오늘"
+        "today": "오늘",
+        "evidenceModeReasonRequired": "간이 재분석에는 사유가 필요합니다."
       },
       "useMarketList": {
         "deleteIndustryP1": "산업 \"{p1}\" 삭제",
@@ -6227,7 +6245,7 @@
       },
       "publisherSeries": {
         "title": "발행사 근거 탐색 파일럿",
-        "pilot": "MarketsandMarkets TC8139의 공개 페이지를 확인합니다. 미리보기는 참조를 설정하거나 분석 버전을 게시하지 않습니다.",
+        "pilot": "지원되는 공개 발행사 보고서 계열(범용 발행사 어댑터 포함)과 같은 판의 연결 페이지를 확인합니다. 미리보기는 참조를 설정하거나 분석 버전을 게시하지 않습니다.",
         "url": "보고서 또는 권역·국가 페이지 URL",
         "inspect": "보고서 계열 확인",
         "running": "보고서 계열 확인 중…",
@@ -6271,10 +6289,102 @@
         "level": {
           "world": "세계",
           "region": "권역",
-          "country": "국가"
+          "country": "국가",
+          "domestic": "국내"
         },
         "reconciliationTitle": "합계 검증",
-        "reconciliationSummary": "세계 {year}년 전망 {worldForecast}십억 달러 · 기준연도 {worldBase} · 권역 합계 {regionForecast} · 세그먼트 합계 {segmentForecast}"
+        "reconciliationSummary": "세계 {year}년 전망 {worldForecast}십억 달러 · 기준연도 {worldBase} · 권역 합계 {regionForecast} · 세그먼트 합계 {segmentForecast}",
+        "tier": {
+          "standard": "표준 근거",
+          "limited": "제한 근거",
+          "manual_curated": "수동 큐레이션",
+          "legacy_unknown": "레거시 / 근거 등급 미기록"
+        },
+        "evidence": {
+          "legacyNotice": "이 버전은 근거 등급 메타데이터 이전에 저장되었습니다. 저장된 값은 변경되지 않으며, 표준 근거로 다시 분석할 수 있습니다.",
+          "limitedNotice": "이 버전은 표준 근거 기준을 충족하지 못했습니다. 누락된 조치를 확인하세요.",
+          "standardRerun": "표준 근거로 재분석",
+          "pendingReview": "사람의 통합 근거 검토가 대기 중입니다. 초안 다이제스트를 승인하거나 반려하세요.",
+          "missingActionsTitle": "필요한 조치",
+          "reasonsTitle": "근거 한계와 사유",
+          "coverageTitle": "발행사 근거 범위",
+          "coverageSummary": "{publisher} · {edition} · 페이지 {pages}개 · 상충 검토 {conflicts}건",
+          "comparabilityTitle": "외부 전망 비교 가능성",
+          "comparabilityStatus": {
+            "comparable": "비교 가능",
+            "partially_comparable": "부분 비교 가능 — 확인 필요 항목이 있습니다",
+            "not_comparable": "비교 불가 — 범위·단위·기간을 먼저 확인하세요",
+            "unavailable": "기록된 외부 전망 없음"
+          },
+          "sizeGap": "규모 격차 {gap}%",
+          "cagrGap": "CAGR 격차 {gap}%p",
+          "comparabilityCheck": {
+            "geography": "시장 범위",
+            "scope": "시장 정의",
+            "unit": "단위",
+            "period": "기준·전망 연도"
+          },
+          "comparabilityCheckState": {
+            "yes": "일치",
+            "no": "불일치",
+            "unknown": "미확인"
+          },
+          "conflict": {
+            "external_forecast_size_gap": "외부 전망 규모 격차 {gap}% — 비교 전에 범위와 기간을 검토하세요.",
+            "external_forecast_cagr_gap": "외부 전망 CAGR 격차 {gap}%p — 비교 전에 범위와 기간을 검토하세요."
+          },
+          "candidatesTitle": "보조 출처 후보 (승인 전 미기록)",
+          "acceptCandidate": "보조 출처로 기록",
+          "acceptedCandidate": "보조 출처로 기록됨",
+          "candidateOrigin": {
+            "publisher_evidence": "발행사 근거",
+            "external_reference": "외부 참조"
+          }
+        },
+        "missingActions": {
+          "acquire_publisher_series": "같은 판의 발행사 보고서 계열 근거를 확보하세요.",
+          "refresh_publisher_evidence": "제한되었거나 한도에 걸린 발행사 페이지를 다시 확인하세요.",
+          "resolve_evidence_conflicts": "상충하는 발행사 수치를 검토하고 처리하세요.",
+          "build_sourced_model": "근거 기반 권역 모형 초안을 작성하세요.",
+          "accept_or_review_supporting_source": "보조 출처 후보를 검토해 기록하거나 후보 없음 검토를 남기세요.",
+          "record_comparability_review": "외부 전망 비교 가능성 검토를 기록하세요.",
+          "complete_human_evidence_review": "사람이 정확한 초안 다이제스트를 승인 또는 반려하세요.",
+          "restore_provider_quota": "LLM 제공사 크레딧·할당량을 복구한 뒤 다시 실행하세요."
+        },
+        "reasons": {
+          "lightweight_requested": "간이 재분석을 명시적으로 요청했습니다.",
+          "no_publisher_series": "같은 판의 발행사 보고서 계열 근거를 찾지 못했습니다.",
+          "publisher_series_geography_mismatch": "발행사 어댑터가 이 분석의 시장 범위와 맞지 않습니다.",
+          "publisher_pages_restricted": "일부 발행사 페이지가 접근 제한되었습니다.",
+          "publisher_evidence_unavailable": "일부 발행사 페이지에 접근할 수 없었습니다.",
+          "publisher_pages_limited": "일부 발행사 페이지에 공개 수치가 없거나 동일 보고서 여부를 확인하지 못했습니다.",
+          "budget_exhausted": "조회 페이지·시간 한도에 도달했습니다.",
+          "no_publisher_observations": "발행사 근거에서 관측값을 확인하지 못했습니다.",
+          "no_sourced_model_input": "근거 기반 권역 모형 초안을 만들 수 있는 관측값이 부족합니다.",
+          "sourced_model_missing": "근거 기반 권역 모형이 없습니다.",
+          "supporting_sources_none": "독립 보조 출처가 기록되지 않았습니다.",
+          "comparability_missing": "외부 전망 비교 가능성 검토가 기록되지 않았습니다.",
+          "evidence_review_required": "상충하는 근거 수치를 검토해야 합니다.",
+          "provider_quota_exhausted": "LLM 제공사 크레딧·할당량이 소진되었습니다. 이전 버전은 유지됩니다.",
+          "provider_rate_limited": "LLM 제공사 요청 한도에 걸렸습니다.",
+          "provider_config_error": "LLM 제공사 설정이 없거나 잘못되었습니다.",
+          "publisher_restricted": "발행사 페이지가 접근 제한되었습니다.",
+          "extraction_parse_failure": "발행사 근거를 해석하지 못했습니다.",
+          "schema_conflict_rejected": "근거 형식이나 상충 검증에 실패했습니다.",
+          "unsupported_geography_scope": "이 시장 범위에서는 지원되지 않는 경로입니다.",
+          "human_rejected": "사람이 근거 초안을 반려했습니다.",
+          "legacy_version_without_evidence_metadata": "근거 등급 메타데이터가 없는 이전 버전입니다.",
+          "initial_base_requires_seed": "첫 버전은 기본 매트릭스를 기준으로 게시해야 합니다.",
+          "no_external_forecast": "기록된 외부 전망이 없습니다.",
+          "geography_missing": "외부 전망의 시장 범위가 기록되지 않았습니다.",
+          "geography_mismatch": "분석 시장 범위와 외부 전망 시장 범위가 다릅니다.",
+          "scope_unconfirmed": "시장 정의가 확인되지 않았습니다.",
+          "scope_differs_or_unconfirmed": "시장 정의가 다르거나 확인되지 않았습니다.",
+          "unit_mismatch": "단위가 다릅니다.",
+          "target_year_missing": "전망 연도가 기록되지 않았습니다.",
+          "target_year_mismatch": "전망 연도가 다릅니다.",
+          "base_year_mismatch": "기준 연도가 다릅니다."
+        }
       },
       "searchAssist": {
         "title": "출처 직접 찾기 · 보조 검색",
