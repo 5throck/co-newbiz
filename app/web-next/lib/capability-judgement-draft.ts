@@ -35,6 +35,12 @@ import { chunk, FAILURE_LABEL, runJsonBatches, type FailureCategory, type LlmCal
 import { renderPrompt } from "./prompts.ts";
 import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
 import { stageText } from "./stage-prose.ts";
+import { catalogText } from "./localization/prose.ts";
+import aliases from "./capability-judgement-aliases.json";
+
+function cj(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale ?? "ko", `components.capabilityJudgementDraft.${suffix}`, params);
+}
 
 export const JUDGEMENT_BATCH_ROWS = 4;
 export const RATIONALE_CAP = 600;
@@ -85,16 +91,14 @@ function parseGrade(v: unknown): AttainabilityGrade | null {
     .trim()
     .toLowerCase();
   if ((GRADES as string[]).includes(t)) return t as AttainabilityGrade;
-  return ({ 높음: "high", 중간: "medium", 낮음: "low" } as Record<string, AttainabilityGrade>)[t] ?? null;
+  return (aliases.gradeMap as Record<string, AttainabilityGrade>)[t] ?? null;
 }
 
 const CATEGORY_BY_LABEL: Record<string, JudgementCategory> = {
   labor: "labor",
   opex: "opex",
   capex: "capex",
-  인건비: "labor",
-  운영비: "opex",
-  설비투자: "capex",
+  ...(aliases.categoryMap as Record<string, JudgementCategory>),
 };
 
 function parseCategory(v: unknown): JudgementCategory | null {
@@ -116,79 +120,83 @@ function parseNumber(v: unknown): number | null {
  * are non-negative numbers within sane bounds; high/low grades need a rationale (else the grade is dropped and the
  * row stays unjudged for that field, with a reason). One bad item never affects another.
  */
-export function normalizeJudgementProposal(raw: unknown): NormalizedProposal {
+export function normalizeJudgementProposal(raw: unknown, locale = "ko"): NormalizedProposal {
   const unfilled: NormalizedProposal["unfilled"] = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { proposal: null, unfilled };
   const r = raw as Record<string, unknown>;
-  const b = pick(r, "basis", "근거");
+  const b = pick(r, "basis", aliases.basis);
   const basisObj = (b && typeof b === "object" && !Array.isArray(b) ? b : {}) as Record<string, unknown>;
   const basisStr = typeof b === "string" ? text(b, BASIS_CAP) : "";
   const basisOf = (key: string, ...alts: string[]) =>
     text(pick(basisObj, key, ...alts) ?? pick(r, `${key}Basis`, `${key}_basis`), BASIS_CAP) || basisStr;
   const rawUnfilled = (
-    pick(r, "unfilled", "미작성") && typeof r.unfilled === "object" && !Array.isArray(r.unfilled) ? r.unfilled : {}
+    pick(r, "unfilled", aliases.unfilled) && typeof r.unfilled === "object" && !Array.isArray(r.unfilled)
+      ? r.unfilled
+      : {}
   ) as Record<string, unknown>;
   const why = (f: JudgementField, fallback: string): string =>
     text(rawUnfilled[f] ?? rawUnfilled[JUDGEMENT_FIELD_LABEL[f]], 120) || fallback;
 
-  let resolution = parseResolution(pick(r, "resolution", "해소 방식", "해소방식"));
-  const resBasis = basisOf("resolution", "해소 방식");
-  if (pick(r, "resolution", "해소 방식", "해소방식") !== undefined && !resolution)
-    unfilled.resolution = "해소 방식 값이 올바르지 않음";
+  let resolution = parseResolution(pick(r, "resolution", ...aliases.resolution));
+  const resBasis = basisOf("resolution", ...aliases.resolution);
+  if (pick(r, "resolution", ...aliases.resolution) !== undefined && !resolution)
+    unfilled.resolution = cj(locale, "unfilled.resolutionInvalid");
   if (resolution && !resBasis) {
     resolution = null;
-    unfilled.resolution = "해소 방식의 근거가 없음";
+    unfilled.resolution = cj(locale, "unfilled.resolutionNoBasis");
   }
 
-  let expectedLevel = multiline(pick(r, "expectedLevel", "expected_level", "기대 수준", "기대수준"), NARRATIVE_CAP);
-  const expBasis = basisOf("expectedLevel", "expected_level", "기대 수준");
+  let expectedLevel = multiline(pick(r, "expectedLevel", "expected_level", ...aliases.expectedLevel), NARRATIVE_CAP);
+  const expBasis = basisOf("expectedLevel", "expected_level", ...aliases.expectedLevel);
   if (expectedLevel && !expBasis) {
     expectedLevel = "";
-    unfilled.expectedLevel = "기대 수준의 근거가 없음";
+    unfilled.expectedLevel = cj(locale, "unfilled.expectedLevelNoBasis");
   }
 
   let cost: number | null = null;
-  const costRaw = pick(r, "costKrwM", "cost_krw_m", "closingCostKrwM", "cost", "비용");
-  const costBasis = basisOf("cost", "비용");
-  const estimate = text(pick(basisObj, "estimate", "추정", "assumption", "가정") ?? pick(r, "estimate"), BASIS_CAP);
+  const costRaw = pick(r, "costKrwM", "cost_krw_m", "closingCostKrwM", "cost", ...aliases.cost);
+  const costBasis = basisOf("cost", ...aliases.cost);
+  const estimate = text(
+    pick(basisObj, "estimate", ...aliases.estimate, "assumption") ?? pick(r, "estimate"),
+    BASIS_CAP,
+  );
   if (costRaw !== undefined) {
     const n = parseNumber(costRaw);
-    if (n === null || n < 0 || n > COST_MAX_KRW_M) unfilled.cost = "비용 값이 허용 범위를 벗어남";
-    else if (!costBasis || !estimate) unfilled.cost = "비용 추정의 근거·가정이 없음";
+    if (n === null || n < 0 || n > COST_MAX_KRW_M) unfilled.cost = cj(locale, "unfilled.costOutOfRange");
+    else if (!costBasis || !estimate) unfilled.cost = cj(locale, "unfilled.costNoBasis");
     else cost = Math.round(n);
   }
   let months: number | null = null;
-  const monthsRaw = pick(r, "monthsToAttain", "months_to_attain", "months", "기간");
-  const monthsBasis = basisOf("months", "기간");
+  const monthsRaw = pick(r, "monthsToAttain", "months_to_attain", "months", ...aliases.months);
+  const monthsBasis = basisOf("months", ...aliases.months);
   if (monthsRaw !== undefined) {
     const n = parseNumber(monthsRaw);
-    if (n === null || n < 0 || n > MONTHS_MAX) unfilled.months = "기간 값이 허용 범위를 벗어남";
-    else if (!monthsBasis || !estimate) unfilled.months = "기간 추정의 근거·가정이 없음";
+    if (n === null || n < 0 || n > MONTHS_MAX) unfilled.months = cj(locale, "unfilled.monthsOutOfRange");
+    else if (!monthsBasis || !estimate) unfilled.months = cj(locale, "unfilled.monthsNoBasis");
     else months = Math.round(n * 10) / 10;
   }
 
   let category: JudgementCategory | null = null;
-  const categoryRaw = pick(r, "category", "분류");
-  const categoryBasis = basisOf("category", "분류");
+  const categoryRaw = pick(r, "category", ...aliases.category);
+  const categoryBasis = basisOf("category", ...aliases.category);
   if (categoryRaw !== undefined) {
     const c = parseCategory(categoryRaw);
-    if (!c) unfilled.category = "분류 값이 올바르지 않음 (labor|opex|capex 또는 인건비|운영비|설비투자)";
-    else if (!categoryBasis) unfilled.category = "분류의 근거가 없음";
+    if (!c) unfilled.category = cj(locale, "unfilled.categoryInvalid");
+    else if (!categoryBasis) unfilled.category = cj(locale, "unfilled.categoryNoBasis");
     else category = c;
   }
 
-  const rationale = multiline(pick(r, "rationale", "근거·증빙", "근거증빙", "증빙"), RATIONALE_CAP);
-  let grade = parseGrade(pick(r, "grade", "달성 가능성", "달성가능성"));
-  const gradeBasis = basisOf("grade", "달성 가능성");
-  if (pick(r, "grade", "달성 가능성", "달성가능성") !== undefined && !grade)
-    unfilled.grade = "달성 가능성 값이 올바르지 않음";
+  const rationale = multiline(pick(r, "rationale", ...aliases.rationale), RATIONALE_CAP);
+  let grade = parseGrade(pick(r, "grade", ...aliases.grade));
+  const gradeBasis = basisOf("grade", ...aliases.grade);
+  if (pick(r, "grade", ...aliases.grade) !== undefined && !grade) unfilled.grade = cj(locale, "unfilled.gradeInvalid");
   if (grade && !gradeBasis && !rationale) {
     grade = null;
-    unfilled.grade = "달성 가능성의 근거가 없음";
+    unfilled.grade = cj(locale, "unfilled.gradeNoBasis");
   }
   if ((grade === "high" || grade === "low") && !rationale) {
     grade = null;
-    unfilled.grade = "높음·낮음은 근거·증빙이 필요해 미판정으로 둠";
+    unfilled.grade = cj(locale, "unfilled.gradeNeedsRationale");
   }
 
   for (const f of ["resolution", "expectedLevel", "cost", "months", "grade", "category"] as const) {
@@ -204,7 +212,7 @@ export function normalizeJudgementProposal(raw: unknown): NormalizedProposal {
               : f === "grade"
                 ? grade
                 : category;
-    if (v === null || v === "") unfilled[f] = unfilled[f] ?? why(f, "근거 부족");
+    if (v === null || v === "") unfilled[f] = unfilled[f] ?? why(f, cj(locale, "unfilled.fallback"));
   }
 
   const conf = String(r.confidence ?? "").toLowerCase();
@@ -601,7 +609,7 @@ export async function runJudgementDraft(opts: {
       unfilled[t.id] = stageText(outputLocale, "s5", "judgement.note.missing_row");
       continue;
     }
-    const norm = normalizeJudgementProposal(raw);
+    const norm = normalizeJudgementProposal(raw, outputLocale);
     const stripped = norm.proposal ? emptyOnly(t, norm.proposal) : { proposal: null, kept: [] as JudgementField[] };
     counts.kept += stripped.kept.length;
     const reasons: string[] = [];
@@ -622,7 +630,7 @@ export async function runJudgementDraft(opts: {
   const top = [...reasonCount.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
-    .map(([w, n]) => `${w}(${n}칸)`);
+    .map(([w, n]) => cj(outputLocale, "note.countFormat", { word: w, count: n }));
   return { drafts, unfilled, counts, source: "llm", note: judgementNote(counts, top, labels, [], outputLocale) };
 }
 

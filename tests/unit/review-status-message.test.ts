@@ -27,7 +27,7 @@ describe("ai2ndStatusMessage", () => {
 describe("ReviewBuckets source", () => {
   const src = readFileSync(new URL("../../app/web-next/components/ReviewBuckets.tsx", import.meta.url), "utf8");
   test("uses the shared helper and the renamed dev details label", () => {
-    expect(src).toContain("setStatus(ai2ndStatusMessage(r.data.ai_2nd))");
+    expect(src).toContain("setStatus(ai2ndStatusMessage(r.data.ai_2nd, locale))");
     expect(src).not.toContain("사유가 아래에 표시됩니다");
     // PR3 (design 2026-11-06): the label renders via the catalog key (ko "원문 기록 (추적·대조용)" lives in locales/*/json; reworded 2026-11-11 per design §9.6).
     expect(src).toContain('<summary>{tr("review.dev.summary")}</summary>');

@@ -12,6 +12,8 @@ import { authenticate, requireBusinessActor } from "../../../../../../../lib/aut
 import { isLocale } from "../../../../../../../i18n/config.ts";
 import { defaultCompareLocales, executeDryRun } from "../../../../../../../lib/dry-run.ts";
 import { badRequest, notFound, ok, unprocessable } from "../../../../../../../lib/envelope.ts";
+import { catalogText } from "../../../../../../../lib/localization/prose.ts";
+import { resolveRequestLocale } from "../../../../../../../lib/request-locale.ts";
 import { route } from "../../../../../../../lib/route.ts";
 
 export const POST = route(async (request: Request, ctx: { params: Promise<{ sessionId: string }> }) => {
@@ -73,6 +75,6 @@ export const POST = route(async (request: Request, ctx: { params: Promise<{ sess
     now: new Date().toISOString(),
   });
   return ok(r.result, 200, {
-    note: "드라이런 호출은 런 장부에 is_dry_run 플래그로 기록되며 운영 대시보드 기본 집계에서 제외됩니다.",
+    note: catalogText(await resolveRequestLocale(request, auth.auth), "components.dryRun.routes.executeNote"),
   });
 });

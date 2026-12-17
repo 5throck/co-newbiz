@@ -9,6 +9,7 @@
  * complete items of a truncated array, validate per item, split the work into small batches, retry a failed batch
  * once with a stricter "JSON only" reminder, and report the failure category honestly (never the raw response).
  */
+import { catalogText } from "./localization/prose.ts";
 import type { LlmMessage } from "./llm.ts";
 import { renderFragment } from "./prompts.ts";
 
@@ -183,11 +184,11 @@ export type LlmCall = (messages: LlmMessage[], maxTokens: number) => Promise<Llm
 
 export type FailureCategory = "truncated" | "invalid_json" | "empty" | "call_failed" | "timeout";
 export const FAILURE_LABEL: Record<FailureCategory, string> = {
-  truncated: "응답 잘림",
-  invalid_json: "형식 오류",
-  empty: "빈 응답",
-  call_failed: "호출 실패",
-  timeout: "시간 초과",
+  truncated: catalogText("ko", "components.llmJson.failure.truncated"),
+  invalid_json: catalogText("ko", "components.llmJson.failure.invalid_json"),
+  empty: catalogText("ko", "components.llmJson.failure.empty"),
+  call_failed: catalogText("ko", "components.llmJson.failure.call_failed"),
+  timeout: catalogText("ko", "components.llmJson.failure.timeout"),
 };
 
 export interface BatchResult<R> {

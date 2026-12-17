@@ -7,7 +7,6 @@
   "app/web-next/components/admin/console/ScheduleCronQuickPicker.tsx": 1,
   "app/web-next/components/admin/console/ScheduleSection.tsx": 1,
   "app/web-next/components/admin/SourceDomainsSection.tsx": 1,
-  "app/web-next/components/ReviewProvenance.tsx": 1,
   "app/web-next/components/TargetScopeEditor.tsx": 3,
   "app/web-next/lib/deal-period.ts": 2,
   "app/web-next/lib/format.ts": 1,

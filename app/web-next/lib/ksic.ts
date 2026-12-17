@@ -21,7 +21,7 @@ export function parseKsicInput(value: string | null | undefined): KsicParseResul
   const code = value?.trim() ?? "";
   if (!code) return { ok: true, code: null };
   if (!KSIC_CODE_RE.test(code)) {
-    return { ok: false, reason: "KSIC 코드는 2~6자리 숫자여야 합니다 (예: 28121)." };
+    return { ok: false, reason: "KSIC code must be 2-6 digits (for example 28121)." };
   }
   return { ok: true, code };
 }

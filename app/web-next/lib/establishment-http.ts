@@ -40,7 +40,7 @@ export function establishmentErrorResponse(
           meta: { as_of: new Date().toISOString() },
           error: {
             code: "dependent_step_done",
-            message: "완료확인(5단계)이 완료 상태입니다. 함께 재개하려면 cascade_step5를 지정하세요.",
+            message: "Completion check (step 5) is already done. Pass cascade_step5 to reopen it together.",
           },
         },
         { status: 409 },

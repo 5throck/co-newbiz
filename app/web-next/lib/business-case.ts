@@ -181,7 +181,7 @@ export function selectTarget(
     | undefined;
   if (target?.status !== "shortlisted") throw new Error(`target '${targetId}' is not on this project's Short List`);
   if (!rationale?.trim()) throw new Error("rationale is mandatory for a target selection record (ADR-0053)");
-  if (rationale.length > 4000) throw new Error("선정 근거는 4,000자 이내여야 합니다.");
+  if (rationale.length > 4000) throw new Error("Target selection rationale must be at most 4,000 characters.");
   const now = new Date().toISOString();
   const previousTargetId = selectedTargetId(projectId, db);
   db.transaction(() => {
@@ -549,23 +549,27 @@ export function adoptBusinessCase(
     | { id: string; target_id: string | null; archived_at: string | null; variant: "market_forward" | "historical" }
     | undefined;
   if (!model) throw new NotFoundError(`business case '${modelId}' not found for project '${projectId}'`);
-  if (model.archived_at) throw new Error("보관된 모델은 채택할 수 없습니다 (ADR-0158)");
+  if (model.archived_at) throw new Error("Archived models cannot be adopted (ADR-0158).");
   if (model.variant !== "market_forward") throw new HistoricalNotAdoptableError();
   const project = db.query("SELECT track, source_opportunity_id FROM md_project WHERE id = ?").get(projectId) as
     | { track: "greenfield" | "brownfield" | null; source_opportunity_id: string | null }
     | undefined;
   if (project?.track === "brownfield") {
     if (!model.target_id) {
-      throw new Error("레거시(대상 미귀속) 케이스는 채택할 수 없습니다 — 대상별 분석을 재생성하세요 (ADR-0143)");
+      throw new Error(
+        "A legacy case not tied to a target cannot be adopted — regenerate the per-target analysis (ADR-0143).",
+      );
     }
     const selection = latestTargetSelection(projectId);
-    if (!selection) throw new Error("대상 선정이 먼저 필요합니다 — 비교 분석 후 분석 대상을 선정하세요 (ADR-0143)");
-    if (selection.targetId !== model.target_id) throw new Error("선정된 대상의 케이스만 채택할 수 있습니다 (ADR-0143)");
+    if (!selection)
+      throw new Error("Target selection is required first — select an analysis target after comparison (ADR-0143).");
+    if (selection.targetId !== model.target_id)
+      throw new Error("Only a case for the selected target can be adopted (ADR-0143).");
     const sel = db
       .query("SELECT status FROM brownfield_target WHERE id = ? AND opportunity_id = ?")
       .get(model.target_id, project.source_opportunity_id ?? "") as { status: string } | undefined;
     if (sel?.status !== "shortlisted") {
-      throw new Error("선정된 대상이 Short List에서 제외되었습니다 — 대상을 재선정하세요 (ADR-0143)");
+      throw new Error("The selected target was removed from the Short List — select the target again (ADR-0143).");
     }
   }
   const now = new Date().toISOString();

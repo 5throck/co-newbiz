@@ -7,6 +7,7 @@
 import { cagrLegs, type CagrLeg, type CagrLegSeries } from "./cagr-legs.ts";
 import type { FinancialAnalysis, FinancialRatioRow } from "./company-financials.ts";
 import { formatPct, pctPoints } from "./format.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export interface SummaryCard {
   key: "revenue_cagr" | "operating_margin" | "debt_ratio" | "roe";
@@ -42,8 +43,8 @@ const signedPct = (v: number): string => pctPoints(v, { signed: true });
 /** 구간 CAGR 표기 — 부호를 드러낸다(구간 문장은 방향과 부호를 함께 말한다). */
 const signPct = (v: number): string => formatPct(v, { signed: true });
 
-/** 방향 단어 — 구간 문장이 어느 쪽으로 움직였는지 말할 때 쓴다. */
-const DIRECTION_WORD = { up: "상승", down: "하강", flat: "보합" } as const;
+const fc = (locale: string, suffix: string, params: Record<string, string | number> = {}): string =>
+  catalogText(locale, `components.financialCommentary.${suffix}`, params);
 
 /** 매출 계열을 추세 우선 구간 분할에 넘긴다 (design 2026-12-13-cagr-leg-segmentation). */
 function cagrLegsOf(series: Map<string, number>): CagrLegSeries {
@@ -51,25 +52,41 @@ function cagrLegsOf(series: Map<string, number>): CagrLegSeries {
 }
 
 /** 한 구간을 "2021→2023 연평균 +17.3% (상승)"으로 인쇄한다 — 연도는 항상 함께. */
-function legPhrase(leg: CagrLeg): string {
-  return `${leg.fromPeriod}→${leg.toPeriod} 연평균 ${leg.cagr === null ? "산출 불가" : signPct(leg.cagr)} (${DIRECTION_WORD[leg.direction]})`;
+function legPhrase(leg: CagrLeg, locale: string): string {
+  return fc(locale, "leg.phrase", {
+    from: leg.fromPeriod,
+    to: leg.toPeriod,
+    cagr: leg.cagr === null ? fc(locale, "leg.unavailable") : signPct(leg.cagr),
+    direction: fc(locale, `direction.${leg.direction}`),
+  });
 }
 
 /** 모든 구간을 "2021→2023 연평균 +17.3% 상승한 뒤 2023→2025 … 하락"으로 잇는다. */
-function legsClause(legs: CagrLeg[]): string {
-  return legs.map((leg) => legPhrase(leg)).join(", ");
+function legsClause(legs: CagrLeg[], locale: string): string {
+  return legs.map((leg) => legPhrase(leg, locale)).join(fc(locale, "split.legsSeparator"));
 }
 
 /** 전환점이 채택된 계열의 문장 — 변이점을 먼저 말하고 그 기준으로 구간을 인쇄한다. */
-function splitCagrSentence(subject: string, breakPeriod: string, legs: CagrLeg[]): string {
-  // biome-ignore format: keep the sentence on one line — i18n-lint counts Korean lines
-  return `${subject} 매출 — ${breakPeriod}년 변이점: ${legsClause(legs)}. 추세가 뚜렷하게 꺾여 단일 CAGR을 표시하지 않습니다 — 구간별 값을 보세요.`;
+function splitCagrSentence(subject: string, breakPeriod: string, legs: CagrLeg[], locale: string): string {
+  return fc(locale, "split.sentence", {
+    subject,
+    breakPeriod,
+    legs: legsClause(legs, locale),
+  });
 }
 
 /** 기울기 방향과 종점 CAGR의 부호가 다를 때 그 불일치를 숨기지 않는다(설계 §3.2). */
-function trendNumberMismatchSentence(subject: string, direction: "up" | "down", headline: number): string {
-  // biome-ignore format: keep the sentence on one line — i18n-lint counts Korean lines
-  return `${subject} 매출의 기울기는 ${DIRECTION_WORD[direction]} 추세이나 종점 기준 연평균 CAGR은 ${signPct(headline)}입니다 — 기간 중 ${direction === "down" ? "반등이 전체 값을 끌어올렸습니다" : "반락이 전체 값을 끌어내렸습니다"}.`;
+function trendNumberMismatchSentence(
+  subject: string,
+  direction: "up" | "down",
+  headline: number,
+  locale: string,
+): string {
+  return fc(locale, `mismatch.${direction}`, {
+    subject,
+    direction: fc(locale, `direction.${direction}`),
+    headline: signPct(headline),
+  });
 }
 
 function stdevOfGrowth(series: Map<string, number>): number | null {
@@ -117,6 +134,7 @@ function ratioTrend(
 export function buildFinancialCommentary(
   analysis: FinancialAnalysis,
   subjectRole: "target" | "baseline" = "target",
+  locale = "ko",
 ): FinancialCommentary {
   const out: FinancialCommentary = { summary: [], callouts: [], metrics: [] };
   const rev = seriesMap(analysis, "revenue");
@@ -125,7 +143,7 @@ export function buildFinancialCommentary(
   const revLegs = cagrLegsOf(rev);
   const revCagr = revLegs.headline;
   const revSplit = revLegs.status === "one_break";
-  const revSubject = subjectRole === "target" ? "대상 회사" : "분석 기준 회사";
+  const revSubject = fc(locale, `subject.${subjectRole}`);
   const lastLeg = revLegs.legs[revLegs.legs.length - 1];
   const trendDirection = revLegs.overallTrend?.direction ?? null;
   const mismatch =
@@ -147,81 +165,130 @@ export function buildFinancialCommentary(
 
   out.summary.push({
     key: "revenue_cagr",
-    // biome-ignore format: keep the label on one line — i18n-lint counts Korean lines
-    label: revSplit ? `매출액 구간별 CAGR (${revLegs.legs.length}구간)` : revCagr !== null ? `매출액 ${rev.size}년 CAGR` : "매출액 CAGR",
+    label: revSplit
+      ? fc(locale, "summary.revenue.labelSplit", { count: revLegs.legs.length })
+      : revCagr !== null
+        ? fc(locale, "summary.revenue.labelYears", { years: rev.size })
+        : fc(locale, "summary.revenue.label"),
     value: revSplit ? null : revCagr,
     format: "percent",
     trend: revSplit ? lastLeg.direction : revCagr === null ? null : revCagr > 0 ? "up" : revCagr < 0 ? "down" : "flat",
     trendText: revSplit
-      ? `${lastLeg.direction === "down" ? "▼" : "▲"} 최근 구간 ${lastLeg.fromPeriod}→${lastLeg.toPeriod} ${lastLeg.cagr === null ? "산출 불가" : signPct(lastLeg.cagr)}`
+      ? fc(locale, "summary.revenue.trendSplit", {
+          arrow: fc(locale, `arrow.${lastLeg.direction === "down" ? "down" : "up"}`),
+          from: lastLeg.fromPeriod,
+          to: lastLeg.toPeriod,
+          cagr: lastLeg.cagr === null ? fc(locale, "leg.unavailable") : signPct(lastLeg.cagr),
+        })
       : revGrowthLatest !== null && revCagr !== null
-        ? `${revGrowthLatest >= 0 ? "▲" : "▼"} 최근 연도 ${pct(revGrowthLatest)}`
+        ? fc(locale, "summary.revenue.trendLatest", {
+            arrow: fc(locale, revGrowthLatest >= 0 ? "arrow.up" : "arrow.down"),
+            pct: pct(revGrowthLatest),
+          })
         : null,
     say: revSplit
-      ? splitCagrSentence(revSubject, revLegs.breakPeriod ?? lastLeg.fromPeriod, revLegs.legs)
+      ? splitCagrSentence(revSubject, revLegs.breakPeriod ?? lastLeg.fromPeriod, revLegs.legs, locale)
       : revCagr === null
-        ? "매출 계열이 2년 미만이어서 CAGR을 계산할 수 없습니다 — DART 동기화를 확인하세요."
-        : // biome-ignore format: keep the sentence on one line — i18n-lint counts Korean lines
-          `${revSubject}의 매출이 연평균 ${pct(revCagr)} 수준으로 ${revCagr >= 0.1 ? "두 자릿수" : revCagr >= 0 ? "완만한" : "마이너스"} 성장 추세입니다.${mismatch && trendDirection !== null ? ` ${trendNumberMismatchSentence(revSubject, trendDirection, revCagr)}` : ""}`,
+        ? fc(locale, "summary.revenue.noCagr")
+        : `${fc(
+            locale,
+            revCagr >= 0.1
+              ? "summary.revenue.growthStrong"
+              : revCagr >= 0
+                ? "summary.revenue.growthModerate"
+                : "summary.revenue.growthNegative",
+            { subject: revSubject, pct: pct(revCagr) },
+          )}${mismatch && trendDirection !== null ? ` ${trendNumberMismatchSentence(revSubject, trendDirection, revCagr, locale)}` : ""}`,
   });
   out.summary.push({
     key: "operating_margin",
-    label: `영업이익률 (${lastYear ?? "최근"})`,
+    label: fc(locale, "summary.operatingMargin.label", { year: lastYear ?? fc(locale, "recent") }),
     value: opMargin,
     format: "percent",
     trend: opMarginDelta === null ? null : opMarginDelta > 0 ? "up" : opMarginDelta < 0 ? "down" : "flat",
     trendText:
-      opMarginDelta !== null ? `${opMarginDelta >= 0 ? "▲" : "▼"} 전년 대비 ${signedPct(opMarginDelta)}` : null,
+      opMarginDelta !== null
+        ? fc(locale, "summary.operatingMargin.trend", {
+            arrow: fc(locale, opMarginDelta >= 0 ? "arrow.up" : "arrow.down"),
+            delta: signedPct(opMarginDelta),
+          })
+        : null,
     say:
       opMargin === null
-        ? "매출액 또는 영업이익 계열이 없어 계산할 수 없습니다."
-        : // biome-ignore format: keep the branches on one line — i18n-lint counts Korean lines
-          opMargin >= 0.1 ? "업계 선두 수준의 수익성입니다." : opMargin >= 0.05 ? "수익성이 안정권에 있으나 업계 선두(10~12%) 대비 여지가 있습니다." : "수익성이 낮은 편입니다 — 원가·판관비 구조를 실사에서 확인하세요.",
+        ? fc(locale, "summary.operatingMargin.missing")
+        : fc(
+            locale,
+            opMargin >= 0.1
+              ? "summary.operatingMargin.high"
+              : opMargin >= 0.05
+                ? "summary.operatingMargin.mid"
+                : "summary.operatingMargin.low",
+          ),
   });
   out.summary.push({
     key: "debt_ratio",
-    label: `부채비율 (${lastYear ?? "최근"})`,
+    label: fc(locale, "summary.debtRatio.label", { year: lastYear ?? fc(locale, "recent") }),
     value: debtRatio,
     format: "ratio",
     trend: debtDelta === null ? null : debtDelta > 0 ? "up" : debtDelta < 0 ? "down" : "flat",
-    trendText: debtDelta !== null ? `${debtDelta >= 0 ? "▲" : "▼"} 전년 대비 ${pctPoints(debtDelta)}` : null,
+    trendText:
+      debtDelta !== null
+        ? fc(locale, "summary.debtRatio.trend", {
+            arrow: fc(locale, debtDelta >= 0 ? "arrow.up" : "arrow.down"),
+            delta: pctPoints(debtDelta),
+          })
+        : null,
     say:
       debtRatio === null
-        ? "부채·자본 총계가 없어 계산할 수 없습니다."
-        : // biome-ignore format: keep the branches on one line — i18n-lint counts Korean lines
-          debtRatio >= 1.5 ? "부채 의존도가 높습니다 — 인수 후 자본구조 개선 수단을 점검하세요." : debtRatio >= 1.0 ? "설비투자 등으로 타인자본 비중이 커진 상태입니다 — 추세와 상환 계획을 확인하세요." : "재무 건전성이 양호한 편입니다.",
+        ? fc(locale, "summary.debtRatio.missing")
+        : fc(
+            locale,
+            debtRatio >= 1.5
+              ? "summary.debtRatio.high"
+              : debtRatio >= 1.0
+                ? "summary.debtRatio.mid"
+                : "summary.debtRatio.low",
+          ),
   });
   out.summary.push({
     key: "roe",
-    label: `ROE (${lastYear ?? "최근"})`,
+    label: fc(locale, "summary.roe.label", { year: lastYear ?? fc(locale, "recent") }),
     value: roe,
     format: "percent",
     trend: roeDelta === null ? null : roeDelta > 0 ? "up" : roeDelta < 0 ? "down" : "flat",
-    trendText: roeDelta !== null ? `${roeDelta >= 0 ? "▲" : "▼"} 전년 대비 ${signedPct(roeDelta)}` : null,
+    trendText:
+      roeDelta !== null
+        ? fc(locale, "summary.roe.trend", {
+            arrow: fc(locale, roeDelta >= 0 ? "arrow.up" : "arrow.down"),
+            delta: signedPct(roeDelta),
+          })
+        : null,
     say:
       roe === null
-        ? "순이익 또는 자본 계열이 없어 계산할 수 없습니다."
-        : // biome-ignore format: keep the branches on one line — i18n-lint counts Korean lines
-          roe >= 0.1 ? "자본 대비 수익 창출력이 양호합니다." : "자본 대비 수익성은 보통 수준입니다 — 부채비율과 함께 해석이 필요합니다.",
+        ? fc(locale, "summary.roe.missing")
+        : fc(locale, roe >= 0.1 ? "summary.roe.high" : "summary.roe.mid"),
   });
 
   // Callouts — threshold rules, most severe first.
   if (debtRatio !== null && debtStreak === "up" && debtRatio >= 1.0) {
     out.callouts.push({
       tone: "warn",
-      text: `주의 — 부채비율이 ${debtStreak === "up" ? "연속 상승" : "상승"} 중(현재 ${pct(debtRatio)}). 유상증자·대출 상환 계획 등 인수 후 자본구조 개선 수단을 실사(S9)에서 확인하세요.`,
+      text: fc(locale, "callouts.debt", {
+        streak: fc(locale, debtStreak === "up" ? "callouts.debtStreak.consecutive" : "callouts.debtStreak.up"),
+        pct: pct(debtRatio),
+      }),
     });
   }
   if (opMargin !== null && opMarginDelta !== null && opMarginDelta > 0.005 && opMargin < 0.1) {
     out.callouts.push({
       tone: "info",
-      text: `참고 — 영업이익률이 전년 대비 ${signedPct(opMarginDelta)} 개선 중입니다. 원가율 안정화 여부를 후속 분기 실적으로 확인하세요.`,
+      text: fc(locale, "callouts.margin", { delta: signedPct(opMarginDelta) }),
     });
   }
   if (revCagr !== null && revCagr >= 0.1) {
     out.callouts.push({
       tone: "good",
-      text: "긍정 — 매출이 연평균 두 자릿수로 성장하고 있어 외형 성장 모멘텀이 유지되고 있습니다.",
+      text: fc(locale, "callouts.growth"),
     });
   }
 
@@ -229,40 +296,57 @@ export function buildFinancialCommentary(
   const revFirst = [...rev.entries()].sort(([a], [b]) => a.localeCompare(b));
   out.metrics.push({
     key: "growth",
-    name: "성장성",
-    sub: "매출액 연평균 증가율",
+    name: fc(locale, "metrics.growth.name"),
+    sub: fc(locale, "metrics.growth.sub"),
     say:
       rev.size >= 2 && revFirst.length >= 2
-        ? // biome-ignore format: keep the sentence on one line — i18n-lint counts Korean lines
-          `${rev.size}년간 매출이 ${revFirst[0][1].toFixed(0)}억원 → ${revFirst[revFirst.length - 1][1].toFixed(0)}억원${revSplit ? ` — ${revLegs.breakPeriod}년 변이점: ${legsClause(revLegs.legs)}.` : `으로 ${revCagr !== null ? `연평균 ${pct(revCagr)}` : "변화"} 추세입니다.`} 시장 성장률과의 격차는 사업성 분석의 성장률 근거로 사용됩니다.`
-        : "매출 계열이 2년 미만이라 추세 해설을 제공할 수 없습니다.",
+        ? revSplit
+          ? fc(locale, "metrics.growth.sayBreak", {
+              size: rev.size,
+              first: revFirst[0][1].toFixed(0),
+              last: revFirst[revFirst.length - 1][1].toFixed(0),
+              breakPeriod: revLegs.breakPeriod ?? "",
+              legs: legsClause(revLegs.legs, locale),
+            })
+          : fc(locale, "metrics.growth.sayTrend", {
+              size: rev.size,
+              first: revFirst[0][1].toFixed(0),
+              last: revFirst[revFirst.length - 1][1].toFixed(0),
+              cagrText:
+                revCagr !== null
+                  ? fc(locale, "metrics.growth.cagrText", { pct: pct(revCagr) })
+                  : fc(locale, "metrics.growth.changeText"),
+            })
+        : fc(locale, "metrics.growth.short"),
   });
+  const marginDeltaText = (delta: number | null) =>
+    delta !== null ? fc(locale, "delta.priorYear", { delta: signedPct(delta) }) : "";
   out.metrics.push({
     key: "profitability",
-    name: "수익성",
-    sub: "영업이익률 추이",
+    name: fc(locale, "metrics.profitability.name"),
+    sub: fc(locale, "metrics.profitability.sub"),
     say:
       opMargin !== null
-        ? `최근 영업이익률은 ${pct(opMargin)}${opMarginDelta !== null ? ` (전년 대비 ${signedPct(opMarginDelta)})` : ""}입니다. 매출 성장 대비 비용 관리 상태를 의미하며, 업계 선두 기업(10~12%) 대비 수준을 함께 보세요.`
-        : "영업이익 계열이 없어 해설을 제공할 수 없습니다.",
+        ? fc(locale, "metrics.profitability.say", { pct: pct(opMargin), delta: marginDeltaText(opMarginDelta) })
+        : fc(locale, "metrics.profitability.missing"),
   });
   out.metrics.push({
     key: "solvency",
-    name: "재무 건전성",
-    sub: "부채비율 = 부채총계 / 자본총계",
+    name: fc(locale, "metrics.solvency.name"),
+    sub: fc(locale, "metrics.solvency.sub"),
     say:
       debtRatio !== null
-        ? `부채비율은 현재 ${pct(debtRatio)}입니다. WACC 참조의 관측 D/E가 이 값(부채총계/자본총계)에서 계산되며, 목표 자본구조는 프로젝트 WACC 세션에서 사람이 확정합니다.`
-        : "부채·자본 계열이 없어 해설을 제공할 수 없습니다.",
+        ? fc(locale, "metrics.solvency.say", { pct: pct(debtRatio) })
+        : fc(locale, "metrics.solvency.missing"),
   });
   out.metrics.push({
     key: "excess_return",
-    name: "수익 잉여력",
-    sub: "ROE = 당기순이익 / 자본총계",
+    name: fc(locale, "metrics.excessReturn.name"),
+    sub: fc(locale, "metrics.excessReturn.sub"),
     say:
       roe !== null
-        ? `ROE는 ${pct(roe)}${roeDelta !== null ? ` (전년 대비 ${signedPct(roeDelta)})` : ""}입니다. 부채가 ROE를 떠받치는 왜곡이 없는지 부채비율과 함께 해석하세요.`
-        : "순이익 계열이 없어 해설을 제공할 수 없습니다.",
+        ? fc(locale, "metrics.excessReturn.say", { pct: pct(roe), delta: marginDeltaText(roeDelta) })
+        : fc(locale, "metrics.excessReturn.missing"),
   });
   return out;
 }

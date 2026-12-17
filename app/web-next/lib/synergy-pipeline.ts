@@ -672,23 +672,26 @@ export async function runSynergyPipeline(
   const coverageNoteForScoring = capabilityCoverageNote
     ? translateProseValue(capabilityCoverageNote, outputLocale)
     : null;
-  const rule = computeSynergyScore({
-    opportunity: oppRow ? { market_scope: oppRow.market_scope, value_chain_node: null, name: oppRow.name } : null,
-    profile: reusedProfile
-      ? {
-          industryExposure: reusedProfile.industryExposure ?? [],
-          strengths: strengthsForScoring,
-          ratios: reusedProfile.financialAnalysis?.ratios ?? [],
-        }
-      : null,
-    markets: marketSummaries.map((m) => ({
-      industry: m.industry,
-      cagr: toCagrFraction(m.cagrPct),
-      relatedIndustries: m.relatedIndustries,
-    })),
-    capabilityCoverage,
-    capabilityCoverageNote: coverageNoteForScoring,
-  });
+  const rule = computeSynergyScore(
+    {
+      opportunity: oppRow ? { market_scope: oppRow.market_scope, value_chain_node: null, name: oppRow.name } : null,
+      profile: reusedProfile
+        ? {
+            industryExposure: reusedProfile.industryExposure ?? [],
+            strengths: strengthsForScoring,
+            ratios: reusedProfile.financialAnalysis?.ratios ?? [],
+          }
+        : null,
+      markets: marketSummaries.map((m) => ({
+        industry: m.industry,
+        cagr: toCagrFraction(m.cagrPct),
+        relatedIndustries: m.relatedIndustries,
+      })),
+      capabilityCoverage,
+      capabilityCoverageNote: coverageNoteForScoring,
+    },
+    outputLocale,
+  );
   let synergyScore: number | null = rule.score;
   let adjustmentDelta = 0;
   let adjustmentReason = "";

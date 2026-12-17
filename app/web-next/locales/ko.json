@@ -4798,6 +4798,809 @@
         "reconfirmRequired": "확인 이후 실행 기준선 항목 또는 capex 트랜치가 바뀌었습니다 — 재확인이 필요합니다",
         "humanConfirmationRequired": "Greenfield 실행 기준선 사람 확인이 필요합니다 (트랜치·인허가/인증·채용·KPI·인센티브 의무 — S11 IC 승인 후 프로젝트 lead가 확인)"
       }
+    },
+    "financialCommentary": {
+      "subject": {
+        "target": "대상 회사",
+        "baseline": "분석 기준 회사"
+      },
+      "direction": {
+        "up": "상승",
+        "down": "하강",
+        "flat": "보합"
+      },
+      "leg": {
+        "unavailable": "산출 불가",
+        "phrase": "{from}→{to} 연평균 {cagr} ({direction})"
+      },
+      "split": {
+        "sentence": "{subject} 매출 — {breakPeriod}년 변이점: {legs}. 추세가 뚜렷하게 꺾여 단일 CAGR을 표시하지 않습니다 — 구간별 값을 보세요.",
+        "legsSeparator": ", "
+      },
+      "mismatch": {
+        "down": "{subject} 매출의 기울기는 {direction} 추세이나 종점 기준 연평균 CAGR은 {headline}입니다 — 기간 중 반등이 전체 값을 끌어올렸습니다.",
+        "up": "{subject} 매출의 기울기는 {direction} 추세이나 종점 기준 연평균 CAGR은 {headline}입니다 — 기간 중 반락이 전체 값을 끌어내렸습니다."
+      },
+      "recent": "최근",
+      "arrow": {
+        "up": "▲",
+        "down": "▼"
+      },
+      "delta": {
+        "priorYear": " (전년 대비 {delta})"
+      },
+      "summary": {
+        "revenue": {
+          "labelSplit": "매출액 구간별 CAGR ({count}구간)",
+          "labelYears": "매출액 {years}년 CAGR",
+          "label": "매출액 CAGR",
+          "trendSplit": "{arrow} 최근 구간 {from}→{to} {cagr}",
+          "trendLatest": "{arrow} 최근 연도 {pct}",
+          "noCagr": "매출 계열이 2년 미만이어서 CAGR을 계산할 수 없습니다 — DART 동기화를 확인하세요.",
+          "growthStrong": "{subject}의 매출이 연평균 {pct} 수준으로 두 자릿수 성장 추세입니다.",
+          "growthModerate": "{subject}의 매출이 연평균 {pct} 수준으로 완만한 성장 추세입니다.",
+          "growthNegative": "{subject}의 매출이 연평균 {pct} 수준으로 마이너스 성장 추세입니다."
+        },
+        "operatingMargin": {
+          "label": "영업이익률 ({year})",
+          "trend": "{arrow} 전년 대비 {delta}",
+          "missing": "매출액 또는 영업이익 계열이 없어 계산할 수 없습니다.",
+          "high": "업계 선두 수준의 수익성입니다.",
+          "mid": "수익성이 안정권에 있으나 업계 선두(10~12%) 대비 여지가 있습니다.",
+          "low": "수익성이 낮은 편입니다 — 원가·판관비 구조를 실사에서 확인하세요."
+        },
+        "debtRatio": {
+          "label": "부채비율 ({year})",
+          "trend": "{arrow} 전년 대비 {delta}",
+          "missing": "부채·자본 총계가 없어 계산할 수 없습니다.",
+          "high": "부채 의존도가 높습니다 — 인수 후 자본구조 개선 수단을 점검하세요.",
+          "mid": "설비투자 등으로 타인자본 비중이 커진 상태입니다 — 추세와 상환 계획을 확인하세요.",
+          "low": "재무 건전성이 양호한 편입니다."
+        },
+        "roe": {
+          "label": "ROE ({year})",
+          "trend": "{arrow} 전년 대비 {delta}",
+          "missing": "순이익 또는 자본 계열이 없어 계산할 수 없습니다.",
+          "high": "자본 대비 수익 창출력이 양호합니다.",
+          "mid": "자본 대비 수익성은 보통 수준입니다 — 부채비율과 함께 해석이 필요합니다."
+        }
+      },
+      "callouts": {
+        "debt": "주의 — 부채비율이 {streak} 중(현재 {pct}). 유상증자·대출 상환 계획 등 인수 후 자본구조 개선 수단을 실사(S9)에서 확인하세요.",
+        "debtStreak": {
+          "consecutive": "연속 상승",
+          "up": "상승"
+        },
+        "margin": "참고 — 영업이익률이 전년 대비 {delta} 개선 중입니다. 원가율 안정화 여부를 후속 분기 실적으로 확인하세요.",
+        "growth": "긍정 — 매출이 연평균 두 자릿수로 성장하고 있어 외형 성장 모멘텀이 유지되고 있습니다."
+      },
+      "metrics": {
+        "growth": {
+          "name": "성장성",
+          "sub": "매출액 연평균 증가율",
+          "sayBreak": "{size}년간 매출이 {first}억원 → {last}억원 — {breakPeriod}년 변이점: {legs}. 시장 성장률과의 격차는 사업성 분석의 성장률 근거로 사용됩니다.",
+          "sayTrend": "{size}년간 매출이 {first}억원 → {last}억원으로 {cagrText} 추세입니다. 시장 성장률과의 격차는 사업성 분석의 성장률 근거로 사용됩니다.",
+          "cagrText": "연평균 {pct}",
+          "changeText": "변화",
+          "short": "매출 계열이 2년 미만이라 추세 해설을 제공할 수 없습니다."
+        },
+        "profitability": {
+          "name": "수익성",
+          "sub": "영업이익률 추이",
+          "say": "최근 영업이익률은 {pct}{delta}입니다. 매출 성장 대비 비용 관리 상태를 의미하며, 업계 선두 기업(10~12%) 대비 수준을 함께 보세요.",
+          "missing": "영업이익 계열이 없어 해설을 제공할 수 없습니다."
+        },
+        "solvency": {
+          "name": "재무 건전성",
+          "sub": "부채비율 = 부채총계 / 자본총계",
+          "say": "부채비율은 현재 {pct}입니다. WACC 참조의 관측 D/E가 이 값(부채총계/자본총계)에서 계산되며, 목표 자본구조는 프로젝트 WACC 세션에서 사람이 확정합니다.",
+          "missing": "부채·자본 계열이 없어 해설을 제공할 수 없습니다."
+        },
+        "excessReturn": {
+          "name": "수익 잉여력",
+          "sub": "ROE = 당기순이익 / 자본총계",
+          "say": "ROE는 {pct}{delta}입니다. 부채가 ROE를 떠받치는 왜곡이 없는지 부채비율과 함께 해석하세요.",
+          "missing": "순이익 계열이 없어 해설을 제공할 수 없습니다."
+        }
+      }
+    },
+    "synergyScore": {
+      "factor": {
+        "market_attractiveness": "시장 매력도",
+        "industry_match": "산업·역량 교집합",
+        "financial_capacity": "재무 여력",
+        "capability_coverage": "필요 역량 충족도",
+        "scope_match": "기회-시장 일치도"
+      },
+      "note": {
+        "market": "{industry} 성장률 {cagr} → 정규화 {value}/100",
+        "cagr_invalid": "성장률 비정상/비양수 — 시장 매력도 팩터 미반영",
+        "input_missing": "입력 부재로 제외",
+        "industry": "S1 인접 산업 {related}개 중 프로파일 노출/강점과 매칭 {matched}건 (노출 {exposure}·강점 {strengths}개 대조)",
+        "financial": "{year}년 부채비율 {debt}, ROE {roe}, 영업이익률 {margin}",
+        "capability": "필요 역량 레지스터 보유율 기준 {value}/100",
+        "scope_match": "기회 범위 ''{scope}'' ↔ S1 산업명 직접 일치",
+        "scope_no_match": "직접 일치 없음 — 어휘 겹침 기준 {value}/100"
+      },
+      "missing": {
+        "market_none": "완료된 S1 시장분석(CAGR) 없음 — 시장 매력도 팩터 미반영",
+        "industry_none": "S1 인접 산업 또는 프로파일 산업노출 부재 — 산업 매칭 팩터 미반영",
+        "financial_none": "DART 재무 비율 없음 — 재무 여력 팩터 미반영",
+        "capability_none": "필요 역량 레지스터 미입력 — 충족도 팩터 미반영",
+        "scope_none": "기회 market_scope 미기재 — 일치도 팩터 미반영",
+        "min_factors": "사용 가능 팩터 {usable}개 — 최소 {min}개 필요"
+      }
+    },
+    "brownfieldFinancialRubric": {
+      "field": {
+        "minYears": {
+          "label": "최소 데이터 연수",
+          "unit": "개년",
+          "hint": "이 값 미만이면 자동 초안을 만들지 않습니다"
+        },
+        "cagrPass": {
+          "label": "충족 CAGR",
+          "unit": "%",
+          "hint": "기간 연복리성장률이 이 값 이상 + 최근 연도 감소 없음이면 충족 제안"
+        },
+        "cagrPartial": {
+          "label": "부분충족 CAGR",
+          "unit": "%",
+          "hint": "이 값 미만이면 미충족 제안"
+        },
+        "marginPass": {
+          "label": "충족 마진(최근 연도)",
+          "unit": "%",
+          "hint": "전 기간 흑자 + 최근 마진이 이 값 이상이어야 충족 제안"
+        },
+        "ratioPass": {
+          "label": "충족 부채비율 상한",
+          "unit": "%",
+          "hint": "최근 부채비율이 이 값 이하 + 기간 상승 폭이 허용치 이내면 충족 제안"
+        },
+        "ratioPartial": {
+          "label": "부분충족 부채비율 상한",
+          "unit": "%",
+          "hint": "이 값 초과면 미충족 제안"
+        },
+        "maxRisePp": {
+          "label": "허용 상승 폭(기간)",
+          "unit": "p.p.",
+          "hint": "기간 첫해 대비 최근 부채비율 상승 폭 허용치"
+        }
+      },
+      "verdict": {
+        "pass": "충족",
+        "partial": "부분충족",
+        "fail": "미충족"
+      },
+      "reason": {
+        "noFacts": "동기화된 DART 재무 facts가 없습니다 — 재무 탭에서 동기화하세요.",
+        "revenueNoFacts": "매출액 facts가 없습니다.",
+        "revenueMinYears": "매출 데이터 {count}개년 — 최소 {min}개년 필요",
+        "profitNoFacts": "{label} facts가 없습니다.",
+        "profitMinYears": "{label} 데이터 {count}개년 — 최소 {min}개년 필요",
+        "debtNoFacts": "부채비율 산출 불가 — 부채총계·자본총계 facts가 부족합니다.",
+        "debtMinYears": "부채비율 데이터 {count}개년 — 최소 {min}개년 필요"
+      },
+      "profitLabel": {
+        "operating": "영업이익",
+        "net": "당기순이익"
+      },
+      "profitKind": {
+        "operating": "영업",
+        "net": "순"
+      },
+      "legBasis": {
+        "template": "{pointCount}개년 추세 — {breakPeriod}년 변이점: {legs}. 전환점 채택(SSE 감소 {sse}). 최근 구간 기준 판정(충족 ≥+{cagrPass}), {capClause}. 최근 YoY {yoy}",
+        "leg": "{from}→{to} 연평균 {cagr} ({direction})",
+        "legSeparator": ", ",
+        "unavailable": "산출 불가",
+        "direction": {
+          "up": "상승",
+          "down": "하강",
+          "flat": "보합"
+        },
+        "capPartial": "상한 partial",
+        "capNone": "상한 미적용"
+      },
+      "revenue": {
+        "basis": "{count}개년 CAGR {cagr}(충족 ≥+{pass}), 최근 YoY {yoy}",
+        "basisNonPositive": "기점 매출 ≤ 0으로 CAGR 산출 불가 — 추이({first}억원 → {last}억원)로 판정",
+        "metricRecent": "최근 매출({year})",
+        "metricValue": "{value}억원",
+        "metricCagr": "{count}개년 CAGR",
+        "metricLeg": "{from}→{to} CAGR",
+        "metricYoY": "최근 YoY"
+      },
+      "profit": {
+        "metricRecent": "최근 {label}({year})",
+        "metricValue": "{value}억원",
+        "metricBlacks": "흑자 연도",
+        "metricBlacksValue": "{blacks}/{total}개년",
+        "metricMargin": "최근 {kind}이익률"
+      },
+      "debt": {
+        "metricRecent": "최근 부채비율({year})",
+        "metricPeriodChange": "기간 변화({first}→)",
+        "unavailable": "산출불가(자본 ≤ 0)",
+        "insolvent": "자본잠식(자본총계 ≤ 0)",
+        "extraFormat": ", {extra}"
+      },
+      "note": {
+        "revenue": "DART 자동초안(수정 가능) — {basis} → {verdict} 제안",
+        "profit": "DART 자동초안(수정 가능) — 흑자 {blacks}/{total}개년, 최근 {kind}이익률 {margin}(충족 ≥{pass}) → {verdict} 제안",
+        "debt": "DART 자동초안(수정 가능) — 최근 부채비율 {latest}(충족 ≤{pass}), 기간 상승 {rise}(허용 ≤{allowed}){extra} → {verdict} 제안"
+      }
+    },
+    "greenfieldDdView": {
+      "site": {
+        "required": "필요",
+        "notRequired": "불필요",
+        "confirmed": "확인됨 — 부지 {required}{by}",
+        "default": "세부 트랙 기본값 — 부지 {required} (사람 확인 없음)",
+        "unconfirmed": "부지: 아직 확인하지 않았습니다 — 확인 전에는 부지 관련 단계({steps})가 포함됩니다",
+        "byFormat": " ({who})",
+        "disclosureReconfirm": "다시 확인하기",
+        "disclosureDecide": "부지 필요 여부 정하기",
+        "defaultNoteNeedle": "부지 필요 여부의 기본값이 없습니다"
+      },
+      "validate": {
+        "naReason": "해당 없음 사유를 입력하세요.",
+        "siteValue": "부지 필요 여부를 선택하세요.",
+        "siteRationale": "확인 근거(rationale)를 입력하세요.",
+        "migrationNote": "전환 사유(migration_note)를 입력하세요."
+      },
+      "missing": {
+        "siteValue": "부지 필요 여부 선택",
+        "rationale": "확인 근거"
+      },
+      "errors": {
+        "no_run": "이 프로젝트에는 분석 실행(run) 기록이 없어 부지 필요 여부를 기록할 수 없습니다. 먼저 분석을 실행하세요.",
+        "human_only": "부지 필요 여부 확인은 사람 계정으로 로그인한 경우에만 할 수 있습니다.",
+        "role_required": "이 작업은 analyst 역할 이상이 필요합니다.",
+        "not_greenfield": "그린필드 경로 프로젝트에서만 기록할 수 있습니다.",
+        "already_opted_in": "이미 세부 트랙 규칙으로 전환된 프로젝트입니다.",
+        "not_found": "현재 유효한 부지 필요 여부 확인이 없습니다 — 화면을 새로고침한 뒤 다시 시도하세요.",
+        "write_rejected": "기록이 거부되었습니다 — 확인한 사람과 다른 사람이 검토해야 하는 등 규칙을 확인하세요. ({message})",
+        "invalid_request": "입력을 확인하세요 — {message}",
+        "unauthorized": "권한이 없거나 로그인이 만료되었습니다.",
+        "submit_failed": "기록하지 못했습니다."
+      },
+      "scope": {
+        "inside": "범위 안",
+        "outside": "범위 밖",
+        "insideJudged": "범위 안 — 판정 {judged} / {total}",
+        "stepFallback": "단계 {step}"
+      },
+      "code": {
+        "A": {
+          "label": "A 그대로 적용",
+          "hint": "원문 그대로 판정합니다."
+        },
+        "R": {
+          "label": "R 그린필드 해석",
+          "hint": "그린필드 계획에 맞게 다시 읽어 판정합니다."
+        },
+        "X": {
+          "label": "X 대체됨",
+          "hint": "다른 항목이 대신 판정합니다."
+        },
+        "N": {
+          "label": "N 해당 없음(트랙 규칙)",
+          "hint": "이 트랙에서는 판정하지 않습니다."
+        },
+        "siteRule": "부지 필요 여부에 따라 정해집니다(C)",
+        "failClosed": "오버레이에 승인된 행이 없어 그대로 판정합니다"
+      },
+      "notCounted": "참고용 탭입니다. 이 프로젝트는 2026-10-01 이전에 만들어져 이 탭의 판정은 S9 완료 건수와 게이트 판정에 반영되지 않으며, 판정 자체는 그대로 기록됩니다.",
+      "replaced": {
+        "judgedHelp": "대체 항목이 판정되면 원 항목은 판정 대상에서 빠집니다 — 그때까지는 이 숫자에 포함됩니다.",
+        "pendingNote": "N 원 항목은 대체 항목이 판정(통과·미충족)되면 빠집니다"
+      },
+      "line": {
+        "judged": "판정 {judged} / {judgeable}"
+      },
+      "status": {
+        "pending": "판정 대기",
+        "pass": "충족",
+        "fail": "미충족",
+        "na": "해당 없음",
+        "waived": "면제(waived)"
+      },
+      "pointer": {
+        "inS9": "S9 안",
+        "judged": "판정: {status}{by}",
+        "byFormat": " ({who})",
+        "notJudged": "아직 판정되지 않음",
+        "template": "{checklist} {item} — {where} — {state}"
+      },
+      "planStatus": {
+        "recorded": "기록됨",
+        "not_recorded": "기록 없음",
+        "not_tracked": "시스템에서 추적하지 않음"
+      },
+      "optIn": {
+        "before": "전환 전: 판정 {judged} / {judgeable}",
+        "after": "전환 후: 판정 {judged} / {judgeable} (제외 {excluded}건)",
+        "moved": "'이전 범위에서 판정됨'으로 옮겨지는 판정: {count}건 — 삭제되지 않습니다",
+        "fails": "미충족으로 남는 판정(fail): {count}건 — 사람이 다시 판정하기 전까지 미충족입니다"
+      },
+      "announce": "{text}, 필수 미충족 {mandatory}건, 트랙 규칙 제외 {excluded}건",
+      "people": {
+        "heading": "계획 준비 상태 — 인력/조직",
+        "tabLabel": "인력/조직 계획"
+      }
+    },
+    "brownfieldDdView": {
+      "code": {
+        "A": {
+          "label": "A 그대로 적용",
+          "hint": "원문 그대로 판정합니다."
+        },
+        "R": {
+          "label": "R 이 거래 유형에 맞게 읽기",
+          "hint": "거래 유형에 맞게 다시 읽어 판정합니다."
+        },
+        "X": {
+          "label": "X 대체됨",
+          "hint": "다른 항목이 대신 판정합니다."
+        },
+        "N": {
+          "label": "N 해당 없음(트랙 규칙)",
+          "hint": "이 거래 유형에서는 판정하지 않습니다."
+        },
+        "failClosed": "승인된 범위 행이 없어 그대로 판정합니다",
+        "failClosedRule": "승인된 범위 행이 없어 그대로 판정합니다"
+      },
+      "line": {
+        "judged": "판정 {judged} / {judgeable}"
+      },
+      "announce": {
+        "template": "{text}, 필수 미충족 {mandatory}건, 트랙 규칙 제외 {excluded}건{extras}",
+        "extras": ", 추가 체크리스트 {judged} / {judgeable}"
+      },
+      "excluded": {
+        "group": "{key} 섹션 ({count}건)"
+      },
+      "previous": {
+        "codeX": "X 대체됨",
+        "codeN": "N 해당 없음",
+        "template": "{code} · 기록된 판정: {status}{who}",
+        "whoFormat": " ({who})"
+      },
+      "checklist": {
+        "chk-partnership-checklist": "전략 제휴 체크리스트",
+        "chk-deal-shape-presigning-checklist": "딜 형태 사전 점검",
+        "chk-rbd-technology-checklist": "R&BD 기술 체크리스트",
+        "chk-entity-formation-checklist": "법인 설립 준비 체크리스트",
+        "chk-ma-special-topics-checklist": "M&A 특수 주제 체크리스트",
+        "chk-brownfield-feasibility-checklist": "M&A 6대 검증 체크리스트"
+      },
+      "optIn": {
+        "extrasPrefix": "전환하면 추가로 붙는 체크리스트: {list}",
+        "item": "{label}(판정 대상 {judgeable}건, 제외 {excluded}건)",
+        "extraNote": "추가 체크리스트의 판정 대상 항목도 화면의 '판정 X / Y'에 함께 셉니다."
+      },
+      "errors": {
+        "human_only": "작업 범위 전환은 사람 계정으로 로그인한 경우에만 할 수 있습니다.",
+        "role_required": "이 작업은 analyst 역할 이상이 필요합니다.",
+        "not_brownfield": "브라운필드 경로 프로젝트에서만 전환할 수 있습니다.",
+        "no_scope_change": "이 세부 유형은 작업 범위가 바뀌지 않아 전환할 항목이 없습니다.",
+        "already_opted_in": "이미 새 작업 범위로 전환된 프로젝트입니다. 화면을 새로고침하세요.",
+        "overlay_unavailable": "작업 범위 정의를 읽을 수 없어 전환할 수 없습니다. 관리자에게 알리세요.",
+        "invalid_request": "입력을 확인하세요 — {message}",
+        "unauthorized": "권한이 없거나 로그인이 만료되었습니다.",
+        "submit_failed": "기록하지 못했습니다."
+      }
+    },
+    "reviewDisplay": {
+      "gate": {
+        "screening": "Screening",
+        "pre_fs": "Pre-FS",
+        "target_screening": "Target Screening",
+        "fs": "FS",
+        "dd": "DD",
+        "entity_ic": "법인 심의",
+        "group_ic": "그룹 심의",
+        "transition": "S12 전환"
+      },
+      "domain": {
+        "functional": "기능",
+        "technical": "기술",
+        "industry": "산업",
+        "region": "지역"
+      },
+      "origin": {
+        "ai1": "AI 1차 (결정론 검사)",
+        "ai2": "AI 2차",
+        "ai2NotPerformed": "AI 2차 · 수행되지 않음",
+        "domainSuffix": "{domain} 도메인",
+        "stageSuffix": "{who} · {stage} 단계",
+        "join": " · ",
+        "citationAi1": "AI 1차"
+      },
+      "status": {
+        "performed": "AI 2차 검토 결과가 갱신되었습니다.",
+        "notPerformedWithReason": "AI 2차 검토는 수행되지 않았습니다 — {reason}",
+        "notPerformedEmpty": "AI 2차 검토는 수행되지 않았습니다. 위쪽 \"AI 2차\" 줄에서 사유를 확인하세요."
+      },
+      "notPerformed": {
+        "structuralGaps": "AI 1차에서 미완료·잠김 단계 같은 구조적 빈틈이 발견되어, 아직 교차 도메인 검토를 할 단계가 아닙니다.",
+        "noStageReached": "이 게이트의 어느 단계에도 아직 도달하지 않아, 교차 도메인으로 검토할 내용이 없습니다.",
+        "llmNotConfigured": "LLM 제공자가 설정되지 않아 검토하지 못했습니다.",
+        "monthlyCap": "월간 토큰 한도에 도달해 검토하지 못했습니다 ({used} 중 {cap} 사용).",
+        "llmCallFailed": "LLM 호출에 실패해 검토하지 못했습니다.",
+        "invalidOutput": "검토 결과가 한 번 다시 시도한 뒤에도 올바른 형식이 아니어서 쓰지 않았습니다.",
+        "reviewerDomainUnresolved": "작성 에이전트의 도메인을 확인하지 못해 검토자를 정하지 못했습니다.",
+        "noReviewerDefault": "작성자가 {names} 도메인에 걸쳐 있고 기본 검토 도메인({defaultDomain})도 포함되어, 다른 도메인 검토자를 정하지 못했습니다.",
+        "noReviewerFallback": "작성자가 {names} 도메인에 걸쳐 있고, 교차검증 매트릭스와 대체 규칙 어디에도 그 밖의 도메인 검토자가 없습니다.",
+        "fallbackCauseNoMatrix": "산출물 유형 ''{artifact}''과 작성 도메인 ''{domain}'' 조합이 매트릭스에 없어",
+        "fallbackCauseSameDomain": "매트릭스 검토자 ''{reviewer}''가 작성 도메인({domains})과 같아 교차 검토가 되지 않아(1차 검토로만 인정)",
+        "fallbackCauseUnknown": "매트릭스가 쓸 수 있는 교차 도메인 검토자를 정하지 못해",
+        "fallbackLead": "{cause} 기본 교차 도메인 리드 {lead}가 검토했습니다{specialist}.",
+        "fallbackSpecialist": ". 전문 검토자 {specialist}는 같은 도메인이라 1차 검토로만 인정됩니다",
+        "exemption": "{artifact}: 매트릭스의 명시적 면제로 검토 도메인이 없으며, 산출물의 도메인은 다른 작성 에이전트로 정합니다.",
+        "fallbackRouting": "검토자를 교차검증 매트릭스 항목이 아니라 대체 규칙으로 정했습니다",
+        "orchestratorExcluded": "조정 에이전트는 작성 도메인 판단에서 제외했습니다",
+        "unspecified": "사유가 기록되지 않았습니다.",
+        "ai2NotPerformed": "AI 2차 교차 도메인 검토가 수행되지 않았습니다",
+        "authorDomainUnresolved": "일부 작성 에이전트의 도메인을 확인하지 못했습니다",
+        "excludedFromCheck": "교차 도메인 검사에서 제외됨: {detail}."
+      },
+      "item": {
+        "stageComplete": {
+          "claim": "{stage} ({name}) 단계의 완료 조건이 충족되었습니다",
+          "reason": "완료 조건을 결정론적으로 검사했습니다. 필요한 기록이 있다는 것만 확인하며, 내용이 옳다는 뜻은 아닙니다."
+        },
+        "substance": {
+          "claim": "{stage} 산출물의 내용: {name}",
+          "reason": "산출물이 있는지는 결정론적으로 확인했습니다. 내용이 충분한지는 검토자의 판단이 필요합니다."
+        },
+        "notApplicable": {
+          "claim": "{stage} ({name}) 단계는 이 트랙에 해당하지 않습니다",
+          "reason": "프로세스 정의(트랙별 적용 단계)에 따른 판정입니다."
+        },
+        "notEvaluated": {
+          "claim": "{stage} ({name}) 단계는 평가하지 않았습니다",
+          "reason": "기록된 KILL 결정으로 이 건이 종료되었습니다."
+        },
+        "incomplete": {
+          "claim": "{stage} ({name}) 단계가 아직 완료되지 않았습니다",
+          "reason": "{blockers}.{missing}",
+          "missingClause": " 누락된 산출물: {missing}."
+        },
+        "completionNotSatisfied": "완료 조건이 충족되지 않았습니다",
+        "locked": {
+          "claim": "{stage} ({name}) 단계는 앞선 단계가 끝나지 않아 잠겨 있습니다",
+          "reason": "순차 진입 조건이 충족되지 않아 이 단계의 산출물은 확인하지 않았습니다."
+        },
+        "notReached": {
+          "claim": "{stage} ({name}) 단계에는 아직 도달하지 않았습니다",
+          "reason": "이 건이 아직 앞선 단계에 있어 이 단계의 산출물은 확인하지 않았습니다."
+        },
+        "gateVerdict": {
+          "claim": "{gate} 게이트 판정 (진행 / 보류 / 중단)",
+          "reason": "게이트 승인과 투자 결정은 사람의 몫입니다. 이 검토는 근거와 빈틈만 보여줍니다."
+        },
+        "acceptance": {
+          "claim": "{stage} 산출물 \"{artifact}\"의 수용 여부",
+          "reason": "게이트 승인과 투자 결정은 사람의 몫입니다. 이 검토는 근거와 빈틈만 보여줍니다."
+        },
+        "accuracy": {
+          "claim": "산출물 내용의 정확성, 출처, 내부 일관성",
+          "reason": "AI 1차는 구조 완결성만 검사합니다. 어떤 기록의 내용도 읽거나 검증하지 않았습니다."
+        }
+      },
+      "tidy": {
+        "needLabel": "보완 필요",
+        "missingLabel": "누락된 산출물",
+        "missingEn": "Missing artifacts",
+        "fallbackReason": "근거 확인"
+      },
+      "gateScan": {
+        "holdNeedle": "진행 HOLD",
+        "gateWord": "게이트"
+      }
+    },
+    "labels": {
+      "unclassified": "분류 미정",
+      "empty": "—",
+      "notRecorded": "기록 없음",
+      "glossaryCategory": {
+        "business": "사업",
+        "financial": "재무",
+        "legal": "법무",
+        "technical": "기술",
+        "unit": "단위",
+        "industry": "산업"
+      },
+      "messages": {
+        "llmNotConfigured": "AI 모델이 연결되어 있지 않아 이 기능을 실행할 수 없습니다. 관리자에게 AI 모델 설정을 요청하거나, 값을 직접 입력하세요.",
+        "adminRequired": "관리자 권한이 필요합니다.",
+        "requestFailed": "요청을 처리하지 못했습니다. 잠시 후 다시 시도하세요.",
+        "failedToFetch": "서버에 연결하지 못했습니다. 네트워크 상태를 확인하고 잠시 후 다시 시도하세요."
+      },
+      "transitionSentence": "최신 S12 전환 결정이 ''{value}''(으)로 기록되어 있어야 합니다.",
+      "requirement": {
+        "internalJointOnly": "내부 추진·합작 프로젝트에 한함",
+        "gateKillDecision": "게이트 중단(KILL) 결정",
+        "missingArtifacts": "미완료 산출물 목록",
+        "fiveTerms": "어휘 5종",
+        "decisionAuthority": "결정자는 사람(벤처 포트폴리오 심의역)",
+        "transitionLedger": "S12 전환 결정 원장",
+        "fiveTermsRegex": "어휘 5종:\\s*next_tranche_released\\s*\\/\\s*held_evidence_incomplete\\s*\\/\\s*graduate_to_core\\s*\\/\\s*reduce_or_divest\\s*\\/\\s*kill_with_learning_captured",
+        "transitionLedgerRegex": "venture_transition_decision 원장"
+      }
+    },
+    "marketSizing": {
+      "segment": {
+        "construction": "건설",
+        "mining": "광산",
+        "other": "기타(철거·리노베이션)",
+        "primary_demand": "주요 수요처 (분석가 정의 필요)",
+        "secondary_demand": "보조 수요처 (분석가 정의 필요)",
+        "other_demand": "기타 수요처"
+      },
+      "validation": {
+        "confirmed": "확인",
+        "directional": "방향성 일치",
+        "impossible": "검증 불가"
+      },
+      "steps": {
+        "step-1": {
+          "title": "축·프록시 구조 정의",
+          "short": "축 정의"
+        },
+        "step-2": {
+          "title": "기준 시장규모 산정 (다중 소스 교차)",
+          "short": "기준 규모"
+        },
+        "step-3": {
+          "title": "권역·세그먼트 배분",
+          "short": "배분"
+        },
+        "step-4": {
+          "title": "셀별 CAGR·시나리오 밴드",
+          "short": "CAGR·밴드"
+        },
+        "step-5": {
+          "title": "성장률 정합성 확인 (바텀업 vs 탑다운)",
+          "short": "정합성"
+        },
+        "step-6": {
+          "title": "기업 공시 교차검증",
+          "short": "공시 검증"
+        },
+        "step-7": {
+          "title": "분석 한계 목록",
+          "short": "한계"
+        },
+        "step-8": {
+          "title": "가정 레지스트리 등록",
+          "short": "등록"
+        }
+      },
+      "axes": {
+        "region": {
+          "axis": "권역 (Region)",
+          "values": "중국 / APAC-exCN / 북미 / 유럽 / MEA / 중남미·기타 (6개)"
+        },
+        "segment": {
+          "axis": "최종수요 세그먼트",
+          "values": "건설 / 광산 / 기타·철거·리노베이션 (3개)"
+        },
+        "scenario": {
+          "axis": "시나리오",
+          "values": "비관 / 기본 / 낙관 (3개, CAGR 밴드)"
+        }
+      },
+      "violation": {
+        "nonfiniteWeight": "가중치가 유한한 수가 아님({value})",
+        "weightSum": "가중치 합계 {sum} ≠ 100 (허용 {tol})",
+        "nonfiniteMix": "믹스가 유한한 수가 아님({value})",
+        "mixSum": "{region} 믹스 합계 {sum} ≠ 100 (허용 {tol})",
+        "nonfiniteBaseline": "기준선 셀이 유한한 수가 아님({value})",
+        "nonfiniteCagr": "CAGR이 유한한 수가 아님({value})",
+        "anchorInvalid": "앵커가 0 이하이거나 유한한 수가 아님({value}) — 셀 합계·점유율 검증 불가",
+        "cellSum": "셀 합계 {sum} ≠ 앵커 {anchor} (허용 {tol})",
+        "regionShare": "셀 기준 점유율 {share} ≠ 저장 가중치 {stored} (허용 {tol})",
+        "axisRegionKey": "{table}에 축 밖 권역 키가 있다: {region}",
+        "axisSegmentKey": "{table}에 축 밖 세그먼트 키가 있다: {region}/{segment}",
+        "axisMissingCell": "축 세그먼트 {segment}의 셀이 {region}에 없다 ({missing})"
+      },
+      "competitive": {
+        "share": "점유율 {pct}%",
+        "analystInput": "분석가 입력",
+        "shareLabel": "점유율(%)"
+      }
+    },
+    "brownfieldUniverse": {
+      "resolution": {
+        "pinned": "고정 버전",
+        "industry_fk": "산업 연동",
+        "name_fallback": "명칭 대체"
+      },
+      "unset": {
+        "plain": "S1 시장분석: 없음",
+        "noScope": "S1 시장분석: 없음 (market_scope 미지정)"
+      },
+      "stalePinFallback": "지정 고정 버전이 미완료 상태라 산업 연동 최신 버전으로 대체 — 고정 버전 완료 후 재검토",
+      "manifest": {
+        "template": "S1 시장분석 ({parts})",
+        "gradeMissing": "미기록",
+        "confidence": "신뢰도 {grade}",
+        "anchor": "기준 규모 ${anchor}B",
+        "basis": "근거: {basis}",
+        "join": " · "
+      },
+      "structure": {
+        "overflow": "외 {count}건",
+        "segmentLine": "세그먼트: {items}",
+        "regionLine": "지역 믹스: {items}",
+        "position": "가치사슬 위치: {position}",
+        "positionMissing": "가치사슬 위치: 미기록",
+        "grade": "(사슬 등급 {grade}, hops {hops})",
+        "adjacent": " — 인접: {related}",
+        "qualSuffix": " (섹션 신뢰도 {grade})",
+        "opportunityLine": "기회 요인: {items}{suffix}",
+        "riskLine": "위험 요인: {items}{suffix}",
+        "join": " · ",
+        "qualitativeSection": "정성 분석"
+      },
+      "stageFinancials": {
+        "gapLine": "가치사슬 단계별 재무: 데이터 없음 — S1의 가치사슬 단계 재무 분석(value-chain-stage-financials, ADR-0066)이 산출하면 자동 반영",
+        "line": "단계 재무: {metric}={value} ({period}, rev{revision})"
+      },
+      "capability": {
+        "held": {
+          "leading": "업계 리딩",
+          "average": "업계 평균",
+          "partial": "부분 보유",
+          "none": "미보유",
+          "unknown": "미판정"
+        },
+        "necessity": {
+          "essential": "필수",
+          "partial_essential": "부분 필수",
+          "optional": "선택",
+          "unknown": "미정"
+        },
+        "requiredLevel": "필요수준 {level}",
+        "heldPart": "보유 {status}",
+        "necessityPart": "필요성 {status}{scope}",
+        "scopeFormat": " · {scope}",
+        "join": " · ",
+        "line": "{name} ({head}){note}",
+        "noteSuffix": " — {note}",
+        "overflow": "외 {count}건"
+      }
+    },
+    "regionPrior": {
+      "otherSource": "다른 출처",
+      "split": {
+        "noSplit": "분해 없음",
+        "missing": "누락 {missing}",
+        "sum": "합 {sum}",
+        "unmapped": "원문 라벨 해석 미기록",
+        "regionTotal": "{region} 지역총액={value}",
+        "ownTotal": "지역합 {sum}$B ≠ 자체 총액 {estimate}$B"
+      },
+      "candidate": {
+        "llmPrior": "LLM 선험/recollection — 외부 근거 없음",
+        "noVerifiedExternal": "검증된 외부 출처 URL/증거 없음",
+        "basis": "기준 {basis}",
+        "basisUnknown": "미상",
+        "period": "{year} vs 앵커 {anchor}",
+        "definitionGap": "정의 거리 {gap}"
+      },
+      "note": {
+        "priorSource": "{source}",
+        "adoptedSource": "채택 출처",
+        "anchorSource": "앵커 근거",
+        "aboveSource": "위 출처",
+        "priorCited": "앵커 근거 {source}의 권역 분해 {weight} 인용(편차 {deviation})",
+        "priorCitedNoDeviation": "앵커 근거의 권역 분해 인용 — 편차 기록 없음",
+        "modelAdjusted": "앵커 근거 {source}의 권역 분해 {weight} 대비 {deviation}(모델 조정)",
+        "modelNoSourceSplit": "채택 출처 {source}에 이 권역 분해가 없어 외부 대조 없는 모델 추정",
+        "modelUnexplained": "앵커 근거 {source}의 권역 분해 {weight} 대비 {deviation} — 근거 미제시",
+        "modelUnexplainedNoSplit": "앵커 근거의 권역 분해 대비 이탈 — 근거 미제시",
+        "ungrounded": "앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정",
+        "legacyUniform": "균등 분배 {share} 폴백 산출물 — 조정 아님(이전 버전이 응답 없는 권역을 균등값으로 메운 잔재)",
+        "machinePrefix": "기계 산출: 가중치 {weight} — {basis}",
+        "conflict": " · 복수 근거 불일치 — {others}와 어긋남, 채택 출처 {source} 기준·사람 판정 대기",
+        "anchorAndBaseline": " · 앵커 ${anchor}B × 가중치×믹스로 기준선 셀 구성(소수 3자리 반올림)",
+        "modelAndUnverified": " — {modelSentence} — 검증 전"
+      }
+    },
+    "dryRun": {
+      "check": {
+        "unknownPrompt": "프롬프트 ''{promptKey}''가 카탈로그에 없습니다.",
+        "dynamicPrompt": "프롬프트 ''{promptKey}''는 동적 에이전트 프롬프트(호출 시점 에이전트 선언)라 v1 드라이런 대상이 아닙니다 — 재배정 기준이 되는 카탈로그 에이전트가 없습니다."
+      },
+      "create": {
+        "unknownAgent": "에이전트 키 ''{agentKey}''가 agents/ 로스터에 없습니다."
+      },
+      "errors": {
+        "notFound": "드라이런 세션을 찾을 수 없습니다.",
+        "invalidPreference": "preference 는 base, override, tie 중 하나여야 합니다.",
+        "notExecutedPreference": "드라이런 실행 전에는 선호를 기록할 수 없습니다.",
+        "notExecutedExport": "실행 이력이 없는 세션은 내보낼 수 없습니다."
+      },
+      "suggest": {
+        "unavailable": "제안 생성 불가 — LLM 미구성 또는 응답 검증 실패({reason}). 결정론 폴백으로 가짜 제안을 만들지 않습니다."
+      },
+      "markdown": {
+        "title": "# 드라이런 제안 패키지 (proposal-only)",
+        "proposalOnly": "> **제안 전용** — 이 문서는 게이트 결정이 아니다. 착지 경로는 저장소 PR(Design Gate)뿐이다.",
+        "tableHeader": "| 항목 | 값 |",
+        "tableSep": "|---|---|",
+        "rowSession": "| 세션 | `{value}` |",
+        "rowPromptKey": "| 프롬프트 키 | `{value}` |",
+        "rowActivity": "| 활동 | {value} |",
+        "activityUnmapped": "(미매핑)",
+        "rowPurpose": "| 목적 | {value} |",
+        "rowBaseAgent": "| base 에이전트 | `{value}` |",
+        "rowOverrideAgent": "| override 에이전트 | {value} |",
+        "overrideUnchanged": "(미변경)",
+        "rowCatalogVersion": "| 카탈로그 버전 | {value} (spec {spec}) |",
+        "rowDiff": "| diff | +{added} / -{removed} 줄 |",
+        "rowPreference": "| 선호 | {value} |",
+        "preferenceNote": " — {note}",
+        "preferenceUnjudged": "(미판정)",
+        "rowSessionCost": "| 세션 비용 | {cost} ({llmCalls} llm / {runs} runs) |",
+        "costUnmeasured": "미측정",
+        "rowGenerated": "| 생성 | {generatedAt} by {createdBy} |",
+        "sectionBase": "## base 시스템 프롬프트 (카탈로그 원본)",
+        "sectionOverride": "## override 시스템 프롬프트 (세션 오버라이드)",
+        "sectionTemplate": "## User template (session override or base)",
+        "sectionEvidence": "## 드라이런 증거",
+        "baseOutput": "### base 산출물 ({source})",
+        "overrideOutput": "### override 산출물 ({source})",
+        "noOutput": "(없음)",
+        "ledgerRefs": "런 장부 참조: base `{base}` / override `{override}` (llm_call_log, is_dry_run=1)",
+        "rowOutputLocale": "| 출력 로케일 | {value} |"
+      },
+      "routes": {
+        "sessionCreated": "세션이 생성되었습니다 — SSOT에는 반영되지 않으며, 실행은 별도 확인(비용 확인) 후 /execute 로 수행합니다.",
+        "executeNote": "드라이런 호출은 런 장부에 is_dry_run 플래그로 기록되며 운영 대시보드 기본 집계에서 제외됩니다.",
+        "exportNote": "패키지는 제안 전용입니다 — 착지 경로는 Design Gate를 통과한 저장소 PR 뿐입니다.",
+        "suggestNote": "제안은 수락 시 드라이런 세션 오버라이드에만 적용됩니다 — 저장소 반영은 제안 패키지 경로 뿐입니다."
+      }
+    },
+    "llm": {
+      "notConfigured": "CO_NEWBIZ_LLM_PROVIDER가 없거나 none입니다",
+      "misconfigured": "PROVIDER는 지정되어 있으나 API_KEY 또는 MODEL이 없습니다"
+    },
+    "capabilityJudgementDraft": {
+      "unfilled": {
+        "resolutionInvalid": "해소 방식 값이 올바르지 않음",
+        "resolutionNoBasis": "해소 방식의 근거가 없음",
+        "expectedLevelNoBasis": "기대 수준의 근거가 없음",
+        "costOutOfRange": "비용 값이 허용 범위를 벗어남",
+        "costNoBasis": "비용 추정의 근거·가정이 없음",
+        "monthsOutOfRange": "기간 값이 허용 범위를 벗어남",
+        "monthsNoBasis": "기간 추정의 근거·가정이 없음",
+        "categoryInvalid": "분류 값이 올바르지 않음 (labor|opex|capex 또는 인건비|운영비|설비투자)",
+        "categoryNoBasis": "분류의 근거가 없음",
+        "gradeInvalid": "달성 가능성 값이 올바르지 않음",
+        "gradeNoBasis": "달성 가능성의 근거가 없음",
+        "gradeNeedsRationale": "높음·낮음은 근거·증빙이 필요해 미판정으로 둠",
+        "fallback": "근거 부족"
+      },
+      "note": {
+        "countFormat": "{word}({count}칸)"
+      }
+    },
+    "llmJson": {
+      "failure": {
+        "truncated": "응답 잘림",
+        "invalid_json": "형식 오류",
+        "empty": "빈 응답",
+        "call_failed": "호출 실패",
+        "timeout": "시간 초과",
+        "llm_error": "호출 실패"
+      }
     }
   },
   "errors": {
@@ -5215,7 +6018,16 @@
       "tranche_exists": "같은 번호의 트랜치가 이미 있습니다 — 수정하거나 먼저 폐기하세요.",
       "release_pending": "집행 요청이 대기 중인 트랜치는 수정할 수 없습니다 — 먼저 유보(withheld)로 요청을 정리하세요.",
       "invalid_cost": "비용 또는 기간이 올바르지 않습니다.",
-      "stale_requires_rejudge": "S3 내용이 바뀐 행은 재판정(저장) 후에 확정할 수 있습니다."
+      "stale_requires_rejudge": "S3 내용이 바뀐 행은 재판정(저장) 후에 확정할 수 있습니다.",
+      "goal_exists": "같은 지표의 활성 목표가 이미 있습니다 — 새 버전으로 수정(supersede)하세요.",
+      "goal_not_active": "이미 교체되었거나 폐기된 목표입니다.",
+      "dynamic_prompt": "이 프롬프트는 동적 에이전트 프롬프트라 드라이런할 수 없습니다.",
+      "unknown_prompt": "카탈로그에 없는 프롬프트입니다.",
+      "unknown_agent": "에이전트 키가 로스터에 없습니다.",
+      "invalid_preference": "선호는 base, override, tie 중 하나여야 합니다.",
+      "not_executed": "드라이런 실행 전에는 선호를 기록할 수 없습니다.",
+      "expired": "드라이런 세션이 만료되었습니다.",
+      "no_override": "실행할 오버라이드가 없습니다."
     },
     "notFound": {
       "title": "페이지를 찾을 수 없습니다",

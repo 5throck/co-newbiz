@@ -16,6 +16,11 @@ import type { Database } from "bun:sqlite";
 import { translateStoredColumn } from "./localization/server-prose.ts";
 import rules from "./universe-direction-rules.json";
 import { formatPct } from "./format.ts";
+import { catalogText } from "./localization/prose.ts";
+
+function bu(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale ?? "ko", `components.brownfieldUniverse.${suffix}`, params);
+}
 import { resolveS1Reference } from "./s1-reference.ts";
 import type { CiteField, EvidenceItem, EvidenceKind, Grade } from "./universe-direction.ts";
 
@@ -78,21 +83,21 @@ export function resolveUniverseS1(db: Database, opportunityId: string): Universe
  * manifest line (design §4.2). "unset" has no version line; the caller
  * renders the honest-unset label instead. */
 export const S1_RESOLUTION_LABEL: Record<Exclude<S1Resolution, "unset">, string> = {
-  pinned: "고정 버전",
-  industry_fk: "산업 연동",
-  name_fallback: "명칭 대체",
+  pinned: catalogText("ko", "components.brownfieldUniverse.resolution.pinned"),
+  industry_fk: catalogText("ko", "components.brownfieldUniverse.resolution.industry_fk"),
+  name_fallback: catalogText("ko", "components.brownfieldUniverse.resolution.name_fallback"),
 };
 
 /** Honest unset label (gate-brief §9.4 style): an opportunity that names no
  * market at all (no market_scope AND no industry FK) gets the parenthesized
  * cause; a named market whose analysis does not resolve keeps the plain
  * label. No anchor is ever quoted for an unset resolution. */
-export function s1UnsetLabel(db: Database, opportunityId: string): string {
+export function s1UnsetLabel(db: Database, opportunityId: string, locale = "ko"): string {
   const opp = db.query("SELECT market_scope, industry_id FROM opportunity WHERE id = ?").get(opportunityId) as
     | { market_scope: string | null; industry_id: string | null }
     | undefined;
-  if (!opp || (opp.market_scope === null && opp.industry_id === null)) return "S1 시장분석: 없음 (market_scope 미지정)";
-  return "S1 시장분석: 없음";
+  if (!opp || (opp.market_scope === null && opp.industry_id === null)) return bu(locale, "unset.noScope");
+  return bu(locale, "unset.plain");
 }
 
 /** Stale-pin fall-through manifest line (QA condition 2, PM dispatch
@@ -100,8 +105,8 @@ export function s1UnsetLabel(db: Database, opportunityId: string): string {
  * analysis is not completed and the resolver replaced it with the
  * industry-FK/name-fallback latest, so the reviewer knows the draft ran on
  * other evidence and to re-check after completing the pinned analysis. */
-export const STALE_PIN_FALLBACK_LINE =
-  "지정 고정 버전이 미완료 상태라 산업 연동 최신 버전으로 대체 — 고정 버전 완료 후 재검토";
+export const STALE_PIN_FALLBACK_LINE = catalogText("ko", "components.brownfieldUniverse.stalePinFallback");
+export const stalePinFallbackLine = (locale = "ko"): string => bu(locale, "stalePinFallback");
 
 interface MatrixLike {
   industryLabel?: string;
@@ -127,19 +132,22 @@ export function parseMatrix(payload: string): MatrixLike {
  * payload cannot be parsed for an anchor AND has no basis — never invents a
  * figure.
  */
-export function s1ManifestLine(res: UniverseS1Resolution): string | null {
+export function s1ManifestLine(res: UniverseS1Resolution, locale = "ko"): string | null {
   const { row, resolution } = res;
   if (!row || resolution === "unset") return null;
-  const label = S1_RESOLUTION_LABEL[resolution];
-  const grade = row.data_confidence_grade ?? "미기록";
+  const label = resolution in S1_RESOLUTION_LABEL ? bu(locale, `resolution.${resolution}`) : resolution;
+  const grade = row.data_confidence_grade ?? bu(locale, "manifest.gradeMissing");
   const anchor = parseMatrix(row.payload).anchor?.total;
+  const join = bu(locale, "manifest.join");
   const parts = [
     `${label} v${row.version_no}`,
-    `신뢰도 ${grade}`,
-    anchor != null ? `기준 규모 $${anchor.toFixed(2)}B` : "",
-    row.confidence_basis ? `근거: ${(translateStoredColumn(row.confidence_basis) ?? "").slice(0, 80)}` : "",
+    bu(locale, "manifest.confidence", { grade }),
+    anchor != null ? bu(locale, "manifest.anchor", { anchor: anchor.toFixed(2) }) : "",
+    row.confidence_basis
+      ? bu(locale, "manifest.basis", { basis: (translateStoredColumn(row.confidence_basis) ?? "").slice(0, 80) })
+      : "",
   ].filter(Boolean);
-  return `S1 시장분석 (${parts.join(" · ")})`;
+  return bu(locale, "manifest.template", { parts: parts.join(join) });
 }
 
 interface MatrixStructure {
@@ -152,7 +160,7 @@ interface MatrixStructure {
 }
 
 /** The S1 sectionConfidence entry that grades the qualitative factor blocks. */
-export const QUALITATIVE_SECTION = "정성 분석";
+export const QUALITATIVE_SECTION = catalogText("ko", "components.brownfieldUniverse.structure.qualitativeSection");
 
 /** The full SizingMatrix-like structure slice the draft reads (segments,
  * regions, chain grade/direction, qualitative factors with section
@@ -173,20 +181,25 @@ export function parseMatrixStructure(payload: string): MatrixStructure {
  * lines are additive: the caller puts each one in the user message AND the
  * manifest so the UI's proposal-artifact line stays truthful.
  */
-export function s1StructureLines(payload: string): string[] {
+export function s1StructureLines(payload: string, locale = "ko"): string[] {
   const m = parseMatrixStructure(payload);
   const lines: string[] = [];
+  const join = bu(locale, "structure.join");
   // 세그먼트: all segments, ≤6 shown plus a counted overflow line.
   const segs = m.segments ?? [];
   if (segs.length > 0) {
     const shown = segs.slice(0, 6).map((s) => `${s.label}(${s.code})`);
-    if (segs.length > 6) shown.push(`외 ${segs.length - 6}건`);
-    lines.push(`세그먼트: ${shown.join(" · ")}`);
+    if (segs.length > 6) shown.push(bu(locale, "structure.overflow", { count: segs.length - 6 }));
+    lines.push(bu(locale, "structure.segmentLine", { items: shown.join(join) }));
   }
   // 지역 믹스: code + share%.
   const regions = (m.regions ?? []).filter((r) => r.weight != null);
   if (regions.length > 0) {
-    lines.push(`지역 믹스: ${regions.map((r) => `${r.code} ${formatPct(r.weight, { unit: "percent" })}`).join(" · ")}`);
+    lines.push(
+      bu(locale, "structure.regionLine", {
+        items: regions.map((r) => `${r.code} ${formatPct(r.weight, { unit: "percent" })}`).join(join),
+      }),
+    );
   }
   // 가치사슬 위치: chainGrade + chainDirection (an S6-declared input —
   // flow.spec S6 inputs include 시장 정의·가치사슬 구조).
@@ -195,9 +208,9 @@ export function s1StructureLines(payload: string): string[] {
   const pos = cd?.position;
   const related = (cd?.relatedIndustries ?? []).slice(0, 6).map((r) => `${r.relation} ${r.name}`);
   if (pos || cg) {
-    const head = pos ? `가치사슬 위치: ${pos}` : "가치사슬 위치: 미기록";
-    const grade = cg?.grade ? `(사슬 등급 ${cg.grade}, hops ${cg.statisticalHops ?? 0})` : "";
-    const adj = related.length > 0 ? ` — 인접: ${related.join(" · ")}` : "";
+    const head = pos ? bu(locale, "structure.position", { position: pos }) : bu(locale, "structure.positionMissing");
+    const grade = cg?.grade ? bu(locale, "structure.grade", { grade: cg.grade, hops: cg.statisticalHops ?? 0 }) : "";
+    const adj = related.length > 0 ? bu(locale, "structure.adjacent", { related: related.join(join) }) : "";
     lines.push(`${head}${grade ? ` ${grade}` : ""}${adj}`.trimEnd());
   }
   // 기회/위험 요인: ≤5 each, suffixed with the matching sectionConfidence
@@ -206,12 +219,13 @@ export function s1StructureLines(payload: string): string[] {
     m.sectionConfidence?.find((e) => e.section === section)?.grade ?? null;
   const qualSuffix = (): string => {
     const g = sectionGrade(QUALITATIVE_SECTION);
-    return g ? ` (섹션 신뢰도 ${g})` : "";
+    return g ? bu(locale, "structure.qualSuffix", { grade: g }) : "";
   };
   const opp = (m.qualitative?.opportunityFactors ?? []).slice(0, 5);
   const risk = (m.qualitative?.riskFactors ?? []).slice(0, 5);
-  if (opp.length > 0) lines.push(`기회 요인: ${opp.join(" · ")}${qualSuffix()}`);
-  if (risk.length > 0) lines.push(`위험 요인: ${risk.join(" · ")}${qualSuffix()}`);
+  if (opp.length > 0)
+    lines.push(bu(locale, "structure.opportunityLine", { items: opp.join(join), suffix: qualSuffix() }));
+  if (risk.length > 0) lines.push(bu(locale, "structure.riskLine", { items: risk.join(join), suffix: qualSuffix() }));
   return lines;
 }
 
@@ -277,17 +291,21 @@ export function readStageFinancials(db: Database, industryId: string): StageFina
 
 /** The gap line naming the producing S1 activity (design §4.2/§4.3 exact
  * wording) — emitted when fact_industry has no rows for the industry. */
-export const STAGE_FINANCIALS_GAP_LINE =
-  "가치사슬 단계별 재무: 데이터 없음 — S1의 가치사슬 단계 재무 분석(value-chain-stage-financials, ADR-0066)이 산출하면 자동 반영";
+export const STAGE_FINANCIALS_GAP_LINE = catalogText("ko", "components.brownfieldUniverse.stageFinancials.gapLine");
 
-export function stageFinancialsLines(rows: StageFinancialRow[]): string[] {
-  if (rows.length === 0) return [STAGE_FINANCIALS_GAP_LINE];
+export function stageFinancialsLines(rows: StageFinancialRow[], locale = "ko"): string[] {
+  if (rows.length === 0) return [bu(locale, "stageFinancials.gapLine")];
   // Latest period per metric (the query is period-ordered; keep the last
   // occurrence of each metric_key within the ≤12-row bound).
   const latest = new Map<string, StageFinancialRow>();
   for (const r of rows) latest.set(r.metric_key, r);
-  return [...latest.values()].map(
-    (r) => `단계 재무: ${r.metric_key}=${r.value} (${r.period_label}, rev${r.revision_no})`,
+  return [...latest.values()].map((r) =>
+    bu(locale, "stageFinancials.line", {
+      metric: r.metric_key,
+      value: r.value,
+      period: r.period_label,
+      revision: r.revision_no,
+    }),
   );
 }
 
@@ -298,7 +316,7 @@ export function stageFinancialsLines(rows: StageFinancialRow[]): string[] {
  * ≤200자>`. Names are capped at 80 chars (no 60-char truncation) and the
  * requiredNote is carried; ≤12 rows plus a counted overflow line.
  */
-export function s3CapabilityLines(registerJson: string | null): { lines: string[]; total: number } {
+export function s3CapabilityLines(registerJson: string | null, locale = "ko"): { lines: string[]; total: number } {
   if (!registerJson) return { lines: [], total: 0 };
   let rows: Array<{
     capability?: string;
@@ -314,30 +332,33 @@ export function s3CapabilityLines(registerJson: string | null): { lines: string[
     return { lines: [], total: 0 };
   }
   const total = rows.length;
-  const heldLabel = (s: string | undefined): string =>
-    s === "leading"
-      ? "업계 리딩"
-      : s === "average"
-        ? "업계 평균"
-        : s === "partial"
-          ? "부분 보유"
-          : s === "none"
-            ? "미보유"
-            : "미판정";
-  const necessityLabel = (s: string | undefined): string =>
-    s === "essential" ? "필수" : s === "partial_essential" ? "부분 필수" : s === "optional" ? "선택" : "미정";
+  const heldLabel = (s: string | undefined): string => {
+    const key = s === "leading" || s === "average" || s === "partial" || s === "none" ? s : "unknown";
+    return bu(locale, `capability.held.${key}`);
+  };
+  const necessityLabel = (s: string | undefined): string => {
+    const key = s === "essential" || s === "partial_essential" || s === "optional" ? s : "unknown";
+    return bu(locale, `capability.necessity.${key}`);
+  };
   const lines = rows.slice(0, 12).map((r) => {
     const name = (r.capability ?? "").trim().slice(0, 80);
     const scopeNote = r.necessityScopeNote?.trim();
     const note = (r.requiredNote ?? "").trim().slice(0, 200);
     const head = [
-      `필요수준 ${(r.requiredLevel ?? "").trim()}`,
-      `보유 ${heldLabel(r.held?.status)}`,
-      `필요성 ${necessityLabel(r.necessity)}${scopeNote ? ` · ${scopeNote.trim().slice(0, 120)}` : ""}`,
-    ].join(" · ");
-    return `${name} (${head})${note ? ` — ${note}` : ""}`;
+      bu(locale, "capability.requiredLevel", { level: (r.requiredLevel ?? "").trim() }),
+      bu(locale, "capability.heldPart", { status: heldLabel(r.held?.status) }),
+      bu(locale, "capability.necessityPart", {
+        status: necessityLabel(r.necessity),
+        scope: scopeNote ? bu(locale, "capability.scopeFormat", { scope: scopeNote.trim().slice(0, 120) }) : "",
+      }),
+    ].join(bu(locale, "capability.join"));
+    return bu(locale, "capability.line", {
+      name,
+      head,
+      note: note ? bu(locale, "capability.noteSuffix", { note }) : "",
+    });
   });
-  if (total > 12) lines.push(`외 ${total - 12}건`);
+  if (total > 12) lines.push(bu(locale, "capability.overflow", { count: total - 12 }));
   return { lines, total };
 }
 
