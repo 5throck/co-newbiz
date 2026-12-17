@@ -16,7 +16,12 @@ const read = (p: string) => readFileSync(join(WEB, p), "utf8");
 // and the ko master catalog value (the original Korean label).
 const koCatalog = await import("../../app/web-next/locales/ko.json");
 const koOf = (key: string): string =>
-  key.split(".").reduce<unknown>((acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined), koCatalog) as string;
+  key
+    .split(".")
+    .reduce<unknown>(
+      (acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined),
+      koCatalog,
+    ) as string;
 
 const STAGE = read("components/stages/BusinessCaseStage.tsx");
 const CONNECT = read("components/business-case/S5ConnectBlock.tsx");
@@ -47,7 +52,9 @@ describe("IRR no-flow chip (scenario comparison)", () => {
     // i18n: chip text and tooltip are catalog keys; the ko values carry the wording.
     expect(STAGE).toContain('{t("noInvestmentFlowsTheS5")}');
     expect(STAGE).toContain('title={t("thatIsWhyThePayback")}');
-    expect(koOf("stages.s8.stage.noInvestmentFlowsTheS5")).toBe("투자 플로우 없음 — S5 계획에 설비투자(capex) 줄이 없습니다");
+    expect(koOf("stages.s8.stage.noInvestmentFlowsTheS5")).toBe(
+      "투자 플로우 없음 — S5 계획에 설비투자(capex) 줄이 없습니다",
+    );
     const tooltip = koOf("stages.s8.stage.thatIsWhyThePayback");
     expect(tooltip).toContain("BEP");
     expect(tooltip).toContain("capex");
@@ -55,7 +62,7 @@ describe("IRR no-flow chip (scenario comparison)", () => {
   test("payload flag is additive on the business-case GET only", () => {
     const route = read("app/api/projects/[id]/business-case/route.ts");
     expect(route).toContain("s5_plan_capex_zero: s5PlanCapexZero");
-    expect(route).toContain('pinnedPlanCapexTotal');
+    expect(route).toContain("pinnedPlanCapexTotal");
   });
 });
 
@@ -88,10 +95,22 @@ describe("greenfield column hygiene (scenario comparison)", () => {
   });
 });
 
+describe("IRR guard chip diagnostic tooltip (i18n)", () => {
+  test("title resolves the absolute catalog key through the root translator, not the stages.s8.stage scope", () => {
+    // `t` is scoped to stages.s8.stage; passing the absolute IRR_GUARD_DIAGNOSTIC_KEY doubles
+    // the prefix (stages.s8.stage.stages.s8.stage.irrGuardDiagnostic) and throws MISSING_MESSAGE.
+    expect(STAGE).toContain("title={tr(IRR_GUARD_DIAGNOSTIC_KEY)}");
+    expect(STAGE).not.toContain("title={t(IRR_GUARD_DIAGNOSTIC_KEY)}");
+    expect(koOf("stages.s8.stage.irrGuardDiagnostic")).toContain("\uac00\uc815 \uc810\uac80");
+  });
+});
+
 describe("capex-missing warnings (S5 connect + params)", () => {
   test("params GET carries the pinned plan capex total (greenfield only)", () => {
     const route = read("app/api/projects/[id]/business-case/params/route.ts");
-    expect(route).toContain("s5_pin_capex_total_krw_m: track === \"greenfield\" ? pinnedPlanCapexTotal(getDb(), id) : null");
+    expect(route).toContain(
+      's5_pin_capex_total_krw_m: track === "greenfield" ? pinnedPlanCapexTotal(getDb(), id) : null',
+    );
   });
   test("S5ConnectBlock warns when pinned AND pinned plan capex total is 0", () => {
     expect(CONNECT).toContain("const capexZero = pinned && data.s5_pin_capex_total_krw_m === 0;");
@@ -115,7 +134,9 @@ describe("s5ParamLinkage capex-zero annotation (pure)", () => {
   test("capex cell annotates when the plan has no capex line", () => {
     const cell = s5ParamLinkage("capex", { ...base, planCapexZero: true });
     expect(cell.kind).toBe("s5");
-    expect(cell.detail).toContain("\ub2e8, \uacc4\ud68d\uc5d0 \uc124\ube44\ud22c\uc790 \uc904\uc774 \uc5c6\uc2b5\ub2c8\ub2e4");
+    expect(cell.detail).toContain(
+      "\ub2e8, \uacc4\ud68d\uc5d0 \uc124\ube44\ud22c\uc790 \uc904\uc774 \uc5c6\uc2b5\ub2c8\ub2e4",
+    );
   });
   test("capex cell stays clean when the plan carries capex", () => {
     const cell = s5ParamLinkage("capex", { ...base });
@@ -156,7 +177,21 @@ describe("planCapexTotalOf (pure derivation)", () => {
   });
   test("no capex lines means 0 - not null", () => {
     expect(planCapexTotalOf(input([]))).toBe(0);
-    expect(planCapexTotalOf(input([{ category: "labor", period: "yearly", currency: "KRW", amountUnit: "krw_m", amountUnitConfirmed: true, amount: 50, startYear: 1 }]))).toBe(0);
+    expect(
+      planCapexTotalOf(
+        input([
+          {
+            category: "labor",
+            period: "yearly",
+            currency: "KRW",
+            amountUnit: "krw_m",
+            amountUnitConfirmed: true,
+            amount: 50,
+            startYear: 1,
+          },
+        ]),
+      ),
+    ).toBe(0);
   });
   test("unconfirmed-unit or non-KRW capex lines are filtered out (same filters as the copy path)", () => {
     expect(planCapexTotalOf(input([capex(100, { amountUnitConfirmed: false })]))).toBe(0);

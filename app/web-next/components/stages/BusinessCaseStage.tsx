@@ -1771,7 +1771,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                                             <span
                                               data-testid={`irr-guard-chip-${band}`}
                                               className="status-chip status-amber mt-1 block w-fit max-w-full whitespace-normal [overflow-wrap:anywhere]"
-                                              title={t(IRR_GUARD_DIAGNOSTIC_KEY)}
+                                              title={tr(IRR_GUARD_DIAGNOSTIC_KEY)}
                                             >
                                               {tr(IRR_GUARD_LABEL_KEYS[band])} {t("base2")}{" "}
                                               {irrThresholds
