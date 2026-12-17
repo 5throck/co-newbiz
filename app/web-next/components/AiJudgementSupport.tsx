@@ -4,6 +4,7 @@
 // (ADR-0118, boundary #2): "채택할 케이스" (adoption recommendation) and
 // "게이트 판단" (gate brief). Proposals only; the person records the decision.
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "../lib/api.ts";
 import { useAuth } from "../lib/auth-client.tsx";
 import { canWriteProject } from "../lib/project-write-access.ts";
@@ -38,6 +39,7 @@ export function AiJudgementSupport({
   canAct: boolean;
   onApplyRationale: (text: string) => void;
 }) {
+  const tr = useTranslations("components.aiJudgementSupport");
   const { me } = useAuth();
   const canBrief = canWriteProject(me?.role);
   const [reco, setReco] = useState<AdoptionReco | null>(null);
@@ -67,7 +69,7 @@ export function AiJudgementSupport({
       const r = await api.post<AdoptionReco>(`/api/projects/${id}/business-case/adoption-recommendation`, {});
       setReco(r.data);
     } catch (err) {
-      setRecoError(err instanceof Error ? err.message : "권고 생성 실패");
+      setRecoError(err instanceof Error ? err.message : tr("recoFailed"));
     } finally {
       setRecoLoading(false);
     }
@@ -79,7 +81,7 @@ export function AiJudgementSupport({
       const r = await api.post<GateBriefData>(`/api/projects/${id}/gate-brief`, { gate });
       setBrief(r.data);
     } catch (err) {
-      setBriefError(err instanceof Error ? err.message : "브리프 생성 실패");
+      setBriefError(err instanceof Error ? err.message : tr("briefFailed"));
     } finally {
       setBriefLoading(false);
     }
@@ -92,44 +94,38 @@ export function AiJudgementSupport({
   }
 
   return (
-    <section className="market-section sizing-step mt-3" aria-label="AI 판단 지원">
-      <h3 className="sizing-step-title text-[length:var(--fs-body)]">🤖 AI 판단 지원</h3>
+    <section className="market-section sizing-step mt-3" aria-label={tr("sectionAria")}>
+      <h3 className="sizing-step-title text-[length:var(--fs-body)]">{tr("heading")}</h3>
       <div className="flex flex-wrap items-center gap-2 mb-2">
         <button type="button" className="btn-ghost" disabled={busy} onClick={() => void generateAll()}>
-          {busy ? "생성 중..." : generated ? "재생성" : "AI 판단 지원 생성"}
+          {busy ? tr("generating") : generated ? tr("regenerate") : tr("generate")}
         </button>
-        <span className={`${CAP} text-[color:var(--muted-fg)]`}>
-          모두 제안일 뿐입니다 — 채택과 게이트 결정은 사람이 기록합니다 (경계 #2, ADR-0118).
-        </span>
+        <span className={`${CAP} text-[color:var(--muted-fg)]`}>{tr("disclaimer")}</span>
       </div>
 
       {canAct && (
-        <section className="border border-[color:var(--border)] rounded-lg px-3 py-2 mb-2" aria-label="채택할 케이스">
-          <h4 className="font-semibold text-[length:var(--fs-body)] mt-0 mb-1">채택할 케이스</h4>
+        <section className="border border-[color:var(--border)] rounded-lg px-3 py-2 mb-2" aria-label={tr("recoAria")}>
+          <h4 className="font-semibold text-[length:var(--fs-body)] mt-0 mb-1">{tr("recoHeading")}</h4>
           {recoError && (
             <p role="alert" className={`${CAP} text-[color:var(--red-fg)] mb-1`}>
               {recoError}
             </p>
           )}
-          {recoLoading && (
-            <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>
-              케이스 수치와 킬 크라이테리아를 근거로 초안을 작성하는 중...
-            </p>
-          )}
+          {recoLoading && <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>{tr("recoLoading")}</p>}
           {!reco && !recoLoading && !recoError && (
-            <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>
-              권고 케이스와 근거, "무엇이 바뀌면 뒤집히는가" 초안을 작성합니다. ★ 권고안(결정론)과는 별개 제안입니다.
-            </p>
+            <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>{tr("recoIntro")}</p>
           )}
           {reco && (
             <>
               <p className="mb-1 flex flex-wrap items-center gap-1">
                 <span className={`status-chip ${reco.source === "llm" ? "status-in-progress" : "status-not-started"}`}>
-                  {reco.source === "llm" ? `LLM 제안${reco.provider ? ` · ${reco.provider}` : ""}` : "결정론 폴백"}
+                  {reco.source === "llm"
+                    ? `${tr("recoLlm")}${reco.provider ? ` · ${reco.provider}` : ""}`
+                    : tr("recoFallback")}
                 </span>
                 {reco.recommendation.recommended_model_id && (
                   <span className="status-chip status-green">
-                    권고:{" "}
+                    {tr("recoRecommended")}{" "}
                     {cases.find((c) => c.id === reco.recommendation.recommended_model_id)?.name ??
                       reco.recommendation.recommended_model_id}
                   </span>
@@ -138,12 +134,12 @@ export function AiJudgementSupport({
               {reco.note && <p className={`${CAP} text-[color:var(--muted-fg)] mb-1`}>{reco.note}</p>}
               {reco.recommendation.rationale_draft && (
                 <p className={`${CAP} mb-1`}>
-                  <span className="font-semibold">채택 근거 초안:</span> {reco.recommendation.rationale_draft}
+                  <span className="font-semibold">{tr("rationaleDraft")}</span> {reco.recommendation.rationale_draft}
                 </p>
               )}
               {reco.recommendation.what_would_change && (
                 <p className={`${CAP} mb-1`}>
-                  <span className="font-semibold">권고가 뒤집히는 조건:</span> {reco.recommendation.what_would_change}
+                  <span className="font-semibold">{tr("whatWouldChange")}</span> {reco.recommendation.what_would_change}
                 </p>
               )}
               {reco.recommendation.cautions.length > 0 && (
@@ -152,7 +148,7 @@ export function AiJudgementSupport({
                 </p>
               )}
               <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>
-                이 제안이 본 산출물: {reco.manifest.join(" · ")}
+                {tr("manifest")} {reco.manifest.join(" · ")}
               </p>
             </>
           )}
@@ -160,20 +156,16 @@ export function AiJudgementSupport({
       )}
 
       {canBrief && (
-        <section className="border border-[color:var(--border)] rounded-lg px-3 py-2" aria-label="게이트 판단">
-          <h4 className="font-semibold text-[length:var(--fs-body)] mt-0 mb-1">게이트 판단</h4>
+        <section className="border border-[color:var(--border)] rounded-lg px-3 py-2" aria-label={tr("gateAria")}>
+          <h4 className="font-semibold text-[length:var(--fs-body)] mt-0 mb-1">{tr("gateHeading")}</h4>
           {briefError && (
             <p role="alert" className={`${CAP} text-[color:var(--red-fg)] mb-1`}>
               {briefError}
             </p>
           )}
-          {briefLoading && (
-            <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>진행 산출물을 근거로 브리프를 작성하는 중...</p>
-          )}
+          {briefLoading && <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>{tr("briefLoading")}</p>}
           {!brief && !briefLoading && !briefError && (
-            <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>
-              AI가 진행 산출물을 근거로 권고와 근거 초안을 작성해 줍니다 — 기록은 사람의 몫입니다.
-            </p>
+            <p className={`${CAP} text-[color:var(--muted-fg)] mb-0`}>{tr("briefIntro")}</p>
           )}
           {brief && (
             <GateBriefBody briefData={brief} currentGate={gate} onApply={onApplyRationale} projectId={projectId} />

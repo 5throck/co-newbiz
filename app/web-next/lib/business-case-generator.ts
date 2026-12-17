@@ -86,6 +86,28 @@ import {
   resolvePinnedS5SimConsumption,
   s5SourceOptedIn,
 } from "./s5-plan-pin-s8.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { catalogText, legacyKoText, prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
+
+/** Catalog text for S8 deterministic prose (payload.s8.bc.*) in one locale. */
+function bcText(
+  locale: string | null | undefined,
+  suffix: string,
+  params: Record<string, string | number | boolean> = {},
+): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  return translateProseRef(prose(`payload.s8.bc.${suffix}`, params), loc);
+}
+
+/** True when a stored/derived provenance source says a person confirmed the
+ * value (ko "사용자 확정 ..." or en "User-confirmed ..."). */
+function isUserConfirmedSource(source: string | null | undefined): boolean {
+  if (typeof source !== "string") return false;
+  return [defaultLocale, "en"].some((loc) =>
+    source.startsWith(catalogText(loc, "payload.s8.bc.params.user_confirmed_prefix")),
+  );
+}
 
 // Per-step S8 agent assignment reads from process/flow.spec.yaml (SSOT,
 // ADR-0074) — each execution step maps to the spec activity that owns its
@@ -106,10 +128,14 @@ export const SCENARIOS = ["base", "upside", "downside"] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
 export const SCENARIO_LABEL: Record<Scenario, string> = {
-  base: "기본(Base)",
-  upside: "상승(Upside)",
-  downside: "하락(Downside)",
+  base: legacyKoText("payload.s8.bc.scenario.base"),
+  upside: legacyKoText("payload.s8.bc.scenario.upside"),
+  downside: legacyKoText("payload.s8.bc.scenario.downside"),
 };
+
+export function scenarioLabel(scenario: Scenario, locale?: string | null): string {
+  return bcText(locale, `scenario.${scenario}`);
+}
 
 // ── Dual-perspective growth model (ADR-0117) ────────────────────────────────
 // Every scenario case is computed in TWO variants from the same seeded engine:
@@ -263,8 +289,9 @@ export function resolveOverseasCompanyRevenue(
 export function resolveGrowthModel(
   db: ReturnType<typeof getDb>,
   projectId: string,
-  opts?: { companyId?: string | null },
+  opts?: { companyId?: string | null; locale?: string | null },
 ): GrowthModel {
+  const locale = opts?.locale ?? null;
   const opp = db
     .query(
       "SELECT o.id AS opp_id, o.growth_rate, o.market_scope FROM md_project p LEFT JOIN opportunity o ON o.id = p.source_opportunity_id WHERE p.id = ?",
@@ -280,10 +307,10 @@ export function resolveGrowthModel(
   const marketGrowth = entryCtx?.growthRate ?? opp?.growth_rate ?? 0.05;
   const marketGrowthSource =
     entryCtx?.growthRate != null
-      ? `진입시장 성장률 (S2 확정 — ${formatPct(entryCtx.growthRate)})`
+      ? bcText(locale, "growth.entry_market", { rate: formatPct(entryCtx.growthRate) })
       : opp?.growth_rate != null
-        ? "시장 성장률 (opportunity)"
-        : "기본값 5% (기회 미입력)";
+        ? bcText(locale, "growth.opportunity")
+        : bcText(locale, "growth.default_5pct");
   // 에스컬레이션 조정 CAGR 대체 블록은 제거되었다 (design 2026-11-13-calibration-
   // loop-convergence §3.2) — ×0.85 스케일링 에스컬레이션 삭제로 우선 적용할
   // 조정치가 존재하지 않는다. 시장 성장률은 진입시장·기회 값을 그대로 쓴다.
@@ -302,13 +329,14 @@ export function resolveGrowthModel(
   // md_project.company_id (greenfield/project-level 호환).
   // Greenfield: the historical variant is Brown Field comparison evidence only,
   // so a linked company (financial-analysis tab / WACC subject) is not used here.
-  const proj = opts
+  const hasSubjectOpt = opts !== undefined && "companyId" in opts;
+  const proj = hasSubjectOpt
     ? undefined
     : (db.query("SELECT company_id, track FROM md_project WHERE id = ?").get(projectId) as
         | { company_id: string | null; track: string | null }
         | undefined);
-  const p = opts
-    ? opts.companyId
+  const p = hasSubjectOpt
+    ? opts?.companyId
       ? { company_id: opts.companyId }
       : undefined
     : proj?.track === "greenfield"
@@ -362,8 +390,11 @@ export function resolveGrowthModel(
           companyRevenue = {
             krwM: overseas.krwM,
             year: overseas.fiscalYear,
-            source:
-              `해외 공시 ${overseas.sourceCode ?? ""} (${overseas.currency}, FX ${overseas.fx?.rateDate ?? ""})`.trim(),
+            source: bcText(locale, "growth.overseas_disclosure", {
+              sourceCode: overseas.sourceCode ?? "",
+              currency: overseas.currency ?? "",
+              rateDate: overseas.fx?.rateDate ?? "",
+            }).trim(),
           };
         } else {
           companyRevenueReason = overseas.reason;
@@ -387,18 +418,21 @@ export function resolveGrowthModel(
     const blended = clampDisp((clampedHist + betaVol) / 2);
     if (blended === null) throw new Error("unreachable: blend of two clamped dispersions");
     marketDisp = blended;
-    marketDispSource = `블렌딩 (과거 ${pct1(clampedHist)} + 자산변동성 ${pct1(betaVol)})`;
+    marketDispSource = bcText(locale, "growth.vol_blended", {
+      hist: pct1(clampedHist),
+      beta: pct1(betaVol),
+    });
   } else if (clampedHist !== null) {
     marketDisp = clampedHist;
-    marketDispSource = "과거 매출 변동성 (DART)";
+    marketDispSource = bcText(locale, "growth.vol_hist_dart");
   } else if (betaVol !== null) {
     const clampedBeta = clampDisp(betaVol);
     if (clampedBeta === null) throw new Error("unreachable: betaVol is finite and positive");
     marketDisp = clampedBeta;
-    marketDispSource = "WACC 자산 변동성";
+    marketDispSource = bcText(locale, "growth.vol_wacc_asset");
   } else {
     marketDisp = DISP_FLOOR;
-    marketDispSource = "기본 2% (변동성 원천 없음)";
+    marketDispSource = bcText(locale, "growth.vol_default_2pct");
   }
 
   return {
@@ -409,9 +443,15 @@ export function resolveGrowthModel(
         : {
             growth: histCagr,
             disp: clampedHist ?? DISP_FLOOR,
-            // biome-ignore format: keep the source label on one line — i18n-lint counts Korean lines
-            growthSource: histCagrBasis === "last_leg" ? `과거 ${histYears}년 매출 최근 구간 CAGR (DART, ${histCagrBreakPeriod ?? "?"}년 변이점 — 단일 CAGR 아님)` : `과거 ${histYears}년 매출 CAGR (DART)`,
-            dispSource: histVol !== null ? "과거 매출 증감률 표준편차 (DART)" : "과거 변동성 부족 — 하한 적용",
+            growthSource:
+              histCagrBasis === "last_leg"
+                ? bcText(locale, "growth.hist_last_leg", {
+                    years: histYears,
+                    breakPeriod: histCagrBreakPeriod ?? "?",
+                  })
+                : bcText(locale, "growth.hist_single", { years: histYears }),
+            dispSource:
+              histVol !== null ? bcText(locale, "growth.hist_disp_std") : bcText(locale, "growth.hist_disp_floor"),
           },
     companyRevenue,
     companyRevenueReason,
@@ -718,6 +758,8 @@ export type CaseWaccScope = { scope: "project" } | { scope: "target"; companyId:
 
 export interface CaseInputs {
   projectId: string;
+  /** Output locale captured at generation request time (deterministic prose). */
+  locale?: string | null;
   /** ADR-0143 target axis — set for brownfield per-target cases (the shortlist
    *  subject this instance analyzes). Greenfield/project-level cases stay
    *  NULL, which also keeps legacy seeds byte-identical. */
@@ -1081,6 +1123,7 @@ export interface BusinessCaseParams {
 export function resolveBusinessCaseParams(
   db: { query: (sql: string) => { get: (...args: unknown[]) => unknown; all: (...args: unknown[]) => unknown[] } },
   projectId: string,
+  locale?: string | null,
 ): BusinessCaseParams {
   const capture = db
     .query(
@@ -1116,7 +1159,9 @@ export function resolveBusinessCaseParams(
   };
   const ratio = (key: string, fallback: number): { value: number; source: string } => {
     const v = scalar(key);
-    return v !== null && v >= 0 ? { value: v, source: `사용자 확정 (${key})` } : { value: fallback, source: "기본값" };
+    return v !== null && v >= 0
+      ? { value: v, source: bcText(locale, "params.user_confirmed", { key }) }
+      : { value: fallback, source: bcText(locale, "params.default") };
   };
   const opex = ratio("bc.opex_ratio", OPEX_RATIO);
   const capex = ratio("bc.capex_ratio", CAPEX_RATIO);
@@ -1155,9 +1200,14 @@ export function resolveBusinessCaseParams(
   return {
     captureRate: capture && Number.isFinite(capture.value) && capture.value > 0 ? capture.value : CAPTURE_RATE,
     captureSource:
-      capture && Number.isFinite(capture.value) && capture.value > 0 ? "사용자 확정 (bc.capture_rate)" : "기본값",
+      capture && Number.isFinite(capture.value) && capture.value > 0
+        ? bcText(locale, "params.user_confirmed", { key: "bc.capture_rate" })
+        : bcText(locale, "params.default"),
     rampUp,
-    rampSource: rampByYear.size > 0 ? "사용자 확정 (bc.ramp_up.y*)" : "기본값",
+    rampSource:
+      rampByYear.size > 0
+        ? bcText(locale, "params.user_confirmed", { key: "bc.ramp_up.y*" })
+        : bcText(locale, "params.default"),
     opexRatio: opex.value,
     opexSource: opex.source,
     capexRatio: capex.value,
@@ -1166,28 +1216,37 @@ export function resolveBusinessCaseParams(
     initialInvestmentSource: initInv.source,
     investmentBasis: investmentBasisOfCode(basisCode),
     investmentBasisSource:
-      basisCode != null ? "사용자 확정 (bc.investment_basis)" : "기본값 (비율 추정, ADR-0174 OD-4)",
+      basisCode != null
+        ? bcText(locale, "params.user_confirmed", { key: "bc.investment_basis" })
+        : bcText(locale, "params.default_ratio"),
     acquisitionEvRevenue: acqBandDefault,
     acquisitionEvRevenueSource:
-      acqBandDefault !== null
-        ? "확정 밴드 기본 배수 (bc.acquisition_ev_revenue_band.default)"
-        : "기본값 (스크리닝 자리값 3.0× — 출처 미확보)",
+      acqBandDefault !== null ? bcText(locale, "params.band_default") : bcText(locale, "params.entry_default"),
     exitEvRevenue: exitEv !== null && exitEv > 0 ? exitEv : null,
     exitEvRevenueSource:
       exitEv !== null && exitEv > 0
-        ? "사용자 확정 (bc.exit_ev_revenue)"
-        : "미확정 — 인수(진입) 배수와 동일 (멀티플 확대 없음)",
+        ? bcText(locale, "params.user_confirmed", { key: "bc.exit_ev_revenue" })
+        : bcText(locale, "params.exit_unset"),
     acquisitionEvRevenueBand: resolveConfirmedEvBand(db, projectId),
     fadeHorizonYears: Math.min(Math.max(Math.round(fadeH.value), 1), 50),
     fadeHorizonSource: fadeH.source,
     growthTerminal: gTerminal !== null && gTerminal >= 0 ? gTerminal : null,
-    growthTerminalSource: gTerminal !== null && gTerminal >= 0 ? "사용자 확정 (bc.growth_terminal)" : "기본값",
+    growthTerminalSource:
+      gTerminal !== null && gTerminal >= 0
+        ? bcText(locale, "params.user_confirmed", { key: "bc.growth_terminal" })
+        : bcText(locale, "params.default"),
     growthOverride: growthOv,
-    growthOverrideSource: growthOv !== null ? "사용자 오버라이드 (bc.growth_override)" : "기본값",
+    growthOverrideSource:
+      growthOv !== null
+        ? bcText(locale, "params.user_override", { key: "bc.growth_override" })
+        : bcText(locale, "params.default"),
     // a stored negative is discarded (falls back to the derived model) —
     // a negative sigma would mirror the noise distribution.
     sigmaOverride: sigmaOv !== null && sigmaOv >= 0 ? sigmaOv : null,
-    sigmaOverrideSource: sigmaOv !== null ? "사용자 오버라이드 (bc.sigma_override)" : "기본값",
+    sigmaOverrideSource:
+      sigmaOv !== null
+        ? bcText(locale, "params.user_override", { key: "bc.sigma_override" })
+        : bcText(locale, "params.default"),
     horizonYears: Math.min(Math.max(Math.round(horizon.value), 1), 50),
     horizonSource: horizon.source,
     iterations: Math.min(Math.max(Math.round(iterations.value), 1), 10_000_000),
@@ -1205,9 +1264,9 @@ export function resolveBusinessCaseParams(
     s5Source: activePin ? "pinned" : "copy",
     s5SourceSource: activePin
       ? s5OptedIn
-        ? "사용자 확정 (bc.s5_source)"
-        : "기본 (S5와 연결됨, ADR-0178 개정)"
-      : "기본값 (복사본, ADR-0178)",
+        ? bcText(locale, "params.user_confirmed", { key: "bc.s5_source" })
+        : bcText(locale, "params.s5_default_linked")
+      : bcText(locale, "params.s5_default_copy"),
     s5PinId: activePin ? activePin.pin.id : null,
   };
 }
@@ -1377,45 +1436,46 @@ export async function recordBusinessCaseParams(
 
 /** Deterministic defaults for hand-built contexts without bcParams. */
 /** Default parameter set — exported for the ADR-0174 s5_plan tests. */
-export function resolveBusinessCaseParamsDefaults(): BusinessCaseParams {
+export function resolveBusinessCaseParamsDefaults(locale?: string | null): BusinessCaseParams {
+  const def = bcText(locale, "params.default");
   return {
     captureRate: CAPTURE_RATE,
-    captureSource: "기본값",
+    captureSource: def,
     rampUp: DEFAULT_RAMP_UP,
-    rampSource: "기본값",
+    rampSource: def,
     opexRatio: OPEX_RATIO,
-    opexSource: "기본값",
+    opexSource: def,
     capexRatio: CAPEX_RATIO,
-    capexSource: "기본값",
+    capexSource: def,
     initialInvestmentRatio: INITIAL_INVESTMENT_RATIO,
-    initialInvestmentSource: "기본값",
+    initialInvestmentSource: def,
     investmentBasis: "ratio",
-    investmentBasisSource: "기본값 (비율 추정, ADR-0174 OD-4)",
+    investmentBasisSource: bcText(locale, "params.default_ratio"),
     s5PlanHorizonYears: null,
     s5Source: "copy",
-    s5SourceSource: "기본값 (복사본, ADR-0178)",
+    s5SourceSource: bcText(locale, "params.s5_default_copy"),
     s5PinId: null,
     acquisitionEvRevenue: null,
-    acquisitionEvRevenueSource: "기본값 (스크리닝 자리값 3.0× — 출처 미확보)",
+    acquisitionEvRevenueSource: bcText(locale, "params.entry_default"),
     exitEvRevenue: null,
-    exitEvRevenueSource: "미확정 — 인수(진입) 배수와 동일 (멀티플 확대 없음)",
+    exitEvRevenueSource: bcText(locale, "params.exit_unset"),
     acquisitionEvRevenueBand: null,
     fadeHorizonYears: FADE_HORIZON_YEARS,
-    fadeHorizonSource: "기본값",
+    fadeHorizonSource: def,
     growthTerminal: null,
-    growthTerminalSource: "기본값",
+    growthTerminalSource: def,
     growthOverride: null,
-    growthOverrideSource: "기본값",
+    growthOverrideSource: def,
     sigmaOverride: null,
-    sigmaOverrideSource: "기본값",
+    sigmaOverrideSource: def,
     horizonYears: HORIZON_YEARS,
-    horizonSource: "기본값",
+    horizonSource: def,
     iterations: MC_ITERATIONS,
-    iterationsSource: "기본값",
+    iterationsSource: def,
     irrFlagThreshold: IRR_FLAG_THRESHOLD_DEFAULT,
-    irrFlagThresholdSource: "기본값",
+    irrFlagThresholdSource: def,
     irrCautionThreshold: IRR_CAUTION_THRESHOLD_DEFAULT,
-    irrCautionThresholdSource: "기본값",
+    irrCautionThresholdSource: def,
   };
 }
 
@@ -1433,10 +1493,13 @@ function year1RevenueOf(inputs: CaseInputs, deltaGrowth: number): { value: numbe
   if (inputs.revenueAnchor) {
     return { value: inputs.revenueAnchor.krwM * deltaGrowth, source: inputs.revenueAnchor.source };
   }
-  const bc = inputs.bcParams ?? resolveBusinessCaseParamsDefaults();
+  const bc = inputs.bcParams ?? resolveBusinessCaseParamsDefaults(inputs.locale);
   return {
     value: inputs.marketSizeKrwM * bc.captureRate * deltaGrowth,
-    source: `시장규모 × 시장점유율 ${formatPct(bc.captureRate)} (${bc.captureSource})`,
+    source: bcText(inputs.locale, "revenue.market_capture", {
+      rate: formatPct(bc.captureRate),
+      captureSource: bc.captureSource,
+    }),
   };
 }
 
@@ -1447,14 +1510,17 @@ function year1RevenueOf(inputs: CaseInputs, deltaGrowth: number): { value: numbe
  *  (bc.initial_investment_ratio kind=user), which wins. Everything else
  *  keeps ADR-0106's year-1-revenue ratio. */
 function initialInvestmentOf(inputs: CaseInputs, year1Revenue: number): { value: number; source: string } {
-  const ratioUserPinned = inputs.bcParams?.initialInvestmentSource.startsWith("사용자") ?? false;
+  const ratioUserPinned = isUserConfirmedSource(inputs.bcParams?.initialInvestmentSource);
   if (inputs.acquisition && inputs.revenueAnchor && !ratioUserPinned) {
     return {
       value: inputs.revenueAnchor.krwM * inputs.acquisition.evRevenue,
-      source: `인수 기업가치 — 대상 매출 × ${inputs.acquisition.evRevenue.toFixed(2)}배 (${inputs.acquisition.source})`,
+      source: bcText(inputs.locale, "revenue.acquisition_value", {
+        multiple: inputs.acquisition.evRevenue.toFixed(2),
+        source: inputs.acquisition.source,
+      }),
     };
   }
-  const bc = inputs.bcParams ?? resolveBusinessCaseParamsDefaults();
+  const bc = inputs.bcParams ?? resolveBusinessCaseParamsDefaults(inputs.locale);
   return { value: year1Revenue * bc.initialInvestmentRatio, source: `ADR-0106 (${bc.initialInvestmentSource})` };
 }
 
@@ -1464,7 +1530,7 @@ function initialInvestmentOf(inputs: CaseInputs, year1Revenue: number): { value:
  *  동일 (멀티플 확대 없음, 보수). 0 = no exit value (legacy contract). The
  *  retired `bc.acquisition_ev_revenue` direct pin no longer moves either side. */
 function exitEvRevenueOf(inputs: CaseInputs): number {
-  const ratioUserPinned = inputs.bcParams?.initialInvestmentSource.startsWith("사용자") ?? false;
+  const ratioUserPinned = isUserConfirmedSource(inputs.bcParams?.initialInvestmentSource);
   if (inputs.acquisition && inputs.revenueAnchor && !ratioUserPinned) {
     return inputs.bcParams?.exitEvRevenue ?? inputs.acquisition.evRevenue;
   }
@@ -1836,6 +1902,7 @@ export function s5PnlYearPlan(
   utilizationByYear: number[],
   opexRatio: number,
   capexRatio: number,
+  locale?: string | null,
 ): { years: S5PnlYear[]; fallbackYears: number; preLaunchKrwM: number } {
   const preLaunchKrwM = plan.preLaunchKrwM ?? 0;
   const years: S5PnlYear[] = [];
@@ -1852,8 +1919,12 @@ export function s5PnlYearPlan(
     const withinPlan = i < plan.capexByYear.length;
     const capexKrwM = withinPlan ? plan.capexByYear[i] : revUtil * capexRatio;
     const capexFallback = !withinPlan;
-    const opexFallbackLabel = opexFallback ? "비율 대체 (계획 미포함 연도)" : "S5 계획";
-    const capexFallbackLabel = capexFallback ? "비율 대체 (계획 기간 외)" : "S5 계획";
+    const opexFallbackLabel = opexFallback
+      ? bcText(locale, "fallback.opex_uncovered")
+      : bcText(locale, "fallback.s5_plan");
+    const capexFallbackLabel = capexFallback
+      ? bcText(locale, "fallback.capex_beyond")
+      : bcText(locale, "fallback.s5_plan");
     years.push({ year, opexKrwM, capexKrwM, opexFallback, capexFallback, opexFallbackLabel, capexFallbackLabel });
   }
   return { years, fallbackYears: years.filter((y) => y.opexFallback || y.capexFallback).length, preLaunchKrwM };
@@ -1918,18 +1989,23 @@ export function effGrowthDisp(
     ? variant === "historical"
       ? (gm.historical ?? gm.market)
       : gm.market
-    : { growth: inputs.anchorGrowth, disp: 0.02, growthSource: "기본값", dispSource: "고정 2%" };
+    : {
+        growth: inputs.anchorGrowth,
+        disp: 0.02,
+        growthSource: bcText(inputs.locale, "params.default"),
+        dispSource: bcText(inputs.locale, "growth.fixed_2pct"),
+      };
   // REQ-W6-2 resolution tail: a user override (bc.growth_override /
   // bc.sigma_override) beats the derived model; the scenario delta still
   // applies on top so scenario semantics survive an override.
   const growthOv = inputs.bcParams?.growthOverride ?? null;
   const sigmaOv = inputs.bcParams?.sigmaOverride ?? null;
+  const overrideFallback = bcText(inputs.locale, "params.user_override_short");
   return {
     growth: (growthOv ?? base.growth) * delta.growth,
     disp: (sigmaOv ?? base.disp) * delta.disp,
-    growthSource:
-      growthOv !== null ? (inputs.bcParams?.growthOverrideSource ?? "사용자 오버라이드") : base.growthSource,
-    dispSource: sigmaOv !== null ? (inputs.bcParams?.sigmaOverrideSource ?? "사용자 오버라이드") : base.dispSource,
+    growthSource: growthOv !== null ? (inputs.bcParams?.growthOverrideSource ?? overrideFallback) : base.growthSource,
+    dispSource: sigmaOv !== null ? (inputs.bcParams?.sigmaOverrideSource ?? overrideFallback) : base.dispSource,
   };
 }
 
@@ -1937,7 +2013,10 @@ export function effGrowthDisp(
  *  caseInputsForTarget — everything EXCEPT growthModel, so a brownfield
  *  multi-target run (D3) resolves the project base once per project run
  *  instead of once per subject. */
-export function caseInputsBaseForProject(projectId: string): Omit<CaseInputs, "growthModel" | "targetId"> {
+export function caseInputsBaseForProject(
+  projectId: string,
+  locale?: string | null,
+): Omit<CaseInputs, "growthModel" | "targetId"> {
   const row = getDb()
     .query(
       `SELECT o.market_size_krw_m, o.growth_rate, o.target_scope_json, o.sizing_version_id, p.source_opportunity_id
@@ -1957,7 +2036,7 @@ export function caseInputsBaseForProject(projectId: string): Omit<CaseInputs, "g
   // facts (brownfield promotion path): documented, never random. growth_rate
   // is stored as a RATIO (evidence_var unit 'ratio', migration 0017; seeds
   // store 0.06) and is used as-is — no percent conversion.
-  const bcParams = resolveBusinessCaseParams(getDb(), projectId);
+  const bcParams = resolveBusinessCaseParams(getDb(), projectId, locale);
   const s5Plan = resolveS5InvestmentPlan(getDb(), projectId);
   // ADR-0178 slice 0 — resolve the plan pin once; the s5Sim field below uses
   // the pinned run only when the pin names a usable run (same guard the
@@ -2041,6 +2120,7 @@ export function caseInputsBaseForProject(projectId: string): Omit<CaseInputs, "g
     : null;
   return {
     projectId,
+    ...(locale ? { locale } : {}),
     marketSizeKrwM: entryMarketKrwM ?? row?.market_size_krw_m ?? 50000,
     // ADR-0181 slice 5 — the subject-market growth (S2 확정) replaces the
     // whole-market opportunity growth as the anchor growth; unset → legacy
@@ -2098,10 +2178,10 @@ export function caseInputsBaseForProject(projectId: string): Omit<CaseInputs, "g
   };
 }
 
-export function caseInputsForProject(projectId: string): CaseInputs {
+export function caseInputsForProject(projectId: string, locale?: string | null): CaseInputs {
   return {
-    ...caseInputsBaseForProject(projectId),
-    growthModel: resolveGrowthModel(getDb(), projectId),
+    ...caseInputsBaseForProject(projectId, locale),
+    growthModel: resolveGrowthModel(getDb(), projectId, { locale }),
   };
 }
 
@@ -2138,7 +2218,8 @@ export function caseInputsForTarget(
   base: Omit<CaseInputs, "growthModel" | "targetId"> = caseInputsBaseForProject(projectId),
 ): CaseInputs {
   const { wacc, waccScope } = resolveTargetCaseWacc(projectId, target, base.wacc);
-  const growthModel = resolveGrowthModel(getDb(), projectId, { companyId: target.companyId });
+  const locale = base.locale ?? null;
+  const growthModel = resolveGrowthModel(getDb(), projectId, { companyId: target.companyId, locale });
   // Brownfield revenue anchor: an M&A case discounts the TARGET's acquired
   // revenue base — market-size × capture-rate models a from-scratch entry and
   // ignores the target's scale entirely (a 몇백억-revenue target valued at
@@ -2147,7 +2228,10 @@ export function caseInputsForTarget(
   const revenueAnchor = growthModel.companyRevenue
     ? {
         krwM: growthModel.companyRevenue.krwM,
-        source: `대상 회사 최신 연매출 ${growthModel.companyRevenue.year} (${growthModel.companyRevenue.source ?? "DART"})`,
+        source: bcText(locale, "revenue.company_latest", {
+          year: growthModel.companyRevenue.year,
+          source: growthModel.companyRevenue.source ?? "DART",
+        }),
       }
     : undefined;
   // Acquisition pricing (benchmark design 2026-10-10): with a revenue anchor
@@ -2162,7 +2246,9 @@ export function caseInputsForTarget(
           source:
             base.bcParams.acquisitionEvRevenue !== null
               ? base.bcParams.acquisitionEvRevenueSource
-              : `컴프 기본값 ${ACQUISITION_EV_REVENUE_DEFAULT.toFixed(1)}× — 글로벌 로보틱스/자동화 M&A 밴드 2–6× (이 도메인에 대한 출처 없음, 참고용)`,
+              : bcText(locale, "revenue.comp_default", {
+                  multiple: ACQUISITION_EV_REVENUE_DEFAULT.toFixed(1),
+                }),
         }
       : undefined;
   return {
@@ -2428,19 +2514,26 @@ export function buildS8JobSpec(
 ): Record<string, unknown> {
   const delta = SCENARIO_DELTA[scenario];
   const eff = effGrowthDisp(inputs, scenario, variant);
-  const bc = inputs.bcParams ?? resolveBusinessCaseParamsDefaults();
+  const locale = inputs.locale ?? null;
+  const bc = inputs.bcParams ?? resolveBusinessCaseParamsDefaults(locale);
   const opexRatio = opexRatioOf(inputs, scenario);
   const y1 = year1RevenueOf(inputs, delta.growth);
   const s5 = s5PlanOf(inputs);
+  const s5PlanRef = (plan: { pinId?: string | null; modelId: string }): string =>
+    plan.pinId
+      ? bcText(locale, "s5.pin_ref", { pinId: plan.pinId })
+      : bcText(locale, "s5.model_ref", { modelId: plan.modelId });
   const initInv = s5?.pnl
     ? {
         value: s5.plan.preLaunchKrwM ?? 0,
-        source: `S5 계획 출시 전 투자 합계 — ${s5.plan.pinId ? `S5 고정 참조 ${s5.plan.pinId}` : `greenfield_cost model ${s5.plan.modelId}`} (year-0 무할인, OD-3)${(s5.plan.preLaunchKrwM ?? 0) === 0 ? " (출시 전 투자 미지정)" : ""}`,
+        source: `${bcText(locale, "s5.prelaunch_source_model", { ref: s5PlanRef(s5.plan) })}${
+          (s5.plan.preLaunchKrwM ?? 0) === 0 ? bcText(locale, "s5.prelaunch_unset_suffix") : ""
+        }`,
       }
     : s5
       ? {
           value: s5.plan.capexByYear[0],
-          source: `S5 투자 계획 Y1 집행액 — ${s5.plan.pinId ? `S5 고정 참조 ${s5.plan.pinId}` : `greenfield_cost model ${s5.plan.modelId}`} (OD-3: 계획 1년차 지출을 year-0으로 반영)`,
+          source: bcText(locale, "s5.y1_capex_source_model", { ref: s5PlanRef(s5.plan) }),
         }
       : initialInvestmentOf(inputs, y1.value);
   const exitMult = exitEvRevenueOf(inputs);
@@ -2510,7 +2603,11 @@ export function buildS8JobSpec(
                   expected: 1.0,
                   high: 1 + (inputs.entryMarketFxVolatility ?? 0.1),
                   unit: "index",
-                  source: `환 리스크 지수 — ${inputs.entryMarketFx.currency} 기준 환율 ${inputs.entryMarketFx.rate} ±${formatPct(inputs.entryMarketFxVolatility ?? 0.1)} (반복당 상수, fx_basis=index-no-drift)`,
+                  source: bcText(locale, "fx.index_source", {
+                    currency: inputs.entryMarketFx.currency,
+                    rate: inputs.entryMarketFx.rate,
+                    vol: formatPct(inputs.entryMarketFxVolatility ?? 0.1),
+                  }),
                 },
               }
             : {}),
@@ -2520,7 +2617,10 @@ export function buildS8JobSpec(
             unit: "ratio",
             source:
               inputs.targetCostWiring && scenario === "downside"
-                ? `${bc.opexSource} × 타겟코스팅 격차 반영 (+${formatPct(inputs.targetCostWiring.uplift - 1)}, REQ-W2-3)`
+                ? bcText(locale, "opex.target_cost_suffix", {
+                    source: bc.opexSource,
+                    uplift: formatPct(inputs.targetCostWiring.uplift - 1),
+                  })
                 : bc.opexSource,
           },
           capex_ratio: {
@@ -2528,9 +2628,17 @@ export function buildS8JobSpec(
             value: s5 ? 0 : bc.capexRatio, // s5: 스케줄이 대체 — 비율과 스케줄의 이중 계상은 이중계산 (design §6.2)
             unit: "ratio",
             source: s5?.pnl
-              ? `계획 기간은 S5 스케줄, 계획 기간 외에는 가동률 반영 매출 x capex 비율로 대체 (${s5.plan.pinId ? `S5 고정 참조 ${s5.plan.pinId}` : `model ${s5.plan.modelId}`})`
+              ? bcText(locale, "capex.s5_pnl_source", {
+                  ref: s5.plan.pinId
+                    ? bcText(locale, "s5.pin_ref", { pinId: s5.plan.pinId })
+                    : bcText(locale, "s5.model_ref_short", { modelId: s5.plan.modelId }),
+                })
               : s5
-                ? `S5 투자 계획 스케줄로 대체 (${s5.plan.pinId ? `S5 고정 참조 ${s5.plan.pinId}` : `model ${s5.plan.modelId}`})`
+                ? bcText(locale, "capex.s5_plan_source", {
+                    ref: s5.plan.pinId
+                      ? bcText(locale, "s5.pin_ref", { pinId: s5.plan.pinId })
+                      : bcText(locale, "s5.model_ref_short", { modelId: s5.plan.modelId }),
+                  })
                 : bc.capexSource,
           },
           initial_investment: { dist: "constant", value: initInv.value, unit: "KRW_M", source: initInv.source },
@@ -2540,7 +2648,7 @@ export function buildS8JobSpec(
                   dist: "constant",
                   value: exitMult,
                   unit: "multiple",
-                  source: `회수 시점 처분 — 진입 배수와 동일 ${exitMult.toFixed(2)}× (멀티플 확대 없음)`,
+                  source: bcText(locale, "exit.source", { multiple: exitMult.toFixed(2) }),
                 },
               }
             : {}),
@@ -2617,6 +2725,8 @@ export interface StepContext {
    *  hand-built contexts on the gate-primary variant. */
   variant?: CaseVariant;
   inputs: CaseInputs;
+  /** Output locale captured at request time (deterministic prose). */
+  locale?: string | null;
   /** ADR-0143 — the brownfield analysis subject (shortlist target) this
    *  instance belongs to. Absent for greenfield/project-level cases. */
   target?: { id: string; name: string };
@@ -2628,7 +2738,14 @@ export interface StepContext {
   sim?: { result: SimulationResult; engine: SimEngineMeta; bepYear: number | null };
 }
 
-const VARIANT_LABEL: Record<CaseVariant, string> = { market_forward: "시장 기반", historical: "과거 기반" };
+const VARIANT_LABEL: Record<CaseVariant, string> = {
+  market_forward: legacyKoText("payload.s8.bc.variant.market_forward"),
+  historical: legacyKoText("payload.s8.bc.variant.historical"),
+};
+
+function variantLabel(variant: CaseVariant, locale?: string | null): string {
+  return bcText(locale, `variant.${variant}`);
+}
 
 /**
  * A step executor produces the activity artifact. The default (deterministic)
@@ -2675,27 +2792,41 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
     const db = getDb();
     const delta = SCENARIO_DELTA[ctx.scenario];
     const variant: CaseVariant = ctx.variant ?? "market_forward";
+    const locale = ctx.locale ?? ctx.inputs.locale ?? null;
     const eff = effGrowthDisp(ctx.inputs, ctx.scenario, variant);
+    const scenarioText = scenarioLabel(ctx.scenario, locale);
+    const variantText = variantLabel(variant, locale);
     const provenance = `variant=${variant}; growth_source=${eff.growthSource}; sigma=${eff.disp.toFixed(4)}; sigma_source=${eff.dispSource}`;
     if (step === "growth_projection") {
       const y1 = year1RevenueOf(ctx.inputs, delta.growth);
+      const ramp = rampUpOf(ctx.inputs)
+        .map((v) => v.toFixed(1))
+        .join(" → ");
       return [
-        `### [재무 분석] financial-analyst — 성장 전망 (${SCENARIO_LABEL[ctx.scenario]} · ${VARIANT_LABEL[variant]})`,
+        bcText(locale, "summary.growth.heading", { scenario: scenarioText, variant: variantText }),
         "",
-        `성장 근거: ${eff.growthSource} ${formatPct(eff.growth)}/년 (시나리오 계수 ×${delta.growth}),`,
-        `변동성 근거: ${eff.dispSource} (sigma ${pct1(eff.disp)} ×${delta.disp}).`,
+        bcText(locale, "summary.growth.line", {
+          source: eff.growthSource,
+          growth: formatPct(eff.growth),
+          delta: delta.growth,
+        }),
+        bcText(locale, "summary.growth.disp", {
+          source: eff.dispSource,
+          sigma: pct1(eff.disp),
+          delta: delta.disp,
+        }),
         ctx.inputs.revenueAnchor
-          ? `1차년도 매출은 ${(y1.value / 100).toFixed(1)} 억원 — ${y1.source} 기준, 인수 대상의 기존 매출 규모를 반영한다 (가동률 ${rampUpOf(
-              ctx.inputs,
-            )
-              .map((v) => v.toFixed(1))
-              .join(" → ")}).`
-          : `1차년도 매출은 시장 점유율 ${formatPct(captureRateOf(ctx.inputs))} 가정으로 ${(y1.value / 100).toFixed(1)} 억원 (가동률 ${rampUpOf(
-              ctx.inputs,
-            )
-              .map((v) => v.toFixed(1))
-              .join(" → ")}).`,
-        `베이스레이트 점검: 산업 성장률 대비 ±20% 밴드 내 (greenfield-fs step 1).`,
+          ? bcText(locale, "summary.growth.y1_anchor", {
+              amount: (y1.value / 100).toFixed(1),
+              source: y1.source,
+              ramp,
+            })
+          : bcText(locale, "summary.growth.y1_capture", {
+              rate: formatPct(captureRateOf(ctx.inputs)),
+              amount: (y1.value / 100).toFixed(1),
+              ramp,
+            }),
+        bcText(locale, "summary.growth.base_rate"),
       ].join("\n");
     }
     if (step === "valuation_model") {
@@ -2714,7 +2845,7 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
           modelId,
           ctx.inputs.projectId,
           "valuation",
-          `S8 자동 생성 — ${subjectLabel}${ctx.scenario} — ${VARIANT_LABEL[variant]}`,
+          bcText(locale, "model.name", { subject: subjectLabel, scenario: ctx.scenario, variant: variantText }),
           horizonOf(ctx.inputs),
           "business-case-generator",
           nowIso(),
@@ -2730,12 +2861,16 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
       const initInv = s5?.pnl
         ? {
             value: s5.plan.preLaunchKrwM ?? 0,
-            source: `S5 계획 출시 전 투자 합계 — model ${s5.plan.modelId} (year-0 무할인, OD-3)${(s5.plan.preLaunchKrwM ?? 0) === 0 ? " (출시 전 투자 미지정)" : ""}`,
+            source: `${bcText(locale, "s5.prelaunch_source_model", { ref: bcText(locale, "s5.model_ref_short", { modelId: s5.plan.modelId }) })}${
+              (s5.plan.preLaunchKrwM ?? 0) === 0 ? bcText(locale, "s5.prelaunch_unset_suffix") : ""
+            }`,
           }
         : s5
           ? {
               value: s5.plan.capexByYear[0],
-              source: `S5 투자 계획 Y1 집행액 — model ${s5.plan.modelId} (OD-3: 계획 1년차 지출을 year-0으로 반영)`,
+              source: bcText(locale, "s5.y1_capex_source_model", {
+                ref: bcText(locale, "s5.model_ref_short", { modelId: s5.plan.modelId }),
+              }),
             }
           : initialInvestmentOf(ctx.inputs, y1.value);
       const lines: Array<[string, "revenue" | "opex" | "capex", string, number]> = [
@@ -2743,29 +2878,34 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
           "revenue",
           "revenue",
           ctx.inputs.revenueAnchor
-            ? `시나리오 매출 (대상 회사 연매출 앵커 — ${ctx.inputs.revenueAnchor.source})`
-            : "시나리오 매출 (year-1 앵커)",
+            ? bcText(locale, "line.revenue_anchor", { source: ctx.inputs.revenueAnchor.source })
+            : bcText(locale, "line.revenue_y1"),
           y1.value,
         ],
-        ["opex", "opex", `운영비 (매출의 ${formatPct(opexRatioOf(ctx.inputs))})`, y1.value * opexRatioOf(ctx.inputs)],
+        [
+          "opex",
+          "opex",
+          bcText(locale, "line.opex", { ratio: formatPct(opexRatioOf(ctx.inputs)) }),
+          y1.value * opexRatioOf(ctx.inputs),
+        ],
         s5?.pnl
           ? [
               "capex",
               "capex",
-              `설비 투자 (S5 계획 손익 — model ${s5.plan.modelId}; 계획 미포함 연도는 가동률 반영 매출 x 비율 대체)`,
+              bcText(locale, "line.capex_s5_pnl", { modelId: s5.plan.modelId }),
               s5.plan.capexByYear[0] ?? 0,
             ]
           : s5
             ? [
                 "capex",
                 "capex",
-                `설비 투자 (S5 투자 계획 Y1 집행액 — model ${s5.plan.modelId})`,
+                bcText(locale, "line.capex_s5_plan", { modelId: s5.plan.modelId }),
                 s5.plan.capexByYear[0],
               ]
             : [
                 "capex",
                 "capex",
-                `설비 투자 (year-1, 매출의 ${formatPct(capexRatioOf(ctx.inputs))})`,
+                bcText(locale, "line.capex_y1", { ratio: formatPct(capexRatioOf(ctx.inputs)) }),
                 y1.value * capexRatioOf(ctx.inputs),
               ],
       ];
@@ -2790,17 +2930,41 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
       }
       ctx.modelId = modelId;
       return [
-        `### [밸류에이션] valuation-agent — 밸류에이션 모델 (${SCENARIO_LABEL[ctx.scenario]} · ${VARIANT_LABEL[variant]})`,
+        bcText(locale, "summary.valuation.heading", { scenario: scenarioText, variant: variantText }),
         "",
-        `확정 WACC ${formatPct(ctx.inputs.wacc.value)}·회수기간 ${horizonOf(ctx.inputs)}년 기준 NPV ${fmtNpvInteger(npv / 100)} 억원,`,
-        `성장 ${formatPct(eff.growth)} (${eff.growthSource}) · sigma ${pct1(eff.disp)} (${eff.dispSource}).`,
-        `WACC 출처: ${ctx.inputs.wacc.source}${ctx.inputs.waccScope?.scope === "target" ? " · 대상별 세션" : ""}${ctx.inputs.wacc.run_id ? ` (run ${ctx.inputs.wacc.run_id})` : ""}.`,
+        bcText(locale, "summary.valuation.wacc_npv", {
+          wacc: formatPct(ctx.inputs.wacc.value),
+          horizon: horizonOf(ctx.inputs),
+          npv: fmtNpvInteger(npv / 100),
+        }),
+        bcText(locale, "summary.valuation.growth", {
+          growth: formatPct(eff.growth),
+          growthSource: eff.growthSource,
+          sigma: pct1(eff.disp),
+          dispSource: eff.dispSource,
+        }),
+        bcText(locale, "summary.valuation.wacc_source", {
+          source: ctx.inputs.wacc.source,
+          scope: ctx.inputs.waccScope?.scope === "target" ? bcText(locale, "summary.valuation.target_scope") : "",
+          run: ctx.inputs.wacc.run_id
+            ? bcText(locale, "summary.valuation.run_suffix", { run: ctx.inputs.wacc.run_id })
+            : "",
+        }),
         ...(exitEvRevenueOf(ctx.inputs) > 0 && ctx.inputs.revenueAnchor
           ? [
-              `인수 가격: 대상 매출 ${initInv.source.includes("사용자") ? "× 사용자 확정 배수" : "× 컴프 기본 배수"} = ${fmtNpvInteger(initInv.value / 100)} 억원 (${initInv.source}) — 회수 시점 동일 배수로 처분 가정.`,
+              bcText(locale, "summary.valuation.acquisition", {
+                multiple: isUserConfirmedSource(initInv.source)
+                  ? bcText(locale, "summary.valuation.acq_user")
+                  : bcText(locale, "summary.valuation.acq_default"),
+                amount: fmtNpvInteger(initInv.value / 100),
+                source: initInv.source,
+              }),
             ]
           : []),
-        `IRR ${formatPct(irr(flows) ?? 0)} (greenfield-fs step 3). 모델/라인 3건 영속화 (model ${modelId}).`,
+        bcText(locale, "summary.valuation.irr", {
+          irr: formatPct(irr(flows) ?? 0),
+          modelId,
+        }),
       ].join("\n");
     }
     if (step === "distributional_valuation") {
@@ -2822,7 +2986,7 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
       const engineMeta: SimEngineMeta = engineRun?.meta ?? { engine: "inline-ts", device: "cpu", precision: "float64" };
       ctx.sim = { result: sim, engine: engineMeta, bepYear: sim.bepYear };
       const flows = deterministicCashflows(ctx.inputs, ctx.scenario, variant);
-      const bc = ctx.inputs.bcParams ?? resolveBusinessCaseParamsDefaults();
+      const bc = ctx.inputs.bcParams ?? resolveBusinessCaseParamsDefaults(locale);
       const bepFragment = sim.bepYear != null ? `; bep_year=${sim.bepYear.toFixed(2)}` : "";
       // ADR-0179 slice 1 — IRR ceiling review guard. Display metadata only:
       // the fragment is appended ONLY when the guard trips (band non-null) so
@@ -2848,12 +3012,14 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
       // when a USD-denominated derived entry market was converted; every
       // other note stays byte-identical.
       const entryMarketFxFragment = ctx.inputs.entryMarketFx
-        ? `; entry_market_fx=${ctx.inputs.entryMarketFx.currency} ${ctx.inputs.entryMarketFx.rate} ×${ctx.inputs.entryMarketFx.scale} (${ctx.inputs.entryMarketFx.source === "person" ? "person" : "기본값 — 검증 전"}; 단위 ${ctx.inputs.entryMarketUnitBasis ?? "선언"})` +
+        ? `; entry_market_fx=${ctx.inputs.entryMarketFx.currency} ${ctx.inputs.entryMarketFx.rate} ×${ctx.inputs.entryMarketFx.scale} (${
+            ctx.inputs.entryMarketFx.source === "person" ? "person" : bcText(locale, "note.fx_default_unverified")
+          }; ${bcText(locale, "note.unit_label", { unit: ctx.inputs.entryMarketUnitBasis ?? bcText(locale, "note.unit_declared") })})` +
           `; fx_ccy=${ctx.inputs.entryMarketFx.currency}; fx_vol=${(ctx.inputs.entryMarketFxVolatility ?? 0.1).toFixed(2)}; fx_dist=triangular; fx_basis=index-no-drift`
         : ctx.inputs.entryMarketFxUnsetCcy
-          ? `; entry_market_fx=unset (${ctx.inputs.entryMarketFxUnsetCcy} 기준 환율 미설정 — 개산 생략, 레거시 앵커)`
+          ? bcText(locale, "note.entry_market_fx_unset", { currency: ctx.inputs.entryMarketFxUnsetCcy })
           : ctx.inputs.entryMarketUnitUndeclared
-            ? `; entry_market_unit=undeclared (앵커 단위 미선언 — 원화 개산 불가, 레거시 앵커)`
+            ? bcText(locale, "note.entry_market_unit_undeclared")
             : "";
       // ADR-0179 slice 3 — sourced-market-share labelling (design §6.1) and the
       // Y1-revenue/capex ratio plausibility guard (design §7.1). Display
@@ -2890,14 +3056,14 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
       const basis = ctx.inputs.bcParams?.investmentBasis ?? "ratio";
       const pnlInfo = s5Provenance?.pnl ? s5PnlNoteInfo(ctx.inputs, s5Provenance.plan) : null;
       const basisFragment = s5Provenance
-        ? `; basis=${basis}; s5_model=${s5Provenance.plan.modelId}; s5_line_hash=${s5Provenance.plan.lineHash}; s5_skipped=${s5Provenance.plan.skippedLines}${s5Provenance.plan.preLaunchLines ? `; prelaunch_krw_m=${(s5Provenance.plan.preLaunchKrwM ?? 0).toFixed(2)}; prelaunch_lines=${s5Provenance.plan.preLaunchLines}; prelaunch_flag=year-0 은 s5_pnl 기준에서만 반영됨 (현재 기준에서는 연도별 투자에 넣지 않음)` : ""}${s5Provenance.pnl ? `; prelaunch_krw_m=${(s5Provenance.plan.preLaunchKrwM ?? 0).toFixed(2)}${(s5Provenance.plan.preLaunchKrwM ?? 0) === 0 ? "; warning=출시 전 투자 미지정" : ""}; pnl_fallback=${pnlInfo?.fallbackYears ?? 0}/${pnlInfo?.horizon ?? 0}` : ""}${s5Provenance.full ? "; s5_full=1" : ""}; s5_sim=${ctx.inputs.s5Sim?.inputHash ?? "none"}${s5OpexVariance != null ? `; s5_opex_variance=${s5OpexVariance.toFixed(2)}` : ""}${s5Provenance.plan.pinId ? `; s5_pin=${s5Provenance.plan.pinId}; plan_hash=${s5Provenance.plan.planHash}` : ""}`
+        ? `; basis=${basis}; s5_model=${s5Provenance.plan.modelId}; s5_line_hash=${s5Provenance.plan.lineHash}; s5_skipped=${s5Provenance.plan.skippedLines}${s5Provenance.plan.preLaunchLines ? `; prelaunch_krw_m=${(s5Provenance.plan.preLaunchKrwM ?? 0).toFixed(2)}; prelaunch_lines=${s5Provenance.plan.preLaunchLines}; ${bcText(locale, "note.prelaunch_flag", {})}` : ""}${s5Provenance.pnl ? `; prelaunch_krw_m=${(s5Provenance.plan.preLaunchKrwM ?? 0).toFixed(2)}${(s5Provenance.plan.preLaunchKrwM ?? 0) === 0 ? `; ${bcText(locale, "note.prelaunch_unset_warning", {})}` : ""}; pnl_fallback=${pnlInfo?.fallbackYears ?? 0}/${pnlInfo?.horizon ?? 0}` : ""}${s5Provenance.full ? "; s5_full=1" : ""}; s5_sim=${ctx.inputs.s5Sim?.inputHash ?? "none"}${s5OpexVariance != null ? `; s5_opex_variance=${s5OpexVariance.toFixed(2)}` : ""}${s5Provenance.plan.pinId ? `; s5_pin=${s5Provenance.plan.pinId}; plan_hash=${s5Provenance.plan.planHash}` : ""}`
         : basis === "ratio"
           ? "; basis=ratio"
-          : "; basis=ratio; s5_plan_fallback=1 (greenfield_cost 모델 없음 — 비율 경로로 대체)";
+          : bcText(locale, "note.s5_plan_fallback", {});
       const anchorFragment = ctx.inputs.revenueAnchor
         ? `revenue_anchor=${ctx.inputs.revenueAnchor.source}${acqFragment}${xcheckFragment}`
         : `capture_rate=${bc.captureRate}; capture_source=${bc.captureSource}`;
-      const note = `seed=${sim.seed}; iterations=${sim.iterations}; scenario=${ctx.scenario}; growth=${eff.growth.toFixed(4)}; wacc=${ctx.inputs.wacc.value}; wacc_source=${ctx.inputs.wacc.source}; wacc_scope=${ctx.inputs.waccScope?.scope ?? "project"}${ctx.inputs.wacc.run_id ? `; wacc_run=${ctx.inputs.wacc.run_id}` : ""}; wacc_subject=${waccSubject}; ${anchorFragment}${shareFragment}${ratioFragment}; ramp_source=${bc.rampSource}; ${provenance}${tcFragment}${basisFragment}; engine=${engineMeta.engine}${s5Provenance ? " (S8 엔진 우회 — 연도별 capex 스케줄 미지원, ADR-0174)" : ""}; device=${engineMeta.device}; precision=${engineMeta.precision}${bepFragment}${irrGuardFragment}${anchorScopeFragment}${entryMarketFragment}${entryMarketFxFragment}`;
+      const note = `seed=${sim.seed}; iterations=${sim.iterations}; scenario=${ctx.scenario}; growth=${eff.growth.toFixed(4)}; wacc=${ctx.inputs.wacc.value}; wacc_source=${ctx.inputs.wacc.source}; wacc_scope=${ctx.inputs.waccScope?.scope ?? "project"}${ctx.inputs.wacc.run_id ? `; wacc_run=${ctx.inputs.wacc.run_id}` : ""}; wacc_subject=${waccSubject}; ${anchorFragment}${shareFragment}${ratioFragment}; ramp_source=${bc.rampSource}; ${provenance}${tcFragment}${basisFragment}; engine=${engineMeta.engine}${s5Provenance ? bcText(locale, "note.engine_bypass", {}) : ""}; device=${engineMeta.device}; precision=${engineMeta.precision}${bepFragment}${irrGuardFragment}${anchorScopeFragment}${entryMarketFragment}${entryMarketFxFragment}`;
       db.run(`UPDATE business_case_model SET inputs_json = ? WHERE id = ?`, [JSON.stringify(jobSpec), modelId]);
       for (const pct of ["p05", "p50", "p95"] as const) {
         const isP50 = pct === "p50";
@@ -2922,15 +3088,37 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
         );
       }
       return [
-        `### [정량 방법론] quant-methodologist — 분포 밸류에이션 (${SCENARIO_LABEL[ctx.scenario]} · ${VARIANT_LABEL[variant]})`,
+        bcText(locale, "summary.distribution.heading", { scenario: scenarioText, variant: variantText }),
         "",
-        `시드 ${sim.seed}·${sim.iterations}회 몬테카를로 (ADR-0052 §D.4, 결정론적 재현 가능; 엔진 ${engineMeta.engine} · ${engineMeta.device}):`,
-        `성장 ${formatPct(eff.growth)} (${eff.growthSource}) · sigma ${pct1(eff.disp)} (${eff.dispSource}).`,
-        `NPV p05 ${fmtNpvInteger(sim.p05 / 100)} / p50 ${fmtNpvInteger(sim.p50 / 100)} / p95 ${fmtNpvInteger(sim.p95 / 100)} 억원,`,
-        `분산(표준편차) ${fmtNpvInteger(sim.std)} 백만원 — 지점 추정+서술 각주 금지, 분위수 영속화 완료 (valuation_simulation 3행).`,
+        bcText(locale, "summary.distribution.seed", {
+          seed: sim.seed,
+          iterations: sim.iterations,
+          engine: engineMeta.engine,
+          device: engineMeta.device,
+        }),
+        bcText(locale, "summary.distribution.growth", {
+          growth: formatPct(eff.growth),
+          growthSource: eff.growthSource,
+          sigma: pct1(eff.disp),
+          dispSource: eff.dispSource,
+        }),
+        bcText(locale, "summary.distribution.npv", {
+          p05: fmtNpvInteger(sim.p05 / 100),
+          p50: fmtNpvInteger(sim.p50 / 100),
+          p95: fmtNpvInteger(sim.p95 / 100),
+        }),
+        bcText(locale, "summary.distribution.std", { std: fmtNpvInteger(sim.std) }),
         ...(xcheck
           ? [
-              `구조 교차검증 (페이드 DCF ${xcheck.horizon}년 — 성장 ${pct1(eff.growth)} → ${pct1(xcheck.terminalGrowth)} 선형 수렴, 동일 배수 처분): NPV ${(xcheck.npv / 100).toFixed(1)} 억원 · IRR ${xcheck.irr != null ? formatPct(xcheck.irr) : "—"} — 기본 구조 p50 대비 ${xcheck.npv >= sim.p50 ? "+" : ""}${formatPct((xcheck.npv - sim.p50) / Math.abs(sim.p50))} (두 표준 구조의 일치/괴리가 성장-배수 가정의 일관성 신호).`,
+              bcText(locale, "summary.distribution.xcheck", {
+                horizon: xcheck.horizon,
+                growth: pct1(eff.growth),
+                terminal: pct1(xcheck.terminalGrowth),
+                npv: (xcheck.npv / 100).toFixed(1),
+                irr: xcheck.irr != null ? formatPct(xcheck.irr) : "—",
+                sign: xcheck.npv >= sim.p50 ? "+" : "",
+                diff: formatPct((xcheck.npv - sim.p50) / Math.abs(sim.p50)),
+              }),
             ]
           : []),
       ].join("\n");
@@ -2940,12 +3128,14 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
     // recorded once after the chain (see generateBusinessCases). Reuses the
     // distributional_valuation result — the simulation runs once per case.
     return [
-      `### [정량 방법론] quant-methodologist — 시나리오 리스크 평가 (${SCENARIO_LABEL[ctx.scenario]} · ${VARIANT_LABEL[variant]})`,
+      bcText(locale, "summary.risk.heading", { scenario: scenarioText, variant: variantText }),
       "",
-      `하락 스트레스: p05 NPV ${fmtNpvInteger((ctx.sim?.result ?? runSeededSimulation(ctx.inputs, ctx.scenario, variant)).p05 / 100)} 억원 기준,`,
+      bcText(locale, "summary.risk.downside_stress", {
+        p05: fmtNpvInteger((ctx.sim?.result ?? runSeededSimulation(ctx.inputs, ctx.scenario, variant)).p05 / 100),
+      }),
       ctx.scenario === "downside"
-        ? "금리 충격 시 계약(커버넌트) 테스트 관점에서 p05가 0 이하로 내려가는 구간에 대한 완충 확인 필요."
-        : "금리 충격 시 계약(커버넌트) 테스트 통과 여향 — 하락 시나리오의 p05 대비 완충 명시 권장.",
+        ? bcText(locale, "summary.risk.downside_buffer")
+        : bcText(locale, "summary.risk.normal_buffer"),
     ].join("\n");
   };
 }
@@ -3039,8 +3229,11 @@ export async function generateBusinessCases(
     processRunId?: string;
     /** Yield to the event loop between activities so status polls are answered mid-run. */
     yieldBetweenActivities?: boolean;
+    /** Output locale captured at request time (deterministic prose). */
+    outputLocale?: string | null;
   },
 ): Promise<GenerationResult> {
+  const outputLocale = opts.outputLocale ?? null;
   const db = getDb();
   const project = db.query("SELECT id, track, source_opportunity_id FROM md_project WHERE id = ?").get(projectId) as
     | { id: string; track: "greenfield" | "brownfield" | null; source_opportunity_id: string | null }
@@ -3100,7 +3293,7 @@ export async function generateBusinessCases(
       : ["market_forward"];
     for (const scenario of SCENARIOS) {
       for (const variant of variants) {
-        const ctx: StepContext = { scenario, variant, inputs, ...(target ? { target } : {}) };
+        const ctx: StepContext = { scenario, variant, inputs, locale: outputLocale, ...(target ? { target } : {}) };
         for (const step of [
           "growth_projection",
           "valuation_model",
@@ -3120,12 +3313,12 @@ export async function generateBusinessCases(
     }
   };
   if (subjects.length === 0) {
-    buildForSubject(caseInputsForProject(projectId));
+    buildForSubject(caseInputsForProject(projectId, outputLocale));
   } else {
     // D3: resolve the project-level base once per run — caseInputsForTarget
     // re-uses it instead of re-running WACC/bcParams/waccSubject/targetCost
     // queries for every subject.
-    const base = caseInputsBaseForProject(projectId);
+    const base = caseInputsBaseForProject(projectId, outputLocale);
     for (const subject of subjects) {
       buildForSubject(caseInputsForTarget(projectId, subject, base), { id: subject.id, name: subject.name });
     }

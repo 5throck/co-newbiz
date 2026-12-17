@@ -11,7 +11,7 @@ import { api } from "../../lib/api.ts";
 import { ColGroup } from "../ui.tsx";
 import { RowMenu, type RowMenuItem } from "../crud.tsx";
 import { useModalFocus } from "../../lib/use-modal-focus.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   allowedTrancheTransitions,
   nextTrancheNo,
@@ -57,6 +57,7 @@ export function CapexTrancheTable({
   onChanged: () => void;
 }) {
   const t = useTranslations("stages.s10.capexTranche");
+  const locale = useLocale();
   const tc = useTranslations("common");
   /** Capex tranche status chip → catalog key (ko master wording mirrors the former labels.ts TRANCHE_STATUS_LABEL). */
   const TRANCHE_STATUS_KEY: Record<string, string> = {
@@ -91,6 +92,7 @@ export function CapexTrancheTable({
       const msg = trancheErrorText(
         (e as { code?: string } | null)?.code,
         e instanceof Error ? e.message : t("failedToRecord"),
+        locale,
       );
       setError(msg);
       setAnnounce(t("failedToRecordP1", { p1: msg })); // INTERIM-WORDING
@@ -105,6 +107,7 @@ export function CapexTrancheTable({
     const problem = validateTrancheForm(
       { ...form, trancheNo: no },
       tranches.map((t) => t.tranche_no),
+      locale,
     );
     setFormError(problem);
     if (problem) return;
@@ -126,7 +129,7 @@ export function CapexTrancheTable({
     ];
     for (const next of allowedTrancheTransitions(rec.status)) {
       if (next === "released") {
-        const ra = releaseAction(rec, meUserId);
+        const ra = releaseAction(rec, meUserId, locale);
         if (!ra.allowed) continue; // requester and creator never see the approve action
         items.push({
           key: next,
@@ -210,7 +213,7 @@ export function CapexTrancheTable({
                   </span>
                   {rec.status === "planned" || rec.status === "withheld"
                     ? (() => {
-                        const ra = rec.pending_release ? releaseAction(rec, meUserId) : null;
+                        const ra = rec.pending_release ? releaseAction(rec, meUserId, locale) : null;
                         return ra?.stateText ? (
                           <span className="block text-[length:var(--fs-caption)]" data-testid="release-pending">
                             <span className="status-chip status-amber">
@@ -368,6 +371,7 @@ function TrancheDialog({
   onSubmit: (v: { amount: string; currency: string; releaseCondition: string; reason: string }) => void | Promise<void>;
 }) {
   const t = useTranslations("stages.s10.capexTranche");
+  const locale = useLocale();
   const tc = useTranslations("common");
   const { panelRef, onKeyDown } = useModalFocus(onClose);
   const [v, setV] = useState({
@@ -396,12 +400,16 @@ function TrancheDialog({
 
   function submit() {
     const p = edit
-      ? validateTrancheForm({
-          trancheNo: String(dlg.t.tranche_no),
-          amount: v.amount,
-          currency: v.currency,
-          releaseCondition: v.releaseCondition,
-        })
+      ? validateTrancheForm(
+          {
+            trancheNo: String(dlg.t.tranche_no),
+            amount: v.amount,
+            currency: v.currency,
+            releaseCondition: v.releaseCondition,
+          },
+          [],
+          locale,
+        )
       : v.reason.trim()
         ? null
         : t("enterAReasonEitherEvidence");

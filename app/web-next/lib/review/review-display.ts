@@ -3,6 +3,8 @@
 // may be pulled into the bundle. The review-item-keys catalog is pure
 // constants, so importing it stays client-safe.
 import { REVIEW_ITEM_KEYS, isReviewItemKey, type ReviewItemKey } from "./review-item-keys.ts";
+import { defaultLocale, isLocale } from "../../i18n/config.ts";
+import { catalogText } from "../localization/prose.ts";
 //
 // Boundary: this file only re-words AI 1st's deterministic English templates
 // into Korean for display. It never changes what a reason MEANS, never turns a
@@ -44,8 +46,11 @@ export const cleanList = (xs: readonly (string | null | undefined)[] | null | un
 export function holdBlockerText(
   gate: string,
   missing: readonly (string | null | undefined)[] | null | undefined,
+  locale?: string | null,
 ): string {
-  return `${gate} 진행 HOLD — 보완 필요: ${cleanList(missing).join(", ") || "근거 확인"}`;
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  const list = cleanList(missing).join(", ") || catalogText(loc, "payload.process_flow.hold_missing_fallback");
+  return catalogText(loc, "payload.process_flow.hold_blocker", { gate, missing: list });
 }
 
 /** Join blocker strings: trims blanks and repairs a dangling "보완 필요:" label. */

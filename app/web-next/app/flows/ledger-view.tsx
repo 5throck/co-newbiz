@@ -10,13 +10,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { EChartsOption } from "echarts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { SectionToolbar } from "../../components/layout.tsx";
 import { ColGroup, FilterChip, PageState } from "../../components/ui.tsx";
 import { EChart } from "../../components/EChart.tsx";
 import { SearchDiagnosticsPanel, type SearchDiagnosticsData } from "../../components/stages/market/SearchDiagnosticsPanel.tsx";
 import { useChartTheme } from "../../lib/echarts-theme.ts";
 import { api, ApiError } from "../../lib/api.ts";
+import { promptPurposeText } from "../../lib/prompt-purpose-i18n.ts";
 import { RunExpansionRows } from "./run-expansion.tsx";
 import {
   classifiedByChip,
@@ -122,6 +123,7 @@ export function LedgerView({
   blueprint?: FlowsBlueprint | null;
 }) {
   const t = useTranslations("pages.flows.ledger");
+  const locale = useLocale();
   const tc = useTranslations("common");
   const tr = useTranslations();
   const searchParams = useSearchParams();
@@ -313,7 +315,7 @@ export function LedgerView({
         <td className="tabular-nums">{fmtDateTime(row.created_at)}</td>
         <td>{row.agent_key ? <code className="dd-item-id">{row.agent_key}</code> : "—"}</td>
         <td className="text-[length:var(--fs-caption)]" style={{ overflowWrap: "anywhere" }}>
-          <span className="block">{row.purpose ?? "—"}</span>
+          <span className="block">{row.purpose ? promptPurposeText(row.purpose, locale) : "—"}</span>
           {row.purposeDetail && (
             <span className="block text-[color:var(--muted-fg)]">{row.purposeDetail}</span>
           )}
@@ -633,7 +635,7 @@ export function LedgerView({
                   ? llmGroups.map((group) => {
                       const roleCounts = new Map<string, number>();
                       for (const row of group.rows) {
-                        const role = llmDetailString(row, "role") ?? row.purpose ?? "—";
+                        const role = llmDetailString(row, "role") ?? (row.purpose ? promptPurposeText(row.purpose, locale) : "—");
                         roleCounts.set(role, (roleCounts.get(role) ?? 0) + 1);
                       }
                       const roles = [...roleCounts.entries()].map(([r, n]) => `${r}×${n}`).join(", ");
@@ -722,6 +724,7 @@ function FilterBar({
   onChange: (patch: Partial<Filters>) => void;
 }) {
   const t = useTranslations("pages.flows.ledger");
+  const locale = useLocale();
   const tc = useTranslations("common");
   const tr = useTranslations();
   return (
@@ -767,7 +770,7 @@ function FilterBar({
         >
           <option value="">{tr("pages.flows.allPurposes")}</option>
           {purposes.map((p) => (
-            <option key={p} value={p}>{p}</option>
+            <option key={p} value={p}>{promptPurposeText(p, locale)}</option>
           ))}
         </select>
       </label>

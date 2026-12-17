@@ -30,8 +30,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
-  const resolved = resolveBusinessCaseParams(getDb(), id);
   const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db: getDb() }));
+  const resolved = resolveBusinessCaseParams(getDb(), id, outputLocale);
   // ADR-0176 slice 3: S5 investment-simulation consumption / staleness of the latest s5_plan case.
   // Informational only - never blocks generation, a gate or a grade.
   let s5Sim = null;
@@ -136,7 +136,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const v = raw[key];
     if (v === undefined || v === null || v === "") return undefined;
     const n = Number(v);
-    if (!Number.isFinite(n) || n < 0) throw new Error(`${key}는 0 이상의 숫자여야 합니다.`);
+    if (!Number.isFinite(n) || n < 0) throw new Error(`${key} must be a number greater than or equal to 0.`);
     return n;
   };
   let parsed: Parameters<typeof recordBusinessCaseParams>[1]["params"];
@@ -159,26 +159,26 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         if (v === undefined || v === null || v === "") return undefined;
         if (typeof v === "number") {
           if (!Number.isInteger(v) || v < 0 || v > 3)
-            throw new Error("investment_basis는 0, 1, 2, 3 중 하나의 정수여야 합니다.");
+            throw new Error("investment_basis must be an integer among 0, 1, 2, 3.");
           return investmentBasisOfCode(v);
         }
         if (typeof v === "string" && v in INVESTMENT_BASIS_CODES) return v as InvestmentBasis;
-        throw new Error("investment_basis는 0|1|2|3 또는 ratio|s5_plan|s5_plan_full|s5_pnl 이어야 합니다.");
+        throw new Error("investment_basis must be 0|1|2|3 or ratio|s5_plan|s5_plan_full|s5_pnl.");
       })(),
       // ADR-0178: 0 = promotion copy (default), 1 = pinned S5 reference. Green Field with a pin only.
       s5_source: (() => {
         const v = raw["s5_source"];
         if (v === undefined || v === null || v === "") return undefined;
         const n = Number(v);
-        if (n !== 0 && n !== 1) throw new Error("s5_source는 0(복사본) 또는 1(고정 참조)이어야 합니다.");
+        if (n !== 0 && n !== 1) throw new Error("s5_source must be 0 (copy) or 1 (pinned reference).");
         if (n === 1) {
           const proj = getDb().query("SELECT track FROM md_project WHERE id = ?").get(id) as
             | { track: string | null }
             | undefined;
           if (proj?.track !== "greenfield")
-            throw new Error("S5 고정 참조는 Green Field 프로젝트에서만 사용할 수 있습니다.");
+            throw new Error("A pinned S5 reference is available only for Green Field projects.");
           if (!getCurrentS5PlanPin(getDb(), id))
-            throw new Error("고정된 S5 참조가 없습니다 — 먼저 S5 고정 참조를 만드세요.");
+            throw new Error("No pinned S5 reference exists — create an S5 pinned reference first.");
         }
         return n as 0 | 1;
       })(),
@@ -191,7 +191,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       ramp_up: Array.isArray(raw.ramp_up)
         ? (raw.ramp_up as unknown[]).map((v) => {
             const n = Number(v);
-            if (!Number.isFinite(n) || n < 0) throw new Error("ramp_up 항목은 0 이상의 숫자여야 합니다.");
+            if (!Number.isFinite(n) || n < 0)
+              throw new Error("Each ramp_up entry must be a number greater than or equal to 0.");
             return n;
           })
         : undefined,
@@ -208,7 +209,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         written: result.written,
         run_id: result.run_id,
         warnings: result.warnings,
-        params: resolveBusinessCaseParams(getDb(), id),
+        params: resolveBusinessCaseParams(
+          getDb(),
+          id,
+          resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db: getDb() })),
+        ),
       },
       201,
       { written_count: String(result.written.length), warning_count: String(result.warnings.length) },

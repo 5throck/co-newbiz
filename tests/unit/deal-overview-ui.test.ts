@@ -7,12 +7,18 @@ const read = (p: string) => readFileSync(`./app/web-next/${p}`, "utf8");
 // moved to pages.dealOverview — key call sites pinned in tests, ko values below.
 const koCatalog = await import("../../app/web-next/locales/ko.json");
 const koOf = (key: string): string =>
-  key.split(".").reduce<unknown>((acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined), koCatalog) as string;
+  key
+    .split(".")
+    .reduce<unknown>(
+      (acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined),
+      koCatalog,
+    ) as string;
 
 describe("deal overview page structure", () => {
   const page = read("app/deals/[id]/page.tsx");
   test("labelled sections, one primary action, no in-page breadcrumb", () => {
-    for (const k of ["sectionStage", "sectionNext", "sectionDone", "sectionFacts"]) expect(page).toContain(`tr("${k}")`);
+    for (const k of ["sectionStage", "sectionNext", "sectionDone", "sectionFacts"])
+      expect(page).toContain(`tr("${k}")`);
     expect(koOf("pages.dealOverview.sectionStage")).toBe("현재 단계");
     expect(koOf("pages.dealOverview.sectionNext")).toBe("다음 할 일");
     expect(koOf("pages.dealOverview.sectionDone")).toBe("완료 조건");
@@ -50,7 +56,9 @@ describe("deal overview page structure", () => {
     expect(page).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     const css = read("app/styles.css");
     expect(css).toMatch(/\.deal-overview-hold-aside\s*\{\s*display:\s*none/);
-    expect(css).toMatch(/@media \(min-width: 1024px\)\s*\{[^}]*grid-template-columns: minmax\(0, 2fr\) minmax\(18rem, 1fr\)/);
+    expect(css).toMatch(
+      /@media \(min-width: 1024px\)\s*\{[^}]*grid-template-columns: minmax\(0, 2fr\) minmax\(18rem, 1fr\)/,
+    );
   });
 });
 
@@ -59,7 +67,8 @@ describe("StageRail backward compatibility", () => {
   test("status and sticky are optional; default stays sticky and unchanged for other callers", () => {
     expect(frame).toContain("status?: Partial<Record<StageMetaId, StageRailStatus>>");
     expect(frame).toContain("sticky = true");
-    expect(frame).toContain("{!status && isCurrent && <span className=\"stage-step-state\">현재</span>}");
+    expect(frame).toContain('tr("components.stageFrame.rail.currentTag")');
+    expect(frame).toContain("!status && isCurrent");
   });
   test("state words are sr-only in the full rail; later steps use a colour token, not opacity", () => {
     expect(frame).toContain('<span className="sr-only">');

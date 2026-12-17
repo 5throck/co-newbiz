@@ -9,10 +9,13 @@
 //
 // GET /api/projects/[id]/business-case/generate — the project's latest generation run with its
 // per-activity progress ({ run: null } when none): the page restores an in-flight run after a reload.
+import { getDb } from "../../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { latestGenerationRun, startBusinessCaseGeneration } from "../../../../../../lib/business-case-run.ts";
 import { fail, forbidden, notFound, ok } from "../../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { resolveOutputLocale } from "../../../../../../lib/stage-prose.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -46,7 +49,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     // empty body — ordinary generate path
   }
 
-  const started = startBusinessCaseGeneration({ projectId: id, actor: ctx.userId, regenerate, source: "web" });
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, ctx, { db: getDb() }));
+  const started = startBusinessCaseGeneration({
+    projectId: id,
+    actor: ctx.userId,
+    regenerate,
+    source: "web",
+    outputLocale,
+  });
   switch (started.kind) {
     case "already_running":
       return fail(409, "already_running", "A business-case generation is already running for this project.", {

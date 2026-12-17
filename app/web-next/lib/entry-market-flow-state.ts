@@ -12,6 +12,12 @@
 // compare identities, never literals.
 import { unitBasisLabel } from "./target-scope.ts";
 import { formatNumber, type Locale } from "./format.ts";
+import { catalogText } from "./localization/prose.ts";
+
+/** Localized text for the entry-market flow state (components.entryMarketFlow.*). */
+function emf(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale ?? "ko", `components.entryMarketFlow.${suffix}`, params);
+}
 
 export type LinkProvenance = "auto" | "manual" | "none";
 
@@ -37,38 +43,46 @@ export interface EntryFlowStatus {
   newerHint: string | null;
 }
 
-export const STEP1_LINK_AUTO = "자동 연결";
-export const STEP1_LINK_MANUAL = "수동 연결";
-export const STEP1_LINK_NONE = "연결 없음";
-export const STEP2_SET = "설정";
-export const STEP2_UNSET = "미설정";
-export const STEP3_SET = "유도 있음";
-export const STEP3_UNSET = "유도 없음";
-export const NEWER_HINT = "최신 버전 힌트";
-export const DISABLE_REASON =
-  "S1 시장규모 분석이 연결되지 않았습니다 — " + "1단계에서 버전 ID로 S1 분석을 연결하면 2·3단계가 활성화됩니다.";
-export const SCOPE_WARNING =
-  "대상 범위가 미설정이어서 사슬 도달 범위 판정을 매길 수 없습니다 — " + "2단계에서 범위를 설정하면 판정이 매겨집니다.";
+export const STEP1_LINK_AUTO = emf("ko", "step1LinkAuto");
+export const STEP1_LINK_MANUAL = emf("ko", "step1LinkManual");
+export const STEP1_LINK_NONE = emf("ko", "step1LinkNone");
+export const STEP2_SET = emf("ko", "step2Set");
+export const STEP2_UNSET = emf("ko", "step2Unset");
+export const STEP3_SET = emf("ko", "step3Set");
+export const STEP3_UNSET = emf("ko", "step3Unset");
+export const NEWER_HINT = emf("ko", "newerHint");
+export const DISABLE_REASON = emf("ko", "disableReason");
+export const SCOPE_WARNING = emf("ko", "scopeWarning");
 
 /** Derive the consolidated flow status. Pure — no fetch, no write. */
-export function deriveEntryFlowStatus(input: {
-  linkProvenance: LinkProvenance;
-  newerVersionAvailable: boolean;
-  scopeSet: boolean;
-  derivationSet: boolean;
-}): EntryFlowStatus {
+export function deriveEntryFlowStatus(
+  input: {
+    linkProvenance: LinkProvenance;
+    newerVersionAvailable: boolean;
+    scopeSet: boolean;
+    derivationSet: boolean;
+  },
+  locale = "ko",
+): EntryFlowStatus {
   const linked = input.linkProvenance !== "none";
   const step1: RailChip = linked
-    ? { label: input.linkProvenance === "auto" ? STEP1_LINK_AUTO : STEP1_LINK_MANUAL, tone: "info" }
-    : { label: STEP1_LINK_NONE, tone: "muted" };
+    ? {
+        label: emf(locale, input.linkProvenance === "auto" ? "step1LinkAuto" : "step1LinkManual"),
+        tone: "info",
+      }
+    : { label: emf(locale, "step1LinkNone"), tone: "muted" };
   return {
     step1,
-    step2: input.scopeSet ? { label: STEP2_SET, tone: "info" } : { label: STEP2_UNSET, tone: "muted" },
-    step3: input.derivationSet ? { label: STEP3_SET, tone: "info" } : { label: STEP3_UNSET, tone: "muted" },
+    step2: input.scopeSet
+      ? { label: emf(locale, "step2Set"), tone: "info" }
+      : { label: emf(locale, "step2Unset"), tone: "muted" },
+    step3: input.derivationSet
+      ? { label: emf(locale, "step3Set"), tone: "info" }
+      : { label: emf(locale, "step3Unset"), tone: "muted" },
     steps23Enabled: linked,
-    disableReason: linked ? null : DISABLE_REASON,
-    step3ScopeWarning: linked && !input.scopeSet ? SCOPE_WARNING : null,
-    newerHint: linked && input.newerVersionAvailable ? NEWER_HINT : null,
+    disableReason: linked ? null : emf(locale, "disableReason"),
+    step3ScopeWarning: linked && !input.scopeSet ? emf(locale, "scopeWarning") : null,
+    newerHint: linked && input.newerVersionAvailable ? emf(locale, "newerHint") : null,
   };
 }
 
@@ -77,15 +91,14 @@ export function deriveEntryFlowStatus(input: {
 // labels are the step SECTION headers now, not tab labels; the tab model
 // (the tab key/type/derivation trio) is removed. -----------------------------
 
-export const TAB1_LABEL = "1. S1 링크";
-export const TAB2_LABEL = "2. 대상 범위";
-export const TAB3_LABEL = "3. 진입시장 유도";
+export const TAB1_LABEL = emf("ko", "tab1Label");
+export const TAB2_LABEL = emf("ko", "tab2Label");
+export const TAB3_LABEL = emf("ko", "tab3Label");
 /** Shown in tab 1's body when the industry has no completed S1 version to pick. */
-export const NO_COMPLETED_VERSIONS =
-  "연결 가능한 완료된 S1 시장규모 버전이 없습니다 — 먼저 S1 시장규모 분석을 완료하세요.";
+export const NO_COMPLETED_VERSIONS = emf("ko", "noCompletedVersions");
 /** Select placeholder — the default selection is the auto-linked (latest
  *  completed) version; empty value = no pick yet. */
-export const VERSION_PLACEHOLDER = "연결할 S1 시장규모 버전 선택";
+export const VERSION_PLACEHOLDER = emf("ko", "versionPlaceholder");
 
 /**
  * Placeholder for `진입 시장 정보` (market_brief). 2026-10-19 decider report:
@@ -96,19 +109,24 @@ export const VERSION_PLACEHOLDER = "연결할 S1 시장규모 버전 선택";
  * linked version it degrades to a domain-neutral prompt instead of another
  * industry's example.
  */
-export function marketBriefExample(input: {
-  industryName?: string | null;
-  regionLabels?: readonly string[];
-  segmentLabels?: readonly string[];
-}): string {
+export function marketBriefExample(
+  input: {
+    industryName?: string | null;
+    regionLabels?: readonly string[];
+    segmentLabels?: readonly string[];
+  },
+  locale = "ko",
+): string {
   const industry = (input.industryName ?? "").trim();
   const region = (input.regionLabels ?? [])[0]?.trim() ?? "";
   const segment = (input.segmentLabels ?? [])[0]?.trim() ?? "";
   if (industry) {
     const scope = [region, segment].filter(Boolean).join(" ");
-    return scope ? `예: ${scope} — ${industry} 수요 중심` : `예: ${industry} — 진입 대상 수요 중심`;
+    return scope
+      ? emf(locale, "briefExampleScoped", { scope, industry })
+      : emf(locale, "briefExampleIndustry", { industry });
   }
-  return "예: 진입할 지역·고객군·제품(서비스)과 핵심 수요 동인을 한 줄로 적어 주세요";
+  return emf(locale, "briefExampleNeutral");
 }
 
 // --- FlowState machine (2026-10-17 redesign, design §4/§5.1) -----------------
@@ -127,21 +145,19 @@ export interface LegacyAnchor {
   growth_rate: number | null;
 }
 
-export const STATE_CHIP_DERIVED = "도출값 사용 중";
-export const STATE_CHIP_LEGACY_ANCHOR = "레거시 기회 필드 앵커";
-export const STATE_CHIP_UNLINKED = "S1 미연결";
+export const STATE_CHIP_DERIVED = emf("ko", "stateChipDerived");
+export const STATE_CHIP_LEGACY_ANCHOR = emf("ko", "stateChipLegacyAnchor");
+export const STATE_CHIP_UNLINKED = emf("ko", "stateChipUnlinked");
 /** Legacy anchor visible in the strip (formatting helper below). */
-export const ANCHOR_LEGACY_LINE_PREFIX = "앵커: 레거시 기회 필드";
-export const ANCHOR_DEFAULT_LINE = "앵커: 기본값 50,000 — 시장규모 미확정";
+export const ANCHOR_LEGACY_LINE_PREFIX = emf("ko", "anchorLegacyPrefix");
+export const ANCHOR_DEFAULT_LINE = emf("ko", "anchorDefaultLine");
 /** Advisory STALE line: re-pinning re-bases the chain's anchor (warn, OD-6). */
-export const STALE_LINE = "더 최신 S1 버전 있음 — S1 버전을 바꾸면 사슬 앵커가 새 버전 값으로 다시 계산됩니다";
+export const STALE_LINE = emf("ko", "staleLine");
 /** Confirm-styled inline warning before re-pinning S1 with a chain present. */
-export const REPIN_WARNING =
-  "도출 사슬이 연결되어 있습니다 — S1 버전을 바꾸면 사슬의 앵커가 새 버전의 1차년도 값으로 다시 계산됩니다.";
+export const REPIN_WARNING = emf("ko", "repinWarning");
 /** Warning before clearing the link with a chain present (GET turns 409
  *  not_linked and the anchor falls back to legacy — server truth). */
-export const UNLINK_CHAIN_WARNING =
-  "도출 사슬이 연결되어 있습니다 — 연결을 해제하면 사슬이 도달 불가(not_linked)가 되고 앵커는 레거시 기회 필드로 되돌아갑니다.";
+export const UNLINK_CHAIN_WARNING = emf("ko", "unlinkChainWarning");
 
 export interface FlowStateHeader {
   /** Persistent card-header state chip: 도출값 사용 중 / 레거시 기회 필드
@@ -175,7 +191,8 @@ export interface FlowState {
 /** Format the strip's legacy-opportunity anchor line (design §5.5). */
 export function anchorLegacyLine(legacy: LegacyAnchor | null, locale: Locale | string = "ko"): string {
   const n = legacy?.market_size_krw_m;
-  return `${ANCHOR_LEGACY_LINE_PREFIX} (${typeof n === "number" ? formatNumber(n, locale) : "-"} KRW M)`;
+  const value = typeof n === "number" ? formatNumber(n, locale) : "-";
+  return emf(locale, "anchorLegacy", { value: `${value} KRW M` });
 }
 
 /** Format the strip's derived-value line: value + the 배율 곱 (design §5.1).
@@ -188,13 +205,17 @@ export function derivedValueLine(
   unitBasis?: string | null,
   locale: Locale | string = "ko",
 ): string {
-  const label = unitBasis ? unitBasisLabel(unitBasis) : "앵커 단위 미선언";
-  return `진입시장 ${formatNumber(entryMarketKrwM, locale)} ${label} (배율 곱 ${factorProduct.toFixed(4)})`;
+  const unit = unitBasis ? unitBasisLabel(unitBasis) : emf(locale, "anchorUnitUndeclared");
+  return emf(locale, "derivedValue", {
+    value: formatNumber(entryMarketKrwM, locale),
+    unit,
+    factor: factorProduct.toFixed(4),
+  });
 }
 
 /** Format the linked-S1 summary `vN · 신뢰도 G`. */
-export function s1Line(versionNo: number, confidenceGrade: string | null): string {
-  return `v${versionNo} · 신뢰도 ${confidenceGrade ?? "-"}`;
+export function s1Line(versionNo: number, confidenceGrade: string | null, locale = "ko"): string {
+  return emf(locale, "s1Line", { version: versionNo, grade: confidenceGrade ?? "-" });
 }
 
 export interface FlowStateInput {
@@ -214,7 +235,7 @@ export interface FlowStateInput {
 
 /** Derive the whole-card FlowState. Pure — no fetch, no write, no server
  *  coupling: it quotes the same underlying data S8's live resolvers use. */
-export function deriveFlowState(input: FlowStateInput): FlowState {
+export function deriveFlowState(input: FlowStateInput, locale = "ko"): FlowState {
   const linked = input.linkProvenance !== "none";
   const state: FlowStateName = !linked
     ? "UNLINKED"
@@ -231,23 +252,30 @@ export function deriveFlowState(input: FlowStateInput): FlowState {
     : (input.legacyAnchor?.market_size_krw_m ?? null) != null
       ? "legacy_opportunity"
       : "legacy_default";
-  const status = deriveEntryFlowStatus({
-    linkProvenance: input.linkProvenance,
-    newerVersionAvailable: input.newerVersionAvailable,
-    scopeSet: input.scopeSet,
-    derivationSet: input.derivationSet,
-  });
+  const status = deriveEntryFlowStatus(
+    {
+      linkProvenance: input.linkProvenance,
+      newerVersionAvailable: input.newerVersionAvailable,
+      scopeSet: input.scopeSet,
+      derivationSet: input.derivationSet,
+    },
+    locale,
+  );
   const header: FlowStateHeader = {
     stateChipLabel:
-      state === "UNLINKED" ? STATE_CHIP_UNLINKED : derived ? STATE_CHIP_DERIVED : STATE_CHIP_LEGACY_ANCHOR,
+      state === "UNLINKED"
+        ? emf(locale, "stateChipUnlinked")
+        : derived
+          ? emf(locale, "stateChipDerived")
+          : emf(locale, "stateChipLegacyAnchor"),
     stateChipTone: state === "UNLINKED" ? "muted" : "info",
     anchorLine:
       derived && computed
-        ? derivedValueLine(computed.entry_market_krw_m, computed.factor_product, input.unitBasis)
+        ? derivedValueLine(computed.entry_market_krw_m, computed.factor_product, input.unitBasis, locale)
         : anchorInForce === "legacy_opportunity"
-          ? anchorLegacyLine(input.legacyAnchor)
-          : ANCHOR_DEFAULT_LINE,
-    s1Line: input.s1 && linked ? s1Line(input.s1.version_no, input.s1.confidence_grade) : null,
+          ? anchorLegacyLine(input.legacyAnchor, locale)
+          : emf(locale, "anchorDefaultLine"),
+    s1Line: input.s1 && linked ? s1Line(input.s1.version_no, input.s1.confidence_grade, locale) : null,
   };
   return {
     state,
@@ -257,7 +285,7 @@ export function deriveFlowState(input: FlowStateInput): FlowState {
     warnings: {
       disableReason: status.disableReason,
       scopeWarning: status.step3ScopeWarning,
-      staleLine: stale ? STALE_LINE : null,
+      staleLine: stale ? emf(locale, "staleLine") : null,
     },
     header,
   };
@@ -271,9 +299,9 @@ export function deriveFlowState(input: FlowStateInput): FlowState {
 
 /** The always-present base steps: 1. 지역 비중, 2. 세그먼트 비율. */
 export const DERIVATION_BASE_STEP_COUNT = 2;
-export const BASE_STEP_LABELS = ["지역 비중", "세그먼트 비율"] as const;
+export const BASE_STEP_LABELS = [emf("ko", "baseStepRegion"), emf("ko", "baseStepSegment")] as const;
 /** Label over position 3+ — only AI-draft-justified or legacy-stored rows. */
-export const EXTRA_STEP_LABEL = "AI 초안 추가 인자";
+export const EXTRA_STEP_LABEL = emf("ko", "extraStepLabel");
 
 export interface DerivationStepForm {
   factor: string;
@@ -352,17 +380,17 @@ export function buildDerivationSavePayload(steps: DerivationStepForm[]): Array<R
 /** Client-side save pre-check (early message only; the server re-validates
  *  strictly — 400 with a reason, never a silent drop). Returns null when
  *  every row passes. */
-export function derivationFormError(steps: DerivationStepForm[]): string | null {
-  if (steps.length === 0) return "최소 1단계가 필요합니다 (지우려면 전체 지우기를 사용하세요).";
+export function derivationFormError(steps: DerivationStepForm[], locale = "ko"): string | null {
+  if (steps.length === 0) return emf(locale, "formErrorEmpty");
   const body = buildDerivationSavePayload(steps);
   for (let i = 0; i < body.length; i++) {
     const f = body[i].factor;
     if (typeof f !== "number" || !Number.isFinite(f) || f <= 0 || f > 1)
-      return `steps[${i}].factor는 (0, 1] 배율이어야 합니다.`;
+      return emf(locale, "formErrorFactor", { index: i });
     if (typeof body[i].source !== "string" || (body[i].source as string).trim() === "")
-      return `steps[${i}].source는 필수입니다.`;
+      return emf(locale, "formErrorSource", { index: i });
     if (typeof body[i].as_of !== "string" || (body[i].as_of as string).trim() === "")
-      return `steps[${i}].as_of는 필수입니다.`;
+      return emf(locale, "formErrorAsOf", { index: i });
   }
   return null;
 }

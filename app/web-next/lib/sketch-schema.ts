@@ -8,7 +8,7 @@
 //           one of the Blue Ocean ERRC actions — the item's blue-ocean move.
 //   marketEntry / scenarios / keyRisks: carried over from v1.
 
-import { isProseRef, type ProseValue } from "./localization/prose.ts";
+import { catalogText, isProseRef, type ProseValue } from "./localization/prose.ts";
 
 export type ErrcAction = "eliminate" | "reduce" | "raise" | "create";
 
@@ -39,17 +39,25 @@ export interface SketchV2 {
   keyRisks: ProseValue[];
 }
 
+function blockLabel(key: SketchBlockKey, locale = "ko"): string {
+  return catalogText(locale, `payload.sketch_block.${key}`);
+}
+
 export const SKETCH_BLOCK_LABELS: Record<SketchBlockKey, string> = {
-  keyPartners: "핵심 파트너",
-  keyActivities: "핵심 활동",
-  keyResources: "핵심 자원",
-  valuePropositions: "가치 제안",
-  customerRelationships: "고객 관계",
-  channels: "채널",
-  customerSegments: "고객 세그먼트",
-  costStructure: "비용 구조",
-  revenueStreams: "수익 스트림",
+  keyPartners: blockLabel("keyPartners"),
+  keyActivities: blockLabel("keyActivities"),
+  keyResources: blockLabel("keyResources"),
+  valuePropositions: blockLabel("valuePropositions"),
+  customerRelationships: blockLabel("customerRelationships"),
+  channels: blockLabel("channels"),
+  customerSegments: blockLabel("customerSegments"),
+  costStructure: blockLabel("costStructure"),
+  revenueStreams: blockLabel("revenueStreams"),
 };
+
+export function sketchBlockLabel(key: SketchBlockKey, locale = "ko"): string {
+  return blockLabel(key, locale);
+}
 
 export const SKETCH_BLOCKS: SketchBlockKey[] = [
   "keyPartners",

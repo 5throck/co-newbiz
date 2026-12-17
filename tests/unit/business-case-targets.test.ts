@@ -977,7 +977,12 @@ describe("S8 human-confirmed EV/Revenue band (design 2026-10-11-s8-ev-band-user-
 
   test("9: generator rationale carries the no-source relabel", async () => {
     const src = await Bun.file("app/web-next/lib/business-case-generator.ts").text();
-    expect(src).toContain("이 도메인에 대한 출처 없음, 참고용");
+    const koCatalog = JSON.parse(await Bun.file("app/web-next/locales/ko.json").text()) as {
+      payload: { s8: { bc: { revenue: { comp_default: string } } } };
+    };
+    expect(koCatalog.payload.s8.bc.revenue.comp_default).toContain("이 도메인에 대한 출처 없음, 참고용");
+    expect(koCatalog.payload.s8.bc.revenue.comp_default).not.toContain("(보수 스크리닝)");
+    expect(src).toContain('bcText(locale, "revenue.comp_default"');
     expect(src).not.toContain("(보수 스크리닝)");
   });
 

@@ -260,7 +260,9 @@ export async function runSynergyPipeline(
             corpCode: corpCode ?? "",
             found: false,
             items: [],
-            error: prof.dartFinancials?.error ?? "No financial data in the profile",
+            error: prof.dartFinancials?.error
+              ? translateProseValue(prof.dartFinancials.error, outputLocale)
+              : "No financial data in the profile",
           };
     } else {
       const groupId = row.group_id;
@@ -275,7 +277,7 @@ export async function runSynergyPipeline(
       for (const m of members) {
         const prof = loadLatestProfile(db, { kind: "member", id: m.id });
         if (!prof) continue;
-        for (const x of prof.strengths ?? []) strengths.add(x);
+        for (const x of prof.strengths ?? []) strengths.add(translateProseValue(x, outputLocale));
         for (const x of prof.industryExposure ?? []) exposures.add(x);
         if (!best || (prof.dartFinancials?.items?.length ?? 0) > (best.dartFinancials?.items?.length ?? 0)) best = prof;
       }

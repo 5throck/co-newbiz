@@ -255,6 +255,16 @@ const PROJECT_CHECKLIST_ITEM_CUSTOM_MANIFEST: EntityManifest = {
   legacyProseFields: ["/item_label", "/rationale"],
 };
 
+/** S6/S7 bulk evaluation draft version (ADR-0230 / design §12 row 16 follow-up).
+ * The immutable draft payload is assembled by the financial rubric or the
+ * technical screening draft; only the per-item narrative reason/note are
+ * translated. Metrics, citations, criterion snapshots, evidence refs and ids
+ * stay as stored. */
+const BROWNFIELD_EVAL_DRAFT_VERSION_MANIFEST: EntityManifest = {
+  narrativeFields: ["/items/*/reason", "/items/*/note"],
+  legacyProseFields: ["/items/*/reason", "/items/*/note"],
+};
+
 export const LOCALIZATION_MANIFEST: Readonly<Record<string, EntityManifest>> = {
   market_sizing_version: MARKET_SIZING_VERSION_MANIFEST,
   committee_minutes: COMMITTEE_MINUTES_MANIFEST,
@@ -265,6 +275,7 @@ export const LOCALIZATION_MANIFEST: Readonly<Record<string, EntityManifest>> = {
   opportunity_target_universe: OPPORTUNITY_TARGET_UNIVERSE_MANIFEST,
   opportunity_deal_shape_evaluation: OPPORTUNITY_DEAL_SHAPE_EVALUATION_MANIFEST,
   project_checklist_item_custom: PROJECT_CHECKLIST_ITEM_CUSTOM_MANIFEST,
+  brownfield_eval_draft_version: BROWNFIELD_EVAL_DRAFT_VERSION_MANIFEST,
 };
 
 /** Alias for consumers that read the manifest as a map. */
@@ -368,6 +379,7 @@ export function promptKeyForField(entityType: string, fieldPath: string): string
   if (entityType === "opportunity_target_universe") return "s6.universe_criteria_draft";
   if (entityType === "opportunity_deal_shape_evaluation") return null;
   if (entityType === "project_checklist_item_custom") return "s9.dd_tailor";
+  if (entityType === "brownfield_eval_draft_version") return null;
   if (entityType === "opportunity_sketch_version") return "opportunity.sketch";
   if (entityType === "synergy_version") {
     if (/^\/(financialStrengths|financialWeaknesses|businessAssessment)/.test(fieldPath)) return "s3.synergy_fa";

@@ -108,13 +108,15 @@ describe("ui label sweep (design 2026-10-11)", () => {
     const guard = read("components/ProjectAccessGuard.tsx");
     expect(guard).toMatch(/403|404/);
     const nf = read("components/ProjectNotFound.tsx");
-    expect(nf).toMatch(/프로젝트를 찾을 수 없습니다/);
+    expect(nf).toContain('useTranslations("components.projectNotFound")');
+    expect(nf).toContain('t("heading")');
     expect(nf).not.toMatch(/Not found\./);
   });
 
   test("AdminGuard shows the in-place administrator notice; no silent /deals redirect", () => {
     const src = read("components/AdminGuard.tsx");
-    expect(src).toMatch(/관리자 권한이 필요합니다/);
+    expect(src).toContain('useTranslations("components.adminGuard")');
+    expect(src).toContain('t("heading")');
     expect(src).toMatch(/\/deals/); // link back
     expect(src).not.toMatch(/router\.replace\("\/deals/);
     expect(src).not.toMatch(/useRouter/);

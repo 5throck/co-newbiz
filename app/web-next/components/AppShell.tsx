@@ -342,7 +342,7 @@ function Sidebar({ panelRef, inert: inertAttr, onToggleSidebar, inboxCount = 0, 
         </div>
         <div>
           <div className="sidebar-group-label">{t("nav.section.admin")}</div>
-          <nav className="sidebar-nav" aria-label="Primary">
+          <nav className="sidebar-nav" aria-label={t("nav.sidebar.primary")}>
             {ADMIN_NAV.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
@@ -392,7 +392,7 @@ function Sidebar({ panelRef, inert: inertAttr, onToggleSidebar, inboxCount = 0, 
       {NAV_SECTIONS.map((section, idx) => (
         <div key={section.label}>
           <div className="sidebar-group-label">{t(section.label)}</div>
-          <nav className="sidebar-nav" aria-label={idx === 0 ? "Primary" : t(section.label)}>
+          <nav className="sidebar-nav" aria-label={idx === 0 ? t("nav.sidebar.primary") : t(section.label)}>
             {section.items.map((item) => {
               // The deal board owns its family of deal-less flat routes (R2-A item 2).
               // Inside a deal the contextual "current review/deal overview" item is the

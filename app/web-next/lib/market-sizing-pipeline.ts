@@ -326,7 +326,7 @@ const QUEUE_CLAIM_SQL = `
     AND id = (
       SELECT id FROM market_sizing_analysis
       WHERE status = 'pending' AND after_analysis_id = ?
-      ORDER BY CASE WHEN linked_relation IN ('전방', '전전방') THEN 0 ELSE 1 END, created_at, id
+      ORDER BY CASE WHEN linked_relation IN (?, ?) THEN 0 ELSE 1 END, created_at, id
       LIMIT 1
     )
   RETURNING id`;
@@ -334,7 +334,9 @@ const QUEUE_CLAIM_SQL = `
 /** Atomically claim the next pending dependent of a completed root (or null). */
 export function claimNextPendingDependent(db: Database, rootId: string): string | null {
   const now = new Date().toISOString();
-  const claimed = db.query(QUEUE_CLAIM_SQL).get(now, rootId, rootId, rootId, rootId) as { id: string } | null;
+  const claimed = db
+    .query(QUEUE_CLAIM_SQL)
+    .get(now, rootId, rootId, rootId, rootId, KO_DATA.relationDown, KO_DATA.relationDown2) as { id: string } | null;
   return claimed?.id ?? null;
 }
 
@@ -396,7 +398,7 @@ function startClaimed(db: Database, analysisId: string): void {
     // the queue; this only guards against a throw before that path ran.
     db.run(
       "UPDATE market_sizing_analysis SET status = 'failed', error_message = ? WHERE id = ? AND status = 'in_progress'",
-      ["파이프라인 기동 실패", analysisId],
+      [s1Text(undefined, "error.queue.startup_failed"), analysisId],
     );
   });
 }
@@ -468,7 +470,7 @@ export function recoverQueuePass(
   for (const row of stale) {
     db.run(
       "UPDATE market_sizing_analysis SET status = 'failed', error_message = ? WHERE id = ? AND status = 'in_progress'",
-      ["분석 장기 실행(30분 초과) — watch:run 회수 패스가 실패 처리", row.id],
+      [s1Text(undefined, "error.queue.stale_failed"), row.id],
     );
     appendAudit(db, {
       actor: "market-sizing-queue",
@@ -501,14 +503,14 @@ export function recoverQueuePass(
 }
 
 export const PIPELINE_STEPS = [
-  { no: 1, title: "축·프록시 구조 정의" },
-  { no: 2, title: "기준 시장규모 산정 (다중 소스 교차)" },
-  { no: 3, title: "권역·세그먼트 배분" },
-  { no: 4, title: "셀별 CAGR·시나리오 밴드" },
-  { no: 5, title: "성장률 정합성 확인" },
-  { no: 6, title: "기업 공시 교차검증" },
-  { no: 7, title: "분석 한계 목록" },
-  { no: 8, title: "가정 레지스트리 등록" },
+  { no: 1, title: legacyKoText("payload.s1.step_title_1") },
+  { no: 2, title: legacyKoText("payload.s1.step_title_2") },
+  { no: 3, title: legacyKoText("payload.s1.step_title_3") },
+  { no: 4, title: legacyKoText("payload.s1.step_title_4") },
+  { no: 5, title: legacyKoText("payload.s1.step_title_5") },
+  { no: 6, title: legacyKoText("payload.s1.step_title_6") },
+  { no: 7, title: legacyKoText("payload.s1.step_title_7") },
+  { no: 8, title: legacyKoText("payload.s1.step_title_8") },
 ] as const;
 
 // Legacy six-region default axis — codes/labels derived from the region
@@ -543,6 +545,11 @@ export class SizingStepCallFailure extends Error {
 
 function s1ErrorText(key: string, locale?: string, params?: ProseParams): string {
   return translateProseRef(prose(`payload.s1.error.${key}`, params ?? {}), locale);
+}
+
+/** Catalog text under payload.s1.<suffix> in the requested output locale. */
+function s1Text(locale: string | undefined, suffix: string, params?: ProseParams): string {
+  return translateProseRef(prose(`payload.s1.${suffix}`, params ?? {}), locale);
 }
 
 function localizedStepLabel(stepNo: number, locale?: string): string {
@@ -871,12 +878,9 @@ function allocationUnusableMessage(reason: AllocationUnusable, retried: boolean,
 }
 
 /** Ask the LLM for a JSON object; a non-null `failure` carries the classified cause (결정 2). */
-async function askJson(
-  spec: S1PromptSpec,
-  purpose = "시장분석 단계 산출",
-  meta: AskCallMeta = {},
-): Promise<AskJsonOutcome> {
+async function askJson(spec: S1PromptSpec, purpose = "", meta: AskCallMeta = {}): Promise<AskJsonOutcome> {
   const outputLocale = scheduledOutputLocale(meta.outputLocale);
+  const purposeText = purpose || s1Text(outputLocale, "pipeline.default_purpose");
   const rendered = renderS1Prompt(spec.key, spec.params, outputLocale);
   // D-16 — purpose stays the catalog default; the old dynamic label moves into detail.purposeDetail.
   const agent = s1AgentMeta(spec.key, {
@@ -884,7 +888,7 @@ async function askJson(
     searchRunId: meta.searchRunId,
     step: meta.step ?? "unknown",
     role: meta.role ?? "sizing_ask_json",
-    purposeDetail: purpose,
+    purposeDetail: purposeText,
     round: meta.round,
     outputLocale,
     extra: {
@@ -906,7 +910,13 @@ async function askJson(
     // 그 순간 설정이 없으면 (가)미설정/(나)불완전을 환경 모양으로 가른다(§3.6).
     const cfgNow = getProviderConfig();
     if (cfgNow) {
-      return { json: null, failure: { kind: "provider_error", reason: res.reason ?? "제공사 호출 실패" } };
+      return {
+        json: null,
+        failure: {
+          kind: "provider_error",
+          reason: res.reason ?? s1Text(outputLocale, "error.llm.provider_failed_reason"),
+        },
+      };
     }
     return { json: null, failure: classifyLlmConfigFailure() };
   }
@@ -921,7 +931,11 @@ async function askJson(
       parsed = null;
     }
   }
-  if (!parsed) return { json: null, failure: { kind: "unparseable", reason: "응답을 JSON으로 해석하지 못했습니다" } };
+  if (!parsed)
+    return {
+      json: null,
+      failure: { kind: "unparseable", reason: s1Text(outputLocale, "error.llm.unparseable_reason") },
+    };
   return { json: parsed, failure: null };
 }
 
@@ -940,7 +954,7 @@ async function summarize(
     searchRunId: meta.searchRunId,
     step: stepKeyForStepNo(step),
     role: "summarize",
-    purposeDetail: `S1 시장규모 단계 요약 — ${title}`,
+    purposeDetail: s1Text(outputLocale, "pipeline.summarize_purpose", { title }),
     outputLocale,
     extra: { title },
   });
@@ -1116,6 +1130,8 @@ export interface TopDownConsensus {
 }
 
 export function resolveTopDownConsensus(input: {
+  /** Output locale for deterministic summary labels (default ko legacy). */
+  locale?: string;
   externalReference: TopDownConsensusSource | null;
   llmCagrFrac: number | null; // LLM 선험의 cagr(분수, 예: 0.08) — 기록 참조·웹 추출이 있으면 질의하지 않았으므로 null
   llmSourceLabel?: string | null; // LLM 선험 응답의 출처 라벨(선택) — origin 표기용(R9)
@@ -1148,10 +1164,12 @@ export function resolveTopDownConsensus(input: {
     return {
       topDownCagr,
       summaryLabel: `${formatPct(topDownCagr, { unit: "percent" })} (${fc.sourceLabel}, ${basis})`,
-      toleranceNote: TOLERANCE_CAVEAT.same_source,
+      toleranceNote: translateProseRef(prose(TOLERANCE_CAVEAT_CODE.same_source), input.locale),
       toleranceRef: prose(TOLERANCE_CAVEAT_CODE.same_source),
       toleranceKind: "same_source",
-      pendingInputs: [legacyKoText("payload.s1.pending.consensus.external_forecast_definition")],
+      pendingInputs: [
+        translateProseRef(prose("payload.s1.pending.consensus.external_forecast_definition"), input.locale),
+      ],
       pendingInputRefs: [prose("payload.s1.pending.consensus.external_forecast_definition")],
       source: { label: fc.sourceLabel, ...(fc.sourceUrl ? { url: fc.sourceUrl } : {}), origin: fc.origin },
     };
@@ -1166,11 +1184,13 @@ export function resolveTopDownConsensus(input: {
     return {
       topDownCagr,
       ...(refCagr && refCagr.basis !== "none" ? { cagrBasis: refCagr.basis } : {}),
-      summaryLabel: `${formatPct(topDownCagr, { unit: "percent" })} (기록된 외부 참조)`,
-      toleranceNote: TOLERANCE_CAVEAT[refKind],
+      summaryLabel: s1Text(input.locale, "consensus.summary.reference_recorded", {
+        pct: formatPct(topDownCagr, { unit: "percent" }),
+      }),
+      toleranceNote: translateProseRef(prose(TOLERANCE_CAVEAT_CODE[refKind]), input.locale),
       toleranceRef: prose(TOLERANCE_CAVEAT_CODE[refKind]),
       toleranceKind: refKind,
-      pendingInputs: [legacyKoText("payload.s1.pending.consensus.reference_recheck")],
+      pendingInputs: [translateProseRef(prose("payload.s1.pending.consensus.reference_recheck"), input.locale)],
       pendingInputRefs: [prose("payload.s1.pending.consensus.reference_recheck")],
       source: {
         label: ref.source_label,
@@ -1186,11 +1206,13 @@ export function resolveTopDownConsensus(input: {
     const topDownCagr = roundCagrPct(web.cagrPct);
     return {
       topDownCagr,
-      summaryLabel: `${formatPct(topDownCagr, { unit: "percent" })} (웹 검색 추출)`,
-      toleranceNote: TOLERANCE_CAVEAT.unverified_extract,
+      summaryLabel: s1Text(input.locale, "consensus.summary.web_extract", {
+        pct: formatPct(topDownCagr, { unit: "percent" }),
+      }),
+      toleranceNote: translateProseRef(prose(TOLERANCE_CAVEAT_CODE.unverified_extract), input.locale),
       toleranceRef: prose(TOLERANCE_CAVEAT_CODE.unverified_extract),
       toleranceKind: "unverified_extract",
-      pendingInputs: [legacyKoText("payload.s1.pending.consensus.web_extract_source")],
+      pendingInputs: [translateProseRef(prose("payload.s1.pending.consensus.web_extract_source"), input.locale)],
       pendingInputRefs: [prose("payload.s1.pending.consensus.web_extract_source")],
       source: { label: web.sourceLabel, url: web.sourceUrl, origin: "web_research" },
     };
@@ -1208,14 +1230,26 @@ export function resolveTopDownConsensus(input: {
       : prose("payload.s1.pending.consensus.record_reference");
   return {
     topDownCagr,
-    summaryLabel: topDownCagr > 0 ? formatPct(topDownCagr, { unit: "percent" }) : "미입수",
+    summaryLabel:
+      topDownCagr > 0
+        ? formatPct(topDownCagr, { unit: "percent" })
+        : s1Text(input.locale, "consensus.summary.not_entered"),
     toleranceKind: topDownCagr > 0 ? "llm_prior" : "not_entered",
-    toleranceNote:
-      topDownCagr > 0 ? TOLERANCE_CAVEAT.llm_prior : legacyKoText("payload.s1.tolerance.not_entered_reference"),
+    toleranceNote: translateProseRef(
+      prose(topDownCagr > 0 ? TOLERANCE_CAVEAT_CODE.llm_prior : "payload.s1.tolerance.not_entered_reference"),
+      input.locale,
+    ),
     toleranceRef,
-    pendingInputs: [legacyKoText(pendingRef.code)],
+    pendingInputs: [translateProseRef(pendingRef, input.locale)],
     pendingInputRefs: [pendingRef],
-    ...(topDownCagr > 0 ? { source: { label: input.llmSourceLabel || "LLM 선험", origin: "llm_prior" as const } } : {}),
+    ...(topDownCagr > 0
+      ? {
+          source: {
+            label: input.llmSourceLabel || s1Text(input.locale, "consensus.source.llm_prior"),
+            origin: "llm_prior" as const,
+          },
+        }
+      : {}),
   };
 }
 
@@ -2397,7 +2431,10 @@ interface SegmentSourceSelection {
 
 const round3 = (v: number): number => Math.round(v * 1000) / 1000;
 
-function evaluateSegmentCandidate(candidate: PrimarySourceCandidate):
+function evaluateSegmentCandidate(
+  candidate: PrimarySourceCandidate,
+  locale?: string,
+):
   | {
       ok: true;
       result: Omit<SegmentSourceSelection, "found" | "candidate" | "skipped"> & { candidate: PrimarySourceCandidate };
@@ -2432,9 +2469,14 @@ function evaluateSegmentCandidate(candidate: PrimarySourceCandidate):
     sum += share;
   }
   if (Math.abs(round3(sum) - 100) > REGION_PRIOR_SUM_TOLERANCE_PP) {
-    return { ok: false, reason: "sum_out_of_tolerance", detail: `합 ${round3(sum)}%` };
+    return {
+      ok: false,
+      reason: "sum_out_of_tolerance",
+      detail: s1Text(locale, "finalize.detail.sum_tolerance", { sum: round3(sum) }),
+    };
   }
-  if (!(sum > 0)) return { ok: false, reason: "sum_out_of_tolerance", detail: "합 0%" };
+  if (!(sum > 0))
+    return { ok: false, reason: "sum_out_of_tolerance", detail: s1Text(locale, "finalize.detail.sum_zero") };
   const rawCagrs = split.cagrs ?? {};
   const cagrsByCode: Record<string, number> = {};
   for (const code of Object.keys(sharesByCode)) {
@@ -2485,11 +2527,14 @@ function getSegmentLabel(code: string, version = SEGMENT_TAXONOMY_VERSION): stri
   return code;
 }
 
-function selectSegmentSourceFromOrdered(ordered: ReadonlyArray<PrimarySourceCandidate>): SegmentSourceSelection {
+function selectSegmentSourceFromOrdered(
+  ordered: ReadonlyArray<PrimarySourceCandidate>,
+  locale?: string,
+): SegmentSourceSelection {
   const skipped: Array<{ label: string; reason: string; detail?: string }> = [];
   for (let i = 0; i < ordered.length; i++) {
     const c = ordered[i];
-    const ev = evaluateSegmentCandidate(c);
+    const ev = evaluateSegmentCandidate(c, locale);
     if (!ev.ok) {
       skipped.push({ label: c.label, reason: ev.reason, ...(ev.detail ? { detail: ev.detail } : {}) });
       continue;
@@ -2568,7 +2613,10 @@ interface RegionSourceSelection {
   skipped: Array<{ label: string; reason: string; detail?: string }>;
 }
 
-function evaluateRegionCandidate(candidate: PrimarySourceCandidate):
+function evaluateRegionCandidate(
+  candidate: PrimarySourceCandidate,
+  locale?: string,
+):
   | {
       ok: true;
       codes: string[];
@@ -2590,16 +2638,23 @@ function evaluateRegionCandidate(candidate: PrimarySourceCandidate):
       reason: grounding.reason ?? "ungrounded_source",
       detail:
         grounding.reason === "llm_prior_ineligible"
-          ? "LLM 선험/recollection — 외부 근거 없음"
-          : "검증된 외부 출처 URL/증거 없음",
+          ? s1Text(locale, "finalize.ungrounded.llm_prior")
+          : s1Text(locale, "finalize.ungrounded.no_grounded_source"),
     };
   }
   const basis = String(candidate.regionSplitBasis ?? "")
     .trim()
     .toLowerCase();
-  if (basis !== "revenue") return { ok: false, reason: "unit_mismatch", detail: `basis ${basis || "미상"}` };
+  if (basis !== "revenue")
+    return {
+      ok: false,
+      reason: "unit_mismatch",
+      detail: s1Text(locale, "finalize.detail.basis_line", {
+        basis: basis || s1Text(locale, "finalize.detail.basis_unknown"),
+      }),
+    };
   const map = typeof candidate.regionSplitMap === "string" ? candidate.regionSplitMap.trim() : "";
-  if (!map) return { ok: false, reason: "unmapped_regions", detail: "원문 라벨 해석 미기록" };
+  if (!map) return { ok: false, reason: "unmapped_regions", detail: s1Text(locale, "finalize.detail.unmapped_labels") };
   if (typeof candidate.year !== "number" || !Number.isFinite(candidate.year)) {
     return { ok: false, reason: "no_year" };
   }
@@ -2624,9 +2679,14 @@ function evaluateRegionCandidate(candidate: PrimarySourceCandidate):
   const codes = Object.keys(sharePctByCode);
   if (codes.length === 0) return { ok: false, reason: "no_split" };
   if (Math.abs(round3(sum) - 100) > REGION_PRIOR_SUM_TOLERANCE_PP) {
-    return { ok: false, reason: "sum_out_of_tolerance", detail: `합 ${round3(sum)}%` };
+    return {
+      ok: false,
+      reason: "sum_out_of_tolerance",
+      detail: s1Text(locale, "finalize.detail.sum_tolerance", { sum: round3(sum) }),
+    };
   }
-  if (!(sum > 0)) return { ok: false, reason: "sum_out_of_tolerance", detail: "합 0%" };
+  if (!(sum > 0))
+    return { ok: false, reason: "sum_out_of_tolerance", detail: s1Text(locale, "finalize.detail.sum_zero") };
   const weightByCode: Record<string, number> = {};
   for (const code of codes) weightByCode[code] = sharePctByCode[code] / sum;
   const legacySet = new Set(LEGACY_SIX_CODES);
@@ -2647,10 +2707,11 @@ function selectRegionSourceFromOrdered(
   ordered: ReadonlyArray<PrimarySourceCandidate>,
   primary: PrimarySourceCandidate,
   labelMapFromSegment?: Record<string, string>,
+  locale?: string,
 ): RegionSourceSelection {
   const skipped: Array<{ label: string; reason: string; detail?: string }> = [];
   for (const candidate of ordered) {
-    const ev = evaluateRegionCandidate(candidate);
+    const ev = evaluateRegionCandidate(candidate, locale);
     if (!ev.ok) {
       skipped.push({ label: candidate.label, reason: ev.reason, ...(ev.detail ? { detail: ev.detail } : {}) });
       continue;
@@ -3189,7 +3250,9 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     related_industry_id: string;
     related_industry_name: string;
   }>;
-  const curatedForwardDemand = curatedDemandIndustries.filter((c) => /전방/.test(c.relation));
+  const curatedForwardDemand = curatedDemandIndustries.filter(
+    (c) => c.relation === KO_DATA.relationDown || c.relation === KO_DATA.relationDown2,
+  );
   const curatedDemandPlainLines = curatedDemandIndustries
     .map((c) => `- [${c.relation}] ${c.related_industry_name}`)
     .join("\n");
@@ -3369,7 +3432,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         hasChainResearch: chainResearch.length > 0,
         chainResearchLines: chainResearch.map((r, i) => `${i + 1}. ${r.title}: ${r.snippet}`).join("\n"),
       },
-      "시장 구조 정의 — 가치사슬 위치·인접 산업 도출",
+      s1Text(outputLocale, "ask.purpose.value_chain_position"),
     );
     const chainDirection: SizingMatrix["chainDirection"] = {
       position: (["upstream", "midstream", "downstream"].includes(str(dirJson?.position))
@@ -3380,7 +3443,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       relatedIndustries: (Array.isArray(dirJson?.relatedIndustries) ? dirJson!.relatedIndustries : [])
         .slice(0, 6)
         .map((r) => ({
-          relation: str(r.relation, "전방"),
+          relation: str(r.relation, KO_DATA.relationDown),
           name: str(r.name, "—"),
           note: str(r.note) || undefined,
         })),
@@ -3426,11 +3489,6 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     // 잠정값이며, step 3 이후의 모든 소비자는 확정값을 본다.
     let segs: SegmentAxisEntry[] = provisionalSegments.segments;
     let segmentAxis: SegmentAxis = provisionalSegments.axis;
-    const POSITION_LABEL: Record<string, string> = {
-      upstream: "상류(원자재·부품)",
-      midstream: "중류(조립·가공)",
-      downstream: "하류(완제품·수요처)",
-    };
     // 경쟁 구조 (S1 competitive-intelligence) — LLM 추정, 공시 대조 전. 범위 규칙(§7.8/D-P18)
     const compJson = await askJsonTracked(industry, "s1.sizing_ask_json.competitive_structure", {
       marketGeography,
@@ -3496,8 +3554,18 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     const s1 = await summarizeTracked(
       industry,
       1,
-      "시장 구조 정의",
-      `가치사슬 위치는 ${POSITION_LABEL[chainDirection.position]} — ${chainDirection.position === "upstream" ? "후방/후후방(공급처)" : "전방/전전방(수요처)"} 산업을 분석 대상으로 삼습니다. 인접 산업 ${chainDirection.relatedIndustries.length}개 식별${competitive ? `, 경쟁 구조 요약·주요 기업 ${competitive.players.length}개 도출` : ""}.`,
+      s1Text(outputLocale, "step1.title"),
+      s1Text(outputLocale, "step1.summary_context", {
+        position: s1Text(outputLocale, `step1.position.${chainDirection.position}`),
+        direction: s1Text(
+          outputLocale,
+          chainDirection.position === "upstream" ? "step1.direction.upstream" : "step1.direction.downstream",
+        ),
+        related: chainDirection.relatedIndustries.length,
+        competitive: competitive
+          ? s1Text(outputLocale, "step1.competitive_suffix", { count: competitive.players.length })
+          : "",
+      }),
     );
     stepSummaries.push({
       step: 1,
@@ -3723,7 +3791,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
                 step: "anchor",
                 role: "query_expand",
                 round: 2,
-                purposeDetail: "S1 데이터 출처 검색 — 질의 확장",
+                purposeDetail: s1Text(outputLocale, "ask.purpose.query_expand"),
                 outputLocale,
               }),
             });
@@ -4105,7 +4173,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           fullItems = await extractFromExcerpts({
             ask: askJsonExtract,
             industry,
-            purpose: "S1 step 2 — 웹 발췌 시장규모 추정 추출",
+            purpose: s1Text(outputLocale, "ask.purpose.web_excerpt_extract"),
             callMeta: { analysisId: analysis.id, searchRunId, step: "anchor", round: anchorRound, outputLocale },
             excerpts: fullTextExcerpts,
             templateKey: "s1.search_excerpt_extract.anchor_full_text",
@@ -4133,7 +4201,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           snippetItems = await extractFromExcerpts({
             ask: askJsonExtract,
             industry,
-            purpose: "S1 step 2 — 웹 발췌 시장규모 추정 추출",
+            purpose: s1Text(outputLocale, "ask.purpose.web_excerpt_extract"),
             callMeta: { analysisId: analysis.id, searchRunId, step: "anchor", round: anchorRound, outputLocale },
             excerpts: snippetExcerpts,
             templateKey: "s1.search_excerpt_extract.anchor_snippet",
@@ -4276,7 +4344,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
                     }),
                   },
                 },
-                "S1 검색 — 인용 원출처 검증 보조",
+                s1Text(outputLocale, "ask.purpose.reference_verify"),
                 {
                   role: "reference_verify",
                   step: "anchor",
@@ -4663,7 +4731,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           ? (rec.market_geography as string)
           : undefined;
       return {
-        label: str(s.label, `소스 관점 #${i + 1} (추정, 검증 전)`),
+        label: str(s.label, s1Text(outputLocale, "source_note.recollection.default_label", { index: i + 1 })),
         estimate: num(s.estimate, 1.0),
         status: (s.status === "excluded" ? "excluded" : "consensus") as "consensus" | "excluded",
         methodology: str(s.methodology) || undefined,
@@ -5022,9 +5090,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         candidates: selection.skipped,
         userReferenceConflict: selection.userReferenceConflict,
       });
-      throw new Error(
-        `자격을 갖춘 primary 출처가 0건입니다(${code}) — 평균·$1.0B 폴백은 사용하지 않으며 버전을 저장하지 않습니다. 재분석 또는 출처 보완이 필요합니다.`,
-      );
+      throw new Error(s1Text(outputLocale, "error.no_primary_source", { code }));
     }
     const selectedPrimary: PrimarySourceSelected = selection.selected;
     const selectedSourceIndex = sourceCandidates.indexOf(selectedPrimary.candidate as PrimarySourceCandidate);
@@ -5086,8 +5152,13 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       seenKeys.add(key);
       orderedCandidates.push(c);
     }
-    const segmentSelection = selectSegmentSourceFromOrdered(orderedCandidates);
-    const regionSelection = selectRegionSourceFromOrdered(orderedCandidates, selectedPrimary.candidate);
+    const segmentSelection = selectSegmentSourceFromOrdered(orderedCandidates, outputLocale);
+    const regionSelection = selectRegionSourceFromOrdered(
+      orderedCandidates,
+      selectedPrimary.candidate,
+      undefined,
+      outputLocale,
+    );
     const regionPrior: RegionPrior = buildRegionPriorPayload({
       geography: marketGeography,
       regionSel: regionSelection,
@@ -5132,8 +5203,15 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     const s2 = await summarizeTracked(
       industry,
       2,
-      "기준 시장규모 산정",
-      `단일 출처 primary ${selectedPrimary.label} — 2026 앵커 $${anchorTotal.toFixed(2)}B (${selectedPrimary.toAnchor2026.method}${selectedPrimary.toAnchor2026.backCast ? ", back-cast" : ""}). 후보 ${selection.poolSize}개 중 자격 ${selection.ranked.length}개. LLM 추정 — 검증 전.`,
+      s1Text(outputLocale, "step2.summary_title"),
+      s1Text(outputLocale, "step2.summary_context", {
+        label: selectedPrimary.label,
+        anchor: anchorTotal.toFixed(2),
+        method: selectedPrimary.toAnchor2026.method,
+        backcast: selectedPrimary.toAnchor2026.backCast ? ", back-cast" : "",
+        pool: selection.poolSize,
+        ranked: selection.ranked.length,
+      }),
     );
     addSummaryCode(
       s2,
@@ -5272,7 +5350,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       regions = [
         {
           code: "KR",
-          label: getRegionTaxonomyEntry("KR")?.labels.ko ?? "한국",
+          label: getRegionTaxonomyEntry("KR")?.labels.ko ?? s1Text(outputLocale, "region.kr_label"),
           weight: 100,
           mix: mixNorm,
           adjustment: segmentSelection.found
@@ -5533,9 +5611,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       regions = materialized.regions;
       regionPrior.deviation = materialized.application.deviation;
       if (detectUniformFallback({ regions, segments: segs, anchor: { regionPrior } })) {
-        throw new Error(
-          "권역 배분 저장 거부 — 모든 권역 가중치가 균등하고 세그먼트 믹스가 동일한데 이를 뒷받침하는 명명 출처가 없다(design 2026-12-14-region-share-benchmark-prior §7 D15) — 재분석 필요",
-        );
+        throw new Error(s1Text(outputLocale, "error.uniform_allocation_rejected"));
       }
       if (regionSelection.found) {
         regionAxisPayload = {
@@ -5642,8 +5718,12 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     const s3 = await summarizeTracked(
       industry,
       3,
-      "권역·세그먼트 배분",
-      `${regions.length}개 권역 × ${segs.length}개 세그먼트(${segs.map((x) => x.label).join("/")}) 셀 배분.`,
+      s1Text(outputLocale, "step_title_3"),
+      s1Text(outputLocale, "step3.summary_context", {
+        regions: regions.length,
+        segments: segs.length,
+        labels: segs.map((x) => x.label).join("/"),
+      }),
     );
     for (const ref of step3SummaryCodes) addSummaryCode(s3, ref);
     stepSummaries.push({
@@ -5812,7 +5892,9 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       ...checkSegmentAxis({ regions, segments: segs, baseline2026, cagrBase }).map((v) => `SEGMENT_AXIS: ${v.detail}`),
     ];
     if (consistencyViolations.length > 0) {
-      throw new Error(`저장 전 정합 점검 실패 — ${consistencyViolations.join("; ")} — 시스템 담당자 확인 필요`);
+      throw new Error(
+        s1Text(outputLocale, "error.pre_save_consistency", { violations: consistencyViolations.join("; ") }),
+      );
     }
     markDegenerateRegions(
       regions,
@@ -5839,8 +5921,12 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     const s4 = await summarizeTracked(
       industry,
       4,
-      "셀별 CAGR·시나리오 밴드",
-      `${regions.length * segs.length}개 셀 CAGR 확정, 기준선은 step 3 가중치×믹스 유도(앵커 ${anchorTotal.toFixed(2)}B 기준). ${step4Summary}`,
+      s1Text(outputLocale, "step_title_4"),
+      s1Text(outputLocale, "step4.summary_context", {
+        cells: regions.length * segs.length,
+        anchor: anchorTotal.toFixed(2),
+        summary: step4Summary,
+      }),
     );
     if (reconciled.k !== null) {
       addSummaryCode(s4, prose("payload.s1.step4.reconcile.head", { k: reconciled.k.toFixed(3) }));
@@ -6000,7 +6086,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           await extractFromExcerpts({
             ask: askJsonExtract,
             industry,
-            purpose: "S1 step 5-B — primary 출처 시장규모 전망 추출",
+            purpose: s1Text(outputLocale, "ask.purpose.forecast_extract"),
             callMeta: { analysisId: analysis.id, searchRunId, step: "forecast", round: 1, outputLocale },
             excerpts: forecastExcerpts,
             templateKey: "s1.search_excerpt_extract.forecast_snippet",
@@ -6142,8 +6228,12 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       toleranceKind: topDownFrac !== null ? "same_source" : "not_entered",
       summaryLabel:
         topDownFrac !== null
-          ? `${topDownCagr.toFixed(2)}% (${selectedPrimary.label}${statedCP === null ? ", 두 점 함의 CAGR" : ""})`
-          : "미입력",
+          ? s1Text(outputLocale, "consensus.summary.primary_source", {
+              pct: topDownCagr.toFixed(2),
+              label: selectedPrimary.label,
+              implied: statedCP === null ? s1Text(outputLocale, "consensus.summary.two_point_implied") : "",
+            })
+          : s1Text(outputLocale, "consensus.summary.not_entered_primary"),
       toleranceNote:
         topDownFrac !== null ? TOLERANCE_CAVEAT.same_source : legacyKoText("payload.s1.tolerance.not_entered_primary"),
       toleranceRef: tdToleranceRef,
@@ -6166,9 +6256,15 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     // A reversed composite has no whole-period rate: the summary names the legs with their
     // years instead of printing the last leg as if it were the market's growth (design §3.4.2).
     const storedLegs = bottomUpCagrFields.bottomUpCagrLegs;
-    // biome-ignore format: keep the sentence on one line — i18n-lint counts Korean lines
-    const bottomUpLine = `바텀업 롤업 CAGR ${Number.isFinite(bottomUpCagr) ? formatPct(bottomUpCagr) : "미측정"}${bottomUpCagrFields.bottomUpCagrBasis === "last_leg" && storedLegs ? ` (구간 반전 — ${cagrLegsText(storedLegs)}, 최근 구간 값만 표시)` : ""} vs 탑다운 컨센서스 ${td.summaryLabel} — 내부 정합성 확인으로만 사용.`;
-    const s5 = await summarizeTracked(industry, 5, "성장률 정합성 확인", bottomUpLine);
+    const bottomUpLine = s1Text(outputLocale, "step5.summary_context", {
+      cagr: Number.isFinite(bottomUpCagr) ? formatPct(bottomUpCagr) : s1Text(outputLocale, "step5.cagr_not_measured"),
+      legs:
+        bottomUpCagrFields.bottomUpCagrBasis === "last_leg" && storedLegs
+          ? s1Text(outputLocale, "step5.legs_suffix", { legs: cagrLegsText(storedLegs) })
+          : "",
+      topdown: td.summaryLabel,
+    });
+    const s5 = await summarizeTracked(industry, 5, s1Text(outputLocale, "step_title_5"), bottomUpLine);
     stepSummaries.push({ step: 5, ...s5, pendingInputs: td.pendingInputRefs });
     const pendingDriverProposals: Array<{
       driver: string;
@@ -6444,7 +6540,12 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
             segmentSource: segmentSourcePayload,
           });
           throw new Error(
-            `출처 정합 게이트 실패(SOURCE_COHERENCE) — 합성 CAGR ${((coherencePayload.gComp ?? 0) * 100).toFixed(2)}% vs primary c_P ${((coherencePayload.primaryCagr ?? 0) * 100).toFixed(2)}% (${coherencePayload.gapPpPerYear}pp/yr > ${coherencePayload.tolerancePp}pp/yr). 같은 출처(F=P) 조성의 불일치이므로 버전을 저장하지 않습니다.`,
+            s1Text(outputLocale, "error.source_coherence_failed", {
+              composite: ((coherencePayload.gComp ?? 0) * 100).toFixed(2),
+              primary: ((coherencePayload.primaryCagr ?? 0) * 100).toFixed(2),
+              gap: coherencePayload.gapPpPerYear ?? 0,
+              tolerance: coherencePayload.tolerancePp ?? 0,
+            }),
           );
         }
         appliedWaivers.push({ ...uniformWaiverOf(cw), scope: "source_coherence" });
@@ -6544,7 +6645,9 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           unresolved: preparedCapture.unresolved,
         });
         throw new Error(
-          `국가 합계 정합 실패(COUNTRY_RECONCILIATION) — ${captureReconcile.violations.map((v) => v.detail).join("; ")}. 버전과 국가 행을 저장하지 않습니다.`,
+          s1Text(outputLocale, "error.country_reconciliation_failed", {
+            details: captureReconcile.violations.map((v) => v.detail).join("; "),
+          }),
         );
       }
       captureIgnoreReconcile = true;
@@ -6561,10 +6664,27 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     const s5b = await summarizeTracked(
       industry,
       5,
-      "외부 전망 대비 격차 분석",
+      s1Text(outputLocale, "step5b.title"),
       externalForecast
-        ? `primary 출처 전망(${externalForecast.sourceLabel}${externalForecast.cagrBasis ? ", CAGR 기준" : `, ${externalForecast.targetYear}년 ${externalForecast.marketSize.toFixed(2)}B`}) — 격차 ${externalForecast.cagrGapPct != null ? formatPct(externalForecast.cagrGapPct, { unit: "percent", signed: true }) : formatPct(externalForecast.gapPct, { unit: "percent", signed: true })}${calibration?.triggered ? ` — 미수렴(목표선 ${formatPct(CONVERGENCE_GOAL_PCT, { unit: "percent" })} 미달)` : ""}`
-        : "primary 출처의 미래 전망이 없어 외부 전망 비교를 생략합니다(다른 출처로 채우지 않음).",
+        ? s1Text(outputLocale, "step5b.summary", {
+            source: externalForecast.sourceLabel,
+            basis: externalForecast.cagrBasis
+              ? s1Text(outputLocale, "step5b.cagr_basis")
+              : s1Text(outputLocale, "step5b.size_basis", {
+                  year: externalForecast.targetYear,
+                  size: externalForecast.marketSize.toFixed(2),
+                }),
+            gap:
+              externalForecast.cagrGapPct != null
+                ? formatPct(externalForecast.cagrGapPct, { unit: "percent", signed: true })
+                : formatPct(externalForecast.gapPct, { unit: "percent", signed: true }),
+            unconverged: calibration?.triggered
+              ? s1Text(outputLocale, "step5b.not_converged", {
+                  goal: formatPct(CONVERGENCE_GOAL_PCT, { unit: "percent" }),
+                })
+              : "",
+          })
+        : s1Text(outputLocale, "step5b.no_forecast"),
     );
     stepSummaries.push({
       step: 5,
@@ -6576,12 +6696,19 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       // D-B — 중복 제외 건수를 정직히 요약에 기록한다(design
       // 2026-11-14-driver-proposal-dedupe-overshoot §5). 0이면 문구를 붙이지
       // 않는다 — 기존 문구와 동일.
-      const dedupeNote = droppedDuplicateDrivers > 0 ? ` (수용 드라이버와 중복 ${droppedDuplicateDrivers}건 제외)` : "";
+      const dedupeNote =
+        droppedDuplicateDrivers > 0
+          ? s1Text(outputLocale, "step5c.dedupe_suffix", { count: droppedDuplicateDrivers })
+          : "";
       const s5c = await summarizeTracked(
         industry,
         5,
-        "격차 드라이버 귀인 제안",
-        `격차가 수렴 목표선(≥${formatPct(CONVERGENCE_GOAL_PCT, { unit: "percent" })}) 이상 — 미수렴 상태로 드라이버 귀인 제안 ${pendingDriverProposals.length}건 생성${dedupeNote}. 수용은 사람(경계 #2).`,
+        s1Text(outputLocale, "step5c.title"),
+        s1Text(outputLocale, "step5c.summary", {
+          goal: formatPct(CONVERGENCE_GOAL_PCT, { unit: "percent" }),
+          count: pendingDriverProposals.length,
+          dedupe: dedupeNote,
+        }),
       );
       stepSummaries.push({
         step: 5,
@@ -6616,8 +6743,8 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     const s6 = await summarizeTracked(
       industry,
       6,
-      "기업 공시 교차검증",
-      `검증 후보 ${crossValidation.length}개 도출 — 전부 실제 공시 대조 전 상태.`,
+      s1Text(outputLocale, "step_title_6"),
+      s1Text(outputLocale, "step6.summary_context", { count: crossValidation.length }),
     );
     stepSummaries.push({ step: 6, ...s6, pendingInputs: [prose("payload.s1.pending.step6.filing_check")] });
 
@@ -6772,7 +6899,12 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     // 근거의 부재를 말하지 않는다). 깨끗한 선택이면 경고할 것이 없다.
     const priorLimitation = regionPriorLimitationRef(regionPrior);
     if (priorLimitation) finalLimitations.push(priorLimitation);
-    const s7 = await summarizeTracked(industry, 7, "분석 한계 목록", `${finalLimitations.length}개 한계 등록.`);
+    const s7 = await summarizeTracked(
+      industry,
+      7,
+      s1Text(outputLocale, "step_title_7"),
+      s1Text(outputLocale, "step7.summary_context", { count: finalLimitations.length }),
+    );
     stepSummaries.push({ step: 7, ...s7, pendingInputs: [] });
 
     // ── Step 7-A: 신뢰도·리스크 — 검증 원장·Kill Criteria·섹션 등급·RAG 상한 ──
@@ -6889,8 +7021,8 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     const s8 = await summarizeTracked(
       industry,
       8,
-      "가정 레지스트리 등록",
-      "매트릭스가 미동결 상태이므로 미등록. 분석가가 2·4단계 수치를 확정하고 교차검증을 마친 후 recordAssumption으로 등록합니다.",
+      s1Text(outputLocale, "step_title_8"),
+      s1Text(outputLocale, "step8.summary_context"),
     );
     stepSummaries.push({ step: 8, ...s8, pendingInputs: [] });
 
@@ -7023,7 +7155,9 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
         sections: sectionScopeGate.sections,
       });
       throw new Error(
-        `섹션 범위 검증 실패(SECTION_SCOPE) — ${sectionScopeGate.violations.map((v) => v.detail).join("; ")}. 버전을 저장하지 않습니다.`,
+        s1Text(outputLocale, "error.section_scope_failed", {
+          details: sectionScopeGate.violations.map((v) => v.detail).join("; "),
+        }),
       );
     }
     if (sectionScopeGate.warnings.length > 0) {
@@ -7093,9 +7227,13 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
       });
       if (arm && top && top.improvementPct > 0) {
         const table = ranked
-          .map(
-            (c, i) =>
-              `${i + 1}. ${c.driver} 제외 시 ${formatPct(c.feasibleRatioWithout)} (${pctPoints(c.improvementPct, { unit: "percent", signed: true })})`,
+          .map((c, i) =>
+            s1Text(outputLocale, "exclusion.row", {
+              index: i + 1,
+              driver: c.driver,
+              ratio: formatPct(c.feasibleRatioWithout),
+              improvement: pctPoints(c.improvementPct, { unit: "percent", signed: true }),
+            }),
           )
           .join("\n");
         const qualityWarning =
@@ -7104,19 +7242,32 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
             : "";
         const rationaleHead =
           arm === "worsening"
-            ? `제외 검토 근거 — 격차 악화: 이전 버전 ${formatPct(previousGapPct, { unit: "percent" })} → 이번 버전 ${formatPct(newGapPct, { unit: "percent" })} (허용 편차 ±${pctPoints(EXCLUSION_NOISE_BAND_PCT, { unit: "percent" })} 초과).`
-            : `제외 검토 근거 — 수용 집합 과잉: 수용 드라이버 impact 합계 +${pctPoints(calibration?.overshoot?.acceptedImpactSumPct, { unit: "percent" })}가 필요 상향 ${pctPoints(calibration?.overshoot?.neededUpliftPct, { unit: "percent" })}의 개연성 상한(${pctPoints(calibration?.overshoot?.plausibleCapPct, { unit: "percent" })})을 넘어 목표선 도달 비율이 ${formatPct(baselineFeasibleRatio)}로 붕괴했습니다.`;
+            ? s1Text(outputLocale, "exclusion.rationale_worsening", {
+                prev: formatPct(previousGapPct, { unit: "percent" }),
+                current: formatPct(newGapPct, { unit: "percent" }),
+                band: pctPoints(EXCLUSION_NOISE_BAND_PCT, { unit: "percent" }),
+              })
+            : s1Text(outputLocale, "exclusion.rationale_overshoot", {
+                accepted: pctPoints(calibration?.overshoot?.acceptedImpactSumPct, { unit: "percent" }),
+                needed: pctPoints(calibration?.overshoot?.neededUpliftPct, { unit: "percent" }),
+                cap: pctPoints(calibration?.overshoot?.plausibleCapPct, { unit: "percent" }),
+                ratio: formatPct(baselineFeasibleRatio),
+              });
         const recommendation =
           arm === "worsening"
-            ? `권고: ${top.driver}을(를) 수용 드라이버에서 제외하면 수렴 가능 조합 비율이 가장 크게 개선됩니다. 제외는 사람의 결정으로만 적용됩니다.`
-            : `권고: 수용 집합이 과잉이며 이 드라이버 하나를 빼면 목표선 도달 조합이 다시 생깁니다. 제외는 사람의 결정으로만 적용됩니다.`;
+            ? s1Text(outputLocale, "exclusion.recommendation_worsening", { driver: top.driver })
+            : s1Text(outputLocale, "exclusion.recommendation_overshoot");
         exclusionProposal = {
           driver: top.driver,
           direction: top.direction,
           impact_pct: top.impact_pct,
           rationale: [
             rationaleHead,
-            `leave-one-out (몬테카를로, seed 고정, ${sampleCount}표본) — 전체 조합의 목표선(${formatPct(CONVERGENCE_GOAL_PCT, { unit: "percent" })}선) 이내 도달 비율 ${formatPct(baselineFeasibleRatio)} 기준:`,
+            s1Text(outputLocale, "exclusion.leave_one_out_header", {
+              samples: sampleCount,
+              goal: formatPct(CONVERGENCE_GOAL_PCT, { unit: "percent" }),
+              ratio: formatPct(baselineFeasibleRatio),
+            }),
             table,
             `${recommendation}${qualityWarning}`,
           ].join("\n"),

@@ -535,8 +535,12 @@ describe("term rename", () => {
     ]) {
       expect(read(f).includes(CAPTURE_RATE_KO)).toBe(false);
     }
-    expect(read("app/web-next/lib/business-case-generator.ts")).toContain(
+    const koCatalogForTerm = JSON.parse(read("app/web-next/locales/ko.json")) as Record<string, any>;
+    expect(koCatalogForTerm.payload.s8.bc.revenue.market_capture).toContain(
       "\uC2DC\uC7A5\uADDC\uBAA8 \u00D7 \uC2DC\uC7A5\uC810\uC720\uC728",
+    );
+    expect(read("app/web-next/lib/business-case-generator.ts")).toContain(
+      'bcText(inputs.locale, "revenue.market_capture"',
     );
     // i18n: the placeholder moved to the catalog (stages.s8.paramsPanel.marketShareRatioEG).
     expect(read("app/web-next/components/business-case/ParamsPanel.tsx")).toContain('t("marketShareRatioEG")');

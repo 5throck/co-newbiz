@@ -5,53 +5,79 @@
  * it through the existing `degraded` field with this reason prefix so screens can show a warning chip and the S3
  * holding check can treat that text as unverified. Stored historical profiles are never rewritten.
  */
-export const NO_RESEARCH_DEGRADED_PREFIX = "외부 검색 근거 없음";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { catalogText, legacyKoText } from "./localization/prose.ts";
+import { isProseRef, type ProseValue } from "./localization/prose.ts";
 
-/** DART outcome of the same run (design 2026-11-13-profile-headless-fallback §5): when the disclosure
- * lookup succeeded the degraded reason must say so, so a DART-successful profile is never read as
- * "DART AND market research failed". years is the " / "-joined coverage, accounts the item count. */
+export const NO_RESEARCH_DEGRADED_PREFIX = legacyKoText("payload.s3.company_profile.degraded.prefix");
+
 export interface DartGroundingInfo {
   found: boolean;
   years: string;
   accounts: number;
 }
 
+const NO_RESEARCH_PREFIXES = [
+  catalogText("ko", "payload.s3.company_profile.degraded.prefix"),
+  catalogText("en", "payload.s3.company_profile.degraded.prefix"),
+];
+
 /**
- * No-search degraded reason. The `외부 검색 근거 없음` prefix is load-bearing (isNoResearchDegraded
- * consumers: chip suppression, analyst-edit clearing, holding-check evidence labels, structural tests).
- * With dart.found the tail splits honestly — financial analysis is disclosure-based and only the
- * qualitative items are AI estimates; without DART the original wording is kept unchanged
- * (there "no grounds at all" is true and the message must not soften).
+ * No-search degraded reason. The prefix is load-bearing for isNoResearchDegraded
+ * (chip suppression, analyst-edit clearing, holding-check evidence labels, structural tests).
  */
 export function noResearchDegradedReason(
   causes: string[],
   searchConfigured: boolean,
   dart?: DartGroundingInfo,
+  locale?: string | null,
 ): string {
-  const why = causes.length > 0 ? ` (${causes.join(", ")})` : searchConfigured ? "" : " (웹 검색 미구성)";
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  const why =
+    causes.length > 0
+      ? ` (${causes.join(", ")})`
+      : searchConfigured
+        ? ""
+        : catalogText(loc, "payload.s3.company_profile.degraded.no_research_why_unconfigured");
   if (dart?.found) {
-    return `${NO_RESEARCH_DEGRADED_PREFIX}${why} — DART 재무는 정상 입수(${dart.years}, ${dart.accounts}계정): 재무 분석은 공시 기반이므로 유지되며, 정성 항목(강점·약점·SWOT·경쟁)만 AI 추정이며 검증되지 않았습니다`;
+    return catalogText(loc, "payload.s3.company_profile.degraded.no_research_with_dart", {
+      why,
+      years: dart.years,
+      accounts: dart.accounts,
+    });
   }
-  return `${NO_RESEARCH_DEGRADED_PREFIX}${why} — 정성 항목은 AI 추정이며 검증되지 않았습니다`;
+  return catalogText(loc, "payload.s3.company_profile.degraded.no_research_no_dart", { why });
 }
 
-export function isNoResearchDegraded(degraded: string | null | undefined): boolean {
-  return typeof degraded === "string" && degraded.startsWith(NO_RESEARCH_DEGRADED_PREFIX);
+export function isNoResearchDegraded(degraded: ProseValue | null | undefined): boolean {
+  if (isProseRef(degraded)) {
+    return degraded.code.startsWith("payload.s3.company_profile.degraded.no_research");
+  }
+  return typeof degraded === "string" && NO_RESEARCH_PREFIXES.some((prefix) => degraded.startsWith(prefix));
 }
 
 /** Chip wording for a degraded profile (icon is added by the component). With dartGrounded the label
  * distinguishes the DART-grounded split (financial analysis kept on disclosure data, only qualitative
  * items unverified); the full reason stays the chip title, so the year/account detail is one hover away. */
-export function degradedChip(degraded: string, dartGrounded?: boolean): { label: string; hint: string } {
-  return isNoResearchDegraded(degraded)
-    ? dartGrounded
-      ? {
-          label: "검색 근거 없음 — 재무는 공시 기반, 정성 항목 미검증(AI 추정)",
-          hint: "검색이 복구되면 재분석해 프로필을 다시 생성하세요.",
-        }
-      : {
-          label: "검색 근거 없음 — 정성 항목 미검증(AI 추정)",
-          hint: "검색이 복구되면 재분석해 프로필을 다시 생성하세요.",
-        }
-    : { label: "부분 분석(폴백)", hint: "재분석을 권장합니다." };
+export function degradedChip(
+  degraded: ProseValue,
+  dartGrounded?: boolean,
+  locale?: string | null,
+): { label: string; hint: string } {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  if (!isNoResearchDegraded(degraded)) {
+    return {
+      label: catalogText(loc, "payload.s3.company_profile.degraded.chip.fallback_label"),
+      hint: catalogText(loc, "payload.s3.company_profile.degraded.chip.fallback_hint"),
+    };
+  }
+  return dartGrounded
+    ? {
+        label: catalogText(loc, "payload.s3.company_profile.degraded.chip.no_search_dart_label"),
+        hint: catalogText(loc, "payload.s3.company_profile.degraded.chip.no_search_hint"),
+      }
+    : {
+        label: catalogText(loc, "payload.s3.company_profile.degraded.chip.no_search_label"),
+        hint: catalogText(loc, "payload.s3.company_profile.degraded.chip.no_search_hint"),
+      };
 }

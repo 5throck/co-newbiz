@@ -36,6 +36,7 @@ function createFixtureDb(db: Database): Database {
   db.run("CREATE TABLE opportunity_sketch_version (id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL)");
   db.run("CREATE TABLE synergy_version (id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL)");
   db.run("CREATE TABLE company_profile_version (id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL)");
+  db.run("CREATE TABLE brownfield_eval_draft_version (id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL)");
   db.run(
     "CREATE TABLE audit_log (id TEXT PRIMARY KEY NOT NULL, actor_user_id TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, created_at TEXT NOT NULL)",
   );

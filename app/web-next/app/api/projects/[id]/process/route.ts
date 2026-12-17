@@ -8,6 +8,7 @@ import { authenticate } from "../../../../../lib/auth.ts";
 import { isLead, visibleProject } from "../../../../../lib/project-visibility.ts";
 import { evaluateProcess } from "../../../../../lib/process-flow.ts";
 import { notFound, ok } from "../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -22,9 +23,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         source_opportunity_id: string | null;
       }
     )?.source_opportunity_id ?? null;
-  const evaluation = evaluateProcess({ type: "project", id });
+  const locale = await resolveRequestLocale(request, auth.auth, { db: getDb() });
+  const evaluation = evaluateProcess({ type: "project", id }, locale);
   const opportunityEvaluation = sourceOpportunityId
-    ? evaluateProcess({ type: "opportunity", id: sourceOpportunityId })
+    ? evaluateProcess({ type: "opportunity", id: sourceOpportunityId }, locale)
     : null;
   return ok(
     {

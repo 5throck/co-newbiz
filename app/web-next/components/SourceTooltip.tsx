@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { provenanceOf, type ProvenanceMeta } from "../lib/api.ts";
 import { usePopover } from "../lib/usePopover.ts";
 import { formatDateTime } from "../lib/format.ts";
@@ -16,13 +16,13 @@ import { formatDateTime } from "../lib/format.ts";
 // pattern (button + aria-expanded/aria-describedby + Escape), extended with
 // hover/focus open and a click-pin for touch.
 
-const FIELD_LABELS: { key: keyof ProvenanceMeta; label: string }[] = [
-  { key: "assumption_key", label: "가정 키" },
-  { key: "as_of", label: "제공 시점" },
-  { key: "source", label: "출처" },
-  { key: "anchor_ref", label: "근거 참조" },
-  { key: "run_id", label: "분석 실행 ID" },
-  { key: "assessed_at", label: "평가 시점" },
+const FIELD_KEYS: (keyof ProvenanceMeta)[] = [
+  "assumption_key",
+  "as_of",
+  "source",
+  "anchor_ref",
+  "run_id",
+  "assessed_at",
 ];
 
 export function SourceTooltip({
@@ -35,8 +35,9 @@ export function SourceTooltip({
   mobileTouchTarget?: boolean;
 }) {
   const locale = useLocale();
+  const t = useTranslations("components.sourceTooltip");
   const picked = provenanceOf(provenance);
-  const fields = FIELD_LABELS.filter(({ key }) => typeof picked[key] === "string");
+  const fields = FIELD_KEYS.filter((key) => typeof picked[key] === "string");
   const popoverId = useId();
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
@@ -68,18 +69,18 @@ export function SourceTooltip({
         }}
       >
         {children}
-        <span className="sr-only"> (수치 출처 보기)</span>
+        <span className="sr-only"> {t("srSuffix")}</span>
       </button>
       {shown && (
         <span ref={popoverRef} role="tooltip" id={popoverId} className="source-popover">
-          <strong className="source-popover-title">출처 정보</strong>
+          <strong className="source-popover-title">{t("title")}</strong>
           <dl>
-            {fields.map(({ key, label }) => {
+            {fields.map((key) => {
               const value = picked[key];
               if (typeof value !== "string") return null;
               return (
                 <div key={key} className="source-field">
-                  <dt>{label}</dt>
+                  <dt>{t(`field.${key}`)}</dt>
                   <dd>{key === "as_of" || key === "assessed_at" ? formatDateTime(value, locale) : value}</dd>
                 </div>
               );

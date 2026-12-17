@@ -47,14 +47,19 @@ const TYPE_HINT_KEY: Record<ClosureType, string> = {
   dropped: "common.closureType.hintDropped",
 };
 
-function recordLink(entity: ClosureEntity, id: string, record: string): { href: string; label: string } | null {
+function recordLink(
+  entity: ClosureEntity,
+  id: string,
+  record: string,
+  tr: (key: string) => string,
+): { href: string; label: string } | null {
   if (record.startsWith("gate_decision")) {
     return entity === "project"
-      ? { href: `/projects/${id}/process`, label: "게이트 결정 화면에서 기록" }
-      : { href: `/opportunities/${id}`, label: "기회 화면에서 게이트 결정 확인" };
+      ? { href: `/projects/${id}/process`, label: tr("components.closureModal.link.gateDecision.project") }
+      : { href: `/opportunities/${id}`, label: tr("components.closureModal.link.gateDecision.opportunity") };
   }
   if (record.startsWith("venture_transition_decision"))
-    return { href: `/projects/${id}/portfolio`, label: "S12 포트폴리오 화면에서 기록" };
+    return { href: `/projects/${id}/portfolio`, label: tr("components.closureModal.link.portfolio") };
   return null;
 }
 
@@ -78,7 +83,9 @@ export function ClosureModal({
       ? `/api/projects/${encodeURIComponent(entityId)}/close`
       : `/api/opportunities/${encodeURIComponent(entityId)}/close`;
   const preUrl = entity === "project" ? `${base}/preconditions` : base;
-  const noun = entity === "project" ? "프로젝트" : "기회";
+  const noun = tr(
+    entity === "project" ? "components.closureModal.noun.project" : "components.closureModal.noun.opportunity",
+  );
 
   const [pre, setPre] = useState<Record<string, TypePreconditions> | null>(null);
   const [type, setType] = useState<ClosureType | null>(null);
@@ -95,33 +102,38 @@ export function ClosureModal({
       .get<Record<string, TypePreconditions>>(preUrl)
       .then((r) => alive && setPre(r.data))
       .catch(
-        (err) => alive && setLoadError(err instanceof Error ? err.message : "종료 전제조건을 불러오지 못했습니다."),
+        (err) =>
+          alive && setLoadError(err instanceof Error ? err.message : tr("components.closureModal.error.loadFailed")),
       );
     return () => {
       alive = false;
     };
-  }, [preUrl]);
+  }, [preUrl, tr]);
 
   const types = pre ? (Object.keys(pre) as ClosureType[]) : [];
   const sel = type && pre ? pre[type] : null;
   const reasonShort = !!sel && reason.trim().length < sel.min_reason_length;
   const learningMissing = !!sel && sel.requires_learning_capture && !learning.trim();
   const blockers: string[] = [];
-  if (!type) blockers.push("종료 유형을 선택하세요.");
+  if (!type) blockers.push(tr("components.closureModal.blocker.chooseType"));
   if (sel && !sel.satisfied)
     blockers.push(
-      `전제조건 기록이 없습니다: ${sel.missing
-        .map((m) => {
-          const k = closureRecordKeyOf(m.record);
-          return k ? tr(k.label) : m.record;
-        })
-        .join(", ")}`,
+      tr("components.closureModal.blocker.preconditionsMissing", {
+        items: sel.missing
+          .map((m) => {
+            const k = closureRecordKeyOf(m.record);
+            return k ? tr(k.label) : m.record;
+          })
+          .join(", "),
+      }),
     );
   if (sel && reasonShort)
     blockers.push(
-      sel.min_reason_length > 1 ? `사유를 ${sel.min_reason_length}자 이상 입력하세요.` : "사유를 입력하세요.",
+      sel.min_reason_length > 1
+        ? tr("components.closureModal.blocker.reasonMin", { min: sel.min_reason_length })
+        : tr("components.closureModal.blocker.reasonRequired"),
     );
-  if (learningMissing) blockers.push("학습 포착을 입력하세요.");
+  if (learningMissing) blockers.push(tr("components.closureModal.blocker.learningRequired"));
   const canSubmit = !!type && blockers.length === 0 && !busy;
 
   async function submit(e: React.FormEvent) {
@@ -137,7 +149,7 @@ export function ClosureModal({
       });
       onDone();
     } catch (err) {
-      setError(err instanceof Error ? err.message : `${noun} 종료 처리 실패`);
+      setError(err instanceof Error ? err.message : tr("components.closureModal.error.closeFailed", { noun }));
     } finally {
       setBusy(false);
     }
@@ -162,22 +174,24 @@ export function ClosureModal({
       >
         <div className="modal-head">
           <h2 id={titleId} style={{ fontSize: "0.95rem" }}>
-            {noun} 종료 — {entityName}
+            {tr("components.closureModal.title", { noun, name: entityName })}
           </h2>
         </div>
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1 mb-2">
-          종료는 사람의 결정입니다. 유형별 전제조건 기록이 있어야 하며, 종료 후에는 되돌릴 수 없습니다.
+          {tr("components.closureModal.intro")}
         </p>
         {loadError && (
           <p role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)]">
             {loadError}
           </p>
         )}
-        {!pre && !loadError && <p aria-live="polite">전제조건을 확인하는 중...</p>}
+        {!pre && !loadError && <p aria-live="polite">{tr("components.closureModal.loading")}</p>}
         {pre && (
-          <form onSubmit={submit} aria-label={`${noun} 종료`}>
+          <form onSubmit={submit} aria-label={tr("components.closureModal.formAria", { noun })}>
             <fieldset className="mb-2" style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend className="text-[length:var(--fs-caption)] font-semibold mb-1">종료 유형 (필수)</legend>
+              <legend className="text-[length:var(--fs-caption)] font-semibold mb-1">
+                {tr("components.closureModal.type.legend")}
+              </legend>
               <div role="radiogroup" className="flex flex-col gap-2">
                 {types.map((t) => {
                   const p = pre[t];
@@ -198,7 +212,9 @@ export function ClosureModal({
                           <span className="font-semibold">{tr(CLOSURE_TYPE_KEY[t])}</span>{" "}
                           <span className={`status-chip ${p.satisfied ? "status-green" : "status-amber"}`}>
                             <span aria-hidden="true">{p.satisfied ? "✓" : "!"}</span>{" "}
-                            {p.satisfied ? "전제조건 충족" : "전제조건 미충족"}
+                            {p.satisfied
+                              ? tr("components.closureModal.precondition.met")
+                              : tr("components.closureModal.precondition.unmet")}
                           </span>
                         </span>
                       </label>
@@ -219,11 +235,11 @@ export function ClosureModal({
                         {!p.satisfied && (
                           <ul className="mt-1 mb-0 pl-4">
                             {p.missing.map((m) => {
-                              const link = recordLink(entity, entityId, m.record);
+                              const link = recordLink(entity, entityId, m.record, tr);
                               return (
                                 <li key={m.record}>
                                   <span className="font-semibold">
-                                    누락: {(() => {
+                                    {tr("components.closureModal.missing.prefix")} {(() => {
                                       const k = closureRecordKeyOf(m.record);
                                       return k ? tr(k.label) : m.record;
                                     })()}
@@ -250,7 +266,10 @@ export function ClosureModal({
 
             <label className="block text-[length:var(--fs-caption)] mb-2">
               <span className="block mb-1">
-                사유 (필수){sel && sel.min_reason_length > 1 ? ` — ${sel.min_reason_length}자 이상` : ""}
+                {tr("components.closureModal.reason.label")}
+                {sel && sel.min_reason_length > 1
+                  ? tr("components.closureModal.reason.minSuffix", { min: sel.min_reason_length })
+                  : ""}
               </span>
               <textarea
                 value={reason}
@@ -263,7 +282,12 @@ export function ClosureModal({
               />
             </label>
             <label className="block text-[length:var(--fs-caption)] mb-2">
-              <span className="block mb-1">학습 포착{sel?.requires_learning_capture ? " (필수)" : " (선택)"}</span>
+              <span className="block mb-1">
+                {tr("components.closureModal.learning.label")}
+                {sel?.requires_learning_capture
+                  ? tr("components.closureModal.learning.required")
+                  : tr("components.closureModal.learning.optional")}
+              </span>
               <textarea
                 value={learning}
                 onChange={(e) => setLearning(e.target.value)}
@@ -272,7 +296,7 @@ export function ClosureModal({
                 aria-invalid={learningMissing && learning.length === 0 && !!type}
                 aria-describedby={blockId}
                 className="sizing-new-input w-full"
-                placeholder="이 결정에서 얻은 교훈 — 이후 기본률(base rate) 검토로 환류됩니다"
+                placeholder={tr("components.closureModal.learning.placeholder")}
               />
             </label>
 
@@ -281,16 +305,18 @@ export function ClosureModal({
               className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2"
               aria-live="polite"
             >
-              {blockers.length > 0 ? `제출할 수 없음: ${blockers.join(" / ")}` : "모든 조건이 충족되었습니다."}
+              {blockers.length > 0
+                ? tr("components.closureModal.blockers.cannotSubmit", { blockers: blockers.join(" / ") })
+                : tr("components.closureModal.blockers.allMet")}
             </p>
             {error && (
               <p id={errId} role="alert" className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-2">
-                오류: {error}
+                {tr("components.closureModal.error.label", { error })}
               </p>
             )}
             <div className="flex gap-2 justify-end flex-wrap">
               <button type="button" className="btn-ghost btn-sm" onClick={onClose} style={{ minHeight: "2.75rem" }}>
-                취소
+                {tr("components.closureModal.action.cancel")}
               </button>
               <button
                 type="submit"
@@ -298,7 +324,9 @@ export function ClosureModal({
                 disabled={!canSubmit}
                 style={{ minHeight: "2.75rem" }}
               >
-                {entity === "project" ? "프로젝트 종료" : "기회 종료"}
+                {entity === "project"
+                  ? tr("components.closureModal.action.closeProject")
+                  : tr("components.closureModal.action.closeOpportunity")}
               </button>
             </div>
           </form>

@@ -11,6 +11,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { api, ApiError } from "../lib/api.ts";
 import { useAuth } from "../lib/auth-client.tsx";
 import { useConfirm } from "./crud.tsx";
@@ -47,7 +48,6 @@ interface PromoteResult {
 // 열람·작성 권한을 갖는다. 이전의 기여자/리뷰어/참관자 3분할은 어디에서도
 // 권한 차이가 구현되지 않은 미구현 분류였다 — 구현된 차이만 노출한다.
 type ProjectRole = "lead" | "member";
-const ROLE_LABEL: Record<ProjectRole, string> = { lead: "리더", member: "팀원" };
 interface UserHit {
   user_id: string;
   display_name: string;
@@ -73,23 +73,23 @@ export function promotionHandoffLabel(track: ProcessView["track"]): string | nul
   return finalStage ? `${finalStage} → S8` : null;
 }
 
-function describePromoteError(err: unknown): string {
+function describePromoteError(err: unknown, tr: (key: string) => string): string {
   if (err instanceof ApiError) {
     switch (err.code) {
       case "already_promoted":
-        return "이미 추진된 기회입니다 — 프로젝트 목록에서 확인하세요.";
+        return tr("components.promotionPanel.error.alreadyPromoted");
       case "precondition_failed":
-        return "추진 전제조건(트랙 결정·단계 산출물·진행 기록)이 아직 충족되지 않았습니다.";
+        return tr("components.promotionPanel.error.preconditionFailed");
       case "role_required":
       case "role_forbidden":
-        return "추진은 analyst 이상 권한의 계정에서만 가능합니다.";
+        return tr("components.promotionPanel.error.roleRequired");
       case "not_found":
-        return "기회를 찾을 수 없습니다.";
+        return tr("components.promotionPanel.error.notFound");
       default:
         return err.message;
     }
   }
-  return "추진 처리 중 오류가 발생했습니다.";
+  return tr("components.promotionPanel.error.default");
 }
 
 export function PromotionPanel({
@@ -103,6 +103,7 @@ export function PromotionPanel({
    * (핸드오프 단계는 promotionHandoffLabel(proc.track)에서 파생). */
   headingName?: string;
 }) {
+  const tr = useTranslations();
   const router = useRouter();
   const { me } = useAuth();
   const [proc, setProc] = useState<ProcessView | null>(null);
@@ -160,7 +161,9 @@ export function PromotionPanel({
   const ready = proc?.carrierScopeFinished;
   // 헤딩의 핸드오프 단계는 트랙에서 파생한다 (greenfield S5 → S8, brownfield S7 → S8).
   const handoff = promotionHandoffLabel(proc?.track ?? null);
-  const baseHeading = headingName ? `${headingName} — 프로젝트로 추진` : "🚀 프로젝트로 추진";
+  const baseHeading = headingName
+    ? tr("components.promotionPanel.heading.withName", { name: headingName })
+    : tr("components.promotionPanel.heading.default");
 
   function addMember(hit: UserHit) {
     if (members.some((m) => m.userId === hit.user_id)) return;
@@ -178,7 +181,7 @@ export function PromotionPanel({
     e.preventDefault();
     if (!needToKnowBasis.trim() || busy) return;
     confirm(
-      "이 기회를 프로젝트로 추진할까요?",
+      tr("components.promotionPanel.confirm.title"),
       async () => {
         setBusy(true);
         setError(null);
@@ -196,13 +199,16 @@ export function PromotionPanel({
           invalidateCarrierCaches(opportunityId, r.data.project_id);
           router.push(`/projects/${r.data.project_id}`);
         } catch (err) {
-          setError(describePromoteError(err));
+          setError(describePromoteError(err, tr));
           setBusy(false);
         }
       },
       {
-        body: `S1~S7 산출물로 차터가 자동 구성되고, 추진한 사람이 프로젝트 리드로 등록됩니다${members.length > 0 ? ` (추가 팀원 ${members.length}명 함께 배정)` : ""}. 추진 후 기회 캐리어는 ${finalStageOf(proc?.track ?? null) ?? "S7"}에서 종결됩니다.`,
-        confirmLabel: "추진",
+        body: tr("components.promotionPanel.confirm.body", {
+          members: members.length > 0 ? tr("components.promotionPanel.confirm.members", { count: members.length }) : "",
+          stage: finalStageOf(proc?.track ?? null) ?? "S7",
+        }),
+        confirmLabel: tr("components.promotionPanel.confirm.label"),
       },
     );
   }
@@ -212,17 +218,17 @@ export function PromotionPanel({
   // 아니다. 확인하려면 프로젝트 멤버 권한으로 직접 들어가야 한다).
   if (proc?.projectId) {
     return (
-      <section aria-label="프로젝트로 추진" className="market-section">
+      <section aria-label={tr("components.promotionPanel.action.promote")} className="market-section">
         <div className="section-toolbar">
           <span className="section-title">
             <h2>{heading ?? baseHeading}</h2>
           </span>
-          <span className="status-chip status-green">추진됨</span>
+          <span className="status-chip status-green">{tr("components.promotionPanel.state.promoted")}</span>
         </div>
         <p className="mb-0 text-[length:var(--fs-body)]">
-          ✅ 프로젝트로 추진되었습니다 —{" "}
+          {tr("components.promotionPanel.state.promotedNote")}{" "}
           <a href={`/projects/${proc.projectId}`} className="text-[color:var(--accent)] underline">
-            프로젝트 개요 보기
+            {tr("components.promotionPanel.state.viewProject")}
           </a>
         </p>
       </section>
@@ -230,30 +236,39 @@ export function PromotionPanel({
   }
 
   return (
-    <section id="project-promotion" aria-label="프로젝트로 추진" className="market-section">
+    <section
+      id="project-promotion"
+      aria-label={tr("components.promotionPanel.action.promote")}
+      className="market-section"
+    >
       <div className="section-toolbar">
         <span className="section-title">
           <h2>{heading ?? (handoff ? `${baseHeading} (${handoff})` : baseHeading)}</h2>
         </span>
         {finalStageId && finalStage && (
           <span className={`status-chip ${ready ? "status-green" : "status-amber"}`}>
-            {finalStageId} {finalStage.status === "complete" ? "완료 요건 충족" : "완료 요건 미충족"}
+            {finalStageId}{" "}
+            {finalStage.status === "complete"
+              ? tr("components.promotionPanel.status.complete")
+              : tr("components.promotionPanel.status.incomplete")}
           </span>
         )}
       </div>
 
       {procFailed && (
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-0">
-          프로세스 상태를 불러올 수 없습니다 — 새로고침 후 다시 시도하세요.
+          {tr("components.promotionPanel.error.loadFailed")}
         </p>
       )}
-      {proc === null && !procFailed && <p className="text-[length:var(--fs-caption)]">불러오는 중...</p>}
+      {proc === null && !procFailed && (
+        <p className="text-[length:var(--fs-caption)]">{tr("components.promotionPanel.loading")}</p>
+      )}
 
       {proc !== null && proc.track === null && (
         <p className="text-[length:var(--fs-body)] mb-0">
-          진출방식 결정(S4)이 먼저 필요합니다 —{" "}
+          {tr("components.promotionPanel.route.required")}{" "}
           <a href="/route-decision" className="text-[color:var(--accent)] underline">
-            진출방식 결정 화면으로 이동
+            {tr("components.promotionPanel.route.go")}
           </a>
         </p>
       )}
@@ -261,8 +276,12 @@ export function PromotionPanel({
       {proc !== null && proc.track !== null && !ready && (
         <div className="mb-0 text-[length:var(--fs-caption)]">
           <p className="mt-0 mb-1">
-            트랙 최종 단계({proc.track === "brownfield" ? "S7 대상 선정" : "S5 역량 평가"})의 완료 요건이 아직 충족되지
-            않았습니다 — 충족 후 추진할 수 있습니다.
+            {tr("components.promotionPanel.track.finalIncomplete", {
+              stage:
+                proc.track === "brownfield"
+                  ? tr("components.promotionPanel.track.stageBrownfield")
+                  : tr("components.promotionPanel.track.stageGreenfield"),
+            })}
           </p>
           {proc.blockers.length > 0 && (
             <ul className="sizing-note-list m-0">
@@ -275,46 +294,47 @@ export function PromotionPanel({
       )}
 
       {ready && (
-        <form onSubmit={requestPromote} className="sizing-new-form mb-0" aria-label="프로젝트 추진">
+        <form
+          onSubmit={requestPromote}
+          className="sizing-new-form mb-0"
+          aria-label={tr("components.promotionPanel.form.aria")}
+        >
           <label className="text-[length:var(--fs-caption)] w-full">
-            <span className="block mb-1">
-              본인의 프로젝트 접근 필요 근거 * (need-to-know — 추진 사유가 아니라 멤버십 부여의 감사 근거입니다)
-            </span>
+            <span className="block mb-1">{tr("components.promotionPanel.form.basisLabel")}</span>
             <textarea
               value={needToKnowBasis}
               onChange={(e) => setNeedToKnowBasis(e.target.value)}
               rows={2}
               required
-              placeholder="예: 본 기회의 담당 애널리스트로서 S8 이후 실사·투자심사 데이터 접근이 필요함"
+              placeholder={tr("components.promotionPanel.form.basisPlaceholder")}
               className="sizing-new-input"
               style={{ width: "100%" }}
             />
             <span className="block mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-              위 예비타당성 검토 게이트의 진행 근거(사업 판단)와는 별개입니다 — 이 프로젝트는 추진 즉시 접근이 차단된
-              상태로 시작되며(need-to-know 원칙), 여기 적은 내용은 &ldquo;왜 본인이 이 데이터를 봐야 하는가&rdquo;를
-              기록하는 접근 권한 부여 근거입니다. 아래에서 추가하는 팀원에게도 동일한 근거가 적용됩니다.
+              {tr("components.promotionPanel.form.basisNote")}
             </span>
           </label>
 
           <div className="sizing-grade-card mb-3">
-            <h4 className="text-[length:var(--fs-caption)] mb-1">팀원 배정 (선택)</h4>
+            <h4 className="text-[length:var(--fs-caption)] mb-1">{tr("components.promotionPanel.members.heading")}</h4>
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-0 mb-2">
-              추가되는 팀원은 <b>팀원</b> 역할로 배정됩니다 — 프로젝트 데이터 열람·작성 권한(need-to-know 승인). 리더는
-              추진자 본인이며, 삭제·종료 등 관리 권한을 함께 갖습니다.
+              {tr("components.promotionPanel.members.body")}
             </p>
             <div className="flex flex-wrap items-end gap-2 mb-2">
               <label className="text-[length:var(--fs-caption)]" style={{ flex: "1 1 14rem" }}>
-                <span className="block mb-1">이름·아이디 검색</span>
+                <span className="block mb-1">{tr("components.promotionPanel.members.searchLabel")}</span>
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="예: 홍길동 또는 hong.gd"
+                  placeholder={tr("components.promotionPanel.members.searchPlaceholder")}
                   className="sizing-new-input w-full"
                 />
               </label>
             </div>
             {searchBusy && (
-              <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">검색 중...</p>
+              <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
+                {tr("components.promotionPanel.members.searching")}
+              </p>
             )}
             {hits && hits.length > 0 && (
               <ul className="sizing-note-list mb-2">
@@ -329,7 +349,7 @@ export function PromotionPanel({
                         </span>
                       </span>
                       <button type="button" className="btn-ghost btn-sm shrink-0" onClick={() => addMember(h)}>
-                        추가
+                        {tr("components.promotionPanel.members.add")}
                       </button>
                     </li>
                   ))}
@@ -339,11 +359,11 @@ export function PromotionPanel({
               <div className="flex flex-wrap gap-1">
                 {members.map((m) => (
                   <span key={m.userId} className="control-chip">
-                    {m.displayName} · {ROLE_LABEL[m.projectRole]}
+                    {m.displayName} · {tr(`components.promotionPanel.role.${m.projectRole}`)}
                     <button
                       type="button"
                       className="btn-ghost btn-sm"
-                      aria-label={`${m.displayName} 제거`}
+                      aria-label={tr("components.promotionPanel.members.removeAria", { name: m.displayName })}
                       onClick={() => removeMember(m.userId)}
                       style={{ marginLeft: 6 }}
                     >
@@ -357,36 +377,36 @@ export function PromotionPanel({
 
           <div className="flex flex-wrap items-end gap-2">
             <label className="text-[length:var(--fs-caption)]">
-              <span className="block mb-1">원본 (origin)</span>
+              <span className="block mb-1">{tr("components.promotionPanel.origin.label")}</span>
               <select
                 value={origin}
                 onChange={(e) => setOrigin(e.target.value)}
                 className="sizing-new-input sizing-new-input-sm"
               >
-                <option value="">선택</option>
-                <option value="internal">내부 (internal)</option>
-                <option value="external">외부 (external)</option>
-                <option value="hybrid">하이브리드 (hybrid)</option>
-                <option value="joint">합작 (joint)</option>
+                <option value="">{tr("components.promotionPanel.origin.select")}</option>
+                <option value="internal">{tr("components.promotionPanel.origin.internal")}</option>
+                <option value="external">{tr("components.promotionPanel.origin.external")}</option>
+                <option value="hybrid">{tr("components.promotionPanel.origin.hybrid")}</option>
+                <option value="joint">{tr("components.promotionPanel.origin.joint")}</option>
               </select>
             </label>
             <label className="text-[length:var(--fs-caption)]" style={{ flex: "1 1 14rem" }}>
-              <span className="block mb-1">프로젝트명 (미입력 시 차터에서 자동 생성)</span>
+              <span className="block mb-1">{tr("components.promotionPanel.projectName.label")}</span>
               <input
                 value={projectName}
                 onChange={(e) => setProjectName(e.target.value)}
-                placeholder="예: 로봇 부품 자회사 설립"
+                placeholder={tr("components.promotionPanel.projectName.placeholder")}
                 className="sizing-new-input"
                 style={{ width: "100%" }}
               />
             </label>
             <button type="submit" className="btn-ghost" disabled={busy || isViewer || !needToKnowBasis.trim()}>
-              {busy ? "추진 처리 중..." : "프로젝트로 추진"}
+              {busy ? tr("components.promotionPanel.action.busy") : tr("components.promotionPanel.action.promote")}
             </button>
           </div>
           {isViewer && (
             <p role="status" className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-2 mb-0">
-              추진은 analyst 이상 권한의 계정에서만 가능합니다.
+              {tr("components.promotionPanel.viewer.note")}
             </p>
           )}
           {error && (
