@@ -446,8 +446,8 @@ describe("i18n: the §4.4 admin.ops.cron* keys (ko source pinned, en mirrored)",
     expect(koOf("admin.ops.cronFreqMonthly")).toBe("매월");
     expect(koOf("admin.ops.cronStepBaseMinute")).toBe("매분");
     expect(koOf("admin.ops.cronStepBaseHour")).toBe("매시간");
-    expect(koOf("admin.ops.cronIntervalMinutes")).toBe("{p1}분 간격");
-    expect(koOf("admin.ops.cronIntervalHours")).toBe("{p1}시간 간격");
+    expect(koOf("admin.ops.cronIntervalMinutes")).toBe("{minutes}분 간격");
+    expect(koOf("admin.ops.cronIntervalHours")).toBe("{hours}시간 간격");
     expect(koOf("admin.ops.cronTimeLabel")).toBe("시각");
     expect(koOf("admin.ops.cronHourLabel")).toBe("시");
     expect(koOf("admin.ops.cronMinuteLabel")).toBe("분");

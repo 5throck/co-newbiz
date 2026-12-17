@@ -227,7 +227,7 @@ export function useAdminData({ section }: { section: Section }) {
         role: newUserRole,
       });
       setNoticePinned(true);
-      setNotice(t("userCreatedNotice", { p1: res.data.user_id, p2: res.data.initial_password }));
+      setNotice(t("userCreatedNotice", { user: res.data.user_id, password: res.data.initial_password }));
       setNewUserId("");
       setUsers(null);
     } catch (err) {

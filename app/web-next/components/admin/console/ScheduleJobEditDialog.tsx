@@ -85,12 +85,12 @@ export function ScheduleJobEditDialog({
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label={t("editJobAria", { p1: name })}
+      aria-label={t("editJobAria", { job: name })}
       onKeyDown={onKeyDown}
     >
       <div ref={panelRef} className="modal-panel">
         <div className="modal-head">
-          <h2>{t("editJobAria", { p1: name })}</h2>
+          <h2>{t("editJobAria", { job: name })}</h2>
         </div>
         <p className="mt-1 mb-2">
           <code className="font-mono text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">

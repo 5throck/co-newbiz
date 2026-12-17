@@ -72,7 +72,7 @@ describe("batch F — plural and (s) catalog quality", () => {
 
   test("representative keys render 1 vs 2 with proper English/Korean plural forms", () => {
     const keys: Array<[string, string, string, string, string, string]> = [
-      ["admin.connectedApps.userCount", "p1", "1 user", "2 users", "1명", "2명"],
+      ["admin.connectedApps.userCount", "count", "1 user", "2 users", "1명", "2명"],
       [
         "stages.s5.tabs.unsavedCount",
         "count",

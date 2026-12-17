@@ -176,11 +176,11 @@ describe("schedule list columns (§4.3)", () => {
 
   test("작업 column: 이력 (run history) + 편집 buttons open their dialogs with the §4.3 aria-labels", () => {
     expect(koOf("admin.ops.editJob")).toBe("편집");
-    expect(koOf("admin.ops.editJobAria")).toBe("{p1} 작업 편집");
-    expect(squash(PANEL)).toContain('aria-label={t("editJobAria", { p1: name })} onClick={() => openEdit(j)}');
+    expect(koOf("admin.ops.editJobAria")).toBe("{job} 작업 편집");
+    expect(squash(PANEL)).toContain('aria-label={t("editJobAria", { job: name })} onClick={() => openEdit(j)}');
     expect(koOf("admin.ops.runsButton")).toBe("이력");
-    expect(koOf("admin.ops.runsButtonAria")).toBe("{p1} 실행 이력");
-    expect(squash(PANEL)).toContain('aria-label={t("runsButtonAria", { p1: name })} onClick={() => setRunsJob(j)}');
+    expect(koOf("admin.ops.runsButtonAria")).toBe("{job} 실행 이력");
+    expect(squash(PANEL)).toContain('aria-label={t("runsButtonAria", { job: name })} onClick={() => setRunsJob(j)}');
   });
 
   test("console search/paging conventions: ListSearch above the table, Pager only when pages > 1", () => {
@@ -363,7 +363,7 @@ describe("PATCH migration (A1 contract)", () => {
   });
 
   test("success toasts (ADR-0121) and refreshes the rows through the section effect", () => {
-    expect(ACTIONS).toMatch(/toast\(t\("jobSavedNotice", \{ p1: jobKey \}\)\)/);
+    expect(ACTIONS).toMatch(/toast\(t\("jobSavedNotice", \{ job: jobKey \}\)\)/);
     expect(ACTIONS).toMatch(/toast\(message, "alert"\)/);
     expect(ACTIONS).toMatch(/setJobs\(null\); \/\/ re-fetch through the section effect/);
     expect(koOf("admin.actions.jobSavedNotice")).toContain("저장했습니다");
@@ -418,7 +418,9 @@ describe("health banner and per-job chips (§4.2 banner, §6 SRE rules b+c)", ()
 describe("run-now (§4.2 detail action: confirm → POST → poll until the run lands)", () => {
   test("지금 실행 is the runs dialog's secondary action with a confirm stating pickup and disabled-run semantics", () => {
     expect(koOf("admin.ops.runNow")).toBe("지금 실행");
-    expect(RUNS).toMatch(/confirm\(\s*t\("runNowTitle", \{ p1: name \}\),\s*\(\) => \{\s*void postRun\(\);\s*\},\s*\{/);
+    expect(RUNS).toMatch(
+      /confirm\(\s*t\("runNowTitle", \{ job: name \}\),\s*\(\) => \{\s*void postRun\(\);\s*\},\s*\{/,
+    );
     expect(RUNS).toMatch(/body: t\("runNowBody"\)/);
     expect(koOf("admin.ops.runNowBody")).toContain("60초 이내");
     expect(koOf("admin.ops.runNowBody")).toContain("비활성화된 작업도 수동 실행");
@@ -442,7 +444,7 @@ describe("run-now (§4.2 detail action: confirm → POST → poll until the run 
   });
 
   test("landing toasts and refreshes the list; the timeout shows the not-yet notice with a runs refresh", () => {
-    expect(RUNS).toMatch(/toast\(t\("runNowLanded", \{ p1: formatDateTime\(landed\.started_at, locale\) \}\)\)/);
+    expect(RUNS).toMatch(/toast\(t\("runNowLanded", \{ at: formatDateTime\(landed\.started_at, locale\) \}\)\)/);
     expect(RUNS).toMatch(/onRan\(\)/);
     expect(koOf("admin.ops.runNowLanded")).toContain("실행이 기록되었습니다");
     expect(RUNS).toMatch(/\{runNow\?\.phase === "timeout" && \(/);
@@ -609,7 +611,7 @@ describe("job creation (§4.1 POST + §5 RCE guard + §4.2 New job dialog)", () 
 
   test("createJob POSTs the shared endpoint, toasts, and refreshes the rows", () => {
     expect(ACTIONS).toMatch(/api\.post<ScheduleJobRow>\("\/api\/admin\/schedule-jobs", payload\)/);
-    expect(ACTIONS).toMatch(/toast\(t\("jobCreatedNotice", \{ p1: payload\.job_key \}\)\)/);
+    expect(ACTIONS).toMatch(/toast\(t\("jobCreatedNotice", \{ job: payload\.job_key \}\)\)/);
     expect(ACTIONS).toMatch(/code: err instanceof ApiError \? err\.code : "unknown_error"/);
     expect(koOf("admin.actions.jobCreatedNotice")).toContain("등록했습니다");
   });

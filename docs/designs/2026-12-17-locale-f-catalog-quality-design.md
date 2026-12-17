@@ -38,8 +38,9 @@ lang: en
 
 ### Deferred follow-up — positional `{pN}` placeholders (batch G)
 
-- Remaining: **681 catalog keys** in ko and en using `p1..p8` positional placeholders (**908 placeholder occurrences**; 532 keys use `p1` only; 106 use `p1,p2`; 36 use 3+; plus 4 keys with already-meaningful `{p05}/p50/p95` percentile names that are not positional). Roughly **618 `{ pN: ... }` call-site parameter bindings** across ~247 source/test files (`app/web-next/lib`, `components`, `app`, `tests/unit`, scripts/MCP).
+- Remaining: **681 catalog keys** in ko and en using `p1..p8` positional placeholders (**908 placeholder occurrences per catalog**; 532 keys use `p1` only; 106 use `p1,p2`; 36 use 3+; plus 4 keys with already-meaningful `{p05}/p50/p95` percentile names that are not positional). Roughly **618 `{ pN: ... }` call-site parameter bindings** across ~247 source/test files (`app/web-next/lib`, `components`, `app`, `tests/unit`, scripts/MCP).
 - Plan: (1) freeze a key→semantic-name map per namespace (`count`, `name`, `country`, `mode`, `label`, `amount`, …) from call-site context; (2) deterministic codemod rewrites both catalogs + every call site/test and renders parity via `tests/unit/i18n-parity.test.ts`; (3) land in namespace-sized batches (admin/ops, pages/library/dry-run, components, stages S1–S5, S6–S12, payload prose) with typecheck + unit + i18n-lint green each; (4) no allowlist additions, every rename preserves placeholder count/kinds.
+- Progress (2026-12-17, batch G1): **admin/ops namespaces migrated** — 88 keys / 109 occurrences per catalog (111 production call-site bindings across 18 files + 28 test expectation edits + 1 plural-test tuple), deterministic codemod `scripts/co-newbiz/migrate-positional-placeholders.ts` and map `scripts/co-newbiz/placeholder-renames/admin-ops.json` retained; design `2026-12-17-locale-g-positional-placeholders-design`. Remaining: **593 keys / 799 occurrences per catalog** — pages 111/131, components 114/161, stages.s1–s5 143/187, stages.s6–s12 210/303, s1Reference+market+common 15/17; payload has 0 positional keys (4 percentile-name keys stay excluded).
 
 ## Tests
 

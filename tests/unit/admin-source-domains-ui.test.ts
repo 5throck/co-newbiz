@@ -278,7 +278,7 @@ describe("registry list + filters + active toggle", () => {
     expect(flat).toContain("{ active: !item.active }");
     expect(SECTION).toContain('role="status"');
     expect(SECTION).toContain('role="alert"');
-    expect(squash(SECTION)).toContain('aria-label={ item.active ? t("deactivateAria", { p1: item.name_ko })');
+    expect(squash(SECTION)).toContain('aria-label={ item.active ? t("deactivateAria", { name: item.name_ko })');
   });
 
   test("both tables use .table-scroll, caption, scope=col, semantic headers and 100-sum ColGroups", () => {

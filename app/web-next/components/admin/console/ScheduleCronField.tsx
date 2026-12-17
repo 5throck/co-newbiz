@@ -44,7 +44,7 @@ export function useCronFieldCheck(expr: string, jobKey: string | null, openedAt:
   return useMemo(() => {
     const check = validateCron(expr);
     if (!check.ok) {
-      return { ok: false, cronError: t("cronInvalid", { p1: check.error }), humanPreview: null, fires: [] };
+      return { ok: false, cronError: t("cronInvalid", { error: check.error }), humanPreview: null, fires: [] };
     }
     const tooFrequent =
       jobKey !== null &&

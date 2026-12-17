@@ -107,12 +107,12 @@ export function WatchRulesDialog({
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label={t("rulesAria", { p1: watchName })}
+      aria-label={t("rulesAria", { watch: watchName })}
       onKeyDown={onKeyDown}
     >
       <div ref={panelRef} className="modal-panel" style={{ maxWidth: "56rem", width: "100%" }}>
         <div className="modal-head">
-          <h2>{t("rulesAria", { p1: watchName })}</h2>
+          <h2>{t("rulesAria", { watch: watchName })}</h2>
         </div>
         <p className="mt-1 mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{watch.user_id}</p>
         {confirmDialog}
@@ -192,7 +192,7 @@ export function WatchRulesDialog({
                         </td>
                         <td className="sizing-actions-cell">
                           <RowMenu
-                            label={t("ruleRowMenuAria", { p1: label("trigger", r.trigger_type) })}
+                            label={t("ruleRowMenuAria", { rule: label("trigger", r.trigger_type) })}
                             items={[
                               { key: "edit", label: t("ruleEdit"), onSelect: () => setFormTarget(r) },
                               {

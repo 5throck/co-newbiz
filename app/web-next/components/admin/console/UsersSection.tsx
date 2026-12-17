@@ -99,7 +99,7 @@ export function UsersTablePanel({ ctx }: { ctx: AdminConsoleState }) {
       if (name !== o.displayName) await api.put(path, { action: "set_display_name", display_name: name });
       if (editing.role !== o.role) await api.put(path, { action: "set_role", role: editing.role });
       if (editing.status !== o.status) await api.put(path, { action: editing.status === "disabled" ? "disable" : "enable" });
-      setEditMsg({ ok: true, text: t("updatedNotice", { p1: editing.userId }) });
+      setEditMsg({ ok: true, text: t("updatedNotice", { user: editing.userId }) });
       setEditing(null);
       setUsers(null);
     } catch (err) {
@@ -154,22 +154,22 @@ export function UsersTablePanel({ ctx }: { ctx: AdminConsoleState }) {
                   <td className="col-date">{formatDate(u.created_at, locale)}</td>
                   <td className="sizing-actions-cell"><span className="actions-row">
                     {u.status === "pending" && (
-                      <button type="button" className="btn-ghost btn-sm" aria-label={t("approveAria", { p1: u.user_id })} onClick={() => approve(u.user_id)}>
+                      <button type="button" className="btn-ghost btn-sm" aria-label={t("approveAria", { user: u.user_id })} onClick={() => approve(u.user_id)}>
                         {t("approve")}
                       </button>
                     )}
-                    <button type="button" className="btn-ghost btn-sm" aria-label={t("editAria", { p1: u.user_id })} aria-expanded={editing?.userId === u.user_id} onClick={() => (editing?.userId === u.user_id ? setEditing(null) : startEdit(u))}>
+                    <button type="button" className="btn-ghost btn-sm" aria-label={t("editAria", { user: u.user_id })} aria-expanded={editing?.userId === u.user_id} onClick={() => (editing?.userId === u.user_id ? setEditing(null) : startEdit(u))}>
                       {t("editButton")}
                     </button>
                     {u.status !== "pending" && (
-                      <button type="button" className="btn-ghost btn-sm" aria-label={t("resetAria", { p1: u.user_id })} disabled={resettingUser !== null} onClick={() => userAction(u.user_id, "reset_password")}>
+                      <button type="button" className="btn-ghost btn-sm" aria-label={t("resetAria", { user: u.user_id })} disabled={resettingUser !== null} onClick={() => userAction(u.user_id, "reset_password")}>
                         {t("resetPassword")}
                       </button>
                     )}
-                    <button type="button" className="btn-ghost btn-sm" aria-label={t("tokensAria", { p1: u.user_id })} onClick={() => toggleTokenPanel(u.user_id)}>
+                    <button type="button" className="btn-ghost btn-sm" aria-label={t("tokensAria", { user: u.user_id })} onClick={() => toggleTokenPanel(u.user_id)}>
                       {t("tokensButton")}
                     </button>
-                    <button type="button" className="btn-danger btn-sm" aria-label={t("deleteAria", { p1: u.user_id })} onClick={() => userAction(u.user_id, "delete")}>
+                    <button type="button" className="btn-danger btn-sm" aria-label={t("deleteAria", { user: u.user_id })} onClick={() => userAction(u.user_id, "delete")}>
                       {tc("delete")}
                     </button>
                   </span></td>
@@ -182,7 +182,7 @@ export function UsersTablePanel({ ctx }: { ctx: AdminConsoleState }) {
                         aria-label={t("editFormAria")}
                         onSubmit={(e) => { e.preventDefault(); void saveEdit(); }}
                       >
-                        <p className="m-0 mb-2 font-semibold">{t("editHeading", { p1: u.user_id })}</p>
+                        <p className="m-0 mb-2 font-semibold">{t("editHeading", { user: u.user_id })}</p>
                         <div className="flex flex-wrap items-end gap-3">
                           <label className="text-[length:var(--fs-caption)]"><span className="block mb-1">{t("displayNameLabel")}</span>
                             <input className="sizing-new-input sizing-new-input-sm" value={editing.displayName} maxLength={60} required onChange={(e) => setEditing({ ...editing, displayName: e.target.value })} />
@@ -229,8 +229,8 @@ export function UsersTablePanel({ ctx }: { ctx: AdminConsoleState }) {
                           /* biome-ignore lint/a11y/useSemanticElements: the div keeps the app-wide .table-scroll container styling; a <section> swap is a DOM/visual contract change outside this batch */
                           /* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard-scrollable region pattern (WCAG 2.1.1) — the scroll container must be focusable to be scrollable by keyboard */
                           <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
-                          <table className="data-table table-fixed-pct tmin-48" aria-label={t("userTokensAria", { p1: u.user_id })}>
-                            <caption className="sr-only">{t("userTokensCaption", { p1: u.user_id })}</caption>
+                          <table className="data-table table-fixed-pct tmin-48" aria-label={t("userTokensAria", { user: u.user_id })}>
+                            <caption className="sr-only">{t("userTokensCaption", { user: u.user_id })}</caption>
                             <ColGroup widths={USER_TOKEN_COL_PCT} />
                             <thead><tr><th scope="col">{t("colLabel")}</th><th scope="col">{t("colScopes")}</th><th scope="col">{t("colCreated")}</th><th scope="col">{t("colLastUsed")}</th><th scope="col">{tc("status")}</th><th scope="col"><span className="sr-only">{tc("actions")}</span></th></tr></thead>
                             <tbody>

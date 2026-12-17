@@ -185,7 +185,7 @@ export function SourceDomainsSection() {
   }
 
   function validationErrorText(errorKey: string, errorParam?: string): string {
-    return errorParam ? t(errorKey as never, { p1: errorParam } as never) : t(errorKey as never);
+    return errorParam ? t(errorKey as never, { domain: errorParam } as never) : t(errorKey as never);
   }
 
   function openCreate() {
@@ -212,7 +212,7 @@ export function SourceDomainsSection() {
     setEditingId(null);
     setFormSource("candidate");
     setForm(candidateToSourceDomainForm(candidate));
-    setStatusMessage(t("candidatePrefillStatus", { p1: candidate.domain }));
+    setStatusMessage(t("candidatePrefillStatus", { domain: candidate.domain }));
   }
 
   function closeForm() {
@@ -240,10 +240,10 @@ export function SourceDomainsSection() {
           `/api/admin/source-domains/${encodeURIComponent(editingId)}`,
           checked.payload,
         );
-        setStatusMessage(t("updatedStatus", { p1: label }));
+        setStatusMessage(t("updatedStatus", { name: label }));
       } else {
         await api.post<{ item: SourceDomainAdminItem }>("/api/admin/source-domains", checked.payload);
-        setStatusMessage(t("createdStatus", { p1: label }));
+        setStatusMessage(t("createdStatus", { name: label }));
         setCandidatesReload((value) => value + 1);
       }
       setForm(null);
@@ -272,7 +272,7 @@ export function SourceDomainsSection() {
       setItems((prev) =>
         prev ? prev.map((row) => (row.id === item.id ? (updated ?? { ...row, active: !row.active }) : row)) : prev,
       );
-      setStatusMessage(t("toggleSuccess", { p1: item.name_ko }));
+      setStatusMessage(t("toggleSuccess", { name: item.name_ko }));
     } catch (err) {
       setActionError(err instanceof Error ? err.message : t("toggleFailed"));
     } finally {
@@ -320,7 +320,7 @@ export function SourceDomainsSection() {
             <p className={`${small} ${muted} m-0`}>{t("registryHeadingHint")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`${small} ${muted}`}>{t("totalCount", { p1: total })}</span>
+            <span className={`${small} ${muted}`}>{t("totalCount", { count: total })}</span>
             {!form && (
               <button type="button" className="btn-primary btn-sm" onClick={openCreate}>
                 {t("addButton")}
@@ -472,7 +472,7 @@ export function SourceDomainsSection() {
                           <button
                             type="button"
                             className="btn-ghost btn-sm"
-                            aria-label={t("editAria", { p1: item.name_ko })}
+                            aria-label={t("editAria", { name: item.name_ko })}
                             onClick={() => openEdit(item)}
                           >
                             {t("editButton")}
@@ -482,8 +482,8 @@ export function SourceDomainsSection() {
                             className="btn-ghost btn-sm"
                             aria-label={
                               item.active
-                                ? t("deactivateAria", { p1: item.name_ko })
-                                : t("activateAria", { p1: item.name_ko })
+                                ? t("deactivateAria", { name: item.name_ko })
+                                : t("activateAria", { name: item.name_ko })
                             }
                             disabled={togglingId === item.id}
                             onClick={() => void toggleActive(item)}
@@ -552,7 +552,7 @@ export function SourceDomainsSection() {
                       <button
                         type="button"
                         className="btn-ghost btn-sm"
-                        aria-label={t("candidateAddAria", { p1: candidate.domain })}
+                        aria-label={t("candidateAddAria", { domain: candidate.domain })}
                         onClick={() => prefillFromCandidate(candidate)}
                       >
                         {t("candidateAddButton")}
