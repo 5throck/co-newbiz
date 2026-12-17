@@ -44,7 +44,7 @@ export function SystemModeSection() {
     api
       .post<{ mode: string }>("/api/admin/system-mode", { mode })
       .then(() => {
-        setNotice(t("changedNotice", { p1: mode === "production" ? t("modeProduction") : t("modeDevelopment") }));
+        setNotice(t("changedNotice", { mode: mode === "production" ? t("modeProduction") : t("modeDevelopment") }));
         load();
       })
       .catch((e) => setError(e instanceof Error ? e.message : t("changeFailed")))

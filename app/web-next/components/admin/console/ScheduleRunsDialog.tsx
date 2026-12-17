@@ -114,7 +114,7 @@ export function ScheduleRunsDialog({
           setRunNow({ phase: "landed" });
           setData(r.data);
           onRan();
-          toast(t("runNowLanded", { p1: formatDateTime(landed.started_at, locale) }));
+          toast(t("runNowLanded", { at: formatDateTime(landed.started_at, locale) }));
           return;
         }
         if (Date.now() >= runNow.deadlineMs) {
@@ -142,7 +142,7 @@ export function ScheduleRunsDialog({
   function requestRun() {
     setActionError(null);
     confirm(
-      t("runNowTitle", { p1: name }),
+      t("runNowTitle", { job: name }),
       () => {
         void postRun();
       },
@@ -177,12 +177,12 @@ export function ScheduleRunsDialog({
         className="modal-backdrop"
         role="dialog"
         aria-modal="true"
-        aria-label={t("runsDialogAria", { p1: name })}
+        aria-label={t("runsDialogAria", { job: name })}
         onKeyDown={onKeyDown}
       >
         <div ref={panelRef} className="modal-panel">
           <div className="modal-head">
-            <h2>{t("runsDialogAria", { p1: name })}</h2>
+            <h2>{t("runsDialogAria", { job: name })}</h2>
           </div>
           <p className="mt-1 mb-2">
             <code className="font-mono text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
@@ -220,7 +220,7 @@ export function ScheduleRunsDialog({
               {/* biome-ignore lint/a11y/noNoninteractiveTabindex: tabIndex 0 is what makes the scroll region keyboard-operable */}
               <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
                 <table className="data-table list-table table-fixed-pct tmin-56">
-                  <caption className="sr-only">{t("runsDialogAria", { p1: name })}</caption>
+                  <caption className="sr-only">{t("runsDialogAria", { job: name })}</caption>
                   <ColGroup widths={RUN_COL_PCT} />
                   <thead>
                     <tr>

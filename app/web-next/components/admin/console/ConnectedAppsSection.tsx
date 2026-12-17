@@ -64,8 +64,8 @@ export function ConnectedAppsSection() {
         `/api/admin/oauth-clients/${encodeURIComponent(app.client_id)}`,
         { action },
       );
-      if (action === "stop") toast(t("stoppedToast", { p1: app.name, p2: res.data.revoked ?? 0 }));
-      else toast(t("startedToast", { p1: app.name }));
+      if (action === "stop") toast(t("stoppedToast", { app: app.name, connections: res.data.revoked ?? 0 }));
+      else toast(t("startedToast", { app: app.name }));
       reload();
     } catch (err) {
       // Concurrent-admin race: the truthful 409 answers with the current
@@ -88,7 +88,7 @@ export function ConnectedAppsSection() {
   // ConfirmDialog default tone; the body names both consequences.
   function stopApp(app: AdminConnectedAppRow) {
     confirm(
-      t("stopConfirmTitle", { p1: app.name }),
+      t("stopConfirmTitle", { app: app.name }),
       () => {
         void act(app, "stop");
       },
@@ -99,7 +99,7 @@ export function ConnectedAppsSection() {
   // 시작 — restoring is the safe-side, ordinary confirmation (neutral tone).
   function startApp(app: AdminConnectedAppRow) {
     confirm(
-      t("startConfirmTitle", { p1: app.name }),
+      t("startConfirmTitle", { app: app.name }),
       () => {
         void act(app, "start");
       },
@@ -135,13 +135,13 @@ export function ConnectedAppsSection() {
         <div role="group" aria-label={t("colStatus")} className="flex items-center gap-1">
           <span className="text-[length:var(--fs-caption)] whitespace-nowrap">{t("colStatus")}</span>
           <FilterChip selected={statusFilter === "all"} onClick={() => setStatusFilter("all")}>
-            {t("filterAll", { p1: apps?.length ?? 0 })}
+            {t("filterAll", { count: apps?.length ?? 0 })}
           </FilterChip>
           <FilterChip selected={statusFilter === "operating"} onClick={() => setStatusFilter("operating")}>
-            {t("filterOperating", { p1: countBy(false) })}
+            {t("filterOperating", { count: countBy(false) })}
           </FilterChip>
           <FilterChip selected={statusFilter === "stopped"} onClick={() => setStatusFilter("stopped")}>
-            {t("filterStopped", { p1: countBy(true) })}
+            {t("filterStopped", { count: countBy(true) })}
           </FilterChip>
         </div>
       </div>
@@ -194,7 +194,7 @@ export function ConnectedAppsSection() {
                       {a.verified ? t("verifiedChip") : t("unverifiedChip")}
                     </span>
                   </td>
-                  <td className="tabular-nums">{t("userCount", { p1: a.authorized_users })}</td>
+                  <td className="tabular-nums">{t("userCount", { count: a.authorized_users })}</td>
                   <td>
                     {a.stopped_at === null ? (
                       // 운영 중 — pass family (§3.2): green chip, icon + label, never color-only.
@@ -218,7 +218,7 @@ export function ConnectedAppsSection() {
                       <Button
                         variant="danger"
                         size="sm"
-                        aria-label={t("stopButtonAria", { p1: a.name })}
+                        aria-label={t("stopButtonAria", { app: a.name })}
                         onClick={() => stopApp(a)}
                       >
                         {t("stopButton")}
@@ -227,7 +227,7 @@ export function ConnectedAppsSection() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={t("startButtonAria", { p1: a.name })}
+                        aria-label={t("startButtonAria", { app: a.name })}
                         onClick={() => startApp(a)}
                       >
                         {t("startButton")}

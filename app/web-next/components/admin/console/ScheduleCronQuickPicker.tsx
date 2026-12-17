@@ -231,11 +231,11 @@ export function ScheduleCronQuickPicker({
             </option>
             {MINUTE_INTERVALS.map((n) => (
               <option key={n} value={String(n)}>
-                {t("cronIntervalMinutes", { p1: n })}
+                {t("cronIntervalMinutes", { minutes: n })}
               </option>
             ))}
             {!STANDARD_MINUTE_INTERVALS.has(ctrl.interval) && (
-              <option value={String(ctrl.interval)}>{t("cronIntervalMinutes", { p1: ctrl.interval })}</option>
+              <option value={String(ctrl.interval)}>{t("cronIntervalMinutes", { minutes: ctrl.interval })}</option>
             )}
           </select>
         </div>
@@ -254,11 +254,11 @@ export function ScheduleCronQuickPicker({
             <option value="1">{t("cronStepBaseHour")}</option>
             {HOUR_INTERVALS.map((n) => (
               <option key={n} value={String(n)}>
-                {t("cronIntervalHours", { p1: n })}
+                {t("cronIntervalHours", { hours: n })}
               </option>
             ))}
             {!STANDARD_HOUR_INTERVALS.has(ctrl.interval) && (
-              <option value={String(ctrl.interval)}>{t("cronIntervalHours", { p1: ctrl.interval })}</option>
+              <option value={String(ctrl.interval)}>{t("cronIntervalHours", { hours: ctrl.interval })}</option>
             )}
           </select>
         </div>

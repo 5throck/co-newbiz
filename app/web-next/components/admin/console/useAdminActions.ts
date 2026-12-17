@@ -121,12 +121,12 @@ export function useAdminActions(prev: ReturnType<typeof useAdminData>) {
   function userAction(userId: string, action: "delete" | "reset_password" | "disable" | "enable") {
     if (action === "delete") {
       confirm(
-        t("deleteAccountTitle", { p1: userId }),
+        t("deleteAccountTitle", { user: userId }),
         async () => {
           setNotice(null);
           try {
             await api.put(`/api/admin/users/${userId}`, { action: "delete" });
-            setNotice(t("deleteAccountDone", { p1: userId }));
+            setNotice(t("deleteAccountDone", { user: userId }));
             setUsers(null);
           } catch (err) {
             setNotice(err instanceof Error ? err.message : t("actionFailed"));
@@ -151,7 +151,7 @@ export function useAdminActions(prev: ReturnType<typeof useAdminData>) {
       });
       setNoticePinned(true);
       setIssuedSecret({
-        kind: t("tempPasswordKind", { p1: userId }),
+        kind: t("tempPasswordKind", { user: userId }),
         value: res.data.temporary_password,
         detail: t("tempPasswordDetail"),
       });
@@ -188,7 +188,7 @@ export function useAdminActions(prev: ReturnType<typeof useAdminData>) {
   async function saveJob(jobKey: string, payload: ScheduleJobUpdate): Promise<{ ok: boolean; error?: string }> {
     try {
       await api.patch<ScheduleJobRow>(`/api/admin/schedule-jobs/${encodeURIComponent(jobKey)}`, payload);
-      toast(t("jobSavedNotice", { p1: jobKey }));
+      toast(t("jobSavedNotice", { job: jobKey }));
       setJobs(null); // re-fetch through the section effect
       return { ok: true };
     } catch (err) {
@@ -226,7 +226,7 @@ export function useAdminActions(prev: ReturnType<typeof useAdminData>) {
   async function createJob(payload: ScheduleJobCreate): Promise<{ ok: boolean; error?: string; code?: string }> {
     try {
       await api.post<ScheduleJobRow>("/api/admin/schedule-jobs", payload);
-      toast(t("jobCreatedNotice", { p1: payload.job_key }));
+      toast(t("jobCreatedNotice", { job: payload.job_key }));
       setJobs(null); // re-fetch through the section effect
       return { ok: true };
     } catch (err) {
@@ -243,7 +243,7 @@ export function useAdminActions(prev: ReturnType<typeof useAdminData>) {
         basis: basis.trim(),
         retention_months: monthsValue,
       });
-      setRetentionNotice(t("savedNotice", { p1: tableKey.trim() }));
+      setRetentionNotice(t("savedNotice", { table: tableKey.trim() }));
       setTableKey("");
       setBasis("");
       setMonths("");
@@ -272,12 +272,12 @@ export function useAdminActions(prev: ReturnType<typeof useAdminData>) {
       // Irreversible once the scheduled job runs — state the count and require confirmation.
       const count = preview.state === "ready" && preview.count !== null ? formatInteger(preview.count, locale) : "?";
       confirm(
-        t("retentionDeleteConfirmTitle", { p1: tableKey.trim() }),
+        t("retentionDeleteConfirmTitle", { table: tableKey.trim() }),
         () => {
           void persistRetention(monthsValue);
         },
         {
-          body: t("retentionDeleteConfirmBody", { p1: count, p2: monthsValue }),
+          body: t("retentionDeleteConfirmBody", { count: count, months: monthsValue }),
           confirmLabel: t("retentionDeleteConfirmLabel"),
         },
       );
@@ -288,14 +288,14 @@ export function useAdminActions(prev: ReturnType<typeof useAdminData>) {
 
   function removeRetentionPolicy(key: string) {
     confirm(
-      t("retentionRemoveTitle", { p1: key }),
+      t("retentionRemoveTitle", { table: key }),
       () => {
         void (async () => {
           setRetentionFormError(null);
           setRetentionNotice(null);
           try {
             await api.delete(`/api/admin/retention/${encodeURIComponent(key)}`);
-            setRetentionNotice(t("retentionRemovedNotice", { p1: key }));
+            setRetentionNotice(t("retentionRemovedNotice", { table: key }));
             setRetention(null);
             setDbOverview(null);
           } catch (err) {

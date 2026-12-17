@@ -235,7 +235,7 @@ function ScheduleScreen({ ctx }: { ctx: AdminConsoleState }) {
                               <button
                                 type="button"
                                 className="btn-ghost btn-sm"
-                                aria-label={t("runsButtonAria", { p1: name })}
+                                aria-label={t("runsButtonAria", { job: name })}
                                 onClick={() => setRunsJob(j)}
                               >
                                 {t("runsButton")}
@@ -243,7 +243,7 @@ function ScheduleScreen({ ctx }: { ctx: AdminConsoleState }) {
                               <button
                                 type="button"
                                 className="btn-ghost btn-sm"
-                                aria-label={t("editJobAria", { p1: name })}
+                                aria-label={t("editJobAria", { job: name })}
                                 onClick={() => openEdit(j)}
                               >
                                 {t("editJob")}
