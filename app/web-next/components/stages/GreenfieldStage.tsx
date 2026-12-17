@@ -79,9 +79,7 @@ import {
   amountUnitLabel,
   convertManualLinesToKrw,
   scheduleTotals,
-  SUB_CATEGORY_LABEL,
   SUB_CATEGORY_PARENT,
-  SUB_CATEGORY_S8_NOTE,
   STAFFING_SUB_CATEGORY,
   subCategoriesOf,
   subCategoryDef,
@@ -91,6 +89,8 @@ import {
   buildInvestmentSummary,
   DEFAULT_HORIZON_YEARS,
   deriveCapabilityCostLines,
+  subCategoryLabel,
+  subCategoryS8Note,
   findDuplicateWarnings,
   formatKrwM,
   hasUnsavedReflection,
@@ -568,13 +568,13 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
   const costView = useMemo<CapabilityCostView>(
     () =>
       attRows
-        ? deriveCapabilityCostLines(attRows, storedCapEntries)
+        ? deriveCapabilityCostLines(attRows, storedCapEntries, locale)
         : (selected?.capability_cost_lines ?? {
             lines: [],
             orphans: [],
             totals: { capabilityKrwM: 0, reflectedKrwM: 0, reflectedCount: 0, needsRejudgeCount: 0 },
           }),
-    [attRows, storedCapEntries, selected],
+    [attRows, storedCapEntries, selected, locale],
   );
   const capLines = useMemo(() => applySelection(costView, capSel), [costView, capSel]);
   // Spend-year overrides overlay the derived startYear (override ?? judgement-derived default).
@@ -769,9 +769,9 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
     return { count: saved.length, krwM: saved.reduce((n, l) => n + l.costKrwM, 0) };
   }, [capLines, lineStates]);
   // Shown right after a successful reflection (totals reflect the page state, which equals the saved state then).
-  const reflectedNote = reflectionSummary(invTotals);
-  const unifiedRows = unifiedInvestmentRows(bcLines, capLines, capSel, lineStates);
-  const footer = unifiedFooter(unifiedRows, invTotals);
+  const reflectedNote = reflectionSummary(invTotals, locale);
+  const unifiedRows = unifiedInvestmentRows(bcLines, capLines, capSel, lineStates, locale);
+  const footer = unifiedFooter(unifiedRows, invTotals, locale);
   const dismissDup = (w: DuplicateWarning) =>
     setBcLines((prev) =>
       prev.map((l, i) =>
@@ -1354,7 +1354,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                     {" "}
                                     ({CATEGORY_LABEL(tr)[item.category]}
                                     {item.sub_category && validSubCategory(item.category, item.sub_category)
-                                      ? t("p1", { p1: SUB_CATEGORY_LABEL[item.sub_category] })
+                                      ? t("p1", { p1: subCategoryLabel(item.sub_category, locale) })
                                       : ""}
                                     ) — {item.note}
                                   </span>
@@ -1593,11 +1593,12 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                           }))
                                         }
                                       >
-                                        {t("proposal")} {SUB_CATEGORY_LABEL[row.suggestedSubCategory]} {tc("apply")}
+                                        {t("proposal")} {subCategoryLabel(row.suggestedSubCategory, locale)}{" "}
+                                        {tc("apply")}
                                       </button>
                                     ) : (
                                       <span className="status-chip status-not-started">
-                                        {t("proposal2")} {SUB_CATEGORY_LABEL[row.suggestedSubCategory]}
+                                        {t("proposal2")} {subCategoryLabel(row.suggestedSubCategory, locale)}
                                       </span>
                                     ))}
                                 </div>
@@ -2384,7 +2385,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                     className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2"
                     data-testid="invest-subcategory-s8-note"
                   >
-                    {SUB_CATEGORY_S8_NOTE}
+                    {subCategoryS8Note(locale)}
                   </p>
                   <ul className="list-none p-0 m-0" data-testid="invest-summary-flags">
                     {summary.excludedNonKrw > 0 && (

@@ -7,13 +7,13 @@
 // judgement time; stale = judgement exists and the stamp differs from the row's
 // current hash (derived on read, so every register writer triggers it). On a
 // register write, stale judgements are moved to history, never deleted.
+import { catalogText } from "./localization/prose.ts";
 import {
   HISTORY_CAP,
   NARRATIVE_CAP,
-  NECESSITY_LABEL,
-  NECESSITY_UNSET_LABEL,
   REMOVED_CAP,
-  HELD_STATUS_LABEL,
+  heldStatusLabel,
+  necessityLabel,
   parseGapRegister,
   parseRemovedCapabilities,
   type AttainabilityHistoryEntry,
@@ -171,10 +171,14 @@ export interface S3Change {
   after: string;
 }
 
-const levelText = (v: string) => (v === "" ? "미정" : v);
+function linkageText(locale: string, suffix: string): string {
+  return catalogText(locale, `components.capabilityGap.linkage.${suffix}`);
+}
+
+const levelText = (v: string, locale: string) => (v === "" ? linkageText(locale, "unset") : v);
 
 /** What changed in S3 since the judgement: stored snapshot (or latest history) vs the current row. */
-export function s3Changes(row: CapabilityGapRow): S3Change[] {
+export function s3Changes(row: CapabilityGapRow, locale = "ko"): S3Change[] {
   const a = row.attainability;
   if (!a) return [];
   const old = a.s3Snapshot ?? a.history?.[a.history.length - 1]?.s3Snapshot ?? null;
@@ -182,41 +186,46 @@ export function s3Changes(row: CapabilityGapRow): S3Change[] {
   const cur = s3SnapshotOf(row);
   const out: S3Change[] = [];
   if (old.capability !== cur.capability)
-    out.push({ field: "capability", label: "필요 역량", before: old.capability, after: cur.capability });
+    out.push({
+      field: "capability",
+      label: linkageText(locale, "capability"),
+      before: old.capability,
+      after: cur.capability,
+    });
   if (old.requiredNote !== cur.requiredNote)
     out.push({
       field: "requiredNote",
-      label: "요구 설명",
-      before: old.requiredNote || "없음",
-      after: cur.requiredNote || "없음",
+      label: linkageText(locale, "requiredNote"),
+      before: old.requiredNote || linkageText(locale, "none"),
+      after: cur.requiredNote || linkageText(locale, "none"),
     });
   if ((old.necessity ?? "") !== (cur.necessity ?? ""))
     out.push({
       field: "necessity",
-      label: "필요도",
-      before: old.necessity ? NECESSITY_LABEL[old.necessity] : NECESSITY_UNSET_LABEL,
-      after: cur.necessity ? NECESSITY_LABEL[cur.necessity] : NECESSITY_UNSET_LABEL,
+      label: linkageText(locale, "necessity"),
+      before: necessityLabel(old.necessity, locale),
+      after: necessityLabel(cur.necessity, locale),
     });
   if (old.heldStatus !== cur.heldStatus)
     out.push({
       field: "heldStatus",
-      label: "보유 판정",
-      before: HELD_STATUS_LABEL[old.heldStatus],
-      after: HELD_STATUS_LABEL[cur.heldStatus],
+      label: linkageText(locale, "heldStatus"),
+      before: heldStatusLabel(old.heldStatus, locale),
+      after: heldStatusLabel(cur.heldStatus, locale),
     });
   if (old.requiredLevel !== cur.requiredLevel)
     out.push({
       field: "requiredLevel",
-      label: "필요 수준",
-      before: levelText(old.requiredLevel),
-      after: levelText(cur.requiredLevel),
+      label: linkageText(locale, "requiredLevel"),
+      before: levelText(old.requiredLevel, locale),
+      after: levelText(cur.requiredLevel, locale),
     });
   if (old.currentLevel !== cur.currentLevel)
     out.push({
       field: "currentLevel",
-      label: "보유 수준",
-      before: levelText(old.currentLevel),
-      after: levelText(cur.currentLevel),
+      label: linkageText(locale, "currentLevel"),
+      before: levelText(old.currentLevel, locale),
+      after: levelText(cur.currentLevel, locale),
     });
   return out;
 }

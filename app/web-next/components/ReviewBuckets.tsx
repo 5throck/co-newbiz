@@ -82,6 +82,8 @@ export function stripGateStateOf(
 export interface ReviewArtifactTab {
   key: string;
   label: string;
+  /** Catalog key for locale rendering (components.stageArtifactLabels.*). */
+  labelKey?: string;
 }
 
 interface ReviewItem {
@@ -326,7 +328,10 @@ export function ReviewBuckets({
       })),
       ...(artifacts ?? [])
         .filter((a) => /^stage:(S[1-9]|S1[0-2]):[1-9][0-9]*$/.test(a.key))
-        .map((a) => ({ ...a, id: tabId(a.key), panelId: `${uid}-review-artifacts-panel` })),
+        .map((a) => {
+          const label = a.labelKey && tr.has(a.labelKey) ? tr(a.labelKey) : a.label;
+          return { ...a, label, id: tabId(a.key), panelId: `${uid}-review-artifacts-panel` };
+        }),
     ],
     [reviewGates, artifacts, tr, uid, tabId],
   );

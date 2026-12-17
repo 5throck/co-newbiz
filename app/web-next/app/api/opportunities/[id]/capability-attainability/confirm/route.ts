@@ -9,6 +9,7 @@
 import { getDb } from "../../../../../../../../db/client.ts";
 import { authenticate, callPathOf, humanOnlyDenied, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { badRequest, fail, notFound, ok } from "../../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 import {
   buildAttainabilityView,
   confirmAndWrite,
@@ -36,6 +37,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return badRequest("invalid_request", "row_ids must be an array of strings.");
   const db = getDb();
   if (!readRegister(db, id)) return notFound();
+  const locale = await resolveRequestLocale(request, ctx, { db });
   const at = new Date().toISOString();
   const res = confirmAndWrite(db, id, (body?.row_ids as string[] | undefined) ?? null, ctx.userId, {
     action: "capability_attainability.confirm",
@@ -46,5 +48,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return res.error.code === "nothing_to_confirm"
       ? fail(409, res.error.code, res.error.message)
       : badRequest(res.error.code, res.error.message);
-  return ok({ ...buildAttainabilityView(id, res.rows, at, res.removed), confirmed: res.confirmedIds.length }, 200);
+  return ok(
+    { ...buildAttainabilityView(id, res.rows, at, res.removed, locale), confirmed: res.confirmedIds.length },
+    200,
+  );
 }

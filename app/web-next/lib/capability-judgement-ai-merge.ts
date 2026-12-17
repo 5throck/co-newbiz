@@ -4,20 +4,28 @@
  * No server imports, so the S5 page bundle can use it. The server side lives in capability-judgement-draft.ts.
  */
 import type { AttainabilityGrade, GapResolution, JudgementCategory } from "./capability-gap.ts";
+import { catalogText } from "./localization/prose.ts";
 
 /** Max rows per AI proposal call (server cap; the page sends at most this many ids). */
 export const JUDGEMENT_ROW_CAP = 12;
 
 export type JudgementField = "resolution" | "expectedLevel" | "cost" | "months" | "grade" | "rationale" | "category";
+/** Korean master labels (also the LLM draft field-name vocabulary parsed by
+ * capability-judgement-draft.ts — legacy compatibility, do not change values). */
 export const JUDGEMENT_FIELD_LABEL: Record<JudgementField, string> = {
-  resolution: "해소 방식",
-  expectedLevel: "기대 수준",
-  cost: "비용",
-  months: "기간",
-  grade: "달성 가능성",
-  rationale: "근거·증빙",
-  category: "분류",
+  resolution: catalogText("ko", "components.capabilityGap.judgementField.resolution"),
+  expectedLevel: catalogText("ko", "components.capabilityGap.judgementField.expectedLevel"),
+  cost: catalogText("ko", "components.capabilityGap.judgementField.cost"),
+  months: catalogText("ko", "components.capabilityGap.judgementField.months"),
+  grade: catalogText("ko", "components.capabilityGap.judgementField.grade"),
+  rationale: catalogText("ko", "components.capabilityGap.judgementField.rationale"),
+  category: catalogText("ko", "components.capabilityGap.judgementField.category"),
 };
+
+/** Display label for a judgement field in the requested locale. */
+export function judgementFieldLabel(field: JudgementField, locale = "ko"): string {
+  return catalogText(locale, `components.capabilityGap.judgementField.${field}`);
+}
 
 export interface JudgementProposal {
   resolution: GapResolution | null;

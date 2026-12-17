@@ -2256,6 +2256,17 @@
         "thePrimaryVenueForBrownfield": "The primary venue for brownfield required capability judgement is S9 due diligence —",
         "unresolved": "· unresolved",
         "viewAttainabilityJudgements": "View attainability judgements →"
+      },
+      "banner": {
+        "unconfirmed": "Some required capabilities have no confirmed attainability — this analysis assumes the required capabilities can be secured.",
+        "empty": "The S3 required-capability register is empty or not yet evaluated — this analysis assumes the required capabilities can be secured."
+      },
+      "gradeUnjudged": "Unjudged",
+      "error": {
+        "ownedByS3": "{capability} is owned by S3 and cannot be changed in the S5 judgement screen — edit it in S3.",
+        "expectedLevelCap": "{capability}: expected level must be at most {cap} characters.",
+        "gradeRationale": "{capability}: high or low attainability requires a rationale.",
+        "staleRequiresRejudge": "Rows whose S3 content changed can be confirmed only after re-judging (saving)."
       }
     },
     "capabilityJudgement": {
@@ -4401,6 +4412,33 @@
         "overriddenDefault": "{cls} — changed (default {default})",
         "overridden": "{cls} — changed ({by}, {when}{note})",
         "noteSuffix": ", reason: {note}"
+      },
+      "goalDirection": {
+        "gte": "or more",
+        "lte": "or less"
+      },
+      "pmiHiddenNote": "This project is a new business (greenfield) or a sub-track without PMI, so the PMI screen is read-only and cannot record. Check new-business post-management on the S12 portfolio screen.",
+      "migration": {
+        "noteRequired": "Enter a migration note.",
+        "noteMax": "The migration note must be at most {max} characters."
+      },
+      "evidenceRefHint": "doc:[id] · src:[code] · https://… format (no spaces)",
+      "scorecard": {
+        "itemLabel": "Measure {index}",
+        "cycleFormat": "The review cycle must be in YYYY-Q1~Q4 format (e.g. 2026-Q4).",
+        "noteRequired": "Recording a venture class different from the default requires a note.",
+        "noteMax": "The note must be at most {max} characters.",
+        "atLeastOneMeasure": "Add at least one measure.",
+        "tooManyMeasures": "At most {max} measures are allowed.",
+        "selectMeasureKey": "{at}: choose a measure key.",
+        "goalKeyFormat": "{at}: a business goal key must be goal:lowercase_digits_underscore.",
+        "duplicateKey": "{at}: measure key {key} is duplicated.",
+        "valueNumber": "{at}: the actual value must be a number.",
+        "targetNumber": "{at}: the target must be a number.",
+        "selectStatus": "{at}: choose a status.",
+        "insufficientStatus": "{at}: without actual and target values the status must be 'insufficient evidence'.",
+        "evidenceRefFormat": "{at}: the evidence reference must be {hint}.",
+        "observedAtFormat": "{at}: the observation date must be YYYY-MM-DD."
       }
     },
     "greenfieldStructureView": {
@@ -4422,6 +4460,343 @@
         "balanced": "Sources = uses — balanced",
         "surplus": "Sources exceed uses by {amount} KRW million — S10 completion requirement not met",
         "shortfall": "Sources fall short of uses by {amount} KRW million — S10 completion requirement not met"
+      }
+    },
+    "stageArtifactLabels": {
+      "S1_1": "S1 market size and growth estimate",
+      "S1_2": "S1 competitive structure",
+      "S1_3": "S1 value chain structure",
+      "S2_1": "S2 opportunity registration",
+      "S2_2": "S2 entry market sizing",
+      "S3_1": "S3 synergy assessment",
+      "S3_2": "S3 synergy score Confirmed Status and basis (strategic fit judgement)",
+      "S4_1": "S4 track decision",
+      "S4_2": "S4 brownfield entry route type",
+      "S4_3": "S4 five-criteria scoring result",
+      "S4_4": "S4 alternatives considered",
+      "S4_5": "S4 legal and regulatory screening verdict",
+      "S5_1": "S5 capability gap assessment",
+      "S5_2": "S5 entry strategy",
+      "S5_3": "S5 greenfield feasibility checklist verdict",
+      "S5_4": "S5 site selection checklist verdict",
+      "S6_1": "S6 Evaluation Target Direction (target universe)",
+      "S6_2": "S6 target company long list",
+      "S7_1": "S7 target company short list",
+      "S7_2": "S7 target ranking and score",
+      "S7_3": "S7 exclusion reason",
+      "S7_4": "S7 deal shape evaluation",
+      "S8_1": "S8 business case analysis result",
+      "S8_2": "S8 simulated NPV percentiles",
+      "S8_3": "S8 BEP timing and simulation input snapshot",
+      "S8_4": "S8 target comparison analysis",
+      "S8_5": "S8 target selection record",
+      "S9_1": "S9 DD checklist verdict",
+      "S10_1": "S10 investment structure hypothesis",
+      "S10_2": "S10 financing plan",
+      "S11_1": "S11 Investment Committee Package",
+      "S11_2": "S11 execution plan",
+      "S11_3": "S11 human final approval",
+      "S11_4": "S11 establishment execution record",
+      "S12_1": "S12 venture scorecard",
+      "S12_2": "S12 human transition decision record",
+      "S12_3": "S12 transition decision annex record",
+      "S12_4": "S12 variance against execution baseline (greenfield)"
+    },
+    "establishmentModeView": {
+      "mode": {
+        "new_entity": "New Legal Entity Formation",
+        "business_unit": "New business unit"
+      },
+      "description": {
+        "new_entity": "Carry out the project through a new legal entity. Choose the entity form.",
+        "business_unit": "Carry out the project as a business unit inside an existing legal entity. No entity formation is required."
+      },
+      "titleS11": {
+        "new_entity": "Establishment execution — 5 steps (New Legal Entity Formation)",
+        "business_unit": "Business unit establishment — 5 steps (new business unit)",
+        "fallback": "Establishment execution — 5 steps"
+      },
+      "notChosenNotice": "The establishment type has not been chosen yet — choose it in S10 before recording the establishment execution steps.",
+      "noIsolationNote": "A new business unit runs inside an existing legal entity, so there is no liability isolation. Debts and liabilities created by the business unit belong to the existing legal entity. The investment committee also checks this point.",
+      "changeWarning": "Changing the establishment type keeps steps recorded under the previous type as read-only history. The 5 steps of the new type restart in the pending state.",
+      "changedAfterGate": "The establishment type changed after investment committee approval. The approval record does not change automatically, so confirm whether the change affects the approval basis and record a new decision if needed.",
+      "undecided": "Not decided",
+      "badge": {
+        "withMode": "Establishment mode: {label}",
+        "undecided": "Establishment mode not decided"
+      },
+      "option": {
+        "originNotInternal": "A new business unit can be chosen only for internally executed projects. Joint venture projects proceed as a new legal entity.",
+        "businessUnitNotAllowed": "A new business unit cannot be chosen for this project. It is available only for internally executed greenfield projects.",
+        "notAllowed": "The establishment type cannot be chosen for this project."
+      },
+      "suggestion": "Suggested at promotion: {mode} (for reference only, not a confirmed choice)",
+      "validate": {
+        "selectMode": "Choose an establishment type.",
+        "sameMode": "This is the current establishment type. Choose a different type.",
+        "reasonMin": "Enter at least {min} characters explaining the change.",
+        "reasonMax": "The reason must be at most {max} characters."
+      },
+      "error": {
+        "not_applicable": "Establishment mode selection does not apply to this project's execution type. It is available only for internally executed or joint venture projects.",
+        "mode_not_allowed": "A new business unit can be chosen only for internally executed greenfield projects. Joint venture projects proceed as a new legal entity.",
+        "reason_required": "Changing a stored establishment type requires a reason (at least 10 characters). Steps recorded under the previous type remain as history.",
+        "human_only": "A person must confirm the establishment type. Agents can only propose.",
+        "role_required": "Confirming the establishment type requires the analyst role or higher.",
+        "invalid_request": "Check the request. The establishment mode must be 'New Legal Entity Formation' or 'new business unit', and the reason must be 10 to 2000 characters.",
+        "mode_mismatch": "The requested establishment type differs from the project's current type. It can be changed only from the S10 screen."
+      },
+      "history": {
+        "set": "Establishment mode confirmed status → {mode}",
+        "change": "Establishment mode changed {from} → {to}"
+      },
+      "form": {
+        "independent_unit": "Independent business unit",
+        "team_in_unit": "Team inside an existing business unit",
+        "cic": "Corporate independent company (CIC)",
+        "prefix": "Business unit form: "
+      },
+      "s11Intro": {
+        "new_entity": "These are the 5 establishment steps for a project confirmed as a new legal entity. Acquisition and equity investment projects record an integration plan at the PMI kickoff instead.",
+        "business_unit": "These are the 5 business unit establishment steps for a project confirmed as a new business unit. Because it runs inside an existing legal entity, there is no entity formation step. Acquisition and equity investment projects record an integration plan at the PMI kickoff instead."
+      },
+      "stepTitle": "Step {n}"
+    },
+    "establishmentView": {
+      "status": {
+        "pending": "Pending",
+        "in_progress": "In progress",
+        "done": "Done",
+        "halted": "Halted",
+        "escalated": "Escalated"
+      },
+      "origin": {
+        "internal": "Internal",
+        "joint": "Joint venture",
+        "acquisition": "Acquisition",
+        "equity_investment": "Equity investment",
+        "unclassified": "Unclassified"
+      },
+      "notApplicableNote": "The 5 establishment execution steps do not apply to this project's execution type ({origin}). Acquisition and equity investment projects record an integration plan at the PMI kickoff.",
+      "caption": "The assignee is the designated owner, and the latest record is the last person who recorded a status. Only a person can record done, reopen, or assign; agents can record only in progression, halted, or escalated.",
+      "validate": {
+        "selectStatus": "Choose a status.",
+        "evidenceRequired": "Completing a step requires an evidence URL or a note.",
+        "reopenMin": "Enter at least {min} characters for the reopen reason.",
+        "reopenMax": "The reopen reason must be at most {max} characters."
+      },
+      "error": {
+        "evidence_required": "Completing a step requires an evidence URL or a note.",
+        "reopen_required": "A completed step must be reopened before it can be changed.",
+        "assignee_not_member": "The assignee must be a member of this project.",
+        "not_applicable": "The 5 establishment execution steps do not apply to this project's execution type."
+      },
+      "cascadeConfirmTitle": "Step 5 (completion check) will also be reopened. Continue?",
+      "assignee": {
+        "unassigned": "Unassigned"
+      },
+      "via": {
+        "ui": "UI",
+        "api": "API",
+        "mcp": "MCP"
+      },
+      "event": {
+        "reopen": "Reopened (completion undone)",
+        "assign": "Assignee changed",
+        "statusChange": "Status changed",
+        "statusChangeTo": "Status changed → {status}"
+      },
+      "reopenWarning": "Establishment execution step(s) {steps} were reopened after investment committee approval ({count} event(s)). The approval record does not change automatically, so confirm whether the reopen affects the approval basis and record a new decision if needed."
+    },
+    "capabilityGap": {
+      "grade": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low",
+        "unjudged": "Unjudged"
+      },
+      "held": {
+        "leading": "Industry leading",
+        "average": "Industry average",
+        "partial": "Partially held",
+        "none": "Not held",
+        "unevaluated": "Unjudged"
+      },
+      "necessity": {
+        "essential": "Essential",
+        "partial_essential": "Partially essential",
+        "optional": "Optional",
+        "unset": "Not set"
+      },
+      "resolution": {
+        "build": "Build in-house",
+        "partner": "Strategic partnership",
+        "hire": "Hire",
+        "invest": "Equity investment"
+      },
+      "expectedHint": {
+        "build": "The level we can perform on our own after building it (based on securing people, facilities and procedures)",
+        "hire": "The level and onboarding conditions the hired people can deliver (based on securing key talent)",
+        "partner": "The level accessible through a partner and the degree of dependence (based on contract terms)",
+        "invest": "The share of the target's level that we secure (based on equity and rights)"
+      },
+      "source": {
+        "s2_sketch": "Derived from S2 sketch",
+        "s1_factors": "Derived from S1 factors",
+        "synergy_area_in_s3": "Derived from synergy area",
+        "synergy_area_out": "Derived from S3 synergy area",
+        "manual": "Manual entry"
+      },
+      "coverage": {
+        "note": "{evaluated} of {total} required capabilities judged — held rate {coverage}, essential coverage {essential}",
+        "none": "All {total} required capabilities are unjudged — coverage factor not applied"
+      },
+      "caution": {
+        "unevaluated": "Unjudged",
+        "large_gap": "Large gap warning",
+        "gap": "Gap",
+        "check": "Check needed",
+        "low_impact": "Low impact",
+        "required_level_missing": "Required level not described",
+        "current_level_missing": "Current level not described"
+      },
+      "judgementField": {
+        "resolution": "Resolution",
+        "expectedLevel": "Expected level",
+        "cost": "Cost",
+        "months": "Duration",
+        "grade": "Attainability",
+        "rationale": "Evidence",
+        "category": "Category"
+      },
+      "heldDrop": {
+        "no_item": "The LLM did not answer for this row",
+        "unevaluated": "The LLM answered unjudged",
+        "no_basis": "No basis for the judgement",
+        "no_citation": "No profile or source to cite",
+        "unverified_profile": "Profile evidence is unverified (LLM estimate)"
+      },
+      "linkage": {
+        "capability": "Required capability",
+        "requiredNote": "Requirement note",
+        "necessity": "Necessity",
+        "heldStatus": "Held judgement",
+        "requiredLevel": "Required level",
+        "currentLevel": "Current level",
+        "none": "None",
+        "unset": "Not set"
+      }
+    },
+    "capabilityDd": {
+      "coverage": {
+        "resolved": "Resolved (target holds)",
+        "partial": "Partially resolved",
+        "unresolved": "Unresolved (own investment needed)"
+      }
+    },
+    "capabilityCostLines": {
+      "category": {
+        "labor": "Labor",
+        "opex": "Operating expenses",
+        "capex": "Capital expenditure"
+      },
+      "title": {
+        "capabilityBlock": "Capability closing cost (linked from S5 judgement)",
+        "milestoneBlock": "Milestone candidates (post-management link pending)"
+      },
+      "milestoneStartNote": "The start date is set when the S11 baseline is confirmed.",
+      "group": {
+        "developmentIntangible": "Development and intangibles"
+      },
+      "sub": {
+        "land_building": "Land and buildings",
+        "machinery": "Machinery and equipment",
+        "it_software": "IT systems and software",
+        "rnd_development": "Research and development",
+        "tech_license": "Licenses and technology acquisition",
+        "patent_filing": "Patent filing and registration",
+        "fto_search": "FTO and prior-art search",
+        "trademark_design": "Trademark and design registration",
+        "cert_equipment": "Certification and permit equipment",
+        "rent_utility": "Rent and utilities",
+        "materials": "Materials and consumables",
+        "outsourcing": "Outsourcing and services",
+        "marketing_sales": "Marketing and sales",
+        "insurance_tax_legal": "Insurance, tax and legal",
+        "product_cert": "Product certification (CE/KC/ISO etc.)",
+        "business_permit": "Business permits",
+        "cert_maintenance": "Certification maintenance, renewal and audit",
+        "patent_maintenance": "Patent maintenance and annuities",
+        "opening_working_capital": "Initial working capital",
+        "direct_labor": "Direct labor",
+        "recruiting_training": "Recruiting and training",
+        "management_labor": "Executive and management labor"
+      },
+      "subHint": {
+        "it_software": "SaaS subscriptions belong to operating expenses — outsourcing and services",
+        "tech_license": "Recurring royalties belong to operating expenses — outsourcing and services",
+        "opening_working_capital": "Working capital — treated as cost in S8, recovery not reflected"
+      },
+      "unassignedSub": "Unassigned",
+      "subCategoryS8Note": "Sub-categories do not change the S8 calculation path — under the s5_plan basis only capex sub-categories count as investment, and operating-expense sub-categories (including certification, permits, and patent maintenance) are reflected only in s5_plan_full.",
+      "period": {
+        "monthly": "Monthly",
+        "quarterly": "Quarterly",
+        "yearly": "Yearly"
+      },
+      "preLaunch": "Pre-launch",
+      "preLaunchIneligible": "Pre-launch investment (year 0) is allowed only for capex lump-sum lines — check the category and period or set the start year to 1 or later.",
+      "line": {
+        "capabilityClosingName": "{capability} capability closing",
+        "resolutionUnset": "Not set",
+        "categoryHintUnset": "Category not set — inferred from resolution",
+        "categoryHintUnsetRelation": "Check needed: no resolution was set, so capex was suggested.",
+        "stateReflectable": "Can reflect",
+        "stateReference": "Reference (not reflected)",
+        "disabledStale": "S3 content changed and requires re-judging (Capability Judgement Stale) — reflect after re-judging and Confirmed Status.",
+        "disabledUnconfirmed": "Only judgements confirmed by a person can be reflected — confirm the judgement.",
+        "capabilityNote": "Linked to S5 capability closing cost ({resolution})",
+        "capabilityNoteResolutionUnset": "Resolution not set",
+        "capabilityClosing": "{capability} capability closing",
+        "periodFlagRecurring": "{period} amount per cycle — recurring from year {start} to {end}",
+        "periodFlagLumpsum": "Lump-sum total",
+        "flagCapabilityClosing": "Capability closing cost",
+        "flagS5Link": "S5 link (judgement {id})",
+        "flagRejudgeNeeded": "Capability Judgement Stale — amount verification needed",
+        "milestoneName": "{capability} resolution",
+        "unifiedName": "{name} (capability closing)",
+        "unifiedNote": "Linked from S5 judgement · resolution {resolution} · duration {months}",
+        "monthsNotEntered": "Not entered",
+        "reflectionSummary": "{reflected} item(s) reflected, reflected total {reflectedTotal} — overall investment total {grandTotal}",
+        "unifiedFooter": "{count} item(s) · total {total}{suffix}",
+        "unifiedFooterSuffix": " ({excluded} item(s) needing confirmation excluded from total — select category, period and unit to include)",
+        "monthsSuffix": "{months} months"
+      }
+    },
+    "greenfieldExecution": {
+      "recommendedLabel": "Recommended (added after this stage closed; non-blocking)",
+      "scope": {
+        "trackConflict": "Track classifications differ (case_type={caseType}, route={routeTrack}) — a person must resolve the classification.",
+        "unclassified": "Track (case_type/track) is not confirmed — a person must classify it (no default track applies).",
+        "greenfieldOnly": "The execution baseline applies only to greenfield projects."
+      },
+      "finding": {
+        "s10StructureMissing": "No S10 investment structure record — the basis of tranche release conditions cannot be checked.",
+        "noTranches": "No capex tranches (planned or released) enter the total — record them in the S10 investment structure stage.",
+        "trancheConditionMissing": "Tranche {no} has no release condition.",
+        "trancheNotFromS10": "Tranche {no} was recorded in {sourceStage} rather than S10 — confirmation is needed.",
+        "noAdoptedCase": "No S8 adopted Business Case — capex cannot be reconciled.",
+        "caseCapexMissing": "The S8 adopted case has no capex row — it cannot be reconciled against the tranche total.",
+        "caseUnitNotComparable": "The S8 adopted case capex row unit is not stated as KRW_M (million KRW), including omission — it is not reconciled without unit conversion or estimation.",
+        "trancheCurrencyNotComparable": "Tranche currency ({currencies}) differs from the S8 case currency (KRW) — no conversion is applied.",
+        "trancheTotalDiffers": "Tranche total {trancheTotal} million KRW differs from the S8 adopted case capex {caseTotal} million KRW (difference {difference}) — a person decides with no tolerance.",
+        "tranchesChanged": "Capex tranches changed after confirmation — the baseline must be reconfirmed.",
+        "permitStepNotApplicable": "The permit and certification step (2) does not apply by default to intra-venture projects — recorded items are shown for reference only."
+      },
+      "blocker": {
+        "trackConflict": "A person must resolve the track classification conflict (case_type={caseType}, route={routeTrack}) — whether the execution baseline applies cannot be decided",
+        "reconfirmRequired": "Execution baseline entries or capex tranches changed after confirmation — reconfirmation is required",
+        "humanConfirmationRequired": "Greenfield execution baseline requires human confirmation (tranches, permits/certifications, hiring, KPIs, incentive obligations — confirmed by the project lead after S11 IC approval)"
       }
     }
   },
@@ -4838,7 +5213,9 @@
       "cycle_exists": "This review cycle is already recorded — a recorded cycle cannot be changed; enter the next cycle.",
       "run_required": "This project has no analysis run — scorecard rows are stored per run.",
       "tranche_exists": "A tranche with this number already exists — modify it or discard it first.",
-      "release_pending": "A tranche with a pending release request cannot be modified — withhold it first to clear the request."
+      "release_pending": "A tranche with a pending release request cannot be modified — withhold it first to clear the request.",
+      "invalid_cost": "The cost or duration is invalid.",
+      "stale_requires_rejudge": "Rows whose S3 content changed can be confirmed only after re-judging (saving)."
     },
     "notFound": {
       "title": "Page not found",

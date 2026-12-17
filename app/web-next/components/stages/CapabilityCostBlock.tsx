@@ -1,14 +1,15 @@
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 // S5 investment section, capability part (ADR-0173 slice 1, Proposed): the read-only block
 // "역량 해소 비용 (S5 판정에서 연동)" with a per-line "투자비에 반영" checkbox, the totals, the
 // double-count warnings and the read-only milestone candidate list. Presentational and hook-free:
 // GreenfieldStage owns the state. Amounts follow the judgement; the person only decides whether
 // a line is reflected and which category it carries. Decision support, never a gate.
 import {
-  CAPABILITY_BLOCK_TITLE,
   CATEGORY_LABEL,
-  MILESTONE_BLOCK_TITLE,
-  MILESTONE_START_NOTE,
+  capabilityBlockTitle,
+  categoryLabel,
+  milestoneBlockTitle,
+  milestoneStartNote,
   formatKrwM,
   type CapabilityCostLine,
   type LineSaveState,
@@ -58,6 +59,7 @@ export function CapabilityCostBlock({
 }) {
   const t = useTranslations("stages.s5.capabilityCost");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const r = reflection;
   const reflectDisabledReason = !canAct
     ? t("requiresTheAnalystRole")
@@ -69,8 +71,8 @@ export function CapabilityCostBlock({
   return (
     <>
       {/* biome-ignore lint/a11y/useSemanticElements: read-only summary card group — a fieldset would add form-control semantics and default border/padding */}
-      <div className="sizing-grade-card mb-3" role="group" aria-label={CAPABILITY_BLOCK_TITLE}>
-        <h4 className="text-[length:var(--fs-caption)] mb-1">{CAPABILITY_BLOCK_TITLE}</h4>
+      <div className="sizing-grade-card mb-3" role="group" aria-label={capabilityBlockTitle(locale)}>
+        <h4 className="text-[length:var(--fs-caption)] mb-1">{capabilityBlockTitle(locale)}</h4>
         <p className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("amountsComeFromTheS5")}</p>
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
           {t("amountUnitKrwMillions")}
@@ -161,7 +163,7 @@ export function CapabilityCostBlock({
                   >
                     {(Object.keys(CATEGORY_LABEL) as CostCategory[]).map((c) => (
                       <option key={c} value={c}>
-                        {CATEGORY_LABEL[c]}
+                        {categoryLabel(c, locale)}
                       </option>
                     ))}
                   </select>
@@ -196,7 +198,7 @@ export function CapabilityCostBlock({
                   )}
                   {l.alternativeCategory && (
                     <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                      {t("ifMostOfTheCost")} {CATEGORY_LABEL[l.alternativeCategory]}
+                      {t("ifMostOfTheCost")} {categoryLabel(l.alternativeCategory, locale)}
                     </span>
                   )}
                   {l.disabledReason && !l.reflected && (
@@ -282,8 +284,8 @@ export function CapabilityCostBlock({
       ))}
 
       {/* biome-ignore lint/a11y/useSemanticElements: read-only summary card group — a fieldset would add form-control semantics and default border/padding */}
-      <div className="sizing-grade-card mb-3" role="group" aria-label={MILESTONE_BLOCK_TITLE}>
-        <h4 className="text-[length:var(--fs-caption)] mb-1">{MILESTONE_BLOCK_TITLE}</h4>
+      <div className="sizing-grade-card mb-3" role="group" aria-label={milestoneBlockTitle(locale)}>
+        <h4 className="text-[length:var(--fs-caption)] mb-1">{milestoneBlockTitle(locale)}</h4>
         {candidates.length === 0 ? (
           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
             {t("noCapabilitiesHaveAEntered")}
@@ -303,7 +305,7 @@ export function CapabilityCostBlock({
           </ul>
         )}
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-0">
-          {t("candidate")} {MILESTONE_START_NOTE}
+          {t("candidate")} {milestoneStartNote(locale)}
         </p>
       </div>
     </>

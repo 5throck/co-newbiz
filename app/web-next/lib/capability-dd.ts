@@ -10,14 +10,21 @@
  * 유실할 수 없고, persistGapRegister의 무효화 연쇄도 발생하지 않는다(판정은
  * S8 판정의 근거가 아니라 실사의 발견이므로).
  */
+import { catalogText } from "./localization/prose.ts";
+
 export const CAPABILITY_DD_COVERAGES = ["resolved", "partial", "unresolved"] as const;
 export type CapabilityDdCoverage = (typeof CAPABILITY_DD_COVERAGES)[number];
 
 export const CAPABILITY_DD_COVERAGE_KO: Record<CapabilityDdCoverage, string> = {
-  resolved: "해소 (대상 보유)",
-  partial: "부분 해소",
-  unresolved: "미해소 (자체 투자 필요)",
+  resolved: catalogText("ko", "components.capabilityDd.coverage.resolved"),
+  partial: catalogText("ko", "components.capabilityDd.coverage.partial"),
+  unresolved: catalogText("ko", "components.capabilityDd.coverage.unresolved"),
 };
+
+/** Localized coverage label for the S9 capability DD verdict. */
+export function capabilityDdCoverageLabel(coverage: CapabilityDdCoverage, locale = "ko"): string {
+  return catalogText(locale, `components.capabilityDd.coverage.${coverage}`);
+}
 
 export interface CapabilityDdVerdict {
   /** capability_gap_json register row id this verdict answers. */
@@ -75,16 +82,16 @@ export function validateCapabilityDdInput(
 ): CapabilityDdVerdict {
   const bad = (m: string) => new CapabilityDdValidationError(m);
   const rowId = typeof input.rowId === "string" ? input.rowId.trim() : "";
-  if (!rowId) throw bad("rowId는 필수입니다.");
-  if (!knownRowIds.has(rowId)) throw bad("알 수 없는 필요 역량 항목입니다 — 등록부를 새로고침하세요.");
+  if (!rowId) throw bad("rowId is required.");
+  if (!knownRowIds.has(rowId)) throw bad("Unknown required capability row — refresh the register and try again.");
   const capability = typeof input.capability === "string" ? input.capability.trim() : "";
-  if (!capability) throw bad("capability 문구가 비어 있습니다.");
+  if (!capability) throw bad("capability text must not be empty.");
   const coverage = input.coverage;
   if (typeof coverage !== "string" || !CAPABILITY_DD_COVERAGES.includes(coverage as CapabilityDdCoverage)) {
-    throw bad("coverage는 해소/부분 해소/미해소 중 하나여야 합니다.");
+    throw bad("coverage must be one of resolved, partial, or unresolved.");
   }
   const note = typeof input.note === "string" ? input.note.trim() : "";
-  if (note.length > 2000) throw bad("근거 노트는 2000자 이하여야 합니다.");
+  if (note.length > 2000) throw bad("The evidence note must be at most 2000 characters.");
   return { rowId, capability, coverage: coverage as CapabilityDdCoverage, note, by: "", at: "" };
 }
 

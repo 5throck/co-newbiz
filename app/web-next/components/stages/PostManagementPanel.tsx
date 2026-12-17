@@ -22,7 +22,7 @@ import {
   CUSTOM_GOAL_OPTION,
   effectiveClassText,
   emptyMeasureDraft,
-  EVIDENCE_REF_HINT,
+  evidenceRefHint,
   isVentureOverride,
   MEASURE_STATUS_VALUES,
   scorecardErrorText,
@@ -210,7 +210,7 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
                         <td className="tabular-nums">goal:{g.metric_key}</td>
                         <td>{g.label ?? g.metric_key}</td>
                         <td className="tabular-nums">
-                          {g.target_value.toLocaleString("ko-KR")} {goalDirectionText(g.direction)}
+                          {g.target_value.toLocaleString("ko-KR")} {goalDirectionText(g.direction, locale)}
                         </td>
                         <td>
                           <span className={`status-chip ${m.cls}`}>
@@ -530,7 +530,11 @@ function ScorecardForm({
 
   async function submit() {
     setSuccess(null);
-    const built = buildScorecardPayload({ review_cycle: cycle, venture_class: vclass, note, measures: rows }, def);
+    const built = buildScorecardPayload(
+      { review_cycle: cycle, venture_class: vclass, note, measures: rows },
+      def,
+      locale,
+    );
     if (!built.ok) {
       setErrors(built.errors);
       return;
@@ -710,7 +714,7 @@ function ScorecardForm({
                   <td>
                     <input
                       aria-label={t("evidenceReferenceP1", { p1: i + 1 })}
-                      title={EVIDENCE_REF_HINT}
+                      title={evidenceRefHint(locale)}
                       placeholder="doc:… / src:… / https://…"
                       maxLength={SCORECARD_FORM_LIMITS.evidence_ref}
                       className="sizing-new-input w-full"
@@ -744,7 +748,7 @@ function ScorecardForm({
           </table>
         </div>
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1">
-          {t("evidenceReferenceFormat")} {EVIDENCE_REF_HINT}
+          {t("evidenceReferenceFormat")} {evidenceRefHint(locale)}
           {t("whenActualOrTargetIs")}
         </p>
 

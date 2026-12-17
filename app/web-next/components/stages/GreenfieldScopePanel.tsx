@@ -10,7 +10,7 @@
 import { useEffect, useId, useState } from "react";
 import { api } from "../../lib/api.ts";
 import { useModalFocus } from "../../lib/use-modal-focus.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { resolveLabelTokens } from "../../lib/label-keys.ts";
 import {
   canOfferWorkspaceOptIn,
@@ -425,6 +425,7 @@ function WorkspaceOptInDialog({
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const locale = useLocale();
   const problem = validateMigrationNote(note);
   async function submit() {
     setTouched(true);

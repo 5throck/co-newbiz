@@ -10,10 +10,10 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/api.ts";
 import {
   CAPABILITY_DD_COVERAGES,
-  CAPABILITY_DD_COVERAGE_KO,
+  capabilityDdCoverageLabel,
   type CapabilityDdCoverage,
 } from "../../lib/capability-dd.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 interface Row {
   id: string;
@@ -33,6 +33,7 @@ interface Row {
 export function CapabilityDdTab({ projectId }: { projectId: string }) {
   const t = useTranslations("stages.s9.capabilityDdTab");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -167,7 +168,7 @@ export function CapabilityDdTab({ projectId }: { projectId: string }) {
                         <span
                           className={`status-chip ${verdict.coverage === "resolved" ? "status-green" : verdict.coverage === "partial" ? "status-amber" : "status-red"}`}
                         >
-                          {CAPABILITY_DD_COVERAGE_KO[verdict.coverage]}
+                          {capabilityDdCoverageLabel(verdict.coverage, locale)}
                         </span>
                         <button
                           type="button"
@@ -202,7 +203,7 @@ export function CapabilityDdTab({ projectId }: { projectId: string }) {
                         </option>
                         {CAPABILITY_DD_COVERAGES.map((c) => (
                           <option key={c} value={c}>
-                            {CAPABILITY_DD_COVERAGE_KO[c]}
+                            {capabilityDdCoverageLabel(c, locale)}
                           </option>
                         ))}
                       </select>

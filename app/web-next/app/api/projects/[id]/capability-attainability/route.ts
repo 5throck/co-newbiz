@@ -11,6 +11,7 @@
 import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { moved, notFound, ok } from "../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import {
   buildAttainabilityView,
@@ -38,9 +39,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const { db, oppId, reg } = load(id);
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   const stage = editStageOf(db, id);
   if (!oppId || !reg)
-    return ok({ ...buildAttainabilityView(null, [], null), edit_at: stage.editAt, track: stage.track }, 200);
+    return ok(
+      { ...buildAttainabilityView(null, [], null, [], locale), edit_at: stage.editAt, track: stage.track },
+      200,
+    );
   if (stage.editAt === "S7") {
     // Brown Field: S3 definitions plus the selected target's S7 judgement (read-only; edit at S7).
     const tid = selectedTargetId(id, db);
@@ -62,7 +67,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const bare = reg.rows.map(({ attainability: _a, resolution: _r, ...r }) => ({ ...r, resolution: null }));
     return ok(
       {
-        ...buildAttainabilityView(oppId, bare, null, []),
+        ...buildAttainabilityView(oppId, bare, null, [], locale),
         edit_at: "S7",
         track: stage.track,
         selected_target: null,
@@ -73,7 +78,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
   return ok(
     {
-      ...buildAttainabilityView(oppId, reg.rows, reg.json === null ? null : (reg.updatedAt ?? ""), reg.removed),
+      ...buildAttainabilityView(oppId, reg.rows, reg.json === null ? null : (reg.updatedAt ?? ""), reg.removed, locale),
       edit_at: stage.editAt,
       track: stage.track,
     },
