@@ -31,9 +31,8 @@ function ProvenanceEntry({ item }: { item: ProvenanceItemView }) {
   let original: string | null = null;
   switch (item.code) {
     case "fallback_reviewer": {
-      // The stored reason is an English template; only Korean has a translator.
       const raw = str(p.fallbackReason);
-      const reason = raw ? (locale === "ko" ? localizeNotPerformedReason(raw) : raw) : unknownName;
+      const reason = raw ? localizeNotPerformedReason(raw, locale) : unknownName;
       const specialist = str(p.specialist);
       body = specialist
         ? tr("review.provenance.fallbackReviewerWithSpecialist", {

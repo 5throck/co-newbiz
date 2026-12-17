@@ -4,7 +4,7 @@
 // and its weight, live financial thresholds vs code defaults, plain-language rules, and threshold editing through the
 // EXISTING PATCH /eval-criteria/{id} path (analyst+ only). A change applies from the next evaluation; old versions
 // keep the thresholds they were drafted with. Content is identical to the former inline collapsible panel.
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useState } from "react";
 import { api } from "../../../lib/api.ts";
 import {
@@ -36,6 +36,7 @@ function RubricEditor({
   onSave: (id: string, rubric: Record<string, number>) => void;
 }) {
   const t = useTranslations("stages.s67.aiEval.criteriaPanel");
+  const locale = useLocale();
   const reasonId = useId();
   const ref = row.data_ref as Parameters<typeof rubricFields>[0];
   const current = parseRubric(ref, row.rubric_json);
@@ -50,7 +51,7 @@ function RubricEditor({
         onSave(row.id, Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, Number(v)])));
       }}
     >
-      {rubricFields(ref).map((f) => (
+      {rubricFields(ref, locale).map((f) => (
         <label key={f.key} className="flex flex-col text-[length:var(--fs-caption)]" title={f.hint}>
           {f.label} ({f.unit})
           <input

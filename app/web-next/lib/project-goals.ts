@@ -86,16 +86,16 @@ export interface CreateGoalInput {
 export function createProjectGoal(input: CreateGoalInput): GoalResult<{ goal: ProjectGoalRow }> {
   const metricKey = trimmed(input.metricKey);
   const preset = presetFor(metricKey);
-  if (!preset && metricKey !== CUSTOM_METRIC_KEY) return bad("metric_key는 지표 프리셋 또는 custom이어야 합니다.");
+  if (!preset && metricKey !== CUSTOM_METRIC_KEY) return bad("metric_key must be a metric preset or custom.");
   const label = metricKey === CUSTOM_METRIC_KEY ? trimmed(input.label) : "";
-  if (metricKey === CUSTOM_METRIC_KEY && !label) return bad("사용자 지정 지표에는 label이 필요합니다.");
+  if (metricKey === CUSTOM_METRIC_KEY && !label) return bad("A custom metric requires a label.");
   const direction = input.direction == null ? (preset?.direction ?? null) : parseDirection(input.direction);
-  if (!direction) return bad("direction은 gte | lte 중 하나입니다.");
+  if (!direction) return bad("direction must be gte or lte.");
   const value = parseValue(input.targetValue);
-  if (value == null) return bad("target_value는 0 이상의 유한한 숫자여야 합니다.");
+  if (value == null) return bad("target_value must be a finite number greater than or equal to 0.");
   const rationale = trimmed(input.rationale);
-  if (!rationale) return bad("rationale(근거)은 필수입니다.");
-  if (rationale.length > MAX_GOAL_TEXT_LEN) return bad(`rationale은 ${MAX_GOAL_TEXT_LEN}자 이하여야 합니다.`);
+  if (!rationale) return bad("rationale is required.");
+  if (rationale.length > MAX_GOAL_TEXT_LEN) return bad(`rationale must be at most ${MAX_GOAL_TEXT_LEN} characters.`);
   const sourceNote = trimmed(input.sourceNote) || null;
 
   const db = getDb();
@@ -104,7 +104,7 @@ export function createProjectGoal(input: CreateGoalInput): GoalResult<{ goal: Pr
   const exists = {
     ok: false,
     code: "goal_exists",
-    message: "같은 지표의 활성 목표가 이미 있습니다 — 새 버전으로 수정(supersede)하세요.",
+    message: "An active goal for the same metric already exists — supersede it with a new version.",
   } as const;
   try {
     const dup = db
@@ -149,18 +149,18 @@ export function supersedeProjectGoal(
   input: SupersedeGoalInput,
 ): GoalResult<{ goal: ProjectGoalRow; superseded_id: string }> {
   const goalId = trimmed(input.goalId);
-  if (!goalId) return bad("goal_id는 필수입니다.");
+  if (!goalId) return bad("goal_id is required.");
   const value = parseValue(input.targetValue);
-  if (value == null) return bad("target_value는 0 이상의 유한한 숫자여야 합니다.");
+  if (value == null) return bad("target_value must be a finite number greater than or equal to 0.");
   const rationale = trimmed(input.rationale);
-  if (!rationale) return bad("rationale(근거)은 필수입니다.");
-  if (rationale.length > MAX_GOAL_TEXT_LEN) return bad(`rationale은 ${MAX_GOAL_TEXT_LEN}자 이하여야 합니다.`);
+  if (!rationale) return bad("rationale is required.");
+  if (rationale.length > MAX_GOAL_TEXT_LEN) return bad(`rationale must be at most ${MAX_GOAL_TEXT_LEN} characters.`);
   const prev = getGoal(input.projectId, goalId);
-  if (!prev) return { ok: false, code: "not_found", message: "목표를 찾을 수 없습니다." };
+  if (!prev) return { ok: false, code: "not_found", message: "Goal not found." };
   if (prev.superseded_at || prev.retired_at)
-    return { ok: false, code: "goal_not_active", message: "이미 교체되었거나 폐기된 목표입니다." };
+    return { ok: false, code: "goal_not_active", message: "This goal is already superseded or retired." };
   const direction = input.direction == null ? prev.direction : parseDirection(input.direction);
-  if (!direction) return bad("direction은 gte | lte 중 하나입니다.");
+  if (!direction) return bad("direction must be gte or lte.");
   const sourceNote = input.sourceNote === undefined ? prev.source_note : trimmed(input.sourceNote) || null;
 
   const db = getDb();
@@ -202,14 +202,14 @@ export interface RetireGoalInput {
 
 export function retireProjectGoal(input: RetireGoalInput): GoalResult<{ goal_id: string; retired_at: string }> {
   const goalId = trimmed(input.goalId);
-  if (!goalId) return bad("goal_id는 필수입니다.");
+  if (!goalId) return bad("goal_id is required.");
   const reason = trimmed(input.reason);
-  if (!reason) return bad("reason(폐기 사유)은 필수입니다.");
-  if (reason.length > MAX_GOAL_TEXT_LEN) return bad(`reason은 ${MAX_GOAL_TEXT_LEN}자 이하여야 합니다.`);
+  if (!reason) return bad("reason (retirement reason) is required.");
+  if (reason.length > MAX_GOAL_TEXT_LEN) return bad(`reason must be at most ${MAX_GOAL_TEXT_LEN} characters.`);
   const prev = getGoal(input.projectId, goalId);
-  if (!prev) return { ok: false, code: "not_found", message: "목표를 찾을 수 없습니다." };
+  if (!prev) return { ok: false, code: "not_found", message: "Goal not found." };
   if (prev.superseded_at || prev.retired_at)
-    return { ok: false, code: "goal_not_active", message: "이미 교체되었거나 폐기된 목표입니다." };
+    return { ok: false, code: "goal_not_active", message: "This goal is already superseded or retired." };
   const db = getDb();
   const now = new Date().toISOString();
   db.transaction(() => {

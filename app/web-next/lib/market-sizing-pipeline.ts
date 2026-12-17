@@ -945,7 +945,7 @@ async function askJson(spec: S1PromptSpec, purpose = "", meta: AskCallMeta = {})
         },
       };
     }
-    return { json: null, failure: classifyLlmConfigFailure() };
+    return { json: null, failure: classifyLlmConfigFailure(outputLocale) };
   }
   const text = res.text.replace(/```json|```/g, "");
   const start = text.indexOf("{");
@@ -3412,7 +3412,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     // 코드가 미지정이면 그보다 앞선 KSIC 자동 분류가 LLM을 처음 쓰는 지점이므로
     // 그 사실을 함께 적는다. 기존 완료 버전이 있으면(보호 모드) status는 그대로다.
     if (!llmConfiguredAtStart) {
-      const cfgFailure = classifyLlmConfigFailure();
+      const cfgFailure = classifyLlmConfigFailure(outputLocale);
       const stepLabel = localizedStepLabel(1, outputLocale);
       const ksicNote = analysis.ksic_code ? "" : s1ErrorText("step.ksic_note", outputLocale);
       const message =
@@ -5921,28 +5921,36 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     // Final anchor reconciliation (same two-pass helper as before) + consistency gate.
     const reconciled = reconcileDerivedCells(baseline2026, anchorTotal);
     const regionShareCells = reconciled.preResidualBaseline ?? baseline2026;
-    const consistencyDetailed = checkMatrixConsistencyDetailed({
-      regions,
-      baseline2026,
-      cagrBase,
-      anchor: { sources: anchorSources, total: anchorTotal },
-      segments: segs,
-      ...(cagrSourceStatus ? { cagrSourceStatus } : {}),
-    });
-    preSaveWarnings.push(...consistencyDetailed.warnings);
-    const consistencyViolations = [
-      ...consistencyDetailed.violations.filter((v) => v.code !== "REGION_SHARE").map((v) => `${v.code}: ${v.detail}`),
-      ...checkMatrixConsistencyDetailed({
+    const consistencyDetailed = checkMatrixConsistencyDetailed(
+      {
         regions,
-        baseline2026: regionShareCells,
+        baseline2026,
         cagrBase,
         anchor: { sources: anchorSources, total: anchorTotal },
         segments: segs,
         ...(cagrSourceStatus ? { cagrSourceStatus } : {}),
-      })
+      },
+      outputLocale,
+    );
+    preSaveWarnings.push(...consistencyDetailed.warnings);
+    const consistencyViolations = [
+      ...consistencyDetailed.violations.filter((v) => v.code !== "REGION_SHARE").map((v) => `${v.code}: ${v.detail}`),
+      ...checkMatrixConsistencyDetailed(
+        {
+          regions,
+          baseline2026: regionShareCells,
+          cagrBase,
+          anchor: { sources: anchorSources, total: anchorTotal },
+          segments: segs,
+          ...(cagrSourceStatus ? { cagrSourceStatus } : {}),
+        },
+        outputLocale,
+      )
         .violations.filter((v) => v.code === "REGION_SHARE")
         .map((v) => `${v.code}: ${v.detail}`),
-      ...checkSegmentAxis({ regions, segments: segs, baseline2026, cagrBase }).map((v) => `SEGMENT_AXIS: ${v.detail}`),
+      ...checkSegmentAxis({ regions, segments: segs, baseline2026, cagrBase }, outputLocale).map(
+        (v) => `SEGMENT_AXIS: ${v.detail}`,
+      ),
     ];
     if (consistencyViolations.length > 0) {
       throw new Error(

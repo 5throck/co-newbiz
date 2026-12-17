@@ -8,6 +8,8 @@ import { appendAudit } from "../../../../../../../../../db/lib/access-control.ts
 import { authenticate, requireBusinessActor } from "../../../../../../../lib/auth.ts";
 import { buildExportPackage, renderExportMarkdown } from "../../../../../../../lib/dry-run.ts";
 import { notFound, ok, unprocessable } from "../../../../../../../lib/envelope.ts";
+import { catalogText } from "../../../../../../../lib/localization/prose.ts";
+import { resolveRequestLocale } from "../../../../../../../lib/request-locale.ts";
 import { route } from "../../../../../../../lib/route.ts";
 
 export const POST = route(async (request: Request, ctx: { params: Promise<{ sessionId: string }> }) => {
@@ -26,7 +28,8 @@ export const POST = route(async (request: Request, ctx: { params: Promise<{ sess
   }
   // buildExportPackage already refuses Hangul overrides (hangul_override_blocked) —
   // server-enforced apply-to-repository block, not UI-only.
-  const markdown = renderExportMarkdown(r.pkg);
+  const locale = await resolveRequestLocale(request, auth.auth);
+  const markdown = renderExportMarkdown(r.pkg, locale);
   appendAudit(getDb(), {
     actor: auth.auth.userId,
     action: "dry_run.session.export",
@@ -41,6 +44,6 @@ export const POST = route(async (request: Request, ctx: { params: Promise<{ sess
       pkg: r.pkg,
     },
     200,
-    { proposalOnly: true, note: "패키지는 제안 전용입니다 — 착지 경로는 Design Gate를 통과한 저장소 PR 뿐입니다." },
+    { proposalOnly: true, note: catalogText(locale, "components.dryRun.routes.exportNote") },
   );
 });

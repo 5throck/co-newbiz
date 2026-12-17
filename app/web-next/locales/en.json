@@ -4798,6 +4798,809 @@
         "reconfirmRequired": "Execution baseline entries or capex tranches changed after confirmation — reconfirmation is required",
         "humanConfirmationRequired": "Greenfield execution baseline requires human confirmation (tranches, permits/certifications, hiring, KPIs, incentive obligations — confirmed by the project lead after S11 IC approval)"
       }
+    },
+    "financialCommentary": {
+      "subject": {
+        "target": "Target company",
+        "baseline": "Baseline company"
+      },
+      "direction": {
+        "up": "up",
+        "down": "down",
+        "flat": "flat"
+      },
+      "leg": {
+        "unavailable": "not available",
+        "phrase": "{from}→{to} CAGR {cagr} ({direction})"
+      },
+      "split": {
+        "sentence": "{subject} revenue — break year {breakPeriod}: {legs}. The trend reverses sharply, so no single CAGR is shown — see the values by leg.",
+        "legsSeparator": ", "
+      },
+      "mismatch": {
+        "down": "The slope of {subject} revenue is {direction}, but the endpoint CAGR is {headline} — an interim rebound lifted the overall figure.",
+        "up": "The slope of {subject} revenue is {direction}, but the endpoint CAGR is {headline} — an interim pullback dragged the overall figure down."
+      },
+      "recent": "recent",
+      "arrow": {
+        "up": "▲",
+        "down": "▼"
+      },
+      "delta": {
+        "priorYear": " (vs. prior year {delta})"
+      },
+      "summary": {
+        "revenue": {
+          "labelSplit": "Revenue CAGR by leg ({count} legs)",
+          "labelYears": "Revenue {years}-year CAGR",
+          "label": "Revenue CAGR",
+          "trendSplit": "{arrow} Latest leg {from}→{to} {cagr}",
+          "trendLatest": "{arrow} Latest year {pct}",
+          "noCagr": "The revenue series spans fewer than two years, so CAGR cannot be computed — check the DART sync.",
+          "growthStrong": "{subject} revenue is growing at an average annual rate of {pct} — double-digit growth.",
+          "growthModerate": "{subject} revenue is growing at an average annual rate of {pct} — moderate growth.",
+          "growthNegative": "{subject} revenue is growing at an average annual rate of {pct} — negative growth."
+        },
+        "operatingMargin": {
+          "label": "Operating margin ({year})",
+          "trend": "{arrow} vs. prior year {delta}",
+          "missing": "Revenue or operating profit series is missing, so this cannot be computed.",
+          "high": "Profitability is at the industry-leading level.",
+          "mid": "Profitability is in a stable range, but there is room versus the industry leaders (10–12%).",
+          "low": "Profitability is low — review the cost and SG&A structure in due diligence."
+        },
+        "debtRatio": {
+          "label": "Debt ratio ({year})",
+          "trend": "{arrow} vs. prior year {delta}",
+          "missing": "Debt or equity totals are missing, so this cannot be computed.",
+          "high": "Debt dependence is high — review post-acquisition capital structure measures.",
+          "mid": "Third-party capital has grown, for example through capital expenditure — review the trend and repayment plan.",
+          "low": "Financial soundness is healthy."
+        },
+        "roe": {
+          "label": "ROE ({year})",
+          "trend": "{arrow} vs. prior year {delta}",
+          "missing": "Net income or equity series is missing, so this cannot be computed.",
+          "high": "Return generation on equity is healthy.",
+          "mid": "Return on equity is moderate — interpret it together with the debt ratio."
+        }
+      },
+      "callouts": {
+        "debt": "Caution — the debt ratio is rising ({streak}; currently {pct}). Review post-acquisition capital structure measures such as rights offering or loan repayment plans in due diligence (S9).",
+        "debtStreak": {
+          "consecutive": "consecutively",
+          "up": "rising"
+        },
+        "margin": "Note — operating margin is improving by {delta} versus the prior year. Confirm cost-ratio stabilization in subsequent quarterly results.",
+        "growth": "Positive — revenue is growing at a double-digit average annual rate, sustaining top-line growth momentum."
+      },
+      "metrics": {
+        "growth": {
+          "name": "Growth",
+          "sub": "Revenue average annual growth",
+          "sayBreak": "Revenue over {size} years moved from {first}hundred million KRW → {last}hundred million KRW — break year {breakPeriod}: {legs}. The gap versus market growth is used as the growth basis for the business case.",
+          "sayTrend": "Revenue over {size} years moved from {first}hundred million KRW → {last}hundred million KRW, a trend of {cagrText}. The gap versus market growth is used as the growth basis for the business case.",
+          "cagrText": "average annual {pct}",
+          "changeText": "change",
+          "short": "The revenue series spans fewer than two years, so trend commentary is unavailable."
+        },
+        "profitability": {
+          "name": "Profitability",
+          "sub": "Operating margin trend",
+          "say": "The latest operating margin is {pct}{delta}. It reflects cost management relative to revenue growth; compare it with industry leaders (10–12%).",
+          "missing": "Operating profit series is missing, so commentary is unavailable."
+        },
+        "solvency": {
+          "name": "Financial soundness",
+          "sub": "Debt ratio = total liabilities / total equity",
+          "say": "The debt ratio is currently {pct}. The observed D/E in the WACC reference is computed from this value (total liabilities/total equity), and a person confirms the target capital structure in the project WACC session.",
+          "missing": "Debt or equity series is missing, so commentary is unavailable."
+        },
+        "excessReturn": {
+          "name": "Return on excess capital",
+          "sub": "ROE = net income / total equity",
+          "say": "ROE is {pct}{delta}. Interpret it together with the debt ratio to check whether debt is distorting ROE.",
+          "missing": "Net income series is missing, so commentary is unavailable."
+        }
+      }
+    },
+    "synergyScore": {
+      "factor": {
+        "market_attractiveness": "Market attractiveness",
+        "industry_match": "Industry-capability overlap",
+        "financial_capacity": "Financial capacity",
+        "capability_coverage": "Required capability coverage",
+        "scope_match": "Opportunity-market match"
+      },
+      "note": {
+        "market": "{industry} growth {cagr} → normalized {value}/100",
+        "cagr_invalid": "Growth rate abnormal or non-positive — market attractiveness factor excluded",
+        "input_missing": "Excluded because input is missing",
+        "industry": "Matched {matched} of {related} S1 adjacent industries against profile exposure/strengths (compared exposure {exposure} and strengths {strengths})",
+        "financial": "{year} debt ratio {debt}, ROE {roe}, operating margin {margin}",
+        "capability": "Based on the required-capability register holding ratio: {value}/100",
+        "scope_match": "Opportunity scope ''{scope}'' ↔ direct match with S1 industry name",
+        "scope_no_match": "No direct match — lexical overlap score {value}/100"
+      },
+      "missing": {
+        "market_none": "No completed S1 market analysis (CAGR) — market attractiveness factor excluded",
+        "industry_none": "No S1 adjacent industries or profile industry exposure — industry match factor excluded",
+        "financial_none": "No DART financial ratios — financial capacity factor excluded",
+        "capability_none": "Required-capability register not entered — coverage factor excluded",
+        "scope_none": "Opportunity market_scope not recorded — scope match factor excluded",
+        "min_factors": "{usable} usable factor(s) — at least {min} required"
+      }
+    },
+    "brownfieldFinancialRubric": {
+      "field": {
+        "minYears": {
+          "label": "Minimum data years",
+          "unit": "years",
+          "hint": "Below this value, no automatic draft is generated"
+        },
+        "cagrPass": {
+          "label": "Pass CAGR",
+          "unit": "%",
+          "hint": "Suggested pass when the compound annual growth rate is at or above this value and the latest year does not decline"
+        },
+        "cagrPartial": {
+          "label": "Partial CAGR",
+          "unit": "%",
+          "hint": "Below this value, suggested fail"
+        },
+        "marginPass": {
+          "label": "Pass margin (latest year)",
+          "unit": "%",
+          "hint": "Suggested pass when every year is profitable and the latest margin is at or above this value"
+        },
+        "ratioPass": {
+          "label": "Pass debt ratio ceiling",
+          "unit": "%",
+          "hint": "Suggested pass when the latest debt ratio is at or below this value and the rise over the period is within tolerance"
+        },
+        "ratioPartial": {
+          "label": "Partial debt ratio ceiling",
+          "unit": "%",
+          "hint": "Above this value, suggested fail"
+        },
+        "maxRisePp": {
+          "label": "Allowed rise (period)",
+          "unit": "p.p.",
+          "hint": "Allowed rise in the debt ratio from the first year of the period to the latest year"
+        }
+      },
+      "verdict": {
+        "pass": "pass",
+        "partial": "partial",
+        "fail": "fail"
+      },
+      "reason": {
+        "noFacts": "No synced DART financial facts — sync them on the Financials tab.",
+        "revenueNoFacts": "No revenue facts.",
+        "revenueMinYears": "Revenue data spans {count} years — at least {min} years required",
+        "profitNoFacts": "No {label} facts.",
+        "profitMinYears": "{label} data spans {count} years — at least {min} years required",
+        "debtNoFacts": "Debt ratio cannot be computed — total liabilities and total equity facts are insufficient.",
+        "debtMinYears": "Debt ratio data spans {count} years — at least {min} years required"
+      },
+      "profitLabel": {
+        "operating": "Operating profit",
+        "net": "Net income"
+      },
+      "profitKind": {
+        "operating": "operating",
+        "net": "net"
+      },
+      "legBasis": {
+        "template": "{pointCount}-year trend — break year {breakPeriod}: {legs}. Breakpoint accepted (SSE reduction {sse}). Judged on the latest leg (pass ≥+{cagrPass}), {capClause}. Latest YoY {yoy}",
+        "leg": "{from}→{to} CAGR {cagr} ({direction})",
+        "legSeparator": ", ",
+        "unavailable": "not available",
+        "direction": {
+          "up": "up",
+          "down": "down",
+          "flat": "flat"
+        },
+        "capPartial": "capped at partial",
+        "capNone": "no cap applied"
+      },
+      "revenue": {
+        "basis": "{count}-year CAGR {cagr}(pass ≥+{pass}), latest YoY {yoy}",
+        "basisNonPositive": "Start revenue ≤ 0 makes CAGR uncomputable — judged on the trend ({first}hundred million KRW → {last}hundred million KRW)",
+        "metricRecent": "Latest revenue ({year})",
+        "metricValue": "{value}hundred million KRW",
+        "metricCagr": "{count}-year CAGR",
+        "metricLeg": "{from}→{to} CAGR",
+        "metricYoY": "Latest YoY"
+      },
+      "profit": {
+        "metricRecent": "Latest {label} ({year})",
+        "metricValue": "{value}hundred million KRW",
+        "metricBlacks": "Profitable years",
+        "metricBlacksValue": "{blacks}/{total} years",
+        "metricMargin": "Latest {kind} margin"
+      },
+      "debt": {
+        "metricRecent": "Latest debt ratio ({year})",
+        "metricPeriodChange": "Period change ({first}→)",
+        "unavailable": "not computable (equity ≤ 0)",
+        "insolvent": "capital impairment (total equity ≤ 0)",
+        "extraFormat": ", {extra}"
+      },
+      "note": {
+        "revenue": "DART automatic draft (editable) — {basis} → {verdict} suggested",
+        "profit": "DART automatic draft (editable) — profitable in {blacks}/{total} years, latest {kind} margin {margin}(pass ≥{pass}) → {verdict} suggested",
+        "debt": "DART automatic draft (editable) — latest debt ratio {latest}(pass ≤{pass}), rise over period {rise}(allowed ≤{allowed}){extra} → {verdict} suggested"
+      }
+    },
+    "greenfieldDdView": {
+      "site": {
+        "required": "required",
+        "notRequired": "not required",
+        "confirmed": "Confirmed — site {required}{by}",
+        "default": "Sub-track default — site {required} (no human confirmation)",
+        "unconfirmed": "Site: not confirmed yet — site-related steps ({steps}) are included until confirmed",
+        "byFormat": " ({who})",
+        "disclosureReconfirm": "Confirm again",
+        "disclosureDecide": "Decide whether a site is required",
+        "defaultNoteNeedle": "no default for site requirement"
+      },
+      "validate": {
+        "naReason": "Enter a reason for not applicable.",
+        "siteValue": "Choose whether a site is required.",
+        "siteRationale": "Enter the confirmation rationale.",
+        "migrationNote": "Enter a migration note."
+      },
+      "missing": {
+        "siteValue": "Site requirement selection",
+        "rationale": "Confirmation rationale"
+      },
+      "errors": {
+        "no_run": "This project has no analysis run record, so the site requirement cannot be recorded. Run an analysis first.",
+        "human_only": "The site requirement can be confirmed only when signed in with a human account.",
+        "role_required": "This action requires the analyst role or higher.",
+        "not_greenfield": "This can be recorded only for a greenfield-track project.",
+        "already_opted_in": "This project has already switched to the sub-track rules.",
+        "not_found": "No current effective site requirement confirmation exists — refresh the screen and try again.",
+        "write_rejected": "The record was rejected — check the rules, such as review by a person other than the confirmer. ({message})",
+        "invalid_request": "Check the input — {message}",
+        "unauthorized": "You do not have permission or your session has expired.",
+        "submit_failed": "Could not save the record."
+      },
+      "scope": {
+        "inside": "In scope",
+        "outside": "Out of scope",
+        "insideJudged": "In scope — judged {judged} / {total}",
+        "stepFallback": "Step {step}"
+      },
+      "code": {
+        "A": {
+          "label": "A Apply as written",
+          "hint": "Judged exactly as the source item."
+        },
+        "R": {
+          "label": "R Greenfield reading",
+          "hint": "Re-read and judge it for the greenfield plan."
+        },
+        "X": {
+          "label": "X Replaced",
+          "hint": "Another item is judged instead."
+        },
+        "N": {
+          "label": "N Not applicable (track rule)",
+          "hint": "Not judged on this track."
+        },
+        "siteRule": "Determined by the site requirement (C)",
+        "failClosed": "No approved overlay row exists, so it is judged as written"
+      },
+      "notCounted": "Reference-only tab. This project was created before 2026-10-01, so judgements on this tab do not count toward S9 completion or the gate verdict, while the judgements themselves are still recorded.",
+      "replaced": {
+        "judgedHelp": "Once the replacement item is judged, the original leaves the judgement set — until then it counts in this number.",
+        "pendingNote": "N Original items leave once the replacement is judged (pass or fail)"
+      },
+      "line": {
+        "judged": "Judged {judged} / {judgeable}"
+      },
+      "status": {
+        "pending": "Pending judgement",
+        "pass": "Met",
+        "fail": "Not met",
+        "na": "Not applicable",
+        "waived": "Waived"
+      },
+      "pointer": {
+        "inS9": "in S9",
+        "judged": "Judged: {status}{by}",
+        "byFormat": " ({who})",
+        "notJudged": "Not judged yet",
+        "template": "{checklist} {item} — {where} — {state}"
+      },
+      "planStatus": {
+        "recorded": "Recorded",
+        "not_recorded": "Not recorded",
+        "not_tracked": "Not tracked in the system"
+      },
+      "optIn": {
+        "before": "Before switch: judged {judged} / {judgeable}",
+        "after": "After switch: judged {judged} / {judgeable} ({excluded} excluded)",
+        "moved": "Judgements moved to 'judged under previous scope': {count} — not deleted",
+        "fails": "Judgements that stay unmet (fail): {count} — unmet until a person re-judges"
+      },
+      "announce": "{text}, mandatory unmet {mandatory}, excluded by track rule {excluded}",
+      "people": {
+        "heading": "Plan readiness — people and organization",
+        "tabLabel": "Workforce and Organization Plan"
+      }
+    },
+    "brownfieldDdView": {
+      "code": {
+        "A": {
+          "label": "A Apply as written",
+          "hint": "Judged exactly as the source item."
+        },
+        "R": {
+          "label": "R Read for this deal type",
+          "hint": "Re-read and judge it for this deal type."
+        },
+        "X": {
+          "label": "X Replaced",
+          "hint": "Another item is judged instead."
+        },
+        "N": {
+          "label": "N Not applicable (track rule)",
+          "hint": "Not judged for this deal type."
+        },
+        "failClosed": "No approved scope row exists, so it is judged as written",
+        "failClosedRule": "No approved scope row exists, so it is judged as written"
+      },
+      "line": {
+        "judged": "Judged {judged} / {judgeable}"
+      },
+      "announce": {
+        "template": "{text}, mandatory unmet {mandatory}, excluded by track rule {excluded}{extras}",
+        "extras": ", extra checklists {judged} / {judgeable}"
+      },
+      "excluded": {
+        "group": "{key} section ({count})"
+      },
+      "previous": {
+        "codeX": "X Replaced",
+        "codeN": "N Not applicable",
+        "template": "{code} · recorded judgement: {status}{who}",
+        "whoFormat": " ({who})"
+      },
+      "checklist": {
+        "chk-partnership-checklist": "Strategic partnership checklist",
+        "chk-deal-shape-presigning-checklist": "Deal-shape pre-signing check",
+        "chk-rbd-technology-checklist": "R&BD technology checklist",
+        "chk-entity-formation-checklist": "Entity formation preparation checklist",
+        "chk-ma-special-topics-checklist": "M&A special topics checklist",
+        "chk-brownfield-feasibility-checklist": "M&A six-validator checklist"
+      },
+      "optIn": {
+        "extrasPrefix": "Checklists additionally attached on switch: {list}",
+        "item": "{label}(judgeable {judgeable}, excluded {excluded})",
+        "extraNote": "Judgeable items in extra checklists are also counted in the screen's 'Judged X / Y'."
+      },
+      "errors": {
+        "human_only": "Switching the workspace scope can be done only when signed in with a human account.",
+        "role_required": "This action requires the analyst role or higher.",
+        "not_brownfield": "Only a brownfield-track project can switch.",
+        "no_scope_change": "This sub-track has no workspace scope change, so there is nothing to switch.",
+        "already_opted_in": "This project has already switched to the new workspace scope. Refresh the screen.",
+        "overlay_unavailable": "The workspace scope definition cannot be read, so it cannot be switched. Tell an administrator.",
+        "invalid_request": "Check the input — {message}",
+        "unauthorized": "You do not have permission or your session has expired.",
+        "submit_failed": "Could not save the record."
+      }
+    },
+    "reviewDisplay": {
+      "gate": {
+        "screening": "Screening",
+        "pre_fs": "Pre-FS",
+        "target_screening": "Target Screening",
+        "fs": "FS",
+        "dd": "DD",
+        "entity_ic": "Entity IC review",
+        "group_ic": "Group IC review",
+        "transition": "S12 transition"
+      },
+      "domain": {
+        "functional": "functional",
+        "technical": "technical",
+        "industry": "industry",
+        "region": "region"
+      },
+      "origin": {
+        "ai1": "AI 1st (deterministic checks)",
+        "ai2": "AI 2nd",
+        "ai2NotPerformed": "AI 2nd · not performed",
+        "domainSuffix": "{domain} domain",
+        "stageSuffix": "{who} · {stage} stage",
+        "join": " · ",
+        "citationAi1": "AI 1st"
+      },
+      "status": {
+        "performed": "AI 2nd review results were refreshed.",
+        "notPerformedWithReason": "AI 2nd review was not performed — {reason}",
+        "notPerformedEmpty": "AI 2nd review was not performed. See the reason in the \"AI 2nd\" line above."
+      },
+      "notPerformed": {
+        "structuralGaps": "AI 1st found structural gaps (incomplete or locked stages); nothing worth cross-domain review yet",
+        "noStageReached": "No stage of this gate has been reached yet; there is nothing to review cross-domain",
+        "llmNotConfigured": "LLM provider is not configured",
+        "monthlyCap": "monthly token cap reached (used {used} of {cap})",
+        "llmCallFailed": "LLM call failed",
+        "invalidOutput": "reviewer output was not valid after one retry",
+        "reviewerDomainUnresolved": "reviewer domain unresolved",
+        "noReviewerDefault": "no cross-domain reviewer: authors span {names} and the default reviewer domain ({defaultDomain}) is among them",
+        "noReviewerFallback": "no cross-domain reviewer: authors span {names} and no matrix or fallback reviewer outside those domains exists",
+        "fallbackCauseNoMatrix": "no matrix entry for artifact type ''{artifact}'' x author domain ''{domain}''",
+        "fallbackCauseSameDomain": "matrix reviewer ''{reviewer}'' is not cross-domain for authors in {domains} (counts as first stage only)",
+        "fallbackCauseUnknown": "no cross-domain reviewer could be selected from the matrix",
+        "fallbackLead": "{cause}; default cross-domain lead {lead} reviewed{specialist}.",
+        "fallbackSpecialist": ". Specialist {specialist} is same-domain (first stage only)",
+        "exemption": "{artifact}: no review domain by explicit matrix exemption; the artifact domain comes from the other authoring agents.",
+        "fallbackRouting": "Reviewer chosen by fallback routing, not by a cross-validation matrix entry",
+        "orchestratorExcluded": "Orchestrator agents excluded from the author-domain check",
+        "unspecified": "unspecified",
+        "ai2NotPerformed": "AI 2nd cross-domain review was not performed",
+        "authorDomainUnresolved": "Domain of some authoring agents could not be resolved",
+        "excludedFromCheck": "Excluded from the cross-domain check: {detail}."
+      },
+      "item": {
+        "stageComplete": {
+          "claim": "{stage} ({name}) stage completion criteria are met",
+          "reason": "Completion criteria were checked deterministically. This confirms only that the required records exist, not that their content is correct."
+        },
+        "substance": {
+          "claim": "Substance of {stage} artifacts: {name}",
+          "reason": "The existence of the artifact was checked deterministically. Whether the content is sufficient is the reviewer's judgement."
+        },
+        "notApplicable": {
+          "claim": "{stage} ({name}) stage does not apply to this track",
+          "reason": "Determined by the process definition (stages applicable to each track)."
+        },
+        "notEvaluated": {
+          "claim": "{stage} ({name}) stage was not evaluated",
+          "reason": "This item was closed by a recorded KILL decision."
+        },
+        "incomplete": {
+          "claim": "{stage} ({name}) stage is not complete yet",
+          "reason": "{blockers}.{missing}",
+          "missingClause": " Missing artifacts: {missing}."
+        },
+        "completionNotSatisfied": "Completion criteria are not met",
+        "locked": {
+          "claim": "{stage} ({name}) stage is locked behind an incomplete stage",
+          "reason": "Sequential entry criteria are not met, so this stage's artifacts were not checked."
+        },
+        "notReached": {
+          "claim": "{stage} ({name}) stage has not been reached yet",
+          "reason": "This item is still at an earlier stage, so this stage's artifacts were not checked."
+        },
+        "gateVerdict": {
+          "claim": "{gate} gate verdict (go / hold / kill)",
+          "reason": "Gate approval and investment decisions belong to people. This review shows only the evidence and gaps."
+        },
+        "acceptance": {
+          "claim": "Acceptance of {stage} artifact \"{artifact}\"",
+          "reason": "Gate approval and investment decisions belong to people. This review shows only the evidence and gaps."
+        },
+        "accuracy": {
+          "claim": "Accuracy, sourcing and internal consistency of artifact content",
+          "reason": "AI 1st checks structural completeness only. It does not read or verify the content of any record."
+        }
+      },
+      "tidy": {
+        "needLabel": "Needs work",
+        "missingLabel": "Missing artifacts",
+        "missingEn": "Missing artifacts",
+        "fallbackReason": "confirm the evidence"
+      },
+      "gateScan": {
+        "holdNeedle": "in progress HOLD",
+        "gateWord": "gate"
+      }
+    },
+    "labels": {
+      "unclassified": "Unclassified",
+      "empty": "—",
+      "notRecorded": "Not recorded",
+      "glossaryCategory": {
+        "business": "Business",
+        "financial": "Financial",
+        "legal": "Legal",
+        "technical": "Technical",
+        "unit": "Unit",
+        "industry": "Industry"
+      },
+      "messages": {
+        "llmNotConfigured": "The AI model is not connected, so this feature cannot run. Ask an administrator to configure the AI model, or enter the values manually.",
+        "adminRequired": "Administrator permission is required.",
+        "requestFailed": "The request could not be processed. Try again shortly.",
+        "failedToFetch": "Could not reach the server. Check your network and try again shortly."
+      },
+      "transitionSentence": "The latest S12 transition decision must be recorded as ''{value}''.",
+      "requirement": {
+        "internalJointOnly": "internal and joint projects only",
+        "gateKillDecision": "gate KILL decision",
+        "missingArtifacts": "missing artifacts list",
+        "fiveTerms": "five-term vocabulary",
+        "decisionAuthority": "the decision is made by a person (venture portfolio committee)",
+        "transitionLedger": "S12 transition decision ledger",
+        "fiveTermsRegex": "five-term vocabulary pattern",
+        "transitionLedgerRegex": "transition ledger pattern"
+      }
+    },
+    "marketSizing": {
+      "segment": {
+        "construction": "Construction",
+        "mining": "Mining",
+        "other": "Other (demolition/renovation)",
+        "primary_demand": "Primary demand (analyst-defined)",
+        "secondary_demand": "Secondary demand (analyst-defined)",
+        "other_demand": "Other demand"
+      },
+      "validation": {
+        "confirmed": "Confirmed",
+        "directional": "Directionally consistent",
+        "impossible": "Cannot be verified"
+      },
+      "steps": {
+        "step-1": {
+          "title": "Define the axis and proxy structure",
+          "short": "Axis definition"
+        },
+        "step-2": {
+          "title": "Baseline market sizing (multi-source cross-estimation)",
+          "short": "Baseline size"
+        },
+        "step-3": {
+          "title": "Region and segment allocation",
+          "short": "Allocation"
+        },
+        "step-4": {
+          "title": "Per-cell CAGRs and scenario bands",
+          "short": "CAGR & band"
+        },
+        "step-5": {
+          "title": "Growth-rate consistency check (bottom-up vs top-down)",
+          "short": "Consistency"
+        },
+        "step-6": {
+          "title": "Cross-validation against company filings",
+          "short": "Filing check"
+        },
+        "step-7": {
+          "title": "Known-limitations list",
+          "short": "Limitations"
+        },
+        "step-8": {
+          "title": "Assumption-registry registration",
+          "short": "Registration"
+        }
+      },
+      "axes": {
+        "region": {
+          "axis": "Region",
+          "values": "China / APAC-exCN / North America / Europe / MEA / LatAm & other (6)"
+        },
+        "segment": {
+          "axis": "Final-demand segment",
+          "values": "Construction / Mining / Other, demolition & renovation (3)"
+        },
+        "scenario": {
+          "axis": "Scenario",
+          "values": "Pessimistic / Base / Optimistic (3, CAGR band)"
+        }
+      },
+      "violation": {
+        "nonfiniteWeight": "Weight is not a finite number ({value})",
+        "weightSum": "Weight sum {sum} ≠ 100 (tolerance {tol})",
+        "nonfiniteMix": "Mix is not a finite number ({value})",
+        "mixSum": "{region} mix sum {sum} ≠ 100 (tolerance {tol})",
+        "nonfiniteBaseline": "Baseline cell is not a finite number ({value})",
+        "nonfiniteCagr": "CAGR is not a finite number ({value})",
+        "anchorInvalid": "Anchor is zero or less, or not a finite number ({value}) — cell-sum and share checks are impossible",
+        "cellSum": "Cell sum {sum} ≠ anchor {anchor} (tolerance {tol})",
+        "regionShare": "Cell-based share {share} ≠ stored weight {stored} (tolerance {tol})",
+        "axisRegionKey": "{table} contains a region key outside the axis: {region}",
+        "axisSegmentKey": "{table} contains a segment key outside the axis: {region}/{segment}",
+        "axisMissingCell": "Axis segment {segment} has no cell in {region} ({missing})"
+      },
+      "competitive": {
+        "share": "share {pct}%",
+        "analystInput": "analyst input",
+        "shareLabel": "share (%)"
+      }
+    },
+    "brownfieldUniverse": {
+      "resolution": {
+        "pinned": "Pinned version",
+        "industry_fk": "Industry-linked",
+        "name_fallback": "Name fallback"
+      },
+      "unset": {
+        "plain": "S1 market analysis: none",
+        "noScope": "S1 market analysis: none (market_scope not set)"
+      },
+      "stalePinFallback": "The pinned version is incomplete, so the latest industry-linked version replaced it — re-check after the pinned version completes",
+      "manifest": {
+        "template": "S1 market analysis ({parts})",
+        "gradeMissing": "not recorded",
+        "confidence": "confidence {grade}",
+        "anchor": "baseline size ${anchor}B",
+        "basis": "basis: {basis}",
+        "join": " · "
+      },
+      "structure": {
+        "overflow": "{count} more",
+        "segmentLine": "Segments: {items}",
+        "regionLine": "Region mix: {items}",
+        "position": "Value-chain position: {position}",
+        "positionMissing": "Value-chain position: not recorded",
+        "grade": "(chain grade {grade}, hops {hops})",
+        "adjacent": " — adjacent: {related}",
+        "qualSuffix": " (section confidence {grade})",
+        "opportunityLine": "Opportunity factors: {items}{suffix}",
+        "riskLine": "Risk factors: {items}{suffix}",
+        "join": " · ",
+        "qualitativeSection": "Qualitative analysis"
+      },
+      "stageFinancials": {
+        "gapLine": "Value-chain stage financials: no data — automatically filled once S1's value-chain stage financials analysis (value-chain-stage-financials, ADR-0066) produces them",
+        "line": "Stage financials: {metric}={value} ({period}, rev{revision})"
+      },
+      "capability": {
+        "held": {
+          "leading": "industry leading",
+          "average": "industry average",
+          "partial": "partially held",
+          "none": "not held",
+          "unknown": "unevaluated"
+        },
+        "necessity": {
+          "essential": "essential",
+          "partial_essential": "partially essential",
+          "optional": "optional",
+          "unknown": "undecided"
+        },
+        "requiredLevel": "required level {level}",
+        "heldPart": "held {status}",
+        "necessityPart": "necessity {status}{scope}",
+        "scopeFormat": " · {scope}",
+        "join": " · ",
+        "line": "{name} ({head}){note}",
+        "noteSuffix": " — {note}",
+        "overflow": "{count} more"
+      }
+    },
+    "regionPrior": {
+      "otherSource": "other source",
+      "split": {
+        "noSplit": "no split",
+        "missing": "missing {missing}",
+        "sum": "sum {sum}",
+        "unmapped": "source-label interpretation not recorded",
+        "regionTotal": "{region} region total={value}",
+        "ownTotal": "region sum {sum}$B ≠ own total {estimate}$B"
+      },
+      "candidate": {
+        "llmPrior": "LLM prior/recollection — no external grounding",
+        "noVerifiedExternal": "no verified external source URL/evidence",
+        "basis": "basis {basis}",
+        "basisUnknown": "unknown",
+        "period": "{year} vs anchor {anchor}",
+        "definitionGap": "definition gap {gap}"
+      },
+      "note": {
+        "priorSource": "{source}",
+        "adoptedSource": "adopted source",
+        "anchorSource": "anchor evidence",
+        "aboveSource": "the source above",
+        "priorCited": "quoted {weight} region split from anchor evidence {source} (deviation {deviation})",
+        "priorCitedNoDeviation": "quoted region split from anchor evidence — no deviation recorded",
+        "modelAdjusted": "versus {weight} region split from anchor evidence {source} {deviation} (model adjustment)",
+        "modelNoSourceSplit": "adopted source {source} has no region split for this region, so this is a model estimate without external benchmark",
+        "modelUnexplained": "versus {weight} region split from anchor evidence {source} {deviation} — no reason given",
+        "modelUnexplainedNoSplit": "departure from anchor-evidence region split — no reason given",
+        "ungrounded": "anchor evidence has no region split and there is no external benchmark — model estimate",
+        "legacyUniform": "even split {share} fallback artifact — not an adjustment (legacy version filled missing regions uniformly)",
+        "machinePrefix": "Machine output: weight {weight} — {basis}",
+        "conflict": " · multiple-source conflict — disagrees with {others}, adopted source {source} basis · awaiting human judgement",
+        "anchorAndBaseline": " · anchor ${anchor}B × weight×mix baseline cells (rounded to 3 decimals)",
+        "modelAndUnverified": " — {modelSentence} — before verification"
+      }
+    },
+    "dryRun": {
+      "check": {
+        "unknownPrompt": "Prompt ''{promptKey}'' is not in the catalog.",
+        "dynamicPrompt": "Prompt ''{promptKey}'' is a dynamic-agent prompt (agent declared at call time) and is not eligible for v1 dry run — there is no catalog agent to reassign against."
+      },
+      "create": {
+        "unknownAgent": "Agent key ''{agentKey}'' is not in the agents/ roster."
+      },
+      "errors": {
+        "notFound": "Dry-run session not found.",
+        "invalidPreference": "preference must be one of base, override, tie.",
+        "notExecutedPreference": "A preference cannot be recorded before a dry run has been executed.",
+        "notExecutedExport": "A session with no run history cannot be exported."
+      },
+      "suggest": {
+        "unavailable": "Proposal unavailable — the LLM is not configured or response validation failed ({reason}). No fake proposal is created as a deterministic fallback."
+      },
+      "markdown": {
+        "title": "# Dry-run proposal package (proposal-only)",
+        "proposalOnly": "> **Proposal only** — this document is not a gate decision. The only landing path is a repository PR through the Design Gate.",
+        "tableHeader": "| Item | Value |",
+        "tableSep": "|---|---|",
+        "rowSession": "| Session | `{value}` |",
+        "rowPromptKey": "| Prompt key | `{value}` |",
+        "rowActivity": "| Activity | {value} |",
+        "activityUnmapped": "(unmapped)",
+        "rowPurpose": "| Purpose | {value} |",
+        "rowBaseAgent": "| Base agent | `{value}` |",
+        "rowOverrideAgent": "| Override agent | {value} |",
+        "overrideUnchanged": "(unchanged)",
+        "rowCatalogVersion": "| Catalog version | {value} (spec {spec}) |",
+        "rowDiff": "| diff | +{added} / -{removed} lines |",
+        "rowPreference": "| Preference | {value} |",
+        "preferenceNote": " — {note}",
+        "preferenceUnjudged": "(not judged)",
+        "rowSessionCost": "| Session cost | {cost} ({llmCalls} llm / {runs} runs) |",
+        "costUnmeasured": "not measured",
+        "rowGenerated": "| Generated | {generatedAt} by {createdBy} |",
+        "sectionBase": "## Base system prompt (catalog source)",
+        "sectionOverride": "## Override system prompt (session override)",
+        "sectionTemplate": "## User template (session override or base)",
+        "sectionEvidence": "## Dry-run evidence",
+        "baseOutput": "### Base output ({source})",
+        "overrideOutput": "### Override output ({source})",
+        "noOutput": "(none)",
+        "ledgerRefs": "Run ledger references: base `{base}` / override `{override}` (llm_call_log, is_dry_run=1)",
+        "rowOutputLocale": "| Output locale | {value} |"
+      },
+      "routes": {
+        "sessionCreated": "Session created — nothing is applied to the SSOT; run it via /execute after separate confirmation (cost check).",
+        "executeNote": "Dry-run calls are recorded in the run ledger with the is_dry_run flag and excluded from operational dashboard totals by default.",
+        "exportNote": "The package is proposal-only — the only landing path is a repository PR through the Design Gate.",
+        "suggestNote": "A suggestion applies only to dry-run session overrides when accepted — repository changes go only through the proposal package path."
+      }
+    },
+    "llm": {
+      "notConfigured": "CO_NEWBIZ_LLM_PROVIDER is missing or set to none",
+      "misconfigured": "PROVIDER is set, but API_KEY or MODEL is missing"
+    },
+    "capabilityJudgementDraft": {
+      "unfilled": {
+        "resolutionInvalid": "Resolution value is not valid",
+        "resolutionNoBasis": "Resolution has no basis",
+        "expectedLevelNoBasis": "Expected level has no basis",
+        "costOutOfRange": "Cost is outside the allowed range",
+        "costNoBasis": "Cost estimate has no basis or assumption",
+        "monthsOutOfRange": "Period is outside the allowed range",
+        "monthsNoBasis": "Period estimate has no basis or assumption",
+        "categoryInvalid": "Category value is not valid (labor|opex|capex)",
+        "categoryNoBasis": "Category has no basis",
+        "gradeInvalid": "Attainability grade is not valid",
+        "gradeNoBasis": "Attainability grade has no basis",
+        "gradeNeedsRationale": "High and low grades require evidence, so left unjudged",
+        "fallback": "insufficient evidence"
+      },
+      "note": {
+        "countFormat": "{word} ({count})"
+      }
+    },
+    "llmJson": {
+      "failure": {
+        "truncated": "Response truncated",
+        "invalid_json": "Invalid JSON",
+        "empty": "Empty response",
+        "call_failed": "Call failed",
+        "timeout": "Timed out",
+        "llm_error": "Call failed"
+      }
     }
   },
   "errors": {
@@ -5220,7 +6023,16 @@
       "invalid_evidence_mode": "evidence_mode must be standard or lightweight.",
       "invalid_evidence_mode_reason": "evidence_mode_reason must be 500 characters or fewer and contain no control characters.",
       "lightweight_reason_required": "A lightweight re-run requires a non-empty evidence_mode_reason.",
-      "geography_mismatch": "This publisher adapter does not serve the analysis market geography."
+      "geography_mismatch": "This publisher adapter does not serve the analysis market geography.",
+      "goal_exists": "An active goal for the same metric already exists — supersede it with a new version.",
+      "goal_not_active": "This goal is already superseded or retired.",
+      "dynamic_prompt": "This prompt is a dynamic-agent prompt and cannot be dry-run.",
+      "unknown_prompt": "The prompt is not in the catalog.",
+      "unknown_agent": "The agent key is not in the roster.",
+      "invalid_preference": "preference must be one of base, override, tie.",
+      "not_executed": "A preference cannot be recorded before a dry run has been executed.",
+      "expired": "The dry-run session has expired.",
+      "no_override": "There is no override to run."
     },
     "notFound": {
       "title": "Page not found",

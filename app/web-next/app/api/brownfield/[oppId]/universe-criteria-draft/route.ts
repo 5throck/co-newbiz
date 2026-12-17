@@ -41,7 +41,7 @@ import {
   s1StructureLines,
   s1UnsetLabel,
   s3CapabilityLines,
-  STALE_PIN_FALLBACK_LINE,
+  stalePinFallbackLine,
   stageFinancialsLines,
   type StageFinancialRow,
 } from "../../../../../lib/brownfield-universe.ts";
@@ -103,28 +103,28 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
   if (s1.row) {
     // S1 identity + grade line, then the S1-declared structure blocks — every
     // line goes into the manifest AND the user message (§4.2).
-    const s1Line = s1ManifestLine(s1);
+    const s1Line = s1ManifestLine(s1, outputLocale);
     if (s1Line) manifest.push(s1Line);
     // QA condition 2 (DEC-20261111-05): a set-but-incomplete pin is discarded
     // and the resolution replaced it — say so in the manifest instead of
     // silently falling through (design §4.1 step 1). Inside this branch the
     // resolution is pinned/industry_fk/name_fallback; pinDiscarded is false
     // for "pinned" by construction, so this keys the fall-through exactly.
-    if (s1.pinDiscarded) manifest.push(STALE_PIN_FALLBACK_LINE);
-    manifest.push(...s1StructureLines(s1.row.payload));
+    if (s1.pinDiscarded) manifest.push(stalePinFallbackLine(outputLocale));
+    manifest.push(...s1StructureLines(s1.row.payload, outputLocale));
     // Value-chain stage financials (fact_industry, ADR-0066 plane) — 0 rows
     // emits the honest gap line naming the producing S1 activity (§4.3).
     stageFinancialRows = readStageFinancials(db, s1.row.industry_id);
-    manifest.push(...stageFinancialsLines(stageFinancialRows));
+    manifest.push(...stageFinancialsLines(stageFinancialRows, outputLocale));
   } else {
     // Honest unset — the gate-brief §9.4 labels; no anchor is quoted and the
     // draft may still run on S3 evidence alone.
-    manifest.push(s1UnsetLabel(db, oppId));
+    manifest.push(s1UnsetLabel(db, oppId, outputLocale));
   }
 
   let hasCapabilities = false;
   if (opp.capability_gap_json) {
-    const { lines, total } = s3CapabilityLines(opp.capability_gap_json);
+    const { lines, total } = s3CapabilityLines(opp.capability_gap_json, outputLocale);
     if (total > 0) {
       manifest.push(stageText(outputLocale, "s6", "universe.manifest.s3_capabilities"));
       manifest.push(...lines);

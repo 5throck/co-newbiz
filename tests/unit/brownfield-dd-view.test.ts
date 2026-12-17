@@ -274,7 +274,7 @@ describe("components (source reading)", () => {
     expect(stage).toContain("bfNeedsNaReason(data?.brownfield_scope");
   });
   test("brownfield keeps the shared tab labels (HR stays 인사 실사); no greenfield tab-label override is applied to it", () => {
-    expect(stage).toContain("tabLabel(data?.greenfield_scope, d)");
+    expect(stage).toContain("tabLabel(data?.greenfield_scope, d, locale)");
     expect(stage).not.toContain("tabLabel(data?.brownfield_scope");
   });
   test("brownfield wording avoids the greenfield-only terms", () => {

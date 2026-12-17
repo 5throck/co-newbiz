@@ -33,7 +33,7 @@ import {
   type WsDomainLike,
   scopeErrorText,
   siteFormMissing,
-  REPLACED_JUDGED_HELP,
+  replacedJudgedHelp,
 } from "../../lib/greenfield-dd-view.ts";
 
 export function GreenfieldScopePanel({
@@ -58,6 +58,7 @@ export function GreenfieldScopePanel({
   const tr = useTranslations();
   const t = useTranslations("stages.s9.greenfieldScope");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const uid = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,13 +99,13 @@ export function GreenfieldScopePanel({
   // The null sub-track keeps the legacy view; only an unknown-value warning would still need to show.
   if (!showSubTrackPanel(scope)) return null;
 
-  const site = siteControlState(scope, meUserId);
-  const siteProblem = validateSiteForm({ value, rationale });
-  const siteMissing = siteFormMissing({ value, rationale });
-  const line = countLocation(scope) === "panel" ? judgedLine(scope, domains) : null;
-  const outSteps = outOfScopeSteps(scope);
-  const people = named ? peoplePlanView(scope, domains) : null;
-  const { notes, warnings } = splitScopeWarnings(scope.warnings);
+  const site = siteControlState(scope, meUserId, locale);
+  const siteProblem = validateSiteForm({ value, rationale }, locale);
+  const siteMissing = siteFormMissing({ value, rationale }, locale);
+  const line = countLocation(scope) === "panel" ? judgedLine(scope, domains, locale) : null;
+  const outSteps = outOfScopeSteps(scope, locale);
+  const people = named ? peoplePlanView(scope, domains, locale) : null;
+  const { notes, warnings } = splitScopeWarnings(scope.warnings, locale);
   // One primary action per view: this panel has none (the tabs own it); the site confirmation is secondary.
 
   async function act(body: Record<string, unknown>, success: string): Promise<boolean> {
@@ -125,6 +126,7 @@ export function GreenfieldScopePanel({
           (e as { code?: string } | null)?.code,
           (e as { status?: number } | null)?.status,
           e instanceof Error ? e.message : "",
+          locale,
         ),
       );
     } finally {
@@ -247,7 +249,7 @@ export function GreenfieldScopePanel({
               data-testid="gf-site-disclosure"
             >
               <summary className="cursor-pointer" style={{ minHeight: "2.75rem" }}>
-                {siteDisclosureLabel(site.kind)}
+                {siteDisclosureLabel(site.kind, locale)}
               </summary>
               <form
                 aria-label={t(
@@ -358,14 +360,14 @@ export function GreenfieldScopePanel({
               {tc("countUnit")}
             </span>{" "}
             {/* INTERIM-WORDING */}
-            <span className="sr-only">{countAnnouncement(line)}</span>
+            <span className="sr-only">{countAnnouncement(line, locale)}</span>
           </span>
           {line.replacedCount > 0 && (
             <span
               className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
               data-testid="gf-replaced-help"
             >
-              {REPLACED_JUDGED_HELP}
+              {replacedJudgedHelp(locale)}
             </span>
           )}
           {line.extra && (
@@ -426,7 +428,7 @@ function WorkspaceOptInDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const locale = useLocale();
-  const problem = validateMigrationNote(note);
+  const problem = validateMigrationNote(note, locale);
   async function submit() {
     setTouched(true);
     if (problem || saving) return;
@@ -441,6 +443,7 @@ function WorkspaceOptInDialog({
           (e as { code?: string } | null)?.code,
           (e as { status?: number } | null)?.status,
           e instanceof Error ? e.message : "",
+          locale,
         ),
       );
     } finally {
@@ -468,7 +471,7 @@ function WorkspaceOptInDialog({
           {t("theFollowingIsAPreview")}
         </p>
         <ul className="sizing-note-list mb-3" data-testid="gf-optin-preview">
-          {optInPreviewLines(preview).map((l) => (
+          {optInPreviewLines(preview, locale).map((l) => (
             <li key={l}>{l}</li>
           ))}
         </ul>

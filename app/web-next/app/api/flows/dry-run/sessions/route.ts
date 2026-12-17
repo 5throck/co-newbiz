@@ -18,6 +18,7 @@ import {
   purgeExpiredDryRunSessions,
 } from "../../../../../lib/dry-run.ts";
 import { badRequest, ok, unprocessable } from "../../../../../lib/envelope.ts";
+import { catalogText } from "../../../../../lib/localization/prose.ts";
 import { route } from "../../../../../lib/route.ts";
 
 export const GET = route(async (request: Request) => {
@@ -102,6 +103,6 @@ export const POST = route(async (request: Request) => {
     now: new Date().toISOString(),
   });
   return ok({ session: r.session, estimate: r.estimate }, 201, {
-    note: "세션이 생성되었습니다 — SSOT에는 반영되지 않으며, 실행은 별도 확인(비용 확인) 후 /execute 로 수행합니다.",
+    note: catalogText(viewerLocale, "components.dryRun.routes.sessionCreated"),
   });
 });
