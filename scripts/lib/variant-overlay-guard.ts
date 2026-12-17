@@ -65,12 +65,7 @@ export type OverlayGuardAction = "proceed" | "refuse";
  *                           overlay authorization was passed.
  */
 export type OverlayGuardClassification =
-  | "absent"
-  | "exempt-output"
-  | "overlay-authorized"
-  | "corrupt"
-  | "terminal-status"
-  | "overlay-not-authorized";
+  "absent" | "exempt-output" | "overlay-authorized" | "corrupt" | "terminal-status" | "overlay-not-authorized";
 
 export type OverlayGuardVerdict =
   | { action: "proceed"; classification: "absent" | "exempt-output" | "overlay-authorized"; targetDir: string }

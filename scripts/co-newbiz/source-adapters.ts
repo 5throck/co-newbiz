@@ -790,8 +790,7 @@ export async function listKrxDailyRows(
 }
 
 export type KrxMasterResult =
-  | { ok: true; row: KrxStockMasterRow; basDd: string }
-  | { ok: false; reason: string; candidates?: string[] };
+  { ok: true; row: KrxStockMasterRow; basDd: string } | { ok: false; reason: string; candidates?: string[] };
 
 /**
  * Resolve a company's 단축코드 from the stock master (sto/stk_isu_base_info or

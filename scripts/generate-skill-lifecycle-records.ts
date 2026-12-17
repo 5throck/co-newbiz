@@ -179,8 +179,7 @@ export function parseOwnerMap(raw: string | null): OwnerMap {
 }
 
 export type OwnerResolution =
-  | { ok: true; owner: string; source: "frontmatter" | "map" }
-  | { ok: false; reason: string };
+  { ok: true; owner: string; source: "frontmatter" | "map" } | { ok: false; reason: string };
 
 /** D5: frontmatter owner, then explicit map ("<variant>/<skill>" then "*\/<skill>"), else failure. */
 export function resolveOwner(opts: {

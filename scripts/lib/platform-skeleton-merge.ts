@@ -275,8 +275,7 @@ export interface ExtractedSkeletonSection {
 }
 
 export type SkeletonSectionExtraction =
-  | { ok: true; section: ExtractedSkeletonSection }
-  | { ok: false; reason: "missing" | "in-zone" };
+  { ok: true; section: ExtractedSkeletonSection } | { ok: false; reason: "missing" | "in-zone" };
 
 /**
  * Extract a registered section from template lines by its exact heading line,

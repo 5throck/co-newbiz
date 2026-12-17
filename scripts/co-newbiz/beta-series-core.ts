@@ -149,11 +149,7 @@ export function monthRange(fromArg?: string, toArg?: string): string[] {
 }
 
 export type BetaSeriesErrorCode =
-  | "missing_api_key"
-  | "project_not_found"
-  | "no_company"
-  | "krx_source_missing"
-  | "zero_collected";
+  "missing_api_key" | "project_not_found" | "no_company" | "krx_source_missing" | "zero_collected";
 
 /** A flow-level failure. The CLI prints `<label>: <message>` and exits with `exitCode`; the web runner records the message. */
 export class BetaSeriesError extends Error {
