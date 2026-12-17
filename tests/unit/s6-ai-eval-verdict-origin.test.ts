@@ -3,6 +3,7 @@
  * candidate detail evaluation tab, single-candidate AI 평가 replacing the retired draft, removed route/field usage,
  * ko/en parity. Static-render pattern as s6-ai-eval-render.test.ts. */
 import { describe, expect, test } from "bun:test";
+import { renderIcuMessage } from "./helpers/icu-render.ts";
 import { existsSync, readFileSync } from "node:fs";
 
 // biome-ignore lint/suspicious/noExplicitAny: test reads untyped module namespaces and JSON catalogs
@@ -46,10 +47,12 @@ describe("B. promotion: warn with counts, never block", () => {
     }
   });
   test("the dialog text carries the warning, the per-category counts, a 항목 검토 link and a promote-anyway action", () => {
-    expect(ko.stages.s67.aiEval.promoteUnreviewed.replace("{n}", "4")).toBe(
+    expect(renderIcuMessage(ko.stages.s67.aiEval.promoteUnreviewed, "ko", { n: 4 })).toBe(
       "미검토 AI 판정 4건 포함 · 항목 검토 후 심사 종료를 권장합니다",
     );
-    expect(en.stages.s67.aiEval.promoteUnreviewed).toContain("{n} unreviewed AI verdicts");
+    expect(renderIcuMessage(en.stages.s67.aiEval.promoteUnreviewed, "en", { n: 4 })).toContain(
+      "4 unreviewed AI verdicts",
+    );
     const src = read("components/stages/brownfield/AiEvalPromote.tsx");
     expect(src).toContain('ta("promoteUnreviewed", { n: m.total })');
     expect(src).toContain('ta("unreviewedSplit", { fin: m.financial, tech: m.technical })');
@@ -126,7 +129,7 @@ describe("C. detail tab: review action, rule-only accept, single-candidate AI �
     expect(tab).not.toContain('"ai_draft" &&'); // the bulk filter never selects AI items
     expect(actions).toContain("/eval-state/accept-rule");
     expect(actions).toContain("{ category }");
-    expect(ko.stages.s67.aiEval.acceptAllRule.replace("{n}", "3")).toBe("자동 규칙 판정 3건 모두 확인");
+    expect(renderIcuMessage(ko.stages.s67.aiEval.acceptAllRule, "ko", { n: 3 })).toBe("자동 규칙 판정 3건 모두 확인");
     expect(en.stages.s67.aiEval.acceptAllRuleIntro).toContain("AI verdicts are not included");
   });
   test("unreviewed count in the tab header and per category", () => {

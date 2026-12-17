@@ -182,13 +182,13 @@ describe("agent_team minutes (deterministic fallback, S2 storage)", () => {
     });
     expect(res.status).toBe(200);
     const md = await res.text();
-    expect(md).toContain("Decision support. The gate decision is recorded only by a human in gate_decision.");
+    expect(md).toContain("결정 지원 자료입니다. 게이트 결정은 사람이 gate_decision에만 기록합니다.");
     expect(md).toContain("## 안건 쟁점 (의장 제안)");
     expect(md).toContain("## 쟁점별 논의");
     expect(md).toContain("## 보존된 이의 (dissent)");
     expect(md).toContain("## 제안 권고 (proposal, not a decision)");
     expect(md).toContain("## 부록 B — 입장 원문 (전문)");
-    expect(md).toContain("AI-drafted (chair minutes pass");
+    expect(md).toContain("AI 작성(위원장 회의록 패스");
     expect(md).toContain('id="pos-');
     // Section order: agenda < discussion < dissent < recommendation < appendix.
     const idx = (s: string) => md.indexOf(s);

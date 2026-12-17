@@ -854,7 +854,7 @@ describe("a real turn meeting stores minutes v2 and the md download carries the 
     // dissent and recommendation sections are still there (read from gate_evaluation)
     expect(md).toContain("## 보존된 이의 (dissent)");
     expect(md).toContain("## 제안 권고 (proposal, not a decision)");
-    expect(md).toContain("verify against appendix A");
+    expect(md).toContain("부록 A와 대조해 확인하세요");
   });
 
   test("the minutes route: ?format=json carries version 2 and the appendix; the default response is the markdown", async () => {

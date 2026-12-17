@@ -220,7 +220,7 @@ describe("buildPreFsCommitteeBrief (design §8.2, supplements A + C)", () => {
     // Advisory as evidence — both directions visible, the recommendation
     // labeled a proposal, never a decision.
     expect(md).toContain("## 트랙 어드바이저 판단 근거");
-    expect(md).toContain("· greenfield · weight");
+    expect(md).toContain("· greenfield · 가중치");
     expect(md).toContain("결정론 트랙 권고:");
     expect(md).toContain("(proposal, not a decision");
     // The §8.2 labeled proposal line wording.

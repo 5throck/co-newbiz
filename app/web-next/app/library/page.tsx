@@ -8,6 +8,8 @@ import { api } from "../../lib/api.ts";
 import { SectionToolbar } from "../../components/layout.tsx";
 import { ReviewBadgeChip } from "../../components/ReviewBadge.tsx";
 import type { ReviewStatus } from "../../lib/checklist-review-status.ts";
+import type { LibraryDocSummary } from "../../lib/library.ts";
+import { defaultLocale } from "../../i18n/config.ts";
 
 // 문서 허브 — 정책집·절차서·체크리스트·매뉴얼·참고문서·템플릿·디자인·DD 실사
 // 문서 전체를 저장소 원본에서 실시간으로 읽어 열람하는 단일 화면(ADR-0108).
@@ -37,7 +39,7 @@ interface DocSummary {
   version?: string;
   owner_agent?: string;
   item_count?: number;
-  lang: "en" | "ko";
+  lang: LibraryDocSummary["lang"];
 }
 
 interface DocContent {
@@ -139,7 +141,7 @@ function DocViewer({
               <h2 className="library-content-title">{detail.title}</h2>
               {counterpartDoc && (
                 <button type="button" className="library-tab" onClick={() => setSelectedId(counterpartDoc.id)}>
-                  {counterpartDoc.lang === "ko" ? t("viewInKorean") : t("viewInEnglish")}
+                  {counterpartDoc.lang === defaultLocale ? t("viewInKorean") : t("viewInEnglish")}
                 </button>
               )}
               <code className="library-doc-path">{detail.file}</code>
@@ -182,7 +184,7 @@ const CATEGORY_TABS: Array<{ category: Category; key: string }> = [
 
 // 언어 필터 — 기본값은 전체. 문서는 ko/en 페어 파일로 관리되고 언어가 섞인
 // 문서는 없으므로 필터는 ko/en만 좁혀 본다.
-type LangFilter = "ko" | "en" | "all";
+type LangFilter = LibraryDocSummary["lang"] | "all";
 const LANG_OPTIONS: Array<{ value: LangFilter; key: string }> = [
   { value: "all", key: "langAll" },
   { value: "ko", key: "langKo" },

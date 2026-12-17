@@ -399,7 +399,7 @@ describe("health banner and per-job chips (§4.2 banner, §6 SRE rules b+c)", ()
     expect(HEALTH).toMatch(/status-chip status-red/);
     expect(HEALTH.match(/aria-hidden="true"/g)?.length).toBeGreaterThanOrEqual(2);
     expect(koOf("admin.ops.chipOverdue")).toBe("예정보다 지연");
-    expect(koOf("admin.ops.chipConsecutiveFailures")).toBe("{n}회 연속 실패");
+    expect(koOf("admin.ops.chipConsecutiveFailures")).toBe("{n, plural, other {#}}회 연속 실패");
     // the list merges the chips by job_key from the health payload
     expect(PANEL).toMatch(/healthMap\.get\(j\.job_key\)/);
     expect(PANEL).toContain("<ScheduleJobHealthChips");

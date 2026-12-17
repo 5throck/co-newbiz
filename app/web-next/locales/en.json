@@ -253,7 +253,7 @@
       "healthBannerTitle": "The scheduler is not firing",
       "healthBannerBody": "Check the launchd registration. Verification steps:",
       "chipOverdue": "Overdue",
-      "chipConsecutiveFailures": "{n} consecutive failures",
+      "chipConsecutiveFailures": "{n, plural, one {# consecutive failure} other {# consecutive failures}}",
       "runsButton": "History",
       "runsButtonAria": "{p1} run history",
       "runsDialogAria": "{p1} run history",
@@ -748,7 +748,7 @@
         "minWritesProblem": "Enter a whole number, 0 or more.",
         "minWritesHint": "How many decisions a family needs before it counts as ready. Leave empty for 10."
       },
-      "summary": "Period {from} to {to} · {count} indicator(s) over the limit",
+      "summary": "Period {from} to {to} · {count, plural, one {# indicator} other {# indicators}} over the limit",
       "banner": {
         "title": "Some database changes are not applied yet",
         "body": "Indicators that need them show as pending below. Apply the changes, then reload."
@@ -794,7 +794,7 @@
         "priorGoShare": "Prior 4 weeks (decisions)",
         "g1Caption": "GO, HOLD and KILL decisions per gate",
         "g6Caption": "Would-block events per rule family, code and week",
-        "g6Unreviewed": "All {count} event(s) are shown as unreviewed: whether one is explained is decided by a reviewer in the weekly review and is not stored here.",
+        "g6Unreviewed": "{count, plural, one {# event is} other {All # events are}} shown as unreviewed: whether one is explained is decided by a reviewer in the weekly review and is not stored here.",
         "family": "Rule family",
         "code": "Code",
         "week": "Week of",
@@ -834,9 +834,9 @@
         },
         "reason": {
           "modeOff": "It is off, so no history builds up. Turn it on as record-only first.",
-          "wouldBlocks": "{count} would-be blocks in the last 14 days.",
-          "cleanDays": "{days} clean days ({need} needed).",
-          "decisions": "{count} decisions ({need} needed)."
+          "wouldBlocks": "{count, plural, one {# would-be block in the last 14 days.} other {# would-be blocks in the last 14 days.}}",
+          "cleanDays": "{days, plural, one {# clean day} other {# clean days}} ({need} needed).",
+          "decisions": "{count, plural, one {# decision} other {# decisions}} ({need} needed)."
         },
         "runbook": "Open the switch-over guide",
         "ownerNote": "The guide explains how and in what order. The owner changes the setting and restarts."
@@ -895,23 +895,23 @@
         },
         "text": {
           "reviewer_holders_low": "Assign the {role} role to at least 2 people.",
-          "wacc_provisional": "{count} projects at S8 or later still have a provisional discount rate (WACC). Confirm them.",
-          "na_unconfirmed_old": "Confirm {count} mandatory N/A answers (unconfirmed for over 14 days).",
-          "countersign_pending_old": "{count} decisions have waited over 5 business days for a second review (countersign).",
-          "countersign_slow": "The slowest 10% of countersigns take {days} business days.",
-          "conditions_old": "{count} conditions have been open for over 30 days.",
-          "group_ic_conditions_open": "{count} conditions are still open on projects whose group committee has already met.",
-          "waivers_old": "{count} waivers have been active for over 90 days. Renew or end them.",
-          "go_share_high": "The GO share at {gate} is very high at {pct}% ({total} decisions). Check that review is not a formality.",
+          "wacc_provisional": "{count, plural, one {# project at S8 or later still has a provisional discount rate (WACC). Confirm it.} other {# projects at S8 or later still have a provisional discount rate (WACC). Confirm them.}}",
+          "na_unconfirmed_old": "Confirm {count, plural, one {# mandatory N/A answer} other {# mandatory N/A answers}} (unconfirmed for over 14 days).",
+          "countersign_pending_old": "{count, plural, one {# decision has waited over 5 business days for a second review (countersign).} other {# decisions have waited over 5 business days for a second review (countersign).}}",
+          "countersign_slow": "The slowest 10% of countersigns take {days, plural, one {# business day} other {# business days}}.",
+          "conditions_old": "{count, plural, one {# condition has been open for over 30 days.} other {# conditions have been open for over 30 days.}}",
+          "group_ic_conditions_open": "{count, plural, one {# condition is still open on projects whose group committee has already met.} other {# conditions are still open on projects whose group committee has already met.}}",
+          "waivers_old": "{count, plural, one {# waiver has been active for over 90 days. Renew or end it.} other {# waivers have been active for over 90 days. Renew or end them.}}",
+          "go_share_high": "The GO share at {gate} is very high at {pct}% ({total, plural, one {# decision} other {# decisions}}). Check that review is not a formality.",
           "go_share_shift": "The GO share at {gate} moved {points} points from the prior 4 weeks. Find out why.",
-          "divergence_zero": "No decision differed from the AI recommendation in {total} decisions. Check that the recommendation is not simply followed.",
+          "divergence_zero": "No decision differed from the AI recommendation in {total, plural, one {# decision} other {# decisions}}. Check that the recommendation is not simply followed.",
           "divergence_high": "{pct}% of decisions differ from the AI recommendation. Review the recommendation quality.",
-          "divergence_reason_missing": "{count} GO decisions differ from the AI recommendation without a sufficient reason.",
-          "would_block_events": "{count} would-be blocks occurred where a reason for differing was needed but missing.",
+          "divergence_reason_missing": "{count, plural, one {# GO decision differs} other {# GO decisions differ}} from the AI recommendation without a sufficient reason.",
+          "would_block_events": "{count, plural, one {# would-be block occurred} other {# would-be blocks occurred}} where a reason for differing was needed but missing.",
           "rationale_rejections_high": "{rejections} of {total} acknowledgements were sent back for an insufficient reason.",
-          "ack_reason_reused": "The same acknowledgement wording was reused across more than 5 decisions ({count} wordings).",
+          "ack_reason_reused": "The same acknowledgement wording was reused across more than 5 decisions ({count, plural, one {# wording} other {# wordings}}).",
           "unassessed_high": "{pct}% of stop conditions at {gate} were not assessed at GO.",
-          "would_block_unexplained": "{count} would-be blocks are still unexplained. Decide their cause in the weekly review."
+          "would_block_unexplained": "{count, plural, one {# would-be block is still unexplained. Decide its cause in the weekly review.} other {# would-be blocks are still unexplained. Decide their cause in the weekly review.}}"
         }
       },
       "group": {
@@ -931,7 +931,7 @@
       "emptyGroup": "{count} with no data",
       "emptyGroupHint": "Indicators with nothing to show in this period.",
       "noData": "No data in this period",
-      "kpiCount": "{count} indicators",
+      "kpiCount": "{count, plural, one {# indicator} other {# indicators}}",
       "reasonsFallback": "Original (English)",
       "reconfirm": {
         "title": "Open a re-confirmation requirement",
@@ -1233,7 +1233,7 @@
     "list": {
       "searchPlaceholder": "Search",
       "noMatch": "No results match your search.",
-      "totalCount": "{total} items",
+      "totalCount": "{total, plural, one {# item} other {# items}}",
       "pageStatus": "Page {page} of {pages}",
       "prev": "Previous",
       "next": "Next",
@@ -1347,10 +1347,10 @@
       "stopButtonAria": "Stop app ‘{p1}’",
       "stopConfirmBody": "Every user's connection is revoked immediately and the app is refused authentication and reconnection. Starting it again does not restore existing connections.",
       "stopConfirmTitle": "Stop ‘{p1}’?",
-      "stoppedToast": "Stopped ‘{p1}’. {p2} connection(s) revoked.",
+      "stoppedToast": "Stopped ‘{p1}’. {p2, plural, one {# connection} other {# connections}} revoked.",
       "tableCaption": "Registered external apps",
       "unverifiedChip": "Unverified app",
-      "userCount": "{p1} user(s)",
+      "userCount": "{p1, plural, one {# user} other {# users}}",
       "verifiedChip": "Verified app"
     },
     "sourceDomains": {
@@ -1521,19 +1521,19 @@
       "conveningProgress": "Deliberation in progress... it will appear here automatically when done.",
       "conveningTimeout": "Deliberation did not finish within 10 minutes — check the session history.",
       "progress": {
-        "detailCount": "({count} statements)",
+        "detailCount": "({count, plural, one {# statement} other {# statements}})",
         "detailFull": "(round {round}/{roundCount}, statement {count}/{budget})",
         "elapsedMinutes": "{minutes}m {seconds}s elapsed",
         "elapsedSeconds": "{seconds}s elapsed",
         "failedCode": "Error code {code}",
-        "failedKept": "The {count} statements finished so far are kept below.",
+        "failedKept": "The {count, plural, one {# statement finished so far is kept below.} other {# statements finished so far are kept below.}}",
         "failedPlace": "Stopped at — {place}",
         "failedRound": "Round {round}",
         "failedTitle": "The meeting stopped partway",
         "liveLabel": "Meeting progress",
         "positionConfidence": "Confidence {value}",
         "positionsEmpty": "No statements finished yet.",
-        "positionsTitle": "{count} finished statements (select to expand)",
+        "positionsTitle": "{count, plural, one {# finished statement} other {# finished statements}} (select to expand)",
         "roundGroup": "Round {round} · {finished}/{total} statements",
         "roundGroupCount": "Round {round} · {finished} statements",
         "state": {
@@ -1605,7 +1605,7 @@
           "floor_not_open": "It is not a human member's turn right now."
         },
         "failed": {
-          "kept": "The {count} statements finished so far are in the meeting window.",
+          "kept": "The {count, plural, one {# statement finished so far is in the meeting window.} other {# statements finished so far are in the meeting window.}}",
           "place": "Issue {issue}/{count}, turn {seq}",
           "placeIssue": "Issue {issue}/{count}",
           "retry": "Restart from the stopped issue",
@@ -1614,7 +1614,7 @@
           "runnerLost": "The meeting process was interrupted (the server was probably restarted). You can resume from the stopped issue."
         },
         "human": "Human member",
-        "interrupted": "{count} statements from an interrupted sitting (left out of the flow)",
+        "interrupted": "{count, plural, one {# statement from an interrupted sitting (left out of the flow)} other {# statements from an interrupted sitting (left out of the flow)}}",
         "issueHeading": "Issue {index}. {title}",
         "issueHeadingNoTitle": "Issue {index}",
         "issueLine": "Issue {index}/{count}: {title}",
@@ -1675,7 +1675,7 @@
           "consensus": "The chair is gathering consensus on issue {index}…",
           "detail": "(issue {issue}/{count}, turn {turns}/{budget})"
         },
-        "transcriptTitle": "Discussion record, {count} statements",
+        "transcriptTitle": "Discussion record, {count, plural, one {# statement} other {# statements}}",
         "turnError": "The statement could not be read twice, so the turn was passed",
         "vetoDissent": "Veto dissent",
         "votes": "Accept {accept} · Reserve {reserve} · Abstain {abstain}",
@@ -1717,7 +1717,7 @@
       "minutesV2": {
         "notice": "AI committee meeting record — not a human meeting; the decision belongs to a person.",
         "heldAt": "Held: {at}",
-        "sittings": "Held in {count} sittings",
+        "sittings": "Held in {count, plural, one {# sitting} other {# sittings}}",
         "repairedBadge": "Some quotes auto-repaired ({count})",
         "fallbackBadge": "Some issues lack the chair's selection",
         "attendees": "Attendees",
@@ -1762,7 +1762,7 @@
       "downloadMd": "Download (.md)",
       "draft": "Draft",
       "fallbackDraft": "Deterministic fallback (no LLM)",
-      "degradedResolutions": "{count} conclusions auto-filled",
+      "degradedResolutions": "{count, plural, one {# conclusion auto-filled} other {# conclusions auto-filled}}",
       "loadFailed": "Failed to load the minutes.",
       "loading": "Loading minutes…",
       "noAgenda": "No agenda issues",
@@ -1771,7 +1771,7 @@
       "none": "None recorded",
       "notAvailable": "Not available (session predates structured minutes) — see the verbatim per-seat positions.",
       "openQuestions": "Open questions",
-      "openQuestionsBadge": "{count} open questions",
+      "openQuestionsBadge": "{count, plural, one {# open question} other {# open questions}}",
       "proposalNote": "A proposal, not a decision — the gate decision is recorded only by a human in gate_decision.",
       "proposedRecommendation": "Proposed recommendation",
       "resolution": "Resolution",
@@ -1792,8 +1792,8 @@
     "confirmEstablishmentType": "Confirm establishment type",
     "confirmExecutionBaseline": "Confirm execution baseline",
     "copy": "Copy",
-    "countSuffixParen": "item(s))",
-    "countUnit": "item(s)",
+    "countSuffixParen": " total)",
+    "countUnit": " total",
     "creating": "Creating...",
     "criteria": "Criteria",
     "cumulativeDiscountedCf": "Cumulative discounted cash flow",
@@ -1926,7 +1926,7 @@
     "opex": "Operating cost",
     "overview": "Overview",
     "passwordChange": "Change password",
-    "peopleUnit": "person(s)",
+    "peopleUnit": " headcount",
     "perspective": "Perspective",
     "proofColon": "Evidence:",
     "proposal": "Proposal",
@@ -1983,7 +1983,7 @@
     "target": "Target",
     "tenure": "Tenure",
     "timestamp": "Timestamp",
-    "timesUnit": "time(s)",
+    "timesUnit": " total",
     "total": "Total",
     "track": {
       "brownfield": "Brownfield",
@@ -2271,7 +2271,7 @@
     },
     "capabilityJudgement": {
       "dialog": {
-        "aiDraftedTheP1CellsP2ReviewEditThenApply": "AI-drafted the {p1} cell(s){p2} — review, edit, then apply.",
+        "aiDraftedTheP1CellsP2ReviewEditThenApply": "AI-drafted the {p1, plural, one {# cell} other {# cells}}{p2} — review, edit, then apply.",
         "aiEstimate": "AI estimate",
         "aiEvidence": "AI evidence:",
         "aiProposalForThisCapability": "AI proposal for this capability",
@@ -2343,9 +2343,9 @@
         "noCellsWereFilledNo": "No cells were filled (no empty cells to fill, or evidence lacking).",
         "noRowsInTheS3": "No rows in the S3 required-capability register. Sort out required capabilities in S3 first.",
         "noRowsToProposeFor": "No rows to propose for — every row already has a resolution method, expected level, and attainability.",
-        "p1CellsAcrossP2Row": "AI-drafted {p1} cells across {p2} row(s).",
-        "p1ItemS": " ({p1} item(s))",
-        "p1MoreRowSExceed": "{p1} more row(s) exceed the {p2}-row batch limit; they will be handled in the next proposal run.",
+        "p1CellsAcrossP2Row": "AI-drafted {p1, plural, one {# cell} other {# cells}} across {p2, plural, one {# row} other {# rows}}.",
+        "p1ItemS": " ({p1, plural, one {# item} other {# items}})",
+        "p1MoreRowSExceed": "{p1, plural, one {# row} other {# rows}} over the {p2}-row batch limit will be handled in the next proposal run.",
         "saveDraft": "Save draft",
         "theAiDraftsTheEmpty": "The AI drafts the empty cells (resolution method, expected level, cost, duration, attainability, evidence) in rows needing judgement — proposals only; a person saves and confirms. No external web search is used."
       },
@@ -2529,8 +2529,8 @@
         "incomplete": "Incomplete",
         "incomplete2": "Incomplete",
         "incompleteArtifactsRequiredForHold": "Incomplete artifacts (required for HOLD — comma or newline separated)",
-        "itemS": "item(s) — append-only)",
-        "itemSPerCommittee": "item(s) — append-only, per committee)",
+        "itemS": " in total — append-only)",
+        "itemSPerCommittee": " in total — append-only, per committee)",
         "learningCaptureRequiredForKill": "Learning capture * (required for KILL — lessons from this stop)",
         "llmProposalP1": "LLM proposal{p1}",
         "missing": "(missing:",
@@ -2664,7 +2664,7 @@
         "industryExposure": "Industry exposure",
         "industryExposureS1MatrixLinkage": "Industry exposure × S1 matrix linkage",
         "industryExposureS1MatrixLinkage2": "Industry exposure × S1 matrix linkage",
-        "itemSConfirmedCannotConfirm": "item(s) — confirmed / cannot confirm / needs judgement)",
+        "itemSConfirmedCannotConfirm": " in total — confirmed / cannot confirm / needs judgement)",
         "judgementNeeded": "Judgement needed",
         "linksTheIndustryExposureItems": "Links the industry exposure items to the S1 market analysis matrix — with a completed market analysis, anchor, CAGR, and external outlook gaps connect with actual values.",
         "marketAnalysisReport": "Market analysis report",
@@ -2723,7 +2723,7 @@
         "filingResearchOriginalComparisonJudgement": "Filing/research original comparison judgement (at proposal time)",
         "fillFromThisCompany": "Fill from this company",
         "id": "ID",
-        "itemSDecideWhetherTo": "item(s) — decide whether to accept in the AI recommendation above.",
+        "itemSDecideWhetherTo": " in total — decide whether to accept in the AI recommendation above.",
         "manualEntry": "Manual entry",
         "noComparisonResults": "No comparison results.",
         "noCompetitivePositioningDataGenerated": "No competitive positioning data — generated on re-analysis.",
@@ -2771,7 +2771,7 @@
         "noSources": "No analyst-provided sources.",
         "onePerLine": "(one per line)",
         "regenerateTheProfileFromThese": "Regenerate the profile from these sources",
-        "saveAsNewVersionP1": "Save as new version ({p1} item(s))",
+        "saveAsNewVersionP1": "Save as new version ({p1, plural, one {# item} other {# items}})",
         "saveChanges": "Save changes",
         "sources": "Analyst-provided sources",
         "sources2": "Analyst-provided sources",
@@ -3075,7 +3075,7 @@
         "thresholdPrefix": "Thresholds —",
         "addItemAria": "Add {p1} item",
         "addItemPlaceholder": "+ Add item",
-        "pendingChanges": "{p1} unsaved change(s) — scores refresh after saving",
+        "pendingChanges": "{p1, plural, one {# unsaved change} other {# unsaved changes}} — scores refresh after saving",
         "discardChanges": "Discard changes",
         "savingEllipsis": "Saving…",
         "saveCategoryButton": "Save {p1}",
@@ -3307,7 +3307,7 @@
       "storedSnapshot": "Stored gate state",
       "noAcks": "No acknowledgements were recorded.",
       "rawSnapshot": "Full stored state",
-      "ackNotReached": "{count} stop condition(s) you tried to acknowledge are not evaluated at this gate yet. Your view was out of date, so the latest state was reloaded. Review the acknowledgement list again and record.",
+      "ackNotReached": "{count, plural, one {# stop condition you tried to acknowledge is} other {# stop conditions you tried to acknowledge are}} not evaluated at this gate yet. Your view was out of date, so the latest state was reloaded. Review the acknowledgement list again and record.",
       "killNotReached": "{count} not reached yet",
       "partialInput": "Partial input",
       "partialInputHint": "The input may still be partial, so this could be a false positive. The triggered result stays as it is.",
@@ -3471,7 +3471,7 @@
         "needEvidence": "An evidence reference is required for closing conditions.",
         "readOnly": "Clearing and withdrawing need a reviewer grant; the server checks it.",
         "actionLabel": "{action}: {text}",
-        "openBlocks": "{count} open condition(s) keep this step from being done."
+        "openBlocks": "{count, plural, one {# open condition keeps} other {# open conditions keep}} this step from being done."
       },
       "overrides": {
         "heading": "Stop-condition exceptions",
@@ -3619,7 +3619,7 @@
         "unknown": "Unknown"
       },
       "confidence": {
-        "lowering": "Confidence lowered {count} item(s)"
+        "lowering": "Confidence lowered {count, plural, one {# item} other {# items}}"
       },
       "anchorUnitUndeclared": "(anchor unit undeclared)",
       "baseStepRegion": "Region weight",
@@ -3644,8 +3644,8 @@
       "previewFailed": "The preview could not be built.",
       "applyFailed": "The remap could not be applied.",
       "failedWithCode": "The request was rejected ({p1}).",
-      "appliedP1P2": "Moved {p1} stored reference(s) — {p2} opportunity(ies).",
-      "summaryP1P2P3P4": "{p1} reference(s) to move · {p2} opportunity(ies) affected · {p3} code(s) already on the new axis and untouched · old axis v{p4}",
+      "appliedP1P2": "Moved {p1, plural, one {# stored reference} other {# stored references}} — {p2, plural, one {# opportunity} other {# opportunities}}.",
+      "summaryP1P2P3P4": "{p1, plural, one {# reference} other {# references}} to move · {p2, plural, one {# opportunity} other {# opportunities}} affected · {p3, plural, one {# code} other {# codes}} already on the new axis and untouched · old axis v{p4}",
       "columnOpportunity": "Opportunity",
       "columnField": "Stored in",
       "columnFrom": "Old code",
@@ -3857,7 +3857,7 @@
       "ariaLabel": "Known-target guidance"
     },
     "learningCorpusPanel": {
-      "count": "{total} past learnings",
+      "count": "{total, plural, one {# past learning} other {# past learnings}}",
       "body": "Learnings captured from kill decisions — base-rate reference ({breakdown})",
       "privateName": "(project private)",
       "unclassified": "Unclassified",
@@ -3936,7 +3936,7 @@
       },
       "history": {
         "summary": "Committee convening history",
-        "count": "{count} item(s) — expand to see the convening records and deliberation results"
+        "count": "{count, plural, one {# item} other {# items}} — expand to see the convening records and deliberation results"
       },
       "result": {
         "title": "Deliberation result —",
@@ -4000,7 +4000,7 @@
       "confirm": {
         "title": "Promote this opportunity to a project?",
         "body": "The charter is built automatically from the S1–S7 artifacts, and the person who promotes becomes the project lead{members}. After promotion the opportunity carrier closes at {stage}.",
-        "members": " ({count} additional team member(s) assigned together)",
+        "members": " ({count, plural, one {# additional team member} other {# additional team members}} assigned together)",
         "label": "Promote"
       },
       "state": {
@@ -4628,7 +4628,7 @@
         "statusChange": "Status changed",
         "statusChangeTo": "Status changed → {status}"
       },
-      "reopenWarning": "Establishment execution step(s) {steps} were reopened after investment committee approval ({count} event(s)). The approval record does not change automatically, so confirm whether the reopen affects the approval basis and record a new decision if needed."
+      "reopenWarning": "Establishment execution steps {steps} reopened after investment committee approval ({count, plural, one {# event} other {# events}}). The approval record does not change automatically, so confirm whether the reopen affects the approval basis and record a new decision if needed."
     },
     "capabilityGap": {
       "grade": {
@@ -4671,7 +4671,7 @@
       },
       "coverage": {
         "note": "{evaluated} of {total} required capabilities judged — held rate {coverage}, essential coverage {essential}",
-        "none": "All {total} required capabilities are unjudged — coverage factor not applied"
+        "none": "All {total, plural, one {# required capability is} other {# required capabilities are}} unjudged — coverage factor not applied"
       },
       "caution": {
         "unevaluated": "Unjudged",
@@ -4789,10 +4789,10 @@
         "unifiedName": "{name} (capability closing)",
         "unifiedNote": "Linked from S5 judgement · resolution {resolution} · duration {months}",
         "monthsNotEntered": "Not entered",
-        "reflectionSummary": "{reflected} item(s) reflected, reflected total {reflectedTotal} — overall investment total {grandTotal}",
-        "unifiedFooter": "{count} item(s) · total {total}{suffix}",
-        "unifiedFooterSuffix": " ({excluded} item(s) needing confirmation excluded from total — select category, period and unit to include)",
-        "monthsSuffix": "{months} months"
+        "reflectionSummary": "{reflected, plural, one {# item} other {# items}} reflected, reflected total {reflectedTotal} — overall investment total {grandTotal}",
+        "unifiedFooter": "{count, plural, one {# item} other {# items}} · total {total}{suffix}",
+        "unifiedFooterSuffix": " ({excluded, plural, one {# item} other {# items}} needing confirmation excluded from total — select category, period and unit to include)",
+        "monthsSuffix": "{months, plural, one {# month} other {# months}}"
       }
     },
     "greenfieldExecution": {
@@ -4853,7 +4853,7 @@
       },
       "summary": {
         "revenue": {
-          "labelSplit": "Revenue CAGR by leg ({count} legs)",
+          "labelSplit": "Revenue CAGR by leg ({count, plural, one {# leg} other {# legs}})",
           "labelYears": "Revenue {years}-year CAGR",
           "label": "Revenue CAGR",
           "trendSplit": "{arrow} Latest leg {from}→{to} {cagr}",
@@ -4950,7 +4950,7 @@
         "financial_none": "No DART financial ratios — financial capacity factor excluded",
         "capability_none": "Required-capability register not entered — coverage factor excluded",
         "scope_none": "Opportunity market_scope not recorded — scope match factor excluded",
-        "min_factors": "{usable} usable factor(s) — at least {min} required"
+        "min_factors": "{usable, plural, one {# usable factor} other {# usable factors}} — at least {min} required"
       }
     },
     "brownfieldFinancialRubric": {
@@ -4999,11 +4999,11 @@
       "reason": {
         "noFacts": "No synced DART financial facts — sync them on the Financials tab.",
         "revenueNoFacts": "No revenue facts.",
-        "revenueMinYears": "Revenue data spans {count} years — at least {min} years required",
+        "revenueMinYears": "Revenue data spans {count, plural, one {# year} other {# years}} — at least {min} years required",
         "profitNoFacts": "No {label} facts.",
-        "profitMinYears": "{label} data spans {count} years — at least {min} years required",
+        "profitMinYears": "{label} data spans {count, plural, one {# year} other {# years}} — at least {min} years required",
         "debtNoFacts": "Debt ratio cannot be computed — total liabilities and total equity facts are insufficient.",
-        "debtMinYears": "Debt ratio data spans {count} years — at least {min} years required"
+        "debtMinYears": "Debt ratio data spans {count, plural, one {# year} other {# years}} — at least {min} years required"
       },
       "profitLabel": {
         "operating": "Operating profit",
@@ -5039,7 +5039,7 @@
         "metricRecent": "Latest {label} ({year})",
         "metricValue": "{value}hundred million KRW",
         "metricBlacks": "Profitable years",
-        "metricBlacksValue": "{blacks}/{total} years",
+        "metricBlacksValue": "{blacks}/{total, plural, one {# year} other {# years}}",
         "metricMargin": "Latest {kind} margin"
       },
       "debt": {
@@ -5051,7 +5051,7 @@
       },
       "note": {
         "revenue": "DART automatic draft (editable) — {basis} → {verdict} suggested",
-        "profit": "DART automatic draft (editable) — profitable in {blacks}/{total} years, latest {kind} margin {margin}(pass ≥{pass}) → {verdict} suggested",
+        "profit": "DART automatic draft (editable) — profitable in {blacks}/{total, plural, one {# year} other {# years}}, latest {kind} margin {margin}(pass ≥{pass}) → {verdict} suggested",
         "debt": "DART automatic draft (editable) — latest debt ratio {latest}(pass ≤{pass}), rise over period {rise}(allowed ≤{allowed}){extra} → {verdict} suggested"
       }
     },
@@ -5660,12 +5660,12 @@
       },
       "note": {
         "t1Empty": "The S3 required-capability register is empty.",
-        "stale": " ({n} items with Capability Judgement Stale)",
+        "stale": " ({n, plural, one {# item} other {# items}} with Capability Judgement Stale)",
         "t1Low": "Low attainability: {low}{staleNote}",
         "t1AllConfirmed": "All {total} confirmed by a person",
         "t1Confirmed": "Confirmed by a person: {confirmed}/{total}{staleNote}",
         "t1S9": "S9 required-capability verification {judged}/{total} · resolved {resolved} · partially resolved {partial} · unresolved {unresolved}",
-        "rollupComplete": "S9 checklist roll-up ({status}) — {total} constituent items{failedNote}",
+        "rollupComplete": "S9 checklist roll-up ({status}) — {total, plural, one {# constituent item} other {# constituent items}}{failedNote}",
         "rollupFailedSuffix": " · {failed} not met",
         "rollupPartial": "Constituent items judged: {judged}/{total}{failedNote} — judge the rest in the matching S9 DD tab.",
         "noConstituents": "Judged through S9 DD/verification checklist items — this track has no constituent items.",
@@ -5750,7 +5750,7 @@
         "syncFailed": "Sync failed{detail}"
       },
       "success": {
-        "years": " ({years} years)",
+        "years": " ({years, plural, one {# year} other {# years}})",
         "unchanged": "Sync complete — 0 new · {unchanged} unchanged{years}. DART values match stored values, so the last sync date is unchanged.",
         "inserted": "Sync complete — {inserted} new · {unchanged} unchanged{years}"
       },
@@ -5914,7 +5914,7 @@
         "rateLimit": "DART rate limit exceeded — retries after backoff failed.",
         "parseFailed": "DART response parse failed",
         "searchNoResults": "No DART search results (status {status})",
-        "fallbackNotValidated": "None of {n} fallback candidates passed validation",
+        "fallbackNotValidated": "None of {n, plural, one {# fallback candidate} other {# fallback candidates}} passed validation",
         "integrityNote": "{year}: total assets ≠ total liabilities + total equity (over ±1%) — lowered confidence for that year",
         "yearMissing": "DART CFS {cfs}/BFS {bfs} — {year} business report not filed or code error",
         "disclosureSearch": "Disclosure search failed",
@@ -5922,7 +5922,7 @@
         "shareholderFetch": "Shareholder lookup failed",
         "shareholderUnconfigured": "DART not configured",
         "shareholderNone": "No major shareholder report — no ownership issue (5% rule)",
-        "shareholderSummary": "Top major shareholder {holder} {ratio} — {count} reports",
+        "shareholderSummary": "Top major shareholder {holder} {ratio} — {count, plural, one {# report} other {# reports}}",
         "shareholderLookupFailed": "Lookup failed",
         "notZip": "The document is not a ZIP (HWP binary etc.) — OCR fallback needed",
         "xmlExtract": "XML text extraction failed",
@@ -6143,7 +6143,7 @@
       }
     },
     "routeTexts": {
-      "screeningConfirmed": "Screening decision completed — {count} items",
+      "screeningConfirmed": "Screening decision completed — {count, plural, one {# item} other {# items}}",
       "discoverySourceNote": "Discovery source updated — manual entry",
       "profileReanalysisTitle": "Company AI profile re-analysis — {company}",
       "profileReanalysisDetail": "On completion it is saved as a company profile version (company_profile_version, append-only) — reference it in the candidate detail SWOT and Sources tabs.",
@@ -6880,7 +6880,7 @@
         "failedToRecordTheExternal": "Failed to record the external reference",
         "gapTrendAcrossVersions": "Gap trend across versions (",
         "gapTrendAcrossVersions2": "Gap trend across versions",
-        "itemSAnalysisOfThe": "item(s) — root-cause analysis of the gap",
+        "itemSAnalysisOfThe": " in total — root-cause analysis of the gap",
         "n085RemainingGap": "% × 0.85, remaining gap",
         "noExternalReferencesRecordedRecording": "No external references recorded — recording an external report's growth rate with its source makes re-analysis converge on that value.",
         "ourCagr": "— our CAGR",
@@ -7212,8 +7212,8 @@
         "grade": "Grade",
         "indirectOrEstimated": "Indirect or estimated",
         "isShownUnverifiedIndirectEstimate": "is shown; unverified (indirect estimate) items cannot be cited before legal review.",
-        "itemSAnalystReviewNeeded": "item(s) — analyst review needed)",
-        "itemSConfirmedCannotConfirm": "item(s) — confirmed / cannot confirm / needs judgement)",
+        "itemSAnalystReviewNeeded": " in total — analyst review needed)",
+        "itemSConfirmedCannotConfirm": " in total — confirmed / cannot confirm / needs judgement)",
         "judgementalCalibrationsSourceMismatchesAnd": "judgemental calibrations, source mismatches, and not-estimable signals are numbered and frozen. The matrix cannot be cited without this list.",
         "judgementNeeded": "Judgement needed",
         "jurisdiction": "Jurisdiction",
@@ -7316,7 +7316,7 @@
         "mixLabel": "Mix (%)",
         "reasonLabel": "Reason for the correction *",
         "reasonPlaceholder": "One sentence on why this number changes",
-        "changeCount": "{count} change(s) — check the preview",
+        "changeCount": "{count, plural, one {# change} other {# changes}} — check the preview",
         "previewAction": "Compute preview",
         "previewTitle": "Correction preview — confirm before saving",
         "previewAria": "Correction preview",
@@ -7397,7 +7397,7 @@
         "growthRateConsistencyCheckVs": "Growth rate consistency check (bottom-up vs top-down)",
         "highNewOrStrengthenedDrivers": "High — new or strengthened drivers likely",
         "internalConsistencyCheck": "Internal consistency check",
-        "itemSSourcesMustBe": "item(s) — sources must be named)",
+        "itemSSourcesMustBe": " in total — sources must be named)",
         "lowExistingDriversLikelyTo": "Low — existing drivers likely to weaken",
         "marketShareTrendByYear": "Market share trend by year",
         "marketShareTrendByYear2": "Market share trend by year (2026 → 2030, base scenario)",
@@ -7464,9 +7464,9 @@
         "regionalModelNormalization": "World segment shares seed the initial allocation; cross cells are balanced so regional market sizes and growth rates and world segment margins are preserved.",
         "regionalModelFixed": "Fixed baseline",
         "regionalModelRelative": "Relative allocation",
-        "anchorSourceDecisionsIntro": "{count} sources reviewed for this version. Only the adopted source sets the world baseline.",
-        "anchorSourceDecisionsSummary": "{count} reviewed sources: {adopted} adopted, {comparison} comparison or modeling input, {excluded} excluded. Only the adopted source sets the world baseline.",
-        "anchorSourceDecisionsEssential": "Showing the adopted anchor only among {count} reviewed sources.",
+        "anchorSourceDecisionsIntro": "{count, plural, one {# source} other {# sources}} reviewed for this version. Only the adopted source sets the world baseline.",
+        "anchorSourceDecisionsSummary": "{count, plural, one {# reviewed source} other {# reviewed sources}}: {adopted} adopted, {comparison} comparison or modeling input, {excluded} excluded. Only the adopted source sets the world baseline.",
+        "anchorSourceDecisionsEssential": "Showing the adopted anchor only among {count, plural, one {# reviewed source} other {# reviewed sources}}.",
         "viewAllExternalData": "View all external data",
         "geographicSummaryCount": "Showing {shown} key observations of {total}. See all external data for the complete list.",
         "externalDataTitle": "External data",
@@ -7519,7 +7519,7 @@
         "declareMarketSizeUnit2": "Declare market size unit",
         "growth": "Growth",
         "growthRateAnnualAverage": "Growth rate (annual average, 2026→2030)",
-        "itemS": "item(s)",
+        "itemS": " in total",
         "keySummary": "Key summary",
         "leader": "Leader",
         "manualAnalysisFromResearchDocuments": "Manual analysis from research documents (analyst confirmed)",
@@ -7604,7 +7604,7 @@
         "industryChainDirectionAnalysis": "Industry chain direction analysis",
         "industryChainDirectionAnalysis2": "Industry chain direction analysis",
         "industryChainDirectionPosition": "Industry chain direction — position:",
-        "itemSAnalysisHopsDo": "item(s) · analysis hops do not add to the grade",
+        "itemSAnalysisHopsDo": " in total · analysis hops do not add to the grade",
         "lagMonths": "Lag (months)",
         "legacyReview": "Legacy review",
         "linkRegistered": "Link registered.",
@@ -7666,7 +7666,7 @@
         "legacyReferenceMissingFieldBaseSize": "base size",
         "legacyReferenceMissingFieldGeography": "market geography",
         "legacyReferenceInlineAlert": "The active external reference ''{p1}'' for this analysis is a legacy incomplete reference (missing: {p2}).",
-        "linkedQueuePartialFailure": "Failed to queue linked industry ''{p2}'': {p3}. {p1} item(s) were queued.",
+        "linkedQueuePartialFailure": "Failed to queue linked industry ''{p2}'': {p3}. {p1, plural, one {# item was} other {# items were}} queued.",
         "p1DAgo": "{p1}d ago",
         "p1LinkedIndustryIesQueued": "{p1} linked industry(ies) queued (industries missing from the master are registered automatically at start). They start one by one after the ''{p2}'' analysis completes — track progress with the pending filter.",
         "p1MoAgo": "{p1}mo ago",
@@ -7747,7 +7747,7 @@
         "failed": "Publisher evidence could not be loaded.",
         "partial": "Partial coverage. Review missing and unavailable pages.",
         "reviewRequired": "Pilot pages inspected. Check each observation and scope before use.",
-        "pilotScope": "Pages within pilot scope or linked discovery: {count} of at most {budget}.",
+        "pilotScope": "Pages within pilot scope or linked discovery: {count, plural, one {# page} other {# pages}} of at most {budget}.",
         "rawTable": "Source table excerpt",
         "truncated": "Excerpt truncated. Open the source for the full table.",
         "conflict": "Conflicting figures to review",
@@ -8108,8 +8108,8 @@
         "investmentStructureHypothesisInputFields": "Investment structure hypothesis input fields",
         "investmentStructureHypothesisRecorded": "Investment structure hypothesis recorded.",
         "itemNameAndAnAmount": "Item name and an amount of zero or more (KRW millions) are required.",
-        "itemS": "item(s) ·",
-        "itemSAllDocumented": "item(s) all documented",
+        "itemS": " in total ·",
+        "itemSAllDocumented": " all documented",
         "jointControl": "Joint control",
         "jointVentureJv": "Joint venture (JV)",
         "jvStakeOurShare": "JV stake (our share)",
@@ -8171,10 +8171,10 @@
       "baselineConfirm": {
         "chars": "chars)",
         "confirmationEvidenceEnteredForEvery": "Confirmation evidence entered for every item.",
-        "itemSEachNeedsConfirmation": "item(s) — each needs confirmation evidence (1–",
+        "itemSEachNeedsConfirmation": " in total — each needs confirmation evidence (1–",
         "itemsWithConfirmationEvidenceRemaining": "Items with confirmation evidence remaining",
         "openItemsNeedingConfirmation": "Open items needing confirmation",
-        "p1ItemSStillNeed": "{p1} item(s) still need confirmation evidence.",
+        "p1ItemSStillNeed": "{p1, plural, one {# item still needs} other {# items still need}} confirmation evidence.",
         "recordConfirmation": "Record confirmation",
         "recordsThatTheProjectLead": "Records that the project lead confirmed the current capex tranches and the entered baseline. The confirmation evidence and confirmer are kept; recording new items or changing tranches requires confirming again. An agent cannot confirm instead.",
         "required": "(required)"
@@ -8255,12 +8255,12 @@
         "confirmationEvidenceRequired": "Confirmation evidence (required,",
         "confirmed": "Confirmed.",
         "confirmedByAndDate": "Confirmed by and date",
-        "confirmedP1ItemSNeeding": "Confirmed. {p1} item(s) needing confirmation and their evidence stay in the record.",
+        "confirmedP1ItemSNeeding": "Confirmed. {p1, plural, one {# item needing confirmation and its evidence stays} other {# items needing confirmation and their evidence stay}} in the record.",
         "confirmExecutionBaselineConfirmationNeeded": "Confirm execution baseline (confirmation needed)",
         "deleteP1Item": "Delete {p1} item",
         "doNotSelect": "Do not select",
         "emptyRequiredItems": "Empty required items",
-        "evidenceLeftForP1Item": " · evidence left for {p1} item(s) needing confirmation",
+        "evidenceLeftForP1Item": " · evidence left for {p1, plural, one {# item} other {# items}} needing confirmation",
         "executeInTheS10Capex": "Execute in the S10 capex execution stage tab →",
         "executionBaseline": "Execution baseline sub-screen",
         "executionBaselineConfirmationNeeded": "Re-confirm execution baseline (confirmation needed)",
@@ -8288,7 +8288,7 @@
         "p1EmptyItemsP2": "{p1} empty items: {p2}",
         "p1ModificationP2": "{p1} modification #{p2}",
         "p1ModificationP22": "{p1} modification #{p2}",
-        "p1P2ItemS": "{p1} ({p2} item(s))",
+        "p1P2ItemS": "{p1} ({p2, plural, one {# item} other {# items}})",
         "permitsAndCertifications": "Permits and certifications",
         "projectLeadConfirmationExecutionBaseline": "Project lead confirmation — execution baseline",
         "recorded": "Recorded.",
@@ -8473,7 +8473,7 @@
         "investmentCommittee22In": "● Investment committee 2/2 in progress",
         "investmentReviewProcedureSteps": "Investment review procedure steps",
         "investmentReviewScreen": "Investment review screen",
-        "itemSAreStillAnd": "item(s) are still AI-drafted and unreviewed (informational; does not block the gate).",
+        "itemSAreStillAnd": " still AI-drafted and unreviewed (informational; does not block the gate).",
         "kickoffNotRecorded": "○ Kickoff not recorded",
         "kickoffRecorded": "● Kickoff recorded",
         "median": "Median",
@@ -8486,7 +8486,7 @@
         "npvMillionsOfKrw": "NPV (KRW millions)",
         "of": "of",
         "overallGrade": "Overall grade",
-        "p1JudgementSPendingP2": "{p1} judgement(s) · pending {p2} · unjudged {p3} · unmet required {p4}",
+        "p1JudgementSPendingP2": "{p1, plural, one {# judgement} other {# judgements}} · pending {p2} · unjudged {p3} · unmet required {p4}",
         "pmiKickoff": "PMI kickoff",
         "pmiKickoffBrownfieldIntegrationPlan": "PMI kickoff — Brownfield integration plan baseline",
         "pmiKickoffRecorded": "PMI kickoff recorded.",
@@ -8551,7 +8551,7 @@
         "integratedInsightDraftReceivedRecord": "Integrated insight draft received — record it as 4.5 after review.",
         "investmentReviewProcedureSteps": "Investment review procedure steps",
         "investmentReviewProcedureStepsEntity": "Investment review procedure steps — entity review and group review",
-        "itemSWithoutDocumentation": "item(s) without documentation",
+        "itemSWithoutDocumentation": " without documentation",
         "judgementMemoOptional": "Judgement memo (optional)",
         "killCriteriaJudgement": "Kill criteria judgement",
         "killCriteriaJudgementMemo": "Kill criteria judgement memo",
@@ -8671,7 +8671,7 @@
         "plannedRetirementsAndMoves": "Planned retirements and moves",
         "reasonForDeviatingFromThe": "Reason for deviating from the default (required)",
         "recordedJvConditions": "Recorded JV conditions",
-        "recordedP2MeasurementSFor": "Recorded {p2} measurement(s) for cycle {p1}. Values vs targets are reference evidence; the judgement is a person's.",
+        "recordedP2MeasurementSFor": "Recorded {p2, plural, one {# measurement} other {# measurements}} for cycle {p1}. Values vs targets are reference evidence; the judgement is a person's.",
         "recordS12StabilizationMetrics": "Record S12 stabilization metrics",
         "recordsOneNewBusinessReview": "Records one new business review cycle's measurements at once. The recorded cycle cannot change; recording the same metric in a later quarter requires a new analysis run. Values are reference evidence, not pass/fail judgements.",
         "regrettedAttrition": "Regretted attrition",
@@ -8887,7 +8887,7 @@
         "held": "·partially held",
         "heldJudgementCheckAi": "Held judgement check (AI)",
         "holdingRateP1": " · holding rate {p1}%",
-        "itemSIndustryLeading": "item(s) — industry leading",
+        "itemSIndustryLeading": " in total — industry leading",
         "judged": "·not judged",
         "missing": "Missing",
         "missingNecessityOrRequiredLevel": "Missing necessity or required level",
@@ -8920,7 +8920,7 @@
         "linkedSynergy": "Linked synergy",
         "noRegister": "No register",
         "notComputed": "Not computed",
-        "p1CandidateS": "{p1} candidate(s)",
+        "p1CandidateS": "{p1, plural, one {# candidate} other {# candidates}}",
         "p1HoldingRateP2": "{p1} · holding rate {p2}",
         "p1PtP2": "{p1} pt · {p2}",
         "p1Selected": "{p1} selected",
@@ -9020,7 +9020,7 @@
         "enterTheScoreInThe": "Enter the score (0–100) in the synergy score evaluation tab to save.",
         "humanConfirmedP1": "Human confirmed{p1}",
         "inProgressItRefreshesAutomatically": "In progress. It refreshes automatically when done.",
-        "itemSSourcesNamedAnd": "item(s) — sources named and cross-checked)",
+        "itemSSourcesNamedAnd": " in total — sources named and cross-checked)",
         "linkedOpportunityP1": "Linked opportunity: {p1}",
         "n5Steps": "/5 steps) —",
         "noAnalysisResults": "No analysis results.",
@@ -9235,7 +9235,7 @@
         "greenfieldEnterOnOurOwn": "Greenfield — enter on our own capabilities",
         "intent": "Intent",
         "intentStage1": "Intent (Stage 1)",
-        "itemSView": "item(s)) view",
+        "itemSView": " in total) view",
         "market": "Market",
         "meetingMinutes": "Meeting minutes",
         "more": "More",
@@ -9298,7 +9298,7 @@
         "intentStage1": "Intent (Stage 1)",
         "investment": "Investment",
         "item": "·partial",
-        "itemSWithLeadingAnd": "item(s) with leading and average",
+        "itemSWithLeadingAnd": " in total · leading and average",
         "judgementCriteria": "Judgement criteria",
         "judgementRule": "Judgement rule",
         "judgementRule2": "Judgement rule",
@@ -9363,8 +9363,8 @@
         "evidenceDraft": "Evidence draft:",
         "generateAiRecommendation": "▶ Generate AI recommendation",
         "greenfieldP1PtBrownfieldP2": "Greenfield {p1} pt, Brownfield {p2} pt",
-        "itemS": "item(s)",
-        "itemSNeutralFullEvidence": "item(s) neutral (full evidence in",
+        "itemS": " in total",
+        "itemSNeutralFullEvidence": " in total neutral (full evidence in",
         "neutralInsufficientSignal": "Neutral (insufficient signal)",
         "of": "of",
         "overwritesTheEnteredTrackRoute": "Overwrites the entered track, route, scoring, and evidence with the recommendation draft — you can still edit freely after applying, and the decision is recorded to whoever presses the decision button in the decision tab.",
@@ -9412,17 +9412,17 @@
         "capabilitiesDeletedOrNoLonger": "Capabilities deleted or no longer carrying a resolution cost",
         "capabilityResolutionCostTotal": "Capability resolution cost total",
         "closeReflectionResult": "Close reflection result",
-        "excludingP1ItemS": ", excluding {p1} foreign-currency item(s)",
-        "excludingP1ItemSNeeding": ", excluding {p1} item(s) needing confirmation",
+        "excludingP1ItemS": ", excluding {p1, plural, one {# foreign-currency item} other {# foreign-currency items}}",
+        "excludingP1ItemSNeeding": ", excluding {p1, plural, one {# item} other {# items}} needing confirmation",
         "excludingRevenueAndGovernmentR": ", excluding revenue and government R&D",
         "ifMostOfTheCost": "If most of the cost is labor, alternative classification:",
         "includedNeededP1": ", included (re-judgement needed) {p1}",
         "investmentReviewTotal": "Investment review total",
         "isCopiedIntoTheInvestment": ") is copied into the investment input",
         "item": "Reflecting…",
-        "itemS": "item(s),",
-        "itemSDropOutOf": "item(s) drop out of the list on save:",
-        "itemSTotal": "item(s) (total",
+        "itemS": " in total,",
+        "itemSDropOutOf": " removed from the list on save:",
+        "itemSTotal": " (total",
         "iterationsReviewPeriod": "· iterations (review period)",
         "keepManualItems": "Keep manual items",
         "krwLumpSum": "(KRW, lump sum",
@@ -9500,7 +9500,7 @@
         "investmentByYearKrwMillions": "Investment by year (KRW millions; cumulative bars for labor, opex, capex)",
         "investmentCompositionByClassificationP1": "Investment composition by classification: {p1}",
         "isIncluded": " is included.",
-        "itemSExcludedFromThe": "item(s) excluded from the graph",
+        "itemSExcludedFromThe": " excluded from the graph",
         "noInvestmentItemsToChart": "No investment items to chart",
         "revenueAndGovernmentRD": "Revenue and government R&D are investment-exclusive lines (dashed/dotted) and are not included in the cumulative bars.",
         "revenueExcludingInvestment": "Revenue (excluding investment)",
@@ -9539,7 +9539,7 @@
         "noOverlap": "No overlap",
         "noViewPermission": "No view permission",
         "p1YP2Headcount": "{p1} Y{p2} headcount",
-        "personSConfirmationNeeded": "person(s) · confirmation needed",
+        "personSConfirmationNeeded": " in total · confirmation needed",
         "row": "row",
         "row2": "row",
         "row3": "row",
@@ -9634,7 +9634,7 @@
         "inProgress": "In progress",
         "included": "included)",
         "includingTheStaffingPlanLinkage": "Including the staffing plan linkage portion",
-        "incompleteRowsNotSaved": "{p1} incomplete row(s) were not saved. Fill in the item name or delete the row, then save again.",
+        "incompleteRowsNotSaved": "{p1, plural, one {# incomplete row was} other {# incomplete rows were}} not saved. Fill in the item name or delete the row, then save again.",
         "increaseRate": "Increase rate ± (%p)",
         "investment": "Pre-start investment (year-0)",
         "investmentIsTheCapexLump": "Pre-start investment is the capex lump sum a person assigns per item (not estimated from classification alone). It is not placed in the Y1+ columns but shown in its own column and included in the review-period total. On the S8 s5_plan basis it is not yet reflected; it counts as year-0 only on the s5_pnl basis (reference; a person judges).",
@@ -9656,10 +9656,10 @@
         "item4": "Running…",
         "item5": "Confirming…",
         "itemNameEGEquipment": "Item name (e.g. equipment investment, annual revenue)",
-        "itemSCountedWithinThe": "item(s) — counted within the review period",
-        "itemSExcludedFromThe": "item(s) excluded from the total — reflected once classification, cycle, and unit are chosen",
-        "itemSExcludedFromThe2": "item(s) excluded from the total — converted once the deal FX rate (entry_market_fx) is set",
-        "itemSExcludedFromThe3": "item(s) excluded from the total",
+        "itemSCountedWithinThe": " counted within the review period",
+        "itemSExcludedFromThe": " excluded from the total — reflected once classification, cycle, and unit are chosen",
+        "itemSExcludedFromThe2": " excluded from the total — converted once the deal FX rate (entry_market_fx) is set",
+        "itemSExcludedFromThe3": " excluded from the total",
         "items": "Foreign-currency items",
         "items2": "· items",
         "itemsNeedingConfirmation": "Items needing confirmation",
@@ -9706,7 +9706,7 @@
         "p1ExecutionYear": "{p1} execution year",
         "p1GreenfieldEntry": "{p1} — greenfield entry",
         "p1Investment": "{p1} pre-start investment (year-0)",
-        "p1ItemSSavedTotal": "{p1} item(s) saved · total {p2}",
+        "p1ItemSSavedTotal": "{p1, plural, one {# item} other {# items}} saved · total {p2}",
         "p1ProceedAsAProject": "{p1} — proceed as a project (after pre-feasibility review approval, S5 → S8)",
         "p1ReflectAgain": "{p1} reflect again",
         "p1ReloadedFromTheLatest": "{p1} Reloaded from the latest judgements — check the amounts, then reflect again.",
@@ -9908,19 +9908,19 @@
         "capability": "Required capabilities",
         "entry": "Entry strategy",
         "investment": "Investment",
-        "markerIssues": "{count} items need review",
+        "markerIssues": "{count, plural, one {# item needs} other {# items need}} review",
         "review": "Review",
         "simulation": "Investment simulation",
-        "srcCapability": "{count} capability lines reflected",
-        "srcConfirm": "{count} items need review",
-        "srcManual": "{count} manual items",
+        "srcCapability": "{count, plural, one {# capability line} other {# capability lines}} reflected",
+        "srcConfirm": "{count, plural, one {# item needs} other {# items need}} review",
+        "srcManual": "{count, plural, one {# manual item} other {# manual items}}",
         "srcStaffing": "Staffing plan labour cost KRW {amount}M",
         "staffing": "Staffing plan",
         "statusDirty": "Unsaved changes",
         "statusEmpty": "Empty",
         "statusFilled": "Filled",
-        "statusIssues": "{count} items need review",
-        "unsavedCount": "{count} tab(s) with unsaved changes"
+        "statusIssues": "{count, plural, one {# item needs} other {# items need}} review",
+        "unsavedCount": "{count, plural, one {# tab} other {# tabs}} with unsaved changes"
       }
     },
     "s67": {
@@ -9948,7 +9948,7 @@
         "evidenceSameAsTheDefinition": "Evidence: same as the definition input below.",
         "generateDefinitionDraft": "Generate direction draft",
         "generateDefinitionDraft2": "Generate direction draft",
-        "ignoredCountChip": "Ignored {count} time(s)",
+        "ignoredCountChip": "Ignored {count, plural, one {# time} other {# times}}",
         "generatingDraft": "Generating draft...",
         "industry": "Industry:",
         "inputsOnlyTheCandidateEligibility": "inputs only — the candidate eligibility criteria and minimum candidate count are preserved, and the actual save is confirmed via the \"save direction\" button (a person clicks).",
@@ -10045,18 +10045,18 @@
         "incomplete": "Pre-review incomplete",
         "incompleteP1P2": "Incomplete {p1}/{p2}",
         "item1Or2Unmet": "Item 1 or 2 unmet",
-        "itemS": "item(s) (",
-        "itemSTargetChecklist": "item(s) × target pre-review checklist",
+        "itemS": " in total (",
+        "itemSTargetChecklist": " in total × target pre-review checklist",
         "mustBeRecordedBeforeThe": " must be recorded before the project can proceed below — the approval record is the judgement; promotion is a bookkeeping transition that presumes it.",
         "nineItemJudgementP1P2P3P4P5": "9-item judgement {p1}/{p2}{p3}{p4}{p5}",
         "noChangedJudgements": "No changed judgements",
         "noChangedJudgementsChangeA": "No changed judgements — change a judgement, then save",
         "openCloseJudgementTableCandidate": "Open/close judgement table — candidate",
-        "p1ItemS": " ({p1} item(s))",
+        "p1ItemS": " ({p1, plural, one {# item} other {# items}})",
         "p1P2": "{p1}{p2}",
         "p1P2Judgement": "{p1} {p2} judgement",
         "p1ProceedAsAProject": "{p1} — proceed as a project (after target selection approval, S7 → S8)",
-        "p1UnconfirmedProposalSIncluded": " ({p1} unconfirmed proposal(s) included)",
+        "p1UnconfirmedProposalSIncluded": " ({p1, plural, one {# unconfirmed proposal} other {# unconfirmed proposals}} included)",
         "part1RequiredItemsAny": "Part 1 — required items (any unmet item triggers exclusion review)",
         "part2RecommendedEvaluation": "Part 2 — recommended evaluation",
         "preparing": "Preparing",
@@ -10106,7 +10106,7 @@
         "confidence": "Confidence {grade}",
         "viewBasis": "View basis",
         "basisLine": "Basis",
-        "evidenceCount": "{n} evidence items",
+        "evidenceCount": "{n, plural, one {# evidence item} other {# evidence items}}",
         "supportSize": "Market size",
         "supportGrowth": "Growth rate",
         "supportProfit": "Stage profitability",
@@ -10197,7 +10197,7 @@
         "failedToGenerateWebSearch": "Failed to generate web search proposals",
         "failedToLoadTheFinancial": "Failed to load the financial and technology evaluation",
         "failedToSaveTheTarget": "Failed to save the evaluation target direction",
-        "itemSPartiallyMet": "item(s) · partially met",
+        "itemSPartiallyMet": " in total · partially met",
         "minimumCandidateCount": "Minimum candidate count",
         "referenceNotAForcedFormula": "Reference (not a forced formula): among S3 required capabilities, not-held",
         "saveTargetMarket": "Save direction"
@@ -10208,7 +10208,7 @@
         "noAiPrefill": "The AI recommendation is a proposal only. Filling the form saves nothing; a person decides and records.",
         "statusUnassessed": "No evaluation has been recorded yet — kill criterion #9 stays unassessed",
         "statusNotViable": "Not viable: no viable deal shape (kill criterion #9 applies)",
-        "statusViable": "{count} viable deal shapes",
+        "statusViable": "{count, plural, one {# viable deal shape} other {# viable deal shapes}}",
         "verdictViable": "Viable",
         "verdictNotViable": "Not viable",
         "overallNotViable": "Overall not viable",
@@ -10320,7 +10320,7 @@
           "score": {
             "formula": "Score = Σ(weight × status points) ÷ Σ(weight of judged items) × 100. Meets 1, Partial 0.5, Fails 0; exempt / waived items are left out of both the numerator and the denominator.",
             "grades": "Evidence grade A = deterministic calculation from DART facts; C = LLM judgement (needs human review).",
-            "dartReuse": "DART lookups are reused for {days} days, and for {season} days in the filing season (March 1 to May 31, KST).",
+            "dartReuse": "DART lookups are reused for {days, plural, one {# day} other {# days}}, and for {season, plural, one {# day} other {# days}} in the filing season (March 1 to May 31, KST).",
             "forceRefresh": "Turning on “Re-query latest DART data” ignores the reuse window.",
             "webEvidence": "Web search evidence is opt-in and OFF by default.",
             "coverage": "A score covers only the judged items. Unverified or not-yet-judged items count neither as passes nor as failures, so a score with low coverage is less reliable.",
@@ -10331,7 +10331,7 @@
           "technicalRule2": "Items that need certification registries, order records or headcount often cannot be answered from the business report alone."
         },
         "startTitle": "Start AI evaluation",
-        "startSummary": "Evaluating {dart} DART-registered candidates of {candidates}. Up to about {calls} DART calls (cache reuse not counted).",
+        "startSummary": "Evaluating {dart, plural, one {# DART-registered candidate} other {# DART-registered candidates}} of {candidates}. Up to about {calls, plural, one {# DART call} other {# DART calls}} (cache reuse not counted).",
         "categories": "Scope",
         "category": {
           "both": "Financial + technical",
@@ -10435,7 +10435,7 @@
         "versionCoverage": "Judged {judged}/{total} · not evaluated {k}",
         "appliesDirectly": "AI results are applied directly to the item verdicts, and a person reviews them item by item",
         "partialMarker": "Some items not evaluated",
-        "unreviewed": "{n} AI verdicts not reviewed",
+        "unreviewed": "{n, plural, one {# AI verdict not reviewed} other {# AI verdicts not reviewed}}",
         "unreviewedSplit": "Financial {fin} · Technical {tech} not reviewed",
         "rankProvisional": "Provisional",
         "reviewItems": "Review items",
@@ -10448,16 +10448,16 @@
         "acceptOne": "Confirm",
         "acceptStaged": "Will confirm",
         "acceptOneLabel": "Confirm verdict: {p1}",
-        "acceptAllRule": "Confirm all {n} Auto Rule Verdicts",
+        "acceptAllRule": "Confirm all {n, plural, one {# Auto Rule Verdict} other {# Auto Rule Verdicts}}",
         "acceptAllRuleTitle": "{category} — confirm all Auto Rule Verdicts",
         "acceptAllRuleIntro": "Only verdicts made by a rule become person verdicts. AI verdicts are not included; confirm them one by one.",
         "acceptAllRuleConfirm": "Confirm all",
         "noUnreviewed": "No unreviewed verdicts",
         "promoteTitle": "Review Completion of {company}",
-        "promoteUnreviewed": "Includes {n} unreviewed AI verdicts · review the items before closing the review (recommended)",
+        "promoteUnreviewed": "Includes {n, plural, one {# unreviewed AI verdict} other {# unreviewed AI verdicts}} · review the items before closing the review (recommended)",
         "promoteAnyway": "Review Completion anyway",
         "promoteCancel": "Cancel",
-        "promotedWithUnreviewed": "Review closed with {n} unreviewed AI verdicts.",
+        "promotedWithUnreviewed": "Review closed with {n, plural, one {# unreviewed AI verdict} other {# unreviewed AI verdicts}}.",
         "appliedReviewed": "Applied {k} · reviewed by a person {r}",
         "versionScore": "Score",
         "unchangedNoChange": "Re-evaluated · no change",
@@ -10478,9 +10478,9 @@
         },
         "queueEstimate": "Up to {queued} candidates will be queued and {skipped} skipped (already running or not registered in DART)",
         "startNotice": {
-          "queued": "{n} candidates were added to the evaluation queue.",
+          "queued": "{n, plural, one {# candidate was} other {# candidates were}} added to the evaluation queue.",
           "none": "There are no candidates to add to the evaluation queue.",
-          "takenOver": "{n} candidates were taken over from a bulk evaluation queue and will run first.",
+          "takenOver": "{n, plural, one {# candidate was taken over from a bulk evaluation queue and will run first.} other {# candidates were taken over from a bulk evaluation queue and will run first.}}",
           "skipped": "Skipped {n}: {reasons}.",
           "pausedRun": "A paused evaluation run holds some candidates. Resume or cancel that run.",
           "reason": {
@@ -10590,7 +10590,7 @@
         "failedToLoadTheHistory": "Failed to load the history.",
         "failedToSaveTheTarget": "Failed to save the target.",
         "hideHistory": "Hide history",
-        "itemSApplied": "item(s) applied",
+        "itemSApplied": " applied",
         "metricNameRequired": "Metric name (required)",
         "noRecordedProjectGoals": "No recorded project goals.",
         "noTargetSet": "No target set",
@@ -10955,7 +10955,7 @@
         "cleanUpLegacyModelsAll": "Clean up legacy models (all",
         "cleanUpLegacyModelsP1": "Clean up legacy models — {p1}",
         "cleanUpLegacyModelsP12": "Clean up legacy models — {p1}",
-        "cleanUpP1LegacyModel": "Clean up {p1} legacy model(s)",
+        "cleanUpP1LegacyModel": "Clean up {p1, plural, one {# legacy model} other {# legacy models}}",
         "companyActualsAnchor": "Company actuals anchor",
         "compareAndSelectAmongShortlist": "Compare and select among Final Candidate List targets",
         "compareAndSelectAmongShortlist2": "Compare and select among Final Candidate List targets",
@@ -11011,7 +11011,7 @@
         "genFailedStep": "Generation stopped — failed step: {step}",
         "genKeepsRunning": "Generating on the server - it keeps going if you refresh the page, and results update when it finishes.",
         "genPreparing": "Preparing...",
-        "genProgressSummary": "{done} of {total} steps done",
+        "genProgressSummary": "{done} of {total, plural, one {# step} other {# steps}} done",
         "genProgressTitle": "Generation progress",
         "genRunFailed": "Generation failed — try again shortly.",
         "genStatusDone": "Done",
@@ -11183,7 +11183,7 @@
         "uncertaintyScopeS5NotPaired": "The current investment basis (ratio estimate or S5 plan P&L) does not pair with the S5 investment simulation.",
         "uncertaintyScopeVaried": "Band reflects uncertainty in: {varied}. Held constant: {held}.",
         "unreferencedDelete": "Unreferenced — delete",
-        "unreferencedP1CaseSAre": "Unreferenced {p1} case(s) are deleted (with audit records); {p2} referenced by adoption or gate evidence are archived, not deleted. Models with a target are untouched.",
+        "unreferencedP1CaseSAre": "Unreferenced {p1, plural, one {# case is} other {# cases are}} deleted (with audit records); {p2, plural, one {# referenced case is} other {# cases referenced are}} archived, not deleted. Models with a target are untouched.",
         "upside": "Upside",
         "usage": "Usage",
         "usage2": "Usage",
@@ -11274,7 +11274,7 @@
         "fromTheRequiredCapabilityJudgement": "Auto-derived from the required capability judgement",
         "item": "Roll-up:",
         "itemJudgementsHappenAsChecklist": "Item judgements happen as checklist items in each S9 DD tab and roll up here once all are judged —",
-        "itemSTheRecordedVerification": "item(s) — the recorded verification results conflict with the S8 items.",
+        "itemSTheRecordedVerification": " in total — the recorded verification results conflict with the S8 items.",
         "judgement": " judgement)",
         "judgement2": " judgement)",
         "loading": "Loading items…",
@@ -11403,7 +11403,7 @@
           "copyCommand": "Copy command",
           "collectRun": "Run collection",
           "collectRunning": "Collecting. This can take a few minutes and keeps running if you leave this page.",
-          "collectDone": "Collection finished. {p1} observation(s) recorded.",
+          "collectDone": "Collection finished. {p1, plural, one {# observation} other {# observations}} recorded.",
           "collectFailed": "Collection failed: {p1}",
           "collectStartFailed": "Could not start the collection.",
           "collectOrTerminal": "Or run it from a terminal:",
@@ -11479,7 +11479,7 @@
             "costOfDebt": "Cost of debt (Kd) or credit spread",
             "observedDe": "Observed D/E (needed to unlever the levered beta)"
           },
-          "savedWithWarningsP1": "{p1} warning(s) need your review — see the status badge above.",
+          "savedWithWarningsP1": "{p1, plural, one {# warning needs} other {# warnings need}} your review — see the status badge above.",
           "actualLoanRate": "Actual loan rate",
           "addedToRfIncludeThe": "Added to Rf — include the grade in the source name",
           "alsoComputesVolatilityVsThe": "— also computes volatility vs the market average",
@@ -11834,7 +11834,7 @@
           "bondEvidenceBasisDate": "Bond register as of {date}",
           "bondEvidenceRow": "{name} - coupon {coupon}% - matures {maturity} - balance {balance} million KRW",
           "bondEvidenceYield": "latest price-implied yield {yield}% ({asOf})",
-          "bondEvidenceNoTrade": "no trades in the last {months} months",
+          "bondEvidenceNoTrade": "no trades in the last {months, plural, one {# month} other {# months}}",
           "bondEvidenceNotLookedUp": "price not looked up",
           "bondEvidenceLookupFailed": "price lookup failed",
           "bondEvidenceNoBonds": "No outstanding bonds were found under this name.",
@@ -12047,12 +12047,12 @@
         "itemFilter": "Item filter",
         "itemsApprovedFromProposals": "Items approved from industry-tailored proposals",
         "itemsExcludedByTrackRules": "Items excluded by track rules (",
-        "itemSFlagged": "item(s) · flagged",
-        "itemSHigh": "item(s) · high",
-        "itemSNotJudged": "item(s)) — not judged",
-        "itemSOnlyTheSix": "item(s) — only the six most recent are passed automatically to the S10 recommendation input. The rest go into the gate judgement evidence and the investment review package.",
-        "itemSParity": "item(s) · parity",
-        "itemSTriangulated": "item(s) · triangulated",
+        "itemSFlagged": " in total · flagged",
+        "itemSHigh": " in total · high",
+        "itemSNotJudged": " in total) — not judged",
+        "itemSOnlyTheSix": " in total — only the six most recent are passed automatically to the S10 recommendation input. The rest go into the gate judgement evidence and the investment review package.",
+        "itemSParity": " in total · parity",
+        "itemSTriangulated": " in total · triangulated",
         "judged": "Judged",
         "judged2": "Judged",
         "judgedUnderThePreviousScope": "Judged under the previous scope (",
@@ -12123,7 +12123,7 @@
         "planReadiness": "Plan readiness",
         "planReadiness2": "Plan readiness",
         "procedureStepsThisTabCovers": "Procedure steps this tab covers",
-        "proposalP1DoneP2Proposal": "Industry-tailored proposal {p1} done ({p2} proposal(s)) — recorded as proposals only. Not reflected in completion criteria until approved.",
+        "proposalP1DoneP2Proposal": "Industry-tailored proposal {p1} done ({p2, plural, one {# proposal} other {# proposals}}) — recorded as proposals only. Not reflected in completion criteria until approved.",
         "proposals": "Industry-tailored proposals",
         "proposalsProposed": "Industry-tailored proposals (proposed)",
         "proposedP1": "Proposed: {p1}",
@@ -12553,8 +12553,8 @@
         "markerChip": "Specialist marker",
         "svgTitle": "Designed flow: row 1 runs S1–S4 in common; at S4 the track splits into row 2, where greenfield S5 and brownfield S6–S7 merge into S8; row 3 runs S9–S12 in common",
         "svgDesc": "A flow graph of stages S1–S12 wrapped over three rows. Row 1 runs left to right through the common stages S1–S4; at S4 the flow splits down the right edge into row 2, a fork band read right to left — the upper lane carries greenfield S5 and the lower lane carries brownfield S6 and S7 — and both lanes converge into S8. Below S8, row 3 runs left to right through the common stages S9–S12. Each stage node shows the stage id, name, activity count, activity dots (agent domain colors), and a track badge; activity dots carrying a specialist marker are drawn with a ring. The activity table below provides the same information as text.",
-        "nodeTitle": "{id} · {name} — {count} activities. Click, or focus and press Enter, to filter the activity table to this stage.",
-        "activityCount": "{count} activities",
+        "nodeTitle": "{id} · {name} — {count, plural, one {# activity} other {# activities}}. Click, or focus and press Enter, to filter the activity table to this stage.",
+        "activityCount": "{count, plural, one {# activity} other {# activities}}",
         "trackCommon": "Common",
         "legend": {
           "title": "Legend",
@@ -13433,12 +13433,12 @@
         "triSectionAria": "Triangulation summary",
         "triHeading": "Triangulation (at least 2 independent sources per claim)",
         "triEmpty": "No interviews with recorded key claims{suffix}.",
-        "triEmptySuffix": " — {count} without a claim are excluded from aggregation",
+        "triEmptySuffix": " — {count, plural, one {# without a claim is excluded} other {# without a claim are excluded}} from aggregation",
         "triSummary": "{done} triangulated / {pending} unmet{unclaimed} — judgement is recorded by a human in the DD workspace.",
-        "triUnclaimedSuffix": " · {count} interviews without a claim",
+        "triUnclaimedSuffix": " · {count, plural, one {# interview} other {# interviews}} without a claim",
         "chipTriangulated": "Triangulated",
         "chipSources": "Sources {n}/2",
-        "claimMeta": "({count} interviews · {sources} independent sources)",
+        "claimMeta": "({count, plural, one {# interview} other {# interviews}} · {sources, plural, one {# independent source} other {# independent sources}})",
         "pushBtnTitle": "Register the triangulated claim as a finding (dd_finding) — category: interview triangulation",
         "pushBtn": "→ To findings",
         "pushDone": "Registered as a finding (dd_finding) — reflected in the S9 findings tab as triangulation evidence.",
@@ -13531,7 +13531,7 @@
         "thRecipient": "Recipient",
         "thExpires": "Expires",
         "thAccess": "Views",
-        "accessCell": "{count} views",
+        "accessCell": "{count, plural, one {# view} other {# views}}",
         "chipRevoked": "Expired (revoked)",
         "chipActive": "Active",
         "chipExpired": "Expired",
@@ -14361,14 +14361,14 @@
       "sectionAria": "Overlap detection",
       "heading2": "Market overlap detection",
       "sectionNote": "— 2+ active exposures in the same industry (or approximate market scope)",
-      "hiddenNote": "{count} promoted deals were excluded because you lack permission to view their projects — the exposure shown may understate the real total.",
+      "hiddenNote": "{count, plural, one {# promoted deal was} other {# promoted deals were}} excluded because you lack permission to view their projects — the exposure shown may understate the real total.",
       "emptyPartialNote": "Some items could not be judged for overlap — this does not mean there are no overlap candidates.",
       "emptyPartialNaHint": "Check the ‘No industry (N/A)’ section below.",
       "empty": "No duplicate exposure candidates.",
       "ksicUnset": "KSIC not set",
       "noIndustrySuffix": "(no industry — market-scope string match)",
       "precisionAria": "Precision: {label}",
-      "membersAria": "{count} exposures",
+      "membersAria": "{count, plural, one {# exposure} other {# exposures}}",
       "groupFootnoteLead": "This group ",
       "groupFootnoteBold": "proposes",
       "groupFootnoteTail": " a consolidated synergy review or timing adjustment — judgement belongs to the group investment committee.",
@@ -14406,7 +14406,7 @@
       "srcDeterministic": "Deterministic",
       "rosterTitle": "Agent roster",
       "rosterLoadFailed": "Failed to load the roster.",
-      "rosterSummary": "Show {count} assignable agents",
+      "rosterSummary": "Show {count, plural, one {# assignable agent} other {# assignable agents}}",
       "thKey": "Key",
       "thName": "Name",
       "thRole": "Role",
@@ -14425,7 +14425,7 @@
       "typeAria": "Deal type",
       "optAllTypes": "All types",
       "empty": "No matching cases.",
-      "totalCount": "{count} cases",
+      "totalCount": "{count, plural, one {# case} other {# cases}}",
       "cardAria": "View details of {title}",
       "yearValue": "{n}",
       "sizeNote": "Size ≈ {n} KRM",
@@ -14473,7 +14473,7 @@
       "searchAria": "Search the glossary",
       "phSearch": "Search terms",
       "empty": "No terms match your search.",
-      "totalCount": "{count} terms",
+      "totalCount": "{count, plural, one {# term} other {# terms}}",
       "detailAriaEmpty": "Glossary details panel",
       "detailEmptyPrompt": "Select a term from the list to see its definition, why it matters, and related terms here.",
       "detailAria": "Details of {name}",
@@ -14539,7 +14539,7 @@
       "attractiveness": "Attractiveness",
       "synergy": "Synergy",
       "promotedHeading": "Promoted",
-      "promotedSuffix": "— decision history only · {count} items",
+      "promotedSuffix": "— decision history only · {count, plural, one {# item} other {# items}}",
       "srYear": "Year",
       "allYears": "All years",
       "yearValue": "{year}",
@@ -14605,7 +14605,7 @@
       "thDartCode": "DART ID",
       "thFactData": "Financial data",
       "thLastSync": "Last sync",
-      "factYears": "{count} fiscal years",
+      "factYears": "{count, plural, one {# fiscal year} other {# fiscal years}}",
       "noFactData": "None — sync needed",
       "viewFinancials": "View financials →"
     },
@@ -14751,7 +14751,7 @@
       "verified": "Verified",
       "couldNotVerify": "Could not verify",
       "needsJudgement": "Needs judgement",
-      "heading": "{title}, {count} item(s)",
+      "heading": "{title}, {count, plural, one {# item} other {# items}}",
       "hintVerified": "Verified from the artifact itself; not an approval.",
       "hintCouldNotVerify": "Items the reviewer could not verify.",
       "hintNeedsJudgement": "Items that require human judgement.",
@@ -14767,7 +14767,7 @@
       "stale": " — Based on a previous artifact version — the artifact has since changed.",
       "notPerformedTitle": "Not performed",
       "ai2ndNotRequested": "AI 2nd (cross-domain): not yet requested (not performed)",
-      "notReachedSummary": "Stages not reached yet, {count} item(s)",
+      "notReachedSummary": "Stages not reached yet, {count, plural, one {# item} other {# items}}",
       "notReachedNote": "These could not be verified because their stage has not been reached yet. Not defects; they are reviewed when the process reaches that stage."
     },
     "provenance": {
@@ -15130,7 +15130,7 @@
       },
       "segment_axis": {
         "source": " Segment axis: source-adopted — {label}{year} excerpt {excerptIndex}",
-        "research": " Segment axis: research-based — {count} source(s) ({names})",
+        "research": " Segment axis: research-based — {count, plural, one {# source} other {# sources}} ({names})",
         "research_no_source": " Segment axis: research-based — no named source (model industry knowledge)",
         "generic": " Segment axis: generic default — no basis recorded"
       },
@@ -15159,7 +15159,7 @@
         "gap_analysis_fallback": "Gap-factor analysis not generated — manual input required"
       },
       "degeneracy": {
-        "group": " {count} regions share identical values (degenerate): {regions} — [[needs_verification]]",
+        "group": " {count, plural, one {# region shares} other {# regions share}} identical values (degenerate): {regions} — [[needs_verification]]",
         "fallback": " Fallback-value regions: {regions} — [[needs_verification]]"
       },
       "pending": {
@@ -15176,7 +15176,7 @@
         },
         "step4": {
           "cagr_basis": "Enter a source basis for each cell CAGR",
-          "band_override_reask": "Band override re-proposal required ({count} item(s))",
+          "band_override_reask": "Band override re-proposal required ({count, plural, one {# item} other {# items}})",
           "degradation_check": "Review the degradation record ({code})",
           "degenerate_fallback_values": "Enter actual values for degenerate/fallback regions ({regions})"
         },
@@ -15216,8 +15216,8 @@
       "confidence_basis": {
         "no_chain": "no_chain_recorded: no proxy chain recorded for the industry; provenance {provenance} is not direct data -> grade {grade} (unknown caps at Amber, never Green){synthesized}",
         "direct_data": "proxy-chain no proxy chain (direct data) -> hop grade {hopGrade}; provenance {provenance} -> cap {cap}{synthesized}",
-        "engineering_only": "proxy-chain {chainHops} engineering hop(s), no statistical hop -> hop grade {hopGrade}; provenance {provenance} -> cap {cap}{synthesized}",
-        "statistical": "proxy-chain {chainHops} hop(s), {statisticalHops} statistical, min r2 {minR2} -> hop grade {hopGrade}; provenance {provenance} -> cap {cap}{synthesized}",
+        "engineering_only": "proxy-chain {chainHops, plural, one {# engineering hop} other {# engineering hops}}, no statistical hop -> hop grade {hopGrade}; provenance {provenance} -> cap {cap}{synthesized}",
+        "statistical": "proxy-chain {chainHops, plural, one {# hop} other {# hops}}, {statisticalHops} statistical, min r2 {minR2} -> hop grade {hopGrade}; provenance {provenance} -> cap {cap}{synthesized}",
         "synthesized_suffix": " (deterministic synthesis, not a real estimate)"
       },
       "warning": {
@@ -15253,7 +15253,7 @@
         "zero": "No external source — model estimate",
         "one": "Effectively single source — not a cross-check",
         "two": "Effectively two sources — cross-check insufficient",
-        "many": "{count} verified sources — cross-checked"
+        "many": "{count, plural, one {# verified source} other {# verified sources}} — cross-checked"
       },
       "section": {
         "anchor": "Base market size (anchor)",
@@ -15266,25 +15266,25 @@
       },
       "section_note": {
         "anchor": {
-          "verified": "{verifiedCount, plural, =0 {No external source — model estimate} =1 {Effectively single source — not a cross-check} =2 {Effectively two sources — cross-check insufficient} other {# verified sources — cross-checked}} — based on {count} web search result(s), not yet checked against the original",
+          "verified": "{verifiedCount, plural, =0 {No external source — model estimate} =1 {Effectively single source — not a cross-check} =2 {Effectively two sources — cross-check insufficient} other {# verified sources — cross-checked}} — based on {count, plural, one {# web search result} other {# web search results}}, not yet checked against the original",
           "unverified": "{verifiedCount, plural, =0 {No external source — model estimate} =1 {Effectively single source — not a cross-check} =2 {Effectively two sources — cross-check insufficient} other {# verified sources — cross-checked}} — vendor-report original not yet checked"
         },
         "allocation": {
-          "prior": "Based on a region split from {count} web search result(s) ({label}) — not yet checked against the original",
+          "prior": "Based on a region split from {count, plural, one {# web search result} other {# web search results}} ({label}) — not yet checked against the original",
           "unverified": "LLM-estimated allocation — public-disclosure proxy not yet verified"
         },
         "cagr": {
-          "verified": "Based on {count} web search result(s) — not yet checked against the original",
+          "verified": "Based on {count, plural, one {# web search result} other {# web search results}} — not yet checked against the original",
           "unverified": "LLM estimate — no source basis entered yet"
         },
         "competitive": {
           "unverified": "LLM estimate — not yet checked against filings"
         },
         "qualitative": {
-          "research": "Based on {count} web research result(s) — not yet checked against the original"
+          "research": "Based on {count, plural, one {# web research result} other {# web research results}} — not yet checked against the original"
         },
         "demand_pipeline": {
-          "research": "Based on {count} web research result(s) — project disclosures not yet checked"
+          "research": "Based on {count, plural, one {# web research result} other {# web research results}} — project disclosures not yet checked"
         },
         "regulatory": {
           "research": "Based on indirect sources — statute original not yet checked directly"
@@ -15319,18 +15319,18 @@
       },
       "step3": {
         "domestic": {
-          "with_source": "Domestic single region (KR, weight 100) × {segmentCount} segment(s) — {mode}. Source {label} split adopted directly",
-          "no_source": "Domestic single region (KR, weight 100) × {segmentCount} segment(s) — {mode}. No region split"
+          "with_source": "Domestic single region (KR, weight 100) × {segmentCount, plural, one {# segment} other {# segments}} — {mode}. Source {label} split adopted directly",
+          "no_source": "Domestic single region (KR, weight 100) × {segmentCount, plural, one {# segment} other {# segments}} — {mode}. No region split"
         },
         "external": {
-          "summary": "Region axis {regionCount} ({taxonomy}, {source} — {label}) × {segmentCount} segment(s) ({segmentLabel}) split adopted directly — LLM weight proposals unused"
+          "summary": "Region axis {regionCount, plural, one {# region} other {# regions}} ({taxonomy}, {source} — {label}) × {segmentCount, plural, one {# segment} other {# segments}} ({segmentLabel}) split adopted directly — LLM weight proposals unused"
         },
         "machine": {
           "weight_sum": "Machine output: weight sum {pct}",
           "normalized": " · {raw}≠100 — normalized by factor {factor}, then cells built"
         },
         "retry_note": " — region allocation response retried once (first response unusable: {reason}) then recomputed",
-        "zero_weight_regions": " — {count} region(s) with explicit 0% weight ({regions})",
+        "zero_weight_regions": " — {count, plural, one {# region} other {# regions}} with explicit 0% weight ({regions})",
         "baseline_cells": " · Baseline cells built from weight × mix (no separate step-4 baseline proposal)",
         "reask_improved": " — Region allocation re-asked once for a missing reason (second response applied)",
         "reask_unusable": " — Re-ask for a missing reason returned an unusable reply — first allocation kept",
@@ -15358,8 +15358,8 @@
           "exact": " → stored total {storedTotal}B = anchor ${anchorTotal}B (0.001B grid basis)",
           "inexact": " → stored total {storedTotal}B ≠ anchor ${anchorTotal}B (cannot reconcile on the 0.001B grid)"
         },
-        "rejected_overrides": " {count} band override(s) not stored for being out of range ({items})",
-        "summary_context": "{cells} cell CAGRs (Confirmed Status); baseline derived from step 3 weights × mix (anchor {anchor}B). {summary}"
+        "rejected_overrides": " {count, plural, one {# band override} other {# band overrides}} not stored for being out of range ({items})",
+        "summary_context": "{cells, plural, one {# cell CAGR} other {# cell CAGRs}} (Confirmed Status); baseline derived from step 3 weights × mix (anchor {anchor}B). {summary}"
       },
       "degradation": {
         "no_split_anywhere": "No region or segment split source — explicit degradation to legacy 6 regions and LLM segment CAGRs",
@@ -15515,7 +15515,7 @@
           "upstream": "backward/second-tier backward (suppliers)",
           "downstream": "forward/second-tier forward (demand side)"
         },
-        "competitive_suffix": ", competitive structure summary and {count} key players derived",
+        "competitive_suffix": ", competitive structure summary and {count, plural, one {# key player} other {# key players}} derived",
         "summary_context": "Value-chain position: {position} — analyzing {direction} industries. Identified {related} adjacent industries{competitive}."
       },
       "step5": {
@@ -15533,14 +15533,14 @@
       },
       "step5c": {
         "title": "Gap driver attribution proposals",
-        "dedupe_suffix": " (excluded {count} duplicates of accepted drivers)",
-        "summary": "Gap at or above the convergence goal (≥{goal}) — {count} driver attribution proposals generated while unconverged{dedupe}. Acceptance is a human decision."
+        "dedupe_suffix": " (excluded {count, plural, one {# duplicate} other {# duplicates}} of accepted drivers)",
+        "summary": "Gap at or above the convergence goal (≥{goal}) — {count, plural, one {# driver attribution proposal} other {# driver attribution proposals}} generated while unconverged{dedupe}. Acceptance is a human decision."
       },
       "step6": {
-        "summary_context": "{count} validation candidates derived — none yet checked against actual filings."
+        "summary_context": "{count, plural, one {# validation candidate} other {# validation candidates}} derived — none yet checked against actual filings."
       },
       "step7": {
-        "summary_context": "{count} limitations recorded."
+        "summary_context": "{count, plural, one {# limitation} other {# limitations}} recorded."
       },
       "step8": {
         "summary_context": "Not registered because the matrix is unfrozen. After an analyst confirms the step 2 and 4 figures and completes cross-validation, register it with recordAssumption."
@@ -15596,7 +15596,7 @@
         "decline_floor": "I cannot grant the floor request from {seat} (limit).",
         "resume_all": "Meeting resumed — sitting {attempt}, final phase",
         "resume_issue": "Meeting resumed — sitting {attempt}, from issue {issue}",
-        "call_human": "Human member called — no response within {minutes} minutes moves on.",
+        "call_human": "Human member called — no response within {minutes, plural, one {# minute} other {# minutes}} moves on.",
         "pass_on_behalf_timeout": "No response (timed out) — the chair passes the turn of {seat}.",
         "pass_on_behalf_cap": "Human member wait limit exceeded — the chair passes the turn of {seat}.",
         "mandatory_reason": "Seat with veto or mandatory-review authority — takes part in every issue",
@@ -15673,7 +15673,7 @@
         "judgement_red": "Judgement: the current review topic cannot be approved from the downside-scenario and kill-criteria view (veto dissent). The position does not change without verification that other members' evidence actually offsets proxy uncertainty and downside risk.",
         "judgement_default": "Judgement: proceeding (go) is reasonable within the premises submitted. The final position is settled after reviewing the red-team view.",
         "degraded": "### [degraded] {agentKey}\n\nThe position for this round could not be generated because the LLM call failed ({message}). No verdict submitted.",
-        "synthesis_rationale": "Majority recommendation under the agreement of {count} members: {recommendation}"
+        "synthesis_rationale": "Majority recommendation under the agreement of {count, plural, one {# member} other {# members}}: {recommendation}"
       },
       "minutes_v2": {
         "header": "AI committee meeting record — this is not a human meeting; the decision belongs to a person.",
@@ -15693,7 +15693,7 @@
           "no_response": "No response"
         },
         "human_suffix": "{name} (human)",
-        "sittings": "This meeting was held in {count} sittings.",
+        "sittings": "This meeting was held in {count, plural, one {# sitting} other {# sittings}}.",
         "attendees_heading": "## Attendees",
         "chair_recorder": "- Chair (recorder): {chair}",
         "attending_line": "- Attending members ({count}): {names}",
@@ -15732,7 +15732,7 @@
         "meta_rounds": "- Gate: {gate} · Mode: {mode} · Status: {status}",
         "track": "- Track: {track}",
         "committee_rounds": "- Committee: {chairPart}rounds {rounds}",
-        "committee_issues": "- Committee: {chairPart}{count} issues",
+        "committee_issues": "- Committee: {chairPart}{count, plural, one {# issue} other {# issues}}",
         "chair_part": "chair {chair}, ",
         "held_at": "- Held: {at}",
         "decision_support": "> Decision support. The gate decision is recorded only by a human in gate_decision.",
@@ -15859,10 +15859,10 @@
       },
       "company_profile": {
         "degraded": {
-          "llm_failed_with_research": "LLM evaluation failed — {count} research sources were collected but evaluation generation failed (re-analysis recommended)",
+          "llm_failed_with_research": "LLM evaluation failed — {count, plural, one {# research source was} other {# research sources were}} collected but evaluation generation failed (re-analysis recommended)",
           "unconfigured": "LLM and research not configured — manual registration required",
           "prefix": "No external search evidence",
-          "no_research_with_dart": "No external search evidence{why} — DART financials were collected normally ({years}, {accounts} accounts): financial analysis stays disclosure-based; only qualitative items (strengths, weaknesses, SWOT, competition) are AI estimates and unverified",
+          "no_research_with_dart": "No external search evidence{why} — DART financials were collected normally ({years}, {accounts, plural, one {# account} other {# accounts}}): financial analysis stays disclosure-based; only qualitative items (strengths, weaknesses, SWOT, competition) are AI estimates and unverified",
           "no_research_no_dart": "No external search evidence{why} — qualitative items are AI estimates and unverified",
           "no_research_why_unconfigured": " (web search not configured)",
           "parse_failed": "LLM response parsing failed ({error})",
@@ -15881,7 +15881,7 @@
         "fallback": {
           "assessment_failed": "LLM evaluation failed — regenerated on re-analysis.",
           "assessment_unconfigured": "No research was collected, so no assessment was generated — re-analyze or write it manually.",
-          "strength_failed": "(evaluation failed — see the Sources tab for {count} research sources)",
+          "strength_failed": "(evaluation failed — see the Sources tab for {count, plural, one {# research source} other {# research sources}})",
           "strength_unconfigured": "Web research not configured — manual registration required",
           "weakness_failed": "(evaluation failed — run re-analysis)",
           "weakness_unconfigured": "Web research not configured — manual registration required",
@@ -15910,13 +15910,13 @@
           "dart": {
             "title": "DART financial statements and business report intake",
             "summary": "{prefix}{body}",
-            "summary_ok": "Business report financials collected: {years} ({accounts} accounts).{coverage}",
+            "summary_ok": "Business report financials collected: {years} ({accounts, plural, one {# account} other {# accounts}}).{coverage}",
             "summary_failed": "DART not received — {error} (supplemented by web research)."
           },
           "research": {
             "title": "External research intake",
             "summary": "{body}{playwright}{user}",
-            "summary_found": "{count} sources (analyst reports, industry trends, results).",
+            "summary_found": "{count, plural, one {# source} other {# sources}} (analyst reports, industry trends, results).",
             "summary_none_reason": "0 sources — {reason}.",
             "summary_none": "0 search sources."
           },
@@ -15927,7 +15927,7 @@
           },
           "competitive": {
             "title": "Competitive positioning",
-            "summary": "Derived {count} competitors and positioning assessment.",
+            "summary": "Derived {count, plural, one {# competitor} other {# competitors}} and positioning assessment.",
             "summary_none": "Competitive positioning not generated — regenerated on re-analysis."
           },
           "crosscheck": {
@@ -15939,7 +15939,7 @@
           "synthesis": {
             "title": "Deterministic synthesis — financial analysis, industry linkage, confidence",
             "summary": "Financial ratios and trends {financial}, industry linkage matched {linked}/{total}, RAG cap {grade}.",
-            "financial_years": "{count} years",
+            "financial_years": "{count, plural, one {# year} other {# years}}",
             "financial_unavailable": "not computed (insufficient data)"
           },
           "version": {
@@ -15949,7 +15949,7 @@
         },
         "research": {
           "user_summary": " Analyst-provided evidence: collected {ok}/{total} sources{thin}{failed}{note}.",
-          "user_summary_thin": ", {count} thin bodies",
+          "user_summary_thin": ", {count, plural, one {# thin body} other {# thin bodies}}",
           "user_summary_failed": ", {count} failed",
           "user_summary_note": ", introduction note present",
           "user_snippet": {
@@ -15973,7 +15973,7 @@
           },
           "qualitative": {
             "label": "Strengths, weaknesses, business assessment",
-            "note_research": "Based on {count} web research sources{userSuffix} — LLM summary, before source verification",
+            "note_research": "Based on {count, plural, one {# web research source} other {# web research sources}}{userSuffix} — LLM summary, before source verification",
             "user_suffix": " + analyst-provided evidence",
             "note_user": "Based on analyst-provided evidence (sources, notes) — only cited items confirmed; the rest are LLM estimates",
             "note_low": "Limited research — relies on LLM knowledge"
@@ -15987,7 +15987,7 @@
             "not_generated": "not generated or fallback",
             "llm_before_crosscheck": "LLM estimate — before disclosure and research cross-check",
             "tail": " (before analyst confirmation)",
-            "tail_contradicted": " (before analyst confirmation — {count} contradictions need analyst judgement)",
+            "tail_contradicted": " (before analyst confirmation — {count, plural, one {# contradiction needs} other {# contradictions need}} analyst judgement)",
             "cross_checked_confirmed": "DART business report source cross-check complete — confirmed {confirmed}, directional {directional}{tail}",
             "cross_checked_none": "DART source cross-check complete — 0 directly confirmed, {directional} directional{tail}",
             "research_only": "Web research triangulation only — DART source cross-check unavailable{tail}",
@@ -16001,7 +16001,7 @@
           }
         },
         "ledger": {
-          "item_dart_found": "DART financial statements collected ({years}, {accounts} accounts)",
+          "item_dart_found": "DART financial statements collected ({years}, {accounts, plural, one {# account} other {# accounts}})",
           "item_dart": "DART financial statements collected",
           "item_credit": "Credit rating report (uploaded file)",
           "credit_uploaded_unused": "A file is uploaded, but the pipeline does not reflect its body yet",
@@ -16032,7 +16032,7 @@
           "rationale_mixed": "DART disclosure basis + mixed LLM/web research — cap Amber until an analyst records Confirmed Status."
         },
         "basis": {
-          "financial": "Financial basis — derived from {years} DART financials (LLM inference)",
+          "financial": "Financial basis — derived from {years, plural, one {# DART financial} other {# DART financials}} (LLM inference)",
           "estimate": "LLM estimate — analyst confirmation required"
         }
       },
@@ -16068,15 +16068,15 @@
       "holding": {
         "note": {
           "failed_rows": " — {lost} rows could not be checked due to response errors (reason: {labels}); try again.",
-          "kept": "{count} rows kept because a person already entered values",
+          "kept": "{count, plural, one {# row} other {# rows}} kept because a person already entered values",
           "no_answer": "The LLM response was unusable, so no rows were changed (reason: {labels}). Try again.",
           "no_rows_to_check": "No rows to check — every row already has a holding judgement, held level, and evidence.",
           "reasons": "Unevaluated reasons: {reasons}",
           "review_footer": "Review, edit, and save (saving is a person's act).",
           "skipped_cap": "Web search ran for at most {cap} rows; {skipped} rows used profile evidence only.",
-          "skipped_no_search": "Skipped web search for {count} rows because search was unavailable.",
+          "skipped_no_search": "Skipped web search for {count, plural, one {# row} other {# rows}} because search was unavailable.",
           "sources": "Sources: profile {profile} / disclosure {disclosure} / web {web}{searchPart}",
-          "sources_search": " (search {queries} times, {results} results)",
+          "sources_search": " (search {queries, plural, one {# time} other {# times}}, {results, plural, one {# result} other {# results}})",
           "summary": "{proposed} rows proposed, {insufficient} left unevaluated for insufficient evidence",
           "unconfigured": "LLM not configured — the deterministic fallback creates no holding judgement or held level. A person should verify the profile and judge.",
           "unverified_profiles": "The profile's qualitative text was generated without search evidence and is unverified — regenerate the profile after restoring search. (affected: {names})",
@@ -16090,8 +16090,8 @@
         },
         "profile_more": " +{count} more",
         "profile_scope": {
-          "none": "0 companies with a profile (of {total} registered)",
-          "used": "Used {count} profiles ({names})"
+          "none": "0 companies with a profile (of {total, plural, one {# registered company} other {# registered companies}})",
+          "used": "Used {count, plural, one {# profile} other {# profiles}} ({names})"
         },
         "reason": {
           "no_llm_reason": "The LLM answered unevaluated without a reason"
@@ -16125,10 +16125,10 @@
         },
         "note": {
           "no_new_prefix": "No new rows proposed — ",
-          "proposed_prefix": "{count} required capabilities proposed (AI) — ",
+          "proposed_prefix": "{count, plural, one {# required capability} other {# required capabilities}} proposed (AI) — ",
           "suffix": "Use \"holding check\" for holding judgements. Review, edit, and save (saving is a person's act).",
           "unconfigured_none": "LLM not configured — the deterministic fallback creates no necessity or required level (never inferred from the row source alone).",
-          "unconfigured_seeded": "LLM not configured — added {count} rows from the evidence as required-capability rows only.",
+          "unconfigured_seeded": "LLM not configured — added {count, plural, one {# row} other {# rows}} from the evidence as required-capability rows only.",
           "used_note_suffix": " {note}."
         },
         "source": {
@@ -16144,7 +16144,7 @@
           "synergy_area": "LLM synergy-area derivation draft — a person reviews and confirms it."
         },
         "failure_suffix": {
-          "cells": " ({count} cells left empty after response errors — reason: {labels}; retrying fills only those cells)",
+          "cells": " ({count, plural, one {# cell} other {# cells}} left empty after response errors — reason: {labels}; retrying fills only those cells)",
           "some": " (some responses errored — reason: {labels}; retrying fills only those cells)"
         }
       },
@@ -16160,7 +16160,7 @@
           "protected_rerun": "Some LLM calls failed — keeping the previous analysis result. Retry.",
           "unknown_reason": "reason unknown"
         },
-        "group_rollup": "Group roll-up — combined {members} affiliate profiles (shared strengths {strengths}, industry exposures {exposures}). Representative financials: {company}.",
+        "group_rollup": "Group roll-up — combined {members, plural, one {# affiliate profile} other {# affiliate profiles}} (shared strengths {strengths}, industry exposures {exposures}). Representative financials: {company}.",
         "rationale": {
           "missing_part": " Not factored: {missing}.",
           "rule_based": "Rule-based overall judgement — factored: {factors}.{missingPart}"
@@ -16183,8 +16183,8 @@
           "weakness_no_financial": "Financial analysis not generated — needs completion"
         },
         "coverage": {
-          "all_unevaluated": "All {total} required capabilities are unevaluated — coverage factor not factored",
-          "summary": "{evaluated} of {total} required capabilities judged — holding ratio {coverage}, essential coverage {essential}"
+          "all_unevaluated": "All {total, plural, one {# required capability is} other {# required capabilities are}} unevaluated — coverage factor not factored",
+          "summary": "{evaluated} of {total, plural, one {# required capability} other {# required capabilities}} judged — holding ratio {coverage}, essential coverage {essential}"
         },
         "changelog": {
           "version": "Synergy consistency analysis v{versionNo} (DART {dart} · research {research} · Short List {shortlist})"
@@ -16204,12 +16204,12 @@
           },
           "dart_intake": {
             "title": "DART financial statements and business report intake",
-            "summary_found": "Received {count} accounts from the {year} business report financial statements ({corpCode}).",
+            "summary_found": "Received {count, plural, one {# account} other {# accounts}} from the {year} business report financial statements ({corpCode}).",
             "summary_failed": "DART intake failed or not applicable — {error}. Supplementing with web research."
           },
           "research": {
             "title": "External research (institutions, brokerages, news)",
-            "summary_found": "{count} external sources received — cited and used for LLM cross-checking.",
+            "summary_found": "{count, plural, one {# external source} other {# external sources}} received — cited and used for LLM cross-checking.",
             "summary_unconfigured": "Web research not configured (TAVILY_API_KEY) — supplemented with DART and LLM knowledge."
           },
           "analysis": {
@@ -16218,7 +16218,7 @@
           },
           "research_supplement": {
             "title": "External research supplement (profile-reuse path)",
-            "summary": "Added {count} external sources on the profile-reuse path — see the Sources and Notes tabs."
+            "summary": "Added {count, plural, one {# external source} other {# external sources}} on the profile-reuse path — see the Sources and Notes tabs."
           },
           "areas": {
             "title": "S1 and S2 linked synergy analysis",
@@ -16295,7 +16295,7 @@
         "label_market_growth": "Market growth rate {rate} ({basis})",
         "note_high_growth": "High-growth early market — a new entry (internal venture) can ride demand growth",
         "note_mature": "Mature market — share matters, so acquiring or combining with an existing position is favorable",
-        "label_competitive_concentrated": "Concentrated competitive structure ({players} player(s))",
+        "label_competitive_concentrated": "Concentrated competitive structure ({players, plural, one {# player} other {# players}})",
         "note_competitive_concentrated": "Concentrated market — combining with an existing position is more realistic than building new",
         "label_competitive_fragmented": "Fragmented competitive structure",
         "note_competitive_fragmented": "Fragmented market — market structure alone does not tilt the track",
@@ -16313,7 +16313,7 @@
         "note_capability_high": "The group/affiliates hold most required capabilities — room for a build entry ({basis})",
         "note_capability_low": "Many required capabilities are not held — combining with a holder is favorable ({basis})",
         "note_capability_mid": "Middle coverage — judge together with market, competition and synergy signals ({basis})",
-        "label_capability_unevaluated": "Required-capability level: {total} item(s) unevaluated",
+        "label_capability_unevaluated": "Required-capability level: {total, plural, one {# item} other {# items}} unevaluated",
         "note_capability_unevaluated": "Rows exist but held judgments are missing — record them on the S3 synergy tab",
         "note_large_gaps": " · large-gap caution (essential capability): {names}{more}",
         "more": " and more",
@@ -16328,7 +16328,7 @@
         "note": {
           "extra": {
             "no_profile": "No company profile was available, so only the S3/S4 records and opportunity context were used as evidence.",
-            "used_profiles": "Used {count} profiles."
+            "used_profiles": "Used {count, plural, one {# profile} other {# profiles}}."
           },
           "insufficient": "Not proposed because the evidence was insufficient. No external web search was used (stored data and the LLM only). A person should choose directly.",
           "no_answer": "Could not propose because the LLM response was unusable (reason: {label}). No external web search was used (stored data and the LLM only). Try again.",
@@ -16372,12 +16372,12 @@
           "no_evidence": "No company profile or disclosure evidence was used.",
           "no_profile": "No company profile was available, so only the S3 definitions and opportunity context were used as evidence.",
           "profile_more": " +{count} more",
-          "used_profiles": "Used {count} profiles ({names})."
+          "used_profiles": "Used {count, plural, one {# profile} other {# profiles}} ({names})."
         },
         "note": {
-          "failed": "{count} rows could not be proposed due to response errors (reason: {labels}); try again.",
+          "failed": "{count, plural, one {# row} other {# rows}} could not be proposed due to response errors (reason: {labels}); try again.",
           "footer": "The proposal is a draft before saving; a person confirms it.",
-          "kept": "({count} already-entered cells kept)",
+          "kept": "({count, plural, one {# already-entered cell} other {# already-entered cells}} kept)",
           "missing_row": "This row was absent from the LLM response",
           "no_answer": "Could not propose because the LLM response was unusable (reason: {labels}). No external web search was used (stored data and the LLM only). Try again.",
           "no_targets": "No rows to propose — every row has a resolution, expected level, and attainability, and S3 has not changed.",
@@ -16429,11 +16429,11 @@
           "all_judged": "Every item is already judged — the verdicts saved by a person are kept.",
           "no_grounding": "No judgeable evidence was found in the secured information or web search — a person must judge directly.",
           "no_drafts": "The evidence does not support any draft — a person must judge directly.",
-          "summary": "Created proposals for {proposed} of {total} unjudged items (secured {secured} + web search {web}). Review and edit, then confirm with \"Save verdicts\".",
-          "summary_unproposed": "Created proposals for {proposed} of {total} unjudged items (secured {secured} + web search {web}) — the remaining {unproposed} had no supporting evidence and need a person's judgement. Review and edit, then confirm with \"Save verdicts\"."
+          "summary": "Created proposals for {proposed} of {total, plural, one {# unjudged item} other {# unjudged items}} (secured {secured} + web search {web}). Review and edit, then confirm with \"Save verdicts\".",
+          "summary_unproposed": "Created proposals for {proposed} of {total, plural, one {# unjudged item} other {# unjudged items}} (secured {secured} + web search {web}) — the remaining {unproposed} had no supporting evidence and need a person's judgement. Review and edit, then confirm with \"Save verdicts\"."
         },
         "evidence": {
-          "title": "Committee review — {proposed}/{total} verdict proposals",
+          "title": "Committee review — {proposed}/{total, plural, one {# verdict proposal} other {# verdict proposals}}",
           "collected": "Collected: {items}"
         },
         "verdict": {
@@ -16513,7 +16513,7 @@
           "no_web_search": "Web search is not configured (no TAVILY_API_KEY, DDG disabled) — enter the price manually.",
           "no_results": "The search returned 0 results — no price is generated without evidence. Enter it manually or search with another phrasing.",
           "llm_unconfigured": "LLM is not configured, so prices could not be extracted from the search results — review the results and enter the price manually.",
-          "no_verified_candidates": "No price candidate with verified evidence was found (not confirmed). Reviewed {count} search results but found no price stating currency, unit, and source — enter it manually or search again."
+          "no_verified_candidates": "No price candidate with verified evidence was found (not confirmed). Reviewed {count, plural, one {# search result} other {# search results}} but found no price stating currency, unit, and source — enter it manually or search again."
         }
       },
       "lens": {
@@ -16524,15 +16524,15 @@
         "status_caution": "Caution",
         "status_undetermined": "Undetermined",
         "goal_unset": "No goals set",
-        "goal_no_case": "Goals {count} — no adopted case",
-        "goal_progress": "{met} of {count} goals met",
+        "goal_no_case": "{count, plural, one {# goal} other {# goals}} — no adopted case",
+        "goal_progress": "{met} of {count, plural, one {# goal} other {# goals}} met",
         "caption": "Decision support — final judgement and gate approval stay with people",
         "technical_warning": "Technical feasibility caution — financial figures assume the required capability and technology are secured",
         "help": "Met: a person judged every item and there is no issue. Caution: an item needs checking. Undetermined: an item has not been judged. It never caps a grade or blocks a gate.",
         "financial_no_case": "No business case is adopted.",
         "financial_no_base_sim": "No base-scenario simulation exists.",
         "financial_irr_below_hurdle": "The base-scenario IRR falls short of the hurdle rate.",
-        "financial_missed_goals": "{count} business goal(s) missed",
+        "financial_missed_goals": "{count, plural, one {# business goal} other {# business goals}} missed",
         "financial_downside_negative": "The downside-scenario NPV (p50) is below zero."
       },
       "invest_uncertainty": {
@@ -16773,7 +16773,7 @@
         "activity": {
           "prompt": "Propose 5-10 industry-tailored DD checklist items for the {domain} domain — industry: {industry} (project {projectId})",
           "title": "### [{domain}] {agent} — industry-tailored DD checklist proposal",
-          "summary": "{count} proposals (status proposed, no state rows — no effect on progress until approved).",
+          "summary": "{count, plural, one {# proposal} other {# proposals}} (status proposed, no state rows — no effect on progress until approved).",
           "provenance": "External source linked {linked}, unsourced proposals {unsourced} — unsourced proposals are marked as such (no reliability grade / lowest grade)."
         }
       }
@@ -16888,7 +16888,7 @@
           "kill_incomplete": "Kill Criteria unanswered: {unanswered} (step 2)",
           "kill_fail": "Kill Criteria unmet: {failed} (step 2)",
           "memo_pending": "IC memo snapshot not recorded (step 3)",
-          "certainty_unevidenced": "Financing-certainty precondition unmet — {lines} funding line(s) without evidence ({amount} million KRW) (step 4)",
+          "certainty_unevidenced": "Financing-certainty precondition unmet — {lines, plural, one {# funding line} other {# funding lines}} without evidence ({amount} million KRW) (step 4)",
           "certainty_unbalanced": "Financing-certainty precondition unmet — sources & uses are not balanced (step 4)"
         }
       },
@@ -16897,8 +16897,8 @@
         "bc_missing": "No adopted business case (S8)",
         "rag_missing": "Overall grade not assessed",
         "establishment_mode_missing": "Establishment mode not selected (new legal entity formation / new business unit)",
-        "establishment_business_unit": "Business-unit launch {done}/{total} — {pending} step(s) pending",
-        "establishment_new_company": "Company establishment {done}/{total} — {pending} step(s) pending"
+        "establishment_business_unit": "Business-unit launch {done}/{total} — {pending, plural, one {# step} other {# steps}} pending",
+        "establishment_new_company": "Company establishment {done}/{total} — {pending, plural, one {# step} other {# steps}} pending"
       }
     },
     "s12": {
@@ -17078,7 +17078,7 @@
       "no_structure_data": "- No investment-structure data",
       "no_decisions": "- No recorded decisions",
       "no_risks": "- No plotted risks (no DD, contract CoC, clawback or covenant records)",
-      "risk_count": "- {total} item(s) — high {high} · medium {mid} · low {low} (snapshot {hash})",
+      "risk_count": "- {total, plural, one {# item} other {# items}} — high {high} · medium {mid} · low {low} (snapshot {hash})",
       "risk_item": "  - [{severity}] {label} ({likelihood}×{impact}{assessed}{mitigation})",
       "assessed_suffix": ", human-assessed",
       "mitigation_suffix": " — mitigation: {mitigation}",
@@ -17188,7 +17188,7 @@
         "confirmed": "(confirmed status)",
         "unconfirmed": "(before confirmed status)",
         "unjudged": "attainability unjudged",
-        "months": "{months} months",
+        "months": "{months, plural, one {# month} other {# months}}",
         "line": "{capability} (necessity {necessity}, held {held}; {judgement})",
         "necessity": {
           "essential": "essential",
@@ -17218,7 +17218,7 @@
       },
       "s5": {
         "gaps": "Capability gaps: {total} — {items}",
-        "check": "Required-capability check (S5): confirmed status {confirmed} · before confirmed status {awaiting} · Capability Judgement Stale {stale} · unjudged {unjudged} item(s) — reference information, not an approval condition",
+        "check": "Required-capability check (S5): confirmed status {confirmed} · before confirmed status {awaiting} · Capability Judgement Stale {stale} · unjudged {unjudged, plural, one {# item} other {# items}} — reference information, not an approval condition",
         "none": "S5 capability assessment: none",
         "large_gaps": "Large-gap caution: {names}",
         "entry_strategy": "Entry strategy: {text}",
@@ -17313,8 +17313,8 @@
         "s3_line": "- S3 fit and synergy score: proposal (AI draft — human confirmed status is shown on the score row above) · no grade data (no grade column, so omitted)",
         "advisory_signal": "- {label} · {leans} · weight {weight} — {note}",
         "base_rates": "- Base rates (past route decisions): {items}",
-        "base_rate_item": "{track} {decisions} case(s) (entity_ic GO {go}{killed})",
-        "killed": ", {count} kill(s) with learning",
+        "base_rate_item": "{track} {decisions, plural, one {# case} other {# cases}} (entity_ic GO {go}{killed})",
+        "killed": ", {count, plural, one {# kill} other {# kills}} with learning",
         "base_rates_none": "- Base rates (past route decisions): no records",
         "rereview": "- Re-review triggers: {triggers}",
         "rereview_none": "- Re-review triggers: none",
@@ -17436,7 +17436,7 @@
           "dscr_missing": "Downside DSCR cannot be computed",
           "basis_downside": "downside",
           "basis_base": "base (no downside case)",
-          "breached": "DSCR covenant breached ({count} periods, {basis} scenario)",
+          "breached": "DSCR covenant breached ({count, plural, one {# period} other {# periods}}, {basis} scenario)",
           "min_below": "Minimum DSCR {min}x (year {year}, {basis} scenario) is below the {floor}x floor"
         },
         "funding": {

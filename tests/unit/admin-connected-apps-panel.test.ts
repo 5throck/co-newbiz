@@ -174,7 +174,7 @@ describe("§ fleet table (P2 Report standard)", () => {
   test("연결 사용자 cell renders the server-derived count (never recomputed client-side)", () => {
     expect(SECTION).toMatch(/t\("userCount", \{ p1: a\.authorized_users \}\)/);
     expect(SECTION).toContain('className="tabular-nums"');
-    expect(koOf("admin.connectedApps.userCount")).toBe("{p1}명");
+    expect(koOf("admin.connectedApps.userCount")).toBe("{p1, plural, other {#명}}");
   });
 
   test("중단 일시 cell: compact date-time, — while operating", () => {
@@ -338,7 +338,7 @@ describe("catalog (ko master + en parity, the design's key table)", () => {
     // literal-brace param (the i18n-audit quote-discipline gate).
     expect(koOf("admin.connectedApps.stopConfirmTitle")).toBe("‘{p1}’ 앱을 중단할까요?");
     expect(koOf("admin.connectedApps.startConfirmTitle")).toBe("‘{p1}’ 앱을 시작할까요?");
-    expect(koOf("admin.connectedApps.stoppedToast")).toContain("{p2}개 연결이 해지되었습니다");
+    expect(koOf("admin.connectedApps.stoppedToast")).toContain("{p2, plural, other {#개 연결이 해지되었습니다}}");
     expect(koOf("admin.connectedApps.startedToast")).toContain("다시 연결해야 합니다");
     expect(koOf("admin.pageIntro.connectedApps")).toContain("즉시 해지됩니다");
   });

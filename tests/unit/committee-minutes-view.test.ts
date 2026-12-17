@@ -18,6 +18,7 @@ import { readFileSync } from "node:fs";
 import type { CommitteeMinutesV2Json } from "../../app/web-next/lib/committee-minutes-schema.ts";
 import type { TurnView } from "../../app/web-next/lib/committee-progress-view.ts";
 import { normSrc } from "./helpers/src-normalize.ts";
+import { renderIcuMessage } from "./helpers/icu-render.ts";
 
 const WEB = "../../app/web-next";
 const { renderToStaticMarkup } = (await import(`${WEB}/node_modules/react-dom/server.js`)) as {
@@ -366,11 +367,11 @@ describe("history row: time and chair summary", () => {
   });
 
   const trFor =
-    (catalog: Record<string, unknown>) =>
+    (catalog: Record<string, unknown>, locale = "ko") =>
     (key: string, values: Record<string, unknown> = {}) => {
       let node: unknown = catalog;
       for (const part of key.split(".")) node = (node as Record<string, unknown>)[part];
-      return String(node).replace(/\{(\w+)\}/g, (_, k) => String(values[k]));
+      return renderIcuMessage(String(node), locale, values);
     };
 
   test("chairSummaryLines: display names, no raw gate id / agent key, natural dissent wording (ko)", () => {

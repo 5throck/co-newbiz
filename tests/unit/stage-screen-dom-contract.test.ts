@@ -128,7 +128,7 @@ const HEAD = '<div class="stage-head">';
 // react-dom/server (React 19) emits the strip details with an extra open=""
 // attribute — match the class prefix only so the test survives that quirk.
 const STRIP = '<details class="handoff-panel"';
-const RAIL = '<nav aria-label="Stages"';
+const RAIL = '<nav aria-label="단계"';
 const TABS_BAR = '<div class="stage-tabs-bar">';
 
 interface FrameParts {

@@ -363,7 +363,7 @@ describe("R2-A wayfinding", () => {
 
   test("the S1 report has the stage rail and a next-step action to S2", async () => {
     await visit(s.page, app, `/deals/${O}/s1?industry=demo-s1-s12-industry`);
-    await s.page.getByRole("navigation", { name: "Stages" }).waitFor({ state: "visible", timeout: 30_000 });
+    await s.page.getByRole("navigation", { name: "단계" }).waitFor({ state: "visible", timeout: 30_000 });
     await s.page.getByRole("button", { name: /산업 목록으로/ }).waitFor({ state: "visible" });
     await s.page.getByRole("link", { name: /다음: S2 기회 발굴/ }).click();
     await s.page.waitForURL(new RegExp(`/deals/${O}/s2`), { timeout: 30_000 });

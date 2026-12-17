@@ -179,7 +179,7 @@ describe("establishment mode/view helpers localize; Korean defaults stay exact",
         "en",
       ),
     ).toBe("Status changed → Done · MCP");
-    expect(reopenWarningText({ steps: [4, 5], count: 2, since: "2026-12-17" }, "en")).toContain("step(s) 4·5");
+    expect(reopenWarningText({ steps: [4, 5], count: 2, since: "2026-12-17" }, "en")).toContain("steps 4·5");
   });
 });
 
@@ -297,11 +297,11 @@ describe("capability cost lines catalog + English rendering", () => {
       grandKrwM: 3000,
       manualExcludedNeedsConfirm: 0,
     } as never;
-    expect(reflectionSummary(totals, "en")).toContain("1 item(s) reflected");
+    expect(reflectionSummary(totals, "en")).toContain("1 item reflected");
     expect(reflectionSummary(totals)).toContain("1건 반영");
     expect(
       unifiedFooter([{ kind: "capability", capabilityKey: "k1", pendingRemoval: false } as never], totals, "en").text,
-    ).toContain("1 item(s)");
+    ).toContain("1 item");
     const unified = unifiedInvestmentRows([], [line], {}, {}, "en")[0];
     expect(unified && unified.kind === "capability" ? unified.note : "").toContain("Linked from S5 judgement");
   });

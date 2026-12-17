@@ -95,7 +95,7 @@ describe("WebDiscoveryPanel — the one-ignore chip (§3.5, §5.9)", () => {
 
   test("en locale renders the English text from the same key", () => {
     const html = panel({ webProposals: [suggestion({ ignore_count: 1 })] }, "en");
-    expect(html).toContain("Ignored 1 time(s)");
+    expect(html).toContain("Ignored 1 time");
     expect(html).not.toContain("무시");
   });
 
@@ -148,10 +148,10 @@ describe("catalog — ignoredCountChip + failedToIgnore in ko and en (§5.9)", (
       const panels = s67(catalog).discoveryPanels;
       const base = s67(catalog).useBrownfieldBase;
       expect((panels.ignoredCountChip ?? "").length).toBeGreaterThan(0);
-      expect(panels.ignoredCountChip).toContain("{count}");
+      expect(panels.ignoredCountChip).toContain("{count, plural");
       expect((base.failedToIgnore ?? "").length).toBeGreaterThan(0);
     }
-    expect(s67(ko).discoveryPanels.ignoredCountChip).toBe("무시 {count}회");
-    expect(s67(en).discoveryPanels.ignoredCountChip).toBe("Ignored {count} time(s)");
+    expect(s67(ko).discoveryPanels.ignoredCountChip).toBe("무시 {count, plural, other {#회}}");
+    expect(s67(en).discoveryPanels.ignoredCountChip).toBe("Ignored {count, plural, one {# time} other {# times}}");
   });
 });
