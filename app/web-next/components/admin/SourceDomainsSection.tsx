@@ -7,6 +7,7 @@
 // gate is inherited from app/admin/layout.tsx.
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { pickLocalizedValue } from "../../i18n/config.ts";
 import { api } from "../../lib/api.ts";
 import { formatDateTime } from "../../lib/format.ts";
 import {
@@ -166,7 +167,7 @@ export function SourceDomainsSection() {
     const key = SOURCE_DOMAIN_CATEGORY_KEYS[code];
     if (key && ta.has(key as never)) return ta(key as never);
     const meta = categories[code];
-    if (meta) return locale === "en" ? meta.labelEn : meta.labelKo;
+    if (meta) return pickLocalizedValue(locale, { ko: meta.labelKo, en: meta.labelEn }) ?? meta.labelKo;
     return code;
   }
 

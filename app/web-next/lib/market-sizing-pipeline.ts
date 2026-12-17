@@ -41,7 +41,12 @@ import {
   type ResearchSourcesDetailed,
   type WebSource,
 } from "./web-research.ts";
-import { localeForMarket, type SearchLocaleProfile, type SearchMarketContext } from "./s1-search-locale.ts";
+import {
+  localeForMarket,
+  marketGeographyForSearchLanguage,
+  type SearchLocaleProfile,
+  type SearchMarketContext,
+} from "./s1-search-locale.ts";
 import {
   S1_SEARCH_BUDGET,
   buildDeterministicQueries,
@@ -4285,7 +4290,7 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
           if (!isWebResearchConfigured()) return [];
           try {
             const r = await researchSourcesDetailed([query], limit, {
-              locale: localeForMarket({ marketGeography: locale === "ko" ? "domestic" : "global" }),
+              locale: localeForMarket({ marketGeography: marketGeographyForSearchLanguage(locale) }),
               maxResultsPerQuery: limit,
               deadlineAt: anchorDeadlineAt,
             });

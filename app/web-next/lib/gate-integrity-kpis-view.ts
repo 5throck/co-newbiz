@@ -3,6 +3,7 @@
 
 import type { BreachCode, BreachItem, FamilyStatus, NotReadyReason } from "./gate-integrity-readiness.ts";
 import { formatPct } from "./format.ts";
+import { defaultLocale, getLocaleEntry } from "../i18n/config.ts";
 
 export const KPI_GATE_OPTIONS = [
   "screening",
@@ -287,7 +288,17 @@ export function notReadyText(r: NotReadyReason): { key: string; params: Record<s
   }
 }
 
+/** Library runbook document pairs (library documents are ko/en pairs by schema;
+ * pair selection is registry-driven, unknown locales fall back to the default). */
+const RUNBOOK_DOC_IDS: Readonly<Record<string, string>> = {
+  ko: "rb-gate-integrity-enforce-flip-ko",
+  en: "rb-gate-integrity-enforce-flip",
+};
+const DEFAULT_RUNBOOK_DOC_ID = RUNBOOK_DOC_IDS[defaultLocale] ?? RUNBOOK_DOC_IDS.en;
+
 /** Runbook document id in the /library hub for the active UI language. */
 export function runbookHref(locale: string): string {
-  return `/library?doc=${locale === "ko" ? "rb-gate-integrity-enforce-flip-ko" : "rb-gate-integrity-enforce-flip"}`;
+  const entry = getLocaleEntry(locale);
+  const code = entry && entry.status !== "retired" ? entry.code : defaultLocale;
+  return `/library?doc=${RUNBOOK_DOC_IDS[code] ?? DEFAULT_RUNBOOK_DOC_ID}`;
 }

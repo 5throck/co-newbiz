@@ -13,7 +13,7 @@
 // unit-testable without a DOM (the repo has no jsdom/happy-dom).
 
 import { localeCollator } from "./format.ts";
-import { intlTag } from "../i18n/config.ts";
+import { defaultLocale, intlTag } from "../i18n/config.ts";
 
 /** Display time zone every period bucket is computed in (design §5, time zone). */
 export const BOARD_TIME_ZONE = "Asia/Seoul";
@@ -127,7 +127,7 @@ export function groupByMonth<T extends PeriodDated>(
   opts: { sort?: BoardSort; locale?: string } = {},
 ): PeriodGroup<T>[] {
   const sort = opts.sort ?? "newest";
-  const collator = collatorFor(opts.locale ?? "ko");
+  const collator = collatorFor(opts.locale ?? defaultLocale);
   const buckets = new Map<string, PeriodGroup<T>>();
   const unknown: PeriodGroup<T> = { id: UNKNOWN_GROUP_ID, year: null, month: null, items: [] };
   for (const item of items) {
