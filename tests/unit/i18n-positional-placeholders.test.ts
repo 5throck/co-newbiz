@@ -1,7 +1,8 @@
 // Locale batch G (design 2026-12-17-locale-g-positional-placeholders-design):
 // positional `{pN}` placeholder rename. Proves the frozen key→semantic-name
 // maps cover every mapped catalog key in ko/en, the migrated admin/ops (G1),
-// pages (G2), components (G3) and stages.s1-s5 (G4) namespaces carry zero positional placeholders
+// pages (G2), components (G3), stages.s1-s5 (G4) and stages.s6-s8 (G5a)
+// namespaces carry zero positional placeholders
 // (the four percentile-name keys stay untouched and unmigrated namespaces keep
 // their positional placeholders), call-site bindings carry semantic names, and
 // representative messages render identically in both locales through
@@ -85,6 +86,7 @@ describe("batch G — positional placeholder rename maps", () => {
     expect(counts.pages).toEqual({ keys: 111, occurrences: 131 });
     expect(counts.components).toEqual({ keys: 114, occurrences: 161 });
     expect(counts["stages-s1-s5"]).toEqual({ keys: 143, occurrences: 187 });
+    expect(counts["stages-s6-s8"]).toEqual({ keys: 111, occurrences: 176 });
     const pagesMap = MAPS.find((map) => map.batch === "pages");
     expect(pagesMap).toBeDefined();
     expect(pagesMap!.namespaces.every((ns) => ns.startsWith("pages."))).toBe(true);
@@ -100,9 +102,14 @@ describe("batch G — positional placeholder rename maps", () => {
     expect(stagesMap!.namespaces).toHaveLength(30);
     expect(stagesMap!.namespaces.every((ns) => /^stages\.s[1-5]\./.test(ns))).toBe(true);
     expect(Object.keys(stagesMap!.keys).every((key) => /^stages\.s[1-5]\./.test(key))).toBe(true);
+    const stages68Map = MAPS.find((map) => map.batch === "stages-s6-s8");
+    expect(stages68Map).toBeDefined();
+    expect(stages68Map!.namespaces).toHaveLength(19);
+    expect(stages68Map!.namespaces.every((ns) => /^stages\.s(?:67|8)\./.test(ns))).toBe(true);
+    expect(Object.keys(stages68Map!.keys).every((key) => /^stages\.s(?:67|8)\./.test(key))).toBe(true);
   });
 
-  test("migrated admin/ops, pages, components and stages.s1-s5 namespaces carry zero positional placeholders; percentile names stay untouched", () => {
+  test("migrated admin/ops, pages, components and stages.s1-s8 namespaces carry zero positional placeholders; percentile names stay untouched", () => {
     for (const map of MAPS) {
       for (const ns of map.namespaces) {
         const offending = [...Object.entries(KO), ...Object.entries(EN)].filter(
@@ -134,26 +141,32 @@ describe("batch G — positional placeholder rename maps", () => {
         !mappedNamespaces.some((ns) => key.startsWith(`${ns}.`)) &&
         POSITIONAL.test(KO[key] ?? ""),
     );
-    expect(unmigratedKeys).toHaveLength(225);
+    expect(unmigratedKeys).toHaveLength(114);
     const unmigratedOccurrences = unmigratedKeys.reduce(
       (sum, key) => sum + (KO[key].match(/\{\s*p[1-8]\s*[,}]/g)?.length ?? 0),
       0,
     );
-    expect(unmigratedOccurrences).toBe(320);
+    expect(unmigratedOccurrences).toBe(144);
     for (const prefix of ["stages.", "s1Reference.", "market.sizing.", "common."]) {
       expect(unmigratedKeys.filter((key) => key.startsWith(prefix)).length, prefix).toBeGreaterThan(0);
     }
     expect(unmigratedKeys.some((key) => key.startsWith("components."))).toBe(false);
     expect(unmigratedKeys.some((key) => key.startsWith("payload."))).toBe(false);
-    const earlyStages = unmigratedKeys.filter((key) => /^stages\.s[1-5]\./.test(key));
+    const earlyStages = unmigratedKeys.filter((key) => /^stages\.s[1-8]\./.test(key));
     expect(earlyStages).toHaveLength(0);
-    expect(unmigratedKeys.filter((key) => key.startsWith("stages."))).toHaveLength(210);
+    expect(unmigratedKeys.filter((key) => key.startsWith("stages."))).toHaveLength(99);
+    expect(unmigratedKeys.filter((key) => key.startsWith("stages.s9."))).toHaveLength(22);
+    expect(unmigratedKeys.filter((key) => key.startsWith("stages.s10."))).toHaveLength(14);
+    expect(unmigratedKeys.filter((key) => key.startsWith("stages.s11."))).toHaveLength(47);
+    expect(unmigratedKeys.filter((key) => key.startsWith("stages.s12."))).toHaveLength(16);
     expect(unmigratedKeys.filter((key) => key.startsWith("s1Reference."))).toHaveLength(6);
     expect(unmigratedKeys.filter((key) => key.startsWith("market.sizing."))).toHaveLength(5);
     expect(unmigratedKeys.filter((key) => key.startsWith("common."))).toHaveLength(4);
     expect(KO["stages.s5.stage.p1ItemSSavedTotal"]).toContain("{count");
     expect(KO["stages.s5.stage.p1ItemSSavedTotal"]).not.toMatch(POSITIONAL);
-    expect(KO["stages.s8.stage.p1Adopt"]).toContain("{p1}");
+    expect(KO["stages.s8.stage.p1Adopt"]).toContain("{row}");
+    expect(KO["stages.s8.stage.p1Adopt"]).not.toMatch(POSITIONAL);
+    expect(KO["stages.s9.capabilityDdTab.p1Judgement"]).toContain("{p1}");
     expect(KO["s1Reference.baseLabel"]).toContain("{p1}");
     expect(KO["common.gate.lockedReason"]).toContain("{p1}");
     expect(KO["market.sizing.growth.growthGapText"]).toContain("{p1}");
@@ -220,9 +233,36 @@ describe("batch G — positional placeholder rename maps", () => {
     expect(EN["stages.s1.sizingCharts.regionPriorConflictHead"]).toBe(
       "Sources in conflict — {prior} and {conflict} differ by {gap}pp on a region; {prior} used, pending human adjudication",
     );
+    expect(KO["stages.s67.shortlistSection.p1ItemS"]).toBe(" ({count, plural, other {#건}})");
+    expect(EN["stages.s67.shortlistSection.p1ItemS"]).toBe(" ({count, plural, one {# item} other {# items}})");
+    expect(KO["stages.s67.shortlistSection.p1UnconfirmedProposalSIncluded"]).toBe(
+      " (미확정 제안 {count, plural, other {#건}} 포함)",
+    );
+    expect(EN["stages.s67.shortlistSection.p1UnconfirmedProposalSIncluded"]).toBe(
+      " ({count, plural, one {# unconfirmed proposal} other {# unconfirmed proposals}} included)",
+    );
+    expect(KO["stages.s8.stage.cleanUpP1LegacyModel"]).toBe("예전 모델 {count, plural, other {#건}} 정리");
+    expect(EN["stages.s8.stage.cleanUpP1LegacyModel"]).toBe(
+      "Clean up {count, plural, one {# legacy model} other {# legacy models}}",
+    );
+    expect(EN["stages.s8.stage.unreferencedP1CaseSAre"]).toBe(
+      "Unreferenced {unreferenced, plural, one {# case is} other {# cases are}} deleted (with audit records); {referenced, plural, one {# referenced case is} other {# cases referenced are}} archived, not deleted. Models with a target are untouched.",
+    );
+    expect(KO["stages.s8.wacc.betaPanel.collectDone"]).toBe(
+      "수집을 마쳤습니다. 관측치 {count, plural, other {#건}}을 기록했습니다.",
+    );
+    expect(EN["stages.s8.wacc.betaPanel.collectDone"]).toBe(
+      "Collection finished. {count, plural, one {# observation} other {# observations}} recorded.",
+    );
+    expect(KO["stages.s8.wacc.waccPanel.savedWithWarningsP1"]).toBe(
+      "검토가 필요한 경고 {count, plural, other {#건}}이 있습니다. 위쪽 상태 표시에서 확인하세요.",
+    );
+    expect(EN["stages.s8.wacc.waccPanel.savedWithWarningsP1"]).toBe(
+      "{count, plural, one {# warning needs} other {# warnings need}} your review — see the status badge above.",
+    );
   });
 
-  test("admin, pages, components and stages.s1-s5 production sources/tests carry no positional { pN: bindings", () => {
+  test("admin, pages, components and stages.s1-s8 production sources/tests carry no positional { pN: bindings", () => {
     const roots = [
       "app/web-next/components/admin",
       "app/web-next/app/admin",
@@ -262,10 +302,10 @@ describe("batch G — positional placeholder rename maps", () => {
     }
     files.push(join(ROOT, "tests/unit/schedule-cron-picker.test.ts"));
     files.push(join(ROOT, "app/web-next/app/flows/flows-view-lib.ts"));
-    // Batch G3 — components.* production sources (excluding the two files that
-    // still carry an unmigrated-namespace binding: TargetScopeEditor's
-    // `market.sizing.countryData.optionLabel` and TargetEvalTab's
-    // `stages.s67.aiEval.acceptOneLabel`, covered by explicit checks below).
+    // Batch G3 — components.* production sources (excluding TargetScopeEditor,
+    // which still carries an unmigrated-namespace binding:
+    // `market.sizing.countryData.optionLabel`, covered by explicit checks below;
+    // TargetEvalTab's `stages.s67.aiEval.acceptOneLabel` migrated in G5a).
     for (const rel of [
       "app/web-next/components/DriverLinksPanel.tsx",
       "app/web-next/components/EntryMarketContextStrip.tsx",
@@ -343,6 +383,28 @@ describe("batch G — positional placeholder rename maps", () => {
       "tests/unit/sizing-propagation-render.test.ts",
       "tests/unit/i18n-paired-tag-tripwire.test.ts",
       "tests/unit/i18n-plural-quality.test.ts",
+      // Batch G5a — stages.s67–s8 production sources and updated expectations.
+      "app/web-next/components/brownfield-target/TargetEvalTab.tsx",
+      "app/web-next/components/stages/S8LensStrip.tsx",
+      "app/web-next/components/stages/S8PartHeader.tsx",
+      "app/web-next/components/stages/TechnicalLensPanel.tsx",
+      "app/web-next/components/stages/BepAnalysisPanel.tsx",
+      "app/web-next/components/stages/BusinessCaseStage.tsx",
+      "app/web-next/components/stages/brownfield/AiEvalPromote.tsx",
+      "app/web-next/components/stages/brownfield/useBrownfieldTargets.ts",
+      "app/web-next/components/stages/brownfield/ShortlistSection.tsx",
+      "app/web-next/components/stages/brownfield/evalBrief.ts",
+      "app/web-next/components/stages/brownfield/LonglistTable.tsx",
+      "app/web-next/components/stages/brownfield/DiscoveryPanels.tsx",
+      "app/web-next/components/business-case/ValuationMethodology.tsx",
+      "app/web-next/components/business-case/ParamsPanel.tsx",
+      "app/web-next/components/business-case/GoalAttainment.tsx",
+      "app/web-next/components/business-case/TargetCostingPanel.tsx",
+      "app/web-next/components/business-case/S5ConnectBlock.tsx",
+      "app/web-next/components/business-case/GoalsPanel.tsx",
+      "app/web-next/components/wacc/BetaPanel.tsx",
+      "app/web-next/components/wacc/WaccPanel.tsx",
+      "tests/unit/s8-goals-ui.test.ts",
     ]) {
       files.push(join(ROOT, rel));
     }
@@ -359,7 +421,9 @@ describe("batch G — positional placeholder rename maps", () => {
       "utf8",
     );
     expect(targetEvalSrc).toContain('t("scoreOf100", { score: catScore.score })');
+    expect(targetEvalSrc).toContain('ta("acceptOneLabel", { item: it.label })');
     expect(targetEvalSrc).not.toContain("{ p1: catScore.score }");
+    expect(targetEvalSrc).not.toContain("{ p1: it.label }");
     const gateDecisionSrc = readFileSync(join(ROOT, "app/web-next/components/GateDecisionPanel.tsx"), "utf8");
     expect(gateDecisionSrc).toContain('t("recordTheP1P2Decision", { gate:');
     expect(gateDecisionSrc).not.toMatch(/recordTheP1P2Decision[\s\S]{0,140}?\bp[1-8]\s*:/);
@@ -369,7 +433,7 @@ describe("batch G — positional placeholder rename maps", () => {
     expect(capabilityLinkageSrc).not.toContain("values?.p1");
   });
 
-  test("representative migrated admin, pages and components keys render in ko and en", () => {
+  test("representative migrated admin, pages, components and stages keys render in ko and en", () => {
     expect(renderIcuMessage(EN["admin.connectedApps.userCount"] as string, "en", { count: 1 })).toBe("1 user");
     expect(renderIcuMessage(EN["admin.connectedApps.userCount"] as string, "en", { count: 2 })).toBe("2 users");
     expect(renderIcuMessage(KO["admin.connectedApps.userCount"] as string, "ko", { count: 1 })).toBe("1명");
@@ -696,5 +760,145 @@ describe("batch G — positional placeholder rename maps", () => {
     expect(
       renderIcuMessage(KO["stages.s4.evalTab.draftSavedP1"] as string, "ko", { savedAt: "2026-12-17 10:00" }),
     ).toBe("초안 저장됨 · 2026-12-17 10:00 · ");
+    expect(renderIcuMessage(EN["stages.s67.shortlistSection.p1ItemS"] as string, "en", { count: 1 })).toBe(" (1 item)");
+    expect(renderIcuMessage(EN["stages.s67.shortlistSection.p1ItemS"] as string, "en", { count: 2 })).toBe(
+      " (2 items)",
+    );
+    expect(renderIcuMessage(KO["stages.s67.shortlistSection.p1ItemS"] as string, "ko", { count: 2 })).toBe(" (2건)");
+    expect(
+      renderIcuMessage(EN["stages.s67.shortlistSection.p1UnconfirmedProposalSIncluded"] as string, "en", { count: 2 }),
+    ).toBe(" (2 unconfirmed proposals included)");
+    expect(
+      renderIcuMessage(KO["stages.s67.shortlistSection.p1UnconfirmedProposalSIncluded"] as string, "ko", { count: 2 }),
+    ).toBe(" (미확정 제안 2건 포함)");
+    expect(
+      renderIcuMessage(EN["stages.s67.shortlistSection.p1ProceedAsAProject"] as string, "en", { opportunity: "Demo" }),
+    ).toBe("Demo — proceed as a project (after target selection approval, S7 → S8)");
+    expect(
+      renderIcuMessage(KO["stages.s67.shortlistSection.p1ProceedAsAProject"] as string, "ko", { opportunity: "Demo" }),
+    ).toBe("Demo — 프로젝트로 추진 (대상 선정 승인 이후, S7 → S8)");
+    expect(
+      renderIcuMessage(EN["stages.s67.shortlistSection.nineItemJudgementP1P2P3P4P5"] as string, "en", {
+        assessed: 2,
+        total: 5,
+        unconfirmed: " · U",
+        unjudged: " · R",
+        unmet: " · F",
+      }),
+    ).toBe("9-item judgement 2/5 · U · R · F");
+    expect(
+      renderIcuMessage(KO["stages.s67.shortlistSection.nineItemJudgementP1P2P3P4P5"] as string, "ko", {
+        assessed: 2,
+        total: 5,
+        unconfirmed: " · U",
+        unjudged: " · R",
+        unmet: " · F",
+      }),
+    ).toBe("9개 항목 판정 2/5 · U · R · F");
+    expect(
+      renderIcuMessage(EN["stages.s67.shortlistSection.p1P2"] as string, "en", { item: "Text", required: " (req)" }),
+    ).toBe("Text (req)");
+    expect(renderIcuMessage(EN["stages.s8.stage.deleteBusinessCaseTargetP1"] as string, "en", { target: "Demo" })).toBe(
+      "Delete Business Case — target: Demo",
+    );
+    expect(renderIcuMessage(KO["stages.s8.stage.deleteBusinessCaseTargetP1"] as string, "ko", { target: "Demo" })).toBe(
+      "Business Case 삭제 — 대상: Demo",
+    );
+    expect(renderIcuMessage(KO["stages.s8.stage.p1Adopt"] as string, "ko", { row: "a · b" })).toBe("a · b 채택");
+    expect(renderIcuMessage(EN["stages.s8.stage.p1Adopt"] as string, "en", { row: "a · b" })).toBe("a · b adopt");
+    expect(
+      renderIcuMessage(EN["stages.s8.stage.unreferencedP1CaseSAre"] as string, "en", {
+        unreferenced: 1,
+        referenced: 2,
+      }),
+    ).toBe(
+      "Unreferenced 1 case is deleted (with audit records); 2 cases referenced are archived, not deleted. Models with a target are untouched.",
+    );
+    expect(
+      renderIcuMessage(EN["stages.s8.stage.unreferencedP1CaseSAre"] as string, "en", {
+        unreferenced: 2,
+        referenced: 1,
+      }),
+    ).toBe(
+      "Unreferenced 2 cases are deleted (with audit records); 1 referenced case is archived, not deleted. Models with a target are untouched.",
+    );
+    expect(
+      renderIcuMessage(KO["stages.s8.stage.unreferencedP1CaseSAre"] as string, "ko", {
+        unreferenced: 2,
+        referenced: 1,
+      }),
+    ).toBe(
+      "미참조 2건은 삭제(감사 기록 포함), 채택·게이트 근거로 참조된 1건은 삭제하지 않고 보관합니다. 대상이 지정된 모델은 건드리지 않습니다.",
+    );
+    expect(
+      renderIcuMessage(EN["stages.s8.goalsPanel.p1BasisP2"] as string, "en", { source: "Market", value: "10%" }),
+    ).toBe("Market 10%");
+    expect(
+      renderIcuMessage(KO["stages.s8.goalAttainment.p1MetP2MissedP3"] as string, "ko", {
+        header: "Case A",
+        met: 2,
+        missed: 1,
+        indeterminate: 0,
+        manual: 1,
+      }),
+    ).toBe("Case A: 충족 2 · 미달 1 · 판정불가 0 · 수동 확인 1");
+    expect(renderIcuMessage(EN["stages.s8.wacc.betaPanel.collectDone"] as string, "en", { count: 1 })).toBe(
+      "Collection finished. 1 observation recorded.",
+    );
+    expect(renderIcuMessage(EN["stages.s8.wacc.betaPanel.collectDone"] as string, "en", { count: 2 })).toBe(
+      "Collection finished. 2 observations recorded.",
+    );
+    expect(renderIcuMessage(KO["stages.s8.wacc.betaPanel.collectDone"] as string, "ko", { count: 2 })).toBe(
+      "수집을 마쳤습니다. 관측치 2건을 기록했습니다.",
+    );
+    expect(renderIcuMessage(EN["stages.s8.wacc.waccPanel.savedWithWarningsP1"] as string, "en", { count: 1 })).toBe(
+      "1 warning needs your review — see the status badge above.",
+    );
+    expect(renderIcuMessage(EN["stages.s8.wacc.waccPanel.savedWithWarningsP1"] as string, "en", { count: 2 })).toBe(
+      "2 warnings need your review — see the status badge above.",
+    );
+    expect(renderIcuMessage(KO["stages.s8.wacc.waccPanel.savedWithWarningsP1"] as string, "ko", { count: 2 })).toBe(
+      "검토가 필요한 경고 2건이 있습니다. 위쪽 상태 표시에서 확인하세요.",
+    );
+    expect(
+      renderIcuMessage(EN["stages.s8.wacc.waccPanel.regressionP1P2DaysP3"] as string, "en", {
+        r2: "0.85",
+        days: "250",
+        start: "2025-01-01",
+        end: "2025-12-31",
+      }),
+    ).toBe("Time-series regression · R² 0.85 · 250 days (2025-01-01~2025-12-31)");
+    expect(
+      renderIcuMessage(KO["stages.s8.wacc.waccPanel.regressionP1P2DaysP3"] as string, "ko", {
+        r2: "0.85",
+        days: "250",
+        start: "2025-01-01",
+        end: "2025-12-31",
+      }),
+    ).toBe("시계열 회귀 · R² 0.85 · 250일 (2025-01-01~2025-12-31)");
+    expect(
+      renderIcuMessage(EN["stages.s8.wacc.waccPanel.savedRunP1P2"] as string, "en", {
+        run: "r1",
+        note: " — variance noted",
+      }),
+    ).toBe("Saved — run r1 — variance noted");
+    expect(
+      renderIcuMessage(EN["stages.s8.valuationMethodology.marketBasisGrowthSourceComparison"] as string, "en", {
+        marketGrowth: "6.0",
+        marketSource: "Market A",
+        pastGrowth: "4.0",
+        pastSource: "Past B",
+      }),
+    ).toBe(
+      'The market basis\'s 6.0 comes from "Market A", and the past basis\'s 4.0 from "Past B". To change the growth assumption, use the growth rate override (bc.growth_override) in the parameters tab.',
+    );
+    expect(
+      renderIcuMessage(EN["stages.s8.targetCostingPanel.filledInPriceP1P2"] as string, "en", {
+        price: "1,000",
+        currency: "KRW",
+        unit: "EA",
+        source: "Quote",
+      }),
+    ).toBe("Filled in price 1,000 KRW/EA — source: Quote. Confirm by saving.");
   });
 });

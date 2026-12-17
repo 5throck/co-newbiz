@@ -148,8 +148,8 @@ export function WebDiscoveryPanel({ ctx }: { ctx: BrownfieldStageState }) {
                               s.dart_corp_code ?? null,
                               "web_proposal",
                               t("webSearchProposalP1Source", {
-                                p1: s.rationale.slice(0, 80),
-                                p2: s.sources[0]?.url ?? t("none"),
+                                rationale: s.rationale.slice(0, 80),
+                                source: s.sources[0]?.url ?? t("none"),
                               }),
                             )
                           }

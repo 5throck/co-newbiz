@@ -176,20 +176,24 @@ export function S5ConnectBlock({
       const skipped =
         pv.import.skipped.length > 0
           ? t("itemsNotImportedP1P2", {
-              p1: pv.import.skipped.length,
-              p2: pv.import.skipped.map((k) => `${k.line} (${SKIP_REASON(tr)[k.reason] ?? k.reason})`).join(", "),
+              count: pv.import.skipped.length,
+              items: pv.import.skipped.map((k) => `${k.line} (${SKIP_REASON(tr)[k.reason] ?? k.reason})`).join(", "),
             })
           : t("nothingIsLeftUnimported");
       const run = pv.confirmed_run_exists
         ? t("aConfirmedS5InvestmentSimulation")
         : t("noConfirmedS5InvestmentSimulation");
       const d = pv.pin.current.totals;
-      const totals = t("s5PlanTotalKrwMillions", { p1: fmt(d.capex), p2: fmt(d.labor_opex), p3: fmt(d.gov_rnd) });
+      const totals = t("s5PlanTotalKrwMillions", {
+        capex: fmt(d.capex),
+        laborOpex: fmt(d.labor_opex),
+        govRnd: fmt(d.gov_rnd),
+      });
       const change = [
         pv.pin.has_pin ? t("refreshTheS5FixedReference") : t("createdTheS5FixedReference"),
         pv.will_set.investment_basis
-          ? t("changeTheInvestmentBasisFrom", { p1: tr(BASIS_LABEL[pv.current.investment_basis]) })
-          : t("keepTheInvestmentBasisAs", { p1: tr(BASIS_LABEL[pv.current.investment_basis]) }),
+          ? t("changeTheInvestmentBasisFrom", { basis: tr(BASIS_LABEL[pv.current.investment_basis]) })
+          : t("keepTheInvestmentBasisAs", { basis: tr(BASIS_LABEL[pv.current.investment_basis]) }),
         t("setTheS5PlanSource"),
       ].join(" / ");
       confirm(
@@ -209,14 +213,14 @@ export function S5ConnectBlock({
         },
         {
           body: t("itemsToImportP1P2P3P4P5P6P7P8", {
-            p1: pv.import.importable,
-            p2: pv.import.manual_lines,
-            p3: pv.import.capability_lines,
-            p4: skipped,
-            p5: run,
-            p6: totals,
-            p7: change,
-            p8: next,
+            importable: pv.import.importable,
+            manual: pv.import.manual_lines,
+            capability: pv.import.capability_lines,
+            skipped: skipped,
+            run: run,
+            totals: totals,
+            change: change,
+            note: next,
           }),
           confirmLabel: tc("link"),
         },
@@ -238,9 +242,9 @@ export function S5ConnectBlock({
       const p = pv.pin.pinned?.totals;
       const c = pv.pin.current.totals;
       const diff = t("totalKrwMillionsCapexP1", {
-        p1: dl(p?.capex, c.capex),
-        p2: dl(p?.labor_opex, c.labor_opex),
-        p3: dl(p?.gov_rnd, c.gov_rnd),
+        capex: dl(p?.capex, c.capex),
+        laborOpex: dl(p?.labor_opex, c.labor_opex),
+        govRnd: dl(p?.gov_rnd, c.gov_rnd),
       });
       confirm(
         t("refreshFromLatestS5"),
@@ -258,7 +262,7 @@ export function S5ConnectBlock({
           })();
         },
         {
-          body: t("p1RefreshingKeepsTheCurrent", { p1: diff, p2: next }),
+          body: t("p1RefreshingKeepsTheCurrent", { diff: diff, note: next }),
           confirmLabel: t("refresh"),
         },
       );
@@ -288,7 +292,7 @@ export function S5ConnectBlock({
         })();
       },
       {
-        body: t("switchesThePlanToThe", { p1: next }),
+        body: t("switchesThePlanToThe", { note: next }),
         confirmLabel: t("revert"),
         tone: "danger",
       },

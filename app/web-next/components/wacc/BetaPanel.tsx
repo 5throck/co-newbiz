@@ -138,8 +138,8 @@ export function BetaPanel({
       formatter: (p: unknown) => {
         const d = (p as { seriesType: string; value: [number, number] }).value;
         return t("marketP1AssetP2", {
-          p1: formatPct(d[0], { suffix: "" }),
-          p2: formatPct(d[1], { suffix: "" }),
+          market: formatPct(d[0], { suffix: "" }),
+          asset: formatPct(d[1], { suffix: "" }),
         });
       },
     },
@@ -255,9 +255,9 @@ export function BetaPanel({
   });
   const collectMessage =
     collectPhase === "done"
-      ? t("collectDone", { p1: Number(collectRun?.result?.collected ?? 0) })
+      ? t("collectDone", { count: Number(collectRun?.result?.collected ?? 0) })
       : collectPhase === "failed"
-        ? t("collectFailed", { p1: collectRun?.error ?? "" })
+        ? t("collectFailed", { error: collectRun?.error ?? "" })
         : collectStartError !== null
           ? collectStartError || t("collectStartFailed")
           : null;
@@ -356,7 +356,7 @@ export function BetaPanel({
                       <button
                         type="button"
                         className="text-[color:var(--muted-fg)] hover:text-[color:var(--red-fg)] px-1"
-                        aria-label={t("deleteP1Row", { p1: p.name || t("peerP1", { p1: i + 1 }) })}
+                        aria-label={t("deleteP1Row", { peer: p.name || t("peerP1", { number: i + 1 }) })}
                         onClick={() => onPeers(peers.filter((_, j) => j !== i))}
                       >
                         ✕
@@ -461,11 +461,11 @@ export function BetaPanel({
                       <dl className="mt-1 grid gap-x-3 gap-y-0.5 grid-cols-[max-content_1fr] text-[color:var(--muted-fg)] tabular-nums">
                         <dt>
                           {t("stockP1", {
-                            p1: collection.subject_company_name ? ` (${collection.subject_company_name})` : "",
+                            company: collection.subject_company_name ? ` (${collection.subject_company_name})` : "",
                           })}
                         </dt>
                         <dd>{seriesRange(collection.price)}</dd>
-                        <dt>{t("p1Index", { p1: collection.index_market ?? "KOSPI" })}</dt>
+                        <dt>{t("p1Index", { index: collection.index_market ?? "KOSPI" })}</dt>
                         <dd>{seriesRange(collection.index)}</dd>
                         <dt>{t("pairedIndex")}</dt> {/* INTERIM-WORDING */}
                         <dd>{indexPairingNote(collection, indexChoice !== null)}</dd>
