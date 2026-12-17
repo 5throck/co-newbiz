@@ -6721,7 +6721,18 @@
   "format": {
     "krwMillionsUnit": "백만 원",
     "eokUnit": "억",
-    "eokWonUnit": "억원"
+    "eokWonUnit": "억원",
+    "krwMValue": "{value}백만원",
+    "krwEokValue": "{value}억",
+    "monthsValue": "{value}개월",
+    "amountUnit": {
+      "krw": "원",
+      "krwK": "천원",
+      "krwM": "백만원",
+      "krwEok": "억원",
+      "fxM": "백만 {currency}",
+      "fxEok": "억 {currency}"
+    }
   },
   "killCriteria": {
     "titles": {

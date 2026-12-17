@@ -12,6 +12,7 @@ import { ColGroup } from "../ui.tsx";
 import { RowMenu, type RowMenuItem } from "../crud.tsx";
 import { useModalFocus } from "../../lib/use-modal-focus.ts";
 import { useLocale, useTranslations } from "next-intl";
+import { formatNumber } from "../../lib/format.ts";
 import {
   allowedTrancheTransitions,
   nextTrancheNo,
@@ -40,8 +41,6 @@ type Dlg =
   | { kind: "status"; t: TrancheView; next: TrancheStatus }
   | { kind: "retire"; t: TrancheView };
 
-const fmtAmount = (n: number) => n.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
-
 export function CapexTrancheTable({
   projectId,
   tranches,
@@ -59,6 +58,7 @@ export function CapexTrancheTable({
   const t = useTranslations("stages.s10.capexTranche");
   const locale = useLocale();
   const tc = useTranslations("common");
+  const fmtAmount = (n: number) => formatNumber(n, locale, { maximumFractionDigits: 2 });
   /** Capex tranche status chip → catalog key (ko master wording mirrors the former labels.ts TRANCHE_STATUS_LABEL). */
   const TRANCHE_STATUS_KEY: Record<string, string> = {
     planned: "statusPlanned",

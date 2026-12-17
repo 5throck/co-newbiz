@@ -8,9 +8,9 @@
 import type { TranslatorFn } from "../../i18n/config.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Envelope } from "../../lib/api.ts";
-import { formatPct } from "../../lib/format.ts";
+import { formatNumber, formatPct } from "../../lib/format.ts";
 import { Button, ParamTable } from "../ui.tsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { runExclusive } from "../../lib/submit-guard.ts";
 import {
   IDEMPOTENCY_HEADER,
@@ -52,8 +52,8 @@ interface GapAnalysis {
   created_at: string;
 }
 
-const won = (v: number, t: TranslatorFn): string =>
-  t("p1Krw", { p1: v.toLocaleString(undefined, { maximumFractionDigits: 1 }) });
+const won = (v: number, t: TranslatorFn, locale: string): string =>
+  t("p1Krw", { p1: formatNumber(v, locale, { maximumFractionDigits: 1 }) });
 // target_margin and gap_ratio are ratios (lib/target-costing.ts: "target_margin
 // must be in the [0, 1) range"); two decimals come from lib/format.ts, and a
 // non-finite gap (allowable cost = 0) renders as an em dash, not "Infinity%".
@@ -62,6 +62,7 @@ const pct = (v: number): string => formatPct(v);
 export function TargetCostingPanel({ projectId }: { projectId: string }) {
   const t = useTranslations("stages.s8.targetCostingPanel");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const [latest, setLatest] = useState<GapAnalysis | null>(null);
   const [threshold, setThreshold] = useState(0.1);
   const [marketPrice, setMarketPrice] = useState("");
@@ -157,7 +158,7 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {
       searched_at: new Date().toISOString(),
     });
     setMessage(
-      t("filledInPriceP1P2", { p1: p.unit_price.toLocaleString(), p2: p.currency, p3: p.unit, p4: p.source_name }),
+      t("filledInPriceP1P2", { p1: formatNumber(p.unit_price, locale), p2: p.currency, p3: p.unit, p4: p.source_name }),
     );
   }
 
@@ -241,13 +242,13 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {
               caption={t("latestGapAnalysis")}
               labelHeader={tc("items")}
               rows={[
-                { label: t("marketPrice"), value: won(latest.marketPrice, t) },
+                { label: t("marketPrice"), value: won(latest.marketPrice, t, locale) },
                 { label: t("targetMargin"), value: pct(latest.targetMargin) },
-                { label: t("allowedCost"), value: won(latest.allowableCost, t) },
-                { label: t("estimatedUnitCost"), value: won(latest.estimatedUnitCost, t) },
+                { label: t("allowedCost"), value: won(latest.allowableCost, t, locale) },
+                { label: t("estimatedUnitCost"), value: won(latest.estimatedUnitCost, t, locale) },
                 {
                   label: tc("gap"),
-                  value: won(latest.gap, t),
+                  value: won(latest.gap, t, locale),
                   source: (
                     <span className={`status-chip ${latest.thresholdExceeded ? "status-danger" : "status-info"}`}>
                       {pct(latest.gapRatio)} {latest.thresholdExceeded ? t("thresholdExceeded") : t("withinThreshold")}
@@ -295,7 +296,7 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold tabular-nums">
-                      {p.unit_price.toLocaleString()} {p.currency}/{p.unit}
+                      {formatNumber(p.unit_price, locale)} {p.currency}/{p.unit}
                     </span>
                     <Button type="button" size="sm" onClick={() => applyProposal(p)}>
                       {t("useThisPrice")}
@@ -360,7 +361,8 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {
           </label>
           {gapRatioPreview !== null && allowable !== null && gapPreview !== null && (
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-              {t("previewAllowedCost")} {won(allowable, t)} {t("gap")} {won(gapPreview, t)} ({pct(gapRatioPreview)})
+              {t("previewAllowedCost")} {won(allowable, t, locale)} {t("gap")} {won(gapPreview, t, locale)} (
+              {pct(gapRatioPreview)})
             </p>
           )}
           <Button

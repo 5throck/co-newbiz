@@ -1,4 +1,5 @@
 // @version 1.0.0
+import { formatNumber, type Locale } from "./format.ts";
 /**
  * Pure view-model for the overseas statement provenance contract (design
  * 2026-12-15-overseas-financial-sourcing §9.2). No React/i18n dependency so it
@@ -110,7 +111,10 @@ export function derivationText(fact: ProvenanceFactViewInput): string | null {
   return "derived";
 }
 
-export function buildProvenanceRows(facts: ProvenanceFactViewInput[]): ProvenanceRowView[] {
+export function buildProvenanceRows(
+  facts: ProvenanceFactViewInput[],
+  locale: Locale | string = "en",
+): ProvenanceRowView[] {
   return facts.map((f, index) => {
     const origin = normalizeOrigin(f);
     const unit = unitDisplay(f.currency, f.unitCode, f.unitScale);
@@ -118,7 +122,7 @@ export function buildProvenanceRows(facts: ProvenanceFactViewInput[]): Provenanc
       key: `${f.filing.id}:${f.accountCode}:${f.periodEnd}:${f.factOrigin}:${index}`,
       accountCode: f.accountCode,
       conceptTag: f.conceptTag,
-      valueDisplay: `${f.value.toLocaleString("en-US")} ${unit}`,
+      valueDisplay: `${formatNumber(f.value, locale)} ${unit}`,
       currency: f.currency,
       unitCode: f.unitCode,
       unitScale: f.unitScale,

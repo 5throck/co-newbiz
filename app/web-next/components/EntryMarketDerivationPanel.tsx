@@ -11,6 +11,7 @@
 // payload byte-identical (base chain as before via the lib mappers).
 import { useEffect, useState } from "react";
 import { useLocale } from "next-intl";
+import { formatNumber } from "../lib/format.ts";
 import { api } from "../lib/api.ts";
 import {
   DERIVATION_BASE_STEP_COUNT,
@@ -269,7 +270,7 @@ export function EntryMarketDerivationPanel({
           {anchor != null && (
             <>
               {" · "}
-              {t("s1Anchor")} <strong className="mono-num">{anchor.toLocaleString()}</strong>{" "}
+              {t("s1Anchor")} <strong className="mono-num">{formatNumber(anchor, locale)}</strong>{" "}
               {data.scope_unit_basis ? unitBasisLabel(data.scope_unit_basis) : t("anchorUnitUndeclared")}
             </>
           )}
@@ -472,7 +473,7 @@ export function EntryMarketDerivationPanel({
       {preview && (
         <p className="text-[length:var(--fs-caption)] mb-1" data-testid="entry-market-preview">
           {t("preview", {
-            value: preview.entry_market_krw_m.toLocaleString(),
+            value: formatNumber(preview.entry_market_krw_m, locale),
             unit: data?.scope_unit_basis ? unitBasisLabel(data.scope_unit_basis) : t("anchorUnitUndeclared"),
             factor: preview.factor_product.toFixed(4),
           })}
@@ -481,7 +482,7 @@ export function EntryMarketDerivationPanel({
       {data?.computed && (
         <p className="text-[length:var(--fs-caption)] mb-1" data-testid="entry-market-computed">
           {t("computed", {
-            value: data.computed.entry_market_krw_m.toLocaleString(),
+            value: formatNumber(data.computed.entry_market_krw_m, locale),
             unit: data?.scope_unit_basis ? unitBasisLabel(data.scope_unit_basis) : t("anchorUnitUndeclared"),
             factor: data.computed.factor_product.toFixed(4),
           })}

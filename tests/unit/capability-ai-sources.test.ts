@@ -549,7 +549,7 @@ describe("B3. optional same-group scope", () => {
       "utf8",
     );
     expect(src).toContain("body.includeGroupMembers === true");
-    expect(src).toContain("selectGroupExtraMembers(allMembers, scoped)");
+    expect(src).toContain("selectGroupExtraMembers(allMembers, scoped, undefined, outputLocale)");
   });
 });
 

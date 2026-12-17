@@ -8,7 +8,8 @@
 // 하나("결정 확정")다. 수정 시에는 제안값과 수정값을 나란히 보여준다(show-diff).
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatDateTime } from "../../../../lib/format.ts";
 import { api, ApiError } from "../../../../lib/api.ts";
 import { Button, PageState, PrimaryAction } from "../../../../components/ui.tsx";
 import { ReviewBuckets } from "../../../../components/ReviewBuckets.tsx";
@@ -87,8 +88,8 @@ const STATUS_NOTE_KEY: Record<Proposal["status"], string> = {
 const RAG_KEY = { green: "ragGreen", amber: "ragAmber", red: "ragRed" } as const;
 const RAG_CLASS = { green: "status-green", amber: "status-amber", red: "status-red" } as const;
 
-function fmt(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString("ko-KR") : "—";
+function fmt(iso: string | null, locale: string): string {
+  return iso ? formatDateTime(iso, locale) : "—";
 }
 
 function show(value: unknown): string {
@@ -97,6 +98,7 @@ function show(value: unknown): string {
 
 export default function ProposalConfirmPage() {
   const t = useTranslations("pages.proposalConfirm");
+  const locale = useLocale();
   const params = useParams<{ id: string }>();
   const id = params.id;
   const [view, setView] = useState<ConfirmView | null>(null);
@@ -293,13 +295,13 @@ export default function ProposalConfirmPage() {
               </div>
               <div>
                 <dt>{t("dtExpires")}</dt>
-                <dd>{fmt(proposal.expires_at)}</dd>
+                <dd>{fmt(proposal.expires_at, locale)}</dd>
               </div>
               {proposal.status === "confirmed" && (
                 <div>
                   <dt>{t("dtConfirmed")}</dt>
                   <dd>
-                    {proposal.confirmed_by_user_id} · {fmt(proposal.confirmed_at)}
+                    {proposal.confirmed_by_user_id} · {fmt(proposal.confirmed_at, locale)}
                     {proposal.resulting_record_id
                       ? ` · ${t("recordSuffix", { id: proposal.resulting_record_id })}`
                       : ""}

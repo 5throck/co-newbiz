@@ -16,6 +16,7 @@
 // language (stored English stays the audit record).
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { formatInteger } from "../lib/format.ts";
 import { AlertTriangle, ChevronDown, ChevronRight, Clock } from "lucide-react";
 import { api } from "../lib/api.ts";
 import { useAuth } from "../lib/auth-client.tsx";
@@ -845,8 +846,8 @@ export function ReviewBuckets({
                 )}
                 <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                   {tr("review.tokenCap", {
-                    used: view.token_cap.used.toLocaleString(),
-                    cap: view.token_cap.cap.toLocaleString(),
+                    used: formatInteger(view.token_cap.used, locale),
+                    cap: formatInteger(view.token_cap.cap, locale),
                   })}
                 </span>
               </div>

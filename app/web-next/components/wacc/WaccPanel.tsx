@@ -53,7 +53,7 @@ import { DerivationTable } from "./DerivationTable.tsx";
 import { api, ApiError } from "../../lib/api.ts";
 import TargetSelector, { type AnalysisTarget } from "../TargetSelector.tsx";
 import { resolveTargetScope } from "../../lib/target-default.ts";
-import { formatPct } from "../../lib/format.ts";
+import { formatInteger, formatPct } from "../../lib/format.ts";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { canWriteProject } from "../../lib/project-write-access.ts";
 import { useCollectRun } from "../../lib/use-collect-run.ts";
@@ -854,10 +854,10 @@ export function WaccPanel({ projectId }: { projectId: string }) {
   const taxBracketText = (x: Sugg) =>
     x.bracket
       ? x.bracket.upper_krw_million === null
-        ? t("taxBracketRangeOpen", { lower: x.bracket.lower_krw_million.toLocaleString("en-US") })
+        ? t("taxBracketRangeOpen", { lower: formatInteger(x.bracket.lower_krw_million, locale) })
         : t("taxBracketRange", {
-            lower: x.bracket.lower_krw_million.toLocaleString("en-US"),
-            upper: x.bracket.upper_krw_million.toLocaleString("en-US"),
+            lower: formatInteger(x.bracket.lower_krw_million, locale),
+            upper: formatInteger(x.bracket.upper_krw_million, locale),
           })
       : "";
   const taxSourceLink = (x: Sugg) => {
@@ -878,7 +878,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
     if (x.basis === "bracket_estimate" && x.income_period && x.estimated_income_krw_million != null) {
       const args = {
         period: x.income_period,
-        income: x.estimated_income_krw_million.toLocaleString("en-US"),
+        income: formatInteger(x.estimated_income_krw_million, locale),
       };
       lines.push(
         x.income_account === "operating_income"

@@ -6721,7 +6721,18 @@
   "format": {
     "krwMillionsUnit": "KRW millions",
     "eokUnit": "×100M",
-    "eokWonUnit": "×100M KRW"
+    "eokWonUnit": "×100M KRW",
+    "krwMValue": "{value} million KRW",
+    "krwEokValue": "{value} ×100M KRW",
+    "monthsValue": "{value} months",
+    "amountUnit": {
+      "krw": "KRW",
+      "krwK": "thousand KRW",
+      "krwM": "million KRW",
+      "krwEok": "100 million KRW",
+      "fxM": "million {currency}",
+      "fxEok": "100 million {currency}"
+    }
   },
   "killCriteria": {
     "titles": {

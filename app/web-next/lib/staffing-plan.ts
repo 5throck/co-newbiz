@@ -14,6 +14,7 @@
 // nothing saves without the person's POST.
 import { sha256Hex } from "./capability-linkage.ts";
 import { formatNumber, formatPct, type Locale } from "./format.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export const STAFFING_PLAN_SOURCE = "staffing_plan" as const;
 
@@ -495,9 +496,11 @@ export function findStaffingDuplicateWarnings(
   return out;
 }
 
-/** "1,250백만원" — same format as the capability lib's formatKrwM, kept local to avoid a cycle. */
+/** "1,250백만원" (ko) / "1,250 million KRW" (en) — same format as the capability lib's formatKrwM. */
 export const formatStaffingKrwM = (krwM: number, locale: Locale | string = "ko"): string =>
-  `${formatNumber(round2(krwM), locale, { maximumFractionDigits: 2 })}백만원`;
+  catalogText(locale ?? "ko", "format.krwMValue", {
+    value: formatNumber(round2(krwM), locale, { maximumFractionDigits: 2 }),
+  });
 
 export type StaffingAuditCode =
   | "missing_salary"
