@@ -296,9 +296,9 @@ export function CommitteePanel({
           `/api/opportunities/${encodeURIComponent(opportunityId)}/committee-sessions/${encodeURIComponent(sessionId)}?locale=${encodeURIComponent(locale)}`,
         )
         .then((r) => setTranscript(r.data))
-        .catch((e) => setError(e instanceof Error ? e.message : "세션 불러오기 실패"));
+        .catch((e) => setError(e instanceof Error ? e.message : tr("components.committeePanel.error.sessionLoad")));
     },
-    [opportunityId, locale],
+    [opportunityId, locale, tr],
   );
 
   // Load the history; if a session is still convening (reload / navigation
@@ -376,7 +376,7 @@ export function CommitteePanel({
     } catch {
       setMinutesRecord({ payload: null, state: "loading" });
       setMeetingWindow(null);
-      setError("회의록을 불러오지 못했습니다.");
+      setError(tr("components.committeePanel.error.minutesLoad"));
     }
   }
 
@@ -385,7 +385,7 @@ export function CommitteePanel({
   function finalizeConvene(sessionId: string) {
     setLive(null); // the finished transcript takes over from the live view
     setTurnLive(null);
-    setNotice(`위원회 세션이 소집되었습니다 (${sessionId.slice(-6)}).`);
+    setNotice(tr("components.committeePanel.notice.sessionConvened", { suffix: sessionId.slice(-6) }));
     loadSessions();
     loadTranscript(sessionId);
     if (meetingWindowRef.current) void openMinutesRecord(sessionId);
@@ -527,7 +527,7 @@ export function CommitteePanel({
     try {
       let effectiveBrief = briefMd;
       if (beforeConvene) {
-        setNotice("심의 근거(사전 검토 제안)를 준비하는 중...");
+        setNotice(tr("components.committeePanel.notice.preparingBrief"));
         const fresh = await beforeConvene();
         if (fresh) effectiveBrief = fresh;
       }
@@ -550,7 +550,7 @@ export function CommitteePanel({
         finalizeConvene(r.data.sessionId);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "위원회 소집 실패");
+      setError(err instanceof Error ? err.message : tr("components.committeePanel.error.convene"));
     } finally {
       conveningRef.current = false;
       setBusy(false);
@@ -569,12 +569,12 @@ export function CommitteePanel({
       );
       setNotice(
         r.data.status === "synthesized"
-          ? "의장 종합이 완료되었습니다 — 제안을 확인하세요."
-          : `라운드 ${r.data.round ?? ""}가 시작되었습니다.`,
+          ? tr("components.committeePanel.notice.synthesized")
+          : tr("components.committeePanel.notice.roundStarted", { round: r.data.round ?? "" }),
       );
       loadTranscript(transcript.sessionId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "세션 진행 실패");
+      setError(err instanceof Error ? err.message : tr("components.committeePanel.error.advance"));
     } finally {
       setBusy(false);
     }
@@ -658,10 +658,10 @@ export function CommitteePanel({
         },
       );
       setPosition({ text: "", recommendation: "go" });
-      setNotice("입장이 기록되었습니다.");
+      setNotice(tr("components.committeePanel.notice.positionRecorded"));
       loadTranscript(transcript.sessionId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "입장 제출 실패");
+      setError(err instanceof Error ? err.message : tr("components.committeePanel.error.positionSubmit"));
     } finally {
       setBusy(false);
     }
@@ -679,7 +679,11 @@ export function CommitteePanel({
         gate: transcript.evaluation.gate,
         decision: form.decision,
         rationale:
-          form.rationale.trim() || `위원회 심의(${committeeKey}) 제안 ${transcript.evaluation.recommendation} 인용`,
+          form.rationale.trim() ||
+          tr("components.committeePanel.rationaleDefault", {
+            committee: committeeKey,
+            recommendation: transcript.evaluation.recommendation,
+          }),
         gate_evaluation_id: transcript.evaluation.gateEvaluationId,
         ...(form.decision === "hold"
           ? {
@@ -692,10 +696,13 @@ export function CommitteePanel({
       });
       setForm({ decision: "go", rationale: "", missing: "" });
       setNotice(
-        `결정이 기록되었습니다 (${tr(GATE_LABEL_KEY[transcript.evaluation.gate] ?? transcript.evaluation.gate)} · ${form.decision.toUpperCase()}).`,
+        tr("components.committeePanel.notice.decisionRecorded", {
+          gate: tr(GATE_LABEL_KEY[transcript.evaluation.gate] ?? transcript.evaluation.gate),
+          decision: form.decision.toUpperCase(),
+        }),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "결정 기록 실패");
+      setError(err instanceof Error ? err.message : tr("components.committeePanel.error.decisionRecord"));
     } finally {
       setBusy(false);
     }
@@ -717,9 +724,9 @@ export function CommitteePanel({
         { confirm: true },
       );
       setMinutesConfirmed(true);
-      setNotice("회의록이 확정되었습니다.");
+      setNotice(tr("components.committeePanel.notice.minutesConfirmed"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "회의록 확정 실패");
+      setError(err instanceof Error ? err.message : tr("components.committeePanel.error.minutesConfirm"));
     } finally {
       setBusy(false);
     }
@@ -824,19 +831,19 @@ export function CommitteePanel({
   const closeMeetingWindow = () => setMeetingWindow(null);
 
   return (
-    <section aria-label="위원회 심의" className="market-section sizing-step">
+    <section aria-label={tr("components.committeePanel.section.aria")} className="market-section sizing-step">
       <h3 className="sizing-step-title text-[length:var(--fs-body)]">
-        <span className="sizing-step-badge">⚖️</span> {committeeLabel} — 위원회 심의
+        <span className="sizing-step-badge">⚖️</span>{" "}
+        {tr("components.committeePanel.section.title", { committee: committeeLabel })}
       </h3>
       <p className="mb-2 text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
-        에이전트 위원회는 심의하여 <strong>제안</strong>만 남깁니다. 진행·보류·중단 기록은 검토자의 클릭으로만
-        이루어집니다 (경계 #2).
+        {tr("components.committeePanel.section.body")}
       </p>
 
       {canAct && (
         <div className="flex flex-wrap items-end gap-2 mb-3">
           <label className="text-[length:var(--fs-caption)]">
-            <span className="block mb-1">의사결정 모드</span>
+            <span className="block mb-1">{tr("components.committeePanel.form.decisionMode")}</span>
             <select
               value={decisionMode}
               onChange={(e) => setDecisionMode(e.target.value as typeof decisionMode)}
@@ -848,7 +855,7 @@ export function CommitteePanel({
             </select>
           </label>
           <label className="text-[length:var(--fs-caption)]">
-            <span className="block mb-1">진행</span>
+            <span className="block mb-1">{tr("components.committeePanel.form.gate")}</span>
             <select
               value={gate}
               onChange={(e) => setGate(e.target.value as typeof gate)}
@@ -863,14 +870,20 @@ export function CommitteePanel({
           </label>
           {headerPrimary ? (
             <PrimaryAction
-              label={busy ? "처리 중..." : (conveneLabel ?? "위원회 소집")}
+              label={
+                busy
+                  ? tr("components.committeePanel.action.processing")
+                  : (conveneLabel ?? tr("components.committeePanel.action.convene"))
+              }
               disabled={busy}
-              disabledReason="처리 중입니다 — 완료될 때까지 기다려 주세요."
+              disabledReason={tr("components.committeePanel.action.processingReason")}
               onClick={() => void convene()}
             />
           ) : (
             <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => void convene()}>
-              {busy ? "처리 중..." : (conveneLabel ?? "위원회 소집")}
+              {busy
+                ? tr("components.committeePanel.action.processing")
+                : (conveneLabel ?? tr("components.committeePanel.action.convene"))}
             </button>
           )}
         </div>
@@ -911,9 +924,9 @@ export function CommitteePanel({
           onToggle={(e) => setHistoryOpen((e.target as HTMLDetailsElement).open)}
         >
           <summary className="text-[length:var(--fs-caption)] font-semibold cursor-pointer">
-            위원회 소집 이력{" "}
+            {tr("components.committeePanel.history.summary")}{" "}
             <span className="text-[length:var(--fs-caption)] font-normal text-[color:var(--muted-fg)]">
-              {sessions.length}건 — 펼치면 소집 기록과 심의 결과를 볼 수 있습니다
+              {tr("components.committeePanel.history.count", { count: sessions.length })}
             </span>
           </summary>
           <div className="mt-1">
@@ -962,9 +975,11 @@ export function CommitteePanel({
       {transcript && expandedSessionId === transcript.sessionId && (
         <div>
           <p className="text-[length:var(--fs-caption)] font-semibold mb-2">
-            심의 결과 — {(() => {
+            {tr("components.committeePanel.result.title")} {(() => {
               const s = sessions.find((x) => x.sessionId === transcript.sessionId);
-              return s ? `${formatDateTimeHm(s.startedAt, locale)} 소집분` : "세션";
+              return s
+                ? tr("components.committeePanel.result.convenedAt", { time: formatDateTimeHm(s.startedAt, locale) })
+                : tr("components.committeePanel.result.session");
             })()}
           </p>
           {/* 의장 종합(PROPOSAL) + 소수 의견 — 목업 grid2e 두 카드 */}
@@ -972,13 +987,17 @@ export function CommitteePanel({
             <div className="grid gap-3 md:grid-cols-2 mb-3">
               <div className="card">
                 <h4 className="text-[length:var(--fs-body)] font-semibold mb-1">
-                  의장 종합 (제안){" "}
+                  {tr("components.committeePanel.result.chairSummary")}{" "}
                   <span
                     className={`status-chip ${transcript.evaluation.recommendation === "go" ? "status-green" : transcript.evaluation.recommendation === "hold" ? "status-amber" : "status-red"}`}
                   >
                     {REC_LABEL[transcript.evaluation.recommendation] ?? transcript.evaluation.recommendation}
                   </span>
-                  {dissents.length > 0 && <span className="status-chip status-red ml-1">거부권 이견 반영</span>}
+                  {dissents.length > 0 && (
+                    <span className="status-chip status-red ml-1">
+                      {tr("components.committeePanel.result.dissentReflected")}
+                    </span>
+                  )}
                 </h4>
                 {(() => {
                   const ev = transcript.evaluation;
@@ -1000,9 +1019,13 @@ export function CommitteePanel({
                 })()}
               </div>
               <div className="card">
-                <h4 className="text-[length:var(--fs-body)] font-semibold mb-1">소수 의견 (원문 보존)</h4>
+                <h4 className="text-[length:var(--fs-body)] font-semibold mb-1">
+                  {tr("components.committeePanel.result.minority")}
+                </h4>
                 {dissents.length === 0 ? (
-                  <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] m-0">이견 없음</p>
+                  <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] m-0">
+                    {tr("components.committeePanel.result.noDissent")}
+                  </p>
                 ) : (
                   dissents.map((d) => (
                     <pre
@@ -1042,11 +1065,13 @@ export function CommitteePanel({
           {transcript.engine !== "turns" && (
             <details className="mb-3">
               <summary className="text-[length:var(--fs-caption)] font-semibold cursor-pointer">
-                입장 원문 (라운드별)
+                {tr("components.committeePanel.result.positionsByRound")}
               </summary>
               {transcript.rounds.map((r) => (
                 <div key={r.round} className="mt-2 mb-3">
-                  <p className="text-[length:var(--fs-caption)] font-semibold mb-1">라운드 {r.round}</p>
+                  <p className="text-[length:var(--fs-caption)] font-semibold mb-1">
+                    {tr("components.committeePanel.result.round", { round: r.round })}
+                  </p>
                   {r.positions.map((p) => (
                     <div key={p.positionId} className="mb-2 pl-2 border-l-2" style={{ borderColor: "var(--muted-fg)" }}>
                       <p className="text-[length:var(--fs-caption)] mb-1">
@@ -1057,7 +1082,10 @@ export function CommitteePanel({
                         </span>{" "}
                         <span className="tabular-nums">{p.memberType === "human" ? p.humanUserId : p.agentKey}</span>
                         {p.confidence !== null && (
-                          <span className="text-[color:var(--muted-fg)]"> · 신뢰도 {p.confidence}</span>
+                          <span className="text-[color:var(--muted-fg)]">
+                            {" "}
+                            · {tr("components.committeePanel.result.confidence", { confidence: p.confidence })}
+                          </span>
                         )}
                       </p>
                       <pre
@@ -1074,12 +1102,14 @@ export function CommitteePanel({
           )}
 
           {/* 회의록 — 모달로 보기(포맷된 요약) + 다운로드(원문 markdown) + 확정 */}
-          <section className="mt-2 mb-3" aria-label="회의록">
-            <p className="text-[length:var(--fs-body)] font-semibold mb-1">회의록</p>
+          <section className="mt-2 mb-3" aria-label={tr("components.committeePanel.minutes.aria")}>
+            <p className="text-[length:var(--fs-body)] font-semibold mb-1">
+              {tr("components.committeePanel.minutes.title")}
+            </p>
             <span className="actions-row">
               {transcript.engine !== "turns" && (
                 <button type="button" className="btn-ghost btn-sm" onClick={() => setMinutesOpen(true)}>
-                  회의록 보기
+                  {tr("components.committeePanel.minutes.view")}
                 </button>
               )}
               <a
@@ -1088,7 +1118,7 @@ export function CommitteePanel({
                 target="_blank"
                 rel="noreferrer"
               >
-                다운로드 (.md)
+                {tr("components.committeePanel.minutes.download")}
               </a>
               {canAct && (
                 <button
@@ -1097,7 +1127,9 @@ export function CommitteePanel({
                   disabled={busy || minutesConfirmed}
                   onClick={() => void confirmMinutes()}
                 >
-                  {minutesConfirmed ? "✓ 확정됨" : "회의록 확정"}
+                  {minutesConfirmed
+                    ? tr("components.committeePanel.minutes.confirmed")
+                    : tr("components.committeePanel.minutes.confirm")}
                 </button>
               )}
             </span>
@@ -1108,18 +1140,18 @@ export function CommitteePanel({
               {canAct && (
                 <form
                   className="sizing-new-form mt-3"
-                  aria-label="위원회 제안 확정 (인간 기록)"
+                  aria-label={tr("components.committeePanel.confirm.aria")}
                   onSubmit={(e) => {
                     e.preventDefault();
                     void confirm();
                   }}
                 >
                   <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
-                    제안 확정은 인간만 수행합니다 — 의사결정 기록(위원회 제안이 기본값, 변경 가능)과 동일한 경로입니다.
+                    {tr("components.committeePanel.confirm.note")}
                   </p>
                   <div className="flex flex-wrap items-end gap-2">
                     <label className="text-[length:var(--fs-caption)]">
-                      <span className="block mb-1">결정</span>
+                      <span className="block mb-1">{tr("components.committeePanel.confirm.decision")}</span>
                       <select
                         value={form.decision}
                         onChange={(e) => setForm({ ...form, decision: e.target.value as typeof form.decision })}
@@ -1131,7 +1163,7 @@ export function CommitteePanel({
                       </select>
                     </label>
                     <label className="text-[length:var(--fs-caption)] flex-1 min-w-[14rem]">
-                      <span className="block mb-1">근거 (비우면 제안 인용)</span>
+                      <span className="block mb-1">{tr("components.committeePanel.confirm.rationale")}</span>
                       <input
                         value={form.rationale}
                         onChange={(e) => setForm({ ...form, rationale: e.target.value })}
@@ -1141,7 +1173,7 @@ export function CommitteePanel({
                   </div>
                   {form.decision === "hold" && (
                     <label className="block mt-2 text-[length:var(--fs-caption)]">
-                      <span className="block mb-1">미완료 산출물 (HOLD 필수)</span>
+                      <span className="block mb-1">{tr("components.committeePanel.confirm.missing")}</span>
                       <textarea
                         value={form.missing}
                         onChange={(e) => setForm({ ...form, missing: e.target.value })}
@@ -1151,7 +1183,7 @@ export function CommitteePanel({
                     </label>
                   )}
                   <button type="submit" className="btn-ghost btn-sm mt-2" disabled={busy}>
-                    결정 기록 (인간 확정)
+                    {tr("components.committeePanel.confirm.submit")}
                   </button>
                 </form>
               )}
@@ -1178,21 +1210,21 @@ export function CommitteePanel({
                 {humanText && (
                   <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
                     {transcript.meta.decision_mode === "hybrid"
-                      ? "hybrid: 각 라운드에 인간 입장 1건 이상이 필요합니다."
-                      : "human_only: 인간 위원 입장을 제출하세요."}
+                      ? tr("components.committeePanel.human.hybridHint")
+                      : tr("components.committeePanel.human.humanOnlyHint")}
                   </p>
                 )}
                 {humanText && (
                   <form
                     className="sizing-new-form mb-2"
-                    aria-label="인간 위원 입장 제출"
+                    aria-label={tr("components.committeePanel.human.formAria")}
                     onSubmit={(e) => {
                       e.preventDefault();
                       void submitPosition();
                     }}
                   >
                     <label className="block text-[length:var(--fs-caption)]">
-                      <span className="block mb-1">입장 내용</span>
+                      <span className="block mb-1">{tr("components.committeePanel.human.position")}</span>
                       <textarea
                         value={position.text}
                         onChange={(e) => setPosition({ ...position, text: e.target.value })}
@@ -1203,7 +1235,7 @@ export function CommitteePanel({
                     </label>
                     <div className="flex flex-wrap items-end gap-2 mt-2">
                       <label className="text-[length:var(--fs-caption)]">
-                        <span className="block mb-1">권고</span>
+                        <span className="block mb-1">{tr("components.committeePanel.human.recommendation")}</span>
                         <select
                           value={position.recommendation}
                           onChange={(e) =>
@@ -1220,13 +1252,15 @@ export function CommitteePanel({
                         </select>
                       </label>
                       <button type="submit" className="btn-ghost btn-sm" disabled={busy || !position.text.trim()}>
-                        입장 제출
+                        {tr("components.committeePanel.human.submit")}
                       </button>
                     </div>
                   </form>
                 )}
                 <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => void advance()}>
-                  {transcript.rounds.length === 0 ? "라운드 시작" : "다음 라운드 / 의장 종합"}
+                  {transcript.rounds.length === 0
+                    ? tr("components.committeePanel.advance.startRound")
+                    : tr("components.committeePanel.advance.nextRound")}
                 </button>
               </div>
             )

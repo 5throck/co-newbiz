@@ -10,10 +10,9 @@
 // state's primary action and fills BOTH base cards in one action. Save
 // payload byte-identical (base chain as before via the lib mappers).
 import { useEffect, useState } from "react";
+import { useLocale } from "next-intl";
 import { api } from "../lib/api.ts";
 import {
-  BASE_STEP_LABELS,
-  EXTRA_STEP_LABEL,
   DERIVATION_BASE_STEP_COUNT,
   emptyDerivationSteps,
   derivationStepToForm,
@@ -100,6 +99,7 @@ export function EntryMarketDerivationPanel({
   onOpenSegmentRemap?: (() => void) | null;
 }) {
   const t = useTranslations("components.entryMarketDerivationPanel");
+  const locale = useLocale();
   // Form rows - initialized from the parent-fed stored chain; reset whenever
   // the parent refetches (fresh data prop identity) or a draft lands.
   const [steps, setSteps] = useState<DerivationStepForm[]>(emptyDerivationSteps());
@@ -137,14 +137,14 @@ export function EntryMarketDerivationPanel({
     setNotice(null);
     setFormError(null);
     try {
-      const preCheck = derivationFormError(steps);
+      const preCheck = derivationFormError(steps, locale);
       if (preCheck) throw new Error(preCheck);
       const body = buildDerivationSavePayload(steps);
       await api.put(`/api/opportunities/${encodeURIComponent(opportunityId)}/entry-market-derivation`, { steps: body });
-      setNotice("진입 시장 도출 사슬을 저장했습니다 — AI 표시는 검증 후 사라집니다.");
+      setNotice(t("notice.saved"));
       await onDataChanged?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "저장 실패");
+      setError(e instanceof Error ? e.message : t("error.saveFailed"));
     } finally {
       setBusy(false);
     }
@@ -156,10 +156,10 @@ export function EntryMarketDerivationPanel({
     setNotice(null);
     try {
       await api.put(`/api/opportunities/${encodeURIComponent(opportunityId)}/entry-market-derivation`, { steps: null });
-      setNotice("도출 사슬을 지웠습니다 — 기존 시장 앵커 경로로 돌아갑니다.");
+      setNotice(t("notice.cleared"));
       await onDataChanged?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "지우기 실패");
+      setError(e instanceof Error ? e.message : t("error.clearFailed"));
     } finally {
       setBusy(false);
     }
@@ -192,7 +192,7 @@ export function EntryMarketDerivationPanel({
         setError(r.data.note);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "AI 추천 실패");
+      setError(e instanceof Error ? e.message : t("error.aiFailed"));
     } finally {
       setBusy(false);
     }
@@ -213,9 +213,9 @@ export function EntryMarketDerivationPanel({
       });
       setGrowthProposal(null);
       setGrowthStored(rate);
-      setNotice(`진입시장 성장률을 ${Math.round(rate * 1000) / 10}%로 기록했습니다.`);
+      setNotice(t("notice.growthRecorded", { rate: Math.round(rate * 1000) / 10 }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "성장률 저장 실패");
+      setError(e instanceof Error ? e.message : t("error.growthSaveFailed"));
     } finally {
       setBusy(false);
     }
@@ -223,7 +223,7 @@ export function EntryMarketDerivationPanel({
 
   const anchor = data?.reference?.anchor_value_krw_m ?? null;
   const dirty = JSON.stringify(steps) !== JSON.stringify((data?.derivation?.steps ?? []).map(derivationStepToForm));
-  const formInvalid = derivationFormError(steps) != null;
+  const formInvalid = derivationFormError(steps, locale) != null;
   const isEmptyState = data?.derivation == null;
 
   // Live preview of the computed chain over the person's in-form values -
@@ -240,19 +240,12 @@ export function EntryMarketDerivationPanel({
   const preview = previewChain(anchor, steps);
 
   return (
-    <section
-      aria-label="진입 시장 도출 (entry market derivation)"
-      className="market-section"
-      data-testid="entry-market-panel"
-    >
+    <section aria-label={t("section.aria")} className="market-section" data-testid="entry-market-panel">
       {/* ADR-0181: the section heading ("3. 진입시장 유도" + status chip) lives
           on the parent EntryMarketFlow step section — the child renders no
           title of its own (decider feedback 2026-10-18: the title appeared
           twice). */}
-      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
-        연결된 S1 시장규모에서 배율 인자(0-1)만 곱해 이 딜의 진입 시장 규모를 도출합니다. 각 단계에 출처가 필수이며
-        절대값은 받지 않습니다.
-      </p>
+      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{t("section.body")}</p>
       {disabledReason && (
         <p
           className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2"
@@ -263,20 +256,21 @@ export function EntryMarketDerivationPanel({
       )}
       {scopeWarning && !disabledReason && (
         <p className="text-[length:var(--fs-caption)] mb-2" data-testid="entry-flow-scope-warning">
-          <span className="status-chip status-warn">범위 미설정</span> {scopeWarning}
+          <span className="status-chip status-warn">{t("scopeWarningChip")}</span> {scopeWarning}
         </p>
       )}
       {data && (
         <div className="text-[length:var(--fs-caption)] mb-2" data-testid="entry-market-anchor">
-          <span className="status-chip status-info">연결된 S1</span>{" "}
+          <span className="status-chip status-info">{t("linkedS1Chip")}</span>{" "}
           <a href={data.reference?.href ?? "#"} className="underline">
-            S1 화면에서 열기
+            {t("openS1")}
           </a>
           {" · "}v{data.reference?.version_no}
           {anchor != null && (
             <>
-              {" · "}S1 앵커: <strong className="mono-num">{anchor.toLocaleString()}</strong>{" "}
-              {data.scope_unit_basis ? unitBasisLabel(data.scope_unit_basis) : "(앵커 단위 미선언)"}
+              {" · "}
+              {t("s1Anchor")} <strong className="mono-num">{anchor.toLocaleString()}</strong>{" "}
+              {data.scope_unit_basis ? unitBasisLabel(data.scope_unit_basis) : t("anchorUnitUndeclared")}
             </>
           )}
         </div>
@@ -286,7 +280,7 @@ export function EntryMarketDerivationPanel({
           className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2"
           data-testid="entry-market-stored-meta"
         >
-          저장: {data.derivation.set_by} · {data.derivation.set_at.slice(0, 10)}
+          {t("storedMeta", { by: data.derivation.set_by, date: data.derivation.set_at.slice(0, 10) })}
         </p>
       )}
       {/* 세그먼트 참조 정합 (design §6.4 (나)·§6.5) — 저장된 코드(대상 범위 +
@@ -351,8 +345,7 @@ export function EntryMarketDerivationPanel({
           className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2"
           data-testid="entry-market-empty-primary"
         >
-          AI 배수 추천으로 두 고정 단계(지역 비중 · 세그먼트 비율)의 배율·출처·기준 시점 초안을 한 번에 채울 수
-          있습니다. 직접 입력도 가능합니다.
+          {t("emptyHint")}
         </p>
       )}
       {/* ADR-0181 (browser-verify finding, 2026-10-18): the actions row must
@@ -368,7 +361,7 @@ export function EntryMarketDerivationPanel({
             onClick={() => void recommend()}
             data-testid="entry-market-recommend"
           >
-            AI 배수 추천
+            {t("action.recommend")}
           </button>
           <button
             type="button"
@@ -377,7 +370,7 @@ export function EntryMarketDerivationPanel({
             onClick={() => void save()}
             data-testid="entry-market-save"
           >
-            저장
+            {t("action.save")}
           </button>
           <button
             type="button"
@@ -386,7 +379,7 @@ export function EntryMarketDerivationPanel({
             onClick={() => void clearChain()}
             data-testid="entry-market-clear"
           >
-            전체 지우기
+            {t("action.clearAll")}
           </button>
         </div>
       )}
@@ -402,7 +395,9 @@ export function EntryMarketDerivationPanel({
         >
           <div className="flex items-center justify-between mb-1">
             <span className="text-[length:var(--fs-caption)] font-semibold">
-              {i < DERIVATION_BASE_STEP_COUNT ? `${i + 1}. ${BASE_STEP_LABELS[i]}` : `${i + 1}. ${EXTRA_STEP_LABEL}`}
+              {i < DERIVATION_BASE_STEP_COUNT
+                ? `${i + 1}. ${t(i === 0 ? "baseStepRegion" : "baseStepSegment")}`
+                : `${i + 1}. ${t("extraStepLabel")}`}
             </span>
             <span className="flex items-center gap-1">
               {s.origin === "ai_suggested" && (
@@ -418,7 +413,7 @@ export function EntryMarketDerivationPanel({
                   onClick={() => removeStep(i)}
                   data-testid={`entry-market-step-${i}-remove`}
                 >
-                  제거
+                  {t("action.remove")}
                 </button>
               )}
             </span>
@@ -426,7 +421,7 @@ export function EntryMarketDerivationPanel({
           {canAct ? (
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
               <label className="text-[length:var(--fs-caption)]">
-                배율 (0-1)
+                {t("field.factor")}
                 <input
                   className="sizing-new-input sizing-new-input-sm"
                   style={{ width: "100%" }}
@@ -437,7 +432,7 @@ export function EntryMarketDerivationPanel({
                 />
               </label>
               <label className="text-[length:var(--fs-caption)]">
-                출처 (필수)
+                {t("field.source")}
                 <input
                   className="sizing-new-input sizing-new-input-sm"
                   style={{ width: "100%" }}
@@ -448,7 +443,7 @@ export function EntryMarketDerivationPanel({
                 />
               </label>
               <label className="text-[length:var(--fs-caption)]">
-                기준 시점 (필수)
+                {t("field.asOf")}
                 <input
                   className="sizing-new-input sizing-new-input-sm"
                   style={{ width: "100%" }}
@@ -460,9 +455,7 @@ export function EntryMarketDerivationPanel({
               </label>
             </div>
           ) : (
-            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-              S1 분석이 연결되지 않아 입력할 수 없습니다 — 1단계에서 연결하세요.
-            </p>
+            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("field.locked")}</p>
           )}
         </div>
       ))}
@@ -478,33 +471,42 @@ export function EntryMarketDerivationPanel({
       )}
       {preview && (
         <p className="text-[length:var(--fs-caption)] mb-1" data-testid="entry-market-preview">
-          미리보기: 진입시장 {preview.entry_market_krw_m.toLocaleString()}{" "}
-          {data?.scope_unit_basis ? unitBasisLabel(data.scope_unit_basis) : "앵커 단위 미선언"} (배율 곱{" "}
-          {preview.factor_product.toFixed(4)})
+          {t("preview", {
+            value: preview.entry_market_krw_m.toLocaleString(),
+            unit: data?.scope_unit_basis ? unitBasisLabel(data.scope_unit_basis) : t("anchorUnitUndeclared"),
+            factor: preview.factor_product.toFixed(4),
+          })}
         </p>
       )}
       {data?.computed && (
         <p className="text-[length:var(--fs-caption)] mb-1" data-testid="entry-market-computed">
-          저장된 값: 진입시장 {data.computed.entry_market_krw_m.toLocaleString()}{" "}
-          {data?.scope_unit_basis ? unitBasisLabel(data.scope_unit_basis) : "앵커 단위 미선언"} (배율 곱{" "}
-          {data.computed.factor_product.toFixed(4)})
+          {t("computed", {
+            value: data.computed.entry_market_krw_m.toLocaleString(),
+            unit: data?.scope_unit_basis ? unitBasisLabel(data.scope_unit_basis) : t("anchorUnitUndeclared"),
+            factor: data.computed.factor_product.toFixed(4),
+          })}
         </p>
       )}
       {/* ADR-0181 slice 2 — the entry-market GROWTH (S3~S12의 기준 성장률):
           stored value + the AI proposal (S1 cagrBase) with an explicit adopt
           action. Ratio display, percent label — the storage unit is a ratio. */}
       <div className="text-[length:var(--fs-caption)] mb-1" data-testid="entry-market-growth">
-        <span className="status-chip status-info">진입시장 성장률</span>{" "}
+        <span className="status-chip status-info">{t("growth.chip")}</span>{" "}
         {(data?.growth_rate ?? growthStored) != null ? (
           <strong className="mono-num">
-            {Math.round(((data?.growth_rate ?? growthStored) as number) * 1000) / 10}%/년
+            {Math.round(((data?.growth_rate ?? growthStored) as number) * 1000) / 10}
+            {t("growth.perYear")}
           </strong>
         ) : (
-          <span className="text-[color:var(--muted-fg)]">미확정</span>
+          <span className="text-[color:var(--muted-fg)]">{t("growth.unconfirmed")}</span>
         )}
         {growthProposal && (
           <span className="ml-2">
-            AI 제안: <strong className="mono-num">{Math.round(growthProposal.growth_rate * 1000) / 10}%/년</strong>{" "}
+            {t("growth.proposal")}{" "}
+            <strong className="mono-num">
+              {Math.round(growthProposal.growth_rate * 1000) / 10}
+              {t("growth.perYear")}
+            </strong>{" "}
             <span className="text-[color:var(--muted-fg)]">({growthProposal.basis})</span>{" "}
             {canAct && (
               <button
@@ -514,7 +516,7 @@ export function EntryMarketDerivationPanel({
                 onClick={() => void adoptGrowth(growthProposal.growth_rate)}
                 data-testid="entry-market-growth-adopt"
               >
-                성장률로 반영
+                {t("growth.adopt")}
               </button>
             )}
           </span>
@@ -527,7 +529,7 @@ export function EntryMarketDerivationPanel({
           className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1"
           data-testid="entry-market-region-trends"
         >
-          선택 지역 동향 (S1 매트릭스):{" "}
+          {t("trends")}{" "}
           {data.region_trends.map((t) => (
             <span key={t.region} className="mr-2">
               {t.region}:{" "}
@@ -551,15 +553,21 @@ export function EntryMarketDerivationPanel({
                   : "status-chip status-not-started"
             }
           >
-            범위 판정:{" "}
-            {data.scope_flag.status === "ok" ? "일치" : data.scope_flag.status === "mismatch" ? "불일치" : "미확인"}
+            {t("scopeVerdict.label")}{" "}
+            {data.scope_flag.status === "ok"
+              ? t("scopeVerdict.ok")
+              : data.scope_flag.status === "mismatch"
+                ? t("scopeVerdict.mismatch")
+                : t("scopeVerdict.unknown")}
           </span>{" "}
           {data.scope_flag.reason}
         </p>
       )}
       {data?.confidence && data.confidence.lowering_count > 0 && (
         <p className="text-[length:var(--fs-caption)] mb-1" data-testid="entry-market-confidence">
-          <span className="status-chip status-warn">신뢰도 하향 {data.confidence.lowering_count}건</span>{" "}
+          <span className="status-chip status-warn">
+            {t("confidence.lowering", { count: data.confidence.lowering_count })}
+          </span>{" "}
           {data.confidence.note}
         </p>
       )}

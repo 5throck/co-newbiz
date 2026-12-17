@@ -9,6 +9,7 @@
 import type { BaselineVarianceView } from "./baseline-variance.ts";
 import { PCT_EMPTY, formatBp, formatPct } from "./format.ts";
 import { kt, rt, type I18nText } from "./execution-baseline-view.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export type { BaselineVarianceView };
 
@@ -402,28 +403,19 @@ export function isValidEvidenceRefText(ref: string): boolean {
   return false;
 }
 
-export const SCORECARD_ERROR_LABEL: Record<string, string> = {
-  invalid_request: "입력값이 올바르지 않습니다 — 아래 안내를 확인하세요.",
-  human_only: "스코어카드 기록은 사람만 할 수 있습니다 (에이전트 불가).",
-  role_required: "분석가(analyst) 역할 이상만 기록할 수 있습니다.",
-  insider_required: "비공개 정보(MNPI) 접근 권한이 있는 사람만 기록할 수 있습니다.",
-  not_found: "프로젝트를 찾을 수 없거나 볼 수 있는 권한이 없습니다.",
-  not_applicable_track: "스코어카드 주기 기록은 신규 사업(greenfield)에만 적용됩니다.",
-  needs_classification: "트랙 분류가 확정되지 않아 기록할 수 없습니다 — 먼저 사람이 트랙(case_type)을 분류해야 합니다.",
-  cycle_exists: "이 리뷰 주기는 이미 기록되었습니다 — 한 번 기록한 주기는 바꿀 수 없으니 다음 주기를 입력하세요.",
-  run_required: "이 프로젝트에 분석 실행(run)이 없습니다 — 스코어카드 행은 run 단위로 저장됩니다.",
-}; // INTERIM-WORDING
-
-/** Korean message for a scorecard POST failure. The server detail is appended for invalid_request only (it names the offending field). */
+/** Localized message for a scorecard POST failure. The specific server detail is appended for
+ * invalid_request only (it names the offending field) so a generic code never hides it. */
 export function scorecardErrorText(
   code: string | undefined,
   status: number | undefined,
   message: string | undefined,
+  locale = "ko",
 ): string {
   const key = code ?? (status === 404 ? "not_found" : undefined);
-  const base = key ? SCORECARD_ERROR_LABEL[key] : undefined;
-  if (key === "invalid_request" && message) return `${base} (${message})`;
-  return base ?? message ?? "스코어카드를 기록하지 못했습니다.";
+  const base = key ? catalogText(locale, `errors.codes.${key}`) : undefined;
+  const resolvedBase = base && base !== `errors.codes.${key}` ? base : undefined;
+  if (key === "invalid_request" && message) return resolvedBase ? `${resolvedBase} (${message})` : message;
+  return resolvedBase ?? message ?? catalogText(locale, "components.postManagementView.scorecardDefault");
 }
 
 /** Plain line for the effective venture class: "기본값" or "변경됨 (who, when, note)".
@@ -432,11 +424,23 @@ export function effectiveClassText(
   v: EffectiveVentureClassView | undefined,
   fallbackDefault: string | null,
   resolveClass: (cls: string | null) => string,
+  locale = "ko",
 ): string {
-  if (!v) return `${resolveClass(fallbackDefault)} — 기본값`;
-  if (!v.overridden) return `${resolveClass(v.effective)} — 기본값`;
+  if (!v)
+    return catalogText(locale, "components.postManagementView.class.default", { cls: resolveClass(fallbackDefault) });
+  if (!v.overridden)
+    return catalogText(locale, "components.postManagementView.class.default", { cls: resolveClass(v.effective) });
   const o = v.override;
-  if (!o) return `${resolveClass(v.effective)} — 변경됨 (기본값 ${resolveClass(v.default)})`;
+  if (!o)
+    return catalogText(locale, "components.postManagementView.class.overriddenDefault", {
+      cls: resolveClass(v.effective),
+      default: resolveClass(v.default),
+    });
   const when = o.at ? o.at.slice(0, 10) : "—";
-  return `${resolveClass(v.effective)} — 변경됨 (${o.by}, ${when}${o.note ? `, 사유: ${o.note}` : ""})`;
+  return catalogText(locale, "components.postManagementView.class.overridden", {
+    cls: resolveClass(v.effective),
+    by: o.by,
+    when,
+    note: o.note ? catalogText(locale, "components.postManagementView.class.noteSuffix", { note: o.note }) : "",
+  });
 }

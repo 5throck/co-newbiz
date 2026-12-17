@@ -5,11 +5,12 @@
 // 표: 목적·단계(상세 링크) | 상태 | 작성자 | 최근 실행 | 짧은 ID+복사. 필터: 상태 칩(실제 상태값
 // active/closed/expired + 건수)과 전체/내 세션 범위(API mine=1), 목적·ID 클라이언트 검색.
 import { Suspense, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { SectionToolbar } from "../../../components/layout.tsx";
 import { Button, ColGroup, FilterChip, PageState, PrimaryAction, useToast } from "../../../components/ui.tsx";
 import { api, ApiError } from "../../../lib/api.ts";
+import { promptPurposeText } from "../../../lib/prompt-purpose-i18n.ts";
 import {
   expiryChip,
   fmtDateTime,
@@ -32,6 +33,7 @@ const ADMIN_FORBIDDEN_KEY = "adminForbidden";
 
 export function DryRunSessionsView() {
   const t = useTranslations("pages.flows.dryRunSession");
+  const locale = useLocale();
   const tc = useTranslations("common");
   const tr = useTranslations();
   const { toast } = useToast();
@@ -216,7 +218,7 @@ export function DryRunSessionsView() {
                             href={`/flows/dry-run/${encodeURIComponent(s.id)}`}
                             className="text-[color:var(--accent)] underline"
                           >
-                            {s.purpose || s.prompt_key}
+                            {s.purpose ? promptPurposeText(s.purpose, locale) : s.prompt_key}
                           </Link>
                           <div className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                             {stage ? <span className="status-chip status-not-started">{stage}</span> : null}{" "}

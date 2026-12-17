@@ -13,6 +13,8 @@ import { ulid } from "../../../db/lib/ulid.ts";
 import { deriveIndustryLinkage, loadLatestProfile, type CompanyProfilePayload } from "./company-profile-pipeline.ts";
 import { activeUserSources, hasUsableAnalystEvidence } from "./profile-analyst-sources.ts";
 import { isNoResearchDegraded } from "./profile-degraded.ts";
+import { isProseRef, type ProseValue } from "./localization/prose.ts";
+import { translateProseValue } from "./localization/server-prose.ts";
 import { isAllowedUrlShape, stripControlChars, type UserSourceRecord } from "./safe-fetch-text.ts";
 
 type Db = ReturnType<typeof getDb>;
@@ -97,6 +99,14 @@ function saveVersion(
     appendAudit(db, { actor: userId, action: auditAction, target: `${subject.kind}:${subject.id}:v${versionNo}`, now });
   })();
   return versionNo;
+}
+
+/** Render a stored prose value (legacy string or ProseRef) for comparisons and
+ * analyst-facing ledger text in the default locale. */
+function proseText(v: ProseValue | null | undefined): string {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "string") return v;
+  return isProseRef(v) ? translateProseValue(v) : String(v);
 }
 
 function clone(profile: CompanyProfilePayload): CompanyProfilePayload {
@@ -202,15 +212,16 @@ export function removeManualSource(db: Db, subject: Subject, userId: string, sou
   const entry = findManual(profile, sourceId);
   entry.removed = true;
   const label = labelOf(entry);
-  profile.verificationLedger = (profile.verificationLedger ?? []).map((l) =>
-    label && l.evidence.includes(label) && l.status === "confirmed"
+  profile.verificationLedger = (profile.verificationLedger ?? []).map((l) => {
+    const ev = proseText(l.evidence);
+    return label && ev.includes(label) && l.status === "confirmed"
       ? {
           ...l,
           status: "needs_judgement" as const,
-          evidence: `출처 제거됨 — 재확인 필요 (이전 근거: ${l.evidence.slice(0, 120)})`,
+          evidence: `출처 제거됨 — 재확인 필요 (이전 근거: ${ev.slice(0, 120)})`,
         }
-      : l,
-  );
+      : l;
+  });
   syncSourceViews(profile);
   return { versionNo: saveVersion(db, subject, userId, profile, "analyst_source", "profile.source.remove") };
 }
@@ -295,13 +306,15 @@ export function applyFieldOverrides(
   for (const field of LIST_FIELDS) {
     if (input[field] === undefined) continue;
     const next = cleanList(input[field], field);
-    const prev = profile[field] ?? [];
+    const prev = (profile[field] ?? []).map(proseText);
     if (next.length === prev.length && next.every((x, i) => x === prev[i])) continue;
     const prefix = LEDGER_PREFIX[field];
     const key = (x: string) => `${prefix}: ${x.slice(0, 60)}`;
     const prevKeys = new Set(prev.map(key));
-    const keptLedger = new Map(ledger.filter((l) => prevKeys.has(l.item)).map((l) => [l.item, l]));
-    ledger = ledger.filter((l) => !l.item.startsWith(`${prefix}: `));
+    const keptLedger = new Map(
+      ledger.filter((l) => prevKeys.has(proseText(l.item))).map((l) => [proseText(l.item), l] as const),
+    );
+    ledger = ledger.filter((l) => !proseText(l.item).startsWith(`${prefix}: `));
     for (const x of next) {
       const k = key(x);
       const kept = prev.includes(x) ? keptLedger.get(k) : undefined;
@@ -309,15 +322,16 @@ export function applyFieldOverrides(
       else ledger.push({ item: k, status: "confirmed", evidence });
     }
     edited[field] = [...edited[field].filter((x) => next.includes(x)), ...next.filter((x) => !prev.includes(x))];
-    profile[field] = next;
+    if (field === "industryExposure") profile.industryExposure = next;
+    else profile[field] = next;
     if (field !== "industryExposure") resetItemBasis(profile, field, prev, next);
     changed.push(field);
   }
   if (input.businessAssessment !== undefined) {
     const text = cleanText(input.businessAssessment, "businessAssessment", LIMITS.businessAssessment.chars);
-    if (text !== (profile.businessAssessment ?? "")) {
+    if (text !== proseText(profile.businessAssessment)) {
       profile.businessAssessment = text;
-      ledger = ledger.filter((l) => l.item !== "사업 평가");
+      ledger = ledger.filter((l) => proseText(l.item) !== "사업 평가");
       if (text) ledger.push({ item: "사업 평가", status: "confirmed", evidence });
       edited.businessAssessment = Boolean(text);
       changed.push("businessAssessment");

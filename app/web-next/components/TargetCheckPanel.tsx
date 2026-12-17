@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { api } from "../lib/api.ts";
 import { SectionToolbar } from "./layout.tsx";
 import { formatDirectionSymbol, formatTargetValue } from "../lib/business-targets-format.ts";
 import type { TargetUnit } from "../lib/business-targets-format.ts";
-import { SOURCE_VIEW, attainmentView, goalsLoadErrorText, type GoalSource } from "../lib/business-goals-view.ts";
+import { attainmentView, goalsLoadErrorText, sourceView, type GoalSource } from "../lib/business-goals-view.ts";
 import Link from "next/link";
 
 // fs 진행 근거 패널 (ADR-0114) — 프로젝트에 적용되는 사업목표 기준(마스터데이터)
@@ -41,6 +42,8 @@ interface TargetCheckData {
 }
 
 export function TargetCheckPanel({ projectId }: { projectId: string }) {
+  const tr = useTranslations("components.targetCheckPanel");
+  const locale = useLocale();
   const [data, setData] = useState<TargetCheckData | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -49,15 +52,8 @@ export function TargetCheckPanel({ projectId }: { projectId: string }) {
     api
       .get<TargetCheckData>(`/api/projects/${encodeURIComponent(projectId)}/target-check`)
       .then((r) => setData(r.data))
-      .catch((e) =>
-        setFailed(
-          goalsLoadErrorText(
-            e,
-            "사업목표 기준 대비 정보를 불러오지 못했습니다 — 네트워크 상태를 확인하거나 새로고침하세요.",
-          ),
-        ),
-      ); // INTERIM-WORDING
-  }, [projectId]);
+      .catch((e) => setFailed(goalsLoadErrorText(e, tr("loadFailed"), locale)));
+  }, [projectId, tr, locale]);
 
   useEffect(load, [load]);
 
@@ -80,77 +76,76 @@ export function TargetCheckPanel({ projectId }: { projectId: string }) {
   const memberName = data?.scope?.memberName ?? null;
 
   return (
-    <section className="market-section" aria-label="사업목표 기준 대비">
+    <section className="market-section" aria-label={tr("aria")}>
       <SectionToolbar
-        title="사업목표 기준 대비"
+        title={tr("title")}
         count={entries.length || undefined}
         summary={
           data?.scope ? (
             <span className="section-meta">
-              적용: {projectCount > 0 ? `프로젝트 목표 ${projectCount}건 + ` : ""}
-              {data.scope.groupName} 공통{affiliateCount > 0 ? ` + ${memberName} 개별 ${affiliateCount}건` : ""} ·
-              프로젝트 계열사: {memberName ?? "미지정"}
+              {projectCount > 0 ? tr("applied.project", { count: projectCount }) : ""}
+              {tr("applied.groupCommon", { group: data.scope.groupName })}
+              {affiliateCount > 0 ? tr("applied.affiliate", { member: memberName ?? "", count: affiliateCount }) : ""}
+              {tr("applied.member", { member: memberName ?? tr("applied.unset") })}
             </span>
           ) : projectCount > 0 ? (
-            <span className="section-meta">적용: 프로젝트 목표 {projectCount}건 (그룹/계열사 기준 범위 없음)</span>
+            <span className="section-meta">{tr("applied.projectOnly", { count: projectCount })}</span>
           ) : undefined
         }
         actions={
           <button type="button" className="btn-ghost btn-sm" onClick={load}>
-            새로고침
+            {tr("refresh")}
           </button>
         }
       />
       {data === null ? (
-        <p className="text-[length:var(--fs-body)] text-[color:var(--muted-fg)]">불러오는 중...</p>
+        <p className="text-[length:var(--fs-body)] text-[color:var(--muted-fg)]">{tr("loading")}</p>
       ) : entries.length === 0 ? (
         <p className="text-[length:var(--fs-body)] text-[color:var(--muted-fg)]">
-          {/* INTERIM-WORDING */}
-          적용 가능한 사업 목표가 없습니다 —{" "}
+          {tr("empty.body")}{" "}
           <Link
             href={`/projects/${encodeURIComponent(projectId)}/business-case?tab=goals`}
             className="text-[color:var(--accent)] font-bold"
           >
-            사업 목표 탭에서 프로젝트 목표를 설정
+            {tr("empty.link")}
           </Link>
-          하세요.
-          {!data.resolvable &&
-            " 그룹/계열사 기준 범위도 특정할 수 없습니다 — 프로젝트 회사 연결이 없고 그룹이 둘 이상입니다."}
+          {tr("empty.suffix")}
+          {!data.resolvable && tr("empty.unresolved")}
           <span className="section-meta" style={{ display: "block" }}>
-            관리자는 관리자 콘솔 › 마스터 데이터에서 그룹/계열사 기준을 등록할 수 있습니다.
+            {tr("empty.adminNote")}
           </span>
         </p>
       ) : (
         <>
           {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
           {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
-          <div className="table-scroll" role="region" aria-label="데이터 표 (가로 스크롤)" tabIndex={0}>
-            <table className="data-table" aria-label="목표 대비 판정">
+          <div className="table-scroll" role="region" aria-label={tr("table.regionAria")} tabIndex={0}>
+            <table className="data-table" aria-label={tr("table.aria")}>
               <thead>
                 <tr>
                   <th scope="col" style={{ minWidth: "11rem" }}>
-                    지표
+                    {tr("col.metric")}
                   </th>
                   <th scope="col" style={{ minWidth: "13rem" }}>
-                    기준 (출처 · 기준 시점)
+                    {tr("col.standard")}
                   </th>
                   <th scope="col" style={{ minWidth: "15rem" }}>
-                    사업계획 (산출 근거)
+                    {tr("col.plan")}
                   </th>
                   <th scope="col" style={{ minWidth: "6rem" }}>
-                    판정
+                    {tr("col.verdict")}
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {entries.map((e) => {
-                  const chip = attainmentView(e.status);
-                  const src = SOURCE_VIEW[e.source];
+                  const chip = attainmentView(e.status, locale);
+                  const src = sourceView(e.source, locale);
                   return (
                     <tr key={`${e.metric_key}:${e.label}`}>
                       <td>
                         <strong>{e.label}</strong>
-                        {e.custom && <span className="section-meta"> · 사용자 지정</span>}
+                        {e.custom && <span className="section-meta">{tr("custom")}</span>}
                       </td>
                       <td>
                         {formatDirectionSymbol(e.direction)} {formatTargetValue(e.target_value, e.unit)}{" "}
@@ -160,9 +155,9 @@ export function TargetCheckPanel({ projectId }: { projectId: string }) {
                         <span className="section-meta">
                           ·{" "}
                           {e.source === "affiliate"
-                            ? `${e.source_name} 개별`
+                            ? tr("source.individual", { name: e.source_name })
                             : e.source === "group"
-                              ? `${e.source_name} 공통`
+                              ? tr("source.common", { name: e.source_name })
                               : e.source_name}{" "}
                           · {e.as_of.slice(0, 10)}
                         </span>
@@ -173,15 +168,15 @@ export function TargetCheckPanel({ projectId }: { projectId: string }) {
                         )}
                         {e.source === "project" && e.rationale && (
                           <span className="section-meta" style={{ display: "block" }}>
-                            근거: {e.rationale}
-                            {e.set_by ? ` · 설정: ${e.set_by}` : ""}
+                            {tr("rationale", { rationale: e.rationale })}
+                            {e.set_by ? tr("setBy", { by: e.set_by }) : ""}
                           </span>
                         )}
                       </td>
                       <td>
                         {e.status === "manual" ? (
                           <>
-                            수동 확인 <span className="section-meta">자동 산출 미지원 지표</span>
+                            {tr("manual")} <span className="section-meta">{tr("manualNote")}</span>
                           </>
                         ) : (
                           <>
@@ -207,10 +202,7 @@ export function TargetCheckPanel({ projectId }: { projectId: string }) {
               </tbody>
             </table>
           </div>
-          <p className="section-meta">
-            이 표는 fs 진행 판정의 참고 근거이며, 미달이어도 진행이 자동으로 막히지는 않습니다. 프로젝트 목표는 사업
-            목표 탭에서, 그룹/계열사 기준은 관리자 콘솔 › 마스터 데이터에서 관리됩니다.
-          </p>
+          <p className="section-meta">{tr("footer")}</p>
         </>
       )}
     </section>

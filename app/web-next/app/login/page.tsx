@@ -14,6 +14,7 @@ const LOGIN_BACKGROUNDS = ["/login-bg.svg", "/login-bg-2.svg", "/login-bg-3.svg"
 export default function LoginPage() {
   const t = useTranslations("auth");
   const tc = useTranslations("common");
+  const te = useTranslations("errors.codes");
   const { login } = useAuth();
   const router = useRouter();
   const [userId, setUserId] = useState("");
@@ -53,7 +54,7 @@ export default function LoginPage() {
         next && (next.startsWith("/oauth/") || next.startsWith("/proposals/")) && !next.startsWith("//") ? next : "/",
       );
     } catch (err) {
-      setError(describeAuthError(err));
+      setError(describeAuthError(err, (key, fallback) => (te.has(key) ? te(key) : fallback)));
     } finally {
       setBusy(false);
     }

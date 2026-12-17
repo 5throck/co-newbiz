@@ -15,7 +15,7 @@ export function buildBriefingPack(db: Database, entity: ProcessEntity, locale?: 
     translateProseRef(prose(`payload.briefing_pack.${suffix}`, params), loc);
   const stageName = (id: string): string => translateProseRef(prose(`payload.stage_names.${id}`, {}), loc);
   const lines: string[] = [];
-  const evaluation = evaluateProcess(entity);
+  const evaluation = evaluateProcess(entity, loc);
   const currentStageId = evaluation.stages.find((s) => s.status === "current")?.id;
   const label = entity.type === "project" ? (currentStageId ? stageName(currentStageId) : "—") : entity.id;
 

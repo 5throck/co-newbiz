@@ -24,6 +24,8 @@ export interface RowList<T> {
 }
 
 export class ApiError extends Error {
+  /** The English developer-facing server message before catalog resolution. */
+  public rawMessage: string;
   constructor(
     public status: number,
     public code: string,
@@ -32,8 +34,10 @@ export class ApiError extends Error {
     public meta: Record<string, unknown> = {},
     /** Error `details` from the envelope (e.g. the fresh snapshot on a 409 snapshot_stale). */
     public details: Record<string, unknown> = {},
+    rawMessage?: string,
   ) {
     super(message);
+    this.rawMessage = rawMessage ?? message;
   }
 }
 
@@ -95,12 +99,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<Envelope<T>
     const code = body.error?.code ?? "unknown_error";
     // §3.5: localized text resolves from errors.codes.<code> at this single
     // choke point; unknown codes pass the (English) server message through.
+    const rawMessage = body.error?.message ?? "Request failed.";
     throw new ApiError(
       res.status,
       code,
-      resolveApiErrorText(code, body.error?.message ?? "Request failed.", body.error?.details),
+      resolveApiErrorText(code, rawMessage, body.error?.details),
       body.meta ?? {},
       body.error?.details ?? {},
+      rawMessage,
     );
   }
   return body;

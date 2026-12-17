@@ -12,6 +12,10 @@ import {
 } from "../../../../../../../../../db/repositories/brownfield-eval-draft.repository.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../../../lib/request-locale.ts";
+import { overlayLocalized } from "../../../../../../../lib/localization/read.ts";
+import { localizeProseDeep } from "../../../../../../../lib/localization/server-prose.ts";
+import type { Locale } from "../../../../../../../i18n/config.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ oppId: string; targetId: string }> }) {
   const auth = authenticate(request);
@@ -20,6 +24,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ oppI
   if (denied) return denied;
   const { oppId, targetId } = await params;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   if (!db.query("SELECT id FROM brownfield_target WHERE id = ? AND opportunity_id = ?").get(targetId, oppId))
     return notFound();
   const url = new URL(request.url);
@@ -46,7 +51,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ oppI
       ...summary,
       applied_count: counts.get(r.id)?.applied ?? 0,
       reviewed_count: counts.get(r.id)?.reviewed ?? 0,
-      ...(includePayload ? { payload: JSON.parse(payload) as unknown } : {}),
+      ...(includePayload
+        ? {
+            payload: localizeProseDeep(
+              overlayLocalized(
+                JSON.parse(payload) as unknown,
+                "brownfield_eval_draft_version",
+                r.id,
+                locale as Locale,
+                { db },
+              ),
+              locale,
+            ) as unknown,
+          }
+        : {}),
     };
   });
   return ok({ target_id: targetId, versions }, 200, { count: versions.length });

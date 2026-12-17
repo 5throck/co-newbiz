@@ -722,7 +722,7 @@ describe("B5. profile generated without search evidence is flagged degraded", ()
       "researchSourcesDetailed",
       "providerFailureCauses(researchProviders)",
       "noResearchDegradedReason",
-      "degraded = degraded ?? noResearchReason",
+      "degraded = degraded ?? noResearchDegraded",
       "priorDegraded === null && llmDegraded",
       // D-A chain-integrated fallback wiring + provenance (design §4)
       "playwright: true",
@@ -733,7 +733,12 @@ describe("B5. profile generated without search evidence is flagged degraded", ()
       "found: dart.found",
     ])
       expect(src).toContain(k);
-    expect(src).toContain(`출처 0건 — \${noResearchReason}`);
+    expect(src).toContain('cp("steps.research.summary"');
+    const koCatalogCap = JSON.parse(readFileSync(join(ROOT, "app/web-next/locales/ko.json"), "utf8")) as Record<
+      string,
+      any
+    >;
+    expect(koCatalogCap.payload.s3.company_profile.steps.research.summary_none_reason).toContain("출처 0건");
   });
   test("UI chip: icon + text, hint, used on every profile header; stored profiles are not rewritten", () => {
     const chips = readFileSync(join(ROOT, "app/web-next/components/stages/our-company/ProfileChips.tsx"), "utf8");

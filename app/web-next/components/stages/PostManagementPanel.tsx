@@ -13,7 +13,7 @@ import { canWriteProject } from "../../lib/project-write-access.ts";
 import { ColGroup, ParamTable } from "../ui.tsx";
 import { TRANSITION_DECISION_KEY, TRANSITION_HELP_KEY } from "../../lib/label-keys.ts";
 import { baselineErrorText } from "../../lib/execution-baseline-view.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { resolveI18n } from "../../lib/execution-baseline-view.ts";
 import {
   applicableItems,
@@ -65,6 +65,7 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
   const tr = useTranslations();
   const t = useTranslations("stages.s12.postManagement");
   const tc = useTranslations("common");
+  const locale = useLocale();
   /** Resolve a lib-emitted render reference: catalog key + params, or raw server text passthrough. */
   const tx = (m: { key: string | null; params: Record<string, string>; text: string | null }): string =>
     m.key ? tr(m.key, m.params) : (m.text ?? "");
@@ -164,8 +165,11 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
             </span>
             <span className="status-chip status-not-started ml-1" data-testid="pm-effective-class">
               {t("currentlyApplied")}{" "}
-              {effectiveClassText(ramp.venture_class, ramp.default_venture_class, (cls) =>
-                resolveI18n(ventureClassI18n(cls), tr),
+              {effectiveClassText(
+                ramp.venture_class,
+                ramp.default_venture_class,
+                (cls) => resolveI18n(ventureClassI18n(cls), tr),
+                locale,
               )}
             </span>
             {ramp.review_cycle && (
@@ -506,6 +510,7 @@ function ScorecardForm({
   const tr = useTranslations();
   const t = useTranslations("stages.s12.postManagement");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const def = ramp.default_venture_class;
   const effective = ramp.venture_class?.effective ?? def ?? "";
   const uidRef = useRef(0);
@@ -548,7 +553,8 @@ function ScorecardForm({
         scorecardErrorText(
           code,
           e instanceof ApiError ? e.status : undefined,
-          e instanceof Error ? e.message : undefined,
+          e instanceof ApiError ? e.rawMessage : e instanceof Error ? e.message : undefined,
+          locale,
         ),
       ]);
     } finally {

@@ -209,7 +209,7 @@ export function CountStrip({
         {warn && <span> · {tr("review.counts.confirmNeeded")}</span>}
       </span>
       {notReached > 0 && (
-        <span className="review-count" title="Not reached yet">
+        <span className="review-count" title={tr("review.titles.notReached")}>
           <Clock size={14} aria-hidden="true" />
           {tr("review.counts.notReached", { count: notReached })}
         </span>
@@ -632,7 +632,7 @@ export function ReviewBuckets({
                 ))}
                 {!view.ai_2nd && (
                   <li>
-                    <span title="Not performed">{tr("review.items.ai2ndNotRequested")}</span>
+                    <span title={tr("review.items.notPerformedTitle")}>{tr("review.items.ai2ndNotRequested")}</span>
                   </li>
                 )}
               </ul>
@@ -737,7 +737,7 @@ export function ReviewBuckets({
                         <details className="review-dev" data-testid="review-not-reached">
                           <summary>
                             <Clock size={14} aria-hidden="true" className="inline mr-1" />
-                            <span title="Not reached yet">
+                            <span title={tr("review.titles.notReached")}>
                               {tr("review.items.notReachedSummary", { count: notReachedItems.length })}
                             </span>
                           </summary>

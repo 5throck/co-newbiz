@@ -48,5 +48,11 @@ export function setApiErrorTranslator(fn: ApiErrorTranslator | null): void {
  */
 export function resolveApiErrorText(code: string, fallback: string, details?: Record<string, unknown>): string {
   const hit = translator ? translator(code, toValues(details)) : null;
+  // A generic code such as `invalid_request` must not hide the specific
+  // server detail that names the offending field (same rule as the scorecard
+  // helper): append it in parentheses when the catalog text is generic.
+  if (hit && code === "invalid_request" && fallback.trim() && !hit.includes(fallback.trim())) {
+    return `${hit} (${fallback.trim()})`;
+  }
   return hit ?? fallback;
 }

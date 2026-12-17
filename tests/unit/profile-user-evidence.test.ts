@@ -6,6 +6,8 @@
  */
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync, readFileSync } from "node:fs";
+import { translateProseValue } from "../../app/web-next/lib/localization/server-prose.ts";
+const koText = (v: unknown) => translateProseValue(v as never, "ko");
 
 const TEST_DB_PATH = "db/data/test-profile-user-evidence.sqlite";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
@@ -277,18 +279,18 @@ describe("pipeline with analyst evidence", () => {
     expect(p.dataSources.userSources?.every((s) => !("text" in s))).toBe(true);
     expect(p.researchSources.filter((s) => s.provided).map((s) => s.url)).toContain("https://soosancebotics.com/");
     const ledger = p.verificationLedger!;
-    expect(ledger.find((l) => l.item.startsWith("강점: 유압"))).toMatchObject({ status: "confirmed" });
-    expect(ledger.find((l) => l.item.startsWith("강점: 유압"))?.evidence).toContain("https://soosancebotics.com/");
-    expect(ledger.find((l) => l.item.startsWith("강점: 근거 없는"))).toMatchObject({
-      status: "needs_judgement",
-      evidence: expect.stringContaining("LLM 추정"),
-    });
-    expect(ledger.find((l) => l.item.startsWith("약점: 내수"))).toMatchObject({
-      status: "confirmed",
-      evidence: "분석가 소개 메모",
-    });
-    expect(ledger.find((l) => l.item === "사업 평가")?.status).toBe("confirmed");
-    expect(ledger.find((l) => l.item.includes("youtube"))).toMatchObject({ status: "could_not_verify" });
+    expect(ledger.find((l) => koText(l.item).startsWith("강점: 유압"))).toMatchObject({ status: "confirmed" });
+    expect(ledger.find((l) => koText(l.item).startsWith("강점: 유압"))?.evidence).toContain(
+      "https://soosancebotics.com/",
+    );
+    const uncited = ledger.find((l) => koText(l.item).startsWith("강점: 근거 없는"))!;
+    expect(uncited.status).toBe("needs_judgement");
+    expect(koText(uncited.evidence)).toContain("LLM 추정");
+    const weaknessesLedger = ledger.find((l) => koText(l.item).startsWith("약점: 내수"))!;
+    expect(weaknessesLedger.status).toBe("confirmed");
+    expect(koText(weaknessesLedger.evidence)).toBe("분석가 소개 메모");
+    expect(ledger.find((l) => koText(l.item) === "사업 평가")?.status).toBe("confirmed");
+    expect(ledger.find((l) => koText(l.item).includes("youtube"))).toMatchObject({ status: "could_not_verify" });
     expect(showDegradedChip(p as never)).toBe(false);
   });
   test("without user evidence and without search results the profile is degraded (PR #555 behaviour kept)", async () => {
@@ -298,7 +300,7 @@ describe("pipeline with analyst evidence", () => {
       deps: { complete: fakeComplete(profileJson()) as never },
     });
     const p = loadLatestProfile(db, { kind: "member", id: mid })!;
-    expect(p.degraded).toStartWith("외부 검색 근거 없음");
+    expect(koText(p.degraded)).toStartWith("외부 검색 근거 없음");
     expect(showDegradedChip(p as never)).toBe(true);
   });
   test("a thin-only URL without a note cannot back claims and does not clear degraded", async () => {
@@ -312,8 +314,8 @@ describe("pipeline with analyst evidence", () => {
       },
     });
     const p = loadLatestProfile(db, { kind: "member", id: mid })!;
-    expect(p.degraded).toStartWith("외부 검색 근거 없음");
-    expect(p.verificationLedger?.find((l) => l.item.startsWith("강점: 주장"))?.status).toBe("needs_judgement");
+    expect(koText(p.degraded)).toStartWith("외부 검색 근거 없음");
+    expect(p.verificationLedger?.find((l) => koText(l.item).startsWith("강점: 주장"))?.status).toBe("needs_judgement");
   });
   test("prompt injection in a fetched page stays inert: fenced as data, never alters the system prompt or the stored output", async () => {
     setWebResearchOverrideForTests({ configured: true, sources: [] });
@@ -516,7 +518,7 @@ describe("manual sources", () => {
     const p = loadLatestProfile(db, { kind: "member", id: mid })!;
     expect(p.degraded).toBeNull();
     expect(p.dataSources.userSources?.[0]).toMatchObject({ manual: true });
-    expect(p.verificationLedger?.find((l) => l.item.startsWith("강점: 유압"))?.status).toBe("confirmed");
+    expect(p.verificationLedger?.find((l) => koText(l.item).startsWith("강점: 유압"))?.status).toBe("confirmed");
   });
 });
 
@@ -525,7 +527,7 @@ describe("field overrides", () => {
     const mid = await seededProfile();
     await post(`/api/our-company/members/${mid}/profile/sources`, { title: "기사", excerpt: "유압 브레이커 제조사" });
     const before = loadLatestProfile(db, { kind: "member", id: mid })!;
-    expect(before.degraded).toStartWith("외부 검색 근거 없음");
+    expect(koText(before.degraded)).toStartWith("외부 검색 근거 없음");
     const res = await post(`/api/our-company/members/${mid}/profile/overrides`, {
       industryExposure: ["건설기계", "유압 브레이커"],
       strengths: ["유압 브레이커 제조"],
@@ -540,12 +542,11 @@ describe("field overrides", () => {
     const p = loadLatestProfile(db, { kind: "member", id: mid })!;
     expect(p.industryExposure).toEqual(["건설기계", "유압 브레이커"]);
     expect(p.weaknesses).toEqual(before.weaknesses);
-    expect(p.verificationLedger?.find((l) => l.item === "산업 노출: 유압 브레이커")).toMatchObject({
-      status: "confirmed",
-      evidence: expect.stringContaining("분석가 직접 수정(사유: 공식 사이트 확인)"),
-    });
-    expect(p.verificationLedger?.find((l) => l.item === "사업 평가")?.evidence).toContain("근거: 기사");
-    expect(p.verificationLedger?.some((l) => l.item.includes("세포치료제"))).toBe(false);
+    const editedLedger = p.verificationLedger?.find((l) => koText(l.item) === "산업 노출: 유압 브레이커");
+    expect(editedLedger?.status).toBe("confirmed");
+    expect(koText(editedLedger?.evidence)).toContain("분석가 직접 수정(사유: 공식 사이트 확인)");
+    expect(koText(p.verificationLedger?.find((l) => koText(l.item) === "사업 평가")?.evidence)).toContain("근거: 기사");
+    expect(p.verificationLedger?.some((l) => koText(l.item).includes("세포치료제"))).toBe(false);
     expect(p.analystEdited).toMatchObject({
       industryExposure: ["건설기계", "유압 브레이커"],
       businessAssessment: true,
@@ -581,8 +582,8 @@ describe("field overrides", () => {
       ).status,
     ).toBe(201);
     const p = loadLatestProfile(db, { kind: "member", id: mid })!;
-    expect(p.degraded).toStartWith("외부 검색 근거 없음");
-    expect(p.verificationLedger?.find((l) => l.item.startsWith("강점: 유압"))?.status).toBe("confirmed");
+    expect(koText(p.degraded)).toStartWith("외부 검색 근거 없음");
+    expect(p.verificationLedger?.find((l) => koText(l.item).startsWith("강점: 유압"))?.status).toBe("confirmed");
   });
   test("validation and permissions", async () => {
     const mid = await seededProfile();

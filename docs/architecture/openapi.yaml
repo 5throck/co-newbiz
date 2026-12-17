@@ -7756,7 +7756,7 @@ paths:
   /api/brownfield/{oppId}/targets/{targetId}/eval-draft-versions:
     get:
       operationId: listBrownfieldEvalDraftVersions
-      summary: "Draft versions of one candidate, newest first, each with applied_count (non-human verdicts resting on it) and reviewed_count (human verdicts resting on it) from source_version_id (ADR-0200 A5). Query category (financial|technical), limit (1..100, default 20), include=payload for the full payloads."
+      summary: "Draft versions of one candidate, newest first, each with applied_count (non-human verdicts resting on it) and reviewed_count (human verdicts resting on it) from source_version_id (ADR-0200 A5). Query category (financial|technical), limit (1..100, default 20), include=payload for the full payloads. ADR-0230 PR 16b-2: accepts ?locale= (standard precedence); include=payload overlays localized reasons/notes from localized_content (source rows written with the immutable version) and carries additive payload._localization metadata; reads never write."
       tags:
         - Brownfield
       parameters:

@@ -997,6 +997,12 @@ export interface CommitCategoryDraftInput {
    * version insert and the item update too (TA9). Omitted = no apply (the ADR-0199 behaviour).
    */
   apply?: (version: DraftVersionRow, outcome: "versioned" | "unchanged") => CategoryApplySummary;
+  /**
+   * ADR-0230 (design §7.3): runs inside the SAME transaction as the version
+   * insert, after the immutable row is written (e.g. localized_content source
+   * rows). A throw rolls back the version insert and the item update.
+   */
+  onVersionInserted?: (db: Database, version: DraftVersionRow) => void;
 }
 
 export type CommitCategoryDraftResult =
@@ -1045,6 +1051,7 @@ export async function commitCategoryDraft(
       createdBy: input.createdBy,
       now: input.now,
     });
+    input.onVersionInserted?.(db, v);
     updateRunItem(db, item.id, { [outcomeKey]: "versioned", [versionKey]: v.id, errorMessage: null }, input.now);
     return { v, applySummary: input.apply ? applyAndRecord(db, item.id, input, v, "versioned") : undefined };
   })();

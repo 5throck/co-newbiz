@@ -7,10 +7,11 @@
 // 그래프가 개관을 대신하고 활동 표가 키보드 경로를 유지한다.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { SectionToolbar } from "../../components/layout.tsx";
 import { ColGroup, FilterChip, PageState, useToast } from "../../components/ui.tsx";
 import { api } from "../../lib/api.ts";
+import { promptPurposeText } from "../../lib/prompt-purpose-i18n.ts";
 import {
   fmtDateTime,
   fmtInt,
@@ -41,6 +42,7 @@ function trackScopeLabel(tracks: string[], t: ReturnType<typeof useTranslations>
 
 export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
   const t = useTranslations("pages.flows.blueprint");
+  const locale = useLocale();
   const tg = useTranslations("pages.flows.graph"); // 단계 흐름 그래프 섹션·마커 칩 문구(flow-graph와 같은 네임스페이스)
   // FU-B — 페이로드 단계명의 로케일 해소 네임스페이스(pages.flows.stageNames.*).
   const tp = useTranslations("pages.flows");
@@ -337,7 +339,11 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
                               {activity.prompts.map((p) => (
                                 <li key={p.key} className="mb-1">
                                   <code className="dd-item-id">{p.key}</code>
-                                  {p.purpose && <span className="ml-1 text-[color:var(--muted-fg)]">{p.purpose}</span>}
+                                  {p.purpose && (
+                                    <span className="ml-1 text-[color:var(--muted-fg)]">
+                                      {promptPurposeText(p.purpose, locale)}
+                                    </span>
+                                  )}
                                   {/* 프롬프트 시스템 텍스트 드릴다운 — 이미 응답에 포함된 본문 사용(§4.1-2). */}
                                   <PromptSystemDrillDown system={systemByKey.get(p.key) ?? null} />
                                 </li>

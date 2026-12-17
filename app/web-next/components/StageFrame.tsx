@@ -14,10 +14,11 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { CheckCircle2, Circle, MinusCircle } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { STAGE_META, stageLabelOf, type StageMetaId, type TrackId } from "../lib/stage-meta.ts";
+import { useLocale, useTranslations } from "next-intl";
+import { STAGE_META, type StageMetaId, type TrackId } from "../lib/stage-meta.ts";
 import { GATE_LABEL_KEY } from "../lib/label-keys.ts";
-import { STAGE_HANDOFF } from "../lib/stage-handoff.ts";
+import { stageHandoff } from "../lib/stage-handoff.ts";
+import { catalogText } from "../lib/localization/prose.ts";
 import { s8EntryHref } from "../lib/project-stage-entry.ts";
 import { useDealContext } from "../lib/use-deal-context.ts";
 import { api } from "../lib/api.ts";
@@ -47,10 +48,26 @@ const STAGE_HREF: Record<StageMetaId, (dealId?: string, projectId?: string) => s
 /** 미승격 사유 — 트랙 최종 단계(greenfield S5 / brownfield S7)를 이름으로 지적한다.
     트랙 미확정이면 트랙 중립 문구로 폴백한다 (T-20261022-041: "S7 선정"은
     brownfield 전용 사건이라 greenfield 딜의 레일에서는 오안내였다). */
-export function notPromotedReason(track?: TrackId | null): string {
-  if (track === "greenfield") return "아직 프로젝트로 승격되지 않았습니다 — S5 진출전략 확정 후 승격하면 열립니다.";
-  if (track === "brownfield") return "아직 프로젝트로 승격되지 않았습니다 — S7 대상 선정 후 승격하면 열립니다.";
-  return "아직 프로젝트로 승격되지 않았습니다 — 승격(S5→S8 또는 S7→S8) 후에 열립니다.";
+export function notPromotedReason(track?: TrackId | null, tr?: (key: string) => string): string {
+  const key =
+    track === "greenfield"
+      ? "components.stageFrame.notPromoted.greenfield"
+      : track === "brownfield"
+        ? "components.stageFrame.notPromoted.brownfield"
+        : "components.stageFrame.notPromoted.default";
+  return tr ? tr(key) : catalogText("ko", key);
+}
+
+/** Localized canonical stage heading (`S10 Investment structure design`). */
+function stageHeading(
+  ids: StageMetaId[],
+  current: StageMetaId | null | undefined,
+  tr: (key: string) => string,
+): string {
+  const one = (id: StageMetaId) => `${id} ${tr(`payload.stage_names.${id}`)}`;
+  if (ids.length === 1) return one(ids[0]);
+  if (current && ids.includes(current)) return one(current);
+  return ids.map(one).join(" · ");
 }
 
 export interface StageLink {
@@ -63,6 +80,7 @@ export interface StageLink {
     S8~S12 the promoted project id (looked up from the opportunity) and are
     disabled with a reason while the deal is not promoted. */
 function useStageLinks(track?: TrackId | null): (id: StageMetaId) => StageLink {
+  const tr = useTranslations();
   const params = useParams<{ id?: string }>();
   const routeId = params?.id;
   const underProjects = (usePathname() ?? "").startsWith("/projects/");
@@ -76,13 +94,13 @@ function useStageLinks(track?: TrackId | null): (id: StageMetaId) => StageLink {
     if (!projectStage)
       return { href: STAGE_HREF[id](underProjects ? (sourceOppId ?? undefined) : routeId), reason: null };
     if (underProjects) return { href: STAGE_HREF[id](undefined, routeId), reason: null };
-    if (!routeId) return { href: null, reason: "프로젝트(검토/안건) 화면에서만 열립니다." };
-    if (deal.state === "loading") return { href: null, reason: "프로젝트 승격 여부를 확인하는 중입니다." };
-    if (!deal.ctx) return { href: null, reason: "이 안건의 정보를 확인할 수 없어 열 수 없습니다." };
+    if (!routeId) return { href: null, reason: tr("components.stageFrame.reason.projectsOnly") };
+    if (deal.state === "loading") return { href: null, reason: tr("components.stageFrame.reason.loadingPromotion") };
+    if (!deal.ctx) return { href: null, reason: tr("components.stageFrame.reason.dealUnavailable") };
     const pid = deal.ctx.projectId;
     return pid
       ? { href: STAGE_HREF[id](routeId, pid), reason: null }
-      : { href: null, reason: notPromotedReason(track) };
+      : { href: null, reason: notPromotedReason(track, tr) };
   };
 }
 
@@ -217,7 +235,7 @@ export function StageFrame({
   return (
     <>
       <div className="stage-head">
-        <h1>{stageLabelOf(ids, pathStageId)}</h1>
+        <h1>{stageHeading(ids, pathStageId, tr)}</h1>
         {/* 모든 단계 화면의 머리 우상단 = 다음 단계 내비게이션으로 통일(2026-10-22
             사용자 리포트: 단계별로 생성·제안·기록·종료 등 제각각이어서 혼란). 트랙 인지
             스킵(nextApplicableStage)으로 다음 적용 단계를 계산하며, 단계의 기록·생성
@@ -232,7 +250,7 @@ export function StageFrame({
           if (!stage.applicableTracks.includes(trackNow)) return null;
           const nextId = nextApplicableStage(navSource, trackNow);
           if (!nextId) return null;
-          const nextName = STAGE_META.find((s) => s.id === nextId)?.name ?? nextId;
+          const nextName = tr(`payload.stage_names.${nextId}`);
           const label = tr("common.stageNav.next", { name: nextName });
           // S8~S12: enabled only when the engine says this stage is complete; otherwise disabled
           // and described by the "what is left" list below.
@@ -260,7 +278,11 @@ export function StageFrame({
           }
           // The next stage is a project stage and the deal is not promoted yet: the real next
           // action is promotion (hosted on this track-final stage), never a link back to itself.
-          if (PROJECT_STAGE_IDS.has(nextId) && !stepperOwnedByTabs && link?.reason === notPromotedReason(trackNow)) {
+          if (
+            PROJECT_STAGE_IDS.has(nextId) &&
+            !stepperOwnedByTabs &&
+            link?.reason === notPromotedReason(trackNow, tr)
+          ) {
             return (
               <a className="btn-primary" href="#project-promotion">
                 {tr("common.stageNav.promote")}
@@ -278,7 +300,9 @@ export function StageFrame({
           {subtitle}
         </p>
       )}
-      <p className="mt-[0.15rem] mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">{stage.objective}</p>
+      <p className="mt-[0.15rem] mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
+        {tr(`payload.stage_objectives.${primary}`)}
+      </p>
       {/* 스트립은 목적선 바로 다음 — S1~S12 모든 화면에서 같은 머리 순서(h1 → 목적 → 스트립 →
           레일/탭)를 유지한다(2026-10-22 사용자 리포트: S2와 S11의 스트립 위치 불일치). */}
       <StageHandoffStrip primary={navSource} track={trackNow} linkFor={linkFor} outputOpen={gateOpen} />
@@ -337,7 +361,9 @@ function StageHandoffStrip({
   linkFor: (id: StageMetaId) => StageLink;
   outputOpen?: boolean;
 }) {
-  const handoff = STAGE_HANDOFF[primary];
+  const tr = useTranslations();
+  const locale = useLocale();
+  const handoff = stageHandoff(primary, locale);
   const nextId = nextApplicableStage(primary, track);
   // The output link follows the same predicate as the header CTA: a stage whose completion
   // requirements are unmet shows the output as plain text, not as a way forward.
@@ -347,17 +373,18 @@ function StageHandoffStrip({
     // (opt-out). 요약을 누르면 접을 수 있으나 기본값은 노출이다.
     <details className="handoff-panel" open>
       <summary>
-        입력과 출력 <span className="handoff-panel-hint">이 단계가 받는 것 · 넘기는 것</span>
+        {tr("components.stageFrame.handoff.summary")}{" "}
+        <span className="handoff-panel-hint">{tr("components.stageFrame.handoff.hint")}</span>
       </summary>
-      <div className="handoff" role="note" aria-label="단계 연계">
-        <span className="handoff-hl">입력 ←</span>
+      <div className="handoff" role="note" aria-label={tr("components.stageFrame.handoff.aria")}>
+        <span className="handoff-hl">{tr("components.stageFrame.handoff.input")}</span>
         {handoff.inputs.map((inp) => (
           <span key={inp} className="handoff-chip">
             {inp}
           </span>
         ))}
         <span className="handoff-out">
-          <span className="handoff-hl">출력 →</span>
+          <span className="handoff-hl">{tr("components.stageFrame.handoff.output")}</span>
           {nextHref ? (
             <Link href={nextHref} className="handoff-cta">
               {handoff.output} <span aria-hidden="true">→</span>
@@ -462,7 +489,7 @@ function StageGuidance({ state, projectId, stageId }: { state: GuidanceState; pr
   if (info.status === "complete") {
     return (
       <div className="mb-3" id={NEXT_MISSING_ID}>
-        <span className="status-chip status-green">이 단계 완료 요건 충족 — 다음 단계로 진행할 수 있습니다</span>
+        <span className="status-chip status-green">{tr("components.stageFrame.guidance.complete")}</span>
       </div>
     );
   }
@@ -472,7 +499,7 @@ function StageGuidance({ state, projectId, stageId }: { state: GuidanceState; pr
       id={NEXT_MISSING_ID}
       className="mb-3 border border-[color:var(--primary-border)] bg-[color:var(--primary-bg)] rounded-lg px-3 py-2 text-[length:var(--fs-caption)] text-[color:var(--primary-dim)]"
     >
-      <b>이 단계에서 남은 것</b>
+      <b>{tr("components.stageFrame.guidance.remaining")}</b>
       {items.length === 0 ? (
         <p className="mt-1 mb-0">{tr("common.stageNav.missingUnknown")}</p>
       ) : (
@@ -499,12 +526,12 @@ function StageGuidance({ state, projectId, stageId }: { state: GuidanceState; pr
     to "S8 / 12 · name" with a disclosure list. Status is text
     (current/skipped), never colour alone. */
 export type StageRailStatus = "complete" | "current" | "skipped" | "pending";
-// INTERIM-WORDING: state words shown to assistive tech (full rail) and as text (compact list).
-const RAIL_STATE_TEXT: Record<StageRailStatus, string> = {
-  complete: "완료",
-  current: "진행 중",
-  skipped: "건너뜀",
-  pending: "",
+// State words shown to assistive tech (full rail) and as text (compact list).
+const RAIL_STATE_KEY: Record<StageRailStatus, string | null> = {
+  complete: "rail.complete",
+  current: "rail.current",
+  skipped: "rail.skipped",
+  pending: null,
 };
 
 export function StageRail({
@@ -524,6 +551,11 @@ export function StageRail({
   const carrierTrack = useCarrierTrack(track === undefined);
   track = track ?? carrierTrack ?? undefined;
   const linkFor = useStageLinks(track);
+  const stateText = (st: StageRailStatus | null | undefined): string => {
+    const key = RAIL_STATE_KEY[st ?? "pending"];
+    return key ? tr(`components.stageFrame.${key}`) : "";
+  };
+  const sName = (s: (typeof STAGE_META)[number]): string => tr(`payload.stage_names.${s.id}`);
   const listRef = useRef<HTMLDivElement>(null);
   // biome-ignore lint/style/noNonNullAssertion: stageId is a typed StageMetaId — always present in STAGE_META
   const cur = STAGE_META.find((s) => s.id === current[0])!;
@@ -595,7 +627,7 @@ export function StageRail({
 
   return (
     <nav
-      aria-label="Stages"
+      aria-label={tr("components.stageFrame.railAria")}
       className={`stage-stepper-wrap${sticky ? "" : " stage-stepper-wrap--static"}${status ? " stage-stepper--status" : ""}`}
       data-fade-left={edges.left ? "true" : undefined}
       data-fade-right={edges.right ? "true" : undefined}
@@ -603,14 +635,24 @@ export function StageRail({
       <details className="stage-stepper-compact">
         <summary>
           <span>
-            {cur.id} / 12 · {cur.name}
+            {cur.id} / 12 · {tr(`payload.stage_names.${cur.id}`)}
           </span>
           {neighbours && (neighbours.prev || neighbours.next) && (
             // INTERIM-WORDING: previous/next labels.
             <span className="stage-stepper-compact-near">
-              {neighbours.prev ? `이전: ${neighbours.prev.id} ${neighbours.prev.name}` : ""}
+              {neighbours.prev
+                ? tr("components.stageFrame.rail.previous", {
+                    id: neighbours.prev.id,
+                    name: tr(`payload.stage_names.${neighbours.prev.id}`),
+                  })
+                : ""}
               {neighbours.prev && neighbours.next ? " · " : ""}
-              {neighbours.next ? `다음: ${neighbours.next.id} ${neighbours.next.name}` : ""}
+              {neighbours.next
+                ? tr("components.stageFrame.rail.next", {
+                    id: neighbours.next.id,
+                    name: tr(`payload.stage_names.${neighbours.next.id}`),
+                  })
+                : ""}
             </span>
           )}
         </summary>
@@ -623,18 +665,22 @@ export function StageRail({
               <li key={s.id}>
                 {href ? (
                   <Link href={href} aria-current={isCurrent ? "step" : undefined} className="stage-step-compact-link">
-                    {s.sequence}. {s.name}
+                    {s.sequence}. {sName(s)}
                     {status
-                      ? RAIL_STATE_TEXT[stateOf(s.id) ?? "pending"]
-                        ? ` (${RAIL_STATE_TEXT[stateOf(s.id) ?? "pending"]})`
+                      ? stateText(stateOf(s.id))
+                        ? ` (${stateText(stateOf(s.id))})`
                         : ""
                       : isCurrent
-                        ? " (현재)"
+                        ? tr("components.stageFrame.rail.currentSuffix")
                         : ""}
                   </Link>
                 ) : (
                   <span className="stage-step-compact-link stage-step-skipped">
-                    {s.sequence}. {s.name} ({blocked ? "승격 후 열림" : "미적용"})
+                    {s.sequence}. {sName(s)} (
+                    {blocked
+                      ? tr("components.stageFrame.rail.blockedAfterPromotion")
+                      : tr("components.stageFrame.rail.notApplicable")}
+                    )
                   </span>
                 )}
               </li>
@@ -650,21 +696,23 @@ export function StageRail({
           const blocked = blockedReason(s);
           const skipped = !href && !trackApplicable(s);
           const title = skipped
-            ? `${s.name} — 현재 트랙 미적용`
+            ? tr("components.stageFrame.rail.notApplicableTitle", { name: sName(s) })
             : blocked
-              ? `${s.name} — ${blocked}`
-              : `${s.name} — ${s.objective}`;
+              ? `${sName(s)} — ${blocked}`
+              : `${sName(s)} — ${tr(`payload.stage_objectives.${s.id}`)}`;
           const body = (
             <>
               <span className="stage-step-num">{s.sequence}</span>
-              <span>{s.name}</span>
+              <span>{sName(s)}</span>
               {status && <StepIcon state={stateOf(s.id) ?? "pending"} />}
-              {status && RAIL_STATE_TEXT[stateOf(s.id) ?? "pending"] && (
-                <span className="sr-only">{RAIL_STATE_TEXT[stateOf(s.id) ?? "pending"]}</span>
+              {status && stateText(stateOf(s.id)) && <span className="sr-only">{stateText(stateOf(s.id))}</span>}
+              {!status && isCurrent && (
+                <span className="stage-step-state">{tr("components.stageFrame.rail.currentTag")}</span>
               )}
-              {!status && isCurrent && <span className="stage-step-state">현재</span>}
-              {skipped && <span className="stage-step-state">미적용</span>}
-              {!skipped && !href && blocked && <span className="stage-step-state">승격 후</span>}
+              {skipped && <span className="stage-step-state">{tr("components.stageFrame.rail.notApplicable")}</span>}
+              {!skipped && !href && blocked && (
+                <span className="stage-step-state">{tr("components.stageFrame.rail.afterPromotionTag")}</span>
+              )}
               {/* 품평회 2026-10-22 잔여 #3 — 차단 사유를 title(hover) 한정으로 두지
                   않는다. 포커스(탭·탭) 시 사유를 눈에 보이는 말풍선으로 띄운다. */}
               {!skipped && !href && blocked && (

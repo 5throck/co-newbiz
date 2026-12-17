@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useId, useState } from "react";
+import { useTranslations } from "next-intl";
 import { usePopover } from "../lib/usePopover.ts";
 import { api, type GlossaryTerm as GlossaryTermData } from "../lib/api.ts";
 
@@ -10,6 +11,7 @@ import { api, type GlossaryTerm as GlossaryTermData } from "../lib/api.ts";
 // the popover is reachable and dismissible by keyboard.
 
 export function GlossaryTerm({ term, children }: { term: string; children: React.ReactNode }) {
+  const t = useTranslations("components.glossaryTerm");
   const [data, setData] = useState<GlossaryTermData | null>(null);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -59,7 +61,7 @@ export function GlossaryTerm({ term, children }: { term: string; children: React
               <p className="glossary-why">{data.why_it_matters_ko}</p>
             </>
           ) : (
-            <span>등록되지 않은 용어입니다.</span>
+            <span>{t("unregistered")}</span>
           )}
         </span>
       )}

@@ -1,6 +1,11 @@
 // Pure, client-safe view helpers for the S8 business-goals UI (ADR-0159).
 // No DB / server imports — the components and unit tests share these.
 import type { TargetDirection, TargetUnit } from "./business-targets-format.ts";
+import { catalogText } from "./localization/prose.ts";
+
+function bg(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale ?? "ko", `components.businessGoalsView.${suffix}`, params);
+}
 
 export type GoalSource = "project" | "affiliate" | "group";
 export type AttainmentStatus = "met" | "missed" | "indeterminate" | "manual";
@@ -48,10 +53,18 @@ export type S8Lens = Exclude<S8Part, "goals">;
 
 /** One-line purpose shown under each part heading (INTERIM-WORDING). */
 export const S8_PART_VIEW: Record<S8Part, { title: string; purpose: string }> = {
-  goals: { title: "사업 목표", purpose: "무엇을 달성하려는가" },
-  technical: { title: "기술적 타당성", purpose: "실현할 수 있는가" },
-  financial: { title: "재무적 타당성", purpose: "돈이 되는가" },
+  goals: { title: bg("ko", "part.goals.title"), purpose: bg("ko", "part.goals.purpose") },
+  technical: { title: bg("ko", "part.technical.title"), purpose: bg("ko", "part.technical.purpose") },
+  financial: { title: bg("ko", "part.financial.title"), purpose: bg("ko", "part.financial.purpose") },
 };
+
+/** Localized part heading (title + purpose) in the requested locale. */
+export function s8PartView(part: S8Part, locale = "ko"): { title: string; purpose: string } {
+  return {
+    title: bg(locale, `part.${part}.title`),
+    purpose: bg(locale, `part.${part}.purpose`),
+  };
+}
 
 export function isGreenfieldTrack(track: string | null | undefined): boolean {
   return track === "greenfield";
@@ -124,46 +137,63 @@ export function goalsBannerState(counts: GoalCountBySource | null | undefined, s
 }
 
 // INTERIM-WORDING: all Korean strings below are provisional pending glossary review.
-export function bannerText(state: BannerState): { message: string; standardsNote: string; actionLabel: string } {
+export function bannerText(
+  state: BannerState,
+  locale = "ko",
+): { message: string; standardsNote: string; actionLabel: string } {
   const standardsNote = state.standardsApply
-    ? "그룹/계열사 기준이 함께 적용됩니다." // INTERIM-WORDING
-    : "적용되는 그룹/계열사 기준은 없습니다."; // INTERIM-WORDING
+    ? bg(locale, "banner.standardsYes")
+    : bg(locale, "banner.standardsNo");
   if (state.kind === "none") {
     return {
-      message: "사업 목표가 설정되지 않았습니다. 시나리오는 목표 없이 비교됩니다.", // INTERIM-WORDING
+      message: bg(locale, "banner.none.message"),
       standardsNote,
-      actionLabel: "목표 설정", // INTERIM-WORDING
+      actionLabel: bg(locale, "banner.none.actionLabel"),
     };
   }
   const parts: string[] = [];
-  if (state.counts.project > 0) parts.push(`프로젝트 목표 ${state.counts.project}건`);
-  if (state.counts.affiliate > 0) parts.push(`계열사 목표 ${state.counts.affiliate}건`);
-  if (state.counts.group > 0) parts.push(`그룹 목표 ${state.counts.group}건`);
+  if (state.counts.project > 0) parts.push(bg(locale, "banner.count.project", { count: state.counts.project }));
+  if (state.counts.affiliate > 0)
+    parts.push(bg(locale, "banner.count.affiliate", { count: state.counts.affiliate }));
+  if (state.counts.group > 0) parts.push(bg(locale, "banner.count.group", { count: state.counts.group }));
   return {
-    message: `목표 ${state.total}건 적용 중 — ${parts.join(" · ")}`, // INTERIM-WORDING
+    message: bg(locale, "banner.applied.message", { total: state.total, parts: parts.join(" · ") }),
     standardsNote,
-    actionLabel: "목표 검토", // INTERIM-WORDING
+    actionLabel: bg(locale, "banner.applied.actionLabel"),
   };
 }
 
 // ── Source + attainment presentation (icon + text, never colour alone) ───
 
 export const SOURCE_VIEW: Record<GoalSource, { icon: string; label: string; cls: string }> = {
-  project: { icon: "◆", label: "프로젝트 목표", cls: "status-green" }, // INTERIM-WORDING
-  affiliate: { icon: "▲", label: "계열사 기준", cls: "status-in-progress" }, // INTERIM-WORDING
-  group: { icon: "●", label: "그룹 기준", cls: "status-not-started" }, // INTERIM-WORDING
+  project: { icon: "◆", label: bg("ko", "source.project"), cls: "status-green" },
+  affiliate: { icon: "▲", label: bg("ko", "source.affiliate"), cls: "status-in-progress" },
+  group: { icon: "●", label: bg("ko", "source.group"), cls: "status-not-started" },
 };
+
+export function sourceView(
+  source: GoalSource,
+  locale = "ko",
+): { icon: string; label: string; cls: string } {
+  const base = SOURCE_VIEW[source] ?? SOURCE_VIEW.project;
+  return { ...base, label: bg(locale, `source.${source}`) };
+}
 
 export const ATTAINMENT_VIEW: Record<AttainmentStatus | "not_set", { icon: string; label: string; cls: string }> = {
-  met: { icon: "✓", label: "충족", cls: "status-green" }, // INTERIM-WORDING
-  missed: { icon: "✕", label: "미달", cls: "status-red" }, // INTERIM-WORDING
-  indeterminate: { icon: "?", label: "판정불가", cls: "status-amber" }, // INTERIM-WORDING
-  manual: { icon: "✎", label: "수동 확인", cls: "status-not-started" }, // INTERIM-WORDING
-  not_set: { icon: "–", label: "목표 미설정", cls: "status-not-started" }, // INTERIM-WORDING
+  met: { icon: "✓", label: bg("ko", "attainment.met"), cls: "status-green" },
+  missed: { icon: "✕", label: bg("ko", "attainment.missed"), cls: "status-red" },
+  indeterminate: { icon: "?", label: bg("ko", "attainment.indeterminate"), cls: "status-amber" },
+  manual: { icon: "✎", label: bg("ko", "attainment.manual"), cls: "status-not-started" },
+  not_set: { icon: "–", label: bg("ko", "attainment.not_set"), cls: "status-not-started" },
 };
 
-export function attainmentView(status: AttainmentStatus | null | undefined): { icon: string; label: string; cls: string } {
-  return ATTAINMENT_VIEW[status ?? "not_set"] ?? ATTAINMENT_VIEW.not_set;
+export function attainmentView(
+  status: AttainmentStatus | null | undefined,
+  locale = "ko",
+): { icon: string; label: string; cls: string } {
+  const key = status ?? "not_set";
+  const base = ATTAINMENT_VIEW[key] ?? ATTAINMENT_VIEW.not_set;
+  return { ...base, label: bg(locale, `attainment.${key in ATTAINMENT_VIEW ? key : "not_set"}`) };
 }
 
 /** Count statuses for a case's attainment entries (empty = no goals). */
@@ -188,15 +218,15 @@ export const GOALS_ACK_NOTE_REQUIRED_CODE = "goals_ack_note_required";
 export const MIGRATION_PENDING_CODE = "migration_pending";
 
 /** Readable Korean text for a failed goals / target-check load; migration_pending gets a specific instruction. */
-export function goalsLoadErrorText(err: unknown, fallback: string): string {
+export function goalsLoadErrorText(err: unknown, fallback: string, locale = "ko"): string {
   const code = (err as { code?: string } | null)?.code;
-  if (code === MIGRATION_PENDING_CODE) return "서버를 재시작해 마이그레이션을 적용해야 합니다."; // INTERIM-WORDING
+  if (code === MIGRATION_PENDING_CODE) return bg(locale, "error.migrationPending");
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
 /** Text for a failed adoption acknowledgement (the note is mandatory). */
-export function goalsAckErrorText(err: unknown): string | null {
+export function goalsAckErrorText(err: unknown, locale = "ko"): string | null {
   const code = (err as { code?: string } | null)?.code;
-  if (code === GOALS_ACK_NOTE_REQUIRED_CODE) return "목표 없이 채택하는 사유를 입력해야 합니다."; // INTERIM-WORDING
+  if (code === GOALS_ACK_NOTE_REQUIRED_CODE) return bg(locale, "error.ackNoteRequired");
   return null;
 }

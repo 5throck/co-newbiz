@@ -7,7 +7,7 @@ import { isDartConfigured, searchDisclosures, selectBusinessReport, fetchDisclos
 import { isWebResearchConfigured, tavilySearch, type WebSource } from "./web-research.ts";
 import { renderPrompt } from "./prompts.ts";
 import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
-import { stageText } from "./stage-prose.ts";
+import { stageProse, stageText } from "./stage-prose.ts";
 
 export type CrossCheckStatus = "cross_checked" | "dart_unavailable" | "research_only";
 export type ClaimVerdict = "confirmed" | "directional" | "contradicted" | "unverified";
@@ -112,31 +112,46 @@ export const CROSSCHECK_VERDICT_META: Record<ClaimVerdict, { label: string; chip
 /** 대조 결과에 따른 섹션 신뢰도 등급 — 결정론 부여 (S1 단계 7-A 표준). */
 export function deriveCompetitiveSectionGrade(
   competitive:
-    | { competitors: Array<{ name: string; note: string }>; positioning: string; degraded?: string | null }
+    | { competitors: Array<{ name: string; note: string }>; positioning: string; degraded?: unknown }
     | undefined,
   crossCheck: CompetitiveCrossCheck | undefined,
-): { grade: "A" | "B" | "B-" | "C" | "C-" | "D"; note: string } {
+  locale?: string | null,
+): { grade: "A" | "B" | "B-" | "C" | "C-" | "D"; note: import("./localization/prose.ts").ProseValue } {
+  const text = (suffix: string, params: Record<string, string | number | boolean> = {}) =>
+    stageProse("s3", `company_profile.section.competitive.${suffix}`, params);
   if (
     !competitive ||
     competitive.degraded ||
     (competitive.competitors.length === 0 && !competitive.positioning.trim())
   ) {
-    return { grade: "D", note: "미생성 또는 폴백" };
+    return { grade: "D", note: text("not_generated") };
   }
-  if (!crossCheck) return { grade: "C", note: "LLM 추정 — 공시·리서치 대조 전" };
+  if (!crossCheck) return { grade: "C", note: text("llm_before_crosscheck") };
   const confirmed = crossCheck.claims.filter((c) => c.verdict === "confirmed").length;
   const directional = crossCheck.claims.filter((c) => c.verdict === "directional").length;
   const contradicted = crossCheck.claims.filter((c) => c.verdict === "contradicted").length;
-  const tail = ` (분석가 확인 전${contradicted > 0 ? ` — 상충 ${contradicted}건 분석가 판단 필요` : ""})`;
+  const tail =
+    contradicted > 0
+      ? stageText(locale, "s3", "company_profile.section.competitive.tail_contradicted", { count: contradicted })
+      : stageText(locale, "s3", "company_profile.section.competitive.tail");
   if (crossCheck.status === "cross_checked") {
     if (confirmed > 0)
-      return { grade: "B-", note: `DART 사업보고서 원문 대조 완료 — 확인 ${confirmed}·방향성 ${directional}건${tail}` };
-    return { grade: "C", note: `DART 원문 대조 완료 — 직접 확인 0건, 방향성 ${directional}건${tail}` };
+      return {
+        grade: "B-",
+        note: text("cross_checked_confirmed", { confirmed, directional, tail }),
+      };
+    return { grade: "C", note: text("cross_checked_none", { directional, tail }) };
   }
   if (crossCheck.status === "research_only") {
-    return { grade: "C", note: `웹 리서치 삼각검증만 완료 — DART 원문 대조 불가${tail}` };
+    return { grade: "C", note: text("research_only", { tail }) };
   }
-  return { grade: "C-", note: `공시 대조 실패 — ${crossCheck.note ?? "사유 미명시"}${tail}` };
+  return {
+    grade: "C-",
+    note: text("crosscheck_failed", {
+      reason: crossCheck.note ?? stageText(locale, "s3", "company_profile.section.competitive.reason_unspecified"),
+      tail,
+    }),
+  };
 }
 
 export interface CrossCheckInput {
